@@ -149,6 +149,7 @@ button, select, input { font: 600 12px var(--body); }
 .seg { flex-direction: column; gap: 3px; }
 .seg .sc { font: 600 11px/1 var(--body); white-space: nowrap; } .seg .sc .coin { font-size: inherit; } .seg .sc.free { color: var(--good); }
 .facts .scost b { font-size: 13px; }
+.facts .per { color: var(--muted); } .facts .per b { color: var(--ink); font-size: 13px; } .facts .per .free { color: var(--good); }
 .ctr { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--body); white-space: nowrap; vertical-align: middle; }
 .ctr.up { color: var(--bad); } .ctr.dn { color: var(--good); } .ctr.flat { color: var(--muted); } .ctr small { font-weight: 500; font-size: 11px; color: var(--muted); }
 .ctr svg { overflow: visible; } .ctr svg path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; } .ctr svg circle { fill: currentColor; }
@@ -2074,19 +2075,46 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     wsHist(wsHouse.get()).then(h => { if (h && h.items) { HIST = h; render(); } }).catch(() => {}); }
   loadHist(); document.addEventListener("DOMContentLoaded", loadHist); window.addEventListener("load", loadHist);
   // material cost of {id: amount} on each day (first..today; today = current prices), or null with under 2 past days
+  let dayCache = null;
+  function histFirst() {
+    // the very first day of our history was partial (25 Nov): skip it while it is still in the window
+    if (!HIST.first) { const today = HIST.today; let f = today, f0 = today; for (const id in HIST.items) HIST.items[id].forEach(d => { if (d[2] && d[0] < today) { f0 = Math.min(f0, d[0]); if (d[0] >= today - 13) f = Math.min(f, d[0]); } }); HIST.first = f === f0 ? f + 1 : f; }
+    return HIST.first;
+  }
+  // [[day, usual price]] before today, oldest first
+  function dayList(id) {
+    if (!HIST) return [];
+    if (!dayCache || dayCache.h !== HIST) dayCache = { h: HIST, m: {} };
+    if (dayCache.m[id]) return dayCache.m[id];
+    const today = HIST.today, first = histFirst();
+    const ours = (HIST.items[id] || []).filter(d => d[2] && d[0] < today && d[0] >= first).map(d => [d[0], d[2]]);
+    const A = (S.ahist || {})[id], all = (HIST.items[id] || []).filter(d => d[2] && d[0] < today);
+    let out = ours;
+    if (A) {
+      // scale their scan prices to our usual price on the days both have (any of our days, even the partial first)
+      const r = all.filter(d => A[d[0]] > 0).map(d => d[2] / A[d[0]]).sort((a, b) => a - b);
+      const k = r.length ? r[Math.floor(r.length / 2)] : 0, start = ours.length ? ours[0][0] : today;
+      if (k > 0.5 && k < 2) out = Object.keys(A).map(Number).filter(d => d < start && d < today && d >= today - 60).sort((a, b) => a - b).map(d => [d, Math.round(A[d] * k), 1]).concat(ours);
+    }
+    return (dayCache.m[id] = out);
+  }
   function matPts(amts) {
     loadHist(); if (!HIST) return null;
     const today = HIST.today, ids = Object.keys(amts).filter(id => amts[id] > 0);
-    // the very first day of the history was partial (25 Nov): skip it while it is still in the window
-    if (!HIST.first) { let f = today, f0 = today; for (const id in HIST.items) HIST.items[id].forEach(d => { if (d[2] && d[0] < today) { f0 = Math.min(f0, d[0]); if (d[0] >= today - 13) f = Math.min(f, d[0]); } }); HIST.first = f === f0 ? f + 1 : f; }
-    if (today - HIST.first < 2) return null;
+    // start at the oldest day that half the cost has a price for (at most 14 days back)
+    let all = 0; const firsts = [];
+    ids.forEach(id => { const u = price(id); if (!u || u.src !== "ah") return; const c = u.c * amts[id], L = dayList(id); all += c; if (L.length) firsts.push([L[0][0], c]); });
+    firsts.sort((a, b) => a[0] - b[0]); let acc = 0, start = today;
+    for (const [d, c] of firsts) { acc += c; if (acc >= all * 0.5) { start = d; break; } }
+    start = Math.max(start, today - 14);
+    if (today - start < 2) return null;
     const pts = [];
-    for (let D = HIST.first; D <= today; D++) {
+    for (let D = start; D <= today; D++) {
       let c = 0;
       ids.forEach(id => {
         const u = price(id); if (!u) return;
         let p = u.c;
-        if (u.src === "ah" && D < today) { const L = (HIST.items[id] || []).filter(d => d[2] && d[0] < today); if (L.length) { const b = L.filter(d => d[0] <= D); p = (b.length ? b[b.length - 1] : L[0])[2]; } }
+        if (u.src === "ah" && D < today) { const L = dayList(id); if (L.length) { let b = null; for (const x of L) { if (x[0] <= D) b = x; else break; } p = (b || L[0])[1]; } }
         c += p * amts[id];
       });
       pts.push(c);
@@ -2113,7 +2141,7 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     const lo = Math.min(...tr.pts), hi = Math.max(...tr.pts), X = i => (i * W / (n - 1)).toFixed(1), Y = v => (hi === lo ? H / 2 : 2 + (hi - v) / (hi - lo) * (H - 4)).toFixed(1);
     const svg = '<svg width="' + W + '" height="' + H + '" aria-hidden="true"><path d="' + tr.pts.map((v, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(v)).join('') + '"/><circle cx="' + X(n - 1) + '" cy="' + Y(tr.pts[n - 1]) + '" r="2.2"/></svg>';
     const when = tr.days >= 7 ? "this week" : "in " + tr.days + " days";
-    return '<span class="ctr ' + k + '" title="This route at each day\'s usual auction house price, after money back. ' + (k === "up" ? "Getting dearer" : k === "dn" ? "Getting cheaper" : "About the same") + '.">' + (k === "up" ? "▲ " + r + "% pricier" : k === "dn" ? "▼ " + Math.abs(r) + "% cheaper" : "● same price") + ' <small>' + when.replace("in ", "than ").replace("this week", "than a week ago").replace(/days$/, "days ago") + '</small>' + svg + '</span>';
+    return '<span class="ctr ' + k + '" title="This route at each day\'s usual auction house price, after money back' + (S.ahist && Object.keys(S.ahist).length ? ' (older days from your own scans)' : '') + '. ' + (k === "up" ? "Getting dearer" : k === "dn" ? "Getting cheaper" : "About the same") + '.">' + (k === "up" ? "▲ " + r + "% pricier" : k === "dn" ? "▼ " + Math.abs(r) + "% cheaper" : "● same price") + ' <small>' + when.replace("in ", "than ").replace("this week", "than a week ago").replace(/days$/, "days ago") + '</small>' + svg + '</span>';
   }
   // ---------- next week: four signs, combined (Jun, 28 Nov: "compare what each does well and get the best version") ----------
   // prices   our hourly auction house data: usual price now vs up to 7 days ago. What really happened; keeps going for a while.
@@ -2128,8 +2156,8 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     if (!u || u.src !== "ah") return null;
     if (HIST && HIST.items[id]) {
       const today = HIST.today, D = HIST.items[id].filter(d => d[0] >= (HIST.first || 0));
-      const past = D.filter(d => d[0] < today && d[2]);
-      if (past.length >= 2) { const ref = past[Math.max(0, past.length - 7)], ch = (u.c - ref[2]) / ref[2]; s.prices = clamp1(ch / 0.15); why.prices = "price " + (ch >= 0 ? "+" : "") + Math.round(ch * 100) + "% in " + (today - ref[0]) + " days"; }
+      const past = dayList(id).filter(d => d[0] >= today - 7);
+      if (past.length >= 2) { const ref = past[0], ch = (u.c - ref[1]) / ref[1]; s.prices = clamp1(ch / 0.15); why.prices = "price " + (ch >= 0 ? "+" : "") + Math.round(ch * 100) + "% in " + (today - ref[0]) + " days"; }
       const T = D.filter(d => d[6] > 0).slice(-8), Ls = D.filter(d => d[0] < today && d[3] > 0).slice(-7);
       if (T.length >= 3 && Ls.length >= 2) {
         const dD = Math.log(T[T.length - 1][6] / T[0][6]), dS = Math.log(Ls[Ls.length - 1][3] / Ls[0][3]);
@@ -2161,7 +2189,8 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     const lines = keys.map(x => NM[x] + ": " + (agg[x] > 0.1 ? "pricier" : agg[x] < -0.1 ? "cheaper" : "flat"));
     const tw = top ? itemName(top.id) + " (" + Math.round(top.c / all * 100) + "% of the cost): " + Object.values(top.g.why).join(", ") : "";
     const mixed = !sgn && keys.some(x => agg[x] > 0.25) && keys.some(x => agg[x] < -0.25);
-    return { k, agree, mixed, n: keys.length, title: lines.join(" · ") + (tw ? ". " + tw + "." : "") };
+    const weak = sgn && agree * 2 <= keys.length;
+    return { k: weak ? "flat" : k, agree, mixed: mixed || weak, n: keys.length, title: lines.join(" · ") + (tw ? ". " + tw + "." : "") };
   }
   // small arrow on a route block when that step's cost moved 5% and 1s or more
   const stepArrow = sg => { const tr = trendOf(stepPts(sg)); if (!tr || Math.abs(tr.ch) < 5 || Math.abs(tr.d) < 100) return ""; const up = tr.ch > 0;
@@ -2462,7 +2491,9 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
         '<div class="facts"><span>Skill-up chance <b>' + p0 + '%</b>' + (p1 !== p0 ? ' → <b>' + p1 + '%</b>' : "") + '</span>' +
         (() => { const c = stepCost.get(sg); if (!c) return '';
           const parts = [coin(c.mat) + ' materials'].concat(c.back > 0.5 ? ['− ' + coin(c.back) + ' back'] : [], c.unl.map(u => '+ ' + coin(u.cost) + ' ' + (u.rod ? 'rod' : PROFS[S.prof].pat)));
-          return '<span class="scost" title="Average for about ' + Math.ceil(sg.crafts) + ' crafts. Buy is for ' + sg.safe + ', to be safe.">Step cost <b>' + costTxt(c) + '</b>' + (() => { const tr = trendOf(stepPts(sg)); return tr && Math.abs(tr.ch) >= 5 && Math.abs(tr.d) >= 100 ? ' ' + trendHtml(tr, 40) : ''; })() + (parts.length > 1 || c.mat > 0.5 ? ' <span class="muted">= ' + parts.join(' ') + '</span>' : '') + '</span>' +
+          return '<span class="scost" title="Average for about ' + Math.ceil(sg.crafts) + ' crafts. Buy is for ' + sg.safe + ', to be safe.">Step cost <b>' + costTxt(c) + '</b>' + (() => { const tr = trendOf(stepPts(sg)); return tr && Math.abs(tr.ch) >= 5 && Math.abs(tr.d) >= 100 ? ' <span class="ca ' + (tr.ch > 0 ? 'up' : 'dn') + '" style="font-size:12px;font-weight:700" title="' + (tr.ch > 0 ? 'Pricier' : 'Cheaper') + ' than ' + tr.days + ' days ago">' + (tr.ch > 0 ? '▲ ' : '▼ ') + Math.abs(Math.round(tr.ch)) + '%</span>' : ''; })() + (parts.length > 1 || c.mat > 0.5 ? ' <span class="muted">= ' + parts.join(' ') + '</span>' : '') + '</span>' +
+            (() => { const pts = sg.to - sg.from, each = sg.crafts > 0 ? (c.mat - c.back) / sg.crafts : 0, pp = pts > 0 ? c.net / pts : 0, ct = v => v < 0.5 ? '<span class="free">free</span>' : coin(v);
+              return '<span class="per" title="One craft: materials minus what you get back. One point: the whole step cost (pattern included) divided by its ' + pts + ' skill point' + (pts === 1 ? '' : 's') + '.">Each craft <b>' + ct(each) + '</b> · Each point <b>' + ct(pp) + '</b></span>'; })() +
             (sg.free ? '<span class="muted">' + (S.prof === "tailoring" ? "Cloth" : "Materials") + ' ' + coin(sg.x.cost * sg.crafts) + ' counts in the steps that use them</span>' : ''); })() +
         '</div>' +
         dbar(r, sg.from, sg.to) +
@@ -2920,14 +2951,29 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     if (ts >= 0) { const mm = asciiSlice(buf, ts, ts + 60).match(/= (\d+)/); if (mm) scan = parseInt(mm[1], 10); }
     // keep only items this page uses, so the browser can remember them
     const keep = {}; Object.keys(DATA.items).concat(PATIDS).forEach(id => { if (prices[id]) keep[id] = prices[id]; });
-    return { prices: keep, vendor, scan, items: bestN, pats: 1 };
+    // daily prices (Auctionator: low/high of the day's scans; Gear Snapshot: the day's lowest), for the price trend
+    const hist = {}, d0 = Math.floor((scan - 1577836800) / 86400);
+    Object.keys(DATA.items).forEach(id => { const e = bestDb[id]; if (!e || typeof e !== "object") return;
+      const H = e.h && typeof e.h === "object" && !Array.isArray(e.h) ? e.h : {}, L = e.l && typeof e.l === "object" && !Array.isArray(e.l) ? e.l : {}, o = {};
+      new Set(Object.keys(H).concat(Object.keys(L))).forEach(k => { const d = +k, a = +H[k] || 0, b = +L[k] || 0; if (d < d0 + 1 && d > d0 - 60 && (a || b)) o[d] = a && b ? Math.round((a + b) / 2) : a || b; });
+      if (Object.keys(o).length) hist[id] = o; });
+    return { prices: keep, vendor, scan, items: bestN, pats: 1, hist };
   }
   let msgAt = 0;  // two files picked together: show both results
   function showMsg(text, ok) { const m = $("msg"), now = Date.now(); if (now - msgAt < 2500 && m.classList.contains("show")) { if (m.classList.contains("err")) ok = false; text = m.textContent + " " + text; } msgAt = now; m.className = "msg show " + (ok ? "ok" : "err"); m.textContent = text; }
+  // S.ahist {id: {day: price}}: daily prices from the visitor's scan files, last 60 days, merged across loads
+  function addAhist(h) {
+    const A = S.ahist && typeof S.ahist === "object" ? S.ahist : (S.ahist = {}), days = new Set(), now = Math.floor((Date.now() / 1000 - 1577836800) / 86400);
+    for (const id in h || {}) { const o = A[id] || (A[id] = {}); for (const d in h[id]) { o[d] = h[id][d]; days.add(d); } }
+    for (const id in A) { for (const d in A[id]) if (+d < now - 60) delete A[id][d]; if (!Object.keys(A[id]).length) delete A[id]; }
+    dayCache = null; return days.size;
+  }
   function loadFile(f) {
     const rd = new FileReader();
     rd.onload = () => {
-      try { market = parseAuctionator(new Uint8Array(rd.result)); market.name = f.name; cache = {}; save(); render(); showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
+      try { const r = parseAuctionator(new Uint8Array(rd.result)), nd = /site scan/i.test(f.name) ? 0 : addAhist(r.hist); delete r.hist;   // the site scan is our own data
+        if (market && r.scan < market.scan && !/site scan/i.test(market.name || "")) { save(); render(); showMsg("Added " + nd + " days of price history from " + f.name + ". Prices stay from your newer scan.", true); return; }
+        market = r; market.name = f.name; cache = {}; save(); render(); showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
       catch (err) { showMsg("Couldn't read that file: " + err.message, false); }
     };
     rd.readAsArrayBuffer(f);

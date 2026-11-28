@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-11-28",
+    "title": "Profession leveling: cost of each craft and each point",
+    "text": "Every step shows what one craft and one skill point cost, so steps compare at a glance. The price trend can also use older days from your own Auctionator or Gear Snapshot scans.",
+    "image": "/assets/updates/2026-11-28-each-craft.webp",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling"
+  },
+  {
+    "date": "2026-11-28",
     "title": "Profession leveling: step costs, price trend, cheapest to level",
     "text": "Each step shows what it costs. A Price trend tile says if your route is getting pricier or cheaper, and where it is likely headed next week. Still choosing? \"Cheapest to level\" ranks every crafting profession.",
     "image": "/assets/updates/2026-11-28-price-trend.webp",
