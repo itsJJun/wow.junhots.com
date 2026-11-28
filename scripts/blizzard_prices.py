@@ -47,10 +47,14 @@ Prices section (text, one line each):
                                                   only for items with more than one price
 History section:
   #<snapshot unix time>,<house>,<items>
-  h,<item id>,<day>:<lowest>:<usual>:<most listed>:<sold>:<ran out>;...   day = days since 1 Jan 2020 (UTC), like
+  h,<item id>,<day>:<lowest>:<usual>:<most listed>:<sold>:<ran out>:<tsm sold>[:<tsm market>:<tsm historical>];...
+          day = days since 1 Jan 2020 (UTC), like
           Auctionator; the last day is today so far. usual = median of the day's hourly lowest prices; sold = units
           sold that day; ran out = units whose listing ended with under 2 hours left (most expired; a few were bought
           in their last hour). Sold and ran out are empty when not known.
+          tsm sold = TradeSkillMaster's region sold per day as published that day (real sales, from TSM users' scans;
+          empty before 28 Nov 2026 or when TSM had no row); tsm market / historical (its ~2-week and ~2-month value,
+          copper) only on today's entry. TSM's public file updates once a day (about 08:30 UTC), read once per UTC day.
 Fingerprint section ("fp"):
   #<snapshot unix time>,fp,<items>
   ids,<item id>,<item id>...
@@ -59,7 +63,7 @@ Bundle (what is posted): one JSON line {"v":1,"region":"us","k":"p","asOf":...,"
   "h":{"113":[start,end,items,"H",house snapshot time],...}}
   then the gzip sections back to back; start/end are byte offsets in the whole body.
 """
-import base64, email.utils, gzip, json, os, pickle, re, statistics, sys, time, urllib.parse, urllib.request
+import base64, csv, email.utils, gzip, io, json, os, pickle, re, statistics, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 RULESET = 1
@@ -194,6 +198,25 @@ def sold_units(prev, cur):
     return sold, gone
 
 
+TSM_URL = 'https://public-data.tradeskillmaster.com/forever/%s/region/items.csv'
+
+
+def tsm_day(region):
+    """TSM's public region file: {item: (sold per day, market value, historical)}, or None when it can't be read."""
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(TSM_URL % region, headers={'User-Agent': 'wow-site-price-job'}), timeout=60)
+        out = {}
+        for row in csv.DictReader(io.TextIOWrapper(r, 'utf-8')):
+            try:
+                out[int(row['itemId'])] = (float(row['soldPerDay'] or 0), int(float(row['marketValue'] or 0)), int(float(row['historical'] or 0)))
+            except (ValueError, KeyError):
+                pass
+        return out or None
+    except Exception as e:
+        print(region, 'TSM file not read:', type(e).__name__)
+        return None
+
+
 def update_history(hist, today, items, sold):
     """hist: {item: {day: [lowest, usual, most listed, sold or None, [hourly lowest...] (today only), ran out or None]}}"""
     for iid, e in items.items():
@@ -219,12 +242,20 @@ def update_history(hist, today, items, sold):
         if not h: del hist[iid]
 
 
-def history_text(snap, house, hist):
+def history_text(snap, house, hist, tsm=None):
+    """tsm: {day: {item: (sold per day, market, historical)}} (region-wide, the same for every house)"""
     lines = ['#%d,%d,%d' % (snap, house, len(hist))]
+    tsm = tsm or {}
+    today = max(tsm) if tsm else None
+    e = lambda v: '' if v is None else str(v)
+    def tsm_part(iid, d):
+        t = tsm.get(d, {}).get(iid)
+        if not t:
+            return ''
+        return ':%s' % (('%.1f' % t[0]).rstrip('0').rstrip('.')) + (':%d:%d' % (t[1], t[2]) if d == today else '')
     for iid in sorted(hist):
         days = hist[iid]
-        e = lambda v: '' if v is None else str(v)
-        lines.append('h,%d,%s' % (iid, ';'.join('%d:%s:%s:%d:%s:%s' % (d, e(x[0]), e(x[1]), x[2], e(x[3]), e(x[5] if len(x) > 5 else None))
+        lines.append('h,%d,%s' % (iid, ';'.join('%d:%s:%s:%d:%s:%s' % (d, e(x[0]), e(x[1]), x[2], e(x[3]), e(x[5] if len(x) > 5 else None)) + tsm_part(iid, d)
                                                    for d, x in sorted(days.items()))))
     return '\n'.join(lines) + '\n'
 
@@ -305,13 +336,23 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
     compare = 2700 <= gap <= 5400   # only the hour just before
     today = day_of(snap)
     fac = dict(houses)
+    # TSM's daily file, once per UTC day (it updates about 08:30 UTC, so the first run after that day's update wins)
+    tsm = state.setdefault('tsm', {})
+    after = time.gmtime(snap).tm_hour >= 9
+    if today not in tsm or (after and state.get('tsmFresh') != today):   # at most twice a day
+        got_t = tsm_day(region)
+        if got_t:
+            tsm[today] = got_t
+            if after: state['tsmFresh'] = today
+    for d in list(tsm):
+        if d <= today - DAYS: del tsm[d]
     p_secs, h_secs, meta, per_house = [], [], {}, {}
     for h, t, cur in sorted(got):
         text, items = prices_text(snap, h, cur, suffix_of)
         prev = state['prev'].get(h)
         sold = sold_units(prev, cur) if compare and prev else None
         update_history(state['hist'].setdefault(h, {}), today, items, sold)
-        p_secs.append((h, text)); h_secs.append((h, history_text(snap, h, state['hist'][h])))
+        p_secs.append((h, text)); h_secs.append((h, history_text(snap, h, state['hist'][h], tsm)))
         meta[h] = [len(items), fac.get(h, '?'), t]; per_house[h] = items
         state['prev'][h] = {aid: x[:4] for aid, x in cur.items()}
         print(region, h, fac.get(h), '| listings', len(cur), '| items', len(items), '| sold, ran out',
@@ -324,6 +365,7 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         state['patch'] = patch
     extra = {'patch': patch} if patch else {}
     pb, hb = bundle(region, 'p', snap, p_secs, meta, extra), bundle(region, 'h', snap, h_secs, meta, extra)
+    print(region, 'TSM days', sorted(tsm), '| items today', len(tsm.get(today) or {}))
     print(region, 'snapshot', snap, '| gap', gap, '| prices', len(pb), 'bytes | history', len(hb), 'bytes')
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
