@@ -2034,6 +2034,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (!dl.length || dl.some(function (i2) { return ord.indexOf(i2) >= fromN || cuI[i2]; })) return;
       dl.filter(function (i2) { return !inLogDone(R.steps[i2]) && !ticks[i2 + ':do']; }).forEach(function (i2) {
         var s2 = R.steps[i2], z = findZ(s2.z, fromN), k2 = z >= 0 && z < tk ? endStop(z) : -1;
+        if (k2 >= 0 && s2.a && s2.a[1] != null) {   // the stop ahead nearest the objective (not just the first one: it stays put while you play on)
+          var bd = 1e9, bk = -1;
+          for (var k5 = z; k5 < tk; k5++) { var s5 = R.steps[ord[k5]]; if (s5.z !== s2.z || !s5.a || s5.a[1] == null || hidden(s5) || s5.t === 'section' || s5.t === 'note') continue;
+            var d5 = Math.hypot(s5.a[1] - s2.a[1], (s5.a[2] - s2.a[2]) * AR); if (d5 < bd - 0.5) { bd = d5; bk = k5; } }
+          if (bk >= 0) k2 = endStop(bk);
+        }
         if (k2 < 0 || k2 >= tk) k2 = startStop(tk);
         var k0 = pick && skipStop ? fromN : from; if (k2 < k0) k2 = tk - 1;   // (ahead: where you left off is the hand-in's place: right before the hand-in)
         if (k2 >= tk) k2 = tk - 1;   // (always before the hand-in)
@@ -2523,12 +2529,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     stops.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step') [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) { var s = m.s; if (!s.q) return;
       if (s.t === 'accept') { if (aCh[s.q] == null) aCh[s.q] = st.ch; if (isDone(r)) hv.add(s.q); }
       else if (s.t === 'turnin' && m.i < R.n0) tIn[s.q] = { s: s, ch: st.ch }; }); }); });
-    var lgA = {}, hiR = 0; for (var nh = Math.min(here, rows.length - 1); nh >= 0; nh--) if (rows[nh].i < R.n0) { hiR = rows[nh].i; break; }
-    logQ.forEach(function (v, q) {   // (also before those lines are drawn: a quest in your log, hand-in ahead, its objective lines all behind)
-      if (v.ready || doneQ.has(q) || TT[q]) return; var tin = -1, dos = [];
-      for (var i = 0; i < R.n0; i++) { var s = R.steps[i]; if (s.q !== q || hidden(s)) continue; if (s.t === 'turnin') tin = i; else if (s.t === 'do') dos.push(i); }
-      if (tin >= hiR && dos.length && dos.every(function (i) { return i < hiR; }) && dos.some(function (i) { return !inLogDone(R.steps[i]) && !ticks[i + ':do']; })) lgA[q] = 1;
-    });
+    var lgA = {};
     rows.forEach(function (r) { if (r.k === 'step' && r.n >= here && r.i >= R.n0 && r.s.t === 'do' && r.s.lg && r.s.q) lgA[r.s.q] = 1; });   // objectives that come again ahead (a line from your log): not a reason to go back
     var pmC = pmOn() ? pmGet().c : {}, pkYes = function (c) { return !!c && pmC[c.idx + ':' + c.name] === 1; };   // (a part you said yes to)
     var other = function (s, c) { return s.t !== 'accept' && aCh[s.q] && aCh[s.q] !== c && (!hv.has(s.q) || pkYes(aCh[s.q])); };
