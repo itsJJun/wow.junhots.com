@@ -163,6 +163,7 @@ button, select, input { font: 600 12px var(--body); }
   background: color-mix(in srgb, var(--accent) 5%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); }
 .buyrow .lbl { font: 600 10.5px var(--body); letter-spacing: .05em; text-transform: uppercase; color: var(--accent); margin-right: 2px; }
 .buyrow .have { color: var(--good); font-size: 10.5px; }
+.uses .have { color: var(--good); }
 .buyrow .btot { margin-left: auto; font: 600 12px var(--body); display: inline-flex; gap: 6px; align-items: center; }
 .buyrow .none { font-size: 11.5px; color: var(--good); }
 .buyrow .buyck { font-size: 11px; }
@@ -2174,14 +2175,16 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
       if (sg.none) return;
       const need = {}, add = (id, q) => { id = String(id); need[id] = (need[id] || 0) + q; }, k = sg.crafts > 0 ? sg.safe / sg.crafts : 1;
       const mine = {}, early = {};
-      sg.x.r.r.forEach(([id, n]) => breakDown(m, id, n * sg.crafts, { own, pool: made, have: (i, q) => { mine[i] = (mine[i] || 0) + q; }, made: (i, q) => { early[i] = (early[i] || 0) + q; }, raw: add }));
+      // everything for the "buy for N" crafts (sg.safe), so Materials, You have and Buy add up
+      sg.x.r.r.forEach(([id, n]) => breakDown(m, id, n * sg.safe, { own, pool: made, have: (i, q) => { mine[i] = (mine[i] || 0) + q; }, made: (i, q) => { early[i] = (early[i] || 0) + q; }, raw: add }));
       out.set(sg, Object.entries(need).map(([id, q]) => {
-        const want = Math.ceil(q * k - 1e-6), have = Math.max(0, Math.min(own[id] || 0, want)); own[id] = (own[id] || 0) - have;
-        const u = price(id); return { id, want, have, buy: want - have, u, c: u ? u.c * (want - have) : 0, q, v: sg.crafts > 0 ? (q / sg.crafts) * (q / sg.crafts) * (sg.var || 0) : 0 };
+        const want = Math.ceil(q - 1e-6), have = Math.max(0, Math.min(own[id] || 0, want)); own[id] = (own[id] || 0) - have;
+        const qe = q / k;   // expected amount (the "By skill range" blocks add their own spare)
+        const u = price(id); return { id, want, have, buy: want - have, u, c: u ? u.c * (want - have) : 0, q: qe, v: sg.crafts > 0 ? (qe / sg.crafts) * (qe / sg.crafts) * (sg.var || 0) : 0 };
       }).sort((a, b) => b.c - a.c)
         // bolts (and other made parts) from your bags or bank: nothing to buy, but the step says so
-        .concat(Object.entries(mine).map(([id, q]) => { const n = Math.ceil(q - 0.05); return { id, want: n, have: n, buy: 0, u: price(id), c: 0, part: true }; }).filter(x => x.have > 0))
-        .concat(Object.entries(early).map(([id, q]) => { const n = Math.ceil(q - 0.05); return { id, want: n, have: 0, buy: 0, u: price(id), c: 0, part: true, early: n }; }).filter(x => x.early > 0)));
+        .concat(Object.entries(mine).map(([id, q]) => { const n = Math.round(q); return { id, want: n, have: n, buy: 0, u: price(id), c: 0, part: true }; }).filter(x => x.have > 0))
+        .concat(Object.entries(early).map(([id, q]) => { const n = Math.round(q); return { id, want: n, have: 0, buy: 0, u: price(id), c: 0, part: true, early: n }; }).filter(x => x.early > 0)));
     });
     return out;
   }
@@ -2254,14 +2257,17 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
       }
       const x = sg.x, r = x.r;
       const cnt = r.cnt || 1;
+      const sb = stepBuy.get(sg) || [], partHave = id => sb.filter(x => x.part && x.id === String(id)).reduce((a, x) => a + (x.have || 0) + (x.early || 0), 0);
       let mats = r.r.map(([id, n]) => {
         const u = m.unit(id);
-        const q = n * sg.crafts;
+        const q = n * sg.safe, got = Math.min(q, partHave(id)), mk = Math.max(0, q - got);
         let via = "", each = u ? u.c : null;
         if (u && u.src === "craft") { const pr = DATA.profs[S.prof].recipes.find(z => z.id === u.via), one = pr.r.length === 1 && m.unit(pr.r[0][0]);
           if (one) each = one.c;   // the price is for what you buy: the silk, not the bolt
-          via = pr.r.map(([i2, n2]) => '<span class="sub">' + icon(itemIcon(i2), "sm") + '<span class="num">' + fmtN(q * n2 / (pr.cnt || 1)) + '×</span> ' + esc(itemName(i2)) + (one ? ' ' + coin(one.c) + ' each' : '') + '</span>').join(""); }
-        return '<span class="mat">' + icon(itemIcon(id), "sm") + '<span class="num">' + fmtN(q) + '×</span> ' + esc(itemName(id)) + (via ? ' <span class="muted">from</span>' + via : each !== null ? ' <span class="muted">' + coin(each) + ' each</span>' : '') + '</span>';
+          via = mk < 0.5 ? '' : pr.r.map(([i2, n2]) => '<span class="sub">' + icon(itemIcon(i2), "sm") + '<span class="num">' + fmtN(Math.ceil(mk * n2 / (pr.cnt || 1) - 1e-6)) + '×</span> ' + esc(itemName(i2)) + (one ? ' ' + coin(one.c) + ' each' : '') + '</span>').join("");
+          if (got >= 0.5) via = ' <span class="muted">= </span><span class="have">' + fmtN(got) + ' you have</span>' + (via ? ' <span class="muted">+ ' + fmtN(mk) + ' from</span>' + via : '');
+          else if (via) via = ' <span class="muted">from</span>' + via; }
+        return '<span class="mat">' + icon(itemIcon(id), "sm") + '<span class="num">' + fmtN(q) + '×</span> ' + esc(itemName(id)) + (via ? via : each !== null ? ' <span class="muted">' + coin(each) + ' each</span>' : '') + '</span>';
       }).join("");
       const notes = [];
       notes.push(learnText(r, pl));
@@ -2289,14 +2295,14 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
       const p0 = Math.round(sg.pStart * 100), p1 = Math.round(sg.pEnd * 100);
       h += '<article class="step" id="step-' + (i + off) + '">' +
         '<div class="shead">' + icon(r.ic) + '<div class="t"><span class="rng">Skill ' + sg.from + ' → ' + sg.to + '</span><span class="nm q-' + (r.q || "common") + '">' + esc(r.n) + (sg.free ? ' <span class="pill good">free points</span>' : "") + (r.src === "recipe" && r.buy && !S.known.includes(r.id) ? '<span class="skipb" data-skip="' + r.id + '"></span>' : "") + (batchAt[sg.from] ? ' <span class="pill warn" title="The BUY line below costs more than the gold you have at this point. Buy materials for about ' + batchAt[sg.from].crafts + ' crafts (' + coinTxt(batchAt[sg.from].each) + '), craft them, sell them to a vendor, then buy the next batch">buy in ' + batchAt[sg.from].n + ' batches of ' + coinTxt(batchAt[sg.from].each) + (cashNow.unl.get(sg) ? ', ' + (cashNow.unl.get(sg)[0].rod ? 'rod' : PROFS[S.prof].pat) + ' first' : '') + '</span>' : '') + (shortAt[sg.from] ? ' <span class="pill bad" title="Your gold runs out on this step\'s BUY line, and its crafts don\'t sell to a vendor, so batches can\'t help. Buy only the expected ' + Math.ceil(sg.crafts) + ' crafts, or bring more gold">' + coinTxt(shortAt[sg.from]) + ' short</span>' : '') + '</span>' + (fate ? '<span class="fateline">Then: ' + fate + '</span>' : '') + '</div>' +
-        '<div class="right"><span class="crafts">' + Math.ceil(sg.crafts) + '× </span><span class="hint">buy for ' + sg.safe + '</span></div></div>' +
+        '<div class="right"><span class="crafts">' + Math.ceil(sg.crafts) + '× </span><span class="hint" title="About ' + Math.ceil(sg.crafts) + ' crafts on average. Buy for ' + sg.safe + ' so bad luck does not leave you short (9 times out of 10).">buy for ' + sg.safe + ' to be safe</span></div></div>' +
         '<div class="facts"><span>Skill-up chance <b>' + p0 + '%</b>' + (p1 !== p0 ? ' → <b>' + p1 + '%</b>' : "") + '</span>' +
-        (sg.free ? '<span>' + (S.prof === "tailoring" ? "Cloth" : "Materials") + ': <b>' + coin(sg.x.cost * sg.crafts) + '</b> (you keep them for later steps)</span>' : '<span>Cost <b>' + coin(sg.matOut) + '</b></span>') +
+        (sg.free ? '<span>' + (S.prof === "tailoring" ? "Cloth" : "Materials") + ': <b>' + coin(sg.x.cost * sg.crafts) + '</b> (you keep them for later steps)</span>' : '<span title="Average for about ' + Math.ceil(sg.crafts) + ' crafts. Buy is for ' + sg.safe + ', to be safe.">Average cost <b>' + coin(sg.matOut) + '</b></span>') +
         (sg.back > 0.5 ? '<span>Money back <b>' + coin(sg.back) + '</b></span>' : "") +
         '</div>' +
         dbar(r, sg.from, sg.to) +
         buyRow(sg, r, m) +
-        '<div class="uses"><span>Materials:</span>' + mats + '</div>' +
+        '<div class="uses"><span>Materials for ' + sg.safe + ':</span>' + mats + '</div>' +
         '<div class="stepnote">' + notes.map(n => "<span>" + n + "</span>").join("") + deHtml + '</div>' +
         (r.src === "recipe" ? '<div class="acts">' + (S.known.includes(r.id) ? "" : '<button class="btn tiny" data-known="' + r.id + '" type="button">I already know this</button>') + '<button class="btn tiny" data-ban="' + r.id + '" type="button">Can\'t get this ' + PROFS[S.prof].pat + '</button></div>' : "") +
         '</article>';
