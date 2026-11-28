@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-11-28",
+    "title": "Profession leveling: step costs, price trend, cheapest to level",
+    "text": "Each step shows what it costs. A Price trend tile says if your route is getting pricier or cheaper, and where it is likely headed next week. Still choosing? \"Cheapest to level\" ranks every crafting profession.",
+    "image": "/assets/updates/2026-11-28-price-trend.webp",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling"
+  },
+  {
+    "date": "2026-11-28",
     "title": "Profession leveling: every step adds up",
     "text": "Each step's Buy, Materials and \"You have\" now count the same crafts (\"buy for N to be safe\"), e.g. 114 bolts = 41 you have + 73 from 292 Silk Cloth. Buy used to come out short.",
     "image": "/assets/updates/2026-11-28-step-adds-up.webp",

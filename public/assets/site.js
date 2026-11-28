@@ -433,7 +433,8 @@
     return { cost: cost, got: got, first: l[0][0], last: l[Math.max(0, i - 1)][0] };
   };
   // 14 days of history for your auction house (/api/blizh, the GitHub job): wsHist() -> Promise
-  // {asOf, today, items: {id: [[day, lowest, usual, most listed, sold, ran out], ...]}} (null = not known), and
+  // {asOf, today, items: {id: [[day, lowest, usual, most listed, sold, ran out, TSM sold/day, TSM market, TSM historical], ...]}}
+  // (null = not known; TSM market/historical only on today's entry), and
   // wsSales(hist, id) -> {days, since, spd (sold per day), sr (share of listings that sell), usual} from full days
   var HISTP = {};
   window.wsHist = function (hs) {
@@ -444,7 +445,7 @@
       var items = {}, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
       for (var i = 1; i < L.length; i++) {
         var f = L[i].split(','); if (f[0] !== 'h') continue;
-        items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5])]; });
+        items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8])]; });
       }
       return { asOf: +head[1], today: today, items: items };
     }).catch(function () { return null; }));
