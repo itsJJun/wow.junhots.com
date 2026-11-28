@@ -93,6 +93,15 @@ button, select, input { font: 600 12px var(--body); }
 .pother { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); font-weight: 600; }
 .pchip { font: inherit; font-size: 12.5px; font-weight: 500; display: inline-flex; gap: 5px; align-items: center; padding: 2px 9px 2px 3px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
 .pchip .ico { width: 20px; height: 20px; border-radius: 50%; }
+.prank { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); font-weight: 600; }
+.prank .pchip b { font-weight: 700; } .prank .pchip .coin { font-size: inherit; }
+.prank .pchip.best { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
+.prank .tag { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 99px; } .prank .tag.best { color: var(--good); border: 1px solid var(--good); }
+.prank .tag.now { color: var(--accent); }
+.prof .pn:has(.prank-in) { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
+.prank-in { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; font: 700 12px var(--body); }
+.prank-in .tag { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 99px; } .prank-in .tag.best { color: var(--good); border: 1px solid var(--good); }
+.prank-in .tag.now { color: var(--accent); } .prank-in .tag.wait { color: var(--good); } .prank .tag.wait { color: var(--good); }
 .pchip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
 @media (max-width: 900px) { .profs { grid-template-columns: 1fr; } .pcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .wf-off { display: none !important; }
@@ -134,9 +143,18 @@ button, select, input { font: 600 12px var(--body); }
 .tile.main { border-color: var(--accent); }
 
 /* route ribbon */
-.ribbon { position: relative; height: 45px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.ribbon { position: relative; height: 54px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
 .seg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--bg); cursor: pointer; overflow: hidden; }
 .seg img { width: 22px; height: 22px; border-radius: 4px; border: 1px solid #000; }
+.seg { flex-direction: column; gap: 3px; }
+.seg .sc { font: 600 11px/1 var(--body); white-space: nowrap; } .seg .sc .coin { font-size: inherit; } .seg .sc.free { color: var(--good); }
+.facts .scost b { font-size: 13px; }
+.ctr { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--body); white-space: nowrap; vertical-align: middle; }
+.ctr.up { color: var(--bad); } .ctr.dn { color: var(--good); } .ctr.flat { color: var(--muted); } .ctr small { font-weight: 500; font-size: 11px; color: var(--muted); }
+.ctr svg { overflow: visible; } .ctr svg path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; } .ctr svg circle { fill: currentColor; }
+.tile .trd { display: block; margin-top: 2px; } .tile .trd .ctr { flex-wrap: wrap; row-gap: 3px; } .tile .trd svg { display: none; }
+.tile .fc { display: block; font-size: 12px; color: var(--muted); margin-top: auto; } .tile .fc .sig { display: block; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.tile.trt .ctr { font-size: 17px; } .tile.trt .ctr small { display: block; width: 100%; font-size: 12px; } .tile .fc b.up { color: var(--bad); } .tile .fc b.dn { color: var(--good); } .seg .ca { font-size: 10px; margin-left: 2px; } .ca.up { color: var(--bad); } .ca.dn { color: var(--good); } .facts .scost .free { color: var(--good); }
 .seg:hover, .seg:focus-visible { filter: brightness(1.3); }
 .axis { position: relative; height: 18px; font: 600 11px var(--mono); color: var(--muted); }
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
@@ -1147,7 +1165,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 <section class="card" aria-labelledby="routeH">
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="routeH">Your route</h2>
-    <span class="hint">Each block is one recipe. Click a block to jump to its step. Gold lines mark where you must visit a trainer.</span>
+    <span class="hint">Each block is one recipe, with what that step costs (<span class="ca up">▲</span> getting pricier, <span class="ca dn">▼</span> getting cheaper). Click a block to jump to its step. Gold lines mark where you must visit a trainer.</span>
   </div>
   <div class="ribbon" id="ribbon"></div>
   <div class="axis" id="axis"></div>
@@ -1932,8 +1950,34 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
   }
 
   // ---------- rendering ----------
+  // every crafting profession, cheapest real cost first, with its trend and next week
+  const CRAFT = PRIMARY.filter(k => PROFS[k]);
+  function profRank() {
+    return CRAFT.filter(k => !isMax(k)).map(k => {
+      const pl = planFor(k), tt = total(pl), net = tt.net, need = shopping(pl, k), amts = {};
+      for (const id in need) amts[id] = need[id].q;
+      const mp = matPts(amts), now = mp && mp[mp.length - 1], tr = mp && net > 10000 ? trendOf(mp.map(v => v - now + net)) : null;
+      return { k, pl, net, tt, tr: tr && Math.abs(tr.ch) >= 5 ? tr : null, o: outlook(pl, k) };
+    }).sort((a, b) => a.net - b.net);
+  }
+  // arrow + "level now" / "can wait" for one profession
+  const rankBits = r => { const up = r.tr && r.tr.ch > 0, when = r.o.k === "up" ? "now" : r.o.k === "dn" ? "wait" : "";
+    return (r.tr ? '<span class="ca ' + (up ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + '</span>' : '') + (when ? '<span class="tag ' + when + '">' + (when === "now" ? "level now" : "can wait") + '</span>' : ''); };
+  function rankHtml(rows) {
+    if (S.mine.length >= 2 || rows.length < 2) return "";
+    return '<div class="prank">Cheapest to level:' + rows.map((r, i) => {
+      const up = r.tr && r.tr.ch > 0, when = r.o.k === "up" ? "now" : r.o.k === "dn" ? "wait" : "";
+      const tip = LABEL(r.k) + " " + S.skill[r.k] + " → " + S.goal[r.k] + ": " + coinTxt(Math.max(0, r.net)) + " after money back" + (r.tt.back > 0.5 ? " (spend " + coinTxt(r.tt.upfront) + ", sell the crafts for " + coinTxt(r.tt.back) + ")" : "") +
+        (r.tr ? ". " + (up ? "Pricier" : "Cheaper") + " than " + r.tr.days + " days ago: " + (up ? "+" : "") + Math.round(r.tr.ch) + "%" : "") +
+        (when === "now" ? ". Next week likely pricier: level it now." : when === "wait" ? ". Next week likely cheaper: it can wait." : "");
+      return '<button class="pchip' + (i ? '' : ' best') + '" type="button" data-p="' + r.k + '" aria-pressed="' + (S.prof === r.k) + '" title="' + esc(tip) + '">' + icon(PICON(r.k)) + LABEL(r.k) + ' <b>' + (r.net < 0.5 ? 'free' : coin(r.net)) + '</b>' +
+        (i ? '' : '<span class="tag best">cheapest</span>') + rankBits(r) + '</button>';
+    }).join('') + '</div>';
+  }
   function renderProfs() {
-    const alloc = budgetAlloc(), cmp = profCompare(alloc);
+    const alloc = budgetAlloc(), cmp = profCompare(alloc), ranks = profRank(), RK = {};
+    ranks.forEach(r => { RK[r.k] = r; });
+    const myR = S.mine.map(k => RK[k]).filter(Boolean).sort((a, b) => a.net - b.net), cheapMine = myR.length === 2 && myR[1].net - myR[0].net > 100 ? myR[0].k : null;
     const card = k => {
       let sub;
       if (isMax(k)) sub = '300<span class="pill good">✓ Done</span>';
@@ -1943,16 +1987,16 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
         sub = a ? S.skill[k] + ' → <b>' + a.reach + '</b> ' + (a.spent < -0.5 ? 'and ' : 'with ') + spendTxt(a.spent) + (a.done ? ' (goal reached)' : ' of your budget') + (cmp && cmp.best === k ? '<span class="pill good" title="Goes further with your gold than your other profession">best for your gold</span>' : '') : S.skill[k] + ' → ' + S.goal[k] + ' · about ' + coin(tot.net);
       }
       return '<button class="prof" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) +
-        '<span style="display:grid;min-width:0"><span class="pn">' + LABEL(k) + '</span><span class="ps">' + sub + '</span></span></button>';
+        '<span style="display:grid;min-width:0"><span class="pn">' + LABEL(k) + (S.mine.includes(k) && RK[k] && !isMax(k) ? '<span class="prank-in">' + (cheapMine === k ? '<span class="tag best" title="Cheaper to finish than your other profession">cheaper</span>' : '') + rankBits(RK[k]) + '</span>' : '') + '</span><span class="ps">' + sub + '</span></span></button>';
     };
     const pick = i => '<select data-mine="' + i + '" aria-label="Profession ' + (i + 1) + '"><option value="">' + (i ? 'second…' : 'pick…') + '</option>' +
       PRIMARY.map(k => '<option value="' + k + '"' + (S.mine[i] === k ? ' selected' : '') + (S.mine[1 - i] === k ? ' disabled' : '') + '>' + LABEL(k) + '</option>').join('') + '</select>';
-    const others = PRIMARY.filter(k => !S.mine.includes(k));
+    const others = PRIMARY.filter(k => !S.mine.includes(k) && (S.mine.length >= 2 || !PROFS[k] || isMax(k)));
     $("profs").innerHTML =
       '<div class="pgrp"><div class="pgh">My 2 professions ' + pick(0) + pick(1) + '</div><div class="pcards" style="--n:2">' +
         (S.mine.length ? S.mine.map(card).join('') : '<div class="pempty" style="grid-column:1/-1">Pick yours above, or load GearSnapshot.lua.</div>') + '</div></div>' +
       '<div class="pgrp"><div class="pgh">Everyone can learn</div><div class="pcards" style="--n:3">' + SECONDARY.map(card).join('') + '</div></div>' +
-      '<div class="pother">Other professions:' + others.map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + '</button>').join('') + '</div>';
+      rankHtml(ranks) + '<div class="pother">Other professions:' + others.map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + '</button>').join('') + '</div>';
     $("profs").querySelectorAll("[data-p]").forEach(b => b.onclick = () => { S.prof = b.dataset.p; save(); render(); });
     $("profs").querySelectorAll("[data-mine]").forEach(s => s.onchange = () => {
       const i = +s.dataset.mine, m = S.mine.slice(); m[i] = s.value; S.mine = m.filter(Boolean); if (s.value) S.prof = s.value; save(); render(); });
@@ -2006,11 +2050,14 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
 
   function renderTiles(pl) {
     const t = total(pl);
-    let h = (pl.budget ? (pl.budget.spent < -0.5 ? '<div class="tile main"><span class="k">Budget used: none</span><span class="v">' + coin(-pl.budget.spent) + ' gained</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ': vendor sales pay back more than the materials you still buy</span></div>' : '<div class="tile main"><span class="k">Budget used</span><span class="v">' + coin(pl.budget.spent) + '</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ', expected, after vendor sales. BUY lines add a safety margin you keep</span></div>') : '<div class="tile main"><span class="k">Expected cost</span><span class="v">' + coin(t.net) + '</span><span class="d">' + (t.owned > 0 ? coin(t.owned) + ' of it covered by what you own' : 'materials + patterns − what you get back') + '</span></div>') +
+    let h = (pl.budget ? (pl.budget.spent < -0.5 ? '<div class="tile main"><span class="k">Budget used: none</span><span class="v">' + coin(-pl.budget.spent) + ' gained</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ': vendor sales pay back more than the materials you still buy</span></div>' : '<div class="tile main"><span class="k">Budget used</span><span class="v">' + coin(pl.budget.spent) + '</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ', expected, after vendor sales. BUY lines add a safety margin you keep</span></div>') : '<div class="tile main"><span class="k">Real cost</span><span class="v">' + coin(t.net) + '</span><span class="d">' + (t.owned > 0 ? 'after money back, ' + coin(t.owned) + ' from your bags' : 'after money back') + '</span></div>' +
+      '<div class="tile trt"><span class="k">Price trend</span>' + (() => { let tot = null; pl.segs.forEach(sg => { const p = !sg.none && stepPts(sg); if (!p) return; tot = tot ? tot.map((v, i) => v + p[i]) : p.slice(); });
+        const tr = tot && trendOf(tot.map(v => v - t.owned + (t.unlock - pl.segs.reduce((a, sg) => a + ((stepCost.get(sg) || {}).u || 0), 0)))); return tr ? '<span class="trd">' + trendHtml(tr, 110) + '</span>' : '<span class="d">Not enough price days yet</span>'; })() +
+        (() => { const o = outlook(pl); return '<span class="fc">Next week: ' + (o.k === "none" ? '<b>not enough data yet</b>' : '<b class="' + o.k + '">' + (o.k === "up" ? "likely pricier" : o.k === "dn" ? "likely cheaper" : "about the same") + '</b> <span class="gl sig" title="' + esc(o.title) + '">' + (o.mixed ? 'signs disagree' : o.agree + ' of ' + o.n + ' signs agree') + '</span>') + '</span>'; })() + '</div>') +
       (() => { const G = +S.budget > 0 ? +S.budget * 10000 : 0, r = cashNow, nb = Object.keys(r.batches).length, ns = Object.keys(r.short).length, bg = r.biggest;
         const why = ns ? 'more than your ' + coin(G) + ': marked short on ' + ns + ' step' + (ns > 1 ? 's' : '') + '. ' : nb ? 'with your ' + coin(G) + ', ' + nb + ' step' + (nb > 1 ? 's are' : ' is') + ' split into batches (marked on the step). ' : 'buy one step\'s BUY line at a time, vendor its crafts before the next. ';
         const big = bg && bg.c > 0.5 ? 'Biggest BUY line: ' + coin(bg.c) + ' (skill ' + bg.from + ' → ' + bg.to + ')' + (!nb && bg.c > r.peak + 0.5 ? ', partly paid by earlier vendor sales' : '') + '. ' : '';
-        return '<div class="tile"><span class="k">Most gold you need at once</span><span class="v">' + coin(r.peak) + '</span><span class="d">' + why + big + 'All at once: ' + coin(r.all) + '</span></div>'; })() +
+        return '<div class="tile"><span class="k">Gold to bring</span><span class="v">' + coin(r.peak) + '</span><span class="d">' + (ns || nb ? why : 'Buy one step at a time, vendor its crafts. ') + 'All at once: ' + coin(r.all) + '</span></div>'; })() +
       '<div class="tile"><span class="k">Money back</span><span class="v">' + coin(t.back) + '</span><span class="d">' + (canDE(S.prof) ? "vendor sales and disenchant value" : "vendor sales") + '</span></div>' +
       '<div class="tile"><span class="k">Crafts</span><span class="v num">' + fmtN(t.crafts) + '</span><span class="d">' + new Set(pl.segs.filter(s => !s.none).map(s => s.x.r.id)).size + ' recipes, ' + (pl.to - pl.from) + ' skill points</span></div>';
     if (t.missing.length) h += '<div class="tile" style="border-color:var(--bad)"><span class="k" style="color:var(--bad)">No recipe found</span><span class="v num">' + t.missing.map(s => s.from + "–" + s.to).join(", ") + '</span><span class="d">turn on patterns, or these need a drop or reputation pattern</span></div>';
@@ -2020,17 +2067,129 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     $("tiles").innerHTML = h;
   }
 
+  // ---------- cost trend: today's route at past days' usual prices ----------
+  let HIST = null;
+  if (window.wsHist && window.wsHouse) wsHist(wsHouse.get()).then(h => { if (h && h.items) { HIST = h; render(); } }).catch(() => {});
+  // material cost of {id: amount} on each day (first..today; today = current prices), or null with under 2 past days
+  function matPts(amts) {
+    if (!HIST) return null;
+    const today = HIST.today, ids = Object.keys(amts).filter(id => amts[id] > 0);
+    // the very first day of the history was partial (25 Nov): skip it while it is still in the window
+    if (!HIST.first) { let f = today, f0 = today; for (const id in HIST.items) HIST.items[id].forEach(d => { if (d[2] && d[0] < today) { f0 = Math.min(f0, d[0]); if (d[0] >= today - 13) f = Math.min(f, d[0]); } }); HIST.first = f === f0 ? f + 1 : f; }
+    if (today - HIST.first < 2) return null;
+    const pts = [];
+    for (let D = HIST.first; D <= today; D++) {
+      let c = 0;
+      ids.forEach(id => {
+        const u = price(id); if (!u) return;
+        let p = u.c;
+        if (u.src === "ah" && D < today) { const L = (HIST.items[id] || []).filter(d => d[2] && d[0] < today); if (L.length) { const b = L.filter(d => d[0] <= D); p = (b.length ? b[b.length - 1] : L[0])[2]; } }
+        c += p * amts[id];
+      });
+      pts.push(c);
+    }
+    return pts;
+  }
+  const stepAmts = sg => { const a = {}; (stepBuy.get(sg) || []).forEach(x => { if (!x.part) a[x.id] = (a[x.id] || 0) + (x.q || 0); }); return a; };
+  // a step's cost on each day: materials move with their prices, money back stays the vendor value (never more than the materials)
+  function stepPts(sg) {
+    const c = stepCost.get(sg), mp = c && matPts(stepAmts(sg)); if (!mp) return null;
+    const now = mp[mp.length - 1], cred = c.back > 0.5 ? sg.x.cred * sg.crafts : 0;
+    return mp.map(v => { const mat = now > 0 ? c.mat * v / now : c.mat; return mat - Math.min(cred, mat) + c.u; });
+  }
+  // {pts, ch: % now vs the oldest day of the last 7, days, d: change in copper}
+  function trendOf(pts) {
+    if (!pts || pts.length < 3) return null;
+    const i = Math.max(0, pts.length - 8), ref = pts[i], now = pts[pts.length - 1];
+    return { pts, ch: ref > 0.5 ? (now - ref) / ref * 100 : 0, days: pts.length - 1 - i, d: now - ref };
+  }
+  // "▼ 12% this week" + line; you are buying, so cheaper is green
+  function trendHtml(tr, w) {
+    if (!tr) return "";
+    const r = Math.round(tr.ch), k = r >= 1 ? "up" : r <= -1 ? "dn" : "flat", n = tr.pts.length, W = w || 70, H = 18;
+    const lo = Math.min(...tr.pts), hi = Math.max(...tr.pts), X = i => (i * W / (n - 1)).toFixed(1), Y = v => (hi === lo ? H / 2 : 2 + (hi - v) / (hi - lo) * (H - 4)).toFixed(1);
+    const svg = '<svg width="' + W + '" height="' + H + '" aria-hidden="true"><path d="' + tr.pts.map((v, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(v)).join('') + '"/><circle cx="' + X(n - 1) + '" cy="' + Y(tr.pts[n - 1]) + '" r="2.2"/></svg>';
+    const when = tr.days >= 7 ? "this week" : "in " + tr.days + " days";
+    return '<span class="ctr ' + k + '" title="This route at each day\'s usual auction house price, after money back. ' + (k === "up" ? "Getting dearer" : k === "dn" ? "Getting cheaper" : "About the same") + '.">' + (k === "up" ? "▲ " + r + "% pricier" : k === "dn" ? "▼ " + Math.abs(r) + "% cheaper" : "● same price") + ' <small>' + when.replace("in ", "than ").replace("this week", "than a week ago").replace(/days$/, "days ago") + '</small>' + svg + '</span>';
+  }
+  // ---------- next week: four signs, combined (Jun, 28 Nov: "compare what each does well and get the best version") ----------
+  // prices   our hourly auction house data: usual price now vs up to 7 days ago. What really happened; keeps going for a while.
+  // balance  TSM's real sales per day (demand) against how much is listed (supply, our data). Needs 3+ days of TSM.
+  // tsm      TSM's ~2-week value against its ~2-month value: a longer view while our own history is short.
+  // players  where players are levelling (Mat timing): the only sign that looks ahead, but it sees supply only.
+  // Each gives -1 (cheaper) .. +1 (dearer); weights 0.35 / 0.30 / 0.15 / 0.20 over the signs that exist.
+  const SIGNW = { prices: 0.35, balance: 0.30, tsm: 0.15, players: 0.20 };
+  const clamp1 = v => Math.max(-1, Math.min(1, v));
+  function matSigns(id) {
+    const s = {}, why = {}, u = price(id);
+    if (!u || u.src !== "ah") return null;
+    if (HIST && HIST.items[id]) {
+      const today = HIST.today, D = HIST.items[id].filter(d => d[0] >= (HIST.first || 0));
+      const past = D.filter(d => d[0] < today && d[2]);
+      if (past.length >= 2) { const ref = past[Math.max(0, past.length - 7)], ch = (u.c - ref[2]) / ref[2]; s.prices = clamp1(ch / 0.15); why.prices = "price " + (ch >= 0 ? "+" : "") + Math.round(ch * 100) + "% in " + (today - ref[0]) + " days"; }
+      const T = D.filter(d => d[6] > 0).slice(-8), Ls = D.filter(d => d[0] < today && d[3] > 0).slice(-7);
+      if (T.length >= 3 && Ls.length >= 2) {
+        const dD = Math.log(T[T.length - 1][6] / T[0][6]), dS = Math.log(Ls[Ls.length - 1][3] / Ls[0][3]);
+        s.balance = clamp1((dD - dS) / 0.3); why.balance = "sales " + (dD >= 0 ? "+" : "") + Math.round((Math.exp(dD) - 1) * 100) + "%, listed " + (dS >= 0 ? "+" : "") + Math.round((Math.exp(dS) - 1) * 100) + "%";
+      }
+      const t = D.filter(d => d[0] === today && d[7] > 0 && d[8] > 0)[0];
+      if (t) { const r = (t[7] - t[8]) / t[8]; s.tsm = clamp1(r / 0.15); why.tsm = "TSM 2-week price " + (r >= 0 ? "+" : "") + Math.round(r * 100) + "% vs 2-month"; }
+    }
+    const m = typeof MKT !== "undefined" && MKT.mat ? MKT.mat(id) : null;
+    if (m && m.k !== "steady") { s.players = { buy: 0.7, low: 0.3, wait: -0.7, dear: 0 }[m.k]; why.players = { buy: "players leaving its levels", low: "most players farm it now", wait: "players moving into its levels", dear: "few players farm it yet" }[m.k]; }
+    return { s, why };
+  }
+  function outlook(pl, prof) {
+    const need = shopping(pl, prof), agg = {}, wsum = {}, mats = [];
+    let all = 0;
+    for (const id in need) {
+      const u = price(id); if (!u || u.src !== "ah") continue;
+      const c = u.c * need[id].q, g = matSigns(id); if (!g || !(c > 0)) continue;
+      all += c; mats.push({ id, c, g });
+      for (const k in g.s) { agg[k] = (agg[k] || 0) + g.s[k] * c; wsum[k] = (wsum[k] || 0) + c; }
+    }
+    const keys = Object.keys(agg).filter(k => wsum[k] >= all * 0.5);   // a sign counts when it covers half the cost
+    if (!all || keys.length < 2) return { k: "none" };
+    let sc = 0, w = 0; keys.forEach(k => { agg[k] /= wsum[k]; sc += agg[k] * SIGNW[k]; w += SIGNW[k]; }); sc /= w;
+    const k = sc > 0.2 ? "up" : sc < -0.2 ? "dn" : "flat", sgn = k === "up" ? 1 : k === "dn" ? -1 : 0;
+    const agree = sgn ? keys.filter(x => Math.sign(agg[x]) === sgn && Math.abs(agg[x]) > 0.1).length : keys.filter(x => Math.abs(agg[x]) <= 0.25).length;
+    mats.sort((a, b) => b.c - a.c);
+    const top = mats[0], NM = { prices: "Prices", balance: "Sales vs listed", tsm: "TSM", players: "Players" };
+    const lines = keys.map(x => NM[x] + ": " + (agg[x] > 0.1 ? "pricier" : agg[x] < -0.1 ? "cheaper" : "flat"));
+    const tw = top ? itemName(top.id) + " (" + Math.round(top.c / all * 100) + "% of the cost): " + Object.values(top.g.why).join(", ") : "";
+    const mixed = !sgn && keys.some(x => agg[x] > 0.25) && keys.some(x => agg[x] < -0.25);
+    return { k, agree, mixed, n: keys.length, title: lines.join(" · ") + (tw ? ". " + tw + "." : "") };
+  }
+  // small arrow on a route block when that step's cost moved 5% and 1s or more
+  const stepArrow = sg => { const tr = trendOf(stepPts(sg)); if (!tr || Math.abs(tr.ch) < 5 || Math.abs(tr.d) < 100) return ""; const up = tr.ch > 0;
+    return '<span class="ca ' + (up ? 'up' : 'dn') + '" title="' + (up ? 'Dearer' : 'Cheaper') + ' than ' + tr.days + ' days ago: ' + (up ? '+' : '') + Math.round(tr.ch) + '%">' + (up ? '▲' : '▼') + '</span>'; };
+  let stepCost = new Map();
+  function stepCosts(v) {
+    const out = new Map(), uc = {}, seen = new Set();
+    (planFor(S.prof).unlocks || []).forEach(u => { uc[u.rod ? "t" + u.rod : "p" + u.rec.id] = u; });
+    v.segs.concat(v.rest || []).forEach(sg => {
+      if (sg.none) return;
+      const r = sg.x.r, unl = [];
+      ["p" + r.id].concat((r.tools || []).map(tl => "t" + tl)).forEach(k => { if (uc[k] && !seen.has(k)) { seen.add(k); unl.push(uc[k]); } });
+      const u = unl.reduce((a, x) => a + x.cost, 0);
+      out.set(sg, { mat: sg.matOut, back: sg.back, unl, u, net: sg.matOut - sg.back + u });
+    });
+    return out;
+  }
+  // "free" in green, else the gold
+  const costTxt = c => c.net < 0.5 ? '<span class="free">free</span>' : coin(c.net);
   const ZC = ["#d9b35b", "#8fb3d9", "#c79bd9", "#7fc9a0", "#d99a7f", "#b0b8c4"];
   function renderRibbon(v) {
     const pl = { from: v.from, to: v.goal, segs: v.segs.concat(v.rest) };
     const from = pl.from, to = pl.to, span = to - from;
     const pct = s => ((s - from) / span * 100);
+    stepCost = stepCosts(v);
     let h = "";
     pl.segs.forEach((sg, i) => {
       const w = pct(sg.to) - pct(sg.from);
       const bg = sg.none ? "var(--bad)" : ZC[i % ZC.length];
-      const label = sg.none ? "No recipe" : sg.x.r.n;
-      h += '<div class="seg" tabindex="0" role="link" data-i="' + i + '" title="' + esc(sg.from + "–" + sg.to + ": " + label) + '" aria-label="' + esc("Skill " + sg.from + " to " + sg.to + ": " + label) + '" style="left:' + pct(sg.from) + '%;width:' + w + '%;background:' + bg + '33;box-shadow:inset 0 -4px 0 ' + bg + '">' + (w > 3.2 && !sg.none ? (ICONS[sg.x.r.ic] ? '<img alt="" src="' + ICONS[sg.x.r.ic] + '">' : "") : "") + '</div>';
+      const sc = stepCost.get(sg), label = sg.none ? "No recipe" : sg.x.r.n + (sc ? ": costs " + (sc.net < 0.5 ? "nothing" : coinTxt(sc.net)) : "");
+      h += '<div class="seg" tabindex="0" role="link" data-i="' + i + '" title="' + esc(sg.from + "–" + sg.to + ": " + label) + '" aria-label="' + esc("Skill " + sg.from + " to " + sg.to + ": " + label) + '" style="left:' + pct(sg.from) + '%;width:' + w + '%;background:' + bg + '33;box-shadow:inset 0 -4px 0 ' + bg + '">' + (w > 3.2 && !sg.none ? (ICONS[sg.x.r.ic] ? '<img alt="" src="' + ICONS[sg.x.r.ic] + '">' : "") : "") + (w > 5.5 && sc ? '<span class="sc' + (sc.net < 0.5 ? ' free' : '') + '">' + (sc.net < 0.5 ? 'free' : coin(sc.net)) + stepArrow(sg) + '</span>' : '') + '</div>';
     });
     RANKS.forEach(r => { if (r.at >= from && r.at < to) h += '<div class="rank" style="left:' + pct(r.at) + '%"><b>' + r.name + '</b></div>'; });
     if (v.budget && v.to < v.goal) h += '<div class="overbudget" style="left:' + pct(v.to) + '%"><b>Budget ends</b></div>';
@@ -2204,6 +2363,7 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
   }
   function cashView(v) {
     stepBuy = stepBuys(v.segs.concat(v.rest), v.m);
+    stepCost = stepCosts(v);
     const G = +S.budget > 0 ? +S.budget * 10000 : 0;
     cashNow = cashWalk(v.segs, v.m, planFor(S.prof).unlocks, stepBuy, G, deLeftFor(S.prof));
     batchAt = cashNow.batches; shortAt = cashNow.short;
@@ -2297,8 +2457,10 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
         '<div class="shead">' + icon(r.ic) + '<div class="t"><span class="rng">Skill ' + sg.from + ' → ' + sg.to + '</span><span class="nm q-' + (r.q || "common") + '">' + esc(r.n) + (sg.free ? ' <span class="pill good">free points</span>' : "") + (r.src === "recipe" && r.buy && !S.known.includes(r.id) ? '<span class="skipb" data-skip="' + r.id + '"></span>' : "") + (batchAt[sg.from] ? ' <span class="pill warn" title="The BUY line below costs more than the gold you have at this point. Buy materials for about ' + batchAt[sg.from].crafts + ' crafts (' + coinTxt(batchAt[sg.from].each) + '), craft them, sell them to a vendor, then buy the next batch">buy in ' + batchAt[sg.from].n + ' batches of ' + coinTxt(batchAt[sg.from].each) + (cashNow.unl.get(sg) ? ', ' + (cashNow.unl.get(sg)[0].rod ? 'rod' : PROFS[S.prof].pat) + ' first' : '') + '</span>' : '') + (shortAt[sg.from] ? ' <span class="pill bad" title="Your gold runs out on this step\'s BUY line, and its crafts don\'t sell to a vendor, so batches can\'t help. Buy only the expected ' + Math.ceil(sg.crafts) + ' crafts, or bring more gold">' + coinTxt(shortAt[sg.from]) + ' short</span>' : '') + '</span>' + (fate ? '<span class="fateline">Then: ' + fate + '</span>' : '') + '</div>' +
         '<div class="right"><span class="crafts">' + Math.ceil(sg.crafts) + '× </span><span class="hint" title="About ' + Math.ceil(sg.crafts) + ' crafts on average. Buy for ' + sg.safe + ' so bad luck does not leave you short (9 times out of 10).">buy for ' + sg.safe + ' to be safe</span></div></div>' +
         '<div class="facts"><span>Skill-up chance <b>' + p0 + '%</b>' + (p1 !== p0 ? ' → <b>' + p1 + '%</b>' : "") + '</span>' +
-        (sg.free ? '<span>' + (S.prof === "tailoring" ? "Cloth" : "Materials") + ': <b>' + coin(sg.x.cost * sg.crafts) + '</b> (you keep them for later steps)</span>' : '<span title="Average for about ' + Math.ceil(sg.crafts) + ' crafts. Buy is for ' + sg.safe + ', to be safe.">Average cost <b>' + coin(sg.matOut) + '</b></span>') +
-        (sg.back > 0.5 ? '<span>Money back <b>' + coin(sg.back) + '</b></span>' : "") +
+        (() => { const c = stepCost.get(sg); if (!c) return '';
+          const parts = [coin(c.mat) + ' materials'].concat(c.back > 0.5 ? ['− ' + coin(c.back) + ' back'] : [], c.unl.map(u => '+ ' + coin(u.cost) + ' ' + (u.rod ? 'rod' : PROFS[S.prof].pat)));
+          return '<span class="scost" title="Average for about ' + Math.ceil(sg.crafts) + ' crafts. Buy is for ' + sg.safe + ', to be safe.">Step cost <b>' + costTxt(c) + '</b>' + (() => { const tr = trendOf(stepPts(sg)); return tr && Math.abs(tr.ch) >= 5 && Math.abs(tr.d) >= 100 ? ' ' + trendHtml(tr, 40) : ''; })() + (parts.length > 1 || c.mat > 0.5 ? ' <span class="muted">= ' + parts.join(' ') + '</span>' : '') + '</span>' +
+            (sg.free ? '<span class="muted">' + (S.prof === "tailoring" ? "Cloth" : "Materials") + ' ' + coin(sg.x.cost * sg.crafts) + ' counts in the steps that use them</span>' : ''); })() +
         '</div>' +
         dbar(r, sg.from, sg.to) +
         buyRow(sg, r, m) +
