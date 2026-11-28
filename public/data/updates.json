@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-11-28",
+    "title": "Load once, every open page updates",
+    "text": "Load your game files on any page and every other page you have open updates right away, with no refresh.",
+    "image": "/assets/updates/2026-11-28-every-tab.webp",
+    "link": "/",
+    "linkText": "Open Home"
+  },
+  {
+    "date": "2026-11-28",
     "title": "Profession leveling: buy silk or bolts?",
     "text": "Silk Cloth now shows the most to pay, like \"max 2s 12 each, else bolts\", on each step and in the shopping list. Spare silk and the bolts to make from it now match.",
     "image": "/assets/updates/2026-11-28-silk-limit.webp",
