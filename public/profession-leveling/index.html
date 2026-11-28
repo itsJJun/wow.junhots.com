@@ -1996,7 +1996,7 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
       '<div class="pgrp"><div class="pgh">My 2 professions ' + pick(0) + pick(1) + '</div><div class="pcards" style="--n:2">' +
         (S.mine.length ? S.mine.map(card).join('') : '<div class="pempty" style="grid-column:1/-1">Pick yours above, or load GearSnapshot.lua.</div>') + '</div></div>' +
       '<div class="pgrp"><div class="pgh">Everyone can learn</div><div class="pcards" style="--n:3">' + SECONDARY.map(card).join('') + '</div></div>' +
-      rankHtml(ranks) + '<div class="pother">Other professions:' + others.map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + '</button>').join('') + '</div>';
+      rankHtml(ranks) + '<div class="pother">Other professions:' + others.map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + (RK[k] && RK[k].tr ? '<span class="ca ' + (RK[k].tr.ch > 0 ? 'up" title="Pricier than ' + RK[k].tr.days + ' days ago">▲' : 'dn" title="Cheaper than ' + RK[k].tr.days + ' days ago">▼') + '</span>' : '') + '</button>').join('') + '</div>';
     $("profs").querySelectorAll("[data-p]").forEach(b => b.onclick = () => { S.prof = b.dataset.p; save(); render(); });
     $("profs").querySelectorAll("[data-mine]").forEach(s => s.onchange = () => {
       const i = +s.dataset.mine, m = S.mine.slice(); m[i] = s.value; S.mine = m.filter(Boolean); if (s.value) S.prof = s.value; save(); render(); });
@@ -2050,10 +2050,10 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
 
   function renderTiles(pl) {
     const t = total(pl);
-    let h = (pl.budget ? (pl.budget.spent < -0.5 ? '<div class="tile main"><span class="k">Budget used: none</span><span class="v">' + coin(-pl.budget.spent) + ' gained</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ': vendor sales pay back more than the materials you still buy</span></div>' : '<div class="tile main"><span class="k">Budget used</span><span class="v">' + coin(pl.budget.spent) + '</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ', expected, after vendor sales. BUY lines add a safety margin you keep</span></div>') : '<div class="tile main"><span class="k">Real cost</span><span class="v">' + coin(t.net) + '</span><span class="d">' + (t.owned > 0 ? 'after money back, ' + coin(t.owned) + ' from your bags' : 'after money back') + '</span></div>' +
+    let h = (pl.budget ? (pl.budget.spent < -0.5 ? '<div class="tile main"><span class="k">Budget used: none</span><span class="v">' + coin(-pl.budget.spent) + ' gained</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ': vendor sales pay back more than the materials you still buy</span></div>' : '<div class="tile main"><span class="k">Budget used</span><span class="v">' + coin(pl.budget.spent) + '</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ', expected, after vendor sales. BUY lines add a safety margin you keep</span></div>') : '<div class="tile main"><span class="k">Real cost</span><span class="v">' + coin(t.net) + '</span><span class="d">' + (t.owned > 0 ? 'after money back, ' + coin(t.owned) + ' from your bags' : 'after money back') + '</span></div>') +
       '<div class="tile trt"><span class="k">Price trend</span>' + (() => { let tot = null; pl.segs.forEach(sg => { const p = !sg.none && stepPts(sg); if (!p) return; tot = tot ? tot.map((v, i) => v + p[i]) : p.slice(); });
         const tr = tot && trendOf(tot.map(v => v - t.owned + (t.unlock - pl.segs.reduce((a, sg) => a + ((stepCost.get(sg) || {}).u || 0), 0)))); return tr ? '<span class="trd">' + trendHtml(tr, 110) + '</span>' : '<span class="d">Not enough price days yet</span>'; })() +
-        (() => { const o = outlook(pl); return '<span class="fc">Next week: ' + (o.k === "none" ? '<b>not enough data yet</b>' : '<b class="' + o.k + '">' + (o.k === "up" ? "likely pricier" : o.k === "dn" ? "likely cheaper" : "about the same") + '</b> <span class="gl sig" title="' + esc(o.title) + '">' + (o.mixed ? 'signs disagree' : o.agree + ' of ' + o.n + ' signs agree') + '</span>') + '</span>'; })() + '</div>') +
+        (() => { const o = outlook(pl); return '<span class="fc">Next week: ' + (o.k === "none" ? '<b>not enough data yet</b>' : '<b class="' + o.k + '">' + (o.k === "up" ? "likely pricier" : o.k === "dn" ? "likely cheaper" : "about the same") + '</b> <span class="gl sig" title="' + esc(o.title) + '">' + (o.mixed ? 'signs disagree' : o.agree + ' of ' + o.n + ' signs agree') + '</span>') + '</span>'; })() + '</div>' +
       (() => { const G = +S.budget > 0 ? +S.budget * 10000 : 0, r = cashNow, nb = Object.keys(r.batches).length, ns = Object.keys(r.short).length, bg = r.biggest;
         const why = ns ? 'more than your ' + coin(G) + ': marked short on ' + ns + ' step' + (ns > 1 ? 's' : '') + '. ' : nb ? 'with your ' + coin(G) + ', ' + nb + ' step' + (nb > 1 ? 's are' : ' is') + ' split into batches (marked on the step). ' : 'buy one step\'s BUY line at a time, vendor its crafts before the next. ';
         const big = bg && bg.c > 0.5 ? 'Biggest BUY line: ' + coin(bg.c) + ' (skill ' + bg.from + ' → ' + bg.to + ')' + (!nb && bg.c > r.peak + 0.5 ? ', partly paid by earlier vendor sales' : '') + '. ' : '';
@@ -2069,10 +2069,13 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
 
   // ---------- cost trend: today's route at past days' usual prices ----------
   let HIST = null;
-  if (window.wsHist && window.wsHouse) wsHist(wsHouse.get()).then(h => { if (h && h.items) { HIST = h; render(); } }).catch(() => {});
+  let histAsked = false;
+  function loadHist() { if (HIST || histAsked || !window.wsHist || !window.wsHouse) return; histAsked = true;
+    wsHist(wsHouse.get()).then(h => { if (h && h.items) { HIST = h; render(); } }).catch(() => {}); }
+  loadHist(); document.addEventListener("DOMContentLoaded", loadHist); window.addEventListener("load", loadHist);
   // material cost of {id: amount} on each day (first..today; today = current prices), or null with under 2 past days
   function matPts(amts) {
-    if (!HIST) return null;
+    loadHist(); if (!HIST) return null;
     const today = HIST.today, ids = Object.keys(amts).filter(id => amts[id] > 0);
     // the very first day of the history was partial (25 Nov): skip it while it is still in the window
     if (!HIST.first) { let f = today, f0 = today; for (const id in HIST.items) HIST.items[id].forEach(d => { if (d[2] && d[0] < today) { f0 = Math.min(f0, d[0]); if (d[0] >= today - 13) f = Math.min(f, d[0]); } }); HIST.first = f === f0 ? f + 1 : f; }
