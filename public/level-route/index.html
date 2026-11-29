@@ -2040,6 +2040,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
           for (var k5 = k6; k5 < tk; k5++) { var s5 = R.steps[ord[k5]]; if (s5.z !== s2.z || !s5.a || s5.a[1] == null || hidden(s5) || s5.t === 'section' || s5.t === 'note') continue;
             var d5 = Math.hypot(s5.a[1] - s2.a[1], (s5.a[2] - s2.a[2]) * AR); if (d5 < bd - 0.5) { bd = d5; bk = k5; } }
           if (bk >= 0) k2 = endStop(bk);
+          var sf = R.steps[ord[from]];   // (the kill spot you just did is nearer: do it there, before going on; Gnome Mage 46: Water Pouches by Caliph Scorpidsting)
+          if (!(pick && skipStop) && from < fromN && sf && sf.t === 'do' && sf.z === s2.z && sf.a && sf.a[1] != null && Math.hypot(sf.a[1] - s2.a[1], (sf.a[2] - s2.a[2]) * AR) < bd - 0.5) k2 = from;
         }
         if (k2 < 0 || k2 >= tk) k2 = startStop(tk);
         var k0 = pick && skipStop ? fromN : from; if (k2 < k0) k2 = tk - 1;   // (ahead: where you left off is the hand-in's place: right before the hand-in)
@@ -2424,6 +2426,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       }
       if (u2 && u2.n < here) here = u2.n;
     }
+    // the line right after the last one you pressed Done on, when you went on in the same place without it: it is still
+    // where you are (Dwarf Paladin 54: an upload counted older lines done there and skipped Cleansing Felwood)
+    if (ld) { var tl = -1, rt = null; for (i = 0; i < lastDone; i++) if (ticks[i + ':' + R.steps[i].t] === 1) tl = i;
+      if (tl >= 0) rows.forEach(function (r) { if (r.k === 'step' && (r.i === tl || (r.more || []).some(function (m) { return m.i === tl; }))) rt = r; });
+      if (rt) for (var jt1 = rt.n + 1; jt1 < ld.n; jt1++) { var rq = rows[jt1]; if (rq.k === 'travel') break;
+        if (rq.k === 'step' && rq.i < R.n0 && rq.s.t !== 'note' && !isDone(rq)) { if (jt1 < here) here = jt1; break; } } }
     // objectives right before it of quests handed in at that place: they come first
     if (here < rows.length) {
       var tq = {}; for (var jt = here; jt < rows.length && rows[jt].k !== 'travel'; jt++) { var rt0 = rows[jt]; if (rt0.k === 'step' && !isDone(rt0)) stepsOf(rt0).forEach(function (s) { if (s.t === 'turnin' && s.q && !doneQ.has(s.q)) tq[s.q] = 1; }); }
@@ -2530,7 +2538,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     stops.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step') [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) { var s = m.s; if (!s.q) return;
       if (s.t === 'accept') { if (aCh[s.q] == null) aCh[s.q] = st.ch; if (isDone(r)) hv.add(s.q); }
       else if (s.t === 'turnin' && m.i < R.n0) tIn[s.q] = { s: s, ch: st.ch }; }); }); });
-    var lgA = {};
+    var lgA = {}, p0I = {};
+    if (pick0) pick0.sts.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step' && r.i < R.n0) p0I[r.i] = 1; }); });   // (stops on the trip back shown before: a 'no' answered earlier for one of them is old)
     rows.forEach(function (r) { if (r.k === 'step' && r.n >= here && r.i >= R.n0 && r.s.t === 'do' && r.s.lg && r.s.q) lgA[r.s.q] = 1; });   // objectives that come again ahead (a line from your log): not a reason to go back
     var pmC = pmOn() ? pmGet().c : {}, pkYes = function (c) { return !!c && pmC[c.idx + ':' + c.name] === 1; };   // (a part you said yes to)
     var candC = {}, other = function (s, c) { return s.t !== 'accept' && aCh[s.q] && aCh[s.q] !== c && (!hv.has(s.q) || pkYes(aCh[s.q]) && candC[aCh[s.q].idx]); };   // (a quest you have, picked up in a part you said yes to: its lines go with that part's trip, when there is one)
@@ -2542,7 +2551,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (c.idx > hereStop.ch.idx || !c.rows.length || c.rows[c.rows.length - 1].i < win[0] && !pkYes(c)) return;   // (a part you said yes to stays, even once your level has left it behind)
       var inCh = {}, v = { c: c, xp: 0, ups: [], dun: null, st: null, sts: [], chs: [], oq: {}, lgs: [] };
       var yesC = pkYes(c) || cur && Object.keys(pmC).some(function (k) { return k.indexOf('h' + c.idx + ':') === 0 && pmC[k] === 1; });   // (a part you said yes to going back in)
-      var noS = function (st) { if (!cur) return false; var r0 = st.rows.find(function (r) { return r.k === 'step' && r.i < R.n0 && pmC['h' + c.idx + ':' + r.i] != null; }); return pmC['h' + c.idx + ':' + (r0 ? r0.i : st.gi)] === 0; };   // (a stop of the part you are in that you said no to: the answer is kept by its first line still to do then, so lines done since don't lose it)
+      var noS = function (st) { if (!cur || st.rows.some(function (r) { return r.k === 'step' && r.i < R.n0 && p0I[r.i]; })) return false; var r0 = st.rows.find(function (r) { return r.k === 'step' && r.i < R.n0 && pmC['h' + c.idx + ':' + r.i] != null; }); return pmC['h' + c.idx + ':' + (r0 ? r0.i : st.gi)] === 0; };   // (a stop of the part you are in that you said no to: the answer is kept by its first line still to do then, so lines done since don't lose it)
       var ahd = function (s, st) { return s.t === 'do' && (lgA[s.q] && !(yesC && !noS(st)) || yesC && noS(st) && logQ.has(s.q)); };   // objectives of your log drawn ahead, not going back (a part you said yes to keeps them; a stop you said no to doesn't)
       c.rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (s.t === 'turnin') inCh[s.q] = 1; }); });
       // you can do it now: in your log, or your level, not grey, and the quests before it done (or in this part)
