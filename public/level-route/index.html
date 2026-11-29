@@ -2542,6 +2542,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (c.idx > hereStop.ch.idx || !c.rows.length || c.rows[c.rows.length - 1].i < win[0] && !pkYes(c)) return;   // (a part you said yes to stays, even once your level has left it behind)
       var inCh = {}, v = { c: c, xp: 0, ups: [], dun: null, st: null, sts: [], chs: [], oq: {}, lgs: [] };
       var yesC = pkYes(c) || cur && Object.keys(pmC).some(function (k) { return k.indexOf('h' + c.idx + ':') === 0 && pmC[k] === 1; });   // (a part you said yes to going back in)
+      var noS = function (st) { if (!cur) return false; var r0 = st.rows.find(function (r) { return r.k === 'step' && r.i < R.n0 && !isDone(r); }); return pmC['h' + c.idx + ':' + (r0 ? r0.i : st.gi)] === 0; };   // (a stop of the part you are in that you said no to)
+      var ahd = function (s, st) { return s.t === 'do' && (lgA[s.q] && !(yesC && !noS(st)) || noS(st) && logQ.has(s.q)); };   // objectives of your log drawn ahead, not going back (a part you said yes to keeps them; a stop you said no to doesn't)
       c.rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (s.t === 'turnin') inCh[s.q] = 1; }); });
       // you can do it now: in your log, or your level, not grey, and the quests before it done (or in this part)
       var open = function (q) {
@@ -2555,7 +2557,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         st.rows.forEach(function (r) {
           stepsOf(r).forEach(function (s) {
             if (!s.q || !open(s.q) || other(s, c)) return;
-            if (s.t === 'do' && lgA[s.q] && !yesC) { if (!isDone(r) && v.lgs.indexOf(st) < 0) v.lgs.push(st); return; }   // (a part you said yes to keeps them: going back there, they aren't drawn ahead)
+            if (ahd(s, st)) { if (!isDone(r) && v.lgs.indexOf(st) < 0) v.lgs.push(st); return; }   // (a part you said yes to keeps them: going back there, they aren't drawn ahead)
             if (!isDone(r) && s.t !== 'accept' && aCh[s.q] && aCh[s.q] !== c && hv.has(s.q) && pkYes(aCh[s.q])) v.yq = 1;   // (a quest picked up in a part you said yes to)
             if (s.t === 'accept' && !hv.has(s.q) && tIn[s.q] && tIn[s.q].ch !== c && !v.oq[s.q]) { v.oq[s.q] = 1; v.xp += xpAt(tIn[s.q].s, L); }   // its hand-in in a later part
             if (!isDone(r)) { if (!v.st) v.st = st; if (v.sts.indexOf(st) < 0) v.sts.push(st); }
@@ -2581,7 +2583,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var r00 = st.rows.find(function (r) { return r.k === 'step' && r.i < R.n0 && !isDone(r); }), hk0 = 'h' + c.idx + ':' + (r00 ? r00.i : st.gi);
         if (pmGet().c[hk0] != null) return; PMN.c[hk0] = 0; PMN.hs[hk0] = v.st || st; });
       if (!v.st) return;
-      v.secs = 0; v.sts.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r) && !(!yesC && stepsOf(r).every(function (s) { return s.t === 'do' && lgA[s.q]; }))) v.secs += rowSecs(r); }); });
+      v.secs = 0; v.sts.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r) && !stepsOf(r).every(function (s) { return ahd(s, st); })) v.secs += rowSecs(r); }); });
       if (!cur) v.secs += tripSecs(v.st, L);
       v.rank = v.ups.length ? 0 : v.dun ? 1 : v.chain || v.xp > 0 && v.xp / Math.max(60, v.secs) >= PACE ? 2 : 9;
       // a part you are standing in: its stops around you are on your way, so they count (not the rest of the part)
