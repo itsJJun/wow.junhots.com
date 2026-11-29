@@ -1995,7 +1995,6 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     for (var i = 0; i < n0; i++) if (R.steps[i].q) { inR[R.steps[i].q] = 1; if (R.steps[i].t === 'turnin') tinAt[R.steps[i].q] = i; }
     var ord = R.steps.map(function (s, k) { return k; }), from = ord.indexOf(hi) >= 0 ? ord.indexOf(hi) : 0;
     var fromN = hn && ord.indexOf(hn.i) >= 0 ? ord.indexOf(hn.i) : from;
-    var dAhead = false; for (var hd2 = here; hd2 < rows.length && rows[hd2].k !== 'travel'; hd2++) if (rows[hd2].k === 'step' && rows[hd2].i < n0 && isDone(rows[hd2])) { dAhead = true; break; }   // (lines done right after where you are: you stand there, not at the line before)
     var behind = function (q) { return inR[q] && tinAt[q] != null && !cuT[q] && !hidden(R.steps[tinAt[q]]) && ord.indexOf(tinAt[q]) < fromN; };
     var findZ = function (z, k0) { for (var k = k0; k < ord.length; k++) { var s = R.steps[ord[k]]; if (s.z === z && s.a && !s.in && !hidden(s) && s.t !== 'section' && (k >= fromN || cuI[ord[k]] || k === from || k === k0)) return k; } return -1; };   // (the place you stand counts too, and the place it starts from; not a line inside a dungeon run)
     // the last step of the stop that step k is in (same zone, same place)
@@ -2036,16 +2035,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       dl.filter(function (i2) { return !inLogDone(R.steps[i2]) && !ticks[i2 + ':do']; }).forEach(function (i2) {
         var s2 = R.steps[i2], z = findZ(s2.z, fromN), k2 = z >= 0 && z < tk ? endStop(z) : -1;
         if (k2 >= 0 && s2.a && s2.a[1] != null) {   // the stop ahead nearest the objective (not just the first one: it stays put while you play on)
-          var near = function (k6) { var bd = 1e9, bk = -1;
-            for (var k5 = k6; k5 < tk; k5++) { var s5 = R.steps[ord[k5]]; if (s5.z !== s2.z || !s5.a || s5.a[1] == null || hidden(s5) || s5.t === 'section' || s5.t === 'note') continue;
-              var d5 = Math.hypot(s5.a[1] - s2.a[1], (s5.a[2] - s2.a[2]) * AR); if (d5 < bd - 0.5) { bd = d5; bk = k5; } }
-            return bk; };
+          var bd = 1e9, bk = -1;
           var k6 = fromN < anc.length && anc[fromN] >= 0 && anc[fromN] < z ? anc[fromN] : z;   // (the stop you stand at counts from its first line: lines of it you did don't move the objective on)
-          var bk = near(k6);
-          if (!(pick && skipStop) && from < fromN && anc[from] >= 0 && anc[from] < k6 && !dAhead) {   // the stop of the last line you did counts too: an objective next to it stays there once that line is done
-            var bk2 = near(anc[from]), e2 = bk2 >= 0 ? endStop(bk2) : -1, a2 = e2 >= 0 ? R.steps[ord[anc[e2] >= 0 ? anc[e2] : e2]] : null;
-            if (bk2 >= 0 && (e2 >= fromN || a2 && a2.a && a2.a[1] != null && Math.hypot(s2.a[1] - a2.a[1], (s2.a[2] - a2.a[2]) * AR) >= 2.2)) bk = bk2;   // (... as a stop of its own: never inside a stop behind you)
-          }
+          for (var k5 = k6; k5 < tk; k5++) { var s5 = R.steps[ord[k5]]; if (s5.z !== s2.z || !s5.a || s5.a[1] == null || hidden(s5) || s5.t === 'section' || s5.t === 'note') continue;
+            var d5 = Math.hypot(s5.a[1] - s2.a[1], (s5.a[2] - s2.a[2]) * AR); if (d5 < bd - 0.5) { bd = d5; bk = k5; } }
           if (bk >= 0) k2 = endStop(bk);
         }
         if (k2 < 0 || k2 >= tk) k2 = startStop(tk);
@@ -2549,8 +2542,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (c.idx > hereStop.ch.idx || !c.rows.length || c.rows[c.rows.length - 1].i < win[0] && !pkYes(c)) return;   // (a part you said yes to stays, even once your level has left it behind)
       var inCh = {}, v = { c: c, xp: 0, ups: [], dun: null, st: null, sts: [], chs: [], oq: {}, lgs: [] };
       var yesC = pkYes(c) || cur && Object.keys(pmC).some(function (k) { return k.indexOf('h' + c.idx + ':') === 0 && pmC[k] === 1; });   // (a part you said yes to going back in)
-      var noS = function (st) { if (!cur) return false; var r0 = st.rows.find(function (r) { return r.k === 'step' && r.i < R.n0 && !isDone(r); }); return pmC['h' + c.idx + ':' + (r0 ? r0.i : st.gi)] === 0; };   // (a stop of the part you are in that you said no to)
-      var ahd = function (s, st) { return s.t === 'do' && (lgA[s.q] && !(yesC && !noS(st)) || noS(st) && logQ.has(s.q)); };   // objectives of your log drawn ahead, not going back (a part you said yes to keeps them; a stop you said no to doesn't)
+      var noS = function (st) { if (!cur) return false; var r0 = st.rows.find(function (r) { return r.k === 'step' && r.i < R.n0 && pmC['h' + c.idx + ':' + r.i] != null; }); return pmC['h' + c.idx + ':' + (r0 ? r0.i : st.gi)] === 0; };   // (a stop of the part you are in that you said no to: the answer is kept by its first line still to do then, so lines done since don't lose it)
+      var ahd = function (s, st) { return s.t === 'do' && (lgA[s.q] && !(yesC && !noS(st)) || yesC && noS(st) && logQ.has(s.q)); };   // objectives of your log drawn ahead, not going back (a part you said yes to keeps them; a stop you said no to doesn't)
       c.rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (s.t === 'turnin') inCh[s.q] = 1; }); });
       // you can do it now: in your log, or your level, not grey, and the quests before it done (or in this part)
       var open = function (q) {
