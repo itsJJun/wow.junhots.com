@@ -1,6 +1,22 @@
 [
   {
     "date": "2026-11-28",
+    "title": "Level route: our own quest order",
+    "text": "Every route now uses its own quest order, built for your race and class: zone by zone, hand-ins batched, dungeon quests kept, never more than 40 quests in your log. Parts are named by their zones.",
+    "image": "/assets/updates/2026-11-28-own-quest-order.webp",
+    "link": "/level-route/",
+    "linkText": "Open Level route"
+  },
+  {
+    "date": "2026-11-28",
+    "title": "Gear Snapshot 1.12: no more blank saves",
+    "text": "A /reload during a loading screen could save an empty character (no gear or talents). 1.12 skips that save and keeps your last good data. Download it again from Set up once.",
+    "image": "/assets/updates/2026-11-28-gear-snapshot-1-12.webp",
+    "link": "/setup/",
+    "linkText": "Open Set up once"
+  },
+  {
+    "date": "2026-11-28",
     "title": "Profession leveling: cost of each craft and each point",
     "text": "Every step shows what one craft and one skill point cost, so steps compare at a glance. The price trend can also use older days from your own Auctionator or Gear Snapshot scans.",
     "image": "/assets/updates/2026-11-28-each-craft.webp",
