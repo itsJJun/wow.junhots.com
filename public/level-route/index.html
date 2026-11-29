@@ -2697,7 +2697,22 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       });
       if (sts.length && skip.indexOf(sts[0].ch.name) < 0) cands.push({ sts: sts, c: sts[0].ch, xp: inPart[p] ? 0 : WORTH[p], ups: Object.keys(lkAll).filter(function (q) { return +lkAll[q] === +p && upMine && upMine.byId[q]; }).map(Number), dun: null, st: sts[0], chain: +p, rank: 2 });
     });
-    if (!cands.length) return;
+    // a quest you have, picked up in a part you said yes to, with lines still behind you: a trip back even when that
+    // part's own stops are all done (Jun 29 Nov follow check: ticking the part's stops kept it, the file load with the
+    // same quests done dropped it)
+    var yesBehind = function () {
+      var hN = hereStop.rows[0].n, out = null;
+      Array.from(logQ.keys()).some(function (q) {
+        if (doneQ.has(q) || TT[q]) return false;
+        var a = null; for (var i = 0; i < rows.length && !a; i++) { var r = rows[i]; if (r.k === 'step' && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q === q; })) a = { r: r }; }
+        if (!a || a.r.n >= hN || !isDone(a.r)) return false;
+        var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) || skip.indexOf(sa.ch.name) >= 0) return false;
+        var r1 = rows.find(function (r) { return r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); }); });
+        if (r1) out = sa.ch; return !!r1;
+      });
+      return out;
+    };
+    if (!cands.length) { var yc = yesBehind(); if (!yc) return; cands.push({ c: yc, sts: [], ups: [], xp: 0, chs: [], dun: null, rank: 2, st: { gi: 0 } }); }
     // ONE plan with every part and chain worth it, oldest first (Jun 26 Nov: finishing one part used to open a new
     // detour to the next part, so "Where I am" jumped somewhere the page never showed)
     cands.sort(function (a, b) { return a.st.gi - b.st.gi; });
@@ -2796,6 +2811,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       }
       if (first.length) best.sts = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; }));
     }
+    if (!best.sts.length) return;
     best.st = best.sts[0];
     pick = best; skipStop = hereStop; hereStop = best.st; here = best.st.rows[0].n;
   }
