@@ -3,6 +3,7 @@
 # The job keeps the last snapshot and 14 days of history in the Actions cache (.bliz-state) to count what sold.
 # Secrets (repo Settings > Secrets and variables > Actions): BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, ADMIN_PASSWORD.
 # A push to a claude/* branch that changes the job only builds the bundles (artifact), it does not send them.
+# Once a day it also keeps a log of every ended listing on US house 113 (artifact "life", see LIFE_HOUSE in the script).
 name: Blizzard prices
 on:
   schedule:
@@ -46,3 +47,10 @@ jobs:
           name: bliz
           path: out/
           retention-days: 2
+      # US house 113: every listing that ended, with how our sold rule read it (made once a day at 12 UTC), to check the rule
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('out/life-*.csv.gz') != ''
+        with:
+          name: life
+          path: out/life-*.csv.gz
+          retention-days: 14
