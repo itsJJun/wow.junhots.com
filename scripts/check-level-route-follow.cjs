@@ -48,11 +48,12 @@ const HOOK = `
     },
     // quests whose pickup, objective or hand-in you ticked anywhere (they count as in your log / handed in)
     ticked: function () {
-      var a = {}, t = {};
+      var a = {}, t = {}, d = {};
       rows.forEach(function (r) { if (r.k === 'step') [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
+        if (m.s.q && m.s.t === 'do') d[m.s.q] = d[m.s.q] !== 0 && !!(ticks[m.i + ':do'] || ticks['q' + m.s.q + ':do']) ? 1 : 0;
         if (m.s.q && ticks[m.i + ':' + m.s.t]) { if (m.s.t === 'accept' || m.s.t === 'do') a[m.s.q] = 1; if (m.s.t === 'turnin') t[m.s.q] = 1; } }); });
       Object.keys(ticks).forEach(function (k) { var m = /^q(\\d+):(\\w+)$/.exec(k); if (m) { if (m[2] === 'turnin') t[m[1]] = 1; } });
-      return { a: Object.keys(a).map(Number), t: Object.keys(t).map(Number) };
+      return { a: Object.keys(a).map(Number), t: Object.keys(t).map(Number), d: Object.keys(d).filter(function (q) { return d[q]; }).map(Number) };   // d: every objective line ticked (the game says it's ready)
     },
     // a line by kind and step ('step:434', 'fp:499': a flight path line shares the number of its step)
     untickI: function (key) { var r = rows.find(function (r) { return r.k + ':' + r.i === key; }); if (r) { setTick(r, false); saveTicks(); render(); } },
@@ -126,7 +127,7 @@ const srv = http.createServer((q, r) => {
           } else {
             for (let k = 0; k < n; k++) { await p.click('#doneBtn').catch(() => {}); }
             await p.waitForTimeout(50);
-            tk = await ev(() => window.__lrT.ticked());
+            tk = await ev(() => window.__lrT.ticked()); tk.d.forEach(q => ready.add(q));
           }
           const before = await left();
           if (PLAY) { const dn = new Set([...tk.a.map(q => q + ':accept'), ...tk.t.map(q => q + ':turnin'), ...[...ready].map(q => q + ':do')]); before.seq = before.seq.filter(x => !dn.has(x)); }
