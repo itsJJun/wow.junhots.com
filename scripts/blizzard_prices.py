@@ -63,7 +63,8 @@ Bundle (what is posted): one JSON line {"v":1,"region":"us","k":"p","asOf":...,"
   "h":{"113":[start,end,items,"H",house snapshot time],...}}
   then the gzip sections back to back; start/end are byte offsets in the whole body.
 """
-import base64, csv, email.utils, gzip, io, json, os, pickle, re, statistics, sys, time, urllib.parse, urllib.request
+import base64, bisect, csv, email.utils, gzip, io, json, os, pickle, re, statistics, sys, time, urllib.parse, urllib.request
+from array import array
 from concurrent.futures import ThreadPoolExecutor
 
 RULESET = 1
@@ -172,8 +173,15 @@ def prices_text(snap, house, cur, suffix_of):
     return '\n'.join(lines) + '\n', items
 
 
-def sold_units(prev, cur):
-    """units sold and units that ran out (expired) per item between two hourly snapshots of one house"""
+LIFE_HOUSE = ('us', 113)   # the house whose ended listings are logged one by one (checking the sold rule, 29 Nov 2026)
+LIFE_DAYS = 2   # a dump is made every day at 12 UTC, so 2 days overlap
+LIFE_V = {'sold': 1, 'cheaper': 2, 'relist': 3, 'out': 4, 'part': 5}
+
+
+def sold_units(prev, cur, log=None):
+    """units sold and units that ran out (expired) per item between two hourly snapshots of one house.
+    log: a list that gets (auction id, item, units, unit price, how it ended) for every listing that ended or shrank,
+    how it ended = sold / cheaper (gone while a cheaper one stayed) / relist (same stack listed again) / out / part"""
     sold, gone, kept, fresh = {}, {}, {}, {}
     for aid, p in prev.items():   # the cheapest of last hour's listings that are still up, per item
         if aid in cur and (p[0] not in kept or p[2] < kept[p[0]]):
@@ -189,13 +197,41 @@ def sold_units(prev, cur):
                     again = fresh.get((p[0], p[1]))
                     if again and min(again) <= p[2]:   # the same stack listed again at or under its price: a repost
                         again.remove(min(again))
+                        if log is not None: log.append((aid, p[0], p[1], p[2], 'relist'))
                         continue
                     sold[p[0]] = sold.get(p[0], 0) + p[1]
+                    if log is not None: log.append((aid, p[0], p[1], p[2], 'sold'))
+                elif log is not None:
+                    log.append((aid, p[0], p[1], p[2], 'cheaper'))
             else:           # under 2 hours left: most of these ran out
                 gone[p[0]] = gone.get(p[0], 0) + p[1]
+                if log is not None: log.append((aid, p[0], p[1], p[2], 'out'))
         elif c[1] < p[1]:   # a commodity listing that shrank
             sold[p[0]] = sold.get(p[0], 0) + p[1] - c[1]
+            if log is not None: log.append((aid, p[0], p[1] - c[1], p[2], 'part'))
     return sold, gone
+
+
+def life_add(state, snap, rows):
+    """keep LIFE_DAYS of ended listings (compact arrays in the state): auction id, item, units, unit price, hour, how"""
+    L = state.get('life')
+    if not L:
+        L = state['life'] = {'aid': array('q'), 'item': array('l'), 'n': array('l'), 'unit': array('q'), 't': array('q'), 'v': array('b')}
+    for aid, item, n, unit, how in rows:
+        L['aid'].append(aid); L['item'].append(item); L['n'].append(n); L['unit'].append(unit); L['t'].append(snap); L['v'].append(LIFE_V[how])
+    cut = bisect.bisect_left(L['t'], snap - LIFE_DAYS * 86400)
+    if cut:
+        for k in L: del L[k][:cut]
+
+
+def life_dump(state, path):
+    """the kept log as gzip CSV: auction id,item,units,unit price,gone by (unix time of the snapshot),how"""
+    L, names = state.get('life'), {v: k for k, v in LIFE_V.items()}
+    if not L: return
+    lines = ['aid,item,units,unit,gone_by,how'] + ['%d,%d,%d,%d,%d,%s' % (L['aid'][i], L['item'][i], L['n'][i], L['unit'][i], L['t'][i], names[L['v'][i]])
+                                                     for i in range(len(L['aid']))]
+    open(path, 'wb').write(gzip.compress(('\n'.join(lines) + '\n').encode(), 6))
+    print('life log', len(L['aid']), 'rows ->', path)
 
 
 TSM_URL = 'https://public-data.tradeskillmaster.com/forever/%s/region/items.csv'
@@ -350,7 +386,9 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
     for h, t, cur in sorted(got):
         text, items = prices_text(snap, h, cur, suffix_of)
         prev = state['prev'].get(h)
-        sold = sold_units(prev, cur) if compare and prev else None
+        log = [] if (region, h) == LIFE_HOUSE else None
+        sold = sold_units(prev, cur, log) if compare and prev else None
+        if log: life_add(state, snap, log)
         update_history(state['hist'].setdefault(h, {}), today, items, sold)
         p_secs.append((h, text)); h_secs.append((h, history_text(snap, h, state['hist'][h], tsm)))
         meta[h] = [len(items), fac.get(h, '?'), t]; per_house[h] = items
@@ -371,6 +409,8 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         os.makedirs(out_dir, exist_ok=True)
         open(os.path.join(out_dir, region + '-p.bin'), 'wb').write(pb)
         open(os.path.join(out_dir, region + '-h.bin'), 'wb').write(hb)
+        if region == LIFE_HOUSE[0] and (time.gmtime(snap).tm_hour == 12 or os.environ.get('LIFE_DUMP') == '1'):
+            life_dump(state, os.path.join(out_dir, 'life-%s-%d.csv.gz' % LIFE_HOUSE))
     if send:
         post(region, 'p', pb); post(region, 'h', hb)
     state['asOf'] = snap
