@@ -1,8 +1,8 @@
 [
   {
     "date": "2026-11-29",
-    "title": "Level route: 6-11 hours faster",
-    "text": "Class, dungeon and chain quests now sit where the route already passes, so you walk back less. Escort quests are timed from the real escort path. Auction House buy steps show today's price. Ticking a pickup while going back keeps its kill stop.",
+    "title": "Level route: up to 11 hours faster, steadier ticks",
+    "text": "On 46 of 56 routes, class, dungeon and chain quests now sit where the route already passes (6-11 hours faster). Everything at one NPC is one block. Ticking a line never moves, greys or skips another stop. Dungeon quests never show under Abandon. Escort quests are timed from the real path, Auction House buy steps show today's price, and the zoomed-in map is cleaner.",
     "image": "/assets/updates/2026-11-29-route-faster.webp",
     "link": "/level-route/",
     "linkText": "Open Level route"
