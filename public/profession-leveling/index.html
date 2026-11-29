@@ -1698,14 +1698,14 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     return { d: (b.net + b.owned) - (a.net + a.owned), cost: a.net, reachWith: reachWith(withP, B, prof), reachWithout: reachWith(without, B, prof), missing: b.missing.length > a.missing.length };
   }
   function skipBadge(s) {
-    if (!s) return '<span class="pill mute" title="Working out what this pattern saves">pattern saves …</span>';
-    let txt, cls;
-    if (s.missing) { txt = "needed: no other recipe"; cls = "bad"; }
-    else if (s.d > 50) { txt = "pattern saves " + coinTxt(s.d); cls = s.d > 5000 ? "bad" : "warn"; }
-    else if (s.d < -50) { txt = "skip it: " + coinTxt(-s.d) + " cheaper"; cls = "good"; }
-    else { txt = "pattern saves nothing"; cls = "good"; }
+    if (!s) return '<span class="pill mute" title="Working out if it is worth its price">…</span>';
+    let txt, cls, tip;
+    if (s.missing) { txt = "needed: no other recipe"; cls = "bad"; tip = "No other recipe gives these points."; }
+    else if (s.d > 50) { txt = "pays for itself +" + coinTxt(s.d); cls = "good"; tip = "Its cheaper crafts make back its price, and you end up " + coinTxt(s.d) + " ahead of the cheapest route without it."; }
+    else if (s.d < -50) { txt = "costs " + coinTxt(-s.d) + " more than it saves"; cls = "warn"; tip = "The cheapest route without it is " + coinTxt(-s.d) + " cheaper."; }
+    else { txt = "breaks even"; cls = "mute"; tip = "With or without it, the route costs about the same."; }
     if (s.reachWith !== null && s.reachWith !== s.reachWithout && !s.missing) txt += ", budget gets you to " + s.reachWithout + " not " + s.reachWith;
-    return '<span class="pill ' + cls + '" title="' + (s.missing ? 'No other recipe gives these points.' : 'The whole route with this pattern (its price included) against the cheapest route without it.') + '">' + txt + '</span>';
+    return '<span class="pill ' + cls + '" title="' + tip + '">' + txt + '</span>';
   }
   const coinTxt = c => { c = Math.round(c); const g = Math.floor(c / 10000), s = Math.floor(c % 10000 / 100), cc = c % 100; return g ? g + "g" + (s ? " " + s + "s" : "") : s ? s + "s" + (cc && s < 10 ? " " + cc + "c" : "") : cc + "c"; };
   function queueSkips(ids) {
@@ -2400,7 +2400,7 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     const covered = rows.filter(x => x.have > 0);
     const chips = toBuy.map(x => '<span class="mat">' + icon(itemIcon(x.id), "sm") + '<span class="num">' + fmtN(x.buy) + '×</span> ' + esc(itemName(x.id)) +
       (x.u && x.u.src === "vendor" ? ' <span class="srcb vendor">' + GI('vendor') + 'Vendor</span>' : ' ' + MKT.pill(x.id)) + (m ? limitTip(m, x.id) : '') + (x.have > 0 ? ' <span class="have">+' + fmtN(x.have) + ' in bags</span>' : '') + '</span>').join("");
-    const pats = us.map(u => '<span class="mat" title="' + (u.rod ? 'Make this rod once before the step: ' + coinTxt(u.cost) + ' in materials' : 'Buy this ' + PROFS[S.prof].pat + ' once' + (patFromAH(u.rec) ? ' on the auction house' : '') + ': ' + coinTxt(u.cost)) + '">' + (u.rod ? esc(u.rod) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase())) + ' <span class="srcb ' + (!u.rod && patFromAH(u.rec) ? 'ah">AH ' : 'vendor">') + coinTxt(u.cost) + '</span></span>').join("");
+    const pats = us.map(u => '<span class="mat" title="' + (u.rod ? 'Make this rod once before the step: ' + coinTxt(u.cost) + ' in materials' : 'Buy this ' + PROFS[S.prof].pat + ' once' + (patFromAH(u.rec) ? ' on the auction house' : '') + ': ' + coinTxt(u.cost)) + '">' + (u.rod ? esc(u.rod) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase())) + ' <span class="srcb ' + (!u.rod && patFromAH(u.rec) ? 'ah">AH ' : 'vendor">') + coinTxt(u.cost) + '</span>' + (!u.rod && u.rec && !S.known.includes(u.rec.id) ? '<span class="skipb" data-skip="' + u.rec.id + '"></span>' : '') + '</span>').join("");
     return '<div class="buyrow' + (done ? ' done' : '') + '"><span class="lbl">Buy</span>' + pats +
       (toBuy.length ? chips : us.length ? '' : '<span class="none">Nothing to buy</span>') +
       (rows.some(x => x.early) ? '<span class="have">Made earlier: ' + rows.filter(x => x.early).map(x => fmtN(x.early) + '× ' + esc(itemName(x.id))).join(', ') + '</span>' : '') +
@@ -2500,7 +2500,7 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
       if (fate && cnt > 1) fate += '<span class="muted">makes ' + cnt + ' per craft</span>';
       const p0 = Math.round(sg.pStart * 100), p1 = Math.round(sg.pEnd * 100);
       h += '<article class="step" id="step-' + (i + off) + '">' +
-        '<div class="shead">' + icon(r.ic) + '<div class="t"><span class="rng">Skill ' + sg.from + ' → ' + sg.to + '</span><span class="nm q-' + (r.q || "common") + '">' + esc(r.n) + (sg.free ? ' <span class="pill good">free points</span>' : "") + (r.src === "recipe" && r.buy && !S.known.includes(r.id) ? '<span class="skipb" data-skip="' + r.id + '"></span>' : "") + (batchAt[sg.from] ? ' <span class="pill warn" title="The BUY line below costs more than the gold you have at this point. Buy materials for about ' + batchAt[sg.from].crafts + ' crafts (' + coinTxt(batchAt[sg.from].each) + '), craft them, sell them to a vendor, then buy the next batch">buy in ' + batchAt[sg.from].n + ' batches of ' + coinTxt(batchAt[sg.from].each) + (cashNow.unl.get(sg) ? ', ' + (cashNow.unl.get(sg)[0].rod ? 'rod' : PROFS[S.prof].pat) + ' first' : '') + '</span>' : '') + (shortAt[sg.from] ? ' <span class="pill bad" title="Your gold runs out on this step\'s BUY line, and its crafts don\'t sell to a vendor, so batches can\'t help. Buy only the expected ' + Math.ceil(sg.crafts) + ' crafts, or bring more gold">' + coinTxt(shortAt[sg.from]) + ' short</span>' : '') + '</span>' + (fate ? '<span class="fateline">Then: ' + fate + '</span>' : '') + '</div>' +
+        '<div class="shead">' + icon(r.ic) + '<div class="t"><span class="rng">Skill ' + sg.from + ' → ' + sg.to + '</span><span class="nm q-' + (r.q || "common") + '">' + esc(r.n) + (sg.free ? ' <span class="pill good">free points</span>' : "") + (batchAt[sg.from] ? ' <span class="pill warn" title="The BUY line below costs more than the gold you have at this point. Buy materials for about ' + batchAt[sg.from].crafts + ' crafts (' + coinTxt(batchAt[sg.from].each) + '), craft them, sell them to a vendor, then buy the next batch">buy in ' + batchAt[sg.from].n + ' batches of ' + coinTxt(batchAt[sg.from].each) + (cashNow.unl.get(sg) ? ', ' + (cashNow.unl.get(sg)[0].rod ? 'rod' : PROFS[S.prof].pat) + ' first' : '') + '</span>' : '') + (shortAt[sg.from] ? ' <span class="pill bad" title="Your gold runs out on this step\'s BUY line, and its crafts don\'t sell to a vendor, so batches can\'t help. Buy only the expected ' + Math.ceil(sg.crafts) + ' crafts, or bring more gold">' + coinTxt(shortAt[sg.from]) + ' short</span>' : '') + '</span>' + (fate ? '<span class="fateline">Then: ' + fate + '</span>' : '') + '</div>' +
         '<div class="right"><span class="crafts">' + Math.ceil(sg.crafts) + '× </span><span class="hint" title="About ' + Math.ceil(sg.crafts) + ' crafts on average. Buy for ' + sg.safe + ' so bad luck does not leave you short (9 times out of 10).">buy for ' + sg.safe + ' to be safe</span></div></div>' +
         '<div class="facts"><span>Skill-up chance <b>' + p0 + '%</b>' + (p1 !== p0 ? ' → <b>' + p1 + '%</b>' : "") + '</span>' +
         (() => { const c = stepCost.get(sg); if (!c) return '';

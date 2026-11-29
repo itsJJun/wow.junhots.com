@@ -2,7 +2,7 @@
   {
     "date": "2026-11-29",
     "title": "Profession leveling: patterns priced right",
-    "text": "The planner now counts every pattern's price for the whole route, so it never buys a pattern that's cheaper to skip. Some routes got cheaper. The tag now says \"pattern saves X\".",
+    "text": "The planner now counts every pattern's price for the whole route, so it never buys one that isn't worth it. Some routes got cheaper. Each pattern you buy says if it pays for itself.",
     "image": "/assets/updates/2026-11-29-pattern-price.webp",
     "link": "/profession-leveling/",
     "linkText": "Open Profession leveling"
