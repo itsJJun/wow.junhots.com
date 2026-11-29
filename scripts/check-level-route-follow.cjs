@@ -55,6 +55,8 @@ const HOOK = `
       Object.keys(ticks).forEach(function (k) { var m = /^q(\\d+):(\\w+)$/.exec(k); if (m) { if (m[2] === 'turnin') t[m[1]] = 1; } });
       return { a: Object.keys(a).map(Number), t: Object.keys(t).map(Number), d: Object.keys(d).filter(function (q) { return d[q]; }).map(Number) };   // d: every objective line ticked (the game says it's ready)
     },
+    // quests not in your log that turn grey between two levels
+    grey: function (qs, L0, L1) { return qs.filter(function (q) { var m = M.quests[q]; return m && !logQ.has(q) && (m[1] || 0) <= greyAt(L1) && (m[1] || 0) > greyAt(L0); }); },
     // a line by kind and step ('step:434', 'fp:499': a flight path line shares the number of its step)
     untickI: function (key) { var r = rows.find(function (r) { return r.k + ':' + r.i === key; }); if (r) { setTick(r, false); saveTicks(); render(); } },
     dbgHere: function () { var st = hereStop; return st.ch.name + ' #' + st.num + ' done=' + stopDone(st) + ' :: ' + st.rows.map(function (r) { return r.k + (r.k === 'step' ? ' ' + [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) { return m.i + ':' + m.s.t + ':' + (M.quests[m.s.q] || [])[0] + (ticks[m.i + ':' + m.s.t] ? ' T' + ticks[m.i + ':' + m.s.t] : '') + (doneQ.has(m.s.q) ? ' D' : '') + (logQ.has(m.s.q) ? ' LOG' : '') + (m.i >= R.n0 ? ' V' : ''); }).join(' + ') : '') + ' isDone=' + isDone(r); }).join(' | ') + ' SEL=' + (sel && sel.gi) + ' HERE=' + st.gi + ' ROWS ' + rows.slice(st.rows[0].n - 1, st.rows[0].n + 5).map(function (r) { return r.n + r.k[0] + r.i + (r.k === 'travel' ? '(' + r.tr.text + ')' : ''); }).join(' ') + ' || ' + st.rows.filter(function (r) { return r.k === 'step' && r.s.q; }).map(function (r) { var q = r.s.q; return q + ' LOCK=' + LOCK[q] + ' steps=' + R.steps.map(function (s, i) { return s.q === q ? i + s.t[0] + (hidden(s) ? 'H' : '') + (LOCKS.has(s) ? 'L' : '') + (plan.skip[i] ? 'S' : '') + (rows.some(function (x) { return x.i === i || (x.more || []).some(function (m) { return m.i === i; }); }) ? 'R' : '') : null; }).filter(Boolean).join(','); }).join(' ; '); },
@@ -134,11 +136,14 @@ const srv = http.createServer((q, r) => {
           // the new game files: hand-ins done, pickups in your log, the XP they gave
           tk.t.forEach(q => { if (!done.has(q)) { done.add(q); xp += xpOf[q] || 0; } log.delete(q); });
           tk.a.forEach(q => { if (!done.has(q)) log.add(q); });
+          const lv0 = lvl;
           while (lvl < 60 && xp >= XPL[lvl]) { xp -= XPL[lvl]; lvl++; }
           await ev(([d, l, L, rd]) => window.__lrT.set(d, l, L, true, rd), [[...done], [...log], lvl, [...ready]]); nUp++;
           const after = await left();
           // the same lines, in the same order (only the first 80 matter: what you'd do next). A quest that opens
           // because of what you just did may slot in; lines dropped or swapped are changes.
+          // a level up turns some quests grey: one not in your log drops from the route then (not a change)
+          if (lvl > lv0) { const gq = new Set(await ev(a => window.__lrT.grey(a[0], a[1], a[2]), [[...new Set(before.seq.map(x => +x.split(':')[0]))], lv0, lvl])); before.seq = before.seq.filter(x => !gq.has(+x.split(':')[0])); }
           const A = before.seq.slice(0, 80), B2 = after.seq.slice(0, 80), Bf = after.seq;
           const nth = (L, x, n) => { for (let i = 0, c = 0; i < L.length; i++) if (L[i] === x && c++ === n) return i; return -1; };   // the same line can come twice (two spots)
           const pos = A.map((x, i) => nth(Bf, x, A.slice(0, i).filter(y => y === x).length)), dropped = A.filter((x, i) => pos[i] < 0);
