@@ -2386,7 +2386,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     for (i = 0; i < win[1]; i++) { var s = R.steps[i]; if (s.q && s.t !== 'note' && vis0(s)) qs.push(i); }
     var qd = function (i) { var s = R.steps[i]; return !!(s.q && (doneQ.has(s.q) || inLogDone(s))); };
     // ticks made while going back (2) don't count here: they are behind where you left off
-    var dn = qs.map(function (i) { return qd(i) ? 1 : 0; }), cut = 0;
+    var dn = qs.map(function (i) { return qd(i) || ticks[i + ':' + R.steps[i].t] === 1 ? 1 : 0; }), cut = 0;   // (lines you pressed Done on count like the same lines done in your files)
     for (var a = qs.length - 1; a >= 0; a--) {
       if (!dn[a]) continue;
       var w = dn.slice(Math.max(0, a - 9), a + 1), z = 0, g = 0;
