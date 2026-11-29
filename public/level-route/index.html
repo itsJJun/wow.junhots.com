@@ -2388,7 +2388,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     for (i = 0; i < win[1]; i++) { var s = R.steps[i]; if (s.q && s.t !== 'note' && vis0(s)) qs.push(i); }
     var qd = function (i) { var s = R.steps[i]; return !!(s.q && (doneQ.has(s.q) || inLogDone(s))); };
     // ticks made while going back (2) don't count here: they are behind where you left off
-    var dn = qs.map(function (i) { return qd(i) || ticks[i + ':' + R.steps[i].t] === 1 ? 1 : 0; }), cut = 0;   // (lines you pressed Done on count like the same lines done in your files)
+    var dn = qs.map(function (i) { return qd(i) ? 1 : 0; }), cut = 0;
     for (var a = qs.length - 1; a >= 0; a--) {
       if (!dn[a]) continue;
       var w = dn.slice(Math.max(0, a - 9), a + 1), z = 0, g = 0;
@@ -2426,6 +2426,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       }
       if (u2 && u2.n < here) here = u2.n;
     }
+    // the line right after the last one you pressed Done on, when you went on in the same place without it: it is still
+    // where you are (Dwarf Paladin 54: an upload counted older lines done there and skipped Cleansing Felwood)
+    if (ld) { var tl = -1, rt = null; for (i = 0; i < lastDone; i++) if (ticks[i + ':' + R.steps[i].t] === 1) tl = i;
+      if (tl >= 0) rows.forEach(function (r) { if (r.k === 'step' && (r.i === tl || (r.more || []).some(function (m) { return m.i === tl; }))) rt = r; });
+      if (rt) for (var jt1 = rt.n + 1; jt1 < ld.n; jt1++) { var rq = rows[jt1]; if (rq.k === 'travel') break;
+        if (rq.k === 'step' && rq.i < R.n0 && rq.s.t !== 'note' && !isDone(rq)) { if (jt1 < here) here = jt1; break; } } }
     // objectives right before it of quests handed in at that place: they come first
     if (here < rows.length) {
       var tq = {}; for (var jt = here; jt < rows.length && rows[jt].k !== 'travel'; jt++) { var rt0 = rows[jt]; if (rt0.k === 'step' && !isDone(rt0)) stepsOf(rt0).forEach(function (s) { if (s.t === 'turnin' && s.q && !doneQ.has(s.q)) tq[s.q] = 1; }); }
