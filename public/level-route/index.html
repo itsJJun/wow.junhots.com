@@ -136,8 +136,12 @@ a { color: var(--accent); }
 .objblob circle { fill: #3d7bff; }
 .objblob { opacity: .42; }
 .npcspot { cursor: pointer; }
-.npcspot.done { opacity: .4; }
-.npcspot text { font: 600 .95px Inter, system-ui, sans-serif; fill: #ffd24a; paint-order: stroke; stroke: #15120e; stroke-width: .3px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.npcspot.done { opacity: .38; }
+.npcspot text { font: 600 .8px Inter, system-ui, sans-serif; fill: #ffdb73; paint-order: stroke; stroke: rgba(14,11,8,.92); stroke-width: .24px; stroke-linejoin: round; text-anchor: middle; dominant-baseline: central; pointer-events: none; letter-spacing: .005px; }
+/* close-up (Jun 29 Nov: "bulky, not clean"): thinner lines, no glow ring, names placed so they never overlap */
+.zcu .arrow line, .zcu .path { stroke-width: 2px; }
+.zcu .pin .ring { display: none; }
+.zcu .pin.here circle:not(.ring) { stroke: #fff; stroke-width: .3; }
 .spdot circle { fill: #ffd24a; stroke: #2a1d00; stroke-width: .12; }
 .objdot circle { fill: #8fb4ff; stroke: #0b1b44; stroke-width: .15; }
 .objdot text { font: 600 1.05px Inter, system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #0b1b44; stroke-width: .28px; dominant-baseline: central; text-anchor: middle; pointer-events: none; }
@@ -3748,8 +3752,27 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     updMini();
     var zc = Math.max(0, Math.min(1, (100 / view[2] - 2.2) / 1.2));   // 0 = zone view, 1 = close-up (minimap tiles in)
     if (npcG) { npcG.style.opacity = zc.toFixed(2); npcG.style.display = zc > 0 ? '' : 'none'; }
-    mapSvg.querySelectorAll('.pin, .poi').forEach(function (g) { var dy = zc && g.classList.contains('pin') ? -3.2 * K * zc : 0;   // close-up: the numbered pin lifts off the spot like a tag
-      g.setAttribute('transform', 'translate(' + g.dataset.x + ' ' + (+g.dataset.y + dy) + ') scale(' + K.toFixed(4) + ')'); });
+    mapSvg.classList.toggle('zcu', zc > .5);
+    mapSvg.querySelectorAll('.pin, .poi').forEach(function (g) { var pin = g.classList.contains('pin'), dy = zc && pin ? -3.2 * K * zc : 0;   // close-up: the numbered pin lifts off the spot like a tag
+      g.setAttribute('transform', 'translate(' + g.dataset.x + ' ' + (+g.dataset.y + dy) + ') scale(' + (pin ? K * (1 - .3 * zc) : K).toFixed(4) + ')'); });
+    if (npcG && zc > 0) npcLabels(K, zc);
+  }
+  // close-up NPC names: below the icon, else above, right or left, never over another name, icon or stop pin (else
+  // hidden: the icon's tooltip still names it)
+  function npcLabels(K, zc) {
+    var box = [], hit = function (b) { return box.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; }); };
+    var sp = [].slice.call(npcG.querySelectorAll('.npcspot'));
+    sp.forEach(function (g) { var x = +g.dataset.x, y = +g.dataset.y; box.push([x - .8 * K, y - 1 * K, x + .8 * K, y + .8 * K]); });
+    mapSvg.querySelectorAll('.pin').forEach(function (g) { var x = +g.dataset.x, y = +g.dataset.y - 3.2 * K * zc, r = 2.3 * K * (1 - .3 * zc); box.push([x - r, y - r, x + r, y + r]); });
+    sp.sort(function (a, b) { return a.classList.contains('done') - b.classList.contains('done'); }).forEach(function (g) {
+      var tx = g.querySelector('text'); if (!tx) return;
+      var x = +g.dataset.x, y = +g.dataset.y, w = .5 * .8 * tx.textContent.length + .3, h = 1.05, ok = null;
+      [[0, 1.45, 'middle'], [0, -1.65, 'middle'], [1.15, -.05, 'start'], [-1.15, -.05, 'end']].some(function (c) {
+        var x0 = c[2] === 'middle' ? c[0] - w / 2 : c[2] === 'start' ? c[0] : c[0] - w, b = [x + x0 * K, y + (c[1] - h / 2) * K, x + (x0 + w) * K, y + (c[1] + h / 2) * K];
+        if (hit(b)) return false; ok = c; box.push(b); return true; });
+      tx.style.display = ok ? '' : 'none';
+      if (ok) { tx.setAttribute('x', ok[0]); tx.setAttribute('y', ok[1]); tx.style.textAnchor = ok[2]; }
+    });
   }
   // the close-up tiles: invisible up to about 2x zoom, fully in from about 3.4x; the zone map's names still show through
   function updMini() {
