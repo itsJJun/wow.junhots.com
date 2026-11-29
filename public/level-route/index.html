@@ -355,6 +355,7 @@ a { color: var(--accent); }
 .coin { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
 .coin .g { color: var(--wowgold); } .coin .s { color: var(--silver); } .coin .c { color: var(--copper); }
 .coin .u { font-size: .75em; font-weight: 500; margin-left: 1px; }
+.ahp { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .how p, .how ul { margin: 0 0 6px; font-size: 13px; }
 .how ul { padding-left: 18px; }
 footer { font-size: 12px; color: var(--muted); }
@@ -1665,6 +1666,32 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   var startOf = function (race) {
     for (var k in M.starts) { var s = M.starts[k]; if (s.races.indexOf(race.replace(/Skyborne[AH]/, 'Skyborne')) >= 0 && (race.indexOf('Skyborne') < 0 || s.fac === (race === 'SkyborneH' ? 'Horde' : 'Alliance'))) return k; }
   };
+  // AH price on buy lines (Jun 28 Nov): what the count costs now from the cheapest listings at your faction's auction house
+  // (Blizzard's hourly data, wsPair/wsRaw in site.js), plus Booty Bay when it is 10%+ cheaper. Item ids: out/needitem.json.
+  var AHID = { 'Iron Bar': 3575, 'Large Brilliant Shard': 14344, 'Bolt of Runecloth': 14048 }, AHP = null;
+  function ahLoad() {
+    var pr = window.wsPair && wsPair(); if (!pr || !window.wsRaw) return;
+    Promise.all([wsRaw(pr.mine), wsRaw(pr.neutral)]).then(function (r) { if (!r[0]) return; AHP = r; if (R) render(); });
+  }
+  function ahCost(raw, id, n) {
+    var l = raw && raw.ladder[String(id)], c = 0, got = 0;
+    if (l) { for (var i = 0; i < l.length && got < n; i++) { var q = Math.min(l[i][1], n - got); c += q * l[i][0]; got += q; } return got >= n ? c : null; }
+    var it = raw && raw.items[String(id)]; return it && it[0] > 0 && it[1] >= n ? it[0] * n : null;
+  }
+  // '2 Large Brilliant Shard' -> ' (about 1g 20s now; Booty Bay 95s)' or ''
+  function ahPrice(item) {
+    var m = /^(\d+) (.+)$/.exec(item), id = m && AHID[m[2]]; if (!id || !AHP) return '';
+    var mine = ahCost(AHP[0], id, +m[1]), nb = ahCost(AHP[1], id, +m[1]);
+    if (mine == null && nb == null) return '';
+    if (mine == null) return ' <span class="ahp">(none listed; Booty Bay ' + coin(nb) + ')</span>';
+    return ' <span class="ahp">(about ' + coin(mine) + ' now' + (nb != null && nb < mine * 0.9 ? '; Booty Bay ' + coin(nb) : '') + ')</span>';
+  }
+  function ahNoteHtml(x) {
+    var m = /^Buy at the Auction House: (\d+ [^(]+?) \(/.exec(x);
+    return esc(x) + (m ? ahPrice(m[1]) : '');
+  }
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', function () { setTimeout(ahLoad, 0); }); else setTimeout(ahLoad, 0);
+  addEventListener('ws-house', ahLoad);
   function coin(c) {
     var g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, k = c % 100, o = [];
     if (g) o.push(g + '<span class="u g">g</span>'); if (s) o.push(s + '<span class="u s">s</span>'); if (k && !g) o.push(k + '<span class="u c">c</span>');
@@ -2690,6 +2717,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
               if (r3.k === 'step' && !isDone(r3) && stepsOf(r3).some(function (s3) { return s3.q === q && s3.t === 'do' && !inLogDone(s3); })) out.push(r3); }
             return;
           }
+          if (s.t === 'turnin') for (var n4 = 0; n4 < r.n; n4++) { var r4 = rows[n4];   // its objectives before it (Jun 29 Nov: War on the Woodpaw, pickup ticked on the trip back: the hand-in stayed, the kill stop went grey)
+            if (r4.k === 'step' && !isDone(r4) && stepsOf(r4).some(function (s4) { return s4.q === q && s4.t === 'do'; })) out.push(r4); }
           var a = accAt(q); if (a && a.r.n < r.n && !ticks[a.i + ':accept']) out.push(a.r);
         });
       });
@@ -2697,9 +2726,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     };
     var lq0 = Array.from(logQ.keys()); best.sts.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step') [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
       if (m.s.t === 'accept' && m.s.q && ticks[m.i + ':accept'] && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); }); });   // (a pickup you ticked on the trip back counts as in your log: its lines behind stay on the trip)
+    rows.forEach(function (r) { if (r.k === 'step' && r.n < hereStop.rows[0].n) [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
+      if (m.s.t === 'accept' && m.s.q && ticks[m.i + ':accept'] === 2 && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); });   // (its stop is done, so it isn't on the trip any more: Jun 29 Nov, War on the Woodpaw)
     lq0.forEach(function (q) {   // picked up in a part you said yes to: its lines behind where you left off come along
       if (doneQ.has(q) || TT[q]) return; var a = accAt(q), hN = hereStop.rows[0].n; if (!a || a.r.n >= hN) return;
-      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) || best.sts.indexOf(sa) < 0 && !isDone(a.r)) return;
+      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) && !ticks[a.i + ':accept'] || best.sts.indexOf(sa) < 0 && !isDone(a.r)) return;   // (or ticked on the trip back: its lines come along, Jun 29 Nov)
       rows.forEach(function (r) { if (r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); })) {
         var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st); } });
     });
@@ -3097,7 +3128,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (s.t === 'turnin' && !doneQ.has(s.q) && logQ.get(s.q) && logQ.get(s.q).ready) tags += '<span class="tag rd" title="Your quest log says this quest is ready to turn in">ready</span>';
       else if (s.t === 'do' && !dn) { var pg = progress(s); if (pg) tags += '<span class="tag pg" title="Your progress, from your quest log">' + pg + '</span>'; }
       if (s.t === 'do' && s.by && !dn) tags += '<span class="tag by" title="Sold by vendors">buy ' + esc(s.by.join(', ')) + '</span>';
-      if (s.t === 'do' && s.ah && !dn) tags += '<span class="tag by" title="Crafted: buy it at the Auction House (or make it)">buy at the AH: ' + esc(s.ah.join(', ')) + '</span>';
+      if (s.t === 'do' && s.ah && !dn) tags += '<span class="tag by" title="Crafted: buy it at the Auction House (or make it)">buy at the AH: ' + esc(s.ah.join(', ')) + '</span>' + s.ah.map(ahPrice).join('');
       if (s.t === 'do' && s.dk && !dn) tags += '<span class="tag dk" title="From Classic drop chances. Forever may differ.">about ' + Math.abs(s.dk) + (s.dk > 0 ? ' kills' : ' loots') + '</span>';
       var names = all.map(function (x) { return '<b>' + esc(qn(x.q)) + '</b>' + ptag(x.q) + (x.t === 'accept' && !doneQ.has(x.q) && logQ.has(x.q) ? ' <span class="have" title="Already in your quest log">✓ have it</span>' : ''); }).join(', '), qd = M.quests[s.q] || [];
       if (s.t === 'accept') txt = wi('q_accept') + 'Accept ' + names + (qd[7] && qd[3] ? s.lk ? '<small class="ob">Loot ' + esc(qd[3]) + ' here: it starts the quest</small>' : '<small>Starts from the item ' + esc(qd[3]) + ' (you loot it)</small>' : '');
@@ -3230,7 +3261,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var where = st.loc && st.loc.x != null && !st.loc.dun ? (st.loc.um !== curZone || c.zones.length > 1 ? umName(st.loc.um) + ' ' : '') + st.loc.x.toFixed(1) + ', ' + st.loc.y.toFixed(1) : st.loc && st.loc.dun ? 'inside' : '';
     return ('<div class="' + cls + '" id="st' + st.gi + '" data-st="' + st.gi + '"><div class="hd"><input type="checkbox" data-stop="' + st.gi + '"' + (dn ? ' checked' : '') + ' aria-label="stop done"><span class="n">' + st.num + '</span><b' + (st.npc ? ' data-npc="' + esc(st.npc) + '" data-card-pass tabindex="0"' : '') + '>' + esc(st.title) + '</b>' +
         (st === hereStop ? '<span class="herebadge">you are here</span>' : '') + '</div><div class="where">' + esc(where) + (where && st.lv ? ' · ' : '') + (st.lv ? 'level ' + fl(st.lv) : '') + '</div>' + ot +
-        st.notes.map(function (x) { return '<p class="intro">' + esc(x) + '</p>'; }).join('') +
+        st.notes.map(function (x) { return '<p class="intro">' + ahNoteHtml(x) + '</p>'; }).join('') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) ? '<p class="dglk"><a href="' + DGURL + '#' + dgSlug(st.loc.dun) + '">' + wi('skull') + 'Map and bosses of ' + esc(st.loc.dun) + ' ›</a></p>' : '') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) && bossGear(st.loc.dun) ? '<p class="bgear">' + wi('skull') + ' Upgrades for you: ' + bossGear(st.loc.dun, true) + '</p>' : '') +
         rhLines(st, true) + '<ul>' + (st.npcs ? npcLines(st) : st.rows.map(line).join('')) + '</ul>' +

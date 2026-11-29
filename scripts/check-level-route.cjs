@@ -8,13 +8,14 @@
 // of where you left off: every objective / hand-in comes after its pickup (or the quest is in your log or done),
 // every pickup comes after its pre-quests are handed in, every hand-in of a quest with objectives comes after an
 // objective line (Jun 27 Nov: Screecher Spirits hand-in shown before its objectives), every quest picked up is handed in later,
+// a pickup ticked on the trip back keeps its objectives before its hand-in (Jun 29 Nov: War on the Woodpaw),
 // and a ready quest whose hand-in is at the stop you're at (or the one you just marked done) is shown there (Jun 28 Nov). A test hook is injected into the served copy only.
 // Exits 1 on any problem or page error.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const FILT = process.argv[2] || '';
 // SEED=n picks other random progress states; LVS=12,16,20 sets the levels (default 14,22,30,38,46,54)
-const SEED = +(process.env.SEED || 0), LVS = (process.env.LVS || '14,22,30,38,46,54').split(',').map(Number);
+const SEED = +(process.env.SEED || 0), TICKS = +(process.env.TICKS || 2), LVS = (process.env.LVS || '14,22,30,38,46,54').split(',').map(Number);
 const path = require('path'), http = require('http');
 const PUB = process.env.PUB || path.join(__dirname, '..', 'public'), D = PUB + '/level-route/data/';   // PUB=<folder>: test another copy of the site (the live one, to compare)
 const META = JSON.parse(fs.readFileSync(D + 'route-meta.json'));
@@ -26,7 +27,18 @@ const HOOK = `
       snap = { name: 'T', level: level, where: null, hearth: '', cls: R.cls, done: done, n: log.length, folded: false, at: '' };
       ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; applyQuests();
     },
-    qa: function () { return !!QA && !!R && rows.length > 0; },   // quest data and the route both loaded
+    qa: function () { return !!QA && !!R && rows.length > 0; },
+    // tick the first pickup on the trip back whose quest has objectives, like a click on its line (Jun 29 Nov: War on
+    // the Woodpaw ticked at Camp Mojache, its kill stop went grey while its hand-in stayed)
+    tickAcc: function (nth) { var seen = 0;
+      if (!pick || !skipStop) return null; var hasDo = {}; R.steps.forEach(function (s) { if (s.t === 'do' && s.q) hasDo[s.q] = 1; });
+      var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
+      for (var k = 0; k < L.length; k++) for (var j = 0; j < L[k].rows.length; j++) { var r = L[k].rows[j]; if (r.k !== 'step' || isDone(r)) continue;
+        var s = stepsOf(r).find(function (s) { return s.t === 'accept' && s.q && hasDo[s.q] && !doneQ.has(s.q) && !logQ.has(s.q); });
+        if (s && seen++ < (nth || 0)) continue; if (s) { var sw = L[k].rows.map(function (x) { return x.s; }).find(function (x) { return x && x.w; }); if (sw && typeof zn === 'function') snap.where = { cont: sw.w[0], wx: sw.w[1], wy: sw.w[2], zone: zn(sw.z) };   // (you stand where you picked it up)
+        setTick(r, true); render(); return stepsOf(r).filter(function (x) { return x.t === 'accept' && x.q; }).map(function (x) { return x.q; }); } }
+      return null;
+    },   // quest data and the route both loaded
     // ready hand-ins at the stop you're at (Jun 28 Nov): these quests ready, then what the stop you're at shows
     rh: function (ready) { logQ.forEach(function (v, q) { v.ready = ready.indexOf(q) >= 0; }); render(); return window.__lrT.rhNow(); },
     rhNow: function () {
@@ -67,7 +79,7 @@ let PORT;
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); PORT = srv.address().port;
   const b = await chromium.launch();
   const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.includes(FILT)).map(f => f.replace('.json', ''));
-  let nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
+  let nTick = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
     await ctx.route('**/level-route/', async rt => { const r = await rt.fetch(); let s = await r.text();
@@ -132,6 +144,28 @@ let PORT;
           if (r2) rdyList.forEach(q => { const w = tinOf(q); if (w && near(w, r1.w) && !r2.tt.includes(q) && !r2.tin.includes(q) && !r2.rh.includes(q)) bad.push([id, L, mode, 'ready hand-in at the stop you left not shown', q, META.quests[q] && META.quests[q][0] || QA[q][0]]); });
           nRdy++;
         }
+        // the same state again, then a pickup on the trip back ticked: its objectives stay before its hand-in
+        for (let nth = 0; cu && nth < TICKS; nth++) {   // TICKS env: how many pickups to try, one at a time (default 2)
+        let tq = null, cu2 = null, fwd2 = null;
+        await p.evaluate(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], L]); tq = await p.evaluate(n => window.__lrT.tickAcc(n), nth);
+        if (!tq) break; cu2 = await p.evaluate(() => window.__lrT.cu()); fwd2 = await p.evaluate(() => window.__lrT.fwd());
+        {
+          nTick++; const h2 = new Set([...done, ...log, ...tq]), t2 = new Set(done), o2 = new Set(), w0 = 'after a pickup ticked going back';
+          const chk2 = x => {
+            if (x.q && x.t === 'do') o2.add(x.q);
+            if (!x.q || x.done) { if (x.q && x.t === 'accept' && x.done) h2.add(x.q); if (x.q && x.t === 'turnin' && x.done) t2.add(x.q); return; }
+            const m = META.quests[x.q];
+            if (x.t === 'accept') h2.add(x.q);
+            else {
+              if (!h2.has(x.q)) bad.push([id, L, mode, w0 + ': ' + x.t + ' before pickup', x.q, m && m[0]]);
+              if (x.t === 'turnin') { if (hasDo.has(x.q) && !o2.has(x.q)) bad.push([id, L, mode, w0 + ': hand-in before objectives', x.q, m && m[0]]); t2.add(x.q); }
+            }
+          };
+          (cu2 ? cu2.sts : []).forEach(s => s.steps.forEach(chk2)); fwd2.forEach(r => r.forEach(chk2));
+          tq.forEach(q => { if (!(cu2 ? cu2.sts : []).some(s => s.steps.some(x => x.q === q && x.t === 'turnin')) && !fwd2.flat().some(x => x.q === q && x.t === 'turnin'))
+            bad.push([id, L, mode, w0 + ': never handed in', q, META.quests[q] && META.quests[q][0]]); });
+        }
+        }
       }
       await p.close();
       process.stdout.write(id + ' ');
@@ -140,7 +174,7 @@ let PORT;
   };
   const N = 4, parts = Array.from({ length: N }, (_, k) => ids.filter((_, i) => i % N === k));
   await Promise.all(parts.map(worker));
-  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy);
+  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy, 'pickup ticks', nTick);
   const kinds = {}; bad.forEach(x => kinds[x[3]] = (kinds[x[3]] || 0) + 1);
   console.log('PROBLEMS', bad.length, JSON.stringify(kinds));
   const byQ = {}; bad.forEach(x => { const k = x[3] + ' | ' + x[5] + ' (' + x[4] + ')'; byQ[k] = (byQ[k] || 0) + 1; });

@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-11-29",
+    "title": "Level route: 6-11 hours faster",
+    "text": "Class, dungeon and chain quests now sit where the route already passes, so you walk back less. Escort quests are timed from the real escort path. Auction House buy steps show today's price. Ticking a pickup while going back keeps its kill stop.",
+    "image": "/assets/updates/2026-11-29-route-faster.webp",
+    "link": "/level-route/",
+    "linkText": "Open Level route"
+  },
+  {
+    "date": "2026-11-29",
     "title": "Profession leveling: patterns priced right",
     "text": "The planner now counts every pattern's price for the whole route, so it never buys one that isn't worth it. Some routes got cheaper. Each pattern you buy says if it pays for itself.",
     "image": "/assets/updates/2026-11-29-pattern-price.webp",
