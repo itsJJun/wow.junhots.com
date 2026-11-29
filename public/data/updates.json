@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-11-29",
+    "title": "Level route: up to 11 hours faster, steadier ticks",
+    "text": "On 46 of 56 routes, class, dungeon and chain quests now sit where the route already passes (6-11 hours faster). Everything at one NPC is one block. Ticking a line never moves, greys or skips another stop. Dungeon quests never show under Abandon. Escort quests are timed from the real path, Auction House buy steps show today's price, and the zoomed-in map is cleaner.",
+    "image": "/assets/updates/2026-11-29-route-faster.webp",
+    "link": "/level-route/",
+    "linkText": "Open Level route"
+  },
+  {
+    "date": "2026-11-29",
     "title": "Profession leveling: patterns priced right",
     "text": "The planner now counts every pattern's price for the whole route, so it never buys one that isn't worth it. Some routes got cheaper. Each pattern you buy says if it pays for itself.",
     "image": "/assets/updates/2026-11-29-pattern-price.webp",

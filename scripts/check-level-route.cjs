@@ -8,25 +8,126 @@
 // of where you left off: every objective / hand-in comes after its pickup (or the quest is in your log or done),
 // every pickup comes after its pre-quests are handed in, every hand-in of a quest with objectives comes after an
 // objective line (Jun 27 Nov: Screecher Spirits hand-in shown before its objectives), every quest picked up is handed in later,
+// a pickup ticked on the trip back keeps its objectives before its hand-in (Jun 29 Nov: War on the Woodpaw),
 // and a ready quest whose hand-in is at the stop you're at (or the one you just marked done) is shown there (Jun 28 Nov). A test hook is injected into the served copy only.
 // Exits 1 on any problem or page error.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const FILT = process.argv[2] || '';
 // SEED=n picks other random progress states; LVS=12,16,20 sets the levels (default 14,22,30,38,46,54)
-const SEED = +(process.env.SEED || 0), LVS = (process.env.LVS || '14,22,30,38,46,54').split(',').map(Number);
+const SEED = +(process.env.SEED || 0), TICKS = +(process.env.TICKS || 2), TALL = process.env.TALL !== '0', LVS = (process.env.LVS || '14,22,30,38,46,54').split(',').map(Number);
 const path = require('path'), http = require('http');
 const PUB = process.env.PUB || path.join(__dirname, '..', 'public'), D = PUB + '/level-route/data/';   // PUB=<folder>: test another copy of the site (the live one, to compare)
 const META = JSON.parse(fs.readFileSync(D + 'route-meta.json'));
 const QA = JSON.parse(fs.readFileSync(D + 'quests-all.json')).q;
+const OFFQ = Object.keys(QA).map(Number).filter(q => QA[q][1] > 0 && QA[q][0]);   // (quests to put in your log off the route)
 const HOOK = `
+  // a stop's own key, the same across redraws (stop numbers move when lines from your log come or go)
+  function SK(st) { var r = st.rows.find(function (r) { return (r.k === 'step' || r.k === 'fp') && r.i < R.n0; }) || st.rows[0]; return (r.k === 'fp' ? 'f' : 'r') + r.i + (r.i >= R.n0 && r.s ? ':' + r.s.q + r.s.t : ''); }
+  function ST(k) { return stops.find(function (st) { return SK(st) === k; }); }
   window.__lrT = {
     set: function (done, log, level) {
       logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: [], title: '' }); });
       snap = { name: 'T', level: level, where: null, hearth: '', cls: R.cls, done: done, n: log.length, folded: false, at: '' };
       ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; applyQuests();
     },
-    qa: function () { return !!QA && !!R && rows.length > 0; },   // quest data and the route both loaded
+    qa: function () { return !!QA && !!R && rows.length > 0; },
+    // tick the first pickup on the trip back whose quest has objectives, like a click on its line (Jun 29 Nov: War on
+    // the Woodpaw ticked at Camp Mojache, its kill stop went grey while its hand-in stayed)
+    tickAcc: function (nth) { var seen = 0;
+      if (!pick || !skipStop) return null; var hasDo = {}; R.steps.forEach(function (s) { if (s.t === 'do' && s.q) hasDo[s.q] = 1; });
+      var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
+      for (var k = 0; k < L.length; k++) for (var j = 0; j < L[k].rows.length; j++) { var r = L[k].rows[j]; if (r.k !== 'step' || isDone(r)) continue;
+        var s = stepsOf(r).find(function (s) { return s.t === 'accept' && s.q && hasDo[s.q] && !doneQ.has(s.q) && !logQ.has(s.q); });
+        if (s && seen++ < (nth || 0)) continue; if (s) { var sw = L[k].rows.map(function (x) { return x.s; }).find(function (x) { return x && x.w; }); if (sw && typeof zn === 'function') snap.where = { cont: sw.w[0], wx: sw.w[1], wy: sw.w[2], zone: zn(sw.z) };   // (you stand where you picked it up)
+        setTick(r, true); render(); return stepsOf(r).filter(function (x) { return x.t === 'accept' && x.q; }).map(function (x) { return x.q; }); } }
+      return null;
+    },   // quest data and the route both loaded
+    // tick each line of the first K stops shown, one at a time, then untick it (Jun 29 Nov: ticking A New Cloak's Sheen
+    // turned Alpha Strike to "skip"): no other stop may change. You stand at the stop you're at (your file doesn't move).
+    // a saved case (scripts/route-cases): your game file's quests and where you stood
+    setCase: function (c) {
+      logQ = new Map(); c.log.forEach(function (x) { logQ.set(x.id, { ready: x.ready, obj: x.obj, title: '' }); });
+      snap = { name: 'T', level: c.level, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
+      ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; applyQuests();
+    },
+    // the quests the page says to abandon: [quest, state, no-time-data quest, trip secs, dungeon quest]
+    ab: function (extra) { extra.forEach(function (q) { if (!logQ.has(q)) logQ.set(q, { ready: false, obj: [], title: '' }); }); applyQuests(); render();
+      if (typeof ABQ === 'undefined') return null;   // (a page from before the abandon rules)
+      return ABQ.map(function (q) { var g = LOGST[q] || {}; return [q, g.st || '', g.nd || '', g.secs || 0, DH.has(q) || !!(QA.q[q] && QA.q[q][21] & 4)]; }); },
+    // a saved case's lines ticked one after another, as you play (Jun 29 Nov: after the Camp Mojache ticks the page said
+    // to hand in A Grim Discovery with no step to do it): after each tick no other stop may change, and no hand-in
+    // may come before its objectives
+    tickSeq: function (labs, MX) {
+      var nm = function (g) { var st = ST(g); return st ? st.num + ' ' + st.title + (window.__NMDBG ? '[' + g + ':' + st.rows.filter(function (r) { return r.k === 'step'; }).map(function (r) { return r.i + (isDone(r) ? 'd' : ''); }).join(',') + ']' : '') : '#' + g; }, out = [], n = 0;
+      var labOf = function (r) { return stepsOf(r).map(function (s) { return s.t + ' ' + ((M.quests[s.q] || [])[0] || s.q || ''); }).join(' + ').toLowerCase(); };
+      var list = function () {
+        if (pick && skipStop) return [hereStop].concat(catchNext()).filter(function (x) { return !stopDone(x); }).map(SK);
+        var o = []; for (var j = hereStop ? hereStop.gi : stops.length; j < stops.length && o.length < MX; j++) if (!stopDone(stops[j])) o.push(SK(stops[j])); return o;
+      };
+      var hasDo = {}; R.steps.forEach(function (s) { if (s.t === 'do' && s.q) hasDo[s.q] = 1; });
+      var objFirst = function (L) {   // in the order shown: a hand-in only after its objective lines (or once they're done)
+        var seen = {}, bad = null;
+        rows.forEach(function (r) { if (r.k === 'step' && isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'do' && s.q) seen[s.q] = 1; }); });
+        L.forEach(function (g) { ST(g).rows.forEach(function (r) { if (r.k !== 'step') return;
+          [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) { var s = m.s; if (!s.q || bad) return;
+            if (s.t === 'do') seen[s.q] = 1;
+            if (s.t === 'turnin' && hasDo[s.q] && !seen[s.q] && !isDone(r) && !doneQ.has(s.q) && !(logQ.get(s.q) || {}).ready) bad = 'hand-in before its objectives: ' + ((M.quests[s.q] || [])[0] || s.q) + ' @ ' + nm(g);
+          }); }); });
+        return bad;
+      };
+      var B = list();
+      labs.forEach(function (lab) {
+        var r0 = null; [].concat(B, stops.map(SK)).some(function (g) { return ST(g).rows.some(function (r) {
+          if (r.k === 'step' && !isDone(r) && labOf(r).indexOf(lab.toLowerCase()) >= 0) { r0 = r; return true; } }); });
+        if (!r0) { out.push([lab, 'line not found']); return; }
+        var qs = stepsOf(r0).map(function (s) { return s.q; }).filter(Boolean);
+        setTick(r0, true); render(); n++;
+        var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; }), bad = null;
+        for (var k = 0; k < Math.min(inB.length, exp.length) && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
+        if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
+        if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });
+        if (!bad) bad = objFirst(A);
+        if (bad) out.push([lab, bad, 'before: ' + B.slice(0, 12).map(nm).join(' / ') + ' || after: ' + A.slice(0, 12).map(nm).join(' / ')]);
+        B = A;
+      });
+      return { n: n, bad: out };
+    },
+    tickAll: function (K, MX, wk, only) {
+      // (a redraw makes new stop objects: stops are kept by number, lines by their place in the stop)
+      var list = function () {
+        if (pick && skipStop) return [hereStop].concat(catchNext()).filter(function (x) { return !stopDone(x); }).map(SK);
+        var out = []; for (var j = hereStop ? hereStop.gi : stops.length; j < stops.length && out.length < MX; j++) if (!stopDone(stops[j])) out.push(SK(stops[j]));
+        return out;
+      };
+      if (!hereStop) return null;
+      var L0 = list(), ws = wk < 0 ? null : ST(L0[Math.min(wk || 0, L0.length - 1)]) || hereStop;   // where your file says you are: at the stop you're at, or a stop or two on
+      var sw = ws && ws.rows.map(function (x) { return x.s; }).find(function (x) { return x && x.w; });
+      if (sw && typeof zn === 'function') { snap.where = { cont: sw.w[0], wx: sw.w[1], wy: sw.w[2], zone: zn(sw.z) }; render(); }
+      var B = list(), save = JSON.stringify(ticks), out = [], nt = 0, nm = function (g) { var st = ST(g); return st ? st.num + ' ' + st.title : '#' + g; };
+      var restore = function () { Object.keys(ticks).forEach(function (k) { delete ticks[k]; }); Object.assign(ticks, JSON.parse(save)); render(); };
+      var sig = function (g) { var st = ST(g); return st ? st.rows.map(function (r) { return r.k + (r.i == null ? '' : r.i); }).join(',') : ''; };
+      var sigB = {}; B.forEach(function (g) { sigB[g] = sig(g); });
+      B.slice(0, only ? B.length : K).forEach(function (g0) {
+        var nr = ST(g0) ? ST(g0).rows.length : 0;
+        for (var j0 = 0; j0 < nr; j0++) {
+          var st0 = ST(g0), r0 = st0 && st0.rows[j0];
+          if (!r0 || sig(g0) !== sigB[g0] || r0.k !== 'step' || isDone(r0) || r0.s.t === 'note') continue;
+          var qs = stepsOf(r0).map(function (s) { return s.q; }).filter(Boolean), lab = stepsOf(r0).map(function (s) { return s.t + ' ' + ((M.quests[s.q] || [])[0] || s.q || ''); }).join(' + ');
+          if (only && lab.toLowerCase().indexOf(only.toLowerCase()) < 0) continue;
+          setTick(r0, true); render(); nt++;
+          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
+          var n = Math.min(inB.length, exp.length), bad = null;
+          for (var k = 0; k < n && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
+          if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
+          if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });
+          if (bad) out.push([nm(g0), lab, bad, 'before: ' + B.slice(0, 8).map(nm).join(' / ') + ' || after: ' + A.slice(0, 8).map(nm).join(' / ')]);
+          restore();
+          var B2 = list(); if (!bad && (B2.length !== B.length || B2.some(function (x, k) { return x !== B[k]; }))) out.push([nm(g0), lab, 'untick did not bring the list back']);
+        }
+      });
+      return { n: nt, bad: out };
+    },
     // ready hand-ins at the stop you're at (Jun 28 Nov): these quests ready, then what the stop you're at shows
     rh: function (ready) { logQ.forEach(function (v, q) { v.ready = ready.indexOf(q) >= 0; }); render(); return window.__lrT.rhNow(); },
     rhNow: function () {
@@ -67,7 +168,7 @@ let PORT;
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); PORT = srv.address().port;
   const b = await chromium.launch();
   const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.includes(FILT)).map(f => f.replace('.json', ''));
-  let nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
+  let nTick = 0, nTall = 0, nCase = 0, nAb = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
     await ctx.route('**/level-route/', async rt => { const r = await rt.fetch(); let s = await r.text();
@@ -78,6 +179,23 @@ let PORT;
       await p.addInitScript(([r, c]) => { localStorage.clear(); localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', c); }, [R.race, R.cls]);
       await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' }); await p.waitForFunction(() => window.__lrT && window.__lrT.qa(), null, { timeout: 60000 });   // the every-quest list is loaded
       await p.waitForTimeout(300);
+      const onR = new Set(R.steps.filter(s => s.q).map(s => s.q));
+      const abChk = (ab, L, mode) => { nAb++; (ab || []).forEach(x => {
+        if (x[4]) bad.push([id, L, mode, 'abandon: dungeon quest', x[0], QA[x[0]] && QA[x[0]][0]]);
+        else if (x[1] === 'far' && (x[2] || !x[3])) bad.push([id, L, mode, 'abandon: no time data', x[0], QA[x[0]] && QA[x[0]][0]]); }); };
+      // saved cases from players' game files (Jun 29 Nov: A New Cloak's Sheen): tick that line, no other stop may change
+      for (const f of fs.readdirSync(path.join(__dirname, 'route-cases')).filter(f => f.endsWith('.json'))) {
+        const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'route-cases', f))); if (c.route !== id) continue;
+        await p.evaluate(c => window.__lrT.setCase(c), c);
+        const ta = await p.evaluate(c => window.__lrT.tickAll(3, 12, -1, c.tick), c); nCase++;
+        if (!ta || !ta.n) bad.push([id, c.level, 'case ' + f, 'saved case: line not found', c.tick, c.note]);
+        else ta.bad.forEach(x => bad.push([id, c.level, 'case ' + f, 'tick changed another stop', x[2], x[1] + ' @ ' + x[0]]));
+        if (c.seq) { await p.evaluate(c => { window.__NMDBG = 1; window.__lrT.setCase(c); }, c); const ts = await p.evaluate(c => window.__lrT.tickSeq(c.seq, 12), c);
+          ts.bad.forEach(x => bad.push([id, c.level, 'case ' + f, 'tick changed another stop', x[1], x[0], x[2]])); }
+        await p.evaluate(c => window.__lrT.setCase(c), c); abChk(await p.evaluate(() => window.__lrT.ab([])), c.level, 'case ' + f);
+      }
+      // one block per NPC at a stop (Jun 29 Nov: Hadoken Swiftstrider twice at Camp Mojache)
+      require('./route-npc-merge.cjs').find(R, META).forEach(x => bad.push([id, 0, 'data', 'same NPC twice at a stop', x.npc, x.t + ' ' + x.name + ' (line ' + x.i + ')']));
       const st = R.steps;
       const secs = []; st.forEach((s, i) => { if (s.t === 'section') secs.push(i); });
       for (const L of LVS) for (const mode of ['gaps', 'droplog', 'skippart']) {
@@ -132,6 +250,36 @@ let PORT;
           if (r2) rdyList.forEach(q => { const w = tinOf(q); if (w && near(w, r1.w) && !r2.tt.includes(q) && !r2.tin.includes(q) && !r2.rh.includes(q)) bad.push([id, L, mode, 'ready hand-in at the stop you left not shown', q, META.quests[q] && META.quests[q][0] || QA[q][0]]); });
           nRdy++;
         }
+        // the same state again, then a pickup on the trip back ticked: its objectives stay before its hand-in
+        for (let nth = 0; cu && nth < TICKS; nth++) {   // TICKS env: how many pickups to try, one at a time (default 2)
+        let tq = null, cu2 = null, fwd2 = null;
+        await p.evaluate(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], L]); tq = await p.evaluate(n => window.__lrT.tickAcc(n), nth);
+        if (!tq) break; cu2 = await p.evaluate(() => window.__lrT.cu()); fwd2 = await p.evaluate(() => window.__lrT.fwd());
+        {
+          nTick++; const h2 = new Set([...done, ...log, ...tq]), t2 = new Set(done), o2 = new Set(), w0 = 'after a pickup ticked going back';
+          const chk2 = x => {
+            if (x.q && x.t === 'do') o2.add(x.q);
+            if (!x.q || x.done) { if (x.q && x.t === 'accept' && x.done) h2.add(x.q); if (x.q && x.t === 'turnin' && x.done) t2.add(x.q); return; }
+            const m = META.quests[x.q];
+            if (x.t === 'accept') h2.add(x.q);
+            else {
+              if (!h2.has(x.q)) bad.push([id, L, mode, w0 + ': ' + x.t + ' before pickup', x.q, m && m[0]]);
+              if (x.t === 'turnin') { if (hasDo.has(x.q) && !o2.has(x.q)) bad.push([id, L, mode, w0 + ': hand-in before objectives', x.q, m && m[0]]); t2.add(x.q); }
+            }
+          };
+          (cu2 ? cu2.sts : []).forEach(s => s.steps.forEach(chk2)); fwd2.forEach(r => r.forEach(chk2));
+          tq.filter(q => !log.has(q) && !done.has(q)).forEach(q => { if (!(cu2 ? cu2.sts : []).some(s => s.steps.some(x => x.q === q && x.t === 'turnin')) && !fwd2.flat().some(x => x.q === q && x.t === 'turnin'))
+            bad.push([id, L, mode, w0 + ': never handed in', q, META.quests[q] && META.quests[q][0]]); });
+        }
+        }
+        // the same state + quests off this route near your level (some dungeon quests): what it says to abandon
+        { const off = OFFQ.filter(q => !onR.has(q) && Math.abs((QA[q][1] || 0) - L) <= 4); const pick = [];
+          for (let k = 0; k < 6 && off.length; k++) pick.push(off.splice(Math.floor(rnd() * off.length), 1)[0]);
+          await p.evaluate(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], L]); abChk(await p.evaluate(x => window.__lrT.ab(x), pick), L, mode); }
+        // the same state again: tick every line of the first stops, one at a time; no other stop may change
+        if (TALL) { await p.evaluate(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], L]);
+          const ta = await p.evaluate(w => window.__lrT.tickAll(3, 12, w), mode === 'gaps' ? 0 : mode === 'droplog' ? 1 : 2);
+          if (ta) { nTall += ta.n; ta.bad.forEach(x => bad.push([id, L, mode, 'tick changed another stop', x[2], x[1] + ' @ ' + x[0], x[3]])); } }
       }
       await p.close();
       process.stdout.write(id + ' ');
@@ -140,7 +288,7 @@ let PORT;
   };
   const N = 4, parts = Array.from({ length: N }, (_, k) => ids.filter((_, i) => i % N === k));
   await Promise.all(parts.map(worker));
-  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy);
+  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy, 'pickup ticks', nTick, 'lines ticked one at a time', nTall, 'saved cases', nCase, 'abandon lists', nAb);
   const kinds = {}; bad.forEach(x => kinds[x[3]] = (kinds[x[3]] || 0) + 1);
   console.log('PROBLEMS', bad.length, JSON.stringify(kinds));
   const byQ = {}; bad.forEach(x => { const k = x[3] + ' | ' + x[5] + ' (' + x[4] + ')'; byQ[k] = (byQ[k] || 0) + 1; });
