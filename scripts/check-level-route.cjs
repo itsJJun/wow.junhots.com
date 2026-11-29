@@ -22,6 +22,9 @@ const META = JSON.parse(fs.readFileSync(D + 'route-meta.json'));
 const QA = JSON.parse(fs.readFileSync(D + 'quests-all.json')).q;
 const OFFQ = Object.keys(QA).map(Number).filter(q => QA[q][1] > 0 && QA[q][0]);   // (quests to put in your log off the route)
 const HOOK = `
+  // a stop's own key, the same across redraws (stop numbers move when lines from your log come or go)
+  function SK(st) { var r = st.rows.find(function (r) { return (r.k === 'step' || r.k === 'fp') && r.i < R.n0; }) || st.rows[0]; return (r.k === 'fp' ? 'f' : 'r') + r.i + (r.i >= R.n0 && r.s ? ':' + r.s.q + r.s.t : ''); }
+  function ST(k) { return stops.find(function (st) { return SK(st) === k; }); }
   window.__lrT = {
     set: function (done, log, level) {
       logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: [], title: '' }); });
@@ -52,34 +55,72 @@ const HOOK = `
     ab: function (extra) { extra.forEach(function (q) { if (!logQ.has(q)) logQ.set(q, { ready: false, obj: [], title: '' }); }); applyQuests(); render();
       if (typeof ABQ === 'undefined') return null;   // (a page from before the abandon rules)
       return ABQ.map(function (q) { var g = LOGST[q] || {}; return [q, g.st || '', g.nd || '', g.secs || 0, DH.has(q) || !!(QA.q[q] && QA.q[q][21] & 4)]; }); },
+    // a saved case's lines ticked one after another, as you play (Jun 29 Nov: after the Camp Mojache ticks the page said
+    // to hand in A Grim Discovery with no step to do it): after each tick no other stop may change, and no hand-in
+    // may come before its objectives
+    tickSeq: function (labs, MX) {
+      var nm = function (g) { var st = ST(g); return st ? st.num + ' ' + st.title + (window.__NMDBG ? '[' + g + ':' + st.rows.filter(function (r) { return r.k === 'step'; }).map(function (r) { return r.i + (isDone(r) ? 'd' : ''); }).join(',') + ']' : '') : '#' + g; }, out = [], n = 0;
+      var labOf = function (r) { return stepsOf(r).map(function (s) { return s.t + ' ' + ((M.quests[s.q] || [])[0] || s.q || ''); }).join(' + ').toLowerCase(); };
+      var list = function () {
+        if (pick && skipStop) return [hereStop].concat(catchNext()).filter(function (x) { return !stopDone(x); }).map(SK);
+        var o = []; for (var j = hereStop ? hereStop.gi : stops.length; j < stops.length && o.length < MX; j++) if (!stopDone(stops[j])) o.push(SK(stops[j])); return o;
+      };
+      var hasDo = {}; R.steps.forEach(function (s) { if (s.t === 'do' && s.q) hasDo[s.q] = 1; });
+      var objFirst = function (L) {   // in the order shown: a hand-in only after its objective lines (or once they're done)
+        var seen = {}, bad = null;
+        rows.forEach(function (r) { if (r.k === 'step' && isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'do' && s.q) seen[s.q] = 1; }); });
+        L.forEach(function (g) { ST(g).rows.forEach(function (r) { if (r.k !== 'step') return;
+          [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) { var s = m.s; if (!s.q || bad) return;
+            if (s.t === 'do') seen[s.q] = 1;
+            if (s.t === 'turnin' && hasDo[s.q] && !seen[s.q] && !isDone(r) && !doneQ.has(s.q) && !(logQ.get(s.q) || {}).ready) bad = 'hand-in before its objectives: ' + ((M.quests[s.q] || [])[0] || s.q) + ' @ ' + nm(g);
+          }); }); });
+        return bad;
+      };
+      var B = list();
+      labs.forEach(function (lab) {
+        var r0 = null; [].concat(B, stops.map(SK)).some(function (g) { return ST(g).rows.some(function (r) {
+          if (r.k === 'step' && !isDone(r) && labOf(r).indexOf(lab.toLowerCase()) >= 0) { r0 = r; return true; } }); });
+        if (!r0) { out.push([lab, 'line not found']); return; }
+        var qs = stepsOf(r0).map(function (s) { return s.q; }).filter(Boolean);
+        setTick(r0, true); render(); n++;
+        var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; }), bad = null;
+        for (var k = 0; k < Math.min(inB.length, exp.length) && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
+        if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
+        if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });
+        if (!bad) bad = objFirst(A);
+        if (bad) out.push([lab, bad, 'before: ' + B.slice(0, 12).map(nm).join(' / ') + ' || after: ' + A.slice(0, 12).map(nm).join(' / ')]);
+        B = A;
+      });
+      return { n: n, bad: out };
+    },
     tickAll: function (K, MX, wk, only) {
       // (a redraw makes new stop objects: stops are kept by number, lines by their place in the stop)
       var list = function () {
-        if (pick && skipStop) return [hereStop].concat(catchNext()).filter(function (x) { return !stopDone(x); }).map(function (x) { return x.gi; });
-        var out = []; for (var j = hereStop ? hereStop.gi : stops.length; j < stops.length && out.length < MX; j++) if (!stopDone(stops[j])) out.push(j);
+        if (pick && skipStop) return [hereStop].concat(catchNext()).filter(function (x) { return !stopDone(x); }).map(SK);
+        var out = []; for (var j = hereStop ? hereStop.gi : stops.length; j < stops.length && out.length < MX; j++) if (!stopDone(stops[j])) out.push(SK(stops[j]));
         return out;
       };
       if (!hereStop) return null;
-      var L0 = list(), ws = wk < 0 ? null : stops[L0[Math.min(wk || 0, L0.length - 1)]] || hereStop;   // where your file says you are: at the stop you're at, or a stop or two on
+      var L0 = list(), ws = wk < 0 ? null : ST(L0[Math.min(wk || 0, L0.length - 1)]) || hereStop;   // where your file says you are: at the stop you're at, or a stop or two on
       var sw = ws && ws.rows.map(function (x) { return x.s; }).find(function (x) { return x && x.w; });
       if (sw && typeof zn === 'function') { snap.where = { cont: sw.w[0], wx: sw.w[1], wy: sw.w[2], zone: zn(sw.z) }; render(); }
-      var B = list(), save = JSON.stringify(ticks), out = [], nt = 0, nm = function (g) { var st = stops[g]; return st ? st.num + ' ' + st.title : '#' + g; };
+      var B = list(), save = JSON.stringify(ticks), out = [], nt = 0, nm = function (g) { var st = ST(g); return st ? st.num + ' ' + st.title : '#' + g; };
       var restore = function () { Object.keys(ticks).forEach(function (k) { delete ticks[k]; }); Object.assign(ticks, JSON.parse(save)); render(); };
-      var sig = function (g) { var st = stops[g]; return st ? st.rows.map(function (r) { return r.k + (r.i == null ? '' : r.i); }).join(',') : ''; };
+      var sig = function (g) { var st = ST(g); return st ? st.rows.map(function (r) { return r.k + (r.i == null ? '' : r.i); }).join(',') : ''; };
       var sigB = {}; B.forEach(function (g) { sigB[g] = sig(g); });
       B.slice(0, only ? B.length : K).forEach(function (g0) {
-        var nr = stops[g0] ? stops[g0].rows.length : 0;
+        var nr = ST(g0) ? ST(g0).rows.length : 0;
         for (var j0 = 0; j0 < nr; j0++) {
-          var st0 = stops[g0], r0 = st0 && st0.rows[j0];
+          var st0 = ST(g0), r0 = st0 && st0.rows[j0];
           if (!r0 || sig(g0) !== sigB[g0] || r0.k !== 'step' || isDone(r0) || r0.s.t === 'note') continue;
           var qs = stepsOf(r0).map(function (s) { return s.q; }).filter(Boolean), lab = stepsOf(r0).map(function (s) { return s.t + ' ' + ((M.quests[s.q] || [])[0] || s.q || ''); }).join(' + ');
           if (only && lab.toLowerCase().indexOf(only.toLowerCase()) < 0) continue;
           setTick(r0, true); render(); nt++;
-          var A = list(), exp = B.filter(function (g) { return stops[g] && !stopDone(stops[g]); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
+          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
           var n = Math.min(inB.length, exp.length), bad = null;
           for (var k = 0; k < n && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
           if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
-          if (!bad) A.forEach(function (g, k) { var x = stops[g]; if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });
+          if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });
           if (bad) out.push([nm(g0), lab, bad, 'before: ' + B.slice(0, 8).map(nm).join(' / ') + ' || after: ' + A.slice(0, 8).map(nm).join(' / ')]);
           restore();
           var B2 = list(); if (!bad && (B2.length !== B.length || B2.some(function (x, k) { return x !== B[k]; }))) out.push([nm(g0), lab, 'untick did not bring the list back']);
@@ -149,6 +190,8 @@ let PORT;
         const ta = await p.evaluate(c => window.__lrT.tickAll(3, 12, -1, c.tick), c); nCase++;
         if (!ta || !ta.n) bad.push([id, c.level, 'case ' + f, 'saved case: line not found', c.tick, c.note]);
         else ta.bad.forEach(x => bad.push([id, c.level, 'case ' + f, 'tick changed another stop', x[2], x[1] + ' @ ' + x[0]]));
+        if (c.seq) { await p.evaluate(c => { window.__NMDBG = 1; window.__lrT.setCase(c); }, c); const ts = await p.evaluate(c => window.__lrT.tickSeq(c.seq, 12), c);
+          ts.bad.forEach(x => bad.push([id, c.level, 'case ' + f, 'tick changed another stop', x[1], x[0], x[2]])); }
         await p.evaluate(c => window.__lrT.setCase(c), c); abChk(await p.evaluate(() => window.__lrT.ab([])), c.level, 'case ' + f);
       }
       // one block per NPC at a stop (Jun 29 Nov: Hadoken Swiftstrider twice at Camp Mojache)
