@@ -2037,6 +2037,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (k2 >= 0 && s2.a && s2.a[1] != null) {   // the stop ahead nearest the objective (not just the first one: it stays put while you play on)
           var bd = 1e9, bk = -1;
           var k6 = fromN < anc.length && anc[fromN] >= 0 && anc[fromN] < z ? anc[fromN] : z;   // (the stop you stand at counts from its first line: lines of it you did don't move the objective on)
+          if (!(pick && skipStop) && from < fromN && anc[from] >= 0 && anc[from] < k6) k6 = anc[from];   // (and the stop of the last line you did: an objective next to it stays there once that line is done)
           for (var k5 = k6; k5 < tk; k5++) { var s5 = R.steps[ord[k5]]; if (s5.z !== s2.z || !s5.a || s5.a[1] == null || hidden(s5) || s5.t === 'section' || s5.t === 'note') continue;
             var d5 = Math.hypot(s5.a[1] - s2.a[1], (s5.a[2] - s2.a[2]) * AR); if (d5 < bd - 0.5) { bd = d5; bk = k5; } }
           if (bk >= 0) k2 = endStop(bk);
