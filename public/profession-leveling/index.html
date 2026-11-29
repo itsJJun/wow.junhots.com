@@ -1501,19 +1501,33 @@ const ENGINE = (function () {
       });
       for (let i = cands.length - 1; i >= 0; i--) if (!helps(cands[i])) cands.splice(i, 1);
       const score = res => res.total + (res.missing ? 1e12 * res.steps.filter(z => z.none).length : 0);
+      // every unlock's price counts (route cost + all patterns/rods bought)
+      const paid = () => { let c = 0; unlocked.forEach(k => { c += unlockCost(k); }); return c; };
       let cur = solve(from, to, unlocked), curScore = score(cur);
-      for (;;) {
-        let bestK = null, bestRes = null, bestScore = curScore;
-        for (const k of cands) {
-          if (unlocked.has(k)) continue;
-          if (k[0] === "t") { // rods must stay unlocked together with dependents; cheap test
+      for (let round = 0; round < 40; round++) {
+        let changed = false;
+        // add the unlock that saves the most, while one saves more than it costs
+        for (;;) {
+          let bestK = null, bestRes = null, bestScore = curScore;
+          for (const k of cands) {
+            if (unlocked.has(k)) continue;
+            unlocked.add(k); const res = solve(from, to, unlocked), sc = score(res) + paid(); unlocked.delete(k);
+            if (sc < bestScore - 1) { bestScore = sc; bestK = k; bestRes = res; }
           }
-          unlocked.add(k); const res = solve(from, to, unlocked); unlocked.delete(k);
-          const sc = score(res) + unlockCost(k);
-          if (sc < bestScore - 1) { bestScore = sc; bestK = k; bestRes = res; }
+          if (!bestK) break;
+          unlocked.add(bestK); cur = bestRes; curScore = bestScore; changed = true;
         }
-        if (!bestK) break;
-        unlocked.add(bestK); cur = bestRes; curScore = bestScore;
+        // drop an unlock that no longer pays for itself (a later one took over most of its points)
+        for (;;) {
+          let dropK = null, dropRes = null, dropScore = curScore;
+          for (const k of [...unlocked]) {
+            unlocked.delete(k); const res = solve(from, to, unlocked), sc = score(res) + paid(); unlocked.add(k);
+            if (sc < dropScore - 1) { dropScore = sc; dropK = k; dropRes = res; }
+          }
+          if (!dropK) break;
+          unlocked.delete(dropK); cur = dropRes; curScore = dropScore; changed = true;
+        }
+        if (!changed) break;
       }
       // prune unlocks that ended unused
       const used = new Set();
@@ -1684,14 +1698,14 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     return { d: (b.net + b.owned) - (a.net + a.owned), cost: a.net, reachWith: reachWith(withP, B, prof), reachWithout: reachWith(without, B, prof), missing: b.missing.length > a.missing.length };
   }
   function skipBadge(s) {
-    if (!s) return '<span class="pill mute" title="Working out what skipping this pattern would cost">if skipped: …</span>';
+    if (!s) return '<span class="pill mute" title="Working out what this pattern saves">pattern saves …</span>';
     let txt, cls;
     if (s.missing) { txt = "needed: no other recipe"; cls = "bad"; }
-    else if (s.d > 50) { txt = "if skipped +" + coinTxt(s.d); cls = s.d > 5000 ? "bad" : "warn"; }
-    else if (s.d < -50) { txt = "skipping saves " + coinTxt(-s.d); cls = "good"; }
-    else { txt = "no loss if skipped"; cls = "good"; }
+    else if (s.d > 50) { txt = "pattern saves " + coinTxt(s.d); cls = s.d > 5000 ? "bad" : "warn"; }
+    else if (s.d < -50) { txt = "skip it: " + coinTxt(-s.d) + " cheaper"; cls = "good"; }
+    else { txt = "pattern saves nothing"; cls = "good"; }
     if (s.reachWith !== null && s.reachWith !== s.reachWithout && !s.missing) txt += ", budget gets you to " + s.reachWithout + " not " + s.reachWith;
-    return '<span class="pill ' + cls + '" title="What the whole route costs if you can\'t get this pattern">' + txt + '</span>';
+    return '<span class="pill ' + cls + '" title="' + (s.missing ? 'No other recipe gives these points.' : 'The whole route with this pattern (its price included) against the cheapest route without it.') + '">' + txt + '</span>';
   }
   const coinTxt = c => { c = Math.round(c); const g = Math.floor(c / 10000), s = Math.floor(c % 10000 / 100), cc = c % 100; return g ? g + "g" + (s ? " " + s + "s" : "") : s ? s + "s" + (cc && s < 10 ? " " + cc + "c" : "") : cc + "c"; };
   function queueSkips(ids) {

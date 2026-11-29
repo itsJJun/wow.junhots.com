@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-11-29",
+    "title": "Profession leveling: patterns priced right",
+    "text": "The planner now counts every pattern's price for the whole route, so it never buys a pattern that's cheaper to skip. Some routes got cheaper. The tag now says \"pattern saves X\".",
+    "image": "/assets/updates/2026-11-29-pattern-price.webp",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling"
+  },
+  {
     "date": "2026-11-28",
     "title": "Level route: our own quest order",
     "text": "Every route now uses its own quest order, built for your race and class: zone by zone, hand-ins batched, dungeon quests kept, never more than 40 quests in your log. Parts are named by their zones.",
