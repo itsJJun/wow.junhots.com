@@ -2257,7 +2257,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     return ob.filter(function (o) { return o && o.need > 1 && !o.done; }).map(function (o) { return o.have + '/' + o.need; }).join(', ');
   }
   // quests whose hand-in you ticked (rebuilt every redraw)
-  var TT = {};
+  var TT = {}, ABQ = [];   // (ABQ: the quests the page says to abandon, for scripts/check-level-route.cjs)
   function tinTicks() { TT = {}; Object.keys(ticks).forEach(function (k) { var m = /^(\d+):turnin$/.exec(k), q = m ? R.steps[+m[1]] && R.steps[+m[1]].q : (/^q(\d+):turnin$/.exec(k) || [])[1]; if (q) TT[+q] = 1; }); }
   function setTick(r, on) {
     // 2 = ticked while going back: "you are here" doesn't count it, so going back can't move where you left off
@@ -2566,8 +2566,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // ticking War on the Woodpaw greyed out its kill stop). Stops all done are taken out after.
   function catchUp(L, win) {
     var t2 = {}, h0 = here, hs0 = hereStop;
-    Object.keys(ticks).forEach(function (k) { if (ticks[k] === 2) { t2[k] = 2; delete ticks[k]; } });
-    try { catchUp0(L, win); } finally { Object.assign(ticks, t2); }
+    Object.keys(ticks).forEach(function (k) { if (ticks[k] === 2) { t2[k] = 2; delete ticks[k]; } }); tinTicks();   // (hand-ins ticked on the trip too)
+    try { catchUp0(L, win); } finally { Object.assign(ticks, t2); tinTicks(); }
     if (!pick) return;
     var left = pick.sts.filter(function (st) { return !stopDone(st); });
     if (!left.length) { pick = null; skipStop = null; hereStop = hs0; here = h0; return; }
@@ -2966,18 +2966,22 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // left out by you, your call (no data / dungeons off)
     var lxp = function (q, lv) { var x = QA && QA.q[q]; return x && x[17] && lv ? Math.round(x[17] * xpf(Math.floor(lv) - (x[1] || 0))) : null; };
     var kxp = function (v) { return v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : String(v); };
-    var gAb = [], gOn = [], gOff = [], gYou = [];
+    var gAb = [], gOn = [], gOff = [], gYou = []; ABQ = [];
     nr.forEach(function (q) {
-      var g = LOGST[q] || {};
-      if (!dunOn && DH.has(q)) return gYou.push(row(nm(q), 'Dungeons are off'));
+      var g = LOGST[q] || {}, dq = DH.has(q) || !!(QA && QA.q[q] && QA.q[q][21] & 4);
+      if (!dunOn && dq) return gYou.push(row(nm(q), 'Dungeons are off'));
       if (g.st === 'on') { var lr0 = lgRow(q), t = rows.find(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q && s.lg && s.t === 'turnin'; }); });
         var tx = t && stepsOf(t).find(function (s) { return s.q === q && s.t === 'turnin'; });
         return gOn.push(row(nm(q), (tx && tx.xp ? '+' + kxp(tx.xp) + ' xp' : 'On your route') + lgBtn(q, 1), lr0)); }
       if (g.st === 'off') return gOff.push(row(nm(q), lgBtn(q, 0).replace(/^ /, '')));
-      if (g.st === 'grey') { var gx = lxp(q, g.lv); return gAb.push(row(nm(q), 'Grey when the route gets there (level ' + Math.floor(g.lv) + ')' + (gx != null ? ' · ' + kxp(gx) + ' xp' : ''))); }
+      // never abandon a dungeon quest, or a quest we have no time data for (Jun 29 Nov: Rot and Regret, Maraudon)
+      if (g.st !== 'on' && dq) return gYou.push(row(nm(q), 'Dungeon quest · keep it'));
+      if (g.st === 'far' && g.nd) return gYou.push(row(nm(q), 'Off your route · no time data yet'));
+      if (g.st === 'grey') { ABQ.push(q); var gx = lxp(q, g.lv); return gAb.push(row(nm(q), 'Grey when the route gets there (level ' + Math.floor(g.lv) + ')' + (gx != null ? ' · ' + kxp(gx) + ' xp' : ''))); }
       if (g.st === 'far' && g.xp == null && QA && QA.q[q] && QA.q[q][21] & 20) return gYou.push(row(nm(q), (QA.q[q][21] & 4 ? 'Dungeon quest' : 'Repeatable quest') + ', not on your route'));   // (repeatable: Craftsman's Writ)
       var w = logWhere(q);
-      if (g.st === 'far' || w && !w.a) return gAb.push(row(nm(q), g.xp != null && g.secs ? 'Off your route: +' + kxp(g.xp + (g.cx || 0)) + ' xp' + (g.cx ? (g.al ? ' with quests on the way' : ' with the quests it opens') : '') + ' for a ' + mins(g.secs) + ' trip' + (g.nd ? ' (no time data for ' + esc(g.nd) + ')' : '') : g.nd ? 'Off your route (no time data for ' + esc(g.nd) + ')' : 'The route never goes there'));
+      if ((g.st === 'far' || w && !w.a) && !(g.xp != null && g.secs)) return gYou.push(row(nm(q), 'The route never goes there · no time data yet'));
+      if (g.st === 'far' || w && !w.a) { ABQ.push(q); return gAb.push(row(nm(q), 'Off your route: +' + kxp(g.xp + (g.cx || 0)) + ' xp' + (g.cx ? (g.al ? ' with quests on the way' : ' with the quests it opens') : '') + ' for a ' + mins(g.secs) + ' trip')); }
       if (w) return gOn.push(row(nm(q), esc(logText(w)), w.st));
       gYou.push(row(nm(q), 'Not in our quest data'));
     });
