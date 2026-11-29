@@ -2416,11 +2416,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     return wc.level && R && (!wc.cls || wc.cls.toUpperCase() === R.cls.toUpperCase()) ? +wc.level : 0;
   }
   // ticks made on a trip back (2), taken out while "you are here" and the trip are worked out: they only tick lines
+  var T2H = {};   // the trip's own ticks while the trip is planned without them (a pickup ticked on the trip still brings its lines along)
   function hide2() { var t2 = {}; Object.keys(ticks).forEach(function (k) { if (ticks[k] === 2) { t2[k] = 2; delete ticks[k]; } }); tinTicks(); return t2; }
   function show2(t2) { Object.assign(ticks, t2); tinTicks(); }
   function findHere() {
-    var t2 = hide2();
-    try { findHere0(); } finally { show2(t2); }
+    var t2 = hide2(); T2H = t2;
+    try { findHere0(); } finally { show2(t2); T2H = {}; }
     catchUpDone();
     nextSet = new Set();
     // catch-up: next are the stops worth it in that part, then back to where you left off
@@ -2705,7 +2706,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       Array.from(logQ.keys()).some(function (q) {
         if (doneQ.has(q) || TT[q]) return false;
         var a = null; for (var i = 0; i < rows.length && !a; i++) { var r = rows[i]; if (r.k === 'step' && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q === q; })) a = { r: r }; }
-        if (!a || a.r.n >= hN || !isDone(a.r)) return false;
+        if (!a || a.r.n >= hN || !isDone(a.r) && !Object.keys(T2H).some(function (k) { return k === a.r.i + ':accept'; })) return false;
         var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) || skip.indexOf(sa.ch.name) >= 0) return false;
         var r1 = rows.find(function (r) { return r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); }); });
         if (r1) out = sa.ch; return !!r1;
@@ -2773,12 +2774,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       return out;
     };
     var lq0 = Array.from(logQ.keys()); best.sts.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step') [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
-      if (m.s.t === 'accept' && m.s.q && ticks[m.i + ':accept'] && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); }); });   // (a pickup you ticked on the trip back counts as in your log: its lines behind stay on the trip)
+      if (m.s.t === 'accept' && m.s.q && (ticks[m.i + ':accept'] || T2H[m.i + ':accept']) && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); }); });   // (a pickup you ticked on the trip back counts as in your log: its lines behind stay on the trip)
     rows.forEach(function (r) { if (r.k === 'step' && r.n < hereStop.rows[0].n) [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
-      if (m.s.t === 'accept' && m.s.q && ticks[m.i + ':accept'] === 2 && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); });   // (its stop is done, so it isn't on the trip any more: Jun 29 Nov, War on the Woodpaw)
+      if (m.s.t === 'accept' && m.s.q && (ticks[m.i + ':accept'] || T2H[m.i + ':accept']) === 2 && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); });   // (its stop is done, so it isn't on the trip any more: Jun 29 Nov, War on the Woodpaw)
     lq0.forEach(function (q) {   // picked up in a part you said yes to: its lines behind where you left off come along
       if (doneQ.has(q) || TT[q]) return; var a = accAt(q), hN = hereStop.rows[0].n; if (!a || a.r.n >= hN) return;
-      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) && !ticks[a.i + ':accept'] || best.sts.indexOf(sa) < 0 && !isDone(a.r)) return;   // (or ticked on the trip back: its lines come along, Jun 29 Nov)
+      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); var tk2 = ticks[a.i + ':accept'] || T2H[a.i + ':accept']; if (!sa || !pkYes(sa.ch) && !tk2 || best.sts.indexOf(sa) < 0 && !isDone(a.r) && !tk2) return;   // (or ticked on the trip back: its lines come along, Jun 29 Nov)
       rows.forEach(function (r) { if (r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); })) {
         var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st); } });
     });
