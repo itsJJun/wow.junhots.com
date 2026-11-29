@@ -2779,7 +2779,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (m.s.t === 'accept' && m.s.q && (ticks[m.i + ':accept'] || T2H[m.i + ':accept']) === 2 && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); });   // (its stop is done, so it isn't on the trip any more: Jun 29 Nov, War on the Woodpaw)
     lq0.forEach(function (q) {   // picked up in a part you said yes to: its lines behind where you left off come along
       if (doneQ.has(q) || TT[q]) return; var a = accAt(q), hN = hereStop.rows[0].n; if (!a || a.r.n >= hN) return;
-      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); var tk2 = ticks[a.i + ':accept'] || T2H[a.i + ':accept']; if (!sa || !pkYes(sa.ch) && !tk2 || best.sts.indexOf(sa) < 0 && !isDone(a.r) && !tk2) return;   // (or ticked on the trip back: its lines come along, Jun 29 Nov)
+      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); var tk2 = ticks[a.i + ':accept'] || T2H[a.i + ':accept'], onT = sa && best.sts.indexOf(sa) >= 0; if (!sa || !pkYes(sa.ch) && !tk2 && !(onT && isDone(a.r)) || !onT && !isDone(a.r) && !tk2) return;   // (picked up at a stop on the trip, ticked or by your game files: the same either way, so a tick changes nothing)   // (or ticked on the trip back: its lines come along, Jun 29 Nov)
       rows.forEach(function (r) { if (r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); })) {
         var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st); } });
     });
