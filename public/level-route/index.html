@@ -366,7 +366,7 @@ footer { font-size: 12px; color: var(--muted); }
 .run span { color: var(--accent); margin-left: 6px; }
 .stop.mini { padding: 3px 9px; }
 .stop.mini .hd b { font-weight: 500; }
-.side.short .stop:not(.sel):not(.here) li small, .side.short .stop:not(.sel):not(.here) li.ck, .side.short .stop:not(.sel):not(.here) > .intro { display: none; }
+.side.short .stop:not(.sel):not(.here) li small:not(.ob), .side.short .stop:not(.sel):not(.here) li.ck, .side.short .stop:not(.sel):not(.here) > .intro { display: none; }
 .nhd { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .nhd h2 { margin: 0; }
 .nbtn { display: flex; gap: 6px; }
@@ -3088,14 +3088,14 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (s.t === 'do' && s.ah && !dn) tags += '<span class="tag by" title="Crafted: buy it at the Auction House (or make it)">buy at the AH: ' + esc(s.ah.join(', ')) + '</span>';
       if (s.t === 'do' && s.dk && !dn) tags += '<span class="tag dk" title="From Classic drop chances. Forever may differ.">about ' + Math.abs(s.dk) + (s.dk > 0 ? ' kills' : ' loots') + '</span>';
       var names = all.map(function (x) { return '<b>' + esc(qn(x.q)) + '</b>' + ptag(x.q) + (x.t === 'accept' && !doneQ.has(x.q) && logQ.has(x.q) ? ' <span class="have" title="Already in your quest log">✓ have it</span>' : ''); }).join(', '), qd = M.quests[s.q] || [];
-      if (s.t === 'accept') txt = wi('q_accept') + 'Accept ' + names + (qd[7] && qd[3] ? '<small>Starts from the item ' + esc(qd[3]) + ' (you loot it)</small>' : '');
+      if (s.t === 'accept') txt = wi('q_accept') + 'Accept ' + names + (qd[7] && qd[3] ? s.lk ? '<small class="ob">Loot ' + esc(qd[3]) + ' here: it starts the quest</small>' : '<small>Starts from the item ' + esc(qd[3]) + ' (you loot it)</small>' : '');
       else if (s.t === 'turnin') { txt = wi('q_turnin') + 'Turn in ' + names; var x = all.reduce(function (a, y) { return a + (y.xp || 0); }, 0); if (x) xp = x.toLocaleString() + ' xp'; }
       else if (s.t === 'do') {
         // where it is done: the spot's name and map coordinates when the objective is one exact spot
         var obs = qd[8] || [], one = !s.pl && obs.length === 1 && obs[0][1].length === 1 && obs[0][1][0].length === 3 ? obs[0] : null;
         var lab = s.pl && !/^Spot \d/.test(s.pl) ? s.pl : one ? one[0] : '', at = (s.pl || one) && s.a && s.a[1] != null ? (+s.a[1]).toFixed(1) + ', ' + (+s.a[2]).toFixed(1) : '';
-        txt = wi(DOI[qd[6]] || 'do') + '<b>' + esc(qn(s.q)) + '</b>' + ptag(s.q) + tags + (lab || at ? '<small class="at">' + esc(lab) + (lab && at ? ' · ' : '') + at + '</small>' : '') +
-          (qd[5] && (!s.pl || firstDo(r, s.q)) ? '<small>' + esc(objShort(qd[5])) + '</small>' : '') + (dn ? '' : sqLines(s));
+        txt = wi(DOI[qd[6]] || 'do') + 'Do <b>' + esc(qn(s.q)) + '</b>' + ptag(s.q) + tags + (lab || at ? '<small class="at">' + esc(lab) + (lab && at ? ' · ' : '') + at + '</small>' : '') +
+          (qd[5] && (!s.pl || firstDo(r, s.q)) ? '<small class="ob">' + esc(objPlain(qd[5])) + '</small>' : '') + (dn ? '' : sqLines(s));
       }
       else if (s.t === 'train') { txt = wi('c_' + String(R.cls).toLowerCase()) + 'Train ' + s.sp.length + ' spells' + (s.trip ? ' <span class="tag lv">trip</span>' : '') + '<small>' + s.sp.map(function (x) { return esc(M.spells[x[0]] || x[0]) + (x[2] > 1 ? ' ' + x[2] : ''); }).join(', ') + '</small>'; xp = coin(s.cost); }
       else if (s.t === 'fp') txt = wi(fly()) + 'Get the flight path';
@@ -3120,6 +3120,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var s = t.replace(/(?:,| and)?\s*(?:then )?(?:return|report back|go back)\b[^.]*\.?\s*$/i, '').replace(/[\s,;]+$/, '');
     s = s && s !== t && !/[.!?]$/.test(s) ? s + '.' : s || t;
     return s.length > 130 ? s.slice(0, 127) + '…' : s;
+  }
+  // what to do, in plain words (Jun 29 Nov: every objective line says what to do): the game's sentence without who
+  // asks and where to bring it, e.g. "Rok Orhan in Camp Mojache wants you to kill 10 Gordunni Ogres" -> "Kill 10 Gordunni Ogres"
+  function objPlain(t) {
+    var s = objShort(t).replace(/^[^.]*?\b(?:wants|has asked that) you to\s+/i, '').replace(/^[^.]*?\bwants\s+(?=(?:\d|a |an |some |the |several ))/i, 'Get ')
+      .replace(/^(?:bring|fetch) (?:him|her|them|me) /i, 'Get ')
+      .replace(/(?:,| and)?\s*(?:then )?(?:bring|deliver|take|give) (?:it|them|him|her|(?:his|her|their|its) \w+)\b[^.]*\.?\s*$/i, '')
+      .replace(/^(?:Bring|Deliver)\s+(.+?)\s+to\s+[A-Z][^.]*\.?\s*$/, 'Get $1').replace(/[\s,;]+$/, '');
+    s = s.charAt(0).toUpperCase() + s.slice(1);
+    return s && !/[.!?…]$/.test(s) ? s + '.' : s || objShort(t);
   }
   // the quest's first objective line in the list (worked out once per list)
   function firstDo(r, q) {
@@ -4028,11 +4038,42 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         j.steps.forEach(function (s) { if (s.of && inUp.has(s.q)) { delete s.of; s.up = 1; } });
         if (optOn && j.opt) j.opt = Object.assign({}, j.opt, { all: Math.max(0, j.opt.all - UP.q.length), s: (j.opt.s || 0) - (UP.s || 0) });
       }
+      lootHere(j.steps);
       j.n0 = j.steps.length; R = j; try { ticks = JSON.parse(ls.get('lr.ticks.' + id) || '{}'); } catch (e) { ticks = {}; }
       if (old) { ticks = {}; carryTicks(old); saveTicks(); undoTicks = null; }   // your progress is the version you were on
       cur = 0; sel = null; curZone = null; jumped = false;
       render();
     }).catch(function () { $('side').innerHTML = '<div class="muted">Could not load this route.</div>'; });
+  }
+  // a quest that starts from an item the monsters of a stop drop goes in that stop (Jun 29 Nov: The Gordunni Scroll
+  // had its own stop by other ogres, after the stop that kills ogres, so it read as accept and turn in with nothing between)
+  function lootHere(steps) {
+    var at = function (s) { return s && s.a && s.a[1] != null && !s.in && s.t !== 'section' && s.t !== 'note'; };
+    var stopEnd = function (s) { return !s || s.t === 'section' || s.t === 'hearth' || s.t === 'grind'; };
+    var mobsNear = function (s, d) {   // the do line's monsters stand at the accept's spot (and the do line is close: under 5 map %)
+      return ((M.quests[d.q] || [])[8] || []).some(function (o) { return (o[1] || []).some(function (l) {
+        if (l[0] !== s.a[0]) return false;
+        for (var k = 1; k + 1 < l.length; k += 2) if (Math.hypot(l[k] - s.a[1], (l[k + 1] - s.a[2]) * AR) < 1.5) return true;
+        return false; }); });
+    };
+    var d2 = function (a, b) { return Math.hypot(a.a[1] - b.a[1], (a.a[2] - b.a[2]) * AR); };
+    steps.forEach(function (s, k) {
+      var qd = M.quests[s.q];
+      if (s.t !== 'accept' || !qd || !qd[7] || !at(s)) return;
+      [-1, 1].some(function (dir) {   // the stop before it first, then the one after
+        var mid = [];
+        for (var j = k + dir, n = 0; j >= 0 && j < steps.length && n < 8; j += dir) {
+          var d = steps[j]; if (stopEnd(d)) return false; if (!at(d)) continue; n++;
+          if (d.z !== s.z) return false;
+          if (d.t === 'do' && d.q !== s.q && d2(s, d) < 5 && mobsNear(s, d) && mid.every(function (x) { return d2(x, d) < 2.2; })) {
+            if (d2(s, d) >= 0.3) { s.a = d.a.slice(); if (d.w) s.w = d.w.slice(); }
+            s.lk = d.q; return true;
+          }
+          mid.push(d);
+        }
+        return false;
+      });
+    });
   }
   // switching versions: your ticks follow you. Quest lines match by quest; other lines (trainer, flight path,
   // hearth) count as done when the quest lines around them are.
