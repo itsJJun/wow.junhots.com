@@ -926,7 +926,7 @@
       fb = document.createElement('dialog'); fb.className = 'ws-dlg'; fb.setAttribute('aria-labelledby', 'wsFbH');
       fb.innerHTML = '<form><h2 id="wsFbH">Report a problem</h2>' +
         '<p class="ws-dsub">A wrong price, a wrong item, something that does not work? Say what you saw and it gets fixed.</p>' +
-        '<label><div>What is wrong?</div><textarea name="text" rows="5" maxlength="2000" required minlength="5"></textarea></label>' +
+        '<label><div>What is wrong?</div><textarea name="text" rows="5" maxlength="2000" required minlength="5" placeholder="Junhots Travel: paste your /jt report code here"></textarea></label>' +
         '<label><div>How to reach you <span>(optional)</span></div><input name="contact" maxlength="120" autocomplete="off" placeholder="Discord name or email, if you want an answer"></label>' +
         '<div class="ws-ts"></div><p class="ws-dmsg" role="status"></p>' +
         '<div class="ws-dacts"><button type="button" data-close>Cancel</button><button type="submit" class="main">Send</button></div></form>';
@@ -960,6 +960,8 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-ws-feedback]')) { e.preventDefault(); openFeedback(); }
   });
+  // wow.junhots.com/feedback (what Junhots Travel's /jt report window says) lands on /?report: open the form
+  if (/[?&]report\b/.test(location.search)) setTimeout(openFeedback, 0);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // after the tool has set itself up

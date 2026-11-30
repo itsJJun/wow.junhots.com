@@ -20,6 +20,7 @@ import { CENSUS_PAGES, censusPage, refreshCensus } from './census.js';
 import { refreshFah, fahPrices } from './fah.js';
 import { storeBundle, section, houses, parseHouse, kickPriceJob } from './bliz.js';
 import { kickOwnWeights } from './ownweights.js';
+import { travelCode } from './travelreport.js';
 
 const MAX_AH = 8 * 1024 * 1024;
 const FAH_CRON = '*/5 * * * *';   // must match wrangler.jsonc
@@ -124,6 +125,20 @@ async function admin(request, env, url) {
     items.sort((a, b) => (b.at || 0) - (a.at || 0));
     return json({ items });
   }
+  // a report's status, for keeping track: new, looking, fixed, wont (won't fix)
+  if (p.startsWith('/api/admin/feedback/') && request.method === 'PATCH') {
+    const key = decodeURIComponent(p.slice('/api/admin/feedback/'.length));
+    if (!key.startsWith('fb:')) return json({ error: 'Bad key.' }, 400);
+    let body; try { body = await request.json(); } catch (e) { return json({ error: 'Bad request.' }, 400); }
+    const status = String(body.status || '');
+    if (!['new', 'looking', 'fixed', 'wont'].includes(status)) return json({ error: 'Bad status.' }, 400);
+    const item = await env.WOW.get(key, 'json');
+    if (!item) return json({ error: 'Not found.' }, 404);
+    item.status = status;
+    const left = Math.max(86400, Math.round(((item.at || Date.now()) + 180 * 86400 * 1000 - Date.now()) / 1000));
+    await env.WOW.put(key, JSON.stringify(item), { expirationTtl: left });
+    return json({ ok: true });
+  }
   if (p.startsWith('/api/admin/feedback/') && request.method === 'DELETE') {
     const key = decodeURIComponent(p.slice('/api/admin/feedback/'.length));
     if (!key.startsWith('fb:')) return json({ error: 'Bad key.' }, 400);
@@ -157,6 +172,9 @@ async function feedback(request, env) {
     ua: (request.headers.get('user-agent') || '').slice(0, 160),
     country: (request.cf && request.cf.country) || '',
   };
+  // a Junhots Travel "/jt report" code in the text: its spot, goal and arrow, read here so the list shows them
+  const jt = travelCode(text);
+  if (jt) { item.jt = jt; item.kind = 'travel'; }
   await env.WOW.put('fb:' + String(at).padStart(14, '0') + '-' + crypto.randomUUID().slice(0, 8), JSON.stringify(item), { expirationTtl: 180 * 86400 });
   return json({ ok: true });
 }
