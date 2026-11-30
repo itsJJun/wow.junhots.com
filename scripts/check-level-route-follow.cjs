@@ -38,13 +38,13 @@ const HOOK = `
       if (!pick || !skipStop) return null;
       var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
       return L.map(function (st) { return [].concat.apply([], st.rows.map(function (r) { return r.k !== 'step' ? [] : [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); })); });
+          return { t: m.s.t, q: m.s.q, lg: !!m.s.lg, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); })); });
     },
     fwd: function () {
       var h = skipStop ? skipStop.rows[0].n : here;
       return [].concat.apply([], rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
         return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); }));
+          return { t: m.s.t, q: m.s.q, lg: !!m.s.lg, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); }));
     },
     // quests whose pickup, objective or hand-in you ticked anywhere (they count as in your log / handed in)
     ticked: function () {
@@ -72,10 +72,13 @@ const HOOK = `
     rr: function () { render(); },
     dump: function (a) { return JSON.stringify(rows.filter(function (r) { return r.k === 'step' && r.i >= a - 8 && r.i < a + 8; }).map(function (r) { return r.n + ':' + r.i + ':' + r.s.t + ':' + r.s.q + (isDone(r) ? 'D' : ''); })) + ' hidden ' + JSON.stringify(R.steps.slice(a - 8, a + 8).map(function (s, k) { return hidden(s) ? a - 8 + k : null; }).filter(function (x) { return x != null; })) + ' here=' + here + ' hs=' + hereStop.num + ' win=' + (myLevel() ? levelWindow(myLevel()) : '') + ' skip=' + ls.get('lr.skip'); },
     cn: function () { return pick && skipStop ? [hereStop].concat(catchNext()).map(function (x) { return x.ch.name + ' #' + x.num + ' ' + x.title + (x === skipStop ? ' (back here)' : ''); }).join(' | ') : ''; },
+    // quests in your log the page leaves out because they'd be grey by the time the route gets to their hand-in
+    lgGrey: function () { return typeof LOGST === 'undefined' ? [] : Object.keys(LOGST).filter(function (q) { return LOGST[q] && LOGST[q].st === 'grey'; }).map(Number); },
     logList: function () { return Array.from(logQ.keys()); }
   };
   function loadSPF(text) {`;
 // random presses, one generator per state (workers run side by side: a shared one would mix their sequences)
+const qrnd = (s0, q, k) => { let h = (s0 ^ Math.imul(q, 2654435761) ^ Math.imul(k, 40503)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };   // (per quest: a route with a quest more or less keeps the same random state for the rest, so live and new are compared on the same states)
 const gen = s0 => { let s = s0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; return { rnd, pickOne: a => a[Math.floor(rnd() * a.length)] }; };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => {
@@ -104,20 +107,21 @@ const srv = http.createServer((q, r) => {
       await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' }); await p.waitForFunction(() => window.__lrT && window.__lrT.qa(), null, { timeout: 60000 }); await p.waitForTimeout(300);
       const st = R.steps, secs = []; st.forEach((s, i) => { if (s.t === 'section') secs.push(i); });
       for (const L of LVS) for (const mode of MODES) {
-        const { rnd } = gen((id.length * 7919 + L * 31 + mode.length + SEED * 104729) % 2147483646 + 1);
+        const QS = (id.length * 7919 + L * 31 + mode.length + SEED * 104729) % 2147483646 + 1, { rnd } = gen(QS);
         const done = new Set(), log = new Set();
         let skipFrom = -1, skipTo = -1;
         if (mode === 'skippart') { const c = secs.filter(i => st[i].lv < L - 4); if (c.length) { const k = Math.floor(rnd() * c.length); skipFrom = c[k]; skipTo = secs[secs.indexOf(c[k]) + 1] || st.length; } }
-        st.forEach((s, i) => { if (s.q && s.t === 'turnin' && s.lv <= L && !(i >= skipFrom && i < skipTo) && !(mode === 'gaps' && rnd() < 0.12)) done.add(s.q); });
-        st.forEach(s => { if (s.q && s.t === 'accept' && s.lv <= L && !done.has(s.q) && !(mode === 'droplog' && rnd() < 0.4) && !(mode === 'gaps' && rnd() < 0.2)) log.add(s.q); });
+        st.forEach((s, i) => { if (s.q && s.t === 'turnin' && s.lv <= L && !(i >= skipFrom && i < skipTo) && !(mode === 'gaps' && qrnd(QS, s.q, 1) < 0.12)) done.add(s.q); });
+        st.forEach(s => { if (s.q && s.t === 'accept' && s.lv <= L && !done.has(s.q) && !(mode === 'droplog' && qrnd(QS, s.q, 2) < 0.4) && !(mode === 'gaps' && qrnd(QS, s.q, 3) < 0.2)) log.add(s.q); });
         [...log].forEach(q => { if (done.has(q)) log.delete(q); });
         const ev = (f, a) => p.evaluate(f, a);
         let lvl = L, xp = Math.floor(rnd() * XPL[L] * 0.9);
         await ev(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], lvl]); nScen++;
-        // what is still to do: the going-back list, then the route ahead (quest:kind, one entry per line)
+        // what is still to do: the going-back list, then the route ahead (quest:kind, one entry per line); a drop quest
+        // you don't have is only done if it drops, so it isn't played and isn't compared
         const left = async () => { const s = await ev(() => window.__lrT.st()); const f = await ev(() => window.__lrT.fwd());
           const cu = [].concat(...((await ev(() => window.__lrT.cu())) || []));
-          return { cu: s.plan.length, pick: s.pick, seq: cu.concat(f).filter(x => !x.done && x.q).map(x => x.q + ':' + x.t), name: s.name }; };
+          return { cu: s.plan.length, pick: s.pick, seq: cu.concat(f).filter(x => !x.done && x.q && !x.rd).map(x => x.q + ':' + x.t), lg: new Set(cu.concat(f).filter(x => x.lg).map(x => x.q + ':' + x.t)), name: s.name }; };
         const ready = new Set();
         for (let r = 0; r < ROUNDS; r++) {
           const n = 2 + Math.floor(rnd() * 18);
@@ -143,6 +147,10 @@ const srv = http.createServer((q, r) => {
           // the same lines, in the same order (only the first 80 matter: what you'd do next). A quest that opens
           // because of what you just did may slot in; lines dropped or swapped are changes.
           // a level up turns some quests grey: one not in your log drops from the route then (not a change)
+          { const lg = new Set(await ev(() => window.__lrT.lgGrey())); before.seq = before.seq.filter(x => !lg.has(+x.split(':')[0])); }   // (a log quest grey by the time the route gets to its hand-in drops out: not a change)
+          // a line from your log is drawn at the next visit to its place: when that stop leaves the route (its quests turn
+          // grey, or a drop quest you didn't take hides its follow-ups) it moves on to the visit after, not a change
+          { const lgs = new Set([...before.lg, ...after.lg]); before.seq = before.seq.filter(x => !lgs.has(x)); after.seq = after.seq.filter(x => !lgs.has(x)); }
           if (lvl > lv0) { const gq = new Set(await ev(a => window.__lrT.grey(a[0], a[1], a[2]), [[...new Set(before.seq.map(x => +x.split(':')[0]))], lv0, lvl])); before.seq = before.seq.filter(x => !gq.has(+x.split(':')[0])); }
           const A = before.seq.slice(0, 80), B2 = after.seq.slice(0, 80), Bf = after.seq;
           const nth = (L, x, n) => { for (let i = 0, c = 0; i < L.length; i++) if (L[i] === x && c++ === n) return i; return -1; };   // the same line can come twice (two spots)

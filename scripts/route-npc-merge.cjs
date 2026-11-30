@@ -24,7 +24,10 @@ function needs(s, k, Q) {
 // the runs of talk lines (a pickup or hand-in after another, no walking line between)
 function runs(st) {
   const out = []; let cur = null;
-  st.forEach((s, i) => { if (TALK[s.t] && s.q) { if (!cur) out.push(cur = []); cur.push(i); } else if (s.t !== 'note' || !cur) cur = null; });
+  // (a Do line with no spot of its own is done right there: it doesn't end the run, Jun 30 Nov: Hadoken Swiftstrider
+  // twice at Camp Mojache around "Do Testing the Vessel"; it is in the run so a hand-in never moves above its own Do)
+  const here = s => s.t === 'do' && s.q && !s.in && !(s.a && s.a[1] != null) && !s.w;
+  st.forEach((s, i) => { if (TALK[s.t] && s.q || cur && here(s)) { if (!cur) out.push(cur = []); cur.push(i); } else if (s.t !== 'note' || !cur) cur = null; });
   return out.filter(r => r.length > 2);
 }
 // a line that could join an earlier block of its NPC: [run, from (index in steps), to (insert after this index)]
