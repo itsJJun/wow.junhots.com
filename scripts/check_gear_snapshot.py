@@ -1,0 +1,107 @@
+"""Release test for the Gear Snapshot addon zip the site hands out (public/downloads/GearSnapshot.zip).
+
+30 Nov: Gear Snapshot 1.12 skipped EVERY save on Forever (its blank-save guard tested GetRealmName() == "", and
+Forever always answers ""), so visitors' gear froze while the file kept being rewritten. This runs the addon's Lua
+with the answers Forever really gives and fails when a normal save doesn't land or a blank one wipes good data.
+
+Run: python3 scripts/check_gear_snapshot.py [path/to/GearSnapshot.zip]   (build_site.py runs it on every build)
+Needs the lupa package (pip install lupa); it installs it once if missing.
+"""
+import io, os, subprocess, sys, zipfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+try:
+    import lupa
+except ImportError:
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'lupa'], capture_output=True)
+    import lupa
+
+# Forever's answers. Anything the test doesn't set answers like a missing API (a callable, indexable nothing).
+WOW = r'''
+local stub; stub = setmetatable({}, {__index = function() return stub end, __call = function() return nil end})
+setmetatable(_G, {__index = function() return stub end})
+timers = {}
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
+            NewTimer = function(_, fn) timers[#timers + 1] = fn; return { Cancel = function() end } end,
+            NewTicker = function() return { Cancel = function() end } end }
+function runTimers() local t = timers; timers = {}; for _, fn in ipairs(t) do pcall(fn) end end
+function CreateFrame() local fr = {}; fr.RegisterEvent = function() end
+  fr.SetScript = function(_, w, fn) if w == "OnEvent" then handler = fn end end; return fr end
+SlashCmdList = {}
+UNKNOWNOBJECT = "Unknown"
+NOW = 1000
+function time() return NOW end
+function date() return "2026-11-30 06:44" end
+function GetRealmName() return "" end              -- Forever: always blank
+function UnitName() return NAME end
+function UnitLevel() return LEVEL end
+function UnitClass() return "Warlock", "WARLOCK", 9 end
+function UnitRace() return "Orc", "Orc", 2 end
+function UnitFactionGroup() return "Horde" end
+function GetMoney() return 1222389 end
+function UnitXP() return 1 end function UnitXPMax() return 2 end function GetXPExhaustion() return 0 end
+function GetNumSkillLines() return 0 end
+function GetInventoryItemID(_, s) return GEAR[s] end
+function GetInventoryItemLink(_, s) return GEAR[s] and ("|cff1eff00|Hitem:" .. GEAR[s] .. "|h[Item " .. GEAR[s] .. "]|h|r") end
+function ev(name) NOW = NOW + 60; handler(nil, name); runTimers() end
+function db(k) local d = rawget(_G, "GearSnapshotDB"); local v = type(d) == "table" and rawget(d, k) or nil; return v end
+function waist() local g = db("gear"); local e = type(g) == "table" and rawget(g, 6) or nil; return type(e) == "table" and rawget(e, "id") or nil end
+'''
+
+
+def run(lua_src):
+    fails = []
+    L = lupa.LuaRuntime(unpack_returned_tuples=True)
+    L.execute(WOW)
+    L.execute(lua_src)
+    ex, get = L.execute, L.eval
+
+    def check(what, ok):
+        if not ok: fails.append(what)
+
+    # first time: no saved data yet
+    ex('GearSnapshotDB = nil; NAME = "Jun"; LEVEL = 52; GEAR = { [6] = 10001, [18] = 10002 }')
+    ex('ev("PLAYER_ENTERING_WORLD")')
+    check('first login saves your gear', get('waist()') == 10001)
+    # gear you wore before (old file), then a new belt
+    ex('GEAR[6] = 10003; ev("PLAYER_EQUIPMENT_CHANGED")')
+    check('changing gear saves the new item', get('waist()') == 10003)
+    t1 = get('db("time")') or 0
+    ex('ev("PLAYER_LOGOUT")')
+    check('/reload or logout saves again (save time moves on)', (get('db("time")') or 0) > t1)
+    check('class and level are saved', get('db("class")') == 'WARLOCK' and get('db("level")') == 52)
+    # a login with gear already loaded but a different belt than the old file
+    ex('GearSnapshotDB = GearSnapshotDB or { gear = {} }; GearSnapshotDB.gear = GearSnapshotDB.gear or {}; GearSnapshotDB.gear[6] = { id = 999, link = "x", stats = {} }; GEAR[6] = 10004; ev("PLAYER_ENTERING_WORLD")')
+    check('login replaces the gear from the old file', get('waist()') == 10004)
+    # the game answering a blank character (loading screen / logout) must not wipe good data
+    ex('GEAR = {}; ev("PLAYER_LOGOUT")')
+    check('a blank character (no gear) keeps the last good gear', get('waist()') == 10004)
+    ex('GEAR = { [6] = 10005 }; LEVEL = 0; ev("PLAYER_LOGOUT")')
+    check('level 0 (not loaded) keeps the last good gear', get('waist()') == 10004)
+    ex('LEVEL = 52; NAME = ""; ev("PLAYER_LOGOUT")')
+    check('a blank name keeps the last good gear', get('waist()') == 10004)
+    ex('NAME = "Jun"; ev("PLAYER_EQUIPMENT_CHANGED")')
+    check('saving works again once the character answers', get('waist()') == 10005)
+    return fails
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'public', 'downloads', 'GearSnapshot.zip')
+    z = zipfile.ZipFile(path)
+    lua = next(n for n in z.namelist() if n.endswith('GearSnapshot.lua'))
+    toc = next((n for n in z.namelist() if n.endswith('GearSnapshot.toc')), None)
+    ver = '?'
+    if toc:
+        for line in io.TextIOWrapper(z.open(toc), encoding='utf-8', errors='replace'):
+            if line.startswith('## Version:'): ver = line.split(':', 1)[1].strip()
+    fails = run(z.read(lua).decode('utf-8', errors='replace'))
+    if fails:
+        print('Gear Snapshot %s release test FAILED (with Forever\'s answers: blank realm name):' % ver)
+        for f in fails: print('  - ' + f)
+        sys.exit(1)
+    print('Gear Snapshot %s: saves new gear with Forever\'s answers and keeps good data on blank saves.' % ver)
+
+
+if __name__ == '__main__':
+    main()
