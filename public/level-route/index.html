@@ -2919,8 +2919,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var st1 = cand.splice(bk, 1)[0], w1 = stW(st1, true).w; first.push(st1); have = bs[0]; tin = bs[1]; oLeft = bs[2]; pos = [w1[1], w1[2]];
       }
       if (first.length) best.sts = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; }));
+      best.sts = onTheWay(best.sts);
     }
-    best.sts = onTheWay(best.sts);   // (also with no place in your game files)
     if (!best.sts.length) return;
     best.st = best.sts[0];
     pick = best; skipStop = hereStop; hereStop = best.st; here = best.st.rows[0].n;
