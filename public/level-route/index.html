@@ -232,6 +232,10 @@ a { color: var(--accent); }
 .upsum.muted { color: var(--muted); font-weight: 400; }
 .tag.of { color: #fff; background: var(--opt); border-color: var(--opt); }
 .tag.rd { color: #fff; background: var(--good); border-color: var(--good); }
+/* a quest that starts from a random monster drop: dashed = only if it drops */
+.tag.drop { color: var(--warn); border-style: dashed; border-color: color-mix(in srgb, var(--warn) 60%, var(--line)); }
+.stop li.rdo > span { opacity: .62; }
+.stop.rdoff { opacity: .62; }
 .tag.pg { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); font-variant-numeric: tabular-nums; }
 .status.warn { color: var(--warn); }
 .have { color: var(--good); font-size: 12px; white-space: nowrap; }
@@ -1935,10 +1939,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     }
     $('dunCost').textContent = dunOn ? '' : 'off · −' + R.steps.filter(function (s) { return s.t === 'turnin' && DH.has(s.q); }).length + ' quests';
     $('dunWrap').classList.toggle('on', dunOn); $('dunSw').checked = dunOn;
-    if (dunOn) return;
-    // levels without the dungeon XP: each step's level less the quest XP left out before it
+    // levels without the dungeon XP (and a drop quest's XP times its chance): each step's level less the quest XP left out before it
     var lost = 0;
-    R.steps.forEach(function (s) { s.lv = Math.round(lvOf(Math.max(0, cumXP(s._lv0) - lost)) * 100) / 100; if (s.t === 'turnin' && hidden(s)) lost += s.xp || 0; });
+    R.steps.forEach(function (s) { if (lost) s.lv = Math.round(lvOf(Math.max(0, cumXP(s._lv0) - lost)) * 100) / 100; if (s.t === 'turnin') lost += !dunOn && hidden(s) ? s.xp || 0 : rdLoss(s); });
   }
   // pre-quests: on the route behind you (before here) and not done. Only those: a pre-quest the route never has is
   // left to the game.
@@ -1949,7 +1952,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (!s.q) return;
       if (s.t === 'turnin') tin[s.q] = r.n;
       if (s.t === 'accept' && acc[s.q] == null) acc[s.q] = r.n;
-      if ((s.t === 'accept' || s.t === 'turnin' || s.t === 'do') && isDone(r)) took[s.q] = 1;   // ticked on the page
+      if ((s.t === 'accept' || s.t === 'turnin' || s.t === 'do') && isDone(r, 1)) took[s.q] = 1;   // ticked on the page
       var ka = LKST[s.q] = LKST[s.q] || []; if (ka.indexOf(s) < 0) { ka.push(s); LKGREW[s.q] = 1; }   // all its steps are left out
     }); });
     // a quest you can't have: not done, not in your log, and you passed where you take it (or hand it in)
@@ -2031,7 +2034,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var c = chaps.find(function (c) { return c.rows.some(function (r) { return stepsOf(r).some(function (s) { return s.t === 'accept' && s.q === +p; }); }); });
       if (!c) { var ai = R.steps.findIndex(function (s) { return s.t === 'accept' && s.q === +p; }); if (ai >= 0) c = chaps.filter(function (c) { var r0 = c.rows.find(function (r) { return r.i < R.n0; }); return r0 && r0.i <= ai; }).pop(); }   // its pickup is not drawn: the part it is in
       var t = tc[p]; if (t) { WTRIP[p] = t; t.sk = !!(c && sk.indexOf(c.name) >= 0); }
-      var ok = !!(t && !t.sk && (t.up || t.secs && w[p] / t.secs >= t.rate));
+      var ok = !!(t && !t.sk && (t.up || t.secs && w[p] / t.secs >= t.rate)) && !R.steps.some(function (s) { return s.rd && s.rd[0] === +p; });   // (never back for a random drop)
       if (t && !t.sk && pmOn()) { var pw = pmGet().w[p]; if (pw == null) { PMN.w[p] = ok ? 1 : 0; if (!PMREC) ok = false; } else ok = !!pw || t.up; }   // the answer given before stays (a new question waits for your next file load)
       if (ok) { WORTH[p] = w[p]; keep[p] = 1; } });
     return keep;
@@ -2283,11 +2286,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (r.k === 'fp') return ['fp' + r.i];
     return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) { return m.i + ':' + m.s.t; });
   };
-  function isDone(r) {
+  // real: ticked or done in the game only (a drop-quest line you don't have counts as done for the route, not ticked)
+  function isDone(r, real) {
     if (r.k === 'fp') return !!ticks['fp' + r.i];
     if (r.k !== 'step') return false;
     if (r.s.t === 'note') return false;
-    return [{ i: r.i, s: r.s }].concat(r.more || []).every(function (m) { return (m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q] || m.s.t === 'do' && ticks['q' + m.s.q + ':do'])) || !!ticks[m.i + ':' + m.s.t]; });   // (its objective ticked on a line from your log: done here too)
+    return [{ i: r.i, s: r.s }].concat(r.more || []).every(function (m) { return !real && rdOff(m.s) || (m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q] || m.s.t === 'do' && ticks['q' + m.s.q + ':do'])) || !!ticks[m.i + ':' + m.s.t]; });   // (its objective ticked on a line from your log: done here too)
   }
   // from your quest log: an accept is done when you hold the quest, a 'do' when the quest (or its objective o) is finished
   function inLogDone(s) {
@@ -2311,6 +2315,14 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     return kn;
   }
   var TT = {}, ABQ = [];   // (ABQ: the quests the page says to abandon, for scripts/check-level-route.cjs)
+  // quests that start from a random monster drop (Jun 30 Nov: Find OOX-22/FE, "only do it if it drops"). Route steps
+  // carry s.rd = [the drop quest, chance % or 0] (scripts/route-dropflag.cjs). You have it once a line of its chain is
+  // ticked or it's in your log or done; until then its lines never hold the route or send you back.
+  var RDH = {}, RDQ = {}, RDM = null;
+  function rdTicks() { RDH = {}; RDQ = {}; R.steps.forEach(function (s, i) { if (s.rd) RDQ[s.rd[0]] = s.rd[1]; if (s.rd && (logQ.has(s.q) || doneQ.has(s.q) || TT[s.q] || ticks[i + ':' + s.t] || ticks['q' + s.q + ':' + s.t])) RDH[s.rd[0]] = 1; }); }
+  var rdOff = function (s) { return !!(s && s.rd && !RDH[s.rd[0]]); };
+  // level estimates: a drop you don't have gives its XP only that often (known chances only)
+  var rdLoss = function (s) { return s.t === 'turnin' && rdOff(s) && s.rd[1] && !doneQ.has(s.q) ? (s.xp || 0) * (1 - s.rd[1] / 100) : 0; };
   function tinTicks() { TT = {}; Object.keys(ticks).forEach(function (k) { var m = /^(\d+):turnin$/.exec(k), q = m ? R.steps[+m[1]] && R.steps[+m[1]].q : (/^q(\d+):turnin$/.exec(k) || [])[1]; if (q) TT[+q] = 1; }); }
   function setTick(r, on) {
     // 2 = ticked while going back: "you are here" doesn't count it, so going back can't move where you left off
@@ -2948,7 +2960,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (!R) return;
     upMine = myUps();
     if (R.n0) R.steps.length = R.n0;
-    tinTicks(); LKST = {}; LOGKEEP = {}; setLock({}); WORTH = {}; WTRIP = {}; WLATER = {}; ORDER = null; PMN.w = {}; PMN.s = {}; applyHide();
+    tinTicks(); rdTicks(); LKST = {}; LOGKEEP = {}; setLock({}); WORTH = {}; WTRIP = {}; WLATER = {}; ORDER = null; PMN.w = {}; PMN.s = {}; applyHide();
     var pass = function () { build(); group(); dungeons(); findHere(); };
     pass();
     var lk = lkAll = doneQ.size ? locked() : {};
@@ -3286,7 +3298,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function ptag(q) { var n = partN(q); return n ? ' <span class="pt">part ' + n + '</span>' : ''; }
   // ---- one line of a stop
   function line(r) {
-    var dn = isDone(r), miss = false, txt = '', xp = '';
+    var dn = isDone(r, 1), miss = false, txt = '', xp = '';
+    var rdo = r.k === 'step' && !dn && [r.s].concat((r.more || []).map(function (m) { return m.s; })).every(rdOff);   // a drop quest you don't have
     if (r.k === 'fp') txt = wi(fly()) + 'Get the flight path';
     else {
       var s = r.s, all = [s].concat((r.more || []).map(function (m) { return m.s; })), tags = '';
@@ -3298,6 +3311,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       else if (s.fd) tags += '<span class="tag fd">for ' + esc(dunShort(s.fd)) + '</span>';
       if (s.el) tags += '<span class="tag el" title="Elite monsters: bring a group">elite</span>';
       if (s.nl) tags += '<span class="tag lv">from level ' + s.nl + '</span>';
+      if (rdo) tags += s.t === 'accept' && s.q === s.rd[0] ? '<span class="tag drop"' + (s.rd[1] ? ' title="Drop chance from Classic. Forever may differ.">only if it drops · ' + (s.rd[1] >= 1 ? Math.round(s.rd[1]) : s.rd[1]) + '%' : '>only if it drops') + '</span>' : '<span class="tag drop">only if it dropped</span>';
       // (on the trip back, a part of a chain whose part before it you handed in: you may have abandoned it)
       var pq = s.q && (M.quests[s.q] || [])[9];
       if (s.q && (s.t === 'accept' || s.t === 'turnin') && !dn && !doneQ.has(s.q) && !logQ.has(s.q) && pq && pq[0].length + pq[1].length && pq[0].every(function (x) { return doneQ.has(x); }) && (!pq[1].length || pq[1].some(function (x) { return doneQ.has(x); })) && pick && skipStop && (pick.all || pick.sts).some(function (st) { return st.rows.indexOf(r) >= 0; }))
@@ -3308,7 +3322,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (s.t === 'do' && s.ah && !dn) tags += '<span class="tag by" title="Crafted: buy it at the Auction House (or make it)">buy at the AH: ' + esc(s.ah.join(', ')) + '</span>' + s.ah.map(ahPrice).join('');
       if (s.t === 'do' && s.dk && !dn) tags += '<span class="tag dk" title="From Classic drop chances. Forever may differ.">about ' + Math.abs(s.dk) + (s.dk > 0 ? ' kills' : ' loots') + '</span>';
       var names = all.map(function (x) { return '<b>' + esc(qn(x.q)) + '</b>' + ptag(x.q) + (x.t === 'accept' && !doneQ.has(x.q) && logQ.has(x.q) ? ' <span class="have" title="Already in your quest log">✓ have it</span>' : ''); }).join(', '), qd = M.quests[s.q] || [];
-      if (s.t === 'accept') txt = wi('q_accept') + 'Accept ' + names + (qd[7] && qd[3] ? s.lk ? '<small class="ob">Loot ' + esc(qd[3]) + ' here: it starts the quest</small>' : '<small>Starts from the item ' + esc(qd[3]) + ' (you loot it)</small>' : '');
+      if (s.t === 'accept') txt = wi('q_accept') + 'Accept ' + names + (qd[7] && qd[3] ? s.rd && s.q === s.rd[0] && !dn ? '<small class="ob">Only if <b>' + esc(qd[3]) + '</b> drops' + (s.lk ? ' here' : '') + ': it starts the quest. Don\'t farm for it.</small>' : s.lk ? '<small class="ob">Loot ' + esc(qd[3]) + ' here: it starts the quest</small>' : '<small>Starts from the item ' + esc(qd[3]) + ' (you loot it)</small>' : '');
       else if (s.t === 'turnin') { txt = wi('q_turnin') + 'Turn in ' + names; var x = all.reduce(function (a, y) { return a + (y.xp || 0); }, 0); if (x) xp = x.toLocaleString() + ' xp'; }
       else if (s.t === 'do') {
         // where it is done: the spot's name and map coordinates when the objective is one exact spot
@@ -3322,9 +3336,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       else if (s.t === 'bind') txt = wi('hearth') + 'Set your hearthstone here';
       else if (s.t === 'hearth') txt = wi('hearth') + 'Use your hearthstone' + (s._to ? ' (' + esc(s._to) + ')' : '');
       else if (s.t === 'grind') txt = wi('grind') + 'Kill monsters nearby until level ' + s.to;
-      if (s.t !== 'do') txt += tags;
+      if (s.t !== 'do') { var k0 = txt.indexOf('<small'); txt = k0 > 0 ? txt.slice(0, k0) + tags + txt.slice(k0) : txt + tags; }   // (tags right after the quest names)
     }
-    return '<li class="' + (dn ? 'ck' : '') + (miss ? ' miss' : '') + '"><input type="checkbox" data-r="' + r.n + '"' + (dn ? ' checked' : '') + ' aria-label="done"><span>' + txt + '</span><span class="xp">' + xp + '</span></li>';
+    return '<li class="' + (dn ? 'ck' : '') + (rdo ? ' rdo' : '') + (miss ? ' miss' : '') + '"><input type="checkbox" data-r="' + r.n + '"' + (dn ? ' checked' : '') + ' aria-label="done"><span>' + txt + '</span><span class="xp">' + xp + '</span></li>';
   }
 
   // quests a drop here starts (dropstart.js): [quest, item, Classic chance %, xp, secs, worth it 1 / 0 / null = no time data]
@@ -3462,6 +3476,30 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     });
     return out;
   }
+  // monsters here can drop the item that starts a drop quest of your route you don't have (Jun 30 Nov: "this area
+  // drops X quest, while you are in that area"): once per part, at its first stop near them (2+ spawns within 160 yd,
+  // from the quest's level), and at the stop you're at.
+  // RDM = data/rdmobs.json {quest: [[map, x, y], ...]}: where its monsters stand (game spawn data)
+  function rdNearS(s) {
+    if (s._rdn) return s._rdn;
+    var w = s.w, out = [];
+    Object.keys(RDM).forEach(function (q) { if (RDM[q].filter(function (p) { return p[0] === w[0] && Math.abs(p[1] - w[1]) < 160 && Math.abs(p[2] - w[2]) < 160 && Math.hypot(p[1] - w[1], p[2] - w[2]) < 160; }).length >= 2) out.push(+q); });
+    return s._rdn = out;
+  }
+  function rdNear(st) {
+    if (!RDM || !st) return [];
+    var out = [];
+    st.rows.forEach(function (r) { if (r.s && r.s.w) rdNearS(r.s).forEach(function (q) { if (RDQ[q] != null && !RDH[q] && !doneQ.has(q) && out.indexOf(q) < 0 && (st.lv || 0) >= ((M.quests[q] || [])[2] || 0)) out.push(q); }); });
+    return out;
+  }
+  function rdArea(st) {
+    var first = function (q) { var x = st.ch.items.find(function (x) { return x.st && rdNear(x.st).indexOf(q) >= 0; }); return !x || x.st === st; };
+    var acc = function (q) { return st.rows.some(function (r) { return r.s && r.s.t === 'accept' && r.s.q === q; }); };   // (its own line says it)
+    return rdNear(st).filter(function (q) { return (st === hereStop || first(q)) && !acc(q); }).map(function (q) {
+      var it = (M.quests[q] || [])[3] || 'an item', c = RDQ[q];
+      return '<p class="alsoh rdh">' + wi('q_accept') + 'Monsters here can drop <b>' + esc(it) + '</b>' + (c ? ' <span class="muted">(about ' + (c >= 1 ? Math.round(c) : c) + '%)</span>' : '') + ': it starts <b>' + esc(qn(q)) + '</b>. Take it if it drops.</p>';
+    }).join('');
+  }
   function rhLines(st, before) {
     return readyHere(st).filter(function (o) { return !!o.at === before; }).map(function (o) {
       return '<label class="rh"><input type="checkbox" data-rh="' + o.q + '" aria-label="turned in">' + wi('q_turnin') +
@@ -3470,8 +3508,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     }).join('');
   }
   function stopHtml(st, c, rdy) {
-    var dn = stopDone(st) && st !== HELD, cls = 'stop';
-      if (dn) cls += ' done';
+    var dn0 = stopDone(st) && st !== HELD, dn = dn0 && st.rows.every(function (r) { return isDone(r, 1); }), cls = 'stop';
+      if (dn) cls += ' done'; else if (dn0) cls += ' rdoff';   // (only drop-quest lines you don't have)
       if (st === hereStop) cls += ' here'; else if (nextSet.has(st)) cls += ' nx';
       if (st === sel) cls += ' sel';
       if (st.loc && st.loc.dun) cls += ' isdun';
@@ -3483,7 +3521,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) ? '<p class="dglk"><a href="' + DGURL + '#' + dgSlug(st.loc.dun) + '">' + wi('skull') + 'Map and bosses of ' + esc(st.loc.dun) + ' ›</a></p>' : '') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) && bossGear(st.loc.dun) ? '<p class="bgear">' + wi('skull') + ' Upgrades for you: ' + bossGear(st.loc.dun, true) + '</p>' : '') +
         rhLines(st, true) + '<ul>' + (st.npcs ? npcLines(st) : st.rows.map(line).join('')) + '</ul>' +
-        bgLines(st) + rhLines(st, false) +
+        bgLines(st) + rdArea(st) + rhLines(st, false) +
         (rdy[st.gi] || []).map(function (d) { return '<div class="rdy"><b>' + wi('skull') + ' ' + esc(d.name) + ' is ready: all ' + d.qs.length + ' quests in your log</b><br>' + d.qs.map(function (q) { return '<span>' + esc(qn(q)) + '</span>'; }).join('') + '</div>'; }).join('') +
         '</div>');
   }
@@ -3839,6 +3877,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   };
   var f1w = function (v) { return (+v).toFixed(1); };
   var ZS = {};   // uiMap -> [svg path on the continent map, label x, label y]
+  fetch(BASE + 'rdmobs.json').then(function (r) { return r.json(); }).then(function (j) { RDM = j; if (R) render(); }).catch(function () {});
   fetch(BASE + 'spawns.json').then(function (r) { return r.json(); }).then(function (j) { SPAWN = j; try { if (curZone != null) drawMap(); } catch (e) {} }).catch(function () {});
   fetch(BASE + 'maps/zones.json').then(function (r) { return r.json(); }).then(function (j) { ZS = j; try { if (curZone != null) drawMap(); } catch (e) {} }).catch(function () {});
   function locHtml(um) {
