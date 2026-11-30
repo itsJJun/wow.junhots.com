@@ -134,9 +134,24 @@ const HOOK = `
       if (!hereStop) return null;
       var tin = []; hereStop.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin') tin.push(s.q); }); });
       return { w: hereStop.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }).map(function (s) { return s.w; }), tin: tin,
-        rh: typeof readyHere === 'function' ? readyHere(hereStop).map(function (o) { return o.q; }) : [], tt: Object.keys(TT).map(Number) };
+        rh: typeof readyHere === 'function' ? readyHere(hereStop).map(function (o) { return o.q; }) : [], tt: Object.keys(TT).map(Number),
+        cz: typeof cityOf === 'function' ? cityOf(hereStop) : null,
+        vt: typeof cityOf === 'function' && cityOf(hereStop) ? [].concat.apply([], visitAfter(hereStop, cityOf(hereStop)).map(function (x) { return [].concat.apply([], x.rows.map(function (r) { return r.k === 'step' && !isDone(r) ? stepsOf(r).filter(function (s) { return s.t === 'turnin'; }).map(function (s) { return s.q; }) : []; })); })) : [],
+        ready: Array.from(logQ.keys()).filter(function (q) { return logQ.get(q).ready; }) };
     },
     done: function () { sel = hereStop; $('doneBtn').click(); return window.__lrT.rhNow(); },
+    // going back: each part's going-back stops are listed in the order you do them (Jun 30 Nov: a trip line between two
+    // Orgrimmar stops came from Gadgetzan); [part, wanted order, shown order] per part that differs
+    goOrder: function () {
+      if (!pick || !skipStop) return null;
+      var gs = goSeq(), out = [], c0 = cur;
+      chaps.forEach(function (c, ci) { if (!gs.some(function (x) { return x.ch === c && x !== skipStop && !stopDone(x); })) return;
+        cur = ci; drawChapter();
+        var want = gs.filter(function (x) { return x.ch === c && x !== skipStop && !stopDone(x); }).map(function (x) { return x.gi; });
+        var got = Array.prototype.map.call(document.querySelectorAll('#side .stop'), function (e) { return +e.dataset.st; }).filter(function (g) { return want.indexOf(g) >= 0; });
+        if (got.join() !== want.join()) out.push([c.name, want.join(','), got.join(',')]); });
+      cur = c0; drawChapter(); return out;
+    },
     cu: function () {
       if (!pick || !skipStop) return null;
       var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
@@ -168,7 +183,7 @@ let PORT;
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); PORT = srv.address().port;
   const b = await chromium.launch();
   const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.includes(FILT)).map(f => f.replace('.json', ''));
-  let nTick = 0, nTall = 0, nCase = 0, nAb = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
+  let nCity = 0, nTick = 0, nTall = 0, nCase = 0, nAb = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
     await ctx.route('**/level-route/', async rt => { const r = await rt.fetch(); let s = await r.text();
@@ -180,16 +195,22 @@ let PORT;
       await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' }); await p.waitForFunction(() => window.__lrT && window.__lrT.qa(), null, { timeout: 60000 });   // the every-quest list is loaded
       await p.waitForTimeout(300);
       const onR = new Set(R.steps.filter(s => s.q).map(s => s.q));
+      // a ready hand-in anywhere in the capital you're in shows on this visit (Jun 30 Nov: A Strange Request in Orgrimmar)
+      const cityChk = (r1, L, mode) => { if (!r1 || !r1.cz) return; nCity++; r1.ready.forEach(q => { const x = QA[q];
+        if (x && x[9] === r1.cz && x[18] && x[18][2] && !(x[3] && x[3] !== R.fac[0]) && !r1.tin.includes(q) && !r1.rh.includes(q) && !r1.vt.includes(q) && !r1.tt.includes(q))
+          bad.push([id, L, mode, 'ready hand-in in the city you are in not shown', q, x[0]]); }); };
       const abChk = (ab, L, mode) => { nAb++; (ab || []).forEach(x => {
         if (x[4]) bad.push([id, L, mode, 'abandon: dungeon quest', x[0], QA[x[0]] && QA[x[0]][0]]);
         else if (x[1] === 'far' && (x[2] || !x[3])) bad.push([id, L, mode, 'abandon: no time data', x[0], QA[x[0]] && QA[x[0]][0]]); }); };
       // saved cases from players' game files (Jun 29 Nov: A New Cloak's Sheen): tick that line, no other stop may change
       for (const f of fs.readdirSync(path.join(__dirname, 'route-cases')).filter(f => f.endsWith('.json'))) {
         const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'route-cases', f))); if (c.route !== id) continue;
-        await p.evaluate(c => window.__lrT.setCase(c), c);
-        const ta = await p.evaluate(c => window.__lrT.tickAll(3, 12, -1, c.tick), c); nCase++;
-        if (!ta || !ta.n) bad.push([id, c.level, 'case ' + f, 'saved case: line not found', c.tick, c.note]);
-        else ta.bad.forEach(x => bad.push([id, c.level, 'case ' + f, 'tick changed another stop', x[2], x[1] + ' @ ' + x[0]]));
+        await p.evaluate(c => window.__lrT.setCase(c), c); nCase++;
+        cityChk(await p.evaluate(() => window.__lrT.rhNow()), c.level, 'case ' + f);
+        (await p.evaluate(() => window.__lrT.goOrder()) || []).forEach(x => bad.push([id, c.level, 'case ' + f, 'going back: stops not listed in the order you do them', x[0], x[1] + ' / ' + x[2]]));
+        if (c.tick) { const ta = await p.evaluate(c => window.__lrT.tickAll(3, 12, -1, c.tick), c);
+          if (!ta || !ta.n) bad.push([id, c.level, 'case ' + f, 'saved case: line not found', c.tick, c.note]);
+          else ta.bad.forEach(x => bad.push([id, c.level, 'case ' + f, 'tick changed another stop', x[2], x[1] + ' @ ' + x[0]])); }
         if (c.seq) { await p.evaluate(c => { window.__NMDBG = 1; window.__lrT.setCase(c); }, c); const ts = await p.evaluate(c => window.__lrT.tickSeq(c.seq, 12), c);
           ts.bad.forEach(x => bad.push([id, c.level, 'case ' + f, 'tick changed another stop', x[1], x[0], x[2]])); }
         await p.evaluate(c => window.__lrT.setCase(c), c); abChk(await p.evaluate(() => window.__lrT.ab([])), c.level, 'case ' + f);
@@ -228,6 +249,7 @@ let PORT;
           }
         };
         if (cu) { nDet++; nStops += cu.sts.length; }
+        if (cu) (await p.evaluate(() => window.__lrT.goOrder()) || []).forEach(x => bad.push([id, L, mode, 'going back: stops not listed in the order you do them', x[0], x[1] + ' / ' + x[2]]));
         let prevGi = -1;
         for (const s of cu ? cu.sts : []) {
           if (s.gi <= prevGi) bad.push([id, L, mode, 'order', s.gi]); prevGi = s.gi;
@@ -244,8 +266,9 @@ let PORT;
         const near = (w, ws) => ws.some(v => v[0] === w[0] && Math.hypot(v[1] - w[1], v[2] - w[2]) < 150);
         const rdyList = [...log], tinOf = q => { const x = QA[q]; return x && x[18] && x[18][2] && !(x[3] && x[3] !== R.fac[0]) ? x[18][2] : null; };
         const r1 = await p.evaluate(l => window.__lrT.rh(l), rdyList);
+        cityChk(r1, L, mode);
         if (r1) {
-          rdyList.forEach(q => { const w = tinOf(q); if (w && near(w, r1.w) && !r1.tin.includes(q) && !r1.rh.includes(q)) bad.push([id, L, mode, 'ready hand-in at your stop not shown', q, META.quests[q] && META.quests[q][0] || QA[q][0]]); });
+          rdyList.forEach(q => { const w = tinOf(q); if (w && near(w, r1.w) && !r1.tin.includes(q) && !r1.rh.includes(q) && !(r1.vt || []).includes(q)) bad.push([id, L, mode, 'ready hand-in at your stop not shown', q, META.quests[q] && META.quests[q][0] || QA[q][0]]); });
           const r2 = await p.evaluate(() => window.__lrT.done());
           if (r2) rdyList.forEach(q => { const w = tinOf(q); if (w && near(w, r1.w) && !r2.tt.includes(q) && !r2.tin.includes(q) && !r2.rh.includes(q)) bad.push([id, L, mode, 'ready hand-in at the stop you left not shown', q, META.quests[q] && META.quests[q][0] || QA[q][0]]); });
           nRdy++;
@@ -279,7 +302,8 @@ let PORT;
         // the same state again: tick every line of the first stops, one at a time; no other stop may change
         if (TALL) { await p.evaluate(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], L]);
           const ta = await p.evaluate(w => window.__lrT.tickAll(3, 12, w), mode === 'gaps' ? 0 : mode === 'droplog' ? 1 : 2);
-          if (ta) { nTall += ta.n; ta.bad.forEach(x => bad.push([id, L, mode, 'tick changed another stop', x[2], x[1] + ' @ ' + x[0], x[3]])); } }
+          if (ta) { nTall += ta.n; ta.bad.forEach(x => bad.push([id, L, mode, 'tick changed another stop', x[2], x[1] + ' @ ' + x[0], x[3]])); }
+          (await p.evaluate(() => window.__lrT.goOrder()) || []).forEach(x => bad.push([id, L, mode, 'going back: stops not listed in the order you do them (where set)', x[0], x[1] + ' / ' + x[2]])); }
       }
       await p.close();
       process.stdout.write(id + ' ');
@@ -288,7 +312,7 @@ let PORT;
   };
   const N = 4, parts = Array.from({ length: N }, (_, k) => ids.filter((_, i) => i % N === k));
   await Promise.all(parts.map(worker));
-  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy, 'pickup ticks', nTick, 'lines ticked one at a time', nTall, 'saved cases', nCase, 'abandon lists', nAb);
+  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy, 'city visits', nCity, 'pickup ticks', nTick, 'lines ticked one at a time', nTall, 'saved cases', nCase, 'abandon lists', nAb);
   const kinds = {}; bad.forEach(x => kinds[x[3]] = (kinds[x[3]] || 0) + 1);
   console.log('PROBLEMS', bad.length, JSON.stringify(kinds));
   const byQ = {}; bad.forEach(x => { const k = x[3] + ' | ' + x[5] + ' (' + x[4] + ')'; byQ[k] = (byQ[k] || 0) + 1; });
