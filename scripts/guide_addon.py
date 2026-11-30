@@ -52,7 +52,7 @@ def export(data_dir):
             a = s.get('a') or [s.get('z'), None, None]
             w = s.get('w') or [None, None, None]
             ex = {}
-            for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc'):
+            for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'rd'):
                 if s.get(k) is not None: ex[k] = s[k]
             if s.get('name'): ex['tx'] = s['name']
             elif s.get('tx'): ex['tx'] = s['tx']
@@ -104,6 +104,18 @@ def export(data_dir):
     b += ['[%d]=%s,\n' % (n, lua(NPC[str(n)])) for n in sorted(usedN) if str(n) in NPC]
     b.append('}\n')
     out['Data_Names.lua'] = ''.join(b)
+    # quests that start from a random monster drop: where their monsters stand (data/rdmobs.json, game spawn data) and
+    # the quest's minimum level, for the guide's "Monsters here can drop ..." note: {min level, {map, x, y, ...}}
+    rp = os.path.join(data_dir, 'rdmobs.json')
+    if os.path.exists(rp):
+        rdm = json.load(open(rp))
+        b = [hdr, 'ns.RDMOBS = {\n']
+        for q in sorted(rdm, key=int):
+            m = Q.get(str(q)) or [None, None, 0]
+            pts = [int(round(v)) for p in rdm[q] for v in p]
+            b.append('[%d]={%d,{%s}},\n' % (int(q), m[2] or 0, ','.join(map(str, pts))))
+        b.append('}\n')
+        out['Data_Drops.lua'] = ''.join(b)
     built = hashlib.sha1(''.join(sorted(v['v'] for v in routes.values())).encode()).hexdigest()[:10]
     out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
         ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n'
@@ -178,7 +190,7 @@ def main():
             rel = os.path.relpath(os.path.join(root, fn), ADDON).replace(os.sep, '/')
             if rel.startswith('Data_') or fn in SKIP_MEDIA or fn.startswith('.'): continue
             files[rel] = open(os.path.join(root, fn), 'rb').read()
-    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Gear.lua'] if ngear else [])).encode()
+    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
     for k, v in data.items(): files[k] = v.encode()
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
