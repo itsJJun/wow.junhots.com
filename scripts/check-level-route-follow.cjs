@@ -72,6 +72,8 @@ const HOOK = `
     rr: function () { render(); },
     dump: function (a) { return JSON.stringify(rows.filter(function (r) { return r.k === 'step' && r.i >= a - 8 && r.i < a + 8; }).map(function (r) { return r.n + ':' + r.i + ':' + r.s.t + ':' + r.s.q + (isDone(r) ? 'D' : ''); })) + ' hidden ' + JSON.stringify(R.steps.slice(a - 8, a + 8).map(function (s, k) { return hidden(s) ? a - 8 + k : null; }).filter(function (x) { return x != null; })) + ' here=' + here + ' hs=' + hereStop.num + ' win=' + (myLevel() ? levelWindow(myLevel()) : '') + ' skip=' + ls.get('lr.skip'); },
     cn: function () { return pick && skipStop ? [hereStop].concat(catchNext()).map(function (x) { return x.ch.name + ' #' + x.num + ' ' + x.title + (x === skipStop ? ' (back here)' : ''); }).join(' | ') : ''; },
+    // quests in your log the page leaves out because they'd be grey by the time the route gets to their hand-in
+    lgGrey: function () { return typeof LOGST === 'undefined' ? [] : Object.keys(LOGST).filter(function (q) { return LOGST[q] && LOGST[q].st === 'grey'; }).map(Number); },
     logList: function () { return Array.from(logQ.keys()); }
   };
   function loadSPF(text) {`;
@@ -145,6 +147,7 @@ const srv = http.createServer((q, r) => {
           // the same lines, in the same order (only the first 80 matter: what you'd do next). A quest that opens
           // because of what you just did may slot in; lines dropped or swapped are changes.
           // a level up turns some quests grey: one not in your log drops from the route then (not a change)
+          { const lg = new Set(await ev(() => window.__lrT.lgGrey())); before.seq = before.seq.filter(x => !lg.has(+x.split(':')[0])); }   // (a log quest grey by the time the route gets to its hand-in drops out: not a change)
           if (lvl > lv0) { const gq = new Set(await ev(a => window.__lrT.grey(a[0], a[1], a[2]), [[...new Set(before.seq.map(x => +x.split(':')[0]))], lv0, lvl])); before.seq = before.seq.filter(x => !gq.has(+x.split(':')[0])); }
           const A = before.seq.slice(0, 80), B2 = after.seq.slice(0, 80), Bf = after.seq;
           const nth = (L, x, n) => { for (let i = 0, c = 0; i < L.length; i++) if (L[i] === x && c++ === n) return i; return -1; };   // the same line can come twice (two spots)
