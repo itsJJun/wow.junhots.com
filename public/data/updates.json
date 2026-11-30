@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-11-30",
+    "title": "Junhots Guide: the Level route in game",
+    "text": "A new addon shows the Level route in game, one stop at a time. It ticks itself as you play, warns when your quest log is full, lists dungeon quests you haven't taken yet, and marks the best quest reward for you. The Level route page shows where the guide is in game, and every route update comes with a new download.",
+    "image": "/assets/updates/2026-11-30-guide-addon.webp",
+    "link": "/downloads/JunhotsGuide.zip",
+    "linkText": "Download Junhots Guide"
+  },
+  {
     "date": "2026-11-29",
     "title": "Level route: up to 11 hours faster, steadier ticks",
     "text": "On 46 of 56 routes, class, dungeon and chain quests now sit where the route already passes (6-11 hours faster). Everything at one NPC is one block. Ticking a line never moves, greys or skips another stop. Dungeon quests never show under Abandon. Escort quests are timed from the real path, Auction House buy steps show today's price, and the zoomed-in map is cleaner.",
