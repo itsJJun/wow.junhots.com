@@ -38,13 +38,13 @@ const HOOK = `
       if (!pick || !skipStop) return null;
       var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
       return L.map(function (st) { return [].concat.apply([], st.rows.map(function (r) { return r.k !== 'step' ? [] : [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); })); });
+          return { t: m.s.t, q: m.s.q, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); })); });
     },
     fwd: function () {
       var h = skipStop ? skipStop.rows[0].n : here;
       return [].concat.apply([], rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
         return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); }));
+          return { t: m.s.t, q: m.s.q, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); }));
     },
     // quests whose pickup, objective or hand-in you ticked anywhere (they count as in your log / handed in)
     ticked: function () {
@@ -115,10 +115,11 @@ const srv = http.createServer((q, r) => {
         const ev = (f, a) => p.evaluate(f, a);
         let lvl = L, xp = Math.floor(rnd() * XPL[L] * 0.9);
         await ev(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], lvl]); nScen++;
-        // what is still to do: the going-back list, then the route ahead (quest:kind, one entry per line)
+        // what is still to do: the going-back list, then the route ahead (quest:kind, one entry per line); a drop quest
+        // you don't have is only done if it drops, so it isn't played and isn't compared
         const left = async () => { const s = await ev(() => window.__lrT.st()); const f = await ev(() => window.__lrT.fwd());
           const cu = [].concat(...((await ev(() => window.__lrT.cu())) || []));
-          return { cu: s.plan.length, pick: s.pick, seq: cu.concat(f).filter(x => !x.done && x.q).map(x => x.q + ':' + x.t), name: s.name }; };
+          return { cu: s.plan.length, pick: s.pick, seq: cu.concat(f).filter(x => !x.done && x.q && !x.rd).map(x => x.q + ':' + x.t), name: s.name }; };
         const ready = new Set();
         for (let r = 0; r < ROUNDS; r++) {
           const n = 2 + Math.floor(rnd() * 18);
