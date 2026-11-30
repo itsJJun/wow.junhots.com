@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Junhots Guide (in-game level route addon): build /downloads/JunhotsGuide.zip from the site's route files.
+
+  python3 scripts/guide_addon.py            # run by build_site.py after the level route data is copied
+  WF_SRC=/path/to/project python3 scripts/guide_addon.py
+
+The addon's code and art come from <WF_SRC>/guide-addon/src/JunhotsGuide (Core.lua, UI.lua, Map.lua, media/).
+Its route data (Data_*.lua) is made here from public/level-route/data, so every route update on the site also gives
+a fresh addon with the same route, line for line.
+Also writes /downloads/JunhotsGuide.json: the addon version, the data version and each route's version. The level
+route page compares it with what the addon saved (JunhotsGuide.lua) and says when your addon's route is older.
+The zip has fixed file dates, so it only changes when the addon or the route does.
+"""
+import glob, hashlib, io, json, math, os, re, sys, zipfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PUB = os.path.join(REPO, 'public')
+SRC = os.environ.get('WF_SRC', '/mnt/project-files')
+ADDON = os.path.join(SRC, 'guide-addon/src/JunhotsGuide')
+DATA = os.path.join(PUB, 'level-route/data')
+NAME = 'JunhotsGuide'
+GEAR_PAGE = os.path.join(PUB, 'gear-upgrades/index.html')   # its data file: the items + our own stat weights the page uses
+SKIP_MEDIA = {'Inter-Regular.ttf'}   # not used by the addon (Medium reads better at game sizes). (Plan.lua ships empty: the website writes it, and sends it again when an update emptied it)
+T = {'accept': 'a', 'turnin': 't', 'do': 'd', 'section': 's', 'hearth': 'h', 'bind': 'b', 'fp': 'f', 'train': 'r', 'note': 'n'}
+CH = 2500   # route lines per Data_Lines_N.lua
+
+
+def lua(v):
+    if v is None: return 'nil'
+    if v is True: return 'true'
+    if v is False: return 'false'
+    if isinstance(v, int): return str(v)
+    if isinstance(v, float): return ('%.2f' % v).rstrip('0').rstrip('.')
+    if isinstance(v, str): return '"' + v.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
+    if isinstance(v, list): return '{' + ','.join(lua(x) for x in v) + '}'
+    if isinstance(v, dict): return '{' + ','.join(('%s=%s' % (k, lua(x)) if re.match(r'^[A-Za-z_]\w*$', k) else '[%s]=%s' % (lua(k), lua(x))) for k, x in v.items()) + '}'
+    raise TypeError(v)
+
+
+def export(data_dir):
+    """Route files -> {file name: Lua text}, data version, {route id: route version}."""
+    meta = json.load(open(os.path.join(data_dir, 'route-meta.json')))
+    Q, NPC, ZN = meta['quests'], meta['npcs'], meta['zones']
+    ZNAMES = set(ZN.values()) | set('The ' + z for z in ZN.values())
+    lines, lindex, routes, usedQ, usedN = [], {}, {}, set(), set()
+    for f in sorted(glob.glob(os.path.join(data_dir, 'routes', '*.json'))):
+        if f.endswith('-opt.json') or re.search(r'-(up|u\d)', os.path.basename(f)): continue
+        r = json.load(open(f))
+        ids, lvs, xps = [], [], []
+        for s in r['steps']:
+            a = s.get('a') or [s.get('z'), None, None]
+            w = s.get('w') or [None, None, None]
+            ex = {}
+            for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc'):
+                if s.get(k) is not None: ex[k] = s[k]
+            if s.get('name'): ex['tx'] = s['name']
+            elif s.get('tx'): ex['tx'] = s['tx']
+            if s.get('ad') and not s.get('dq'): ex['ad'] = s['ad']
+            if s.get('lvls'): ex['lvls'] = s['lvls']
+            if s.get('cost'): ex['cost'] = s['cost']
+            if s.get('in'): ex['i'] = 1
+            rec = [T.get(s['t'], 'n'), s.get('q') or 0, a[0] or 0, a[1], a[2], w[0], w[1], w[2], ex or None]
+            key = json.dumps(rec, sort_keys=True)
+            if key not in lindex:
+                lindex[key] = len(lines) + 1; lines.append(rec)
+            if s.get('q'): usedQ.add(s['q'])
+            for k in ('dm', 'npc'):
+                if s.get(k): usedN.add(s[k])
+            ids.append(lindex[key]); lvs.append(int(round(s.get('lv', 0) * 100))); xps.append(s.get('xp') or 0)
+        h = hashlib.sha1(json.dumps(r['steps'], sort_keys=True).encode()).hexdigest()[:10]
+        runs, k = [], 0   # ids as runs "a-b"; lv/xp as "step:value" only where it changes / is set
+        while k < len(ids):
+            j = k
+            while j + 1 < len(ids) and ids[j + 1] == ids[j] + 1: j += 1
+            runs.append(str(ids[k]) if j == k else '%d-%d' % (ids[k], ids[j])); k = j + 1
+        routes[r['id']] = dict(race=r['race'], cls=r['cls'], fac=r['fac'], start=r['start'], v=h, n=len(ids), ids=','.join(runs),
+                               lv=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(lvs) if k == 0 or v != lvs[k - 1]),
+                               xp=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(xps) if v))
+    hdr = '-- Made by scripts/guide_addon.py (wow.junhots.com) from the website\'s route files. Do not edit by hand.\nlocal _, ns = ...\n'
+    out = {}
+    for i in range(0, len(lines), CH):
+        b = [hdr, 'local L = ns.LINES or {}; ns.LINES = L\n', 'local function add(t) L[#L + 1] = t end\n']
+        b += ['add(' + lua(rec) + ')\n' for rec in lines[i:i + CH]]
+        out['Data_Lines_%d.lua' % (i // CH + 1)] = ''.join(b)
+
+    def placeOf(m, who):
+        if not who: return None
+        pm = re.search(re.escape(who) + r"(?:,[^,]*,)? (?:in|at) ((?:[A-Z][\w'-]*|of|the)(?: (?:[A-Z][\w'-]*|of|the))*)", m[5] or '')
+        if not pm: return None
+        pl = re.sub(r'(?: of| the)+$', '', pm.group(1)); pl = pl[0].upper() + pl[1:]
+        return None if pl in ('The', 'Of') or pl in ZNAMES else pl
+    b = [hdr, '-- quest: name, level, giver, hand-in, giver\'s place, objective names, hand-in\'s place\nns.Q = {\n']
+    for q in sorted(usedQ):
+        m = Q.get(str(q))
+        if not m: continue
+        objs = [o[0] for o in (m[8] or [])]
+        b.append('[%d]={%s,%s,%s,%s,%s,%s,%s},\n' % (q, lua(m[0]), lua(m[1]), lua(m[3]), lua(m[4]), lua(placeOf(m, m[3])),
+                                                     lua(objs) if objs else 'nil', lua(placeOf(m, m[4]))))
+    b.append('}\nns.ZONE = {\n')
+    b += ['[%s]=%s,\n' % (k, lua(v)) for k, v in sorted(ZN.items(), key=lambda kv: int(kv[0]))]
+    b.append('}\nns.NPC = {\n')
+    b += ['[%d]=%s,\n' % (n, lua(NPC[str(n)])) for n in sorted(usedN) if str(n) in NPC]
+    b.append('}\n')
+    out['Data_Names.lua'] = ''.join(b)
+    built = hashlib.sha1(''.join(sorted(v['v'] for v in routes.values())).encode()).hexdigest()[:10]
+    out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
+        ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n'
+    return out, built, {rid: v['v'] for rid, v in sorted(routes.items())}, len(lines)
+
+
+# talent tab order -> weight key (as the Gear upgrades page reads talents: Druid tab 3 = restoration)
+TAB_SPECS = {'WARRIOR': ['arms', 'fury', 'protection'], 'PALADIN': ['holy', 'protection', 'retribution'],
+             'HUNTER': ['beastmastery', 'marksmanship', 'survival'], 'ROGUE': ['assassination', 'combat', 'subtlety'],
+             'PRIEST': ['discipline', 'holy', 'shadow'], 'SHAMAN': ['elemental', 'enhancement', 'restoration'],
+             'MAGE': ['arcane', 'fire', 'frost'], 'WARLOCK': ['affliction', 'demonology', 'destruction'],
+             'DRUID': ['balance', 'feral', 'restoration']}
+
+
+def gear_db():
+    """The Gear upgrades page's own data (public/data/gear-<hash>.bin), so the scores match the page exactly."""
+    import gzip
+    if not os.path.exists(GEAR_PAGE): return None
+    m = re.search(r'data-src="/data/(gear-[0-9a-f]+\.bin)"', open(GEAR_PAGE, encoding='utf-8').read())
+    p = m and os.path.join(PUB, 'data', m.group(1))
+    return json.loads(gzip.decompress(open(p, 'rb').read())) if p and os.path.exists(p) else None
+
+
+def export_gear(db):
+    """Gear upgrades' data -> Data_Gear.lua: stat weights for every class and spec, and each wearable item's stats,
+    so the guide can point at the best quest reward with the same scores as the Gear upgrades page."""
+    hdr = '-- Made by scripts/guide_addon.py (wow.junhots.com) from the Gear upgrades data. Do not edit by hand.\nlocal _, ns = ...\n'
+    b = [hdr, '-- weights: [class][spec] = { {up to level, {stat = weight}}, ... } (our own leveling sims, %s)\nns.GW = {\n' % db['meta']['weights'].get('date', '')]
+    for cls, specs in sorted(db['W'].items()):
+        b.append('%s={' % cls)
+        for sp, v in sorted(specs.items()):
+            b.append('%s={%s},' % (sp, ','.join('{%d,%s}' % (u, lua({k: round(x, 4) for k, x in sorted(w.items())})) for u, w in v['b'])))
+        b.append('},\n')
+    b.append('}\nns.GSPEC = %s\n' % lua(TAB_SPECS))
+    b.append('ns.GARMOR = {%s}\n' % ','.join('[%s]=%d' % (k, v) for k, v in sorted(db['aprof'].items(), key=lambda kv: int(kv[0]))))
+    b.append('ns.GWPN = {%s}\n' % ','.join('[%s]={%s}' % (k, ','.join('[%d]=true' % x for x in v)) for k, v in sorted(db['wprof'].items(), key=lambda kv: int(kv[0]))))
+    b.append('-- items: [id] = {inventory type, class, subclass, {stat = value}, dps, speed, class mask}\nns.GI = {\n')
+    n = 0
+    for x in sorted(db['items'], key=lambda x: x['i']):
+        if not x.get('v'): continue
+        w = x.get('w') or [None, None]
+        b.append('[%d]={%d,%d,%d,%s,%s,%s,%s},\n' % (x['i'], x['v'], x.get('c', 0), x.get('s', 0), lua({k: v for k, v in sorted((x.get('st') or {}).items())}),
+                                                   lua(w[0]), lua(w[1]), lua(x.get('cm'))))
+        n += 1
+    b.append('}\n')
+    return ''.join(b), n
+
+
+def toc_with(toc, data_files):
+    """The .toc's file list: the data files of this build first, then the code files it already lists."""
+    head, code = [], []
+    for ln in toc.splitlines():
+        if ln.startswith('#') or not ln.strip(): head.append(ln) if not code else None
+        elif not ln.startswith('Data_'): code.append(ln.strip())
+    while head and not head[-1].strip(): head.pop()
+    return '\n'.join(head) + '\n\n' + '\n'.join(data_files + code) + '\n'
+
+
+def main():
+    if not os.path.isdir(ADDON):
+        print('Junhots Guide: no addon source at %s, download not rebuilt' % ADDON)
+        return
+    data, built, rv, nlines = export(DATA)
+    ngear, gdb = 0, gear_db()
+    if gdb:
+        data['Data_Gear.lua'], ngear = export_gear(gdb)
+    toc = open(os.path.join(ADDON, NAME + '.toc'), encoding='utf-8').read()
+    ver = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
+    files = {}
+    for root, _, fs in os.walk(ADDON):
+        for fn in fs:
+            rel = os.path.relpath(os.path.join(root, fn), ADDON).replace(os.sep, '/')
+            if rel.startswith('Data_') or fn in SKIP_MEDIA or fn.startswith('.'): continue
+            files[rel] = open(os.path.join(root, fn), 'rb').read()
+    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Gear.lua'] if ngear else [])).encode()
+    for k, v in data.items(): files[k] = v.encode()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for rel in sorted(files):
+            zi = zipfile.ZipInfo(NAME + '/' + rel, date_time=(2026, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED; zi.external_attr = 0o644 << 16
+            z.writestr(zi, files[rel])
+    os.makedirs(os.path.join(PUB, 'downloads'), exist_ok=True)
+    zp = os.path.join(PUB, 'downloads', NAME + '.zip')
+    old = open(zp, 'rb').read() if os.path.exists(zp) else None
+    if old != buf.getvalue():
+        open(zp, 'wb').write(buf.getvalue())
+    info = {'addon': ver, 'data': built, 'routes': rv}
+    with open(os.path.join(PUB, 'downloads', NAME + '.json'), 'w') as o:
+        json.dump(info, o, separators=(',', ':'), sort_keys=True); o.write('\n')
+    print('Junhots Guide %s: %d routes, %d lines, %d items, data %s, zip %d KB%s' % (ver, len(rv), nlines, ngear, built, len(buf.getvalue()) // 1024,
+                                                                         '' if old != buf.getvalue() else ' (unchanged)'))
+
+
+if __name__ == '__main__':
+    main()

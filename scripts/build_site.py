@@ -505,6 +505,8 @@ SETUP_ADDONS = [
     ('Gear Snapshot', '/downloads/GearSnapshot.zip', 'Saves your gear, level, talents, professions, known recipes, quests, flight points, your bags, bank and mail (all your characters), the monsters you loot, '
      'and auction prices for every item and every random suffix: click Gear Snapshot scan at the auction house. Made for this site.',
      'Every tool: your own prices, gear, bags and quests (otherwise: hourly Horde prices).'),
+    ('Junhots Guide', '/downloads/JunhotsGuide.zip', 'Optional. The Level 1-60 route in game: one stop at a time, and it ticks itself as you play. '
+     'Each route update on this site comes with a new download.', 'Level 1-60 route in game; the route page shows where the guide is.'),
     ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'Optional. Gear Snapshot 1.8 scans the auction house itself, and it also saves the prices when Auctionator scans.',
      'Prices, if you don\'t use Gear Snapshot\'s scan.'),
     ('TradeSkillMaster', 'https://www.curseforge.com/wow/addons/tradeskill-master', 'Optional. Gear Snapshot 1.7 saves your bags now.',
@@ -589,6 +591,7 @@ def main():
     updates.sort(key=lambda u: u['date'], reverse=True)
     for t in TOOLS:
         build_tool(t)
+    import guide_addon; guide_addon.main()   # Junhots Guide download, made from the level route just copied
     build_home(updates)
     build_updates(updates)
     build_about()

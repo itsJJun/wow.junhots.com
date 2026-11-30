@@ -19,9 +19,13 @@
     { key: 'quests', label: 'Quests done (Questie, backup)', backup: true, file: 'Questie.lua', match: /^questie\.lua/i, pre: '/reload', always: true, noCopy: true,
       targets: [['#questieFile', '#msg']] },
     { key: 'flights', label: 'Flights (Shortest Path, backup)', backup: true, file: 'ShortestPathForever.lua', match: /^shortestpathforever\.lua/i, pre: 'open a flight map, then /reload', always: true, noCopy: true,
-      targets: [['#spfFile', '#msg']] }
+      targets: [['#spfFile', '#msg']] },
+    // Junhots Guide (in-game level route addon, per character): where it is in game, and if its route is older.
+    // quiet: in the menu only once loaded. #guideFile is added to the Level 1-60 route page below (guidePage)
+    { key: 'guide', label: 'Junhots Guide', quiet: true, file: 'JunhotsGuide.lua', match: /^junhotsguide\.lua/i, pre: '/reload', always: true, noCopy: true,
+      targets: [['#guideFile', '#gStat']] }
   ];
-  var BY_INPUT = { file: 'ah', gearfile: 'snap', knownFile: 'snap', bagFile: 'tsm', questieFile: 'quests', spfFile: 'flights' };
+  var BY_INPUT = { file: 'ah', gearfile: 'snap', knownFile: 'snap', bagFile: 'tsm', questieFile: 'quests', spfFile: 'flights', guideFile: 'guide' };
   var PAGE = location.pathname;
   var feeding = false;
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -71,6 +75,7 @@
     return file.arrayBuffer().then(function (data) {
       // Gear Snapshot's account-wide file (bags only) is not the character file the gear and quest pages need
       if (k.key === 'snap' && !/GearSnapshotDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
+      if (k.key === 'guide' && !/JunhotsGuideCharDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       var rec = { key: k.key, name: file.name, at: Date.now(), mod: file.lastModified || 0, size: data.byteLength, data: data };
       return putRec(rec).then(function () { setMeta(k.key, { name: rec.name, at: rec.at, mod: rec.mod, size: rec.size }); drawDots(); return rec; });
     });
@@ -98,7 +103,7 @@
   // re-read the newest save files by themselves (or after one click when the browser asks again).
   // Other browsers: pick the WTF folder each time (input webkitdirectory). Only the three save files are read. ----
   var FSA = typeof window.showDirectoryPicker === 'function';
-  var NAMES = { 'auctionator.lua': 'ah', 'tradeskillmaster.lua': 'tsm', 'gearsnapshot.lua': 'snap', 'questie.lua': 'quests', 'shortestpathforever.lua': 'flights' };
+  var NAMES = { 'auctionator.lua': 'ah', 'tradeskillmaster.lua': 'tsm', 'gearsnapshot.lua': 'snap', 'questie.lua': 'quests', 'shortestpathforever.lua': 'flights', 'junhotsguide.lua': 'guide' };
   var SKIP = /^(interface|data|cache|logs|errors|screenshots|fonts|utils|_retail_|_classic_|_classic_era_|_ptr_|_beta_)$/i;
   var dirRec = null;
   function getDir() { return dirRec ? Promise.resolve(dirRec) : getRec('dir').then(function (r) { dirRec = r || null; return dirRec; }, function () { return null; }); }
@@ -107,7 +112,7 @@
   var ACCT = { ah: 1, tsm: 1, quests: 1 };
   // Gear Snapshot 1.7 also writes an account-wide GearSnapshot.lua (bags of all your characters, which every character's
   // own file copies): the character's file is the one to use.
-  var CHAR = { snap: 1 };
+  var CHAR = { snap: 1, guide: 1 };
   function better(k, file, isChar, old) {
     if (!old) return true;
     if (ACCT[k] && old.isChar !== isChar) return !isChar;
@@ -329,6 +334,7 @@
     takeFiles(best, false).then(function (got) { toast('✓ Loaded: ' + esc(got.join(', ')) + '.'); drawPop(); });
   }
   window.wsFiles = { sync: function () { return syncFolder(false); }, get: getRec, linked: function () { return !!ls.get('ws.dir'); } };
+  window.wsToast = function (m, err) { toast(m, err); };   // (guide.js: "plan sent, /reload in game")
   // Prices for visitors who have not loaded their own scan:
   //  - hourly from Blizzard's own auction data for the visitor's auction house (/api/bliz?h=us-113, from the GitHub job
   //    scripts/blizzard_prices.py), with suffix prices; for US house 113 (the big Horde house) also
@@ -595,7 +601,7 @@
     // side panel: one line per file. Backups (TSM, Questie, Shortest Path) only when Gear Snapshot is not loaded.
     // AH prices: the age of the prices the pages use: Blizzard's hourly prices for your auction house, or your own scan
     // when it is newer (same rule as feedAh).
-    var saved = function (i) { return i.mod || i.at; }, shown = KINDS.filter(function (k) { return !k.backup || (m[k.key] && !m.snap); });
+    var saved = function (i) { return i.mod || i.at; }, shown = KINDS.filter(function (k) { return k.quiet ? !!m[k.key] : !k.backup || (m[k.key] && !m.snap); });
     var sm = siteMeta(), own = m.ah, bt = Math.max(houseT(), sm && sm.house === house() && sm.scan ? sm.scan * 1000 : 0), site = bt && (!own || (ls.get('ws.houseBy') && bt > saved(own) + 3600e3)), late = bt && Date.now() - bt > 3 * 3600e3;
     var newest = Math.max.apply(null, shown.map(function (k) { return m[k.key] && !(k.key === 'ah' && site) ? saved(m[k.key]) : 0; }));
     var age = function (ms) { return new Date(ms).toDateString() === new Date().toDateString() ? new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : short(ms); };
@@ -614,7 +620,7 @@
   function drawPop() {
     var pop = $('#wsPop'), m = meta(), site = siteMeta();
     var dname = ls.get('ws.dir');
-    var stat = KINDS.filter(function (k) { return !k.backup || (m[k.key] && !m.snap); }).map(function (k) {
+    var stat = KINDS.filter(function (k) { return k.quiet ? !!m[k.key] : !k.backup || (m[k.key] && !m.snap); }).map(function (k) {
       var i = m[k.key];
       return '<span class="ws-st' + (i ? ' ok' : '') + '">' + (i ? '✓ ' + esc(k.label) + ', ' + esc(when(i.at)) : '– ' + esc(k.label) + ': in game, ' + esc(k.pre)) + '</span>';
     }).join('');
@@ -691,7 +697,16 @@
       toast('No new prices from your auction house for 2+ hours: its servers may be down. Prices shown are older.');
     });
   }
+  // Level 1-60 route page: a line for the Junhots Guide addon (assets/guide.js), next to Quests and Flights
+  function guidePage() {
+    var q = $('#qStat'); if (!q || $('#guideFile')) return;
+    var sp = document.createElement('span'); sp.id = 'gStat'; sp.hidden = true;
+    var inp = document.createElement('input'); inp.id = 'guideFile'; inp.className = 'fin'; inp.type = 'file'; inp.accept = '.lua,.bak,text/plain';
+    var sum = $('#sum'); q.parentNode.insertBefore(sp, sum && sum.parentNode === q.parentNode ? sum : null); q.parentNode.appendChild(inp);
+    var sc = document.createElement('script'); sc.src = '/assets/guide.js'; document.head.appendChild(sc);
+  }
   function init() {
+    try { guidePage(); } catch (e) {}
     drawDots();
     siteStatus().then(function () { drawDots(); });
     try { downNote(); } catch (e) {}

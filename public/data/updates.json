@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-11-30",
+    "title": "Junhots Guide: the Level route in game",
+    "text": "A new addon shows the Level route in game, one stop at a time. It ticks itself as you play, warns when your quest log is full, lists dungeon quests you haven't taken yet, and marks the best quest reward for you. The Level route page shows where the guide is in game, and every route update comes with a new download.",
+    "image": "/assets/updates/2026-11-30-guide-addon.webp",
+    "link": "/downloads/JunhotsGuide.zip",
+    "linkText": "Download Junhots Guide"
+  },
+  {
+    "date": "2026-11-30",
     "title": "Gear Snapshot 1.12.1: your gear updates again",
     "text": "Gear Snapshot 1.12 stopped saving your gear on Forever, so Gear upgrades kept showing old items. Get 1.12.1 and type /reload in game. Gear upgrades now warns when the gear in your file is older than the file.",
     "image": "/assets/updates/2026-11-30-old-gear.webp",
