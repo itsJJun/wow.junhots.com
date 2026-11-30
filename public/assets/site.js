@@ -19,9 +19,13 @@
     { key: 'quests', label: 'Quests done (Questie, backup)', backup: true, file: 'Questie.lua', match: /^questie\.lua/i, pre: '/reload', always: true, noCopy: true,
       targets: [['#questieFile', '#msg']] },
     { key: 'flights', label: 'Flights (Shortest Path, backup)', backup: true, file: 'ShortestPathForever.lua', match: /^shortestpathforever\.lua/i, pre: 'open a flight map, then /reload', always: true, noCopy: true,
-      targets: [['#spfFile', '#msg']] }
+      targets: [['#spfFile', '#msg']] },
+    // Junhots Guide (in-game level route addon, per character): where it is in game, and if its route is older.
+    // quiet: in the menu only once loaded. #guideFile is added to the Level 1-60 route page below (guidePage)
+    { key: 'guide', label: 'Junhots Guide', quiet: true, file: 'JunhotsGuide.lua', match: /^junhotsguide\.lua/i, pre: '/reload', always: true, noCopy: true,
+      targets: [['#guideFile', '#gStat']] }
   ];
-  var BY_INPUT = { file: 'ah', gearfile: 'snap', knownFile: 'snap', bagFile: 'tsm', questieFile: 'quests', spfFile: 'flights' };
+  var BY_INPUT = { file: 'ah', gearfile: 'snap', knownFile: 'snap', bagFile: 'tsm', questieFile: 'quests', spfFile: 'flights', guideFile: 'guide' };
   var PAGE = location.pathname;
   var feeding = false;
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -71,6 +75,7 @@
     return file.arrayBuffer().then(function (data) {
       // Gear Snapshot's account-wide file (bags only) is not the character file the gear and quest pages need
       if (k.key === 'snap' && !/GearSnapshotDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
+      if (k.key === 'guide' && !/JunhotsGuideCharDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       var rec = { key: k.key, name: file.name, at: Date.now(), mod: file.lastModified || 0, size: data.byteLength, data: data };
       return putRec(rec).then(function () { setMeta(k.key, { name: rec.name, at: rec.at, mod: rec.mod, size: rec.size }); drawDots(); return rec; });
     });
@@ -98,7 +103,7 @@
   // re-read the newest save files by themselves (or after one click when the browser asks again).
   // Other browsers: pick the WTF folder each time (input webkitdirectory). Only the three save files are read. ----
   var FSA = typeof window.showDirectoryPicker === 'function';
-  var NAMES = { 'auctionator.lua': 'ah', 'tradeskillmaster.lua': 'tsm', 'gearsnapshot.lua': 'snap', 'questie.lua': 'quests', 'shortestpathforever.lua': 'flights' };
+  var NAMES = { 'auctionator.lua': 'ah', 'tradeskillmaster.lua': 'tsm', 'gearsnapshot.lua': 'snap', 'questie.lua': 'quests', 'shortestpathforever.lua': 'flights', 'junhotsguide.lua': 'guide' };
   var SKIP = /^(interface|data|cache|logs|errors|screenshots|fonts|utils|_retail_|_classic_|_classic_era_|_ptr_|_beta_)$/i;
   var dirRec = null;
   function getDir() { return dirRec ? Promise.resolve(dirRec) : getRec('dir').then(function (r) { dirRec = r || null; return dirRec; }, function () { return null; }); }
@@ -107,7 +112,7 @@
   var ACCT = { ah: 1, tsm: 1, quests: 1 };
   // Gear Snapshot 1.7 also writes an account-wide GearSnapshot.lua (bags of all your characters, which every character's
   // own file copies): the character's file is the one to use.
-  var CHAR = { snap: 1 };
+  var CHAR = { snap: 1, guide: 1 };
   function better(k, file, isChar, old) {
     if (!old) return true;
     if (ACCT[k] && old.isChar !== isChar) return !isChar;
@@ -329,6 +334,7 @@
     takeFiles(best, false).then(function (got) { toast('✓ Loaded: ' + esc(got.join(', ')) + '.'); drawPop(); });
   }
   window.wsFiles = { sync: function () { return syncFolder(false); }, get: getRec, linked: function () { return !!ls.get('ws.dir'); } };
+  window.wsToast = function (m, err) { toast(m, err); };   // (guide.js: "plan sent, /reload in game")
   // Prices for visitors who have not loaded their own scan:
   //  - hourly from Blizzard's own auction data for the visitor's auction house (/api/bliz?h=us-113, from the GitHub job
   //    scripts/blizzard_prices.py), with suffix prices; for US house 113 (the big Horde house) also
@@ -433,7 +439,8 @@
     return { cost: cost, got: got, first: l[0][0], last: l[Math.max(0, i - 1)][0] };
   };
   // 14 days of history for your auction house (/api/blizh, the GitHub job): wsHist() -> Promise
-  // {asOf, today, items: {id: [[day, lowest, usual, most listed, sold, ran out], ...]}} (null = not known), and
+  // {asOf, today, items: {id: [[day, lowest, usual, most listed, sold, ran out, TSM sold/day, TSM market, TSM historical], ...]}}
+  // (null = not known; TSM market/historical only on today's entry), and
   // wsSales(hist, id) -> {days, since, spd (sold per day), sr (share of listings that sell), usual} from full days
   var HISTP = {};
   window.wsHist = function (hs) {
@@ -444,7 +451,7 @@
       var items = {}, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
       for (var i = 1; i < L.length; i++) {
         var f = L[i].split(','); if (f[0] !== 'h') continue;
-        items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5])]; });
+        items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8])]; });
       }
       return { asOf: +head[1], today: today, items: items };
     }).catch(function () { return null; }));
@@ -590,11 +597,11 @@
       d.innerHTML = KINDS.map(function (k) { return '<i class="' + (m[k.key] ? 'on' : '') + '"></i>'; }).join('');
     });
     document.querySelectorAll('[data-ws-files]').forEach(function (b) { b.title = n + ' of ' + KINDS.length + ' game files loaded'; });
-    if (document.readyState !== 'loading') { factionNote(); startHere(); }   // both depend on which files are loaded
+    if (document.readyState !== 'loading') { factionNote(); startHere(); homeTop(); }   // all depend on which files are loaded
     // side panel: one line per file. Backups (TSM, Questie, Shortest Path) only when Gear Snapshot is not loaded.
     // AH prices: the age of the prices the pages use: Blizzard's hourly prices for your auction house, or your own scan
     // when it is newer (same rule as feedAh).
-    var saved = function (i) { return i.mod || i.at; }, shown = KINDS.filter(function (k) { return !k.backup || (m[k.key] && !m.snap); });
+    var saved = function (i) { return i.mod || i.at; }, shown = KINDS.filter(function (k) { return k.quiet ? !!m[k.key] : !k.backup || (m[k.key] && !m.snap); });
     var sm = siteMeta(), own = m.ah, bt = Math.max(houseT(), sm && sm.house === house() && sm.scan ? sm.scan * 1000 : 0), site = bt && (!own || (ls.get('ws.houseBy') && bt > saved(own) + 3600e3)), late = bt && Date.now() - bt > 3 * 3600e3;
     var newest = Math.max.apply(null, shown.map(function (k) { return m[k.key] && !(k.key === 'ah' && site) ? saved(m[k.key]) : 0; }));
     var age = function (ms) { return new Date(ms).toDateString() === new Date().toDateString() ? new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : short(ms); };
@@ -613,7 +620,7 @@
   function drawPop() {
     var pop = $('#wsPop'), m = meta(), site = siteMeta();
     var dname = ls.get('ws.dir');
-    var stat = KINDS.filter(function (k) { return !k.backup || (m[k.key] && !m.snap); }).map(function (k) {
+    var stat = KINDS.filter(function (k) { return k.quiet ? !!m[k.key] : !k.backup || (m[k.key] && !m.snap); }).map(function (k) {
       var i = m[k.key];
       return '<span class="ws-st' + (i ? ' ok' : '') + '">' + (i ? '✓ ' + esc(k.label) + ', ' + esc(when(i.at)) : '– ' + esc(k.label) + ': in game, ' + esc(k.pre)) + '</span>';
     }).join('');
@@ -690,7 +697,16 @@
       toast('No new prices from your auction house for 2+ hours: its servers may be down. Prices shown are older.');
     });
   }
+  // Level 1-60 route page: a line for the Junhots Guide addon (assets/guide.js), next to Quests and Flights
+  function guidePage() {
+    var q = $('#qStat'); if (!q || $('#guideFile')) return;
+    var sp = document.createElement('span'); sp.id = 'gStat'; sp.hidden = true;
+    var inp = document.createElement('input'); inp.id = 'guideFile'; inp.className = 'fin'; inp.type = 'file'; inp.accept = '.lua,.bak,text/plain';
+    var sum = $('#sum'); q.parentNode.insertBefore(sp, sum && sum.parentNode === q.parentNode ? sum : null); q.parentNode.appendChild(inp);
+    var sc = document.createElement('script'); sc.src = '/assets/guide.js'; document.head.appendChild(sc);
+  }
   function init() {
+    try { guidePage(); } catch (e) {}
     drawDots();
     siteStatus().then(function () { drawDots(); });
     try { downNote(); } catch (e) {}
@@ -790,7 +806,7 @@
   function startHere() {
     var sec = $('.ws-start'); if (!sec) return;
     var c = myChar(), cls = (CLASSES.filter(function (x) { return x[0] === c.cls; })[0] || [])[1], lvl = +c.level || 0;
-    var pick = $('.ws-pick', sec), cards = sec.querySelectorAll('.ws-steps .ws-card');
+    var pick = $('.ws-pick'), cards = sec.querySelectorAll('.ws-steps .ws-card');
     if (!cls || !lvl) {   // ask once: class + level (saved to My character, which every tool reads)
       pick.hidden = false;
       pick.innerHTML = '<label>Your class <select data-c><option value="">Pick</option>' + CLASSES.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === c.cls ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') +
@@ -805,6 +821,11 @@
     }
     pick.hidden = true;
     var steps = [['/gear-upgrades/', 'Gear for your level ' + lvl + ' ' + cls, 'Upgrades you can wear now, and where to get them']];
+    if (lvl < 60) {   // still leveling: the quest route comes first ("Continue" once a stop on it is ticked)
+      var went = false;
+      try { for (var i = 0; i < localStorage.length && !went; i++) { var k = localStorage.key(i); if (/^lr\.ticks\./.test(k) && /:/.test(localStorage.getItem(k) || '')) went = true; } } catch (e) {}
+      steps.unshift(went ? ['/level-route/', 'Continue your route', 'Pick up at your next stop'] : ['/level-route/', 'Level ' + lvl + ' to 60', 'Every quest in order, with flights and dungeons']);
+    }
     if (!Object.keys(meta()).length && !ls.get('ws.dir')) steps.push(['/setup/', 'Set up once', 'Load your game files: your own gear, bags and prices']);
     var known = {}; try { known = (JSON.parse(ls.get('wf-known') || '{}') || {}).profs || {}; } catch (e) {}
     var prof = Object.keys(known).filter(function (k) { return !/first aid|cooking|fishing/i.test(k) && known[k].rank < known[k].max; })[0];
@@ -815,7 +836,57 @@
       ['/vendor-flips/', 'Make some gold', 'Buy cheap on the auction house, sell to a vendor for more']);
     $('h2', sec).innerHTML = 'Your next steps <button type="button" class="ws-chg" title="Change class or level">' + esc(cls) + ' ' + lvl + '</button>';
     $('.ws-chg', sec).onclick = function () { var x = myChar(); delete x.level; ls.set('wf-char', JSON.stringify(x)); startHere(); $('[data-l]', sec).value = lvl; };
-    steps.slice(0, 3).forEach(function (st, i) { var a = cards[i]; if (!a) return; a.href = st[0]; a.innerHTML = '<b>' + esc(st[1]) + '</b><span>' + esc(st[2]) + '</span>'; });
+    steps.slice(0, 3).forEach(function (st, i) {
+      var a = cards[i]; if (!a) return;
+      var ic = st[0] === '/setup/' ? '/assets/icons/inv_misc_bag_10.webp' : ($('.ws-tool[href="' + st[0] + '"] img') || {}).src || '';
+      a.href = st[0]; a.innerHTML = '<img src="' + esc(ic) + '" alt="" width="36" height="36"><span><b>' + esc(st[1]) + '</b><span>' + esc(st[2]) + '</span></span>';
+    });
+  }
+
+  // ---- Home top: your own character in 3D (the Gear page's renderer), once your Gear Snapshot file is loaded ----
+  var C3_SLOT = { 1: 0, 3: 0, 15: 0, 5: 0, 9: 0, 10: 0, 6: 0, 7: 0, 8: 0, 16: 'main', 17: 'off', 18: 'ranged' };
+  var C3_RACE = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 95: 1 };
+  // talent tabs in the game's order, as the file names of /assets/char/bg/<class>-<spec>.webp
+  var C3_TABS = { WARRIOR: ['arms', 'fury', 'protection'], PALADIN: ['holy', 'protection', 'retribution'], HUNTER: ['beastmastery', 'marksmanship', 'survival'],
+    ROGUE: ['assassination', 'combat', 'subtlety'], PRIEST: ['discipline', 'holy', 'shadow'], SHAMAN: ['elemental', 'enhancement', 'restoration'],
+    MAGE: ['arcane', 'fire', 'frost'], WARLOCK: ['affliction', 'demonology', 'destruction'], DRUID: ['balance', 'feral', 'restoration'] };
+  // your level, class, race, spec and worn items from GearSnapshot.lua (spec: Forever Leveling BiS's pick, else the talent tab with most points)
+  function snapLook(t) {
+    var m = /GearSnapshotDB\s*=\s*\{/.exec(t); if (!m) return null;
+    var db; try { db = luaTable(t, m.index); } catch (e) { return null; }
+    var gear = [], g = db.gear || {};
+    Object.keys(g).forEach(function (k) { var e = g[k], id = e && +e.id; if (!id || !C3_SLOT.hasOwnProperty(k)) return; var it = { item: id }; if (C3_SLOT[k]) it.slot = C3_SLOT[k]; gear.push(it); });
+    var tabs = C3_TABS[db['class']] || [], spec = typeof db.spec === 'string' ? db.spec : '', best = 0;
+    if (!spec && db.talents) Object.keys(db.talents).forEach(function (k) { var pts = +(db.talents[k] && db.talents[k].points) || 0; if (pts > best && tabs[+k - 1]) { best = pts; spec = tabs[+k - 1]; } });
+    return { top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, spec: spec, time: db.time }, gear: gear };
+  }
+  var homeSig = null;
+  function homeTop() {
+    var top = $('.ws-top'), m = meta().snap, sig = m ? String(m.mod || m.at) : '';
+    if (!top || !window.TextDecoder || !sig || sig === homeSig) return;
+    homeSig = sig;
+    getRec('snap').then(function (rec) {
+      if (!rec || !rec.data) return;
+      var me = snapLook(new TextDecoder('utf-8').decode(rec.data)); if (!me || !me.gear.length) return;
+      var v = me.top, race = +v.raceId === 96 ? 95 : +v.raceId, cls = (CLASSES.filter(function (x) { return x[0] === v['class']; })[0] || [])[1];
+      if (!C3_RACE[race] || !cls) return;
+      var s = document.createElement('script'); s.src = '/assets/char/char3d.js';
+      var go = function () {
+        var box = $('.ws-top-char', top), c = top.c3 || (top.c3 = window.WFChar3D && WFChar3D.mount($('canvas', box), '/assets/char/')); if (!c) return;
+        var gs = {}; try { gs = JSON.parse(ls.get('crafted-upgrades-v1') || '{}') || {}; } catch (e) {}
+        c.set({ race: race, sex: +gs.sex || 0, gear: me.gear });
+        var sp = String(v.spec || ''), spn = ({ beastmastery: 'Beast Mastery', survivalmelee: 'Survival', bear: 'Bear' })[sp] || sp.charAt(0).toUpperCase() + sp.slice(1);
+        if (sp) box.style.backgroundImage = 'url(/assets/char/bg/' + v['class'].toLowerCase() + '-' + sp + '.webp)';
+        var rn = ({ Scourge: 'Undead' })[v.race] || String(v.race || '').replace(/([a-z])([A-Z])/g, '$1 $2');
+        var when = +v.time ? new Date(v.time * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+        $('.ws-eb', top).textContent = 'Your character';
+        $('.ws-h', top).textContent = (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls;
+        $('.ws-lead', top).textContent = [spn, when && 'gear from your game files, ' + when].filter(Boolean).join(' · ');
+        box.hidden = false; top.classList.add('has-char');
+        var st = $('.ws-start'); if (st) $('.ws-top-main', top).appendChild(st);
+      };
+      if (window.WFChar3D) go(); else { s.onload = go; document.head.appendChild(s); }
+    });
   }
 
   // ---- the site owner's reminder (browsers that logged in on /admin/ once): Blizzard prices stopped, new reports ----
@@ -896,5 +967,17 @@
   // after the tool has set itself up
   var start = function () { setTimeout(function () { syncFolder(true).then(autoFeed, autoFeed); }, 250); };
   if (document.readyState === 'complete') start(); else addEventListener('load', start);
-  addEventListener('storage', function (e) { if (e.key === 'ws.files') drawDots(); });
+  // game files loaded in another tab: this page takes the new ones right away (no refresh), once per new file
+  var seen = meta();
+  addEventListener('storage', function (e) {
+    if (e.key !== 'ws.files') return;
+    drawDots();
+    var m = meta(), fresh = KINDS.filter(function (k) { return m[k.key] && (!seen[k.key] || seen[k.key].at !== m[k.key].at); });
+    seen = m;
+    var here = fresh.filter(function (k) { return targetsHere(k).length; });
+    if (!here.length) return;
+    Promise.all(here.map(function (k) {
+      return k.key === 'ah' ? feedAh() : getRec(k.key).then(function (rec) { if (rec) feed(k, rec); });
+    })).then(function () { toast('Updated with the game files you just loaded.'); });
+  });
 })();

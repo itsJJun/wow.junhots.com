@@ -68,7 +68,7 @@ const HOOK = `
     tk: function () { return Object.keys(ticks).filter(function (k) { return ticks[k]; }); },
     // lines you still have to do between two places (route step numbers); 0 = nothing skipped between them
     // (ro: only the route's own lines, not ones added from your log)
-    gap: function (a, b, ro) { var base = -1, n = 0; rows.forEach(function (r) { var v = r.i >= R.n0, x = !v ? (base = r.i) : base + 0.5; if (x >= a && x < b && r.k === 'step' && r.s.t !== 'note' && !isDone(r) && !(ro && v)) n++; }); return n; },
+    gap: function (a, b, ro) { var base = -1, n = 0, lg = {}; rows.forEach(function (r) { if (r.k === 'step' && r.i >= R.n0 && r.s.t === 'do' && r.s.lg && !isDone(r)) lg[r.s.q] = 1; }); rows.forEach(function (r) { var v = r.i >= R.n0, x = !v ? (base = r.i) : base + 0.5; if (x >= a && x < b && r.k === 'step' && r.s.t !== 'note' && !isDone(r) && !(ro && v) && !(ro && stepsOf(r).every(function (s) { return s.t === 'do' && lg[s.q]; }))) n++; }); return n; },   // (ro: an objective whose line from your log comes again ahead doesn't count)
     wt: function (q) { var p = lkAll[q] || q; var e = (window.__trErr || []).filter(function (x) { return x.indexOf(p + ':') === 0; }).slice(-2); window.__trErr = []; return JSON.stringify({ err: e, root: p, worth: WORTH[p], trip: WTRIP[p], lock: LOCK[q], kn: known ? known.size : 'route', here: here, hs: hereStop && hereStop.gi, skipN: skipStop && skipStop.rows[0].n, lkAll: lkAll[q], rowsQ: rows.filter(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q; }); }).map(function (r) { return r.n + r.s.t[0] + (isDone(r) ? 'd' : ''); }), sts: pick ? pick.sts.map(function (x) { return x.gi; }) : null, pre: (M.quests[q] || [])[9], preDone: ((M.quests[q] || [])[9] || [[], []])[1].map(function (y) { return y + ':' + doneQ.has(y) + logQ.has(y); }) }); },
     stopsN: function () { return stops.length; },
     rr: function () { render(); },
@@ -78,6 +78,7 @@ const HOOK = `
   };
   function loadSPF(text) {`;
 // random presses, one generator per state (workers run side by side: a shared one would mix their sequences)
+const qrnd = (s0, q, k) => { let h = (s0 ^ Math.imul(q, 2654435761) ^ Math.imul(k, 40503)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };   // (per quest: a route with a quest more or less keeps the same random state for the rest, so live and new are compared on the same states)
 const gen = s0 => { let s = s0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; return { rnd, pickOne: a => a[Math.floor(rnd() * a.length)] }; };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => {
@@ -106,12 +107,12 @@ const srv = http.createServer((q, r) => {
       await open();
       const st = R.steps, secs = []; st.forEach((s, i) => { if (s.t === 'section') secs.push(i); });
       for (const L of LVS) for (const mode of MODES) {
-        const { rnd, pickOne } = gen((id.length * 7919 + L * 31 + mode.length + SEED * 104729) % 2147483646 + 1);
+        const QS = (id.length * 7919 + L * 31 + mode.length + SEED * 104729) % 2147483646 + 1, { rnd, pickOne } = gen(QS);
         const done = new Set(), log = new Set();
         let skipFrom = -1, skipTo = -1;
         if (mode === 'skippart') { const c = secs.filter(i => st[i].lv < L - 4); if (c.length) { const k = Math.floor(rnd() * c.length); skipFrom = c[k]; skipTo = secs[secs.indexOf(c[k]) + 1] || st.length; } }
-        st.forEach((s, i) => { if (s.q && s.t === 'turnin' && s.lv <= L && !(i >= skipFrom && i < skipTo) && !(mode === 'gaps' && rnd() < 0.12)) done.add(s.q); });
-        st.forEach(s => { if (s.q && s.t === 'accept' && s.lv <= L && !done.has(s.q) && !(mode === 'droplog' && rnd() < 0.4) && !(mode === 'gaps' && rnd() < 0.2)) log.add(s.q); });
+        st.forEach((s, i) => { if (s.q && s.t === 'turnin' && s.lv <= L && !(i >= skipFrom && i < skipTo) && !(mode === 'gaps' && qrnd(QS, s.q, 1) < 0.12)) done.add(s.q); });
+        st.forEach(s => { if (s.q && s.t === 'accept' && s.lv <= L && !done.has(s.q) && !(mode === 'droplog' && qrnd(QS, s.q, 2) < 0.4) && !(mode === 'gaps' && qrnd(QS, s.q, 3) < 0.2)) log.add(s.q); });
         [...log].forEach(q => { if (done.has(q)) log.delete(q); });
         const tag = [id, L, mode];
         const B = (what, ...x) => { if (bad.length < 5000) bad.push([...tag, what, ...x]); };

@@ -93,6 +93,15 @@ button, select, input { font: 600 12px var(--body); }
 .pother { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); font-weight: 600; }
 .pchip { font: inherit; font-size: 12.5px; font-weight: 500; display: inline-flex; gap: 5px; align-items: center; padding: 2px 9px 2px 3px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
 .pchip .ico { width: 20px; height: 20px; border-radius: 50%; }
+.prank { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); font-weight: 600; }
+.prank .pchip b { font-weight: 700; } .prank .pchip .coin { font-size: inherit; }
+.prank .pchip.best { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
+.prank .tag { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 99px; } .prank .tag.best { color: var(--good); border: 1px solid var(--good); }
+.prank .tag.now { color: var(--accent); }
+.prof .pn:has(.prank-in) { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
+.prank-in { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; font: 700 12px var(--body); }
+.prank-in .tag { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 99px; } .prank-in .tag.best { color: var(--good); border: 1px solid var(--good); }
+.prank-in .tag.now { color: var(--accent); } .prank-in .tag.wait { color: var(--good); } .prank .tag.wait { color: var(--good); }
 .pchip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
 @media (max-width: 900px) { .profs { grid-template-columns: 1fr; } .pcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .wf-off { display: none !important; }
@@ -134,9 +143,19 @@ button, select, input { font: 600 12px var(--body); }
 .tile.main { border-color: var(--accent); }
 
 /* route ribbon */
-.ribbon { position: relative; height: 45px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.ribbon { position: relative; height: 54px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
 .seg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--bg); cursor: pointer; overflow: hidden; }
 .seg img { width: 22px; height: 22px; border-radius: 4px; border: 1px solid #000; }
+.seg { flex-direction: column; gap: 3px; }
+.seg .sc { font: 600 11px/1 var(--body); white-space: nowrap; } .seg .sc .coin { font-size: inherit; } .seg .sc.free { color: var(--good); }
+.facts .scost b { font-size: 13px; }
+.facts .per { color: var(--muted); } .facts .per b { color: var(--ink); font-size: 13px; } .facts .per .free { color: var(--good); }
+.ctr { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--body); white-space: nowrap; vertical-align: middle; }
+.ctr.up { color: var(--bad); } .ctr.dn { color: var(--good); } .ctr.flat { color: var(--muted); } .ctr small { font-weight: 500; font-size: 11px; color: var(--muted); }
+.ctr svg { overflow: visible; } .ctr svg path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; } .ctr svg circle { fill: currentColor; }
+.tile .trd { display: block; margin-top: 2px; } .tile .trd .ctr { flex-wrap: wrap; row-gap: 3px; } .tile .trd svg { display: none; }
+.tile .fc { display: block; font-size: 12px; color: var(--muted); margin-top: auto; } .tile .fc .sig { display: block; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.tile.trt .ctr { font-size: 17px; } .tile.trt .ctr small { display: block; width: 100%; font-size: 12px; } .tile .fc b.up { color: var(--bad); } .tile .fc b.dn { color: var(--good); } .seg .ca { font-size: 10px; margin-left: 2px; } .ca.up { color: var(--bad); } .ca.dn { color: var(--good); } .facts .scost .free { color: var(--good); }
 .seg:hover, .seg:focus-visible { filter: brightness(1.3); }
 .axis { position: relative; height: 18px; font: 600 11px var(--mono); color: var(--muted); }
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
@@ -163,6 +182,7 @@ button, select, input { font: 600 12px var(--body); }
   background: color-mix(in srgb, var(--accent) 5%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); }
 .buyrow .lbl { font: 600 10.5px var(--body); letter-spacing: .05em; text-transform: uppercase; color: var(--accent); margin-right: 2px; }
 .buyrow .have { color: var(--good); font-size: 10.5px; }
+.uses .have { color: var(--good); }
 .buyrow .btot { margin-left: auto; font: 600 12px var(--body); display: inline-flex; gap: 6px; align-items: center; }
 .buyrow .none { font-size: 11.5px; color: var(--good); }
 .buyrow .buyck { font-size: 11px; }
@@ -224,6 +244,9 @@ tr.covered td { opacity: .62; }
 #shop .ptree { color: var(--muted); }
 #shop .pok { color: var(--good); font-weight: 600; }
 #shop .spare { font-size: 10.5px; font-weight: 400; }
+.betip { font-weight: 600; font-size: 10.5px; cursor: help; } .betip .coin { font-size: inherit; }
+.mat .sub { display: inline-flex; gap: 4px; align-items: center; color: var(--ink); background: var(--panel2); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 5px 1px 1px; }
+#shop .betip { margin-left: 6px; }
 #shop .spare, #shop .pmk, #shop .pok { white-space: nowrap; }
 .srcb { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
 .srcb.ah { color: var(--accent); } .srcb.vendor { color: var(--silver); } .srcb.est { color: var(--warn); } .srcb.you { color: var(--good); } .srcb.craft { color: var(--good); }
@@ -879,11 +902,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <!--/wf-theme-->
 <meta name="ws-prices" content="1795427094">
 <link rel="canonical" href="https://wow.junhots.com/profession-leveling/">
-<meta name="description" content="The cheapest way to level Tailoring, Enchanting, First Aid and Cooking, and where to fish at each Fishing skill.">
+<meta name="description" content="The cheapest way to level any profession, and where to mine, pick herbs, skin and fish at each skill.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="junhots WoW tools">
 <meta property="og:title" content="Profession leveling · WoW Forever · junhots">
-<meta property="og:description" content="The cheapest way to level Tailoring, Enchanting, First Aid and Cooking, and where to fish at each Fishing skill.">
+<meta property="og:description" content="The cheapest way to level any profession, and where to mine, pick herbs, skin and fish at each skill.">
 <meta property="og:url" content="https://wow.junhots.com/profession-leveling/">
 <meta property="og:image" content="https://wow.junhots.com/assets/og/profession-leveling.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -897,7 +920,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[target=_blank], [data-no-prerender]"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body>
-<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="var(--accent)"/><path d="M14.2 7.2v7a3.2 3.2 0 0 1-6.4.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"/></svg><span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" aria-current="page" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><div class="ws-glabel">Gold</div><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" title="Warlock: Orc, Demonology"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock: Orc, Demonology</span></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
+<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="var(--accent)"/><path d="M14.2 7.2v7a3.2 3.2 0 0 1-6.4.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"/></svg><span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" aria-current="page" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><div class="ws-glabel">Gold</div><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" title="Warlock leveling"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock leveling</span></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
 <div class="ws-head" role="banner"><div class="ws-bar"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="var(--accent)"/><path d="M14.2 7.2v7a3.2 3.2 0 0 1-6.4.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"/></svg><b>junhots</b></a><div class="ws-tabs" role="navigation" aria-label="Sections"><a href="/">Home</a><a href="/gear-upgrades/">Gear</a><a href="/level-route/">Leveling</a><a href="/profession-leveling/" aria-current="page">Professions<i class="ws-tab" aria-hidden="true"></i></a><a href="/tailoring-finder/">Gold</a><a href="/warlock-guide/">Classes</a><a href="/updates/">Updates</a></div><div class="ws-acts"><button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span class="ws-dots"></span></button><button type="button" class="ws-btn wf-toggle inline" data-wf-toggle></button><a class="ws-btn" href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS</a></div></div><div class="ws-sub" role="navigation" aria-label="Professions"><div><a href="/profession-leveling/" aria-current="page"><img src="/assets/icons/trade_engraving.webp" alt="" width="18" height="18">Profession leveling</a><a href="/enchants/"><img src="/assets/icons/trade_engraving.webp" alt="" width="18" height="18">Enchants</a><a href="/enchant-macros/"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="18" height="18">Enchant macros</a></div></div></div>
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
 
@@ -1143,7 +1166,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 <section class="card" aria-labelledby="routeH">
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="routeH">Your route</h2>
-    <span class="hint">Each block is one recipe. Click a block to jump to its step. Gold lines mark where you must visit a trainer.</span>
+    <span class="hint">Each block is one recipe, with what that step costs (<span class="ca up">▲</span> getting pricier, <span class="ca dn">▼</span> getting cheaper). Click a block to jump to its step. Gold lines mark where you must visit a trainer.</span>
   </div>
   <div class="ribbon" id="ribbon"></div>
   <div class="axis" id="axis"></div>
@@ -1478,19 +1501,33 @@ const ENGINE = (function () {
       });
       for (let i = cands.length - 1; i >= 0; i--) if (!helps(cands[i])) cands.splice(i, 1);
       const score = res => res.total + (res.missing ? 1e12 * res.steps.filter(z => z.none).length : 0);
+      // every unlock's price counts (route cost + all patterns/rods bought)
+      const paid = () => { let c = 0; unlocked.forEach(k => { c += unlockCost(k); }); return c; };
       let cur = solve(from, to, unlocked), curScore = score(cur);
-      for (;;) {
-        let bestK = null, bestRes = null, bestScore = curScore;
-        for (const k of cands) {
-          if (unlocked.has(k)) continue;
-          if (k[0] === "t") { // rods must stay unlocked together with dependents; cheap test
+      for (let round = 0; round < 40; round++) {
+        let changed = false;
+        // add the unlock that saves the most, while one saves more than it costs
+        for (;;) {
+          let bestK = null, bestRes = null, bestScore = curScore;
+          for (const k of cands) {
+            if (unlocked.has(k)) continue;
+            unlocked.add(k); const res = solve(from, to, unlocked), sc = score(res) + paid(); unlocked.delete(k);
+            if (sc < bestScore - 1) { bestScore = sc; bestK = k; bestRes = res; }
           }
-          unlocked.add(k); const res = solve(from, to, unlocked); unlocked.delete(k);
-          const sc = score(res) + unlockCost(k);
-          if (sc < bestScore - 1) { bestScore = sc; bestK = k; bestRes = res; }
+          if (!bestK) break;
+          unlocked.add(bestK); cur = bestRes; curScore = bestScore; changed = true;
         }
-        if (!bestK) break;
-        unlocked.add(bestK); cur = bestRes; curScore = bestScore;
+        // drop an unlock that no longer pays for itself (a later one took over most of its points)
+        for (;;) {
+          let dropK = null, dropRes = null, dropScore = curScore;
+          for (const k of [...unlocked]) {
+            unlocked.delete(k); const res = solve(from, to, unlocked), sc = score(res) + paid(); unlocked.add(k);
+            if (sc < dropScore - 1) { dropScore = sc; dropK = k; dropRes = res; }
+          }
+          if (!dropK) break;
+          unlocked.delete(dropK); cur = dropRes; curScore = dropScore; changed = true;
+        }
+        if (!changed) break;
       }
       // prune unlocks that ended unused
       const used = new Set();
@@ -1661,14 +1698,14 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     return { d: (b.net + b.owned) - (a.net + a.owned), cost: a.net, reachWith: reachWith(withP, B, prof), reachWithout: reachWith(without, B, prof), missing: b.missing.length > a.missing.length };
   }
   function skipBadge(s) {
-    if (!s) return '<span class="pill mute" title="Working out what skipping this pattern would cost">if skipped: …</span>';
-    let txt, cls;
-    if (s.missing) { txt = "needed: no other recipe"; cls = "bad"; }
-    else if (s.d > 50) { txt = "if skipped +" + coinTxt(s.d); cls = s.d > 5000 ? "bad" : "warn"; }
-    else if (s.d < -50) { txt = "skipping saves " + coinTxt(-s.d); cls = "good"; }
-    else { txt = "no loss if skipped"; cls = "good"; }
+    if (!s) return '<span class="pill mute" title="Working out if it is worth its price">…</span>';
+    let txt, cls, tip;
+    if (s.missing) { txt = "needed: no other recipe"; cls = "bad"; tip = "No other recipe gives these points."; }
+    else if (s.d > 50) { txt = "pays for itself +" + coinTxt(s.d); cls = "good"; tip = "Its cheaper crafts make back its price, and you end up " + coinTxt(s.d) + " ahead of the cheapest route without it."; }
+    else if (s.d < -50) { txt = "costs " + coinTxt(-s.d) + " more than it saves"; cls = "warn"; tip = "The cheapest route without it is " + coinTxt(-s.d) + " cheaper."; }
+    else { txt = "breaks even"; cls = "mute"; tip = "With or without it, the route costs about the same."; }
     if (s.reachWith !== null && s.reachWith !== s.reachWithout && !s.missing) txt += ", budget gets you to " + s.reachWithout + " not " + s.reachWith;
-    return '<span class="pill ' + cls + '" title="What the whole route costs if you can\'t get this pattern">' + txt + '</span>';
+    return '<span class="pill ' + cls + '" title="' + tip + '">' + txt + '</span>';
   }
   const coinTxt = c => { c = Math.round(c); const g = Math.floor(c / 10000), s = Math.floor(c % 10000 / 100), cc = c % 100; return g ? g + "g" + (s ? " " + s + "s" : "") : s ? s + "s" + (cc && s < 10 ? " " + cc + "c" : "") : cc + "c"; };
   function queueSkips(ids) {
@@ -1727,6 +1764,24 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     if (o.own && o.own[id] > 0) { const t = Math.min(o.own[id], q); o.own[id] -= t; q -= t; o.have && o.have(id, t); if (q <= 1e-9) return; }
     o.make && o.make(id, q);
     pr.r.forEach(([i2, n2]) => breakDown(m, i2, q * n2 / (pr.cnt || 1), o, d + 1));
+  }
+  // price limit for what you buy, when a part is made from ONE material (bolt <- 4 silk):
+  // silk: "max 2s 12 each, else bolts" (AH bolt price / 4); bolts bought on the AH: "max 6s 40 each, else make from silk"
+  function limitTip(m, id) {
+    id = String(id);
+    const P = m.P, parts = P.parts || {}, rec = rid => P.recipes.find(r => r.id === rid), one = pr => pr && pr.r.length === 1;
+    const short = i => itemName(i).replace(/ Cloth$/, "").toLowerCase();
+    let pid = null, pr = rec(parts[id]);
+    if (one(pr) && m.unit(id) && m.unit(id).src !== "craft") pid = id;   // a part you buy (bolts on the AH)
+    else for (const k in parts) { const r = rec(parts[k]); if (one(r) && String(r.r[0][0]) === id && m.unit(k) && m.unit(k).src === "craft") { pid = k; pr = r; break; } }
+    if (!pid) return "";
+    const [mid, n] = pr.r[0], cnt = pr.cnt || 1, bolt = /^Bolt of /.test(itemName(pid)), pn = bolt ? "bolts" : itemName(pid);
+    let max, alt, why;
+    if (pid === id) { const mu = m.unit(mid); if (!mu || mu.src === "est") return ""; max = Math.floor(mu.c * n / cnt); alt = "make from " + (bolt ? short(mid) : itemName(mid));
+      why = n + " " + itemName(mid) + " (" + coinTxt(mu.c) + " each) make " + (cnt > 1 ? cnt + " " : "one ") + itemName(pid) + ". Above " + coinTxt(max) + ", making them is cheaper."; }
+    else { const ah = price(pid); if (!ah || ah.src === "est") return ""; max = Math.floor(ah.c * cnt / n); alt = pn;
+      why = itemName(pid) + " on the auction house: " + coinTxt(ah.c) + ". One takes " + n + " " + itemName(mid) + ", so above " + coinTxt(max) + " each, buy " + pn + " instead."; }
+    return '<span class="pill mute betip" title="' + esc(why) + '">max ' + coin(max) + ' each, else ' + esc(alt) + '</span>';
   }
   // take q units of a reagent from what you own (or made earlier: pool), parts from their materials too. Returns copper saved.
   function useOwn(own, m, id, q, pool) {
@@ -1910,8 +1965,34 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
   }
 
   // ---------- rendering ----------
+  // every crafting profession, cheapest real cost first, with its trend and next week
+  const CRAFT = PRIMARY.filter(k => PROFS[k]);
+  function profRank() {
+    return CRAFT.filter(k => !isMax(k)).map(k => {
+      const pl = planFor(k), tt = total(pl), net = tt.net, need = shopping(pl, k), amts = {};
+      for (const id in need) amts[id] = need[id].q;
+      const mp = matPts(amts), now = mp && mp[mp.length - 1], tr = mp && net > 10000 ? trendOf(mp.map(v => v - now + net)) : null;
+      return { k, pl, net, tt, tr: tr && Math.abs(tr.ch) >= 5 ? tr : null, o: outlook(pl, k) };
+    }).sort((a, b) => a.net - b.net);
+  }
+  // arrow + "level now" / "can wait" for one profession
+  const rankBits = r => { const up = r.tr && r.tr.ch > 0, when = r.o.k === "up" ? "now" : r.o.k === "dn" ? "wait" : "";
+    return (r.tr ? '<span class="ca ' + (up ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + '</span>' : '') + (when ? '<span class="tag ' + when + '">' + (when === "now" ? "level now" : "can wait") + '</span>' : ''); };
+  function rankHtml(rows) {
+    if (S.mine.length >= 2 || rows.length < 2) return "";
+    return '<div class="prank">Cheapest to level:' + rows.map((r, i) => {
+      const up = r.tr && r.tr.ch > 0, when = r.o.k === "up" ? "now" : r.o.k === "dn" ? "wait" : "";
+      const tip = LABEL(r.k) + " " + S.skill[r.k] + " → " + S.goal[r.k] + ": " + coinTxt(Math.max(0, r.net)) + " after money back" + (r.tt.back > 0.5 ? " (spend " + coinTxt(r.tt.upfront) + ", sell the crafts for " + coinTxt(r.tt.back) + ")" : "") +
+        (r.tr ? ". " + (up ? "Pricier" : "Cheaper") + " than " + r.tr.days + " days ago: " + (up ? "+" : "") + Math.round(r.tr.ch) + "%" : "") +
+        (when === "now" ? ". Next week likely pricier: level it now." : when === "wait" ? ". Next week likely cheaper: it can wait." : "");
+      return '<button class="pchip' + (i ? '' : ' best') + '" type="button" data-p="' + r.k + '" aria-pressed="' + (S.prof === r.k) + '" title="' + esc(tip) + '">' + icon(PICON(r.k)) + LABEL(r.k) + ' <b>' + (r.net < 0.5 ? 'free' : coin(r.net)) + '</b>' +
+        (i ? '' : '<span class="tag best">cheapest</span>') + rankBits(r) + '</button>';
+    }).join('') + '</div>';
+  }
   function renderProfs() {
-    const alloc = budgetAlloc(), cmp = profCompare(alloc);
+    const alloc = budgetAlloc(), cmp = profCompare(alloc), ranks = profRank(), RK = {};
+    ranks.forEach(r => { RK[r.k] = r; });
+    const myR = S.mine.map(k => RK[k]).filter(Boolean).sort((a, b) => a.net - b.net), cheapMine = myR.length === 2 && myR[1].net - myR[0].net > 100 ? myR[0].k : null;
     const card = k => {
       let sub;
       if (isMax(k)) sub = '300<span class="pill good">✓ Done</span>';
@@ -1921,16 +2002,16 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
         sub = a ? S.skill[k] + ' → <b>' + a.reach + '</b> ' + (a.spent < -0.5 ? 'and ' : 'with ') + spendTxt(a.spent) + (a.done ? ' (goal reached)' : ' of your budget') + (cmp && cmp.best === k ? '<span class="pill good" title="Goes further with your gold than your other profession">best for your gold</span>' : '') : S.skill[k] + ' → ' + S.goal[k] + ' · about ' + coin(tot.net);
       }
       return '<button class="prof" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) +
-        '<span style="display:grid;min-width:0"><span class="pn">' + LABEL(k) + '</span><span class="ps">' + sub + '</span></span></button>';
+        '<span style="display:grid;min-width:0"><span class="pn">' + LABEL(k) + (S.mine.includes(k) && RK[k] && !isMax(k) ? '<span class="prank-in">' + (cheapMine === k ? '<span class="tag best" title="Cheaper to finish than your other profession">cheaper</span>' : '') + rankBits(RK[k]) + '</span>' : '') + '</span><span class="ps">' + sub + '</span></span></button>';
     };
     const pick = i => '<select data-mine="' + i + '" aria-label="Profession ' + (i + 1) + '"><option value="">' + (i ? 'second…' : 'pick…') + '</option>' +
       PRIMARY.map(k => '<option value="' + k + '"' + (S.mine[i] === k ? ' selected' : '') + (S.mine[1 - i] === k ? ' disabled' : '') + '>' + LABEL(k) + '</option>').join('') + '</select>';
-    const others = PRIMARY.filter(k => !S.mine.includes(k));
+    const others = PRIMARY.filter(k => !S.mine.includes(k) && (S.mine.length >= 2 || !PROFS[k] || isMax(k)));
     $("profs").innerHTML =
       '<div class="pgrp"><div class="pgh">My 2 professions ' + pick(0) + pick(1) + '</div><div class="pcards" style="--n:2">' +
         (S.mine.length ? S.mine.map(card).join('') : '<div class="pempty" style="grid-column:1/-1">Pick yours above, or load GearSnapshot.lua.</div>') + '</div></div>' +
       '<div class="pgrp"><div class="pgh">Everyone can learn</div><div class="pcards" style="--n:3">' + SECONDARY.map(card).join('') + '</div></div>' +
-      '<div class="pother">Other professions:' + others.map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + '</button>').join('') + '</div>';
+      rankHtml(ranks) + '<div class="pother">Other professions:' + others.map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + (RK[k] && RK[k].tr ? '<span class="ca ' + (RK[k].tr.ch > 0 ? 'up" title="Pricier than ' + RK[k].tr.days + ' days ago">▲' : 'dn" title="Cheaper than ' + RK[k].tr.days + ' days ago">▼') + '</span>' : '') + '</button>').join('') + '</div>';
     $("profs").querySelectorAll("[data-p]").forEach(b => b.onclick = () => { S.prof = b.dataset.p; save(); render(); });
     $("profs").querySelectorAll("[data-mine]").forEach(s => s.onchange = () => {
       const i = +s.dataset.mine, m = S.mine.slice(); m[i] = s.value; S.mine = m.filter(Boolean); if (s.value) S.prof = s.value; save(); render(); });
@@ -1984,11 +2065,14 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
 
   function renderTiles(pl) {
     const t = total(pl);
-    let h = (pl.budget ? (pl.budget.spent < -0.5 ? '<div class="tile main"><span class="k">Budget used: none</span><span class="v">' + coin(-pl.budget.spent) + ' gained</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ': vendor sales pay back more than the materials you still buy</span></div>' : '<div class="tile main"><span class="k">Budget used</span><span class="v">' + coin(pl.budget.spent) + '</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ', expected, after vendor sales. BUY lines add a safety margin you keep</span></div>') : '<div class="tile main"><span class="k">Expected cost</span><span class="v">' + coin(t.net) + '</span><span class="d">' + (t.owned > 0 ? coin(t.owned) + ' of it covered by what you own' : 'materials + patterns − what you get back') + '</span></div>') +
+    let h = (pl.budget ? (pl.budget.spent < -0.5 ? '<div class="tile main"><span class="k">Budget used: none</span><span class="v">' + coin(-pl.budget.spent) + ' gained</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ': vendor sales pay back more than the materials you still buy</span></div>' : '<div class="tile main"><span class="k">Budget used</span><span class="v">' + coin(pl.budget.spent) + '</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ', expected, after vendor sales. BUY lines add a safety margin you keep</span></div>') : '<div class="tile main"><span class="k">Real cost</span><span class="v">' + coin(t.net) + '</span><span class="d">' + (t.owned > 0 ? 'after money back, ' + coin(t.owned) + ' from your bags' : 'after money back') + '</span></div>') +
+      '<div class="tile trt"><span class="k">Price trend</span>' + (() => { let tot = null; pl.segs.forEach(sg => { const p = !sg.none && stepPts(sg); if (!p) return; tot = tot ? tot.map((v, i) => v + p[i]) : p.slice(); });
+        const tr = tot && trendOf(tot.map(v => v - t.owned + (t.unlock - pl.segs.reduce((a, sg) => a + ((stepCost.get(sg) || {}).u || 0), 0)))); return tr ? '<span class="trd">' + trendHtml(tr, 110) + '</span>' : '<span class="d">Not enough price days yet</span>'; })() +
+        (() => { const o = outlook(pl); return '<span class="fc">Next week: ' + (o.k === "none" ? '<b>not enough data yet</b>' : '<b class="' + o.k + '">' + (o.k === "up" ? "likely pricier" : o.k === "dn" ? "likely cheaper" : "about the same") + '</b> <span class="gl sig" title="' + esc(o.title) + '">' + (o.mixed ? 'signs disagree' : o.agree + ' of ' + o.n + ' signs agree') + '</span>') + '</span>'; })() + '</div>' +
       (() => { const G = +S.budget > 0 ? +S.budget * 10000 : 0, r = cashNow, nb = Object.keys(r.batches).length, ns = Object.keys(r.short).length, bg = r.biggest;
         const why = ns ? 'more than your ' + coin(G) + ': marked short on ' + ns + ' step' + (ns > 1 ? 's' : '') + '. ' : nb ? 'with your ' + coin(G) + ', ' + nb + ' step' + (nb > 1 ? 's are' : ' is') + ' split into batches (marked on the step). ' : 'buy one step\'s BUY line at a time, vendor its crafts before the next. ';
         const big = bg && bg.c > 0.5 ? 'Biggest BUY line: ' + coin(bg.c) + ' (skill ' + bg.from + ' → ' + bg.to + ')' + (!nb && bg.c > r.peak + 0.5 ? ', partly paid by earlier vendor sales' : '') + '. ' : '';
-        return '<div class="tile"><span class="k">Most gold you need at once</span><span class="v">' + coin(r.peak) + '</span><span class="d">' + why + big + 'All at once: ' + coin(r.all) + '</span></div>'; })() +
+        return '<div class="tile"><span class="k">Gold to bring</span><span class="v">' + coin(r.peak) + '</span><span class="d">' + (ns || nb ? why : 'Buy one step at a time, vendor its crafts. ') + 'All at once: ' + coin(r.all) + '</span></div>'; })() +
       '<div class="tile"><span class="k">Money back</span><span class="v">' + coin(t.back) + '</span><span class="d">' + (canDE(S.prof) ? "vendor sales and disenchant value" : "vendor sales") + '</span></div>' +
       '<div class="tile"><span class="k">Crafts</span><span class="v num">' + fmtN(t.crafts) + '</span><span class="d">' + new Set(pl.segs.filter(s => !s.none).map(s => s.x.r.id)).size + ' recipes, ' + (pl.to - pl.from) + ' skill points</span></div>';
     if (t.missing.length) h += '<div class="tile" style="border-color:var(--bad)"><span class="k" style="color:var(--bad)">No recipe found</span><span class="v num">' + t.missing.map(s => s.from + "–" + s.to).join(", ") + '</span><span class="d">turn on patterns, or these need a drop or reputation pattern</span></div>';
@@ -1998,17 +2082,160 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     $("tiles").innerHTML = h;
   }
 
+  // ---------- cost trend: today's route at past days' usual prices ----------
+  let HIST = null;
+  let histAsked = false;
+  function loadHist() { if (HIST || histAsked || !window.wsHist || !window.wsHouse) return; histAsked = true;
+    wsHist(wsHouse.get()).then(h => { if (h && h.items) { HIST = h; render(); } }).catch(() => {}); }
+  loadHist(); document.addEventListener("DOMContentLoaded", loadHist); window.addEventListener("load", loadHist);
+  // material cost of {id: amount} on each day (first..today; today = current prices), or null with under 2 past days
+  let dayCache = null;
+  function histFirst() {
+    // the very first day of our history was partial (25 Nov): skip it while it is still in the window
+    if (!HIST.first) { const today = HIST.today; let f = today, f0 = today; for (const id in HIST.items) HIST.items[id].forEach(d => { if (d[2] && d[0] < today) { f0 = Math.min(f0, d[0]); if (d[0] >= today - 13) f = Math.min(f, d[0]); } }); HIST.first = f === f0 ? f + 1 : f; }
+    return HIST.first;
+  }
+  // [[day, usual price]] before today, oldest first
+  function dayList(id) {
+    if (!HIST) return [];
+    if (!dayCache || dayCache.h !== HIST) dayCache = { h: HIST, m: {} };
+    if (dayCache.m[id]) return dayCache.m[id];
+    const today = HIST.today, first = histFirst();
+    const ours = (HIST.items[id] || []).filter(d => d[2] && d[0] < today && d[0] >= first).map(d => [d[0], d[2]]);
+    const A = (S.ahist || {})[id], all = (HIST.items[id] || []).filter(d => d[2] && d[0] < today);
+    let out = ours;
+    if (A) {
+      // scale their scan prices to our usual price on the days both have (any of our days, even the partial first)
+      const r = all.filter(d => A[d[0]] > 0).map(d => d[2] / A[d[0]]).sort((a, b) => a - b);
+      const k = r.length ? r[Math.floor(r.length / 2)] : 0, start = ours.length ? ours[0][0] : today;
+      if (k > 0.5 && k < 2) out = Object.keys(A).map(Number).filter(d => d < start && d < today && d >= today - 60).sort((a, b) => a - b).map(d => [d, Math.round(A[d] * k), 1]).concat(ours);
+    }
+    return (dayCache.m[id] = out);
+  }
+  function matPts(amts) {
+    loadHist(); if (!HIST) return null;
+    const today = HIST.today, ids = Object.keys(amts).filter(id => amts[id] > 0);
+    // start at the oldest day that half the cost has a price for (at most 14 days back)
+    let all = 0; const firsts = [];
+    ids.forEach(id => { const u = price(id); if (!u || u.src !== "ah") return; const c = u.c * amts[id], L = dayList(id); all += c; if (L.length) firsts.push([L[0][0], c]); });
+    firsts.sort((a, b) => a[0] - b[0]); let acc = 0, start = today;
+    for (const [d, c] of firsts) { acc += c; if (acc >= all * 0.5) { start = d; break; } }
+    start = Math.max(start, today - 14);
+    if (today - start < 2) return null;
+    const pts = [];
+    for (let D = start; D <= today; D++) {
+      let c = 0;
+      ids.forEach(id => {
+        const u = price(id); if (!u) return;
+        let p = u.c;
+        if (u.src === "ah" && D < today) { const L = dayList(id); if (L.length) { let b = null; for (const x of L) { if (x[0] <= D) b = x; else break; } p = (b || L[0])[1]; } }
+        c += p * amts[id];
+      });
+      pts.push(c);
+    }
+    return pts;
+  }
+  const stepAmts = sg => { const a = {}; (stepBuy.get(sg) || []).forEach(x => { if (!x.part) a[x.id] = (a[x.id] || 0) + (x.q || 0); }); return a; };
+  // a step's cost on each day: materials move with their prices, money back stays the vendor value (never more than the materials)
+  function stepPts(sg) {
+    const c = stepCost.get(sg), mp = c && matPts(stepAmts(sg)); if (!mp) return null;
+    const now = mp[mp.length - 1], cred = c.back > 0.5 ? sg.x.cred * sg.crafts : 0;
+    return mp.map(v => { const mat = now > 0 ? c.mat * v / now : c.mat; return mat - Math.min(cred, mat) + c.u; });
+  }
+  // {pts, ch: % now vs the oldest day of the last 7, days, d: change in copper}
+  function trendOf(pts) {
+    if (!pts || pts.length < 3) return null;
+    const i = Math.max(0, pts.length - 8), ref = pts[i], now = pts[pts.length - 1];
+    return { pts, ch: ref > 0.5 ? (now - ref) / ref * 100 : 0, days: pts.length - 1 - i, d: now - ref };
+  }
+  // "▼ 12% this week" + line; you are buying, so cheaper is green
+  function trendHtml(tr, w) {
+    if (!tr) return "";
+    const r = Math.round(tr.ch), k = r >= 1 ? "up" : r <= -1 ? "dn" : "flat", n = tr.pts.length, W = w || 70, H = 18;
+    const lo = Math.min(...tr.pts), hi = Math.max(...tr.pts), X = i => (i * W / (n - 1)).toFixed(1), Y = v => (hi === lo ? H / 2 : 2 + (hi - v) / (hi - lo) * (H - 4)).toFixed(1);
+    const svg = '<svg width="' + W + '" height="' + H + '" aria-hidden="true"><path d="' + tr.pts.map((v, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(v)).join('') + '"/><circle cx="' + X(n - 1) + '" cy="' + Y(tr.pts[n - 1]) + '" r="2.2"/></svg>';
+    const when = tr.days >= 7 ? "this week" : "in " + tr.days + " days";
+    return '<span class="ctr ' + k + '" title="This route at each day\'s usual auction house price, after money back' + (S.ahist && Object.keys(S.ahist).length ? ' (older days from your own scans)' : '') + '. ' + (k === "up" ? "Getting dearer" : k === "dn" ? "Getting cheaper" : "About the same") + '.">' + (k === "up" ? "▲ " + r + "% pricier" : k === "dn" ? "▼ " + Math.abs(r) + "% cheaper" : "● same price") + ' <small>' + when.replace("in ", "than ").replace("this week", "than a week ago").replace(/days$/, "days ago") + '</small>' + svg + '</span>';
+  }
+  // ---------- next week: four signs, combined (Jun, 28 Nov: "compare what each does well and get the best version") ----------
+  // prices   our hourly auction house data: usual price now vs up to 7 days ago. What really happened; keeps going for a while.
+  // balance  TSM's real sales per day (demand) against how much is listed (supply, our data). Needs 3+ days of TSM.
+  // tsm      TSM's ~2-week value against its ~2-month value: a longer view while our own history is short.
+  // players  where players are levelling (Mat timing): the only sign that looks ahead, but it sees supply only.
+  // Each gives -1 (cheaper) .. +1 (dearer); weights 0.35 / 0.30 / 0.15 / 0.20 over the signs that exist.
+  const SIGNW = { prices: 0.35, balance: 0.30, tsm: 0.15, players: 0.20 };
+  const clamp1 = v => Math.max(-1, Math.min(1, v));
+  function matSigns(id) {
+    const s = {}, why = {}, u = price(id);
+    if (!u || u.src !== "ah") return null;
+    if (HIST && HIST.items[id]) {
+      const today = HIST.today, D = HIST.items[id].filter(d => d[0] >= (HIST.first || 0));
+      const past = dayList(id).filter(d => d[0] >= today - 7);
+      if (past.length >= 2) { const ref = past[0], ch = (u.c - ref[1]) / ref[1]; s.prices = clamp1(ch / 0.15); why.prices = "price " + (ch >= 0 ? "+" : "") + Math.round(ch * 100) + "% in " + (today - ref[0]) + " days"; }
+      const T = D.filter(d => d[6] > 0).slice(-8), Ls = D.filter(d => d[0] < today && d[3] > 0).slice(-7);
+      if (T.length >= 3 && Ls.length >= 2) {
+        const dD = Math.log(T[T.length - 1][6] / T[0][6]), dS = Math.log(Ls[Ls.length - 1][3] / Ls[0][3]);
+        s.balance = clamp1((dD - dS) / 0.3); why.balance = "sales " + (dD >= 0 ? "+" : "") + Math.round((Math.exp(dD) - 1) * 100) + "%, listed " + (dS >= 0 ? "+" : "") + Math.round((Math.exp(dS) - 1) * 100) + "%";
+      }
+      const t = D.filter(d => d[0] === today && d[7] > 0 && d[8] > 0)[0];
+      if (t) { const r = (t[7] - t[8]) / t[8]; s.tsm = clamp1(r / 0.15); why.tsm = "TSM 2-week price " + (r >= 0 ? "+" : "") + Math.round(r * 100) + "% vs 2-month"; }
+    }
+    const m = typeof MKT !== "undefined" && MKT.mat ? MKT.mat(id) : null;
+    if (m && m.k !== "steady") { s.players = { buy: 0.7, low: 0.3, wait: -0.7, dear: 0 }[m.k]; why.players = { buy: "players leaving its levels", low: "most players farm it now", wait: "players moving into its levels", dear: "few players farm it yet" }[m.k]; }
+    return { s, why };
+  }
+  function outlook(pl, prof) {
+    const need = shopping(pl, prof), agg = {}, wsum = {}, mats = [];
+    let all = 0;
+    for (const id in need) {
+      const u = price(id); if (!u || u.src !== "ah") continue;
+      const c = u.c * need[id].q, g = matSigns(id); if (!g || !(c > 0)) continue;
+      all += c; mats.push({ id, c, g });
+      for (const k in g.s) { agg[k] = (agg[k] || 0) + g.s[k] * c; wsum[k] = (wsum[k] || 0) + c; }
+    }
+    const keys = Object.keys(agg).filter(k => wsum[k] >= all * 0.5);   // a sign counts when it covers half the cost
+    if (!all || keys.length < 2) return { k: "none" };
+    let sc = 0, w = 0; keys.forEach(k => { agg[k] /= wsum[k]; sc += agg[k] * SIGNW[k]; w += SIGNW[k]; }); sc /= w;
+    const k = sc > 0.2 ? "up" : sc < -0.2 ? "dn" : "flat", sgn = k === "up" ? 1 : k === "dn" ? -1 : 0;
+    const agree = sgn ? keys.filter(x => Math.sign(agg[x]) === sgn && Math.abs(agg[x]) > 0.1).length : keys.filter(x => Math.abs(agg[x]) <= 0.25).length;
+    mats.sort((a, b) => b.c - a.c);
+    const top = mats[0], NM = { prices: "Prices", balance: "Sales vs listed", tsm: "TSM", players: "Players" };
+    const lines = keys.map(x => NM[x] + ": " + (agg[x] > 0.1 ? "pricier" : agg[x] < -0.1 ? "cheaper" : "flat"));
+    const tw = top ? itemName(top.id) + " (" + Math.round(top.c / all * 100) + "% of the cost): " + Object.values(top.g.why).join(", ") : "";
+    const mixed = !sgn && keys.some(x => agg[x] > 0.25) && keys.some(x => agg[x] < -0.25);
+    const weak = sgn && agree * 2 <= keys.length;
+    return { k: weak ? "flat" : k, agree, mixed: mixed || weak, n: keys.length, title: lines.join(" · ") + (tw ? ". " + tw + "." : "") };
+  }
+  // small arrow on a route block when that step's cost moved 5% and 1s or more
+  const stepArrow = sg => { const tr = trendOf(stepPts(sg)); if (!tr || Math.abs(tr.ch) < 5 || Math.abs(tr.d) < 100) return ""; const up = tr.ch > 0;
+    return '<span class="ca ' + (up ? 'up' : 'dn') + '" title="' + (up ? 'Dearer' : 'Cheaper') + ' than ' + tr.days + ' days ago: ' + (up ? '+' : '') + Math.round(tr.ch) + '%">' + (up ? '▲' : '▼') + '</span>'; };
+  let stepCost = new Map();
+  function stepCosts(v) {
+    const out = new Map(), uc = {}, seen = new Set();
+    (planFor(S.prof).unlocks || []).forEach(u => { uc[u.rod ? "t" + u.rod : "p" + u.rec.id] = u; });
+    v.segs.concat(v.rest || []).forEach(sg => {
+      if (sg.none) return;
+      const r = sg.x.r, unl = [];
+      ["p" + r.id].concat((r.tools || []).map(tl => "t" + tl)).forEach(k => { if (uc[k] && !seen.has(k)) { seen.add(k); unl.push(uc[k]); } });
+      const u = unl.reduce((a, x) => a + x.cost, 0);
+      out.set(sg, { mat: sg.matOut, back: sg.back, unl, u, net: sg.matOut - sg.back + u });
+    });
+    return out;
+  }
+  // "free" in green, else the gold
+  const costTxt = c => c.net < 0.5 ? '<span class="free">free</span>' : coin(c.net);
   const ZC = ["#d9b35b", "#8fb3d9", "#c79bd9", "#7fc9a0", "#d99a7f", "#b0b8c4"];
   function renderRibbon(v) {
     const pl = { from: v.from, to: v.goal, segs: v.segs.concat(v.rest) };
     const from = pl.from, to = pl.to, span = to - from;
     const pct = s => ((s - from) / span * 100);
+    stepCost = stepCosts(v);
     let h = "";
     pl.segs.forEach((sg, i) => {
       const w = pct(sg.to) - pct(sg.from);
       const bg = sg.none ? "var(--bad)" : ZC[i % ZC.length];
-      const label = sg.none ? "No recipe" : sg.x.r.n;
-      h += '<div class="seg" tabindex="0" role="link" data-i="' + i + '" title="' + esc(sg.from + "–" + sg.to + ": " + label) + '" aria-label="' + esc("Skill " + sg.from + " to " + sg.to + ": " + label) + '" style="left:' + pct(sg.from) + '%;width:' + w + '%;background:' + bg + '33;box-shadow:inset 0 -4px 0 ' + bg + '">' + (w > 3.2 && !sg.none ? (ICONS[sg.x.r.ic] ? '<img alt="" src="' + ICONS[sg.x.r.ic] + '">' : "") : "") + '</div>';
+      const sc = stepCost.get(sg), label = sg.none ? "No recipe" : sg.x.r.n + (sc ? ": costs " + (sc.net < 0.5 ? "nothing" : coinTxt(sc.net)) : "");
+      h += '<div class="seg" tabindex="0" role="link" data-i="' + i + '" title="' + esc(sg.from + "–" + sg.to + ": " + label) + '" aria-label="' + esc("Skill " + sg.from + " to " + sg.to + ": " + label) + '" style="left:' + pct(sg.from) + '%;width:' + w + '%;background:' + bg + '33;box-shadow:inset 0 -4px 0 ' + bg + '">' + (w > 3.2 && !sg.none ? (ICONS[sg.x.r.ic] ? '<img alt="" src="' + ICONS[sg.x.r.ic] + '">' : "") : "") + (w > 5.5 && sc ? '<span class="sc' + (sc.net < 0.5 ? ' free' : '') + '">' + (sc.net < 0.5 ? 'free' : coin(sc.net)) + stepArrow(sg) + '</span>' : '') + '</div>';
     });
     RANKS.forEach(r => { if (r.at >= from && r.at < to) h += '<div class="rank" style="left:' + pct(r.at) + '%"><b>' + r.name + '</b></div>'; });
     if (v.budget && v.to < v.goal) h += '<div class="overbudget" style="left:' + pct(v.to) + '%"><b>Budget ends</b></div>';
@@ -2153,25 +2380,27 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
       if (sg.none) return;
       const need = {}, add = (id, q) => { id = String(id); need[id] = (need[id] || 0) + q; }, k = sg.crafts > 0 ? sg.safe / sg.crafts : 1;
       const mine = {}, early = {};
-      sg.x.r.r.forEach(([id, n]) => breakDown(m, id, n * sg.crafts, { own, pool: made, have: (i, q) => { mine[i] = (mine[i] || 0) + q; }, made: (i, q) => { early[i] = (early[i] || 0) + q; }, raw: add }));
+      // everything for the "buy for N" crafts (sg.safe), so Materials, You have and Buy add up
+      sg.x.r.r.forEach(([id, n]) => breakDown(m, id, n * sg.safe, { own, pool: made, have: (i, q) => { mine[i] = (mine[i] || 0) + q; }, made: (i, q) => { early[i] = (early[i] || 0) + q; }, raw: add }));
       out.set(sg, Object.entries(need).map(([id, q]) => {
-        const want = Math.ceil(q * k - 1e-6), have = Math.max(0, Math.min(own[id] || 0, want)); own[id] = (own[id] || 0) - have;
-        const u = price(id); return { id, want, have, buy: want - have, u, c: u ? u.c * (want - have) : 0, q, v: sg.crafts > 0 ? (q / sg.crafts) * (q / sg.crafts) * (sg.var || 0) : 0 };
+        const want = Math.ceil(q - 1e-6), have = Math.max(0, Math.min(own[id] || 0, want)); own[id] = (own[id] || 0) - have;
+        const qe = q / k;   // expected amount (the "By skill range" blocks add their own spare)
+        const u = price(id); return { id, want, have, buy: want - have, u, c: u ? u.c * (want - have) : 0, q: qe, v: sg.crafts > 0 ? (qe / sg.crafts) * (qe / sg.crafts) * (sg.var || 0) : 0 };
       }).sort((a, b) => b.c - a.c)
         // bolts (and other made parts) from your bags or bank: nothing to buy, but the step says so
-        .concat(Object.entries(mine).map(([id, q]) => { const n = Math.ceil(q - 0.05); return { id, want: n, have: n, buy: 0, u: price(id), c: 0, part: true }; }).filter(x => x.have > 0))
-        .concat(Object.entries(early).map(([id, q]) => { const n = Math.ceil(q - 0.05); return { id, want: n, have: 0, buy: 0, u: price(id), c: 0, part: true, early: n }; }).filter(x => x.early > 0)));
+        .concat(Object.entries(mine).map(([id, q]) => { const n = Math.round(q); return { id, want: n, have: n, buy: 0, u: price(id), c: 0, part: true }; }).filter(x => x.have > 0))
+        .concat(Object.entries(early).map(([id, q]) => { const n = Math.round(q); return { id, want: n, have: 0, buy: 0, u: price(id), c: 0, part: true, early: n }; }).filter(x => x.early > 0)));
     });
     return out;
   }
-  function buyRow(sg, r) {
+  function buyRow(sg, r, m) {
     const rows = stepBuy.get(sg); if (!rows) return "";
     const us = cashNow && cashNow.unl.get(sg) || [];
     const key = S.prof + ":" + sg.from + ":" + r.id, done = !!(S.bought || {})[key], toBuy = rows.filter(x => x.buy > 0), tot = toBuy.reduce((a, x) => a + x.c, 0) + us.reduce((a, u) => a + u.cost, 0);
     const covered = rows.filter(x => x.have > 0);
     const chips = toBuy.map(x => '<span class="mat">' + icon(itemIcon(x.id), "sm") + '<span class="num">' + fmtN(x.buy) + '×</span> ' + esc(itemName(x.id)) +
-      (x.u && x.u.src === "vendor" ? ' <span class="srcb vendor">' + GI('vendor') + 'Vendor</span>' : ' ' + MKT.pill(x.id)) + (x.have > 0 ? ' <span class="have">+' + fmtN(x.have) + ' in bags</span>' : '') + '</span>').join("");
-    const pats = us.map(u => '<span class="mat" title="' + (u.rod ? 'Make this rod once before the step: ' + coinTxt(u.cost) + ' in materials' : 'Buy this ' + PROFS[S.prof].pat + ' once' + (patFromAH(u.rec) ? ' on the auction house' : '') + ': ' + coinTxt(u.cost)) + '">' + (u.rod ? esc(u.rod) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase())) + ' <span class="srcb ' + (!u.rod && patFromAH(u.rec) ? 'ah">AH ' : 'vendor">') + coinTxt(u.cost) + '</span></span>').join("");
+      (x.u && x.u.src === "vendor" ? ' <span class="srcb vendor">' + GI('vendor') + 'Vendor</span>' : ' ' + MKT.pill(x.id)) + (m ? limitTip(m, x.id) : '') + (x.have > 0 ? ' <span class="have">+' + fmtN(x.have) + ' in bags</span>' : '') + '</span>').join("");
+    const pats = us.map(u => '<span class="mat" title="' + (u.rod ? 'Make this rod once before the step: ' + coinTxt(u.cost) + ' in materials' : 'Buy this ' + PROFS[S.prof].pat + ' once' + (patFromAH(u.rec) ? ' on the auction house' : '') + ': ' + coinTxt(u.cost)) + '">' + (u.rod ? esc(u.rod) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase())) + ' <span class="srcb ' + (!u.rod && patFromAH(u.rec) ? 'ah">AH ' : 'vendor">') + coinTxt(u.cost) + '</span>' + (!u.rod && u.rec && !S.known.includes(u.rec.id) ? '<span class="skipb" data-skip="' + u.rec.id + '"></span>' : '') + '</span>').join("");
     return '<div class="buyrow' + (done ? ' done' : '') + '"><span class="lbl">Buy</span>' + pats +
       (toBuy.length ? chips : us.length ? '' : '<span class="none">Nothing to buy</span>') +
       (rows.some(x => x.early) ? '<span class="have">Made earlier: ' + rows.filter(x => x.early).map(x => fmtN(x.early) + '× ' + esc(itemName(x.id))).join(', ') + '</span>' : '') +
@@ -2180,6 +2409,7 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
   }
   function cashView(v) {
     stepBuy = stepBuys(v.segs.concat(v.rest), v.m);
+    stepCost = stepCosts(v);
     const G = +S.budget > 0 ? +S.budget * 10000 : 0;
     cashNow = cashWalk(v.segs, v.m, planFor(S.prof).unlocks, stepBuy, G, deLeftFor(S.prof));
     batchAt = cashNow.batches; shortAt = cashNow.short;
@@ -2233,12 +2463,17 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
       }
       const x = sg.x, r = x.r;
       const cnt = r.cnt || 1;
+      const sb = stepBuy.get(sg) || [], partHave = id => sb.filter(x => x.part && x.id === String(id)).reduce((a, x) => a + (x.have || 0) + (x.early || 0), 0);
       let mats = r.r.map(([id, n]) => {
         const u = m.unit(id);
-        const q = n * sg.crafts;
-        let via = "";
-        if (u && u.src === "craft") { const pr = DATA.profs[S.prof].recipes.find(z => z.id === u.via); via = ' <span class="muted">(' + pr.r.map(([i2, n2]) => fmtN(q * n2 / (pr.cnt || 1)) + " " + esc(itemName(i2))).join(", ") + ')</span>'; }
-        return '<span class="mat">' + icon(itemIcon(id), "sm") + '<span class="num">' + fmtN(q) + '×</span> ' + esc(itemName(id)) + via + (u ? ' <span class="muted">@ ' + coin(u.c) + '</span>' : "") + '</span>';
+        const q = n * sg.safe, got = Math.min(q, partHave(id)), mk = Math.max(0, q - got);
+        let via = "", each = u ? u.c : null;
+        if (u && u.src === "craft") { const pr = DATA.profs[S.prof].recipes.find(z => z.id === u.via), one = pr.r.length === 1 && m.unit(pr.r[0][0]);
+          if (one) each = one.c;   // the price is for what you buy: the silk, not the bolt
+          via = mk < 0.5 ? '' : pr.r.map(([i2, n2]) => '<span class="sub">' + icon(itemIcon(i2), "sm") + '<span class="num">' + fmtN(Math.ceil(mk * n2 / (pr.cnt || 1) - 1e-6)) + '×</span> ' + esc(itemName(i2)) + (one ? ' ' + coin(one.c) + ' each' : '') + '</span>').join("");
+          if (got >= 0.5) via = ' <span class="muted">= </span><span class="have">' + fmtN(got) + ' you have</span>' + (via ? ' <span class="muted">+ ' + fmtN(mk) + ' from</span>' + via : '');
+          else if (via) via = ' <span class="muted">from</span>' + via; }
+        return '<span class="mat">' + icon(itemIcon(id), "sm") + '<span class="num">' + fmtN(q) + '×</span> ' + esc(itemName(id)) + (via ? via : each !== null ? ' <span class="muted">' + coin(each) + ' each</span>' : '') + '</span>';
       }).join("");
       const notes = [];
       notes.push(learnText(r, pl));
@@ -2265,15 +2500,19 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
       if (fate && cnt > 1) fate += '<span class="muted">makes ' + cnt + ' per craft</span>';
       const p0 = Math.round(sg.pStart * 100), p1 = Math.round(sg.pEnd * 100);
       h += '<article class="step" id="step-' + (i + off) + '">' +
-        '<div class="shead">' + icon(r.ic) + '<div class="t"><span class="rng">Skill ' + sg.from + ' → ' + sg.to + '</span><span class="nm q-' + (r.q || "common") + '">' + esc(r.n) + (sg.free ? ' <span class="pill good">free points</span>' : "") + (r.src === "recipe" && r.buy && !S.known.includes(r.id) ? '<span class="skipb" data-skip="' + r.id + '"></span>' : "") + (batchAt[sg.from] ? ' <span class="pill warn" title="The BUY line below costs more than the gold you have at this point. Buy materials for about ' + batchAt[sg.from].crafts + ' crafts (' + coinTxt(batchAt[sg.from].each) + '), craft them, sell them to a vendor, then buy the next batch">buy in ' + batchAt[sg.from].n + ' batches of ' + coinTxt(batchAt[sg.from].each) + (cashNow.unl.get(sg) ? ', ' + (cashNow.unl.get(sg)[0].rod ? 'rod' : PROFS[S.prof].pat) + ' first' : '') + '</span>' : '') + (shortAt[sg.from] ? ' <span class="pill bad" title="Your gold runs out on this step\'s BUY line, and its crafts don\'t sell to a vendor, so batches can\'t help. Buy only the expected ' + Math.ceil(sg.crafts) + ' crafts, or bring more gold">' + coinTxt(shortAt[sg.from]) + ' short</span>' : '') + '</span>' + (fate ? '<span class="fateline">Then: ' + fate + '</span>' : '') + '</div>' +
-        '<div class="right"><span class="crafts">' + Math.ceil(sg.crafts) + '× </span><span class="hint">buy for ' + sg.safe + '</span></div></div>' +
+        '<div class="shead">' + icon(r.ic) + '<div class="t"><span class="rng">Skill ' + sg.from + ' → ' + sg.to + '</span><span class="nm q-' + (r.q || "common") + '">' + esc(r.n) + (sg.free ? ' <span class="pill good">free points</span>' : "") + (batchAt[sg.from] ? ' <span class="pill warn" title="The BUY line below costs more than the gold you have at this point. Buy materials for about ' + batchAt[sg.from].crafts + ' crafts (' + coinTxt(batchAt[sg.from].each) + '), craft them, sell them to a vendor, then buy the next batch">buy in ' + batchAt[sg.from].n + ' batches of ' + coinTxt(batchAt[sg.from].each) + (cashNow.unl.get(sg) ? ', ' + (cashNow.unl.get(sg)[0].rod ? 'rod' : PROFS[S.prof].pat) + ' first' : '') + '</span>' : '') + (shortAt[sg.from] ? ' <span class="pill bad" title="Your gold runs out on this step\'s BUY line, and its crafts don\'t sell to a vendor, so batches can\'t help. Buy only the expected ' + Math.ceil(sg.crafts) + ' crafts, or bring more gold">' + coinTxt(shortAt[sg.from]) + ' short</span>' : '') + '</span>' + (fate ? '<span class="fateline">Then: ' + fate + '</span>' : '') + '</div>' +
+        '<div class="right"><span class="crafts">' + Math.ceil(sg.crafts) + '× </span><span class="hint" title="About ' + Math.ceil(sg.crafts) + ' crafts on average. Buy for ' + sg.safe + ' so bad luck does not leave you short (9 times out of 10).">buy for ' + sg.safe + ' to be safe</span></div></div>' +
         '<div class="facts"><span>Skill-up chance <b>' + p0 + '%</b>' + (p1 !== p0 ? ' → <b>' + p1 + '%</b>' : "") + '</span>' +
-        (sg.free ? '<span>' + (S.prof === "tailoring" ? "Cloth" : "Materials") + ': <b>' + coin(sg.x.cost * sg.crafts) + '</b> (you keep them for later steps)</span>' : '<span>Cost <b>' + coin(sg.matOut) + '</b></span>') +
-        (sg.back > 0.5 ? '<span>Money back <b>' + coin(sg.back) + '</b></span>' : "") +
+        (() => { const c = stepCost.get(sg); if (!c) return '';
+          const parts = [coin(c.mat) + ' materials'].concat(c.back > 0.5 ? ['− ' + coin(c.back) + ' back'] : [], c.unl.map(u => '+ ' + coin(u.cost) + ' ' + (u.rod ? 'rod' : PROFS[S.prof].pat)));
+          return '<span class="scost" title="Average for about ' + Math.ceil(sg.crafts) + ' crafts. Buy is for ' + sg.safe + ', to be safe.">Step cost <b>' + costTxt(c) + '</b>' + (() => { const tr = trendOf(stepPts(sg)); return tr && Math.abs(tr.ch) >= 5 && Math.abs(tr.d) >= 100 ? ' <span class="ca ' + (tr.ch > 0 ? 'up' : 'dn') + '" style="font-size:12px;font-weight:700" title="' + (tr.ch > 0 ? 'Pricier' : 'Cheaper') + ' than ' + tr.days + ' days ago">' + (tr.ch > 0 ? '▲ ' : '▼ ') + Math.abs(Math.round(tr.ch)) + '%</span>' : ''; })() + (parts.length > 1 || c.mat > 0.5 ? ' <span class="muted">= ' + parts.join(' ') + '</span>' : '') + '</span>' +
+            (() => { const pts = sg.to - sg.from, each = sg.crafts > 0 ? (c.mat - c.back) / sg.crafts : 0, pp = pts > 0 ? c.net / pts : 0, ct = v => v < 0.5 ? '<span class="free">free</span>' : coin(v);
+              return '<span class="per" title="One craft: materials minus what you get back. One point: the whole step cost (pattern included) divided by its ' + pts + ' skill point' + (pts === 1 ? '' : 's') + '.">Per craft <b>' + ct(each) + '</b> · Per skill point <b>' + ct(pp) + '</b>' + (pts > 0 && sg.crafts / pts >= 1.05 ? ' <span class="muted">(' + (sg.crafts / pts).toFixed(1).replace(/\.0$/, '') + ' crafts: not every craft gives a point)</span>' : '') + '</span>'; })() +
+            (sg.free ? '<span class="muted">' + (S.prof === "tailoring" ? "Cloth" : "Materials") + ' ' + coin(sg.x.cost * sg.crafts) + ' counts in the steps that use them</span>' : ''); })() +
         '</div>' +
         dbar(r, sg.from, sg.to) +
-        buyRow(sg, r) +
-        '<div class="uses"><span>Materials:</span>' + mats + '</div>' +
+        buyRow(sg, r, m) +
+        '<div class="uses"><span>Materials for ' + sg.safe + ':</span>' + mats + '</div>' +
         '<div class="stepnote">' + notes.map(n => "<span>" + n + "</span>").join("") + deHtml + '</div>' +
         (r.src === "recipe" ? '<div class="acts">' + (S.known.includes(r.id) ? "" : '<button class="btn tiny" data-known="' + r.id + '" type="button">I already know this</button>') + '<button class="btn tiny" data-ban="' + r.id + '" type="button">Can\'t get this ' + PROFS[S.prof].pat + '</button></div>' : "") +
         '</article>';
@@ -2303,10 +2542,14 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     const rows = Object.entries(need).map(([id, n]) => { const u = price(id), hv = S.useHave ? (+S.have[id] || 0) : 0, base = Math.ceil(n.q - 0.05), spare = n.q > 0.05 ? Math.max(0, Math.ceil(n.q + 1.2816 * Math.sqrt(n.v || 0) - 0.05) - base) : 0, buy = Math.max(0, base + spare - hv);
       return { id, n, u, spare, b: { buy, c: u ? u.c * buy : 0 } }; }).sort((a, b) => b.b.c - a.b.c || (b.u ? b.u.c * b.n.q : 0) - (a.u ? a.u.c * a.n.q : 0));
     // right under the cloth, same columns: "↳ Bolt of Silk Cloth | 114 | [130] | ✓ enough" (or "make 16")
-    const boltRow = id => { const b = bolts[id], from = bolts[id].from.map(([c]) => itemName(c)).join(', ');
+    // the cloth row's spare, turned into bolts: "324 / +72 spare" over "make 81 / +18 spare"
+    const spareB = id => { const b = bolts[id], [c, k] = b.from.find(([c]) => !bolts[c]) || b.from[0], r = rows.find(x => x.id === c);
+      if (!r || !r.spare || !r.b.buy || r.b.buy < r.spare || !(b.make > 0) || !(r.n.q > 0)) return 0;
+      return Math.floor(r.spare * Math.min(1, b.make * k / r.n.q) / k + 1e-6); };
+    const boltRow = id => { const b = bolts[id], from = bolts[id].from.map(([c]) => itemName(c)).join(', '), sp = spareB(id);
       return '<tr class="partrow"><td><span class="pname"><span class="ptree" aria-hidden="true">↳</span>' + icon(itemIcon(id), "sm") + esc(itemName(id)) + '</span></td><td class="r num">' + fmtN(b.total) + '</td>' +
         '<td class="r"><input class="price-in have-in' + (S.have[id] > 0 ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (S.have[id] > 0 ? S.have[id] : "") + '" placeholder="0" aria-label="How many ' + esc(itemName(id)) + ' you have"' + (S.useHave ? "" : " disabled") + '></td>' +
-        '<td class="r num">' + (b.make >= 0.5 ? '<span title="Make them from ' + esc(from) + ' (counted in the row above)" class="pmk">make ' + fmtN(b.make) + '</span>' : '<span class="pok">✓ enough</span>') + '</td><td colspan="4"></td></tr>'; };
+        '<td class="r num">' + (b.make >= 0.5 ? '<span title="Make them from ' + esc(from) + ' (counted in the row above)" class="pmk">make ' + fmtN(b.make + sp) + '</span>' + (sp > 0 ? '<div class="muted spare" title="Make these only if you run short">+' + fmtN(sp) + ' spare</div>' : '') : '<span class="pok">✓ enough</span>') + '</td><td colspan="4"></td></tr>'; };
     let tot = 0, ownTot = 0;
     let h = '<thead><tr><th>Material</th><th class="r" title="Expected amount the route uses">Need</th><th class="r">I have</th><th class="r" title="Need plus a small spare for bad luck, minus what you have">Buy</th><th>Price from</th><th class="r">Each (copper)</th><th class="r">Cost</th><th title="Buy now or wait, from how many players are at the levels where it drops. Hover or tap a tag for why.">Timing</th></tr></thead><tbody>';
     rows.forEach(({ id, n, u, b, spare }) => {
@@ -2317,7 +2560,7 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
       const allTxt = !all ? "" : all.got < buy ? '<div class="muted allnow" title="Listed on the auction house right now">only ' + fmtN(all.got) + ' listed</div>'
         : all.cost > c * 1.05 ? '<div class="muted allnow" title="Buying all ' + fmtN(buy) + ' right now, cheapest listings first. The cheap ones run out.">all now: ' + coin(all.cost) + '</div>' : "";
       (boltsOf[id] || []).forEach(bid => { const bu = price(bid); if (bu) ownTot += bu.c * bolts[bid].have; });
-      h += '<tr' + (buy === 0 ? ' class="covered"' : '') + '><td><span style="display:inline-flex;gap:8px;align-items:center">' + icon(itemIcon(id), "sm") + esc(itemName(id)) + '</span></td><td class="r num">' + fmtN(n.q) + '</td>' +
+      h += '<tr' + (buy === 0 ? ' class="covered"' : '') + '><td><span style="display:inline-flex;gap:8px;align-items:center">' + icon(itemIcon(id), "sm") + esc(itemName(id)) + '</span>' + (buy > 0 ? limitTip(pl.m, id) : '') + '</td><td class="r num">' + fmtN(n.q) + '</td>' +
         '<td class="r"><input class="price-in have-in' + (S.have[id] > 0 ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (S.have[id] > 0 ? S.have[id] : "") + '" placeholder="0" aria-label="How many ' + esc(itemName(id)) + ' you have"' + (S.useHave ? "" : " disabled") + '></td><td class="r num">' + (buy ? fmtN(buy) + (spare > 0 && buy >= spare ? '<div class="muted spare" title="Extra for bad luck: with it, the whole list is enough 9 times out of 10">+' + fmtN(spare) + ' spare</div>' : '') : '<span class="muted">none</span>') + '</td>' +
         '<td>' + (u ? '<span class="srcb ' + u.src + '">' + ({ ah: GI('ah') + "AH", vendor: GI('vendor') + "Vendor", est: "est", you: "You", craft: "Craft" }[u.src]) + '</span>' : "") + '</td>' +
         '<td class="r"><input class="price-in' + (S.over[id] !== undefined ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (u ? Math.round(u.c) : "") + '" aria-label="Price of ' + esc(itemName(id)) + ' in copper"></td><td class="r">' + coin(c) + allTxt + '</td><td>' + (u && u.src === 'vendor' ? '' : MKT.pill(id)) + '</td></tr>' + (boltsOf[id] || []).map(boltRow).join('');
@@ -2722,14 +2965,29 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     if (ts >= 0) { const mm = asciiSlice(buf, ts, ts + 60).match(/= (\d+)/); if (mm) scan = parseInt(mm[1], 10); }
     // keep only items this page uses, so the browser can remember them
     const keep = {}; Object.keys(DATA.items).concat(PATIDS).forEach(id => { if (prices[id]) keep[id] = prices[id]; });
-    return { prices: keep, vendor, scan, items: bestN, pats: 1 };
+    // daily prices (Auctionator: low/high of the day's scans; Gear Snapshot: the day's lowest), for the price trend
+    const hist = {}, d0 = Math.floor((scan - 1577836800) / 86400);
+    Object.keys(DATA.items).forEach(id => { const e = bestDb[id]; if (!e || typeof e !== "object") return;
+      const H = e.h && typeof e.h === "object" && !Array.isArray(e.h) ? e.h : {}, L = e.l && typeof e.l === "object" && !Array.isArray(e.l) ? e.l : {}, o = {};
+      new Set(Object.keys(H).concat(Object.keys(L))).forEach(k => { const d = +k, a = +H[k] || 0, b = +L[k] || 0; if (d < d0 + 1 && d > d0 - 60 && (a || b)) o[d] = a && b ? Math.round((a + b) / 2) : a || b; });
+      if (Object.keys(o).length) hist[id] = o; });
+    return { prices: keep, vendor, scan, items: bestN, pats: 1, hist };
   }
   let msgAt = 0;  // two files picked together: show both results
   function showMsg(text, ok) { const m = $("msg"), now = Date.now(); if (now - msgAt < 2500 && m.classList.contains("show")) { if (m.classList.contains("err")) ok = false; text = m.textContent + " " + text; } msgAt = now; m.className = "msg show " + (ok ? "ok" : "err"); m.textContent = text; }
+  // S.ahist {id: {day: price}}: daily prices from the visitor's scan files, last 60 days, merged across loads
+  function addAhist(h) {
+    const A = S.ahist && typeof S.ahist === "object" ? S.ahist : (S.ahist = {}), days = new Set(), now = Math.floor((Date.now() / 1000 - 1577836800) / 86400);
+    for (const id in h || {}) { const o = A[id] || (A[id] = {}); for (const d in h[id]) { o[d] = h[id][d]; days.add(d); } }
+    for (const id in A) { for (const d in A[id]) if (+d < now - 60) delete A[id][d]; if (!Object.keys(A[id]).length) delete A[id]; }
+    dayCache = null; return days.size;
+  }
   function loadFile(f) {
     const rd = new FileReader();
     rd.onload = () => {
-      try { market = parseAuctionator(new Uint8Array(rd.result)); market.name = f.name; cache = {}; save(); render(); showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
+      try { const r = parseAuctionator(new Uint8Array(rd.result)), nd = /site scan/i.test(f.name) ? 0 : addAhist(r.hist); delete r.hist;   // the site scan is our own data
+        if (market && r.scan < market.scan && !/site scan/i.test(market.name || "")) { save(); render(); showMsg("Added " + nd + " days of price history from " + f.name + ". Prices stay from your newer scan.", true); return; }
+        market = r; market.name = f.name; cache = {}; save(); render(); showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
       catch (err) { showMsg("Couldn't read that file: " + err.message, false); }
     };
     rd.readAsArrayBuffer(f);
