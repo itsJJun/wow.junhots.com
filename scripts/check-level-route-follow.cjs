@@ -38,13 +38,13 @@ const HOOK = `
       if (!pick || !skipStop) return null;
       var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
       return L.map(function (st) { return [].concat.apply([], st.rows.map(function (r) { return r.k !== 'step' ? [] : [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); })); });
+          return { t: m.s.t, q: m.s.q, lg: !!m.s.lg, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); })); });
     },
     fwd: function () {
       var h = skipStop ? skipStop.rows[0].n : here;
       return [].concat.apply([], rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
         return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); }));
+          return { t: m.s.t, q: m.s.q, lg: !!m.s.lg, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); }));
     },
     // quests whose pickup, objective or hand-in you ticked anywhere (they count as in your log / handed in)
     ticked: function () {
@@ -121,7 +121,7 @@ const srv = http.createServer((q, r) => {
         // you don't have is only done if it drops, so it isn't played and isn't compared
         const left = async () => { const s = await ev(() => window.__lrT.st()); const f = await ev(() => window.__lrT.fwd());
           const cu = [].concat(...((await ev(() => window.__lrT.cu())) || []));
-          return { cu: s.plan.length, pick: s.pick, seq: cu.concat(f).filter(x => !x.done && x.q && !x.rd).map(x => x.q + ':' + x.t), name: s.name }; };
+          return { cu: s.plan.length, pick: s.pick, seq: cu.concat(f).filter(x => !x.done && x.q && !x.rd).map(x => x.q + ':' + x.t), lg: new Set(cu.concat(f).filter(x => x.lg).map(x => x.q + ':' + x.t)), name: s.name }; };
         const ready = new Set();
         for (let r = 0; r < ROUNDS; r++) {
           const n = 2 + Math.floor(rnd() * 18);
@@ -148,6 +148,9 @@ const srv = http.createServer((q, r) => {
           // because of what you just did may slot in; lines dropped or swapped are changes.
           // a level up turns some quests grey: one not in your log drops from the route then (not a change)
           { const lg = new Set(await ev(() => window.__lrT.lgGrey())); before.seq = before.seq.filter(x => !lg.has(+x.split(':')[0])); }   // (a log quest grey by the time the route gets to its hand-in drops out: not a change)
+          // a line from your log is drawn at the next visit to its place: when that stop leaves the route (its quests turn
+          // grey, or a drop quest you didn't take hides its follow-ups) it moves on to the visit after, not a change
+          { const lgs = new Set([...before.lg, ...after.lg]); before.seq = before.seq.filter(x => !lgs.has(x)); after.seq = after.seq.filter(x => !lgs.has(x)); }
           if (lvl > lv0) { const gq = new Set(await ev(a => window.__lrT.grey(a[0], a[1], a[2]), [[...new Set(before.seq.map(x => +x.split(':')[0]))], lv0, lvl])); before.seq = before.seq.filter(x => !gq.has(+x.split(':')[0])); }
           const A = before.seq.slice(0, 80), B2 = after.seq.slice(0, 80), Bf = after.seq;
           const nth = (L, x, n) => { for (let i = 0, c = 0; i < L.length; i++) if (L[i] === x && c++ === n) return i; return -1; };   // the same line can come twice (two spots)
