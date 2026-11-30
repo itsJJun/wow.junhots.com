@@ -2047,7 +2047,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     $("clsPick").querySelectorAll("[data-c]").forEach(b => b.onclick = () => { if (S.cls === b.dataset.c) return; S.cls = b.dataset.c; S.spec = null; S.got = {}; changed(); });
     $("specPick").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { S.spec = b.dataset.s; S.specSet = true; changed(); });
     const g = S.gear && S.gear.cls && S.gear.cls !== P.cls;
-    $("charNote").innerHTML = g ? '<span class="pill warn">Preview</span> Your loaded gear is ' + esc(S.gear.name) + '\'s (' + esc(S.gear.className || S.gear.cls) + '), so this ' + esc(P.className) + ' starts with empty slots. Pick ' + esc(S.gear.className || S.gear.cls) + ' to see your own gear again.' : (S.gear ? 'From your Gear Snapshot file' + (S.gear.specFrom ? ' (spec: ' + esc(S.gear.specFrom) + ')' : '') + '. Change anything to look at another build.' : 'Pick your class, spec and level, or load your Gear Snapshot file to fill these in.');
+    $("charNote").innerHTML = g ? '<span class="pill warn">Preview</span> Your loaded gear is ' + esc(S.gear.name) + '\'s (' + esc(S.gear.className || S.gear.cls) + '), so this ' + esc(P.className) + ' starts with empty slots. Pick ' + esc(S.gear.className || S.gear.cls) + ' to see your own gear again.' : (S.gear ? (staleGear() || 'From your Gear Snapshot file' + (S.gear.specFrom ? ' (spec: ' + esc(S.gear.specFrom) + ')' : '') + '. Change anything to look at another build.') : 'Pick your class, spec and level, or load your Gear Snapshot file to fill these in.');
   }
   function renderSettings() {
     $("level").value = S.level; $("ahead").value = String(S.ahead);
@@ -2779,7 +2779,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   const INVSLOT = { 1: "head", 2: "neck", 3: "shoulder", 5: "chest", 6: "waist", 7: "legs", 8: "feet", 9: "wrist", 10: "hands", 11: "finger1", 12: "finger2", 13: "trinket1", 14: "trinket2", 15: "back", 16: "mainhand", 17: "offhand", 18: "ranged" };
   const RACE_FILE = { Human: 1, Orc: 2, Dwarf: 3, NightElf: 4, Scourge: 5, Undead: 5, Tauren: 6, Gnome: 7, Troll: 8 };
   const WEAPON_INV = { 13: 1, 15: 1, 17: 1, 21: 1, 22: 1, 25: 1, 26: 1 };
-  function gearFromSnap(db) {
+  function gearFromSnap(db, fileAt) {
     if (!db || !db.gear) throw new Error("this file has no GearSnapshotDB gear in it");
     const worn = {};
     for (const k in db.gear) {
@@ -2811,10 +2811,16 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const race = +db.raceId || RACE_FILE[db.race] || null;
     const wsk = db.wskills ? Object.fromEntries(Object.keys(db.wskills).map(k => [k, true])) : null;
     const d = db.time ? new Date(db.time * 1000) : null;
-    return { worn, cls, race, spec, specFrom, className: (CLASSES.find(c => c[1] === cls) || [])[2], wskills: wsk, level: +db.level || null, skills, profs, knownSp, recN, name: db.name || "Your character", money: db.money, bis: db.bis || null,
+    return { t: d ? +d : 0, fileAt: +fileAt || 0, worn, cls, race, spec, specFrom, className: (CLASSES.find(c => c[1] === cls) || [])[2], wskills: wsk, level: +db.level || null, skills, profs, knownSp, recN, name: db.name || "Your character", money: db.money, bis: db.bis || null,
       date: d ? d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : (db.date || "no date"), count: Object.keys(db.gear).length,
       missing: Object.entries(worn).filter(([k, w]) => w.nostats && !/^trinket|^(mainhand|offhand)$/.test(k)).map(([k, w]) => w.n),
       sfx: db.ah && db.ah.items ? { items: db.ah.items, full: db.ah.full || null, count: Object.keys(db.ah.items).length } : null };
+  }
+  const when = ms => new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  function staleGear() {
+    const g = S.gear; if (!g || !g.t || !g.fileAt || g.fileAt - g.t < 2 * 3600e3) return '';
+    return '<span class="pill warn">Old gear</span> Your file was saved <b>' + esc(when(g.fileAt)) + '</b>, but the gear in it is from <b>' + esc(when(g.t)) + '</b>. '
+      + '<a href="' + esc(window.WF_SNAPZIP || '/downloads/GearSnapshot.zip') + '" download="GearSnapshot.zip">Update Gear Snapshot</a>, type <code>/reload</code> in game, then load your files again.';
   }
   function gearMsg(html, err) { const m = $("gearmsg"); m.innerHTML = html; m.className = "msg" + (err ? " err" : ""); }
   function showSkillSrc() {
@@ -2835,12 +2841,13 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   function showGearState() {
     showSkillSrc();
     $("gearreset").hidden = !S.gear;
-    if (S.gear) gearMsg('Using <b>' + esc(S.gear.name) + '</b>\'s gear from <b>' + esc(S.gear.date) + '</b>, level ' + (S.gear.level || S.level) + '.' + (S.gear.missing && S.gear.missing.length ? ' <span class="muted">No stats yet for ' + esc(S.gear.missing.join(", ")) + ' (type /reload once more).</span>' : '') +
+    if (S.gear && staleGear()) gearMsg(staleGear(), true);
+    else if (S.gear) gearMsg('Using <b>' + esc(S.gear.name) + '</b>\'s gear from <b>' + esc(S.gear.date) + '</b>, level ' + (S.gear.level || S.level) + '.' + (S.gear.missing && S.gear.missing.length ? ' <span class="muted">No stats yet for ' + esc(S.gear.missing.join(", ")) + ' (type /reload once more).</span>' : '') +
       (S.gear.sfx ? ' Suffix prices: <b>' + S.gear.sfx.count + '</b> items' + (S.gear.sfx.full ? ' from your full scan of ' + new Date(S.gear.sfx.full * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ' from items you clicked in the AH') + '.' : ' <span class="muted">No suffix prices yet (see step 4 below).</span>') +
       (!S.gear.cls || !S.gear.race || !S.gear.spec ? ' <span class="muted">This file is from Gear Snapshot 1.3 or older, so check your ' + (!S.gear.cls ? 'class, ' : '') + 'race and spec above. Gear Snapshot 1.4 saves them (type /reload once).</span>' : ''));
     else gearMsg('No gear loaded yet. Load your Gear Snapshot file to compare against what you wear.');
   }
-  function loadGearText(text) {
+  function loadGearText(text, fileAt) {
     try {
       const vars = parseLua(text), db0 = vars.GearSnapshotDB;
       // a save made during a loading screen or logout: no gear, no talents, blank realm. Keep what we had.
@@ -2848,7 +2855,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
         gearMsg('This file was saved while the game was still loading, so it has no gear. Type <code>/reload</code> in game, then load it again.' + (S.gear && S.gear.count ? ' Still using your gear from <b>' + esc(S.gear.date) + '</b>.' : ''), true);
         return;
       }
-      const g = gearFromSnap(db0);
+      const g = gearFromSnap(db0, fileAt);
       try { KNOWN.fromText(text); } catch (e) {} // share skills + recipes with the other tabs
       S.gear = g; S.got = {};
       if (g.cls) { S.cls = g.cls; if (g.race) S.race = g.race; if (g.spec) S.spec = g.spec; else if (S.cls !== g.cls) S.spec = null; }
@@ -2862,7 +2869,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       gearMsg('Could not read that file: ' + esc(e.message) + '. Pick <code>GearSnapshot.lua</code> from your character\'s SavedVariables folder.', true);
     }
   }
-  function loadGearFile(f) { if (f) f.text().then(loadGearText); }
+  function loadGearFile(f) { if (f) f.text().then(t => loadGearText(t, f.lastModified)); }
   $("gearfile").addEventListener("change", e => { loadGearFile(e.target.files[0]); e.target.value = ""; });
   // AH prices: the shared store does the reading (any page's loader); this page re-prices everything when it changes
   if (window.WFAH) WFAH.on((rec, err, name) => {
