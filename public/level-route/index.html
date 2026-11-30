@@ -2487,6 +2487,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     try { findHere0(); } finally { show2(t2); T2H = {}; }
     catchUpDone();
     holdHere();
+    // Junhots Guide (assets/guide.js): the plan it sends to the in-game addon is read from here
+    window.lrState = function () { return { R: R, rows: rows, stops: stops, chaps: chaps, here: here, hereStop: hereStop, pick: pick, skipStop: skipStop, ticks: ticks, snap: snap, held: HELD, trip: pick && skipStop ? [hereStop].concat(catchNext()) : null, T: T, M: M }; };
+    document.dispatchEvent(new Event('lr:here'));
     nextSet = new Set();
     // catch-up: next are the stops worth it in that part, then back to where you left off
     if (pick && skipStop) { catchNext().slice(0, NEXT).forEach(function (s) { nextSet.add(s); }); return; }
