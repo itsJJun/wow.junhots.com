@@ -225,16 +225,14 @@ const HOOK = `
       var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
       return { here: hereStop.gi, skip: skipStop.gi, sts: L.map(function (st) { return { gi: st.gi, ch: st.ch.name, title: st.title,
         steps: [].concat.apply([], st.rows.map(function (r) { return r.k !== 'step' ? [] : [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, done: typeof rdOff === 'function' && rdOff(m.s) || !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); })) }; }) };
+          return { t: m.s.t, q: m.s.q, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); })) }; }) };
     },
     // the route ahead of where you are (after a detour: from where you left off), as shown (hidden steps are not in rows)
-    // a random drop you don't have (Jun 30 Nov, Find OOX-22/FE): never "you are here", never in the going-back list,
-    // never worth a trip back
+    // a random drop you don't have (Jun 30 Nov, Find OOX-22/FE): never in the going-back list, never worth a trip back
     rdBad: function () {
       if (typeof rdOff !== 'function') return [];   // (a page from before this check)
       var out = [], ln = function (r) { return [r.s].concat((r.more || []).map(function (m) { return m.s; })); };
       var off = function (st) { return st.rows.some(function (r) { return r.k === 'step' && !isDone(r, 1); }) && st.rows.every(function (r) { return r.k !== 'step' || isDone(r, 1) || ln(r).every(rdOff); }); };
-      if (hereStop && off(hereStop)) out.push(['"you are here" at a drop quest you do not have', hereStop.title]);
       if (pick && skipStop) catchNext().forEach(function (st) { if (off(st)) out.push(['going back to a drop quest you do not have', st.title]); });
       Object.keys(WORTH).forEach(function (p) { if (R.steps.some(function (s) { return s.rd && s.rd[0] === +p; })) out.push(['going back for a random drop', +p]); });
       return out;
@@ -243,7 +241,7 @@ const HOOK = `
       var h = skipStop ? skipStop.rows[0].n : here;
       return rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
         return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, n: r.n, done: typeof rdOff === 'function' && rdOff(m.s) || !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); });
+          return { t: m.s.t, q: m.s.q, n: r.n, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); });
     }
   };
   function loadSPF(text) {`;

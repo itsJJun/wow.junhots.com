@@ -2289,12 +2289,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (r.k === 'fp') return ['fp' + r.i];
     return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) { return m.i + ':' + m.s.t; });
   };
-  // real: ticked or done in the game only (a drop-quest line you don't have counts as done for the route, not ticked)
+  // (a drop-quest line you don't have is a normal line: shown dimmed, never a reason to go back)
   function isDone(r, real) {
     if (r.k === 'fp') return !!ticks['fp' + r.i];
     if (r.k !== 'step') return false;
     if (r.s.t === 'note') return false;
-    return [{ i: r.i, s: r.s }].concat(r.more || []).every(function (m) { return !real && rdOff(m.s) || (m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q] || m.s.t === 'do' && ticks['q' + m.s.q + ':do'])) || !!ticks[m.i + ':' + m.s.t]; });   // (its objective ticked on a line from your log: done here too)
+    return [{ i: r.i, s: r.s }].concat(r.more || []).every(function (m) { return (m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q] || m.s.t === 'do' && ticks['q' + m.s.q + ':do'])) || !!ticks[m.i + ':' + m.s.t]; });   // (its objective ticked on a line from your log: done here too)
   }
   // from your quest log: an accept is done when you hold the quest, a 'do' when the quest (or its objective o) is finished
   function inLogDone(s) {
@@ -2319,10 +2319,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   var TT = {}, ABQ = [];   // (ABQ: the quests the page says to abandon, for scripts/check-level-route.cjs)
   // quests that start from a random monster drop (Jun 30 Nov: Find OOX-22/FE, "only do it if it drops"). Route steps
-  // carry s.rd = [the drop quest, chance % or 0] (scripts/route-dropflag.cjs). You have it once a line of its chain is
-  // ticked or it's in your log or done; until then its lines never hold the route or send you back.
+  // carry s.rd = [the drop quest, chance % or 0] (scripts/route-dropflag.cjs). You have it once your game files show a
+  // quest of its chain in your log or done; until then its lines are shown dimmed and never send you back.
   var RDH = {}, RDQ = {}, RDM = null;
-  function rdTicks() { RDH = {}; RDQ = {}; R.steps.forEach(function (s, i) { if (s.rd) RDQ[s.rd[0]] = s.rd[1]; if (s.rd && (logQ.has(s.q) || doneQ.has(s.q) || TT[s.q] || ticks[i + ':' + s.t] || ticks['q' + s.q + ':' + s.t])) RDH[s.rd[0]] = 1; }); }
+  function rdTicks() { RDH = {}; RDQ = {}; R.steps.forEach(function (s, i) { if (s.rd) RDQ[s.rd[0]] = s.rd[1]; if (s.rd && (logQ.has(s.q) || doneQ.has(s.q) || TT[s.q])) RDH[s.rd[0]] = 1; }); }   // (your game files say so: a tick doesn't, so a button never changes it)
   var rdOff = function (s) { return !!(s && s.rd && !RDH[s.rd[0]]); };
   // level estimates: a drop you don't have gives its XP only that often (known chances only)
   var rdLoss = function (s) { return s.t === 'turnin' && rdOff(s) && s.rd[1] && !doneQ.has(s.q) ? (s.xp || 0) * (1 - s.rd[1] / 100) : 0; };
@@ -2721,7 +2721,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (cur && st.gi >= hereStop.gi) return;
         st.rows.forEach(function (r) {
           stepsOf(r).forEach(function (s) {
-            if (!s.q || !open(s.q) || other(s, c)) return;
+            if (!s.q || !open(s.q) || other(s, c) || rdOff(s)) return;   // (a drop quest you don't have is no reason to go back)
             if (ahd(s, st)) { if (!isDone(r) && v.lgs.indexOf(st) < 0) v.lgs.push(st); return; }   // (a part you said yes to keeps them: going back there, they aren't drawn ahead)
             if (!isDone(r) && s.t !== 'accept' && aCh[s.q] && aCh[s.q] !== c && hv.has(s.q) && pkYes(aCh[s.q])) v.yq = 1;   // (a quest picked up in a part you said yes to)
             if (s.t === 'accept' && !hv.has(s.q) && tIn[s.q] && tIn[s.q].ch !== c && !v.oq[s.q]) { v.oq[s.q] = 1; v.xp += xpAt(tIn[s.q].s, L); }   // its hand-in in a later part
@@ -2735,7 +2735,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         });
       });
       if (cur) {   // quests you passed the pickup (or objective) of, hand-in still ahead in this part
-        var bq = {}; v.sts.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.q && (s.t === 'accept' || s.t === 'do') && open(s.q)) bq[s.q] = 1; }); }); });
+        var bq = {}; v.sts.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.q && (s.t === 'accept' || s.t === 'do') && open(s.q) && !rdOff(s)) bq[s.q] = 1; }); }); });
         var hi = rows[here] ? rows[here].i : 0, ce = -1; c.rows.forEach(function (r) { if (r.i < R.n0 && r.i > ce) ce = r.i; });
         for (var ai = hi; ai <= ce; ai++) { var as = R.steps[ai]; if (as.t !== 'turnin' || !bq[as.q] || !vis0(as)) continue; delete bq[as.q];
           var aql = M.quests[as.q][1] || 0; v.xp += (as.xp || 0) / xpf(Math.floor(as.lv || aql) - aql) * xpf(L - aql); }
