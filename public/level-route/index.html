@@ -2902,10 +2902,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var P = pt(out[i - 1], true), N = pt(out[i]); if (!P || !N) continue;
         if (P.map !== sa.map && N.map !== sa.map) continue;
         var near = Math.min(P.map === sa.map ? Math.hypot(P.x - sa.x, P.y - sa.y) : Infinity, N.map === sa.map ? Math.hypot(N.x - sa.x, N.y - sa.y) : Infinity);
-        if (near > 3000) continue;   // (far from both ends: not on the way)
+        if (near > 6000) continue;   // (far from both ends: not on the way; flights make "near" wide)
         var leg = tt(P, N); if (leg < 180) continue;   // (a real trip, not the next door in a town)
         var x = tt(P, sa) + tt(sb, N) - leg;
-        if (x <= Math.min(300, Math.max(120, 0.3 * leg)) && x < bx) { bx = x; bi = i; }   // (up to 2 min, or 30% of a long leg, at most 5 min)
+        if (x <= Math.min(480, Math.max(120, 0.3 * leg)) && x < bx) { bx = x; bi = i; }   // (up to 2 min, or 30% of a long leg, at most 8 min)
       }
       if (bi >= 1) { out.splice(j, 1); out.splice(bi, 0, S); }
     }

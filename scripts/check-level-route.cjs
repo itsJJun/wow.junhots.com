@@ -186,6 +186,9 @@ const HOOK = `
           if (x <= 60) { out.push([S.num + ' ' + S.title, seq[i - 1].title + ' -> ' + seq[i].title, Math.round(x)]); break; } } }
       return out;
     },
+    // where on the trip (0 = first stop) each of these quests is handed in (-1: not on the trip)
+    tinAt: function (qs) { var seq = goSeq().filter(function (x) { return x !== skipStop; }); return qs.map(function (q) {
+      for (var k = 0; k < seq.length; k++) if (seq[k].rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.t === 'turnin' && s.q === q; }); })) return k; return -1; }); },
     // going back: each part's going-back stops are listed in the order you do them (Jun 30 Nov: a trip line between two
     // Orgrimmar stops came from Gadgetzan); [part, wanted order, shown order] per part that differs
     goOrder: function () {
@@ -262,6 +265,8 @@ let PORT;
         if (c.hold) { await p.evaluate(c => window.__lrT.setCase(c), c); const hd = await p.evaluate(c => window.__lrT.hold(c.hold, 8), c); nHold++;
           if (!hd || !hd.n) bad.push([id, c.level, 'case ' + f, 'saved case: no "Also turn in here" at that stop', c.hold, hd && hd.at]);
           else hd.bad.forEach(x => bad.push([id, c.level, 'case ' + f].concat(x))); }
+        if (c.otw) { await p.evaluate(c => window.__lrT.setCase(c), c); const at = await p.evaluate(c => window.__lrT.tinAt(c.otw.q), c);
+          at.forEach((k, n) => { if (k < 0 || k > c.otw.by) bad.push([id, c.level, 'case ' + f, 'going back: ready hand-in on the way listed later', c.otw.q[n], 'trip stop ' + k + ', want by ' + c.otw.by]); }); }
         await p.evaluate(c => window.__lrT.setCase(c), c); abChk(await p.evaluate(() => window.__lrT.ab([])), c.level, 'case ' + f);
       }
       // one block per NPC at a stop (Jun 29 Nov: Hadoken Swiftstrider twice at Camp Mojache)
