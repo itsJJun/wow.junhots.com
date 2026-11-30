@@ -3281,6 +3281,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // "even if I don't pick up the follow up quest, it should still tell me to turn in")
   // the place of the stop you last marked done (Done or its box): you are most likely still standing there
   function markAt(st) { var w = st.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }).map(function (s) { return s.w; }); if (w.length) ls.set('lr.at.' + R.id, JSON.stringify({ t: st.title, w: w })); }
+  var CITYZ = { 1637: 1, 1638: 1, 1497: 1, 1519: 1, 1537: 1, 1657: 1 };   // the 6 capitals (zone ids)
+  function cityOf(st) { var z = null; st.rows.forEach(function (r) { if (z == null && r.s && r.s.w && r.s.z != null) z = r.s.z; }); return CITYZ[z] ? z : null; }
+  // the stops shown right after this one in the same city (the rest of this visit)
+  function visitAfter(st, cz) {
+    var seq = pick && skipStop ? catchNext().filter(function (x) { return x !== skipStop; }) : stops.slice(st.gi + 1).filter(function (x) { return !stopDone(x); });
+    var out = []; for (var k = 0; k < seq.length && cityOf(seq[k]) === cz; k++) out.push(seq[k]); return out;
+  }
   function readyHere(st) {
     if (!QA || !logQ.size || st !== hereStop) return [];
     var spots = function (x) { return x.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }); };
@@ -3289,11 +3296,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     else for (var j = st.gi - 1; j >= 0 && !prev; j--) if (stopDone(stops[j]) && spots(stops[j]).length) prev = stops[j];
     var here = {}; st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin') here[s.q] = 1; }); });
     var near = function (w, l) { return l.some(function (s) { return s.w[0] === w[0] && Math.hypot(s.w[1] - w[1], s.w[2] - w[2]) < 150; }); };
+    // in a capital: a ready hand-in anywhere in that city goes with this visit (Jun 30 Nov: A Strange Request, Neeru
+    // Fireblade, while at Uthel'nay in Orgrimmar), unless a stop of the same visit right after this one hands it in
+    var cz = cityOf(st), vis = cz ? visitAfter(st, cz) : [], vt = {};
+    vis.forEach(function (x) { x.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q) vt[s.q] = 1; }); }); });
     var out = [];
     logQ.forEach(function (v, q) {
       var x = QA.q[q];
       if (!v.ready || !x || !x[18] || !x[18][2] || doneQ.has(q) || TT[q] || here[q] || (x[3] && x[3] !== R.fac[0])) return;
-      if (near(x[18][2], spots(st))) out.push({ q: q, x: x, at: null });
+      if (vt[q]) return;   // (the next stop of this visit hands it in)
+      if (near(x[18][2], spots(st)) || cz && x[9] === cz) out.push({ q: q, x: x, at: null });
       else if (prev && near(x[18][2], spots(prev))) out.push({ q: q, x: x, at: prev });
     });
     return out;
@@ -3392,10 +3404,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (!cs || stopDone(st) || cs.indexOf(st) < 0 && !isSkip(st)) return x;
       if (isSkip(st)) return x.replace('class="stop', 'class="stop cu-skip');
       x = x.replace('class="stop', 'class="stop cu-go').replace('<span class="n">', '<span class="cu-m">go</span><span class="n">');
-      return st === last ? x + '<div class="cu-last">Last stop here. ' + thenHtml(tn) + '</div>' : x;
+      if (st === last) return x + '<div class="cu-last">Last stop here. ' + thenHtml(tn) + '</div>';
+      var gn = gs[gs.indexOf(st) + 1];   // (the next going-back stop is in another part: say so, so the trip line after this stop reads right)
+      return gn && gn.ch !== c ? x + '<div class="cu-last">' + thenHtml(gn) + '</div>' : x;
     };
     var legHtml = function (r) {
-      var tx = r.tr.text, k = c.items.findIndex(function (x) { return x.r === r; }), nx = c.items[k + 1];
+      var tx = r.tr.text, k = items.findIndex(function (x) { return x.r === r; }), nx = items[k + 1];
       return '<div class="leg' + (nx && nx.st && optStop(nx.st) ? ' opt' : '') + '"' + tripAttr(r.tr, r.tr.from, r.tr.to, nx && nx.st) + '>' + wi(legIcon(r.tr)) + '<span>' + esc(tx) + '</span><span class="mn">' + mins(r.tr.secs) + '</span></div>';
     };
     var mini = function (st) {
@@ -3411,10 +3425,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     };
     // going back: the route's own trip into a going-back stop (or, in the short list, a skipped one) starts at a
     // stop you don't go to; the going-back stops get their own trip instead
-    var gs = goSeq(), nxSt = function (ix) { for (var j = ix + 1; j < c.items.length; j++) if (c.items[j].st) return c.items[j].st; return null; };
+    var gs = goSeq(), items = c.items;
+    // going back: this part's going-back stops in the order you do them, in the places they take in the list, so each
+    // trip line sits right above the stop it leads to, after the stop it starts from (Jun 30 Nov: "Fly Gadgetzan to
+    // Orgrimmar" showed between two Orgrimmar stops)
+    if (gs.length) { var gsl = [], gsi = []; c.items.forEach(function (it, ix) { if (it.st && gs.indexOf(it.st) >= 0 && !stopDone(it.st)) { gsl.push(it); gsi.push(ix); } });
+      gsl.sort(function (a, b) { return gs.indexOf(a.st) - gs.indexOf(b.st); }); items = c.items.slice(); gsi.forEach(function (ix, k) { items[ix] = gsl[k]; }); }
+    var nxSt = function (ix) { for (var j = ix + 1; j < items.length; j++) if (items[j].st) return items[j].st; return null; };
     var legOff = function (ix) { var n = nxSt(ix); return gs.length && n && (gs.indexOf(n) >= 0 || !full && (cs || skipStop.ch === c) && n.gi < skipStop.gi); };
     var goIn = function (st) { if (gs.indexOf(st) >= 0 && !stopDone(st)) h.push(goLegHtml(st)); };
-    c.items.forEach(function (it, ix) {
+    items.forEach(function (it, ix) {
       if (it.k === 'leg' && legOff(ix)) return;
       if (full) { if (it.k === 'leg') h.push(legHtml(it.r)); else { goIn(it.st); h.push(sh(it.st)); } return; }
       if (it.k === 'leg') { if (run.length) legs.push(it.r); else h.push(legHtml(it.r)); return; }
