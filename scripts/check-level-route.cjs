@@ -305,6 +305,9 @@ let PORT;
       require('./route-npc-merge.cjs').find(R, META).forEach(x => bad.push([id, 0, 'data', 'same NPC twice at a stop', x.npc, x.t + ' ' + x.name + ' (line ' + x.i + ')']));
       // an objective line where its monsters are (game spawn data; Jun 30 Nov: "Do Testing the Vessel" at Camp Mojache)
       require('./route-gamedata.cjs').find(R, D).forEach(x => bad.push([id, 0, 'data', 'objective line away from its monsters', x.q, ((QA[x.q] || [])[0] || '') + ' (line ' + x.i + (x.own ? ', own spot' : ', no spot') + ')']));
+      // no extra city trip for lines that fit the visit before, and a same-NPC follow-up taken at the hand-in (Jun 30 Nov:
+      // Portents of Uldum, a flight back to Thunder Bluff; Seeing What Happens left for a later visit)
+      require('./route-citymerge.cjs').find(R, META.quests).forEach(x => bad.push([id, 0, 'data', x.kind === 'trip' ? 'extra city trip: fits the visit before' : 'same-NPC follow-up not taken at the hand-in', x.q, x.lines + ' (line ' + x.i + ')']));
       // every line of a quest that starts from a random drop says "only if it drops" (Jun 30 Nov: Find OOX-22/FE)
       const DF = require('./route-dropflag.cjs');
       R.steps.forEach((s, i) => { if (!s.q || !['accept', 'turnin', 'do'].includes(s.t)) return; const r = DF.rootOf(s.q);
