@@ -2063,7 +2063,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     for (var hb = hh - 1; hb >= 0 && rows[hh]; hb--) { var rb = rows[hb]; if (rb.k === 'step' && rb.i < n0 && rb.s.t !== 'note') { if (isDone(rb)) hi = rb.i; break; } }   // the place you stand: the last line you did (a trip after it isn't made yet)
     // a quest in your log whose turn-in on the route is behind where you are (and not in the going-back list):
     // the route would never send you to hand it in, so it is added ahead like a quest the guide doesn't have
-    var hn = pick && skipStop ? skipStop.rows[0] : rows[here], tinAt = {}, cuT = {}, cuI = {};
+    // (going back: where you'll be once back, the first line of that stop you haven't done, like "you are here" then;
+    // its first line done put objectives from your log behind you: Orc Hunter 38, Anything of Value)
+    var hn = pick && skipStop ? skipStop.rows.find(function (r) { return (r.k === 'step' && r.s.t !== 'note' && !stepsOf(r).every(rdOff) || r.k === 'fp') && !isDone(r); }) || skipStop.rows[0] : rows[here], tinAt = {}, cuT = {}, cuI = {};
     if (pick) (pick.all || pick.sts).forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step') [r.i].concat((r.more || []).map(function (m) { return m.i; })).forEach(function (i) { cuI[i] = 1; }); }); });
     if (pick) (pick.all || pick.sts).forEach(function (st) { st.rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (s.t === 'turnin') cuT[s.q] = 1; }); }); });
     // ticks on added steps are kept by quest ('q793:do'): the step numbers change on every redraw
@@ -2526,15 +2528,17 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var past = 0; for (i = win[1]; i < R.n0; i++) if (R.steps[i].t === 'turnin' && doneQ.has(R.steps[i].q)) past++;
     hereWhy = { L: L, skipped: L && win[0] > lastDone + 1, past: past };
     here = rows.length;
+    // (a drop quest you don't have is never where you left off: Orc Rogue 14 went "back to" A Letter to Yvette)
+    var rdRow = function (r) { return stepsOf(r).every(rdOff); };
     var from = Math.max(lastDone + 1, win[0]), fromB = lastDone + 1 >= win[0] ? lastDone + 0.5 : from, base = -1;   // (a line from your log right after the last line you did is ahead)
     for (n = 0; n < rows.length; n++) {
       var r = rows[n], b = r.i < R.n0 ? (base = r.i) : base + 0.5;   // a line added from your log sits after the step before it
       if (r.i < R.n0 && r.more) r.more.forEach(function (m) { if (m.i < R.n0 && m.i > base) base = m.i; });   // (hand-ins joined in one line: after the last of them)
-      if (b >= fromB && (r.k === 'step' && r.s.t !== 'note' || r.k === 'fp') && !isDone(r)) { here = n; break; }
+      if (b >= fromB && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r)) { here = n; break; }
     }
     var ld = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastDone && r.n < here) ld = r; });
     var lst = ld && stops.find(function (st) { return st.rows.indexOf(ld) >= 0; });
-    if (lst) { var u = lst.rows.find(function (r) { return r.n < here && (r.k === 'step' && r.s.t !== 'note' || r.k === 'fp') && !isDone(r); }); if (u) here = u.n; }
+    if (lst) { var u = lst.rows.find(function (r) { return r.n < here && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r); }); if (u) here = u.n; }
     // (the place: of the last done line, or of the line before it when it has none, like a quest started from an item)
     var an = null; if (ld) for (var j1 = ld.n; j1 >= 0 && !an; j1--) { var r1 = rows[j1]; if (r1.k === 'travel') break; if (r1.k === 'step' && r1.s.a && r1.s.a[1] != null) an = r1.s; }
     if (an) {
@@ -2847,7 +2851,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       st.rows.forEach(function (r) {
         if (r.k !== 'step') return;
         [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
-          var s = m.s, q = s.q; if (!q || doneQ.has(q) || TT[q] || ticks[m.i + ':' + s.t] || s.t === 'do' && inLogDone(s)) return;
+          var s = m.s, q = s.q; if (!q || doneQ.has(q) || TT[q] || ticks[m.i + ':' + s.t] || s.t === 'do' && inLogDone(s) || rdOff(s)) return;   // (a drop quest you don't have pulls in no stop)
           if (s.t === 'accept') {
             if (logQ.has(q)) return;
             var p = (M.quests[q] || [])[9]; if (!p) return;
@@ -2887,10 +2891,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     });
     // a stop behind you with only hand-ins of quests ready in your log, in a zone the trip goes to anyway: it comes along
     // (Jun 30 Nov: Cortello's Riddle ready in the Hinterlands stayed "skip", priced as a flight there for it alone)
+    // (with your place from your game files, like the order by place below; a stop near one of the trip's shows it as
+    // "Also turn in here" already)
     var tz = {}; best.sts.forEach(function (st) { var s = stW(st); if (s && s.z) tz[s.z] = 1; });
-    stops.forEach(function (st) {
+    if (wh && wh.cont != null && wh.wx != null) stops.forEach(function (st) {
       if (st === hereStop || st.gi >= hereStop.gi || best.sts.indexOf(st) >= 0 || stopDone(st) || skip.indexOf(st.ch.name) >= 0) return;
-      var s0 = stW(st); if (!s0 || !tz[s0.z]) return;
+      var s0 = stW(st); if (!s0 || !tz[s0.z] || best.sts.some(function (x) { var w = stW(x); return w && w.w[0] === s0.w[0] && Math.hypot(w.w[1] - s0.w[1], w.w[2] - s0.w[2]) < 150; })) return;
       var n = 0, ok = st.rows.every(function (r) { if (r.k !== 'step' || isDone(r) || r.s.t === 'note') return true; return stepsOf(r).every(function (s) {
         var lq = s.q && logQ.get(s.q); if (s.t === 'turnin' && lq && lq.ready && !doneQ.has(s.q) && !TT[s.q]) { n++; return true; } return false; }); });
       if (ok && n) best.sts.push(st);
