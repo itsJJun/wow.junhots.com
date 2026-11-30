@@ -602,6 +602,7 @@ def main():
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)
     check_updates()
+    check_gear_snapshot()
     check_vendor_prices()
     check_routes()
 
@@ -618,6 +619,16 @@ def check_updates():
     if pages and 'public/data/updates.json' not in files:
         print('\nNOTE: %d page(s) changed but public/data/updates.json did not. If visitors will notice, add an Updates entry '
               '(date, title, one or two plain sentences, image in public/assets/updates/, link).' % len(pages))
+
+
+def check_gear_snapshot():
+    """The Gear Snapshot zip we hand out must save new gear with Forever's answers (scripts/check_gear_snapshot.py,
+    30 Nov: 1.12 skipped every save because Forever's realm name is blank)."""
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(REPO, 'scripts', 'check_gear_snapshot.py')], cwd=REPO, capture_output=True, text=True)
+    print('\n' + (r.stdout + r.stderr).strip())
+    if r.returncode:
+        sys.exit('Gear Snapshot check FAILED: this addon zip would stop saving visitors\' gear. Fix it before opening a pull request.')
 
 
 def check_vendor_prices():

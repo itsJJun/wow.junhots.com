@@ -8,6 +8,14 @@
     "linkText": "Download Junhots Guide"
   },
   {
+    "date": "2026-11-30",
+    "title": "Gear Snapshot 1.12.1: your gear updates again",
+    "text": "Gear Snapshot 1.12 stopped saving your gear on Forever, so Gear upgrades kept showing old items. Get 1.12.1 and type /reload in game. Gear upgrades now warns when the gear in your file is older than the file.",
+    "image": "/assets/updates/2026-11-30-old-gear.webp",
+    "link": "/gear-upgrades/",
+    "linkText": "Open Gear upgrades"
+  },
+  {
     "date": "2026-11-29",
     "title": "Level route: up to 11 hours faster, steadier ticks",
     "text": "On 46 of 56 routes, class, dungeon and chain quests now sit where the route already passes (6-11 hours faster). Everything at one NPC is one block. Ticking a line never moves, greys or skips another stop. Dungeon quests never show under Abandon. Escort quests are timed from the real path, Auction House buy steps show today's price, and the zoomed-in map is cleaner.",
