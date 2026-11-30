@@ -2,6 +2,18 @@
 <html lang="en" class="ws-site">
 <head>
 <style>@view-transition { navigation: auto; }</style>
+<style>
+.own-hide { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.own-acts { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
+.own-acts select { font: 12px var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--line2); border-radius: 6px; padding: 2px 6px; }
+.own-meta .own-acts button { margin-left: 0; }
+.own-tag { font-size: 11px; font-weight: 600; color: var(--on-accent); background: var(--accent); border-radius: 4px; padding: 0 6px; }
+.own-jt { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0 0; font-size: 13.5px; }
+.own-jt dt { color: var(--muted); }
+.own-jt dd { margin: 0; font-variant-numeric: tabular-nums; }
+.own-st-fixed, .own-st-wont { opacity: .55; }
+.own-st-looking { border-left-color: var(--accent) !important; }
+</style>
 <script>try { if (localStorage.getItem('ws.side') === 'mini') document.documentElement.classList.add('ws-mini'); if (localStorage.getItem('ws.owner')) document.documentElement.classList.add('ws-owner'); } catch (e) {}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -475,7 +487,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="ws-head" role="banner"><div class="ws-bar"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="var(--accent)"/><path d="M14.2 7.2v7a3.2 3.2 0 0 1-6.4.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"/></svg><b>junhots</b></a><div class="ws-tabs" role="navigation" aria-label="Sections"><a href="/">Home</a><a href="/gear-upgrades/">Gear</a><a href="/level-route/">Leveling</a><a href="/profession-leveling/">Professions</a><a href="/tailoring-finder/">Gold</a><a href="/warlock-guide/">Classes</a><a href="/updates/">Updates</a></div><div class="ws-acts"><button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span class="ws-dots"></span></button><button type="button" class="ws-btn wf-toggle inline" data-wf-toggle></button><a class="ws-btn" href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS</a></div></div></div>
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
 <main class="ws-main">
-<div class="ws-hero"><h1>Admin</h1><p>Read reports. Only for the site owner.</p></div><form class="own-lock" id="ownLock"><label>Password <input id="ownPw" type="password" autocomplete="current-password" required></label><button type="submit">Unlock</button><span id="ownPwMsg" role="status"></span></form><div id="ownBody" class="ws-prose" hidden><h2>Auction prices</h2><p><b>No upload needed:</b> prices update hourly from Blizzard for every auction house. An upload is only a backup if that stops.</p><p id="ownScan"></p><p>In game: click Gear Snapshot scan (or Auctionator's Full Scan), wait for 100%, then /reload. Then press Upload latest scan. The newest of the two is sent, with every suffix price.</p><p><button type="button" class="own-btn" id="ownLatest">Upload latest scan</button> <label class="own-btn own-alt">Pick a file<input id="ownFile" type="file" accept=".lua,.bak,text/plain" hidden></label> <span id="ownMsg" role="status"></span></p><h2>Reports <span id="ownFbN"></span></h2><ul class="own-fb" id="ownFb"></ul><p><button type="button" class="own-out" id="ownOut">Lock</button></p></div><script>
+<div class="ws-hero"><h1>Admin</h1><p>Read reports. Only for the site owner.</p></div><form class="own-lock" id="ownLock"><label>Password <input id="ownPw" type="password" autocomplete="current-password" required></label><button type="submit">Unlock</button><span id="ownPwMsg" role="status"></span></form><div id="ownBody" class="ws-prose" hidden><h2>Auction prices</h2><p><b>No upload needed:</b> prices update hourly from Blizzard for every auction house. An upload is only a backup if that stops.</p><p id="ownScan"></p><p>In game: click Gear Snapshot scan (or Auctionator's Full Scan), wait for 100%, then /reload. Then press Upload latest scan. The newest of the two is sent, with every suffix price.</p><p><button type="button" class="own-btn" id="ownLatest">Upload latest scan</button> <label class="own-btn own-alt">Pick a file<input id="ownFile" type="file" accept=".lua,.bak,text/plain" hidden></label> <span id="ownMsg" role="status"></span></p><h2>Reports <span id="ownFbN"></span></h2><label class="own-hide"><input type="checkbox" id="ownFbHide" checked> Hide fixed and won’t fix</label><ul class="own-fb" id="ownFb"></ul><p><button type="button" class="own-out" id="ownOut">Lock</button></p></div><script>
 (function () {
   var $ = function (id) { return document.getElementById(id); }, KEY = 'ws.admin';
   var pw = function () { try { return sessionStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
@@ -490,14 +502,46 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       $('ownScan').textContent = m.at ? 'Visitors now get the scan ' + (m.scan ? 'from ' + when(m.scan * 1000) + ', uploaded ' : 'uploaded ') + when(m.at) + ' (' + Math.round(m.size / 1024) + ' KB).' : 'No scan uploaded yet: visitors get the prices built into each page.';
     });
   }
+  // a Junhots Travel "/jt report": what the code says, read by the Worker (src/travelreport.js)
+  var WHY = { wall: 'Arrow into a wall or cliff', way: 'Way wrong or too long', stuck: 'Stuck, no way out', other: 'Something else' };
+  var STATUS = [['new', 'New'], ['looking', 'Looking'], ['fixed', 'Fixed'], ['wont', 'Won’t fix']];
+  function jtRows(j) {
+    var map = function (m) { return m === '0' ? 'Eastern Kingdoms' : m === '1' ? 'Kalimdor' : 'map ' + m; };
+    var rows = [
+      ['What', WHY[j.r] || j.r],
+      ['Where', (j.z || '') + (j.px ? ' ' + j.px + ', ' + j.py : '') + (j.sub ? ' (' + j.sub + ')' : '')],
+      ['Spot', j.m !== undefined ? map(j.m) + ' ' + j.x + ', ' + j.y + (j.gz ? ' · height ' + j.gz : '') + (j.fz ? ' · floor ' + j.fz : '') + (j.in ? ' · indoors' : '') : ''],
+      ['Going to', j.gn || j.gx ? (j.gn || '') + (j.gx ? ' (' + map(j.gm) + ' ' + j.gx + ', ' + j.gy + ')' : '') + (j.gs ? ' · from ' + j.gs : '') : ''],
+      ['Arrow to', j.nx ? j.nx + ', ' + j.ny + (j.w ? ' · ' + j.w : '') : ''],
+      ['Blocked', j.b ? j.b.replace(/,/g, ', ') : ''],
+      ['Addon', (j.v ? 'Junhots Travel ' + j.v : '') + (j.f ? ' · ' + j.f : '') + (+j.t ? ' · game time ' + new Date(j.t * 1000).toLocaleString() : '')],
+    ];
+    return '<dl class="own-jt">' + rows.filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
+      (j.n ? '<p>' + esc(j.n) + '</p>' : '');
+  }
+  // what they typed on the site next to the code (not the in-game note again)
+  function rest(it) {
+    var t = it.text.replace(/JT1\.[A-Za-z0-9_-]+\.[0-9a-f]{4}/, '').trim();
+    return t && t !== (it.jt.n || '').trim() ? '<p>' + esc(t) + '</p>' : '';
+  }
+  var allFb = [];
+  function drawReports() {
+    var hide = $('ownFbHide').checked;
+    var shown = allFb.filter(function (it) { return !hide || !(it.status === 'fixed' || it.status === 'wont'); });
+    var open = allFb.filter(function (it) { return !(it.status === 'fixed' || it.status === 'wont'); }).length;
+    $('ownFbN').textContent = allFb.length ? '(' + open + ' open' + (open !== allFb.length ? ' of ' + allFb.length : '') + ')' : '';
+    $('ownFb').innerHTML = shown.length ? shown.map(function (it) {
+      var st = it.status || 'new';
+      var sel = '<select data-st="' + esc(it.key) + '" aria-label="Status">' + STATUS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === st ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+      return '<li class="own-st-' + esc(st) + '"><div class="own-meta">' + (it.jt ? '<b class="own-tag">Travel</b>' : '') + esc(when(it.at)) + ' · <a href="' + esc(it.page) + '">' + esc(it.page || '?') + '</a>' + (it.contact ? ' · ' + esc(it.contact) : '') + (it.country ? ' · ' + esc(it.country) : '') +
+        '<span class="own-acts">' + sel + '<button type="button" data-del="' + esc(it.key) + '">Delete</button></span></div>' +
+        (it.jt ? jtRows(it.jt) + rest(it) : '<p>' + esc(it.text) + '</p>') + '</li>';
+    }).join('') : '<li class="own-none">' + (allFb.length ? 'Nothing open. Nice.' : 'No reports. Nice.') + '</li>';
+  }
   function reports() {
     api('/api/admin/feedback').then(function (j) {
-      $('ownFbN').textContent = j.items.length ? '(' + j.items.length + ')' : '';
       try { localStorage.setItem('ws.fbseen', String(Date.now())); } catch (x) {}   // the reminder bar counts reports after this
-      $('ownFb').innerHTML = j.items.length ? j.items.map(function (it) {
-        return '<li><div class="own-meta">' + esc(when(it.at)) + ' · <a href="' + esc(it.page) + '">' + esc(it.page || '?') + '</a>' + (it.contact ? ' · ' + esc(it.contact) : '') + (it.country ? ' · ' + esc(it.country) : '') +
-          '<button type="button" data-del="' + esc(it.key) + '">Delete</button></div><p>' + esc(it.text) + '</p></li>';
-      }).join('') : '<li class="own-none">No reports. Nice.</li>';
+      allFb = j.items; drawReports();
     }).catch(function (e) { $('ownFb').innerHTML = '<li class="own-none">' + esc(e.message) + '</li>'; });
   }
   function unlock() {
@@ -548,6 +592,13 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       });
     }).catch(function (e) { msg.textContent = 'Not uploaded: ' + e.message; });
   }
+  $('ownFb').addEventListener('change', function (e) {
+    var sl = e.target.closest('[data-st]'); if (!sl) return;
+    sl.disabled = true;
+    api('/api/admin/feedback/' + encodeURIComponent(sl.dataset.st), { method: 'PATCH', body: JSON.stringify({ status: sl.value }), headers: { 'content-type': 'application/json' } })
+      .then(function () { allFb.forEach(function (it) { if (it.key === sl.dataset.st) it.status = sl.value; }); drawReports(); }, function (er) { sl.disabled = false; alert('Not saved: ' + er.message); });
+  });
+  $('ownFbHide').addEventListener('change', drawReports);
   $('ownFb').addEventListener('click', function (e) {
     var b = e.target.closest('[data-del]'); if (!b) return;
     b.disabled = true; api('/api/admin/feedback/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }).then(reports);
