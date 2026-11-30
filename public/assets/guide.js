@@ -182,7 +182,8 @@
     F.forEach(function (l) { var ex = l[8] || {}; if (l[1] && p.Q[l[1]]) Q[l[1]] = p.Q[l[1]]; ['dm', 'npc'].forEach(function (k) { if (ex[k] && p.NPC[ex[k]]) N[ex[k]] = p.NPC[ex[k]]; }); });
     var o = { v: 1, t: Math.floor(Date.now() / 1000), r: p.route, nm: p.name, n: n0, k: ck, C: p.C,
       P: p.P.map(function (st) { var a = [st.c, st.n, st.ti || 0, st.d || 0, runs(st.L)]; if (st.N) a.push(st.N); return a; }),
-      F: F, Q: Q, N: N, o: p.order, f: p.from, h: p.here, d: runs(p.done) };
+      F: F, Q: Q, N: N, o: p.order, f: p.from, h: p.here, d: runs(p.done),
+      s: S.snap ? [S.snap.level || 0, (S.snap.done || []).length, S.snap.at || ''] : null };   // (the addon says when your game is well past this character file)
     return pack(JSON.stringify(o));
   }
   window.wsGuideCopy = function () { copyCode(lastK, lastH); };
