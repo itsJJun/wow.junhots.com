@@ -59,7 +59,7 @@ def export(data_dir):
             if s.get('lvls'): ex['lvls'] = s['lvls']
             if s.get('cost'): ex['cost'] = s['cost']
             if s.get('in'): ex['i'] = 1
-            rec = [T[s['t']], s.get('q') or 0, a[0] or 0, a[1], a[2], w[0], w[1], w[2], ex or None]
+            rec = [T.get(s['t'], 'n'), s.get('q') or 0, a[0] or 0, a[1], a[2], w[0], w[1], w[2], ex or None]
             key = json.dumps(rec, sort_keys=True)
             if key not in lindex:
                 lindex[key] = len(lines) + 1; lines.append(rec)
