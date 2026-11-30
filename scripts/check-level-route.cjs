@@ -247,6 +247,7 @@ const HOOK = `
     }
   };
   function loadSPF(text) {`;
+const qrnd = (s0, q, k) => { let h = (s0 ^ Math.imul(q, 2654435761) ^ Math.imul(k, 40503)) >>> 0; h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };   // (per quest: a route with a quest more or less keeps the same random state for the rest, so live and new are compared on the same states)
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => {
@@ -313,16 +314,16 @@ let PORT;
       const st = R.steps;
       const secs = []; st.forEach((s, i) => { if (s.t === 'section') secs.push(i); });
       for (const L of LVS) for (const mode of ['gaps', 'droplog', 'skippart']) {
-        seed = (id.length * 7919 + L * 31 + mode.length + SEED * 104729) % 2147483646 + 1;
+        seed = (id.length * 7919 + L * 31 + mode.length + SEED * 104729) % 2147483646 + 1; const QS = seed;
         const done = new Set(), log = new Set(), accLv = {};
         st.forEach(s => { if (s.t === 'accept' && s.q && accLv[s.q] == null) accLv[s.q] = s.lv; });
         let skipFrom = -1, skipTo = -1;
         if (mode === 'skippart') { const c = secs.filter(i => st[i].lv < L - 4); if (c.length) { const k = Math.floor(rnd() * c.length); skipFrom = c[k]; skipTo = secs[secs.indexOf(c[k]) + 1] || st.length; } }
         st.forEach((s, i) => {
           if (!s.q || s.t !== 'turnin') return;
-          if (s.lv <= L && !(i >= skipFrom && i < skipTo) && !(mode === 'gaps' && rnd() < 0.12)) done.add(s.q);
+          if (s.lv <= L && !(i >= skipFrom && i < skipTo) && !(mode === 'gaps' && qrnd(QS, s.q, 1) < 0.12)) done.add(s.q);
         });
-        st.forEach(s => { if (s.q && s.t === 'accept' && s.lv <= L && !done.has(s.q) && !(mode === 'droplog' && rnd() < 0.4) && !(mode === 'gaps' && rnd() < 0.2)) log.add(s.q); });
+        st.forEach(s => { if (s.q && s.t === 'accept' && s.lv <= L && !done.has(s.q) && !(mode === 'droplog' && qrnd(QS, s.q, 2) < 0.4) && !(mode === 'gaps' && qrnd(QS, s.q, 3) < 0.2)) log.add(s.q); });
         // quests skipped above are neither done nor in the log: the detour must pick them up again
         [...log].forEach(q => { if (done.has(q)) log.delete(q); });
         await p.evaluate(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], L]);
