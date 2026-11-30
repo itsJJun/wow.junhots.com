@@ -26,6 +26,29 @@
     return o.route ? o : null;
   }
 
+  // the button people look for: top right of "Your start" (Jun 30 Nov: "if I can't see it in a second, others can't")
+  function startBtn() {
+    var sec = $('startSec'), S0 = window.lrState && window.lrState(), b = $('gCopyBtn');
+    if (!sec || !(S0 && S0.snap && S0.hereStop)) { if (b) b.hidden = true; return; }
+    if (!b) {
+      var st = document.createElement('style');
+      st.textContent = '#startSec{position:relative}#gCopyBtn{position:absolute;top:12px;right:14px;display:inline-flex;align-items:center;gap:7px;border-color:var(--accent);color:var(--accent);font-weight:600}' +
+        '#gCopyBtn:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}#gCopyBtn svg{width:14px;height:14px}#gCopyBtn.ok{color:var(--good);border-color:var(--good)}' +
+        '@media (max-width:700px){#gCopyBtn{position:static;margin:0 0 8px}}';
+      document.head.appendChild(st);
+      b = document.createElement('button'); b.id = 'gCopyBtn'; b.type = 'button'; b.className = 'btn';
+      b.title = 'For the Junhots Guide addon. Then in game: /jg paste, Ctrl+V';
+      b.onclick = function () { if (window.wsGuideCopy) window.wsGuideCopy(); };
+      var h = sec.querySelector('h2'); sec.insertBefore(b, h ? h.nextSibling : sec.firstChild);
+    }
+    if (!b.classList.contains('ok')) b.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.6"/><path d="M3 10.5V3.6C3 3 3.4 2.5 4 2.5h6.5"/></svg>Copy plan for the game';
+    b.hidden = false;
+  }
+  window.wsGuideCopied = function () {   // (copyCode: the button says it worked, then goes back)
+    var b = $('gCopyBtn'); if (!b) return;
+    b.classList.add('ok'); b.innerHTML = '✓ Copied · in game: /jg paste, Ctrl+V';
+    clearTimeout(b._t); b._t = setTimeout(function () { b.classList.remove('ok'); startBtn(); }, 6000);
+  };
   function show(g, j) {
     if (!g) { out.hidden = true; return; }
     var p = String(g.route).split('-'), race = p[1], cls = p[2];   // (a plan's route can be name-opt: the same race and class)
@@ -171,7 +194,7 @@
     var c; try { c = codeOf(S); } catch (e) { toast('Could not make the plan code.', true); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(function () {
       if (k) { var m = sentOf(); m[k] = h0; localStorage.setItem(KEY, JSON.stringify(m)); }
-      bar(null);
+      bar(null); if (window.wsGuideCopied) window.wsGuideCopied();
       toast('✓ Plan copied. In game: <b>/jg paste</b>, then <b>Ctrl+V</b>.');
     }, function () { toast('Your browser blocked copying. Try again.', true); });
   }
@@ -251,5 +274,5 @@
     }).catch(function (e) { if (window.console) console.warn('Junhots Guide plan', e); }).then(function () { busy = false; });
   }
   // (the page redraws in a few passes: send once it has settled)
-  document.addEventListener('lr:here', function () { clearTimeout(pend); pend = setTimeout(send, 1500); });
+  document.addEventListener('lr:here', function () { clearTimeout(pend); pend = setTimeout(function () { startBtn(); send(); }, 1500); });
 })();
