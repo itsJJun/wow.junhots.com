@@ -1221,9 +1221,19 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     return false;
   };
   const facOk = (f, fac) => !f || f === 'N' || f === fac;
+  // class-only flight masters (Nighthaven druids): game data says 'DRUID', routes say 'Druid'
+  const clsOk = (c, cls) => !c || String(c).toUpperCase() === String(cls || '').toUpperCase();
+  // Teleport: Moonglade (druids): learned with the level 10 quest 'Moonglade' (What's Training Forever data: quests 5921,
+  // 5922, 94913, 94914; the quest text says to use the spell, so you have it once the quest is accepted). 10 s cast from
+  // anywhere; you land in Nighthaven (taken as its druid flight master).
+  Travel.TP_MG_Q = [5921, 5922, 94913, 94914];
+  Travel.TP_MG = { H: 'taxi63', A: 'taxi62' };
+  // the Nighthaven druid flight (to Thunder Bluff / Rut'theran) is a druid gossip flight: no flight path to learn first
+  Travel.TP_MG_FP = { H: 63, A: 62 };
+  Travel.learnMG = function (known, fac) { known.add('tpmg'); known.add(Travel.TP_MG_FP[fac === 'A' || fac === 'Alliance' ? 'A' : 'H']); };
   Travel.prototype.taxiOk = function (id, o) {
     const t = this.taxi[id];
-    return t && o.known.has(+id) && facOk(t.fac, o.fac) && (!t.cls || t.cls === o.cls);
+    return t && o.known.has(+id) && facOk(t.fac, o.fac) && clsOk(t.cls, o.cls);
   };
 
   // Fastest way from a to b ({map,x,y}). o = {known:Set(taxi ids), fac:'H'|'A', lvl, cls}
@@ -1248,6 +1258,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const nearest = (i, n) => nodes.map((p, j) => [j, p]).filter(([j, p]) => j > 1 && p.map === nodes[i].map && lands[j] === lands[i] && (o.loose || !this.walled(nodes[i], p)))
       .map(([j, p]) => [Math.hypot(p.x - nodes[i].x, p.y - nodes[i].y), j]).sort((x, y) => x[0] - y[0]).slice(0, n).map(x => x[1]);
     const nearS = new Set(nearest(0, 4)), nearT = new Set(nearest(1, 4));
+    const mg = o.known && o.known.has('tpmg') ? idx[Travel.TP_MG[o.fac]] : undefined;   // (not when you are in Moonglade already)
+    if (mg !== undefined && !(a.map === nodes[mg].map && Math.hypot(a.x - nodes[mg].x, a.y - nodes[mg].y) < 1500)) relax(0, mg, 10, { k: 'teleport', n: 'Teleport: Moonglade' });
     for (;;) {
       let u = -1, best = Infinity;
       for (let i = 0; i < nodes.length; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
@@ -1342,6 +1354,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       if (l.k === 'fly') parts.push(`fly ${this.town(l.a)} to ${this.town(l.b)}`);
       else if (l.k === 'boat' || l.k === 'zeppelin') parts.push(`take the ${l.k} ${this.dockName(l.a)} to ${this.dockName(l.b)}`);
       else if (l.k === 'tram') parts.push('take the Deeprun Tram');
+      else if (l.k === 'teleport') parts.push('cast ' + l.n);
       else if (l.k === 'portal' || (l.k === 'passage' && !legs.some(x => x.k === 'tram'))) parts.push(`take the ${l.n}`);
       else if (l.k === 'walk') {
         const last = i === legs.length - 1;
@@ -1389,6 +1402,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
         else if (pos) res.warn.push({ i, k: 'no-bind', m: 'hearth before any bind point' });
         continue;
       }
+      if ((s.t === 'accept' || s.t === 'turnin') && o.cls && /druid/i.test(o.cls) && Travel.TP_MG_Q.includes(s.q)) Travel.learnMG(known, o.fac);
       if (s.t === 'fp' && s.nd) {
         s._have = known.has(s.nd);
         known.add(s.nd);
@@ -1435,7 +1449,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (cap && !known.has(cap) && facOk(this.taxi[cap].fac, o.fac)) { known.add(cap); res.fp[i] = cap; return; }
     for (const id in this.taxi) {
       const t = this.taxi[id];
-      if (known.has(+id) || t.map !== w.map || !facOk(t.fac, o.fac) || (t.cls && t.cls !== o.cls)) continue;
+      if (known.has(+id) || t.map !== w.map || !facOk(t.fac, o.fac) || !clsOk(t.cls, o.cls)) continue;
       if (Math.hypot(t.x - w.x, t.y - w.y) < 250) { known.add(+id); res.fp[i] = +id; }
     }
   };
@@ -1991,7 +2005,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var out = {}, hs = pick && skipStop ? skipStop : hereStop, h0 = hs && hs.rows.map(function (r) { return r.s; }).find(function (s) { return s && s.w; });
     if (!h0) return out;
     var tot = 0; R.steps.forEach(function (s) { if (s.t === 'turnin' && !hidden(s)) tot += s.xp || 0; });
-    var PACE0 = paceAhead(L), kn = new Set(known ? Array.from(known) : []);
+    var PACE0 = paceAhead(L), kn = new Set(known ? Array.from(known) : []); tpKn(kn);
     (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); });
     if (!known) rows.slice(0, here).forEach(function (r) { if (r.k === 'fp') kn.add(r.nd); else if (r.s && r.s.t === 'fp' && r.s.nd) kn.add(r.s.nd); });
     var pt = function (s) { return { map: s.w[0], x: s.w[1], y: s.w[2] }; }, o = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls };
@@ -2189,7 +2203,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (!best) return null;
     var lv = Math.floor(best.s.lv || 1); if ((x[1] || 0) <= greyAt(lv)) return { ok: false, xp: 0, secs: null, lv: best.s.lv };
     if (!ready && x[20] == null) return { ok: false, xp: Math.round(x[17] * xpf(lv - x[1])), secs: null, lv: best.s.lv, nd: x[0] };
-    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (y) { kn.add(y); });
+    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (y) { kn.add(y); }); tpKn(kn);
     var o = { known: kn, fac: R.fac[0], lvl: lv, cls: R.cls }, A = { map: best.s.w[0], x: best.s.w[1], y: best.s.w[2] };
     var rt = function (a, b) { return T.route(a, b, o).secs; }, t = 0, cur = A;
     try {
@@ -2241,7 +2255,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var vis = [], ord = ORDER || R.steps.map(function (s, i) { return i; });
     ord.forEach(function (i) { if (!hidden(R.steps[i])) vis.push(i); });
     var inn = myInn(), hi0 = inn && rows && rows[here] ? rows[here].i : -1, bAt = hi0 >= 0 ? vis.indexOf(hi0) : 0;   // (your hearth: from where you are on)
-    var p = T.plan(vis.map(function (i) { return R.steps[i]; }), { race: R.race, cls: R.cls, fac: R.fac[0], known: known, bind: inn, bindAt: bAt < 0 ? 0 : bAt }, zn);
+    var p = T.plan(vis.map(function (i) { return R.steps[i]; }), { race: R.race, cls: R.cls, fac: R.fac[0], known: tpKn(new Set(known || [])), bind: inn, bindAt: bAt < 0 ? 0 : bAt }, zn);
     plan = { total: p.total, travel: {}, fp: {}, skip: {}, warn: p.warn };
     ['travel', 'fp', 'skip'].forEach(function (k) { for (var j in p[k]) plan[k][vis[j]] = p[k][j]; });
     rows = [];
@@ -2290,6 +2304,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     return ob.filter(function (o) { return o && o.need > 1 && !o.done; }).map(function (o) { return o.have + '/' + o.need; }).join(', ');
   }
   // quests whose hand-in you ticked (rebuilt every redraw)
+  // druids: Teleport: Moonglade is known once its quest is taken (in your log, done, or ticked on the route)
+  function tpKn(kn) {
+    if (!R || !/druid/i.test(R.cls || '') || !RouteTravel.TP_MG_Q) return kn;
+    if (RouteTravel.TP_MG_Q.some(function (q) { return doneQ.has(q) || logQ.has(q) || TT[q] || Object.keys(ticks).some(function (k) { var m = /^(\d+):accept$/.exec(k); return m ? R.steps[+m[1]] && R.steps[+m[1]].q === q : k === 'q' + q + ':accept'; }); })) RouteTravel.learnMG(kn, R.fac);
+    return kn;
+  }
   var TT = {}, ABQ = [];   // (ABQ: the quests the page says to abandon, for scripts/check-level-route.cjs)
   function tinTicks() { TT = {}; Object.keys(ticks).forEach(function (k) { var m = /^(\d+):turnin$/.exec(k), q = m ? R.steps[+m[1]] && R.steps[+m[1]].q : (/^q(\d+):turnin$/.exec(k) || [])[1]; if (q) TT[+q] = 1; }); }
   function setTick(r, on) {
@@ -2599,7 +2619,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function tripSecs(st, L) {
     var hs = pick && skipStop ? skipStop : hereStop, w0 = function (x) { return x && x.rows.map(function (r) { return r.s; }).find(function (s) { return s && s.w; }); };
     var a = w0(hs), b = w0(st); if (!a || !b) return 0;
-    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); });
+    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); }); tpKn(kn);
     if (!known) rows.slice(0, here).forEach(function (r) { if (r.k === 'fp') kn.add(r.nd); else if (r.s && r.s.t === 'fp' && r.s.nd) kn.add(r.s.nd); });
     var o = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls }, pt = function (s) { return { map: s.w[0], x: s.w[1], y: s.w[2] }; };
     try { return T.route(pt(a), pt(b), o).secs + T.route(pt(b), pt(a), o).secs; } catch (e) { return 0; }
@@ -2879,7 +2899,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   var OTW = {};
   function onTheWay(seq) {
     if (seq.length < 3 || !T) return seq;
-    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); });
+    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); }); tpKn(kn);
     var o = { known: kn, fac: R.fac[0], lvl: Math.floor(myLevel() || 1), cls: R.cls }, ck = kn.size + ':' + o.lvl;
     var pt = function (st, last) { var w = stW(st, last); return w && w.w ? { map: w.w[0], x: w.w[1], y: w.w[2] } : null; };
     var tt = function (a, b) {
@@ -3120,7 +3140,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // the start line: where, and how you get there from where you are
     var wh = snap && snap.where, st0 = hereStop.rows.find(function (r) { return r.s && r.s.w; }), trip = '';
     if (wh && wh.cont != null && wh.wx != null && st0) {
-      var kn = new Set(known ? Array.from(known) : []);
+      var kn = new Set(known ? Array.from(known) : []); tpKn(kn);
       (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); });
       if (!known) rows.slice(0, here).forEach(function (r) { if (r.k === 'fp') kn.add(r.nd); else if (r.s && r.s.t === 'fp' && r.s.nd) kn.add(r.s.nd); });
       var from = { map: wh.cont, x: wh.wx, y: wh.wy }, to = { map: st0.s.w[0], x: st0.s.w[1], y: st0.s.w[2], zone: zn(st0.s.z) };
@@ -3292,7 +3312,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var obs = qd[8] || [], one = !s.pl && obs.length === 1 && obs[0][1].length === 1 && obs[0][1][0].length === 3 ? obs[0] : null;
         var lab = s.pl && !/^Spot \d/.test(s.pl) ? s.pl : one ? one[0] : '', at = (s.pl || one) && s.a && s.a[1] != null ? (+s.a[1]).toFixed(1) + ', ' + (+s.a[2]).toFixed(1) : '';
         txt = wi(DOI[qd[6]] || 'do') + 'Do <b>' + esc(qn(s.q)) + '</b>' + ptag(s.q) + tags + (lab || at ? '<small class="at"' + wayAttr(s.a && AREA2UM[s.a[0]], s.a && s.a[1], s.a && s.a[2], lab) + '>' + esc(lab) + (lab && at ? ' · ' : '') + at + '</small>' : '') +
-          (qd[5] && (!s.pl || firstDo(r, s.q)) ? '<small class="ob">' + esc(objPlain(qd[5])) + '</small>' : '') + (dn ? '' : sqLines(s));
+          (qd[5] && (!s.pl || firstDo(r, s.q)) ? '<small class="ob">' + esc(objPlain(qd[5])) + '</small>' : '') + (dn ? '' : sqLines(s) + skLines(s));
       }
       else if (s.t === 'train') { txt = wi('c_' + String(R.cls).toLowerCase()) + 'Train ' + s.sp.length + ' spells' + (s.trip ? ' <span class="tag lv">trip</span>' : '') + '<small>' + s.sp.map(function (x) { return esc(M.spells[x[0]] || x[0]) + (x[2] > 1 ? ' ' + x[2] : ''); }).join(', ') + '</small>'; xp = coin(s.cost); }
       else if (s.t === 'fp') txt = wi(fly()) + 'Get the flight path';
@@ -3311,6 +3331,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var v = h[5] === 1 ? '<b class="sq-go">take it</b> · +' + k + ' xp, ~' + mins(h[4]) : h[5] === 0 ? '<b class="sq-no">skip it</b> · +' + k + ' xp is slow for ~' + mins(h[4]) : 'your call · no time data';
       return '<small class="sq" title="Drop chance from Classic. Forever may differ.">If <b>' + esc(h[1]) + '</b> drops' + (h[2] ? ' (about ' + (h[2] >= 1 ? Math.round(h[2]) : h[2].toFixed(1)) + '%)' : '') + (qn2 && qn2 !== h[1] ? ', it starts <b>' + esc(qn2) + '</b>' : ', it starts a quest') + ': ' + v + '</small>';
     }).join('');
+  }
+  // shared kills (planner/sharekills.js, RestedXP's background objectives): quests in your log the same kills here also
+  // fill, with the monster you meet most there. s.sk = [[quest, monster], ...]
+  function skLines(s) {
+    var l = (s.sk || []).filter(function (h) { return !doneQ.has(h[0]) && !TT[h[0]] && (!logQ.size || logQ.has(h[0])); });
+    if (!l.length) return '';
+    return '<small class="sq sk">Same kills also count for ' + l.map(function (h) { return '<b>' + esc(qn(h[0])) + '</b>' + (h[1] ? ' (' + esc(h[1]) + ')' : ''); }).join(', ') + '</small>';
   }
   // the game's objective sentence without its last "then return to X" part (the hand-in line says that)
   function objShort(t) {
@@ -3475,7 +3502,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var to = { map: to0.w[0], x: to0.w[1], y: to0.w[2], zone: zn(to0.z) };
     var near = from.map === to.map && Math.hypot(from.x - to.x, from.y - to.y) <= (z != null && z !== to0.z ? 150 : 300);
     if (near) return null;
-    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); });
+    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); }); tpKn(kn);
     if (!known) rows.slice(0, skipStop.rows[0].n).forEach(function (r) { if (r.k === 'fp') kn.add(r.nd); else if (r.s && r.s.t === 'fp' && r.s.nd) kn.add(r.s.nd); });
     var key = [from.map, Math.round(from.x), Math.round(from.y), to.map, Math.round(to.x), Math.round(to.y), kn.size].join(',');
     if (!(key in GOL)) {
@@ -3519,12 +3546,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       h.push('<div class="cu"><b>Going back:</b> ' + (pp.length > 1 ? plan1 + '<br>Here: ' : '') + cs.length + (cs.length === 1 ? ' stop' : ' stops') + (pp.length > 1 ? '' : ' here') + ' (marked <span class="cu-m">go</span>). Skip the rest. ' + thenHtml(tn) + '</div>');
     }
     // not worth it while going back: the undone stops of this part before where you left off
-    var isSkip = function (st) { return cs && !stopDone(st) && cs.indexOf(st) < 0 && (skipStop.ch !== c || st.gi < skipStop.gi); };
+    // (also once this part's going-back stops are all done: its stops behind you stay "skip", Jun 30 Nov: after
+    // Razorfen Downs the stops before it turned back into normal stops)
+    var isSkip = function (st) { return !!(pick && skipStop) && !stopDone(st) && st !== skipStop && (cs ? cs.indexOf(st) < 0 && (skipStop.ch !== c || st.gi < skipStop.gi) : st.gi < skipStop.gi && gs.indexOf(st) < 0); };
     var sh = function (st) {
       var x = stopHtml(st, c, rdy);
       if (pick && st === skipStop) return x.replace('<span class="n">', '<span class="cu-m">back here</span><span class="n">');
-      if (!cs || stopDone(st) || cs.indexOf(st) < 0 && !isSkip(st)) return x;
+      if (stopDone(st)) return x;
       if (isSkip(st)) return x.replace('class="stop', 'class="stop cu-skip');
+      if (!cs || cs.indexOf(st) < 0) return x;
       x = x.replace('class="stop', 'class="stop cu-go').replace('<span class="n">', '<span class="cu-m">go</span><span class="n">');
       if (st === last) return x + '<div class="cu-last">Last stop here. ' + thenHtml(tn) + '</div>';
       var gn = gs[gs.indexOf(st) + 1];   // (the next going-back stop is in another part: say so, so the trip line after this stop reads right)
@@ -3554,7 +3584,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (gs.length) { var gsl = [], gsi = []; c.items.forEach(function (it, ix) { if (it.st && gs.indexOf(it.st) >= 0 && !stopDone(it.st)) { gsl.push(it); gsi.push(ix); } });
       gsl.sort(function (a, b) { return gs.indexOf(a.st) - gs.indexOf(b.st); }); items = c.items.slice(); gsi.forEach(function (ix, k) { items[ix] = gsl[k]; }); }
     var nxSt = function (ix) { for (var j = ix + 1; j < items.length; j++) if (items[j].st) return items[j].st; return null; };
-    var legOff = function (ix) { var n = nxSt(ix); return gs.length && n && (gs.indexOf(n) >= 0 || !full && (cs || skipStop.ch === c) && n.gi < skipStop.gi); };
+    var legOff = function (ix) { var n = nxSt(ix); return gs.length && n && (gs.indexOf(n) >= 0 || !full && n.gi < skipStop.gi); };
     var goIn = function (st) { if (gs.indexOf(st) >= 0 && !stopDone(st)) h.push(goLegHtml(st)); };
     items.forEach(function (it, ix) {
       if (it.k === 'leg' && legOff(ix)) return;
@@ -4088,6 +4118,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       else e.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
   }
+  // a stop's own key, the same across redraws (stop numbers and objects change when lines come or go)
+  function stKey(st) { var r = st.rows.find(function (r) { return r.k === 'step' || r.k === 'fp'; }) || st.rows[0]; return r ? r.k + r.i : 'g' + st.gi; }
+  function byKey(k) { return stops.find(function (st) { return stKey(st) === k; }); }
   function firstOpen(c) { return c ? c.stops.find(function (x) { return !stopDone(x); }) || c.stops[0] : null; }
   function goStop(gi) { select(gi, true); $('split').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
@@ -4112,7 +4145,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       else if (cb.dataset.stop != null) { if (cb.checked) tickAlso(stops[+cb.dataset.stop]); stops[+cb.dataset.stop].rows.forEach(function (r) { if (r.k !== 'travel') setTick(r, cb.checked); }); if (cb.checked) markAt(stops[+cb.dataset.stop]); }
       else setTick(rows[+cb.dataset.r], cb.checked);
       saveTicks();
+      var h0 = hereStop && stKey(hereStop), own = h0 && cb.closest('.stop') && +cb.closest('.stop').dataset.st === hereStop.gi;
       var keep = $('side').scrollTop; render(); $('side').scrollTop = keep;
+      // you finished the stop you're at: the list moves on with you, into the next part too (Jun 30 Nov: after the
+      // last going-back stop in Razorfen Downs the page stayed there)
+      var o0 = own && byKey(h0);
+      if (o0 && stopDone(o0) && hereStop && stKey(hereStop) !== h0) select(hereStop.gi, true);
       return;
     }
     var s = e.target.closest('[data-st]'); if (s) select(+s.dataset.st, false);
