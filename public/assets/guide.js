@@ -38,7 +38,9 @@
     if (other) h += ' · follows <b>' + esc((NAMES[race] || race) + ' ' + cls) + '</b> · <a href="#" data-g-show>show it</a>';
     var old = j && ((!g.plan && j.routes && j.routes[g.route] && j.routes[g.route] !== g.routeV) || newer(j.addon, g.addon));   // (with the page's plan the addon has the page's own route lines)
     if (old) h += ' · <span style="color:var(--warn)">older route than this page</span> <a href="/downloads/JunhotsGuide.zip" download>get the new addon</a>';
+    h += ' · <a href="#" data-g-copy title="Then in game: /jg paste, Ctrl+V">copy plan for the game</a>';
     out.innerHTML = h; out.hidden = false;
+    out.querySelector('[data-g-copy]').onclick = function (e) { e.preventDefault(); if (window.wsGuideCopy) window.wsGuideCopy(); };
     var a = out.querySelector('[data-g-show]');
     if (a) a.onclick = function (e) {
       e.preventDefault();
@@ -124,11 +126,61 @@
       '-- The addon follows it after /reload. Delete this file to go back to the addon\'s own route order.\n' +
       'local _, ns = ...\nns.PLAN = ' + lua(Object.assign({ t: t }, p)) + '\n';
   }
+  // ---- the plan as a code to paste in game (/jg paste): Chrome can't write into Program Files, where most WoW
+  // installs are, so this works for everyone. The addon has the route's own lines: the code carries the stops, the
+  // order and the ticks, plus lines the page added (quests from your log, flight paths). LZW-packed, 6 bits a char.
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  function pack(json) {
+    var b = new TextEncoder().encode(json), dict = new Map(), next = 256, w = 9, out = [], acc = 0, nb = 0, sum = 0;
+    var put = function (c) { acc += c * Math.pow(2, nb); nb += w; while (nb >= 6) { out.push(B64[acc % 64]); acc = Math.floor(acc / 64); nb -= 6; } };
+    var cur = b.length ? b[0] : -1;
+    for (var i = 1; i < b.length; i++) {
+      var k = cur * 256 + b[i], f = dict.get(k);
+      if (f !== undefined) { cur = f; continue; }
+      put(cur);
+      if (next < 65536) { dict.set(k, next++); if (next > Math.pow(2, w) && w < 16) w++; }
+      cur = b[i];
+    }
+    if (cur >= 0) put(cur);
+    if (nb > 0) out.push(B64[acc % 64]);
+    for (var j = 0; j < b.length; j++) sum = (sum * 31 + b[j]) % 16777213;
+    return 'JG1.' + b.length.toString(36) + '.' + sum.toString(36) + '.' + out.join('');
+  }
+  var runs = function (a) {
+    var out = [];
+    for (var k = 0; k < a.length;) { var j = k; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j === k ? String(a[k]) : a[k] + '-' + a[j]); k = j + 1; }
+    return out.join(',');
+  };
+  function codeOf(S) {
+    var p = planOf(S), n0 = S.R.n0 || S.R.steps.length, ck = 0, Q = {}, N = {};
+    // (the addon checks the route's lines are the same as this page's: line type and quest, in order)
+    for (var i = 0; i < n0; i++) ck = (ck * 31 + p.L[i][0].charCodeAt(0) * 7 + (p.L[i][1] || 0)) % 2147483629;
+    var F = p.L.slice(n0);
+    F.forEach(function (l) { var ex = l[8] || {}; if (l[1] && p.Q[l[1]]) Q[l[1]] = p.Q[l[1]]; ['dm', 'npc'].forEach(function (k) { if (ex[k] && p.NPC[ex[k]]) N[ex[k]] = p.NPC[ex[k]]; }); });
+    var o = { v: 1, t: Math.floor(Date.now() / 1000), r: p.route, nm: p.name, n: n0, k: ck, C: p.C,
+      P: p.P.map(function (st) { var a = [st.c, st.n, st.ti || 0, st.d || 0, runs(st.L)]; if (st.N) a.push(st.N); return a; }),
+      F: F, Q: Q, N: N, o: p.order, f: p.from, h: p.here, d: runs(p.done) };
+    return pack(JSON.stringify(o));
+  }
+  window.wsGuideCopy = function () { copyCode(lastK, lastH); };
+  var lastK = null, lastH = null;   // (the plan send() saw last: copying it from the line counts as sent too)
+  window.wsGuideCode = function () { return window.lrState ? codeOf(window.lrState()) : null; };   // (tests)
+  function copyCode(k, h0) {
+    var S = window.lrState && window.lrState();
+    if (!S || !S.snap || !S.hereStop) { toast('Load your character first (Gear Snapshot file), so the page knows where you are.', true); return; }
+    var c; try { c = codeOf(S); } catch (e) { toast('Could not make the plan code.', true); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(function () {
+      if (k) { var m = sentOf(); m[k] = h0; localStorage.setItem(KEY, JSON.stringify(m)); }
+      bar(null);
+      toast('✓ Plan copied. In game: <b>/jg paste</b>, then <b>Ctrl+V</b>.');
+    }, function () { toast('Your browser blocked copying. Try again.', true); });
+  }
+
   window.wsGuidePlan = function () { return window.lrState ? planOf(window.lrState()) : null; };   // (tests)
   window.wsGuidePlanText = function () { var p = window.wsGuidePlan(); return p && planText(p, Math.floor(Date.now() / 1000)); };   // (tests)
 
-  // where it goes: the WoW folder the site reads your files from (when it is _forever_ or World of Warcraft), or a
-  // folder picked for this (the addon's own folder, or _forever_)
+  // written by itself when the page may write in the WoW folder it reads your files from (_forever_ or World of
+  // Warcraft, not in Program Files); else the bar offers the code to paste
   var idb = function (mode, fn) {
     return new Promise(function (ok, no) {
       var r = indexedDB.open('ws-files', 1);
@@ -173,17 +225,6 @@
     b.querySelector('button').onclick = function () { try { sessionStorage.setItem('ws.guideNo', '1'); } catch (e) {} b.remove(); };
     document.body.appendChild(b);
   }
-  function pickFolder(text, k, h0) {
-    if (!window.showDirectoryPicker) return;
-    window.showDirectoryPicker({ id: 'wow', mode: 'readwrite', startIn: 'desktop' }).then(function (h) {
-      return addonDir(h).then(function (d) {
-        if (!d) { toast('No Junhots Guide addon in “' + esc(h.name) + '”. Pick <b>_forever_</b> (or Interface\\AddOns\\JunhotsGuide in it).', true); return; }
-        return idb('readwrite', function (s) { return s.put({ key: 'guideDir', handle: h, name: h.name, at: Date.now() }); })
-          .then(function () { return write({ dir: d, h: h }, text, false); })
-          .then(function (ok) { if (ok) { var m = sentOf(); m[k] = h0; localStorage.setItem(KEY, JSON.stringify(m)); toast('✓ Plan sent to Junhots Guide. In game, type <b>/reload</b>.'); } });
-      });
-    }, function () {});
-  }
   var pend = null, busy = false;
   function send() {
     var S = window.lrState && window.lrState(); if (!S || !S.snap || !S.R || !S.hereStop) return;   // (only with your character loaded: a plan for you)
@@ -193,9 +234,11 @@
     var p = planOf(S), k = p.route + '|' + (p.name || ''), g = function (st) { return S.stops.indexOf(st) + 1; };
     var h0 = hash(lua([p.route, p.name, p.P, S.pick && S.skipStop ? (S.pick.all || S.pick.sts).map(g).concat(g(S.skipStop)) : 0]));
     var text = planText(p, Math.floor(Date.now() / 1000), h0);
+    lastK = k; lastH = h0;
     busy = true;
     target().then(function (t) {
-      if (!t) { if (sentOf()[k] !== h0 && !sessionStorage.getItem('ws.guideNo')) bar('Send this plan to Junhots Guide', function () { pickFolder(text, k, h0); }); return; }
+      // (no folder the page may write to, like WoW in Program Files: a code to paste in game, offered when the plan is new)
+      if (!t) { if (sentOf()[k] !== h0 && !sessionStorage.getItem('ws.guideNo')) bar('New plan · <b>copy it for Junhots Guide</b>', function () { copyCode(k, h0); }); return; }
       // the plan in the addon folder now: the same one, nothing to do (a new addon download has none: send it again)
       return t.dir.getFileHandle('Plan.lua').then(function (fh) { return fh.getFile(); }).then(function (f) { return f.text(); }, function () { return ''; })
         .then(function (cur) { return cur.indexOf('-- plan ' + h0 + '\n') >= 0 ? null : write(t, text, true); }).then(function (ok) {
