@@ -44,8 +44,9 @@ def export(data_dir):
     ZNAMES = set(ZN.values()) | set('The ' + z for z in ZN.values())
     lines, lindex, routes, usedQ, usedN = [], {}, {}, set(), set()
     for f in sorted(glob.glob(os.path.join(data_dir, 'routes', '*.json'))):
-        if f.endswith('-opt.json') or re.search(r'-(up|u\d)', os.path.basename(f)): continue
+        if re.search(r'-(up|u\d)', os.path.basename(f)): continue
         r = json.load(open(f))
+        alt = f.endswith('-opt.json')   # (far-off dungeon quests on: only for a plan pasted from the page, never picked on its own)
         ids, lvs, xps = [], [], []
         for s in r['steps']:
             a = s.get('a') or [s.get('z'), None, None]
@@ -76,6 +77,7 @@ def export(data_dir):
         routes[r['id']] = dict(race=r['race'], cls=r['cls'], fac=r['fac'], start=r['start'], v=h, n=len(ids), ids=','.join(runs),
                                lv=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(lvs) if k == 0 or v != lvs[k - 1]),
                                xp=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(xps) if v))
+        if alt: routes[r['id']]['alt'] = True
     hdr = '-- Made by scripts/guide_addon.py (wow.junhots.com) from the website\'s route files. Do not edit by hand.\nlocal _, ns = ...\n'
     out = {}
     for i in range(0, len(lines), CH):
