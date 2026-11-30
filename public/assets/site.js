@@ -334,6 +334,7 @@
     takeFiles(best, false).then(function (got) { toast('✓ Loaded: ' + esc(got.join(', ')) + '.'); drawPop(); });
   }
   window.wsFiles = { sync: function () { return syncFolder(false); }, get: getRec, linked: function () { return !!ls.get('ws.dir'); } };
+  window.wsToast = function (m, err) { toast(m, err); };   // (guide.js: "plan sent, /reload in game")
   // Prices for visitors who have not loaded their own scan:
   //  - hourly from Blizzard's own auction data for the visitor's auction house (/api/bliz?h=us-113, from the GitHub job
   //    scripts/blizzard_prices.py), with suffix prices; for US house 113 (the big Horde house) also

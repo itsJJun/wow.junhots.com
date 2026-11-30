@@ -20,7 +20,7 @@ ADDON = os.path.join(SRC, 'guide-addon/src/JunhotsGuide')
 DATA = os.path.join(PUB, 'level-route/data')
 NAME = 'JunhotsGuide'
 GEAR_PAGE = os.path.join(PUB, 'gear-upgrades/index.html')   # its data file: the items + our own stat weights the page uses
-SKIP_MEDIA = {'Inter-Regular.ttf'}   # not used by the addon (Medium reads better at game sizes)
+SKIP_MEDIA = {'Inter-Regular.ttf'}   # not used by the addon (Medium reads better at game sizes). (Plan.lua ships empty: the website writes it, and sends it again when an update emptied it)
 T = {'accept': 'a', 'turnin': 't', 'do': 'd', 'section': 's', 'hearth': 'h', 'bind': 'b', 'fp': 'f', 'train': 'r', 'note': 'n'}
 CH = 2500   # route lines per Data_Lines_N.lua
 
