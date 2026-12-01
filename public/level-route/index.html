@@ -3728,11 +3728,26 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function follow() { jumped = false; var keep = $('side').scrollTop; render(); if (hereStop) select(hereStop.gi, true); else $('side').scrollTop = keep; }
   $('doneBtn').onclick = function () {
     var st = sel || hereStop; if (!st) return; undoTicks = null; var h = remember();
-    tickAlso(st); st.rows.forEach(function (r) { if (r.k !== 'travel') setTick(r, true); }); markAt(st); saveTicks(); h.a = JSON.stringify(ticks);
+    tickAlso(st); st.rows.forEach(function (r) { if (r.k !== 'travel') setTick(r, true); }); tickFollowUps(st); markAt(st); saveTicks(); h.a = JSON.stringify(ticks);
     if (st === hereStop) return follow();
     var nx = stops.slice(st.gi + 1).find(function (x) { return !stopDone(x); });
     var keep = $('side').scrollTop; render(); if (nx) select(nx.gi, true); else $('side').scrollTop = keep;
   };
+  // Done also takes a follow-up the same NPC gives right after a hand-in at this stop that was hidden until that hand-in
+  // was ticked (Durotar Orc Shaman, 1 Dec: Rescue OOX-22/FE! only showed after Done on Find OOX-22/FE!, so Done never
+  // moved you on). Only pickups among the route lines from the stop's first line to 3 past its last, at the hand-in's spot.
+  function tickFollowUps(st) {
+    var tq = {}, at = [], lo = Infinity, hi = -1, own = {};
+    st.rows.forEach(function (r) { if (r.k !== 'step') return; [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
+      if (m.i >= R.n0) return; own[m.i] = 1; lo = Math.min(lo, m.i); hi = Math.max(hi, m.i);
+      if (m.s.t === 'turnin' && m.s.q) { tq[m.s.q] = 1; if (m.s.w) at.push(m.s.w); } }); });
+    var v = pick && skipStop && (pick.all || pick.sts).indexOf(st) >= 0 ? 2 : 1;
+    for (var i = lo; i <= Math.min(hi + 3, R.n0 - 1); i++) {
+      var s = R.steps[i]; if (own[i] || !s || s.t !== 'accept' || !s.q || !s.w || ticks[i + ':accept']) continue;
+      var p = (M.quests[s.q] || [])[9]; if (!p || !p[0].concat(p[1]).some(function (x) { return tq[x]; })) continue;
+      if (at.some(function (w) { return w[0] === s.w[0] && Math.hypot(w[1] - s.w[1], w[2] - s.w[2]) < 5; })) ticks[i + ':accept'] = v;
+    }
+  }
   // Started mid-way: tick every stop before the one on the card (Undo puts the ticks back)
   var undoTicks = null;
   $('startBtn').onclick = function () {
