@@ -210,6 +210,26 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-up h3 { margin: 1px 0 3px; font-size: 15px; }
 .ws-up p { margin: 0; color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
 .ws-up a { color: var(--accent); }
+.ws-utabs { max-width: 880px; position: relative; }
+.ws-utabs > input { position: absolute; opacity: 0; pointer-events: none; }
+.ws-utabs > label { display: inline-flex; align-items: center; gap: 7px; margin: 0 4px 14px 0; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  font-weight: 600; font-size: 14px; color: var(--muted); border: 1px solid var(--line); background: var(--panel); }
+.ws-utabs > label span { font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--raised); color: var(--muted); }
+.ws-utabs > label:hover { color: var(--ink); border-color: var(--line2); }
+.ws-utabs > input:checked + label { color: var(--ink); border-color: var(--gold-line, var(--accent)); box-shadow: inset 0 0 0 1px var(--gold-line, var(--accent)); }
+.ws-utabs > input:checked + label span { background: color-mix(in srgb, var(--gold, var(--accent)) 22%, transparent); color: var(--gold, var(--accent)); }
+.ws-utabs > input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ws-ut-fix, #ws-ut-fix:checked ~ .ws-ut-new { display: none; }
+#ws-ut-fix:checked ~ .ws-ut-fix { display: grid; }
+.ws-fixes { gap: 4px; }
+.ws-fixes section { display: grid; grid-template-columns: 110px 1fr; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ws-fixes section:first-child { border-top: 0; }
+.ws-fixes time { color: var(--muted); font-size: 12.5px; padding-top: 2px; }
+.ws-fixes ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.ws-fixes li { color: color-mix(in srgb, var(--ink) 72%, var(--muted)); font-size: 13.5px; line-height: 1.45; }
+.ws-fixes li b { color: var(--ink); font-weight: 600; }
+.ws-fixes a { color: var(--accent); }
+@media (max-width: 640px) { .ws-fixes section { grid-template-columns: 1fr; gap: 4px; } .ws-utabs > label { font-size: 13px; padding: 5px 10px; gap: 5px; margin-right: 2px; } }
 .ws-404 { min-height: 50vh; align-content: center; }
 
 @media (max-width: 899px) {
