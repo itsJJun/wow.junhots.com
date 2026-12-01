@@ -2888,6 +2888,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       rows.forEach(function (r) { if (r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); })) {
         var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st); } });
     });
+    // a stop where you ticked a line on the trip back stays on it until its lines are done: you're there (a WANTED
+    // poster's two quests: ticking one quest's kill first used to drop the other quest's lines from the trip)
+    stops.forEach(function (st) {
+      if (st === hereStop || st.gi >= hereStop.gi || best.sts.indexOf(st) >= 0 || stopDone(st) || skip.indexOf(st.ch.name) >= 0) return;
+      if (st.rows.some(function (r) { return r.k === 'step' && rkeys(r).some(function (k) { return T2H[k] === 2; }); })) best.sts.push(st);
+    });
     for (var k = 0; k < best.sts.length && k < 400; k++) needs(best.sts[k]).forEach(function (r) {
       var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; });
       if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st);
