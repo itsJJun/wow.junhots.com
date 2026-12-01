@@ -2855,7 +2855,6 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (r.k !== 'step') return;
         [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
           var s = m.s, q = s.q; if (!q || doneQ.has(q) || TT[q] || ticks[m.i + ':' + s.t] || s.t === 'do' && inLogDone(s) || rdOff(s)) return;   // (a drop quest you don't have pulls in no stop)
-          if (!logQ.has(q) && M.quests[q] && (M.quests[q][1] || 0) <= g) return;   // (nor a grey quest you don't have: Jun 1 Dec, level 53 sent back to Rog'mar for level 39 pickups)
           if (s.t === 'accept') {
             if (logQ.has(q)) return;
             var p = (M.quests[q] || [])[9]; if (!p) return;
