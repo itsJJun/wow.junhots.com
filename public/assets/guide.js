@@ -9,6 +9,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var info = fetch('/downloads/JunhotsGuide.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  var infoJ = null; info.then(function (j) { infoJ = j; });
   var NAMES = { NightElf: 'Night Elf', SkyborneA: 'Skyborne', SkyborneH: 'Skyborne' };
   var newer = function (a, b) {   // version a newer than b ("0.1.10" > "0.1.9")
     a = String(a || '0').split('.').map(Number); b = String(b || '0').split('.').map(Number);
@@ -178,9 +179,12 @@
     var p = planOf(S), n0 = S.R.n0 || S.R.steps.length, ck = 0, Q = {}, N = {};
     // (the addon checks the route's lines are the same as this page's: line type and quest, in order)
     for (var i = 0; i < n0; i++) ck = (ck * 31 + p.L[i][0].charCodeAt(0) * 7 + (p.L[i][1] || 0)) % 2147483629;
+    // the route's own lines too (A, with all their quests and people) unless the addon's saved file shows it has this
+    // site's route data: an addon from before the last route update still follows the plan
+    var same = last && infoJ && last.data && last.data === infoJ.data, A = same ? null : p.L.slice(0, n0);
     var F = p.L.slice(n0);
-    F.forEach(function (l) { var ex = l[8] || {}; if (l[1] && p.Q[l[1]]) Q[l[1]] = p.Q[l[1]]; ['dm', 'npc'].forEach(function (k) { if (ex[k] && p.NPC[ex[k]]) N[ex[k]] = p.NPC[ex[k]]; }); });
-    var o = { v: 1, t: Math.floor(Date.now() / 1000), r: p.route, nm: p.name, n: n0, k: ck, C: p.C,
+    (A ? p.L : F).forEach(function (l) { var ex = l[8] || {}; if (l[1] && p.Q[l[1]]) Q[l[1]] = p.Q[l[1]]; ['dm', 'npc'].forEach(function (k) { if (ex[k] && p.NPC[ex[k]]) N[ex[k]] = p.NPC[ex[k]]; }); });
+    var o = { v: 1, t: Math.floor(Date.now() / 1000), r: p.route, nm: p.name, n: n0, k: ck, C: p.C, A: A,
       P: p.P.map(function (st) { var a = [st.c, st.n, st.ti || 0, st.d || 0, runs(st.L)]; if (st.N) a.push(st.N); return a; }),
       F: F, Q: Q, N: N, o: p.order, f: p.from, h: p.here, d: runs(p.done),
       s: S.snap ? [S.snap.level || 0, (S.snap.done || []).length, S.snap.at || ''] : null };   // (the addon says when your game is well past this character file)
