@@ -83,6 +83,11 @@ def run(lua_src):
     check('a blank name keeps the last good gear', get('waist()') == 10004)
     ex('NAME = "Jun"; ev("PLAYER_EQUIPMENT_CHANGED")')
     check('saving works again once the character answers', get('waist()') == 10005)
+    # (1.13) a hand-in logs your level and the XP and copper it gave (the Level route checks its quest XP with it)
+    ex('function evq(name, ...) NOW = NOW + 60; handler(nil, name, ...); runTimers() end')
+    ex('evq("QUEST_TURNED_IN", 2981, 4350, 1200)')
+    last = get('(function() local t = db("track"); local e = type(t) == "table" and rawget(t, "e"); return type(e) == "table" and e[#e] or "" end)()') or ''
+    check('a hand-in logs the quest, your level, its XP and copper (got "%s")' % last, str(last).split(',')[2:3] == ['2981'] and str(last).endswith(',52,4350,1200'))
     return fails
 
 
