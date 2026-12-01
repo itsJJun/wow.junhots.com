@@ -43,6 +43,12 @@ def export(data_dir):
     Q, NPC, ZN = meta['quests'], meta['npcs'], meta['zones']
     ZNAMES = set(ZN.values()) | set('The ' + z for z in ZN.values())
     lines, lindex, routes, usedQ, usedN = [], {}, {}, set(), set()
+    # a line's town: the flight master's town within 300 yards (the page's placeName, for a stop with several people)
+    TX = list(json.load(open(os.path.join(data_dir, 'travel.json')))['taxi'].values())
+    def town(w):
+        if not w or w[0] is None: return None
+        b = min(((math.hypot(t[1] - w[1], t[2] - w[2]), t[3]) for t in TX if t[0] == w[0]), default=None)
+        return b[1].split(',')[0] if b and b[0] < 300 else None
     for f in sorted(glob.glob(os.path.join(data_dir, 'routes', '*.json'))):
         if re.search(r'-(up|u\d)', os.path.basename(f)): continue
         r = json.load(open(f))
@@ -60,6 +66,8 @@ def export(data_dir):
             if s.get('lvls'): ex['lvls'] = s['lvls']
             if s.get('cost'): ex['cost'] = s['cost']
             if s.get('in'): ex['i'] = 1
+            tn = town(s.get('w'))
+            if tn: ex['tn'] = tn
             rec = [T.get(s['t'], 'n'), s.get('q') or 0, a[0] or 0, a[1], a[2], w[0], w[1], w[2], ex or None]
             key = json.dumps(rec, sort_keys=True)
             if key not in lindex:
@@ -98,6 +106,17 @@ def export(data_dir):
         objs = [o[0] for o in (m[8] or [])]
         b.append('[%d]={%s,%s,%s,%s,%s,%s,%s},\n' % (q, lua(m[0]), lua(m[1]), lua(m[3]), lua(m[4]), lua(placeOf(m, m[3])),
                                                      lua(objs) if objs else 'nil', lua(placeOf(m, m[4]))))
+    # a quest's chain (the route page's chainOf): its first quest, walking the first pre-quest up to 30 times
+    def chain(q):
+        for _ in range(30):
+            p = (Q.get(str(q)) or [None] * 10)[9] or [[], []]
+            b0 = (p[0][0] if p and len(p) > 0 and p[0] else None) or (p[1][0] if len(p) > 1 and p[1] else None)
+            if not b0: break
+            q = b0
+        return q
+    ch = {q: chain(q) for q in sorted(usedQ)}
+    b.append('}\nns.CHAIN = {\n')
+    b += ['[%d]=%d,\n' % (q, c) for q, c in ch.items() if c != q]
     b.append('}\nns.ZONE = {\n')
     b += ['[%s]=%s,\n' % (k, lua(v)) for k, v in sorted(ZN.items(), key=lambda kv: int(kv[0]))]
     b.append('}\nns.NPC = {\n')
