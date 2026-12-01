@@ -2924,6 +2924,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
           if (s.t === 'accept') { var p = (M.quests[s.q] || [])[9] || [[], []]; if (!p[0].every(function (y) { return t2.has(y); }) || p[1].length && !p[1].some(function (y) { return t2.has(y); })) ok = false; h2.add(s.q); }
           else { if (!h2.has(s.q)) ok = false; if (s.t === 'do' && !inLogDone(s) && o2[s.q]) o2[s.q]--; if (s.t === 'turnin') { if (o2[s.q]) ok = false; t2.add(s.q); } }
         }); });
+        // the quest log holds 40 quests (Forever): a stop's pickups wait until hand-ins on the trip make room
+        var nIn = Math.max(0, (snap && snap.n || 0) - logQ.size); h2.forEach(function (q) { if (!t2.has(q)) nIn++; });
+        if (ok && nIn > 40 && st.rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q && !have.has(s.q); }); })) ok = false;
         return ok ? [h2, t2, o2] : null;
       };
       while (cand.length) {
