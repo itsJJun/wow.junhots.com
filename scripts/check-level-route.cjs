@@ -17,6 +17,7 @@ const FILT = process.argv[2] || '';
 // SEED=n picks other random progress states; LVS=12,16,20 sets the levels (default 14,22,30,38,46,54)
 const SEED = +(process.env.SEED || 0), TICKS = +(process.env.TICKS || 2), TALL = process.env.TALL !== '0', LVS = (process.env.LVS || '14,22,30,38,46,54').split(',').map(Number);
 const path = require('path'), http = require('http');
+const GAMEREQ = require('./route-gamereq.cjs');
 const PUB = process.env.PUB || path.join(__dirname, '..', 'public'), D = PUB + '/level-route/data/';   // PUB=<folder>: test another copy of the site (the live one, to compare)
 const META = JSON.parse(fs.readFileSync(D + 'route-meta.json'));
 const QA = JSON.parse(fs.readFileSync(D + 'quests-all.json')).q;
@@ -268,6 +269,7 @@ let PORT;
       if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); s = s.replace('  function loadSPF(text) {', HOOK); await rt.fulfill({ response: r, body: s }); });
     for (const id of list) {
       const R = JSON.parse(fs.readFileSync(D + 'routes/' + id + '.json'));
+      GAMEREQ.find(R).forEach(x => bad.push([id, 0, 'game data', 'quest your race or class cannot take', x.q, x.why]));   // (Blizzard's own quest requirements)
       const p = await ctx.newPage(); p.on('pageerror', e => errs.push(id + ': ' + e.message));
       await p.addInitScript(([r, c]) => { localStorage.clear(); localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', c); }, [R.race, R.cls]);
       await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' }); await p.waitForFunction(() => window.__lrT && window.__lrT.qa(), null, { timeout: 60000 });   // the every-quest list is loaded
