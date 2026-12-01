@@ -351,7 +351,7 @@ def build_home(updates):
     latest = ''
     if updates:
         latest = ('<section class="ws-sec"><h2>Latest updates</h2><div class="ws-ups">%s</div>'
-                  '<a href="/updates/" style="color:var(--muted);font-size:13px">All updates</a></section>' % ''.join(update_html(u, True) for u in updates[:2]))
+                  '<a href="/updates/" style="color:var(--muted);font-size:13px">All updates</a></section>' % ''.join(update_html(u, True) for u in [x for x in updates if x.get('kind') != 'fix'][:2]))
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
             '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn</span></div>'
@@ -375,9 +375,25 @@ def update_html(u, lazy):
             % (img, d.isoformat(), d.strftime('%b %-d, %Y'), esc(u['title']), esc(u['text']), link))
 
 
+def fix_html(day, us):
+    d = datetime.date.fromisoformat(day)
+    rows = ''.join('<li><b>%s</b> %s%s</li>' % (esc(u['title']), esc(u['text']),
+                   ' <a href="%s">%s</a>' % (esc(u['link']), esc(u.get('linkText') or 'Open')) if u.get('link') else '') for u in us)
+    return '<section><time datetime="%s">%s</time><ul>%s</ul></section>' % (d.isoformat(), d.strftime('%b %-d, %Y'), rows)
+
+
 def build_updates(updates):
+    # "kind": "fix" = a small fix or tweak: listed under Fixes and tweaks, one line each, no picture (Jun, 1 Dec)
+    feats = [u for u in updates if u.get('kind') != 'fix']
+    fixes, days = [u for u in updates if u.get('kind') == 'fix'], []
+    for u in fixes:
+        if not days or days[-1][0] != u['date']: days.append((u['date'], []))
+        days[-1][1].append(u)
     body = ('<div class="ws-hero"><h1>Updates</h1><p>What changed on the site, newest first.</p></div>'
-            '<div class="ws-ups">%s</div>' % ''.join(update_html(u, i > 2) for i, u in enumerate(updates)))
+            '<div class="ws-utabs"><input type="radio" name="ws-ut" id="ws-ut-new" checked><label for="ws-ut-new">New features <span>%d</span></label>'
+            '<input type="radio" name="ws-ut" id="ws-ut-fix"><label for="ws-ut-fix">Fixes and tweaks <span>%d</span></label>'
+            '<div class="ws-ups ws-ut-new">%s</div><div class="ws-fixes ws-ut-fix">%s</div></div>'
+            % (len(feats), len(fixes), ''.join(update_html(u, i > 2) for i, u in enumerate(feats)), ''.join(fix_html(d, us) for d, us in days)))
     os.makedirs(os.path.join(PUB, 'updates'), exist_ok=True)
     open(os.path.join(PUB, 'updates/index.html'), 'w', encoding='utf-8').write(
         own_page('/updates/', 'Updates · WoW Forever · junhots', 'What changed on junhots WoW tools, newest first.', body, active_top='updates', og='/assets/og/updates.jpg'))
@@ -618,7 +634,7 @@ def check_updates():
     pages = [f for f in files if f.endswith('index.html') and f not in ('public/index.html', 'public/updates/index.html')]
     if pages and 'public/data/updates.json' not in files:
         print('\nNOTE: %d page(s) changed but public/data/updates.json did not. If visitors will notice, add an Updates entry '
-              '(date, title, one or two plain sentences, image in public/assets/updates/, link).' % len(pages))
+              '(date, title, one or two plain sentences, image in public/assets/updates/, link; small fixes: "kind": "fix", no image).' % len(pages))
 
 
 def check_gear_snapshot():
