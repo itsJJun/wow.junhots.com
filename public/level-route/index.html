@@ -2707,7 +2707,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var lgA = {}, p0I = {};
     if (pick0) (pick0.all || pick0.sts).forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step' && r.i < R.n0) p0I[r.i] = 1; }); });   // (stops on the trip back shown before: a 'no' answered earlier for one of them is old)
     rows.forEach(function (r) { if (r.k === 'step' && r.n >= here && r.i >= R.n0 && r.s.t === 'do' && r.s.lg && r.s.q) lgA[r.s.q] = 1; });   // objectives that come again ahead (a line from your log): not a reason to go back
-    var pmC = pmOn() ? pmGet().c : {}, pkYes = function (c) { return !!c && pmC[c.idx + ':' + c.name] === 1; };   // (a part you said yes to)
+    // a yes given before ends once every quest of that part is 9+ levels below you (a tenth of their XP or less, their
+    // monsters none): Jun 1 Dec, level 54 sent back to Riverglades 39-40 by a yes from level 40
+    var lowQ = function (q) { return !!M.quests[q] && L - (M.quests[q][1] || 0) >= 9; };   // (a quest 9+ levels below you)
+    var oldC = {}; chaps.forEach(function (c) { var n = 0, lo = 0; c.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q && M.quests[s.q] && !doneQ.has(s.q)) { n++; if (lowQ(s.q)) lo++; } }); }); if (n && lo === n) oldC[c.idx] = 1; });   // (its hand-ins still to do)
+    var pmC = pmOn() ? pmGet().c : {}, pkYes = function (c) { return !!c && !oldC[c.idx] && pmC[c.idx + ':' + c.name] === 1; };   // (a part you said yes to)
     var candC = {}, other = function (s, c) { return s.t !== 'accept' && aCh[s.q] && aCh[s.q] !== c && (!hv.has(s.q) || pkYes(aCh[s.q]) && candC[aCh[s.q].idx]); };   // (a quest you have, picked up in a part you said yes to: its lines go with that part's trip, when there is one)
     // where your game files say you are: stops in that zone (or within 800 yards)
     var wh = snap && snap.where, whOk = !!(wh && wh.cont != null && wh.wx != null);
@@ -2716,7 +2720,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var cur = c === hereStop.ch;   // the part you are in: only its stops behind you
       if (c.idx > hereStop.ch.idx || !c.rows.length || c.rows[c.rows.length - 1].i < win[0] && !pkYes(c)) return;   // (a part you said yes to stays, even once your level has left it behind)
       var inCh = {}, v = { c: c, xp: 0, ups: [], dun: null, st: null, sts: [], chs: [], oq: {}, lgs: [] };
-      var yesC = pkYes(c) || cur && Object.keys(pmC).some(function (k) { return k.indexOf('h' + c.idx + ':') === 0 && pmC[k] === 1; });   // (a part you said yes to going back in)
+      var yesC = pkYes(c) || cur && !oldC[c.idx] && Object.keys(pmC).some(function (k) { return k.indexOf('h' + c.idx + ':') === 0 && pmC[k] === 1; });   // (a part you said yes to going back in)
       var noS = function (st) { if (!cur || st.rows.some(function (r) { return r.k === 'step' && r.i < R.n0 && p0I[r.i]; })) return false; var r0 = st.rows.find(function (r) { return r.k === 'step' && r.i < R.n0 && pmC['h' + c.idx + ':' + r.i] != null; }); return pmC['h' + c.idx + ':' + (r0 ? r0.i : st.gi)] === 0; };   // (a stop of the part you are in that you said no to: the answer is kept by its first line still to do then, so lines done since don't lose it)
       var ahd = function (s, st) { return s.t === 'do' && (lgA[s.q] && !(yesC && !noS(st)) || yesC && noS(st) && logQ.has(s.q)); };   // objectives of your log drawn ahead, not going back (a part you said yes to keeps them; a stop you said no to doesn't)
       c.rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (s.t === 'turnin') inCh[s.q] = 1; }); });
@@ -2777,7 +2781,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
           if (hks.length && hks.every(function (k) { return pmGet().c[k] === 0; })) dec = 0; }   // (you went on while in this part: that answer stays once you've left it)
         if (dec == null && v.yq) { dec = 1; PMN.c[ck] = 1; }   // (its lines go on the trip back of the part you picked it up in: yes here too)
         if (dec == null) { PMN.c[ck] = v.rank <= 2 ? 1 : 0; if (!PMREC) return; }
-        else if (dec && v.rank > 2) v.rank = 2;
+        else if (dec && v.rank > 2 && !oldC[c.idx]) v.rank = 2;   // (a yes from before stays while its quests still give XP)
         else if (!dec && v.rank > 0) return;
       }
       if (cur && pmOn() && !v.near && v.st) {   // (the part you are in: by the first stop it goes back to)
@@ -2785,7 +2789,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var p0 = !PMREC || pick0 && (pick0.all || pick0.sts).some(function (st) { return st.ch && st.ch.idx === c.idx && st.rows.some(function (r) { return r.k === 'step' && !isDone(r); }); });   // (at a file load: only while the trip back shown is unfinished)
         if (hd == null && p0 && Object.keys(pmGet().c).some(function (k) { return k.indexOf('h' + c.idx + ':') === 0 && pmGet().c[k] === 1; })) hd = 1;   // (you said go back in this part: the next stop behind too, until the next file load asks again)
         if (hd == null) { PMN.c[hk] = v.rank <= 2 ? 1 : 0; PMN.hs[hk] = v.st; }   // (a new question: as it is now; saved at your next file load)
-        else if (hd && v.rank > 2) v.rank = 2;
+        else if (hd && v.rank > 2 && !oldC[c.idx]) v.rank = 2;
         else if (!hd && v.rank > 0) return;
       }
       if (v.rank > 2) return;
@@ -2809,7 +2813,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var yesBehind = function () {
       var hN = hereStop.rows[0].n, out = null;
       Array.from(logQ.keys()).some(function (q) {
-        if (doneQ.has(q) || TT[q]) return false;
+        if (doneQ.has(q) || TT[q] || lowQ(q)) return false;
         var a = null; for (var i = 0; i < rows.length && !a; i++) { var r = rows[i]; if (r.k === 'step' && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q === q; })) a = { r: r }; }
         if (!a || a.r.n >= hN || !isDone(a.r) && !Object.keys(T2H).some(function (k) { return k === a.r.i + ':accept'; })) return false;
         var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) || skip.indexOf(sa.ch.name) >= 0) return false;
@@ -2884,7 +2888,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (m.s.t === 'accept' && m.s.q && (ticks[m.i + ':accept'] || T2H[m.i + ':accept']) === 2 && !rdOff(m.s) && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); });   // (its stop is done, so it isn't on the trip any more: Jun 29 Nov, War on the Woodpaw)
     lq0.forEach(function (q) {   // picked up in a part you said yes to: its lines behind where you left off come along
       if (doneQ.has(q) || TT[q]) return; var a = accAt(q), hN = hereStop.rows[0].n; if (!a || a.r.n >= hN) return;
-      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); var tk2 = ticks[a.i + ':accept'] || T2H[a.i + ':accept'], onT = sa && best.sts.indexOf(sa) >= 0; if (!sa || !pkYes(sa.ch) && !tk2 && !(onT && isDone(a.r)) || !onT && !isDone(a.r) && !tk2) return;   // (picked up at a stop on the trip, ticked or by your game files: the same either way, so a tick changes nothing)   // (or ticked on the trip back: its lines come along, Jun 29 Nov)
+      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); var tk2 = ticks[a.i + ':accept'] || T2H[a.i + ':accept'], onT = sa && best.sts.indexOf(sa) >= 0; if (!sa || (!pkYes(sa.ch) || lowQ(q)) && !tk2 && !(onT && isDone(a.r)) || !onT && !isDone(a.r) && !tk2) return;   // (picked up at a stop on the trip, ticked or by your game files: the same either way, so a tick changes nothing)   // (or ticked on the trip back: its lines come along, Jun 29 Nov)
       rows.forEach(function (r) { if (r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); })) {
         var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st); } });
     });
