@@ -2498,7 +2498,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (hereStop) for (var j = hereStop.gi + 1, c = 0; j < stops.length && c < NEXT; j++) if (!stopDone(stops[j])) { nextSet.add(stops[j]); c++; }
   }
   // a quest's chain: its first quest, following the quest before it (the first one listed)
-  function chainOf(q) { for (var n = 0; n < 30; n++) { var p = (M.quests[q] || [])[9], b = p && (p[0][0] || p[1][0]); if (!b) break; q = b; } return q; }
+  function rootQ(q) { for (var n = 0; n < 30; n++) { var p = (M.quests[q] || [])[9], b = p && (p[0][0] || p[1][0]); if (!b) break; q = b; } return q; }
   function findHere0() {
     var qs = [], n, i, L = myLevel(), win = L ? levelWindow(L) : [0, R.n0];
     for (i = 0; i < win[1]; i++) { var s = R.steps[i]; if (s.q && s.t !== 'note' && vis0(s)) qs.push(i); }
@@ -2512,7 +2512,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       // (and from 3+ quest chains: one chain's lines side by side are one thing done, not a run; Jun 30 Nov: the
       // Errand for Apothecary Zinge chain and Unending Torment, done long ago, six lines at level 54, put where you
       // left off in Undercity at level 52)
-      var o = Math.max(0, a - 9), qn = {}, qa = {}; for (k = 0; k < w.length; k++) { var cq = chainOf(R.steps[qs[o + k]].q); qa[cq] = 1; if (k >= g && w[k]) qn[cq] = 1; }
+      var o = Math.max(0, a - 9), qn = {}, qa = {}; for (k = 0; k < w.length; k++) { var cq = rootQ(R.steps[qs[o + k]].q); qa[cq] = 1; if (k >= g && w[k]) qn[cq] = 1; }
       if (w.slice(g).reduce(function (x, y) { return x + y; }, 0) >= Math.min(5, w.length) && Object.keys(qn).length >= Math.min(3, Object.keys(qa).length)) { cut = a + 1; break; }
     }
     var lastDone = -1, end = cut >= qs.length ? win[1] : qs[cut];
@@ -2855,6 +2855,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (r.k !== 'step') return;
         [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
           var s = m.s, q = s.q; if (!q || doneQ.has(q) || TT[q] || ticks[m.i + ':' + s.t] || s.t === 'do' && inLogDone(s) || rdOff(s)) return;   // (a drop quest you don't have pulls in no stop)
+          if (!logQ.has(q) && M.quests[q] && (M.quests[q][1] || 0) <= g) return;   // (nor a grey quest you don't have: Jun 1 Dec, level 53 sent back to Rog'mar for level 39 pickups)
           if (s.t === 'accept') {
             if (logQ.has(q)) return;
             var p = (M.quests[q] || [])[9]; if (!p) return;
