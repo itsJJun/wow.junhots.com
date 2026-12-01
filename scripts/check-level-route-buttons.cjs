@@ -124,6 +124,8 @@ const srv = http.createServer((q, r) => {
           const cu = await ev(() => window.__lrT.cu()), fwd = await ev(() => window.__lrT.fwd()), tk = await ev(() => window.__lrT.ticked());
           const dbgCb = process.env.DEBUG ? await ev(() => window.__lrCb != null ? window.__lrCb + ' ' + window.__lrT.dump(+String(window.__lrCb).split(':')[1]) : '') : '';
           const have = new Set([...done, ...log, ...tk.a]), turned = new Set([...done, ...tk.t]), accd = new Map(), tins = new Set(turned);
+          const rdR = {}; R.steps.forEach(s => { if (s.rd && s.q) rdR[s.q] = s.rd[0]; });   // (a drop quest you don't have: no pickup line needed, as in check-level-route.cjs)
+          const rdNo = q => rdR[q] != null && !done.has(rdR[q]) && !log.has(rdR[q]) && !log.has(q);
           const chk = (x, where) => {
             if (!x.q) return;
             if (x.done) { if (x.t === 'turnin') { turned.add(x.q); tins.add(x.q); } if (x.t === 'accept') have.add(x.q); return; }
@@ -133,7 +135,7 @@ const srv = http.createServer((q, r) => {
               if ((miss.length || one) && !tk.a.includes(x.q)) B(why + ' / ' + where + ': pickup before pre-quest', x.q, m && m[0]);   // you ticked its objective: you hold it
               have.add(x.q); if (!accd.has(x.q)) accd.set(x.q, where);
             } else {
-              if (!have.has(x.q)) B(why + ' / ' + where + ': ' + x.t + ' before pickup', x.q, m && m[0], process.env.DEBUG ? JSON.stringify({ cb: dbgCb, cu: (cu || []).map(s => s.map(y => y.t[0] + y.q + (y.done ? 'D' : '')).join(' ')), tk: tk }) : '');
+              if (!have.has(x.q) && !rdNo(x.q)) B(why + ' / ' + where + ': ' + x.t + ' before pickup', x.q, m && m[0], process.env.DEBUG ? JSON.stringify({ cb: dbgCb, cu: (cu || []).map(s => s.map(y => y.t[0] + y.q + (y.done ? 'D' : '')).join(' ')), tk: tk }) : '');
               if (x.t === 'turnin') { turned.add(x.q); tins.add(x.q); }
             }
           };

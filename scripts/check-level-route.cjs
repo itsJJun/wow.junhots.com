@@ -329,6 +329,10 @@ let PORT;
         [...log].forEach(q => { if (done.has(q)) log.delete(q); });
         await p.evaluate(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], L]);
         const cu = await p.evaluate(() => window.__lrT.cu()), fwd = await p.evaluate(() => window.__lrT.fwd()); nScen++;
+        // a drop quest you don't have (its first quest neither done nor in your log): its lines are "only if it drops",
+        // and the item starts it wherever it drops, so a hand-in without the pickup line is fine (30 Nov)
+        const rdR = {}; st.forEach(s => { if (s.rd && s.q) rdR[s.q] = s.rd[0]; });
+        const rdNo = q => rdR[q] != null && !done.has(rdR[q]) && !log.has(rdR[q]) && !log.has(q);
         const have = new Set([...done, ...log]), turned = new Set(done), objd = new Set(), hasDo = new Set(st.filter(s => s.t === 'do' && s.q).map(s => s.q));
         const chk = (x, where) => {
           if (x.q && x.t === 'do') objd.add(x.q);
@@ -339,7 +343,7 @@ let PORT;
             if (miss.length || one) bad.push([id, L, mode, where + ': pickup before pre-quest', x.q, m && m[0], miss.concat(one ? pre[1] : [])]);
             have.add(x.q);
           } else {
-            if (!have.has(x.q)) bad.push([id, L, mode, where + ': ' + x.t + ' before pickup', x.q, m && m[0]]);
+            if (!have.has(x.q) && !rdNo(x.q)) bad.push([id, L, mode, where + ': ' + x.t + ' before pickup', x.q, m && m[0]]);
             if (x.t === 'turnin') { if (hasDo.has(x.q) && !objd.has(x.q)) bad.push([id, L, mode, where + ': hand-in before objectives', x.q, m && m[0]]); turned.add(x.q); }
           }
         };
@@ -385,7 +389,7 @@ let PORT;
             const m = META.quests[x.q];
             if (x.t === 'accept') h2.add(x.q);
             else {
-              if (!h2.has(x.q)) bad.push([id, L, mode, w0 + ': ' + x.t + ' before pickup', x.q, m && m[0]]);
+              if (!h2.has(x.q) && !rdNo(x.q)) bad.push([id, L, mode, w0 + ': ' + x.t + ' before pickup', x.q, m && m[0]]);
               if (x.t === 'turnin') { if (hasDo.has(x.q) && !o2.has(x.q)) bad.push([id, L, mode, w0 + ': hand-in before objectives', x.q, m && m[0]]); t2.add(x.q); }
             }
           };
