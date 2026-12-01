@@ -1,5 +1,21 @@
 [
   {
+    "date": "2026-12-01",
+    "title": "Level route: 6 to 17 hours faster, ahead of RestedXP",
+    "text": "Short side trips (a dungeon run, a city stop, a hop to the other continent) now sit next to where the route already goes, so you cross the map far less. Every route is 6 to 17 hours faster to 60, and faster than RestedXP's free guides on all 12 they cover.",
+    "image": "/assets/updates/2026-12-01-route-trips.webp",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-01",
+    "kind": "fix",
+    "title": "Gear Snapshot 1.13: quest XP and money",
+    "text": "Gear Snapshot now saves the XP and money from each quest you turn in, and the route's quest times now use real play times where the old estimate was far off. Get 1.13 and restart the game.",
+    "link": "/setup/",
+    "linkText": "Get Gear Snapshot"
+  },
+  {
     "date": "2026-11-30",
     "title": "Junhots Guide: the Level route in game",
     "text": "A new addon shows the Level route in game, one stop at a time. It ticks itself as you play, warns when your quest log is full, lists dungeon quests you haven't taken yet, and marks the best quest reward for you. The Level route page shows where the guide is in game, and every route update comes with a new download.",
