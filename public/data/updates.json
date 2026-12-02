@@ -2,8 +2,8 @@
   {
     "date": "2026-12-02",
     "kind": "fix",
-    "title": "Level route: 20 more routes faster, handed-in quests stay done",
-    "text": "20 more routes get the faster order too (Undead, Skyborne Alliance, Troll, Orc Mage and Shaman, Tauren Druid, Night Elf Priest, Tauren Shaman, Gnome Mage; Undead Warrior and Troll Hunter follow in the next update). A reload, Back or Undo keeps your log quests at the same stops. A quest in your log you still have to do stays at the stop it was shown at when you press Done there, and a trip back you said yes to stays when you move on to the next part. Forever leaves some quests out of its finished list (Perfect Yeti Hide is one): the page now also counts the hand-ins Gear Snapshot and the Junhots Guide addon saw. The menu and footer no longer show twice on phones.",
+    "title": "Level route: 19 more routes faster, handed-in quests stay done",
+    "text": "19 more routes get the faster order too (Undead, Skyborne Alliance, Troll, Orc Shaman, Tauren Druid, Night Elf Priest, Tauren Shaman, Gnome Mage; Undead Warrior, Troll Hunter and Orc Mage follow in the next update). A reload, Back or Undo keeps your log quests at the same stops. A quest in your log you still have to do stays at the stop it was shown at when you press Done there, and a trip back you said yes to stays when you move on to the next part. Forever leaves some quests out of its finished list (Perfect Yeti Hide is one): the page now also counts the hand-ins Gear Snapshot and the Junhots Guide addon saw. The menu and footer no longer show twice on phones.",
     "link": "/level-route/",
     "linkText": "Open the Level route"
   },
