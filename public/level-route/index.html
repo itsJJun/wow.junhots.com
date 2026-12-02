@@ -17,6 +17,7 @@ body { margin: 0; font-size: 14px; line-height: 1.45; }
 h2 { font-size: 15px; margin: 0 0 6px; }
 h2 .muted, h3 .muted { font-weight: 500; font-size: 12.5px; }
 .muted { color: var(--muted); }
+.syncd { color: var(--good); }
 a { color: var(--accent); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .hidden { display: none !important; }
@@ -1771,21 +1772,48 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var mo = (M.quests[s.q] || [])[8] || [];
     return s.z != null && left.some(function (o) { return mo.some(function (ob) { return objIs(o, ob) && (ob[1] || []).some(function (zs) { return zs[0] === s.z; }); }); });
   }
+  // ---- sync with the Junhots Guide addon (Guide 0.3.5+ saves JunhotsGuideCharDB.site: here, done, hand) ----
+  // Load game files with JunhotsGuide.lua: the lines the addon saw done in game (not just ticked or skipped there) are
+  // ticked here too, so this page is where the addon is (Jun 2 Dec). Only when the addon has this page's route, from
+  // the same /reload as your Gear Snapshot file, and never against what your quest log says.
+  var SYNC = null;
+  var rng = function (t) { var o = {}; String(t || '').split(',').forEach(function (p) { var m = /^(\d+)(?:-(\d+))?$/.exec(p.trim()); if (m) for (var n = +m[1]; n <= +(m[2] || m[1]); n++) o[n] = 1; }); return o; };
+  function lrSync(g, same) {
+    if (!g || !R || !snap || !g.done || g.route !== R.id || !same) return false;
+    if (g.name && snap.name && String(g.name).indexOf(snap.name) !== 0 && snap.name.indexOf(String(g.name)) !== 0) return false;
+    if (!snap.t || !g.t || Math.abs(g.t - snap.t) > 900) return false;   // (not saved by the same /reload)
+    var gk = 'lr.guideT.' + R.id, nt = 0;
+    if (String(g.t) !== ls.get(gk)) {
+      var hand = rng(g.hand), dn = rng(g.done);
+      Object.keys(dn).forEach(function (ln) { var i = +ln - 1; if (hand[ln] || i < 0 || i >= R.n0) return; var s = R.steps[i];
+        if (!s || s.t === 'section' || s.t === 'note' || ticks[i + ':' + s.t]) return;
+        if (s.q && !doneQ.has(s.q) && (s.t === 'turnin' || s.t === 'accept' && !logQ.has(s.q) && !snap.folded || s.t === 'do' && logQ.has(s.q) && (s.o ? !inLogDone(s) : doLeft(s)))) return;   // (your quest log says otherwise)
+        ticks[i + ':' + s.t] = 1; nt++; });
+      ls.set(gk, String(g.t)); if (nt) saveTicks();
+    }
+    SYNC = { t: g.t, n: nt }; applyQuests(); return true;
+  }
+  window.lrSync = lrSync;
   function applyQuests() {
     var n = $('char').value, qs = charData && n ? charData[n] || [] : [];
     var mine = snap && (!charData || !n || n.indexOf(snap.name) === 0 || snap.name.indexOf(n) === 0);
     doneQ = new Set((mine ? snap.done : []).concat(qs));
     if (!mine) logQ = new Map();
-    if (mine && R && snap.fresh) {   // the game knows better than a tick: still in your log = not handed in (objective not done = not done)
-      snap.fresh = false; var tc = 0;
-      Object.keys(ticks).forEach(function (k) { var m = /^(q?)(\d+):(turnin|do)$/.exec(k); if (!m) return;
-        var s = m[1] ? { t: m[3], q: +m[2] } : R.steps[+m[2]]; if (!s || !s.q || !logQ.has(s.q) || doneQ.has(s.q)) return;
-        if (s.t === 'turnin' || s.t === 'do' && (s.o ? !inLogDone(s) : doLeft(s))) { delete ticks[k]; tc++; } });
+    // the game knows better than a tick (Jun 2 Dec: "the game is the only source of truth"): a Done click counts until you
+    // load NEWER game files; then still in your log = not handed in, objective not done = not done, neither in your log
+    // nor handed in = not picked up (the same file again keeps your clicks since: they are newer than it)
+    if (mine && R && snap.fresh) {
+      snap.fresh = false; var tc = 0, sk = 'lr.snapT.' + R.id, newer = !snap.t || String(snap.t) !== ls.get(sk);
+      if (newer) Object.keys(ticks).forEach(function (k) { var m = /^(q?)(\d+):(turnin|do|accept)$/.exec(k); if (!m) return;
+        var s = m[1] ? { t: m[3], q: +m[2] } : R.steps[+m[2]]; if (!s || !s.q || doneQ.has(s.q)) return;
+        var inL = logQ.has(s.q), gone = !inL && !snap.folded;   // (folded zones in the quest log hide quests: then only what it shows counts)
+        if (s.t === 'turnin' && (inL || gone) || s.t === 'accept' && gone || s.t === 'do' && inL && (s.o ? !inLogDone(s) : doLeft(s))) { delete ticks[k]; tc++; } });
+      if (snap.t) ls.set(sk, String(snap.t));
       if (tc) saveTicks();
     }
     var ready = 0; logQ.forEach(function (v) { if (v.ready) ready++; });
     $('qStat').innerHTML = 'Quests done: <b>' + doneQ.size + '</b>' + (n ? ' (' + esc(n) + ')' : '') +
-      (mine ? ' · in your log: <b>' + logQ.size + '</b>' + (ready ? ', <b>' + ready + '</b> ready to turn in' : '') + ' <span class="muted">(' + esc(snap.at) + ')</span>' : '') +
+      (mine ? ' · in your log: <b>' + logQ.size + '</b>' + (ready ? ', <b>' + ready + '</b> ready to turn in' : '') + (SYNC && SYNC.t ? ' · <span class="syncd" title="Your quest log and where the Junhots Guide addon is, from your game files">Synced with your game · ' + esc(new Date(SYNC.t * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + '</span>' : ' <span class="muted">(' + esc(snap.at) + ')</span>') : '') +
       ' · <label class="load" for="snapFile">' + (mine ? 'reload' : 'load GearSnapshot.lua') + '</label>';
     $('logWarn').innerHTML = mine && snap.folded ? 'Some zones in your quest log are folded, so ' + (snap.n - logQ.size) + ' quests are hidden. Unfold them in the quest log, then /reload.' : '';
     var fp = [snap && snap.at || '', doneQ.size, Array.from(logQ.keys()).sort().join(','), ready, snap && snap.level || 0].join('|'), pm0 = pmOn() ? pmGet() : null, fresh = !pm0 || pm0.fp !== fp;
@@ -1854,7 +1882,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var t = new Date((q.logTime || q.doneTime || db.time) * 1000);
     snap = { name: db.name || '', level: +db.level || 0, xp: +db.xp || 0, xpMax: +db.xpMax || 0, xpRest: +db.xpRest || 0, where: q.where || null, hearth: q.hearth || '', cls: db.class || '', done: list(q.done).map(Number), n: q.inLog || logQ.size, folded: q.folded,
              at: t.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) };
-    snap.fresh = true;   // (applyQuests clears ticks the game says are wrong, once per file load)
+    snap.t = Math.floor(t.getTime() / 1000) || 0; snap.fresh = true;   // (applyQuests clears ticks the game says are wrong, once per newer file)
     try { abFromFile(db, q); } catch (e) {}
     if (!charData) $('char').innerHTML = '<option>' + esc(snap.name) + '</option>';
     // Gear Snapshot 1.8: flight points you know (saved when you open a flight master's map)
@@ -1862,7 +1890,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       known = new Set([...(known || []), ...Object.keys(db.flights).map(Number)]);
       $('fStat').innerHTML = 'Flights: <b>' + known.size + '</b> known · <label class="load" for="snapFile">reload</label>';
     }
-    applyQuests();
+    SYNC = null; applyQuests();
+    if (window.wsGuideLast) { var gl = window.wsGuideLast(); if (gl) lrSync(gl.g, gl.same); }   // (the guide's file came first)
   }
   function loadSPF(text) {
     var sv = readSV(text), ids = sv['ShortestPathForeverCharDB/taxi'];

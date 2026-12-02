@@ -76,11 +76,14 @@
   }
 
   var last = null;
+  // the addon's copy of this route is the site's (its line numbers are the page's): the page may tick what it saw done (Jun 2 Dec sync)
+  var sameRoute = function (g, j) { return !!(g && j && j.routes && j.routes[g.route] && j.routes[g.route] === g.routeV); };
+  window.wsGuideLast = function () { return last ? { g: last, same: sameRoute(last, infoJ) } : null; };
   function take(file) {
     if (!file) return;
     file.text().then(function (t) {
       last = parse(t);
-      return info.then(function (j) { show(last, j); });
+      return info.then(function (j) { show(last, j); if (window.lrSync && last) window.lrSync(last, sameRoute(last, j)); });
     }).catch(function () { out.hidden = true; });
   }
   input.addEventListener('change', function () { take(input.files && input.files[0]); });
