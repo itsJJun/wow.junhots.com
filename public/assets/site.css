@@ -384,3 +384,20 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
 @media (max-width: 1000px) { .ws-steps { grid-template-columns: 1fr; } .ws-top.has-char { grid-template-columns: 1fr; } .ws-top-char { height: 340px; } }
 @media (max-width: 900px) { .ws-top { padding: 28px 18px 22px; } .ws-top h1.ws-h { font-size: 32px !important; } }
 html[data-theme="light"] .ws-top.has-char h1.ws-h { color: var(--ink) !important; }
+
+/* ---- design refresh (2 Dec): one title style, sections sit on the page (no box around each), one accent ---- */
+html.ws-site h1 { font-family: var(--head) !important; font-weight: 400 !important; letter-spacing: .005em !important; }
+html.ws-site .wf-head h1 { font-size: 30px !important; line-height: 1.15; }
+html.ws-site .wf-head .wf-lead { color: var(--muted); }
+html.ws-site .wf-jump { display: none !important; }
+html.ws-site section.card.wf-sec { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 14px 0 12px; }
+html.ws-site .wf-fold-h { font-family: var(--head); font-weight: 400 !important; font-size: 19px !important; letter-spacing: .005em; }
+html.ws-site .wf-fold-h :is(.muted, #nwhere, .wf-sub, small) { font-family: var(--body); font-size: 13px !important; letter-spacing: 0; }
+html.ws-site .wf-fold-h > .wi { display: none; }
+html.ws-site .wf-fold { border-color: transparent; opacity: .75; }
+html.ws-site .optsw.dsw.on { border-color: var(--line2) !important; }
+html.ws-site .optsw.dsw.on input { background: var(--accent) !important; }
+/* Level route: your picks sit on the page, the stop you are on is the one raised block */
+html.ws-site section#you.card { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 12px; }
+html.ws-site section#nextCard.card.wf-sec { background: var(--panel); border: 1px solid var(--line2); border-left: 3px solid var(--accent); border-radius: 8px; padding: 14px 18px; margin: 4px 0 14px; }
+html.ws-site section#nextCard .wf-fold-h { font-size: 22px !important; }
