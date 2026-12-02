@@ -2,6 +2,14 @@
   {
     "date": "2026-12-02",
     "kind": "fix",
+    "title": "Level route: handed-in quests the game forgets stay done",
+    "text": "Forever leaves some quests out of its finished list (Perfect Yeti Hide is one), so the route asked for them again after you loaded your game files. The page now also counts the hand-ins Gear Snapshot and the Junhots Guide addon saw. The menu and footer no longer show twice on phones.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-02",
+    "kind": "fix",
     "title": "Level route: your game files count more than clicks",
     "text": "A Done click now counts only until you load newer game files, and never makes a hand-in look ready when your game says the quest isn't finished (it shows \"not finished · 6/10\"). Load JunhotsGuide.lua with your game files and the page ticks what the Junhots Guide addon saw done in game: \"Synced with your game\". Quests in your log whose monsters or items are at a stop you're going to anyway show up there as \"also get: Long Elegant Feather 6/10\".",
     "link": "/level-route/",

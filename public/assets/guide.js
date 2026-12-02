@@ -24,6 +24,9 @@
     var e = text.indexOf('}', s), o = {}, re = /\["(\w+)"\]\s*=\s*("(?:[^"\\]|\\.)*"|-?[\d.]+|true|false)/g, x;
     var body = text.slice(s + 12, e);
     while ((x = re.exec(body))) o[x[1]] = x[2][0] === '"' ? x[2].slice(1, -1).replace(/\\(.)/g, '$1') : x[2] === 'true' ? true : x[2] === 'false' ? false : +x[2];
+    // (0.3.13) quests the addon saw handed in: the game's done list leaves repeatable ones out
+    var h = text.indexOf('["handed"] = {', m.index);
+    if (h >= 0) { var hb = text.slice(h + 14, text.indexOf('}', h)), hr = /\[(\d+)\]\s*=\s*true/g; o.handed = []; while ((x = hr.exec(hb))) o.handed.push(+x[1]); }
     return o.route ? o : null;
   }
 

@@ -1772,9 +1772,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // Load game files with JunhotsGuide.lua: the lines the addon saw done in game (not just ticked or skipped there) are
   // ticked here too, so this page is where the addon is (Jun 2 Dec). Only when the addon has this page's route, from
   // the same /reload as your Gear Snapshot file, and never against what your quest log says.
-  var SYNC = null;
+  var SYNC = null, GH = null;
   var rng = function (t) { var o = {}; String(t || '').split(',').forEach(function (p) { var m = /^(\d+)(?:-(\d+))?$/.exec(p.trim()); if (m) for (var n = +m[1]; n <= +(m[2] || m[1]); n++) o[n] = 1; }); return o; };
-  function lrSync(g, same) {
+  // the guide addon's own list of quests it saw handed in (Guide 0.3.13 JunhotsGuideCharDB.handed), for this character
+  function lrHanded(g) {
+    var ok = !!(g && snap && g.handed && g.handed.length && !(g.name && snap.name && String(g.name).indexOf(snap.name) !== 0 && snap.name.indexOf(String(g.name)) !== 0));
+    var nh = ok ? g.handed : null, ch = String(nh) !== String(GH); GH = nh; return ch;
+  }
+  function lrSync(g, same) { var ch = lrHanded(g), ok = lrSync0(g, same); if (ch && !ok && R && snap) applyQuests(); return ok; }
+  function lrSync0(g, same) {
     if (!g || !R || !snap || !g.done || g.route !== R.id || !same) return false;
     if (g.name && snap.name && String(g.name).indexOf(snap.name) !== 0 && snap.name.indexOf(String(g.name)) !== 0) return false;
     if (!snap.t || !g.t || Math.abs(g.t - snap.t) > 900) return false;   // (not saved by the same /reload)
@@ -1793,7 +1799,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function applyQuests() {
     var n = $('char').value, qs = charData && n ? charData[n] || [] : [];
     var mine = snap && (!charData || !n || n.indexOf(snap.name) === 0 || snap.name.indexOf(n) === 0);
-    doneQ = new Set((mine ? snap.done : []).concat(qs));
+    // handed in, but the game's done list never gets it (Forever leaves repeatable quests out, Perfect Yeti Hide 2 Dec):
+    // Gear Snapshot's own hand-in moments and the guide addon's list count as done too, unless it is in your log again
+    doneQ = new Set((mine ? snap.done.concat(snap.handed || [], (GH || []).filter(function (q) { return !logQ.has(q); })) : []).concat(qs));
     if (!mine) logQ = new Map();
     // the game knows better than a tick (Jun 2 Dec: "the game is the only source of truth"): a Done click counts until you
     // load NEWER game files; then still in your log = not handed in, objective not done = not done, neither in your log
@@ -1886,8 +1894,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       known = new Set([...(known || []), ...Object.keys(db.flights).map(Number)]);
       $('fStat').innerHTML = 'Flights: <b>' + known.size + '</b> known · <label class="load" for="snapFile">reload</label>';
     }
-    SYNC = null; applyQuests();
-    if (window.wsGuideLast) { var gl = window.wsGuideLast(); if (gl) lrSync(gl.g, gl.same); }   // (the guide's file came first)
+    var gl = window.wsGuideLast ? window.wsGuideLast() : null;   // (the guide's file came first)
+    lrHanded(gl && gl.g); SYNC = null; applyQuests();
+    if (gl) lrSync(gl.g, gl.same);
   }
   function loadSPF(text) {
     var sv = readSV(text), ids = sv['ShortestPathForeverCharDB/taxi'];
@@ -1947,6 +1956,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var done = new Set(snap.done), lk = 'lr.lastlog.' + snap.name, last = (ls.get(lk) || '').split(',').filter(Boolean).map(Number), gone = [], tin = {}, acc = {};
     var ev = db.track && db.track.e ? list(db.track.e) : [];
     ev.forEach(function (e) { var p = String(e).split(','), t = +p[0], k = p[1], id = +p[2]; if (!id) return; if (k === 'a') acc[id] = Math.max(acc[id] || 0, t); else if (k === 't') tin[id] = Math.max(tin[id] || 0, t); });
+    snap.handed = Object.keys(tin).map(Number).filter(function (id) { return !logQ.has(id) && !done.has(id) && !(acc[id] > tin[id]); });   // (handed in, not picked up again, not in the game's done list: a repeatable one)
     Object.keys(acc).forEach(function (k) { var id = +k; if (!logQ.has(id) && !done.has(id) && !(tin[id] >= acc[id])) gone.push(id); });
     last.forEach(function (id) { if (!logQ.has(id) && !done.has(id) && !tin[id]) gone.push(id); });
     var l = abList().filter(function (id) { return !logQ.has(id) && !done.has(id); }).concat(gone);   // (picked up again or done: back on)
