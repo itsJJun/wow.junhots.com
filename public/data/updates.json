@@ -2,8 +2,16 @@
   {
     "date": "2026-12-02",
     "kind": "fix",
-    "title": "Level route: handed-in quests the game forgets stay done",
-    "text": "Forever leaves some quests out of its finished list (Perfect Yeti Hide is one), so the route asked for them again after you loaded your game files. The page now also counts the hand-ins Gear Snapshot and the Junhots Guide addon saw. The menu and footer no longer show twice on phones.",
+    "title": "Level route: 22 more routes faster, handed-in quests stay done",
+    "text": "The last 22 routes get the faster order too (Undead, Skyborne Alliance, Troll, Orc Mage and Shaman, Tauren Druid, Night Elf Priest, Tauren Shaman, Gnome Mage). A quest in your log you still have to do stays at the stop it was shown at when you press Done there, and a trip back you said yes to stays when you move on to the next part. Forever leaves some quests out of its finished list (Perfect Yeti Hide is one): the page now also counts the hand-ins Gear Snapshot and the Junhots Guide addon saw. The menu and footer no longer show twice on phones.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-02",
+    "kind": "fix",
+    "title": "Cleaner pages: one title style, fewer boxes",
+    "text": "Every tool now has the same title style as Home. Sections sit on the page with a thin line between them instead of each in its own box. On the Level route, the stop you're on is the one block that stands out, and the Dungeons switch is gold like everything else.",
     "link": "/level-route/",
     "linkText": "Open the Level route"
   },
