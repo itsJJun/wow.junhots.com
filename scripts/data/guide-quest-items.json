@@ -1,0 +1,1443 @@
+{
+"737": {
+"n": "Holy Spring Water",
+"q": {
+"48": "named"
+}
+},
+"3467": {
+"n": "Dull Iron Key",
+"q": {
+"498": "needed"
+}
+},
+"3499": {
+"n": "Burnished Gold Key",
+"q": {
+"498": "needed"
+}
+},
+"3710": {
+"n": "Rod of Helcular",
+"q": {
+"553": "given"
+}
+},
+"4472": {
+"n": "Scroll of Myzrael",
+"q": {
+"656": "given"
+}
+},
+"4640": {
+"n": "Sign of the Earth",
+"q": {
+"732": "named",
+"782": "named"
+}
+},
+"4702": {
+"n": "Prospector's Pick",
+"q": {
+"746": "needed"
+}
+},
+"5021": {
+"n": "Explosive Stick of Gann",
+"q": {
+"849": "given"
+}
+},
+"5059": {
+"n": "Digging Claw",
+"q": {
+"868": "given"
+}
+},
+"5068": {
+"n": "Dried Seeds",
+"q": {
+"877": "given"
+}
+},
+"5165": {
+"n": "Sunscale Feather",
+"q": {
+"905": "needed"
+}
+},
+"5185": {
+"n": "Crystal Phial",
+"q": {
+"921": "given"
+}
+},
+"5251": {
+"n": "Phial of Scrying",
+"q": {
+"944": "given"
+}
+},
+"5338": {
+"n": "Ancient Moonstone Seal",
+"q": {
+"957": "given"
+}
+},
+"5411": {
+"n": "Winterhoof Cleansing Totem",
+"q": {
+"754": "given"
+}
+},
+"5456": {
+"n": "Divining Scroll",
+"q": {
+"1016": "given"
+}
+},
+"5619": {
+"n": "Jade Phial",
+"q": {
+"929": "given"
+}
+},
+"5621": {
+"n": "Tourmaline Phial",
+"q": {
+"933": "given"
+}
+},
+"5687": {
+"n": "Gatekeeper's Key",
+"q": {
+"1089": "needed"
+}
+},
+"5810": {
+"n": "Fresh Carcass",
+"q": {
+"1136": "needed"
+}
+},
+"5851": {
+"n": "Cozzle's Key",
+"q": {
+"1182": "needed"
+}
+},
+"5867": {
+"n": "Etched Phial",
+"q": {
+"1195": "needed"
+}
+},
+"5868": {
+"n": "Filled Etched Phial",
+"q": {
+"1196": "given",
+"1197": "given"
+}
+},
+"5880": {
+"n": "Crate With Holes",
+"q": {
+"1221": "named"
+}
+},
+"6284": {
+"n": "Runes of Summoning",
+"q": {
+"1471": "given"
+}
+},
+"6286": {
+"n": "Pure Hearts",
+"q": {
+"1474": "given"
+}
+},
+"6436": {
+"n": "Burning Gem",
+"q": {
+"1435": "given"
+}
+},
+"6626": {
+"n": "Dogran's Pendant",
+"q": {
+"1513": "given"
+}
+},
+"6635": {
+"n": "Earth Sapta",
+"q": {
+"1517": "given",
+"1518": "needed",
+"1520": "given",
+"92467": "given",
+"94374": "given"
+}
+},
+"6636": {
+"n": "Fire Sapta",
+"q": {
+"1526": "needed"
+}
+},
+"6637": {
+"n": "Water Sapta",
+"q": {
+"63": "needed"
+}
+},
+"6684": {
+"n": "Snufflenose Command Stick",
+"q": {
+"1221": "given"
+}
+},
+"6866": {
+"n": "Symbol of Life",
+"q": {
+"1779": "given",
+"1781": "given",
+"1783": "needed",
+"1786": "needed",
+"94438": "needed"
+}
+},
+"6913": {
+"n": "Heartswood Core",
+"q": {
+"1739": "given"
+}
+},
+"6928": {
+"n": "Bloodstone Choker",
+"q": {
+"1689": "given"
+}
+},
+"6931": {
+"n": "Moldy Tome",
+"q": {
+"1802": "named",
+"1803": "named"
+}
+},
+"6997": {
+"n": "Tattered Manuscript",
+"q": {
+"1802": "named",
+"1803": "named"
+}
+},
+"6999": {
+"n": "Tome of the Cabal",
+"q": {
+"1795": "given"
+}
+},
+"7207": {
+"n": "Jennea's Flask",
+"q": {
+"1861": "given"
+}
+},
+"7247": {
+"n": "Chest of Containment Coffers",
+"q": {
+"1960": "named"
+}
+},
+"7269": {
+"n": "Deino's Flask",
+"q": {
+"1944": "given"
+}
+},
+"7308": {
+"n": "Cantation of Manifestation",
+"q": {
+"1960": "named"
+}
+},
+"7464": {
+"n": "Glyphs of Summoning",
+"q": {
+"1504": "given"
+}
+},
+"7586": {
+"n": "Tharnariun's Hope",
+"q": {
+"2118": "given"
+}
+},
+"7667": {
+"n": "Talvash's Phial of Scrying",
+"q": {
+"2200": "given"
+}
+},
+"7766": {
+"n": "Empty Brown Waterskin",
+"q": {
+"1535": "given"
+}
+},
+"7767": {
+"n": "Empty Blue Waterskin",
+"q": {
+"1534": "given"
+}
+},
+"7768": {
+"n": "Empty Red Waterskin",
+"q": {
+"1536": "given"
+}
+},
+"8051": {
+"n": "Flare Gun",
+"q": {
+"2458": "given"
+}
+},
+"8066": {
+"n": "Fizzule's Whistle",
+"q": {
+"2478": "needed"
+}
+},
+"8149": {
+"n": "Voodoo Charm",
+"q": {
+"2561": "given"
+}
+},
+"8526": {
+"n": "Violet Tragan",
+"q": {
+"2641": "named"
+}
+},
+"8584": {
+"n": "Untapped Dowsing Widget",
+"q": {
+"992": "given"
+}
+},
+"9189": {
+"n": "Shay's Bell",
+"q": {
+"2845": "named"
+}
+},
+"9283": {
+"n": "Empty Leaden Collection Phial",
+"q": {
+"2926": "given"
+}
+},
+"9299": {
+"n": "Thermaplugg's Safe Combination",
+"q": {
+"2841": "named"
+}
+},
+"9319": {
+"n": "Nimboya's Laden Pike",
+"q": {
+"2932": "named"
+}
+},
+"9364": {
+"n": "Heavy Leaden Collection Phial",
+"q": {
+"2962": "given"
+}
+},
+"9466": {
+"n": "Orwin's Shovel",
+"q": {
+"2987": "given"
+}
+},
+"9606": {
+"n": "Treant Muisek Vessel",
+"q": {
+"3126": "given"
+}
+},
+"9618": {
+"n": "Wildkin Muisek Vessel",
+"q": {
+"3123": "given"
+}
+},
+"9619": {
+"n": "Hippogryph Muisek Vessel",
+"q": {
+"3124": "given"
+}
+},
+"9620": {
+"n": "Faerie Dragon Muisek Vessel",
+"q": {
+"3125": "given"
+}
+},
+"9621": {
+"n": "Mountain Giant Muisek Vessel",
+"q": {
+"3127": "given"
+}
+},
+"10327": {
+"n": "Horn of Echeyakee",
+"q": {
+"881": "given"
+}
+},
+"10338": {
+"n": "Fresh Zhevra Carcass",
+"q": {
+"882": "needed"
+}
+},
+"10444": {
+"n": "Standard Issue Flare Gun",
+"q": {
+"3449": "needed"
+}
+},
+"10445": {
+"n": "Drawing Kit",
+"q": {
+"3449": "given"
+}
+},
+"10465": {
+"n": "Egg of Hakkar",
+"q": {
+"3528": "given"
+}
+},
+"10515": {
+"n": "Torch of Retribution",
+"q": {
+"3463": "given"
+}
+},
+"10622": {
+"n": "Kadrak's Flag",
+"q": {
+"3514": "given"
+}
+},
+"10663": {
+"n": "Essence of Hakkar",
+"q": {
+"3528": "needed"
+}
+},
+"10699": {
+"n": "Yeh'kinya's Bramble",
+"q": {
+"3520": "given"
+}
+},
+"10792": {
+"n": "Nixx's Pledge of Secrecy",
+"q": {
+"3638": "given"
+}
+},
+"10793": {
+"n": "Overspark's Pledge of Secrecy",
+"q": {
+"3640": "given"
+}
+},
+"11078": {
+"n": "Relic Coffer Key",
+"q": {
+"4123": "needed"
+}
+},
+"11079": {
+"n": "Gor'tesh's Lopped Off Head",
+"q": {
+"3825": "given"
+}
+},
+"11132": {
+"n": "Unused Scraping Vial",
+"q": {
+"3883": "given"
+}
+},
+"11147": {
+"n": "Samophlange Manual Cover",
+"q": {
+"3924": "needed"
+}
+},
+"11148": {
+"n": "Samophlange Manual Page",
+"q": {
+"3924": "needed"
+}
+},
+"11231": {
+"n": "Altered Black Dragonflight Molt",
+"q": {
+"4024": "given"
+}
+},
+"11286": {
+"n": "Thorium Shackles",
+"q": {
+"4122": "given"
+}
+},
+"11412": {
+"n": "Nagmara's Vial",
+"q": {
+"4201": "given"
+}
+},
+"11569": {
+"n": "Preserved Threshadon Meat",
+"q": {
+"4292": "needed"
+}
+},
+"11570": {
+"n": "Preserved Pheromone Mixture",
+"q": {
+"4292": "needed"
+}
+},
+"11682": {
+"n": "Eridan's Vial",
+"q": {
+"4441": "given"
+}
+},
+"11804": {
+"n": "Spraggle's Canteen",
+"q": {
+"4491": "given"
+}
+},
+"11833": {
+"n": "Gorishi Queen Lure",
+"q": {
+"4507": "given"
+}
+},
+"11914": {
+"n": "Empty Cursed Ooze Jar",
+"q": {
+"4512": "needed"
+}
+},
+"11948": {
+"n": "Empty Tainted Ooze Jar",
+"q": {
+"4512": "needed"
+}
+},
+"11953": {
+"n": "Empty Pure Sample Jar",
+"q": {
+"4513": "needed"
+}
+},
+"12262": {
+"n": "Empty Worg Pup Cage",
+"q": {
+"4729": "given"
+}
+},
+"12284": {
+"n": "Draco-Incarcinatrix 900",
+"q": {
+"4726": "given"
+}
+},
+"12286": {
+"n": "Eggscilloscope Prototype",
+"q": {
+"4734": "given"
+}
+},
+"12287": {
+"n": "Collectronic Module",
+"q": {
+"4735": "given"
+}
+},
+"12288": {
+"n": "Encased Corrupt Ooze",
+"q": {
+"4642": "given"
+}
+},
+"12300": {
+"n": "Orb of Draconic Energy",
+"q": {
+"4743": "needed"
+}
+},
+"12301": {
+"n": "Bamboo Cage Key",
+"q": {
+"2969": "given"
+}
+},
+"12323": {
+"n": "Unforged Seal of Ascension",
+"q": {
+"4743": "needed"
+}
+},
+"12346": {
+"n": "Empty Cleansing Bowl",
+"q": {
+"4763": "given"
+}
+},
+"12347": {
+"n": "Filled Cleansing Bowl",
+"q": {
+"4763": "needed"
+}
+},
+"12350": {
+"n": "Empty Sampling Tube",
+"q": {
+"4762": "given"
+}
+},
+"12368": {
+"n": "Dawn's Gambit",
+"q": {
+"4771": "given"
+}
+},
+"12472": {
+"n": "Krakle's Thermometer",
+"q": {
+"974": "given"
+}
+},
+"12534": {
+"n": "Omokk's Head",
+"q": {
+"4867": "needed"
+}
+},
+"12565": {
+"n": "Winna's Kitten Carrier",
+"q": {
+"4506": "given"
+}
+},
+"12566": {
+"n": "Hardened Flasket",
+"q": {
+"4505": "given"
+}
+},
+"12627": {
+"n": "Temporal Displacer",
+"q": {
+"4971": "given"
+}
+},
+"12722": {
+"n": "Good Luck Other-Half-Charm",
+"q": {
+"5051": "needed"
+}
+},
+"12785": {
+"n": "Incendia Powder",
+"q": {
+"5088": "given"
+}
+},
+"12807": {
+"n": "Scourge Banner",
+"q": {
+"5096": "given"
+}
+},
+"12814": {
+"n": "Flame in a Bottle",
+"q": {
+"5096": "needed"
+}
+},
+"12815": {
+"n": "Beacon Torch",
+"q": {
+"5097": "given",
+"5098": "given"
+}
+},
+"12848": {
+"n": "Blood Stained Pike",
+"q": {
+"5127": "given"
+}
+},
+"12886": {
+"n": "Pamela's Doll's Head",
+"q": {
+"5149": "needed"
+}
+},
+"12887": {
+"n": "Pamela's Doll's Left Side",
+"q": {
+"5149": "needed"
+}
+},
+"12888": {
+"n": "Pamela's Doll's Right Side",
+"q": {
+"5149": "needed"
+}
+},
+"12891": {
+"n": "Jaron's Pick",
+"q": {
+"5245": "given"
+}
+},
+"12906": {
+"n": "Purified Moonwell Water",
+"q": {
+"5159": "given",
+"5165": "given"
+}
+},
+"12922": {
+"n": "Empty Canteen",
+"q": {
+"5157": "given"
+}
+},
+"12928": {
+"n": "Umi's Mechanical Yeti",
+"q": {
+"5163": "given"
+}
+},
+"13180": {
+"n": "Stratholme Holy Water",
+"q": {
+"5243": "named"
+}
+},
+"13289": {
+"n": "Egan's Blaster",
+"q": {
+"5282": "given"
+}
+},
+"13523": {
+"n": "Blood of Innocents",
+"q": {
+"5384": "given"
+}
+},
+"13752": {
+"n": "Soulbound Keepsake",
+"q": {
+"5466": "given"
+}
+},
+"13892": {
+"n": "Kodo Kombobulator",
+"q": {
+"5561": "given"
+}
+},
+"14338": {
+"n": "Empty Water Tube",
+"q": {
+"4812": "given"
+}
+},
+"14523": {
+"n": "Demon Pick",
+"q": {
+"5381": "given"
+}
+},
+"14547": {
+"n": "Hand of Iruxos",
+"q": {
+"5581": "given"
+}
+},
+"15002": {
+"n": "Nimboya's Pike",
+"q": {
+"2932": "given"
+}
+},
+"15042": {
+"n": "Empty Termite Jar",
+"q": {
+"5901": "given",
+"5903": "given"
+}
+},
+"15208": {
+"n": "Cenarion Moondust",
+"q": {
+"6001": "given"
+}
+},
+"15454": {
+"n": "Mortar and Pestle",
+"q": {
+"6022": "given"
+}
+},
+"15710": {
+"n": "Cenarion Lunardust",
+"q": {
+"6002": "given"
+}
+},
+"15766": {
+"n": "Gem of the Serpent",
+"q": {
+"6027": "given"
+}
+},
+"15826": {
+"n": "Curative Animal Salve",
+"q": {
+"6124": "given",
+"6129": "given"
+}
+},
+"15842": {
+"n": "Empty Dreadmist Peak Sampler",
+"q": {
+"6127": "given"
+}
+},
+"15844": {
+"n": "Empty Cliffspring Falls Sampler",
+"q": {
+"6122": "given"
+}
+},
+"15848": {
+"n": "Crate of Ghost Magnets",
+"q": {
+"6134": "given"
+}
+},
+"15877": {
+"n": "Shrine Bauble",
+"q": {
+"28": "needed",
+"29": "needed"
+}
+},
+"15883": {
+"n": "Half Pendant of Aquatic Agility",
+"q": {
+"30": "needed",
+"272": "needed"
+}
+},
+"15908": {
+"n": "Taming Rod",
+"q": {
+"6085": "given"
+}
+},
+"15911": {
+"n": "Taming Rod",
+"q": {
+"6064": "given"
+}
+},
+"15913": {
+"n": "Taming Rod",
+"q": {
+"6084": "given"
+}
+},
+"15914": {
+"n": "Taming Rod",
+"q": {
+"6061": "given"
+}
+},
+"15915": {
+"n": "Taming Rod",
+"q": {
+"6087": "given"
+}
+},
+"15916": {
+"n": "Taming Rod",
+"q": {
+"6088": "given"
+}
+},
+"15917": {
+"n": "Taming Rod",
+"q": {
+"6062": "given"
+}
+},
+"15919": {
+"n": "Taming Rod",
+"q": {
+"6083": "given"
+}
+},
+"15920": {
+"n": "Taming Rod",
+"q": {
+"6082": "given"
+}
+},
+"15921": {
+"n": "Taming Rod",
+"q": {
+"6063": "given"
+}
+},
+"15922": {
+"n": "Taming Rod",
+"q": {
+"6101": "given"
+}
+},
+"15923": {
+"n": "Taming Rod",
+"q": {
+"6102": "given"
+}
+},
+"16114": {
+"n": "Foreman's Blackjack",
+"q": {
+"5441": "given"
+}
+},
+"16208": {
+"n": "Enchanted Gaea Seeds",
+"q": {
+"6381": "given"
+}
+},
+"16333": {
+"n": "Samuel's Remains",
+"q": {
+"6395": "needed"
+}
+},
+"16645": {
+"n": "Shredder Operating Manual - Page 1",
+"q": {
+"6504": "needed"
+}
+},
+"16646": {
+"n": "Shredder Operating Manual - Page 2",
+"q": {
+"6504": "needed"
+}
+},
+"16647": {
+"n": "Shredder Operating Manual - Page 3",
+"q": {
+"6504": "needed"
+}
+},
+"16648": {
+"n": "Shredder Operating Manual - Page 4",
+"q": {
+"6504": "needed"
+}
+},
+"16649": {
+"n": "Shredder Operating Manual - Page 5",
+"q": {
+"6504": "needed"
+}
+},
+"16650": {
+"n": "Shredder Operating Manual - Page 6",
+"q": {
+"6504": "needed"
+}
+},
+"16651": {
+"n": "Shredder Operating Manual - Page 7",
+"q": {
+"6504": "needed"
+}
+},
+"16652": {
+"n": "Shredder Operating Manual - Page 8",
+"q": {
+"6504": "needed"
+}
+},
+"16653": {
+"n": "Shredder Operating Manual - Page 9",
+"q": {
+"6504": "needed"
+}
+},
+"16654": {
+"n": "Shredder Operating Manual - Page 10",
+"q": {
+"6504": "needed"
+}
+},
+"16655": {
+"n": "Shredder Operating Manual - Page 11",
+"q": {
+"6504": "needed"
+}
+},
+"16656": {
+"n": "Shredder Operating Manual - Page 12",
+"q": {
+"6504": "needed"
+}
+},
+"16787": {
+"n": "Amulet of Draconic Subversion",
+"q": {
+"6570": "given"
+}
+},
+"16972": {
+"n": "Karang's Banner",
+"q": {
+"6621": "given"
+}
+},
+"16991": {
+"n": "Triage Bandage",
+"q": {
+"6624": "given"
+}
+},
+"17191": {
+"n": "Scepter of Celebras",
+"q": {
+"7044": "named",
+"7046": "named"
+}
+},
+"17693": {
+"n": "Coated Cerulean Vial",
+"q": {
+"7029": "given",
+"7041": "given"
+}
+},
+"17696": {
+"n": "Filled Cerulean Vial",
+"q": {
+"7029": "named",
+"7041": "named"
+}
+},
+"17757": {
+"n": "Amulet of Spirits",
+"q": {
+"7067": "needed"
+}
+},
+"17761": {
+"n": "Gem of the First Khan",
+"q": {
+"7067": "needed"
+}
+},
+"17762": {
+"n": "Gem of the Second Khan",
+"q": {
+"7067": "needed"
+}
+},
+"17763": {
+"n": "Gem of the Third Khan",
+"q": {
+"7067": "needed"
+}
+},
+"17764": {
+"n": "Gem of the Fourth Khan",
+"q": {
+"7067": "needed"
+}
+},
+"17765": {
+"n": "Gem of the Fifth Khan",
+"q": {
+"7067": "needed"
+}
+},
+"18329": {
+"n": "Arcanum of Rapidity",
+"q": {
+"7483": "named"
+}
+},
+"18330": {
+"n": "Arcanum of Focus",
+"q": {
+"7484": "named"
+}
+},
+"18331": {
+"n": "Arcanum of Protection",
+"q": {
+"7485": "named"
+}
+},
+"18539": {
+"n": "Reliquary of Purity",
+"q": {
+"5526": "given"
+}
+},
+"18626": {
+"n": "Fel Fire",
+"q": {
+"7603": "given"
+}
+},
+"18746": {
+"n": "Divination Scryer",
+"q": {
+"7668": "given"
+}
+},
+"18904": {
+"n": "Zorbin's Ultra-Shrinker",
+"q": {
+"7003": "given"
+}
+},
+"19036": {
+"n": "Final Message to the Wildhammer",
+"q": {
+"7843": "given"
+}
+},
+"22432": {
+"n": "Devilsaur Barb",
+"q": {
+"9051": "given"
+}
+},
+"190181": {
+"n": "Lovers' Hearts",
+"q": {
+"65597": "needed"
+}
+},
+"190186": {
+"n": "Wooden Figurine",
+"q": {
+"65603": "needed"
+}
+},
+"190187": {
+"n": "Withered Scarf",
+"q": {
+"65604": "needed"
+}
+},
+"190307": {
+"n": "Unlit Torch",
+"q": {
+"65602": "needed"
+}
+},
+"190308": {
+"n": "Burning Torch",
+"q": {
+"65602": "needed"
+}
+},
+"210713": {
+"n": "Tortured Soul",
+"q": {
+"95883": "named"
+}
+},
+"235509": {
+"n": "Satyrweed Tincture",
+"q": {
+"86812": "given"
+}
+},
+"238449": {
+"n": "Nullifying Ward",
+"q": {
+"88812": "given"
+}
+},
+"238501": {
+"n": "Pellet Gun",
+"q": {
+"89013": "given",
+"91608": "given"
+}
+},
+"247238": {
+"n": "Mana-Siphoning Wand",
+"q": {
+"91569": "named"
+}
+},
+"253247": {
+"n": "Banner of Ironforge",
+"q": {
+"86585": "given"
+}
+},
+"254545": {
+"n": "Well Water Sample Kit",
+"q": {
+"92742": "given"
+}
+},
+"258296": {
+"n": "Vial of Earth Song Water",
+"q": {
+"93404": "named"
+}
+},
+"264163": {
+"n": "Taming Rod",
+"q": {
+"94013": "given"
+}
+},
+"265066": {
+"n": "Hearty Stew",
+"q": {
+"94481": "given"
+}
+},
+"265732": {
+"n": "Unfilled Brown Waterskin",
+"q": {
+"94497": "given"
+}
+},
+"265747": {
+"n": "Unfilled Red Waterskin",
+"q": {
+"94499": "given"
+}
+},
+"265772": {
+"n": "Unfilled Blue Waterskin",
+"q": {
+"94500": "given"
+}
+},
+"266148": {
+"n": "Farmers' Mementos",
+"q": {
+"94829": "named"
+}
+},
+"266158": {
+"n": "Taming Rod",
+"q": {
+"94792": "given"
+}
+},
+"266161": {
+"n": "Tree Sprouting Kit",
+"q": {
+"94843": "given"
+}
+},
+"266253": {
+"n": "Taming Rod",
+"q": {
+"94863": "given"
+}
+},
+"266254": {
+"n": "Taming Rod",
+"q": {
+"94864": "given"
+}
+},
+"267272": {
+"n": "Taming Rod",
+"q": {
+"94978": "given"
+}
+},
+"267298": {
+"n": "Taming Rod",
+"q": {
+"94979": "given"
+}
+},
+"267412": {
+"n": "Fenris Isle Key",
+"q": {
+"91862": "named"
+}
+},
+"268505": {
+"n": "Remote Explosive Charge",
+"q": {
+"95165": "given"
+}
+},
+"268521": {
+"n": "Swineherd's Staff",
+"q": {
+"95163": "given"
+}
+},
+"268582": {
+"n": "Corrupted Totems",
+"q": {
+"79366": "given",
+"96135": "given"
+}
+},
+"268646": {
+"n": "Amberhall's Soulstone",
+"q": {
+"94907": "given"
+}
+},
+"268647": {
+"n": "Big Ball o' Bait",
+"q": {
+"95267": "given"
+}
+},
+"269000": {
+"n": "SI:7 Disguise Kit",
+"q": {
+"95198": "given"
+}
+},
+"269990": {
+"n": "Crystal Catalyst",
+"q": {
+"95642": "given"
+}
+},
+"271770": {
+"n": "Explorers' League Cartographer's Kit",
+"q": {
+"95925": "given"
+}
+},
+"271882": {
+"n": "Pile of Pylon Parts",
+"q": {
+"96018": "given"
+}
+},
+"273015": {
+"n": "Toxin Extractor",
+"q": {
+"96241": "given"
+}
+},
+"275706": {
+"n": "Syndicate Uniform",
+"q": {
+"96784": "given",
+"96785": "given"
+}
+},
+"277198": {
+"n": "Gatehouse Shipment",
+"q": {
+"97220": "named"
+}
+},
+"277329": {
+"n": "Torch of Eternal Flame",
+"q": {
+"97257": "given"
+}
+},
+"277507": {
+"n": "Dalaran Sewer Key",
+"q": {
+"92458": "given",
+"96984": "given"
+}
+},
+"278194": {
+"n": "Crate of Radioactive Refuse",
+"q": {
+"97536": "given"
+}
+},
+"278543": {
+"n": "Pouch of Tomb Dust",
+"q": {
+"92872": "given"
+}
+},
+"279386": {
+"n": "Sealed Company Request",
+"q": {
+"98059": "given"
+}
+},
+"279390": {
+"n": "Case of Fallrook Varietal",
+"q": {
+"98071": "given"
+}
+},
+"279395": {
+"n": "Apothecary Vials",
+"q": {
+"98095": "given"
+}
+},
+"286648": {
+"n": "Depleted Crystal Heart",
+"q": {
+"99257": "named"
+}
+},
+"287505": {
+"n": "Tender Strider Meat",
+"q": {
+"99411": "needed"
+}
+}
+}
