@@ -1,4 +1,4 @@
-"""Junhots Guide: the quest item buttons, checked for every quest item on every route (Jun, 2 Dec: no Pellet Gun
+"""Junhots Guide: the quest item buttons (and every line's arrow spot), checked for every quest item on every route (Jun, 2 Dec: no Pellet Gun
 button; then other zones' items instead).
 
 Runs the addon's own Use.lua (from the website's download, public/downloads/JunhotsGuide.zip) in Lua 5.1 with the
@@ -112,6 +112,16 @@ def main():
     # Jun's case, by name: Gettin' Buzzed (91608) in Azshara, its Pellet Gun (238501)
     if 91608 in dz and shown([238501, JUNK], [91608], 'Azshara') != [238501]:
         fails.append("Pellet Gun not shown for Gettin' Buzzed in Azshara")
+    # every line with a spot on its zone's map has a world spot for the arrow (Jun, 2 Dec: no arrow to Overmaster Pyron
+    # in Blackrock Mountain). Zones the route has no world spot for at all wait for the route data (listed, not failed).
+    OFF_MAP = {16593: 'Zephras Isle', 616: 'Mount Hyjal'}
+    nos = {}
+    for i in range(1, len(LN) + 1):
+        l = LN[i]
+        if l[1] != 's' and l[4] is not None and l[7] is None: nos.setdefault(int(l[3]), []).append(i)
+    for zid, ids in sorted(nos.items()):
+        if zid in OFF_MAP: print('note: %d lines in %s have no world spot yet (route data)' % (len(ids), OFF_MAP[zid]))
+        else: fails.append('%d lines in zone %d (%s) have no world spot: no arrow (lines %s)' % (len(ids), zid, ns.ZONE[zid] or '?', ids[:5]))
     for f in fails[:40]: print('FAIL ' + f)
     print('%d item/quest cases, %d problems' % (n, len(fails)))
     sys.exit(1 if fails else 0)
