@@ -2218,6 +2218,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         }
         LOGST[q] = { st: 'far', xp: sd ? sd.xp : null, cx: sd ? sd.cx : 0, al: sd && sd.al, secs: sd ? sd.secs : null, nd: sd && sd.nd }; return;
       }
+      // a quest done inside a dungeon the route has no line for, not finished yet: no hand-in line (Jun 2 Dec, Elven
+      // Legends at Camp Mojache said "turn in" though Dire Maul wasn't done); the log list says "Dungeon quest"
+      if (!v.ready && !x[16] && !inR[q] && x[21] & 4 && (v.obj || []).some(function (o) { return o && !o.done; })) { LOGST[q] = { st: 'far' }; return; }
       if (b < 0 || !x[18]) { LOGST[q] = { st: 'far' }; return; }
       var sa = R.steps[ord[a]], sb = R.steps[ord[b]], lv = Math.floor(sb.lv || 1);
       if ((x[1] || 0) <= greyAt(lv)) { LOGST[q] = { st: 'grey', lv: lv }; return; }
@@ -2400,7 +2403,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function objIs(o, ob) { return !!(o && o.text && ob && ob[0] && String(o.text).toLowerCase().indexOf(String(ob[0]).toLowerCase()) >= 0); }
   // objective progress for a 'do' line, e.g. 6/10
   // a quest your last game files say isn't finished, though you ticked its objective Done: its hand-in isn't ready yet
-  function nfQ(q) { var l = logQ.get(q); return !!(l && !l.ready && !doneQ.has(q) && l.obj.some(function (o) { return o && !o.done; }) && (ticks['q' + q + ':do'] || R.steps.some(function (x, xi) { return x.t === 'do' && x.q === q && ticks[xi + ':do']; }))); }
+  // (or a quest with no objective line on the route at all, e.g. one done inside a dungeon: Jun 2 Dec, Elven Legends)
+  function nfQ(q) { var l = logQ.get(q); return !!(l && !l.ready && !doneQ.has(q) && l.obj.some(function (o) { return o && !o.done; }) && (ticks['q' + q + ':do'] || R.steps.some(function (x, xi) { return x.t === 'do' && x.q === q && ticks[xi + ':do']; }) || !R.steps.some(function (x) { return x.t === 'do' && x.q === q; }))); }
+  // what is left of it: counts (6/10), else the objective's own words
+  function nfLeft(q) { var l = logQ.get(q), n = progress({ q: q }); if (n || !l) return n; return l.obj.filter(function (o) { return o && !o.done && o.text; }).map(function (o) { return String(o.text).replace(/:\s*\d+\s*\/\s*\d+\s*$/, ''); }).slice(0, 2).join(', '); }
   function progress(s) {
     var l = logQ.get(s.q); if (!l || l.ready) return '';
     var ob = s.o ? [l.obj[s.o - 1]] : l.obj;
@@ -3456,7 +3462,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (s.t === 'turnin' && !doneQ.has(s.q) && logQ.get(s.q) && logQ.get(s.q).ready) tags += '<span class="tag rd" title="Your quest log says this quest is ready to turn in">ready</span>';
       else if (s.t === 'do' && !dn) { var pg = progress(s); if (pg) tags += '<span class="tag pg" title="Your progress, from your quest log">' + pg + '</span>'; }
       if (r.k === 'step' && !dn) [r.i].concat((r.more || []).map(function (m) { return m.i; })).forEach(function (ri) { (OWX[ri] || []).forEach(function (x) { var lo = logQ.get(x.q); tags += '<span class="tag pg" title="For ' + esc((M.quests[x.q] || [])[0] || '') + ' (in your quest log): it is right here">also get: ' + x.ow.map(function (n) { var o = lo && lo.obj.find(function (o) { return objIs(o, [n]); }); return esc(n) + (o && o.need > 1 ? ' ' + o.have + '/' + o.need : ''); }).join(', ') + '</span>'; }); });   // (2 Dec: log quests on the way)
-      if (s.t === 'turnin' && !dn) all.forEach(function (x) { if (x.t === 'turnin' && nfQ(x.q)) { var nf = progress({ q: x.q }); tags += '<span class="tag pg" title="Your last game files say this quest isn\'t finished yet. Load your game files again once it is.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'not finished' + (nf ? ' · ' + nf : '') + '</span>'; } });   // (2 Dec, Jun at Revantusk: a Done click counted the feathers as done, the game still had 6/10)
+      if (s.t === 'turnin' && !dn) all.forEach(function (x) { if (x.t === 'turnin' && nfQ(x.q)) { var nf = nfLeft(x.q); tags += '<span class="tag pg" title="Your last game files say this quest isn\'t finished yet. Load your game files again once it is.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'not finished' + (nf ? ' · ' + esc(nf) : '') + '</span>'; } });   // (2 Dec, Jun at Revantusk: a Done click counted the feathers as done, the game still had 6/10)
       if (s.t === 'do' && s.by && !dn) tags += '<span class="tag by" title="Sold by vendors">buy ' + esc(s.by.join(', ')) + '</span>';
       if (s.t === 'do' && s.ah && !dn) tags += '<span class="tag by" title="Crafted: buy it at the Auction House (or make it)">buy at the AH: ' + esc(s.ah.join(', ')) + '</span>' + s.ah.map(ahPrice).join('');
       if (s.t === 'do' && s.dk && !dn) tags += '<span class="tag dk" title="From Classic drop chances. Forever may differ.">about ' + Math.abs(s.dk) + (s.dk > 0 ? ' kills' : ' loots') + '</span>';
