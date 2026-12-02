@@ -1,0 +1,121 @@
+"""Junhots Guide: the quest item buttons, checked for every quest item on every route (Jun, 2 Dec: no Pellet Gun
+button; then other zones' items instead).
+
+Runs the addon's own Use.lua (from the website's download, public/downloads/JunhotsGuide.zip) in Lua 5.1 with the
+game's functions faked, and for every quest item the addon knows (ns.QI, from the game's files) and every route
+quest it belongs to:
+  - in that quest's zone, with the quest in your log, the item shows (and comes first on the quest's own line);
+  - the item of a quest done in another zone, and a quest item tied to no quest here, don't show;
+  - even when the game names no item and gives no quest text (Forever's log often doesn't).
+Also checks that the download's ns.QI holds every link of scripts/data/guide-quest-items.json for the route's quests.
+  pip install lupa; python3 scripts/check_guide_items.py
+"""
+import io, json, os, sys, zipfile
+import lupa.lua51 as lupa
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ZIP = os.environ.get('GUIDE_ZIP') or os.path.join(REPO, 'public/downloads/JunhotsGuide.zip')
+QI_JSON = os.path.join(REPO, 'scripts/data/guide-quest-items.json')
+
+MOCK = r'''
+local function stub() return setmetatable({}, { __index = function() return function() end end }) end
+CreateFrame = function() return stub() end
+UIParent = stub()
+C_Timer = { After = function() end }
+GetTime = function() return 1000 end
+InCombatLockdown = function() return false end
+JunhotsGuideDB, JunhotsGuideCharDB = {}, {}
+BAGS, LOG, ZONE, NAMES = {}, {}, "", {}
+C_Container = {
+	GetContainerNumSlots = function(bag) return bag == 0 and #BAGS or 0 end,
+	GetContainerItemID = function(bag, slot) return bag == 0 and BAGS[slot] or nil end,
+}
+GetItemInfoInstant = function(id) return id, "", "", "", 134400, 12, 0 end   -- every bag item: a quest item (class 12)
+GetItemSpell = function(id) return "Use" end                                  -- with a Use:
+C_Item = { GetItemNameByID = function(id) return NAMES[id] end }
+GetNumQuestLogEntries = function() return #LOG end
+GetQuestLogTitle = function(i) local q = LOG[i]; return "Quest " .. q, 1, nil, false, false, nil, nil, q end
+GetQuestLogSpecialItemInfo = function() return nil end   -- (Forever's log often names no item)
+GetQuestLogQuestText = function() return "", "" end      -- (nor any text)
+SelectQuestLogEntry = function() end
+GetQuestLogSelection = function() return 0 end
+GetRealZoneText = function() return ZONE end
+'''
+
+
+def main():
+    z = zipfile.ZipFile(ZIP)
+    files = {n.split('/', 1)[1]: z.read(n).decode('utf-8') for n in z.namelist() if n.endswith('.lua')}
+    L = lupa.LuaRuntime(unpack_returned_tuples=True)
+    L.execute(MOCK)
+    ns = L.eval('{ state = { log = {}, steps = {} }, MEDIA = {}, IsDone = function() return false end }')
+    load = L.eval('function(src, name, ns) local f = assert(loadstring(src, name)); f("JunhotsGuide", ns) end')
+    for n in sorted(files):
+        if n.startswith('Data_Lines_') or n == 'Data_Names.lua': load(files[n], n, ns)
+    load(files['Use.lua'], 'Use.lua', ns)
+    G = L.globals()
+    S = ns.state
+    # the route's quest lines -> S.steps (as Core.lua decodes them) and each quest's zones (its "do" lines; else any line)
+    steps, dz, anyz = [], {}, {}
+    LN = ns.LINES
+    for i in range(1, len(LN) + 1):
+        l = LN[i]
+        t, q, zid = l[1], l[2], l[3]
+        if q and zid and ns.ZONE[zid]:
+            steps.append((t, q, zid))
+            (dz if t == 'd' else anyz).setdefault(q, set()).add(ns.ZONE[zid])
+    for q, zs in anyz.items(): dz.setdefault(q, zs)
+    S.steps = L.table_from([L.table_from({'t': t, 'q': q, 'z': zid}) for t, q, zid in steps])
+    QI = {}
+    for k, v in ns.QI.items(): QI[int(k)] = [int(v[i]) for i in range(1, len(v) + 1)]
+    fails = []
+
+    # 1. the download has every link the game's files give for the route's quests
+    want = json.load(open(QI_JSON))
+    onroute = set(dz)
+    for i, v in want.items():
+        for q in v['q']:
+            if int(q) in onroute and int(q) not in QI.get(int(i), []):
+                fails.append('download misses item %s (%s) for quest %s: rebuild with scripts/guide_addon.py' % (i, v['n'], q))
+
+    def shown(bags, log, zone, here=None):
+        G.BAGS = L.table_from(bags); G.LOG = L.table_from(log); G.ZONE = zone
+        S.log = L.table_from({q: L.table_from({'id': q, 'ready': False}) for q in log})
+        S.here = L.table_from({'q': here}) if here else None
+        S.hereStop = None
+        lst = ns.UseList()
+        return [int(lst[i].id) for i in range(1, len(lst) + 1)]
+
+    JUNK = 99999901   # a quest item with a Use: that no quest here names
+    G.NAMES = L.table_from({JUNK: 'Odd Junk Thing'})
+    n = 0
+    for item, qs in sorted(QI.items()):
+        for q in qs:
+            zones = dz.get(q)
+            if not zones: continue
+            zone = sorted(zones)[0]
+            # a decoy: an item whose quests are all done in other zones (not this one)
+            decoy = next((i for i, dq in sorted(QI.items()) if i != item and all(dz.get(x) and zone not in dz[x] for x in dq)), None)
+            dq = QI[decoy][0] if decoy else None
+            log = [q] + ([dq] if dq and dq != q else [])
+            bags = [item, JUNK] + ([decoy] if decoy else [])
+            got = shown(bags, log, zone)
+            n += 1
+            if item not in got: fails.append('item %d not shown for quest %d in %s (shown %s)' % (item, q, zone, got))
+            if decoy and decoy in got: fails.append('item %d of quest %d (another zone) shown in %s for quest %d' % (decoy, dq, zone, q))
+            if JUNK in got: fails.append('an item tied to no quest shown in %s (quest %d)' % (zone, q))
+            got = shown(bags, log, zone, here=q)
+            if not got or got[0] != item: fails.append('item %d not first on its own line (quest %d, %s): %s' % (item, q, zone, got))
+            # out of its zone (somewhere no quest of the log is done): nothing shows
+            got = shown(bags, log, 'Nowhere Zone')
+            if got: fails.append('items %s shown in a zone none of their quests is in (quest %d)' % (got, q))
+    # Jun's case, by name: Gettin' Buzzed (91608) in Azshara, its Pellet Gun (238501)
+    if 91608 in dz and shown([238501, JUNK], [91608], 'Azshara') != [238501]:
+        fails.append("Pellet Gun not shown for Gettin' Buzzed in Azshara")
+    for f in fails[:40]: print('FAIL ' + f)
+    print('%d item/quest cases, %d problems' % (n, len(fails)))
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == '__main__':
+    main()

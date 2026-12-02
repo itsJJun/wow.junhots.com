@@ -1,0 +1,32 @@
+# Junhots Guide addon checks (Jun, 2 Dec: no Pellet Gun button, then other zones' items). Runs on every change to the
+# addon download or what builds it: every quest item on every route must show in its quest's zone, and only there.
+#   items = scripts/check_guide_items.py   the download's own Use.lua, game functions faked
+name: Junhots Guide checks
+on:
+  pull_request:
+    paths:
+      - 'public/downloads/JunhotsGuide.*'
+      - 'scripts/guide_addon.py'
+      - 'scripts/guide_quest_items.py'
+      - 'scripts/check_guide_items.py'
+      - 'scripts/data/guide-quest-items.json'
+      - '.github/workflows/guide-addon-checks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'public/downloads/JunhotsGuide.*'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  items:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install lupa
+      - name: Quest item buttons, every route quest
+        run: python3 scripts/check_guide_items.py
