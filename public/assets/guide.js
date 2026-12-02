@@ -193,7 +193,7 @@
       P: p.P.map(function (st) { var a = [st.c, st.n, st.ti || 0, st.d || 0, runs(st.L)]; if (st.N) a.push(st.N); return a; }),
       F: F, Q: Q, N: N, o: p.order, f: p.from, h: p.here, d: runs(p.done),
       s: S.snap ? [S.snap.level || 0, (S.snap.done || []).length, S.snap.at || ''] : null,
-      W: owOf(S, p) };   // (quests from your log to get at a line too: {line: [[quest, objective, ...]]})   // (the addon says when your game is well past this character file)
+      W: owOf(S, p) };   // (W: quests from your log to get at a line too, {line: [[quest, objective, ...]]})
     return pack(JSON.stringify(o));
   }
   window.wsGuideCopy = function () { copyCode(lastK, lastH); };
