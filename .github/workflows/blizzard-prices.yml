@@ -54,3 +54,10 @@ jobs:
           name: life
           path: out/life-*.csv.gz
           retention-days: 14
+      # until RAW_UNTIL in the script: each hour's full listing of US house 113, to try sold rules on
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('out/raw-*.pkl.gz') != ''
+        with:
+          name: raw
+          path: out/raw-*.pkl.gz
+          retention-days: 7
