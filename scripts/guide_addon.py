@@ -123,6 +123,13 @@ def export(data_dir):
     for q in sorted(usedQ):
         t = (Q.get(str(q)) or [None] * 6)[5] or ''
         if re.search(r'\b(use|using|with)\b', t, re.I): b.append('[%d]=%s,\n' % (q, lua(t)))
+    # quest items you use, from the game's files (scripts/guide_quest_items.py): item -> its quests on the route
+    qip = os.path.join(REPO, 'scripts/data/guide-quest-items.json')
+    b.append('}\nns.QI = {\n')
+    if os.path.exists(qip):
+        for i, v in json.load(open(qip)).items():
+            qs = [int(q) for q in v['q'] if int(q) in usedQ]
+            if qs: b.append('[%s]={%s},\n' % (i, ','.join(map(str, qs))))
     b.append('}\nns.ZONE = {\n')
     b += ['[%s]=%s,\n' % (k, lua(v)) for k, v in sorted(ZN.items(), key=lambda kv: int(kv[0]))]
     b.append('}\nns.NPC = {\n')
