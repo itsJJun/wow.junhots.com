@@ -117,6 +117,12 @@ def export(data_dir):
     ch = {q: chain(q) for q in sorted(usedQ)}
     b.append('}\nns.CHAIN = {\n')
     b += ['[%d]=%d,\n' % (q, c) for q, c in ch.items() if c != q]
+    # the quest's own words when they name a thing to use ("... using Kurll's Pellet Gun."): the guide finds that
+    # item in your bags with them, whatever the quest log shows (Jun, 2 Dec: no Pellet Gun button)
+    b.append('}\nns.QT = {\n')
+    for q in sorted(usedQ):
+        t = (Q.get(str(q)) or [None] * 6)[5] or ''
+        if re.search(r'\b(use|using|with)\b', t, re.I): b.append('[%d]=%s,\n' % (q, lua(t)))
     b.append('}\nns.ZONE = {\n')
     b += ['[%s]=%s,\n' % (k, lua(v)) for k, v in sorted(ZN.items(), key=lambda kv: int(kv[0]))]
     b.append('}\nns.NPC = {\n')
