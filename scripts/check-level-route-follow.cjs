@@ -79,7 +79,9 @@ const HOOK = `
     // "yes" for it expires and the trip is worked out again, so the other parts of that trip may go too), else null
     oldPart: function (names) { var out = [], L = snap.level, nOld = 0; for (var k = 0; k < names.length; k++) { var c = chaps.find(function (c) { return c.name === names[k]; }); if (!c) return null; var n = 0, lo = 0;
       c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q) out.push(s.q); if (!isDone(r) && s.t === 'turnin' && s.q && M.quests[s.q] && !doneQ.has(s.q)) { n++; if (L - (M.quests[s.q][1] || 0) >= 9) lo++; } }); });
-      if (n && lo === n) nOld++; } return nOld ? out : null; }
+      if (n && lo === n) nOld++; } return nOld ? out : null; },
+    // every quest on the lines of these parts
+    partQ: function (names) { var out = []; names.forEach(function (nm) { var c = chaps.find(function (c) { return c.name === nm; }); if (c) c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q) out.push(s.q); }); }); }); return out; }
   };
   function loadSPF(text) {`;
 // random presses, one generator per state (workers run side by side: a shared one would mix their sequences)
@@ -159,7 +161,10 @@ const srv = http.createServer((q, r) => {
           // a going-back part whose hand-ins left are all 9+ levels below you leaves the list (an old "yes" expires and the
           // trip is worked out again): not a change
           if (before.pick !== after.pick) { const ap = after.pick.split('|'), gone = before.pick.split('|').filter(x => x && ap.indexOf(x) < 0);
-            if (gone.length && ap.every(x => !x || before.pick.split('|').indexOf(x) >= 0)) { const oq = await ev(n => window.__lrT.oldPart(n), gone); if (oq) { const s = new Set(oq); before.seq = before.seq.filter(x => !s.has(+x.split(':')[0])); before.pick = after.pick; } } }
+            if (gone.length && ap.every(x => !x || before.pick.split('|').indexOf(x) >= 0)) { let oq = await ev(n => window.__lrT.oldPart(n), gone);
+              // (or a part that stays on the trip got old: its quests' lines in the other parts go with its expired "yes")
+              if (!oq) { const olds = []; for (const nm of ap) if (nm && await ev(n => window.__lrT.oldPart(n), [nm])) olds.push(nm); if (olds.length) oq = await ev(n => window.__lrT.partQ(n), olds.concat(gone)); }
+              if (oq) { const s = new Set(oq); before.seq = before.seq.filter(x => !s.has(+x.split(':')[0])); before.pick = after.pick; } } }
           if (lvl > lv0) { const gq = new Set(await ev(a => window.__lrT.grey(a[0], a[1], a[2]), [[...new Set(before.seq.map(x => +x.split(':')[0]))], lv0, lvl])); before.seq = before.seq.filter(x => !gq.has(+x.split(':')[0])); }
           const A = before.seq.slice(0, 80), B2 = after.seq.slice(0, 80), Bf = after.seq;
           const nth = (L, x, n) => { for (let i = 0, c = 0; i < L.length; i++) if (L[i] === x && c++ === n) return i; return -1; };   // the same line can come twice (two spots)

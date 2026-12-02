@@ -24,7 +24,8 @@ const QA = JSON.parse(fs.readFileSync(D + 'quests-all.json')).q;
 const OFFQ = Object.keys(QA).map(Number).filter(q => QA[q][1] > 0 && QA[q][0]);   // (quests to put in your log off the route)
 const HOOK = `
   // a stop's own key, the same across redraws (stop numbers move when lines from your log come or go)
-  function SK(st) { var r = st.rows.find(function (r) { return (r.k === 'step' || r.k === 'fp') && r.i < R.n0; }) || st.rows[0]; return (r.k === 'fp' ? 'f' : 'r') + r.i + (r.i >= R.n0 && r.s ? ':' + r.s.q + r.s.t : ''); }
+  // (a stop made only of lines from your log: by quest, kind and place, as their numbers change on every redraw)
+  function SK(st) { var r = st.rows.find(function (r) { return (r.k === 'step' || r.k === 'fp') && r.i < R.n0; }) || st.rows[0]; return r.i >= R.n0 && r.s ? 'v' + r.s.q + r.s.t + ':' + (r.s.a || []).join(',') : (r.k === 'fp' ? 'f' : 'r') + r.i; }
   function ST(k) { return stops.find(function (st) { return SK(st) === k; }); }
   window.__lrT = {
     set: function (done, log, level) {
@@ -113,7 +114,8 @@ const HOOK = `
         var nr = ST(g0) ? ST(g0).rows.length : 0;
         for (var j0 = 0; j0 < nr; j0++) {
           var st0 = ST(g0), r0 = st0 && st0.rows[j0];
-          if (!r0 || sig(g0) !== sigB[g0] || r0.k !== 'step' || isDone(r0) || r0.s.t === 'note') continue;
+          // (a hearth line moves you: a trip back that was worth it from where you stood may not be from the inn)
+          if (!r0 || sig(g0) !== sigB[g0] || r0.k !== 'step' || isDone(r0) || r0.s.t === 'note' || r0.s.t === 'hearth') continue;
           var qs = stepsOf(r0).map(function (s) { return s.q; }).filter(Boolean), lab = stepsOf(r0).map(function (s) { return s.t + ' ' + ((M.quests[s.q] || [])[0] || s.q || ''); }).join(' + ');
           if (only && lab.toLowerCase().indexOf(only.toLowerCase()) < 0) continue;
           setTick(r0, true); render(); nt++;
@@ -385,7 +387,8 @@ let PORT;
         if (r1) {
           rdyList.forEach(q => { const w = tinOf(q); if (w && near(w, r1.w) && !r1.tin.includes(q) && !r1.rh.includes(q) && !(r1.vt || []).includes(q)) bad.push([id, L, mode, 'ready hand-in at your stop not shown', q, META.quests[q] && META.quests[q][0] || QA[q][0]]); });
           const r2 = await p.evaluate(() => window.__lrT.done());
-          if (r2) rdyList.forEach(q => { const w = tinOf(q); if (w && near(w, r1.w) && !r2.tt.includes(q) && !r2.tin.includes(q) && !r2.rh.includes(q)) bad.push([id, L, mode, 'ready hand-in at the stop you left not shown', q, META.quests[q] && META.quests[q][0] || QA[q][0]]); });
+          // (in a city: a hand-in later in the same visit counts, like at your stop)
+          if (r2) rdyList.forEach(q => { const w = tinOf(q); if (w && near(w, r1.w) && !r2.tt.includes(q) && !r2.tin.includes(q) && !r2.rh.includes(q) && !(r2.vt || []).includes(q)) bad.push([id, L, mode, 'ready hand-in at the stop you left not shown', q, META.quests[q] && META.quests[q][0] || QA[q][0]]); });
           nRdy++;
           if ((r1.also || []).length) { await p.evaluate(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], L]); await p.evaluate(l => window.__lrT.rh(l), rdyList);
             const hd = await p.evaluate(() => window.__lrT.hold()); if (hd && hd.n) { nHold++; hd.bad.forEach(x => bad.push([id, L, mode].concat(x))); } }
