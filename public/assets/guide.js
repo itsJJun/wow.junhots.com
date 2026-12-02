@@ -76,11 +76,14 @@
   }
 
   var last = null;
+  // the addon's copy of this route is the site's (its line numbers are the page's): the page may tick what it saw done (Jun 2 Dec sync)
+  var sameRoute = function (g, j) { return !!(g && j && j.routes && j.routes[g.route] && j.routes[g.route] === g.routeV); };
+  window.wsGuideLast = function () { return last ? { g: last, same: sameRoute(last, infoJ) } : null; };
   function take(file) {
     if (!file) return;
     file.text().then(function (t) {
       last = parse(t);
-      return info.then(function (j) { show(last, j); });
+      return info.then(function (j) { show(last, j); if (window.lrSync && last) window.lrSync(last, sameRoute(last, j)); });
     }).catch(function () { out.hidden = true; });
   }
   input.addEventListener('change', function () { take(input.files && input.files[0]); });
@@ -175,6 +178,8 @@
     for (var k = 0; k < a.length;) { var j = k; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j === k ? String(a[k]) : a[k] + '-' + a[j]); k = j + 1; }
     return out.join(',');
   };
+  // lines where the page says "also get: <objective>" for a quest in your log (Jun 2 Dec): plan line number -> [[quest, objective names...]]
+  function owOf(S, p) { var W = null; Object.keys(S.ow || {}).forEach(function (i) { var n = +i + 1; W = W || {}; W[n] = S.ow[i].map(function (x) { return [x.q].concat(x.ow); }); }); return W; }
   function codeOf(S) {
     var p = planOf(S), n0 = S.R.n0 || S.R.steps.length, ck = 0, Q = {}, N = {};
     // (the addon checks the route's lines are the same as this page's: line type and quest, in order)
@@ -187,7 +192,8 @@
     var o = { v: 1, t: Math.floor(Date.now() / 1000), r: p.route, nm: p.name, n: n0, k: ck, C: p.C, A: A,
       P: p.P.map(function (st) { var a = [st.c, st.n, st.ti || 0, st.d || 0, runs(st.L)]; if (st.N) a.push(st.N); return a; }),
       F: F, Q: Q, N: N, o: p.order, f: p.from, h: p.here, d: runs(p.done),
-      s: S.snap ? [S.snap.level || 0, (S.snap.done || []).length, S.snap.at || ''] : null };   // (the addon says when your game is well past this character file)
+      s: S.snap ? [S.snap.level || 0, (S.snap.done || []).length, S.snap.at || ''] : null,
+      W: owOf(S, p) };   // (W: quests from your log to get at a line too, {line: [[quest, objective, ...]]})
     return pack(JSON.stringify(o));
   }
   window.wsGuideCopy = function () { copyCode(lastK, lastH); };
