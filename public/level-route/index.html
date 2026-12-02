@@ -2116,10 +2116,18 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // ticks on added steps are kept by quest ('q793:do'): the step numbers change on every redraw
     Object.keys(ticks).forEach(function (k) { var m = /^(\d+):(\w+)$/.exec(k); if (m && +m[1] >= n0) { var s = R.steps[+m[1]]; if (s && s.q) ticks['q' + s.q + ':' + s.t] = ticks[k]; delete ticks[k]; } });
     R.steps.length = n0; LOGST = {};
-    // where each log objective was drawn (LOGAT) is kept in the browser, so a reload draws it at the same place, and
-    // per dungeon switch and left-out quests, so switching back puts it back (CI 2 Dec: Tauren Hunter reload, Warrior Dungeons off/on)
-    if (LOGAT.R !== R) { LOGAT = { R: R, m: {} }; try { var la = JSON.parse(ls.get('lr.logat') || 'null'); if (la && la.id === R.id + '|' + n0 && la.m) LOGAT.m = la.m; } catch (e) {} }
-    var lgCtx = (dunOn ? 1 : 0) + '|' + Array.from(ABH).sort().join(',') + '|', lgCh = false;
+    // where each log objective was drawn (LOGAT.m) stays while you play on; per whole state (ticks, skipped parts,
+    // left-out quests, dungeon switch, game file) it is remembered, so going back to a state you were in (Back, Undo,
+    // Go back first, a switch flipped back) or reloading the page draws them where they were then (CI 2 Dec)
+    var lgCtx = (dunOn ? 1 : 0) + '|' + Array.from(ABH).sort().join(',') + '|', lgCh = false, lgL = [];
+    logQ.forEach(function (v, q) { lgL.push(q + (v.ready ? 'r' : '')); });
+    var lgSig = (function (t) { var h = 5381; for (var c = 0; c < t.length; c++) h = (h * 33 + t.charCodeAt(c)) | 0; return 's' + h + ':' + t.length; })(
+      JSON.stringify(ticks) + '|' + (ls.get('lr.skip') || '') + '|' + (ls.get('lr.logoff') || '') + '|' + lgCtx + (snap ? snap.name + ':' + snap.level + ':' + snap.xp : '') + '|' + lgL.sort().join(','));
+    if (LOGAT.R !== R) { LOGAT = { R: R, m: {}, S: {} }; try { var la = JSON.parse(ls.get('lr.logat') || 'null'); if (la && la.id === R.id + '|' + n0 && la.m && la.sig) LOGAT.S[la.sig] = JSON.stringify(la.m); } catch (e) {} }
+    // (new game files: drawn fresh, like a first load; the memory is only for your clicks between two file loads)
+    var lgF = (snap ? snap.name + ':' + snap.level + ':' + snap.xp : '') + '|' + lgL.join(',');
+    if (LOGAT.f != null && LOGAT.f !== lgF) LOGAT.m = {}; LOGAT.f = lgF;
+    if (LOGAT.S[lgSig]) LOGAT.m = JSON.parse(LOGAT.S[lgSig]);
     for (var i = 0; i < n0; i++) if (R.steps[i].q) { inR[R.steps[i].q] = 1; if (R.steps[i].t === 'turnin') tinAt[R.steps[i].q] = i; }
     var ord = R.steps.map(function (s, k) { return k; }), from = ord.indexOf(hi) >= 0 ? ord.indexOf(hi) : 0;
     var fromN = hn && ord.indexOf(hn.i) >= 0 ? ord.indexOf(hn.i) : from;
@@ -2185,7 +2193,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         add.push({ k: k2, s: { t: 'do', q: q, o: s2.o, lv: R.steps[ord[Math.min(tk, ord.length - 1)]].lv, a: s2.a, z: s2.z, w: s2.w, ds: s2.ds, dk: s2.dk, dm: s2.dm, lg: 1, side: 1 } });
       });
     });
-    if (lgCh) { var lk = Object.keys(LOGAT.m); if (lk.length > 400) lk.slice(0, lk.length - 400).forEach(function (k) { delete LOGAT.m[k]; }); ls.set('lr.logat', JSON.stringify({ id: R.id + '|' + n0, m: LOGAT.m })); }
+    if (!LOGAT.S[lgSig]) { var sk0 = Object.keys(LOGAT.S); if (sk0.length >= 80) delete LOGAT.S[sk0[0]]; } LOGAT.S[lgSig] = JSON.stringify(LOGAT.m);
+    { var lk = Object.keys(LOGAT.m); if (lk.length > 400) lk.slice(0, lk.length - 400).forEach(function (k) { delete LOGAT.m[k]; }); var lms = JSON.stringify(LOGAT.m); if (lms + lgSig !== LOGAT.saved) { LOGAT.saved = lms + lgSig; ls.set('lr.logat', JSON.stringify({ id: R.id + '|' + n0, sig: lgSig, m: LOGAT.m })); } }
     logQ.forEach(function (v, q) {
       var x = QA && QA.q[q], bh = x && (behind(q) || LOGKEEP[q]); if (!x || doneQ.has(q) || inR[q] && !bh || (x[3] && x[3] !== R.fac[0])) return;
       if (bh) LOGKEEP[q] = 1;
@@ -3849,15 +3858,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     saveTicks(); h.a = JSON.stringify(ticks); var g = st.gi; jumped = true; render(); select(g, true);
   };
   $('undoBtn').onclick = function () {
-    if (!undoTicks) return; ticks = JSON.parse(undoTicks); undoTicks = null; hist.pop(); saveTicks();
+    if (!undoTicks) return; ticks = JSON.parse(undoTicks); undoTicks = null; var hu = hist.pop(); if (hu && hu.L && LOGAT.m) LOGAT.m = JSON.parse(hu.L); saveTicks();
     var g = sel ? sel.gi : null; jumped = true; render(); if (g != null) select(g, true);
   };
   // your last Done presses (ticks before and after each), so Back takes back exactly what the last one ticked
   var hist = [];
-  function remember() { var h = { b: JSON.stringify(ticks) }; hist.push(h); if (hist.length > 50) hist.shift(); return h; }
+  function remember() { var h = { b: JSON.stringify(ticks), L: LOGAT.m ? JSON.stringify(LOGAT.m) : null }; hist.push(h); if (hist.length > 50) hist.shift(); return h; }
   $('backBtn').onclick = function () {
     if (hist.length) {
       var h = hist.pop(), b = JSON.parse(h.b), a = JSON.parse(h.a || h.b);
+      if (h.L && LOGAT.m) LOGAT.m = JSON.parse(h.L);   // (log objectives go back to where they were drawn before)
       Object.keys(Object.assign({}, a, b)).forEach(function (k) { if (a[k] !== b[k]) { if (b[k] == null) delete ticks[k]; else ticks[k] = b[k]; } });
       saveTicks(); follow(); return;
     }
