@@ -2115,7 +2115,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (pick) (pick.all || pick.sts).forEach(function (st) { st.rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (s.t === 'turnin') cuT[s.q] = 1; }); }); });
     // ticks on added steps are kept by quest ('q793:do'): the step numbers change on every redraw
     Object.keys(ticks).forEach(function (k) { var m = /^(\d+):(\w+)$/.exec(k); if (m && +m[1] >= n0) { var s = R.steps[+m[1]]; if (s && s.q) ticks['q' + s.q + ':' + s.t] = ticks[k]; delete ticks[k]; } });
-    R.steps.length = n0; LOGST = {}; if (LOGAT.R !== R) LOGAT = { R: R };
+    R.steps.length = n0; LOGST = {};
+    // where each log objective was drawn (LOGAT) is kept in the browser, so a reload draws it at the same place, and
+    // per dungeon switch and left-out quests, so switching back puts it back (CI 2 Dec: Tauren Hunter reload, Warrior Dungeons off/on)
+    if (LOGAT.R !== R) { LOGAT = { R: R, m: {} }; try { var la = JSON.parse(ls.get('lr.logat') || 'null'); if (la && la.id === R.id + '|' + n0 && la.m) LOGAT.m = la.m; } catch (e) {} }
+    var lgCtx = (dunOn ? 1 : 0) + '|' + Array.from(ABH).sort().join(',') + '|', lgCh = false;
     for (var i = 0; i < n0; i++) if (R.steps[i].q) { inR[R.steps[i].q] = 1; if (R.steps[i].t === 'turnin') tinAt[R.steps[i].q] = i; }
     var ord = R.steps.map(function (s, k) { return k; }), from = ord.indexOf(hi) >= 0 ? ord.indexOf(hi) : 0;
     var fromN = hn && ord.indexOf(hn.i) >= 0 ? ord.indexOf(hn.i) : from;
@@ -2172,15 +2176,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         }
         // where it was drawn last time stays while that place is still ahead of the last line you did (Troll Mage 14: Done
         // on Kolkar Leaders at Regthar, the stop it was drawn after, moved Altered Beings on past Echeyakee)
-        var kL = LOGAT[q + ':' + i2], kLo = kL != null ? ord.indexOf(kL) : -1;
+        var kL = LOGAT.m[lgCtx + q + ':' + i2], kLo = kL != null ? ord.indexOf(kL) : -1;
         if (kLo >= 0 && kLo >= from && kLo >= fromL && kLo < tk && !hidden(R.steps[kL])) k2 = kLo;
         if (k2 < 0 || k2 >= tk) k2 = startStop(tk);
         if (k2 < fromL) k2 = tk - 1;   // (ahead: where you left off is the hand-in's place: right before the hand-in)
         if (k2 >= tk) k2 = tk - 1;   // (always before the hand-in)
-        LOGAT[q + ':' + i2] = ord[k2];
+        if (LOGAT.m[lgCtx + q + ':' + i2] !== ord[k2]) { LOGAT.m[lgCtx + q + ':' + i2] = ord[k2]; lgCh = true; }
         add.push({ k: k2, s: { t: 'do', q: q, o: s2.o, lv: R.steps[ord[Math.min(tk, ord.length - 1)]].lv, a: s2.a, z: s2.z, w: s2.w, ds: s2.ds, dk: s2.dk, dm: s2.dm, lg: 1, side: 1 } });
       });
     });
+    if (lgCh) { var lk = Object.keys(LOGAT.m); if (lk.length > 400) lk.slice(0, lk.length - 400).forEach(function (k) { delete LOGAT.m[k]; }); ls.set('lr.logat', JSON.stringify({ id: R.id + '|' + n0, m: LOGAT.m })); }
     logQ.forEach(function (v, q) {
       var x = QA && QA.q[q], bh = x && (behind(q) || LOGKEEP[q]); if (!x || doneQ.has(q) || inR[q] && !bh || (x[3] && x[3] !== R.fac[0])) return;
       if (bh) LOGKEEP[q] = 1;
