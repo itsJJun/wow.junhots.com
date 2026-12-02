@@ -401,3 +401,8 @@ html.ws-site .optsw.dsw.on input { background: var(--accent) !important; }
 html.ws-site section#you.card { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 12px; }
 html.ws-site section#nextCard.card.wf-sec { background: var(--panel); border: 1px solid var(--line2); border-left: 3px solid var(--accent); border-radius: 8px; padding: 14px 18px; margin: 4px 0 14px; }
 html.ws-site section#nextCard .wf-fold-h { font-size: 22px !important; }
+/* part 2: the picks at the top of each tool sit on the page too; no hollow dashed box; Talent planner's .t no longer hits the logo */
+html.ws-site .wrap > section.card:not(.wf-sec), html.ws-site .wrap > div.bar { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 4px 0 14px; }
+html.ws-site section.panel.wf-sec { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 14px 0 12px; }
+html.ws-site .pempty { border: 0; padding: 4px 0; }
+html.ws-site .ws-brand .t { position: static; width: auto; height: auto; margin: 0; border: 0; border-radius: 0; background: none; cursor: inherit; }
