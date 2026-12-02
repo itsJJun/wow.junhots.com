@@ -2,6 +2,14 @@
   {
     "date": "2026-12-02",
     "kind": "fix",
+    "title": "Cleaner pages: one title style, fewer boxes",
+    "text": "Every tool now has the same title style as Home. Sections sit on the page with a thin line between them instead of each in its own box. On the Level route, the stop you're on is the one block that stands out, and the Dungeons switch is gold like everything else.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-02",
+    "kind": "fix",
     "title": "Level route: your game files count more than clicks",
     "text": "A Done click now counts only until you load newer game files, and never makes a hand-in look ready when your game says the quest isn't finished (it shows \"not finished · 6/10\"). Load JunhotsGuide.lua with your game files and the page ticks what the Junhots Guide addon saw done in game: \"Synced with your game\". Quests in your log whose monsters or items are at a stop you're going to anyway show up there as \"also get: Long Elegant Feather 6/10\".",
     "link": "/level-route/",
