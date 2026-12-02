@@ -274,7 +274,7 @@ let PORT;
 (async () => {
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); PORT = srv.address().port;
   const b = await chromium.launch();
-  const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.includes(FILT)).map(f => f.replace('.json', ''));
+  const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && FILT.split(',').some(x => f.includes(x))).map(f => f.replace('.json', ''));
   let nHold = 0, nFol = 0, nFolP = 0, nCity = 0, nTick = 0, nTall = 0, nCase = 0, nAb = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });

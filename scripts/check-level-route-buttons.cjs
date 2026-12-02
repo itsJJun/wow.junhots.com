@@ -92,7 +92,7 @@ const srv = http.createServer((q, r) => {
 (async () => {
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const PORT = srv.address().port;
   const b = await chromium.launch();
-  const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.includes(FILT)).map(f => f.replace('.json', ''));
+  const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && FILT.split(',').some(x => f.includes(x))).map(f => f.replace('.json', ''));
   let nScen = 0, nDet = 0, nAct = 0, bad = [], errs = [], acts = {};
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });

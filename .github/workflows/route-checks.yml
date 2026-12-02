@@ -1,5 +1,9 @@
-# Level route checks (Jun 27 Nov: one machine took ~8 h for all four). Runs the four route check scripts on every
-# base route, split by start zone and race into parallel jobs (~30-40 min in total). A job fails on a problem the live site does not have.
+# Level route checks (Jun 27 Nov: one machine took ~8 h for all four). Runs the four route check scripts on the base
+# routes, in parallel jobs of up to 3 routes of one start zone and race. A job fails on a problem the live site does not have.
+# Faster merges (Jun 2 Dec): the plan job (scripts/route-checks-plan.cjs) checks only the routes whose data changed
+# when nothing else the checks read did (the page, other level-route data, the check scripts, this file); and a job
+# whose files all match a run that already passed is not run again (a pass mark in the Actions cache, keyed by a hash
+# of every file it reads). 'Route checks passed' is the one status that says everything passed.
 #   order   = scripts/check-level-route.cjs          nothing shown before its pickup, pre-quests or objectives
 #   buttons = scripts/check-level-route-buttons.cjs  every button in random order, nothing drifts
 #   follow  = scripts/check-level-route-follow.cjs   tick Done stop by stop and reload: the route keeps its order
@@ -13,35 +17,66 @@ on:
     paths:
       - 'public/level-route/**'
       - 'scripts/check-level-route*.cjs'
-      - 'scripts/route-checks-compare.cjs'
+      - 'scripts/route-checks-*.cjs'
       - '.github/workflows/route-checks.yml'
   workflow_dispatch:
+    inputs:
+      full:
+        description: 'Check every route (ignore earlier passes)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: route-checks-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+      any: ${{ steps.p.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: p
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          FULL: ${{ inputs.full && '1' || '' }}
+        run: node scripts/route-checks-plan.cjs "$BASE" >> "$GITHUB_OUTPUT"
   check:
+    needs: plan
+    if: needs.plan.outputs.any == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix:
-        check: [order, buttons, follow, play]
-        routes: [durotar-Orc, durotar-Troll, mulgore-Tauren, tirisfal-Undead, skyH-SkyborneH,
-                 dunmorogh-Dwarf, dunmorogh-Gnome, elwynn-Human, teldrassil-NightElf, skyA-SkyborneA]
-    name: ${{ matrix.check }} · ${{ matrix.routes }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ${{ matrix.check }} · ${{ matrix.name }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Passed before with the same files?
+        id: seen
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/pass
+          key: route-pass-${{ matrix.check }}-${{ matrix.key }}
+          lookup-only: ${{ !inputs.full }}
+      - if: steps.seen.outputs.cache-hit == 'true' && !inputs.full
+        run: echo "Passed earlier with exactly these files, not run again."
+      - if: steps.seen.outputs.cache-hit != 'true' || inputs.full
+        uses: actions/checkout@v4
+      - if: steps.seen.outputs.cache-hit != 'true' || inputs.full
+        uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Playwright + Chromium
+        if: steps.seen.outputs.cache-hit != 'true' || inputs.full
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
       - name: Run ${{ matrix.check }} on ${{ matrix.routes }}
+        if: steps.seen.outputs.cache-hit != 'true' || inputs.full
         env:
           W: '4'
           CHECK: ${{ matrix.check }}
@@ -67,3 +102,20 @@ jobs:
           echo "::endgroup::"
           for s in $SEEDS; do [ -f /tmp/live-$s.json ] || exit 1; done
           node scripts/route-checks-compare.cjs "$CHECK" "${T#,}" "${L#,}"
+      - name: Remember this pass
+        if: success() && steps.seen.outputs.cache-hit != 'true'
+        run: mkdir -p /tmp/pass && echo ok > /tmp/pass/ok
+      - if: success() && steps.seen.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/pass
+          key: route-pass-${{ matrix.check }}-${{ matrix.key }}
+  passed:
+    needs: [plan, check]
+    if: always()
+    runs-on: ubuntu-latest
+    name: Route checks passed
+    steps:
+      - run: |
+          echo "plan: ${{ needs.plan.result }}, checks: ${{ needs.check.result }}"
+          [ "${{ needs.plan.result }}" = success ] && { [ "${{ needs.check.result }}" = success ] || [ "${{ needs.check.result }}" = skipped ]; }
