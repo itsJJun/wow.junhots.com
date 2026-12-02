@@ -75,10 +75,11 @@ const HOOK = `
     // quests in your log the page leaves out because they'd be grey by the time the route gets to their hand-in
     lgGrey: function () { return typeof LOGST === 'undefined' ? [] : Object.keys(LOGST).filter(function (q) { return LOGST[q] && LOGST[q].st === 'grey'; }).map(Number); },
     logList: function () { return Array.from(logQ.keys()); },
-    // going-back parts whose hand-ins left are all 9+ levels below you (the page's old "yes" expires): their quests, or null
-    oldPart: function (names) { var out = [], L = snap.level; for (var k = 0; k < names.length; k++) { var c = chaps.find(function (c) { return c.name === names[k]; }); if (!c) return null; var n = 0, lo = 0;
+    // going-back parts: their quests when at least one of them has all hand-ins left 9+ levels below you (the page's old
+    // "yes" for it expires and the trip is worked out again, so the other parts of that trip may go too), else null
+    oldPart: function (names) { var out = [], L = snap.level, nOld = 0; for (var k = 0; k < names.length; k++) { var c = chaps.find(function (c) { return c.name === names[k]; }); if (!c) return null; var n = 0, lo = 0;
       c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q) out.push(s.q); if (!isDone(r) && s.t === 'turnin' && s.q && M.quests[s.q] && !doneQ.has(s.q)) { n++; if (L - (M.quests[s.q][1] || 0) >= 9) lo++; } }); });
-      if (!n || lo < n) return null; } return out; }
+      if (n && lo === n) nOld++; } return nOld ? out : null; }
   };
   function loadSPF(text) {`;
 // random presses, one generator per state (workers run side by side: a shared one would mix their sequences)
@@ -155,7 +156,8 @@ const srv = http.createServer((q, r) => {
           // a line from your log is drawn at the next visit to its place: when that stop leaves the route (its quests turn
           // grey, or a drop quest you didn't take hides its follow-ups) it moves on to the visit after, not a change
           { const lgs = new Set([...before.lg, ...after.lg]); before.seq = before.seq.filter(x => !lgs.has(x)); after.seq = after.seq.filter(x => !lgs.has(x)); }
-          // a going-back part whose hand-ins left are all 9+ levels below you leaves the list (an old "yes" expires): not a change
+          // a going-back part whose hand-ins left are all 9+ levels below you leaves the list (an old "yes" expires and the
+          // trip is worked out again): not a change
           if (before.pick !== after.pick) { const ap = after.pick.split('|'), gone = before.pick.split('|').filter(x => x && ap.indexOf(x) < 0);
             if (gone.length && ap.every(x => !x || before.pick.split('|').indexOf(x) >= 0)) { const oq = await ev(n => window.__lrT.oldPart(n), gone); if (oq) { const s = new Set(oq); before.seq = before.seq.filter(x => !s.has(+x.split(':')[0])); before.pick = after.pick; } } }
           if (lvl > lv0) { const gq = new Set(await ev(a => window.__lrT.grey(a[0], a[1], a[2]), [[...new Set(before.seq.map(x => +x.split(':')[0]))], lv0, lvl])); before.seq = before.seq.filter(x => !gq.has(+x.split(':')[0])); }
