@@ -11,7 +11,7 @@ Also writes /downloads/JunhotsGuide.json: the addon version, the data version an
 route page compares it with what the addon saved (JunhotsGuide.lua) and says when your addon's route is older.
 The zip has fixed file dates, so it only changes when the addon or the route does.
 """
-import glob, hashlib, io, json, math, os, re, sys, zipfile
+import collections, glob, hashlib, io, json, math, os, re, sys, zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public')
@@ -86,6 +86,16 @@ def export(data_dir):
                                lv=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(lvs) if k == 0 or v != lvs[k - 1]),
                                xp=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(xps) if v))
         if alt: routes[r['id']]['alt'] = True
+    # a line in a zone the map gives no world spot for (Blackrock Mountain, 10074: Overmaster Pyron, Jun 2 Dec: no arrow):
+    # the arrow goes to the zone's way in, the world spot the route gives that zone's other lines (its entrance). Done
+    # after the lines are numbered, so a plan's line numbers stay the same.
+    zw = {}
+    for rec in lines:
+        if rec[2] and rec[5] is not None: zw.setdefault(rec[2], collections.Counter())[(rec[5], rec[6], rec[7])] += 1
+    for rec in lines:
+        if rec[2] and rec[3] is not None and rec[5] is None and rec[2] in zw:
+            rec[5], rec[6], rec[7] = zw[rec[2]].most_common(1)[0][0]
+            rec[8] = dict(rec[8] or {}, wi=1)   # (wi: the spot is the way in, not the place itself)
     hdr = '-- Made by scripts/guide_addon.py (wow.junhots.com) from the website\'s route files. Do not edit by hand.\nlocal _, ns = ...\n'
     out = {}
     for i in range(0, len(lines), CH):
