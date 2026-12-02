@@ -28,7 +28,7 @@ const HOOK = `
   function ST(k) { return stops.find(function (st) { return SK(st) === k; }); }
   window.__lrT = {
     set: function (done, log, level) {
-      logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: [], title: '' }); });
+      logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: ((M.quests[q] || [])[8] || []).map(function (ob) { return { text: ob[0] + ': 0/5', have: 0, need: 5, done: false }; }), title: '' }); });   // (objectives from game data, none done yet: log quests on the way, 2 Dec)
       snap = { name: 'T', level: level, where: null, hearth: '', cls: R.cls, done: done, n: log.length, folded: false, at: '' };
       ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; applyQuests();
     },
@@ -238,6 +238,17 @@ const HOOK = `
       Object.keys(WORTH).forEach(function (p) { if (R.steps.some(function (s) { return s.rd && s.rd[0] === +p; })) out.push(['going back for a random drop', +p]); });
       return out;
     },
+    // a quest your last game files say isn't finished, its objective ticked Done (Jun 2 Dec, Revantusk 6/10): its hand-in must say "not finished", not look ready
+    nfBad: function () {
+      if (typeof nfQ !== 'function') return [];   // (a page from before this check)
+      var out = [], t0 = Object.assign({}, ticks), sel0 = sel, Qs = Array.from(logQ.keys()).filter(function (q) { return R.steps.some(function (s) { return s.t === 'do' && s.q === q; }) && R.steps.some(function (s) { return s.t === 'turnin' && s.q === q; }); }).slice(0, 3);
+      Qs.forEach(function (q) { var v = logQ.get(q), o0 = v.obj, r0 = v.ready; v.obj = [{ have: 6, need: 10, done: false }]; v.ready = false;
+        var di = R.steps.findIndex(function (s) { return s.t === 'do' && s.q === q; }); ticks[di + ':do'] = 1; render();
+        var tr = rows.find(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.t === 'turnin' && s.q === q; }); }), st = tr && stops.find(function (x) { return x.rows.indexOf(tr) >= 0; });
+        if (st) { sel = st; render(); var el = document.querySelector('[data-r="' + tr.n + '"]'); if (!el || !/not finished · 6\\/10/.test(el.parentNode.textContent)) out.push(['unfinished quest (game files) shown as not finished after a Done click', q]); }
+        v.obj = o0; v.ready = r0; delete ticks[di + ':do']; });
+      ticks = t0; sel = sel0; render(); return out;
+    },
     fwd: function () {
       var h = skipStop ? skipStop.rows[0].n : here;
       return rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
@@ -353,6 +364,7 @@ let PORT;
         if (cu) (await p.evaluate(() => window.__lrT.otw()) || []).forEach(x => { bad.push([id, L, mode, 'going back: ready hand-in on the way listed later', x[0], x[1] + ' (+' + x[2] + ' s)']); });
         if (cu) (await p.evaluate(() => window.__lrT.goOrder()) || []).forEach(x => bad.push([id, L, mode, 'going back: stops not listed in the order you do them', x[0], x[1] + ' / ' + x[2]]));
         (await p.evaluate(() => window.__lrT.rdBad ? window.__lrT.rdBad() : []) || []).forEach(x => bad.push([id, L, mode, x[0], x[1], '']));
+        (await p.evaluate(() => window.__lrT.nfBad ? window.__lrT.nfBad() : []) || []).forEach(x => bad.push([id, L, mode, x[0], x[1], '']));
         let prevGi = -1;
         for (const s of cu ? cu.sts : []) {
           if (s.gi <= prevGi) bad.push([id, L, mode, 'order', s.gi]); prevGi = s.gi;

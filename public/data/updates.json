@@ -2,6 +2,14 @@
   {
     "date": "2026-12-02",
     "kind": "fix",
+    "title": "Level route: your game files count more than clicks",
+    "text": "A Done click no longer makes a hand-in look ready when your game files say the quest isn't finished: it shows \"not finished · 6/10\", and loading your game files again clears that click. Quests in your log whose monsters or items are at a stop you're going to anyway now get done there, with a \"here:\" tag.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-02",
+    "kind": "fix",
     "title": "Level route: quests that need more than one zone",
     "text": "Some quests need things from several zones, like Flawless Fel Essence (Azshara, Jaedenar and the Dark Portal). The route used to send you to only one of them. Now every zone gets its own step, on all routes.",
     "link": "/level-route/",

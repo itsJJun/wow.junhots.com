@@ -23,7 +23,7 @@ const META = JSON.parse(fs.readFileSync(D + 'route-meta.json'));
 const HOOK = `
   window.__lrT = {
     set: function (done, log, level, keep) {
-      logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: [], title: '' }); });
+      logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: ((M.quests[q] || [])[8] || []).map(function (ob) { return { text: ob[0] + ': 0/5', have: 0, need: 5, done: false }; }), title: '' }); });   // (objectives from game data, none done yet: log quests on the way, 2 Dec)
       snap = { name: 'T', level: level, where: null, hearth: '', cls: R.cls, done: done, n: log.length, folded: false, at: '' };
       if (!keep) { ticks = {}; ls.set('lr.skip', ''); ls.set('lr.logoff', ''); saveTicks(); if (typeof pmClear === 'function') pmClear(); }   // (a new state: no answers left from the one before)
       $('char').innerHTML = '<option>T</option>'; applyQuests();

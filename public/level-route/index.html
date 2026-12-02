@@ -1761,6 +1761,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     applyQuests();
   }
   // finished quests: the game's own list from Gear Snapshot and/or Questie (same character), joined
+  // an objective line without an objective number that your game files say isn't finished: the quest's only objective
+  // line, or (a quest done in several zones) one whose zone has an objective still to do (Jun 2 Dec: a Done click on the
+  // feathers stayed after the game files said 6/10)
+  function doLeft(s) {
+    var left = objLeft(s.q); if (!left) return false;
+    var nd = 0; for (var i = 0; i < R.n0; i++) if (R.steps[i].t === 'do' && R.steps[i].q === s.q) nd++;
+    if (nd <= 1) return true;
+    var mo = (M.quests[s.q] || [])[8] || [];
+    return s.z != null && left.some(function (o) { return mo.some(function (ob) { return objIs(o, ob) && (ob[1] || []).some(function (zs) { return zs[0] === s.z; }); }); });
+  }
   function applyQuests() {
     var n = $('char').value, qs = charData && n ? charData[n] || [] : [];
     var mine = snap && (!charData || !n || n.indexOf(snap.name) === 0 || snap.name.indexOf(n) === 0);
@@ -1770,7 +1780,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       snap.fresh = false; var tc = 0;
       Object.keys(ticks).forEach(function (k) { var m = /^(q?)(\d+):(turnin|do)$/.exec(k); if (!m) return;
         var s = m[1] ? { t: m[3], q: +m[2] } : R.steps[+m[2]]; if (!s || !s.q || !logQ.has(s.q) || doneQ.has(s.q)) return;
-        if (s.t === 'turnin' || s.t === 'do' && s.o && !inLogDone(s)) { delete ticks[k]; tc++; } });
+        if (s.t === 'turnin' || s.t === 'do' && (s.o ? !inLogDone(s) : doLeft(s))) { delete ticks[k]; tc++; } });
       if (tc) saveTicks();
     }
     var ready = 0; logQ.forEach(function (v) { if (v.ready) ready++; });
@@ -2166,6 +2176,29 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       add.push({ k: b, s: { t: 'turnin', q: q, xp: Math.round(x[17] * xpf(lv - x[1])), lv: sb.lv, a: [x[9], x[18][0], x[18][1]], z: x[9], w: x[18][2], lg: 1 } });
       LOGST[q] = { st: 'on' };
     });
+    // a quest in your log with objectives your game files say are still to do: where a stop you go to anyway (ahead, or on
+    // the trip back) kills or collects at one of that objective's spots (game data), it is done there too, before its own
+    // line (Jun 2 Dec, Feralas: the feathers of Another Message to the Wildhammer drop from the hippogryphs of Hippogryph Muisek)
+    logQ.forEach(function (v, q) {
+      var mo = (M.quests[q] || [])[8], left = objLeft(q); if (!left || !mo || !mo.length || doneQ.has(q) || off.indexOf(q) >= 0) return;
+      var obs = mo.filter(function (ob) { return left.some(function (o) { return objIs(o, ob); }); }); if (!obs.length) return;
+      var lim = -1, tdo = 0, udo = 0;   // (its next objective line, else its hand-in; objective lines all ticked Done: you say it's done)
+      for (var k = 0; k < ord.length; k++) { var s = R.steps[ord[k]]; if (s.q !== q || hidden(s) || !(k >= fromN || cuI[ord[k]])) continue;
+        if (s.t === 'do') { tdo++; if (!inLogDone(s) && !ticks[ord[k] + ':do']) { udo++; if (lim < 0) lim = k; } } else if (s.t === 'turnin' && lim < 0) lim = k; }
+      if (tdo && !udo) return;
+      add.forEach(function (x) { if (x.s.q === q && (x.s.t === 'do' || x.s.t === 'turnin') && (lim < 0 || x.k < lim)) lim = x.k; });
+      if (lim < 0) return;
+      var la = anc[lim], at = {};
+      obs.forEach(function (ob) {   // (each objective at the first stop that has it: Natural Materials' sinew in the Hinterlands, its logs in Feralas)
+        for (var k5 = 0; k5 < lim; k5++) { var s5 = R.steps[ord[k5]];
+          if (!(k5 >= fromN || cuI[ord[k5]]) || s5.t !== 'do' || s5.q === q || !s5.a || s5.a[1] == null || hidden(s5) || s5.in || doneQ.has(s5.q) || inLogDone(s5) || ticks[ord[k5] + ':do'] || (anc[k5] === la && la >= 0)) continue;
+          var bd = 1e9, bp = null; (ob[1] || []).forEach(function (zs) { if (zs[0] !== s5.z) return; for (var j = 1; j + 1 < zs.length; j += 2) { var d = Math.hypot(zs[j] - s5.a[1], (zs[j + 1] - s5.a[2]) * AR); if (d < bd) { bd = d; bp = [zs[j], zs[j + 1]]; } } });
+          if (bd > 3) continue;
+          if (!at[k5]) { at[k5] = { t: 'do', q: q, lv: s5.lv, a: [s5.z, bp[0], bp[1]], z: s5.z, w: s5.w, lg: 1, ow: [] }; add.push({ k: k5, s: at[k5] }); }
+          at[k5].ow.push(ob[0]); break;
+        }
+      });
+    });
     if (!add.length) { ORDER = null; return false; }
     add.forEach(function (a, n) { a.n = n; });
     add.sort(function (p, q) { return p.k - q.k || (!!p.s.side - !!q.s.side) || (p.s.side ? p.n - q.n : (p.s.t === 'do' ? -1 : 1) - (q.s.t === 'do' ? -1 : 1) || p.n - q.n); });   // side-trip lines keep their order
@@ -2306,7 +2339,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (l.ready) return true;
     var o = s.o && l.obj[s.o - 1]; return !!(o && o.done);
   }
+  // the objectives of a quest in your log that your game files say are still to do (null: not known)
+  function objLeft(q) { var l = logQ.get(q); if (!l || l.ready || !l.obj || !l.obj.length) return null; var r = l.obj.filter(function (o) { return o && !o.done; }); return r.length ? r : null; }
+  function objIs(o, ob) { return !!(o && o.text && ob && ob[0] && String(o.text).toLowerCase().indexOf(String(ob[0]).toLowerCase()) >= 0); }
   // objective progress for a 'do' line, e.g. 6/10
+  // a quest your last game files say isn't finished, though you ticked its objective Done: its hand-in isn't ready yet
+  function nfQ(q) { var l = logQ.get(q); return !!(l && !l.ready && !doneQ.has(q) && l.obj.some(function (o) { return o && !o.done; }) && (ticks['q' + q + ':do'] || R.steps.some(function (x, xi) { return x.t === 'do' && x.q === q && ticks[xi + ':do']; }))); }
   function progress(s) {
     var l = logQ.get(s.q); if (!l || l.ready) return '';
     var ob = s.o ? [l.obj[s.o - 1]] : l.obj;
@@ -3359,7 +3397,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (s.q && (s.t === 'accept' || s.t === 'turnin') && !dn && !doneQ.has(s.q) && !logQ.has(s.q) && pq && pq[0].length + pq[1].length && pq[0].every(function (x) { return doneQ.has(x); }) && (!pq[1].length || pq[1].some(function (x) { return doneQ.has(x); })) && pick && skipStop && (pick.all || pick.sts).some(function (st) { return st.rows.indexOf(r) >= 0; }))
         tags += ' <button type="button" class="ys-lt abq" data-abq="' + s.q + '" title="You abandoned it or don\'t want it: leave it and its follow-up quests out">Leave out</button>';
       if (s.t === 'turnin' && !doneQ.has(s.q) && logQ.get(s.q) && logQ.get(s.q).ready) tags += '<span class="tag rd" title="Your quest log says this quest is ready to turn in">ready</span>';
+      else if (s.t === 'do' && !dn && s.ow) { var lo = logQ.get(s.q); tags += '<span class="tag pg" title="Your quest log has this quest, and these are right here: get them while you are here">here: ' + s.ow.map(function (n) { var o = lo && lo.obj.find(function (o) { return objIs(o, [n]); }); return esc(n) + (o && o.need > 1 ? ' ' + o.have + '/' + o.need : ''); }).join(', ') + '</span>'; }   // (2 Dec: log quests on the way)
       else if (s.t === 'do' && !dn) { var pg = progress(s); if (pg) tags += '<span class="tag pg" title="Your progress, from your quest log">' + pg + '</span>'; }
+      if (s.t === 'turnin' && !dn) all.forEach(function (x) { if (x.t === 'turnin' && nfQ(x.q)) { var nf = progress({ q: x.q }); tags += '<span class="tag pg" title="Your last game files say this quest isn\'t finished yet. Load your game files again once it is.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'not finished' + (nf ? ' · ' + nf : '') + '</span>'; } });   // (2 Dec, Jun at Revantusk: a Done click counted the feathers as done, the game still had 6/10)
       if (s.t === 'do' && s.by && !dn) tags += '<span class="tag by" title="Sold by vendors">buy ' + esc(s.by.join(', ')) + '</span>';
       if (s.t === 'do' && s.ah && !dn) tags += '<span class="tag by" title="Crafted: buy it at the Auction House (or make it)">buy at the AH: ' + esc(s.ah.join(', ')) + '</span>' + s.ah.map(ahPrice).join('');
       if (s.t === 'do' && s.dk && !dn) tags += '<span class="tag dk" title="From Classic drop chances. Forever may differ.">about ' + Math.abs(s.dk) + (s.dk > 0 ? ' kills' : ' loots') + '</span>';
