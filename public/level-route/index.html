@@ -2094,7 +2094,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   // Quests in your log the route doesn't take: put on the route the next time it is in the quest's zone, then at the
   // turn-in, if they still give XP there. "Leave out" (lr.logoff) keeps one off.
-  var ORDER = null, LOGST = {}, LOGKEEP = {};
+  var ORDER = null, LOGST = {}, LOGKEEP = {}, OWX = {};   // (OWX: route step -> quests from your log to get there too)
   var logOff = function () { return (ls.get('lr.logoff') || '').split(',').filter(Boolean).map(Number); };
   function addLogSteps() {
     var hh = pick && skipStop && cuHT != null && rows[cuHT] ? cuHT : here;
@@ -2206,10 +2206,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       LOGST[q] = { st: 'on' };
     });
     // a quest in your log with objectives your game files say are still to do: where a stop you go to anyway (ahead, or on
-    // the trip back) kills or collects at one of that objective's spots (game data), it is done there too, before its own
-    // line (Jun 2 Dec, Feralas: the feathers of Another Message to the Wildhammer drop from the hippogryphs of Hippogryph Muisek)
+    // the trip back) kills or collects at one of that objective's spots (game data), that stop's line says to get them
+    // too ("also get: Long Elegant Feather 6/10"), before the quest's own line. A note on the line, not a line of its own:
+    // nothing to tick, and where you are and the trip back never change (Jun 2 Dec, Feralas: the feathers of Another
+    // Message to the Wildhammer drop from the hippogryphs of Hippogryph Muisek)
+    OWX = {};
     logQ.forEach(function (v, q) {
-      var mo = (M.quests[q] || [])[8], left = objLeft(q); if (!left || !mo || !mo.length || doneQ.has(q) || off.indexOf(q) >= 0) return;
+      var mo = (M.quests[q] || [])[8], left = objLeft(q); if (!left || !mo || !mo.length || doneQ.has(q) || ticks['q' + q + ':do'] || off.indexOf(q) >= 0) return;
       var obs = mo.filter(function (ob) { return left.some(function (o) { return objIs(o, ob); }); }); if (!obs.length) return;
       var lim = -1, tdo = 0, udo = 0;   // (its next objective line, else its hand-in; objective lines all ticked Done: you say it's done)
       for (var k = 0; k < ord.length; k++) { var s = R.steps[ord[k]]; if (s.q !== q || hidden(s) || !(k >= fromN || cuI[ord[k]])) continue;
@@ -2217,14 +2220,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (tdo && !udo) return;
       add.forEach(function (x) { if (x.s.q === q && (x.s.t === 'do' || x.s.t === 'turnin') && (lim < 0 || x.k < lim)) lim = x.k; });
       if (lim < 0) return;
-      var la = anc[lim], at = {};
+      var la = anc[lim];
       obs.forEach(function (ob) {   // (each objective at the first stop that has it: Natural Materials' sinew in the Hinterlands, its logs in Feralas)
         for (var k5 = 0; k5 < lim; k5++) { var s5 = R.steps[ord[k5]];
-          if (!(k5 >= fromN || cuI[ord[k5]]) || s5.t !== 'do' || s5.q === q || !s5.a || s5.a[1] == null || hidden(s5) || s5.in || doneQ.has(s5.q) || inLogDone(s5) || ticks[ord[k5] + ':do'] || (anc[k5] === la && la >= 0)) continue;
-          var bd = 1e9, bp = null; (ob[1] || []).forEach(function (zs) { if (zs[0] !== s5.z) return; for (var j = 1; j + 1 < zs.length; j += 2) { var d = Math.hypot(zs[j] - s5.a[1], (zs[j + 1] - s5.a[2]) * AR); if (d < bd) { bd = d; bp = [zs[j], zs[j + 1]]; } } });
-          if (bd > 3) continue;
-          if (!at[k5]) { at[k5] = { t: 'do', q: q, lv: s5.lv, a: [s5.z, bp[0], bp[1]], z: s5.z, w: s5.w, lg: 1, ow: [] }; add.push({ k: k5, s: at[k5] }); }
-          at[k5].ow.push(ob[0]); break;
+          if (!(k5 >= fromN || cuI[ord[k5]]) || s5.t !== 'do' || s5.q === q || !s5.a || s5.a[1] == null || hidden(s5) || s5.in || doneQ.has(s5.q) || inLogDone(s5) || (anc[k5] === la && la >= 0)) continue;
+          var hit = (ob[1] || []).some(function (zs) { if (zs[0] !== s5.z) return false; for (var j = 1; j + 1 < zs.length; j += 2) if (Math.hypot(zs[j] - s5.a[1], (zs[j + 1] - s5.a[2]) * AR) <= 3) return true; return false; });
+          if (!hit) continue;
+          var e = OWX[ord[k5]] = OWX[ord[k5]] || [], x = e.find(function (y) { return y.q === q; }); if (!x) e.push(x = { q: q, ow: [] }); x.ow.push(ob[0]); break;
         }
       });
     });
@@ -2557,7 +2559,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     catchUpDone();
     holdHere();
     // Junhots Guide (assets/guide.js): the plan it sends to the in-game addon is read from here
-    window.lrState = function () { return { R: R, rows: rows, stops: stops, chaps: chaps, here: here, hereStop: hereStop, pick: pick, skipStop: skipStop, ticks: ticks, snap: snap, held: HELD, trip: pick && skipStop ? [hereStop].concat(catchNext()) : null, T: T, M: M }; };
+    window.lrState = function () { return { R: R, rows: rows, stops: stops, chaps: chaps, here: here, hereStop: hereStop, pick: pick, skipStop: skipStop, ticks: ticks, snap: snap, held: HELD, trip: pick && skipStop ? [hereStop].concat(catchNext()) : null, T: T, M: M, ow: OWX }; };
     document.dispatchEvent(new Event('lr:here'));
     nextSet = new Set();
     // catch-up: next are the stops worth it in that part, then back to where you left off
@@ -3426,8 +3428,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (s.q && (s.t === 'accept' || s.t === 'turnin') && !dn && !doneQ.has(s.q) && !logQ.has(s.q) && pq && pq[0].length + pq[1].length && pq[0].every(function (x) { return doneQ.has(x); }) && (!pq[1].length || pq[1].some(function (x) { return doneQ.has(x); })) && pick && skipStop && (pick.all || pick.sts).some(function (st) { return st.rows.indexOf(r) >= 0; }))
         tags += ' <button type="button" class="ys-lt abq" data-abq="' + s.q + '" title="You abandoned it or don\'t want it: leave it and its follow-up quests out">Leave out</button>';
       if (s.t === 'turnin' && !doneQ.has(s.q) && logQ.get(s.q) && logQ.get(s.q).ready) tags += '<span class="tag rd" title="Your quest log says this quest is ready to turn in">ready</span>';
-      else if (s.t === 'do' && !dn && s.ow) { var lo = logQ.get(s.q); tags += '<span class="tag pg" title="Your quest log has this quest, and these are right here: get them while you are here">here: ' + s.ow.map(function (n) { var o = lo && lo.obj.find(function (o) { return objIs(o, [n]); }); return esc(n) + (o && o.need > 1 ? ' ' + o.have + '/' + o.need : ''); }).join(', ') + '</span>'; }   // (2 Dec: log quests on the way)
       else if (s.t === 'do' && !dn) { var pg = progress(s); if (pg) tags += '<span class="tag pg" title="Your progress, from your quest log">' + pg + '</span>'; }
+      if (r.k === 'step' && !dn) [r.i].concat((r.more || []).map(function (m) { return m.i; })).forEach(function (ri) { (OWX[ri] || []).forEach(function (x) { var lo = logQ.get(x.q); tags += '<span class="tag pg" title="For ' + esc((M.quests[x.q] || [])[0] || '') + ' (in your quest log): it is right here">also get: ' + x.ow.map(function (n) { var o = lo && lo.obj.find(function (o) { return objIs(o, [n]); }); return esc(n) + (o && o.need > 1 ? ' ' + o.have + '/' + o.need : ''); }).join(', ') + '</span>'; }); });   // (2 Dec: log quests on the way)
       if (s.t === 'turnin' && !dn) all.forEach(function (x) { if (x.t === 'turnin' && nfQ(x.q)) { var nf = progress({ q: x.q }); tags += '<span class="tag pg" title="Your last game files say this quest isn\'t finished yet. Load your game files again once it is.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'not finished' + (nf ? ' · ' + nf : '') + '</span>'; } });   // (2 Dec, Jun at Revantusk: a Done click counted the feathers as done, the game still had 6/10)
       if (s.t === 'do' && s.by && !dn) tags += '<span class="tag by" title="Sold by vendors">buy ' + esc(s.by.join(', ')) + '</span>';
       if (s.t === 'do' && s.ah && !dn) tags += '<span class="tag by" title="Crafted: buy it at the Auction House (or make it)">buy at the AH: ' + esc(s.ah.join(', ')) + '</span>' + s.ah.map(ahPrice).join('');

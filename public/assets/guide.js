@@ -109,7 +109,7 @@
     // a route line the way the addon's own data has it (scripts/guide_addon.py): {t, q, zone, x, y, map, wx, wy, extra, level, xp}
     var rec = function (s, extra) {
       var a = s.a || [s.z], w = s.w || [], ex = {};
-      ['o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'lvls', 'cost', 'rd', 'ow'].forEach(function (k) { if (s[k] != null) ex[k] = s[k]; });
+      ['o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'lvls', 'cost', 'rd'].forEach(function (k) { if (s[k] != null) ex[k] = s[k]; });
       if (s.name) ex.tx = s.name; else if (s.tx) ex.tx = s.tx;
       if (s.ad && !s.dq) ex.ad = s.ad;
       if (s.in) ex.i = 1;
@@ -178,6 +178,8 @@
     for (var k = 0; k < a.length;) { var j = k; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; out.push(j === k ? String(a[k]) : a[k] + '-' + a[j]); k = j + 1; }
     return out.join(',');
   };
+  // lines where the page says "also get: <objective>" for a quest in your log (Jun 2 Dec): plan line number -> [[quest, objective names...]]
+  function owOf(S, p) { var W = null; Object.keys(S.ow || {}).forEach(function (i) { var n = +i + 1; W = W || {}; W[n] = S.ow[i].map(function (x) { return [x.q].concat(x.ow); }); }); return W; }
   function codeOf(S) {
     var p = planOf(S), n0 = S.R.n0 || S.R.steps.length, ck = 0, Q = {}, N = {};
     // (the addon checks the route's lines are the same as this page's: line type and quest, in order)
@@ -190,7 +192,8 @@
     var o = { v: 1, t: Math.floor(Date.now() / 1000), r: p.route, nm: p.name, n: n0, k: ck, C: p.C, A: A,
       P: p.P.map(function (st) { var a = [st.c, st.n, st.ti || 0, st.d || 0, runs(st.L)]; if (st.N) a.push(st.N); return a; }),
       F: F, Q: Q, N: N, o: p.order, f: p.from, h: p.here, d: runs(p.done),
-      s: S.snap ? [S.snap.level || 0, (S.snap.done || []).length, S.snap.at || ''] : null };   // (the addon says when your game is well past this character file)
+      s: S.snap ? [S.snap.level || 0, (S.snap.done || []).length, S.snap.at || ''] : null,
+      W: owOf(S, p) };   // (quests from your log to get at a line too: {line: [[quest, objective, ...]]})   // (the addon says when your game is well past this character file)
     return pack(JSON.stringify(o));
   }
   window.wsGuideCopy = function () { copyCode(lastK, lastH); };

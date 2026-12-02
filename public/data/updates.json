@@ -3,7 +3,7 @@
     "date": "2026-12-02",
     "kind": "fix",
     "title": "Level route: your game files count more than clicks",
-    "text": "A Done click now counts only until you load newer game files, and never makes a hand-in look ready when your game says the quest isn't finished (it shows \"not finished · 6/10\"). Load JunhotsGuide.lua with your game files and the page ticks what the Junhots Guide addon saw done in game: \"Synced with your game\". Quests in your log whose monsters or items are at a stop you're going to anyway now get done there, with a \"here:\" tag.",
+    "text": "A Done click now counts only until you load newer game files, and never makes a hand-in look ready when your game says the quest isn't finished (it shows \"not finished · 6/10\"). Load JunhotsGuide.lua with your game files and the page ticks what the Junhots Guide addon saw done in game: \"Synced with your game\". Quests in your log whose monsters or items are at a stop you're going to anyway show up there as \"also get: Long Elegant Feather 6/10\".",
     "link": "/level-route/",
     "linkText": "Open the Level route"
   },
