@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-02",
+    "kind": "fix",
+    "title": "Level route: quests that need more than one zone",
+    "text": "Some quests need things from several zones, like Flawless Fel Essence (Azshara, Jaedenar and the Dark Portal). The route used to send you to only one of them. Now every zone gets its own step, on all routes.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
     "date": "2026-12-01",
     "title": "Level route: 6 to 17 hours faster, ahead of RestedXP",
     "text": "Short side trips (a dungeon run, a city stop, a hop to the other continent) now sit next to where the route already goes, so you cross the map far less. 37 of the 56 routes are 6 to 17 hours faster to 60; the other 19 come next. All 12 routes RestedXP's free guides cover are faster than theirs.",
