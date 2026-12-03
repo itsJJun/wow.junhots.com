@@ -156,6 +156,9 @@ def header(active_cat=None, active_tool=None, active_top=None):
             on = i == active_tool
             items.append('<a href="%s"%s title="%s"><img src="%s" alt="" width="20" height="20"><span>%s</span>%s</a>' % (
                 path_of(i), cur_attr(on), esc(TOOL[i]['label']), icon_url(TOOL[i]['icon']), esc(TOOL[i]['label']), ind(on, 'ws-ind')))
+        if 'route' in c['tools']:   # quest pages (3 Dec): with the leveling tools
+            items.append('<a href="/quest/"%s title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span>%s</a>' % (
+                cur_attr(cur == 'quest'), ind(cur == 'quest', 'ws-ind')))
     items.append('<div class="ws-glabel">Site</div>')
     items.append('<a href="/setup/"%s title="Set up once">%s<span>Set up once</span>%s</a>' % (cur_attr(cur == 'setup'), SETUP_ICON, ind(cur == 'setup', 'ws-ind')))
     items.append('<a href="/updates/"%s title="Updates">%s<span>Updates</span>%s</a>' % (cur_attr(cur == 'updates'), UPD_ICON, ind(cur == 'updates', 'ws-ind')))
@@ -576,6 +579,18 @@ def build_admin():
         own_page('/admin/', 'Admin · junhots WoW tools', 'Site admin.', body, noindex=True))
 
 
+def build_quest():
+    """Quest pages (3 Dec): /quest/ (Find) and, through the Worker (src/quest.js), /quest/<id>/<slug> for every quest.
+    One page drawn by /assets/quest.js from /quest/data/ (scripts/quest_pages.py)."""
+    import quest_pages; quest_pages.main()
+    body = ('<div id="qp" class="hq-root"><div class="hq"><p class="hq-q">Loading the quest…</p></div></div>\n'
+            '<link rel="stylesheet" href="/assets/quest.css">\n<script src="/assets/quest.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'quest'), exist_ok=True)
+    open(os.path.join(PUB, 'quest/index.html'), 'w').write(
+        own_page('/quest/', 'Quests · WoW Forever', 'Every quest on WoW Forever: where to go, each step on a map, drops, rewards and the chain.',
+                 body, active_top='quest', og='/assets/og/quests.jpg'))
+
+
 def build_404():
     body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
             '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
@@ -584,7 +599,12 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/']
+    try:   # every quest page (src/quest.js serves them)
+        qi = json.load(open(os.path.join(PUB, 'quest/data/index.json')))['q']
+        paths += ['/quest/%s/%s' % (k, v[4]) for k, v in sorted(qi.items(), key=lambda kv: int(kv[0]))]
+    except Exception:
+        pass
     last = updates[0]['date'] if updates else TODAY.isoformat()
     urls = ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (SITE, p, last) for p in paths)
     open(os.path.join(PUB, 'sitemap.xml'), 'w').write(
@@ -614,6 +634,7 @@ def main():
     build_setup()
     build_admin()
     build_404()
+    build_quest()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)
