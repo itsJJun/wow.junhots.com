@@ -1,0 +1,1203 @@
+{
+ "about": "scripts/check_route_parity.py: every route-page function and route-line key, and what the Junhots Guide addon does with it",
+ "functions": {
+  "guide.js:$": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:addonDir": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:bar": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:codeOf": {
+   "addon": "the paste code (Paste.lua)",
+   "fp": "fceb23c6acc6",
+   "status": "live"
+  },
+  "guide.js:copyCode": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:esc": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:getH": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:hash": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:idb": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:lua": {
+   "addon": "Plan.lua writing",
+   "fp": "2a931e67eadd",
+   "status": "live"
+  },
+  "guide.js:newer": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:owOf": {
+   "addon": "W, also-get objectives (Core.lua DecodePlan)",
+   "fp": "dfdfec8c7937",
+   "status": "live"
+  },
+  "guide.js:pack": {
+   "addon": "the paste packing (Paste.lua)",
+   "fp": "be604dbd9794",
+   "status": "live"
+  },
+  "guide.js:parse": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:planOf": {
+   "addon": "the plan the addon reads (Core.lua DecodePlan / GroupPlan)",
+   "fp": "3cc3275343f3",
+   "status": "live"
+  },
+  "guide.js:planText": {
+   "addon": "the paste text (Paste.lua)",
+   "fp": "30500d6fe5ae",
+   "status": "live"
+  },
+  "guide.js:runs": {
+   "addon": "the paste packing (Paste.lua)",
+   "fp": "ba57c232b04b",
+   "status": "live"
+  },
+  "guide.js:sameRoute": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:send": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:sentOf": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:show": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:startBtn": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:sub": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:take": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:target": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:toast": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "guide.js:write": {
+   "status": "page",
+   "why": "the guide card on the page"
+  },
+  "page:$": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:abFromFile": {
+   "addon": "Core.lua QUEST_REMOVED without a turn-in -> CharDB.aband; LeftOut (follow-ups by ns.QA pre-quests); taken again: back on",
+   "fp": "a0905a8d8106",
+   "status": "live",
+   "test": "abandon_test"
+  },
+  "page:abKey": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:abList": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:abSet": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:abToggle": {
+   "status": "paste",
+   "why": "\"Leave out\""
+  },
+  "page:addLogSteps": {
+   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). Not yet: a route quest whose objective lines are all behind you coming again ahead; LOGAT memory (the addon keeps them while the log is the same)",
+   "fp": "4e9e9a70d868",
+   "status": "live",
+   "test": "live_log_test"
+  },
+  "page:ahCost": {
+   "status": "page",
+   "why": "AH prices on the page"
+  },
+  "page:ahLoad": {
+   "status": "page",
+   "why": "AH prices on the page"
+  },
+  "page:ahNoteHtml": {
+   "status": "page",
+   "why": "AH prices on the page"
+  },
+  "page:ahPrice": {
+   "status": "page",
+   "why": "AH prices on the page"
+  },
+  "page:alsoHere": {
+   "addon": "Core.lua ReadyNear (route quests only; quests off the route: todo with readyHere)",
+   "fp": "9cd45c8e9b41",
+   "status": "live",
+   "test": "pull_far_test"
+  },
+  "page:applyHide": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:applyQuests": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:applyView": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:backTo": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:bgLines": {
+   "addon": "UI.lua ns.LineNotes \"Also here: kill X for Y\" (same zone only)",
+   "fp": "139904f5f466",
+   "status": "live",
+   "test": "notes_test"
+  },
+  "page:bossGear": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:build": {
+   "status": "paste",
+   "why": "rows of the plan"
+  },
+  "page:byKey": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:carryTicks": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:catchNext": {
+   "status": "paste",
+   "why": "going back order (order in the paste)"
+  },
+  "page:catchSet": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:catchThen": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:catchUp": {
+   "status": "paste",
+   "why": "going back"
+  },
+  "page:catchUp0": {
+   "status": "paste",
+   "why": "going back"
+  },
+  "page:catchUpDone": {
+   "status": "paste",
+   "why": "going back"
+  },
+  "page:chainHtml": {
+   "status": "page",
+   "why": "the quest search panel"
+  },
+  "page:chainOf": {
+   "status": "page",
+   "why": "the quest search panel"
+  },
+  "page:chainWorth": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:cityOf": {
+   "addon": "Core.lua CAPITAL in Pays",
+   "fp": "1a0d13ff8816",
+   "status": "live",
+   "test": "off_route_test"
+  },
+  "page:clampView": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:closeWorld": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:coin": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:contOf": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:copyWay": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:cumXP": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:dgBox": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:dgData": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:dingStop": {
+   "fp": "72b4630572d3",
+   "status": "todo",
+   "why": "the stop you level up at (the addon shows the level timer)"
+  },
+  "page:doLeft": {
+   "addon": "Core.lua LogDone (the line objective e.o)",
+   "fp": "d2a7fb170093",
+   "status": "live"
+  },
+  "page:drawChapter": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:drawDuns": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:drawMap": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:drawNext": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:drawOpt": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:drawStart": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:drawTabs": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:drawUp": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:dunShort": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:dungeons": {
+   "status": "paste",
+   "why": "dungeon stops"
+  },
+  "page:early": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:el": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:endPtr": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:esc": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:f1w": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:farOf": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:fileInput": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:fillCls": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:fillPick": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:fillSpec": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:findHere": {
+   "addon": "Core.lua FindHere",
+   "fp": "b0a9afa370ac",
+   "status": "live",
+   "test": "list_test"
+  },
+  "page:findHere0": {
+   "addon": "Core.lua OwnHere",
+   "fp": "550f66dcf067",
+   "status": "live",
+   "test": "list_test"
+  },
+  "page:firstDo": {
+   "addon": "Core.lua S.firstDo",
+   "fp": "b337be8645b4",
+   "status": "live"
+  },
+  "page:firstOpen": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:fl": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:fly": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:follow": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:forMe": {
+   "addon": "Live.lua ForMe",
+   "fp": "157334868541",
+   "status": "live",
+   "test": "live_log_test"
+  },
+  "page:goLeg": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:goLegHtml": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:goSeq": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:goStop": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:greyAt": {
+   "addon": "Core.lua GreyAt",
+   "fp": "4dc4ce072e9c",
+   "status": "live"
+  },
+  "page:group": {
+   "status": "paste",
+   "why": "stops (P in the paste)"
+  },
+  "page:hasBit": {
+   "status": "page",
+   "why": "the quest search panel"
+  },
+  "page:haveQ": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:hidden": {
+   "status": "paste",
+   "why": "hidden lines (dungeons off, left out, locked) are not in the pasted stops"
+  },
+  "page:hide2": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:hideTrip": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:holdHere": {
+   "addon": "Core.lua PullStop (kept while it pays / you are near)",
+   "fp": "4c0d545c5523",
+   "status": "live",
+   "test": "pull_far_test"
+  },
+  "page:holdSave": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:inLogDone": {
+   "addon": "Core.lua LogDone",
+   "fp": "cd1e2260002c",
+   "status": "live"
+  },
+  "page:isDone": {
+   "addon": "Core.lua IsDone",
+   "fp": "adfd2d929b1c",
+   "status": "live",
+   "test": "list_test"
+  },
+  "page:judge": {
+   "status": "paste",
+   "why": "going back for chains worth it"
+  },
+  "page:legBefore": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:legIcon": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:levelWindow": {
+   "addon": "Core.lua LevelWindow",
+   "fp": "89c7bf8d108b",
+   "status": "live"
+  },
+  "page:line": {
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
+   "fp": "d97648304865",
+   "status": "live",
+   "test": "notes_test, window_test"
+  },
+  "page:list": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:loadQuestie": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:loadRoute": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:loadSPF": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:loadSnap": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:locHtml": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:locked": {
+   "status": "paste",
+   "why": "chains left out (pre-quest passed)"
+  },
+  "page:logBehind": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:logOff": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:logSide": {
+   "addon": "Live.lua: side trip from the nearest stop ahead (same map, next 2 levels) when XP/s beats the route pace. Not yet: its chain and quests along the trip, flight/boat pass-through starts",
+   "fp": "dc4022aab042",
+   "status": "live",
+   "test": "live_log_test"
+  },
+  "page:logText": {
+   "status": "page",
+   "why": "the quest search panel"
+  },
+  "page:logWhere": {
+   "status": "page",
+   "why": "the quest search panel"
+  },
+  "page:lootHere": {
+   "status": "paste",
+   "why": "a drop quest put in the stop whose monsters drop it"
+  },
+  "page:lrHanded": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:lrSync": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:lrSync0": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:lvOf": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:lvPace": {
+   "addon": "Core.lua Pace (the route XP per second around your level)",
+   "fp": "bc2ae088a66b",
+   "status": "live",
+   "test": "pull_far_test"
+  },
+  "page:lvXP": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:markAt": {
+   "addon": "the addon knows where you stand from the game",
+   "fp": "f776570d7d66",
+   "status": "live"
+  },
+  "page:minW": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:mins": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:moveTicks": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:myInn": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:myLevel": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:myUps": {
+   "addon": "Reward.lua: quest rewards that beat your gear",
+   "fp": "71a4f12a02ca",
+   "status": "live"
+  },
+  "page:near": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:nextQ": {
+   "addon": "Live.lua NextQ",
+   "fp": "08da68d70199",
+   "status": "live",
+   "test": "live_log_test"
+  },
+  "page:nfLeft": {
+   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
+   "fp": "89d757980ea1",
+   "status": "live",
+   "test": "off_route_test, unfinished_test"
+  },
+  "page:nfQ": {
+   "addon": "Core.lua Unfinished",
+   "fp": "a35ce71792d0",
+   "status": "live",
+   "test": "window_test"
+  },
+  "page:npcLabels": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:npcLines": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:objIs": {
+   "addon": "UI.lua OwObj",
+   "fp": "05171710e054",
+   "status": "live"
+  },
+  "page:objLayer": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:objLeft": {
+   "addon": "UI.lua ns.NotFinished",
+   "fp": "3a5419b94b44",
+   "status": "live",
+   "test": "off_route_test, unfinished_test"
+  },
+  "page:objPlain": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:objShort": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:onTheWay": {
+   "status": "paste",
+   "why": "hand-ins moved onto the way"
+  },
+  "page:openWorld": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:optStop": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:optTrip": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:paceAhead": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:parseLua": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:partN": {
+   "addon": "UI.lua \"part N\"",
+   "fp": "f3a34e1f0930",
+   "status": "live"
+  },
+  "page:pin": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:placeName": {
+   "addon": "UI.lua StopTitle / the town names in the data (tn)",
+   "fp": "bcda42817f55",
+   "status": "live"
+  },
+  "page:pmClear": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:pmGet": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:pmOn": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:pmSave": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:poiLayer": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:pre9": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:progress": {
+   "addon": "UI.lua objective rows with live counts",
+   "fp": "cfcf91a23dc3",
+   "status": "live"
+  },
+  "page:ptag": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:qaName": {
+   "status": "page",
+   "why": "the quest search panel"
+  },
+  "page:qn": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:rdArea": {
+   "addon": "UI.lua \"Monsters here can drop\"",
+   "fp": "461e2a992386",
+   "status": "live"
+  },
+  "page:rdLoss": {
+   "status": "paste",
+   "why": "levels less a drop quest XP"
+  },
+  "page:rdNear": {
+   "addon": "Core.lua RdNear",
+   "fp": "141591d560f0",
+   "status": "live"
+  },
+  "page:rdNearS": {
+   "addon": "Core.lua RdSpots",
+   "fp": "e84bf1fc7461",
+   "status": "live"
+  },
+  "page:rdOff": {
+   "addon": "Core.lua RdOff",
+   "fp": "4a859108d0d5",
+   "status": "live"
+  },
+  "page:rdTicks": {
+   "addon": "Core.lua RdScan",
+   "fp": "d0d73cb57f7a",
+   "status": "live"
+  },
+  "page:readSV": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:readyHere": {
+   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays)",
+   "fp": "869df1d99fc3",
+   "status": "live",
+   "test": "off_route_test, pull_far_test"
+  },
+  "page:remember": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:render": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:rhLines": {
+   "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"",
+   "fp": "0dcaf4c5863d",
+   "status": "live",
+   "test": "off_route_test"
+  },
+  "page:rkeys": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:rng": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:rootQ": {
+   "addon": "Core.lua ChainOf (ns.CHAIN)",
+   "fp": "021c7af24be4",
+   "status": "live"
+  },
+  "page:rowNpc": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:rowSecs": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:s0title": {
+   "addon": "UI.lua StopTitle",
+   "fp": "d744853589b2",
+   "status": "live"
+  },
+  "page:saveLink": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:saveTicks": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:search": {
+   "status": "page",
+   "why": "the quest search panel"
+  },
+  "page:select": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:setLock": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:setTick": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:show2": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:showTrip": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:skLines": {
+   "addon": "UI.lua ns.LineNotes \"Same kills: Quest (Monster)\"",
+   "fp": "b9133884f76c",
+   "status": "live",
+   "test": "notes_test"
+  },
+  "page:specLabel": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:sqLines": {
+   "addon": "UI.lua ns.LineNotes \"If X drops, it starts Y: take it / skip it, slow\"",
+   "fp": "83bf0734c654",
+   "status": "live",
+   "test": "notes_test"
+  },
+  "page:stFind": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stIcon": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stKey": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:stKeys": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stRef": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stTickKeys": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stTip": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stW": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stZone": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:startOf": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stepHash": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stepLoc": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:stepSecs": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:stepsOf": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:stopDone": {
+   "addon": "Core.lua StopDone",
+   "fp": "f4a041a404d4",
+   "status": "live"
+  },
+  "page:stopHtml": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:thenHtml": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:tickAlso": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:tickFollowUps": {
+   "status": "page",
+   "why": "ticks on the page; the addon reads pickups from the game"
+  },
+  "page:tinTicks": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:toMap": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:tpKn": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:tripAttr": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:tripCap": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:tripCost": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:tripSecs": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:tripSvg": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:umName": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:uncovered": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:updMini": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:useChar": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:vis0": {
+   "status": "paste",
+   "why": "reaches the addon in the pasted plan"
+  },
+  "page:visitAfter": {
+   "addon": "Core.lua Pays: any ready hand-in in the capital you are in (the addon goes to the nearest first)",
+   "fp": "60ef29fbbda3",
+   "status": "live",
+   "test": "off_route_test"
+  },
+  "page:wayAttr": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:whyNot": {
+   "status": "page",
+   "why": "the quest search panel"
+  },
+  "page:wi": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:wmUV": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:worldHtml": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:worldToZone": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself)"
+  },
+  "page:xpAt": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:xpf": {
+   "addon": "build: line XP; Core.lua Pace",
+   "fp": "b67b16f84ae0",
+   "status": "live"
+  },
+  "page:zRect": {
+   "status": "page",
+   "why": "the page map"
+  },
+  "page:zn": {
+   "status": "page",
+   "why": "drawing the page"
+  },
+  "page:zoomAt": {
+   "status": "page",
+   "why": "the page map"
+  }
+ },
+ "line_keys": {
+  "_have": {
+   "status": "page",
+   "why": "a flight path you already have: the page leaves the line out (the addon checks your known flight paths)"
+  },
+  "a": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "ad": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "added": {
+   "status": "page",
+   "why": "marks a line the planner added (page note)"
+  },
+  "ah": {
+   "addon": "UI.lua LineNotes \"Buy at the Auction House\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
+  },
+  "bg": {
+   "addon": "UI.lua LineNotes \"Also here\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
+  },
+  "bq": {
+   "status": "page",
+   "why": "page note on a dungeon quest group"
+  },
+  "by": {
+   "addon": "UI.lua LineNotes \"Buy:\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
+  },
+  "cost": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "dk": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "dm": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "dq": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "dr": {
+   "status": "paste",
+   "why": "drop chance math for levels"
+  },
+  "ds": {
+   "addon": "Core.lua Pace (the route seconds of an objective) (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
+  },
+  "dun": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "el": {
+   "addon": "UI.lua line tooltip \"Elite monsters\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
+  },
+  "in": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "lv": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "lvls": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "moved": {
+   "status": "page",
+   "why": "marks a line the planner moved (page note)"
+  },
+  "name": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "nd": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "nl": {
+   "addon": "UI.lua line tooltip \"From level N\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
+  },
+  "npc": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "o": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "q": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "rd": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "sk": {
+   "addon": "UI.lua LineNotes \"Same kills\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
+  },
+  "sp": {
+   "addon": "UI.lua trainer line tooltip (spell ids, the game names them) (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
+  },
+  "sq": {
+   "addon": "UI.lua LineNotes drop starts (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
+  },
+  "t": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "trip": {
+   "status": "page",
+   "why": "a trainer trip tag on the page"
+  },
+  "tx": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "w": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "xe": {
+   "status": "paste",
+   "why": "XP the planner expects (levels)"
+  },
+  "xp": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  },
+  "z": {
+   "addon": "exported to the addon (scripts/guide_addon.py)",
+   "status": "live"
+  }
+ }
+}

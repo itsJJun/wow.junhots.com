@@ -58,8 +58,9 @@ def export(data_dir):
             a = s.get('a') or [s.get('z'), None, None]
             w = s.get('w') or [None, None, None]
             ex = {}
-            for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'rd'):
+            for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'rd', 'ds', 'sk', 'sq', 'bg', 'by', 'ah', 'el', 'nl'):
                 if s.get(k) is not None: ex[k] = s[k]
+            if s.get('sp'): ex['sp'] = [x[0] for x in s['sp']]   # (a trainer line's spells: the game names them)
             if s.get('name'): ex['tx'] = s['name']
             elif s.get('tx'): ex['tx'] = s['tx']
             if s.get('ad') and not s.get('dq'): ex['ad'] = s['ad']
@@ -158,6 +159,23 @@ def export(data_dir):
             b.append('[%d]={%d,{%s}},\n' % (int(q), m[2] or 0, ','.join(map(str, pts))))
         b.append('}\n')
         out['Data_Drops.lua'] = ''.join(b)
+    # every quest players were seen doing on Forever (data/quests-all.json, the route page's QA): for quests in your log
+    # the route doesn't hand in (ready hand-ins at your stop, in a capital, on the way). Positional, nil where unknown:
+    # {name, level, min level, faction, hand-in NPC, hand-in zone, its map, x, y, xp, flags, next quest,
+    #  giver, giver zone, its map, x, y, objective zone, its map, x, y, seconds it takes, all-of pre, one-of pre, class mask, race mask}
+    qp = os.path.join(data_dir, 'quests-all.json')
+    if os.path.exists(qp):
+        qa = json.load(open(qp))['q']
+        def spot(v): return [None] * 3 if not (v and len(v) > 2 and v[2]) else [v[2][0], int(round(v[2][1])), int(round(v[2][2]))]
+        b = [hdr, 'local Q = {}; ns.QA = Q\n']
+        for q in sorted(qa, key=int):
+            x = qa[q]
+            if not x[0]: continue
+            rec = [x[0], x[1] or 0, x[2] or 0, x[3] or None, x[8] or None, x[9] or None] + spot(x[18]) + [x[17] or 0, x[21] or 0, x[12] or None,
+                   x[4] or None, x[5] or None] + spot(x[19]) + [x[15] or None] + spot(x[16]) + [x[20], x[10] or None, x[11] or None, x[13] or None, x[14] or None]
+            while rec and rec[-1] is None: rec.pop()
+            b.append('Q[%d]=%s\n' % (int(q), lua(rec)))
+        out['Data_Quests.lua'] = ''.join(b)
     built = hashlib.sha1(''.join(sorted(v['v'] for v in routes.values())).encode()).hexdigest()[:10]
     out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
         ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n'
@@ -232,7 +250,7 @@ def main():
             rel = os.path.relpath(os.path.join(root, fn), ADDON).replace(os.sep, '/')
             if rel.startswith('Data_') or fn in SKIP_MEDIA or fn.startswith('.'): continue
             files[rel] = open(os.path.join(root, fn), 'rb').read()
-    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
+    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
     for k, v in data.items(): files[k] = v.encode()
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
