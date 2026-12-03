@@ -29,7 +29,7 @@ OUT = os.path.join(PUB, 'quest/data')
 CACHE = os.environ.get('QP_CACHE', '/tmp/quest-pages-cdb.json')
 CLASSES = [(1, 'Warrior'), (2, 'Paladin'), (4, 'Hunter'), (8, 'Rogue'), (16, 'Priest'), (64, 'Shaman'), (128, 'Mage'), (256, 'Warlock'), (1024, 'Druid')]
 ALL_CLASSES = sum(m for m, _ in CLASSES)
-JUNK = re.compile(r'\b(test|unused|deprecated|nyi|zzold|placeholder|copy)\b|[\[\]<>]|\(\d+\)|^z+[A-Z]', re.I)
+JUNK = re.compile(r'\b(test|unused|deprecated|nyi|zzold|placeholder|copy|reuseme)\b|[\[\]<>]|\(\d+\)|^z+[A-Z]', re.I)
 # continent bounds (UiMapAssignment), world map 947 placement of each continent: same numbers as the route page
 CONT = {0: [-16000, 7466.6, -19199.9, 16000], 1: [-11733.3, 12799.9, -19733.2, 17066.6]}
 W947 = {0: [.5505, .0994, .8966, .8691, -16000, 6933.3, -7466.7, 8000], 1: [.0399, .0855, .4083, .9234, -12800, 12266.7, -9600, 6933.3]}
@@ -40,10 +40,13 @@ def slug(s):
 
 
 # ------------------------------------------------------------------ CMaNGOS (parsed once, cached)
+PROFS = ('Alchemy', 'Blacksmithing', 'Enchanting', 'Engineering', 'Leatherworking', 'Tailoring', 'Cooking', 'First Aid', 'Jewelcrafting', 'Mining')
+
+
 def cdb():
     src = os.path.join(SRC, 'farm-finder/src/cdb.sql.gz')
     st = os.stat(src)
-    key = '%d-%d' % (st.st_size, int(st.st_mtime))
+    key = 'v3-%d-%d' % (st.st_size, int(st.st_mtime))
     if os.path.exists(CACHE):
         try:
             c = json.load(open(CACHE))
@@ -89,17 +92,29 @@ def cdb():
     for e, n, ty, d1 in table('gameobject_template', ['entry', 'name', 'type', 'data1']):
         G[e] = n
         if ty in (3, 25) and d1: gloot[d1].append(e)
-    # drops of quest items only (keeps the cache small): item -> [[npc, chance %, avg count, quest only 1/0]], objects the same
+    # drops of quest items and of items that start a quest (keeps the cache small): item -> [[npc, chance %, avg count, quest only 1/0]], objects the same
     want = set()
     for q in Q.values():
         for i, _ in q['it']: want.add(i)
+    for e, sq in table('item_template', ['entry', 'startquest']):
+        if sq: want.add(e)
+    # spawns (world x, y per map), a few per NPC / object: for givers and mobs Questie has no spot for
+    CS, GS = collections.defaultdict(list), collections.defaultdict(list)
+    for tab, out in (('creature', CS), ('gameobject', GS)):
+        for e, mp, x, y in table(tab, ['id', 'map', 'position_x', 'position_y']):
+            if len(out[e]) < 12: out[e].append([mp, round(x, 1), round(y, 1)])
     D, GD = collections.defaultdict(list), collections.defaultdict(list)
     for tab, by, out in (('creature_loot_template', loot, D), ('gameobject_loot_template', gloot, GD)):
         for e, it, ch, mn, mx in table(tab, ['entry', 'item', 'ChanceOrQuestChance', 'mincountOrRef', 'maxcount']):
             if it not in want or not ch or mn < 0: continue
             avg = (mn + max(mn, mx)) / 2.0
             for x in by.get(e, []): out[it].append([x, round(abs(ch), 2), avg, 1 if ch < 0 else 0])
-    c = {'key': key, 'Q': Q, 'C': C, 'G': G, 'D': D, 'GD': GD}
+    # who gives / takes each quest (for quests Questie has no giver for)
+    REL = {}
+    for tab, kk in (('creature_questrelation', 'sn'), ('gameobject_questrelation', 'so'), ('creature_involvedrelation', 'tn'), ('gameobject_involvedrelation', 'to')):
+        for e, qq in table(tab, ['id', 'quest']):
+            REL.setdefault(str(qq), {}).setdefault(kk, []).append(e)
+    c = {'key': key, 'Q': Q, 'C': C, 'G': G, 'D': D, 'GD': GD, 'CS': CS, 'GS': GS, 'REL': REL}
     try: json.dump(c, open(CACHE, 'w'))
     except Exception: pass
     return json.loads(json.dumps(c))   # (same int-to-str keys as from the cache)
@@ -120,7 +135,7 @@ def main():
     CD = cdb()
 
     # item icons + quality from the game files (wago.tools)
-    icon_of, qual = {}, {}
+    icon_of, qual, tradeable = {}, {}, set()
     files = {}
     for r in csv.DictReader(open(os.path.join(SRC, 'farm-finder/src/ManifestInterfaceData.csv'), encoding='utf-8')):
         files[r['ID']] = r['FileName'].rsplit('.', 1)[0].lower()
@@ -131,6 +146,18 @@ def main():
         if r['ClassID'] == '7' and r['SubclassID'] in ('7', '9'): gather[int(r['ID'])] = 'herb' if r['SubclassID'] == '9' else 'ore'
     for r in csv.DictReader(open(os.path.join(SRC, 'farm-finder/src/ItemSparse.csv'), encoding='utf-8')):
         qual[int(r['ID'])] = int(r['OverallQualityID'] or 1)
+        if r.get('Bonding') in ('0', '2', '3'): tradeable.add(int(r['ID']))   # (not bind on pickup / quest item: the AH can have it)
+    # crafted items: the game's own recipe tables (spell "create item" -> profession)
+    made = collections.defaultdict(set)
+    OWN = os.path.join(SRC, 'own-items')
+    try:
+        skill = {r['ID']: r['DisplayName_lang'] for r in csv.DictReader(open(os.path.join(OWN, 'SkillLine.csv'), encoding='utf-8'))}
+        sp2sk = {}
+        for r in csv.DictReader(open(os.path.join(OWN, 'SkillLineAbility.csv'), encoding='utf-8')):
+            if skill.get(r['SkillLine']) in PROFS: sp2sk.setdefault(r['Spell'], skill[r['SkillLine']])
+        for r in csv.DictReader(open(os.path.join(OWN, 'SpellEffect.csv'), encoding='utf-8')):
+            if r['Effect'] == '24' and r['SpellID'] in sp2sk and r['EffectItemType'] not in ('', '0'): made[int(r['EffectItemType'])].add(sp2sk[r['SpellID']])
+    except FileNotFoundError: pass
 
     # zones: area id -> [uiMap, continent, name]
     A2U, UNAME, UCONT = {}, {}, {}
@@ -162,6 +189,31 @@ def main():
         k4, k5, k6, k7 = CONT[c]
         return [round(100 * (b0 + (b7 - wy) / (b7 - b6) * (b2 - b0)), 2), round(100 * (b1 + (b5 - wx) / (b5 - b4) * (b3 - b1)), 2), c,
                 round((k7 - wy) / (k7 - k6) * 100, 2), round((k5 - wx) / (k5 - k4) * 100, 2)]
+    # CMaNGOS world spot -> zone: the zone of the nearest Questie spot (98.5% right on 5,900 NPCs that have both;
+    # zone rectangles overlap, so "the smallest rectangle" was wrong 1 time in 5)
+    NEAR = collections.defaultdict(list)
+    for tab, key in ((QN, '7'), (QO, '4')):
+        for i, n in tab.items():
+            sp = n.get(key)
+            if isinstance(sp, list): sp = {str(j + 1): v for j, v in enumerate(sp) if v}
+            for a, l in (sp or {}).items():
+                um = A2U.get(int(a))
+                if not um: continue
+                for p in l[:40]:
+                    if p and p[0] is not None and p[0] >= 0:
+                        w = world(um, p[0], p[1])
+                        if w: NEAR[(w[0], int(w[1] // 200), int(w[2] // 200))].append((w[1], w[2], um))
+    def zone_of(mp, wx, wy):
+        """world spot -> [uiMap, x %, y %], or None"""
+        best = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for px, py, um in NEAR.get((mp, int(wx // 200) + dx, int(wy // 200) + dy), ()):
+                    d = math.hypot(px - wx, py - wy)
+                    if best is None or d < best[0]: best = (d, um)
+        if not best: return None
+        c, x0, y0, x1, y1 = MINI[str(best[1])]
+        return [best[1], round((y1 - wy) / (y1 - y0) * 100, 1), round((x1 - wx) / (x1 - x0) * 100, 1)]
     TAXI = [(int(k), v) for k, v in TR['taxi'].items()]
     def fly(um, x, y):
         """nearest flight point for each faction: [[name, yards], [name, yards]] (Horde, Alliance), straight line"""
@@ -245,6 +297,9 @@ def main():
             for p in l:
                 if p and p[0] is not None and p[0] >= 0 and A2U.get(int(a)): return [A2U[int(a)], round(p[0], 1), round(p[1], 1)]
             if l: return [0, int(a)]
+        for mp, wx, wy in (CD['CS' if kind == 'n' else 'GS'].get(str(i)) or [])[:1]:   # (CMaNGOS spot: Questie has none)
+            z = zone_of(mp, wx, wy)
+            if z: return z + ['c']
         return None
 
     recs, index = {}, {}
@@ -274,12 +329,24 @@ def main():
             kind, wid = None, None
             for j, kk in ((0, 'n'), (1, 'o'), (2, 'i')):
                 if len(l) > j and l[j]: kind, wid = kk, l[j][0]; break
+            cmg = False
+            if not wid:   # Questie has nobody: CMaNGOS's quest relations
+                rel = CD['REL'].get(k) or {}
+                for kk in ('n', 'o'):
+                    ids = rel.get(('s' if field == '2' else 't') + kk) or []
+                    if ids:
+                        kind, wid, cmg = kk, ids[0], True
+                        nm = nm or (mob(wid)[0] if kk == 'n' else CD['G'].get(str(wid)) or '')
+                        break
             w = {'n': nm or '', 'k': kind or 'n'}
+            if cmg: w['cg'] = 1   # (who: CMaNGOS Classic data)
             if wid: w['id'] = wid
             pl = None
             if x is not None and x >= 0 and A2U.get(area): pl = [A2U[area], x, y]
             elif kind in ('n', 'o') and wid: pl = place(kind, wid)
-            if pl and pl[0]: w['um'], w['x'], w['y'] = pl; w['z'] = UNAME.get(pl[0], zname(area))
+            if pl and pl[0]:
+                w['um'], w['x'], w['y'] = pl[:3]; w['z'] = UNAME.get(pl[0], zname(area))
+                if len(pl) > 3: w['cs'] = 1   # (spot from CMaNGOS Classic data)
             else: w['z'] = zname(area) if area else ''; w['in'] = 1 if (x is not None and x < 0) or (pl and not pl[0]) else 0
             if kind == 'i' and wid:
                 it = QI.get(str(wid)) or {}
@@ -289,7 +356,10 @@ def main():
                 if not w.get('um'):   # where the item is found: its first mob or object with a spot
                     for kk2, ids in (('n', it.get('2') or []), ('o', it.get('3') or [])):
                         pl = next((place(kk2, j) for j in ids[:4] if place(kk2, j) and place(kk2, j)[0]), None)
-                        if pl: w['um'], w['x'], w['y'] = pl; w['z'] = UNAME.get(pl[0], ''); w.pop('in', None); break
+                        if pl:
+                            w['um'], w['x'], w['y'] = pl[:3]; w['z'] = UNAME.get(pl[0], ''); w.pop('in', None)
+                            if len(pl) > 3: w['cs'] = 1
+                            break
             if kind == 'n' and wid:
                 m = mob(wid); w['d'] = m[3]
             return w
@@ -450,6 +520,41 @@ def main():
         where = r['dn']['n'] if r.get('dn') else (r['s'].get('z') or zname(v[5]) or '')
         index[q] = [name, v[1], where, v[3], r['sl']]
 
+    # items nobody drops: say where they come from instead (given on accept, another quest's reward, inside a container, crafted)
+    def link(x): return [x, recs[x]['n'], recs[x]['sl']]
+    for q, r in recs.items():
+        qd = QQ.get(str(q)) or {}; cq = CD['Q'].get(str(q))
+        for o in r['o']:
+            if o['k'] != 'i' or o.get('src') or o.get('g'): continue
+            i = o['id']; it = QI.get(str(i)) or {}
+            if str(qd.get('11')) == str(i) or (cq and cq['src'] == i): o['gv'] = 1; o['sp'] = []; continue
+            fq = [x for x in (it.get('6') or []) if x in recs and x != q][:3]
+            if fq: o['fq'] = [link(x) for x in fq]
+            inn = [(QI.get(str(x)) or {}).get('1') for x in (it.get('4') or [])[:2]]
+            if any(inn): o['inn'] = [x for x in inn if x]
+            if made.get(i): o['mk'] = sorted(made[i])
+            if i in tradeable and (o.get('mk') or not (fq or o.get('inn'))): o['bu'] = 1
+        w = r['s']
+        if w.get('k') == 'i' and w.get('id') and not w.get('src'):   # start item: CMaNGOS drops when Questie has none
+            ds = sorted(CD['D'].get(str(w['id']), []), key=lambda d: -d[1])[:3]
+            gs = sorted(CD['GD'].get(str(w['id']), []), key=lambda d: -d[1])[:2]
+            w['src'] = [mob(d[0])[0] for d in ds] + [CD['G'].get(str(d[0])) or '' for d in gs]
+            w['src'] = [x for x in dict.fromkeys(w['src']) if x]
+            if not w.get('um'):
+                for kk2, ids in (('n', [d[0] for d in ds]), ('o', [d[0] for d in gs])):
+                    pl = next((place(kk2, j) for j in ids if place(kk2, j) and place(kk2, j)[0]), None)
+                    if pl:
+                        w['um'], w['x'], w['y'] = pl[:3]; w['z'] = UNAME.get(pl[0], ''); w.pop('in', None)
+                        w['pin'] = pins(w['um'], w['x'], w['y']); w['fly'] = fly(w['um'], w['x'], w['y'])
+                        if len(pl) > 3: w['cs'] = 1
+                        break
+            if w.get('src'): w['dc'] = 1   # (drops from CMaNGOS Classic data)
+        if w.get('k') == 'i' and w.get('id') and not w.get('src'):
+            st = (QI.get(str(w['id'])) or {})
+            fq = [x for x in (st.get('6') or []) if x in recs and x != q][:2]
+            if fq: w['fq'] = [link(x) for x in fq]
+            inn = [(QI.get(str(x)) or {}).get('1') for x in (st.get('4') or [])[:2]]
+            if any(inn): w['inn'] = [x for x in inn if x]
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(os.path.join(OUT, 'q*.json')): os.remove(f)
     shards = collections.defaultdict(dict)

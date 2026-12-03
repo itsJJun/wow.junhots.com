@@ -17,6 +17,7 @@
   function myFac() { if (GAME && GAME.fac) return GAME.fac; return window.WSNPC && WSNPC.fac ? WSNPC.fac() : null; }
   var slugify = function (s) { return String(s).toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'quest'; };
   var qurl = function (id, name) { return '/quest/' + id + '/' + slugify(name || '') ; };
+  var qlink = function (p) { return '<a class="hq-ql" href="/quest/' + p[0] + '/' + p[2] + '">' + esc(p[1]) + '</a>'; };
   function coin(c) {
     c = Math.round(c || 0); var g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, k = c % 100;
     return '<span class="coin">' + (g ? '<span class="g">' + g + '<span class="u"></span></span>' : '') + (s ? '<span class="s">' + s + '<span class="u"></span></span>' : '') + (k && !g ? '<span class="c">' + k + '<span class="u"></span></span>' : '') + '</span>';
@@ -165,6 +166,10 @@
       var sub = '';
       if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
       else if (o.k === 'i' && srcs.length) sub = (srcs.every(function (s) { return s.o; }) ? 'from ' : srcs.every(function (s) { return s.v; }) ? 'sold by ' : 'from ') + srcs.map(who).join(', ') + ((o.src || []).length > 3 ? ' +' + (o.src.length - 3) : '');
+      else if (o.k === 'i' && o.gv) sub = 'You get it when you take the quest';
+      else if (o.k === 'i' && (o.fq || o.inn || o.mk || o.bu)) sub = [o.fq ? 'Reward from ' + o.fq.map(qlink).join(', ') : '', o.inn ? 'Inside ' + o.inn.map(esc).join(', ') : '',
+        o.mk ? 'Made with ' + o.mk.map(esc).join(', ') : '', o.bu ? (o.mk ? 'or buy it' : 'Buy it at the auction house') : ''].filter(Boolean).join(o.mk && o.bu ? ', ' : ' · ');
+      else if (o.k === 'i') sub = '<span title="None of our sources (Questie, CMaNGOS, the game files) say where it comes from">Source not in our data</span>';
       else if (o.k === 'k' && srcs[0] && srcs[0].lv) sub = 'Level ' + esc(srcs[0].lv);
       else if (o.k === 'o') sub = 'Use it';
       if (x.dun) sub = (sub ? sub + ' · ' : '') + 'inside ' + esc(Q.dn.n);
@@ -181,12 +186,16 @@
     } else {
       var wv = x.w, isItem = wv.k === 'i';
       var nm = isItem ? hv(esc(wv.n), '<span class="hq-ch">' + ic(wv.ic) + '<span><b class="w">' + esc(wv.n) + '</b><small>Starts the quest</small></span></span>' + (wv.src && wv.src.length ? '<span class="hq-cl">From ' + esc(wv.src.join(', ')) + '</span>' : '')) : wv.h ? who({ n: wv.n, id: wv.id, h: 1 }) : esc(wv.n);
-      var sb = x.dun ? 'Inside ' + esc(Q.dn.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · ' + esc(wv.z) : '') + (wv.x != null && wv.um ? ' <span class="hq-num">' + Math.round(wv.x) + ', ' + Math.round(wv.y) + '</span>' : '');
+      if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">Not in our data</span>';
+      else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
+      var sb = x.dun ? 'Inside ' + esc(Q.dn.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · ' + esc(wv.z) : '') + (wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ', ' + Math.round(wv.y) + '</span>' : '');
       top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : wv.d ? por(wv.d) : '<span class="hq-por sym"><img src="/assets/ui/hl-' + (x.kind === 'give' ? 'quest' : 'turnin') + '.png" alt=""></span>') + '<div><h3>' + nm + '</h3><p>' + sb + '</p></div>';
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
       if (x.dun && Q.dn.ent) facts.push('<span class="hq-q">Door: ' + esc(Q.dn.ez || '') + ' <span class="hq-num">' + Math.round(Q.dn.ent[1]) + ', ' + Math.round(Q.dn.ent[2]) + '</span></span>');
-      if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q">Drops from ' + esc(wv.src.join(', ')) + '</span>');
+      if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q"' + (wv.dc ? ' title="Drop list from CMaNGOS Classic data: Forever may differ"' : '') + '>Drops from ' + esc(wv.src.join(', ')) + '</span>');
+      else if (isItem && wv.fq) facts.push('<span class="hq-q">Reward from ' + wv.fq.map(qlink).join(', ') + '</span>');
+      else if (isItem && wv.inn) facts.push('<span class="hq-q">Inside ' + wv.inn.map(esc).join(', ') + '</span>');
     }
     var fl = flyLine(x.fly); if (fl) facts.push(fl);
     return '<article class="hq-s' + (x.map ? '' : ' nomap') + '" data-n="' + x.n + '">' + disc(x.n, x.cls) + (x.map ? mapHtml(x) : '') +
