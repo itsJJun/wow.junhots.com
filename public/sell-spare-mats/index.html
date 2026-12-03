@@ -687,19 +687,6 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div class="grid" id="vGrid"></div>
 </section>
 
-<section class="card how" data-wf-fold="closed">
-  <h2>How it works</h2>
-  <p>Tailoring &amp; Enchanting leveling works out every material its routes still need, from your skill now to your goal, with its safety margin. Anything in your bags and bank beyond that is spare and shows up here. Rods, recipe tools, potions and elixirs are left out.</p>
-  <ul>
-    <li><b>Auction house or vendor:</b> the auction house wins when its lowest recent price, after the 5% cut, beats what a vendor pays by 10% or more.</li>
-    <li><b>Sell now:</b> the price is likely to drop (more players are reaching the levels where it drops), or it is high right now.</li>
-    <li><b>Wait:</b> the price is low now or likely to rise (players are leaving its levels). Keep it a while if you can.</li>
-    <li><b>Sells fast / ~N days / Slow:</b> what is listed at the cheapest price, plus yours, divided by how many sell a day. Fast = 2 days or less, slow = over 7.</li>
-    <li><b>List N now:</b> you have more than sells in a day, so list about a day's worth and the rest as those sell.</li>
-    <li><b>Slow on AH:</b> while yours waits, listings that run out lose their deposit. When that leaves less than a vendor pays, it moves to Vendor.</li>
-  </ul>
-  <p>The timing comes from Mat timing (how many Horde players are at each level, daily). Your bags come from TradeSkillMaster.lua and prices from Auctionator.lua: load them with the <b>Load game files</b> button, and this page updates by itself.</p>
-</section>
 <footer>Spare materials: the Tailoring &amp; Enchanting leveling routes. Timing: Mat timing (classicplus.io level census of Horde PvP characters, and Auctionator scans of the Horde auction house). Sales: our own hourly count of your auction house, TSM region data until it has 3 full days.</footer>
 </div>
 <script src="/assets/trend.js"></script>
@@ -911,9 +898,7 @@ const MKT = (function () {
     const nowN = rows.filter(r => r.t && r.t.rank === 0).length;
     $("tiles").innerHTML = ''; $("sumSec").querySelector('.tiles').hidden = true;
     // review 16 Nov: without bags this page only repeated Mat timing, so it asks for the bags instead
-    $("status").innerHTML = '<span class="empty"><b>Load your bags and bank to see your spare materials.</b> In game: open your bank, type /reload, then use the <b>Load game files</b> button and pick ' +
-      '<b>Bags &amp; bank</b> (TradeSkillMaster.lua). ' + goTool('leveling') + 'Tailoring &amp; Enchanting leveling</a> then works out what its routes still need, and this page lists the rest.<br>' +
-      'Until then, ' + goTool('timing') + 'Mat timing</a> shows when to buy or sell every common material (' + nowN + ' of ' + rows.length + ' are good to sell now).</span>';
+    $("status").innerHTML = '<span class="empty"><b>Load your bags and bank:</b> open your bank in game, /reload, then <b>Load game files</b>. Until then, ' + goTool('timing') + 'Mat timing</a> has ' + nowN + ' materials good to sell now.</span>';
     $("ahGrid").innerHTML = ''; $("ahSum").innerHTML = ''; $("ahSec").hidden = true;
     $("vGrid").innerHTML = ''; $("vSum").innerHTML = ''; $("vSec") && ($("vSec").hidden = true);
   }

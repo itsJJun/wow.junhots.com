@@ -951,15 +951,6 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
 <div class="msg" id="msg" role="status"></div>
 <div id="drop" aria-hidden="true" style="position:fixed;inset:0;z-index:50;display:none;place-items:center;background:color-mix(in srgb, var(--bg) 88%, transparent);border:3px dashed var(--accent);font:700 22px var(--body);color:var(--accent)">Drop Auctionator.lua (prices) or TradeSkillMaster.lua (your materials)</div>
 
-<details class="how card" style="gap:0">
-  <summary>How to update the prices after an AH visit</summary>
-  <ol>
-    <li>At the auction house, open Auctionator and press <b>Full Scan</b>. Wait for it to finish.</li>
-    <li>Type <code>/reload</code> in chat. WoW saves the prices to a file.</li>
-    <li>Drag the file onto this page, or press <b>Refresh prices</b>. The file is<br><code>World of Warcraft\_forever_\WTF\Account\&lt;your account&gt;\SavedVariables\Auctionator.lua</code>Paste that folder's path once when asked, and from then on the button copies the full path: in the Open window press <kbd>Alt</kbd>+<kbd>N</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd> and <kbd>Enter</kbd>.</li>
-    <li>Everything below re-ranks with the new prices. They're remembered in this browser until you load a newer file.</li>
-  </ol>
-</details>
 
 <section class="card">
   <div style="position:relative">
@@ -1052,20 +1043,6 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   <div class="tbl-wrap"><table id="matTbl"></table></div>
 </section>
 
-<section class="card">
-  <h2>Good to know</h2>
-  <ul class="notes" style="padding-left:18px;margin:0">
-    <li>AH prices are the cheapest listing in your last scan. One cheap listing can make an item look cheaper than it really is, so check before buying a lot.</li>
-    <li>"Listed" is how many are on the AH. A big number means lots of competition. A very small number (1 or 2) means one seller picked the price, and it may not actually sell for that much.</li>
-    <li><b>Selling? labels</b> mainly use TradeSkillMaster's free daily sales data for North America Forever: what share of listings actually sell, and how many sell per day on a typical auction house. An item drops a step if your AH already has more than 10 days of sales listed, or if your own scans show it piling up. Items TSM has no sales for yet fall back to your own scans, which compare your last few full scans. <span class="mv sell">Selling</span> fewer are listed than expected and the price is holding, so buyers are taking them. <span class="mv slow">Slow</span> some sales, but stock or price is drifting. <span class="mv stuck">Stuck</span> listings are piling up faster than the rest of the AH, or sellers are cutting the price hard. <span class="mv new">New</span> only seen in your latest scan. The whole AH has been growing fast since launch, so each item is compared with the AH as a whole, not just with itself. Open a recipe to see the numbers behind its label.</li>
-    <li><b>Unsold listings:</b> the deposit comes back when an item sells and is lost when it doesn't. An item that sells on 1 in 4 listings loses about 3 deposits per sale. With "Count relists" on, the AH profit includes that.</li>
-    <li>Your own scans get better with more data: do one Full Scan a day, at roughly the same time. More scans in the same day don't add anything, because Auctionator keeps one record per item per day. The labels are a best guess from listing counts: the AH never tells anyone what actually sold.</li>
-    <li><b>Deposit</b> for one listing: vendor price &times; 5% for 2 hours, 20% for 8 hours, 60% for 24 hours, times how many items, at least 1c (as seen in game, 25 Nov 2026). AH profit is after the cut and the deposits of unsold listings.</li>
-    <li>Recipes that make several at once (ammo, potions, bombs) show the price of one. They count one auction listing per craft.</li>
-    <li>Enchants on gear can't be sold, so Enchanting shows only what it makes as items: rods, oils and wands.</li>
-    <li>Some recipes come from patterns you have to buy or find. Each one says where.</li>
-  </ul>
-</section>
 
 <footer>Recipes, reagents and vendor sell prices: Wowhead's WoW Forever database. Auction and vendor buy prices, and daily listing history: your own Auctionator data. Sale rates and sold per day: TradeSkillMaster public data (2026-11-22). Market value and price trend on your AH: TSM's Horde PvP data. Level crowd (Timing and crowd tags): classicplus.io census, 2026-11-15.</footer>
 </main>
