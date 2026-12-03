@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+// Every route line against the game's own rules (Jun 3 Dec: "how do you make sure theres no other issue on other
+// route/quest and entire quest route is not fked up?"). Plays each route start to finish on paper (no browser): your
+// level, your quest log, what you handed in, where you stood, and fails on any line the game wouldn't allow or that
+// costs a trip it didn't need to. Each bug Jun finds in game becomes one more rule here.
+//   node scripts/route-audit.cjs [route ids or files ...]     all routes when none named; exits 1 on any problem
+//   JSON=1 ...   the problems as JSON lines
+//   BASE=<git ref> ...   CI: fail only on problems the live routes (that ref) don't have, so every update is no worse
+//                        and each fix sticks (the full counts are still printed)
+// Rules (the name in brackets is what the report calls it):
+//   [faction]      a quest only the other faction can take (Jun 3 Dec: An Imp's Request, Alliance, on Horde routes)
+//   [race/class]   a quest the game won't give this race or class (scripts/route-gamereq.cjs)
+//   [holiday]      a holiday quest: only while the event is on (scripts/data/quest-holiday.json)
+//   [repeatable]   a repeatable quest (Jun 3 Dec: Spirit of the Boar)
+//   [pre-quest]    picked up before its pre-quest is handed in on the route (all of them, or one of a one-of list)
+//   [too high]     picked up below the level the game asks for
+//   [grey]         picked up when it is already grey (next to no XP); a dungeon quest only says so (kept on purpose)
+//   [order]        done or handed in before it is picked up, or handed in before its objective line
+//   [log full]     more than 40 quests in your log at once (the game's limit on WoW Forever)
+//   [no place]     a pickup or hand-in line with no place to go, or a quest the game data doesn't have
+//   [come back]    a pickup or hand-in the route could do on an earlier visit to the same NPC, and that later visit
+//                  is a trip of its own (nothing else to do there). Jun 3 Dec: sent back to Jes'rimon in Orgrimmar
+//                  for Jes'rimon's Payment to Jediga after handing in there earlier.
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..'), D = path.join(ROOT, 'public/level-route/data');
+const QA = JSON.parse(fs.readFileSync(process.env.QA || path.join(D, 'quests-all.json'))).q;
+const HOL = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'data/quest-holiday.json'))).q);
+const G = require('./route-gamereq.cjs');
+const M = JSON.parse(fs.readFileSync(path.join(D, 'route-meta.json'))).quests;
+const LOGMAX = 40;
+// a quest with nothing to do between pickup and hand-in (take a letter, speak to someone): ready at once. Anything else
+// with no objective line (Investigate the campsite...) may be done on the way, so it can't be told ready from the route.
+const talkOnly = q => { const m = M[q] || [], x = QA[q] || []; return !x[16] && m[6] === 'talk' && !(m[8] || []).length && /^(Speak|Talk|Report|Bring|Take|Deliver|Return|Go|Travel|Seek|Find) /.test(m[5] || '') && !/(investigate|kill|slay|collect|gather|explore)/i.test(m[5] || ''); };
+const greyAt = L => L <= 5 ? 0 : L <= 39 ? L - 5 - Math.floor(L / 10) : L - 1 - Math.floor(L / 5);
+const near = (a, b, d) => a && b && a[0] === b[0] && Math.hypot(a[1] - b[1], a[2] - b[2]) < d;
+const QSTEP = new Set(['accept', 'do', 'turnin']);
+
+function audit(R) {
+  const st = R.steps, out = [], fac = (R.fac || '')[0], name = q => (QA[q] || [])[0] || 'quest ' + q;
+  const bad = (rule, i, q, why, to) => out.push({ route: R.id, rule, line: i, q, quest: q ? name(q) : '', lv: st[i] ? st[i].lv : null, why, to });
+  const firstAcc = {}, tin = {}, lastDo = {}, firstDo = {};
+  st.forEach((s, i) => { if (!s.q) return;
+    if (s.t === 'accept' && firstAcc[s.q] == null) firstAcc[s.q] = i;
+    if (s.t === 'turnin' && tin[s.q] == null) tin[s.q] = i;
+    if (s.t === 'do') { lastDo[s.q] = i; if (firstDo[s.q] == null) firstDo[s.q] = i; } });
+  const opens = {}; Object.keys(firstAcc).forEach(q => { const y = QA[q] || []; (y[10] || []).concat(y[11] || []).forEach(p => { if (!opens[p]) opens[p] = +q; }); });
+  // [race/class]
+  G.find(R).forEach(x => bad('race/class', x.i, x.q, x.why));
+  const log = new Set(); let logPeak = 0, logAt = -1;
+  st.forEach((s, i) => {
+    if (!s.q || !QSTEP.has(s.t)) return;
+    const x = QA[s.q], L = Math.floor(s.lv || 1);
+    if (!x) { if (s.t === 'accept') bad('no place', i, s.q, 'the game data has no such quest'); return; }
+    // (a quest started by an item has no giver's place: The Unsent Letter. The game data has the NPC's place, the line doesn't)
+    const gw = s.t === 'accept' ? x[19] : s.t === 'turnin' ? x[18] : null;
+    if (gw && gw[2] && !s.rd && !s.w) bad('no place', i, s.q, (s.t === 'accept' ? 'pickup' : 'hand-in') + ' line without its place on the map (the game has it: ' + gw[0] + ', ' + gw[1] + ')');
+    if (s.t === 'accept') {
+      if (firstAcc[s.q] !== i) return;
+      if (x[3] && fac && x[3] !== fac) bad('faction', i, s.q, (x[3] === 'A' ? 'Alliance' : 'Horde') + ' only');
+      if (HOL.has(s.q)) bad('holiday', i, s.q, 'only while the event is on');
+      if (x[21] & 16) bad('repeatable (kept: the guide remembers the hand-in)', i, s.q, 'repeatable');
+      if ((x[2] || 0) > L) bad('too high', i, s.q, 'needs level ' + x[2] + ', you are ' + L);
+      // (grey, but it opens a quest later on the route: kept for that one)
+      if ((x[1] || 0) > 0 && x[1] <= greyAt(L)) bad(x[21] & 4 ? 'grey (dungeon, kept)' : opens[s.q] ? 'grey (opens a later quest, kept)' : 'grey (kept by the planner, info)', i, s.q, 'level ' + x[1] + ' quest at ' + L + (opens[s.q] ? ', opens ' + name(opens[s.q]) : ''));
+      const all = x[10] || [], one = x[11] || [], by = p => tin[p] != null && tin[p] < i;
+      all.filter(p => !by(p)).forEach(p => bad('pre-quest', i, s.q, 'needs ' + name(p) + ' (' + p + ') first' + (tin[p] != null ? ': handed in later, line ' + tin[p] : ': not on the route')));
+      if (one.length && !one.some(by)) bad('pre-quest', i, s.q, 'needs one of ' + one.map(p => name(p) + ' (' + p + ')').join(', ') + ' first');
+      log.add(s.q); if (log.size > logPeak) { logPeak = log.size; logAt = i; }
+    }
+    if (s.t === 'do' && (firstAcc[s.q] == null || firstAcc[s.q] > i) && !s.rd) bad('order', i, s.q, 'objective before the pickup');
+    if (s.t === 'turnin') {
+      if (firstAcc[s.q] == null || firstAcc[s.q] > i) bad('order', i, s.q, 'hand-in with no pickup before it');
+      else if (lastDo[s.q] != null && lastDo[s.q] > i) bad('order', i, s.q, 'hand-in before its objective (line ' + lastDo[s.q] + ')');
+      log.delete(s.q);
+    }
+  });
+  if (logPeak > LOGMAX) bad('log full', logAt, null, logPeak + ' quests in your log');
+  // [come back]: visits = runs of lines at one spot (within 30 yd of the first)
+  const vis = []; let cur = null;
+  st.forEach((s, i) => { if (!s.w || !QSTEP.has(s.t) && s.t !== 'note') return;
+    if (cur && near(cur.w, s.w, 30)) { cur.hi = i; return; }
+    cur = { w: s.w, lo: i, hi: i }; vis.push(cur); });
+  const visOf = i => vis.find(v => v.lo <= i && i <= v.hi);
+  const ready = (q, i) => { // could this line be done at line i? (pre-quests, level, picked up, objective done)
+    const x = QA[q] || [], L = Math.floor(st[i].lv || 1);
+    return { acc: (x[2] || 0) <= L && (x[10] || []).every(p => tin[p] != null && tin[p] <= i) && (!(x[11] || []).length || x[11].some(p => tin[p] != null && tin[p] <= i)),
+             tin: firstAcc[q] != null && firstAcc[q] < i && (lastDo[q] != null ? lastDo[q] < i : talkOnly(q)) };
+  };
+  // the line before and after a visit (with a place): how far out of the way the visit is
+  const wAt = (i, d) => { for (let k = i + d; k >= 0 && k < st.length; k += d) { const s = st[k]; if (s.t === 'hearth' || s.t === 'fly') return null; if (s.w) return s.w; } return null; };
+  const hy = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
+  vis.forEach((v, vi) => {
+    const lines = [];
+    for (let i = v.lo; i <= v.hi; i++) { const s = st[i]; if (s.q && (s.t === 'accept' || s.t === 'turnin') && !s.rd) lines.push(i); else if (s.q && s.t === 'do' || s.t === 'train' || s.t === 'fp' || s.t === 'bind') return; }
+    if (!lines.length) return;
+    // every line: the same NPC (within 5 yd) on an earlier visit, ready by then
+    const at = lines.map(i => { const s = st[i]; let hit = null;
+      for (const e of vis) { if (e.lo >= v.lo) break;
+        for (let k = e.lo; k <= e.hi; k++) if (st[k].w && near(st[k].w, s.w, 5)) { const r = ready(s.q, e.hi); if (s.t === 'accept' ? r.acc : r.tin) hit = e; break; } }
+      return hit; });
+    if (at.some(e => !e)) return;
+    const a = wAt(v.lo, -1), b = wAt(v.hi, 1);
+    const extra = a && b && a[0] === v.w[0] && b[0] === v.w[0] ? hy(a, v.w) + hy(v.w, b) - hy(a, b) : Infinity;
+    if (extra < 150) return;   // (right on the way)
+    lines.forEach((i, n) => bad('come back', i, st[i].q, (st[i].t === 'accept' ? 'pick up' : 'hand in') + ' on the visit at line ' + at[n].lo + ' (level ' + Math.floor(st[at[n].lo].lv) + '), not a trip back' + (extra < Infinity ? ' (' + Math.round(extra) + ' yd out of the way)' : ''), at[n].hi));
+  });
+  return out;
+}
+
+module.exports = { audit };
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  const files = args.length ? args.flatMap(a => a.split(',')).map(a => a.endsWith('.json') ? a : path.join(D, 'routes', a + '.json'))
+    : fs.readdirSync(path.join(D, 'routes')).filter(f => f.endsWith('.json')).sort().map(f => path.join(D, 'routes', f));
+  const all = [];
+  files.forEach(f => all.push(...audit(JSON.parse(fs.readFileSync(f)))));
+  const by = {}; all.forEach(p => { by[p.rule] = (by[p.rule] || 0) + 1; });
+  if (process.env.JSON) all.forEach(p => console.log(JSON.stringify(p)));
+  else {
+    console.log('routes ' + files.length + ', problems ' + all.length + (all.length ? ' ' + JSON.stringify(by) : ''));
+    Object.keys(by).forEach(r => { const xs = all.filter(p => p.rule === r);
+      console.log('[' + r + '] ' + xs.length); xs.slice(0, +(process.env.N || 8)).forEach(p => console.log('  ' + p.route + ' line ' + p.line + ' ' + p.quest + ': ' + p.why)); });
+  }
+  let fail = all.filter(p => !/kept/.test(p.rule));
+  if (process.env.BASE) {
+    const cp = require('child_process'), key = p => p.route + '|' + p.rule + '|' + (p.q || '');
+    const was = new Set(); files.forEach(f => { let R; try { R = JSON.parse(cp.execSync('git show ' + process.env.BASE + ':' + path.relative(ROOT, f), { cwd: ROOT, maxBuffer: 1 << 28 }).toString()); } catch (e) { return; }
+      audit(R).forEach(p => was.add(key(p))); });
+    fail = fail.filter(p => !was.has(key(p)));
+    console.log('new since ' + process.env.BASE + ': ' + fail.length); fail.slice(0, 40).forEach(p => console.log('  ' + p.route + ' line ' + p.line + ' [' + p.rule + '] ' + p.quest + ': ' + p.why));
+  }
+  process.exit(fail.length ? 1 : 0);
+}

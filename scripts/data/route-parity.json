@@ -336,6 +336,12 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:eitherDone": {
+   "fp": "08c111497516",
+   "status": "live",
+   "addon": "Core.lua ns.EitherDone (0.3.42) / Live.lua ForMe",
+   "test": "train_test"
+  },
   "page:el": {
    "status": "page",
    "why": "the page map"
@@ -495,7 +501,7 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
    "fp": "d97648304865",
    "status": "live",
    "test": "notes_test, window_test"
@@ -626,7 +632,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"
@@ -781,8 +787,8 @@
    "why": "reading game files on the page (the addon reads the game itself)"
   },
   "page:readyHere": {
-   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays)",
-   "fp": "5df4543409f4",
+   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); follow-up pickups at the same NPC: ported 0.3.40 (ns.FollowUps)",
+   "fp": "93893d207774",
    "status": "live",
    "test": "off_route_test, pull_far_test"
   },
@@ -794,9 +800,13 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:rfTick": {
+   "status": "page",
+   "why": "ticks on the page; the addon reads pickups from the game"
+  },
   "page:rhLines": {
-   "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"",
-   "fp": "dc1d2850fd8e",
+   "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"; follow-up pickups at the same NPC: ported 0.3.40 (ns.FollowUps)",
+   "fp": "ba8900a369ee",
    "status": "live",
    "test": "off_route_test"
   },
