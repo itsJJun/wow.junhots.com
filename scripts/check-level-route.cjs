@@ -192,6 +192,9 @@ const HOOK = `
     // hand-ins on the way (Jun 30 Nov: Vark Battlescar, Umarak, Centaur Pariah passed on the way to Woodwyrd, listed 60
     // stops later): a later going-back stop with only ready hand-ins that fits into an earlier leg (3+ min) for 1 min or
     // less is a miss. [stop, leg, extra secs]
+    // the nearby-first order of the trip back is used only when its travel is no slower than the route's own order
+    // (Jun 3 Dec: "wouldnt that not screw up with the travel time?"): [nearby-first secs, route order secs] when not
+    nearSlow: function () { return typeof NEARF !== 'undefined' && NEARF && NEARF.kept && NEARF.near > NEARF.route ? [NEARF.near, NEARF.route] : null; },
     otw: function () {
       if (!pick || !skipStop || typeof onTheWay !== 'function') return null;
       var seq = goSeq().filter(function (x) { return x !== skipStop && !stopDone(x); }), out = [];
@@ -364,6 +367,7 @@ let PORT;
         };
         if (cu) { nDet++; nStops += cu.sts.length; }
         if (cu) (await p.evaluate(() => window.__lrT.otw()) || []).forEach(x => { bad.push([id, L, mode, 'going back: ready hand-in on the way listed later', x[0], x[1] + ' (+' + x[2] + ' s)']); });
+        if (cu) { const ns = await p.evaluate(() => window.__lrT.nearSlow ? window.__lrT.nearSlow() : null); if (ns) bad.push([id, L, mode, 'going back: nearby-first order slower than the route order', 0, ns[0] + ' s / ' + ns[1] + ' s']); }
         if (cu) (await p.evaluate(() => window.__lrT.goOrder()) || []).forEach(x => bad.push([id, L, mode, 'going back: stops not listed in the order you do them', x[0], x[1] + ' / ' + x[2]]));
         (await p.evaluate(() => window.__lrT.rdBad ? window.__lrT.rdBad() : []) || []).forEach(x => bad.push([id, L, mode, x[0], x[1], '']));
         (await p.evaluate(() => window.__lrT.nfBad ? window.__lrT.nfBad() : []) || []).forEach(x => bad.push([id, L, mode, x[0], x[1], '']));

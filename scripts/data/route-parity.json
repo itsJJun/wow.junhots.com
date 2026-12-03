@@ -694,6 +694,10 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:orderSecs": {
+   "status": "paste",
+   "why": "the trip order the page picks (nearby-first only when no slower than route order) goes to the addon in the pasted plan"
+  },
   "page:paceAhead": {
    "status": "paste",
    "why": "reaches the addon in the pasted plan"

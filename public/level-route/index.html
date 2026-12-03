@@ -3119,7 +3119,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (wh && wh.cont != null && wh.wx != null) {
       // the nearest part first from where you are (each part in its own order), each stop only once all it needs is done
       // or in your log
-      var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), first = [], cand = best.sts.filter(nearYou), pos = [wh.wx, wh.wy];
+      var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), first = [], cand = best.sts.filter(function (st) { return !!stW(st); }), pos = [wh.wx, wh.wy], pc = wh.cont, pz = wh.zone;
+      // near: where you are, then where the last stop picked left you (Jun 3 Dec: Drazial, then Vek'zol in the same
+      // zone came only after a trip to Feralas, because Vek'zol was too far from where the game file had you)
+      var nearP = function (st) { var s = stW(st); return !!s && s.w[0] === pc && (zn(s.z) === pz || Math.hypot(s.w[1] - pos[0], s.w[2] - pos[1]) < 1500); };   // (1500 yd: the zone next door, Swamp of Sorrows to the Dark Portal)
       // objective lines still to do, per quest, in the going-back stops (a hand-in waits for them)
       var oLeft = {}; best.sts.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'do' && s.q && !doneQ.has(s.q) && !inLogDone(s)) oLeft[s.q] = (oLeft[s.q] || 0) + 1; }); }); });
       var can = function (st) {
@@ -3138,12 +3141,17 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var bk = -1, bd = Infinity, bs = null;
         // a part keeps its own order, but a stop you can't do yet (a pickup you skipped, Jun 3 Dec: the Dark Portal's Fel
         // Essence waited behind Drazial's hand-ins of skipped quests, so it went after Orgrimmar and Felwood) holds nothing up
-        cand.forEach(function (st, k) { if (cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && can(x); })) return;
+        cand.forEach(function (st, k) { if (!nearP(st) || cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && nearP(x) && can(x); })) return;
           var c2 = can(st); if (!c2) return; var w0 = stW(st).w, d = Math.hypot(w0[1] - pos[0], w0[2] - pos[1]); if (d < bd) { bd = d; bk = k; bs = c2; } });
         if (bk < 0) break;
-        var st1 = cand.splice(bk, 1)[0], w1 = stW(st1, true).w; first.push(st1); have = bs[0]; tin = bs[1]; oLeft = bs[2]; pos = [w1[1], w1[2]];
+        var st1 = cand.splice(bk, 1)[0], w1 = stW(st1, true).w; first.push(st1); have = bs[0]; tin = bs[1]; oLeft = bs[2]; pos = [w1[1], w1[2]]; pc = w1[0]; pz = zn(stW(st1, true).z);
       }
-      if (first.length) best.sts = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; }));
+      // only when it is faster (Jun 3 Dec: "wouldnt that not screw up with the travel time?"): the trip's travel in the
+      // nearby-first order against the route's own order, from where you are to the stop you go on from; the legs both
+      // orders share cancel out, so only the ones that differ are worked out
+      if (first.length) { var nf = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; })), tc = orderSecs(nf, best.sts, wh, hereStop);
+        NEARF = { near: tc[0], route: tc[1], n: first.length, kept: tc[0] <= tc[1] }; if (tc[0] <= tc[1]) best.sts = nf; }
+      else NEARF = null;
       best.sts = onTheWay(best.sts);
     }
     if (!best.sts.length) return;
@@ -3836,6 +3844,26 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // going back: trips between the going-back stops (from the one before, or from where you are), then back
   var GOL = {};
   var stW = function (st, last) { var l = st.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }); return last ? l[l.length - 1] : l[0]; };
+  // seconds of travel of two orders of the same trip stops (from where you are, on to skipStop): [a, b]. Legs both have
+  // cancel out; each leg from a stop's last place to the next one's first (T.route: walks, flights, boats)
+  var GOS = {}, NEARF = null;
+  function orderSecs(a, b, wh, end) {
+    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); }); tpKn(kn);
+    var pt = function (st, last) { var s = stW(st, last); return s ? { map: s.w[0], x: s.w[1], y: s.w[2] } : null; };
+    var legs = function (seq) { var o = {}, p = 'S'; seq.concat(end ? [end] : []).forEach(function (st) { var k = p + '>' + st.gi; o[k] = (o[k] || 0) + 1; p = st.gi; }); return o; };
+    var la = legs(a), lb = legs(b);
+    Object.keys(la).forEach(function (k) { var m = Math.min(la[k], lb[k] || 0); la[k] -= m; if (lb[k]) lb[k] -= m; });
+    var secs = function (k) {
+      var f = k.split('>'), from = f[0] === 'S' ? { map: wh.cont, x: wh.wx, y: wh.wy } : pt(stops[+f[0]], true), to = pt(stops[+f[1]]);
+      if (!from || !to) return 0;
+      var key = [from.map, Math.round(from.x), Math.round(from.y), to.map, Math.round(to.x), Math.round(to.y), kn.size].join(',');
+      if (!(key in GOS)) { var tr = null; try { tr = T.route(from, to, { known: kn, fac: R.fac[0], lvl: Math.floor(myLevel() || 1), cls: R.cls }); } catch (e) {}
+        GOS[key] = tr ? tr.secs : from.map === to.map ? Math.hypot(from.x - to.x, from.y - to.y) / 7 : 600; }
+      return GOS[key];
+    };
+    var sum = function (o) { var s = 0; Object.keys(o).forEach(function (k) { if (o[k] > 0) s += o[k] * secs(k); }); return Math.round(s); };
+    return [sum(la), sum(lb)];
+  }
   function goSeq() {
     if (!pick || !skipStop) return [];
     var l = []; [hereStop].concat(catchNext()).forEach(function (x) { if (x && l.indexOf(x) < 0) l.push(x); }); return l;
