@@ -2690,16 +2690,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var r0 = rows[j0]; if (r0.k === 'travel') break; if (r0.k !== 'step' || r0.s.t === 'note' || r0.i >= R.n0) continue;
         var a1 = r0.s.a; if (!a1 || a1[1] == null) continue;
         if (r0.s.z !== an.z || Math.hypot(a1[1] - a0[1], (a1[2] - a0[2]) * AR) >= 2.2) break;
-        if (!isDone(r0)) u2 = r0;
+        if (!isDone(r0) && !rdRow(r0)) u2 = r0;
       }
       if (u2 && u2.n < here) here = u2.n;
     }
     // the line right after the last one you pressed Done on, when you went on in the same place without it: it is still
     // where you are (Dwarf Paladin 54: an upload counted older lines done there and skipped Cleansing Felwood)
-    if (ld) { var tl = -1, rt = null; for (i = 0; i < lastDone; i++) if (ticks[i + ':' + R.steps[i].t] === 1) tl = i;
+    if (ld) { var tl = -1, rt = null; for (i = 0; i < lastDone; i++) if (ticks[i + ':' + R.steps[i].t] === 1 && !R.steps[i].rd) tl = i;   // (a drop quest's pickup goes wherever it dropped: not a place)
       if (tl >= 0) rows.forEach(function (r) { if (r.k === 'step' && (r.i === tl || (r.more || []).some(function (m) { return m.i === tl; }))) rt = r; });
       if (rt) for (var jt1 = rt.n + 1; jt1 < ld.n; jt1++) { var rq = rows[jt1]; if (rq.k === 'travel') break;
-        if (rq.k === 'step' && rq.i < R.n0 && rq.s.t !== 'note' && !isDone(rq)) { if (jt1 < here) here = jt1; break; } } }
+        if (rq.k === 'step' && rq.i < R.n0 && rq.s.t !== 'note' && !rdRow(rq) && !isDone(rq)) { if (jt1 < here) here = jt1; break; } } }   // (a drop quest you don't have is never where you are: Jun 3 Dec, Gordunni Cobalt)
     // objectives right before it of quests handed in at that place: they come first
     if (here < rows.length) {
       var tq = {}; for (var jt = here; jt < rows.length && rows[jt].k !== 'travel'; jt++) { var rt0 = rows[jt]; if (rt0.k === 'step' && !isDone(rt0)) stepsOf(rt0).forEach(function (s) { if (s.t === 'turnin' && s.q && !doneQ.has(s.q)) tq[s.q] = 1; }); }
