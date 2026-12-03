@@ -170,7 +170,7 @@
 .hq-warn { display: inline-flex; align-items: center; gap: 5px; color: var(--hink); margin-right: 10px; white-space: nowrap; }
 .hq-warn svg { width: 13px; height: 13px; flex: none; } .hq-warn path { fill: #e0773f; } .hq-warn path.x { fill: none; stroke: #1a0f07; stroke-width: 1.8; stroke-linecap: round; }
 .hq-fly { color: var(--hquiet); }
-.hq-fly img { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; } .hq-fly b { color: var(--hink); font-weight: 500; } .hq-fly i { font-style: normal; }
+.hq-fly img { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; } .hq-fly b { color: var(--hink); font-weight: 500; } .hq-fly i, .hq-fly b { font-style: normal; white-space: nowrap; }
 /* pin menu + copied toast */
 .hq-menu { position: fixed; z-index: 60; width: 250px; display: grid; gap: 2px; padding: 8px 6px 6px; font-size: 13px; color: var(--hbody);
   background: #0b0b10f5; border: 5px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 5px stretch; box-shadow: 0 10px 26px #000c; }
