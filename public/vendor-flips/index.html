@@ -973,7 +973,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       ...(F.deal || []).map(f => ({ n: f.it[0], g: f.gain, k: 'deal', t: 1 })), ...(F.bb || []).map(f => ({ n: f.it[0], g: f.gain, k: 'Booty Bay flip', t: 1 }))].sort((a, b) => b.g - a.g)[0];
     const ans = $('answer');
     ans.className = 'wf-answer' + (top && top.g >= MIN ? ' good' : '');
-    ans.innerHTML = '<span>' + (top ? 'Best now: <b>' + esc(top.n) + '</b>, +' + coin(top.g) + (top.t ? '' : ' each') + ' (' + top.k + ').' : 'No flips in this scan.') + '</span>';
+    ans.innerHTML = '<span>' + (top ? '<span class="hl-tag">Best now</span> <b>' + esc(top.n) + '</b>, +' + coin(top.g) + (top.t ? '' : ' each') + ' (' + top.k + ').' : 'No flips in this scan.') + '</span>';
   }
   document.addEventListener('click', e => {
     const m = e.target.closest('[data-more]'); if (m) { more[m.dataset.more] = 1; render(); return; }

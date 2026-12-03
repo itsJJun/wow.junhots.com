@@ -1986,7 +1986,7 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
         (r.tr ? ". " + (up ? "Pricier" : "Cheaper") + " than " + r.tr.days + " days ago: " + (up ? "+" : "") + Math.round(r.tr.ch) + "%" : "") +
         (when === "now" ? ". Next week likely pricier: level it now." : when === "wait" ? ". Next week likely cheaper: it can wait." : "");
       return '<button class="pchip' + (i ? '' : ' best') + '" type="button" data-p="' + r.k + '" aria-pressed="' + (S.prof === r.k) + '" title="' + esc(tip) + '">' + icon(PICON(r.k)) + LABEL(r.k) + ' <b>' + (r.net < 0.5 ? 'free' : coin(r.net)) + '</b>' +
-        (i ? '' : '<span class="tag best">cheapest</span>') + rankBits(r) + '</button>';
+        (i ? '' : '<span class="hl-tag">Cheapest</span>') + rankBits(r) + '</button>';
     }).join('') + '</div>';
   }
   function renderProfs() {

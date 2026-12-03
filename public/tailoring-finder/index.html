@@ -95,7 +95,7 @@ select { background: var(--bg); color: var(--ink); border: 1px solid var(--line)
 /* picks */
 .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 @media (max-width: 820px) { .picks { grid-template-columns: 1fr; } }
-.pick { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--good); border-radius: 9px; padding: 9px 10px; display: grid; gap: 4px; align-content: start; }
+.pick { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; display: grid; gap: 4px; align-content: start; }
 .pick .rank { font: 700 11px var(--body); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .pick .name { font-size: 16px; font-weight: 700; }
 .pick .big { font-size: 21px; }
@@ -1528,7 +1528,7 @@ const BUILTIN = {"recipes":[{"id":"2568","n":"Brown Linen Vest","s":31,"t":"Line
     $("picks").innerHTML = top.map((x, i) => {
       const how = x.bestWay === "AH" ? (x.depEach ? "After the cut and " + coin(x.depEach) + (x.tries > 1.05 ? " of deposits (about " + x.tries.toFixed(1) + " listings per sale)" : " deposit") + ". " : "") + "Sell on the AH at " + coin(x.ah).replace(/class="coin"/, 'class="coin"') : "Sell to a vendor for " + coin(x.r.s);
       const warn = x.bestWay !== "AH" ? "" : x.listed > 300 ? '<span class="line"><span class="pill warn">crowded</span> ' + fmtN(x.listed) + ' already listed, so sales may be slow.</span>' : x.listed <= 2 ? '<span class="line"><span class="pill warn">thin market</span> Only ' + x.listed + ' listed. One seller set this price, so it may sell slowly or the price may drop.</span>' : "";
-      return '<div class="pick"><span class="rank">#' + (i + 1) + (PROFS[S.prof].tl === "Skill" ? "" : ' \u00b7 ' + x.r.t) + skillTag(x.r) + '</span><span class="name">' + ricon(x.r.id) + '<span data-item="' + x.r.id + '" tabindex="0">' + esc(x.r.n) + '</span>' + (MKT.data.crafts[x.r.id] ? ' ' + MKT.crowdPill(MKT.data.crafts[x.r.id]) : '') + '</span><span class="big">' + coin(x.best, true) + ' <span class="muted small">each</span></span>' + (x.c > 1 ? '<span class="line muted small">Makes ' + x.c + ' per craft: ' + coin(x.best * x.c, true) + ' a craft.</span>' : '') +
+      return '<div class="pick">' + (i ? '' : '<span class="hl-tag hl-corner">Best profit</span>') + '<span class="rank">#' + (i + 1) + (PROFS[S.prof].tl === "Skill" ? "" : ' \u00b7 ' + x.r.t) + skillTag(x.r) + '</span><span class="name">' + ricon(x.r.id) + '<span data-item="' + x.r.id + '" tabindex="0">' + esc(x.r.n) + '</span>' + (MKT.data.crafts[x.r.id] ? ' ' + MKT.crowdPill(MKT.data.crafts[x.r.id]) : '') + '</span><span class="big">' + coin(x.best, true) + ' <span class="muted small">each</span></span>' + (x.c > 1 ? '<span class="line muted small">Makes ' + x.c + ' per craft: ' + coin(x.best * x.c, true) + ' a craft.</span>' : '') +
         '<span class="line">' + how + '. Materials cost ' + coin(x.cost) + '.</span>' +
         (x.bestWay === "AH" ? '<span class="line">' + mvPill(x.mv) + ' ' + esc(x.mv.why) + '</span>' : '') + '<span class="line">Other way: ' + (x.bestWay === "AH" ? "vendor " + coin(x.pV, true) : (x.pAH !== null ? "AH " + coin(x.pAH, true) : "no AH price")) + '</span>' + warn + '</div>';
     }).join("");
