@@ -361,7 +361,9 @@ a { color: var(--accent); }
 .tag.by { background: color-mix(in srgb, var(--accent, #e0a84a) 18%, transparent); }
 .tag.dk { background: color-mix(in srgb, var(--muted) 14%, transparent); }
 .rdy b { color: var(--good); } .rdy span { display: inline-block; margin-right: 8px; color: var(--muted); }
-.navb { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.navb { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.nav-br { font-size: 11.5px; color: var(--muted); } .nav-br i { font-style: normal; margin: 0 4px; opacity: .6; }
+.nav-l { font: inherit; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; } .nav-l:hover { color: var(--ink); }
 .btn { font: inherit; font-size: 12.5px; padding: 4px 12px; border-radius: 7px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink); cursor: pointer; }
 .btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .coin { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -2564,7 +2566,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       st.lv = st.lv ? st.lv.lv : null;
     });
   }
-  var stopDone = function (st) { return st.rows.every(isDone); };
+  // a stop is done when every line is, a drop-quest line you don't have aside (Jun 3 Dec, Gordunni Cobalt: "Accept Find
+  // OOX-22/FE! only if it drops" kept the stop open and brought it back on reload); it counts again once the quest is
+  // in your game files (rdOff)
+  var stopDone = function (st) { return st.rows.every(function (r) { return isDone(r) || r.k === 'step' && r.s.t !== 'note' && stepsOf(r).every(rdOff); }); };
 
   // ---- dungeons: quests taken outside, and the stop where you have them all
   function dungeons() {
@@ -3666,6 +3671,22 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
           var secs = 10 + 2 * d * 1.4 / 7, xp = (x[17] || 0) * xpf(L - (x[1] > 0 ? x[1] : L)); if (xp / secs < pc) return;
           got[q] = 1; out.push({ q: q, x: x, at: null, nb: false, via: nm || 'the way' }); }); });
     } catch (e) {}
+    // a ready hand-in further off (Jun 3 Dec: The God Hakkar ready at Gadgetzan, Yeh'kinya ~1000 yd away, nothing said):
+    // worth the walk there and back (or the bend on the way to the next stop) when its XP per second beats the route's
+    // pace at your level, unless one of the next 3 stops hands it in anyway (the guide addon does the same, 0.3.22)
+    try { var L2 = Math.floor(snap && snap.level || st.lv || 1), pc2 = lvPace(L2), got2 = {}, sp2 = spots(st), nx3 = stops[st.gi + 1], ns2 = nx3 ? spots(nx3) : [], soon = {};
+      out.forEach(function (o) { got2[o.q] = 1; });
+      for (var k3 = st.gi + 1; k3 <= st.gi + 3 && k3 < stops.length; k3++) stops[k3].rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q) soon[s.q] = 1; }); });
+      var hy = function (a, b) { return Math.hypot(a[1] - b[1], a[2] - b[2]); }, spd = L2 >= 40 ? 11.2 : 7;
+      if (sp2.length) logQ.forEach(function (v, q) { var x = QA.q[q];
+        if (got2[q] || soon[q] || vt[q] || !v.ready || !x || !x[18] || !x[18][2] || doneQ.has(q) || TT[q] || here[q] || (x[3] && x[3] !== R.fac[0])) return;
+        var w = x[18][2], d = Infinity; sp2.forEach(function (s) { if (s.w[0] === w[0]) d = Math.min(d, hy(s.w, w)); });
+        if (!(d < 2500)) return;
+        var c = 2 * d, a = sp2[sp2.length - 1].w, b = ns2.length ? ns2[0].w : null;
+        if (b && a[0] === w[0] && b[0] === w[0]) c = Math.min(c, hy(a, w) + hy(w, b) - hy(a, b));
+        var secs = 10 + c * 1.4 / spd, xp = (x[17] || 0) * xpf(L2 - (x[1] > 0 ? x[1] : L2)); if (xp / secs < pc2) return;
+        got2[q] = 1; out.push({ q: q, x: x, at: null, nb: false, far: Math.round(d) }); });
+    } catch (e) {}
     return out;
   }
   // monsters here can drop the item that starts a drop quest of your route you don't have (Jun 30 Nov: "this area
@@ -3695,7 +3716,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function rhLines(st, before) {
     return readyHere(st).filter(function (o) { return !!o.at === before; }).map(function (o) {
       return '<label class="rh"><input type="checkbox" data-rh="' + o.q + '" aria-label="turned in">' + wi('q_turnin') +
-        (o.at ? 'At ' + esc(o.at.title) + ', turn in ' : o.via ? 'On the way, at ' + esc(o.via) + ', turn in ' : 'Also turn in here: ') + '<b>' + esc(o.x[0]) + '</b>' +
+        (o.at ? 'At ' + esc(o.at.title) + ', turn in ' : o.via ? 'On the way, at ' + esc(o.via) + ', turn in ' : o.far ? 'Worth the walk (' + o.far + ' yd): turn in ' : 'Also turn in here: ') + '<b>' + esc(o.x[0]) + '</b>' +
         (o.x[8] ? ' <span class="muted">(' + esc(o.x[8]) + ')</span>' : '') + '<span class="tag rd">ready</span></label>';
     }).join('');
   }
@@ -3830,10 +3851,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       h.push(sh(it.st));
     });
     flush();
-    var pv = chaps[cur - 1], nx = chaps[cur + 1];
-    h.push('<div class="navb">' + (pv ? '<button class="btn" data-ch="' + (cur - 1) + '" type="button">← ' + esc(pv.name) + '</button>' : '<span></span>') +
-      (cs && tn.ch !== c ? '<button class="btn main" data-go="' + tn.gi + '" type="button">' + (tn === skipStop ? 'Back to ' : 'Next: ') + esc(stZone(tn) || tn.ch.name) + ' →</button>'
-        : nx ? '<button class="btn" data-ch="' + (cur + 1) + '" type="button">' + esc(nx.name) + ' →</button>' : '') + '</div>');
+    // one button follows YOUR route (worked out from your progress); the areas before/after in the list are small
+    // "Browse" links (Jun 3 Dec: "← Riverglades, Tanaris" next to "Next: Blasted Lands →" read like two ways to go on,
+    // and the left one went to the area before in list order, not back along the route)
+    var pv = chaps[cur - 1], nx = chaps[cur + 1], mb = '', nxIn = false, fo;
+    if (cs) { if (tn && tn.ch !== c) mb = '<button class="btn main" data-go="' + tn.gi + '" type="button">' + (tn === skipStop ? 'Back to ' : 'Next: ') + esc(stZone(tn) || tn.ch.name) + ' →</button>'; }
+    else if (hereStop && hereStop.ch !== c) mb = '<button class="btn main" data-go="' + hereStop.gi + '" type="button" title="Your next stop on the route">Back to my stop: ' + esc(hereStop.title) + ' →</button>';
+    else if (nx && (fo = firstOpen(nx))) { nxIn = true; mb = '<button class="btn main" data-go="' + fo.gi + '" type="button">Next: ' + esc(nx.name) + ' →</button>'; }
+    var br = [pv ? '<button class="nav-l" data-ch="' + (cur - 1) + '" type="button" title="Look at the area before (not your route)">‹ ' + esc(pv.name) + '</button>' : '',
+      nx && !nxIn ? '<button class="nav-l" data-ch="' + (cur + 1) + '" type="button" title="Look at the area after (not your route)">' + esc(nx.name) + ' ›</button>' : ''].filter(Boolean);
+    h.push('<div class="navb">' + (br.length ? '<span class="nav-br">Browse ' + br.join('<i>·</i>') + '</span>' : '<span></span>') + mb + '</div>');
     $('side').innerHTML = h.join('');
     $('side').classList.toggle('short', !full);
     drawMap();
