@@ -2,6 +2,14 @@
   {
     "date": "2026-12-02",
     "kind": "fix",
+    "title": "Level route: hand-ins on the way, and the next quest of a chain",
+    "text": "When the trip to your next stop passes a flight master, boat or zeppelin stop near a quest in your log that is ready, the stop now says \"On the way, at Hammerfall, turn in ...\" when the short walk is worth it. After you hand in a quest from your log, its next quest from the same NPC is offered too, with its hand-in, when the route comes past its objective and hand-in later (Venom to the Undercity after Summoning Shadra). A quest from your log that the route never goes near can now start its side trip from a city the route flies through.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-02",
+    "kind": "fix",
     "title": "Level route: 17 more routes faster, handed-in quests stay done",
     "text": "17 more routes get the faster order too (Undead Mage, Priest, Rogue and Warlock, Skyborne Alliance Druid, Hunter, Mage and Warrior, Troll Mage, Priest, Shaman and Warlock, Orc Shaman, Tauren Druid and Shaman, Night Elf Priest, Gnome Mage; 5 more follow in the next update). A reload, Back or Undo keeps your log quests at the same stops. A quest in your log that is done inside a dungeon the route doesn't go to (Elven Legends) no longer shows a hand-in before it's finished. A quest in your log you still have to do stays at the stop it was shown at when you press Done there, and a trip back you said yes to stays when you move on to the next part. Forever leaves some quests out of its finished list (Perfect Yeti Hide is one): the page now also counts the hand-ins Gear Snapshot and the Junhots Guide addon saw. The menu and footer no longer show twice on phones.",
     "link": "/level-route/",
