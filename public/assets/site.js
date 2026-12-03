@@ -234,17 +234,28 @@
     return 'AUCTIONATOR_PRICE_DATABASE = {\n["__dbversion"] = 8,\n["' + key + '"] = "' + esc + '",\n}\n' +
       'AUCTIONATOR_SAVEDVARS = {\n["TimeOfLastBrowseScan"] = ' + t + ',\n}\n';
   }
+  // Reading and converting a big Gear Snapshot file takes seconds, so it is done only when it or Auctionator.lua
+  // changed since the last time (2 Dec: it ran on every page load and made every page slow for linked folders).
+  // ws.gsahSig = both files' time and size, ws.gsahUse = 'gs' when the converted scan won last time.
   function gsAh(best) {
     var gs = best.gsah; delete best.gsah;
     if (!gs) return Promise.resolve();
+    var sig = [gs.lastModified, gs.size, best.ah ? best.ah.lastModified : 0, best.ah ? best.ah.size : 0].join(':');
+    if (ls.get('ws.gsahSig') === sig && meta().ah) {
+      if (ls.get('ws.gsahUse') === 'gs') delete best.ah;   // the converted scan is already saved: keep it
+      return Promise.resolve();
+    }
+    var use = '';
     return gs.text().then(function (text) {
       var pick = gsPrices(text); if (!pick) return;
       return (best.ah ? best.ah.text() : Promise.resolve('')).then(function (at) {
         var mm = /\["TimeOfLastBrowseScan"\] = (\d+)/.exec(at || ''), aucT = mm ? +mm[1] : 0;
         if (best.ah && aucT > pick.h.t + 60) return;   // Auctionator scanned later: keep its file
         best.ah = new File([gsToAuctionator(pick)], 'Gear Snapshot scan.lua', { type: 'text/plain', lastModified: gs.lastModified });
+        use = 'gs';
       });
-    }).catch(function (e) { if (window.console) console.warn('Gear Snapshot prices', e); });
+    }).then(function () { ls.set('ws.gsahSig', sig); ls.set('ws.gsahUse', use); })
+      .catch(function (e) { if (window.console) console.warn('Gear Snapshot prices', e); });
   }
   // prices from it say so ("your Gear Snapshot scan"), not "your Auctionator scan"
   addEventListener('DOMContentLoaded', function () {

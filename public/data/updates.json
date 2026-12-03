@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-03",
+    "kind": "fix",
+    "title": "Faster pages with a linked WoW folder",
+    "text": "With your WoW folder linked, every page used to re-read and convert your whole Gear Snapshot price file on each visit, which froze the page for a few seconds. Now it does that only when the file changed.",
+    "link": "/setup/",
+    "linkText": "Set up once"
+  },
+  {
     "date": "2026-12-02",
     "kind": "fix",
     "title": "Level route: hand-ins on the way, and the next quest of a chain",
