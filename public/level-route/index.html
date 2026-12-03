@@ -3720,6 +3720,23 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         (o.x[8] ? ' <span class="muted">(' + esc(o.x[8]) + ')</span>' : '') + '<span class="tag rd">ready</span></label>';
     }).join('');
   }
+  // quest log room at the stop you're at (Jun 3 Dec: "my quest tracker is so full (38/40) does it take that to
+  // consideration?"): your log from the game files plus this stop's pickups, a hand-in freeing its slot first; over
+  // 40, say how many to drop and which ones first (the "Abandon" list: grey when the route gets there, then off your
+  // route by least XP a minute). The guide addon says the same in its footer.
+  function logRoom(st) {
+    if (!snap || !logQ.size) return '';
+    var have = 0; logQ.forEach(function (v, q) { if (!doneQ.has(q)) have++; });
+    var n = have, most = have;
+    st.rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (!s.q || isDone(r)) return;
+      if (s.t === 'accept' && !logQ.has(s.q) && !rdOff(s)) { n++; if (n > most) most = n; }
+      else if (s.t === 'turnin' && logQ.has(s.q)) n--; }); });
+    var over = most - 40; if (over <= 0) return '';
+    var val = function (q) { var g = LOGST[q] || {}; return g.st === 'grey' ? -1 : (g.xp || 0) / Math.max(g.secs || 1, 1); };
+    var pk = ABQ.filter(function (q) { return logQ.has(q); }).sort(function (a, b) { return val(a) - val(b); }).slice(0, over);
+    return '<div class="alsoh logfull"><b>Quest log ' + have + '/40</b> · drop ' + over + (over === 1 ? ' quest' : ' quests') + ' before the pickups here' +
+      (pk.length ? ': ' + pk.map(function (q) { return '<b>' + esc(qn(q)) + '</b>'; }).join(', ') + (pk.length < over ? ', and ' + (over - pk.length) + ' you don\'t need' : '') : '') + '</div>';
+  }
   function stopHtml(st, c, rdy) {
     var dn0 = stopDone(st) && st !== HELD, dn = dn0 && st.rows.every(function (r) { return isDone(r, 1); }), cls = 'stop';
       if (dn) cls += ' done'; else if (dn0) cls += ' rdoff';   // (only drop-quest lines you don't have)
@@ -3733,7 +3750,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         st.notes.map(function (x) { return '<p class="intro">' + ahNoteHtml(x) + '</p>'; }).join('') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) ? '<p class="dglk"><a href="' + DGURL + '#' + dgSlug(st.loc.dun) + '">' + wi('skull') + 'Map and bosses of ' + esc(st.loc.dun) + ' ›</a></p>' : '') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) && bossGear(st.loc.dun) ? '<p class="bgear">' + wi('skull') + ' Upgrades for you: ' + bossGear(st.loc.dun, true) + '</p>' : '') +
-        rhLines(st, true) + '<ul>' + (st.npcs ? npcLines(st) : st.rows.map(line).join('')) + '</ul>' +
+        (st === hereStop ? logRoom(st) : '') + rhLines(st, true) + '<ul>' + (st.npcs ? npcLines(st) : st.rows.map(line).join('')) + '</ul>' +
         bgLines(st) + rdArea(st) + rhLines(st, false) +
         (rdy[st.gi] || []).map(function (d) { return '<div class="rdy"><b>' + wi('skull') + ' ' + esc(d.name) + ' is ready: all ' + d.qs.length + ' quests in your log</b><br>' + d.qs.map(function (q) { return '<span>' + esc(qn(q)) + '</span>'; }).join('') + '</div>'; }).join('') +
         '</div>');
