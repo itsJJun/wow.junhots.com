@@ -143,8 +143,8 @@
    "why": "\"Leave out\""
   },
   "page:addLogSteps": {
-   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). Not yet: a route quest whose objective lines are all behind you coming again ahead; LOGAT memory (the addon keeps them while the log is the same)",
-   "fp": "4e9e9a70d868",
+   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). Not yet: an objective line ahead in the zone you are in, that the route reaches only after leaving the zone, moved up to before it leaves (page 3 Dec, Dark Portal Fel Essence; on a trip the addon's 0.3.46 TripNext/CanNow does the same); a route quest whose objective lines are all behind you coming again ahead; LOGAT memory (the addon keeps them while the log is the same)",
+   "fp": "ef91d6bdeb95",
    "status": "live",
    "test": "live_log_test"
   },
@@ -337,9 +337,9 @@
    "why": "drawing the page"
   },
   "page:eitherDone": {
+   "addon": "Core.lua ns.EitherDone (0.3.42) / Live.lua ForMe",
    "fp": "08c111497516",
    "status": "live",
-   "addon": "Core.lua ns.EitherDone (0.3.42) / Live.lua ForMe",
    "test": "train_test"
   },
   "page:el": {
@@ -416,6 +416,10 @@
    "fp": "157334868541",
    "status": "live",
    "test": "live_log_test"
+  },
+  "page:gSkip": {
+   "status": "page",
+   "why": "the page reading the addon's own save (site.skip): the addon has its skips itself"
   },
   "page:goLeg": {
    "status": "page",
@@ -501,7 +505,7 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
    "fp": "d97648304865",
    "status": "live",
    "test": "notes_test, window_test"
@@ -632,7 +636,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"

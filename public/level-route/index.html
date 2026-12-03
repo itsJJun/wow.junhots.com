@@ -1799,13 +1799,25 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (ONEOF[q].some(function (n) { return logQ.has(n) || doneQ.has(n) || (QA.q[n][11] || []).some(function (o) { return o !== q && doneQ.has(o); }); })) doneQ.add(q); });
   }
   function lrSync(g, same) { var ch = lrHanded(g), ok = lrSync0(g, same); if (ch && !ok && R && snap) applyQuests(); return ok; }
+  function gSkip() { var o = null; try { o = R && JSON.parse(ls.get('lr.gskip.' + R.id) || 'null'); } catch (e) {} return o && o.q ? o : { q: [], l: [] }; }
   function lrSync0(g, same) {
     if (!g || !R || !snap || !g.done || g.route !== R.id || !same) return false;
     if (g.name && snap.name && String(g.name).indexOf(snap.name) !== 0 && snap.name.indexOf(String(g.name)) !== 0) return false;
     if (!snap.t || !g.t || Math.abs(g.t - snap.t) > 900) return false;   // (not saved by the same /reload)
     var gk = 'lr.guideT.' + R.id, nt = 0;
+    // lines you skipped in the addon (Guide 0.3.44 site.skip, Jun 3 Dec: "i skiped these on addon but i dont think
+    // websiste knew it"): a skipped pickup you don't have = Leave out (with what needs it, applyHide); a skipped
+    // objective or hand-in = done, and newer game files don't undo it (the addon counts it done too)
+    var sk = rng(g.skip || ''), sq = [], sl = [], g0 = gSkip();
+    Object.keys(sk).forEach(function (ln) { var i = +ln - 1, s = R.steps[i]; if (i < 0 || !s || !s.q) return;
+      if (s.t === 'accept') { if (!logQ.has(s.q) && !doneQ.has(s.q) && sq.indexOf(s.q) < 0) sq.push(s.q); }
+      else if (s.t === 'do' || s.t === 'turnin') sl.push(i + ':' + s.t); });
+    sl = sl.filter(function (k) { return sq.indexOf(R.steps[+k.split(':')[0]].q) < 0; });
+    ls.set('lr.gskip.' + R.id, JSON.stringify({ t: g.t, q: sq, l: sl }));
     if (String(g.t) !== ls.get(gk)) {
       var hand = rng(g.hand), dn = rng(g.done);
+      g0.l.forEach(function (k) { if (sl.indexOf(k) < 0 && ticks[k] === 1 && !dn[+k.split(':')[0] + 1]) { delete ticks[k]; nt++; } });   // (skip taken back in the addon)
+      sl.forEach(function (k) { if (!ticks[k]) { ticks[k] = 1; nt++; } });
       Object.keys(dn).forEach(function (ln) { var i = +ln - 1; if (hand[ln] || i < 0 || i >= R.n0) return; var s = R.steps[i];
         if (!s || s.t === 'section' || s.t === 'note' || ticks[i + ':' + s.t]) return;
         if (s.q && !doneQ.has(s.q) && (s.t === 'turnin' || s.t === 'accept' && !logQ.has(s.q) && !snap.folded || s.t === 'do' && logQ.has(s.q) && (s.o ? !inLogDone(s) : doLeft(s)))) return;   // (your quest log says otherwise)
@@ -1828,7 +1840,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // nor handed in = not picked up (the same file again keeps your clicks since: they are newer than it)
     if (mine && R && snap.fresh) {
       snap.fresh = false; var tc = 0, sk = 'lr.snapT.' + R.id, newer = !snap.t || String(snap.t) !== ls.get(sk);
-      if (newer) Object.keys(ticks).forEach(function (k) { var m = /^(q?)(\d+):(turnin|do|accept)$/.exec(k); if (!m) return;
+      var gsl = gSkip().l;
+      if (newer) Object.keys(ticks).forEach(function (k) { var m = /^(q?)(\d+):(turnin|do|accept)$/.exec(k); if (!m || gsl.indexOf(k) >= 0) return;
         var s = m[1] ? { t: m[3], q: +m[2] } : R.steps[+m[2]]; if (!s || !s.q || doneQ.has(s.q)) return;
         var inL = logQ.has(s.q), gone = !inL && !snap.folded;   // (folded zones in the quest log hide quests: then only what it shows counts)
         if (s.t === 'turnin' && (inL || gone) || s.t === 'accept' && gone || s.t === 'do' && inL && (s.o ? !inLogDone(s) : doLeft(s))) { delete ticks[k]; tc++; } });
@@ -1988,7 +2001,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     DH = new Set(); ABH = new Set();
     var inR = {};
     R.steps.forEach(function (s) { if (s._lv0 == null) s._lv0 = s.lv; s.lv = s._lv0; if (s.q) inR[s.q] = 1; if (s.q && (s.in || s.dq)) DH.add(s.q); });
-    abList().forEach(function (q) { if (!logQ.has(q) && !doneQ.has(q) && !(QA && QA.q[q] && QA.q[q][21] & 16)) ABH.add(q); });   // (a repeatable one handed in leaves no trace in your file)
+    abList().concat(gSkip().q).forEach(function (q) { if (!logQ.has(q) && !doneQ.has(q) && !(QA && QA.q[q] && QA.q[q][21] & 16)) ABH.add(q); });   // (and pickups skipped in the addon)   // (a repeatable one handed in leaves no trace in your file)
     for (var mo = ABH.size > 0; mo;) { mo = false;
       Object.keys(inR).forEach(function (k) { var q = +k, p = (M.quests[q] || [])[9]; if (!p || ABH.has(q) || logQ.has(q) || doneQ.has(q)) return;
         var no = function (x) { return ABH.has(x) || !inR[x] && !doneQ.has(x) && !logQ.has(x); };
@@ -2300,12 +2313,26 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         }
       });
     });
-    if (!add.length) { ORDER = null; return false; }
+    // a quest in your log with an objective line ahead in the zone you are in, that the route reaches only after it has
+    // left the zone and come back (Jun 3 Dec: the Dark Portal's Flawless Fel Essence, in Blasted Lands next to Vek'zol,
+    // came after Orgrimmar and Felwood): that line moves up to before the route leaves the zone (its own line, tick and
+    // objective; the quest's lines in other zones stay where they are)
+    var mvFrom = {}, mvAt = {}, nMv = 0, s0 = R.steps[ord[from]];
+    if (s0 && s0.a && s0.a[1] != null && !s0.in && from >= fromN - 1) {
+      var lv0 = -1;
+      for (var kq = from + 1; kq < ord.length; kq++) { var sq0 = R.steps[ord[kq]]; if (hidden(sq0) || sq0.t === 'note' || sq0.t === 'section') continue;
+        if (sq0.t === 'hearth' || sq0.t === 'fly' || sq0.in || sq0.a && sq0.z !== s0.z) { lv0 = kq; break; } }
+      if (lv0 > 0) for (var kq2 = lv0 + 1; kq2 < ord.length; kq2++) { var ix = ord[kq2], sq2 = R.steps[ix], lq2 = sq2.q && logQ.get(sq2.q);
+        if (!lq2 || lq2.ready || sq2.t !== 'do' || sq2.z !== s0.z || !sq2.a || sq2.in || sq2.dq || hidden(sq2) || doneQ.has(sq2.q) || inLogDone(sq2) || ticks[ix + ':do'] || ticks['q' + sq2.q + ':do'] || cuI[ix] || rdOff(sq2) || off.indexOf(sq2.q) >= 0) continue;
+        mvFrom[ix] = 1; (mvAt[lv0 - 1] = mvAt[lv0 - 1] || []).push(ix); nMv++; }
+    }
+    if (!add.length && !nMv) { ORDER = null; return false; }
     add.forEach(function (a, n) { a.n = n; });
     add.sort(function (p, q) { return p.k - q.k || (!!p.s.side - !!q.s.side) || (p.s.side ? p.n - q.n : (p.s.t === 'do' ? -1 : 1) - (q.s.t === 'do' ? -1 : 1) || p.n - q.n); });   // side-trip lines keep their order
     ORDER = []; var j = 0;
     ord.forEach(function (x, k) {
-      ORDER.push(x);
+      if (!mvFrom[x]) ORDER.push(x);
+      (mvAt[k] || []).forEach(function (i) { ORDER.push(i); });
       while (j < add.length && add[j].k === k) { R.steps.push(add[j].s); var ni = R.steps.length - 1; ORDER.push(ni); if (ticks['q' + add[j].s.q + ':' + add[j].s.t]) ticks[ni + ':' + add[j].s.t] = ticks['q' + add[j].s.q + ':' + add[j].s.t]; j++; }
     });
     return true;
@@ -3109,7 +3136,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       };
       while (cand.length) {
         var bk = -1, bd = Infinity, bs = null;
-        cand.forEach(function (st, k) { if (cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi; })) return;   // a part keeps its own order
+        // a part keeps its own order, but a stop you can't do yet (a pickup you skipped, Jun 3 Dec: the Dark Portal's Fel
+        // Essence waited behind Drazial's hand-ins of skipped quests, so it went after Orgrimmar and Felwood) holds nothing up
+        cand.forEach(function (st, k) { if (cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && can(x); })) return;
           var c2 = can(st); if (!c2) return; var w0 = stW(st).w, d = Math.hypot(w0[1] - pos[0], w0[2] - pos[1]); if (d < bd) { bd = d; bk = k; bs = c2; } });
         if (bk < 0) break;
         var st1 = cand.splice(bk, 1)[0], w1 = stW(st1, true).w; first.push(st1); have = bs[0]; tin = bs[1]; oLeft = bs[2]; pos = [w1[1], w1[2]];
