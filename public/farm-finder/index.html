@@ -673,24 +673,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <section class="card" id="listSec">
   <h2 data-wf-name="Monsters">Monsters <span class="muted" id="sum"></span></h2>
   <table id="mobs">
-    <thead><tr><th>Monster</th><th class="tcol">Main drops</th><th class="r">Per kill</th></tr></thead>
+    <thead><tr><th>Monster</th><th class="tcol">Main drops</th><th class="r" title="Each drop: chance × how many × what it sells for. Coin and random gear not counted.">Per kill</th></tr></thead>
     <tbody id="rows"><tr><td colspan="3" class="empty">Loading monsters…</td></tr></tbody>
   </table>
   <button class="more" id="moreBtn" hidden></button>
 </section>
 
-<section class="card how" data-wf-fold="closed">
-  <h2>How it works</h2>
-  <ul>
-    <li><b>Per kill</b> = each drop's chance × how many drop × what it sells for. Coin and random green/blue gear are not counted.</li>
-    <li><b>Sells for</b> = cheapest price on your auction house now, or its usual price when that is lower, minus the 5% cut (15% at Booty Bay). Items that don't sell on the auction house count at their vendor price.</li>
-    <li><b>Drop chances</b> start as Classic data (Forever may have changed some). With <b>Gear Snapshot 1.9</b>, every corpse you loot counts: your own loots take over as they add up, and monsters new in Forever show up once you have looted them.</li>
-    <li><b>Per hour</b> uses your own pace: the time between your loots of the same monster (after 5 of them).</li>
-    <li><b>vs usual</b> = price now vs its usual price of the last 7 days (shows after 3 days of prices). <b>Trend</b> = the usual price of each of the last 14 days.</li>
-    <li><b>Sells</b>: <b>Fast</b> = all listed sells within 2 days. <b>Slow</b> = over 7 days, or under 1 sold a day.</li>
-    <li><b>You'd flood it</b> = you loot more in an hour than the auction house buys in a day. Per hour counts the extra at vendor price.</li>
-  </ul>
-</section>
 <footer>Monsters, levels and spots: QuestieDB (Forever, GPL-3.0). Drop chances: CMaNGOS Classic-DB (GPL-3.0). Items: WoW Forever game data (wago.tools). Prices: Blizzard's hourly auction house data. Sales: our own hourly count, TSM region data until it has 3 days.</footer>
 </div>
 <script src="/assets/trend.js"></script>
@@ -865,7 +853,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (hidden) notes.push(hidden + (hidden === 1 ? ' rare drop' : ' rare drops') + ' not shown, but counted (' + coin(hiddenPk) + ' per kill).');
     const dun = z[2] ? '<a href="/dungeons/">Dungeons page</a>' : '';
     return '<tr class="det"><td colspan="3"><div class="dgrid"><div>' +
-      '<table class="yt"><thead><tr><th>Drop</th><th title="After the auction house cut">Sells for</th><th>Per kill</th><th class="hc" title="Price now vs its usual price of the last 7 days">vs usual</th><th class="hc" title="How fast it sells on your auction house">Sells</th><th class="hc">Trend</th></tr></thead><tbody>' +
+      '<table class="yt"><thead><tr><th>Drop</th><th title="After the auction house cut">Sells for</th><th title="Each drop: chance × how many × what it sells for. Coin and random gear not counted.">Per kill</th><th class="hc" title="Price now vs its usual price of the last 7 days">vs usual</th><th class="hc" title="How fast it sells on your auction house">Sells</th><th class="hc">Trend</th></tr></thead><tbody>' +
       rowsH.map(tr).join('') + '<tr class="total"><td>Per kill</td><td></td><td>' + coin(m._pk) + '</td><td class="hc" colspan="3"></td></tr></tbody></table>' +
       (notes.length ? '<div class="status" style="margin-top:6px">' + notes.join(' ') + '</div>' : '') + '</div>' +
       '<div class="side">' + mapSvg(m) + '<span>' + esc(z[0]) + ' · level ' + lvl(m) + ' · ' + (z[2] ? 'inside the dungeon' : spots + (spots === 1 ? ' spot' : ' spots')) + '</span>' +

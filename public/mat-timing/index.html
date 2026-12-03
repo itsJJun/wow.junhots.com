@@ -675,7 +675,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="wrap">
 <header>
   <h1>Mat timing</h1>
-  <p class="sub wf-lead">Should you buy materials now or wait? Prices usually drop when lots of players are at the levels where a material drops. That is a rule of thumb, not a promise, so the tags are a nudge, not a forecast.</p>
+  <p class="sub wf-lead">Buy now or wait: prices usually drop when many players are at the levels where a material drops.</p>
   <p class="wf-sub"><span id="src"></span></p>
   <p class="small muted ahrow" style="margin:0 0 6px"><label class="btn small" for="file" title="Auctionator.lua: prices from your own auction house scan, for your realm and faction">Load AH prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple hidden> <span id="msg"></span></p>
 </header>
@@ -693,18 +693,6 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div class="grid" id="grid"></div>
 </section>
 
-<section class="card how" data-wf-fold="closed">
-  <h2>How it works</h2>
-  <p>Cloth, leather, ore and green items (which you disenchant into dust, essences and shards) come from mobs near your own level. So the number of players at those levels decides how much of each material reaches the AH.</p>
-  <ul>
-    <li><b>Cheapest now:</b> the crowd sits in its levels, so supply is at its peak. Good time to stock up.</li>
-    <li><b>Buy now:</b> the crowd is leaving its levels. Fewer people farm it while crafters still need it, so it gets dearer.</li>
-    <li><b>Wait:</b> the crowd is moving into its levels, so more gets listed soon. Buy only what your next steps need.</li>
-    <li><b>Pricey, wait:</b> few players have reached its levels yet. It stays dear until the crowd arrives.</li>
-  </ul>
-  <p>"In a week" continues the last few days' pace in a straight line, so read it as a direction, not a forecast. If your own scans clearly disagree (price up or down by more than a quarter), a Steady material gets Buy now or Wait instead.</p>
-  <p>Caveats: the census only counts characters level 10+ whose data reached classicplus.io (a sample, not the whole realm). It covers both PvP realms, and the daily trend has no faction split. AH prices also jump for other reasons, such as one big seller, a holiday, or a patch. Treat the tags as a hint.</p>
-</section>
 
 <footer>Level census: classicplus.io (the source behind realmsforever.com's level chart), Horde characters on PvP realms, updated daily. Prices and listed counts: Auctionator scans.</footer>
 </div>
@@ -893,7 +881,7 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual') + ' ' : '') + WSTREND.spark(t.pts, 44, 14) + '</span>' : ''; }
   function card(id) {
     const s = MKT.mat(id), m = D.mats[id], h = (m.h || []).filter(r => r[1] > 1), last = h[h.length - 1];
-    const bar = (lbl, v, cls) => '<span>' + lbl + '</span><span class="b' + (cls ? ' ' + cls : '') + '"><span style="width:' + Math.min(100, v * 100 / 0.6) + '%"></span></span><span>' + MKT.pct(v) + '</span>';
+    const bar = (lbl, v, cls) => '<span' + (cls ? ' title="The last few days\' pace carried on: a direction, not a forecast"' : '') + '>' + lbl + '</span><span class="b' + (cls ? ' ' + cls : '') + '"><span style="width:' + Math.min(100, v * 100 / 0.6) + '%"></span></span><span>' + MKT.pct(v) + '</span>';
     const rows = (m.h || []).slice(-5).map(r => '<tr><td>' + day(r[0]) + '</td><td>' + (r[1] > 1 ? MKT.silver(r[1]) : '—') + '</td><td>' + (r[2] ? r[2].toLocaleString() : '—') + '</td></tr>').join('');
     return '<div class="mc" data-kind="' + kindOf(m.k) + '">' + (ICONS[id] ? '<img src="' + ICONS[id] + '" alt="">' : '<span></span>') +
       '<span class="nm">' + esc(m.n) + '</span><span class="rt">' + MKT.pill(id) + (last ? '<span class="pr">' + MKT.dealTag(id) + '<span class="coin">' + MKT.silver(last[1]).replace(/(\d+)([gsc])/g, '<span class="$2">$1</span><span class="u $2">$2</span>') + '</span></span>' : '') + '</span>' +
