@@ -418,3 +418,13 @@ html.ws-site .ws-npc { border: 7px solid transparent; border-image: url(/assets/
 html.ws-site .ws-npc.ws-it { background-color: #0c0b0b; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
 html.ws-site .ws-it-src { border-top-color: #3a3027; }
 html.ws-site:not([data-theme="light"]) :is(.wrap > section.card:not(.wf-sec), .wrap > div.bar):has(+ :is(section.wf-sec, section.card), + .wf-jump + section.wf-sec, + div.grid) { background: none; padding-bottom: 12px; }
+/* Hearthlight seal tag (the kit's K.Tag on the web): a coin / arrow / quest seal with a bronze plate. One per page, for the real mark. */
+.hl-tag { display: inline-block; position: relative; height: 18px; margin: 0 0 0 13px; padding: 0 1px 0 10px; border-style: solid; border-width: 0 9px 0 1px; border-image: url(/assets/ui/hl-plate.png) 0 18 0 2 fill / 0 9px 0 1px stretch; font: 600 11.5px/18px var(--body); letter-spacing: 0; color: #ffdb73; text-shadow: 0 1px 1px #000; white-space: nowrap; vertical-align: middle; text-transform: none; }
+.hl-tag::before { content: ""; position: absolute; left: -14px; top: -1px; width: 20px; height: 20px; background: url(/assets/ui/hl-seal-gold.png) center / 20px 20px no-repeat; }
+.hl-tag.up { color: #8cff80; } .hl-tag.up::before { background-image: url(/assets/ui/hl-seal-up.png); }
+.hl-tag.quest { color: #ffd94d; } .hl-tag.quest::before { background-image: url(/assets/ui/hl-seal-quest.png); }
+.hl-tag.hl-corner { position: absolute; top: -10px; right: 12px; z-index: 2; }
+/* two type voices: numbers and small labels in the body font with even-width digits, not the code font (code, macros and paths keep it) */
+html.ws-site :is(.num, .gain, .shead .k, .lchip .r, .ribbon .mk b, .ribbon .now span, .tip .it .pts, .minibar .pct, .tip .tg, .chip .n, .trow .sl, .axis, .shead .rng, .shead .crafts, .dlab, .price-in, .big, .gin i, .rank, tr.grp .n, .grp h3 .n, .m .lv, .mc .pr, .buy .q, .mbox i, .field input[type=number], .mbox input, .have input, .qtyrow input, .erow input) { font-family: var(--body) !important; font-variant-numeric: tabular-nums; }
+html.ws-site span.mv { background: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+html.ws-site .wf-answer:has(.hl-tag)::before { display: none; }
