@@ -233,3 +233,4 @@ a.hq-dtag { text-decoration: none !important; }
 .hq a.hq-dtag { color: var(--hdun) !important; }
 .hq .hq-zs button.on, .hq .hq-zs button { background: none !important; box-shadow: none !important; border-radius: 0; }
 .hq-por.sym { display: inline-grid; place-items: center; background: #1a1510; } .hq-por.sym img { width: 22px; height: 22px; }
+.hq-sb a.hq-ql { color: var(--hink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 70%, transparent); text-underline-offset: 3px; }
