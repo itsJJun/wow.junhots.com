@@ -17,6 +17,7 @@
 // Variable: TURNSTILE_SITEKEY (public, shown to the browser).
 
 import { CENSUS_PAGES, censusPage, refreshCensus } from './census.js';
+import { questPage } from './quest.js';
 import { refreshFah, fahPrices } from './fah.js';
 import { storeBundle, section, houses, parseHouse, kickPriceJob } from './bliz.js';
 import { kickOwnWeights } from './ownweights.js';
@@ -204,6 +205,7 @@ const worker = {
     try {
       if (p.startsWith('/assets/char/') && foreign(request, url)) return new Response('Not allowed.', { status: 403 });   // 3D character files
       if (CENSUS_PAGES.includes(p)) return await censusPage(request, env, ctx);
+      if (p.startsWith('/quest/') && /^\/quest\/\d/.test(p)) return await questPage(request, env);   // one page per quest (src/quest.js)
       // which census day the pages use now
       if (p === '/api/census' && request.method === 'GET') {
         const c = await env.WOW.get('census', 'json');
