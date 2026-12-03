@@ -428,3 +428,5 @@ html.ws-site:not([data-theme="light"]) :is(.wrap > section.card:not(.wf-sec), .w
 html.ws-site :is(.num, .gain, .shead .k, .lchip .r, .ribbon .mk b, .ribbon .now span, .tip .it .pts, .minibar .pct, .tip .tg, .chip .n, .trow .sl, .axis, .shead .rng, .shead .crafts, .dlab, .price-in, .big, .gin i, .rank, tr.grp .n, .grp h3 .n, .m .lv, .mc .pr, .buy .q, .mbox i, .field input[type=number], .mbox input, .have input, .qtyrow input, .erow input) { font-family: var(--body) !important; font-variant-numeric: tabular-nums; }
 html.ws-site span.mv { background: none !important; padding-left: 0 !important; padding-right: 0 !important; }
 html.ws-site .wf-answer:has(.hl-tag)::before { display: none; }
+.hl-tag.learn { color: #ccccff; } .hl-tag.learn::before { background-image: url(/assets/ui/hl-seal-up.png); }
+html.ws-site :has(> .hl-tag.hl-corner) { position: relative; }
