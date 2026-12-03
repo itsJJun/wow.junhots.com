@@ -2231,6 +2231,25 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var k3 = fz(s3.z); k3 = k3 >= 0 ? endStop(k3) : -1; if (k3 < 0 || k3 > b) k3 = startStop(b); if (k3 < (bh && pick && skipStop ? fromN : from)) k3 = b;   // (Goblin Sponsorship: not behind where you left off)
         add.push({ k: k3, s: { t: 'do', q: q, o: s3.o, lv: sa.lv, a: s3.a, z: s3.z, w: s3.w, ds: s3.ds, dk: s3.dk, dm: s3.dm, lg: 1 } }); }
       add.push({ k: b, s: { t: 'turnin', q: q, xp: Math.round(x[17] * xpf(lv - x[1])), lv: sb.lv, a: [x[9], x[18][0], x[18][1]], z: x[9], w: x[18][2], lg: 1 } });
+      // its next quest, given by the same NPC, once this one is ready: take it there when the route comes past its objective and hand-in later,
+      // before it goes grey (Jun 2 Dec: Venom to the Undercity after Summoning Shadra at Apothecary Lydon). Once in your
+      // log, it is placed like any log quest.
+      try { var nq = nextQ(q), y = nq && QA.q[nq], E0 = x[18][2], G0 = y && y[19] && y[19][2];
+        if (rd && y && G0 && !doneQ.has(nq) && !logQ.has(nq) && !inR[nq] && !(y[21] & 31) && (!y[3] || y[3] === R.fac[0]) && (y[2] || 0) <= lv + 1 && (y[1] || 0) > greyAt(lv) &&
+            G0[0] === E0[0] && Math.hypot(G0[1] - E0[1], G0[2] - E0[2]) < 40 && (!y[16] || y[20] != null)) {
+          // (its objective, then its hand-in: the first later stops near them, in that order)
+          var need = [y[16] && y[16][2], y[18] && y[18][2]], seenAt = [y[16] ? -1 : b, -1];
+          for (var kq = b; kq < ord.length; kq++) { var sq = R.steps[ord[kq]]; if (!sq || hidden(sq) || !sq.w || sq.t === 'section' || sq.t === 'note') continue; if ((y[1] || 0) <= greyAt(Math.floor(sq.lv || lv))) break;
+            for (var wi = 0; wi < 2; wi++) { var w = need[wi]; if (seenAt[wi] < 0 && w && (wi === 0 || seenAt[0] >= 0) && w[0] === sq.w[0] && Math.hypot(w[1] - sq.w[1], w[2] - sq.w[2]) < 300) seenAt[wi] = kq; }
+            if (seenAt[1] >= 0) break; }
+          if (need[1] && seenAt[0] >= 0 && seenAt[1] >= 0) {
+            if (!M.quests[nq]) M.quests[nq] = [y[0], y[1], y[2], y[4], y[8], '', '', 0, [], [y[10], y[11]]];
+            var lvE = R.steps[ord[seenAt[1]]].lv || lv;
+            add.push({ k: b, s: { t: 'accept', q: nq, lv: sb.lv, a: [y[5], y[19][0], y[19][1]], z: y[5], w: G0, lg: 1, side: 1 } });
+            if (y[16]) add.push({ k: endStop(seenAt[0]), s: { t: 'do', q: nq, lv: R.steps[ord[seenAt[0]]].lv || lv, a: [y[15] || y[5], y[16][0], y[16][1]], z: y[15] || y[5], w: y[16][2], ds: y[20], lg: 1, side: 1 } });
+            add.push({ k: endStop(seenAt[1]), s: { t: 'turnin', q: nq, xp: Math.round((y[17] || 0) * xpf(Math.floor(lvE) - y[1])), lv: lvE, a: [y[9], y[18][0], y[18][1]], z: y[9], w: y[18][2], lg: 1, side: 1 } });
+          }
+        } } catch (e) {}
       LOGST[q] = { st: 'on' };
     });
     // a quest in your log with objectives your game files say are still to do: where a stop you go to anyway (ahead, or on
@@ -2300,11 +2319,27 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (s.w[0] !== hw.map) continue;
       var d = Math.hypot(s.w[1] - hw.x, s.w[2] - hw.y); if (!best || d < best.d) best = { k: k, d: d, s: s };
     }
+    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (y) { kn.add(y); }); tpKn(kn);
+    // a trip of the route that passes a flight master, boat or zeppelin stop near it (Jun 2 Dec, Undercity: Delivery to
+    // Andron Gant was never handed in though the route took the zeppelin through Undercity): the side trip starts there,
+    // after the stop before that trip, when that is shorter than from the nearest stop
+    try { var pv = null, lvP = null, nT = 0, bestP = null;
+      for (var kp = k0; kp < ord.length && nT < 24; kp++) {
+        var sp0 = R.steps[ord[kp]]; if (!sp0 || hidden(sp0) || !sp0.w || sp0.in) continue;
+        if (lvP == null) lvP = sp0.lv || 1; if ((sp0.lv || 1) > lvP + 2) break;
+        if (pv && (pv.s.w[0] !== sp0.w[0] || Math.hypot(pv.s.w[1] - sp0.w[1], pv.s.w[2] - sp0.w[2]) > 1000)) {
+          nT++; var rp = T.route({ map: pv.s.w[0], x: pv.s.w[1], y: pv.s.w[2] }, { map: sp0.w[0], x: sp0.w[1], y: sp0.w[2] }, { known: kn, fac: R.fac[0], lvl: Math.floor(pv.s.lv || 1), cls: R.cls });
+          (rp && rp.all || []).forEach(function (l, li) { var pl = T.places[l.to]; if (!pl || li === rp.all.length - 1 || pl.map !== hw.map) return;
+            var dp = Math.hypot(pl.x - hw.x, pl.y - hw.y); if (dp < 500 && (!bestP || dp < bestP.d)) bestP = { k: pv.k, d: dp, s: pv.s, A: { map: pl.map, x: pl.x, y: pl.y } }; });
+        }
+        pv = { k: kp, s: sp0 };
+      }
+      if (bestP && (!best || bestP.d < best.d)) best = bestP;
+    } catch (e) {}
     if (!best) return null;
     var lv = Math.floor(best.s.lv || 1); if ((x[1] || 0) <= greyAt(lv)) return { ok: false, xp: 0, secs: null, lv: best.s.lv };
     if (!ready && x[20] == null) return { ok: false, xp: Math.round(x[17] * xpf(lv - x[1])), secs: null, lv: best.s.lv, nd: x[0] };
-    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (y) { kn.add(y); }); tpKn(kn);
-    var o = { known: kn, fac: R.fac[0], lvl: lv, cls: R.cls }, A = { map: best.s.w[0], x: best.s.w[1], y: best.s.w[2] };
+    var o = { known: kn, fac: R.fac[0], lvl: lv, cls: R.cls }, A = best.A || { map: best.s.w[0], x: best.s.w[1], y: best.s.w[2] };
     var rt = function (a, b) { return T.route(a, b, o).secs; }, t = 0, cur = A;
     try {
       if (!ready) { t += rt(A, O) + x[20]; cur = O; }
@@ -3619,6 +3654,18 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (nb || cz && x[9] === cz) out.push({ q: q, x: x, at: null, nb: nb });
       else if (prev && near(x[18][2], spots(prev))) out.push({ q: q, x: x, at: prev });
     });
+    // on the trip to the next stop: a flight master, boat or zeppelin stop it passes, with the hand-in a short walk away
+    // and worth the walk (Jun 2 Dec: Delivery to Andron Gant, ready, while the route flew out of Undercity)
+    try { var nx = stops[st.gi + 1], r0 = nx && nx.rows.find(function (r) { return r.k === 'step'; }), tv = r0 && rows.find(function (r) { return r.k === 'travel' && r.i === r0.i; }), lg = tv && tv.tr && tv.tr.legs || [];
+      var L = Math.floor(snap && snap.level || st.lv || 1), pc = lvPace(L), got = {}; out.forEach(function (o) { got[o.q] = 1; });
+      lg.slice(0, -1).forEach(function (l) { var pl = T.places[l.to]; if (!pl) return;
+        var nm = pl.taxi && T.taxi[pl.taxi] ? String(T.taxi[pl.taxi].name).split(',')[0] : pl.name || '';
+        logQ.forEach(function (v, q) { var x = QA.q[q];
+          if (got[q] || !v.ready || !x || !x[18] || !x[18][2] || doneQ.has(q) || TT[q] || here[q] || (x[3] && x[3] !== R.fac[0])) return;
+          var w = x[18][2]; if (w[0] !== pl.map) return; var d = Math.hypot(w[1] - pl.x, w[2] - pl.y); if (d > 400) return;
+          var secs = 10 + 2 * d * 1.4 / 7, xp = (x[17] || 0) * xpf(L - (x[1] > 0 ? x[1] : L)); if (xp / secs < pc) return;
+          got[q] = 1; out.push({ q: q, x: x, at: null, nb: false, via: nm || 'the way' }); }); });
+    } catch (e) {}
     return out;
   }
   // monsters here can drop the item that starts a drop quest of your route you don't have (Jun 30 Nov: "this area
@@ -3648,7 +3695,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function rhLines(st, before) {
     return readyHere(st).filter(function (o) { return !!o.at === before; }).map(function (o) {
       return '<label class="rh"><input type="checkbox" data-rh="' + o.q + '" aria-label="turned in">' + wi('q_turnin') +
-        (o.at ? 'At ' + esc(o.at.title) + ', turn in ' : 'Also turn in here: ') + '<b>' + esc(o.x[0]) + '</b>' +
+        (o.at ? 'At ' + esc(o.at.title) + ', turn in ' : o.via ? 'On the way, at ' + esc(o.via) + ', turn in ' : 'Also turn in here: ') + '<b>' + esc(o.x[0]) + '</b>' +
         (o.x[8] ? ' <span class="muted">(' + esc(o.x[8]) + ')</span>' : '') + '<span class="tag rd">ready</span></label>';
     }).join('');
   }
