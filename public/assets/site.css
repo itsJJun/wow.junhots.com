@@ -406,3 +406,15 @@ html.ws-site .wrap > section.card:not(.wf-sec), html.ws-site .wrap > div.bar { b
 html.ws-site section.panel.wf-sec { background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 14px 0 12px; }
 html.ws-site .pempty { border: 0; padding: 4px 0; }
 html.ws-site .ws-brand .t { position: static; width: auto; height: auto; margin: 0; border: 0; border-radius: 0; background: none; cursor: inherit; }
+
+/* ---- Hearthlight (3 Dec): warm colours from the game, the game's divider between sections, marks without pill boxes, game tooltip edge on hover cards ---- */
+html.ws-site:not([data-theme="light"]) { --bg: #110e0b; --panel: #19140f; --raised: #211a13; --panel2: #211a13; --sunken: #0b0907; --hover: #2a2118; --line: #3a3027; --line2: #504232; --ink: #ece2cc; --muted: #ab9e86; --tipbg: #0d0b09; }
+html.ws-site:not([data-theme="light"]) :is(section.card.wf-sec:not(#nextCard), section.panel.wf-sec) { border-top: 0; padding-top: 22px;
+  background: url(/assets/ui/hl-rule-l.png) left top / 9px 9px no-repeat, url(/assets/ui/hl-rule-r.png) right top / 9px 9px no-repeat, url(/assets/ui/hl-rule-m.png) left 9px top / calc(100% - 18px) 9px no-repeat; }
+html.ws-site:not([data-theme="light"]) :is(.wrap > section.card:not(.wf-sec), .wrap > div.bar) { border-bottom: 0; padding-bottom: 22px;
+  background: url(/assets/ui/hl-rule-l.png) left bottom / 9px 9px no-repeat, url(/assets/ui/hl-rule-r.png) right bottom / 9px 9px no-repeat, url(/assets/ui/hl-rule-m.png) left 9px bottom / calc(100% - 18px) 9px no-repeat; }
+html.ws-site :is(span.tg, span.pill, span.mkt, span.chip, span.wf-stale, span.tag, span.lvl, span.kn-chip, span.schip, span.wn) { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+html.ws-site .ws-npc { border: 7px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 7px stretch; border-radius: 0; background-clip: padding-box; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+html.ws-site .ws-npc.ws-it { background-color: #0c0b0b; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+html.ws-site .ws-it-src { border-top-color: #3a3027; }
+html.ws-site:not([data-theme="light"]) :is(.wrap > section.card:not(.wf-sec), .wrap > div.bar):has(+ :is(section.wf-sec, section.card), + .wf-jump + section.wf-sec, + div.grid) { background: none; padding-bottom: 12px; }
