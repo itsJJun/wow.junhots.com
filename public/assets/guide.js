@@ -112,7 +112,8 @@
     // a route line the way the addon's own data has it (scripts/guide_addon.py): {t, q, zone, x, y, map, wx, wy, extra, level, xp}
     var rec = function (s, extra) {
       var a = s.a || [s.z], w = s.w || [], ex = {};
-      ['o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'lvls', 'cost', 'rd'].forEach(function (k) { if (s[k] != null) ex[k] = s[k]; });
+      ['o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'lvls', 'cost', 'rd', 'ds', 'sk', 'sq', 'bg', 'by', 'ah', 'el', 'nl'].forEach(function (k) { if (s[k] != null) ex[k] = s[k]; });
+      if (s.sp && s.sp.length) ex.sp = s.sp.map(function (x) { return x[0]; });   // (a trainer line's spells: the game names them)
       if (s.name) ex.tx = s.name; else if (s.tx) ex.tx = s.tx;
       if (s.ad && !s.dq) ex.ad = s.ad;
       if (s.in) ex.i = 1;
