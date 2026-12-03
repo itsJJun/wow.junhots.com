@@ -430,3 +430,23 @@ html.ws-site span.mv { background: none !important; padding-left: 0 !important; 
 html.ws-site .wf-answer:has(.hl-tag)::before { display: none; }
 .hl-tag.learn { color: #ccccff; } .hl-tag.learn::before { background-image: url(/assets/ui/hl-seal-up.png); }
 html.ws-site :has(> .hl-tag.hl-corner) { position: relative; }
+/* ---- Hearthlight: one lit thing per view. Chosen options are bronze, not gold; links, ages and copy buttons are ink; the side panel's file button is bronze so the page's own mark or action is the only gold ---- */
+html.ws-site { --hl-bronze: #b8894d; }
+html.ws-site[data-theme="light"] { --hl-bronze: #8e6427; }
+html.ws-site :is(button.on, .chip[aria-pressed="true"], .seg button.on, .lmode button.on, .tab.on) { background: color-mix(in srgb, var(--hl-bronze) 18%, var(--raised)) !important; color: var(--ink) !important; border-color: var(--hl-bronze) !important; box-shadow: none !important; }
+html.ws-site :is(.wrap, .ws-main) a:not([class]) { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hl-bronze) 70%, transparent); text-underline-offset: 3px; }
+html.ws-site :is(.wrap, .ws-main) a:not([class]):hover { color: var(--accent); }
+html.ws-site :is(span.wf-stale, .ws-eb, details.how summary, label.load, .ws-utabs label span) { color: var(--muted) !important; }
+html.ws-site .cp { border: 0 !important; padding: 2px 0 !important; color: var(--muted) !important; text-decoration: underline dotted; text-underline-offset: 3px; }
+html.ws-site .cp:hover { color: var(--accent) !important; background: none !important; }
+html.ws-site .tile.main { border-color: var(--line2); }
+html.ws-site .ws-pbtn { background: color-mix(in srgb, var(--hl-bronze) 16%, var(--raised)) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--hl-bronze) !important; }
+html.ws-site :is(.pchip[aria-pressed="true"], .gp-sex button[aria-pressed="true"]) { border-color: var(--hl-bronze) !important; box-shadow: inset 0 0 0 1px var(--hl-bronze) !important; background: color-mix(in srgb, var(--hl-bronze) 14%, var(--panel)) !important; color: var(--ink) !important; }
+html.ws-site :is(.linkish, .sorth[data-dir], .gp-who .lvl, .tg.leg) { color: var(--ink) !important; }
+html.ws-site .tg.leg { background: none !important; }
+html.ws-site .meter .tr i { background: color-mix(in srgb, var(--hl-bronze) 85%, var(--ink)); }
+/* loading your files is the same action as the side panel's button: bronze, so the page's own mark stays the one gold thing */
+html.ws-site label.btn.primary[for] { background: color-mix(in srgb, var(--hl-bronze) 16%, var(--raised)) !important; color: var(--ink) !important; border-color: var(--hl-bronze) !important; }
+html.ws-site .wf-start li:first-child::before { background: color-mix(in srgb, var(--hl-bronze) 22%, var(--raised)); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hl-bronze); }
+/* game buttons are cut stone, not pills: rounded-pill controls get the game's small radius */
+html.ws-site :is(.wrap, .ws-main) :is(button, .btn, .chip, .pchip, .seg, .lmode):not([class*="ws-"]):not(.star):not(.wf-toggle) { border-radius: 4px; }
