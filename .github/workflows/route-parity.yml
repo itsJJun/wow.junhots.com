@@ -1,0 +1,25 @@
+# Level route page <-> Junhots Guide addon (Jun, 3 Dec: "so all the updates we been doing, did you not apply to add
+# on?"): a route-page rule can't change without the addon. Fails when a route-page function or route-line key is new
+# and not listed in scripts/data/route-parity.json, or when a rule the addon has (or will have) changed since it was
+# last ported. Port it (or tell the guide thread), then: python3 scripts/check_route_parity.py --accept
+name: Route page / addon parity
+on:
+  pull_request:
+    paths:
+      - 'public/level-route/index.html'
+      - 'public/level-route/data/routes/**'
+      - 'public/assets/guide.js'
+      - 'scripts/check_route_parity.py'
+      - 'scripts/data/route-parity.json'
+      - '.github/workflows/route-parity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every route-page rule has its addon counterpart
+        run: python3 scripts/check_route_parity.py
