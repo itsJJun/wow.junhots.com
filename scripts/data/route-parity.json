@@ -536,6 +536,11 @@
    "status": "paste",
    "why": "reaches the addon in the pasted plan"
   },
+  "page:logRoom": {
+   "fp": "35438c6d706a",
+   "status": "todo",
+   "why": "new: say what the addon does for it"
+  },
   "page:logSide": {
    "addon": "Live.lua: side trip from the nearest stop ahead (same map, next 2 levels) when XP/s beats the route pace. Not yet: its chain and quests along the trip, flight/boat pass-through starts",
    "fp": "dc4022aab042",
@@ -777,7 +782,7 @@
   },
   "page:readyHere": {
    "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays)",
-   "fp": "869df1d99fc3",
+   "fp": "5df4543409f4",
    "status": "live",
    "test": "off_route_test, pull_far_test"
   },
@@ -791,7 +796,7 @@
   },
   "page:rhLines": {
    "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"",
-   "fp": "0dcaf4c5863d",
+   "fp": "dc1d2850fd8e",
    "status": "live",
    "test": "off_route_test"
   },
@@ -927,7 +932,7 @@
   },
   "page:stopDone": {
    "addon": "Core.lua StopDone",
-   "fp": "f4a041a404d4",
+   "fp": "0a48d5113235",
    "status": "live"
   },
   "page:stopHtml": {
@@ -1059,6 +1064,10 @@
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
   },
+  "acc": {
+   "status": "todo",
+   "why": "teleport line (note): NPC id or o+object id to talk to/use at w (access_steps.py); guide thread adds it as a step"
+  },
   "ad": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
@@ -1086,6 +1095,10 @@
   "cost": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
+  },
+  "dadd": {
+   "status": "page",
+   "why": "marks a dungeon line put back by planner/dunadd.js, no player-facing use"
   },
   "dk": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
@@ -1127,6 +1140,10 @@
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
   },
+  "mf": {
+   "status": "page",
+   "why": "marks a quest the planner filler added (planner/missfill.js), no player-facing use"
+  },
   "moved": {
    "status": "page",
    "why": "marks a line the planner moved (page note)"
@@ -1151,6 +1168,10 @@
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
   },
+  "od": {
+   "status": "page",
+   "why": "objective name on an outside-the-dungeon line (planner/outdun.py); the line itself is a normal do line"
+  },
   "q": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
@@ -1158,6 +1179,10 @@
   "rd": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
+  },
+  "secs": {
+   "status": "todo",
+   "why": "on an acc line: seconds the teleport takes"
   },
   "sk": {
    "addon": "UI.lua LineNotes \"Same kills\" (exported by scripts/guide_addon.py and guide.js planOf)",
@@ -1182,6 +1207,10 @@
   "tx": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
+  },
+  "up": {
+   "status": "todo",
+   "why": "on an acc line: 1 going up, 0 the way back down"
   },
   "w": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
