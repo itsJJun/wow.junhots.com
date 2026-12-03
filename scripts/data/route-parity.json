@@ -63,7 +63,7 @@
   },
   "guide.js:planOf": {
    "addon": "the plan the addon reads (Core.lua DecodePlan / GroupPlan)",
-   "fp": "b982baacda48",
+   "fp": "3cc3275343f3",
    "status": "live"
   },
   "guide.js:planText": {
@@ -187,9 +187,10 @@
    "why": "drawing the page"
   },
   "page:bgLines": {
+   "addon": "UI.lua ns.LineNotes \"Also here: kill X for Y\" (same zone only)",
    "fp": "139904f5f466",
-   "status": "todo",
-   "why": "\"Also here: kill X for Y\" (line key bg)"
+   "status": "live",
+   "test": "notes_test"
   },
   "page:bossGear": {
    "status": "page",
@@ -494,9 +495,10 @@
    "status": "live"
   },
   "page:line": {
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
    "fp": "d97648304865",
-   "status": "todo",
-   "why": "line tags: ready, not finished \u00b7 left, also get, only if it drops are in the addon; about N kills, buy, from level, elite, class quest, can skip are not"
+   "status": "live",
+   "test": "notes_test, window_test"
   },
   "page:list": {
    "status": "page",
@@ -852,18 +854,20 @@
    "why": "drawing the page"
   },
   "page:skLines": {
+   "addon": "UI.lua ns.LineNotes \"Same kills: Quest (Monster)\"",
    "fp": "b9133884f76c",
-   "status": "todo",
-   "why": "shared kills: quests in your log the same kills fill (line key sk)"
+   "status": "live",
+   "test": "notes_test"
   },
   "page:specLabel": {
    "status": "page",
    "why": "drawing the page"
   },
   "page:sqLines": {
+   "addon": "UI.lua ns.LineNotes \"If X drops, it starts Y: take it / skip it, slow\"",
    "fp": "83bf0734c654",
-   "status": "todo",
-   "why": "\"If X drops, it starts Y: take it / skip it\" (line key sq)"
+   "status": "live",
+   "test": "notes_test"
   },
   "page:stFind": {
    "status": "page",
@@ -1064,20 +1068,20 @@
    "why": "marks a line the planner added (page note)"
   },
   "ah": {
-   "status": "todo",
-   "why": "\"buy at the AH: X\""
+   "addon": "UI.lua LineNotes \"Buy at the Auction House\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
   },
   "bg": {
-   "status": "todo",
-   "why": "\"Also here: kill X for Y\" (bgLines)"
+   "addon": "UI.lua LineNotes \"Also here\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
   },
   "bq": {
    "status": "page",
    "why": "page note on a dungeon quest group"
   },
   "by": {
-   "status": "todo",
-   "why": "\"buy X\" (vendor)"
+   "addon": "UI.lua LineNotes \"Buy:\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
   },
   "cost": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
@@ -1100,16 +1104,16 @@
    "why": "drop chance math for levels"
   },
   "ds": {
-   "status": "todo",
-   "why": "seconds an objective takes: the addon pace counts 60 s for every objective"
+   "addon": "Core.lua Pace (the route seconds of an objective) (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
   },
   "dun": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
   },
   "el": {
-   "status": "todo",
-   "why": "\"elite\" tag"
+   "addon": "UI.lua line tooltip \"Elite monsters\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
   },
   "in": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
@@ -1136,8 +1140,8 @@
    "status": "live"
   },
   "nl": {
-   "status": "todo",
-   "why": "\"from level N\" tag"
+   "addon": "UI.lua line tooltip \"From level N\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
   },
   "npc": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
@@ -1156,16 +1160,16 @@
    "status": "live"
   },
   "sk": {
-   "status": "todo",
-   "why": "shared kills (skLines)"
+   "addon": "UI.lua LineNotes \"Same kills\" (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
   },
   "sp": {
-   "status": "todo",
-   "why": "the spells a trainer line trains (the addon says \"Train your spells\")"
+   "addon": "UI.lua trainer line tooltip (spell ids, the game names them) (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
   },
   "sq": {
-   "status": "todo",
-   "why": "drop-start quests (sqLines)"
+   "addon": "UI.lua LineNotes drop starts (exported by scripts/guide_addon.py and guide.js planOf)",
+   "status": "live"
   },
   "t": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
