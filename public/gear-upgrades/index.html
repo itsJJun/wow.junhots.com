@@ -1267,13 +1267,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <label class="btn" for="file" title="Auctionator.lua: prices from your own auction house scan, for your realm and faction">Load AH prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple><span class="msg" id="msg"></span>
     <span class="msg" id="gearmsg"></span>
     <button class="btn tiny" id="gearreset" type="button" hidden>Clear loaded gear</button>
-    <details><summary>How to refresh your gear (one-time setup, then 2 steps)</summary>
-      <ol>
-        <li>Once: <a data-wf-addon href="#">download the Gear Snapshot addon</a>, unzip it into <code>World of Warcraft\_forever_\Interface\AddOns\</code> (you get a <b>GearSnapshot</b> folder there) and tick it in the AddOns list at character select.</li>
-        <li>In game, type <code>/reload</code> (or just log out). The game then writes your gear, class, race, spec, level, professions and gold to a file. Open each profession window once before that, so your skill and known recipes are saved too. The spec is the one you picked in Forever Leveling BiS, if you use it.</li>
-        <li>Click <b>Load my gear</b> (or drop the file here). The file's path is copied for you, so in the Open window press <kbd>Alt</kbd>+<kbd>N</kbd> to jump to the File name box, then <kbd>Ctrl</kbd>+<kbd>V</kbd> and <kbd>Enter</kbd>. It is <code>World of Warcraft\_forever_\WTF\Account\&lt;account&gt;\&lt;realm&gt;\&lt;character&gt;\SavedVariables\GearSnapshot.lua</code>. Class, spec, level and skills fill in too.</li>
-        <li>Suffix prices (“of Shadow Wrath”, “of the Owl”…): run Auctionator's <b>full scan</b>, then <code>/reload</code> and load your AH prices again. Greens with no suffix price are listed but never put in your plan.</li>
-      </ol></details>
+    <a class="hint" href="/setup/" title="Gear Snapshot addon, then /reload in game, then Load my gear. Suffix prices: Auctionator full scan.">How to get your file</a>
   </div>
   <p class="hint" id="setHint"></p>
 </section>
@@ -1295,7 +1289,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <h2 id="msH">Should you level Tailoring for gear?</h2>
   <p class="wf-answer" id="msNote"></p>
   <div id="msMore"><button type="button" class="wf-more" id="msToggle" aria-expanded="false"></button>
-  <div class="tblwrap" id="msWrap" hidden><p class="wf-sub" style="margin:0 0 6px">Each row is one Tailoring skill to aim for. Under each new craft it says if it is an upgrade for you now, from a later character level, or not at all (and what beats it). Click a row to see that plan.</p><table id="ms"></table></div></div>
+  <div class="tblwrap" id="msWrap" hidden><p class="wf-sub" style="margin:0 0 6px">One row per skill goal. Click a row to see its plan.</p><table id="ms"></table></div></div>
 </section>
 
 <section aria-labelledby="slotH" style="display:grid;gap:12px" data-wf-fold="closed">
@@ -1308,11 +1302,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div id="fav"></div>
 </section>
 
-<section class="card" aria-labelledby="howH" data-wf-fold="closed">
-  <h2 id="howH">How it works</h2>
-  <p class="src" id="srcInfo"></p>
-  <ul class="notes" id="notes"></ul>
-</section>
+<div class="wf-credits"><p class="src" id="srcInfo"></p><ul class="notes" id="notes" hidden></ul></div>
 <footer id="foot"></footer>
 </main>
 
@@ -2427,7 +2417,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const nowList = pickTop(list.filter(r => obtainLv(r.o.c) <= L), 8);
     const laterList = pickTop(list.filter(r => obtainLv(r.o.c) > L), 6);
     const best = {}; rows.forEach(r => { if (!best[r.slot] || r.g > best[r.slot]) best[r.slot] = r.g; });
-    $("topSub").innerHTML = 'Biggest first. The green number is how much your gear score goes up. Click a card to see where to get it. <span class="tg plan">plan</span> is in your plan below, <span class="tg">best</span> is the biggest upgrade for that slot.';
+    $("topSub").innerHTML = 'Biggest first · green = score gain · <span class="tg plan" title="In your plan below">plan</span> <span class="tg" title="Biggest upgrade for that slot">best</span>';
     const SRC = { quest: "Quest", drop: "Dungeon", buy: "Auction house", craft: "Craft", have: "In your bags" };
     const rowHtml = r => {
       const o = r.o, c = o.c, pick = P2.best.picks[r.slot];
@@ -2712,7 +2702,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     $("notes").innerHTML = [
       (M.weights ? '<b>Scores</b> are item stats times stat weights from our own leveling sims (MythicSim Forever engine, ' + esc(M.weights.date) + '): how much each stat speeds up leveling for your class, spec and level. Damage specs: kills per hour, counting rest and deaths. Tanks and healers: dungeon pulls per hour. Items: ' + (M.items ? 'from the game\'s files' : 'Forever Leveling BiS ' + esc(M.addon)) + ' (' + M.n.toLocaleString() + ' items).' : '<b>Scores</b> come from the Forever Leveling BiS addon (' + esc(M.addon) + ', ' + M.n.toLocaleString() + ' items, data from ' + esc(M.gen) + '): item stats times its stat weights for your class, spec and level bracket, plus weapon DPS and speed.') + ' For a level ' + L + ' ' + esc(specLabel(P.spec) + ' ' + P.className) + ' the biggest weights are ' + top + (dpsW ? ', ' + dpsW : '') + '. ' + (RACIAL[P.race] ? esc(P.raceName) + ' racial stat bonuses are counted. ' : ''),
       '<b>What you can wear</b> follows the game\'s rules: your class\'s armor (mail and plate from level 40 for the classes that get them), weapon types you can train (from level 10), Dual Wield levels, shields and relics. The weapon slot tries every weapon setup your spec uses (' + buildPool().setups.map(k => SETUP_NAME[k]).join(", ") + ') and keeps the best.',
-      '<b>Your worn gear</b> comes from your Gear Snapshot file once you load it (see “How to refresh your gear” above). Without one, every slot counts as empty. Between loads you can tap “I got this” as you upgrade.',
+      '<b>Your worn gear</b> comes from your Gear Snapshot file once you load it. Without one, every slot counts as empty. Between loads you can tap “I got this” as you upgrade.',
       '<b>Quest and dungeon gear:</b> quests for your faction, class and race (counted from 3 levels below the quest\'s level, like the addon), dungeon boss drops (Hall of Thanes and the Stockade are Alliance only, Ragefire Chasm Horde only), and world-drop greens that were on the auction house in the scan. Random-suffix greens are scored with the suffixes that suit your spec best; the AH price is for any suffix, so the right one may cost more.',
       '<b>Crafts:</b> Tailoring and Enchanting crafts are costed with the same optimizer as the Tailoring & Enchanting leveling page (pattern, materials, and leveling to the skill). Soulbound crafts from other professions show up once your Gear Snapshot file lists that profession, without a material cost. Skill needed is the skill you learn the pattern at.',
       '<b>Picking an option:</b> each spending style is a price you\'d pay per upgrade point (Thrifty 10s, Balanced 40s, Craft upgrades 1g). Per slot the page takes the option where points × that price minus its cost is biggest' + (tailor() ? ', for every Tailoring goal, then picks the goal that comes out best' : '') + '. Best in slot takes the largest upgrade whatever it costs. Free quest and dungeon gear comes first; a paid item has to beat it by enough to be worth the price.',

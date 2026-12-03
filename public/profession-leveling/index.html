@@ -1117,7 +1117,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
         <option value="this">The profession I'm viewing</option>
         <option value="both">My 2 professions, for the most points</option>
       </select></label>
-    <span class="hint" id="budgetHint" style="max-width:440px">The gold you have (or want to spend). Loading GearSnapshot.lua fills it in. The plan buys one step's materials at a time and sells that step's crafts to a vendor before the next, so it never needs more gold at once than this. Leave empty for no limit.</span>
+    <span class="hint" id="budgetHint" style="max-width:440px" title="The plan buys one step's materials at a time and sells that step's crafts before the next, so it never needs more gold at once than this.">Empty = no limit.</span>
   </div>
   <div class="settings">
     <label class="field"><span>My skill now</span><input id="skill" type="number" min="1" max="300"></label>
@@ -1166,7 +1166,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 <section class="card" aria-labelledby="routeH">
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="routeH">Your route</h2>
-    <span class="hint">Each block is one recipe, with what that step costs (<span class="ca up">▲</span> getting pricier, <span class="ca dn">▼</span> getting cheaper). Click a block to jump to its step. Gold lines mark where you must visit a trainer.</span>
+    <span class="hint"><span class="ca up">▲</span> pricier <span class="ca dn">▼</span> cheaper · gold line = trainer</span>
   </div>
   <div class="ribbon" id="ribbon"></div>
   <div class="axis" id="axis"></div>
@@ -1175,14 +1175,14 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 <section aria-labelledby="stepsH" style="display:grid;gap:12px">
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="stepsH">Step by step</h2>
-    <span class="hint">“Buy for” adds a safety margin so you run out of materials only about 1 time in 10.</span>
+    <span class="hint" title="A safety margin: you run out of materials only about 1 time in 10.">“Buy for” has a margin</span>
   </div>
   <div class="steps" id="steps"></div>
 </section>
 
 <section class="card" aria-labelledby="calcH">
   <h2 id="calcH">Skill-up chance calculator</h2>
-  <p class="muted small">Pick any recipe and your skill to see the color it shows in game, your chance of a point, and the exact skill where it changes from guaranteed to high, low and no chance.</p>
+  <p class="muted small">Pick a recipe and your skill: its color and your chance of a point.</p>
   <div class="calc">
     <div style="display:grid;gap:10px">
       <input type="search" id="cq" placeholder="Search a recipe, e.g. silk, wand, bracer" aria-label="Search recipes" autocomplete="off">
@@ -1198,18 +1198,6 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
   <div id="syn"></div>
 </section>
 
-<section class="card" aria-labelledby="howH">
-  <h2 id="howH">How this is worked out</h2>
-  <ul class="notes">
-    <li><b>Skill-up chance.</b> Orange recipes always give a point. From the yellow skill to the gray skill the chance falls in a straight line: <code>chance = (gray − your skill) ÷ (gray − yellow)</code>. So yellow starts at 100%, green is under about half, and gray is 0%.</li>
-    <li><b>Expected crafts</b> for one point is 1 ÷ chance. A craft at 25% needs 4 tries on average. The planner adds the time cost you pick so it doesn't send you into hundreds of low-chance crafts to save a few copper.</li>
-    <li><b>Prices.</b> Each material uses the cheapest of: the auction house (the Auctionator scan built into this page, or your own once you load it), a vendor, or making it yourself (cloth into bolts). Prices marked <span class="srcb est">est</span> weren't in the scan, so they come from wowtbc.gg's Forever price list.</li>
-    <li><b>Bolts are free skill.</b> When later steps need bolts, making them yourself while the bolt recipe still gives points is counted as free, because you were going to make those bolts anyway.</li>
-    <li><b>Money back.</b> Every crafted item counts the best of: keeping it for a later step, selling it to a vendor, or disenchanting it (only if you have Enchanting). Disenchant value is the real chance of each dust, essence and shard on Forever times what it sells for (lowest auction after the 5% cut), or its full price when your Enchanting route needs it. To sell the mats it has to beat the vendor by 25%. Chances come from the classic tables, checked against about 330,000 Forever disenchants recorded on Wowhead (weapons of item level 21 to 30 give Greater Magic Essence on Forever). Items the game marks as not disenchantable, like enchanter wands, are skipped. The Arcane Salvager camp bonus isn't counted.
-    <li><b>Patterns and rods</b> are only bought if they save more than they cost. Vendor patterns are listed with their sellers: point at a name (tap on a phone) to see where they stand. Press “Can't get this” and the route is rebuilt without it.</li>
-    <li><b>Not counted:</b> trainer fees for recipes and ranks, and cheap items to put enchants on. Enchanting needs a matching item in your bags (bracers, boots, gloves, chest, cloak, shield). Any cheap vendor item works, and you can enchant the same one again and again.</li>
-  </ul>
-</section>
 
 <footer>Recipe skill levels and reagents: wowtbc.gg WoW Forever profession database (Tailoring and Enchanting 12 Nov, the others 20 Nov 2026). Mining, Herbalism, Skinning and Fishing: WoW Forever guides (wow-professions.com, warcraft.wiki.gg, wowforeverguides.com). Vendor sell prices: Wowhead's WoW Forever tooltips. Auction and vendor buy prices: an Auctionator scan (built in, or your own file).</footer>
 </main>
@@ -2584,8 +2572,8 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
         ids.sort((x, y) => a[y] - a[x]).map(id => { const u = price(id); return '<li>' + icon(itemIcon(id), "sm") + '<span>' + fmtN(a[id]) + '× ' + esc(itemName(id)) + '</span>' +
           (u && u.src === "vendor" ? '<span class="srcb vendor" title="Sold by a supplies vendor: cheaper than the auction house">' + GI('vendor') + 'Vendor</span>' : '') + '</li>'; }).join('') + '</ul></div>');
     });
-    $("shopRanges").innerHTML = blocks.length > 1 ? '<h3 class="rgt">By skill range</h3><p class="hint" style="margin:0 0 6px">Buy one block at a time (totals are materials only; patterns and rods are in the table above). <span class="srcb vendor">' + GI('vendor') + 'Vendor</span> items (thread, dye, Mote of Magic, vials) come from the supplies vendor next to the trainer: don\'t buy them on the auction house.</p><div class="rgs">' + blocks.join('') + '</div>' : '';
-    $("mktNote").innerHTML = 'Timing: <span class="mkt low">Buy now</span> <span class="mkt wait">Wait</span> <span class="mkt">No signal</span> (buy only what the next steps need). From how many players are at the levels where each material drops, a rule of thumb; hover or tap a tag for the numbers. ' + MKT.note;
+    $("shopRanges").innerHTML = blocks.length > 1 ? '<h3 class="rgt">By skill range</h3><p class="hint" style="margin:0 0 6px">Buy one block at a time. <span class="srcb vendor" title="Thread, dye, Mote of Magic, vials: the supplies vendor next to the trainer, not the auction house">' + GI('vendor') + 'Vendor</span> = supplies vendor by the trainer.</p><div class="rgs">' + blocks.join('') + '</div>' : '';
+    $("mktNote").innerHTML = 'Timing: <span class="mkt low">Buy now</span> <span class="mkt wait">Wait</span> <span class="mkt">No signal</span> · hover a tag for why.';
     $("shop").querySelectorAll(".have-in").forEach(inp => inp.onchange = () => { const v = Math.max(0, Math.floor(+inp.value || 0)); if (v) S.have[inp.dataset.id] = v; else delete S.have[inp.dataset.id]; save(); render(); });
     $("useHave").checked = !!S.useHave;
     const nHave = Object.keys(S.have).filter(k => S.have[k] > 0).length;
@@ -2687,10 +2675,10 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     ids.sort((a, b) => (used[b] || 0) * ((price(b) || { c: 0 }).c) - (used[a] || 0) * ((price(a) || { c: 0 }).c));
     let saved = 0;
     ids.forEach(id => { const u = price(id); if (u) saved += Math.min(made[id] || 0, used[id] || 0) * u.c; });
-    let h = '<p class="muted small">Your Tailoring route crafts about <b style="color:var(--ink)">' + fmtN(greens) + '</b> green or blue items. Disenchanting them instead of vendoring gives the dust and essences below. Where they match what your Enchanting route uses, you skip buying them: that is worth about ' + coin(saved) + ' at today\'s prices.</p>';
+    let h = '<p class="muted small">Disenchant your <b style="color:var(--ink)">' + fmtN(greens) + '</b> Tailoring greens and blues: saves about ' + coin(saved) + ' on Enchanting.</p>';
     h += '<div class="tblwrap"><table><thead><tr><th>Material</th><th class="r">From disenchanting</th><th class="r">Enchanting route needs</th><th class="r">AH price</th></tr></thead><tbody>';
     ids.filter(id => (made[id] || 0) >= 0.5 || (used[id] || 0) >= 0.5).forEach(id => { const u = price(id); const mm = made[id] || 0, uu = used[id] || 0; h += '<tr><td><span style="display:inline-flex;gap:8px;align-items:center">' + icon(itemIcon(id), "sm") + esc(itemName(id)) + '</span></td><td class="r num">' + (mm ? fmtN(mm) : "—") + '</td><td class="r num" style="color:' + (uu && mm >= uu ? "var(--good)" : "inherit") + '">' + (uu ? fmtN(uu) : "—") + '</td><td class="r">' + coin(u ? u.c : null) + '</td></tr>'; });
-    h += '</tbody></table></div><ul class="notes"><li><b>Level Tailoring first</b> where you can: the greens it makes become Enchanting materials, and Enchanting is the cheaper of the two to level.</li><li>Disenchanting needs Enchanting skill based on the item level: about 1 for most linen and wool greens, 25 to 75 for silk, 100 to 150 for mageweave, 175 to 225 for runecloth. Keep Enchanting close behind Tailoring so you can always disenchant your own crafts.</li><li>Blue (rare) items give shards, which the late Enchanting steps and Runed rods need.</li></ul>';
+    h += '</tbody></table></div><p class="muted small" title="Disenchanting needs Enchanting about 1 for linen and wool greens, 25-75 silk, 100-150 mageweave, 175-225 runecloth. Blues give shards for late steps and Runed rods.">Level Tailoring first, Enchanting close behind.</p>';
     $("syn").innerHTML = h;
   }
 
