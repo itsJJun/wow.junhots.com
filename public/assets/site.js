@@ -590,6 +590,13 @@
     });
   }
 
+  // Load again after /reload in game: browsers send no change event when the file picked is the same one as last time,
+  // so a second load did nothing until the page was refreshed (Jun, 3 Dec). Clear a file input as its picker opens.
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var lab = t.closest('label'), inp = t.closest('input[type=file]') || (lab && (lab.htmlFor ? document.getElementById(lab.htmlFor) : lab.querySelector('input[type=file]')));
+    if (inp && inp.type === 'file') try { inp.value = ''; } catch (e2) {}
+  }, true);
   // a file picked in a tool's own Load button is kept for the other pages too
   document.addEventListener('change', function (e) {
     var el = e.target;
