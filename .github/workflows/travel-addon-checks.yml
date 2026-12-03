@@ -1,0 +1,36 @@
+# Junhots Travel light check (Jun 2 Dec, faster merges: changed-only checks on GitHub's runners). Runs when the addon
+# download changes: the zip's files, the toc, Lua 5.1 compile, loading with the game faked, a few planner ways, sha.
+# The long checks (walls, arrow, routes vs the game's terrain) stay on the build machine: they need the terrain data.
+#   scripts/check_travel_addon.py   scripts/travel_mock.lua
+name: Junhots Travel checks
+on:
+  push:
+    paths:
+      - 'public/downloads/JunhotsTravel.zip'
+      - 'scripts/check_travel_addon.py'
+      - 'scripts/travel_mock.lua'
+      - '.github/workflows/travel-addon-checks.yml'
+  pull_request:
+    paths:
+      - 'public/downloads/JunhotsTravel.zip'
+      - 'scripts/check_travel_addon.py'
+      - 'scripts/travel_mock.lua'
+      - '.github/workflows/travel-addon-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: travel-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  light:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install lupa
+      - name: Zip, toc, compile, load, planner
+        run: python3 scripts/check_travel_addon.py public/downloads/JunhotsTravel.zip
