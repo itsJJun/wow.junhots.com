@@ -242,9 +242,10 @@
    "why": "reaches the addon in the pasted plan"
   },
   "page:cityOf": {
+   "addon": "Core.lua CAPITAL in Pays",
    "fp": "1a0d13ff8816",
-   "status": "todo",
-   "why": "in a capital, a ready hand-in anywhere in the city goes with the visit"
+   "status": "live",
+   "test": "off_route_test"
   },
   "page:clampView": {
    "status": "page",
@@ -613,9 +614,10 @@
    "why": "the next quest of a chain (needs the all-quests data in the addon)"
   },
   "page:nfLeft": {
+   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
    "fp": "89d757980ea1",
-   "status": "todo",
-   "why": "the \"\u00b7 what is left\" after \"not finished\""
+   "status": "live",
+   "test": "off_route_test, unfinished_test"
   },
   "page:nfQ": {
    "addon": "Core.lua Unfinished",
@@ -641,9 +643,10 @@
    "why": "the page map"
   },
   "page:objLeft": {
+   "addon": "UI.lua ns.NotFinished",
    "fp": "3a5419b94b44",
-   "status": "todo",
-   "why": "what is left of a quest (\"not finished \u00b7 web\"): the addon says only \"not finished\""
+   "status": "live",
+   "test": "off_route_test, unfinished_test"
   },
   "page:objPlain": {
    "status": "page",
@@ -766,9 +769,10 @@
    "why": "reading game files on the page (the addon reads the game itself)"
   },
   "page:readyHere": {
+   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays)",
    "fp": "869df1d99fc3",
-   "status": "todo",
-   "why": "ready hand-ins at your stop / the stop you just did / on the way: live for route quests (Core.lua ReadyNear, 0.3.22), not for quests off the route (needs the all-quests data)"
+   "status": "live",
+   "test": "off_route_test, pull_far_test"
   },
   "page:remember": {
    "status": "page",
@@ -779,9 +783,10 @@
    "why": "drawing the page"
   },
   "page:rhLines": {
+   "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"",
    "fp": "0dcaf4c5863d",
-   "status": "todo",
-   "why": "\"Also turn in here\" / \"At X, turn in\" / \"On the way, at X, turn in\" lines for quests off the route"
+   "status": "live",
+   "test": "off_route_test"
   },
   "page:rkeys": {
    "status": "page",
@@ -985,9 +990,10 @@
    "why": "reaches the addon in the pasted plan"
   },
   "page:visitAfter": {
+   "addon": "Core.lua Pays: any ready hand-in in the capital you are in (the addon goes to the nearest first)",
    "fp": "60ef29fbbda3",
-   "status": "todo",
-   "why": "the rest of a capital visit (for cityOf)"
+   "status": "live",
+   "test": "off_route_test"
   },
   "page:wayAttr": {
    "status": "page",
