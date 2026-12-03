@@ -121,9 +121,10 @@
    "why": "drawing the page"
   },
   "page:abFromFile": {
+   "addon": "Core.lua QUEST_REMOVED without a turn-in -> CharDB.aband; LeftOut (follow-ups by ns.QA pre-quests); taken again: back on",
    "fp": "a0905a8d8106",
-   "status": "todo",
-   "why": "abandoned quests (accepted, then gone from the log) drop out with their follow-ups: the addon can see this live"
+   "status": "live",
+   "test": "abandon_test"
   },
   "page:abKey": {
    "status": "page",
@@ -142,9 +143,10 @@
    "why": "\"Leave out\""
   },
   "page:addLogSteps": {
+   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). Not yet: a route quest whose objective lines are all behind you coming again ahead; LOGAT memory (the addon keeps them while the log is the same)",
    "fp": "4e9e9a70d868",
-   "status": "todo",
-   "why": "log quests the route does not take, placed at the stop ahead in their zone; also-get objectives (W, live counts in the addon); same-NPC chain follow-ups (PR 146): paste only for now"
+   "status": "live",
+   "test": "live_log_test"
   },
   "page:ahCost": {
    "status": "page",
@@ -403,9 +405,10 @@
    "why": "drawing the page"
   },
   "page:forMe": {
+   "addon": "Live.lua ForMe",
    "fp": "157334868541",
-   "status": "todo",
-   "why": "class/race check of a quest (for nextQ)"
+   "status": "live",
+   "test": "live_log_test"
   },
   "page:goLeg": {
    "status": "page",
@@ -532,9 +535,10 @@
    "why": "reaches the addon in the pasted plan"
   },
   "page:logSide": {
+   "addon": "Live.lua: side trip from the nearest stop ahead (same map, next 2 levels) when XP/s beats the route pace. Not yet: its chain and quests along the trip, flight/boat pass-through starts",
    "fp": "dc4022aab042",
-   "status": "todo",
-   "why": "side trips for log quests that pay, from the stop ahead or a flight/boat stop the trip passes: paste only for now"
+   "status": "live",
+   "test": "live_log_test"
   },
   "page:logText": {
    "status": "page",
@@ -609,9 +613,10 @@
    "why": "drawing the page"
   },
   "page:nextQ": {
+   "addon": "Live.lua NextQ",
    "fp": "08da68d70199",
-   "status": "todo",
-   "why": "the next quest of a chain (needs the all-quests data in the addon)"
+   "status": "live",
+   "test": "live_log_test"
   },
   "page:nfLeft": {
    "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
