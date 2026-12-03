@@ -2952,12 +2952,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // part's own stops are all done (Jun 29 Nov follow check: ticking the part's stops kept it, the file load with the
     // same quests done dropped it)
     var yesBehind = function () {
-      var hN = hereStop.rows[0].n, out = null;
-      Array.from(logQ.keys()).some(function (q) {
-        if (doneQ.has(q) || TT[q] || lowQ(q)) return false;
+      var hN = hereStop.rows[0].n, out = null, t2q = {};
+      // (... and a pickup you ticked on the trip back: its objectives behind you stay on a trip even when its part no
+      // longer makes one; 3 Dec CI: Kim'jael Indeed! ticked in Azshara, the trip went away and the hand-in came first)
+      Object.keys(T2H).forEach(function (k) { var m = /^(\d+):accept$/.exec(k), s = m && T2H[k] === 2 ? R.steps[+m[1]] : null; if (s && s.q && !rdOff(s)) t2q[s.q] = 1; });
+      Array.from(logQ.keys()).concat(Object.keys(t2q).map(Number).filter(function (q) { return !logQ.has(q); })).some(function (q) {
+        if (doneQ.has(q) || TT[q] || lowQ(q) && !t2q[q]) return false;
         var a = null; for (var i = 0; i < rows.length && !a; i++) { var r = rows[i]; if (r.k === 'step' && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q === q; })) a = { r: r }; }
         if (!a || a.r.n >= hN || !isDone(a.r) && !Object.keys(T2H).some(function (k) { return k === a.r.i + ':accept'; })) return false;
-        var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) || skip.indexOf(sa.ch.name) >= 0) return false;
+        var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) && !t2q[q] || skip.indexOf(sa.ch.name) >= 0) return false;
         var r1 = rows.find(function (r) { return r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); }); });
         if (r1) out = sa.ch; return !!r1;
       });
