@@ -63,7 +63,7 @@
   },
   "guide.js:planOf": {
    "addon": "the plan the addon reads (Core.lua DecodePlan / GroupPlan)",
-   "fp": "8e096c5c43bd",
+   "fp": "a07a6a2d3a38",
    "status": "live"
   },
   "guide.js:planText": {
@@ -558,8 +558,10 @@
    "why": "the quest search panel"
   },
   "page:lootHere": {
-   "status": "paste",
-   "why": "a drop quest put in the stop whose monsters drop it"
+   "addon": "scripts/guide_addon.py loot_here (same rule at build time) + ex lk/it",
+   "fp": "0f9c6efd0e68",
+   "status": "live",
+   "test": "loot_here_test"
   },
   "page:lrHanded": {
    "status": "page",
@@ -1133,6 +1135,16 @@
   "in": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
+  },
+  "it": {
+   "addon": "UI.lua LineNotes: \"Starts from <item> (you loot it)\" (ns.Q giver = the item)",
+   "status": "live",
+   "test": "loot_here_test"
+  },
+  "lk": {
+   "addon": "UI.lua LineNotes: \"Loot <item> here: it starts the quest\" (the accept sits in the stop whose monsters drop it: guide_addon.py loot_here)",
+   "status": "live",
+   "test": "loot_here_test"
   },
   "lv": {
    "addon": "exported to the addon (scripts/guide_addon.py)",

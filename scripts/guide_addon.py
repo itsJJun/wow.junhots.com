@@ -37,6 +37,42 @@ def lua(v):
     raise TypeError(v)
 
 
+LOOT_AR = 668 / 1002
+def loot_here(steps, Q):
+    """The route page's lootHere: a quest that starts from an item the monsters of a nearby stop drop goes in that
+    stop (its accept takes the do line's spot) and says "Loot <item> here". Returns {step index: do line's step}."""
+    def at(s): return s and s.get('a') and len(s['a']) > 1 and s['a'][1] is not None and not s.get('in') and s['t'] not in ('section', 'note')
+    def stop_end(s): return not s or s['t'] in ('section', 'hearth', 'grind')
+    def d2(a, b): return math.hypot(a['a'][1] - b['a'][1], (a['a'][2] - b['a'][2]) * LOOT_AR)
+    def mobs_near(s, d):
+        for o in ((Q.get(str(d.get('q'))) or [None] * 9)[8] or []):
+            for l in (o[1] if len(o) > 1 and o[1] else []):
+                if l[0] != s['a'][0]: continue
+                for k in range(1, len(l) - 1, 2):
+                    if math.hypot(l[k] - s['a'][1], (l[k + 1] - s['a'][2]) * LOOT_AR) < 1.5: return True
+        return False
+    out = {}
+    for k, s in enumerate(steps):
+        qd = Q.get(str(s.get('q')))
+        if s['t'] != 'accept' or not qd or len(qd) < 8 or not qd[7] or not at(s): continue
+        for dr in (-1, 1):
+            mid, j, n, hit = [], k + dr, 0, False
+            while 0 <= j < len(steps) and n < 8:
+                d = steps[j]
+                if stop_end(d): break
+                if not at(d): j += dr; continue
+                n += 1
+                if d.get('z') != s.get('z'): break
+                if d['t'] == 'do' and d.get('q') != s.get('q') and d2(s, d) < 5 and mobs_near(s, d) and all(d2(x, d) < 2.2 for x in mid):
+                    if d2(s, d) >= 0.3:
+                        s['a'] = list(d['a'])
+                        if d.get('w'): s['w'] = list(d['w'])
+                    s['lk'] = d.get('q'); out[k] = d; hit = True; break
+                mid.append(d); j += dr
+            if hit: break
+    return out
+
+
 def left_short(why):
     """The route's reason for leaving a quest out, in a few words (Jun: no text walls)."""
     m = re.match(r'objective about (\d+) min plus travel; the route reaches (\d+) about (\d+) min faster without it$', why)
@@ -67,12 +103,16 @@ def export(data_dir):
         r = json.load(open(f))
         alt = f.endswith('-opt.json')   # (far-off dungeon quests on: only for a plan pasted from the page, never picked on its own)
         ids, lvs, xps = [], [], []
+        h0 = hashlib.sha1(json.dumps(r['steps'], sort_keys=True).encode()).hexdigest()[:10]   # (the route file as it is)
+        loot_here(r['steps'], Q)   # (as the page does on load: it moves accept spots, so the plan's lines match)
         for s in r['steps']:
             a = s.get('a') or [s.get('z'), None, None]
             w = s.get('w') or [None, None, None]
             ex = {}
-            for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'rd', 'ds', 'sk', 'sq', 'bg', 'by', 'ah', 'el', 'nl', 'acc', 'up', 'secs'):
+            for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'rd', 'ds', 'sk', 'sq', 'bg', 'by', 'ah', 'el', 'nl', 'acc', 'up', 'secs', 'lk'):
                 if s.get(k) is not None: ex[k] = s[k]
+            qm = Q.get(str(s.get('q'))) if s['t'] == 'accept' else None
+            if qm and len(qm) > 7 and qm[7]: ex['it'] = 1   # (starts from an item you loot: the giver's name is the item)
             if s.get('sp'): ex['sp'] = [x[0] for x in s['sp']]   # (a trainer line's spells: the game names them)
             if s.get('name'): ex['tx'] = s['name']
             elif s.get('tx'): ex['tx'] = s['tx']
@@ -90,7 +130,7 @@ def export(data_dir):
             for k in ('dm', 'npc'):
                 if s.get(k): usedN.add(s[k])
             ids.append(lindex[key]); lvs.append(int(round(s.get('lv', 0) * 100))); xps.append(s.get('xp') or 0)
-        h = hashlib.sha1(json.dumps(r['steps'], sort_keys=True).encode()).hexdigest()[:10]
+        h = h0
         runs, k = [], 0   # ids as runs "a-b"; lv/xp as "step:value" only where it changes / is set
         while k < len(ids):
             j = k
@@ -197,7 +237,8 @@ def export(data_dir):
             while rec and rec[-1] is None: rec.pop()
             b.append('Q[%d]=%s\n' % (int(q), lua(rec)))
         out['Data_Quests.lua'] = ''.join(b)
-    built = hashlib.sha1(''.join(sorted(v['v'] for v in routes.values())).encode()).hexdigest()[:10]
+    # (the export's own lines too: a change in how lines are made, like loot_here, is new data for the page's paste)
+    built = hashlib.sha1((''.join(sorted(v['v'] for v in routes.values())) + hashlib.sha1(json.dumps(lines).encode()).hexdigest()).encode()).hexdigest()[:10]
     out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
         ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n' + \
         'ns.LEFTWHY = %s\n' % lua([w for w, _ in sorted(WHY.items(), key=lambda x: x[1])])
