@@ -171,8 +171,10 @@
    "test": "pull_far_test"
   },
   "page:applyHide": {
-   "status": "paste",
-   "why": "reaches the addon in the pasted plan"
+   "addon": "Core.lua LeftOut (dungeons off: CharDB.dunOff via Settings > Dungeons; abandoned) + Levels (levels less left-out dungeon XP and drop-quest XP times the miss chance)",
+   "fp": "4ac26c767e62",
+   "status": "live",
+   "test": "dun_off_test"
   },
   "page:applyQuests": {
    "status": "page",
@@ -757,8 +759,10 @@
    "status": "live"
   },
   "page:rdLoss": {
-   "status": "paste",
-   "why": "levels less a drop quest XP"
+   "addon": "Core.lua Levels (own route lines; a pasted plan with the page's lines keeps the page's levels)",
+   "fp": "69d8e078ef70",
+   "status": "live",
+   "test": "dun_off_test"
   },
   "page:rdNear": {
    "addon": "Core.lua RdNear",
