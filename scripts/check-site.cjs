@@ -214,6 +214,24 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- light: Sell spare mats on a first visit downloads nothing it cannot show yet ----
+  console.log('light: Sell spare mats waits for your bags before the heavy downloads');
+  {
+    const p = 'sell-spare-mats/', pg = await newPage(), heavy = [];
+    pg.on('request', r => { if (/\/api\/blizh?\?|\/profession-leveling\//.test(r.url())) heavy.push(r.url().replace(/^https?:\/\/[^/]+/, '')); });
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2000);
+    const frame0 = await pg.evaluate(() => document.querySelectorAll('iframe[src="/profession-leveling/"]').length);
+    if (heavy.length || frame0) fail('light', '/' + p, 'first visit (no files) still loads ' + (heavy.join(', ') || 'the planner frame'));
+    else ok('light', '/' + p, 'first visit: no planner frame, no price history');
+    writeSaves(7); await openMenu(pg);
+    try {
+      await choose(pg, pg.locator('#wsPop label:has([data-ws-dir])'), WTF);
+      const framed = await until(pg, () => pg.evaluate(() => document.querySelectorAll('iframe[src="/profession-leveling/"]').length === 1));
+      framed ? ok('light', '/' + p, 'bags loaded: the planner frame starts, once') : fail('light', '/' + p, 'bags loaded but the planner frame never started');
+    } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
+    await pg.context().close();
+  }
+
   // ---- update: the side panel says when a newer addon is out ----
   console.log('update: addon versions and the side panel Update tag');
   {

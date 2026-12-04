@@ -625,6 +625,17 @@
   // ---- header: dots + menu ----
   function siteMeta() { try { return JSON.parse(ls.get('ws.site') || 'null'); } catch (e) { return null; } }
   var short = function (ms) { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+  // Sell spare mats reads results the Profession leveling planner works out: keep them fresh in the background,
+  // but only once bags are loaded (a first visit has nothing to work out, and the planner page is over 1 MB).
+  var framed = false;
+  function needFrame() {
+    var need = document.documentElement.dataset.wsNeeds, m = meta();
+    if (framed || !need || window.top !== window || !(m.snap || m.tsm) || !document.body) return;
+    framed = true;
+    var f = document.createElement('iframe');
+    f.src = need; f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.loading = 'eager';
+    setTimeout(function () { document.body.appendChild(f); }, 400);
+  }
   // ---- addon update notice (4 Dec): the version that wrote a save file vs the newest download on this site ----
   // since: files from before the addon saved its version are older than this one
   var ADDONS = { snap: { name: 'Gear Snapshot', info: '/downloads/GearSnapshot.json', zip: '/downloads/GearSnapshot.zip', since: '1.14' },
