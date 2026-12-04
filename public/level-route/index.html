@@ -61,8 +61,8 @@ a { color: var(--accent); }
 .tab .rd { color: var(--good); font-size: 11px; }
 .tab.done { opacity: .6; }
 .tab.here { border-color: var(--accent); }
-.tab.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; opacity: 1; }
-.tab.on i, .tab.on .ck, .tab.on .rd { color: var(--on-accent); }
+.tab.on { background: color-mix(in srgb, var(--hl-bronze, #b8894d) 22%, var(--raised)); border-color: var(--hl-bronze, #b8894d); color: var(--ink); font-weight: 600; opacity: 1; }
+/* (its level, tick and 'ready' keep their own light colours: no dark text on bronze, Jun 3 Dec) */
 .chead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 /* map + list */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; align-items: start; }
@@ -379,7 +379,7 @@ footer { font-size: 12px; color: var(--muted); }
 .lmode { display: flex; gap: 0; margin: 2px 0; }
 .lmode button { font: inherit; font-size: 12px; padding: 2px 10px; border: 1px solid var(--line2); background: var(--raised); color: var(--muted); cursor: pointer; }
 .lmode button:first-child { border-radius: 7px 0 0 7px; } .lmode button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
-.lmode button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.lmode button.on { background: color-mix(in srgb, var(--hl-bronze, #b8894d) 22%, var(--raised)); border-color: var(--hl-bronze, #b8894d); color: var(--ink); font-weight: 600; }
 .run { font: inherit; font-size: 12.5px; text-align: left; padding: 5px 10px; border-radius: 8px; border: 1px dashed var(--line2); background: transparent; color: var(--muted); cursor: pointer; }
 .run span { color: var(--accent); margin-left: 6px; }
 .stop.mini { padding: 3px 9px; }
@@ -3047,7 +3047,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var frozen = [], any2 = Object.keys(ticks).some(function (k) { return ticks[k] === 2; }) || Object.keys(T2H).length > 0;
     try { (any2 ? JSON.parse(ls.get('lr.trip.' + R.id) || '[]') || [] : []).forEach(function (ks) { var st = stFind(ks);
       if (st && st !== hereStop && st.gi < hereStop.gi && !stopDone(st) && skip.indexOf(st.ch.name) < 0 && frozen.indexOf(st) < 0 && stKeys(st).filter(function (k) { return ks.indexOf(k) >= 0; }).length * 2 >= ks.length) frozen.push(st); }); } catch (e) {}
-    if (!frozen.length && ls.get('lr.trip.' + R.id)) ls.set('lr.trip.' + R.id, '');
+    // (forgotten only when none of its stops is left to do: a Skip, a stop picked further on or the ticks of "I did
+    // everything before this" hide it for a while, and their Undo brings it back as it was; 4 Dec CI)
+    if (!frozen.length && ls.get('lr.trip.' + R.id)) { var tl = []; try { tl = JSON.parse(ls.get('lr.trip.' + R.id)) || []; } catch (e) {}
+      if (!tl.some(function (ks) { var st = stFind(ks); return st && !stopDone(st); })) ls.set('lr.trip.' + R.id, ''); }
     if (!cands.length) { var yc = yesBehind(); if (!yc && !frozen.length) return; cands.push({ c: yc || frozen[0].ch, sts: yc ? [] : frozen.slice(), ups: [], xp: 0, chs: [], dun: null, rank: 2, st: yc ? { gi: 0 } : frozen[0] }); }
     // ONE plan with every part and chain worth it, oldest first (Jun 26 Nov: finishing one part used to open a new
     // detour to the next part, so "Where I am" jumped somewhere the page never showed)
@@ -3179,9 +3182,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       // never flips the whole trip between the two orders. Check: 'tick changed another stop', 4 Dec)
       if (first.length) { var nf = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; })), tc = orderSecs(nf, best.sts, wh, hereStop),
           nk = [pc0, Math.round(wh.wx), Math.round(wh.wy), snap && snap.t || 0, snap && snap.done ? snap.done.length : 0, logQ.size, hereStop ? hereStop.gi : -1].join(':'), nm0 = null;
+        // (one answer per place and state, kept for the last 40: a single slot let a short detour, e.g. "I did everything
+        // before this" then Undo, overwrite the answer the page had before; CI buttons check 4 Dec)
         try { nm0 = JSON.parse(ls.get('lr.nearf.' + R.id) || 'null'); } catch (e) {}
-        var kept = nm0 && nm0.k === nk ? nm0.kept : tc[0] <= tc[1];
-        if (!nm0 || nm0.k !== nk) ls.set('lr.nearf.' + R.id, JSON.stringify({ k: nk, kept: kept }));
+        if (!nm0 || !nm0.m) nm0 = { m: {}, o: [] };
+        var kept = nm0.m[nk] != null ? nm0.m[nk] : tc[0] <= tc[1];
+        if (nm0.m[nk] == null) { nm0.m[nk] = kept; nm0.o.push(nk); while (nm0.o.length > 40) delete nm0.m[nm0.o.shift()]; ls.set('lr.nearf.' + R.id, JSON.stringify(nm0)); }
         NEARF = { near: tc[0], route: tc[1], n: first.length, kept: kept }; if (kept) best.sts = nf; }
       else NEARF = null;
       best.sts = onTheWay(best.sts);
@@ -4097,16 +4103,19 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     saveTicks(); h.a = JSON.stringify(ticks); var g = st.gi; jumped = true; render(); select(g, true);
   };
   $('undoBtn').onclick = function () {
-    if (!undoTicks) return; ticks = JSON.parse(undoTicks); undoTicks = null; var hu = hist.pop(); if (hu && hu.L && LOGAT.m) LOGAT.m = JSON.parse(hu.L); saveTicks();
+    if (!undoTicks) return; ticks = JSON.parse(undoTicks); undoTicks = null; var hu = hist.pop(); if (hu && hu.L && LOGAT.m) LOGAT.m = JSON.parse(hu.L); if (hu && hu.T != null) ls.set('lr.trip.' + R.id, hu.T); saveTicks();
     var g = sel ? sel.gi : null; jumped = true; render(); if (g != null) select(g, true);
   };
   // your last Done presses (ticks before and after each), so Back takes back exactly what the last one ticked
   var hist = [];
-  function remember() { var h = { b: JSON.stringify(ticks), L: LOGAT.m ? JSON.stringify(LOGAT.m) : null }; hist.push(h); if (hist.length > 50) hist.shift(); return h; }
+  // (and the trip as it was frozen by a tick, lr.trip: 4 Dec CI, "I did everything before this" + Undo kept the trip the
+  // ticks had frozen, so the trip had a part more than before)
+  function remember() { var h = { b: JSON.stringify(ticks), L: LOGAT.m ? JSON.stringify(LOGAT.m) : null, T: R ? ls.get('lr.trip.' + R.id) || '' : '' }; hist.push(h); if (hist.length > 50) hist.shift(); return h; }
   $('backBtn').onclick = function () {
     if (hist.length) {
       var h = hist.pop(), b = JSON.parse(h.b), a = JSON.parse(h.a || h.b);
       if (h.L && LOGAT.m) LOGAT.m = JSON.parse(h.L);   // (log objectives go back to where they were drawn before)
+      if (h.T != null) ls.set('lr.trip.' + R.id, h.T);
       Object.keys(Object.assign({}, a, b)).forEach(function (k) { if (a[k] !== b[k]) { if (b[k] == null) delete ticks[k]; else ticks[k] = b[k]; } });
       saveTicks(); follow(); return;
     }
