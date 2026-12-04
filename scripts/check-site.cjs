@@ -9,6 +9,8 @@
 //            the menu's Pick WTF folder 3 times with newer files each time, the menu's single-file Load twice with the
 //            same file, each page's own Load buttons twice with the same file, a linked WoW folder's Refresh 3 times,
 //            and a pick that lands after the menu was redrawn while the file picker was open
+//   quests   the Quests page (4 Dec): every quest listed, name search, filters kept in the address and after a reload,
+//            sorting, and a game file ticks done quests and sets the class
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -283,6 +285,44 @@ function pages() {
     cur === '' ? ok('update', '/gear-upgrades/', 'the newest Gear Snapshot shows no Update') : fail('update', '/gear-upgrades/', 'Update shown although the file is from the newest Gear Snapshot');
     const g = await tagFor('', 'guide', 'JunhotsGuideCharDB = {\n\t["name"] = "Testchar",\n\t["site"] = {\n\t\t["addon"] = "0.1.0",\n\t},\n}\n');
     g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
+  }
+
+  // ---- quests: the Quests page lists every quest, its filters work and stay in the address, your game file marks done ----
+  console.log('quests: the Quests list, its filters and your done quests');
+  {
+    const pg = await newPage(), rows = () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length);
+    const count = () => pg.evaluate(() => { const b = document.querySelector('.hq-cnt b'); return b ? +b.textContent.replace(/\D/g, '') : 0; });
+    await pg.goto(BASE + 'quest/?fac=', { waitUntil: 'load' });
+    await until(pg, async () => await count() > 3000, 10000);
+    const all = await count();
+    all > 3000 && await rows() === 100 ? ok('quests', '/quest/', `${all} quests, first 100 shown`) : fail('quests', '/quest/', `list shows ${all} quests, ${await rows()} rows`);
+    await pg.fill('#hqFlt .hq-find input', 'love potion');
+    await until(pg, async () => await count() < all);
+    const names = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.nm a')].map(a => a.textContent));
+    names.includes('The Love Potion') ? ok('quests', '/quest/', 'typing a name finds The Love Potion') : fail('quests', '/quest/', 'typing "love potion" gave ' + names.slice(0, 3).join(', '));
+    await pg.fill('#hqFlt .hq-find input', '');
+    await pg.click('#hqFlt [data-k="1"]');
+    await until(pg, async () => await count() < all);
+    const dn = await count(), url = pg.url();
+    dn > 100 && dn < all / 3 && /[?&]k=1\b/.test(url) ? ok('quests', '/quest/', `Dungeon filter: ${dn} quests`) : fail('quests', '/quest/', `Dungeon filter gave ${dn} of ${all} (address ${url})`);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => await count() > 0, 10000);
+    const kept = await pg.evaluate(() => { const b = document.querySelector('#hqFlt [data-k="1"]'); return b && b.classList.contains('on'); });
+    kept && await count() === dn ? ok('quests', '/quest/', 'filters stay after a reload') : fail('quests', '/quest/', `after a reload: Dungeon ${kept ? 'on' : 'off'}, ${await count()} quests`);
+    await pg.click('#hqList th [data-s="xp"]');
+    const xp = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.xp')].slice(0, 5).map(t => +t.textContent.replace(/\D/g, '')));
+    xp.length === 5 && xp.every((v, i) => !i || xp[i - 1] >= v) ? ok('quests', '/quest/', 'XP sort puts the most XP first') : fail('quests', '/quest/', 'XP sort gave ' + xp.join(', '));
+    // your game file: done quests get a tick, class quests follow your class
+    await pg.goto(BASE + 'quest/?fac=&q=threat+within', { waitUntil: 'load' }); await until(pg, async () => await count() > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    const done = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList tr')].some(r => /A Threat Within/.test(r.textContent) && r.querySelector('.hq-done'))), 5000);
+    const who = await pg.evaluate(() => (document.querySelector('.hq-cnt') || {}).textContent || '');
+    done && /Warlock/.test(who) ? ok('quests', '/quest/', 'game file: done quest ticked, class from the file') : fail('quests', '/quest/', `game file: tick ${done ? 'shown' : 'missing'}, count line "${who}"`);
+    pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
+    await pg.context().close();
   }
 
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----

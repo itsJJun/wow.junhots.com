@@ -88,7 +88,8 @@
       if (k.key === 'guide' && !/JunhotsGuideCharDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       var rec = { key: k.key, name: file.name, at: Date.now(), mod: file.lastModified || 0, size: data.byteLength, data: data };
       var mt = { name: rec.name, at: rec.at, mod: rec.mod, size: rec.size }; if (ADDONS[k.key]) mt.ver = addonVer(data);
-      return putRec(rec).then(function () { setMeta(k.key, mt); drawDots(); return rec; });
+      // 'ws-files': pages that read a stored file themselves (Quests, quest pages) redraw now, not after a refresh
+      return putRec(rec).then(function () { setMeta(k.key, mt); drawDots(); try { dispatchEvent(new CustomEvent('ws-files', { detail: k.key })); } catch (e) {} return rec; });
     });
   }
 
