@@ -112,7 +112,8 @@
     // a route line the way the addon's own data has it (scripts/guide_addon.py): {t, q, zone, x, y, map, wx, wy, extra, level, xp}
     var rec = function (s, extra) {
       var a = s.a || [s.z], w = s.w || [], ex = {};
-      ['o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'lvls', 'cost', 'rd', 'ds', 'sk', 'sq', 'bg', 'by', 'ah', 'el', 'nl'].forEach(function (k) { if (s[k] != null) ex[k] = s[k]; });
+      ['o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'lvls', 'cost', 'rd', 'ds', 'sk', 'sq', 'bg', 'by', 'ah', 'el', 'nl', 'acc', 'up', 'secs', 'lk'].forEach(function (k) { if (s[k] != null) ex[k] = s[k]; });
+      if (s.t === 'accept' && ((M.quests || {})[s.q] || [])[7]) ex.it = 1;   // (starts from an item you loot)
       if (s.sp && s.sp.length) ex.sp = s.sp.map(function (x) { return x[0]; });   // (a trainer line's spells: the game names them)
       if (s.name) ex.tx = s.name; else if (s.tx) ex.tx = s.tx;
       if (s.ad && !s.dq) ex.ad = s.ad;
@@ -190,7 +191,9 @@
     for (var i = 0; i < n0; i++) ck = (ck * 31 + p.L[i][0].charCodeAt(0) * 7 + (p.L[i][1] || 0)) % 2147483629;
     // the route's own lines too (A, with all their quests and people) unless the addon's saved file shows it has this
     // site's route data: an addon from before the last route update still follows the plan
-    var same = last && infoJ && last.data && last.data === infoJ.data, A = same ? null : p.L.slice(0, n0);
+    // (guides 0.3.53-0.3.58 count a talk-to line as "g", not "n": their check fails, so they always get the lines. Jun 4 Dec)
+    var vOk = last && /^(\d+)\.(\d+)\.(\d+)$/.exec(last.addon || ''), fixed = vOk && (+vOk[1] * 1e6 + +vOk[2] * 1e3 + +vOk[3]) >= 3059;
+    var same = last && infoJ && last.data && last.data === infoJ.data && fixed, A = same ? null : p.L.slice(0, n0);
     var F = p.L.slice(n0);
     (A ? p.L : F).forEach(function (l) { var ex = l[8] || {}; if (l[1] && p.Q[l[1]]) Q[l[1]] = p.Q[l[1]]; ['dm', 'npc'].forEach(function (k) { if (ex[k] && p.NPC[ex[k]]) N[ex[k]] = p.NPC[ex[k]]; }); });
     var o = { v: 1, t: Math.floor(Date.now() / 1000), r: p.route, nm: p.name, n: n0, k: ck, C: p.C, A: A,

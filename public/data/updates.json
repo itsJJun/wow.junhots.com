@@ -8,6 +8,13 @@
     "linkText": "Open the Level route"
   },
   {
+    "date": "2026-12-04",
+    "kind": "new",
+    "title": "Junhots Guide: vendor coins, a Dungeons switch, smarter side trips",
+    "text": "A quest item a vendor sells gets a coin with the vendor, zone and price (click it for the arrow). Settings has a Dungeons switch like the website. Talk-to steps tick themselves, the stop where you level up is marked, and side trips take the rest of a quest's chain when it pays. The ··· menu, stop list and settings wear the game's own look, and a stop never asks you to hand in a quest you don't have.",
+    "image": "/assets/updates/2026-12-04-junhots-guide-0-3.webp"
+  },
+  {
     "date": "2026-12-03",
     "kind": "new",
     "title": "Level route: 4 to 17 hours faster, dungeon quests done right",
