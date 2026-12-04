@@ -2749,6 +2749,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var rowG = {}, rowT = {}; rows.forEach(function (r) { if (r.k !== 'step' || r.s.t === 'note') return; var g0 = dnBy(r, 0), t0 = dnBy(r, 1);
       [r.i].concat((r.more || []).map(function (m) { return m.i; })).forEach(function (k) { rowG[k] = g0; rowT[k] = t0; }); });
     for (i = 0; i < end; i++) if (vis0(R.steps[i]) && R.steps[i].t !== 'note' && !laterSpot(i) && (rowG[i] != null ? rowG[i] : qd(i))) lastDone = i;
+    var lastG = lastDone;   // (where your game files alone have you)
     for (i = lastDone + 1; i < win[1]; i++) { if (!vis0(R.steps[i]) || R.steps[i].t === 'note') continue;
       if (rowT[i] != null ? rowT[i] : qd(i) || ticks[i + ':' + R.steps[i].t] === 1) lastDone = i; else break; }
     var past = 0; for (i = win[1]; i < R.n0; i++) if (R.steps[i].t === 'turnin' && doneQ.has(R.steps[i].q)) past++;
@@ -2765,6 +2766,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var ld = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastDone && r.n < here) ld = r; });
     var lst = ld && stops.find(function (st) { return st.rows.indexOf(ld) >= 0; });
     if (lst) { var u = lst.rows.find(function (r) { return r.n < here && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r); }); if (u) here = u.n; }
+    // (and the stop of the last line your game files have done: a tick on the stop after it never moves you past its lines
+    // still to do. CI order check 4 Dec, Human Priest: ticking Heartwoven at Caitlin Grassman passed the Excavation Site)
+    if (lastG < lastDone) { var ldG = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastG && r.n < here) ldG = r; });
+      var lsG = ldG && stops.find(function (st) { return st.rows.indexOf(ldG) >= 0; });
+      if (lsG && lsG !== lst) { var uG = lsG.rows.find(function (r) { return r.n < here && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r); }); if (uG) here = uG.n; } }
     // (the place: of the last done line, or of the line before it when it has none, like a quest started from an item)
     var an = null; if (ld) for (var j1 = ld.n; j1 >= 0 && !an; j1--) { var r1 = rows[j1]; if (r1.k === 'travel') break; if (r1.k === 'step' && r1.s.a && r1.s.a[1] != null) an = r1.s; }
     if (an) {
