@@ -4,7 +4,7 @@
 //   node scripts/check-site.cjs            serves public/ itself and checks it
 //   BASE=https://wow.junhots.com/ node scripts/check-site.cjs   checks a running site instead
 // Checks (each one is a bug Jun hit):
-//   errors   every page opens with no script errors
+//   errors   every page opens with no script errors and no missing file (pictures in its styles too)
 //   reload   "Load game files" works again and again without refreshing the page (3 Dec, 4 Dec):
 //            the menu's Pick WTF folder 3 times with newer files each time, the menu's single-file Load twice with the
 //            same file, each page's own Load buttons twice with the same file, a linked WoW folder's Refresh 3 times,
@@ -88,8 +88,10 @@ function pages() {
   const newPage = async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const pg = await ctx.newPage();
-    pg.errs = [];
+    pg.errs = []; pg.missing = [];
     pg.on('pageerror', e => pg.errs.push(e.message.slice(0, 200)));
+    // a page's own file that is not there (Level route's upgrade arrow was a 404 for a week, 27 Nov - 4 Dec)
+    pg.on('response', r => { const u = r.url(); if (r.status() === 404 && u.startsWith(BASE) && !/\/api\//.test(u)) pg.missing.push(u.slice(BASE.length - 1)); });
     await pg.addInitScript(() => { window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
     // the site's own price feeds are not part of these checks
     await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
@@ -102,7 +104,11 @@ function pages() {
   for (const p of list) {
     const pg = await newPage();
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
-    pg.errs.length ? fail('errors', '/' + p, pg.errs.join(' | ')) : ok('errors', '/' + p);
+    // the style rules' pictures load only when something uses them: ask for every url() in the page's own styles
+    const urls = await pg.evaluate(() => { const out = new Set(); for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch (e) { continue; }
+      for (const r of rules) { const t = r.cssText || ''; for (const m of t.matchAll(/url\(["']?(\/[^"')]+)["']?\)/g)) out.add(m[1]); } } return [...out]; });
+    for (const u of urls) { const st = await pg.evaluate(async u => { try { return (await fetch(u, { method: 'HEAD' })).status; } catch (e) { return 0; } }, u); if (st === 404) pg.missing.push(u + ' (style)'); }
+    pg.errs.length ? fail('errors', '/' + p, pg.errs.join(' | ')) : pg.missing.length ? fail('errors', '/' + p, 'missing files: ' + [...new Set(pg.missing)].slice(0, 5).join(', ')) : ok('errors', '/' + p);
     await pg.context().close();
   }
 
@@ -206,6 +212,60 @@ function pages() {
     } catch (e) { fail('reload', '/' + p, 'linked folder: ' + e.message.slice(0, 120)); }
     if (good === 3) ok('reload', '/' + p, 'linked folder Refresh x3');
     await pg.context().close();
+  }
+
+  // ---- light: Sell spare mats on a first visit downloads nothing it cannot show yet ----
+  console.log('light: Sell spare mats waits for your bags before the heavy downloads');
+  {
+    const p = 'sell-spare-mats/', pg = await newPage(), heavy = [];
+    pg.on('request', r => { if (/\/api\/blizh?\?|\/profession-leveling\//.test(r.url())) heavy.push(r.url().replace(/^https?:\/\/[^/]+/, '')); });
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2000);
+    const frame0 = await pg.evaluate(() => document.querySelectorAll('iframe[src="/profession-leveling/"]').length);
+    if (heavy.length || frame0) fail('light', '/' + p, 'first visit (no files) still loads ' + (heavy.join(', ') || 'the planner frame'));
+    else ok('light', '/' + p, 'first visit: no planner frame, no price history');
+    writeSaves(7); await openMenu(pg);
+    try {
+      await choose(pg, pg.locator('#wsPop label:has([data-ws-dir])'), WTF);
+      const framed = await until(pg, () => pg.evaluate(() => document.querySelectorAll('iframe[src="/profession-leveling/"]').length === 1));
+      framed ? ok('light', '/' + p, 'bags loaded: the planner frame starts, once') : fail('light', '/' + p, 'bags loaded but the planner frame never started');
+    } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
+    await pg.context().close();
+  }
+
+  // ---- update: the side panel says when a newer addon is out ----
+  console.log('update: addon versions and the side panel Update tag');
+  {
+    const { execFileSync } = require('child_process');
+    const vers = {};
+    for (const n of ['GearSnapshot', 'JunhotsGuide']) {
+      try {
+        const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'downloads', n + '.json'), 'utf8')).addon;
+        const toc = execFileSync('unzip', ['-p', path.join(ROOT, 'downloads', n + '.zip'), `${n}/${n}.toc`]).toString();
+        const has = (/^## Version:\s*(\S+)/m.exec(toc) || [])[1];
+        vers[n] = has;
+        want === has ? ok('update', '/downloads/' + n, `${n}.json says ${want}, same as the zip`) : fail('update', '/downloads/' + n, `${n}.json says ${want} but the zip is ${has}`);
+      } catch (e) { fail('update', '/downloads/' + n, e.message.slice(0, 120)); }
+    }
+    const tagFor = async (extra, kind = 'snap', text = snapText(1795000000).replace('GearSnapshotDB = {\n', 'GearSnapshotDB = {\n' + extra)) => {
+      const pg = await newPage();
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(600);
+      const f = path.join(TMP, 'upd', kind === 'snap' ? 'GearSnapshot.lua' : 'JunhotsGuide.lua'); fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, text);
+      await openMenu(pg);
+      await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await choose(pg, pg.locator(`#wsPop label:has([data-ws-kind="${kind}"])`), f);
+      await until(pg, async () => /Loaded/.test(await toastText(pg)));
+      await pg.keyboard.press('Escape');
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-fstat a.ws-upd')), 3000);
+      const tag = await pg.evaluate(() => { const a = document.querySelector('.ws-fstat a.ws-upd'); return a ? a.getAttribute('href') : ''; });
+      await pg.context().close(); return tag;
+    };
+    const old = await tagFor('');
+    old === '/downloads/GearSnapshot.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Gear Snapshot shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Gear Snapshot file (got "${old}")`);
+    const cur = await tagFor(`\t["addon"] = "${vers.GearSnapshot}",\n`);
+    cur === '' ? ok('update', '/gear-upgrades/', 'the newest Gear Snapshot shows no Update') : fail('update', '/gear-upgrades/', 'Update shown although the file is from the newest Gear Snapshot');
+    const g = await tagFor('', 'guide', 'JunhotsGuideCharDB = {\n\t["name"] = "Testchar",\n\t["site"] = {\n\t\t["addon"] = "0.1.0",\n\t},\n}\n');
+    g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
 
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----

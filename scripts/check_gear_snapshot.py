@@ -44,13 +44,15 @@ function UnitXP() return 1 end function UnitXPMax() return 2 end function GetXPE
 function GetNumSkillLines() return 0 end
 function GetInventoryItemID(_, s) return GEAR[s] end
 function GetInventoryItemLink(_, s) return GEAR[s] and ("|cff1eff00|Hitem:" .. GEAR[s] .. "|h[Item " .. GEAR[s] .. "]|h|r") end
+ADDON_VERSION = nil
+C_AddOns = { GetAddOnMetadata = function(name, field) if name == "GearSnapshot" and field == "Version" then return ADDON_VERSION end end }
 function ev(name) NOW = NOW + 60; handler(nil, name); runTimers() end
 function db(k) local d = rawget(_G, "GearSnapshotDB"); local v = type(d) == "table" and rawget(d, k) or nil; return v end
 function waist() local g = db("gear"); local e = type(g) == "table" and rawget(g, 6) or nil; return type(e) == "table" and rawget(e, "id") or nil end
 '''
 
 
-def run(lua_src):
+def run(lua_src, ver='?'):
     fails = []
     L = lupa.LuaRuntime(unpack_returned_tuples=True)
     L.execute(WOW)
@@ -88,6 +90,10 @@ def run(lua_src):
     ex('evq("QUEST_TURNED_IN", 2981, 4350, 1200)')
     last = get('(function() local t = db("track"); local e = type(t) == "table" and rawget(t, "e"); return type(e) == "table" and e[#e] or "" end)()') or ''
     check('a hand-in logs the quest, your level, its XP and copper (got "%s")' % last, str(last).split(',')[2:3] == ['2981'] and str(last).endswith(',52,4350,1200'))
+    # (1.14) the addon saves its own version, so the website can tell you when a newer Gear Snapshot is out
+    if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 14):
+        ex('ADDON_VERSION = "%s"; ev("PLAYER_LOGOUT")' % ver)
+        check('the addon saves its own version (%s) for the website\'s update notice' % ver, get('db("addon")') == ver)
     return fails
 
 
@@ -100,7 +106,7 @@ def main():
     if toc:
         for line in io.TextIOWrapper(z.open(toc), encoding='utf-8', errors='replace'):
             if line.startswith('## Version:'): ver = line.split(':', 1)[1].strip()
-    fails = run(z.read(lua).decode('utf-8', errors='replace'))
+    fails = run(z.read(lua).decode('utf-8', errors='replace'), ver)
     if fails:
         print('Gear Snapshot %s release test FAILED (with Forever\'s answers: blank realm name):' % ver)
         for f in fails: print('  - ' + f)
