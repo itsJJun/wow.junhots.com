@@ -21,6 +21,10 @@
 //   [come back]    a pickup or hand-in the route could do on an earlier visit to the same NPC, and that later visit
 //                  is a trip of its own (nothing else to do there). Jun 3 Dec: sent back to Jes'rimon in Orgrimmar
 //                  for Jes'rimon's Payment to Jediga after handing in there earlier.
+//   [dungeon ready] a dungeon's quest picked up outside after you first go into that dungeon, though nothing it needs
+//                  comes from inside (Jun 3 Dec: "always do dungeon and be dungeon ready": walk in with all of them)
+//   [class quest]  a quest for this class (and race) up to level 58 that is on no line of the route and has no reason in
+//                  its 'left' list (Jun 3 Dec: "class quest": always on, never dropped for XP per hour alone)
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), D = path.join(ROOT, 'public/level-route/data');
 const QA = JSON.parse(fs.readFileSync(process.env.QA || path.join(D, 'quests-all.json'))).q;
@@ -104,6 +108,21 @@ function audit(R) {
     if (extra < 150) return;   // (right on the way)
     lines.forEach((i, n) => bad('come back', i, st[i].q, (st[i].t === 'accept' ? 'pick up' : 'hand in') + ' on the visit at line ' + at[n].lo + ' (level ' + Math.floor(st[at[n].lo].lv) + '), not a trip back' + (extra < Infinity ? ' (' + Math.round(extra) + ' yd out of the way)' : ''), at[n].hi));
   });
+  // [dungeon ready]: where each dungeon starts (its inside lines, and inside lines without a name at the same door)
+  const dunAt = {};
+  st.forEach((s, i) => { if (s.in && s.dq) (dunAt[s.dq] = dunAt[s.dq] || []).push(i); });
+  st.forEach((s, i) => { if (s.in && !s.dq && s.w) for (const d in dunAt) if (dunAt[d].some(k => near(st[k].w, s.w, 60))) { dunAt[d].push(i); break; } });
+  Object.keys(dunAt).forEach(d => { const r0 = Math.min(...dunAt[d]), r1 = Math.max(...dunAt[d]);
+    st.forEach((s, i) => { if (s.t !== 'accept' || s.dq !== d || s.in || i <= r0 || i > r1 || firstAcc[s.q] !== i) return;
+      const x = QA[s.q] || [], by = p => tin[p] != null && tin[p] < r0;
+      if ((x[10] || []).every(by) && (!(x[11] || []).length || x[11].some(by)) && (x[2] || 0) <= Math.floor(st[r0].lv || 1))
+        bad('dungeon ready', i, s.q, 'picked up after you first go into ' + d + ' (line ' + r0 + '): nothing it needs comes from inside'); }); });
+  // [class quest]
+  // (the same quest from several trainers, The Hunter's Path x3: one of them on the route is enough)
+  const onR = new Set(st.filter(s => s.q).map(s => s.q)), left = R.left || {}, onN = new Set([...onR].map(name));
+  G.classQuests(R).forEach(q => { const x = QA[q]; if (!x || onR.has(q) || onN.has(x[0]) || left[q] || (x[1] || 0) > 58 || x[21] & 16 || HOL.has(q) || x[3] && fac && x[3] !== fac) return;
+    onN.add(x[0]);
+    bad('class quest', -1, q, 'level ' + x[1] + ' ' + R.cls + ' quest: not on the route and no reason given'); });
   return out;
 }
 

@@ -3906,8 +3906,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var o = function (x) { var i = pick.sts.indexOf(x); return i < 0 ? x.gi : i; };
     return catchNext().filter(function (x) { return x === skipStop || x.ch !== c && o(x) > o(last); })[0] || skipStop;
   }
+  // (Jun 3 Dec: "Then 7 Bloodmage Drazial ... Then 10 Orgrimmar, its so confusing": each part counts its stops from 1, so
+  // a trip across parts reads as one sequence of its own: go 1, go 2, ... and "Next: go 2 · Bloodmage Drazial")
+  var goNum = function (st) { var k = goSeq().indexOf(st); return k < 0 ? '' : String(k + 1); };
   var thenHtml = function (t) {
-    return (t === skipStop ? 'Then back to ' : 'Then ') + '<button type="button" class="cu-bk" data-go="' + t.gi + '">' + t.num + ' ' + esc(t.title) + ' · ' + esc(stZone(t) || t.ch.name) + ' →</button>';
+    if (t === skipStop) return 'Then back to <button type="button" class="cu-bk" data-go="' + t.gi + '">' + t.num + ' ' + esc(t.title) + ' · ' + esc(stZone(t) || t.ch.name) + ' →</button>';
+    return 'Next: <button type="button" class="cu-bk" data-go="' + t.gi + '">go ' + goNum(t) + ' · ' + esc(t.title) + ' · ' + esc(stZone(t) || t.ch.name) + ' →</button>';
   };
   function drawChapter() {
     var c = chaps[cur]; if (!c) return;
@@ -3932,8 +3936,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (stopDone(st)) return x;
       if (isSkip(st)) return x.replace('class="stop', 'class="stop cu-skip');
       if (!cs || cs.indexOf(st) < 0) return x;
-      x = x.replace('class="stop', 'class="stop cu-go').replace('<span class="n">', '<span class="cu-m">go</span><span class="n">');
-      if (st === last) return x + '<div class="cu-last">Last stop here. ' + thenHtml(tn) + '</div>';
+      x = x.replace('class="stop', 'class="stop cu-go').replace('<span class="n">', '<span class="cu-m">go ' + goNum(st) + '</span><span class="n">');
+      if (st === last) return x + '<div class="cu-last">' + (tn === skipStop ? 'Last stop here. ' : '') + thenHtml(tn) + '</div>';
       var gn = gs[gs.indexOf(st) + 1];   // (the next going-back stop is in another part: say so, so the trip line after this stop reads right)
       return gn && gn.ch !== c ? x + '<div class="cu-last">' + thenHtml(gn) + '</div>' : x;
     };
