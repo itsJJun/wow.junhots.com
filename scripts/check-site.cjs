@@ -17,6 +17,8 @@
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
 //   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
+//   chain    a quest page's chain (4 Dec, Jun saw "The Rise of the Machines › The Rise of the Machines"): numbered steps in
+//            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -35,6 +37,7 @@ function serve() {
   return new Promise(res => {
     const srv = http.createServer((req, rsp) => {
       let p = decodeURIComponent(req.url.split('?')[0]);
+      if (/^\/quest\/\d+(\/[^/]*)?$/.test(p)) p = '/quest/index.html';   // the Worker's own quest page route
       let f = path.join(ROOT, p);
       if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
       if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
@@ -371,6 +374,55 @@ function pages() {
     const zl = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.zn')].map(t => t.textContent.trim()));
     zl.length && zl.every(t => t === 'The Barrens') && /z=The\+Barrens/.test(pg.url()) && !/v=zones/.test(pg.url()) ? ok('quests', '/quest/?v=zones', `a zone opens its ${zl.length}+ quests in the list`) : fail('quests', '/quest/?v=zones', `clicking The Barrens gave ${zl.length} rows (${[...new Set(zl)].slice(0, 3)}) at ${pg.url()}`);
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- chain: a quest page lists its whole chain as numbered steps (4 Dec, the doubled name Jun saw) ----
+  console.log('chain: quest pages list the chain in order');
+  {
+    const pg = await newPage();
+    const rows = () => pg.evaluate(() => [...document.querySelectorAll('#hqChain .hq-crow')].map(li => ({
+      step: li.querySelector('.hq-disc').textContent.trim(), name: li.querySelector('.hq-cn').textContent.trim(),
+      part: (li.querySelector('.hq-cpt') || {}).textContent || '', cur: li.classList.contains('cur'), done: li.classList.contains('dn'),
+      next: !!li.querySelector('.hq-cnext'), meta: li.querySelector('.hq-cm').textContent, far: li.classList.contains('far'), shown: li.offsetParent !== null })));
+    const open = async id => { await pg.goto(BASE + 'quest/' + id, { waitUntil: 'load' }); await until(pg, async () => (await rows()).length > 0, 10000); return rows(); };
+    // the bug: The Rise of the Machines listed twice with no order
+    let r = await open(4062);
+    const rotm = r.length === 3 && r.map(x => x.step).join() === '1,2,3' && r.map(x => x.part).join() === 'Part 1 of 3,Part 2 of 3,Part 3 of 3' && r[1].cur;
+    rotm ? ok('chain', '/quest/4062', 'The Rise of the Machines: steps 1, 2, 3, each "Part N of 3", this quest marked') : fail('chain', '/quest/4062', 'rows ' + JSON.stringify(r));
+    // never the same name twice without a part number, on a few chains
+    for (const id of [4062, 783, 8994, 4061]) {
+      r = id === 4062 ? r : await open(id);
+      const seen = {}, dup = r.filter(x => !x.part && (seen[x.name] = (seen[x.name] || 0) + 1) > 1);
+      !dup.length && r.some(x => x.cur) ? ok('chain', '/quest/' + id, `${r.length} steps, no name twice without a part number`) : fail('chain', '/quest/' + id, `doubled: ${dup.map(x => x.name)}, this quest ${r.some(x => x.cur) ? '' : 'not '}marked`);
+    }
+    // any order: Elwynn's 5a and 5b; numbers in order with no gaps
+    r = await open(783);
+    const nums = r.map(x => parseInt(x.step, 10)), gap = nums.some((n, i) => i && (n < nums[i - 1] || n > nums[i - 1] + 1));
+    r.some(x => /^\d+a$/.test(x.step)) && r.some(x => /^\d+b$/.test(x.step)) && nums[0] === 1 && !gap ? ok('chain', '/quest/783', 'any-order steps share a number (' + r.map(x => x.step).join(' ') + ')') : fail('chain', '/quest/783', 'steps ' + r.map(x => x.step).join(' '));
+    // a long chain folds around this quest, Show all opens it and closes it
+    r = await open(8994);
+    const vis = r.filter(x => x.shown).length;
+    if (r.length > 10 && vis <= 9 && r.find(x => x.cur).shown) {
+      await pg.click('.hq-call'); const all = (await rows()).filter(x => x.shown).length;
+      await pg.click('.hq-call'); const back = (await rows()).filter(x => x.shown).length;
+      all === r.length && back === vis ? ok('chain', '/quest/8994', `long chain shows ${vis} of ${r.length}, Show all opens and closes it`) : fail('chain', '/quest/8994', `Show all gave ${all} of ${r.length}, then ${back}`);
+    } else fail('chain', '/quest/8994', `long chain shows ${vis} of ${r.length} rows`);
+    // your game file: a done quest gets a tick, the first one not done says Next for you; an Alliance chain stays whole for a Horde file
+    await pg.goto(BASE + 'quest/783', { waitUntil: 'load' }); await until(pg, async () => (await rows()).length > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => (await rows()).some(x => x.done), 5000); r = await rows();
+    r.length === 7 && r[0].done && r[0].step === '' && r[1] && r[1].next ? ok('chain', '/quest/783', 'game file: done quest ticked, the next one says Next for you') : fail('chain', '/quest/783', 'with the game file: ' + JSON.stringify(r.slice(0, 3)));
+    // class versions: the file says WARLOCK, so of the 8 class versions of Just Compensation only the Warlock one is left
+    await pg.goto(BASE + 'quest/8994', { waitUntil: 'load' });
+    await until(pg, async () => (await rows()).filter(x => x.name === 'Just Compensation').length === 1, 8000);
+    const jc = (await rows()).filter(x => x.name === 'Just Compensation');
+    jc.length === 1 && /Warlock/.test(jc[0].meta) ? ok('chain', '/quest/8994', 'game file: only your class\'s version of a class quest') : fail('chain', '/quest/8994', 'class versions shown: ' + jc.map(x => x.meta).join(' | '));
+    pg.errs.length ? fail('chain', '/quest/', pg.errs.join(' | ')) : ok('chain', '/quest/', 'no script errors');
     await pg.context().close();
   }
 
