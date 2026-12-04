@@ -204,6 +204,17 @@ def export(data_dir):
     for q in sorted(usedQ):
         t = (Q.get(str(q)) or [None] * 6)[5] or ''
         if re.search(r'\b(use|using|with)\b', t, re.I): b.append('[%d]=%s,\n' % (q, lua(t)))
+    # the quest's own words for quests a route hands in with no line to do them (Jun 29 Nov: a Do step between every
+    # Accept and Turn in; 4 Dec: Winter Frontier Fishery, nowhere known to fish its squid): the guide's live Do line
+    # says how, in the game's words ("Fish up 10 Winter Squid for Kurll at Valormok.")
+    nodo = set()
+    for rf in glob.glob(os.path.join(data_dir, 'routes', '*.json')):
+        rs = json.load(open(rf))['steps']
+        nodo |= {s['q'] for s in rs if s.get('q') and s['t'] == 'turnin'} - {s['q'] for s in rs if s.get('q') and s['t'] == 'do'}
+    b.append('}\nns.HOW = {\n')
+    for q in sorted(nodo & usedQ):
+        t = (Q.get(str(q)) or [None] * 6)[5] or ''
+        if t: b.append('[%d]=%s,\n' % (q, lua(t)))
     # quest items you use, from the game's files (scripts/guide_quest_items.py): item -> its quests on the route
     qip = os.path.join(REPO, 'scripts/data/guide-quest-items.json')
     b.append('}\nns.QI = {\n')
