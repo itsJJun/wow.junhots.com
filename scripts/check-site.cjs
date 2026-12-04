@@ -11,11 +11,12 @@
 //            buttons twice with the same file, a linked WoW folder's Refresh 3 times,
 //            and a pick that lands after the menu was redrawn while the file picker was open
 //   quests   the Quests page (4 Dec): every quest listed, name search, filters kept in the address and after a reload,
-//            sorting, and a game file ticks done quests and sets the class
+//            sorting, and a game file ticks done quests and sets the class; Zones by level: ranges, faction, a zone opens its quests
 //   search   the site search (4 Dec): on every page, "/" and the Search button open it, it finds dungeons and quests, Enter opens
 //   fixed    one check per site bug Jun reported before 4 Dec (Gear upgrades items, duplicates, AH house, blank saves;
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
+//   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -356,6 +357,19 @@ function pages() {
     const done = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList tr')].some(r => /A Threat Within/.test(r.textContent) && r.querySelector('.hq-done'))), 5000);
     const who = await pg.evaluate(() => (document.querySelector('.hq-cnt') || {}).textContent || '');
     done && /Warlock/.test(who) ? ok('quests', '/quest/', 'game file: done quest ticked, class from the file') : fail('quests', '/quest/', `game file: tick ${done ? 'shown' : 'missing'}, count line "${who}"`);
+    // Zones by level: every leveling zone with its main range, a faction leaves out the other's zones, a zone opens its quests
+    const zones = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hq-zr')].map(r => [r.dataset.zone, r.querySelector('.rg').textContent])));
+    await pg.goto(BASE + 'quest/?v=zones&fac=', { waitUntil: 'load' }); await until(pg, async () => Object.keys(await zones()).length > 0, 10000);
+    let zs = await zones(); const zr = n => (zs[n] || '').split('–').map(Number);
+    const zok = Object.keys(zs).length >= 35 && zr('Durotar')[0] <= 8 && zr('Durotar')[1] <= 14 && zr('Westfall')[0] >= 8 && zr('Westfall')[1] <= 22 && zr('Felwood')[0] >= 48 && !zs['Orgrimmar'];
+    zok ? ok('quests', '/quest/?v=zones', `${Object.keys(zs).length} zones, Durotar ${zs['Durotar']}, Westfall ${zs['Westfall']}, Felwood ${zs['Felwood']}`) : fail('quests', '/quest/?v=zones', 'ranges: ' + JSON.stringify(zs).slice(0, 300));
+    await pg.click('#hqFlt [data-fac="H"]'); await until(pg, async () => !(await zones())['Elwynn Forest']);
+    zs = await zones();
+    !zs['Elwynn Forest'] && !zs['Duskwood'] && zs['The Barrens'] && zs['Stranglethorn Vale'] ? ok('quests', '/quest/?v=zones', 'Horde: Alliance zones left out, shared zones kept') : fail('quests', '/quest/?v=zones', 'Horde shows ' + Object.keys(zs).join(', '));
+    await pg.click('.hq-zr[data-zone="The Barrens"]');
+    await until(pg, async () => await rows() > 0);
+    const zl = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.zn')].map(t => t.textContent.trim()));
+    zl.length && zl.every(t => t === 'The Barrens') && /z=The\+Barrens/.test(pg.url()) && !/v=zones/.test(pg.url()) ? ok('quests', '/quest/?v=zones', `a zone opens its ${zl.length}+ quests in the list`) : fail('quests', '/quest/?v=zones', `clicking The Barrens gave ${zl.length} rows (${[...new Set(zl)].slice(0, 3)}) at ${pg.url()}`);
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
   }
@@ -552,6 +566,31 @@ function pages() {
     const f = res.fresh, l = res.late;
     f && f.ok && !f.old && !/not loaded/.test(f.txt) && l && l.old ? ok('fixed', '/' + p, 'AH prices in the side panel follow the hourly prices: fresh shows the time, 3+ hours behind is marked (25 Nov)')
       : fail('fixed', '/' + p, `AH prices badge: fresh ${JSON.stringify(f)}, 5 hours behind ${JSON.stringify(l)} (25 Nov: stuck "2 days old")`);
+  }
+
+  // ---- talents: the build order (4 Dec, after wowf.io): each point's level, in click order, kept in the link ----
+  console.log('talents: build order with a level for each point');
+  {
+    const p = 'talent-planner/', pg = await newPage();
+    await pg.goto(BASE + p + '#warlock-0-60-0', { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    const can = () => pg.$$eval('.t.can', a => a.map(x => x.dataset.n));
+    const c1 = await can(); for (const id of [c1[1], c1[0], c1[1]]) if (id) await pg.click(`.t[data-n="${id}"]`);
+    const ord = () => pg.evaluate(() => [...document.querySelectorAll('#order li')].map(li => li.querySelector('.lv').textContent + ' ' + li.querySelector('b').textContent));
+    const a = await ord(), h = await pg.evaluate(() => location.hash);
+    a.length === 3 && /^10 /.test(a[0]) && /^12 /.test(a[2]) && a[0].slice(3) === a[2].slice(3) && /-o\w+$/.test(h) ? ok('talents', '/' + p, 'three clicks: levels 10, 11, 12 in click order, order in the link') : fail('talents', '/' + p, `order ${JSON.stringify(a)}, link ${h}`);
+    const pg2 = await newPage();
+    await pg2.goto(BASE + p + h, { waitUntil: 'load' }); await pg2.waitForTimeout(800);
+    JSON.stringify(await pg2.evaluate(() => [...document.querySelectorAll('#order li')].map(li => li.querySelector('.lv').textContent + ' ' + li.querySelector('b').textContent))) === JSON.stringify(a) ?
+      ok('talents', '/' + p, 'the shared link opens the same build order') : fail('talents', '/' + p, 'the shared link opened another order');
+    // a link from before the order existed: points go in row by row
+    await pg2.goto(BASE + p + '#warlock-05-60-0', { waitUntil: 'load' }); await pg2.reload({ waitUntil: 'load' }); await pg2.waitForTimeout(800);
+    const old = await pg2.evaluate(() => [...document.querySelectorAll('#order li .lv')].map(x => x.textContent));
+    old.length === 1 && old[0] === '10–14' ? ok('talents', '/' + p, 'an older link without an order still lists levels 10–14') : fail('talents', '/' + p, 'older link: ' + JSON.stringify(old));
+    // taking a point back removes it from the order
+    await pg.click(`.t[data-n="${c1[1]}"]`, { button: 'right' });
+    (await ord()).length === 2 ? ok('talents', '/' + p, 'taking a point back takes its level off the order') : fail('talents', '/' + p, 'after a right-click: ' + JSON.stringify(await ord()));
+    pg.errs.length || pg2.errs.length ? fail('talents', '/' + p, pg.errs.concat(pg2.errs).join(' | ')) : 0;
+    await pg.context().close(); await pg2.context().close();
   }
 
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----
