@@ -1782,7 +1782,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var off = same && g.offQ ? Object.keys(rng(g.offQ)).map(Number) : null;
     if (String(off) !== String(GOFF)) { GOFF = off; ch = true; }
     // your standings (Guide 0.3.68 site.rep: faction name -> 1 Hated .. 8 Exalted; site.repv, when there, the value itself)
-    var rp = same && g.rep ? JSON.stringify({ s: g.rep, v: g.repv || null }) : null;
+    var rS = function (t) { var o = null; String(t || '').split(';').forEach(function (p) { var m = /^(.+)=(-?\d+)$/.exec(p.trim()); if (m) (o = o || {})[m[1]] = +m[2]; }); return o; };   // (Guide 0.3.69 flat: site.repS = "Timbermaw Hold=2;...", site.repV raw values)
+    var rs0 = g && (rS(g.repS) || g.rep), rp = same && rs0 ? JSON.stringify({ s: rs0, v: rS(g.repV) || g.repv || null }) : null;
     if (rp !== REPS0) { REPS0 = rp; REPS = rp && JSON.parse(rp); ch = true; }
     return ch;
   }

@@ -32,7 +32,7 @@ function gearFile(c, t) {
     '["quests"] = {\n["done"] = ' + luaList(c.done) + ',\n["log"] = ' + luaList(log) + ',\n["logTime"] = ' + t + ',\n["inLog"] = ' + c.log.length + ',\n},\n}\n';
 }
 function guideFile(c, t) {
-  const s = { rep: { 'Timbermaw Hold': 2 }, route: c.route, routeV: GJ.routes[c.route], data: GJ.data, addon: '0.3.45', v: 1, t: t, name: 'Testy', level: c.level, lines: c.lines,
+  const s = { repS: 'Timbermaw Hold=2', repV: 'Timbermaw Hold=-5000', rep: { 'Timbermaw Hold': 2 }, route: c.route, routeV: GJ.routes[c.route], data: GJ.data, addon: '0.3.45', v: 1, t: t, name: 'Testy', level: c.level, lines: c.lines,
     here: c.here, done: runs(c.gDone), hand: runs(c.gHand), skip: runs(c.gSkip), offQ: runs(c.offQ) };   // (rep first: a table inside site must not cut off the rest, Guide 0.3.68)
   return 'JunhotsGuideCharDB = {\n["site"] = {\n' + Object.keys(s).map(k => '["' + k + '"] = ' + (k === 'rep' ? '{ ' + Object.keys(s.rep).map(f => '["' + f + '"] = ' + s.rep[f]).join(', ') + ' }' : typeof s[k] === 'number' ? s[k] : JSON.stringify(String(s[k] == null ? '' : s[k])))).join(',\n') + ',\n},\n}\n';
 }
