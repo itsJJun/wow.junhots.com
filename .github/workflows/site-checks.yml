@@ -34,6 +34,10 @@ jobs:
       # Older checks that only ran in a local build until the 4 Dec audit, now on every PR: vendor prices match the game
       # and every Profession leveling/Craft finder profession loads (23 + 25 Nov), no one-point recipe detours (25 Nov),
       # the Gear Snapshot zip saves gear on Forever and skips blank loading-screen saves (28 + 30 Nov).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install lupa
       - name: Vendor prices, profession routes, Gear Snapshot zip
         run: |
           node scripts/check-vendor-prices.cjs
