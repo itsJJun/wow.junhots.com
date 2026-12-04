@@ -250,6 +250,36 @@ def externalize_data(s):
     return s[:m.start()] + '<script id="gdb" type="application/octet-stream" data-src="/data/%s"></script>' % name + s[m.end():]
 
 
+BIG_CONST = re.compile(r'^(<script>)?const ([A-Z][A-Z0-9_]*) = ([\[{].*?);?(</script>)?$', re.M)
+
+
+def externalize_consts(s, slug):
+    """Faster pages (4 Dec): a page's big built-in data (a top-level `const NAME = {...}` line over 40 KB) becomes
+    /data/<page>-<name>-<hash>.js, cached for good. The page then re-downloads only its own code when the site changes,
+    not the data. Same order as before: a plain <script src> runs where the line was."""
+    import hashlib
+    os.makedirs(os.path.join(PUB, 'data'), exist_ok=True)
+
+    def sub(m):
+        if len(m.group(0)) < 40000:
+            return m.group(0)
+        try:
+            json.loads(m.group(3))                     # one plain data value, nothing else on the line
+        except ValueError:
+            return m.group(0)
+        body = 'const %s = %s;\n' % (m.group(2), m.group(3))
+        pre = '%s-%s-' % (slug, m.group(2))
+        name = pre + hashlib.sha1(body.encode()).hexdigest()[:14] + '.js'
+        for old in os.listdir(os.path.join(PUB, 'data')):
+            if old.startswith(pre) and old.endswith('.js') and old != name:
+                os.remove(os.path.join(PUB, 'data', old))
+        open(os.path.join(PUB, 'data', name), 'w', encoding='utf-8').write(body)
+        tag = '<script src="/data/%s"></script>' % name
+        # close the script before it and open one after it, unless the line started or ended its own <script>
+        return ('' if m.group(1) else '</script>') + tag + ('' if m.group(4) else '<script>')
+    return BIG_CONST.sub(sub, s)
+
+
 def externalize_images(s):
     """Page weight (review 16 Nov): inline icons (data: URIs) become files under /assets/i/<hash>.<ext>. The browser
     caches them for good, pages share them, and only the icons a page actually shows are downloaded."""
@@ -281,7 +311,7 @@ def build_tool(t):
     cat = CAT_OF.get(t['id'])
     path = path_of(t['id'])
     s = open(os.path.join(SRC, t['src']), encoding='utf-8').read()
-    s = externalize_data(externalize_images(site_assets(strip_google_fonts(rewrite_links(s)))))
+    s = externalize_consts(externalize_data(externalize_images(site_assets(strip_google_fonts(rewrite_links(s))))), SLUG[t['id']])
     title = '%s · WoW Forever · junhots' % t['label']
     desc = t.get('blurb') or t.get('short') or ''
     if len(desc) > 200:

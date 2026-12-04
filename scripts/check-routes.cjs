@@ -11,12 +11,16 @@
 // Exits 1 on any problem.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 
-const html = fs.readFileSync(process.env.PL_PAGE || path.join(__dirname, '..', 'public', 'profession-leveling', 'index.html'), 'utf8');
+const page = process.env.PL_PAGE || path.join(__dirname, '..', 'public', 'profession-leveling', 'index.html');
+const html = fs.readFileSync(page, 'utf8');
+// the recipe data is in its own cached file since 4 Dec (<script src="/data/profession-leveling-DATA-<hash>.js">)
+const ext = /<script src="\/data\/(profession-leveling-DATA-[0-9a-f]+\.js)"><\/script>/.exec(html);
+const dsrc = ext ? fs.readFileSync(path.join(path.dirname(page), '..', 'data', ext[1]), 'utf8') : html;
 const a = html.indexOf('const ENGINE = (function'), b = html.indexOf('module.exports = ENGINE;', a);
-const d = html.indexOf('const DATA = '), e = html.indexOf('\n', d);
+const d = dsrc.indexOf('const DATA = '), e = dsrc.indexOf('\n', d);
 if (a < 0 || b < 0 || d < 0) { console.log('Route check: planner not found in the page'); process.exit(1); }
 const ctx = {};
-vm.runInNewContext(html.slice(a, b) + '0;\nthis.ENGINE = ENGINE;\n' + html.slice(d, e).replace(/^const DATA = /, 'this.DATA = '), ctx);
+vm.runInNewContext(html.slice(a, b) + '0;\nthis.ENGINE = ENGINE;\n' + dsrc.slice(d, e).replace(/^const DATA = /, 'this.DATA = '), ctx);
 const { ENGINE, DATA } = ctx;
 
 // the page's built-in prices: cheapest of auction house and vendor, else the wowtbc estimate
