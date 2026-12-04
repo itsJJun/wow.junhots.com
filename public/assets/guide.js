@@ -191,7 +191,9 @@
     for (var i = 0; i < n0; i++) ck = (ck * 31 + p.L[i][0].charCodeAt(0) * 7 + (p.L[i][1] || 0)) % 2147483629;
     // the route's own lines too (A, with all their quests and people) unless the addon's saved file shows it has this
     // site's route data: an addon from before the last route update still follows the plan
-    var same = last && infoJ && last.data && last.data === infoJ.data, A = same ? null : p.L.slice(0, n0);
+    // (guides 0.3.53-0.3.58 count a talk-to line as "g", not "n": their check fails, so they always get the lines. Jun 4 Dec)
+    var vOk = last && /^(\d+)\.(\d+)\.(\d+)$/.exec(last.addon || ''), fixed = vOk && (+vOk[1] * 1e6 + +vOk[2] * 1e3 + +vOk[3]) >= 3059;
+    var same = last && infoJ && last.data && last.data === infoJ.data && fixed, A = same ? null : p.L.slice(0, n0);
     var F = p.L.slice(n0);
     (A ? p.L : F).forEach(function (l) { var ex = l[8] || {}; if (l[1] && p.Q[l[1]]) Q[l[1]] = p.Q[l[1]]; ['dm', 'npc'].forEach(function (k) { if (ex[k] && p.NPC[ex[k]]) N[ex[k]] = p.NPC[ex[k]]; }); });
     var o = { v: 1, t: Math.floor(Date.now() / 1000), r: p.route, nm: p.name, n: n0, k: ck, C: p.C, A: A,
