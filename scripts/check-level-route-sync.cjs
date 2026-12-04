@@ -8,6 +8,8 @@
 //   skip line     an objective line skipped in the addon counts as done, and a newer game file doesn't undo it
 //   done line     a hand-in the game has done and the addon saved as done shows as done
 //   off-route     a quest the addon saved as done off the saved route (site.offQ) counts as done
+//   old done      Done clicked on an objective, then newer game files say it isn't finished: the Done goes, the
+//                 hand-in isn't ready (Jun 2 Dec, Revantusk Village)
 //   reputation    Hostile with Timbermaw Hold (site.rep, Jun 4 Dec): its givers' quests are left out, with the reason
 // Exits 1 on any problem or page error.
 const { chromium } = require('playwright');
@@ -26,8 +28,8 @@ const srv = http.createServer((q, r) => {
 const HOOK = '  window.__lrX = function (src) { return eval(src); };\n  function loadSPF(text) {';
 const runs = a => { a = [...new Set(a)].sort((x, y) => x - y); const o = []; for (let k = 0; k < a.length;) { let j = k; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; o.push(j === k ? String(a[k]) : a[k] + '-' + a[j]); k = j + 1; } return o.join(','); };
 const luaList = a => '{\n' + a.map(x => '\t' + x + ',\n').join('') + '}';
-function gearFile(c, t) {
-  const log = c.log.map(q => '{ ["id"] = ' + q + ', ["ready"] = false, ["obj"] = {}, ["title"] = "Q' + q + '" }');
+function gearFile(c, t, unf) {   // unf: a quest whose objective the file says is not finished
+  const log = c.log.map(q => '{ ["id"] = ' + q + ', ["ready"] = false, ["obj"] = {' + (q === unf ? ' { ["text"] = "Thing slain: 2/8", ["done"] = false },' : '') + '}, ["title"] = "Q' + q + '" }');
   return 'GearSnapshotDB = {\n["name"] = "Testy",\n["level"] = ' + c.level + ',\n["class"] = "' + c.cls + '",\n["time"] = ' + t + ',\n' +
     '["quests"] = {\n["done"] = ' + luaList(c.done) + ',\n["log"] = ' + luaList(log) + ',\n["logTime"] = ' + t + ',\n["inLog"] = ' + c.log.length + ',\n},\n}\n';
 }
@@ -59,6 +61,9 @@ function makeCase(R) {
   // a quest done off the saved route (site.offQ): a pickup ahead the game says you already did
   const iO = ahead((s, i) => s.t === 'accept' && s.q && s.q !== c.QS && s.q !== c.QT && !done.has(s.q) && !inLog.has(s.q) && !s.in && !s.dq);
   c.QO = iO >= 0 ? st[iO].q : null; if (c.QO) c.offQ.push(c.QO);
+  // a quest from your log with its objective line ahead (one line), for the old-done check
+  const iU = ahead((s) => s.t === 'do' && s.q && inLog.has(s.q) && (iD < 0 || s.q !== st[iD].q) && s.q !== c.QT && !s.in && !s.dq && !s.rd && st.filter(x => x.t === 'do' && x.q === s.q).length === 1);
+  if (iU >= 0) { c.iU = iU; c.QU = st[iU].q; }
   return c;
 }
 (async () => {
@@ -101,7 +106,14 @@ function makeCase(R) {
     // newer game files (the same state, saved a minute later): what the addon skipped stays done
     await put('#snapFile', 'GearSnapshot.lua', gearFile(c, t + 60));
     tell(await look(), ' (after newer game files)');
-    console.log(id + ': skip pickup ' + (c.QS || '-') + ', skip line ' + (c.iD != null ? c.iD + 1 : '-') + ', done line ' + (c.iT != null ? c.iT + 1 : '-') + ', off-route ' + (c.QO || '-'));
+    // old done: Done on that objective now, then newer game files that say it isn't finished
+    if (c.iU != null) {
+      await p.evaluate(i => window.__lrX('ticks[' + i + " + ':do'] = 1; saveTicks(); render(); 1"), c.iU);
+      await put('#snapFile', 'GearSnapshot.lua', gearFile(c, t + 120, c.QU));
+      const od = await p.evaluate(c => window.__lrX(`(function (c) { return { tick: !!ticks[c.iU + ':do'], nf: typeof nfQ === 'function' ? nfQ(c.QU) : null, left: !!objLeft(c.QU) }; })(${JSON.stringify(c)})`), c);
+      nChk++; if (od.tick || !od.left) bad.push(id + ': old done (quest ' + c.QU + ', line ' + (c.iU + 1) + '): Done kept after newer game files say it is not finished');
+    }
+    console.log(id + ': skip pickup ' + (c.QS || '-') + ', skip line ' + (c.iD != null ? c.iD + 1 : '-') + ', done line ' + (c.iT != null ? c.iT + 1 : '-') + ', off-route ' + (c.QO || '-') + ', old done ' + (c.QU || '-'));
     await ctx.close();
   }
   await b.close(); srv.close();
