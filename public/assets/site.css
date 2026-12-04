@@ -479,3 +479,5 @@ html.ws-site .zone.orange { color: #ff8040 !important; } html.ws-site .zone.yell
 /* chosen tabs are bronze with light text, so their small parts (level range, tick) can't go dark on bronze (Level route part tabs, 3 Dec and again 4 Dec; checked by scripts/check-site.cjs) */
 html.ws-site :is(.tab.on, button.on) i { color: var(--muted) !important; }
 html.ws-site :is(.tab.on, button.on) :is(.ck, .rd) { color: var(--ink) !important; }
+/* the gear-upgrade tag keeps its game arrow (the unboxed-marks rule above clears backgrounds) */
+html.ws-site span.tag.up { background: url(/assets/ui/hl-up-arrow.png) no-repeat left center / 12px 13px !important; padding-left: 16px !important; }

@@ -4,7 +4,7 @@
 //   node scripts/check-site.cjs            serves public/ itself and checks it
 //   BASE=https://wow.junhots.com/ node scripts/check-site.cjs   checks a running site instead
 // Checks (each one is a bug Jun hit):
-//   errors   every page opens with no script errors
+//   errors   every page opens with no script errors and no missing file (pictures in its styles too)
 //   reload   "Load game files" works again and again without refreshing the page (3 Dec, 4 Dec):
 //            the menu's Pick WTF folder 3 times with newer files each time, the menu's single-file Load twice with the
 //            same file, each page's own Load buttons twice with the same file, a linked WoW folder's Refresh 3 times,
@@ -88,8 +88,10 @@ function pages() {
   const newPage = async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const pg = await ctx.newPage();
-    pg.errs = [];
+    pg.errs = []; pg.missing = [];
     pg.on('pageerror', e => pg.errs.push(e.message.slice(0, 200)));
+    // a page's own file that is not there (Level route's upgrade arrow was a 404 for a week, 27 Nov - 4 Dec)
+    pg.on('response', r => { const u = r.url(); if (r.status() === 404 && u.startsWith(BASE) && !/\/api\//.test(u)) pg.missing.push(u.slice(BASE.length - 1)); });
     await pg.addInitScript(() => { window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
     // the site's own price feeds are not part of these checks
     await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
@@ -102,7 +104,11 @@ function pages() {
   for (const p of list) {
     const pg = await newPage();
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
-    pg.errs.length ? fail('errors', '/' + p, pg.errs.join(' | ')) : ok('errors', '/' + p);
+    // the style rules' pictures load only when something uses them: ask for every url() in the page's own styles
+    const urls = await pg.evaluate(() => { const out = new Set(); for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch (e) { continue; }
+      for (const r of rules) { const t = r.cssText || ''; for (const m of t.matchAll(/url\(["']?(\/[^"')]+)["']?\)/g)) out.add(m[1]); } } return [...out]; });
+    for (const u of urls) { const st = await pg.evaluate(async u => { try { return (await fetch(u, { method: 'HEAD' })).status; } catch (e) { return 0; } }, u); if (st === 404) pg.missing.push(u + ' (style)'); }
+    pg.errs.length ? fail('errors', '/' + p, pg.errs.join(' | ')) : pg.missing.length ? fail('errors', '/' + p, 'missing files: ' + [...new Set(pg.missing)].slice(0, 5).join(', ')) : ok('errors', '/' + p);
     await pg.context().close();
   }
 
