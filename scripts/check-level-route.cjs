@@ -55,7 +55,10 @@ const HOOK = `
     },
     // the trip back: how many stops, and the zones they are in (far visits, Jun 4 Dec)
     trip: function () { render(); if (!pick || !skipStop) return { n: 0, z: [] }; var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }), z = [];
-      L.forEach(function (st) { var w = stW(st); if (w && z.indexOf(zn(w.z)) < 0) z.push(zn(w.z)); }); return { n: L.length, z: z }; },
+      L.forEach(function (st) { var w = stW(st); if (w && z.indexOf(zn(w.z)) < 0) z.push(zn(w.z)); });
+      // each stop's dungeon and pickups (a dungeon waits for its pickups, Jun 4 Dec at Kargath)
+      var sq = L.map(function (st) { var a = []; st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'accept' && s.q) a.push(s.q); }); }); return { d: st.loc && st.loc.dun || '', a: a, t: st.title }; });
+      return { n: L.length, z: z, s: sq }; },
     // the quests the page says to abandon: [quest, state, no-time-data quest, trip secs, dungeon quest]
     ab: function (extra) { extra.forEach(function (q) { if (!logQ.has(q)) logQ.set(q, { ready: false, obj: [], title: '' }); }); applyQuests(); render();
       if (typeof ABQ === 'undefined') return null;   // (a page from before the abandon rules)
@@ -323,6 +326,13 @@ let PORT;
         if (c.far) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (far visits, Jun 4 Dec)
           if (tr.n > c.far.maxStops) bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', tr.n + ' stops', 'want ' + c.far.maxStops + ' or fewer']);
           c.far.out.filter(z => tr.z.includes(z)).forEach(z => bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', z, tr.z.join(', ')])); }
+        if (c.dunReady) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (Jun 4 Dec, Kargath: into Blackrock Depths 4 times, pickups after)
+          const D = c.dunReady.dungeon, at = (tr.s || []).map((x, k) => x.d === D ? k : -1).filter(k => k >= 0), first = at.length ? at[0] : Infinity;
+          const visits = at.filter((k, n) => n === 0 || at[n - 1] !== k - 1).length;
+          if (visits > c.dunReady.maxVisits) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', D + ' ' + visits + ' visits', 'want ' + c.dunReady.maxVisits + ' or fewer']);
+          c.dunReady.before.forEach(q => { const k = (tr.s || []).findIndex(x => x.a.includes(q));
+            if (k < 0) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', q, 'pickup not on the trip']);
+            else if (k > first) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', q, 'picked up at trip stop ' + (k + 1) + ', ' + D + ' at ' + (first + 1)]); }); }
         await p.evaluate(c => window.__lrT.setCase(c), c); abChk(await p.evaluate(() => window.__lrT.ab([])), c.level, 'case ' + f);
       }
       // one block per NPC at a stop (Jun 29 Nov: Hadoken Swiftstrider twice at Camp Mojache)

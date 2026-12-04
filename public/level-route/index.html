@@ -2938,6 +2938,55 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     return [].concat.apply([], out.map(function (v) { return v.sts; })).filter(function (st) {
       return frozen.indexOf(st) >= 0 || st.rows.some(function (r) { return open(r) && stepsOf(r).some(function (s) { return s.q && (!cut[s.q] || keepS(s)); }); }); });
   }
+  // The trip's order, whichever way it was made (nearest first, the route's own order, stops on the way): a dungeon only
+  // once you have its pickups near its door, and once, unless a quest needs a hand-in or pickup outside in between
+  // (Jun 4 Dec at Kargath: four trips into Blackrock Depths, Dark Iron Legacy picked up after all of them). A stop is
+  // moved only when no line of the trip then comes before what it needs. Checked: scripts/check-level-route-trip.cjs.
+  function tripSim(sts) {
+    var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), hist = [], bad = 0, oLeft = {};
+    var lines = sts.map(function (st) { var a = []; st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.q && !doneQ.has(s.q) && !rdOff(s) && !(s.t === 'accept' && logQ.has(s.q))) a.push(s); }); }); return a; });
+    lines.forEach(function (a) { a.forEach(function (s) { if (s.t === 'do' && !inLogDone(s)) oLeft[s.q] = (oLeft[s.q] || 0) + 1; }); });
+    lines.forEach(function (a) { hist.push({ have: new Set(have), tin: new Set(tin) });
+      a.forEach(function (s) { var q = s.q;
+        if (s.t === 'accept') { if (!preOk(q, tin)) bad++; have.add(q); }
+        else if (!have.has(q)) bad++;
+        else if (s.t === 'do' && !inLogDone(s) && oLeft[q]) oLeft[q]--;
+        if (s.t === 'turnin') { if (oLeft[q]) bad++; tin.add(q); } }); });
+    hist.push({ have: have, tin: tin });
+    return { bad: bad, hist: hist, lines: lines };
+  }
+  var preOk = function (q, T) { var p = (M.quests[q] || [])[9] || [[], []]; return p[0].every(function (y) { return T.has(y); }) && (!p[1].length || p[1].some(function (y) { return T.has(y); })); };
+  var DUNQ = null, DUNQR = null;
+  function dunQ() { if (DUNQR !== R) { DUNQ = {}; DUNQR = R; R.steps.forEach(function (s) { if (s.q && (s.dun || s.dq)) (DUNQ[s.dun || s.dq] = DUNQ[s.dun || s.dq] || {})[s.q] = 1; }); } return DUNQ; }
+  var stDun = function (st) { return st.loc && st.loc.dun || null; };
+  // the dungeon's pickups near its door that the trip has after its first visit, though you could take them before
+  function dunLate(sts, sim, f) { var D = stDun(sts[f]), dq = dunQ()[D], w0 = stW(sts[f]), out = [];
+    if (!dq || !w0) return out;
+    sts.forEach(function (x, k) { if (k <= f || stDun(x) === D) return; var wx = stW(x); if (!wx || wx.w[0] !== w0.w[0] || Math.hypot(wx.w[1] - w0.w[1], wx.w[2] - w0.w[2]) > 2500) return;
+      if (sim.lines[k].some(function (s) { return s.t === 'accept' && dq[s.q] && !sim.hist[f].have.has(s.q) && preOk(s.q, sim.hist[f].tin); })) out.push(k); });
+    return out; }
+  function dunFix(sts, frozen) {
+    for (var it = 0; it < 40; it++) {
+      var sim = tripSim(sts), moved = false, seen = {};
+      for (var f = 0; f < sts.length && !moved; f++) { var D = stDun(sts[f]); if (!D || seen[D]) continue; seen[D] = 1;
+        var late = dunLate(sts, sim, f);
+        for (var j = 0; j < late.length && !moved; j++) { var x = sts[late[j]]; if (frozen.indexOf(x) >= 0) continue;
+          var t = sts.slice(0, f).concat([x], sts.slice(f).filter(function (y) { return y !== x; }));
+          if (tripSim(t).bad <= sim.bad) { sts = t; moved = true; continue; }
+          // (or the dungeon visit after that stop, when the stop can't come sooner)
+          var e = f; while (e + 1 < sts.length && stDun(sts[e + 1]) === D) e++;
+          var run = sts.slice(f, e + 1); if (run.some(function (y) { return frozen.indexOf(y) >= 0; })) continue;
+          var rest = sts.filter(function (y) { return run.indexOf(y) < 0; }), xi = rest.indexOf(x), t3 = rest.slice(0, xi + 1).concat(run, rest.slice(xi + 1));
+          if (tripSim(t3).bad <= sim.bad) { sts = t3; moved = true; } }
+        // a later visit to the same dungeon joins the one before when nothing in between is needed for it
+        var runs = [], cur = null; if (!moved) sts.forEach(function (x, k) { if (stDun(x) === D) { if (cur && cur[1] === k - 1) cur[1] = k; else runs.push(cur = [k, k]); } });
+        for (var v = 1; v < runs.length && !moved; v++) { var grp = sts.slice(runs[v][0], runs[v][1] + 1); if (grp.some(function (y) { return frozen.indexOf(y) >= 0; })) continue;
+          var t2 = sts.slice(0, runs[v - 1][1] + 1).concat(grp, sts.slice(runs[v - 1][1] + 1).filter(function (y) { return grp.indexOf(y) < 0; }));
+          if (tripSim(t2).bad <= sim.bad) { sts = t2; moved = true; } } }
+      if (!moved) break;
+    }
+    return sts;
+  }
   // there and back between where you left off and a stop
   function tripSecs(st, L) {
     var hs = pick && skipStop ? skipStop : hereStop, w0 = function (x) { return x && x.rows.map(function (r) { return r.s; }).find(function (s) { return s && s.w; }); };
@@ -3247,20 +3296,32 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (ok && nIn > 40 && st.rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q && !have.has(s.q); }); })) ok = false;
         return ok ? [h2, t2, o2] : null;
       };
+      // a dungeon waits for its pickups on the way (Jun 4 Dec at Kargath: the trip went into Blackrock Depths four times,
+      // first only to hand in Commander Gor'shak, with Dark Iron Legacy and The Heart of the Mountain still to pick up):
+      // a stop in a dungeon goes only once no other stop near its door (same continent, 2500 yd) you can do now picks
+      // up a quest for that dungeon. Everything inside is then one visit (the zone you are in first, below)
+      var dunQ = {}; R.steps.forEach(function (s) { if (s.q && (s.dun || s.dq)) (dunQ[s.dun || s.dq] = dunQ[s.dun || s.dq] || {})[s.q] = 1; });
+      var dunOf = function (st) { return st.loc && st.loc.dun || null; };
       while (cand.length) {
-        var bk = -1, bd = Infinity, bs = null;
+        var bk = -1, bd = Infinity, bs = null, cM = new Map(), can0 = can;
+        can = function (st) { if (!cM.has(st)) cM.set(st, can0(st)); return cM.get(st); };
+        var held = function (st) { var D = dunOf(st); if (!D || !dunQ[D]) return false; var w0 = stW(st).w;
+          return cand.some(function (x) { if (x === st || dunOf(x) === D) return false; var wx = stW(x).w; if (wx[0] !== w0[0] || Math.hypot(wx[1] - w0[1], wx[2] - w0[2]) > 2500) return false;
+            return x.rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q && dunQ[D][s.q] && !have.has(s.q) && !doneQ.has(s.q); }); }) && !!can(x); }); };
+        var ok = function (st) { return !held(st) && can(st); };
         // a part keeps its own order, but a stop you can't do yet (a pickup you skipped, Jun 3 Dec: the Dark Portal's Fel
         // Essence waited behind Drazial's hand-ins of skipped quests, so it went after Orgrimmar and Felwood) holds nothing up
         // (the zone you are in first: Jun 4 Dec, the trip left Desolace for Mulgore and came back for three hand-ins)
-        var inZ = cand.some(function (x) { return zn(stW(x).z) === pz && stW(x).w[0] === pc && can(x); });
-        cand.forEach(function (st, k) { if (!nearP(st) || inZ && zn(stW(st).z) !== pz || cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && nearP(x) && can(x); })) return;
-          var c2 = can(st); if (!c2) return; var w0 = stW(st).w, d = Math.hypot(w0[1] - pos[0], w0[2] - pos[1]); if (d < bd) { bd = d; bk = k; bs = c2; } });
+        var inZ = cand.some(function (x) { return zn(stW(x).z) === pz && stW(x).w[0] === pc && ok(x); });
+        cand.forEach(function (st, k) { if (!nearP(st) || inZ && zn(stW(st).z) !== pz || cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && nearP(x) && ok(x); })) return;
+          var c2 = ok(st) && can(st); if (!c2) return; var w0 = stW(st).w, d = Math.hypot(w0[1] - pos[0], w0[2] - pos[1]); if (d < bd) { bd = d; bk = k; bs = c2; } });
         // nothing near: the nearest stop anywhere you can do (Jun 4 Dec, level 57: "im actually losing more time traveling";
         // the trip went part by part, Feralas, Arathi Highlands, Blasted Lands, then back to Azshara). Kept only when
         // the whole order is faster than the route's own (below)
-        if (bk < 0) cand.forEach(function (st, k) { var c2 = can(st); if (!c2) return; var w0 = stW(st).w, d = (w0[0] === pc ? 0 : 1e5) + Math.hypot(w0[1] - pos[0], w0[2] - pos[1]);
-          if (cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && zn(stW(x).z) === zn(stW(st).z) && can(x); })) return;   // (in a zone, a part keeps its own order)
-          if (d < bd) { bd = d; bk = k; bs = c2; } });
+        [ok, can].forEach(function (okF) { if (bk < 0) cand.forEach(function (st, k) { var c2 = okF(st) && can(st); if (!c2) return; var w0 = stW(st).w, d = (w0[0] === pc ? 0 : 1e5) + Math.hypot(w0[1] - pos[0], w0[2] - pos[1]);
+          if (cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && zn(stW(x).z) === zn(stW(st).z) && okF(x); })) return;   // (in a zone, a part keeps its own order)
+          if (d < bd) { bd = d; bk = k; bs = c2; } }); });   // (a held dungeon still goes when nothing else can)
+        can = can0;
         if (bk < 0) break;
         var st1 = cand.splice(bk, 1)[0], w1 = stW(st1, true).w; first.push(st1); have = bs[0]; tin = bs[1]; oLeft = bs[2]; pos = [w1[1], w1[2]]; pc = w1[0]; pz = zn(stW(st1, true).z);
       }
@@ -3284,6 +3345,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       best.sts = onTheWay(best.sts);
     }
     best.sts = farCut(best.sts, L, PACE, frozen, nearYou);   // (in the order you'll go: the travel each visit adds)
+    best.sts = dunFix(best.sts, frozen);   // (dungeons: pickups first, one visit; whichever order won)
     if (!best.sts.length) return;
     best.st = best.sts[0];
     pick = best; skipStop = hereStop; hereStop = best.st; here = best.st.rows[0].n;

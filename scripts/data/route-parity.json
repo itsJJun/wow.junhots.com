@@ -366,6 +366,26 @@
    "status": "paste",
    "why": "which far visits the trip back leaves out (Jun 4 Dec, level 57) reaches the addon in the pasted plan"
   },
+  "page:dunLate": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
+  },
+  "page:dunQ": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
+  },
+  "page:preOk": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
+  },
+  "page:stDun": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
+  },
+  "page:tripSim": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
+  },
   "page:farOf": {
    "status": "page",
    "why": "drawing the page"
