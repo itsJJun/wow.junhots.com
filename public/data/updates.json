@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-04",
+    "kind": "new",
+    "title": "Level route: every class quest",
+    "text": "Your class quests are on the route now: 330 added across all routes. The few left out say why (not in the game, another class quest gives the same reward, or a dungeon part with no place yet).",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-04",
     "kind": "fix",
     "title": "Level route: load your files again without refreshing",
     "text": "On the Level route, \"Load game files\" opened once and then closed itself until you refreshed the page. It opens every time now, and a check on every page tests it before any change goes live.",
