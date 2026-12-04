@@ -10,6 +10,14 @@
   {
     "date": "2026-12-04",
     "kind": "new",
+    "title": "Level route: addon skips reach the site, steadier trips, a Skip button",
+    "text": "What you skip in the Junhots Guide addon is now skipped on the site too. The trip back starts with what is near you, only when that is faster, and keeps its order while you tick. Trip stops are numbered go 1, 2, 3 and each has a Skip button. Horde Warlocks take Hot and Itchy at Impsy (Zevrost doesn't give An Imp's Request), and battleground quests now match your level bracket.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-04",
+    "kind": "new",
     "title": "Know when your addons have an update",
     "text": "Get Gear Snapshot 1.14 once. From then on, when a file you load is from an older Gear Snapshot or Junhots Guide, the side panel shows \"New ... Update\" with the download one click away.",
     "link": "/setup/",
