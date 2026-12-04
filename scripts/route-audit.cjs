@@ -141,7 +141,7 @@ function audit(R) {
   // [class quest]
   // (the same quest from several trainers, The Hunter's Path x3: one of them on the route is enough)
   const onR = new Set(st.filter(s => s.q).map(s => s.q)), left = R.left || {}, onN = new Set([...onR].map(name));
-  G.classQuests(R).forEach(q => { const x = QA[q]; if (!x || onR.has(q) || onN.has(x[0]) || left[q] || (x[1] || 0) > 58 || x[21] & 16 || HOL.has(q) || x[3] && fac && x[3] !== fac) return;
+  G.classQuests(R).forEach(q => { const x = QA[q]; if (!x || onR.has(q) || onN.has(x[0]) || left[q] || (x[1] || 0) > 58 || x[21] & 16 || HOL.has(q) || x[3] && fac && x[3] !== fac || FFIX[q] && FFIX[q].not === fac || ((XQ[q] || {}).x || []).some(o => onR.has(o))) return;
     onN.add(x[0]);
     bad('class quest', -1, q, 'level ' + x[1] + ' ' + R.cls + ' quest: not on the route and no reason given'); });
   return out;
