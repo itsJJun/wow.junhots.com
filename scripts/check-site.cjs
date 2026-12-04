@@ -113,6 +113,22 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- worker: pages the Cloudflare Worker makes (only on a real site: BASE=<preview or live URL>) ----
+  if (process.env.BASE) {
+    console.log('worker: quest pages made by the Worker');
+    for (const [p, want] of [['quest/783', /\/quest\/783\/[a-z0-9-]+$/], ['quest/4201/the-love-potion', /\/quest\/4201\/the-love-potion$/]]) {
+      const pg = await newPage();
+      const r = await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+      const h1 = await pg.evaluate(() => { const h = document.querySelector('h1'); return h ? h.textContent.trim() : ''; });
+      const why = !r || r.status() !== 200 ? 'status ' + (r && r.status()) : !want.test(new URL(pg.url()).pathname) ? 'ended at ' + pg.url() : !h1 ? 'no title' : pg.errs.length ? pg.errs.join(' | ') : pg.missing.length ? 'missing files: ' + [...new Set(pg.missing)].slice(0, 5).join(', ') : '';
+      why ? fail('worker', '/' + p, why) : ok('worker', '/' + p, h1.slice(0, 40));
+      await pg.context().close();
+    }
+    const pg = await newPage(), r = await pg.goto(BASE + 'quest/99999999/none', { waitUntil: 'load' });
+    r && r.status() === 404 ? ok('worker', '/quest/99999999', 'unknown quest gives 404') : fail('worker', '/quest/99999999', 'unknown quest gave ' + (r && r.status()));
+    await pg.context().close();
+  }
+
   // ---- reload: menu Pick WTF folder, 3 rounds with newer files ----
   console.log('reload: Pick WTF folder 3 times in a row, no page refresh');
   for (const p of ['level-route/', 'gear-upgrades/', 'profession-leveling/', '']) {

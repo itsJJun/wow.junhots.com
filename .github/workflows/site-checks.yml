@@ -3,6 +3,7 @@
 # scripts/check-site.cjs: every page opens with no script errors; loading game files works again and again without a
 # page refresh (menu folder pick, single files, each page's own Load buttons, linked folder Refresh, a pick after the
 # menu was redrawn); no dark text on a chosen bronze/gold button. Add a check there for every site bug Jun reports.
+# Job "site" serves public/ itself and is required on main (ruleset "main"); job "preview" runs the same on the PR's preview.
 name: Site checks
 on:
   pull_request:
@@ -28,4 +29,46 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.49.1
           npx playwright install --with-deps chromium
       - name: Every page, every load button, colour rules
+        run: node scripts/check-site.cjs
+  # The same checks on this PR's real Cloudflare preview (Jun turned on Preview URLs 4 Dec), plus the pages only the
+  # Worker makes (quest pages). Waits until the preview serves this PR's files; skips with a note if none shows up.
+  preview:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Wait for this PR's preview
+        id: wait
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          alias=$(printf '%s' "$HEAD_REF" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//')
+          base="https://${alias}-junhots-wow.jjunbllc.workers.dev/"
+          echo "Preview: $base"
+          for i in $(seq 1 45); do
+            same=1
+            for f in index.html assets/site.js assets/site.css data/updates.json; do
+              curl -sf "$base$f" -o /tmp/got || { same=0; break; }
+              cmp -s /tmp/got "public/$f" || { same=0; break; }
+            done
+            if [ "$same" = 1 ]; then echo "base=$base" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 20
+          done
+          echo "::warning::No preview with this PR's files after 15 minutes ($base); preview checks skipped."
+      - uses: actions/setup-node@v4
+        if: steps.wait.outputs.base
+        with:
+          node-version: '22'
+      - name: Playwright and Chromium
+        if: steps.wait.outputs.base
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Every check on the preview, plus quest pages
+        if: steps.wait.outputs.base
+        env:
+          BASE: ${{ steps.wait.outputs.base }}
         run: node scripts/check-site.cjs
