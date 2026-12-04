@@ -1756,7 +1756,21 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // Load game files with JunhotsGuide.lua: the lines the addon saw done in game (not just ticked or skipped there) are
   // ticked here too, so this page is where the addon is (Jun 2 Dec). Only when the addon has this page's route, from
   // the same /reload as your Gear Snapshot file, and never against what your quest log says.
-  var SYNC = null, GH = null, GOFF = null;
+  var SYNC = null, GH = null, GOFF = null, REPS = null, REPS0 = null, REPWHY = {};
+  // quests a faction's NPCs won't give you at your standing (4 Dec: Jun Hostile with Timbermaw Hold, the Ursolan and
+  // Timbermaw Hold givers won't talk to him): route-meta.json rep (planner/reptable.py). The route's own hand-ins for
+  // that faction before the pickup count (from the bottom of your standing, or its value when the addon saved it).
+  var RSTAND = ['Hated', 'Hostile', 'Unfriendly', 'Neutral', 'Friendly', 'Honored', 'Revered', 'Exalted'], RBASE = [-42000, -6000, -3000, 0, 3000, 9000, 21000, 42000];
+  function repHide() {
+    REPWHY = {};
+    if (!REPS || !M.rep) return;
+    Object.keys(M.rep).forEach(function (fid) { var f = M.rep[fid], sid = +REPS.s[f.n]; if (!(sid >= 1 && sid <= 8)) return;
+      var v = REPS.v && REPS.v[f.n] != null ? +REPS.v[f.n] : RBASE[sid - 1], seen = {};
+      R.steps.forEach(function (s) { var q = s.q; if (!q || doneQ.has(q)) return;
+        if (s.t === 'accept' && f.need[q] != null && !seen[q]) { seen[q] = 1;
+          if (!logQ.has(q) && v < f.need[q]) { ABH.add(q); var ns = RBASE.filter(function (b) { return b <= f.need[q]; }).length; REPWHY[q] = { f: f.n, has: RSTAND[sid - 1], need: RSTAND[ns - 1] }; } }
+        else if (s.t === 'turnin' && f.gain[q] && !ABH.has(q)) v += f.gain[q]; }); });
+  }
   var rng = function (t) { var o = {}; String(t || '').split(',').forEach(function (p) { var m = /^(\d+)(?:-(\d+))?$/.exec(p.trim()); if (m) for (var n = +m[1]; n <= +(m[2] || m[1]); n++) o[n] = 1; }); return o; };
   // the guide addon's own list of quests it saw handed in (Guide 0.3.13 JunhotsGuideCharDB.handed), for this character
   function lrHanded(g) {
@@ -1767,6 +1781,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var same = !!(g && snap && !(g.name && snap.name && String(g.name).indexOf(snap.name) !== 0 && snap.name.indexOf(String(g.name)) !== 0));
     var off = same && g.offQ ? Object.keys(rng(g.offQ)).map(Number) : null;
     if (String(off) !== String(GOFF)) { GOFF = off; ch = true; }
+    // your standings (Guide 0.3.68 site.rep: faction name -> 1 Hated .. 8 Exalted; site.repv, when there, the value itself)
+    var rp = same && g.rep ? JSON.stringify({ s: g.rep, v: g.repv || null }) : null;
+    if (rp !== REPS0) { REPS0 = rp; REPS = rp && JSON.parse(rp); ch = true; }
     return ch;
   }
   // either/or pickups (a later quest needs one of 2+): once one is done, or the later quest is in your log or done, the
@@ -1997,7 +2014,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     DH = new Set(); ABH = new Set();
     var inR = {};
     R.steps.forEach(function (s) { if (s._lv0 == null) s._lv0 = s.lv; s.lv = s._lv0; if (s.q) inR[s.q] = 1; if (s.q && (s.in || s.dq)) DH.add(s.q); });
-    abList().concat(gSkip().q).forEach(function (q) { if (!logQ.has(q) && !doneQ.has(q) && !(QA && QA.q[q] && QA.q[q][21] & 16)) ABH.add(q); });   // (and pickups skipped in the addon)   // (a repeatable one handed in leaves no trace in your file)
+    abList().concat(gSkip().q).forEach(function (q) { if (!logQ.has(q) && !doneQ.has(q) && !(QA && QA.q[q] && QA.q[q][21] & 16)) ABH.add(q); });   // (and pickups skipped in the addon)
+    repHide();   // (a repeatable one handed in leaves no trace in your file)
     for (var mo = ABH.size > 0; mo;) { mo = false;
       Object.keys(inR).forEach(function (k) { var q = +k, p = (M.quests[q] || [])[9]; if (!p || ABH.has(q) || logQ.has(q) || doneQ.has(q)) return;
         var no = function (x) { return ABH.has(x) || !inR[x] && !doneQ.has(x) && !logQ.has(x); };
@@ -3393,6 +3411,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var t = WTRIP[p], why = WORTH[p] ? (t && t.up ? 'gear upgrade' : 'worth the trip') : WLATER[p] ? 'worth the trip, after this one' : t && t.sk ? 'skipped' : t ? 'not worth the trip' : '';
       return row(nm(+p), 'opens ' + ns.slice(0, 3).join(', ') + (ns.length > 3 ? ' +' + (ns.length - 3) : '') + (why ? ' · <b>' + why + '</b>' : ''), stopAt(a.n));
     }) });
+    var rq = Object.keys(REPWHY), rf = {};   // (route pickups, from repHide: one heading per faction)
+    rq.forEach(function (q) { var w = REPWHY[q], k = w.f + ' · you are ' + w.has; (rf[k] = rf[k] || []).push(row(nm(+q), 'needs ' + w.need)); });
+    if (rq.length) tiles.push({ k: 'rep', n: rq.length, label: 'left out: reputation', rows: [].concat.apply([], Object.keys(rf).map(function (k) { return ['<li class="ys-h">' + esc(k) + ' · ' + rf[k].length + '</li>'].concat(rf[k]); })) });
     // quest rewards that beat the gear you wear (from the Gear upgrades page)
     if (upMine) {
       var ur = [];

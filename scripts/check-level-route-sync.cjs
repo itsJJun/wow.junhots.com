@@ -8,6 +8,7 @@
 //   skip line     an objective line skipped in the addon counts as done, and a newer game file doesn't undo it
 //   done line     a hand-in the game has done and the addon saved as done shows as done
 //   off-route     a quest the addon saved as done off the saved route (site.offQ) counts as done
+//   reputation    Hostile with Timbermaw Hold (site.rep, Jun 4 Dec): its givers' quests are left out, with the reason
 // Exits 1 on any problem or page error.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -31,9 +32,9 @@ function gearFile(c, t) {
     '["quests"] = {\n["done"] = ' + luaList(c.done) + ',\n["log"] = ' + luaList(log) + ',\n["logTime"] = ' + t + ',\n["inLog"] = ' + c.log.length + ',\n},\n}\n';
 }
 function guideFile(c, t) {
-  const s = { route: c.route, routeV: GJ.routes[c.route], data: GJ.data, addon: '0.3.45', v: 1, t: t, name: 'Testy', level: c.level, lines: c.lines,
-    here: c.here, done: runs(c.gDone), hand: runs(c.gHand), skip: runs(c.gSkip), offQ: runs(c.offQ) };
-  return 'JunhotsGuideCharDB = {\n["site"] = {\n' + Object.keys(s).map(k => '["' + k + '"] = ' + (typeof s[k] === 'number' ? s[k] : JSON.stringify(String(s[k] == null ? '' : s[k])))).join(',\n') + ',\n},\n}\n';
+  const s = { rep: { 'Timbermaw Hold': 2 }, route: c.route, routeV: GJ.routes[c.route], data: GJ.data, addon: '0.3.45', v: 1, t: t, name: 'Testy', level: c.level, lines: c.lines,
+    here: c.here, done: runs(c.gDone), hand: runs(c.gHand), skip: runs(c.gSkip), offQ: runs(c.offQ) };   // (rep first: a table inside site must not cut off the rest, Guide 0.3.68)
+  return 'JunhotsGuideCharDB = {\n["site"] = {\n' + Object.keys(s).map(k => '["' + k + '"] = ' + (k === 'rep' ? '{ ' + Object.keys(s.rep).map(f => '["' + f + '"] = ' + s.rep[f]).join(', ') + ' }' : typeof s[k] === 'number' ? s[k] : JSON.stringify(String(s[k] == null ? '' : s[k])))).join(',\n') + ',\n},\n}\n';
 }
 // a character part way along the route: what is done, in the log, and what the addon saved
 function makeCase(R) {
@@ -87,10 +88,13 @@ function makeCase(R) {
       if (c.iD != null) o.skipLine = !!ticks[c.iD + ':do'] || !rowOf(c.iD);
       if (c.iT != null) o.doneLine = doneQ.has(c.QT) && (!!ticks[c.iT + ':turnin'] || !rowOf(c.iT) || isDone(rowOf(c.iT)) || stepsOf(rowOf(c.iT)).length > 1);
       if (c.QO) o.offRoute = doneQ.has(c.QO);
+      // (Hostile: every Timbermaw pickup ahead you can't take is left out and says why)
+      var tw = M.rep && M.rep['576'] ? Object.keys(M.rep['576'].need).map(Number).filter(function (q) { return R.steps.some(function (s) { return s.q === q && s.t === 'accept'; }) && !doneQ.has(q) && !logQ.has(q); }) : [];
+      if (tw.length) o.reputation = tw.every(function (q) { return ABH.has(q) && !shown(q) && REPWHY[q] && REPWHY[q].f === 'Timbermaw Hold' && REPWHY[q].has === 'Hostile' && /^(Neutral|Friendly)$/.test(REPWHY[q].need); });
       return o; })(${JSON.stringify(c)})`), c);
     const tell = (o, when) => {
       if (!o.synced) { bad.push(id + when + ': the page did not sync with the guide save'); return; }
-      const name = { skipPickup: 'skip pickup (quest ' + c.QS + ')', skipLine: 'skip line (line ' + (c.iD + 1) + ')', doneLine: 'done line (line ' + (c.iT + 1) + ')', offRoute: 'off-route (quest ' + c.QO + ')' };
+      const name = { skipPickup: 'skip pickup (quest ' + c.QS + ')', skipLine: 'skip line (line ' + (c.iD + 1) + ')', doneLine: 'done line (line ' + (c.iT + 1) + ')', offRoute: 'off-route (quest ' + c.QO + ')', reputation: 'reputation (Timbermaw Hold quests)' };
       Object.keys(name).forEach(k => { if (o[k] == null) return; nChk++; if (!o[k]) bad.push(id + when + ': ' + name[k] + ' not shown on the page'); });
     };
     tell(await look(), '');

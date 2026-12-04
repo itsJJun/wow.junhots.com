@@ -21,9 +21,12 @@
   function parse(text) {
     var m = /JunhotsGuideCharDB\s*=\s*\{/.exec(text); if (!m) return null;
     var s = text.indexOf('["site"] = {', m.index); if (s < 0) return null;
-    var e = text.indexOf('}', s), o = {}, re = /\["(\w+)"\]\s*=\s*("(?:[^"\\]|\\.)*"|-?[\d.]+|true|false)/g, x;
-    var body = text.slice(s + 12, e);
-    while ((x = re.exec(body))) o[x[1]] = x[2][0] === '"' ? x[2].slice(1, -1).replace(/\\(.)/g, '$1') : x[2] === 'true' ? true : x[2] === 'false' ? false : +x[2];
+    // (to its own closing brace: 0.3.68 saves a table inside it, site.rep = { ["Timbermaw Hold"] = 2 }, in any order)
+    var e = s + 12, d = 1, q = false, o = {}, re = /\["(\w+)"\]\s*=\s*("(?:[^"\\]|\\.)*"|-?[\d.]+|true|false)/g, x;
+    for (; e < text.length && d; e++) { var c = text[e]; if (q) { if (c === '\\') e++; else if (c === '"') q = false; } else if (c === '"') q = true; else if (c === '{') d++; else if (c === '}') d--; }
+    var body = text.slice(s + 12, e - 1), sub = /\["(\w+)"\]\s*=\s*\{([^{}]*)\}/g, flat = body.replace(sub, '');
+    while ((x = re.exec(flat))) o[x[1]] = x[2][0] === '"' ? x[2].slice(1, -1).replace(/\\(.)/g, '$1') : x[2] === 'true' ? true : x[2] === 'false' ? false : +x[2];
+    while ((x = sub.exec(body))) { var t = {}, y, kr = /\["((?:[^"\\]|\\.)*)"\]\s*=\s*(-?[\d.]+)/g; while ((y = kr.exec(x[2]))) t[y[1]] = +y[2]; o[x[1]] = t; }
     // (0.3.13) quests the addon saw handed in: the game's done list leaves repeatable ones out
     var h = text.indexOf('["handed"] = {', m.index);
     if (h >= 0) { var hb = text.slice(h + 14, text.indexOf('}', h)), hr = /\[(\d+)\]\s*=\s*true/g; o.handed = []; while ((x = hr.exec(hb))) o.handed.push(+x[1]); }
