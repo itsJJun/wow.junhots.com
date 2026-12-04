@@ -624,13 +624,24 @@
   // ---- header: dots + menu ----
   function siteMeta() { try { return JSON.parse(ls.get('ws.site') || 'null'); } catch (e) { return null; } }
   var short = function (ms) { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+  // Sell spare mats reads results the Profession leveling planner works out: keep them fresh in the background,
+  // but only once bags are loaded (a first visit has nothing to work out, and the planner page is over 1 MB).
+  var framed = false;
+  function needFrame() {
+    var need = document.documentElement.dataset.wsNeeds, m = meta();
+    if (framed || !need || window.top !== window || !(m.snap || m.tsm) || !document.body) return;
+    framed = true;
+    var f = document.createElement('iframe');
+    f.src = need; f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.loading = 'eager';
+    setTimeout(function () { document.body.appendChild(f); }, 400);
+  }
   function drawDots() {
     var m = meta(), n = KINDS.filter(function (k) { return m[k.key]; }).length;
     document.querySelectorAll('.ws-dots').forEach(function (d) {
       d.innerHTML = KINDS.map(function (k) { return '<i class="' + (m[k.key] ? 'on' : '') + '"></i>'; }).join('');
     });
     document.querySelectorAll('[data-ws-files]').forEach(function (b) { b.title = n + ' of ' + KINDS.length + ' game files loaded'; });
-    if (document.readyState !== 'loading') { factionNote(); startHere(); homeTop(); }   // all depend on which files are loaded
+    if (document.readyState !== 'loading') { factionNote(); startHere(); homeTop(); needFrame(); }   // all depend on which files are loaded
     // side panel: one line per file. Backups (TSM, Questie, Shortest Path) only when Gear Snapshot is not loaded.
     // AH prices: the age of the prices the pages use: Blizzard's hourly prices for your auction house, or your own scan
     // when it is newer (same rule as feedAh).
@@ -811,13 +822,7 @@
         }
       });
     }
-    // Sell spare mats reads results the Profession leveling planner works out: keep them fresh in the background.
-    var need = document.documentElement.dataset.wsNeeds;
-    if (need && window.top === window) {
-      var f = document.createElement('iframe');
-      f.src = need; f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.loading = 'eager';
-      setTimeout(function () { document.body.appendChild(f); }, 400);
-    }
+    needFrame();
   }
   // ---- Alliance players: the site's prices (and census) are Horde's. Race comes from My character / Gear Snapshot ----
   var ALLIANCE = [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37];

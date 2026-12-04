@@ -823,7 +823,8 @@ const MKT = (function () {
   }
   // vs usual (last 7 days) + 14-day trend: Blizzard's hourly prices for your auction house (site.js wsRaw / wsHist, /assets/trend.js)
   let TR = null;
-  const loadTr = () => { if (!window.wsRaw || !window.wsHist || !window.WSTREND || !window.wsHouse) return; const hs = wsHouse.get(); Promise.all([wsRaw(hs), wsHist(hs)]).then(r => { if (r[0]) { TR = { raw: r[0], hist: r[1], region: hs.split('-')[0] }; render(); } }).catch(() => {}); };
+  // only once there is something to trend: a first visit (no bags) would download about 3 MB it never shows
+  const loadTr = () => { const D = read(); if (!D || !D.hasHave || !(D.rows || []).length) return; if (!window.wsRaw || !window.wsHist || !window.WSTREND || !window.wsHouse) return; const hs = wsHouse.get(); Promise.all([wsRaw(hs), wsHist(hs)]).then(r => { if (r[0]) { TR = { raw: r[0], hist: r[1], region: hs.split('-')[0] }; render(); } }).catch(() => {}); };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadTr); else setTimeout(loadTr, 0);
   addEventListener('ws-house', loadTr);
   function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual') + ' ' : '') + WSTREND.spark(t.pts, 44, 14) + '</span>' : ''; }
@@ -925,7 +926,7 @@ const MKT = (function () {
     fill("vGrid", vd, "vSum", D && D.hasHave ? 'Nothing to vendor.' : 'Load your bags first.');
     $("ahSec").querySelector('.key').hidden = !ah.length;
   }
-  addEventListener('storage', e => { if (e.key === KEY) render(); });
+  addEventListener('storage', e => { if (e.key === KEY) { render(); if (!TR) loadTr(); } });
   if (window.WFAH && typeof MKT !== "undefined" && MKT.refresh) WFAH.on(rec => { if (rec) { MKT.refresh(rec); render(); } });   // Cheap / Pricey today follow new prices
   render();
 })();

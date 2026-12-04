@@ -214,6 +214,24 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- light: Sell spare mats on a first visit downloads nothing it cannot show yet ----
+  console.log('light: Sell spare mats waits for your bags before the heavy downloads');
+  {
+    const p = 'sell-spare-mats/', pg = await newPage(), heavy = [];
+    pg.on('request', r => { if (/\/api\/blizh?\?|\/profession-leveling\//.test(r.url())) heavy.push(r.url().replace(/^https?:\/\/[^/]+/, '')); });
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2000);
+    const frame0 = await pg.evaluate(() => document.querySelectorAll('iframe[src="/profession-leveling/"]').length);
+    if (heavy.length || frame0) fail('light', '/' + p, 'first visit (no files) still loads ' + (heavy.join(', ') || 'the planner frame'));
+    else ok('light', '/' + p, 'first visit: no planner frame, no price history');
+    writeSaves(7); await openMenu(pg);
+    try {
+      await choose(pg, pg.locator('#wsPop label:has([data-ws-dir])'), WTF);
+      const framed = await until(pg, () => pg.evaluate(() => document.querySelectorAll('iframe[src="/profession-leveling/"]').length === 1));
+      framed ? ok('light', '/' + p, 'bags loaded: the planner frame starts, once') : fail('light', '/' + p, 'bags loaded but the planner frame never started');
+    } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
+    await pg.context().close();
+  }
+
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----
   console.log('bronze: chosen buttons and tabs keep light text');
   const lum = c => { let m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(c), k = 255; if (!m) { m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(c); k = 1; } if (!m) return null; const f = v => { v /= k; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(+m[1]) + 0.7152 * f(+m[2]) + 0.0722 * f(+m[3]); };
