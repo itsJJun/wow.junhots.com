@@ -2939,7 +2939,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       return frozen.indexOf(st) >= 0 || st.rows.some(function (r) { return open(r) && stepsOf(r).some(function (s) { return s.q && (!cut[s.q] || keepS(s)); }); }); });
   }
   // The trip's order, whichever way it was made (nearest first, the route's own order, stops on the way): a dungeon only
-  // once you have its pickups near its door, and once, unless a quest needs a hand-in or pickup outside in between
+  // once you have its pickups on the trip, and once, unless a quest needs a hand-in or pickup outside in between
   // (Jun 4 Dec at Kargath: four trips into Blackrock Depths, Dark Iron Legacy picked up after all of them). A stop is
   // moved only when no line of the trip then comes before what it needs. Checked: scripts/check-level-route-trip.cjs.
   function tripSim(sts) {
@@ -2959,10 +2959,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   var DUNQ = null, DUNQR = null;
   function dunQ() { if (DUNQR !== R) { DUNQ = {}; DUNQR = R; R.steps.forEach(function (s) { if (s.q && (s.dun || s.dq)) (DUNQ[s.dun || s.dq] = DUNQ[s.dun || s.dq] || {})[s.q] = 1; }); } return DUNQ; }
   var stDun = function (st) { return st.loc && st.loc.dun || null; };
-  // the dungeon's pickups near its door that the trip has after its first visit, though you could take them before
+  // the dungeon's pickups that the trip has after its first visit, though you could take them before
   function dunLate(sts, sim, f) { var D = stDun(sts[f]), dq = dunQ()[D], w0 = stW(sts[f]), out = [];
     if (!dq || !w0) return out;
-    sts.forEach(function (x, k) { if (k <= f || stDun(x) === D) return; var wx = stW(x); if (!wx || wx.w[0] !== w0.w[0] || Math.hypot(wx.w[1] - w0.w[1], wx.w[2] - w0.w[2]) > 2500) return;
+    sts.forEach(function (x, k) { if (k <= f || stDun(x) === D) return;   // (anywhere on the trip: Jun 4 Dec, "before we go to the dungeon we do all quest that is done outside")
       if (sim.lines[k].some(function (s) { return s.t === 'accept' && dq[s.q] && !sim.hist[f].have.has(s.q) && preOk(s.q, sim.hist[f].tin); })) out.push(k); });
     return out; }
   function dunFix(sts, frozen) {
@@ -3298,15 +3298,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       };
       // a dungeon waits for its pickups on the way (Jun 4 Dec at Kargath: the trip went into Blackrock Depths four times,
       // first only to hand in Commander Gor'shak, with Dark Iron Legacy and The Heart of the Mountain still to pick up):
-      // a stop in a dungeon goes only once no other stop near its door (same continent, 2500 yd) you can do now picks
-      // up a quest for that dungeon. Everything inside is then one visit (the zone you are in first, below)
+      // a stop in a dungeon goes only once no other stop on the trip you can do now picks up a quest for that dungeon
+      // (anywhere: Jun 4 Dec, "before we go to the dungeon we do all quest that is done outside"). Everything inside is then one visit (the zone you are in first, below)
       var dunQ = {}; R.steps.forEach(function (s) { if (s.q && (s.dun || s.dq)) (dunQ[s.dun || s.dq] = dunQ[s.dun || s.dq] || {})[s.q] = 1; });
       var dunOf = function (st) { return st.loc && st.loc.dun || null; };
       while (cand.length) {
         var bk = -1, bd = Infinity, bs = null, cM = new Map(), can0 = can;
         can = function (st) { if (!cM.has(st)) cM.set(st, can0(st)); return cM.get(st); };
-        var held = function (st) { var D = dunOf(st); if (!D || !dunQ[D]) return false; var w0 = stW(st).w;
-          return cand.some(function (x) { if (x === st || dunOf(x) === D) return false; var wx = stW(x).w; if (wx[0] !== w0[0] || Math.hypot(wx[1] - w0[1], wx[2] - w0[2]) > 2500) return false;
+        var held = function (st) { var D = dunOf(st); if (!D || !dunQ[D]) return false;
+          return cand.some(function (x) { if (x === st || dunOf(x) === D) return false;
             return x.rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q && dunQ[D][s.q] && !have.has(s.q) && !doneQ.has(s.q); }); }) && !!can(x); }); };
         var ok = function (st) { return !held(st) && can(st); };
         // a part keeps its own order, but a stop you can't do yet (a pickup you skipped, Jun 3 Dec: the Dark Portal's Fel

@@ -7,7 +7,7 @@
 // (scatter), or standing somewhere else on the map (elsewhere). Builds the trip back and checks every rule on it:
 //   - a pickup before its objectives and hand-in, a hand-in after its objectives, a pickup after its pre-quests
 //   - no quest left out (reputation, Leave out) on the trip
-//   - a dungeon only once you have its pickups near its door (that you can take by then)
+//   - a dungeon only once you have its pickups on the trip, wherever they are (that you can take by then)
 //   - a dungeon once, unless a quest needs a hand-in or pickup outside in between
 //   (a dungeon break counts when the trip could keep the rule: the pickup's stop sooner, or the dungeon visit later
 //   or joined to the one before, with no other line then coming before what it needs)
@@ -61,12 +61,12 @@ const HOOK = `
         return { bad: bad, hist: hist, steps: steps };
       };
       var S = sim(L0), bad = S.bad.slice(), nb = S.bad.length;
-      // dungeons: their pickups near the door first, and one visit unless something outside comes in between. A break
+      // dungeons: their pickups first (anywhere on the trip), and one visit unless something outside comes in between. A break
       // only when the trip could do it (the pickup's stop sooner, or the dungeon later, with nothing else breaking)
       var seen = {};
       L0.forEach(function (st, f) { var Dn = dunOf(st); if (!Dn || seen[Dn] || !dunQ[Dn]) return; seen[Dn] = 1; var w0 = stW(st).w;
         var e = f; while (e + 1 < L0.length && dunOf(L0[e + 1]) === Dn) e++; var run = L0.slice(f, e + 1);
-        L0.forEach(function (x, k) { if (k <= f || dunOf(x) === Dn) return; var wx = stW(x); if (!wx || wx.w[0] !== w0[0] || Math.hypot(wx.w[1] - w0[1], wx.w[2] - w0[2]) > 2500) return;
+        L0.forEach(function (x, k) { if (k <= f || dunOf(x) === Dn) return;
           S.steps[k].forEach(function (s) { if (!(s.t === 'accept' && dunQ[Dn][s.q] && !S.hist[f].have.has(s.q) && preOk(s.q, S.hist[f].tin))) return;
             var t1 = L0.slice(0, f).concat([x], L0.slice(f).filter(function (y) { return y !== x; }));
             var rest = L0.filter(function (y) { return run.indexOf(y) < 0; }), xi = rest.indexOf(x), t2 = rest.slice(0, xi + 1).concat(run, rest.slice(xi + 1));
