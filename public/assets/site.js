@@ -41,18 +41,28 @@
     if (!dbp) dbp = new Promise(function (res, rej) {
       var r = indexedDB.open('ws-files', 1);  // store 'files': {key, name, at, size, data: ArrayBuffer}
       r.onupgradeneeded = function () { r.result.createObjectStore('files', { keyPath: 'key' }); };
-      r.onsuccess = function () { res(r.result); };
-      r.onerror = function () { rej(r.error); };
+      r.onsuccess = function () {
+        var d = r.result;
+        // the browser can close the connection (a long idle tab, another tab, storage pressure): open a new one next time
+        d.onclose = d.onversionchange = function () { try { d.close(); } catch (e) {} if (dbp === mine) dbp = null; };
+        res(d);
+      };
+      r.onerror = function () { dbp = null; rej(r.error); };
     });
+    var mine = dbp;
     return dbp;
   }
-  function tx(mode, fn) {
+  function tx(mode, fn, again) {
     return db().then(function (d) {
       return new Promise(function (res, rej) {
         var t = d.transaction('files', mode), s = t.objectStore('files'), out = fn(s);
         t.oncomplete = function () { res(out && out.result); };
-        t.onerror = function () { rej(t.error); };
+        t.onerror = t.onabort = function () { rej(t.error || new Error('storage transaction failed')); };
       });
+    }).catch(function (e) {
+      // a closed connection (InvalidStateError) worked again only after a page refresh (Jun 4 Dec): reconnect and retry once
+      if (again) throw e;
+      dbp = null; return tx(mode, fn, true);
     });
   }
   var getRec = function (k) { return tx('readonly', function (s) { return s.get(k); }); };
@@ -297,7 +307,7 @@
         if (!r.ok) return null;
         return scanDir(h).then(function (best) { return takeFiles(best, quiet); });
       });
-    }).catch(function () { return null; });
+    }).catch(function (e) { if (window.console) console.error('WoW folder', e); return null; });
   }
   function linkFolder() {
     window.showDirectoryPicker({ id: 'wow', mode: 'read', startIn: 'desktop' }).then(function (h) {
@@ -342,7 +352,12 @@
     });
     var best = pickBest(found);
     if (!Object.keys(best).length) { toast('No WoW save files there. Pick the <b>WTF</b> folder inside _forever_.', true); return; }
-    takeFiles(best, false).then(function (got) { toast('✓ Loaded: ' + esc(got.join(', ')) + '.'); drawPop(); });
+    takeFiles(best, false).then(function (got) { toast('✓ Loaded: ' + esc(got.join(', ')) + '.'); drawPop(); }, loadFailed);
+  }
+  function loadFailed(e) {
+    if (window.console) console.error('Load game files', e);
+    toast('Could not load your files (' + esc(e && (e.name || e.message) || 'error') + '). Pick them again; if it keeps failing, use Report a problem.', true);
+    try { drawPop(); } catch (e2) {}
   }
   window.wsFiles = { sync: function () { return syncFolder(false); }, get: getRec, linked: function () { return !!ls.get('ws.dir'); } };
   window.wsToast = function (m, err) { toast(m, err); };   // (guide.js: "plan sent, /reload in game")
@@ -683,6 +698,15 @@
       '</details><div class="ws-tip">Files stay in this browser. <a href="/setup/">Help</a>' +
       (dname && FSA ? ' · <button type="button" data-ws-unlink>Unlink folder</button>' : '') +
       (Object.keys(m).length ? ' · <button type="button" data-ws-forget>Forget my files</button>' : '') + '</div>';
+    // each file input listens itself (not the menu): the menu can be redrawn while the file picker is open, and the
+    // picked files then arrive on an input that is no longer in the page (Jun 4 Dec: loads worked only after a refresh)
+    pop.querySelectorAll('input[type=file]').forEach(function (inp) { inp.addEventListener('change', popFile); });
+  }
+  function popFile(e) {
+    var inp = e.currentTarget; e.stopPropagation();
+    var files = Array.prototype.slice.call(inp.files || []); inp.value = '';
+    if (!files.length) return;
+    if (inp.hasAttribute('data-ws-dir')) pickedFolder(files); else loadPicked(files, inp.dataset.wsKind);
   }
   var toastT;
   function toast(msg, err) {
@@ -704,7 +728,7 @@
     }, Promise.resolve()).then(function () {
       toast(done.join('<br>'), done.some(function (s) { return s[0] === '✗'; }));
       drawPop();
-    });
+    }, loadFailed);
   }
 
   function downNote() {
@@ -771,18 +795,12 @@
       addEventListener('keydown', function (e) { if (e.key === 'Escape') open(false); });
       addEventListener('resize', function () { if (!pop.hidden) place(); });
       pop.addEventListener('change', function (e) {
-        var dirIn = e.target.closest('[data-ws-dir]');
-        if (dirIn) { e.stopPropagation(); var l = Array.prototype.slice.call(dirIn.files || []); dirIn.value = ''; if (l.length) pickedFolder(l); return; }
         var hsel = e.target.closest('[data-ws-house]');
         if (hsel) {
           e.stopPropagation(); ls.set('ws.house', hsel.value); ls.set('ws.houseBy', 'pick');
           if (targetsHere(KINDS[0]).length) feedAh();
           drawPop(); factionNote(); try { dispatchEvent(new Event('ws-house')); } catch (e2) {} return;
         }
-        var inp = e.target.closest('[data-ws-kind]'); if (!inp) return;
-        e.stopPropagation();
-        var files = Array.prototype.slice.call(inp.files || []); inp.value = '';
-        if (files.length) loadPicked(files, inp.dataset.wsKind);
       });
       pop.addEventListener('click', function (e) {
         if (e.target.closest('[data-ws-link]')) { linkFolder(); return; }

@@ -1,0 +1,243 @@
+#!/usr/bin/env node
+// Whole-site checks that run on EVERY pull request, whatever files changed (Jun 4 Dec: "this cant happen again").
+// Several threads edit the site, so each bug Jun reported gets a check here that no later change can quietly undo.
+//   node scripts/check-site.cjs            serves public/ itself and checks it
+//   BASE=https://wow.junhots.com/ node scripts/check-site.cjs   checks a running site instead
+// Checks (each one is a bug Jun hit):
+//   errors   every page opens with no script errors
+//   reload   "Load game files" works again and again without refreshing the page (3 Dec, 4 Dec):
+//            the menu's Pick WTF folder 3 times with newer files each time, the menu's single-file Load twice with the
+//            same file, each page's own Load buttons twice with the same file, a linked WoW folder's Refresh 3 times,
+//            and a pick that lands after the menu was redrawn while the file picker was open
+//   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
+// Synthetic save files only (the repo is public): nothing of a real player's is used.
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
+const { chromium } = require('playwright');
+
+const ROOT = path.join(__dirname, '..', 'public');
+const fails = [];
+const fail = (check, page, msg) => { fails.push(`${check} ${page}: ${msg}`); console.log(`  ✗ ${check} ${page}: ${msg}`); };
+const ok = (check, page, msg) => console.log(`  ✓ ${check} ${page}${msg ? ': ' + msg : ''}`);
+
+// ---- a tiny static server for public/ (what the Worker serves, minus its own routes) ----
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp',
+  '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.zip': 'application/zip', '.txt': 'text/plain', '.xml': 'text/xml' };
+function serve() {
+  return new Promise(res => {
+    const srv = http.createServer((req, rsp) => {
+      let p = decodeURIComponent(req.url.split('?')[0]);
+      let f = path.join(ROOT, p);
+      if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
+      if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+      if (!fs.existsSync(f)) { rsp.writeHead(404); return rsp.end('not found'); }
+      rsp.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
+      fs.createReadStream(f).pipe(rsp);
+    });
+    srv.listen(0, '127.0.0.1', () => res(srv));
+  });
+}
+
+// ---- synthetic save files ----
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'site-check-'));
+const WTF = path.join(TMP, 'WTF'), CHAR_SV = path.join(WTF, 'Account', 'TEST', 'Realm', 'Testchar', 'SavedVariables');
+fs.mkdirSync(CHAR_SV, { recursive: true });
+fs.mkdirSync(path.join(WTF, 'Account', 'TEST', 'SavedVariables'), { recursive: true });
+const snapText = t => `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 20,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = ${t},\n` +
+  `["quests"] = {\n["done"] = {\n783,\n789,\n},\n["log"] = {\n},\n["inLog"] = 0,\n["logTime"] = ${t},\n["doneTime"] = ${t},\n},\n}\n`;
+const guideText = t => `JunhotsGuideCharDB = {\n["name"] = "Testchar",\n["t"] = ${t},\n}\n`;
+function writeSaves(round) {
+  const t = 1795000000 + round * 3600, when = new Date(Date.now() - (20 - round) * 60000);
+  for (const [n, txt] of [['GearSnapshot.lua', snapText(t)], ['JunhotsGuide.lua', guideText(t)]]) {
+    const f = path.join(CHAR_SV, n); fs.writeFileSync(f, txt); fs.utimesSync(f, when, when);
+  }
+}
+const SINGLE = path.join(TMP, 'GearSnapshot.lua');
+fs.writeFileSync(SINGLE, snapText(1795000000));
+
+const meta = pg => pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('ws.files') || '{}'); } catch (e) { return {}; } });
+const toastText = pg => pg.evaluate(() => { const t = document.querySelector('#wsToast'); return t && !t.hidden ? t.textContent : ''; });
+const clearToast = pg => pg.evaluate(() => { const t = document.querySelector('#wsToast'); if (t) { t.textContent = ''; t.hidden = true; } });
+async function openMenu(pg) {
+  if (await pg.evaluate(() => { const p = document.querySelector('#wsPop'); return p && !p.hidden; })) return true;
+  const b = pg.locator('[data-ws-files]:visible').first();
+  if (!await b.count()) return false;
+  await b.click(); await pg.waitForTimeout(250);
+  return pg.evaluate(() => { const p = document.querySelector('#wsPop'); return !!p && !p.hidden; });
+}
+async function choose(pg, locator, files) {
+  const w = pg.waitForEvent('filechooser', { timeout: 4000 });
+  await locator.click();
+  const ch = await w; await ch.setFiles(files);
+}
+async function until(pg, fn, ms = 6000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await pg.waitForTimeout(150); } return false; }
+
+function pages() {
+  const out = [''];
+  for (const d of fs.readdirSync(ROOT)) {
+    if (['assets', 'data', 'downloads', 'admin'].includes(d)) continue;
+    if (fs.existsSync(path.join(ROOT, d, 'index.html'))) out.push(d + '/');
+  }
+  return out;
+}
+
+(async () => {
+  let srv = null, BASE = process.env.BASE;
+  if (!BASE) { srv = await serve(); BASE = `http://127.0.0.1:${srv.address().port}/`; }
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  const newPage = async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const pg = await ctx.newPage();
+    pg.errs = [];
+    pg.on('pageerror', e => pg.errs.push(e.message.slice(0, 200)));
+    await pg.addInitScript(() => { window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
+    // the site's own price feeds are not part of these checks
+    await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+    return pg;
+  };
+  const list = pages();
+
+  // ---- errors: every page opens cleanly ----
+  console.log('errors: every page opens with no script errors');
+  for (const p of list) {
+    const pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    pg.errs.length ? fail('errors', '/' + p, pg.errs.join(' | ')) : ok('errors', '/' + p);
+    await pg.context().close();
+  }
+
+  // ---- reload: menu Pick WTF folder, 3 rounds with newer files ----
+  console.log('reload: Pick WTF folder 3 times in a row, no page refresh');
+  for (const p of ['level-route/', 'gear-upgrades/', 'profession-leveling/', '']) {
+    const pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    let last = null, good = 0;
+    for (let i = 1; i <= 3; i++) {
+      writeSaves(i); await clearToast(pg);
+      if (!await openMenu(pg)) { fail('reload', '/' + p, 'no Load game files menu'); break; }
+      try { await choose(pg, pg.locator('#wsPop label:has([data-ws-dir])'), WTF); } catch (e) { fail('reload', '/' + p, `round ${i}: the folder picker did not open`); break; }
+      const loaded = await until(pg, async () => /Loaded/.test(await toastText(pg)) && (await meta(pg)).snap && (await meta(pg)).snap.mod !== last);
+      if (!loaded) { fail('reload', '/' + p, `round ${i}: nothing loaded (toast: "${await toastText(pg)}")`); break; }
+      last = (await meta(pg)).snap.mod; good++;
+    }
+    if (good === 3) ok('reload', '/' + p, 'Pick WTF folder x3');
+    await pg.context().close();
+  }
+
+  // ---- reload: the menu redrawn while the picker was open ----
+  {
+    const p = 'level-route/', pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    writeSaves(5); await openMenu(pg);
+    const w = pg.waitForEvent('filechooser', { timeout: 4000 });
+    await pg.locator('#wsPop label:has([data-ws-dir])').click();
+    const ch = await w;
+    // the menu closes and opens again (redrawn) before the visitor picks the folder
+    const b = pg.locator('[data-ws-files]:visible').first(); await b.click(); await pg.waitForTimeout(150); await b.click(); await pg.waitForTimeout(150);
+    await ch.setFiles(WTF);
+    (await until(pg, async () => /Loaded/.test(await toastText(pg)))) ? ok('reload', '/' + p, 'pick after the menu was redrawn') : fail('reload', '/' + p, 'a pick made while the menu was redrawn loaded nothing');
+    await pg.context().close();
+  }
+
+  // ---- reload: the menu's single-file Load, same file twice ----
+  {
+    const p = 'gear-upgrades/', pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    let good = 0;
+    for (let i = 1; i <= 2; i++) {
+      await clearToast(pg); await openMenu(pg);
+      await pg.evaluate(() => { const d = document.querySelector('#wsPop details.ws-single'); if (d) d.open = true; });
+      try { await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE); } catch (e) { fail('reload', '/' + p, `single file round ${i}: no picker`); break; }
+      if (await until(pg, async () => /Your character/.test(await toastText(pg)))) good++; else { fail('reload', '/' + p, `single file round ${i}: nothing loaded`); break; }
+    }
+    if (good === 2) ok('reload', '/' + p, 'single-file Load x2, same file');
+    await pg.context().close();
+  }
+
+  // ---- reload: every page's own Load buttons, same file twice ----
+  const OWN = ['file', 'gearfile', 'knownFile', 'bagFile', 'questieFile', 'spfFile', 'guideFile', 'snapFile'];
+  for (const p of list) {
+    const pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    const ids = await pg.evaluate(OWN => OWN.filter(id => { const i = document.getElementById(id); return i && i.type === 'file' && document.querySelector(`label[for="${id}"]`); }), OWN);
+    for (const id of ids) {
+      const lab = pg.locator(`label[for="${id}"]:visible`).first();
+      if (!await lab.count()) continue;
+      let n = 0;
+      for (let i = 1; i <= 2; i++) {
+        try { await choose(pg, pg.locator(`label[for="${id}"]:visible`).first(), SINGLE); } catch (e) { break; }
+        await pg.waitForTimeout(400);
+        n = await pg.evaluate(id => window.__chg[id] || 0, id);
+      }
+      n >= 2 ? ok('reload', '/' + p, `own Load #${id} x2, same file`) : fail('reload', '/' + p, `own Load #${id}: the same file picked twice loaded ${n} time(s)`);
+    }
+    await pg.context().close();
+  }
+
+  // ---- reload: linked WoW folder (Chrome), Refresh 3 times ----
+  {
+    const p = 'level-route/', pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' });
+    const put = async (round) => pg.evaluate(async ([s, g]) => {
+      const root = await navigator.storage.getDirectory();
+      let d = await root.getDirectoryHandle('WTF', { create: true });
+      for (const n of ['Account', 'TEST', 'Realm', 'Testchar', 'SavedVariables']) d = await d.getDirectoryHandle(n, { create: true });
+      for (const [n, t] of [['GearSnapshot.lua', s], ['JunhotsGuide.lua', g]]) { const w = await (await d.getFileHandle(n, { create: true })).createWritable(); await w.write(t); await w.close(); }
+    }, [snapText(1795000000 + round * 3600) + '-- ' + 'x'.repeat(round), guideText(1795000000 + round * 3600)]);
+    let good = 0;
+    try {
+      await put(0);
+      await pg.evaluate(async () => {
+        const h = await (await navigator.storage.getDirectory()).getDirectoryHandle('WTF');
+        await new Promise((res, rej) => { const r = indexedDB.open('ws-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'key' });
+          r.onsuccess = () => { const t = r.result.transaction('files', 'readwrite'); t.objectStore('files').put({ key: 'dir', handle: h, name: 'WTF' }); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = rej; }; });
+        localStorage.setItem('ws.dir', 'WTF');
+      });
+      await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      let last = ((await meta(pg)).snap || {}).size;
+      for (let i = 1; i <= 3; i++) {
+        await put(i); await clearToast(pg); await openMenu(pg);
+        const r = pg.locator('#wsPop [data-ws-refresh]');
+        if (!await r.count()) { fail('reload', '/' + p, 'linked folder: no Refresh button'); break; }
+        await r.click();
+        if (!await until(pg, async () => /Refreshed/.test(await toastText(pg)) && ((await meta(pg)).snap || {}).size !== last)) { fail('reload', '/' + p, `linked folder Refresh round ${i}: nothing new loaded (toast: "${await toastText(pg)}")`); break; }
+        last = (await meta(pg)).snap.size; good++;
+      }
+    } catch (e) { fail('reload', '/' + p, 'linked folder: ' + e.message.slice(0, 120)); }
+    if (good === 3) ok('reload', '/' + p, 'linked folder Refresh x3');
+    await pg.context().close();
+  }
+
+  // ---- bronze: no dark text on a chosen (bronze or gold) control ----
+  console.log('bronze: chosen buttons and tabs keep light text');
+  const lum = c => { let m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(c), k = 255; if (!m) { m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(c); k = 1; } if (!m) return null; const f = v => { v /= k; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(+m[1]) + 0.7152 * f(+m[2]) + 0.0722 * f(+m[3]); };
+  for (const p of list) {
+    const pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    const bad = await pg.evaluate(() => {
+      const out = [];
+      const solid = el => { for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none') return null; const b = cs.backgroundColor; const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(b) || /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?/.exec(b); if (m && (m[4] === undefined || +m[4] > 0.5)) return b; } return 'rgb(17,14,11)'; };
+      document.querySelectorAll('[aria-pressed="true"], [aria-selected="true"], .on, .tab.on, button.on').forEach(el => {
+        if (!el.offsetParent) return;
+        const text = c => { const cs = getComputedStyle(c); return !/rgba\([^)]*,\s*0\)/.test(cs.color) && cs.visibility !== 'hidden'; };
+        el.querySelectorAll('*').forEach(c => { if (text(c) && c.childNodes.length && [...c.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) out.push([c.tagName + '.' + c.className, getComputedStyle(c).color, solid(c)]); });
+        if (text(el) && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) out.push([el.tagName + '.' + el.className, getComputedStyle(el).color, solid(el)]);
+      });
+      return out;
+    });
+    let n = 0;
+    for (const [what, fg, bg] of bad) {
+      if (!bg) continue;   // (on art or a gradient: not measured)
+      const a = lum(fg), b = lum(bg); if (a == null || b == null) continue;
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      if (ratio < 3) { n++; if (n <= 3) fail('bronze', '/' + p, `${what} text ${fg} on ${bg} (contrast ${ratio.toFixed(1)})`); }
+    }
+    if (!n) ok('bronze', '/' + p);
+    await pg.context().close();
+  }
+
+  await browser.close(); if (srv) srv.close();
+  fs.rmSync(TMP, { recursive: true, force: true });
+  console.log(fails.length ? `\n${fails.length} problem(s):\n` + fails.join('\n') : '\nAll site checks passed.');
+  process.exit(fails.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });
