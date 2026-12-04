@@ -1,0 +1,31 @@
+# Whole-site checks on EVERY pull request, whatever files changed (Jun 4 Dec: the "load only after a refresh" bug came
+# back after it was fixed; several threads edit the site, so no change may quietly undo another's fix).
+# scripts/check-site.cjs: every page opens with no script errors; loading game files works again and again without a
+# page refresh (menu folder pick, single files, each page's own Load buttons, linked folder Refresh, a pick after the
+# menu was redrawn); no dark text on a chosen bronze/gold button. Add a check there for every site bug Jun reports.
+name: Site checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Every page, every load button, colour rules
+        run: node scripts/check-site.cjs
