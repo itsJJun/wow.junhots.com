@@ -544,10 +544,10 @@
    "test": "log_room_test"
   },
   "page:logSide": {
-   "addon": "Live.lua: side trip from the nearest stop ahead (same map, next 2 levels) when XP/s beats the route pace. Not yet: its chain and quests along the trip, flight/boat pass-through starts",
+   "addon": "Live.lua SideTrip: from the nearest stop ahead (same map, next 2 levels), do it, hand it in, its chain's next quests off the route while they pay, and quests along the trip (within 200 yd) that pay by themselves; whole trip vs the route pace. Not yet: flight/boat pass-through starts (needs a route query from Junhots Travel)",
    "fp": "dc4022aab042",
    "status": "live",
-   "test": "live_log_test"
+   "test": "live_log_test, chain_side_test"
   },
   "page:logText": {
    "status": "page",
