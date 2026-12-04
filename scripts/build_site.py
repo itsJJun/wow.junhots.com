@@ -57,8 +57,17 @@ path_of = lambda tid: '/%s/' % SLUG[tid]
 esc = html.escape
 TODAY = datetime.date.today()
 
-MARK = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="var(--accent)"/>'
-        '<path d="M14.2 7.2v7a3.2 3.2 0 0 1-6.4.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"/></svg>')
+# Own crest (4 Dec, daily idea 28): a bronze shield with a gold J and a small hearthstone gem. One file (also the tab
+# icon), so pages share it from the cache and a later change of the logo doesn't touch every page.
+CREST = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs>'
+         '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d396"/><stop offset=".5" stop-color="#dc9d48"/>'
+         '<stop offset="1" stop-color="#97652a"/></linearGradient>'
+         '<radialGradient id="f" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#3d2a15"/><stop offset="1" stop-color="#1c140a"/></radialGradient></defs>'
+         '<path d="M12 1.5 20.6 4.3v6.9c0 5.3-3.6 9.1-8.6 11.3-5-2.2-8.6-6-8.6-11.3V4.3z" fill="url(#g)"/>'
+         '<path d="M12 3.3 18.9 5.6v5.6c0 4.3-2.8 7.5-6.9 9.5-4.1-2-6.9-5.2-6.9-9.5V5.6z" fill="url(#f)"/>'
+         '<path d="M10.3 7.8h4.7M14.2 7.8v5.5a2.8 2.8 0 0 1-5.3 1.25" fill="none" stroke="url(#g)" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>'
+         '<path d="M12 17.5l1.05 1.05L12 19.6l-1.05-1.05z" fill="#e8b15e"/></svg>\n')
+MARK = '<img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28">'
 FILES_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
               '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg>')
 SPECULATION = ('<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},'
@@ -250,6 +259,36 @@ def externalize_data(s):
     return s[:m.start()] + '<script id="gdb" type="application/octet-stream" data-src="/data/%s"></script>' % name + s[m.end():]
 
 
+BIG_CONST = re.compile(r'^(<script>)?const ([A-Z][A-Z0-9_]*) = ([\[{].*?);?(</script>)?$', re.M)
+
+
+def externalize_consts(s, slug):
+    """Faster pages (4 Dec): a page's big built-in data (a top-level `const NAME = {...}` line over 40 KB) becomes
+    /data/<page>-<name>-<hash>.js, cached for good. The page then re-downloads only its own code when the site changes,
+    not the data. Same order as before: a plain <script src> runs where the line was."""
+    import hashlib
+    os.makedirs(os.path.join(PUB, 'data'), exist_ok=True)
+
+    def sub(m):
+        if len(m.group(0)) < 40000:
+            return m.group(0)
+        try:
+            json.loads(m.group(3))                     # one plain data value, nothing else on the line
+        except ValueError:
+            return m.group(0)
+        body = 'const %s = %s;\n' % (m.group(2), m.group(3))
+        pre = '%s-%s-' % (slug, m.group(2))
+        name = pre + hashlib.sha1(body.encode()).hexdigest()[:14] + '.js'
+        for old in os.listdir(os.path.join(PUB, 'data')):
+            if old.startswith(pre) and old.endswith('.js') and old != name:
+                os.remove(os.path.join(PUB, 'data', old))
+        open(os.path.join(PUB, 'data', name), 'w', encoding='utf-8').write(body)
+        tag = '<script src="/data/%s"></script>' % name
+        # close the script before it and open one after it, unless the line started or ended its own <script>
+        return ('' if m.group(1) else '</script>') + tag + ('' if m.group(4) else '<script>')
+    return BIG_CONST.sub(sub, s)
+
+
 def externalize_images(s):
     """Page weight (review 16 Nov): inline icons (data: URIs) become files under /assets/i/<hash>.<ext>. The browser
     caches them for good, pages share them, and only the icons a page actually shows are downloaded."""
@@ -277,11 +316,21 @@ def strip_google_fonts(s):
     return s
 
 
+def addon_info(name):
+    """/downloads/<name>.json = {"addon": version from the zip's .toc}: the side panel says "Update" when a visitor's save
+    file was written by an older version (site.js ADDONS; Junhots Guide's own json comes from guide_addon.py)."""
+    import zipfile
+    z = zipfile.ZipFile(os.path.join(PUB, 'downloads', name + '.zip'))
+    toc = z.read('%s/%s.toc' % (name, name)).decode('utf-8', 'replace')
+    ver = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
+    json.dump({'addon': ver}, open(os.path.join(PUB, 'downloads', name + '.json'), 'w'))
+
+
 def build_tool(t):
     cat = CAT_OF.get(t['id'])
     path = path_of(t['id'])
     s = open(os.path.join(SRC, t['src']), encoding='utf-8').read()
-    s = externalize_data(externalize_images(site_assets(strip_google_fonts(rewrite_links(s)))))
+    s = externalize_consts(externalize_data(externalize_images(site_assets(strip_google_fonts(rewrite_links(s))))), SLUG[t['id']])
     title = '%s · WoW Forever · junhots' % t['label']
     desc = t.get('blurb') or t.get('short') or ''
     if len(desc) > 200:
@@ -534,14 +583,22 @@ SETUP_ADDONS = [
 
 
 def build_setup():
-    rows = ''.join('<li><b>%s</b> <span class="ws-need">%s</span><br>%s</li>' % (
-        ('<a href="%s"%s>%s</a>' % (u, '' if u.startswith('/') else ' rel="noopener" target="_blank"', esc(n))) if u else esc(n),
-        esc('For: ' + need), esc(what)) for n, u, what, need in SETUP_ADDONS)
+    def act(u):
+        # ours download right here (Jun 4 Dec: never send people to CurseForge for our own addons); others open CurseForge
+        if not u:
+            return '<span class="ws-get ws-get-off">In the CurseForge app</span>'
+        if u.startswith('/'):
+            kb = os.path.getsize(os.path.join(PUB, u.lstrip('/'))) / 1024
+            size = '%.1f MB' % (kb / 1024) if kb >= 1000 else '%d KB' % round(kb)
+            return '<a class="ws-get ws-get-dl" href="%s" download><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11.5v2h11v-2"/></svg>Download <small>%s</small></a>' % (u, size)
+        return '<a class="ws-get" href="%s" rel="noopener" target="_blank">CurseForge</a>' % u
+    rows = ''.join('<li><div><b>%s</b> <span class="ws-need">%s</span><br>%s</div>%s</li>' % (
+        esc(n), esc('For: ' + need), esc(what), act(u)) for n, u, what, need in SETUP_ADDONS)
     body = ('<div class="ws-hero"><h1>Set up once</h1><p>Optional, about 10 minutes: the tools then use your own character, bags and prices.</p></div>'
             '<div class="ws-prose ws-setup">'
             '<p class="ws-phone-note">This part is done on your gaming PC, not on a phone.</p>'
             '<h2>1. Install the addons</h2>'
-            '<p>CurseForge app (<b>WoW Forever</b> version), or unzip into <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>.</p>'
+            '<p>Ours: <b>Download</b>, then unzip into <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>. Others: the CurseForge app (<b>WoW Forever</b> version).</p>'
             '<ul class="ws-credits">%s</ul>'
             '<h2>2. Make the game save your files</h2>'
             '<p>WoW writes the files on <code>/reload</code>.</p>'
@@ -604,8 +661,7 @@ def build_seo(updates):
     open(os.path.join(PUB, 'sitemap.xml'), 'w').write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s</urlset>\n' % urls)
     open(os.path.join(PUB, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' % SITE)
-    fav = MARK.replace('var(--accent)', '#e0a54c').replace('var(--on-accent)', '#1c1406').replace(' aria-hidden="true"', ' xmlns="http://www.w3.org/2000/svg"')
-    open(os.path.join(PUB, 'favicon.svg'), 'w').write(fav)
+    open(os.path.join(PUB, 'favicon.svg'), 'w').write(CREST)
 
 
 def main():
@@ -617,6 +673,7 @@ def main():
     write_icons()
     os.makedirs(os.path.join(PUB, 'downloads'), exist_ok=True)
     shutil.copyfile(os.path.join(SRC, 'crafted-upgrades/GearSnapshot.zip'), os.path.join(PUB, 'downloads/GearSnapshot.zip'))
+    addon_info('GearSnapshot')
     updates = json.load(open(os.path.join(PUB, 'data/updates.json')))
     updates.sort(key=lambda u: u['date'], reverse=True)
     for t in TOOLS:

@@ -26,5 +26,9 @@
   "triggers": { "crons": ["15 */3 * * *", "*/5 * * * *"] },
   "observability": { "enabled": true },
   // Needed by Cloudflare's PR builds (`wrangler preview`). Empty = previews use the settings above.
-  "previews": {}
+  "previews": {},
+  // The live site is only wow.junhots.com (no copy on workers.dev), but every PR gets its own preview address there
+  // (Jun turned Preview URLs on 4 Dec; without this line each deploy from main switched them off again: error 1042).
+  "workers_dev": false,
+  "preview_urls": true
 }
