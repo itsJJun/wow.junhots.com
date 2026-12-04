@@ -11,7 +11,7 @@ Also writes /downloads/JunhotsGuide.json: the addon version, the data version an
 route page compares it with what the addon saved (JunhotsGuide.lua) and says when your addon's route is older.
 The zip has fixed file dates, so it only changes when the addon or the route does.
 """
-import collections, glob, hashlib, io, json, math, os, re, sys, zipfile
+import collections, glob, hashlib, io, json, math, os, re, subprocess, sys, tempfile, zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public')
@@ -91,7 +91,7 @@ def export(data_dir):
     Q, NPC, ZN = meta['quests'], meta['npcs'], meta['zones']
     ZNAMES = set(ZN.values()) | set('The ' + z for z in ZN.values())
     lines, lindex, routes, usedQ, usedN = [], {}, {}, set(), set()
-    WHY = {}
+    WHY, HS = {}, {}
     # a line's town: the flight master's town within 300 yards (the page's placeName, for a stop with several people)
     TX = list(json.load(open(os.path.join(data_dir, 'travel.json')))['taxi'].values())
     def town(w):
@@ -105,6 +105,7 @@ def export(data_dir):
         ids, lvs, xps = [], [], []
         h0 = hashlib.sha1(json.dumps(r['steps'], sort_keys=True).encode()).hexdigest()[:10]   # (the route file as it is)
         loot_here(r['steps'], Q)   # (as the page does on load: it moves accept spots, so the plan's lines match)
+        HS[r['id']] = dict(steps=r['steps'], race=r['race'], cls=r['cls'], fac=r['fac'])
         for s in r['steps']:
             a = s.get('a') or [s.get('z'), None, None]
             w = s.get('w') or [None, None, None]
@@ -148,6 +149,14 @@ def export(data_dir):
             if w not in WHY: WHY[w] = len(WHY) + 1
             lw.append('%s:%d' % (q, WHY[w]))
         if lw: routes[r['id']]['left'] = ','.join(lw)
+    # hearth lines the page's travel plan skips (hearthstone not ready yet, or slower than going on): the page hides
+    # them, so the guide does too (Swamp of Sorrows: "Hearthstone" after the Sunken Temple, its hand-ins right outside)
+    with tempfile.TemporaryDirectory() as td:
+        fi, fo = os.path.join(td, 'in.json'), os.path.join(td, 'out.json')
+        json.dump(HS, open(fi, 'w'))
+        subprocess.run(['node', os.path.join(REPO, 'scripts', 'guide_hearth_skip.cjs'), fi, fo], check=True)
+        for rid, sk in json.load(open(fo)).items():
+            if sk: routes[rid]['hs'] = ','.join(str(i + 1) for i in sk)
     # a line in a zone the map gives no world spot for (Blackrock Mountain, 10074: Overmaster Pyron, Jun 2 Dec: no arrow):
     # the arrow goes to the zone's way in, the world spot the route gives that zone's other lines (its entrance). Done
     # after the lines are numbered, so a plan's line numbers stay the same.
