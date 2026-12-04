@@ -9,6 +9,20 @@
   },
   {
     "date": "2026-12-03",
+    "title": "A warmer look with the game's own borders",
+    "text": "Warm colors, the game's own dividers and hover borders, and one gold mark for the best pick on each page. Pages are shorter too: the long \"How it works\" lists are gone, and the details are in hover text where you need them.",
+    "image": "/assets/updates/2026-12-03-site-look.webp",
+    "link": "/enchants/",
+    "linkText": "See Enchants"
+  },
+  {
+    "date": "2026-12-03",
+    "kind": "fix",
+    "title": "Load the same game file again without refreshing",
+    "text": "After a /reload in game, picking the same file again did nothing until you refreshed the page. Now it loads every time."
+  },
+  {
+    "date": "2026-12-03",
     "title": "Quest pages for every quest",
     "text": "Each quest has its own page: where to get it, every step in order with a small map, what drops the items, the chain and the rewards. Pins copy the /way for you, and with your game files loaded it shows your progress.",
     "image": "/assets/updates/2026-12-03-quest-pages.webp",
