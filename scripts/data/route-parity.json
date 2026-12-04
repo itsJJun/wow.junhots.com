@@ -1136,6 +1136,10 @@
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
   },
+  "cf": {
+   "status": "page",
+   "why": "marks a class quest the planner filler added (planner/classfill.js), no player-facing use"
+  },
   "dadd": {
    "status": "page",
    "why": "marks a dungeon line put back by planner/dunadd.js, no player-facing use"
