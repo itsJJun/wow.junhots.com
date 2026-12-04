@@ -819,6 +819,19 @@
       ls.set('ws.side', on ? 'mini' : 'full');
       min.title = min.ariaLabel = on ? 'Make the menu bigger' : 'Make the menu smaller';
     });
+    // site search (4 Dec): /assets/search.js on the first click on Search, or "/" or Ctrl+K anywhere
+    var srch = function (from) {
+      if (window.WSSEARCH) return WSSEARCH.open(from);
+      if (srch.busy) return; srch.busy = 1;
+      var sc = document.createElement('script'); sc.src = '/assets/search.js';
+      sc.onload = function () { srch.busy = 0; if (window.WSSEARCH) WSSEARCH.open(from); }; sc.onerror = function () { srch.busy = 0; sc.remove(); };
+      document.head.appendChild(sc);
+    };
+    document.addEventListener('click', function (e) { var b = e.target.closest('[data-ws-search]'); if (b) { e.preventDefault(); srch(b); } });
+    addEventListener('keydown', function (e) {
+      var t = e.target, typing = t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName));
+      if ((e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K'))) { e.preventDefault(); srch(); }
+    });
     var cur = $('.ws-snav [aria-current]');
     if (cur) { var sn = cur.parentElement; if (cur.offsetTop + cur.offsetHeight > sn.clientHeight) sn.scrollTop = cur.offsetTop - sn.clientHeight / 2; }
     var pop = $('#wsPop'), btns = document.querySelectorAll('[data-ws-files]');

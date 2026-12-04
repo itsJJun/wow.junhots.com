@@ -11,6 +11,7 @@
 //            and a pick that lands after the menu was redrawn while the file picker was open
 //   quests   the Quests page (4 Dec): every quest listed, name search, filters kept in the address and after a reload,
 //            sorting, and a game file ticks done quests and sets the class
+//   search   the site search (4 Dec): on every page, "/" and the Search button open it, it finds dungeons and quests, Enter opens
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -322,6 +323,35 @@ function pages() {
     const who = await pg.evaluate(() => (document.querySelector('.hq-cnt') || {}).textContent || '');
     done && /Warlock/.test(who) ? ok('quests', '/quest/', 'game file: done quest ticked, class from the file') : fail('quests', '/quest/', `game file: tick ${done ? 'shown' : 'missing'}, count line "${who}"`);
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----
+  console.log('search: one box finds tools, dungeons, zones and quests from any page');
+  {
+    const dj = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons', 'data', 'dungeons.json'), 'utf8')).d.map(x => x.s).join();
+    const sj = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'search.json'), 'utf8')).d.map(x => x[1]).join();
+    dj === sj ? ok('search', '/data/search.json', 'same dungeons as the Dungeons page') : fail('search', '/data/search.json', 'out of date: run python3 scripts/search_index.py');
+    const noBtn = list.filter(p => !/data-ws-search/.test(fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8')));
+    noBtn.length ? fail('search', '/', 'no Search button on ' + noBtn.join(', ')) : ok('search', '/', 'Search button on every page');
+    const pg = await newPage(), shown = () => pg.evaluate(() => { const b = document.querySelector('.ws-search'); return !!b && !b.hidden; });
+    const first = () => pg.evaluate(() => { const a = document.querySelector('.ws-sres a.on'); return a ? a.getAttribute('href') : ''; });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(600);
+    await pg.keyboard.press('/');
+    (await until(pg, shown, 5000)) ? ok('search', '/gear-upgrades/', '"/" opens the search') : fail('search', '/gear-upgrades/', '"/" did not open the search');
+    await pg.keyboard.type('deadmines');
+    await until(pg, async () => (await first()) === '/dungeons/#the-deadmines', 8000);
+    (await first()) === '/dungeons/#the-deadmines' ? ok('search', '/gear-upgrades/', 'finds The Deadmines first') : fail('search', '/gear-upgrades/', 'top result for "deadmines": ' + await first());
+    await pg.keyboard.press('Escape');
+    !(await shown()) ? ok('search', '/gear-upgrades/', 'Esc closes it') : fail('search', '/gear-upgrades/', 'Esc did not close it');
+    await pg.click('.ws-side [data-ws-search]'); await until(pg, shown, 3000);
+    await pg.keyboard.type('love potion');
+    await until(pg, async () => /^\/quest\/4201\//.test(await first()), 8000);
+    await pg.keyboard.press('Enter');
+    await until(pg, async () => /\/quest\/4201\//.test(pg.url()), 5000);
+    /\/quest\/4201\//.test(pg.url()) ? ok('search', '/gear-upgrades/', 'Search button, then Enter opens The Love Potion') : fail('search', '/gear-upgrades/', 'Enter on "love potion" went to ' + pg.url());
+    const errs = pg.errs.filter(e => !/Transition was aborted/.test(e));   // (Chrome's page-change animation cut short by the navigation itself)
+    errs.length ? fail('search', '/gear-upgrades/', errs.join(' | ')) : ok('search', '/gear-upgrades/', 'no script errors');
     await pg.context().close();
   }
 
