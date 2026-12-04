@@ -430,9 +430,9 @@
    "why": "drawing the page"
   },
   "page:goNum": {
+   "addon": "ns.GoNum (0.3.50): badges, header 'Go N of', tooltips, pins, 'Back to go N'; the next-stop row shows the go badge and title",
    "fp": "225579644f66",
-   "status": "todo",
-   "why": "trip stops numbered go 1, go 2... with 'Next: go 2 \u00b7 <stop>' (Jun 3 Dec); the addon's trip list could show the same"
+   "status": "live"
   },
   "page:goSeq": {
    "status": "page",
