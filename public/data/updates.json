@@ -2,9 +2,10 @@
   {
     "date": "2026-12-04",
     "kind": "new",
-    "title": "Junhots Guide: vendor coins, a Dungeons switch, smarter side trips",
-    "text": "A quest item a vendor sells gets a coin with the vendor, zone and price (click it for the arrow). Settings has a Dungeons switch like the website. Talk-to steps tick themselves, the stop where you level up is marked, and side trips take the rest of a quest's chain when it pays. The ··· menu, stop list and settings wear the game's own look, and a stop never asks you to hand in a quest you don't have.",
-    "image": "/assets/updates/2026-12-04-junhots-guide-0-3.webp"
+    "title": "Know when your addons have an update",
+    "text": "Get Gear Snapshot 1.14 once. From then on, when a file you load is from an older Gear Snapshot or Junhots Guide, the side panel shows \"New ... Update\" with the download one click away.",
+    "link": "/setup/",
+    "linkText": "Set up once"
   },
   {
     "date": "2026-12-03",

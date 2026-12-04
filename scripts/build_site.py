@@ -307,6 +307,16 @@ def strip_google_fonts(s):
     return s
 
 
+def addon_info(name):
+    """/downloads/<name>.json = {"addon": version from the zip's .toc}: the side panel says "Update" when a visitor's save
+    file was written by an older version (site.js ADDONS; Junhots Guide's own json comes from guide_addon.py)."""
+    import zipfile
+    z = zipfile.ZipFile(os.path.join(PUB, 'downloads', name + '.zip'))
+    toc = z.read('%s/%s.toc' % (name, name)).decode('utf-8', 'replace')
+    ver = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
+    json.dump({'addon': ver}, open(os.path.join(PUB, 'downloads', name + '.json'), 'w'))
+
+
 def build_tool(t):
     cat = CAT_OF.get(t['id'])
     path = path_of(t['id'])
@@ -655,6 +665,7 @@ def main():
     write_icons()
     os.makedirs(os.path.join(PUB, 'downloads'), exist_ok=True)
     shutil.copyfile(os.path.join(SRC, 'crafted-upgrades/GearSnapshot.zip'), os.path.join(PUB, 'downloads/GearSnapshot.zip'))
+    addon_info('GearSnapshot')
     updates = json.load(open(os.path.join(PUB, 'data/updates.json')))
     updates.sort(key=lambda u: u['date'], reverse=True)
     for t in TOOLS:

@@ -214,22 +214,40 @@ function pages() {
     await pg.context().close();
   }
 
-  // ---- light: Sell spare mats on a first visit downloads nothing it cannot show yet ----
-  console.log('light: Sell spare mats waits for your bags before the heavy downloads');
+  // ---- update: the side panel says when a newer addon is out ----
+  console.log('update: addon versions and the side panel Update tag');
   {
-    const p = 'sell-spare-mats/', pg = await newPage(), heavy = [];
-    pg.on('request', r => { if (/\/api\/blizh?\?|\/profession-leveling\//.test(r.url())) heavy.push(r.url().replace(/^https?:\/\/[^/]+/, '')); });
-    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2000);
-    const frame0 = await pg.evaluate(() => document.querySelectorAll('iframe[src="/profession-leveling/"]').length);
-    if (heavy.length || frame0) fail('light', '/' + p, 'first visit (no files) still loads ' + (heavy.join(', ') || 'the planner frame'));
-    else ok('light', '/' + p, 'first visit: no planner frame, no price history');
-    writeSaves(7); await openMenu(pg);
-    try {
-      await choose(pg, pg.locator('#wsPop label:has([data-ws-dir])'), WTF);
-      const framed = await until(pg, () => pg.evaluate(() => document.querySelectorAll('iframe[src="/profession-leveling/"]').length === 1));
-      framed ? ok('light', '/' + p, 'bags loaded: the planner frame starts, once') : fail('light', '/' + p, 'bags loaded but the planner frame never started');
-    } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
-    await pg.context().close();
+    const { execFileSync } = require('child_process');
+    const vers = {};
+    for (const n of ['GearSnapshot', 'JunhotsGuide']) {
+      try {
+        const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'downloads', n + '.json'), 'utf8')).addon;
+        const toc = execFileSync('unzip', ['-p', path.join(ROOT, 'downloads', n + '.zip'), `${n}/${n}.toc`]).toString();
+        const has = (/^## Version:\s*(\S+)/m.exec(toc) || [])[1];
+        vers[n] = has;
+        want === has ? ok('update', '/downloads/' + n, `${n}.json says ${want}, same as the zip`) : fail('update', '/downloads/' + n, `${n}.json says ${want} but the zip is ${has}`);
+      } catch (e) { fail('update', '/downloads/' + n, e.message.slice(0, 120)); }
+    }
+    const tagFor = async (extra, kind = 'snap', text = snapText(1795000000).replace('GearSnapshotDB = {\n', 'GearSnapshotDB = {\n' + extra)) => {
+      const pg = await newPage();
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(600);
+      const f = path.join(TMP, 'upd', kind === 'snap' ? 'GearSnapshot.lua' : 'JunhotsGuide.lua'); fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, text);
+      await openMenu(pg);
+      await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await choose(pg, pg.locator(`#wsPop label:has([data-ws-kind="${kind}"])`), f);
+      await until(pg, async () => /Loaded/.test(await toastText(pg)));
+      await pg.keyboard.press('Escape');
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-fstat a.ws-upd')), 3000);
+      const tag = await pg.evaluate(() => { const a = document.querySelector('.ws-fstat a.ws-upd'); return a ? a.getAttribute('href') : ''; });
+      await pg.context().close(); return tag;
+    };
+    const old = await tagFor('');
+    old === '/downloads/GearSnapshot.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Gear Snapshot shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Gear Snapshot file (got "${old}")`);
+    const cur = await tagFor(`\t["addon"] = "${vers.GearSnapshot}",\n`);
+    cur === '' ? ok('update', '/gear-upgrades/', 'the newest Gear Snapshot shows no Update') : fail('update', '/gear-upgrades/', 'Update shown although the file is from the newest Gear Snapshot');
+    const g = await tagFor('', 'guide', 'JunhotsGuideCharDB = {\n\t["name"] = "Testchar",\n\t["site"] = {\n\t\t["addon"] = "0.1.0",\n\t},\n}\n');
+    g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
 
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----

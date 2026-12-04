@@ -87,7 +87,8 @@
       if (k.key === 'snap' && !/GearSnapshotDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       if (k.key === 'guide' && !/JunhotsGuideCharDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       var rec = { key: k.key, name: file.name, at: Date.now(), mod: file.lastModified || 0, size: data.byteLength, data: data };
-      return putRec(rec).then(function () { setMeta(k.key, { name: rec.name, at: rec.at, mod: rec.mod, size: rec.size }); drawDots(); return rec; });
+      var mt = { name: rec.name, at: rec.at, mod: rec.mod, size: rec.size }; if (ADDONS[k.key]) mt.ver = addonVer(data);
+      return putRec(rec).then(function () { setMeta(k.key, mt); drawDots(); return rec; });
     });
   }
 
@@ -624,16 +625,45 @@
   // ---- header: dots + menu ----
   function siteMeta() { try { return JSON.parse(ls.get('ws.site') || 'null'); } catch (e) { return null; } }
   var short = function (ms) { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
-  // Sell spare mats reads results the Profession leveling planner works out: keep them fresh in the background,
-  // but only once bags are loaded (a first visit has nothing to work out, and the planner page is over 1 MB).
-  var framed = false;
-  function needFrame() {
-    var need = document.documentElement.dataset.wsNeeds, m = meta();
-    if (framed || !need || window.top !== window || !(m.snap || m.tsm) || !document.body) return;
-    framed = true;
-    var f = document.createElement('iframe');
-    f.src = need; f.hidden = true; f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; f.loading = 'eager';
-    setTimeout(function () { document.body.appendChild(f); }, 400);
+  // ---- addon update notice (4 Dec): the version that wrote a save file vs the newest download on this site ----
+  // since: files from before the addon saved its version are older than this one
+  var ADDONS = { snap: { name: 'Gear Snapshot', info: '/downloads/GearSnapshot.json', zip: '/downloads/GearSnapshot.zip', since: '1.14' },
+                 guide: { name: 'Junhots Guide', info: '/downloads/JunhotsGuide.json', zip: '/downloads/JunhotsGuide.zip' } };
+  function addonVer(data) {   // saved at the top level of the file: ["addon"] = "1.14" (older guide files: in its "site" table)
+    var t = new TextDecoder('latin1').decode(new Uint8Array(data)), m = /^\s\["addon"\] = "(\d[\d.]*)"/m.exec(t) || /^\s\s\["addon"\] = "(\d[\d.]*)"/m.exec(t);
+    return m ? m[1] : '';
+  }
+  function cmpVer(a, b) {
+    var x = String(a).split('.'), y = String(b).split('.');
+    for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (+x[i] || 0) - (+y[i] || 0); if (d) return d; }
+    return 0;
+  }
+  var newest = null, asking = false, verRead = {};
+  function newestVers() {   // the newest versions, asked once an hour (kept for this browser tab)
+    if (newest || asking) return;
+    try { var c = JSON.parse(sessionStorage.getItem('ws.addons') || 'null'); if (c && Date.now() - c.at < 36e5) { newest = c.v; return; } } catch (e) {}
+    asking = true;
+    var v = {};
+    Promise.all(Object.keys(ADDONS).map(function (k) {
+      return fetch(ADDONS[k].info, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && j.addon) v[k] = String(j.addon); }, function () {});
+    })).then(function () {
+      newest = v; asking = false;
+      try { sessionStorage.setItem('ws.addons', JSON.stringify({ at: Date.now(), v: v })); } catch (e) {}
+      drawDots();
+    });
+  }
+  function updateTag(key, i) {
+    var a = ADDONS[key]; if (!a || !i) return '';
+    if (i.ver === undefined) {   // stored before the site read versions: read it once from the stored file
+      if (!verRead[key]) { verRead[key] = 1; getRec(key).then(function (r) { if (r && r.data) { var m = meta(); if (m[key]) { m[key].ver = addonVer(r.data); setMeta(key, m[key]); drawDots(); } } }).catch(function () {}); }
+      return '';
+    }
+    newestVers();
+    var cur = newest && newest[key];
+    if (!cur || (i.ver ? cmpVer(i.ver, cur) >= 0 : !a.since || cmpVer(cur, a.since) < 0)) return '';
+    return '<a class="ws-upd" href="' + a.zip + '" download title="' + esc(a.name + ' ' + cur + ' is out (yours: ' + (i.ver || 'older') + '). Unzip it into Interface\\AddOns, then restart WoW.') + '"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11.5v2h11v-2"/></svg><span>New ' +
+      esc(a.name + ' ' + cur) + '</span><em>Update</em></a>';
   }
   function drawDots() {
     var m = meta(), n = KINDS.filter(function (k) { return m[k.key]; }).length;
@@ -656,7 +686,7 @@
         var tip = ah && site ? 'Hourly prices for your auction house, updated ' + when(bt) + (late ? '. No new prices for 3+ hours.' : '. Nothing to load.')
           : old ? k.file + ' is older than your other files. In game /reload, then load it again.' : i ? k.file + ', saved ' + when(t) : k.file + ': not loaded';
         return '<div class="' + (t ? 'ok' : '') + (old ? ' old' : '') + '" title="' + esc(tip) + '"><i></i><span>' + esc(k.label) + '</span><em>' +
-          (t ? esc(age(t)) : 'not loaded') + '</em></div>';
+          (t ? esc(age(t)) : 'not loaded') + '</em></div>' + updateTag(k.key, i);
       }).join('');
     });
   }
