@@ -3188,7 +3188,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (!nm0 || !nm0.m) nm0 = { m: {}, o: [] };
         var kept = nm0.m[nk] != null ? nm0.m[nk] : tc[0] <= tc[1];
         if (nm0.m[nk] == null) { nm0.m[nk] = kept; nm0.o.push(nk); while (nm0.o.length > 40) delete nm0.m[nm0.o.shift()]; ls.set('lr.nearf.' + R.id, JSON.stringify(nm0)); }
-        NEARF = { near: tc[0], route: tc[1], n: first.length, kept: kept }; if (kept) best.sts = nf; }
+        NEARF = { near: tc[0], route: tc[1], n: first.length, kept: kept, sts: first.slice() }; if (kept) best.sts = nf; }
       else NEARF = null;
       best.sts = onTheWay(best.sts);
     }
@@ -3962,7 +3962,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (cs) {
       var pp = [], pn = {}; [hereStop].concat(catchNext()).forEach(function (x) { if (!x || x === skipStop) return; var k = x.ch.idx; if (pn[k] == null) { pn[k] = pp.length; pp.push({ c: x.ch, n: 0 }); } pp[pn[k]].n++; });
       var plan1 = pp.map(function (x) { return (x.c === c ? '<b>' + esc(x.c.name) + '</b>' : esc(x.c.name)) + ' <span class="muted">' + x.n + (x.n === 1 ? ' stop' : ' stops') + '</span>'; }).concat(['back to ' + esc(stZone(skipStop) || skipStop.ch.name)]).join(' → ');
-      h.push('<div class="cu"><b>Going back:</b> ' + (pp.length > 1 ? plan1 + '<br>Here: ' : '') + cs.length + (cs.length === 1 ? ' stop' : ' stops') + (pp.length > 1 ? '' : ' here') + ' (marked <span class="cu-m">go</span>). Skip the rest. ' + thenHtml(tn) + '</div>');
+      h.push('<div class="cu"><b>Going back:</b> ' + (pp.length > 1 ? plan1 + '<br>Here: ' : '') + cs.length + (cs.length === 1 ? ' stop' : ' stops') + (pp.length > 1 ? '' : ' here') + ' (marked <span class="cu-m">go</span>). Skip the rest. ' + thenHtml(tn) + (function () {
+        // the stops next to you came first (Jun 4 Dec: Impsy moved 2 stops later looked skipped): say so, in one line
+        var nf = NEARF && NEARF.kept && NEARF.sts ? NEARF.sts.filter(function (x) { return !stopDone(x); }) : [], gs = goSeq();
+        if (!nf.length || gs.indexOf(nf[0]) < 0 || nf.length >= gs.length) return '';
+        var nx = gs.filter(function (x) { return nf.indexOf(x) < 0 && x !== skipStop; })[0];
+        return '<br><span class="muted">Nearest to you first: ' + nf.slice(0, 2).map(function (x) { return esc(x.title); }).join(', ') + (nf.length > 2 ? ' and ' + (nf.length - 2) + ' more' : '') + (nx ? ', then ' + esc(nx.title) : '') + '.</span>';
+      })() + '</div>');
     }
     // not worth it while going back: the undone stops of this part before where you left off
     // (also once this part's going-back stops are all done: its stops behind you stay "skip", Jun 30 Nov: after
