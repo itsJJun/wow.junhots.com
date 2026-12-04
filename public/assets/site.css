@@ -433,7 +433,7 @@ html.ws-site :has(> .hl-tag.hl-corner) { position: relative; }
 /* ---- Hearthlight: one lit thing per view. Chosen options are bronze, not gold; links, ages and copy buttons are ink; the side panel's file button is bronze so the page's own mark or action is the only gold ---- */
 html.ws-site { --hl-bronze: #b8894d; }
 html.ws-site[data-theme="light"] { --hl-bronze: #8e6427; }
-html.ws-site :is(button.on, .chip[aria-pressed="true"], .seg button.on, .lmode button.on, .tab.on) { background: color-mix(in srgb, var(--hl-bronze) 18%, var(--raised)) !important; color: var(--ink) !important; border-color: var(--hl-bronze) !important; box-shadow: none !important; }
+html.ws-site :is(button.on, .chip[aria-pressed="true"], .seg button.on, .lmode button.on, .tab.on, .btn[aria-pressed="true"], .prof[aria-pressed="true"], .seg3 button[aria-pressed="true"], .toggle button[aria-pressed="true"]) { background: color-mix(in srgb, var(--hl-bronze) 18%, var(--raised)) !important; color: var(--ink) !important; border-color: var(--hl-bronze) !important; box-shadow: none !important; }
 html.ws-site :is(.wrap, .ws-main) a:not([class]) { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hl-bronze) 70%, transparent); text-underline-offset: 3px; }
 html.ws-site :is(.wrap, .ws-main) a:not([class]):hover { color: var(--accent); }
 html.ws-site :is(span.wf-stale, .ws-eb, details.how summary, label.load, .ws-utabs label span) { color: var(--muted) !important; }
@@ -452,3 +452,16 @@ html.ws-site .wf-start li:first-child::before { background: color-mix(in srgb, v
 html.ws-site :is(.wrap, .ws-main) :is(button, .btn, .chip, .pchip, .seg, .lmode):not([class*="ws-"]):not(.star):not(.wf-toggle) { border-radius: 4px; }
 /* credits in one small line at the end of a page (Jun 3 Dec: no text walls) */
 html.ws-site .wf-credits { margin: 18px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+/* ---- Hearthlight: cards sit in the game's own inset frame (generalframe-insetframe, rendered from JunhotsKit K.Inset, warm-tinted), not default rounded boxes ---- */
+html.ws-site:not([data-theme="light"]) :is(a.ws-tool, article.ws-up, div.tile, article.step, div.trow, div.sitem, div.gearbar, section.tree, div.ribbon, div.card, div.panel, div.tablebox, div.m, div.pick, div.mc, div.sc, div.milestone, div.row) {
+  border-style: solid; border-color: transparent; border-radius: 0;
+  border-image: url(/assets/ui/hl-inset.png) 16 / 8px stretch;
+  background-color: #231e19; box-shadow: none;
+}
+html.ws-site:not([data-theme="light"]) :is(a.ws-tool, .m, .sc, .mc):hover { background-color: #2b241d; }
+/* rows inside a card are sunken, not a second frame */
+html.ws-site:not([data-theme="light"]) :is(article.step, div.card, div.panel, div.pick) :is(.buyrow, .trow, .sitem) { border: 0; border-image: none; border-radius: 2px; background: rgba(0,0,0,.22); }
+html.ws-site .seg3 button[aria-pressed="true"] small { color: var(--muted) !important; }
+/* Craft finder: the Selling? column already says good / slow / no data, so the coloured side bars on each row go */
+html.ws-site tr.rec td:first-child { border-left-color: transparent !important; }
+html.ws-site .cmp .b span { background: color-mix(in srgb, var(--hl-bronze) 85%, var(--ink)); }
