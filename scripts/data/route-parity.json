@@ -361,6 +361,11 @@
    "status": "page",
    "why": "the page map"
   },
+  "page:farCut": {
+   "fp": "b6becdc023cc",
+   "status": "paste",
+   "why": "which far visits the trip back leaves out (Jun 4 Dec, level 57) reaches the addon in the pasted plan"
+  },
   "page:farOf": {
    "status": "page",
    "why": "drawing the page"
@@ -506,6 +511,11 @@
   "page:legIcon": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:legSecs": {
+   "fp": "2ac4292ae896",
+   "status": "paste",
+   "why": "travel time between two stops for farCut; reaches the addon in the pasted plan"
   },
   "page:levelWindow": {
    "addon": "Core.lua LevelWindow",
