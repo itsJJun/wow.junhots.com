@@ -1916,7 +1916,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // Gear Snapshot 1.6+: finished quests, the quest log, ready to turn in, objective progress
   function loadSnap(text) {
     var db = parseLua(text).GearSnapshotDB, q = db && db.quests;
-    if (!q || !q.done) throw new Error('no quests in it yet. Get Gear Snapshot 1.6 (Set up once page), log in, then /reload');
+    if (!q || !q.done) throw new Error('no quests in it yet. Get Gear Snapshot (Set up once page), log in, then /reload');
     logQ = new Map();
     list(q.log).forEach(function (x) { logQ.set(+x.id, { ready: !!x.ready, obj: list(x.obj), title: x.title || '' }); });
     var t = new Date((q.logTime || q.doneTime || db.time) * 1000);
@@ -2351,6 +2351,14 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     for (var kq2 = fromN + 1; kq2 < ord.length; kq2++) { var ix = ord[kq2], sq2 = R.steps[ix], run = sq2.z != null && zRun[sq2.z];
       if (!run || kq2 <= run[1] || sq2.t !== 'do' || !sq2.q || !sq2.a || sq2.in || sq2.dq || hidden(sq2) || cuI[ix] || rdOff(sq2) || off.indexOf(sq2.q) >= 0) continue;
       if (!(logQ.get(sq2.q) || doneQ.has(sq2.q)) || zAcc[sq2.q] != null && zAcc[sq2.q] <= run[1]) continue;
+      // (and only when you really are still here: a line between leaving and the route's own pickup already done in your
+      // game files means you went on and got it there, the stop you are at just lags behind. Play check 4 Dec, Skyborne
+      // Counterattack! moved up after a newer file)
+      // (nor when the route's own pickup is in the objective's zone: you got it there, on the route's next visit; Undead
+      // Rogue's Stranglethorn pickup right after a hearth back to Booty Bay, play check 4 Dec)
+      if (zAcc[sq2.q] != null && R.steps[ord[zAcc[sq2.q]]].z === sq2.z) continue;
+      if (zAcc[sq2.q] != null && (function () { for (var kd = run[1] + 1; kd < zAcc[sq2.q]; kd++) { var ixd = ord[kd], sd = R.steps[ixd];
+        if (sd && sd.q && !hidden(sd) && (doneQ.has(sd.q) || sd.t === 'accept' && logQ.has(sd.q) || sd.t === 'do' && inLogDone(sd) || ticks[ixd + ':' + sd.t])) return true; } return false; })()) continue;
       mvFrom[ix] = 1; (mvAt[run[1]] = mvAt[run[1]] || []).push(ix); nMv++; }
     if (!add.length && !nMv) { ORDER = null; return false; }
     add.forEach(function (a, n) { a.n = n; });
@@ -2911,6 +2919,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   function catchUp0(L, win) {
     var pick0 = pick; pick = null; skipStop = null; skipped = []; PMN.c = {}; PMN.hs = {};   // (pick0: the trip back shown before this draw)
+    NEARF = null;   // (a draw with no trip back, or one that never gets to the nearby order, must not keep the last draw's choice: CI 4 Dec)
     if (!L || !hereStop || L >= 60) return;
     var g = greyAt(L), skip = (ls.get('lr.skip') || '').split('|'), best = null, cands = [];
     var PACE = paceAhead(L);
