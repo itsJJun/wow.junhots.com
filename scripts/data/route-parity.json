@@ -15,7 +15,7 @@
   },
   "guide.js:codeOf": {
    "addon": "the paste code (Paste.lua)",
-   "fp": "fceb23c6acc6",
+   "fp": "181a8221b49d",
    "status": "live"
   },
   "guide.js:copyCode": {
@@ -63,7 +63,7 @@
   },
   "guide.js:planOf": {
    "addon": "the plan the addon reads (Core.lua DecodePlan / GroupPlan)",
-   "fp": "3cc3275343f3",
+   "fp": "a07a6a2d3a38",
    "status": "live"
   },
   "guide.js:planText": {
@@ -171,8 +171,10 @@
    "test": "pull_far_test"
   },
   "page:applyHide": {
-   "status": "paste",
-   "why": "reaches the addon in the pasted plan"
+   "addon": "Core.lua LeftOut (dungeons off: CharDB.dunOff via Settings > Dungeons; abandoned) + Levels (levels less left-out dungeon XP and drop-quest XP times the miss chance)",
+   "fp": "4ac26c767e62",
+   "status": "live",
+   "test": "dun_off_test"
   },
   "page:applyQuests": {
    "status": "page",
@@ -283,9 +285,10 @@
    "why": "drawing the page"
   },
   "page:dingStop": {
+   "addon": "Core.lua ns.DingStop (from the stop you are at, the XP of turn-ins not yet done against XP to level; that row reads \"Lv N+1\")",
    "fp": "72b4630572d3",
-   "status": "todo",
-   "why": "the stop you level up at (the addon shows the level timer)"
+   "status": "live",
+   "test": "ding_test"
   },
   "page:doLeft": {
    "addon": "Core.lua LogDone (the line objective e.o)",
@@ -537,15 +540,16 @@
    "why": "reaches the addon in the pasted plan"
   },
   "page:logRoom": {
+   "addon": "Core.lua LogAhead (an accept counts once and not when rd-off; a turn-in counts for a quest in your log or picked up earlier on the way)",
    "fp": "35438c6d706a",
-   "status": "todo",
-   "why": "new: say what the addon does for it"
+   "status": "live",
+   "test": "log_room_test"
   },
   "page:logSide": {
-   "addon": "Live.lua: side trip from the nearest stop ahead (same map, next 2 levels) when XP/s beats the route pace. Not yet: its chain and quests along the trip, flight/boat pass-through starts",
+   "addon": "Live.lua SideTrip: from the nearest stop ahead (same map, next 2 levels), do it, hand it in, its chain's next quests off the route while they pay, and quests along the trip (within 200 yd) that pay by themselves; whole trip vs the route pace. Not yet: flight/boat pass-through starts (needs a route query from Junhots Travel)",
    "fp": "dc4022aab042",
    "status": "live",
-   "test": "live_log_test"
+   "test": "live_log_test, chain_side_test"
   },
   "page:logText": {
    "status": "page",
@@ -556,8 +560,10 @@
    "why": "the quest search panel"
   },
   "page:lootHere": {
-   "status": "paste",
-   "why": "a drop quest put in the stop whose monsters drop it"
+   "addon": "scripts/guide_addon.py loot_here (same rule at build time) + ex lk/it",
+   "fp": "0f9c6efd0e68",
+   "status": "live",
+   "test": "loot_here_test"
   },
   "page:lrHanded": {
    "status": "page",
@@ -753,8 +759,10 @@
    "status": "live"
   },
   "page:rdLoss": {
-   "status": "paste",
-   "why": "levels less a drop quest XP"
+   "addon": "Core.lua Levels (own route lines; a pasted plan with the page's lines keeps the page's levels)",
+   "fp": "69d8e078ef70",
+   "status": "live",
+   "test": "dun_off_test"
   },
   "page:rdNear": {
    "addon": "Core.lua RdNear",
@@ -781,10 +789,10 @@
    "why": "reading game files on the page (the addon reads the game itself)"
   },
   "page:readyHere": {
-   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays)",
+   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in",
    "fp": "5df4543409f4",
    "status": "live",
-   "test": "off_route_test, pull_far_test"
+   "test": "off_route_test, pull_far_test, ready_here_test"
   },
   "page:remember": {
    "status": "page",
@@ -1065,8 +1073,8 @@
    "status": "live"
   },
   "acc": {
-   "status": "todo",
-   "why": "teleport line (note): NPC id or o+object id to talk to/use at w (access_steps.py); guide thread adds it as a step"
+   "addon": "exported (guide_addon.py, guide.js plan); Core: a note with acc is step \"g\" in its stop, done on GOSSIP_SHOW with that NPC/object within 100 yd or a quest line just after it done (0.3.53)",
+   "status": "live"
   },
   "ad": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
@@ -1132,6 +1140,16 @@
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
   },
+  "it": {
+   "addon": "UI.lua LineNotes: \"Starts from <item> (you loot it)\" (ns.Q giver = the item)",
+   "status": "live",
+   "test": "loot_here_test"
+  },
+  "lk": {
+   "addon": "UI.lua LineNotes: \"Loot <item> here: it starts the quest\" (the accept sits in the stop whose monsters drop it: guide_addon.py loot_here)",
+   "status": "live",
+   "test": "loot_here_test"
+  },
   "lv": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
@@ -1181,8 +1199,8 @@
    "status": "live"
   },
   "secs": {
-   "status": "todo",
-   "why": "on an acc line: seconds the teleport takes"
+   "addon": "exported with acc (guide 0.3.53); added to the route pace (Pace) like a do line",
+   "status": "live"
   },
   "sk": {
    "addon": "UI.lua LineNotes \"Same kills\" (exported by scripts/guide_addon.py and guide.js planOf)",
@@ -1209,8 +1227,8 @@
    "status": "live"
   },
   "up": {
-   "status": "todo",
-   "why": "on an acc line: 1 going up, 0 the way back down"
+   "addon": "exported with acc (guide 0.3.53); shown through the line text \"to be sent up/down\"",
+   "status": "live"
   },
   "w": {
    "addon": "exported to the addon (scripts/guide_addon.py)",

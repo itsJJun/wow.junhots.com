@@ -62,7 +62,8 @@ a { color: var(--accent); }
 .tab.done { opacity: .6; }
 .tab.here { border-color: var(--accent); }
 .tab.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; opacity: 1; }
-.tab.on i, .tab.on .ck, .tab.on .rd { color: var(--on-accent); }
+/* (the picked tab is a light bronze tint with ink text, site.css: its level range and "ready" keep their own colours, Jun 3 Dec) */
+.tab.on i { color: var(--muted); }
 .chead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 /* map + list */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; align-items: start; }
