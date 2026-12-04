@@ -13,6 +13,9 @@
 //   quests   the Quests page (4 Dec): every quest listed, name search, filters kept in the address and after a reload,
 //            sorting, and a game file ticks done quests and sets the class
 //   search   the site search (4 Dec): on every page, "/" and the Search button open it, it finds dungeons and quests, Enter opens
+//   fixed    one check per site bug Jun reported before 4 Dec (Gear upgrades items, duplicates, AH house, blank saves;
+//            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
+//            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -57,7 +60,16 @@ function writeSaves(round) {
   }
 }
 const SINGLE = path.join(TMP, 'GearSnapshot.lua');
+// for the "fixed" checks: a character with a worn item and two professions, and the same file saved during a loading screen
+const gearText = (t, blank) => `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "${blank ? '' : 'Forever'}",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = ${t},\n` +
+  (blank ? `["gear"] = {\n},\n` : `["talents"] = {\n},\n["gear"] = {\n[9] = {\n["id"] = 6550,\n["name"] = "Soldier's Wristguards",\n},\n},\n` +
+  `["skills"] = {\n["Tailoring"] = 300,\n["Enchanting"] = 120,\n},\n["recipes"] = {\n["Tailoring"] = {\n["rank"] = 300,\n["max"] = 300,\n["t"] = ${t},\n["known"] = {\n[2385] = "Brown Linen Vest",\n},\n},\n` +
+  `["Enchanting"] = {\n["rank"] = 120,\n["max"] = 150,\n["t"] = ${t},\n["known"] = {\n[7418] = "Enchant Bracer - Minor Health",\n},\n},\n},\n`) + `}\n`;
+const GEAR = path.join(TMP, 'gear', 'GearSnapshot.lua'), BLANK = path.join(TMP, 'blank', 'GearSnapshot.lua');
+fs.mkdirSync(path.dirname(GEAR)); fs.mkdirSync(path.dirname(BLANK));
+fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1795200000, true));
 fs.writeFileSync(SINGLE, snapText(1795000000));
+{ const d = new Date(Date.now() - 86400e3); fs.utimesSync(SINGLE, d, d); }   // (the older file of the 24 Nov check)
 
 const meta = pg => pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('ws.files') || '{}'); } catch (e) { return {}; } });
 const toastText = pg => pg.evaluate(() => { const t = document.querySelector('#wsToast'); return t && !t.hidden ? t.textContent : ''; });
@@ -242,6 +254,17 @@ function pages() {
       }
     } catch (e) { fail('reload', '/' + p, 'linked folder: ' + e.message.slice(0, 120)); }
     if (good === 3) ok('reload', '/' + p, 'linked folder Refresh x3');
+    // 2 Dec: with a linked folder every page visit read and stored the files again (slow pages); a visit stores only
+    // files that changed since the last one
+    if (good === 3) {
+      const at = ((await meta(pg)).snap || {}).at;
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const same = ((await meta(pg)).snap || {}).at === at;
+      await put(9); await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
+      const newer = await until(pg, async () => ((await meta(pg)).snap || {}).at !== at);
+      same && newer ? ok('fixed', '/gear-upgrades/', 'linked folder: a visit re-reads only changed files (2 Dec: every page was slow)') :
+        fail('fixed', '/gear-upgrades/', same ? 'linked folder: a changed file was not picked up on the next page' : 'linked folder: unchanged files were read and stored again on a page visit (2 Dec)');
+    }
     await pg.context().close();
   }
 
@@ -364,6 +387,171 @@ function pages() {
     const errs = pg.errs.filter(e => !/Transition was aborted/.test(e));   // (Chrome's page-change animation cut short by the navigation itself)
     errs.length ? fail('search', '/gear-upgrades/', errs.join(' | ')) : ok('search', '/gear-upgrades/', 'no script errors');
     await pg.context().close();
+  }
+
+  // ---- fixed: one check for each site bug Jun reported before 4 Dec that a page test can see (4 Dec audit:
+  // Jun, "if that issue comes back, other issues might come back"). The rest run in check-vendor-prices.cjs,
+  // check-routes.cjs and check_gear_snapshot.py (same workflow) or in the route checks. ----
+  console.log('fixed: site bugs Jun reported before stay fixed');
+  {
+    const p = 'gear-upgrades/', pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    const r = await pg.evaluate(() => {
+      let n = 0; const dup = [];
+      for (const s of document.querySelectorAll('article.slot')) { const seen = {}; for (const o of s.querySelectorAll('.opt[data-cid]')) { n++; if (seen[o.dataset.cid]) dup.push(s.id + ' ' + o.dataset.cid); seen[o.dataset.cid] = 1; } }
+      const ah = [...document.querySelectorAll('.opt .sn')].map(e => e.textContent).filter(t => /auction house/i.test(t));
+      return { n, dup, ah: ah.length, bad: ah.filter(t => !/(Horde|Alliance) auction house/.test(t)).length };
+    });
+    r.n >= 100 ? ok('fixed', '/' + p, `${r.n} upgrade options listed (18 Nov: the page lost all its items)`) : fail('fixed', '/' + p, `only ${r.n} upgrade options (18 Nov: the page lost its items)`);
+    !r.dup.length ? ok('fixed', '/' + p, 'no item listed twice in a slot (25 Nov: same weapon pair twice)') : fail('fixed', '/' + p, 'listed twice: ' + r.dup.slice(0, 3).join(', '));
+    r.ah && !r.bad ? ok('fixed', '/' + p, 'auction house rows name the Horde or Alliance house (22 Nov: Band of the Unicorn at Booty Bay)') : fail('fixed', '/' + p, `auction house rows that don't say which house: ${r.bad} of ${r.ah}`);
+    // 28 Nov: a save from a loading screen (no gear, blank realm) wiped the gear; it must be skipped, keeping the gear
+    const worn = () => pg.evaluate(() => { const w = document.querySelector('#slot-wrist .worn'); return w ? w.textContent : ''; });
+    try {
+      await pg.setInputFiles('#gearfile', GEAR); await until(pg, async () => /Soldier's Wristguards/.test(await worn()));
+      const w1 = await worn();
+      await pg.setInputFiles('#gearfile', BLANK); await pg.waitForTimeout(1200);
+      const w2 = await worn(), msg = await pg.evaluate(() => (document.querySelector('#gearmsg') || {}).textContent || '');
+      !/Soldier's Wristguards/.test(w1) ? fail('fixed', '/' + p, 'a gear file did not show its wrist item') :
+        /Soldier's Wristguards/.test(w2) && /still loading/.test(msg) ? ok('fixed', '/' + p, 'a blank loading-screen save keeps your gear (28 Nov)') :
+        fail('fixed', '/' + p, `a blank loading-screen save replaced the gear (wrist: "${w2.trim().slice(0, 60)}", note: "${msg.slice(0, 60)}")`);
+    } catch (e) { fail('fixed', '/' + p, 'gear file: ' + e.message.slice(0, 120)); }
+    // 20 Nov: the character's hover card offered Living Cowl as "Upgrade now", but the Head list didn't have it.
+    // Every upgrade a slot's hover card offers must be in that slot's list.
+    {
+      const ks = await pg.evaluate(() => [...document.querySelectorAll('#doll [data-k]')].filter(e => e.offsetParent).map(e => e.dataset.k));
+      const miss = []; let n = 0;
+      for (const k of ks) {
+        await pg.locator(`#doll [data-k="${k}"]`).first().hover(); await pg.waitForTimeout(120);
+        const got = await pg.evaluate(() => [...document.querySelectorAll('#dtip:not([hidden]) .up-sec')].map(e => [e.dataset.slot, e.dataset.cid]));
+        for (const [sl, cid] of got) { n++; if (!(await pg.evaluate(([sl, cid]) => !!document.querySelector(`#slot-${sl} .opt[data-cid="${cid}"], #slot-${sl.replace(/\d$/, '')} .opt[data-cid="${cid}"]`), [sl, cid]))) miss.push(k + ': ' + cid); }
+      }
+      await pg.mouse.move(5, 5);
+      n && !miss.length ? ok('fixed', '/' + p, `all ${n} upgrades on the character's hover cards are in their slot's list (20 Nov: Living Cowl)`) :
+        fail('fixed', '/' + p, n ? 'hover card upgrades missing from the slot list: ' + miss.slice(0, 4).join(', ') : 'no upgrades on the character\'s hover cards');
+    }
+    pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+  {
+    const p = 'profession-leveling/', pg = await newPage();
+    await pg.goto(BASE + p + '#tailoring', { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    const rows = await pg.evaluate(() => [...document.querySelectorAll('#shop tr')].map(tr => [...tr.cells].map(c => c.textContent.trim())));
+    const num = t => +String(t || '').replace(/[^\d]/g, '') || 0;
+    const silk = rows.find(c => /^Silk Cloth/.test(c[0] || ''));
+    silk && num(silk[1]) > 0 ? ok('fixed', '/' + p, `Tailoring needs ${silk[1]} Silk Cloth (28 Nov: shopping list said 0)`) : fail('fixed', '/' + p, 'Tailoring shopping list: no Silk Cloth needed (28 Nov: it said 0)');
+    // 28 Nov: "buy 211 but materials 304": Buy = Need - I have + spare on every row
+    const off = rows.filter(c => c.length >= 4 && /\+\s*[\d,]+ spare/.test(c[3]) && !/^make/.test(c[3])).filter(c => {
+      const m = /^([\d,]+)\s*\+\s*([\d,]+) spare/.exec(c[3]); return m && num(m[1]) !== num(c[1]) - num(c[2]) + num(m[2]);
+    });
+    rows.length > 3 && !off.length ? ok('fixed', '/' + p, 'every shopping row adds up: buy = need - have + spare (28 Nov)') : fail('fixed', '/' + p, off.length ? 'rows that don\'t add up: ' + off.slice(0, 3).map(c => c[0] + ' ' + c[1] + '/' + c[3]).join('; ') : 'no shopping list');
+    const trend = await pg.evaluate(() => { const t = document.querySelector('#tiles .trt'); return t ? t.textContent.replace(/Price trend/, '').trim() : null; });
+    trend ? ok('fixed', '/' + p, 'the Price trend tile shows (28 Nov: it was empty)') : fail('fixed', '/' + p, trend === null ? 'no Price trend tile (28 Nov)' : 'the Price trend tile is empty (28 Nov)');
+    // 27 Nov: a profession at 300 in your game file said "299 → 300"
+    try {
+      await pg.setInputFiles('#knownFile', GEAR);
+      const done = await until(pg, () => pg.evaluate(() => { const t = (document.querySelector('#profs') || {}).innerText || ''; return /Tailoring\s*300\s*✓?\s*Done/.test(t) && /Enchanting[\s▲▼]*(can wait\s*)?120 → 300/.test(t); }));
+      const t = await pg.evaluate(() => ((document.querySelector('#profs') || {}).innerText || '').replace(/\s+/g, ' ').slice(0, 160));
+      done && !/299 → 300/.test(t) ? ok('fixed', '/' + p, 'Tailoring 300 from your file shows Done, Enchanting 120 starts at 120 (27 Nov)') : fail('fixed', '/' + p, 'skills from the file: ' + t);
+      // 24 Nov: an older file kept by the site overwrote the newer one loaded on the page ("still 544 Silk after every
+      // update"). Keep an older file in the menu, load the newer one with the page's own button, reload: the newer stays.
+      await clearToast(pg); await openMenu(pg);
+      await pg.evaluate(() => { const d = document.querySelector('#wsPop details.ws-single'); if (d) d.open = true; });
+      await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE); await pg.waitForTimeout(800);
+      await pg.keyboard.press('Escape');
+      await pg.setInputFiles('#knownFile', GEAR); await pg.waitForTimeout(800);
+      await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const kept = await pg.evaluate(() => /Tailoring\s*300\s*✓?\s*Done/.test((document.querySelector('#profs') || {}).innerText || ''));
+      const m = await meta(pg);
+      kept && m.snap && m.snap.size === fs.statSync(GEAR).size ? ok('fixed', '/' + p, 'the newer file loaded on the page stays after a reload, over an older one (24 Nov)') :
+        fail('fixed', '/' + p, `after a reload the page went back to the older file (kept: ${kept}, stored: ${m.snap && m.snap.size} bytes) (24 Nov)`);
+    } catch (e) { fail('fixed', '/' + p, 'recipes file: ' + e.message.slice(0, 120)); }
+    pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+  {
+    // 15 Nov: "Most gold you need at once" did not match the BUY lines. Gold to bring's "All at once" = every step's BUY
+    // line added up (each line is shown rounded, so up to 1s a line), on every profession.
+    const p = 'profession-leveling/', bad = []; let n = 0;
+    for (const prof of ['tailoring', 'enchanting', 'alchemy', 'blacksmithing', 'engineering', 'leatherworking', 'cooking', 'firstaid']) {
+      const pg = await newPage();
+      await pg.goto(BASE + p + '#' + prof, { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => document.querySelectorAll('#steps .buyrow').length > 0), 8000);
+      const r = await pg.evaluate(() => {
+        const cp = el => { let v = 0; el.querySelectorAll('.g,.s,.c').forEach(x => { if (x.classList.contains('u')) return; const k = +x.textContent.replace(/[^\d]/g, ''); v += x.classList.contains('g') ? k * 1e4 : x.classList.contains('s') ? k * 100 : k; }); return v; };
+        const rows = [...document.querySelectorAll('#steps .buyrow .btot .coin')];
+        const tile = [...document.querySelectorAll('#tiles .tile')].find(t => /Gold to bring/.test(t.textContent)), cs = tile ? tile.querySelectorAll('.d .coin') : [];
+        return { sum: rows.reduce((a, e) => a + cp(e), 0), rows: rows.length, all: cs.length ? cp(cs[cs.length - 1]) : null };
+      });
+      if (r.all === null || !r.rows) bad.push(prof + ': no Gold to bring or BUY lines');
+      else if (Math.abs(r.all - r.sum) > 100 * (r.rows + 1)) bad.push(`${prof}: all at once ${r.all}c, BUY lines ${r.sum}c`);
+      else n++;
+      await pg.context().close();
+    }
+    !bad.length ? ok('fixed', '/' + p, `"All at once" = the BUY lines added up, on ${n} professions (15 Nov)`) : fail('fixed', '/' + p, bad.join('; '));
+  }
+  {
+    // 21 Nov: Felblood Soul Bag missing when searching "bag" (the finder had only part of Tailoring)
+    const p = 'tailoring-finder/', pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    await pg.fill('#q', 'bag'); await pg.waitForTimeout(800);
+    (await pg.evaluate(() => document.body.innerText.includes('Felblood Soul Bag'))) ? ok('fixed', '/' + p, 'searching "bag" finds Felblood Soul Bag (21 Nov)') : fail('fixed', '/' + p, 'searching "bag" does not find Felblood Soul Bag (21 Nov)');
+    await pg.context().close();
+  }
+  {
+    // 28 Nov: an item's hover card covered the items under it (Theka's Last Breath on Dungeons)
+    const p = 'dungeons/', pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    const items = pg.locator('li [data-item]:visible');
+    if (await items.count() < 2) fail('fixed', '/' + p, 'no item list to hover');
+    else {
+      await items.nth(0).hover(); await pg.waitForTimeout(900);
+      const hit = await pg.evaluate(() => {
+        if (!document.querySelector('.ws-npc.ws-it')) return 'no card';
+        const a = [...document.querySelectorAll('li [data-item]')].filter(e => e.offsetParent), r = a[1].getBoundingClientRect();
+        const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return h && h.closest('.ws-npc') ? 'covers' : 'ok';
+      });
+      hit === 'ok' ? ok('fixed', '/' + p, 'an item\'s hover card leaves the next item free (28 Nov)') : fail('fixed', '/' + p, hit === 'no card' ? 'hovering an item shows no card' : 'the hover card covers the next item (28 Nov)');
+    }
+    await pg.context().close();
+  }
+  {
+    // 20 Nov: tools read the tiny per-character Auctionator.lua (no prices) instead of the account-wide one;
+    // 24 Nov: the account-wide GearSnapshot.lua (bags of every character) must not stand in for your character's file
+    const dir = path.join(TMP, 'acct'), W = path.join(dir, 'WTF'), A = path.join(W, 'Account', 'TEST', 'SavedVariables'), C = path.join(W, 'Account', 'TEST', 'Realm', 'Testchar', 'SavedVariables');
+    fs.mkdirSync(A, { recursive: true }); fs.mkdirSync(C, { recursive: true });
+    const old = new Date(Date.now() - 3600e3), now = new Date();
+    const big = 'AUCTIONATOR_PRICE_DATABASE = {\n["__dbversion"] = 8,\n["Forever Horde"] = "' + 'x'.repeat(4000) + '",\n}\n';
+    for (const [f, t, when] of [[path.join(A, 'Auctionator.lua'), big, old], [path.join(C, 'Auctionator.lua'), 'AUCTIONATOR_SAVEDVARS = {\n}\n', now],
+      [path.join(A, 'GearSnapshot.lua'), 'GearSnapshotBags = {\n}\n', now], [path.join(C, 'GearSnapshot.lua'), snapText(1795300000), old]]) { fs.writeFileSync(f, t); fs.utimesSync(f, when, when); }
+    const p = 'gear-upgrades/', pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    try {
+      await openMenu(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-dir])'), W);
+      await until(pg, async () => { const m = await meta(pg); return m.ah && m.snap; });
+      const m = await meta(pg);
+      m.ah && m.ah.size === Buffer.byteLength(big) ? ok('fixed', '/' + p, 'AH prices come from the account-wide Auctionator.lua, not the empty one (20 Nov)') : fail('fixed', '/' + p, `AH prices file: ${m.ah ? m.ah.size + ' bytes' : 'none'} (20 Nov: the empty per-character file won)`);
+      m.snap && m.snap.size === Buffer.byteLength(snapText(1795300000)) ? ok('fixed', '/' + p, 'your character\'s GearSnapshot.lua wins over the account-wide one (24 Nov)') : fail('fixed', '/' + p, 'the account-wide GearSnapshot.lua was used as your character (24 Nov)');
+    } catch (e) { fail('fixed', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
+    await pg.context().close();
+  }
+
+  {
+    // 25 Nov: the side panel's AH prices said "2 days old" even after new prices came in. It follows the hourly
+    // prices for your auction house: fresh = a time, no warning; nothing new for 3+ hours = marked old.
+    const p = 'mat-timing/', res = {};
+    for (const [label, agoMin] of [['fresh', 30], ['late', 300]]) {
+      const pg = await newPage(), t = Math.floor(Date.now() / 1000) - agoMin * 60;
+      await pg.route(/\/api\/bliz\/houses/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ us: { asOf: t, patch: ['1.15.8'], h: { 113: [40000, 'H', t], 110: [40000, 'A', t] } } }) }));
+      await pg.goto(BASE + p, { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('.ws-fstat div')].some(d => /AH prices/.test(d.textContent) && d.classList.contains('ok'))), 5000);
+      res[label] = await pg.evaluate(() => { const d = [...document.querySelectorAll('.ws-fstat div')].find(d => /AH prices/.test(d.textContent)); return d ? { ok: d.classList.contains('ok'), old: d.classList.contains('old'), txt: d.textContent } : null; });
+      await pg.context().close();
+    }
+    const f = res.fresh, l = res.late;
+    f && f.ok && !f.old && !/not loaded/.test(f.txt) && l && l.old ? ok('fixed', '/' + p, 'AH prices in the side panel follow the hourly prices: fresh shows the time, 3+ hours behind is marked (25 Nov)')
+      : fail('fixed', '/' + p, `AH prices badge: fresh ${JSON.stringify(f)}, 5 hours behind ${JSON.stringify(l)} (25 Nov: stuck "2 days old")`);
   }
 
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----

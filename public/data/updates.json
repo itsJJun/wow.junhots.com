@@ -2,6 +2,14 @@
   {
     "date": "2026-12-04",
     "kind": "fix",
+    "title": "Profession leveling: shopping list numbers add up",
+    "text": "The shopping list's Need was rounded down while Buy rounded up, so some rows looked one off (Heavy Silken Thread: need 32, buy 37 with 4 spare). Need now uses the same count, so need + spare = buy.",
+    "link": "/profession-leveling/",
+    "linkText": "Profession leveling"
+  },
+  {
+    "date": "2026-12-04",
+    "kind": "fix",
     "title": "Level route: load your files again without refreshing",
     "text": "On the Level route, \"Load game files\" opened once and then closed itself until you refreshed the page. It opens every time now, and a check on every page tests it before any change goes live.",
     "link": "/level-route/",

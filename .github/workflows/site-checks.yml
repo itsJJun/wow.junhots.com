@@ -2,7 +2,8 @@
 # back after it was fixed; several threads edit the site, so no change may quietly undo another's fix).
 # scripts/check-site.cjs: every page opens with no script errors; loading game files works again and again without a
 # page refresh (menu folder pick, single files, each page's own Load buttons, linked folder Refresh, a pick after the
-# menu was redrawn); no dark text on a chosen bronze/gold button. Add a check there for every site bug Jun reports.
+# menu was redrawn); no dark text on a chosen bronze/gold button; one "fixed" check per site bug Jun reported before.
+# Add a check there for every site bug Jun reports.
 # Job "site" serves public/ itself and is required on main (ruleset "main"); job "preview" runs the same on the PR's preview.
 name: Site checks
 on:
@@ -28,8 +29,16 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
           npx playwright install --with-deps chromium
-      - name: Every page, every load button, colour rules
+      - name: Every page, every load button, colour rules, bugs Jun reported before
         run: node scripts/check-site.cjs
+      # Older checks that only ran in a local build until the 4 Dec audit, now on every PR: vendor prices match the game
+      # and every Profession leveling/Craft finder profession loads (23 + 25 Nov), no one-point recipe detours (25 Nov),
+      # the Gear Snapshot zip saves gear on Forever and skips blank loading-screen saves (28 + 30 Nov).
+      - name: Vendor prices, profession routes, Gear Snapshot zip
+        run: |
+          node scripts/check-vendor-prices.cjs
+          node scripts/check-routes.cjs
+          python3 scripts/check_gear_snapshot.py
   # The same checks on this PR's real Cloudflare preview (Jun turned on Preview URLs 4 Dec), plus the pages only the
   # Worker makes (quest pages). Waits until the preview serves this PR's files; skips with a note if none shows up.
   preview:
