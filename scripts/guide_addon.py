@@ -58,7 +58,7 @@ def export(data_dir):
             a = s.get('a') or [s.get('z'), None, None]
             w = s.get('w') or [None, None, None]
             ex = {}
-            for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'rd', 'ds', 'sk', 'sq', 'bg', 'by', 'ah', 'el', 'nl'):
+            for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'rd', 'ds', 'sk', 'sq', 'bg', 'by', 'ah', 'el', 'nl', 'acc', 'up', 'secs'):
                 if s.get(k) is not None: ex[k] = s[k]
             if s.get('sp'): ex['sp'] = [x[0] for x in s['sp']]   # (a trainer line's spells: the game names them)
             if s.get('name'): ex['tx'] = s['name']
