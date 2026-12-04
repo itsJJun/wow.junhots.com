@@ -215,6 +215,17 @@ def export(data_dir):
     for q in sorted(nodo & usedQ):
         t = (Q.get(str(q)) or [None] * 6)[5] or ''
         if t: b.append('[%d]=%s,\n' % (q, lua(t)))
+    # quest givers and hand-ins that are objects, not people (Jun, 4 Dec: "where is npc?" at the Legashi Cauldron): the
+    # guide says to click it, and a reputation lock spreads through an object a locked person sends you to
+    objs = set()
+    for qf in glob.glob(os.path.join(REPO, 'public', 'quest', 'data', 'q*.json')):
+        if qf.endswith('index.json'): continue
+        for k, v in json.load(open(qf)).items():
+            if int(k) in usedQ:
+                for e in (v.get('s'), v.get('t')):
+                    if e and e.get('k') == 'o' and e.get('n'): objs.add(e['n'])
+    b.append('}\nns.OBJ = {\n')
+    b += ['[%s]=true,\n' % lua(n) for n in sorted(objs)]
     # quest items you use, from the game's files (scripts/guide_quest_items.py): item -> its quests on the route
     qip = os.path.join(REPO, 'scripts/data/guide-quest-items.json')
     b.append('}\nns.QI = {\n')
