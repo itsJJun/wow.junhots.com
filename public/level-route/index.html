@@ -2333,16 +2333,20 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // a quest in your log with an objective line ahead in the zone you are in, that the route reaches only after it has
     // left the zone and come back (Jun 3 Dec: the Dark Portal's Flawless Fel Essence, in Blasted Lands next to Vek'zol,
     // came after Orgrimmar and Felwood): that line moves up to before the route leaves the zone (its own line, tick and
-    // objective; the quest's lines in other zones stay where they are)
+    // objective; the quest's lines in other zones stay where they are). A tick keeps the line where it moved to (it
+    // only shows done there), so ticking never moves a stop (check: 'tick changed another stop', 4 Dec)
     var mvFrom = {}, mvAt = {}, nMv = 0, s0 = R.steps[ord[from]];
-    if (s0 && s0.a && s0.a[1] != null && !s0.in && from >= fromN - 1) {
-      var lv0 = -1;
-      for (var kq = from + 1; kq < ord.length; kq++) { var sq0 = R.steps[ord[kq]]; if (hidden(sq0) || sq0.t === 'note' || sq0.t === 'section') continue;
-        if (sq0.t === 'hearth' || sq0.t === 'fly' || sq0.in || sq0.a && sq0.z !== s0.z) { lv0 = kq; break; } }
-      if (lv0 > 0) for (var kq2 = lv0 + 1; kq2 < ord.length; kq2++) { var ix = ord[kq2], sq2 = R.steps[ix], lq2 = sq2.q && logQ.get(sq2.q);
-        if (!lq2 || lq2.ready || sq2.t !== 'do' || sq2.z !== s0.z || !sq2.a || sq2.in || sq2.dq || hidden(sq2) || doneQ.has(sq2.q) || inLogDone(sq2) || ticks[ix + ':do'] || ticks['q' + sq2.q + ':do'] || cuI[ix] || rdOff(sq2) || off.indexOf(sq2.q) >= 0) continue;
-        mvFrom[ix] = 1; (mvAt[lv0 - 1] = mvAt[lv0 - 1] || []).push(ix); nMv++; }
-    }
+    // (worked out once per game file: your ticks don't move you, so they never add or take back a move)
+    if (LOGAT.mvF !== lgF) { LOGAT.mvF = lgF; LOGAT.mv = [];
+      if (s0 && s0.a && s0.a[1] != null && !s0.in && from >= fromN - 1) {
+        var lv0 = -1;
+        for (var kq = from + 1; kq < ord.length; kq++) { var sq0 = R.steps[ord[kq]]; if (hidden(sq0) || sq0.t === 'note' || sq0.t === 'section') continue;
+          if (sq0.t === 'hearth' || sq0.t === 'fly' || sq0.in || sq0.a && sq0.z !== s0.z) { lv0 = kq; break; } }
+        if (lv0 > 0) for (var kq2 = lv0 + 1; kq2 < ord.length; kq2++) { var ix = ord[kq2], sq2 = R.steps[ix], lq2 = sq2.q && logQ.get(sq2.q);
+          if (!lq2 || lq2.ready || sq2.t !== 'do' || sq2.z !== s0.z || !sq2.a || sq2.in || sq2.dq || hidden(sq2) || doneQ.has(sq2.q) || inLogDone(sq2) || ticks[ix + ':do'] || ticks['q' + sq2.q + ':do'] || cuI[ix] || rdOff(sq2) || off.indexOf(sq2.q) >= 0) continue;
+          LOGAT.mv.push([ix, ord[lv0 - 1]]); }
+      } }
+    LOGAT.mv.forEach(function (m) { var k = ord.indexOf(m[1]); if (k < 0 || hidden(R.steps[m[0]])) return; mvFrom[m[0]] = 1; (mvAt[k] = mvAt[k] || []).push(m[0]); nMv++; });
     if (!add.length && !nMv) { ORDER = null; return false; }
     add.forEach(function (a, n) { a.n = n; });
     add.sort(function (p, q) { return p.k - q.k || (!!p.s.side - !!q.s.side) || (p.s.side ? p.n - q.n : (p.s.t === 'do' ? -1 : 1) - (q.s.t === 'do' ? -1 : 1) || p.n - q.n); });   // side-trip lines keep their order
@@ -3136,7 +3140,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (wh && wh.cont != null && wh.wx != null) {
       // the nearest part first from where you are (each part in its own order), each stop only once all it needs is done
       // or in your log
-      var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), first = [], cand = best.sts.filter(function (st) { return !!stW(st); }), pos = [wh.wx, wh.wy], pc = wh.cont, pz = wh.zone;
+      var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), first = [], cand = best.sts.filter(function (st) { return !!stW(st); }), pos = [wh.wx, wh.wy], pc = wh.cont, pz = wh.zone, pc0 = wh.cont;
       // near: where you are, then where the last stop picked left you (Jun 3 Dec: Drazial, then Vek'zol in the same
       // zone came only after a trip to Feralas, because Vek'zol was too far from where the game file had you)
       var nearP = function (st) { var s = stW(st); return !!s && s.w[0] === pc && (zn(s.z) === pz || Math.hypot(s.w[1] - pos[0], s.w[2] - pos[1]) < 1500); };   // (1500 yd: the zone next door, Swamp of Sorrows to the Dark Portal)
@@ -3166,8 +3170,14 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       // only when it is faster (Jun 3 Dec: "wouldnt that not screw up with the travel time?"): the trip's travel in the
       // nearby-first order against the route's own order, from where you are to the stop you go on from; the legs both
       // orders share cancel out, so only the ones that differ are worked out
-      if (first.length) { var nf = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; })), tc = orderSecs(nf, best.sts, wh, hereStop);
-        NEARF = { near: tc[0], route: tc[1], n: first.length, kept: tc[0] <= tc[1] }; if (tc[0] <= tc[1]) best.sts = nf; }
+      // (the choice holds until newer game files say where you are: a tick, you still stand where the file had you,
+      // never flips the whole trip between the two orders. Check: 'tick changed another stop', 4 Dec)
+      if (first.length) { var nf = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; })), tc = orderSecs(nf, best.sts, wh, hereStop),
+          nk = [pc0, Math.round(wh.wx), Math.round(wh.wy), snap && snap.t || 0, snap && snap.done ? snap.done.length : 0, logQ.size, hereStop ? hereStop.gi : -1].join(':'), nm0 = null;
+        try { nm0 = JSON.parse(ls.get('lr.nearf.' + R.id) || 'null'); } catch (e) {}
+        var kept = nm0 && nm0.k === nk ? nm0.kept : tc[0] <= tc[1];
+        if (!nm0 || nm0.k !== nk) ls.set('lr.nearf.' + R.id, JSON.stringify({ k: nk, kept: kept }));
+        NEARF = { near: tc[0], route: tc[1], n: first.length, kept: kept }; if (kept) best.sts = nf; }
       else NEARF = null;
       best.sts = onTheWay(best.sts);
     }
