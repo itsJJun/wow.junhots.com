@@ -2877,7 +2877,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // straight there). Slower than the route ahead (PACE): left out, with the quests only it picks up or hands in. Kept
   // whatever it pays: gear upgrades, dungeon and class quests, ready hand-ins near your level, stops where you are,
   // stops you ticked on the trip.
-  // The answer for each visit is kept like your other answers (plan memory), so it holds at the next file load.
+  // The answer is kept per quest like your other answers (plan memory), so it holds at the next file load.
   var FARCUT = [];
   function legSecs(a, b, L) {
     if (!a || !b) return 0;
@@ -2911,7 +2911,6 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var pv = vis[k - 1] ? vis[k - 1].sts[vis[k - 1].sts.length - 1] : hereStop, nx = vis[k + 1] ? vis[k + 1].sts[0] : hereStop;
       var a = stW(pv, true), b0 = stW(v.sts[0]), b1 = stW(v.sts[v.sts.length - 1], true), c = stW(nx);
       v.xp = xp; v.cost = Math.max(60, secs + Math.max(0, legSecs(a, b0, L) + legSecs(b1, c, L) - legSecs(a, c, L))); v.rate = xp / v.cost;
-      v.key = 'f' + v.sts[0].ch.idx + ':' + v.k + ':' + v.sts[0].gi; v.dec = pmc[v.key];
     });
     // visits that share a quest go or stay together (a pickup, objective or hand-in left on the trip without the rest
     // would send you to a hand-in before its objectives): one group per set of visits tied by their quests
@@ -2920,11 +2919,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var grp = {}; vis.forEach(function (v, k) { var g = gf(k), G = grp[g] = grp[g] || { vs: [], xp: 0, t: 0, keep: false }; G.vs.push(v); G.xp += v.xp; G.t += v.cost; if (v.keep) G.keep = true; });
     var have = ahead; vis.forEach(function (v) { have += v.xp; });
     var GL = Object.keys(grp).map(function (g) { var G = grp[g]; G.rate = G.xp / Math.max(60, G.t);
-      var ds = G.vs.map(function (v) { return v.dec; }); G.dec = ds.every(function (d) { return d === 0; }) ? 0 : ds.every(function (d) { return d === 1; }) ? 1 : null; return G; });
+      // (the answer is kept per quest, not per stop: a stop done or a level up must not flip it; play check 4 Dec)
+      var ds = []; G.vs.forEach(function (v) { Object.keys(v.q).forEach(function (q) { var d = pmc['fq' + q]; if (d != null) ds.push(d); }); });
+      G.dec = ds.indexOf(1) >= 0 ? 1 : ds.indexOf(0) >= 0 ? 0 : null; return G; });
     GL.forEach(function (G) { if (G.keep) G.dec = 1; else if (G.dec === 0) have -= G.xp; });
     GL.filter(function (G) { return G.dec == null; }).sort(function (x, y) { return x.rate - y.rate; }).forEach(function (G) {
       G.dec = G.rate < PACE && have - G.xp >= need * 1.15 ? 0 : 1; if (!G.dec) have -= G.xp; });   // (15% spare: the route ahead is counted at your level now)
-    GL.forEach(function (G) { G.vs.forEach(function (v) { v.dec = G.dec; if (pmOn() && !G.keep) PMN.c[v.key] = G.dec; }); });
+    GL.forEach(function (G) { G.vs.forEach(function (v) { v.dec = G.dec; if (pmOn() && !G.keep) Object.keys(v.q).forEach(function (q) { if (pmc['fq' + q] == null) PMN.c['fq' + q] = G.dec; }); }); });
     var out = [];
     vis.forEach(function (v) {
       if (v.keep || v.dec) return out.push(v);
