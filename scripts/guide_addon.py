@@ -37,12 +37,25 @@ def lua(v):
     raise TypeError(v)
 
 
+def left_short(why):
+    """The route's reason for leaving a quest out, in a few words (Jun: no text walls)."""
+    m = re.match(r'objective about (\d+) min plus travel; the route reaches (\d+) about (\d+) min faster without it$', why)
+    if m: return '%s min faster without it' % m.group(3)
+    m = re.match(r'not for this character: needs (.+?) (\d+) \(a profession\)$', why)
+    if m: return 'needs %s %s' % (m.group(1), m.group(2))
+    m = re.match(r'needs (.+), which was dropped$', why)
+    if m: return 'needs ' + m.group(1) + ' (off route)'
+    if 'holiday' in why: return 'holiday quest'
+    return re.sub(r'^not (for this character|on the route): ', '', why)
+
+
 def export(data_dir):
     """Route files -> {file name: Lua text}, data version, {route id: route version}."""
     meta = json.load(open(os.path.join(data_dir, 'route-meta.json')))
     Q, NPC, ZN = meta['quests'], meta['npcs'], meta['zones']
     ZNAMES = set(ZN.values()) | set('The ' + z for z in ZN.values())
     lines, lindex, routes, usedQ, usedN = [], {}, {}, set(), set()
+    WHY = {}
     # a line's town: the flight master's town within 300 yards (the page's placeName, for a stop with several people)
     TX = list(json.load(open(os.path.join(data_dir, 'travel.json')))['taxi'].values())
     def town(w):
@@ -87,6 +100,14 @@ def export(data_dir):
                                lv=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(lvs) if k == 0 or v != lvs[k - 1]),
                                xp=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(xps) if v))
         if alt: routes[r['id']]['alt'] = True
+        # why the route leaves a quest out (the route's own reasons, short: the addon says it when you carry one)
+        lw = []
+        for q, why in sorted((r.get('left') or {}).items(), key=lambda x: x[0]):
+            if not q.isdigit(): continue   # ("dun:<name>": a dungeon left out, not a quest)
+            w = left_short(why)
+            if w not in WHY: WHY[w] = len(WHY) + 1
+            lw.append('%s:%d' % (q, WHY[w]))
+        if lw: routes[r['id']]['left'] = ','.join(lw)
     # a line in a zone the map gives no world spot for (Blackrock Mountain, 10074: Overmaster Pyron, Jun 2 Dec: no arrow):
     # the arrow goes to the zone's way in, the world spot the route gives that zone's other lines (its entrance). Done
     # after the lines are numbered, so a plan's line numbers stay the same.
@@ -178,7 +199,8 @@ def export(data_dir):
         out['Data_Quests.lua'] = ''.join(b)
     built = hashlib.sha1(''.join(sorted(v['v'] for v in routes.values())).encode()).hexdigest()[:10]
     out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
-        ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n'
+        ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n' + \
+        'ns.LEFTWHY = %s\n' % lua([w for w, _ in sorted(WHY.items(), key=lambda x: x[1])])
     return out, built, {rid: v['v'] for rid, v in sorted(routes.items())}, len(lines)
 
 
