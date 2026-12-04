@@ -1930,7 +1930,7 @@ const BUILTIN = {"recipes":[{"id":"2568","n":"Brown Linen Vest","s":31,"t":"Line
   function parseBags(buf) {
     let text = ""; try { text = new TextDecoder("latin1").decode(buf); } catch (e) { text = String.fromCharCode.apply(null, buf.subarray(0, 4e6)); }
     if (/GearSnapshot(DB|Bags)\s*=/.test(text)) { const g = parseSnapBags(text); return { inv: g.have, who: Object.keys(g.chars), gs: true, noBank: g.noBank }; }
-    if (!/internalData@(bag|bank)Quantity/.test(text)) throw new Error(/AUCTIONATOR_PRICE_DATABASE/.test(text) ? "that's Auctionator.lua (prices). Pick GearSnapshot.lua (Gear Snapshot 1.7) or TradeSkillMaster.lua." : "no bag or bank lists in it. Log out or /reload so TSM saves, then pick SavedVariables\\TradeSkillMaster.lua.");
+    if (!/internalData@(bag|bank)Quantity/.test(text)) throw new Error(/AUCTIONATOR_PRICE_DATABASE/.test(text) ? "that's Auctionator.lua (prices). Pick GearSnapshot.lua or TradeSkillMaster.lua." : "no bag or bank lists in it. Log out or /reload so TSM saves, then pick SavedVariables\\TradeSkillMaster.lua.");
     const inv = {}, who = {}, re = /\["([sg])@([^@"]*)@internalData@(bagQuantity|bankQuantity|reagentBankQuantity|mailQuantity|warbankQuantity)"\]\s*=\s*\{([^}]*)\}/g; let mm;
     while ((mm = re.exec(text))) { const ire = /\["i:(\d+)[^"]*"\]\s*=\s*(\d+)/g; let im, n = 0; while ((im = ire.exec(mm[4]))) { inv[im[1]] = (inv[im[1]] || 0) + +im[2]; n += +im[2]; } if (n) who[mm[1] === "g" ? "Warband bank" : mm[2].split(" - ")[0]] = 1; }
     return { inv, who: Object.keys(who) };

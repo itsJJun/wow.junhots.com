@@ -534,14 +534,22 @@ SETUP_ADDONS = [
 
 
 def build_setup():
-    rows = ''.join('<li><b>%s</b> <span class="ws-need">%s</span><br>%s</li>' % (
-        ('<a href="%s"%s>%s</a>' % (u, '' if u.startswith('/') else ' rel="noopener" target="_blank"', esc(n))) if u else esc(n),
-        esc('For: ' + need), esc(what)) for n, u, what, need in SETUP_ADDONS)
+    def act(u):
+        # ours download right here (Jun 4 Dec: never send people to CurseForge for our own addons); others open CurseForge
+        if not u:
+            return '<span class="ws-get ws-get-off">In the CurseForge app</span>'
+        if u.startswith('/'):
+            kb = os.path.getsize(os.path.join(PUB, u.lstrip('/'))) / 1024
+            size = '%.1f MB' % (kb / 1024) if kb >= 1000 else '%d KB' % round(kb)
+            return '<a class="ws-get ws-get-dl" href="%s" download><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11.5v2h11v-2"/></svg>Download <small>%s</small></a>' % (u, size)
+        return '<a class="ws-get" href="%s" rel="noopener" target="_blank">CurseForge</a>' % u
+    rows = ''.join('<li><div><b>%s</b> <span class="ws-need">%s</span><br>%s</div>%s</li>' % (
+        esc(n), esc('For: ' + need), esc(what), act(u)) for n, u, what, need in SETUP_ADDONS)
     body = ('<div class="ws-hero"><h1>Set up once</h1><p>Optional, about 10 minutes: the tools then use your own character, bags and prices.</p></div>'
             '<div class="ws-prose ws-setup">'
             '<p class="ws-phone-note">This part is done on your gaming PC, not on a phone.</p>'
             '<h2>1. Install the addons</h2>'
-            '<p>CurseForge app (<b>WoW Forever</b> version), or unzip into <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>.</p>'
+            '<p>Ours: <b>Download</b>, then unzip into <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>. Others: the CurseForge app (<b>WoW Forever</b> version).</p>'
             '<ul class="ws-credits">%s</ul>'
             '<h2>2. Make the game save your files</h2>'
             '<p>WoW writes the files on <code>/reload</code>.</p>'

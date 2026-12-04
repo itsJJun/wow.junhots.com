@@ -887,7 +887,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (LOOT) {
       const ids = Object.keys(LOOT.m), n = ids.reduce((a, k) => a + (LOOT.m[k].n || 0), 0);
       $('lootSrc').innerHTML = 'Your loot: <b>' + fmtN(n) + '</b> corpses from ' + fmtN(ids.length) + ' monsters (Gear Snapshot). Chances blend in as your loots add up.';
-    } else $('lootSrc').innerHTML = 'Want real Forever drop chances? Install <a href="/downloads/GearSnapshot.zip">Gear Snapshot 1.9</a>, farm, type /reload, then load your game files.';
+    } else $('lootSrc').innerHTML = 'Want real Forever drop chances? Install <a href="/downloads/GearSnapshot.zip">Gear Snapshot</a>, farm, type /reload, then load your game files.';
   }
 
   // ---- your loot: Gear Snapshot 1.9 saves it in GearSnapshotDB.loot (the side panel hands the file to #snapFile) ----

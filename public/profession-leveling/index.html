@@ -1148,7 +1148,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
     <span class="hint"><span id="shopScope"></span>Type your own price in any row and the whole route is recalculated. Clear the box to go back to the scanned price.</span>
   </div>
   <div class="havebar">
-    <label class="btn" for="bagFile" title="GearSnapshot.lua (Gear Snapshot 1.7, all your characters) or TradeSkillMaster.lua">Load my bags &amp; bank</label>
+    <label class="btn" for="bagFile" title="GearSnapshot.lua (Gear Snapshot, all your characters) or TradeSkillMaster.lua">Load my bags &amp; bank</label>
     <input id="bagFile" type="file" accept=".lua,.bak,text/plain" hidden>
     <label class="tog"><input type="checkbox" id="useHave"> Use materials I have</label>
     <button class="btn tiny" id="clearHave" type="button">Clear</button>
@@ -2819,7 +2819,7 @@ const ICONS = {"10prof_table_tailoring01":"/assets/i/9f0b43ca0e8f4f.jpg","inv_10
     let text = ""; try { text = new TextDecoder("latin1").decode(buf); } catch (e) { text = String.fromCharCode.apply(null, buf.subarray(0, 4e6)); }
     if (/GearSnapshot(DB|Bags)\s*=/.test(text)) return parseSnapBags(text, id => DATA.items[id]);
     if (!/internalData@(bag|bank)Quantity/.test(text)) {
-      if (/AUCTIONATOR_PRICE_DATABASE/.test(text)) throw new Error("that's Auctionator.lua (prices). Pick GearSnapshot.lua (Gear Snapshot 1.7) or TradeSkillMaster.lua.");
+      if (/AUCTIONATOR_PRICE_DATABASE/.test(text)) throw new Error("that's Auctionator.lua (prices). Pick GearSnapshot.lua or TradeSkillMaster.lua.");
       throw new Error("no bag or bank lists in it. Pick TradeSkillMaster.lua from WTF\\Account\\<account>\\SavedVariables (not the one inside a character folder), and log out or /reload first so TSM saves.");
     }
     const tot = {}, chars = {};
