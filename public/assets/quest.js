@@ -545,7 +545,7 @@
       '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading quests…</p></div></div>';
     var P = new URLSearchParams(location.search), F = {
       q: P.get('q') || '', fac: P.get('fac'), lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, k: +P.get('k') || 0,
-      z: P.get('z') || '', c: P.get('c'), hide: P.get('hide') === '1', s: P.get('s') || 'lv', d: P.get('d') === '1' ? -1 : 1 }, shown = 100;
+      z: P.get('z') || '', c: P.get('c'), hide: P.get('hide') === '1', s: P.get('s') || 'lv', d: P.get('d') === '1' ? -1 : 1, v: P.get('v') === 'zones' ? 'z' : '' }, shown = 100;
     function me() {   // what the site knows about you: game files first, then the class and level picked on Home
       var sc = siteChar(), cls = (GAME && GAME.cls) || sc.cls || '', lv = (GAME && GAME.level) || +sc.level || 0;
       cls = LCLS.filter(function (n) { return n.toLowerCase() === String(cls).toLowerCase(); })[0] || '';
@@ -559,7 +559,7 @@
       var o = new URLSearchParams();
       if (F.q) o.set('q', F.q); if (F.fac != null) o.set('fac', F.fac); if (F.lo) o.set('lo', F.lo); if (F.hi) o.set('hi', F.hi);
       if (F.k) o.set('k', F.k); if (F.z) o.set('z', F.z); if (F.c != null) o.set('c', F.c); if (F.hide) o.set('hide', '1');
-      if (F.s !== 'lv') o.set('s', F.s); if (F.d < 0) o.set('d', '1');
+      if (F.s !== 'lv') o.set('s', F.s); if (F.d < 0) o.set('d', '1'); if (F.v) o.set('v', 'zones');
       var u = location.pathname + (o.toString() ? '?' + o : ''); if (u !== location.pathname + location.search) history.replaceState(null, '', u);
     }
     function seg(name, val, opts) {
@@ -570,32 +570,37 @@
       var e = eff(), m = e.m, zones = {};
       INDEX.forEach(function (x) { if (x.w) zones[x.w] = 1; });
       var dot = function (f) { return '<i class="hq-fd ' + f + '"></i>'; };
-      document.getElementById('hqFlt').innerHTML =
-        '<div class="hq-frow">' + findBox().replace('Find any quest"', 'Find a quest by name"') +
+      var vw = seg('v', F.v, [['', 'List'], ['z', 'Zones by level']]).replace('class="hq-seg"', 'class="hq-seg hq-view"');
+      document.getElementById('hqFlt').innerHTML = '<div class="hq-frow">' + vw + '</div>' +
+        '<div class="hq-frow">' + (F.v ? '' : findBox().replace('Find any quest"', 'Find a quest by name"')) +
         seg('fac', e.fac, [['', 'Both factions'], ['A', dot('A') + 'Alliance'], ['H', dot('H') + 'Horde']]) +
         '<span class="hq-lvr"><span>Level</span><input type="number" min="1" max="60" inputmode="numeric" data-lo value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest level">' +
         '<i>to</i><input type="number" min="1" max="60" inputmode="numeric" data-hi value="' + (F.hi || '') + '" placeholder="60" aria-label="Highest level">' +
-        (m.lv ? '<button type="button" class="hq-mylv" data-mylv title="Your level ' + m.lv + ': 3 below to 3 above">Mine</button>' : '') + '</span></div>' +
+        (m.lv ? '<button type="button" class="hq-mylv" data-mylv title="Your level ' + m.lv + ': 3 below to 3 above">Mine</button>' : '') + '</span>' +
+        (F.v ? '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>' : '</div>' +
         '<div class="hq-frow"><span class="hq-kinds">' + KINDS.map(function (k) { return '<button type="button" class="hq-chip' + (F.k & k[0] ? ' on' : '') + '" data-k="' + k[0] + '" aria-pressed="' + !!(F.k & k[0]) + '">' + k[1] + '</button>'; }).join('') + '</span>' +
         '<label class="hq-sel"><span>Zone</span><select data-z><option value="">Any</option>' + Object.keys(zones).sort().map(function (z) { return '<option' + (z === F.z ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</select></label>' +
         '<label class="hq-sel" title="Class quests of other classes are left out"><span>Class</span><select data-c><option value="">Any</option>' + LCLS.map(function (c) { return '<option' + (c === e.c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label>' +
         (GAME ? '<button type="button" class="hq-chip' + (F.hide ? ' on' : '') + '" data-hide aria-pressed="' + F.hide + '">Hide done</button>' : '') +
-        '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>';
+        '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>');
       wire();
     }
     function wire() {
       var box = document.getElementById('hqFlt'), inp = box.querySelector('.hq-find input');
-      box.querySelector('.hq-res').remove();
-      inp.value = F.q;
-      inp.addEventListener('input', function () { F.q = inp.value; shown = 100; draw(); });
-      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var a = document.querySelector('#hqList tbody a'); if (a) a.click(); } });
+      if (inp) {
+        box.querySelector('.hq-res').remove();
+        inp.value = F.q;
+        inp.addEventListener('input', function () { F.q = inp.value; shown = 100; draw(); });
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var a = document.querySelector('#hqList tbody a'); if (a) a.click(); } });
+      }
       box.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.fac != null) F.fac = b.dataset.fac;
+        if (b.dataset.v != null) { if (F.v === b.dataset.v) return; F.v = b.dataset.v; }
+        else if (b.dataset.fac != null) F.fac = b.dataset.fac;
         else if (b.dataset.k) F.k ^= +b.dataset.k;
         else if (b.hasAttribute('data-hide')) F.hide = !F.hide;
         else if (b.hasAttribute('data-mylv')) { var l = me().lv; F.lo = Math.max(1, l - 3); F.hi = Math.min(60, l + 3); }
-        else if (b.hasAttribute('data-reset')) { F = { q: '', fac: null, lo: 0, hi: 0, k: 0, z: '', c: null, hide: false, s: 'lv', d: 1 }; }
+        else if (b.hasAttribute('data-reset')) { F = { q: '', fac: null, lo: 0, hi: 0, k: 0, z: '', c: null, hide: false, s: 'lv', d: 1, v: F.v }; }
         else return;
         shown = 100; controls(); draw();
       });
@@ -628,9 +633,10 @@
     }
     function draw() {
       save();
-      var list = rows(), e = eff(), box = document.getElementById('hqList');
       var custom = F.q || F.fac != null || F.lo || F.hi || F.k || F.z || F.c != null || F.hide;
-      var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !custom;
+      var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !(F.v ? F.fac != null || F.lo || F.hi : custom);
+      if (F.v) return drawZones();
+      var list = rows(), e = eff(), box = document.getElementById('hqList');
       var th = function (k, label, cls) { return '<th class="' + (cls || '') + '" aria-sort="' + (F.s === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (F.s === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
       var st = function (x) {
         if (!GAME) return '';
@@ -654,13 +660,61 @@
         }).join('') + '</tbody></table>' +
         (list.length > shown ? '<button type="button" class="hq-more" data-more>Show ' + nf(Math.min(100, list.length - shown)) + ' more <i>of ' + nf(list.length - shown) + '</i></button>' : '');
     }
+
+    // Zones by level (4 Dec, after wowf.io's chart): worked out from our own quest data, so Forever's new zones and
+    // changed levels are in it. Each zone gets a small bar per level (how many quests of that level it has) and its
+    // main range: the narrowest run of levels that holds three quarters of its quests. Cities, dungeon, raid, class
+    // and PvP quests and level 60 quests (Darkmoon Faire turn-ins, crafting) are left out: they don't tell where to level.
+    // With a faction picked, the other faction's zones are left out (a few neutral quests don't make Duskwood a Horde zone).
+    var CITY = { 'Orgrimmar': 1, 'Stormwind City': 1, 'Ironforge': 1, 'Darnassus': 1, 'Thunder Bluff': 1, 'Undercity': 1, 'Moonglade': 1, 'City of Dalaran': 1 };
+    function zoneRanges(fac) {
+      var by = {}, side = {};
+      INDEX.forEach(function (x) {
+        if (!x.w || CITY[x.w] || !(x.lv > 0 && x.lv < 60) || x.k & 23) return;
+        var s = side[x.w] = side[x.w] || { A: 0, H: 0, N: 0 }; s[x.f || 'N']++;
+        if (fac && x.f && x.f !== fac) return;
+        (by[x.w] = by[x.w] || []).push(x.lv);
+      });
+      return Object.keys(by).filter(function (w) { return by[w].length >= 8; }).map(function (w) {
+        var a = by[w].sort(function (p, q) { return p - q; }), n = a.length, k = Math.ceil(n * 0.75), lo = a[0], hi = a[n - 1], c = [], s = side[w];
+        for (var i = 0; i + k <= n; i++) if (a[i + k - 1] - a[i] < hi - lo) { lo = a[i]; hi = a[i + k - 1]; }
+        a.forEach(function (l) { c[l] = (c[l] || 0) + 1; });
+        var all = s.A + s.H + s.N;   // a faction's zone: most of its quests are that faction's, next to none the other's
+        return { w: w, n: n, lo: lo, hi: hi, c: c, f: s.A >= all / 2 && s.H <= s.A * 0.1 ? 'A' : s.H >= all / 2 && s.A <= s.H * 0.1 ? 'H' : '' };
+      }).filter(function (z) { return !fac || !z.f || z.f === fac; }).sort(function (p, q) { return p.lo - q.lo || p.hi - q.hi || p.w.localeCompare(q.w); });
+    }
+    function drawZones() {
+      var e = eff(), box = document.getElementById('hqList'), zs = zoneRanges(e.fac), my = e.m.lv && e.m.lv < 60 ? e.m.lv : 0;
+      var lo = F.lo || 1, hi = F.hi || 60; if (lo > hi) { var sw = lo; lo = hi; hi = sw; }
+      var pos = function (l) { return ((l - 1) / 59 * 100).toFixed(2) + '%'; };
+      var axis = [1, 10, 20, 30, 40, 50, 60].map(function (l) { return '<i style="left:' + pos(l) + '">' + l + '</i>'; }).join('');
+      var rowsH = zs.map(function (z) {
+        var mx = Math.max.apply(null, z.c.filter(Boolean)), bars = '';
+        for (var l = 1; l < 60; l++) if (z.c[l]) {
+          var h = Math.max(1.5, 14 * Math.sqrt(z.c[l] / mx));
+          bars += '<rect x="' + (l - 1 + 0.12) + '" y="' + (14 - h).toFixed(2) + '" width=".76" height="' + h.toFixed(2) + '"' + (l >= z.lo && l <= z.hi ? ' class="in"' : '') + '><title>Level ' + l + ': ' + z.c[l] + (z.c[l] === 1 ? ' quest' : ' quests') + '</title></rect>';
+        }
+        var out = (F.lo || F.hi) && (z.hi < lo || z.lo > hi), fit = my && my >= z.lo && my <= z.hi;
+        var q = new URLSearchParams({ z: z.w }); if (F.fac != null) q.set('fac', F.fac);
+        return '<a class="hq-zr ' + (z.f || 'N') + (out ? ' out' : '') + (fit ? ' fit' : '') + '" href="/quest/?' + q + '" data-zone="' + esc(z.w) + '">' +
+          '<span class="zn"><i class="hq-fd ' + z.f + '"' + (z.f ? ' title="' + FAC[z.f] + ' zone"' : ' title="Both factions"') + '></i>' + esc(z.w) + '</span>' +
+          '<span class="tr"><svg viewBox="0 0 59 14" preserveAspectRatio="none" aria-hidden="true">' + bars + '</svg></span>' +
+          '<span class="rg">' + (z.lo === z.hi ? z.lo : z.lo + '–' + z.hi) + '</span></a>';
+      }).join('');
+      box.innerHTML = '<div class="hq-cnt"><b>' + zs.length + '</b> zones' + (e.fac && F.fac == null ? '<i title="From your game files"> · for your ' + FAC[e.fac] + '</i>' : '') +
+        '<i class="hq-zkey"> · bars: quests at each level, lit part: where most of them are</i></div>' +
+        '<div class="hq-zg"' + (my ? ' style="--me:' + pos(my) + '"' : '') + '><div class="hq-zax"><span></span><span class="tr">' + axis +
+        (my ? '<b class="me" style="left:' + pos(my) + '">You ' + my + '</b>' : '') + '</span><span class="rg">Level</span></div>' + rowsH + '</div>';
+    }
     document.getElementById('hqList').addEventListener('click', function (e) {
+      var zr = e.target.closest('.hq-zr');
+      if (zr && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); F.v = ''; F.z = zr.dataset.zone; F.lo = F.hi = 0; shown = 100; controls(); draw(); scrollTo(0, 0); return; }
       var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.s) { if (F.s === b.dataset.s) F.d = -F.d; else { F.s = b.dataset.s; F.d = b.dataset.s === 'xp' ? -1 : 1; } draw(); }
       else if (b.hasAttribute('data-more')) { shown += 100; draw(); }
     });
     listRefresh = function () { if (INDEX) { controls(); draw(); } };
-    loadIndex().then(function () { controls(); draw(); if (!matchMedia('(pointer: coarse)').matches) document.querySelector('#hqFlt .hq-find input').focus(); })
+    loadIndex().then(function () { controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
       .catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
     game(); addEventListener('ws-files', function () { game(); });   // (the one further down is never reached on this page)
   }

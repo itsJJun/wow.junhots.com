@@ -1,6 +1,22 @@
 [
   {
     "date": "2026-12-04",
+    "kind": "new",
+    "title": "Zones by level: where to quest at every level",
+    "text": "The Quests page has a Zones by level view: every leveling zone, a small bar for each level showing how many quests it has, and its main range lit. It comes from Forever's own quests, so new zones like Zephras Isle, Riverglades and Mount Hyjal are in it. Pick your faction to hide the other side's zones, and click a zone to see its quests.",
+    "link": "/quest/?v=zones",
+    "linkText": "Zones by level"
+  },
+  {
+    "date": "2026-12-04",
+    "kind": "new",
+    "title": "Talent planner: build order by level",
+    "text": "The Talent planner now lists the level for each point, in the order you clicked them. The order goes into the share link, so a friend sees the same order. Right-click takes the last point back off the list.",
+    "link": "/talent-planner/",
+    "linkText": "Talent planner"
+  },
+  {
+    "date": "2026-12-04",
     "kind": "fix",
     "title": "Profession leveling: shopping list numbers add up",
     "text": "The shopping list's Need was rounded down while Buy rounded up, so some rows looked one off (Heavy Silken Thread: need 32, buy 37 with 4 spare). Need now uses the same count, so need + spare = buy.",
