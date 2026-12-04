@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+// Level route: what the Junhots Guide addon saves reaches the page (Jun 3 Dec: "i skiped these on addon but i dont
+// think websiste knew it", then "add a check so this is caught before release").
+//   node scripts/check-level-route-sync.cjs [route filter]      (needs Playwright + Chromium)
+// For a few routes it writes a Gear Snapshot file and a Junhots Guide save (as the game would) for a character part
+// way along, loads both through the page's own file buttons, and checks:
+//   skip pickup   a pickup skipped in the addon (site.skip) is left out on the page, with its other lines
+//   skip line     an objective line skipped in the addon counts as done, and a newer game file doesn't undo it
+//   done line     a hand-in the game has done and the addon saved as done shows as done
+//   off-route     a quest the addon saved as done off the saved route (site.offQ) counts as done
+// Exits 1 on any problem or page error.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path'), http = require('http');
+const PUB = process.env.PUB || path.join(__dirname, '..', 'public'), D = PUB + '/level-route/data/';
+const FILT = (process.argv[2] || 'durotar-Orc-Warlock,elwynn-Human-Mage,tirisfal-Undead-Priest,mulgore-Tauren-Hunter').split(',');
+const GJ = JSON.parse(fs.readFileSync(PUB + '/downloads/JunhotsGuide.json'));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const srv = http.createServer((q, r) => {
+  let f = path.join(PUB, decodeURIComponent(q.url.split('?')[0]));
+  if (!f.startsWith(PUB)) { r.writeHead(403); return r.end(); }
+  if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+  if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r);
+});
+const HOOK = '  window.__lrX = function (src) { return eval(src); };\n  function loadSPF(text) {';
+const runs = a => { a = [...new Set(a)].sort((x, y) => x - y); const o = []; for (let k = 0; k < a.length;) { let j = k; while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++; o.push(j === k ? String(a[k]) : a[k] + '-' + a[j]); k = j + 1; } return o.join(','); };
+const luaList = a => '{\n' + a.map(x => '\t' + x + ',\n').join('') + '}';
+function gearFile(c, t) {
+  const log = c.log.map(q => '{ ["id"] = ' + q + ', ["ready"] = false, ["obj"] = {}, ["title"] = "Q' + q + '" }');
+  return 'GearSnapshotDB = {\n["name"] = "Testy",\n["level"] = ' + c.level + ',\n["class"] = "' + c.cls + '",\n["time"] = ' + t + ',\n' +
+    '["quests"] = {\n["done"] = ' + luaList(c.done) + ',\n["log"] = ' + luaList(log) + ',\n["logTime"] = ' + t + ',\n["inLog"] = ' + c.log.length + ',\n},\n}\n';
+}
+function guideFile(c, t) {
+  const s = { route: c.route, routeV: GJ.routes[c.route], data: GJ.data, addon: '0.3.45', v: 1, t: t, name: 'Testy', level: c.level, lines: c.lines,
+    here: c.here, done: runs(c.gDone), hand: runs(c.gHand), skip: runs(c.gSkip), offQ: runs(c.offQ) };
+  return 'JunhotsGuideCharDB = {\n["site"] = {\n' + Object.keys(s).map(k => '["' + k + '"] = ' + (typeof s[k] === 'number' ? s[k] : JSON.stringify(String(s[k] == null ? '' : s[k])))).join(',\n') + ',\n},\n}\n';
+}
+// a character part way along the route: what is done, in the log, and what the addon saved
+function makeCase(R) {
+  const st = R.steps, L = Math.max(10, st.findIndex(s => s.lv >= 22)), done = new Set(), log = new Set();
+  st.forEach((s, i) => { if (i < L && s.q && s.t === 'accept') log.add(s.q); if (i < L && s.q && s.t === 'turnin') { done.add(s.q); log.delete(s.q); } });
+  const ahead = (pred) => { for (let i = L; i < st.length; i++) if (pred(st[i], i)) return i; return -1; };
+  const later = (q, i0, t) => st.some((s, i) => i > i0 && s.q === q && (!t || s.t === t));
+  const c = { route: R.id, cls: R.cls, level: Math.floor(st[L].lv), lines: st.length, here: L + 1, done: [...done], log: [...log].slice(0, 25), gDone: [], gHand: [], gSkip: [], offQ: [] };
+  const inLog = new Set(c.log);
+  for (let i = 0; i < L; i++) if (!['section', 'note'].includes(st[i].t)) c.gDone.push(i + 1);
+  // a pickup ahead, skipped in the addon (with its other lines, as the addon saves them)
+  const iS = ahead((s, i) => s.t === 'accept' && s.q && !done.has(s.q) && !inLog.has(s.q) && later(s.q, i, 'turnin') && !s.in && !s.dq);
+  c.QS = iS >= 0 ? st[iS].q : null;
+  if (c.QS) st.forEach((s, i) => { if (s.q === c.QS && i >= iS) { c.gSkip.push(i + 1); c.gHand.push(i + 1); c.gDone.push(i + 1); } });
+  // an objective line ahead of a quest in your log, skipped in the addon
+  const iD = ahead((s) => s.t === 'do' && s.q && inLog.has(s.q) && !s.in && !s.dq && !s.rd);
+  if (iD >= 0) { c.iD = iD; c.gSkip.push(iD + 1); c.gHand.push(iD + 1); c.gDone.push(iD + 1); }
+  // a quest from your log the game says is handed in, with its hand-in line ahead: the addon saved that line as done
+  const iT = ahead((s) => s.t === 'turnin' && s.q && inLog.has(s.q) && (iD < 0 || s.q !== st[iD].q) && !s.in && !s.dq);
+  if (iT >= 0) { c.iT = iT; c.QT = st[iT].q; c.done.push(c.QT); c.log = c.log.filter(q => q !== c.QT); c.gDone.push(iT + 1);
+    st.forEach((s, i) => { if (s.q === c.QT && i >= L) c.gDone.push(i + 1); }); }
+  // a quest done off the saved route (site.offQ): a pickup ahead the game says you already did
+  const iO = ahead((s, i) => s.t === 'accept' && s.q && s.q !== c.QS && s.q !== c.QT && !done.has(s.q) && !inLog.has(s.q) && !s.in && !s.dq);
+  c.QO = iO >= 0 ? st[iO].q : null; if (c.QO) c.offQ.push(c.QO);
+  return c;
+}
+(async () => {
+  await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const PORT = srv.address().port;
+  const b = await chromium.launch(), bad = [], errs = []; let nChk = 0;
+  const ids = fs.readdirSync(D + 'routes').filter(f => /\.json$/.test(f) && !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f)).map(f => f.replace('.json', '')).filter(id => FILT.some(x => id.includes(x)));
+  for (const id of ids) {
+    const R = JSON.parse(fs.readFileSync(D + 'routes/' + id + '.json')); R.id = id;
+    if (!GJ.routes[id]) { bad.push(id + ': not in JunhotsGuide.json'); continue; }
+    const c = makeCase(R), t = Math.floor(Date.now() / 1000) - 600;
+    const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
+    await ctx.route('**/level-route/', async rt => { const r = await rt.fetch(); let s = await r.text();
+      if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); await rt.fulfill({ response: r, body: s.replace('  function loadSPF(text) {', HOOK) }); });
+    const p = await ctx.newPage(); p.on('pageerror', e => errs.push(id + ': ' + e.message));
+    await p.addInitScript(([r, k]) => { if (!sessionStorage.getItem('init')) { localStorage.clear(); sessionStorage.setItem('init', 1); } localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', k); }, [R.race, R.cls]);
+    await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' });
+    await p.waitForFunction(() => window.__lrX && window.__lrX('!!(QA && R && rows.length)'), null, { timeout: 60000 });
+    const put = async (sel, name, text) => { await p.waitForSelector(sel, { state: 'attached', timeout: 30000 }); await p.setInputFiles(sel, { name, mimeType: 'text/plain', buffer: Buffer.from(text) }); await p.waitForTimeout(1500); };
+    await put('#snapFile', 'GearSnapshot.lua', gearFile(c, t));
+    await put('#guideFile', 'JunhotsGuide.lua', guideFile(c, t + 5));
+    const look = () => p.evaluate(c => window.__lrX(`(function (c) {
+      var rowOf = function (i) { return rows.find(function (r) { return r.k === 'step' && [r.i].concat((r.more || []).map(function (m) { return m.i; })).indexOf(i) >= 0; }); };
+      var shown = function (q) { return rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q; }); }); };
+      var o = { synced: !!(SYNC && SYNC.t) };
+      if (c.QS) o.skipPickup = ABH.has(c.QS) && !shown(c.QS);
+      // (the line itself: a row can hold several lines of the same kind)
+      if (c.iD != null) o.skipLine = !!ticks[c.iD + ':do'] || !rowOf(c.iD);
+      if (c.iT != null) o.doneLine = doneQ.has(c.QT) && (!!ticks[c.iT + ':turnin'] || !rowOf(c.iT) || isDone(rowOf(c.iT)) || stepsOf(rowOf(c.iT)).length > 1);
+      if (c.QO) o.offRoute = doneQ.has(c.QO);
+      return o; })(${JSON.stringify(c)})`), c);
+    const tell = (o, when) => {
+      if (!o.synced) { bad.push(id + when + ': the page did not sync with the guide save'); return; }
+      const name = { skipPickup: 'skip pickup (quest ' + c.QS + ')', skipLine: 'skip line (line ' + (c.iD + 1) + ')', doneLine: 'done line (line ' + (c.iT + 1) + ')', offRoute: 'off-route (quest ' + c.QO + ')' };
+      Object.keys(name).forEach(k => { if (o[k] == null) return; nChk++; if (!o[k]) bad.push(id + when + ': ' + name[k] + ' not shown on the page'); });
+    };
+    tell(await look(), '');
+    // newer game files (the same state, saved a minute later): what the addon skipped stays done
+    await put('#snapFile', 'GearSnapshot.lua', gearFile(c, t + 60));
+    tell(await look(), ' (after newer game files)');
+    console.log(id + ': skip pickup ' + (c.QS || '-') + ', skip line ' + (c.iD != null ? c.iD + 1 : '-') + ', done line ' + (c.iT != null ? c.iT + 1 : '-') + ', off-route ' + (c.QO || '-'));
+    await ctx.close();
+  }
+  await b.close(); srv.close();
+  console.log('\n' + ids.length + ' routes, ' + nChk + ' checks');
+  console.log('PROBLEMS ' + bad.length); bad.forEach(x => console.log('  ' + x));
+  console.log('PAGE ERRORS ' + errs.length); errs.slice(0, 20).forEach(x => console.log('  ' + x));
+  process.exit(bad.length || errs.length || !ids.length ? 1 : 0);
+})();

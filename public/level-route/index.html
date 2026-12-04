@@ -58,9 +58,8 @@ a { color: var(--accent); }
 .tab .rd { color: var(--good); font-size: 11px; }
 .tab.done { opacity: .6; }
 .tab.here { border-color: var(--accent); }
-.tab.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; opacity: 1; }
-/* (the picked tab is a light bronze tint with ink text, site.css: its level range and "ready" keep their own colours, Jun 3 Dec) */
-.tab.on i { color: var(--muted); }
+.tab.on { background: color-mix(in srgb, var(--hl-bronze, #b8894d) 22%, var(--raised)); border-color: var(--hl-bronze, #b8894d); color: var(--ink); font-weight: 600; opacity: 1; }
+/* (its level, tick and 'ready' keep their own light colours: no dark text on bronze, Jun 3 Dec) */
 .chead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 /* map + list */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; align-items: start; }
@@ -184,6 +183,9 @@ a { color: var(--accent); }
 .stop .n { font-weight: 700; color: var(--accent); min-width: 18px; text-align: right; }
 .stop.done .n { color: var(--muted); }
 .stop .hd b { font-weight: 650; flex: 1; min-width: 0; }
+.st-skip { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 0 9px; line-height: 18px; cursor: pointer; }
+.st-skip:hover { color: var(--ink); border-color: var(--accent); }
+.herebadge + .st-skip { margin-left: 6px; }
 .herebadge { white-space: nowrap; font-size: 10.5px; font-weight: 700; color: var(--on-accent); background: var(--accent); border-radius: 99px; padding: 0 7px; }
 .cu { margin: 6px 0 8px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 13px; line-height: 1.5; }
 .cu-bk { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
@@ -282,7 +284,7 @@ a { color: var(--accent); }
 .ys-ab { color: var(--bad); font-weight: 600; }
 .ys-hint { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
 .pn { flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; background: #1c1814; border: 2px solid #f0a030; color: #f0a030; font: 700 10.5px/1 Inter, system-ui, sans-serif; font-style: normal; box-sizing: border-box; vertical-align: -3px; }
-.btn.main .pn { background: #1c1814; border-color: #1c1814; color: #f0a030; margin-right: 8px; vertical-align: -4px; }
+.btn.main .pn { margin-right: 8px; vertical-align: -4px; }
 .ys-go-btn { display: inline-flex; align-items: center; gap: 5px; } .ys-go-btn .pn { margin-right: 3px; }
 .pz { color: var(--muted); font-weight: 400; }
 .btn.main .pz { color: inherit; opacity: .75; }
@@ -319,7 +321,7 @@ a { color: var(--accent); }
 @media (max-width: 640px) { .tw-inset { width: 44%; min-width: 0; left: 6px; bottom: 6px; padding: 3px; } .tw-inset .tw-cap { font-size: 11px; gap: 8px; } .tw-n { width: 16px; height: 16px; font-size: 9.5px; } #mapbox .zbar { top: auto; bottom: 6px; right: 6px; } #mapbox .zbar [data-z="in"], #mapbox .zbar [data-z="out"] { display: none; } }
 /* stop numbers: solid tags (25 Nov) */
 .pn, .tw-n, .tw-cap .tw-n { display: inline-block; text-align: center; width: auto; min-width: 18px; height: 18px; padding: 0 4px; border: 0; border-radius: 5px; background: #f0a030; color: #1c1814; font: 800 11px/18px Inter, system-ui, sans-serif; vertical-align: 1px; letter-spacing: 0; font-variant-numeric: normal; box-shadow: none; }
-.btn.main .pn { background: #1c1814; color: #f0a030; vertical-align: 1px; }
+.btn.main .pn { vertical-align: 1px; }
 @media (max-width: 640px) { .tw-n, .tw-cap .tw-n { min-width: 16px; height: 16px; border-radius: 4px; padding: 0 3px; font-size: 10px; line-height: 16px; } }
 @media (max-width: 640px) { .ys-list li { grid-template-columns: 1fr auto; row-gap: 0; } .ys-m { grid-column: 1; grid-row: 2; } .ys-l { grid-column: 2; grid-row: 1; } }
 .status.warn:empty { display: none; }
@@ -363,7 +365,7 @@ a { color: var(--accent); }
 .nav-br { font-size: 11.5px; color: var(--muted); } .nav-br i { font-style: normal; margin: 0 4px; opacity: .6; }
 .nav-l { font: inherit; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; } .nav-l:hover { color: var(--ink); }
 .btn { font: inherit; font-size: 12.5px; padding: 4px 12px; border-radius: 7px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink); cursor: pointer; }
-.btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.main { background: color-mix(in srgb, var(--hl-bronze, #b8894d) 22%, var(--raised)); border-color: var(--hl-bronze, #b8894d); color: var(--ink); font-weight: 600; } .btn.main:hover { background: color-mix(in srgb, var(--hl-bronze, #b8894d) 32%, var(--raised)); }
 .coin { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
 .coin .g { color: var(--wowgold); } .coin .s { color: var(--silver); } .coin .c { color: var(--copper); }
 .coin .u { font-size: .75em; font-weight: 500; margin-left: 1px; }
@@ -374,7 +376,7 @@ footer { font-size: 12px; color: var(--muted); }
 .lmode { display: flex; gap: 0; margin: 2px 0; }
 .lmode button { font: inherit; font-size: 12px; padding: 2px 10px; border: 1px solid var(--line2); background: var(--raised); color: var(--muted); cursor: pointer; }
 .lmode button:first-child { border-radius: 7px 0 0 7px; } .lmode button:last-child { border-radius: 0 7px 7px 0; border-left: 0; }
-.lmode button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.lmode button.on { background: color-mix(in srgb, var(--hl-bronze, #b8894d) 22%, var(--raised)); border-color: var(--hl-bronze, #b8894d); color: var(--ink); font-weight: 600; }
 .run { font: inherit; font-size: 12.5px; text-align: left; padding: 5px 10px; border-radius: 8px; border: 1px dashed var(--line2); background: transparent; color: var(--muted); cursor: pointer; }
 .run span { color: var(--accent); margin-left: 6px; }
 .stop.mini { padding: 3px 9px; }
@@ -1754,21 +1756,50 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // Load game files with JunhotsGuide.lua: the lines the addon saw done in game (not just ticked or skipped there) are
   // ticked here too, so this page is where the addon is (Jun 2 Dec). Only when the addon has this page's route, from
   // the same /reload as your Gear Snapshot file, and never against what your quest log says.
-  var SYNC = null, GH = null;
+  var SYNC = null, GH = null, GOFF = null;
   var rng = function (t) { var o = {}; String(t || '').split(',').forEach(function (p) { var m = /^(\d+)(?:-(\d+))?$/.exec(p.trim()); if (m) for (var n = +m[1]; n <= +(m[2] || m[1]); n++) o[n] = 1; }); return o; };
   // the guide addon's own list of quests it saw handed in (Guide 0.3.13 JunhotsGuideCharDB.handed), for this character
   function lrHanded(g) {
     var ok = !!(g && snap && g.handed && g.handed.length && !(g.name && snap.name && String(g.name).indexOf(snap.name) !== 0 && snap.name.indexOf(String(g.name)) !== 0));
-    var nh = ok ? g.handed : null, ch = String(nh) !== String(GH); GH = nh; return ch;
+    var nh = ok ? g.handed : null, ch = String(nh) !== String(GH); GH = nh;
+    // and every quest the game says you've done that has no line on the route (Guide 0.3.43 site.offQ: Jun 3 Dec, Hot and
+    // Itchy done, so An Imp's Request never offered; the page only saw route lines)
+    var same = !!(g && snap && !(g.name && snap.name && String(g.name).indexOf(snap.name) !== 0 && snap.name.indexOf(String(g.name)) !== 0));
+    var off = same && g.offQ ? Object.keys(rng(g.offQ)).map(Number) : null;
+    if (String(off) !== String(GOFF)) { GOFF = off; ch = true; }
+    return ch;
+  }
+  // either/or pickups (a later quest needs one of 2+): once one is done, or the later quest is in your log or done, the
+  // others are never offered: done for the route (Jun 3 Dec: Hot and Itchy done, Zevrost had no An Imp's Request)
+  var ONEOF = null;
+  function eitherDone() {
+    if (!QA || !R) return;
+    if (!ONEOF) { ONEOF = {}; Object.keys(QA.q).forEach(function (n) { var one = QA.q[n][11] || []; if (one.length > 1) one.forEach(function (q) { (ONEOF[q] = ONEOF[q] || []).push(+n); }); }); }
+    var seen = {};
+    R.steps.forEach(function (s) { var q = s.q; if (!q || s.t !== 'accept' || seen[q] || !ONEOF[q]) return; seen[q] = 1;
+      if (doneQ.has(q) || logQ.has(q)) return;
+      if (ONEOF[q].some(function (n) { return logQ.has(n) || doneQ.has(n) || (QA.q[n][11] || []).some(function (o) { return o !== q && doneQ.has(o); }); })) doneQ.add(q); });
   }
   function lrSync(g, same) { var ch = lrHanded(g), ok = lrSync0(g, same); if (ch && !ok && R && snap) applyQuests(); return ok; }
+  function gSkip() { var o = null; try { o = R && JSON.parse(ls.get('lr.gskip.' + R.id) || 'null'); } catch (e) {} return o && o.q ? o : { q: [], l: [] }; }
   function lrSync0(g, same) {
     if (!g || !R || !snap || !g.done || g.route !== R.id || !same) return false;
     if (g.name && snap.name && String(g.name).indexOf(snap.name) !== 0 && snap.name.indexOf(String(g.name)) !== 0) return false;
     if (!snap.t || !g.t || Math.abs(g.t - snap.t) > 900) return false;   // (not saved by the same /reload)
     var gk = 'lr.guideT.' + R.id, nt = 0;
+    // lines you skipped in the addon (Guide 0.3.44 site.skip, Jun 3 Dec: "i skiped these on addon but i dont think
+    // websiste knew it"): a skipped pickup you don't have = Leave out (with what needs it, applyHide); a skipped
+    // objective or hand-in = done, and newer game files don't undo it (the addon counts it done too)
+    var sk = rng(g.skip || ''), sq = [], sl = [], g0 = gSkip();
+    Object.keys(sk).forEach(function (ln) { var i = +ln - 1, s = R.steps[i]; if (i < 0 || !s || !s.q) return;
+      if (s.t === 'accept') { if (!logQ.has(s.q) && !doneQ.has(s.q) && sq.indexOf(s.q) < 0) sq.push(s.q); }
+      else if (s.t === 'do' || s.t === 'turnin') sl.push(i + ':' + s.t); });
+    sl = sl.filter(function (k) { return sq.indexOf(R.steps[+k.split(':')[0]].q) < 0; });
+    ls.set('lr.gskip.' + R.id, JSON.stringify({ t: g.t, q: sq, l: sl }));
     if (String(g.t) !== ls.get(gk)) {
       var hand = rng(g.hand), dn = rng(g.done);
+      g0.l.forEach(function (k) { if (sl.indexOf(k) < 0 && ticks[k] === 1 && !dn[+k.split(':')[0] + 1]) { delete ticks[k]; nt++; } });   // (skip taken back in the addon)
+      sl.forEach(function (k) { if (!ticks[k]) { ticks[k] = 1; nt++; } });
       Object.keys(dn).forEach(function (ln) { var i = +ln - 1; if (hand[ln] || i < 0 || i >= R.n0) return; var s = R.steps[i];
         if (!s || s.t === 'section' || s.t === 'note' || ticks[i + ':' + s.t]) return;
         if (s.q && !doneQ.has(s.q) && (s.t === 'turnin' || s.t === 'accept' && !logQ.has(s.q) && !snap.folded || s.t === 'do' && logQ.has(s.q) && (s.o ? !inLogDone(s) : doLeft(s)))) return;   // (your quest log says otherwise)
@@ -1783,14 +1814,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var mine = snap && (!charData || !n || n.indexOf(snap.name) === 0 || snap.name.indexOf(n) === 0);
     // handed in, but the game's done list never gets it (Forever leaves repeatable quests out, Perfect Yeti Hide 2 Dec):
     // Gear Snapshot's own hand-in moments and the guide addon's list count as done too, unless it is in your log again
-    doneQ = new Set((mine ? snap.done.concat(snap.handed || [], (GH || []).filter(function (q) { return !logQ.has(q); })) : []).concat(qs));
+    doneQ = new Set((mine ? snap.done.concat(snap.handed || [], (GH || []).concat(GOFF || []).filter(function (q) { return !logQ.has(q); })) : []).concat(qs));
     if (!mine) logQ = new Map();
+    eitherDone();
     // the game knows better than a tick (Jun 2 Dec: "the game is the only source of truth"): a Done click counts until you
     // load NEWER game files; then still in your log = not handed in, objective not done = not done, neither in your log
     // nor handed in = not picked up (the same file again keeps your clicks since: they are newer than it)
     if (mine && R && snap.fresh) {
       snap.fresh = false; var tc = 0, sk = 'lr.snapT.' + R.id, newer = !snap.t || String(snap.t) !== ls.get(sk);
-      if (newer) Object.keys(ticks).forEach(function (k) { var m = /^(q?)(\d+):(turnin|do|accept)$/.exec(k); if (!m) return;
+      var gsl = gSkip().l.concat(pSkip());
+      if (newer) Object.keys(ticks).forEach(function (k) { var m = /^(q?)(\d+):(turnin|do|accept)$/.exec(k); if (!m || gsl.indexOf(k) >= 0) return;
         var s = m[1] ? { t: m[3], q: +m[2] } : R.steps[+m[2]]; if (!s || !s.q || doneQ.has(s.q)) return;
         var inL = logQ.has(s.q), gone = !inL && !snap.folded;   // (folded zones in the quest log hide quests: then only what it shows counts)
         if (s.t === 'turnin' && (inL || gone) || s.t === 'accept' && gone || s.t === 'do' && inL && (s.o ? !inLogDone(s) : doLeft(s))) { delete ticks[k]; tc++; } });
@@ -1862,7 +1895,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // Gear Snapshot 1.6+: finished quests, the quest log, ready to turn in, objective progress
   function loadSnap(text) {
     var db = parseLua(text).GearSnapshotDB, q = db && db.quests;
-    if (!q || !q.done) throw new Error('no quests in it yet. Get Gear Snapshot 1.6 (Set up once page), log in, then /reload');
+    if (!q || !q.done) throw new Error('no quests in it yet. Get Gear Snapshot (Set up once page), log in, then /reload');
     logQ = new Map();
     list(q.log).forEach(function (x) { logQ.set(+x.id, { ready: !!x.ready, obj: list(x.obj), title: x.title || '' }); });
     var t = new Date((q.logTime || q.doneTime || db.time) * 1000);
@@ -1944,13 +1977,27 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var l = abList().filter(function (id) { return !logQ.has(id) && !done.has(id); }).concat(gone);   // (picked up again or done: back on)
     abSet(l); ls.set(lk, Array.from(logQ.keys()).join(','));
   }
+  // Skip on a stop (Jun 3 Dec: "does it not have skip option?"), like the guide addon's: its pickups you don't have are
+  // left out (Add back undoes it), its objectives and hand-ins count as done and newer game files don't undo them
+  function pSkip() { var o = []; try { o = JSON.parse(ls.get('lr.pskip.' + (R && R.id)) || '[]') || []; } catch (e) {} return o; }
+  function skipThis(st) {
+    var ab = abList(), pk = pSkip();
+    st.rows.forEach(function (r) { if (r.k === 'travel' || isDone(r)) return;
+      if (r.k !== 'step') { setTick(r, true); return; }
+      [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) { var s = m.s;
+        if (!s.q) { if (s.t !== 'note') setTick(r, true); return; }
+        if (s.t === 'accept') { if (!logQ.has(s.q) && !doneQ.has(s.q) && ab.indexOf(s.q) < 0) ab.push(s.q); }
+        else if (s.t === 'do' || s.t === 'turnin') { var k = (m.i >= R.n0 ? 'q' + s.q : m.i) + ':' + s.t; ticks[k] = 1; if (pk.indexOf(k) < 0) pk.push(k); } }); });
+    abSet(ab); ls.set('lr.pskip.' + R.id, JSON.stringify(pk.slice(-400))); saveTicks(); render();
+  }
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-sskip]'); if (!a) return; e.preventDefault(); e.stopPropagation(); var st = stops[+a.dataset.sskip]; if (st) skipThis(st); }, true);
   function abToggle(q) { var l = abList(), x = l.indexOf(q); if (x >= 0) l.splice(x, 1); else l.push(q); abSet(l); render(); }
   document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-abq]'); if (!a) return; e.preventDefault(); e.stopPropagation(); abToggle(+a.dataset.abq); }, true);
   function applyHide() {
     DH = new Set(); ABH = new Set();
     var inR = {};
     R.steps.forEach(function (s) { if (s._lv0 == null) s._lv0 = s.lv; s.lv = s._lv0; if (s.q) inR[s.q] = 1; if (s.q && (s.in || s.dq)) DH.add(s.q); });
-    abList().forEach(function (q) { if (!logQ.has(q) && !doneQ.has(q) && !(QA && QA.q[q] && QA.q[q][21] & 16)) ABH.add(q); });   // (a repeatable one handed in leaves no trace in your file)
+    abList().concat(gSkip().q).forEach(function (q) { if (!logQ.has(q) && !doneQ.has(q) && !(QA && QA.q[q] && QA.q[q][21] & 16)) ABH.add(q); });   // (and pickups skipped in the addon)   // (a repeatable one handed in leaves no trace in your file)
     for (var mo = ABH.size > 0; mo;) { mo = false;
       Object.keys(inR).forEach(function (k) { var q = +k, p = (M.quests[q] || [])[9]; if (!p || ABH.has(q) || logQ.has(q) || doneQ.has(q)) return;
         var no = function (x) { return ABH.has(x) || !inR[x] && !doneQ.has(x) && !logQ.has(x); };
@@ -2032,7 +2079,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // second of travel there and back beats the route's own XP per second of travel. A quest reward that beats your
   // gear (Gear upgrades) always counts.
   function tripCost(lk, L) {
-    var out = {}, hs = pick && skipStop ? skipStop : hereStop, h0 = hs && hs.rows.map(function (r) { return r.s; }).find(function (s) { return s && s.w; });
+    var out = {}, hs = pick && skipStop ? skipStop : hereStop, wOf = function (st) { return st && st.rows.map(function (r) { return r.s; }).find(function (s) { return s && s.w; }); }, h0 = wOf(hs);
+    // (a stop with no place, like a hearth line: the next stop with one, else the one before; 3 Dec CI: ticking the stop
+    // before "Hearth to The Barrens" made it where you left off, and every trip back was gone)
+    for (var k0 = 1; hs && !h0 && k0 < 6; k0++) h0 = wOf(stops[hs.gi + k0]) || wOf(stops[hs.gi - k0]);
     if (!h0) return out;
     var tot = 0; R.steps.forEach(function (s) { if (s.t === 'turnin' && !hidden(s)) tot += s.xp || 0; });
     var PACE0 = paceAhead(L), kn = new Set(known ? Array.from(known) : []); tpKn(kn);
@@ -2259,12 +2309,43 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         }
       });
     });
-    if (!add.length) { ORDER = null; return false; }
+    // a quest in your log with an objective line ahead in the zone you are in, that the route reaches only after it has
+    // left the zone and come back (Jun 3 Dec: the Dark Portal's Flawless Fel Essence, in Blasted Lands next to Vek'zol,
+    // came after Orgrimmar and Felwood): that line moves up to before the route leaves the zone (its own line, tick and
+    // objective; the quest's lines in other zones stay where they are). A tick keeps the line where it moved to (it
+    // only shows done there)
+    var mvFrom = {}, mvAt = {}, nMv = 0;
+    // (worked out from the route ahead alone, not from where you stand: a tick, a trip or newer game files never move it
+    // again, and the route stays the same while you follow it. Only a quest you got before the route's own pickup
+    // comes along: where the route picks it up before that visit it was put later on purpose. Order + play checks 4 Dec)
+    var zRun = {}, zAcc = {};
+    for (var ka2 = 0; ka2 < ord.length; ka2++) { var sa2 = R.steps[ord[ka2]]; if (sa2.q && sa2.t === 'accept' && zAcc[sa2.q] == null) zAcc[sa2.q] = ka2; }
+    (function () { var z = null, k0 = -1, seen = {};
+      for (var k = fromN; k <= ord.length; k++) { var sq = k < ord.length ? R.steps[ord[k]] : null;
+        if (sq && (hidden(sq) || sq.t === 'note' || sq.t === 'section')) continue;
+        var leave = !sq || sq.t === 'hearth' || sq.t === 'fly' || sq.in || sq.a && sq.z !== z;
+        if (leave && z != null && k0 >= 0) { if (!seen[z]) { seen[z] = 1; zRun[z] = [k0, k - 1]; } z = null; k0 = -1; }
+        if (sq && sq.a && !sq.in && sq.t !== 'hearth' && sq.t !== 'fly' && z == null) { z = sq.z; k0 = k; } }
+    })();
+    for (var kq2 = fromN + 1; kq2 < ord.length; kq2++) { var ix = ord[kq2], sq2 = R.steps[ix], run = sq2.z != null && zRun[sq2.z];
+      if (!run || kq2 <= run[1] || sq2.t !== 'do' || !sq2.q || !sq2.a || sq2.in || sq2.dq || hidden(sq2) || cuI[ix] || rdOff(sq2) || off.indexOf(sq2.q) >= 0) continue;
+      if (!(logQ.get(sq2.q) || doneQ.has(sq2.q)) || zAcc[sq2.q] != null && zAcc[sq2.q] <= run[1]) continue;
+      // (and only when you really are still here: a line between leaving and the route's own pickup already done in your
+      // game files means you went on and got it there, the stop you are at just lags behind. Play check 4 Dec, Skyborne
+      // Counterattack! moved up after a newer file)
+      // (nor when the route's own pickup is in the objective's zone: you got it there, on the route's next visit; Undead
+      // Rogue's Stranglethorn pickup right after a hearth back to Booty Bay, play check 4 Dec)
+      if (zAcc[sq2.q] != null && R.steps[ord[zAcc[sq2.q]]].z === sq2.z) continue;
+      if (zAcc[sq2.q] != null && (function () { for (var kd = run[1] + 1; kd < zAcc[sq2.q]; kd++) { var ixd = ord[kd], sd = R.steps[ixd];
+        if (sd && sd.q && !hidden(sd) && (doneQ.has(sd.q) || sd.t === 'accept' && logQ.has(sd.q) || sd.t === 'do' && inLogDone(sd) || ticks[ixd + ':' + sd.t])) return true; } return false; })()) continue;
+      mvFrom[ix] = 1; (mvAt[run[1]] = mvAt[run[1]] || []).push(ix); nMv++; }
+    if (!add.length && !nMv) { ORDER = null; return false; }
     add.forEach(function (a, n) { a.n = n; });
     add.sort(function (p, q) { return p.k - q.k || (!!p.s.side - !!q.s.side) || (p.s.side ? p.n - q.n : (p.s.t === 'do' ? -1 : 1) - (q.s.t === 'do' ? -1 : 1) || p.n - q.n); });   // side-trip lines keep their order
     ORDER = []; var j = 0;
     ord.forEach(function (x, k) {
-      ORDER.push(x);
+      if (!mvFrom[x]) ORDER.push(x);
+      (mvAt[k] || []).forEach(function (i) { ORDER.push(i); });
       while (j < add.length && add[j].k === k) { R.steps.push(add[j].s); var ni = R.steps.length - 1; ORDER.push(ni); if (ticks['q' + add[j].s.q + ':' + add[j].s.t]) ticks[ni + ':' + add[j].s.t] = ticks['q' + add[j].s.q + ':' + add[j].s.t]; j++; }
     });
     return true;
@@ -2449,6 +2530,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function setTick(r, on) {
     // 2 = ticked while going back: "you are here" doesn't count it, so going back can't move where you left off
     var v = pick && skipStop && (pick.all || pick.sts).some(function (st) { return st.rows.indexOf(r) >= 0; }) ? 2 : 1;
+    if (on && v === 2) ls.set('lr.trip.' + R.id, JSON.stringify((pick.all || pick.sts).filter(function (st) { return st !== skipStop && !stopDone(st); }).map(stKeys)));   // (the trip as it is now: see frozen in catchUp0)
     rkeys(r).forEach(function (k) {
       var m = /^(\d+):(\w+)$/.exec(k), s = m && +m[1] >= R.n0 ? R.steps[+m[1]] : null, kk = s && s.q ? 'q' + s.q + ':' + s.t : null;
       if (on) { ticks[k] = v; if (kk) ticks[kk] = v; } else { delete ticks[k]; if (kk) delete ticks[kk]; }
@@ -2646,6 +2728,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var rowG = {}, rowT = {}; rows.forEach(function (r) { if (r.k !== 'step' || r.s.t === 'note') return; var g0 = dnBy(r, 0), t0 = dnBy(r, 1);
       [r.i].concat((r.more || []).map(function (m) { return m.i; })).forEach(function (k) { rowG[k] = g0; rowT[k] = t0; }); });
     for (i = 0; i < end; i++) if (vis0(R.steps[i]) && R.steps[i].t !== 'note' && !laterSpot(i) && (rowG[i] != null ? rowG[i] : qd(i))) lastDone = i;
+    var lastG = lastDone;   // (where your game files alone have you)
     for (i = lastDone + 1; i < win[1]; i++) { if (!vis0(R.steps[i]) || R.steps[i].t === 'note') continue;
       if (rowT[i] != null ? rowT[i] : qd(i) || ticks[i + ':' + R.steps[i].t] === 1) lastDone = i; else break; }
     var past = 0; for (i = win[1]; i < R.n0; i++) if (R.steps[i].t === 'turnin' && doneQ.has(R.steps[i].q)) past++;
@@ -2662,6 +2745,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var ld = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastDone && r.n < here) ld = r; });
     var lst = ld && stops.find(function (st) { return st.rows.indexOf(ld) >= 0; });
     if (lst) { var u = lst.rows.find(function (r) { return r.n < here && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r); }); if (u) here = u.n; }
+    // (and the stop of the last line your game files have done: a tick on the stop after it never moves you past its lines
+    // still to do. CI order check 4 Dec, Human Priest: ticking Heartwoven at Caitlin Grassman passed the Excavation Site)
+    if (lastG < lastDone) { var ldG = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastG && r.n < here) ldG = r; });
+      var lsG = ldG && stops.find(function (st) { return st.rows.indexOf(ldG) >= 0; });
+      if (lsG && lsG !== lst) { var uG = lsG.rows.find(function (r) { return r.n < here && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r); }); if (uG) here = uG.n; } }
     // (the place: of the last done line, or of the line before it when it has none, like a quest started from an item)
     var an = null; if (ld) for (var j1 = ld.n; j1 >= 0 && !an; j1--) { var r1 = rows[j1]; if (r1.k === 'travel') break; if (r1.k === 'step' && r1.s.a && r1.s.a[1] != null) an = r1.s; }
     if (an) {
@@ -2816,6 +2904,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   function catchUp0(L, win) {
     var pick0 = pick; pick = null; skipStop = null; skipped = []; PMN.c = {}; PMN.hs = {};   // (pick0: the trip back shown before this draw)
+    NEARF = null;   // (a draw with no trip back, or one that never gets to the nearby order, must not keep the last draw's choice: CI 4 Dec)
     if (!L || !hereStop || L >= 60) return;
     var g = greyAt(L), skip = (ls.get('lr.skip') || '').split('|'), best = null, cands = [];
     var PACE = paceAhead(L);
@@ -2946,7 +3035,17 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       });
       return out;
     };
-    if (!cands.length) { var yc = yesBehind(); if (!yc) return; cands.push({ c: yc, sts: [], ups: [], xp: 0, chs: [], dun: null, rank: 2, st: { gi: 0 } }); }
+    // the trip as it was when you ticked a line on it (TRIPK, saved by setTick): its stops left stay on it, so a tick
+    // never takes another stop away (3 Dec CI: The Rescue ticked at Tarren Mill; its chain no longer needed a trip,
+    // and Humbert's Sword, the next stop, went with it)
+    var frozen = [], any2 = Object.keys(ticks).some(function (k) { return ticks[k] === 2; }) || Object.keys(T2H).length > 0;
+    try { (any2 ? JSON.parse(ls.get('lr.trip.' + R.id) || '[]') || [] : []).forEach(function (ks) { var st = stFind(ks);
+      if (st && st !== hereStop && st.gi < hereStop.gi && !stopDone(st) && skip.indexOf(st.ch.name) < 0 && frozen.indexOf(st) < 0 && stKeys(st).filter(function (k) { return ks.indexOf(k) >= 0; }).length * 2 >= ks.length) frozen.push(st); }); } catch (e) {}
+    // (forgotten only when none of its stops is left to do: a Skip, a stop picked further on or the ticks of "I did
+    // everything before this" hide it for a while, and their Undo brings it back as it was; 4 Dec CI)
+    if (!frozen.length && ls.get('lr.trip.' + R.id)) { var tl = []; try { tl = JSON.parse(ls.get('lr.trip.' + R.id)) || []; } catch (e) {}
+      if (!tl.some(function (ks) { var st = stFind(ks); return st && !stopDone(st); })) ls.set('lr.trip.' + R.id, ''); }
+    if (!cands.length) { var yc = yesBehind(); if (!yc && !frozen.length) return; cands.push({ c: yc || frozen[0].ch, sts: yc ? [] : frozen.slice(), ups: [], xp: 0, chs: [], dun: null, rank: 2, st: yc ? { gi: 0 } : frozen[0] }); }
     // ONE plan with every part and chain worth it, oldest first (Jun 26 Nov: finishing one part used to open a new
     // detour to the next part, so "Where I am" jumped somewhere the page never showed)
     cands.sort(function (a, b) { return a.st.gi - b.st.gi; });
@@ -3022,6 +3121,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (st === hereStop || st.gi >= hereStop.gi || best.sts.indexOf(st) >= 0 || stopDone(st) || skip.indexOf(st.ch.name) >= 0) return;
       if (st.rows.some(function (r) { return r.k === 'step' && rkeys(r).some(function (k) { return T2H[k] === 2; }); })) best.sts.push(st);
     });
+    frozen.forEach(function (st) { if (best.sts.indexOf(st) < 0) best.sts.push(st); });
     for (var k = 0; k < best.sts.length && k < 400; k++) needs(best.sts[k]).forEach(function (r) {
       var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; });
       if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st);
@@ -3042,7 +3142,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (wh && wh.cont != null && wh.wx != null) {
       // the nearest part first from where you are (each part in its own order), each stop only once all it needs is done
       // or in your log
-      var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), first = [], cand = best.sts.filter(nearYou), pos = [wh.wx, wh.wy];
+      var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), first = [], cand = best.sts.filter(function (st) { return !!stW(st); }), pos = [wh.wx, wh.wy], pc = wh.cont, pz = wh.zone, pc0 = wh.cont;
+      // near: where you are, then where the last stop picked left you (Jun 3 Dec: Drazial, then Vek'zol in the same
+      // zone came only after a trip to Feralas, because Vek'zol was too far from where the game file had you)
+      var nearP = function (st) { var s = stW(st); return !!s && s.w[0] === pc && (zn(s.z) === pz || Math.hypot(s.w[1] - pos[0], s.w[2] - pos[1]) < 1500); };   // (1500 yd: the zone next door, Swamp of Sorrows to the Dark Portal)
       // objective lines still to do, per quest, in the going-back stops (a hand-in waits for them)
       var oLeft = {}; best.sts.forEach(function (st) { st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'do' && s.q && !doneQ.has(s.q) && !inLogDone(s)) oLeft[s.q] = (oLeft[s.q] || 0) + 1; }); }); });
       var can = function (st) {
@@ -3059,12 +3162,30 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       };
       while (cand.length) {
         var bk = -1, bd = Infinity, bs = null;
-        cand.forEach(function (st, k) { if (cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi; })) return;   // a part keeps its own order
+        // a part keeps its own order, but a stop you can't do yet (a pickup you skipped, Jun 3 Dec: the Dark Portal's Fel
+        // Essence waited behind Drazial's hand-ins of skipped quests, so it went after Orgrimmar and Felwood) holds nothing up
+        cand.forEach(function (st, k) { if (!nearP(st) || cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && nearP(x) && can(x); })) return;
           var c2 = can(st); if (!c2) return; var w0 = stW(st).w, d = Math.hypot(w0[1] - pos[0], w0[2] - pos[1]); if (d < bd) { bd = d; bk = k; bs = c2; } });
         if (bk < 0) break;
-        var st1 = cand.splice(bk, 1)[0], w1 = stW(st1, true).w; first.push(st1); have = bs[0]; tin = bs[1]; oLeft = bs[2]; pos = [w1[1], w1[2]];
+        var st1 = cand.splice(bk, 1)[0], w1 = stW(st1, true).w; first.push(st1); have = bs[0]; tin = bs[1]; oLeft = bs[2]; pos = [w1[1], w1[2]]; pc = w1[0]; pz = zn(stW(st1, true).z);
       }
-      if (first.length) best.sts = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; }));
+      // only when it is faster (Jun 3 Dec: "wouldnt that not screw up with the travel time?"): the trip's travel in the
+      // nearby-first order against the route's own order, from where you are to the stop you go on from; the legs both
+      // orders share cancel out, so only the ones that differ are worked out
+      // (the choice holds until newer game files say where you are: keyed by the file and the place only, not by your
+      // ticks or the stop you are at, which a tick moves on: 4 Dec CI, ticking Murloc Thieves swapped two stops)
+      // (the choice holds until newer game files say where you are: a tick, you still stand where the file had you,
+      // never flips the whole trip between the two orders. Check: 'tick changed another stop', 4 Dec)
+      if (first.length) { var nf = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; })), tc = orderSecs(nf, best.sts, wh, hereStop),
+          nk = [pc0, Math.round(wh.wx), Math.round(wh.wy), snap && snap.t || 0, snap && snap.done ? snap.done.length : 0].join(':'), nm0 = null;
+        // (one answer per place and state, kept for the last 40: a single slot let a short detour, e.g. "I did everything
+        // before this" then Undo, overwrite the answer the page had before; CI buttons check 4 Dec)
+        try { nm0 = JSON.parse(ls.get('lr.nearf.' + R.id) || 'null'); } catch (e) {}
+        if (!nm0 || !nm0.m) nm0 = { m: {}, o: [] };
+        var kept = nm0.m[nk] != null ? nm0.m[nk] : tc[0] <= tc[1];
+        if (nm0.m[nk] == null) { nm0.m[nk] = kept; nm0.o.push(nk); while (nm0.o.length > 40) delete nm0.m[nm0.o.shift()]; ls.set('lr.nearf.' + R.id, JSON.stringify(nm0)); }
+        NEARF = { near: tc[0], route: tc[1], n: first.length, kept: kept, sts: first.slice() }; if (kept) best.sts = nf; }
+      else NEARF = null;
       best.sts = onTheWay(best.sts);
     }
     if (!best.sts.length) return;
@@ -3670,6 +3791,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var secs = 10 + c * 1.4 / spd, xp = (x[17] || 0) * xpf(L2 - (x[1] > 0 ? x[1] : L2)); if (xp / secs < pc2) return;
         got2[q] = 1; out.push({ q: q, x: x, at: null, nb: false, far: Math.round(d) }); });
     } catch (e) {}
+    // with each early hand-in, the route's pickups the same NPC gives right after it (Jun 3 Dec: Delivery to
+    // Jes'rimon handed in early, then the route sent you back to Orgrimmar for Jes'rimon's Payment to Jediga)
+    var Lf = Math.floor(snap && snap.level || st.lv || 1);
+    out.forEach(function (o) { var w = o.x[18][2]; o.fu = [];
+      for (var i = 0; i < R.n0; i++) { var s = R.steps[i]; if (s.t !== 'accept' || !s.q || !s.w || hidden(s) || doneQ.has(s.q) || logQ.has(s.q) || ticks[i + ':accept']) continue;
+        var p = (M.quests[s.q] || [])[9], y = QA.q[s.q]; if (!p || !p[0].concat(p[1]).some(function (x) { return x === o.q; }) || y && ((y[2] || 0) > Lf || y[3] && y[3] !== R.fac[0])) continue;
+        if (s.w[0] === w[0] && Math.hypot(s.w[1] - w[1], s.w[2] - w[2]) < 5 && !o.fu.some(function (f) { return f.s.q === s.q; })) o.fu.push({ i: i, s: s }); } });
     return out;
   }
   // monsters here can drop the item that starts a drop quest of your route you don't have (Jun 30 Nov: "this area
@@ -3696,11 +3824,14 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       return '<p class="alsoh rdh">' + wi('q_accept') + 'Monsters here can drop <b>' + esc(it) + '</b>' + (c ? ' <span class="muted">(about ' + (c >= 1 ? Math.round(c) : c) + '%)</span>' : '') + ': it starts <b>' + esc(qn(q)) + '</b>. Take it if it drops.</p>';
     }).join('');
   }
+  // (its follow-up pickups: ticked as done ahead of the route, 3, so they never move where you are)
+  function rfTick(cb) { (cb.dataset.rf || '').split(',').filter(Boolean).forEach(function (i) { if (cb.checked) ticks[i + ':accept'] = 3; else if (ticks[i + ':accept'] === 3) delete ticks[i + ':accept']; }); }
   function rhLines(st, before) {
     return readyHere(st).filter(function (o) { return !!o.at === before; }).map(function (o) {
-      return '<label class="rh"><input type="checkbox" data-rh="' + o.q + '" aria-label="turned in">' + wi('q_turnin') +
+      return '<label class="rh"><input type="checkbox" data-rh="' + o.q + '"' + (o.fu.length ? ' data-rf="' + o.fu.map(function (f) { return f.i; }).join(',') + '"' : '') + ' aria-label="turned in">' + wi('q_turnin') +
         (o.at ? 'At ' + esc(o.at.title) + ', turn in ' : o.via ? 'On the way, at ' + esc(o.via) + ', turn in ' : o.far ? 'Worth the walk (' + o.far + ' yd): turn in ' : 'Also turn in here: ') + '<b>' + esc(o.x[0]) + '</b>' +
-        (o.x[8] ? ' <span class="muted">(' + esc(o.x[8]) + ')</span>' : '') + '<span class="tag rd">ready</span></label>';
+        (o.x[8] ? ' <span class="muted">(' + esc(o.x[8]) + ')</span>' : '') + '<span class="tag rd">ready</span>' +
+        (o.fu.length ? ' ' + wi('q_accept') + 'then pick up ' + o.fu.map(function (f) { return '<b>' + esc(qn(f.s.q)) + '</b>'; }).join(', ') : '') + '</label>';
     }).join('');
   }
   // quest log room at the stop you're at (Jun 3 Dec: "my quest tracker is so full (38/40) does it take that to
@@ -3735,7 +3866,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var ot = optTrip(st); if (ot) cls += ' isopt';
       var where = st.loc && st.loc.x != null && !st.loc.dun ? (st.loc.um !== curZone || c.zones.length > 1 ? umName(st.loc.um) + ' ' : '') + st.loc.x.toFixed(1) + ', ' + st.loc.y.toFixed(1) : st.loc && st.loc.dun ? 'inside' : '';
     return ('<div class="' + cls + '" id="st' + st.gi + '" data-st="' + st.gi + '"><div class="hd"><input type="checkbox" data-stop="' + st.gi + '"' + (dn ? ' checked' : '') + ' aria-label="stop done"><span class="n">' + st.num + '</span><b' + (st.npc ? ' data-npc="' + esc(st.npc) + '" data-card-pass tabindex="0"' : '') + '>' + esc(st.title) + '</b>' +
-        (st === hereStop ? '<span class="herebadge">you are here</span>' : '') + '</div><div class="where"' + (st.loc && st.loc.x != null && !st.loc.dun ? wayAttr(st.loc.um, st.loc.x, st.loc.y, st.title) : '') + '>' + esc(where) + (where && st.lv ? ' · ' : '') + (st.lv ? 'level ' + fl(st.lv) : '') + '</div>' + ot +
+        (st === hereStop ? '<span class="herebadge">you are here</span>' : '') + (!dn && (st === hereStop || pick && goSeq().indexOf(st) >= 0) ? '<button type="button" class="st-skip" data-sskip="' + st.gi + '" title="Skip this stop: its pickups are left out, the rest counts as done">Skip</button>' : '') + '</div><div class="where"' + (st.loc && st.loc.x != null && !st.loc.dun ? wayAttr(st.loc.um, st.loc.x, st.loc.y, st.title) : '') + '>' + esc(where) + (where && st.lv ? ' · ' : '') + (st.lv ? 'level ' + fl(st.lv) : '') + '</div>' + ot +
         st.notes.map(function (x) { return '<p class="intro">' + ahNoteHtml(x) + '</p>'; }).join('') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) ? '<p class="dglk"><a href="' + DGURL + '#' + dgSlug(st.loc.dun) + '">' + wi('skull') + 'Map and bosses of ' + esc(st.loc.dun) + ' ›</a></p>' : '') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) && bossGear(st.loc.dun) ? '<p class="bgear">' + wi('skull') + ' Upgrades for you: ' + bossGear(st.loc.dun, true) + '</p>' : '') +
@@ -3747,6 +3878,26 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // going back: trips between the going-back stops (from the one before, or from where you are), then back
   var GOL = {};
   var stW = function (st, last) { var l = st.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }); return last ? l[l.length - 1] : l[0]; };
+  // seconds of travel of two orders of the same trip stops (from where you are, on to skipStop): [a, b]. Legs both have
+  // cancel out; each leg from a stop's last place to the next one's first (T.route: walks, flights, boats)
+  var GOS = {}, NEARF = null;
+  function orderSecs(a, b, wh, end) {
+    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); }); tpKn(kn);
+    var pt = function (st, last) { var s = stW(st, last); return s ? { map: s.w[0], x: s.w[1], y: s.w[2] } : null; };
+    var legs = function (seq) { var o = {}, p = 'S'; seq.concat(end ? [end] : []).forEach(function (st) { var k = p + '>' + st.gi; o[k] = (o[k] || 0) + 1; p = st.gi; }); return o; };
+    var la = legs(a), lb = legs(b);
+    Object.keys(la).forEach(function (k) { var m = Math.min(la[k], lb[k] || 0); la[k] -= m; if (lb[k]) lb[k] -= m; });
+    var secs = function (k) {
+      var f = k.split('>'), from = f[0] === 'S' ? { map: wh.cont, x: wh.wx, y: wh.wy } : pt(stops[+f[0]], true), to = pt(stops[+f[1]]);
+      if (!from || !to) return 0;
+      var key = [from.map, Math.round(from.x), Math.round(from.y), to.map, Math.round(to.x), Math.round(to.y), kn.size].join(',');
+      if (!(key in GOS)) { var tr = null; try { tr = T.route(from, to, { known: kn, fac: R.fac[0], lvl: Math.floor(myLevel() || 1), cls: R.cls }); } catch (e) {}
+        GOS[key] = tr ? tr.secs : from.map === to.map ? Math.hypot(from.x - to.x, from.y - to.y) / 7 : 600; }
+      return GOS[key];
+    };
+    var sum = function (o) { var s = 0; Object.keys(o).forEach(function (k) { if (o[k] > 0) s += o[k] * secs(k); }); return Math.round(s); };
+    return [sum(la), sum(lb)];
+  }
   function goSeq() {
     if (!pick || !skipStop) return [];
     var l = []; [hereStop].concat(catchNext()).forEach(function (x) { if (x && l.indexOf(x) < 0) l.push(x); }); return l;
@@ -3789,8 +3940,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var o = function (x) { var i = pick.sts.indexOf(x); return i < 0 ? x.gi : i; };
     return catchNext().filter(function (x) { return x === skipStop || x.ch !== c && o(x) > o(last); })[0] || skipStop;
   }
+  // (Jun 3 Dec: "Then 7 Bloodmage Drazial ... Then 10 Orgrimmar, its so confusing": each part counts its stops from 1, so
+  // a trip across parts reads as one sequence of its own: go 1, go 2, ... and "Next: go 2 · Bloodmage Drazial")
+  var goNum = function (st) { var k = goSeq().indexOf(st); return k < 0 ? '' : String(k + 1); };
   var thenHtml = function (t) {
-    return (t === skipStop ? 'Then back to ' : 'Then ') + '<button type="button" class="cu-bk" data-go="' + t.gi + '">' + t.num + ' ' + esc(t.title) + ' · ' + esc(stZone(t) || t.ch.name) + ' →</button>';
+    if (t === skipStop) return 'Then back to <button type="button" class="cu-bk" data-go="' + t.gi + '">' + t.num + ' ' + esc(t.title) + ' · ' + esc(stZone(t) || t.ch.name) + ' →</button>';
+    return 'Next: <button type="button" class="cu-bk" data-go="' + t.gi + '">go ' + goNum(t) + ' · ' + esc(t.title) + ' · ' + esc(stZone(t) || t.ch.name) + ' →</button>';
   };
   function drawChapter() {
     var c = chaps[cur]; if (!c) return;
@@ -3803,7 +3958,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (cs) {
       var pp = [], pn = {}; [hereStop].concat(catchNext()).forEach(function (x) { if (!x || x === skipStop) return; var k = x.ch.idx; if (pn[k] == null) { pn[k] = pp.length; pp.push({ c: x.ch, n: 0 }); } pp[pn[k]].n++; });
       var plan1 = pp.map(function (x) { return (x.c === c ? '<b>' + esc(x.c.name) + '</b>' : esc(x.c.name)) + ' <span class="muted">' + x.n + (x.n === 1 ? ' stop' : ' stops') + '</span>'; }).concat(['back to ' + esc(stZone(skipStop) || skipStop.ch.name)]).join(' → ');
-      h.push('<div class="cu"><b>Going back:</b> ' + (pp.length > 1 ? plan1 + '<br>Here: ' : '') + cs.length + (cs.length === 1 ? ' stop' : ' stops') + (pp.length > 1 ? '' : ' here') + ' (marked <span class="cu-m">go</span>). Skip the rest. ' + thenHtml(tn) + '</div>');
+      h.push('<div class="cu"><b>Going back:</b> ' + (pp.length > 1 ? plan1 + '<br>Here: ' : '') + cs.length + (cs.length === 1 ? ' stop' : ' stops') + (pp.length > 1 ? '' : ' here') + ' (marked <span class="cu-m">go</span>). Skip the rest. ' + thenHtml(tn) + (function () {
+        // the stops next to you came first (Jun 4 Dec: Impsy moved 2 stops later looked skipped): say so, in one line
+        var nf = NEARF && NEARF.kept && NEARF.sts ? NEARF.sts.filter(function (x) { return !stopDone(x); }) : [], gs = goSeq();
+        if (!nf.length || gs.indexOf(nf[0]) < 0 || nf.length >= gs.length) return '';
+        var nx = gs.filter(function (x) { return nf.indexOf(x) < 0 && x !== skipStop; })[0];
+        return '<br><span class="muted">Nearest to you first: ' + nf.slice(0, 2).map(function (x) { return esc(x.title); }).join(', ') + (nf.length > 2 ? ' and ' + (nf.length - 2) + ' more' : '') + (nx ? ', then ' + esc(nx.title) : '') + '.</span>';
+      })() + '</div>');
     }
     // not worth it while going back: the undone stops of this part before where you left off
     // (also once this part's going-back stops are all done: its stops behind you stay "skip", Jun 30 Nov: after
@@ -3815,8 +3976,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (stopDone(st)) return x;
       if (isSkip(st)) return x.replace('class="stop', 'class="stop cu-skip');
       if (!cs || cs.indexOf(st) < 0) return x;
-      x = x.replace('class="stop', 'class="stop cu-go').replace('<span class="n">', '<span class="cu-m">go</span><span class="n">');
-      if (st === last) return x + '<div class="cu-last">Last stop here. ' + thenHtml(tn) + '</div>';
+      x = x.replace('class="stop', 'class="stop cu-go').replace('<span class="n">', '<span class="cu-m">go ' + goNum(st) + '</span><span class="n">');
+      if (st === last) return x + '<div class="cu-last">' + (tn === skipStop ? 'Last stop here. ' : '') + thenHtml(tn) + '</div>';
       var gn = gs[gs.indexOf(st) + 1];   // (the next going-back stop is in another part: say so, so the trip line after this stop reads right)
       return gn && gn.ch !== c ? x + '<div class="cu-last">' + thenHtml(gn) + '</div>' : x;
     };
@@ -3905,7 +4066,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   $('nbody').addEventListener('click', function (e) {
     var cb = e.target.closest('input[type=checkbox]'); if (!cb) return;
-    if (cb.dataset.rh != null) { if (cb.checked) ticks['q' + cb.dataset.rh + ':turnin'] = 1; else delete ticks['q' + cb.dataset.rh + ':turnin']; }
+    if (cb.dataset.rh != null) { if (cb.checked) ticks['q' + cb.dataset.rh + ':turnin'] = 1; else delete ticks['q' + cb.dataset.rh + ':turnin']; rfTick(cb); }
     else if (cb.dataset.stop != null) { if (cb.checked) tickAlso(stops[+cb.dataset.stop]); stops[+cb.dataset.stop].rows.forEach(function (r) { if (r.k !== 'travel') setTick(r, cb.checked); }); if (cb.checked) markAt(stops[+cb.dataset.stop]); }
     else setTick(rows[+cb.dataset.r], cb.checked);
     saveTicks();
@@ -3944,16 +4105,19 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     saveTicks(); h.a = JSON.stringify(ticks); var g = st.gi; jumped = true; render(); select(g, true);
   };
   $('undoBtn').onclick = function () {
-    if (!undoTicks) return; ticks = JSON.parse(undoTicks); undoTicks = null; var hu = hist.pop(); if (hu && hu.L && LOGAT.m) LOGAT.m = JSON.parse(hu.L); saveTicks();
+    if (!undoTicks) return; ticks = JSON.parse(undoTicks); undoTicks = null; var hu = hist.pop(); if (hu && hu.L && LOGAT.m) LOGAT.m = JSON.parse(hu.L); if (hu && hu.T != null) ls.set('lr.trip.' + R.id, hu.T); saveTicks();
     var g = sel ? sel.gi : null; jumped = true; render(); if (g != null) select(g, true);
   };
   // your last Done presses (ticks before and after each), so Back takes back exactly what the last one ticked
   var hist = [];
-  function remember() { var h = { b: JSON.stringify(ticks), L: LOGAT.m ? JSON.stringify(LOGAT.m) : null }; hist.push(h); if (hist.length > 50) hist.shift(); return h; }
+  // (and the trip as it was frozen by a tick, lr.trip: 4 Dec CI, "I did everything before this" + Undo kept the trip the
+  // ticks had frozen, so the trip had a part more than before)
+  function remember() { var h = { b: JSON.stringify(ticks), L: LOGAT.m ? JSON.stringify(LOGAT.m) : null, T: R ? ls.get('lr.trip.' + R.id) || '' : '' }; hist.push(h); if (hist.length > 50) hist.shift(); return h; }
   $('backBtn').onclick = function () {
     if (hist.length) {
       var h = hist.pop(), b = JSON.parse(h.b), a = JSON.parse(h.a || h.b);
       if (h.L && LOGAT.m) LOGAT.m = JSON.parse(h.L);   // (log objectives go back to where they were drawn before)
+      if (h.T != null) ls.set('lr.trip.' + R.id, h.T);
       Object.keys(Object.assign({}, a, b)).forEach(function (k) { if (a[k] !== b[k]) { if (b[k] == null) delete ticks[k]; else ticks[k] = b[k]; } });
       saveTicks(); follow(); return;
     }
@@ -4424,7 +4588,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (b) { cur = +b.dataset.ch; curZone = null; sel = firstOpen(chaps[cur]); drawTabs(); drawChapter(); drawNext(); $('side').scrollTop = 0; $('split').scrollIntoView({ block: 'start' }); return; }
     var cb = e.target.closest('input[type=checkbox]');
     if (cb) {
-      if (cb.dataset.rh != null) { if (cb.checked) ticks['q' + cb.dataset.rh + ':turnin'] = 1; else delete ticks['q' + cb.dataset.rh + ':turnin']; }
+      if (cb.dataset.rh != null) { if (cb.checked) ticks['q' + cb.dataset.rh + ':turnin'] = 1; else delete ticks['q' + cb.dataset.rh + ':turnin']; rfTick(cb); }
       else if (cb.dataset.stop != null) { if (cb.checked) tickAlso(stops[+cb.dataset.stop]); stops[+cb.dataset.stop].rows.forEach(function (r) { if (r.k !== 'travel') setTick(r, cb.checked); }); if (cb.checked) markAt(stops[+cb.dataset.stop]); }
       else setTick(rows[+cb.dataset.r], cb.checked);
       saveTicks();
