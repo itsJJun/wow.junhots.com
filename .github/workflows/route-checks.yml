@@ -8,6 +8,8 @@
 #   buttons = scripts/check-level-route-buttons.cjs  every button in random order, nothing drifts
 #   follow  = scripts/check-level-route-follow.cjs   tick Done stop by stop and reload: the route keeps its order
 #   play    = the same with PLAY=1                   play without ticking (new game files each time)
+#   lost    = scripts/check-route-lost.cjs (plan job) no quest leaves a route without a reason in its 'left' map; dungeon
+#             quests and their pre-quests never leave; a dungeon most same-faction routes run is on every route
 # A job with problems runs the same check on the live site (main) and fails only when this change has more problems
 # in all (Jun 27 Nov: problems the live site already has are listed, and fixed in a later PR). play runs 3 random
 # rounds on both.
@@ -18,6 +20,7 @@ on:
       - 'public/level-route/**'
       - 'scripts/check-level-route*.cjs'
       - 'scripts/route-checks-*.cjs'
+      - 'scripts/check-route-lost.cjs'
       - '.github/workflows/route-checks.yml'
   workflow_dispatch:
     inputs:
@@ -45,6 +48,11 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           FULL: ${{ inputs.full && '1' || '' }}
         run: node scripts/route-checks-plan.cjs "$BASE" >> "$GITHUB_OUTPUT"
+      # nothing leaves a route without a reason, no common dungeon missing (Jun 3 Dec, Dire Maul East)
+      - name: Nothing lost
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-route-lost.cjs "${BASE:-origin/main}"
   check:
     needs: plan
     if: needs.plan.outputs.any == '1'

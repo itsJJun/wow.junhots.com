@@ -156,6 +156,9 @@ def header(active_cat=None, active_tool=None, active_top=None):
             on = i == active_tool
             items.append('<a href="%s"%s title="%s"><img src="%s" alt="" width="20" height="20"><span>%s</span>%s</a>' % (
                 path_of(i), cur_attr(on), esc(TOOL[i]['label']), icon_url(TOOL[i]['icon']), esc(TOOL[i]['label']), ind(on, 'ws-ind')))
+        if 'route' in c['tools']:   # quest pages (3 Dec): with the leveling tools
+            items.append('<a href="/quest/"%s title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span>%s</a>' % (
+                cur_attr(cur == 'quest'), ind(cur == 'quest', 'ws-ind')))
     items.append('<div class="ws-glabel">Site</div>')
     items.append('<a href="/setup/"%s title="Set up once">%s<span>Set up once</span>%s</a>' % (cur_attr(cur == 'setup'), SETUP_ICON, ind(cur == 'setup', 'ws-ind')))
     items.append('<a href="/updates/"%s title="Updates">%s<span>Updates</span>%s</a>' % (cur_attr(cur == 'updates'), UPD_ICON, ind(cur == 'updates', 'ws-ind')))
@@ -517,18 +520,16 @@ ADMIN_JS = r"""
 
 
 SETUP_ADDONS = [
-    # (name, link, what for, needed by)
-    ('Gear Snapshot', '/downloads/GearSnapshot.zip', 'Saves your gear, level, talents, professions, known recipes, quests, flight points, your bags, bank and mail (all your characters), the monsters you loot, '
-     'and auction prices for every item and every random suffix: click Gear Snapshot scan at the auction house. Made for this site.',
-     'Every tool: your own prices, gear, bags and quests (otherwise: hourly Horde prices).'),
-    ('Junhots Guide', '/downloads/JunhotsGuide.zip', 'Optional. The Level 1-60 route in game: one stop at a time, and it ticks itself as you play. '
-     'Each route update on this site comes with a new download.', 'Level 1-60 route in game; the route page shows where the guide is.'),
-    ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'Optional. Gear Snapshot 1.8 scans the auction house itself, and it also saves the prices when Auctionator scans.',
-     'Prices, if you don\'t use Gear Snapshot\'s scan.'),
-    ('TradeSkillMaster', 'https://www.curseforge.com/wow/addons/tradeskill-master', 'Optional. Gear Snapshot 1.7 saves your bags now.',
-     'Bags and bank, if you don\'t use Gear Snapshot.'),
-    ('Forever Leveling BiS', None, 'Optional. Gear Snapshot 1.8 reads your spec from your talents. A spec you pick in this addon wins.',
-     'Gear upgrades (spec).'),
+    # (name, link, what for, needed by). One short line each (Jun 3 Dec: no text walls)
+    ('Gear Snapshot', '/downloads/GearSnapshot.zip', 'Your gear, recipes, quests, bags and auction prices. Made for this site.',
+     'Every tool.'),
+    ('Junhots Guide', '/downloads/JunhotsGuide.zip', 'Optional. The Level 1-60 route in game, one stop at a time.', 'Level 1-60 route.'),
+    ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'Optional. Gear Snapshot already scans prices.',
+     'Prices.'),
+    ('TradeSkillMaster', 'https://www.curseforge.com/wow/addons/tradeskill-master', 'Optional. Gear Snapshot already saves your bags.',
+     'Bags and bank.'),
+    ('Forever Leveling BiS', None, 'Optional. A spec you pick here wins over your talents.',
+     'Gear upgrades.'),
 ]
 
 
@@ -536,23 +537,19 @@ def build_setup():
     rows = ''.join('<li><b>%s</b> <span class="ws-need">%s</span><br>%s</li>' % (
         ('<a href="%s"%s>%s</a>' % (u, '' if u.startswith('/') else ' rel="noopener" target="_blank"', esc(n))) if u else esc(n),
         esc('For: ' + need), esc(what)) for n, u, what, need in SETUP_ADDONS)
-    body = ('<div class="ws-hero"><h1>Set up once</h1><p>Every tool works without this. Do it once (about 10 minutes) and the tools use your own character, '
-            'bags and auction prices.</p></div>'
+    body = ('<div class="ws-hero"><h1>Set up once</h1><p>Optional, about 10 minutes: the tools then use your own character, bags and prices.</p></div>'
             '<div class="ws-prose ws-setup">'
             '<p class="ws-phone-note">This part is done on your gaming PC, not on a phone.</p>'
             '<h2>1. Install the addons</h2>'
-            '<p>The easiest way is the CurseForge app: pick the <b>WoW Forever</b> version of each addon. To install by hand, unzip into '
-            '<code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code> (each addon is one folder there).</p>'
+            '<p>CurseForge app (<b>WoW Forever</b> version), or unzip into <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>.</p>'
             '<ul class="ws-credits">%s</ul>'
             '<h2>2. Make the game save your files</h2>'
-            '<p>WoW only writes addon files when you type <code>/reload</code> or log out, so after each step below type <code>/reload</code>.</p>'
+            '<p>WoW writes the files on <code>/reload</code>.</p>'
             '<ul class="ws-steps"><li><b>Prices:</b> open the auction house, click <b>Gear Snapshot scan</b> (above the window) or Auctionator\'s Full Scan, wait for 100%%, then <code>/reload</code>.</li>'
             '<li><b>Gear and recipes:</b> open each profession window once, then <code>/reload</code>.</li>'
             '<li><b>Bags and bank:</b> open your bank and mailbox, then <code>/reload</code>.</li></ul>'
             '<h2>3. Load them on this site</h2>'
-            '<p>Press <b>Load game files</b> (bottom of the side panel, or the folder button at the top on phones), then <b>Pick WTF folder</b> '
-            'and choose <code>World of Warcraft\\_forever_\\WTF</code>. The site finds the files itself. Do it again after each <code>/reload</code>.</p>'
-            '<p>Load a file once and every tool uses it. Files stay in your browser and are never uploaded.</p>'
+            '<p><b>Load game files</b>, then <b>Pick WTF folder</b>: <code>World of Warcraft\\_forever_\\WTF</code>. Files stay in your browser.</p>'
             '<p><a class="ws-cta" href="#" data-ws-open-files>Load game files</a></p></div>' % rows)
     os.makedirs(os.path.join(PUB, 'setup'), exist_ok=True)
     open(os.path.join(PUB, 'setup/index.html'), 'w', encoding='utf-8').write(
@@ -576,6 +573,18 @@ def build_admin():
         own_page('/admin/', 'Admin · junhots WoW tools', 'Site admin.', body, noindex=True))
 
 
+def build_quest():
+    """Quest pages (3 Dec): /quest/ (Find) and, through the Worker (src/quest.js), /quest/<id>/<slug> for every quest.
+    One page drawn by /assets/quest.js from /quest/data/ (scripts/quest_pages.py)."""
+    import quest_pages; quest_pages.main()
+    body = ('<div id="qp" class="hq-root"><div class="hq"><p class="hq-q">Loading the quest…</p></div></div>\n'
+            '<link rel="stylesheet" href="/assets/quest.css">\n<script src="/assets/quest.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'quest'), exist_ok=True)
+    open(os.path.join(PUB, 'quest/index.html'), 'w').write(
+        own_page('/quest/', 'Quests · WoW Forever', 'Every quest on WoW Forever: where to go, each step on a map, drops, rewards and the chain.',
+                 body, active_top='quest', og='/assets/og/quests.jpg'))
+
+
 def build_404():
     body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
             '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
@@ -584,7 +593,12 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/']
+    try:   # every quest page (src/quest.js serves them)
+        qi = json.load(open(os.path.join(PUB, 'quest/data/index.json')))['q']
+        paths += ['/quest/%s/%s' % (k, v[4]) for k, v in sorted(qi.items(), key=lambda kv: int(kv[0]))]
+    except Exception:
+        pass
     last = updates[0]['date'] if updates else TODAY.isoformat()
     urls = ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (SITE, p, last) for p in paths)
     open(os.path.join(PUB, 'sitemap.xml'), 'w').write(
@@ -614,6 +628,7 @@ def main():
     build_setup()
     build_admin()
     build_404()
+    build_quest()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)

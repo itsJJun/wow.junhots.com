@@ -362,7 +362,9 @@ a { color: var(--accent); }
 .tag.by { background: color-mix(in srgb, var(--accent, #e0a84a) 18%, transparent); }
 .tag.dk { background: color-mix(in srgb, var(--muted) 14%, transparent); }
 .rdy b { color: var(--good); } .rdy span { display: inline-block; margin-right: 8px; color: var(--muted); }
-.navb { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.navb { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.nav-br { font-size: 11.5px; color: var(--muted); } .nav-br i { font-style: normal; margin: 0 4px; opacity: .6; }
+.nav-l { font: inherit; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; } .nav-l:hover { color: var(--ink); }
 .btn { font: inherit; font-size: 12.5px; padding: 4px 12px; border-radius: 7px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink); cursor: pointer; }
 .btn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .coin { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -1057,7 +1059,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[target=_blank], [data-no-prerender]"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body>
-<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="var(--accent)"/><path d="M14.2 7.2v7a3.2 3.2 0 0 1-6.4.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"/></svg><span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" aria-current="page" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><div class="ws-glabel">Gold</div><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" title="Warlock leveling"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock leveling</span></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
+<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="var(--accent)"/><path d="M14.2 7.2v7a3.2 3.2 0 0 1-6.4.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"/></svg><span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" aria-current="page" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><a href="/quest/" title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><div class="ws-glabel">Gold</div><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" title="Warlock leveling"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock leveling</span></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
 <div class="ws-head" role="banner"><div class="ws-bar"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="var(--accent)"/><path d="M14.2 7.2v7a3.2 3.2 0 0 1-6.4.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"/></svg><b>junhots</b></a><div class="ws-tabs" role="navigation" aria-label="Sections"><a href="/">Home</a><a href="/gear-upgrades/">Gear</a><a href="/level-route/" aria-current="page">Leveling<i class="ws-tab" aria-hidden="true"></i></a><a href="/profession-leveling/">Professions</a><a href="/tailoring-finder/">Gold</a><a href="/warlock-guide/">Classes</a><a href="/updates/">Updates</a></div><div class="ws-acts"><button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span class="ws-dots"></span></button><button type="button" class="ws-btn wf-toggle inline" data-wf-toggle></button><a class="ws-btn" href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS</a></div></div><div class="ws-sub" role="navigation" aria-label="Leveling"><div><a href="/level-route/" aria-current="page"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="18" height="18">Level 1-60 route</a><a href="/dungeons/"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="18" height="18">Dungeons</a></div></div></div>
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
 
@@ -2565,7 +2567,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       st.lv = st.lv ? st.lv.lv : null;
     });
   }
-  var stopDone = function (st) { return st.rows.every(isDone); };
+  // a stop is done when every line is, a drop-quest line you don't have aside (Jun 3 Dec, Gordunni Cobalt: "Accept Find
+  // OOX-22/FE! only if it drops" kept the stop open and brought it back on reload); it counts again once the quest is
+  // in your game files (rdOff)
+  var stopDone = function (st) { return st.rows.every(function (r) { return isDone(r) || r.k === 'step' && r.s.t !== 'note' && stepsOf(r).every(rdOff); }); };
 
   // ---- dungeons: quests taken outside, and the stop where you have them all
   function dungeons() {
@@ -2686,16 +2691,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var r0 = rows[j0]; if (r0.k === 'travel') break; if (r0.k !== 'step' || r0.s.t === 'note' || r0.i >= R.n0) continue;
         var a1 = r0.s.a; if (!a1 || a1[1] == null) continue;
         if (r0.s.z !== an.z || Math.hypot(a1[1] - a0[1], (a1[2] - a0[2]) * AR) >= 2.2) break;
-        if (!isDone(r0)) u2 = r0;
+        if (!isDone(r0) && !rdRow(r0)) u2 = r0;
       }
       if (u2 && u2.n < here) here = u2.n;
     }
     // the line right after the last one you pressed Done on, when you went on in the same place without it: it is still
     // where you are (Dwarf Paladin 54: an upload counted older lines done there and skipped Cleansing Felwood)
-    if (ld) { var tl = -1, rt = null; for (i = 0; i < lastDone; i++) if (ticks[i + ':' + R.steps[i].t] === 1) tl = i;
+    if (ld) { var tl = -1, rt = null; for (i = 0; i < lastDone; i++) if (ticks[i + ':' + R.steps[i].t] === 1 && !R.steps[i].rd) tl = i;   // (a drop quest's pickup goes wherever it dropped: not a place)
       if (tl >= 0) rows.forEach(function (r) { if (r.k === 'step' && (r.i === tl || (r.more || []).some(function (m) { return m.i === tl; }))) rt = r; });
       if (rt) for (var jt1 = rt.n + 1; jt1 < ld.n; jt1++) { var rq = rows[jt1]; if (rq.k === 'travel') break;
-        if (rq.k === 'step' && rq.i < R.n0 && rq.s.t !== 'note' && !isDone(rq)) { if (jt1 < here) here = jt1; break; } } }
+        if (rq.k === 'step' && rq.i < R.n0 && rq.s.t !== 'note' && !rdRow(rq) && !isDone(rq)) { if (jt1 < here) here = jt1; break; } } }   // (a drop quest you don't have is never where you are: Jun 3 Dec, Gordunni Cobalt)
     // objectives right before it of quests handed in at that place: they come first
     if (here < rows.length) {
       var tq = {}; for (var jt = here; jt < rows.length && rows[jt].k !== 'travel'; jt++) { var rt0 = rows[jt]; if (rt0.k === 'step' && !isDone(rt0)) stepsOf(rt0).forEach(function (s) { if (s.t === 'turnin' && s.q && !doneQ.has(s.q)) tq[s.q] = 1; }); }
@@ -2948,12 +2953,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // part's own stops are all done (Jun 29 Nov follow check: ticking the part's stops kept it, the file load with the
     // same quests done dropped it)
     var yesBehind = function () {
-      var hN = hereStop.rows[0].n, out = null;
-      Array.from(logQ.keys()).some(function (q) {
-        if (doneQ.has(q) || TT[q] || lowQ(q)) return false;
+      var hN = hereStop.rows[0].n, out = null, t2q = {};
+      // (... and a pickup you ticked on the trip back: its objectives behind you stay on a trip even when its part no
+      // longer makes one; 3 Dec CI: Kim'jael Indeed! ticked in Azshara, the trip went away and the hand-in came first)
+      Object.keys(T2H).forEach(function (k) { var m = /^(\d+):accept$/.exec(k), s = m && T2H[k] === 2 ? R.steps[+m[1]] : null; if (s && s.q && !rdOff(s)) t2q[s.q] = 1; });
+      Array.from(logQ.keys()).concat(Object.keys(t2q).map(Number).filter(function (q) { return !logQ.has(q); })).some(function (q) {
+        if (doneQ.has(q) || TT[q] || lowQ(q) && !t2q[q]) return false;
         var a = null; for (var i = 0; i < rows.length && !a; i++) { var r = rows[i]; if (r.k === 'step' && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q === q; })) a = { r: r }; }
         if (!a || a.r.n >= hN || !isDone(a.r) && !Object.keys(T2H).some(function (k) { return k === a.r.i + ':accept'; })) return false;
-        var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) || skip.indexOf(sa.ch.name) >= 0) return false;
+        var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); if (!sa || !pkYes(sa.ch) && !t2q[q] || skip.indexOf(sa.ch.name) >= 0) return false;
         var r1 = rows.find(function (r) { return r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); }); });
         if (r1) out = sa.ch; return !!r1;
       });
@@ -3667,6 +3675,22 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
           var secs = 10 + 2 * d * 1.4 / 7, xp = (x[17] || 0) * xpf(L - (x[1] > 0 ? x[1] : L)); if (xp / secs < pc) return;
           got[q] = 1; out.push({ q: q, x: x, at: null, nb: false, via: nm || 'the way' }); }); });
     } catch (e) {}
+    // a ready hand-in further off (Jun 3 Dec: The God Hakkar ready at Gadgetzan, Yeh'kinya ~1000 yd away, nothing said):
+    // worth the walk there and back (or the bend on the way to the next stop) when its XP per second beats the route's
+    // pace at your level, unless one of the next 3 stops hands it in anyway (the guide addon does the same, 0.3.22)
+    try { var L2 = Math.floor(snap && snap.level || st.lv || 1), pc2 = lvPace(L2), got2 = {}, sp2 = spots(st), nx3 = stops[st.gi + 1], ns2 = nx3 ? spots(nx3) : [], soon = {};
+      out.forEach(function (o) { got2[o.q] = 1; });
+      for (var k3 = st.gi + 1; k3 <= st.gi + 3 && k3 < stops.length; k3++) stops[k3].rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q) soon[s.q] = 1; }); });
+      var hy = function (a, b) { return Math.hypot(a[1] - b[1], a[2] - b[2]); }, spd = L2 >= 40 ? 11.2 : 7;
+      if (sp2.length) logQ.forEach(function (v, q) { var x = QA.q[q];
+        if (got2[q] || soon[q] || vt[q] || !v.ready || !x || !x[18] || !x[18][2] || doneQ.has(q) || TT[q] || here[q] || (x[3] && x[3] !== R.fac[0])) return;
+        var w = x[18][2], d = Infinity; sp2.forEach(function (s) { if (s.w[0] === w[0]) d = Math.min(d, hy(s.w, w)); });
+        if (!(d < 2500)) return;
+        var c = 2 * d, a = sp2[sp2.length - 1].w, b = ns2.length ? ns2[0].w : null;
+        if (b && a[0] === w[0] && b[0] === w[0]) c = Math.min(c, hy(a, w) + hy(w, b) - hy(a, b));
+        var secs = 10 + c * 1.4 / spd, xp = (x[17] || 0) * xpf(L2 - (x[1] > 0 ? x[1] : L2)); if (xp / secs < pc2) return;
+        got2[q] = 1; out.push({ q: q, x: x, at: null, nb: false, far: Math.round(d) }); });
+    } catch (e) {}
     return out;
   }
   // monsters here can drop the item that starts a drop quest of your route you don't have (Jun 30 Nov: "this area
@@ -3696,9 +3720,32 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function rhLines(st, before) {
     return readyHere(st).filter(function (o) { return !!o.at === before; }).map(function (o) {
       return '<label class="rh"><input type="checkbox" data-rh="' + o.q + '" aria-label="turned in">' + wi('q_turnin') +
-        (o.at ? 'At ' + esc(o.at.title) + ', turn in ' : o.via ? 'On the way, at ' + esc(o.via) + ', turn in ' : 'Also turn in here: ') + '<b>' + esc(o.x[0]) + '</b>' +
+        (o.at ? 'At ' + esc(o.at.title) + ', turn in ' : o.via ? 'On the way, at ' + esc(o.via) + ', turn in ' : o.far ? 'Worth the walk (' + o.far + ' yd): turn in ' : 'Also turn in here: ') + '<b>' + esc(o.x[0]) + '</b>' +
         (o.x[8] ? ' <span class="muted">(' + esc(o.x[8]) + ')</span>' : '') + '<span class="tag rd">ready</span></label>';
     }).join('');
+  }
+  // quest log room at the stop you're at (Jun 3 Dec: "my quest tracker is so full (38/40) does it take that to
+  // consideration?"): your log from the game files plus this stop's pickups, a hand-in freeing its slot first; over
+  // 40, say how many to drop and which ones first (the "Abandon" list: grey when the route gets there, then off your
+  // route by least XP a minute). The guide addon says the same in its footer.
+  function logRoom(st) {
+    if (!snap || !logQ.size) return '';
+    var have = 0; logQ.forEach(function (v, q) { if (!doneQ.has(q)) have++; });
+    // (this stop and the next 3, like the guide addon's footer: the warning comes before you get there)
+    var n = have, at = null, need = {}, got = {};
+    for (var k = st.gi; k <= st.gi + 3 && k < stops.length; k++) stops[k].rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (!s.q || isDone(r)) return;
+      need[s.q] = 1;
+      if (s.t === 'accept' && !logQ.has(s.q) && !got[s.q] && !rdOff(s)) { got[s.q] = 1; n++; if (n > 40 && !at) at = stops[k]; }
+      else if (s.t === 'turnin' && (logQ.has(s.q) || got[s.q])) n--; }); });
+    if (!at) return '';
+    var over = 0; n = have; got = {};
+    for (var k2 = st.gi; k2 <= at.gi; k2++) stops[k2].rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (!s.q || isDone(r)) return;
+      if (s.t === 'accept' && !logQ.has(s.q) && !got[s.q] && !rdOff(s)) { got[s.q] = 1; n++; over = Math.max(over, n - 40); }
+      else if (s.t === 'turnin' && (logQ.has(s.q) || got[s.q])) n--; }); });
+    var val = function (q) { var g = LOGST[q] || {}; return g.st === 'grey' ? -1 : (g.xp || 0) / Math.max(g.secs || 1, 1); };
+    var pk = ABQ.filter(function (q) { return logQ.has(q) && !need[q]; }).sort(function (a, b) { return val(a) - val(b); }).slice(0, over);
+    return '<div class="alsoh logfull"><b>Quest log ' + have + '/40</b> · drop ' + over + ' before ' + (at === st ? 'the pickups here' : 'stop ' + at.num) +
+      (pk.length ? ': ' + pk.map(function (q) { return '<b>' + esc(qn(q)) + '</b>'; }).join(', ') + (pk.length < over ? ', and ' + (over - pk.length) + ' you don\'t need' : '') : '') + '</div>';
   }
   function stopHtml(st, c, rdy) {
     var dn0 = stopDone(st) && st !== HELD, dn = dn0 && st.rows.every(function (r) { return isDone(r, 1); }), cls = 'stop';
@@ -3713,7 +3760,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         st.notes.map(function (x) { return '<p class="intro">' + ahNoteHtml(x) + '</p>'; }).join('') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) ? '<p class="dglk"><a href="' + DGURL + '#' + dgSlug(st.loc.dun) + '">' + wi('skull') + 'Map and bosses of ' + esc(st.loc.dun) + ' ›</a></p>' : '') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) && bossGear(st.loc.dun) ? '<p class="bgear">' + wi('skull') + ' Upgrades for you: ' + bossGear(st.loc.dun, true) + '</p>' : '') +
-        rhLines(st, true) + '<ul>' + (st.npcs ? npcLines(st) : st.rows.map(line).join('')) + '</ul>' +
+        (st === hereStop ? logRoom(st) : '') + rhLines(st, true) + '<ul>' + (st.npcs ? npcLines(st) : st.rows.map(line).join('')) + '</ul>' +
         bgLines(st) + rdArea(st) + rhLines(st, false) +
         (rdy[st.gi] || []).map(function (d) { return '<div class="rdy"><b>' + wi('skull') + ' ' + esc(d.name) + ' is ready: all ' + d.qs.length + ' quests in your log</b><br>' + d.qs.map(function (q) { return '<span>' + esc(qn(q)) + '</span>'; }).join('') + '</div>'; }).join('') +
         '</div>');
@@ -3831,10 +3878,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       h.push(sh(it.st));
     });
     flush();
-    var pv = chaps[cur - 1], nx = chaps[cur + 1];
-    h.push('<div class="navb">' + (pv ? '<button class="btn" data-ch="' + (cur - 1) + '" type="button">← ' + esc(pv.name) + '</button>' : '<span></span>') +
-      (cs && tn.ch !== c ? '<button class="btn main" data-go="' + tn.gi + '" type="button">' + (tn === skipStop ? 'Back to ' : 'Next: ') + esc(stZone(tn) || tn.ch.name) + ' →</button>'
-        : nx ? '<button class="btn" data-ch="' + (cur + 1) + '" type="button">' + esc(nx.name) + ' →</button>' : '') + '</div>');
+    // one button follows YOUR route (worked out from your progress); the areas before/after in the list are small
+    // "Browse" links (Jun 3 Dec: "← Riverglades, Tanaris" next to "Next: Blasted Lands →" read like two ways to go on,
+    // and the left one went to the area before in list order, not back along the route)
+    var pv = chaps[cur - 1], nx = chaps[cur + 1], mb = '', nxIn = false, fo;
+    if (cs) { if (tn && tn.ch !== c) mb = '<button class="btn main" data-go="' + tn.gi + '" type="button">' + (tn === skipStop ? 'Back to ' : 'Next: ') + esc(stZone(tn) || tn.ch.name) + ' →</button>'; }
+    else if (hereStop && hereStop.ch !== c) mb = '<button class="btn main" data-go="' + hereStop.gi + '" type="button" title="Your next stop on the route">Back to my stop: ' + esc(hereStop.title) + ' →</button>';
+    else if (nx && (fo = firstOpen(nx))) { nxIn = true; mb = '<button class="btn main" data-go="' + fo.gi + '" type="button">Next: ' + esc(nx.name) + ' →</button>'; }
+    var br = [pv ? '<button class="nav-l" data-ch="' + (cur - 1) + '" type="button" title="Look at the area before (not your route)">‹ ' + esc(pv.name) + '</button>' : '',
+      nx && !nxIn ? '<button class="nav-l" data-ch="' + (cur + 1) + '" type="button" title="Look at the area after (not your route)">' + esc(nx.name) + ' ›</button>' : ''].filter(Boolean);
+    h.push('<div class="navb">' + (br.length ? '<span class="nav-br">Browse ' + br.join('<i>·</i>') + '</span>' : '<span></span>') + mb + '</div>');
     $('side').innerHTML = h.join('');
     $('side').classList.toggle('short', !full);
     drawMap();

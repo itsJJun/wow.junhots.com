@@ -1,0 +1,529 @@
+/* Quest pages (3 Dec, Jun: "our own info page, better than Wowhead"). /quest/<id>/<slug> is this one page: it reads
+   /quest/data/q<id % 100>.json (scripts/quest_pages.py: the Level route's own data) and draws the quest:
+   world map with numbered places, one card per step with its own map (zoom down to the game's minimap, drag, wheel),
+   pins and spawn dots copy a /way or the coordinates (click or right-click, tap on phones), step card and world pin
+   light up together, rewards in the game's tooltip look, chain, the game's quest text. Your game files (Gear Snapshot)
+   add what's done and how far you are. /quest/ alone is the Find page. */
+(function () {
+  var MP = '/level-route/data/maps/', QD = '/quest/data/', AR = 2 / 3, TS = 533.3333333, ZOOMS = [0, 1, 2, 4, 8], RW = 668 / 560;
+  var CONT = { 0: [1415, 'Eastern Kingdoms', -16000, 7466.6, -19199.9, 16000], 1: [1414, 'Kalimdor', -11733.3, 12799.9, -19733.2, 17066.6] };
+  var ICON = 'https://wow.zamimg.com/images/wow/icons/medium/', NPCPIC = 'https://render.worldofwarcraft.com/us/npcs/zoom/creature-display-';
+  var root = document.getElementById('qp'); if (!root) return;
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var f1 = function (v) { return (+v).toFixed(1); }, f2 = function (v) { return (+v).toFixed(2); }, cl = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  var nf = function (n) { return Number(n).toLocaleString('en-US'); };
+  var FAC = { H: 'Horde', A: 'Alliance' }, MINI = null, INDEX = null, Q = null, GAME = null, STEPS = [];
+  function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function myFac() { if (GAME && GAME.fac) return GAME.fac; return window.WSNPC && WSNPC.fac ? WSNPC.fac() : null; }
+  var slugify = function (s) { return String(s).toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'quest'; };
+  var qurl = function (id, name) { return '/quest/' + id + '/' + slugify(name || '') ; };
+  var qlink = function (p) { return '<a class="hq-ql" href="/quest/' + p[0] + '/' + p[2] + '">' + esc(p[1]) + '</a>'; };
+  function coin(c) {
+    c = Math.round(c || 0); var g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, k = c % 100;
+    return '<span class="coin">' + (g ? '<span class="g">' + g + '<span class="u"></span></span>' : '') + (s ? '<span class="s">' + s + '<span class="u"></span></span>' : '') + (k && !g ? '<span class="c">' + k + '<span class="u"></span></span>' : '') + '</span>';
+  }
+  var TICK = '<svg class="hq-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.6 6.3 12.2 13.6 3.8"/></svg>';
+  function warn(t) { return '<span class="hq-warn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.6 15 14H1z"/><path class="x" d="M8 6v3.6M8 11.4v.4"/></svg>' + t + '</span>'; }
+  function disc(n, c) { return '<b class="hq-disc ' + (c || '') + '">' + esc(n) + '</b>'; }
+  function hv(label, card, cls) { return '<span class="hq-hv" tabindex="0"><span class="' + (cls || 'hq-it') + '">' + label + '</span><span class="hq-card" role="tooltip">' + card + '</span></span>'; }
+  function ic(name, cls) { return name ? '<img class="' + (cls || 'hq-ic') + '" src="' + ICON + esc(name) + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<span class="' + (cls || 'hq-ic') + ' none"></span>'; }
+  function por(d) { return d ? '<img class="hq-por" src="' + NPCPIC + d + '.jpg" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'hq-por none\'}))">' : '<span class="hq-por none"></span>'; }
+  // a name with a hover card: NPCs the site knows get the site's own card (map, town), other mobs a small card here
+  function who(x) {
+    if (x.h) return '<span class="hq-hn" data-npc="' + x.id + '" tabindex="0">' + esc(x.n) + '</span>';
+    if (x.o || !x.lv) return '<span class="hq-plain">' + esc(x.n) + '</span>';
+    return hv(esc(x.n), '<span class="hq-ch">' + por(x.d) + '<span><b class="w">' + esc(x.n) + '</b><small>' + (x.e ? '<span class="hq-elite">Elite</span> · ' : '') + 'Level ' + esc(x.lv) + '</small></span></span>', 'hq-hn');
+  }
+  function flyLine(f) {
+    if (!f) return '';
+    var me = myFac(), i = me === 'A' ? 1 : 0;
+    if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to <b>' + esc(f[i][0]) + '</b> <i title="Straight line from the flight point">· ' + nf(f[i][1]) + ' yd</i></span>';
+    if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to <b>' + esc(f[0][0]) + '</b> <i title="Straight line from the flight point">· ' + nf(f[0][1]) + ' yd</i></span>';
+    return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to ' + [0, 1].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b> <i>(' + (j ? 'A' : 'H') + ')</i>'; }).join(' <i>or</i> ') + '</span>';
+  }
+
+  // ------------------------------------------------------------------ data
+  function shard(id) { var n = id % 100; return QD + 'q' + (n < 10 ? '0' : '') + n + '.json'; }
+  var mm = /^\/quest\/(\d+)/.exec(location.pathname);
+  fetch(MP + 'mini.json').then(function (r) { return r.json(); }).then(function (d) {
+    MINI = d; for (var m in MINI.t) MINI.t[m] = new Set(MINI.t[m]);
+    document.querySelectorAll('.hq-map').forEach(drawMap);
+  });
+  if (!mm) { findPage(); return; }
+  fetch(shard(+mm[1])).then(function (r) { return r.json(); }).then(function (d) {
+    Q = d[mm[1]];
+    if (!Q) { root.innerHTML = '<div class="hq"><h1 class="hq-404">No quest ' + esc(mm[1]) + '</h1>' + findBox() + '</div>'; wireFind(); return; }
+    var want = qurl(Q.id, Q.n); if (location.pathname.replace(/\/$/, '') !== want) history.replaceState(null, '', want + location.search + location.hash);
+    render(); game();
+  }).catch(function () { root.innerHTML = '<div class="hq"><p>Could not load this quest. Check your connection and reload.</p></div>'; });
+
+  // ------------------------------------------------------------------ steps
+  function obPts(o) { return (o.sp || []).filter(function (s) { return s[0] && s[1] && s[1].length; }); }
+  function inDun(o) { return (o.sp || []).length && !obPts(o).length; }
+  function kills(o) {   // about how many kills for an item drop: count / (chance x average count), best mob source
+    var s = (o.src || []).filter(function (x) { return !x.o && x.p; }).sort(function (a, b) { return b.p - a.p; })[0];
+    if (!s || !o.c) return null;
+    return { n: Math.ceil(o.c / (s.p / 100 * (s.a || 1))), p: s.p, a: s.a || 1, e: (o.src || []).some(function (x) { return x.e; }), qo: s.qo };
+  }
+  function buildSteps() {
+    var q = Q, st = [], dn = q.dn, s = q.s, t = q.t;
+    var same = t && s && t.id && t.id === s.id && t.k === s.k;
+    function place(w, give) {
+      var x = { kind: give ? 'give' : 'end', w: w };
+      if (w.in && dn) {
+        x.dun = 1; x.zone = dn.n;
+        if (dn.ent) { x.map = { um: dn.ent[0], u: dn.ent[1], v: dn.ent[2], zi: 2, zn: dn.ez || '', pin: 'door', way: dn.n + ' entrance' }; x.pin = dn.pin; x.fly = dn.fly; }
+      } else if (w.um) {
+        x.zone = w.z; x.map = { um: w.um, u: w.x, v: w.y, zi: 2, zn: w.z, pin: give ? 'give' : 'end', way: w.n }; x.pin = w.pin; x.fly = w.fly;
+      } else x.zone = w.z || '';
+      return x;
+    }
+    if (s) { var a = place(s, true); a.n = same ? '1·' + (q.o.length + 2) : '1'; a.same = same; st.push(a); }
+    q.o.forEach(function (o, i) {
+      var p = obPts(o), x = { kind: 'ob', o: o, n: String(i + 2) };
+      if (p.length) {
+        var z = p[0]; x.zone = (MINI_NAME[z[0]] || ''); x.zi = 0;
+        x.map = { um: z[0], u: o.ctr ? o.ctr[1] : z[1][0], v: o.ctr ? o.ctr[2] : z[1][1], zi: z[1].length > 4 ? 1 : 2, zn: x.zone, dots: z[1], dk: dotKind(o), way: o.n };
+        if (z[1].length <= 4) { x.map.pin = 'obj'; x.map.u = z[1][0]; x.map.v = z[1][1]; delete x.map.dots; }
+        x.pin = z[2] || o.pin; x.fly = o.fly;
+      } else if (inDun(o) && dn) {
+        x.dun = 1; x.zone = dn.n;
+        if (dn.ent) { x.map = { um: dn.ent[0], u: dn.ent[1], v: dn.ent[2], zi: 2, zn: dn.ez || '', pin: 'door', way: dn.n + ' entrance' }; x.pin = dn.pin; x.fly = dn.fly; }
+      }
+      st.push(x);
+    });
+    if (t && !same) { var e = place(t, false); e.n = String(q.o.length + 2); st.push(e); }
+    if (!q.o.length && st.length === 2 && st[1].n === '3') st[1].n = '2';
+    if (same && !q.o.length) st[0].n = '1';
+    st.forEach(function (x) { if (x.dun) x.cls = 'dun'; });
+    return st;
+  }
+  var MINI_NAME = {};
+  function dotKind(o) { return (o.src || []).some(function (x) { return x.o; }) && !(o.src || []).some(function (x) { return !x.o; }) ? 'herb' : (o.k === 'e' || o.k === 'o' ? 'spot' : 'mob'); }
+
+  // ------------------------------------------------------------------ page
+  function render() {
+    var q = Q;
+    MINI_NAME = q.zn || {};
+    STEPS = buildSteps();
+    var dn = q.dn, tags = [];
+    tags.push('Level ' + q.lv + (q.rl ? ' <i>· needs ' + q.rl + '</i>' : ''));
+    if (dn) tags.push('<a class="hq-dtag" href="/dungeons/#' + esc(dn.s) + '">' + esc(dn.n) + '</a>');
+    else if (q.ty) tags.push('<span class="hq-ttag">' + esc(q.ty) + '</span>');
+    tags.push(q.f ? FAC[q.f] + ' only' : 'Horde and Alliance');
+    if (q.c) tags.push(esc(q.c.join(', ')) + ' only');
+    if (q.e && !dn) tags.push('<span class="hq-elite">Group quest</span>');
+    var h = '<div class="hq">' +
+      '<div class="hq-crumb"><a class="hq-cr" href="/quest/">Quests</a>' + (dn ? ' / <a class="hq-cr" href="/dungeons/#' + esc(dn.s) + '">' + esc(dn.n) + '</a>' : (STEPS[0] && STEPS[0].zone ? ' / <span>' + esc(STEPS[0].zone) + '</span>' : '')) + findBox() + '</div>' +
+      '<header class="hq-head"><span class="hq-crest"><img src="/assets/ui/hl-quest.png" alt=""></span><div><h1>' + esc(q.n) + '</h1>' +
+      '<div class="hq-meta">' + tags.join(' <i>·</i> ') + '</div></div>' +
+      '<button type="button" class="hq-share" data-copy="' + esc(location.origin + qurl(q.id, q.n)) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Copy link</button></header>' +
+      '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' +
+      '<div class="hq-rule"></div><div class="hq-steps">' + STEPS.map(stepHtml).join('') + '</div><div class="hq-rule"></div>' +
+      rewards() + chain() + text() +
+      '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text, QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: straight lines from our travel data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
+      '</div><div class="hq-menu" role="menu" hidden></div><div class="hq-toast" role="status" hidden></div>';
+    root.innerHTML = h;
+    document.title = q.n + ' · Quest · WoW Forever';
+    wireFind(); drawWorld();
+    document.querySelectorAll('.hq-map').forEach(drawMap);
+  }
+  function summary() {
+    var q = Q, st = STEPS, h = '';
+    var zones = [], dunIn = 0, out = 0;
+    st.forEach(function (x) { if (x.dun) dunIn++; else out++; if (x.zone && zones.indexOf(x.zone) < 0) zones.push(x.zone); });
+    var ans, obs = st.filter(function (x) { return x.kind === 'ob'; });
+    if (q.dn) {
+      var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
+      ans = !obs.length ? 'Inside ' + q.dn.n : !oout ? 'All inside the dungeon' : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
+    } else if (!obs.length) ans = st.length > 1 && st[1].w ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : 'Talk to ' + esc(st[1].w.n)) : 'Just a talk';
+    else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + ' zones';
+    h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p><dl class="hq-dl">';
+    var k = 0, est = false, elite = false;
+    q.o.forEach(function (o) {
+      if (o.k === 'k' && o.c) { k += o.c; if ((o.src || []).some(function (x) { return x.e; })) elite = true; }
+      if (o.k === 'i') { var x = kills(o); if (x) { k += x.n; est = true; if (x.e) elite = true; } }
+    });
+    h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
+    if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + k + '</dd>';
+    if (zones.length > 1) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
+    var items = (q.rc ? 1 : 0) + (q.rg ? q.rg.length : 0), got = [];
+    if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items'));
+    if (got.length) h += '<dt>You get</dt><dd>' + got.join(' · ') + '</dd>';
+    h += '</dl>';
+    if (q.rt) h += '<div class="hq-you"><span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span><a class="hq-go" href="/level-route/">Open in route ›</a></div>';
+    else h += '<div class="hq-you"><span class="hq-q">Not on our level route</span></div>';
+    return h;
+  }
+  function stepHtml(x) {
+    var o = x.o, top = '', facts = [];
+    if (x.kind === 'ob') {
+      var srcs = (o.src || []).slice(0, 3), name = (o.c && o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
+      var card = '<span class="hq-ch">' + ic(o.ic) + '<span><b class="w">' + esc(o.n) + '</b><small>' + (o.qi ? 'Quest item' : o.k === 'i' ? 'Item' : '') + '</small></span></span>' +
+        (srcs.length ? '<span class="hq-cl">' + (o.k === 'i' ? 'From ' : '') + srcs.map(function (s) { return esc(s.n); }).join(', ') + '</span>' : '');
+      var icon = o.k === 'i' ? ic(o.ic) : o.k === 'k' ? por((o.src[0] || {}).d) : '<span class="hq-ic sym">' + (o.k === 'e' ? '◎' : '✦') + '</span>';
+      var title = o.k === 'i' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + hv(esc(o.n), card) : o.k === 'k' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + (srcs[0] ? who(Object.assign({}, srcs[0], { n: o.n })) : esc(o.n)) : (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
+      var sub = '';
+      if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
+      else if (o.k === 'i' && srcs.length) sub = (srcs.every(function (s) { return s.o; }) ? 'from ' : srcs.every(function (s) { return s.v; }) ? 'sold by ' : 'from ') + srcs.map(who).join(', ') + ((o.src || []).length > 3 ? ' +' + (o.src.length - 3) : '');
+      else if (o.k === 'i' && o.gv) sub = 'You get it when you take the quest';
+      else if (o.k === 'i' && (o.fq || o.inn || o.mk || o.bu)) sub = [o.fq ? 'Reward from ' + o.fq.map(qlink).join(', ') : '', o.inn ? 'Inside ' + o.inn.map(esc).join(', ') : '',
+        o.mk ? 'Made with ' + o.mk.map(esc).join(', ') : '', o.bu ? (o.mk ? 'or buy it' : 'Buy it at the auction house') : ''].filter(Boolean).join(o.mk && o.bu ? ', ' : ' · ');
+      else if (o.k === 'i') sub = '<span title="None of our sources (Questie, CMaNGOS, the game files) say where it comes from">Source not in our data</span>';
+      else if (o.k === 'k' && srcs[0] && srcs[0].lv) sub = 'Level ' + esc(srcs[0].lv);
+      else if (o.k === 'o') sub = 'Use it';
+      if (x.dun) sub = (sub ? sub + ' · ' : '') + 'inside ' + esc(Q.dn.n);
+      top = icon + '<div><h3>' + title + '</h3><p>' + sub + '</p></div>';
+      facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
+      var kk = kills(o);
+      if (kk) facts.push('<span class="hq-q">' + Math.round(kk.p) + '% drop' + (kk.a > 1 ? ', about ' + kk.a + ' each' : '') + ' · about ' + kk.n + ' kills</span>');
+      var w = [], el = (o.src || []).filter(function (s) { return s.e; });
+      if (el.length) w.push(warn('Elite ' + esc(el.map(function (s) { return s.lv; }).filter(Boolean).sort()[0] || '')));
+      if (kk && kk.qo) w.push(warn('Drops only while on the quest'));
+      if (w.length) facts.push(w.join(' '));
+      var zs = obPts(o);
+      if (zs.length > 1) facts.push('<span class="hq-zs">' + zs.slice(0, 4).map(function (z, i) { return '<button type="button" data-zone="' + x.n + ':' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(zoneName(z[0])) + ' <i>' + z[1].length / 2 + '</i></button>'; }).join('') + '</span>');
+    } else {
+      var wv = x.w, isItem = wv.k === 'i';
+      var nm = isItem ? hv(esc(wv.n), '<span class="hq-ch">' + ic(wv.ic) + '<span><b class="w">' + esc(wv.n) + '</b><small>Starts the quest</small></span></span>' + (wv.src && wv.src.length ? '<span class="hq-cl">From ' + esc(wv.src.join(', ')) + '</span>' : '')) : wv.h ? who({ n: wv.n, id: wv.id, h: 1 }) : esc(wv.n);
+      if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">Not in our data</span>';
+      else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
+      var sb = x.dun ? 'Inside ' + esc(Q.dn.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · ' + esc(wv.z) : '') + (wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ', ' + Math.round(wv.y) + '</span>' : '');
+      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : wv.d ? por(wv.d) : '<span class="hq-por sym"><img src="/assets/ui/hl-' + (x.kind === 'give' ? 'quest' : 'turnin') + '.png" alt=""></span>') + '<div><h3>' + nm + '</h3><p>' + sb + '</p></div>';
+      facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
+      if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
+      if (x.dun && Q.dn.ent) facts.push('<span class="hq-q">Door: ' + esc(Q.dn.ez || '') + ' <span class="hq-num">' + Math.round(Q.dn.ent[1]) + ', ' + Math.round(Q.dn.ent[2]) + '</span></span>');
+      if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q"' + (wv.dc ? ' title="Drop list from CMaNGOS Classic data: Forever may differ"' : '') + '>Drops from ' + esc(wv.src.join(', ')) + '</span>');
+      else if (isItem && wv.fq) facts.push('<span class="hq-q">Reward from ' + wv.fq.map(qlink).join(', ') + '</span>');
+      else if (isItem && wv.inn) facts.push('<span class="hq-q">Inside ' + wv.inn.map(esc).join(', ') + '</span>');
+    }
+    var fl = flyLine(x.fly); if (fl) facts.push(fl);
+    return '<article class="hq-s' + (x.map ? '' : ' nomap') + '" data-n="' + x.n + '">' + disc(x.n, x.cls) + (x.map ? mapHtml(x) : '') +
+      '<div class="hq-sb"><div class="hq-st">' + top + '</div><ul>' + facts.filter(Boolean).map(function (f) { return '<li>' + f + '</li>'; }).join('') + '</ul></div></article>';
+  }
+  function zoneName(um) { return MINI_NAME[um] || (ZN[um] || ''); }
+  var ZN = {};
+  function mapHtml(x) {
+    var m = x.map, a = 'data-um="' + m.um + '" data-zn="' + esc(m.zn || zoneName(m.um)) + '" data-u="' + m.u + '" data-v="' + m.v + '" data-zi="' + m.zi + '"' +
+      (m.pin ? ' data-pin="' + m.pin + '"' : '') + ' data-way="' + esc(m.way || '') + '"' + (m.dots ? ' data-dots="' + esc(JSON.stringify(m.dots)) + '" data-dk="' + m.dk + '"' : '');
+    return '<div class="hq-map" ' + a + '><div class="hq-mv"></div><span class="hq-zl">' + esc(m.zn || zoneName(m.um)) + '</span>' +
+      '<div class="hq-zb"><button type="button" data-z="-1" aria-label="Zoom out">&minus;</button><button type="button" data-z="1" aria-label="Zoom in">+</button></div></div>';
+  }
+  function rewards() {
+    var q = Q, h = '';
+    function tile(r) {
+      var stats = (r[6] || []).map(function (s) { return '<span' + (/^Equip|^Use|Spell Power|Healing|Hit|Crit|Defense|Attack Power|Mana per|Health per|Damage$/.test(s) && !/^\+\d+ (Stamina|Intellect|Spirit|Strength|Agility)$/.test(s) && !/Armor$/.test(s) ? ' class="hq-eq"' : '') + '>' + esc(s) + '</span>'; }).join('');
+      return '<div class="hq-rw">' + ic(r[3]) + '<div><b class="q' + (r[2] || 1) + 't">' + esc(r[1]) + (r[8] > 1 ? ' <i>×' + r[8] + '</i>' : '') + '</b>' +
+        (r[4] || r[5] ? '<span class="hq-q">' + esc([r[4], r[5]].filter(Boolean).join(' · ')) + '</span>' : '') + (r[7] ? '<span>' + esc(r[7].replace('|', ' dps · ') + ' speed') + '</span>' : '') + stats + '</div></div>';
+    }
+    if (q.rc) h += '<h2 class="hq-h2">Reward <span>' + (q.rc.length > 1 ? 'pick one' : '') + '</span></h2><div class="hq-rws">' + q.rc.map(tile).join('') + '</div>';
+    if (q.rg) h += '<h2 class="hq-h2">' + (q.rc ? 'You also get' : 'Reward') + '</h2><div class="hq-rws">' + q.rg.map(tile).join('') + '</div>';
+    return h;
+  }
+  function chain() {
+    var q = Q, prev = (q.pa || []).concat(q.po || [], q.pv || []), next = q.nx || [];
+    var link = function (p) { return '<a class="hq-cl2" href="' + qurl(p[0], p[1]) + '">' + esc(p[1]) + '</a>'; };
+    var h = '<div class="hq-chainrow"><h2 class="hq-h2">Chain</h2><p class="hq-chain">';
+    if (!prev.length && !next.length) return h + '<span class="hq-cq">' + esc(q.n) + '</span> <span class="hq-q">Stand-alone</span></p></div>';
+    if (prev.length) h += prev.slice(0, 4).map(link).join((q.po || []).length > 1 ? ' <i class="hq-q">or</i> ' : ' ') + ' <i class="hq-arr">›</i> ';
+    h += '<span class="hq-cq">' + esc(q.n) + '</span>';
+    if (next.length) h += ' <i class="hq-arr">›</i> ' + next.map(link).join(' ');
+    return h + '</p></div>';
+  }
+  function text() {
+    if (!Q.d) return '';
+    var nm = GAME && GAME.name ? GAME.name : 'adventurer';
+    var t = Q.d.replace(/\{name\}|\$[Nn]/g, nm).replace(/\$[Cc]/g, GAME && GAME.cls ? GAME.cls.toLowerCase() : 'hero').replace(/\$[Rr]/g, GAME && GAME.race ? GAME.race : 'friend').replace(/\$[Gg]([^:;]*):([^;]*);/g, '$1');
+    return '<div><h2 class="hq-h2">Quest text</h2><details class="hq-txt"><summary>' + (Q.s && Q.s.k === 'n' ? 'Read what ' + esc(Q.s.n) + ' says' : 'Read the quest text') + '</summary><div class="hq-par">' +
+      t.split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p.trim()) + '</p>'; }).join('') + '</div></details></div>';
+  }
+
+  // ------------------------------------------------------------------ world map: Azeroth, then a continent, then closer
+  // levels: Azeroth, the continent, then closer; a quest all in one zone gets that zone's own map as the closer levels
+  var WS = { li: 0, cont: 1, s: 1, cx: 50, cy: 50 }, WL = [], ZUM = 0, WF = null, PINS = [];
+  function worldFig() {
+    PINS = STEPS.filter(function (x) { return x.pin; }).map(function (x) {
+      var m = x.map || {};
+      return { n: x.n, c: x.cls || '', lab: x.zone || '', w: [x.pin[0], x.pin[1]], k: x.pin[2], cp: [x.pin[3], x.pin[4]], zu: m.um ? [m.um, m.u, m.v] : null, t: m.way || x.zone, z: m.zn || '', x: m.u, y: m.v };
+    });
+    var seen = {};
+    PINS.forEach(function (p) { if (seen[p.lab]) p.lab = ''; else seen[p.lab] = 1; p.side = p.w[0] > 70 ? 'l' : 'r'; });
+    var n = { 0: 0, 1: 0 }; PINS.forEach(function (p) { n[p.k]++; });
+    var zs = PINS.map(function (p) { return p.zu && p.zu[0]; }).filter(function (z, i, a) { return a.indexOf(z) === i; });
+    ZUM = PINS.length && zs.length === 1 && zs[0] ? zs[0] : 0;
+    WL = ZUM ? [{ v: 'w', s: 1 }, { v: 'c', s: 1 }, { v: 'z', s: 1 }, { v: 'z', s: 1.7 }, { v: 'z', s: 2.6 }] : [{ v: 'w', s: 1 }, { v: 'c', s: 1 }, { v: 'c', s: 1.6 }, { v: 'c', s: 2.3 }];
+    WS = { li: 0, cont: n[1] >= n[0] ? 1 : 0, s: 1, cx: 50, cy: 50 };
+    if (ZUM) setLevel(2); else if (PINS.length && (!n[0] || !n[1])) setLevel(1);   // one zone: its map; one continent: start there
+    return '<figure class="hq-world' + (PINS.length ? '' : ' empty') + '"><div class="hq-wi"></div><span class="hq-wl">Azeroth</span>' +
+      '<div class="hq-zb"><button type="button" data-z="-1" aria-label="Zoom out">&minus;</button><button type="button" data-z="1" aria-label="Zoom in">+</button></div></figure>';
+  }
+  function view(li) { return WL[li] ? WL[li].v : 'w'; }
+  function wpos(p, v) {
+    v = v || view(WS.li);
+    return v === 'w' ? p.w : v === 'c' ? (p.k === WS.cont ? p.cp : null) : (p.zu && p.zu[0] === ZUM ? [p.zu[1], p.zu[2]] : null);
+  }
+  function setLevel(li) {   // a new kind of map: center on the pins it shows
+    var v = view(li), ps = PINS.map(function (p) { return wpos(p, v); }).filter(Boolean);
+    WS.li = li; WS.s = WL[li].s;
+    WS.cx = v === 'w' || !ps.length ? 50 : ps.reduce(function (t, q) { return t + q[0]; }, 0) / ps.length;
+    WS.cy = v === 'w' || !ps.length ? 50 : ps.reduce(function (t, q) { return t + q[1]; }, 0) / ps.length;
+  }
+  function drawWorld() {
+    WF = document.querySelector('.hq-world'); if (!WF) return;
+    var s = WS.s, Hh = s * 100 * RW, L = cl(50 - WS.cx * s, 100 - 100 * s, 0), T = cl(50 - WS.cy * s * RW, 100 - Hh, 0), v = view(WS.li);
+    WS.cx = (50 - L) / s; WS.cy = (50 - T) / (s * RW);
+    var src = MP + (v === 'w' ? 947 : v === 'c' ? CONT[WS.cont][0] : ZUM) + '.webp', pts = [], prev = null;
+    var trip = PINS.slice(); if (STEPS[0] && STEPS[0].same && PINS[0] && PINS[0].n === STEPS[0].n) trip.push(PINS[0]);
+    trip.forEach(function (p) { var b = wpos(p); if (prev && b && (b[0] !== prev[0] || b[1] !== prev[1])) pts.push('<polyline points="' + prev.join(',') + ' ' + b.join(',') + '"/>'); prev = b; });
+    var h = '<img src="' + src + '" alt="Map" draggable="false"><svg viewBox="0 0 100 100" preserveAspectRatio="none">' + pts.join('') + '</svg>';
+    var used = [];
+    PINS.forEach(function (p) {
+      var q = wpos(p); if (!q) return;
+      q = q.slice(); var k = 0;   // (two steps at one spot: side by side, not one under the other)
+      while (used.some(function (u) { return Math.abs(u[0] - q[0]) < 2.2 / s && Math.abs(u[1] - q[1]) < 3 / s; }) && k++ < 6) q[0] += 3.2 / s;
+      used.push(q);
+      h += '<span class="hq-wp ' + p.c + ' ' + p.side + '" data-n="' + p.n + '" style="left:' + q[0] + '%;top:' + q[1] + '%"' + (p.x != null ? pinAttrs(p.t, p.z, f1(p.x), f1(p.y)) : '') + '>' +
+        disc(p.n, p.c) + (p.lab && v !== 'z' ? '<em>' + esc(p.lab) + '</em>' : '') + '</span>';
+    });
+    var wi = WF.querySelector('.hq-wi');
+    wi.style.cssText = 'width:' + 100 * s + '%;height:' + f2(Hh) + '%;left:' + f2(L) + '%;top:' + f2(T) + '%';
+    wi.innerHTML = h;
+    WF.querySelector('.hq-wl').textContent = v === 'w' ? 'Azeroth' : v === 'c' ? CONT[WS.cont][1] : (MINI_NAME[ZUM] || (PINS[0] && PINS[0].z) || '');
+    setBtns(WF, WS.li, 0, WL.length - 1);
+    if (hotN) hot(hotN, true);
+  }
+  function zoomWorld(d, fx, fy) {
+    var li = cl(WS.li + d, 0, WL.length - 1); if (li === WS.li) return;
+    fx = fx == null ? 50 : fx; fy = fy == null ? 50 : fy;
+    var s = WS.s, L = 50 - WS.cx * s, T = 50 - WS.cy * s * RW, ax = (fx - L) / s, ay = (fy - T) / (s * RW);
+    if (view(li) !== view(WS.li)) {
+      if (view(li) === 'c' && view(WS.li) === 'w' && fx !== 50) WS.cont = ax < 48 ? 1 : 0;   // the continent under the mouse
+      setLevel(li);
+    } else { var s2 = WL[li].s; WS.li = li; WS.s = s2; WS.cx = ax + (50 - fx) / s2; WS.cy = ay + (50 - fy) / (s2 * RW); }
+    drawWorld();
+  }
+
+  // ------------------------------------------------------------------ step maps: continent / zone / 2x / 4x / 8x (the game's minimap tiles)
+  function toWorld(b, u, v) { return [b[3] - v / 100 * (b[3] - b[1]), b[4] - u / 100 * (b[4] - b[2])]; }
+  function toCont(c, w) { return [1002 * (c[5] - w[1]) / (c[5] - c[4]), 668 * (c[3] - w[0]) / (c[3] - c[2])]; }
+  function pinAttrs(t, z, x, y) { return ' data-t="' + esc(t) + '" data-zn="' + esc(z) + '" data-x="' + x + '" data-y="' + y + '" tabindex="0" role="button" aria-label="' + esc(t) + ': copy map spot"'; }
+  function drawMap(el) {
+    if (!MINI) return;
+    var a = el.dataset, zi = +a.zi, mv = el.querySelector('.hq-mv'), h = '', marks = '', w = el.clientWidth || 220;
+    var um = +a.um, u = +a.u, v = +a.v, b = MINI.um[um], dots = a.dots ? JSON.parse(a.dots) : [];
+    if (!b) { mv.innerHTML = '<img class="hq-flat" src="' + MP + um + '.webp" alt="">'; return; }
+    var cn = CONT[b[0]], lv = ZOOMS[zi], vb;
+    el.classList.toggle('lv0', lv === 0);
+    var pinI = function (l, t) { return a.pin ? '<i class="hq-pin ' + a.pin + '" style="left:' + f2(l) + '%;top:' + f2(t) + '%"' + pinAttrs(a.way, a.zn, f1(u), f1(v)) + '></i>' : ''; };
+    if (lv === 0 && cn) {
+      var p0 = toCont(cn, toWorld(b, 0, 0)), p1 = toCont(cn, toWorld(b, 100, 100)), pm = toCont(cn, toWorld(b, u, v));
+      var cx = (p0[0] + p1[0]) / 2, cy = (p0[1] + p1[1]) / 2, ww = Math.min(1002, Math.max(600, (p1[0] - p0[0]) * 4)), hh = ww * AR;
+      var x0 = cl(cx - ww / 2, 0, 1002 - ww), y0 = cl(cy - hh / 2, 0, 668 - hh), r = [p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]].map(f2), k = ww / w;
+      vb = [x0, y0, ww, hh];
+      h = '<image href="' + MP + cn[0] + '.webp" x="0" y="0" width="1002" height="668"/>' +
+        '<path class="wz-dim" d="M0 0H1002V668H0Z M' + r[0] + ' ' + r[1] + 'h' + r[2] + 'v' + r[3] + 'h-' + r[2] + 'Z"/>' +
+        '<rect class="wz-box" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" rx="' + f2(2 * k) + '"/>' +
+        '<text class="wz-lab" x="' + f2(cx) + '" y="' + f2(Math.max(y0 + 14 * k, p0[1] - 5 * k)) + '" style="font-size:' + f2(12 * k) + 'px;stroke-width:' + f2(3 * k) + 'px">' + esc(a.zn) + '</text>';
+      marks = pinI((pm[0] - x0) / ww * 100, (pm[1] - y0) / hh * 100);
+    } else {
+      if (lv === 0) { a.zi = zi = 1; lv = 1; }
+      var W = 100 / lv, H = W * AR, c = el._c || [u, v * AR];
+      vb = [cl(c[0] - W / 2, 0, 100 - W), cl(c[1] - H / 2, 0, 100 * AR - H), W, H];
+      el._c = [vb[0] + W / 2, vb[1] + H / 2];
+      h = '<image href="' + MP + um + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
+      if (lv >= 4 && MINI.t[b[0]]) {
+        var m = b[0], X0 = b[1], Y0 = b[2], X1 = b[3], Y1 = b[4], tw = TS / (Y1 - Y0) * 100, th = TS / (X1 - X0) * 100 * AR;
+        var wy = function (sx) { return Y1 - sx / 100 * (Y1 - Y0); }, wx = function (sy) { return X1 - sy / (100 * AR) * (X1 - X0); };
+        var c0 = Math.floor(32 - wy(vb[0]) / TS), c1 = Math.floor(32 - wy(vb[0] + vb[2]) / TS), r0 = Math.floor(32 - wx(vb[1]) / TS), r1 = Math.floor(32 - wx(vb[1] + vb[3]) / TS), g = '';
+        for (var rr = r0; rr <= r1; rr++) for (var cc = c0; cc <= c1; cc++) {
+          if (!MINI.t[m].has(rr + '_' + cc)) continue;
+          g += '<image href="' + MP + 't/' + m + '_' + rr + '_' + cc + '.webp" x="' + f2((Y1 - (32 - cc) * TS) / (Y1 - Y0) * 100) + '" y="' + f2((X1 - (32 - rr) * TS) / (X1 - X0) * 100 * AR) +
+            '" width="' + f2(tw + 0.02) + '" height="' + f2(th + 0.02) + '" preserveAspectRatio="none"/>';
+        }
+        h += '<g opacity="0.9">' + g + '</g>';
+      }
+      var rad = 2.6 * vb[2] / w;
+      for (var i = 0; i + 1 < dots.length; i += 2)
+        h += '<circle class="hq-d ' + a.dk + '" cx="' + f2(dots[i]) + '" cy="' + f2(dots[i + 1] * AR) + '" r="' + f2(rad) + '"' + pinAttrs(a.way, a.zn, f1(dots[i]), f1(dots[i + 1])) + '/>';
+      marks = pinI((u - vb[0]) / vb[2] * 100, (v * AR - vb[1]) / vb[3] * 100);
+    }
+    mv.innerHTML = '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + h + '</svg>' + marks;
+    el._vb = vb; setBtns(el, zi, cn ? 0 : 1, 4);
+  }
+  function setBtns(el, zi, lo, hi) { var bs = el.querySelectorAll('.hq-zb button'); if (bs.length) { bs[0].disabled = zi <= lo; bs[1].disabled = zi >= hi; } }
+  function zoomEl(el, d, fx, fy) {
+    if (el === WF) return zoomWorld(d, fx, fy);
+    var a = el.dataset, zi = cl(+a.zi + d, 0, 4); if (zi === +a.zi) return;
+    if (el._vb && fx != null && ZOOMS[zi] > 0 && ZOOMS[+a.zi] > 0) {
+      var vb = el._vb, ax = vb[0] + fx / 100 * vb[2], ay = vb[1] + fy / 100 * vb[3], W = 100 / ZOOMS[zi], H = W * AR;
+      el._c = [ax + (50 - fx) / 100 * W, ay + (50 - fy) / 100 * H];
+    }
+    a.zi = zi; drawMap(el);
+  }
+
+  // ------------------------------------------------------------------ clicks: zoom, pins, zone switch, copy
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.hq-zb button'); if (b) { if (!b.disabled) zoomEl(b.closest('.hq-map, .hq-world'), +b.dataset.z); return; }
+    var zb = e.target.closest('[data-zone]');
+    if (zb) {
+      var p = zb.dataset.zone.split(':'), x = STEPS.filter(function (s) { return s.n === p[0]; })[0], z = obPts(x.o)[+p[1]], el = document.querySelector('.hq-s[data-n="' + p[0] + '"] .hq-map');
+      if (!x || !z || !el) return;
+      zb.parentNode.querySelectorAll('button').forEach(function (y) { y.classList.toggle('on', y === zb); });
+      var xs = z[1].filter(function (_, i) { return !(i % 2); }).sort(function (m, n) { return m - n; }), ys = z[1].filter(function (_, i) { return i % 2; }).sort(function (m, n) { return m - n; });
+      el.dataset.um = z[0]; el.dataset.u = xs[xs.length >> 1]; el.dataset.v = ys[ys.length >> 1]; el.dataset.dots = JSON.stringify(z[1]); el.dataset.zi = 1; el.dataset.zn = zoneName(z[0]);
+      el.querySelector('.hq-zl').textContent = zoneName(z[0]); el._c = null; drawMap(el); return;
+    }
+    var pn = e.target.closest('[data-x]'); if (pn && !dragged) { e.preventDefault(); openMenu(pn); return; }
+    var c = e.target.closest('[data-copy]'); if (c) { copy(c.dataset.copy, c.classList.contains('hq-share') ? 'Link copied' : 'Copied'); closeMenu(); return; }
+    if (!e.target.closest('.hq-menu')) closeMenu();
+  });
+  document.addEventListener('contextmenu', function (e) { var p = e.target.closest('[data-x]'); if (p) { e.preventDefault(); openMenu(p); } });
+  var lastWheel = 0;
+  document.addEventListener('wheel', function (e) {
+    var el = e.target.closest('.hq-map, .hq-world'); if (!el) return;
+    e.preventDefault(); var now = Date.now(); if (now - lastWheel < 220) return; lastWheel = now;
+    var r = el.getBoundingClientRect(); zoomEl(el, e.deltaY < 0 ? 1 : -1, (e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100);
+  }, { passive: false });
+  var drag = null, dragged = false;
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest('.hq-map, .hq-world'); dragged = false;
+    if (!el || e.target.closest('.hq-zb') || e.pointerType === 'touch') return;
+    drag = { el: el, x: e.clientX, y: e.clientY, c: el === WF ? [WS.cx, WS.cy] : (el._c || []).slice() };
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) dragged = true; if (!dragged) return;
+    var el = drag.el, r = el.getBoundingClientRect();
+    if (el === WF) { WS.cx = drag.c[0] - dx / r.width * 100 / WS.s; WS.cy = drag.c[1] - dy / r.height * 100 / (WS.s * RW); drawWorld(); }
+    else if (el._vb && drag.c.length) { el._c = [drag.c[0] - dx / r.width * el._vb[2], drag.c[1] - dy / r.height * el._vb[3]]; drawMap(el); }
+  });
+  document.addEventListener('pointerup', function () { drag = null; setTimeout(function () { dragged = false; }, 0); });
+
+  var tt;
+  function openMenu(p) {
+    var MENU = document.querySelector('.hq-menu'); if (!MENU) return;
+    var d = p.dataset, xy = d.x + ', ' + d.y, way = '/way ' + d.zn + ' ' + d.x + ' ' + d.y + ' ' + d.t;
+    MENU.innerHTML = '<b>' + esc(d.t) + '</b><small>' + esc(d.zn) + ' ' + xy + '</small>' +
+      '<button type="button" role="menuitem" title="For TomTom or Junhots Travel" data-copy="' + esc(way) + '">Copy /way<code>' + esc(way) + '</code></button>' +
+      '<button type="button" role="menuitem" data-copy="' + esc(xy) + '">Copy coordinates<code>' + esc(xy) + '</code></button>';
+    MENU.hidden = false;
+    var r = p.getBoundingClientRect(), mw = MENU.offsetWidth, mh = MENU.offsetHeight, left = cl(r.left + r.width / 2 - mw / 2, 8, innerWidth - mw - 8), top = r.bottom + 8;
+    if (top + mh > innerHeight - 8) top = r.top - mh - 8;
+    MENU.style.left = left + 'px'; MENU.style.top = top + 'px';
+    var f = MENU.querySelector('button'); if (f && p.matches(':focus')) f.focus();
+  }
+  function closeMenu() { var m = document.querySelector('.hq-menu'); if (m) m.hidden = true; }
+  function copy(t, label) {
+    try { navigator.clipboard.writeText(t).catch(function () {}); } catch (e) {}
+    var T = document.querySelector('.hq-toast'); if (!T) return;
+    T.innerHTML = TICK + label + ' <code>' + esc(t) + '</code>';
+    T.hidden = false; clearTimeout(tt); tt = setTimeout(function () { T.hidden = true; }, 2200);
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-x]')) { e.preventDefault(); openMenu(e.target); } });
+  addEventListener('scroll', closeMenu, { passive: true });
+
+  // ------------------------------------------------------------------ step card <-> world pin
+  var hotN = null;
+  function hot(n, force) {
+    if (n === hotN && !force) return; hotN = n;
+    document.querySelectorAll('.hq .hot').forEach(function (x) { x.classList.remove('hot'); });
+    var hq = document.querySelector('.hq'); if (hq) hq.classList.toggle('hq-hot', !!n);
+    if (n) document.querySelectorAll('.hq [data-n="' + n + '"]').forEach(function (x) { x.classList.add('hot'); });
+  }
+  document.addEventListener('mouseover', function (e) { if (drag) return; var el = e.target.closest && e.target.closest('.hq [data-n]'); hot(el ? el.dataset.n : null); });
+
+  // ------------------------------------------------------------------ your game files (Gear Snapshot): done, in your log, progress
+  function parseLua(src) {
+    var i = 0, n = src.length;
+    function ws() { for (;;) { while (i < n && /\s/.test(src[i])) i++; if (src[i] === '-' && src[i + 1] === '-') { while (i < n && src[i] !== '\n') i++; } else return; } }
+    function str() { var q = src[i++], s = ''; while (i < n && src[i] !== q) { if (src[i] === '\\') { i++; var c = src[i]; s += c === 'n' ? '\n' : c === 't' ? '\t' : c; } else s += src[i]; i++; } i++; return s; }
+    function val() {
+      ws(); var c = src[i];
+      if (c === '{') return tbl();
+      if (c === '"' || c === "'") return str();
+      var m = /^(-?[0-9.]+(?:e[-+]?\d+)?|true|false|nil)/i.exec(src.slice(i, i + 40));
+      if (m) { i += m[0].length; return m[0] === 'true' ? true : m[0] === 'false' ? false : m[0] === 'nil' ? null : +m[0]; }
+      throw new Error('bad lua at ' + i);
+    }
+    function tbl() {
+      i++; var o = {}, k = 1;
+      for (;;) {
+        ws(); if (src[i] === '}') { i++; return o; }
+        if (src[i] === '[') { i++; var key = val(); ws(); i++; ws(); i++; o[key] = val(); }
+        else { var m = /^[A-Za-z_]\w*\s*=(?!=)/.exec(src.slice(i, i + 80)); if (m) { i += m[0].length; o[m[0].replace(/\s*=$/, '')] = val(); } else o[k++] = val(); }
+        ws(); if (src[i] === ',' || src[i] === ';') i++;
+      }
+    }
+    var out = {};
+    for (;;) { ws(); if (i >= n) return out; var m = /^([A-Za-z_]\w*)\s*=/.exec(src.slice(i, i + 200)); if (!m) return out; i += m[0].length; out[m[1]] = val(); }
+  }
+  var list = function (o) { return Object.keys(o || {}).sort(function (a, b) { return a - b; }).map(function (k) { return o[k]; }); };
+  function game() {
+    if (!window.wsFiles || !wsFiles.get) return;
+    wsFiles.get('snap').then(function (rec) {
+      if (!rec || !rec.data) return;
+      var db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB, qs = db && db.quests;
+      if (!qs) return;
+      var fac = db.faction || (db.char && db.char.faction) || '';
+      GAME = { name: db.name || '', cls: db['class'] || '', race: db.race || '', fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null, level: +db.level || 0,
+               done: new Set(list(qs.done).map(Number)), log: {} };
+      list(qs.log).forEach(function (x) { GAME.log[+x.id] = { ready: !!x.ready, obj: list(x.obj) }; });
+      showGame();
+    }).catch(function () {});
+  }
+  function showGame() {
+    if (!GAME || !Q) return;
+    var who = document.getElementById('hqWho'), lg = GAME.log[Q.id], done = GAME.done.has(Q.id);
+    // the fly lines and quest text now know your faction and name
+    var keep = { s: scrollY }; render(); scrollTo(0, keep.s);
+    who = document.getElementById('hqWho');
+    var tip = function (t) { return hv(t, '<span class="hq-cl">From your game files' + (GAME.name ? ' (' + esc(GAME.name) + ')' : '') + '.</span>', 'hq-hn'); };
+    if (done) { who.innerHTML = '<span class="hq-done">' + TICK + '</span>' + tip('You did this quest'); who.hidden = false; }
+    else if (lg) {
+      who.innerHTML = tip(lg.ready ? 'Ready to hand in' : 'In your log'); who.hidden = false;
+      var obs = Q.o, nd = 0;
+      obs.forEach(function (o, i) {
+        var g = lg.obj.filter(function (x) { return x && x.text && x.text.toLowerCase().indexOf(String(o.n).toLowerCase().split(':')[0]) >= 0; })[0] || lg.obj[i];
+        var el = document.querySelector('.hq-pg[data-pg="' + (i + 2) + '"]'); if (!g || !el) return;
+        var have = +g.have || 0, need = +g.need || o.c || 1;
+        if (g.done || have >= need) { nd++; el.innerHTML = '<span class="hq-done">' + TICK + 'Done</span>'; el.closest('.hq-s').classList.add('done'); }
+        else el.innerHTML = '<span class="hq-prog"><span class="hq-bar" style="--p:' + Math.round(100 * have / need) + '%"><i></i></span><b class="hq-cnt2">' + have + '<i>/' + need + '</i></b></span>';
+      });
+      var s1 = document.querySelector('.hq-pg[data-pg="' + STEPS[0].n + '"]'); if (s1) s1.innerHTML = '<span class="hq-done">' + TICK + 'Taken</span>';
+      if (obs.length) { var dt = document.getElementById('hqDoneT'), dd = document.getElementById('hqDoneD'); dt.hidden = dd.hidden = false; dd.textContent = nd + ' of ' + obs.length; }
+    }
+  }
+  addEventListener('ws-files', function () { game(); });
+
+  // ------------------------------------------------------------------ Find: any quest by name
+  function findBox() { return '<label class="hq-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" placeholder="Find any quest" autocomplete="off" aria-label="Find any quest"><span class="hq-res" hidden></span></label>'; }
+  function loadIndex() { return INDEX ? Promise.resolve(INDEX) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) { INDEX = Object.keys(d.q).map(function (k) { var v = d.q[k]; return { id: +k, n: v[0], lv: v[1], w: v[2], f: v[3], s: v[4], l: v[0].toLowerCase() }; }); return INDEX; }); }
+  function search(t, max) {
+    t = t.trim().toLowerCase(); if (!t) return [];
+    var me = myFac(), out = INDEX.filter(function (x) { return x.l.indexOf(t) >= 0 || String(x.id) === t; });
+    out.sort(function (a, b) { return (a.l.indexOf(t) !== 0) - (b.l.indexOf(t) !== 0) || ((me && a.f && a.f !== me) - (me && b.f && b.f !== me)) || a.lv - b.lv || a.n.localeCompare(b.n); });
+    return out.slice(0, max || 12);
+  }
+  function rowHtml(x) { return '<a class="hq-ra" href="/quest/' + x.id + '/' + x.s + '"><b>' + esc(x.n) + '</b><i>' + x.lv + '</i><span>' + esc(x.w) + (x.f ? ' · ' + FAC[x.f] : '') + '</span></a>'; }
+  function wireFind() {
+    document.querySelectorAll('.hq-find input').forEach(function (inp) {
+      var res = inp.parentNode.querySelector('.hq-res'), sel = -1;
+      inp.addEventListener('focus', loadIndex, { once: true });
+      inp.addEventListener('input', function () {
+        loadIndex().then(function () { var l = search(inp.value); sel = -1; res.innerHTML = l.map(rowHtml).join('') || (inp.value.trim() ? '<span class="hq-none">No quest by that name</span>' : ''); res.hidden = !res.innerHTML; });
+      });
+      inp.addEventListener('keydown', function (e) {
+        var as = res.querySelectorAll('a'); if (!as.length) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = cl(sel + (e.key === 'ArrowDown' ? 1 : -1), 0, as.length - 1); as.forEach(function (a, i) { a.classList.toggle('on', i === sel); }); }
+        if (e.key === 'Enter') { e.preventDefault(); (as[sel < 0 ? 0 : sel]).click(); }
+      });
+      inp.addEventListener('blur', function () { setTimeout(function () { res.hidden = true; }, 150); });
+    });
+  }
+  function findPage() {
+    root.innerHTML = '<div class="hq hq-findpage"><header class="hq-head"><span class="hq-crest"><img src="/assets/ui/hl-quest.png" alt=""></span><div><h1>Quests</h1>' +
+      '<div class="hq-meta">Every quest on Forever: where to go, each step on a map, rewards</div></div></header>' + findBox() + '<div class="hq-list" id="hqList"></div></div>';
+    wireFind();
+    var inp = root.querySelector('.hq-find input'); inp.focus();
+    var q = new URLSearchParams(location.search).get('q'); if (q) { inp.value = q; inp.dispatchEvent(new Event('input')); }
+  }
+})();
