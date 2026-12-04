@@ -50,9 +50,12 @@ const HOOK = `
     // a saved case (scripts/route-cases): your game file's quests and where you stood
     setCase: function (c) {
       logQ = new Map(); c.log.forEach(function (x) { logQ.set(x.id, { ready: x.ready, obj: x.obj, title: '' }); });
-      snap = { name: 'T', level: c.level, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
+      snap = { name: 'T', level: c.level, xp: c.xp || 0, xpMax: c.xpMax || 0, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
       ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; applyQuests();
     },
+    // the trip back: how many stops, and the zones they are in (far visits, Jun 4 Dec)
+    trip: function () { render(); if (!pick || !skipStop) return { n: 0, z: [] }; var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }), z = [];
+      L.forEach(function (st) { var w = stW(st); if (w && z.indexOf(zn(w.z)) < 0) z.push(zn(w.z)); }); return { n: L.length, z: z }; },
     // the quests the page says to abandon: [quest, state, no-time-data quest, trip secs, dungeon quest]
     ab: function (extra) { extra.forEach(function (q) { if (!logQ.has(q)) logQ.set(q, { ready: false, obj: [], title: '' }); }); applyQuests(); render();
       if (typeof ABQ === 'undefined') return null;   // (a page from before the abandon rules)
@@ -317,6 +320,9 @@ let PORT;
         if (c.follow) { await p.evaluate(c => window.__lrT.setCase(c), c); const fo = await p.evaluate(n => window.__lrT.follow(n), c.follow);
           if (!fo || !fo.parts) bad.push([id, c.level, 'case ' + f, 'saved case: no going-back stop in another part reached', c.follow, fo && fo.n]);
           else { nFol += fo.n; nFolP += fo.parts; fo.bad.forEach(x => bad.push([id, c.level, 'case ' + f].concat(x))); } }
+        if (c.far) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (far visits, Jun 4 Dec)
+          if (tr.n > c.far.maxStops) bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', tr.n + ' stops', 'want ' + c.far.maxStops + ' or fewer']);
+          c.far.out.filter(z => tr.z.includes(z)).forEach(z => bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', z, tr.z.join(', ')])); }
         await p.evaluate(c => window.__lrT.setCase(c), c); abChk(await p.evaluate(() => window.__lrT.ab([])), c.level, 'case ' + f);
       }
       // one block per NPC at a stop (Jun 29 Nov: Hadoken Swiftstrider twice at Camp Mojache)

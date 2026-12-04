@@ -2870,6 +2870,73 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     }
     return t > 0 ? xp / t : 0;
   }
+  // a far visit on the trip back that doesn't pay for its flight (Jun 4 Dec, level 57: "im actually losing more time
+  // traveling"; the trip went Feralas 1 stop, Arathi Highlands 1 stop, Blasted Lands 4 stops, then back to Azshara):
+  // the trip's stops in a row in one zone are a visit; its quests' XP at your level (a quest's XP shared by the visits
+  // its lines are in) against its time plus the travel it adds (from the visit before to the one after, less going
+  // straight there). Slower than the route ahead (PACE): left out, with the quests only it picks up or hands in. Kept
+  // whatever it pays: gear upgrades, dungeon and class quests, ready hand-ins near your level, stops where you are,
+  // stops you ticked on the trip.
+  // The answer for each visit is kept like your other answers (plan memory), so it holds at the next file load.
+  var FARCUT = [];
+  function legSecs(a, b, L) {
+    if (!a || !b) return 0;
+    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); }); tpKn(kn);
+    if (!known) rows.slice(0, here).forEach(function (r) { if (r.k === 'fp') kn.add(r.nd); else if (r.s && r.s.t === 'fp' && r.s.nd) kn.add(r.s.nd); });
+    var o = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls }, pt = function (s) { return { map: s.w[0], x: s.w[1], y: s.w[2] }; };
+    try { return T.route(pt(a), pt(b), o).secs; } catch (e) { return 0; }
+  }
+  function farCut(sts, L, PACE, frozen, nearYou) {
+    FARCUT = [];
+    if (!sts.length || !(PACE > 0) || L >= 60) return sts;
+    var keepS = function (s) { return s.dq || s.dun || s.in || s.ad === 'Class quest' || s.q && (UPQ[s.q] || upMine && upMine.byId[s.q]); };
+    // (... and a hand-in ready in your log within 5 levels of you: near full XP for the walk to the NPC; Jun 30 Nov,
+    // Desolace hand-ins ready at 52)
+    var keepR = function (s) { var l = s.t === 'turnin' && s.q && logQ.get(s.q); return !!(l && l.ready && M.quests[s.q] && L - (M.quests[s.q][1] || 0) <= 5); };
+    var open = function (r) { return r.k === 'step' && !isDone(r); };
+    var vis = [], zk = function (st) { var w = stW(st); return w ? w.w[0] + ':' + zn(w.z) : '?'; };
+    sts.forEach(function (st) { var k = zk(st), v = vis[vis.length - 1]; if (v && v.k === k) v.sts.push(st); else vis.push({ k: k, sts: [st] }); });
+    if (vis.length < 2) return sts;
+    var nV = {}; vis.forEach(function (v) { var seen = {}; v.sts.forEach(function (st) { st.rows.forEach(function (r) { if (open(r)) stepsOf(r).forEach(function (s) { if (s.q && !seen[s.q]) { seen[s.q] = 1; nV[s.q] = (nV[s.q] || 0) + 1; } }); }); }); });
+    var txp = {}; sts.forEach(function (st) { st.rows.forEach(function (r) { if (open(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q && !doneQ.has(s.q)) txp[s.q] = xpAt(s, L); }); }); });
+    // the XP you still need for 60, and what the route ahead (from where the trip ends) gives: a visit goes only while
+    // the rest still gets you there (cutting what the route can't do without would leave you grinding)
+    var need = Math.max(0, lvXP(Math.floor(L)) - (snap && snap.xp || 0)); for (var l = Math.floor(L) + 1; l < 60; l++) need += lvXP(l);
+    var ahead = 0; for (var k0 = here; k0 < rows.length; k0++) { var r0 = rows[k0]; if (open(r0)) stepsOf(r0).forEach(function (s) { if (s.t === 'turnin' && s.q && !doneQ.has(s.q) && !hidden(s)) ahead += xpAt(s, L); }); }
+    var pmc = pmOn() ? pmGet().c : {}, cut = {};
+    vis.forEach(function (v, k) {
+      v.keep = v.sts.some(function (st) { return frozen.indexOf(st) >= 0 || nearYou(st) || st.rows.some(function (r) { return open(r) && (stepsOf(r).some(function (s) { return keepS(s) || keepR(s); }) || rkeys(r).some(function (x) { return T2H[x] === 2 || ticks[x] === 2; })); }); });
+      var xp = 0, secs = 0, seen = {};
+      v.sts.forEach(function (st) { st.rows.forEach(function (r) { if (!open(r)) return; secs += rowSecs(r); stepsOf(r).forEach(function (s) { if (s.q && !seen[s.q]) { seen[s.q] = 1; xp += (txp[s.q] || 0) / (nV[s.q] || 1); } }); }); });
+      var pv = vis[k - 1] ? vis[k - 1].sts[vis[k - 1].sts.length - 1] : hereStop, nx = vis[k + 1] ? vis[k + 1].sts[0] : hereStop;
+      var a = stW(pv, true), b0 = stW(v.sts[0]), b1 = stW(v.sts[v.sts.length - 1], true), c = stW(nx);
+      v.xp = xp; v.cost = Math.max(60, secs + Math.max(0, legSecs(a, b0, L) + legSecs(b1, c, L) - legSecs(a, c, L))); v.rate = xp / v.cost;
+      v.key = 'f' + v.sts[0].ch.idx + ':' + v.k + ':' + v.sts[0].gi; v.dec = pmc[v.key];
+    });
+    // visits that share a quest go or stay together (a pickup, objective or hand-in left on the trip without the rest
+    // would send you to a hand-in before its objectives): one group per set of visits tied by their quests
+    var qv = {}, gp = vis.map(function (v, k) { return k; }), gf = function (k) { while (gp[k] !== k) k = gp[k] = gp[gp[k]]; return k; };
+    vis.forEach(function (v, k) { v.q = {}; v.sts.forEach(function (st) { st.rows.forEach(function (r) { if (open(r)) stepsOf(r).forEach(function (s) { if (s.q && !doneQ.has(s.q) && !(s.t === 'do' && inLogDone(s))) { v.q[s.q] = 1; if (qv[s.q] != null) gp[gf(k)] = gf(qv[s.q]); else qv[s.q] = k; } }); }); }); });
+    var grp = {}; vis.forEach(function (v, k) { var g = gf(k), G = grp[g] = grp[g] || { vs: [], xp: 0, t: 0, keep: false }; G.vs.push(v); G.xp += v.xp; G.t += v.cost; if (v.keep) G.keep = true; });
+    var have = ahead; vis.forEach(function (v) { have += v.xp; });
+    var GL = Object.keys(grp).map(function (g) { var G = grp[g]; G.rate = G.xp / Math.max(60, G.t);
+      var ds = G.vs.map(function (v) { return v.dec; }); G.dec = ds.every(function (d) { return d === 0; }) ? 0 : ds.every(function (d) { return d === 1; }) ? 1 : null; return G; });
+    GL.forEach(function (G) { if (G.keep) G.dec = 1; else if (G.dec === 0) have -= G.xp; });
+    GL.filter(function (G) { return G.dec == null; }).sort(function (x, y) { return x.rate - y.rate; }).forEach(function (G) {
+      G.dec = G.rate < PACE && have - G.xp >= need * 1.15 ? 0 : 1; if (!G.dec) have -= G.xp; });   // (15% spare: the route ahead is counted at your level now)
+    GL.forEach(function (G) { G.vs.forEach(function (v) { v.dec = G.dec; if (pmOn() && !G.keep) PMN.c[v.key] = G.dec; }); });
+    var out = [];
+    vis.forEach(function (v) {
+      if (v.keep || v.dec) return out.push(v);
+      FARCUT.push(v.k.split(':')[1]);
+      Object.keys(v.q).forEach(function (q) { cut[q] = 1; });
+    });
+    if (!FARCUT.length) return sts;
+    var kz = out.map(function (v) { return v.k.split(':')[1]; }); FARCUT.n = FARCUT.length; FARCUT = FARCUT.filter(function (z) { return kz.indexOf(z) < 0; });   // (the box names only zones the trip no longer goes to)
+    // (what is left only for quests the cut visits pick up or hand in goes too)
+    return [].concat.apply([], out.map(function (v) { return v.sts; })).filter(function (st) {
+      return frozen.indexOf(st) >= 0 || st.rows.some(function (r) { return open(r) && stepsOf(r).some(function (s) { return s.q && (!cut[s.q] || keepS(s)); }); }); });
+  }
   // there and back between where you left off and a stop
   function tripSecs(st, L) {
     var hs = pick && skipStop ? skipStop : hereStop, w0 = function (x) { return x && x.rows.map(function (r) { return r.s; }).find(function (s) { return s && s.w; }); };
@@ -3183,8 +3250,16 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var bk = -1, bd = Infinity, bs = null;
         // a part keeps its own order, but a stop you can't do yet (a pickup you skipped, Jun 3 Dec: the Dark Portal's Fel
         // Essence waited behind Drazial's hand-ins of skipped quests, so it went after Orgrimmar and Felwood) holds nothing up
-        cand.forEach(function (st, k) { if (!nearP(st) || cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && nearP(x) && can(x); })) return;
+        // (the zone you are in first: Jun 4 Dec, the trip left Desolace for Mulgore and came back for three hand-ins)
+        var inZ = cand.some(function (x) { return zn(stW(x).z) === pz && stW(x).w[0] === pc && can(x); });
+        cand.forEach(function (st, k) { if (!nearP(st) || inZ && zn(stW(st).z) !== pz || cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && nearP(x) && can(x); })) return;
           var c2 = can(st); if (!c2) return; var w0 = stW(st).w, d = Math.hypot(w0[1] - pos[0], w0[2] - pos[1]); if (d < bd) { bd = d; bk = k; bs = c2; } });
+        // nothing near: the nearest stop anywhere you can do (Jun 4 Dec, level 57: "im actually losing more time traveling";
+        // the trip went part by part, Feralas, Arathi Highlands, Blasted Lands, then back to Azshara). Kept only when
+        // the whole order is faster than the route's own (below)
+        if (bk < 0) cand.forEach(function (st, k) { var c2 = can(st); if (!c2) return; var w0 = stW(st).w, d = (w0[0] === pc ? 0 : 1e5) + Math.hypot(w0[1] - pos[0], w0[2] - pos[1]);
+          if (cand.some(function (x) { return x.ch === st.ch && x.gi < st.gi && zn(stW(x).z) === zn(stW(st).z) && can(x); })) return;   // (in a zone, a part keeps its own order)
+          if (d < bd) { bd = d; bk = k; bs = c2; } });
         if (bk < 0) break;
         var st1 = cand.splice(bk, 1)[0], w1 = stW(st1, true).w; first.push(st1); have = bs[0]; tin = bs[1]; oLeft = bs[2]; pos = [w1[1], w1[2]]; pc = w1[0]; pz = zn(stW(st1, true).z);
       }
@@ -3207,6 +3282,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       else NEARF = null;
       best.sts = onTheWay(best.sts);
     }
+    best.sts = farCut(best.sts, L, PACE, frozen, nearYou);   // (in the order you'll go: the travel each visit adds)
     if (!best.sts.length) return;
     best.st = best.sts[0];
     pick = best; skipStop = hereStop; hereStop = best.st; here = best.st.rows[0].n;
@@ -3986,6 +4062,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (!nf.length || gs.indexOf(nf[0]) < 0 || nf.length >= gs.length) return '';
         var nx = gs.filter(function (x) { return nf.indexOf(x) < 0 && x !== skipStop; })[0];
         return '<br><span class="muted">Nearest to you first: ' + nf.slice(0, 2).map(function (x) { return esc(x.title); }).join(', ') + (nf.length > 2 ? ' and ' + (nf.length - 2) + ' more' : '') + (nx ? ', then ' + esc(nx.title) : '') + '.</span>';
+      })() + (function () {   // far visits left out (farCut): where, in one line
+        if (!FARCUT.length) return ''; var zs = []; FARCUT.forEach(function (z) { if (zs.indexOf(z) < 0) zs.push(z); });
+        return '<br><span class="muted">Left out, not worth the flight at your level: ' + esc(zs.slice(0, 4).join(', ')) + (zs.length > 4 ? ' and ' + (zs.length - 4) + ' more' : '') + '.</span>';
       })() + '</div>');
     }
     // not worth it while going back: the undone stops of this part before where you left off

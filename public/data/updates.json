@@ -2,8 +2,8 @@
   {
     "date": "2026-12-04",
     "kind": "new",
-    "title": "Level route: every class quest, reputation, fishing steps",
-    "text": "Your class quests are on the route now: 330 added across all routes. The few left out say why. With the Junhots Guide file loaded, quests a faction won't give you yet (Timbermaw Hold while Hostile) are left out, under a new 'left out: reputation' tile. Fishing and battleground mark quests now have their own Do step (fish or buy at the AH; battlegrounds marked can skip).",
+    "title": "Level route: shorter trips back, reputation",
+    "text": "Far ahead of the route? The trip back now leaves out far visits that give little XP at your level (a flight to Moonglade for one quest), as long as the rest still gets you to 60; the box names the zones left out. With the Junhots Guide file loaded, quests a faction won't give you yet (Timbermaw Hold while Hostile) are left out too, under a new 'left out: reputation' tile.",
     "link": "/level-route/",
     "linkText": "Open the Level route"
   },
