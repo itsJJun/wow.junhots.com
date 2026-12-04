@@ -1281,6 +1281,10 @@
   "z": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
+  },
+  "op": {
+   "status": "page",
+   "why": "\"can skip\" tag on a line you may leave out (battleground mark quests, scripts/route-nodo.cjs); not exported to the addon yet"
   }
  }
 }

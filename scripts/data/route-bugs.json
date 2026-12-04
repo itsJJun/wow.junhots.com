@@ -33,7 +33,7 @@
     {"id": "sanath-teleport", "date": "2026-12-02", "what": "No step for Sanath Lim-yo's teleport up to Archmage Xylem", "checks": [{"assert": "teleport-before-npc"}]},
     {"id": "revantusk-old-done", "date": "2026-12-02", "what": "An old Done click survived a newer game file: hand in Another Message to the Wildhammer at 6/10", "checks": [], "todo": "sync check: Done on an objective, then a newer file with it unfinished, the hand-in must not show ready"},
     {"id": "fel-essence-zone", "date": "2026-12-03", "what": "Flawless Fel Essence in Blasted Lands came after Orgrimmar and Felwood", "checks": [], "todo": "page check of the zone-ahead move (the guide has zone_ahead_test)"},
-    {"id": "fishery-no-do", "date": "2026-12-04", "what": "Winter Frontier Fishery: Accept then Turn in with no Do step (fished item)", "checks": [], "todo": "every hand-in of a quest you must gather for has a Do line (fish, gather or buy at the AH)"},
+    {"id": "fishery-no-do", "date": "2026-12-04", "what": "Winter Frontier Fishery: Accept then Turn in with no Do step (fished item)", "checks": [{"assert": "gather-has-do"}]},
     {"id": "update-not-live", "date": "2026-12-04", "what": "A merged route fix not on the live site", "checks": [{"assert": "live-matches-main"}]}
   ]
 }

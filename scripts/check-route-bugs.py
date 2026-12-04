@@ -78,7 +78,26 @@ def a_teleport_before_npc():
     return bad
 
 
-ASSERT = {'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
+def a_gather_has_do():
+    """Winter Frontier Fishery (4 Dec): a quest you must fetch something for (fish, battleground marks: the list in
+    scripts/route-nodo.cjs) has a Do line between its pickup and its hand-in."""
+    src = open(os.path.join(ROOT, 'scripts/route-nodo.cjs')).read()
+    import re
+    ids = {int(x) for x in re.findall(r'(\d{3,6}):', src[src.index('const NEED'):src.index('let n = 0')])}
+    bad = []
+    for rid, r in routes(False):
+        did = set()
+        for i, s in enumerate(r['steps']):
+            q = s.get('q')
+            if not q: continue
+            if s.get('t') == 'accept': did.discard(q)
+            elif s.get('t') == 'do': did.add(q)
+            elif s.get('t') == 'turnin' and q in ids and q not in did:
+                bad.append('%s line %d: hand-in of %s with no Do line before it' % (rid, i + 1, q))
+    return bad
+
+
+ASSERT = {'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
           'live-matches-main': a_live_matches_main}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
