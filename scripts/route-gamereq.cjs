@@ -20,6 +20,11 @@ function why(R, q) {
   if (r[0].length && !r[0].includes(race)) return 'not for ' + race;
   return '';
 }
+// the quests the game gives only to some classes, this route's class among them (and its race, if the game names races)
+function classQuests(R) {
+  const race = RACE[R.race] || R.race;
+  return Object.keys(REQ).filter(q => { const r = REQ[q]; return r[1].length && r[1].includes(R.cls) && (!r[0].length || r[0].includes(race)); }).map(Number);
+}
 function find(R) {
   const out = [], seen = new Set();
   R.steps.forEach((s, i) => { if (s.q && s.t === 'accept' && !seen.has(s.q)) { seen.add(s.q); const w = why(R, s.q); if (w) out.push({ i, q: s.q, why: w }); } });
@@ -41,7 +46,7 @@ function fix(R, M) {
   R.steps.forEach(s => { if (s.bg != null) { const j = R.steps.indexOf(old[s.bg]); if (j < 0) delete s.bg; else s.bg = j; } });
   return [...off];
 }
-module.exports = { find, fix, why };
+module.exports = { classQuests, find, fix, why };
 if (require.main === module) {
   const dry = process.argv.includes('--dry'), M = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'level-route', 'data', 'route-meta.json'))).quests;
   let n = 0;

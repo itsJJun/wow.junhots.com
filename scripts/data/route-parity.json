@@ -143,8 +143,8 @@
    "why": "\"Leave out\""
   },
   "page:addLogSteps": {
-   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). a route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it; again_test). Not yet: LOGAT memory (the addon works it out again from where you are; the nearest stop ahead stays the nearest)",
-   "fp": "4e9e9a70d868",
+   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test). Not yet: LOGAT memory (the addon works it out again from where you are; the nearest stop ahead stays the nearest)",
+   "fp": "4e6c39b1e53b",
    "status": "live",
    "test": "live_log_test"
   },
@@ -172,7 +172,7 @@
   },
   "page:applyHide": {
    "addon": "Core.lua LeftOut (dungeons off: CharDB.dunOff via Settings > Dungeons; abandoned) + Levels (levels less left-out dungeon XP and drop-quest XP times the miss chance)",
-   "fp": "4ac26c767e62",
+   "fp": "59a6941bd989",
    "status": "live",
    "test": "dun_off_test"
   },
@@ -339,6 +339,12 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:eitherDone": {
+   "addon": "Core.lua ns.EitherDone (0.3.42) / Live.lua ForMe",
+   "fp": "08c111497516",
+   "status": "live",
+   "test": "train_test"
+  },
   "page:el": {
    "status": "page",
    "why": "the page map"
@@ -382,8 +388,8 @@
    "test": "list_test"
   },
   "page:findHere0": {
-   "addon": "Core.lua OwnHere",
-   "fp": "0a7339ecbbe6",
+   "addon": "Core.lua OwnHere. Not yet: page 4 Dec PM, a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG)",
+   "fp": "ef4d05be3746",
    "status": "live",
    "test": "list_test"
   },
@@ -414,6 +420,10 @@
    "status": "live",
    "test": "live_log_test"
   },
+  "page:gSkip": {
+   "status": "page",
+   "why": "the page reading the addon's own save (site.skip): the addon has its skips itself"
+  },
   "page:goLeg": {
    "status": "page",
    "why": "drawing the page"
@@ -421,6 +431,11 @@
   "page:goLegHtml": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:goNum": {
+   "addon": "ns.GoNum (0.3.50): badges, header 'Go N of', tooltips, pins, 'Back to go N'; the next-stop row shows the go badge and title",
+   "fp": "225579644f66",
+   "status": "live"
   },
   "page:goSeq": {
    "status": "page",
@@ -690,6 +705,14 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:orderSecs": {
+   "status": "paste",
+   "why": "the trip order the page picks (nearby-first only when no slower than route order) goes to the addon in the pasted plan"
+  },
+  "page:pSkip": {
+   "status": "page",
+   "why": "the page's own Skip list (the addon has c.skip)"
+  },
   "page:paceAhead": {
    "status": "paste",
    "why": "reaches the addon in the pasted plan"
@@ -790,7 +813,7 @@
   },
   "page:readyHere": {
    "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in",
-   "fp": "5df4543409f4",
+   "fp": "93893d207774",
    "status": "live",
    "test": "off_route_test, pull_far_test, ready_here_test"
   },
@@ -802,9 +825,13 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:rfTick": {
+   "status": "page",
+   "why": "ticks on the page; the addon reads pickups from the game"
+  },
   "page:rhLines": {
-   "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"",
-   "fp": "dc1d2850fd8e",
+   "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"; follow-up pickups at the same NPC: ported 0.3.40 (ns.FollowUps)",
+   "fp": "ba8900a369ee",
    "status": "live",
    "test": "off_route_test"
   },
@@ -871,6 +898,11 @@
    "fp": "b9133884f76c",
    "status": "live",
    "test": "notes_test"
+  },
+  "page:skipThis": {
+   "addon": "Core.lua ns.SkipStop (/jg skip): the page's Skip on a stop works like it (pickups you don't have left out, the rest done)",
+   "fp": "b7b87bf7fcac",
+   "status": "live"
   },
   "page:specLabel": {
    "status": "page",

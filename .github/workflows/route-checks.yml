@@ -10,6 +10,9 @@
 #   play    = the same with PLAY=1                   play without ticking (new game files each time)
 #   lost    = scripts/check-route-lost.cjs (plan job) no quest leaves a route without a reason in its 'left' map; dungeon
 #             quests and their pre-quests never leave; a dungeon most same-faction routes run is on every route
+#   rules   = scripts/route-audit.cjs (plan job)    every line against the game's rules: no new problem
+#   sync    = scripts/check-level-route-sync.cjs     what the guide addon saves reaches the page: skipped pickups and
+#             lines, done lines, quests done off the route (Jun 3 Dec: "i skiped these on addon but ... websiste knew it")
 # A job with problems runs the same check on the live site (main) and fails only when this change has more problems
 # in all (Jun 27 Nov: problems the live site already has are listed, and fixed in a later PR). play runs 3 random
 # rounds on both.
@@ -21,6 +24,11 @@ on:
       - 'scripts/check-level-route*.cjs'
       - 'scripts/route-checks-*.cjs'
       - 'scripts/check-route-lost.cjs'
+      - 'public/assets/guide.js'
+      - 'scripts/route-audit.cjs'
+      - 'scripts/route-gamereq.cjs'
+      - 'scripts/data/quest-holiday.json'
+      - 'scripts/data/quest-reqs.json'
       - '.github/workflows/route-checks.yml'
   workflow_dispatch:
     inputs:
@@ -53,6 +61,26 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: node scripts/check-route-lost.cjs "${BASE:-origin/main}"
+      # every route line against the game's rules (faction, class, level, pre-quests, order, log room, trips back to an
+      # NPC you already visited): no problem the live routes don't have (Jun 3 Dec: "how do you make sure...")
+      - name: Game rules
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: BASE="${BASE:-origin/main}" node scripts/route-audit.cjs
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    name: Guide save reaches the page
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright + Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - run: node scripts/check-level-route-sync.cjs
   check:
     needs: plan
     if: needs.plan.outputs.any == '1'
@@ -119,11 +147,11 @@ jobs:
           path: /tmp/pass
           key: route-pass-${{ matrix.check }}-${{ matrix.key }}
   passed:
-    needs: [plan, check]
+    needs: [plan, check, sync]
     if: always()
     runs-on: ubuntu-latest
     name: Route checks passed
     steps:
       - run: |
-          echo "plan: ${{ needs.plan.result }}, checks: ${{ needs.check.result }}"
-          [ "${{ needs.plan.result }}" = success ] && { [ "${{ needs.check.result }}" = success ] || [ "${{ needs.check.result }}" = skipped ]; }
+          echo "plan: ${{ needs.plan.result }}, checks: ${{ needs.check.result }}, sync: ${{ needs.sync.result }}"
+          [ "${{ needs.plan.result }}" = success ] && [ "${{ needs.sync.result }}" = success ] && { [ "${{ needs.check.result }}" = success ] || [ "${{ needs.check.result }}" = skipped ]; }
