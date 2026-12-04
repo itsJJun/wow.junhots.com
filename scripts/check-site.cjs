@@ -66,8 +66,9 @@ async function openMenu(pg) {
   return pg.evaluate(() => { const p = document.querySelector('#wsPop'); return !!p && !p.hidden; });
 }
 async function choose(pg, locator, files) {
-  const w = pg.waitForEvent('filechooser', { timeout: 4000 });
-  await locator.click();
+  // 10 s: a busy machine can take over 4 s to open the picker; a failed click must not leave the wait unhandled
+  const w = pg.waitForEvent('filechooser', { timeout: 10000 });
+  try { await locator.click(); } catch (e) { w.catch(() => {}); throw e; }
   const ch = await w; await ch.setFiles(files);
 }
 async function until(pg, fn, ms = 6000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await pg.waitForTimeout(150); } return false; }
@@ -135,7 +136,7 @@ function pages() {
     const p = 'level-route/', pg = await newPage();
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
     writeSaves(5); await openMenu(pg);
-    const w = pg.waitForEvent('filechooser', { timeout: 4000 });
+    const w = pg.waitForEvent('filechooser', { timeout: 10000 });
     await pg.locator('#wsPop label:has([data-ws-dir])').click();
     const ch = await w;
     // the menu closes and opens again (redrawn) before the visitor picks the folder
