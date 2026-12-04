@@ -469,3 +469,5 @@ html.ws-site .cmp .b span { background: color-mix(in srgb, var(--hl-bronze) 85%,
 html.ws-site :is(.bn, .rot-step .n) { background: var(--raised) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line2) !important; }
 html.ws-site :is(.bn.r, .bn.x) { color: var(--muted) !important; }
 html.ws-site .boss.hot .bn:not(.x) { background: color-mix(in srgb, var(--hl-bronze) 22%, var(--raised)) !important; box-shadow: inset 0 0 0 1px var(--hl-bronze) !important; }
+/* quest pages: the dungeon name and the quest's own place in its chain are quiet text, not boxed pills */
+html.ws-site :is(.hq-dtag, .hq-cq) { border: 0 !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; background: none !important; }
