@@ -60,7 +60,30 @@ def main():
             if bad <= 5: print('FAIL', rid, 'page', (len(st), ck), 'guide', (int(got[0]), int(got[1])))
     print('plan check: %d routes, %d different' % (n, bad))
     if n == 0: print('FAIL no route checked'); return 1
-    return 1 if bad else 0
+    # the hearths the page's travel plan skips are the ones this download hides (scripts/guide_hearth_skip.cjs): a
+    # change to the page's planner or travel data needs a guide rebuild
+    sys.path.insert(0, os.path.join(REPO, 'scripts'))
+    import subprocess, tempfile, guide_addon
+    Q = json.load(open(os.path.join(REPO, 'public/level-route/data/route-meta.json')))['quests']
+    HS, hb = {}, 0
+    for f in sorted(glob.glob(ROUTES + '*.json')):
+        r = json.load(open(f))
+        if L.eval('function(ns, id) return ns.ROUTES[id] ~= nil end')(ns, r['id']) is False: continue
+        guide_addon.loot_here(r['steps'], Q)
+        HS[r['id']] = dict(steps=r['steps'], race=r['race'], cls=r['cls'], fac=r['fac'])
+    with tempfile.TemporaryDirectory() as td:
+        fi, fo = os.path.join(td, 'in.json'), os.path.join(td, 'out.json')
+        json.dump(HS, open(fi, 'w'))
+        subprocess.run(['node', os.path.join(REPO, 'scripts', 'guide_hearth_skip.cjs'), fi, fo], check=True)
+        page = json.load(open(fo))
+    for rid, sk in sorted(page.items()):
+        want = ','.join(str(i + 1) for i in sk)
+        got = L.eval('function(ns, id) return ns.ROUTES[id].hs or "" end')(ns, rid)
+        if got != want:
+            hb += 1
+            if hb <= 5: print('FAIL', rid, 'hearths the page skips', want or '-', 'guide hides', got or '-', '(rebuild: scripts/guide_addon.py)')
+    print('hearth check: %d routes, %d different' % (len(page), hb))
+    return 1 if bad or hb else 0
 
 if __name__ == '__main__':
     sys.exit(main())
