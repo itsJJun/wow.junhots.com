@@ -5,9 +5,10 @@
 //   BASE=https://wow.junhots.com/ node scripts/check-site.cjs   checks a running site instead
 // Checks (each one is a bug Jun hit):
 //   errors   every page opens with no script errors and no missing file (pictures in its styles too)
-//   reload   "Load game files" works again and again without refreshing the page (3 Dec, 4 Dec):
-//            the menu's Pick WTF folder 3 times with newer files each time, the menu's single-file Load twice with the
-//            same file, each page's own Load buttons twice with the same file, a linked WoW folder's Refresh 3 times,
+//   reload   "Load game files" works again and again without refreshing the page (3 Dec, 4 Dec x2):
+//            on EVERY page with the menu: close it, reopen it with the button, Pick WTF folder (3 times, newer files each
+//            time) and single-file Load (twice, same file); each page loads site.js once; each page's own Load
+//            buttons twice with the same file, a linked WoW folder's Refresh 3 times,
 //            and a pick that lands after the menu was redrawn while the file picker was open
 //   quests   the Quests page (4 Dec): every quest listed, name search, filters kept in the address and after a reload,
 //            sorting, and a game file ticks done quests and sets the class
@@ -61,12 +62,16 @@ fs.writeFileSync(SINGLE, snapText(1795000000));
 const meta = pg => pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('ws.files') || '{}'); } catch (e) { return {}; } });
 const toastText = pg => pg.evaluate(() => { const t = document.querySelector('#wsToast'); return t && !t.hidden ? t.textContent : ''; });
 const clearToast = pg => pg.evaluate(() => { const t = document.querySelector('#wsToast'); if (t) { t.textContent = ''; t.hidden = true; } });
+const menuOpen = pg => pg.evaluate(() => { const p = document.querySelector('#wsPop'); return !!p && !p.hidden; });
+// Like a visitor: close the menu if it is open (Esc), then open it with the "Load game files" button. Never reuse an open
+// menu: the 4 Dec bug only showed on the SECOND open (two copies of site.js, one opened the menu and the other shut it).
 async function openMenu(pg) {
-  if (await pg.evaluate(() => { const p = document.querySelector('#wsPop'); return p && !p.hidden; })) return true;
+  if (await menuOpen(pg)) { await pg.keyboard.press('Escape'); await pg.waitForTimeout(150); }
+  if (await menuOpen(pg)) { await pg.mouse.click(5, 895); await pg.waitForTimeout(150); }
   const b = pg.locator('[data-ws-files]:visible').first();
   if (!await b.count()) return false;
   await b.click(); await pg.waitForTimeout(250);
-  return pg.evaluate(() => { const p = document.querySelector('#wsPop'); return !!p && !p.hidden; });
+  return menuOpen(pg);
 }
 async function choose(pg, locator, files) {
   // 10 s: a busy machine can take over 4 s to open the picker; a failed click must not leave the wait unhandled
@@ -112,6 +117,9 @@ function pages() {
     const urls = await pg.evaluate(() => { const out = new Set(); for (const sh of document.styleSheets) { let rules; try { rules = sh.cssRules; } catch (e) { continue; }
       for (const r of rules) { const t = r.cssText || ''; for (const m of t.matchAll(/url\(["']?(\/[^"')]+)["']?\)/g)) out.add(m[1]); } } return [...out]; });
     for (const u of urls) { const st = await pg.evaluate(async u => { try { return (await fetch(u, { method: 'HEAD' })).status; } catch (e) { return 0; } }, u); if (st === 404) pg.missing.push(u + ' (style)'); }
+    // each shared script once (4 Dec: Level route listed site.js twice, so "Load game files" worked once per refresh)
+    const twice = await pg.evaluate(() => ['site.js', 'npc.js', 'search.js'].filter(f => document.querySelectorAll(`script[src$="/assets/${f}"]`).length > 1));
+    if (twice.length) pg.errs.push('loads ' + twice.join(', ') + ' more than once');
     pg.errs.length ? fail('errors', '/' + p, pg.errs.join(' | ')) : pg.missing.length ? fail('errors', '/' + p, 'missing files: ' + [...new Set(pg.missing)].slice(0, 5).join(', ')) : ok('errors', '/' + p);
     await pg.context().close();
   }
@@ -133,20 +141,21 @@ function pages() {
   }
 
   // ---- reload: menu Pick WTF folder, 3 rounds with newer files ----
-  console.log('reload: Pick WTF folder 3 times in a row, no page refresh');
-  for (const p of ['level-route/', 'gear-upgrades/', 'profession-leveling/', '']) {
+  console.log('reload: on every page with the menu, close and reopen it and Pick WTF folder 3 times, no page refresh');
+  for (const p of list) {
     const pg = await newPage();
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    if (!await pg.locator('[data-ws-files]:visible').count()) { await pg.context().close(); continue; }   // (pages without the button)
     let last = null, good = 0;
     for (let i = 1; i <= 3; i++) {
       writeSaves(i); await clearToast(pg);
-      if (!await openMenu(pg)) { fail('reload', '/' + p, 'no Load game files menu'); break; }
+      if (!await openMenu(pg)) { fail('reload', '/' + p, i === 1 ? 'the Load game files menu did not open' : `round ${i}: the menu did not open again after it was closed`); break; }
       try { await choose(pg, pg.locator('#wsPop label:has([data-ws-dir])'), WTF); } catch (e) { fail('reload', '/' + p, `round ${i}: the folder picker did not open`); break; }
       const loaded = await until(pg, async () => /Loaded/.test(await toastText(pg)) && (await meta(pg)).snap && (await meta(pg)).snap.mod !== last);
       if (!loaded) { fail('reload', '/' + p, `round ${i}: nothing loaded (toast: "${await toastText(pg)}")`); break; }
       last = (await meta(pg)).snap.mod; good++;
     }
-    if (good === 3) ok('reload', '/' + p, 'Pick WTF folder x3');
+    if (good === 3) ok('reload', '/' + p, 'menu closed and reopened, Pick WTF folder x3');
     await pg.context().close();
   }
 
@@ -165,13 +174,15 @@ function pages() {
     await pg.context().close();
   }
 
-  // ---- reload: the menu's single-file Load, same file twice ----
-  {
-    const p = 'gear-upgrades/', pg = await newPage();
+  // ---- reload: the menu's single-file Load, same file twice, menu closed in between, every page ----
+  for (const p of list) {
+    const pg = await newPage();
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    if (!await pg.locator('[data-ws-files]:visible').count()) { await pg.context().close(); continue; }
     let good = 0;
     for (let i = 1; i <= 2; i++) {
-      await clearToast(pg); await openMenu(pg);
+      await clearToast(pg);
+      if (!await openMenu(pg)) { fail('reload', '/' + p, `single file round ${i}: the menu did not open`); break; }
       await pg.evaluate(() => { const d = document.querySelector('#wsPop details.ws-single'); if (d) d.open = true; });
       try { await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE); } catch (e) { fail('reload', '/' + p, `single file round ${i}: no picker`); break; }
       if (await until(pg, async () => /Your character/.test(await toastText(pg)))) good++; else { fail('reload', '/' + p, `single file round ${i}: nothing loaded`); break; }

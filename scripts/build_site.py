@@ -333,6 +333,25 @@ def addon_info(name):
     json.dump({'addon': ver}, open(os.path.join(PUB, 'downloads', name + '.json'), 'w'))
 
 
+# What build_tool puts in <head>. A tool source that was copied from a built page already has it, and adding it a second
+# time loaded site.js twice: two "Load game files" handlers, so the menu opened once and then never again until a
+# refresh (Level route, 2-4 Dec). Take an earlier build's lines out first, so the build gives each line once.
+BUILT_HEAD = re.compile(r'^(?:<style>@view-transition \{ navigation: auto; \}</style>|<script>window\.wsHash0 = location\.hash;</script>'
+                        r"|<script>try \{ if \(localStorage\.getItem\('ws\.side'\).*</script>"
+                        r'|<meta name="ws-prices" content="\d+">|<link rel="canonical" href="[^"]*">|<meta name="description" content="[^"]*">'
+                        r'|<meta property="og:[a-z:_]+" content="[^"]*">(?:<meta property="og:image:height" content="\d+">)?'
+                        r'|<meta name="twitter:card" content="[^"]*">|<meta name="theme-color" content="[^"]*">'
+                        r'|<link rel="icon" href="/favicon\.svg" type="image/svg\+xml">|<link rel="preload" href="/assets/fonts/inter\.woff2"[^>]*>'
+                        r'|<link rel="stylesheet" href="/assets/site\.css">|<script src="/assets/(?:site|npc)\.js" defer></script>'
+                        r'|<script type="speculationrules">.*</script>|<script defer src="https://static\.cloudflareinsights\.com/beacon\.min\.js".*</script>)\n',
+                        re.M)
+
+
+def strip_built_head(s):
+    i = s.find('</head>')
+    return s if i < 0 else BUILT_HEAD.sub('', s[:i]) + s[i:]
+
+
 def build_tool(t):
     cat = CAT_OF.get(t['id'])
     path = path_of(t['id'])
@@ -342,6 +361,7 @@ def build_tool(t):
     desc = t.get('blurb') or t.get('short') or ''
     if len(desc) > 200:
         desc = desc[:197].rsplit(' ', 1)[0] + '…'
+    s = strip_built_head(s)
     s = re.sub(r'<title>.*?</title>', '<title>%s</title>' % esc(title), s, count=1, flags=re.S)
     attrs = ' lang="en" class="ws-site"'
     if t.get('needs'):

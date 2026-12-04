@@ -4,6 +4,10 @@
    Nothing is uploaded: files never leave the visitor's browser. */
 (function () {
   'use strict';
+  // Run once per page, even if a page lists this file twice. Two copies each answered the "Load game files" button:
+  // one opened the menu, the other shut it again, so files loaded once and then never until a refresh (Level route, 4 Dec).
+  if (window.__wsSiteJs) return;
+  window.__wsSiteJs = 1;
   var KINDS = [
     // always: hand it over on every visit (the tools keep prices and bags only until the page closes);
     // GearSnapshot only once per new file, since Gear upgrades saves your gear and you may have edited it since
