@@ -23,6 +23,14 @@
 //                  for Jes'rimon's Payment to Jediga after handing in there earlier.
 //   [dungeon ready] a dungeon's quest picked up outside after you first go into that dungeon, though nothing it needs
 //                  comes from inside (Jun 3 Dec: "always do dungeon and be dungeon ready": walk in with all of them)
+//   [either/or]    picked up after its either/or partner (taking one closes the other: An Imp's Request / Hot and Itchy),
+//                  or after a quest the game says closes it. Jun 3 Dec: "you had the info but still bugged"
+//   [max level]    picked up above the highest level the game offers it (battleground quests per level bracket)
+//   [either/or choice (check, kept)]  of two either/or starts into the same next quest, the route takes the one away
+//                  from the next quest's giver though the other is given right there
+//   [reputation (check, kept)]  needs a standing above Neutral with a faction
+//   [breadcrumb late (check, kept)]  a lead-in quest picked up after the quest it leads to (the game may not offer it)
+//   Data: scripts/data/quest-extra.json (game fields quests-all.json leaves out), quest-faction-fix.json (found in game)
 //   [class quest]  a quest for this class (and race) up to level 58 that is on no line of the route and has no reason in
 //                  its 'left' list (Jun 3 Dec: "class quest": always on, never dropped for XP per hour alone)
 const fs = require('fs'), path = require('path');
@@ -32,6 +40,10 @@ const HOL = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'data/quest-
 const G = require('./route-gamereq.cjs');
 const M = JSON.parse(fs.readFileSync(path.join(D, 'route-meta.json'))).quests;
 const LOGMAX = 40;
+const XQ = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/quest-extra.json'))).q;
+const FFIX = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/quest-faction-fix.json'))).q;
+const REPN = { 21: 'Booty Bay', 59: 'Thorium Brotherhood', 87: 'Bloodsail Buccaneers', 270: 'Zandalar Tribe', 349: 'Ravenholdt', 509: 'League of Arathor', 510: 'The Defilers', 529: 'Argent Dawn', 576: 'Timbermaw Hold', 609: 'Cenarion Circle', 729: 'Frostwolf Clan', 730: 'Stormpike Guard', 889: 'Warsong Outriders', 890: 'Silverwing Sentinels' };
+const STAND = v => v >= 42000 ? 'Exalted' : v >= 21000 ? 'Revered' : v >= 9000 ? 'Honored' : v >= 3000 ? 'Friendly' : v >= 0 ? 'Neutral' : 'Unfriendly';
 // a quest with nothing to do between pickup and hand-in (take a letter, speak to someone): ready at once. Anything else
 // with no objective line (Investigate the campsite...) may be done on the way, so it can't be told ready from the route.
 const talkOnly = q => { const m = M[q] || [], x = QA[q] || []; return !x[16] && m[6] === 'talk' && !(m[8] || []).length && /^(Speak|Talk|Report|Bring|Take|Deliver|Return|Go|Travel|Seek|Find) /.test(m[5] || '') && !/(investigate|kill|slay|collect|gather|explore)/i.test(m[5] || ''); };
@@ -61,6 +73,15 @@ function audit(R) {
     if (s.t === 'accept') {
       if (firstAcc[s.q] !== i) return;
       if (x[3] && fac && x[3] !== fac) bad('faction', i, s.q, (x[3] === 'A' ? 'Alliance' : 'Horde') + ' only');
+      if (FFIX[s.q] && FFIX[s.q].not === fac) bad('faction', i, s.q, FFIX[s.q].why);
+      const e = XQ[s.q] || {};
+      (e.x || []).forEach(o => { if (firstAcc[o] != null && firstAcc[o] < i) bad('either/or', i, s.q, 'you took ' + name(o) + ' (' + o + ') at line ' + firstAcc[o] + ', which closes this one'); });
+      if (e.mx && L > e.mx) bad('max level', i, s.q, 'the game offers it up to level ' + e.mx + ', you are ' + L);
+      if (e.rep && e.rep[1] > 0) bad('reputation (check, kept)', i, s.q, 'needs ' + STAND(e.rep[1]) + ' with ' + (REPN[e.rep[0]] || 'faction ' + e.rep[0]));
+      if (e.b && firstAcc[e.b] != null && firstAcc[e.b] < i) bad('breadcrumb late (check, kept)', i, s.q, 'leads to ' + name(e.b) + ', picked up at line ' + firstAcc[e.b]);
+      (e.x || []).forEach(o => { const y = QA[o] || [], nx = QA[x[12]] || [];
+        if (x[12] && y[12] === x[12] && nx[19] && y[19] && near(y[19][2], nx[19][2], 5) && s.w && !near(s.w, nx[19][2], 5))
+          bad('either/or choice (check, kept)', i, s.q, name(o) + ' (' + o + ') is given by ' + nx[4] + ', where ' + name(x[12]) + ' starts'); });
       if (HOL.has(s.q)) bad('holiday', i, s.q, 'only while the event is on');
       if (x[21] & 16) bad('repeatable (kept: the guide remembers the hand-in)', i, s.q, 'repeatable');
       if ((x[2] || 0) > L) bad('too high', i, s.q, 'needs level ' + x[2] + ', you are ' + L);
