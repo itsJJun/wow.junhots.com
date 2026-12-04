@@ -476,3 +476,6 @@ html.ws-site :is(.buyrow .mat, .mat .sub, .skip span) { background: none !import
 html.ws-site .buyrow .lbl { color: var(--muted) !important; }
 html.ws-site .zone { background: none !important; padding: 0 !important; border-radius: 0 !important; text-shadow: 0 1px 1px #000; }
 html.ws-site .zone.orange { color: #ff8040 !important; } html.ws-site .zone.yellow { color: #ffff00 !important; } html.ws-site .zone.green { color: #40bf40 !important; } html.ws-site .zone.gray { color: #9d9d9d !important; }
+/* chosen tabs are bronze with light text, so their small parts (level range, tick) can't go dark on bronze (Level route part tabs, 3 Dec and again 4 Dec; checked by scripts/check-site.cjs) */
+html.ws-site :is(.tab.on, button.on) i { color: var(--muted) !important; }
+html.ws-site :is(.tab.on, button.on) :is(.ck, .rd) { color: var(--ink) !important; }
