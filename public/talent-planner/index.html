@@ -48,6 +48,17 @@ svg.arrows path.on { stroke: var(--wowgold); }
 .tip p { margin: 4px 0 0; }
 .hint { font-size: 12px; color: var(--muted); }
 footer { font-size: 12px; color: var(--muted); }
+/* Build order (4 Dec, after wowf.io): the level of every point, in the order you clicked */
+#orderSec h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+#orderSec h2 span { font-size: 12px; font-weight: 400; color: var(--muted); }
+.ord { list-style: none; margin: 8px 0 0; padding: 0; columns: 3 250px; column-gap: 22px; }
+.ord li { display: flex; align-items: center; gap: 8px; padding: 3px 0; break-inside: avoid; font-size: 13px; border-bottom: 1px solid var(--line); }
+.ord .lv { width: 44px; flex: none; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ord .oi { width: 22px; height: 22px; flex: none; border-radius: 5px; border: 1px solid var(--line2); background: var(--sunken) center / cover no-repeat; }
+.ord b { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ord .rk { flex: none; color: var(--wowgold); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ord .tb { flex: none; max-width: 90px; text-align: right; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ord li:hover b { color: var(--accent); }
 </style>
 <!--wf-theme-->
 <style id="wf-theme">
@@ -644,6 +655,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 </section>
 
 <div class="trees" id="trees"></div>
+<section class="card" id="orderSec" hidden><h2>Build order <span>the level for each point, in the order you clicked</span></h2><ol class="ord" id="order"></ol></section>
 <div class="tip" id="tip" hidden></div>
 <footer>Talents, rows and prerequisites: WoW Forever game files (patch 1.60.1, wago.tools) and Blizzard's API. Icons: Blizzard.</footer>
 </div>
@@ -660,14 +672,19 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   const myChar = () => { try { return JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; } catch (e) { return {}; } };
 
   // ---- state: class, level, Talented rank, ranks per node ----
-  function fromHash() {   // #warlock-<ranks per tab, one digit per talent in row order, tabs split by .>-60-0
-    const m = /^#([a-z]+)-([0-9.]+)(?:-(\d+))?(?:-(\d))?$/.exec(location.hash || ''); if (!m) return false;
+  // order segment "-o..." (4 Dec): one character per point in the order taken, the talent's place in the class's trees
+  const OA = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_';
+  const flat = c => c.tabs.flatMap((t, ti) => t.nodes.map(n => ({ n, ti })));
+  function fromHash() {   // #warlock-<ranks per tab, one digit per talent in row order, tabs split by .>-60-0[-o<order>]
+    const m = /^#([a-z]+)-([0-9.]+)(?:-(\d+))?(?:-(\d))?(?:-o([0-9a-zA-Z_]+))?$/.exec(location.hash || ''); if (!m) return false;
     const c = CL.find(x => x.id.toLowerCase() === m[1]); if (!c) return false;
     const parts = m[2].split('.'), r = {};
     c.tabs.forEach((t, i) => t.nodes.forEach((n, j) => { const v = +((parts[i] || '')[j] || 0); if (v) r[n.id] = Math.min(v, n.max); }));
     S.cls = c.id; S.b = S.b || {}; S.b[c.id] = r;
     if (m[3]) S.level = Math.max(10, Math.min(60, +m[3]));
     if (m[4]) S.tal = Math.min(5, +m[4]);
+    S.o = S.o || {};
+    if (m[5]) { const f = flat(c); S.o[c.id] = m[5].split('').map(ch => f[OA.indexOf(ch)]).filter(Boolean).map(x => x.n.id); }
     return true;
   }
   if (!fromHash()) { if (!S.cls) S.cls = (CL.find(c => c.id === myChar().cls) || CL[0] || {}).id; }
@@ -676,6 +693,23 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   S.b = S.b || {};
   const cls = () => CL.find(c => c.id === S.cls) || CL[0];
   const ranks = () => S.b[S.cls] || (S.b[S.cls] = {});
+  const ORD = () => { S.o = S.o || {}; return S.o[S.cls] || (S.o[S.cls] = []); };
+  // The order of your points, kept to the rules: a point comes only after the points above it in its tree and its
+  // prerequisite. Points with no click order (old saves, links without one) go in row by row.
+  function order() {
+    const R = ranks(), have = {}, list = [];
+    ORD().forEach(id => { if (byId[id] && (have[id] || 0) < (R[id] || 0)) { have[id] = (have[id] || 0) + 1; list.push(id); } });
+    flat(cls()).sort((a, b) => a.n.r - b.n.r).forEach(({ n }) => { while ((have[n.id] || 0) < (R[n.id] || 0)) { have[n.id] = (have[n.id] || 0) + 1; list.push(n.id); } });
+    const rk = {}, rows = {}, out = [];
+    const ok = id => { const { n, ti } = byId[id]; let below = 0; for (const k in rows) { const [t, r] = k.split(':'); if (+t === ti && +r < n.r) below += rows[k]; }
+      return below >= n.need && n.pre.every(p => !byId[p] || (rk[p] || 0) >= byId[p].n.max); };
+    while (list.length) {
+      let i = list.findIndex(ok); if (i < 0) i = 0;
+      const id = list.splice(i, 1)[0], { n, ti } = byId[id];
+      rk[id] = (rk[id] || 0) + 1; rows[ti + ':' + n.r] = (rows[ti + ':' + n.r] || 0) + 1; out.push(id);
+    }
+    return (S.o[S.cls] = out);
+  }
   const total = () => Math.max(0, Math.min(51, S.level - (10 - S.tal) + 1));
   const spentTab = (ti, belowRow) => cls().tabs[ti].nodes.reduce((a, n) => a + (belowRow === undefined || n.r < belowRow ? (ranks()[n.id] || 0) : 0), 0);
   const spent = () => cls().tabs.reduce((a, t, i) => a + spentTab(i), 0);
@@ -693,17 +727,20 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const R = ranks();
     return cls().tabs.every((t, ti) => t.nodes.every(n => !(R[n.id] > 0) || (spentTab(ti, n.r) >= n.need && preOk(n))));
   }
-  function add(n, ti) { if (why(n, ti) || (ranks()[n.id] || 0) >= n.max) return; ranks()[n.id] = (ranks()[n.id] || 0) + 1; done(); }
+  function add(n, ti) { if (why(n, ti) || (ranks()[n.id] || 0) >= n.max) return; ranks()[n.id] = (ranks()[n.id] || 0) + 1; ORD().push(n.id); done(); }
   function sub(n) {
     const R = ranks(), r = R[n.id] || 0; if (!r) return;
     R[n.id] = r - 1; if (!R[n.id]) delete R[n.id];
     if (!valid()) { R[n.id] = r; $('msg').textContent = 'Other talents need that point.'; return; }
+    const o = ORD(), i = o.lastIndexOf(n.id); if (i >= 0) o.splice(i, 1);
     done();
   }
   function done() { $('msg').textContent = ''; save(); hash(); render(); }
   function hash() {
     const c = cls(), code = c.tabs.map(t => t.nodes.map(n => ranks()[n.id] || 0).join('').replace(/0+$/, '')).join('.');
-    history.replaceState(null, '', '#' + c.id.toLowerCase() + '-' + (code.replace(/\.+$/, '') || '0') + '-' + S.level + '-' + S.tal);
+    const f = flat(c), at = {}; f.forEach((x, i) => { at[x.n.id] = i; });
+    const o = order().map(id => OA[at[id]]).join('');
+    history.replaceState(null, '', '#' + c.id.toLowerCase() + '-' + (code.replace(/\.+$/, '') || '0') + '-' + S.level + '-' + S.tal + (o ? '-o' + o : ''));
   }
 
   // ---- drawing ----
@@ -731,6 +768,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
           return '<button type="button" class="t ' + st + '" style="grid-row:' + n.r + ';grid-column:' + n.c + ';' + icon(n) + '" data-n="' + n.id + '" aria-label="' + esc(n.n) + ' ' + r + ' of ' + n.max + '"><span class="rk">' + r + '/' + n.max + '</span></button>';
         }).join('') + '</div></section>';
     }).join('');
+    // build order: runs of points in one talent, with their levels
+    const o = order(), first = 10 - S.tal, runs = [];
+    o.forEach((id, i) => { const l = runs[runs.length - 1]; if (l && l.id === id) { l.to = first + i; l.k++; } else runs.push({ id, from: first + i, to: first + i, k: 1, r0: o.slice(0, i).filter(x => x === id).length }); });
+    $('orderSec').hidden = !runs.length;
+    let prevT = -1;   // the tree's name only where the order moves to another tree
+    $('order').innerHTML = runs.map(x => { const { n, ti } = byId[x.id], tb = ti === prevT ? '' : c.tabs[ti].name; prevT = ti;
+      return '<li data-n="' + n.id + '"><span class="lv">' + (x.from === x.to ? x.from : x.from + '–' + x.to) + '</span><span class="oi" style="' + icon(n) + '"></span><b>' + esc(n.n) + '</b>' +
+        '<span class="rk">' + (n.max === 1 ? '' : x.k === 1 ? (x.r0 + 1) + '/' + n.max : (x.r0 + 1) + '–' + (x.r0 + x.k) + '/' + n.max) + '</span><span class="tb">' + esc(tb) + '</span></li>'; }).join('');
   }
   function tip(el) {
     const x = byId[+el.dataset.n]; if (!x) return;
@@ -754,7 +799,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const x = byId[+t.dataset.n]; sub(x.n);
     const el = document.querySelector('.t[data-n="' + x.n.id + '"]'); if (el) tip(el);
   });
-  document.addEventListener('mouseover', e => { const t = e.target.closest('.t'); if (t) tip(t); else $('tip').hidden = true; });
+  document.addEventListener('mouseover', e => { const t = e.target.closest('.t, .ord li'); if (t) tip(t); else $('tip').hidden = true; });
   document.addEventListener('focusin', e => { const t = e.target.closest('.t'); if (t) tip(t); });
   document.addEventListener('focusout', () => { $('tip').hidden = true; });
   $('level').innerHTML = Array.from({ length: 51 }, (_, i) => '<option>' + (60 - i) + '</option>').join('');
@@ -765,7 +810,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     while (spent() > total()) { const x = all.find(x => R[x.n.id]); if (!x) break; R[x.n.id]--; if (!R[x.n.id]) delete R[x.n.id]; }
     if (!valid()) cls().tabs.forEach(t => t.nodes.forEach(n => { if (R[n.id] && !preOk(n)) delete R[n.id]; }));
   }
-  $('reset').addEventListener('click', () => { S.b[S.cls] = {}; done(); });
+  $('reset').addEventListener('click', () => { S.b[S.cls] = {}; ORD().length = 0; done(); });
   $('share').addEventListener('click', () => {
     hash(); const u = location.href;
     (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => { $('msg').textContent = 'Link copied.'; }, () => { $('msg').textContent = u; });
