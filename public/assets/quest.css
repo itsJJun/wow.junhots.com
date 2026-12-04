@@ -1,12 +1,12 @@
 
-.hq { --hink:#ece2cc; --hbody:#c4b8a1; --hquiet:#a0947f; --hfaint:#7a7060; --hgold:#ffd100; --hbronze:#b8894d; --hrule:#3a3027; --hdun:#b48cf0;
+.hq { --hink:#ece2cc; --hbody:#c4b8a1; --hquiet:#a0947f; --hfaint:#7a7060; --hgold:#ffd100; --hbronze:#b8894d; --hrule:#3a3027; --hdun:#b48cf0; --hfield:#0d0b09; --hhov:#1a1510; --hrow:#ffffff07;
   max-width: 1080px; display: grid; gap: 14px; color: var(--hbody); font-variant-numeric: tabular-nums; }
 .hq a { color: inherit; }
 .hq b { color: var(--hink); font-weight: 600; }
 .hq-q { color: var(--hquiet); } .hq-num { font-variant-numeric: tabular-nums; }
 .hq-crumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--hquiet); }
 .hq-crumb a { text-decoration: none; } .hq-crumb a:hover { color: var(--hink); }
-.hq-find { margin-left: auto; display: flex; align-items: center; gap: 6px; width: 300px; padding: 6px 10px; border: 1px solid var(--hrule); border-radius: 3px; background: #0d0b09; }
+.hq-find { margin-left: auto; display: flex; align-items: center; gap: 6px; width: 300px; padding: 6px 10px; border: 1px solid var(--hrule); border-radius: 3px; background: var(--hfield); }
 .hq-find svg { width: 15px; height: 15px; flex: none; } .hq-find input { all: unset; flex: 1; font-size: 13px; color: var(--hink); }
 .hq-head { display: flex; gap: 14px; align-items: center; }
 .hq-crest { width: 56px; height: 56px; flex: none; display: grid; place-items: center;
@@ -234,3 +234,65 @@ a.hq-dtag { text-decoration: none !important; }
 .hq .hq-zs button.on, .hq .hq-zs button { background: none !important; box-shadow: none !important; border-radius: 0; }
 .hq-por.sym { display: inline-grid; place-items: center; background: #1a1510; } .hq-por.sym img { width: 22px; height: 22px; }
 .hq-sb a.hq-ql { color: var(--hink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 70%, transparent); text-underline-offset: 3px; }
+/* Quests page (/quest/): filters + every quest in one sortable list (4 Dec) */
+.hq-findpage { max-width: 1080px; }
+.hq-flt { display: grid; gap: 8px; padding: 10px 0 12px; border-bottom: 1px solid var(--hrule); }
+.hq-frow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.hq-findpage .hq-flt .hq-find { width: 280px; margin: 0; padding: 6px 10px; }
+.hq-findpage .hq-flt .hq-find input { font-size: 13.5px; }
+.hq-seg { display: inline-flex; border: 1px solid var(--hrule); border-radius: 4px; overflow: hidden; }
+.hq-seg button, .hq-chip, .hq-mylv, .hq-reset, .hq-more { font: 500 13px var(--body); color: var(--hbody); background: var(--hfield); border: 0; padding: 6px 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.hq-seg button + button { border-left: 1px solid var(--hrule); }
+.hq-seg button:hover, .hq-chip:hover, .hq-mylv:hover, .hq-more:hover { color: var(--hink); background: var(--hhov); }
+.hq-chip, .hq-mylv { border: 1px solid var(--hrule); border-radius: 4px; padding: 5px 10px; }
+.hq-reset { background: none; padding: 5px 4px; color: var(--hquiet); text-decoration: underline; text-underline-offset: 3px; }
+.hq-reset:hover { color: var(--hink); }
+.hq-fd { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.hq-fd.A { background: #3f8fe6; box-shadow: 0 0 0 1px #0b2a4d; } .hq-fd.H { background: #d8453b; box-shadow: 0 0 0 1px #4a0f0b; }
+.hq-lvr { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--hquiet); }
+.hq-lvr input { width: 46px; padding: 5px 6px; font: 500 13px var(--body); color: var(--hink); background: var(--hfield); border: 1px solid var(--hrule); border-radius: 4px; text-align: center; -moz-appearance: textfield; }
+.hq-lvr input::-webkit-inner-spin-button { display: none; }
+.hq-lvr i { font-style: normal; }
+.hq-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--hquiet); }
+.hq-sel select { font: 500 13px var(--body); color: var(--hink); background: var(--hfield); border: 1px solid var(--hrule); border-radius: 4px; padding: 5px 6px; max-width: 190px; }
+.hq-kinds { display: contents; }
+.hq-frow .hq-sel:first-of-type { margin-left: 6px; }
+.hq-tbl { display: grid; gap: 6px; }
+.hq-cnt { font-size: 13px; color: var(--hquiet); padding: 2px 0; } .hq-cnt b { color: var(--hink); } .hq-cnt i { font-style: normal; }
+.hq-tbl table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.hq-tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--hquiet); border-bottom: 1px solid var(--hrule); padding: 0; }
+.hq-tbl th button { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; padding: 6px 8px; letter-spacing: .02em; }
+.hq-tbl th button:hover, .hq-tbl th[aria-sort="ascending"] button, .hq-tbl th[aria-sort="descending"] button { color: var(--hink); }
+.hq-tbl th button i { font-style: normal; font-size: 8px; color: var(--hbronze); }
+.hq-tbl td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--hrule) 60%, transparent); vertical-align: middle; }
+.hq-tbl tbody tr:hover td { background: var(--hrow); }
+.hq-tbl .num { text-align: right; width: 1%; white-space: nowrap; } .hq-tbl th.num button { justify-content: flex-end; width: 100%; box-sizing: border-box; }
+.hq-tbl td.rq, .hq-tbl td.xp, .hq-any { color: var(--hquiet); } .hq-any { font-size: 12px; }
+.hq-tbl td.nm a { color: var(--hink); text-decoration: none; font-weight: 500; }
+.hq-tbl td.nm a:hover { color: var(--hgold); text-decoration: underline; text-underline-offset: 3px; }
+.hq-tbl td.nm em { font-style: normal; font-size: 11px; font-weight: 600; margin-left: 7px; padding: 1px 5px; border-radius: 3px; color: var(--hquiet); border: 1px solid var(--hrule); white-space: nowrap; }
+.hq-tbl td.nm em.dn { color: var(--hdun); border-color: #b48cf066; } .hq-tbl td.nm em.rd { color: #ff9a4d; border-color: #ff9a4d55; }
+.hq-tbl td.nm em.cl { color: color-mix(in srgb, var(--c) 85%, var(--hbody)); border-color: transparent; padding: 1px 0; margin-left: 8px; font-weight: 500; }
+.hq-tbl td.zn { color: var(--hbody); } .hq-tbl td.zn .hq-fd { margin-right: 7px; vertical-align: 1px; }
+.hq-tbl .st { width: 18px; padding-right: 0; } .hq-tbl .st .hq-done svg { width: 14px; height: 14px; }
+.hq-tbl tr.dn td.nm a { color: var(--hquiet); }
+.hq-lg { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--hgold); }
+.hq-lg.rd { background: var(--hgold); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.hq-more { justify-self: center; margin-top: 6px; border: 1px solid var(--hrule); border-radius: 4px; padding: 7px 16px; }
+.hq-more i { font-style: normal; color: var(--hquiet); }
+@media (max-width: 760px) {
+  .hq-findpage .hq-flt .hq-find { width: 100%; }
+  .hq-kinds { display: flex; gap: 6px; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .hq-kinds .hq-chip { flex: none; }
+  .hq-frow .hq-sel:first-of-type { margin-left: 0; } .hq-sel select { max-width: 130px; }
+  .hq-tbl .rq, .hq-tbl .xp { display: none; }
+  .hq-tbl td.nm em { display: inline-block; margin: 2px 6px 0 0; }
+  .hq-tbl td.nm a { display: block; }
+}
+/* light theme: the quest pages were drawn for the dark look only; their words follow the site's light colours */
+html.ws-site[data-theme="light"] .hq { --hink: var(--ink); --hbody: color-mix(in srgb, var(--ink) 82%, var(--muted)); --hquiet: var(--muted); --hfaint: var(--muted);
+  --hrule: var(--line); --hgold: #8e6427; --hbronze: #8e6427; --hdun: #6b3fb5; --hfield: var(--panel); --hhov: var(--raised); --hrow: #0000000a; }
+html.ws-site[data-theme="light"] .hq-tbl td.nm em.cl { color: color-mix(in srgb, var(--c) 45%, #000); }
+html.ws-site[data-theme="light"] .hq-tbl td.nm em.rd { color: #b4561a; }
+html.ws-site[data-theme="light"] .hq-head h1 { color: var(--ink) !important; text-shadow: none; }

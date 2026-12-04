@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-04",
+    "kind": "fix",
+    "title": "Level route: load your files again without refreshing",
+    "text": "On the Level route, \"Load game files\" opened once and then closed itself until you refreshed the page. It opens every time now, and a check on every page tests it before any change goes live.",
+    "link": "/level-route/",
+    "linkText": "Level route"
+  },
+  {
+    "date": "2026-12-04",
     "kind": "new",
     "title": "Level route: addon skips reach the site, steadier trips, a Skip button",
     "text": "What you skip in the Junhots Guide addon is now skipped on the site too. The trip back starts with what is near you, only when that is faster, and keeps its order while you tick. Trip stops are numbered go 1, 2, 3 and each has a Skip button. Horde Warlocks take Hot and Itchy at Impsy (Zevrost doesn't give An Imp's Request), and battleground quests now match your level bracket.",

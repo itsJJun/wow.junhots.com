@@ -145,6 +145,12 @@ SETUP_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
               '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>')
 UPD_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
             '<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>')
+SEARCH_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+               '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>')
+# site search (4 Dec): the box itself is drawn by /assets/search.js, which site.js loads on the first click or "/"
+SEARCH_SIDE = ('<button type="button" class="ws-find" data-ws-search aria-haspopup="dialog" title="Search the site (press /)">%s'
+               '<span>Search</span><kbd>/</kbd></button>' % SEARCH_ICON)
+SEARCH_TOP = '<button type="button" class="ws-btn ws-findm" data-ws-search aria-haspopup="dialog" aria-label="Search" title="Search">%s</button>' % SEARCH_ICON
 MIN_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
             '<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg>')
 # runs first in <head>: the side panel's size (full or icons) is known before the page is drawn, so it never jumps
@@ -174,6 +180,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
     side = ('<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand">'
             '<a class="ws-brand" href="/" aria-label="%s home">%s<span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a>' % (SITE_NAME, MARK) +
             '<button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller">%s</button></div>' % MIN_ICON +
+            SEARCH_SIDE +
             '<div class="ws-snav" role="navigation" aria-label="Tools">%s</div>' % ''.join(items) +
             '<div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div>'
             '<button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: '
@@ -193,7 +200,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
     head = ('<div class="ws-head" role="banner"><div class="ws-bar">'
             '<a class="ws-brand" href="/" aria-label="%s home">%s<b>junhots</b></a>' % (SITE_NAME, MARK) +
             '<div class="ws-tabs" role="navigation" aria-label="Sections">%s</div>' % links +
-            '<div class="ws-acts">'
+            '<div class="ws-acts">' + SEARCH_TOP +
             '<button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files">%s'
             '<span class="ws-dots"></span></button>' % FILES_ICON +
             '<button type="button" class="ws-btn wf-toggle inline" data-wf-toggle></button>'
@@ -326,6 +333,25 @@ def addon_info(name):
     json.dump({'addon': ver}, open(os.path.join(PUB, 'downloads', name + '.json'), 'w'))
 
 
+# What build_tool puts in <head>. A tool source that was copied from a built page already has it, and adding it a second
+# time loaded site.js twice: two "Load game files" handlers, so the menu opened once and then never again until a
+# refresh (Level route, 2-4 Dec). Take an earlier build's lines out first, so the build gives each line once.
+BUILT_HEAD = re.compile(r'^(?:<style>@view-transition \{ navigation: auto; \}</style>|<script>window\.wsHash0 = location\.hash;</script>'
+                        r"|<script>try \{ if \(localStorage\.getItem\('ws\.side'\).*</script>"
+                        r'|<meta name="ws-prices" content="\d+">|<link rel="canonical" href="[^"]*">|<meta name="description" content="[^"]*">'
+                        r'|<meta property="og:[a-z:_]+" content="[^"]*">(?:<meta property="og:image:height" content="\d+">)?'
+                        r'|<meta name="twitter:card" content="[^"]*">|<meta name="theme-color" content="[^"]*">'
+                        r'|<link rel="icon" href="/favicon\.svg" type="image/svg\+xml">|<link rel="preload" href="/assets/fonts/inter\.woff2"[^>]*>'
+                        r'|<link rel="stylesheet" href="/assets/site\.css">|<script src="/assets/(?:site|npc)\.js" defer></script>'
+                        r'|<script type="speculationrules">.*</script>|<script defer src="https://static\.cloudflareinsights\.com/beacon\.min\.js".*</script>)\n',
+                        re.M)
+
+
+def strip_built_head(s):
+    i = s.find('</head>')
+    return s if i < 0 else BUILT_HEAD.sub('', s[:i]) + s[i:]
+
+
 def build_tool(t):
     cat = CAT_OF.get(t['id'])
     path = path_of(t['id'])
@@ -335,6 +361,7 @@ def build_tool(t):
     desc = t.get('blurb') or t.get('short') or ''
     if len(desc) > 200:
         desc = desc[:197].rsplit(' ', 1)[0] + '…'
+    s = strip_built_head(s)
     s = re.sub(r'<title>.*?</title>', '<title>%s</title>' % esc(title), s, count=1, flags=re.S)
     attrs = ' lang="en" class="ws-site"'
     if t.get('needs'):
