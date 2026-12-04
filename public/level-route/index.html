@@ -2944,7 +2944,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // moved only when no line of the trip then comes before what it needs. Checked: scripts/check-level-route-trip.cjs.
   function tripSim(sts) {
     var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), hist = [], bad = 0, oLeft = {};
-    var lines = sts.map(function (st) { var a = []; st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.q && !doneQ.has(s.q) && !rdOff(s) && !(s.t === 'accept' && logQ.has(s.q))) a.push(s); }); }); return a; });
+    // (by your game files only: a tick on the trip never changes its stops or their order, Jun 29 Nov)
+    var lines = sts.map(function (st) { var a = []; st.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q && !doneQ.has(s.q) && !rdOff(s) && !(s.t === 'accept' && logQ.has(s.q))) a.push(s); }); }); return a; });
     lines.forEach(function (a) { a.forEach(function (s) { if (s.t === 'do' && !inLogDone(s)) oLeft[s.q] = (oLeft[s.q] || 0) + 1; }); });
     lines.forEach(function (a) { hist.push({ have: new Set(have), tin: new Set(tin) });
       a.forEach(function (s) { var q = s.q;
@@ -2965,24 +2966,26 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     sts.forEach(function (x, k) { if (k <= f || stDun(x) === D) return;   // (anywhere on the trip: Jun 4 Dec, "before we go to the dungeon we do all quest that is done outside")
       if (sim.lines[k].some(function (s) { return s.t === 'accept' && dq[s.q] && !sim.hist[f].have.has(s.q) && preOk(s.q, sim.hist[f].tin); })) out.push(k); });
     return out; }
+  var DUNMV = new Set();   // (stops this moved: the order check lets them out of the route's order)
   function dunFix(sts, frozen) {
+    DUNMV = new Set();
     for (var it = 0; it < 40; it++) {
       var sim = tripSim(sts), moved = false, seen = {};
       for (var f = 0; f < sts.length && !moved; f++) { var D = stDun(sts[f]); if (!D || seen[D]) continue; seen[D] = 1;
         var late = dunLate(sts, sim, f);
-        for (var j = 0; j < late.length && !moved; j++) { var x = sts[late[j]]; if (frozen.indexOf(x) >= 0) continue;
+        for (var j = 0; j < late.length && !moved; j++) { var x = sts[late[j]];
           var t = sts.slice(0, f).concat([x], sts.slice(f).filter(function (y) { return y !== x; }));
-          if (tripSim(t).bad <= sim.bad) { sts = t; moved = true; continue; }
+          if (tripSim(t).bad <= sim.bad) { sts = t; moved = true; DUNMV.add(x); continue; }
           // (or the dungeon visit after that stop, when the stop can't come sooner)
           var e = f; while (e + 1 < sts.length && stDun(sts[e + 1]) === D) e++;
-          var run = sts.slice(f, e + 1); if (run.some(function (y) { return frozen.indexOf(y) >= 0; })) continue;
+          var run = sts.slice(f, e + 1);
           var rest = sts.filter(function (y) { return run.indexOf(y) < 0; }), xi = rest.indexOf(x), t3 = rest.slice(0, xi + 1).concat(run, rest.slice(xi + 1));
-          if (tripSim(t3).bad <= sim.bad) { sts = t3; moved = true; } }
+          if (tripSim(t3).bad <= sim.bad) { sts = t3; moved = true; run.forEach(function (y) { DUNMV.add(y); }); } }
         // a later visit to the same dungeon joins the one before when nothing in between is needed for it
         var runs = [], cur = null; if (!moved) sts.forEach(function (x, k) { if (stDun(x) === D) { if (cur && cur[1] === k - 1) cur[1] = k; else runs.push(cur = [k, k]); } });
-        for (var v = 1; v < runs.length && !moved; v++) { var grp = sts.slice(runs[v][0], runs[v][1] + 1); if (grp.some(function (y) { return frozen.indexOf(y) >= 0; })) continue;
+        for (var v = 1; v < runs.length && !moved; v++) { var grp = sts.slice(runs[v][0], runs[v][1] + 1);
           var t2 = sts.slice(0, runs[v - 1][1] + 1).concat(grp, sts.slice(runs[v - 1][1] + 1).filter(function (y) { return grp.indexOf(y) < 0; }));
-          if (tripSim(t2).bad <= sim.bad) { sts = t2; moved = true; } } }
+          if (tripSim(t2).bad <= sim.bad) { sts = t2; moved = true; grp.forEach(function (y) { DUNMV.add(y); }); } } }
       if (!moved) break;
     }
     return sts;

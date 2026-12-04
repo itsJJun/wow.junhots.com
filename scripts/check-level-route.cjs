@@ -235,7 +235,7 @@ const HOOK = `
     cu: function () {
       if (!pick || !skipStop) return null;
       var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
-      return { here: hereStop.gi, skip: skipStop.gi, sts: L.map(function (st) { return { gi: st.gi, ch: st.ch.name, title: st.title,
+      return { here: hereStop.gi, skip: skipStop.gi, sts: L.map(function (st) { return { gi: st.gi, ch: st.ch.name, title: st.title, mv: typeof DUNMV !== 'undefined' && DUNMV.has(st),
         steps: [].concat.apply([], st.rows.map(function (r) { return r.k !== 'step' ? [] : [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
           return { t: m.s.t, q: m.s.q, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); })) }; }) };
     },
@@ -389,7 +389,7 @@ let PORT;
         (await p.evaluate(() => window.__lrT.nfBad ? window.__lrT.nfBad() : []) || []).forEach(x => bad.push([id, L, mode, x[0], x[1], '']));
         let prevGi = -1;
         for (const s of cu ? cu.sts : []) {
-          if (s.gi <= prevGi) bad.push([id, L, mode, 'order', s.gi]); prevGi = s.gi;
+          if (!s.mv) { if (s.gi <= prevGi) bad.push([id, L, mode, 'order', s.gi]); prevGi = s.gi; }   // (a stop the dungeon rule moved: Jun 4 Dec, pickups before the dungeon)
           s.steps.forEach(x => chk(x, 'going back'));
         }
         nFwd += fwd.length; fwd.forEach(r => r.forEach(x => chk(x, 'route ahead')));
