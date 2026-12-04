@@ -703,6 +703,10 @@
    "status": "paste",
    "why": "the trip order the page picks (nearby-first only when no slower than route order) goes to the addon in the pasted plan"
   },
+  "page:pSkip": {
+   "status": "page",
+   "why": "the page's own Skip list (the addon has c.skip)"
+  },
   "page:paceAhead": {
    "status": "paste",
    "why": "reaches the addon in the pasted plan"
@@ -886,6 +890,11 @@
    "fp": "b9133884f76c",
    "status": "live",
    "test": "notes_test"
+  },
+  "page:skipThis": {
+   "addon": "Core.lua ns.SkipStop (/jg skip): the page's Skip on a stop works like it (pickups you don't have left out, the rest done)",
+   "fp": "b7b87bf7fcac",
+   "status": "live"
   },
   "page:specLabel": {
    "status": "page",
