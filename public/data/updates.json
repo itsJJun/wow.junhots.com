@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-03",
+    "kind": "new",
+    "title": "Level route: 4 to 17 hours faster, dungeon quests done right",
+    "text": "Quests that need an item made by using something (a vessel, a jar) or monsters spread far apart now count their real time, and the slow ones left the route when that made it faster (with the reason). Late dungeons that went missing on some routes (Dire Maul East, Upper Blackrock Spire, Scholomance) are back. Dungeon quests whose items come from outside (The Love Potion: giants in Azshara, the vial in Un'Goro, Gromsblood from the Auction House) now send you there and back. Quests that need a profession are off. The page names which quests to drop when your log will hit 40, shows ready hand-ins worth the walk, and has one button that follows your route.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-03",
     "title": "A warmer look with the game's own borders",
     "text": "Warm colors, the game's own dividers and hover borders, and one gold mark for the best pick on each page. Pages are shorter too: the long \"How it works\" lists are gone, and the details are in hover text where you need them.",
     "image": "/assets/updates/2026-12-03-site-look.webp",
