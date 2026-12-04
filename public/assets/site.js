@@ -4,6 +4,10 @@
    Nothing is uploaded: files never leave the visitor's browser. */
 (function () {
   'use strict';
+  // Run once per page, even if a page lists this file twice. Two copies each answered the "Load game files" button:
+  // one opened the menu, the other shut it again, so files loaded once and then never until a refresh (Level route, 4 Dec).
+  if (window.__wsSiteJs) return;
+  window.__wsSiteJs = 1;
   var KINDS = [
     // always: hand it over on every visit (the tools keep prices and bags only until the page closes);
     // GearSnapshot only once per new file, since Gear upgrades saves your gear and you may have edited it since
@@ -88,7 +92,8 @@
       if (k.key === 'guide' && !/JunhotsGuideCharDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       var rec = { key: k.key, name: file.name, at: Date.now(), mod: file.lastModified || 0, size: data.byteLength, data: data };
       var mt = { name: rec.name, at: rec.at, mod: rec.mod, size: rec.size }; if (ADDONS[k.key]) mt.ver = addonVer(data);
-      return putRec(rec).then(function () { setMeta(k.key, mt); drawDots(); return rec; });
+      // 'ws-files': pages that read a stored file themselves (Quests, quest pages) redraw now, not after a refresh
+      return putRec(rec).then(function () { setMeta(k.key, mt); drawDots(); try { dispatchEvent(new CustomEvent('ws-files', { detail: k.key })); } catch (e) {} return rec; });
     });
   }
 
@@ -817,6 +822,19 @@
       var on = document.documentElement.classList.toggle('ws-mini');
       ls.set('ws.side', on ? 'mini' : 'full');
       min.title = min.ariaLabel = on ? 'Make the menu bigger' : 'Make the menu smaller';
+    });
+    // site search (4 Dec): /assets/search.js on the first click on Search, or "/" or Ctrl+K anywhere
+    var srch = function (from) {
+      if (window.WSSEARCH) return WSSEARCH.open(from);
+      if (srch.busy) return; srch.busy = 1;
+      var sc = document.createElement('script'); sc.src = '/assets/search.js';
+      sc.onload = function () { srch.busy = 0; if (window.WSSEARCH) WSSEARCH.open(from); }; sc.onerror = function () { srch.busy = 0; sc.remove(); };
+      document.head.appendChild(sc);
+    };
+    document.addEventListener('click', function (e) { var b = e.target.closest('[data-ws-search]'); if (b) { e.preventDefault(); srch(b); } });
+    addEventListener('keydown', function (e) {
+      var t = e.target, typing = t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName));
+      if ((e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K'))) { e.preventDefault(); srch(); }
     });
     var cur = $('.ws-snav [aria-current]');
     if (cur) { var sn = cur.parentElement; if (cur.offsetTop + cur.offsetHeight > sn.clientHeight) sn.scrollTop = cur.offsetTop - sn.clientHeight / 2; }

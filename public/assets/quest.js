@@ -456,7 +456,7 @@
     var out = {};
     for (;;) { ws(); if (i >= n) return out; var m = /^([A-Za-z_]\w*)\s*=/.exec(src.slice(i, i + 200)); if (!m) return out; i += m[0].length; out[m[1]] = val(); }
   }
-  var list = function (o) { return Object.keys(o || {}).sort(function (a, b) { return a - b; }).map(function (k) { return o[k]; }); };
+  function list(o) { return Object.keys(o || {}).sort(function (a, b) { return a - b; }).map(function (k) { return o[k]; }); }   // (a declaration: the Quests page runs game() too)
   function game() {
     if (!window.wsFiles || !wsFiles.get) return;
     wsFiles.get('snap').then(function (rec) {
@@ -464,6 +464,7 @@
       var db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB, qs = db && db.quests;
       if (!qs) return;
       var fac = db.faction || (db.char && db.char.faction) || '';
+      if (!fac) fac = /^(orc|undead|scourge|tauren|troll)$/i.test(db.race || '') ? 'Horde' : /^(human|dwarf|night ?elf|gnome)$/i.test(db.race || '') ? 'Alliance' : '';
       GAME = { name: db.name || '', cls: db['class'] || '', race: db.race || '', fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null, level: +db.level || 0,
                done: new Set(list(qs.done).map(Number)), log: {} };
       list(qs.log).forEach(function (x) { GAME.log[+x.id] = { ready: !!x.ready, obj: list(x.obj) }; });
@@ -471,6 +472,7 @@
     }).catch(function () {});
   }
   function showGame() {
+    if (GAME && !Q && listRefresh) { listRefresh(); return; }
     if (!GAME || !Q) return;
     var who = document.getElementById('hqWho'), lg = GAME.log[Q.id], done = GAME.done.has(Q.id);
     // the fly lines and quest text now know your faction and name
@@ -496,7 +498,17 @@
 
   // ------------------------------------------------------------------ Find: any quest by name
   function findBox() { return '<label class="hq-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" placeholder="Find any quest" autocomplete="off" aria-label="Find any quest"><span class="hq-res" hidden></span></label>'; }
-  function loadIndex() { return INDEX ? Promise.resolve(INDEX) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) { INDEX = Object.keys(d.q).map(function (k) { var v = d.q[k]; return { id: +k, n: v[0], lv: v[1], w: v[2], f: v[3], s: v[4], l: v[0].toLowerCase() }; }); return INDEX; }); }
+  // index rows: [name, level, where, faction, slug, req level, kinds, classes, xp]. Level -1 or 0 = the quest takes your
+  // level: the list sorts and filters those by their required level (el).
+  function loadIndex() {
+    return INDEX ? Promise.resolve(INDEX) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) {
+      INDEX = Object.keys(d.q).map(function (k) {
+        var v = d.q[k], x = { id: +k, n: v[0], lv: +v[1], w: v[2] || '', f: v[3], s: v[4], rl: +(v[5] || v[1]), k: v[6] || 0, cm: v[7] || 0, xp: Math.max(0, v[8] || 0), l: v[0].toLowerCase() };
+        x.el = x.lv > 0 ? x.lv : x.rl; return x;
+      });
+      return INDEX;
+    });
+  }
   function search(t, max) {
     t = t.trim().toLowerCase(); if (!t) return [];
     var me = myFac(), out = INDEX.filter(function (x) { return x.l.indexOf(t) >= 0 || String(x.id) === t; });
@@ -519,11 +531,137 @@
       inp.addEventListener('blur', function () { setTimeout(function () { res.hidden = true; }, 150); });
     });
   }
+  // ------------------------------------------------------------------ Quests page (/quest/): every quest, filters, sort
+  // (4 Dec, after studying wowf.io's quest database: ours also knows your faction, class, level and done quests from
+  // your game files, and which quests our Level route uses.) Filters live in the address, so a filtered list can be shared.
+  var listRefresh;   // (set by findPage: it runs before the lines below, so nothing here may need a value)
+  function siteChar() { try { return JSON.parse(ls('wf-char') || '{}') || {}; } catch (e) { return {}; } }
   function findPage() {
+    var KINDS = [[1, 'Dungeon'], [2, 'Raid'], [4, 'Class'], [8, 'Elite'], [16, 'PvP'], [32, 'On our route']];
+    var LCLS = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid'];
+    var CCOL = { Warrior: '#c79c6e', Paladin: '#f58cba', Hunter: '#abd473', Rogue: '#fff569', Priest: '#ffffff', Shaman: '#2a8cff', Mage: '#69ccf0', Warlock: '#9482c9', Druid: '#ff7d0a' };
     root.innerHTML = '<div class="hq hq-findpage"><header class="hq-head"><span class="hq-crest"><img src="/assets/ui/hl-quest.png" alt=""></span><div><h1>Quests</h1>' +
-      '<div class="hq-meta">Every quest on Forever: where to go, each step on a map, rewards</div></div></header>' + findBox() + '<div class="hq-list" id="hqList"></div></div>';
-    wireFind();
-    var inp = root.querySelector('.hq-find input'); inp.focus();
-    var q = new URLSearchParams(location.search).get('q'); if (q) { inp.value = q; inp.dispatchEvent(new Event('input')); }
+      '<div class="hq-meta">Every quest on Forever: where to go, each step on a map, rewards</div></div></header>' +
+      '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading quests…</p></div></div>';
+    var P = new URLSearchParams(location.search), F = {
+      q: P.get('q') || '', fac: P.get('fac'), lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, k: +P.get('k') || 0,
+      z: P.get('z') || '', c: P.get('c'), hide: P.get('hide') === '1', s: P.get('s') || 'lv', d: P.get('d') === '1' ? -1 : 1 }, shown = 100;
+    function me() {   // what the site knows about you: game files first, then the class and level picked on Home
+      var sc = siteChar(), cls = (GAME && GAME.cls) || sc.cls || '', lv = (GAME && GAME.level) || +sc.level || 0;
+      cls = LCLS.filter(function (n) { return n.toLowerCase() === String(cls).toLowerCase(); })[0] || '';
+      return { fac: myFac(), cls: cls, lv: lv };
+    }
+    function eff() {   // the filters in use: unset ones follow you
+      var m = me();
+      return { fac: F.fac == null ? (m.fac || '') : F.fac, c: F.c == null ? m.cls : F.c, m: m };
+    }
+    function save() {
+      var o = new URLSearchParams();
+      if (F.q) o.set('q', F.q); if (F.fac != null) o.set('fac', F.fac); if (F.lo) o.set('lo', F.lo); if (F.hi) o.set('hi', F.hi);
+      if (F.k) o.set('k', F.k); if (F.z) o.set('z', F.z); if (F.c != null) o.set('c', F.c); if (F.hide) o.set('hide', '1');
+      if (F.s !== 'lv') o.set('s', F.s); if (F.d < 0) o.set('d', '1');
+      var u = location.pathname + (o.toString() ? '?' + o : ''); if (u !== location.pathname + location.search) history.replaceState(null, '', u);
+    }
+    function seg(name, val, opts) {
+      return '<span class="hq-seg" role="group" aria-label="' + name + '">' + opts.map(function (o) {
+        return '<button type="button" data-' + name + '="' + o[0] + '" class="' + (String(val) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</span>';
+    }
+    function controls() {
+      var e = eff(), m = e.m, zones = {};
+      INDEX.forEach(function (x) { if (x.w) zones[x.w] = 1; });
+      var dot = function (f) { return '<i class="hq-fd ' + f + '"></i>'; };
+      document.getElementById('hqFlt').innerHTML =
+        '<div class="hq-frow">' + findBox().replace('Find any quest"', 'Find a quest by name"') +
+        seg('fac', e.fac, [['', 'Both factions'], ['A', dot('A') + 'Alliance'], ['H', dot('H') + 'Horde']]) +
+        '<span class="hq-lvr"><span>Level</span><input type="number" min="1" max="60" inputmode="numeric" data-lo value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest level">' +
+        '<i>to</i><input type="number" min="1" max="60" inputmode="numeric" data-hi value="' + (F.hi || '') + '" placeholder="60" aria-label="Highest level">' +
+        (m.lv ? '<button type="button" class="hq-mylv" data-mylv title="Your level ' + m.lv + ': 3 below to 3 above">Mine</button>' : '') + '</span></div>' +
+        '<div class="hq-frow"><span class="hq-kinds">' + KINDS.map(function (k) { return '<button type="button" class="hq-chip' + (F.k & k[0] ? ' on' : '') + '" data-k="' + k[0] + '" aria-pressed="' + !!(F.k & k[0]) + '">' + k[1] + '</button>'; }).join('') + '</span>' +
+        '<label class="hq-sel"><span>Zone</span><select data-z><option value="">Any</option>' + Object.keys(zones).sort().map(function (z) { return '<option' + (z === F.z ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="hq-sel" title="Class quests of other classes are left out"><span>Class</span><select data-c><option value="">Any</option>' + LCLS.map(function (c) { return '<option' + (c === e.c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label>' +
+        (GAME ? '<button type="button" class="hq-chip' + (F.hide ? ' on' : '') + '" data-hide aria-pressed="' + F.hide + '">Hide done</button>' : '') +
+        '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>';
+      wire();
+    }
+    function wire() {
+      var box = document.getElementById('hqFlt'), inp = box.querySelector('.hq-find input');
+      box.querySelector('.hq-res').remove();
+      inp.value = F.q;
+      inp.addEventListener('input', function () { F.q = inp.value; shown = 100; draw(); });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var a = document.querySelector('#hqList tbody a'); if (a) a.click(); } });
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.fac != null) F.fac = b.dataset.fac;
+        else if (b.dataset.k) F.k ^= +b.dataset.k;
+        else if (b.hasAttribute('data-hide')) F.hide = !F.hide;
+        else if (b.hasAttribute('data-mylv')) { var l = me().lv; F.lo = Math.max(1, l - 3); F.hi = Math.min(60, l + 3); }
+        else if (b.hasAttribute('data-reset')) { F = { q: '', fac: null, lo: 0, hi: 0, k: 0, z: '', c: null, hide: false, s: 'lv', d: 1 }; }
+        else return;
+        shown = 100; controls(); draw();
+      });
+      box.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.hasAttribute('data-z')) F.z = t.value;
+        else if (t.hasAttribute('data-c')) F.c = t.value;
+        else if (t.hasAttribute('data-lo') || t.hasAttribute('data-hi')) {
+          var v = t.value ? cl(Math.round(+t.value), 1, 60) : 0; F[t.hasAttribute('data-lo') ? 'lo' : 'hi'] = v; t.value = v || '';
+        } else return;
+        shown = 100; draw();
+      });
+    }
+    function rows() {
+      var e = eff(), t = F.q.trim().toLowerCase(), lo = F.lo || 1, hi = F.hi || 60, ci = LCLS.indexOf(e.c);
+      if (lo > hi) { var sw = lo; lo = hi; hi = sw; }
+      var out = INDEX.filter(function (x) {
+        if (t && x.l.indexOf(t) < 0 && String(x.id) !== t) return false;
+        if (e.fac && x.f && x.f !== e.fac) return false;
+        if ((F.lo || F.hi) && (x.el < lo || x.el > hi)) return false;
+        if (F.k && !(x.k & F.k)) return false;
+        if (F.z && x.w !== F.z) return false;
+        if (ci >= 0 && x.cm && !(x.cm & (1 << ci))) return false;
+        if (F.hide && GAME && GAME.done.has(x.id)) return false;
+        return true;
+      });
+      var by = { lv: function (x) { return x.el; }, n: function (x) { return x.l; }, w: function (x) { return x.w.toLowerCase(); }, rl: function (x) { return x.rl; }, xp: function (x) { return x.xp; } }[F.s] || function (x) { return x.el; };
+      out.sort(function (a, b) { var p = by(a), q = by(b); return (p < q ? -1 : p > q ? 1 : 0) * F.d || a.el - b.el || a.n.localeCompare(b.n); });
+      return out;
+    }
+    function draw() {
+      save();
+      var list = rows(), e = eff(), box = document.getElementById('hqList');
+      var custom = F.q || F.fac != null || F.lo || F.hi || F.k || F.z || F.c != null || F.hide;
+      var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !custom;
+      var th = function (k, label, cls) { return '<th class="' + (cls || '') + '" aria-sort="' + (F.s === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (F.s === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
+      var st = function (x) {
+        if (!GAME) return '';
+        var lg = GAME.log[x.id];
+        return '<td class="st">' + (GAME.done.has(x.id) ? '<span class="hq-done" title="You did this quest">' + TICK + '</span>' : lg ? '<span class="hq-lg' + (lg.ready ? ' rd' : '') + '" title="' + (lg.ready ? 'Ready to hand in' : 'In your quest log') + '"></span>' : '') + '</td>';
+      };
+      var tags = function (x) {
+        var o = '';
+        var on = F.k === 0 ? 0 : F.k;   // (a kind you filter by is no news on every row)
+        if (x.k & 1 & ~on) o += '<em class="dn">Dungeon</em>'; if (x.k & 2 & ~on) o += '<em class="rd">Raid</em>'; if (x.k & 8 & ~on) o += '<em>Elite</em>'; if (x.k & 16 & ~on) o += '<em>PvP</em>';
+        if (x.cm) LCLS.forEach(function (c, i) { if (x.cm & (1 << i)) o += '<em class="cl" style="--c:' + CCOL[c] + '">' + c + '</em>'; });
+        return o;
+      };
+      var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (list.length === 1 ? 'quest' : 'quests') +
+        (((e.fac && F.fac == null) || (e.c && F.c == null)) ? '<i title="From your game files or the class you picked on Home"> · for your ' + [F.fac == null && e.fac ? FAC[e.fac] : '', F.c == null && e.c ? e.c : 'character'].filter(Boolean).join(' ') + '</i>' : '') + '</div>';
+      if (!list.length) { box.innerHTML = head + '<p class="hq-none">No quest matches these filters.</p>'; return; }
+      box.innerHTML = head + '<table><thead><tr>' + (GAME ? '<th class="st"><span class="vh">Status</span></th>' : '') + th('n', 'Quest') + th('w', 'Zone') + th('lv', 'Level', 'num') + th('rl', 'Req', 'num rq') + th('xp', 'XP', 'num xp') + '</tr></thead><tbody>' +
+        list.slice(0, shown).map(function (x) {
+          return '<tr' + (GAME && GAME.done.has(x.id) ? ' class="dn"' : '') + '>' + st(x) + '<td class="nm"><a class="hq-qa" href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' + tags(x) + '</td>' +
+            '<td class="zn">' + (x.f ? '<i class="hq-fd ' + x.f + '" title="' + FAC[x.f] + ' only"></i>' : '<i class="hq-fd"></i>') + esc(x.w || '') + '</td><td class="num">' + (x.lv > 0 ? x.lv : '<span class="hq-any" title="Takes your level">yours</span>') + '</td><td class="num rq">' + x.rl + '</td><td class="num xp">' + (x.xp ? nf(x.xp) : '') + '</td></tr>';
+        }).join('') + '</tbody></table>' +
+        (list.length > shown ? '<button type="button" class="hq-more" data-more>Show ' + nf(Math.min(100, list.length - shown)) + ' more <i>of ' + nf(list.length - shown) + '</i></button>' : '');
+    }
+    document.getElementById('hqList').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.s) { if (F.s === b.dataset.s) F.d = -F.d; else { F.s = b.dataset.s; F.d = b.dataset.s === 'xp' ? -1 : 1; } draw(); }
+      else if (b.hasAttribute('data-more')) { shown += 100; draw(); }
+    });
+    listRefresh = function () { if (INDEX) { controls(); draw(); } };
+    loadIndex().then(function () { controls(); draw(); if (!matchMedia('(pointer: coarse)').matches) document.querySelector('#hqFlt .hq-find input').focus(); })
+      .catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
+    game(); addEventListener('ws-files', function () { game(); });   // (the one further down is never reached on this page)
   }
 })();

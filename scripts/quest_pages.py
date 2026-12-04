@@ -6,7 +6,8 @@ One page per quest on Forever (in Blizzard's Forever data, test quests left out)
 description and link preview put in. This script writes the data the page reads:
 
   public/quest/data/q<NN>.json   100 files, quest id % 100: {id: record}  (record keys: see rec() below)
-  public/quest/data/index.json   {"q": {id: [name, level, where, faction, slug]}}  for the Find box and the Worker
+  public/quest/data/index.json   {"q": {id: [name, level, where, faction, slug, req level, kinds, classes, xp]}}  for the Find page
+                                 (kinds and classes: bits, see index_row())
 
 Same data as the Level route, so the two can never disagree:
   level-route/data quests-all.json (who, where, chain, flags), route-meta.json (objective spots on the route),
@@ -27,6 +28,17 @@ SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 LR = os.path.join(PUB, 'level-route/data')
 OUT = os.path.join(PUB, 'quest/data')
 CACHE = os.environ.get('QP_CACHE', '/tmp/quest-pages-cdb.json')
+def index_row(r, where):
+    """One quest on the Quests page (/quest/): what its filters and columns need. kinds: 1 dungeon, 2 raid, 4 class quest,
+    8 elite, 16 PvP, 32 on our Level route. classes: bit i = LIST_CLASSES[i] (only for class quests)."""
+    ty = r.get('ty') or ''
+    k = (1 if r.get('dn') or ty == 'Dungeon' else 0) | (2 if ty == 'Raid' else 0) | (4 if r.get('c') else 0) | (8 if ty == 'Elite' else 0) \
+        | (16 if ty == 'PvP' else 0) | (32 if r.get('rt') else 0)
+    cm = sum(1 << i for i, n in enumerate(LIST_CLASSES) if n in (r.get('c') or []))
+    return [r['n'], r['lv'], where, r['f'], r['sl'], r.get('rl') or r['lv'], k, cm, r.get('xp') or 0]
+
+
+LIST_CLASSES = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid']
 CLASSES = [(1, 'Warrior'), (2, 'Paladin'), (4, 'Hunter'), (8, 'Rogue'), (16, 'Priest'), (64, 'Shaman'), (128, 'Mage'), (256, 'Warlock'), (1024, 'Druid')]
 ALL_CLASSES = sum(m for m, _ in CLASSES)
 JUNK = re.compile(r'\b(test|unused|deprecated|nyi|zzold|placeholder|copy|reuseme)\b|[\[\]<>]|\(\d+\)|^z+[A-Z]', re.I)
@@ -518,7 +530,7 @@ def main():
         r['sl'] = slug(name)
         recs[q] = r
         where = r['dn']['n'] if r.get('dn') else (r['s'].get('z') or zname(v[5]) or '')
-        index[q] = [name, v[1], where, v[3], r['sl']]
+        index[q] = index_row(r, where)
 
     # items nobody drops: say where they come from instead (given on accept, another quest's reward, inside a container, crafted)
     def link(x): return [x, recs[x]['n'], recs[x]['sl']]
