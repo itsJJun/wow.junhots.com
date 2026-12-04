@@ -3178,10 +3178,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       // only when it is faster (Jun 3 Dec: "wouldnt that not screw up with the travel time?"): the trip's travel in the
       // nearby-first order against the route's own order, from where you are to the stop you go on from; the legs both
       // orders share cancel out, so only the ones that differ are worked out
+      // (the choice holds until newer game files say where you are: keyed by the file and the place only, not by your
+      // ticks or the stop you are at, which a tick moves on: 4 Dec CI, ticking Murloc Thieves swapped two stops)
       // (the choice holds until newer game files say where you are: a tick, you still stand where the file had you,
       // never flips the whole trip between the two orders. Check: 'tick changed another stop', 4 Dec)
       if (first.length) { var nf = first.concat(best.sts.filter(function (st) { return first.indexOf(st) < 0; })), tc = orderSecs(nf, best.sts, wh, hereStop),
-          nk = [pc0, Math.round(wh.wx), Math.round(wh.wy), snap && snap.t || 0, snap && snap.done ? snap.done.length : 0, logQ.size, hereStop ? hereStop.gi : -1].join(':'), nm0 = null;
+          nk = [pc0, Math.round(wh.wx), Math.round(wh.wy), snap && snap.t || 0, snap && snap.done ? snap.done.length : 0].join(':'), nm0 = null;
         // (one answer per place and state, kept for the last 40: a single slot let a short detour, e.g. "I did everything
         // before this" then Undo, overwrite the answer the page had before; CI buttons check 4 Dec)
         try { nm0 = JSON.parse(ls.get('lr.nearf.' + R.id) || 'null'); } catch (e) {}
