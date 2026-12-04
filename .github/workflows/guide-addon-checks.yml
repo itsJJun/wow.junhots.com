@@ -1,7 +1,8 @@
 # Junhots Guide addon checks (Jun, 2 Dec: no Pellet Gun button, then other zones' items). Runs on every change to the
 # addon download or what builds it: every quest item on every route must show in its quest's zone, and only there.
 #   items = scripts/check_guide_items.py   the download's own Use.lua, game functions faked
-#   plan  = scripts/check_guide_plan.py    a plan from the website pastes into this download, every route (Jun 4 Dec)
+#   plan  = scripts/check_guide_plan.py    a plan from the website pastes into this download, every route (Jun 4 Dec),
+#                                          and it hides the hearths the page's travel plan skips
 name: Junhots Guide checks
 on:
   pull_request:
@@ -11,6 +12,9 @@ on:
       - 'scripts/guide_quest_items.py'
       - 'scripts/check_guide_items.py'
       - 'scripts/check_guide_plan.py'
+      - 'scripts/guide_hearth_skip.cjs'
+      - 'public/level-route/index.html'
+      - 'public/level-route/data/travel.json'
       - 'public/assets/guide.js'
       - 'public/level-route/data/routes/**'
       - 'scripts/data/guide-quest-items.json'
@@ -34,5 +38,8 @@ jobs:
       - run: pip install lupa
       - name: Quest item buttons, every route quest
         run: python3 scripts/check_guide_items.py
-      - name: Website plans paste into this download, every route
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Website plans paste into this download, every route (and its hearths match the page's)
         run: python3 scripts/check_guide_plan.py
