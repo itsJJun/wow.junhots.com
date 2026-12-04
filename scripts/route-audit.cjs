@@ -133,11 +133,20 @@ function audit(R) {
   const dunAt = {};
   st.forEach((s, i) => { if (s.in && s.dq) (dunAt[s.dq] = dunAt[s.dq] || []).push(i); });
   st.forEach((s, i) => { if (s.in && !s.dq && s.w) for (const d in dunAt) if (dunAt[d].some(k => near(st[k].w, s.w, 60))) { dunAt[d].push(i); break; } });
-  Object.keys(dunAt).forEach(d => { const r0 = Math.min(...dunAt[d]), r1 = Math.max(...dunAt[d]);
-    st.forEach((s, i) => { if (s.t !== 'accept' || s.dq !== d || s.in || i <= r0 || i > r1 || firstAcc[s.q] !== i) return;
+  // runs: a dungeon's inside lines in a row, with no hearth, flight or far trip (400 yd from the door) between them.
+  // A pickup outside is flagged when it comes after the first run ends and before a later run starts.
+  Object.keys(dunAt).forEach(d => { const ks = [...new Set(dunAt[d])].sort((a, b) => a - b), door = (st[ks[0]] || {}).w, runs = [];
+    ks.forEach(k => { const r = runs[runs.length - 1];
+      if (r) { let gone = false; for (let j = r[1] + 1; j < k && !gone; j++) { const t = st[j]; if (t.t === 'hearth' || t.t === 'fly' || t.t === 'section' || t.w && door && (t.w[0] !== door[0] || Math.hypot(t.w[1] - door[1], t.w[2] - door[2]) > 400)) gone = true; }
+        if (!gone) { r[1] = k; return; } }
+      runs.push([k, k]); });
+    if (runs.length < 2) return;
+    const e0 = runs[0][1], r0 = runs[0][0], last = runs[runs.length - 1][0];
+    st.forEach((s, i) => { if (s.t !== 'accept' || s.dq !== d || s.in || i <= e0 || i > last || firstAcc[s.q] !== i) return;
+      if (!st.some((t, j) => j > i && t.q === s.q && t.in)) return;   // (its objective isn't inside)
       const x = QA[s.q] || [], by = p => tin[p] != null && tin[p] < r0;
       if ((x[10] || []).every(by) && (!(x[11] || []).length || x[11].some(by)) && (x[2] || 0) <= Math.floor(st[r0].lv || 1))
-        bad('dungeon ready', i, s.q, 'picked up after you first go into ' + d + ' (line ' + r0 + '): nothing it needs comes from inside'); }); });
+        bad('dungeon ready', i, s.q, 'picked up after your first run of ' + d + ' (lines ' + r0 + '-' + e0 + '): nothing it needs comes from inside, so it could have come along then'); }); });
   // [class quest]
   // (the same quest from several trainers, The Hunter's Path x3: one of them on the route is enough)
   const onR = new Set(st.filter(s => s.q).map(s => s.q)), left = R.left || {}, onN = new Set([...onR].map(name));
