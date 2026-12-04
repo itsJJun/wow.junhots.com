@@ -143,8 +143,8 @@
    "why": "\"Leave out\""
   },
   "page:addLogSteps": {
-   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead, test zone_ahead_test; on a trip 0.3.46 TripNext/CanNow); page 4 Dec works the moves out once per game file so a tick never moves a stop (guide thread told). Not yet: a route quest whose objective lines are all behind you coming again ahead; LOGAT memory (the addon keeps them while the log is the same)",
-   "fp": "8b6697d3da6f",
+   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Not yet: a route quest whose objective lines are all behind you coming again ahead; LOGAT memory (the addon keeps them while the log is the same)",
+   "fp": "393d3656292e",
    "status": "live",
    "test": "live_log_test"
   },
