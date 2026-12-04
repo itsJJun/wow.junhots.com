@@ -29,6 +29,7 @@ for (const f of files) {
     const to = (sib[x[0] + '|' + x[4]] || []).filter(k => k !== s.q && (QA[k][2] || 0) <= L && (!(XQ[k] || {}).mx || L <= XQ[k].mx)).sort((a, b) => QA[b][17] - QA[a][17])[0];
     if (!to) { console.log(path.basename(f) + ' line ' + i + ' ' + x[0] + ' (' + s.q + '): no quest for level ' + L); return; }
     const from = s.q; let add = 0;
+    (R.left = R.left || {})[from] = 'replaced by the same quest for your level bracket (' + to + '): the game offers this one only up to level ' + e.mx;
     st.forEach((t, j) => { if (j < i || t.q !== from) return; t.q = to;
       if (t.t === 'turnin' && t.xp != null) { const nx = qxp(to, Math.floor(t.lv || L)); add += nx - t.xp; t.xp = nx; t._at = j; } });
     if (add) { const at = st.findIndex(t => t._at != null); st.forEach((t, j) => { if (j >= at && t.lv != null) t.lv = Math.round(toLv(toXp(t.lv) + add) * 100) / 100; }); }
