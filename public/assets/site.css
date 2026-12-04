@@ -465,3 +465,7 @@ html.ws-site .seg3 button[aria-pressed="true"] small { color: var(--muted) !impo
 /* Craft finder: the Selling? column already says good / slow / no data, so the coloured side bars on each row go */
 html.ws-site tr.rec td:first-child { border-left-color: transparent !important; }
 html.ws-site .cmp .b span { background: color-mix(in srgb, var(--hl-bronze) 85%, var(--ink)); }
+/* step numbers: one disc style site-wide (dark disc, thin ring, ink number); the current one is bronze, like the first "how to start" step */
+html.ws-site :is(.bn, .rot-step .n) { background: var(--raised) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line2) !important; }
+html.ws-site :is(.bn.r, .bn.x) { color: var(--muted) !important; }
+html.ws-site .boss.hot .bn:not(.x) { background: color-mix(in srgb, var(--hl-bronze) 22%, var(--raised)) !important; box-shadow: inset 0 0 0 1px var(--hl-bronze) !important; }
