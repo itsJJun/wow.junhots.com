@@ -57,8 +57,17 @@ path_of = lambda tid: '/%s/' % SLUG[tid]
 esc = html.escape
 TODAY = datetime.date.today()
 
-MARK = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="var(--accent)"/>'
-        '<path d="M14.2 7.2v7a3.2 3.2 0 0 1-6.4.4" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round"/></svg>')
+# Own crest (4 Dec, daily idea 28): a bronze shield with a gold J and a small hearthstone gem. One file (also the tab
+# icon), so pages share it from the cache and a later change of the logo doesn't touch every page.
+CREST = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs>'
+         '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d396"/><stop offset=".5" stop-color="#dc9d48"/>'
+         '<stop offset="1" stop-color="#97652a"/></linearGradient>'
+         '<radialGradient id="f" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#3d2a15"/><stop offset="1" stop-color="#1c140a"/></radialGradient></defs>'
+         '<path d="M12 1.5 20.6 4.3v6.9c0 5.3-3.6 9.1-8.6 11.3-5-2.2-8.6-6-8.6-11.3V4.3z" fill="url(#g)"/>'
+         '<path d="M12 3.3 18.9 5.6v5.6c0 4.3-2.8 7.5-6.9 9.5-4.1-2-6.9-5.2-6.9-9.5V5.6z" fill="url(#f)"/>'
+         '<path d="M10.3 7.8h4.7M14.2 7.8v5.5a2.8 2.8 0 0 1-5.3 1.25" fill="none" stroke="url(#g)" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>'
+         '<path d="M12 17.5l1.05 1.05L12 19.6l-1.05-1.05z" fill="#e8b15e"/></svg>\n')
+MARK = '<img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28">'
 FILES_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
               '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg>')
 SPECULATION = ('<script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},'
@@ -652,8 +661,7 @@ def build_seo(updates):
     open(os.path.join(PUB, 'sitemap.xml'), 'w').write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s</urlset>\n' % urls)
     open(os.path.join(PUB, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' % SITE)
-    fav = MARK.replace('var(--accent)', '#e0a54c').replace('var(--on-accent)', '#1c1406').replace(' aria-hidden="true"', ' xmlns="http://www.w3.org/2000/svg"')
-    open(os.path.join(PUB, 'favicon.svg'), 'w').write(fav)
+    open(os.path.join(PUB, 'favicon.svg'), 'w').write(CREST)
 
 
 def main():
