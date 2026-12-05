@@ -9,7 +9,7 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), D = 'public/level-route/data/routes/';
 const base = process.argv[2] || '';
-const CHECKS = ['order', 'buttons', 'follow', 'play'], GROUP = +(process.env.GROUP || 3);
+const CHECKS = ['order', 'buttons', 'follow', 'play', 'trip'], GROUP = +(process.env.GROUP || 3);
 const all = fs.readdirSync(path.join(ROOT, D)).filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
 let changed = null;   // null = full
 if (base && !process.env.FULL) {

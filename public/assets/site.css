@@ -590,6 +590,7 @@ html.ws-site .trow .sub { display: block !important; white-space: nowrap; overfl
 html.ws-site .trow .sub .tg { font-size: 0 !important; padding: 0 !important; width: 13px; height: 13px; line-height: 13px !important; display: inline-block !important; text-align: center; vertical-align: -2px; margin-left: 4px; border-radius: 50%; }
 html.ws-site .trow .sub .tg::before { font-size: 10px; font-weight: 700; line-height: 13px; content: "★"; color: #ffd98a; }
 html.ws-site .trow .sub .tg.plan::before { content: "✓"; color: var(--good); }
+html.ws-site .trow .sub .tg.spi::before { content: "\2665"; color: #7fd8c0; }   /* Spirit-led pick: health back between fights (words in the hover) */
 html.ws-site .trow .sub .wn { margin-left: 6px; }
 /* ---- Rich look on every tool page (5 Dec, idea #2): the tool's icon in the gold ring before its title, and the faded
    zone map of its home group behind the top of the page (build_site.page_crest) ---- */
