@@ -742,6 +742,17 @@ def build_gather():
                  'today\'s auction price, the best zones for you, and the real ground when you zoom in.', body, active_top='gather'))
 
 
+def build_spells():
+    """Class spells (5 Dec, wowf.io idea #13): every class's trainer spells, Forever tooltip text, usual trainer cost and
+    what changed from Classic. Drawn by /assets/spells.js from /class-spells/data/ (scripts/class_spells.py, run by hand)."""
+    body = ('<div id="cs" class="cs"><p class="cs-meta">Loading the spells…</p></div>\n'
+            '<link rel="stylesheet" href="/assets/spells.css">\n<script src="/assets/spells.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'class-spells'), exist_ok=True)
+    open(os.path.join(PUB, 'class-spells/index.html'), 'w').write(
+        own_page('/class-spells/', 'Class spells · WoW Forever', 'Every class spell on WoW Forever: what each rank does, what the trainer charges, '
+                 'and what changed from Classic.', body, active_top='spells'))
+
+
 def build_404():
     body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
             '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
@@ -750,7 +761,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/']
     try:   # every quest page (src/quest.js serves them)
         qi = json.load(open(os.path.join(PUB, 'quest/data/index.json')))['q']
         paths += ['/quest/%s/%s' % (k, v[4]) for k, v in sorted(qi.items(), key=lambda kv: int(kv[0]))]
@@ -787,6 +798,7 @@ def main():
     build_404()
     build_quest()
     build_gather()
+    build_spells()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)
