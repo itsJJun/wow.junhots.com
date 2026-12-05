@@ -143,7 +143,7 @@
       Object.keys(D.z).forEach(function (um) {
         if (D.z[um][1] !== k || !ZO || !ZO[um]) return;
         g += '<path class="gm-zo" data-z="' + um + '" d="' + ZO[um][0] + '"/>';
-        var q = zc(um); if (q) lb += '<text x="' + f2(q[0]) + '" y="' + f2(q[1]) + '">' + esc(D.z[um][0]) + '</text>';
+        var q = zc(um); if (q) lb += '<text x="' + f2(q[0]) + '" y="' + f2(q[1]) + '" data-a="' + Math.round(q[2]) + '">' + esc(D.z[um][0]) + '</text>';
       });
       on.forEach(function (i) {
         var d = '';
@@ -158,7 +158,7 @@
       var px = OV * CW / 50, bx = k === 1 ? c.ox : c.ox - OV, bw = 50 + OV, vx = k === 1 ? c.x0 : c.x0 - px;
       var pic = '<svg x="' + f2(bx) + '" y="0" width="' + f2(bw) + '" height="' + f2(100 * AR) + '" viewBox="' + f2(vx) + ' ' + CY0 + ' ' + f2(CW + px) + ' ' + CH + '" preserveAspectRatio="none">';
       box = '<svg x="' + c.ox + '" y="0" width="50" height="' + f2(100 * AR) + '" viewBox="' + c.x0 + ' ' + CY0 + ' ' + CW + ' ' + CH + '" preserveAspectRatio="none">';
-      lbl[k] = box + '<g class="gm-lb" data-k="' + k + '">' + lb + '</g></svg>';
+      lbl[k] = box + '<g class="gm-lb" data-k="' + k + '"><text class="gm-cn" x="' + f2(c.x0 + CW * (k === 1 ? .6 : .5)) + '" y="' + f2(CY0 + CH * .045) + '" data-a="1e9">' + (k === 1 ? 'Kalimdor' : 'Eastern Kingdoms') + '</text>' + lb + '</g></svg>';
       pics[k] = '<g' + (k === 1 ? ' mask="url(#gmM1)"' : '') + '>' + pic + '<image href="' + MP + c.m + '.webp" x="0" y="0" width="1002" height="668"/></svg></g>';
       grounds[k] = pic + '<g class="gm-gr" data-k="' + k + '"></g></svg>';
       part[k] = box + g + '</svg>';
@@ -173,19 +173,37 @@
   // painted map over the first zoom steps (1x to 1.4x, one map, no pop); 16 x 16 tile pictures (32 px a tile) below 2.6x, 4 x 4 (128 px a tile) to 7x,
   // then the game's own 512 px tiles. Only the pictures in view load; the coarser layer stays under the finer one so nothing blinks.
   // zone names when zoomed in (board review 5 Dec, the gap vs wowf.io): fade in from 1.3x to 1.7x, the same size on screen at any zoom
-  function zc(um) {   // a zone's middle in continent-picture pixels: the middle of its outline's box
+  function zc(um) {   // where a zone's name goes (the zone file's label point, else the middle of its outline's box) and the box's size
     if (ZC[um] !== undefined) return ZC[um];
     var n = (ZO[um][0].match(/-?[\d.]+/g) || []).map(Number), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (var i = 0; i + 1 < n.length; i += 2) { x0 = Math.min(x0, n[i]); x1 = Math.max(x1, n[i]); y0 = Math.min(y0, n[i + 1]); y1 = Math.max(y1, n[i + 1]); }
-    return (ZC[um] = n.length > 1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : null);
+    var at = ZO[um][2] != null ? [ZO[um][1], ZO[um][2]] : [(x0 + x1) / 2, (y0 + y1) / 2];   // zones.json: [outline, label x, label y]
+    return (ZC[um] = n.length > 1 ? [at[0], at[1], (x1 - x0) * (y1 - y0)] : null);
   }
+  // at 1x the two continents and the big zones only (board review: wowf.io's last edge), every zone from 1.3x; a name that would
+  // cover another hides (bigger zones first), a name cut by the map's edge slides inside or hides; the hover card does the rest
   function labels(svg, vb) {
-    var w = svg.clientWidth || svg.parentNode.clientWidth || 800, op = cl((V.s - 1.3) / .4, 0, 1), px = (w < 600 ? 9.5 : 11) + Math.min(2, V.s - 1);
-    var k = (50 / CW) * (w / vb[2]);   // screen px per picture px
-    svg.classList.toggle('gm-zb', op > 0);
+    var w = svg.clientWidth || svg.parentNode.clientWidth || 800, all = V.s >= 1.3, px = (w < 600 ? 9.5 : 11) + Math.min(2, V.s - 1);
+    var k = (50 / CW) * (w / vb[2]), big = (w < 600 ? 9000 : 6000) / (V.s * V.s);   // screen px per picture px; a big zone at this zoom (picture px^2)
+    svg.classList.toggle('gm-zb', all);
+    var R = svg.getBoundingClientRect(), keep = [], ts = [];
     svg.querySelectorAll('.gm-lb').forEach(function (g) {
-      g.style.opacity = f2(op); if (!op) return;
-      g.setAttribute('font-size', f2(px / k)); g.setAttribute('stroke-width', f2(3 / k));
+      g.setAttribute('font-size', f2(px / k)); g.setAttribute('stroke-width', f2(3 / k)); g.style.opacity = all ? 1 : .85;
+      g.querySelectorAll('text').forEach(function (t) { ts.push(t); });
+    });
+    ts.sort(function (a, b) { return +b.dataset.a - +a.dataset.a; }).forEach(function (t) {
+      var cn = t.classList.contains('gm-cn'), on = cn ? V.s < 1.6 : all || +t.dataset.a >= big;
+      t.removeAttribute('transform');
+      if (cn) t.setAttribute('font-size', f2((w < 600 ? 12 : 15) / k));
+      if (!on) { t.setAttribute('visibility', 'hidden'); return; }
+      t.setAttribute('visibility', 'visible');
+      var r = t.getBoundingClientRect(), m = 4, cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      if (cx < R.left || cx > R.right || cy < R.top || cy > R.bottom || r.width > R.width - 2 * m) { t.setAttribute('visibility', 'hidden'); return; }
+      var dx = r.left < R.left + m ? R.left + m - r.left : r.right > R.right - m ? R.right - m - r.right : 0, dy = r.top < R.top + m ? R.top + m - r.top : r.bottom > R.bottom - m ? R.bottom - m - r.bottom : 0;
+      if (dx || dy) t.setAttribute('transform', 'translate(' + f2(dx / k) + ' ' + f2(dy / k) + ')');
+      var b = { l: r.left + dx - 3, r: r.right + dx + 3, t: r.top + dy - 2, b: r.bottom + dy + 2 };
+      if (keep.some(function (o) { return b.l < o.r && b.r > o.l && b.t < o.b && b.b > o.t; })) { t.setAttribute('visibility', 'hidden'); return; }
+      keep.push(b);
     });
   }
   function ground(svg, vb) {
@@ -233,6 +251,7 @@
       }
       h += '<g class="gm-ter" style="opacity:' + f2(fade) + '">' + g + '</g>';
     }
+    h += zoneFrame(b);
     var w = mv.clientWidth || 800, r = (w < 600 ? 3 : 4.2) * vb[2] / w, sw = (w < 600 ? 1 : 1.4) * (fade > .3 ? 1.5 : 1) * vb[2] / w;   // dots stay the same size on screen
     // one spot can grow several herbs or ores (the game picks one each time): those spots are split pies
     var at = {}, keys = [];
@@ -259,6 +278,16 @@
     h += '<g class="gm-dots' + (POP ? ' gm-pop' : '') + (fade > .3 ? ' gm-zin' : '') + '">' + g + '</g>'; POP = false;   // on the real ground: dark rim, soft shadow
     mv.innerHTML = '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice">' + h + '</svg>';
     root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MAXZ() : V.s <= 1; });
+  }
+  // an open zone (board review 5 Dec: you couldn't see where the Barrens ends): everything outside it dimmed, its own soft border,
+  // and the neighbours you can see stay zones you can hover and click
+  function zoneFrame(b) {
+    var k = D.z[S.z] && D.z[S.z][1], c = CONT[k]; if (!b || !ZO || !ZO[S.z] || !c) return '';
+    var to = function (d) { return d.replace(/(-?[\d.]+) (-?[\d.]+)/g, function (m, x, y) {
+      var Y = c.L - x / 1002 * c.W, X = c.T - y / 668 * c.H; return f2((b[4] - Y) / (b[4] - b[2]) * 100) + ' ' + f2((b[3] - X) / (b[3] - b[1]) * 100 * AR); }); };
+    var own = to(ZO[S.z][0]), nb = '';
+    Object.keys(D.z).forEach(function (um) { if (+um !== S.z && D.z[um][1] === k && ZO[um]) nb += '<path class="gm-zo" data-z="' + um + '" d="' + to(ZO[um][0]) + '"/>'; });
+    return '<path class="gm-out" fill-rule="evenodd" d="M-400 -400H500V500H-400Z' + own + '"/>' + nb + '<path class="gm-own" d="' + own + '"/>';
   }
   function MAXZ() { return LOOK === 'paint' ? 4 : S.z ? 8 : 16; }   // the painted maps are small pictures: past 4x they only blur
   function zoom(f, fx, fy) {   // f: factor; fx, fy: the point under the mouse (0-1 of the map box), kept still
@@ -323,7 +352,7 @@
         return '<span class="gm-tn"><i style="background:' + colourOf(x[0]) + '"></i>' + esc(D.n[x[0]][1]) + '<em>' + nf(x[1]) + '</em></span>'; }).join('') +
         (n ? '' : '<span class="gm-tn">None of what you picked</span>') + '<small>Click to open the zone</small>';
       tp.hidden = false; var bz = m.getBoundingClientRect(), tw2 = tp.offsetWidth, th2 = tp.offsetHeight, mx2 = e.clientX - bz.left, my2 = e.clientY - bz.top;
-      if (V.s < 1.2) {   // whole map: the card sits at the top of the other continent, next to the gap, so it never covers the one you look at
+      if (!S.z && V.s < 1.2) {   // whole map: the card sits at the top of the other continent, next to the gap, so it never covers the one you look at
         tp.style.left = (D.z[um][1] === 1 ? bz.width / 2 + 12 : bz.width / 2 - 12 - tw2) + 'px'; tp.style.top = '12px';
       } else {   // zoomed in: beside the mouse, on the side away from the zone's middle
         var zb = zo.getBoundingClientRect(), left = e.clientX < zb.left + zb.width / 2;
@@ -347,7 +376,7 @@
   });
   root.addEventListener('pointerup', function (e) {
     // both continents: a press and release without a drag on a zone opens it (the map holds the pointer, so the click lands on the map, not the zone)
-    var d = drag; drag = null; if (!d || d.moved || S.z) return;
+    var d = drag; drag = null; if (!d || d.moved) return;   // in a zone too: a dimmed neighbour opens
     var el = document.elementFromPoint(e.clientX, e.clientY), zo = el && el.closest('.gm-zo'); if (!zo) return;
     S.z = +zo.dataset.z; S.zPicked = true; tip().hidden = true; if (!S.picked) S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render();
   });
