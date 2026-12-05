@@ -22,6 +22,10 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   merchant_alpha0  Pets: MerchantFrame:SetAlpha(0) under its own window; ah_alpha0: Market's AuctionHouseFrame:SetAlpha(0):
                    game buttons left uncovered take clicks nobody can see; _covered: fully covered passes
   invisible_button a shown button at alpha 0 that still takes the mouse
+  old_kit          an addon bundling a JunhotsKit older than kit_minor.json (fixes like K.Glint would be missing)
+  anchor_mix       5 Dec: Junhots Gear 0.2.5 slot view divider pinned TOPLEFT + RIGHT drew through the panel, rows
+                   overlapped and caught clicks; _slant: two top anchors at different heights; _ok: two corners;
+                   _code: the same in code the test game never runs (JunhotsKit K.Glint: TOP + BOTTOM + a tweened LEFT)
 """
 import json, os, subprocess, sys, tempfile
 
@@ -49,6 +53,15 @@ f:SetFrameStrata("HIGH"); f:EnableMouse(true); f:Hide()
 f:SetPoint("TOPLEFT", {win}, "TOPLEFT", 0, 0); f:SetSize(820, {h})
 f:RegisterEvent("{ev}"); f:RegisterEvent("{close}")
 f:SetScript("OnEvent", function(_, e) local open = e == "{ev}"; {win}:SetAlpha(open and 0 or 1); f:SetShown(open) end)
+'''
+# a window that opens on its slash command, with one divider line (line = how the divider is anchored)
+PANEL = '''
+local w = CreateFrame("Frame", "GatePanelWindow", UIParent)
+w:SetSize(400, 300); w:SetPoint("CENTER"); w:Hide()
+local d = w:CreateTexture(nil, "ARTWORK"); d:SetHeight(1)
+{line}
+SLASH_GATEPANEL1 = "/gatepanel"
+SlashCmdList.GATEPANEL = function() w:SetShown(not w:IsShown()) end
 '''
 INVISIBLE = '''
 local b = CreateFrame("Button", "GateInvisibleButton", UIParent)
@@ -133,6 +146,24 @@ local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) e
                                     'MerchantFrameTab2:EnableMouse(a > 0) end)\n'}, None),
     'ah_alpha0_covered': ({'Core.lua': ALPHA0.format(win='AuctionHouseFrame', ev='AUCTION_HOUSE_SHOW', close='AUCTION_HOUSE_CLOSED', h=600)}, None),
     'invisible_button': ({'Core.lua': INVISIBLE}, 'shown at alpha 0 but still takes the mouse'),
+    # Gear 0.2.5 slot view (5 Dec): a 1 px divider pinned TOPLEFT + RIGHT grew to the window's middle (a line through the
+    # panel), rows pinned the same way overlapped and caught each other's clicks; found when the window opens (/command)
+    'anchor_mix': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("RIGHT", w, "RIGHT", -10, 0)')},
+                   'is pinned by its top and a middle point'),
+    'anchor_slant': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -60)')},
+                     'two anchors on the same height point to different places'),
+    # code the stand-in never runs: JunhotsKit K.Glint pinned TOP + BOTTOM, then a tween moved its LEFT (width ignored)
+    'anchor_mix_code': ({'Core.lua': '''
+local function glint(region)
+  local g = region:CreateTexture(nil, "OVERLAY")
+  g:SetPoint("TOP"); g:SetPoint("BOTTOM"); g:SetWidth(36)
+  C_Timer.NewTicker(10, function() g:SetPoint("LEFT", region, "LEFT", 5, 0) end)
+end
+if false then glint(UIParent) end
+'''}, 'is anchored TOP and then LEFT'),
+    # an old JunhotsKit copy must not ship (board 5 Dec: kit fixes reach every addon)
+    'old_kit': ({'Core.lua': 'local x = 1', 'Libs/JunhotsKit/JunhotsKit.lua': 'local MINOR = 3\nlocal K = {}\n'}, 'bundles JunhotsKit MINOR 3'),
+    'anchor_ok': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -40)')}, None),
     # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
     'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'
                                 + SPELLPAGE.format(anchor='6, -77', hook='')}, 'the tab seems to do nothing'),
@@ -150,6 +181,7 @@ def make(root, name, files):
         f.write(TOC.format(name=name, files='\n'.join(names)))
     for k, v in files.items():
         if not k.startswith('_'):
+            os.makedirs(os.path.dirname(os.path.join(d, k)), exist_ok=True)
             with open(os.path.join(d, k), 'w') as f:
                 f.write(v)
     return d
