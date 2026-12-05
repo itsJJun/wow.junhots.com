@@ -326,7 +326,7 @@ function pages() {
   {
     const { execFileSync } = require('child_process');
     const vers = {};
-    for (const n of ['GearSnapshot', 'JunhotsGuide']) {
+    for (const n of ['GearSnapshot', 'JunhotsGuide', 'JunhotsGear']) {
       try {
         const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'downloads', n + '.json'), 'utf8')).addon;
         const toc = execFileSync('unzip', ['-p', path.join(ROOT, 'downloads', n + '.zip'), `${n}/${n}.toc`]).toString();
