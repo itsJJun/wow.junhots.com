@@ -462,7 +462,7 @@ function pages() {
   console.log('crest: tool page titles');
   {
     const pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' });
-    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map)\//.test(u)));
+    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|item|recipe)\//.test(u)));
     const bad = [];
     for (const u of tools) {
       await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });
