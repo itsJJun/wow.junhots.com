@@ -1396,6 +1396,16 @@ function pages() {
   // ---- items: item and recipe pages (5 Dec, wowf.io ideas 4 and 5) ----
   console.log('items: item and recipe pages, their lists, upgrade and known recipe from your game file');
   {
+    // item names (board 5 Dec, after "test" took High Test Eternium Fishing Line): db_pages.py lists every item it leaves out that
+    // Blizzard's Forever item data or the auction house has; each must carry a dev marker, never just a plain word
+    {
+      const DR = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/dropped-items.json'), 'utf8')).items;
+      const DEV = /<[A-Z]{2,}>|^\[|\bNYI\b|REUSEME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|^Unused\b|\((test|old)\)|^zz|\bPH\b|\bQA\b|\bDEV\b|\bDNT\b|\bTMP\b|^OLD\b|^Monster - |\btest\b|^\d+ (Green|Blue|Epic|Purple)\b/i;
+      const bad = (DR || []).filter(r => !DEV.test(r[1] || '') || /^High Test\b/i.test(r[1]));
+      const I71 = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i71.json'), 'utf8'));
+      DR && !bad.length && I71[19971] ? ok('items', 'scripts/data/dropped-items.json', `${DR.length} items left out, every one a dev entry ("Test Fire Sword", "Monster - Torch", "DEPRECATED ITEM"); High Test Eternium Fishing Line has its page`)
+        : fail('items', 'scripts/data/dropped-items.json', 'a real item is left out: ' + JSON.stringify({ bad: bad.slice(0, 8), fishingLine: !!I71[19971] }));
+    }
     const pg = await newPage(), txt = sel => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, sel);
     const count = () => pg.evaluate(() => { const b = document.querySelector('.hq-cnt b'); return b ? +b.textContent.replace(/\D/g, '') : 0; });
     // an item page: tooltip, sources and uses, the address gets its name
