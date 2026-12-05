@@ -9,6 +9,14 @@
   },
   {
     "date": "2026-12-05",
+    "kind": "new",
+    "title": "Gathering map: both continents at once",
+    "text": "The map now opens on Kalimdor and the Eastern Kingdoms together, with every spot of the herbs or ores you picked. Hover a zone to see how many it has, click it to open that zone's own map, and use Both continents to go back.",
+    "link": "/gathering-map/",
+    "linkText": "Gathering map"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "fix",
     "title": "Class spells: what your spell power adds",
     "text": "The numbers in each spell are the base from the game files. The game's tooltip also adds your gear's spell damage and your talents, so it shows more. Each damage or healing spell now says how much of your spell power it adds, and with your game file loaded it works out the number for your gear.",
