@@ -92,9 +92,15 @@
 .gm-world .gm-wg.dim { opacity: .14; }
 .gm-world .gm-zo { fill: transparent; stroke: transparent; stroke-width: 1.6px; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .12s var(--ease), stroke .12s var(--ease); }
 .gm-world .gm-zo:hover { fill: #ffe39a24; stroke: #f4dc9a; }
+/* an open zone: the rest dimmed and a little greyed, its own soft border; neighbours light up under the mouse and open on a click */
+.gm-out { fill: #0b0e12; opacity: .5; pointer-events: none; }
+.gm-own { fill: none; stroke: #f4dc9a99; stroke-width: 1.5px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.gm-map:not(.world) .gm-zo { fill: transparent; stroke: transparent; stroke-width: 1.4px; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .12s var(--ease), stroke .12s var(--ease); }
+.gm-map:not(.world) .gm-zo:hover { fill: #ffe39a1a; stroke: #f4dc9acc; }
 /* zoomed in: soft zone borders and names (fade in from 1.3x) */
 .gm-world.gm-zb .gm-zo { stroke: #f4dc9a40; }
 .gm-world.gm-zb .gm-zo:hover { stroke: #f4dc9a; }
+.gm-world .gm-lb .gm-cn { fill: #e8d3a2b3; letter-spacing: .22em; text-transform: uppercase; }
 .gm-world .gm-lb { pointer-events: none; font-family: var(--head); fill: #f1e2bdd9; stroke: #000000c0; paint-order: stroke; stroke-linejoin: round; text-anchor: middle; dominant-baseline: middle; letter-spacing: .04em; }
 .gm-world.gm-pop .gm-wg { animation: gm-wpop .45s var(--ease) both; }
 @keyframes gm-wpop { from { opacity: 0; } }

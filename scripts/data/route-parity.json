@@ -143,11 +143,10 @@
    "why": "\"Leave out\""
   },
   "page:addLogSteps": {
-   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test). Not yet: LOGAT memory (the addon works it out again from where you are; the nearest stop ahead stays the nearest)",
+   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test).. Same-NPC follow-up only when this hand-in is its last open pre-quest: ported (Live.lua LastPre, last_pre_test). 5 Dec (route #210), ported 0.3.85: a quest's own pre-quests don't count in the zone-ahead guard only while the game has you in that zone (Live.lua ZoneAhead wentOn, GetRealZoneText; fel_zone_test); a line from your log keeps the stop it was put at while that stop is still ahead (Live.lua Keep: pick-up place 'a', ready hand-in 'ar', side trip 's', objective again 'd'), worked out fresh on newer game files (XP, level, log), the addon's LOGAT/keepK (tick_keep_test on the route thread's CI states, level-route/cases/ci-states-5dec.json)",
    "fp": "a3f085adb7dc",
-   "status": "todo",
-   "test": "live_log_test",
-   "why": "Not yet (5 Dec): in the zone-ahead guard (a line between leaving the zone and the route's own pickup done = you went on), the quest's own pre-quests no longer count: you had to do them to have it (Flawless Fel Essence with Lord Banehollow's quest done never moved; case fel-essence-zone). Port to Live.lua ZoneAhead, then status live Also (5 Dec): the same-NPC follow-up is taken only when this hand-in is its last open pre-quest (Making Sense of It needs all three Un'Goro crystal quests; buttons check on Undead Paladin). Page 5 Dec: an objective drawn ahead from your log keeps the place it was drawn at while that place is past where your game files have you (HEREG), so a tick never moves it (CI order check, Gnome Warrior: Buzzbox 411 moved past How Big a Threat? when Washed Ashore was ticked). Same for a log quest's pickup place, objective lines and side trip (keepK), and the Fel Essence pre-quest rule counts only while your game files have you in that zone (play check 5 Dec, Troll Priest 54, Alas, Andorhal)."
+   "status": "live",
+   "test": "live_log_test"
   },
   "page:ahCost": {
    "status": "page",
@@ -405,11 +404,10 @@
    "test": "list_test"
   },
   "page:findHere0": {
-   "addon": "Core.lua OwnHere. Page 4 Dec PM: a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG): ported (OwnHere gs)",
+   "addon": "Core.lua OwnHere. Page 4 Dec PM: a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG): ported (OwnHere gs). 5 Dec (route #210), ported 0.3.85: ticks never move you past a line added from your log you haven't done (OwnHere addU/liveBefore: a live line sits right after its .at), and that line is where you are (tick_keep_test)",
    "fp": "9125f8bbf62d",
-   "status": "todo",
-   "test": "list_test",
-   "why": "Page 5 Dec: ticks never move you past a line added from your log that you have not done (HEREG = the last line your game files alone have done). Not yet in the addon; port, then live"
+   "status": "live",
+   "test": "list_test"
   },
   "page:firstDo": {
    "addon": "Core.lua S.firstDo",
