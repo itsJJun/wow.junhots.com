@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "new",
+    "title": "Gear Snapshot 1.15: your own spell tooltips on Class spells",
+    "text": "Gear Snapshot now saves each spell in your spellbook as its tooltip shows it in the game, with your gear, talents and buffs in the numbers, plus your talent ranks. Load the file and Class spells shows your own numbers next to the base ones, like Shadow Bolt 567 to 596 instead of 188 to 210.",
+    "link": "/class-spells/?c=warlock&s=shadow-bolt",
+    "linkText": "Class spells"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "fix",
     "title": "Class spells: what your spell power adds",
     "text": "The numbers in each spell are the base from the game files. The game's tooltip also adds your gear's spell damage and your talents, so it shows more. Each damage or healing spell now says how much of your spell power it adds, and with your game file loaded it works out the number for your gear.",

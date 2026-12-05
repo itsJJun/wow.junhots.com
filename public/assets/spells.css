@@ -95,6 +95,11 @@
 /* what spell power adds in game (the numbers above are the base) */
 .cs-pow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; max-width: 72ch; font-size: 13px; color: var(--gquiet); cursor: help; }
 .cs-pow b { color: #c9a0ff; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cs-pow.you { display: grid; gap: 2px; padding: 7px 10px; border-radius: 4px; background: #c9a0ff12; box-shadow: inset 2px 0 0 #8f6ad0; }
+.cs-pow.you b { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #c9a0ff; }
+.cs-pow.you span { color: var(--gbody); font-size: 13.5px; line-height: 1.5; }
+.cs-pow.you em { font-style: normal; font-weight: 600; color: #e2ccff; font-variant-numeric: tabular-nums; }
+.cs-pow.you i { font-style: normal; color: var(--gquiet); white-space: nowrap; }
 .cs-none { color: var(--gquiet); }
 .cs-foot { margin: 6px 0 0; font-size: 12px; color: var(--gfaint); }
 /* narrow: the nine class icons in one row, each name in its title (the page title says which class) */
@@ -125,6 +130,8 @@ html.ws-site[data-theme="light"] .cs-h:hover .cs-nm b { color: #8e6427; }
 html.ws-site[data-theme="light"] .cs-tx { color: #6b4a12; }
 html.ws-site[data-theme="light"] .cs-tx mark { color: #1d6b28; background: #5fd16a26; box-shadow: 0 1px 0 #3a9a46; }
 html.ws-site[data-theme="light"] .cs-pow b { color: #6a3aa8; }
+html.ws-site[data-theme="light"] .cs-pow.you { background: #6a3aa80f; box-shadow: inset 2px 0 0 #6a3aa8; }
+html.ws-site[data-theme="light"] .cs-pow.you em { color: #4b2385; }
 html.ws-site[data-theme="light"] .cs-cl { background: #0000000a; box-shadow: inset 2px 0 0 var(--line); }
 html.ws-site[data-theme="light"] :is(.cs-you b, .cs-tr) { color: var(--ink); }
 html.ws-site[data-theme="light"] .cs-load { color: #8e6427; border-bottom-color: #8e642788; }

@@ -105,6 +105,9 @@ fs.writeFileSync(SPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 5
   `[1] = {\n["id"] = 14281,\n["stats"] = {\n["armor"] = 56,\n["shasplpwr"] = 93,\n},\n},\n[5] = {\n["id"] = 1,\n["stats"] = {\n["shasplpwr"] = 73,\n["splpwr"] = 60,\n},\n},\n` +
   `[7] = {\n["id"] = 2,\n["stats"] = {\n["splpwr"] = 56,\n["spldmg"] = 7,\n["firsplpwr"] = 23,\n["splheal"] = 9,\n},\n},\n},\n` +
   `["talents"] = {\n{\n["points"] = 17,\n},\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// the same Warlock with Gear Snapshot 1.15's own tooltips: Jun's in-game Shadow Bolt Rank 8 (567 to 596, 2.9 sec cast, 315 Mana)
+const SPT = path.join(TMP, 'spt', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(SPT));
+fs.writeFileSync(SPT, fs.readFileSync(SPF, 'utf8').replace('["time"] = 1795500000,', '["time"] = 1795500100,\n["addon"] = "1.15",\n["tips"] = {\n[11660] = {\n["d"] = "Sends a shadowy bolt at the enemy, causing 567 to 596 Shadow damage.",\n["c"] = 2900,\n["m"] = 315,\n},\n},'));
 // a level 12 Warlock holding Felweaver's Staff and nothing else (Rares: loot that's an upgrade for you, 5 Dec)
 const UPF = path.join(TMP, 'upf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(UPF));
 fs.writeFileSync(UPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 12,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n[16] = {\n["id"] = 284287,\n["name"] = "Felweaver's Staff",\n},\n},\n}\n`);
@@ -610,6 +613,16 @@ function pages() {
     await pg.keyboard.press('Escape');
     await until(pg, async () => /^436 to 458/.test((await pw()).pow), 6000); spw = await pw();
     /^436 to 458with your gear's 289 Shadow damage \(\+86% of it\), before talents and buffs$/.test(spw.pow) ? ok('spells', '/class-spells/?s=shadow-bolt', 'your gear: "' + spw.pow.replace('458', '458 ') + '"') : fail('spells', '/class-spells/?s=shadow-bolt', 'with a file: ' + JSON.stringify(spw));
+    // Gear Snapshot 1.15: the rank you know shows your own tooltip (gear, talents and buffs in it), and your cast time when it differs
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SPT);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /In your game/.test((await pw()).pow), 6000); spw = await pw();
+    const em = await pg.evaluate(() => [...document.querySelectorAll('.cs-sp.open .cs-pow.you em')].map(e => e.textContent).join(','));
+    /^In your gameSends a shadowy bolt at the enemy, causing 567 to 596 Shadow damage\. 2\.9 sec cast$/.test(spw.pow) && em === '567,596'
+      ? ok('spells', '/class-spells/?s=shadow-bolt', 'Gear Snapshot 1.15 file: Shadow Bolt R8 "' + spw.pow.replace('game', 'game: ') + '" (Jun\'s tooltip)') : fail('spells', '/class-spells/?s=shadow-bolt', 'tooltip file: ' + JSON.stringify({ spw, em }));
     pg.errs.length ? fail('spells', '/class-spells/', pg.errs.join(' | ')) : ok('spells', '/class-spells/', 'no script errors');
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });

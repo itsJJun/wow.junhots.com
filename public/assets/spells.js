@@ -74,6 +74,15 @@
   // (Jun, 5 Dec, level 57: Shadow Bolt Rank 8 says 567-596 in game = (188-210 + 0.857 x his gear's 289 Shadow damage) x his talents)
   var SCHOOL = { 2: ['hol', 'Holy'], 4: ['fir', 'Fire'], 8: ['nat', 'Nature'], 16: ['fro', 'Frost'], 32: ['sha', 'Shadow'], 64: ['arc', 'Arcane'] };
   function spLine(r) {
+    // Gear Snapshot 1.15+: your own tooltip for this rank, as the game shows it (gear, talents and buffs in it)
+    var tp = GAME && GAME.cls === S.c && GAME.tips && GAME.tips[r[0]];
+    if (tp && tp.d) {
+      var base = r[5][1] || '', bms = /sec cast/.test(base) ? Math.round(parseFloat(base) * 1000) : /instant/i.test(base) ? 0 : null;
+      var cast = tp.c != null && tp.c !== bms ? (tp.c ? +(tp.c / 1000).toFixed(2) + ' sec cast' : 'Instant') : '';   // only when yours differs
+      var extra = [tp.m && tp.m + ' Mana' !== r[5][0] ? tp.m + ' Mana' : '', cast].filter(Boolean).join(' · ');
+      return '<div class="cs-pow you" title="Your tooltip in the game (from your Gear Snapshot file): your gear, talents and buffs are in these numbers">' +
+        '<b>In your game</b><span>' + String(tp.d).split(/(\d[\d,.]*\d|\d)/).map(function (x, k) { return k % 2 ? '<em>' + esc(x) + '</em>' : esc(x); }).join('') + (extra ? ' <i>' + esc(extra) + '</i>' : '') + '</span></div>';
+    }
     var p = r[11]; if (!p) return '';
     var sc = SCHOOL[p[1]], what = p[2] ? 'healing' : (sc ? sc[1] : 'spell') + ' damage', pc = Math.round(p[0] * 100) + '%';
     var g = GAME && GAME.cls === S.c && GAME.sp, n = 0;
@@ -274,7 +283,8 @@
       if (db.talents) Object.keys(db.talents).forEach(function (k) { pts[+k] = +(db.talents[k] && db.talents[k].points) || 0; });   // points per talent tree
       var sp = {};   // spell power on your gear, by stat (splpwr all, spldmg damage, splheal healing, shasplpwr Shadow...)
       if (db.gear) Object.keys(db.gear).forEach(function (k) { var st = db.gear[k] && db.gear[k].stats; if (st) Object.keys(st).forEach(function (n) { if (/spl(pwr|dmg|heal)$/.test(n)) sp[n] = (sp[n] || 0) + (+st[n] || 0); }); });
-      GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null, sp: Object.keys(sp).length ? sp : null };
+      GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null, sp: Object.keys(sp).length ? sp : null,
+        tips: db.tips && typeof db.tips === 'object' ? db.tips : null };   // (Gear Snapshot 1.15) your spells as their tooltips show them
       // your file picks your class, unless the address asked for another one
       if (first && !P.get('c') && GAME.cls !== S.c && CL.some(function (x) { return x[0] === GAME.cls; })) load(GAME.cls); else if (D) draw();
     }).catch(function () {});
