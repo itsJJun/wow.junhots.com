@@ -1039,6 +1039,39 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- craft: Craft finder + Profession leveling: the 9 missing crafts, Mooncloth's cooldown, vendor prices only from unlimited stock (board review 5 Dec) ----
+  {
+    // 5 Dec (board review): the 9 crafts the data left out are in both tools (scripts/craft_extra.py). Mooncloth says
+    // "once every 4 days" and never makes a leveling step; a vendor price counts only where a vendor has unlimited stock
+    // (Auctionator remembers limited ones too: Strange Dust), on prices from the page and from your own file.
+    const NINE = [18560, 1294289, 1230117, 4508, 1244645, 1244646, 1244647, 1244648, 1231583];
+    let p = 'tailoring-finder/', pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    const f = await pg.evaluate(n => ({ nine: BUILTIN.recipes.filter(r => n.includes(r.sp)).length, lim: BUILTIN.vlim.includes('10940') && !('10940' in BUILTIN.vendor) }), NINE);
+    await pg.fill('#q', 'mooncloth'); await pg.waitForTimeout(800);
+    const row = await pg.evaluate(() => { const r = [...document.querySelectorAll('#rows tr')].find(tr => { const n = tr.querySelector('.rname span[data-item]'); return n && n.textContent === 'Mooncloth'; }); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+    f.nine === 9 && f.lim && /once every 4 days/.test(row) && /from Qia \(Everlook/.test(row)
+      ? ok('craft', '/' + p, 'the 9 missing crafts are in; Mooncloth: "once every 4 days", pattern from Qia; Strange Dust has no vendor price')
+      : fail('craft', '/' + p, JSON.stringify({ f, row: row.slice(0, 160) }));
+    pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    p = 'profession-leveling/'; pg = await newPage();
+    await pg.goto(BASE + p + '#tailoring', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#steps .shead').length > 0), 8000);
+    const nine = await pg.evaluate(n => Object.values(DATA.profs).flatMap(x => x.recipes).filter(r => n.includes(r.id)).length, NINE);
+    const steps = await pg.evaluate(() => [...document.querySelectorAll('#steps .shead .nm')].map(e => (e.childNodes[0] || {}).textContent || '').map(t => t.trim()));
+    // your own Auctionator file says a vendor sold Strange Dust (limited stock), Copper Rod and Simple Wood (unlimited)
+    await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('prof-leveling-v1') || '{}'); s.market = { prices: {}, vendor: { '10940': 1, '6217': 1, '4470': 1 }, scan: DATA.scan + 1, items: 3, name: 'Auctionator.lua' }; localStorage.setItem('prof-leveling-v1', JSON.stringify(s)); });
+    await pg.goto(BASE + p + '#enchanting', { waitUntil: 'load' }); await pg.reload({ waitUntil: 'load' });   // (a new #hash alone doesn't reload)
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#shop tr').length > 3), 8000);
+    const shop = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('#shop tr')].map(tr => [...tr.cells].map(c => c.textContent.trim())).filter(c => c.length > 2).map(c => [c[0], c.join(' ')])));
+    const vend = n => /Vendor/.test(Object.entries(shop).find(([k]) => k.startsWith(n))?.[1] || '');
+    const has = n => Object.keys(shop).some(k => k.startsWith(n));
+    nine === 9 && steps.length && !steps.includes('Mooncloth') && has('Strange Dust') && !vend('Strange Dust') && vend('Copper Rod')
+      ? ok('craft', '/' + p, `the 9 crafts are in; no Mooncloth step in ${steps.length} Tailoring steps; your file's vendor price counts for Copper Rod, not for Strange Dust (limited stock)`)
+      : fail('craft', '/' + p, JSON.stringify({ nine, moon: steps.includes('Mooncloth'), dust: shop['Strange Dust'], rod: Object.keys(shop).filter(k => /Rod|Dust/.test(k)) }));
+    pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
   // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----
   console.log('search: one box finds tools, dungeons, zones, quests and items from any page');
   {

@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Craft finder and Profession leveling: Mooncloth and 8 more crafts, honest vendor prices",
+    "text": "Nine crafts were missing: Mooncloth, Centaur Hoofwarmers, First Aid Kit and the six Discolored Healing Potions. They're in now, with where to get each recipe. Mooncloth says \"once every 4 days\", so leveling routes never count on making it in stacks. A vendor price now counts only when a vendor always has it in stock, so Strange Dust or Kingsblood you once saw on a vendor's limited shelf no longer look cheap.",
+    "link": "/tailoring-finder/",
+    "linkText": "Craft finder"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "Auction house: every price on every auction house",
     "text": "Browse everything listed right now in the game's own categories, on any realm type and faction, Booty Bay too. Each item shows its price against its usual price and a 14 day line. Click one for a chart of its typical and lowest price each day, and what buying the cheapest listings costs. New prices every hour.",

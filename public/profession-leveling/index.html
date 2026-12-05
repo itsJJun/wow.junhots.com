@@ -1412,6 +1412,7 @@ const ENGINE = (function () {
     const recs = P.recipes.filter(r => {
       if (opts.banned && opts.banned.has(r.id)) return false;
       if (r.src === "recipe" && !r.buy && !(opts.known && opts.known.has(r.id))) return false;
+      if (r.cd) return false;   // a cooldown (Mooncloth: once every 4 days) can't make the stacks a route needs
       if (r.s[2] <= r.l) return false;
       return true;
     }).map(r => ({ r, cost: matCost(r), cred: credit(r), bolt: boltOf[r.id] }))
@@ -1579,10 +1580,10 @@ const ENGINE = (function () {
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-3db0e44bbd6f33.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-bc0dfc5385ac70.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
-</script><script src="/data/profession-leveling-ICONS-e1ddd5b3aef0a0.js"></script><script>
+</script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>
 (function () {
   const $ = id => document.getElementById(id);
   const KEY = "prof-leveling-v1";
@@ -1661,12 +1662,14 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   const fmtN = n => Math.round(n).toLocaleString();
 
   // ---------- prices ----------
+  // Auctionator remembers every price a vendor showed you, limited stock too (Strange Dust, Kingsblood): those don't count
+  const VLIM = new Set(DATA.vlim || []);
   function price(id, sell) {
     id = String(id);
     const it = DATA.items[id] || {};
     if (S.over[id] !== undefined) return { c: S.over[id] * (sell ? 0.95 : 1), src: "you" };
     let a = it.a, lo = it.lo, v = it.v;
-    if (market) { const m = market.prices[id]; a = m ? m[0] : undefined; lo = m ? (m[2] || m[0]) : undefined; if (market.vendor[id]) v = market.vendor[id]; }
+    if (market) { const m = market.prices[id]; a = m ? m[0] : undefined; lo = m ? (m[2] || m[0]) : undefined; if (market.vendor[id] && !VLIM.has(id)) v = market.vendor[id]; }
     if (sell) { const x = lo || a || it.t; return x ? { c: x * 0.95, src: lo || a ? "ah" : "est" } : null; }
     let b = null;
     if (v) b = { c: v, src: "vendor" };
@@ -2389,6 +2392,10 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       if (!ahOk(a)) return P + "for " + coin(r.buy) + " from " + ven + "." + (a ? NO : "");
       if (patLocked(r)) return P + ahTxt(a) + ". Only " + ven + " sells it for " + coin(r.buy) + ".";
       return a.c < r.buy ? P + ahTxt(a) + ", or for " + coin(r.buy) + " from " + ven + "." : P + "for " + coin(r.buy) + " from " + ven + ", or " + ahTxt(a) + "."; }
+    if (h.qr) return "Quest reward: <b>" + esc(h.pat) + "</b> from " + h.qr.map(esc).join(" or ") + ".";
+    if (h.u) return (h.pat ? "<b>" + esc(h.pat) + "</b>: where to get it" : "Where to learn it") + " isn't known yet.";
+    if (h.qr) return "Quest reward: <b>" + esc(h.pat) + "</b> from " + h.qr.map(esc).join(" or ") + ".";
+    if (h.u) return "Where to learn it isn't known yet.";
     return "Drop or quest: " + esc(h.pat || "unknown") + (h.rep ? " (" + esc(h.rep) + ")" : "") + ".";
   }
 
@@ -2786,7 +2793,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const x = m.recs.find(z => z.r.id === r.id);
     const cost = x ? x.cost : m.matCost(r);
     $("cout").innerHTML =
-      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? "Trainer recipe" : esc((r.how || {}).pat || "Pattern")) + ' · learn at ' + r.l + '</span></div></div>' +
+      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? "Trainer recipe" : esc((r.how || {}).pat || "Pattern")) + (r.how && r.how.u && r.l <= 1 ? '' : ' · learn at ' + r.l) + (r.cd ? ' · once every ' + Math.round(r.cd / 86400) + ' days' : '') + '</span></div></div>' +
       '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="big">' + Math.round(p * 100) + '%</span><span class="zone ' + col + '">' + names[col] + '</span>' +
       (p > 0 ? '<span class="small muted">about <b class="num" style="color:var(--ink)">' + (1 / p).toFixed(1) + '</b> crafts per point' + (cost !== null ? ', ' + coin(cost / p) + ' per point' : "") + '</span>' : "") + '</div>' +
       '<div class="chart" aria-hidden="true">' + bars + '</div><div class="dlab"><span style="left:0">' + lo + '</span><span style="left:100%">' + hi + '</span></div>' +
