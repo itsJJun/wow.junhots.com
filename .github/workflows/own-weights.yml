@@ -72,6 +72,11 @@ jobs:
       - name: Run the sims
         if: steps.eng.outputs.same == '0'
         run: scripts/own-weights/run.sh
+      # (the Junhots Guide download scores quest rewards with these weights too: write them into its zip in the same PR,
+      # so the guide never lags the site. Board 5 Dec; scripts/check_guide_gear.py guards it in Junhots Guide checks)
+      - name: Same weights in the guide download
+        if: steps.eng.outputs.same == '0'
+        run: python3 scripts/check_guide_gear.py --fix
       - name: Open a PR
         id: pr
         if: steps.eng.outputs.same == '0'
@@ -82,7 +87,7 @@ jobs:
           b=own-weights/update
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$b"
-          git add public/data public/gear-upgrades/index.html public/item/data/w.json scripts/own-weights/own_weights.json
+          git add public/data public/gear-upgrades/index.html public/item/data/w.json scripts/own-weights/own_weights.json public/downloads/JunhotsGuide.zip
           git commit -q -m "Gear upgrades: re-run own stat weights (engine $(git -C "$MSE_ENGINE" rev-parse --short HEAD))"
           sane=0; git show HEAD~1:scripts/own-weights/own_weights.json > "$RUNNER_TEMP/old.json" \
             && python3 scripts/own-weights/sane.py "$RUNNER_TEMP/old.json" scripts/own-weights/own_weights.json && sane=1

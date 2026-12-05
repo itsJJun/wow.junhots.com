@@ -18,6 +18,14 @@
   },
   {
     "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Quest maps: nearby places no longer cover each other",
+    "text": "On a quest's overview map, two places close together (like Durotar and The Barrens on Kalimdor) used to stack their pins and names on top of each other. Now each pin sits just beside the other, and a small dot with a thin line marks its true spot. Names move out of the way.",
+    "link": "/quest/1527/call-of-fire",
+    "linkText": "Call of Fire"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "Class macros: ready to paste, for every class",
     "text": "Class spells has a new Macros tab: a handful of useful macros for each class, like mouseover Fear, one interrupt for every stance, or your demon's big button. Each shows the level you can use it from and has a Copy button. Every spell name in them is checked against WoW Forever's own spell list.",
@@ -41,6 +49,15 @@
     "image": "/assets/updates/2026-12-05-auction-house.webp",
     "link": "/auction-house/",
     "linkText": "Auction house"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Dungeons: drops that beat what you wear now",
+    "text": "Load your game files and each dungeon says in one line what is worth a run now, and each boss counts its drops that beat the gear you have on or fill an empty slot. Weapons are scored together, so a one-hander is weighed against your staff. Only drops your class can use count, and your race and class come from your file.",
+    "image": "/assets/updates/2026-12-05-dungeon-upgrades.webp",
+    "link": "/dungeons/#ragefire-chasm",
+    "linkText": "Dungeons"
   },
   {
     "date": "2026-12-05",

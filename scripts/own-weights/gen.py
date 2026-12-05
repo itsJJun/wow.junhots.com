@@ -33,7 +33,7 @@ def base_attrs(ckey, race, L):
     return {k: round(l1[i] + (b60[GOKEY[k]] - l1[i]) * f) for i, k in enumerate(ATTR)}, b60
 
 STAT = {'str': 0, 'agi': 1, 'sta': 2, 'int': 3, 'heal': 4, 'sp': 5, 'arcane': 6, 'fire': 7, 'frost': 8, 'holy': 9, 'nature': 10,
-        'shadow': 11, 'spi': 16, 'ap': 17, 'rap': 18, 'armor': 30, 'mp5': 34, 'def': 25}
+        'shadow': 11, 'spi': 16, 'ap': 17, 'rap': 18, 'armor': 30, 'mana': 33, 'mp5': 34, 'def': 25}
 # percent stats: spell hit/crit; physical hit/crit go on melee AND ranged (the engine stores ranged as "over melee")
 PSEUDO = {'hitP': [13], 'critP': [15], 'mhitP': [12, 24], 'mcritP': [14, 25]}
 MH, OH, RANGED = 14, 15, 16
@@ -46,6 +46,7 @@ _CONST = {}
 PWS = [(6, 45, 45), (12, 87, 80), (18, 155, 130), (24, 227, 175), (30, 292, 210), (36, 369, 250), (42, 471, 300), (48, 592, 355),
        (54, 750, 425), (60, 929, 500)]   # Power Word: Shield ranks (Forever client): level, absorb, mana; +10% of spell power
 DUR_VAR = 0.0   # fight length spread (share of the fight); the weapon speed weight sets it so swing counts don't step
+FSR = 5.0   # five-second rule: Spirit's mana regen starts 5 s after the last mana spent (the engine's casting vs not-casting regen)
 APPROACH = 3.0   # seconds a ranged class casts before the mob reaches it (assumption: about 2 casts)
 
 # Out-of-combat health regen from Spirit: regen.py (Forever's measured rule, by class and level). Sitting x1.33.
@@ -181,26 +182,47 @@ def fight(r):
         sid = (a.get('id') or {}).get('spellId')
         if sid: x = by.get(sid, (0.0, 0.0)); by[sid] = (x[0] + sum(t.get('damage', 0) for t in a.get('targets', [])) / it,
                                                        x[1] + sum(t.get('casts', 0) for t in a.get('targets', [])) / it)
-    return {'dps': p['dps']['avg'], 'pet': pet, 'mana': mana, 'hp': hp, 'dot': dot, 'by': by}
+    return {'dps': (p.get('dps') or {}).get('avg', 0.0), 'pet': pet, 'mana': mana, 'hp': hp, 'dot': dot, 'by': by}
 
-_COST = {}
-def spell_cost(sid, base_mana):
-    """Mana a cast of the spell costs (client data; a percent cost is of base mana). Aspects count as free: they stay up
-    between pulls."""
+_COST, _RANGE = {}, {}
+def _spell_data():
     if not _COST:
         for l in open(lvl.ENG + '/data/spells.jsonl'):
             x = json.loads(l)
-            if x.get('Powers') and not x.get('Name', '').startswith('Aspect'):
-                _COST[x['ID']] = (x['Powers'][0].get('Cost', 0), x['Powers'][0].get('CostPct', 0))
+            _RANGE[x['ID']] = x.get('MaxRange')
+            p = (x.get('Powers') or [{}])[0]
+            if p and p.get('Type', 0) == 0 and not x.get('Name', '').startswith('Aspect'):   # Type 0 = mana
+                _COST[x['ID']] = (p.get('Cost', 0), p.get('CostPct', 0))
+
+def spell_cost(sid, base_mana):
+    """Mana a cast of the spell costs (client data; a percent cost is of base mana). Aspects count as free: they stay up
+    between pulls. Rage, energy and other powers count as free here."""
+    _spell_data()
     c, pct = _COST.get(sid, (0, 0))
     return c or pct / 100.0 * base_mana
+
+def sid(x): return x['action'].get('castSpell', {}).get('spellId', {}).get('spellId')
 
 def trim(rot, keep, base_mana):
     """The rotation with only the mana-costing spells in keep (opener included); free actions all stay."""
     r = copy.deepcopy(rot)
-    sid = lambda x: x['action'].get('castSpell', {}).get('spellId', {}).get('spellId')
     for k in ('priorityList', 'prepullActions'):
         r[k] = [x for x in r.get(k, []) if sid(x) in keep or not spell_cost(sid(x), base_mana)]
+    return r
+
+def drop(rot, ids):
+    """The rotation without the spells in ids (opener included)."""
+    r = copy.deepcopy(rot)
+    for k in ('priorityList', 'prepullActions'):
+        r[k] = [x for x in r.get(k, []) if sid(x) not in ids]
+    return r
+
+def at_range(rot):
+    """A ranged class at a boss stands at range: no steps into melee range, no melee-range spells (client range 5 yards
+    or less, like Raptor Strike), so its melee weapon never swings."""
+    _spell_data(); r = copy.deepcopy(rot)
+    for k in ('priorityList', 'prepullActions'):
+        r[k] = [x for x in r.get(k, []) if 'move' not in x['action'] and not (_RANGE.get(sid(x)) or 99) <= 5]
     return r
 
 def rest_time(M, H, d, fo, tap, tap_left, heal):
@@ -222,7 +244,75 @@ def rest_time(M, H, d, fo, tap, tap_left, heal):
     return best
 
 
+from boss import DUNGEON, die_share, mix, _phi, _z   # level 60 boss fights (pure parts)
+
+INNERVATE = 29166
+FLUSH = 100000.0   # mana added for a run that must never run dry
+
+def dungeon_request(r):
+    """A boss: the group's tank holds it, you stand behind it."""
+    r['raid']['tanks'] = []; r['encounter']['targets'][0].pop('tankIndex', None)
+    r['raid']['parties'][0]['players'][0]['inFrontOfTarget'] = False
+    return r
+
+def boss_rot(C):
+    """The rotation at a boss: the class's boss rotation if it has one (the leveling one may leave spells out only because
+    the mob hits you), at range for a ranged class. Innervate goes out once a fight (its condition reads current mana, which
+    a run that never runs dry can't reach; the mana it gives is the same whenever it is cast)."""
+    rot = copy.deepcopy(C.get('boss_rot') or C['rot'])
+    if C.get('ranged'): rot = at_range(rot)
+    for x in rot.get('priorityList', []):
+        if sid(x) == INNERVATE: x['action']['condition'] = {'cmp': {'op': 'OpGt', 'lhs': {'remainingTime': {}}, 'rhs': {'const': {'val': '20s'}}}}
+    return rot
+
+def dungeon(C, L, gear, wpn, talents, bonus=None, verbose=False, strike=None, cal=None):
+    """Damage per second over the boss fights (DUNGEON). Mana: a player who would run dry leaves out the spells that give
+    the least damage per mana first (any class, not only hunters). Each way to fight (tier k = the k least worth-it mana
+    spells left out) is simmed with mana that never runs out, for its damage and its mana per second; then the fight is
+    split between the two tiers that do the most damage with the mana there is (full at the pull). So mana stats buy more
+    time in the better tier, a smooth slope, not all or nothing. The tiers are chosen on the base gear."""
+    const = consts(C, L, gear, wpn, talents)
+    cal = {k: (dict(v) if isinstance(v, dict) else v) for k, v in (cal or {}).items()}
+    rot0 = boss_rot(C)
+    tot = 0.0
+    for dur, gap, wt in DUNGEON['fights']:
+        req = lambda rot, b, it=None: dungeon_request(request(dict(C, rot=rot), L, gear, wpn, talents, dur, b, it, gap, const, strike))
+        prep = run(req(rot0, bonus, 1), 'prepare')['player']
+        bm, M = (prep.get('mana') or {}).get('base', 0.0), (prep.get('mana') or {}).get('max', 0.0)
+        flush = dict(bonus or {}); flush['mana'] = flush.get('mana', 0) + FLUSH
+        def tier(ids):
+            f = fight(req(drop(rot0, ids), flush)); return (f['dps'] + f['pet'], max(0.0, -f['mana'] / dur))
+        c = cal.setdefault(dur, {})
+        spells = sorted({sid(x) for k in ('priorityList', 'prepullActions') for x in rot0.get(k, []) if spell_cost(sid(x), bm) > 0}) if M > 0 else []
+        if spells and 'drops' not in c:
+            drops, tiers = [], [tier([])]
+            left = list(spells)
+            while left:   # leave out next the spell that loses the least damage per mana it saves
+                best = None
+                for s in left:
+                    t = tier(drops + [s]); saved = tiers[-1][1] - t[1]
+                    if saved > 0.05:
+                        cost = (tiers[-1][0] - t[0]) / saved
+                        if best is None or cost < best[0]: best = (cost, s, t)
+                if best is None: break
+                drops.append(best[1]); tiers.append(best[2]); left.remove(best[1])
+            pairs = [(i, i) for i in range(len(tiers))] + [(i, j) for i in range(len(tiers)) for j in range(len(tiers)) if tiers[i][1] < tiers[j][1] and tiers[i][0] < tiers[j][0]]
+            a, b = max(pairs, key=lambda p: mix(dur, M, tiers[p[0]], tiers[p[1]]))
+            c['drops'], c['pair'] = drops, (a, b)
+            if verbose:
+                for k, t in enumerate(tiers): print('    %.0f s tier %d (leaves out %s): dps %.1f, mana %.1f/s%s' % (dur, k, drops[:k], t[0], t[1], ' <' if k in (a, b) else ''))
+        if 'drops' in c:
+            a, b = c['pair']; ta = tier(c['drops'][:a]); tb = ta if b == a else tier(c['drops'][:b])
+            dps = mix(dur, M, ta, tb)
+        else:
+            f = fight(req(rot0, bonus)); dps = f['dps'] + f['pet']
+        lost = die_share(prep['stats']['Health'], c)
+        tot += wt * dps * (1 - lost)
+        if verbose: print('  L%d boss (level %d, %.0f s): dps %.1f mana %.0f health %.0f dies %.1f%%' % (L, L + gap, dur, dps, M, prep['stats']['Health'], 200 * lost))
+    return tot, cal
+
 def kph(C, L, gear, wpn, talents, bonus=None, cal=None, verbose=False, strike=None, travel=10.0, wand=0.0):
+    if DUNGEON and L >= DUNGEON['from']: return dungeon(C, L, gear, wpn, talents, bonus, verbose, strike, cal)
     cals = cal if cal else {}
     tot = 0.0
     for gap, wt in MIX.items():
@@ -255,6 +345,7 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
         tiers[0] = Rk([])
         for k in ks: tiers[k] = f if k == len(order) else Rk(order[:k])
     regen = prep['mana']['regen_per_second_not_casting'] if prep.get('mana') else 0.0
+    cregen = prep['mana'].get('regen_per_second_casting', 0.0) if prep.get('mana') else 0.0
     maxm = prep['mana']['max'] if prep.get('mana') else 0.0
     maxh = prep['stats']['Health']
     dS = max(1.0, f['dps'] + f['pet']); mS = max(0.0, -f['mana'] / dur); hS = max(0.0, -f['hp'] / dur)
@@ -315,7 +406,9 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
         ts = (1 - frac) * mobhp / dS; tw = frac * mobhp / dW if frac else 0.0
         T = ts + tw
         walk = min(travel, TAP_SECONDS)
-        Mk = max(0.0, mS * ts + mW * tw + (pet_hit * T / hpm if hpm else 0.0) + shield_mana - regen * travel - tap * walk)
+        f5 = min(travel, max(0.0, FSR - tw))   # travel seconds still inside the five-second rule after the last mana spell
+        Mk = max(0.0, mS * ts + mW * tw + (pet_hit * T / hpm if hpm else 0.0) + shield_mana
+                 - cregen * f5 - regen * (travel - f5) - tap * max(0.0, walk - f5))
         Hk = max(0.0, hS * T - absorb - hpr * travel)                                   # per kill
         n = min(maxm / Mk if Mk > 0 else 50.0, 0.6 * maxh / Hk if Hk > 0 else 50.0, 50.0)
         n = max(1.0, n)
