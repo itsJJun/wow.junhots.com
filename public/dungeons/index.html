@@ -132,6 +132,7 @@ html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans 
 .lf-end { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
 .lf-end input { accent-color: var(--accent); }
 .lf-end label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+body.lf-open .wf-top { display: none !important; }
 .tg.lfm { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .boss.lf-none > .bh { opacity: .55; }
 .loot-hid { margin: 4px 6px 0; font-size: 12px; color: var(--muted); }
@@ -1091,12 +1092,13 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var u = b.l.filter(function (x) { return upIds[x[0]]; }).length; nUp += u;
       var wn = b.l.filter(function (x) { return needOf(x[0]); }).length;
       var lfn = lfActive() && b.l.length ? b.l.filter(function (x) { return lfPass(x[0], upIds); }).length : -1;   // loot filter on: how many of its drops match
+      var lfOnlyUp = LF.who === 'up' && !lfTypes().length && !LF.st && !LF.lo && !LF.hi;   // then the upgrade tags already say it: no "N matches" beside them
       var my = mineOf(b);
       var num = nums[i], cls = b.tr || b.ch ? 'x' : num === 'R' ? 'r' : '';
       var w = b.tr ? 'Any monster in the dungeon' : b.ch ? 'Chest' : b.rl ? b.rl.replace(/^[\d.]+ /, '') : b.r ? 'Rare, not always there' : b.of ? 'Part of ' + b.of : (b.w || '').split('. ')[0];
       return '<div class="boss' + (openB.has(i) ? ' open' : '') + (lfn === 0 ? ' lf-none' : '') + '" data-b="' + i + '"><button type="button" class="bh" aria-expanded="' + openB.has(i) + '"><span class="bn ' + cls + '">' + (num || (b.ch ? '◆' : '·')) + '</span>' +
         '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw">' + esc(w) + '</span>' +
-        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + (u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '') + (wn ? '<span class="tg wu" title="Beats what you wear now (your game file)">▲ ' + wn + ' for you</span>' : '') + (lfn > 0 ? '<span class="tg lfm" title="Drops that match your loot filter">' + lfn + ' match</span>' : '') + (my ? '<span class="tg yo" title="Your loot log (Gear Snapshot): you looted this boss ' + my.k + (my.k === 1 ? ' time' : ' times') + '">' + my.k + (my.k === 1 ? ' kill' : ' kills') + ' by you</span>' : '') + '<span class="bcar">▶</span></button>' +
+        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + (u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '') + (wn ? '<span class="tg wu" title="Beats what you wear now (your game file)">▲ ' + wn + ' for you</span>' : '') + (lfn > 0 && !lfOnlyUp ? '<span class="tg lfm" title="Drops that match your loot filter">' + lfn + (lfn === 1 ? ' match' : ' matches') + '</span>' : '') + (my ? '<span class="tg yo" title="Your loot log (Gear Snapshot): you looted this boss ' + my.k + (my.k === 1 ? ' time' : ' times') + '">' + my.k + (my.k === 1 ? ' kill' : ' kills') + ' by you</span>' : '') + '<span class="bcar">▶</span></button>' +
         '<div class="bbody">' + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
     }).join('');
   }
@@ -1124,7 +1126,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   var LF_ST = [['str', 'Strength'], ['agi', 'Agility'], ['sta', 'Stamina'], ['int', 'Intellect'], ['spi', 'Spirit'], ['sp', 'Spell power'], ['heal', 'Healing'], ['ap', 'Attack power'],
     ['crit', 'Crit'], ['hit', 'Hit'], ['def', 'Defense'], ['mp5', 'Mana per 5'], ['hp5', 'Health per 5'], ['fire', 'Fire'], ['nature', 'Nature'], ['frost', 'Frost'], ['shadow', 'Shadow'], ['arcane', 'Arcane']];
   var LF_RES0 = 13;   // bits 13+ are resistances
-  var LF_ARM = [['cloth', 'Cloth'], ['leather', 'Leather'], ['mail', 'Mail'], ['plate', 'Plate'], ['shield', 'Shield'], ['cloak', 'Cloak'], ['neck', 'Neck'], ['ring', 'Ring'], ['trinket', 'Trinket'], ['held', 'Off-hand']];
+  var LF_ARM = [['cloth', 'Cloth'], ['leather', 'Leather'], ['mail', 'Mail'], ['plate', 'Plate'], ['shield', 'Shield']];
+  var LF_SLOT = [['cloak', 'Cloak'], ['neck', 'Neck'], ['ring', 'Ring'], ['trinket', 'Trinket'], ['held', 'Off-hand']];
   var LF_WPN = [['sw1', '1H Sword'], ['sw2', '2H Sword'], ['ax1', '1H Axe'], ['ax2', '2H Axe'], ['mc1', '1H Mace'], ['mc2', '2H Mace'], ['dag', 'Dagger'], ['fist', 'Fist'], ['pole', 'Polearm'], ['staff', 'Staff'],
     ['bow', 'Bow'], ['gun', 'Gun'], ['xbow', 'Crossbow'], ['wand', 'Wand'], ['thrown', 'Thrown']];
   var LF_WSUB = { 0: 'ax1', 1: 'ax2', 2: 'bow', 3: 'gun', 4: 'mc1', 5: 'mc2', 6: 'pole', 7: 'sw1', 8: 'sw2', 10: 'staff', 13: 'fist', 15: 'dag', 16: 'thrown', 18: 'xbow', 19: 'wand' };
@@ -1149,6 +1152,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   }
   var lfTypes = function () { return Object.keys(LF.t); };
   function lfActive() { return !!(LF.who || lfTypes().length || LF.st || LF.lo || LF.hi); }
+  // the Show choice alone: everything, what your class can use, or upgrades for you
+  function lfWho(id, f, upIds) {
+    if (LF.who === 'use') return !!f && lfCanUse(f);
+    if (LF.who === 'up') return !!(needOf(id) || (upIds && upIds[id] && !owned(id)));
+    return true;
+  }
   // does this item pass the filter? upIds: the route's upgrades for this dungeon
   function lfPass(id, upIds) {
     if (!lfActive()) return true;
@@ -1156,8 +1165,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var lv = it && it[4] || 0; if ((LF.lo && lv < LF.lo) || (LF.hi && lv > LF.hi)) return false;
     if (!LF.who && !lfTypes().length && !LF.st) return true;
     if (!f) return false;   // not armour or a weapon (or no data): only the level filter keeps it
-    if (LF.who === 'use' && !lfCanUse(f)) return false;
-    if (LF.who === 'up' && !(needOf(id) || (upIds && upIds[id] && !owned(id)))) return false;
+    if (!lfWho(id, f, upIds)) return false;
     if (lfTypes().length && !LF.t[lfType(f)]) return false;
     if (LF.st && (LF.all ? (f[3] & LF.st) !== LF.st : !(f[3] & LF.st))) return false;
     return true;
@@ -1175,7 +1183,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function lfSummary() {
     var t = [];
     if (LF.who) t.push(LF.who === 'use' ? $('cls').value + ' can use' : 'Upgrades for you');
-    lfTypes().forEach(function (k) { var x = LF_ARM.concat(LF_WPN).filter(function (a) { return a[0] === k; })[0]; if (x) t.push(x[1]); });
+    lfTypes().forEach(function (k) { var x = LF_ARM.concat(LF_SLOT, LF_WPN).filter(function (a) { return a[0] === k; })[0]; if (x) t.push(x[1]); });
     var sn = LF_ST.filter(function (x, i) { return LF.st & (1 << i); }).map(function (x, i) { return x[1]; });
     if (sn.length) t.push(sn.join(LF.all ? ' + ' : ' or '));
     if (LF.lo || LF.hi) t.push('level ' + (LF.lo || 1) + '-' + (LF.hi || 60));
@@ -1186,17 +1194,19 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var ids = []; d.b.forEach(function (b) { b.l.forEach(function (x) { ids.push(x[0]); }); });
     var upIds = {}; routeUps(d).forEach(function (x) { upIds[x[0]] = 1; });
     var shown = ids.filter(function (id) { return lfPass(id, upIds); }).length, on = lfActive(), sm = lfSummary();
-    var cnt = { t: {}, s: {} }; ids.forEach(function (id) { var f = DB.f && DB.f[id]; if (!f) return; var t = lfType(f); if (t) cnt.t[t] = (cnt.t[t] || 0) + 1; LF_ST.forEach(function (x, i) { if (f[3] & (1 << i)) cnt.s[i] = (cnt.s[i] || 0) + 1; }); });
+    // the counts follow Show (board): only what "Warlock can use" or "Upgrades for you" lets through
+    var cnt = { t: {}, s: {} }; ids.forEach(function (id) { var f = DB.f && DB.f[id]; if (!f || !lfWho(id, f, upIds)) return; var t = lfType(f); if (t) cnt.t[t] = (cnt.t[t] || 0) + 1; LF_ST.forEach(function (x, i) { if (f[3] & (1 << i)) cnt.s[i] = (cnt.s[i] || 0) + 1; }); });
     var chip = function (attr, val, label, n, onq) { return '<button type="button" class="lf-c" ' + attr + '="' + val + '" aria-pressed="' + !!onq + '">' + esc(label) + (n ? '<i>' + n + '</i>' : '') + '</button>'; };
     var types = function (L) { return L.filter(function (x) { return cnt.t[x[0]] || LF.t[x[0]]; }).map(function (x) { return chip('data-lft', x[0], x[1], cnt.t[x[0]] || 0, LF.t[x[0]]); }).join(''); };
     var stats = function (a, z) { return LF_ST.map(function (x, i) { return i >= a && i < z && (cnt.s[i] || LF.st & (1 << i)) ? chip('data-lfs', i, x[1], cnt.s[i] || 0, LF.st & (1 << i)) : ''; }).join(''); };
-    var arm = types(LF_ARM), wpn = types(LF_WPN), st = stats(0, LF_RES0), rs = stats(LF_RES0, LF_ST.length);
+    var arm = types(LF_ARM), slo = types(LF_SLOT), wpn = types(LF_WPN), st = stats(0, LF_RES0), rs = stats(LF_RES0, LF_ST.length);
+    document.body.classList.toggle('lf-open', lfOpen);
     el.innerHTML = '<div class="lf-bar"><button type="button" class="lf-btn' + (on ? ' has' : '') + '" data-lfo aria-expanded="' + lfOpen + '" aria-controls="lfPanel">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>Filter loot</button>' +
       (on ? '<span class="lf-sum">' + esc(sm.join(' · ')) + ': <b>' + shown + '</b> of ' + ids.length + ' items</span><button type="button" class="lf-x" data-lfx>Clear</button>' : '') + '</div>' +
       (lfOpen ? '<div class="lf-p" id="lfPanel" role="group" aria-label="Filter loot">' +
         '<b>Show</b><div class="lf-g">' + chip('data-lfw', '', 'All loot', 0, !LF.who) + chip('data-lfw', 'use', $('cls').value + ' can use', 0, LF.who === 'use') + chip('data-lfw', 'up', 'Upgrades for you', 0, LF.who === 'up') + '</div>' +
-        (arm ? '<b>Armour</b><div class="lf-g">' + arm + '</div>' : '') + (wpn ? '<b>Weapons</b><div class="lf-g">' + wpn + '</div>' : '') +
+        (arm ? '<b>Armour</b><div class="lf-g">' + arm + '</div>' : '') + (slo ? '<b>Slot</b><div class="lf-g">' + slo + '</div>' : '') + (wpn ? '<b>Weapons</b><div class="lf-g">' + wpn + '</div>' : '') +
         (st ? '<b>Stats</b><div class="lf-g">' + st + '</div>' : '') + (rs ? '<b>Resist</b><div class="lf-g">' + rs + '</div>' : '') +
         '<b>Level</b><div class="lf-g lf-lv"><input type="number" min="1" max="60" inputmode="numeric" data-lfl="lo" aria-label="From level" placeholder="1" value="' + (LF.lo || '') + '"> to <input type="number" min="1" max="60" inputmode="numeric" data-lfl="hi" aria-label="To level" placeholder="60" value="' + (LF.hi || '') + '"></div>' +
         '<div class="lf-end"><span><label><input type="checkbox" data-lfa' + (LF.all ? ' checked' : '') + '> Must have every stat picked</label> &nbsp; <label><input type="checkbox" data-lfq' + (LF.q ? ' checked' : '') + '> Fade quest rewards it leaves out</label></span>' +
