@@ -46,7 +46,7 @@
   function qlink(q) { return '<a class="hd-ql" href="/quest/' + q[0] + '/' + q[2] + '">' + esc(q[1]) + '</a>'; }
   function fdot(f) { return '<i class="hq-fd ' + (f === 'A' || f === 'H' ? f : '') + '"' + (FAC[f] ? ' title="' + FAC[f] + '"' : '') + '></i>'; }
   function tip(label, card) { return '<span class="hq-hv" tabindex="0"><span class="hq-hn">' + label + '</span><span class="hq-card" role="tooltip">' + card + '</span></span>'; }
-  var CLASSIC = '<span class="hd-cl" title="Classic data (CMaNGOS): Forever may differ">C</span>';
+  var CLASSIC = '';   // (Classic-only numbers say so in their tooltip and in one line under the heading)
   var TICK = '<svg class="hq-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.6 6.3 12.2 13.6 3.8"/></svg>';
   var LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
   function shard(id) { var n = id % 100; return '/' + KIND + '/data/' + KIND[0] + (n < 10 ? '0' : '') + n + '.json'; }
@@ -124,6 +124,40 @@
     return m < 2 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
   }
 
+  // ------------------------------------------------------------------ what a reagent costs you: vendor, auction house, or
+  // made yourself from its own reagents (Bolt of Woolen Cloth = 3 Wool Cloth), whichever is cheapest today
+  var RXP = null;
+  function recipeIdx(raw) {
+    if (raw) return Promise.resolve(buildRx(raw));
+    return RXP || (RXP = fetch('/recipe/data/index.json').then(function (r) { return r.json(); }).then(buildRx).catch(function () { return null; }));
+  }
+  function buildRx(d) {
+    if (d.__rx) return d.__rx;
+    var by = {}, vend = {};
+    Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8]) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
+    return (d.__rx = { r: d.r, by: by, vend: vend, p: d.p || {} });
+  }
+  function unitCost(id, P, RX, depth) {   // -> {c: copper each, how: 'vendor' | 'AH' | 'make', from: [[id, count, how]]} or null
+    var v = RX && RX.vend[id], ah = nowPrice(P, id), best = null;
+    if (v) best = { c: v, how: 'vendor' };
+    if (ah && (!best || ah < best.c)) best = { c: ah, how: 'AH' };
+    if (RX && (depth || 0) < 2 && RX.by[id]) RX.by[id].forEach(function (rid) {
+      var rv = RX.r[rid], sum = 0, from = [], ok = true;
+      (rv[10] || []).forEach(function (a) { var u = unitCost(a[0], P, RX, (depth || 0) + 1); if (!u) ok = false; else { sum += u.c * a[1]; from.push([a[0], a[1], u.how]); } });
+      var each = sum / (rv[9] || 1);
+      if (ok && sum && (!best || each < best.c * 0.98)) best = { c: each, how: 'make', from: from, rid: rid };
+    });
+    return best;
+  }
+  function recipeCost(rv, P, RX) {   // rv = a recipe index row -> [cost, profit] (null when not known)
+    if (!P) return [null, null];
+    var c = 0, ok = true;
+    (rv.r || []).forEach(function (a) { var u = unitCost(a[0], P, RX, 0); if (!u) ok = false; else c += u.c * a[1]; });
+    if (!ok) return [null, null];
+    var sp = rv.it ? nowPrice(P, rv.it) : null;
+    return [c, sp ? Math.floor(sp * rv.cnt * 0.95) - c : null];
+  }
+
   // ------------------------------------------------------------------ find box (any item / recipe by name)
   var INDEX = null, IDXP = null;
   function loadIndex() {
@@ -134,6 +168,7 @@
         INDEX.sub = d.sub; INDEX.cls = d.cls;
       } else {
         INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [] }; });
+        INDEX.rx = buildRx(d);
       }
       return INDEX;
     }));
@@ -291,7 +326,7 @@
   function pct(v, classic) {
     if (v == null) return '<span class="hd-pc none">—</span>';
     var t = v >= 10 ? Math.round(v) + '%' : v >= 1 ? v.toFixed(1) + '%' : v >= 0.1 ? v.toFixed(2) + '%' : '<0.1%';
-    return '<span class="hd-pc"><i style="--p:' + Math.min(100, Math.max(3, Math.sqrt(v) * 10)).toFixed(0) + '%"></i>' + t + (classic ? CLASSIC : '') + '</span>';
+    return '<span class="hd-pc"' + (classic ? ' title="Drop chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(3, Math.sqrt(v) * 10)).toFixed(0) + '%"></i>' + t + '</span>';
   }
   function lvl(t, e) { return t ? '<span class="hd-lvt">' + (e ? '<b>Elite</b> ' : '') + esc(t) + '</span>' : ''; }
   function rowsOf(list, fn, n) {
@@ -302,6 +337,14 @@
   function sortFac(list, fi) {   // your faction's people first
     var me = myFac(); if (!me) return list;
     return list.slice().sort(function (a, b) { var p = a[fi] && a[fi].indexOf(me) < 0 ? 1 : 0, q = b[fi] && b[fi].indexOf(me) < 0 ? 1 : 0; return p - q; });
+  }
+  function getIntro(x) {   // one line above the columns: what the drop lists mean
+    var s = x.src || {}, t = [];
+    if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + ', at a small chance' + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + '.');
+    else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. Below, the best to farm.');
+    var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || s.ct;
+    if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
+    return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';
   }
   function oneQ(list) {   // the same quest at several givers (cloth donations: one per capital) shows once
     var me = myFac(), by = {}, out = [];
@@ -325,11 +368,10 @@
         return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
       }), x.buy ? '<p class="hd-foot">Costs ' + coin(x.buy, 1) + ' (less with reputation)</p>' : '', 'hd-vend'));
     }
-    if (s.d || s.wd) {
-      var body = s.wd ? '<p class="hd-wd"><b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + ', at a small chance' + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + '.</p>' :
-        s.ds ? '<p class="hd-wd">From <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. The best to farm:</p>' : '';
-      if (s.d) body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], r[8]); }, s.wd ? 3 : 6);
-      out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, s.d && s.dn > s.d.length && !s.wd && !s.ds ? '<p class="hd-foot">Best ' + s.d.length + ' of ' + nf(s.dn) + ' shown: monsters you can fight, highest chance first</p>' : '', 'hd-drop'));
+    if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
+      var body = '';
+      body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], r[8]); }, s.wd ? 3 : 6);
+      out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, '', 'hd-drop'));
     }
     if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], 1); })));
     if (s.o) { var seen = {}; s.o = s.o.filter(function (r) { var k = r[1] + '|' + r[2]; if (seen[k]) return false; seen[k] = 1; return true; }); }
@@ -357,28 +399,29 @@
   function itemPage(x) {
     var cn = x.cn && x.ty && x.cn !== x.ty ? esc(x.ty) + ' <i>·</i> ' + esc(x.cn) : esc(x.ty || x.cn || '');
     var meta = [cn, x.il ? 'Item level ' + x.il : '', x.rl > 1 ? 'Needs level ' + x.rl : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
-    var src = sources(x), use = uses(x);
+    var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4;   // (binds when picked up: no price, the upgrade takes the right side)
     var h = '<div class="hq hd">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a><span class="hd-findwrap">' + findBox() + '</span></div>' +
       '<header class="hq-head"><span class="hd-crest q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + esc(x.n) + '</h1>' +
       '<div class="hq-meta">' + meta + '</div></div>' + shareBtn(location.origin + iurl(x.id, x.sl)) + '</header>' +
-      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdPrice">' + pricePanel(x, null) + '</div><div id="hdUp"></div>' + sideFacts(x) + '</div></div>' +
-      (src.length ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2><div class="hd-grid">' + src.join('') + '</div>' : '<div class="hq-rule"></div><p class="hq-q">We don\'t know a source for this item yet.</p>') +
+      '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + '<div id="hdHave"></div>' + (bop ? '' : '<div id="hdUp"></div>') + '</div><div class="hd-side">' + (bop ? '<div id="hdUp"></div>' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
+      (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q">We don\'t know a source for this item yet.</p>') +
       (use.length ? '<h2 class="hd-h2" id="hd-use">What it\'s for</h2><div class="hd-grid">' + use.join('') + '</div>' : '') +
       '<p class="hq-srcs"><a href="/about/" title="Item data: the game\'s own files and Blizzard\'s Forever item data. Who drops or sells it: QuestieDB (Forever) and the Forever Dungeon Journal. Drop chances marked C, vendor stock and trainer prices: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever';
     wireFind(); wireMore();
     prices().then(function (P) {
-      document.getElementById('hdPrice').innerHTML = pricePanel(x, P);
+      var pe = document.getElementById('hdPrice'); if (pe) pe.innerHTML = pricePanel(x, P);
       if (!P || !document.querySelector('[data-rc]')) return;
-      fetch('/recipe/data/index.json').then(function (r) { return r.json(); }).then(function (d) {   // cost to make it now
+      recipeIdx().then(function (RX) {   // cost to make it now
+        if (!RX) return;
         document.querySelectorAll('[data-rc]').forEach(function (el) {
-          var v = d.r[el.getAttribute('data-rc')]; if (!v) return;
-          var c = 0, ok = true; (v[10] || []).forEach(function (a) { var ah = nowPrice(P, a[0]), vb = a[2] || 0, e = vb && (!ah || vb <= ah) ? vb : ah; if (!e) ok = false; else c += e * a[1]; });
-          if (ok && c) el.innerHTML = '<span title="Its reagents at today\'s prices (vendor or auction house, the cheaper)">' + coin(c / (v[9] || 1)) + '</span>';
+          var v = RX.r[el.getAttribute('data-rc')]; if (!v) return;
+          var c = recipeCost({ r: v[10] || [] }, P, RX)[0];
+          if (c) el.innerHTML = '<span title="What its reagents cost you today: vendor, auction house or made yourself, the cheapest">' + coin(c / (v[9] || 1)) + '</span>';
         });
-      }).catch(function () {});
+      });
     });
     var up = function () { Promise.all([weights(), wornData()]).then(function (r) { if (r[0]) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
     up(); have(x);
@@ -438,12 +481,19 @@
     var c = s < (r.sk[0] || r.l) ? ['or', 'orange: a skill point every craft'] : s < (r.sk[1] || 0) ? ['ye', 'yellow: a skill point most crafts'] : s < (r.sk[2] || 0) ? ['gr', 'green: a skill point now and then'] : ['gy', 'grey: no more skill points'];
     return '<span class="hd-sw ' + c[0] + '">Your skill ' + s + ': ' + c[1] + '</span>';
   }
-  function costPanel(r, P) {
+  function costPanel(r, P, RX) {
     var rows = '', total = 0, known = true;
+    RX = RX || { r: {}, by: {}, vend: {} };
+    r.r.forEach(function (a) { if (a[5] && !RX.vend[a[0]]) RX.vend[a[0]] = a[5]; });
     r.r.forEach(function (a) {
-      var ah = nowPrice(P, a[0]), v = a[5] || 0, each = v && (!ah || v <= ah) ? v : ah, tag = !each ? '' : each === v ? 'vendor' : 'AH';
-      if (!each) known = false; else total += each * a[4];
-      rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + '<span class="hd-ctag ' + (tag === 'AH' ? 'ah' : tag) + '">' + (tag ? tag : P ? 'none listed' : '') + '</span><span class="hd-cc">' + (each ? coin(each * a[4]) : '<span class="hd-pc none">—</span>') + '</span></li>';
+      var u = P ? unitCost(a[0], P, RX, 0) : a[5] ? { c: a[5], how: 'vendor' } : null;
+      if (!u) known = false; else total += u.c * a[4];
+      var tag = !u ? (P ? '<span class="hd-ctag">none listed</span>' : '<span class="hd-ctag"></span>') :
+        u.how === 'make' ? '<a class="hd-ctag mk" href="' + rurl(u.rid, RX.r[u.rid][7]) + '" title="Make it yourself from its own reagents: cheaper than buying it today">make it</a>' :
+        '<span class="hd-ctag ' + (u.how === 'AH' ? 'ah' : 'vendor') + '" title="' + (u.how === 'AH' ? 'Cheapest on the auction house now' : 'Sold by vendors at this price') + '">' + u.how + '</span>';
+      var alt = '';
+      if (u && u.how === 'make') { var ah = nowPrice(P, a[0]); alt = '<span class="hd-calt">instead of ' + (ah ? coin(ah * a[4]) + ' on the auction house' : 'buying it: none listed') + '</span>'; }
+      rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none">—</span>') + '</span>' + alt + '</li>';
     });
     var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
     out += '<div class="hd-ctot"><span>' + (known ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '…' : coin(total)) + '</b></div>';
@@ -464,7 +514,7 @@
     var h = r.how || {}, out = [];
     if (h.t === 'trainer') {
       out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
-        (h.cost != null ? '<b>' + coin(h.cost, 1) + CLASSIC + '</b>' : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
+        (h.cost != null ? '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>' : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
       return out;
     }
     if (h.it) {
@@ -481,7 +531,7 @@
   function recipePage(r) {
     var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
-    var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
+    var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var h = '<div class="hq hd hd-rec">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/recipe/">Recipes</a> / <a class="hq-cr" href="/recipe/?p=' + r.p + '">' + esc(PROF[r.p] || '') + '</a>' + (r.cat ? ' / <a class="hq-cr" href="/recipe/?p=' + r.p + '&amp;cat=' + encodeURIComponent(r.cat) + '">' + esc(r.cat) + '</a>' : '') + '<span class="hd-findwrap">' + findBox() + '</span></div>' +
       '<header class="hq-head"><span class="hd-crest q' + q + '">' + ic(made ? made[3] : r.ic, 'hd-cimg') + '</span><div><h1>' + esc(r.n) + '</h1>' +
@@ -494,8 +544,9 @@
     root.innerHTML = h;
     document.title = r.n + ' · ' + (PROF[r.p] || '') + ' recipe · WoW Forever';
     wireFind(); wireMore();
-    prices().then(function (P) {
-      document.getElementById('hdCost').innerHTML = costPanel(r, P);
+    Promise.all([prices(), recipeIdx()]).then(function (res) {
+      var P = res[0];
+      document.getElementById('hdCost').innerHTML = costPanel(r, P, res[1]);
       var pp = document.getElementById('hdPat');
       if (pp && r.how && r.how.it && !r.how.bop) { var v = nowPrice(P, r.how.it[0]); pp.innerHTML = v ? 'on the auction house ' + coin(v) : ''; }
     });
@@ -586,14 +637,7 @@
     if (!isI) document.getElementById('hdPbar').addEventListener('click', function (e) {
       var b = e.target.closest('[data-p]'); if (!b) return; F.p = b.dataset.p; F.cat = ''; shown = 100; pbar(); controls(); draw();
     });
-    function rcost(x) {   // [cost, profit] at today's prices (null when not known)
-      if (!PRI) return [null, null];
-      var c = 0, ok = true;
-      x.r.forEach(function (a) { var ah = nowPrice(PRI, a[0]), v = a[2] || 0, e = v && (!ah || v <= ah) ? v : ah; if (!e) ok = false; else c += e * a[1]; });
-      if (!ok) return [null, null];
-      var sp = x.it ? nowPrice(PRI, x.it) : null;
-      return [c, sp ? Math.floor(sp * x.cnt * 0.95) - c : null];
-    }
+    function rcost(x) { return recipeCost(x, PRI, INDEX.rx); }   // [cost, profit] at today's prices, cheapest way to each reagent
     function known(x) { var pr = GAME && GAME.recipes[PROF[x.p]]; return !!(pr && pr.known && (pr.known[x.id] || pr.known[String(x.id)])); }
     function rows() {
       var t = F.q.trim().toLowerCase();

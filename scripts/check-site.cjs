@@ -443,6 +443,24 @@ function pages() {
     const tt = await txt('.hd-tt'), h2 = await pg.evaluate(() => [...document.querySelectorAll('.hd-box h3')].map(h => h.firstChild.textContent.trim()));
     /^Silk Cloth/.test(tt) && /Sell Price/.test(tt) && h2.includes('Dropped by') && h2.includes('Used to make') && /\/item\/4306\/silk-cloth$/.test(pg.url())
       ? ok('items', '/item/4306', `Silk Cloth: tooltip, ${h2.length} sections, address named`) : fail('items', '/item/4306', `tooltip "${tt.slice(0, 40)}", sections ${h2.join(', ')}, address ${pg.url()}`);
+    // columns of "Where to get it" never overlap or spill (board review 5 Dec: Dropped by ran over Found in), at 1280 and 1440
+    for (const w of [1280, 1440]) {
+      await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(200);
+      const bad = await pg.evaluate(() => {
+        const out = [];
+        document.querySelectorAll('.hd-grid').forEach(g => {
+          const bs = [...g.children].map(b => [b, b.getBoundingClientRect()]);
+          bs.forEach(([b, r], i) => {
+            bs.slice(i + 1).forEach(([b2, r2]) => { if (r.left < r2.right - 1 && r2.left < r.right - 1 && r.top < r2.bottom - 1 && r2.top < r.bottom - 1) out.push(b.querySelector('h3').textContent + ' over ' + b2.querySelector('h3').textContent); });
+            b.querySelectorAll('li, p').forEach(li => { const lr = li.getBoundingClientRect(); if (lr.right > r.right + 1) out.push(b.querySelector('h3').textContent + ' spills'); });
+            b.querySelectorAll('.hd-pc').forEach(pc => { const pr = pc.getBoundingClientRect(), lr = pc.parentNode.getBoundingClientRect(); if (pr.right > lr.right + 1 || pr.left < lr.left - 1) out.push(b.querySelector('h3').textContent + ' chance cut off'); });
+          });
+        });
+        return [...new Set(out)];
+      });
+      bad.length ? fail('items', '/item/4306', `at ${w}px: ${bad.slice(0, 3).join(', ')}`) : ok('items', '/item/4306', `at ${w}px the source columns don't overlap`);
+    }
+    await pg.setViewportSize({ width: 1440, height: 900 });
     const dup = await pg.evaluate(() => { const n = [...document.querySelectorAll('.hd-box .hd-ql')].map(a => a.textContent); return n.length - new Set(n).size; });
     dup === 0 ? ok('items', '/item/4306', 'the same quest at several givers shows once') : fail('items', '/item/4306', dup + ' repeated quest rows');
     // the Items list: filters in the address, kept after a reload, a name finds the item
@@ -475,6 +493,20 @@ function pages() {
     await pg.goto(BASE + 'item/6550', { waitUntil: 'load' });
     const mail = await until(pg, async () => /can't wear Mail/.test(await txt('#hdUp')), 8000);
     mail ? ok('items', '/item/6550', 'a Warlock is told Mail is not for them') : fail('items', '/item/6550', 'upgrade panel says "' + await txt('#hdUp') + '"');
+    // cost to craft takes the cheapest way to each reagent: Bolt of Woolen Cloth made from Wool Cloth when that beats the
+    // auction house (board review 5 Dec), and the profit follows (synthetic prices)
+    {
+      const p2 = await newPage(), t2 = sel => p2.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, sel);
+      const asOf = Math.floor(Date.now() / 1000) - 600;
+      await p2.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,3\ni,2592,500,40,4\ni,2997,9000,5,1\ni,4330,20000,3,1\n` }));
+      await p2.goto(BASE + 'recipe/3866', { waitUntil: 'load' });
+      await until(p2, async () => /make it/.test(await t2('.hd-cost')), 10000);
+      const c = await t2('.hd-cost');
+      /Bolt of Woolen Cloth\s*×3\s*make it/.test(c) && /instead of/.test(c) && /Profit per craft/.test(c) ? ok('items', '/recipe/3866', 'cost to craft makes the bolts from Wool Cloth when cheaper, profit shown')
+        : fail('items', '/recipe/3866', 'cost card: ' + c.slice(0, 200));
+      p2.errs.length ? fail('items', '/recipe/3866', p2.errs.join(' | ')) : 0;
+      await p2.context().close();
+    }
     // the Recipes list: one profession, known recipes ticked
     await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' }); await until(pg, async () => await count() > 0, 10000);
     const tl = await count(), tick = await pg.evaluate(() => [...document.querySelectorAll('#hqList tr.kn td.nm')].map(t => t.textContent.trim()));
