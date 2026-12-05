@@ -882,12 +882,19 @@ function pages() {
   console.log('dungeon: boss pictures');
   {
     const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8'));
-    const F = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/boss/files.json'), 'utf8')), nm = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const FJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/boss/files.json'), 'utf8')), F = FJ.f, nm = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
     const ALIAS = { "Shadowpriest Sezz'ziz": 'shadowpriest sezzizz', 'Emperor Dagran Thaurissan': 'emperor thaurissan' };
     const FOREVER = ['hall-of-thanes', 'ruins-of-lordaeron', 'excavation-site-wetlands', 'city-of-dalaran', 'the-drowned-city', 'kroldok-stronghold', 'alcaz-prison', 'blackmaw-hold', 'shapers-terrace'];
     const pts = D.d.flatMap(d => d.b.filter(b => b.pt).map(b => [d.s, b.n, b.pt]));
     // a picture only when the game's file has the boss's own name; never in the dungeons Forever added (their names are new)
     const wrong = pts.filter(([s, n, f]) => !F[f] || nm(F[f]) !== nm(ALIAS[n] || n) || FOREVER.includes(s) || !fs.existsSync(path.join(ROOT, 'dungeons/boss', f + '.webp')));
+    // pictures that look alike (board 5 Dec: "same face twice" in Lower Spire): each pair is a different game file drawn from the same
+    // model, reviewed by eye; a new lookalike after a data rebuild fails here until someone looks at it
+    const SEEN = ['captain kromcrush|guard fengus', 'captain kromcrush|guard moldar', 'captain kromcrush|guard slipkik', 'fineous darkvire|hurley blackbreath', 'guard fengus|guard moldar',
+      'guard fengus|guard slipkik', 'guard moldar|guard slipkik', 'highlord omokk|urok doomhowl', 'lord incendius|pyroguard emberseer', 'noxxion|viscous fallout'];
+    const newAlike = FJ.alike.map(p => p.join('|')).filter(p => !SEEN.includes(p)), twice = pts.map(p => p[2]).filter((f, i, a) => a.indexOf(f) !== i);
+    newAlike.length || twice.length ? fail('dungeon', 'dungeons/boss/files.json', 'boss pictures not reviewed: look alike ' + JSON.stringify(newAlike) + ', same file twice ' + JSON.stringify(twice))
+      : ok('dungeon', 'dungeons/boss/files.json', `boss pictures: every boss its own game file; the ${FJ.alike.length} pairs that look alike (one model, e.g. Highlord Omokk and Urok Doomhowl) are the reviewed ones`);
     pts.length >= 150 && !wrong.length ? ok('dungeon', 'dungeons.json', `boss pictures: ${pts.length} bosses, each the game file of its own name, none in Forever's new dungeons`)
       : fail('dungeon', 'dungeons.json', 'boss pictures: ' + pts.length + ', wrong: ' + JSON.stringify(wrong.slice(0, 8)));
     const pg = await newPage();
@@ -895,11 +902,14 @@ function pages() {
       await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#bosses img.bp')].every(i => i.complete)), 8000).catch(() => {});
       return pg.evaluate(() => { const r = [...document.querySelectorAll('#bosses .boss')]; return { img: r.filter(x => x.querySelector('img.bp')).length, ok: [...document.querySelectorAll('#bosses img.bp')].filter(i => i.naturalWidth === 128).length,
         bp: document.querySelectorAll('#bosses .bp').length, rows: r.length, left: new Set(r.map(x => Math.round(x.querySelector('.bname').getBoundingClientRect().left))).size }; }); };
-    const sc = await rows('scholomance'), st = await rows('the-stockade');
+    const sc = await rows('scholomance');
+    // light theme: the pictures sit on a dark bed (made for a dark page)
+    const bed = await pg.evaluate(() => { document.documentElement.setAttribute('data-theme', 'light'); const i = document.querySelector('#bosses img.bp'), c = getComputedStyle(i); return c.backgroundColor + ' ' + c.borderTopLeftRadius; });
+    const st = await rows('the-stockade');
     // Scholomance: 14 of 15 bosses have the game's picture (Death Knight Darkreaver has none), every name starts at the same place
-    sc.img === 14 && sc.ok === 14 && sc.bp === sc.rows && sc.left === 1 && st.bp === 0
-      ? ok('dungeon', '/dungeons/#scholomance', 'boss pictures: 14 of 15 bosses, all loaded at 128x64, names line up; The Stockade (none in the game) shows no picture column')
-      : fail('dungeon', '/dungeons/#scholomance', 'boss pictures: ' + JSON.stringify({ sc, st }));
+    sc.img === 14 && sc.ok === 14 && sc.bp === sc.rows && sc.left === 1 && st.bp === 0 && bed === 'rgb(29, 26, 22) 6px'
+      ? ok('dungeon', '/dungeons/#scholomance', 'boss pictures: 14 of 15 bosses, all loaded at 128x64, names line up, a dark bed in the light theme; The Stockade (none in the game) shows no picture column')
+      : fail('dungeon', '/dungeons/#scholomance', 'boss pictures: ' + JSON.stringify({ sc, st, bed }));
     pg.errs.length ? fail('dungeon', '/dungeons/ pictures', pg.errs.join(' | ')) : 0;
     await pg.context().close();
     // phone: the one-line note moves inside the open boss ("K..." beside the picture was cut to nothing)

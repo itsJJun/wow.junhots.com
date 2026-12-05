@@ -10,11 +10,13 @@ some other creature from a later expansion (City of Dalaran's "Mana Devourer" wo
 
 Writes:
   public/dungeons/boss/<file id>.webp   128x64, shown at 64x32 (sharp on 2x screens)
-  public/dungeons/boss/files.json       {file id: the game's file name}, so the checks can test every match
+  public/dungeons/boss/files.json       {"f": {file id: the game's file name}, "alike": [[name, name], ...]}: the checks test every
+                                        match, and every pair of pictures that look alike (Blizzard drew some bosses from the
+                                        same model: the Gordok ogres, Omokk and Urok) must be on their reviewed list
   dungeons.json boss "pt" = file id
 """
-import io, json, os, re, sys, urllib.request
-from PIL import Image
+import io, itertools, json, os, re, sys, urllib.request
+from PIL import Image, ImageChops, ImageStat
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = os.path.join(REPO, 'public/dungeons/data/dungeons.json')
@@ -65,7 +67,12 @@ def main():
     keep = {'%d.webp' % f for f in names} | {'files.json'}
     for f in os.listdir(OUT):
         if f not in keep: os.remove(os.path.join(OUT, f))
-    json.dump({str(k): v for k, v in sorted(names.items())}, open(os.path.join(OUT, 'files.json'), 'w'), indent=0, ensure_ascii=False)
+    # pictures that look alike: on black, grey, 32x16, mean difference under 7 (of 255)
+    def small(f):
+        bg = Image.new('RGBA', (128, 64), (0, 0, 0, 255)); bg.alpha_composite(blp(f)); return bg.convert('L').resize((32, 16))
+    sm = {f: small(f) for f in names}
+    alike = sorted(sorted([names[a], names[b]]) for a, b in itertools.combinations(sorted(sm), 2) if ImageStat.Stat(ImageChops.difference(sm[a], sm[b])).mean[0] < 7)
+    json.dump({'f': {str(k): v for k, v in sorted(names.items())}, 'alike': alike}, open(os.path.join(OUT, 'files.json'), 'w'), indent=0, ensure_ascii=False)
     json.dump(D, open(P, 'w'), separators=(',', ':'), ensure_ascii=False)
     print('boss pictures: %d of %d bosses, %d files, %d KB' % (n, tot, len(names), sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT)) // 1024))
 

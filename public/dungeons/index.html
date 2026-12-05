@@ -104,6 +104,8 @@ html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans 
 .boss.open .bn:not(.x), .boss.hot .bn:not(.x) { background: #e0a64a; color: #1d1a16; }
 .bname { font-weight: 600; }
 .bp { flex: none; display: block; width: 64px; height: 32px; margin: -4px 0; }
+/* the journal's pictures are made for a dark page: on light they sit on a small dark bed, not cut off like stickers */
+:root[data-theme="light"] img.bp { background: #1d1a16; border-radius: 6px; }
 .phw { display: none; }
 /* phone: no room for the one-line note beside a picture ("K..."); it's the first line inside the open boss instead */
 @media (max-width: 640px) { .bp { width: 48px; height: 24px; margin: -2px 0; } .bw { visibility: hidden; } .phw { display: block; } }

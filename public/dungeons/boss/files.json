@@ -1,4 +1,5 @@
 {
+"f": {
 "522206": "baron silverlaine",
 "522213": "commander springvale",
 "607530": "agathelos the raging",
@@ -156,4 +157,47 @@
 "5875510": "postmastermalown",
 "5875511": "rhahkzor",
 "5875512": "sneed"
+},
+"alike": [
+[
+"captain kromcrush",
+"guard fengus"
+],
+[
+"captain kromcrush",
+"guard moldar"
+],
+[
+"captain kromcrush",
+"guard slipkik"
+],
+[
+"fineous darkvire",
+"hurley blackbreath"
+],
+[
+"guard fengus",
+"guard moldar"
+],
+[
+"guard fengus",
+"guard slipkik"
+],
+[
+"guard moldar",
+"guard slipkik"
+],
+[
+"highlord omokk",
+"urok doomhowl"
+],
+[
+"lord incendius",
+"pyroguard emberseer"
+],
+[
+"noxxion",
+"viscous fallout"
+]
+]
 }
