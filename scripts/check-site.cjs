@@ -485,7 +485,7 @@ function pages() {
       ? ok('spells', '/class-spells/', 'two ranks at level 60 say R9 and R10') : fail('spells', '/class-spells/', 'Shadow Bolt chips: ' + chipTx.join(','));
     {
       const dir = path.join(ROOT, 'class-spells', 'data'), bad = [];
-      for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json')) {
+      for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json' && f !== 'macros.json')) {
         for (const sp of JSON.parse(fs.readFileSync(path.join(dir, f))).s) {
           const keys = sp[4].map(r => r[1] + '|' + r[9]);
           if (new Set(keys).size !== keys.length) bad.push(`${f} ${sp[0]}: the same rank twice (${keys.join(', ')})`);
@@ -519,6 +519,26 @@ function pages() {
     await ph.goto(BASE + 'class-spells/?c=druid&s=moonfire', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
     const w = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     !w ? ok('spells', '/class-spells/ (phone)', 'fits a 390px phone') : fail('spells', '/class-spells/ (phone)', 'wider than the phone');
+    // macros (5 Dec, idea #12): every class has some, each fits the game's 255 characters and names its spells
+    {
+      const mac = JSON.parse(fs.readFileSync(path.join(ROOT, 'class-spells', 'data', 'macros.json'), 'utf8')), bad = [];
+      for (const [c, list] of Object.entries(mac)) {
+        if (list.length < 6) bad.push(c + ': only ' + list.length);
+        for (const m of list) {
+          if (m[4].length > 255) bad.push(`${c} "${m[0]}": ${m[4].length} characters`);
+          if (!(m[2] >= 1 && m[2] <= 60)) bad.push(`${c} "${m[0]}": level ${m[2]}`);
+          for (const n of (m[5].match(/\{[^}]+\}/g) || []).map(x => x.slice(1, -1))) if (!m[6][n]) bad.push(`${c} "${m[0]}": no icon for ${n}`);
+        }
+      }
+      Object.keys(mac).length === 9 && !bad.length ? ok('spells', '/class-spells/data/macros.json', `${Object.values(mac).flat().length} macros, all under 255 characters`) : fail('spells', '/class-spells/data/macros.json', bad.slice(0, 4).join(' | ') || 'not 9 classes');
+    }
+    await ph.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-mc')).length > 0, 10000);
+    await ph.click('.cs-mc .cs-copy'); await ph.waitForTimeout(250);
+    const mc = await ph.evaluate(() => ({ n: document.querySelectorAll('.cs-mc').length, btn: document.querySelector('.cs-mc .cs-copy').textContent,
+      wide: document.documentElement.scrollWidth > innerWidth + 1, icons: document.querySelectorAll('.cs-mw .cs-msp img').length }));
+    mc.n >= 6 && /^(Copied|Press Ctrl\+C)$/.test(mc.btn) && !mc.wide && mc.icons > 0
+      ? ok('spells', '/class-spells/?v=macros', `Warlock macros: ${mc.n}, Copy works ("${mc.btn}"), fits a phone`) : fail('spells', '/class-spells/?v=macros', JSON.stringify(mc));
+    ph.errs.length ? fail('spells', '/class-spells/?v=macros', ph.errs.join(' | ')) : 0;
     await ph.context().close();
   }
 

@@ -2,6 +2,15 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "Class macros: ready to paste, for every class",
+    "text": "Class spells has a new Macros tab: a handful of useful macros for each class, like mouseover Fear, one interrupt for every stance, or your demon's big button. Each shows the level you can use it from and has a Copy button. Every spell name in them is checked against WoW Forever's own spell list.",
+    "image": "/assets/updates/2026-12-05-class-macros.webp",
+    "link": "/class-spells/?v=macros",
+    "linkText": "Class macros"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Auction house: every price on every auction house",
     "text": "Browse everything listed right now in the game's own categories, on any realm type and faction, Booty Bay too. Each item shows its price against its usual price and a 14 day line. Click one for a chart of its typical and lowest price each day, and what buying the cheapest listings costs. New prices every hour.",
     "image": "/assets/updates/2026-12-05-auction-house.webp",
