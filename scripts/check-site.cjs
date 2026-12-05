@@ -86,6 +86,10 @@ fs.writeFileSync(SINGLE, snapText(1795000000));
 // gathering map: a character with Herbalism 150 and Mining 80
 const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GATHER));
 fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
+// a level 15 Orc with Ragefire Chasm quests: one done, one in the log, one ready to hand in (Dungeons "Ready?", 5 Dec)
+const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(DUNQ));
+fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
+  `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n}\n`);
 { const d = new Date(Date.now() - 86400e3); fs.utimesSync(SINGLE, d, d); }   // (the older file of the 24 Nov check)
 
 const meta = pg => pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('ws.files') || '{}'); } catch (e) { return {}; } });
@@ -429,6 +433,30 @@ function pages() {
     /Herbalism 150/.test(s.you) && /next: Fadeleaf at 160/.test(s.you) && s.key && s.zlOff && s.fills.every(f => ['#ff9a3d', '#ffd23f', '#5fd16a', '#a39d92'].includes(f)) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
       ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone} (first best zone ${s.firstCur ? '' : 'NOT '}current), on ${s.on}, Liferoot ${s.sk['Liferoot']}, Kingsblood ${s.sk['Kingsblood']}, Bruiseweed ${s.sk['Bruiseweed']}, Peacebloom ${s.sk['Peacebloom']}, Fadeleaf ${s.sk['Fadeleaf']}`);
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- dungeon: the Dungeons page reads your game file: "Ready?" strip, in-log tags (5 Dec, wowf.io idea #8) ----
+  console.log('dungeon: Ready? from your game file');
+  {
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => { const r = document.getElementById('ready'); return { shown: !!r && !r.hidden, txt: r ? r.textContent : '',
+      tags: Object.fromEntries([...document.querySelectorAll('#quests > *')].map(q => [(q.querySelector('.qn') || q).textContent.trim().slice(0, 40), [...q.querySelectorAll('.tg')].map(t => t.textContent).join('|')])) }; });
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .tg, #quests .qh')).length > 0, 10000);
+    let s = await st();
+    !s.shown ? ok('dungeon', '/dungeons/', 'no game file: no Ready? strip') : fail('dungeon', '/dungeons/', 'Ready? strip shows without a game file: ' + s.txt);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => (await st()).shown, 6000); s = await st();
+    const t = Object.entries(s.tags), tagOf = n => (t.find(([k]) => k.includes(n)) || [, ''])[1];
+    /Level 15/.test(s.txt) && /2 of 4 quests in your log · 1 done/.test(s.txt) && /Pick up first: Slaying the Beast \(Orgrimmar\), The Power to Destroy\.\.\. \(Undercity\)$/.test(s.txt) && !/Returning the Lost Satchel/.test(s.txt)
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', s.txt.replace(/\s+/g, ' ')) : fail('dungeon', '/dungeons/#ragefire-chasm', 'Ready? strip: ' + s.txt);
+    /ready to hand in/.test(tagOf('Hidden Enemies')) && /in your log/.test(tagOf('Searching for the Lost Satchel')) && /done/i.test(tagOf('Testing an Enemy'))
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quests tagged done / in your log / ready to hand in') : fail('dungeon', '/dungeons/#ragefire-chasm', 'tags: ' + JSON.stringify(s.tags).slice(0, 400));
+    pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : ok('dungeon', '/dungeons/', 'no script errors');
     await pg.context().close();
   }
 
