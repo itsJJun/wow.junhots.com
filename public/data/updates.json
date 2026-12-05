@@ -116,6 +116,14 @@
   {
     "date": "2026-12-04",
     "kind": "new",
+    "title": "Level route: shorter trips back, dungeons ready, reputation",
+    "text": "Far ahead of the route? The trip back now leaves out far visits that give little XP at your level (a flight to Silithus for a few quests at 57), as long as the rest still gets you to 60; the box names the zones left out, and the trip goes to the nearest stop first. A dungeon on the trip comes only after every pickup for it, and once (a second visit only when a quest needs a hand-in outside first). With the Junhots Guide file loaded, quests a faction won't give you yet (Timbermaw Hold while Hostile) are left out too, under a new 'left out: reputation' tile.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-04",
+    "kind": "new",
     "title": "Zones by level: where to quest at every level",
     "text": "The Quests page has a Zones by level view: every leveling zone, a small bar for each level showing how many quests it has, and its main range lit. It comes from Forever's own quests, so new zones like Zephras Isle, Riverglades and Mount Hyjal are in it. Pick your faction to hide the other side's zones, and click a zone to see its quests.",
     "link": "/quest/?v=zones",

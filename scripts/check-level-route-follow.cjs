@@ -107,8 +107,8 @@ const srv = http.createServer((q, r) => {
   let nScen = 0, nUp = 0, bad = [], errs = [];
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
-    await ctx.route('**/level-route/', async rt => { const r = await rt.fetch(); let s = await r.text();
-      if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); s = s.replace('  function loadSPF(text) {', HOOK); await rt.fulfill({ response: r, body: s }); });
+    await ctx.route('**/level-route/', async rt => { let s = fs.readFileSync(process.env.PAGE || path.join(PUB, 'level-route', 'index.html'), 'utf8');   // (from disk: a fetch through the test server could reset under load, CI 5 Dec)
+      if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); s = s.replace('  function loadSPF(text) {', HOOK); await rt.fulfill({ status: 200, contentType: 'text/html', body: s }); });
     for (const id of list) {
       const R = JSON.parse(fs.readFileSync(D + 'routes/' + id + '.json'));
       const xpOf = {}; R.steps.forEach(s => { if (s.t === 'turnin' && s.q) xpOf[s.q] = s.xp || 0; });

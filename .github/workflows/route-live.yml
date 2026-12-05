@@ -1,0 +1,19 @@
+# After a merge, the live Level route page must be the merged one (Jun 4 Dec: a merged fix that never reached the site
+# looked like the bug coming back). Waits up to 10 minutes for the deploy, then fails if the live page still differs.
+name: Level route is live
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/level-route/index.html'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The live page is the one on main
+        run: LIVE=1 python3 scripts/check-route-bugs.py
