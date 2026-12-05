@@ -142,11 +142,18 @@ function audit(R) {
       runs.push([k, k]); });
     if (runs.length < 2) return;
     const e0 = runs[0][1], r0 = runs[0][0], last = runs[runs.length - 1][0];
+    // ready at the first run: in your log by then, or nothing it needs comes from inside and you are its level
+    const can = q => { const x = QA[q] || [], by = p => tin[p] != null && tin[p] < r0;
+      return firstAcc[q] != null && firstAcc[q] < r0 || (x[10] || []).every(by) && (!(x[11] || []).length || x[11].some(by)) && (x[2] || 0) <= Math.floor(st[r0].lv || 1); };
+    // a later run is a trip back for nothing only when every quest it does inside could have come along on the first
+    // one; when one of them couldn't, you go back anyway and the others riding along cost nothing (4 Dec: LBRS's
+    // Bijou's Belongings first, the full run later)
+    const runOf = j => runs.findIndex(r => j >= r[0] && j <= r[1]), waste = runs.map((r, k) => k > 0 && st.slice(r[0], r[1] + 1).every(t => !t.q || !t.in || can(t.q)));
     st.forEach((s, i) => { if (s.t !== 'accept' || s.dq !== d || s.in || i <= e0 || i > last || firstAcc[s.q] !== i) return;
-      if (!st.some((t, j) => j > i && t.q === s.q && t.in)) return;   // (its objective isn't inside)
-      const x = QA[s.q] || [], by = p => tin[p] != null && tin[p] < r0;
-      if ((x[10] || []).every(by) && (!(x[11] || []).length || x[11].some(by)) && (x[2] || 0) <= Math.floor(st[r0].lv || 1))
-        bad('dungeon ready', i, s.q, 'picked up after your first run of ' + d + ' (lines ' + r0 + '-' + e0 + '): nothing it needs comes from inside, so it could have come along then'); }); });
+      const ins = []; st.forEach((t, j) => { if (j > i && t.q === s.q && t.in) ins.push(runOf(j)); });
+      if (!ins.length) return;   // (its objective isn't inside)
+      if (can(s.q) && ins.every(k => k > 0 && waste[k]))
+        bad('dungeon ready', i, s.q, 'picked up after your first run of ' + d + ' (lines ' + r0 + '-' + e0 + '): nothing it needs comes from inside, so it could have come along then, and the run it goes back for does nothing else'); }); });
   // [class quest]
   // (the same quest from several trainers, The Hunter's Path x3: one of them on the route is enough)
   const onR = new Set(st.filter(s => s.q).map(s => s.q)), left = R.left || {}, onN = new Set([...onR].map(name));

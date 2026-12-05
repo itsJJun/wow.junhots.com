@@ -12,6 +12,13 @@ on:
       - 'scripts/check_route_parity.py'
       - 'scripts/data/route-parity.json'
       - '.github/workflows/route-parity.yml'
+      - 'scripts/check-route-bugs.py'
+      - 'scripts/data/route-bugs.json'
+      - 'scripts/route-cases/**'
+      - 'scripts/check-level-route*.cjs'
+      - 'scripts/route-audit.cjs'
+      - 'scripts/check-route-lost.cjs'
+      - 'scripts/check-site.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,3 +30,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Every route-page rule has its addon counterpart
         run: python3 scripts/check_route_parity.py
+      # (Jun 4 Dec: "if that issue comes back, other issues might come back"): every route bug Jun reported keeps its check
+      - name: Every route bug Jun reported keeps its check
+        run: python3 scripts/check-route-bugs.py
