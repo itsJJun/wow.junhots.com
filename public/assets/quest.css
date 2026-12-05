@@ -373,3 +373,10 @@ html.ws-site[data-theme="light"] .hq-zg { --zN: #9a6b2c; --zA: #2f74c0; --zH: #c
 .hq-cmore button { all: unset; cursor: pointer; font-size: 12.5px; color: var(--hquiet); border-bottom: 1px dashed var(--hrule); transition: color .12s; }
 .hq-cmore button:hover { color: var(--hink); } .hq-cmore button:focus-visible { outline: 2px solid var(--hbronze); outline-offset: 2px; }
 .hq-cmore.up button::before { content: "⋮ "; } .hq-cmore.down button::before { content: "⋮ "; }
+/* motion (5 Dec, idea #3): the pin on each step map sends out a soft ring, so the eye finds it at once */
+.hq-pin::after { content: ""; position: absolute; left: 50%; top: 100%; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; pointer-events: none;
+  border: 2px solid rgba(255, 246, 222, .95); box-shadow: 0 0 0 1px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.25); animation: hq-pulse 2.4s cubic-bezier(.2,.6,.3,1) infinite; }
+.hq-pin.obj::after, .hq-pin.door::after { top: 50%; }
+.hq-pin.door::after { border-color: rgba(180, 140, 240, .85); }
+@keyframes hq-pulse { 0% { transform: scale(.35); opacity: .9; } 70%, 100% { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hq-pin::after { animation: none; display: none; } }

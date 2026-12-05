@@ -14,8 +14,8 @@
    "why": "the guide card on the page"
   },
   "guide.js:codeOf": {
-   "addon": "the paste code (Paste.lua)",
-   "fp": "181a8221b49d",
+   "addon": "the paste code (Paste.lua); w (where your game files had you) read as P.wh: the guide keeps the page order there (TripGPS)",
+   "fp": "cae8162036e0",
    "status": "live"
   },
   "guide.js:copyCode": {
@@ -212,7 +212,7 @@
   },
   "page:catchNext": {
    "status": "paste",
-   "why": "going back order (order in the paste); the guide stands on the same GO 1 (here_parity_test)"
+   "why": "going back order (order in the paste); the guide stands on the same GO 1 (here_parity_test); re-ordered live off the plan (TripGPS)"
   },
   "page:catchSet": {
    "status": "page",
@@ -227,7 +227,9 @@
    "why": "going back"
   },
   "page:catchUp0": {
-   "status": "paste",
+   "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, each part in its order, a stop once what it needs is done, a dungeon after its pick-ups outside, 40-quest log), then the page's dunFix, never with more breaks than the page's order by its trip check; only when less travel (orderSecs). The step box shows the GPS mark when the order differs from the page. Tests: gps_test.py, dun_gps_test.py",
+   "fp": "3564aad3973d",
+   "status": "live",
    "why": "going back"
   },
   "page:catchUpDone": {
@@ -707,7 +709,7 @@
   },
   "page:orderSecs": {
    "status": "paste",
-   "why": "the trip order the page picks (nearby-first only when no slower than route order) goes to the addon in the pasted plan"
+   "why": "the trip order the page picks (nearby-first only when no slower than route order) goes to the addon in the pasted plan; off the plan the guide re-orders live from where you stand by the same rule (Core.lua TripGPS, guide 0.3.72, gps_test)"
   },
   "page:pSkip": {
    "status": "page",

@@ -1063,6 +1063,26 @@
   // wow.junhots.com/feedback (what Junhots Travel's /jt report window says) lands on /?report: open the form
   if (/[?&]report\b/.test(location.search)) setTimeout(openFeedback, 0);
 
+  // ---- motion (5 Dec, idea #3): home groups and update cards rise in as you scroll to them; numbers in the tool cards count up ----
+  function reveal() {
+    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var els = [].slice.call(document.querySelectorAll('.ws-tools .ws-tgrp, .ws-ups .ws-up')).filter(function (el) { return el.getBoundingClientRect().top > innerHeight; });
+    if (!els.length) return;
+    var count = function (em) {
+      var m = /^([\d,]+)(.*)$/.exec(em.textContent), to = m && +m[1].replace(/,/g, ''); if (!to) return;
+      var t0 = performance.now(), fmt = function (n) { return n.toLocaleString('en-US'); };
+      (function step(t) { var k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3); em.textContent = fmt(Math.round(to * e)) + m[2]; if (k < 1) requestAnimationFrame(step); })(t0);
+    };
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return; io.unobserve(e.target); e.target.classList.add('in');
+        [].forEach.call(e.target.querySelectorAll('.ws-tc em'), count);
+      });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    els.forEach(function (el) { el.classList.add('ws-rv'); io.observe(el); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reveal); else reveal();
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   // after the tool has set itself up
   var start = function () { setTimeout(function () { syncFolder(true).then(autoFeed, autoFeed); }, 250); };
