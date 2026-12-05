@@ -197,6 +197,12 @@ def check_static(d, fp, rep, others):
                 if fp['addon'] != owner and re.search(r'\b' + re.escape(api) + r'\b', ln):
                     rep.err(f'{at}: uses {api}, which can take over a second per call and freezes the game when called '
                             f'from an event or tick (Jun 5 Dec, Camp Mojache); use {use}')
+            # (5 Dec, Junhots Map: the zone level "1–5" showed as "1·5": the game's font has no en or em dash)
+            for mm in re.finditer(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'', ln):
+                if '\u2013' in mm.group(0) or '\u2014' in mm.group(0):
+                    rep.err(f'{at}: puts an en/em dash on screen ({mm.group(0)[:40]}); the game\'s font draws it as a dot '
+                            f'("1\u20135" reads "1\u00b75"): use a plain "-"')
+                    break
             if re.search(r'\bCombatLogGetCurrentEventInfo\s*\(', ln):
                 rep.err(f'{at}: reads the combat log (refused on Forever)')
             for p in PROTECTED:
