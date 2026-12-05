@@ -2,6 +2,32 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "Class spells: every spell, WoW Forever vs Classic",
+    "text": "Pick a class and see every trainer spell by level, with its cost. Changed and new spells are marked, and opening one shows the WoW Forever numbers next to Classic's, with the changed words lit up. Load your game files and it opens on your class and level.",
+    "image": "/assets/updates/2026-12-05-class-spells.webp",
+    "link": "/class-spells/",
+    "linkText": "Class spells"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Gathering map: readable in the light theme",
+    "text": "The light theme made the Gathering map's words pale on pale. They are dark now, like the rest of the site.",
+    "link": "/gathering-map/",
+    "linkText": "Gathering map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Items: best gear by level, and stat and dungeon filters",
+    "text": "Pick a class, spec and level to see the best piece for every slot you can get by then, where it comes from, and how it compares with what you wear (ticks for what you own come from your game file). \"Gear by source\" shows which dungeons and quest zones give the most of it. The item list can now also filter by stats (Intellect, Spell Power and more) and by dungeon.",
+    "link": "/item/?v=best",
+    "linkText": "Open Best gear by level",
+    "image": "/assets/updates/2026-12-05-best-gear.webp"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Profession leveling: ranks, training cost and your trainer",
     "text": "A strip under the profession buttons lights your rank (from your game file when loaded) and says what the next one costs, the level it needs, and which trainer teaches it. Each Train step shows your own trainer pinned on a small city map. Hover the icons on the right to see which profession pairs with it and which classes it suits best. Training costs are Classic prices.",
     "link": "/profession-leveling/",

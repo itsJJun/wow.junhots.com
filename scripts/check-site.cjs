@@ -457,7 +457,90 @@ function pages() {
       ? ok('dungeon', '/dungeons/#ragefire-chasm', s.txt.replace(/\s+/g, ' ')) : fail('dungeon', '/dungeons/#ragefire-chasm', 'Ready? strip: ' + s.txt);
     /ready to hand in/.test(tagOf('Hidden Enemies')) && /in your log/.test(tagOf('Searching for the Lost Satchel')) && /done/i.test(tagOf('Testing an Enemy'))
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quests tagged done / in your log / ready to hand in') : fail('dungeon', '/dungeons/#ragefire-chasm', 'tags: ' + JSON.stringify(s.tags).slice(0, 400));
+    // a quest's levels read in words: "level 15 · from 9", not "9+" (board review 5 Dec)
+    const ql = await pg.$$eval('.qh .ql', e => e.map(x => x.textContent.trim()).filter(Boolean));
+    ql.length && ql.every(t => /^level \d+( · from \d+)?$/.test(t)) && ql.some(t => /from/.test(t))
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : ok('dungeon', '/dungeons/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- spells: Class spells (5 Dec, wowf.io idea #13): every class, Forever vs Classic, your class and level from your file ----
+  console.log('spells: Class spells');
+  {
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ h1: (document.querySelector('.cs-head h1') || {}).textContent, rows: document.querySelectorAll('.cs-sp').length,
+      lv: document.querySelectorAll('.cs-lv').length, tags: [...document.querySelectorAll('.cs-sp .cs-tag')].map(t => t.textContent),
+      open: [...document.querySelectorAll('.cs-sp.open')].map(o => ({ n: o.querySelector('.cs-nm b').textContent, tx: (o.querySelector('.cs-tx') || {}).textContent || '',
+        cl: (o.querySelector('.cs-cl p') || {}).textContent || '', marks: o.querySelectorAll('.cs-tx mark').length, rk: o.querySelectorAll('.cs-rks button').length })),
+      totals: document.querySelectorAll('.cs-lv h2 em').length, you: (document.querySelector('.cs-you') || {}).textContent || '',
+      sel: (document.querySelector('.cs-cls [aria-selected="true"]') || {}).title, wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+    await pg.goto(BASE + 'class-spells/?c=warlock&s=shadow-bolt', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    let s = await st(), sb = s.open[0] || {};
+    s.h1 === 'Warlock spells' && s.rows >= 40 && s.lv >= 20 && sb.n === 'Shadow Bolt' && /Sends a shadowy bolt at the enemy, causing \d+ to \d+ Shadow damage/.test(sb.tx) && sb.marks > 0 && /\d+ to \d+/.test(sb.cl) && sb.rk >= 9
+      ? ok('spells', '/class-spells/', `Warlock: ${s.rows} spells, Shadow Bolt opens with ${sb.rk} ranks, changed words marked`) : fail('spells', '/class-spells/', JSON.stringify(s).slice(0, 400));
+    // every rank chip says which rank it is, and Changed compares the same rank (board review 5 Dec: Shadow Bolt showed "60" twice)
+    const chipTx = await pg.$$eval('.cs-sp.open .cs-rks button', bs => bs.map(b => b.textContent));
+    new Set(chipTx).size === chipTx.length && chipTx.slice(-2).join(',') === '60R9,60R10'
+      ? ok('spells', '/class-spells/', 'two ranks at level 60 say R9 and R10') : fail('spells', '/class-spells/', 'Shadow Bolt chips: ' + chipTx.join(','));
+    {
+      const dir = path.join(ROOT, 'class-spells', 'data'), bad = [];
+      for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json')) {
+        for (const sp of JSON.parse(fs.readFileSync(path.join(dir, f))).s) {
+          const keys = sp[4].map(r => r[1] + '|' + r[9]);
+          if (new Set(keys).size !== keys.length) bad.push(`${f} ${sp[0]}: the same rank twice (${keys.join(', ')})`);
+          for (const r of sp[4]) if (r[10] != null && /^Rank \d+$/.test(r[9]) && /^Rank \d+$/.test(r[10]) && r[9] !== r[10]) bad.push(`${f} ${sp[0]} ${r[9]} compared with Classic ${r[10]}`);
+        }
+      }
+      !bad.length ? ok('spells', '/class-spells/data/', 'no rank twice in a spell, Changed always compares the same rank') : fail('spells', '/class-spells/data/', bad.slice(0, 4).join(' | '));
+    }
+    // rank chip: rank 1 text
+    await pg.click('.cs-sp.open .cs-rks button:first-child'); await pg.waitForTimeout(150); s = await st();
+    /causing \d+ to \d+ Shadow damage/.test(s.open[0].tx) && s.open[0].tx !== sb.tx ? ok('spells', '/class-spells/', 'a rank chip shows that rank') : fail('spells', '/class-spells/', 'rank 1: ' + s.open[0].tx);
+    // filters, view, class switch, all in the address
+    await pg.click('[data-f="c"]'); await pg.waitForTimeout(150); s = await st();
+    s.tags.length === s.rows && s.tags.every(t => t === 'Changed') && /f=c/.test(pg.url()) ? ok('spells', '/class-spells/?f=c', `Changed filter: ${s.rows} spells`) : fail('spells', '/class-spells/?f=c', `${s.rows} rows, tags ${[...new Set(s.tags)]}, ${pg.url()}`);
+    await pg.click('[data-f=""]'); await pg.click('[data-v="ranks"]'); await pg.waitForTimeout(150); s = await st();
+    s.totals >= 10 && /v=ranks/.test(pg.url()) ? ok('spells', '/class-spells/?v=ranks', `Every rank: ${s.rows} ranks, a cost per level`) : fail('spells', '/class-spells/?v=ranks', JSON.stringify(s).slice(0, 300));
+    await pg.click('.cs-cls [data-c="MAGE"]'); await until(pg, async () => (await st()).h1 === 'Mage spells'); s = await st();
+    s.h1 === 'Mage spells' && /c=mage/.test(pg.url()) && s.sel === 'Mage' ? ok('spells', '/class-spells/?c=mage', `Mage: ${s.rows} rows`) : fail('spells', '/class-spells/?c=mage', JSON.stringify(s).slice(0, 300));
+    // your file (a level 15 Warlock): no class in the address -> your class and level
+    await pg.goto(BASE + 'class-spells/', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
+    s.h1 === 'Warlock spells' && /Level 15/.test(s.you) ? ok('spells', '/class-spells/', 'game file: Warlock, level 15') : fail('spells', '/class-spells/', `game file: ${s.h1}, "${s.you}"`);
+    pg.errs.length ? fail('spells', '/class-spells/', pg.errs.join(' | ')) : ok('spells', '/class-spells/', 'no script errors');
+    await pg.context().close();
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'class-spells/?c=druid&s=moonfire', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
+    const w = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+    !w ? ok('spells', '/class-spells/ (phone)', 'fits a 390px phone') : fail('spells', '/class-spells/ (phone)', 'wider than the phone');
+    await ph.context().close();
+  }
+
+  // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
+  console.log('lighttext: own pages in the light theme');
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']]]) {
+    const pg = await newPage();
+    await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    if (await pg.evaluate(() => document.documentElement.dataset.theme !== 'light')) { await pg.click('[data-wf-toggle]:visible'); await pg.waitForTimeout(300); }
+    const bad = await pg.evaluate(sels => {
+      const rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const lum = c => { const v = rgb(c).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+      const bgOf = el => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b) && !/rgba\([^)]*, 0\.[0-4]\d*\)/.test(b)) return b; } return 'rgb(255,255,255)'; };
+      const out = [];
+      for (const s of sels) { const el = document.querySelector(s); if (!el) { out.push(s + ' missing'); continue; }
+        const a = lum(getComputedStyle(el).color), b = lum(bgOf(el)), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+        if (r < 4.5) out.push(s + ' contrast ' + r.toFixed(1)); }
+      return out;
+    }, sel);
+    const light = await pg.evaluate(() => document.documentElement.dataset.theme === 'light');
+    light && !bad.length ? ok('lighttext', '/' + p, 'readable in the light theme') : fail('lighttext', '/' + p, light ? bad.join(', ') : 'could not switch to the light theme');
     await pg.context().close();
   }
 
@@ -468,13 +551,14 @@ function pages() {
     await pg.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ race: 2, level: 18 })));   // a level 18 Orc (synthetic)
     await pg.goto(BASE + p + '#tailoring', { waitUntil: 'load' });
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rkBar .rks li').length === 4), 8000);
-    await pg.evaluate(() => { const i = document.getElementById('skill'); i.value = 100; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
+    const set100 = () => pg.evaluate(() => { const i = document.getElementById('skill'); if (+i.value === 100) return; i.value = 100; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
     const st = () => pg.evaluate(() => { const b = document.getElementById('rkBar') || {}, tr = [...document.querySelectorAll('#steps .step.train')].find(a => /Train Expert/.test(a.textContent));
       return { segs: (b.querySelectorAll ? b.querySelectorAll('.rks li') : []).length, on: ((b.querySelector && b.querySelector('.rks li.on b')) || {}).textContent, done: b.querySelectorAll ? b.querySelectorAll('.rks li.done').length : 0,
         next: ((b.querySelector && b.querySelector('.rkn')) || {}).textContent || '', pairs: b.querySelectorAll ? [...b.querySelectorAll('.rkp')].map(x => x.dataset.p + ':' + x.title) : [],
         best: b.querySelectorAll ? [...b.querySelectorAll('.rkc')].map(x => x.alt) : [], step: tr ? tr.querySelector('.shead').textContent : '',
         map: tr ? !!tr.querySelector('.tmap .ws-npc-map svg image') && !!tr.querySelector('.tmap .ws-npc-map > i') : false, cap: tr && tr.querySelector('.tmcap') ? tr.querySelector('.tmcap').textContent : '' }; });
-    await until(pg, async () => (await st()).map, 10000); let s = await st();
+    // (the page can still be starting up and put its own skill back: set 100 again until the strip follows)
+    await until(pg, async () => { await set100(); const x = await st(); return x.map && x.on === 'Journeyman'; }, 10000); let s = await st();
     s.segs === 4 && s.on === 'Journeyman' && s.done === 1 ? ok('profinfo', '/' + p, 'skill 100: Journeyman lit, Apprentice done') : fail('profinfo', '/' + p, `rank strip: ${JSON.stringify(s).slice(0, 300)}`);
     /Next: Expert at skill 125/.test(s.next) && /Costs 45\s*s · Classic price, may differ/.test(s.next) && /You need level 20/.test(s.next) && /Josef Gregorian, Undercity/.test(s.next)
       ? ok('profinfo', '/' + p, 'next rank: Expert at 125, Classic cost 45s, "You need level 20" for a level 18, the Horde trainer') : fail('profinfo', '/' + p, 'next rank line: ' + s.next.slice(0, 200));
@@ -539,10 +623,11 @@ function pages() {
     const bad = [];
     for (const u of tools) {
       await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });
+      await pg.waitForSelector('main h1', { timeout: 6000 }).catch(() => {});   // Class spells draws its title after its data loads
       const r = await pg.evaluate(() => {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
+        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
           artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
       });
       if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));
@@ -660,6 +745,16 @@ function pages() {
     await pg.fill('#hqFlt .hq-find input', 'linen cloth'); await until(pg, async () => await count() < 50);
     const ln = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.nm a')].map(a => a.textContent));
     ln.includes('Linen Cloth') ? ok('items', '/item/', 'typing a name finds Linen Cloth') : fail('items', '/item/', 'typing "linen cloth" gave ' + ln.slice(0, 3).join(', '));
+    // stat and dungeon filters (5 Dec, after wowf.io): Armor + Intellect + Spell Power from Scarlet Monastery: Library
+    await pg.goto(BASE + 'item/?c=4&dg=' + encodeURIComponent('Scarlet Monastery: Library'), { waitUntil: 'load' }); await until(pg, async () => await count() > 0, 15000);
+    const lib = await count();
+    await pg.click('#hqFlt [data-stt]'); await pg.click('#hqFlt [data-st="2"]'); await pg.click('#hqFlt [data-st="32"]');
+    await until(pg, async () => await count() < lib);
+    const stn = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.nm a')].map(a => a.textContent)), sum = await txt('#hqFlt .hd-stf');
+    lib > 5 && stn.includes('Beguiler Robes') && stn.length < lib && /[?&]st=34\b/.test(pg.url()) && /Has Intellect, Spell Power/.test(sum)
+      ? ok('items', '/item/', `Dungeon Scarlet Monastery: Library ${lib} armor, with Intellect + Spell Power ${stn.length}: ${stn.join(', ')}`) : fail('items', '/item/', `dungeon ${lib}, stats gave ${stn.slice(0, 4)} "${sum}" at ${pg.url()}`);
+    { const cover = await pg.evaluate(() => { const r = document.querySelector('#hdStRow').getBoundingClientRect(), h = document.querySelector('#hqList thead').getBoundingClientRect(), o = document.querySelector('#hqFlt [data-dg] option:checked'); return { gap: h.top - r.bottom, short: o.textContent }; });
+      cover.gap > 0 && cover.short === 'SM: Library' ? ok('items', '/item/', `stats row sits above the list header (${Math.round(cover.gap)}px), dungeon shows "SM: Library"`) : fail('items', '/item/', `stats row ${JSON.stringify(cover)}`); }
     // your game file: known recipe ticked, skill marked, upgrade against what you wear (Soldier's Wristguards on the wrist)
     await pg.goto(BASE + 'recipe/2385', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-cost'), 10000);
     const cost = await pg.evaluate(() => document.querySelectorAll('.hd-crows li').length);
@@ -677,6 +772,44 @@ function pages() {
     await pg.goto(BASE + 'item/6550', { waitUntil: 'load' });
     const mail = await until(pg, async () => /can't wear Mail/.test(await txt('#hdUp')), 8000);
     mail ? ok('items', '/item/6550', 'a Warlock is told Mail is not for them') : fail('items', '/item/6550', 'upgrade panel says "' + await txt('#hdUp') + '"');
+    // Best gear by level (wowf.io idea 11): your class, level and faction from the game file, only gear you can wear and get
+    // by then, "you wear" against your worn item, other classes and levels, Gear by source lights its pieces, back to the list
+    {
+      const brows = () => pg.evaluate(() => [...document.querySelectorAll('#hqList tbody tr:not(.none)')].map(t => ({ id: +((t.querySelector('td.nm a') || {}).href || '').replace(/.*\/item\/(\d+).*/, '$1'),
+        slot: t.querySelector('td.sl').textContent, lv: +t.querySelector('td.lv').textContent, you: (t.querySelector('td.you') || {}).textContent || '', yt: (t.querySelector('td.you a') || {}).title || '', dim: t.classList.contains('dim') })));
+      const idx = await pg.evaluate(() => fetch('/item/data/index.json').then(r => r.json()).then(d => d.i));
+      await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await until(pg, async () => (await brows()).length > 10 && !!await txt('#hqList td.you'), 15000);
+      let r = await brows(), who = await txt('#hqList .hq-cnt b');
+      const armorOk = (rows, maxS) => rows.every(x => { const v = idx[x.id]; return v && !(v[5] === 4 && v[6] >= 1 && v[6] <= 4 && v[6] > maxS); });   // [.., class, subclass, ..]
+      const wrist = r.find(x => x.slot === 'Wrist');
+      /Warlock, level 40, Horde/.test(who) && r.length >= 16 && r.every(x => x.lv <= 40) && armorOk(r, 1) && wrist && /Soldier's Wristguards/.test(wrist.yt)
+        ? ok('items', '/item/?v=best', `${who}: ${r.length} slots, all cloth and level 40 or lower, wrist set against Soldier's Wristguards (${wrist.you})`)
+        : fail('items', '/item/?v=best', `"${who}" ${r.length} rows, levels ${r.map(x => x.lv)}, wrist ${JSON.stringify(wrist)}`);
+      const yw = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.you')].map(t => t.textContent.trim()));
+      const chips = await pg.evaluate(() => document.querySelectorAll('#hdBsrc .hd-bp').length), more = await txt('#hdBsrc [data-more]');
+      yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
+        : fail('items', '/item/?v=best', `you wear ${yw.slice(0, 6)}, ${chips} source chips`);
+      await pg.locator('#hqFlt [data-lv]').fill('20'); await until(pg, async () => /level 20/.test(await txt('#hqList .hq-cnt b')));
+      r = await brows();
+      r.every(x => x.lv <= 20) && /[?&]lv=20\b/.test(pg.url()) ? ok('items', '/item/?v=best', `level 20: every piece by level 20, address keeps it`) : fail('items', '/item/?v=best', `level 20 gave ${r.map(x => x.lv)} at ${pg.url()}`);
+      await pg.click('#hqFlt [data-cl="WARRIOR"]'); await until(pg, async () => /Warrior/.test(await txt('#hqList .hq-cnt b')));
+      r = await brows();
+      const specs = await pg.evaluate(() => [...document.querySelectorAll('#hqFlt [data-sp]')].map(b => b.textContent).join(','));
+      specs === 'Arms,Fury,Protection' && armorOk(r, 3) && !await pg.evaluate(() => !!document.querySelector('#hqList td.you')) && r.some(x => x.slot === 'Main hand' || x.slot === 'Two-hand')
+        ? ok('items', '/item/?v=best', `Warrior at 20: ${specs}, mail but no plate before 40, no "you wear" for another class`) : fail('items', '/item/?v=best', `warrior specs ${specs}, armor ok ${armorOk(r, 3)}, slots ${r.map(x => x.slot)}`);
+      await pg.locator('#hqFlt [data-lv]').fill('45'); await until(pg, async () => /level 45/.test(await txt('#hqList .hq-cnt b')));
+      r = await brows();
+      r.some(x => idx[x.id] && idx[x.id][5] === 4 && idx[x.id][6] === 4) ? ok('items', '/item/?v=best', 'Warrior at 45 wears plate') : fail('items', '/item/?v=best', 'no plate at 45');
+      const pl = await pg.evaluate(() => { const b = document.querySelector('#hdBsrc .hd-bp'); b.click(); return b.dataset.pl; });
+      await pg.waitForTimeout(200); r = await brows();
+      const lit = r.filter(x => !x.dim).length, nIc = await pg.evaluate(() => document.querySelector('#hdBsrc .hd-bp.sel .hd-bpi').children.length);
+      lit === nIc && lit < r.length ? ok('items', '/item/?v=best', `Gear by source: "${pl}" lights its ${lit} pieces`) : fail('items', '/item/?v=best', `source ${pl}: ${lit} lit, chip shows ${nIc}`);
+      await pg.click('#hqFlt [data-v=""]'); await until(pg, async () => await count() > 15000, 15000);
+      await pg.click('#hqFlt [data-v="best"]'); await until(pg, async () => (await brows()).length > 10, 10000);
+      /\/item\/\?v=best/.test(pg.url()) ? ok('items', '/item/?v=best', 'All items and Best gear switch both ways') : fail('items', '/item/?v=best', 'view switch ended at ' + pg.url());
+      const xl = await pg.evaluate(() => !!document.querySelector('.hq-meta a[href="/gear-upgrades/"]')), gu = await pg.evaluate(() => fetch('/gear-upgrades/').then(r => r.text()).then(t => t.includes('href="/item/?v=best"')));
+      xl && gu ? ok('items', '/item/?v=best', 'Best gear by level and Gear upgrades link to each other') : fail('items', '/item/?v=best', `cross-links: best page ${xl}, gear upgrades ${gu}`);
+    }
     // cost to craft takes the cheapest way to each reagent: Bolt of Woolen Cloth made from Wool Cloth when that beats the
     // auction house (board review 5 Dec), and the profit follows (synthetic prices)
     {

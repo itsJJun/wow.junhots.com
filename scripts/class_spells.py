@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+"""Class spells (5 Dec, wowf.io idea #13): every class's trainer spells on WoW Forever, each rank's tooltip text as the
+game files write it, and what changed from Classic.
+
+  public/class-spells/data/<class>.json
+    {c: class, n: spells, s: [[name, tree, icon, status, [[id, level, cost, fText, cText, facts, cFacts, rankStatus, classicLevel, rankName, classicRankName when another id], ...]], ...]}
+    status: 'n' new in Forever, 'c' changed, '' same. facts: [cost, cast, cooldown, range, duration] as short text.
+
+Sources (WF_SRC, default /mnt/project-files):
+  website/spells/wowf/*.csv   WoW Forever's game files (wago.tools, build 1.60.1.71309): spells, ranks, levels, text, numbers
+  website/spells/era/*.csv    Classic Era game files (build 1.15.9.70576): the Classic text (its numbers are blank in the client)
+  farm-finder/src/cdb.sql.gz  CMaNGOS classic-db spell_template: the Classic numbers
+  pet-spells/src/JunhotsPets/Data.lua   usual Forever trainer prices (What's Training Forever data, MIT)
+Numbers are shown at the level you learn the rank, with no gear (spell power adds on top in the game).
+
+Run: python3 scripts/class_spells.py   (needs the project files; CI does not run it)
+"""
+import collections, csv, difflib, gzip, json, math, os, re
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.environ.get('WF_SRC', '/mnt/project-files')
+OUT = os.path.join(REPO, 'public', 'class-spells', 'data')
+F, E = os.path.join(SRC, 'website/spells/wowf'), os.path.join(SRC, 'website/spells/era')
+LINES = {'WARRIOR': (26, 256, 257), 'PALADIN': (184, 267, 594), 'HUNTER': (50, 51, 163), 'ROGUE': (38, 39, 253),
+         'PRIEST': (56, 78, 613), 'SHAMAN': (373, 374, 375), 'MAGE': (6, 8, 237), 'WARLOCK': (354, 355, 593), 'DRUID': (134, 573, 574)}
+CLASSIC_MAX_ID = 40000   # 1.12 spells; higher ids in the Era files are Season of Discovery runes, not Classic
+
+
+def rd(d, f):
+    return list(csv.DictReader(open(os.path.join(d, f), encoding='utf-8-sig')))
+
+
+def num(x, d=0.0):
+    try: return float(x)
+    except (TypeError, ValueError): return d
+
+
+class Book:
+    """One build's spell data, enough to write a tooltip the way the game does."""
+    def __init__(self, d, classic_numbers=None):
+        self.name = {r['ID']: r['Name_lang'] for r in rd(d, 'SpellName.csv')}
+        self.desc = {r['ID']: (r['NameSubtext_lang'], r['Description_lang'], r['AuraDescription_lang']) for r in rd(d, 'Spell.csv')}
+        self.lvl = {r['SpellID']: int(num(r['SpellLevel'])) for r in rd(d, 'SpellLevels.csv') if r.get('DifficultyID', '0') == '0'}
+        # numbers grow with your level from BaseLevel up to MaxLevel (EffectRealPointsPerLevel): shown at the most they reach by 60,
+        # like the game's tooltip once you are past it (Classic Shadow Bolt rank 1: 13 to 18 at level 5 and up)
+        self.grow = {r['SpellID']: max(0, min(int(num(r['MaxLevel'])), 60) - int(num(r['BaseLevel']))) for r in rd(d, 'SpellLevels.csv')
+                     if r.get('DifficultyID', '0') == '0' and int(num(r['MaxLevel'])) > int(num(r['BaseLevel']))}
+        self.eff = collections.defaultdict(dict)
+        for r in rd(d, 'SpellEffect.csv'):
+            if r.get('DifficultyID', '0') != '0': continue
+            self.eff[r['SpellID']][int(r['EffectIndex'])] = r
+        self.misc = {r['SpellID']: r for r in rd(d, 'SpellMisc.csv') if r.get('DifficultyID', '0') == '0'}
+        self.cast = {r['ID']: int(num(r['Base'])) for r in rd(d, 'SpellCastTimes.csv')}
+        self.dur = {r['ID']: int(num(r['Duration'])) for r in rd(d, 'SpellDuration.csv')}
+        self.rng = {r['ID']: (num(r['RangeMax_0']), r['DisplayName_lang']) for r in rd(d, 'SpellRange.csv')}
+        self.rad = {r['ID']: num(r['Radius']) for r in rd(d, 'SpellRadius.csv')}
+        self.cd = {r['SpellID']: max(int(num(r['RecoveryTime'])), int(num(r['CategoryRecoveryTime']))) for r in rd(d, 'SpellCooldowns.csv') if r.get('DifficultyID', '0') == '0'}
+        self.pow = {}
+        for r in rd(d, 'SpellPower.csv'):
+            if r['OrderIndex'] == '0': self.pow[r['SpellID']] = (int(num(r['ManaCost'])), num(r['PowerCostPct']), int(num(r['PowerType'])))
+        self.aura = {r['SpellID']: r for r in rd(d, 'SpellAuraOptions.csv') if r.get('DifficultyID', '0') == '0'}
+        self.maxt = {r['SpellID']: int(num(r['MaxTargets'])) for r in rd(d, 'SpellTargetRestrictions.csv') if r.get('DifficultyID', '0') == '0'} if os.path.exists(os.path.join(d, 'SpellTargetRestrictions.csv')) else {}
+        dv = {r['ID']: r['Variables'] for r in rd(d, 'SpellDescriptionVariables.csv')}
+        self.dvars = {r['SpellID']: dv.get(r['SpellDescriptionVariablesID'], '') for r in rd(d, 'SpellXDescriptionVariables.csv')}
+        self.cn = classic_numbers
+        self.talents, self.cur = set(), 0   # CMaNGOS rows by spell id (Classic): replaces the blank numbers of the Era files
+
+    # ---- the numbers of one effect
+    def e(self, sid, i):
+        if self.talents and int(sid) in self.talents and int(sid) != self.cur:
+            return {'lo': 0, 'hi': 0, 'per': 0, 'rad': '', 'chain': 0, 'misc': 0, 'combo': 0, 'mult': 0}   # a talent you may not have
+        if self.cn is not None:
+            r = self.cn.get(int(sid))
+            if not r or not 0 <= i <= 2: return None
+            k = str(i + 1)
+            if not int(r['Effect' + k]): return None
+            bp, die = int(r['EffectBasePoints' + k]), int(r['EffectDieSides' + k])
+            er = self.eff.get(str(sid), {}).get(i)   # the Era file has the per-level growth (the server adds int(levels x growth))
+            if er and self.grow.get(str(sid)): bp += int(num(er['EffectRealPointsPerLevel']) * self.grow[str(sid)])
+            lo, hi = bp + 1, bp + max(die, 1)
+            return {'lo': lo, 'hi': hi, 'per': int(r['EffectAmplitude' + k]), 'rad': str(r['EffectRadiusIndex' + k]), 'chain': int(r['EffectChainTarget' + k]),
+                    'misc': int(r['EffectMiscValue' + k]), 'combo': num(r['EffectPointsPerComboPoint' + k]), 'mult': num(r['EffectMultipleValue' + k])}
+        r = self.eff.get(str(sid), {}).get(i)
+        if not r: return None
+        bp, var = num(r['EffectBasePointsF']) + num(r['EffectRealPointsPerLevel']) * self.grow.get(str(sid), 0), num(r['Variance'])
+        lo, hi = bp, bp
+        if var: lo, hi = bp * (1 - var / 2), bp * (1 + var / 2)
+        return {'lo': lo, 'hi': hi, 'per': int(num(r['EffectAuraPeriod'])), 'rad': r['EffectRadiusIndex_0'] if r['EffectRadiusIndex_0'] != '0' else r['EffectRadiusIndex_1'], 'chain': int(num(r['EffectChainTargets'])),
+                'misc': int(num(r['EffectMiscValue_0'])), 'combo': num(r['EffectPointsPerResource']), 'mult': num(r['EffectAmplitude'])}
+
+    def m(self, sid):
+        if self.cn is not None:
+            r = self.cn.get(int(sid))
+            return r and {'CastingTimeIndex': str(r['CastingTimeIndex']), 'DurationIndex': str(r['DurationIndex']), 'RangeIndex': str(r['RangeIndex'])}
+        return self.misc.get(str(sid))
+
+    def duration(self, sid):
+        m = self.m(sid)
+        return self.dur.get(m['DurationIndex'], 0) if m else 0
+
+    def proc(self, sid):
+        if self.cn is not None:
+            r = self.cn.get(int(sid)) or {}
+            return int(r.get('ProcChance') or 0), int(r.get('ProcCharges') or 0), int(r.get('StackAmount') or 0)
+        a = self.aura.get(str(sid)) or {}
+        return int(num(a.get('ProcChance'))), int(num(a.get('ProcCharges'))), int(num(a.get('CumulativeAura')))
+
+    def facts(self, sid):
+        """cost, cast, cooldown, range, duration as the tooltip writes them"""
+        sid = str(sid)
+        if self.cn is not None:
+            r = self.cn.get(int(sid)) or {}
+            mana, pct, ptype = int(r.get('ManaCost') or 0), num(r.get('ManaCostPercentage')), int(r.get('PowerType') or 0)
+            cd = max(int(r.get('RecoveryTime') or 0), int(r.get('CategoryRecoveryTime') or 0))
+        else:
+            mana, pct, ptype = self.pow.get(sid, (0, 0, 0))
+            cd = self.cd.get(sid, 0)
+        m = self.m(sid) or {}
+        cast = self.cast.get(m.get('CastingTimeIndex'), 0)
+        rng = self.rng.get(m.get('RangeIndex'), (0, ''))[0]
+        if ptype in (4294967294, -2): ptype = -2
+        unit = {0: 'Mana', 1: 'Rage', 3: 'Energy', -2: 'Health'}.get(ptype, '')
+        cost = ('%d%% of base mana' % pct if pct else '%d %s' % (mana // 10 if ptype == 1 else mana, unit) if mana else '')
+        return [cost, ('%s sec cast' % fmt(cast / 1000) if cast > 0 else 'Instant'), (dur_txt(cd) + ' cooldown' if cd >= 1500 else ''),
+                ('%s yd range' % fmt(rng) if rng > 5 else 'Melee range' if 0 < rng <= 5 else ''), dur_txt(self.duration(sid)) if self.duration(sid) > 0 else '']
+
+    # ---- the tooltip text
+    def text(self, sid, level):
+        sub, d, aura = self.desc.get(str(sid), ('', '', ''))
+        if not d: return '', 0
+        self.miss, self.cur = 0, int(sid)
+        out = self.render(d, str(sid), level, 0)
+        out = re.sub(r'\|c[0-9a-fA-F]{8}(.*?)\|r', r'\1', out, flags=re.I)   # game colour codes
+        return re.sub(r'\s+', ' ', out).strip(), self.miss
+
+    def val(self, sid, letter, i, level):
+        """one $-token's number (or text): s m M o t a h n u x b q e d"""
+        if letter == 'd':
+            return dur_txt(self.duration(sid))
+        if letter in 'hnu':
+            p = self.proc(sid)
+            return p['hnu'.index(letter)]
+        if letter == 'i':
+            v = int((self.cn.get(int(sid)) or {}).get('MaxAffectedTargets') or 0) if self.cn is not None else self.maxt.get(str(sid), 0)
+            return v or None
+        if letter == 'r':
+            m = self.m(sid) or {}
+            return self.rng.get(m.get('RangeIndex'), (0, ''))[0]
+        e = self.e(sid, i - 1)
+        if e is None: return None
+        if letter in 'sw':
+            lo, hi = abs(e['lo']), abs(e['hi'])
+            return (round(lo), round(hi)) if round(lo) != round(hi) else round(lo)
+        if letter == 'm': return abs(e['lo'])
+        if letter == 'M': return abs(e['hi'])
+        if letter == 'S': return abs((e['lo'] + e['hi']) / 2)
+        if letter == 'o':
+            if not e['per']: return None
+            ticks = self.duration(sid) // e['per']
+            lo, hi = abs(e['lo']) * ticks, abs(e['hi']) * ticks
+            return (round(lo), round(hi)) if round(lo) != round(hi) else round(lo)
+        if letter == 't': return e['per'] / 1000
+        if letter in 'aA': return self.rad.get(e['rad'], 0)
+        if letter == 'x': return e['chain']
+        if letter == 'b': return abs(e['combo'])
+        if letter == 'q': return e['misc']
+        if letter in 'ef': return round(e['mult'], 2)
+        return None
+
+    def render(self, s, sid, level, depth):
+        if depth > 4: return s
+        vars_ = {}
+        for line in (self.dvars.get(sid, '') or '').split('\n'):
+            m = re.match(r'\s*\$(\w+)\s*=\s*(.*)$', line)
+            if m: vars_[m.group(1).lower()] = m.group(2).strip()
+        last = [1]
+        used = set()
+
+        def number(sid2, letter, i):
+            v = self.val(sid2, letter, i, level)
+            if v is None: self.miss += 1; return 0
+            return v
+
+        def evaluate(expr):
+            # replace tokens with numbers, then do the sum
+            def tok(m):
+                if m.group(0).upper() == '$PL': return str(level)
+                sp, letter, i = m.group(1) or sid, m.group(2), int(m.group(3) or 1)
+                v = number(sp, letter, i)
+                if isinstance(v, tuple): v = (v[0] + v[1]) / 2
+                if isinstance(v, str): self.miss += 1; return '0'
+                return repr(float(v))
+            expr = re.sub(r'\$<(\w+)>', lambda m: '(' + str(var(m.group(1))) + ')', expr)
+            for st in re.findall(r'\$(?!PL\b|pl\b)([A-Za-z]{2,})\b', expr):
+                k = st.lower()
+                used.add('attack power' if k in ('ap', 'rap', 'apm', 'rapm') else 'spell power' if k.startswith('sp') and k != 'spi' else '')
+            expr = re.sub(r'\$(?!PL\b|pl\b)[A-Za-z]{2,}\b', '0', expr)   # stats (attack power, spell power, Spirit ...): shown with no gear
+            expr = re.sub(r'\$(\d*)d\b', lambda m: repr(self.duration(m.group(1) or sid) / 1000), expr)   # $d in a sum = seconds
+            expr = re.sub(r'\$(?:PL|pl)\b|\$(\d*)([smMoStahnuxbqer])(\d?)', tok, expr)
+            expr = expr.replace('$*', '*').replace('$/', '/')
+            if re.search(r'[^0-9.+\-*/() <>=e]', expr): self.miss += 1; return 0
+            try: return eval(expr, {'__builtins__': {}})
+            except Exception: self.miss += 1; return 0
+
+        def cond(c):
+            c = c.strip()
+            m = re.match(r'\$PL\s*(>=|<=|>|<|==)\s*(\d+)$', c, re.I)
+            if m: return eval('%d %s %s' % (level, m.group(1), m.group(2)))
+            return False   # $?s123 / $?a123: a talent or aura you may not have: the plain text
+
+        def var(name):
+            v = vars_.get(name.lower())
+            if v is None: self.miss += 1; return 0
+            v = conds(v)
+            v = v.strip()
+            m = re.fullmatch(r'\$\{(.*)\}', v, re.S)
+            if m: return evaluate(m.group(1))
+            try: return float(v)
+            except ValueError: return evaluate(v.lstrip('$'))
+
+        def conds(t):
+            # $?cond[yes]$?cond2[yes2][no] -> one branch
+            out, i = '', 0
+            while i < len(t):
+                if t.startswith('$?', i):
+                    parts, j = [], i
+                    while t.startswith('$?', j):
+                        k = j + 2
+                        cm = re.match(r'(\$PL\s*(?:>=|<=|>|<|==)\s*\d+|!?[asSpc]?\d+(?:\|\|?!?[asSpc]?\d+)*|\$\w+)', t[k:])
+                        if not cm: break
+                        c = cm.group(1); k += len(c)
+                        b, k = bracket(t, k)
+                        if b is None: break
+                        parts.append((c, b)); j = k
+                    if not parts: out += t[i]; i += 1; continue
+                    els, j2 = bracket(t, j)
+                    if els is None: els, j2 = '', j
+                    pick = next((b for c, b in parts if cond(c)), els)
+                    out += pick; i = j2
+                else:
+                    out += t[i]; i += 1
+            return out
+
+        s = conds(s)
+        s = re.sub(r'\$@spelldesc(\d+)', lambda m: self.render(self.desc.get(m.group(1), ('', '', ''))[1], m.group(1), level, depth + 1), s)
+        s = re.sub(r'\$@auradesc(\d+)', lambda m: self.render(self.desc.get(m.group(1), ('', '', ''))[2], m.group(1), level, depth + 1), s)
+        s = re.sub(r'\$@spellname(\d+)', lambda m: self.name.get(m.group(1), ''), s)
+
+        def show(v):
+            if isinstance(v, tuple): last[0] = v[1]; return '%s to %s' % (fmt(v[0]), fmt(v[1]))
+            if isinstance(v, str): return v
+            last[0] = v; return fmt(v)
+
+        def rep(m):
+            g = m.group(0)
+            if g.startswith('${'):
+                used.clear()
+                v = evaluate(m.group(1))
+                plus = ''.join(' (+ %s)' % u for u in sorted(used) if u)
+                dec = m.group(2)
+                if dec: v = round(v, int(dec[1:])); last[0] = v; return ('%.' + dec[1:] + 'f') % v
+                return show(round(v) if abs(v - round(v)) < 1e-6 or abs(v) >= 10 else round(v, 1)) + plus
+            if g.startswith('$<'):
+                return show(round(var(m.group(3)), 1))
+            if g[1] in 'lL':
+                a, _, b = m.group(4).partition(':')
+                return a if last[0] == 1 else b
+            if g[1] in 'gG':
+                return m.group(5).partition(':')[0]
+            if g.startswith('$/') or g.startswith('$*'):
+                k = float(m.group(6)[1:]); v = number(m.group(7) or sid, m.group(8), int(m.group(9) or 1))
+                if isinstance(v, tuple): v = v[0]
+                if isinstance(v, str): return v
+                v = v / k if g[1] == '/' else v * k
+                return show(round(v, 1) if v % 1 else int(v))
+            sp, letter, i = m.group(10) or sid, m.group(11), int(m.group(12) or 1)
+            v = self.val(sp, letter, i, level)
+            if v is None: self.miss += 1; return '—'   # a number the game files don't have (it comes from the server)
+            return show(v)
+        pat = (r'\$\{(.*?)\}(\.\d)?|\$<(\w+)>|\$[lL]([^;]*);|\$[gG]([^;]*);|\$([/*][\d.]+);\$?(\d*)([smMoSt])(\d?)'
+               r'|\$(\d*)([smMoStdaAhnuxbqewrif])(\d?)')
+        return re.sub(pat, rep, s)
+
+
+def bracket(t, k):
+    """the [...] at t[k] (nested brackets allowed) -> (inside, index after it)"""
+    if k >= len(t) or t[k] != '[': return None, k
+    depth = 0
+    for j in range(k, len(t)):
+        if t[j] == '[': depth += 1
+        elif t[j] == ']':
+            depth -= 1
+            if not depth: return t[k + 1:j], j + 1
+    return None, k
+
+
+def fmt(v):
+    if isinstance(v, float):
+        v = round(v, 1)
+        if v == int(v): v = int(v)
+    return str(v)
+
+
+def dur_txt(ms):
+    if ms <= 0: return ''
+    s = ms / 1000
+    if s < 60: return '%s sec' % fmt(s)
+    if s < 3600: return '%s min' % fmt(s / 60)
+    h = s / 3600
+    return '%s hour%s' % (fmt(h), '' if h == 1 else 's')
+
+
+def table(sql, name, want):
+    tok = re.compile(r"\(|\)|'((?:[^'\\]|\\.)*)'|(-?[0-9][0-9.eE+-]*)|NULL")
+    cols = re.findall(r"^\s+`(\w+)`", re.search(r"CREATE TABLE `%s` \((.*?)\n\)" % name, sql, re.S).group(1), re.M)
+    idx = [cols.index(w) for w in want]
+    for mm in re.finditer(r"INSERT INTO `%s` VALUES (.*?);\n" % name, sql, re.S):
+        r = None
+        for t in tok.finditer(mm.group(1)):
+            s = t.group(0)
+            if s == '(': r = []
+            elif s == ')': yield dict(zip(want, [r[i] for i in idx])); r = None
+            elif r is not None: r.append(t.group(1) if s.startswith("'") else None if s == 'NULL' else float(s) if re.search(r'[.eE]', s) else int(s))
+
+
+def costs():
+    t = open(os.path.join(SRC, 'pet-spells/src/JunhotsPets/Data.lua'), encoding='utf-8').read()
+    out = {}
+    for c, body in re.findall(r'ns\.CLASS_COSTS\.(\w+) = \{ (.*?) \}\n', t):
+        out[c] = {int(a): int(b) for a, b in re.findall(r'\[(\d+)\] = (\d+)', body)}
+    return out
+
+
+def class_chains(sla, names, lv, lines, extra=()):
+    """trainer ranks by spell name, in learn order (same rule as the Junhots Pets spell page)"""
+    trained = {names.get(r['Spell']) for r in sla if int(r['SkillLine']) in lines and r['AcquireMethod'] == '0'}
+    chains, tree, seen = {}, {}, set()
+    for r in sla:
+        if int(r['SkillLine']) not in lines: continue
+        if not (r['AcquireMethod'] == '0' or (r['AcquireMethod'] == '2' and names.get(r['Spell']) in trained)): continue
+        s = r['Spell']; n = names.get(s); l = lv.get(s, 0)
+        if l <= 0 or not n or s in seen: continue
+        seen.add(s); chains.setdefault(n, []).append((l, int(s))); tree.setdefault(n, int(r['SkillLine']))
+    for s in extra:   # spells the Forever trainers teach (price list) that the skill lines miss
+        s = str(s); n = names.get(s); l = lv.get(s, 0)
+        if l <= 0 or not n or s in seen or n not in chains: continue
+        seen.add(s); chains[n].append((l, int(s)))
+    return {n: sorted(v) for n, v in chains.items()}, tree
+
+
+def main():
+    sql = gzip.open(os.path.join(SRC, 'farm-finder/src/cdb.sql.gz'), 'rt', encoding='utf-8', errors='replace').read()
+    want = ['Id', 'CastingTimeIndex', 'RecoveryTime', 'CategoryRecoveryTime', 'ProcChance', 'ProcCharges', 'StackAmount', 'DurationIndex', 'PowerType', 'ManaCost',
+            'ManaCostPercentage', 'RangeIndex', 'MaxAffectedTargets'] + ['%s%d' % (k, i) for i in (1, 2, 3) for k in (
+            'Effect', 'EffectBasePoints', 'EffectDieSides', 'EffectAmplitude', 'EffectRadiusIndex', 'EffectChainTarget', 'EffectMiscValue', 'EffectPointsPerComboPoint', 'EffectMultipleValue')]
+    cn = {r['Id']: r for r in table(sql, 'spell_template', want)}
+    del sql
+    fb, cb = Book(F), Book(E, classic_numbers=cn)
+    tal = set()
+    for r in rd(os.path.join(SRC, 'pet-spells/tools/data'), 'Talent.csv'):
+        tal |= {int(r['SpellRank_%d' % k]) for k in range(9) if int(num(r['SpellRank_%d' % k]))}
+    fb.talents = cb.talents = tal
+    triggered = {int(num(r['EffectTriggerSpell'])) for e in fb.eff.values() for r in e.values() if int(num(r['EffectTriggerSpell'])) and r['Effect'] not in ('36', '57')}   # not 'learn spell'
+    icons = {r['ID']: r['FileName'].rsplit('.', 1)[0].lower() for r in rd(os.path.join(SRC, 'own-items'), 'ManifestInterfaceData.csv')}
+    skill = {r['ID']: r['DisplayName_lang'] for r in rd(F, 'SkillLine.csv')}
+    fsla, csla = rd(F, 'SkillLineAbility.csv'), rd(E, 'SkillLineAbility.csv')
+    price = costs()
+    os.makedirs(OUT, exist_ok=True)
+    report, idx = [], {}
+    for cls, lines in LINES.items():
+        fch, ftree = class_chains(fsla, fb.name, fb.lvl, lines, price.get(cls, {}))
+        cch, _ = class_chains([r for r in csla if int(r['Spell']) < CLASSIC_MAX_ID and int(r['Spell']) in cn], cb.name, cb.lvl, lines)
+        spells, miss, n_ch, n_new = [], 0, 0, 0
+        paid = price.get(cls, {})
+        def helper(sid):   # hidden from the spellbook, or a proc another spell casts (Chilled, Clearcasting): not a spell you train
+            a0 = int(num((fb.misc.get(str(sid)) or {}).get('Attributes_0')))
+            m = fb.misc.get(str(sid)) or {}
+            far = fb.rng.get(m.get('RangeIndex'), (0, ''))[0] >= 50000   # 'anywhere': an effect on you, not a spell you cast
+            return a0 & 0x80 or sid in triggered or far or not fb.desc.get(str(sid), ('', '', ''))[1]
+        for name in sorted(fch, key=lambda n: (fch[n][0][0], n)):
+            ranks, cranks = fch[name], cch.get(name, [])
+            if name.endswith(' Effect') or name.endswith(' Passive') or '(Passive' in name: continue   # helper spells, not on the trainer
+            if any(s in tal for _, s in ranks) and not any(s in paid for _, s in ranks): continue   # a talent: the Talent planner has it
+            if not any(s in paid for _, s in ranks) and all(helper(s) for _, s in ranks): continue
+            # a rank that is only the helper another rank casts (Holy Nova's heal, Lightning Shield's hit, a trap's fire) is not a rank you train
+            drop = {s for _, s in ranks if s not in paid and helper(s)} if len(ranks) > 1 else set()
+            if drop and len(drop) < len(ranks):
+                ranks = [x for x in ranks if x[1] not in drop]; cranks = [x for x in cranks if x[1] not in drop]
+            if len(ranks) > 1:   # the same rank twice (a trap's fire, a shield's hit, a passive twin): keep the one the trainer teaches
+                a0 = lambda x: int(num((fb.misc.get(str(x)) or {}).get('Attributes_0')))
+                sub = lambda x: fb.desc.get(str(x), ('', '', ''))[0]
+                act = [x for x in ranks if not a0(x[1]) & 0x40]
+                keep = {}
+                for l, x in (act if act else ranks):
+                    o = keep.get((l, sub(x)))
+                    if o is None or (x in paid, bool(a0(x) & 0x10000), -x) > (o in paid, bool(a0(o) & 0x10000), -o): keep[(l, sub(x))] = x
+                kept = set(keep.values())
+                cranks = [x for x in cranks if x[1] in kept or x[1] not in {y for _, y in ranks}]
+                ranks = [x for x in ranks if x[1] in kept]
+            cby = {s: l for l, s in cranks}
+            rows, changed = [], False
+            for k, (l, s) in enumerate(ranks):
+                ft, fm = fb.text(s, l); miss += fm
+                ff = fb.facts(s)
+                cs = s if s in cby else (cranks[k][1] if k < len(cranks) and cranks[k][1] not in {x[1] for x in ranks} else None)
+                ct, cf, st = '', None, 'n'
+                if cs is not None:
+                    ct, _ = cb.text(cs, cby.get(cs, l)); cf = cb.facts(cs)
+                    same = norm(ct) == norm(ft) and cf == ff and cby.get(cs) == l
+                    st = '' if same else 'c'
+                if st: changed = True
+                if st == 'c' and norm(ct) != norm(ft): ct, ft = marks(ct, ft)
+                rows.append([s, l, price.get(cls, {}).get(s), ft, ct if st == 'c' else '', ff, cf if st == 'c' and cf != ff else None, st,
+                             cby.get(cs) if st == 'c' and cby.get(cs) != l else None, fb.desc.get(str(s), ('', '', ''))[0],
+                             cb.desc.get(str(cs), ('', '', ''))[0] if cs is not None and cs != s else None])   # which Classic rank it was compared with
+            status = 'n' if not cranks else 'c' if changed or len(cranks) != len(ranks) else ''
+            n_ch += status == 'c'; n_new += status == 'n'
+            m = fb.misc.get(str(ranks[-1][1])) or {}
+            spells.append([name, skill.get(str(ftree.get(name)), ''), icons.get(m.get('SpellIconFileDataID'), ''), status, rows])
+        json.dump({'c': cls, 's': spells}, open(os.path.join(OUT, cls.lower() + '.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+        idx[cls] = [len(spells), n_ch, n_new]
+        report.append('%-8s %3d spells, %3d changed, %2d new, %d tokens unread' % (cls, len(spells), n_ch, n_new, miss))
+    json.dump(idx, open(os.path.join(OUT, 'index.json'), 'w'), separators=(',', ':'))
+    print('\n'.join(report))
+
+
+def norm(t):
+    t = re.sub(r'\s+', ' ', t or '').strip().rstrip('.').lower()
+    return re.sub(r'\bevery 1 second\b', 'every second', t)   # the same words, written two ways
+
+
+def marks(a, b):
+    """Classic text a, Forever text b -> both with the changed words wrapped in \u0001 ... \u0002"""
+    if not a: return a, b
+    wa, wb = a.split(' '), b.split(' ')
+    sm = difflib.SequenceMatcher(None, [w.lower().strip('.,') for w in wa], [w.lower().strip('.,') for w in wb], autojunk=False)
+    oa, ob = [], []
+    for t, i1, i2, j1, j2 in sm.get_opcodes():
+        x, y = ' '.join(wa[i1:i2]), ' '.join(wb[j1:j2])
+        if t == 'equal': oa.append(x); ob.append(y)
+        else:
+            if x: oa.append('\u0001' + x + '\u0002')
+            if y: ob.append('\u0001' + y + '\u0002')
+    return ' '.join(oa), ' '.join(ob)
+
+
+if __name__ == '__main__':
+    main()
