@@ -3,6 +3,8 @@
 #   items = scripts/check_guide_items.py   the download's own Use.lua, game functions faked
 #   plan  = scripts/check_guide_plan.py    a plan from the website pastes into this download, every route (Jun 4 Dec),
 #                                          and it hides the hearths the page's travel plan skips
+#   gear  = scripts/check_guide_gear.py    the download's Data_Gear.lua is what the Gear upgrades page's data makes now
+#                                          (gear thread 5 Dec: the guide's reward picks must match the site's weights)
 name: Junhots Guide checks
 on:
   pull_request:
@@ -18,6 +20,9 @@ on:
       - 'public/assets/guide.js'
       - 'public/level-route/data/routes/**'
       - 'scripts/data/guide-quest-items.json'
+      - 'scripts/check_guide_gear.py'
+      - 'public/gear-upgrades/index.html'
+      - 'public/data/gear-*.bin'
       - '.github/workflows/guide-addon-checks.yml'
   push:
     branches: [main]
@@ -36,6 +41,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install lupa
+      - name: Gear reward scores use the Gear upgrades page's stat weights
+        run: python3 scripts/check_guide_gear.py
       - name: Quest item buttons, every route quest
         run: python3 scripts/check_guide_items.py
       - uses: actions/setup-node@v4
