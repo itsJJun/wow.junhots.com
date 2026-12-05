@@ -45,8 +45,7 @@ const HOOK = `
       var sim = tripSim(L); return 'simbad ' + sim.bad + '\\n' + L.map(function (st, k) { return (k + 1) + ' ' + st.title + (stDun(st) ? ' [' + stDun(st) + ']' : '') + ' ' + sim.lines[k].map(function (s) { return s.t[0] + s.q; }).join(','); }).join('\\n'); },
     // the rules, on the trip back as the page draws it
     rules: function () {
-      if (!pick || !skipStop) return { n: 0, bad: [] };
-      var L0 = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
+      var L0 = pick && skipStop ? [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }) : [];   // (no trip back: the route ahead is still checked)
       var nm = function (q) { return (M.quests[q] || [])[0] || q; };
       var dunQ = {}; R.steps.forEach(function (s) { if (s.q && (s.dun || s.dq)) (dunQ[s.dun || s.dq] = dunQ[s.dun || s.dq] || {})[s.q] = 1; });
       var dunOf = function (st) { return st.loc && st.loc.dun || null; };
@@ -85,6 +84,14 @@ const HOOK = `
             var t1 = L0.slice(0, f).concat([x], L0.slice(f).filter(function (y) { return y !== x; }));
             if (sim(t1).bad.length <= nb) bad.push(['into a dungeon before its pickup', (f + 1) + ' ' + Dn + ' before ' + (k + 1) + ' ' + x.title + ': accept ' + nm(s.q)]); }); });
       });
+      // the same on the route ahead (what you see after the trip back): a hand-in of a quest your game files say isn't
+      // finished, with no objective line of it before it on the trip or the route ahead, can only say "do it first"
+      // (Jun 5 Dec, Alien Ecology in Un'Goro: the guide jumped to the hand-in's stop)
+      var hh = skipStop ? skipStop.rows[0].n : here, seen = {}; S.steps.forEach(function (a) { a.forEach(function (s) { if (s.t === 'do') seen[s.q] = 1; }); });
+      rows.forEach(function (r) { if (r.k !== 'step' || r.n < hh || isDone(r)) return; stepsOf(r).forEach(function (s) { if (!s.q || doneQ.has(s.q) || rdOff(s)) return;
+        if (s.t === 'do') seen[s.q] = 1;
+        else if (s.t === 'turnin' && !seen[s.q] && !(logQ.get(s.q) || {}).ready && dl[s.q] && dl[s.q].some(function (x) { return !inLogDone(x); }) && R.steps.some(function (x, xi) { return x.q === s.q && x.t === 'accept' && (logQ.has(s.q) || xi < r.i); }))
+          bad.push(['hand-in without its objective', 'route ahead line ' + (r.i + 1) + ': turnin ' + nm(s.q) + ' (' + s.q + ')']); }); });
       return { n: L0.length, bad: bad };
     }
   };
