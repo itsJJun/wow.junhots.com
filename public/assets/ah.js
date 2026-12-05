@@ -279,7 +279,7 @@
       var cls = { g: 'g', y: 'y', k: 'k', r: 'r' }[l[1]] || '';
       h += l[2] != null && l[2] !== '' ? '<div class="ah-tl2' + (cls ? ' ' + cls : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>' : (l[0] ? '<div class="ah-tl' + (cls ? ' ' + cls : '') + '">' + esc(l[0]) + '</div>' : '');
     });
-    if (x.sell) h += '<div class="ah-tl">Sell Price: ' + coin(x.sell) + '</div>';
+    if (x.sell) h += '<div class="ah-tl" title="What a vendor pays you for one (not the auction price)">Vendor pays: ' + coin(x.sell) + '</div>';
     return h + '</div>';
   }
   var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -338,7 +338,7 @@
     var stats = '<dl class="ah-st"><div><dt>Cheapest now</dt><dd>' + coin(x.price) + '</dd></div>' +
       '<div><dt title="The middle of the last 7 days\' typical prices">Usual</dt><dd>' + (HIST ? coin(x.usual) + ' ' + vsChip(x.vs, x.usual) : '<span class="ah-skel s"></span>') + '</dd></div>' +
       '<div><dt>Listed</dt><dd>' + nf(x.units) + ' <small>in ' + nf(x.lists) + ' listing' + (x.lists === 1 ? '' : 's') + '</small></dd></div>' +
-      (spd !== null ? '<div><dt title="Sold a day on all ' + (HOUSE.indexOf('eu') === 0 ? 'EU' : 'US') + ' realms, from TradeSkillMaster\'s region data">Sells a day</dt><dd>' + (spd >= 10 ? nf(spd) : spd.toFixed(1)) + ' <small>region</small></dd></div>' : '') + '</dl>';
+      (spd !== null ? '<div><dt title="Sold a day on all ' + (HOUSE.indexOf('eu') === 0 ? 'EU' : 'US') + ' realms, from TradeSkillMaster\'s region data">Sold a day</dt><dd>' + (spd >= 10 ? nf(spd) : spd.toFixed(1)) + ' <small>all ' + (HOUSE.indexOf('eu') === 0 ? 'EU' : 'US') + ' realms</small></dd></div>' : '') + '</dl>';
     var req = ++PANREQ;
     pan.innerHTML = '<button type="button" class="ah-x" data-close aria-label="Close">×</button>' +
       '<div class="ah-ph">' + ic(x.r[2], 'ah-pic', x.q) + '<div class="ah-ptt"><span class="ah-skel"></span></div></div>' + stats +

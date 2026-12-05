@@ -647,7 +647,7 @@ function pages() {
       vs: Object.fromEntries([...document.querySelectorAll('.ah-t tbody tr[data-id]')].map(t => [t.dataset.id, (t.querySelector('.ah-vs') || {}).textContent || ''])),
       price: [...document.querySelectorAll('.ah-t tbody tr[data-id] .w-p')].map(e => e.textContent), cats: [...document.querySelectorAll('.ah-cat span:last-of-type')].map(e => e.textContent),
       pan: (document.querySelector('.ah-pan .ah-tt b') || {}).textContent || '', chart: document.querySelectorAll('.ah-pan .ah-ch rect').length, lad: document.querySelectorAll('.ah-pan .ah-lad tbody tr').length,
-      ro: (document.querySelector('.ah-pan .ah-ro') || {}).textContent || '', go: (document.querySelector('.ah-pan .ah-go') || {}).getAttribute?.('href') || '' }));
+      ro: (document.querySelector('.ah-pan .ah-ro') || {}).textContent || '', ptx: (document.querySelector('.ah-pan') || {}).textContent || '', go: (document.querySelector('.ah-pan .ah-go') || {}).getAttribute?.('href') || '' }));
     await pg.goto(BASE + 'auction-house/', { waitUntil: 'load' }); await until(pg, async () => { const x = await st(); return x.ids.length > 0 && !x.skel; }, 10000);
     let s = await st();
     s.h1 === 'Auction house' && s.ids.length === IT.length && /^7 items listed on the Horde auction house \(PvP\)/.test(s.lead) && s.vs['2447'] === '−23%' && s.vs['2589'] === 'usual'
@@ -671,6 +671,9 @@ function pages() {
     s = await st();
     s.pan === 'Peacebloom' && s.chart === 10 && s.lad === 3 && /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ \w{3} typical/.test(s.ro) && s.go === '/item/2447/peacebloom' && /i=2447/.test(pg.url())
       ? ok('ah', '/auction-house/?i=2447', 'item: tooltip, 14 day chart (' + s.ro.slice(0, 40) + '…), 3 listing prices, item page') : fail('ah', '/auction-house/?i=2447', JSON.stringify(s).slice(0, 400));
+    // board review 5 Dec: the vendor price never reads like an AH price, and "region" says which realms
+    !/Sell Price|region/.test(s.ptx) && /Vendor pays/.test(s.ptx) && (!/Sold a day/.test(s.ptx) || /all US realms/.test(s.ptx))
+      ? ok('ah', '/auction-house/?i=2447', '"Vendor pays", sold a day on "all US realms"') : fail('ah', '/auction-house/?i=2447', s.ptx.slice(0, 300));
     // another auction house: the whole site follows it
     await pg.click('.ah-seg[data-g="f"] button[data-v="A"]'); await until(pg, async () => /Alliance/.test((await st()).lead), 5000); s = await st();
     const hs = await pg.evaluate(() => localStorage.getItem('ws.house'));
