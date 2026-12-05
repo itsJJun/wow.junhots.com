@@ -14,8 +14,8 @@
    "why": "the guide card on the page"
   },
   "guide.js:codeOf": {
-   "addon": "the paste code (Paste.lua)",
-   "fp": "181a8221b49d",
+   "addon": "the paste code (Paste.lua); w (where your game files had you) read as P.wh: the guide keeps the page order there (TripGPS)",
+   "fp": "cae8162036e0",
    "status": "live"
   },
   "guide.js:copyCode": {
@@ -212,7 +212,7 @@
   },
   "page:catchNext": {
    "status": "paste",
-   "why": "going back order (order in the paste); the guide stands on the same GO 1 (here_parity_test)"
+   "why": "going back order (order in the paste); the guide stands on the same GO 1 (here_parity_test); re-ordered live off the plan (TripGPS)"
   },
   "page:catchSet": {
    "status": "page",
@@ -707,7 +707,7 @@
   },
   "page:orderSecs": {
    "status": "paste",
-   "why": "the trip order the page picks (nearby-first only when no slower than route order) goes to the addon in the pasted plan"
+   "why": "the trip order the page picks (nearby-first only when no slower than route order) goes to the addon in the pasted plan; off the plan the guide re-orders live from where you stand by the same rule (Core.lua TripGPS, guide 0.3.72, gps_test)"
   },
   "page:pSkip": {
    "status": "page",
