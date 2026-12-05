@@ -16,7 +16,7 @@
 // Secrets (set in the Cloudflare dashboard, never in the repo): ADMIN_PASSWORD, TURNSTILE_SECRET.
 // Variable: TURNSTILE_SITEKEY (public, shown to the browser).
 
-import { CENSUS_PAGES, censusPage, refreshCensus } from './census.js';
+import { CENSUS_PAGES, censusPage, refreshCensus, fullCensus } from './census.js';
 import { questPage } from './quest.js';
 import { dbPage } from './dbpage.js';
 import { refreshFah, fahPrices } from './fah.js';
@@ -213,6 +213,12 @@ const worker = {
       if (p === '/api/census' && request.method === 'GET') {
         const c = await env.WOW.get('census', 'json');
         return json(c ? { snapshot: c.snapshot, fetched: c.fetched } : { none: true }, 200, { 'cache-control': 'public, max-age=300' });
+      }
+      // the whole census for Who plays (/census/)
+      if (p === '/api/census/full' && request.method === 'GET') {
+        const t = await fullCensus(env, ctx);
+        if (!t) return json({ none: true }, 404, { 'cache-control': 'no-store' });
+        return new Response(t, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=900' } });
       }
       if (p === '/api/health') return json({ ok: true });
       if (p === '/api/config') return json({ turnstile: env.TURNSTILE_SITEKEY || '' }, 200, { 'cache-control': 'public, max-age=300' });

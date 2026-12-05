@@ -190,6 +190,8 @@ def header(active_cat=None, active_tool=None, active_top=None):
         if 'demons' in c['tools']:   # class spells (5 Dec): with the class guides
             items.append('<a href="/class-spells/"%s title="Class spells"><img src="%s" alt="" width="20" height="20"><span>Class spells</span>%s</a>' % (
                 cur_attr(cur == 'spells'), icon_url('inv_misc_book_11'), ind(cur == 'spells', 'ws-ind')))
+            items.append('<a href="/census/"%s title="Who plays"><img src="%s" alt="" width="20" height="20"><span>Who plays</span>%s</a>' % (
+                cur_attr(cur == 'who'), icon_url('inv_misc_groupneedmore'), ind(cur == 'who', 'ws-ind')))
     items.append('<div class="ws-glabel">Site</div>')
     items.append('<a href="/setup/"%s title="Set up once">%s<span>Set up once</span>%s</a>' % (cur_attr(cur == 'setup'), SETUP_ICON, ind(cur == 'setup', 'ws-ind')))
     items.append('<a href="/updates/"%s title="Updates">%s<span>Updates</span>%s</a>' % (cur_attr(cur == 'updates'), UPD_ICON, ind(cur == 'updates', 'ws-ind')))
@@ -467,6 +469,8 @@ def build_home(updates):
     ngs = _count('gathering-map/data/nodes.json', 'z', lambda z: sum(sum(c.values()) for _, _, c in z.values()))
     try: nsp = sum(v[0] for v in json.load(open(os.path.join(PUB, 'class-spells/data/index.json'))).values())
     except Exception: nsp = 0
+    try: nwho = sum(sum(r) for r in json.load(open(os.path.join(PUB, 'census/data.json')))['lv']['all'])
+    except Exception: nwho = 0
     num = lambda n, w: '{:,} {}'.format(n, w) if n else ''
     FACT = {'crafted': 'Uses your own gear', 'talents': "Forever's own trees", 'route': 'Flights and dungeons too', 'dungeons': num(nd, 'dungeons'),
             'leveling': 'Uses AH prices', 'enchants': 'What players ask for', 'macros': 'Ready to paste', 'tailoring': 'Every profession',
@@ -478,7 +482,8 @@ def build_home(updates):
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
-             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Every spell, Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True)]}
+             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
+                        ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
     NEW_UNTIL = '2026-12-19'   # the NEW tag goes away by itself two weeks after launch
     is_new = lambda f: f and datetime.date.today().isoformat() < NEW_UNTIL
     card = lambda href, ic, label, hint, fact, short, ax, lazy, new: (
@@ -797,6 +802,17 @@ def build_spells():
     open(os.path.join(PUB, 'class-spells/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
 
 
+def build_who():
+    """Who plays (5 Dec, wowf.io idea #18): the daily census, both factions, by class, race and level. Drawn by /assets/who.js
+    from /api/census/full (src/census.js), with /census/data.json as its built-in copy (scripts/census_snapshot.mjs)."""
+    body = ('<div id="who" class="wh"><p class="wh-meta">Loading the census…</p></div>\n'
+            '<link rel="stylesheet" href="/assets/who.css">\n<script src="/assets/who.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'census'), exist_ok=True)
+    page = own_page('/census/', 'Who plays WoW Forever · census', 'Who plays WoW Forever: how many characters of each class and race, '
+                    'Horde against Alliance, and how they spread over the levels. Refreshed daily.', body, active_top='who')
+    open(os.path.join(PUB, 'census/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
+
+
 def build_404():
     body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
             '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
@@ -805,7 +821,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/waylaid-crates/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/']
     paths += ['/item/', '/recipe/']
     for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
         try:
@@ -851,6 +867,7 @@ def main():
     build_db()
     build_gather()
     build_spells()
+    build_who()
     build_crates()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data

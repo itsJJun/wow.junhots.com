@@ -30,6 +30,7 @@
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
+//   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
@@ -528,13 +529,13 @@ function pages() {
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
     if (await pg.evaluate(() => document.documentElement.dataset.theme !== 'light')) { await pg.click('[data-wf-toggle]:visible'); await pg.waitForTimeout(300); }
     const bad = await pg.evaluate(sels => {
-      const rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map(x => /^color\(srgb/.test(c) ? x * 255 : x);   // color-mix() comes back as color(srgb 0-1)
       const lum = c => { const v = rgb(c).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
       const bgOf = el => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b) && !/rgba\([^)]*, 0\.[0-4]\d*\)/.test(b)) return b; } return 'rgb(255,255,255)'; };
       const out = [];
@@ -593,6 +594,44 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- who: Who plays (5 Dec, wowf.io idea #18): the census by faction, class, race and level; your file finds you ----
+  console.log('who: Who plays');
+  {
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ h1: (document.querySelector('.wh-head h1') || {}).textContent, sub: (document.querySelector('.wh-sub') || {}).textContent || '',
+      cls: document.querySelectorAll('.wh-two .wh-sec:first-child .wh-row').length, races: [...document.querySelectorAll('.wh-two .wh-sec:last-child .wh-nm')].map(e => e.firstChild.textContent),
+      bars: document.querySelectorAll('.wh-chart g[data-l]').length, grid: document.querySelectorAll('.wh-grid tr').length, you: (document.querySelector('.wh-you') || {}).textContent || '',
+      me: [...document.querySelectorAll('.wh-row.me .wh-nm')].map(e => e.firstChild.textContent), cell: !!document.querySelector('.wh-grid td.me'),
+      ro: (document.querySelector('.wh-ro') || {}).textContent || '' }));
+    const total = x => +((x.sub.match(/^([\d,]+)/) || [0, '0'])[1].replace(/,/g, ''));
+    await pg.goto(BASE + 'census/', { waitUntil: 'load' }); await until(pg, async () => (await st()).bars > 0, 10000);
+    let s = await st(); const all = total(s);
+    s.h1 === 'Who plays WoW Forever' && all > 100000 && s.cls === 9 && s.races.length >= 8 && s.bars === 51 && s.grid >= 9
+      ? ok('who', '/census/', `${all.toLocaleString('en-US')} characters, 9 classes, ${s.races.length} races, levels 10-60`) : fail('who', '/census/', JSON.stringify(s).slice(0, 300));
+    const g = await pg.$('.wh-chart g[data-l="25"]'), bb = g && await g.boundingBox();
+    if (bb) { await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height - 4); await pg.waitForTimeout(150); }
+    s = await st();
+    /^Level 25: [\d,]+ characters/.test(s.ro) ? ok('who', '/census/', 'pointing at a bar tells its level') : fail('who', '/census/', 'hover: ' + s.ro);
+    await pg.click('[data-f="horde"]'); await pg.click('[data-r="pvp"]'); await pg.waitForTimeout(150); s = await st();
+    s.races.every(r => /^(Orc|Undead|Tauren|Troll|Skyborne)$/.test(r)) && total(s) < all && /f=horde/.test(pg.url()) && /r=pvp/.test(pg.url())
+      ? ok('who', '/census/?f=horde&r=pvp', `Horde on PvP: ${total(s).toLocaleString('en-US')}, races ${s.races.join(', ')}`) : fail('who', '/census/?f=horde&r=pvp', JSON.stringify(s).slice(0, 300) + ' ' + pg.url());
+    // your file (a level 15 Orc Warlock): marked in the classes, races and the grid
+    await pg.goto(BASE + 'census/', { waitUntil: 'load' }); await until(pg, async () => (await st()).bars > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
+    /Level 15/.test(s.you) && /Orc Warlocks/.test(s.you) && s.me.includes('Warlock') && s.me.includes('Orc') && s.cell
+      ? ok('who', '/census/', 'game file: ' + s.you.trim()) : fail('who', '/census/', `game file: "${s.you}", marked ${s.me}, cell ${s.cell}`);
+    pg.errs.length ? fail('who', '/census/', pg.errs.join(' | ')) : ok('who', '/census/', 'no script errors');
+    await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(200);
+    const w = await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || [...document.querySelectorAll('.wh-gw')].some(e => e.scrollWidth > e.clientWidth + 1));
+    !w ? ok('who', '/census/ (phone)', 'fits a 390px phone, the race and class grid too') : fail('who', '/census/ (phone)', 'wider than the phone');
+    await pg.context().close();
+  }
+
   // ---- updates: the Updates list is newest first (5 Dec: two new entries were added at the bottom and never showed on Home) ----
   console.log('updates: newest first');
   {
@@ -631,7 +670,7 @@ function pages() {
       const r = await pg.evaluate(() => {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
+        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
           artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
       });
       if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));

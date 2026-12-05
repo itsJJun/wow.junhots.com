@@ -11,6 +11,15 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "Who plays: every class, race and level on WoW Forever",
+    "text": "See Horde against Alliance, how many play each class and race, and where everyone is on the way to 60. Pick PvE or PvP realms and one faction. Load your game files and you're marked, with how many share your race, class and level. Refreshed daily.",
+    "image": "/assets/updates/2026-12-05-who-plays.webp",
+    "link": "/census/",
+    "linkText": "Who plays"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Class spells: every spell, WoW Forever vs Classic",
     "text": "Pick a class and see every trainer spell by level, with its cost. Changed and new spells are marked, and opening one shows the WoW Forever numbers next to Classic's, with the changed words lit up. Load your game files and it opens on your class and level.",
     "image": "/assets/updates/2026-12-05-class-spells.webp",
