@@ -14,8 +14,8 @@
    "why": "the guide card on the page"
   },
   "guide.js:codeOf": {
-   "addon": "the paste code (Paste.lua)",
-   "fp": "181a8221b49d",
+   "addon": "the paste code (Paste.lua); w (where your game files had you) read as P.wh: the guide keeps the page order there (TripGPS)",
+   "fp": "cae8162036e0",
    "status": "live"
   },
   "guide.js:copyCode": {
@@ -212,7 +212,7 @@
   },
   "page:catchNext": {
    "status": "paste",
-   "why": "going back order (order in the paste); the guide stands on the same GO 1 (here_parity_test)"
+   "why": "going back order (order in the paste); the guide stands on the same GO 1 (here_parity_test); re-ordered live off the plan (TripGPS)"
   },
   "page:catchSet": {
    "status": "page",
@@ -227,8 +227,10 @@
    "why": "going back"
   },
   "page:catchUp0": {
-   "status": "paste",
-   "why": "going back"
+   "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, each part in its order, a stop once what it needs is done, a dungeon after its pick-ups outside, 40-quest log), then the page's dunFix, never with more breaks than the page's order by its trip check; only when less travel (orderSecs). The step box shows the GPS mark when the order differs from the page. Tests: gps_test.py, dun_gps_test.py",
+   "fp": "73f9bbdfb557",
+   "status": "todo",
+   "why": "going back. Not yet: the page's dunFix now only moves a pickup's stop before its dungeon (5 Dec play check: moving the dungeon later or joining two visits flipped between file loads, Gnomeregan, Razorfen Downs). Guide 0.3.73 DunFix still also does those two; drop them, then status live"
   },
   "page:catchUpDone": {
    "status": "paste",
@@ -327,6 +329,14 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:dunLate": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
+  },
+  "page:dunQ": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
+  },
   "page:dunShort": {
    "status": "page",
    "why": "drawing the page"
@@ -362,29 +372,8 @@
    "why": "the page map"
   },
   "page:farCut": {
-   "fp": "b6becdc023cc",
    "status": "paste",
    "why": "which far visits the trip back leaves out (Jun 4 Dec, level 57) reaches the addon in the pasted plan"
-  },
-  "page:dunLate": {
-   "status": "paste",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
-  },
-  "page:dunQ": {
-   "status": "paste",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
-  },
-  "page:preOk": {
-   "status": "paste",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
-  },
-  "page:stDun": {
-   "status": "paste",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
-  },
-  "page:tripSim": {
-   "status": "paste",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first, one visit) reaches the addon in the pasted plan"
   },
   "page:farOf": {
    "status": "page",
@@ -533,7 +522,6 @@
    "why": "drawing the page"
   },
   "page:legSecs": {
-   "fp": "2ac4292ae896",
    "status": "paste",
    "why": "travel time between two stops for farCut; reaches the addon in the pasted plan"
   },
@@ -737,7 +725,7 @@
   },
   "page:orderSecs": {
    "status": "paste",
-   "why": "the trip order the page picks (nearby-first only when no slower than route order) goes to the addon in the pasted plan"
+   "why": "the trip order the page picks (nearby-first only when no slower than route order) goes to the addon in the pasted plan; off the plan the guide re-orders live from where you stand by the same rule (Core.lua TripGPS, guide 0.3.72, gps_test)"
   },
   "page:pSkip": {
    "status": "page",
@@ -788,6 +776,10 @@
   "page:pre9": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:preOk": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
   },
   "page:progress": {
    "addon": "UI.lua objective rows with live counts",
@@ -949,6 +941,10 @@
    "status": "live",
    "test": "notes_test"
   },
+  "page:stDun": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
+  },
   "page:stFind": {
    "status": "page",
    "why": "drawing the page"
@@ -1053,6 +1049,10 @@
   "page:tripSecs": {
    "status": "paste",
    "why": "reaches the addon in the pasted plan"
+  },
+  "page:tripSim": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
   },
   "page:tripSvg": {
    "status": "page",

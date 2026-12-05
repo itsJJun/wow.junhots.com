@@ -5,6 +5,7 @@ import datetime, glob, json, os, subprocess, sys
 WM = os.path.dirname(os.path.abspath(__file__))
 ENG = os.environ['MSE_ENGINE']
 WAND = {'MAGE', 'PRIEST', 'WARLOCK'}
+SPEED = {'speed', 'ohSpeed', 'rangedSpeed'}   # weapon speed weights can be below 0 (faster is better)
 
 def aliases(st):
     """Item stats the sims test as one stat: spell-only crit (splcritPct) is a caster's or healer's crit; ranged-only hit
@@ -26,7 +27,7 @@ def collect():
                     st.pop('wandDps', None)
                     if cls == 'DRUID' and 'atkpwr' in st: st.setdefault('feratkpwr', st['atkpwr'])   # "+N Attack Power in Cat, Bear..." forms
                     aliases(st)
-                    b.append([up, {k: round(x, 2) for k, x in st.items() if round(x, 2) > 0}])
+                    b.append([up, {k: round(x, 2) for k, x in st.items() if round(x, 2) > 0 or (k in SPEED and round(x, 2) != 0)}])
                 W.setdefault(cls, {})[spec] = {'b': b, 'role': v.get('role', 'damage')}
     commit = subprocess.run(['git', '-C', ENG, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     man = json.load(open(os.path.join(ENG, 'data/manifest.json')))

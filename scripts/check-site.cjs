@@ -23,6 +23,8 @@
 //            address, skill colours from your file
 //   updates  the Updates list stays newest first (5 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
+//   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
+//   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -390,11 +392,11 @@ function pages() {
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ rows: document.querySelectorAll('.gm-row').length, on: [...document.querySelectorAll('.gm-row.on .gm-nm')].map(x => x.textContent),
       dots: document.querySelectorAll('.gm-d').length, pies: document.querySelectorAll('.gm-pie').length, ter: document.querySelectorAll('.gm-ter image').length,
-      zone: (document.querySelector('.gm-zl b') || {}).textContent, best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'), you: (document.querySelector('.gm-you') || {}).textContent,
+      zone: (document.querySelector('.gm-zl b') || {}).textContent, zlOff: !!document.querySelector('.gm-zl') && !document.querySelector('.gm-map .gm-zl'), key: !!document.querySelector('.gm-key'), heads: document.querySelectorAll('.gm-lh span').length, fills: [...new Set([...document.querySelectorAll('.gm-d:not(.gm-pie)')].map(c => c.getAttribute('fill')))], best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'), you: (document.querySelector('.gm-you') || {}).textContent,
       sk: Object.fromEntries([...document.querySelectorAll('.gm-row')].map(r => [r.querySelector('.gm-nm').textContent, r.querySelector('.gm-sk').className.replace('gm-sk', '').trim()])) }));
     await pg.goto(BASE + 'gathering-map/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
     let s = await st();
-    s.rows >= 28 && s.dots > 100 && s.zone === 'Durotar' && s.best >= 5 && s.on.length ? ok('gather', '/gathering-map/', `Durotar: ${s.rows} herbs, ${s.dots} dots, ${s.on.join(', ')} on`) : fail('gather', '/gathering-map/', JSON.stringify(s).slice(0, 300));
+    s.rows >= 28 && s.dots > 100 && s.zone === 'Durotar' && s.zlOff && !s.key && s.heads === 4 && s.best >= 5 && s.on.length ? ok('gather', '/gathering-map/', `Durotar: ${s.rows} herbs, ${s.dots} dots, ${s.on.join(', ')} on`) : fail('gather', '/gathering-map/', JSON.stringify(s).slice(0, 300));
     // zoom in: the game's own minimap pictures (real ground) come in, and every one of them exists
     const m = await pg.$('.gm-map'), bx = await m.boundingBox();
     for (let i = 0; i < 6; i++) { await pg.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.mouse.wheel(0, -200); await pg.waitForTimeout(100); }
@@ -417,7 +419,7 @@ function pages() {
     await pg.keyboard.press('Escape');
     await until(pg, async () => /150/.test((await st()).you), 6000); s = await st();
     const good = s.on.every(n => ['or', 'ye', 'gr'].includes(s.sk[n]));
-    /Herbalism 150/.test(s.you) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
+    /Herbalism 150/.test(s.you) && /next: Fadeleaf at 160/.test(s.you) && s.key && s.zlOff && s.fills.every(f => ['#ff9a3d', '#ffd23f', '#5fd16a', '#a39d92'].includes(f)) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
       ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone} (first best zone ${s.firstCur ? '' : 'NOT '}current), on ${s.on}, Liferoot ${s.sk['Liferoot']}, Kingsblood ${s.sk['Kingsblood']}, Bruiseweed ${s.sk['Bruiseweed']}, Peacebloom ${s.sk['Peacebloom']}, Fadeleaf ${s.sk['Fadeleaf']}`);
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();
@@ -446,6 +448,43 @@ function pages() {
     });
     s.n >= 16 && !s.missing.length && !s.dup.length && !s.noFact.length && !s.cut.length && s.art && !pg.missing.length
       ? ok('home', '/', `${w}px: ${s.n} tool cards, each with its fact, nothing cut off`) : fail('home', '/', `${w}px: ${JSON.stringify(s).slice(0, 300)} missing files ${pg.missing.slice(0, 3)}`);
+    await pg.context().close();
+  }
+
+  // ---- crest: every tool page has its icon in the gold ring by the title and faded art behind, never over the page (5 Dec, idea #2) ----
+  console.log('crest: tool page titles');
+  {
+    const pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' });
+    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map)\//.test(u)));
+    const bad = [];
+    for (const u of tools) {
+      await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });
+      const r = await pg.evaluate(() => {
+        const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
+        const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
+          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
+      });
+      if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));
+    }
+    !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
+    pg.missing.length ? fail('crest', '/', 'missing ' + pg.missing.slice(0, 3)) : 0;
+    await pg.context().close();
+  }
+
+  // ---- gearbar: Gear upgrades rows line up and the jump bar never covers what you scroll to (board review 5 Dec) ----
+  console.log('gearbar: Gear upgrades rows and jump bar');
+  for (const w of [1440, 1366, 390]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: w, height: 900 });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.trow').length > 3), 10000);
+    const hs = await pg.evaluate(() => [...new Set([...document.querySelectorAll('.trow')].map(x => Math.round(x.getBoundingClientRect().height)))]);
+    await pg.evaluate(() => scrollTo(0, 1400)); await pg.waitForTimeout(500);
+    await pg.evaluate(() => document.getElementById('planH').scrollIntoView({ block: 'start' })); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const m = document.getElementById('minibar'), mb = m.getBoundingClientRect(), h = document.getElementById('planH').getBoundingClientRect();
+      return { show: m.classList.contains('show'), under: Math.round(h.top - mb.bottom), solid: getComputedStyle(m).backgroundColor.replace(/\s/g, '').match(/rgba?\((\d+,){2}\d+(,1)?\)$/) !== null, tops: [...document.querySelectorAll('.wf-top, #toTop')].filter(e => e.offsetParent && getComputedStyle(e).display !== 'none').length }; });
+    hs.length === 1 && r.show && r.under >= 0 && r.solid && r.tops <= 1
+      ? ok('gearbar', '/gear-upgrades/', `${w}px: every row ${hs[0]}px, Your plan stops ${r.under}px under the solid jump bar, one Top button`)
+      : fail('gearbar', '/gear-upgrades/', `${w}px: row heights ${hs}, ${JSON.stringify(r)}`);
     await pg.context().close();
   }
 

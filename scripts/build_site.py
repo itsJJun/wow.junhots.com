@@ -86,6 +86,8 @@ def write_icons():
 
 
 icon_url = lambda key: '/assets/icons/%s.webp' % key
+TOOL_ICON = {'enchants': 'inv_enchant_duststrange'}   # Profession leveling and Enchants had the same icon (5 Dec)
+tool_icon = lambda i: icon_url(TOOL_ICON.get(i) or TOOL[i]['icon'])
 
 
 # ---------------------------------------------------------------- shared chrome
@@ -170,7 +172,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
         for i in c['tools']:
             on = i == active_tool
             items.append('<a href="%s"%s title="%s"><img src="%s" alt="" width="20" height="20"><span>%s</span>%s</a>' % (
-                path_of(i), cur_attr(on), esc(TOOL[i]['label']), icon_url(TOOL[i]['icon']), esc(TOOL[i]['label']), ind(on, 'ws-ind')))
+                path_of(i), cur_attr(on), esc(TOOL[i]['label']), tool_icon(i), esc(TOOL[i]['label']), ind(on, 'ws-ind')))
         if 'route' in c['tools']:   # quest pages (3 Dec): with the leveling tools
             items.append('<a href="/quest/"%s title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span>%s</a>' % (
                 cur_attr(cur == 'quest'), ind(cur == 'quest', 'ws-ind')))
@@ -198,7 +200,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
     if active_cat and len(active_cat['tools']) > 1:
         sub = ('<div class="ws-sub" role="navigation" aria-label="%s"><div>' % esc(active_cat['label']) +
                ''.join('<a href="%s"%s><img src="%s" alt="" width="18" height="18">%s</a>' % (
-                   path_of(i), cur_attr(i == active_tool), icon_url(TOOL[i]['icon']), esc(TOOL[i]['label']))
+                   path_of(i), cur_attr(i == active_tool), tool_icon(i), esc(TOOL[i]['label']))
                    for i in active_cat['tools']) + '</div></div>')
     head = ('<div class="ws-head" role="banner"><div class="ws-bar">'
             '<a class="ws-brand" href="/" aria-label="%s home">%s<b>junhots</b></a>' % (SITE_NAME, MARK) +
@@ -355,6 +357,30 @@ def strip_built_head(s):
     return s if i < 0 else BUILT_HEAD.sub('', s[:i]) + s[i:]
 
 
+def page_crest(s, tid):
+    """Rich look (5 Dec, idea #2): the tool's icon in the gold ring before its title, and its group's faded zone map
+    behind the top of the page (the same art as its home card group). Runs on the built page, so it is safe to run twice."""
+    cat = CAT_OF.get(tid)
+    if 'class="ws-crest"' in s: return add_art(s, cat)
+    i = s.find('<h1', s.find('id="wsPop"'))
+    if i < 0: return s
+    j = s.index('>', i) + 1
+    h1 = s[i:j]
+    if tid in OWN_HEAD_ART: return add_art(s, cat)   # these pages already show their own portraits by the title
+    h1 = re.sub(r'class="([^"]*)"', r'class="\1 ws-h1c"', h1) if 'class="' in h1 else h1[:-1] + ' class="ws-h1c">'
+    s = s[:i] + h1 + '<span class="ws-crest" aria-hidden="true"><img src="%s" alt="" width="30" height="30"></span>' % tool_icon(tid) + s[j:]
+    return add_art(s, cat)
+
+
+OWN_HEAD_ART = ('demons', 'warlock')
+
+
+def add_art(s, cat):
+    if not cat or 'class="ws-headart"' in s: return s
+    k = s.index('</div>', s.find('id="wsPop"')) + 6
+    return s[:k] + '\n<div class="ws-headart" style="--art:url(/assets/home/art-%s.webp)" aria-hidden="true"></div>' % cat['id'] + s[k:]
+
+
 def build_tool(t):
     cat = CAT_OF.get(t['id'])
     path = path_of(t['id'])
@@ -375,6 +401,7 @@ def build_tool(t):
     i = s.index('</head>')
     s = s[:i] + head_tags(title, desc, path, og if os.path.exists(PUB + og) else None) + s[i:]
     s = re.sub(r'(<body[^>]*>)', lambda m: m.group(1) + '\n' + header(cat, t['id']), s, count=1)
+    s = page_crest(s, t['id'])
     i = s.rindex('</body>')
     # Tools that put their current tab in the address (#now) while loading would make the browser jump down to it
     # once the page is read. Opening a page without a #tab should start at the top, under the site header.
@@ -432,7 +459,6 @@ def build_home(updates):
             'leveling': 'Uses AH prices', 'enchants': 'What players ask for', 'macros': 'Ready to paste', 'tailoring': 'Every profession',
             'timing': 'Prices every 3 hours', 'sell': 'Uses your bags', 'flips': 'Booty Bay and vendors', 'farm': 'At your level',
             'warlock': 'Demonology, 1 to 60', 'demons': 'Which books, and when'}
-    ICON = {'enchants': 'inv_enchant_duststrange'}   # Profession leveling and Enchants shared one icon
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
     EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False)],
              'leveling': [('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)]}
@@ -448,7 +474,7 @@ def build_home(updates):
         items = []
         for i in c['tools']:
             t = TOOL[i]
-            items.append((path_of(i), icon_url(ICON.get(i) or t['icon']), t['label'], HINT.get(i, ''), FACT.get(i, ''), t.get('short') or '', False))
+            items.append((path_of(i), tool_icon(i), t['label'], HINT.get(i, ''), FACT.get(i, ''), t.get('short') or '', False))
             for (href, ic, label, hint, fact, short, new) in EXTRA.get(i, []):
                 items.append((href, ic, label, hint, fact, short, is_new(new)))
         rows = []
@@ -459,7 +485,7 @@ def build_home(updates):
     secs = ['<section class="ws-sec ws-tools"><h2>All tools</h2>%s</section>' % ''.join(cols)]
     latest = ''
     if updates:
-        latest = ('<section class="ws-sec"><h2>Latest updates</h2><div class="ws-ups">%s</div>'
+        latest = ('<section class="ws-sec ws-latest"><h2>Latest updates</h2><div class="ws-ups">%s</div>'
                   '<a href="/updates/" style="color:var(--muted);font-size:13px">All updates</a></section>' % ''.join(update_html(u, True) for u in [x for x in updates if x.get('kind') != 'fix'][:2]))
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
@@ -482,7 +508,7 @@ def update_html(u, lazy):
         img = '<img src="%s" alt="" width="168" height="94"%s>' % (esc(u['image']), ' loading="lazy"' if lazy else '')
     else:   # no picture: the tool's own icon in the site's ring, never an empty box (home showed blank cards, 4 Dec)
         tid = next((t for t, sl in SLUG.items() if (u.get('link') or '').startswith('/%s/' % sl) and t in TOOL), None)
-        ic = icon_url(TOOL[tid]['icon']) if tid else '/assets/ui/hl-quest.png' if (u.get('link') or '').startswith('/quest/') else '/favicon.svg'
+        ic = tool_icon(tid) if tid else '/assets/ui/hl-quest.png' if (u.get('link') or '').startswith('/quest/') else '/favicon.svg'
         img = '<span class="ws-upic"><img src="%s" alt="" width="34" height="34"%s></span>' % (ic, ' loading="lazy"' if lazy else '')
     link = ' <a href="%s">%s</a>' % (esc(u['link']), esc(u.get('linkText') or 'Open')) if u.get('link') else ''
     return ('<article class="ws-up">%s<div><time datetime="%s">%s</time><h3>%s</h3><p>%s%s</p></div></article>'

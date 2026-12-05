@@ -41,7 +41,10 @@
     return l.slice(0, 4).map(function (i) { return D.n[i][0]; });
   }
   function onIdx() { var m = {}; D.n.forEach(function (n, i) { m[n[0]] = i; }); return S.on.map(function (k) { return m[k]; }).filter(function (i) { return i != null && D.n[i][2] === S.p; }); }
-  function colourOf(i) { var l = onIdx(), k = l.indexOf(i); return k < 0 ? null : COL[k % COL.length]; }
+  // one meaning per colour (board review 5 Dec): without your file each herb has its own colour; with it, the game's skill colour
+  var TCOL = { no: '#e05a4f', or: '#ff9a3d', ye: '#ffd23f', gr: '#5fd16a', gy: '#a39d92', new: '#b48cf0' };
+  function bySkill() { return SKILL[S.p] != null; }
+  function colourOf(i) { var l = onIdx(), k = l.indexOf(i); return k < 0 ? null : bySkill() ? TCOL[tier(D.n[i][3])] || COL[0] : COL[k % COL.length]; }
 
   // ---------------------------------------------------------------- best zones for what you picked (with your skill: only herbs that still give points)
   function pointNodes() { return kindNodes().filter(function (i) { var t = tier(D.n[i][3]); return t === 'or' || t === 'ye' || t === 'gr'; }); }
@@ -73,7 +76,7 @@
     kindNodes().forEach(function (i) { tot += zoneCount(S.z, i); });
     var rows = kindNodes().map(function (i) {
       var n = D.n[i], c = zoneCount(S.z, i), col = colourOf(i), t = tier(n[3]), pr = PRICE[n[4]];
-      return '<li class="gm-row' + (col ? ' on' : '') + (c ? '' : ' none') + '" data-i="' + i + '" style="--c:' + (col || 'transparent') + '">' +
+      return '<li class="gm-row' + (col ? ' on' : '') + (c ? '' : ' none') + '" data-i="' + i + '" style="--c:' + (col || 'transparent') + '"' + (c ? '' : ' title="None in ' + esc(z[0]) + '"') + '>' +
         '<button type="button" class="gm-tog" aria-pressed="' + !!col + '" title="' + (col ? 'Hide' : 'Show') + ' ' + esc(n[1]) + ' on the map"><i class="gm-sw"></i>' + ic(n[5], S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') +
         '<span class="gm-nm">' + esc(n[1]) + '</span></button>' +
         '<span class="gm-sk ' + t + '" title="' + esc(t ? TIER[t] : 'Skill needed') + '">' + (n[3] == null ? 'New' : n[3]) + '</span>' +
@@ -81,6 +84,10 @@
         '<span class="gm-pr" title="Cheapest on your auction house now">' + (pr ? coin(pr) : '') + '</span></li>';
     }).join('');
     var sk = SKILL[S.p], who = sk != null ? 'Your ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') + ' <b>' + sk + '</b>' : '<button type="button" class="gm-load" data-ws-files>Load your game files</button> to colour skills for you';
+    if (sk != null) {   // the next herb or ore your skill opens (from the ranked list: "the next herb to aim for")
+      var nx = kindNodes().filter(function (i) { return D.n[i][3] != null && D.n[i][3] > sk; }).sort(function (a, b) { return D.n[a][3] - D.n[b][3]; })[0];
+      if (nx != null) who += ' <span class="gm-next">· next: <b>' + esc(D.n[nx][1]) + '</b> at ' + D.n[nx][3] + '</span>';
+    }
     var zl = zs.slice(0, 10).map(function (x) {
       return '<li><button type="button" class="gm-zb' + (x.um === S.z ? ' cur' : '') + '" data-z="' + x.um + '"><span class="gm-zn">' + esc(x.name) + '</span>' +
         '<span class="gm-bar"><i style="width:' + f2(x.n / max * 100) + '%"></i></span><span class="gm-zc">' + nf(x.n) + '</span>' +
@@ -91,16 +98,19 @@
       '<p class="gm-meta">' + nf(D.total) + ' herb and ore spots from the game\'s own data · zoom in for the real ground</p></div>' +
       '<div class="gm-tabs" role="tablist">' + [['herb', 'Herbalism', 'trade_herbalism'], ['ore', 'Mining', 'trade_mining']].map(function (t) {
         return '<button type="button" role="tab" aria-selected="' + (S.p === t[0]) + '" data-p="' + t[0] + '">' + ic(t[2]) + t[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div class="gm-body"><aside class="gm-side"><div class="gm-you">' + who + '</div>' +
+      '<div class="gm-body"><aside class="gm-side' + (Object.keys(PRICE).length ? ' has-pr' : '') + '"><div class="gm-you">' + who + '</div>' +
+      '<div class="gm-lh" aria-hidden="true"><span>' + (S.p === 'herb' ? 'Herb' : 'Ore') + '</span><span title="Skill needed">Skill</span><span title="Spots in this zone">Here</span><span title="Cheapest on your auction house now">' + (Object.keys(PRICE).length ? 'AH' : '') + '</span></div>' +
       '<ul class="gm-list" aria-label="' + (S.p === 'herb' ? 'Herbs' : 'Ores') + '">' + rows + '</ul>' +
-      '<p class="gm-key"><span class="gm-sk or">or</span><span class="gm-sk ye">ye</span><span class="gm-sk gr">gr</span><span class="gm-sk gy">gy</span> skill points, as in the game</p></aside>' +
-      '<div class="gm-main"><figure class="gm-map" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="gm-mv"></div>' +
-      '<figcaption class="gm-zl"><b>' + esc(z[0]) + '</b><span>' + nf(tot) + ' spots</span></figcaption>' +
+      (bySkill() ? '<p class="gm-key">Dots and skills in the game\'s colours: <i style="--k:' + TCOL.or + '"></i>always a point <i style="--k:' + TCOL.ye + '"></i>usually <i style="--k:' + TCOL.gr + '"></i>sometimes <i style="--k:' + TCOL.gy + '"></i>none</p>' : '') + '</aside>' +
+      '<div class="gm-main"><div class="gm-zl"><b>' + esc(z[0]) + '</b><span>' + nf(tot) + ' ' + (S.p === 'herb' ? 'herb' : 'ore') + ' spots</span></div>' +
+      '<figure class="gm-map" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="gm-mv"></div>' +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
       '<div class="gm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move</p></figure>' +
       '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + '</span></h2><ol>' + zl + '</ol></section></div></div>';
+    var sig = S.p + ':' + S.z; POP = sig !== lastSig; lastSig = sig;   // a new zone or tab: the dots pop in once (not on every zoom or drag)
     draw(); save();
   }
+  var POP = false, lastSig = '';
   function view() {
     var W = 100 / V.s, H = W * AR;
     V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = cl(V.cy, H / 2, 100 * AR - H / 2);
@@ -121,7 +131,7 @@
       }
       h += '<g class="gm-ter" style="opacity:' + f2(fade) + '">' + g + '</g>';
     }
-    var w = mv.clientWidth || 800, r = (w < 600 ? 3 : 4.2) * vb[2] / w, sw = (w < 600 ? 1 : 1.4) * vb[2] / w;   // dots stay the same size on screen
+    var w = mv.clientWidth || 800, r = (w < 600 ? 3 : 4.2) * vb[2] / w, sw = (w < 600 ? 1 : 1.4) * (fade > .3 ? 1.5 : 1) * vb[2] / w;   // dots stay the same size on screen
     // one spot can grow several herbs or ores (the game picks one each time): those spots are split pies
     var at = {}, keys = [];
     onIdx().forEach(function (i) {
@@ -132,18 +142,19 @@
       }
     });
     var g = '';
-    keys.forEach(function (key) {
+    keys.forEach(function (key, k) {
       var l = at[key], xy = key.split(','), x = +xy[0], y = +xy[1] * AR, dim = S.hov >= 0 && l.indexOf(S.hov) < 0 ? ' dim' : '';
-      if (l.length === 1) { g += '<circle class="gm-d' + dim + '" data-n="' + l[0] + '" cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="' + colourOf(l[0]) + '" stroke-width="' + f2(sw) + '"/>'; return; }
+      var st = POP ? ' style="animation-delay:' + (k * 53 % 320) + 'ms"' : '';
+      if (l.length === 1) { g += '<circle class="gm-d' + dim + '"' + st + ' data-n="' + l[0] + '" cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="' + colourOf(l[0]) + '" stroke-width="' + f2(sw) + '"/>'; return; }
       var p = '';
       l.forEach(function (i, j) {
         var a0 = j / l.length * 2 * Math.PI - Math.PI / 2, a1 = (j + 1) / l.length * 2 * Math.PI - Math.PI / 2;
         p += '<path d="M' + f2(x) + ' ' + f2(y) + 'L' + (x + r * Math.cos(a0)).toFixed(3) + ' ' + (y + r * Math.sin(a0)).toFixed(3) + 'A' + f2(r) + ' ' + f2(r) + ' 0 0 1 ' +
           (x + r * Math.cos(a1)).toFixed(3) + ' ' + (y + r * Math.sin(a1)).toFixed(3) + 'Z" fill="' + colourOf(i) + '"/>';
       });
-      g += '<g class="gm-d gm-pie' + dim + '" data-n="' + l.join(',') + '">' + p + '<circle cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="none" stroke-width="' + f2(sw) + '"/></g>';
+      g += '<g class="gm-d gm-pie' + dim + '"' + st + ' data-n="' + l.join(',') + '">' + p + '<circle cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="none" stroke-width="' + f2(sw) + '"/></g>';
     });
-    h += '<g class="gm-dots">' + g + '</g>';
+    h += '<g class="gm-dots' + (POP ? ' gm-pop' : '') + (fade > .3 ? ' gm-zin' : '') + '">' + g + '</g>'; POP = false;   // on the real ground: dark rim, soft shadow
     mv.innerHTML = '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice">' + h + '</svg>';
     root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= 8 : V.s <= 1; });
   }

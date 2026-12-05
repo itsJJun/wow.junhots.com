@@ -9,6 +9,8 @@ from run_class import talents_at, smooth, LEVELS, FIRST
 
 lvl.ITERS = 3000
 PHYS = {'hitP': 'mhitP', 'critP': 'mcritP'}
+SPEED_STEPS = (-0.6, -0.3, 0.0, 0.3, 0.6)   # seconds off the weapon's own speed, for the weapon speed weight
+SPEED_DUR_VAR = 0.5   # fight length spread while measuring it
 
 def wscore(x, W, oh=False):
     s = _score(x, W)
@@ -80,10 +82,30 @@ def weights_at(C, L):
             else: spd_override = None
             spd = next(x['w'][1] for x in DB['items'] if x['i'] == wpn[slot][0])
             k, _ = gen.kph(C, L, g, wpn, tal, cal=cal, strike={slot}, wand=W); out[key] = (k - k0) / (dmg / (spd_override or spd))
+    # Weapon speed: the same weapon swung slower or faster at the same DPS (engine.patch MSE_SPEED_OVERRIDE), fights of varied
+    # length (else swing counts step), slope fitted over SPEED_STEPS. Scored like the page's speedScore: weight per +0.1 s
+    # from the speed measured at (<key>Ref). Forms swing at their own speed, and a ranged hunter's melee weapon barely swings.
+    spd_w = {}
+    if not C.get('form_speed'):
+        for slot, key in ((gen.MH, 'speed'), (gen.OH, 'ohSpeed'), (gen.RANGED, 'rangedSpeed')):
+            if slot not in wpn or wpn[slot][2] not in ('1h', '2h', 'ranged'): continue
+            if C.get('ranged') and slot != gen.RANGED: continue
+            spd = next(x['w'][1] for x in DB['items'] if x['i'] == wpn[slot][0])
+            gen.DUR_VAR = SPEED_DUR_VAR; ys = []
+            try:
+                for dv in SPEED_STEPS:
+                    if dv: os.environ['MSE_SPEED_OVERRIDE'] = '%d:%.2f' % (wpn[slot][0], spd + dv)
+                    try: ys.append(gen.kph(C, L, g, wpn, tal, cal=cal, wand=W)[0])
+                    finally: os.environ.pop('MSE_SPEED_OVERRIDE', None)
+            finally: gen.DUR_VAR = 0.0
+            my = sum(ys) / len(ys)
+            slope = sum(x * (y - my) for x, y in zip(SPEED_STEPS, ys)) / sum(x * x for x in SPEED_STEPS)   # kills/h per second
+            spd_w[key] = slope / 10.0; spd_w[key + 'Ref'] = spd
     ref = out[C['ref']] or 1e-9
     res = {}
     for s, v in out.items():
         for key in C['site'].get(s, [s]): res[key] = round(max(0.0, v / ref), 3)
+    for key, v in spd_w.items(): res[key] = round(v if key.endswith('Ref') else v / ref, 3)   # speed may be negative
     return res, {'kph': round(k0, 1), 'talents': tal, 'gear': g, 'weapons': wn, 'wand': W}
 
 def run(C):
