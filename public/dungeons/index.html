@@ -229,6 +229,9 @@ a.qc-n:hover { color: var(--accent); text-decoration-color: currentColor; }
 .ts-bon li b { font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .ts-bon li.on b, .ts-bon li.on span { color: var(--good); }
 .ts-n { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+#tsSum::before { content: '· '; }
+.ts .y .do { color: var(--accent); font-weight: 600; }
+.ts-bon li .nx { display: block; color: var(--accent); font-weight: 600; font-size: 12px; }
 :root[data-theme="light"] .ts li.here { background: color-mix(in srgb, #7a4fc9 9%, transparent); }
 :root[data-theme="light"] .ts .w .h, :root[data-theme="light"] .ts .w .h button { color: #7a4fc9; }
 @media (max-width: 640px) {
@@ -236,6 +239,8 @@ a.qc-n:hover { color: var(--accent); text-decoration-color: currentColor; }
   .ts li { row-gap: 1px; }
   .ts .w { grid-column: 2 / -1; grid-row: 2; }
   .ts .w .src { display: block; white-space: normal; } .ts .w .src + .src::before { content: none; }
+  #tsSum::before { content: none; } #tsSum .tsn { display: block; margin-top: 2px; } #tsSum .tss { display: none; }
+  .ts .y { white-space: normal; text-align: right; }
 }
 .qc-all { all: unset; cursor: pointer; margin: 4px 0 0 35px; font-size: 12px; color: var(--accent); font-weight: 600; }
 .qc-all:hover { text-decoration: underline; } .qc-all:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
@@ -885,7 +890,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 </div>
 
 <section class="card" id="tsSec" hidden>
-  <h2 data-wf-name="Tier 0 set">Tier 0 set <span class="muted" id="tsSum"></span></h2>
+  <h2 data-wf-name="Tier 0 set">Tier <span class="num">0</span> set <span class="muted" id="tsSum"></span></h2>
   <ul id="ts" class="ts"></ul>
   <div id="tsMore"></div>
 </section>
@@ -1359,20 +1364,31 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var nHere = src.filter(function (l) { return l.some(function (x) { return x[0] === d; }); }).length;
     sec.hidden = !nHere; if (!nHere) { $('ts').innerHTML = $('tsMore').innerHTML = ''; return; }
     var have = s[3].filter(tierHave).length, worn = GAME ? s[3].filter(function (id) { return GAME.worn.has(id); }).length : 0;
-    $('tsSum').innerHTML = '· ' + esc(s[2]) + ' (' + esc(c) + ') · ' + nHere + ' of 8 drop here' + (GAME ? ' · you have ' + have : '');
+    $('tsSum').innerHTML = '<span class="tsn">' + esc(s[2]) + ' (' + esc(c) + ')</span><span class="tss"> · </span>' + nHere + ' of 8 drop here' + (GAME ? ' · you have ' + have : '');
+    // what you have but don't wear: one step each (board 5 Dec, the PR 252 "equip it" rule), easiest first
+    var EASY = function (h) { return h === 'in your bags' ? 0 : h === 'in your bank' ? 1 : h === 'in your mail' ? 2 : 3; };
+    var DO = function (h) { return h === 'in your bags' ? 'equip it' : h === 'in your bank' ? 'take it out' : h === 'in your mail' ? 'collect it' : 'mail it over'; };
+    var spare = s[3].filter(function (id) { var h = tierHave(id); return h && h !== 'you wear it'; }).sort(function (a, b) { return EASY(tierHave(a)) - EASY(tierHave(b)); });
+    var hint = function (id) { var h = tierHave(id), n = esc((IT[id] || [''])[0]); return h === 'in your bags' ? n : n + ' (' + esc(h) + ')'; };
     $('ts').innerHTML = s[3].map(function (id, k) {
       var it = IT[id] || ['Item ' + id, 3, ''], l = src[k], h = tierHave(id), isHere = l[0] && l[0][0] === d;
       var w = l.map(function (x) {
         var g = x[0], b = g.b[x[1]], pc = x[2] ? ' <span class="pct" title="Drop chance (Dungeon Journal)">' + Math.round(x[2]) + '%</span>' : '';
-        var mob = b.tr ? (x[3] ? esc(x[3]) + ' (trash)' : 'any monster') : esc(b.n);
-        return g === d ? '<span class="src h">' + (b.tr ? mob : '<button type="button" data-tb="' + x[1] + '" title="Show this boss">' + mob + '</button>') + pc + '</span>'
-          : '<span class="src"><button type="button" data-d="' + g.s + '" title="Go to ' + esc(g.n) + '">' + esc(dun(g.sh || g.n)) + '</button>: ' + mob + pc + '</span>';
+        var nopc = x[2] ? '' : ' title="Drop chance not in our data"', dn = esc(dun(g.sh || g.n));
+        // trash: one calm word, the monsters in the hover (board 5 Dec)
+        if (b.tr) { var tt = ' title="' + (x[3] ? 'Monsters: ' + esc(x[3]) : 'Any monster in the dungeon') + (x[2] ? '' : '. Drop chance not in our data') + '"';
+          return g === d ? '<span class="src h"' + tt + '>' + dn + ' trash' + pc + '</span>' : '<span class="src"' + tt + '><button type="button" data-d="' + g.s + '">' + dn + '</button> trash' + pc + '</span>'; }
+        return g === d ? '<span class="src h"' + nopc + '><button type="button" data-tb="' + x[1] + '" title="Show this boss">' + esc(b.n) + '</button>' + pc + '</span>'
+          : '<span class="src"' + nopc + '><button type="button" data-d="' + g.s + '" title="Go to ' + esc(g.n) + '">' + dn + '</button>: ' + esc(b.n) + pc + '</span>';
       }).join('');
       return '<li' + (isHere ? ' class="here"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="it"><span class="nm q' + it[1] + '" data-item="' + id + '" tabindex="0">' + esc(it[0]) + '</span><span class="sl">' + TS_SLOT[k] + '</span></span>' +
-        '<span class="w">' + w + '</span><span class="y">' + (h ? '<span title="From your Gear Snapshot file">✓ ' + esc(h) + '</span>' : '') + '</span></li>';
+        '<span class="w">' + w + '</span><span class="y">' + (h ? '<span title="From your Gear Snapshot file">✓ ' + esc(h) + '</span>' + (h !== 'you wear it' ? ' · <span class="do">' + DO(h) + '</span>' : '') : '') + '</span></li>';
     }).join('');
-    $('tsMore').innerHTML = '<details class="ts-bon"' + (tierOpen ? ' open' : '') + '><summary>Set bonuses' + (GAME ? ' <span class="muted">· you wear ' + worn + ' of 8</span>' : '') + '</summary><ul>' +
-      s[4].map(function (b) { return '<li' + (GAME && worn >= b[0] ? ' class="on"' : '') + '><b>' + b[0] + ' pieces</b><span>' + esc(b[1]) + '</span></li>'; }).join('') + '</ul></details>' +
+    $('tsMore').innerHTML = '<details class="ts-bon"' + (tierOpen ? ' open' : '') + '><summary>Set bonuses' + (GAME ? ' <span class="muted">· you wear ' + worn + ' of 8' + (spare.length && s[4].some(function (b) { return b[0] > worn && b[0] <= worn + spare.length; }) ? ', your own pieces reach ' + Math.min(worn + spare.length, s[4][s[4].length - 1][0]) : '') + '</span>' : '') + '</summary><ul>' +
+      s[4].map(function (b) {   // a bonus your own pieces reach: which ones to put on
+        var need = GAME && b[0] > worn && b[0] <= worn + spare.length ? spare.slice(0, b[0] - worn) : null;
+        return '<li' + (GAME && worn >= b[0] ? ' class="on"' : '') + '><b>' + b[0] + ' pieces</b><span>' + esc(b[1]) + (need ? '<span class="nx">Equip your ' + need.map(hint).join(' and ') + '</span>' : '') + '</span></li>';
+      }).join('') + '</ul></details>' +
       '<p class="ts-n">Tier 0.5 coming once we confirm how Forever changed it.</p>';
   }
   var tierOpen = false;
