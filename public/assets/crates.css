@@ -56,15 +56,19 @@ a.wc-ware:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .wc-bkt { font: 600 10.5px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--hquiet); }
 .wc-bkn { display: grid; line-height: 1.2; } .wc-bkn i { font-style: normal; font-size: 11.5px; color: var(--hquiet); }
 .wc-bh { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; }
-.wc-ah { font-size: 12px; color: var(--hquiet); }
+.wc-ah { font-size: 12px; color: var(--hquiet); } .wc-ah b { color: var(--hbody); font-weight: 600; }
+.wc-fv { margin-left: auto; font-size: 12px; color: var(--hquiet); }
+.wc-key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-left: auto; font-size: 12px; color: var(--hquiet); }
+.wc-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.wc-key .wc-ok { position: static; width: 13px; height: 13px; }
+.wc-kb { display: inline-block; width: 14px; height: 10px; border-radius: 3px; box-shadow: inset 0 0 0 1px #e8c170; background: color-mix(in srgb, #e8c170 10%, transparent); }
 .wc-bk b { margin-left: auto; white-space: nowrap; } .wc-bkn { min-width: 0; } .wc-bkn i, .wc-bkn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* the crate list */
 .wc-t { table-layout: fixed; }
-.wc-t .c-cr { width: 230px; } .wc-t .c-lv { width: 52px; } .wc-t .c-pr { width: 92px; }
+.wc-t .c-cr { width: 230px; } .wc-t .c-pr { width: 104px; }
+.wc-t th i { font-style: normal; font-weight: 400; color: var(--hquiet); }
 .wc-t td { vertical-align: middle; padding-top: 8px; padding-bottom: 8px; }
-.wc-t td.lv { text-align: center; font-variant-numeric: tabular-nums; color: var(--hbody); }
-.wc-t th:nth-child(2) { text-align: center; }
 .wc-t td.pr, .wc-t th:last-child { text-align: right; }
 .wc-t td.cr .hd-il span { display: grid; line-height: 1.2; }
 .wc-t td.cr .hd-il i { font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--hquiet); }
@@ -82,7 +86,7 @@ a.wc-ware:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .wc-bi em { position: absolute; right: -4px; bottom: -4px; font: 700 11px/1 var(--body); font-style: normal; padding: 2px 3px; border-radius: 3px; color: #fff; background: rgba(0,0,0,.82); text-shadow: 0 1px 0 #000; }
 .wc-ok { position: absolute; left: -5px; top: -5px; width: 16px; height: 16px; padding: 1px; border-radius: 50%; color: #0b1a07; background: #7fd36a; box-shadow: 0 0 0 1.5px #000; }
 .wc-bt { display: grid; min-width: 0; gap: 1px; line-height: 1.2; }
-.wc-bn { font-size: 12.5px; color: var(--hink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wc-bn { font-size: 12.5px; line-height: 1.15; color: var(--hink); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .wc-bc { display: flex; align-items: center; gap: 5px; font-size: 12.5px; }
 .wc-mk { font: 600 9.5px var(--body); font-style: normal; letter-spacing: .05em; text-transform: uppercase; padding: 0 4px; border-radius: 3px; color: #8fd1e8; box-shadow: inset 0 0 0 1px #8fd1e855; }
 .wc-mk.v { color: var(--hquiet); box-shadow: inset 0 0 0 1px var(--hrule); }
@@ -112,13 +116,15 @@ html.ws-site[data-theme="light"] .wc-b.ready .wc-hv { color: #2f8a1f; }
   .wc-t thead, .wc-t colgroup { display: none; }
   .wc-t tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--hrule); }
   .wc-t td { padding: 0 !important; border: 0 !important; background: none !important; }
-  .wc-t td.lv { display: none; } .wc-t td.pr { grid-column: 2; grid-row: 1; align-self: center; }
-  .wc-t td:nth-child(3) { grid-column: 1 / -1; }
+  .wc-t td.pr { grid-column: 2; grid-row: 1; align-self: center; }
+  .wc-t td:nth-child(2) { grid-column: 1 / -1; }
+  .wc-key, .wc-fv { margin-left: 0; } .wc-bh { flex-wrap: wrap; }
   .wc-bs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wc-b > .hq-hn { width: 100%; }
   .wc-bk { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; padding: 7px 9px; }
   .wc-bk b { grid-column: 2; margin-left: 0; }
   .wc-bk .hd-ic { grid-row: 1 / 3; align-self: center; }
+  .wc-bkn { white-space: normal; } .wc-bkn i { white-space: normal; }
   .wc-st { min-width: 44%; }
   .wc-best { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -104,11 +104,30 @@ def main():
                 for a in v[10] if len(v) > 10 else []:
                     if str(a[0]) in idx: keep(a[0]); nxt.append(str(a[0]))
         todo = nxt
+    # vendors (board review 5 Dec): a vendor price counts only when a seller on Forever (QuestieDB) has unlimited stock in the
+    # Classic vendor lists (CMaNGOS max count 0). Herb and part sellers sell 1-5 at a time: named in the hover, not priced.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import db_cdb
+    cdbv = db_cdb.load()['V']
+    area = {r['ID']: r['AreaName_lang'] for r in rows(os.path.join(OWN, 'AreaTable.csv'))}
+    vend, sold = {}, {}
+    for i in list(items):
+        fq = [int(n) for n in (q['Item'].get(i, {}).get('14') or [])]
+        if not fq: continue
+        cap = {int(n): int(mc) for n, mc in cdbv.get(i, [])}
+        who = []
+        for n in fq:
+            v = q['Npc'].get(str(n), {}); z = v.get('9')
+            who.append([v.get('1', 'NPC %d' % n), area.get(str(z), '') if z else '', cap.get(n)])
+        unl = [w for w in who if w[2] == 0]
+        buy = int(sparse[i]['BuyPrice'] or 0)
+        if unl and buy: vend[i] = buy
+        sold[i] = {'w': [[w[0], w[1]] for w in (unl or who)[:3]], 'n': len(unl or who), 'lim': not unl}
     # Merchant's Favor: CurrencyTypes 3402 (wago.tools db2, same build): name, text, icon file 135725
     favor = {'n': "Merchant's Favor", 'ic': 'racial_dwarf_findtreasure',
              'd': 'Worth a considerable amount of gold and thus used as an interim currency among high-traffic merchant organizations. '
                   'Members of the Durotar Supply and Logistics or Azeroth Commerce Authority would be willing to trade for this.'}
-    out = {'v': 1, 'favor': favor, 'zones': {17: 'The Barrens', 44: 'Redridge Mountains'}, 'tiers': TIERS, 'types': TYPES, 'crates': crates, 'items': items, 'hubs': HUBS, 'npcs': npcs, 'label': label,
+    out = {'v': 1, 'vend': vend, 'sold': sold, 'favor': favor, 'zones': {17: 'The Barrens', 44: 'Redridge Mountains'}, 'tiers': TIERS, 'types': TYPES, 'crates': crates, 'items': items, 'hubs': HUBS, 'npcs': npcs, 'label': label,
            'labelFavor': 50, 'loop': LOOP}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)

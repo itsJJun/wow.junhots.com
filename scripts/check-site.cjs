@@ -868,13 +868,22 @@ function pages() {
       return { rows: document.querySelectorAll('.wc-t tbody tr').length, ore: tiles(row(248683)), ing: tiles(row(248703)), orePr: ((row(248683) || {}).querySelector && row(248683).querySelector('td.pr') || {}).textContent || '',
         best: [...document.querySelectorAll('.wc-bk')].map(b => b.textContent.replace(/\s+/g, ' ').trim()), steps: document.querySelectorAll('.wc-st').length,
         org: (document.querySelector('.wc-hh b') || {}).textContent || '', map: !!document.querySelector('#wcMap .ws-npc-map'), mine: !!document.querySelector('[data-mine]'),
-        tys: [...new Set([...document.querySelectorAll('.wc-t td.cr i')].map(i => i.textContent.split(' · ')[1]))], over: document.documentElement.scrollWidth - innerWidth };
+        tys: [...new Set([...document.querySelectorAll('.wc-t td.cr i')].map(i => i.textContent.split(' · ')[0]))], lvs: [...document.querySelectorAll('.wc-t td.cr i')].map(i => i.textContent.split(' · ')[1]),
+        vend: [...document.querySelectorAll('.wc-b')].filter(b => b.querySelector('.wc-mk.v')).map(b => ({ id: +((b.querySelector('a.hq-hn') || {}).pathname || '').replace(/^\/item\/(\d+).*/, '$1'), card: b.querySelector('.hq-card').textContent })), over: document.documentElement.scrollWidth - innerWidth };
     });
     await pg.goto(BASE + 'waylaid-crates/', { waitUntil: 'load' }); await until(pg, async () => (await st()).best.length > 0, 10000);
     let s = await st();
     const tin = s.ore.find(t => t.n === 'Tin Ore') || {}, bar = s.ing.find(t => t.n === 'Copper Bar') || {};
     s.rows === 30 && s.steps === 6 && tin.best && s.ore.filter(t => t.best).length === 1 && /4/.test(s.orePr) && bar.mk === 'make' && /Durotar Supply/.test(s.org) && !s.mine
       ? ok('crates', '/waylaid-crates/', `30 crates; Apprentice Ore cheapest = Tin Ore (${s.orePr.trim()}); Copper Bar made from ore`) : fail('crates', '/waylaid-crates/', JSON.stringify(s).slice(0, 400));
+    // vendor prices only from a named seller with unlimited stock; the 1-5 at a time herb sellers never count as "vendor"; levels from the game files
+    const CJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'waylaid-crates', 'data', 'crates.json'), 'utf8'));
+    const badV = s.vend.filter(v => !CJ.vend[v.id] || !CJ.sold[v.id] || CJ.sold[v.id].lim || !CJ.sold[v.id].w.some(w => v.card.includes('Sold by ' + w[0])));
+    const pb = await pg.evaluate(() => { const b = [...document.querySelectorAll('#wc248682 .wc-b')].find(x => x.querySelector('.wc-bn').textContent === 'Peacebloom'); return b ? { v: !!b.querySelector('.wc-mk.v'), card: b.querySelector('.hq-card').textContent } : null; });
+    !badV.length && pb && !pb.v && /Vendors sell only a few at a time: Maria Lumere \(Stormwind City\)/.test(pb.card)
+      ? ok('crates', '/waylaid-crates/', `vendor price only from a named seller with steady stock (${s.vend.length} tiles); Peacebloom's 1-at-a-time sellers named, not priced`) : fail('crates', '/waylaid-crates/', `bad vendor tiles: ${JSON.stringify(badV).slice(0, 300)} Peacebloom: ${JSON.stringify(pb)}`);
+    const lvOk = CJ.crates.every((c, i) => s.lvs[i] === 'level ' + c.rl) && s.lvs.includes('level 35');
+    lvOk ? ok('crates', '/waylaid-crates/', 'each crate shows its own level from the game files (10 to 35)') : fail('crates', '/waylaid-crates/', 'levels ' + s.lvs.join());
     await until(pg, async () => (await st()).map, 8000); s = await st();
     s.map ? ok('crates', '/waylaid-crates/', 'your trade hub on a map') : fail('crates', '/waylaid-crates/', 'no hub map');
     // a type and the other faction's hub stay in the address

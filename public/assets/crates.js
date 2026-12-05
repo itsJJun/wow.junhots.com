@@ -91,14 +91,17 @@
         '<div class="hq-frow"><span class="hq-seg" role="group" aria-label="Tier"><button type="button" data-t="-1" class="' + (B.t < 0 ? 'on' : '') + '">Every tier</button>' +
         D.tiers.map(function (t, i) { return '<button type="button" data-t="' + i + '" class="' + (B.t === i ? 'on' : '') + '" title="Crates for ' + TIER_ABOUT[i] + '">' + t + '</button>'; }).join('') + '</span>' +
         (G ? '<button type="button" class="hq-chip wc-mine' + (B.mine ? ' on' : '') + '" data-mine aria-pressed="' + B.mine + '"><svg class="hq-tick" viewBox="0 0 16 16"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Ready to fill from your bags</button>' :
-          '<span class="wc-hint">Load your game files to see what you already have</span>') + '</div>';
+          '<span class="wc-hint">Load your game files to see what you already have</span>') +
+        '<span class="wc-key"><span><svg class="wc-ok" viewBox="0 0 16 16"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>you can fill it now</span>' +
+        '<span><i class="wc-kb"></i>cheapest bundle</span><span><b class="q2t">Green</b> crate = crafted materials</span></span></div>';
     }
 
     function tileCard(c, x, best) {
       var n = it(x.id), u = x.u, how = !u ? '' : u.how === 'make' ? 'Make it yourself' + (RX.r[u.rid] && RX.p[RX.r[u.rid][1]] ? ' (' + esc(RX.p[RX.r[u.rid][1]][0]) + ')' : '') + ': ' + u.from.map(function (f) { return f[1] + ' ' + esc(it(f[0])[0]); }).join(' + ') + ' each' :
-        u.how === 'vendor' ? 'Sold by vendors (Classic vendor lists: Forever may differ, and stock may be limited)' : 'Cheapest on the auction house now';
+        u.how === 'vendor' ? 'Sold by ' + soldBy(x.id) : 'Cheapest on the auction house now';
+      var sd = D.sold && D.sold[x.id], lim = sd && sd.lim ? '<span class="hq-q">Vendors sell only a few at a time: ' + soldBy(x.id) + '</span>' : '';
       return '<b class="q' + n[1] + 't">' + x.n + ' × ' + esc(n[0]) + '</b>' +
-        (u ? '<span>' + coin(u.c) + ' each · ' + how + '</span><span>Bundle: <b>' + coin(x.cost) + '</b>' + (best ? ' · the cheapest for this crate' : '') + '</span>' : '<span>Not on the auction house right now</span>') +
+        (u ? '<span>' + coin(u.c) + ' each · ' + how + '</span><span>Whole bundle: <b>' + coin(x.cost) + '</b>' + (best ? ' · the cheapest for this crate' : '') + '</span>' : '<span>Not on the auction house right now</span>') + lim +
         (x.h ? '<span>' + (x.h[0] >= x.n ? 'You have enough: ' : 'You have ') + x.h[0] + ' of ' + x.n + (x.h[1] ? ' · alts ' + x.h[1] : '') + '</span>' : '') +
         (iurl(x.id) ? '<span class="hq-q">Click: open the item page</span>' : '');
     }
@@ -118,7 +121,8 @@
         var l = rows.filter(function (r) { return r.c.t === i && r.best; });
         return l.length ? l.reduce(function (a, r) { return r.best.cost < a.best.cost ? r : a; }) : null;
       });
-      document.getElementById('wcBest').innerHTML = PRI ? '<div class="wc-bh"><span class="hd-k">Cheapest to fill now</span><span class="wc-ah">' + esc(A.houseName()) + (PRI.raw ? ', ' + A.ago(PRI.raw.asOf) : '') + '</span></div>' + tiers.map(function (r, i) {
+      document.getElementById('wcBest').innerHTML = PRI ? '<div class="wc-bh"><span class="hd-k">Cheapest to fill now</span><span class="wc-ah"><b>' + esc(A.houseName()) + '</b>' + (PRI.raw ? ' · prices from <b title="' + esc(new Date(PRI.raw.asOf * 1000).toLocaleString()) + '">' + hhmm(PRI.raw.asOf) + '</b>, new every hour' : '') + '</span>' +
+        '<span class="wc-fv">How much ' + esc(D.favor.n) + ' each crate gives: not known yet</span></div>' + tiers.map(function (r, i) {
         if (!r) return '';
         var b = it(r.best.id);
         return '<button type="button" class="wc-bk" data-go="' + r.c.id + '" title="The cheapest ' + D.tiers[i] + ' crate to fill today: click to see it">' + ic(it(r.c.id)[2], 'hd-ic s', r.c.q) +
@@ -126,15 +130,17 @@
       }).join('') : '';
       var list = document.getElementById('wcList');
       if (!rows.length) { list.innerHTML = '<p class="hq-none">' + (B.mine ? 'Nothing in your bags fills a crate yet. Try another type or tier.' : 'No crates match.') + '</p>'; return; }
-      list.innerHTML = '<table class="wc-t"><colgroup><col class="c-cr"><col class="c-lv"><col><col class="c-pr"></colgroup><thead><tr><th>Crate</th><th title="Required level">Level</th><th>Fill it with any one bundle</th><th>Cheapest</th></tr></thead><tbody>' +
+      list.innerHTML = '<table class="wc-t"><colgroup><col class="c-cr"><col><col class="c-pr"></colgroup><thead><tr><th title="Level = the level you need to open the crate (the game\'s files)">Crate</th><th>Fill it with any one bundle <i>· price of the whole bundle today</i></th><th>Cheapest bundle</th></tr></thead><tbody>' +
         rows.map(function (r) {
           var c = r.c, x = it(c.id), u = iurl(c.id);
           return '<tr id="wc' + c.id + '" class="' + (open === String(c.id) ? 'hl' : '') + '"><td class="cr">' + (u ? '<a class="hd-il q' + c.q + 't" href="' + u + '">' : '<span class="hd-il q' + c.q + 't">') + ic(x[2], 'hd-ic s', c.q) +
-            '<span>' + esc(crateName(c)) + '<i>' + D.tiers[c.t] + ' · ' + D.types[c.ty] + '</i></span>' + (u ? '</a>' : '</span>') + '</td><td class="lv">' + c.rl + '</td>' +
+            '<span>' + esc(crateName(c)) + '<i>' + D.types[c.ty] + ' · level ' + c.rl + '</i></span>' + (u ? '</a>' : '</span>') + '</td>' +
             '<td><div class="wc-bs">' + r.bs.map(function (b) { return tile(c, b, r.best && b === r.best && r.bs.length > 1); }).join('') + '</div></td>' +
             '<td class="pr">' + (r.best ? coin(r.best.cost) : PRI === null ? '…' : '<span class="hq-q" title="None of its bundles is on the auction house right now">—</span>') + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
+    function hhmm(t) { return new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+    function soldBy(id) { var sd = D.sold && D.sold[id]; return sd ? sd.w.map(function (w) { return esc(w[0]) + (w[1] ? ' (' + esc(w[1]) + ')' : ''); }).join(', ') + (sd.n > sd.w.length ? ' and ' + (sd.n - sd.w.length) + ' more' : '') : 'vendors'; }
     function crateName(c) { return it(c.id)[0].replace(/^Waylaid Crate: /, ''); }
 
     root.addEventListener('click', function (e) {
@@ -152,7 +158,8 @@
     });
     fetch('/waylaid-crates/data/crates.json').then(function (r) { return r.json(); }).then(function (d) {
       D = d; loop(); hubs(); controls(); draw();
-      Promise.all([A.prices(), A.recipeIdx()]).then(function (r) { PRI = r[0] || false; RX = r[1]; draw(); });
+      // vendor prices: only sellers with unlimited stock (crates.json "vend"), never the 1-5 at a time herb and part sellers
+      Promise.all([A.prices(), A.recipeIdx()]).then(function (r) { PRI = r[0] || false; RX = r[1] ? { r: r[1].r, by: r[1].by, p: r[1].p, vend: D.vend || {} } : null; draw(); });
       var again = function () { controls(); draw(); };
       A.game(again); addEventListener('ws-files', function () { A.game(again); });
     }).catch(function () { document.getElementById('wcList').innerHTML = '<p>Could not load the crates. Check your connection and reload.</p>'; });
