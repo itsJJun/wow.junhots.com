@@ -309,6 +309,11 @@ def main():
     ap.add_argument('--sv', action='append', default=[], help='SavedVariables .lua files to load before ADDON_LOADED')
     ap.add_argument('--budget-ms', type=float, default=None, help='per-handler time budget for the load test')
     ap.add_argument('--no-load', action='store_true', help='skip the load test')
+    ap.add_argument('--player', help="a real character for the load test: Gear Snapshot's per-character saved file "
+                                     "(WTF/Account/<acct>/<realm>/<char>/SavedVariables/GearSnapshot.lua): done quests, log, level")
+    ap.add_argument('--with', dest='others', action='append', default=[],
+                    help='another addon folder to load first in the stand-in (e.g. JunhotsTravel for the Guide: '
+                         'their cross-calls run in the in-world test too)')
     ap.add_argument('--json', help='write the result here')
     a = ap.parse_args()
     tmp = tempfile.mkdtemp()
@@ -331,7 +336,7 @@ def main():
         check_static(d, fp, rep, others)
         if not a.no_load:
             import loadtest
-            loadtest.run(d, rep, svs=a.sv, budget_ms=a.budget_ms)
+            loadtest.run(d, rep, svs=a.sv, budget_ms=a.budget_ms, others=a.others, player=a.player)
         check_log(d, fp, rep, a.log)
         print(rep.text())
         if a.json:

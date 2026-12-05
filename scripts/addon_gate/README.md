@@ -20,7 +20,20 @@ Exit code 0 = pass. It checks, against Jun's other enabled addons (`thirdparty.j
 | Clashes | a global, named frame, slash command, saved variable or key binding another addon also uses |
 | WoW Forever rules | a refused event (combat log, boss emotes, most `UNIT_*`), `CombatLogGetCurrentEventInfo`, protected calls, `ReloadUI()`, hiding `UIParent`, an API Forever lacks (`known_missing.json`, e.g. bare `GetItemInfo`) |
 | Load test | any Lua error while the files load or in `ADDON_LOADED` / `PLAYER_LOGIN` / `PLAYER_ENTERING_WORLD` / first timers in a stand-in game (LuaJIT); any single run over 250 ms; objects over 80% of Forever's per-addon caps |
+| In-world test | after login the player walks real quest hubs and flight masters (Camp Mojache, Kargath, Orgrimmar, Crossroads, Thunder Bluff, Tarren Mill) through arrive / target / gossip / quest / loot / merchant / flight-map events and 3 s of timers + OnUpdate at each: any single run over **50 ms** fails, with the code it spent the time in; a run that never ends is stopped after 3 s and fails (Jun 5 Dec: Guide froze 27-33 s at Camp Mojache) |
 | Files | the .toc lists a file the zip does not have |
+
+For the addons that work together, load the partner first and use the real character:
+
+```
+python3 scripts/addon_gate/gate.py JunhotsGuide.zip --with path/to/JunhotsTravel \
+  --player WTF/Account/<acct>/<realm>/<char>/SavedVariables/GearSnapshot.lua \
+  --sv WTF/Account/<acct>/SavedVariables/JunhotsGuide.lua --sv WTF/Account/<acct>/<realm>/<char>/SavedVariables/JunhotsGuide.lua
+```
+
+`--player` takes Gear Snapshot's per-character file (done quests, quest log, level, where they stood) so the stand-in
+plays the real character's route position instead of a made-up level-40 one. The game's Lua is an interpreter, so the
+stand-in runs with LuaJIT's compiler off.
 
 Warnings (old global APIs called unguarded, Blizzard frames changed, `ShowUIPanel`) do not block, but the reviewer
 must look at them. A line can be marked fine on purpose with `-- gate: ok <why>` on it or the line above; a global
