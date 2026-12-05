@@ -92,6 +92,9 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      # (at most 10 route jobs at once, so every other PR's site check still gets a runner: board thread 5 Dec, a full
+      # run of 112 jobs held main's site check 45 min. The pass keys leave this line out, so changing it re-runs nothing)
+      max-parallel: 10
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: ${{ matrix.check }} · ${{ matrix.name }}
     steps:
