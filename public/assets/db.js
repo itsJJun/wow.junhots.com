@@ -496,7 +496,10 @@
 
   // ------------------------------------------------------------------ recipe page
   var SKC = ['or', 'ye', 'gr', 'gy'];
+  // no colour data: the game files give one number for every colour (or none), so show the number, not a made-up bar (board 5 Dec)
+  function noSkillColours(r) { var k = r.sk || []; return !k.length || (k[0] === k[1] && k[1] === k[2]); }
   function skillBar(r, mine) {
+    if (noSkillColours(r)) return '<p class="hd-sk1">' + (r.l > 1 ? r.l : r.sk[0] || 1) + ' <i title="Forever\'s files have no skill-up colours for this recipe">· no skill-up colours known</i></p>';
     var l = r.l || 1, y = r.sk[0] || l, g = r.sk[1] || y, gy = r.sk[2] || g, pad = Math.max(5, Math.round((gy - l) * 0.2));
     var lo = Math.max(0, l - pad), top = gy + pad;   // the bar shows this recipe's own range, a little either side
     var p = function (v) { return (cl(v - lo, 0, top - lo) / (top - lo) * 100).toFixed(2) + '%'; };
@@ -515,6 +518,7 @@
   function skillWord(r, s) {
     if (s == null) return '';
     if (s < r.l) return '<span class="hd-sw no">Your skill ' + s + ': you need ' + r.l + '</span>';
+    if (noSkillColours(r)) return '<span class="hd-sw">Your skill ' + s + ': you can learn it</span>';
     var c = s < (r.sk[0] || r.l) ? ['or', 'orange: a skill point every craft'] : s < (r.sk[1] || 0) ? ['ye', 'yellow: a skill point most crafts'] : s < (r.sk[2] || 0) ? ['gr', 'green: a skill point now and then'] : ['gy', 'grey: no more skill points'];
     return '<span class="hd-sw ' + c[0] + '">Your skill ' + s + ': ' + c[1] + '</span>';
   }
@@ -533,7 +537,9 @@
       rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none">—</span>') + '</span>' + alt + '</li>';
     });
     var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
-    out += '<div class="hd-ctot"><span>' + (known ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '…' : coin(total)) + '</b></div>';
+    // a total of 0 only because nothing has a price is no total (board 5 Dec)
+    if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Load AH prices to see the cost.') + '</p>';
+    else out += '<div class="hd-ctot"><span>' + (known ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '…' : coin(total)) + '</b></div>';
     var n = (r.it && r.it[4]) || 1, ven = r.isell ? r.isell * n : 0, sell = r.it && P && !r.ibop ? nowPrice(P, r.it[0]) : null, back = sell ? Math.floor(sell * n * 0.95) : 0;
     var made = n > 1 ? ' (' + n + ' made)' : '';
     if (r.ibop) out += '<p class="hd-none">' + esc(r.it[1]) + ' binds when picked up: it can\'t go on the auction house.</p>';
@@ -560,7 +566,7 @@
     }
     if (h.t === 'npc') {
       out.push(box('Taught when you talk to', '', rowsOf(h.n, function (n) { return npcName(n) + '<span class="hd-rt">' + esc(n[4] || '') + '</span>'; }),
-        '<p class="hd-foot" title="From Classic 1.12 data (CMaNGOS): not yet checked on Forever">Talk to them to learn it. They may first ask for a quest or a skill. Classic data</p>', 'hd-wide'));
+        '<p class="hd-foot" title="From Classic 1.12 data (CMaNGOS): not yet checked on Forever">' + (h.need ? 'First: ' + needText(h.need, 1) + '. ' : '') + 'Classic data</p>', 'hd-talk'));
       return out;
     }
     if (h.t === 'trainer') {
@@ -580,13 +586,18 @@
     return out;
   }
   // one line under the title: how you learn it (wowf.io shows "Learned from" up top, 5 Dec board)
+  // what an NPC asks before teaching a recipe (Classic gossip conditions): quests first, then skills and specialisations
+  function needText(nd, links) {
+    var q = nd.filter(function (k) { return k[0] === 'q'; }).map(function (k) { return 'the quest ' + (links && k[3] ? qlink([k[2], k[1], k[3]]) : esc(k[1])); });
+    return q.concat(nd.filter(function (k) { return k[0] !== 'q'; }).map(function (k) { return esc(k[1]); })).join(', ');
+  }
   function learnLine(r) {
     var h = r.how || {}, txt = '', tag = '';
     var zones = function (l) { var o = []; (l || []).forEach(function (x) { if (x[4] && o.indexOf(x[4]) < 0) o.push(x[4]); }); return o; };
     var and = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; };
     if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
     else if (h.t === 'quest') txt = 'Reward from the quest ' + esc(h.q[0][1]);
-    else if (h.t === 'npc') txt = 'Talk to ' + esc(h.n[0][1]) + (h.n[0][4] ? ' in ' + esc(h.n[0][4]) : '');
+    else if (h.t === 'npc') txt = 'Talk to ' + esc(h.n[0][1]) + (h.n[0][4] ? ' in ' + esc(h.n[0][4]) : '') + (h.need ? ' after ' + needText(h.need) : '');
     else if (h.t === 'trainer') txt = 'Any ' + esc(PROF[r.p] || '') + ' trainer' + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
     else if (h.it) {
       var bits = [];
@@ -621,7 +632,7 @@
       '<p class="hq-srcs"><a href="/about/" title="Recipes: Profession leveling data (Forever), the game\'s own files and Blizzard\'s Forever recipe data. Trainer prices and drop chances marked C: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
     // the seller's or dropper's card on the page, beside its list: the first row with a map spot to start, any row switches it
-    var lst = root.querySelector('.hd-grid .hd-vend') || root.querySelector('.hd-grid .hd-drop');
+    var lst = root.querySelector('.hd-grid .hd-vend') || root.querySelector('.hd-grid .hd-drop') || root.querySelector('.hd-grid .hd-talk');
     if (lst && window.wsNpcInline) {
       // only rows whose NPC has a map spot can be picked; the rest say so quietly (board 5 Dec)
       var rows = [].slice.call(lst.querySelectorAll('li')).filter(function (li) { return li.querySelector('.hd-np'); });

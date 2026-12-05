@@ -118,7 +118,7 @@
     '.ws-npc-txt b{font-size:14px;line-height:1.25}' +
     '.ws-npc-sub,.ws-npc-dim{color:var(--muted,#a49e95)}' +
     '.ws-npc-fac{align-self:flex-start;margin-top:3px;font-size:11.5px;padding:0 6px;border-radius:4px;border:1px solid var(--line,#3a3733)}' +
-    '.ws-npc-fac.H{color:#e0614f}.ws-npc-fac.A{color:#5b9bf0}.ws-npc-fac.bad{background:color-mix(in srgb,var(--bad,#e0614f) 14%,transparent)}' +
+    '.ws-npc-fac.en{color:var(--muted,#a49e95)}.ws-npc-fac.H{color:#e0614f}.ws-npc-fac.A{color:#5b9bf0}.ws-npc-fac.bad{background:color-mix(in srgb,var(--bad,#e0614f) 14%,transparent)}' +
     '.ws-npc-map{position:relative;border-top:1px solid var(--line,#3a3733);aspect-ratio:3/2;background:#141413;overflow:hidden;touch-action:none}' +
     '.ws-npc-map svg{display:block;width:100%;height:100%}' +
     '.ws-npc-map .wz-dim{fill:rgba(10,9,8,.55);fill-rule:evenodd}' +
@@ -142,7 +142,7 @@
     if (!data) return null;
     var id = /^\d+$/.test(key) ? key : data.k[key];
     var n = id && data.n[id];
-    return n ? { id: id, name: n[0], sub: n[1], fac: n[2], spots: n[3], disp: n[4] } : null;
+    return n ? { id: id, name: n[0], sub: n[1], fac: n[2], spots: n[3], disp: n[4], lv: n[5] || '' } : null;
   }
   function place(s) {
     var z = data.z[s[0]] || ['', 0], t = s[3] && data.t[s[3]];
@@ -155,6 +155,7 @@
     var me = fac(), s = n.spots[0], z = data.z[s[0]] || ['', 0];
     var tag = '';
     if (FAC[n.fac] && (!me || me !== n.fac)) tag = '<span class="ws-npc-fac ' + n.fac + (me ? ' bad' : '') + '">' + FAC[n.fac] + ' only</span>';
+    else if (!n.fac && n.lv) tag = '<span class="ws-npc-fac en">Enemy · level ' + esc(n.lv.replace('-', '–')) + '</span>';   // mobs (item and recipe pages): friendly to no one
     var h = '<div class="ws-npc-top">' +
       (n.disp ? '<div class="ws-npc-pic"><img alt="" src="https://render.worldofwarcraft.com/us/npcs/zoom/creature-display-' + n.disp + '.jpg" onerror="this.parentNode.remove()"></div>' : '') +
       '<div class="ws-npc-txt"><b>' + esc(n.name) + '</b>' + (n.sub ? '<span class="ws-npc-sub">&lt;' + esc(n.sub) + '&gt;</span>' : '') +

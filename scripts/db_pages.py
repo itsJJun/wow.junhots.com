@@ -360,6 +360,7 @@ def main():
                 crk = [int(CD['IRS'].get(str(pid)) or 0) for pid in TAUGHT_BY.get(sp, [])]
                 if crk and max(crk) and max(crk) != max(rk): RECIPES[sp]['lc'] = max(crk)
     # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
+    SKILLN = {int(r['ID']): r['DisplayName_lang'] for r in rows(os.path.join(OWN, 'SkillLine.csv'))}
     TEACHES = lambda t: ST.teach_all.get(int(t)) or ([CD['LRN'][str(t)]] if str(t) in CD['LRN'] else [int(t)])   # Forever's files first, then Classic's learn spells
     CTRAIN = {x for t in CD['T'] for x in TEACHES(t)}
     # Forever trainer prices: What's Training addon's Forever recipe files (MIT, notice in public/recipe/data/WhatsTraining-LICENSE.txt),
@@ -622,7 +623,11 @@ def main():
             if not pids and gq:
                 x['how'] = {'t': 'quest', 'q': [QNAME.get(q[0]) or [q[0], q[1], '', 0, ''] for q in {q[0]: q for q in gq}.values()][:6]}
             elif not pids and gn:
-                x['how'] = {'t': 'npc', 'n': [npc_info(n) for n in dict.fromkeys(gn)][:4]}
+                x['how'] = {'t': 'npc', 'n': [npc_info(n) for n in dict.fromkeys(g[0] for g in gn)][:4]}
+                nd = gn[0][1]   # what the first NPC asks before teaching it (Classic gossip conditions), named only when plain
+                if nd: x['how']['need'] = [(['q', QNAME[k[1]][1], k[1], QNAME[k[1]][2]] if k[1] in QNAME else ['q', k[2], 0, '']) if k[0] == 'q'
+                                           else ['s', '%s %d' % (SKILLN.get(k[1], ''), k[2])] if k[0] == 's' else ['k', k[2]] for k in nd
+                                           if (k[0] != 's' or SKILLN.get(k[1])) and k[-1]]
             if x['how']['t'] in ('quest', 'npc') and x['l'] <= 1 and (x.get('sk') or [0])[0] > 1: x['l'] = x['sk'][0]   # game files say 1: the skill colours say when it turns orange
             if pids and cardc(pids[0]):
                 pid = pids[0]; x['how']['it'] = cardc(pid)

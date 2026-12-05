@@ -335,3 +335,5 @@ html.ws-site[data-theme="light"] .hd-skb { background: #e6dfcf; box-shadow: inse
   .hd-rec .hq-head .hq-meta, .hd-rec .hq-head .hd-learn { grid-column: 1 / -1; }
   .hd-rec .hd-learn { display: block; line-height: 1.55; } .hd-rec .hd-learn .hd-k { display: inline; margin-right: 6px; } .hd-rec .hd-learn .hd-trd { display: inline-block; margin-left: 6px; }
 }
+
+.hd-sk1 { margin: 4px 0 0; font-size: 14px; color: var(--hink); } .hd-sk1 i { font-style: normal; font-size: 12px; color: var(--hquiet); }

@@ -81,7 +81,9 @@ for i in sorted(NEED):
     if not zs: continue
     sp = [s for _, s in sorted(zs, key=lambda t: -t[0])][:3]
     for s in sp: Z[s[0]] = [AREA[s[0]], A2U.get(s[0], 0) if A2U.get(s[0], 0) in HAVE_MAP else 0] + ([DUNS[AREA[s[0]]]] if AREA[s[0]] in DUNS else [])
-    N[i] = [r['1'], r.get('14') or '', r.get('13') or '', sp, DISP.get(i, 0) if ACNAME.get(i) == r['1'] else 0]
+    lo, hi = r.get('4') or 0, r.get('5') or 0
+    N[i] = [r['1'], r.get('14') or '', r.get('13') or '', sp, DISP.get(i, 0) if ACNAME.get(i) == r['1'] else 0,
+            ('%d' % lo if lo == hi else '%d-%d' % (lo, hi)) if lo else '']   # level, for the "Enemy · level" tag
 p = os.path.join(PUB, 'data/npcs-mobs.json')
 json.dump({'z': {str(k): v for k, v in sorted(Z.items())}, 't': {}, 'n': {str(k): v for k, v in sorted(N.items())}},
           open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
