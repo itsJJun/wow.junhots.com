@@ -107,7 +107,7 @@
       if (Math.max.apply(null, pts) > 0) sp = specs[best];
     }
     if (!W[cls][sp]) sp = specs[0];
-    return { cls: cls, cid: CLS[cls], spec: sp, lv: lv || 60, name: (GAME && GAME.name) || '' };
+    return { cls: cls, cid: CLS[cls], spec: sp, lv: lv || 60, name: (GAME && GAME.name) || '', race: GAME ? GAME.race : sc.race };
   }
 
   // ------------------------------------------------------------------ prices (your auction house, Blizzard's hourly data)
@@ -257,19 +257,15 @@
   function weights() { return WP || (WP = fetch('/item/data/w.json').then(function (r) { return r.json(); }).catch(function () { return null; })); }
   var RANGED_INV = { 15: 1, 25: 1, 26: 1 };
   var SLOTS = { 1: [1], 2: [2], 3: [3], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 16: [15], 13: [16], 17: [16], 21: [16], 22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18], 28: [18] };
+  // the same score as Gear upgrades (/assets/gear-score.js): stats x weights for the level, weapon DPS and speed, racial bonus
   function score(W, me, st, dps, speed, inv, hand) {
-    var sw = W.W[me.cls] && W.W[me.cls][me.spec]; if (!sw) return 0;
-    var w = sw.b[sw.b.length - 1][1];
-    for (var i = 0; i < sw.b.length; i++) if (me.lv <= sw.b[i][0]) { w = sw.b[i][1]; break; }
-    var s = 0; for (var k in st || {}) s += st[k] * (w[k] || 0);
-    if (dps) {
-      var ranged = !!RANGED_INV[inv], dw = hand === 'off' ? (w.ohDps != null ? w.ohDps : 0.5 * (w.dps || 0)) : ranged ? (w.rangedDps || 0) : (w.dps || 0);
-      var key = hand === 'off' ? 'ohSpeed' : ranged ? 'rangedSpeed' : 'speed', sp = 0;
-      if (w[key] && speed) sp = (speed - (w[key + 'Ref'] || (inv === 17 ? 3.3 : ranged ? 2.8 : 2.4))) * 10 * w[key];
-      if (!(hand === 'off' && ranged)) s += Math.max(0, dps * dw + sp);
-    }
-    return s;
+    return WSGEAR.score(WSGEAR.weights(W.W, me.cls, me.spec, me.lv), { st: st, dps: dps, speed: speed, inv: inv }, hand, me.race);
   }
+  window.wsScoreOf = function (id, cls, spec, level, race) {   // (site check: same as Gear upgrades' score for this item)
+    return fetch(shard(id)).then(function (r) { return r.json(); }).then(function (d) {
+      var x = d[id]; return weights().then(function (W) { return x && x.st ? WSGEAR.score(WSGEAR.weights(W.W, cls, spec, level), { st: x.st, dps: x.w && x.w[0], speed: x.w && x.w[1], inv: x.inv }, 'main', race) : null; });
+    });
+  };
   // what you wear, scored from our own item data (the same as Gear upgrades); the file's own stats only when a random
   // suffix renamed the item or we don't have it
   function wornData() {
@@ -732,9 +728,7 @@
   // the most of those pieces. Data: /item/data/g.json (scripts/db_pages.py).
   var VIEW = 0, GP = null, IBY = null;
   function gearData() { return GP || (GP = fetch('/item/data/g.json').then(function (r) { return r.json(); })); }
-  var DW_LV = { 1: 20, 3: 20, 4: 10 }, SHIELDS = { 1: 1, 2: 1, 7: 1 }, RELIC = { 7: 2, 8: 11, 9: 7 }, HUNT_RG = { 2: 1, 3: 1, 18: 1 };
-  var SETUPS = { WARRIOR: { arms: ['twohand', 'dualwield'], fury: ['dualwield', 'twohand'], protection: ['shield'] }, PALADIN: { holy: ['held', 'twohand'], protection: ['shield'], retribution: ['twohand'] },
-    HUNTER: { '*': ['twohand', 'dualwield'] }, ROGUE: { '*': ['dualwield'] }, SHAMAN: { elemental: ['held', 'twohand'], enhancement: ['twohand', 'shield'], restoration: ['held', 'twohand'] } };
+  var GR = window.WSGEAR || {}, DW_LV = GR.DUAL_WIELD_LEVEL, SHIELDS = GR.SHIELD_USERS, RELIC = GR.RELIC_OWNER, HUNT_RG = (GR.RANGED_SUBCLASSES || {})[3], SETUPS = GR.SPEC_SETUPS;   // shared with Gear upgrades
   var SKL = { 202: 'Engineering', 164: 'Blacksmithing', 165: 'Leatherworking', 197: 'Tailoring', 171: 'Alchemy', 333: 'Enchanting' };
   var SPECN = { beastmastery: 'Beast Mastery', survivalmelee: 'Survival melee', bear: 'Bear tank' };
   var CLC = { WARRIOR: '#c79c6e', PALADIN: '#f58cba', HUNTER: '#abd473', ROGUE: '#fff569', PRIEST: '#ffffff', SHAMAN: '#0070de', MAGE: '#69ccf0', WARLOCK: '#9482c9', DRUID: '#ff7d0a' };
@@ -807,7 +801,7 @@
       return best;
     }
     function pick() {
-      var cid = CLS[B.cl], L = B.lv, side = B.fa === 'A' ? 1 : 2, me = { cls: B.cl, spec: B.sp, lv: L };
+      var cid = CLS[B.cl], L = B.lv, side = B.fa === 'A' ? 1 : 2, me = { cls: B.cl, spec: B.sp, lv: L, race: GAME && GAME.cls === B.cl ? GAME.race : 0 };
       var by = {};   // inventory type -> candidates, best first
       Object.keys(G.i).forEach(function (id) {
         var x = IBY[id], e = G.i[id]; if (!x || !wears(x, e, cid, L)) return;
@@ -830,7 +824,7 @@
         } else rows.push({ name: s[0], g: s[2], c: t[0], alt: t.slice(1, 3) });
       });
       // weapons: every setup the spec uses (two-hander, two weapons, one-hander + shield or off-hand item), keep the best
-      var list = (SETUPS[B.cl] || {})[B.sp] || (SETUPS[B.cl] || {})['*'] || ['twohand', 'held'];
+      var list = (SETUPS[B.cl] || {})[B.sp] || ['twohand', 'held'];
       list = list.filter(function (k) { return k === 'dualwield' ? DW_LV[cid] && L >= DW_LV[cid] : k === 'shield' ? !!SHIELDS[cid] : true; });
       if (!list.some(function (k) { return k !== 'twohand'; })) list.push('onehand');
       var bestSet = null;
@@ -870,7 +864,7 @@
     function draw() {
       save();
       var rows = pick(), box = document.getElementById('hqList'), cid = CLS[B.cl];
-      var me = { cls: B.cl, spec: B.sp, lv: B.lv };
+      var me = { cls: B.cl, spec: B.sp, lv: B.lv, race: GAME && GAME.cls === B.cl ? GAME.race : 0 };
       // what you wear now, scored the same way (only with your game files, for your own class)
       var wornSc = {};
       if (WORN && GAME && GAME.cls === B.cl) Object.keys(WORN).forEach(function (k) { var w = WORN[k]; wornSc[k] = { w: w, sc: score(W, me, w.st, w.dps, w.sp, w.inv, +k === 17 ? 'off' : 'main') }; });
