@@ -70,7 +70,7 @@
       (r[4] ? '<div class="cs-cl"><b title="From the Classic game files">In Classic</b><p>' + marked(r[4]) + '</p></div>' : r[7] === 'n' && s[3] !== 'n' ? '<div class="cs-cl"><b>In Classic</b><p>This rank is new in WoW Forever.</p></div>' : '');
   }
   // the biggest change from Classic in a few words, for the closed row (board review 5 Dec): level, then cost/cast/cooldown,
-  // then the tooltip's own numbers (as a % with what they are), else "tooltip changed"
+  // then the tooltip's own numbers (as a % with what they are), then new / removed effects; blank when only the wording changed
   var NOUN = /\b(damage|health|armor|mana|resistances?|threat|rage|energy|attack power|healing|absorbs?|speed|chance|duration|range)\b/i;
   function hint(s, rank) {
     var k = rank != null ? rank : -1;
@@ -99,7 +99,15 @@
       var sg = function (v) { return (v > 0 ? '+' : '−') + Math.abs(v); };
       return (nn ? nn[1].toLowerCase() : 'numbers') + ' ' + (lo === hi ? sg(lo) + '%' : lo < 0 && hi > 0 ? sg(lo) + '% to ' + sg(hi) + '%' : (hi < 0 ? sg(hi) + ' to ' + sg(lo) : sg(lo) + ' to ' + sg(hi)) + '%');
     }
-    return r[3] && r[4] ? 'tooltip changed' : '';
+    if (!r[3] || !r[4]) return '';
+    // words Forever's tooltip has that Classic's doesn't (and the other way): 3+ real words = a new or a dropped effect
+    var STOP = /^(a|an|the|of|by|to|for|and|or|in|on|at|is|are|be|you|your|it|its|with|that|this|which|while|from|up|per|sec|min|second|seconds)$/;
+    var words = function (t) { var o = {}; String(t).replace(/[\u0001\u0002]/g, '').toLowerCase().replace(/[^a-z' ]+/g, ' ').split(' ').forEach(function (w) { if (w.length > 2 && !STOP.test(w)) o[w] = 1; }); return o; };
+    var wf = words(r[3]), wc = words(r[4]), add = Object.keys(wf).filter(function (w) { return !wc[w]; }), gone = Object.keys(wc).filter(function (w) { return !wf[w]; });
+    if (add.length >= 3 && add.length > gone.length) return 'new effect';
+    if (gone.length >= 3 && gone.length > add.length) return 'effect removed';
+    if (add.length >= 3) return 'effect changed';
+    return '';   // only the wording changed: nothing worth a word in the row
   }
   function row(i, rank) {
     var s = D.s[i], o = !!S.open[i], r = rank != null ? s[4][rank] : null;
@@ -109,8 +117,8 @@
     return '<div class="cs-sp' + (o ? ' open' : '') + '" data-i="' + i + '"' + (rank != null ? ' data-r="' + rank + '"' : '') + ' id="' + slug(s[0]) + (rank != null ? '-' + (rank + 1) : '') + '">' +
       '<button type="button" class="cs-h" aria-expanded="' + o + '">' + ic(s[2]) +
       '<span class="cs-nm"><b>' + esc(s[0]) + '</b><small>' + sub + '</small></span>' +
-      (function (h) { return '<span class="cs-hint' + (h === 'tooltip changed' ? ' soft' : '') + '">' + esc(h) + '</span>'; })(/class="cs-tag c"/.test(tag) ? hint(s, rank) : '') + (tag || '<span></span>') +
-      '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges' + (rank != null ? ' for this rank' : ' for the first rank') + '"' : '') + '>' + (cost != null ? coin(cost) : '') + '</span><i class="cs-car" aria-hidden="true"></i></button>' +
+      (function (h) { return '<span class="cs-hint' + (/effect/.test(h) ? ' soft' : '') + '">' + esc(h) + '</span>'; })(/class="cs-tag c"/.test(tag) ? hint(s, rank) : '') + (tag || '<span></span>') +
+      '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges' + (rank != null ? ' for this rank' : ' for the first rank') + '"' : '') + '>' + (cost != null ? coin(cost) : (r || s[4][0])[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : '') + '</span><i class="cs-car" aria-hidden="true"></i></button>' +
       (o ? '<div class="cs-b">' + body(i) + '</div>' : '') + '</div>';
   }
   function draw() {
