@@ -52,16 +52,54 @@ export function makeCensus(meta, lv) {
   return { snapshot: lv.snapshotDate, fetched: new Date().toISOString(), horde, trend, trendDays: days, classes };
 }
 
+// Who plays (/census/, 5 Dec, wowf.io idea #18): the whole census, both factions, every race and class, per level.
+// KV key `census:full`: {snapshot, launch, classes:[[name, colour]], races:[[name, faction, fullName]], combos:[[race, class, isNew]],
+//   lv:{all, pve, pvp}: per combo, characters per level (index = level - 1; the census counts level 10 and up),
+//   share:{days, all, pve, pvp}: per class, its share in % per day}
+// Race full names come from the game files (ChrRaces): the two Skyborne races are told apart by faction.
+const SKYBORNE = { Horde: 'High Order Skyborne', Alliance: 'Windshaper Skyborne' };
+export function makeFull(meta, lv) {
+  const ds = ['all', 'pve', 'pvp'];
+  if (!DAY.test(lv.snapshotDate) || !Array.isArray(meta.combos) || !ds.every(k => lv.datasets[k] && Array.isArray(lv.datasets[k].counts))) throw new Error('census full: unexpected shape');
+  const classes = meta.classes.map(c => [String(c.name), /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#c8b89a']);
+  const races = meta.races.map(r => [String(r.name), r.faction === 'Alliance' ? 'Alliance' : 'Horde', r.name === 'Skyborne' ? SKYBORNE[r.faction] || r.name : r.name]);
+  const combos = meta.combos.map(c => [c.race, c.class, !!c.isNew]);
+  if (!combos.every(c => races[c[0]] && classes[c[1]])) throw new Error('census full: bad combos');
+  const lvl = {}, share = { days: [] };
+  for (const k of ds) {
+    lvl[k] = combos.map((_, i) => { const r = lv.datasets[k].counts[i] || []; return Array.from({ length: 60 }, (_, l) => Math.max(0, Math.round(+r[l] || 0))); });
+    const t = meta.datasets && meta.datasets[k] && meta.datasets[k].trend;
+    if (t && Array.isArray(t.days) && Array.isArray(t.classShare)) { share.days = t.days; share[k] = t.classShare.map(a => a.map(x => Math.round(+x * 1000) / 1000)); }
+  }
+  if (lvl.all.reduce((a, r) => a + r.reduce((x, y) => x + y, 0), 0) < 1000) throw new Error('census full: too few characters');
+  return { snapshot: lv.snapshotDate, launch: meta.launch && meta.launch.at || '', classes, races, combos, lv: lvl, share };
+}
+
 // Fetch from classicplus.io and store when it has a newer day. Returns the census now in KV.
 export async function refreshCensus(env) {
   await env.WOW.put('census:try', String(Date.now()), { expirationTtl: 7200 });
   const old = await env.WOW.get('census', 'json');
   const lv = await get('census/levels');
+  const full = await env.WOW.get('census:full', 'json');
+  if (old && old.classes && old.snapshot >= lv.snapshotDate && full && full.snapshot >= lv.snapshotDate) return old;
+  const meta = await get('census');
+  try { await env.WOW.put('census:full', JSON.stringify(makeFull(meta, lv))); } catch (e) { console.error(e); }   // never in the way of the pages' census
   if (old && old.classes && old.snapshot >= lv.snapshotDate) return old;
-  const c = makeCensus(await get('census'), lv);
+  const c = makeCensus(meta, lv);
   await env.WOW.put('census', JSON.stringify(c));
   console.log('census', c.snapshot, c.horde.reduce((a, b) => a + b, 0));
   return c;
+}
+
+// The whole census for /census/ (null when none is stored yet; the page then uses its built-in copy)
+export async function fullCensus(env, ctx) {
+  await storedCensus(env, ctx).catch(() => null);   // starts a refresh when the day is old
+  const t = await env.WOW.get('census:full', { type: 'text', cacheTtl: 300 });
+  if (!t) {   // first day after this was added: fetch it now rather than at the next cron
+    const tried = +(await env.WOW.get('census:try')) || 0;
+    if (Date.now() - tried > 600e3) ctx.waitUntil(refreshCensus(env).catch(e => console.error(e)));
+  }
+  return t;
 }
 
 export async function storedCensus(env, ctx) {
