@@ -139,6 +139,9 @@ const HOOK = `
     },
     // ready hand-ins at the stop you're at (Jun 28 Nov): these quests ready, then what the stop you're at shows
     rh: function (ready) { logQ.forEach(function (v, q) { v.ready = ready.indexOf(q) >= 0; }); render(); return window.__lrT.rhNow(); },
+    // ready hand-ins shown at a stop ahead, near their NPC, before the route's own hand-in (the guide's OnWay): [quest, stop]
+    ow: function () { render(); var o = [], c0 = cur; Object.keys(typeof OWM === 'object' && OWM || {}).forEach(function (g) { OWM[g].forEach(function (y) {
+      cur = stops[g].ch.idx; drawChapter(); o.push([y.q, stops[g].title, stops[g].num, !!document.querySelector('#st' + g + ' [data-rh="' + y.q + '"]')]); }); }); cur = c0; drawChapter(); return o; },
     talk: function (q) { render(); return typeof talkTo === 'function' ? talkTo(q) : ''; },
     rhNow: function () {
       if (!hereStop) return null;
@@ -325,6 +328,8 @@ let PORT;
         // quest left only to talk to someone says so (Blood and Thunder; the guide's TalkTo, 0.3.80)
         if (c.near) { await p.evaluate(c => window.__lrT.setCase(c), c); const rh = await p.evaluate(() => window.__lrT.rhNow());
           c.near.forEach(q => { if (!rh || !(rh.tin.includes(q) || rh.rh.includes(q))) bad.push([id, c.level, 'case ' + f, 'ready hand-in near the stop you are at not shown', q, rh && rh.here]); }); }
+        if (c.ahead) { await p.evaluate(c => window.__lrT.setCase(c), c); const ow = await p.evaluate(() => window.__lrT.ow());
+          c.ahead.forEach(([q, at]) => { const x = ow.find(y => y[0] === q); if (!x || x[1] !== at || !x[3]) bad.push([id, c.level, 'case ' + f, 'ready hand-in not shown at the stop ahead near its NPC', q, at + (x ? ' (shown at ' + x[1] + (x[3] ? '' : ', not drawn') + ')' : '')]); }); }
         if (c.talk) { await p.evaluate(c => window.__lrT.setCase(c), c); const tw = await p.evaluate(q => window.__lrT.talk(q), c.talk.q);
           const shown = await p.evaluate(() => Array.from(document.querySelectorAll('.tag')).some(t => /talk first/.test(t.textContent)));
           if (tw !== c.talk.who || !shown) bad.push([id, c.level, 'case ' + f, 'talk-only quest not shown as talk first', c.talk.q, tw]); }

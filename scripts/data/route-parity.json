@@ -331,10 +331,10 @@
    "why": "drawing the page"
   },
   "page:dunAfter": {
+   "addon": "Core.lua ns.DunFirst (0.3.78): a hand-in whose quest has an undone line in a dungeon stop says after <dungeon> and doesn't hold its stop. The page never shows one first (checks: hand-in before its objectives), so its tag is the fallback",
    "fp": "e0c45565b577",
    "status": "live",
-   "why": "inside-dungeon quests (Jun 5 Dec, Kill on Sight)",
-   "addon": "Core.lua ns.DunFirst (0.3.78): a hand-in whose quest has an undone line in a dungeon stop says after <dungeon> and doesn't hold its stop. The page never shows one first (checks: hand-in before its objectives), so its tag is the fallback"
+   "why": "inside-dungeon quests (Jun 5 Dec, Kill on Sight)"
   },
   "page:dunJoin": {
    "fp": "d994d22ca537",
@@ -726,6 +726,12 @@
    "status": "paste",
    "why": "hand-ins moved onto the way"
   },
+  "page:onWay": {
+   "addon": "Live.lua OnWay (0.3.78): a ready quest whose route hand-in comes later shows at the first stop ahead (from where you are) within 80 yd of its hand-in, never a dungeon stop; a copy sharing the line's tick",
+   "fp": "7cdbf15e647c",
+   "status": "live",
+   "why": "ready hand-ins on the way (Jun 5 Dec at Kargath). Test: route case onway-ready-ahead.json"
+  },
   "page:openWorld": {
    "status": "page",
    "why": "the page map"
@@ -850,7 +856,7 @@
   },
   "page:readyHere": {
    "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in",
-   "fp": "93893d207774",
+   "fp": "5fe2051dc41f",
    "status": "live",
    "test": "off_route_test, pull_far_test, ready_here_test"
   },
@@ -870,6 +876,12 @@
   "page:rfTick": {
    "status": "page",
    "why": "ticks on the page; the addon reads pickups from the game"
+  },
+  "page:rhFollow": {
+   "addon": "Core.lua ns.FollowUps (the route's accepts an early hand-in opens at the same spot)",
+   "fp": "00fc85466c85",
+   "status": "live",
+   "why": "split out of readyHere (5 Dec) so the on-the-way lines get the same follow-up pickups"
   },
   "page:rhLines": {
    "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"; follow-up pickups at the same NPC: ported 0.3.40 (ns.FollowUps)",
@@ -1031,10 +1043,10 @@
    "why": "drawing the page"
   },
   "page:talkTo": {
+   "addon": "Core.lua ns.TalkTo (0.3.80): a log quest whose undone objectives all say Speak/Talk to one person: the hand-in row says talk first, Talk to X, then pick the chat option",
    "fp": "d7b69b7886cb",
    "status": "live",
-   "why": "talk-only quests (Blood and Thunder, 5 Dec). Test: route case kargath-ready-talk.json",
-   "addon": "Core.lua ns.TalkTo (0.3.80): a log quest whose undone objectives all say Speak/Talk to one person: the hand-in row says talk first, Talk to X, then pick the chat option"
+   "why": "talk-only quests (Blood and Thunder, 5 Dec). Test: route case kargath-ready-talk.json"
   },
   "page:thenHtml": {
    "status": "page",

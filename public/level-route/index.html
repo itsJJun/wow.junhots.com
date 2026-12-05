@@ -3563,7 +3563,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (Object.keys(keep2).length) coverAll();
       if (QA && logQ.size && addLogSteps()) pass();
     }
-    holdSave();
+    holdSave(); onWay();
     if (sel) sel = stops[sel.gi] || null;   // stops were rebuilt: same place, new object
     if (!jumped && hereStop) { cur = hereStop.ch.idx; sel = hereStop; curZone = null; bandSel = null; jumped = true; }
     if (cur >= chaps.length) cur = 0;
@@ -4018,7 +4018,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   document.addEventListener('click', function (e) { var w = e.target.closest && e.target.closest('[data-way]'); if (!w) return; e.preventDefault(); e.stopPropagation(); copyWay(w); }, true);
   document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' && e.key !== ' ') return; var w = e.target.closest && e.target.closest('[data-way]'); if (w) { e.preventDefault(); copyWay(w); } });
   function readyHere(st, any) {
-    if (!QA || !logQ.size || st !== hereStop && !any) return [];
+    if (!QA || !logQ.size) return [];
+    if (st !== hereStop && !any) return rhFollow((OWM && OWM[st.gi] || []).map(function (o) { return { q: o.q, x: o.x, at: null, nb: true, ow: true }; }));
     var spots = function (x) { return x.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }); };
     var prev = null, at = null; try { at = JSON.parse(ls.get('lr.at.' + R.id) || 'null'); } catch (e) {}
     if (at && at.w) prev = { title: at.t, rows: at.w.map(function (w) { return { s: { w: w } }; }) };
@@ -4068,9 +4069,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var secs = 10 + c * 1.4 / spd, xp = (x[17] || 0) * xpf(L2 - (x[1] > 0 ? x[1] : L2)); if (xp / secs < pc2) return;
         got2[q] = 1; out.push({ q: q, x: x, at: null, nb: false, far: Math.round(d) }); });
     } catch (e) {}
-    // with each early hand-in, the route's pickups the same NPC gives right after it (Jun 3 Dec: Delivery to
-    // Jes'rimon handed in early, then the route sent you back to Orgrimmar for Jes'rimon's Payment to Jediga)
-    var Lf = Math.floor(snap && snap.level || st.lv || 1);
+    return rhFollow(out, st);
+  }
+  // with each early hand-in, the route's pickups the same NPC gives right after it (Jun 3 Dec: Delivery to
+  // Jes'rimon handed in early, then the route sent you back to Orgrimmar for Jes'rimon's Payment to Jediga)
+  function rhFollow(out, st) {
+    var Lf = Math.floor(snap && snap.level || st && st.lv || 1);
     out.forEach(function (o) { var w = o.x[18][2]; o.fu = [];
       for (var i = 0; i < R.n0; i++) { var s = R.steps[i]; if (s.t !== 'accept' || !s.q || !s.w || hidden(s) || doneQ.has(s.q) || logQ.has(s.q) || ticks[i + ':accept']) continue;
         var p = (M.quests[s.q] || [])[9], y = QA.q[s.q]; if (!p || !p[0].concat(p[1]).some(function (x) { return x === o.q; }) || y && ((y[2] || 0) > Lf || y[3] && y[3] !== R.fac[0])) continue;
@@ -4103,6 +4107,31 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   // (its follow-up pickups: ticked as done ahead of the route, 3, so they never move where you are)
   function rfTick(cb) { (cb.dataset.rf || '').split(',').filter(Boolean).forEach(function (i) { if (cb.checked) ticks[i + ':accept'] = 3; else if (ticks[i + ':accept'] === 3) delete ticks[i + ':accept']; }); }
+  // a ready quest whose hand-in the route comes to later, at the same camp as a stop you reach before it: it shows at
+  // that stop too, "Also turn in here" (the guide's OnWay, Jun 5 Dec at Kargath: Lost Thunderbrew Recipe, The Last
+  // Element and Disharmony of Fire ready, the trip back through Kargath's flight master first, their hand-ins only at
+  // the route's later Kargath visit). The first stop ahead (trip back order, then the route) within 80 yd of its
+  // hand-in, never inside a dungeon; the stop you are at says it already (readyHere, 150 yd). Worked out once a redraw.
+  var OWM = null;
+  function onWay() {
+    OWM = {}; if (!QA || !logQ.size || !hereStop) return;
+    var l = [], seen = {}, add = function (x) { if (x && !seen[x.gi] && (x === hereStop || !stopDone(x))) { seen[x.gi] = 1; l.push(x); } };
+    if (pick && skipStop) goSeq().forEach(add);
+    else add(hereStop);
+    for (var g = (pick && skipStop ? skipStop : hereStop).gi; g < stops.length; g++) add(stops[g]);
+    var told = {}; readyHere(hereStop).forEach(function (o) { told[o.q] = 1; });
+    var spots = function (x) { return x.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }); };
+    var qs = []; logQ.forEach(function (v, q) { if (v.ready && !doneQ.has(q) && !TT[q] && !told[q] && QA.q[q] && QA.q[q][18] && QA.q[q][18][2]) qs.push(q); });
+    qs.sort(function (a, b) { return a - b; }).forEach(function (q) {
+      var t = null, tk = -1;
+      for (var k = 0; k < l.length && !t; k++) l[k].rows.forEach(function (r) { if (!t && r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (!t && s.t === 'turnin' && s.q === q && s.w) { t = s; tk = k; } }); });
+      if (!t || tk < 2) return;
+      for (var j = 1; j < tk; j++) { var x = l[j];
+        if (x.loc && x.loc.dun) continue;
+        if (spots(x).some(function (s) { return s.w[0] === t.w[0] && Math.hypot(s.w[1] - t.w[1], s.w[2] - t.w[2]) <= 80; })) { (OWM[x.gi] = OWM[x.gi] || []).push({ q: q, x: QA.q[q] }); return; }
+      }
+    });
+  }
   function rhLines(st, before) {
     return readyHere(st).filter(function (o) { return !!o.at === before; }).map(function (o) {
       return '<label class="rh"><input type="checkbox" data-rh="' + o.q + '"' + (o.fu.length ? ' data-rf="' + o.fu.map(function (f) { return f.i; }).join(',') + '"' : '') + ' aria-label="turned in">' + wi('q_turnin') +
