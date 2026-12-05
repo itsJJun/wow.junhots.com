@@ -526,6 +526,25 @@ function pages() {
       ? ok('gather', '/gathering-map/', `a zone says "${tipTx.slice(0, 40)}…" on hover, a drag doesn't open it, a click opens The Barrens`) : fail('gather', '/gathering-map/', JSON.stringify({ tipTx, afterDrag: afterDrag.world, zone: s.zone, url: pg.url() }));
     await pg.click('.gm-back'); await until(pg, async () => (await st()).world > 0, 3000); s = await st();
     s.world === 3 && !/[?&]z=/.test(pg.url()) ? ok('gather', '/gathering-map/', '"Both continents" goes back, same herbs on') : fail('gather', '/gathering-map/', 'back: ' + JSON.stringify({ world: s.world, url: pg.url() }));
+    // zooming in on both continents (Jun, 5 Dec: "what happened to the real 3d image map", "the zoom in is very bad", "full highest resolution"):
+    // at every wheel step to 16x the game's real ground is there and sharper than the screen (at least one picture pixel per screen pixel),
+    // the painted map is gone from the first steps on, only the pictures in view load, and every one of them exists
+    const zs = []; await pg.mouse.move(1, 1);
+    const fig = await pg.locator('.gm-mv').boundingBox();
+    for (let i = 0; i < 14; i++) {
+      await pg.mouse.move(fig.x + fig.width * .28, fig.y + fig.height * .36); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(220);
+      zs.push(await pg.evaluate(() => {
+        const svg = document.querySelector('.gm-world'), vb = svg.getAttribute('viewBox').split(' ').map(Number), ims = [...svg.querySelectorAll('.gm-gr image')];
+        const sharp = Math.max(0, ...ims.map(im => 512 / Math.max(1e-6, im.getBoundingClientRect().width)));   // every ground picture is 512 px across
+        return { s: +(100 / vb[2]).toFixed(2), n: ims.length, pic: +getComputedStyle(svg.querySelector('.gm-pic')).opacity, sharp: +sharp.toFixed(2), full: ims.filter(im => /\/t\//.test(im.getAttribute('href'))).length };
+      }));
+    }
+    await pg.waitForTimeout(800);
+    const zBad = zs.filter(z => z.s >= 1.6 && (z.n < 1 || z.pic > .05 || z.sharp < 1 || z.n > 90));
+    const zTop = zs[zs.length - 1];
+    !zBad.length && zTop.s >= 15.9 && zTop.full > 0 && !pg.missing.length
+      ? ok('gather', '/gathering-map/', `zooming in to ${zTop.s}x: real ground at every step, ${Math.min(...zs.filter(z => z.s >= 1.6).map(z => z.sharp))}+ picture pixels per screen pixel, at most ${Math.max(...zs.map(z => z.n))} pictures`)
+      : fail('gather', '/gathering-map/', 'zoom in: ' + JSON.stringify({ zBad: zBad.slice(0, 3), top: zTop, missing: pg.missing.slice(0, 3) }));
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();
   }

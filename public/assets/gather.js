@@ -25,7 +25,7 @@
   // units from the classic WorldMapArea (checked 5 Dec: every zone's outline sits inside its projected zone box)
   var CONT = { 1: { m: 1414, W: 36799.81, H: 24533.2, L: 17066.6, T: 12799.9, x0: 282, ox: 0, name: 'Kalimdor' },
     0: { m: 1415, W: 35199.9, H: 23466.6, L: 16000, T: 7466.6, x0: 262, ox: 50, name: 'Eastern Kingdoms' } };
-  var CY0 = 15, CW = 480, CH = 640;   // the crop of each continent picture: x0..x0+480, 15..655 -> 50 x 66.7 map units
+  var CY0 = 15, CW = 480, CH = 640, OV = 6;   // the crop of each continent picture: x0..x0+480, 15..655 -> 50 x 66.7 map units
   function cpx(um, x, y) {   // a zone spot (0-100) -> its continent picture's pixels
     var b = MINI.um[um], c = CONT[D.z[um][1]]; if (!b || !c) return null;
     var Y = b[4] - x / 100 * (b[4] - b[2]), X = b[3] - y / 100 * (b[3] - b[1]);
@@ -126,12 +126,12 @@
     V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = cl(V.cy, H / 2, 100 * AR - H / 2);
     return [V.cx - W / 2, V.cy - H / 2, W, H];
   }
-  var WSIG = '';
+  var WSIG = '', BLOCK = {}, BLOCK16 = {};
   function world(mv) {   // both continents: one path per herb (round dots that keep their size on screen), zone outlines to click
     var vb = view(), svg = mv.firstChild, sig = S.p + '|' + S.on.join(',') + '|' + S.hov + '|' + bySkill() + '|' + Object.keys(SKILL).map(function (k) { return SKILL[k]; });
-    if (svg && WSIG === sig) { svg.setAttribute('viewBox', vb.map(f2).join(' ')); svg.style.setProperty('--dw', dotW()); return; }
+    if (svg && WSIG === sig) { svg.setAttribute('viewBox', vb.map(f2).join(' ')); svg.style.setProperty('--dw', dotW()); ground(svg, vb); return; }
     WSIG = sig;
-    var on = onIdx(), part = { 0: '', 1: '' };
+    var on = onIdx(), part = { 0: '', 1: '' }, pics = { 0: '', 1: '' }, grounds = { 0: '', 1: '' };
     [1, 0].forEach(function (k) {
       var c = CONT[k], g = '';
       // zone outlines (the game's zone shapes on the continent map): hover lights one up, click opens it
@@ -144,21 +144,59 @@
         });
         if (d) g += '<g class="gm-wg' + (S.hov >= 0 && S.hov !== i ? ' dim' : '') + '" data-n="' + i + '"><path class="gm-wr" d="' + d + '"/><path class="gm-wd" stroke="' + colourOf(i) + '" d="' + d + '"/></g>';
       });
-      // the picture fades out at its sides (the cut edges of the sea and its half names), so the two continents sit apart on the dark
+      // the picture: Kalimdor reaches OV past the middle and fades out there over the Eastern Kingdoms' own sea (5 Dec, Jun:
+      // the dark gap and side fades looked bad). The real ground (the game's minimap tiles) fills in as you zoom (ground()).
+      var px = OV * CW / 50, bx = k === 1 ? c.ox : c.ox - OV, bw = 50 + OV, vx = k === 1 ? c.x0 : c.x0 - px;
+      var pic = '<svg x="' + f2(bx) + '" y="0" width="' + f2(bw) + '" height="' + f2(100 * AR) + '" viewBox="' + f2(vx) + ' ' + CY0 + ' ' + f2(CW + px) + ' ' + CH + '" preserveAspectRatio="none">';
       var box = '<svg x="' + c.ox + '" y="0" width="50" height="' + f2(100 * AR) + '" viewBox="' + c.x0 + ' ' + CY0 + ' ' + CW + ' ' + CH + '" preserveAspectRatio="none">';
-      part[k] = '<g mask="url(#gmM' + k + ')">' + box + '<image href="' + MP + c.m + '.webp" x="0" y="0" width="1002" height="668"/></svg></g>' + box + g + '</svg>';
+      pics[k] = '<g' + (k === 1 ? ' mask="url(#gmM1)"' : '') + '>' + pic + '<image href="' + MP + c.m + '.webp" x="0" y="0" width="1002" height="668"/></svg></g>';
+      grounds[k] = pic + '<g class="gm-gr" data-k="' + k + '"></g></svg>';
+      part[k] = box + g + '</svg>';
     });
-    var fade = '<defs><linearGradient id="gmF"><stop offset=".06" stop-color="#000"/><stop offset=".2" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset=".94" stop-color="#000"/></linearGradient>' +
-      [1, 0].map(function (k) { return '<mask id="gmM' + k + '" maskUnits="userSpaceOnUse" x="' + CONT[k].ox + '" y="0" width="50" height="' + f2(100 * AR) + '"><rect x="' + CONT[k].ox + '" y="0" width="50" height="' + f2(100 * AR) + '" fill="url(#gmF)"/></mask>'; }).join('') + '</defs>';
-    mv.innerHTML = '<svg class="gm-world" viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice" style="--dw:' + dotW() + '">' + fade + part[1] + part[0] + '</svg>';
+    var fade = '<defs><linearGradient id="gmF" gradientUnits="userSpaceOnUse" x1="' + (50 - OV) + '" x2="' + (50 + OV) + '" y1="0" y2="0"><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>' +
+      '<mask id="gmM1" maskUnits="userSpaceOnUse" x="0" y="0" width="' + (50 + OV) + '" height="' + f2(100 * AR) + '"><rect x="0" y="0" width="' + (50 + OV) + '" height="' + f2(100 * AR) + '" fill="url(#gmF)"/></mask></defs>';
+    mv.innerHTML = '<svg class="gm-world" viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice" style="--dw:' + dotW() + '">' + fade + '<g class="gm-pic">' + pics[0] + pics[1] + '</g>' + grounds[1] + grounds[0] + part[1] + part[0] + '</svg>';
     if (POP) { mv.firstChild.classList.add('gm-pop'); POP = false; }
+    ground(mv.firstChild, vb);
   }
-  function dotW() { var w = (root.querySelector('.gm-mv') || {}).clientWidth || 800; return f2((w < 600 ? 1.8 : 2.8) + (V.s - 1) * (w < 600 ? .7 : 1.1)) + 'px'; }   // ~3 px across both continents, growing as you zoom in
+  // the real ground on both continents, always sharper than the screen (5 Dec, Jun: "full highest resolution"): it takes over from the
+  // painted map at the first zoom step (1.15x to 1.6x); 16 x 16 tile pictures (32 px a tile) below 2.6x, 4 x 4 (128 px a tile) to 7x,
+  // then the game's own 512 px tiles. Only the pictures in view load; the coarser layer stays under the finer one so nothing blinks.
+  function ground(svg, vb) {
+    var fade = cl((V.s - 1.15) / .45, 0, 1), mid = V.s >= 2.6, full = V.s >= 7;
+    svg.classList.toggle('gm-zin', fade > .3);
+    // the painted map gives way to the ground: the game's minimap has dark water, so the sea goes dark with it (no parchment steps)
+    svg.querySelectorAll('.gm-pic').forEach(function (g) { g.style.opacity = f2(1 - fade); });   // one group: the seam stays one picture
+    svg.querySelectorAll('.gm-gr').forEach(function (gr) {
+      var k = +gr.dataset.k, c = CONT[k], m = k === 1 ? 1 : 0, set = MINI && MINI.t[m];
+      if (!fade || !set) { gr.innerHTML = ''; gr.dataset.on = ''; return; }
+      var sx = CW / 50, sy = CH / (100 * AR), pw = TS / c.W * 1002, ph = TS / c.H * 668;
+      // the view in this picture's pixels, then the tile rows and columns it covers
+      var x0 = c.x0 + (vb[0] - c.ox) * sx, x1 = c.x0 + (vb[0] + vb[2] - c.ox) * sx, y0 = CY0 + vb[1] * sy, y1 = CY0 + (vb[1] + vb[3]) * sy;
+      var col = function (x) { return Math.floor(32 - (c.L - x / 1002 * c.W) / TS); }, row = function (y) { return Math.floor(32 - (c.T - y / 668 * c.H) / TS); };
+      var c0 = Math.max(0, col(x0)), c1 = Math.min(63, col(x1)), r0 = Math.max(0, row(y0)), r1 = Math.min(63, row(y1));
+      var at = function (r, cc) { return 'x="' + f2((c.L - (32 - cc) * TS) / c.W * 1002) + '" y="' + f2((c.T - (32 - r) * TS) / c.H * 668) + '"'; }, h = '', key = [fade > .99, mid, full, c0, c1, r0, r1].join();
+      gr.style.opacity = f2(fade);
+      if (gr.dataset.on === key) return;
+      for (var Q = r0 >> 4; Q <= r1 >> 4; Q++) for (var P = c0 >> 4; P <= c1 >> 4; P++) {
+        if (BLOCK16[m].has(Q + '_' + P)) h += '<image href="' + MP + 't16/' + m + '_' + Q + '_' + P + '.webp" ' + at(Q * 16, P * 16) + ' width="' + f2(pw * 16 + .05) + '" height="' + f2(ph * 16 + .05) + '" preserveAspectRatio="none"/>';
+      }
+      if (mid) for (var R = r0 >> 2; R <= r1 >> 2; R++) for (var C = c0 >> 2; C <= c1 >> 2; C++) {
+        if (!BLOCK[m].has(R + '_' + C)) continue;
+        h += '<image href="' + MP + 't4/' + m + '_' + R + '_' + C + '.webp" ' + at(R * 4, C * 4) + ' width="' + f2(pw * 4 + .05) + '" height="' + f2(ph * 4 + .05) + '" preserveAspectRatio="none"/>';
+      }
+      if (full) for (var r = r0; r <= r1; r++) for (var cc = c0; cc <= c1; cc++) {
+        if (set.has(r + '_' + cc)) h += '<image href="' + MP + 't/' + m + '_' + r + '_' + cc + '.webp" ' + at(r, cc) + ' width="' + f2(pw + .05) + '" height="' + f2(ph + .05) + '" preserveAspectRatio="none"/>';
+      }
+      gr.innerHTML = h; gr.dataset.on = key;
+    });
+  }
+  function dotW() { var w = (root.querySelector('.gm-mv') || {}).clientWidth || 800; return f2(Math.min(w < 600 ? 7 : 9, (w < 600 ? 2.2 : 3.2) + (V.s - 1) * (w < 600 ? .7 : 1))) + 'px'; }   // ~3 px across both continents, growing as you zoom in (to 9 px)
   function draw() {
     var mv = root.querySelector('.gm-mv'); if (!mv) return;
-    if (!S.z) { world(mv); root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= 8 : V.s <= 1; }); return; }
+    if (!S.z) { world(mv); root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MAXZ() : V.s <= 1; }); return; }
     var vb = view(), b = MINI && MINI.um[S.z], h = '<image href="' + MP + S.z + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
-    var fade = cl((V.s - 1.6) / 1.2, 0, 1);   // the real ground fades in from zoom 1.6x to 2.8x
+    var fade = cl((V.s - 1.15) / .45, 0, 1);   // the real ground takes over at the first zoom step (1.15x to 1.6x)
     if (fade > 0 && b && MINI.t[b[0]]) {
       var m = b[0], X0 = b[1], Y0 = b[2], X1 = b[3], Y1 = b[4], tw = TS / (Y1 - Y0) * 100, th = TS / (X1 - X0) * 100 * AR;
       var wy = function (sx) { return Y1 - sx / 100 * (Y1 - Y0); }, wx = function (sy) { return X1 - sy / (100 * AR) * (X1 - X0); };
@@ -195,10 +233,11 @@
     });
     h += '<g class="gm-dots' + (POP ? ' gm-pop' : '') + (fade > .3 ? ' gm-zin' : '') + '">' + g + '</g>'; POP = false;   // on the real ground: dark rim, soft shadow
     mv.innerHTML = '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice">' + h + '</svg>';
-    root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= 8 : V.s <= 1; });
+    root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MAXZ() : V.s <= 1; });
   }
+  function MAXZ() { return S.z ? 8 : 16; }   // both continents: zoom on to the real ground of one zone
   function zoom(f, fx, fy) {   // f: factor; fx, fy: the point under the mouse (0-1 of the map box), kept still
-    var vb = view(), s2 = cl(V.s * f, 1, 8); if (s2 === V.s) return;
+    var vb = view(), s2 = cl(V.s * f, 1, MAXZ()); if (s2 === V.s) return;
     fx = fx == null ? .5 : fx; fy = fy == null ? .5 : fy;
     var ax = vb[0] + fx * vb[2], ay = vb[1] + fy * vb[3];
     V.s = s2; var W = 100 / s2, H = W * AR;
@@ -336,7 +375,7 @@
     fetch(MP + 'zones.json').then(function (r) { return r.json(); }).catch(function () { return null; })]).then(function (r) {
     D = r[0]; MINI = r[1]; ZO = r[2];
     D.all = {}; for (var zz in D.z) for (var ii in D.z[zz][2]) D.all[ii] = (D.all[ii] || 0) + D.z[zz][2][ii];
-    for (var k in MINI.t) MINI.t[k] = new Set(MINI.t[k]);
+    for (var k in MINI.t) { MINI.t[k] = new Set(MINI.t[k]); BLOCK[k] = new Set(); BLOCK16[k] = new Set(); MINI.t[k].forEach(function (t) { var a = t.split('_'); BLOCK[k].add((a[0] >> 2) + '_' + (a[1] >> 2)); BLOCK16[k].add((a[0] >> 4) + '_' + (a[1] >> 4)); }); }
     D.total = 0; for (var z in D.z) for (var i in D.z[z][2]) D.total += D.z[z][2][i];
     render(); game(); prices();
     addEventListener('ws-files', game); addEventListener('ws-house', function () { PRICE = {}; prices(); });
