@@ -31,6 +31,8 @@
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
+//   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
+//            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
@@ -577,7 +579,7 @@ function pages() {
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
@@ -767,11 +769,69 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- rares: Rares (5 Dec, wowf.io idea #14): every rare on the zone map, every spot it can be at, its own loot ----
+  console.log('rares: rare monsters on the zone map');
+  {
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'rares', 'data', 'rares.json'), 'utf8')), bad = [];
+    for (const r of R.r) {
+      if (!R.z[r[6]]) bad.push(r[1] + ': zone ' + r[6]);
+      if (!r[7].length || r[7].some(v => !(v >= 0 && v <= 100))) bad.push(r[1] + ': spots');
+      if (!(r[2] >= 1 && r[2] <= 63 && r[3] >= r[2])) bad.push(r[1] + ': level ' + r[2]);
+      for (const i of r[8]) if (!R.i[i]) bad.push(r[1] + ': loot ' + i);
+    }
+    for (const [k, z] of Object.entries(R.z)) if (z[4] && !fs.existsSync(path.join(ROOT, 'level-route', 'data', 'maps', k + '.webp'))) bad.push(z[0] + ': no map picture');
+    R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ zone: (document.querySelector('.rr-zl b') || {}).textContent, rows: document.querySelectorAll('.rr-r').length,
+      nums: [...document.querySelectorAll('.rr-r .rr-no')].map(x => x.textContent).join(','), pins: [...document.querySelectorAll('.rr-pin text')].map(x => x.textContent).sort((a, b) => a - b).join(','),
+      on: (document.querySelector('.rr-r.on .rr-tx b') || {}).textContent || '', rings: document.querySelectorAll('.rr-sp circle').length, loot: document.querySelectorAll('.rr-r.on .rr-loot a').length,
+      where: (document.querySelector('.rr-r.on .rr-where') || {}).textContent || '', news: document.querySelectorAll('.rr-r .rr-new').length, nomap: !!document.querySelector('.rr-map.grid .rr-nomap'),
+      ter: document.querySelectorAll('.rr-ter image').length, wide: document.documentElement.scrollWidth > innerWidth + 1, names: [...document.querySelectorAll('.rr-r .rr-tx b')].map(x => x.textContent) }));
+    await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    let s = await st();
+    s.zone === 'Durotar' && s.rows >= 8 && s.nums === s.pins && s.names.includes("Shal'ma") ? ok('rares', '/rares/?z=1411', `Durotar: ${s.rows} rares, pins numbered like the list`) : fail('rares', '/rares/?z=1411', JSON.stringify(s).slice(0, 300));
+    // pick one: every spot it can be at, its own loot, kept in the address and after a reload
+    await pg.click('.rr-r:has(.rr-tx b:text-is("Shal\'ma")) .rr-rb'); await until(pg, async () => (await st()).on === "Shal'ma");
+    s = await st();
+    const sp = R.r.find(r => r[1] === "Shal'ma")[7].length / 2;
+    s.rings === sp && s.loot >= 1 && new RegExp('any of ' + sp + ' spots').test(s.where) && /[?&]r=276198/.test(pg.url()) ? ok('rares', '/rares/?z=1411', `Shal'ma: ${s.rings} spots on the map, ${s.loot} loot`) : fail('rares', '/rares/?z=1411', `picked: ${JSON.stringify(s).slice(0, 300)}`);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).on !== '', 10000); s = await st();
+    s.on === "Shal'ma" && s.rings === sp ? ok('rares', '/rares/', 'a picked rare stays after a reload') : fail('rares', '/rares/', `after a reload: "${s.on}", ${s.rings} spots`);
+    // a pin on the map picks its rare too
+    await pg.click('.rr-pin:not(.on)', { force: true }); await pg.waitForTimeout(250); s = await st();
+    s.on && s.on !== "Shal'ma" && s.rings > 0 ? ok('rares', '/rares/', `a pin picks its rare (${s.on})`) : fail('rares', '/rares/', 'clicking a pin did not pick its rare');
+    // zoom in: the real ground comes in, every picture exists
+    const m = await pg.$('.rr-map'), bx = await m.boundingBox();
+    for (let i = 0; i < 6; i++) { await pg.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.mouse.wheel(0, -200); await pg.waitForTimeout(100); }
+    await until(pg, async () => (await st()).ter > 0); await pg.waitForTimeout(600); s = await st();
+    s.ter > 0 && !pg.missing.length ? ok('rares', '/rares/', `zoomed in: ${s.ter} ground pictures`) : fail('rares', '/rares/', `zoomed in: ${s.ter} ground pictures, missing ${pg.missing.slice(0, 3)}`);
+    // New in Forever: only the new ones
+    await pg.click('.rr-seg [data-f="new"]'); await pg.waitForTimeout(200); s = await st();
+    s.rows >= 2 && s.news === s.rows && /[?&]f=new/.test(pg.url()) ? ok('rares', '/rares/?f=new', `Durotar new in Forever: ${s.names.join(', ')}`) : fail('rares', '/rares/?f=new', JSON.stringify(s).slice(0, 300));
+    await pg.click('.rr-seg [data-f=""]');
+    // search by loot finds the rare in another zone; picking it opens that zone
+    await pg.fill('.rr-q', "ghostfang's steps"); await pg.waitForTimeout(200); s = await st();
+    const one = s.names.length === 1 && s.names[0] === 'Ghostfang';
+    await pg.click('.rr-r .rr-rb'); await pg.waitForTimeout(250); s = await st();
+    one && s.zone === 'Dun Morogh' && s.on === 'Ghostfang' && s.rings > 0 ? ok('rares', '/rares/', 'loot search finds Ghostfang and opens Dun Morogh') : fail('rares', '/rares/', `loot search: ${one ? 'found' : 'not found'}, then ${s.zone} / "${s.on}"`);
+    // a new zone with no map yet: says so, and still shows the spots on a grid by map position
+    await pg.goto(BASE + 'rares/?z=a16593', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    await pg.click('.rr-r .rr-rb'); await pg.waitForTimeout(200); s = await st();
+    s.zone === 'Zephras Isle' && s.nomap && s.rings > 0 && /any of \d+ spots/.test(s.where) ? ok('rares', '/rares/?z=a16593', `Zephras Isle (no map yet): ${s.rows} rares, ${s.rings} spots on a grid`) : fail('rares', '/rares/?z=a16593', JSON.stringify(s).slice(0, 300));
+    pg.errs.length ? fail('rares', '/rares/', pg.errs.join(' | ')) : ok('rares', '/rares/', 'no script errors');
+    await pg.context().close();
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.rr-r')).length > 0, 10000);
+    const w = await ph.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1, map: (document.querySelector('.rr-map') || {}).clientWidth || 0 }));
+    !w.wide && w.map > 300 ? ok('rares', '/rares/ (phone)', 'fits a 390px phone, map first') : fail('rares', '/rares/ (phone)', JSON.stringify(w));
+    await ph.context().close();
+  }
+
   // ---- crest: every tool page has its icon in the gold ring by the title and faded art behind, never over the page (5 Dec, idea #2) ----
   console.log('crest: tool page titles');
   {
     const pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' });
-    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|item|recipe)\//.test(u)));
+    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|item|recipe|rares)\//.test(u)));
     const bad = [];
     for (const u of tools) {
       await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });
