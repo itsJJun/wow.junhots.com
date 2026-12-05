@@ -6,13 +6,14 @@
   "compatibility_date": "2026-11-01",
   // Static site: everything in public/ is served as is. The Worker code runs for /api/* and the census pages,
   // which get the newest level census put in (src/census.js), /assets/char/* (3D character files: other websites get 403),
-  // and /quest/<id>/<slug> (src/quest.js: the one quest page with that quest's title and link preview put in).
+  // and /quest/<id>/<slug> (src/quest.js: the one quest page with that quest's title and link preview put in),
+  // /item/<id>/<slug> and /recipe/<id>/<slug> (src/dbpage.js, the same for items and recipes).
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/mat-timing/*", "/sell-spare-mats/*", "/profession-leveling/*", "/tailoring-finder/*", "/enchants/*", "/assets/char/*", "/quest/*"]
+    "run_worker_first": ["/api/*", "/mat-timing/*", "/sell-spare-mats/*", "/profession-leveling/*", "/tailoring-finder/*", "/enchants/*", "/assets/char/*", "/quest/*", "/item/*", "/recipe/*"]
   },
   // wow.junhots.com only. Never add junhots.com or www.junhots.com here.
   "routes": [{ "pattern": "wow.junhots.com", "custom_domain": true }],

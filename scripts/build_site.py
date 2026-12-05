@@ -176,6 +176,11 @@ def header(active_cat=None, active_tool=None, active_top=None):
         if 'route' in c['tools']:   # quest pages (3 Dec): with the leveling tools
             items.append('<a href="/quest/"%s title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span>%s</a>' % (
                 cur_attr(cur == 'quest'), ind(cur == 'quest', 'ws-ind')))
+            items.append('<a href="/item/"%s title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span>%s</a>' % (
+                cur_attr(cur == 'item'), ind(cur == 'item', 'ws-ind')))   # item pages (5 Dec)
+        if 'leveling' in c['tools']:   # recipe pages (5 Dec): with the profession tools
+            items.append('<a href="/recipe/"%s title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span>%s</a>' % (
+                cur_attr(cur == 'recipe'), ind(cur == 'recipe', 'ws-ind')))
         if 'leveling' in c['tools']:   # gathering map (5 Dec): with the profession tools
             items.append('<a href="/gathering-map/"%s title="Gathering map"><img src="%s" alt="" width="20" height="20"><span>Gathering map</span>%s</a>' % (
                 cur_attr(cur == 'gather'), icon_url('trade_herbalism'), ind(cur == 'gather', 'ws-ind')))
@@ -460,8 +465,10 @@ def build_home(updates):
             'timing': 'Prices every 3 hours', 'sell': 'Uses your bags', 'flips': 'Booty Bay and vendors', 'farm': 'At your level',
             'warlock': 'Demonology, 1 to 60', 'demons': 'Which books, and when'}
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
-    EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False)],
-             'leveling': [('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)]}
+    EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
+                       ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True)],
+             'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
+                          ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)]}
     NEW_UNTIL = '2026-12-19'   # the NEW tag goes away by itself two weeks after launch
     is_new = lambda f: f and datetime.date.today().isoformat() < NEW_UNTIL
     card = lambda href, ic, label, hint, fact, short, ax, lazy, new: (
@@ -730,6 +737,19 @@ def build_quest():
                  body, active_top='quest', og='/assets/og/quests.jpg'))
 
 
+def build_db():
+    """Item and recipe pages (5 Dec, wowf.io ideas 4 and 5): /item/ and /recipe/ (lists) and, through the Worker
+    (src/dbpage.js), /item/<id>/<slug> and /recipe/<id>/<slug>. Drawn by /assets/db.js from /item/data/ and /recipe/data/
+    (scripts/db_pages.py, run by hand when the game data changes: it reads project files the CI doesn't have)."""
+    for kind, title, desc, og in (
+            ('item', 'Items · WoW Forever', 'Every item on WoW Forever: where it drops, who sells it, what it is for, and its auction price today.', '/assets/og/items.jpg'),
+            ('recipe', 'Recipes · WoW Forever', 'Every recipe on WoW Forever: cost to craft and profit at today\'s auction prices, and how to learn it.', '/assets/og/recipes.jpg')):
+        body = ('<div id="dbp" class="hq-root"><div class="hq"><p class="hq-q">Loading…</p></div></div>\n'
+                '<link rel="stylesheet" href="/assets/quest.css">\n<link rel="stylesheet" href="/assets/db.css">\n'
+                '<script src="/assets/trend.js" defer></script>\n<script src="/assets/db.js" defer></script>')
+        os.makedirs(os.path.join(PUB, kind), exist_ok=True)
+        open(os.path.join(PUB, kind, 'index.html'), 'w').write(own_page('/%s/' % kind, title, desc, body, active_top=kind,
+                                                                        og=og if os.path.exists(os.path.join(PUB, og[1:])) else None))
 def build_gather():
     """Gathering map (5 Dec, wowf.io idea #1): every herb and ore spot per zone, coloured by your skill, the game's
     minimap pictures (real ground) when zoomed in. Drawn by /assets/gather.js from /gathering-map/data/ (scripts/gather_map.py)."""
@@ -751,6 +771,13 @@ def build_404():
 
 def build_seo(updates):
     paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/']
+    paths += ['/item/', '/recipe/']
+    for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
+        try:
+            ix = json.load(open(os.path.join(PUB, kind, 'data/index.json')))[key]
+            paths += ['/%s/%s/%s' % (kind, k, v[slug]) for k, v in sorted(ix.items(), key=lambda kv: int(kv[0]))]
+        except Exception:
+            pass
     try:   # every quest page (src/quest.js serves them)
         qi = json.load(open(os.path.join(PUB, 'quest/data/index.json')))['q']
         paths += ['/quest/%s/%s' % (k, v[4]) for k, v in sorted(qi.items(), key=lambda kv: int(kv[0]))]
@@ -786,6 +813,7 @@ def main():
     build_admin()
     build_404()
     build_quest()
+    build_db()
     build_gather()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
