@@ -1188,10 +1188,11 @@ function pages() {
     const r = await pg.evaluate(async () => {
       await document.fonts.ready;
       const m = (f, t) => { const s = document.createElement('span'); s.style.cssText = 'position:absolute;visibility:hidden;font-size:40px;white-space:nowrap;font-family:' + f; s.textContent = t; document.body.appendChild(s); const w = s.getBoundingClientRect().width; s.remove(); return w; };
-      await document.fonts.load('40px Marcellus', 'O'); await document.fonts.load('40px Inter', '0');
-      return { d: m('var(--head)', '0123456789'), i: m('Inter', '0123456789'), o: m('var(--head)', 'OOOO'), oi: m('Inter', 'OOOO') };
+      await document.fonts.load('40px Marcellus', 'O'); await document.fonts.load('40px "Head Digits"', '0'); await document.fonts.load('300 40px Inter', '0');
+      // Inter's digits at weight 300 and 95% size (board: match Marcellus's thin strokes)
+      return { d: m('var(--head)', '0123456789'), i: m('Inter;font-weight:300', '0123456789') * 0.95, o: m('var(--head)', 'OOOO'), oi: m('Inter', 'OOOO') };
     });
-    Math.abs(r.d - r.i) < 0.5 && Math.abs(r.o - r.oi) > 1 ? ok('headdigits', '/' + u, 'heading digits are Inter\'s, letters stay Marcellus')
+    Math.abs(r.d - r.i) < 0.5 && Math.abs(r.o - r.oi) > 1 ? ok('headdigits', '/' + u, 'heading digits are Inter 300 at 95%, letters stay Marcellus')
       : fail('headdigits', '/' + u, 'heading font: ' + JSON.stringify(r));
     await pg.context().close();
   }
