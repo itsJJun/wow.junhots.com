@@ -570,6 +570,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(os.path.join(OUT, 'q*.json')): os.remove(f)
     import quest_chain; quest_chain.add_chains(recs)   # numbered chain on each page (Jun 4 Dec)
+    import quest_tips; quest_tips.add_tips(recs)       # "Good to know" tips (5 Dec)
     shards = collections.defaultdict(dict)
     for q, r in recs.items(): shards[q % 100][q] = r
     for s, d in shards.items():

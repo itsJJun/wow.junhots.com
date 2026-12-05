@@ -1,0 +1,3 @@
+{
+  "_about": "Hand-written quest tips that someone checked in game (quest_tips.py adds them under 'Good to know'). Format: {\"<quest id>\": [{\"t\": \"tip text\", \"s\": \"who checked, date\"}]}. Only add a tip that was seen in game or confirmed in the game files: never a guess."
+}
