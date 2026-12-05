@@ -893,6 +893,15 @@ function pages() {
       const c2 = await t2('.hd-cost');
       /Arcanite Bar\s*×6/.test(c2) && !/Arcanite Bar\s*×6\s*make it/.test(c2) && !/Essence of Earth\s*×6\s*make it/.test(c2) ? ok('items', '/recipe/16742', 'cost to craft never makes Arcanite Bar or Essence of Earth by transmute (cooldown)')
         : fail('items', '/recipe/16742', 'cost card: ' + c2.slice(0, 300));
+      // cooldown crafts are in the data with their cooldown (Mooncloth was missing: board review 5 Dec), and the page says it
+      const RXI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
+      const cdMiss = [[18560, 345600, 'Mooncloth'], [17187, 172800, 'Transmute: Arcanite'], [11479, 86400, 'Transmute: Iron to Gold']].filter(([id, t, n]) => !RXI[id] || RXI[id][0] !== n || RXI[id][11] !== t);
+      await p2.goto(BASE + 'recipe/18560', { waitUntil: 'load' }); await until(p2, async () => /once every/.test(await t2('.hd-cd')), 10000);
+      const cdt = await t2('.hd-cd');
+      // and no vendor price from a seller who only stocks a few (Vi'el sells 2 Felcloth at a time)
+      const moon = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'r60.json'), 'utf8'))['18560'] || { r: [] };
+      const felV = (moon.r.find(a => a[0] === 14256) || [])[5];
+      !cdMiss.length && felV === 0 && moon.l > 1 && /You can make it once every 4 days/.test(cdt) ? ok('items', '/recipe/18560', 'cooldown crafts in the data; Mooncloth: skill ' + moon.l + ', Felcloth not a vendor price, "' + cdt + '"') : fail('items', '/recipe/18560', 'missing or wrong: ' + JSON.stringify(cdMiss) + ' Felcloth vendor ' + felV + ' skill ' + moon.l + ' page: ' + cdt);
       await p2.context().close();
     }
     // the Recipes list: one profession, known recipes ticked

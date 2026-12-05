@@ -61,7 +61,7 @@ def _group_chances(rows):
 def load():
     src = os.path.join(SRC, 'farm-finder/src/cdb.sql.gz')
     st = os.stat(src)
-    key = 'db2-%d-%d' % (st.st_size, int(st.st_mtime))
+    key = 'db3-%d-%d' % (st.st_size, int(st.st_mtime))
     if os.path.exists(CACHE):
         try:
             c = json.load(open(CACHE))
@@ -114,7 +114,9 @@ def load():
         for sp, cost, rs, rv, rl in tt_sp.get(t, []): T[sp].append([npc, cost, rs, rv, rl])
     M = {}   # npc -> the map it stands on (dungeon maps name the dungeon)
     for e, mp in _tables(sql, 'creature', ['id', 'map']): M.setdefault(e, mp)
-    c = {'key': key, 'C': C, 'G': G, 'L': L, 'V': V, 'T': T, 'M': M}
+    # spell cooldowns (ms): crafts you can only make once a day or so (transmutes); Classic data
+    SCD = {sp: max(rt, crt) for sp, rt, crt in _tables(sql, 'spell_template', ['Id', 'RecoveryTime', 'CategoryRecoveryTime']) if rt or crt}
+    c = {'key': key, 'C': C, 'G': G, 'L': L, 'V': V, 'T': T, 'M': M, 'SCD': SCD}
     try: json.dump(c, open(CACHE, 'w'))
     except Exception: pass
     return json.loads(json.dumps(c))

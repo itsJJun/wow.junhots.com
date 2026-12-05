@@ -14561,6 +14561,7 @@
 <url><loc>https://wow.junhots.com/item/241089/scarlet-dagger</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/item/241090/scarlet-great-axe</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/item/241650/major-discolored-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/item/241651/recipe-major-discolored-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/item/241652/discolored-beast-heart</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/item/243177/ingenious-toy</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/item/243203/humongous-crystal</loc><lastmod>2026-12-05</lastmod></url>
@@ -19907,6 +19908,7 @@
 <url><loc>https://wow.junhots.com/recipe/4094/barbecued-buzzard-wing</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/4096/raptor-hide-harness</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/4097/raptor-hide-belt</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/recipe/4508/minor-discolored-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/4942/lesser-stoneshield-potion</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/5244/kodo-hide-bag</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/6412/kaldorei-spider-kabob</loc><lastmod>2026-12-05</lastmod></url>
@@ -20544,6 +20546,7 @@
 <url><loc>https://wow.junhots.com/recipe/18456/truefaith-vestments</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/18457/robe-of-the-archmage</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/18458/robe-of-the-void</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/recipe/18560/mooncloth</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/18629/runecloth-bandage</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/18630/heavy-runecloth-bandage</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/19047/cured-rugged-hide</loc><lastmod>2026-12-05</lastmod></url>
@@ -20899,11 +20902,13 @@
 <url><loc>https://wow.junhots.com/recipe/1229432/camp-tent</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1229504/faction-banner</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1229737/basic-campfire</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/recipe/1230117/first-aid-kit</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1230161/lodestone</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1230171/sharpening-wheel</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1230564/mana-well</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1230643/enchanted-lute</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1230656/reagent-bot</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/recipe/1231583/major-discolored-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1244421/distilled-firewater</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1244431/minor-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1244432/lesser-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
@@ -20911,6 +20916,10 @@
 <url><loc>https://wow.junhots.com/recipe/1244434/greater-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1244435/superior-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1244436/major-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/recipe/1244645/lesser-discolored-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/recipe/1244646/discolored-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/recipe/1244647/greater-discolored-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/recipe/1244648/superior-discolored-healing-potion</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1245246/minor-arcane-elixir</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1245250/elixir-of-minor-force</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1245287/copper-rod</loc><lastmod>2026-12-05</lastmod></url>
@@ -21650,6 +21659,7 @@
 <url><loc>https://wow.junhots.com/recipe/1293850/swiftstrike-shot</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1294014/sweetpaw-jam</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1294054/enchant-gloves-lotus-claw</loc><lastmod>2026-12-05</lastmod></url>
+<url><loc>https://wow.junhots.com/recipe/1294289/centaur-hoofwarmers</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1295805/briny-seafood-stew</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1295834/plain-ol-paletusk</loc><lastmod>2026-12-05</lastmod></url>
 <url><loc>https://wow.junhots.com/recipe/1297120/venomspew-gloves</loc><lastmod>2026-12-05</lastmod></url>

@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Recipes: Mooncloth is back, cooldowns shown, honest vendor prices",
+    "text": "Mooncloth and 8 other crafts that were missing now have their pages. Crafts on a cooldown say so (\"You can make it once every 4 days\") and never count as a way to make a stack. Cost to craft no longer uses vendors who only stock one or two at a time.",
+    "link": "/recipe/18560/mooncloth",
+    "linkText": "Mooncloth"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "Waylaid Crates: the cheapest bundle to fill",
     "text": "Every Waylaid Crate and the bundles it takes, straight from the game's files. Each bundle shows what it costs you today (auction house, vendor, or made yourself when that is cheaper), the cheapest one per crate and per tier, and where your faction hands crates in, on a map. Load your game files and it counts what you already have in your bags, bank and mail.",
