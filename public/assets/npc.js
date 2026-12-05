@@ -279,5 +279,21 @@
   document.addEventListener('focusout', function (e) { if (target(e) && !(card && e.relatedTarget && card.contains(e.relatedTarget))) hideSoon(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
   addEventListener('scroll', function () { if (card && innerWidth > 520) hide(); }, { passive: true });
-  window.WSNPC = { fac: fac, load: load, items: loadItems };
+  // A map to put on a page (5 Dec, Profession leveling: your trainer in your city). Resolves to { name, place, html } or null.
+  // Its own zoom (data-zi), so it doesn't move the hover card's saved zoom.
+  function embZoom(el, d) {
+    var a = el.dataset, b = MINI && MINI.um[a.um], lo = b && CONT[b[0]] ? 0 : 1, zi = Math.max(lo, Math.min(4, (+a.zi || 1) + d));
+    a.zi = zi; el.innerHTML = mapInner(+a.um, a.zn, +a.u, +a.v, zi);
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.ws-npc-emb [data-nz]'); if (b && !b.disabled) { e.preventDefault(); embZoom(b.closest('.ws-npc-emb'), +b.dataset.nz); } });
+  function mapOf(key, zi) {
+    return load().then(function () {
+      var n = findNpc(key); if (!n) return null;
+      var s = n.spots[0], z = data.z[s[0]] || ['', 0]; if (!z[1] || s[1] < 0) return null;
+      zi = zi || 1;
+      return { name: n.name, place: place(s), html: '<div class="ws-npc-map ws-npc-emb" role="img" aria-label="' + esc(n.name) + ' on the map of ' + esc(z[0]) + '" data-um="' + z[1] + '" data-zn="' + esc(z[0]) +
+        '" data-u="' + s[1] + '" data-v="' + s[2] + '" data-zi="' + zi + '">' + mapInner(z[1], z[0], s[1], s[2], zi) + '</div>' };
+    }).catch(function () { return null; });
+  }
+  window.WSNPC = { fac: fac, load: load, items: loadItems, mapOf: mapOf };
 })();
