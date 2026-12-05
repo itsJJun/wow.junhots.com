@@ -713,6 +713,10 @@
    "status": "paste",
    "why": "hand-ins moved onto the way"
   },
+  "page:oneDo": {
+   "status": "page",
+   "why": "reading game files on the page (the addon reads the game itself): newer files clear an old Done on a one-objective quest not finished"
+  },
   "page:openWorld": {
    "status": "page",
    "why": "the page map"

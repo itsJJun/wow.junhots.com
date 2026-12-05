@@ -7,6 +7,11 @@
 // (scatter), or standing somewhere else on the map (elsewhere). Builds the trip back and checks every rule on it:
 //   - a pickup before its objectives and hand-in, a hand-in after its objectives, a pickup after its pre-quests
 //   - no quest left out (reputation, Leave out) on the trip
+//   - a hand-in on the trip keeps its objective stop: a quest your game files say isn't finished has an objective
+//     line of it on the trip before its hand-in (Jun 5 Dec in Moonglade, A Reliquary of Purity: its Silithus stop was
+//     cut and the hand-in said "do it first"; "i really need to not have this issue")
+//   mode oldsave: a Junhots Guide save made on older line numbers (every line done up to here, shifted a few lines)
+//   is synced on top of the game file, then every rule again
 //   - a dungeon only once you have its pickups on the trip, wherever they are (that you can take by then)
 //   (a dungeon break counts when the trip could keep the rule: the pickup's stop sooner, with no other line then
 //   coming before what it needs)
@@ -15,7 +20,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), http = require('http');
 const FILT = process.argv[2] || '';
 const SEED = +(process.env.SEED || 0), STRIDE = +(process.env.STRIDE || 25), W = +(process.env.W || 4);
-const MODES = (process.env.MODES || 'gaps,skippart,scatter,elsewhere').split(',');
+const MODES = (process.env.MODES || 'gaps,skippart,scatter,elsewhere,oldsave').split(',');
 const PUB = process.env.PUB || path.join(__dirname, '..', 'public'), D = PUB + '/level-route/data/';
 const MQ = JSON.parse(fs.readFileSync(D + 'route-meta.json')).quests;
 const XPL = [0,400,900,1400,2100,2800,3600,4500,5400,6500,7600,8800,10100,11400,12900,14400,16000,17700,19400,21300,23200,25200,27300,29400,31700,34000,36400,38900,41400,44300,47400,50800,54500,58600,62800,67100,71600,76100,80800,85700,90700,95800,101000,106300,111800,117500,123200,129100,135100,141200,147500,153900,160400,167100,173900,180800,187900,195000,202300,209800];
@@ -26,13 +31,15 @@ const HOOK = `
   window.__lrT = {
     qa: function () { return !!QA && !!R && rows.length > 0; },
     // your game file: quests done, in your log, your level, and where you stand (a route step's place)
-    set: function (done, log, level, at) {
-      logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: [], title: '' }); });
+    set: function (done, log, level, at, old) {
+      // (with an old save: each quest in your log has its objectives, none finished, as Gear Snapshot saves them)
+      logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: old ? ((M.quests[q] || [])[8] || []).map(function (ob) { return { text: String(ob[0]) + ': 0/1', done: false }; }) : [], title: '' }); });
       var s = R.steps[at], where = s && s.w ? { cont: s.w[0], wx: s.w[1], wy: s.w[2], zone: zn(s.z), x: 50, y: 50, map: 0, time: 0 } : null;
       snap = { name: 'T', level: level, where: where, hearth: '', cls: R.cls, done: done, n: log.length, folded: false, at: '' };
-      ticks = {}; ls.set('lr.skip', ''); ls.set('lr.logoff', ''); saveTicks(); if (typeof pmClear === 'function') pmClear();
+      ticks = {}; SYNC = null; ls.set('lr.guideT.' + R.id, ''); ls.set('lr.gskip.' + R.id, ''); ls.set('lr.skip', ''); ls.set('lr.logoff', ''); saveTicks(); if (typeof pmClear === 'function') pmClear();
       try { localStorage.removeItem('lr.nearf.' + R.id); } catch (e) {}
       $('char').innerHTML = '<option>T</option>'; applyQuests();
+      if (old) { snap.t = 1700000000; lrSync({ route: R.id, name: 'T', t: snap.t + 5, done: old, hand: '', skip: '' }, true); }
     },
     dump: function () { if (!pick || !skipStop) return ''; var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
       var sim = tripSim(L); return 'simbad ' + sim.bad + '\\n' + L.map(function (st, k) { return (k + 1) + ' ' + st.title + (stDun(st) ? ' [' + stDun(st) + ']' : '') + ' ' + sim.lines[k].map(function (s) { return s.t[0] + s.q; }).join(','); }).join('\\n'); },
@@ -45,7 +52,16 @@ const HOOK = `
       var dunOf = function (st) { return st.loc && st.loc.dun || null; };
       var preOk = function (q, T) { var p = (M.quests[q] || [])[9] || [[], []]; return p[0].every(function (y) { return T.has(y); }) && (!p[1].length || p[1].some(function (y) { return T.has(y); })); };
       // the trip played line by line: what breaks, and what you have before each stop
+      // a quest the game says isn't finished (no Done clicks count: only your game files) with an objective line of it
+      // that the trip, up to stop k, doesn't hold
+      var dl = {}; for (var i = 0; i < R.n0; i++) { var x = R.steps[i]; if (x.t === 'do' && x.q && !rdOff(x)) (dl[x.q] = dl[x.q] || []).push(x); }
+      var cut = function (q, k) { if (doneQ.has(q) || (logQ.get(q) || {}).ready || !dl[q]) return false;
+        var left = dl[q].filter(function (x) { return !inLogDone(x); }); if (!left.length) return false;
+        for (var j = 0; j <= k; j++) if (stepsAll[j].some(function (x) { return x.t === 'do' && x.q === q; })) return false;
+        return true; };
+      var stepsAll = [];
       var sim = function (L) {
+        stepsAll = L.map(function (st) { var a = []; st.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { a.push(s); }); }); return a; });
         var bad = [], steps = L.map(function (st) { var a = []; st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.q && !doneQ.has(s.q) && !rdOff(s) && !(s.t === 'accept' && logQ.has(s.q))) a.push(s); }); }); return a; });
         var oLeft = {}; steps.forEach(function (a) { a.forEach(function (s) { if (s.t === 'do' && !inLogDone(s)) oLeft[s.q] = (oLeft[s.q] || 0) + 1; }); });
         var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), hist = [];
@@ -55,7 +71,7 @@ const HOOK = `
             if (s.t === 'accept') { if (!preOk(q, tin)) bad.push(['pickup before its pre-quest', w]); have.add(q); }
             else if (!have.has(q)) bad.push([(s.t === 'do' ? 'objective' : 'hand-in') + ' before its pickup', w]);
             else if (s.t === 'do' && !inLogDone(s) && oLeft[q]) oLeft[q]--;
-            if (s.t === 'turnin') { if (oLeft[q]) bad.push(['hand-in before its objectives', w]); tin.add(q); } }); });
+            if (s.t === 'turnin') { if (oLeft[q]) bad.push(['hand-in before its objectives', w]); else if (cut(q, k)) bad.push(['hand-in without its objective', w]); tin.add(q); } }); });
         hist.push({ have: have, tin: tin });
         return { bad: bad, hist: hist, steps: steps };
       };
@@ -103,7 +119,7 @@ const srv = http.createServer((q, r) => {
         const QS = (id.length * 7919 + i * 31 + mode.length * 977 + SEED * 104729) % 2147483646 + 1, { rnd } = gen(QS);
         const done = new Set(), log = new Set(); let skipFrom = -1, skipTo = -1, where = i;
         if (mode === 'skippart') { const c = secs.filter(x => x < i); if (c.length) { const k = Math.floor(rnd() * c.length); skipFrom = c[k]; skipTo = secs[secs.indexOf(c[k]) + 1] || i; } }
-        const keep = mode === 'scatter' ? 0.35 : mode === 'gaps' || mode === 'elsewhere' ? 0.88 : 1;
+        const keep = mode === 'scatter' ? 0.35 : mode === 'gaps' || mode === 'elsewhere' || mode === 'oldsave' ? 0.88 : 1;
         st.forEach((s, j) => { if (j < i && s.q && s.t === 'turnin' && !(j >= skipFrom && j < skipTo) && qrnd(QS, s.q, 1) < keep) done.add(s.q); });
         st.forEach((s, j) => { if (j < i && s.q && s.t === 'accept' && !done.has(s.q) && !(j >= skipFrom && j < skipTo) && qrnd(QS, s.q, 3) < (mode === 'scatter' ? 0.5 : 0.85)) log.add(s.q); });
         // the game never has a quest done or in your log without its pre-quests done: a done quest's pre-quests are done too
@@ -114,7 +130,9 @@ const srv = http.createServer((q, r) => {
         while (log.size > 25) log.delete([...log][Math.floor(rnd() * log.size)]);
         if (mode === 'elsewhere') where = at[Math.floor(rnd() * at.length)];
         const lvl = Math.min(60, Math.floor(st[i].lv) + Math.floor(rnd() * 4));
-        await p.evaluate(([d, l, L, a]) => window.__lrT.set(d, l, L, a), [[...done], [...log], lvl, where]); nPos++;
+        // (oldsave: the addon's lines done up to here, on numbers shifted 3 to 40 lines from this route's)
+        let old = null; if (mode === 'oldsave') { const d = (3 + Math.floor(rnd() * 38)) * (rnd() < 0.5 ? -1 : 1), o = []; st.forEach((s, j) => { if (j < i && s.t !== 'section' && s.t !== 'note' && j + d >= 0) o.push(j + d + 1); }); old = o.join(','); }
+        await p.evaluate(([d, l, L, a, o]) => window.__lrT.set(d, l, L, a, o), [[...done], [...log], lvl, where, old]); nPos++;
         const r = await p.evaluate(() => window.__lrT.rules());
         if (r.n) { nTrip++; nStops += r.n; }
         if (process.env.DUMP && r.bad.length) console.log('\n' + id + ' ' + i + ' ' + mode + '\n' + await p.evaluate(() => window.__lrT.dump()));
