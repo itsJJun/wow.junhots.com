@@ -566,9 +566,11 @@ function pages() {
       /^Worth a run now: Satyrskin Cloak \+[\d.]+ and Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
     // an off-hand item next to a two-hander: not an empty slot, it needs a one-hander
-    await pg.goto(BASE + 'item/15926', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Upgrade for you/.test((document.querySelector('.hd-up') || {}).textContent || '')), 10000);
-    const oh = await pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || '');
-    /^Goes beside a one-hander\. You use a two-hander, Defias Mage Staff\.$/.test(oh) ? ok('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh) : fail('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh);
+    // every verdict the box ever shows is kept: a slow answer must never flash (or leave) "Fills an empty slot" next to the staff (live check, 5 Dec)
+    await pg.addInitScript(() => { window.__verd = []; new MutationObserver(() => document.querySelectorAll('.hd-up .hd-verdict').forEach(v => { if (window.__verd[window.__verd.length - 1] !== v.textContent) window.__verd.push(v.textContent); })).observe(document, { childList: true, subtree: true, characterData: true }); });
+    await pg.goto(BASE + 'item/15926', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Goes beside|slot|better/i.test((document.querySelector('.hd-up .hd-verdict') || {}).textContent || '')), 10000); await pg.waitForTimeout(1500);
+    const oh = await pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || ''), seen = await pg.evaluate(() => window.__verd || []);
+    /^Goes beside a one-hander\. You use a two-hander, Defias Mage Staff\.$/.test(oh) && seen.every(v => !/empty slot/.test(v)) ? ok('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh) : fail('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh + ' (shown on the way: ' + seen.join(' / ') + ')');
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : ok('dungeon', '/dungeons/', 'no script errors');
     await pg.context().close();
   }
@@ -1059,9 +1061,9 @@ function pages() {
   console.log('spirit: Spirit note on Gear upgrades');
   for (const [cls, want] of [['WARRIOR', true], ['MAGE', false]]) {
     const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
-    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
-    await pg.evaluate(c => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: c, race: 2, spec: c === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } })), cls);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    // the settings go in before the page's own scripts run (set after load, the live site's late price answer saved the defaults over them)
+    await pg.addInitScript(v => { if (!sessionStorage.getItem('ck-set')) { localStorage.setItem('crafted-upgrades-v1', v); sessionStorage.setItem('ck-set', '1'); } }, JSON.stringify({ cls, race: 2, spec: cls === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } }));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
     const r = await pg.evaluate(() => { const t = document.querySelector('#toplist .trow .tg.spi'); if (!t) return { n: 0 };
       const row = t.closest('.trow'), sub = row.querySelector('.sub'), tb = t.getBoundingClientRect(), sb = sub.getBoundingClientRect();
       return { n: document.querySelectorAll('#toplist .trow .tg.spi').length, name: row.querySelector('.nm').textContent, title: t.title, mark: getComputedStyle(t, '::before').content,
@@ -1076,9 +1078,8 @@ function pages() {
   // ---- level 60: boss-fight scoring (5 Dec): the notes say so, Stamina is marked an estimate, warriors get no Spirit there ----
   for (const L of [60, 36]) {
     const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
-    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
-    await pg.evaluate(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
+    await pg.addInitScript(v => { if (!sessionStorage.getItem('ck-set')) { localStorage.setItem('crafted-upgrades-v1', v); sessionStorage.setItem('ck-set', '1'); } }, JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: L, got: {} }));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
     const r = await pg.evaluate(() => { const t = document.getElementById('notes').textContent, v = document.getElementById('lv60');
       return { boss: t.includes('At level 60 there is no XP') && !!v && v.getBoundingClientRect().height > 0, sta: /Stamina [0-9.]+ \(estimate\)/.test(t), staAny: /Stamina [0-9.]+/.test(t), spi: document.querySelectorAll('#toplist .tg.spi').length }; });
     if (L === 60) r.boss && (r.sta || !r.staAny) && r.spi === 0
