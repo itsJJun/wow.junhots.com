@@ -1822,6 +1822,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       Object.keys(dn).forEach(function (ln) { var i = +ln - 1; if (hand[ln] || i < 0 || i >= R.n0) return; var s = R.steps[i];
         if (!s || s.t === 'section' || s.t === 'note' || ticks[i + ':' + s.t]) return;
         if (s.q && !doneQ.has(s.q) && (s.t === 'turnin' || s.t === 'accept' && !logQ.has(s.q) && !snap.folded || s.t === 'do' && logQ.has(s.q) && (s.o ? !inLogDone(s) : doLeft(s)))) return;   // (your quest log says otherwise)
+        if (s.t === 'do' && s.q && !doneQ.has(s.q) && !logQ.has(s.q) && !snap.folded) return;   // (an objective of a quest you haven't taken: not done. Jun 5 Dec in Moonglade, A Reliquary of Purity: an addon save on older line numbers marked its Silithus line done, the trip cut that stop and kept the pickup and hand-in, "do it first")
         ticks[i + ':' + s.t] = 1; nt++; });
       ls.set(gk, String(g.t)); if (nt) saveTicks();
     }
@@ -1845,7 +1846,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (newer) Object.keys(ticks).forEach(function (k) { var m = /^(q?)(\d+):(turnin|do|accept)$/.exec(k); if (!m || gsl.indexOf(k) >= 0) return;
         var s = m[1] ? { t: m[3], q: +m[2] } : R.steps[+m[2]]; if (!s || !s.q || doneQ.has(s.q)) return;
         var inL = logQ.has(s.q), gone = !inL && !snap.folded;   // (folded zones in the quest log hide quests: then only what it shows counts)
-        if (s.t === 'turnin' && (inL || gone) || s.t === 'accept' && gone || s.t === 'do' && inL && (s.o ? !inLogDone(s) : doLeft(s))) { delete ticks[k]; tc++; } });
+        if (s.t === 'turnin' && (inL || gone) || s.t === 'accept' && gone || s.t === 'do' && (gone || inL && (s.o ? !inLogDone(s) : doLeft(s)))) { delete ticks[k]; tc++; } });   // (an objective Done on a quest neither in your log nor handed in goes too: A Reliquary of Purity, Jun 5 Dec)
       if (snap.t) ls.set(sk, String(snap.t));
       if (tc) saveTicks();
     }

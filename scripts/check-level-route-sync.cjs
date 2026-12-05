@@ -10,6 +10,9 @@
 //   off-route     a quest the addon saved as done off the saved route (site.offQ) counts as done
 //   old done      Done clicked on an objective, then newer game files say it isn't finished: the Done goes, the
 //                 hand-in isn't ready (Jun 2 Dec, Revantusk Village)
+//   not taken     the addon save marks the objective and hand-in lines of a quest you haven't taken as done (a save
+//                 on older line numbers, Jun 5 Dec in Moonglade, A Reliquary of Purity): they stay to do; a Done on that
+//                 objective goes at newer game files
 //   reputation    Hostile with Timbermaw Hold (site.rep, Jun 4 Dec): its givers' quests are left out, with the reason
 // Exits 1 on any problem or page error.
 const { chromium } = require('playwright');
@@ -64,6 +67,9 @@ function makeCase(R) {
   // a quest from your log with its objective line ahead (one line), for the old-done check
   const iU = ahead((s) => s.t === 'do' && s.q && inLog.has(s.q) && (iD < 0 || s.q !== st[iD].q) && s.q !== c.QT && !s.in && !s.dq && !s.rd && st.filter(x => x.t === 'do' && x.q === s.q).length === 1);
   if (iU >= 0) { c.iU = iU; c.QU = st[iU].q; }
+  // a quest you haven't taken, its pickup and objective ahead: the save says its objective and hand-in lines are done
+  const iN = ahead((s, i) => s.t === 'do' && s.q && ![c.QS, c.QT, c.QO, c.QU].includes(s.q) && (iD < 0 || s.q !== st[iD].q) && !done.has(s.q) && !inLog.has(s.q) && !s.in && !s.dq && !s.rd && st.some((x, j) => j >= L && j < i && x.q === s.q && x.t === 'accept'));
+  if (iN >= 0) { c.iN = iN; c.QN = st[iN].q; st.forEach((s, i) => { if (s.q === c.QN && i >= L && s.t !== 'accept') c.gDone.push(i + 1); }); }
   return c;
 }
 (async () => {
@@ -93,14 +99,15 @@ function makeCase(R) {
       if (c.iD != null) o.skipLine = !!ticks[c.iD + ':do'] || !rowOf(c.iD);
       if (c.iT != null) o.doneLine = doneQ.has(c.QT) && (!!ticks[c.iT + ':turnin'] || !rowOf(c.iT) || isDone(rowOf(c.iT)) || stepsOf(rowOf(c.iT)).length > 1);
       if (c.QO) o.offRoute = doneQ.has(c.QO);
+      if (c.iN != null) o.notTaken = !ticks[c.iN + ':do'] && !doneQ.has(c.QN) && !R.steps.some(function (s, i) { return s.q === c.QN && ticks[i + ':' + s.t]; });
       // (Hostile: every Timbermaw pickup ahead you can't take is left out and says why)
       var tw = M.rep && M.rep['576'] ? Object.keys(M.rep['576'].need).map(Number).filter(function (q) { return R.steps.some(function (s) { return s.q === q && s.t === 'accept'; }) && !doneQ.has(q) && !logQ.has(q); }) : [];
       if (tw.length) o.reputation = tw.every(function (q) { return ABH.has(q) && !shown(q) && REPWHY[q] && REPWHY[q].f === 'Timbermaw Hold' && REPWHY[q].has === 'Hostile' && /^(Neutral|Friendly)$/.test(REPWHY[q].need); });
       return o; })(${JSON.stringify(c)})`), c);
     const tell = (o, when) => {
       if (!o.synced) { bad.push(id + when + ': the page did not sync with the guide save'); return; }
-      const name = { skipPickup: 'skip pickup (quest ' + c.QS + ')', skipLine: 'skip line (line ' + (c.iD + 1) + ')', doneLine: 'done line (line ' + (c.iT + 1) + ')', offRoute: 'off-route (quest ' + c.QO + ')', reputation: 'reputation (Timbermaw Hold quests)' };
-      Object.keys(name).forEach(k => { if (o[k] == null) return; nChk++; if (!o[k]) bad.push(id + when + ': ' + name[k] + ' not shown on the page'); });
+      const name = { skipPickup: 'skip pickup (quest ' + c.QS + ')', skipLine: 'skip line (line ' + (c.iD + 1) + ')', doneLine: 'done line (line ' + (c.iT + 1) + ')', offRoute: 'off-route (quest ' + c.QO + ')', notTaken: 'not taken (quest ' + c.QN + ', line ' + (c.iN + 1) + ')', reputation: 'reputation (Timbermaw Hold quests)' };
+      Object.keys(name).forEach(k => { if (o[k] == null) return; nChk++; if (!o[k]) bad.push(id + when + ': ' + name[k] + (k === 'notTaken' ? ': its lines count as done' : ' not shown on the page')); });
     };
     tell(await look(), '');
     // newer game files (the same state, saved a minute later): what the addon skipped stays done
@@ -113,7 +120,13 @@ function makeCase(R) {
       const od = await p.evaluate(c => window.__lrX(`(function (c) { return { tick: !!ticks[c.iU + ':do'], nf: typeof nfQ === 'function' ? nfQ(c.QU) : null, left: !!objLeft(c.QU) }; })(${JSON.stringify(c)})`), c);
       nChk++; if (od.tick || !od.left) bad.push(id + ': old done (quest ' + c.QU + ', line ' + (c.iU + 1) + '): Done kept after newer game files say it is not finished');
     }
-    console.log(id + ': skip pickup ' + (c.QS || '-') + ', skip line ' + (c.iD != null ? c.iD + 1 : '-') + ', done line ' + (c.iT != null ? c.iT + 1 : '-') + ', off-route ' + (c.QO || '-') + ', old done ' + (c.QU || '-'));
+    // not taken: Done on its objective, then newer game files (still not in your log): the Done goes
+    if (c.iN != null) {
+      await p.evaluate(i => window.__lrX('ticks[' + i + " + ':do'] = 1; saveTicks(); render(); 1"), c.iN);
+      await put('#snapFile', 'GearSnapshot.lua', gearFile(c, t + 180));
+      nChk++; if (await p.evaluate(i => window.__lrX('!!ticks[' + i + " + ':do']"), c.iN)) bad.push(id + ': not taken (quest ' + c.QN + ', line ' + (c.iN + 1) + '): Done on its objective kept after newer game files say it is not in your log');
+    }
+    console.log(id + ': skip pickup ' + (c.QS || '-') + ', skip line ' + (c.iD != null ? c.iD + 1 : '-') + ', done line ' + (c.iT != null ? c.iT + 1 : '-') + ', off-route ' + (c.QO || '-') + ', old done ' + (c.QU || '-') + ', not taken ' + (c.QN || '-'));
     await ctx.close();
   }
   await b.close(); srv.close();

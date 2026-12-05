@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Level route: no objective counted done for a quest you haven't taken",
+    "text": "An addon save on older line numbers could mark the objective of a quest you hadn't picked up yet as done. The trip back then dropped that stop but kept the pickup and hand-in, so the hand-in said \"do it first\" (A Reliquary of Purity in Moonglade, Silithus left out). Now such a line stays to do, and loading newer game files clears any Done on an objective of a quest that isn't in your log."
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "Gear Snapshot 1.15: your own spell tooltips on Class spells",
     "text": "Gear Snapshot now saves each spell in your spellbook as its tooltip shows it in the game, with your gear, talents and buffs in the numbers, plus your talent ranks. Load the file and Class spells shows your own numbers next to the base ones, like Shadow Bolt 567 to 596 instead of 188 to 210.",
