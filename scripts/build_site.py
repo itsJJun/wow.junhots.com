@@ -478,7 +478,7 @@ def build_home(updates):
                        ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)],
-             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Every spell, Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
+             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
     NEW_UNTIL = '2026-12-19'   # the NEW tag goes away by itself two weeks after launch
     is_new = lambda f: f and datetime.date.today().isoformat() < NEW_UNTIL
