@@ -3,7 +3,7 @@
     "date": "2026-12-05",
     "kind": "new",
     "title": "Dungeons: drops that beat what you wear now",
-    "text": "Load your game files and each boss shows how many of its drops beat the gear you have on (or fill a slot you leave empty), with the gain on the drop itself. Only drops your class can use count. Your race and class are picked from your file, and items you already wear are no longer suggested.",
+    "text": "Load your game files and each dungeon says in one line what is worth a run now, and each boss counts its drops that beat the gear you have on or fill an empty slot. Weapons are scored together, so a one-hander is weighed against your staff. Only drops your class can use count, and your race and class come from your file.",
     "image": "/assets/updates/2026-12-05-dungeon-upgrades.webp",
     "link": "/dungeons/#ragefire-chasm",
     "linkText": "Dungeons"

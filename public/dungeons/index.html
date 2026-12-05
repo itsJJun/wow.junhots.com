@@ -70,8 +70,9 @@ a { color: var(--accent); }
 .ready .pk b { color: var(--ink); font-weight: 500; }
 .tg.up { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
 .tg.wu { background: color-mix(in srgb, #e8c170 16%, transparent); color: #e8c170; font-variant-numeric: tabular-nums; }
-#dwu i.wu { font-style: normal; color: #e8c170; font-weight: 600; font-variant-numeric: tabular-nums; }
-html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dwu i.wu { color: #8a5a12; }
+#dans i.wu { font-style: normal; color: #e8c170; font-weight: 600; font-variant-numeric: tabular-nums; }
+html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans i.wu { color: #8a5a12; }
+#dans i.we { font-style: normal; color: var(--muted); }
 :root[data-theme="light"] .tg.in { color: #7a4fc9; } :root[data-theme="light"] .tg.opt { color: #1f8aa0; }
 .go { font: inherit; font-size: 13px; padding: 4px 11px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--good) 50%, var(--line)); background: none; color: var(--good); text-decoration: none; cursor: pointer; white-space: nowrap; }
 .go:hover { border-color: var(--good); }
@@ -111,7 +112,7 @@ html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dwu i
 .loot img, .rwi { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--line); flex: none; }
 .loot .nm { font-weight: 600; }
 .loot .sl { color: var(--muted); font-size: 12px; flex: 1; min-width: 0; }
-.loot .pc { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.loot .pc { color: var(--muted); font-size: 11.5px; white-space: nowrap; cursor: help; }
 .recs { font-size: 12px; color: var(--muted); margin: 4px 0 0 6px; }
 .recs summary { cursor: pointer; width: max-content; }
 .recs summary:hover { color: var(--ink); }
@@ -769,7 +770,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <section class="card" id="dSec">
   <div class="dhead" id="dhead"></div>
-  <p class="wf-answer" id="dans"></p><p class="wf-answer good hidden" id="dwu"></p><script src="/assets/gear-score.js" defer></script><script src="/assets/db.js" defer></script>
+  <p class="wf-answer" id="dans"></p><script src="/assets/gear-score.js" defer></script><script src="/assets/db.js" defer></script>
 </section>
 
 <div class="grid" id="grid">
@@ -999,6 +1000,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (ups.length) { a.className = 'wf-answer good'; a.innerHTML = '<span>' + ups.length + (ups.length === 1 ? ' upgrade' : ' upgrades') + ' for ' + esc(spec) + ': ' + ups.map(function (x) { return '<b class="q' + x[5] + '" data-item="' + x[0] + '" tabindex="0">' + esc(x[1]) + '</b>'; }).join(', ') + '.</span>'; }
     else if (r) { a.className = 'wf-answer'; a.innerHTML = '<span>No drop here beats the gear your route gives you by level ' + Math.floor(r.lv) + ' (' + esc(spec) + ').</span>'; }
     else { a.className = 'wf-answer'; a.innerHTML = '<span>Not on your route' + (R && d.lv[0] >= 50 ? ': you reach level 60 before it' : '') + '. Drops that suit ' + esc(spec) + ' are not marked.</span>'; }
+    ANS = { s: d.s, cls: a.className, html: a.innerHTML, ups: ups, lv: r ? Math.floor(r.lv) : 0 };
     // map + bosses
     var has = d.fl.length > 0;
     $('grid').classList.toggle('nomap', !has);
@@ -1022,16 +1024,21 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   // the route's upgrades, minus what your game file says you already wear
   function routeUps(d) { return (BG[d.n] || []).filter(function (x) { return !(GAME && GAME.worn && GAME.worn.has(x[0])); }); }
   var wuOf = function (id) { return cur && WU.s === cur.s ? WU.ups[id] : null; };
+  // one verdict line (board, 5 Dec): what beats your gear now first, then what the route says for later
+  var ANS = {};
   function drawWorn() {
-    var el = $('dwu'), d = cur; if (!el) return;
-    var l = d && WU.s === d.s ? Object.keys(WU.ups).map(function (k) { return [+k, WU.ups[k]]; }) : [];
-    el.classList.toggle('hidden', !l.length);
-    if (!l.length) { el.innerHTML = ''; return; }
-    l.sort(function (a, b) { return (b[1].mine - b[1].vsc) - (a[1].mine - a[1].vsc); });
-    var nm = function (x) { var it = IT[x[0]] || ['Item ' + x[0], 1]; return '<b class="q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</b>'; };
-    var up = l.filter(function (x) { return /^\+/.test(x[1].lab); }), empty = l.filter(function (x) { return !/^\+/.test(x[1].lab); });
-    el.innerHTML = '<span>Beats what you wear now: ' + [up.slice(0, 4).map(function (x) { return nm(x) + ' <i class="wu">' + esc(x[1].lab) + '</i>'; }).join(', ') + (up.length > 4 ? ' and ' + (up.length - 4) + ' more' : ''),
-      empty.length ? (up.length ? 'and for slots you leave empty: ' : 'for slots you leave empty: ') + empty.slice(0, 4).map(nm).join(', ') + (empty.length > 4 ? ' and ' + (empty.length - 4) + ' more' : '') : ''].filter(Boolean).join(' · ') + '.</span>';
+    var a = $('dans'), d = cur; if (!a || !d || ANS.s !== d.s) return;
+    var l = WU.s === d.s ? Object.keys(WU.ups).map(function (k) { return [+k, WU.ups[k]]; }) : [];
+    if (!l.length) { a.className = ANS.cls; a.innerHTML = ANS.html; return; }
+    var gain = function (x) { return /^\+/.test(x[1].lab) ? x[1].mine - x[1].vsc : -1; };
+    l.sort(function (x, y) { return gain(y) - gain(x); });
+    var nm = function (id, n, q) { return '<b class="q' + q + '" data-item="' + id + '" tabindex="0">' + esc(n) + '</b>'; };
+    var list = function (xs, f) { var t = xs.slice(0, 4).map(f); if (xs.length > 4) t.push(xs.length - 4 + ' more'); return t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0]; };
+    var now = list(l, function (x) { var it = IT[x[0]] || ['Item ' + x[0], 1]; return nm(x[0], it[0], it[1]) + (/^\+/.test(x[1].lab) ? ' <i class="wu">' + esc(x[1].lab) + '</i>' : ' <i class="we">(empty slot)</i>'); });
+    var later = ANS.ups.length && ANS.lv ? ' By level ' + ANS.lv + ', ' + list(ANS.ups, function (x) { return nm(x[0], x[1], x[5]); }) + (ANS.ups.length === 1 ? ' still beats' : ' still beat') + ' your route\'s gear.' :
+      ANS.lv ? ' By level ' + ANS.lv + ' your route\'s gear is better.' : '';
+    a.className = 'wf-answer good';
+    a.innerHTML = '<span>Worth a run now: ' + now + '.' + later + '</span>';
   }
   addEventListener('load', function () { wornUps(); });
   function hotRow(i) { var r = $('bosses').querySelectorAll('.boss'); for (var k = 0; k < r.length; k++) r[k].classList.toggle('hot', +r[k].dataset.b === i); }
@@ -1057,7 +1064,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var it = IT[x[0]] || ['Item ' + x[0], 1, '', '', 0], u = upIds[x[0]], w = wuOf(x[0]);
       return '<li' + (u || w ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
         '<span class="sl">' + esc(it[3]) + (it[4] ? ' · level ' + it[4] : '') + (x[2] ? ' · ' + esc(x[2]) : '') + (x[3] ? ' · ' + esc(x[3]) : '') + '</span>' +
-        (x[1] ? '<span class="pc">' + Math.round(x[1]) + '%</span>' : '') + (u ? '<span class="tg up">upgrade</span>' : '') + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.lab + ' better than ' + w.by + ', what you wear now' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + '">▲ ' + esc(/^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : '') + '</li>';
+        (x[1] ? '<span class="pc" title="Drop chance">' + Math.round(x[1]) + '%</span>' : '') + (u ? '<span class="tg up">upgrade</span>' : '') + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + '">▲ ' + esc(/^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : '') + '</li>';
     }).join('') + '</ul>';
     if (b.rc && b.rc.length) h += '<details class="recs"><summary>Also drops ' + b.rc.length + (b.rc.length === 1 ? ' recipe' : ' recipes') + '</summary>' + b.rc.map(function (x) { return esc((IT[x[0]] || [''])[0]); }).join(', ') + '</details>';
     return b.l.length || b.rc ? h : '<p class="recs">No loot listed.</p>';

@@ -266,6 +266,7 @@
   var WP = null;
   function weights() { return WP || (WP = fetch('/item/data/w.json').then(function (r) { return r.json(); }).catch(function () { return null; })); }
   var RANGED_INV = { 15: 1, 25: 1, 26: 1 };
+  var WPN = { 13: 1, 21: 1, 17: 1, 14: 1, 22: 1, 23: 1 };
   var SLOTS = { 1: [1], 2: [2], 3: [3], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 16: [15], 13: [16], 17: [16], 21: [16], 22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18], 28: [18] };
   // the same score as Gear upgrades (/assets/gear-score.js): stats x weights for the level, weapon DPS and speed, racial bonus
   // how every page prints an upgrade: the score gained, "+11.1" (board, 5 Dec); WSGEAR.upgradeLabel when gear-score.js has it
@@ -316,8 +317,17 @@
     if (!x.st) return { nost: 1 };
     var mine = score(W, me, x.st, x.w && x.w[0], x.w && x.w[1], x.inv, x.inv === 22 || x.inv === 14 || x.inv === 23 ? 'off' : 'main');
     if (!WORN) return { mine: mine };
+    if (WPN[x.inv]) {   // weapons count as one slot, as on Gear upgrades: a two-hander, or both hands together (board, 5 Dec)
+      var mh = WORN[16], oh = WORN[17], two = !!(mh && mh.inv === 17), offh = x.inv === 14 || x.inv === 22 || x.inv === 23;
+      if ((mh && mh.id === x.id) || (oh && oh.id === x.id)) return { wear: 1, mine: mine };
+      var sM = mh ? score(W, me, mh.st, mh.dps, mh.sp, mh.inv || 13, 'main') : 0, sO = oh && !two ? score(W, me, oh.st, oh.dps, oh.sp, oh.inv || 22, 'off') : 0;
+      var now = sM + sO, rep = x.inv === 17 ? null : offh ? oh : mh;
+      if (offh && two) return { two: 1, mine: mine, vsc: now, vs: { e: mh, s: 16, sc: now } };
+      var pair = x.inv === 17 ? mine : offh ? sM + mine : mine + sO;
+      var vs = x.inv === 17 ? { e: mh || oh, plus: mh && oh && !two ? oh : null, s: 16, sc: now } : { e: rep, s: offh ? 17 : 16, sc: now };
+      return { lab: rep || x.inv === 17 && now ? upLabel(pair, now) : upLabel(mine, 0), mine: pair, vsc: now, vs: vs };
+    }
     var slots = SLOTS[x.inv], worn = slots.map(function (s) { var e = WORN[s]; return e ? { e: e, s: s, sc: score(W, me, e.st, e.dps, e.sp, e.inv || x.inv, s === 17 ? 'off' : 'main') } : { s: s, sc: 0 }; });
-    if (x.inv === 17) { var oh = WORN[17]; if (oh) worn[0].sc += score(W, me, oh.st, oh.dps, oh.sp, oh.inv || 22, 'off'), worn[0].plus = oh; }
     var vs = worn.sort(function (a, b) { return a.sc - b.sc; })[0];
     if (vs.e && vs.e.id === x.id) return { wear: 1, mine: mine };
     return { lab: upLabel(mine, vs.sc), mine: mine, vsc: vs.sc, vs: vs };
@@ -334,6 +344,7 @@
     if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
     var later = x.rl > me.lv && GAME ? ' <span class="hd-lv">at level ' + x.rl + '</span>' : '';
     if (!GAME) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q"><button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to see if it beats what you wear.</p></div>';
+    if (J.two) return no('Goes beside a one-hander. You use a two-hander, <a href="' + iurl(J.vs.e.id, J.vs.e.sl) + '">' + esc(J.vs.e.n) + '</a>.');
     if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
     var vs = J.vs, mine = J.mine;
     var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
