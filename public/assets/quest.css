@@ -330,3 +330,46 @@ html.ws-site[data-theme="light"] .hq-head h1 { color: var(--ink) !important; tex
   .hq-zkey { display: none; }
 }
 html.ws-site[data-theme="light"] .hq-zg { --zN: #9a6b2c; --zA: #2f74c0; --zH: #c0392b; --zoff: color-mix(in srgb, var(--muted) 35%, transparent); }
+/* chain in order (4 Dec): numbered steps on a thin line, this quest lit, your done ones ticked */
+.hq-chainbox { display: grid; gap: 8px; margin-top: 6px; max-width: 760px; }
+.hq-chl { list-style: none; margin: 0; padding: 0; display: grid; }
+.hq-crow { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; padding: 7px 10px 7px 6px; border-radius: 5px; transition: background-color .12s cubic-bezier(.4, 0, .2, 1); }
+.hq-crow::before { content: ""; position: absolute; left: 19.5px; top: 30px; bottom: -8px; width: 2px; border-radius: 1px; background: var(--hrule); }
+.hq-crow:last-child::before { display: none; }
+.hq-crow.par::before { background: repeating-linear-gradient(var(--hrule) 0 3px, transparent 3px 6px); }
+.hq-crow.dn::before { background: color-mix(in srgb, #7fd36a 45%, var(--hrule)); }
+.hq-crow > .hq-disc { position: relative; z-index: 1; margin-top: 1px; justify-self: center; }
+.hq-crow.dn > .hq-disc { background: radial-gradient(circle at 40% 35%, #b9f0a8, #63b552 62%, #2f6a24); }
+.hq-crow.dn > .hq-disc .hq-tick { width: 12px; height: 12px; stroke: #10260b; stroke-width: 2.6; }
+.hq-crow:not(.cur):hover { background: var(--hhov); }
+.hq-crow:not(.cur):hover .hq-cn { color: #ffe3a8; }
+.hq-crow.cur { background: linear-gradient(90deg, color-mix(in srgb, var(--hbronze) 20%, transparent), transparent 85%); box-shadow: inset 2px 0 var(--hbronze); }
+.hq-crow.cur > .hq-disc { box-shadow: 0 0 0 2px #fff4dc, 0 0 12px color-mix(in srgb, var(--hgold) 55%, transparent); }
+.hq-cb { display: grid; gap: 2px; min-width: 0; }
+.hq-cl1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.hq-cn { font-size: 14.5px; font-weight: 600; color: var(--hink); text-decoration: none; transition: color .12s cubic-bezier(.4, 0, .2, 1); }
+.hq a.hq-cn { color: var(--hink); }
+.hq-crow a.hq-cn::after { content: ""; position: absolute; inset: 0; }   /* (the whole row opens the quest) */
+.hq-crow.dn .hq-cn { color: var(--hquiet); }
+.hq-cm { font-size: 12.5px; color: var(--hquiet); }
+.hq-cm .hq-dtag { font-size: 11px; padding: 1px 5px; }
+.hq-cpt, .hq-chere, .hq-cnext, .hq-clog { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
+.hq-cpt { color: var(--hbody); background: #ffffff0d; border: 1px solid var(--hrule); }
+.hq-chere { color: #1c1208; background: radial-gradient(circle at 40% 35%, #f3d9a6, #d9b27a 60%, #b8894d); }
+.hq-cnext { color: var(--hgold); border: 1px solid color-mix(in srgb, var(--hgold) 55%, transparent); }
+.hq-clog { color: var(--hgold); border: 1px dashed color-mix(in srgb, var(--hgold) 45%, transparent); }
+.hq-cneed { position: relative; z-index: 1; font-size: 12px; color: var(--hquiet); }
+.hq-cneed a { color: var(--hbody); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 60%, transparent); text-underline-offset: 3px; }
+.hq-cneed a:hover { color: var(--hink); }
+.hq-chl.clip .hq-crow.far { display: none; }
+.hq-call { justify-self: start; font: 600 12.5px var(--body); color: var(--hbody); background: none; border: 1px solid var(--hrule); border-radius: 4px; padding: 5px 10px; cursor: pointer; transition: color .12s, border-color .12s, transform .06s; }
+.hq-call:hover { color: var(--hink); border-color: var(--hbronze); } .hq-call:active { transform: scale(.97); }
+.hq-crow:focus-within { outline: 2px solid var(--hbronze); outline-offset: 1px; }
+.hq-crow a.hq-cn:focus-visible { outline: none; }
+@media (max-width: 640px) { .hq-crow { grid-template-columns: 24px 1fr; gap: 9px; } .hq-crow::before { left: 17.5px; } }
+@media (prefers-reduced-motion: reduce) { .hq-crow, .hq-cn, .hq-call { transition: none; } }
+.hq-cmore { display: none; padding: 2px 0 2px 44px; }
+.hq-chl.clip .hq-cmore { display: block; }
+.hq-cmore button { all: unset; cursor: pointer; font-size: 12.5px; color: var(--hquiet); border-bottom: 1px dashed var(--hrule); transition: color .12s; }
+.hq-cmore button:hover { color: var(--hink); } .hq-cmore button:focus-visible { outline: 2px solid var(--hbronze); outline-offset: 2px; }
+.hq-cmore.up button::before { content: "⋮ "; } .hq-cmore.down button::before { content: "⋮ "; }

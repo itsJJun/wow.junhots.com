@@ -17,6 +17,8 @@
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
 //   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
+//   chain    a quest page's chain (4 Dec, Jun saw "The Rise of the Machines › The Rise of the Machines"): numbered steps in
+//            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -35,6 +37,7 @@ function serve() {
   return new Promise(res => {
     const srv = http.createServer((req, rsp) => {
       let p = decodeURIComponent(req.url.split('?')[0]);
+      if (/^\/quest\/\d+(\/[^/]*)?$/.test(p)) p = '/quest/index.html';   // the Worker's own quest page route
       let f = path.join(ROOT, p);
       if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
       if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
@@ -374,6 +377,55 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- chain: a quest page lists its whole chain as numbered steps (4 Dec, the doubled name Jun saw) ----
+  console.log('chain: quest pages list the chain in order');
+  {
+    const pg = await newPage();
+    const rows = () => pg.evaluate(() => [...document.querySelectorAll('#hqChain .hq-crow')].map(li => ({
+      step: li.querySelector('.hq-disc').textContent.trim(), name: li.querySelector('.hq-cn').textContent.trim(),
+      part: (li.querySelector('.hq-cpt') || {}).textContent || '', cur: li.classList.contains('cur'), done: li.classList.contains('dn'),
+      next: !!li.querySelector('.hq-cnext'), meta: li.querySelector('.hq-cm').textContent, far: li.classList.contains('far'), shown: li.offsetParent !== null })));
+    const open = async id => { await pg.goto(BASE + 'quest/' + id, { waitUntil: 'load' }); await until(pg, async () => (await rows()).length > 0, 10000); return rows(); };
+    // the bug: The Rise of the Machines listed twice with no order
+    let r = await open(4062);
+    const rotm = r.length === 3 && r.map(x => x.step).join() === '1,2,3' && r.map(x => x.part).join() === 'Part 1 of 3,Part 2 of 3,Part 3 of 3' && r[1].cur;
+    rotm ? ok('chain', '/quest/4062', 'The Rise of the Machines: steps 1, 2, 3, each "Part N of 3", this quest marked') : fail('chain', '/quest/4062', 'rows ' + JSON.stringify(r));
+    // never the same name twice without a part number, on a few chains
+    for (const id of [4062, 783, 8994, 4061]) {
+      r = id === 4062 ? r : await open(id);
+      const seen = {}, dup = r.filter(x => !x.part && (seen[x.name] = (seen[x.name] || 0) + 1) > 1);
+      !dup.length && r.some(x => x.cur) ? ok('chain', '/quest/' + id, `${r.length} steps, no name twice without a part number`) : fail('chain', '/quest/' + id, `doubled: ${dup.map(x => x.name)}, this quest ${r.some(x => x.cur) ? '' : 'not '}marked`);
+    }
+    // any order: Elwynn's 5a and 5b; numbers in order with no gaps
+    r = await open(783);
+    const nums = r.map(x => parseInt(x.step, 10)), gap = nums.some((n, i) => i && (n < nums[i - 1] || n > nums[i - 1] + 1));
+    r.some(x => /^\d+a$/.test(x.step)) && r.some(x => /^\d+b$/.test(x.step)) && nums[0] === 1 && !gap ? ok('chain', '/quest/783', 'any-order steps share a number (' + r.map(x => x.step).join(' ') + ')') : fail('chain', '/quest/783', 'steps ' + r.map(x => x.step).join(' '));
+    // a long chain folds around this quest, Show all opens it and closes it
+    r = await open(8994);
+    const vis = r.filter(x => x.shown).length;
+    if (r.length > 10 && vis <= 9 && r.find(x => x.cur).shown) {
+      await pg.click('.hq-call'); const all = (await rows()).filter(x => x.shown).length;
+      await pg.click('.hq-call'); const back = (await rows()).filter(x => x.shown).length;
+      all === r.length && back === vis ? ok('chain', '/quest/8994', `long chain shows ${vis} of ${r.length}, Show all opens and closes it`) : fail('chain', '/quest/8994', `Show all gave ${all} of ${r.length}, then ${back}`);
+    } else fail('chain', '/quest/8994', `long chain shows ${vis} of ${r.length} rows`);
+    // your game file: a done quest gets a tick, the first one not done says Next for you; an Alliance chain stays whole for a Horde file
+    await pg.goto(BASE + 'quest/783', { waitUntil: 'load' }); await until(pg, async () => (await rows()).length > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => (await rows()).some(x => x.done), 5000); r = await rows();
+    r.length === 7 && r[0].done && r[0].step === '' && r[1] && r[1].next ? ok('chain', '/quest/783', 'game file: done quest ticked, the next one says Next for you') : fail('chain', '/quest/783', 'with the game file: ' + JSON.stringify(r.slice(0, 3)));
+    // class versions: the file says WARLOCK, so of the 8 class versions of Just Compensation only the Warlock one is left
+    await pg.goto(BASE + 'quest/8994', { waitUntil: 'load' });
+    await until(pg, async () => (await rows()).filter(x => x.name === 'Just Compensation').length === 1, 8000);
+    const jc = (await rows()).filter(x => x.name === 'Just Compensation');
+    jc.length === 1 && /Warlock/.test(jc[0].meta) ? ok('chain', '/quest/8994', 'game file: only your class\'s version of a class quest') : fail('chain', '/quest/8994', 'class versions shown: ' + jc.map(x => x.meta).join(' | '));
+    pg.errs.length ? fail('chain', '/quest/', pg.errs.join(' | ')) : ok('chain', '/quest/', 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----
   console.log('search: one box finds tools, dungeons, zones and quests from any page');
   {
@@ -444,6 +496,25 @@ function pages() {
       n && !miss.length ? ok('fixed', '/' + p, `all ${n} upgrades on the character's hover cards are in their slot's list (20 Nov: Living Cowl)`) :
         fail('fixed', '/' + p, n ? 'hover card upgrades missing from the slot list: ' + miss.slice(0, 4).join(', ') : 'no upgrades on the character\'s hover cards');
     }
+    pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+  {
+    // 24 Nov: a crafted item with a random suffix (Wild Leather Cloak of ...) showed the base item's price, not its suffix's.
+    // The site's suffix prices (mocked here) must price each suffix version, crafted or not, and a suffix that the
+    // full scan didn't see says None listed (not another suffix's price).
+    const p = 'gear-upgrades/', pg = await newPage(), t = Math.floor(Date.now() / 1000) - 600;
+    await pg.route('**/api/sfx', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ full: t, items: {
+      'Wild Leather Cloak of Shadow Wrath': { p: 23456, n: 3, t }, 'Lunar Coronet of Shadow Wrath': { p: 34567, n: 2, t } } }) }));
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    try {
+      await pg.setInputFiles('#gearfile', GEAR);
+      const opt = n => pg.evaluate(n => { const o = [...document.querySelectorAll('.opt')].find(o => (o.querySelector('.nm') || {}).textContent === n); return o ? o.textContent.replace(/\s+/g, ' ') : ''; }, n);
+      await until(pg, async () => /listed with/.test(await opt('Wild Leather Cloak of Shadow Wrath')), 8000);
+      const cloak = await opt('Wild Leather Cloak of Shadow Wrath'), lunar = await opt('Lunar Coronet of Shadow Wrath'), royal = await opt('Royal Headband of Shadow Wrath');
+      /Buy 2g 34s/.test(cloak) && /3 listed with “of Shadow Wrath”/.test(cloak) ? ok('fixed', '/' + p, 'a crafted item with a random suffix uses that suffix\'s price (24 Nov: Wild Leather Cloak)') : fail('fixed', '/' + p, 'crafted suffix price: ' + (cloak.slice(0, 160) || 'Wild Leather Cloak of Shadow Wrath not listed'));
+      /3g 45s/.test(lunar) && /2 listed with/.test(lunar) && /None listed/.test(royal) ? ok('fixed', '/' + p, 'suffix prices for dropped greens too, and None listed for a suffix the scan did not see') : fail('fixed', '/' + p, `suffix prices: Lunar "${lunar.slice(0, 120)}", Royal "${royal.slice(0, 120)}"`);
+    } catch (e) { fail('fixed', '/' + p, 'suffix prices: ' + e.message.slice(0, 120)); }
     pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }

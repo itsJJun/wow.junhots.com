@@ -569,6 +569,7 @@ def main():
             if any(inn): w['inn'] = [x for x in inn if x]
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(os.path.join(OUT, 'q*.json')): os.remove(f)
+    import quest_chain; quest_chain.add_chains(recs)   # numbered chain on each page (Jun 4 Dec)
     shards = collections.defaultdict(dict)
     for q, r in recs.items(): shards[q % 100][q] = r
     for s, d in shards.items():
