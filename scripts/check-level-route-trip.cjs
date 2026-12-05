@@ -90,7 +90,7 @@ const HOOK = `
       var hh = skipStop ? skipStop.rows[0].n : here, seen = {}; S.steps.forEach(function (a) { a.forEach(function (s) { if (s.t === 'do') seen[s.q] = 1; }); });
       rows.forEach(function (r) { if (r.k !== 'step' || r.n < hh || isDone(r)) return; stepsOf(r).forEach(function (s) { if (!s.q || doneQ.has(s.q) || rdOff(s)) return;
         if (s.t === 'do') seen[s.q] = 1;
-        else if (s.t === 'turnin' && !seen[s.q] && !(logQ.get(s.q) || {}).ready && dl[s.q] && dl[s.q].some(function (x) { return !inLogDone(x); }) && R.steps.some(function (x, xi) { return x.q === s.q && x.t === 'accept' && (logQ.has(s.q) || xi < r.i); }))
+        else if (s.t === 'turnin' && !seen[s.q] && !(logQ.get(s.q) || {}).ready && dl[s.q] && dl[s.q].some(function (x) { return !inLogDone(x); }) && (logQ.has(s.q) || rows.some(function (y) { return y.k === 'step' && y.n >= hh && y.n < r.n && !isDone(y) && stepsOf(y).some(function (x) { return x.q === s.q && x.t === 'accept'; }); })))   // (a quest you have, or pick up on the way first)
           bad.push(['hand-in without its objective', 'route ahead line ' + (r.i + 1) + ': turnin ' + nm(s.q) + ' (' + s.q + ')']); }); });
       return { n: L0.length, bad: bad };
     }

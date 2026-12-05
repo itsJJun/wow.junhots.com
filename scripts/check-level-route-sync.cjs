@@ -13,12 +13,18 @@
 //   not taken     the addon save marks the objective and hand-in lines of a quest you haven't taken as done (a save
 //                 on older line numbers, Jun 5 Dec in Moonglade, A Reliquary of Purity): they stay to do; a Done on that
 //                 objective goes at newer game files
+//   skipped list  the quest log list (Jun 5 Dec: "Quest 654" with no name; "it has abandon and 'abandoned'", "is it worth it
+//                 to add or not"): no row is a bare quest number, a quest you dropped that the route still passes is listed
+//                 once, by name, as "Worth adding back", and a dropped quest on no route is not listed
 //   reputation    Hostile with Timbermaw Hold (site.rep, Jun 4 Dec): its givers' quests are left out, with the reason
 // Exits 1 on any problem or page error.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), http = require('http');
 const PUB = process.env.PUB || path.join(__dirname, '..', 'public'), D = PUB + '/level-route/data/';
 const FILT = (process.argv[2] || 'durotar-Orc-Warlock,elwynn-Human-Mage,tirisfal-Undead-Priest,mulgore-Tauren-Hunter').split(',');
+const QAQ = JSON.parse(fs.readFileSync(D + 'quests-all.json')).q, MQ = JSON.parse(fs.readFileSync(D + 'route-meta.json')).quests;
+const OFFQ = Object.keys(QAQ).map(Number).find(q => !MQ[q] && QAQ[q][0] && !(QAQ[q][21] & 16));   // (a quest on no route)
+const ent = x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const GJ = JSON.parse(fs.readFileSync(PUB + '/downloads/JunhotsGuide.json'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => {
@@ -88,6 +94,8 @@ function makeCase(R) {
     await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' });
     await p.waitForFunction(() => window.__lrX && window.__lrX('!!(QA && R && rows.length)'), null, { timeout: 60000 });
     const put = async (sel, name, text) => { await p.waitForSelector(sel, { state: 'attached', timeout: 30000 }); await p.setInputFiles(sel, { name, mimeType: 'text/plain', buffer: Buffer.from(text) }); await p.waitForTimeout(1500); };
+    const LASTQ = R.steps.filter(s => s.t === 'accept' && s.q && MQ[s.q] && R.steps.some(x => x.q === s.q && x.t === 'turnin')).pop().q;   // (dropped in game, the route passes its giver later)
+    await p.evaluate(l => localStorage.setItem('lr.aband.Testy', l), OFFQ + ',' + LASTQ);
     await put('#snapFile', 'GearSnapshot.lua', gearFile(c, t));
     await put('#guideFile', 'JunhotsGuide.lua', guideFile(c, t + 5));
     const look = () => p.evaluate(c => window.__lrX(`(function (c) {
@@ -110,6 +118,15 @@ function makeCase(R) {
       Object.keys(name).forEach(k => { if (o[k] == null) return; nChk++; if (!o[k]) bad.push(id + when + ': ' + name[k] + (k === 'notTaken' ? ': its lines count as done' : ' not shown on the page')); });
     };
     tell(await look(), '');
+    { nChk++; const tile = await p.$('[data-ys="off"]'); if (tile) { await tile.click(); await p.waitForTimeout(300); }
+      const L = await p.evaluate(() => { var u = document.querySelector('.ys-list'); return u ? Array.from(u.querySelectorAll('li')).map(li => li.innerHTML) : []; });
+      const un = L.filter(h => /<span class="ys-n">[^<]*\bQuest \d+\b/.test(h)), heads = L.filter(h => !/ys-n/.test(h)).map(h => h.replace(/<[^>]+>/g, ''));
+      const mine = L.filter(h => h.indexOf('>' + ent(MQ[LASTQ][0]) + '<') >= 0), off = L.filter(h => h.indexOf('>' + ent(QAQ[OFFQ][0]) + '<') >= 0);
+      if (!tile) bad.push(id + ': skipped list: no quest log tile with a dropped quest');
+      else if (un.length) bad.push(id + ': skipped list: rows show a number, not a name: ' + un.slice(0, 2).join(' | '));
+      else if (mine.length !== 1 || !/Worth adding back/.test(mine[0]) || !/data-abq/.test(mine[0])) bad.push(id + ': skipped list: dropped quest ' + LASTQ + ' (' + MQ[LASTQ][0] + ') not listed once as "Worth adding back": ' + mine.length + ' ' + (mine[0] || '').replace(/<[^>]+>/g, ' ').slice(0, 120));
+      else if (off.length) bad.push(id + ': skipped list: a dropped quest on no route is listed: ' + QAQ[OFFQ][0]);
+      else if (heads.filter(h => /abandon/i.test(h)).length) bad.push(id + ': skipped list: two abandon headers: ' + heads.join(' / ')); }
     // newer game files (the same state, saved a minute later): what the addon skipped stays done
     await put('#snapFile', 'GearSnapshot.lua', gearFile(c, t + 60));
     tell(await look(), ' (after newer game files)');

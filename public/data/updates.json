@@ -2,6 +2,12 @@
   {
     "date": "2026-12-05",
     "kind": "fix",
+    "title": "Level route: a quest you can hand in on the way is handed in, not abandoned",
+    "text": "A finished quest from your log whose hand-in is off the route was timed as a trip there and back from the nearest stop, so Volcanic Activity (hand-in at Ratchet) said abandon, though the route flies past Ratchet anyway. Now the route also tries a quick stop between two stops it goes to anyway and counts only the extra time, so it gets a hand-in line there. The same goes for a quest with little left to do. The quest log list is now one \"Skipped by the route\" list: each row says Abandon it, Worth adding back or Your call, with why, and shows the quest's name (no more \"Quest 654\"). A quest that is grey at your level is listed to abandon even when we have no time data for it, first in the full-log list, the same as the guide addon."
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
     "title": "Level route: a hand-in never says \"do it first\" without its objective stop",
     "text": "An addon save on older line numbers could mark the objective of a quest you hadn't picked up yet as done. The trip back then dropped that stop but kept the pickup and hand-in, so the hand-in said \"do it first\" (A Reliquary of Purity in Moonglade, Silithus left out). Now an objective only counts as done when your game files agree, newer game files clear any Done on an objective your quest log says isn't finished, and a new check stands at stops along every route with such a save loaded: every hand-in on the trip back keeps its objective stop before it."
   },
