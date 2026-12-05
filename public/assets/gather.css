@@ -73,7 +73,7 @@
 .gm-back:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
 /* both continents (5 Dec): dots that keep their size on screen, a dark rim under each; zone shapes light up under the mouse */
 .gm-world .gm-wr, .gm-world .gm-wd { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; }
-.gm-world .gm-wr { stroke: #140c04; stroke-width: calc(var(--dw) + 1.6px); opacity: .85; }
+.gm-world .gm-wr { stroke: #140c04; stroke-width: calc(var(--dw) + 1.2px); opacity: .7; }
 .gm-world .gm-wd { stroke-width: var(--dw); }
 .gm-world .gm-wg { transition: opacity .15s var(--ease); }
 .gm-world .gm-wg.dim { opacity: .14; }

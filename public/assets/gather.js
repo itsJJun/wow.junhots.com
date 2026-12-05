@@ -153,7 +153,7 @@
     mv.innerHTML = '<svg class="gm-world" viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice" style="--dw:' + dotW() + '">' + fade + part[1] + part[0] + '</svg>';
     if (POP) { mv.firstChild.classList.add('gm-pop'); POP = false; }
   }
-  function dotW() { var w = (root.querySelector('.gm-mv') || {}).clientWidth || 800; return f2((w < 600 ? 2.4 : 4.2) + (V.s - 1) * (w < 600 ? .6 : .9)) + "px"; }
+  function dotW() { var w = (root.querySelector('.gm-mv') || {}).clientWidth || 800; return f2((w < 600 ? 1.8 : 2.8) + (V.s - 1) * (w < 600 ? .7 : 1.1)) + 'px'; }   // ~3 px across both continents, growing as you zoom in
   function draw() {
     var mv = root.querySelector('.gm-mv'); if (!mv) return;
     if (!S.z) { world(mv); root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= 8 : V.s <= 1; }); return; }
@@ -251,7 +251,12 @@
         return '<span class="gm-tn"><i style="background:' + colourOf(x[0]) + '"></i>' + esc(D.n[x[0]][1]) + '<em>' + nf(x[1]) + '</em></span>'; }).join('') +
         (n ? '' : '<span class="gm-tn">None of what you picked</span>') + '<small>Click to open the zone</small>';
       tp.hidden = false; var bz = m.getBoundingClientRect(), tw2 = tp.offsetWidth, th2 = tp.offsetHeight, mx2 = e.clientX - bz.left, my2 = e.clientY - bz.top;
-      tp.style.left = (mx2 + 14 + tw2 > bz.width - 6 ? mx2 - 14 - tw2 : mx2 + 14) + 'px'; tp.style.top = cl(my2 - th2 / 2, 6, bz.height - th2 - 6) + 'px';
+      if (V.s < 1.2) {   // whole map: the card sits at the top of the other continent, next to the gap, so it never covers the one you look at
+        tp.style.left = (D.z[um][1] === 1 ? bz.width / 2 + 12 : bz.width / 2 - 12 - tw2) + 'px'; tp.style.top = '12px';
+      } else {   // zoomed in: beside the mouse, on the side away from the zone's middle
+        var zb = zo.getBoundingClientRect(), left = e.clientX < zb.left + zb.width / 2;
+        tp.style.left = cl(left ? mx2 - 22 - tw2 : mx2 + 22, 6, bz.width - tw2 - 6) + 'px'; tp.style.top = cl(my2 - th2 / 2, 6, bz.height - th2 - 6) + 'px';
+      }
       return;
     }
     if (!c || !m) { tp.hidden = true; return; }
