@@ -174,7 +174,29 @@ def check_static(d, fp, rep, others):
         if clash:
             rep.err(f'key binding {b} also defined by {", ".join(clash)}')
 
-    # 2. Forever rules + taint
+    # 1b. the shared kit: an addon must not ship a JunhotsKit older than the current one (its fixes would be missing; in
+    # game the newest copy wins, so an old one only shows when it is the only Junhots addon, but it must never ship)
+    kit = load_json(os.path.join(HERE, 'kit_minor.json'), {})
+    need = int(kit.get('minor') or 0)
+    canon = kit.get('canonical')
+    if canon and os.path.exists(canon):   # on a machine with the project files: the newest kit sets the bar
+        m = re.search(r'local MINOR\s*=\s*(\d+)', FP.read(canon))
+        if m and int(m.group(1)) > need:
+            rep.warn(f'kit_minor.json says JunhotsKit MINOR {need}, the canonical kit is {m.group(1)}: raise kit_minor.json')
+            need = int(m.group(1))
+    for rel, s in sorted(srcs.items()):
+        if rel.replace('\\', '/').endswith('JunhotsKit/JunhotsKit.lua'):
+            m = re.search(r'local MINOR\s*=\s*(\d+)', s)
+            have = int(m.group(1)) if m else 0
+            if have < need:
+                rep.err(f'{rel}: bundles JunhotsKit MINOR {have}, the current kit is MINOR {need}: copy the current kit '
+                        f'(design-language/core/JunhotsKit) into the addon before shipping')
+
+    # 2. layout: anchors that set a size nobody meant (also checked at run time in the stand-in, anchors.py)
+    import anchors as AN
+    AN.static({r: s for r, s in srcs.items() if not ('/Libs/' in '/' + r and 'JunhotsKit' not in r)}, rep)
+
+    # 3. Forever rules + taint
     known = load_json(KNOWN_FILE, {})
     for rel, s in sorted(srcs.items()):
         if '/Libs/' in '/' + rel and 'JunhotsKit' not in rel:

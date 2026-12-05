@@ -782,10 +782,10 @@ def build_db():
                                                                         og=og if os.path.exists(os.path.join(PUB, og[1:])) else None))
 def build_gather():
     """Gathering map (5 Dec, wowf.io idea #1): every herb and ore spot per zone, coloured by your skill, the game's
-    minimap pictures (real ground) when zoomed in. Drawn by /assets/gather.js from /gathering-map/data/ (scripts/gather_map.py)."""
+    minimap pictures (real ground) when zoomed in. Drawn by /assets/gather.js on the shared map /assets/mapbase.js from /gathering-map/data/ (scripts/gather_map.py)."""
     import gather_map; gather_map.main()
     body = ('<div id="gm" class="gm"><p class="gm-meta">Loading the map…</p></div>\n'
-            '<link rel="stylesheet" href="/assets/gather.css">\n<script src="/assets/gather.js" defer></script>')
+            '<link rel="stylesheet" href="/assets/gather.css">\n<script src="/assets/mapbase.js" defer></script>\n<script src="/assets/gather.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'gathering-map'), exist_ok=True)
     open(os.path.join(PUB, 'gathering-map/index.html'), 'w').write(
         own_page('/gathering-map/', 'Gathering map · WoW Forever', 'Every herb and ore spot on WoW Forever, zone by zone: coloured by your skill, '

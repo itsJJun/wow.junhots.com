@@ -44,6 +44,8 @@
 .wm-fp { stroke-width: 1.3px; opacity: .78; pointer-events: none; transition: opacity .12s var(--ease), stroke-width .12s var(--ease); }
 .wm-tr { stroke-width: 2.4px; stroke-dasharray: 7 5; pointer-events: none; filter: drop-shadow(0 1px 1px #000c); transition: stroke-width .12s var(--ease); }
 .wm-tr.tram { stroke-dasharray: 2 4; }
+.wm-end { stroke: #0d0a07; stroke-width: 9px; pointer-events: none; }
+.wm-endc { stroke-width: 4.5px; pointer-events: none; }
 .wm-ln:hover .wm-fp { opacity: 1; stroke-width: 2.6px; }
 .wm-ln:hover .wm-tr { stroke-width: 3.6px; }
 @media (prefers-reduced-motion: no-preference) { .wm-tr { animation: wm-sail 1.6s linear infinite; } }

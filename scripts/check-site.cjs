@@ -597,9 +597,9 @@ function pages() {
       ? ok('gather', '/gathering-map/', `zooming in to ${zTop.s}x: real ground at every step, ${Math.min(...zs.map(z => z.sharp))}+ picture pixels per screen pixel, at most ${Math.max(...zs.map(z => z.n))} pictures`)
       : fail('gather', '/gathering-map/', 'zoom in: ' + JSON.stringify({ zBad: zBad.slice(0, 3), top: zTop, missing: pg.missing.slice(0, 3) }));
     // both looks (Jun, 5 Dec: "is there option to have both?"): Painted map swaps the ground for the game's painted map, stops at 4x
-    // (past that it only blurs), and is kept after a reload; Real ground brings the ground back
+    // (past that it only blurs), and is kept after a reload; Real ground brings the ground back (kept hidden under the painted map: no flash)
     await pg.click('[data-look="paint"]'); await pg.waitForTimeout(500);
-    const paint = await pg.evaluate(() => { const svg = document.querySelector('.gm-world'); return { n: svg.querySelectorAll('.gm-gr image').length, pic: +getComputedStyle(svg.querySelector('.gm-pic')).opacity, s: +(100 / +svg.getAttribute('viewBox').split(' ')[2]).toFixed(2), inOff: document.querySelector('[data-zoom="1"]').disabled }; });
+    const paint = await pg.evaluate(() => { const svg = document.querySelector('.gm-world'); return { n: [...svg.querySelectorAll('.gm-gr')].filter(g => +getComputedStyle(g).opacity > 0).reduce((n, g) => n + g.querySelectorAll('image').length, 0), pic: +getComputedStyle(svg.querySelector('.gm-pic')).opacity, s: +(100 / +svg.getAttribute('viewBox').split(' ')[2]).toFixed(2), inOff: document.querySelector('[data-zoom="1"]').disabled }; });
     await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000);
     const kept = await pg.evaluate(() => document.querySelector('[data-look="paint"]').getAttribute('aria-pressed'));
     await pg.click('[data-look="ground"]'); await pg.waitForTimeout(500);
@@ -1277,6 +1277,41 @@ function pages() {
     const w = await ph.evaluate(() => { const t = document.querySelector('.wm-zl b'); return { wide: document.documentElement.scrollWidth > innerWidth + 1, map: (document.querySelector('.wm-map') || {}).clientWidth || 0, title: t ? t.getBoundingClientRect().height : 99 }; });
     !w.wide && w.map > 300 && w.title < 30 ? ok('world', '/world-map/ (phone)', 'fits a 390px phone, map first, title on one line') : fail('world', '/world-map/ (phone)', JSON.stringify(w));
     await ph.context().close();
+  }
+
+  // ---- mapbase: the Gathering map and the World map draw on one shared map (mapbase.js); ticking a layer never flashes (Jun 5 Dec video) ----
+  console.log('mapbase: one shared map, no flash, lines over the ground');
+  {
+    const own = ['gather.js', 'world.js'].filter(f => /function (ground|labels|zoneFrame)\(|t16\//.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8')));
+    const html = ['gathering-map', 'world-map'].filter(d => !/assets\/mapbase\.js[^]*assets\/(gather|world)\.js/.test(fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8')));
+    !own.length && !html.length ? ok('mapbase', '/assets/mapbase.js', 'both maps load the shared map first and keep no copy of their own') : fail('mapbase', '/assets/mapbase.js', `own copy in ${own.join(', ') || '-'}; mapbase not loaded first on ${html.join(', ') || '-'}`);
+    const pg = await newPage(); await pg.setViewportSize({ width: 1400, height: 1000 });
+    const tag = () => pg.evaluate(() => document.querySelectorAll('.gm-mv svg image').forEach(e => { e.__k = 1; }));
+    const fresh = () => pg.evaluate(() => { let n = 0, t = 0; document.querySelectorAll('.gm-mv svg image').forEach(e => { t++; if (!e.__k) n++; }); return [n, t]; });
+    const look = async v => { await pg.click('[data-look="' + v + '"]'); await pg.waitForTimeout(150); };
+    const bad = [];
+    for (const [u, tick] of [['world-map/?f=all', '.gm-tog[data-l="inn"]'], ['world-map/?z=1444&f=all', '.gm-tog[data-l="inn"]'], ['gathering-map/', '.gm-row:nth-child(6) .gm-tog'], ['gathering-map/?z=1444', '.gm-row:nth-child(2) .gm-tog']]) {
+      await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, async () => (await fresh())[1] > 0, 10000); await pg.waitForTimeout(400); await tag();
+      await pg.click(tick); await pg.waitForTimeout(200); const a = await fresh(); await tag();
+      const bx = await (await pg.$('.gm-map')).boundingBox(); await pg.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.mouse.wheel(0, -200); await pg.waitForTimeout(200);
+      const z = await fresh(); await tag();
+      let lk = [0, 0]; if (!/z=/.test(u)) { await look('paint'); await look('ground'); lk = await fresh(); await tag(); }
+      const zin = /world-map\/\?z/.test(u);   // a zone of the World map: the newly ticked pins are new pictures, nothing else
+      if (a[0] && !zin) bad.push(u + ' tick remade ' + a[0] + ' of ' + a[1] + ' pictures');
+      if (zin && a[0] > 40) bad.push(u + ' tick remade ' + a[0] + ' pictures (only the new pins may be new)');
+      if (z[0]) bad.push(u + ' zoom remade ' + z[0] + ' of ' + z[1] + ' pictures');
+      if (lk[0]) bad.push(u + ' Painted and back remade ' + lk[0] + ' ground pictures');
+      const sh = await pg.evaluate(() => ({ cn: document.querySelectorAll('.gm-mv .gm-cn').length, halo: !!document.querySelector('.gm-mv filter[id^="gmH"]'), out: document.querySelectorAll('.gm-mv .gm-out').length, own: document.querySelectorAll('.gm-mv .gm-own').length, nb: document.querySelectorAll('.gm-mv .gm-zo').length }));
+      if (/z=/.test(u) ? !(sh.out === 1 && sh.own === 1 && sh.nb > 3) : !(sh.cn === 2 && sh.halo && sh.nb >= 30)) bad.push(u + ' map parts ' + JSON.stringify(sh));
+    }
+    !bad.length ? ok('mapbase', '/world-map/ + /gathering-map/', 'ticking a layer, zooming or switching the look keeps every picture already shown (no flash); continent names, name halo and the open-zone frame on both') : fail('mapbase', '/world-map/ + /gathering-map/', bad.slice(0, 4).join(' | '));
+    // lines over the ground and under the pins; each boat, zeppelin and tram line ends in dock dots (a line stopping in the water looked cut off)
+    await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr')).length > 0, 10000);
+    const ln = await pg.evaluate(() => { const k = [...document.querySelector('.gm-mv svg').children].map(e => e.getAttribute('class') || e.tagName); const ord = ['wm-base', 'wm-lines', 'wm-pins'].map(c => k.indexOf(c));
+      return { ord, lines: document.querySelectorAll('.wm-ln.tr').length, ends: document.querySelectorAll('.wm-ln.tr .wm-endc').length, dots: [...document.querySelectorAll('.wm-ln.tr .wm-endc')].reduce((n, e) => n + (e.getAttribute('d').match(/M/g) || []).length, 0) }; });
+    ln.ord[0] >= 0 && ln.ord[0] < ln.ord[1] && ln.ord[1] < ln.ord[2] && ln.lines > 10 && ln.ends === ln.lines && ln.dots >= 2 * ln.lines - 2 ? ok('mapbase', '/world-map/', `lines drawn over the ground and under the pins; all ${ln.lines} boat, zeppelin and tram lines end in dock dots`) : fail('mapbase', '/world-map/', JSON.stringify(ln));
+    pg.errs.length ? fail('mapbase', '/world-map/ + /gathering-map/', pg.errs.join(' | ')) : ok('mapbase', '/world-map/ + /gathering-map/', 'no script errors');
+    await pg.context().close();
   }
 
   // ---- crest: every tool page has its icon in the gold ring by the title and faded art behind, never over the page (5 Dec, idea #2) ----
