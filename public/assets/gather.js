@@ -158,12 +158,15 @@
       var px = OV * CW / 50, bx = k === 1 ? c.ox : c.ox - OV, bw = 50 + OV, vx = k === 1 ? c.x0 : c.x0 - px;
       var pic = '<svg x="' + f2(bx) + '" y="0" width="' + f2(bw) + '" height="' + f2(100 * AR) + '" viewBox="' + f2(vx) + ' ' + CY0 + ' ' + f2(CW + px) + ' ' + CH + '" preserveAspectRatio="none">';
       box = '<svg x="' + c.ox + '" y="0" width="50" height="' + f2(100 * AR) + '" viewBox="' + c.x0 + ' ' + CY0 + ' ' + CW + ' ' + CH + '" preserveAspectRatio="none">';
-      lbl[k] = box + '<g class="gm-lb" data-k="' + k + '"><text class="gm-cn" x="' + f2(c.x0 + CW * (k === 1 ? .6 : .5)) + '" y="' + f2(CY0 + CH * .045) + '" data-a="1e9">' + (k === 1 ? 'Kalimdor' : 'Eastern Kingdoms') + '</text>' + lb + '</g></svg>';
+      lbl[k] = box + '<g class="gm-lb" filter="url(#gmH' + k + ')" data-k="' + k + '"><text class="gm-cn" x="' + f2(c.x0 + CW * (k === 1 ? .6 : .5)) + '" y="' + f2(CY0 + CH * .045) + '" data-a="1e9">' + (k === 1 ? 'Kalimdor' : 'Eastern Kingdoms') + '</text>' + lb + '</g></svg>';
       pics[k] = '<g' + (k === 1 ? ' mask="url(#gmM1)"' : '') + '>' + pic + '<image href="' + MP + c.m + '.webp" x="0" y="0" width="1002" height="668"/></svg></g>';
       grounds[k] = pic + '<g class="gm-gr" data-k="' + k + '"></g></svg>';
       part[k] = box + g + '</svg>';
     });
     var fade = '<defs><linearGradient id="gmF" gradientUnits="userSpaceOnUse" x1="' + (50 - OV) + '" x2="' + (50 + OV) + '" y1="0" y2="0"><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>' +
+      [0, 1].map(function (k) { return '<filter id="gmH' + k + '" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feMorphology class="gm-hd" in="SourceAlpha" operator="dilate" radius="1"/>' +
+      '<feGaussianBlur class="gm-hb" stdDeviation="1"/><feComponentTransfer><feFuncA type="linear" slope="2"/></feComponentTransfer><feComposite operator="arithmetic" k2=".8" result="h"/>' +
+      '<feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'; }).join('') +
       '<mask id="gmM1" maskUnits="userSpaceOnUse" x="0" y="0" width="' + (50 + OV) + '" height="' + f2(100 * AR) + '"><rect x="0" y="0" width="' + (50 + OV) + '" height="' + f2(100 * AR) + '" fill="url(#gmF)"/></mask></defs>';
     mv.innerHTML = '<svg class="gm-world" viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice" style="--dw:' + dotW() + '">' + fade + '<g class="gm-pic">' + pics[0] + pics[1] + '</g>' + grounds[1] + grounds[0] + part[1] + part[0] + lbl[1] + lbl[0] + '</svg>';   // names on top: a dot never hides one
     if (POP) { mv.firstChild.classList.add('gm-pop'); POP = false; }
@@ -186,9 +189,16 @@
     var w = svg.clientWidth || svg.parentNode.clientWidth || 800, all = V.s >= 1.3, px = (w < 600 ? 9.5 : 11) + Math.min(2, V.s - 1);
     var k = (50 / CW) * (w / vb[2]), big = (w < 600 ? 9000 : 6000) / (V.s * V.s);   // screen px per picture px; a big zone at this zoom (picture px^2)
     svg.classList.toggle('gm-zb', all);
+    // a soft dark halo past the outline, so a name reads on snow and sand too (board review 5 Dec: Winterspring, Dun Morogh, Tanaris);
+    // an SVG filter (Chrome draws no CSS drop-shadow on SVG parts), the letters grown 2 screen px then blurred 3.5, the same at any zoom
+    svg.querySelectorAll('.gm-hb').forEach(function (e) { e.setAttribute('stdDeviation', f2(3.5 / k)); });
+    svg.querySelectorAll('.gm-hd').forEach(function (e) { e.setAttribute('radius', f2(2 / k)); });
     var R = svg.getBoundingClientRect(), keep = [], ts = [];
     svg.querySelectorAll('.gm-lb').forEach(function (g) {
+      var m = g.getScreenCTM(), fl = svg.querySelector('#gmH' + g.dataset.k);   // the halo works only over the part in view (deep zooms stay smooth)
+      if (m && fl) { fl.setAttribute('x', f2((R.left - m.e) / m.a)); fl.setAttribute('y', f2((R.top - m.f) / m.d)); fl.setAttribute('width', f2(R.width / m.a)); fl.setAttribute('height', f2(R.height / m.d)); }
       g.setAttribute('font-size', f2(px / k)); g.setAttribute('stroke-width', f2(3 / k)); g.style.opacity = all ? 1 : .85;
+
       g.querySelectorAll('text').forEach(function (t) { ts.push(t); });
     });
     ts.sort(function (a, b) { return +b.dataset.a - +a.dataset.a; }).forEach(function (t) {

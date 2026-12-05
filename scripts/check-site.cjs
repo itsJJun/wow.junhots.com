@@ -533,6 +533,7 @@ function pages() {
     const fig = await pg.locator('.gm-mv').boundingBox();
     for (let i = 0; i < 14; i++) {
       await pg.mouse.move(fig.x + fig.width * .28, fig.y + fig.height * .36); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(220);
+      await until(pg, () => pg.evaluate(() => +getComputedStyle(document.querySelector('.gm-world .gm-pic')).opacity <= .05), 1000);   // the painted map's .35 s fade
       zs.push(await pg.evaluate(() => {
         const svg = document.querySelector('.gm-world'), vb = svg.getAttribute('viewBox').split(' ').map(Number), ims = [...svg.querySelectorAll('.gm-gr image')];
         const sharp = Math.max(0, ...ims.map(im => 512 / Math.max(1e-6, im.getBoundingClientRect().width)));   // every ground picture is 512 px across
@@ -611,6 +612,27 @@ function pages() {
     const cOk = contrast.every(c => c.dots >= 8 && c.good / c.dots >= .9) && tipGone;
     cOk && zname >= 10 ? ok('gather', '/gathering-map/', 'dots stand out 3:1 from their ring on any ground: ' + contrast.map(c => `${c.name} ${c.good}/${c.dots}`).join(', '))
       : fail('gather', '/gathering-map/', 'dot contrast: ' + JSON.stringify({ contrast, zname, tipGone }));
+    // zone names read on snow and sand (board review 5 Dec: Winterspring, Dun Morogh, Tanaris washed out): at 1x the letters' colour stands 6:1
+    // above the middle of the name's box, which the dark halo keeps dark on any ground (without it: Tanaris 3.2:1, Winterspring 3.9:1)
+    {
+      await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); await pg.mouse.move(1, 1); await pg.waitForTimeout(1200);
+      const lc = [];
+      for (const name of ['Winterspring', 'Dun Morogh', 'Tanaris']) {
+        const r = await pg.evaluate(n => { const t = [...document.querySelectorAll('.gm-lb text')].find(x => x.textContent === n && x.getAttribute('visibility') === 'visible'); return t && t.getBoundingClientRect().toJSON(); }, name);
+        if (!r) { lc.push({ name, shown: false }); continue; }
+        const png = (await pg.screenshot({ clip: { x: r.x, y: r.y, width: r.width, height: r.height } })).toString('base64');
+        lc.push(await pg.evaluate(async ([png, name]) => {
+          const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob()), cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+          const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0); const px = cx.getImageData(0, 0, cv.width, cv.height).data, f = v => (v /= 255) <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4), L = [];
+          for (let i = 0; i < px.length; i += 4) L.push(.2126 * f(px[i]) + .7152 * f(px[i + 1]) + .0722 * f(px[i + 2]));
+          const c = getComputedStyle(document.querySelector('.gm-lb text:not(.gm-cn)')).fill.match(/[\d.]+/g).map(Number), hi = .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]);
+          L.sort((a, b) => a - b); const mid = L[Math.floor(L.length / 2)];
+          return { name, ratio: +((hi + .05) / (mid + .05)).toFixed(2) };
+        }, [png, name]));
+      }
+      lc.every(c => c.ratio >= 6) ? ok('gather', '/gathering-map/', 'zone names read on snow and sand at 1x: ' + lc.map(c => `${c.name} ${c.ratio}:1`).join(', '))
+        : fail('gather', '/gathering-map/', 'name contrast: ' + JSON.stringify(lc));
+    }
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();
   }
