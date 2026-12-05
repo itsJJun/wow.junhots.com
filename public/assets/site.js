@@ -678,8 +678,11 @@
     newestVers();
     var cur = newest && newest[key];
     if (!cur || (i.ver ? cmpVer(i.ver, cur) >= 0 : !a.since || cmpVer(cur, a.since) < 0)) return '';
-    return '<a class="ws-upd" href="' + a.zip + '" download title="' + esc(a.name + ' ' + cur + ' is out (yours: ' + (i.ver || 'older') + '). Unzip it into Interface\\AddOns, then restart WoW.') + '"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11.5v2h11v-2"/></svg><span>New ' +
-      esc(a.name + ' ' + cur) + '</span><em>Update</em></a>';
+    // the site only sees the save file, not the AddOns folder: a file saved by the old version can also mean the new one is
+    // installed but the game hasn't saved since. Say both, in place (5 Dec: Jun saw "Update" right after an install)
+    return '<a class="ws-upd" href="' + a.zip + '" download title="' + esc('Your ' + a.name + ' file was saved by ' + (i.ver || 'an older version') + '. Get ' + cur + ': unzip it into Interface\\AddOns, then restart WoW.') + '"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11.5v2h11v-2"/></svg><span>' +
+      esc(a.name + ' ' + cur) + '</span><em>Get</em></a>' +
+      '<small class="ws-updh" title="' + esc('Already installed ' + cur + '? The game writes the new file when you /reload or log out. Then load your game files here again.') + '">Have it? /reload, load again</small>';
   }
   function drawDots() {
     var m = meta(), n = KINDS.filter(function (k) { return m[k.key]; }).length;
