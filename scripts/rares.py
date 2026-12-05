@@ -3,7 +3,8 @@
 
   public/rares/data/rares.json
     r: [[npc id, name, min level, max level, rank (4 rare, 2 rare elite), new in Forever 0/1, uiMap, [x, y, x, y, ...],
-         [item id, ...] (its own loot, best first)], ...]
+         [item id, ...] (its own loot, best first), dungeon slug when every spot is by that dungeon's entrance, else 0], ...]
+    d: {dungeon slug: [name, icon]}   (the dungeons those rares stand by; the page links to /dungeons/#slug)
     i: {item id: [name, quality, icon, slug, item level]}   (so the page needs no 1.8 MB item index)
     z: {zone key: [zone name, continent (0 Kalimdor, 1 Eastern Kingdoms, 2 elsewhere), min level, max level, has a map 0/1]}
   The zone key is the uiMap when the zone has a map (/level-route/data/maps/<uiMap>.webp), else 'a' + the area id
@@ -78,9 +79,22 @@ def main():
         else:
             lo = min(r[2] for r in out if r[6] == um); hi = max(r[3] for r in out if r[6] == um)
             zones[um] = [npcs['z'][str(area)][0], 2, lo, hi, 0]
+    # a rare whose every spot is by a dungeon's entrance (Boahn by Wailing Caverns, Ambassador Bloodrage by Razorfen Downs):
+    # the page says so and links the dungeon. Questie gives monsters inside an instance the instance as their zone, so these
+    # are outside it (the open caves and yards by the door); the ones inside have no open-world spot and are not on this page.
+    dun, near = json.load(open(os.path.join(PUB, 'dungeons/data/dungeons.json')))['d'], {}
+    for r in out:
+        pts = list(zip(r[7][0::2], r[7][1::2])); best = None
+        for d in dun:
+            e = d.get('ent')
+            if not e or str(e['um']) != str(r[6]): continue
+            far = max(((x - e['x'] * 100) ** 2 + (y - e['y'] * 100) ** 2) ** .5 for x, y in pts)
+            if far <= 4.5 and (best is None or far < best[0]): best = (far, d)
+        r.append(best[1]['s'] if best else 0)
+        if best: near[best[1]['s']] = [best[1]['n'], best[1]['ic']]
     out.sort(key=lambda r: (r[2], r[1]))
     os.makedirs(os.path.join(PUB, 'rares/data'), exist_ok=True)
-    json.dump({'r': out, 'z': zones, 'i': items}, open(os.path.join(PUB, 'rares/data/rares.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+    json.dump({'r': out, 'z': zones, 'i': items, 'd': near}, open(os.path.join(PUB, 'rares/data/rares.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
     print('rares:', len(out), 'in', len(zones), 'zones;', sum(r[5] for r in out), 'new; not on a map:', len(skipped))
 
 

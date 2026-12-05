@@ -54,6 +54,10 @@
 .rr-sic.q2, .rr-lic.q2 { --qc: #1c8f0b; } .rr-sic.q3, .rr-lic.q3 { --qc: #2463b8; } .rr-sic.q4, .rr-lic.q4 { --qc: #7d3fb0; } .rr-sic.q5, .rr-lic.q5 { --qc: #b35c00; }
 .rr-more { padding: 0 10px 10px 40px; display: grid; gap: 8px; }
 .rr-where { margin: 0; font-size: 12.5px; color: var(--gbody); }
+.rr-dg { display: inline-flex; align-items: center; gap: 8px; justify-self: start; font-size: 13px; color: #e8c170; text-decoration: none; padding: 2px 8px 2px 2px; border-radius: 4px; transition: background-color .12s var(--ease); }
+.rr-dg:hover { background: #ffffff0d; text-decoration: underline; text-underline-offset: 2px; } .rr-dg:focus-visible { outline: 2px solid #e8c170; outline-offset: 1px; }
+.rr-dic { width: 22px; height: 22px; border-radius: 4px; box-shadow: 0 0 0 1px #000, 0 0 0 2px #6b4f2c; }
+html.ws-site[data-theme="light"] .rr-dg { color: #7a5410; }
 .rr-none { margin: 0; font-size: 12.5px; color: var(--gquiet); }
 .rr-loot { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .rr-loot a { display: flex; align-items: center; gap: 9px; text-decoration: none; font-size: 13.5px; padding: 2px 4px 2px 2px; border-radius: 4px; transition: background-color .12s var(--ease); }

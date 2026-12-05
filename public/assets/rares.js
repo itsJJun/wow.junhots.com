@@ -31,6 +31,11 @@
     return best;
   }
   function where(r) { var n = r[7].length / 2; return n === 1 ? 'Always at this spot' : 'Can be at any of ' + n + ' spots'; }
+  // by a dungeon's door: say which, with its icon, and link its Dungeons page
+  function door(r, plain) {
+    var d = r[9] && D.d[r[9]]; if (!d) return '';
+    return plain ? 'By the ' + esc(d[0]) + ' entrance' : '<a class="rr-dg" href="/dungeons/#' + esc(r[9]) + '">' + ic(d[1], 'rr-dic') + 'By the ' + esc(d[0]) + ' entrance</a>';
+  }
   function loot(r, big) {
     if (!r[8].length) return big ? '<p class="rr-none">No loot of its own: the usual drops for its level.</p>' : '';
     return big ? '<ul class="rr-loot">' + r[8].map(function (i) {
@@ -51,7 +56,7 @@
       '<button type="button" class="rr-rb" aria-expanded="' + on + '"><span class="rr-no">' + (withZone ? '' : NUM[r[0]]) + '</span>' +
       '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lv(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
       (withZone ? ' · ' + esc(D.z[r[6]][0]) : '') + '</small>' + (on ? '' : loot(r)) + '</span></button>' +
-      (on ? '<div class="rr-more"><p class="rr-where">' + where(r) + '</p>' + loot(r, true) + '</div>' : '') + '</li>';
+      (on ? '<div class="rr-more"><p class="rr-where">' + where(r) + '</p>' + door(r) + loot(r, true) + '</div>' : '') + '</li>';
   }
   function render() {
     if (!D.z[S.z]) S.z = (D.r.filter(function (r) { return r[0] === S.r; })[0] || [])[6] || '1413';
@@ -253,7 +258,7 @@
         return '<li class="' + (r[4] === 2 ? 'el' : '') + '"><i>' + NUM[r[0]] + '</i>' + esc(r[1]) + ' <small>' + lv(r).replace('Level ', '') + '</small></li>'; }).join('') + '</ul><small>Click to zoom in</small>';
     } else {
       var r = byId(+c.dataset.id);
-      tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lv(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em><small>' + where(r) +
+      tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lv(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em>' + (r[9] ? '<small>' + door(r, 1) + '</small>' : '') + '<small>' + where(r) +
         (r[8].length ? ' · drops ' + esc(D.i[r[8][0]][0]) + (r[8].length > 1 ? ' and ' + (r[8].length - 1) + ' more' : '') : '') + '</small>' +
         (low(r) ? '<small>Grey to you: no XP at level ' + ME + '</small>' : '');
     }
@@ -312,5 +317,7 @@
     for (var z in BYZ) BYZ[z].forEach(function (x, i) { NUM[x[0]] = i + 1; });
     var r0 = D.r.filter(function (x) { return x[0] === S.r; })[0]; if (r0) { S.z = r0[6]; fit(r0); }
     render(); game(); addEventListener('ws-files', game);
+    var li = root.querySelector('.rr-r.on'), ul = li && li.parentNode;   // opened on a rare: its row in view in the list (the list scrolls, not the page)
+    if (ul && ul.scrollHeight > ul.clientHeight) ul.scrollTop = li.offsetTop - ul.offsetTop - 8;
   }).catch(function () { root.innerHTML = '<p class="rr-meta">The rares did not load. Try again in a moment.</p>'; });
 })();

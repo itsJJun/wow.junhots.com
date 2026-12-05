@@ -778,6 +778,7 @@ function pages() {
       if (!r[7].length || r[7].some(v => !(v >= 0 && v <= 100))) bad.push(r[1] + ': spots');
       if (!(r[2] >= 1 && r[2] <= 63 && r[3] >= r[2])) bad.push(r[1] + ': level ' + r[2]);
       for (const i of r[8]) if (!R.i[i]) bad.push(r[1] + ': loot ' + i);
+      if (r[9] && !R.d[r[9]]) bad.push(r[1] + ': dungeon ' + r[9]);
     }
     for (const [k, z] of Object.entries(R.z)) if (z[4] && !fs.existsSync(path.join(ROOT, 'level-route', 'data', 'maps', k + '.webp'))) bad.push(z[0] + ': no map picture');
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
@@ -819,6 +820,11 @@ function pages() {
     await pg.goto(BASE + 'rares/?z=a16593', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
     await pg.click('.rr-r .rr-rb'); await pg.waitForTimeout(200); s = await st();
     s.zone === 'Zephras Isle' && s.nomap && s.rings > 0 && /any of \d+ spots/.test(s.where) ? ok('rares', '/rares/?z=a16593', `Zephras Isle (no map yet): ${s.rows} rares, ${s.rings} spots on a grid`) : fail('rares', '/rares/?z=a16593', JSON.stringify(s).slice(0, 300));
+    // a rare by a dungeon's door says so and links the dungeon (board review 2: Ambassador Bloodrage, Razorfen Downs)
+    await pg.goto(BASE + 'rares/?z=1413&r=7895', { waitUntil: 'load' }); await until(pg, async () => (await st()).on !== '', 10000);
+    const dg = await pg.evaluate(() => { const a = document.querySelector('.rr-r.on .rr-dg'); return a ? [a.textContent, a.getAttribute('href')] : null; });
+    dg && dg[0] === 'By the Razorfen Downs entrance' && dg[1] === '/dungeons/#razorfen-downs' && Object.keys(R.d).length >= 5
+      ? ok('rares', '/rares/?r=7895', `Ambassador Bloodrage: "${dg[0]}", links its dungeon (${R.r.filter(r => r[9]).length} rares by a dungeon door)`) : fail('rares', '/rares/?r=7895', JSON.stringify(dg));
     // The Barrens (board review 2): no two markers cover each other, close ones are a bubble with a count, a key says what the colours mean
     await pg.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); await pg.waitForTimeout(200);
     const ov = () => pg.evaluate(() => { const b = [...document.querySelectorAll('.rr-pin circle, .rr-cl rect')].map(c => c.getBoundingClientRect()); let n = 0;
