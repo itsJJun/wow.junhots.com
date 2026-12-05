@@ -2986,7 +2986,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
           if (tripSim(t3).bad <= sim.bad) { sts = t3; moved = true; run.forEach(function (y) { DUNMV.add(y); }); } }
         // a later visit to the same dungeon joins the one before when nothing in between is needed for it
         var runs = [], cur = null; if (!moved) sts.forEach(function (x, k) { if (stDun(x) === D) { if (cur && cur[1] === k - 1) cur[1] = k; else runs.push(cur = [k, k]); } });
-        for (var v = 1; v < runs.length && !moved; v++) { var grp = sts.slice(runs[v][0], runs[v][1] + 1);
+        // (the earlier visit waits for the later one first: when the earlier one is done, the later one stays where
+        // it was, so a file load can't move it; play check 5 Dec, Razorfen Downs)
+        for (var v = 1; v < runs.length && !moved; v++) { var g0 = sts.slice(runs[v - 1][0], runs[v - 1][1] + 1), grp = sts.slice(runs[v][0], runs[v][1] + 1);
+          var rest0 = sts.filter(function (y) { return g0.indexOf(y) < 0; }), at0 = rest0.indexOf(grp[0]), t4 = rest0.slice(0, at0).concat(g0, rest0.slice(at0));
+          if (tripSim(t4).bad <= sim.bad) { sts = t4; moved = true; g0.forEach(function (y) { DUNMV.add(y); }); continue; }
           var t2 = sts.slice(0, runs[v - 1][1] + 1).concat(grp, sts.slice(runs[v - 1][1] + 1).filter(function (y) { return grp.indexOf(y) < 0; }));
           if (tripSim(t2).bad <= sim.bad) { sts = t2; moved = true; grp.forEach(function (y) { DUNMV.add(y); }); } } }
       if (!moved) break;
