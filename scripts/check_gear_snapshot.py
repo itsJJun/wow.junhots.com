@@ -95,7 +95,9 @@ def run(lua_src, ver='?'):
         ex('ADDON_VERSION = "%s"; ev("PLAYER_LOGOUT")' % ver)
         check('the addon saves its own version (%s) for the website\'s update notice' % ver, get('db("addon")') == ver)
     # (1.15) talent ranks and your spells as their tooltips show them (Class spells: Jun's Shadow Bolt Rank 8 says 567 to 596 in game)
-    if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 15):
+    vt = tuple(int(x) for x in ver.split('.') if x.isdigit())
+    if vt >= (1, 15):
+        ex('NEW = %s' % ('true' if vt >= (1, 15, 1) else 'false'))   # 1.15.1+: the spellbook is read after login, not in Snapshot()
         ex('''C_Spell = {}
 function GetNumSpellTabs() return 1 end
 function GetSpellTabInfo() return "Demonology", nil, 0, 2 end
@@ -106,16 +108,52 @@ function GetSpellPowerCost() return { { cost = 315, type = 0 } } end
 function GetNumTalentTabs() return 3 end
 function GetNumTalents() return 2 end
 function GetTalentInfo(tab, i) if tab == 2 and i == 1 then return "Demonic Sacrifice", nil, 1, 1, 1, 1 end return "Other", nil, 1, 2, 0, 5 end
-ev("PLAYER_LOGOUT")''')
+ev(NEW and "PLAYER_ENTERING_WORLD" or "PLAYER_LOGOUT")''')
         tip = get('(function() local t = db("tips"); local e = type(t) == "table" and rawget(t, 11660); return type(e) == "table" and (e.d .. "|" .. tostring(e.c) .. "|" .. tostring(e.m)) or "" end)()') or ''
         empty = get('(function() local t = db("tips"); return type(t) == "table" and rawget(t, 172) ~= nil end)()')
         tal = get('(function() local t = db("talents"); local x = type(t) == "table" and rawget(t, 2); local r = type(x) == "table" and type(rawget(x, "t")) == "table" and rawget(rawget(x, "t"), "Demonic Sacrifice"); return tostring(r) .. "/" .. tostring(type(x) == "table" and rawget(x, "points")) end)()')
         check('your spells are saved as their tooltips show them (got "%s")' % tip, tip == 'Sends a shadowy bolt at the enemy, causing 567 to 596 Shadow damage.|2900|315')
         check('a spell with no tooltip text is left out', not empty)
         check('talent ranks are saved by name (got %s)' % tal, tal == '1/1')
-        ex('function GetSpellDescription() return "" end; ev("PLAYER_LOGOUT")')
+        if vt >= (1, 15, 1):
+            # release review 5 Dec: a few thousand calls, so never in combat, never on skill-ups or logout, once per gear set
+            ex('''READS = 0; local d0 = GetSpellDescription
+function GetSpellDescription(id) READS = READS + 1; if id == 11660 then return "Sends a shadowy bolt at the enemy, causing 600 to 630 Shadow damage." end return "" end
+COMBAT = true; function InCombatLockdown() return COMBAT end''')
+            ex('ev("SKILL_LINES_CHANGED"); ev("PLAYER_LOGOUT")')
+            check('a skill-up or logout reads no spells (read %s times)' % get('READS'), get('READS') == 0)
+            ex('ev("PLAYER_EQUIPMENT_CHANGED")')
+            check('a gear change in combat waits (read %s times)' % get('READS'), get('READS') == 0)
+            ex('COMBAT = false; ev("PLAYER_REGEN_ENABLED")')
+            t3 = get('(function() local t = db("tips"); local e = type(t) == "table" and rawget(t, 11660); return type(e) == "table" and e.d or "" end)()') or ''
+            check('out of combat the new numbers are read once (%s reads, "%s")' % (get('READS'), t3), '600 to 630' in t3 and get('READS') == 2)
+            ex('READS = 0; handler(nil, "PLAYER_EQUIPMENT_CHANGED"); handler(nil, "PLAYER_EQUIPMENT_CHANGED"); handler(nil, "PLAYER_EQUIPMENT_CHANGED"); runTimers()')
+            check('a whole gear set at once reads the spellbook once (%s reads, the test clock runs every timer)' % get('READS'), get('READS') <= 6)
+        ex('function GetSpellDescription() return "" end; ev(NEW and "PLAYER_ENTERING_WORLD" or "PLAYER_LOGOUT")')
         tip2 = get('(function() local t = db("tips"); local e = type(t) == "table" and rawget(t, 11660); return type(e) == "table" and e.d or "" end)()') or ''
-        check('a save while the spellbook answers nothing keeps the last tooltips', '567 to 596' in tip2)
+        check('a save while the spellbook answers nothing keeps the last tooltips', ('600 to 630' if vt >= (1, 15, 1) else '567 to 596') in tip2)
+    # (1.16) the spec comes from our own Junhots Gear first (drop plan step 6); Forever Leveling BiS only as the fallback
+    if vt >= (1, 16):
+        spec = lambda: '%s/%s' % (get('db("spec")'), get('db("specFrom")'))
+        ex('ForeverLevelingBiSDB = { chars = { ["Jun-"] = { spec = "affliction" } } }; GetUnitName = nil')
+        ex('JunhotsGearAPI = { Spec = function() return "WARLOCK", "demonology", "talents" end }; ev("PLAYER_LOGOUT")')
+        check('Junhots Gear\'s spec from your talents wins over Forever Leveling BiS (got %s)' % spec(), spec() == 'demonology/gear-talents')
+        ex('JunhotsGearAPI = { Spec = function() return "DRUID", "bear", "you" end }; ev("PLAYER_LOGOUT")')
+        check('your /jgear pick is saved with the site\'s own key (got %s)' % spec(), spec() == 'bear/gear-you')
+        ex('JunhotsGearAPI = { Spec = function() return "WARLOCK", "destruction", "guess" end }; ev("PLAYER_LOGOUT")')
+        check('a Junhots Gear guess loses to a real Forever Leveling BiS pick (got %s)' % spec(), spec() == 'affliction/flb')
+        ex('ForeverLevelingBiSDB = nil; ev("PLAYER_LOGOUT")')
+        check('a Junhots Gear guess never beats the talent points in the same file (got %s)' % spec(), spec() == 'None/None')
+        ex('function GetTalentInfo(tab, i) return "Other", nil, 1, 2, 0, 5 end; GearSnapshotDB.talents = nil; ev("PLAYER_LOGOUT")')   # a new character: no points yet
+        check('with no talent points and no Forever Leveling BiS the guess is used (got %s)' % spec(), spec() == 'destruction/gear-guess')
+        ex('JunhotsGearAPI = { Spec = function() error("broken") end }; ev("PLAYER_LOGOUT")')
+        check('a broken Junhots Gear keeps the last spec (got %s)' % spec(), spec() == 'destruction/gear-guess')
+        ex('JunhotsGearAPI = nil; function GetTalentInfo(tab, i) if tab == 3 and i == 1 then return "Bane", nil, 1, 1, 5, 5 end return "Other", nil, 1, 2, 0, 5 end; ev("PLAYER_LOGOUT")')
+        check('an old guess is dropped once the file has talent points, even with Junhots Gear gone (got %s)' % spec(), spec() == 'None/None')
+        ex('JunhotsGearAPI = { Spec = function() return "DRUID", "feral", "talents" end }; ForeverLevelingBiSDB = { chars = { ["Jun-"] = { spec = "bear" } } }; ev("PLAYER_LOGOUT")')
+        check('talents can\'t tell Bear from Feral: a Bear pick in Forever Leveling BiS stays (got %s)' % spec(), spec() == 'bear/flb')
+        ex('JunhotsGearAPI = nil; ForeverLevelingBiSDB = { chars = { ["Jun-"] = { spec = "demonology" } } }; ev("PLAYER_LOGOUT")')
+        check('without Junhots Gear, Forever Leveling BiS still works (got %s)' % spec(), spec() == 'demonology/flb')
     return fails
 
 

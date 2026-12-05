@@ -198,14 +198,17 @@
     return '<p class="cs-mhow">Copy one, then in the game type <kbd>/macro</kbd>, make a new macro and paste it in.' + (lv ? '' : ' Load your game files to see which ones you can use yet.') + '</p>' +
       '<div class="cs-mac">' + list.map(function (m) {
         var later = lv && m[2] > lv, i = all.indexOf(m), tal = m[7] || [], tn = TREES[S.c] || [];
-        // a talent macro: the chip names the talent; your file's points per tree say when you can't have it yet
-        // (the save has points per tree, not each talent, so with enough points it stays on)
-        var pts = GAME && GAME.cls === S.c && GAME.pts, miss = pts ? tal.filter(function (t) { return (pts[t[1]] || 0) < t[2] + 1; }) : [];
+        // a talent macro: the chip names the talent. Gear Snapshot 1.15+ saves each talent, so the chip says if you have it (idea 38, 5 Dec);
+        // older files only have points per tree, which only tell when you can't have it yet
+        var mine = GAME && GAME.cls === S.c, ex = mine && GAME.tal, pts = mine && GAME.pts;
+        var miss = ex ? tal.filter(function (t) { return !(ex[t[0]] > 0); }) : pts ? tal.filter(function (t) { return (pts[t[1]] || 0) < t[2] + 1; }) : [];
+        var have = ex && tal.length && !miss.length;
         var tTip = tal.map(function (t) { return t[0] + ' (' + (tn[t[1] - 1] || 'tree ' + t[1]) + ' talent, ' + (t[2] + 1) + '+ points there)'; }).join(', ');
         var off = later || miss.length;
         return '<article class="cs-mc' + (off ? ' later' : '') + '"><div class="cs-mh">' + ic(m[1]) + '<b>' + esc(m[0]) + '</b>' +
           '<span class="cs-mlv"' + (later ? ' title="You get it in ' + (m[2] - lv) + ' level' + (m[2] - lv > 1 ? 's' : '') + '"' : '') + '>Level ' + m[2] + '</span>' +
-          (tal.length ? '<span class="cs-tag t" title="Needs ' + esc(tTip) + (miss.length ? '. Your file: ' + miss.map(function (t) { return (pts[t[1]] || 0) + ' in ' + (tn[t[1] - 1] || 'tree ' + t[1]); }).join(', ') : '') + '">Talent</span>' : '') +
+          (tal.length ? (have ? '<span class="cs-tag t have" title="You have ' + esc(tal.map(function (t) { return t[0]; }).join(' and ')) + ' (your game file)">&#10003; Talent</span>'
+            : '<span class="cs-tag t" title="Needs ' + esc(tTip) + (miss.length ? '. Your file: ' + (ex ? miss.map(function (t) { return t[0]; }).join(', ') + ' not learned yet' : miss.map(function (t) { return (pts[t[1]] || 0) + ' in ' + (tn[t[1] - 1] || 'tree ' + t[1]); }).join(', ')) : '') + '">Talent</span>') : '') +
           (m[3] ? '<span class="cs-tag n" title="It uses a spell that is new in WoW Forever">New</span>' : '') +
           '<button type="button" class="cs-copy" data-copy="' + i + '">Copy</button></div>' +
           '<pre class="cs-mt">' + esc(m[4]) + '</pre><p class="cs-mw">' + what(m) + '</p></article>';
@@ -279,6 +282,7 @@
     var out = {};
     for (;;) { ws(); if (i >= n) return out; var m = /^([A-Za-z_]\w*)\s*=/.exec(src.slice(i, i + 200)); if (!m) return out; i += m[0].length; out[m[1]] = val(); }
   }
+  var TN = null; function talNames() { return TN || (TN = fetch('/data/talent-spells.json').then(function (r) { return r.json(); }).catch(function () { return {}; })); }
   function game() {
     if (!window.wsFiles || !wsFiles.get) return;
     wsFiles.get('snap').then(function (rec) {
@@ -291,6 +295,11 @@
       if (db.gear) Object.keys(db.gear).forEach(function (k) { var st = db.gear[k] && db.gear[k].stats; if (st) Object.keys(st).forEach(function (n) { if (/spl(pwr|dmg|heal)$/.test(n)) sp[n] = (sp[n] || 0) + (+st[n] || 0); }); });
       GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null, sp: Object.keys(sp).length ? sp : null,
         tips: db.tips && typeof db.tips === 'object' ? db.tips : null };   // (Gear Snapshot 1.15) your spells as their tooltips show them
+      // (Gear Snapshot 1.15) each talent's rank: by spell id on WoW Forever (/data/talent-spells.json names them), by name on other clients
+      var tt = db.talents ? Object.keys(db.talents).map(function (k) { return db.talents[k] && db.talents[k].t; }).filter(function (t) { return t && typeof t === 'object'; }) : [];
+      if (tt.length) { var G0 = GAME; talNames().then(function (N) { if (GAME !== G0) return; var ex = {};
+        tt.forEach(function (t) { Object.keys(t).forEach(function (k) { var nm = /^\d+$/.test(k) ? N[k] : k; if (nm) ex[nm] = Math.max(ex[nm] || 0, +t[k] || 0); }); });
+        GAME.tal = ex; if (D) draw(); }); }
       // your file picks your class, unless the address asked for another one
       if (first && !P.get('c') && GAME.cls !== S.c && CL.some(function (x) { return x[0] === GAME.cls; })) load(GAME.cls); else if (D) draw();
     }).catch(function () {});
