@@ -329,5 +329,5 @@ html.ws-site[data-theme="light"] .hd-skb { background: #e6dfcf; box-shadow: inse
   .hd-rec .hq-head h1 { grid-row: 1; grid-column: 2; font-size: 24px !important; margin: 0 !important; }
   .hd-rec .hq-head .hq-share { grid-row: 1; grid-column: 3; }
   .hd-rec .hq-head .hq-meta, .hd-rec .hq-head .hd-learn { grid-column: 1 / -1; }
-  .hd-rec .hd-learn { display: block; line-height: 1.55; } .hd-rec .hd-learn .hd-k { margin-right: 6px; } .hd-rec .hd-learn .hd-trd { display: inline-block; margin-left: 6px; }
+  .hd-rec .hd-learn { display: block; line-height: 1.55; } .hd-rec .hd-learn .hd-k { display: inline; margin-right: 6px; } .hd-rec .hd-learn .hd-trd { display: inline-block; margin-left: 6px; }
 }
