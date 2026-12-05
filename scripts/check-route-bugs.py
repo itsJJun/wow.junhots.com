@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Every Level route bug Jun reported keeps a check (scripts/data/route-bugs.json).
+
+Fails when a bug has no check, when a check's rule text is no longer in its script (a check removed or renamed),
+when a saved case file is gone, or when a data assertion fails. Gaps (a bug whose check is still to be written) carry a
+"todo": listed every run, and a failure with STRICT=1.
+  python3 scripts/check-route-bugs.py
+"""
+import json, os, sys, glob
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+D = os.path.join(ROOT, 'public/level-route/data')
+REG = json.load(open(os.path.join(ROOT, 'scripts/data/route-bugs.json')))
+
+
+def routes(base_only=True):
+    for f in sorted(glob.glob(os.path.join(D, 'routes', '*.json'))):
+        if base_only and f.endswith('-opt.json'):
+            continue
+        yield os.path.basename(f)[:-5], json.load(open(f))
+
+
+def a_no_zero_time():
+    """Treant Muisek (3 Dec): an objective line never counts 0 seconds."""
+    bad = []
+    for rid, r in routes(False):
+        for i, s in enumerate(r['steps']):
+            if s.get('t') == 'do' and s.get('q') and s.get('ds') == 0:
+                bad.append('%s line %d quest %s: 0 s' % (rid, i + 1, s['q']))
+    return bad
+
+
+def a_warlock_hot_and_itchy():
+    """An Imp's Request (4 Dec): no warlock route takes An Imp's Request (8419, Zevrost doesn't give it on WoW Forever);
+    every warlock route takes, does and hands in Hot and Itchy (8420) from Impsy."""
+    bad = []
+    for rid, r in routes(False):
+        if not rid.endswith('-Warlock') and not rid.endswith('-Warlock-opt'):
+            continue
+        k = {s.get('t') for s in r['steps'] if s.get('q') == 8420}
+        if any(s.get('q') == 8419 and s.get('t') in ('accept', 'do', 'turnin') for s in r['steps']):
+            bad.append(rid + ": An Imp's Request (8419) is on the route")
+        if not {'accept', 'do', 'turnin'} <= k:
+            bad.append(rid + ': Hot and Itchy (8420) missing a line: has ' + ','.join(sorted(k)))
+    return bad
+
+
+def a_live_matches_main():
+    """A merged fix that never reached players (4 Dec): the live route page is the one on main. Only with LIVE=1 (after
+    a deploy), as a pull request is not live yet."""
+    if not os.environ.get('LIVE'):
+        return None
+    import urllib.request, hashlib, re
+    want = open(os.path.join(ROOT, 'public/level-route/index.html'), 'rb').read()
+    import time
+    for _ in range(int(os.environ.get('LIVE_TRIES', '20'))):   # (a deploy takes a minute or two after the merge)
+        got = urllib.request.urlopen(urllib.request.Request('https://wow.junhots.com/level-route/?v=%d' % time.time(), headers={'User-Agent': 'Mozilla/5.0 (route-live-check)'}), timeout=30).read()
+        got = re.sub(rb'<script[^>]*static\.cloudflareinsights\.com[^>]*></script>\n?', b'', got)   # (Cloudflare's own analytics tag)
+        if hashlib.sha1(want).digest() == hashlib.sha1(got).digest():
+            return []
+        time.sleep(30)
+    return ['live /level-route/ still differs from main after the deploy']
+
+
+def a_teleport_before_npc():
+    """Sanath Lim-yo (2 Dec): an NPC only a teleport reaches (Archmage Xylem, Haleh) has the teleport line before it."""
+    M = json.load(open(os.path.join(D, 'route-meta.json')))['quests']; names = {'Archmage Xylem', 'Haleh'}; bad = []
+    for rid, r in routes(False):
+        S = r['steps']
+        for i, s in enumerate(S):
+            m = M.get(str(s.get('q')))
+            if not m or s.get('t') not in ('accept', 'turnin') or (m[3] if s['t'] == 'accept' else m[4]) not in names:
+                continue
+            ok = False
+            for t in reversed(S[:i]):
+                if t.get('acc') and t.get('up'): ok = True; break
+                if t.get('t') in ('fly', 'hearth') or t.get('acc'): break
+            if not ok: bad.append('%s line %d: %s at %s with no teleport line before it' % (rid, i + 1, m[0], m[3] if s['t'] == 'accept' else m[4]))
+    return bad
+
+
+def a_gather_has_do():
+    """Winter Frontier Fishery (4 Dec): a quest you must fetch something for (fish, battleground marks: the list in
+    scripts/route-nodo.cjs) has a Do line between its pickup and its hand-in."""
+    src = open(os.path.join(ROOT, 'scripts/route-nodo.cjs')).read()
+    import re
+    ids = {int(x) for x in re.findall(r'(\d{3,6}):', src[src.index('const NEED'):src.index('let n = 0')])}
+    bad = []
+    for rid, r in routes(False):
+        did = set()
+        for i, s in enumerate(r['steps']):
+            q = s.get('q')
+            if not q: continue
+            if s.get('t') == 'accept': did.discard(q)
+            elif s.get('t') == 'do': did.add(q)
+            elif s.get('t') == 'turnin' and q in ids and q not in did:
+                bad.append('%s line %d: hand-in of %s with no Do line before it' % (rid, i + 1, q))
+    return bad
+
+
+ASSERT = {'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
+          'live-matches-main': a_live_matches_main}
+
+fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
+for b in REG['bugs']:
+    if b.get('todo'):
+        n_todo += 1
+        (fails if os.environ.get('STRICT') else todo).append('%s (%s): no check yet: %s' % (b['id'], b['date'], b['todo']))
+        continue
+    if not b.get('checks'):
+        fails.append('%s (%s): no check' % (b['id'], b['date']))
+        continue
+    ok = True
+    for c in b['checks']:
+        if 'case' in c:
+            if not os.path.exists(os.path.join(ROOT, 'scripts/route-cases', c['case'])):
+                ok = False; fails.append('%s: saved case %s is gone' % (b['id'], c['case']))
+        elif 'script' in c:
+            p = os.path.join(ROOT, c['script'])
+            if not os.path.exists(p):
+                ok = False; fails.append('%s: %s is gone' % (b['id'], c['script']))
+            elif c['rule'] not in open(p, encoding='utf-8').read():
+                ok = False; fails.append('%s: rule "%s" is no longer in %s' % (b['id'], c['rule'], c['script']))
+        elif 'assert' in c:
+            fn = ASSERT.get(c['assert'])
+            if not fn:
+                ok = False; fails.append('%s: unknown assertion %s' % (b['id'], c['assert'])); continue
+            r = fn()
+            if r is None:
+                skipped += 1; continue
+            if r:
+                ok = False; fails.extend('%s: %s' % (b['id'], x) for x in r[:10])
+    n_ok += ok
+for f in todo:
+    print('TODO ' + f)
+for f in fails:
+    print('FAIL ' + f)
+print('route bugs: %d reported, %d with a passing check, %d still need a check%s' % (
+    len(REG['bugs']), n_ok, n_todo, ', %d live-only checks skipped' % skipped if skipped else ''))
+sys.exit(1 if fails else 0)
