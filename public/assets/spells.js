@@ -1,0 +1,188 @@
+// Class spells (5 Dec, idea #13 from the wowf.io study): every trainer spell of every class on WoW Forever, the tooltip
+// text from the game files, the usual trainer cost, and what changed from Classic (changed words marked).
+// Two views: new spells by the level you get them, or every rank (what to train at each level, with the total).
+// Your Gear Snapshot file picks your class and level. Data: /class-spells/data/<class>.json (scripts/class_spells.py).
+(function () {
+  'use strict';
+  var root = document.getElementById('cs'); if (!root) return;
+  var ICON = 'https://wow.zamimg.com/images/wow/icons/medium/';
+  var CL = [['WARRIOR', 'Warrior', '#c69b6d'], ['PALADIN', 'Paladin', '#f48cba'], ['HUNTER', 'Hunter', '#aad372'], ['ROGUE', 'Rogue', '#fff468'], ['PRIEST', 'Priest', '#ffffff'],
+    ['SHAMAN', 'Shaman', '#0070dd'], ['MAGE', 'Mage', '#3fc7eb'], ['WARLOCK', 'Warlock', '#8788ee'], ['DRUID', 'Druid', '#ff7c0a']];
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var slug = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); };
+  function coin(c) {
+    if (c == null) return '';
+    c = Math.round(c); var g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, k = c % 100;
+    return '<span class="coin">' + (g ? '<span class="g">' + g + '<span class="u"></span></span>' : '') + (s ? '<span class="s">' + s + '<span class="u"></span></span>' : '') +
+      (k && !g ? '<span class="c">' + k + '<span class="u"></span></span>' : '') + '</span>';
+  }
+  // changed words come wrapped in \u0001 ... \u0002
+  var marked = function (t) { return esc(t).replace(/\u0001/g, '<mark>').replace(/\u0002/g, '</mark>'); };
+  var plain = function (t) { return String(t || '').replace(/[\u0001\u0002]/g, ''); };
+  function ic(name) { return '<img class="cs-ic" src="' + ICON + esc(name || 'inv_misc_questionmark') + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'; }
+
+  var P = new URLSearchParams(location.search), IDX = null, D = null, GAME = null;
+  var who = window.WFCHAR ? WFCHAR.get() : {};
+  var S = { c: (P.get('c') || who.cls || 'WARRIOR').toUpperCase(), v: P.get('v') === 'ranks' ? 'ranks' : 'new', f: P.get('f') || '', q: P.get('q') || '', open: {}, rk: {}, deep: P.get('s') || '' };
+  if (!CL.some(function (x) { return x[0] === S.c; })) S.c = 'WARRIOR';
+  var cls = function () { return CL.filter(function (x) { return x[0] === S.c; })[0]; };
+  var level = function () { return GAME && GAME.cls === S.c ? GAME.level : who.cls === S.c ? +who.level || 0 : 0; };
+
+  function url() {
+    var p = new URLSearchParams();
+    if (S.c !== ((who.cls || 'WARRIOR').toUpperCase())) p.set('c', S.c.toLowerCase());
+    if (S.v === 'ranks') p.set('v', 'ranks'); if (S.f) p.set('f', S.f); if (S.q) p.set('q', S.q);
+    var q = p.toString(); history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
+  }
+  function shown() {
+    var q = S.q.trim().toLowerCase();
+    return D.s.map(function (s, i) { return i; }).filter(function (i) {
+      var s = D.s[i];
+      if (S.f === 'c' && s[3] !== 'c') return false;
+      if (S.f === 'n' && s[3] !== 'n') return false;
+      return !q || s[0].toLowerCase().indexOf(q) >= 0 || plain(s[4][s[4].length - 1][3]).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  var TAG = { n: '<span class="cs-tag n" title="Not in Classic">New</span>', c: '<span class="cs-tag c" title="Different from Classic in the game\'s own files: open it to see what changed">Changed</span>' };
+  var FACT = ['Cost', 'Cast', 'Cooldown', 'Range', 'Lasts'];
+
+  function body(i) {
+    var s = D.s[i], k = S.rk[i] != null ? S.rk[i] : s[4].length - 1, r = s[4][k];
+    var rn = function (x, j) { return x[9] || 'Rank ' + (j + 1); };
+    var chips = s[4].length > 1 ? '<div class="cs-rks" role="group" aria-label="Rank">' + s[4].map(function (x, j) {
+      // two ranks at the same level (a Rank 10 not sold by the trainer, Polymorph: Turtle): the chip says which one
+      var twin = s[4].some(function (y, i) { return i !== j && y[1] === x[1]; });
+      var short = /^Rank (\d+)$/.test(rn(x, j)) ? 'R' + rn(x, j).slice(5) : rn(x, j);
+      return '<button type="button" data-rk="' + j + '"' + (j === k ? ' aria-pressed="true"' : '') + ' title="' + esc(rn(x, j)) + ', level ' + x[1] +
+        (x[2] != null ? ', trainer ' + Math.round(x[2] / 100) / 100 + 'g' : j ? ', not sold by the trainer' : '') + '">' + x[1] + (twin ? '<small>' + esc(short) + '</small>' : '') + '</button>';
+    }).join('') + '</div>' : '';
+    var facts = r[5].map(function (f, j) {
+      var was = r[6] && r[6][j] !== f ? r[6][j] : null;
+      if (!f && !was) return '';
+      return '<span' + (was != null ? ' class="ch" title="Classic: ' + esc(was || 'none') + '"' : '') + '>' + esc(f || (j === 2 ? 'No cooldown' : '—')) + (was != null ? ' <s>' + esc(was || 'none') + '</s>' : '') + '</span>';
+    }).filter(Boolean).join('');
+    var lvTxt = (s[4].length > 1 ? '<span>' + esc(rn(r, k)) + '</span>' : '') +
+      (r[8] ? '<span class="ch" title="Classic: level ' + r[8] + '">Level ' + r[1] + ' <s>' + r[8] + '</s></span>' : '<span>Level ' + r[1] + '</span>');
+    return chips +
+      '<div class="cs-facts">' + lvTxt + facts + (r[2] != null ? '<span class="cs-tr">Trainer ' + coin(r[2]) + '</span>' : '') + '</div>' +
+      '<p class="cs-tx" title="As written in WoW Forever\'s own game files (the tooltip text and numbers)">' + (r[3] ? marked(r[3]) : '<i>No tooltip text in the game files.</i>') + '</p>' +
+      (r[4] ? '<div class="cs-cl"><b title="From the Classic game files">In Classic</b><p>' + marked(r[4]) + '</p></div>' : r[7] === 'n' && s[3] !== 'n' ? '<div class="cs-cl"><b>In Classic</b><p>This rank is new in WoW Forever.</p></div>' : '');
+  }
+  function row(i, rank) {
+    var s = D.s[i], o = !!S.open[i], r = rank != null ? s[4][rank] : null;
+    var sub = rank != null ? 'Rank ' + (rank + 1) + (s[1] ? ' · ' + esc(s[1]) : '') : (s[1] ? esc(s[1]) + ' · ' : '') + (s[4].length > 1 ? s[4].length + ' ranks' : '1 rank');
+    var cost = r ? r[2] : s[4][0][2];
+    var tag = r ? (r[7] === 'n' && s[3] === 'n' ? TAG.n : r[7] === 'c' ? TAG.c : r[7] === 'n' ? '<span class="cs-tag n" title="This rank is not in Classic">New rank</span>' : '') : TAG[s[3]] || '';
+    return '<div class="cs-sp' + (o ? ' open' : '') + '" data-i="' + i + '"' + (rank != null ? ' data-r="' + rank + '"' : '') + ' id="' + slug(s[0]) + (rank != null ? '-' + (rank + 1) : '') + '">' +
+      '<button type="button" class="cs-h" aria-expanded="' + o + '">' + ic(s[2]) +
+      '<span class="cs-nm"><b>' + esc(s[0]) + '</b><small>' + sub + '</small></span>' + (tag || '<span></span>') +
+      '<span class="cs-co">' + (cost != null ? coin(cost) : '') + '</span><i class="cs-car" aria-hidden="true"></i></button>' +
+      (o ? '<div class="cs-b">' + body(i) + '</div>' : '') + '</div>';
+  }
+  function draw() {
+    var c = cls(), lv = level(), list = shown(), groups = {}, total = {};
+    if (S.v === 'new') list.forEach(function (i) { var l = D.s[i][4][0][1]; (groups[l] = groups[l] || []).push([i, null]); });
+    else list.forEach(function (i) { D.s[i][4].forEach(function (r, k) { (groups[r[1]] = groups[r[1]] || []).push([i, k]); total[r[1]] = (total[r[1]] || 0) + (r[2] || 0); }); });
+    var lvs = Object.keys(groups).map(Number).sort(function (a, b) { return a - b; });
+    var n = IDX[S.c] || [D.s.length, 0, 0], nC = D.s.filter(function (s) { return s[3] === 'c'; }).length, nN = D.s.filter(function (s) { return s[3] === 'n'; }).length;
+    var nowCost = 0; if (lv) D.s.forEach(function (s) { s[4].forEach(function (r) { if (r[1] <= lv && r[2]) nowCost += r[2]; }); });
+    var html = '<div class="cs-head"><span class="cs-crest">' + ic('classicon_' + S.c.toLowerCase()) + '</span><div><h1>' + esc(c[1]) + ' spells</h1>' +
+      '<p class="cs-meta">' + n[0] + ' trainer spells on WoW Forever · <b>' + nC + '</b> changed from Classic · <b>' + nN + '</b> new</p></div></div>' +
+      '<div class="cs-cls" role="tablist" aria-label="Class">' + CL.map(function (x) {
+        return '<button type="button" role="tab" data-c="' + x[0] + '" aria-selected="' + (x[0] === S.c) + '" style="--cc:' + x[2] + '" title="' + x[1] + '">' + ic('classicon_' + x[0].toLowerCase()) + '<span>' + x[1] + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="cs-bar"><div class="cs-seg" role="group" aria-label="Show">' +
+      '<button type="button" data-v="new"' + (S.v === 'new' ? ' aria-pressed="true"' : '') + ' title="Each spell once, at the level you first get it">New spells</button>' +
+      '<button type="button" data-v="ranks"' + (S.v === 'ranks' ? ' aria-pressed="true"' : '') + ' title="Every rank at the level the trainer teaches it, with the cost per level">Every rank</button></div>' +
+      '<div class="cs-seg" role="group" aria-label="Filter">' +
+      '<button type="button" data-f=""' + (!S.f ? ' aria-pressed="true"' : '') + '>All</button>' +
+      '<button type="button" data-f="c"' + (S.f === 'c' ? ' aria-pressed="true"' : '') + '><i class="d c"></i>Changed <small>' + nC + '</small></button>' +
+      '<button type="button" data-f="n"' + (S.f === 'n' ? ' aria-pressed="true"' : '') + '><i class="d n"></i>New <small>' + nN + '</small></button></div>' +
+      '<label class="cs-q"><input type="search" placeholder="Find a spell" value="' + esc(S.q) + '" aria-label="Find a spell"></label>' +
+      '<span class="cs-you">' + (lv ? 'Level <b>' + lv + '</b>' + (nowCost ? ' · ' + coin(nowCost) + ' to train to here' : '') : '<button type="button" class="cs-load" data-ws-files>Load your game files</button> to mark your level') + '</span></div>' +
+      '<div class="cs-list">';
+    lvs.forEach(function (l) {
+      var ahead = lv && l > lv ? l - lv : 0, past = lv && l <= lv;
+      html += '<section class="cs-lv' + (past ? ' past' : '') + (lv && l > lv && (lvs.filter(function (x) { return x > lv; })[0] === l) ? ' next' : '') + '">' +
+        '<h2><span>Level ' + l + '</span>' + (ahead ? '<small>in ' + ahead + ' level' + (ahead > 1 ? 's' : '') + '</small>' : '') +
+        (S.v === 'ranks' && total[l] ? '<em>' + coin(total[l]) + '</em>' : '') + '</h2>' +
+        groups[l].map(function (x) { return row(x[0], x[1]); }).join('') + '</section>';
+    });
+    if (!lvs.length) html += '<p class="cs-none">No spell matches. <button type="button" class="cs-load" data-clear>Show all</button></p>';
+    html += '</div><p class="cs-foot">Numbers at the level you learn each rank, without talents or gear. Forever: the game files. Classic: CMaNGOS. ' +
+      'Trainer costs: What\'s Training Forever data (MIT).</p>';
+    var y = scrollY; root.innerHTML = html; scrollTo(0, y);
+  }
+  function load(c) {
+    S.c = c; S.open = {}; S.rk = {};
+    return fetch('/class-spells/data/' + c.toLowerCase() + '.json').then(function (r) { return r.json(); }).then(function (d) {
+      D = d; draw(); url();
+      if (S.deep) {
+        var k = -1; D.s.forEach(function (s, i) { if (slug(s[0]) === S.deep) k = i; }); S.deep = '';
+        if (k >= 0) { S.open[k] = true; draw(); var el = document.getElementById(slug(D.s[k][0])); if (el) el.scrollIntoView({ block: 'center' }); }
+      }
+    });
+  }
+
+  root.addEventListener('click', function (e) {
+    var b;
+    if ((b = e.target.closest('[data-c]'))) { if (b.dataset.c !== S.c) load(b.dataset.c); return; }
+    if ((b = e.target.closest('[data-v]'))) { S.v = b.dataset.v; S.open = {}; draw(); url(); return; }
+    if ((b = e.target.closest('[data-f]'))) { S.f = b.dataset.f; draw(); url(); return; }
+    if ((b = e.target.closest('[data-clear]'))) { S.f = ''; S.q = ''; draw(); url(); return; }
+    if ((b = e.target.closest('[data-rk]'))) { var sp = b.closest('.cs-sp'), i = +sp.dataset.i; S.rk[i] = +b.dataset.rk; sp.querySelector('.cs-b').innerHTML = body(i); return; }
+    if ((b = e.target.closest('.cs-h'))) {
+      var el = b.closest('.cs-sp'), j = +el.dataset.i, rank = el.dataset.r;
+      if (rank != null) S.rk[j] = +rank;
+      S.open[j] = !S.open[j]; if (!S.open[j]) delete S.rk[j];
+      el.outerHTML = row(j, rank != null ? +rank : null);
+      // the same spell's other rank rows (Every rank view) stay as they are
+    }
+  });
+  root.addEventListener('input', function (e) {
+    if (!e.target.matches('.cs-q input')) return;
+    S.q = e.target.value; var pos = e.target.selectionStart; draw(); url();
+    var inp = root.querySelector('.cs-q input'); if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (x) {} }
+  });
+
+  // ---------------------------------------------------------------- your game file: class and level
+  function parseLua(src) {
+    var i = 0, n = src.length;
+    function ws() { for (;;) { while (i < n && /\s/.test(src[i])) i++; if (src[i] === '-' && src[i + 1] === '-') { while (i < n && src[i] !== '\n') i++; } else return; } }
+    function str() { var q = src[i++], s = ''; while (i < n && src[i] !== q) { if (src[i] === '\\') { i++; var c = src[i]; s += c === 'n' ? '\n' : c === 't' ? '\t' : c; } else s += src[i]; i++; } i++; return s; }
+    function val() {
+      ws(); var c = src[i];
+      if (c === '{') return tbl();
+      if (c === '"' || c === "'") return str();
+      var m = /^(-?[0-9.]+(?:e[-+]?\d+)?|true|false|nil)/i.exec(src.slice(i, i + 40));
+      if (m) { i += m[0].length; return m[0] === 'true' ? true : m[0] === 'false' ? false : m[0] === 'nil' ? null : +m[0]; }
+      throw new Error('bad lua at ' + i);
+    }
+    function tbl() {
+      i++; var o = {}, k = 1;
+      for (;;) {
+        ws(); if (src[i] === '}') { i++; return o; }
+        if (src[i] === '[') { i++; var key = val(); ws(); i++; ws(); i++; o[key] = val(); }
+        else { var m = /^[A-Za-z_]\w*\s*=(?!=)/.exec(src.slice(i, i + 80)); if (m) { i += m[0].length; o[m[0].replace(/\s*=$/, '')] = val(); } else o[k++] = val(); }
+        ws(); if (src[i] === ',' || src[i] === ';') i++;
+      }
+    }
+    var out = {};
+    for (;;) { ws(); if (i >= n) return out; var m = /^([A-Za-z_]\w*)\s*=/.exec(src.slice(i, i + 200)); if (!m) return out; i += m[0].length; out[m[1]] = val(); }
+  }
+  function game() {
+    if (!window.wsFiles || !wsFiles.get) return;
+    wsFiles.get('snap').then(function (rec) {
+      if (!rec || !rec.data) return;
+      var db; try { db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB; } catch (e) { return; }
+      if (!db || !db.class) return;
+      var first = !GAME; GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0 };
+      // your file picks your class, unless the address asked for another one
+      if (first && !P.get('c') && GAME.cls !== S.c && CL.some(function (x) { return x[0] === GAME.cls; })) load(GAME.cls); else if (D) draw();
+    }).catch(function () {});
+  }
+
+  fetch('/class-spells/data/index.json').then(function (r) { return r.json(); }).then(function (x) { IDX = x; return load(S.c); }).then(function () {
+    game(); addEventListener('ws-files', game);
+  }).catch(function () { root.innerHTML = '<p class="cs-meta">The spells did not load. Try again in a moment.</p>'; });
+})();
