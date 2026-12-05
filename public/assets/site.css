@@ -571,3 +571,15 @@ html.ws-site main.wrap:has(> section.gp) div.tile { border: 0 !important; border
 html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-left: 0 !important; padding-left: 0; }
 @media (max-width: 760px) { html.ws-site main.wrap:has(> section.gp) div.tile { border-left: 0 !important; padding: 6px 0; border-top: 1px solid var(--line) !important; } html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-top: 0 !important; } }
 html.ws-site .sitem .shead .right .small { white-space: nowrap; }
+/* ---- Rich look on every tool page (5 Dec, idea #2): the tool's icon in the gold ring before its title, and the faded
+   zone map of its home group behind the top of the page (build_site.page_crest) ---- */
+html.ws-site h1.ws-h1c { display: flex; align-items: center; gap: 12px; }
+.ws-crest { width: 52px; height: 52px; flex: none; display: inline-grid; place-items: center;
+  background: url(/assets/ui/hl-ring-in.png) center / 44px no-repeat, url(/assets/ui/hl-ring.png) center / 52px no-repeat; }
+.ws-crest img { width: 30px; height: 30px; border-radius: 50%; display: block; }
+.ws-headart { position: absolute; z-index: -1; top: 0; left: var(--ws-sw); right: 0; height: 230px; pointer-events: none;
+  background: var(--art) 78% 50% / cover no-repeat; opacity: .26; filter: saturate(.75);
+  -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 70%);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 70%); mask-composite: intersect; }
+html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6) sepia(.2); }
+@media (max-width: 900px) { .ws-headart { left: 0; height: 170px; } .ws-crest { width: 44px; height: 44px; background-size: 37px, 44px; } .ws-crest img { width: 25px; height: 25px; } }
