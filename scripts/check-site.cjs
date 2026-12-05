@@ -834,7 +834,10 @@ function pages() {
     s = await st();
     const sp = R.r.find(r => r[1] === "Shal'ma")[7].length / 2;
     s.rings === sp && s.loot >= 1 && new RegExp('any of ' + sp + ' spots').test(s.where) && /[?&]r=276198/.test(pg.url()) ? ok('rares', '/rares/?z=1411', `Shal'ma: ${s.rings} spots on the map, ${s.loot} loot`) : fail('rares', '/rares/?z=1411', `picked: ${JSON.stringify(s).slice(0, 300)}`);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).on !== '', 10000); s = await st();
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).on !== '', 10000);
+    // (the mouse stays where the row button was; after the reload the picked row scrolls into view, so another row can sit
+    // under it, and hovering a row shows that rare's spots: move the mouse off the page, as a person would)
+    await pg.mouse.move(1, 1); await until(pg, async () => (await st()).rings === sp, 3000); s = await st();
     s.on === "Shal'ma" && s.rings === sp ? ok('rares', '/rares/', 'a picked rare stays after a reload') : fail('rares', '/rares/', `after a reload: "${s.on}", ${s.rings} spots`);
     // a pin on the map picks its rare too
     await pg.click('.rr-pin:not(.on)', { force: true }); await pg.waitForTimeout(250); s = await st();
