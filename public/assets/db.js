@@ -591,8 +591,8 @@
     else if (h.it) {
       var bits = [];
       if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '')); }
-      if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + esc(and(dz.slice(0, 3))) + (dz.length > 3 ? ' and more' : '') : '')); }
-      if (h.b) bits.push('drops from a boss in ' + esc(h.b[0][0]));
+      if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
+      if (h.b && !h.d) bits.push('drops from a boss in ' + esc(h.b[0][0]));   // one drop clause is enough for the short line
       if (h.q) bits.push('is a quest reward');
       if (h.o) bits.push('is found in ' + esc(h.o[0][1]));
       if (h.ct) bits.push('comes in ' + esc(h.ct[0][1]));

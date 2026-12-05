@@ -290,6 +290,7 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 html.ws-site[data-theme="light"] .hd-rec .hq-head::before { filter: invert(1) sepia(.5) saturate(.9) contrast(1.15); opacity: .75; }
 .hd-learn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 7px; font-size: 13.5px; color: color-mix(in srgb, var(--ink) 88%, var(--muted)); }
 .hd-learn .hd-k { margin-right: 2px; }
+.hd-rec .hd-learn { display: block; line-height: 1.6; } .hd-rec .hd-learn .hd-k { display: inline; margin-right: 8px; } .hd-rec .hd-learn .hd-trd { display: inline-block; margin-left: 8px; vertical-align: 1px; }   /* one flowing line: a long source wraps like text, the label stays beside it */
 .hd-trd { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 4px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line2, #4d463a); }   /* quiet: a fact, not news */
 .hd-trd.bop { color: #e8a25a; background: #e8a25a14; box-shadow: inset 0 0 0 1px #e8a25a55; }   /* warm: you must get it yourself */
 html.ws-site[data-theme="light"] .hd-trd.bop { color: #9a5a14; }
@@ -316,7 +317,7 @@ html.ws-site[data-theme="light"] .hd .hd-il.q2t { color: #138a00; } html.ws-site
 html.ws-site[data-theme="light"] .hd .hd-il.q4t { color: #7b2fb0; } html.ws-site[data-theme="light"] .hd .hd-il.q5t { color: #b85c00; }
 html.ws-site[data-theme="light"] .hd-new { color: #2f7a3a; border-color: #2f7a3a66; }
 /* Copy link sits on the art: give it its own dark glass so it stays readable */
-.hd-rec .hq-head .hq-share { align-self: flex-start; padding: 4px 10px; border-radius: 999px; color: var(--ink);
+.hd-rec .hq-head .hq-share { white-space: nowrap; flex: none; align-self: flex-start; padding: 4px 10px; border-radius: 999px; color: var(--ink);
   background: color-mix(in srgb, var(--bg, #121110) 78%, transparent); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(3px); }
 /* light theme: paper tones for the divider, the VENDOR tag and the empty skill bar (board 5 Dec) */
 html.ws-site[data-theme="light"] .hd .hq-rule { opacity: .28; }
