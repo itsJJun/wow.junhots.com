@@ -99,6 +99,8 @@ const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirna
 fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14150,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
   `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n` +
   // your loot log (Gear Snapshot 1.9+): Bazzalan looted 4 times, Satyrskin Cloak seen twice, Linen Cloth (white) and a cape off another boss's list
+  // bags (Gear Snapshot 1.7+): Searing Dagger in this character's bags, Crystalline Cuffs in an alt's bank
+  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[273003] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[14148] = 1,\n},\n},\n},\n},\n` +
   `["loot"] = {\n["m"] = {\n[11519] = {\n["n"] = 4,\n["c"] = 120,\n["i"] = {\n[273005] = 2,\n[2589] = 3,\n[14149] = 1,\n},\n},\n},\n},\n}\n`);
 // a level 40 Warlock with no points in Demonology (Class macros: a talent macro it can't have greys out, 5 Dec)
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
@@ -694,6 +696,11 @@ function pages() {
       yo.filter(b => b.n !== 'Bazzalan').every(b => !b.k && !b.x && Object.values(b.rows).every(v => !v))
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'your kills from the loot log: Bazzalan "4 kills by you", cloak 2/4, dagger 0/4, the cape off another list, nothing on other bosses')
       : fail('dungeon', '/dungeons/#ragefire-chasm', 'your kills: ' + JSON.stringify(yo).slice(0, 500));
+    // what you already have, one quiet word on the slot line (FDJ "you have it", board 5 Dec): worn, your bags, an alt
+    const hv = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.sl .hv') || {}).textContent || ''])));
+    hv['Robe of Evocation'] === '✓ you wear it' && hv['Subterranean Cape'] === '✓ you wear it' && hv['Searing Dagger'] === '✓ in your bags' && hv['Crystalline Cuffs'] === '✓ on Altchar' &&
+      Object.entries(hv).filter(([, v]) => v).length === 4
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'loot you have: worn, in your bags, on an alt; nothing on the rest') : fail('dungeon', '/dungeons/#ragefire-chasm', 'you have it: ' + JSON.stringify(hv));
     // every boss the page can match by creature id has one (scripts/dungeon_boss_ids.py)
     const ids = await pg.evaluate(() => fetch('/dungeons/data/dungeons.json').then(r => r.json()).then(j => { let n = 0, w = 0; j.d.forEach(d => d.b.forEach(b => { if (!b.tr && !b.ch) { n++; if (b.id && b.id.length) w++; } })); return [w, n]; }));
     ids[0] >= 280 && ids[0] / ids[1] > 0.9 ? ok('dungeon', '/dungeons/', ids[0] + ' of ' + ids[1] + ' bosses have creature ids') : fail('dungeon', '/dungeons/', 'bosses with creature ids: ' + ids.join(' of ') + ' (run scripts/dungeon_boss_ids.py)');
