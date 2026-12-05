@@ -2277,8 +2277,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if ((b < 0 || !x[18] || gB) && x[18] && x[18][2] && (rd || x[16] && x[16][2])) {   // off the route: a side trip when it pays (chain included)
         var sd = logSide(q, x, ord, bh && pick && skipStop ? fromN : from, rd);
         if (sd && sd.k != null) sd.k = keepK('s' + q, sd.k);   // (a tick never moves the side trip: CI 5 Dec, keepK)
-        // the answer given before stays (asked again once it's ready: a new question, Jun 5 Dec Volcanic Activity)
-        var pq = q + (rd ? 'r' : ''); if (sd && sd.k != null && pmOn()) { var ps = (pmGet().s || {})[pq]; if (ps == null || PMREC && PMSN[pq]) { PMN.s[pq] = sd.ok ? 1 : 0; if (!PMREC) sd.ok = false; } else sd.ok = !!ps; }
+        // the answer given before stays (asked again once your game files say it's ready: a new question, Jun 5 Dec
+        // Volcanic Activity; a Done tick never asks again, CI 5 Dec: Winds in the Desert's side trip went on a tick)
+        var pq = q + (v.ready ? 'r' : ''); if (sd && sd.k != null && pmOn()) { var ps = (pmGet().s || {})[pq]; if (ps == null || PMREC && PMSN[pq]) { PMN.s[pq] = sd.ok ? 1 : 0; if (!PMREC) sd.ok = false; } else sd.ok = !!ps; }
         if (sd && sd.ok) {
           var kk = endStop(sd.k), lq = function (y, s) { if (!M.quests[y]) { var z = QA.q[y]; M.quests[y] = [z[0], z[1], z[2], z[4], z[8], '', '', 0, [], [z[10], z[11]]]; } s.q = y; s.lv = sd.lv; s.lg = 1; s.side = 1; add.push({ k: kk, s: s }); };
           if (!M.quests[q]) M.quests[q] = [x[0], x[1], x[2], x[4], x[8], '', '', 0, [], [x[10], x[11]]];

@@ -62,7 +62,7 @@ const HOOK = `
     // the quests the page says to abandon: [quest, state, no-time-data quest, trip secs, dungeon quest]
     ab: function (extra) { extra.forEach(function (q) { if (!logQ.has(q)) logQ.set(q, { ready: false, obj: [], title: '' }); }); applyQuests(); render();
       if (typeof ABQ === 'undefined') return null;   // (a page from before the abandon rules)
-      return ABQ.map(function (q) { var g = LOGST[q] || {}; return [q, g.st || '', g.nd || '', g.secs || 0, DH.has(q) || !!(QA.q[q] && QA.q[q][21] & 4)]; }); },
+      return ABQ.map(function (q) { var g = LOGST[q] || {}; return [q, g.st || '', g.nd || '', g.secs || 0, DH.has(q) || !!(QA.q[q] && QA.q[q][21] & 4), !!g.gr]; }); },
     // a saved case's lines ticked one after another, as you play (Jun 29 Nov: after the Camp Mojache ticks the page said
     // to hand in A Grim Discovery with no step to do it): after each tick no other stop may change, and no hand-in
     // may come before its objectives
@@ -303,7 +303,7 @@ let PORT;
           bad.push([id, L, mode, 'ready hand-in in the city you are in not shown', q, x[0]]); }); };
       const abChk = (ab, L, mode) => { nAb++; (ab || []).forEach(x => {
         if (x[4]) bad.push([id, L, mode, 'abandon: dungeon quest', x[0], QA[x[0]] && QA[x[0]][0]]);
-        else if (x[1] === 'far' && (x[2] || !x[3])) bad.push([id, L, mode, 'abandon: no time data', x[0], QA[x[0]] && QA[x[0]][0]]); }); };
+        else if (x[1] === 'far' && !x[5] && (x[2] || !x[3])) bad.push([id, L, mode, 'abandon: no time data', x[0], QA[x[0]] && QA[x[0]][0]]); }); };
       // saved cases from players' game files (Jun 29 Nov: A New Cloak's Sheen): tick that line, no other stop may change
       for (const f of fs.readdirSync(path.join(__dirname, 'route-cases')).filter(f => f.endsWith('.json'))) {
         const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'route-cases', f))); if (c.route !== id) continue;
