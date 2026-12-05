@@ -677,7 +677,7 @@ function pages() {
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
     // drops that beat what you wear now (wowf.io idea #8): the same verdict as the Items pages, never on what you can't use
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.loot .tg.wu').length > 0), 10000);
-    const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
+    const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
     const line = await pg.evaluate(() => (document.getElementById('dans') || {}).textContent || '');
     const cls = await pg.evaluate(() => (document.getElementById('cls') || {}).value);
     const pc = await pg.evaluate(() => [...document.querySelectorAll('.loot .pc')].every(e => e.title === 'Drop chance (Dungeon Journal)'));
@@ -688,9 +688,9 @@ function pages() {
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
     // your own kills (board 5 Dec): bosses matched to your loot log by creature id; a count ("2 of 4 kills"), never a guessed %
     const yo = await pg.evaluate(() => [...document.querySelectorAll('#bosses .boss')].map(b => ({ n: b.querySelector('.bname').textContent, k: (b.querySelector('.bh .tg.yo') || {}).textContent || '',
-      rows: Object.fromEntries([...b.querySelectorAll('.loot li')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.yo') || {}).textContent || ''])), x: (b.querySelector('.yo-x') || {}).textContent || '' })));
+      rows: Object.fromEntries([...b.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.yo') || {}).textContent || ''])), x: (b.querySelector('.yo-x') || {}).textContent || '' })));
     const bz = yo.find(b => b.n === 'Bazzalan') || {};
-    bz.k === '4 kills by you' && bz.rows['Satyrskin Cloak'] === 'you2/4' && bz.rows['Searing Dagger'] === 'you0/4' && bz.x === 'Also dropped for you: Subterranean Cape (1 in 4)' &&
+    bz.k === '4 kills by you' && bz.rows['Satyrskin Cloak'] === '2/4' && bz.rows['Searing Dagger'] === '0/4' && bz.x === 'Also dropped for you: Subterranean Cape (1 in 4)' &&
       yo.filter(b => b.n !== 'Bazzalan').every(b => !b.k && !b.x && Object.values(b.rows).every(v => !v))
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'your kills from the loot log: Bazzalan "4 kills by you", cloak 2/4, dagger 0/4, the cape off another list, nothing on other bosses')
       : fail('dungeon', '/dungeons/#ragefire-chasm', 'your kills: ' + JSON.stringify(yo).slice(0, 500));
