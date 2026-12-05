@@ -2,6 +2,24 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "Items: best gear by level, and stat and dungeon filters",
+    "text": "Pick a class, spec and level to see the best piece for every slot you can get by then, where it comes from, and how it compares with what you wear (ticks for what you own come from your game file). \"Gear by source\" shows which dungeons and quest zones give the most of it. The item list can now also filter by stats (Intellect, Spell Power and more) and by dungeon.",
+    "link": "/item/?v=best",
+    "linkText": "Open Best gear by level",
+    "image": "/assets/updates/2026-12-05-best-gear.webp"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Profession leveling: ranks, training cost and your trainer",
+    "text": "A strip under the profession buttons lights your rank (from your game file when loaded) and says what the next one costs, the level it needs, and which trainer teaches it. Each Train step shows your own trainer pinned on a small city map. Hover the icons on the right to see which profession pairs with it and which classes it suits best. Training costs are Classic prices.",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling",
+    "image": "/assets/updates/2026-12-05-profession-info.webp"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Item and recipe pages",
     "text": "Every item and recipe on Forever has its own page: the game's tooltip, today's auction price with 14 days of history, who drops or sells it, and what it is used for. Recipe pages count the cost to craft and the profit at today's prices, and with your game files they tick the recipes you know and say if an item is an upgrade for you.",
     "link": "/item/",
