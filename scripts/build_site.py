@@ -752,7 +752,7 @@ def build_db():
             ('recipe', 'Recipes · WoW Forever', 'Every recipe on WoW Forever: cost to craft and profit at today\'s auction prices, and how to learn it.', '/assets/og/recipes.jpg')):
         body = ('<div id="dbp" class="hq-root"><div class="hq"><p class="hq-q">Loading…</p></div></div>\n'
                 '<link rel="stylesheet" href="/assets/quest.css">\n<link rel="stylesheet" href="/assets/db.css">\n'
-                '<script src="/assets/trend.js" defer></script>\n<script src="/assets/db.js" defer></script>')
+                '<script src="/assets/trend.js" defer></script>\n<script src="/assets/gear-score.js" defer></script>\n<script src="/assets/db.js" defer></script>')
         os.makedirs(os.path.join(PUB, kind), exist_ok=True)
         open(os.path.join(PUB, kind, 'index.html'), 'w').write(own_page('/%s/' % kind, title, desc, body, active_top=kind,
                                                                         og=og if os.path.exists(os.path.join(PUB, og[1:])) else None))
