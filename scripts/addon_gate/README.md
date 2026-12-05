@@ -1,0 +1,74 @@
+# Addon release gate
+
+Jun, 5 Dec: "can we have a quality check with every update, and is it compatible with other addons?"
+The same day a slow Guide login made the game stop every addon's scripts, and NPC turn-ins did nothing.
+
+**Rule for every thread that ships a Junhots addon (Guide, Travel, Market, Gear, Pets, Gear Snapshot, Auction Log,
+Jun-only dev tools):** no zip is installed on Jun's PC or committed to `public/downloads/` until all three steps pass.
+
+## 1. Gate (automatic, about 10 s)
+
+```
+pip install lupa            # once; also: apt-get install -y luajit (for the global-write scan)
+python3 scripts/addon_gate/gate.py path/to/MyAddon.zip --json gate-result.json
+```
+
+Exit code 0 = pass. It checks, against Jun's other enabled addons (`thirdparty.json`) and our own:
+
+| Check | Error when |
+|---|---|
+| Clashes | a global, named frame, slash command, saved variable or key binding another addon also uses |
+| WoW Forever rules | a refused event (combat log, boss emotes, most `UNIT_*`), `CombatLogGetCurrentEventInfo`, protected calls, `ReloadUI()`, hiding `UIParent`, an API Forever lacks (`known_missing.json`, e.g. bare `GetItemInfo`) |
+| Load test | any Lua error while the files load or in `ADDON_LOADED` / `PLAYER_LOGIN` / `PLAYER_ENTERING_WORLD` / first timers in a stand-in game (LuaJIT); any single run over 250 ms; objects over 80% of Forever's per-addon caps |
+| Files | the .toc lists a file the zip does not have |
+
+Warnings (old global APIs called unguarded, Blizzard frames changed, `ShowUIPanel`) do not block, but the reviewer
+must look at them. A line can be marked fine on purpose with `-- gate: ok <why>` on it or the line above; a global
+the addon means to share: `-- gate-allow-global: Name <why>`.
+
+## 2. After installing on Jun's PC: game log
+
+Stage `Logs/General.log` from `_forever_` a few minutes after Jun's next /reload and run the gate again with it:
+
+```
+python3 scripts/addon_gate/gate.py MyAddon.zip --log /mnt/user-data/uploads/_forever_/Logs/General.log
+```
+
+Any `Lua Error` naming the addon after its install time, and any `script ran too long` or `exceeded its execution
+time limit` line, is an error: fix it in the next version (and add a case to `tests/test_gate.py`, see below).
+
+## 3. Reviewer pass
+
+A fresh reviewer (a subagent that did not write the change) reads the diff and the gate report with
+[REVIEW.md](REVIEW.md). It looks at every overlap the gate lists (quest window, map, tooltip, merchant) for what a
+script cannot judge: two addons doing the same job on one screen, one undoing the other, a login that does too much.
+
+## Every bug becomes a check
+
+Jun's rule: "every fix we do, find every related situation so it never happens again." When Jun hits an addon bug:
+1. Fix it in every addon that has the same pattern (search all of them, not only the one that broke).
+2. Add a tiny addon to `tests/test_gate.py` that reproduces the class, and a gate check that fails it.
+3. If it is a missing game API, add it to `known_missing.json` with where it was seen.
+
+`python3 scripts/addon_gate/tests/test_gate.py` must stay all-pass (CI: `.github/workflows/addon-gate.yml`).
+
+## Refreshing thirdparty.json
+
+`thirdparty.json` holds names only (globals, frames, slash commands, events, hooks), never third-party code. Refresh
+it when Jun installs, removes or updates an addon (enabled list: `WTF/Account/<acct>/<realm>/<char>/AddOns.txt`):
+1. Stage each enabled addon's `.toc`, `.xml` and code `.lua` files (skip `Libs/`, locales and big data files) from
+   `_forever_/Interface/AddOns/` and our own addons the same way.
+2. `python3 scripts/addon_gate/fingerprint.py <staged AddOns folder> -o thirdparty.json`
+   (it skips `.bak` and `_` folders).
+
+Last refresh: 5 Dec 2026 — DialogueUI, OpenMap, ForeverLevelingBiS, ForeverDungeonJournal, LayerSwap, Myslot,
+Disenchantry, and our 9 addons.
+
+## Files
+
+- `gate.py` — the gate (static checks, load test, game log, report)
+- `fingerprint.py` — what an addon owns and touches, from its files (uses `luajit -bl` for global writes)
+- `loadtest.py` — the stand-in game (lupa LuaJIT); also runs alone: `loadtest.py <addon> --with <other addon>`
+- `known_missing.json` — game APIs proven missing on WoW Forever
+- `REVIEW.md` — reviewer checklist and prompt
+- `tests/test_gate.py` — one tiny addon per bug class Jun hit
