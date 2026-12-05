@@ -2237,9 +2237,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         // where it was drawn last time stays while that place is still ahead of the last line you did (Troll Mage 14: Done
         // on Kolkar Leaders at Regthar, the stop it was drawn after, moved Altered Beings on past Echeyakee)
         var kL = LOGAT.m[lgCtx + q + ':' + i2], kLo = kL != null ? ord.indexOf(kL) : -1;
-        if (kLo >= 0 && kLo >= from && kLo >= fromL && kLo < tk && !hidden(R.steps[kL])) k2 = kLo;
+        // (a tick never moves it: only newer game files, which draw it fresh; CI 5 Dec, Gnome Warrior, Washed Ashore
+        // handed in at Auberdine moved Buzzbox 411's objective on past How Big a Threat?)
+        var kpt = kLo >= 0 && (kLo >= from && kLo >= fromL || kLo >= ord.indexOf(HEREG)) && kLo < tk && !hidden(R.steps[kL]); if (kpt) k2 = kLo;
         if (k2 < 0 || k2 >= tk) k2 = startStop(tk);
-        if (k2 < fromL) k2 = tk - 1;   // (ahead: where you left off is the hand-in's place: right before the hand-in)
+        if (k2 < fromL && !kpt) k2 = tk - 1;   // (ahead: where you left off is the hand-in's place: right before the hand-in)
         if (k2 >= tk) k2 = tk - 1;   // (always before the hand-in)
         if (LOGAT.m[lgCtx + q + ':' + i2] !== ord[k2]) { LOGAT.m[lgCtx + q + ':' + i2] = ord[k2]; lgCh = true; }
         add.push({ k: k2, s: { t: 'do', q: q, o: s2.o, lv: R.steps[ord[Math.min(tk, ord.length - 1)]].lv, a: s2.a, z: s2.z, w: s2.w, ds: s2.ds, dk: s2.dk, dm: s2.dm, lg: 1, side: 1 } });
@@ -2247,15 +2249,23 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     });
     if (!LOGAT.S[lgSig]) { var sk0 = Object.keys(LOGAT.S); if (sk0.length >= 80) delete LOGAT.S[sk0[0]]; } LOGAT.S[lgSig] = JSON.stringify(LOGAT.m);
     { var lk = Object.keys(LOGAT.m); if (lk.length > 400) lk.slice(0, lk.length - 400).forEach(function (k) { delete LOGAT.m[k]; }); var lms = JSON.stringify(LOGAT.m); if (lms + lgSig !== LOGAT.saved) { LOGAT.saved = lms + lgSig; ls.set('lr.logat', JSON.stringify({ id: R.id + '|' + n0, sig: lgSig, m: LOGAT.m })); } }
+    // where a line from your log was drawn stays while that place is past where your game files have you (HEREG): a tick
+    // never moves it, only newer game files (CI 5 Dec, Night Elf Rogue 30: Theocritus' Retrieval handed in moved Sven
+    // Yorgen's hand-in on from where you stood to the next visit to Duskwood)
+    var keepK = function (key, k) { var kL = LOGAT.m[lgCtx + key], o = kL != null ? ord.indexOf(kL) : -1;
+      if (o >= 0 && o >= ord.indexOf(HEREG) && !hidden(R.steps[kL])) return o;
+      if (k >= 0 && LOGAT.m[lgCtx + key] !== ord[k]) { LOGAT.m[lgCtx + key] = ord[k]; LOGAT.S[lgSig] = JSON.stringify(LOGAT.m); }
+      return k; };
     logQ.forEach(function (v, q) {
       var x = QA && QA.q[q], bh = x && (behind(q) || LOGKEEP[q]); if (!x || doneQ.has(q) || inR[q] && !bh || (x[3] && x[3] !== R.fac[0])) return;
       if (bh) LOGKEEP[q] = 1;
       if (off.indexOf(q) >= 0) { LOGST[q] = { st: 'off' }; return; }
       var rd = v.ready || !!ticks['q' + q + ':do'];   // (its objective line ticked Done: as if ready)
       var k0L = bh && pick && skipStop ? fromN : from, fz = function (z) { var k = findZ(z, k0L); if (k >= 0 && k < fromN && endStop(k) >= fromN) k = findZ(z, fromN); return k; };   // (a stop that runs on into where you are: from there)
-      var oz = x[16] && !rd ? x[15] : x[9], a = endStop(fz(oz)), b = a < 0 ? -1 : endStop(findZ(x[9], a));
+      var oz = x[16] && !rd ? x[15] : x[9], a = keepK('a' + q + (rd ? 'r' : ''), endStop(fz(oz))), b = a < 0 ? -1 : endStop(findZ(x[9], a));
       if ((b < 0 || !x[18]) && x[18] && x[18][2] && (rd || x[16] && x[16][2])) {   // off the route: a side trip when it pays (chain included)
         var sd = logSide(q, x, ord, bh && pick && skipStop ? fromN : from, rd);
+        if (sd && sd.k != null) sd.k = keepK('s' + q, sd.k);   // (a tick never moves the side trip: CI 5 Dec, keepK)
         if (sd && sd.k != null && pmOn()) { var ps = (pmGet().s || {})[q]; if (ps == null) { PMN.s[q] = sd.ok ? 1 : 0; if (!PMREC) sd.ok = false; } else sd.ok = !!ps; }   // the answer given before stays
         if (sd && sd.ok) {
           var kk = endStop(sd.k), lq = function (y, s) { if (!M.quests[y]) { var z = QA.q[y]; M.quests[y] = [z[0], z[1], z[2], z[4], z[8], '', '', 0, [], [z[10], z[11]]]; } s.q = y; s.lv = sd.lv; s.lg = 1; s.side = 1; add.push({ k: kk, s: s }); };
@@ -2281,6 +2291,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (x[16] && !rd) add.push({ k: a, s: rdo ? { t: 'do', q: q, o: rdo.o, lv: sa.lv, a: rdo.a, z: rdo.z, w: rdo.w, ds: rdo.ds, dk: rdo.dk, dm: rdo.dm, lg: 1 } : { t: 'do', q: q, lv: sa.lv, a: [oz, x[16][0], x[16][1]], z: oz, w: x[16][2], lg: 1 } });
       else if (!v.ready && inR[q]) for (var i3 = 0; i3 < n0; i3++) { var s3 = R.steps[i3]; if (s3.t !== 'do' || s3.q !== q || hidden(s3) || inLogDone(s3) || ticks[i3 + ':do']) continue;
         var k3 = fz(s3.z); k3 = k3 >= 0 ? endStop(k3) : -1; if (k3 < 0 || k3 > b) k3 = startStop(b); if (k3 < (bh && pick && skipStop ? fromN : from)) k3 = b;   // (Goblin Sponsorship: not behind where you left off)
+        k3 = keepK('d' + q + ':' + i3, k3); if (k3 > b) k3 = b;
         add.push({ k: k3, s: { t: 'do', q: q, o: s3.o, lv: sa.lv, a: s3.a, z: s3.z, w: s3.w, ds: s3.ds, dk: s3.dk, dm: s3.dm, lg: 1 } }); }
       add.push({ k: b, s: { t: 'turnin', q: q, xp: Math.round(x[17] * xpf(lv - x[1])), lv: sb.lv, a: [x[9], x[18][0], x[18][1]], z: x[9], w: x[18][2], lg: 1 } });
       // its next quest, given by the same NPC, once this one is ready: take it there when the route comes past its objective and hand-in later,
@@ -2361,7 +2372,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (zAcc[sq2.q] != null && R.steps[ord[zAcc[sq2.q]]].z === sq2.z) continue;
       // (its own pre-quests don't count: you had to do them to have it, wherever you are. Jun 3 Dec, Flawless Fel Essence
       // with Lord Banehollow's quest done; case fel-essence-zone)
-      var preQ = {}; (function pq(q) { var p = (M.quests[q] || [])[9]; if (p) p[0].concat(p[1]).forEach(function (y) { if (!preQ[y]) { preQ[y] = 1; pq(y); } }); })(sq2.q);
+      // (... only while your game files have you in that zone: following the route you hand the pre-quest in on the way
+      // to its pickup, and then the route goes on as before; play check 5 Dec, Troll Priest 54, Alas, Andorhal)
+      var preQ = {}; if (snap && snap.where && zn(sq2.z) === snap.where.zone) (function pq(q) { var p = (M.quests[q] || [])[9]; if (p) p[0].concat(p[1]).forEach(function (y) { if (!preQ[y]) { preQ[y] = 1; pq(y); } }); })(sq2.q);
       if (zAcc[sq2.q] != null && (function () { for (var kd = run[1] + 1; kd < zAcc[sq2.q]; kd++) { var ixd = ord[kd], sd = R.steps[ixd];
         if (sd && sd.q && !hidden(sd) && !preQ[sd.q] && (doneQ.has(sd.q) || sd.t === 'accept' && logQ.has(sd.q) || sd.t === 'do' && inLogDone(sd) || ticks[ixd + ':' + sd.t])) return true; } return false; })()) continue;
       mvFrom[ix] = 1; (mvAt[run[1]] = mvAt[run[1]] || []).push(ix); nMv++; }
@@ -2512,7 +2525,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (r.k === 'fp') return !!ticks['fp' + r.i];
     if (r.k !== 'step') return false;
     if (r.s.t === 'note') return false;
-    return [{ i: r.i, s: r.s }].concat(r.more || []).every(function (m) { return (m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q] || m.s.t === 'do' && ticks['q' + m.s.q + ':do'])) || !!ticks[m.i + ':' + m.s.t]; });   // (its objective ticked on a line from your log: done here too)
+    return [{ i: r.i, s: r.s }].concat(r.more || []).every(function (m) { return (m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q] || m.s.t === 'do' && ticks['q' + m.s.q + ':do'] || m.s.t === 'accept' && TD[m.s.q])) || !!ticks[m.i + ':' + m.s.t]; });   // (its objective ticked on a line from your log: done here too)
   }
   // from your quest log: an accept is done when you hold the quest, a 'do' when the quest (or its objective o) is finished
   function inLogDone(s) {
@@ -2543,7 +2556,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (RouteTravel.TP_MG_Q.some(function (q) { return doneQ.has(q) || logQ.has(q) || TT[q] || Object.keys(ticks).some(function (k) { var m = /^(\d+):accept$/.exec(k); return m ? R.steps[+m[1]] && R.steps[+m[1]].q === q : k === 'q' + q + ':accept'; }); })) RouteTravel.learnMG(kn, R.fac);
     return kn;
   }
-  var TT = {}, ABQ = [];   // (ABQ: the quests the page says to abandon, for scripts/check-level-route.cjs)
+  var TT = {}, TD = {}, HEREG = -1, ABQ = [];   // (HEREG: the last route line your game files alone have done)   // (ABQ: the quests the page says to abandon, for scripts/check-level-route.cjs)
   // quests that start from a random monster drop (Jun 30 Nov: Find OOX-22/FE, "only do it if it drops"). Route steps
   // carry s.rd = [the drop quest, chance % or 0] (scripts/route-dropflag.cjs). You have it once your game files show a
   // quest of its chain in your log or done; until then its lines are shown dimmed and never send you back.
@@ -2552,7 +2565,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   var rdOff = function (s) { return !!(s && s.rd && !RDH[s.rd[0]]); };
   // level estimates: a drop you don't have gives its XP only that often (known chances only)
   var rdLoss = function (s) { return s.t === 'turnin' && rdOff(s) && s.rd[1] && !doneQ.has(s.q) ? (s.xp || 0) * (1 - s.rd[1] / 100) : 0; };
-  function tinTicks() { TT = {}; Object.keys(ticks).forEach(function (k) { var m = /^(\d+):turnin$/.exec(k), q = m ? R.steps[+m[1]] && R.steps[+m[1]].q : (/^q(\d+):turnin$/.exec(k) || [])[1]; if (q) TT[+q] = 1; }); }
+  // (TD: quests with an objective line ticked: you picked them up, so their pickup line is done too; a tick on the
+  // objective left the pickup's stop open but off the trip back, CI 5 Dec, Gnome Warrior's Washed Ashore)
+  function tinTicks() { TT = {}; TD = {}; Object.keys(ticks).forEach(function (k) { var d = /^(\d+):do$/.exec(k), dq = d ? R.steps[+d[1]] && R.steps[+d[1]].q : (/^q(\d+):do$/.exec(k) || [])[1]; if (dq && ticks[k]) TD[+dq] = 1; });
+    Object.keys(ticks).forEach(function (k) { var m = /^(\d+):turnin$/.exec(k), q = m ? R.steps[+m[1]] && R.steps[+m[1]].q : (/^q(\d+):turnin$/.exec(k) || [])[1]; if (q) TT[+q] = 1; });
+  }
   function setTick(r, on) {
     // 2 = ticked while going back: "you are here" doesn't count it, so going back can't move where you left off
     var v = pick && skipStop && (pick.all || pick.sts).some(function (st) { return st.rows.indexOf(r) >= 0; }) ? 2 : 1;
@@ -2754,8 +2771,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var rowG = {}, rowT = {}; rows.forEach(function (r) { if (r.k !== 'step' || r.s.t === 'note') return; var g0 = dnBy(r, 0), t0 = dnBy(r, 1);
       [r.i].concat((r.more || []).map(function (m) { return m.i; })).forEach(function (k) { rowG[k] = g0; rowT[k] = t0; }); });
     for (i = 0; i < end; i++) if (vis0(R.steps[i]) && R.steps[i].t !== 'note' && !laterSpot(i) && (rowG[i] != null ? rowG[i] : qd(i))) lastDone = i;
-    var lastG = lastDone;   // (where your game files alone have you)
+    var lastG = HEREG = lastDone;   // (where your game files alone have you)
+    // (nor past a line added from your log that you haven't done: CI 5 Dec, Gnome Warrior, the hand-in of Washed Ashore
+    // ticked at Auberdine jumped Buzzbox 411's objective drawn just before it, which then moved on past How Big a Threat?)
+    var addU = [], bA = -1; rows.forEach(function (r) { if (r.k !== 'step') return; if (r.i < R.n0) { bA = r.i; (r.more || []).forEach(function (m) { if (m.i < R.n0 && m.i > bA) bA = m.i; }); }
+      else if (r.s.t !== 'note' && !stepsOf(r).every(rdOff) && !isDone(r)) addU.push(bA); });
     for (i = lastDone + 1; i < win[1]; i++) { if (!vis0(R.steps[i]) || R.steps[i].t === 'note') continue;
+      if (addU.some(function (b) { return b >= lastDone && b < i; })) break;
       if (rowT[i] != null ? rowT[i] : qd(i) || ticks[i + ':' + R.steps[i].t] === 1) lastDone = i; else break; }
     var past = 0; for (i = win[1]; i < R.n0; i++) if (R.steps[i].t === 'turnin' && doneQ.has(R.steps[i].q)) past++;
     hereWhy = { L: L, skipped: L && win[0] > lastDone + 1, past: past };
