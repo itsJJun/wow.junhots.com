@@ -81,7 +81,7 @@
       var cast = tp.c != null && tp.c !== bms ? (tp.c ? +(tp.c / 1000).toFixed(2) + ' sec cast' : 'Instant') : '';   // only when yours differs
       var extra = [tp.m && tp.m + ' Mana' !== r[5][0] ? tp.m + ' Mana' : '', cast].filter(Boolean).join(' · ');
       return '<div class="cs-pow you" title="Your tooltip in the game (from your Gear Snapshot file): your gear, talents and buffs are in these numbers">' +
-        '<b>In your game</b><span>' + String(tp.d).split(/(\d[\d,.]*\d|\d)/).map(function (x, k) { return k % 2 ? '<em>' + esc(x) + '</em>' : esc(x); }).join('') + (extra ? ' <i>' + esc(extra) + '</i>' : '') + '</span></div>';
+        '<b>In your game, with your gear and talents</b><span>' + String(tp.d).split(/(\d[\d,.]*\d|\d)/).map(function (x, k) { return k % 2 ? '<em>' + esc(x) + '</em>' : esc(x); }).join('') + (extra ? ' <i>' + esc(extra) + '</i>' : '') + '</span></div>';
     }
     var p = r[11]; if (!p) return '';
     var sc = SCHOOL[p[1]], what = p[2] ? 'healing' : (sc ? sc[1] : 'spell') + ' damage', pc = Math.round(p[0] * 100) + '%';
@@ -132,16 +132,22 @@
     if (add.length >= 3) return 'effect changed';
     return '';   // only the wording changed: nothing worth a word in the row
   }
+  function coCell(s, r) {   // r = the rank the row stands for, or null for the closed row (rank 1)
+    var x = r || s[4][0], cost = x[2];
+    return '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges for ' + (r ? 'rank ' + (s[4].indexOf(r) + 1) : 'the first rank') + '"' : '') + '>' +
+      (cost != null ? coin(cost) : x[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : '') + '</span>';
+  }
   function row(i, rank) {
     var s = D.s[i], o = !!S.open[i], r = rank != null ? s[4][rank] : null;
     var sub = rank != null ? 'Rank ' + (rank + 1) + (s[1] ? ' · ' + esc(s[1]) : '') : (s[1] ? esc(s[1]) + ' · ' : '') + (s[4].length > 1 ? s[4].length + ' ranks' : '1 rank');
-    var cost = r ? r[2] : s[4][0][2];
+    // the cost cell follows the rank you are looking at: the picked row's rank, the rank shown in an open row, else rank 1
+    var cr = r || (o ? s[4][S.rk[i] != null ? S.rk[i] : s[4].length - 1] : null);
     var tag = r ? (r[7] === 'n' && s[3] === 'n' ? TAG.n : r[7] === 'c' ? TAG.c : r[7] === 'n' ? '<span class="cs-tag n" title="This rank is not in Classic">New rank</span>' : '') : TAG[s[3]] || '';
     return '<div class="cs-sp' + (o ? ' open' : '') + '" data-i="' + i + '"' + (rank != null ? ' data-r="' + rank + '"' : '') + ' id="' + slug(s[0]) + (rank != null ? '-' + (rank + 1) : '') + '">' +
       '<button type="button" class="cs-h" aria-expanded="' + o + '">' + ic(s[2]) +
       '<span class="cs-nm"><b>' + esc(s[0]) + '</b><small>' + sub + '</small></span>' +
       (function (h) { return '<span class="cs-hint' + (/effect/.test(h) ? ' soft' : '') + '">' + esc(h) + '</span>'; })(/class="cs-tag c"/.test(tag) ? hint(s, rank) : '') + (tag || '<span></span>') +
-      '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges' + (rank != null ? ' for this rank' : ' for the first rank') + '"' : '') + '>' + (cost != null ? coin(cost) : (r || s[4][0])[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : '') + '</span><i class="cs-car" aria-hidden="true"></i></button>' +
+      coCell(s, cr) + '<i class="cs-car" aria-hidden="true"></i></button>' +
       (o ? '<div class="cs-b">' + body(i) + '</div>' : '') + '</div>';
   }
   function draw() {
@@ -233,7 +239,7 @@
     if ((b = e.target.closest('[data-v]'))) { S.v = b.dataset.v; S.open = {}; draw(); url(); return; }
     if ((b = e.target.closest('[data-f]'))) { S.f = b.dataset.f; draw(); url(); return; }
     if ((b = e.target.closest('[data-clear]'))) { S.f = ''; S.q = ''; draw(); url(); return; }
-    if ((b = e.target.closest('[data-rk]'))) { var sp = b.closest('.cs-sp'), i = +sp.dataset.i; S.rk[i] = +b.dataset.rk; sp.querySelector('.cs-b').innerHTML = body(i); return; }
+    if ((b = e.target.closest('[data-rk]'))) { var sp = b.closest('.cs-sp'), i = +sp.dataset.i; S.rk[i] = +b.dataset.rk; sp.querySelector('.cs-b').innerHTML = body(i); if (sp.dataset.r == null) sp.querySelector('.cs-co').outerHTML = coCell(D.s[i], D.s[i][4][S.rk[i]]); return; }
     if ((b = e.target.closest('.cs-h'))) {
       var el = b.closest('.cs-sp'), j = +el.dataset.i, rank = el.dataset.r;
       if (rank != null) S.rk[j] = +rank;
