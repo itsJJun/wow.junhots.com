@@ -75,8 +75,8 @@ function makeCase(R) {
     if (!GJ.routes[id]) { bad.push(id + ': not in JunhotsGuide.json'); continue; }
     const c = makeCase(R), t = Math.floor(Date.now() / 1000) - 600;
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
-    await ctx.route('**/level-route/', async rt => { const r = await rt.fetch(); let s = await r.text();
-      if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); await rt.fulfill({ response: r, body: s.replace('  function loadSPF(text) {', HOOK) }); });
+    await ctx.route('**/level-route/', async rt => { let s = fs.readFileSync(process.env.PAGE || path.join(PUB, 'level-route', 'index.html'), 'utf8');   // (from disk: a fetch through the test server could reset under load, CI 5 Dec)
+      if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); await rt.fulfill({ status: 200, contentType: 'text/html', body: s.replace('  function loadSPF(text) {', HOOK) }); });
     const p = await ctx.newPage(); p.on('pageerror', e => errs.push(id + ': ' + e.message));
     await p.addInitScript(([r, k]) => { if (!sessionStorage.getItem('init')) { localStorage.clear(); sessionStorage.setItem('init', 1); } localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', k); }, [R.race, R.cls]);
     await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' });
