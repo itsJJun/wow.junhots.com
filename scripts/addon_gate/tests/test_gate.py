@@ -127,8 +127,18 @@ local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) e
                         'we made the merchant invisible'),
     'ah_alpha0': ({'Core.lua': ALPHA0.format(win='AuctionHouseFrame', ev='AUCTION_HOUSE_SHOW', close='AUCTION_HOUSE_CLOSED', h=500)},
                   'auction house invisible (alpha 0) but its BuyTab'),
+    # the fix Pets 0.2.9 uses: the uncovered game tabs stop taking the mouse while the window is invisible
+    'merchant_alpha0_tabs_off': ({'Core.lua': ALPHA0.format(win='MerchantFrame', ev='MERCHANT_SHOW', close='MERCHANT_CLOSED', h=440)
+                                  + 'hooksecurefunc(MerchantFrame, "SetAlpha", function(_, a) MerchantFrameTab1:EnableMouse(a > 0); '
+                                    'MerchantFrameTab2:EnableMouse(a > 0) end)\n'}, None),
     'ah_alpha0_covered': ({'Core.lua': ALPHA0.format(win='AuctionHouseFrame', ev='AUCTION_HOUSE_SHOW', close='AUCTION_HOUSE_CLOSED', h=600)}, None),
     'invisible_button': ({'Core.lua': INVISIBLE}, 'shown at alpha 0 but still takes the mouse'),
+    # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
+    'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'
+                                + SPELLPAGE.format(anchor='6, -77', hook='')}, 'the tab seems to do nothing'),
+    # an allow line needs a reason
+    'cover_no_reason': ({'Core.lua': SPELLPAGE.replace('our page shows the spells to learn in place of the book\'s pages', 'x')
+                         .format(anchor='6, -77', hook=HIDE_ON_TAB)}, "spellbook's Pages (its contents) is under"),
 }
 
 

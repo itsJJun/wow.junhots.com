@@ -18,7 +18,8 @@ from Forever's UI files and Jun's screenshots, in UI units at scale 1). For each
      B. our frame still lies over the window's content afterwards: the tab "does nothing" for the player
         (the spellbook tabs, 5 Dec).
 
-An addon that covers a game button on purpose says so, with the reason, anywhere in its files:
+An addon that covers a game button on purpose (rule A only; B and C can never be allowed) says so, with the reason,
+anywhere in its files:
     -- gate-allow-cover: PlayerSpellsFrame.Pages our "Spells to learn" page replaces the book's pages
 The id is a prefix: "PlayerSpellsFrame" allows every button of the window.
 """
@@ -71,6 +72,22 @@ WINDOWS = [
          controls=[('CloseButton', 'button', (310, -6, 24, 24)), ('Recipes', 'content', (20, -90, 300, 200)),
                    ('CreateButton', 'button', (220, -398, 80, 22)), ('CreateAllButton', 'button', (130, -398, 80, 22))],
          content=(20, -90, 300, 300), events=('TRADE_SKILL_SHOW',), close=('TRADE_SKILL_CLOSE',), closer='CloseTradeSkill'),
+    # WoW Forever's professions window (Blizzard_Professions): the overview (BookPage) with a card per profession;
+    # Junhots Recipes puts a line on each card and docks its page beside the window. Sizes estimated (594 tall).
+    dict(name='ProfessionsFrame', label='professions window', at=(16, -116), size=(640, 594), level=10,
+         keys={'BookPage': (0, 0, 640, 594), 'CraftingPage': (0, 0, 640, 594, 'hidden'),
+               'CraftingPage.SchematicForm': (300, -60, 330, 520),
+               **{f'BookPage.{c}.StatusBar': (x + 20, y - 40, w - 40, 14) for c, (x, y, w) in
+                  {'PrimaryProfession1': (20, -70, 290), 'PrimaryProfession2': (330, -70, 290),
+                   'SecondaryProfession1': (20, -330, 190), 'SecondaryProfession2': (225, -330, 190),
+                   'SecondaryProfession3': (430, -330, 190)}.items()}},
+         controls=[('CloseButton', 'button', (612, -4, 24, 24)),
+                   ('PrimaryProfession1', 'content', (20, -70, 290, 220), 'BookPage.PrimaryProfession1'),
+                   ('PrimaryProfession2', 'content', (330, -70, 290, 220), 'BookPage.PrimaryProfession2'),
+                   ('SecondaryProfession1', 'content', (20, -330, 190, 220), 'BookPage.SecondaryProfession1'),
+                   ('SecondaryProfession2', 'content', (225, -330, 190, 220), 'BookPage.SecondaryProfession2'),
+                   ('SecondaryProfession3', 'content', (430, -330, 190, 220), 'BookPage.SecondaryProfession3')],
+         content=(10, -60, 620, 520), events=(), close=()),
     dict(name='WorldMapFrame', label='world map', at=(460, -140), size=(1002, 668), level=10,
          controls=[('CloseButton', 'button', (974, -2, 24, 24)), ('MaximizeButton', 'button', (948, -2, 24, 24)),
                    ('Canvas', 'content', (2, -25, 998, 640))],
@@ -106,11 +123,11 @@ function GAME.BlizzWindow(spec)
   local function path(p)   -- "SpellBookFrame.SearchBox" -> w.SpellBookFrame.SearchBox, made on the way
     local t = w
     for part in p:gmatch("[^%.]+") do
-      if type(t[part]) ~= "table" then
+      if type(rawget(t, part)) ~= "table" or not rawget(rawget(t, part), "__kind") then
         local c = GAME.NewWidget("Frame", nil, t); c.__at = nil
         c:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0); c:SetSize(spec.w, spec.h); t[part] = c
       end
-      t = t[part]
+      t = rawget(t, part)
     end
     return t
   end
@@ -126,6 +143,7 @@ function GAME.BlizzWindow(spec)
       local sys = (c.system and c.system ~= "") and path(c.system) or nil
       b = GAME.NewWidget(c.kind == "content" and "Frame" or "Button", spec.name .. key, sys or w)
       w[key] = b
+      G[spec.name .. key] = b   -- the game's global name (MerchantFrameTab1, PlayerSpellsFrameCloseButton)
       if sys then local l = rawget(sys, "tabs"); if type(l) ~= "table" then l = {}; sys.tabs = l end; l[#l + 1] = b end
     end
     b.__at = nil; b.__addon = "Blizzard"
@@ -173,7 +191,7 @@ function GAME.BlizzWindow(spec)
       if type(t) == "table" then rawset(t, b, close) end
     else G[spec.closer] = close end
   end
-  if w.CloseButton then w.CloseButton:SetScript("OnClick", close) end
+  if rawget(w, "CloseButton") then w.CloseButton:SetScript("OnClick", close) end
   GAME.current = saved
   return w
 end
@@ -241,7 +259,7 @@ function GAME.ClickCheck(win, name, hits, step)
   local mine = ours(name)
   local hidden = GAME.Alpha(win) <= 0.05
   for _, c in ipairs(win.__controls) do
-    if GAME.Visible(c) and onScreen(c) then
+    if GAME.Visible(c) and onScreen(c) and GAME.BlocksClicks(c) then   -- a game button set to EnableMouse(false) is fine
       local coveredBy
       for _, f in ipairs(mine) do
         if f ~= c and GAME.Alpha(f) > 0.05 and above(f, c) and overlap(f, c) >= 0.25 then coveredBy = f; break end
@@ -308,13 +326,14 @@ def build(lua, game):
                                          'close': lua.table_from(list(w['close'])), 'closer': w.get('closer', '')}))
 
 
-ALLOW = re.compile(r'gate-allow-cover:\s*([\w.]+)\s+\S')
+# the reason is required: an allow line without one (or with a one-word placeholder) does not count
+ALLOW = re.compile(r'gate-allow-cover:[ \t]*([\w.]+)[ \t]+(\S+[ \t]+\S+)')
 
 
 def allowed(srcs):
     out = []
     for s in srcs:
-        out += ALLOW.findall(s)
+        out += [cid for cid, _ in ALLOW.findall(s)]
     return out
 
 
@@ -371,7 +390,8 @@ def run(lua, game, name, rep, srcs):
         for h in hits.values():
             kind, cid, site, step, ckind = (h[i] for i in range(1, 6))
             key = (kind, cid, site)
-            if key in found or (kind in ('A', 'B') and ok(cid)):
+            # B (a game tab that seems dead, Jun's spellbook case) and C can't be allowed: only A covers can
+            if key in found or (kind == 'A' and ok(cid)):
                 continue
             found[key] = (w, step, ckind)
     game.current = saved
@@ -385,7 +405,7 @@ def run(lua, game, name, rep, srcs):
         elif kind == 'B':
             rep.err(f'blocked clicks: clicking {what} leaves our frame ({site}) over the {w["label"]}: the tab seems to do '
                     f'nothing (Jun 5 Dec, spellbook tabs under "Spells to learn"). Hide ours when the game\'s tab is clicked '
-                    f'(hook the tab or the window\'s SetTab), or "-- gate-allow-cover: {cid} <why>"')
+                    f'(hook the tab or the window\'s SetTab); this one cannot be allowed with gate-allow-cover')
         elif kind == 'C':
             rep.err(f'invisible click-catcher: {site} is shown at alpha 0 but still takes the mouse ({w["label"]} {step}): '
                     f'hide it or EnableMouse(false) while it is invisible')

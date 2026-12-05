@@ -69,6 +69,7 @@ stubMT = {
   __tostring = function(t) return "stub:" .. rawget(t, STUB) end,
   __concat = function(a, b) return tostring(a) .. tostring(b) end,
 }
+GAME.Stub = Stub
 GAME.IsStub = function(v) return type(v) == "table" and rawget(v, STUB) ~= nil end
 -- ---------- frames ----------
 local frames, byEvent, onUpdate = {}, {}, {}
@@ -295,9 +296,16 @@ function M:GetDebugName() return self.__name or "?" end
 local function child(kind) return function(self, name) return NewWidget(kind, name, self) end end
 M.CreateTexture = child("Texture"); M.CreateFontString = child("FontString"); M.CreateMaskTexture = child("MaskTexture")
 M.CreateLine = child("Line"); M.CreateAnimationGroup = child("AnimationGroup"); M.CreateAnimation = child("Animation")
+-- one level only: its own keys are no-op methods, so a walk like "while f.Parent do f = f.Parent end" still ends
+local partMT = { __index = function(_, k) if type(k) == "string" and k:sub(1, 2) == "__" then return nil end; return function() return nil end end,
+  __call = function() return nil end }
+local part = setmetatable({}, partMT)
+GAME.Part = part
 widgetMT = { __index = function(t, k)
   local m = M[k]; if m then return m end
-  if type(k) == "string" and k:match("^[A-Z]") then return function() return nil end end
+  -- an unknown capitalised key is a method the stand-in lacks or a template part (t.Icon, page.SchematicForm): a stub
+  -- that is both (callable, returns nil; its methods do nothing)
+  if type(k) == "string" and k:match("^[A-Z]") then return part end
   return nil
 end }
 GAME.frames = frames
