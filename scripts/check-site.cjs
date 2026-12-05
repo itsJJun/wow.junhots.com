@@ -93,6 +93,10 @@ const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirna
 // wearing Robe of Evocation and Subterranean Cape (Ragefire Chasm drops), nothing on the wrists or in the hands
 fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14150,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
   `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n}\n`);
+// a level 40 Warlock with no points in Demonology (Class macros: a talent macro it can't have greys out, 5 Dec)
+const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
+fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
+  `["talents"] = {\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
 // Waylaid Crates: 25 Tin Ore in the bags (fills Apprentice Ore's Tin Ore bundle), 5 Copper Ore in the bank
 const CRATES = path.join(TMP, 'crates', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(CRATES));
 fs.writeFileSync(CRATES, `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
@@ -506,7 +510,7 @@ function pages() {
       ? ok('spells', '/class-spells/', 'two ranks at level 60 say R9 and R10') : fail('spells', '/class-spells/', 'Shadow Bolt chips: ' + chipTx.join(','));
     {
       const dir = path.join(ROOT, 'class-spells', 'data'), bad = [];
-      for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json')) {
+      for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json' && f !== 'macros.json')) {
         for (const sp of JSON.parse(fs.readFileSync(path.join(dir, f))).s) {
           const keys = sp[4].map(r => r[1] + '|' + r[9]);
           if (new Set(keys).size !== keys.length) bad.push(`${f} ${sp[0]}: the same rank twice (${keys.join(', ')})`);
@@ -534,12 +538,45 @@ function pages() {
     await pg.keyboard.press('Escape');
     await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
     s.h1 === 'Warlock spells' && /Level 15/.test(s.you) ? ok('spells', '/class-spells/', 'game file: Warlock, level 15') : fail('spells', '/class-spells/', `game file: ${s.h1}, "${s.you}"`);
+    // macros: a talent macro shows a Talent chip; a level 40 file with 0 points in Demonology greys out Fast demon swap (Fel Domination), not the others
+    await pg.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-mc')).length > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALF);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /Level 40/.test((await st()).you), 6000);
+    const mt = await pg.evaluate(() => { const c = [...document.querySelectorAll('.cs-mc')], f = c.find(x => /Fast demon swap/.test(x.querySelector('b').textContent));
+      return { chip: f && (f.querySelector('.cs-tag.t') || {}).title, off: f && f.classList.contains('later'), others: c.filter(x => x !== f && !x.querySelector('.cs-tag.t') && x.classList.contains('later') && +x.querySelector('.cs-mlv').textContent.replace(/\D/g, '') <= 40).map(x => x.querySelector('b').textContent),
+        chips: document.querySelectorAll('.cs-mc .cs-tag.t').length }; });
+    mt.chips === 1 && /Fel Domination \(Demonology talent/.test(mt.chip || '') && /0 in Demonology/.test(mt.chip || '') && mt.off && !mt.others.length
+      ? ok('spells', '/class-spells/?v=macros', 'Fast demon swap: Talent chip, greyed with 0 points in Demonology') : fail('spells', '/class-spells/?v=macros', JSON.stringify(mt));
     pg.errs.length ? fail('spells', '/class-spells/', pg.errs.join(' | ')) : ok('spells', '/class-spells/', 'no script errors');
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'class-spells/?c=druid&s=moonfire', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
     const w = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     !w ? ok('spells', '/class-spells/ (phone)', 'fits a 390px phone') : fail('spells', '/class-spells/ (phone)', 'wider than the phone');
+    // macros (5 Dec, idea #12): every class has some, each fits the game's 255 characters and names its spells
+    {
+      const mac = JSON.parse(fs.readFileSync(path.join(ROOT, 'class-spells', 'data', 'macros.json'), 'utf8')), bad = [];
+      for (const [c, list] of Object.entries(mac)) {
+        if (list.length < 6) bad.push(c + ': only ' + list.length);
+        for (const m of list) {
+          if (m[4].length > 255) bad.push(`${c} "${m[0]}": ${m[4].length} characters`);
+          if (!(m[2] >= 1 && m[2] <= 60)) bad.push(`${c} "${m[0]}": level ${m[2]}`);
+          for (const n of (m[5].match(/\{[^}]+\}/g) || []).map(x => x.slice(1, -1))) if (!m[6][n]) bad.push(`${c} "${m[0]}": no icon for ${n}`);
+        }
+      }
+      Object.keys(mac).length === 9 && !bad.length ? ok('spells', '/class-spells/data/macros.json', `${Object.values(mac).flat().length} macros, all under 255 characters`) : fail('spells', '/class-spells/data/macros.json', bad.slice(0, 4).join(' | ') || 'not 9 classes');
+    }
+    await ph.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-mc')).length > 0, 10000);
+    await ph.click('.cs-mc .cs-copy'); await ph.waitForTimeout(250);
+    const mc = await ph.evaluate(() => ({ n: document.querySelectorAll('.cs-mc').length, btn: document.querySelector('.cs-mc .cs-copy').textContent,
+      wide: document.documentElement.scrollWidth > innerWidth + 1, icons: document.querySelectorAll('.cs-mw .cs-msp img').length }));
+    mc.n >= 6 && /^(Copied|Press Ctrl\+C)$/.test(mc.btn) && !mc.wide && mc.icons > 0
+      ? ok('spells', '/class-spells/?v=macros', `Warlock macros: ${mc.n}, Copy works ("${mc.btn}"), fits a phone`) : fail('spells', '/class-spells/?v=macros', JSON.stringify(mc));
+    ph.errs.length ? fail('spells', '/class-spells/?v=macros', ph.errs.join(' | ')) : 0;
     await ph.context().close();
   }
 

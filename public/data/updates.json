@@ -1,6 +1,15 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "new",
+    "title": "Class macros: ready to paste, for every class",
+    "text": "Class spells has a new Macros tab: a handful of useful macros for each class, like mouseover Fear, one interrupt for every stance, or your demon's big button. Each shows the level you can use it from and has a Copy button. Every spell name in them is checked against WoW Forever's own spell list.",
+    "image": "/assets/updates/2026-12-05-class-macros.webp",
+    "link": "/class-spells/?v=macros",
+    "linkText": "Class macros"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "fix",
     "title": "Recipes: Mooncloth is back, cooldowns shown, honest vendor prices",
     "text": "Mooncloth and 8 other crafts that were missing now have their pages. Crafts on a cooldown say so (\"You can make it once every 4 days\") and never count as a way to make a stack. Cost to craft no longer uses vendors who only stock one or two at a time.",
