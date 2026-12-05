@@ -76,8 +76,13 @@
     mapEl.innerHTML = mapInner(+a.um, a.zn, +a.u, +a.v, Math.max(lo, zi));
   }
   function load() {
-    if (!loading) loading = Promise.all(['/data/npcs.json', MAPS + 'mini.json'].map(function (u) { return fetch(u).then(function (r) { return r.json(); }); }))
-      .then(function (a) { data = a[0]; MINI = a[1]; for (var m in MINI.t) MINI.t[m] = new Set(MINI.t[m]); return data; })
+    // item and recipe pages also name hostile mobs (who drop things): their cards are in a second file, loaded only there
+    var mobs = /^\/(item|recipe)\//.test(location.pathname);
+    if (!loading) loading = Promise.all(['/data/npcs.json', MAPS + 'mini.json'].concat(mobs ? ['/data/npcs-mobs.json'] : []).map(function (u) { return fetch(u).then(function (r) { return r.json(); }); }))
+      .then(function (a) {
+        data = a[0]; MINI = a[1]; for (var m in MINI.t) MINI.t[m] = new Set(MINI.t[m]);
+        if (a[2]) ['z', 'n'].forEach(function (k) { for (var x in a[2][k]) if (!data[k][x]) data[k][x] = a[2][k][x]; });
+        return data; })
       .catch(function () { loading = null; return null; });
     return loading;
   }

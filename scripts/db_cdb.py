@@ -61,7 +61,7 @@ def _group_chances(rows):
 def load():
     src = os.path.join(SRC, 'farm-finder/src/cdb.sql.gz')
     st = os.stat(src)
-    key = 'db4-%d-%d' % (st.st_size, int(st.st_mtime))
+    key = 'db5-%d-%d' % (st.st_size, int(st.st_mtime))
     if os.path.exists(CACHE):
         try:
             c = json.load(open(CACHE))
@@ -118,7 +118,26 @@ def load():
     SCD = {sp: max(rt, crt) for sp, rt, crt in _tables(sql, 'spell_template', ['Id', 'RecoveryTime', 'CategoryRecoveryTime']) if rt or crt}
     # the skill a recipe item asks for in Classic (to show when Forever's files say another number)
     IRS = {e: rk for e, cl, rk in _tables(sql, 'item_template', ['entry', 'class', 'RequiredSkillRank']) if cl == 9 and rk}
-    c = {'key': key, 'C': C, 'G': G, 'L': L, 'V': V, 'T': T, 'M': M, 'SCD': SCD, 'IRS': IRS}
+    # how a recipe is learned besides trainers and recipe items (board 5 Dec): a "learn spell" (effect 36) teaches it,
+    # a quest gives it (RewSpell / RewSpellCast), or an NPC teaches it when you talk to them (gossip script: cast spell)
+    LRN = {}
+    stc = ['Id'] + ['Effect%d' % j for j in (1, 2, 3)] + ['EffectTriggerSpell%d' % j for j in (1, 2, 3)]
+    for r in _tables(sql, 'spell_template', stc):
+        for j in range(3):
+            if r[1 + j] == 36 and r[4 + j]: LRN.setdefault(r[0], r[4 + j])
+    QRS = collections.defaultdict(list)
+    for e, t, rs, rc in _tables(sql, 'quest_template', ['entry', 'Title', 'RewSpell', 'RewSpellCast']):
+        for x in {rs, rc} - {0, None}: QRS[x].append([e, t])
+    scr = collections.defaultdict(set)
+    for i, cmd, d in _tables(sql, 'dbscripts_on_gossip', ['id', 'command', 'datalong']):
+        if cmd == 15 and d: scr[i].add(d)
+    menu = collections.defaultdict(set)
+    for m, a in _tables(sql, 'gossip_menu_option', ['menu_id', 'action_script_id']):
+        for d in scr.get(a, ()): menu[m].add(d)
+    GSP = collections.defaultdict(list)
+    for e, g in _tables(sql, 'creature_template', ['Entry', 'GossipMenuId']):
+        for d in menu.get(g, ()): GSP[d].append(e)
+    c = {'key': key, 'C': C, 'G': G, 'L': L, 'V': V, 'T': T, 'M': M, 'SCD': SCD, 'IRS': IRS, 'LRN': LRN, 'QRS': QRS, 'GSP': GSP}
     try: json.dump(c, open(CACHE, 'w'))
     except Exception: pass
     return json.loads(json.dumps(c))

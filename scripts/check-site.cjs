@@ -1235,6 +1235,15 @@ function pages() {
     // starter recipes say so from the game's own data (SkillLineAbility AcquireMethod 1)
     await pg.goto(BASE + 'recipe/3275', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
     { const l = await txt('.hd-learn'); /Comes with Apprentice First Aid/.test(l) ? ok('items', '/recipe/3275', 'Linen Bandage: "Comes with Apprentice First Aid"') : fail('items', '/recipe/3275', l); }
+    // recipes with no recipe item: a quest or an NPC you talk to, from Classic data (board 5 Dec: Smelt Dark Iron = Gloom'rel)
+    await pg.goto(BASE + 'recipe/14891', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
+    { const l = await txt('.hd-learn'), b = await txt('.hd-grid'); /Talk to Gloom'rel in Blackrock Depths/.test(l) && /Taught when you talk to/.test(b) ? ok('items', '/recipe/14891', "Smelt Dark Iron: talk to Gloom'rel") : fail('items', '/recipe/14891', l + ' | ' + b.slice(0, 120)); }
+    await pg.goto(BASE + 'recipe/9972', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
+    { const l = await txt('.hd-learn'); /Reward from the quest The Mithril Kid/.test(l) && await pg.$('.hd-grid a.hd-ql') ? ok('items', '/recipe/9972', 'Ornate Mithril Breastplate: quest reward, linked') : fail('items', '/recipe/9972', l); }
+    // a mob that drops a recipe has a map card (mob cards file), and rows with no spot are not clickable
+    await pg.goto(BASE + 'recipe/1255134', { waitUntil: 'load' }); await until(pg, async () => /Inside the/.test(await txt('.hd-mapbox')), 10000);
+    { const r = await pg.evaluate(() => ({ map: /Inside the .* dungeon/.test(document.querySelector('.hd-mapbox').textContent), bad: [...document.querySelectorAll('.hd-pk')].filter(li => !li.querySelector('.hd-np')).length, ns: document.querySelectorAll('.hd-nospot').length }));
+      r.map && !r.bad ? ok('items', '/recipe/1255134', `dungeon dropper's card says which dungeon, ${r.ns} row(s) marked "no spot known", none of them clickable`) : fail('items', '/recipe/1255134', JSON.stringify(r)); }
     // no "trainer" label without evidence (Forever trainer list or Classic trainer data), across every recipe (board 5 Dec)
     { const bad = [], dir = path.join(ROOT, 'recipe', 'data');
       for (const f of fs.readdirSync(dir).filter(f => /^r\d+\.json$/.test(f))) for (const [id, r] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))) if (r.how && r.how.t === 'trainer' && !r.how.ev) bad.push(id + ' ' + r.n);

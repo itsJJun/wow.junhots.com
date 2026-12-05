@@ -553,6 +553,16 @@
       out.push(box('Comes with the profession', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>You know it as soon as you learn Apprentice ' + esc(PROF[r.p] || '') + ' from any trainer.</span></div><p class="hd-foot" title="The game\'s own profession data (SkillLineAbility) marks it as learned with the profession">From the game\'s own files</p>', '', 'hd-wide'));
       return out;
     }
+    var CLS = '<p class="hd-foot" title="From Classic 1.12 data (CMaNGOS): not yet checked on Forever">Classic data</p>';
+    if (h.t === 'quest') {
+      out.push(box('Quest reward', '', rowsOf(h.q, function (q) { return fdot(q[4]) + (q[2] ? qlink(q) : esc(q[1])) + '<span class="hd-rt">level ' + (q[3] > 0 ? q[3] : 'any') + '</span>'; }), CLS, 'hd-wide'));
+      return out;
+    }
+    if (h.t === 'npc') {
+      out.push(box('Taught when you talk to', '', rowsOf(h.n, function (n) { return npcName(n) + '<span class="hd-rt">' + esc(n[4] || '') + '</span>'; }),
+        '<p class="hd-foot" title="From Classic 1.12 data (CMaNGOS): not yet checked on Forever">Talk to them to learn it. They may first ask for a quest or a skill. Classic data</p>', 'hd-wide'));
+      return out;
+    }
     if (h.t === 'trainer') {
       out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
         (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
@@ -575,6 +585,8 @@
     var zones = function (l) { var o = []; (l || []).forEach(function (x) { if (x[4] && o.indexOf(x[4]) < 0) o.push(x[4]); }); return o; };
     var and = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; };
     if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
+    else if (h.t === 'quest') txt = 'Reward from the quest ' + esc(h.q[0][1]);
+    else if (h.t === 'npc') txt = 'Talk to ' + esc(h.n[0][1]) + (h.n[0][4] ? ' in ' + esc(h.n[0][4]) : '');
     else if (h.t === 'trainer') txt = 'Any ' + esc(PROF[r.p] || '') + ' trainer' + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
     else if (h.it) {
       var bits = [];
@@ -611,14 +623,16 @@
     // the seller's or dropper's card on the page, beside its list: the first row with a map spot to start, any row switches it
     var lst = root.querySelector('.hd-grid .hd-vend') || root.querySelector('.hd-grid .hd-drop');
     if (lst && window.wsNpcInline) {
-      var rows = [].slice.call(lst.querySelectorAll('li')).filter(function (li) { return li.querySelector('.hd-np, .hd-np0'); });
-      var first = rows.filter(function (li) { return li.querySelector('.hd-np'); })[0];
+      // only rows whose NPC has a map spot can be picked; the rest say so quietly (board 5 Dec)
+      var rows = [].slice.call(lst.querySelectorAll('li')).filter(function (li) { return li.querySelector('.hd-np'); });
+      [].forEach.call(lst.querySelectorAll('li .hd-np0'), function (n) { if (!n.parentNode.querySelector('.hd-nospot')) n.insertAdjacentHTML('afterend', '<span class="hd-nospot">no spot known</span>'); });
+      var first = rows[0];
       if (first) {
         var pair = document.createElement('div'); pair.className = 'hd-pair'; lst.parentNode.insertBefore(pair, lst); pair.appendChild(lst);
         var mb = document.createElement('section'); mb.className = 'hd-box hd-mapbox'; mb.innerHTML = '<h3></h3><div class="hd-inmap"></div>'; pair.appendChild(mb);
         var pick = function (li) {
           rows.forEach(function (x) { x.classList.toggle('on', x === li); x.setAttribute('aria-current', x === li ? 'true' : 'false'); });
-          var n = li.querySelector('.hd-np, .hd-np0'), key = n.getAttribute('data-npc') || n.textContent.trim(), m = mb.querySelector('.hd-inmap');
+          var n = li.querySelector('.hd-np'), key = n.getAttribute('data-npc') || n.textContent.trim(), m = mb.querySelector('.hd-inmap');
           mb.querySelector('h3').textContent = 'Where to find ' + n.textContent.trim();
           var fresh = m.cloneNode(false); m.parentNode.replaceChild(fresh, m); wsNpcInline(fresh, key, n.textContent.trim());
         };

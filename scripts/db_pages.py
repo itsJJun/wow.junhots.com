@@ -83,11 +83,12 @@ class SpellText:
         self.desc = {int(r['ID']): r['Description_lang'] for r in rows(os.path.join(OWN, 'Spell.csv'))}
         self.name = {int(r['ID']): r['Name_lang'] for r in rows(os.path.join(OWN, 'SpellName.csv'))}
         self.eff = collections.defaultdict(dict)
-        self.teach = {}
+        self.teach = {}; self.teach_all = {}
         for r in rows(os.path.join(OWN, 'SpellEffect.csv')):
             if r['DifficultyID'] not in ('0', ''): continue
             s = int(r['SpellID']); self.eff[s][int(r['EffectIndex'])] = r
-            if r['Effect'] == '36' and r['EffectTriggerSpell'] not in ('', '0'): self.teach[s] = int(r['EffectTriggerSpell'])
+            if r['Effect'] == '36' and r['EffectTriggerSpell'] not in ('', '0'):
+                self.teach[s] = int(r['EffectTriggerSpell']); self.teach_all.setdefault(s, []).append(int(r['EffectTriggerSpell']))   # one spell can teach two (Goblin Mortar + its rank)
         dur = {r['ID']: int(r['Duration']) for r in rows(os.path.join(EXTRA, 'SpellDuration.csv'))}
         self.dur = {}
         for r in rows(os.path.join(OWN, 'SpellMisc.csv')):
@@ -197,6 +198,9 @@ def main():
     QD = json.load(open(os.path.join(SRC, 'level-route/qdb-28nov-questie.json')))
     QI, QN, QO = QD['Item'], QD['Npc'], QD['Object']
     NPCS = json.load(open(os.path.join(PUB, 'data/npcs.json')))
+    if os.path.exists(os.path.join(PUB, 'data/npcs-mobs.json')):   # mobs that drop or sell things (scripts/npc_mobs.py): cards on item/recipe pages
+        _m = json.load(open(os.path.join(PUB, 'data/npcs-mobs.json')))
+        for _k in ('z', 'n'): NPCS[_k] = {**_m[_k], **NPCS[_k]}
     CD = db_cdb.load()
     PL = json.load(open(os.path.join(SRC, 'profession-leveling/data.json')))
     AREA = {int(r['ID']): r['AreaName_lang'] for r in rows(os.path.join(OWN, 'AreaTable.csv'))}
@@ -356,14 +360,15 @@ def main():
                 crk = [int(CD['IRS'].get(str(pid)) or 0) for pid in TAUGHT_BY.get(sp, [])]
                 if crk and max(crk) and max(crk) != max(rk): RECIPES[sp]['lc'] = max(crk)
     # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
-    CTRAIN = {ST.teach.get(int(t), int(t)) for t in CD['T']}
+    TEACHES = lambda t: ST.teach_all.get(int(t)) or ([CD['LRN'][str(t)]] if str(t) in CD['LRN'] else [int(t)])   # Forever's files first, then Classic's learn spells
+    CTRAIN = {x for t in CD['T'] for x in TEACHES(t)}
     # Forever trainer prices: What's Training addon's Forever recipe files (MIT, notice in public/recipe/data/WhatsTraining-LICENSE.txt),
     # read by the Junhots Recipes builder into one table so the site and the addon show the same price
     WTP = json.load(open(os.path.join(SRC, 'recipes-addon/tools/data/wt_trainer_prices.json')))
     TRAIN = collections.defaultdict(list)
     for t, l in CD['T'].items():
-        learned = ST.teach.get(int(t), int(t))
-        for npc, cost, rs, rv, rl in l: TRAIN[learned].append([npc, cost, rv, rl])
+        for learned in TEACHES(t):
+            for npc, cost, rs, rv, rl in l: TRAIN[learned].append([npc, cost, rv, rl])
     print('  %d recipes, %d recipe items' % (len(RECIPES), len(TEACH)))
 
     # ---- tooltip
@@ -610,6 +615,15 @@ def main():
         else:
             pids = TAUGHT_BY.get(sp) or ([how['pid']] if how.get('pid') else [])
             x['how'] = {'t': 'item'}
+            # no recipe item: a quest that gives it, or an NPC who teaches it when you talk to them (Classic data, board 5 Dec)
+            lsp = [str(sp)] + [l for l, v in CD['LRN'].items() if v == sp]
+            gq = [q for l in lsp for q in CD['QRS'].get(l, [])]
+            gn = [n for l in lsp for n in CD['GSP'].get(l, [])]
+            if not pids and gq:
+                x['how'] = {'t': 'quest', 'q': [QNAME.get(q[0]) or [q[0], q[1], '', 0, ''] for q in {q[0]: q for q in gq}.values()][:6]}
+            elif not pids and gn:
+                x['how'] = {'t': 'npc', 'n': [npc_info(n) for n in dict.fromkeys(gn)][:4]}
+            if x['how']['t'] in ('quest', 'npc') and x['l'] <= 1 and (x.get('sk') or [0])[0] > 1: x['l'] = x['sk'][0]   # game files say 1: the skill colours say when it turns orange
             if pids and cardc(pids[0]):
                 pid = pids[0]; x['how']['it'] = cardc(pid)
                 pi = items.get(pid) or {}
