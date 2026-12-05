@@ -50,9 +50,15 @@ const HOOK = `
     // a saved case (scripts/route-cases): your game file's quests and where you stood
     setCase: function (c) {
       logQ = new Map(); c.log.forEach(function (x) { logQ.set(x.id, { ready: x.ready, obj: x.obj, title: '' }); });
-      snap = { name: 'T', level: c.level, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
+      snap = { name: 'T', level: c.level, xp: c.xp || 0, xpMax: c.xpMax || 0, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
       ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; applyQuests();
     },
+    // the trip back: how many stops, and the zones they are in (far visits, Jun 4 Dec)
+    trip: function () { render(); if (!pick || !skipStop) return { n: 0, z: [] }; var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }), z = [];
+      L.forEach(function (st) { var w = stW(st); if (w && z.indexOf(zn(w.z)) < 0) z.push(zn(w.z)); });
+      // each stop's dungeon and pickups (a dungeon waits for its pickups, Jun 4 Dec at Kargath)
+      var sq = L.map(function (st) { var a = []; st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'accept' && s.q) a.push(s.q); }); }); return { d: st.loc && st.loc.dun || '', a: a, t: st.title }; });
+      return { n: L.length, z: z, s: sq }; },
     // the quests the page says to abandon: [quest, state, no-time-data quest, trip secs, dungeon quest]
     ab: function (extra) { extra.forEach(function (q) { if (!logQ.has(q)) logQ.set(q, { ready: false, obj: [], title: '' }); }); applyQuests(); render();
       if (typeof ABQ === 'undefined') return null;   // (a page from before the abandon rules)
@@ -229,7 +235,7 @@ const HOOK = `
     cu: function () {
       if (!pick || !skipStop) return null;
       var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
-      return { here: hereStop.gi, skip: skipStop.gi, sts: L.map(function (st) { return { gi: st.gi, ch: st.ch.name, title: st.title,
+      return { here: hereStop.gi, skip: skipStop.gi, sts: L.map(function (st) { return { gi: st.gi, ch: st.ch.name, title: st.title, mv: typeof DUNMV !== 'undefined' && DUNMV.has(st),
         steps: [].concat.apply([], st.rows.map(function (r) { return r.k !== 'step' ? [] : [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
           return { t: m.s.t, q: m.s.q, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); })) }; }) };
     },
@@ -281,8 +287,8 @@ let PORT;
   let nHold = 0, nFol = 0, nFolP = 0, nCity = 0, nTick = 0, nTall = 0, nCase = 0, nAb = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
-    await ctx.route('**/level-route/', async rt => { const r = await rt.fetch(); let s = await r.text();
-      if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); s = s.replace('  function loadSPF(text) {', HOOK); await rt.fulfill({ response: r, body: s }); });
+    await ctx.route('**/level-route/', async rt => { let s = fs.readFileSync(process.env.PAGE || path.join(PUB, 'level-route', 'index.html'), 'utf8');   // (from disk: a fetch through the test server could reset under load, CI 5 Dec)
+      if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); s = s.replace('  function loadSPF(text) {', HOOK); await rt.fulfill({ status: 200, contentType: 'text/html', body: s }); });
     for (const id of list) {
       const R = JSON.parse(fs.readFileSync(D + 'routes/' + id + '.json'));
       GAMEREQ.find(R).forEach(x => bad.push([id, 0, 'game data', 'quest your race or class cannot take', x.q, x.why]));   // (Blizzard's own quest requirements)
@@ -317,6 +323,16 @@ let PORT;
         if (c.follow) { await p.evaluate(c => window.__lrT.setCase(c), c); const fo = await p.evaluate(n => window.__lrT.follow(n), c.follow);
           if (!fo || !fo.parts) bad.push([id, c.level, 'case ' + f, 'saved case: no going-back stop in another part reached', c.follow, fo && fo.n]);
           else { nFol += fo.n; nFolP += fo.parts; fo.bad.forEach(x => bad.push([id, c.level, 'case ' + f].concat(x))); } }
+        if (c.far) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (far visits, Jun 4 Dec)
+          if (tr.n > c.far.maxStops) bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', tr.n + ' stops', 'want ' + c.far.maxStops + ' or fewer']);
+          c.far.out.filter(z => tr.z.includes(z)).forEach(z => bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', z, tr.z.join(', ')])); }
+        if (c.dunReady) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (Jun 4 Dec, Kargath: into Blackrock Depths 4 times, pickups after)
+          const D = c.dunReady.dungeon, at = (tr.s || []).map((x, k) => x.d === D ? k : -1).filter(k => k >= 0), first = at.length ? at[0] : Infinity;
+          const visits = at.filter((k, n) => n === 0 || at[n - 1] !== k - 1).length;
+          if (visits > c.dunReady.maxVisits) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', D + ' ' + visits + ' visits', 'want ' + c.dunReady.maxVisits + ' or fewer']);
+          c.dunReady.before.forEach(q => { const k = (tr.s || []).findIndex(x => x.a.includes(q));
+            if (k < 0) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', q, 'pickup not on the trip']);
+            else if (k > first) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', q, 'picked up at trip stop ' + (k + 1) + ', ' + D + ' at ' + (first + 1)]); }); }
         await p.evaluate(c => window.__lrT.setCase(c), c); abChk(await p.evaluate(() => window.__lrT.ab([])), c.level, 'case ' + f);
       }
       // one block per NPC at a stop (Jun 29 Nov: Hadoken Swiftstrider twice at Camp Mojache)
@@ -373,7 +389,7 @@ let PORT;
         (await p.evaluate(() => window.__lrT.nfBad ? window.__lrT.nfBad() : []) || []).forEach(x => bad.push([id, L, mode, x[0], x[1], '']));
         let prevGi = -1;
         for (const s of cu ? cu.sts : []) {
-          if (s.gi <= prevGi) bad.push([id, L, mode, 'order', s.gi]); prevGi = s.gi;
+          if (!s.mv) { if (s.gi <= prevGi) bad.push([id, L, mode, 'order', s.gi]); prevGi = s.gi; }   // (a stop the dungeon rule moved: Jun 4 Dec, pickups before the dungeon)
           s.steps.forEach(x => chk(x, 'going back'));
         }
         nFwd += fwd.length; fwd.forEach(r => r.forEach(x => chk(x, 'route ahead')));
