@@ -1059,9 +1059,9 @@ function pages() {
   console.log('spirit: Spirit note on Gear upgrades');
   for (const [cls, want] of [['WARRIOR', true], ['MAGE', false]]) {
     const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
-    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
-    await pg.evaluate(c => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: c, race: 2, spec: c === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } })), cls);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    // saved choices go in before the page's own scripts run, so a slow first load can't write its defaults over them (a flaky run, 5 Dec)
+    await pg.context().addInitScript(c => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: c, race: 2, spec: c === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } })), cls);
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
     const r = await pg.evaluate(() => { const t = document.querySelector('#toplist .trow .tg.spi'); if (!t) return { n: 0 };
       const row = t.closest('.trow'), sub = row.querySelector('.sub'), tb = t.getBoundingClientRect(), sb = sub.getBoundingClientRect();
       return { n: document.querySelectorAll('#toplist .trow .tg.spi').length, name: row.querySelector('.nm').textContent, title: t.title, mark: getComputedStyle(t, '::before').content,
@@ -1076,15 +1076,43 @@ function pages() {
   // ---- level 60: boss-fight scoring (5 Dec): the notes say so, Stamina is marked an estimate, warriors get no Spirit there ----
   for (const L of [60, 36]) {
     const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
-    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
-    await pg.evaluate(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
+    await pg.context().addInitScript(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
     const r = await pg.evaluate(() => { const t = document.getElementById('notes').textContent, v = document.getElementById('lv60');
       return { boss: t.includes('At level 60 there is no XP') && !!v && v.getBoundingClientRect().height > 0, sta: /Stamina [0-9.]+ \(estimate\)/.test(t), staAny: /Stamina [0-9.]+/.test(t), spi: document.querySelectorAll('#toplist .tg.spi').length }; });
     if (L === 60) r.boss && (r.sta || !r.staAny) && r.spi === 0
       ? ok('level60', '/gear-upgrades/', 'Fury L60: the data line and notes explain boss-fight scoring, Stamina marked estimate' + (r.sta ? '' : ' (not in top 6)') + ', no Spirit picks')
       : fail('level60', '/gear-upgrades/', 'Fury L60: ' + JSON.stringify(r));
     else !r.boss && !r.sta ? ok('level60', '/gear-upgrades/', 'Fury L36: leveling notes only') : fail('level60', '/gear-upgrades/', 'Fury L36 shows level 60 notes: ' + JSON.stringify(r));
+    await pg.context().close();
+  }
+
+  // ---- vendors: reputation and gold vendor gear is a source (5 Dec, Junhots Gear replacing Forever Leveling BiS, which lists it) ----
+  console.log('vendors: vendor gear on Gear upgrades and Best gear by level');
+  for (const [race, side] of [[2, 'Horde'], [1, 'Alliance']]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.context().addInitScript(r => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'ROGUE', race: r, spec: 'combat', level: 44, got: {} })), race);
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    await pg.click('#srcChips [data-cat="vendor"]'); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const rows = [...document.querySelectorAll('#toplist .trow')];
+      return { n: +((document.querySelector('#srcChips [data-cat="vendor"] .n') || {}).textContent || 0), rows: rows.length, names: rows.map(t => t.querySelector('.nm').textContent),
+        rep: rows.some(t => /needs (Friendly|Honored|Revered|Exalted) with \w/.test(t.textContent)) || null }; });
+    if (r.rep === null) { await pg.click('#toplist .trow'); await pg.waitForTimeout(300); r.rep = await pg.evaluate(() => /needs (Friendly|Honored|Revered|Exalted) with \w/.test(document.querySelector('#toplist .trow').textContent)); }
+    const darkspear = r.names.some(x => /Insurgent's Band|Relentless Raider's Seal/.test(x));
+    r.n > 0 && r.rows > 0 && r.rep && (side === 'Horde' ? darkspear : !darkspear)
+      ? ok('vendors', '/gear-upgrades/', `Combat Rogue 44 ${side}: Vendors chip ${r.n}, rows say which reputation they need` + (side === 'Horde' ? ', Darkspear Raiders gear listed' : ', no Horde-only Darkspear gear'))
+      : fail('vendors', '/gear-upgrades/', `Combat Rogue 44 ${side}: ` + JSON.stringify({ ...r, names: r.names.slice(0, 6), darkspear }));
+    await pg.context().close();
+  }
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?v=best&cl=rogue&sp=combat&lv=44&fa=H', { waitUntil: 'load' });
+    const got = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList tbody tr')].some(t => /Vendor/.test((t.querySelector('.hd-bk.v') || {}).textContent || ''))), 15000);
+    const r = await pg.evaluate(() => { const t = [...document.querySelectorAll('#hqList tbody tr')].find(t => t.querySelector('.hd-bk.v'));
+      return { chip: [...document.querySelectorAll('button, label')].some(b => b.textContent.trim() === 'Vendors'), row: t ? t.querySelector('.hd-bk.v').parentElement.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) : '' }; });
+    got && r.chip && /(Friendly|Honored|Revered|Exalted) with \w/.test(r.row)
+      ? ok('vendors', '/item/?v=best', 'Combat Rogue 44 Horde: a Vendors chip and a vendor pick with its reputation (' + r.row.replace(/^.*?Vendor/, 'Vendor').slice(0, 70) + ')')
+      : fail('vendors', '/item/?v=best', JSON.stringify(r));
     await pg.context().close();
   }
 

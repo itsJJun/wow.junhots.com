@@ -189,10 +189,11 @@
     var h = '<div class="ws-it-tt">' + (it.ic ? '<img class="ws-it-ic" alt="" src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(it.ic) + '.jpg" onerror="this.style.visibility=\'hidden\'">' : '') +
       '<div class="ws-it-b">' + L.join('') + '</div></div>';
     // where it comes from: your faction's quest only, when the site knows your faction
-    var src = it.src.filter(function (x) { return x[0] !== 'q' || !me || !x[3] || x[3] === (me === 'A' ? 1 : 2); });
+    var src = it.src.filter(function (x) { return (x[0] !== 'q' && x[0] !== 'v') || !me || !x[3] || x[3] === (me === 'A' ? 1 : 2); });
     var rows = src.slice(0, 4).map(function (x) {
       if (x[0] === 'q') return '<div><em>Quest</em><span>' + esc(x[1]) + (x[2] ? ' · <span class="ws-npc-dim">' + esc(x[2]) + '</span>' : '') + '</span></div>';
       if (x[0] === 'd') return '<div><em>Drop</em><span>' + esc(x[1]) + (x[2] ? ' · <span class="ws-npc-dim">' + esc(x[2]) + '</span>' : '') + (x[3] ? ' · ' + Math.max(1, Math.round(x[3])) + '%' : '') + '</span></div>';
+      if (x[0] === 'v') return '<div><em>Vendor</em><span>' + esc(x[1]) + (x[2] ? ' · <span class="ws-npc-dim">' + esc(x[2]) + '</span>' : '') + (x[4] ? '<br><span class="ws-npc-dim">Needs ' + esc(x[4]) + '</span>' : '') + '</span></div>';
       if (x[0] === 'c') return '<div><em>Crafted</em><span>' + esc(x[1]) + (x[2] ? ' ' + x[2] : '') + '</span></div>';
       return '<div><em>Buy</em><span>Auction house</span></div>';
     });
