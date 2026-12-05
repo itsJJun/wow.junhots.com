@@ -775,6 +775,20 @@ function pages() {
     else r.n === 0 ? ok('spirit', '/gear-upgrades/', 'Frost Mage L36: no Spirit note (mana users get Spirit from the weights alone)') : fail('spirit', '/gear-upgrades/', 'Spirit note shown for a Mage: ' + JSON.stringify(r));
     await pg.context().close();
   }
+  // ---- level 60: boss-fight scoring (5 Dec): the notes say so, Stamina is marked an estimate, warriors get no Spirit there ----
+  for (const L of [60, 36]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
+    await pg.evaluate(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
+    const r = await pg.evaluate(() => { const t = document.getElementById('notes').textContent, v = document.getElementById('lv60');
+      return { boss: t.includes('At level 60 there is no XP') && !!v && v.getBoundingClientRect().height > 0, sta: /Stamina [0-9.]+ \(estimate\)/.test(t), staAny: /Stamina [0-9.]+/.test(t), spi: document.querySelectorAll('#toplist .tg.spi').length }; });
+    if (L === 60) r.boss && (r.sta || !r.staAny) && r.spi === 0
+      ? ok('level60', '/gear-upgrades/', 'Fury L60: the data line and notes explain boss-fight scoring, Stamina marked estimate' + (r.sta ? '' : ' (not in top 6)') + ', no Spirit picks')
+      : fail('level60', '/gear-upgrades/', 'Fury L60: ' + JSON.stringify(r));
+    else !r.boss && !r.sta ? ok('level60', '/gear-upgrades/', 'Fury L36: leveling notes only') : fail('level60', '/gear-upgrades/', 'Fury L36 shows level 60 notes: ' + JSON.stringify(r));
+    await pg.context().close();
+  }
 
   // ---- chain: a quest page lists its whole chain as numbered steps (4 Dec, the doubled name Jun saw) ----
   console.log('chain: quest pages list the chain in order');

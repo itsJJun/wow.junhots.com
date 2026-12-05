@@ -222,7 +222,61 @@ def rest_time(M, H, d, fo, tap, tap_left, heal):
     return best
 
 
+# Level 60 gives no more XP: gear there is for dungeons and raids, so the level 60 weight is damage per second (yours + pet)
+# over boss fights with the full rotation, started at full mana (regen only in combat), the group's tank holding the boss:
+# a dungeon boss (90 s, 2 levels above you) and a raid boss (240 s, 3 above), half each. A damage dealer can still die to
+# damage nobody can stop (raid-wide hits): DIE of kit-geared players die in a boss fight (assumption, like the leveling
+# deaths an hour), each losing half the fight on average; the burst that kills is spread SPREAD around its typical size,
+# so more health makes dying rarer (Stamina's value at 60).
+DUNGEON = {'from': 60, 'fights': ((90.0, 2, 0.5), (240.0, 3, 0.5)), 'die': 0.05, 'spread': 0.35}
+
+def dungeon_request(r):
+    """A boss: the group's tank holds it, you stand behind it."""
+    r['raid']['tanks'] = []; r['encounter']['targets'][0].pop('tankIndex', None)
+    r['raid']['parties'][0]['players'][0]['inFrontOfTarget'] = False
+    return r
+
+def _phi(x): return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+def _z(p):   # inverse of _phi, by bisection
+    lo, hi = -8.0, 8.0
+    for _ in range(80):
+        mid = (lo + hi) / 2; lo, hi = (mid, hi) if _phi(mid) < p else (lo, mid)
+    return (lo + hi) / 2
+
+def die_share(health, cal):
+    """Expected share of a boss fight's damage lost to dying (see DUNGEON). Calibrated on the base gear's health."""
+    sp = DUNGEON['spread']
+    if 'burst' not in cal: cal['burst'] = health / (1 - sp * _z(DUNGEON['die']))
+    B = cal['burst']
+    return 0.5 * _phi((B - health) / (sp * B))
+
+def dungeon(C, L, gear, wpn, talents, bonus=None, verbose=False, strike=None, cal=None):
+    """Damage per second over the boss fights (DUNGEON). A lean class (hunters) may leave out its least mana-efficient shots,
+    as in leveling, when that does more damage over the fight (the full rotation can run dry); chosen on the base gear."""
+    const = consts(C, L, gear, wpn, talents)
+    cal = {k: (dict(v) if isinstance(v, dict) else v) for k, v in (cal or {}).items()}
+    tot = 0.0
+    for dur, gap, wt in DUNGEON['fights']:
+        R = lambda Ck: fight(dungeon_request(request(Ck, L, gear, wpn, talents, dur, bonus, None, gap, const, strike)))
+        c = cal.setdefault(dur, {})
+        if C.get('lean') and 'keep' not in c:
+            f = R(C); bm = run(request(C, L, gear, wpn, talents, dur, bonus, 1, gap, const), 'prepare')['player']['mana'].get('base', 0.0)
+            val = {i: dmg / (n * spell_cost(i, bm)) for i, (dmg, n) in f['by'].items() if n > 0 and spell_cost(i, bm) > 0}
+            order = sorted(val, key=lambda i: -val[i]); best = (f['dps'] + f['pet'], None)
+            for k in range(len(order)):
+                fk = R(dict(C, rot=trim(C['rot'], order[:k], bm)))
+                if fk['dps'] + fk['pet'] > best[0]: best = (fk['dps'] + fk['pet'], (order[:k], bm))
+            c['keep'] = best[1]
+        keep = c.get('keep')
+        f = R(dict(C, rot=trim(C['rot'], keep[0], keep[1])) if keep else C)
+        health = run(request(C, L, gear, wpn, talents, dur, bonus, 1, gap, const), 'prepare')['player']['stats']['Health']
+        lost = die_share(health, c)
+        tot += wt * (f['dps'] + f['pet']) * (1 - lost)
+        if verbose: print('  L%d boss (level %d, %.0f s): dps %.1f pet %.1f mana %+.0f health %.0f dies %.1f%%%s' % (L, L + gap, dur, f['dps'], f['pet'], f['mana'], health, 200 * lost, ' keeps %s' % (keep[0],) if keep else ''))
+    return tot, cal
+
 def kph(C, L, gear, wpn, talents, bonus=None, cal=None, verbose=False, strike=None, travel=10.0, wand=0.0):
+    if DUNGEON and L >= DUNGEON['from']: return dungeon(C, L, gear, wpn, talents, bonus, verbose, strike, cal)
     cals = cal if cal else {}
     tot = 0.0
     for gap, wt in MIX.items():

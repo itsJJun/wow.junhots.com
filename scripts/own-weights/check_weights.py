@@ -12,6 +12,9 @@ fix from the 5 Dec re-compare with Forever Leveling BiS 1.12.1 and GearQuest 1.4
    weights come from an engine with Forever's measured Spirit mana rule for every class.
 6. Spirit stays below Agility for Rogues and ranged Hunters on every bracket (5 Dec board review). Warriors are left
    out on purpose: Forever's measured health regen (check 1) makes Spirit worth more than Strength there.
+7. Level 60 is scored on boss fights, not leveling (gen.DUNGEON): no health back between fights, so warriors and rogues
+   get no Spirit there; damage dealers still value Stamina (dying to raid-wide damage) and casters value hit (bosses are
+   2-3 levels above you). check_caps.py (engine, run by run.sh) checks that hit stops counting past the cap.
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -75,6 +78,18 @@ for c, specs in (('ROGUE', ('combat', 'assassination', 'subtlety')), ('HUNTER', 
 for c, specs in json.load(open(os.path.join(HERE, 'held.json')))['W'].items():
     for s, h in specs.items():
         ok(h['from'] >= 50 or s == 'survivalmelee', 'held.json holds %s %s from level %d: only level 50+ (and Survival melee) may be held' % (c, s, h['from']))
+
+# 7. level 60 = boss fights
+ROLE = {('WARRIOR', 'protection'), ('PALADIN', 'protection'), ('PALADIN', 'holy'), ('DRUID', 'bear'), ('DRUID', 'restoration'),
+        ('PRIEST', 'holy'), ('PRIEST', 'discipline'), ('SHAMAN', 'restoration'), ('HUNTER', 'survivalmelee')}
+for c, specs in W.items():
+    for s, v in specs.items():
+        if (c, s) in ROLE: continue
+        up, st = v['b'][-1]
+        ok(up == 60 and st.get('sta', 0) > 0, '%s %s at level 60: Stamina %.2f (dying to raid-wide damage gives it a value)' % (c, s, st.get('sta', 0)))
+        if c in ('WARRIOR', 'ROGUE'): ok(st.get('spi', 0) == 0, '%s %s at level 60: Spirit %.2f (no health back between boss fights)' % (c, s, st.get('spi', 0)))
+for c, s in (('MAGE', 'arcane'), ('PRIEST', 'shadow'), ('WARLOCK', 'demonology'), ('DRUID', 'balance'), ('SHAMAN', 'elemental')):
+    ok(W[c][s]['b'][-1][1].get('hitPct', 0) > 1.0, '%s %s at level 60: hit %.2f against a boss 2-3 levels up' % (c, s, W[c][s]['b'][-1][1].get('hitPct', 0)))
 
 for b in bad: print('FAIL', b)
 print('stat weight checks: %d failed' % len(bad))
