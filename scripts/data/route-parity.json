@@ -330,6 +330,12 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:dunAfter": {
+   "fp": "e0c45565b577",
+   "status": "live",
+   "why": "inside-dungeon quests (Jun 5 Dec, Kill on Sight)",
+   "addon": "Core.lua ns.DunFirst (0.3.78): a hand-in whose quest has an undone line in a dungeon stop says after <dungeon> and doesn't hold its stop. The page never shows one first (checks: hand-in before its objectives), so its tag is the fallback"
+  },
   "page:dunJoin": {
    "fp": "d994d22ca537",
    "status": "todo",
@@ -541,7 +547,7 @@
   },
   "page:line": {
    "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
-   "fp": "d97648304865",
+   "fp": "793a44b058e2",
    "status": "live",
    "test": "notes_test, window_test"
   },
@@ -1024,6 +1030,12 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:talkTo": {
+   "fp": "d7b69b7886cb",
+   "status": "live",
+   "why": "talk-only quests (Blood and Thunder, 5 Dec). Test: route case kargath-ready-talk.json",
+   "addon": "Core.lua ns.TalkTo (0.3.80): a log quest whose undone objectives all say Speak/Talk to one person: the hand-in row says talk first, Talk to X, then pick the chat option"
+  },
   "page:thenHtml": {
    "status": "page",
    "why": "drawing the page"
@@ -1142,7 +1154,7 @@
    "why": "drawing the page"
   },
   "page:zoneJoin": {
-   "fp": "7e405336cb22",
+   "fp": "4a127d4b3b9e",
    "status": "todo",
    "why": "going back (5 Dec): a zone's later visit on the trip joins the visit before it when nothing in between is needed for it and the travel is less (orderSecs); one join per call from dunFix, 'no' answers recorded only once none can join; kept in the plan (lr.plan j, keys z+line). Not yet in the addon's DunFix: port with DunJoin."
   },

@@ -139,10 +139,11 @@ const HOOK = `
     },
     // ready hand-ins at the stop you're at (Jun 28 Nov): these quests ready, then what the stop you're at shows
     rh: function (ready) { logQ.forEach(function (v, q) { v.ready = ready.indexOf(q) >= 0; }); render(); return window.__lrT.rhNow(); },
+    talk: function (q) { render(); return typeof talkTo === 'function' ? talkTo(q) : ''; },
     rhNow: function () {
       if (!hereStop) return null;
       var tin = []; hereStop.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin') tin.push(s.q); }); });
-      return { w: hereStop.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }).map(function (s) { return s.w; }), tin: tin,
+      return { here: hereStop.title, w: hereStop.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }).map(function (s) { return s.w; }), tin: tin,
         rh: typeof readyHere === 'function' ? readyHere(hereStop).map(function (o) { return o.q; }) : [], tt: Object.keys(TT).map(Number),
         cz: typeof cityOf === 'function' ? cityOf(hereStop) : null,
         vt: typeof cityOf === 'function' && cityOf(hereStop) ? [].concat.apply([], visitAfter(hereStop, cityOf(hereStop)).map(function (x) { return [].concat.apply([], x.rows.map(function (r) { return r.k === 'step' && !isDone(r) ? stepsOf(r).filter(function (s) { return s.t === 'turnin'; }).map(function (s) { return s.q; }) : []; })); })) : [],
@@ -320,6 +321,13 @@ let PORT;
         if (c.hold) { await p.evaluate(c => window.__lrT.setCase(c), c); const hd = await p.evaluate(c => window.__lrT.hold(c.hold, 8), c); nHold++;
           if (!hd || !hd.n) bad.push([id, c.level, 'case ' + f, 'saved case: no "Also turn in here" at that stop', c.hold, hd && hd.at]);
           else hd.bad.forEach(x => bad.push([id, c.level, 'case ' + f].concat(x))); }
+        // ready hand-ins near the stop you are at come there (Jun 5 Dec at Kargath; the guide's OnWay, 0.3.78), and a
+        // quest left only to talk to someone says so (Blood and Thunder; the guide's TalkTo, 0.3.80)
+        if (c.near) { await p.evaluate(c => window.__lrT.setCase(c), c); const rh = await p.evaluate(() => window.__lrT.rhNow());
+          c.near.forEach(q => { if (!rh || !(rh.tin.includes(q) || rh.rh.includes(q))) bad.push([id, c.level, 'case ' + f, 'ready hand-in near the stop you are at not shown', q, rh && rh.here]); }); }
+        if (c.talk) { await p.evaluate(c => window.__lrT.setCase(c), c); const tw = await p.evaluate(q => window.__lrT.talk(q), c.talk.q);
+          const shown = await p.evaluate(() => Array.from(document.querySelectorAll('.tag')).some(t => /talk first/.test(t.textContent)));
+          if (tw !== c.talk.who || !shown) bad.push([id, c.level, 'case ' + f, 'talk-only quest not shown as talk first', c.talk.q, tw]); }
         if (c.otw) { await p.evaluate(c => window.__lrT.setCase(c), c); const at = await p.evaluate(c => window.__lrT.tinAt(c.otw.q), c);
           at.forEach((k, n) => { if (k < 0 || k > c.otw.by) bad.push([id, c.level, 'case ' + f, 'going back: ready hand-in on the way listed later', c.otw.q[n], 'trip stop ' + k + ', want by ' + c.otw.by]); }); }
         if (c.follow) { await p.evaluate(c => window.__lrT.setCase(c), c); const fo = await p.evaluate(n => window.__lrT.follow(n), c.follow);

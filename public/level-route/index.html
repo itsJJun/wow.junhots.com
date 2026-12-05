@@ -2542,6 +2542,22 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // a quest your last game files say isn't finished, though you ticked its objective Done: its hand-in isn't ready yet
   // (or a quest with no objective line on the route at all, e.g. one done inside a dungeon: Jun 2 Dec, Elven Legends)
   function nfQ(q) { var l = logQ.get(q); return !!(l && !l.ready && !doneQ.has(q) && l.obj.some(function (o) { return o && !o.done; }) && (ticks['q' + q + ':do'] || R.steps.some(function (x, xi) { return x.t === 'do' && x.q === q && ticks[xi + ':do']; }) || !R.steps.some(function (x) { return x.t === 'do' && x.q === q; }))); }
+  // a quest whose objectives left are all talking to one person (Blood and Thunder: "Speak to Warlord Goretooth to
+  // serve the Kargath Expeditionary Force", 5 Dec at Kargath): the game files can't show it done until you talk, so its
+  // hand-in says "talk first" and who to talk to (the guide's ns.TalkTo, 0.3.80). Who, or ''
+  function talkTo(q) { var l = logQ.get(q); if (!l || l.ready || doneQ.has(q)) return '';
+    var left = l.obj.filter(function (o) { return o && !o.done; }), who = '';
+    for (var k = 0; k < left.length; k++) { var m = /^(?:speak|talk) (?:to|with) (.+?)(?: to .*)?\.?$/i.exec(String(left[k].text || '').replace(/:\s*\d+\s*\/\s*\d+\s*$/, '').trim());
+      if (!m || who && m[1] !== who) return ''; who = m[1]; }
+    return who;
+  }
+  // a hand-in whose quest is still to do inside a dungeon further on (Jun 5 Dec at Kargath: KILL ON SIGHT said "do it
+  // first" in the guide): that dungeon's stop, or null. The trip and the route never put such a hand-in first (checks:
+  // 'hand-in before its objectives'); if one shows anyway it says "after <dungeon>" (the guide's ns.DunFirst)
+  function dunAfter(q, st) { var l = logQ.get(q); if (!st || !l || l.ready || doneQ.has(q)) return null;
+    for (var j = st.gi + 1; j < stops.length; j++) { var x = stops[j]; if (stDun(x) && x.rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (y) { return y.t === 'do' && y.q === q && !inLogDone(y); }); })) return x; }
+    return null;
+  }
   // what is left of it: counts (6/10), else the objective's own words
   function nfLeft(q) { var l = logQ.get(q), n = progress({ q: q }); if (n || !l) return n; return l.obj.filter(function (o) { return o && !o.done && o.text; }).map(function (o) { return String(o.text).replace(/:\s*\d+\s*\/\s*\d+\s*$/, ''); }).slice(0, 2).join(', '); }
   function progress(s) {
@@ -2856,7 +2872,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function haveQ(q) { return logQ.has(q) || rows.some(function (r) { return r.k === 'step' && isDone(r) && stepsOf(r).some(function (s) { return s.t === 'accept' && s.q === q; }); }); }
   // (answers given before come from lr.plan; new answers are only saved from the end of a redraw, so the passes
   // inside one redraw never freeze a half-made answer)
-  var PM = null, PMN = { c: {}, w: {}, s: {}, j: {} }, ZNEW = {};   // (ZNEW: zone joins first answered at this file load, asked again on each of its passes)
+  var PM = null, PMN = { c: {}, w: {}, s: {}, j: {} }, ZNEW = {};   // (ZNEW: zone joins first answered at this file load, asked again on each of its passes; kept after it)
   function pmOn() { return !!(snap && doneQ.size && R); }
   function pmGet() {
     var id = 'v2|' + R.id + '|' + (snap && snap.name || '');   // v2 (27 Nov): answers made by the old quarter-level rule are dropped
@@ -3060,15 +3076,18 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (!pmOn() || sts.length < 3) return sts;
     var pj = pmGet().j || {}, wh = snap && snap.where && snap.where.wx != null ? snap.where : { cont: -1, wx: 0, wy: 0 };
     var lk = function (st) { var o = []; st.rows.forEach(function (r) { if (r.k === 'step' && r.i < R.n0) o.push('z' + r.i); }); return o; };
-    var ans = function (st) { var a = null; lk(st).some(function (k) { var v = pj[k] != null && !ZNEW[k] ? pj[k] : PMREC && PMN.j[k] != null ? PMN.j[k] : null; if (v != null) a = v; return a != null; }); return a; };
+    var ans = function (st) { var a = null; lk(st).some(function (k) { var v = pj[k] != null && !(PMREC && ZNEW[k]) ? pj[k] : PMREC && PMN.j[k] != null ? PMN.j[k] : null; if (v != null) a = v; return a != null; }); return a; };
     var bad0 = tripSim(sts).bad, seen = {}, cands = [], no = [], nx = 1;
-    Object.keys(pj).concat(Object.keys(PMN.j)).forEach(function (k) { var v = pj[k] != null && !ZNEW[k] ? pj[k] : PMN.j[k]; if (k[0] === 'z' && v >= nx) nx = v + 1; });
+    Object.keys(pj).concat(Object.keys(PMN.j)).forEach(function (k) { var v = pj[k] != null && !(PMREC && ZNEW[k]) ? pj[k] : PMN.j[k]; if (k[0] === 'z' && v >= nx) nx = v + 1; });
     // every later visit to a zone, with the visit before it
     for (var f = 0; f < sts.length; f++) { var Z = stZn(sts[f]); if (!Z || seen[Z]) continue; seen[Z] = 1;
       var runs = [], cur = null; sts.forEach(function (x, i) { if (stZn(x) === Z) { if (cur && cur[1] === i - 1) cur[1] = i; else runs.push(cur = [i, i]); } });
       for (var v = 1; v < runs.length; v++) { var g = sts.slice(runs[v][0], runs[v][1] + 1), an = g.map(ans);
-        if (g.some(function (y) { return frozen.indexOf(y) >= 0; }) || an.some(function (x) { return x != null && x < 0; })) continue;
-        cands.push({ g: g, end: runs[v - 1][1], nw: an.some(function (x) { return x == null; }), n: Math.min.apply(null, an.map(function (x) { return x == null ? 1e9 : x; })) }); } }
+        var nw = an.some(function (x) { return x == null; });
+        // (a stop a tick keeps on the trip is not asked about, but a join answered before still holds for it: else a
+        // tick undid the join and moved stops, 5 Dec order check, A New Cloak's Sheen)
+        if (nw && g.some(function (y) { return frozen.indexOf(y) >= 0; }) || an.some(function (x) { return x != null && x < 0; })) continue;
+        cands.push({ g: g, end: runs[v - 1][1], nw: nw, n: Math.min.apply(null, an.map(function (x) { return x == null ? 1e9 : x; })) }); } }
     var join = function (c) { var t = sts.slice(0, c.end + 1).concat(c.g, sts.slice(c.end + 1).filter(function (y) { return c.g.indexOf(y) < 0; }));
       if (tripSim(t).bad > bad0) { if (c.nw) no.push(c.g); return null; }
       if (c.nw) { var tc = orderSecs(t, sts, wh, null); if (!(tc[0] < tc[1])) { no.push(c.g); return null; } c.g.forEach(function (y) { if (ans(y) == null) lk(y).forEach(function (q) { PMN.j[q] = nx; }); }); }
@@ -3862,7 +3881,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (s.t === 'turnin' && !doneQ.has(s.q) && logQ.get(s.q) && logQ.get(s.q).ready) tags += '<span class="tag rd" title="Your quest log says this quest is ready to turn in">ready</span>';
       else if (s.t === 'do' && !dn) { var pg = progress(s); if (pg) tags += '<span class="tag pg" title="Your progress, from your quest log">' + pg + '</span>'; }
       if (r.k === 'step' && !dn) [r.i].concat((r.more || []).map(function (m) { return m.i; })).forEach(function (ri) { (OWX[ri] || []).forEach(function (x) { var lo = logQ.get(x.q); tags += '<span class="tag pg" title="For ' + esc((M.quests[x.q] || [])[0] || '') + ' (in your quest log): it is right here">also get: ' + x.ow.map(function (n) { var o = lo && lo.obj.find(function (o) { return objIs(o, [n]); }); return esc(n) + (o && o.need > 1 ? ' ' + o.have + '/' + o.need : ''); }).join(', ') + '</span>'; }); });   // (2 Dec: log quests on the way)
-      if (s.t === 'turnin' && !dn) all.forEach(function (x) { if (x.t === 'turnin' && nfQ(x.q)) { var nf = nfLeft(x.q); tags += '<span class="tag pg" title="Your last game files say this quest isn\'t finished yet. Load your game files again once it is.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'not finished' + (nf ? ' · ' + esc(nf) : '') + '</span>'; } });   // (2 Dec, Jun at Revantusk: a Done click counted the feathers as done, the game still had 6/10)
+      if (s.t === 'turnin' && !dn) all.forEach(function (x) { var tw = x.t === 'turnin' && talkTo(x.q); if (tw) tags += '<span class="tag pg" title="Talk to ' + esc(tw) + ', then pick the chat option for ' + esc((M.quests[x.q] || [])[0] || '') + '. Then turn it in.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'talk first: talk to ' + esc(tw) + ', then pick the chat option</span>'; });
+      if (s.t === 'turnin' && !dn) all.forEach(function (x) { var da = x.t === 'turnin' && !talkTo(x.q) && dunAfter(x.q, stops.find(function (y) { return y.rows.indexOf(r) >= 0; })); if (da) tags += '<span class="tag pg" title="Its objectives are inside ' + esc(stDun(da)) + ': turn it in after that visit.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'after ' + esc(da.title) + '</span>'; });
+      if (s.t === 'turnin' && !dn) all.forEach(function (x) { if (x.t === 'turnin' && nfQ(x.q) && !talkTo(x.q) && !dunAfter(x.q, stops.find(function (y) { return y.rows.indexOf(r) >= 0; }))) { var nf = nfLeft(x.q); tags += '<span class="tag pg" title="Your last game files say this quest isn\'t finished yet. Load your game files again once it is.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'not finished' + (nf ? ' · ' + esc(nf) : '') + '</span>'; } });   // (2 Dec, Jun at Revantusk: a Done click counted the feathers as done, the game still had 6/10)
       if (s.t === 'do' && s.by && !dn) tags += '<span class="tag by" title="Sold by vendors">buy ' + esc(s.by.join(', ')) + '</span>';
       if (s.t === 'do' && s.ah && !dn) tags += '<span class="tag by" title="Crafted: buy it at the Auction House (or make it)">buy at the AH: ' + esc(s.ah.join(', ')) + '</span>' + s.ah.map(ahPrice).join('');
       if (s.t === 'do' && s.dk && !dn) tags += '<span class="tag dk" title="From Classic drop chances. Forever may differ.">about ' + Math.abs(s.dk) + (s.dk > 0 ? ' kills' : ' loots') + '</span>';
