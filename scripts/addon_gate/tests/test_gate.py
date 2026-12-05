@@ -8,6 +8,8 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   slow_login       5 Dec: Junhots Guide 0.3.77 login ran "too long" -> every addon stopped, NPC turn-ins did nothing
   world_freeze     5 Dec: Junhots Guide froze single frames 27.7 s / 33.4 s at Camp Mojache and 0.3-3.5 s at Kargath
                    (flight masters) -> every addon stopped again; the in-world pass must fail it and name the code
+  sync_route       the cause: the Guide called JunhotsTravel.Route (15 ms-1.5 s each, up to 24 per handler); other
+                   addons may only use RouteAsync
   world_hang       the same, but a handler that never ends (the gate stops it after 3 s and fails it)
   reloadui         1 Dec: ReloadUI() from addon code does nothing on Forever
   hide_uiparent    hiding UIParent from addon code (DialogueUI's HideUI does it on purpose; ours must not fight it)
@@ -70,6 +72,9 @@ C_Timer.NewTicker(0.5, function()
   local n = 0
   while true do n = n + 1 end
 end)'''}, 'Kargath: one timer run ran over'),
+    'sync_route': ({'Core.lua': '''
+local R = JunhotsTravel and JunhotsTravel.Route
+local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) end end'''}, 'JunhotsTravel.Route'),
     'reloadui': ({'Core.lua': 'SLASH_RLX1 = "/rlx"\nSlashCmdList.RLX = function() ReloadUI() end'}, 'ReloadUI'),
     'hide_uiparent': ({'Core.lua': 'local function f() UIParent:SetAlpha(0) end'}, 'UIParent'),
     'global_clash': ({'Core.lua': 'SLASH_OPENMAP1 = "/openmap"\nSlashCmdList.OPENMAP = function() end'}, '/openmap'),

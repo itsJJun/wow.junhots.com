@@ -19,6 +19,7 @@ Exit code 0 = pass. It checks, against Jun's other enabled addons (`thirdparty.j
 |---|---|
 | Clashes | a global, named frame, slash command, saved variable or key binding another addon also uses |
 | WoW Forever rules | a refused event (combat log, boss emotes, most `UNIT_*`), `CombatLogGetCurrentEventInfo`, protected calls, `ReloadUI()`, hiding `UIParent`, an API Forever lacks (`known_missing.json`, e.g. bare `GetItemInfo`) |
+| Sliced calls only | another addon references `JunhotsTravel.Route` (seconds per call, froze the game 27-33 s at Camp Mojache, 5 Dec): use `JunhotsTravel.RouteAsync` (`SLICED_ONLY` in gate.py) |
 | Load test | any Lua error while the files load or in `ADDON_LOADED` / `PLAYER_LOGIN` / `PLAYER_ENTERING_WORLD` / first timers in a stand-in game (LuaJIT); any single run over 250 ms; objects over 80% of Forever's per-addon caps |
 | In-world test | after login the player walks real quest hubs and flight masters (Camp Mojache, Kargath, Orgrimmar, Crossroads, Thunder Bluff, Tarren Mill) through arrive / target / gossip / quest / loot / merchant / flight-map events and 3 s of timers + OnUpdate at each: any single run over **50 ms** fails, with the code it spent the time in; a run that never ends is stopped after 3 s and fails (Jun 5 Dec: Guide froze 27-33 s at Camp Mojache) |
 | Files | the .toc lists a file the zip does not have |

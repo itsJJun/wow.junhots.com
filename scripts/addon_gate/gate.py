@@ -72,6 +72,10 @@ LEGACY = {'GetItemInfo': 'C_Item.GetItemInfo', 'GetItemInfoInstant': 'C_Item.Get
           'GetQuestLogIndexByID': 'C_QuestLog.GetLogIndexForQuestID', 'IsQuestFlaggedCompleted': 'C_QuestLog.IsQuestFlaggedCompleted',
           'GetNumGossipOptions': 'C_GossipInfo.GetOptions', 'GetGossipOptions': 'C_GossipInfo.GetOptions',
           'EasyMenu': 'MenuUtil', 'UIDropDownMenu_Initialize': 'MenuUtil', 'InterfaceOptions_AddCategory': 'Settings.RegisterCanvasLayoutCategory'}
+# another addon's function that does heavy work in one go: other addons must use the sliced one (Jun 5 Dec: Junhots
+# Guide called JunhotsTravel.Route up to 24 times in one handler, 15 ms-1.5 s each -> 27-33 s frozen at Camp Mojache,
+# every addon stopped, NPCs not clickable; Travel 1.12.38 adds RouteAsync). Any reference counts (an alias is a call).
+SLICED_ONLY = {'JunhotsTravel.Route': ('JunhotsTravel', 'JunhotsTravel.RouteAsync(..., callback)')}
 PANELS = {'ShowUIPanel', 'HideUIPanel', 'ToggleFrame', 'CloseAllWindows', 'ToggleGameMenu'}
 KNOWN_FILE = os.path.join(HERE, 'known_missing.json')
 
@@ -189,6 +193,10 @@ def check_static(d, fp, rep, others):
                     if ev in FORBIDDEN_EVENTS or ev.startswith(FORBIDDEN_PREFIX) or \
                             (ev.startswith('UNIT_') and ev not in UNIT_OK and 'RegisterUnitEvent' not in ln):
                         rep.err(f'{at}: asks for the event {ev}, which WoW Forever refuses to addons (login popup)')
+            for api, (owner, use) in SLICED_ONLY.items():
+                if fp['addon'] != owner and re.search(r'\b' + re.escape(api) + r'\b', ln):
+                    rep.err(f'{at}: uses {api}, which can take over a second per call and freezes the game when called '
+                            f'from an event or tick (Jun 5 Dec, Camp Mojache); use {use}')
             if re.search(r'\bCombatLogGetCurrentEventInfo\s*\(', ln):
                 rep.err(f'{at}: reads the combat log (refused on Forever)')
             for p in PROTECTED:
