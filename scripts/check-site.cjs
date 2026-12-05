@@ -98,6 +98,9 @@ fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
 fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
   `["talents"] = {\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// a level 12 Warlock holding Felweaver's Staff and nothing else (Rares: loot that's an upgrade for you, 5 Dec)
+const UPF = path.join(TMP, 'upf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(UPF));
+fs.writeFileSync(UPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 12,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n[16] = {\n["id"] = 284287,\n["name"] = "Felweaver's Staff",\n},\n},\n}\n`);
 { const d = new Date(Date.now() - 86400e3); fs.utimesSync(SINGLE, d, d); }   // (the older file of the 24 Nov check)
 
 const meta = pg => pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('ws.files') || '{}'); } catch (e) { return {}; } });
@@ -852,6 +855,18 @@ function pages() {
     await pg.evaluate(() => localStorage.removeItem('wf-char'));
     lo.rows > 0 && lo.lo === lo.rows && lo.pins > 0 && /no XP for you at level 57/.test(lo.key) && hi === 0
       ? ok('rares', '/rares/', `level 57: Durotar's ${lo.rows} rares fade (no XP), Winterspring's don't`) : fail('rares', '/rares/', JSON.stringify({ lo, hi }));
+    // a level 12 Warlock's game file: loot that beats what they wear is marked (cloth, cloak, ring), not what they can't use
+    // (axe, shield, leather) nor the staff they already hold
+    await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), UPF);
+    await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
+    await until(pg, async () => (await pg.$$('.rr-upm')).length > 0, 8000);
+    const up = await pg.evaluate(() => [...document.querySelectorAll('.rr-r')].filter(li => li.querySelector('.rr-upm')).map(li => li.querySelector('.rr-tx b').textContent).sort().join(','));
+    await pg.click('.rr-r:has(.rr-tx b:text-is("Shal\'ma")) .rr-rb'); await pg.waitForTimeout(200);
+    const tag = await pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || '');
+    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && /^▲ upgrade$/.test(tag)
+      ? ok('rares', '/rares/', `game file (Warlock 12): upgrades marked on ${up.split(',').length} rares, "${tag}" on Shal'ma's Shawl`) : fail('rares', '/rares/', JSON.stringify({ up, tag }));
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.rr-r')).length > 0, 10000);

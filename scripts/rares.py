@@ -5,7 +5,9 @@
     r: [[npc id, name, min level, max level, rank (4 rare, 2 rare elite), new in Forever 0/1, uiMap, [x, y, x, y, ...],
          [item id, ...] (its own loot, best first), dungeon slug when every spot is by that dungeon's entrance, else 0], ...]
     d: {dungeon slug: [name, icon]}   (the dungeons those rares stand by; the page links to /dungeons/#slug)
-    i: {item id: [name, quality, icon, slug, item level]}   (so the page needs no 1.8 MB item index)
+    i: {item id: [name, quality, icon, slug, item level, gear]}   (so the page needs no 1.8 MB item index)
+       gear = [stats, dps, speed, inventory type, class, subclass, class mask, required level] for armor and weapons, else 0:
+       what "upgrade for you" needs, the same fields the item pages score (/assets/gear-score.js)
     z: {zone key: [zone name, continent (0 Kalimdor, 1 Eastern Kingdoms, 2 elsewhere), min level, max level, has a map 0/1]}
   The zone key is the uiMap when the zone has a map (/level-route/data/maps/<uiMap>.webp), else 'a' + the area id
   (Forever's new zones the game files give no map for yet: Mount Hyjal, Zephras Isle). The list still shows /way spots there.
@@ -49,6 +51,14 @@ def main():
         for n in it.get('2') or []:
             drops.setdefault(int(n), []).append(int(iid)); drops_by.setdefault(int(iid), set()).add(int(n))
     out, zones, skipped, items = [], {}, [], {}
+    shards = {}
+    def gear(i):   # an item's scoring fields from its item page data (public/item/data/iNN.json)
+        n = i % 100
+        if n not in shards: shards[n] = json.load(open(os.path.join(PUB, 'item/data/i%02d.json' % n)))
+        x = shards[n].get(str(i))
+        if not x or x.get('c') not in (2, 4) or not x.get('inv'): return 0
+        w = x.get('w') or [0, 0]
+        return [x.get('st') or {}, w[0] or 0, w[1] or 0, x['inv'], x['c'], x.get('s') or 0, x.get('cm') or 0, x.get('rl') or 0]
     for k, v in NPC.items():
         if not isinstance(v, dict) or v.get('6') not in (2, 4) or not v.get('1'): continue
         # not a hunt: friendly to both sides (Wandering Swordsman), unnamed placeholders, or no level (not spawned yet)
@@ -73,7 +83,7 @@ def main():
         # recipes). No drop chances: the old Classic tables are not Forever's, so we don't guess.
         dr = [i for i in drops.get(int(k), []) if str(i) in idx and idx[str(i)][1] >= 2 and len(drops_by[i]) <= 3]
         dr.sort(key=lambda i: (-idx[str(i)][1], -idx[str(i)][3], i))
-        for i in dr[:6]: items[i] = [idx[str(i)][0], idx[str(i)][1], idx[str(i)][2], idx[str(i)][9], idx[str(i)][3]]
+        for i in dr[:6]: items[i] = [idx[str(i)][0], idx[str(i)][1], idx[str(i)][2], idx[str(i)][9], idx[str(i)][3], gear(i)]
         out.append([int(k), v['1'], v.get('4') or 0, v.get('5') or v.get('4') or 0, v['6'], 0 if int(k) in classic else 1, um, flat, dr[:6]])
         if isinstance(um, int): zones[um] = [UNAME.get(um, '?'), UCONT.get(um, 0)] + list(ULV.get(um, (0, 0))) + [1]
         else:

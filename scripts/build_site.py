@@ -811,7 +811,7 @@ def build_rares():
     """Rares (5 Dec, wowf.io idea #14): every rare and rare elite on WoW Forever, zone by zone: numbered pins on the zone map,
     every spot each can be at, its own loot. Drawn by /assets/rares.js from /rares/data/rares.json (scripts/rares.py, run by hand)."""
     body = ('<div id="rr" class="rr"><p class="rr-meta">Loading the rares…</p></div>\n'
-            '<link rel="stylesheet" href="/assets/rares.css">\n<script src="/assets/rares.js" defer></script>')
+            '<link rel="stylesheet" href="/assets/rares.css">\n<script src="/assets/gear-score.js" defer></script>\n<script src="/assets/rares.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'rares'), exist_ok=True)
     page = own_page('/rares/', 'Rares · WoW Forever', 'Every rare and rare elite on WoW Forever, zone by zone: every spot each one can be at, '
                     'its level, and the loot only it drops. The new Forever rares too.', body, active_top='rares')

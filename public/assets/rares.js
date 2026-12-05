@@ -39,10 +39,13 @@
   function loot(r, big) {
     if (!r[8].length) return big ? '<p class="rr-none">No loot of its own: the usual drops for its level.</p>' : '';
     return big ? '<ul class="rr-loot">' + r[8].map(function (i) {
-      var it = D.i[i]; return '<li><a class="rr-la" href="/item/' + i + '/' + esc(it[3]) + '">' + ic(it[2], 'rr-lic', it[1]) + '<span class="q' + it[1] + 't">' + esc(it[0]) + '</span></a></li>';
+      var it = D.i[i], u = UPS[i];
+      return '<li><a class="rr-la" href="/item/' + i + '/' + esc(it[3]) + '">' + ic(it[2], 'rr-lic', it[1]) + '<span class="q' + it[1] + 't">' + esc(it[0]) + '</span>' +
+        (u ? '<em class="rr-up" title="Better than what you wear in that slot: the same score as Gear upgrades">▲ upgrade' + (u.p != null ? ' +' + u.p + '%' : '') + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
     }).join('') + '</ul>'
       : '<span class="rr-lsm">' + r[8].slice(0, 3).map(function (i) { var it = D.i[i]; return ic(it[2], 'rr-sic', it[1]); }).join('') +
-        '<span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? '<em>+' + (r[8].length - 1) + '</em>' : '') + '</span>';
+        '<span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? '<em>+' + (r[8].length - 1) + '</em>' : '') +
+        (r[8].some(function (i) { return UPS[i]; }) ? '<b class="rr-upm" title="Drops an upgrade for you">▲ upgrade</b>' : '') + '</span>';
   }
 
   // ---------------------------------------------------------------- draw
@@ -305,8 +308,55 @@
     wsFiles.get('snap').then(function (rec) {
       if (!rec || !rec.data) return;
       var db; try { db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB; } catch (e) { return; }
-      var l = db && +db.level; if (!l || l === ME) return;
-      ME = l; if (D) { var keep = V; render(); V = keep; draw(); }
+      var l = db && +db.level; if (!l) return;
+      ME = l; YOU = { cls: String(db['class'] || '').toUpperCase(), race: db.race || '', level: l, gear: db.gear || {}, spec: db.spec, talents: db.talents };
+      if (D) { var keep = V; render(); V = keep; draw(); }
+      upgrades();
+    }).catch(function () {});
+  }
+
+  // ---------------------------------------------------------------- upgrade for you: the item pages' "Upgrade for you?" for each rare's loot
+  // (the same score as Gear upgrades, /assets/gear-score.js: stats x your weights, weapon DPS and speed, against what you wear)
+  var YOU = null, UPS = {};
+  var CID = { WARRIOR: 1, PALADIN: 2, HUNTER: 3, ROGUE: 4, PRIEST: 5, SHAMAN: 7, MAGE: 8, WARLOCK: 9, DRUID: 11 };
+  var CMASK = { 1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 7: 64, 8: 128, 9: 256, 11: 1024 };
+  var SLOTS = { 1: [1], 2: [2], 3: [3], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 16: [15], 13: [16], 17: [16], 21: [16], 22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18], 28: [18] };
+  var json = function (u) { return fetch(u).then(function (r) { return r.json(); }); };
+  function upgrades() {
+    var G = window.WSGEAR, cid = YOU && CID[YOU.cls]; if (!G || !cid || !D) return;
+    var sh = {}; Object.keys(YOU.gear).forEach(function (k) { var e = YOU.gear[k]; if (e && e.id) sh[e.id % 100] = 1; });
+    Promise.all([json('/item/data/w.json')].concat(Object.keys(sh).map(function (n) { return json('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').catch(function () { return {}; }); }))).then(function (r) {
+      var W = r[0], all = {}; r.slice(1).forEach(function (d) { for (var k in d) all[k] = d[k]; });
+      if (!W.W[YOU.cls]) return;
+      // your spec: the file's spec, else the talent tree with the most points (as the item pages do)
+      var specs = Object.keys(W.W[YOU.cls]), sp = specs[0], nm = function (t) { return String(t).toLowerCase().replace(/[^a-z]/g, ''); };
+      if (typeof YOU.spec === 'string' && W.W[YOU.cls][nm(YOU.spec)]) sp = nm(YOU.spec);
+      else {
+        var pts = [1, 2, 3].map(function (k) { return YOU.spec && typeof YOU.spec === 'object' ? +YOU.spec[k] || 0 : +(YOU.talents && YOU.talents[k] && YOU.talents[k].points) || 0; });
+        var mx = Math.max.apply(null, pts); if (mx > 0 && specs[pts.indexOf(mx)]) sp = specs[pts.indexOf(mx)];
+      }
+      var w = G.weights(W.W, YOU.cls, sp, YOU.level), sc = function (st, dps, spd, inv, hand) { return G.score(w, { st: st || {}, dps: dps, speed: spd, inv: inv }, hand, YOU.race); };
+      var worn = {};
+      Object.keys(YOU.gear).forEach(function (k) {   // what you wear, from our item data (the file's own stats when a random suffix renamed it)
+        var e = YOU.gear[k]; if (!e || !e.id) return;
+        var d = all[e.id], same = d && d.st && (!e.name || d.n === e.name);
+        worn[k] = { st: same ? d.st : e.stats || {}, dps: same ? d.w && d.w[0] : e.dps, sp: same ? d.w && d.w[1] : null, inv: d ? d.inv : 0 };
+      });
+      UPS = {};
+      Object.keys(D.i).forEach(function (id) {
+        var x = D.i[id][5]; if (!x || !SLOTS[x[3]]) return;
+        var inv = x[3];
+        if (x[6] && !(x[6] & CMASK[cid])) return;   // not for your class
+        if (x[4] === 4 && x[5] >= 1 && x[5] <= 4 && inv !== 16 && x[5] > +(W.aprof[cid] || 4)) return;   // armor you can't wear
+        if (x[4] === 2 && W.wprof[cid] && W.wprof[cid].indexOf(x[5]) < 0) return;   // a weapon you can't use
+        if (x[4] === 4 && x[5] === 6 && !(G.SHIELD_USERS || {})[cid]) return;   // a shield: warriors, paladins and shamans only
+        var mine = sc(x[0], x[1], x[2], inv, inv === 22 || inv === 14 || inv === 23 ? 'off' : 'main');
+        var vs = SLOTS[inv].map(function (s) { var e = worn[s]; return e ? sc(e.st, e.dps, e.sp, e.inv || inv, s === 17 ? 'off' : 'main') : 0; });
+        if (inv === 17 && worn[17]) vs[0] += sc(worn[17].st, worn[17].dps, worn[17].sp, worn[17].inv || 22, 'off');   // a two-hander replaces both hands
+        var low = Math.min.apply(null, vs);
+        if (mine > low + 0.05) UPS[id] = { p: low > 0 ? Math.round((mine - low) / low * 100) : null, lv: x[7] > YOU.level ? x[7] : 0 };
+      });
+      var keep = V; render(); V = keep; draw();
     }).catch(function () {});
   }
 
