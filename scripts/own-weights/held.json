@@ -1,0 +1,285 @@
+{
+ "why": "Brackets held while a sim reading is open (README \"Held brackets\"). Ranged hunters 55-60 copy the 54 bracket until the kit-averaged fix: typical level 60 gear sits where a hunter stops drinking, so one step of Spirit reads 2x Agility. Survival (melee) keeps its 5 Dec (#191) values: its Spirit rose with the 784e23b engine and is not checked yet.",
+ "W": {
+  "HUNTER": {
+   "marksmanship": {
+    "from": 55,
+    "copy": 54
+   },
+   "beastmastery": {
+    "from": 55,
+    "copy": 54
+   },
+   "survival": {
+    "from": 55,
+    "copy": 54
+   },
+   "survivalmelee": {
+    "from": 0,
+    "b": [
+     [
+      9,
+      {
+       "str": 0.95,
+       "agi": 2.96,
+       "atkpwr": 1.0,
+       "hitPct": 13.13,
+       "critPct": 11.57,
+       "rgdatkpwr": 0.19,
+       "dps": 9.06,
+       "ohDps": 3.15,
+       "speed": 4.35,
+       "speedRef": 1.7,
+       "ohSpeed": -0.09,
+       "ohSpeedRef": 2.6,
+       "rangedSpeedRef": 2.1,
+       "rgdhitPct": 13.13
+      }
+     ],
+     [
+      14,
+      {
+       "hitPct": 10.0,
+       "str": 0.94,
+       "ohSpeedRef": 2.35,
+       "rgdatkpwr": 0.23,
+       "manargn": 8.12,
+       "rangedSpeedRef": 2.3,
+       "ohSpeed": -0.11,
+       "int": 0.49,
+       "spi": 2.67,
+       "speedRef": 1.88,
+       "atkpwr": 1.0,
+       "agi": 2.39,
+       "dps": 9.65,
+       "critPct": 9.38,
+       "ohDps": 3.5,
+       "speed": 1.93,
+       "rgdhitPct": 10.0
+      }
+     ],
+     [
+      19,
+      {
+       "hitPct": 13.73,
+       "str": 0.98,
+       "ohSpeedRef": 2.3,
+       "rgdatkpwr": 0.31,
+       "manargn": 9.6,
+       "rangedSpeedRef": 2.23,
+       "ohSpeed": -0.09,
+       "int": 0.64,
+       "spi": 3.15,
+       "speedRef": 1.8,
+       "atkpwr": 1.0,
+       "agi": 2.66,
+       "dps": 9.86,
+       "critPct": 13.08,
+       "ohDps": 3.88,
+       "speed": 2.74,
+       "rgdhitPct": 13.73
+      }
+     ],
+     [
+      24,
+      {
+       "hitPct": 17.56,
+       "str": 1.0,
+       "ohSpeedRef": 2.38,
+       "rgdatkpwr": 0.35,
+       "manargn": 10.14,
+       "rangedSpeedRef": 2.12,
+       "ohSpeed": -0.32,
+       "int": 0.79,
+       "spi": 3.29,
+       "speedRef": 1.85,
+       "atkpwr": 1.0,
+       "agi": 2.7,
+       "dps": 9.9,
+       "critPct": 16.4,
+       "ohDps": 4.12,
+       "speed": 3.65,
+       "rgdhitPct": 17.56
+      }
+     ],
+     [
+      29,
+      {
+       "hitPct": 18.78,
+       "str": 1.0,
+       "ohSpeedRef": 2.05,
+       "rgdatkpwr": 0.31,
+       "manargn": 9.78,
+       "rangedSpeedRef": 2.23,
+       "ohSpeed": -0.55,
+       "int": 0.71,
+       "spi": 3.11,
+       "speedRef": 2.2,
+       "atkpwr": 1.0,
+       "agi": 2.48,
+       "dps": 9.47,
+       "critPct": 18.92,
+       "ohDps": 4.18,
+       "speed": 4.35,
+       "rgdhitPct": 18.78
+      }
+     ],
+     [
+      34,
+      {
+       "hitPct": 18.05,
+       "str": 1.0,
+       "ohSpeedRef": 1.93,
+       "rgdatkpwr": 0.23,
+       "manargn": 7.89,
+       "rangedSpeedRef": 2.5,
+       "ohSpeed": -0.05,
+       "int": 0.38,
+       "spi": 2.6,
+       "speedRef": 2.52,
+       "atkpwr": 1.0,
+       "agi": 2.23,
+       "dps": 8.56,
+       "critPct": 21.59,
+       "ohDps": 4.31,
+       "speed": 4.27,
+       "rgdhitPct": 18.05
+      }
+     ],
+     [
+      39,
+      {
+       "hitPct": 18.77,
+       "str": 1.0,
+       "ohSpeedRef": 2.23,
+       "rgdatkpwr": 0.17,
+       "manargn": 6.32,
+       "rangedSpeedRef": 2.67,
+       "ohSpeed": 0.64,
+       "int": 0.15,
+       "spi": 2.22,
+       "speedRef": 2.58,
+       "atkpwr": 1.0,
+       "agi": 2.15,
+       "dps": 8.24,
+       "critPct": 24.24,
+       "ohDps": 4.4,
+       "speed": 4.64,
+       "rgdhitPct": 18.77
+      }
+     ],
+     [
+      44,
+      {
+       "hitPct": 20.28,
+       "str": 1.0,
+       "ohSpeedRef": 2.15,
+       "rgdatkpwr": 0.16,
+       "manargn": 7.75,
+       "rangedSpeedRef": 2.62,
+       "ohSpeed": 0.12,
+       "int": 0.2,
+       "spi": 2.48,
+       "speedRef": 2.4,
+       "atkpwr": 1.0,
+       "agi": 2.27,
+       "dps": 8.65,
+       "critPct": 27.19,
+       "ohDps": 4.14,
+       "speed": 6.34,
+       "rgdhitPct": 20.28
+      }
+     ],
+     [
+      49,
+      {
+       "hitPct": 16.82,
+       "str": 1.0,
+       "ohSpeedRef": 1.93,
+       "rgdatkpwr": 0.17,
+       "manargn": 9.18,
+       "rangedSpeedRef": 2.35,
+       "ohSpeed": -1.22,
+       "int": 0.27,
+       "spi": 2.78,
+       "speedRef": 1.98,
+       "atkpwr": 1.0,
+       "agi": 2.46,
+       "dps": 8.82,
+       "critPct": 30.79,
+       "ohDps": 4.06,
+       "speed": 7.0,
+       "rgdhitPct": 16.82
+      }
+     ],
+     [
+      54,
+      {
+       "hitPct": 14.69,
+       "str": 1.0,
+       "ohSpeedRef": 1.93,
+       "rgdatkpwr": 0.2,
+       "manargn": 9.64,
+       "rangedSpeedRef": 2.25,
+       "ohSpeed": -1.93,
+       "int": 0.4,
+       "spi": 2.98,
+       "speedRef": 1.6,
+       "atkpwr": 1.0,
+       "agi": 2.67,
+       "dps": 8.76,
+       "critPct": 34.73,
+       "ohDps": 4.38,
+       "speed": 6.73,
+       "rgdhitPct": 14.69
+      }
+     ],
+     [
+      59,
+      {
+       "hitPct": 22.16,
+       "str": 1.0,
+       "ohSpeedRef": 2.02,
+       "rgdatkpwr": 0.22,
+       "manargn": 10.13,
+       "rangedSpeedRef": 2.6,
+       "ohSpeed": -2.2,
+       "int": 0.8,
+       "spi": 3.24,
+       "speedRef": 1.82,
+       "atkpwr": 1.0,
+       "agi": 2.75,
+       "dps": 9.13,
+       "critPct": 37.59,
+       "ohDps": 4.35,
+       "speed": 7.63,
+       "rgdhitPct": 22.16
+      }
+     ],
+     [
+      60,
+      {
+       "str": 1.0,
+       "agi": 2.64,
+       "atkpwr": 1.0,
+       "hitPct": 31.7,
+       "critPct": 39.3,
+       "spi": 3.61,
+       "rgdatkpwr": 0.21,
+       "int": 1.36,
+       "manargn": 10.82,
+       "dps": 10.55,
+       "ohDps": 3.98,
+       "speed": 9.52,
+       "speedRef": 2.8,
+       "ohSpeed": -2.08,
+       "ohSpeedRef": 2.4,
+       "rangedSpeedRef": 2.8,
+       "rgdhitPct": 31.7
+      }
+     ]
+    ]
+   }
+  }
+ }
+}

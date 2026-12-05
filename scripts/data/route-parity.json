@@ -171,8 +171,8 @@
    "test": "pull_far_test"
   },
   "page:applyHide": {
-   "addon": "Core.lua LeftOut (dungeons off: CharDB.dunOff via Settings > Dungeons; abandoned) + Levels (levels less left-out dungeon XP and drop-quest XP times the miss chance)",
-   "fp": "59a6941bd989",
+   "addon": "Core.lua LeftOut (dungeons off: CharDB.dunOff via Settings > Dungeons; abandoned) + Levels (levels less left-out dungeon XP and drop-quest XP times the miss chance). Not yet: repHide (reputation) is called here",
+   "fp": "ff022846a9fd",
    "status": "live",
    "test": "dun_off_test"
   },
@@ -228,9 +228,9 @@
   },
   "page:catchUp0": {
    "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, each part in its order, a stop once what it needs is done, a dungeon after its pick-ups outside, 40-quest log), then the page's dunFix, never with more breaks than the page's order by its trip check; only when less travel (orderSecs). The step box shows the GPS mark when the order differs from the page. Tests: gps_test.py, dun_gps_test.py",
-   "fp": "3564aad3973d",
-   "status": "live",
-   "why": "going back"
+   "fp": "73f9bbdfb557",
+   "status": "todo",
+   "why": "going back. Not yet: the page's dunFix now only moves a pickup's stop before its dungeon (5 Dec play check: moving the dungeon later or joining two visits flipped between file loads, Gnomeregan, Razorfen Downs). Guide 0.3.73 DunFix still also does those two; drop them, then status live"
   },
   "page:catchUpDone": {
    "status": "paste",
@@ -329,6 +329,14 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:dunLate": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
+  },
+  "page:dunQ": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
+  },
   "page:dunShort": {
    "status": "page",
    "why": "drawing the page"
@@ -362,6 +370,10 @@
   "page:f1w": {
    "status": "page",
    "why": "the page map"
+  },
+  "page:farCut": {
+   "status": "paste",
+   "why": "which far visits the trip back leaves out (Jun 4 Dec, level 57) reaches the addon in the pasted plan"
   },
   "page:farOf": {
    "status": "page",
@@ -508,6 +520,10 @@
   "page:legIcon": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:legSecs": {
+   "status": "paste",
+   "why": "travel time between two stops for farCut; reaches the addon in the pasted plan"
   },
   "page:levelWindow": {
    "addon": "Core.lua LevelWindow",
@@ -761,6 +777,10 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:preOk": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
+  },
   "page:progress": {
    "addon": "UI.lua objective rows with live counts",
    "fp": "cfcf91a23dc3",
@@ -826,6 +846,11 @@
   "page:render": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:repHide": {
+   "fp": "77e0bcd2bcd3",
+   "status": "todo",
+   "why": "Not yet: the addon leaves out the Ursolan givers by name; the page leaves out every quest in route-meta.json rep (planner/reptable.py: Timbermaw Hold NPCs, requiredMinRep) your standing (site.rep) can't take, counting the route's own rep hand-ins before it"
   },
   "page:rfTick": {
    "status": "page",
@@ -915,6 +940,10 @@
    "fp": "83bf0734c654",
    "status": "live",
    "test": "notes_test"
+  },
+  "page:stDun": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
   },
   "page:stFind": {
    "status": "page",
@@ -1020,6 +1049,10 @@
   "page:tripSecs": {
    "status": "paste",
    "why": "reaches the addon in the pasted plan"
+  },
+  "page:tripSim": {
+   "status": "paste",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
   },
   "page:tripSvg": {
    "status": "page",
@@ -1134,6 +1167,10 @@
    "addon": "UI.lua LineNotes \"Buy:\" (exported by scripts/guide_addon.py and guide.js planOf)",
    "status": "live"
   },
+  "cf": {
+   "status": "page",
+   "why": "marks a class quest the planner filler added (planner/classfill.js), no player-facing use"
+  },
   "cost": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
    "status": "live"
@@ -1223,6 +1260,10 @@
   "od": {
    "status": "page",
    "why": "objective name on an outside-the-dungeon line (planner/outdun.py); the line itself is a normal do line"
+  },
+  "op": {
+   "status": "page",
+   "why": "\"can skip\" tag on a line you may leave out (battleground mark quests, scripts/route-nodo.cjs); not exported to the addon yet"
   },
   "q": {
    "addon": "exported to the addon (scripts/guide_addon.py)",
