@@ -78,7 +78,7 @@ local function NewWidget(kind, name, parent)
   local w = setmetatable({ __kind = kind, __name = name, __parent = parent, __shown = true, __scripts = {}, __events = {},
     __w = 100, __h = 20, __level = 1, __strata = "MEDIUM", __alpha = 1, __text = "", __children = {}, __attr = {}, __addon = GAME.current,
     __pts = {}, __scale = 1 }, widgetMT)
-  for lv = 3, 7 do   -- where the addon made it (for the blocked-clicks report)
+  for lv = 2, 7 do   -- where the addon made it (for the blocked-clicks report; CreateTexture tail-calls here)
     local i = debug.getinfo(lv, "Sl")
     if not i then break end
     local src = i.source or ""
@@ -135,6 +135,11 @@ function M:SetPoint(point, a, b, c, d)
   else rel = a; if type(b) == "number" then x, y = b, c elseif type(b) == "string" then relPoint, x, y = b, c, d end end
   self.__pts = self.__pts or {}
   self.__pts[point:upper()] = { rel, (relPoint or point):upper(), tonumber(x) or 0, tonumber(y) or 0 }
+  for lv = 2, 5 do   -- where the addon anchored it (for the anchor-mix report)
+    local i = debug.getinfo(lv, "Sl")
+    if not i then break end
+    if (i.source or ""):find("/AddOns/", 1, true) then self.__ptAt = i.source:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0); break end
+  end
   touch()
 end
 function M:ClearAllPoints() self.__pts = {}; touch() end
@@ -162,8 +167,8 @@ function GAME.Rect(w, depth)
   if w == GAME.G.UIParent then return 0, 0, 1920, 1080 end
   if w.__lgen == GAME.lgen then if w.__l then return w.__l, w.__b, w.__r, w.__t end return nil end
   depth = (depth or 0) + 1
-  w.__lgen, w.__l = GAME.lgen, nil
-  if depth > 60 then return nil end
+  if depth > 400 then return nil end   -- too deep to tell now: not cached, so a later look from nearer the top works
+  w.__lgen, w.__l = GAME.lgen, nil     -- marks it in progress (an anchor loop comes back nil)
   local s = M.GetEffectiveScale(w)
   local L, R, CX, T, B, CY
   for p, a in pairs(w.__pts or {}) do
@@ -710,6 +715,8 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     game = lua.execute(GAME)
     import clicks
     clicks.build(lua, game)   # the game's windows our addons dock to, with their real buttons
+    import anchors
+    anchors.build(lua, game)
     if char:
         game.charName = char
     G = game.G
@@ -764,9 +771,11 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
         game.Fire(e)
     game.Timers(5)
     nworld = len(game.runs)
+    game.AnchorLint(name)   # the layout after login
     world(lua, game)
     srcs = [FP.read(os.path.join(r, f)) for r, _, fs in os.walk(addon_dir) for f in fs if f.lower().endswith('.lua')]
     clicks.run(lua, game, name, rep, srcs)
+    anchors.run(lua, game, name, rep)
     # errors
     stub_gap = re.compile(r"attempt to (perform arithmetic|compare|concatenate|index).*(table|stub)|stub:")
     seen = set()

@@ -174,7 +174,11 @@ def check_static(d, fp, rep, others):
         if clash:
             rep.err(f'key binding {b} also defined by {", ".join(clash)}')
 
-    # 2. Forever rules + taint
+    # 2. layout: anchors that set a size nobody meant (also checked at run time in the stand-in, anchors.py)
+    import anchors as AN
+    AN.static({r: s for r, s in srcs.items() if not ('/Libs/' in '/' + r and 'JunhotsKit' not in r)}, rep)
+
+    # 3. Forever rules + taint
     known = load_json(KNOWN_FILE, {})
     for rel, s in sorted(srcs.items()):
         if '/Libs/' in '/' + rel and 'JunhotsKit' not in rel:
