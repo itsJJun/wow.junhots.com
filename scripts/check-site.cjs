@@ -878,6 +878,40 @@ function pages() {
     await ph.context().close();
   }
 
+  // ---- dungeon: boss pictures (5 Dec, the Journal's boss portraits): the game's own Dungeon Journal pictures, never a wrong face ----
+  console.log('dungeon: boss pictures');
+  {
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8'));
+    const F = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/boss/files.json'), 'utf8')), nm = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const ALIAS = { "Shadowpriest Sezz'ziz": 'shadowpriest sezzizz', 'Emperor Dagran Thaurissan': 'emperor thaurissan' };
+    const FOREVER = ['hall-of-thanes', 'ruins-of-lordaeron', 'excavation-site-wetlands', 'city-of-dalaran', 'the-drowned-city', 'kroldok-stronghold', 'alcaz-prison', 'blackmaw-hold', 'shapers-terrace'];
+    const pts = D.d.flatMap(d => d.b.filter(b => b.pt).map(b => [d.s, b.n, b.pt]));
+    // a picture only when the game's file has the boss's own name; never in the dungeons Forever added (their names are new)
+    const wrong = pts.filter(([s, n, f]) => !F[f] || nm(F[f]) !== nm(ALIAS[n] || n) || FOREVER.includes(s) || !fs.existsSync(path.join(ROOT, 'dungeons/boss', f + '.webp')));
+    pts.length >= 150 && !wrong.length ? ok('dungeon', 'dungeons.json', `boss pictures: ${pts.length} bosses, each the game file of its own name, none in Forever's new dungeons`)
+      : fail('dungeon', 'dungeons.json', 'boss pictures: ' + pts.length + ', wrong: ' + JSON.stringify(wrong.slice(0, 8)));
+    const pg = await newPage();
+    const rows = async h => { await pg.goto(BASE + 'dungeons/#' + h, { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#bosses .boss')).length > 0, 10000);
+      await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#bosses img.bp')].every(i => i.complete)), 8000).catch(() => {});
+      return pg.evaluate(() => { const r = [...document.querySelectorAll('#bosses .boss')]; return { img: r.filter(x => x.querySelector('img.bp')).length, ok: [...document.querySelectorAll('#bosses img.bp')].filter(i => i.naturalWidth === 128).length,
+        bp: document.querySelectorAll('#bosses .bp').length, rows: r.length, left: new Set(r.map(x => Math.round(x.querySelector('.bname').getBoundingClientRect().left))).size }; }); };
+    const sc = await rows('scholomance'), st = await rows('the-stockade');
+    // Scholomance: 14 of 15 bosses have the game's picture (Death Knight Darkreaver has none), every name starts at the same place
+    sc.img === 14 && sc.ok === 14 && sc.bp === sc.rows && sc.left === 1 && st.bp === 0
+      ? ok('dungeon', '/dungeons/#scholomance', 'boss pictures: 14 of 15 bosses, all loaded at 128x64, names line up; The Stockade (none in the game) shows no picture column')
+      : fail('dungeon', '/dungeons/#scholomance', 'boss pictures: ' + JSON.stringify({ sc, st }));
+    pg.errs.length ? fail('dungeon', '/dungeons/ pictures', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    // phone: the one-line note moves inside the open boss ("K..." beside the picture was cut to nothing)
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#lower-blackrock-spire', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#bosses .boss')).length > 0, 10000);
+    const pp = await ph.evaluate(() => { const b = [...document.querySelectorAll('#bosses .boss')].find(x => /Bannok Grimaxe/.test(x.textContent)); b.querySelector('.bh').click();
+      const w = b.querySelector('.phw'); return { note: w && w.offsetParent !== null ? w.textContent : '', rowNote: getComputedStyle(b.querySelector('.bw')).visibility, wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    pp.note === 'Rare, not always there' && pp.rowNote === 'hidden' && !pp.wide ? ok('dungeon', '/dungeons/#lower-blackrock-spire (phone)', 'boss pictures: the row note moves into the open boss ("Rare, not always there"), nothing wider than the screen')
+      : fail('dungeon', '/dungeons/#lower-blackrock-spire (phone)', 'boss pictures phone: ' + JSON.stringify(pp));
+    await ph.context().close();
+  }
+
   // ---- dungeon: Tier 0 sets (5 Dec, the Journal's Tier Sets page): your class's set on every dungeon that drops a piece ----
   console.log('dungeon: tier 0');
   {

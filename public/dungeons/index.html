@@ -103,6 +103,10 @@ html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans 
 .bn.r, .bn.x { box-shadow: inset 0 0 0 1px var(--line2); color: var(--muted); }
 .boss.open .bn:not(.x), .boss.hot .bn:not(.x) { background: #e0a64a; color: #1d1a16; }
 .bname { font-weight: 600; }
+.bp { flex: none; display: block; width: 64px; height: 32px; margin: -4px 0; }
+.phw { display: none; }
+/* phone: no room for the one-line note beside a picture ("K..."); it's the first line inside the open boss instead */
+@media (max-width: 640px) { .bp { width: 48px; height: 24px; margin: -2px 0; } .bw { visibility: hidden; } .phw { display: block; } }
 .blv { font-size: 12px; color: var(--muted); }
 .bw { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .bcar { color: var(--muted); font-size: 11px; transition: transform .15s; }
@@ -1160,6 +1164,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var d = cur, nums = DGNum(d), ups = routeUps(d), upIds = {};
     ups.forEach(function (x) { upIds[x[0]] = 1; });
     var nUp = 0;
+    // the game's own Dungeon Journal pictures (scripts/dungeon_boss_portraits.py): only in dungeons that have some; a row with
+    // none keeps an empty place so the names line up (no stand-in shape: a blank reads calmer than a fake face)
+    var hasPt = d.b.some(function (b) { return b.pt; });
+    var pic = function (b) { return !hasPt ? '' : b.pt ? '<img class="bp" src="/dungeons/boss/' + b.pt + '.webp" alt="" width="64" height="32" loading="lazy">'
+      : '<span class="bp" aria-hidden="true"></span>'; };
     $('bossSum').textContent = d.fl.length ? '' : 'no map yet for this Forever dungeon';
     $('bosses').innerHTML = d.b.map(function (b, i) {
       var u = b.l.filter(function (x) { return upIds[x[0]]; }).length; nUp += u;
@@ -1175,9 +1184,9 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var num = nums[i], cls = b.tr || b.ch ? 'x' : num === 'R' ? 'r' : '';
       var w = b.tr ? 'Any monster in the dungeon' : b.ch ? 'Chest' : b.rl ? b.rl.replace(/^[\d.]+ /, '') : b.r ? 'Rare, not always there' : b.of ? 'Part of ' + b.of : (b.w || '').split('. ')[0];
       return '<div class="boss' + (openB.has(i) ? ' open' : '') + (lfn === 0 ? ' lf-none' : '') + '" data-b="' + i + '"><button type="button" class="bh" aria-expanded="' + openB.has(i) + '"><span class="bn ' + cls + '">' + (num || (b.ch ? '◆' : '·')) + '</span>' +
-        '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw">' + esc(w) + '</span>' +
+        pic(b) + '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw">' + esc(w) + '</span>' +
         (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + upTag + (lfn > 0 && !lfOnlyUp ? '<span class="tg lfm" title="Drops that match your loot filter">' + lfn + (lfn === 1 ? ' match' : ' matches') + '</span>' : '') + (my ? '<span class="tg yo" title="Your loot log (Gear Snapshot): you looted this boss ' + my.k + (my.k === 1 ? ' time' : ' times') + '">' + my.k + (my.k === 1 ? ' kill' : ' kills') + ' by you</span>' : '') + '<span class="bcar">▶</span></button>' +
-        '<div class="bbody">' + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
+        '<div class="bbody">' + (w && !b.tr && !b.ch && w !== (b.w || '').split('. ')[0] ? '<p class="bdesc phw">' + esc(w) + '</p>' : '') + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
     }).join('');
   }
   // your own loot log (Gear Snapshot 1.9+ copies GearSnapshotBags.loot.m into your file: per creature id, corpses looted n and
