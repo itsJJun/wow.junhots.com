@@ -22,6 +22,7 @@ Exit code 0 = pass. It checks, against Jun's other enabled addons (`thirdparty.j
 | Sliced calls only | another addon references `JunhotsTravel.Route` (seconds per call, froze the game 27-33 s at Camp Mojache, 5 Dec): use `JunhotsTravel.RouteAsync` (`SLICED_ONLY` in gate.py) |
 | Load test | any Lua error while the files load or in `ADDON_LOADED` / `PLAYER_LOGIN` / `PLAYER_ENTERING_WORLD` / first timers in a stand-in game (LuaJIT); any single run over 250 ms; objects over 80% of Forever's per-addon caps |
 | In-world test | after login the player walks real quest hubs and flight masters (Camp Mojache, Kargath, Orgrimmar, Crossroads, Thunder Bluff, Tarren Mill) through arrive / target / gossip / quest / loot / merchant / flight-map events and 3 s of timers + OnUpdate at each: any single run over **50 ms** fails, with the code it spent the time in; a run that never ends is stopped after 3 s and fails (Jun 5 Dec: Guide froze 27-33 s at Camp Mojache) |
+| Blocked clicks | the game's windows our addons dock to (spellbook, class trainer, merchant with a demon trainer's grimoires, auction house, quest, gossip, professions, world map) are built with their real buttons (tabs, close, search, accept, page arrows, contents). Each is opened, our buttons on it pressed, and each of its tabs clicked. Fails: (A) a game button under a mouse-taking frame of ours that sits above it; (B) a game tab click that leaves our frame over the window, so the tab seems to do nothing (Jun 5 Dec, spellbook tabs under Pets' "Spells to learn"); (C) a frame of ours at alpha 0 that still takes the mouse, or a game window we made invisible (`SetAlpha(0)`) whose buttons nothing of ours covers. Covering on purpose: `-- gate-allow-cover: PlayerSpellsFrame.Pages <why>` anywhere in the addon (a prefix: `PlayerSpellsFrame` allows the whole window). Sizes are in `clicks.py` |
 | Files | the .toc lists a file the zip does not have |
 
 For the addons that work together, load the partner first and use the real character:
@@ -82,6 +83,7 @@ Disenchantry, and our 9 addons.
 
 - `gate.py` — the gate (static checks, load test, game log, report)
 - `fingerprint.py` — what an addon owns and touches, from its files (uses `luajit -bl` for global writes)
+- `clicks.py` — the blocked-clicks check: game windows with their buttons, and rules A/B/C
 - `loadtest.py` — the stand-in game (lupa LuaJIT); also runs alone: `loadtest.py <addon> --with <other addon>`
 - `known_missing.json` — game APIs proven missing on WoW Forever
 - `REVIEW.md` — reviewer checklist and prompt
