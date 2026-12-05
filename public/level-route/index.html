@@ -2916,6 +2916,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // would send you to a hand-in before its objectives): one group per set of visits tied by their quests
     var qv = {}, gp = vis.map(function (v, k) { return k; }), gf = function (k) { while (gp[k] !== k) k = gp[k] = gp[gp[k]]; return k; };
     vis.forEach(function (v, k) { v.q = {}; v.sts.forEach(function (st) { st.rows.forEach(function (r) { if (open(r)) stepsOf(r).forEach(function (s) { if (s.q && !doneQ.has(s.q) && !(s.t === 'do' && inLogDone(s))) { v.q[s.q] = 1; if (qv[s.q] != null) gp[gf(k)] = gf(qv[s.q]); else qv[s.q] = k; } }); }); }); });
+    // (and by pre-quests: a kept stop's pickup needs the visit that hands in its pre-quest; 5 Dec trip sweep, A Taste of
+    // Flame kept for Blackrock Depths while Trinkets... at Thorium Point was cut)
+    vis.forEach(function (v, k) { Object.keys(v.q).forEach(function (q) { var p = (M.quests[q] || [])[9]; if (p) p[0].concat(p[1]).forEach(function (x) { if (qv[x] != null) gp[gf(k)] = gf(qv[x]); }); }); });
     var grp = {}; vis.forEach(function (v, k) { var g = gf(k), G = grp[g] = grp[g] || { vs: [], xp: 0, t: 0, keep: false }; G.vs.push(v); G.xp += v.xp; G.t += v.cost; if (v.keep) G.keep = true; });
     var have = ahead; vis.forEach(function (v) { have += v.xp; });
     var GL = Object.keys(grp).map(function (g) { var G = grp[g]; G.rate = G.xp / Math.max(60, G.t);

@@ -51,7 +51,7 @@ const HOOK = `
         var oLeft = {}; steps.forEach(function (a) { a.forEach(function (s) { if (s.t === 'do' && !inLogDone(s)) oLeft[s.q] = (oLeft[s.q] || 0) + 1; }); });
         var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), hist = [];
         L.forEach(function (st, k) { hist.push({ have: new Set(have), tin: new Set(tin) });
-          steps[k].forEach(function (s) { var q = s.q, w = k + 1 + ' ' + st.title + ': ' + s.t + ' ' + nm(q);
+          steps[k].forEach(function (s) { var q = s.q, w = k + 1 + ' ' + st.title + ': ' + s.t + ' ' + nm(q) + ' (' + q + ')';
             if (hidden(s)) bad.push(['left-out quest on the trip', w]);
             if (s.t === 'accept') { if (!preOk(q, tin)) bad.push(['pickup before its pre-quest', w]); have.add(q); }
             else if (!have.has(q)) bad.push([(s.t === 'do' ? 'objective' : 'hand-in') + ' before its pickup', w]);
