@@ -30,6 +30,7 @@
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
+//   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
@@ -91,6 +92,10 @@ fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] 
 const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(DUNQ));
 fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
   `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n}\n`);
+// Waylaid Crates: 25 Tin Ore in the bags (fills Apprentice Ore's Tin Ore bundle), 5 Copper Ore in the bank
+const CRATES = path.join(TMP, 'crates', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(CRATES));
+fs.writeFileSync(CRATES, `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
+  `["bags"] = {\n["chars"] = {\n["Testchar-Forever"] = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["bags"] = {\n[2771] = 25,\n},\n["bank"] = {\n[2770] = 5,\n},\n},\n},\n},\n}\n`);
 { const d = new Date(Date.now() - 86400e3); fs.utimesSync(SINGLE, d, d); }   // (the older file of the 24 Nov check)
 
 const meta = pg => pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('ws.files') || '{}'); } catch (e) { return {}; } });
@@ -524,13 +529,13 @@ function pages() {
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
     if (await pg.evaluate(() => document.documentElement.dataset.theme !== 'light')) { await pg.click('[data-wf-toggle]:visible'); await pg.waitForTimeout(300); }
     const bad = await pg.evaluate(sels => {
-      const rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map(x => /^color\(srgb/.test(c) ? x * 255 : x);   // color-mix() comes back as color(srgb 0-1)
       const lum = c => { const v = rgb(c).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
       const bgOf = el => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b) && !/rgba\([^)]*, 0\.[0-4]\d*\)/.test(b)) return b; } return 'rgb(255,255,255)'; };
       const out = [];
@@ -589,6 +594,44 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- who: Who plays (5 Dec, wowf.io idea #18): the census by faction, class, race and level; your file finds you ----
+  console.log('who: Who plays');
+  {
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ h1: (document.querySelector('.wh-head h1') || {}).textContent, sub: (document.querySelector('.wh-sub') || {}).textContent || '',
+      cls: document.querySelectorAll('.wh-two .wh-sec:first-child .wh-row').length, races: [...document.querySelectorAll('.wh-two .wh-sec:last-child .wh-nm')].map(e => e.firstChild.textContent),
+      bars: document.querySelectorAll('.wh-chart g[data-l]').length, grid: document.querySelectorAll('.wh-grid tr').length, you: (document.querySelector('.wh-you') || {}).textContent || '',
+      me: [...document.querySelectorAll('.wh-row.me .wh-nm')].map(e => e.firstChild.textContent), cell: !!document.querySelector('.wh-grid td.me'),
+      ro: (document.querySelector('.wh-ro') || {}).textContent || '' }));
+    const total = x => +((x.sub.match(/^([\d,]+)/) || [0, '0'])[1].replace(/,/g, ''));
+    await pg.goto(BASE + 'census/', { waitUntil: 'load' }); await until(pg, async () => (await st()).bars > 0, 10000);
+    let s = await st(); const all = total(s);
+    s.h1 === 'Who plays WoW Forever' && all > 100000 && s.cls === 9 && s.races.length >= 8 && s.bars === 51 && s.grid >= 9
+      ? ok('who', '/census/', `${all.toLocaleString('en-US')} characters, 9 classes, ${s.races.length} races, levels 10-60`) : fail('who', '/census/', JSON.stringify(s).slice(0, 300));
+    const g = await pg.$('.wh-chart g[data-l="25"]'), bb = g && await g.boundingBox();
+    if (bb) { await pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height - 4); await pg.waitForTimeout(150); }
+    s = await st();
+    /^Level 25: [\d,]+ characters/.test(s.ro) ? ok('who', '/census/', 'pointing at a bar tells its level') : fail('who', '/census/', 'hover: ' + s.ro);
+    await pg.click('[data-f="horde"]'); await pg.click('[data-r="pvp"]'); await pg.waitForTimeout(150); s = await st();
+    s.races.every(r => /^(Orc|Undead|Tauren|Troll|Skyborne)$/.test(r)) && total(s) < all && /f=horde/.test(pg.url()) && /r=pvp/.test(pg.url())
+      ? ok('who', '/census/?f=horde&r=pvp', `Horde on PvP: ${total(s).toLocaleString('en-US')}, races ${s.races.join(', ')}`) : fail('who', '/census/?f=horde&r=pvp', JSON.stringify(s).slice(0, 300) + ' ' + pg.url());
+    // your file (a level 15 Orc Warlock): marked in the classes, races and the grid
+    await pg.goto(BASE + 'census/', { waitUntil: 'load' }); await until(pg, async () => (await st()).bars > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
+    /Level 15/.test(s.you) && /Orc Warlocks/.test(s.you) && s.me.includes('Warlock') && s.me.includes('Orc') && s.cell
+      ? ok('who', '/census/', 'game file: ' + s.you.trim()) : fail('who', '/census/', `game file: "${s.you}", marked ${s.me}, cell ${s.cell}`);
+    pg.errs.length ? fail('who', '/census/', pg.errs.join(' | ')) : ok('who', '/census/', 'no script errors');
+    await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(200);
+    const w = await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1 || [...document.querySelectorAll('.wh-gw')].some(e => e.scrollWidth > e.clientWidth + 1));
+    !w ? ok('who', '/census/ (phone)', 'fits a 390px phone, the race and class grid too') : fail('who', '/census/ (phone)', 'wider than the phone');
+    await pg.context().close();
+  }
+
   // ---- updates: the Updates list is newest first (5 Dec: two new entries were added at the bottom and never showed on Home) ----
   console.log('updates: newest first');
   {
@@ -619,7 +662,7 @@ function pages() {
   console.log('crest: tool page titles');
   {
     const pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' });
-    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|item|recipe)\//.test(u)));
+    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|item|recipe|waylaid-crates)\//.test(u)));
     const bad = [];
     for (const u of tools) {
       await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });
@@ -627,7 +670,7 @@ function pages() {
       const r = await pg.evaluate(() => {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
+        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
           artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
       });
       if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));
@@ -791,6 +834,10 @@ function pages() {
     await pg.goto(BASE + 'item/6550', { waitUntil: 'load' });
     const mail = await until(pg, async () => /can't wear Mail/.test(await txt('#hdUp')), 8000);
     mail ? ok('items', '/item/6550', 'a Warlock is told Mail is not for them') : fail('items', '/item/6550', 'upgrade panel says "' + await txt('#hdUp') + '"');
+    // shields too (5 Dec, seen by the website thread: a Warlock was offered Invading Marine's Shield as "better than an empty slot")
+    await pg.goto(BASE + 'item/284322', { waitUntil: 'load' });
+    const shield = await until(pg, async () => /can't use shields/.test(await txt('#hdUp')), 8000);
+    shield ? ok('items', '/item/284322', 'a Warlock is told shields are not for them') : fail('items', '/item/284322', 'upgrade panel says "' + await txt('#hdUp') + '"');
     // Best gear by level (wowf.io idea 11): your class, level and faction from the game file, only gear you can wear and get
     // by then, "you wear" against your worn item, other classes and levels, Gear by source lights its pieces, back to the list
     {
@@ -804,6 +851,15 @@ function pages() {
       /Warlock, level 40, Horde/.test(who) && r.length >= 16 && r.every(x => x.lv <= 40) && armorOk(r, 1) && wrist && /Soldier's Wristguards/.test(wrist.yt)
         ? ok('items', '/item/?v=best', `${who}: ${r.length} slots, all cloth and level 40 or lower, wrist set against Soldier's Wristguards (${wrist.you})`)
         : fail('items', '/item/?v=best', `"${who}" ${r.length} rows, levels ${r.map(x => x.lv)}, wrist ${JSON.stringify(wrist)}`);
+      // the item page prints the same upgrade as Best gear for the same item and file (board, 5 Dec: "+11.1" everywhere)
+      if (wrist && /^\+\d+\.\d$/.test(wrist.you.trim())) {
+        const p3 = await pg.context().newPage();
+        await p3.goto(BASE + 'item/' + wrist.id, { waitUntil: 'load' });
+        await until(p3, () => p3.evaluate(() => !!document.querySelector('#hdUp .hd-upl')), 8000);
+        const lab = await p3.evaluate(() => (document.querySelector('#hdUp .hd-upl') || {}).textContent || '');
+        lab === wrist.you.trim() ? ok('items', '/item/' + wrist.id, `item page and Best gear print the same upgrade (${lab})`) : fail('items', '/item/' + wrist.id, `item page "${lab}", Best gear "${wrist.you.trim()}"`);
+        await p3.close();
+      } else fail('items', '/item/?v=best', `wrist "you wear" is not a +score: ${wrist && wrist.you}`);
       const yw = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.you')].map(t => t.textContent.trim()));
       const chips = await pg.evaluate(() => document.querySelectorAll('#hdBsrc .hd-bp').length), more = await txt('#hdBsrc [data-more]');
       yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
@@ -848,6 +904,14 @@ function pages() {
       /Bolt of Woolen Cloth\s*×3\s*make it/.test(c) && /instead of/.test(c) && /Profit per craft/.test(c) ? ok('items', '/recipe/3866', 'cost to craft makes the bolts from Wool Cloth when cheaper, profit shown')
         : fail('items', '/recipe/3866', 'cost card: ' + c.slice(0, 200));
       p2.errs.length ? fail('items', '/recipe/3866', p2.errs.join(' | ')) : 0;
+      // never "make it" from a cooldown recipe: Arcanite Bar and Essence of Earth are transmutes, one per cast (board review 5 Dec)
+      await p2.unroute(/\/api\/bliz\?/);
+      await p2.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,6\ni,12359,10,40,4\ni,12363,10,40,4\ni,12360,50000,9,2\ni,7076,9000,9,2\ni,7078,10,9,2\ni,12655,30000,9,2\ni,12799,5000,9,2\ni,12800,5000,9,2\n` }));
+      await p2.goto(BASE + 'recipe/16742', { waitUntil: 'load' });
+      await until(p2, async () => /Arcanite Bar/.test(await t2('.hd-cost')), 10000);
+      const c2 = await t2('.hd-cost');
+      /Arcanite Bar\s*×6/.test(c2) && !/Arcanite Bar\s*×6\s*make it/.test(c2) && !/Essence of Earth\s*×6\s*make it/.test(c2) ? ok('items', '/recipe/16742', 'cost to craft never makes Arcanite Bar or Essence of Earth by transmute (cooldown)')
+        : fail('items', '/recipe/16742', 'cost card: ' + c2.slice(0, 300));
       await p2.context().close();
     }
     // the Recipes list: one profession, known recipes ticked
@@ -855,6 +919,62 @@ function pages() {
     const tl = await count(), tick = await pg.evaluate(() => [...document.querySelectorAll('#hqList tr.kn td.nm')].map(t => t.textContent.trim()));
     tl > 300 && tl < 600 && tick.includes('Brown Linen Vest') ? ok('items', '/recipe/', `Tailoring: ${tl} recipes, known one ticked`) : fail('items', '/recipe/', `Tailoring gave ${tl}, ticked ${tick.join(', ')}`);
     pg.errs.length ? fail('items', '/item/', pg.errs.join(' | ')) : pg.missing.length ? fail('items', '/item/', 'missing files: ' + [...new Set(pg.missing)].slice(0, 5).join(', ')) : ok('items', '/item/', 'no script errors, no missing files');
+    await pg.context().close();
+  }
+
+  // ---- crates: Waylaid Crates (5 Dec, wowf.io idea #10): every crate's bundles, cost today, cheapest, what you have ----
+  console.log('crates: Waylaid Crates bundles, prices, your bags, your trade hub');
+  {
+    const pg = await newPage(), asOf = Math.floor(Date.now() / 1000) - 600;
+    // synthetic prices: Copper Ore 30c, Tin Ore 20c, Copper Bar 5s (so making the bar from ore is cheaper)
+    await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,3\ni,2770,30,40,4\ni,2771,20,40,4\ni,2840,500,10,1\ni,3575,10,40,4\ni,2776,1000,40,4\ni,3577,1300,40,4\n` }));
+    const st = () => pg.evaluate(() => {
+      const row = id => document.getElementById('wc' + id), tiles = r => r ? [...r.querySelectorAll('.wc-b')].map(b => ({ n: b.querySelector('.wc-bn').textContent, best: b.classList.contains('best'), ready: b.classList.contains('ready'),
+        mk: (b.querySelector('.wc-mk') || {}).textContent || '', hv: (b.querySelector('.wc-hv span') || {}).textContent || '' })) : [];
+      return { rows: document.querySelectorAll('.wc-t tbody tr').length, ore: tiles(row(248683)), ing: tiles(row(248703)), orePr: ((row(248683) || {}).querySelector && row(248683).querySelector('td.pr') || {}).textContent || '',
+        best: [...document.querySelectorAll('.wc-bk')].map(b => b.textContent.replace(/\s+/g, ' ').trim()), steps: document.querySelectorAll('.wc-st').length,
+        org: (document.querySelector('.wc-hh b') || {}).textContent || '', map: !!document.querySelector('#wcMap .ws-npc-map'), mine: !!document.querySelector('[data-mine]'),
+        tys: [...new Set([...document.querySelectorAll('.wc-t td.cr i')].map(i => i.textContent.split(' · ')[0]))], lvs: [...document.querySelectorAll('.wc-t td.cr i')].map(i => i.textContent.split(' · ')[1]),
+        vend: [...document.querySelectorAll('.wc-b')].filter(b => b.querySelector('.wc-mk.v')).map(b => ({ id: +((b.querySelector('a.hq-hn') || {}).pathname || '').replace(/^\/item\/(\d+).*/, '$1'), card: b.querySelector('.hq-card').textContent })), over: document.documentElement.scrollWidth - innerWidth };
+    });
+    await pg.goto(BASE + 'waylaid-crates/', { waitUntil: 'load' }); await until(pg, async () => (await st()).best.length > 0, 10000);
+    let s = await st();
+    const tin = s.ore.find(t => t.n === 'Tin Ore') || {}, bar = s.ing.find(t => t.n === 'Copper Bar') || {};
+    s.rows === 30 && s.steps === 6 && tin.best && s.ore.filter(t => t.best).length === 1 && /4/.test(s.orePr) && bar.mk === 'make' && /Durotar Supply/.test(s.org) && !s.mine
+      ? ok('crates', '/waylaid-crates/', `30 crates; Apprentice Ore cheapest = Tin Ore (${s.orePr.trim()}); Copper Bar made from ore`) : fail('crates', '/waylaid-crates/', JSON.stringify(s).slice(0, 400));
+    // vendor prices only from a named seller with unlimited stock; the 1-5 at a time herb sellers never count as "vendor"; levels from the game files
+    const CJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'waylaid-crates', 'data', 'crates.json'), 'utf8'));
+    const badV = s.vend.filter(v => !CJ.vend[v.id] || !CJ.sold[v.id] || CJ.sold[v.id].lim || !CJ.sold[v.id].w.some(w => v.card.includes('Sold by ' + w[0])));
+    const pb = await pg.evaluate(() => { const b = [...document.querySelectorAll('#wc248682 .wc-b')].find(x => x.querySelector('.wc-bn').textContent === 'Peacebloom'); return b ? { v: !!b.querySelector('.wc-mk.v'), card: b.querySelector('.hq-card').textContent } : null; });
+    !badV.length && pb && !pb.v && /Vendors sell only a few at a time: Maria Lumere \(Stormwind City\)/.test(pb.card)
+      ? ok('crates', '/waylaid-crates/', `vendor price only from a named seller with steady stock (${s.vend.length} tiles); Peacebloom's 1-at-a-time sellers named, not priced`) : fail('crates', '/waylaid-crates/', `bad vendor tiles: ${JSON.stringify(badV).slice(0, 300)} Peacebloom: ${JSON.stringify(pb)}`);
+    // a bundle of 10 can't come from a cooldown recipe: Gold Bar is smelted from Gold Ore, not transmuted from Iron Bar
+    const gb = await pg.evaluate(() => { const b = [...document.querySelectorAll('.wc-b')].find(x => x.querySelector('.wc-bn').textContent === 'Gold Bar'); return b ? b.querySelector('.hq-card').textContent : ''; });
+    /Make it yourself \(Mining\): 1 Gold Ore each/.test(gb) && !/Iron Bar/.test(gb) ? ok('crates', '/waylaid-crates/', 'Gold Bar made from Gold Ore, never a cooldown transmute') : fail('crates', '/waylaid-crates/', 'Gold Bar card: ' + gb);
+    const lvOk = CJ.crates.every((c, i) => s.lvs[i] === 'level ' + c.rl) && s.lvs.includes('level 35');
+    lvOk ? ok('crates', '/waylaid-crates/', 'each crate shows its own level from the game files (10 to 35)') : fail('crates', '/waylaid-crates/', 'levels ' + s.lvs.join());
+    await until(pg, async () => (await st()).map, 8000); s = await st();
+    s.map ? ok('crates', '/waylaid-crates/', 'your trade hub on a map') : fail('crates', '/waylaid-crates/', 'no hub map');
+    // a type and the other faction's hub stay in the address
+    await pg.click('[data-ty="5"]'); await pg.click('[data-f="A"]'); await pg.waitForTimeout(300); s = await st();
+    s.rows === 4 && s.tys.join() === 'Ingots' && /Azeroth Commerce/.test(s.org) && /[?&]ty=5/.test(pg.url()) && /[?&]f=A/.test(pg.url())
+      ? ok('crates', '/waylaid-crates/', 'Ingots only, Alliance hub, kept in the address') : fail('crates', '/waylaid-crates/', `${s.rows} rows ${s.tys} ${s.org} ${pg.url()}`);
+    // your game file: bags and bank count, the bundle you can fill is ticked, "Ready to fill" keeps only those crates
+    await pg.goto(BASE + 'waylaid-crates/', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows === 30, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), CRATES);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => (await st()).mine, 6000); s = await st();
+    const tin2 = s.ore.find(t => t.n === 'Tin Ore') || {}, cu = s.ore.find(t => t.n === 'Copper Ore') || {};
+    tin2.ready && tin2.hv === '25/20' && !cu.ready && cu.hv === '5/20' ? ok('crates', '/waylaid-crates/', 'game file: 25/20 Tin Ore ticked, 5/20 Copper Ore from the bank') : fail('crates', '/waylaid-crates/', `Tin ${JSON.stringify(tin2)} Copper ${JSON.stringify(cu)}`);
+    await pg.click('[data-mine]'); await pg.waitForTimeout(200); s = await st();
+    s.rows === 1 && s.ore.length ? ok('crates', '/waylaid-crates/', 'Ready to fill: only Apprentice Ore') : fail('crates', '/waylaid-crates/', `Ready to fill gave ${s.rows} rows`);
+    // phones: nothing wider than the screen
+    await pg.click('[data-mine]'); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300); s = await st();
+    s.over <= 0 ? ok('crates', '/waylaid-crates/', 'phone: nothing wider than the screen') : fail('crates', '/waylaid-crates/', `phone: ${s.over}px too wide`);
+    pg.errs.length ? fail('crates', '/waylaid-crates/', pg.errs.join(' | ')) : pg.missing.length ? fail('crates', '/waylaid-crates/', 'missing ' + pg.missing.slice(0, 3)) : ok('crates', '/waylaid-crates/', 'no script errors, no missing files');
     await pg.context().close();
   }
 
