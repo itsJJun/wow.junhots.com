@@ -102,6 +102,15 @@ fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
 fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
   `["talents"] = {\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// the same level 40 Warlock on Gear Snapshot 1.15, which saves each talent (idea 38, 5 Dec): by spell id on Forever, by name on other clients.
+// Affliction 7 (Improved Corruption 5, Suppression 2), Demonology 17 with Fel Domination (needs Master Summoner 2/2 on Forever), Destruction 0
+const TALX = path.join(TMP, 'talx', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALX));
+fs.writeFileSync(TALX, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400100,\n["addon"] = "1.15.1",\n["gear"] = {\n},\n` +
+  `["talents"] = {\n{\n["points"] = 7,\n["t"] = {\n[17810] = 5,\n[18174] = 2,\n},\n},\n` +
+  `{\n["points"] = 17,\n["t"] = {\n[18694] = 3,\n[18697] = 5,\n["Improved Voidwalker"] = 3,\n[18731] = 3,\n["Master Summoner"] = 2,\n[18708] = 1,\n},\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// the same file with Master Summoner missing: the planner can't place Fel Domination, so "Your build" must say a point didn't fit
+const TALY = path.join(TMP, 'taly', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALY));
+fs.writeFileSync(TALY, fs.readFileSync(TALX, 'utf8').replace('["Master Summoner"] = 2,\n', '').replace('["points"] = 17,', '["points"] = 15,'));
 // a level 57 Warlock with Jun's 5 Dec gear spell power (Shadow Bolt check): 166 Shadow + 116 all spells + 7 spell damage = 289 Shadow damage
 const SPF = path.join(TMP, 'spf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(SPF));
 fs.writeFileSync(SPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 57,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795500000,\n["gear"] = {\n` +
@@ -536,6 +545,7 @@ function pages() {
     const fig = await pg.locator('.gm-mv').boundingBox();
     for (let i = 0; i < 14; i++) {
       await pg.mouse.move(fig.x + fig.width * .28, fig.y + fig.height * .36); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(220);
+      await until(pg, () => pg.evaluate(() => +getComputedStyle(document.querySelector('.gm-world .gm-pic')).opacity <= .05), 1000);   // the painted map's .35 s fade
       zs.push(await pg.evaluate(() => {
         const svg = document.querySelector('.gm-world'), vb = svg.getAttribute('viewBox').split(' ').map(Number), ims = [...svg.querySelectorAll('.gm-gr image')];
         const sharp = Math.max(0, ...ims.map(im => 512 / Math.max(1e-6, im.getBoundingClientRect().width)));   // every ground picture is 512 px across
@@ -559,9 +569,32 @@ function pages() {
     !paint.n && paint.pic > .95 && paint.s <= 4 && paint.inOff && kept === 'true' && back > 0
       ? ok('gather', '/gathering-map/', `Painted map: painted only, stops at ${paint.s}x, kept after a reload; Real ground: ${back} ground pictures back`)
       : fail('gather', '/gathering-map/', 'looks: ' + JSON.stringify({ paint, kept, back }));
+    // names (board review 5 Dec, wowf.io's last edge): at 1x the two continents and the big zones, every zone from 1.3x; never two names
+    // on top of each other, never one cut by the map's edge
+    const names = async () => pg.evaluate(() => {
+      const R = document.querySelector('.gm-world').getBoundingClientRect(), v = [...document.querySelectorAll('.gm-lb text')].filter(t => t.getAttribute('visibility') === 'visible').map(t => [t.textContent, t.getBoundingClientRect()]);
+      const out = v.filter(([, r]) => r.left < R.left - .5 || r.right > R.right + .5 || r.top < R.top - .5 || r.bottom > R.bottom + .5).map(x => x[0]);
+      const over = []; v.forEach(([a, r], i) => v.slice(i + 1).forEach(([b, q]) => { if (r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) over.push(a + '/' + b); }));
+      return { n: v.length, cont: v.filter(([t]) => /^(Kalimdor|Eastern Kingdoms)$/.test(t)).length, out, over };
+    });
+    await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); await pg.waitForTimeout(400);
+    const n1 = await names();
+    const fb = await pg.locator('.gm-mv').boundingBox();
+    for (let i = 0; i < 3; i++) { await pg.mouse.move(fb.x + fb.width * .1, fb.y + fb.height * .5); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(220); }
+    await pg.mouse.move(1, 1); await pg.waitForTimeout(300); const n2 = await names();
+    n1.cont === 2 && n1.n >= 10 && n2.n >= 6 && !n2.cont && ![...n1.out, ...n2.out, ...n1.over, ...n2.over].length
+      ? ok('gather', '/gathering-map/', `names: ${n1.n} at 1x (both continents, big zones), ${n2.n} zoomed in, none covering another or cut by the edge`)
+      : fail('gather', '/gathering-map/', 'names: ' + JSON.stringify({ n1, n2 }));
+    // an open zone (board review 5 Dec): the rest dimmed, its own border, a dimmed neighbour opens on a click
+    await pg.goto(BASE + 'gathering-map/?z=1413', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
+    const fr = await pg.evaluate(() => ({ out: !!document.querySelector('.gm-mv .gm-out'), own: !!document.querySelector('.gm-mv .gm-own'), nb: document.querySelectorAll('.gm-mv .gm-zo').length }));
+    const du = await pg.locator('.gm-mv .gm-zo[data-z="1411"]').boundingBox(); await pg.mouse.click(du.x + du.width * .5, du.y + du.height * .6);
+    await until(pg, async () => (await st()).zone === 'Durotar', 3000); const fz = (await st()).zone;
+    fr.out && fr.own && fr.nb >= 4 && fz === 'Durotar' ? ok('gather', '/gathering-map/?z=1413', `The Barrens open: the rest dimmed, ${fr.nb} neighbours to click, a click on Durotar opens it`)
+      : fail('gather', '/gathering-map/?z=1413', 'zone frame: ' + JSON.stringify({ fr, fz }));
     // every dot reads on any ground (board review 5 Dec: yellow and red dots melted into the Barrens): zoomed in on 3 zones, each lone dot's
     // colour stands out 3:1 from the dark ring around it, so no ground colour can swallow it
-    const zname = await pg.evaluate(() => [...document.querySelectorAll('.gm-lb text')].length);
+    const zname = n1.n;
     const contrast = [];
     for (const [um, name] of [['1413', 'The Barrens'], ['1434', 'Stranglethorn Vale'], ['1446', 'Tanaris']]) {
       await pg.goto(BASE + 'gathering-map/?p=herb', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); await pg.mouse.move(1, 1);
@@ -576,7 +609,8 @@ function pages() {
         const dw = parseFloat(getComputedStyle(document.querySelector('.gm-world')).getPropertyValue('--dw')), pts = [];
         document.querySelectorAll('.gm-world .gm-wd').forEach(p => { const m = p.getScreenCTM(), n = p.getAttribute('d').match(/-?[\d.]+/g).map(Number);
           for (let j = 0; j + 1 < n.length; j += 2) { const x = m.a * n[j] + m.c * n[j + 1] + m.e - mv.x, y = m.b * n[j] + m.d * n[j + 1] + m.f - mv.y; if (x > 30 && y > 30 && x < mv.width - 30 && y < mv.height - 30) pts.push([x, y]); } });
-        const lone = pts.filter(([x, y]) => pts.filter(([u, v]) => Math.hypot(u - x, v - y) < dw + 6).length === 1).slice(0, 60);
+        const lab = [...document.querySelectorAll('.gm-lb text')].filter(t => t.getAttribute('visibility') === 'visible').map(t => t.getBoundingClientRect());   // names sit on top: skip dots under one
+        const lone = pts.filter(([x, y]) => pts.filter(([u, v]) => Math.hypot(u - x, v - y) < dw + 6).length === 1 && !lab.some(r => x + mv.x > r.left - dw && x + mv.x < r.right + dw && y + mv.y > r.top - dw && y + mv.y < r.bottom + dw)).slice(0, 60);
         let good = 0; const bad = [];
         for (const [x, y] of lone) {
           const rs = []; for (let a = 0; a < 12; a++) rs.push(L(x + Math.cos(a * Math.PI / 6) * (dw / 2 + .7), y + Math.sin(a * Math.PI / 6) * (dw / 2 + .7)));
@@ -588,8 +622,29 @@ function pages() {
     }
     const tipGone = await pg.evaluate(() => document.querySelector('.gm-tip').hidden);   // the zone card left the map with the mouse
     const cOk = contrast.every(c => c.dots >= 8 && c.good / c.dots >= .9) && tipGone;
-    cOk && zname >= 38 ? ok('gather', '/gathering-map/', 'dots stand out 3:1 from their ring on any ground: ' + contrast.map(c => `${c.name} ${c.good}/${c.dots}`).join(', ') + `; ${zname} zone names when zoomed in`)
+    cOk && zname >= 10 ? ok('gather', '/gathering-map/', 'dots stand out 3:1 from their ring on any ground: ' + contrast.map(c => `${c.name} ${c.good}/${c.dots}`).join(', '))
       : fail('gather', '/gathering-map/', 'dot contrast: ' + JSON.stringify({ contrast, zname, tipGone }));
+    // zone names read on snow and sand (board review 5 Dec: Winterspring, Dun Morogh, Tanaris washed out): at 1x the letters' colour stands 6:1
+    // above the middle of the name's box, which the dark halo keeps dark on any ground (without it: Tanaris 3.2:1, Winterspring 3.9:1)
+    {
+      await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); await pg.mouse.move(1, 1); await pg.waitForTimeout(1200);
+      const lc = [];
+      for (const name of ['Winterspring', 'Dun Morogh', 'Tanaris']) {
+        const r = await pg.evaluate(n => { const t = [...document.querySelectorAll('.gm-lb text')].find(x => x.textContent === n && x.getAttribute('visibility') === 'visible'); return t && t.getBoundingClientRect().toJSON(); }, name);
+        if (!r) { lc.push({ name, shown: false }); continue; }
+        const png = (await pg.screenshot({ clip: { x: r.x, y: r.y, width: r.width, height: r.height } })).toString('base64');
+        lc.push(await pg.evaluate(async ([png, name]) => {
+          const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob()), cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+          const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0); const px = cx.getImageData(0, 0, cv.width, cv.height).data, f = v => (v /= 255) <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4), L = [];
+          for (let i = 0; i < px.length; i += 4) L.push(.2126 * f(px[i]) + .7152 * f(px[i + 1]) + .0722 * f(px[i + 2]));
+          const c = getComputedStyle(document.querySelector('.gm-lb text:not(.gm-cn)')).fill.match(/[\d.]+/g).map(Number), hi = .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]);
+          L.sort((a, b) => a - b); const mid = L[Math.floor(L.length / 2)];
+          return { name, ratio: +((hi + .05) / (mid + .05)).toFixed(2) };
+        }, [png, name]));
+      }
+      lc.every(c => c.ratio >= 6) ? ok('gather', '/gathering-map/', 'zone names read on snow and sand at 1x: ' + lc.map(c => `${c.name} ${c.ratio}:1`).join(', '))
+        : fail('gather', '/gathering-map/', 'name contrast: ' + JSON.stringify(lc));
+    }
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();
   }
@@ -707,6 +762,37 @@ function pages() {
         chips: document.querySelectorAll('.cs-mc .cs-tag.t').length }; });
     mt.chips === 1 && /Fel Domination \(Demonology talent/.test(mt.chip || '') && /0 in Demonology/.test(mt.chip || '') && mt.off && !mt.others.length
       ? ok('spells', '/class-spells/?v=macros', 'Fast demon swap: Talent chip, greyed with 0 points in Demonology') : fail('spells', '/class-spells/?v=macros', JSON.stringify(mt));
+    // (idea 38) a Gear Snapshot 1.15 file saves each talent: Fel Domination learned -> the chip says so and the macro is on
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALX);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => !!(await pg.$('.cs-mc .cs-tag.t.have')), 8000);
+    const mx = await pg.evaluate(() => { const f = [...document.querySelectorAll('.cs-mc')].find(x => /Fast demon swap/.test(x.querySelector('b').textContent)), t = f && f.querySelector('.cs-tag.t');
+      return { have: t && t.classList.contains('have'), title: t && t.title, text: t && t.textContent, off: f && f.classList.contains('later') }; });
+    mx.have && /You have Fel Domination/.test(mx.title) && /Talent/.test(mx.text) && !mx.off
+      ? ok('spells', '/class-spells/?v=macros', 'exact talents (Gear Snapshot 1.15): Fast demon swap says "You have Fel Domination", macro on') : fail('spells', '/class-spells/?v=macros', 'exact talents: ' + JSON.stringify(mx));
+    // (idea 38) the talent planner's "Your build" opens the file's talents: 7 / 17 / 0 at level 40, by spell id and by name
+    {
+      await pg.goto(BASE + 'talent-planner/', { waitUntil: 'load' });
+      await until(pg, async () => await pg.$eval('#mine', b => !b.hidden).catch(() => false), 8000);
+      await pg.click('#mine'); await until(pg, async () => /^#warlock-/.test(await pg.evaluate(() => location.hash)), 4000);
+      await pg.waitForTimeout(400);
+      const yb = await pg.evaluate(() => ({ left: document.getElementById('left').textContent, msg: document.getElementById('msg').textContent,
+        fd: (document.querySelector('.t[data-n="105895"] .rk') || {}).textContent }));
+      yb.fd === '1/1' && /·\s*7\/17\/0\b/.test(yb.left) && /Your build: 24 points, level 40/.test(yb.msg)
+        ? ok('talents', '/talent-planner/', '"Your build" shows the game file\'s talents: 7/17/0 at level 40, Fel Domination 1/1, "' + yb.msg + '"') : fail('talents', '/talent-planner/', 'Your build: ' + JSON.stringify(yb));
+      // a saved point the planner's trees can't place is reported, not dropped without a word
+      await openMenu(pg);
+      await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALY);
+      await until(pg, async () => /Loaded/.test(await toastText(pg)));
+      await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
+      await pg.click('#mine'); await pg.waitForTimeout(600);
+      const yb2 = await pg.evaluate(() => document.getElementById('msg').textContent);
+      /21 of your 22 points fit/.test(yb2) ? ok('talents', '/talent-planner/', 'a saved talent the trees can\'t place is reported: "' + yb2 + '"') : fail('talents', '/talent-planner/', 'misfit build: "' + yb2 + '"');
+    }
     // Jun's in-game Shadow Bolt Rank 8 (5 Dec, level 57 Demonology): 315 Mana, 2.9 sec cast, 567 to 596 Shadow damage. The tooltip adds his gear's
     // 289 Shadow damage x 0.857 and his talents (one multiplier), so the files' base 188-210 must explain both ends with the same multiplier.
     {
