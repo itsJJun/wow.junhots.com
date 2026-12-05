@@ -2288,7 +2288,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       // log, it is placed like any log quest.
       try { var nq = nextQ(q), y = nq && QA.q[nq], E0 = x[18][2], G0 = y && y[19] && y[19][2];
         if (rd && y && G0 && !doneQ.has(nq) && !logQ.has(nq) && !inR[nq] && !(y[21] & 31) && (!y[3] || y[3] === R.fac[0]) && (y[2] || 0) <= lv + 1 && (y[1] || 0) > greyAt(lv) &&
-            G0[0] === E0[0] && Math.hypot(G0[1] - E0[1], G0[2] - E0[2]) < 40 && (!y[16] || y[20] != null)) {
+            G0[0] === E0[0] && Math.hypot(G0[1] - E0[1], G0[2] - E0[2]) < 40 && (!y[16] || y[20] != null) &&
+            // (and only when this hand-in is the last of its pre-quests: Making Sense of It needs all three Un'Goro
+            // crystal quests at J.D. Collie, buttons check 5 Dec on the class-quest data)
+            (y[10] || []).every(function (p) { return p === q || doneQ.has(p); }) && (!(y[11] || []).length || y[11].some(function (p) { return p === q || doneQ.has(p); }))) {
           // (its objective, then its hand-in: the first later stops near them, in that order)
           var need = [y[16] && y[16][2], y[18] && y[18][2]], seenAt = [y[16] ? -1 : b, -1];
           for (var kq = b; kq < ord.length; kq++) { var sq = R.steps[ord[kq]]; if (!sq || hidden(sq) || !sq.w || sq.t === 'section' || sq.t === 'note') continue; if ((y[1] || 0) <= greyAt(Math.floor(sq.lv || lv))) break;

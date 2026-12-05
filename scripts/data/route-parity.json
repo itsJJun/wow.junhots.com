@@ -144,10 +144,10 @@
   },
   "page:addLogSteps": {
    "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test). Not yet: LOGAT memory (the addon works it out again from where you are; the nearest stop ahead stays the nearest)",
-   "fp": "6d818647aa3f",
+   "fp": "751071028af3",
    "status": "todo",
    "test": "live_log_test",
-   "why": "Not yet (5 Dec): in the zone-ahead guard (a line between leaving the zone and the route's own pickup done = you went on), the quest's own pre-quests no longer count: you had to do them to have it (Flawless Fel Essence with Lord Banehollow's quest done never moved; case fel-essence-zone). Port to Live.lua ZoneAhead, then status live"
+   "why": "Not yet (5 Dec): in the zone-ahead guard (a line between leaving the zone and the route's own pickup done = you went on), the quest's own pre-quests no longer count: you had to do them to have it (Flawless Fel Essence with Lord Banehollow's quest done never moved; case fel-essence-zone). Port to Live.lua ZoneAhead, then status live Also (5 Dec): the same-NPC follow-up is taken only when this hand-in is its last open pre-quest (Making Sense of It needs all three Un'Goro crystal quests; buttons check on Undead Paladin)."
   },
   "page:ahCost": {
    "status": "page",
