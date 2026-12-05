@@ -214,12 +214,30 @@
       ({ boat: 'Boat', zeppelin: 'Zeppelin', tram: 'Deeprun Tram' })[t[0]] + ' · ' + ({ A: 'Alliance', H: 'Horde', N: 'Both factions' })[t[1]] + '</em></span></span>';
   }
   var tip = function () { return root.querySelector('.wm-tip'); };
-  function show(html, x, y, sticky) {
+  function routeDir(ref) {   // a flight master's card goes on the side away from its routes (board review 5 Dec): the mean way they leave, or null
+    if (!/^fm:/.test(ref || '')) return null;
+    var j = +ref.slice(3), a = D.F.n[j], p = at(a[0], a[1], a[2]), dx = 0, dy = 0; if (!p) return null;
+    D.F.e.forEach(function (e) {
+      if (e[0] !== j && e[1] !== j) return; var b = D.F.n[e[0] === j ? e[1] : e[0]]; if (!facOk(b[4]) || b[0] !== a[0]) return;
+      var q = at(b[0], b[1], b[2]); if (!q) return; var l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; dx += (q[0] - p[0]) / l; dy += (q[1] - p[1]) / l;
+    });
+    return dx || dy ? [dx, dy] : null;
+  }
+  function show(html, x, y, sticky, away) {
     var tp = tip(), m = root.querySelector('.wm-map'); if (!tp || !m) return;
     tp.innerHTML = html; tp.hidden = false; tp.classList.toggle('pinned', !!sticky);
-    var bx = m.getBoundingClientRect(), tw = tp.offsetWidth, th = tp.offsetHeight, mx = x - bx.left, my = y - bx.top;
-    tp.style.left = cl(mx + 14 + tw > bx.width - 6 ? mx - 14 - tw : mx + 14, 6, bx.width - tw - 6) + 'px';
-    tp.style.top = cl(my - th / 2, 6, bx.height - th - 6) + 'px';
+    var bx = m.getBoundingClientRect(), tw = tp.offsetWidth, th = tp.offsetHeight, mx = x - bx.left, my = y - bx.top, left, top;
+    if (away && Math.abs(away[0]) >= Math.abs(away[1])) {   // routes leave sideways: the card on the other side, level with the pin
+      left = away[0] > 0 ? mx - 14 - tw : mx + 14; top = my - th / 2;
+      if (left < 6 || left + tw > bx.width - 6) away = [0, away[1] || 1];   // no room there: over or under the pin instead
+    }
+    if (away && Math.abs(away[0]) < Math.abs(away[1])) {   // routes leave up or down: the card under or over the pin
+      left = mx - tw / 2; top = away[1] < 0 ? my + 14 : my - 14 - th;
+      if (top < 6 || top + th > bx.height - 6) top = away[1] < 0 ? my - 14 - th : my + 14;
+    }
+    if (!away) { left = mx + 14 + tw > bx.width - 6 ? mx - 14 - tw : mx + 14; top = my - th / 2; }
+    tp.style.left = cl(left, 6, bx.width - tw - 6) + 'px';
+    tp.style.top = cl(top, 6, bx.height - th - 6) + 'px';
   }
   function place() {}
   function unpin() { var had = S.pin && /^fm:/.test(S.pin.ref); S.pin = null; if (had) lines1(); var tp = tip(); if (tp) { tp.hidden = true; tp.classList.remove('pinned'); } }
@@ -266,7 +284,7 @@
     if (S.pin || !m || e.target.closest('.wm-tip')) return;
     var p = e.target.closest('.wm-p'), ln = !p && e.target.closest('.wm-ln'), zo = !p && !ln && e.target.closest('.gm-zo');
     var hf = p && /^fm:/.test(p.dataset.p) ? +p.dataset.p.slice(3) : -1; if (hf !== S.hfm) { S.hfm = hf; lines1(); }
-    if (p) { show(card(p.dataset.p), e.clientX, e.clientY); return; }
+    if (p) { show(card(p.dataset.p), e.clientX, e.clientY, false, routeDir(p.dataset.p)); return; }
     if (ln) { show(lineCard(ln), e.clientX, e.clientY); return; }
     if (zo) {
       var um = +zo.dataset.z, c = [];
@@ -282,7 +300,7 @@
     if (d.moved) { save(); return; }
     var el = document.elementFromPoint(e.clientX, e.clientY);
     var p = el && el.closest('.wm-p');
-    if (p) { S.pin = { ref: p.dataset.p }; lines1(); show(card(p.dataset.p), e.clientX, e.clientY, true); return; }   // a click keeps the card, with its links
+    if (p) { S.pin = { ref: p.dataset.p }; lines1(); show(card(p.dataset.p), e.clientX, e.clientY, true, routeDir(p.dataset.p)); return; }   // a click keeps the card, with its links
     if (S.pin) { unpin(); return; }
     var zo = el && el.closest('.gm-zo');
     if (zo && !S.z) { S.z = +zo.dataset.z; V = { s: 1, cx: 50, cy: 50 * AR }; unpin(); render(); }
