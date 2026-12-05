@@ -9,6 +9,32 @@
     "image": "/assets/updates/2026-12-05-item-pages.webp"
   },
   {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Gathering map: every herb and ore on WoW Forever",
+    "text": "Pick Herbalism or Mining and see every spot in a zone, coloured per herb. Zoom in and the map turns into the game's real ground. Load your game files and each herb is coloured like in the game for your skill, and the map opens in the best zone for you. A spot that can grow several herbs or ores shows them all.",
+    "image": "/assets/updates/2026-12-05-gathering-map.webp",
+    "link": "/gathering-map/",
+    "linkText": "Open the Gathering map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Home: every tool as a picture card",
+    "text": "All tools on the home page are now cards: the tool's icon in a gold ring, a faded zone map behind each group, and one fact each (5,937 quests, 35 dungeons). Cards lift a little when you point at them.",
+    "link": "/",
+    "linkText": "Home"
+  },
+  {
+    "date": "2026-12-04",
+    "kind": "new",
+    "title": "Quest pages: the whole chain in order",
+    "text": "Every quest page now lists its chain as numbered steps, with Part 2 of 3 when names repeat and the same number for steps you can do in any order. With your game files, done quests are ticked and the next one is marked.",
+    "image": "/assets/updates/2026-12-04-quest-chains.webp",
+    "link": "/quest/4062/the-rise-of-the-machines",
+    "linkText": "See an example"
+  },
+  {
     "date": "2026-12-04",
     "kind": "fix",
     "title": "Gear upgrades: cleaner cards",
@@ -22,7 +48,8 @@
     "title": "Zones by level: where to quest at every level",
     "text": "The Quests page has a Zones by level view: every leveling zone, a small bar for each level showing how many quests it has, and its main range lit. It comes from Forever's own quests, so new zones like Zephras Isle, Riverglades and Mount Hyjal are in it. Pick your faction to hide the other side's zones, and click a zone to see its quests.",
     "link": "/quest/?v=zones",
-    "linkText": "Zones by level"
+    "linkText": "Zones by level",
+    "image": "/assets/updates/2026-12-04-zones-by-level.webp"
   },
   {
     "date": "2026-12-04",
@@ -30,7 +57,8 @@
     "title": "Talent planner: build order by level",
     "text": "The Talent planner now lists the level for each point, in the order you clicked them. The order goes into the share link, so a friend sees the same order. Right-click takes the last point back off the list.",
     "link": "/talent-planner/",
-    "linkText": "Talent planner"
+    "linkText": "Talent planner",
+    "image": "/assets/updates/2026-12-04-talent-order.webp"
   },
   {
     "date": "2026-12-04",
