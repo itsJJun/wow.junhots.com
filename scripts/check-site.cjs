@@ -525,7 +525,7 @@ function pages() {
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
@@ -627,6 +627,64 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- ah: Auction house (5 Dec, wowf.io idea #7): everything listed, in the game's categories, usual price, 14 day chart ----
+  console.log('ah: Auction house');
+  {
+    const asOf = Math.floor(Date.now() / 1000) - 600, today = Math.floor((asOf - 1577836800) / 86400);
+    // test prices: [id, cheapest now, units, listings, usual of each past day]
+    const IT = [[2589, 30, 900, 40, 30], [2592, 140, 500, 30, 120], [2447, 125, 9444, 183, 163], [765, 69, 8881, 150, 63], [2318, 55, 300, 20, 56],
+      [4310, 9500, 3, 3, 12000], [15248, 48000, 1, 1, 50000]];
+    const bliz = h => `#${asOf},${h},${IT.length}\n` + IT.map(x => `i,${x[0]},${x[1]},${x[2]},${x[3]}`).join('\n') + '\n' +
+      IT.map(x => `l,${x[0]},${x[1]}x${Math.ceil(x[2] / 3)},${x[1] + 2}x${Math.floor(x[2] / 3)},${x[1] + 5}x${x[2] - Math.ceil(x[2] / 3) - Math.floor(x[2] / 3)}`).join('\n') + '\n';
+    const blizh = h => `#${asOf},${h}\n` + IT.map(x => 'h,' + x[0] + ',' + Array.from({ length: 10 }, (_, k) => {
+      const d = today - 9 + k; return d === today ? `${d}:${x[1]}:${x[1]}:${x[2]}:::12.5` : `${d}:${Math.round(x[4] * .9)}:${x[4]}:${x[2] + k}::`; }).join(';')).join('\n') + '\n';
+    const pg = await newPage();
+    await pg.route(/\/api\/blizh\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: blizh(new URL(r.request().url()).searchParams.get('h').split('-')[1]) }));
+    await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz(new URL(r.request().url()).searchParams.get('h').split('-')[1]) }));
+    const st = () => pg.evaluate(() => ({ lead: (document.querySelector('.ah-lead') || {}).textContent || '', h1: (document.querySelector('.ah-head h1') || {}).textContent,
+      ids: [...document.querySelectorAll('.ah-t tbody tr[data-id]')].map(t => t.dataset.id), skel: !!document.querySelector('.ah-t .ah-skel'),
+      vs: Object.fromEntries([...document.querySelectorAll('.ah-t tbody tr[data-id]')].map(t => [t.dataset.id, (t.querySelector('.ah-vs') || {}).textContent || ''])),
+      price: [...document.querySelectorAll('.ah-t tbody tr[data-id] .w-p')].map(e => e.textContent), cats: [...document.querySelectorAll('.ah-cat span:last-of-type')].map(e => e.textContent),
+      pan: (document.querySelector('.ah-pan .ah-tt b') || {}).textContent || '', chart: document.querySelectorAll('.ah-pan .ah-ch rect').length, lad: document.querySelectorAll('.ah-pan .ah-lad tbody tr').length,
+      ro: (document.querySelector('.ah-pan .ah-ro') || {}).textContent || '', go: (document.querySelector('.ah-pan .ah-go') || {}).getAttribute?.('href') || '' }));
+    await pg.goto(BASE + 'auction-house/', { waitUntil: 'load' }); await until(pg, async () => { const x = await st(); return x.ids.length > 0 && !x.skel; }, 10000);
+    let s = await st();
+    s.h1 === 'Auction house' && s.ids.length === IT.length && /^7 items listed on the Horde auction house \(PvP\)/.test(s.lead) && s.vs['2447'] === '−23%' && s.vs['2589'] === 'usual'
+      ? ok('ah', '/auction-house/', `${s.ids.length} items, Peacebloom ${s.vs['2447']} vs usual, most traded first: ${s.ids.slice(0, 3).join(', ')}`) : fail('ah', '/auction-house/', JSON.stringify(s).slice(0, 400));
+    s.ids[0] === '2447' && s.ids[1] === '765' ? ok('ah', '/auction-house/', 'most listings first') : fail('ah', '/auction-house/', 'order ' + s.ids.join(','));
+    // categories: Trade goods, then Herbs
+    await pg.click('.ah-cat[data-c="t"]'); await pg.click('.ah-sub[data-c="herb"]'); await pg.waitForTimeout(150); s = await st();
+    s.ids.join(',') === '2447,765' && /c=herb/.test(pg.url()) ? ok('ah', '/auction-house/?c=herb', 'Trade goods > Herbs shows only the herbs') : fail('ah', '/auction-house/?c=herb', s.ids.join(',') + ' ' + pg.url());
+    await pg.click('.ah-cat[data-c=""]'); await pg.click('th button[data-s="price"]'); await pg.waitForTimeout(150); s = await st();
+    const want = IT.map(x => x).sort((a, b) => a[1] - b[1]).map(x => String(x[0])).join(',');
+    s.ids.join(',') === want && /s=price/.test(pg.url()) ? ok('ah', '/auction-house/?s=price', 'sorts by price, cheapest first') : fail('ah', '/auction-house/?s=price', s.ids.join(',') + ' want ' + want);
+    await pg.fill('.ah-search input', 'linen'); await pg.waitForTimeout(400); s = await st();
+    s.ids.join(',') === '2589' && /q=linen/.test(pg.url()) ? ok('ah', '/auction-house/?q=linen', 'search finds Linen Cloth') : fail('ah', '/auction-house/?q=linen', s.ids.join(','));
+    await pg.fill('.ah-search input', ''); await pg.waitForTimeout(400); await pg.click('[data-cheap]'); await pg.waitForTimeout(150); s = await st();
+    s.ids.length && s.ids.every(id => /^−\d+%$/.test(s.vs[id]) && +s.vs[id].slice(1, -1) >= 10) ? ok('ah', '/auction-house/?cheap=1', `Cheaper than usual: ${s.ids.length} items`) : fail('ah', '/auction-house/?cheap=1', JSON.stringify(s.vs));
+    await pg.click('[data-cheap]');
+    // an item: tooltip, 14 day chart with a readout, cheapest listings, item page link
+    await pg.click('.ah-t tbody tr[data-id="2447"]'); await until(pg, async () => (await st()).pan === 'Peacebloom', 5000);
+    const r = await pg.$('.ah-pan .ah-ch rect:nth-child(5)'), rb = r && await r.boundingBox();
+    if (rb) { await pg.mouse.move(rb.x + rb.width / 2, rb.y + 30); await pg.waitForTimeout(150); }
+    s = await st();
+    s.pan === 'Peacebloom' && s.chart === 10 && s.lad === 3 && /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ \w{3} typical/.test(s.ro) && s.go === '/item/2447/peacebloom' && /i=2447/.test(pg.url())
+      ? ok('ah', '/auction-house/?i=2447', 'item: tooltip, 14 day chart (' + s.ro.slice(0, 40) + '…), 3 listing prices, item page') : fail('ah', '/auction-house/?i=2447', JSON.stringify(s).slice(0, 400));
+    // another auction house: the whole site follows it
+    await pg.click('.ah-seg[data-g="f"] button[data-v="A"]'); await until(pg, async () => /Alliance/.test((await st()).lead), 5000); s = await st();
+    const hs = await pg.evaluate(() => localStorage.getItem('ws.house'));
+    hs === 'us-110' && /Alliance auction house \(PvP\)/.test(s.lead) ? ok('ah', '/auction-house/', 'Alliance picked: the site uses us-110') : fail('ah', '/auction-house/', `house ${hs}, "${s.lead}"`);
+    pg.errs.length ? fail('ah', '/auction-house/', pg.errs.join(' | ')) : ok('ah', '/auction-house/', 'no script errors');
+    // phone: fits, and an item opens as a drawer inside the screen
+    await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(250);
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(350);   // the item picked above was open as a drawer
+    await pg.click('.ah-t tbody tr[data-id="765"]'); await pg.waitForTimeout(450);
+    const ph = await pg.evaluate(() => { const b = document.querySelector('.ah-pan').getBoundingClientRect(), tw = document.querySelector('.ah-tw');
+      return { wide: document.documentElement.scrollWidth > innerWidth + 1 || tw.scrollWidth > tw.clientWidth + 1, l: b.left, r: b.right, w: document.documentElement.clientWidth }; });
+    !ph.wide && ph.l >= 0 && ph.r <= ph.w + 1 ? ok('ah', '/auction-house/ (phone)', 'fits a 390px phone, the item opens inside the screen') : fail('ah', '/auction-house/ (phone)', JSON.stringify(ph));
+    await pg.context().close();
+  }
+
   // ---- updates: the Updates list is newest first (5 Dec: two new entries were added at the bottom and never showed on Home) ----
   console.log('updates: newest first');
   {
@@ -665,7 +723,7 @@ function pages() {
       const r = await pg.evaluate(() => {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
+        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
           artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
       });
       if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));

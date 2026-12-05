@@ -169,6 +169,9 @@ def header(active_cat=None, active_tool=None, active_top=None):
     items = ['<a href="/"%s title="Home">%s<span>Home</span>%s</a>' % (cur_attr(cur == 'home'), HOME_ICON, ind(cur == 'home', 'ws-ind'))]
     for c in CATS:
         items.append('<div class="ws-glabel">%s</div>' % esc(c['label']))
+        if 'tailoring' in c['tools']:   # auction house (5 Dec): first of the gold tools
+            items.append('<a href="/auction-house/"%s title="Auction house"><img src="%s" alt="" width="20" height="20"><span>Auction house</span>%s</a>' % (
+                cur_attr(cur == 'ah'), icon_url('inv_misc_coin_02'), ind(cur == 'ah', 'ws-ind')))
         for i in c['tools']:
             on = i == active_tool
             items.append('<a href="%s"%s title="%s"><img src="%s" alt="" width="20" height="20"><span>%s</span>%s</a>' % (
@@ -480,6 +483,9 @@ def build_home(updates):
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)],
              'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Every spell, Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
+    # own pages that go before a tool: Auction house first of the gold tools
+    PRE = {'tailoring': [('/auction-house/', icon_url('inv_misc_coin_02'), 'Auction house', 'Every price, every house', 'New prices every hour',
+                          'Everything on the auction house right now: its usual price, a 14 day line, the cheapest listings.', True)]}
     NEW_UNTIL = '2026-12-19'   # the NEW tag goes away by itself two weeks after launch
     is_new = lambda f: f and datetime.date.today().isoformat() < NEW_UNTIL
     card = lambda href, ic, label, hint, fact, short, ax, lazy, new: (
@@ -492,6 +498,8 @@ def build_home(updates):
         items = []
         for i in c['tools']:
             t = TOOL[i]
+            for (href, ic, label, hint, fact, short, new) in PRE.get(i, []):
+                items.append((href, ic, label, hint, fact, short, is_new(new)))
             items.append((path_of(i), tool_icon(i), t['label'], HINT.get(i, ''), FACT.get(i, ''), t.get('short') or '', False))
             for (href, ic, label, hint, fact, short, new) in EXTRA.get(i, []):
                 items.append((href, ic, label, hint, fact, short, is_new(new)))
@@ -796,6 +804,18 @@ def build_who():
     open(os.path.join(PUB, 'census/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
 
 
+def build_ah():
+    """Auction house (5 Dec, wowf.io idea #7): everything listed on one auction house in the game's categories, with its
+    usual price, a 14 day line and the cheapest listings. Drawn by /assets/ah.js from Blizzard's hourly data (site.js
+    wsRaw / wsHist) and the item index (/item/data/index.json)."""
+    body = ('<div id="ah" class="ah"><p class="ah-lead">Loading the auction house…</p></div>\n'
+            '<link rel="stylesheet" href="/assets/ah.css">\n<script src="/assets/trend.js" defer></script>\n<script src="/assets/ah.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'auction-house'), exist_ok=True)
+    page = own_page('/auction-house/', 'Auction house prices · WoW Forever', 'Everything on the WoW Forever auction house right now, every realm type and '
+                    'faction: the cheapest price, its usual price, a 14 day line and the cheapest listings. New prices every hour.', body, active_top='ah')
+    open(os.path.join(PUB, 'auction-house/index.html'), 'w').write(add_art(page, CAT_OF.get('tailoring')))
+
+
 def build_404():
     body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
             '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
@@ -804,7 +824,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/auction-house/']
     paths += ['/item/', '/recipe/']
     for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
         try:
