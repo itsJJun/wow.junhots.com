@@ -362,6 +362,43 @@ input, select, textarea { color-scheme: inherit; }
 .steps { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); gap: 8px; align-items: start; }
 .steps > .step.train { grid-column: 1 / -1; }
 .steps > .step { align-self: start; }
+/* profession info (5 Dec): rank strip, training cost, trainer map */
+.rkbar { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+.rkbar:empty { display: none; }
+.rks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; flex: 1 1 440px; list-style: none; margin: 0; padding: 0; }
+.rks li { position: relative; padding: 5px 9px 7px; background: var(--panel2); border: 1px solid var(--line); display: grid; gap: 1px; overflow: hidden; cursor: help; }
+.rks li:first-child { border-radius: 7px 0 0 7px; } .rks li:last-child { border-radius: 0 7px 7px 0; }
+.rks b { font: 700 12.5px var(--body); color: var(--muted); white-space: nowrap; } .rks span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rks li.done b { color: var(--ink); } .rks li.done b::before { content: "\2713  "; color: var(--good); }
+.rks li.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--panel2)); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 22%, transparent); }
+.rks li.on b { color: var(--accent); } .rks li.on span { color: var(--ink); }
+.rks li i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); border-radius: 0 2px 2px 0; }
+.rkn { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.rkn b { color: var(--ink); } .rkn .pill { font-size: 11px; } .rkn .pill .coin { font-size: inherit; }
+.rkx { display: flex; gap: 6px 16px; align-items: center; flex-wrap: wrap; }
+.rkx > span { display: inline-flex; gap: 5px; align-items: center; }
+.rkx .rkl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 700; margin-right: 2px; }
+.rkx .ico, .rkx .rkc { width: 26px; height: 26px; border-radius: 50%; cursor: help; }
+.rkx .rkc { border: 1px solid #000; box-shadow: 0 0 0 1.5px var(--cc, var(--line)); }
+.rkx button.rkp { padding: 0; border: 0; background: none; cursor: pointer; display: inline-flex; border-radius: 50%; }
+.rkx button.rkp:hover .ico { box-shadow: 0 0 0 1px var(--accent); }
+.rkx .rkany { font-size: 11.5px; font-weight: 600; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 2px 9px; cursor: help; }
+.step.train.hasmap { grid-template-columns: minmax(0, 1fr) 216px; column-gap: 16px; }
+.step.train.hasmap > .tbody { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.tmap { display: grid; gap: 4px; align-self: start; }
+.tmap .ws-npc-map { border: 1px solid var(--line); border-radius: 7px; } .tmap .ws-npc-map { cursor: zoom-in; } .tmap .ws-npc-map > span { display: none; }
+.tmap .ws-npc-zb { transform: scale(.62); transform-origin: top right; opacity: 0; transition: opacity .15s; }
+.tmap .ws-npc-map:hover .ws-npc-zb, .tmap .ws-npc-map:focus-within .ws-npc-zb { opacity: 1; }
+@media (hover: none) { .tmap .ws-npc-zb { opacity: .85; } }
+.tmap .ws-npc-map > i, .tmbig .ws-npc-map > i { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #ffd34d; border: 2px solid #1a1206; box-shadow: 0 0 0 1.5px #ffe9a8, 0 0 12px 4px rgba(255, 196, 64, .75); }
+.tmap .ws-npc-map > i::after, .tmbig .ws-npc-map > i::after { border-color: #ffd34d; border-width: 2.5px; inset: -11px; }
+.tmbig .ws-npc-map > i { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+.tmbig { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(8, 7, 6, .72); }
+.tmbig > div { width: min(760px, 94vw); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 20px 60px #000c; }
+.tmbig .ws-npc-map { border-radius: 0; cursor: default; } .tmbig .tmcap { padding: 8px 12px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+.tmbig button.x { border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; line-height: 1; }
+.tmcap { font-size: 11.5px; color: var(--muted); } .tmcap span[data-npc] { color: var(--ink); font-weight: 600; }
+@media (max-width: 640px) { .step.train.hasmap { grid-template-columns: 1fr; } .tmap { max-width: 320px; } }
 .step:not(.train):not(.wf-open):not(.wf-peek) > :is(.facts, .dbar, .hint, .stepnote, .acts) { display: none; }
 .step .mats { margin-top: 2px; }
 .overbudget { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--bg) 55%, transparent) 0 6px, color-mix(in srgb, var(--bg) 75%, transparent) 6px 12px) !important; }
@@ -1096,6 +1133,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 
 <div class="profs" id="profs" role="group" aria-label="Profession"></div>
 <p class="wf-answer good" id="doneAns" hidden></p>
+<div class="rkbar" id="rkBar" aria-label="Profession ranks"></div>
 
 <section class="card wf-off" id="fishSec" aria-labelledby="fishH">
   <h2 id="fishH">Where to go, skill by skill</h2>
@@ -2513,8 +2551,103 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   function GI(k) { return '<i class="wf-i wf-i-' + k + '"></i>'; }
   function trainStep(rank, trainerAt, extra) {
     const where = rank.how || trainerAt(rank.name);
-    return '<article class="step train"><div class="shead"><div class="t"><span class="rng">At skill ' + rank.at + '</span><span class="nm">' + (rank.how ? 'Get ' : GI('trainer') + 'Train ') + rank.name + ' ' + PROFS[S.prof].label + '</span></div><div class="right"><span class="pill acc">cap ' + rank.cap + '</span></div></div>' +
-      '<p class="stepnote"><span>You can\'t go past ' + rank.prev + ' without it.' + (rank.lvl ? ' Needs character level ' + rank.lvl + '.' : '') + (where ? ' ' + npcText(where) + '.' : ' Any ' + PROFS[S.prof].label.toLowerCase() + ' trainer in a capital city.') + (rank.how ? '' : ' Learn the new recipes listed in the next steps while you are there.') + '</span></p>' + (extra || '') + '</article>';
+    const ri = rankList(S.prof).find(r => r.name === rank.name) || {}, lv = myLvl(), low = rank.lvl && lv && lv < rank.lvl;
+    const tn = rank.how ? howNpc(rank.how) : (myTrainer(S.prof, rank.name) || {}).npc;
+    const body = '<div class="shead"><div class="t"><span class="rng">At skill ' + rank.at + '</span><span class="nm">' + (rank.how ? 'Get ' : GI('trainer') + 'Train ') + rank.name + ' ' + PROFS[S.prof].label + '</span></div><div class="right">' +
+      (low ? '<span class="pill bad" title="You can\'t learn it before character level ' + rank.lvl + '">You need level ' + rank.lvl + '</span> ' : '') +
+      (ri.cost ? '<span class="pill mute" title="' + CLASSIC_T + '">Costs ' + coin(ri.cost) + '</span> ' : '') + '<span class="pill acc">cap ' + rank.cap + '</span></div></div>' +
+      '<p class="stepnote"><span>You can\'t go past ' + rank.prev + ' without it.' + (rank.lvl ? ' Needs character level ' + rank.lvl + (low ? ' (you are ' + lv + ')' : '') + '.' : '') + (where ? ' ' + npcText(where) + '.' : ' Any ' + PROFS[S.prof].label.toLowerCase() + ' trainer in a capital city.') + (rank.how ? '' : ' Learn the new recipes listed in the next steps while you are there.') + '</span></p>' + (extra || '');
+    return tn ? '<article class="step train hasmap"><div class="tbody">' + body + '</div><div class="tmap" data-tnpc="' + esc(tn) + '"></div></article>' : '<article class="step train">' + body + '</article>';
+  }
+  // ---------- profession info (5 Dec, wowf.io idea 6): ranks, training cost, your trainer on a map, level warnings, pairs with / best for
+  // Training costs: Classic 1.12 trainer data (CMaNGOS npc_trainer, rank spells). Forever may differ, so every cost says so on hover.
+  const RCOST = { alchemy: [10, 450, 5000, 45000], blacksmithing: [9, 450, 4500, 50000], enchanting: [10, 500, 5000, 50000], engineering: [10, 450, 4500, 45000],
+    leatherworking: [10, 500, 5000, 50000], tailoring: [10, 450, 4500, 50000], mining: [10, 500, 4500, 50000], herbalism: [10, 500, 5000, 50000],
+    skinning: [10, 500, 5000, 50000], firstaid: [100, 500], cooking: [100, 500], fishing: [100, 500] };
+  const CLASSIC_T = "Training cost from Classic 1.12 data. Forever may differ.";
+  const RCAP = { Apprentice: 75, Journeyman: 150, Expert: 225, Artisan: 300 };
+  const PAIRS = { tailoring: [["enchanting", "Disenchant the green cloth items you make: Enchanting gets dust and essences"]], enchanting: [["tailoring", "Tailoring makes cheap green items to disenchant"]],
+    alchemy: [["herbalism", "Herbalism picks the herbs every potion needs"]], herbalism: [["alchemy", "Alchemy turns your herbs into potions and flasks"]],
+    blacksmithing: [["mining", "Mining gives the bars and stones it uses"]], engineering: [["mining", "Mining gives the bars and stones it uses"]],
+    mining: [["blacksmithing", "Blacksmithing uses your bars"], ["engineering", "Engineering uses your bars and stones"]],
+    leatherworking: [["skinning", "Skinning gives the leather and hides it uses"]], skinning: [["leatherworking", "Leatherworking turns your leather into armor"]],
+    fishing: [["cooking", "Cook the fish you catch: it levels Cooking too"]], cooking: [["fishing", "Fishing catches much of what you cook"]] };
+  const BEST = { tailoring: [["mage", "priest", "warlock"], "It makes the cloth armor they wear, and bags for everyone."],
+    leatherworking: [["rogue", "druid", "hunter", "shaman"], "It makes the leather and mail armor they wear."],
+    blacksmithing: [["warrior", "paladin"], "It makes the plate armor and weapons they use."],
+    engineering: [["hunter"], "Guns, scopes and ammo for Hunters. Bombs and gadgets help any class."],
+    alchemy: [[], "Potions and elixirs help every class."], enchanting: [[], "Enchant your own gear, and sell enchants to others."],
+    mining: [[], "Ore sells well, and gold comes in from the start."], herbalism: [[], "Herbs sell well, and gold comes in from the start."], skinning: [[], "Leather sells well, and gold comes in from the start."],
+    firstaid: [[], "Bandages heal you between fights. Learn it on every character."], cooking: [[], "Food with stat buffs, and rested eating between fights."], fishing: [[], "Fish to cook, and some sell well."] };
+  const CLC = { mage: "#69ccf0", priest: "#ffffff", warlock: "#9482c9", rogue: "#fff569", druid: "#ff7d0a", hunter: "#abd473", shaman: "#0070de", warrior: "#c79c6e", paladin: "#f58cba" };   // the game's class colours
+  const CLN = { mage: "Mage", priest: "Priest", warlock: "Warlock", rogue: "Rogue", druid: "Druid", hunter: "Hunter", shaman: "Shaman", warrior: "Warrior", paladin: "Paladin" };
+  function rankList(p) {
+    const ext = isGuide(p) ? GUIDES[p].bands.filter(b => b.t).map(b => ({ at: b.t.at, name: b.t.nm, prev: b.t.prev, cap: RCAP[b.t.nm], lvl: b.t.lvl, how: /^(buy|quest)/.test(b.t.how || "") ? b.t.how : "" })) : ranksOf(p);
+    const c = RCOST[p] || [];
+    return [{ at: 1, name: "Apprentice", cap: 75, prev: 0 }].concat(ext).map((r, i) => Object.assign({}, r, { cost: r.how || c[i] == null ? null : c[i] }));
+  }
+  const myLvl = () => { try { return +((window.WFCHAR ? WFCHAR.get() : JSON.parse(localStorage.getItem("wf-char") || "{}")) || {}).level || 0; } catch (e) { return 0; } };
+  function rankNow(p, rl) {
+    const g = typeof KNOWN !== "undefined" ? KNOWN.prof(LABEL(p)) : null, s = +S.skill[p] || 1;
+    let i = g && +g.max ? rl.findIndex(r => r.cap === +g.max) : -1;
+    const game = i >= 0;
+    if (!game) { i = 0; rl.forEach((r, j) => { if (j && s > r.prev) i = j; }); }
+    return { i, game, s };
+  }
+  // your own faction's trainer, in your race's home city when there is one there
+  const HOME = { 1: "Stormwind City", 2: "Orgrimmar", 3: "Ironforge", 4: "Darnassus", 5: "Undercity", 6: "Thunder Bluff", 7: "Ironforge", 8: "Orgrimmar" };
+  const LRH = { Human: 1, Orc: 2, Dwarf: 3, NightElf: 4, Undead: 5, Tauren: 6, Gnome: 7, Troll: 8 };
+  function myTrainer(p, rankName) {
+    const me = myFac(); if (!me || !DATA.profs[p]) return null;
+    const sec = (DATA.profs[p].sections || []).find(x => x.rank === rankName), L = sec && sec.trainers && sec.trainers[me === "H" ? "horde" : "alliance"];
+    if (!L || !L.length) return null;
+    let race = 0; try { race = +(JSON.parse(localStorage.getItem("wf-char") || "{}") || {}).race || LRH[localStorage.getItem("lr.race")] || 0; } catch (e) {}
+    return L.find(t => t.location === HOME[race]) || L[0];
+  }
+  function howNpc(how) { const me = myFac(), t = String(how).replace(/\[\[(.*?)\|\|(.*?)\]\]/g, (m, h, a) => me === "A" ? a : me === "H" ? h : ""), m = /\{([^{}]+)\}/.exec(t); return m ? m[1] : null; }
+  function fillMaps() {
+    if (!window.WSNPC || !WSNPC.mapOf) return;
+    document.querySelectorAll(".tmap[data-tnpc]:empty").forEach(el => WSNPC.mapOf(el.dataset.tnpc).then(m => {
+      if (!el.isConnected) return;
+      if (!m) { const a = el.closest(".hasmap"); if (a) a.classList.remove("hasmap"); el.remove(); return; }
+      el.innerHTML = m.html + '<div class="tmcap"><span data-npc="' + esc(m.name) + '" tabindex="0">' + esc(m.name) + '</span> · ' + esc(m.place) + '</div>';
+    }));
+  }
+  // click a trainer map: open it bigger (Esc, the x or a click outside closes it)
+  document.addEventListener("click", e => {
+    const m = e.target.closest && e.target.closest(".tmap .ws-npc-map");
+    if (!m || e.target.closest("[data-nz]")) return;
+    const cap = m.parentNode.querySelector(".tmcap"), box = document.createElement("div");
+    box.className = "tmbig"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Trainer map");
+    box.innerHTML = '<div>' + m.outerHTML + '<div class="tmcap"><span>' + (cap ? cap.innerHTML : '') + '</span><button class="x" type="button" aria-label="Close">×</button></div></div>';
+    const close = () => { box.remove(); removeEventListener("keydown", esc1); }, esc1 = ev => { if (ev.key === "Escape") close(); };
+    box.addEventListener("click", ev => { if (ev.target === box || ev.target.closest(".x")) close(); });
+    addEventListener("keydown", esc1); document.body.appendChild(box);
+  });
+  function renderRanks() {
+    const p = S.prof, el = $("rkBar"); if (!el) return;
+    const rl = rankList(p), now = rankNow(p, rl), lv = myLvl(), nx = rl[now.i + 1];
+    const lab = LABEL(p);
+    const segs = rl.map((r, i) => {
+      const lo = i ? rl[i].prev : 1, fill = i === now.i ? Math.max(4, Math.min(100, (now.s - lo) / (r.cap - lo) * 100)) : 0;
+      const tip = r.name + ' ' + lab + ': skill up to ' + r.cap + '.' + (i ? ' Learn it at skill ' + r.at + (r.lvl ? ', character level ' + r.lvl : '') + '.' : '') +
+        (r.cost ? ' Costs ' + coinTxt(r.cost) + ' (Classic price).' : '') + (i === now.i ? (now.game ? ' Your rank, from your game file.' : ' Your rank, from your skill ' + now.s + '.') : '');
+      return '<li class="' + (i < now.i ? 'done' : i === now.i ? 'on' : '') + '" title="' + esc(tip) + '"><b>' + r.name + '</b><span>' + (i ? r.prev : 1) + '–' + r.cap + (i === now.i ? ' · you ' + now.s : '') + '</span>' + (fill ? '<i style="width:' + fill.toFixed(0) + '%"></i>' : '') + '</li>';
+    }).join('');
+    let next;
+    if (!nx) next = '<span><b>' + rl[now.i].name + '</b> is the top rank: you can go all the way to 300.</span>';
+    else {
+      const low = nx.lvl && lv && lv < nx.lvl, tr = nx.how ? null : myTrainer(p, nx.name), hn = nx.how ? howNpc(nx.how) : null;
+      next = '<span>Next: <b>' + nx.name + '</b> at skill ' + nx.at + (now.s >= nx.at ? ' <span class="pill acc" title="You can\'t go past ' + nx.prev + ' without it">train it now</span>' : '') + '</span>' +
+        (nx.cost ? '<span class="pill mute" title="' + CLASSIC_T + '">Costs ' + coin(nx.cost) + '</span>' : nx.how ? '<span>' + npcText(nx.how.replace(/^(.)/, c => c.toUpperCase())) + '</span>' : '') +
+        (nx.lvl ? (low ? '<span class="pill bad" title="You are level ' + lv + '">You need level ' + nx.lvl + '</span>' : '<span' + (lv ? ' title="You are level ' + lv + '"' : '') + '>Level ' + nx.lvl + (lv ? ' ✓' : '') + '</span>') : '') +
+        (tr ? '<span>' + GI('trainer') + npc(tr.npc) + ', ' + esc(tr.location) + '</span>' : (!nx.how && !hn && !isGuide(p) && !myFac() ? '<span>Any ' + lab.toLowerCase() + ' trainer in a capital city</span>' : isGuide(p) && !nx.how ? '<span>Any ' + lab.toLowerCase() + ' trainer in a capital city</span>' : ''));
+    }
+    const pr = PAIRS[p] || [], be = BEST[p];
+    const x = (pr.length ? '<span><span class="rkl">Pairs with</span>' + pr.map(([k, why]) => '<button class="rkp" type="button" data-p="' + k + '" title="' + esc(LABEL(k) + ': ' + why + '. Click to open it.') + '" aria-label="' + esc(LABEL(k)) + '">' + icon(PICON(k)) + '</button>').join('') + '</span>' : '') +
+      (be ? '<span><span class="rkl">Best for</span>' + (be[0].length ? be[0].map(c => '<img class="rkc" style="--cc:' + CLC[c] + '" src="https://wow.zamimg.com/images/wow/icons/medium/classicon_' + c + '.jpg" alt="' + CLN[c] + '" title="' + CLN[c] + ': ' + esc(be[1]) + '" loading="lazy">').join('') : '<span class="rkany" title="' + esc(be[1]) + '">Any class</span>') + '</span>' : '');
+    el.innerHTML = '<ol class="rks">' + segs + '</ol>' + (x ? '<div class="rkx">' + x + '</div>' : '') + '<div class="rkn">' + next + '</div>';
+    el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { S.prof = b.dataset.p; save(); render(); });
   }
 
   function renderShop(pl) {
@@ -2702,6 +2835,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       off($("doneAns"), !done);
       if (fish) $("sellLink").hidden = true;
       setTimeout(() => dispatchEvent(new Event("scroll")), 50);
+      renderRanks();
       if (fish) { renderProfs(); renderGuide(S.prof); document.querySelector("main").classList.remove("busy"); return; }
       if (done) {
         $("doneAns").innerHTML = '<span><b>' + PROFS[S.prof].label + ' is done.</b> 300 is the max.</span>' + (showSet ? '' : '<button class="btn tiny" type="button" id="notMax">Not 300?</button>');
@@ -2711,7 +2845,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       const alloc = budgetAlloc();
       const pl = viewFor(S.prof, alloc);
       cashView(pl);
-      renderSource(); renderProfs(); renderSettings(); renderBudget(pl, alloc); renderTiles(pl); renderRibbon(pl); renderSteps(pl); renderShop(pl); renderSell();
+      renderSource(); renderProfs(); renderSettings(); renderBudget(pl, alloc); renderTiles(pl); renderRibbon(pl); renderSteps(pl); fillMaps(); renderShop(pl); renderSell();
       $("csk").value = Math.max(1, Math.min(300, +($("csk").dataset.touched ? $("csk").value : S.skill[S.prof])));
       renderCalcList(); renderCalc(); renderSyn();
       document.querySelector("main").classList.remove("busy");
