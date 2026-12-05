@@ -12,6 +12,22 @@ PHYS = {'hitP': 'mhitP', 'critP': 'mcritP'}
 SPEED_STEPS = (-0.6, -0.3, 0.0, 0.3, 0.6)   # seconds off the weapon's own speed, for the weapon speed weight
 SPEED_DUR_VAR = 0.5   # fight length spread while measuring it
 
+def _energizers():
+    """Weapons whose equip effect gives mana (or other power) back: engine items whose effect spell energizes (client data,
+    effect type 30), e.g. Energetic Rod (48 mana on every damaging spell that lands, under Forever's rules) and Blade of
+    Eternal Darkness. Left out of the weight kit of a class with mana: holding one makes every other mana stat look
+    worthless, a weight that would be wrong for anyone holding something else. The items themselves still score their stats."""
+    sp = {}
+    for l in open(lvl.ENG + '/data/spells.jsonl'):
+        x = json.loads(l); sp[x['ID']] = x
+    out = set()
+    for l in open(lvl.ENG + '/data/items.jsonl'):
+        x = json.loads(l)
+        if any(any(f.get('Type') == 30 for f in sp.get(e.get('buff_id'), {}).get('Effects', [])) for e in x.get('item_effects') or []):
+            out.add(x['id'])
+    return out
+ENERGIZERS = _energizers()
+
 def wscore(x, W, oh=False):
     s = _score(x, W)
     if x.get('w'): s += W.get('ohDps' if oh else 'dps', W.get('dps', 0)) * x['w'][0]
@@ -23,8 +39,13 @@ def weapons(C, L, rank=3):
     wp = set(DB['wprof'].get(str(cid)) or [])
     pool = [x for x in DB['items'] if L - 10 <= eff(x) <= L and any(s['t'] in ('q', 'd') for s in x['src'])
             and not (x.get('cm') and not (x['cm'] >> (cid - 1)) & 1)]
-    def pick(f, oh=False):
-        c = sorted([x for x in pool if f(x)], key=lambda x: -wscore(x, W, oh)); return c[min(rank, len(c)) - 1] if c else None
+    skip = ENERGIZERS if C['cls'] not in ('WARRIOR', 'ROGUE') else set()   # no mana bar: the mana part means nothing
+    def pick(f, oh=False):   # the rank-th best; an energizer there gives way to the next one down (or up, at the end)
+        c = sorted([x for x in pool if f(x)], key=lambda x: -wscore(x, W, oh))
+        if not c: return None
+        i = min(rank, len(c)) - 1
+        ok = [x for x in c[i:] if x['i'] not in skip] or [x for x in reversed(c[:i]) if x['i'] not in skip]
+        return ok[0] if ok else None
     melee = lambda x: x['c'] == 2 and x['s'] in wp and x.get('w')
     two = pick(lambda x: melee(x) and x['v'] == 17)
     mh = pick(lambda x: melee(x) and x['v'] in (13, 21))

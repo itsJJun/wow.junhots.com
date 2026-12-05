@@ -19,5 +19,6 @@ python3 tank_heal.py WARRIOR:protection PALADIN:protection DRUID:bear > "$OW_OUT
 ITERS=8000 python3 tank_heal.py PRIEST:holy PRIEST:discipline PALADIN:holy > "$OW_OUT/log6.txt" 2>&1 & pids+=($!)
 ITERS=8000 python3 tank_heal.py SHAMAN:restoration DRUID:restoration > "$OW_OUT/log7.txt" 2>&1 & pids+=($!)
 for p in "${pids[@]}"; do wait "$p" || { tail -n 30 "$OW_OUT"/log*.txt; exit 1; }; done
+python3 check_caps.py
 python3 own_weights.py --out own_weights.json
 python3 apply.py
