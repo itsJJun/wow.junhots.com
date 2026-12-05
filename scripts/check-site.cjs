@@ -714,6 +714,44 @@ function pages() {
     await pg.context().close();
   }
 
+  // the loot filter (board 5 Dec, the Dungeon Journal addon's filter inventoried from its code): armour and weapon type, stats
+  // (any or all), resistances, level, what your class can use, upgrades for you; quest rewards it leaves out fade; the address keeps it
+  {
+    const pg = await newPage(), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons', 'data', 'dungeons.json'), 'utf8'));
+    const cuffs = D.f && D.f['14148'];   // Crystalline Cuffs: cloth wrist, Stamina + Spirit
+    const nf = D.f ? Object.keys(D.f).length : 0;
+    nf >= 1800 && cuffs && cuffs.join() === '4,1,9,' + ((1 << 2) | (1 << 4)) ? ok('dungeon', '/dungeons/data/dungeons.json', `loot filter data for ${nf} items (Crystalline Cuffs: cloth, wrist, Stamina + Spirit)`) : fail('dungeon', '/dungeons/data/dungeons.json', `filter data: ${nf} items, cuffs ${cuffs}`);
+    const lib = D.d.find(d => d.s === 'scarlet-monastery-library'), INT = 1 << 3;
+    const want = id => { const f = D.f[id]; return !!f && f[0] === 4 && f[1] === 1 && f[2] !== 16 && ![2, 11, 12, 23].includes(f[2]) && !!(f[3] & INT); };
+    const nWant = lib.b.reduce((n, b) => n + b.l.filter(x => want(x[0])).length, 0), nAll = lib.b.reduce((n, b) => n + b.l.length, 0);
+    await pg.goto(BASE + 'dungeons/#scarlet-monastery-library', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
+    await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lft="cloth"]'); await pg.click('#lf [data-lfs="3"]');
+    const seen = () => pg.evaluate(() => { const out = []; document.querySelectorAll('.boss').forEach(b => { const o = b.classList.contains('open'); if (!o) b.querySelector('.bh').click(); b.querySelectorAll('.loot li:not(.lh) .nm').forEach(n => out.push(+n.dataset.item)); if (!o) b.querySelector('.bh').click(); }); return out; });
+    let ids = await seen(), sum = await pg.evaluate(() => (document.querySelector('#lf .lf-bar') || {}).textContent || '');
+    const rw = await pg.evaluate(() => [...document.querySelectorAll('#quests .qrw [data-item], #quests .rwi[data-item]')].map(e => [+e.dataset.item, e.classList.contains('lf-out')]));
+    const rwOk = rw.every(([id, out]) => out === !want(id));
+    ids.length === nWant && ids.every(want) && new RegExp('Cloth · Intellect: ' + nWant + ' of ' + nAll + ' items').test(sum) && /[?&]lf=-cloth-8\b/.test(pg.url()) && rwOk
+      ? ok('dungeon', '/dungeons/?lf=-cloth-8', `Library, Cloth + Intellect: ${nWant} of ${nAll} drops, the address keeps it, ${rw.filter(r => r[1]).length} of ${rw.length} quest rewards fade`) : fail('dungeon', '/dungeons/', JSON.stringify({ ids, nWant, sum, url: pg.url(), rw }));
+    // kept after a reload; another dungeon uses the same filter; "Must have every stat picked" narrows; Clear empties it
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => /Cloth · Intellect/.test(await pg.evaluate(() => (document.querySelector('#lf .lf-bar') || {}).textContent || '')), 8000);
+    const kept = (await seen()).length;
+    if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfs="4"]'); const any2 = (await seen()).length;
+    await pg.check('#lf [data-lfa]'); const all2 = (await seen()).length;
+    const both = lib.b.reduce((n, b) => n + b.l.filter(x => want(x[0]) || (D.f[x[0]] && D.f[x[0]][0] === 4 && D.f[x[0]][1] === 1 && (D.f[x[0]][3] & 16) && ![2, 11, 12, 16, 23].includes(D.f[x[0]][2]))).length, 0);
+    await pg.click('#lf .lf-end [data-lfx]'); const cleared = (await seen()).length;
+    kept === nWant && any2 === both && all2 <= nWant && cleared === nAll && !/[?&]lf=/.test(pg.url())
+      ? ok('dungeon', '/dungeons/', `filter kept after a reload (${kept}); Intellect or Spirit ${any2}, both ${all2}; Clear shows all ${cleared}`) : fail('dungeon', '/dungeons/', JSON.stringify({ kept, nWant, any2, both, all2, cleared, url: pg.url() }));
+    // what your class can use: a Warlock sees no leather, mail, shields, axes or maces in Ragefire Chasm
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(200); await pg.selectOption('#cls', 'Warlock').catch(() => {}); await pg.waitForTimeout(300);
+    if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfw="use"]');
+    const wl = await seen(), bad = wl.filter(id => { const f = D.f[id]; return !f || (f[0] === 4 && f[1] >= 2 && f[1] <= 6 && f[2] !== 16) || (f[0] === 2 && ![7, 10, 15, 19].includes(f[1])); });
+    const lab = await pg.evaluate(() => (document.querySelector('#lf [data-lfw="use"]') || {}).textContent);
+    wl.length > 0 && !bad.length && lab === 'Warlock can use' ? ok('dungeon', '/dungeons/#ragefire-chasm', `"Warlock can use": ${wl.length} drops, no leather, mail, shields, axes or maces`) : fail('dungeon', '/dungeons/#ragefire-chasm', JSON.stringify({ lab, wl, bad }));
+    await pg.click('#lf .lf-end [data-lfx]').catch(() => {});
+    pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
   // ---- spells: Class spells (5 Dec, wowf.io idea #13): every class, Forever vs Classic, your class and level from your file ----
   console.log('spells: Class spells');
   {
