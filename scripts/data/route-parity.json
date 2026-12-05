@@ -227,7 +227,9 @@
    "why": "going back"
   },
   "page:catchUp0": {
-   "status": "paste",
+   "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, each part in its order, a stop once what it needs is done, a dungeon after its pick-ups outside, 40-quest log), then the page's dunFix, never with more breaks than the page's order by its trip check; only when less travel (orderSecs). The step box shows the GPS mark when the order differs from the page. Tests: gps_test.py, dun_gps_test.py",
+   "fp": "3564aad3973d",
+   "status": "live",
    "why": "going back"
   },
   "page:catchUpDone": {
