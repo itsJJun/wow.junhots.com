@@ -1209,9 +1209,9 @@ function pages() {
   console.log('spirit: Spirit note on Gear upgrades');
   for (const [cls, want] of [['WARRIOR', true], ['MAGE', false]]) {
     const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
-    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
-    await pg.evaluate(c => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: c, race: 2, spec: c === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } })), cls);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    // the saved setup goes in before the page's own scripts run: set after load, the page's first save could still overwrite it (flaky Mage run, 5 Dec)
+    await pg.addInitScript(c => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: c, race: 2, spec: c === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } })), cls);
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
     const r = await pg.evaluate(() => { const t = document.querySelector('#toplist .trow .tg.spi'); if (!t) return { n: 0 };
       const row = t.closest('.trow'), sub = row.querySelector('.sub'), tb = t.getBoundingClientRect(), sb = sub.getBoundingClientRect();
       return { n: document.querySelectorAll('#toplist .trow .tg.spi').length, name: row.querySelector('.nm').textContent, title: t.title, mark: getComputedStyle(t, '::before').content,
@@ -1226,9 +1226,8 @@ function pages() {
   // ---- level 60: boss-fight scoring (5 Dec): the notes say so, Stamina is marked an estimate, warriors get no Spirit there ----
   for (const L of [60, 36]) {
     const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
-    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
-    await pg.evaluate(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
+    await pg.addInitScript(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
     const r = await pg.evaluate(() => { const t = document.getElementById('notes').textContent, v = document.getElementById('lv60');
       return { boss: t.includes('At level 60 there is no XP') && !!v && v.getBoundingClientRect().height > 0, sta: /Stamina [0-9.]+ \(estimate\)/.test(t), staAny: /Stamina [0-9.]+/.test(t), spi: document.querySelectorAll('#toplist .tg.spi').length }; });
     if (L === 60) r.boss && (r.sta || !r.staAny) && r.spi === 0
