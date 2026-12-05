@@ -337,7 +337,10 @@ def main():
     for sp in ADDED:
         if RECIPES[sp]['l'] <= 1:
             rk = [int((raw(pid) or {}).get('RequiredSkillRank') or 0) for pid in TAUGHT_BY.get(sp, [])]
-            if rk and max(rk) > 1: RECIPES[sp]['l'] = max(rk)
+            if rk and max(rk) > 1:
+                RECIPES[sp]['l'] = max(rk)   # Forever's own files win; Classic's number goes in the hover when it differs
+                crk = [int(CD['IRS'].get(str(pid)) or 0) for pid in TAUGHT_BY.get(sp, [])]
+                if crk and max(crk) and max(crk) != max(rk): RECIPES[sp]['lc'] = max(crk)
     # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
     TRAIN = collections.defaultdict(list)
     for t, l in CD['T'].items():
@@ -546,6 +549,7 @@ def main():
             if items.get(r['it'], {}).get('sell'): x['isell'] = items[r['it']]['sell']
             if items.get(r['it'], {}).get('bd') in (1, 4): x['ibop'] = 1
         if r.get('txt'): x['txt'] = r['txt']
+        if r.get('lc'): x['lc'] = r['lc']
         # cooldown: the game's own text first ("only once every 4 days" = Forever), else Classic's spell data
         m = re.search(r'once every (\d+) (day|hour)', ST.text(sp) or '')
         if m: x['cd'] = [int(m.group(1)) * (86400 if m.group(2) == 'day' else 3600), 'g']

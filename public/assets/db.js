@@ -546,7 +546,7 @@
     return out;
   }
   function recipePage(r) {
-    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
+    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
     var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var h = '<div class="hq hd hd-rec">' +

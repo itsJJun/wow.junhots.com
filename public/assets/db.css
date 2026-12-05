@@ -62,6 +62,7 @@
 .hd-fact { display: flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--hbody); }
 .hd-fact img { width: 20px; height: 20px; flex: none; }
 .hd-fact a { color: var(--hink); }
+.hd-lc { font-style: normal; color: var(--hquiet); font-size: .92em; }
 .hd-fact b { color: var(--hink); font-weight: 600; } .hd-fact i { font-style: normal; color: var(--hquiet); }
 .hd-have { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--hink); }
 .hd-have .hq-tick { color: #7fd36a; } .hd-have i { font-style: normal; color: var(--hquiet); }

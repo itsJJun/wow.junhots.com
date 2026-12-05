@@ -901,7 +901,7 @@ function pages() {
       // and no vendor price from a seller who only stocks a few (Vi'el sells 2 Felcloth at a time)
       const moon = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'r60.json'), 'utf8'))['18560'] || { r: [] };
       const felV = (moon.r.find(a => a[0] === 14256) || [])[5];
-      !cdMiss.length && felV === 0 && moon.l > 1 && /You can make it once every 4 days/.test(cdt) ? ok('items', '/recipe/18560', 'cooldown crafts in the data; Mooncloth: skill ' + moon.l + ', Felcloth not a vendor price, "' + cdt + '"') : fail('items', '/recipe/18560', 'missing or wrong: ' + JSON.stringify(cdMiss) + ' Felcloth vendor ' + felV + ' skill ' + moon.l + ' page: ' + cdt);
+      !cdMiss.length && felV === 0 && moon.l === 230 && moon.lc === 250 && /You can make it once every 4 days/.test(cdt) ? ok('items', '/recipe/18560', 'cooldown crafts in the data; Mooncloth: skill ' + moon.l + ', Felcloth not a vendor price, "' + cdt + '"') : fail('items', '/recipe/18560', 'missing or wrong: ' + JSON.stringify(cdMiss) + ' Felcloth vendor ' + felV + ' skill ' + moon.l + ' page: ' + cdt);
       await p2.context().close();
     }
     // the Recipes list: one profession, known recipes ticked

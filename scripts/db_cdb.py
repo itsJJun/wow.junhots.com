@@ -61,7 +61,7 @@ def _group_chances(rows):
 def load():
     src = os.path.join(SRC, 'farm-finder/src/cdb.sql.gz')
     st = os.stat(src)
-    key = 'db3-%d-%d' % (st.st_size, int(st.st_mtime))
+    key = 'db4-%d-%d' % (st.st_size, int(st.st_mtime))
     if os.path.exists(CACHE):
         try:
             c = json.load(open(CACHE))
@@ -116,7 +116,9 @@ def load():
     for e, mp in _tables(sql, 'creature', ['id', 'map']): M.setdefault(e, mp)
     # spell cooldowns (ms): crafts you can only make once a day or so (transmutes); Classic data
     SCD = {sp: max(rt, crt) for sp, rt, crt in _tables(sql, 'spell_template', ['Id', 'RecoveryTime', 'CategoryRecoveryTime']) if rt or crt}
-    c = {'key': key, 'C': C, 'G': G, 'L': L, 'V': V, 'T': T, 'M': M, 'SCD': SCD}
+    # the skill a recipe item asks for in Classic (to show when Forever's files say another number)
+    IRS = {e: rk for e, cl, rk in _tables(sql, 'item_template', ['entry', 'class', 'RequiredSkillRank']) if cl == 9 and rk}
+    c = {'key': key, 'C': C, 'G': G, 'L': L, 'V': V, 'T': T, 'M': M, 'SCD': SCD, 'IRS': IRS}
     try: json.dump(c, open(CACHE, 'w'))
     except Exception: pass
     return json.loads(json.dumps(c))
