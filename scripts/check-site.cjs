@@ -439,7 +439,8 @@ function pages() {
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ rows: document.querySelectorAll('.gm-row').length, on: [...document.querySelectorAll('.gm-row.on .gm-nm')].map(x => x.textContent),
       dots: document.querySelectorAll('.gm-d').length, pies: document.querySelectorAll('.gm-pie').length, ter: document.querySelectorAll('.gm-ter image').length,
-      zone: (document.querySelector('.gm-zl b') || {}).textContent, zlOff: !!document.querySelector('.gm-zl') && !document.querySelector('.gm-map .gm-zl'), key: !!document.querySelector('.gm-key'), heads: document.querySelectorAll('.gm-lh span').length, fills: [...new Set([...document.querySelectorAll('.gm-d:not(.gm-pie)')].map(c => c.getAttribute('fill')))], best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'), you: (document.querySelector('.gm-you') || {}).textContent,
+      zone: (document.querySelector('.gm-zl b') || {}).textContent, zlOff: !!document.querySelector('.gm-zl') && !document.querySelector('.gm-map .gm-zl'), key: !!document.querySelector('.gm-key'), heads: document.querySelectorAll('.gm-lh span').length, fills: [...new Set([...document.querySelectorAll('.gm-d:not(.gm-pie)')].map(c => c.getAttribute('fill')))], best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'),
+      world: new Set([...document.querySelectorAll('.gm-world .gm-wg')].map(g => g.dataset.n)).size, zo: document.querySelectorAll('.gm-world .gm-zo').length, wfills: [...new Set([...document.querySelectorAll('.gm-world .gm-wd')].map(c => c.getAttribute('stroke')))], you: (document.querySelector('.gm-you') || {}).textContent,
       sk: Object.fromEntries([...document.querySelectorAll('.gm-row')].map(r => [r.querySelector('.gm-nm').textContent, r.querySelector('.gm-sk').className.replace('gm-sk', '').trim()])) }));
     await pg.goto(BASE + 'gathering-map/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
     let s = await st();
@@ -466,8 +467,37 @@ function pages() {
     await pg.keyboard.press('Escape');
     await until(pg, async () => /150/.test((await st()).you), 6000); s = await st();
     const good = s.on.every(n => ['or', 'ye', 'gr'].includes(s.sk[n]));
-    /Herbalism 150/.test(s.you) && /next: Fadeleaf at 160/.test(s.you) && s.key && s.zlOff && s.fills.every(f => ['#ff9a3d', '#ffd23f', '#5fd16a', '#a39d92'].includes(f)) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
+    /Herbalism 150/.test(s.you) && /next: Fadeleaf at 160/.test(s.you) && s.key && s.zlOff && s.wfills.length && s.wfills.every(f => ['#ff9a3d', '#ffd23f', '#5fd16a', '#a39d92'].includes(f)) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.world && /Kalimdor/.test(s.zone)
       ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone} (first best zone ${s.firstCur ? '' : 'NOT '}current), on ${s.on}, Liferoot ${s.sk['Liferoot']}, Kingsblood ${s.sk['Kingsblood']}, Bruiseweed ${s.sk['Bruiseweed']}, Peacebloom ${s.sk['Peacebloom']}, Fadeleaf ${s.sk['Fadeleaf']}`);
+    // both continents (Jun, 5 Dec: "should it not show both continents"): no zone in the address opens Kalimdor and the Eastern Kingdoms with
+    // every spot; each dot lands inside its own zone's shape; a zone shows its count on hover and opens on a click; Both continents goes back
+    await pg.goto(BASE + 'gathering-map/?n=peacebloom,silverleaf,earthroot', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); s = await st();
+    const dotsIn = await pg.evaluate(async () => {
+      const [d, mini] = await Promise.all([fetch('/gathering-map/data/nodes.json').then(r => r.json()), fetch('/level-route/data/maps/mini.json').then(r => r.json())]);
+      const C = { 1: [36799.81, 24533.2, 17066.6, 12799.9], 0: [35199.9, 23466.6, 16000, 7466.6] }, res = {};
+      for (const um of ['1413', '1429', '1426', '1412']) {
+        const zo = document.querySelector('.gm-zo[data-z="' + um + '"]'), b = mini.um[um], c = C[d.z[um][1]], pts = d.d[um]['0'] || d.d[um]['1'] || [];
+        let n = 0, inn = 0; const pt = zo.ownerSVGElement.createSVGPoint();
+        for (let j = 0; j + 1 < pts.length; j += 6) { const Y = b[4] - pts[j] / 100 * (b[4] - b[2]), X = b[3] - pts[j + 1] / 100 * (b[3] - b[1]); pt.x = (c[2] - Y) / c[0] * 1002; pt.y = (c[3] - X) / c[1] * 668; n++; if (zo.isPointInFill(pt)) inn++; }
+        res[d.z[um][0]] = n ? Math.round(inn / n * 100) : -1;
+      } return res; });
+    const allIn = Object.values(dotsIn).every(v => v >= 80);   // the outlines are drawn a little inside the zone edge
+    s.world === 3 && s.zo >= 38 && /^Kalimdor & Eastern Kingdoms/.test(s.zone) && !/[?&]z=/.test(pg.url()) && allIn
+      ? ok('gather', '/gathering-map/', `opens on both continents: ${s.zo} zones, dots inside their own zone (${Object.entries(dotsIn).map(([k, v]) => k + ' ' + v + '%').join(', ')})`)
+      : fail('gather', '/gathering-map/', 'both continents: ' + JSON.stringify({ world: s.world, zo: s.zo, zone: s.zone, url: pg.url(), dotsIn }));
+    const bar = pg.locator('.gm-zo[data-z="1413"]'), bb = await bar.boundingBox();
+    await pg.mouse.move(bb.x + bb.width * .55, bb.y + bb.height * .45); await until(pg, () => pg.evaluate(() => !document.querySelector('.gm-tip').hidden), 2000);
+    const tipTx = await pg.evaluate(() => document.querySelector('.gm-tip').textContent);
+    // a drag that ends on a zone does not open it; a click does
+    await pg.mouse.down(); await pg.mouse.move(bb.x + bb.width * .55 + 40, bb.y + bb.height * .45 + 10, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(250);
+    const afterDrag = await st();
+    await pg.mouse.move(1, 1); await pg.waitForTimeout(100);
+    const bb2 = await bar.boundingBox(); await pg.mouse.click(bb2.x + bb2.width * .55, bb2.y + bb2.height * .45);
+    await until(pg, async () => (await st()).zone === 'The Barrens', 3000); s = await st();
+    /^The Barrens/.test(tipTx) && /Click to open the zone/.test(tipTx) && afterDrag.world && s.zone === 'The Barrens' && s.dots > 50 && /[?&]z=1413/.test(pg.url())
+      ? ok('gather', '/gathering-map/', `a zone says "${tipTx.slice(0, 40)}…" on hover, a drag doesn't open it, a click opens The Barrens`) : fail('gather', '/gathering-map/', JSON.stringify({ tipTx, afterDrag: afterDrag.world, zone: s.zone, url: pg.url() }));
+    await pg.click('.gm-back'); await until(pg, async () => (await st()).world > 0, 3000); s = await st();
+    s.world === 3 && !/[?&]z=/.test(pg.url()) ? ok('gather', '/gathering-map/', '"Both continents" goes back, same herbs on') : fail('gather', '/gathering-map/', 'back: ' + JSON.stringify({ world: s.world, url: pg.url() }));
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();
   }
