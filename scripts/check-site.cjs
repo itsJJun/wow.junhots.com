@@ -696,6 +696,25 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- spirit: a warrior's Spirit-led upgrade says why (board review 5 Dec); casters never get the note ----
+  console.log('spirit: Spirit note on Gear upgrades');
+  for (const [cls, want] of [['WARRIOR', true], ['MAGE', false]]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
+    await pg.evaluate(c => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: c, race: 2, spec: c === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } })), cls);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    const r = await pg.evaluate(() => { const t = document.querySelector('#toplist .trow .tg.spi'); if (!t) return { n: 0 };
+      const row = t.closest('.trow'), sub = row.querySelector('.sub'), tb = t.getBoundingClientRect(), sb = sub.getBoundingClientRect();
+      return { n: document.querySelectorAll('#toplist .trow .tg.spi').length, name: row.querySelector('.nm').textContent, title: t.title, mark: getComputedStyle(t, '::before').content,
+        seen: tb.width > 0 && tb.right <= sb.right + 1, line: (row.querySelector('.more .spn') || {}).textContent || '', legend: !!document.querySelector('#topSub .tg.spi') }; });
+    const NOTE = "Spirit: health back between fights (Forever's regen is 1.5x)";
+    if (want) r.n >= 1 && r.title === NOTE && r.line === NOTE && r.seen && /\u2665|♥/.test(r.mark) && r.legend
+      ? ok('spirit', '/gear-upgrades/', `Fury L36: ${r.n} Spirit-led pick (${r.name}) shows the heart mark, the hover line and the legend`)
+      : fail('spirit', '/gear-upgrades/', 'Fury L36 Spirit note: ' + JSON.stringify(r));
+    else r.n === 0 ? ok('spirit', '/gear-upgrades/', 'Frost Mage L36: no Spirit note (mana users get Spirit from the weights alone)') : fail('spirit', '/gear-upgrades/', 'Spirit note shown for a Mage: ' + JSON.stringify(r));
+    await pg.context().close();
+  }
+
   // ---- chain: a quest page lists its whole chain as numbered steps (4 Dec, the doubled name Jun saw) ----
   console.log('chain: quest pages list the chain in order');
   {

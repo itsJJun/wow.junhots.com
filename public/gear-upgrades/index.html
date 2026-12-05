@@ -545,6 +545,8 @@ input, select, textarea { color-scheme: inherit; }
 .trow.k-quest .dot { background: var(--yellow); } .trow.k-drop .dot { background: var(--q4); } .trow.k-buy .dot { background: var(--q3); }
 .trow.k-craft .dot { background: var(--good); } .trow.k-have .dot { background: var(--silver); }
 .trow .tg, #topSub .tg { font-size: 10.5px; font-weight: 600; line-height: 15px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--line2); color: var(--muted); }
+.trow .tg.spi, #topSub .tg.spi { color: #7fd8c0; border-color: color-mix(in srgb, #7fd8c0 45%, var(--line)); }
+.trow .more .spn { font-size: 12px; color: var(--muted); } .trow .more .spn::before { content: "\2665"; color: #7fd8c0; margin-right: 6px; }
 .trow .tg.plan, #topSub .tg.plan { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 .trow .rt { display: grid; justify-items: end; gap: 0; text-align: right; }
 .trow .gain { font: 600 14px var(--mono); color: var(--good); }
@@ -1921,6 +1923,16 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const w = wornFor(c.slot);
     return score(c, le) - score(w, le);
   }
+  // Spirit wins it (5 Dec): for a class without mana, Spirit is health back between fights, which players may not expect to
+  // count. Same rule as Junhots Gear's tooltip line: the item's Spirit gives at least half of what it gains over yours.
+  const NO_MANA = { WARRIOR: 1, ROGUE: 1 };
+  const SPIRIT_NOTE = "Spirit: health back between fights (Forever's regen is 1.5x)";
+  const spiScore = (it, L) => it && it.st && it.st.spi ? it.st.spi * (wAt(L).spi || 0) * ((RACIAL[P.race] || {}).spi || 1) : 0;
+  function spiritLed(c) {
+    if (!NO_MANA[P.cls] || !c || c.pair) return false;
+    const le = Math.max(+S.level, obtainLv(c)), g = gainOf(c), sp = spiScore(c, le) - spiScore(wornFor(c.slot), le);
+    return g > 0 && sp > 0 && sp >= 0.5 * g;
+  }
   function avail(c) { return obtainLv(c) <= +S.level + +S.ahead; }
   // one card per item: the same name and gain is the same item (Precision Bow is both a quest reward and an AH item)
   const cardKey = (c, g) => c.n + "|" + g.toFixed(2);
@@ -2391,18 +2403,19 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const nowList = pickTop(list.filter(r => obtainLv(r.o.c) <= L), 8);
     const laterList = pickTop(list.filter(r => obtainLv(r.o.c) > L), 6);
     const best = {}; rows.forEach(r => { if (!best[r.slot] || r.g > best[r.slot]) best[r.slot] = r.g; });
-    $("topSub").innerHTML = 'Biggest first · green = score gain · <span class="tg plan" title="In your plan below">plan</span> <span class="tg" title="Biggest upgrade for that slot">best</span>';
+    const anySpi = nowList.concat(+S.ahead ? laterList : []).some(r => spiritLed(r.o.c));
+    $("topSub").innerHTML = 'Biggest first · green = score gain · <span class="tg plan" title="In your plan below">plan</span> <span class="tg" title="Biggest upgrade for that slot">best</span>' + (anySpi ? ' <span class="tg spi" title="' + esc(SPIRIT_NOTE) + '">Spirit</span>' : '');
     const SRC = { quest: "Quest", drop: "Dungeon", buy: "Auction house", craft: "Craft", have: "In your bags" };
     const rowHtml = r => {
       const o = r.o, c = o.c, pick = P2.best.picks[r.slot];
       const isPick = pick && pick.o.c.id === c.id && pick.o.kind === o.kind;
       const total = o.kind === "craft" ? (o.unpriced ? null : o.pat + o.mat + (o.lev || 0)) : o.cost;
       const cost = isFree(o) ? '<span class="cost free">free</span>' : '<span class="cost">' + (total === null ? '<span class="muted">' + (o.kind === "craft" ? "you craft" : "price ?") + '</span>' : coin(total)) + (o.fav ? ' <span class="muted">+' + GI('favor') + o.fav + ' favor</span>' : '') + '</span>';
-      const tags = (isPick ? '<span class="tg plan" title="Part of your plan below">plan</span>' : '') + (r.g >= best[r.slot] - 0.05 ? '<span class="tg" title="Biggest upgrade for this slot">best</span>' : '');
+      const tags = (isPick ? '<span class="tg plan" title="Part of your plan below">plan</span>' : '') + (r.g >= best[r.slot] - 0.05 ? '<span class="tg" title="Biggest upgrade for this slot">best</span>' : '') + (spiritLed(c) ? '<span class="tg spi" title="' + esc(SPIRIT_NOTE) + '">Spirit</span>' : '');
       return '<div class="trow k-' + r.cat + '" data-more tabindex="0" aria-expanded="false">' + iconC(c, "") +
         '<div class="tm"><span class="nm q' + c.q + '"' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span><span class="sub">' + (r.cat === "craft" && c.prof ? PI(c.prof) : CAT_ICON[r.cat] ? GI(CAT_ICON[r.cat]) : '<i class="dot"></i>') + SLOTNAME[r.slot] + ' · ' + (SRC[r.cat] || r.cat) + whenTag(c, o) + tags + '</span></div>' +
         '<div class="rt"><span class="gain">' + fmt1(r.g) + '</span>' + cost + '</div>' +
-        '<div class="more">' + vsHtml(c) + '<div class="how">' + optHow(o) + (o.kind === "craft" && !o.unpriced ? '<span>Pattern + materials <b>' + coin(o.pat + o.mat) + '</b></span>' + (o.lev ? '<span>Leveling to ' + c.sk + ': <b>' + coin(o.lev) + '</b></span>' : '') : '') + '</div>' +
+        '<div class="more">' + (spiritLed(c) ? '<div class="spn">' + esc(SPIRIT_NOTE) + '</div>' : '') + vsHtml(c) + '<div class="how">' + optHow(o) + (o.kind === "craft" && !o.unpriced ? '<span>Pattern + materials <b>' + coin(o.pat + o.mat) + '</b></span>' + (o.lev ? '<span>Leveling to ' + c.sk + ': <b>' + coin(o.lev) + '</b></span>' : '') : '') + '</div>' +
         '<div class="acts"><button class="btn tiny" type="button" data-got="' + c.id + '">I got this</button><span class="small muted">replaces ' + esc(wornFor(r.slot).n) + '</span></div></div></div>';
     };
     const sub = t => '<h3 style="font-size:14px;color:var(--muted);margin-top:4px">' + t + '</h3>';
