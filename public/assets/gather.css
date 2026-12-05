@@ -24,6 +24,7 @@
 .gm-side { display: grid; gap: 8px; position: sticky; top: 12px; }
 .gm-you { font-size: 13px; color: var(--gquiet); padding: 2px 2px 4px; }
 .gm-you b { color: #ffe3a8; }
+.gm-next { color: var(--gquiet); } .gm-next b { color: var(--gink) !important; font-weight: 600; }
 .gm-load { all: unset; cursor: pointer; color: #e8c170; font-weight: 600; border-bottom: 1px dashed #e8c17088; transition: color .12s var(--ease); }
 .gm-load:hover { color: #f4dc9a; }
 .gm-list { list-style: none; margin: 0; padding: 4px; display: grid; gap: 1px; border-radius: 6px; background: var(--gfield); box-shadow: inset 0 0 0 1px var(--grule);

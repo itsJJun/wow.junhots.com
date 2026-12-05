@@ -81,6 +81,10 @@
         '<span class="gm-pr" title="Cheapest on your auction house now">' + (pr ? coin(pr) : '') + '</span></li>';
     }).join('');
     var sk = SKILL[S.p], who = sk != null ? 'Your ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') + ' <b>' + sk + '</b>' : '<button type="button" class="gm-load" data-ws-files>Load your game files</button> to colour skills for you';
+    if (sk != null) {   // the next herb or ore your skill opens (from the ranked list: "the next herb to aim for")
+      var nx = kindNodes().filter(function (i) { return D.n[i][3] != null && D.n[i][3] > sk; }).sort(function (a, b) { return D.n[a][3] - D.n[b][3]; })[0];
+      if (nx != null) who += ' <span class="gm-next">· next: <b>' + esc(D.n[nx][1]) + '</b> at ' + D.n[nx][3] + '</span>';
+    }
     var zl = zs.slice(0, 10).map(function (x) {
       return '<li><button type="button" class="gm-zb' + (x.um === S.z ? ' cur' : '') + '" data-z="' + x.um + '"><span class="gm-zn">' + esc(x.name) + '</span>' +
         '<span class="gm-bar"><i style="width:' + f2(x.n / max * 100) + '%"></i></span><span class="gm-zc">' + nf(x.n) + '</span>' +
