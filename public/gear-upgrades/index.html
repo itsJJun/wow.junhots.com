@@ -1172,6 +1172,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <link rel="stylesheet" href="/assets/site.css">
 <script src="/assets/site.js" defer></script>
 <script src="/assets/npc.js" defer></script>
+<script src="/assets/gear-score.js"></script>
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[target=_blank], [data-no-prerender]"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body>
@@ -1551,9 +1552,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   if (window.WFAH) applyAH(WFAH.get());
 
   // ---------- who can wear what (Scoring.lua: EquipProblem, Wields, QuestOpen, UsableSources) ----------
-  const DUAL_WIELD_LEVEL = { 1: 20, 3: 20, 4: 10 }, TRAIN_LEVEL = 10, ARMOR_UP = 40, SHIELD_USERS = { 1: 1, 2: 1, 7: 1 };
-  const TWO_HAND_SUBS = [1, 5, 6, 8, 10], RANGED_INV = { 15: 1, 25: 1, 26: 1 }, RELIC_OWNER = { 7: 2, 8: 11, 9: 7 }, RANGED_SUBCLASSES = { 3: { 2: 1, 3: 1, 18: 1 } };
-  const DUNGEON_SIDE = { 16919: 1, 717: 1, 2437: 2 };
+  // (rules and scoring shared with the Items pages: /assets/gear-score.js)
+  const { DUAL_WIELD_LEVEL, TRAIN_LEVEL, ARMOR_UP, SHIELD_USERS, TWO_HAND_SUBS, RANGED_INV, RELIC_OWNER, RANGED_SUBCLASSES, DUNGEON_SIDE } = WSGEAR;
   const SKYBORNE_BIT = { 95: 4294967296, 96: 8589934592 }, FACTION_RACES = { Alliance: 77, Horde: 178 };
   const hasBit = (m, i) => i <= 32 && Math.floor(m / Math.pow(2, i - 1)) % 2 === 1;
   function raceAllowed(mask) {
@@ -1608,32 +1608,16 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   }
 
   // ---------- scoring (Scoring.lua ScoreParts: stats x weights for your level bracket, weapon DPS and speed) ----------
-  const RACIAL = { 1: { spi: 1.10 }, 7: { int: 1.05 } };
-  function weights(level) {
-    const sw = DB.W[P.cls] && DB.W[P.cls][P.spec]; if (!sw) return {};
-    for (const [u, st] of sw.b) if (level <= u) return st;
-    return sw.b[sw.b.length - 1][1];
-  }
+  const RACIAL = WSGEAR.RACIAL;
   const wCache = {};
-  const wAt = level => wCache[level] || (wCache[level] = weights(level));
-  function statScore(st, w) { const m = RACIAL[P.race]; let s = 0; for (const k in st) s += st[k] * (w[k] || 0) * (m && m[k] || 1); return s; }
-  function speedScore(it, w, key) {
-    const wt = w[key]; if (!wt || !it.speed) return 0;
-    const ref = w[key + "Ref"] || (it.inv === 17 ? 3.3 : RANGED_INV[it.inv] ? 2.8 : 2.4);
-    return (it.speed - ref) * 10 * wt;
-  }
-  const wpnScore = (it, dps, dw, w, key) => Math.max(0, dps * dw + speedScore(it, w, key));
+  const wAt = level => wCache[level] || (wCache[level] = WSGEAR.weights(DB.W, P.cls, P.spec, level));
   function score(it, level, hand) {
     if (!it) return 0;
     if (it.pair) return score(it.pair[0], level, "main") + (it.pair[1] ? score(it.pair[1], level, "off") : 0);
-    const w = wAt(level); let s = statScore(it.st || {}, w);
-    if (it.dps) {
-      const ranged = !!RANGED_INV[it.inv];
-      if (hand === "off") { if (!ranged) s += wpnScore(it, it.dps, w.ohDps != null ? w.ohDps : 0.5 * (w.dps || 0), w, "ohSpeed"); }
-      else s += wpnScore(it, it.dps, ranged ? (w.rangedDps || 0) : (w.dps || 0), w, ranged ? "rangedSpeed" : "speed");
-    }
-    return s;
+    return WSGEAR.score(wAt(level), it, hand, P.race);
   }
+  // for the site check: Gear upgrades and the Items pages give one item the same score
+  window.wsScoreOf = (id, cls, spec, level, race) => { const x = DBI[id]; return x ? WSGEAR.score(WSGEAR.weights(DB.W, cls, spec, level), basic(x), "main", race) : null; };
 
   // ---------- random suffixes (Scoring.lua ItemSuffixes) ----------
   const FULL = { 1: 1, 5: 1, 7: 1, 20: 1 }, MINOR = { 3: 1, 6: 1, 8: 1, 10: 1, 12: 1 }, TWO_SUB = { 1: 1, 5: 1, 6: 1, 8: 1, 10: 1 }, RANGED_SUB = { 2: 1, 3: 1, 16: 1, 18: 1, 19: 1 };
@@ -1742,18 +1726,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     return c;
   }
   // Weapon setups each spec can use (Scoring.lua SPEC_SETUPS); the page tries every one and keeps the best.
-  const SPEC_SETUPS = {
-    WARRIOR: { arms: ["twohand", "dualwield"], fury: ["dualwield", "twohand"], protection: ["shield"] },
-    PALADIN: { holy: ["held", "twohand"], protection: ["shield"], retribution: ["twohand"] },
-    HUNTER: { beastmastery: ["twohand", "dualwield"], marksmanship: ["twohand", "dualwield"], survival: ["twohand", "dualwield"], survivalmelee: ["twohand", "dualwield"] },
-    ROGUE: { assassination: ["dualwield"], combat: ["dualwield"], subtlety: ["dualwield"] },
-    PRIEST: { discipline: ["twohand", "held"], holy: ["twohand", "held"], shadow: ["twohand", "held"] },
-    SHAMAN: { elemental: ["held", "twohand"], enhancement: ["twohand", "shield"], restoration: ["held", "twohand"] },
-    MAGE: { arcane: ["twohand", "held"], fire: ["twohand", "held"], frost: ["twohand", "held"] },
-    WARLOCK: { affliction: ["twohand", "held"], demonology: ["twohand", "held"], destruction: ["twohand", "held"] },
-    DRUID: { balance: ["twohand", "held"], feral: ["twohand", "held"], bear: ["twohand", "held"], restoration: ["twohand", "held"] }
-  };
-  const SETUP_OFF = { dualwield: { 13: 1, 22: 1 }, shield: { 14: 1 }, held: { 14: 1, 23: 1 } };
+  const SPEC_SETUPS = WSGEAR.SPEC_SETUPS, SETUP_OFF = WSGEAR.SETUP_OFF;
   const SETUP_NAME = { twohand: "two-hander", dualwield: "two weapons", shield: "one-hander + shield", held: "one-hander + off-hand", onehand: "one-hander" };
   const HAND_RULES = { ROGUE: { assassination: { main: [18, 15], off: [40, 15] }, subtlety: { main: [18, 15] } } };
   function setups(L) {
