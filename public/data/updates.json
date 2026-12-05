@@ -2,6 +2,15 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "Item and recipe pages",
+    "text": "Every item and recipe on Forever has its own page: the game's tooltip, today's auction price with 14 days of history, who drops or sells it, and what it is used for. Recipe pages count the cost to craft and the profit at today's prices, and with your game files they tick the recipes you know and say if an item is an upgrade for you.",
+    "link": "/item/",
+    "linkText": "Items",
+    "image": "/assets/updates/2026-12-05-item-pages.webp"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Dungeons: are you ready to go?",
     "text": "Load your game files and each dungeon shows your level against its level, how many of its quests you already have, and which ones to pick up before you go. Quests you did are ticked, and the ones in your log say so.",
     "image": "/assets/updates/2026-12-05-dungeon-ready.webp",

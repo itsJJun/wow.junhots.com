@@ -1,6 +1,7 @@
 /* Site search (4 Dec, after studying wowf.io: a search on every page). site.js loads this on the first click on Search,
    or on "/" or Ctrl+K anywhere. One box finds tools (from this page's side menu), dungeons (/data/search.json),
-   zones (opens the Quests list for that zone) and quests (/quest/data/index.json, fetched when the box first opens).
+   zones (opens the Quests list for that zone) and quests (/quest/data/index.json, fetched when the box first opens),
+   items and recipes (5 Dec: /item/data/index.json and /recipe/data/index.json, fetched once you type).
    Keys: arrows move, Enter opens, Esc closes. */
 (function () {
   'use strict';
@@ -8,6 +9,17 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var nf = function (n) { return Number(n).toLocaleString('en-US'); };
   var ICON = { d: '/assets/icons/inv_misc_bone_humanskull_01.webp', z: '/assets/icons/inv_misc_map_01.webp', q: '/assets/ui/hl-quest.png' };
+  var ITEMS = null, RECS = null, DBP = null, PROFN = {};
+  function loadDb() {   // items and recipes: bigger lists, so only once something is typed
+    if (DBP) return DBP;
+    var j = function (u) { return fetch(u).then(function (r) { return r.json(); }).catch(function () { return null; }); };
+    return (DBP = Promise.all([j('/item/data/index.json'), j('/recipe/data/index.json')]).then(function (r) {
+      var it = (r[0] || {}).i || {}, rc = (r[1] || {}).r || {};
+      Object.keys((r[1] || {}).p || {}).forEach(function (k) { PROFN[k] = r[1].p[k][0]; });
+      ITEMS = Object.keys(it).filter(function (k) { return it[k][8]; }).map(function (k) { var v = it[k]; return { n: v[0], l: v[0].toLowerCase(), h: '/item/' + k + '/' + v[9], q: v[1], ic: v[2], il: v[3], id: k }; });
+      RECS = Object.keys(rc).map(function (k) { var v = rc[k]; return { n: v[0], l: v[0].toLowerCase(), h: '/recipe/' + k + '/' + v[7], p: v[1], sk: v[2], ic: v[3], q: v[4], id: k }; });
+    }));
+  }
   var TOOLS = null, DUN = null, QUESTS = null, ZONES = null, box = null, inp = null, res = null, sel = 0, last = null, back = null;
 
   function tools() {
@@ -50,9 +62,10 @@
     var i = n.toLowerCase().indexOf(t); if (!t || i < 0) return esc(n);
     return esc(n.slice(0, i)) + '<mark>' + esc(n.slice(i, i + t.length)) + '</mark>' + esc(n.slice(i + t.length));
   }
+  var QC = ['#9d9d9d', '#fff', '#1eff00', '#4d9dff', '#c27cf2', '#ff8000'];
   function row(x, kind, t, meta) {
-    var ic = kind === 't' ? x.ic : '<img src="' + ICON[kind] + '" alt="">';
-    return '<a class="ws-sr" href="' + esc(x.h) + '"><span class="ws-sri">' + ic + '</span><b>' + mark(x.n, t) + '</b>' + (meta ? '<i>' + meta + '</i>' : '') + '</a>';
+    var ic = kind === 't' ? x.ic : kind === 'i' || kind === 'r' ? '<img src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(x.ic) + '.jpg" alt="" loading="lazy" style="border-radius:2px">' : '<img src="' + ICON[kind] + '" alt="">';
+    return '<a class="ws-sr" href="' + esc(x.h) + '"><span class="ws-sri">' + ic + '</span><b' + (kind === 'i' && x.q !== 1 ? ' style="color:' + QC[x.q] + '"' : '') + '>' + mark(x.n, t) + '</b>' + (meta ? '<i>' + meta + '</i>' : '') + '</a>';
   }
   function draw() {
     var t = inp.value.trim().toLowerCase(), html = '', fac = myFac();
@@ -64,8 +77,17 @@
     group('Tools', find(tools(), t, 4).map(function (x) { return row(x, 't', t); }).join(''));
     group('Dungeons', find(DUN, t, 4).map(function (x) { return row(x, 'd', t, 'Level ' + x.lo + '–' + x.hi); }).join(''));
     group('Zones', find(ZONES, t, 4, function (a, b) { return b.c - a.c; }).map(function (x) { return row(x, 'z', t, nf(x.c) + ' quests'); }).join(''));
-    group('Quests', find(QUESTS, t, 7, function (a, b) { return (fac && a.f && a.f !== fac) - (fac && b.f && b.f !== fac) || a.lv - b.lv; }).map(function (x) {
-      return row(x, 'q', t, (x.lv ? 'Level ' + x.lv : '') + (x.w ? ' · ' + esc(x.w) : '') + (x.f ? ' · ' + (x.f === 'A' ? 'Alliance' : 'Horde') : '')); }).join(''));
+    // quests, items and recipes: the group with the closest name first
+    var gs = [], best = function (l) { return l.length ? Math.max(0, score(l[0], t)) : 9; };
+    var ql = find(QUESTS, t, 7, function (a, b) { return (fac && a.f && a.f !== fac) - (fac && b.f && b.f !== fac) || a.lv - b.lv; });
+    gs.push([best(ql), 0, 'Quests', ql.map(function (x) { return row(x, 'q', t, (x.lv ? 'Level ' + x.lv : '') + (x.w ? ' · ' + esc(x.w) : '') + (x.f ? ' · ' + (x.f === 'A' ? 'Alliance' : 'Horde') : '')); }).join('')]);
+    if (t.length >= 2) {
+      if (!ITEMS) loadDb().then(function () { if (box && !box.hidden) draw(); });
+      var il = find(ITEMS, t, 5, function (a, b) { return b.q - a.q; }), rl = find(RECS, t, 4, function (a, b) { return a.sk - b.sk; });
+      gs.push([best(il), 1, 'Items', il.map(function (x) { return row(x, 'i', t, x.il ? 'Item level ' + x.il : ''); }).join('')]);
+      gs.push([best(rl), 2, 'Recipes', rl.map(function (x) { return row(x, 'r', t, esc(PROFN[x.p] || '') + ' ' + x.sk); }).join('')]);
+    }
+    gs.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).forEach(function (g) { group(g[2], g[3]); });
     if (!QUESTS) html += '<div class="ws-snone">Loading quests…</div>';
     else if (!html) html = '<div class="ws-snone">Nothing by that name. Try part of a word.</div>';
     res.innerHTML = html; mv(0);
@@ -81,7 +103,7 @@
     box.className = 'ws-search'; box.hidden = true;
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Search the site');
     box.innerHTML = '<div class="ws-sbox"><label class="ws-sin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-      '<input type="search" placeholder="Search tools, quests, dungeons, zones" autocomplete="off" spellcheck="false" aria-label="Search the site" aria-controls="wsSres"><kbd>Esc</kbd></label>' +
+      '<input type="search" placeholder="Search tools, quests, items, recipes, dungeons" autocomplete="off" spellcheck="false" aria-label="Search the site" aria-controls="wsSres"><kbd>Esc</kbd></label>' +
       '<div class="ws-sres" id="wsSres" role="listbox"></div></div>';
     document.body.appendChild(box);
     inp = box.querySelector('input'); res = box.querySelector('.ws-sres');
