@@ -484,7 +484,7 @@ def build_home(updates):
                        ('/rares/', icon_url('ability_hunter_snipershot'), 'Rares', 'Spots and own loot', num(_count('rares/data/rares.json', 'r'), 'rares'), 'Every rare monster on WoW Forever: every spot it can be at, and its own loot.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)],
-             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Every spell, Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
+             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
     # own pages that go before a tool: Auction house first of the gold tools
     PRE = {'tailoring': [('/auction-house/', icon_url('inv_misc_coin_02'), 'Auction house', 'Every price, every house', 'New prices every hour',
