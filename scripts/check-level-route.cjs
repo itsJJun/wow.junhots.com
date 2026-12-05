@@ -264,7 +264,7 @@ const HOOK = `
       var h = skipStop ? skipStop.rows[0].n : here;
       return rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
         return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, n: r.n, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); });
+          return { t: m.s.t, q: m.s.q, z: m.s.z, n: r.n, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); });
     }
   };
   function loadSPF(text) {`;
@@ -326,6 +326,11 @@ let PORT;
         if (c.far) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (far visits, Jun 4 Dec)
           if (tr.n > c.far.maxStops) bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', tr.n + ' stops', 'want ' + c.far.maxStops + ' or fewer']);
           c.far.out.filter(z => tr.z.includes(z)).forEach(z => bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', z, tr.z.join(', ')])); }
+        // a quest in your log with an objective line on a later visit to the zone you are in comes on this visit (Jun 3 Dec:
+        // Flawless Fel Essence at the Dark Portal came after Orgrimmar and Felwood)
+        if (c.zoneAhead) { await p.evaluate(c => window.__lrT.setCase(c), c); const fw = (await p.evaluate(() => window.__lrT.fwd())).flat();
+          const Z = c.zoneAhead.zone, at = fw.findIndex(x => x.t === 'do' && x.q === c.zoneAhead.q && x.z === Z), out = fw.findIndex(x => x.z != null && x.z !== Z);
+          if (at < 0 || out >= 0 && at > out) bad.push([id, c.level, 'case ' + f, 'objective in the zone you are in comes after the route leaves it', c.zoneAhead.q, 'line ' + at + ', zone left at ' + out]); }
         if (c.dunReady) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (Jun 4 Dec, Kargath: into Blackrock Depths 4 times, pickups after)
           const D = c.dunReady.dungeon, at = (tr.s || []).map((x, k) => x.d === D ? k : -1).filter(k => k >= 0), first = at.length ? at[0] : Infinity;
           const visits = at.filter((k, n) => n === 0 || at[n - 1] !== k - 1).length;
