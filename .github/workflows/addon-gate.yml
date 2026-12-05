@@ -1,0 +1,39 @@
+# Addon release gate (Jun 5 Dec: "a quality check with every update, and is it compatible with other addons?").
+# Every addon zip a PR adds or changes under public/downloads must pass scripts/addon_gate/gate.py: no clash with
+# Jun's other addons, no WoW Forever-refused call, no Lua error or too-long run in the stand-in game login.
+# scripts/addon_gate/tests/test_gate.py keeps one tiny addon per bug class Jun hit, so the gate never forgets one.
+name: Addon gate
+on:
+  pull_request:
+    paths:
+      - 'public/downloads/*.zip'
+      - 'scripts/addon_gate/**'
+      - '.github/workflows/addon-gate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get install -y luajit && pip install lupa
+      - name: Gate regression cases (one per bug Jun hit)
+        run: python3 scripts/addon_gate/tests/test_gate.py
+      - name: Gate every addon zip this PR changes
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          if [ -n "$base" ]; then zips=$(git diff --name-only "$base" HEAD -- 'public/downloads/*.zip'); else zips=$(ls public/downloads/*.zip); fi
+          rc=0
+          for z in $zips; do [ -f "$z" ] || continue; echo "::group::$z"; python3 scripts/addon_gate/gate.py "$z" || rc=1; echo "::endgroup::"; done
+          [ -z "$zips" ] && echo "no addon zip changed"
+          exit $rc
+      - name: Every shipped zip (report only)
+        continue-on-error: true
+        run: for z in public/downloads/*.zip; do python3 scripts/addon_gate/gate.py "$z" --no-load | head -3; done
