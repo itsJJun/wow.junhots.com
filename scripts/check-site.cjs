@@ -99,6 +99,15 @@ fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
 fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
   `["talents"] = {\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// the same level 40 Warlock on Gear Snapshot 1.15, which saves each talent (idea 38, 5 Dec): by spell id on Forever, by name on other clients.
+// Affliction 7 (Improved Corruption 5, Suppression 2), Demonology 17 with Fel Domination (needs Master Summoner 2/2 on Forever), Destruction 0
+const TALX = path.join(TMP, 'talx', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALX));
+fs.writeFileSync(TALX, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400100,\n["addon"] = "1.15.1",\n["gear"] = {\n},\n` +
+  `["talents"] = {\n{\n["points"] = 7,\n["t"] = {\n[17810] = 5,\n[18174] = 2,\n},\n},\n` +
+  `{\n["points"] = 17,\n["t"] = {\n[18694] = 3,\n[18697] = 5,\n["Improved Voidwalker"] = 3,\n[18731] = 3,\n["Master Summoner"] = 2,\n[18708] = 1,\n},\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// the same file with Master Summoner missing: the planner can't place Fel Domination, so "Your build" must say a point didn't fit
+const TALY = path.join(TMP, 'taly', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALY));
+fs.writeFileSync(TALY, fs.readFileSync(TALX, 'utf8').replace('["Master Summoner"] = 2,\n', '').replace('["points"] = 17,', '["points"] = 15,'));
 // a level 57 Warlock with Jun's 5 Dec gear spell power (Shadow Bolt check): 166 Shadow + 116 all spells + 7 spell damage = 289 Shadow damage
 const SPF = path.join(TMP, 'spf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(SPF));
 fs.writeFileSync(SPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 57,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795500000,\n["gear"] = {\n` +
@@ -704,6 +713,37 @@ function pages() {
         chips: document.querySelectorAll('.cs-mc .cs-tag.t').length }; });
     mt.chips === 1 && /Fel Domination \(Demonology talent/.test(mt.chip || '') && /0 in Demonology/.test(mt.chip || '') && mt.off && !mt.others.length
       ? ok('spells', '/class-spells/?v=macros', 'Fast demon swap: Talent chip, greyed with 0 points in Demonology') : fail('spells', '/class-spells/?v=macros', JSON.stringify(mt));
+    // (idea 38) a Gear Snapshot 1.15 file saves each talent: Fel Domination learned -> the chip says so and the macro is on
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALX);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => !!(await pg.$('.cs-mc .cs-tag.t.have')), 8000);
+    const mx = await pg.evaluate(() => { const f = [...document.querySelectorAll('.cs-mc')].find(x => /Fast demon swap/.test(x.querySelector('b').textContent)), t = f && f.querySelector('.cs-tag.t');
+      return { have: t && t.classList.contains('have'), title: t && t.title, text: t && t.textContent, off: f && f.classList.contains('later') }; });
+    mx.have && /You have Fel Domination/.test(mx.title) && /Talent/.test(mx.text) && !mx.off
+      ? ok('spells', '/class-spells/?v=macros', 'exact talents (Gear Snapshot 1.15): Fast demon swap says "You have Fel Domination", macro on') : fail('spells', '/class-spells/?v=macros', 'exact talents: ' + JSON.stringify(mx));
+    // (idea 38) the talent planner's "Your build" opens the file's talents: 7 / 17 / 0 at level 40, by spell id and by name
+    {
+      await pg.goto(BASE + 'talent-planner/', { waitUntil: 'load' });
+      await until(pg, async () => await pg.$eval('#mine', b => !b.hidden).catch(() => false), 8000);
+      await pg.click('#mine'); await until(pg, async () => /^#warlock-/.test(await pg.evaluate(() => location.hash)), 4000);
+      await pg.waitForTimeout(400);
+      const yb = await pg.evaluate(() => ({ left: document.getElementById('left').textContent, msg: document.getElementById('msg').textContent,
+        fd: (document.querySelector('.t[data-n="105895"] .rk') || {}).textContent }));
+      yb.fd === '1/1' && /·\s*7\/17\/0\b/.test(yb.left) && /Your build: 24 points, level 40/.test(yb.msg)
+        ? ok('talents', '/talent-planner/', '"Your build" shows the game file\'s talents: 7/17/0 at level 40, Fel Domination 1/1, "' + yb.msg + '"') : fail('talents', '/talent-planner/', 'Your build: ' + JSON.stringify(yb));
+      // a saved point the planner's trees can't place is reported, not dropped without a word
+      await openMenu(pg);
+      await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALY);
+      await until(pg, async () => /Loaded/.test(await toastText(pg)));
+      await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
+      await pg.click('#mine'); await pg.waitForTimeout(600);
+      const yb2 = await pg.evaluate(() => document.getElementById('msg').textContent);
+      /21 of your 22 points fit/.test(yb2) ? ok('talents', '/talent-planner/', 'a saved talent the trees can\'t place is reported: "' + yb2 + '"') : fail('talents', '/talent-planner/', 'misfit build: "' + yb2 + '"');
+    }
     // Jun's in-game Shadow Bolt Rank 8 (5 Dec, level 57 Demonology): 315 Mana, 2.9 sec cast, 567 to 596 Shadow damage. The tooltip adds his gear's
     // 289 Shadow damage x 0.857 and his talents (one multiplier), so the files' base 188-210 must explain both ends with the same multiplier.
     {
