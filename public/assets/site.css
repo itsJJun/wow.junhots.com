@@ -434,6 +434,9 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
   overflow: hidden; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--gold-line); }
 .ws-top.has-char { box-shadow: none; padding: 8px 0 0; overflow: visible; }
 .ws-top-bg { position: absolute; inset: 0; background: url(/assets/home-map.webp) 70% 40% / cover; filter: saturate(.75) brightness(.55); }
+/* alive (Jun 5 Dec "more alive"): the map drifts slowly, like a camera over the world; the char stage breathes a warm light */
+.ws-top-bg { inset: -4%; transform-origin: 70% 40%; animation: ws-drift 46s ease-in-out infinite alternate; will-change: transform; }
+@keyframes ws-drift { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.07) translate3d(-2.2%, -1.2%, 0); } }
 .ws-top-bg::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(18,17,16,.94) 0%, rgba(18,17,16,.6) 55%, rgba(18,17,16,.15)), linear-gradient(0deg, rgba(18,17,16,.9) 0%, transparent 50%); }
 /* the map banner stays dark in the light theme too */
@@ -452,6 +455,10 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.85), inset 0 0 0 2px rgba(233,205,140,.12), 0 18px 40px -18px rgba(0,0,0,.8); }
 .ws-top-char::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.85), inset 0 0 0 2px rgba(233,205,140,.12), inset 0 -60px 50px -40px rgba(0,0,0,.6); }
+.ws-top-char::before { content: ""; position: absolute; inset: -3%; pointer-events: none; background: inherit; background-image: inherit;
+  animation: ws-drift2 34s ease-in-out infinite alternate; will-change: transform; }
+@keyframes ws-drift2 { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.08) translate3d(1.5%, -1.5%, 0); } }
+@media (prefers-reduced-motion: reduce) { .ws-top-bg, .ws-top-char::before { animation: none; } }   /* after the rules it stops, so it wins */
 .ws-top-char canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .ws-tag { position: absolute; left: 12px; bottom: 10px; font: 600 12px var(--body); color: #e9dcb8; background: rgba(10,9,8,.7);
   padding: 4px 9px; border-radius: 999px; box-shadow: inset 0 0 0 1px #5b4b26; pointer-events: none; }

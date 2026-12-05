@@ -339,7 +339,8 @@
     if (!me) return '<div class="hd-up">' + head + '<p class="hq-q">Load your game files, or pick your class on <a href="/">Home</a>, to see.</p></div>';
     var who = esc(me.name || CNAME[me.cid]) + ' <i>· ' + esc(me.spec.replace(/^./, function (c) { return c.toUpperCase(); })) + ' ' + CNAME[me.cid] + ' ' + (GAME ? me.lv : '') + '</i>';
     var no = function (t) { return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + t + '</p></div>'; };
-    var J = judge(x, W, GAME ? WORN || {} : null, me);
+    if (GAME && !WORN) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Checking what you wear…</p></div>';
+    var J = judge(x, W, GAME ? WORN : null, me);
     if (J.no) return no(J.no);
     if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
     var later = x.rl > me.lv && GAME ? ' <span class="hd-lv">at level ' + x.rl + '</span>' : '';
@@ -460,7 +461,9 @@
         });
       });
     });
-    var up = function () { Promise.all([weights(), wornData()]).then(function (r) { if (r[0]) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
+    // only the latest answer draws (5 Dec: an answer started before your game file loaded came back last and said "Fills an empty slot"
+    // next to the staff you wear)
+    var upN = 0, up = function () { var n = ++upN; Promise.all([weights(), wornData()]).then(function (r) { if (r[0] && n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
     up(); have(x);
     var refresh = function () { up(); have(x); };
     game(refresh); addEventListener('ws-files', function () { game(refresh); });
@@ -551,7 +554,7 @@
     var h = r.how || {}, out = [];
     if (h.t === 'trainer') {
       out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
-        (h.cost != null ? '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>' : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
+        (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
       return out;
     }
     if (h.it) {

@@ -648,6 +648,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <label>Level <select id="level"></select></label>
     <label title="Legacy perk: your first talent point comes at level 9 (rank 1) down to 5 (rank 5)">Talented perk <select id="talented"><option value="0">none</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
     <span class="left" id="left"></span>
+    <button class="btn" id="mine" type="button" hidden>Your build</button>
     <button class="btn" id="reset" type="button">Reset</button>
     <button class="btn" id="share" type="button">Copy link</button>
     <span class="hint" id="msg" role="status"></span>
@@ -830,6 +831,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 </script>
 
 <div class="ws-foot" role="contentinfo"><div><span>Made by junhots for the WoW Forever realm.</span><a href="/updates/">Updates</a><a href="/about/">Data sources</a><button type="button" data-ws-feedback>Report a problem</button><a href="https://junhots.com">Heroes of the Storm site</a><span class="ws-social"><a href="https://www.twitch.tv/junhots_" rel="me noopener" target="_blank">Twitch</a><a href="https://www.youtube.com/@junhots" rel="me noopener" target="_blank">YouTube</a><a href="https://x.com/junhots_" rel="me noopener" target="_blank">Twitter</a></span><span class="ws-legal">Fan-made and free. Not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and its game icons are trademarks and property of Blizzard Entertainment, Inc. Files you load stay in your browser and are never uploaded.</span><a class="ws-login" href="/admin/" rel="nofollow">Log in</a></div></div>
+<script src="/assets/talent-mine.js" defer></script>
 <script>if (!window.wsHash0 && location.hash) history.replaceState(history.state, "", location.pathname + location.search);</script>
 </body>
 </html>
