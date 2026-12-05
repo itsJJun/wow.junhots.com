@@ -318,6 +318,76 @@ def export_gear(db):
     return ''.join(b), n
 
 
+def export_mobs():
+    """The quest pages' objectives (public/quest/data, the same data as the Level route) -> Data_Mobs.lua: for each quest,
+    the mobs to kill and the mobs that drop its items, so the guide marks them in game (nameplate icon, tooltip line;
+    Jun 5 Dec, Questie's marks). Creatures only (an object you click is not a mob). Questie's Forever database adds the
+    mobs the quest pages miss (a kill it credits, an item's droppers when it names 60 or fewer; drop chance unknown = 0;
+    a quest the pages don't have gets its item icon from the item pages),
+    so every mob Questie marks is marked here too (Jun: a swap has to be at least as good)."""
+    import glob
+    hdr = '-- Made by scripts/guide_addon.py (wow.junhots.com) from the quest pages data. Do not edit by hand.\nlocal _, ns = ...\n'
+    b = [hdr, '-- [quest] = { {objective name, item icon ("" = kill), npc id, drop %% (0 = kill or not known), npc id, drop %%, ...}, ... }\nns.QMOB = {\n']
+    qdb = None
+    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    if os.path.exists(qp): qdb = json.load(open(qp, encoding='utf-8'))
+    mobs = {}   # quest -> [[name, icon, {npc: pct}], ...]
+    for f in sorted(glob.glob(os.path.join(PUB, 'quest', 'data', 'q[0-9]*.json'))):
+        for k, v in json.load(open(f, encoding='utf-8')).items():
+            if not isinstance(v, dict): continue
+            objs = []
+            for o in v.get('o', []):
+                if o.get('k') not in ('k', 'i') or not o.get('n'): continue
+                ids = {}
+                for x in o.get('src', []):
+                    if not x.get('o') and x.get('id'): ids[x['id']] = (x.get('p') or 0) if o['k'] == 'i' else 0
+                objs.append([o['n'], o.get('ic', '') if o['k'] == 'i' else '', ids, o['k']])
+            if objs: mobs[int(k)] = objs
+    added = 0
+    icons = None
+    if qdb:
+        Q, I, N = qdb['Quest'], qdb['Item'], qdb['Npc']
+        for k, x in Q.items():
+            ob = x.get('10')
+            if not ob: continue
+            if isinstance(ob, list): ob = {str(i + 1): v for i, v in enumerate(ob)}
+            objs = mobs.setdefault(int(k), [])
+            def find(name, kind): return next((o for o in objs if o[0] == name and o[3] == kind), None)
+            for c in ob.get('1') or []:
+                if not (c and c[0]) or any(c[0] in o[2] for o in objs): continue
+                nm = (c[1] if len(c) > 1 and c[1] else None) or (N.get(str(c[0])) or {}).get('1')
+                if not nm: continue
+                o = find(nm, 'k')
+                if not o: o = [nm, '', {}, 'k']; objs.append(o)
+                o[2][c[0]] = 0; added += 1
+            for it in ob.get('3') or []:
+                if not (it and it[0]): continue
+                dr = (I.get(str(it[0])) or {}).get('2') or []
+                nm = (I.get(str(it[0])) or {}).get('1')
+                if not nm or not (0 < len(dr) <= 60): continue   # (more: a potion, cloth, a gem anything drops)
+                o = find(nm, 'i')
+                if not o:   # (an item objective the quest pages don't have: its icon from the item pages, else a bag)
+                    if icons is None:
+                        icons = {}
+                        for g in glob.glob(os.path.join(PUB, 'item', 'data', 'i[0-9]*.json')):
+                            for ik, iv in json.load(open(g, encoding='utf-8')).items():
+                                if isinstance(iv, dict) and iv.get('ic'): icons[int(ik)] = iv['ic']
+                    o = [nm, icons.get(it[0], 'inv_misc_bag_08'), {}, 'i']; objs.append(o)
+                for n in dr:
+                    if n not in o[2]: o[2][n] = 0; added += 1
+    nq = nm = 0
+    for q in sorted(mobs):
+        rows = []
+        for name, ic, ids, kind in mobs[q]:
+            if not ids: continue
+            top = sorted(ids.items(), key=lambda kv: (-(kv[1] or 0), kv[0]))[:60]
+            nm += len(top)
+            rows.append('{%s,"%s",%s}' % (lua(name), ic, ','.join('%d,%s' % (i, ('%g' % round(p, 1)) if p else '0') for i, p in top)))
+        if rows: b.append('[%d]={%s},\n' % (q, ','.join(rows))); nq += 1
+    b.append('}\n')
+    return ''.join(b), nq, nm
+
+
 def toc_with(toc, data_files):
     """The .toc's file list: the data files of this build first, then the code files it already lists."""
     head, code = [], []
@@ -336,6 +406,7 @@ def main():
     ngear, gdb = 0, gear_db()
     if gdb:
         data['Data_Gear.lua'], ngear = export_gear(gdb)
+    data['Data_Mobs.lua'], nmq, nmm = export_mobs()
     toc = open(os.path.join(ADDON, NAME + '.toc'), encoding='utf-8').read()
     ver = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
     files = {}
@@ -344,7 +415,7 @@ def main():
             rel = os.path.relpath(os.path.join(root, fn), ADDON).replace(os.sep, '/')
             if rel.startswith('Data_') or fn in SKIP_MEDIA or fn.startswith('.'): continue
             files[rel] = open(os.path.join(root, fn), 'rb').read()
-    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
+    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + ['Data_Mobs.lua'] + (['Data_Gear.lua'] if ngear else [])).encode()
     for k, v in data.items(): files[k] = v.encode()
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
