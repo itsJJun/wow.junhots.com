@@ -99,6 +99,12 @@ fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
 fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
   `["talents"] = {\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// a level 57 Warlock with Jun's 5 Dec gear spell power (Shadow Bolt check): 166 Shadow + 116 all spells + 7 spell damage = 289 Shadow damage
+const SPF = path.join(TMP, 'spf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(SPF));
+fs.writeFileSync(SPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 57,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795500000,\n["gear"] = {\n` +
+  `[1] = {\n["id"] = 14281,\n["stats"] = {\n["armor"] = 56,\n["shasplpwr"] = 93,\n},\n},\n[5] = {\n["id"] = 1,\n["stats"] = {\n["shasplpwr"] = 73,\n["splpwr"] = 60,\n},\n},\n` +
+  `[7] = {\n["id"] = 2,\n["stats"] = {\n["splpwr"] = 56,\n["spldmg"] = 7,\n["firsplpwr"] = 23,\n["splheal"] = 9,\n},\n},\n},\n` +
+  `["talents"] = {\n{\n["points"] = 17,\n},\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
 // a level 12 Warlock holding Felweaver's Staff and nothing else (Rares: loot that's an upgrade for you, 5 Dec)
 const UPF = path.join(TMP, 'upf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(UPF));
 fs.writeFileSync(UPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 12,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n[16] = {\n["id"] = 284287,\n["name"] = "Felweaver's Staff",\n},\n},\n}\n`);
@@ -544,7 +550,7 @@ function pages() {
         return { imm: (row('Immolate').querySelector('.cs-hint') || {}).textContent, coe: (row('Curse of the Elements').querySelector('.cs-hint') || {}).textContent,
           cost: (row('Corruption').querySelector('.cs-co') || {}).title, head: [...document.querySelectorAll('.cs-colh span')].map(x => x.textContent).join(','), url: location.search,
           free: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
-      /^damage −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !r.vague
+      /^base damage −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !r.vague
         ? ok('spells', '/class-spells/', `closed rows say what changed ("Immolate: ${r.imm}"), never just "tooltip changed", level 1 spells say Free`) : fail('spells', '/class-spells/', JSON.stringify(r));
     }
     // rank chip: rank 1 text
@@ -579,6 +585,31 @@ function pages() {
         chips: document.querySelectorAll('.cs-mc .cs-tag.t').length }; });
     mt.chips === 1 && /Fel Domination \(Demonology talent/.test(mt.chip || '') && /0 in Demonology/.test(mt.chip || '') && mt.off && !mt.others.length
       ? ok('spells', '/class-spells/?v=macros', 'Fast demon swap: Talent chip, greyed with 0 points in Demonology') : fail('spells', '/class-spells/?v=macros', JSON.stringify(mt));
+    // Jun's in-game Shadow Bolt Rank 8 (5 Dec, level 57 Demonology): 315 Mana, 2.9 sec cast, 567 to 596 Shadow damage. The tooltip adds his gear's
+    // 289 Shadow damage x 0.857 and his talents (one multiplier), so the files' base 188-210 must explain both ends with the same multiplier.
+    {
+      const wl = await (await fetch(BASE + 'class-spells/data/warlock.json')).json(), sbr = wl.s.find(x => x[0] === 'Shadow Bolt')[4].find(r => r[0] === 11660) || [];
+      const p = sbr[11] || [], mLo = 567 / (p[3] + p[0] * 289), mHi = 596 / (p[4] + p[0] * 289);
+      sbr[1] === 52 && sbr[5][0] === '315 Mana' && p[0] === 0.857 && p[1] === 32 && p[3] === 188 && p[4] === 210 && Math.abs(mLo - mHi) < 0.01 && mLo > 1 && mLo < 1.5
+        ? ok('spells', '/class-spells/data/warlock.json', `Shadow Bolt R8 = the game's: base 188-210 + 0.857 x spell power, talents x${mLo.toFixed(2)} at both ends gives Jun's 567-596; 315 Mana`)
+        : fail('spells', '/class-spells/data/warlock.json', 'Shadow Bolt R8 ' + JSON.stringify([sbr[1], sbr[5], p, mLo, mHi]));
+    }
+    // the open spell says what spell power adds; with a file it does the sum for your gear (Shadow: all-spell + spell damage + Shadow, not Fire or healing)
+    const pw = () => pg.evaluate(() => { const o = document.querySelector('.cs-sp.open'); return { pow: ((o && o.querySelector('.cs-pow')) || {}).textContent || '', tx: ((o && o.querySelector('.cs-tx')) || {}).textContent || '',
+      hint: ((document.querySelector('.cs-sp[data-i] .cs-hint, .cs-sp .cs-hint') || {}).textContent || '') }; });
+    await pg.goto(BASE + 'class-spells/?c=warlock&s=shadow-bolt', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    await pg.locator('.cs-sp.open .cs-rks button[title^="Rank 8,"]').click(); await until(pg, async () => /188 to 210/.test((await pw()).tx), 3000);
+    let spw = await pw();
+    /^\+86%of your gear's Shadow damage is added in game, then talents and buffs$/.test(spw.pow) ? ok('spells', '/class-spells/?s=shadow-bolt', 'Shadow Bolt R8: "' + spw.pow.replace('%', '% ') + '"') : fail('spells', '/class-spells/?s=shadow-bolt', JSON.stringify(spw));
+    const sbHint = await pg.evaluate(() => { const r = [...document.querySelectorAll('.cs-sp')].find(x => /Shadow Bolt/.test(x.querySelector('.cs-nm b').textContent)); return ((r && r.querySelector('.cs-hint')) || {}).textContent || ''; });
+    /^base damage /.test(sbHint) ? ok('spells', '/class-spells/', 'Shadow Bolt row: "' + sbHint + '" (the base, before spell power)') : fail('spells', '/class-spells/', 'Shadow Bolt row hint: ' + sbHint);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SPF);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /^436 to 458/.test((await pw()).pow), 6000); spw = await pw();
+    /^436 to 458with your gear's 289 Shadow damage \(\+86% of it\), before talents and buffs$/.test(spw.pow) ? ok('spells', '/class-spells/?s=shadow-bolt', 'your gear: "' + spw.pow.replace('458', '458 ') + '"') : fail('spells', '/class-spells/?s=shadow-bolt', 'with a file: ' + JSON.stringify(spw));
     pg.errs.length ? fail('spells', '/class-spells/', pg.errs.join(' | ')) : ok('spells', '/class-spells/', 'no script errors');
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });

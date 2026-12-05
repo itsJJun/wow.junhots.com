@@ -67,7 +67,21 @@
     return chips +
       '<div class="cs-facts">' + lvTxt + facts + (r[2] != null ? '<span class="cs-tr">Trainer ' + coin(r[2]) + '</span>' : '') + '</div>' +
       '<p class="cs-tx" title="As written in WoW Forever\'s own game files (the tooltip text and numbers)">' + (r[3] ? marked(r[3]) : '<i>No tooltip text in the game files.</i>') + '</p>' +
+      spLine(r) +
       (r[4] ? '<div class="cs-cl"><b title="From the Classic game files">In Classic</b><p>' + marked(r[4]) + '</p></div>' : r[7] === 'n' && s[3] !== 'n' ? '<div class="cs-cl"><b>In Classic</b><p>This rank is new in WoW Forever.</p></div>' : '');
+  }
+  // what spell power adds: the files' numbers are the base, the game's tooltip adds your gear's spell power and talents
+  // (Jun, 5 Dec, level 57: Shadow Bolt Rank 8 says 567-596 in game = (188-210 + 0.857 x his gear's 289 Shadow damage) x his talents)
+  var SCHOOL = { 2: ['hol', 'Holy'], 4: ['fir', 'Fire'], 8: ['nat', 'Nature'], 16: ['fro', 'Frost'], 32: ['sha', 'Shadow'], 64: ['arc', 'Arcane'] };
+  function spLine(r) {
+    var p = r[11]; if (!p) return '';
+    var sc = SCHOOL[p[1]], what = p[2] ? 'healing' : (sc ? sc[1] : 'spell') + ' damage', pc = Math.round(p[0] * 100) + '%';
+    var g = GAME && GAME.cls === S.c && GAME.sp, n = 0;
+    if (g) n = (g.splpwr || 0) + (p[2] ? g.splheal || 0 : (g.spldmg || 0) + (sc ? g[sc[0] + 'splpwr'] || 0 : 0));
+    var tip = 'The numbers above are the base from the game files. In game the tooltip adds ' + pc + ' of your ' + what + ' from gear, then your talents and buffs.';
+    return '<div class="cs-pow" title="' + esc(tip) + '">' + (n
+      ? '<b>' + Math.round(p[3] + p[0] * n) + (p[4] !== p[3] ? ' to ' + Math.round(p[4] + p[0] * n) : '') + '</b><span>with your gear\'s ' + n + ' ' + esc(what) + ' (+' + pc + ' of it), before talents and buffs</span>'
+      : '<b>+' + pc + '</b><span>of your gear\'s ' + esc(what) + ' is added in game, then talents and buffs</span>') + '</div>';
   }
   // the biggest change from Classic in a few words, for the closed row (board review 5 Dec): level, then cost/cast/cooldown,
   // then the tooltip's own numbers (as a % with what they are), then new / removed effects; blank when only the wording changed
@@ -97,7 +111,7 @@
       var lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps), at = r[3] ? r[3].lastIndexOf('\u0002') : -1;
       var nn = at >= 0 ? NOUN.exec(r[3].slice(at, at + 40).replace(/[\u0001\u0002]/g, '')) : null;
       var sg = function (v) { return (v > 0 ? '+' : '−') + Math.abs(v); };
-      return (nn ? nn[1].toLowerCase() : 'numbers') + ' ' + (lo === hi ? sg(lo) + '%' : lo < 0 && hi > 0 ? sg(lo) + '% to ' + sg(hi) + '%' : (hi < 0 ? sg(hi) + ' to ' + sg(lo) : sg(lo) + ' to ' + sg(hi)) + '%');
+      return (r[11] && nn && /damage|healing/i.test(nn[1]) ? 'base ' : '') + (nn ? nn[1].toLowerCase() : 'numbers') + ' ' + (lo === hi ? sg(lo) + '%' : lo < 0 && hi > 0 ? sg(lo) + '% to ' + sg(hi) + '%' : (hi < 0 ? sg(hi) + ' to ' + sg(lo) : sg(lo) + ' to ' + sg(hi)) + '%');
     }
     if (!r[3] || !r[4]) return '';
     // words Forever's tooltip has that Classic's doesn't (and the other way): 3+ real words = a new or a dropped effect
@@ -258,7 +272,9 @@
       if (!db || !db.class) return;
       var first = !GAME, pts = {};
       if (db.talents) Object.keys(db.talents).forEach(function (k) { pts[+k] = +(db.talents[k] && db.talents[k].points) || 0; });   // points per talent tree
-      GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null };
+      var sp = {};   // spell power on your gear, by stat (splpwr all, spldmg damage, splheal healing, shasplpwr Shadow...)
+      if (db.gear) Object.keys(db.gear).forEach(function (k) { var st = db.gear[k] && db.gear[k].stats; if (st) Object.keys(st).forEach(function (n) { if (/spl(pwr|dmg|heal)$/.test(n)) sp[n] = (sp[n] || 0) + (+st[n] || 0); }); });
+      GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null, sp: Object.keys(sp).length ? sp : null };
       // your file picks your class, unless the address asked for another one
       if (first && !P.get('c') && GAME.cls !== S.c && CL.some(function (x) { return x[0] === GAME.cls; })) load(GAME.cls); else if (D) draw();
     }).catch(function () {});
