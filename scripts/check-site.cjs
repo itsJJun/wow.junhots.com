@@ -1096,9 +1096,15 @@ function pages() {
     const st = () => pg.evaluate(() => ({ boat: document.querySelectorAll('.wm-tr.boat').length, zep: document.querySelectorAll('.wm-tr.zeppelin').length, tram: document.querySelectorAll('.wm-tr.tram').length,
       zdock: document.querySelectorAll('.wm-p[data-p^="t:"]').length, fp: document.querySelectorAll('.wm-fp').length, blue: document.querySelectorAll('.wm-fp[stroke="#4a8cff"]').length, red: document.querySelectorAll('.wm-fp[stroke="#e0554a"]').length,
       zone: (document.querySelector('.wm-zl b') || {}).textContent || '', q: location.search }));
-    await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await st()).fp > 0, 10000);
+    await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await st()).boat > 0, 10000);
     let s = await st();
-    s.boat >= 6 && s.zep >= 3 && s.tram === 1 && s.zdock === 2 && s.fp >= 140 && s.blue && s.red ? ok('world', '/world-map/', `opens with ${s.fp} flight routes, ${s.boat} boat and ${s.zep} zeppelin lines, the tram, the 2 Zephras Isle zeppelin docks`) : fail('world', '/world-map/', JSON.stringify(s));
+    s.boat >= 6 && s.zep >= 3 && s.tram === 1 && s.zdock === 2 && s.fp === 0 ? ok('world', '/world-map/', `opens with ${s.boat} boat and ${s.zep} zeppelin lines, the tram, the 2 Zephras Isle zeppelin docks, no flight-route spaghetti`) : fail('world', '/world-map/', JSON.stringify(s));
+    // a flight master under the mouse shows its own routes; the Flight routes tick shows all of them
+    await pg.evaluate(() => { const p = [...document.querySelectorAll('.wm-p[data-p^="fm:"]')].find(e => { const b = e.getBoundingClientRect(); return b.width > 0; }); p.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 400 })); });
+    const one = (await st()).fp;
+    await pg.mouse.move(5, 5); await pg.evaluate(() => document.getElementById('wm').dispatchEvent(new PointerEvent('pointerleave'))); const gone = (await st()).fp;
+    await pg.click('.gm-tog[data-l="fp"]'); await pg.waitForTimeout(200); s = await st();
+    one > 0 && one < 20 && gone === 0 && s.fp >= 140 && s.blue && s.red ? ok('world', '/world-map/', `a flight master under the mouse shows its ${one} routes; ticking Flight routes shows all ${s.fp}`) : fail('world', '/world-map/', JSON.stringify({ one, gone, s }));
     // a boat line says where it goes
     await pg.evaluate(() => { const g = document.querySelector('.wm-ln.tr .wm-tr.boat'); g.closest('.wm-ln').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 900, clientY: 400 })); });
     const lc = await pg.evaluate(() => (document.querySelector('.wm-tip') || {}).innerText || '');

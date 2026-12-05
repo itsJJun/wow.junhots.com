@@ -841,10 +841,10 @@ def build_rares():
 def build_world():
     """World map (5 Dec, Wowhead idea #5): both continents with layers you tick (flight routes, boats, zeppelins, tram,
     dungeons, quest givers, rares, services, every trainer), your faction only, kept in the address. Drawn by
-    /assets/world.js (on gather.css) from /world-map/data/world.json (scripts/world_map.py)."""
+    /assets/world.js on the shared map /assets/mapbase.js (and gather.css) from /world-map/data/world.json (scripts/world_map.py)."""
     import world_map; world_map.main()
     body = ('<div id="wm" class="gm wm"><p class="gm-meta">Loading the map…</p></div>\n'
-            '<link rel="stylesheet" href="/assets/gather.css">\n<link rel="stylesheet" href="/assets/world.css">\n<script src="/assets/world.js" defer></script>')
+            '<link rel="stylesheet" href="/assets/gather.css">\n<link rel="stylesheet" href="/assets/world.css">\n<script src="/assets/mapbase.js" defer></script>\n<script src="/assets/world.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'world-map'), exist_ok=True)
     page = own_page('/world-map/', 'World map · WoW Forever', 'One map of WoW Forever: every flight route, boat, zeppelin and the tram, dungeons, '
                     'quest givers, rares, innkeepers, bankers and every trainer. Your faction only, and a link that keeps what you picked.', body, active_top='world')

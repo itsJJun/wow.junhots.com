@@ -27,6 +27,10 @@
   transition: background-color .12s var(--ease), color .12s var(--ease); }
 .wm-more:hover { background: var(--ghov); color: var(--gink); }
 .wm-more b { color: #e8c170 !important; }
+/* the map fills the height beside the filters (board review 5 Dec); on a phone a square */
+.wm-map { aspect-ratio: 5 / 4; max-height: calc(100vh - 150px); min-height: 420px; }   /* both continents fill the width, a band of sea above and below */
+@media (max-width: 900px) { .wm-map { height: auto; min-height: 0; max-height: none; aspect-ratio: 1 / 1; } }
+
 /* above the map: zone name, then Copy link at the far end */
 .wm-copy { all: unset; cursor: pointer; margin-left: auto; align-self: center; font-size: 12.5px; color: var(--gbody); padding: 3px 10px; border-radius: 4px; background: var(--gfield);
   box-shadow: inset 0 0 0 1px var(--grule); transition: color .12s var(--ease), background-color .12s var(--ease); white-space: nowrap; }

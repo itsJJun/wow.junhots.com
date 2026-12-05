@@ -3,7 +3,7 @@
     "date": "2026-12-05",
     "kind": "new",
     "title": "World map: flights, boats and zeppelins",
-    "text": "One map of both continents. Every flight route, boat, zeppelin and the tram, drawn as lines. Tick what else to show: dungeons, quest givers, rares, inns, banks, auction houses, and every class and profession trainer. Pick your faction, open any zone, click a pin to copy its /way.",
+    "text": "One map of both continents on the game's real ground. Boats, zeppelins and the tram are drawn as lines; point at a flight master to see where it flies, or tick to show every route. Tick what else to show: dungeons, quest givers, rares, inns, banks, auction houses, every class and profession trainer. Pick your faction, open any zone, click a pin to copy its /way.",
     "image": "/assets/updates/2026-12-05-world-map.webp",
     "link": "/world-map/",
     "linkText": "Open the World map"
