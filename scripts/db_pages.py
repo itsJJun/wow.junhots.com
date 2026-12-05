@@ -1,0 +1,552 @@
+#!/usr/bin/env python3
+"""Item and recipe pages (5 Dec, wowf.io study ideas #4 and #5): /item/<id>/<slug> and /recipe/<spell id>/<slug>.
+
+One page each (public/item/index.html, public/recipe/index.html, drawn by /assets/db.js); the Worker (src/dbpage.js)
+serves them for every address with the item's or recipe's own title and link preview. This script writes the data:
+
+  public/item/data/i<NN>.json    100 files, item id % 100: {id: record}   (record keys: see item_rec())
+  public/item/data/index.json    {"i": {id: [name, quality, icon, item level, req level, class, subclass, slot, sources, slug]}}
+  public/recipe/data/r<NN>.json  100 files, spell id % 100: {id: record}  (see recipe_rec())
+  public/recipe/data/index.json  {"r": {id: [name, prof, learn skill, icon, quality, how, category, slug, product id, made per craft,
+                                  [[reagent id, count, vendor price or 0]]]}, "p": profs}
+  public/item/data/w.json        stat weights per class/spec/level (the Gear upgrades page's own, for "Upgrade for you?")
+
+Sources (what each fact comes from; Forever's own data first):
+  game files (wago.tools db2, product wowf 1.60.1.71139) + the game's hotfix cache   <SRC>/own-items/
+     names, quality, level, slot, type, binding, prices, stats, use/equip effects (spell text, numbers filled in)
+  Blizzard's Forever item data (API)                     <SRC>/own-items/items.json.gz    tooltip lines of 7,188 items
+  Gear upgrades' item data (/data/gear-*.bin)            Forever stats of every wearable item, weights
+  Forever Dungeon Journal                                <SRC>/level-route/fdj_db.json    boss loot, Forever tooltips
+  QuestieDB (Forever)                                    <SRC>/level-route/qdb-28nov-questie.json   who drops / sells it
+  quest pages (public/quest/data)                        quest rewards, objectives, on the Level route
+  Profession leveling data (wowtbc.gg, Forever)          <SRC>/profession-leveling/data.json   recipes, how to learn
+  CMaNGOS classic-db, GPL-3.0 (scripts/db_cdb.py)        drop chances, vendor stock, trainer prices: Classic 1.12, marked
+Run: python3 scripts/db_pages.py
+"""
+import collections, csv, glob, gzip, json, math, os, re, sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PUB = os.path.join(REPO, 'public')
+SRC = os.environ.get('WF_SRC', '/mnt/project-files')
+OWN = os.path.join(SRC, 'own-items')
+EXTRA = os.path.join(REPO, 'scripts/data/db2')   # small db2 tables own-items lacks (ItemClass, ItemSubClass, SpellDuration, SpellAuraOptions)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import db_cdb
+
+rows = lambda f: csv.DictReader(open(f, encoding='utf-8'))
+JUNK = re.compile(r'\b(test|unused|deprecated|nyi|zzold|placeholder|reuseme|debug)\b|^monster -|^\[|^zz|^tes |\(old\)', re.I)
+JUNK2 = re.compile(r'\bPH\b|^OLD\b|\bQA\b|\bDEV\b|^NPC |\bDNT\b|\bTMP\b|\bUNUSED\b|^\d+ (Green|Blue|Epic|Purple)\b')
+QUAL = {'poor': 0, 'common': 1, 'uncommon': 2, 'rare': 3, 'epic': 4, 'legendary': 5}
+SLOT = {1: 'Head', 2: 'Neck', 3: 'Shoulder', 4: 'Shirt', 5: 'Chest', 6: 'Waist', 7: 'Legs', 8: 'Feet', 9: 'Wrist', 10: 'Hands',
+        11: 'Finger', 12: 'Trinket', 13: 'One-Hand', 14: 'Off Hand', 15: 'Ranged', 16: 'Back', 17: 'Two-Hand', 18: 'Bag', 19: 'Tabard',
+        20: 'Chest', 21: 'Main Hand', 22: 'Off Hand', 23: 'Held In Off-hand', 24: 'Ammo', 25: 'Thrown', 26: 'Ranged', 27: 'Quiver', 28: 'Relic'}
+BIND = {1: 'Binds when picked up', 2: 'Binds when equipped', 3: 'Binds when used', 4: 'Quest Item'}
+CLASSES = [(1, 'Warrior'), (2, 'Paladin'), (4, 'Hunter'), (8, 'Rogue'), (16, 'Priest'), (64, 'Shaman'), (128, 'Mage'), (256, 'Warlock'), (1024, 'Druid')]
+ALLC = sum(m for m, _ in CLASSES)
+PROF_KEY = {164: 'blacksmithing', 165: 'leatherworking', 171: 'alchemy', 182: 'herbalism', 185: 'cooking', 186: 'mining', 197: 'tailoring',
+            202: 'engineering', 333: 'enchanting', 356: 'fishing', 393: 'skinning', 129: 'firstaid'}
+PROF_NAME = {'blacksmithing': 'Blacksmithing', 'leatherworking': 'Leatherworking', 'alchemy': 'Alchemy', 'herbalism': 'Herbalism', 'cooking': 'Cooking',
+             'mining': 'Mining', 'tailoring': 'Tailoring', 'engineering': 'Engineering', 'enchanting': 'Enchanting', 'fishing': 'Fishing',
+             'skinning': 'Skinning', 'firstaid': 'First Aid'}
+PROF_ICON = {'blacksmithing': 'trade_blacksmithing', 'leatherworking': 'inv_misc_armorkit_17', 'alchemy': 'trade_alchemy', 'herbalism': 'trade_herbalism',
+             'cooking': 'inv_misc_food_15', 'mining': 'trade_mining', 'tailoring': 'trade_tailoring', 'engineering': 'trade_engineering',
+             'enchanting': 'trade_engraving', 'fishing': 'trade_fishing', 'skinning': 'inv_misc_pelt_wolf_01', 'firstaid': 'spell_holy_sealofsacrifice'}
+STN = {'sta': 'Stamina', 'int': 'Intellect', 'spi': 'Spirit', 'str': 'Strength', 'agi': 'Agility', 'armorbonus': 'Bonus Armor',
+       'splpwr': 'Spell Power', 'spldmg': 'Spell Damage', 'shasplpwr': 'Shadow Damage', 'firsplpwr': 'Fire Damage', 'frosplpwr': 'Frost Damage',
+       'arcsplpwr': 'Arcane Damage', 'natsplpwr': 'Nature Damage', 'holsplpwr': 'Holy Damage', 'splheal': 'Healing', 'critPct': '% Crit',
+       'hitPct': '% Hit', 'splcritPct': '% Spell Crit', 'splhitPct': '% Spell Hit', 'rgdhitPct': '% Ranged Hit', 'rgdcritPct': '% Ranged Crit',
+       'dodgePct': '% Dodge', 'parryPct': '% Parry', 'blockPct': '% Block', 'block': 'Block Value', 'manargn': 'Mana per 5',
+       'healthrgn': 'Health per 5', 'atkpwr': 'Attack Power', 'rgdatkpwr': 'Ranged Attack Power', 'feratkpwr': 'Feral Attack Power',
+       'defrtng': 'Defense', 'exprtng': 'Expertise', 'splpen': 'Spell Penetration', 'hastertng': 'Haste', 'natres': 'Nature Resistance',
+       'firres': 'Fire Resistance', 'frores': 'Frost Resistance', 'shares': 'Shadow Resistance', 'arcres': 'Arcane Resistance'}
+PRIMARY = ('str', 'agi', 'sta', 'int', 'spi', 'natres', 'firres', 'frores', 'shares', 'arcres')
+
+
+def slug(s):
+    return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower().replace("'", ''))).strip('-') or 'item'
+
+
+def num(v):
+    return ('%g' % round(v, 2)) if isinstance(v, float) else str(v)
+
+
+# ------------------------------------------------------------------ spell text: "$s1 health over $d" -> numbers
+class SpellText:
+    def __init__(self):
+        self.desc = {int(r['ID']): r['Description_lang'] for r in rows(os.path.join(OWN, 'Spell.csv'))}
+        self.name = {int(r['ID']): r['Name_lang'] for r in rows(os.path.join(OWN, 'SpellName.csv'))}
+        self.eff = collections.defaultdict(dict)
+        self.teach = {}
+        for r in rows(os.path.join(OWN, 'SpellEffect.csv')):
+            if r['DifficultyID'] not in ('0', ''): continue
+            s = int(r['SpellID']); self.eff[s][int(r['EffectIndex'])] = r
+            if r['Effect'] == '36' and r['EffectTriggerSpell'] not in ('', '0'): self.teach[s] = int(r['EffectTriggerSpell'])
+        dur = {r['ID']: int(r['Duration']) for r in rows(os.path.join(EXTRA, 'SpellDuration.csv'))}
+        self.dur = {}
+        for r in rows(os.path.join(OWN, 'SpellMisc.csv')):
+            if r['DifficultyID'] in ('0', '') and r['DurationIndex'] not in ('', '0'): self.dur[int(r['SpellID'])] = dur.get(r['DurationIndex'], 0)
+        self.proc = {}
+        for r in rows(os.path.join(EXTRA, 'SpellAuraOptions.csv')):
+            if r['DifficultyID'] in ('0', '') and int(r['ProcChance'] or 0) and int(r['ProcChance']) <= 100: self.proc[int(r['SpellID'])] = int(r['ProcChance'])
+
+    @staticmethod
+    def fdur(ms):
+        if ms <= 0: return None
+        s = ms / 1000.0
+        if s >= 3600 and s % 3600 == 0: return '%d hour%s' % (s // 3600, '' if s == 3600 else 's') if s < 86400 else '%d day%s' % (s // 86400, '' if s == 86400 else 's')
+        if s >= 60 and s % 30 == 0: return '%s min' % num(s / 60.0)
+        return '%s sec' % num(round(s, 1))
+
+    def val(self, sp, key, i):
+        e = self.eff.get(sp, {}).get(i - 1)
+        if key in ('s', 'm', 'M'):
+            if not e: return None
+            if float(e.get('EffectRealPointsPerLevel') or 0): return None   # grows with the caster's level: the tooltip number isn't fixed
+            v = abs(float(e['EffectBasePointsF'] or 0)); var = float(e.get('Variance') or 0)
+            if var and key == 's':   # a range: base x (1 -/+ variance / 2), the way the game's own tooltip shows it
+                lo, hi = math.floor(v * (1 - var / 2) + 0.5), math.floor(v * (1 + var / 2) + 0.5)
+                if lo != hi: return '%s to %s' % (format(lo, ','), format(hi, ','))
+            return format(int(v), ',') if v == int(v) else num(round(v, 1))
+        if key == 'o':
+            if not e: return None
+            per = int(e['EffectAuraPeriod'] or 0); d = self.dur.get(sp, 0)
+            if not per or not d: return None
+            v = abs(float(e['EffectBasePointsF'] or 0)) * (d // per)
+            return format(int(v), ',') if v == int(v) else num(round(v, 1))
+        if key == 't':
+            if not e or not int(e['EffectAuraPeriod'] or 0): return None
+            return num(round(int(e['EffectAuraPeriod']) / 1000.0, 1))
+        if key == 'd': return self.fdur(self.dur.get(sp, 0))
+        if key == 'h': return str(self.proc[sp]) if sp in self.proc else None
+        if key == 'x':
+            return (e['EffectChainTargets'] or None) if e else None
+        return None
+
+    def text(self, sp):
+        """the spell's tooltip text with its numbers filled in, or None when any part can't be filled in exactly"""
+        d = self.desc.get(sp) or ''
+        if not d: return None
+        ok = [True]
+        def sub(m):
+            other, key, i = m.group(1), m.group(2), m.group(3)
+            v = self.val(int(other) if other else sp, key, int(i) if i else 1)
+            if v is None: ok[0] = False; return ''
+            return v
+        out = re.sub(r'\$(\d+)?([smMotdhx])(\d)?', sub, d)
+        # "$lsingular:plural;" after a number: the form that number takes
+        out = re.sub(r'([\d,.]+)(\D{0,12}?)\$[lL]([^:;]*):([^;]*);', lambda m: m.group(1) + m.group(2) + (m.group(3) if m.group(1) == '1' else m.group(4)), out)
+        if not ok[0] or '$' in out or '{' in out: return None
+        return re.sub(r'\s+', ' ', out).strip()
+
+
+# ------------------------------------------------------------------ main
+def main():
+    print('db_pages: loading game files...')
+    ST = SpellText()
+    SPARSE = {int(r['ID']): r for r in rows(os.path.join(OWN, 'ItemSparse.csv'))}
+    ITEM = {int(r['ID']): r for r in rows(os.path.join(OWN, 'Item.csv'))}
+    cwd = os.getcwd(); os.chdir(OWN); sys.path.insert(0, OWN)
+    import isparse, hitem   # (own-items: read their files from that folder)
+    HOT = hitem.H
+    os.chdir(cwd)
+    num_row = lambda r: {k: (v if k.endswith('_lang') else float(v) if '.' in v else int(v)) if v != '' else 0 for k, v in r.items()}
+    SUBN = {(int(r['ClassID']), int(r['SubClassID'])): (r['VerboseName_lang'] or r['DisplayName_lang']) for r in rows(os.path.join(EXTRA, 'ItemSubClass.csv'))}
+    CLSN = {int(r['ClassID']): r['ClassName_lang'] for r in rows(os.path.join(EXTRA, 'ItemClass.csv'))}
+    SKILL = {int(r['ID']): r['DisplayName_lang'] for r in rows(os.path.join(OWN, 'SkillLine.csv'))}
+    MID = {r['ID']: r['FileName'].rsplit('.', 1)[0].lower().replace(' ', '-') for r in rows(os.path.join(OWN, 'ManifestInterfaceData.csv'))}
+    IMA = {}
+    for r in rows(os.path.join(OWN, 'ItemModifiedAppearance.csv')):
+        i = int(r['ItemID'])
+        if i not in IMA or r['ItemAppearanceModifierID'] == '0': IMA[i] = r['ItemAppearanceID']
+    IAP = {r['ID']: r['DefaultIconFileDataID'] for r in rows(os.path.join(OWN, 'ItemAppearance.csv'))}
+    def icon(i):
+        it = ITEM.get(i)
+        f = it['IconFileDataID'] if it else '0'
+        if f == '0': f = IAP.get(IMA.get(i), '0')
+        return MID.get(f, '')
+    IXE = collections.defaultdict(list)
+    for r in rows(os.path.join(OWN, 'ItemXItemEffect.csv')): IXE[int(r['ItemID'])].append(int(r['ItemEffectID']))
+    IEF = {int(r['ID']): r for r in rows(os.path.join(OWN, 'ItemEffect.csv'))}
+    SETS = {}
+    for r in rows(os.path.join(OWN, 'ItemSet.csv')):
+        mem = [int(r['ItemID_%d' % k]) for k in range(17) if r.get('ItemID_%d' % k) not in (None, '', '0')]
+        for i in mem: SETS[i] = [r['Name_lang'], mem]
+    API = {int(k): v for k, v in json.load(gzip.open(os.path.join(OWN, 'items.json.gz')))['items'].items()}
+    page = open(os.path.join(PUB, 'gear-upgrades/index.html'), encoding='utf-8').read()
+    gb = re.search(r'data-src="/data/(gear-[0-9a-f]+\.bin)"', page).group(1)
+    GDB = json.loads(gzip.decompress(open(os.path.join(PUB, 'data', gb), 'rb').read()))
+    GEAR = {x['i']: x for x in GDB['items']}
+    FDJ = json.load(open(os.path.join(SRC, 'level-route/fdj_db.json')))
+    QD = json.load(open(os.path.join(SRC, 'level-route/qdb-28nov-questie.json')))
+    QI, QN, QO = QD['Item'], QD['Npc'], QD['Object']
+    NPCS = json.load(open(os.path.join(PUB, 'data/npcs.json')))
+    CD = db_cdb.load()
+    PL = json.load(open(os.path.join(SRC, 'profession-leveling/data.json')))
+    AREA = {int(r['ID']): r['AreaName_lang'] for r in rows(os.path.join(OWN, 'AreaTable.csv'))}
+    zname = lambda a: (NPCS['z'].get(str(a)) or [None])[0] or AREA.get(int(a), '')
+    MAPN = {int(r['ID']): r['MapName_lang'] for r in rows(os.path.join(OWN, 'Map.csv'))}
+    AH_SEEN = set(json.load(open(os.path.join(OWN, 'ah_seen.json'))))
+
+    # ---- the items: every named item in the game files and the hotfix cache (Forever's new ones), test items left out
+    def raw(i):
+        return HOT.get(i) or (num_row(SPARSE[i]) if i in SPARSE else None)
+    ids = sorted(set(SPARSE) | set(HOT))
+    base = {}
+    for i in ids:
+        h = raw(i); it = ITEM.get(i)
+        if not h or not it: continue
+        n = (h.get('Display_lang') or '').strip()
+        if not n or JUNK.search(n) or JUNK2.search(n): continue
+        base[i] = h
+    print('  %d items with a name' % len(base))
+
+    # ---- quests (our quest pages): rewards, objectives, starts, route levels
+    QREW, QNEED, QSTART, QROUTE = collections.defaultdict(list), collections.defaultdict(list), {}, {}
+    QNAME = {}
+    for f in sorted(glob.glob(os.path.join(PUB, 'quest/data/q*.json'))):
+        for k, q in json.load(open(f)).items():
+            qid = int(k); QNAME[qid] = [qid, q['n'], q['sl'], q['lv'], q.get('f', '')]
+            rt = q.get('rt')
+            for kind, key in (('g', 'rg'), ('c', 'rc')):
+                for x in q.get(key) or []: QREW[x[0]].append([qid, q['n'], q['sl'], q['lv'], kind, q.get('f', ''), round(rt[0]) if rt else 0])
+            for o in q.get('o') or []:
+                if o.get('k') == 'i' and o.get('id'):
+                    if o.get('gv'): continue
+                    QNEED[o['id']].append([qid, q['n'], q['sl'], q['lv'], o.get('c') or 1, q.get('f', '')])
+    for i, v in QI.items():
+        if v.get('5') and int(v['5']) in QNAME: QSTART[int(i)] = QNAME[int(v['5'])][:4]
+
+    # ---- people and places
+    def npc_info(nid):
+        """[id, name, level text, elite, zone, faction, on site card 1/0]"""
+        q = QN.get(str(nid)) or {}; c = CD['C'].get(str(nid)); s = NPCS['n'].get(str(nid))
+        name = (s and s[0]) or q.get('1') or (c and c[0]) or ''
+        lo, hi = q.get('4') or (c and c[2]) or 0, q.get('5') or (c and c[3]) or 0
+        rank = (c and c[4]) or q.get('6') or 0
+        zone = ''
+        mp = CD['M'].get(str(nid))
+        if s and s[3]: zone = zname(s[3][0][0])
+        elif mp not in (None, 0, 1) and MAPN.get(mp): zone = MAPN[mp]   # inside a dungeon or raid
+        else:
+            sp = q.get('7') or {}
+            if isinstance(sp, list): sp = {str(j + 1): v for j, v in enumerate(sp) if v}
+            best = max(sp.items(), key=lambda kv: len(kv[1] or []), default=None)
+            if best: zone = zname(best[0])
+        fac = (s and s[2]) or ''
+        return [int(nid), name, ('%d' % lo if lo == hi else '%d-%d' % (lo, hi)) if lo else '', 1 if rank in (1, 2, 3) else 0, zone, fac, 1 if s else 0]
+    def obj_info(oid):
+        q = QO.get(str(oid)) or {}
+        name = q.get('1') or CD['G'].get(str(oid)) or ''
+        sp = q.get('4') or {}
+        if isinstance(sp, list): sp = {str(j + 1): v for j, v in enumerate(sp) if v}
+        best = max(sp.items(), key=lambda kv: len(kv[1] or []), default=None)
+        return [int(oid), name, zname(best[0]) if best else '']
+
+    # ---- dungeon boss loot (Forever Dungeon Journal)
+    DLOOT, FTIP = collections.defaultdict(list), {}
+    for dn, d in FDJ.items():
+        for b in d.get('bosses', []):
+            loot = b.get('loot')
+            if isinstance(loot, str):
+                try: loot = __import__('ast').literal_eval(loot)
+                except Exception: loot = []
+            for l in loot or []:
+                iid = l[0] if isinstance(l, list) else l.get('1')
+                if not iid: continue
+                DLOOT[int(iid)].append([dn, b.get('name', ''), int(b.get('npcID') or 0)])
+                if isinstance(l, dict) and l.get('tip'): FTIP[int(iid)] = l['tip']
+
+    # ---- recipes (Profession leveling data: every crafting profession on Forever) + Mining's smelting from the game files
+    RECIPES = {}
+    for pk, p in PL['profs'].items():
+        for r in p['recipes']:
+            RECIPES.setdefault(r['id'], dict(r, p=pk))
+    SLA = collections.defaultdict(list)
+    for r in rows(os.path.join(OWN, 'SkillLineAbility.csv')):
+        SLA[int(r['Spell'])].append(r)
+    for sp, ls in SLA.items():
+        for r in ls:
+            if int(r['SkillLine']) != 186 or sp in RECIPES: continue
+            e = ST.eff.get(sp, {}).get(0)
+            if not e or e['Effect'] != '24' or e['EffectItemType'] in ('', '0'): continue
+            it = int(e['EffectItemType']); nm = ST.name.get(sp, '')
+            if not nm or JUNK.search(nm) or JUNK2.search(nm) or it not in base: continue
+            reag = []
+            RECIPES[sp] = {'id': sp, 'n': nm, 'ic': icon(it), 'cat': 'Smelting', 'l': int(r['MinSkillLineRank'] or 1),
+                           's': [int(r['TrivialSkillLineRankLow'] or 0), (int(r['TrivialSkillLineRankLow'] or 0) + int(r['TrivialSkillLineRankHigh'] or 0)) // 2, int(r['TrivialSkillLineRankHigh'] or 0)],
+                           'r': reag, 'src': 'trainer', 'it': it, 'cnt': 1, 'p': 'mining'}
+    # smelting reagents: SpellReagents is not in our files; Blizzard's Forever recipe data has them
+    BS = json.load(gzip.open(sorted(glob.glob(os.path.join(SRC, 'blizzard-static/static-*.json.gz')))[-1]))
+    by_item = {}
+    for rid, r in BS['recipes'].items():
+        if r.get('item'): by_item.setdefault(r['item'], r)
+    for sp, r in list(RECIPES.items()):
+        if r['p'] == 'mining':
+            b = by_item.get(r['it'])
+            if b and b.get('reagents'): r['r'] = [[int(a), int(c)] for a, c in b['reagents']]
+            else: del RECIPES[sp]
+    MADE = collections.defaultdict(list)    # item -> recipes that make it
+    REAG = collections.defaultdict(list)    # item -> recipes that use it
+    TEACH = {}                              # recipe item -> recipe spell
+    for sp, r in RECIPES.items():
+        if r.get('it'): MADE[r['it']].append(sp)
+        for a, c in r.get('r') or []: REAG[a].append([sp, c])
+        pid = (r.get('how') or {}).get('pid')
+        if pid: TEACH.setdefault(pid, sp)
+    # recipe items the profession data doesn't name: the item's own "learn" spell (game files)
+    for i in base:
+        if int(ITEM[i]['ClassID']) != 9 or i in TEACH: continue
+        for e in IXE.get(i, []):
+            r = IEF.get(e); sp = r and int(r['SpellID'])
+            for cand in (sp, ST.teach.get(sp)):
+                if cand in RECIPES: TEACH[i] = cand
+    TAUGHT_BY = collections.defaultdict(list)
+    for pid, sp in TEACH.items(): TAUGHT_BY[sp].append(pid)
+    # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
+    TRAIN = collections.defaultdict(list)
+    for t, l in CD['T'].items():
+        learned = ST.teach.get(int(t), int(t))
+        for npc, cost, rs, rv, rl in l: TRAIN[learned].append([npc, cost, rv, rl])
+    print('  %d recipes, %d recipe items' % (len(RECIPES), len(TEACH)))
+
+    # ---- tooltip
+    def stat_lines(st, green):
+        out = []
+        for k in sorted(st, key=lambda k: list(STN).index(k) if k in STN else 99):
+            if k in ('armor',) or not st[k]: continue
+            lab = STN.get(k, k); v = st[k]
+            txt = ('%+g%s' if lab.startswith('%') else '%+g %s') % (round(v, 2), lab)
+            if k in PRIMARY: out.append([txt, 'w'])
+            elif green: out.append(['Equip: ' + txt.lstrip('+'), 'g'])
+        return out
+    def spells_of(i, trig):
+        out = []
+        for e in IXE.get(i, []):
+            r = IEF.get(e)
+            if not r or int(r['TriggerType']) != trig: continue
+            t = ST.text(int(r['SpellID']))
+            cd = max(int(r['CoolDownMSec'] or 0), int(r['CategoryCoolDownMSec'] or 0)) // 1000
+            if t and trig == 0 and cd > 1:   # the game's "(5 Min Cooldown)"
+                t += ' (%s Cooldown)' % ('%d Hr' % (cd // 3600) if cd % 3600 == 0 else ' '.join(p for p in ('%d Min' % (cd // 60) if cd >= 60 else '', '%d Sec' % (cd % 60) if cd % 60 else '') if p))
+            if t: out.append(t)
+            elif ST.desc.get(int(r['SpellID'])): return None   # (can't fill in its numbers: leave the effect lines out, don't guess)
+        return out
+    COLOR = {'1eff00': 'g', 'ffffff': 'w', 'ffd100': 'y', '9d9d9d': 'k', 'ff2020': 'r'}
+    def fdj_tip(lines):
+        out = []
+        for ln in lines:
+            m = re.match(r'\|c(?:ff)?([0-9a-fA-F]{6})(.*?)\|r$', ln)
+            out.append([m.group(2), COLOR.get(m.group(1).lower(), 'w')] if m else [ln, 'w'])
+        return out
+    def tooltip(i, h, x):
+        """game tooltip lines below the name: [[text, colour, right text]]; colour w white, g green, y yellow (flavour), k grey"""
+        a = API.get(i); p = (a or {}).get('preview_item') or {}
+        t = []
+        bd = h.get('Bonding') or 0
+        if bd in BIND: t.append([BIND[bd], 'w'])
+        if h.get('MaxCount') == 1: t.append(['Unique', 'w'])
+        elif (h.get('Flags_0') or 0) & 0x80000: t.append(['Unique-Equipped', 'w'])
+        c, s, inv = x['c'], x['s'], x['inv']
+        left = SLOT.get(inv, '') if inv else ''
+        if c == 1 and h.get('ContainerSlots'): left = '%d Slot %s' % (h['ContainerSlots'], 'Bag' if s == 0 else SUBN.get((c, s), 'Bag'))
+        right = ''
+        if c == 2: right = SUBN.get((2, s), '')
+        elif c == 4 and s in (1, 2, 3, 4, 6, 7, 8, 9) and inv not in (2, 11, 12, 16, 23): right = SUBN.get((4, s), '')
+        if inv == 16: right = ''
+        if left or right: t.append([left, 'w', right])
+        w = p.get('weapon')
+        if w:
+            t.append([w['damage']['display_string'], 'w', w['attack_speed']['display_string']])
+            t.append([w['dps']['display_string'], 'w'])
+        elif x.get('w'): t.append(['(%s damage per second)' % num(round(x['w'][0], 1)), 'w', 'Speed %.2f' % x['w'][1]])
+        if p.get('armor'): t.append([p['armor']['display']['display_string'], 'w'])
+        elif x.get('st', {}).get('armor'): t.append(['%d Armor' % x['st']['armor'], 'w'])
+        if p.get('stats'):
+            for sline in p['stats']:
+                d = sline.get('display') or {}; col = d.get('color') or {}
+                if sline.get('is_negated'): continue
+                t.append([d.get('display_string', ''), 'g' if col.get('g') == 255 and col.get('r') == 0 else 'w'])
+        else:
+            own = hitem.stats(h) if (h.get('StatModifier_bonusStat_0') is not None) else {}
+            t += stat_lines(own, True)
+        cm = h.get('AllowableClass') or -1
+        if cm not in (-1, 0) and (cm & ALLC) != ALLC and cm & ALLC:
+            t.append(['Classes: ' + ', '.join(n for m, n in CLASSES if cm & m), 'w'])
+            x['cm'] = cm & ALLC; x['cmn'] = ', '.join(n + 's' for m, n in CLASSES if cm & m)   # for "upgrade for you?"
+        if h.get('RequiredLevel', 0) > 1: t.append(['Requires Level %d' % h['RequiredLevel'], 'w'])
+        if h.get('RequiredSkill'): t.append(['Requires %s (%d)' % (SKILL.get(h['RequiredSkill'], 'skill'), h.get('RequiredSkillRank') or 0), 'w'])
+        if p.get('spells'):
+            for sp in p['spells']:
+                d = sp.get('description') or ''
+                if d: t.append([d, 'g'])
+        else:
+            eq, use, hit = spells_of(i, 1), spells_of(i, 0), spells_of(i, 2)
+            if eq is None or use is None or hit is None: x['nofx'] = 1
+            for pre, l in (('Equip: ', eq), ('Use: ', use), ('Chance on hit: ', hit)):
+                for d in l or []: t.append([pre + d, 'g'])
+        if i in SETS: t.append([SETS[i][0], 'y'])
+        d = (p.get('description') or h.get('Description_lang') or '').strip()
+        if d: t.append(['"' + d + '"', 'y'])
+        return t
+
+    # ---- records
+    def card(i):
+        h = base.get(i)
+        if not h: return None
+        return [i, h['Display_lang'], h.get('OverallQualityID', 1), icon(i)]
+    CARD = {}
+    def cardc(i):
+        if i not in CARD: CARD[i] = card(i)
+        return CARD[i]
+    def rec_link(sp):
+        r = RECIPES[sp]
+        return [sp, r['n'], r['p'], r.get('l', 1), slug(r['n'])]
+    items, index = {}, {}
+    for i, h in base.items():
+        it = ITEM[i]
+        x = {'id': i, 'n': h['Display_lang'], 'q': h.get('OverallQualityID', 1), 'ic': icon(i), 'sl': slug(h['Display_lang']),
+             'il': h.get('ItemLevel') or 0, 'rl': h.get('RequiredLevel') or 0, 'c': int(it['ClassID']), 's': int(it['SubclassID']),
+             'inv': h.get('InventoryType') or 0}
+        g = GEAR.get(i)
+        if g:
+            x['st'] = g.get('st') or {}
+            if g.get('w'): x['w'] = g['w'][:2]
+        x['ty'] = (SUBN.get((x['c'], x['s'])) or CLSN.get(x['c'], ''))
+        x['cn'] = CLSN.get(x['c'], '')
+        if h.get('SellPrice'): x['sell'] = h['SellPrice']
+        if h.get('Stackable', 1) > 1: x['stk'] = h['Stackable']
+        bd = h.get('Bonding') or 0
+        if bd: x['bd'] = bd
+        x['tt'] = fdj_tip(FTIP[i][3:]) if i in FTIP and i not in API and i not in SPARSE else tooltip(i, h, x)
+        src, use = {}, {}
+        # drops: QuestieDB (Forever) first, Classic chances where the same NPC has one
+        cl = collections.defaultdict(dict)
+        for kind, who, ch, mn, mx, qo in CD['L'].get(str(i), []): cl[kind][who] = max(ch, cl[kind].get(who, 0))
+        q = QI.get(str(i)) or {}
+        npcs = {int(n): None for n in (q.get('2') or [])}
+        for who, ch in cl['n'].items(): npcs[int(who)] = ch
+        dl = []
+        for n, ch in npcs.items():
+            info = npc_info(n)
+            if not info[1]: continue
+            dl.append(info + [ch if ch is not None else cl['n'].get(n), 0 if n in [int(v) for v in (q.get('2') or [])] else 1])
+        # best to farm first: monsters you can fight (not a town's people), with a known place, highest chance
+        # (elites count at half their chance: a group or a dungeon makes them slower to farm)
+        rank = lambda r: (0 if r[4] and not r[5] else 1 if r[4] else 2, -(r[7] or 0) * (0.5 if r[3] else 1), r[1])
+        dl.sort(key=rank)
+        if dl:
+            chs = sorted((r[7] or 0) for r in dl)
+            if len(dl) >= 30 and chs[len(chs) // 2] < 2:   # a world drop: hundreds of monsters at a tiny chance
+                lv = [int(p) for r in dl for p in r[2].split('-') if p.isdigit()]
+                src['wd'] = [len(dl), min(lv) if lv else 0, max(lv) if lv else 0]
+                dl = [r for r in dl if (r[7] or 0) >= 2][:8]
+            elif len(dl) >= 40:   # many monsters: their usual levels (the middle 80%), for a one-line summary
+                lv = sorted(int(r[2].split('-')[-1]) for r in dl if r[2] and r[2].split('-')[-1].isdigit() and not r[5])
+                if len(lv) >= 20: src['ds'] = [lv[len(lv) // 10], lv[len(lv) * 9 // 10]]
+            if dl: src['d'] = dl[:25]
+            src['dn'] = len(npcs)
+        sk = [npc_info(int(n)) + [ch] for n, ch in cl['s'].items()]
+        sk = sorted((r for r in sk if r[1]), key=rank)
+        if sk: src['sk'] = sk[:15]; src['skn'] = len(sk)
+        objs = {int(o): None for o in (q.get('3') or [])}
+        for who, ch in cl['o'].items(): objs[int(who)] = ch
+        ol = sorted(([*obj_info(o), ch] for o, ch in objs.items()), key=lambda r: -(r[3] or 0))
+        ol = [r for r in ol if r[1]]
+        if ol and 'wd' in src:   # a world drop is in chests everywhere too: name only the real chances
+            low = [r for r in ol if (r[3] or 0) < 1]
+            if len(low) >= 5: ol = [r for r in ol if (r[3] or 0) >= 1]; src['ow'] = len(low)
+        if ol: src['o'] = ol[:15]; src['on'] = len(ol)
+        cont = {int(c): None for c in (q.get('4') or [])}
+        for who, ch in cl['i'].items(): cont[int(who)] = ch
+        ct = [cardc(c) + [ch] for c, ch in cont.items() if cardc(c)]
+        if ct: src['ct'] = sorted(ct, key=lambda r: -(r[4] or 0))[:15]
+        vend = {int(v): 0 for v in (q.get('14') or [])}
+        for nid, mc in CD['V'].get(str(i), []): vend.setdefault(int(nid), mc)
+        vl = [npc_info(v) + [mc] for v, mc in vend.items()]
+        vl = [r for r in vl if r[1]]
+        if vl:
+            src['v'] = sorted(vl, key=lambda r: (r[5] or 'Z', r[1]))[:20]; src['vn'] = len(vl)
+            if h.get('BuyPrice'): x['buy'] = h['BuyPrice']
+        if i in QREW: src['q'] = QREW[i][:20]
+        if i in MADE: src['c'] = [rec_link(sp) for sp in MADE[i]]
+        if i in DLOOT: src['b'] = DLOOT[i][:10]
+        if src: x['src'] = src
+        if i in REAG: use['r'] = sorted(([*rec_link(sp), c, (cardc(RECIPES[sp].get('it')) or [0, '', 1, RECIPES[sp].get('ic', '')])[3]] for sp, c in REAG[i]), key=lambda r: (r[2], r[3]))[:60]; use['rn'] = len(REAG[i])
+        if i in QNEED: use['q'] = QNEED[i][:20]
+        if i in QSTART: use['sq'] = QSTART[i]
+        if i in TEACH: use['t'] = rec_link(TEACH[i])
+        if use: x['use'] = use
+        # on the Level route: a quest that gives it, taken on some route (median level)
+        rt = [r for r in QREW.get(i, []) if r[6]]
+        if rt: x['rt'] = sorted(rt, key=lambda r: r[6])[0][:3] + [sorted(rt, key=lambda r: r[6])[0][6]]
+        items[i] = x
+        sb = (1 if 'd' in src or 'b' in src or 'sk' in src else 0) | (2 if 'q' in src else 0) | (4 if 'c' in src else 0) | (8 if 'v' in src else 0) \
+            | (16 if 'ct' in src else 0) | (32 if 'b' in src else 0) | (64 if 'o' in src else 0) | (128 if bd not in (1, 4) else 0)
+        index[i] = [x['n'], x['q'], x['ic'], x['il'], x['rl'], x['c'], x['s'], x['inv'], sb, x['sl']]
+    # keep items a player can meet: any source, any use, or tradeable gear/goods with a sell price (the rest are leftovers)
+    keep = {i for i, x in items.items() if x.get('src') or x.get('use') or i in GEAR or i in QI or i in API or i in AH_SEEN or i in DLOOT or i == 6948 or x['n'].startswith('Conjured ')}
+    print('  %d items kept (%d left out: no source, no use)' % (len(keep), len(items) - len(keep)))
+
+    # ---- recipe records
+    def vbuy(a):   # a vendor sells it: its price (0 = no vendor)
+        x = items.get(a) or {}
+        return x.get('buy', 0) if (x.get('src') or {}).get('v') else 0
+    recs, rindex = {}, {}
+    for sp, r in RECIPES.items():
+        how = r.get('how') or {}
+        x = {'id': sp, 'n': r['n'], 'sl': slug(r['n']), 'p': r['p'], 'cat': r.get('cat', ''), 'l': r.get('l', 1), 'sk': r.get('s') or [],
+             'r': [(cardc(a) or [a, 'Item %d' % a, 1, '']) + [c, vbuy(a)] for a, c in r.get('r') or []], 'ic': r.get('ic', '')}
+        if r.get('it') and cardc(r['it']):
+            x['it'] = cardc(r['it']) + [r.get('cnt') or 1]
+            tip = items.get(r['it'], {}).get('tt')
+            if tip: x['tt'] = tip
+            if items.get(r['it'], {}).get('sell'): x['isell'] = items[r['it']]['sell']
+            if items.get(r['it'], {}).get('bd') in (1, 4): x['ibop'] = 1
+        if r.get('txt'): x['txt'] = r['txt']
+        if r.get('tools'): x['tools'] = r['tools']
+        if r.get('new'): x['new'] = 1
+        if r.get('src') == 'trainer' or (sp in TRAIN and not TAUGHT_BY.get(sp)):
+            t = TRAIN.get(sp) or []
+            costs = sorted({c[1] for c in t})
+            x['how'] = {'t': 'trainer'}
+            if costs: x['how']['cost'] = costs[0]
+            if t: x['how']['rq'] = max(c[2] for c in t)
+        else:
+            pids = TAUGHT_BY.get(sp) or ([how['pid']] if how.get('pid') else [])
+            x['how'] = {'t': 'item'}
+            if pids and cardc(pids[0]):
+                pid = pids[0]; x['how']['it'] = cardc(pid)
+                pi = items.get(pid) or {}
+                ps = pi.get('src') or {}
+                for k in ('v', 'vn', 'd', 'dn', 'q', 'b', 'o', 'ct'):
+                    if k in ps: x['how'][k] = ps[k]
+                if pi.get('buy'): x['how']['buy'] = pi['buy']
+                if pi.get('bd') == 1: x['how']['bop'] = 1
+                keep.add(pid)
+            if how.get('rep'): x['how']['rep'] = how['rep']
+        recs[sp] = x
+        hb = {'trainer': 1}.get(x['how']['t'], 0) | (2 if x['how'].get('v') else 0) | (4 if x['how'].get('d') or x['how'].get('b') else 0) | (8 if x['how'].get('q') else 0)
+        rindex[sp] = [x['n'], x['p'], x['l'], (x.get('it') or [0, '', 1, x['ic']])[3] or x['ic'], (x.get('it') or [0, '', r.get('q') and QUAL.get(r['q'], 1) or 1])[2], hb, x['cat'], x['sl'], (x.get('it') or [0])[0], (x.get('it') or [0, 0, 0, 0, 1])[4], [[a[0], a[4], a[5]] for a in x['r']]]
+
+    # ---- write
+    for d in ('item/data', 'recipe/data'): os.makedirs(os.path.join(PUB, d), exist_ok=True)
+    def shards(prefix, recs_):
+        sh = collections.defaultdict(dict)
+        for k, v in recs_.items(): sh[k % 100][k] = v
+        for n in range(100):
+            open(os.path.join(PUB, prefix + '%02d.json' % n), 'w').write(json.dumps(sh.get(n, {}), ensure_ascii=False, separators=(',', ':')))
+    shards('item/data/i', {i: items[i] for i in keep})
+    open(os.path.join(PUB, 'item/data/index.json'), 'w').write(json.dumps({'v': 1, 'i': {i: index[i] for i in sorted(keep)},
+        'cls': {c: n for c, n in CLSN.items()}, 'sub': {'%d.%d' % k: v for k, v in SUBN.items() if k[0] in (0, 1, 2, 4, 7, 9, 15, 12)}}, ensure_ascii=False, separators=(',', ':')))
+    shards('recipe/data/r', recs)
+    profs = {k: [PROF_NAME[k], PROF_ICON[k]] for k in sorted({r['p'] for r in recs.values()})}
+    open(os.path.join(PUB, 'recipe/data/index.json'), 'w').write(json.dumps({'v': 1, 'r': rindex, 'p': profs}, ensure_ascii=False, separators=(',', ':')))
+    open(os.path.join(PUB, 'item/data/w.json'), 'w').write(json.dumps({'W': GDB['W'], 'aprof': GDB['aprof'], 'wprof': GDB['wprof']}, separators=(',', ':')))
+    sz = sum(os.path.getsize(p) for p in glob.glob(os.path.join(PUB, 'item/data/i*.json')))
+    print('  wrote %d item pages (%d KB in shards, index %d KB), %d recipe pages (index %d KB)' % (
+        len(keep), sz // 1024, os.path.getsize(os.path.join(PUB, 'item/data/index.json')) // 1024, len(recs),
+        os.path.getsize(os.path.join(PUB, 'recipe/data/index.json')) // 1024))
+
+
+if __name__ == '__main__':
+    main()
