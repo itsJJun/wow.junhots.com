@@ -115,6 +115,20 @@ def fight_full(r):
 def kph(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, dur=None, tap=1.0, wand=0.0):
     """Kills per hour averaged over the MIX of mob levels. dur: None (calibrate) or the dict this returned for the baseline."""
     global GAP
+    from gen import DUNGEON, dungeon_request, die_share     # level 60: boss fights (gen.py DUNGEON)
+    if DUNGEON and L >= DUNGEON['from']:
+        cal = {k: dict(v) for k, v in dur.get('boss', {}).items()} if isinstance(dur, dict) else {}
+        tot = 0.0
+        for d, gap, wt in DUNGEON['fights']:
+            GAP = gap
+            try:
+                f = fight_full(dungeon_request(request(L, gear, talents, summon, rot, d, bonus)))
+                health = run(request(L, gear, talents, summon, rot, d, bonus, iters=1), 'prepare')['player']['stats']['Health']
+            finally: GAP = 0
+            lost = die_share(health, cal.setdefault(d, {}))
+            tot += wt * (f['dps'] + f['pet']) * (1 - lost)
+            if verbose: print('  L%d boss (level %d, %.0f s): dps %.1f pet %.1f mana %+.0f health %.0f dies %.1f%%' % (L, L + gap, d, f['dps'], f['pet'], f['mana'], health, 200 * lost))
+        return tot, {'mix': {}, 'boss': cal}
     cals = dur if isinstance(dur, dict) and 'mix' in dur else {'mix': {}}
     tot = 0.0
     for gap, wt in MIX.items():

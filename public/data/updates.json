@@ -1,6 +1,31 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Quest maps: nearby places no longer cover each other",
+    "text": "On a quest's overview map, two places close together (like Durotar and The Barrens on Kalimdor) used to stack their pins and names on top of each other. Now each pin sits just beside the other, and a small dot with a thin line marks its true spot. Names move out of the way.",
+    "link": "/quest/1527/call-of-fire",
+    "linkText": "Call of Fire"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Class macros: ready to paste, for every class",
+    "text": "Class spells has a new Macros tab: a handful of useful macros for each class, like mouseover Fear, one interrupt for every stance, or your demon's big button. Each shows the level you can use it from and has a Copy button. Every spell name in them is checked against WoW Forever's own spell list.",
+    "image": "/assets/updates/2026-12-05-class-macros.webp",
+    "link": "/class-spells/?v=macros",
+    "linkText": "Class macros"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Recipes: Mooncloth is back, cooldowns shown, honest vendor prices",
+    "text": "Mooncloth and 8 other crafts that were missing now have their pages. Crafts on a cooldown say so (\"You can make it once every 4 days\") and never count as a way to make a stack. Cost to craft no longer uses vendors who only stock one or two at a time.",
+    "link": "/recipe/18560/mooncloth",
+    "linkText": "Mooncloth"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "Level route: class quests on every route, Fel Essence fixed",
     "text": "Every route now has its class quests, and fish or battleground-mark quests get a Do step before the hand-in (fish or buy them, win the battleground). Standing in Blasted Lands with Flawless Fel Essence in your log, the Dark Portal essence now comes on this visit instead of after Orgrimmar and Felwood. A follow-up quest from the same NPC is offered only once all its earlier quests are handed in (Making Sense of It in Un'Goro).",
@@ -15,6 +40,23 @@
     "image": "/assets/updates/2026-12-05-auction-house.webp",
     "link": "/auction-house/",
     "linkText": "Auction house"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Dungeons: drops that beat what you wear now",
+    "text": "Load your game files and each dungeon says in one line what is worth a run now, and each boss counts its drops that beat the gear you have on or fill an empty slot. Weapons are scored together, so a one-hander is weighed against your staff. Only drops your class can use count, and your race and class come from your file.",
+    "image": "/assets/updates/2026-12-05-dungeon-upgrades.webp",
+    "link": "/dungeons/#ragefire-chasm",
+    "linkText": "Dungeons"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Recipes: Mooncloth is back, cooldowns shown, honest vendor prices",
+    "text": "Mooncloth and 8 other crafts that were missing now have their pages. Crafts on a cooldown say so (\"You can make it once every 4 days\") and never count as a way to make a stack. Cost to craft no longer uses vendors who only stock one or two at a time.",
+    "link": "/recipe/18560/mooncloth",
+    "linkText": "Mooncloth"
   },
   {
     "date": "2026-12-05",

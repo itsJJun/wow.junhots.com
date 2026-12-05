@@ -90,8 +90,13 @@ const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.d
 fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
 // a level 15 Orc with Ragefire Chasm quests: one done, one in the log, one ready to hand in (Dungeons "Ready?", 5 Dec)
 const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(DUNQ));
-fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
+// wearing Robe of Evocation and Subterranean Cape (Ragefire Chasm drops), nothing on the wrists or in the hands
+fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14150,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
   `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n}\n`);
+// a level 40 Warlock with no points in Demonology (Class macros: a talent macro it can't have greys out, 5 Dec)
+const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
+fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
+  `["talents"] = {\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
 // Waylaid Crates: 25 Tin Ore in the bags (fills Apprentice Ore's Tin Ore bundle), 5 Copper Ore in the bank
 const CRATES = path.join(TMP, 'crates', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(CRATES));
 fs.writeFileSync(CRATES, `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
@@ -321,7 +326,7 @@ function pages() {
   {
     const { execFileSync } = require('child_process');
     const vers = {};
-    for (const n of ['GearSnapshot', 'JunhotsGuide']) {
+    for (const n of ['GearSnapshot', 'JunhotsGuide', 'JunhotsGear']) {
       try {
         const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'downloads', n + '.json'), 'utf8')).addon;
         const toc = execFileSync('unzip', ['-p', path.join(ROOT, 'downloads', n + '.zip'), `${n}/${n}.toc`]).toString();
@@ -399,6 +404,20 @@ function pages() {
     await until(pg, async () => await rows() > 0);
     const zl = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.zn')].map(t => t.textContent.trim()));
     zl.length && zl.every(t => t === 'The Barrens') && /z=The\+Barrens/.test(pg.url()) && !/v=zones/.test(pg.url()) ? ok('quests', '/quest/?v=zones', `a zone opens its ${zl.length}+ quests in the list`) : fail('quests', '/quest/?v=zones', `clicking The Barrens gave ${zl.length} rows (${[...new Set(zl)].slice(0, 3)}) at ${pg.url()}`);
+    // the overview map: pins of two nearby zones (Durotar 39,58 and The Barrens 56,20 on Kalimdor) never cover each other or a name,
+    // and keep their east/west order (5 Dec: "The Barrens" sat on top of pin 1 and "Durotar")
+    await pg.goto(BASE + 'quest/1527', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-world .hq-wp').length >= 2), 10000);
+    const wm = await pg.evaluate(() => {
+      const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      const ps = [...document.querySelectorAll('.hq-world .hq-wp')], boxes = [];
+      ps.forEach(p => { boxes.push(R(p.querySelector('.hq-disc'))); const em = p.querySelector('em'); if (em && !em.hidden && em.offsetWidth) boxes.push(R(em)); });
+      let hits = 0; for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (over(boxes[i], boxes[j])) hits++;
+      const x = n => { const p = ps.find(q => q.dataset.n === n); return p ? R(p.querySelector('.hq-disc')).left : null; };
+      // a pin moved aside keeps a dot at its true spot with a thin line to it (board, 5 Dec): one dot and one line per moved pin
+      const dots = [...document.querySelectorAll('.hq-world .hq-wd')].map(d => d.dataset.n), lines = document.querySelectorAll('.hq-world line.hq-co').length;
+      return { n: ps.length, hits, west: x('3') < x('1'), dots, lines, labels: ps.map(p => (p.querySelector('em') || {}).textContent || '').join(' | ') };
+    });
+    !wm.hits && wm.west && wm.dots.join() === '3' && wm.lines === 1 ? ok('quests', '/quest/1527', `overview map: ${wm.n} pins, no pin or name covers another (${wm.labels}); moved pin 3 has its true-spot dot`) : fail('quests', '/quest/1527', 'overview map: ' + JSON.stringify(wm));
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
   }
@@ -466,6 +485,21 @@ function pages() {
     const ql = await pg.$$eval('.qh .ql', e => e.map(x => x.textContent.trim()).filter(Boolean));
     ql.length && ql.every(t => /^level \d+( · from \d+)?$/.test(t)) && ql.some(t => /from/.test(t))
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
+    // drops that beat what you wear now (wowf.io idea #8): the same verdict as the Items pages, never on what you can't use
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.loot .tg.wu').length > 0), 10000);
+    const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
+    const line = await pg.evaluate(() => (document.getElementById('dans') || {}).textContent || '');
+    const cls = await pg.evaluate(() => (document.getElementById('cls') || {}).value);
+    const pc = await pg.evaluate(() => [...document.querySelectorAll('.loot .pc')].every(e => e.title === 'Drop chance'));
+    console.log('    worn marks: ' + JSON.stringify(wu));
+    // the file wears a two-hand staff: one-handers are scored against it (weapons are one slot), never as an "empty slot" (board, 5 Dec)
+    !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && /^▲ \+\d/.test(wu['Satyrskin Cloak']) && cls === 'Warlock' && pc &&
+      /^Worth a run now: Satyrskin Cloak \+[\d.]+ and Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
+    // an off-hand item next to a two-hander: not an empty slot, it needs a one-hander
+    await pg.goto(BASE + 'item/15926', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Upgrade for you/.test((document.querySelector('.hd-up') || {}).textContent || '')), 10000);
+    const oh = await pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || '');
+    /^Goes beside a one-hander\. You use a two-hander, Defias Mage Staff\.$/.test(oh) ? ok('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh) : fail('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh);
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : ok('dungeon', '/dungeons/', 'no script errors');
     await pg.context().close();
   }
@@ -490,7 +524,7 @@ function pages() {
       ? ok('spells', '/class-spells/', 'two ranks at level 60 say R9 and R10') : fail('spells', '/class-spells/', 'Shadow Bolt chips: ' + chipTx.join(','));
     {
       const dir = path.join(ROOT, 'class-spells', 'data'), bad = [];
-      for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json')) {
+      for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json' && f !== 'macros.json')) {
         for (const sp of JSON.parse(fs.readFileSync(path.join(dir, f))).s) {
           const keys = sp[4].map(r => r[1] + '|' + r[9]);
           if (new Set(keys).size !== keys.length) bad.push(`${f} ${sp[0]}: the same rank twice (${keys.join(', ')})`);
@@ -518,12 +552,45 @@ function pages() {
     await pg.keyboard.press('Escape');
     await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
     s.h1 === 'Warlock spells' && /Level 15/.test(s.you) ? ok('spells', '/class-spells/', 'game file: Warlock, level 15') : fail('spells', '/class-spells/', `game file: ${s.h1}, "${s.you}"`);
+    // macros: a talent macro shows a Talent chip; a level 40 file with 0 points in Demonology greys out Fast demon swap (Fel Domination), not the others
+    await pg.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-mc')).length > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALF);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /Level 40/.test((await st()).you), 6000);
+    const mt = await pg.evaluate(() => { const c = [...document.querySelectorAll('.cs-mc')], f = c.find(x => /Fast demon swap/.test(x.querySelector('b').textContent));
+      return { chip: f && (f.querySelector('.cs-tag.t') || {}).title, off: f && f.classList.contains('later'), others: c.filter(x => x !== f && !x.querySelector('.cs-tag.t') && x.classList.contains('later') && +x.querySelector('.cs-mlv').textContent.replace(/\D/g, '') <= 40).map(x => x.querySelector('b').textContent),
+        chips: document.querySelectorAll('.cs-mc .cs-tag.t').length }; });
+    mt.chips === 1 && /Fel Domination \(Demonology talent/.test(mt.chip || '') && /0 in Demonology/.test(mt.chip || '') && mt.off && !mt.others.length
+      ? ok('spells', '/class-spells/?v=macros', 'Fast demon swap: Talent chip, greyed with 0 points in Demonology') : fail('spells', '/class-spells/?v=macros', JSON.stringify(mt));
     pg.errs.length ? fail('spells', '/class-spells/', pg.errs.join(' | ')) : ok('spells', '/class-spells/', 'no script errors');
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'class-spells/?c=druid&s=moonfire', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
     const w = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     !w ? ok('spells', '/class-spells/ (phone)', 'fits a 390px phone') : fail('spells', '/class-spells/ (phone)', 'wider than the phone');
+    // macros (5 Dec, idea #12): every class has some, each fits the game's 255 characters and names its spells
+    {
+      const mac = JSON.parse(fs.readFileSync(path.join(ROOT, 'class-spells', 'data', 'macros.json'), 'utf8')), bad = [];
+      for (const [c, list] of Object.entries(mac)) {
+        if (list.length < 6) bad.push(c + ': only ' + list.length);
+        for (const m of list) {
+          if (m[4].length > 255) bad.push(`${c} "${m[0]}": ${m[4].length} characters`);
+          if (!(m[2] >= 1 && m[2] <= 60)) bad.push(`${c} "${m[0]}": level ${m[2]}`);
+          for (const n of (m[5].match(/\{[^}]+\}/g) || []).map(x => x.slice(1, -1))) if (!m[6][n]) bad.push(`${c} "${m[0]}": no icon for ${n}`);
+        }
+      }
+      Object.keys(mac).length === 9 && !bad.length ? ok('spells', '/class-spells/data/macros.json', `${Object.values(mac).flat().length} macros, all under 255 characters`) : fail('spells', '/class-spells/data/macros.json', bad.slice(0, 4).join(' | ') || 'not 9 classes');
+    }
+    await ph.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-mc')).length > 0, 10000);
+    await ph.click('.cs-mc .cs-copy'); await ph.waitForTimeout(250);
+    const mc = await ph.evaluate(() => ({ n: document.querySelectorAll('.cs-mc').length, btn: document.querySelector('.cs-mc .cs-copy').textContent,
+      wide: document.documentElement.scrollWidth > innerWidth + 1, icons: document.querySelectorAll('.cs-mw .cs-msp img').length }));
+    mc.n >= 6 && /^(Copied|Press Ctrl\+C)$/.test(mc.btn) && !mc.wide && mc.icons > 0
+      ? ok('spells', '/class-spells/?v=macros', `Warlock macros: ${mc.n}, Copy works ("${mc.btn}"), fits a phone`) : fail('spells', '/class-spells/?v=macros', JSON.stringify(mc));
+    ph.errs.length ? fail('spells', '/class-spells/?v=macros', ph.errs.join(' | ')) : 0;
     await ph.context().close();
   }
 
@@ -775,6 +842,20 @@ function pages() {
     else r.n === 0 ? ok('spirit', '/gear-upgrades/', 'Frost Mage L36: no Spirit note (mana users get Spirit from the weights alone)') : fail('spirit', '/gear-upgrades/', 'Spirit note shown for a Mage: ' + JSON.stringify(r));
     await pg.context().close();
   }
+  // ---- level 60: boss-fight scoring (5 Dec): the notes say so, Stamina is marked an estimate, warriors get no Spirit there ----
+  for (const L of [60, 36]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
+    await pg.evaluate(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
+    const r = await pg.evaluate(() => { const t = document.getElementById('notes').textContent, v = document.getElementById('lv60');
+      return { boss: t.includes('At level 60 there is no XP') && !!v && v.getBoundingClientRect().height > 0, sta: /Stamina [0-9.]+ \(estimate\)/.test(t), staAny: /Stamina [0-9.]+/.test(t), spi: document.querySelectorAll('#toplist .tg.spi').length }; });
+    if (L === 60) r.boss && (r.sta || !r.staAny) && r.spi === 0
+      ? ok('level60', '/gear-upgrades/', 'Fury L60: the data line and notes explain boss-fight scoring, Stamina marked estimate' + (r.sta ? '' : ' (not in top 6)') + ', no Spirit picks')
+      : fail('level60', '/gear-upgrades/', 'Fury L60: ' + JSON.stringify(r));
+    else !r.boss && !r.sta ? ok('level60', '/gear-upgrades/', 'Fury L36: leveling notes only') : fail('level60', '/gear-upgrades/', 'Fury L36 shows level 60 notes: ' + JSON.stringify(r));
+    await pg.context().close();
+  }
 
   // ---- chain: a quest page lists its whole chain as numbered steps (4 Dec, the doubled name Jun saw) ----
   console.log('chain: quest pages list the chain in order');
@@ -973,6 +1054,15 @@ function pages() {
       const c2 = await t2('.hd-cost');
       /Arcanite Bar\s*×6/.test(c2) && !/Arcanite Bar\s*×6\s*make it/.test(c2) && !/Essence of Earth\s*×6\s*make it/.test(c2) ? ok('items', '/recipe/16742', 'cost to craft never makes Arcanite Bar or Essence of Earth by transmute (cooldown)')
         : fail('items', '/recipe/16742', 'cost card: ' + c2.slice(0, 300));
+      // cooldown crafts are in the data with their cooldown (Mooncloth was missing: board review 5 Dec), and the page says it
+      const RXI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
+      const cdMiss = [[18560, 345600, 'Mooncloth'], [17187, 172800, 'Transmute: Arcanite'], [11479, 86400, 'Transmute: Iron to Gold']].filter(([id, t, n]) => !RXI[id] || RXI[id][0] !== n || RXI[id][11] !== t);
+      await p2.goto(BASE + 'recipe/18560', { waitUntil: 'load' }); await until(p2, async () => /once every/.test(await t2('.hd-cd')), 10000);
+      const cdt = await t2('.hd-cd');
+      // and no vendor price from a seller who only stocks a few (Vi'el sells 2 Felcloth at a time)
+      const moon = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'r60.json'), 'utf8'))['18560'] || { r: [] };
+      const felV = (moon.r.find(a => a[0] === 14256) || [])[5];
+      !cdMiss.length && felV === 0 && moon.l === 230 && moon.lc === 250 && /You can make it once every 4 days/.test(cdt) ? ok('items', '/recipe/18560', 'cooldown crafts in the data; Mooncloth: skill ' + moon.l + ', Felcloth not a vendor price, "' + cdt + '"') : fail('items', '/recipe/18560', 'missing or wrong: ' + JSON.stringify(cdMiss) + ' Felcloth vendor ' + felV + ' skill ' + moon.l + ' page: ' + cdt);
       await p2.context().close();
     }
     // the Recipes list: one profession, known recipes ticked

@@ -145,7 +145,7 @@ PALADIN = {
 DR = dict(cls='DRUID', ckey='ClassDruid', cid=11, race='RaceTauren')
 DRUID = {
     'balance': cfg(spec='balance', tmpl='balance-druid-L30', key='balanceDruid', talents='5532220115501351--505', main=0, rot=apls.DRUID_CASTER,
-                   phys=False, wsets=['2h', 'held'], delta=dict(CD, arcane=20, nature=20), ref='sp', tank_engine=False, ranged=True, **DR),
+                   boss_rot=tapl('balance-druid-L30'), phys=False, wsets=['2h', 'held'], delta=dict(CD, arcane=20, nature=20), ref='sp', tank_engine=False, ranged=True, **DR),
     'feral': cfg(spec='feral', tmpl='feral-druid-L30', key='feralCatDruid', talents='050022-55000032023012125001-055', main=1,
                  rot=tapl('feral-druid-L30'), phys=True, wsets=['2h'], delta=dict(MD, int=20, mp5=10), ref='ap', form_speed=1.0, **DR),
     'bear': cfg(spec='bear', tmpl='feral-bear-druid-L22', key='feralBearDruid', talents='-5503003212310212551-055', main=1,

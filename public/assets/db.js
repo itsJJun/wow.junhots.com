@@ -8,7 +8,7 @@
    your auction house) and /assets/trend.js. Your game files (Gear Snapshot) add your gear, bags, recipes and skill. */
 (function () {
   'use strict';
-  var root = document.getElementById('dbp'); if (!root) return;
+  var root = document.getElementById('dbp'), DUNGEONS = /^\/dungeons\//.test(location.pathname); if (!root && !DUNGEONS) return;
   var ICON = 'https://wow.zamimg.com/images/wow/icons/medium/', ICONL = 'https://wow.zamimg.com/images/wow/icons/large/';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var nf = function (n) { return Number(n).toLocaleString('en-US'); };
@@ -35,6 +35,14 @@
   }
   function ic(name, cls, q) {
     return name ? '<img class="' + (cls || 'hd-ic') + (q != null ? ' q' + q : '') + '" src="' + ICON + esc(name) + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<span class="' + (cls || 'hd-ic') + ' none"></span>';
+  }
+  // a craft with a cooldown: "Once every 4 days" (the game's own text = Forever) or Classic's spell data (said so)
+  function cdText(t) { var d = t / 86400, h = t / 3600; return d >= 1 && d === Math.round(d) ? (d === 1 ? 'once a day' : 'once every ' + d + ' days') : h >= 1 ? (h === 1 ? 'once an hour' : 'once every ' + Math.round(h) + ' hours') : 'once every ' + Math.round(t / 60) + ' minutes'; }
+  function cdFact(r) {
+    if (!r.cd) return '';
+    var t = cdText(r.cd[0]), c = r.cd[1] === 'c';
+    return '<div class="hd-fact hd-cd" title="' + (c ? 'From Classic\'s spell data: Forever may differ' : 'From the game\'s own recipe text') + '">' + ic('spell_holy_borrowedtime', 'hd-ic') +
+      '<span>You can make it <b>' + t + '</b>' + (c ? ' <i>(Classic)</i>' : '') + '</span></div>';
   }
   function pic(p) { return '<img class="hd-pi" src="/assets/ui/p-' + p + '.webp" alt="" title="' + esc(PROF[p] || '') + '">'; }
   var slugify = function (s) { return String(s).toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item'; };
@@ -131,13 +139,12 @@
     if (raw) return Promise.resolve(buildRx(raw));
     return RXP || (RXP = fetch('/recipe/data/index.json').then(function (r) { return r.json(); }).then(buildRx).catch(function () { return null; }));
   }
-  // recipes on a cooldown never count as "make it": one cast a day can't make a stack (board review 5 Dec). Classic
-  // spell_template RecoveryTime / CategoryRecoveryTime > 0 among our recipes: the transmutes and Refined Scale of Onyxia
-  var COOLDOWN = { 11479: 1, 11480: 1, 17187: 1, 17559: 1, 17560: 1, 17561: 1, 17562: 1, 17563: 1, 17564: 1, 17565: 1, 17566: 1, 22430: 1, 25146: 1 };
+  // recipes on a cooldown (index row [11] = seconds: the transmutes, Mooncloth...) never count as "make it": one cast a
+  // day can't make a stack (board review 5 Dec)
   function buildRx(d) {
     if (d.__rx) return d.__rx;
     var by = {}, vend = {};
-    Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8] && !COOLDOWN[k] && !/^Transmute:/.test(v[0])) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
+    Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8] && !v[11]) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
     return (d.__rx = { r: d.r, by: by, vend: vend, p: d.p || {} });
   }
   function unitCost(id, P, RX, depth) {   // -> {c: copper each, how: 'vendor' | 'AH' | 'make', from: [[id, count, how]]} or null
@@ -259,6 +266,7 @@
   var WP = null;
   function weights() { return WP || (WP = fetch('/item/data/w.json').then(function (r) { return r.json(); }).catch(function () { return null; })); }
   var RANGED_INV = { 15: 1, 25: 1, 26: 1 };
+  var WPN = { 13: 1, 21: 1, 17: 1, 14: 1, 22: 1, 23: 1 };
   var SLOTS = { 1: [1], 2: [2], 3: [3], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 16: [15], 13: [16], 17: [16], 21: [16], 22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18], 28: [18] };
   // the same score as Gear upgrades (/assets/gear-score.js): stats x weights for the level, weapon DPS and speed, racial bonus
   // how every page prints an upgrade: the score gained, "+11.1" (board, 5 Dec); WSGEAR.upgradeLabel when gear-score.js has it
@@ -296,6 +304,34 @@
       return out;
     }));
   }
+  // the verdict for one item against what you wear (Items pages and Dungeons use the same): {no: why} | {nost} | {wear} | {lab, mine, vsc, vs}
+  function judge(x, W, WORN, me) {
+    if (x.cm && !(x.cm & CMASK[me.cid])) return { no: 'Only for ' + esc(x.cmn || 'other classes') + '.' };
+    if (x.c === 4 && x.s >= 1 && x.s <= 4 && x.inv !== 16) {
+      var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return { no: CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.' };
+    }
+    if (x.c === 2 && W.wprof[me.cid] && W.wprof[me.cid].indexOf(x.s) < 0) return { no: CNAME[me.cid] + 's can\'t use ' + esc(x.ty) + '.' };
+    var GRu = window.WSGEAR || {};   // shields and relics: the same rules as Gear upgrades (a thread saw a Warlock offered a shield, 5 Dec)
+    if (x.c === 4 && x.s === 6 && GRu.SHIELD_USERS && !GRu.SHIELD_USERS[me.cid]) return { no: CNAME[me.cid] + 's can\'t use shields.' };
+    if (x.c === 4 && GRu.RELIC_OWNER && GRu.RELIC_OWNER[x.s] && GRu.RELIC_OWNER[x.s] !== me.cid) return { no: 'Only for ' + CNAME[GRu.RELIC_OWNER[x.s]] + 's.' };
+    if (!x.st) return { nost: 1 };
+    var mine = score(W, me, x.st, x.w && x.w[0], x.w && x.w[1], x.inv, x.inv === 22 || x.inv === 14 || x.inv === 23 ? 'off' : 'main');
+    if (!WORN) return { mine: mine };
+    if (WPN[x.inv]) {   // weapons count as one slot, as on Gear upgrades: a two-hander, or both hands together (board, 5 Dec)
+      var mh = WORN[16], oh = WORN[17], two = !!(mh && mh.inv === 17), offh = x.inv === 14 || x.inv === 22 || x.inv === 23;
+      if ((mh && mh.id === x.id) || (oh && oh.id === x.id)) return { wear: 1, mine: mine };
+      var sM = mh ? score(W, me, mh.st, mh.dps, mh.sp, mh.inv || 13, 'main') : 0, sO = oh && !two ? score(W, me, oh.st, oh.dps, oh.sp, oh.inv || 22, 'off') : 0;
+      var now = sM + sO, rep = x.inv === 17 ? null : offh ? oh : mh;
+      if (offh && two) return { two: 1, mine: mine, vsc: now, vs: { e: mh, s: 16, sc: now } };
+      var pair = x.inv === 17 ? mine : offh ? sM + mine : mine + sO;
+      var vs = x.inv === 17 ? { e: mh || oh, plus: mh && oh && !two ? oh : null, s: 16, sc: now } : { e: rep, s: offh ? 17 : 16, sc: now };
+      return { lab: rep || x.inv === 17 && now ? upLabel(pair, now) : upLabel(mine, 0), mine: pair, vsc: now, vs: vs };
+    }
+    var slots = SLOTS[x.inv], worn = slots.map(function (s) { var e = WORN[s]; return e ? { e: e, s: s, sc: score(W, me, e.st, e.dps, e.sp, e.inv || x.inv, s === 17 ? 'off' : 'main') } : { s: s, sc: 0 }; });
+    var vs = worn.sort(function (a, b) { return a.sc - b.sc; })[0];
+    if (vs.e && vs.e.id === x.id) return { wear: 1, mine: mine };
+    return { lab: upLabel(mine, vs.sc), mine: mine, vsc: vs.sc, vs: vs };
+  }
   function upgradePanel(x, W, WORN) {
     if (!SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return '';
     var me = mySpec(W.W || {});
@@ -303,25 +339,16 @@
     if (!me) return '<div class="hd-up">' + head + '<p class="hq-q">Load your game files, or pick your class on <a href="/">Home</a>, to see.</p></div>';
     var who = esc(me.name || CNAME[me.cid]) + ' <i>· ' + esc(me.spec.replace(/^./, function (c) { return c.toUpperCase(); })) + ' ' + CNAME[me.cid] + ' ' + (GAME ? me.lv : '') + '</i>';
     var no = function (t) { return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + t + '</p></div>'; };
-    if (x.cm && !(x.cm & CMASK[me.cid])) return no('Only for ' + esc(x.cmn || 'other classes') + '.');
-    if (x.c === 4 && x.s >= 1 && x.s <= 4 && x.inv !== 16) {
-      var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return no(CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.');
-    }
-    if (x.c === 2 && W.wprof[me.cid] && W.wprof[me.cid].indexOf(x.s) < 0) return no(CNAME[me.cid] + 's can\'t use ' + esc(x.ty) + '.');
-    var GRu = window.WSGEAR || {};   // shields and relics: the same rules as Gear upgrades (a thread saw a Warlock offered a shield, 5 Dec)
-    if (x.c === 4 && x.s === 6 && GRu.SHIELD_USERS && !GRu.SHIELD_USERS[me.cid]) return no(CNAME[me.cid] + 's can\'t use shields.');
-    if (x.c === 4 && GRu.RELIC_OWNER && GRu.RELIC_OWNER[x.s] && GRu.RELIC_OWNER[x.s] !== me.cid) return no('Only for ' + CNAME[GRu.RELIC_OWNER[x.s]] + 's.');
-    if (!x.st) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
-    var mine = score(W, me, x.st, x.w && x.w[0], x.w && x.w[1], x.inv, x.inv === 22 || x.inv === 14 || x.inv === 23 ? 'off' : 'main');
+    var J = judge(x, W, GAME ? WORN || {} : null, me);
+    if (J.no) return no(J.no);
+    if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
     var later = x.rl > me.lv && GAME ? ' <span class="hd-lv">at level ' + x.rl + '</span>' : '';
     if (!GAME) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q"><button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to see if it beats what you wear.</p></div>';
-    WORN = WORN || {};
-    var slots = SLOTS[x.inv], worn = slots.map(function (s) { var e = WORN[s]; return e ? { e: e, s: s, sc: score(W, me, e.st, e.dps, e.sp, e.inv || x.inv, s === 17 ? 'off' : 'main') } : { s: s, sc: 0 }; });
-    if (x.inv === 17) { var oh = WORN[17]; if (oh) worn[0].sc += score(W, me, oh.st, oh.dps, oh.sp, oh.inv || 22, 'off'), worn[0].plus = oh; }
-    var vs = worn.sort(function (a, b) { return a.sc - b.sc; })[0];
-    if (vs.e && vs.e.id === x.id) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
+    if (J.two) return no('Goes beside a one-hander. You use a two-hander, <a href="' + iurl(J.vs.e.id, J.vs.e.sl) + '">' + esc(J.vs.e.n) + '</a>.');
+    if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
+    var vs = J.vs, mine = J.mine;
     var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
-    var lab = upLabel(mine, vs.sc);
+    var lab = J.lab;
     if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' +
       (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' +
       '<p class="hd-sc">Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
@@ -539,7 +566,7 @@
     return out;
   }
   function recipePage(r) {
-    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
+    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
     var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var h = '<div class="hq hd hd-rec">' +
@@ -548,7 +575,7 @@
       '<div class="hq-meta">' + meta + '</div></div>' + shareBtn(location.origin + rurl(r.id, r.sl)) + '</header>' +
       '<div class="hd-top"><div class="hd-tcol">' + (made ? '<div class="hd-makes"><span class="hd-k">Makes' + (made[4] > 1 ? ' ' + made[4] : '') + '</span>' + ilink(made) + '</div>' : '') + tt +
       '<div class="hd-skill"><span class="hd-k">Skill</span>' + skillBar(r, null) + '<p id="hdSkill"></p></div><div id="hdKnown"></div></div>' +
-      '<div class="hd-side"><div id="hdCost">' + costPanel(r, null) + '</div>' + (r.tools ? '<div class="hd-fact"><img src="/assets/icons/inv_misc_gear_01.webp" alt=""><span>Needs ' + esc(r.tools.join(', ')) + '</span></div>' : '') + '</div></div>' +
+      '<div class="hd-side"><div id="hdCost">' + costPanel(r, null) + '</div>' + (r.tools ? '<div class="hd-fact"><img src="/assets/icons/inv_misc_gear_01.webp" alt=""><span>Needs ' + esc(r.tools.join(', ')) + '</span></div>' : '') + cdFact(r) + '</div></div>' +
       '<div class="hq-rule"></div><h2 class="hd-h2">How to learn it</h2><div class="hd-grid">' + learnPanel(r).join('') + '</div>' +
       '<p class="hq-srcs"><a href="/about/" title="Recipes: Profession leveling data (Forever), the game\'s own files and Blizzard\'s Forever recipe data. Trainer prices and drop chances marked C: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
@@ -970,6 +997,28 @@
   }
 
   // ------------------------------------------------------------------ start
+  if (DUNGEONS) {   // Dungeons (wowf.io idea #8): which boss drops beat what you wear, judged exactly like the Items pages
+    window.wsWornUps = function (ids) {
+      return new Promise(function (ok) { game(ok); setTimeout(ok, 4000); }).then(function () {
+        if (!GAME) return null;
+        var sh = {}; ids.forEach(function (i) { sh[i % 100] = 1; });
+        return Promise.all([weights(), wornData()].concat(Object.keys(sh).map(function (n) {
+          return fetch('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
+        }))).then(function (r) {
+          var W = r[0], WORN = r[1] || {}, all = {}, me = W && mySpec(W.W || {}), out = {};
+          if (!me) return null;
+          r.slice(2).forEach(function (d) { for (var k in d) all[k] = d[k]; });
+          ids.forEach(function (id) {
+            var x = all[id]; if (!x || !SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return;
+            var J = judge(x, W, WORN, me);
+            if (J.lab) out[id] = { lab: J.lab, by: J.vs.e ? J.vs.e.n + (J.vs.plus ? ' and ' + J.vs.plus.n : '') : '', mine: J.mine, vsc: J.vsc, rl: x.rl || 0 };
+          });
+          return { me: me, ups: out };
+        });
+      });
+    };
+    return;
+  }
   if (/^\/waylaid-crates\//.test(location.pathname)) {   // Waylaid Crates (crates.js) draws with these helpers
     if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: prices, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
       houseName: houseName, ago: ago, game: game, getGame: function () { return GAME; } });

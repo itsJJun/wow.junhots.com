@@ -228,10 +228,10 @@
    "why": "going back"
   },
   "page:catchUp0": {
-   "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, each part in its order, a stop once what it needs is done, a dungeon after its pick-ups outside, 40-quest log), then the page's dunFix, never with more breaks than the page's order by its trip check; only when less travel (orderSecs). The step box shows the GPS mark when the order differs from the page. Tests: gps_test.py, dun_gps_test.py",
+   "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, the zone you are in first, each part in its order, a stop once what it needs is done, a held dungeon after its pick-ups outside, 40-quest log), then the page's dunFix (pick-only, 0.3.74), never with more breaks than the page's order by its trip check; only when less travel (orderSecs). farCut is not redone in game: the page's cut reaches the guide in the plan. Step box GPS mark when the order differs. Tests: gps_test.py, dun_gps_test.py",
    "fp": "73f9bbdfb557",
-   "status": "todo",
-   "why": "going back. Not yet: the page's dunFix now only moves a pickup's stop before its dungeon (5 Dec play check: moving the dungeon later or joining two visits flipped between file loads, Gnomeregan, Razorfen Downs). Guide 0.3.73 DunFix still also does those two; drop them, then status live"
+   "status": "live",
+   "why": "going back"
   },
   "page:catchUpDone": {
    "status": "paste",
@@ -331,8 +331,10 @@
    "why": "drawing the page"
   },
   "page:dunLate": {
-   "status": "paste",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
+   "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. Test: dun_gps_test.py",
+   "fp": "c547219d937d",
+   "status": "live",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first)"
   },
   "page:dunQ": {
    "status": "paste",
@@ -1054,8 +1056,10 @@
    "why": "reaches the addon in the pasted plan"
   },
   "page:tripSim": {
-   "status": "paste",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) reaches the addon in the pasted plan"
+   "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. Test: dun_gps_test.py",
+   "fp": "7e9c9022a987",
+   "status": "live",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first)"
   },
   "page:tripSvg": {
    "status": "page",

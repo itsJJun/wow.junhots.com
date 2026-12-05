@@ -21,9 +21,9 @@
   var plain = function (t) { return String(t || '').replace(/[\u0001\u0002]/g, ''); };
   function ic(name) { return '<img class="cs-ic" src="' + ICON + esc(name || 'inv_misc_questionmark') + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'; }
 
-  var P = new URLSearchParams(location.search), IDX = null, D = null, GAME = null;
+  var P = new URLSearchParams(location.search), IDX = null, D = null, GAME = null, MAC = null;
   var who = window.WFCHAR ? WFCHAR.get() : {};
-  var S = { c: (P.get('c') || who.cls || 'WARRIOR').toUpperCase(), v: P.get('v') === 'ranks' ? 'ranks' : 'new', f: P.get('f') || '', q: P.get('q') || '', open: {}, rk: {}, deep: P.get('s') || '' };
+  var S = { c: (P.get('c') || who.cls || 'WARRIOR').toUpperCase(), v: P.get('v') === 'ranks' || P.get('v') === 'macros' ? P.get('v') : 'new', f: P.get('f') || '', q: P.get('q') || '', open: {}, rk: {}, deep: P.get('s') || '' };
   if (!CL.some(function (x) { return x[0] === S.c; })) S.c = 'WARRIOR';
   var cls = function () { return CL.filter(function (x) { return x[0] === S.c; })[0]; };
   var level = function () { return GAME && GAME.cls === S.c ? GAME.level : who.cls === S.c ? +who.level || 0 : 0; };
@@ -31,7 +31,7 @@
   function url() {
     var p = new URLSearchParams();
     if (S.c !== ((who.cls || 'WARRIOR').toUpperCase())) p.set('c', S.c.toLowerCase());
-    if (S.v === 'ranks') p.set('v', 'ranks'); if (S.f) p.set('f', S.f); if (S.q) p.set('q', S.q);
+    if (S.v !== 'new') p.set('v', S.v); if (S.f) p.set('f', S.f); if (S.q) p.set('q', S.q);
     var q = p.toString(); history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
   }
   function shown() {
@@ -93,14 +93,16 @@
       }).join('') + '</div>' +
       '<div class="cs-bar"><div class="cs-seg" role="group" aria-label="Show">' +
       '<button type="button" data-v="new"' + (S.v === 'new' ? ' aria-pressed="true"' : '') + ' title="Each spell once, at the level you first get it">New spells</button>' +
-      '<button type="button" data-v="ranks"' + (S.v === 'ranks' ? ' aria-pressed="true"' : '') + ' title="Every rank at the level the trainer teaches it, with the cost per level">Every rank</button></div>' +
-      '<div class="cs-seg" role="group" aria-label="Filter">' +
+      '<button type="button" data-v="ranks"' + (S.v === 'ranks' ? ' aria-pressed="true"' : '') + ' title="Every rank at the level the trainer teaches it, with the cost per level">Every rank</button>' +
+      '<button type="button" data-v="macros"' + (S.v === 'macros' ? ' aria-pressed="true"' : '') + ' title="Ready-to-paste macros for this class">Macros</button></div>' +
+      (S.v === 'macros' ? '' : '<div class="cs-seg" role="group" aria-label="Filter">' +
       '<button type="button" data-f=""' + (!S.f ? ' aria-pressed="true"' : '') + '>All</button>' +
       '<button type="button" data-f="c"' + (S.f === 'c' ? ' aria-pressed="true"' : '') + '><i class="d c"></i>Changed <small>' + nC + '</small></button>' +
-      '<button type="button" data-f="n"' + (S.f === 'n' ? ' aria-pressed="true"' : '') + '><i class="d n"></i>New <small>' + nN + '</small></button></div>' +
-      '<label class="cs-q"><input type="search" placeholder="Find a spell" value="' + esc(S.q) + '" aria-label="Find a spell"></label>' +
+      '<button type="button" data-f="n"' + (S.f === 'n' ? ' aria-pressed="true"' : '') + '><i class="d n"></i>New <small>' + nN + '</small></button></div>') +
+      '<label class="cs-q"><input type="search" placeholder="' + (S.v === 'macros' ? 'Find a macro' : 'Find a spell') + '" value="' + esc(S.q) + '" aria-label="' + (S.v === 'macros' ? 'Find a macro' : 'Find a spell') + '"></label>' +
       '<span class="cs-you">' + (lv ? 'Level <b>' + lv + '</b>' + (nowCost ? ' · ' + coin(nowCost) + ' to train to here' : '') : '<button type="button" class="cs-load" data-ws-files>Load your game files</button> to mark your level') + '</span></div>' +
       '<div class="cs-list">';
+    if (S.v === 'macros') { var yy = scrollY; root.innerHTML = html + macros(lv) + '</div>'; scrollTo(0, yy); return; }
     lvs.forEach(function (l) {
       var ahead = lv && l > lv ? l - lv : 0, past = lv && l <= lv;
       html += '<section class="cs-lv' + (past ? ' past' : '') + (lv && l > lv && (lvs.filter(function (x) { return x > lv; })[0] === l) ? ' next' : '') + '">' +
@@ -112,6 +114,41 @@
     html += '</div><p class="cs-foot">Numbers at the level you learn each rank, without talents or gear. Forever: the game files. Classic: CMaNGOS. ' +
       'Trainer costs: What\'s Training Forever data (MIT).</p>';
     var y = scrollY; root.innerHTML = html; scrollTo(0, y);
+  }
+  var TREES = { WARRIOR: ['Arms', 'Fury', 'Protection'], PALADIN: ['Holy', 'Protection', 'Retribution'], HUNTER: ['Beast Mastery', 'Marksmanship', 'Survival'],
+    ROGUE: ['Assassination', 'Combat', 'Subtlety'], PRIEST: ['Discipline', 'Holy', 'Shadow'], SHAMAN: ['Elemental', 'Enhancement', 'Restoration'],
+    MAGE: ['Arcane', 'Fire', 'Frost'], WARLOCK: ['Affliction', 'Demonology', 'Destruction'], DRUID: ['Balance', 'Feral Combat', 'Restoration'] };
+  // ---- macros (wowf.io idea #12): ready to paste, every spell name checked against the game's (scripts/class_macros.py)
+  function macros(lv) {
+    if (!MAC) { fetch('/class-spells/data/macros.json').then(function (r) { return r.json(); }).then(function (m) { MAC = m; draw(); }).catch(function () { MAC = {}; draw(); }); return '<p class="cs-meta">Loading the macros…</p>'; }
+    var q = S.q.trim().toLowerCase(), all = MAC[S.c] || [], list = all.filter(function (m) { return !q || (m[0] + ' ' + m[4] + ' ' + m[5]).toLowerCase().indexOf(q) >= 0; });
+    if (!list.length) return '<p class="cs-none">No macro matches. <button type="button" class="cs-load" data-clear>Show all</button></p>';
+    var what = function (m) { return esc(m[5]).replace(/\{([^}]+)\}/g, function (x, n) { var k = n.replace(/&#39;/g, "'"); return '<span class="cs-msp">' + (m[6][k] ? ic(m[6][k]) : '') + '<b>' + n + '</b></span>'; }); };
+    return '<p class="cs-mhow">Copy one, then in the game type <kbd>/macro</kbd>, make a new macro and paste it in.' + (lv ? '' : ' Load your game files to see which ones you can use yet.') + '</p>' +
+      '<div class="cs-mac">' + list.map(function (m) {
+        var later = lv && m[2] > lv, i = all.indexOf(m), tal = m[7] || [], tn = TREES[S.c] || [];
+        // a talent macro: the chip names the talent; your file's points per tree say when you can't have it yet
+        // (the save has points per tree, not each talent, so with enough points it stays on)
+        var pts = GAME && GAME.cls === S.c && GAME.pts, miss = pts ? tal.filter(function (t) { return (pts[t[1]] || 0) < t[2] + 1; }) : [];
+        var tTip = tal.map(function (t) { return t[0] + ' (' + (tn[t[1] - 1] || 'tree ' + t[1]) + ' talent, ' + (t[2] + 1) + '+ points there)'; }).join(', ');
+        var off = later || miss.length;
+        return '<article class="cs-mc' + (off ? ' later' : '') + '"><div class="cs-mh">' + ic(m[1]) + '<b>' + esc(m[0]) + '</b>' +
+          '<span class="cs-mlv"' + (later ? ' title="You get it in ' + (m[2] - lv) + ' level' + (m[2] - lv > 1 ? 's' : '') + '"' : '') + '>Level ' + m[2] + '</span>' +
+          (tal.length ? '<span class="cs-tag t" title="Needs ' + esc(tTip) + (miss.length ? '. Your file: ' + miss.map(function (t) { return (pts[t[1]] || 0) + ' in ' + (tn[t[1] - 1] || 'tree ' + t[1]); }).join(', ') : '') + '">Talent</span>' : '') +
+          (m[3] ? '<span class="cs-tag n" title="It uses a spell that is new in WoW Forever">New</span>' : '') +
+          '<button type="button" class="cs-copy" data-copy="' + i + '">Copy</button></div>' +
+          '<pre class="cs-mt">' + esc(m[4]) + '</pre><p class="cs-mw">' + what(m) + '</p></article>';
+      }).join('') + '</div><p class="cs-foot">Every spell name in these macros is checked against WoW Forever\'s own spell list. A macro holds up to 255 characters; all of these fit.</p>';
+  }
+  function copy(btn) {
+    var m = (MAC[S.c] || [])[+btn.dataset.copy]; if (!m) return;
+    var done = function () { btn.textContent = 'Copied'; btn.classList.add('ok'); setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('ok'); }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m[4]).then(done, function () { pick(btn); });
+    else pick(btn);
+  }
+  function pick(btn) {   // no clipboard: select the text, so Ctrl+C copies it
+    var pre = btn.closest('.cs-mc').querySelector('.cs-mt'), r = document.createRange(); r.selectNodeContents(pre);
+    var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); btn.textContent = 'Press Ctrl+C';
   }
   function load(c) {
     S.c = c; S.open = {}; S.rk = {};
@@ -126,6 +163,7 @@
 
   root.addEventListener('click', function (e) {
     var b;
+    if ((b = e.target.closest('[data-copy]'))) { copy(b); return; }
     if ((b = e.target.closest('[data-c]'))) { if (b.dataset.c !== S.c) load(b.dataset.c); return; }
     if ((b = e.target.closest('[data-v]'))) { S.v = b.dataset.v; S.open = {}; draw(); url(); return; }
     if ((b = e.target.closest('[data-f]'))) { S.f = b.dataset.f; draw(); url(); return; }
@@ -176,7 +214,9 @@
       if (!rec || !rec.data) return;
       var db; try { db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB; } catch (e) { return; }
       if (!db || !db.class) return;
-      var first = !GAME; GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0 };
+      var first = !GAME, pts = {};
+      if (db.talents) Object.keys(db.talents).forEach(function (k) { pts[+k] = +(db.talents[k] && db.talents[k].points) || 0; });   // points per talent tree
+      GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null };
       // your file picks your class, unless the address asked for another one
       if (first && !P.get('c') && GAME.cls !== S.c && CL.some(function (x) { return x[0] === GAME.cls; })) load(GAME.cls); else if (D) draw();
     }).catch(function () {});
