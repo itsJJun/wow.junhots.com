@@ -1057,6 +1057,17 @@ function pages() {
       ? ok('home', '/', `${w}px: ${s.n} tool cards, each with its fact, nothing cut off`) : fail('home', '/', `${w}px: ${JSON.stringify(s).slice(0, 300)} missing files ${pg.missing.slice(0, 3)}`);
     await pg.context().close();
   }
+  // the home map drifts slowly (Jun 5 Dec "more alive"), the headline stays inside the banner, and reduced motion stops it
+  for (const rm of ['no-preference', 'reduce']) {
+    const pg = await newPage(); await pg.emulateMedia({ reducedMotion: rm }); await pg.setViewportSize({ width: 1366, height: 800 });
+    await pg.goto(BASE, { waitUntil: 'load' });
+    const a = await pg.evaluate(() => { const bg = document.querySelector('.ws-top-bg'), top = document.querySelector('.ws-top'), h = document.querySelector('.ws-top h1').getBoundingClientRect(), t = top.getBoundingClientRect();
+      return { anim: getComputedStyle(bg).animationName, inside: h.left >= t.left && h.right <= t.right && h.bottom <= t.bottom, clip: getComputedStyle(top).overflow }; });
+    (rm === 'reduce' ? a.anim === 'none' : a.anim === 'ws-drift' && a.clip === 'hidden') && a.inside
+      ? ok('home', '/', rm === 'reduce' ? 'reduced motion: the map stays still' : 'the map drifts slowly inside its banner')
+      : fail('home', '/', `${rm}: ${JSON.stringify(a)}`);
+    await pg.context().close();
+  }
 
   // ---- rares: Rares (5 Dec, wowf.io idea #14): every rare on the zone map, every spot it can be at, its own loot ----
   console.log('rares: rare monsters on the zone map');
