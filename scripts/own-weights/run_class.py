@@ -54,12 +54,13 @@ def run(cfg):
     return {'source': 'own-sim', 'b': smooth(b)}, info
 
 def smooth(b):
-    """Light smoothing across neighbouring brackets (1-2-1), so one noisy sim can't swing a bracket; ends kept."""
+    """Light smoothing across neighbouring brackets (1-2-1), so one noisy sim can't swing a bracket; ends kept
+    and not mixed in."""
     out = [b[0]]
     for i in range(1, len(b) - 1):
         keys = set(b[i][1]) | set(b[i - 1][1]) | set(b[i + 1][1])
         prev = b[i - 1][1] if i > 1 else b[i][1]   # the level 1-9 bracket is a different game; don't mix it in
-        nxt = b[i + 1][1]
+        nxt = b[i + 1][1] if i < len(b) - 2 else b[i][1]   # nor the level 60 bracket (a dungeon boss, gen.DUNGEON)
         out.append([b[i][0], {k: round((prev.get(k, 0) + 2 * b[i][1].get(k, 0) + nxt.get(k, 0)) / 4, 3) for k in keys}])
     out.append(b[-1])
     return out
