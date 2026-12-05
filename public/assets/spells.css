@@ -50,7 +50,7 @@
 .cs-sp { border-radius: 5px; transition: background-color .12s var(--ease); }
 .cs-sp:hover, .cs-sp.open { background: var(--ghov); }
 .cs-sp.open { box-shadow: inset 0 0 0 1px #3a2c1d; }
-.cs-h { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr) 84px 96px 12px; align-items: center; gap: 12px; padding: 5px 10px 5px 6px; border-radius: 5px; }
+.cs-h { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, max-content) 84px 96px 12px; align-items: center; gap: 12px; padding: 5px 10px 5px 6px; border-radius: 5px; }
 .cs-h:focus-visible { outline: 2px solid #e8c170; outline-offset: 1px; }
 .cs-nm { display: grid; gap: 1px; min-width: 0; }
 .cs-nm b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .12s var(--ease); }
@@ -61,6 +61,12 @@
 .cs-tag.c { color: var(--chg); background: #e8c1701a; box-shadow: inset 0 0 0 1px #e8c17040; }
 .cs-tag.t { color: #d9b2ff; background: #b48cf01f; box-shadow: inset 0 0 0 1px #b48cf04d; cursor: help; }
 .cs-tag.n { color: var(--new); background: #7cc4ff17; box-shadow: inset 0 0 0 1px #7cc4ff3d; }
+/* what changed, in a few words (board review 5 Dec), and a tiny header over the list */
+.cs-hint { justify-self: end; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--chg); opacity: .9; }
+.cs-free { font-size: 12.5px; color: var(--gquiet); }
+.cs-hint.soft { color: var(--gquiet); opacity: 1; }
+.cs-colh { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 96px 12px; gap: 12px; padding: 2px 10px 0 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--gfaint); }
+.cs-colh span:first-child { grid-column: 2; } .cs-colh span:nth-child(2), .cs-colh span:nth-child(3) { text-align: right; }
 .cs-co { text-align: right; font-size: 13px; color: var(--gink); white-space: nowrap; }
 .cs-car { width: 0; height: 0; border: 4.5px solid transparent; border-left: 6px solid var(--gfaint); justify-self: end; transition: transform .2s var(--ease), border-color .12s var(--ease); }
 .cs-h:hover .cs-car { border-left-color: var(--gquiet); }
@@ -95,8 +101,10 @@
   .cs-cls button .cs-ic { width: 26px; height: 26px; }
 }
 @media (max-width: 760px) {
-  .cs-h { grid-template-columns: 36px minmax(0, 1fr) auto 12px; gap: 9px; }
-  .cs-co { display: none; }
+  .cs-h { grid-template-columns: 36px minmax(0, 1fr) auto 12px; grid-template-areas: "ic nm tag car" "ic hn hn car"; gap: 2px 9px; }
+  .cs-h > .cs-ic { grid-area: ic; } .cs-h > .cs-nm { grid-area: nm; } .cs-h > .cs-tag, .cs-h > span:nth-child(4) { grid-area: tag; } .cs-h > .cs-car { grid-area: car; }
+  .cs-hint { grid-area: hn; justify-self: start; max-width: none; } .cs-hint:empty { display: none; }
+  .cs-co, .cs-colh { display: none; }
   .cs-b { padding-left: 12px; }
   .cs-you { margin-left: 0; flex-basis: 100%; }
   .cs-q { max-width: none; }

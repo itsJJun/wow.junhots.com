@@ -23,14 +23,15 @@
 
   var P = new URLSearchParams(location.search), IDX = null, D = null, GAME = null, MAC = null;
   var who = window.WFCHAR ? WFCHAR.get() : {};
-  var S = { c: (P.get('c') || who.cls || 'WARRIOR').toUpperCase(), v: P.get('v') === 'ranks' || P.get('v') === 'macros' ? P.get('v') : 'new', f: P.get('f') || '', q: P.get('q') || '', open: {}, rk: {}, deep: P.get('s') || '' };
+  var last = ''; try { last = localStorage.getItem('cs.class') || ''; } catch (e) {}
+  var S = { c: (P.get('c') || who.cls || last || 'WARRIOR').toUpperCase(), v: P.get('v') === 'ranks' || P.get('v') === 'macros' ? P.get('v') : 'new', f: P.get('f') || '', q: P.get('q') || '', open: {}, rk: {}, deep: P.get('s') || '' };
   if (!CL.some(function (x) { return x[0] === S.c; })) S.c = 'WARRIOR';
   var cls = function () { return CL.filter(function (x) { return x[0] === S.c; })[0]; };
   var level = function () { return GAME && GAME.cls === S.c ? GAME.level : who.cls === S.c ? +who.level || 0 : 0; };
 
   function url() {
     var p = new URLSearchParams();
-    if (S.c !== ((who.cls || 'WARRIOR').toUpperCase())) p.set('c', S.c.toLowerCase());
+    p.set('c', S.c.toLowerCase());   // always: a link always opens the same class
     if (S.v !== 'new') p.set('v', S.v); if (S.f) p.set('f', S.f); if (S.q) p.set('q', S.q);
     var q = p.toString(); history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
   }
@@ -68,6 +69,46 @@
       '<p class="cs-tx" title="As written in WoW Forever\'s own game files (the tooltip text and numbers)">' + (r[3] ? marked(r[3]) : '<i>No tooltip text in the game files.</i>') + '</p>' +
       (r[4] ? '<div class="cs-cl"><b title="From the Classic game files">In Classic</b><p>' + marked(r[4]) + '</p></div>' : r[7] === 'n' && s[3] !== 'n' ? '<div class="cs-cl"><b>In Classic</b><p>This rank is new in WoW Forever.</p></div>' : '');
   }
+  // the biggest change from Classic in a few words, for the closed row (board review 5 Dec): level, then cost/cast/cooldown,
+  // then the tooltip's own numbers (as a % with what they are), then new / removed effects; blank when only the wording changed
+  var NOUN = /\b(damage|health|armor|mana|resistances?|threat|rage|energy|attack power|healing|absorbs?|speed|chance|duration|range)\b/i;
+  function hint(s, rank) {
+    var k = rank != null ? rank : -1;
+    if (k < 0) for (var j = s[4].length - 1; j >= 0; j--) if (s[4][j][7] === 'c') { k = j; break; }
+    if (k < 0) return '';
+    var r = s[4][k];
+    if (r[8]) return r[8] > r[1] ? 'learn ' + (r[8] - r[1]) + ' levels sooner' : 'learn ' + (r[1] - r[8]) + ' levels later';
+    if (r[6]) for (var f = 0; f < 3; f++) if (r[6][f] !== r[5][f]) {
+      var a = parseFloat(r[6][f]), b = parseFloat(r[5][f]);
+      if (f === 0 && a && b && /mana|rage|energy|health/i.test(r[5][f])) return r[5][f].replace(/^[\d.]+\s*/, '').toLowerCase() + ' cost ' + (b > a ? '+' : '−') + Math.abs(b - a);
+      if (f === 1) return 'cast ' + (r[6][f] || 'none').replace(/ cast$/, '') + ' → ' + (r[5][f] || 'none').replace(/ cast$/, '');
+      if (f === 2) return 'cooldown ' + (r[6][f] || 'none') + ' → ' + (r[5][f] || 'none');
+    }
+    var seg = function (t) { var o = []; String(t || '').replace(/\u0001([^\u0002]*)\u0002/g, function (m, x) { o.push(x); }); return o; };
+    var num = function (l) { return l.every(function (x) { return /^\d+(\.\d+)?%?\.?$/.test(x.trim()); }); };
+    var pct = function (x) {   // the change of the tooltip's marked numbers in one rank, as a %; null when they aren't simple numbers
+      var fv = seg(x[3]), cv = seg(x[4]); if (!fv.length || fv.length !== cv.length || !num(fv) || !num(cv)) return null;
+      var sf = 0, sc = 0; fv.forEach(function (v, j) { sf += parseFloat(v); sc += parseFloat(cv[j]); });
+      return sc && sf !== sc ? Math.round((sf - sc) / sc * 100) || (sf > sc ? 1 : -1) : null;
+    };
+    // the closed row in "New spells" stands for every rank: give the range over the changed ranks (rank 1 can differ from the top one)
+    var ps = (rank != null ? [r] : s[4].filter(function (x) { return x[7] === 'c'; })).map(pct).filter(function (v) { return v != null; });
+    if (ps.length) {
+      var lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps), at = r[3] ? r[3].lastIndexOf('\u0002') : -1;
+      var nn = at >= 0 ? NOUN.exec(r[3].slice(at, at + 40).replace(/[\u0001\u0002]/g, '')) : null;
+      var sg = function (v) { return (v > 0 ? '+' : '−') + Math.abs(v); };
+      return (nn ? nn[1].toLowerCase() : 'numbers') + ' ' + (lo === hi ? sg(lo) + '%' : lo < 0 && hi > 0 ? sg(lo) + '% to ' + sg(hi) + '%' : (hi < 0 ? sg(hi) + ' to ' + sg(lo) : sg(lo) + ' to ' + sg(hi)) + '%');
+    }
+    if (!r[3] || !r[4]) return '';
+    // words Forever's tooltip has that Classic's doesn't (and the other way): 3+ real words = a new or a dropped effect
+    var STOP = /^(a|an|the|of|by|to|for|and|or|in|on|at|is|are|be|you|your|it|its|with|that|this|which|while|from|up|per|sec|min|second|seconds)$/;
+    var words = function (t) { var o = {}; String(t).replace(/[\u0001\u0002]/g, '').toLowerCase().replace(/[^a-z' ]+/g, ' ').split(' ').forEach(function (w) { if (w.length > 2 && !STOP.test(w)) o[w] = 1; }); return o; };
+    var wf = words(r[3]), wc = words(r[4]), add = Object.keys(wf).filter(function (w) { return !wc[w]; }), gone = Object.keys(wc).filter(function (w) { return !wf[w]; });
+    if (add.length >= 3 && add.length > gone.length) return 'new effect';
+    if (gone.length >= 3 && gone.length > add.length) return 'effect removed';
+    if (add.length >= 3) return 'effect changed';
+    return '';   // only the wording changed: nothing worth a word in the row
+  }
   function row(i, rank) {
     var s = D.s[i], o = !!S.open[i], r = rank != null ? s[4][rank] : null;
     var sub = rank != null ? 'Rank ' + (rank + 1) + (s[1] ? ' · ' + esc(s[1]) : '') : (s[1] ? esc(s[1]) + ' · ' : '') + (s[4].length > 1 ? s[4].length + ' ranks' : '1 rank');
@@ -75,8 +116,9 @@
     var tag = r ? (r[7] === 'n' && s[3] === 'n' ? TAG.n : r[7] === 'c' ? TAG.c : r[7] === 'n' ? '<span class="cs-tag n" title="This rank is not in Classic">New rank</span>' : '') : TAG[s[3]] || '';
     return '<div class="cs-sp' + (o ? ' open' : '') + '" data-i="' + i + '"' + (rank != null ? ' data-r="' + rank + '"' : '') + ' id="' + slug(s[0]) + (rank != null ? '-' + (rank + 1) : '') + '">' +
       '<button type="button" class="cs-h" aria-expanded="' + o + '">' + ic(s[2]) +
-      '<span class="cs-nm"><b>' + esc(s[0]) + '</b><small>' + sub + '</small></span>' + (tag || '<span></span>') +
-      '<span class="cs-co">' + (cost != null ? coin(cost) : '') + '</span><i class="cs-car" aria-hidden="true"></i></button>' +
+      '<span class="cs-nm"><b>' + esc(s[0]) + '</b><small>' + sub + '</small></span>' +
+      (function (h) { return '<span class="cs-hint' + (/effect/.test(h) ? ' soft' : '') + '">' + esc(h) + '</span>'; })(/class="cs-tag c"/.test(tag) ? hint(s, rank) : '') + (tag || '<span></span>') +
+      '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges' + (rank != null ? ' for this rank' : ' for the first rank') + '"' : '') + '>' + (cost != null ? coin(cost) : (r || s[4][0])[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : '') + '</span><i class="cs-car" aria-hidden="true"></i></button>' +
       (o ? '<div class="cs-b">' + body(i) + '</div>' : '') + '</div>';
   }
   function draw() {
@@ -101,7 +143,7 @@
       '<button type="button" data-f="n"' + (S.f === 'n' ? ' aria-pressed="true"' : '') + '><i class="d n"></i>New <small>' + nN + '</small></button></div>') +
       '<label class="cs-q"><input type="search" placeholder="' + (S.v === 'macros' ? 'Find a macro' : 'Find a spell') + '" value="' + esc(S.q) + '" aria-label="' + (S.v === 'macros' ? 'Find a macro' : 'Find a spell') + '"></label>' +
       '<span class="cs-you">' + (lv ? 'Level <b>' + lv + '</b>' + (nowCost ? ' · ' + coin(nowCost) + ' to train to here' : '') : '<button type="button" class="cs-load" data-ws-files>Load your game files</button> to mark your level') + '</span></div>' +
-      '<div class="cs-list">';
+      '<div class="cs-list">' + (S.v === 'macros' ? '' : '<div class="cs-colh" aria-hidden="true"><span>Spell</span><span>What changed</span><span>Train cost</span></div>');
     if (S.v === 'macros') { var yy = scrollY; root.innerHTML = html + macros(lv) + '</div>'; scrollTo(0, yy); return; }
     lvs.forEach(function (l) {
       var ahead = lv && l > lv ? l - lv : 0, past = lv && l <= lv;
@@ -164,7 +206,7 @@
   root.addEventListener('click', function (e) {
     var b;
     if ((b = e.target.closest('[data-copy]'))) { copy(b); return; }
-    if ((b = e.target.closest('[data-c]'))) { if (b.dataset.c !== S.c) load(b.dataset.c); return; }
+    if ((b = e.target.closest('[data-c]'))) { try { localStorage.setItem('cs.class', b.dataset.c); } catch (x) {} if (b.dataset.c !== S.c) load(b.dataset.c); return; }
     if ((b = e.target.closest('[data-v]'))) { S.v = b.dataset.v; S.open = {}; draw(); url(); return; }
     if ((b = e.target.closest('[data-f]'))) { S.f = b.dataset.f; draw(); url(); return; }
     if ((b = e.target.closest('[data-clear]'))) { S.f = ''; S.q = ''; draw(); url(); return; }
