@@ -107,7 +107,7 @@
       if (Math.max.apply(null, pts) > 0) sp = specs[best];
     }
     if (!W[cls][sp]) sp = specs[0];
-    return { cls: cls, cid: CLS[cls], spec: sp, lv: lv || 60, name: (GAME && GAME.name) || '' };
+    return { cls: cls, cid: CLS[cls], spec: sp, lv: lv || 60, name: (GAME && GAME.name) || '', race: GAME ? GAME.race : sc.race };
   }
 
   // ------------------------------------------------------------------ prices (your auction house, Blizzard's hourly data)
@@ -131,10 +131,13 @@
     if (raw) return Promise.resolve(buildRx(raw));
     return RXP || (RXP = fetch('/recipe/data/index.json').then(function (r) { return r.json(); }).then(buildRx).catch(function () { return null; }));
   }
+  // recipes on a cooldown never count as "make it": one cast a day can't make a stack (board review 5 Dec). Classic
+  // spell_template RecoveryTime / CategoryRecoveryTime > 0 among our recipes: the transmutes and Refined Scale of Onyxia
+  var COOLDOWN = { 11479: 1, 11480: 1, 17187: 1, 17559: 1, 17560: 1, 17561: 1, 17562: 1, 17563: 1, 17564: 1, 17565: 1, 17566: 1, 22430: 1, 25146: 1 };
   function buildRx(d) {
     if (d.__rx) return d.__rx;
     var by = {}, vend = {};
-    Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8]) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
+    Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8] && !COOLDOWN[k] && !/^Transmute:/.test(v[0])) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
     return (d.__rx = { r: d.r, by: by, vend: vend, p: d.p || {} });
   }
   function unitCost(id, P, RX, depth) {   // -> {c: copper each, how: 'vendor' | 'AH' | 'make', from: [[id, count, how]]} or null
@@ -257,19 +260,22 @@
   function weights() { return WP || (WP = fetch('/item/data/w.json').then(function (r) { return r.json(); }).catch(function () { return null; })); }
   var RANGED_INV = { 15: 1, 25: 1, 26: 1 };
   var SLOTS = { 1: [1], 2: [2], 3: [3], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 16: [15], 13: [16], 17: [16], 21: [16], 22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18], 28: [18] };
-  function score(W, me, st, dps, speed, inv, hand) {
-    var sw = W.W[me.cls] && W.W[me.cls][me.spec]; if (!sw) return 0;
-    var w = sw.b[sw.b.length - 1][1];
-    for (var i = 0; i < sw.b.length; i++) if (me.lv <= sw.b[i][0]) { w = sw.b[i][1]; break; }
-    var s = 0; for (var k in st || {}) s += st[k] * (w[k] || 0);
-    if (dps) {
-      var ranged = !!RANGED_INV[inv], dw = hand === 'off' ? (w.ohDps != null ? w.ohDps : 0.5 * (w.dps || 0)) : ranged ? (w.rangedDps || 0) : (w.dps || 0);
-      var key = hand === 'off' ? 'ohSpeed' : ranged ? 'rangedSpeed' : 'speed', sp = 0;
-      if (w[key] && speed) sp = (speed - (w[key + 'Ref'] || (inv === 17 ? 3.3 : ranged ? 2.8 : 2.4))) * 10 * w[key];
-      if (!(hand === 'off' && ranged)) s += Math.max(0, dps * dw + sp);
-    }
-    return s;
+  // the same score as Gear upgrades (/assets/gear-score.js): stats x weights for the level, weapon DPS and speed, racial bonus
+  // how every page prints an upgrade: the score gained, "+11.1" (board, 5 Dec); WSGEAR.upgradeLabel when gear-score.js has it
+  // '' = not an upgrade (gain under 2% of what you wear, or 0.05), "fills an empty slot" when you wear nothing scored there
+  function upLabel(mine, worn) {
+    var G = window.WSGEAR; if (G && G.upgradeLabel) return G.upgradeLabel(mine, worn);
+    if (worn <= 0) return mine > 0.05 ? 'fills an empty slot' : '';
+    return mine - worn <= Math.max(0.05, 0.02 * worn) ? '' : '+' + (Math.round((mine - worn) * 10) / 10).toFixed(1);
   }
+  function score(W, me, st, dps, speed, inv, hand) {
+    return WSGEAR.score(WSGEAR.weights(W.W, me.cls, me.spec, me.lv), { st: st, dps: dps, speed: speed, inv: inv }, hand, me.race);
+  }
+  window.wsScoreOf = function (id, cls, spec, level, race) {   // (site check: same as Gear upgrades' score for this item)
+    return fetch(shard(id)).then(function (r) { return r.json(); }).then(function (d) {
+      var x = d[id]; return weights().then(function (W) { return x && x.st ? WSGEAR.score(WSGEAR.weights(W.W, cls, spec, level), { st: x.st, dps: x.w && x.w[0], speed: x.w && x.w[1], inv: x.inv }, 'main', race) : null; });
+    });
+  };
   // what you wear, scored from our own item data (the same as Gear upgrades); the file's own stats only when a random
   // suffix renamed the item or we don't have it
   function wornData() {
@@ -302,6 +308,9 @@
       var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return no(CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.');
     }
     if (x.c === 2 && W.wprof[me.cid] && W.wprof[me.cid].indexOf(x.s) < 0) return no(CNAME[me.cid] + 's can\'t use ' + esc(x.ty) + '.');
+    var GRu = window.WSGEAR || {};   // shields and relics: the same rules as Gear upgrades (a thread saw a Warlock offered a shield, 5 Dec)
+    if (x.c === 4 && x.s === 6 && GRu.SHIELD_USERS && !GRu.SHIELD_USERS[me.cid]) return no(CNAME[me.cid] + 's can\'t use shields.');
+    if (x.c === 4 && GRu.RELIC_OWNER && GRu.RELIC_OWNER[x.s] && GRu.RELIC_OWNER[x.s] !== me.cid) return no('Only for ' + CNAME[GRu.RELIC_OWNER[x.s]] + 's.');
     if (!x.st) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
     var mine = score(W, me, x.st, x.w && x.w[0], x.w && x.w[1], x.inv, x.inv === 22 || x.inv === 14 || x.inv === 23 ? 'off' : 'main');
     var later = x.rl > me.lv && GAME ? ' <span class="hd-lv">at level ' + x.rl + '</span>' : '';
@@ -312,10 +321,11 @@
     var vs = worn.sort(function (a, b) { return a.sc - b.sc; })[0];
     if (vs.e && vs.e.id === x.id) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
     var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
-    var pct = vs.sc > 0 ? Math.round((mine - vs.sc) / vs.sc * 100) : null;
-    if (mine > vs.sc + 0.05) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' + (pct != null ? '<b>+' + pct + '%</b> better' : 'Better') + ' than ' + name + later + '</p>' +
+    var lab = upLabel(mine, vs.sc);
+    if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' +
+      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' +
       '<p class="hd-sc">Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
-    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">Not better than ' + name + (pct != null ? ' <i>(' + pct + '%)</i>' : '') + '</p></div>';
+    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">Not better than ' + name + ' <i title="Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + (mine > vs.sc ? ': under 2% better does not count' : '') + '">(' + (mine >= vs.sc ? '+' : '') + (Math.round((mine - vs.sc) * 10) / 10).toFixed(1) + ')</i></p></div>';
   }
 
   // ------------------------------------------------------------------ item page
@@ -732,9 +742,7 @@
   // the most of those pieces. Data: /item/data/g.json (scripts/db_pages.py).
   var VIEW = 0, GP = null, IBY = null;
   function gearData() { return GP || (GP = fetch('/item/data/g.json').then(function (r) { return r.json(); })); }
-  var DW_LV = { 1: 20, 3: 20, 4: 10 }, SHIELDS = { 1: 1, 2: 1, 7: 1 }, RELIC = { 7: 2, 8: 11, 9: 7 }, HUNT_RG = { 2: 1, 3: 1, 18: 1 };
-  var SETUPS = { WARRIOR: { arms: ['twohand', 'dualwield'], fury: ['dualwield', 'twohand'], protection: ['shield'] }, PALADIN: { holy: ['held', 'twohand'], protection: ['shield'], retribution: ['twohand'] },
-    HUNTER: { '*': ['twohand', 'dualwield'] }, ROGUE: { '*': ['dualwield'] }, SHAMAN: { elemental: ['held', 'twohand'], enhancement: ['twohand', 'shield'], restoration: ['held', 'twohand'] } };
+  var GR = window.WSGEAR || {}, DW_LV = GR.DUAL_WIELD_LEVEL, SHIELDS = GR.SHIELD_USERS, RELIC = GR.RELIC_OWNER, HUNT_RG = (GR.RANGED_SUBCLASSES || {})[3], SETUPS = GR.SPEC_SETUPS;   // shared with Gear upgrades
   var SKL = { 202: 'Engineering', 164: 'Blacksmithing', 165: 'Leatherworking', 197: 'Tailoring', 171: 'Alchemy', 333: 'Enchanting' };
   var SPECN = { beastmastery: 'Beast Mastery', survivalmelee: 'Survival melee', bear: 'Bear tank' };
   var CLC = { WARRIOR: '#c79c6e', PALADIN: '#f58cba', HUNTER: '#abd473', ROGUE: '#fff569', PRIEST: '#ffffff', SHAMAN: '#0070de', MAGE: '#69ccf0', WARLOCK: '#9482c9', DRUID: '#ff7d0a' };
@@ -807,7 +815,7 @@
       return best;
     }
     function pick() {
-      var cid = CLS[B.cl], L = B.lv, side = B.fa === 'A' ? 1 : 2, me = { cls: B.cl, spec: B.sp, lv: L };
+      var cid = CLS[B.cl], L = B.lv, side = B.fa === 'A' ? 1 : 2, me = { cls: B.cl, spec: B.sp, lv: L, race: GAME && GAME.cls === B.cl ? GAME.race : 0 };
       var by = {};   // inventory type -> candidates, best first
       Object.keys(G.i).forEach(function (id) {
         var x = IBY[id], e = G.i[id]; if (!x || !wears(x, e, cid, L)) return;
@@ -830,7 +838,7 @@
         } else rows.push({ name: s[0], g: s[2], c: t[0], alt: t.slice(1, 3) });
       });
       // weapons: every setup the spec uses (two-hander, two weapons, one-hander + shield or off-hand item), keep the best
-      var list = (SETUPS[B.cl] || {})[B.sp] || (SETUPS[B.cl] || {})['*'] || ['twohand', 'held'];
+      var list = (SETUPS[B.cl] || {})[B.sp] || ['twohand', 'held'];
       list = list.filter(function (k) { return k === 'dualwield' ? DW_LV[cid] && L >= DW_LV[cid] : k === 'shield' ? !!SHIELDS[cid] : true; });
       if (!list.some(function (k) { return k !== 'twohand'; })) list.push('onehand');
       var bestSet = null;
@@ -870,7 +878,7 @@
     function draw() {
       save();
       var rows = pick(), box = document.getElementById('hqList'), cid = CLS[B.cl];
-      var me = { cls: B.cl, spec: B.sp, lv: B.lv };
+      var me = { cls: B.cl, spec: B.sp, lv: B.lv, race: GAME && GAME.cls === B.cl ? GAME.race : 0 };
       // what you wear now, scored the same way (only with your game files, for your own class)
       var wornSc = {};
       if (WORN && GAME && GAME.cls === B.cl) Object.keys(WORN).forEach(function (k) { var w = WORN[k]; wornSc[k] = { w: w, sc: score(W, me, w.st, w.dps, w.sp, w.inv, +k === 17 ? 'off' : 'main') }; });
@@ -892,9 +900,10 @@
           if (!r.you) you = '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
           else {
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
-            if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || sc <= r.you.sc + 0.05) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick or better') + '">' + TICK + 'Best</span>';
+            var lab = upLabel(sc, r.you.sc);
+            if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 2% of it') + '">' + TICK + 'Best</span>';
             else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + sc.toFixed(1) + ' against ' + r.you.sc.toFixed(1) + ' for ' + wn + ', what you wear">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
-              '<b class="up">+' + (sc - r.you.sc).toFixed(1) + '</b></a>';
+              '<b class="up">' + lab + '</b></a>';
           }
         }
         var alts = r.alt && r.alt.length ? '<span class="hd-balt"><i>or</i>' + r.alt.map(function (a) {
@@ -961,6 +970,11 @@
   }
 
   // ------------------------------------------------------------------ start
+  if (/^\/waylaid-crates\//.test(location.pathname)) {   // Waylaid Crates (crates.js) draws with these helpers
+    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: prices, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
+      houseName: houseName, ago: ago, game: game, getGame: function () { return GAME; } });
+    return;
+  }
   if (!mm) { listPage(); return; }
   fetch(shard(+mm[1])).then(function (r) { return r.json(); }).then(function (d) {
     var x = d[mm[1]];
