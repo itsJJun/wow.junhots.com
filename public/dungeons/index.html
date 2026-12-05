@@ -58,6 +58,16 @@ a { color: var(--accent); }
 .tg.opt { background: color-mix(in srgb, #4fc3d9 16%, transparent); color: #4fc3d9; }
 .tg.in { background: color-mix(in srgb, #b48cf0 18%, transparent); color: #b48cf0; }
 .tg.done { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
+.tg.log { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+/* Ready? (5 Dec, from your game file): which dungeon quests you have, which to pick up first, your level vs the dungeon's */
+.ready { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; padding: 9px 12px; border-radius: 8px; background: var(--raised); font-size: 13.5px; }
+.ready > b { font-weight: 600; }
+.ready .rk { color: var(--muted); white-space: nowrap; }
+.ready .rk i { display: inline-block; width: 8px; height: 8px; margin-right: 7px; vertical-align: 1px; border-radius: 50%; background: var(--muted); }
+.ready .rk.ok i { background: var(--good); box-shadow: 0 0 6px var(--good); } .ready .rk.wait i { background: var(--warn, #e0a84a); }
+.ready .rk b { color: var(--ink); font-weight: 600; }
+.ready .pk { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+.ready .pk b { color: var(--ink); font-weight: 500; }
 .tg.up { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
 :root[data-theme="light"] .tg.in { color: #7a4fc9; } :root[data-theme="light"] .tg.opt { color: #1f8aa0; }
 .go { font: inherit; font-size: 13px; padding: 4px 11px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--good) 50%, var(--line)); background: none; color: var(--good); text-decoration: none; cursor: pointer; white-space: nowrap; }
@@ -127,6 +137,7 @@ a { color: var(--accent); }
 .qb b { color: var(--ink); font-weight: 600; }
 .qb .qrw [data-item] { font-weight: 600; }
 .qb .qtags { display: none; }
+.qrow:has(.qh .tg.done) .qn { color: var(--muted); font-weight: 500; }   /* quests you already did step back */
 .ent p { margin: 0; font-size: 13.5px; }
 .entmap { position: relative; margin-top: 8px; max-width: 520px; border-radius: 8px; overflow: hidden; line-height: 0; }
 .entmap img { width: 100%; height: auto; display: block; aspect-ratio: 1002 / 668; }
@@ -147,9 +158,12 @@ footer { font-size: 12px; color: var(--muted); }
   .srch { width: 100%; margin-left: 0; }
   .top { align-items: flex-start; }
   #dsel { display: block; }
-  .qh { grid-template-columns: minmax(0, 1fr) auto 14px; }
   .qh .ql { grid-column: 2; grid-row: 1; }
+  .qh { grid-template-columns: minmax(0, 1fr) auto 14px; row-gap: 0; }
   .qh .qr, .qh .qtags, .qn .qo1 { display: none; }
+  /* phone: what your game file says (done, in your log) goes on a small line under the name */
+  .qh .qtags:has(.done, .log) { display: flex; grid-column: 1; grid-row: 2; justify-content: flex-start; padding-left: 22px; font-size: 12px; }
+  .qh .qtags .tg:not(.done):not(.log) { display: none; }
   .qb .qtags { display: flex; justify-content: flex-start; }
   .pick .rt { margin-left: 0; }
 }
@@ -427,7 +441,7 @@ window.wfStale = function (when, maxDays, what) {
 
 (function () {
   var G = [
-    ['Gear score', 'How good an item is for your class and spec: its stats times the stat weights of the Forever Leveling BiS addon. Higher is better.'],
+    ['Gear score', 'How good an item is for your class and spec: its stats times our stat weights from leveling sims. Higher is better.'],
     ["Merchant's Favor", "A Forever currency for rare patterns and formulas, earned by turning in Waylaid Supplies crates (a Journeyman Fabrics crate gives 20)."],
     ['Sayaad', 'The Succubus (or Incubus), a Warlock demon.'],
     ['BUY line', 'What to buy for one step, with a small safety margin, after what is already in your bags.'],
@@ -771,6 +785,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <section class="card" id="qSec">
   <h2 data-wf-name="Quests"><i class="wf-i wf-i-quest" aria-hidden="true"></i>Quests <span class="muted" id="qSum"></span></h2>
+  <div id="ready" class="ready" hidden></div>
   <div id="quests" class="ql2"></div>
 </section>
 
@@ -919,8 +934,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   }
   var onRoute = function (d) { var t = RT[d.n]; return t && t.lv != null ? t : null; };
   var linkOf = function (d) { return LINK && LINK.d && LINK.d[d.n]; };
-  var doneQ = function (q) { return !!(LINK && LINK.done && LINK.done.indexOf(q) >= 0); };
-  var level = function () { var w = window.WFCHAR ? WFCHAR.get() : {}; return +w.level || 0; };
+  var GAME = null;   // your Gear Snapshot file: quests done and in your log, your level (5 Dec)
+  var doneQ = function (q) { return !!(GAME && GAME.done.has(q)) || !!(LINK && LINK.done && LINK.done.indexOf(q) >= 0); };
+  var logQ = function (q) { return GAME && GAME.log[q]; };
+  var level = function () { if (GAME && GAME.level) return GAME.level; var w = window.WFCHAR ? WFCHAR.get() : {}; return +w.level || 0; };
   function pickStart() {
     var h = decodeURIComponent(location.hash.slice(1)), d = bySlug(h) || bySlug(ls.get('dg.last'));
     if (!d && LINK && LINK.d) d = DB.d.find(function (x) { var l = LINK.d[x.n]; return l && !l[4]; });
@@ -1040,11 +1057,13 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var nOn = qs.filter(function (q) { return r.qs && r.qs.has(q.id); }).length;
     $('qSum').textContent = qs.length ? qs.length + ' for ' + fac() + (q2(cls)) + (nOn ? ' · ' + nOn + ' on your route' : '') : '';
     $('qSec').classList.toggle('hidden', !qs.length);
+    drawReady(d, qs, byId);
     $('quests').innerHTML = qs.map(function (q) {
       var rw = (q.rw || []).concat(q.rw2 || []).map(function (i) { var it = IT[i] || ['', 1, '']; return '<img class="rwi" src="' + icon(it[2]) + '" alt="' + esc(it[0]) + '" data-item="' + i + '" data-card-pass loading="lazy">'; }).join('');
       var rwTxt = (q.rw || []).concat(q.rw2 || []).map(function (i) { var it = IT[i]; return it ? '<span class="q' + it[1] + '" data-item="' + i + '" tabindex="0">' + esc(it[0]) + '</span>' : ''; }).filter(Boolean).join(', ');
       var t = [];
       if (doneQ(q.id)) t.push('<span class="tg done">✓ done</span>');
+      else if (logQ(q.id)) t.push('<span class="tg log">' + (logQ(q.id).ready ? 'ready to hand in' : 'in your log') + '</span>');
       else if (r.qs && r.qs.has(q.id)) t.push('<span class="tg route">on your route</span>');
       else if (r.fq && r.fq.has(q.id)) t.push('<span class="tg opt" title="Starts far off your route: turn on Optional quests on the route page">optional</span>');
       if (q.in) t.push('<span class="tg in">starts inside</span>');
@@ -1060,6 +1079,61 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     }).join('');
   }
   var q2 = function () { return ''; };
+  // Ready? (5 Dec): with your game file, what you have for this dungeon and what to pick up before you go
+  function drawReady(d, qs, byId) {
+    var el = $('ready'); if (!el) return;
+    if (!GAME || !qs.length) { el.hidden = true; return; }
+    // a quest that starts inside the dungeon (or from an item dropped there) can't be picked up before you go
+    var inside = function (q) { return !!q.in || /\binside\b/i.test(q.p || ''); };
+    var dn = qs.filter(function (q) { return doneQ(q.id); }), lg = qs.filter(function (q) { return !doneQ(q.id) && logQ(q.id); });
+    var get = qs.filter(function (q) { return !doneQ(q.id) && !logQ(q.id) && !inside(q); }), lv = level(), lo = d.lv[0], hi = d.lv[1];
+    var lvOk = lv >= lo, all = !get.length, seen = {}, pk = [];
+    get.forEach(function (q) { var a = q.after && byId[q.after] && !doneQ(q.after) && !logQ(q.after) ? byId[q.after] : q; if (!seen[a.id]) { seen[a.id] = 1; pk.push(a); } });
+    var pkTxt = pk.slice(0, 4).map(function (a) { return '<b>' + esc(a.n) + '</b>' + (a.p ? ' (' + esc(String(a.p).split(', ').slice(-1)[0]) + ')' : ''); });
+    el.innerHTML = '<b>' + (all && lvOk ? 'Ready to go' : 'Ready?') + '</b>' +
+      '<span class="rk' + (lvOk ? ' ok' : ' wait') + '"><i></i>' + (lv ? 'Level <b>' + lv + '</b> · dungeon ' + lo + '-' + hi : 'Dungeon ' + lo + '-' + hi) + '</span>' +
+      '<span class="rk' + (all ? ' ok' : ' wait') + '"><i></i><b>' + lg.length + '</b> of ' + (lg.length + get.length) + ' quests in your log' + (dn.length ? ' · ' + dn.length + ' done' : '') + '</span>' +
+      (pkTxt.length ? '<span class="pk">Pick up first: ' + pkTxt.join(', ') + (pk.length > 4 ? ' and ' + (pk.length - 4) + ' more' : '') + '</span>' : '');
+    el.hidden = false;
+  }
+  function parseLua(src) {
+    var i = 0, n = src.length;
+    function ws() { for (;;) { while (i < n && /\s/.test(src[i])) i++; if (src[i] === '-' && src[i + 1] === '-') { while (i < n && src[i] !== '\n') i++; } else return; } }
+    function str() { var q = src[i++], s = ''; while (i < n && src[i] !== q) { if (src[i] === '\\') { i++; var c = src[i]; s += c === 'n' ? '\n' : c === 't' ? '\t' : c; } else s += src[i]; i++; } i++; return s; }
+    function val() {
+      ws(); var c = src[i];
+      if (c === '{') return tbl();
+      if (c === '"' || c === "'") return str();
+      var m = /^(-?[0-9.]+(?:e[-+]?\d+)?|true|false|nil)/i.exec(src.slice(i, i + 40));
+      if (m) { i += m[0].length; return m[0] === 'true' ? true : m[0] === 'false' ? false : m[0] === 'nil' ? null : +m[0]; }
+      throw new Error('bad lua at ' + i);
+    }
+    function tbl() {
+      i++; var o = {}, k = 1;
+      for (;;) {
+        ws(); if (src[i] === '}') { i++; return o; }
+        if (src[i] === '[') { i++; var key = val(); ws(); i++; ws(); i++; o[key] = val(); }
+        else { var m = /^[A-Za-z_]\w*\s*=(?!=)/.exec(src.slice(i, i + 80)); if (m) { i += m[0].length; o[m[0].replace(/\s*=$/, '')] = val(); } else o[k++] = val(); }
+        ws(); if (src[i] === ',' || src[i] === ';') i++;
+      }
+    }
+    var out = {};
+    for (;;) { ws(); if (i >= n) return out; var m = /^([A-Za-z_]\w*)\s*=/.exec(src.slice(i, i + 200)); if (!m) return out; i += m[0].length; out[m[1]] = val(); }
+  }
+  var lst = function (o) { return Object.keys(o || {}).sort(function (a, b) { return a - b; }).map(function (k) { return o[k]; }); };
+  function game() {
+    if (!window.wsFiles || !wsFiles.get) return;
+    wsFiles.get('snap').then(function (rec) {
+      if (!rec || !rec.data) return;
+      var db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB, qs = db && db.quests;
+      if (!db) return;
+      GAME = { level: +db.level || 0, done: new Set(lst(qs && qs.done).map(Number)), log: {} };
+      lst(qs && qs.log).forEach(function (x) { GAME.log[+x.id] = { ready: !!x.ready }; });
+      if (cur) draw();
+    }).catch(function () {});
+  }
+  addEventListener('ws-files', game);
+  setTimeout(game, 0);
   // "Scout Riell, Sentinel Hill tower, Westfall": the NPC's name gets the NPC card (picture + map)
   function giver(p) { var i = String(p || '').indexOf(', '), n = i > 0 ? p.slice(0, i) : p; return n ? '<span data-npc="' + esc(n) + '" tabindex="0">' + esc(n) + '</span>' + esc(p.slice(n.length)) : ''; }
   $('quests').addEventListener('click', function (e) {
