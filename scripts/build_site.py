@@ -439,8 +439,10 @@ def build_home(updates):
             'warlock': 'Demonology, 1 to 60', 'demons': 'Which books, and when'}
     ICON = {'enchants': 'inv_enchant_duststrange'}   # Profession leveling and Enchants shared one icon
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
-    EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False)],
-             'leveling': [('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)]}
+    EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
+                       ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True)],
+             'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
+                          ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)]}
     NEW_UNTIL = '2026-12-19'   # the NEW tag goes away by itself two weeks after launch
     is_new = lambda f: f and datetime.date.today().isoformat() < NEW_UNTIL
     card = lambda href, ic, label, hint, fact, short, ax, lazy, new: (
