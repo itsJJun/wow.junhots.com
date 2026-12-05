@@ -22,6 +22,7 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   merchant_alpha0  Pets: MerchantFrame:SetAlpha(0) under its own window; ah_alpha0: Market's AuctionHouseFrame:SetAlpha(0):
                    game buttons left uncovered take clicks nobody can see; _covered: fully covered passes
   invisible_button a shown button at alpha 0 that still takes the mouse
+  old_kit          an addon bundling a JunhotsKit older than kit_minor.json (fixes like K.Glint would be missing)
   anchor_mix       5 Dec: Junhots Gear 0.2.5 slot view divider pinned TOPLEFT + RIGHT drew through the panel, rows
                    overlapped and caught clicks; _slant: two top anchors at different heights; _ok: two corners;
                    _code: the same in code the test game never runs (JunhotsKit K.Glint: TOP + BOTTOM + a tweened LEFT)
@@ -160,6 +161,8 @@ local function glint(region)
 end
 if false then glint(UIParent) end
 '''}, 'is anchored TOP and then LEFT'),
+    # an old JunhotsKit copy must not ship (board 5 Dec: kit fixes reach every addon)
+    'old_kit': ({'Core.lua': 'local x = 1', 'Libs/JunhotsKit/JunhotsKit.lua': 'local MINOR = 3\nlocal K = {}\n'}, 'bundles JunhotsKit MINOR 3'),
     'anchor_ok': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -40)')}, None),
     # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
     'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'
@@ -178,6 +181,7 @@ def make(root, name, files):
         f.write(TOC.format(name=name, files='\n'.join(names)))
     for k, v in files.items():
         if not k.startswith('_'):
+            os.makedirs(os.path.dirname(os.path.join(d, k)), exist_ok=True)
             with open(os.path.join(d, k), 'w') as f:
                 f.write(v)
     return d
