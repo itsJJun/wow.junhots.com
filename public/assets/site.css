@@ -579,7 +579,7 @@ html.ws-site h1.ws-h1c { display: flex; align-items: center; gap: 12px; }
 .ws-crest img { width: 30px; height: 30px; border-radius: 50%; display: block; }
 .ws-headart { position: absolute; z-index: -1; top: 0; left: var(--ws-sw); right: 0; height: 230px; pointer-events: none;
   background: var(--art) 78% 50% / cover no-repeat; opacity: .26; filter: saturate(.75);
-  -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 70%);
-  -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 70%); mask-composite: intersect; }
+  -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 62%, #000 86%, transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 62%, #000 86%, transparent); mask-composite: intersect; }
 html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6) sepia(.2); }
 @media (max-width: 900px) { .ws-headart { left: 0; height: 170px; } .ws-crest { width: 44px; height: 44px; background-size: 37px, 44px; } .ws-crest img { width: 25px; height: 25px; } }
