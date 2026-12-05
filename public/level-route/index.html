@@ -2356,8 +2356,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       // (nor when the route's own pickup is in the objective's zone: you got it there, on the route's next visit; Undead
       // Rogue's Stranglethorn pickup right after a hearth back to Booty Bay, play check 4 Dec)
       if (zAcc[sq2.q] != null && R.steps[ord[zAcc[sq2.q]]].z === sq2.z) continue;
+      // (its own pre-quests don't count: you had to do them to have it, wherever you are. Jun 3 Dec, Flawless Fel Essence
+      // with Lord Banehollow's quest done; case fel-essence-zone)
+      var preQ = {}; (function pq(q) { var p = (M.quests[q] || [])[9]; if (p) p[0].concat(p[1]).forEach(function (y) { if (!preQ[y]) { preQ[y] = 1; pq(y); } }); })(sq2.q);
       if (zAcc[sq2.q] != null && (function () { for (var kd = run[1] + 1; kd < zAcc[sq2.q]; kd++) { var ixd = ord[kd], sd = R.steps[ixd];
-        if (sd && sd.q && !hidden(sd) && (doneQ.has(sd.q) || sd.t === 'accept' && logQ.has(sd.q) || sd.t === 'do' && inLogDone(sd) || ticks[ixd + ':' + sd.t])) return true; } return false; })()) continue;
+        if (sd && sd.q && !hidden(sd) && !preQ[sd.q] && (doneQ.has(sd.q) || sd.t === 'accept' && logQ.has(sd.q) || sd.t === 'do' && inLogDone(sd) || ticks[ixd + ':' + sd.t])) return true; } return false; })()) continue;
       mvFrom[ix] = 1; (mvAt[run[1]] = mvAt[run[1]] || []).push(ix); nMv++; }
     if (!add.length && !nMv) { ORDER = null; return false; }
     add.forEach(function (a, n) { a.n = n; });
