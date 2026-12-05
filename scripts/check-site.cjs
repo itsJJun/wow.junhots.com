@@ -411,9 +411,44 @@ function pages() {
     g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
 
+  // ---- names: the junk-name filter never drops a real quest (board 5 Dec, after "test" took The Test of Skulls and
+  //      "^z+[A-Z]" with ignore-case took every quest starting with Z) ----
+  console.log('names: the quest junk filter drops only dev entries');
+  {
+    // quest_pages.py lists every quest it leaves out that Blizzard's Forever data has; each must carry an explicit dev tag
+    // (<NYI>, REUSEME ...): plain words are never enough, since real quests are called "Test of Lore" or "Zombie Juice"
+    const DR = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/dropped-quests.json'), 'utf8')).quests;
+    const TAG = /<[A-Z]{2,}>|^\[|\bNYI\b|REUSEME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|\((test|old)\)|^zz|\bPH\b|\bQA\b|\bDEV\b|\bDNT\b|\bTMP\b|^OLD\b/i;
+    const bad = (DR || []).filter(r => !TAG.test(r[1] || ''));
+    DR && !bad.length ? ok('names', 'scripts/data/dropped-quests.json', `${DR.length} quests left out, every one a dev entry ("<NYI> A Blessing of Light", "REUSEME")`)
+      : fail('names', 'scripts/data/dropped-quests.json', 'a real quest is left out: ' + JSON.stringify(bad.slice(0, 8)));
+    const Q = {};
+    for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
+    const want = { 158: 'Zombie Juice', 7003: 'Zapped Giants', 6861: "Zinfizzlex's Portable Shredder Unit", 6582: 'The Test of Skulls, Scryer' };
+    const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([, n]) => n);
+    !lost.length ? ok('names', 'quest data', 'Zombie Juice, Zapped Giants, Zinfizzlex\'s Portable Shredder Unit and The Test of Skulls have pages')
+      : fail('names', 'quest data', 'missing: ' + lost.join(', '));
+    // the same outcome for the Level route (and the Guide addon, built from its files): every quest with a page is in its quest list
+    const QA = JSON.parse(fs.readFileSync(path.join(ROOT, 'level-route/data/quests-all.json'), 'utf8')).q, noRoute = Object.keys(Q).filter(i => !QA[i]);
+    !noRoute.length ? ok('names', 'level-route quests-all.json', `all ${Object.keys(Q).length} quests with a page are in the Level route's quest list`)
+      : fail('names', 'level-route quests-all.json', noRoute.length + ' quests with a page missing from the route list: ' + noRoute.slice(0, 8).map(i => Q[i].n).join(', '));
+  }
+
   // ---- quests: the Quests page lists every quest, its filters work and stay in the address, your game file marks done ----
   console.log('quests: the Quests list, its filters and your done quests');
   {
+    // quest names and stories with the word "test" are real quests (5 Dec: The Test of Skulls had no page, so the Horde Onyxia
+    // attunement split in two; 77 quests such as Tiger Mastery lost their story): the data must keep them
+    {
+      const Q = {};
+      for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
+      const want = { 6582: 'The Test of Skulls, Scryer', 6585: 'The Test of Skulls, Axtroz', 9051: 'Toxic Test', 5528: 'The Gordok Taste Test', 1149: 'Test of Faith', 1653: 'The Test of Righteousness' };
+      const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([i, n]) => n);
+      const ony = (Q[6602] || {}).ch || [], story = ['185', '186', '1152'].filter(i => !(Q[i] || {}).d);
+      !lost.length && ony[0] && ony[0][0] === 4903 && ony.some(r => r[0] === 6585) && !story.length
+        ? ok('quests', 'quest data', 'quests named "Test ..." have pages (The Test of Skulls, Toxic Test, Gordok Taste Test); the Horde Onyxia chain runs from Warlord\'s Command to Blood of the Black Dragon Champion; Tiger Mastery keeps its story')
+        : fail('quests', 'quest data', 'test names: ' + JSON.stringify({ lost, onyStart: ony[0] && ony[0][0], story }));
+    }
     const pg = await newPage(), rows = () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length);
     const count = () => pg.evaluate(() => { const b = document.querySelector('.hq-cnt b'); return b ? +b.textContent.replace(/\D/g, '') : 0; });
     await pg.goto(BASE + 'quest/?fac=', { waitUntil: 'load' });
