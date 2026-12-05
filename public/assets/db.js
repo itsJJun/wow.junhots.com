@@ -8,7 +8,7 @@
    your auction house) and /assets/trend.js. Your game files (Gear Snapshot) add your gear, bags, recipes and skill. */
 (function () {
   'use strict';
-  var root = document.getElementById('dbp'); if (!root) return;
+  var root = document.getElementById('dbp'), DUNGEONS = /^\/dungeons\//.test(location.pathname); if (!root && !DUNGEONS) return;
   var ICON = 'https://wow.zamimg.com/images/wow/icons/medium/', ICONL = 'https://wow.zamimg.com/images/wow/icons/large/';
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var nf = function (n) { return Number(n).toLocaleString('en-US'); };
@@ -303,6 +303,25 @@
       return out;
     }));
   }
+  // the verdict for one item against what you wear (Items pages and Dungeons use the same): {no: why} | {nost} | {wear} | {lab, mine, vsc, vs}
+  function judge(x, W, WORN, me) {
+    if (x.cm && !(x.cm & CMASK[me.cid])) return { no: 'Only for ' + esc(x.cmn || 'other classes') + '.' };
+    if (x.c === 4 && x.s >= 1 && x.s <= 4 && x.inv !== 16) {
+      var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return { no: CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.' };
+    }
+    if (x.c === 2 && W.wprof[me.cid] && W.wprof[me.cid].indexOf(x.s) < 0) return { no: CNAME[me.cid] + 's can\'t use ' + esc(x.ty) + '.' };
+    var GRu = window.WSGEAR || {};   // shields and relics: the same rules as Gear upgrades (a thread saw a Warlock offered a shield, 5 Dec)
+    if (x.c === 4 && x.s === 6 && GRu.SHIELD_USERS && !GRu.SHIELD_USERS[me.cid]) return { no: CNAME[me.cid] + 's can\'t use shields.' };
+    if (x.c === 4 && GRu.RELIC_OWNER && GRu.RELIC_OWNER[x.s] && GRu.RELIC_OWNER[x.s] !== me.cid) return { no: 'Only for ' + CNAME[GRu.RELIC_OWNER[x.s]] + 's.' };
+    if (!x.st) return { nost: 1 };
+    var mine = score(W, me, x.st, x.w && x.w[0], x.w && x.w[1], x.inv, x.inv === 22 || x.inv === 14 || x.inv === 23 ? 'off' : 'main');
+    if (!WORN) return { mine: mine };
+    var slots = SLOTS[x.inv], worn = slots.map(function (s) { var e = WORN[s]; return e ? { e: e, s: s, sc: score(W, me, e.st, e.dps, e.sp, e.inv || x.inv, s === 17 ? 'off' : 'main') } : { s: s, sc: 0 }; });
+    if (x.inv === 17) { var oh = WORN[17]; if (oh) worn[0].sc += score(W, me, oh.st, oh.dps, oh.sp, oh.inv || 22, 'off'), worn[0].plus = oh; }
+    var vs = worn.sort(function (a, b) { return a.sc - b.sc; })[0];
+    if (vs.e && vs.e.id === x.id) return { wear: 1, mine: mine };
+    return { lab: upLabel(mine, vs.sc), mine: mine, vsc: vs.sc, vs: vs };
+  }
   function upgradePanel(x, W, WORN) {
     if (!SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return '';
     var me = mySpec(W.W || {});
@@ -310,25 +329,15 @@
     if (!me) return '<div class="hd-up">' + head + '<p class="hq-q">Load your game files, or pick your class on <a href="/">Home</a>, to see.</p></div>';
     var who = esc(me.name || CNAME[me.cid]) + ' <i>· ' + esc(me.spec.replace(/^./, function (c) { return c.toUpperCase(); })) + ' ' + CNAME[me.cid] + ' ' + (GAME ? me.lv : '') + '</i>';
     var no = function (t) { return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + t + '</p></div>'; };
-    if (x.cm && !(x.cm & CMASK[me.cid])) return no('Only for ' + esc(x.cmn || 'other classes') + '.');
-    if (x.c === 4 && x.s >= 1 && x.s <= 4 && x.inv !== 16) {
-      var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return no(CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.');
-    }
-    if (x.c === 2 && W.wprof[me.cid] && W.wprof[me.cid].indexOf(x.s) < 0) return no(CNAME[me.cid] + 's can\'t use ' + esc(x.ty) + '.');
-    var GRu = window.WSGEAR || {};   // shields and relics: the same rules as Gear upgrades (a thread saw a Warlock offered a shield, 5 Dec)
-    if (x.c === 4 && x.s === 6 && GRu.SHIELD_USERS && !GRu.SHIELD_USERS[me.cid]) return no(CNAME[me.cid] + 's can\'t use shields.');
-    if (x.c === 4 && GRu.RELIC_OWNER && GRu.RELIC_OWNER[x.s] && GRu.RELIC_OWNER[x.s] !== me.cid) return no('Only for ' + CNAME[GRu.RELIC_OWNER[x.s]] + 's.');
-    if (!x.st) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
-    var mine = score(W, me, x.st, x.w && x.w[0], x.w && x.w[1], x.inv, x.inv === 22 || x.inv === 14 || x.inv === 23 ? 'off' : 'main');
+    var J = judge(x, W, GAME ? WORN || {} : null, me);
+    if (J.no) return no(J.no);
+    if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
     var later = x.rl > me.lv && GAME ? ' <span class="hd-lv">at level ' + x.rl + '</span>' : '';
     if (!GAME) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q"><button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to see if it beats what you wear.</p></div>';
-    WORN = WORN || {};
-    var slots = SLOTS[x.inv], worn = slots.map(function (s) { var e = WORN[s]; return e ? { e: e, s: s, sc: score(W, me, e.st, e.dps, e.sp, e.inv || x.inv, s === 17 ? 'off' : 'main') } : { s: s, sc: 0 }; });
-    if (x.inv === 17) { var oh = WORN[17]; if (oh) worn[0].sc += score(W, me, oh.st, oh.dps, oh.sp, oh.inv || 22, 'off'), worn[0].plus = oh; }
-    var vs = worn.sort(function (a, b) { return a.sc - b.sc; })[0];
-    if (vs.e && vs.e.id === x.id) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
+    if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
+    var vs = J.vs, mine = J.mine;
     var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
-    var lab = upLabel(mine, vs.sc);
+    var lab = J.lab;
     if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' +
       (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' +
       '<p class="hd-sc">Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
@@ -977,6 +986,28 @@
   }
 
   // ------------------------------------------------------------------ start
+  if (DUNGEONS) {   // Dungeons (wowf.io idea #8): which boss drops beat what you wear, judged exactly like the Items pages
+    window.wsWornUps = function (ids) {
+      return new Promise(function (ok) { game(ok); setTimeout(ok, 4000); }).then(function () {
+        if (!GAME) return null;
+        var sh = {}; ids.forEach(function (i) { sh[i % 100] = 1; });
+        return Promise.all([weights(), wornData()].concat(Object.keys(sh).map(function (n) {
+          return fetch('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
+        }))).then(function (r) {
+          var W = r[0], WORN = r[1] || {}, all = {}, me = W && mySpec(W.W || {}), out = {};
+          if (!me) return null;
+          r.slice(2).forEach(function (d) { for (var k in d) all[k] = d[k]; });
+          ids.forEach(function (id) {
+            var x = all[id]; if (!x || !SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return;
+            var J = judge(x, W, WORN, me);
+            if (J.lab) out[id] = { lab: J.lab, by: J.vs.e ? J.vs.e.n + (J.vs.plus ? ' and ' + J.vs.plus.n : '') : '', mine: J.mine, vsc: J.vsc, rl: x.rl || 0 };
+          });
+          return { me: me, ups: out };
+        });
+      });
+    };
+    return;
+  }
   if (/^\/waylaid-crates\//.test(location.pathname)) {   // Waylaid Crates (crates.js) draws with these helpers
     if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: prices, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
       houseName: houseName, ago: ago, game: game, getGame: function () { return GAME; } });

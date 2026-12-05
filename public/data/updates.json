@@ -1,6 +1,15 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "new",
+    "title": "Dungeons: drops that beat what you wear now",
+    "text": "Load your game files and each boss shows how many of its drops beat the gear you have on (or fill a slot you leave empty), with the gain on the drop itself. Only drops your class can use count. Your race and class are picked from your file, and items you already wear are no longer suggested.",
+    "image": "/assets/updates/2026-12-05-dungeon-upgrades.webp",
+    "link": "/dungeons/#ragefire-chasm",
+    "linkText": "Dungeons"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "fix",
     "title": "Recipes: Mooncloth is back, cooldowns shown, honest vendor prices",
     "text": "Mooncloth and 8 other crafts that were missing now have their pages. Crafts on a cooldown say so (\"You can make it once every 4 days\") and never count as a way to make a stack. Cost to craft no longer uses vendors who only stock one or two at a time.",
