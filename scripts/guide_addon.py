@@ -388,6 +388,34 @@ def export_mobs():
     return ''.join(b), nq, nm
 
 
+def export_givers():
+    """Who gives and who takes each quest (Questie's Forever database, startedBy/finishedBy npc ids), for the quests the
+    guide knows (Data_Quests.lua, every quest players were seen doing on Forever) -> Data_Givers.lua, so an NPC's
+    tooltip lists the quests it has for you and the ones you can hand in there (Jun 5 Dec: Questie's NPC tooltips;
+    Questie is off). People only: an object or an item that starts a quest has no unit tooltip."""
+    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    ap = os.path.join(DATA, 'quests-all.json')
+    if not (os.path.exists(qp) and os.path.exists(ap)): return None, 0
+    Q = json.load(open(qp, encoding='utf-8'))['Quest']
+    qa = json.load(open(ap, encoding='utf-8'))['q']
+    def npcs(v):   # ({npcs}, {objects}, {items}) as a list or a {"1": ...} table
+        if isinstance(v, dict): v = v.get('1')
+        elif isinstance(v, list): v = v[0] if v else None
+        return [n for n in (v or []) if isinstance(n, int)]
+    gives, takes = {}, {}
+    for k, x in qa.items():
+        if not x[0]: continue
+        z = Q.get(k) or {}
+        for n in npcs(z.get('2')): gives.setdefault(n, []).append(int(k))
+        for n in npcs(z.get('3')): takes.setdefault(n, []).append(int(k))
+    b = ['-- Made by scripts/guide_addon.py (wow.junhots.com) from Questie\'s Forever database. Do not edit by hand.\nlocal _, ns = ...\n',
+         '-- [npc id] = { {quests it gives}, {quests it takes} }\nns.QGIVE = {\n']
+    for n in sorted(set(gives) | set(takes)):
+        b.append('[%d]={{%s},{%s}},\n' % (n, ','.join(map(str, sorted(gives.get(n, [])))), ','.join(map(str, sorted(takes.get(n, []))))))
+    b.append('}\n')
+    return ''.join(b), len(set(gives) | set(takes))
+
+
 def toc_with(toc, data_files):
     """The .toc's file list: the data files of this build first, then the code files it already lists."""
     head, code = [], []
@@ -407,6 +435,8 @@ def main():
     if gdb:
         data['Data_Gear.lua'], ngear = export_gear(gdb)
     data['Data_Mobs.lua'], nmq, nmm = export_mobs()
+    giv, ngiv = export_givers()
+    if giv: data['Data_Givers.lua'] = giv
     toc = open(os.path.join(ADDON, NAME + '.toc'), encoding='utf-8').read()
     ver = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
     files = {}
@@ -415,7 +445,7 @@ def main():
             rel = os.path.relpath(os.path.join(root, fn), ADDON).replace(os.sep, '/')
             if rel.startswith('Data_') or fn in SKIP_MEDIA or fn.startswith('.'): continue
             files[rel] = open(os.path.join(root, fn), 'rb').read()
-    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + ['Data_Mobs.lua'] + (['Data_Gear.lua'] if ngear else [])).encode()
+    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + ['Data_Mobs.lua'] + (['Data_Givers.lua'] if 'Data_Givers.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
     for k, v in data.items(): files[k] = v.encode()
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
