@@ -258,6 +258,13 @@
   var RANGED_INV = { 15: 1, 25: 1, 26: 1 };
   var SLOTS = { 1: [1], 2: [2], 3: [3], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 16: [15], 13: [16], 17: [16], 21: [16], 22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18], 28: [18] };
   // the same score as Gear upgrades (/assets/gear-score.js): stats x weights for the level, weapon DPS and speed, racial bonus
+  // how every page prints an upgrade: the score gained, "+11.1" (board, 5 Dec); WSGEAR.upgradeLabel when gear-score.js has it
+  // '' = not an upgrade (gain under 2% of what you wear, or 0.05), "fills an empty slot" when you wear nothing scored there
+  function upLabel(mine, worn) {
+    var G = window.WSGEAR; if (G && G.upgradeLabel) return G.upgradeLabel(mine, worn);
+    if (worn <= 0) return mine > 0.05 ? 'fills an empty slot' : '';
+    return mine - worn <= Math.max(0.05, 0.02 * worn) ? '' : '+' + (Math.round((mine - worn) * 10) / 10).toFixed(1);
+  }
   function score(W, me, st, dps, speed, inv, hand) {
     return WSGEAR.score(WSGEAR.weights(W.W, me.cls, me.spec, me.lv), { st: st, dps: dps, speed: speed, inv: inv }, hand, me.race);
   }
@@ -298,6 +305,9 @@
       var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return no(CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.');
     }
     if (x.c === 2 && W.wprof[me.cid] && W.wprof[me.cid].indexOf(x.s) < 0) return no(CNAME[me.cid] + 's can\'t use ' + esc(x.ty) + '.');
+    var GRu = window.WSGEAR || {};   // shields and relics: the same rules as Gear upgrades (a thread saw a Warlock offered a shield, 5 Dec)
+    if (x.c === 4 && x.s === 6 && GRu.SHIELD_USERS && !GRu.SHIELD_USERS[me.cid]) return no(CNAME[me.cid] + 's can\'t use shields.');
+    if (x.c === 4 && GRu.RELIC_OWNER && GRu.RELIC_OWNER[x.s] && GRu.RELIC_OWNER[x.s] !== me.cid) return no('Only for ' + CNAME[GRu.RELIC_OWNER[x.s]] + 's.');
     if (!x.st) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
     var mine = score(W, me, x.st, x.w && x.w[0], x.w && x.w[1], x.inv, x.inv === 22 || x.inv === 14 || x.inv === 23 ? 'off' : 'main');
     var later = x.rl > me.lv && GAME ? ' <span class="hd-lv">at level ' + x.rl + '</span>' : '';
@@ -308,10 +318,11 @@
     var vs = worn.sort(function (a, b) { return a.sc - b.sc; })[0];
     if (vs.e && vs.e.id === x.id) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
     var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
-    var pct = vs.sc > 0 ? Math.round((mine - vs.sc) / vs.sc * 100) : null;
-    if (mine > vs.sc + 0.05) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' + (pct != null ? '<b>+' + pct + '%</b> better' : 'Better') + ' than ' + name + later + '</p>' +
+    var lab = upLabel(mine, vs.sc);
+    if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' +
+      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' +
       '<p class="hd-sc">Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
-    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">Not better than ' + name + (pct != null ? ' <i>(' + pct + '%)</i>' : '') + '</p></div>';
+    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">Not better than ' + name + ' <i title="Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + (mine > vs.sc ? ': under 2% better does not count' : '') + '">(' + (mine >= vs.sc ? '+' : '') + (Math.round((mine - vs.sc) * 10) / 10).toFixed(1) + ')</i></p></div>';
   }
 
   // ------------------------------------------------------------------ item page
@@ -886,9 +897,10 @@
           if (!r.you) you = '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
           else {
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
-            if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || sc <= r.you.sc + 0.05) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick or better') + '">' + TICK + 'Best</span>';
+            var lab = upLabel(sc, r.you.sc);
+            if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 2% of it') + '">' + TICK + 'Best</span>';
             else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + sc.toFixed(1) + ' against ' + r.you.sc.toFixed(1) + ' for ' + wn + ', what you wear">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
-              '<b class="up">+' + (sc - r.you.sc).toFixed(1) + '</b></a>';
+              '<b class="up">' + lab + '</b></a>';
           }
         }
         var alts = r.alt && r.alt.length ? '<span class="hd-balt"><i>or</i>' + r.alt.map(function (a) {
@@ -955,6 +967,11 @@
   }
 
   // ------------------------------------------------------------------ start
+  if (/^\/waylaid-crates\//.test(location.pathname)) {   // Waylaid Crates (crates.js) draws with these helpers
+    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: prices, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
+      houseName: houseName, ago: ago, game: game, getGame: function () { return GAME; } });
+    return;
+  }
   if (!mm) { listPage(); return; }
   fetch(shard(+mm[1])).then(function (r) { return r.json(); }).then(function (d) {
     var x = d[mm[1]];
