@@ -184,6 +184,9 @@ def header(active_cat=None, active_tool=None, active_top=None):
         if 'leveling' in c['tools']:   # gathering map (5 Dec): with the profession tools
             items.append('<a href="/gathering-map/"%s title="Gathering map"><img src="%s" alt="" width="20" height="20"><span>Gathering map</span>%s</a>' % (
                 cur_attr(cur == 'gather'), icon_url('trade_herbalism'), ind(cur == 'gather', 'ws-ind')))
+        if 'demons' in c['tools']:   # class spells (5 Dec): with the class guides
+            items.append('<a href="/class-spells/"%s title="Class spells"><img src="%s" alt="" width="20" height="20"><span>Class spells</span>%s</a>' % (
+                cur_attr(cur == 'spells'), icon_url('inv_misc_book_11'), ind(cur == 'spells', 'ws-ind')))
     items.append('<div class="ws-glabel">Site</div>')
     items.append('<a href="/setup/"%s title="Set up once">%s<span>Set up once</span>%s</a>' % (cur_attr(cur == 'setup'), SETUP_ICON, ind(cur == 'setup', 'ws-ind')))
     items.append('<a href="/updates/"%s title="Updates">%s<span>Updates</span>%s</a>' % (cur_attr(cur == 'updates'), UPD_ICON, ind(cur == 'updates', 'ws-ind')))
@@ -459,6 +462,8 @@ def build_home(updates):
         except Exception: return 0
     nq, nd = _count('quest/data/index.json', 'q'), _count('dungeons/data/dungeons.json', 'd')
     ngs = _count('gathering-map/data/nodes.json', 'z', lambda z: sum(sum(c.values()) for _, _, c in z.values()))
+    try: nsp = sum(v[0] for v in json.load(open(os.path.join(PUB, 'class-spells/data/index.json'))).values())
+    except Exception: nsp = 0
     num = lambda n, w: '{:,} {}'.format(n, w) if n else ''
     FACT = {'crafted': 'Uses your own gear', 'talents': "Forever's own trees", 'route': 'Flights and dungeons too', 'dungeons': num(nd, 'dungeons'),
             'leveling': 'Uses AH prices', 'enchants': 'What players ask for', 'macros': 'Ready to paste', 'tailoring': 'Every profession',
@@ -468,7 +473,8 @@ def build_home(updates):
     EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
                        ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
-                          ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)]}
+                          ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)],
+             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Every spell, Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True)]}
     NEW_UNTIL = '2026-12-19'   # the NEW tag goes away by itself two weeks after launch
     is_new = lambda f: f and datetime.date.today().isoformat() < NEW_UNTIL
     card = lambda href, ic, label, hint, fact, short, ax, lazy, new: (
@@ -762,6 +768,18 @@ def build_gather():
                  'today\'s auction price, the best zones for you, and the real ground when you zoom in.', body, active_top='gather'))
 
 
+def build_spells():
+    """Class spells (5 Dec, wowf.io idea #13): every class's trainer spells, Forever tooltip text, usual trainer cost and
+    what changed from Classic. Drawn by /assets/spells.js from /class-spells/data/ (scripts/class_spells.py, run by hand)."""
+    body = ('<div id="cs" class="cs"><p class="cs-meta">Loading the spells…</p></div>\n'
+            '<link rel="stylesheet" href="/assets/spells.css">\n<script src="/assets/spells.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'class-spells'), exist_ok=True)
+    page = own_page('/class-spells/', 'Class spells · WoW Forever', 'Every class spell on WoW Forever: what each rank does, what the trainer charges, '
+                    'and what changed from Classic.', body, active_top='spells')
+    # the class icon in its ring is drawn by the title (spells.js); the faded zone art of its home card group goes behind
+    open(os.path.join(PUB, 'class-spells/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
+
+
 def build_404():
     body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
             '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
@@ -770,7 +788,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/']
     paths += ['/item/', '/recipe/']
     for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
         try:
@@ -815,6 +833,7 @@ def main():
     build_quest()
     build_db()
     build_gather()
+    build_spells()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)
