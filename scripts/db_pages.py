@@ -357,6 +357,9 @@ def main():
                 if crk and max(crk) and max(crk) != max(rk): RECIPES[sp]['lc'] = max(crk)
     # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
     CTRAIN = {ST.teach.get(int(t), int(t)) for t in CD['T']}
+    # Forever trainer prices: What's Training addon's Forever recipe files (MIT, notice in public/recipe/data/WhatsTraining-LICENSE.txt),
+    # read by the Junhots Recipes builder into one table so the site and the addon show the same price
+    WTP = json.load(open(os.path.join(SRC, 'recipes-addon/tools/data/wt_trainer_prices.json')))
     TRAIN = collections.defaultdict(list)
     for t, l in CD['T'].items():
         learned = ST.teach.get(int(t), int(t))
@@ -596,7 +599,8 @@ def main():
             t = TRAIN.get(sp) or []
             costs = sorted({c[1] for c in t})
             x['how'] = {'t': 'trainer'}
-            if costs: x['how']['cost'] = costs[0]
+            if str(sp) in WTP: x['how']['cost'] = WTP[str(sp)]['copper']; x['how']['cf'] = 1   # Forever's trainer price wins
+            elif costs: x['how']['cost'] = costs[0]
             if t: x['how']['rq'] = max(c[2] for c in t)
         else:
             pids = TAUGHT_BY.get(sp) or ([how['pid']] if how.get('pid') else [])
