@@ -131,10 +131,13 @@
     if (raw) return Promise.resolve(buildRx(raw));
     return RXP || (RXP = fetch('/recipe/data/index.json').then(function (r) { return r.json(); }).then(buildRx).catch(function () { return null; }));
   }
+  // recipes on a cooldown never count as "make it": one cast a day can't make a stack (board review 5 Dec). Classic
+  // spell_template RecoveryTime / CategoryRecoveryTime > 0 among our recipes: the transmutes and Refined Scale of Onyxia
+  var COOLDOWN = { 11479: 1, 11480: 1, 17187: 1, 17559: 1, 17560: 1, 17561: 1, 17562: 1, 17563: 1, 17564: 1, 17565: 1, 17566: 1, 22430: 1, 25146: 1 };
   function buildRx(d) {
     if (d.__rx) return d.__rx;
     var by = {}, vend = {};
-    Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8]) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
+    Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8] && !COOLDOWN[k] && !/^Transmute:/.test(v[0])) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
     return (d.__rx = { r: d.r, by: by, vend: vend, p: d.p || {} });
   }
   function unitCost(id, P, RX, depth) {   // -> {c: copper each, how: 'vendor' | 'AH' | 'make', from: [[id, count, how]]} or null

@@ -846,6 +846,14 @@ function pages() {
       /Bolt of Woolen Cloth\s*×3\s*make it/.test(c) && /instead of/.test(c) && /Profit per craft/.test(c) ? ok('items', '/recipe/3866', 'cost to craft makes the bolts from Wool Cloth when cheaper, profit shown')
         : fail('items', '/recipe/3866', 'cost card: ' + c.slice(0, 200));
       p2.errs.length ? fail('items', '/recipe/3866', p2.errs.join(' | ')) : 0;
+      // never "make it" from a cooldown recipe: Arcanite Bar and Essence of Earth are transmutes, one per cast (board review 5 Dec)
+      await p2.unroute(/\/api\/bliz\?/);
+      await p2.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,6\ni,12359,10,40,4\ni,12363,10,40,4\ni,12360,50000,9,2\ni,7076,9000,9,2\ni,7078,10,9,2\ni,12655,30000,9,2\ni,12799,5000,9,2\ni,12800,5000,9,2\n` }));
+      await p2.goto(BASE + 'recipe/16742', { waitUntil: 'load' });
+      await until(p2, async () => /Arcanite Bar/.test(await t2('.hd-cost')), 10000);
+      const c2 = await t2('.hd-cost');
+      /Arcanite Bar\s*×6/.test(c2) && !/Arcanite Bar\s*×6\s*make it/.test(c2) && !/Essence of Earth\s*×6\s*make it/.test(c2) ? ok('items', '/recipe/16742', 'cost to craft never makes Arcanite Bar or Essence of Earth by transmute (cooldown)')
+        : fail('items', '/recipe/16742', 'cost card: ' + c2.slice(0, 300));
       await p2.context().close();
     }
     // the Recipes list: one profession, known recipes ticked
