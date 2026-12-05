@@ -228,9 +228,9 @@
   },
   "page:catchUp0": {
    "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, the zone you are in first, each part in its order, a stop once what it needs is done, a held dungeon after its pick-ups outside, 40-quest log), then the page's dunFix (pick-only, 0.3.74), never with more breaks than the page's order by its trip check; only when less travel (orderSecs). farCut is not redone in game: the page's cut reaches the guide in the plan. Step box GPS mark when the order differs. Tests: gps_test.py, dun_gps_test.py",
-   "fp": "73f9bbdfb557",
-   "status": "live",
-   "why": "going back"
+   "fp": "40a430c2f0b8",
+   "status": "todo",
+   "why": "going back. Page 5 Dec: dunFix then joins a later dungeon visit to the first one through dunJoin (answers kept in lr.plan). Port DunJoin to the addon, then live. going back"
   },
   "page:catchUpDone": {
    "status": "paste",
@@ -329,11 +329,22 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:dunAfter": {
+   "addon": "Core.lua ns.DunFirst (0.3.78): a hand-in whose quest has an undone line in a dungeon stop says after <dungeon> and doesn't hold its stop. The page never shows one first (checks: hand-in before its objectives), so its tag is the fallback",
+   "fp": "e0c45565b577",
+   "status": "live",
+   "why": "inside-dungeon quests (Jun 5 Dec, Kill on Sight)"
+  },
+  "page:dunJoin": {
+   "fp": "d994d22ca537",
+   "status": "todo",
+   "why": "going back (5 Dec): a dungeon's later visit on the trip joins the visit before it when nothing in between is needed for it and the travel is no longer (orderSecs); asked once per line at a file load and kept in the plan (lr.plan j), so it stays joined as you play. Not yet in the addon's DunFix"
+  },
   "page:dunLate": {
    "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. Test: dun_gps_test.py",
-   "fp": "c547219d937d",
-   "status": "live",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first)"
+   "fp": "1926fbe74824",
+   "status": "todo",
+   "why": "Page 5 Dec: dunFix (counted in this block) now calls dunJoin after its pickup moves; port with DunJoin, then live. the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first)"
   },
   "page:dunQ": {
    "status": "paste",
@@ -533,8 +544,8 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
-   "fp": "d97648304865",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
+   "fp": "793a44b058e2",
    "status": "live",
    "test": "notes_test, window_test"
   },
@@ -667,7 +678,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"
@@ -712,6 +723,12 @@
   "page:onTheWay": {
    "status": "paste",
    "why": "hand-ins moved onto the way"
+  },
+  "page:onWay": {
+   "addon": "Live.lua OnWay (0.3.78): a ready quest whose route hand-in comes later shows at the first stop ahead (from where you are) within 80 yd of its hand-in, never a dungeon stop; a copy sharing the line's tick",
+   "fp": "7cdbf15e647c",
+   "status": "live",
+   "why": "ready hand-ins on the way (Jun 5 Dec at Kargath). Test: route case onway-ready-ahead.json"
   },
   "page:openWorld": {
    "status": "page",
@@ -837,7 +854,7 @@
   },
   "page:readyHere": {
    "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in",
-   "fp": "93893d207774",
+   "fp": "5fe2051dc41f",
    "status": "live",
    "test": "off_route_test, pull_far_test, ready_here_test"
   },
@@ -857,6 +874,12 @@
   "page:rfTick": {
    "status": "page",
    "why": "ticks on the page; the addon reads pickups from the game"
+  },
+  "page:rhFollow": {
+   "addon": "Core.lua ns.FollowUps (the route's accepts an early hand-in opens at the same spot)",
+   "fp": "00fc85466c85",
+   "status": "live",
+   "why": "split out of readyHere (5 Dec) so the on-the-way lines get the same follow-up pickups"
   },
   "page:rhLines": {
    "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"; follow-up pickups at the same NPC: ported 0.3.40 (ns.FollowUps)",
@@ -979,6 +1002,11 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:stZn": {
+   "fp": "1d326068fbf3",
+   "status": "todo",
+   "why": "a trip stop's zone (continent + zone name; none for a dungeon stop), for zoneJoin. Port with DunJoin."
+  },
   "page:stZone": {
    "status": "page",
    "why": "drawing the page"
@@ -1011,6 +1039,12 @@
   "page:stopHtml": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:talkTo": {
+   "addon": "Core.lua ns.TalkTo (0.3.80): a log quest whose undone objectives all say Speak/Talk to one person: the hand-in row says talk first, Talk to X, then pick the chat option",
+   "fp": "d7b69b7886cb",
+   "status": "live",
+   "why": "talk-only quests (Blood and Thunder, 5 Dec). Test: route case kargath-ready-talk.json"
   },
   "page:thenHtml": {
    "status": "page",
@@ -1128,6 +1162,11 @@
   "page:zn": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:zoneJoin": {
+   "fp": "4a127d4b3b9e",
+   "status": "todo",
+   "why": "going back (5 Dec): a zone's later visit on the trip joins the visit before it when nothing in between is needed for it and the travel is less (orderSecs); one join per call from dunFix, 'no' answers recorded only once none can join; kept in the plan (lr.plan j, keys z+line). Not yet in the addon's DunFix: port with DunJoin."
   },
   "page:zoomAt": {
    "status": "page",

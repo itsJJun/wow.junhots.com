@@ -17,7 +17,7 @@ const FILT = process.argv[2] || '';
 // SEED=n picks other random progress states; LVS=12,16,20 sets the levels (default 14,22,30,38,46,54)
 const SEED = +(process.env.SEED || 0), TICKS = +(process.env.TICKS || 2), TALL = process.env.TALL !== '0', LVS = (process.env.LVS || '14,22,30,38,46,54').split(',').map(Number);
 const path = require('path'), http = require('http');
-const GAMEREQ = require('./route-gamereq.cjs');
+const GAMEREQ = require('./route-gamereq.cjs'), DUNM = require('./route-dunmerge.cjs');
 const PUB = process.env.PUB || path.join(__dirname, '..', 'public'), D = PUB + '/level-route/data/';   // PUB=<folder>: test another copy of the site (the live one, to compare)
 const META = JSON.parse(fs.readFileSync(D + 'route-meta.json'));
 const QA = JSON.parse(fs.readFileSync(D + 'quests-all.json')).q;
@@ -139,10 +139,14 @@ const HOOK = `
     },
     // ready hand-ins at the stop you're at (Jun 28 Nov): these quests ready, then what the stop you're at shows
     rh: function (ready) { logQ.forEach(function (v, q) { v.ready = ready.indexOf(q) >= 0; }); render(); return window.__lrT.rhNow(); },
+    // ready hand-ins shown at a stop ahead, near their NPC, before the route's own hand-in (the guide's OnWay): [quest, stop]
+    ow: function () { render(); var o = [], c0 = cur; Object.keys(typeof OWM === 'object' && OWM || {}).forEach(function (g) { OWM[g].forEach(function (y) {
+      cur = stops[g].ch.idx; drawChapter(); o.push([y.q, stops[g].title, stops[g].num, !!document.querySelector('#st' + g + ' [data-rh="' + y.q + '"]')]); }); }); cur = c0; drawChapter(); return o; },
+    talk: function (q) { render(); return typeof talkTo === 'function' ? talkTo(q) : ''; },
     rhNow: function () {
       if (!hereStop) return null;
       var tin = []; hereStop.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin') tin.push(s.q); }); });
-      return { w: hereStop.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }).map(function (s) { return s.w; }), tin: tin,
+      return { here: hereStop.title, w: hereStop.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }).map(function (s) { return s.w; }), tin: tin,
         rh: typeof readyHere === 'function' ? readyHere(hereStop).map(function (o) { return o.q; }) : [], tt: Object.keys(TT).map(Number),
         cz: typeof cityOf === 'function' ? cityOf(hereStop) : null,
         vt: typeof cityOf === 'function' && cityOf(hereStop) ? [].concat.apply([], visitAfter(hereStop, cityOf(hereStop)).map(function (x) { return [].concat.apply([], x.rows.map(function (r) { return r.k === 'step' && !isDone(r) ? stepsOf(r).filter(function (s) { return s.t === 'turnin'; }).map(function (s) { return s.q; }) : []; })); })) : [],
@@ -292,6 +296,8 @@ let PORT;
     for (const id of list) {
       const R = JSON.parse(fs.readFileSync(D + 'routes/' + id + '.json'));
       GAMEREQ.find(R).forEach(x => bad.push([id, 0, 'game data', 'quest your race or class cannot take', x.q, x.why]));   // (Blizzard's own quest requirements)
+      // a dungeon's quests in one visit once they are ready (Jun 5 Dec at Kargath: KILL ON SIGHT in Blackrock Depths alone)
+      DUNM.find(R).forEach(x => bad.push([id, 0, 'route data', 'dungeon line ready for an earlier visit', x.q, x.d]));
       const p = await ctx.newPage(); p.on('pageerror', e => errs.push(id + ': ' + e.message));
       await p.addInitScript(([r, c]) => { localStorage.clear(); localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', c); }, [R.race, R.cls]);
       await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' }); await p.waitForFunction(() => window.__lrT && window.__lrT.qa(), null, { timeout: 60000 });   // the every-quest list is loaded
@@ -318,6 +324,15 @@ let PORT;
         if (c.hold) { await p.evaluate(c => window.__lrT.setCase(c), c); const hd = await p.evaluate(c => window.__lrT.hold(c.hold, 8), c); nHold++;
           if (!hd || !hd.n) bad.push([id, c.level, 'case ' + f, 'saved case: no "Also turn in here" at that stop', c.hold, hd && hd.at]);
           else hd.bad.forEach(x => bad.push([id, c.level, 'case ' + f].concat(x))); }
+        // ready hand-ins near the stop you are at come there (Jun 5 Dec at Kargath; the guide's OnWay, 0.3.78), and a
+        // quest left only to talk to someone says so (Blood and Thunder; the guide's TalkTo, 0.3.80)
+        if (c.near) { await p.evaluate(c => window.__lrT.setCase(c), c); const rh = await p.evaluate(() => window.__lrT.rhNow());
+          c.near.forEach(q => { if (!rh || !(rh.tin.includes(q) || rh.rh.includes(q))) bad.push([id, c.level, 'case ' + f, 'ready hand-in near the stop you are at not shown', q, rh && rh.here]); }); }
+        if (c.ahead) { await p.evaluate(c => window.__lrT.setCase(c), c); const ow = await p.evaluate(() => window.__lrT.ow());
+          c.ahead.forEach(([q, at]) => { const x = ow.find(y => y[0] === q); if (!x || x[1] !== at || !x[3]) bad.push([id, c.level, 'case ' + f, 'ready hand-in not shown at the stop ahead near its NPC', q, at + (x ? ' (shown at ' + x[1] + (x[3] ? '' : ', not drawn') + ')' : '')]); }); }
+        if (c.talk) { await p.evaluate(c => window.__lrT.setCase(c), c); const tw = await p.evaluate(q => window.__lrT.talk(q), c.talk.q);
+          const shown = await p.evaluate(() => Array.from(document.querySelectorAll('.tag')).some(t => /talk first/.test(t.textContent)));
+          if (tw !== c.talk.who || !shown) bad.push([id, c.level, 'case ' + f, 'talk-only quest not shown as talk first', c.talk.q, tw]); }
         if (c.otw) { await p.evaluate(c => window.__lrT.setCase(c), c); const at = await p.evaluate(c => window.__lrT.tinAt(c.otw.q), c);
           at.forEach((k, n) => { if (k < 0 || k > c.otw.by) bad.push([id, c.level, 'case ' + f, 'going back: ready hand-in on the way listed later', c.otw.q[n], 'trip stop ' + k + ', want by ' + c.otw.by]); }); }
         if (c.follow) { await p.evaluate(c => window.__lrT.setCase(c), c); const fo = await p.evaluate(n => window.__lrT.follow(n), c.follow);
