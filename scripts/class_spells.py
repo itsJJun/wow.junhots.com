@@ -3,7 +3,7 @@
 game files write it, and what changed from Classic.
 
   public/class-spells/data/<class>.json
-    {c: class, n: spells, s: [[name, tree, icon, status, [[id, level, cost, fText, cText, facts, cFacts, rankStatus], ...]], ...]}
+    {c: class, n: spells, s: [[name, tree, icon, status, [[id, level, cost, fText, cText, facts, cFacts, rankStatus, classicLevel, rankName, classicRankName when another id], ...]], ...]}
     status: 'n' new in Forever, 'c' changed, '' same. facts: [cost, cast, cooldown, range, duration] as short text.
 
 Sources (WF_SRC, default /mnt/project-files):
@@ -41,6 +41,10 @@ class Book:
         self.name = {r['ID']: r['Name_lang'] for r in rd(d, 'SpellName.csv')}
         self.desc = {r['ID']: (r['NameSubtext_lang'], r['Description_lang'], r['AuraDescription_lang']) for r in rd(d, 'Spell.csv')}
         self.lvl = {r['SpellID']: int(num(r['SpellLevel'])) for r in rd(d, 'SpellLevels.csv') if r.get('DifficultyID', '0') == '0'}
+        # numbers grow with your level from BaseLevel up to MaxLevel (EffectRealPointsPerLevel): shown at the most they reach by 60,
+        # like the game's tooltip once you are past it (Classic Shadow Bolt rank 1: 13 to 18 at level 5 and up)
+        self.grow = {r['SpellID']: max(0, min(int(num(r['MaxLevel'])), 60) - int(num(r['BaseLevel']))) for r in rd(d, 'SpellLevels.csv')
+                     if r.get('DifficultyID', '0') == '0' and int(num(r['MaxLevel'])) > int(num(r['BaseLevel']))}
         self.eff = collections.defaultdict(dict)
         for r in rd(d, 'SpellEffect.csv'):
             if r.get('DifficultyID', '0') != '0': continue
@@ -71,12 +75,14 @@ class Book:
             k = str(i + 1)
             if not int(r['Effect' + k]): return None
             bp, die = int(r['EffectBasePoints' + k]), int(r['EffectDieSides' + k])
+            er = self.eff.get(str(sid), {}).get(i)   # the Era file has the per-level growth (the server adds int(levels x growth))
+            if er and self.grow.get(str(sid)): bp += int(num(er['EffectRealPointsPerLevel']) * self.grow[str(sid)])
             lo, hi = bp + 1, bp + max(die, 1)
             return {'lo': lo, 'hi': hi, 'per': int(r['EffectAmplitude' + k]), 'rad': str(r['EffectRadiusIndex' + k]), 'chain': int(r['EffectChainTarget' + k]),
                     'misc': int(r['EffectMiscValue' + k]), 'combo': num(r['EffectPointsPerComboPoint' + k]), 'mult': num(r['EffectMultipleValue' + k])}
         r = self.eff.get(str(sid), {}).get(i)
         if not r: return None
-        bp, var = num(r['EffectBasePointsF']), num(r['Variance'])
+        bp, var = num(r['EffectBasePointsF']) + num(r['EffectRealPointsPerLevel']) * self.grow.get(str(sid), 0), num(r['Variance'])
         lo, hi = bp, bp
         if var: lo, hi = bp * (1 - var / 2), bp * (1 + var / 2)
         return {'lo': lo, 'hi': hi, 'per': int(num(r['EffectAuraPeriod'])), 'rad': r['EffectRadiusIndex_0'] if r['EffectRadiusIndex_0'] != '0' else r['EffectRadiusIndex_1'], 'chain': int(num(r['EffectChainTargets'])),
@@ -376,6 +382,21 @@ def main():
             if name.endswith(' Effect') or name.endswith(' Passive') or '(Passive' in name: continue   # helper spells, not on the trainer
             if any(s in tal for _, s in ranks) and not any(s in paid for _, s in ranks): continue   # a talent: the Talent planner has it
             if not any(s in paid for _, s in ranks) and all(helper(s) for _, s in ranks): continue
+            # a rank that is only the helper another rank casts (Holy Nova's heal, Lightning Shield's hit, a trap's fire) is not a rank you train
+            drop = {s for _, s in ranks if s not in paid and helper(s)} if len(ranks) > 1 else set()
+            if drop and len(drop) < len(ranks):
+                ranks = [x for x in ranks if x[1] not in drop]; cranks = [x for x in cranks if x[1] not in drop]
+            if len(ranks) > 1:   # the same rank twice (a trap's fire, a shield's hit, a passive twin): keep the one the trainer teaches
+                a0 = lambda x: int(num((fb.misc.get(str(x)) or {}).get('Attributes_0')))
+                sub = lambda x: fb.desc.get(str(x), ('', '', ''))[0]
+                act = [x for x in ranks if not a0(x[1]) & 0x40]
+                keep = {}
+                for l, x in (act if act else ranks):
+                    o = keep.get((l, sub(x)))
+                    if o is None or (x in paid, bool(a0(x) & 0x10000), -x) > (o in paid, bool(a0(o) & 0x10000), -o): keep[(l, sub(x))] = x
+                kept = set(keep.values())
+                cranks = [x for x in cranks if x[1] in kept or x[1] not in {y for _, y in ranks}]
+                ranks = [x for x in ranks if x[1] in kept]
             cby = {s: l for l, s in cranks}
             rows, changed = [], False
             for k, (l, s) in enumerate(ranks):
@@ -390,7 +411,8 @@ def main():
                 if st: changed = True
                 if st == 'c' and norm(ct) != norm(ft): ct, ft = marks(ct, ft)
                 rows.append([s, l, price.get(cls, {}).get(s), ft, ct if st == 'c' else '', ff, cf if st == 'c' and cf != ff else None, st,
-                             cby.get(cs) if st == 'c' and cby.get(cs) != l else None])
+                             cby.get(cs) if st == 'c' and cby.get(cs) != l else None, fb.desc.get(str(s), ('', '', ''))[0],
+                             cb.desc.get(str(cs), ('', '', ''))[0] if cs is not None and cs != s else None])   # which Classic rank it was compared with
             status = 'n' if not cranks else 'c' if changed or len(cranks) != len(ranks) else ''
             n_ch += status == 'c'; n_new += status == 'n'
             m = fb.misc.get(str(ranks[-1][1])) or {}

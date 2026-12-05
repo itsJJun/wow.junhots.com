@@ -1070,7 +1070,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       if (q.cls) t.push('<span class="tg">' + esc(q.cls.charAt(0) + q.cls.slice(1).toLowerCase()) + ' quest</span>');
       var lead = q.after && byId[q.after] ? '<p>Starts with <b>' + esc(byId[q.after].n) + '</b> (' + esc(byId[q.after].p) + ').</p>' : '';
       return '<div class="qrow" data-q="' + q.id + '"><button type="button" class="qh" aria-expanded="false"><span class="qn"><i class="wf-i wf-i-quest" aria-hidden="true"></i>' + esc(q.n) + '<span class="qo1">' + esc(q.o) + '</span></span>' +
-        '<span class="ql">' + (q.lv ? 'level ' + q.lv : '') + (q.rq ? '<span class="muted"> · ' + q.rq + '+</span>' : '') + '</span>' +
+        '<span class="ql">' + (q.lv ? 'level ' + q.lv : '') + (q.rq ? '<span class="muted" title="You can pick it up from level ' + q.rq + '"> · from ' + q.rq + '</span>' : '') + '</span>' +
         '<span class="qr">' + (rw || (q.m ? '<span class="muted">' + esc(q.m) + '</span>' : '')) + (q.pick && rw ? '<span class="muted"> pick one</span>' : '') + '</span>' +
         '<span class="qtags">' + t.join('') + '</span><span class="bcar">▶</span></button>' +
         '<div class="qb"><p>' + esc(q.o) + '</p><p>From <b>' + giver(q.p) + '</b>' + (q.rq ? ', from level ' + q.rq : '') + '.</p>' + lead +

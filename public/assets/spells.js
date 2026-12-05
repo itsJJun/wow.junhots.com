@@ -48,15 +48,21 @@
 
   function body(i) {
     var s = D.s[i], k = S.rk[i] != null ? S.rk[i] : s[4].length - 1, r = s[4][k];
+    var rn = function (x, j) { return x[9] || 'Rank ' + (j + 1); };
     var chips = s[4].length > 1 ? '<div class="cs-rks" role="group" aria-label="Rank">' + s[4].map(function (x, j) {
-      return '<button type="button" data-rk="' + j + '"' + (j === k ? ' aria-pressed="true"' : '') + ' title="Rank ' + (j + 1) + (x[2] != null ? ', trainer ' + Math.round(x[2] / 100) / 100 + 'g' : '') + '">' + x[1] + '</button>';
+      // two ranks at the same level (a Rank 10 not sold by the trainer, Polymorph: Turtle): the chip says which one
+      var twin = s[4].some(function (y, i) { return i !== j && y[1] === x[1]; });
+      var short = /^Rank (\d+)$/.test(rn(x, j)) ? 'R' + rn(x, j).slice(5) : rn(x, j);
+      return '<button type="button" data-rk="' + j + '"' + (j === k ? ' aria-pressed="true"' : '') + ' title="' + esc(rn(x, j)) + ', level ' + x[1] +
+        (x[2] != null ? ', trainer ' + Math.round(x[2] / 100) / 100 + 'g' : j ? ', not sold by the trainer' : '') + '">' + x[1] + (twin ? '<small>' + esc(short) + '</small>' : '') + '</button>';
     }).join('') + '</div>' : '';
     var facts = r[5].map(function (f, j) {
       var was = r[6] && r[6][j] !== f ? r[6][j] : null;
       if (!f && !was) return '';
       return '<span' + (was != null ? ' class="ch" title="Classic: ' + esc(was || 'none') + '"' : '') + '>' + esc(f || (j === 2 ? 'No cooldown' : '—')) + (was != null ? ' <s>' + esc(was || 'none') + '</s>' : '') + '</span>';
     }).filter(Boolean).join('');
-    var lvTxt = r[8] ? '<span class="ch" title="Classic: level ' + r[8] + '">Level ' + r[1] + ' <s>' + r[8] + '</s></span>' : '<span>Level ' + r[1] + '</span>';
+    var lvTxt = (s[4].length > 1 ? '<span>' + esc(rn(r, k)) + '</span>' : '') +
+      (r[8] ? '<span class="ch" title="Classic: level ' + r[8] + '">Level ' + r[1] + ' <s>' + r[8] + '</s></span>' : '<span>Level ' + r[1] + '</span>');
     return chips +
       '<div class="cs-facts">' + lvTxt + facts + (r[2] != null ? '<span class="cs-tr">Trainer ' + coin(r[2]) + '</span>' : '') + '</div>' +
       '<p class="cs-tx">' + (r[3] ? marked(r[3]) : '<i>No tooltip text in the game files.</i>') + '</p>' +

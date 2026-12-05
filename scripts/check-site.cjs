@@ -449,6 +449,10 @@ function pages() {
       ? ok('dungeon', '/dungeons/#ragefire-chasm', s.txt.replace(/\s+/g, ' ')) : fail('dungeon', '/dungeons/#ragefire-chasm', 'Ready? strip: ' + s.txt);
     /ready to hand in/.test(tagOf('Hidden Enemies')) && /in your log/.test(tagOf('Searching for the Lost Satchel')) && /done/i.test(tagOf('Testing an Enemy'))
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quests tagged done / in your log / ready to hand in') : fail('dungeon', '/dungeons/#ragefire-chasm', 'tags: ' + JSON.stringify(s.tags).slice(0, 400));
+    // a quest's levels read in words: "level 15 · from 9", not "9+" (board review 5 Dec)
+    const ql = await pg.$$eval('.qh .ql', e => e.map(x => x.textContent.trim()).filter(Boolean));
+    ql.length && ql.every(t => /^level \d+( · from \d+)?$/.test(t)) && ql.some(t => /from/.test(t))
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : ok('dungeon', '/dungeons/', 'no script errors');
     await pg.context().close();
   }
@@ -467,6 +471,21 @@ function pages() {
     let s = await st(), sb = s.open[0] || {};
     s.h1 === 'Warlock spells' && s.rows >= 40 && s.lv >= 20 && sb.n === 'Shadow Bolt' && /Sends a shadowy bolt at the enemy, causing \d+ to \d+ Shadow damage/.test(sb.tx) && sb.marks > 0 && /\d+ to \d+/.test(sb.cl) && sb.rk >= 9
       ? ok('spells', '/class-spells/', `Warlock: ${s.rows} spells, Shadow Bolt opens with ${sb.rk} ranks, changed words marked`) : fail('spells', '/class-spells/', JSON.stringify(s).slice(0, 400));
+    // every rank chip says which rank it is, and Changed compares the same rank (board review 5 Dec: Shadow Bolt showed "60" twice)
+    const chipTx = await pg.$$eval('.cs-sp.open .cs-rks button', bs => bs.map(b => b.textContent));
+    new Set(chipTx).size === chipTx.length && chipTx.slice(-2).join(',') === '60R9,60R10'
+      ? ok('spells', '/class-spells/', 'two ranks at level 60 say R9 and R10') : fail('spells', '/class-spells/', 'Shadow Bolt chips: ' + chipTx.join(','));
+    {
+      const dir = path.join(ROOT, 'class-spells', 'data'), bad = [];
+      for (const f of fs.readdirSync(dir).filter(f => f !== 'index.json')) {
+        for (const sp of JSON.parse(fs.readFileSync(path.join(dir, f))).s) {
+          const keys = sp[4].map(r => r[1] + '|' + r[9]);
+          if (new Set(keys).size !== keys.length) bad.push(`${f} ${sp[0]}: the same rank twice (${keys.join(', ')})`);
+          for (const r of sp[4]) if (r[10] != null && /^Rank \d+$/.test(r[9]) && /^Rank \d+$/.test(r[10]) && r[9] !== r[10]) bad.push(`${f} ${sp[0]} ${r[9]} compared with Classic ${r[10]}`);
+        }
+      }
+      !bad.length ? ok('spells', '/class-spells/data/', 'no rank twice in a spell, Changed always compares the same rank') : fail('spells', '/class-spells/data/', bad.slice(0, 4).join(' | '));
+    }
     // rank chip: rank 1 text
     await pg.click('.cs-sp.open .cs-rks button:first-child'); await pg.waitForTimeout(150); s = await st();
     /causing \d+ to \d+ Shadow damage/.test(s.open[0].tx) && s.open[0].tx !== sb.tx ? ok('spells', '/class-spells/', 'a rank chip shows that rank') : fail('spells', '/class-spells/', 'rank 1: ' + s.open[0].tx);
