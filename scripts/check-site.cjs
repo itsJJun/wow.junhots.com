@@ -105,6 +105,9 @@ fs.writeFileSync(SPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 5
   `[1] = {\n["id"] = 14281,\n["stats"] = {\n["armor"] = 56,\n["shasplpwr"] = 93,\n},\n},\n[5] = {\n["id"] = 1,\n["stats"] = {\n["shasplpwr"] = 73,\n["splpwr"] = 60,\n},\n},\n` +
   `[7] = {\n["id"] = 2,\n["stats"] = {\n["splpwr"] = 56,\n["spldmg"] = 7,\n["firsplpwr"] = 23,\n["splheal"] = 9,\n},\n},\n},\n` +
   `["talents"] = {\n{\n["points"] = 17,\n},\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// the same Warlock with Gear Snapshot 1.15's own tooltips: Jun's in-game Shadow Bolt Rank 8 (567 to 596, 2.9 sec cast, 315 Mana)
+const SPT = path.join(TMP, 'spt', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(SPT));
+fs.writeFileSync(SPT, fs.readFileSync(SPF, 'utf8').replace('["time"] = 1795500000,', '["time"] = 1795500100,\n["addon"] = "1.15",\n["tips"] = {\n[11660] = {\n["d"] = "Sends a shadowy bolt at the enemy, causing 567 to 596 Shadow damage.",\n["c"] = 2900,\n["m"] = 315,\n},\n},'));
 // a level 12 Warlock holding Felweaver's Staff and nothing else (Rares: loot that's an upgrade for you, 5 Dec)
 const UPF = path.join(TMP, 'upf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(UPF));
 fs.writeFileSync(UPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 12,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n[16] = {\n["id"] = 284287,\n["name"] = "Felweaver's Staff",\n},\n},\n}\n`);
@@ -364,6 +367,31 @@ function pages() {
     old === '/downloads/GearSnapshot.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Gear Snapshot shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Gear Snapshot file (got "${old}")`);
     const cur = await tagFor(`\t["addon"] = "${vers.GearSnapshot}",\n`);
     cur === '' ? ok('update', '/gear-upgrades/', 'the newest Gear Snapshot shows no Update') : fail('update', '/gear-upgrades/', 'Update shown although the file is from the newest Gear Snapshot');
+    // Jun 5 Dec: "Update" stayed after the new version was installed. The site only sees the save file, so the tag says
+    // both ways out (Get / Have it? /reload, load again), and loading the file the new version wrote clears it at once.
+    {
+      const pg = await newPage();
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(600);
+      const load = async (ver) => {
+        const f = path.join(TMP, 'upd2', ver, 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(f), { recursive: true });
+        fs.writeFileSync(f, snapText(1795000000).replace('GearSnapshotDB = {\n', `GearSnapshotDB = {\n\t["addon"] = "${ver}",\n`));
+        await openMenu(pg);
+        await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+        await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f);
+        await until(pg, async () => /Loaded/.test(await toastText(pg)));
+        await pg.keyboard.press('Escape');
+      };
+      const side = () => pg.evaluate(() => { const a = document.querySelector('.ws-fstat a.ws-upd'), h = document.querySelector('.ws-fstat .ws-updh');
+        return { tag: a ? a.textContent : '', hint: h ? h.textContent : '', tip: h ? h.title : '' }; });
+      await load('1.14'); await until(pg, async () => !!(await side()).tag, 3000);
+      const a1 = await side();
+      a1.tag === `Gear Snapshot ${vers.GearSnapshot}Get` && /^Have it\? \/reload, load again$/.test(a1.hint) && /\/reload or log out/.test(a1.tip)
+        ? ok('update', '/gear-upgrades/', `old file: "${a1.tag.replace(/Get$/, ' [Get]')}" + "${a1.hint}"`) : fail('update', '/gear-upgrades/', 'old file tag: ' + JSON.stringify(a1));
+      await load(vers.GearSnapshot); await until(pg, async () => !(await side()).tag, 3000);
+      const a2 = await side();
+      !a2.tag && !a2.hint ? ok('update', '/gear-upgrades/', `after /reload the new file (${vers.GearSnapshot}) clears the tag on the same page`) : fail('update', '/gear-upgrades/', 'tag stays after loading the new file: ' + JSON.stringify(a2));
+      await pg.context().close();
+    }
     const g = await tagFor('', 'guide', 'JunhotsGuideCharDB = {\n\t["name"] = "Testchar",\n\t["site"] = {\n\t\t["addon"] = "0.1.0",\n\t},\n}\n');
     g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
@@ -579,9 +607,9 @@ function pages() {
       const r = await pg.evaluate(() => { const row = n => [...document.querySelectorAll('.cs-sp')].find(x => x.querySelector('.cs-nm b').textContent === n);
         return { imm: (row('Immolate').querySelector('.cs-hint') || {}).textContent, coe: (row('Curse of the Elements').querySelector('.cs-hint') || {}).textContent,
           cost: (row('Corruption').querySelector('.cs-co') || {}).title, head: [...document.querySelectorAll('.cs-colh span')].map(x => x.textContent).join(','), url: location.search,
-          free: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
-      /^base damage −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !r.vague
-        ? ok('spells', '/class-spells/', `closed rows say what changed ("Immolate: ${r.imm}"), never just "tooltip changed", level 1 spells say Free`) : fail('spells', '/class-spells/', JSON.stringify(r));
+          free: (row('Summon Imp').querySelector('.cs-co') || {}).textContent, sbOpen: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
+      /^base damage −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !/Free/.test(r.sbOpen) && !r.vague
+        ? ok('spells', '/class-spells/', `closed rows say what changed ("Immolate: ${r.imm}"), never just "tooltip changed", level 1 spells say Free, open Shadow Bolt (top rank) not`) : fail('spells', '/class-spells/', JSON.stringify(r));
     }
     // rank chip: rank 1 text
     await pg.click('.cs-sp.open .cs-rks button:first-child'); await pg.waitForTimeout(150); s = await st();
@@ -630,6 +658,9 @@ function pages() {
     await pg.goto(BASE + 'class-spells/?c=warlock&s=shadow-bolt', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
     await pg.locator('.cs-sp.open .cs-rks button[title^="Rank 8,"]').click(); await until(pg, async () => /188 to 210/.test((await pw()).tx), 3000);
     let spw = await pw();
+    // the open row's cost is the rank you are looking at, not rank 1's "Free" (board review 5 Dec)
+    const sbCo = await pg.evaluate(() => { const c = document.querySelector('.cs-sp.open .cs-co'); return c ? [c.title, c.textContent.trim()] : []; });
+    sbCo[0] === 'What the trainer charges for rank 8' && !/Free/.test(sbCo[1]) && /2.*30/.test(sbCo[1]) ? ok('spells', '/class-spells/?s=shadow-bolt', 'row cost follows the picked rank: R8 ' + sbCo[1]) : fail('spells', '/class-spells/?s=shadow-bolt', 'row cost with R8 open: ' + JSON.stringify(sbCo));
     /^\+86%of your gear's Shadow damage is added in game, then talents and buffs$/.test(spw.pow) ? ok('spells', '/class-spells/?s=shadow-bolt', 'Shadow Bolt R8: "' + spw.pow.replace('%', '% ') + '"') : fail('spells', '/class-spells/?s=shadow-bolt', JSON.stringify(spw));
     const sbHint = await pg.evaluate(() => { const r = [...document.querySelectorAll('.cs-sp')].find(x => /Shadow Bolt/.test(x.querySelector('.cs-nm b').textContent)); return ((r && r.querySelector('.cs-hint')) || {}).textContent || ''; });
     /^base damage /.test(sbHint) ? ok('spells', '/class-spells/', 'Shadow Bolt row: "' + sbHint + '" (the base, before spell power)') : fail('spells', '/class-spells/', 'Shadow Bolt row hint: ' + sbHint);
@@ -640,6 +671,16 @@ function pages() {
     await pg.keyboard.press('Escape');
     await until(pg, async () => /^436 to 458/.test((await pw()).pow), 6000); spw = await pw();
     /^436 to 458with your gear's 289 Shadow damage \(\+86% of it\), before talents and buffs$/.test(spw.pow) ? ok('spells', '/class-spells/?s=shadow-bolt', 'your gear: "' + spw.pow.replace('458', '458 ') + '"') : fail('spells', '/class-spells/?s=shadow-bolt', 'with a file: ' + JSON.stringify(spw));
+    // Gear Snapshot 1.15: the rank you know shows your own tooltip (gear, talents and buffs in it), and your cast time when it differs
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SPT);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /In your game, with your gear and talents/.test((await pw()).pow), 6000); spw = await pw();
+    const em = await pg.evaluate(() => [...document.querySelectorAll('.cs-sp.open .cs-pow.you em')].map(e => e.textContent).join(','));
+    /^In your game, with your gear and talentsSends a shadowy bolt at the enemy, causing 567 to 596 Shadow damage\. 2\.9 sec cast$/.test(spw.pow) && em === '567,596'
+      ? ok('spells', '/class-spells/?s=shadow-bolt', 'Gear Snapshot 1.15 file: Shadow Bolt R8 "' + spw.pow.replace('game', 'game: ') + '" (Jun\'s tooltip)') : fail('spells', '/class-spells/?s=shadow-bolt', 'tooltip file: ' + JSON.stringify({ spw, em }));
     pg.errs.length ? fail('spells', '/class-spells/', pg.errs.join(' | ')) : ok('spells', '/class-spells/', 'no script errors');
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
