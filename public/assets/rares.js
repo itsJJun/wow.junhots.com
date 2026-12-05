@@ -41,7 +41,7 @@
     return big ? '<ul class="rr-loot">' + r[8].map(function (i) {
       var it = D.i[i], u = UPS[i];
       return '<li><a class="rr-la" href="/item/' + i + '/' + esc(it[3]) + '">' + ic(it[2], 'rr-lic', it[1]) + '<span class="q' + it[1] + 't">' + esc(it[0]) + '</span>' +
-        (u ? '<em class="rr-up" title="Better than what you wear in that slot: the same score as Gear upgrades">▲ upgrade' + (u.p != null ? ' +' + u.p + '%' : '') + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
+        (u ? '<em class="rr-up" title="Gear score it adds over what you wear in that slot (the same score as Gear upgrades)">▲ ' + u.t + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
     }).join('') + '</ul>'
       : '<span class="rr-lsm">' + r[8].slice(0, 3).map(function (i) { var it = D.i[i]; return ic(it[2], 'rr-sic', it[1]); }).join('') +
         '<span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? '<em>+' + (r[8].length - 1) + '</em>' : '') +
@@ -354,7 +354,7 @@
         var vs = SLOTS[inv].map(function (s) { var e = worn[s]; return e ? sc(e.st, e.dps, e.sp, e.inv || inv, s === 17 ? 'off' : 'main') : 0; });
         if (inv === 17 && worn[17]) vs[0] += sc(worn[17].st, worn[17].dps, worn[17].sp, worn[17].inv || 22, 'off');   // a two-hander replaces both hands
         var low = Math.min.apply(null, vs);
-        if (mine > low + 0.05) UPS[id] = { p: low > 0 ? Math.round((mine - low) / low * 100) : null, lv: x[7] > YOU.level ? x[7] : 0 };
+        if (mine > low + 0.05) UPS[id] = { t: G.upgradeLabel(mine, low), lv: x[7] > YOU.level ? x[7] : 0 };
       });
       var keep = V; render(); V = keep; draw();
     }).catch(function () {});

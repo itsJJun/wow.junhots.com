@@ -54,5 +54,7 @@
     }
     return s;
   };
+  // how every page prints an upgrade: the gear score it adds over what you wear (Gear upgrades, Best gear by level, item pages, Rares)
+  G.upgradeLabel = function (mine, worn) { return '+' + (Math.round(((mine || 0) - (worn || 0)) * 10) / 10).toFixed(1); };
   window.WSGEAR = G;
 })();

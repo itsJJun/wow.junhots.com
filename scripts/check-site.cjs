@@ -865,7 +865,7 @@ function pages() {
     const up = await pg.evaluate(() => [...document.querySelectorAll('.rr-r')].filter(li => li.querySelector('.rr-upm')).map(li => li.querySelector('.rr-tx b').textContent).sort().join(','));
     await pg.click('.rr-r:has(.rr-tx b:text-is("Shal\'ma")) .rr-rb'); await pg.waitForTimeout(200);
     const tag = await pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || '');
-    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && /^▲ upgrade$/.test(tag)
+    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && /^▲ \+\d+\.\d$/.test(tag)
       ? ok('rares', '/rares/', `game file (Warlock 12): upgrades marked on ${up.split(',').length} rares, "${tag}" on Shal'ma's Shawl`) : fail('rares', '/rares/', JSON.stringify({ up, tag }));
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
