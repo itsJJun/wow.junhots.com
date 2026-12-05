@@ -19,6 +19,8 @@
 //   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
 //   chain    a quest page's chain (4 Dec, Jun saw "The Rise of the Machines › The Rise of the Machines"): numbered steps in
 //            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
+//   gather   the Gathering map (5 Dec): herbs and ores per zone, real ground tiles on zoom, shared spots, picks kept in the
+//            address, skill colours from your file
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -73,6 +75,9 @@ const GEAR = path.join(TMP, 'gear', 'GearSnapshot.lua'), BLANK = path.join(TMP, 
 fs.mkdirSync(path.dirname(GEAR)); fs.mkdirSync(path.dirname(BLANK));
 fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1795200000, true));
 fs.writeFileSync(SINGLE, snapText(1795000000));
+// gathering map: a character with Herbalism 150 and Mining 80
+const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GATHER));
+fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
 { const d = new Date(Date.now() - 86400e3); fs.utimesSync(SINGLE, d, d); }   // (the older file of the 24 Nov check)
 
 const meta = pg => pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('ws.files') || '{}'); } catch (e) { return {}; } });
@@ -374,6 +379,45 @@ function pages() {
     const zl = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.zn')].map(t => t.textContent.trim()));
     zl.length && zl.every(t => t === 'The Barrens') && /z=The\+Barrens/.test(pg.url()) && !/v=zones/.test(pg.url()) ? ok('quests', '/quest/?v=zones', `a zone opens its ${zl.length}+ quests in the list`) : fail('quests', '/quest/?v=zones', `clicking The Barrens gave ${zl.length} rows (${[...new Set(zl)].slice(0, 3)}) at ${pg.url()}`);
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- gather: the Gathering map (5 Dec, wowf.io idea #1) ----
+  console.log('gather: herbs and ores on the zone map');
+  {
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ rows: document.querySelectorAll('.gm-row').length, on: [...document.querySelectorAll('.gm-row.on .gm-nm')].map(x => x.textContent),
+      dots: document.querySelectorAll('.gm-d').length, pies: document.querySelectorAll('.gm-pie').length, ter: document.querySelectorAll('.gm-ter image').length,
+      zone: (document.querySelector('.gm-zl b') || {}).textContent, best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'), you: (document.querySelector('.gm-you') || {}).textContent,
+      sk: Object.fromEntries([...document.querySelectorAll('.gm-row')].map(r => [r.querySelector('.gm-nm').textContent, r.querySelector('.gm-sk').className.replace('gm-sk', '').trim()])) }));
+    await pg.goto(BASE + 'gathering-map/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
+    let s = await st();
+    s.rows >= 28 && s.dots > 100 && s.zone === 'Durotar' && s.best >= 5 && s.on.length ? ok('gather', '/gathering-map/', `Durotar: ${s.rows} herbs, ${s.dots} dots, ${s.on.join(', ')} on`) : fail('gather', '/gathering-map/', JSON.stringify(s).slice(0, 300));
+    // zoom in: the game's own minimap pictures (real ground) come in, and every one of them exists
+    const m = await pg.$('.gm-map'), bx = await m.boundingBox();
+    for (let i = 0; i < 6; i++) { await pg.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.mouse.wheel(0, -200); await pg.waitForTimeout(100); }
+    await until(pg, async () => (await st()).ter > 0); await pg.waitForTimeout(800); s = await st();
+    s.ter > 0 && !pg.missing.length ? ok('gather', '/gathering-map/', `zoomed in: ${s.ter} ground pictures`) : fail('gather', '/gathering-map/', `zoomed in: ${s.ter} ground pictures, missing ${pg.missing.slice(0, 3)}`);
+    // a herb you click stays picked in the address and after a reload
+    await pg.click('.gm-row:has(.gm-nm:text-is("Mageroyal")) .gm-tog');
+    await until(pg, async () => (await st()).on.includes('Mageroyal'));
+    const url = pg.url(); await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000); s = await st();
+    /[?&]n=[^&]*mageroyal/.test(url) && s.on.includes('Mageroyal') ? ok('gather', '/gathering-map/', 'a picked herb stays after a reload') : fail('gather', '/gathering-map/', `after a reload: ${s.on.join(', ')} (${url})`);
+    // Mining: one spot can grow several ores, shown as a split dot
+    await pg.goto(BASE + 'gathering-map/?p=ore&z=1417&n=silver-vein,gold-vein,mithril-deposit,truesilver-deposit', { waitUntil: 'load' }); await until(pg, async () => (await st()).pies > 0, 10000); s = await st();
+    s.zone === 'Arathi Highlands' && s.pies > 20 ? ok('gather', '/gathering-map/?p=ore', `Arathi Highlands: ${s.pies} spots shared by several ores`) : fail('gather', '/gathering-map/?p=ore', JSON.stringify(s).slice(0, 300));
+    // your file: Herbalism 150 colours each herb like the game and starts with herbs that still give points
+    await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), GATHER);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /150/.test((await st()).you), 6000); s = await st();
+    const good = s.on.every(n => ['or', 'ye', 'gr'].includes(s.sk[n]));
+    /Herbalism 150/.test(s.you) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
+      ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone}, on ${s.on}, skills ${JSON.stringify(s.sk).slice(0, 200)}`);
+    pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();
   }
 

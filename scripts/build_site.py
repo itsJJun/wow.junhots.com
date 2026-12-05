@@ -174,6 +174,9 @@ def header(active_cat=None, active_tool=None, active_top=None):
         if 'route' in c['tools']:   # quest pages (3 Dec): with the leveling tools
             items.append('<a href="/quest/"%s title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span>%s</a>' % (
                 cur_attr(cur == 'quest'), ind(cur == 'quest', 'ws-ind')))
+        if 'leveling' in c['tools']:   # gathering map (5 Dec): with the profession tools
+            items.append('<a href="/gathering-map/"%s title="Gathering map"><img src="%s" alt="" width="20" height="20"><span>Gathering map</span>%s</a>' % (
+                cur_attr(cur == 'gather'), icon_url('trade_herbalism'), ind(cur == 'gather', 'ws-ind')))
     items.append('<div class="ws-glabel">Site</div>')
     items.append('<a href="/setup/"%s title="Set up once">%s<span>Set up once</span>%s</a>' % (cur_attr(cur == 'setup'), SETUP_ICON, ind(cur == 'setup', 'ws-ind')))
     items.append('<a href="/updates/"%s title="Updates">%s<span>Updates</span>%s</a>' % (cur_attr(cur == 'updates'), UPD_ICON, ind(cur == 'updates', 'ws-ind')))
@@ -425,6 +428,11 @@ def build_home(updates):
             t = TOOL[i]; n += 1
             rows.append('<a class="ws-tool" href="%s" title="%s"><img src="%s" alt="" width="32" height="32"%s><span><b>%s</b><small>%s</small></span></a>' % (
                 path_of(i), esc(t.get('short') or ''), icon_url(t['icon']), ' loading="lazy"' if n > 8 else '', esc(t['label']), esc(HINT.get(i, ''))))
+        # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
+        for tid, href, icon, label, hint, short in (('route', '/quest/', '/assets/ui/hl-quest.png', 'Quests', 'Every quest, on a map', 'Every quest on WoW Forever: where to go, each step on a map.'),
+                                                    ('leveling', '/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Every herb and ore spot', 'Every herb and ore spot, coloured by your skill.')):
+            if tid in c['tools']:
+                rows.append('<a class="ws-tool" href="%s" title="%s"><img src="%s" alt="" width="32" height="32" loading="lazy"><span><b>%s</b><small>%s</small></span></a>' % (href, esc(short), icon, label, hint))
         cols.append('<div class="ws-drow"><h3>%s</h3><div>%s</div></div>' % (esc(c['label']), ''.join(rows)))
     secs = ['<section class="ws-sec"><h2>All tools</h2><div class="ws-dir">%s</div></section>' % ''.join(cols)]
     latest = ''
@@ -448,7 +456,12 @@ def build_home(updates):
 
 def update_html(u, lazy):
     d = datetime.date.fromisoformat(u['date'])
-    img = ('<img src="%s" alt="" width="168" height="94"%s>' % (esc(u['image']), ' loading="lazy"' if lazy else '')) if u.get('image') else '<span></span>'
+    if u.get('image'):
+        img = '<img src="%s" alt="" width="168" height="94"%s>' % (esc(u['image']), ' loading="lazy"' if lazy else '')
+    else:   # no picture: the tool's own icon in the site's ring, never an empty box (home showed blank cards, 4 Dec)
+        tid = next((t for t, sl in SLUG.items() if (u.get('link') or '').startswith('/%s/' % sl) and t in TOOL), None)
+        ic = icon_url(TOOL[tid]['icon']) if tid else '/assets/ui/hl-quest.png' if (u.get('link') or '').startswith('/quest/') else '/favicon.svg'
+        img = '<span class="ws-upic"><img src="%s" alt="" width="34" height="34"%s></span>' % (ic, ' loading="lazy"' if lazy else '')
     link = ' <a href="%s">%s</a>' % (esc(u['link']), esc(u.get('linkText') or 'Open')) if u.get('link') else ''
     return ('<article class="ws-up">%s<div><time datetime="%s">%s</time><h3>%s</h3><p>%s%s</p></div></article>'
             % (img, d.isoformat(), d.strftime('%b %-d, %Y'), esc(u['title']), esc(u['text']), link))
@@ -669,6 +682,18 @@ def build_quest():
                  body, active_top='quest', og='/assets/og/quests.jpg'))
 
 
+def build_gather():
+    """Gathering map (5 Dec, wowf.io idea #1): every herb and ore spot per zone, coloured by your skill, the game's
+    minimap pictures (real ground) when zoomed in. Drawn by /assets/gather.js from /gathering-map/data/ (scripts/gather_map.py)."""
+    import gather_map; gather_map.main()
+    body = ('<div id="gm" class="gm"><p class="gm-meta">Loading the map…</p></div>\n'
+            '<link rel="stylesheet" href="/assets/gather.css">\n<script src="/assets/gather.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'gathering-map'), exist_ok=True)
+    open(os.path.join(PUB, 'gathering-map/index.html'), 'w').write(
+        own_page('/gathering-map/', 'Gathering map · WoW Forever', 'Every herb and ore spot on WoW Forever, zone by zone: coloured by your skill, '
+                 'today\'s auction price, the best zones for you, and the real ground when you zoom in.', body, active_top='gather'))
+
+
 def build_404():
     body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
             '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
@@ -677,7 +702,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/']
     try:   # every quest page (src/quest.js serves them)
         qi = json.load(open(os.path.join(PUB, 'quest/data/index.json')))['q']
         paths += ['/quest/%s/%s' % (k, v[4]) for k, v in sorted(qi.items(), key=lambda kv: int(kv[0]))]
@@ -713,6 +738,7 @@ def main():
     build_admin()
     build_404()
     build_quest()
+    build_gather()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)

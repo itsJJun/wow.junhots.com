@@ -244,6 +244,9 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-ups { display: grid; gap: 10px; max-width: 880px; }
 .ws-up { display: grid; grid-template-columns: 168px 1fr; gap: 14px; align-items: start; padding: 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
 .ws-up img { width: 168px; height: 94px; object-fit: cover; object-position: top left; border-radius: 7px; border: 1px solid var(--line); background: var(--raised); }
+.ws-upic { width: 168px; height: 94px; display: grid; place-items: center; border-radius: 7px; border: 1px solid var(--line);
+  background: url(/assets/ui/hl-ring-in.png) center / 50px no-repeat, url(/assets/ui/hl-ring.png) center / 62px no-repeat, radial-gradient(ellipse at center, #2a1f14, var(--raised) 70%); }
+.ws-up .ws-upic img { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; object-fit: cover; }
 .ws-up time { color: var(--muted); font-size: 12.5px; }
 .ws-up h3 { margin: 1px 0 3px; font-size: 15px; }
 .ws-up p { margin: 0; color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
@@ -276,6 +279,7 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
   .ws-hero p { font-size: 15px; }
   .ws-up { grid-template-columns: 1fr; }
   .ws-up img { width: 100%; height: auto; aspect-ratio: 16 / 7; }
+  .ws-upic { width: 100%; height: auto; aspect-ratio: 16 / 7; }
 }
 
 /* ---- About / data sources */
