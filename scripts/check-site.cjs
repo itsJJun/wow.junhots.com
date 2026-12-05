@@ -1296,6 +1296,14 @@ function pages() {
     const tt = await txt('.hd-tt'), h2 = await pg.evaluate(() => [...document.querySelectorAll('.hd-box h3')].map(h => h.firstChild.textContent.trim()));
     /^Silk Cloth/.test(tt) && /Sell Price/.test(tt) && h2.includes('Dropped by') && h2.includes('Used to make') && /\/item\/4306\/silk-cloth$/.test(pg.url())
       ? ok('items', '/item/4306', `Silk Cloth: tooltip, ${h2.length} sections, address named`) : fail('items', '/item/4306', `tooltip "${tt.slice(0, 40)}", sections ${h2.join(', ')}, address ${pg.url()}`);
+    // tooltips match the game's own (5 Dec): weapon damage range, durability, "+X" green stats, "Attack Power Vs" stats, ranged hit
+    for (const [id, want] of [[273033, [/28 - 43 Damage/, /\+8 Attack Power(?! Vs)/, /\+9 Attack Power Vs Humanoids/]],
+                              [18388, [/73 - 111 Damage/, /Equip: Improves your chance to hit with ranged weapons by 1\.0%/]],
+                              [1200, [/Durability 35 \/ 35/]]]) {
+      await pg.goto(BASE + 'item/' + id, { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-tt'), 10000);
+      const t = await txt('.hd-tt'), miss = want.filter(r => !r.test(t));
+      !miss.length ? ok('items', '/item/' + id, `tooltip matches the game (${want.length} line${want.length > 1 ? "s" : ""} checked)`) : fail('items', '/item/' + id, `missing ${miss.join(', ')} in "${t.slice(0, 160)}"`);
+    }
     // columns of "Where to get it" never overlap or spill (board review 5 Dec: Dropped by ran over Found in), at 1280 and 1440
     for (const w of [1280, 1440]) {
       await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(200);
