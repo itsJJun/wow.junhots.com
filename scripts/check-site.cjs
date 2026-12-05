@@ -402,6 +402,18 @@ function pages() {
   // ---- quests: the Quests page lists every quest, its filters work and stay in the address, your game file marks done ----
   console.log('quests: the Quests list, its filters and your done quests');
   {
+    // quest names and stories with the word "test" are real quests (5 Dec: The Test of Skulls had no page, so the Horde Onyxia
+    // attunement split in two; 77 quests such as Tiger Mastery lost their story): the data must keep them
+    {
+      const Q = {};
+      for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
+      const want = { 6582: 'The Test of Skulls, Scryer', 6585: 'The Test of Skulls, Axtroz', 9051: 'Toxic Test', 5528: 'The Gordok Taste Test', 1149: 'Test of Faith', 1653: 'The Test of Righteousness' };
+      const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([i, n]) => n);
+      const ony = (Q[6602] || {}).ch || [], story = ['185', '186', '1152'].filter(i => !(Q[i] || {}).d);
+      !lost.length && ony[0] && ony[0][0] === 4903 && ony.some(r => r[0] === 6585) && !story.length
+        ? ok('quests', 'quest data', 'quests named "Test ..." have pages (The Test of Skulls, Toxic Test, Gordok Taste Test); the Horde Onyxia chain runs from Warlord\'s Command to Blood of the Black Dragon Champion; Tiger Mastery keeps its story')
+        : fail('quests', 'quest data', 'test names: ' + JSON.stringify({ lost, onyStart: ony[0] && ony[0][0], story }));
+    }
     const pg = await newPage(), rows = () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length);
     const count = () => pg.evaluate(() => { const b = document.querySelector('.hq-cnt b'); return b ? +b.textContent.replace(/\D/g, '') : 0; });
     await pg.goto(BASE + 'quest/?fac=', { waitUntil: 'load' });

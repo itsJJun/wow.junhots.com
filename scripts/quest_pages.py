@@ -41,7 +41,9 @@ def index_row(r, where):
 LIST_CLASSES = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid']
 CLASSES = [(1, 'Warrior'), (2, 'Paladin'), (4, 'Hunter'), (8, 'Rogue'), (16, 'Priest'), (64, 'Shaman'), (128, 'Mage'), (256, 'Warlock'), (1024, 'Druid')]
 ALL_CLASSES = sum(m for m, _ in CLASSES)
-JUNK = re.compile(r'\b(test|unused|deprecated|nyi|zzold|placeholder|copy|reuseme)\b|[\[\]<>]|\(\d+\)|^z+[A-Z]', re.I)
+# (no "test" or "copy": every quest named so that Blizzard's Forever data has is a real one, such as The Test of Skulls (Horde
+#  Onyxia attunement), Test of Lore, The Gordok Taste Test, Toxic Test; the "quest names" check keeps them)
+JUNK = re.compile(r'\b(unused|deprecated|nyi|zzold|placeholder|reuseme)\b|[\[\]<>]|\(\d+\)|^z+[A-Z]', re.I)
 # continent bounds (UiMapAssignment), world map 947 placement of each continent: same numbers as the route page
 CONT = {0: [-16000, 7466.6, -19199.9, 16000], 1: [-11733.3, 12799.9, -19733.2, 17066.6]}
 W947 = {0: [.5505, .0994, .8966, .8691, -16000, 6933.3, -7466.7, 8000], 1: [.0399, .0855, .4083, .9234, -12800, 12266.7, -9600, 6933.3]}
@@ -524,7 +526,8 @@ def main():
         r['nx'] = [[p, QA[str(p)][0]] for p in ([v[12]] if v[12] and str(v[12]) in QA else [])]
         r['pv'] = [[p, QA[str(p)][0]] for p in NEXT_OF.get(q, []) if not QA[str(p)][21] & 8 and [p, QA[str(p)][0]] not in r['pa']]
         d = bs.get('description') or ''
-        if d and not re.search(r'\b(test|punk)\b', d, re.I): r['d'] = d
+        # (only a placeholder text is left out: 77 real quests say "test" in their story, e.g. Tiger Mastery, Test of Lore)
+        if d and not re.fullmatch(r'\W*(test|punk)\b[\w ]{0,12}\W*', d, re.I): r['d'] = d
         lv = ROUTE.get(q)
         if lv: r['rt'] = [round(statistics.median(lv), 1), len(lv), nroutes]
         r['sl'] = slug(name)
