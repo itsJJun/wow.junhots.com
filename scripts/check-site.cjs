@@ -664,11 +664,13 @@ function pages() {
     // stat and dungeon filters (5 Dec, after wowf.io): Armor + Intellect + Spell Power from Scarlet Monastery: Library
     await pg.goto(BASE + 'item/?c=4&dg=' + encodeURIComponent('Scarlet Monastery: Library'), { waitUntil: 'load' }); await until(pg, async () => await count() > 0, 15000);
     const lib = await count();
-    await pg.click('#hqFlt .hd-stf > summary'); await pg.click('#hqFlt [data-st="2"]'); await pg.click('#hqFlt [data-st="32"]');
+    await pg.click('#hqFlt [data-stt]'); await pg.click('#hqFlt [data-st="2"]'); await pg.click('#hqFlt [data-st="32"]');
     await until(pg, async () => await count() < lib);
-    const stn = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.nm a')].map(a => a.textContent)), sum = await txt('#hqFlt .hd-stf > summary');
+    const stn = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.nm a')].map(a => a.textContent)), sum = await txt('#hqFlt .hd-stf');
     lib > 5 && stn.includes('Beguiler Robes') && stn.length < lib && /[?&]st=34\b/.test(pg.url()) && /Has Intellect, Spell Power/.test(sum)
       ? ok('items', '/item/', `Dungeon Scarlet Monastery: Library ${lib} armor, with Intellect + Spell Power ${stn.length}: ${stn.join(', ')}`) : fail('items', '/item/', `dungeon ${lib}, stats gave ${stn.slice(0, 4)} "${sum}" at ${pg.url()}`);
+    { const cover = await pg.evaluate(() => { const r = document.querySelector('#hdStRow').getBoundingClientRect(), h = document.querySelector('#hqList thead').getBoundingClientRect(), o = document.querySelector('#hqFlt [data-dg] option:checked'); return { gap: h.top - r.bottom, short: o.textContent }; });
+      cover.gap > 0 && cover.short === 'SM: Library' ? ok('items', '/item/', `stats row sits above the list header (${Math.round(cover.gap)}px), dungeon shows "SM: Library"`) : fail('items', '/item/', `stats row ${JSON.stringify(cover)}`); }
     // your game file: known recipe ticked, skill marked, upgrade against what you wear (Soldier's Wristguards on the wrist)
     await pg.goto(BASE + 'recipe/2385', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-cost'), 10000);
     const cost = await pg.evaluate(() => document.querySelectorAll('.hd-crows li').length);
@@ -699,6 +701,10 @@ function pages() {
       /Warlock, level 40, Horde/.test(who) && r.length >= 16 && r.every(x => x.lv <= 40) && armorOk(r, 1) && wrist && /Soldier's Wristguards/.test(wrist.yt)
         ? ok('items', '/item/?v=best', `${who}: ${r.length} slots, all cloth and level 40 or lower, wrist set against Soldier's Wristguards (${wrist.you})`)
         : fail('items', '/item/?v=best', `"${who}" ${r.length} rows, levels ${r.map(x => x.lv)}, wrist ${JSON.stringify(wrist)}`);
+      const yw = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.you')].map(t => t.textContent.trim()));
+      const chips = await pg.evaluate(() => document.querySelectorAll('#hdBsrc .hd-bp').length), more = await txt('#hdBsrc [data-more]');
+      yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
+        : fail('items', '/item/?v=best', `you wear ${yw.slice(0, 6)}, ${chips} source chips`);
       await pg.locator('#hqFlt [data-lv]').fill('20'); await until(pg, async () => /level 20/.test(await txt('#hqList .hq-cnt b')));
       r = await brows();
       r.every(x => x.lv <= 20) && /[?&]lv=20\b/.test(pg.url()) ? ok('items', '/item/?v=best', `level 20: every piece by level 20, address keeps it`) : fail('items', '/item/?v=best', `level 20 gave ${r.map(x => x.lv)} at ${pg.url()}`);
@@ -717,6 +723,8 @@ function pages() {
       await pg.click('#hqFlt [data-v=""]'); await until(pg, async () => await count() > 15000, 15000);
       await pg.click('#hqFlt [data-v="best"]'); await until(pg, async () => (await brows()).length > 10, 10000);
       /\/item\/\?v=best/.test(pg.url()) ? ok('items', '/item/?v=best', 'All items and Best gear switch both ways') : fail('items', '/item/?v=best', 'view switch ended at ' + pg.url());
+      const xl = await pg.evaluate(() => !!document.querySelector('.hq-meta a[href="/gear-upgrades/"]')), gu = await pg.evaluate(() => fetch('/gear-upgrades/').then(r => r.text()).then(t => t.includes('href="/item/?v=best"')));
+      xl && gu ? ok('items', '/item/?v=best', 'Best gear by level and Gear upgrades link to each other') : fail('items', '/item/?v=best', `cross-links: best page ${xl}, gear upgrades ${gu}`);
     }
     // cost to craft takes the cheapest way to each reagent: Bolt of Woolen Cloth made from Wool Cloth when that beats the
     // auction house (board review 5 Dec), and the profit follows (synthetic prices)

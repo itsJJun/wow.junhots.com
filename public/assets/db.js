@@ -569,6 +569,8 @@
   }
   var ICATS = [[2, 'Weapons', 'inv_sword_04'], [4, 'Armor', 'inv_chest_chain_05'], [0, 'Consumables', 'inv_potion_51'], [7, 'Trade goods', 'inv_fabric_linen_01'],
     [1, 'Bags', 'inv_misc_bag_08'], [9, 'Recipes', 'inv_scroll_03'], [12, 'Quest items', 'inv_misc_note_01'], [15, 'Other', 'inv_misc_gift_05']];
+  // long dungeon names get a short form in pickers ("Scarlet Monastery: Library" -> "SM: Library"); the full name is the value
+  function dgShort(n) { var m = /^([^:]+): (.+)$/.exec(n); return m && n.length > 20 ? m[1].split(/\s+/).map(function (w) { return w[0]; }).join('').toUpperCase() + ': ' + m[2] : n; }
   // stat filter (5 Dec, after wowf.io's item database): same order as scripts/db_pages.py STATBITS
   var STATF = ['Stamina', 'Intellect', 'Spirit', 'Strength', 'Agility', 'Spell Power', 'Healing', 'Crit', 'Hit', 'Attack Power', 'Mana per 5', 'Defense', 'Resistance'];
   var ISRC = [[1, 'Drops'], [2, 'Quests'], [4, 'Crafted'], [8, 'Vendors'], [32, 'Dungeon bosses']];
@@ -582,7 +584,7 @@
     root.innerHTML = '<div class="hq hq-findpage hd hd-list"><header class="hq-head"><span class="hd-crest q1">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
       '<div class="hq-meta">' + (isI ? 'Every item on Forever: where to get it, what it\'s for, today\'s price' : 'Every recipe on Forever: cost to craft and profit at today\'s prices, how to learn it') + '</div></div></header>' +
       (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
-    var P = new URLSearchParams(location.search), shown = 100, PRI = null;
+    var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false;
     var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || 'il', d: P.get('d') === '1' ? 1 : -1 }
                 : { q: P.get('q') || '', p: P.get('p') || '', hb: +P.get('hb') || 0, cat: P.get('cat') || '', lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, kn: P.get('kn') || '', s: P.get('s') || 'sk', d: P.get('d') === '1' ? -1 : 1 };
     var DEF = isI ? { s: 'il', d: -1 } : { s: 'sk', d: 1 };
@@ -603,10 +605,11 @@
       if (isI) {
         h += '<span class="hq-lvr"><span>Needs level</span><input type="number" min="1" max="60" inputmode="numeric" data-lo value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest level"><i>to</i><input type="number" min="1" max="60" inputmode="numeric" data-hi value="' + (F.hi || '') + '" placeholder="60" aria-label="Highest level"></span>' +
           (F.c === 2 || F.c === 4 ? '<label class="hq-sel"><span>Slot</span><select data-inv><option value="0">Any</option>' + Object.keys(SLOTN).filter(function (k) { return F.c === 2 ? [13, 17, 21, 22, 15, 25].indexOf(+k) >= 0 : [13, 17, 21, 15, 25, 26].indexOf(+k) < 0; }).map(function (k) { return '<option value="' + k + '"' + (+k === F.inv ? ' selected' : '') + '>' + SLOTN[k] + '</option>'; }).join('') + '</select></label>' : '') +
-          '<label class="hq-sel"><span>Dungeon</span><select data-dg><option value="">Any</option>' + INDEX.dg.map(function (n) { return '<option' + (n === F.dg ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>' +
-          '<details class="hd-stf"' + (F.st ? ' data-on' : '') + '><summary>' + (F.st ? 'Has ' + STATF.filter(function (n, i) { return F.st & (1 << i); }).join(', ') : 'Stats') + '</summary><div class="hd-stp" role="group" aria-label="Has every stat picked">' +
-            STATF.map(function (n, i) { return '<button type="button" class="hq-chip' + (F.st & (1 << i) ? ' on' : '') + '" data-st="' + (1 << i) + '" aria-pressed="' + !!(F.st & (1 << i)) + '">' + n + '</button>'; }).join('') + '</div></details>' +
-          '</div><div class="hq-frow">';
+          '<label class="hq-sel"><span>Dungeon</span><select data-dg><option value="">Any</option>' + INDEX.dg.map(function (n) { return '<option value="' + esc(n) + '"' + (n === F.dg ? ' selected' : '') + ' title="' + esc(n) + '">' + esc(dgShort(n)) + '</option>'; }).join('') + '</select></label>' +
+          '<button type="button" class="hd-stf' + (F.st ? ' has' : '') + (stOpen ? ' open' : '') + '" data-stt aria-expanded="' + stOpen + '" aria-controls="hdStRow">' + (F.st ? 'Has ' + STATF.filter(function (n, i) { return F.st & (1 << i); }).join(', ') : 'Stats') + '</button>' +
+          '</div>' + (stOpen ? '<div class="hq-frow hd-strow" id="hdStRow" role="group" aria-label="Has every stat picked"><span class="hd-srcl">Has every stat picked</span>' +
+            STATF.map(function (n, i) { return '<button type="button" class="hq-chip' + (F.st & (1 << i) ? ' on' : '') + '" data-st="' + (1 << i) + '" aria-pressed="' + !!(F.st & (1 << i)) + '">' + n + '</button>'; }).join('') + '<button type="button" class="hq-reset" data-stt>Done</button></div>' : '') +
+          '<div class="hq-frow">';
         h += '<span class="hd-cats">' + '<button type="button" class="hq-chip' + (F.c == null ? ' on' : '') + '" data-c="">All</button>' + ICATS.map(function (c) { return '<button type="button" class="hq-chip' + (F.c === c[0] ? ' on' : '') + '" data-c="' + c[0] + '">' + ic(c[2], 'hd-ic xs') + c[1] + '</button>'; }).join('') + '</span></div>';
         h += '<div class="hq-frow"><span class="hd-quals">' + [0, 1, 2, 3, 4, 5].map(function (q) { return '<button type="button" class="hq-chip hd-qc q' + q + 't' + (F.qa & (1 << q) ? ' on' : '') + '" data-qa="' + (1 << q) + '" title="' + QN[q] + '">' + QN[q] + '</button>'; }).join('') + '</span>' +
           '<span class="hd-srcl hd-from">From</span>' + ISRC.map(function (s) { return '<button type="button" class="hq-chip' + (F.sb & s[0] ? ' on' : '') + '" data-sb="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>';
@@ -629,17 +632,14 @@
       if (b.dataset.c != null) F.c = b.dataset.c === '' ? null : +b.dataset.c, F.inv = 0;
       else if (b.dataset.qa) F.qa ^= +b.dataset.qa;
       else if (b.dataset.sb) F.sb ^= +b.dataset.sb;
-      else if (b.dataset.st) { F.st ^= +b.dataset.st; shown = 100; controls(); var d0 = document.querySelector('#hqFlt .hd-stf'); if (d0) d0.open = true; draw(); return; }
+      else if (b.hasAttribute('data-stt')) { stOpen = !stOpen; controls(); var f0 = document.querySelector(stOpen ? '#hdStRow [data-st]' : '#hqFlt .hd-stf'); if (f0) f0.focus(); return; }
+      else if (b.dataset.st) { F.st ^= +b.dataset.st; shown = 100; controls(); var d0 = document.querySelector('#hqFlt [data-st="' + b.dataset.st + '"]'); if (d0) d0.focus(); draw(); return; }
       else if (b.dataset.hb) F.hb ^= +b.dataset.hb;
       else if (b.dataset.kn != null) F.kn = b.dataset.kn;
       else if (b.hasAttribute('data-reset')) { Object.keys(F).forEach(function (k) { if (k !== 's' && k !== 'd' && k !== 'p') F[k] = k === 'c' ? null : typeof F[k] === 'number' ? 0 : ''; }); }
       else return;
       shown = 100; controls(); draw();
     });
-    flt.addEventListener('toggle', function (e) {   // the stats popover opens to the left when it would run off the page
-      var d = e.target; if (!d.classList || !d.classList.contains('hd-stf') || !d.open) return;
-      var p = d.querySelector('.hd-stp'); d.classList.remove('r'); if (p.getBoundingClientRect().right > document.documentElement.clientWidth - 8) d.classList.add('r');
-    }, true);
     flt.addEventListener('change', function (e) {
       var t = e.target;
       if (t.hasAttribute('data-inv')) F.inv = +t.value;
@@ -700,7 +700,7 @@
         if (isI) {
           var pv = nowPrice(PRI, x.id);
           return '<tr><td class="nm"><a class="hd-la q' + x.q + 't" href="/item/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span></a></td><td class="ty">' + esc(tyOf(x)) + '</td>' +
-            '<td class="num">' + (x.il || '') + '</td><td class="num rq">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : '') + '</td></tr>';
+            '<td class="num">' + (x.il || '') + '</td><td class="num rq">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
         }
         var rc = rcost(x), kn = GAME && known(x);
         return '<tr' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span>' + (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a></td>' +
@@ -746,9 +746,9 @@
   function bestPage() {
     var my = ++VIEW;
     root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best"><header class="hq-head"><span class="hd-crest q1">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
-      '<div class="hq-meta">The best piece for every slot you can get by a level, for any class and spec, scored with our own stat weights</div></div></header>' +
+      '<div class="hq-meta">Plan ahead: the best piece for every slot you can get by a level, for any class and spec. <a class="hd-xl" href="/gear-upgrades/">What beats the gear you wear now? Gear upgrades →</a></div></div></header>' +
       '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
-    var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, hl = '', touched = false;
+    var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, hl = '', touched = false, allSrc = false;
     var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 7 };
     function save() {
       var o = new URLSearchParams({ v: 'best' }), me = mySpec(W.W) || {};
@@ -882,19 +882,19 @@
         if (r.name === 'Two-hand') { var m = wornSc[16], o = wornSc[17]; r.you = m ? { w: m.w, sc: m.sc + (o ? o.sc : 0), plus: o && o.w } : null; }
         else r.you = r.pair != null ? ws[r.pair] || null : ws[0] || null;
       });
-      var hasPr = rows.some(function (r) { return r.c && nowPrice(PRI, r.c.x.id); });
+      var hasPr = !!PRI;
       var body = rows.map(function (r) {
         var c = r.c, pk = c ? placeOf(c) : null;
         if (!c) return '<tr class="none"><td class="sl">' + r.name + '</td><td class="nm" colspan="' + (showYou ? 5 : 4) + '"><span class="hq-q">Nothing yet at this level</span></td></tr>';
         var o = own(c.x.id), pv = nowPrice(PRI, c.x.id), sc = r.off && c.off != null ? c.off : c.sc;
         var you = '';
         if (showYou) {
-          if (!r.you) you = '<span class="hd-yn">Empty</span>';
-          else if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id)) you = '<span class="hd-yok">' + TICK + 'Best</span>';
+          if (!r.you) you = '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
           else {
-            var p = r.you.sc > 0 ? Math.round((sc - r.you.sc) / r.you.sc * 100) : null;
-            you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="You wear ' + esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '') + '">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
-              (p == null || p > 0 ? '<b class="up">' + (p == null ? 'Better' : p >= 100 ? (sc / r.you.sc).toFixed(sc / r.you.sc < 10 ? 1 : 0) + '× as good' : '+' + p + '%') + '</b>' : '<b class="eq">You\'re set</b>') + '</a>';
+            var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
+            if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || sc <= r.you.sc + 0.05) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick or better') + '">' + TICK + 'Best</span>';
+            else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + sc.toFixed(1) + ' against ' + r.you.sc.toFixed(1) + ' for ' + wn + ', what you wear">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
+              '<b class="up">+' + (sc - r.you.sc).toFixed(1) + '</b></a>';
           }
         }
         var alts = r.alt && r.alt.length ? '<span class="hd-balt"><i>or</i>' + r.alt.map(function (a) {
@@ -903,20 +903,22 @@
         return '<tr data-pl="' + esc(pk[0]) + '"' + (hl && hl !== pk[0] ? ' class="dim"' : hl ? ' class="hl"' : '') + '><td class="sl">' + r.name + '</td>' +
           '<td class="nm"><span class="hd-bnm"><a class="hd-la q' + c.x.q + 't" href="' + iurl(c.x.id, c.x.sl) + '">' + ic(c.x.ic, 'hd-ic s', c.x.q) + '<span>' + esc(c.x.n) + '</span></a>' +
             (o ? '<span class="hd-own ' + o + '" title="' + OWN[o] + '">' + TICK + '</span>' : '') + alts + '</span></td>' +
-          '<td class="num lv' + (c.lv === B.lv ? ' now' : '') + '">' + (c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + srcHtml(c) + '</span></td>' +
-          (showYou ? '<td class="you">' + you + '</td>' : '') + (hasPr ? '<td class="num pr">' + (pv ? coin(pv) : '') + '</td>' : '') + '</tr>';
+          '<td class="num lv">' + (c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + srcHtml(c) + '</span></td>' +
+          (showYou ? '<td class="you">' + you + '</td>' : '') + (hasPr ? '<td class="num pr">' + (pv ? coin(pv) : '<span class="hd-nop" title="Not on the auction house now (most dungeon and quest gear is soulbound)">—</span>') + '</td>' : '') + '</tr>';
       }).join('');
       var who = specName(B.sp) + ' ' + CNAME[cid] + ', level ' + B.lv + ', ' + FAC[B.fa];
       box.innerHTML = '<div class="hq-cnt"><b>' + esc(who) + '</b>' + (GAME && GAME.cls === B.cl ? '<i> · ticks and "you wear" from your game files</i>' : GAME ? '' : '<i> · <button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to tick what you own</i>') + '</div>' +
-        '<table class="hd-bt"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th>You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
+        '<table class="hd-bt"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th title="Score gain over what you wear, the same score as Gear upgrades">You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
       // Gear by source: the places that give the most of these pieces
       var pl = {};
       rows.forEach(function (r) { if (!r.c) return; var k = placeOf(r.c); (pl[k[0]] = pl[k[0]] || { k: k, l: [] }).l.push(r.c); });
       var pls = Object.keys(pl).map(function (k) { return pl[k]; }).sort(function (a, b) { return b.l.length - a.l.length || a.k[1].localeCompare(b.k[1]); });
-      document.getElementById('hdBsrc').innerHTML = '<span class="hd-bsl" title="Where these pieces come from. Click a place to light up its pieces.">Gear by source</span>' + pls.map(function (p) {
+      var more = pls.length - 4, shownP = allSrc || more <= 1 ? pls : pls.slice(0, 4);
+      if (hl && !shownP.some(function (p) { return p.k[0] === hl; })) shownP = pls;
+      document.getElementById('hdBsrc').innerHTML = '<span class="hd-bsl" title="Where these pieces come from. Click a place to light up its pieces.">Gear by source</span>' + shownP.map(function (p) {
         return '<button type="button" class="hd-bp' + (hl === p.k[0] ? ' sel' : '') + '" data-pl="' + esc(p.k[0]) + '" aria-pressed="' + (hl === p.k[0]) + '" title="' + esc(p.k[1]) + ': ' + p.l.map(function (c) { return esc(c.x.n); }).join(', ') + '">' +
           '<span class="hd-bk ' + p.k[2] + '"></span><span class="hd-bpn">' + esc(p.k[1]) + '</span><span class="hd-bpi">' + p.l.map(function (c) { return ic(c.x.ic, 'hd-ic xs', c.x.q); }).join('') + '</span></button>';
-      }).join('');
+      }).join('') + (more > 1 ? '<button type="button" class="hq-reset hd-bmore" data-more aria-expanded="' + (shownP === pls) + '">' + (shownP === pls ? 'Fewer' : '+' + more + ' more') + '</button>' : '');
     }
     var flt = document.getElementById('hqFlt');
     flt.addEventListener('click', function (e) {
@@ -936,6 +938,7 @@
       var mb = flt.querySelector('[data-mylv]'), lm = myLv(); if (lm && (!!mb) !== (lm !== B.lv)) { controls(); flt.querySelector('[data-lv]').focus(); }
     });
     document.getElementById('hdBsrc').addEventListener('click', function (e) {
+      if (e.target.closest('[data-more]')) { allSrc = !allSrc; draw(); return; }
       var b = e.target.closest('[data-pl]'); if (!b) return; hl = hl === b.dataset.pl ? '' : b.dataset.pl; draw();
     });
     Promise.all([loadIndex(), weights(), gearData()]).then(function (r) {

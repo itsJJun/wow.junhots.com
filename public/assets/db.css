@@ -210,16 +210,14 @@ html.ws-site[data-theme="light"] .hd-la.q1t { color: var(--ink) !important; } ht
 .hd-calt { grid-column: 1 / -1; margin: -6px 0 4px 27px; font-size: 12px; color: var(--hquiet); }
 .hd-tcol #hdUp:empty { display: none; }
 html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
-/* Items list: stat filter popover (5 Dec) */
-.hd-stf { position: relative; font-size: 13px; }
-.hd-stf > summary { list-style: none; cursor: pointer; color: var(--hink); background: var(--hfield); border: 1px solid var(--hrule); border-radius: 4px; padding: 5px 26px 5px 9px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: relative; }
-.hd-stf > summary::-webkit-details-marker { display: none; }
-.hd-stf > summary::after { content: ""; position: absolute; right: 9px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border: solid var(--hquiet); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.hd-stf[data-on] > summary { border-color: var(--hbronze); color: var(--hink); }
-.hd-stp { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 360px; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; background: var(--hpanel, #1b1916); border: 1px solid var(--hrule); border-radius: 8px; box-shadow: 0 12px 30px #000a; }
-@media (max-width: 640px) { .hd-stp { width: min(360px, 88vw); } }
-.hd-list .hq-flt .hd-lf { width: 230px; } .hd-list .hq-flt .hq-sel select[data-dg] { max-width: 170px; }
-.hd-stf.r .hd-stp { left: auto; right: 0; }
+/* Items list: stats button opens a row of stat chips under the first row (5 Dec; board: never cover the list) */
+.hd-stf { position: relative; font: 500 13px var(--body); cursor: pointer; color: var(--hbody); background: var(--hfield); border: 1px solid var(--hrule); border-radius: 4px; padding: 5px 26px 5px 10px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hd-stf::after { content: ""; position: absolute; right: 10px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border: solid var(--hquiet); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .15s; }
+.hd-stf.open::after { transform: rotate(-135deg); margin-top: -1px; }
+.hd-stf:hover { color: var(--hink); background: var(--hhov); } .hd-stf.has { color: var(--hink); border-color: #b8894d; background: color-mix(in srgb, var(--hbronze) 14%, var(--hfield)); }
+.hd-strow { padding: 8px 10px; border-radius: 6px; background: color-mix(in srgb, var(--hfield) 70%, transparent); box-shadow: inset 0 0 0 1px var(--hrule); animation: hdIn .15s cubic-bezier(.4, 0, .2, 1); }
+@keyframes hdIn { from { opacity: 0; transform: translateY(-3px); } }
+.hd-list .hq-flt .hd-lf { width: 230px; } .hd-list .hq-flt .hq-sel select[data-dg] { max-width: 190px; }
 /* Best gear by level (5 Dec, wowf.io idea 11) */
 .hq-view button { padding: 6px 14px; }
 .hd-bcls { display: inline-flex; gap: 5px; }
@@ -275,3 +273,8 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
   .hd-best .hd-bt td.src { grid-area: src; } .hd-best .hd-bt td.you { grid-area: you; text-align: right; }
 }
 .hd-best .hq-tbl th { padding: 6px 8px; } .hd-best .hq-tbl td.src { max-width: 340px; }
+.hd-nop { color: var(--hquiet); cursor: help; }
+.hd-xl { color: var(--hink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 60%, transparent); text-underline-offset: 3px; white-space: nowrap; } .hd-xl:hover { color: var(--hgold); }
+.hd-bsrc { flex-wrap: nowrap; overflow: hidden; } .hd-bsrc:has(.hd-bmore[aria-expanded="true"]) { flex-wrap: wrap; }
+.hd-bmore { flex: none; white-space: nowrap; }
+@media (max-width: 760px) { .hd-bsrc { flex-wrap: wrap; } }
