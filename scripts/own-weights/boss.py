@@ -32,3 +32,18 @@ def mix(D, M, a, b):
     if a[1] * D >= M: return a[0] * M / (a[1] * D) if a[1] > 0 else a[0]
     tb = (M - D * a[1]) / (b[1] - a[1])
     return (a[0] * (D - tb) + b[0] * tb) / D
+
+
+# A rogue with a dagger stands behind a boss (the tank holds it) and uses Backstab (rank 9, level 60) instead of Sinister
+# Strike or Hemorrhage. Questing solo the mob faces you, so the leveling rotations have no Backstab.
+BACKSTAB, FILLERS = 25300, (11294, 17348)   # Sinister Strike, Hemorrhage
+
+def behind(rot):
+    """Every Sinister Strike or Hemorrhage becomes Backstab. All of them: one left in would fire whenever energy sits
+    between its cost (45 or 35) and Backstab's (60), and Backstab would barely be cast."""
+    import copy
+    rot = copy.deepcopy(rot)
+    for x in rot.get('priorityList', []):
+        sp = x['action'].get('castSpell', {}).get('spellId', {})
+        if sp.get('spellId') in FILLERS: sp['spellId'] = BACKSTAB
+    return rot

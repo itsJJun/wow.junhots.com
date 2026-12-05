@@ -8,8 +8,7 @@ fix from the 5 Dec re-compare with Forever Leveling BiS 1.12.1 and GearQuest 1.4
 3. Melee and hunter weapons carry a weapon speed weight with the speed it was measured at (there was none).
 4. Weapon speed weights may be below 0 and survive own_weights.py and sane.py (every other weight stays >= 0).
 5. Hunters keep only their best mana shots and may do any share of a kill with free shots, so under level 30 their mana
-   stats stay under 15% of Agility; and the
-   weights come from an engine with Forever's measured Spirit mana rule for every class.
+   stats stay under 15% of Agility; and the weights come from an engine with Forever's measured Spirit mana rule for every class.
 6. Spirit stays below Agility for Rogues and ranged Hunters on every bracket (5 Dec board review). Ranged hunters
    55-59 are computed again (no longer held): the five-second rule (gen.FSR) fixed their Spirit spike. Warriors are left
    out on purpose: Forever's measured health regen (check 1) makes Spirit worth more than Strength there.
@@ -20,6 +19,8 @@ fix from the 5 Dec re-compare with Forever Leveling BiS 1.12.1 and GearQuest 1.4
    running short of mana is a smooth split between two ways to fight (boss.mix), never all or nothing; Balance values
    mana there (its kit weapon was Energetic Rod, 48 mana back on every spell, so mana never counted; such weapons are
    left out of the weight kit, runner.ENERGIZERS).
+9. A rogue with a dagger uses Backstab at a boss (boss.behind): every Sinister Strike and Hemorrhage becomes Backstab,
+   so none fires in the energy gap below Backstab's cost; the leveling rotations stay without it.
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -108,6 +109,17 @@ ok(all(y2 >= y1 - 1e-9 for y1, y2 in zip(ys, ys[1:])), 'boss.mix: more mana must
 ok(max(y2 - y1 for y1, y2 in zip(ys, ys[1:])) < 0.5, 'boss.mix: no jump as mana runs short (all or nothing)')
 ok(abs(mix(D, hi[1] * D, lo, hi) - hi[0]) < 1e-9 and abs(mix(D, lo[1] * D, lo, hi) - lo[0]) < 1e-9, 'boss.mix: ends at each tier')
 ok(W['DRUID']['balance']['b'][-1][1].get('manargn', 0) > 0, 'DRUID balance at level 60: mp5 %.2f (mana must count at a boss)' % W['DRUID']['balance']['b'][-1][1].get('manargn', 0))
+
+# 9. a rogue with a dagger Backstabs a boss (5 Dec): every Sinister Strike and Hemorrhage becomes Backstab, none is left to
+#    fire between their cost and Backstab's (a first try kept Sinister Strike and cast Backstab twice a fight)
+import apls
+from boss import behind, BACKSTAB, FILLERS
+ids = lambda rot: [x['action'].get('castSpell', {}).get('spellId', {}).get('spellId') for x in rot['priorityList']]
+for name in ('ROGUE_SS', 'ROGUE_HEMO'):
+    rot = getattr(apls, name)
+    ok(BACKSTAB in ids(behind(rot)) and not set(FILLERS) & set(ids(behind(rot))), 'boss.behind(apls.%s): Backstab replaces every Sinister Strike and Hemorrhage' % name)
+    ok(BACKSTAB not in ids(rot), 'boss.behind must not change apls.%s itself (leveling: the mob faces you)' % name)
+ok(ids(behind(apls.WARRIOR_DPS)) == ids(apls.WARRIOR_DPS), 'boss.behind leaves other rotations alone')
 
 for b in bad: print('FAIL', b)
 print('stat weight checks: %d failed' % len(bad))

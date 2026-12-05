@@ -1,6 +1,15 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "new",
+    "title": "Rares: every rare monster, where it can be and what it drops",
+    "text": "A new Rares page: all 374 rare and rare elite monsters on WoW Forever, zone by zone, with a numbered pin on the map for each. Pick one to see every spot it can be at and the loot only it drops. 47 of them are new in Forever, like Shal'ma in Durotar, and you can find a rare by its loot from any zone.",
+    "image": "/assets/updates/2026-12-05-rares.webp",
+    "link": "/rares/",
+    "linkText": "Rares"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "fix",
     "title": "Class spells: what changed, right in the list",
     "text": "Each changed spell now says what changed most without opening it, like \"damage −13 to −49%\" or \"learn 20 levels sooner\". The page opens on your class (from your game file, or the last one you picked), the class is in the address so links open the same one, and the trainer cost column is named.",
