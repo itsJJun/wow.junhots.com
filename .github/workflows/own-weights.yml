@@ -82,7 +82,7 @@ jobs:
           b=own-weights/update
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$b"
-          git add public/data public/gear-upgrades/index.html public/item/data/w.json scripts/own-weights/own_weights.json
+          git add public/data public/gear-upgrades/index.html scripts/own-weights/own_weights.json
           git commit -q -m "Gear upgrades: re-run own stat weights (engine $(git -C "$MSE_ENGINE" rev-parse --short HEAD))"
           sane=0; git show HEAD~1:scripts/own-weights/own_weights.json > "$RUNNER_TEMP/old.json" \
             && python3 scripts/own-weights/sane.py "$RUNNER_TEMP/old.json" scripts/own-weights/own_weights.json && sane=1

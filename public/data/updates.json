@@ -1,12 +1,11 @@
 [
   {
     "date": "2026-12-05",
-    "kind": "new",
-    "title": "Auction house: every price on every auction house",
-    "text": "Browse everything listed right now in the game's own categories, on any realm type and faction, Booty Bay too. Each item shows its price against its usual price and a 14 day line. Click one for a chart of its typical and lowest price each day, and what buying the cheapest listings costs. New prices every hour.",
-    "image": "/assets/updates/2026-12-05-auction-house.webp",
-    "link": "/auction-house/",
-    "linkText": "Auction house"
+    "kind": "fix",
+    "title": "Quest maps: nearby places no longer cover each other",
+    "text": "On a quest's overview map, two places close together (like Durotar and The Barrens on Kalimdor) used to stack their pins and names on top of each other. Now each pin sits just beside the other, on its own side of the map, and names move out of the way.",
+    "link": "/quest/1527/call-of-fire",
+    "linkText": "Call of Fire"
   },
   {
     "date": "2026-12-05",

@@ -61,7 +61,7 @@ def _spells():
         tr = {}
         for l in open(lvl.ENG + '/data/forever-trainer-spells.jsonl'):
             x = json.loads(l); tr[x['id']] = x['level']
-        want = set(SELF_HEAL.values()) | set(FORMS.values()) | {'Mend Pet'}
+        want = set(SELF_HEAL.values()) | set(FORMS.values())
         for l in open(lvl.ENG + '/data/spells.jsonl'):
             x = json.loads(l)
             if x.get('Name') in want: _HEALS.setdefault(x['Name'], []).append((tr.get(x['ID'], x.get('SpellLevel', 0)), x))
@@ -80,17 +80,6 @@ def heal_spell(name, L, heal_power):
     grow = e.get('PPL', 0.0) * max(0, min(L, e.get('MaxLevel') or L) - e.get('SpellLevel', 0))
     amt = e['BasePoints'] * (1 + e.get('Variance', 0.0) / 2) + grow + e.get('SPCoef', 0.0) * heal_power
     return amt, float(s['Powers'][0]['Cost']), max(1.5, s.get('CastTimeMs', 0) / 1000.0)
-
-def mend_pet_hpm(L):
-    """Health per mana of the best Mend Pet rank trained by level L (client data: a heal every 1 s for 5 s), 0 if none."""
-    best = None
-    for lv, s in _spells().get('Mend Pet', []):
-        e = [e for e in s.get('Effects', []) if e.get('Type') == 6 and e.get('PeriodMs')]
-        if lv > L or not e or not s.get('Powers') or 'Cost' not in s['Powers'][0]: continue
-        if best is None or lv > best[0]: best = (lv, s, e[0])
-    if best is None: return 0.0
-    lv, s, e = best
-    return (e['BasePoints'] + 1) * s['DurationMs'] / e['PeriodMs'] / float(s['Powers'][0]['Cost'])
 
 def form_cost(spec, L, base_mana):
     """Mana to shift back into the spec's form after healing (percent of base mana), 0 when it has none yet."""
@@ -176,32 +165,7 @@ def fight(r):
     mana = sum(x.get('actualGain', 0) for x in res if x['type'] == 'ResourceTypeMana') / it
     hp = sum(x.get('actualGain', 0) for x in res if x['type'] == 'ResourceTypeHealth') / it
     dot = sum(t.get('tickDamage', 0) for a in p['actions'] for t in a.get('targets', [])) / it / dur
-    by = {}                                                      # spell id -> (damage, casts) a fight
-    for a in p['actions']:
-        sid = (a.get('id') or {}).get('spellId')
-        if sid: x = by.get(sid, (0.0, 0.0)); by[sid] = (x[0] + sum(t.get('damage', 0) for t in a.get('targets', [])) / it,
-                                                       x[1] + sum(t.get('casts', 0) for t in a.get('targets', [])) / it)
-    return {'dps': p['dps']['avg'], 'pet': pet, 'mana': mana, 'hp': hp, 'dot': dot, 'by': by}
-
-_COST = {}
-def spell_cost(sid, base_mana):
-    """Mana a cast of the spell costs (client data; a percent cost is of base mana). Aspects count as free: they stay up
-    between pulls."""
-    if not _COST:
-        for l in open(lvl.ENG + '/data/spells.jsonl'):
-            x = json.loads(l)
-            if x.get('Powers') and not x.get('Name', '').startswith('Aspect'):
-                _COST[x['ID']] = (x['Powers'][0].get('Cost', 0), x['Powers'][0].get('CostPct', 0))
-    c, pct = _COST.get(sid, (0, 0))
-    return c or pct / 100.0 * base_mana
-
-def trim(rot, keep, base_mana):
-    """The rotation with only the mana-costing spells in keep (opener included); free actions all stay."""
-    r = copy.deepcopy(rot)
-    sid = lambda x: x['action'].get('castSpell', {}).get('spellId', {}).get('spellId')
-    for k in ('priorityList', 'prepullActions'):
-        r[k] = [x for x in r.get(k, []) if sid(x) in keep or not spell_cost(sid(x), base_mana)]
-    return r
+    return {'dps': p['dps']['avg'], 'pet': pet, 'mana': mana, 'hp': hp, 'dot': dot}
 
 def rest_time(M, H, d, fo, tap, tap_left, heal):
     """Seconds to win back M mana and H health at one rest stop: eat and drink at once (d mana/s, fo health/s), plus Spirit
@@ -241,19 +205,6 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
     else: dur = cal['dur']
     f = fight(R(dur))
     prep = run(R(dur, 1), 'prepare')['player']
-    # Leaner ways to fight (C['lean']): a player drops the shots that give the least damage per mana first, because drinking
-    # costs time. Tier k keeps the k best mana spells (the full fight's damage per mana); tier 0 keeps none (auto shot, pet).
-    # Below, the main tier is mixed with tier 0 like the wand: whichever tier and share of each kill levels fastest.
-    tiers = {}
-    if C.get('lean'):
-        bm = prep['mana'].get('base', 0.0)
-        if cal is not None and 'tier' in cal: order = cal['order']; ks = [cal['tier']]
-        else:
-            val = {i: dmg / (n * spell_cost(i, bm)) for i, (dmg, n) in f['by'].items() if n > 0 and spell_cost(i, bm) > 0}
-            order = sorted(val, key=lambda i: -val[i]); ks = list(range(1, len(order) + 1)) or [0]
-        Rk = lambda keep: fight(request(dict(C, rot=trim(C['rot'], keep, bm)), L, gear, wpn, talents, dur, bonus, None, gap, const, strike))
-        tiers[0] = Rk([])
-        for k in ks: tiers[k] = f if k == len(order) else Rk(order[:k])
     regen = prep['mana']['regen_per_second_not_casting'] if prep.get('mana') else 0.0
     maxm = prep['mana']['max'] if prep.get('mana') else 0.0
     maxh = prep['stats']['Health']
@@ -268,13 +219,13 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
         avoid = min(0.6, 0.05 + (ps.get('DodgePercent', 0) + ps.get('ParryPercent', 0)) / 100.0)
         hS = mob * (1 - avoid)
     hitters = 1 if C.get('pet_tanks', lambda L: False)(L) else 2
+    Dadd = mob * hitters * 2 * mobhp / dS
     have = 0.85 * maxh
-    # an add on a kill that lasts T seconds: the damage taken before it dies (a longer kill, e.g. wanding, is riskier)
-    p_death = lambda T: (lambda D: 0.5 * (1 + math.erf((D - have) / (0.35 * D * math.sqrt(2)))) if D > 0 else 0.0)(mob * hitters * 2 * T)
-    pdeath = p_death(mobhp / dS)
+    pdeath = 0.5 * (1 + math.erf((Dadd - have) / (0.35 * Dadd * math.sqrt(2)))) if Dadd > 0 else 0.0
     if cal is None:
         cyc = mobhp / dS + travel + 15.0
         cal = {'dur': dur, 'addc': min(0.5, DEATHS_PER_HOUR * cyc / 3600.0 / pdeath) if pdeath > 1e-9 else 0.0}
+    death = cal['addc'] * pdeath * DEATH_COST
     if C.get('ranged'):   # the first casts land while the mob runs at you: no swings for APPROACH seconds
         T0 = mobhp / dS; hS *= max(0.0, T0 - APPROACH) / T0
     if C.get('shadowform') and L >= 40: hS *= 0.85        # Shadowform: 15% less physical damage taken (client spell 15473)
@@ -299,35 +250,20 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
     crit = prep['stats']['SpellCritPercent'] / 100.0
     Wd = wand * 0.95 * (1 + 0.5 * crit)                         # wand: no mana, not helped by spell power
     dW = Wd + f['pet'] + f['dot']                                # while wanding, pet and dots keep going
-    mW = 0.0
-    if tiers:                                                    # tier 0 takes the wand's place
-        dW = max(1.0, tiers[0]['dps'] + tiers[0]['pet']); mW = max(0.0, -tiers[0]['mana'] / dur)
-    # A pet that tanks takes the mob's swings, healed back with Mend Pet between pulls (mana; pet health regen left out:
-    # not measured on Forever, and leaving it out leans against the free-shot side)
-    hpm = mend_pet_hpm(L) if C['cls'] == 'HUNTER' and C.get('pet_tanks', lambda L: False)(L) else 0.0
-    pet_hit = float(e['CreatureAutoAttackDps']) * 0.92 if hpm else 0.0
     best = None
-    fracs = [i / 20.0 for i in range(21)] if tiers else ([0.0, 0.2, 0.4, 0.6] if wand else [0.0])
-    if tiers and 'frac' in cal: fracs = [cal['frac']]   # stat variants keep the base fight's tier and mix: a smooth slope
-    mains = [(k, x) for k, x in tiers.items() if k] or [(None, f)]
-    for (tk, fm), frac in [(m, fr) for m in mains for fr in fracs]:   # share of the mob's health done while wanding (or tier 0)
-        dS = max(1.0, fm['dps'] + fm['pet']); mS = max(0.0, -fm['mana'] / dur)
+    for frac in ([0.0, 0.2, 0.4, 0.6] if wand else [0.0]):      # share of the mob's health done while wanding
         ts = (1 - frac) * mobhp / dS; tw = frac * mobhp / dW if frac else 0.0
         T = ts + tw
         walk = min(travel, TAP_SECONDS)
-        Mk = max(0.0, mS * ts + mW * tw + (pet_hit * T / hpm if hpm else 0.0) + shield_mana - regen * travel - tap * walk)
+        Mk = max(0.0, mS * ts + shield_mana - regen * travel - tap * walk)
         Hk = max(0.0, hS * T - absorb - hpr * travel)                                   # per kill
         n = min(maxm / Mk if Mk > 0 else 50.0, 0.6 * maxh / Hk if Hk > 0 else 50.0, 50.0)
         n = max(1.0, n)
         rest = rest_time(n * Mk, n * Hk, d, fo, tap, max(0.0, TAP_SECONDS - travel), heal) / n + REST_STOP / n
-        death = cal['addc'] * p_death(T) * DEATH_COST
         k = 3600.0 / (T + travel + rest + death)
-        if best is None or k > best[0]: best = (k, frac, T, Mk, Hk, rest, n, death, tk, fm)
-    k, frac, T, Mk, Hk, rest, n, death, tk, fm = best
-    if tiers and 'tier' not in cal: cal.update(frac=frac, tier=tk, order=order)
-    pdeath = p_death(T)
+        if best is None or k > best[0]: best = (k, frac, T, Mk, Hk, rest, n)
+    k, frac, T, Mk, Hk, rest, n = best
     if verbose:
-        if tiers: print('    keeps %d of %d mana spells: %s' % (tk, len(order), order[:tk]))
-        print(('  L%d%+d dps %.1f pet %.1f ' + ('free shots' if tiers else 'wand') + ' %.0f%% | kill %.1fs mana/kill %.0f hp/kill %.0f rest %.1fs (%.1f kills/stop) death %.1fs (p %.2f) -> %.1f kills/h')
-              % (L, gap, fm['dps'], fm['pet'], frac * 100, T, Mk, Hk, rest, n, death, pdeath, k))
+        print('  L%d%+d dps %.1f pet %.1f wand %.0f%% | kill %.1fs mana/kill %.0f hp/kill %.0f rest %.1fs (%.1f kills/stop) death %.1fs (p %.2f) -> %.1f kills/h'
+              % (L, gap, f['dps'], f['pet'], frac * 100, T, Mk, Hk, rest, n, death, pdeath, k))
     return k, cal
