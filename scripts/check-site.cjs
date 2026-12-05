@@ -399,6 +399,25 @@ function pages() {
     g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
 
+  // ---- names: the junk-name filter never drops a real quest (board 5 Dec, after "test" took The Test of Skulls and
+  //      "^z+[A-Z]" with ignore-case took every quest starting with Z) ----
+  console.log('names: the quest junk filter drops only dev entries');
+  {
+    // quest_pages.py lists every quest it leaves out that Blizzard's Forever data has; each must carry an explicit dev tag
+    // (<NYI>, REUSEME ...): plain words are never enough, since real quests are called "Test of Lore" or "Zombie Juice"
+    const DR = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/dropped-quests.json'), 'utf8')).quests;
+    const TAG = /<[A-Z]{2,}>|^\[|\bNYI\b|REUSEME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|\((test|old)\)|^zz|\bPH\b|\bQA\b|\bDEV\b|\bDNT\b|\bTMP\b|^OLD\b/i;
+    const bad = (DR || []).filter(r => !TAG.test(r[1] || ''));
+    DR && !bad.length ? ok('names', 'scripts/data/dropped-quests.json', `${DR.length} quests left out, every one a dev entry ("<NYI> A Blessing of Light", "REUSEME")`)
+      : fail('names', 'scripts/data/dropped-quests.json', 'a real quest is left out: ' + JSON.stringify(bad.slice(0, 8)));
+    const Q = {};
+    for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
+    const want = { 158: 'Zombie Juice', 7003: 'Zapped Giants', 6861: "Zinfizzlex's Portable Shredder Unit", 6582: 'The Test of Skulls, Scryer' };
+    const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([, n]) => n);
+    !lost.length ? ok('names', 'quest data', 'Zombie Juice, Zapped Giants, Zinfizzlex\'s Portable Shredder Unit and The Test of Skulls have pages')
+      : fail('names', 'quest data', 'missing: ' + lost.join(', '));
+  }
+
   // ---- quests: the Quests page lists every quest, its filters work and stay in the address, your game file marks done ----
   console.log('quests: the Quests list, its filters and your done quests');
   {

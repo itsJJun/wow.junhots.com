@@ -43,11 +43,20 @@ CLASSES = [(1, 'Warrior'), (2, 'Paladin'), (4, 'Hunter'), (8, 'Rogue'), (16, 'Pr
 ALL_CLASSES = sum(m for m, _ in CLASSES)
 # (no "test" or "copy": every quest named so that Blizzard's Forever data has is a real one, such as The Test of Skulls (Horde
 #  Onyxia attunement), Test of Lore, The Gordok Taste Test, Toxic Test; the "quest names" check keeps them)
-JUNK = re.compile(r'\b(unused|deprecated|nyi|zzold|placeholder|reuseme)\b|[\[\]<>]|\(\d+\)|^z+[A-Z]', re.I)
+JUNK = re.compile(r'\b(unused|deprecated|nyi|zzold|placeholder|reuseme)\b|[\[\]<>]|\(\d+\)|(?-i:^z+[A-Z])', re.I)   # (zzOLD only: with re.I it took every quest starting with Z, e.g. Zombie Juice)
 # continent bounds (UiMapAssignment), world map 947 placement of each continent: same numbers as the route page
 CONT = {0: [-16000, 7466.6, -19199.9, 16000], 1: [-11733.3, 12799.9, -19733.2, 17066.6]}
 W947 = {0: [.5505, .0994, .8966, .8691, -16000, 6933.3, -7466.7, 8000], 1: [.0399, .0855, .4083, .9234, -12800, 12266.7, -9600, 6933.3]}
 
+
+
+def dropped_report(kind, rows):
+    """scripts/data/dropped-<kind>.json: every name the junk filter leaves out although Blizzard's Forever data has it. The site checks ("name filters") fail on any of them that has no dev marker such as <NYI> or DEPRECATED,
+    so a word filter can never quietly drop a real quest again (5 Dec: The Test of Skulls, Zombie Juice)."""
+    p = os.path.join(REPO, 'scripts/data/dropped-%s.json' % kind)
+    d = {kind: sorted(rows)}
+    open(p, 'w').write('{\n' + ',\n'.join('%s: [\n%s\n]' % (json.dumps(k), ',\n'.join(json.dumps(r, ensure_ascii=False) for r in v))
+                                   for k, v in sorted(d.items())) + '\n}\n')   # (one name per line, easy to read in a diff)
 
 def slug(s):
     return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower().replace("'", ''))).strip('-') or 'quest'
@@ -317,8 +326,10 @@ def main():
         return None
 
     recs, index = {}, {}
+    DROPPED = []
     for k, v in QA.items():
         bs = BS.get(k)
+        if bs and (JUNK.search(v[0] or '') or JUNK.search(bs.get('title') or '')): DROPPED.append([int(k), bs.get('title') or v[0]])
         if not bs or JUNK.search(v[0] or '') or JUNK.search(bs.get('title') or ''): continue   # (not on Forever, or a test quest)
         q = int(k); qd = QQ.get(k) or {}; cq = CD['Q'].get(k)
         name = v[0] or bs.get('title') or 'Quest %d' % q
@@ -579,6 +590,7 @@ def main():
     for s, d in shards.items():
         json.dump(d, open(os.path.join(OUT, 'q%02d.json' % s), 'w'), separators=(',', ':'), ensure_ascii=False)
     json.dump({'q': index}, open(os.path.join(OUT, 'index.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+    dropped_report('quests', DROPPED)
     print('Quest pages: %d quests, %d data files' % (len(recs), len(shards)))
     return recs
 
