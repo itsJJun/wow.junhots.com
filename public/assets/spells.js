@@ -43,7 +43,7 @@
       return !q || s[0].toLowerCase().indexOf(q) >= 0 || plain(s[4][s[4].length - 1][3]).toLowerCase().indexOf(q) >= 0;
     });
   }
-  var TAG = { n: '<span class="cs-tag n" title="Not in Classic">New</span>', c: '<span class="cs-tag c" title="Different from Classic: open it to see what changed">Changed</span>' };
+  var TAG = { n: '<span class="cs-tag n" title="Not in Classic">New</span>', c: '<span class="cs-tag c" title="Different from Classic in the game\'s own files: open it to see what changed">Changed</span>' };
   var FACT = ['Cost', 'Cast', 'Cooldown', 'Range', 'Lasts'];
 
   function body(i) {
@@ -65,8 +65,8 @@
       (r[8] ? '<span class="ch" title="Classic: level ' + r[8] + '">Level ' + r[1] + ' <s>' + r[8] + '</s></span>' : '<span>Level ' + r[1] + '</span>');
     return chips +
       '<div class="cs-facts">' + lvTxt + facts + (r[2] != null ? '<span class="cs-tr">Trainer ' + coin(r[2]) + '</span>' : '') + '</div>' +
-      '<p class="cs-tx">' + (r[3] ? marked(r[3]) : '<i>No tooltip text in the game files.</i>') + '</p>' +
-      (r[4] ? '<div class="cs-cl"><b>In Classic</b><p>' + marked(r[4]) + '</p></div>' : r[7] === 'n' && s[3] !== 'n' ? '<div class="cs-cl"><b>In Classic</b><p>This rank is new in WoW Forever.</p></div>' : '');
+      '<p class="cs-tx" title="As written in WoW Forever\'s own game files (the tooltip text and numbers)">' + (r[3] ? marked(r[3]) : '<i>No tooltip text in the game files.</i>') + '</p>' +
+      (r[4] ? '<div class="cs-cl"><b title="From the Classic game files">In Classic</b><p>' + marked(r[4]) + '</p></div>' : r[7] === 'n' && s[3] !== 'n' ? '<div class="cs-cl"><b>In Classic</b><p>This rank is new in WoW Forever.</p></div>' : '');
   }
   function row(i, rank) {
     var s = D.s[i], o = !!S.open[i], r = rank != null ? s[4][rank] : null;
