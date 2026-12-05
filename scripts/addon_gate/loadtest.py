@@ -23,6 +23,28 @@ sys.path.insert(0, HERE)
 import fingerprint as FP  # noqa: E402
 
 DEFAULT_BUDGET_MS = 250   # per single script run (one event handler, one timer, one OnUpdate)
+# In the world (after login) one run must stay far shorter: the game draws a frame only when every handler is done.
+# Jun 5 Dec: Junhots Guide froze single frames for 27.7 s and 33.4 s at Camp Mojache and ~60 times 0.3-3.5 s at
+# Kargath (lag thread's recorder); that set off the execution-limit cascade and NPC clicks stopped again.
+WORLD_BUDGET_MS = 50
+# real places (Guide route data: world yards = UnitPosition; map = uiMapID 0-1 position), quest hubs + flight masters
+SPOTS = [
+    dict(name='Camp Mojache', zone='Feralas', map=1444, x=0.757, y=0.443, wx=-4419.9, wy=180.9, inst=1, fm=True),
+    dict(name='Kargath', zone='Badlands', map=1418, x=0.024, y=0.461, wx=-6653.7, wy=-2139.2, inst=0, fm=True),
+    dict(name='Orgrimmar', zone='Orgrimmar', map=1454, x=0.451, y=0.639, wx=1676.0, wy=-4313.6, inst=1, fm=True),
+    dict(name='The Crossroads', zone='The Barrens', map=1413, x=0.515, y=0.303, wx=-437.8, wy=-2595.5, inst=1, fm=True),
+    dict(name='Thunder Bluff', zone='Thunder Bluff', map=1456, x=0.467, y=0.499, wx=-1197.2, wy=29.7, inst=1, fm=True),
+    dict(name='Tarren Mill', zone='Hillsbrad Foothills', map=1424, x=0.614, y=0.191, wx=-6.5, wy=-899.1, inst=0, fm=True),
+]
+# what a player does at a hub: arrive, look around, talk to NPCs, hand in, pick up, loot, fly
+WORLD_EVENTS = [('ZONE_CHANGED_NEW_AREA',), ('ZONE_CHANGED',), ('PLAYER_ENTERING_WORLD', False, False), ('QUEST_LOG_UPDATE',),
+                ('PLAYER_TARGET_CHANGED',), ('UPDATE_MOUSEOVER_UNIT',), ('GOSSIP_SHOW',), ('QUEST_GREETING',),
+                ('QUEST_DETAIL',), ('QUEST_ACCEPTED', 4007), ('QUEST_LOG_UPDATE',), ('QUEST_PROGRESS',), ('QUEST_COMPLETE',),
+                ('QUEST_TURNED_IN', 4014, 1000, 0), ('QUEST_REMOVED', 4014), ('QUEST_FINISHED',), ('QUEST_LOG_UPDATE',),
+                ('PLAYER_XP_UPDATE', 'player'), ('BAG_UPDATE', 0), ('BAG_UPDATE_DELAYED',), ('LOOT_READY',), ('LOOT_CLOSED',),
+                ('MERCHANT_SHOW',), ('MERCHANT_CLOSED',), ('GOSSIP_CLOSED',), ('UNIT_SPELLCAST_SUCCEEDED', 'player', 'Cast-1', 8690),
+                ('PLAYER_REGEN_DISABLED',), ('PLAYER_REGEN_ENABLED',), ('UPDATE_FACTION',), ('MODIFIER_STATE_CHANGED', 'LSHIFT', 1)]
+FM_EVENTS = [('TAXIMAP_OPENED', 1), ('TAXIMAP_CLOSED',)]
 
 GAME = r'''
 local GAME = {}
@@ -167,11 +189,36 @@ widgetMT = { __index = function(t, k)
 end }
 GAME.frames = frames
 -- ---------- running a script, timed ----------
+local okp, prof = pcall(require, "jit.profile"); if not okp then prof = nil end
+GAME.abortS, GAME.worldBudget = 3, 50
 function GAME.Run(what, f, ...)
+  local samples, world = nil, GAME.phase ~= nil
+  if world then
+    -- in the world pass: sample where the time goes (1 ms)
+    samples = {}
+    if prof then prof.start("i1", function(th, n) local k = prof.dumpstack(th, "l;", 3); samples[k] = (samples[k] or 0) + n end) end
+  end
+  -- a run that never ends must not hang the gate: stop it (3 s in the world, 10 s at login; the game would be frozen)
+  local tA, lim = clock(), world and GAME.abortS or 10
+  debug.sethook(function()
+    if clock() - tA > lim then debug.sethook(); error("gate-abort: still running after " .. lim .. " s") end
+  end, "", 10000)
   local t0 = clock()
   local ok, err = xpcall(f, debug.traceback, ...)
   local ms = (clock() - t0) * 1000
-  GAME.runs[#GAME.runs + 1] = { what = what, ms = ms }
+  debug.sethook()
+  if world and prof then prof.stop() end
+  local r = { what = what, ms = ms, phase = GAME.phase, addon = GAME.current }
+  if samples and ms > GAME.worldBudget then
+    local top = {}
+    for k, n in pairs(samples) do top[#top + 1] = { k, n } end
+    table.sort(top, function(a, b) return a[2] > b[2] end)
+    local w = {}
+    for i = 1, math.min(3, #top) do w[i] = top[i][1]:gsub("^[^;]*/AddOns/", ""):gsub(";[^;]*/AddOns/", " < "):gsub(";$", "") end
+    r.where = table.concat(w, " | ")
+  end
+  if not ok and tostring(err):find("gate-abort:", 1, true) then r.aborted = true; GAME.lastAbort = true; ok = true end
+  GAME.runs[#GAME.runs + 1] = r
   if not ok then GAME.errors[#GAME.errors + 1] = { what = what, err = tostring(err) } end
   return ok
 end
@@ -275,7 +322,7 @@ G.UnitName = function(u) if u == "player" then return GAME.charName or "Tester",
 G.UnitClass = function(u) return "Warlock", "WARLOCK", 9 end
 G.UnitRace = function(u) return "Orc", "Orc", 2 end
 G.UnitFactionGroup = function(u) return "Horde", "Horde" end
-G.UnitLevel = function(u) return 40 end
+G.UnitLevel = function(u) return GAME.level end
 G.UnitSex = function() return 2 end
 G.UnitGUID = function(u) if u == "player" then return "Player-1-00000001" end return nil end
 G.UnitExists = function(u) return u == "player" end
@@ -290,17 +337,26 @@ G.UnitHealth = function() return 1000 end
 G.UnitHealthMax = function() return 1000 end
 G.UnitPower = function() return 1000 end
 G.UnitPowerMax = function() return 1000 end
-G.UnitPosition = function() return 1000, -2000, 0, 1 end
+-- where the player stands: GAME.Spot() moves them (the in-world pass walks real places, Jun 5 Dec freezes)
+-- login happens at Razor Hill (Durotar), not one of the in-world places
+GAME.spot = { name = "Razor Hill", zone = "Durotar", map = 1411, x = 0.521, y = 0.434, wx = -4.2, wy = -4752.1, inst = 1 }
+function GAME.Spot(sp) GAME.spot = sp end
+function GAME.Walk(yd)   -- a few yards each tick, the way a player runs around a camp
+  local sp = GAME.spot
+  sp.wx = sp.wx + yd; sp.wy = sp.wy + yd * 0.5; sp.x = sp.x + yd / 3000; sp.y = sp.y + yd / 6000
+end
+local function vec(x, y) return { x = x, y = y, GetXY = function(s) return s.x, s.y end } end
+G.UnitPosition = function(u) if u == "player" then local sp = GAME.spot; return sp.wx, sp.wy, 0, sp.inst end return nil end
 G.UnitInParty = function() return false end
 G.UnitInRaid = function() return nil end
 G.IsInGroup = function() return false end
 G.IsInRaid = function() return false end
 G.IsInInstance = function() return false, "none" end
-G.GetInstanceInfo = function() return "Kalimdor", "none", 0, "", 0, 0, false, 1 end
-G.GetZoneText = function() return "Badlands" end
+G.GetInstanceInfo = function() local i = GAME.spot.inst; return i == 1 and "Kalimdor" or "Eastern Kingdoms", "none", 0, "", 0, 0, false, i end
+G.GetZoneText = function() return GAME.spot.zone end
 G.GetRealZoneText = G.GetZoneText
-G.GetSubZoneText = function() return "Kargath" end
-G.GetMinimapZoneText = function() return "Kargath" end
+G.GetSubZoneText = function() return GAME.spot.name end
+G.GetMinimapZoneText = function() return GAME.spot.name end
 G.GetMoney = function() return 123456 end
 G.GetPlayerFacing = function() return 1.0 end
 G.IsShiftKeyDown = function() return false end
@@ -320,11 +376,11 @@ G.C_AddOns = {
 }
 G.IsAddOnLoaded = nil
 G.C_Map = {
-  GetBestMapForUnit = function() return 1418 end,
-  GetPlayerMapPosition = function() return { x = 0.5, y = 0.5, GetXY = function(s) return s.x, s.y end } end,
+  GetBestMapForUnit = function() return GAME.spot.map end,
+  GetPlayerMapPosition = function() return vec(GAME.spot.x, GAME.spot.y) end,
   GetMapInfo = function(id) return { mapID = id, name = "Map " .. tostring(id), mapType = 3, parentMapID = 1415 } end,
-  GetWorldPosFromMapPos = function(id, p) return 0, { x = 1000, y = -2000, GetXY = function(s) return s.x, s.y end } end,
-  GetMapPosFromWorldPos = function(c, v, id) return id or 1418, { x = 0.5, y = 0.5, GetXY = function(s) return s.x, s.y end } end,
+  GetWorldPosFromMapPos = function(id, p) return GAME.spot.inst, vec(GAME.spot.wx, GAME.spot.wy) end,
+  GetMapPosFromWorldPos = function(c, v, id) return id or GAME.spot.map, vec(GAME.spot.x, GAME.spot.y) end,
   GetUserWaypoint = function() return nil end, HasUserWaypoint = function() return false end,
   SetUserWaypoint = function() end, ClearUserWaypoint = function() end,
   GetMapChildrenInfo = function() return {} end, GetMapGroupID = function() return nil end,
@@ -338,19 +394,38 @@ local DONE, LOG = {}, {}
 for q = 3, 4500, 3 do DONE[#DONE + 1] = q end
 for q = 4505, 9000, 15 do DONE[#DONE + 1] = q end
 local isDone = {}; for _, q in ipairs(DONE) do isDone[q] = true end
-for i = 1, 20 do LOG[i] = 4000 + i * 7 end
+for i = 1, 20 do local q = 4000 + i * 7; LOG[i] = { id = q, title = "Quest " .. q, level = 40, ready = (i % 3 == 0) or nil } end
+GAME.level = 40
+-- --player: a real character (Gear Snapshot's saved quests: done list, quest log, level, where they stood)
+function GAME.SetPlayer(done, log, level)
+  for k in pairs(isDone) do isDone[k] = nil end
+  for i = #DONE, 1, -1 do DONE[i] = nil end
+  for i, q in ipairs(done or {}) do DONE[i] = q; isDone[q] = true end
+  for i = #LOG, 1, -1 do LOG[i] = nil end
+  for i, r in ipairs(log or {}) do LOG[i] = r end
+  if level then GAME.level = level end
+end
+local function logIndex(q) for i, r in ipairs(LOG) do if r.id == q then return i end end return nil end
 G.C_QuestLog = {
   GetNumQuestLogEntries = function() return #LOG, #LOG end,
-  GetInfo = function(i) local q = LOG[i]; if not q then return nil end
-    return { title = "Quest " .. q, questID = q, level = 40, isHeader = false, isComplete = (i % 3 == 0) and 1 or nil, frequency = 0 } end,
+  GetInfo = function(i) local r = LOG[i]; if not r then return nil end
+    return { title = r.title or ("Quest " .. r.id), questID = r.id, level = r.level or GAME.level, isHeader = false,
+             isComplete = r.ready and 1 or nil, frequency = 0 } end,
   IsQuestFlaggedCompleted = function(q) return isDone[q] == true end,
   GetAllCompletedQuestIDs = function() local t = {}; for i, q in ipairs(DONE) do t[i] = q end; return t end,
-  IsOnQuest = function(q) for _, x in ipairs(LOG) do if x == q then return true end end return false end,
-  GetLogIndexForQuestID = function(q) for i, x in ipairs(LOG) do if x == q then return i end end return nil end,
-  GetQuestObjectives = function() return { { text = "Thing slain: 3/10", type = "monster", finished = false, numFulfilled = 3, numRequired = 10 } } end,
-  IsComplete = function(q) return false end, GetTitleForQuestID = function(q) return "Quest " .. tostring(q) end,
-  GetQuestIDForLogIndex = function(i) return LOG[i] end,
-  ReadyForTurnIn = function() return false end, GetNumQuestWatches = function() return 0 end,
+  IsOnQuest = function(q) return logIndex(q) ~= nil end,
+  GetLogIndexForQuestID = logIndex,
+  GetQuestObjectives = function(q) local i = logIndex(q); local r = i and LOG[i]
+    if r and r.obj and #r.obj > 0 then local t = {}
+      for j, o in ipairs(r.obj) do t[j] = { text = o.text or "", type = o.type or "monster", finished = o.done and true or false,
+        numFulfilled = o.have or (o.done and 1 or 0), numRequired = o.need or 1 } end
+      return t end
+    return { { text = "Thing slain: 3/10", type = "monster", finished = false, numFulfilled = 3, numRequired = 10 } } end,
+  IsComplete = function(q) local i = logIndex(q); return i and LOG[i].ready and true or false end,
+  GetTitleForQuestID = function(q) local i = logIndex(q); return i and LOG[i].title or ("Quest " .. tostring(q)) end,
+  GetQuestIDForLogIndex = function(i) return LOG[i] and LOG[i].id end,
+  ReadyForTurnIn = function(q) local i = logIndex(q); return i and LOG[i].ready and true or false end,
+  GetNumQuestWatches = function() return 0 end,
 }
 G.GetQuestsCompleted = function() local t = {}; for _, q in ipairs(DONE) do t[q] = true end; return t end
 G.C_Item = {
@@ -486,7 +561,7 @@ return GAME
 '''
 
 
-def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None):
+def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=None):
     """Load one addon (plus `others` loaded before it) in the stand-in; add findings to `rep`."""
     try:
         import lupa.luajit21 as L
@@ -498,10 +573,13 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None):
             return
     budget = budget_ms or DEFAULT_BUDGET_MS
     lua = L.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute('if jit then jit.off() end')   # the game's Lua is an interpreter (and the stop-after-N-s hook needs it)
     game = lua.execute(GAME)
     if char:
         game.charName = char
     G = game.G
+    if player:
+        set_player(lua, game, player, rep)
     addons = list(others) + [addon_dir]
     name = os.path.basename(os.path.normpath(addon_dir))
     load_chunk = lua.eval('''function(game, src, chunkname, addon, ns)
@@ -550,6 +628,8 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None):
     for e in ('QUEST_LOG_UPDATE', 'BAG_UPDATE_DELAYED', 'ZONE_CHANGED_NEW_AREA', 'UPDATE_FACTION', 'PLAYER_TARGET_CHANGED'):
         game.Fire(e)
     game.Timers(5)
+    nworld = len(game.runs)
+    world(lua, game)
     # errors
     stub_gap = re.compile(r"attempt to (perform arithmetic|compare|concatenate|index).*(table|stub)|stub:")
     seen = set()
@@ -569,19 +649,34 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None):
             rep.err(f'load test ({e.what}): {key}')
     # time
     runs = [game.runs[i] for i in range(1, len(game.runs) + 1)]
-    slow = sorted(((r.ms, str(r.what)) for r in runs[nrun0:] if r.ms > budget), reverse=True)
+    slow = sorted(((r.ms, str(r.what)) for r in runs[nrun0:nworld] if r.ms > budget and r.addon == name), reverse=True)
     for ms, what in slow[:6]:
         rep.err(f'load test: one {what} run took {ms:.0f} ms in the stand-in (budget {budget:.0f} ms): split the work '
                 f'(C_Timer.After / coroutine) so the game never stops it as "script ran too long"')
-    total = sum(r.ms for r in runs[nrun0:])
+    total = sum(r.ms for r in runs[nrun0:nworld] if r.addon == name)
     if total > budget * 2 and not slow:
         rep.warn(f'load test: the login handlers took {total:.0f} ms together in the stand-in; each is under the budget, '
                  f'but the game may count them as one login frame: spread the work over a few frames')
     loads = sorted(((r.ms, str(r.what)) for r in runs[:nrun0] if f'/{name}/' in str(r.what)), reverse=True)
     file_ms = sum(ms for ms, _ in loads)
     rep.note(f'load test: files {file_ms:.0f} ms (slowest {loads[0][1].split("/")[-1]} {loads[0][0]:.0f} ms), '
-             f'login handlers {sum(r.ms for r in runs[nrun0:]):.0f} ms total, slowest single run '
-             f'{max([r.ms for r in runs[nrun0:]] or [0]):.0f} ms' if loads else 'load test: no Lua files ran')
+             f'login handlers {sum(r.ms for r in runs[nrun0:nworld] if r.addon == name):.0f} ms total, slowest single run '
+             f'{max([r.ms for r in runs[nrun0:nworld] if r.addon == name] or [0]):.0f} ms' if loads else 'load test: no Lua files ran')
+    # in the world: every handler, timer and OnUpdate at real places
+    wslow = {}
+    for r in runs[nworld:]:
+        if r.ms > WORLD_BUDGET_MS and r.addon == name and r.phase:
+            k = (str(r.phase), str(r.what))
+            if r.ms > wslow.get(k, (0,))[0]:
+                wslow[k] = (r.ms, str(r.where or ''), bool(r.aborted))
+    for (ph, what), (ms, where, ab) in sorted(wslow.items(), key=lambda kv: -kv[1][0])[:8]:
+        took = f'ran over {ms / 1000:.0f} s (stopped)' if ab else f'took {ms:.0f} ms'
+        rep.err(f'in-world test at {ph}: one {what} run {took} (budget {WORLD_BUDGET_MS} ms): the game freezes for that long, '
+                f'and long ones stop every addon (Jun 5 Dec, Camp Mojache); spread the work over frames'
+                + (f'. Time spent in: {where}' if where else ''))
+    wr = [r.ms for r in runs[nworld:] if r.phase and r.addon == name]
+    if wr:
+        rep.note(f'in-world test: {len(wr)} runs at {len(SPOTS)} places, slowest {max(wr):.0f} ms, total {sum(wr):.0f} ms')
     # WoW Forever's own per-addon caps (Jun's General.log 5 Dec, "LimitedLuaResources: Addon capacity for X changed to N")
     caps = {'Frame': 10000, 'Texture': 40000, 'FontString': 5000, 'Font': 300, 'AnimGroup': 2000, 'Animation': 5000, 'Timer': 500}
     c = game.count[name]
@@ -599,6 +694,45 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None):
             rep.err(f'load test: global {k} written by {", ".join(sorted(ws))}')
 
 
+def set_player(lua, game, path, rep):
+    """--player: Gear Snapshot's per-character saved file (GearSnapshotDB.quests: done, log, where; .level)."""
+    env = lua.eval('function(src) local f = loadstring(src); if not f then return nil end; local e = {}; setfenv(f, e); '
+                   'pcall(f); return e end')(FP.read(path))
+    db = env and env['GearSnapshotDB']
+    q = db and db['quests']
+    if not q:
+        rep.warn(f'--player {os.path.basename(path)}: no GearSnapshotDB.quests in it; using the stand-in level-40 player')
+        return
+    game.SetPlayer(q['done'], q['log'], db['level'])
+    w = q['where']
+    if w and w['wx']:
+        game.Spot(lua.table_from({'name': str(w['zone'] or ''), 'zone': str(w['zone'] or ''), 'map': w['map'],
+                                  'x': (w['x'] or 50) / 100, 'y': (w['y'] or 50) / 100, 'wx': w['wx'], 'wy': w['wy'],
+                                  'inst': w['cont']}))
+    n = len(list(q['done'].values())) if q['done'] else 0
+    rep.note(f'load test: player from {os.path.basename(path)}: level {db["level"]}, {n} quests done, '
+             f'{len(list(q["log"].values())) if q["log"] else 0} in the log' + (f', logged in at {w["zone"]}' if w else ''))
+
+
+def world(lua, game):
+    """After login: walk the player through real quest hubs and flight masters, firing what a player triggers there,
+    with 3 s of timers/OnUpdate (walking) at each. Runs are tagged with the place for the report."""
+    game.worldBudget = WORLD_BUDGET_MS
+    for sp in SPOTS:
+        game.Spot(lua.table_from({k: v for k, v in sp.items() if k != 'fm'}))
+        game.phase = sp['name']
+        for ev in WORLD_EVENTS + (FM_EVENTS if sp.get('fm') else []):
+            game.Fire(*ev)
+            game.Walk(2)
+        for _ in range(6):
+            game.Timers(0.5)
+            game.Walk(3)
+            if game.lastAbort:   # one stopped run at a place is enough: don't wait 3 s per tick
+                game.lastAbort = False
+                break
+    game.phase = None
+
+
 def first_line(err):
     s = str(err).strip().split('\n')[0]
     return re.sub(r'^\S*Interface/AddOns/', '', s)
@@ -613,9 +747,10 @@ if __name__ == '__main__':
     ap.add_argument('--sv', action='append', default=[])
     ap.add_argument('--with', dest='others', action='append', default=[], help='addon folders loaded first')
     ap.add_argument('--budget-ms', type=float)
+    ap.add_argument('--player', help="Gear Snapshot's per-character saved file: real done quests, log, level")
     ap.add_argument('--char', help='character name the saved variables belong to')
     a = ap.parse_args()
     r = Report(os.path.basename(os.path.normpath(a.addon)))
-    run(a.addon, r, a.sv, a.budget_ms, a.others, a.char)
+    run(a.addon, r, a.sv, a.budget_ms, a.others, a.char, a.player)
     print(r.text())
     sys.exit(1 if r.errors else 0)
