@@ -549,6 +549,10 @@
   }
   function learnPanel(r) {
     var h = r.how || {}, out = [];
+    if (h.t === 'start') {
+      out.push(box('Comes with the profession', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>You know it as soon as you learn Apprentice ' + esc(PROF[r.p] || '') + ' from any trainer.</span></div><p class="hd-foot" title="The game\'s own profession data (SkillLineAbility) marks it as learned with the profession">From the game\'s own files</p>', '', 'hd-wide'));
+      return out;
+    }
     if (h.t === 'trainer') {
       out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
         (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
@@ -556,7 +560,7 @@
     }
     if (h.it) {
       out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), h.buy ? '<p class="hd-foot">Costs ' + coin(h.buy, 1) + ' (less with reputation)</p>' : ''));
+      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), h.buy ? '<p class="hd-foot">Costs ' + coin(h.buy, 1) + ' (less with reputation)</p>' : '', 'hd-vend'));
       if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
@@ -567,20 +571,23 @@
   }
   // one line under the title: how you learn it (wowf.io shows "Learned from" up top, 5 Dec board)
   function learnLine(r) {
-    var h = r.how || {}, bits = [];
-    if (h.t === 'trainer') bits.push('Any ' + esc(PROF[r.p] || '') + ' trainer' + (h.cost != null ? ' · ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : ''));
+    var h = r.how || {}, txt = '', tag = '';
+    var zones = function (l) { var o = []; (l || []).forEach(function (x) { if (x[4] && o.indexOf(x[4]) < 0) o.push(x[4]); }); return o; };
+    var and = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; };
+    if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
+    else if (h.t === 'trainer') txt = 'Any ' + esc(PROF[r.p] || '') + ' trainer' + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
     else if (h.it) {
-      var z = function (l, k) { var s = {}; (l || []).forEach(function (x) { if (x[k]) s[x[k]] = 1; }); return Object.keys(s); };
-      if (h.v) bits.push('sold in ' + z(h.v, 4).slice(0, 3).map(esc).join(', '));
-      if (h.d) bits.push('drops in ' + z(h.d, 4).slice(0, 3).map(esc).join(', ') + (z(h.d, 4).length > 3 ? ' and more' : ''));
-      if (h.b) bits.push('from a boss in ' + esc(h.b[0][0]));
-      if (h.q) bits.push('quest reward');
-      if (h.o) bits.push('found in ' + esc(h.o[0][1]));
+      var bits = [];
+      if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '')); }
+      if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + esc(and(dz.slice(0, 3))) + (dz.length > 3 ? ' and more' : '') : '')); }
+      if (h.b) bits.push('drops from a boss in ' + esc(h.b[0][0]));
+      if (h.q) bits.push('is a quest reward');
+      if (h.o) bits.push('is found in ' + esc(h.o[0][1]));
       if (h.ct) bits.push('comes in ' + esc(h.ct[0][1]));
-      bits = ['Recipe item' + (bits.length ? ': ' + bits.join(' · ') : '')];
-      bits.push(h.bop ? '<span class="hd-trd no">Binds when picked up</span>' : '<span class="hd-trd" title="You can buy and sell the recipe item on the auction house">Tradeable</span>');
+      txt = 'Recipe ' + (bits.length ? bits.join(', or ') : 'item');
+      tag = h.bop ? '<span class="hd-trd bop" title="The recipe item binds when picked up: you have to get it yourself">Binds when picked up</span>' : '<span class="hd-trd" title="You can buy and sell the recipe item on the auction house">Tradeable</span>';
     }
-    return bits.length ? '<div class="hd-learn"><span class="hd-k">Learn it</span>' + bits.join(' ') + '</div>' : '';
+    return txt ? '<div class="hd-learn"><span class="hd-k">Learn it</span><a href="#hd-learn" class="hd-lgo">' + txt + '</a>' + tag + '</div>' : '';
   }
   function npcSpot(h) {   // the first seller or dropper with a map spot: its card goes on the page
     var l = [].concat(h.v || [], h.d || []).filter(function (x) { return x[6]; });
@@ -598,14 +605,27 @@
       '<div class="hd-top"><div class="hd-tcol">' + (made ? '<div class="hd-makes"><span class="hd-k">Makes' + (made[4] > 1 ? ' ' + made[4] : '') + '</span>' + ilink(made) + '</div>' : '') + tt +
       '<div class="hd-skill"><span class="hd-k">Skill</span>' + skillBar(r, null) + '<p id="hdSkill"></p></div><div id="hdKnown"></div></div>' +
       '<div class="hd-side"><div id="hdCost">' + costPanel(r, null) + '</div>' + (r.tools ? '<div class="hd-fact"><img src="/assets/icons/inv_misc_gear_01.webp" alt=""><span>Needs ' + esc(r.tools.join(', ')) + '</span></div>' : '') + cdFact(r) + '</div></div>' +
-      '<div class="hq-rule"></div><h2 class="hd-h2">How to learn it</h2><div class="hd-grid">' + learnPanel(r).join('') + '</div>' +
+      '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-learn">How to learn it</h2><div class="hd-grid">' + learnPanel(r).join('') + '</div>' +
       '<p class="hq-srcs"><a href="/about/" title="Recipes: Profession leveling data (Forever), the game\'s own files and Blizzard\'s Forever recipe data. Trainer prices and drop chances marked C: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
-    var spot = npcSpot(r.how || {}), grid = root.querySelector('.hd-grid');
-    if (spot && grid && window.wsNpcInline) {
-      var mb = document.createElement('section'); mb.className = 'hd-box hd-mapbox';
-      mb.innerHTML = '<h3>Where to find ' + esc(spot[1]) + '</h3><div class="hd-inmap"></div>';
-      grid.appendChild(mb); wsNpcInline(mb.querySelector('.hd-inmap'), String(spot[0]), spot[1]);
+    // the seller's or dropper's card on the page, beside its list: the first row with a map spot to start, any row switches it
+    var lst = root.querySelector('.hd-grid .hd-vend') || root.querySelector('.hd-grid .hd-drop');
+    if (lst && window.wsNpcInline) {
+      var rows = [].slice.call(lst.querySelectorAll('li')).filter(function (li) { return li.querySelector('.hd-np, .hd-np0'); });
+      var first = rows.filter(function (li) { return li.querySelector('.hd-np'); })[0];
+      if (first) {
+        var pair = document.createElement('div'); pair.className = 'hd-pair'; lst.parentNode.insertBefore(pair, lst); pair.appendChild(lst);
+        var mb = document.createElement('section'); mb.className = 'hd-box hd-mapbox'; mb.innerHTML = '<h3></h3><div class="hd-inmap"></div>'; pair.appendChild(mb);
+        var pick = function (li) {
+          rows.forEach(function (x) { x.classList.toggle('on', x === li); x.setAttribute('aria-current', x === li ? 'true' : 'false'); });
+          var n = li.querySelector('.hd-np, .hd-np0'), key = n.getAttribute('data-npc') || n.textContent.trim(), m = mb.querySelector('.hd-inmap');
+          mb.querySelector('h3').textContent = 'Where to find ' + n.textContent.trim();
+          var fresh = m.cloneNode(false); m.parentNode.replaceChild(fresh, m); wsNpcInline(fresh, key, n.textContent.trim());
+        };
+        rows.forEach(function (li) { li.classList.add('hd-pk'); li.tabIndex = 0; li.addEventListener('click', function (e) { if (!e.target.closest('a')) pick(li); });
+          li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(li); } }); });
+        pick(first);
+      }
     }
     document.title = r.n + ' · ' + (PROF[r.p] || '') + ' recipe · WoW Forever';
     wireFind(); wireMore();

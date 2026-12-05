@@ -1226,8 +1226,19 @@ function pages() {
     { const r = await pg.evaluate(() => { const h = document.querySelector('.hd-rec .hq-head'), bg = getComputedStyle(h, '::before').backgroundImage;
         document.documentElement.setAttribute('data-theme', 'light'); const c = getComputedStyle(document.querySelector('.hd-makes .hd-il')).color; document.documentElement.removeAttribute('data-theme');
         return { art: /prof-art\/alchemy\.webp/.test(bg), learn: (document.querySelector('.hd-learn') || {}).textContent || '', map: !!document.querySelector('.hd-mapbox .ws-npc-map'), lightName: c }; });
-      r.art && /drops in Teldrassil, Durotar/.test(r.learn) && /Tradeable/.test(r.learn) && r.map && r.lightName !== 'rgb(255, 255, 255)'
+      r.art && /Recipe drops from 2 mobs in Teldrassil and Durotar/.test(r.learn) && /Tradeable/.test(r.learn) && r.map && r.lightName !== 'rgb(255, 255, 255)'
         ? ok('items', '/recipe/1250793', 'Elixir of Minor Spirit: Alchemy art, "Learn it" line, Tradeable, the dropper\'s map on the page, names readable in light') : fail('items', '/recipe/1250793', JSON.stringify(r)); }
+    // any drop row switches the map card, and the picked row is marked (board 5 Dec)
+    { const rows = await pg.$$('.hd-pair .hd-pk'); if (rows.length > 1) { await rows[0].click(); await pg.waitForTimeout(150); }
+      const sw = await pg.evaluate(() => ({ on: (document.querySelector('.hd-pk.on .hd-np, .hd-pk.on .hd-np0') || {}).textContent, h: document.querySelector('.hd-mapbox h3').textContent }));
+      sw.on && sw.h === 'Where to find ' + sw.on ? ok('items', '/recipe/1250793', `clicking a drop row shows its card ("${sw.h}")`) : fail('items', '/recipe/1250793', JSON.stringify(sw)); }
+    // starter recipes say so from the game's own data (SkillLineAbility AcquireMethod 1)
+    await pg.goto(BASE + 'recipe/3275', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
+    { const l = await txt('.hd-learn'); /Comes with Apprentice First Aid/.test(l) ? ok('items', '/recipe/3275', 'Linen Bandage: "Comes with Apprentice First Aid"') : fail('items', '/recipe/3275', l); }
+    // no "trainer" label without evidence (Forever trainer list or Classic trainer data), across every recipe (board 5 Dec)
+    { const bad = [], dir = path.join(ROOT, 'recipe', 'data');
+      for (const f of fs.readdirSync(dir).filter(f => /^r\d+\.json$/.test(f))) for (const [id, r] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))) if (r.how && r.how.t === 'trainer' && !r.how.ev) bad.push(id + ' ' + r.n);
+      !bad.length ? ok('items', '/recipe/', 'every "trainer" recipe has trainer evidence') : fail('items', '/recipe/', `${bad.length} unproven trainer labels: ${bad.slice(0, 5).join(', ')}`); }
     // columns of "Where to get it" never overlap or spill (board review 5 Dec: Dropped by ran over Found in), at 1280 and 1440
     for (const w of [1280, 1440]) {
       await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(200);

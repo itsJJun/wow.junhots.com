@@ -595,10 +595,15 @@ def main():
         if r.get('tools'): x['tools'] = r['tools']
         # "New in Forever" only when Classic has no pattern or trainer for it (craft_extra.py marks every craft it copies back new)
         if r.get('new') and not any(str(pid) in CD['IRS'] for pid in TAUGHT_BY.get(sp, [])) and sp not in CTRAIN: x['new'] = 1
-        if r.get('src') == 'trainer' or (sp in TRAIN and not TAUGHT_BY.get(sp)):
+        # how you learn it, each from evidence (board 5 Dec: no unproven "trainer" labels):
+        #   AcquireMethod 1 in the game's SkillLineAbility = it comes with the profession (Apprentice); a trainer only when
+        #   Forever's trainer list (What's Training) or Classic's trainer data has it; else the recipe item that teaches it
+        if any(int(a.get('AcquireMethod') or 0) == 1 for a in SLA.get(sp, [])):
+            x['how'] = {'t': 'start'}
+        elif str(sp) in WTP or (sp in TRAIN and (r.get('src') == 'trainer' or not TAUGHT_BY.get(sp))):
             t = TRAIN.get(sp) or []
             costs = sorted({c[1] for c in t})
-            x['how'] = {'t': 'trainer'}
+            x['how'] = {'t': 'trainer', 'ev': 'f' if str(sp) in WTP else 'c'}   # evidence: Forever trainer list, or Classic trainer data
             if str(sp) in WTP: x['how']['cost'] = WTP[str(sp)]['copper']; x['how']['cf'] = 1   # Forever's trainer price wins
             elif costs: x['how']['cost'] = costs[0]
             if t: x['how']['rq'] = max(c[2] for c in t)
