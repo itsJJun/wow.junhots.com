@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Class spells: what changed, right in the list",
+    "text": "Each changed spell now says what changed most without opening it, like \"damage −13 to −49%\" or \"learn 20 levels sooner\". The page opens on your class (from your game file, or the last one you picked), the class is in the address so links open the same one, and the trainer cost column is named.",
+    "link": "/class-spells/",
+    "linkText": "Class spells"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "Class macros: ready to paste, for every class",
     "text": "Class spells has a new Macros tab: a handful of useful macros for each class, like mouseover Fear, one interrupt for every stance, or your demon's big button. Each shows the level you can use it from and has a Copy button. Every spell name in them is checked against WoW Forever's own spell list.",
