@@ -143,7 +143,7 @@
    "why": "\"Leave out\""
   },
   "page:addLogSteps": {
-   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. Not yet: a route quest whose objective lines are all behind you coming again ahead; LOGAT memory (the addon keeps them while the log is the same)",
+   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test). Not yet: LOGAT memory (the addon works it out again from where you are; the nearest stop ahead stays the nearest)",
    "fp": "4e6c39b1e53b",
    "status": "live",
    "test": "live_log_test"
@@ -212,7 +212,7 @@
   },
   "page:catchNext": {
    "status": "paste",
-   "why": "going back order (order in the paste)"
+   "why": "going back order (order in the paste); the guide stands on the same GO 1 (here_parity_test)"
   },
   "page:catchSet": {
    "status": "page",
@@ -388,7 +388,7 @@
    "test": "list_test"
   },
   "page:findHere0": {
-   "addon": "Core.lua OwnHere. Not yet: page 4 Dec PM, a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG)",
+   "addon": "Core.lua OwnHere. Page 4 Dec PM: a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG): ported (OwnHere gs)",
    "fp": "ef4d05be3746",
    "status": "live",
    "test": "list_test"
@@ -490,10 +490,10 @@
    "status": "live"
   },
   "page:isDone": {
-   "addon": "Core.lua IsDone",
+   "addon": "Core.lua IsDone. A trip stop whose hand-in is not finished stays where you are, as on the page (guide 0.3.71, NotDoneIn)",
    "fp": "adfd2d929b1c",
    "status": "live",
-   "test": "list_test"
+   "test": "list_test, here_parity_test"
   },
   "page:judge": {
    "status": "paste",
@@ -561,10 +561,10 @@
    "test": "log_room_test"
   },
   "page:logSide": {
-   "addon": "Live.lua SideTrip: from the nearest stop ahead (same map, next 2 levels), do it, hand it in, its chain's next quests off the route while they pay, and quests along the trip (within 200 yd) that pay by themselves; whole trip vs the route pace. Not yet: flight/boat pass-through starts (needs a route query from Junhots Travel)",
+   "addon": "Live.lua SideTrip: from the nearest stop ahead (same map, next 2 levels), do it, hand it in, its chain's next quests off the route while they pay, and quests along the trip (within 200 yd) that pay by themselves; whole trip vs the route pace. Flight/boat pass-through starts: a hop of the route's own travel (JunhotsTravel.Route) within 500 yd starts the trip (guide 0.3.71)",
    "fp": "dc4022aab042",
    "status": "live",
-   "test": "live_log_test, chain_side_test"
+   "test": "live_log_test, chain_side_test, pass_side_test"
   },
   "page:logText": {
    "status": "page",
