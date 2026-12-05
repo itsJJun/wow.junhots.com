@@ -404,9 +404,9 @@ def own_page(path, title, desc, body, active_top=None, og=None, noindex=False):
 
 # Home tool list: a few plain words under each tool's name (the longer blurb is the hover title)
 HINT = {'crafted': 'Better gear for your level', 'talents': 'Plan your talents', 'route': 'Every quest in order', 'dungeons': 'Bosses, drops and quests',
-        'leveling': 'Cheapest way to 300', 'enchants': 'Which enchants to learn', 'macros': 'Macros for enchanting others',
+        'leveling': 'Cheapest way to 300', 'enchants': 'Which enchants to learn', 'macros': 'For enchanting others',
         'tailoring': 'Crafts that make gold', 'timing': 'Buy now or wait', 'sell': 'Sell, vendor or keep', 'flips': 'Buy cheap, sell for more',
-        'farm': 'Best gold per kill', 'warlock': 'Demonology guide', 'demons': 'Which demon books to buy'}
+        'farm': 'Best gold per kill', 'warlock': 'Demonology guide', 'demons': 'Demon books to buy'}
 
 
 def build_home(updates):
@@ -420,21 +420,43 @@ def build_home(updates):
                'route': icon_url(TOOL['route']['icon']) if 'route' in TOOL else ''}
     step_html = ''.join('<a class="ws-card" data-step="%s" href="%s"><img src="%s" alt="" width="36" height="36"><span><b>%s</b><span>%s</span></span></a>' % (
         k, h, step_ic[k], esc(a), esc(b)) for k, (h, a, b) in zip(('gear', 'setup', 'route'), steps))
-    # every tool once, as a compact list by category (the side menu has them too on computers)
+    # every tool once, as cards by category (idea #2 "rich look", 5 Dec): ring medallion icon, faded zone art per group, one true fact each.
+    # Facts are counted from the site's own data, so they never go stale.
+    def _count(path, key, fn=len):
+        try: return fn(json.load(open(os.path.join(PUB, path)))[key])
+        except Exception: return 0
+    nq, nd = _count('quest/data/index.json', 'q'), _count('dungeons/data/dungeons.json', 'd')
+    ngs = _count('gathering-map/data/nodes.json', 'z', lambda z: sum(sum(c.values()) for _, _, c in z.values()))
+    num = lambda n, w: '{:,} {}'.format(n, w) if n else ''
+    FACT = {'crafted': 'Uses your own gear', 'talents': "Forever's own trees", 'route': 'Flights and dungeons too', 'dungeons': num(nd, 'dungeons'),
+            'leveling': 'Uses AH prices', 'enchants': 'What players ask for', 'macros': 'Ready to paste', 'tailoring': 'Every profession',
+            'timing': 'Prices every 3 hours', 'sell': 'Uses your bags', 'flips': 'Booty Bay and vendors', 'farm': 'At your level',
+            'warlock': 'Demonology, 1 to 60', 'demons': 'Which books, and when'}
+    ICON = {'enchants': 'inv_enchant_duststrange'}   # Profession leveling and Enchants shared one icon
+    # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
+    EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False)],
+             'leveling': [('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)]}
+    NEW_UNTIL = '2026-12-19'   # the NEW tag goes away by itself two weeks after launch
+    is_new = lambda f: f and datetime.date.today().isoformat() < NEW_UNTIL
+    card = lambda href, ic, label, hint, fact, short, ax, lazy, new: (
+        '<a class="ws-tc%s" href="%s" title="%s" style="--ax:%d%%"><span class="cr"><img src="%s" alt="" width="27" height="27"%s></span>'
+        '<span class="tx"><b>%s</b><small>%s</small>%s</span>%s</a>' % (
+            ' is-new' if new else '', href, esc(short), ax, ic, ' loading="lazy"' if lazy else '', esc(label), esc(hint),
+            '<em>%s</em>' % esc(fact) if fact else '', '<span class="new">New</span>' if new else ''))
     cols, n = [], 0
     for c in CATS:
-        rows = []
+        items = []
         for i in c['tools']:
-            t = TOOL[i]; n += 1
-            rows.append('<a class="ws-tool" href="%s" title="%s"><img src="%s" alt="" width="32" height="32"%s><span><b>%s</b><small>%s</small></span></a>' % (
-                path_of(i), esc(t.get('short') or ''), icon_url(t['icon']), ' loading="lazy"' if n > 8 else '', esc(t['label']), esc(HINT.get(i, ''))))
-        # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
-        for tid, href, icon, label, hint, short in (('route', '/quest/', '/assets/ui/hl-quest.png', 'Quests', 'Every quest, on a map', 'Every quest on WoW Forever: where to go, each step on a map.'),
-                                                    ('leveling', '/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Every herb and ore spot', 'Every herb and ore spot, coloured by your skill.')):
-            if tid in c['tools']:
-                rows.append('<a class="ws-tool" href="%s" title="%s"><img src="%s" alt="" width="32" height="32" loading="lazy"><span><b>%s</b><small>%s</small></span></a>' % (href, esc(short), icon, label, hint))
-        cols.append('<div class="ws-drow"><h3>%s</h3><div>%s</div></div>' % (esc(c['label']), ''.join(rows)))
-    secs = ['<section class="ws-sec"><h2>All tools</h2><div class="ws-dir">%s</div></section>' % ''.join(cols)]
+            t = TOOL[i]
+            items.append((path_of(i), icon_url(ICON.get(i) or t['icon']), t['label'], HINT.get(i, ''), FACT.get(i, ''), t.get('short') or '', False))
+            for (href, ic, label, hint, fact, short, new) in EXTRA.get(i, []):
+                items.append((href, ic, label, hint, fact, short, is_new(new)))
+        rows = []
+        for k, (href, ic, label, hint, fact, short, new) in enumerate(items):
+            n += 1
+            rows.append(card(href, ic, label, hint, fact, short, (k * 37 + 11) % 100, n > 8, new))   # each card shows a different part of the art
+        cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3><div class="ws-tcs">%s</div></div>' % (c['id'], esc(c['label']), ''.join(rows)))
+    secs = ['<section class="ws-sec ws-tools"><h2>All tools</h2>%s</section>' % ''.join(cols)]
     latest = ''
     if updates:
         latest = ('<section class="ws-sec"><h2>Latest updates</h2><div class="ws-ups">%s</div>'

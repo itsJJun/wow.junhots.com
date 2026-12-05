@@ -21,6 +21,7 @@
 //            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
 //   gather   the Gathering map (5 Dec): herbs and ores per zone, real ground tiles on zoom, shared spots, picks kept in the
 //            address, skill colours from your file
+//   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -416,8 +417,26 @@ function pages() {
     await until(pg, async () => /150/.test((await st()).you), 6000); s = await st();
     const good = s.on.every(n => ['or', 'ye', 'gr'].includes(s.sk[n]));
     /Herbalism 150/.test(s.you) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
-      ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone}, on ${s.on}, skills ${JSON.stringify(s.sk).slice(0, 200)}`);
+      ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone} (first best zone ${s.firstCur ? '' : 'NOT '}current), on ${s.on}, Liferoot ${s.sk['Liferoot']}, Kingsblood ${s.sk['Kingsblood']}, Bruiseweed ${s.sk['Bruiseweed']}, Peacebloom ${s.sk['Peacebloom']}, Fadeleaf ${s.sk['Fadeleaf']}`);
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- home: the All tools cards (5 Dec, idea #2): every tool in the side menu has a card, with its fact, nothing cut off ----
+  console.log('home: All tools cards');
+  for (const [w, h] of [[1920, 1000], [1366, 800], [390, 844]]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: w, height: h });
+    await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => document.querySelector('.ws-tools').scrollIntoView()); await pg.waitForTimeout(300);
+    const s = await pg.evaluate(() => {
+      const cards = [...document.querySelectorAll('.ws-tools .ws-tc')], hrefs = cards.map(a => a.getAttribute('href'));
+      const menu = [...document.querySelectorAll('.ws-side a[href^="/"]')].map(a => a.getAttribute('href')).filter(u => u !== '/' && !/^\/(updates|setup|feedback)\//.test(u));
+      return { n: cards.length, missing: menu.filter(u => !hrefs.includes(u)), dup: hrefs.filter((u, i) => hrefs.indexOf(u) !== i),
+        noFact: cards.filter(a => !(a.querySelector('em') || {}).textContent).map(a => a.getAttribute('href')),
+        cut: cards.flatMap(a => [...a.querySelectorAll('b, small, em')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)),
+        art: [...document.querySelectorAll('.ws-tgrp')].every(g => /art-[a-z]+\.webp/.test(getComputedStyle(g).getPropertyValue('--art'))) };
+    });
+    s.n >= 16 && !s.missing.length && !s.dup.length && !s.noFact.length && !s.cut.length && s.art && !pg.missing.length
+      ? ok('home', '/', `${w}px: ${s.n} tool cards, each with its fact, nothing cut off`) : fail('home', '/', `${w}px: ${JSON.stringify(s).slice(0, 300)} missing files ${pg.missing.slice(0, 3)}`);
     await pg.context().close();
   }
 

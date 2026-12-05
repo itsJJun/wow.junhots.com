@@ -938,7 +938,7 @@
     $('.ws-chg', sec).onclick = function () { var x = myChar(); delete x.level; ls.set('wf-char', JSON.stringify(x)); startHere(); $('[data-l]', sec).value = lvl; };
     steps.slice(0, 3).forEach(function (st, i) {
       var a = cards[i]; if (!a) return;
-      var ic = st[0] === '/setup/' ? '/assets/icons/inv_misc_bag_10.webp' : ($('.ws-tool[href="' + st[0] + '"] img') || {}).src || '';
+      var ic = st[0] === '/setup/' ? '/assets/icons/inv_misc_bag_10.webp' : ($('.ws-tc[href="' + st[0] + '"] img') || {}).src || '';
       a.href = st[0]; a.innerHTML = '<img src="' + esc(ic) + '" alt="" width="36" height="36"><span><b>' + esc(st[1]) + '</b><span>' + esc(st[2]) + '</span></span>';
     });
   }
