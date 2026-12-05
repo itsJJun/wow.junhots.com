@@ -41,7 +41,7 @@ def build(cls, picks):
     return '-'.join(out).rstrip('-')
 
 MELEE_SITE = {'mhitP': ['hitPct'], 'mcritP': ['critPct'], 'ap': ['atkpwr'], 'rap': ['rgdatkpwr'], 'mp5': ['manargn'],
-              'sp': ['splpwr', 'spldmg']}
+              'sp': ['splpwr', 'spldmg'], 'nature': ['natsplpwr'], 'fire': ['firsplpwr'], 'holy': ['holsplpwr']}
 CASTER_SITE = {'sp': ['splpwr', 'spldmg'], 'hitP': ['hitPct'], 'critP': ['critPct'], 'mp5': ['manargn'], 'shadow': ['shasplpwr'],
                'fire': ['firsplpwr'], 'frost': ['frosplpwr'], 'arcane': ['arcsplpwr'], 'nature': ['natsplpwr'], 'holy': ['holsplpwr'],
                'wandDps': ['rangedDps']}
@@ -127,7 +127,7 @@ SHAMAN = {
                      rot=apls.SHAMAN_ELE, phys=False, wsets=['2h', 'held', 'shield'], delta=dict(CD, nature=20, fire=20), ref='sp', **SHR),
     'enhancement': cfg(spec='enhancement', tmpl='enhancement-shaman-L22-flametongue', key='enhancementShaman',
                        talents='053303102-053030310051002251-03', main=1, rot=tapl('enhancement-shaman-L22-flametongue'), phys=True,
-                       wsets=['2h', 'shield'], delta=dict(MD, int=20, sp=20, mp5=10), ref='ap', **SH),
+                       wsets=['2h', 'shield'], delta=dict(MD, int=20, sp=20, mp5=10, nature=20, fire=20), ref='ap', **SH),
     'restoration': cfg(spec='restoration', tmpl='elemental-shaman-L30', key='elementalShaman', talents='-055-5530500015513151', main=2,
                        rot=apls.SHAMAN_ELE, phys=False, wsets=['held', 'shield', '2h'], delta=dict(CD, nature=20), ref='sp', **SHR),
 }
@@ -138,7 +138,7 @@ PA = dict(cls='PALADIN', ckey='ClassPaladin', cid=2, race='RaceHuman', tmpl='ret
 PALADIN = {
     'holy': cfg(spec='holy', talents='22320215022101251-503200005003', main=0, wsets=['2h', 'shield'], delta=dict(MD, int=20, sp=20, spi=20), **PA),
     'protection': cfg(spec='protection', talents='-05302102313501531-50233000201', main=1, wsets=['shield', '2h'], delta=dict(MD, int=20, sp=20, mp5=10), **PA),
-    'retribution': cfg(spec='retribution', talents='050050002-503-05233301001301351', main=2, wsets=['2h'], delta=dict(MD, int=20, sp=20, mp5=10), **PA),
+    'retribution': cfg(spec='retribution', talents='050050002-503-05233301001301351', main=2, wsets=['2h'], delta=dict(MD, int=20, sp=20, mp5=10, holy=20), **PA),
 }
 
 # ---------------- Druid ----------------

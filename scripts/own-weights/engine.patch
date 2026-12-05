@@ -1,8 +1,8 @@
 diff --git a/src/prepare/character.rs b/src/prepare/character.rs
-index 7eaddd3..2476107 100644
+index ad65ddcb..a75a9111 100644
 --- a/src/prepare/character.rs
 +++ b/src/prepare/character.rs
-@@ -383,7 +383,7 @@ impl Sim {
+@@ -403,7 +403,7 @@ impl Sim {
              }
              // Go sets weapon damage and school hit from the pseudo stats; zeros, which the UI
              // sends by default, change nothing.
@@ -11,3 +11,31 @@ index 7eaddd3..2476107 100644
                  return Err(Refusal::new(
                      "bonus_stats",
                      "bonus pseudo stats are unsupported".to_string(),
+diff --git a/src/prepare/items.rs b/src/prepare/items.rs
+index 383891ae..cd0244ec 100644
+--- a/src/prepare/items.rs
++++ b/src/prepare/items.rs
+@@ -254,6 +254,23 @@ pub(crate) fn new_item(spec: &Message, rules: Rules) -> Result<Item, Refusal> {
+     }
+     item.weapon_damage_max = scaling.f64("weapon_damage_max");
+     item.weapon_damage_min = scaling.f64("weapon_damage_min");
++    // junhots: MSE_SPEED_OVERRIDE="<item id>:<speed>" swings that weapon at another speed at the same DPS
++    // (weapon speed weights for leveling gear).
++    if let Ok(v) = std::env::var("MSE_SPEED_OVERRIDE") {
++        for part in v.split(',') {
++            let mut it = part.split(':');
++            if let (Some(a), Some(b)) = (it.next(), it.next()) {
++                if let (Ok(oid), Ok(spd)) = (a.trim().parse::<i32>(), b.trim().parse::<f64>()) {
++                    if oid == id && item.swing_speed > 0.0 && spd > 0.0 {
++                        let r = spd / item.swing_speed;
++                        item.weapon_damage_max *= r;
++                        item.weapon_damage_min *= r;
++                        item.swing_speed = spd;
++                    }
++                }
++            }
++        }
++    }
+     item.rand_prop_points = scaling.i32("rand_prop_points");
+     let suffix = spec.i32("random_suffix");
+     if suffix != 0 {

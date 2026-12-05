@@ -33,7 +33,8 @@ jobs:
         run: node scripts/check-site.cjs
       # Older checks that only ran in a local build until the 4 Dec audit, now on every PR: vendor prices match the game
       # and every Profession leveling/Craft finder profession loads (23 + 25 Nov), no one-point recipe detours (25 Nov),
-      # the Gear Snapshot zip saves gear on Forever and skips blank loading-screen saves (28 + 30 Nov).
+      # the Gear Snapshot zip saves gear on Forever and skips blank loading-screen saves (28 + 30 Nov), and the stat weight
+      # fixes of 5 Dec stay in (Forever's Spirit health regen, spell schools, weapon speed: scripts/own-weights/check_weights.py).
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -43,6 +44,7 @@ jobs:
           node scripts/check-vendor-prices.cjs
           node scripts/check-routes.cjs
           python3 scripts/check_gear_snapshot.py
+          python3 scripts/own-weights/check_weights.py
   # The same checks on this PR's real Cloudflare preview (Jun turned on Preview URLs 4 Dec), plus the pages only the
   # Worker makes (quest pages). Waits until the preview serves this PR's files; skips with a note if none shows up.
   preview:
