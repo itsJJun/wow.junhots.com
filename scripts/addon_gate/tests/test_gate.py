@@ -23,7 +23,7 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    game buttons left uncovered take clicks nobody can see; _covered: fully covered passes
   invisible_button a shown button at alpha 0 that still takes the mouse
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
-                   a dash in a comment is fine
+                   a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
 import json, os, subprocess, sys, tempfile
 
@@ -111,6 +111,7 @@ end)'''}, 'Kargath: one timer run ran over'),
 local R = JunhotsTravel and JunhotsTravel.Route
 local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) end end'''}, 'JunhotsTravel.Route'),
     'dash_text': ({'Core.lua': '-- levels 1–5 (a comment is fine)\nlocal function L(a, b) return a .. "–" .. b end'}, 'dash'),
+    'dash_escaped': ({'Core.lua': 'local function L(a, b) return a .. "\\226\\128\\147" .. b end'}, 'dash'),
     'reloadui': ({'Core.lua': 'SLASH_RLX1 = "/rlx"\nSlashCmdList.RLX = function() ReloadUI() end'}, 'ReloadUI'),
     'hide_uiparent': ({'Core.lua': 'local function f() UIParent:SetAlpha(0) end'}, 'UIParent'),
     'global_clash': ({'Core.lua': 'SLASH_OPENMAP1 = "/openmap"\nSlashCmdList.OPENMAP = function() end'}, '/openmap'),
