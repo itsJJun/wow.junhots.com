@@ -126,6 +126,9 @@
     root.innerHTML = h;
     document.title = q.n + ' · Quest · WoW Forever';
     wireFind(); drawWorld();
+    document.querySelectorAll('[data-chall]').forEach(function (b) { b.addEventListener('click', function () {
+      var l = document.getElementById('hqChain'), c = l.classList.toggle('clip'), all = document.querySelector('.hq-call');
+      if (all) all.textContent = c ? 'Show all ' + l.querySelectorAll('.hq-crow').length + ' quests' : 'Show fewer'; }); });
     document.querySelectorAll('.hq-map').forEach(drawMap);
   }
   function summary() {
@@ -220,15 +223,46 @@
     if (q.rg) h += '<h2 class="hq-h2">' + (q.rc ? 'You also get' : 'Reward') + '</h2><div class="hq-rws">' + q.rg.map(tile).join('') + '</div>';
     return h;
   }
+  // the whole chain in order (4 Dec, Jun: "put all the quest chain in order ... 1. 2. 3."): scripts/quest_chain.py
+  // writes q.ch; same-step quests get 3a / 3b, repeated names get "Part 2 of 3", your game files tick what's done
   function chain() {
-    var q = Q, prev = (q.pa || []).concat(q.po || [], q.pv || []), next = q.nx || [];
-    var link = function (p) { return '<a class="hq-cl2" href="' + qurl(p[0], p[1]) + '">' + esc(p[1]) + '</a>'; };
-    var h = '<div class="hq-chainrow"><h2 class="hq-h2">Chain</h2><p class="hq-chain">';
-    if (!prev.length && !next.length) return h + '<span class="hq-cq">' + esc(q.n) + '</span> <span class="hq-q">Stand-alone</span></p></div>';
-    if (prev.length) h += prev.slice(0, 4).map(link).join((q.po || []).length > 1 ? ' <i class="hq-q">or</i> ' : ' ') + ' <i class="hq-arr">›</i> ';
-    h += '<span class="hq-cq">' + esc(q.n) + '</span>';
-    if (next.length) h += ' <i class="hq-arr">›</i> ' + next.map(link).join(' ');
-    return h + '</p></div>';
+    var q = Q, all = q.ch, me = myFac(), cls = GAME && GAME.cls ? GAME.cls.charAt(0).toUpperCase() + GAME.cls.slice(1).toLowerCase() : null;   // file says WARLOCK
+    if (q.f && me && q.f !== me) me = null;                 // looking at the other faction's quest: show its whole chain
+    if (q.c && cls && q.c.indexOf(cls) < 0) cls = null;     // the same for another class's quest
+    var head = function (sub) { return '<h2 class="hq-h2">Chain' + (sub ? ' <span>' + sub + '</span>' : '') + '</h2>'; };
+    if (!all) {
+      var seen = {}, prev = (q.pa || []).concat(q.po || [], q.pv || []).filter(function (p) { return !seen[p[0]] && (seen[p[0]] = 1); }), next = q.nx || [];
+      var link = function (p) { return '<a class="hq-cl2" href="' + qurl(p[0], p[1]) + '">' + esc(p[1]) + '</a>'; };
+      var h = '<div class="hq-chainrow">' + head() + '<p class="hq-chain">';
+      if (!prev.length && !next.length) return h + '<span class="hq-cq">' + esc(q.n) + '</span> <span class="hq-q">Stand-alone</span></p></div>';
+      if (prev.length) h += prev.slice(0, 4).map(link).join((q.po || []).length > 1 ? ' <i class="hq-q">or</i> ' : ' ') + ' <i class="hq-arr">›</i> ';
+      h += '<span class="hq-cq">' + esc(q.n) + '</span>';
+      if (next.length) h += ' <i class="hq-arr">›</i> ' + next.map(link).join(' ');
+      return h + '</p></div>';
+    }
+    var rows = all.filter(function (r) { return r[0] === q.id || ((!me || !r[8] || r[8] === me) && (!cls || !r[9] || r[9].split(',').indexOf(cls) >= 0)); });
+    var nameN = {}, nameI = {}, stepN = {}, stepI = {};
+    rows.forEach(function (r) { nameN[r[1]] = (nameN[r[1]] || 0) + 1; stepN[r[4]] = (stepN[r[4]] || 0) + 1; });
+    var steps = []; rows.forEach(function (r) { if (steps.indexOf(r[4]) < 0) steps.push(r[4]); });
+    var done = function (r) { return GAME && GAME.done.has(r[0]); }, inLog = function (r) { return GAME && GAME.log[r[0]]; };
+    var nDone = rows.filter(done).length, next = GAME ? rows.filter(function (r) { return !done(r) && !inLog(r); })[0] : null;
+    var cur = 0; rows.forEach(function (r, i) { if (r[0] === q.id) cur = i; });
+    var long = rows.length > 10, lo = Math.max(0, cur - 3), hi = Math.min(rows.length, Math.max(cur + 5, lo + 8));
+    var li = rows.map(function (r, i) {
+      var st = steps.indexOf(r[4]) + 1, letter = stepN[r[4]] > 1 ? 'abcdefghij'.charAt(stepI[r[4]] = (stepI[r[4]] == null ? 0 : stepI[r[4]] + 1)) : '';
+      var part = nameN[r[1]] > 1 ? (nameI[r[1]] = (nameI[r[1]] || 0) + 1) : 0, me2 = r[0] === q.id, d = done(r), lg = inLog(r);
+      var cls2 = 'hq-crow' + (me2 ? ' cur' : '') + (d ? ' dn' : '') + (lg ? ' lg' : '') + (next === r ? ' nx' : '') + (long && (i < lo || i >= hi) ? ' far' : '') + (rows[i + 1] && rows[i + 1][4] === r[4] ? ' par' : '');
+      var name = '<' + (me2 ? 'span' : 'a href="/quest/' + r[0] + '/' + r[2] + '"') + ' class="hq-cn">' + esc(r[1]) + '</' + (me2 ? 'span' : 'a') + '>';
+      var tags = (part ? '<span class="hq-cpt">Part ' + part + ' of ' + nameN[r[1]] + '</span>' : '') + (me2 ? '<span class="hq-chere">This quest</span>' : '') +
+        (next === r && !me2 ? '<span class="hq-cnext">Next for you</span>' : '') + (lg && !d ? '<span class="hq-clog">' + (lg.ready ? 'Ready to hand in' : 'In your log') + '</span>' : '');
+      var meta = 'Level ' + esc(r[3]) + (r[5] ? ' · ' + esc(r[5]) : '') + (r[6] ? ' · <span class="hq-dtag">' + esc(r[6]) + '</span>' : '') + (r[9] ? ' · ' + esc(r[9].replace(/,/g, ', ')) : '');
+      var needs = r[7] && r[7].length ? '<span class="hq-cneed">Also needs ' + r[7].map(function (p) { return '<a href="/quest/' + p[0] + '/' + p[2] + '">' + esc(p[1]) + '</a>'; }).join(' and ') + '</span>' : '';
+      return '<li class="' + cls2 + '"><b class="hq-disc">' + (d ? TICK : st + letter) + '</b><div class="hq-cb"><span class="hq-cl1">' + name + tags + '</span><span class="hq-cm">' + meta + '</span>' + needs + '</div></li>';
+    }).join('');
+    var sub = rows.length + ' quests' + (GAME ? ' · ' + nDone + ' done' : '') + (stepN && Object.keys(stepN).some(function (k) { return stepN[k] > 1; }) ? ' · same number = any order' : '');
+    var more = function (n, w) { return n ? '<li class="hq-cmore ' + w + '"><button type="button" data-chall>' + n + (w === 'up' ? ' earlier' : ' later') + ' quest' + (n > 1 ? 's' : '') + '</button></li>' : ''; };
+    return '<div class="hq-chainbox">' + head(sub) + '<ol class="hq-chl' + (long ? ' clip' : '') + '" id="hqChain">' + (long ? more(lo, 'up') : '') + li + (long ? more(rows.length - hi, 'down') : '') + '</ol>' +
+      (long ? '<button type="button" class="hq-call" data-chall>Show all ' + rows.length + ' quests</button>' : '') + '</div>';
   }
   function text() {
     if (!Q.d) return '';
