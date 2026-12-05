@@ -529,6 +529,67 @@ function pages() {
       ? ok('gather', '/gathering-map/', `a zone says "${tipTx.slice(0, 40)}…" on hover, a drag doesn't open it, a click opens The Barrens`) : fail('gather', '/gathering-map/', JSON.stringify({ tipTx, afterDrag: afterDrag.world, zone: s.zone, url: pg.url() }));
     await pg.click('.gm-back'); await until(pg, async () => (await st()).world > 0, 3000); s = await st();
     s.world === 3 && !/[?&]z=/.test(pg.url()) ? ok('gather', '/gathering-map/', '"Both continents" goes back, same herbs on') : fail('gather', '/gathering-map/', 'back: ' + JSON.stringify({ world: s.world, url: pg.url() }));
+    // zooming in on both continents (Jun, 5 Dec: "what happened to the real 3d image map", "the zoom in is very bad", "full highest resolution"):
+    // at every wheel step to 16x the game's real ground is there and sharper than the screen (at least one picture pixel per screen pixel),
+    // the painted map is gone from the first steps on, only the pictures in view load, and every one of them exists
+    const zs = []; await pg.mouse.move(1, 1);
+    const fig = await pg.locator('.gm-mv').boundingBox();
+    for (let i = 0; i < 14; i++) {
+      await pg.mouse.move(fig.x + fig.width * .28, fig.y + fig.height * .36); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(220);
+      zs.push(await pg.evaluate(() => {
+        const svg = document.querySelector('.gm-world'), vb = svg.getAttribute('viewBox').split(' ').map(Number), ims = [...svg.querySelectorAll('.gm-gr image')];
+        const sharp = Math.max(0, ...ims.map(im => 512 / Math.max(1e-6, im.getBoundingClientRect().width)));   // every ground picture is 512 px across
+        return { s: +(100 / vb[2]).toFixed(2), n: ims.length, pic: +getComputedStyle(svg.querySelector('.gm-pic')).opacity, sharp: +sharp.toFixed(2), full: ims.filter(im => /\/t\//.test(im.getAttribute('href'))).length };
+      }));
+    }
+    await pg.waitForTimeout(800);
+    const zBad = zs.filter(z => z.n < 1 || z.pic > .05 || z.sharp < 1 || z.n > 90);
+    const zTop = zs[zs.length - 1];
+    !zBad.length && zTop.s >= 15.9 && zTop.full > 0 && !pg.missing.length
+      ? ok('gather', '/gathering-map/', `zooming in to ${zTop.s}x: real ground at every step, ${Math.min(...zs.map(z => z.sharp))}+ picture pixels per screen pixel, at most ${Math.max(...zs.map(z => z.n))} pictures`)
+      : fail('gather', '/gathering-map/', 'zoom in: ' + JSON.stringify({ zBad: zBad.slice(0, 3), top: zTop, missing: pg.missing.slice(0, 3) }));
+    // both looks (Jun, 5 Dec: "is there option to have both?"): Painted map swaps the ground for the game's painted map, stops at 4x
+    // (past that it only blurs), and is kept after a reload; Real ground brings the ground back
+    await pg.click('[data-look="paint"]'); await pg.waitForTimeout(500);
+    const paint = await pg.evaluate(() => { const svg = document.querySelector('.gm-world'); return { n: svg.querySelectorAll('.gm-gr image').length, pic: +getComputedStyle(svg.querySelector('.gm-pic')).opacity, s: +(100 / +svg.getAttribute('viewBox').split(' ')[2]).toFixed(2), inOff: document.querySelector('[data-zoom="1"]').disabled }; });
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000);
+    const kept = await pg.evaluate(() => document.querySelector('[data-look="paint"]').getAttribute('aria-pressed'));
+    await pg.click('[data-look="ground"]'); await pg.waitForTimeout(500);
+    const back = await pg.evaluate(() => document.querySelectorAll('.gm-world .gm-gr image').length);
+    !paint.n && paint.pic > .95 && paint.s <= 4 && paint.inOff && kept === 'true' && back > 0
+      ? ok('gather', '/gathering-map/', `Painted map: painted only, stops at ${paint.s}x, kept after a reload; Real ground: ${back} ground pictures back`)
+      : fail('gather', '/gathering-map/', 'looks: ' + JSON.stringify({ paint, kept, back }));
+    // every dot reads on any ground (board review 5 Dec: yellow and red dots melted into the Barrens): zoomed in on 3 zones, each lone dot's
+    // colour stands out 3:1 from the dark ring around it, so no ground colour can swallow it
+    const zname = await pg.evaluate(() => [...document.querySelectorAll('.gm-lb text')].length);
+    const contrast = [];
+    for (const [um, name] of [['1413', 'The Barrens'], ['1434', 'Stranglethorn Vale'], ['1446', 'Tanaris']]) {
+      await pg.goto(BASE + 'gathering-map/?p=herb', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); await pg.mouse.move(1, 1);
+      const zb = await pg.locator('.gm-zo[data-z="' + um + '"]').boundingBox();
+      for (let i = 0; i < 9; i++) { await pg.mouse.move(zb.x + zb.width / 2, zb.y + zb.height / 2); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(200); }
+      await pg.mouse.move(1, 1); await pg.waitForTimeout(1500);
+      const mv = await pg.locator('.gm-mv').boundingBox(), png = (await pg.screenshot({ clip: mv })).toString('base64');
+      contrast.push(await pg.evaluate(async ([png, mv, name]) => {
+        const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob()), cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+        const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0); const px = cx.getImageData(0, 0, cv.width, cv.height).data, sx = cv.width / mv.width;
+        const L = (x, y) => { const i = (Math.round(y * sx) * cv.width + Math.round(x * sx)) * 4, f = v => (v /= 255) <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); return .2126 * f(px[i]) + .7152 * f(px[i + 1]) + .0722 * f(px[i + 2]); };
+        const dw = parseFloat(getComputedStyle(document.querySelector('.gm-world')).getPropertyValue('--dw')), pts = [];
+        document.querySelectorAll('.gm-world .gm-wd').forEach(p => { const m = p.getScreenCTM(), n = p.getAttribute('d').match(/-?[\d.]+/g).map(Number);
+          for (let j = 0; j + 1 < n.length; j += 2) { const x = m.a * n[j] + m.c * n[j + 1] + m.e - mv.x, y = m.b * n[j] + m.d * n[j + 1] + m.f - mv.y; if (x > 30 && y > 30 && x < mv.width - 30 && y < mv.height - 30) pts.push([x, y]); } });
+        const lone = pts.filter(([x, y]) => pts.filter(([u, v]) => Math.hypot(u - x, v - y) < dw + 6).length === 1).slice(0, 60);
+        let good = 0; const bad = [];
+        for (const [x, y] of lone) {
+          const rs = []; for (let a = 0; a < 12; a++) rs.push(L(x + Math.cos(a * Math.PI / 6) * (dw / 2 + .7), y + Math.sin(a * Math.PI / 6) * (dw / 2 + .7)));
+          const ring = rs.sort((u, v) => u - v)[6];   // the ring all round the dot (the median, so one bright neighbour doesn't count)
+          if ((L(x, y) + .05) / (ring + .05) >= 3) good++; else if (bad.length < 3) { const i = (Math.round(y * sx) * cv.width + Math.round(x * sx)) * 4; bad.push([Math.round(x), Math.round(y), px[i], px[i + 1], px[i + 2], +ring.toFixed(3)]); }
+        }
+        return { name, dots: lone.length, good, bad };
+      }, [png, mv, name]));
+    }
+    const tipGone = await pg.evaluate(() => document.querySelector('.gm-tip').hidden);   // the zone card left the map with the mouse
+    const cOk = contrast.every(c => c.dots >= 8 && c.good / c.dots >= .9) && tipGone;
+    cOk && zname >= 38 ? ok('gather', '/gathering-map/', 'dots stand out 3:1 from their ring on any ground: ' + contrast.map(c => `${c.name} ${c.good}/${c.dots}`).join(', ') + `; ${zname} zone names when zoomed in`)
+      : fail('gather', '/gathering-map/', 'dot contrast: ' + JSON.stringify({ contrast, zname, tipGone }));
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();
   }
