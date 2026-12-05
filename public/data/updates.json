@@ -2,6 +2,15 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "Auction house: every price on every auction house",
+    "text": "Browse everything listed right now in the game's own categories, on any realm type and faction, Booty Bay too. Each item shows its price against its usual price and a 14 day line. Click one for a chart of its typical and lowest price each day, and what buying the cheapest listings costs. New prices every hour.",
+    "image": "/assets/updates/2026-12-05-auction-house.webp",
+    "link": "/auction-house/",
+    "linkText": "Auction house"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Waylaid Crates: the cheapest bundle to fill",
     "text": "Every Waylaid Crate and the bundles it takes, straight from the game's files. Each bundle shows what it costs you today (auction house, vendor, or made yourself when that is cheaper), the cheapest one per crate and per tier, and where your faction hands crates in, on a map. Load your game files and it counts what you already have in your bags, bank and mail.",
     "image": "/assets/updates/2026-12-05-waylaid-crates.webp",
