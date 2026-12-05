@@ -533,6 +533,15 @@ function pages() {
       }
       !bad.length ? ok('spells', '/class-spells/data/', 'no rank twice in a spell, Changed always compares the same rank') : fail('spells', '/class-spells/data/', bad.slice(0, 4).join(' | '));
     }
+    // a closed row says what changed most, the cost says what it is, a header names the columns (board review 5 Dec)
+    {
+      const r = await pg.evaluate(() => { const row = n => [...document.querySelectorAll('.cs-sp')].find(x => x.querySelector('.cs-nm b').textContent === n);
+        return { imm: (row('Immolate').querySelector('.cs-hint') || {}).textContent, coe: (row('Curse of the Elements').querySelector('.cs-hint') || {}).textContent,
+          cost: (row('Corruption').querySelector('.cs-co') || {}).title, head: [...document.querySelectorAll('.cs-colh span')].map(x => x.textContent).join(','), url: location.search,
+          free: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
+      /^damage −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !r.vague
+        ? ok('spells', '/class-spells/', `closed rows say what changed ("Immolate: ${r.imm}"), never just "tooltip changed", level 1 spells say Free`) : fail('spells', '/class-spells/', JSON.stringify(r));
+    }
     // rank chip: rank 1 text
     await pg.click('.cs-sp.open .cs-rks button:first-child'); await pg.waitForTimeout(150); s = await st();
     /causing \d+ to \d+ Shadow damage/.test(s.open[0].tx) && s.open[0].tx !== sb.tx ? ok('spells', '/class-spells/', 'a rank chip shows that rank') : fail('spells', '/class-spells/', 'rank 1: ' + s.open[0].tx);
@@ -571,6 +580,12 @@ function pages() {
     await ph.goto(BASE + 'class-spells/?c=druid&s=moonfire', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
     const w = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     !w ? ok('spells', '/class-spells/ (phone)', 'fits a 390px phone') : fail('spells', '/class-spells/ (phone)', 'wider than the phone');
+    // the last class you picked opens next time (board review 5 Dec), and the class is always in the address
+    await ph.goto(BASE + 'class-spells/?c=warlock', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
+    await ph.click('.cs-cls [data-c="MAGE"]'); await until(ph, async () => /Mage spells/.test(await ph.textContent('.cs-head h1')), 8000);
+    await ph.goto(BASE + 'class-spells/', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
+    const rem = await ph.evaluate(() => ({ h1: document.querySelector('.cs-head h1').textContent, url: location.search }));
+    rem.h1 === 'Mage spells' && /c=mage/.test(rem.url) ? ok('spells', '/class-spells/', 'opens on the last class picked, class in the address') : fail('spells', '/class-spells/', JSON.stringify(rem));
     // macros (5 Dec, idea #12): every class has some, each fits the game's 255 characters and names its spells
     {
       const mac = JSON.parse(fs.readFileSync(path.join(ROOT, 'class-spells', 'data', 'macros.json'), 'utf8')), bad = [];

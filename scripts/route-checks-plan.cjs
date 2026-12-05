@@ -21,7 +21,12 @@ const routes = changed ? all.filter(r => changed.has(r)) : all;
 // every file a check reads, other than route files: the page, the other level-route data, the check scripts
 const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (d + e.name + '/' === D ? [] : walk(d + e.name + '/')) : [d + e.name]);
 const sharedFiles = walk('public/level-route/').concat(fs.readdirSync(path.join(ROOT, 'scripts')).filter(f => /^(check-level-route|route-checks-compare)/.test(f)).map(f => 'scripts/' + f), ['.github/workflows/route-checks.yml']).sort();
-const h = crypto.createHash('sha256'); sharedFiles.forEach(f => { h.update(f); h.update(fs.readFileSync(path.join(ROOT, f))); }); const sharedHash = h.digest('hex');
+// (the workflow's max-parallel line and its comment don't change what a check does: left out, so a change to how
+// many jobs run at once keeps every earlier pass)
+const readKey = f => { const b = fs.readFileSync(path.join(ROOT, f)); if (f !== '.github/workflows/route-checks.yml') return b;
+  const t = b.toString();
+  return Buffer.from(t.replace(/^ *max-parallel: *\d+ *\n/m, '').replace(/^ *# \(at most \d+ route jobs at once[\s\S]*?re-runs nothing\) *\n/m, '')); };
+const h = crypto.createHash('sha256'); sharedFiles.forEach(f => { h.update(f); h.update(readKey(f)); }); const sharedHash = h.digest('hex');
 const routeHash = r => { const x = crypto.createHash('sha256'); fs.readdirSync(path.join(ROOT, D)).filter(f => f === r + '.json' || f === r + '-opt.json' || (f.startsWith(r + '-u') && /-u[0-9a-f]{8}\.json$/.test(f))).sort().forEach(f => { x.update(f); x.update(fs.readFileSync(path.join(ROOT, D, f))); }); return x.digest('hex'); };
 const fam = r => r.split('-').slice(0, 2).join('-');
 const groups = []; let cur = null;
