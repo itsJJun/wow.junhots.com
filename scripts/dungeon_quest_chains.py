@@ -23,7 +23,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = os.path.join(REPO, 'public/dungeons/data/dungeons.json')
 QD = os.path.join(REPO, 'public/quest/data')
 QA_P = os.path.join(REPO, 'public/level-route/data/quests-all.json')   # [name, lv, rq, faction, ..., 10 needs all, 11 needs one, 12 next]
-JUNK = re.compile(r'\b(unused|deprecated|nyi|zzold|placeholder|reuse ?me)\b|[\[\]<>]|^z+[A-Z]', re.I)
+# only explicit dev tags (<NYI>, REUSEME, zzOLD ...), never plain words or ignore-case letter rules: "^z+[A-Z]" with re.I took
+# every quest starting with Z (Zombie Juice), and quest pages' "test" took The Test of Skulls (board 5 Dec, the "names" check)
+JUNK = re.compile(r'<[A-Z]{2,}>|^\[|\bNYI\b|REUSE ?ME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|^Unused\b|\((test|old)\)|^zz|^ZZ|\bPH\b|\bDNT\b|\bTMP\b|^OLD\b')
 
 
 def names(ids, QA):

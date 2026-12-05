@@ -785,6 +785,18 @@ function pages() {
   // ---- dungeon: quest chains (5 Dec, the Journal's "Show quest chain"): each dungeon quest shows the same whole chain as its quest page ----
   console.log('dungeon: quest chains');
   {
+    // the chains' junk rule may only take explicit dev tags (board 5 Dec): with ignore-case or plain words it hid real quests
+    // (Zombie Juice, The Test of Skulls) from the "N quests not shown" gap notes
+    {
+      const src = fs.readFileSync(path.join(__dirname, 'dungeon_quest_chains.py'), 'utf8'), line = (src.match(/^JUNK = re\.compile\(.*$/m) || [''])[0];
+      const loose = /re\.I\b|IGNORECASE|\\b\((test|unused|deprecated|nyi|placeholder)/i.test(line) || /\^z\+\[A-Z\]/.test(line);
+      const DD = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), gaps = JSON.stringify(DD.cg || {});
+      // (named in a gap note while the quest pages lack them, or a step of the chain once they have pages)
+      const shown = (n, id) => new RegExp(n).test(gaps) || (DD.cs || []).some(c => c.some(r => r[0] === id));
+      line && !loose && shown('The Test of Skulls ×4', 6585) && shown('Toxic Test', 9051)
+        ? ok('dungeon', 'scripts/dungeon_quest_chains.py', 'junk rule takes only dev tags (<NYI>, REUSEME); The Test of Skulls and Toxic Test are never hidden from the chains')
+        : fail('dungeon', 'scripts/dungeon_quest_chains.py', 'junk rule: ' + JSON.stringify({ line, loose }));
+    }
     // data: every chain is the quest page's chain; a step we have no quest page for is named, not linked
     const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), sh = {};
     const qrec = i => (sh[i % 100] = sh[i % 100] || JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data', 'q' + String(i % 100).padStart(2, '0') + '.json'), 'utf8')))[i];
