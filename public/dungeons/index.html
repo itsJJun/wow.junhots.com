@@ -1036,7 +1036,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function routeUps(d) { return (BG[d.n] || []).filter(function (x) { return !(GAME && GAME.worn && GAME.worn.has(x[0])); }); }
   var wuOf = function (id) { return cur && WU.s === cur.s ? WU.ups[id] : null; };
   // an upgrade you already own (board 5 Dec): say where it is, and don't count it as a drop you still need
-  var owned = function (id) { var h = GAME && GAME.have && GAME.have[id]; return h && h !== 'you wear it' ? h : ''; };
+  // an alt's item counts only when it doesn't bind on pickup (GAME.altFree, from our item data): a soulbound one stays with them
+  var owned = function (id) { var h = GAME && GAME.have && GAME.have[id]; return h && h !== 'you wear it' && (!/^on /.test(h) || (GAME.altFree && GAME.altFree[id])) ? h : ''; };
   var needOf = function (id) { return !owned(id) && wuOf(id); };
   var ownLab = function (h) { return h === 'in your bags' ? 'equip it' : h === 'in your bank' ? 'get it from the bank' : h === 'in your mail' ? 'get it from your mail' : 'get it from ' + h.replace(/^on /, ''); };
   // one verdict line (board, 5 Dec): what beats your gear now first, then what the route says for later
@@ -1210,6 +1211,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       }
       lst(qs && qs.log).forEach(function (x) { GAME.log[+x.id] = { ready: !!x.ready }; });
       if (cur) draw();
+      // which of your alts' dungeon items don't bind on pickup (only the item files those are in)
+      var g = GAME, alt = Object.keys(g.have).filter(function (id) { return /^on /.test(g.have[id]) && IT && IT[id]; }), sh = {};
+      alt.forEach(function (id) { sh[id % 100] = 1; });
+      if (alt.length) Promise.all(Object.keys(sh).map(function (n) { return fetch('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').then(function (r) { return r.json(); }).catch(function () { return {}; }); })).then(function (ds) {
+        var all = {}, free = {}; ds.forEach(function (d) { for (var k in d) all[k] = d[k]; });
+        alt.forEach(function (id) { var x = all[id]; if (x && x.bd !== 1 && x.bd !== 4) free[id] = 1; });
+        if (GAME !== g) return; g.altFree = free; if (cur && Object.keys(free).length) draw();
+      });
     }).catch(function () {});
   }
   addEventListener('ws-files', game);
