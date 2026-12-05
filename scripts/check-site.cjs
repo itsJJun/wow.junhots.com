@@ -404,6 +404,20 @@ function pages() {
     await until(pg, async () => await rows() > 0);
     const zl = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.zn')].map(t => t.textContent.trim()));
     zl.length && zl.every(t => t === 'The Barrens') && /z=The\+Barrens/.test(pg.url()) && !/v=zones/.test(pg.url()) ? ok('quests', '/quest/?v=zones', `a zone opens its ${zl.length}+ quests in the list`) : fail('quests', '/quest/?v=zones', `clicking The Barrens gave ${zl.length} rows (${[...new Set(zl)].slice(0, 3)}) at ${pg.url()}`);
+    // the overview map: pins of two nearby zones (Durotar 39,58 and The Barrens 56,20 on Kalimdor) never cover each other or a name,
+    // and keep their east/west order (5 Dec: "The Barrens" sat on top of pin 1 and "Durotar")
+    await pg.goto(BASE + 'quest/1527', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-world .hq-wp').length >= 2), 10000);
+    const wm = await pg.evaluate(() => {
+      const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      const ps = [...document.querySelectorAll('.hq-world .hq-wp')], boxes = [];
+      ps.forEach(p => { boxes.push(R(p.querySelector('.hq-disc'))); const em = p.querySelector('em'); if (em && !em.hidden && em.offsetWidth) boxes.push(R(em)); });
+      let hits = 0; for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (over(boxes[i], boxes[j])) hits++;
+      const x = n => { const p = ps.find(q => q.dataset.n === n); return p ? R(p.querySelector('.hq-disc')).left : null; };
+      // a pin moved aside keeps a dot at its true spot with a thin line to it (board, 5 Dec): one dot and one line per moved pin
+      const dots = [...document.querySelectorAll('.hq-world .hq-wd')].map(d => d.dataset.n), lines = document.querySelectorAll('.hq-world line.hq-co').length;
+      return { n: ps.length, hits, west: x('3') < x('1'), dots, lines, labels: ps.map(p => (p.querySelector('em') || {}).textContent || '').join(' | ') };
+    });
+    !wm.hits && wm.west && wm.dots.join() === '3' && wm.lines === 1 ? ok('quests', '/quest/1527', `overview map: ${wm.n} pins, no pin or name covers another (${wm.labels}); moved pin 3 has its true-spot dot`) : fail('quests', '/quest/1527', 'overview map: ' + JSON.stringify(wm));
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
   }
