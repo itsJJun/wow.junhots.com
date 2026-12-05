@@ -229,9 +229,9 @@
   },
   "page:catchUp0": {
    "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, the zone you are in first, each part in its order, a stop once what it needs is done, a held dungeon after its pick-ups outside, 40-quest log), then the page's dunFix (pick-only, 0.3.74), never with more breaks than the page's order by its trip check; only when less travel (orderSecs). farCut is not redone in game: the page's cut reaches the guide in the plan. Step box GPS mark when the order differs. Tests: gps_test.py, dun_gps_test.py",
-   "fp": "73f9bbdfb557",
-   "status": "live",
-   "why": "going back"
+   "fp": "40a430c2f0b8",
+   "status": "todo",
+   "why": "going back. Page 5 Dec: dunFix then joins a later dungeon visit to the first one through dunJoin (answers kept in lr.plan). Port DunJoin to the addon, then live. going back"
   },
   "page:catchUpDone": {
    "status": "paste",
@@ -330,11 +330,16 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:dunJoin": {
+   "fp": "d994d22ca537",
+   "status": "todo",
+   "why": "going back (5 Dec): a dungeon's later visit on the trip joins the visit before it when nothing in between is needed for it and the travel is no longer (orderSecs); asked once per line at a file load and kept in the plan (lr.plan j), so it stays joined as you play. Not yet in the addon's DunFix"
+  },
   "page:dunLate": {
    "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. Test: dun_gps_test.py",
-   "fp": "c547219d937d",
-   "status": "live",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first)"
+   "fp": "395fc8a847f9",
+   "status": "todo",
+   "why": "Page 5 Dec: dunFix (counted in this block) now calls dunJoin after its pickup moves; port with DunJoin, then live. the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first)"
   },
   "page:dunQ": {
    "status": "paste",
@@ -535,7 +540,7 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
    "fp": "d97648304865",
    "status": "live",
    "test": "notes_test, window_test"
@@ -669,7 +674,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"

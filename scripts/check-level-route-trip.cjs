@@ -8,6 +8,7 @@
 //   - a pickup before its objectives and hand-in, a hand-in after its objectives, a pickup after its pre-quests
 //   - no quest left out (reputation, Leave out) on the trip
 //   - a dungeon only once you have its pickups on the trip, wherever they are (that you can take by then)
+//   - a dungeon once: a later visit that could join the one before, with no line breaking and no more travel
 //   (a dungeon break counts when the trip could keep the rule: the pickup's stop sooner, with no other line then
 //   coming before what it needs)
 // Exits 1 on any break or page error.
@@ -60,6 +61,7 @@ const HOOK = `
         return { bad: bad, hist: hist, steps: steps };
       };
       var S = sim(L0), bad = S.bad.slice(), nb = S.bad.length;
+      var wh = snap && snap.where && snap.where.wx != null ? snap.where : { cont: -1, wx: 0, wy: 0 };
       // dungeons: their pickups first (anywhere on the trip). A break only when the trip could do it (the pickup's stop
       // sooner, with nothing else breaking)
       var seen = {};
@@ -68,6 +70,11 @@ const HOOK = `
           S.steps[k].forEach(function (s) { if (!(s.t === 'accept' && dunQ[Dn][s.q] && !S.hist[f].have.has(s.q) && preOk(s.q, S.hist[f].tin))) return;
             var t1 = L0.slice(0, f).concat([x], L0.slice(f).filter(function (y) { return y !== x; }));
             if (sim(t1).bad.length <= nb) bad.push(['into a dungeon before its pickup', (f + 1) + ' ' + Dn + ' before ' + (k + 1) + ' ' + x.title + ': accept ' + nm(s.q)]); }); });
+        // one visit: a later visit that could join the one before (nothing in between needed for it) with no more travel
+        var runs = [], cur = null; L0.forEach(function (x, k) { if (dunOf(x) === Dn) { if (cur && cur[1] === k - 1) cur[1] = k; else runs.push(cur = [k, k]); } });
+        for (var v = 1; v < runs.length; v++) { var g = L0.slice(runs[v][0], runs[v][1] + 1), t3 = L0.slice(0, runs[v - 1][1] + 1).concat(g, L0.slice(runs[v - 1][1] + 1).filter(function (y) { return g.indexOf(y) < 0; }));
+          var tc = orderSecs(t3, L0, wh, null);
+          if (sim(t3).bad.length <= nb && tc[0] <= tc[1]) bad.push(['same dungeon twice', Dn + ' at ' + (runs[v - 1][0] + 1) + ' and ' + (runs[v][0] + 1) + ' (' + Math.round((tc[1] - tc[0]) / 60) + ' min)']); }
       });
       return { n: L0.length, bad: bad };
     }
