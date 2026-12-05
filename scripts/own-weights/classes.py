@@ -156,13 +156,14 @@ DRUID = {
 
 # ---------------- Hunter ----------------
 HU = dict(cls='HUNTER', ckey='ClassHunter', cid=3, race='RaceOrc', tmpl='hunter-L20', key='hunter', rot=tapl('hunter-L20'), phys=True,
-          wsets=['2h', 'dual'], delta=dict(MD, rap=20, int=20, spi=20, mp5=10), ref='rap', ranged=True, pet_tanks=lambda L: L >= 10)
+          wsets=['2h', 'dual'], delta=dict(MD, rap=20, int=20, spi=20, mp5=10), ref='rap', ranged=True, pet_tanks=lambda L: L >= 10,
+          lean=True)
 HUNTER = {
     'beastmastery': cfg(spec='beastmastery', talents='5320001505101251-00530520014', main=0, **HU),
     'marksmanship': cfg(spec='marksmanship', talents='50032005021-0050552011523051-', main=1, **HU),
     'survival': cfg(spec='survival', talents='5-005005001-530200230250222151', main=2, **HU),
     'survivalmelee': cfg(spec='survivalmelee', talents='5-005005001-530200230250222151', main=2,
-                         **dict(HU, ref='ap', ranged=False, player_fields={'distanceFromTarget': 5},
+                         **dict(HU, ref='ap', ranged=False, player_fields={'distanceFromTarget': 5}, lean=False,
                                 rot=strip_cds(json.load(open(REPO + 'fixtures/mage/prepared-v2/production-survival-hunter-melee.request.json'))
                                               ['raid']['parties'][0]['players'][0]['rotation']))),
 }

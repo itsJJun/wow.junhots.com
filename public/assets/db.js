@@ -36,6 +36,14 @@
   function ic(name, cls, q) {
     return name ? '<img class="' + (cls || 'hd-ic') + (q != null ? ' q' + q : '') + '" src="' + ICON + esc(name) + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<span class="' + (cls || 'hd-ic') + ' none"></span>';
   }
+  // a craft with a cooldown: "Once every 4 days" (the game's own text = Forever) or Classic's spell data (said so)
+  function cdText(t) { var d = t / 86400, h = t / 3600; return d >= 1 && d === Math.round(d) ? (d === 1 ? 'once a day' : 'once every ' + d + ' days') : h >= 1 ? (h === 1 ? 'once an hour' : 'once every ' + Math.round(h) + ' hours') : 'once every ' + Math.round(t / 60) + ' minutes'; }
+  function cdFact(r) {
+    if (!r.cd) return '';
+    var t = cdText(r.cd[0]), c = r.cd[1] === 'c';
+    return '<div class="hd-fact hd-cd" title="' + (c ? 'From Classic\'s spell data: Forever may differ' : 'From the game\'s own recipe text') + '">' + ic('spell_holy_borrowedtime', 'hd-ic') +
+      '<span>You can make it <b>' + t + '</b>' + (c ? ' <i>(Classic)</i>' : '') + '</span></div>';
+  }
   function pic(p) { return '<img class="hd-pi" src="/assets/ui/p-' + p + '.webp" alt="" title="' + esc(PROF[p] || '') + '">'; }
   var slugify = function (s) { return String(s).toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item'; };
   var iurl = function (id, sl) { return '/item/' + id + '/' + (sl || ''); };
@@ -131,13 +139,12 @@
     if (raw) return Promise.resolve(buildRx(raw));
     return RXP || (RXP = fetch('/recipe/data/index.json').then(function (r) { return r.json(); }).then(buildRx).catch(function () { return null; }));
   }
-  // recipes on a cooldown never count as "make it": one cast a day can't make a stack (board review 5 Dec). Classic
-  // spell_template RecoveryTime / CategoryRecoveryTime > 0 among our recipes: the transmutes and Refined Scale of Onyxia
-  var COOLDOWN = { 11479: 1, 11480: 1, 17187: 1, 17559: 1, 17560: 1, 17561: 1, 17562: 1, 17563: 1, 17564: 1, 17565: 1, 17566: 1, 22430: 1, 25146: 1 };
+  // recipes on a cooldown (index row [11] = seconds: the transmutes, Mooncloth...) never count as "make it": one cast a
+  // day can't make a stack (board review 5 Dec)
   function buildRx(d) {
     if (d.__rx) return d.__rx;
     var by = {}, vend = {};
-    Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8] && !COOLDOWN[k] && !/^Transmute:/.test(v[0])) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
+    Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8] && !v[11]) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
     return (d.__rx = { r: d.r, by: by, vend: vend, p: d.p || {} });
   }
   function unitCost(id, P, RX, depth) {   // -> {c: copper each, how: 'vendor' | 'AH' | 'make', from: [[id, count, how]]} or null
@@ -539,7 +546,7 @@
     return out;
   }
   function recipePage(r) {
-    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
+    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
     var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var h = '<div class="hq hd hd-rec">' +
@@ -548,7 +555,7 @@
       '<div class="hq-meta">' + meta + '</div></div>' + shareBtn(location.origin + rurl(r.id, r.sl)) + '</header>' +
       '<div class="hd-top"><div class="hd-tcol">' + (made ? '<div class="hd-makes"><span class="hd-k">Makes' + (made[4] > 1 ? ' ' + made[4] : '') + '</span>' + ilink(made) + '</div>' : '') + tt +
       '<div class="hd-skill"><span class="hd-k">Skill</span>' + skillBar(r, null) + '<p id="hdSkill"></p></div><div id="hdKnown"></div></div>' +
-      '<div class="hd-side"><div id="hdCost">' + costPanel(r, null) + '</div>' + (r.tools ? '<div class="hd-fact"><img src="/assets/icons/inv_misc_gear_01.webp" alt=""><span>Needs ' + esc(r.tools.join(', ')) + '</span></div>' : '') + '</div></div>' +
+      '<div class="hd-side"><div id="hdCost">' + costPanel(r, null) + '</div>' + (r.tools ? '<div class="hd-fact"><img src="/assets/icons/inv_misc_gear_01.webp" alt=""><span>Needs ' + esc(r.tools.join(', ')) + '</span></div>' : '') + cdFact(r) + '</div></div>' +
       '<div class="hq-rule"></div><h2 class="hd-h2">How to learn it</h2><div class="hd-grid">' + learnPanel(r).join('') + '</div>' +
       '<p class="hq-srcs"><a href="/about/" title="Recipes: Profession leveling data (Forever), the game\'s own files and Blizzard\'s Forever recipe data. Trainer prices and drop chances marked C: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;

@@ -34,7 +34,20 @@ def collect():
     meta = {'date': datetime.date.today().isoformat(), 'engine': 'MythicSim Forever engine (MIT)', 'commit': commit[:12],
             'build': man.get('client_build', ''),
             'model': 'leveling: kills per hour (damage), dungeon pulls per hour (tanks, healers)'}
-    return {'meta': meta, 'W': W}
+    return {'meta': meta, 'W': hold(W)}
+
+def hold(W):
+    """held.json: brackets (up to level >= from) held while a sim reading is open (README): copied from the run's own
+    `copy` bracket, or kept at the values stored in `b`."""
+    H = json.load(open(os.path.join(WM, 'held.json')))['W']
+    for cls, specs in H.items():
+        for spec, h in specs.items():
+            if spec not in W.get(cls, {}): continue
+            b = W[cls][spec]['b']
+            keep = dict((up, st) for up, st in (h.get('b') or [])) or {up: dict(st) for up, st in b if up == h.get('copy')}
+            src = (lambda up: keep[up]) if h.get('b') else (lambda up: dict(keep[h['copy']]))
+            W[cls][spec]['b'] = [[up, src(up) if up >= h['from'] else st] for up, st in b]
+    return W
 
 if __name__ == '__main__':
     out = collect()
