@@ -496,7 +496,10 @@
 
   // ------------------------------------------------------------------ recipe page
   var SKC = ['or', 'ye', 'gr', 'gy'];
+  // no colour data: the game files give one number for every colour (or none), so show the number, not a made-up bar (board 5 Dec)
+  function noSkillColours(r) { var k = r.sk || []; return !k.length || (k[0] === k[1] && k[1] === k[2]); }
   function skillBar(r, mine) {
+    if (noSkillColours(r)) return '<p class="hd-sk1">' + (r.l > 1 ? r.l : r.sk[0] || 1) + ' <i title="Forever\'s files have no skill-up colours for this recipe">· no skill-up colours known</i></p>';
     var l = r.l || 1, y = r.sk[0] || l, g = r.sk[1] || y, gy = r.sk[2] || g, pad = Math.max(5, Math.round((gy - l) * 0.2));
     var lo = Math.max(0, l - pad), top = gy + pad;   // the bar shows this recipe's own range, a little either side
     var p = function (v) { return (cl(v - lo, 0, top - lo) / (top - lo) * 100).toFixed(2) + '%'; };
@@ -515,6 +518,7 @@
   function skillWord(r, s) {
     if (s == null) return '';
     if (s < r.l) return '<span class="hd-sw no">Your skill ' + s + ': you need ' + r.l + '</span>';
+    if (noSkillColours(r)) return '<span class="hd-sw">Your skill ' + s + ': you can learn it</span>';
     var c = s < (r.sk[0] || r.l) ? ['or', 'orange: a skill point every craft'] : s < (r.sk[1] || 0) ? ['ye', 'yellow: a skill point most crafts'] : s < (r.sk[2] || 0) ? ['gr', 'green: a skill point now and then'] : ['gy', 'grey: no more skill points'];
     return '<span class="hd-sw ' + c[0] + '">Your skill ' + s + ': ' + c[1] + '</span>';
   }
@@ -533,7 +537,9 @@
       rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none">—</span>') + '</span>' + alt + '</li>';
     });
     var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
-    out += '<div class="hd-ctot"><span>' + (known ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '…' : coin(total)) + '</b></div>';
+    // a total of 0 only because nothing has a price is no total (board 5 Dec)
+    if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Load AH prices to see the cost.') + '</p>';
+    else out += '<div class="hd-ctot"><span>' + (known ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '…' : coin(total)) + '</b></div>';
     var n = (r.it && r.it[4]) || 1, ven = r.isell ? r.isell * n : 0, sell = r.it && P && !r.ibop ? nowPrice(P, r.it[0]) : null, back = sell ? Math.floor(sell * n * 0.95) : 0;
     var made = n > 1 ? ' (' + n + ' made)' : '';
     if (r.ibop) out += '<p class="hd-none">' + esc(r.it[1]) + ' binds when picked up: it can\'t go on the auction house.</p>';
@@ -549,6 +555,20 @@
   }
   function learnPanel(r) {
     var h = r.how || {}, out = [];
+    if (h.t === 'start') {
+      out.push(box('Comes with the profession', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>You know it as soon as you learn Apprentice ' + esc(PROF[r.p] || '') + ' from any trainer.</span></div><p class="hd-foot" title="The game\'s own profession data (SkillLineAbility) marks it as learned with the profession">From the game\'s own files</p>', '', 'hd-wide'));
+      return out;
+    }
+    var CLS = '<p class="hd-foot" title="From Classic 1.12 data (CMaNGOS): not yet checked on Forever">Classic data</p>';
+    if (h.t === 'quest') {
+      out.push(box('Quest reward', '', rowsOf(h.q, function (q) { return fdot(q[4]) + (q[2] ? qlink(q) : esc(q[1])) + '<span class="hd-rt">level ' + (q[3] > 0 ? q[3] : 'any') + '</span>'; }), CLS, 'hd-wide'));
+      return out;
+    }
+    if (h.t === 'npc') {
+      out.push(box('Taught when you talk to', '', rowsOf(h.n, function (n) { return npcName(n) + '<span class="hd-rt">' + esc(n[4] || '') + '</span>'; }),
+        '<p class="hd-foot" title="From Classic 1.12 data (CMaNGOS): not yet checked on Forever">' + (h.need ? 'First: ' + needText(h.need, 1) + '. ' : '') + 'Classic data</p>', 'hd-talk'));
+      return out;
+    }
     if (h.t === 'trainer') {
       out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
         (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
@@ -556,8 +576,8 @@
     }
     if (h.it) {
       out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), h.buy ? '<p class="hd-foot">Costs ' + coin(h.buy, 1) + ' (less with reputation)</p>' : ''));
-      if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], r[8]); }), '', 'hd-drop'));
+      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), h.buy ? '<p class="hd-foot">Costs ' + coin(h.buy, 1) + ' (less with reputation)</p>' : '', 'hd-vend'));
+      if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
       if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + pct(r[3], 1); })));
@@ -565,20 +585,73 @@
     } else out.push(box('How to learn', '', '<p class="hq-q">We don\'t know where this recipe comes from yet.</p>', '', 'hd-wide'));
     return out;
   }
+  // one line under the title: how you learn it (wowf.io shows "Learned from" up top, 5 Dec board)
+  // what an NPC asks before teaching a recipe (Classic gossip conditions): quests first, then skills and specialisations
+  function needText(nd, links) {
+    var q = nd.filter(function (k) { return k[0] === 'q'; }).map(function (k) { return 'the quest ' + (links && k[3] ? qlink([k[2], k[1], k[3]]) : esc(k[1])); });
+    return q.concat(nd.filter(function (k) { return k[0] !== 'q'; }).map(function (k) { return esc(k[1]); })).join(', ');
+  }
+  function learnLine(r) {
+    var h = r.how || {}, txt = '', tag = '';
+    var zones = function (l) { var o = []; (l || []).forEach(function (x) { if (x[4] && o.indexOf(x[4]) < 0) o.push(x[4]); }); return o; };
+    var and = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; };
+    if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
+    else if (h.t === 'quest') txt = 'Reward from the quest ' + esc(h.q[0][1]);
+    else if (h.t === 'npc') txt = 'Talk to ' + esc(h.n[0][1]) + (h.n[0][4] ? ' in ' + esc(h.n[0][4]) : '') + (h.need ? ' after ' + needText(h.need) : '');
+    else if (h.t === 'trainer') txt = 'Any ' + esc(PROF[r.p] || '') + ' trainer' + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
+    else if (h.it) {
+      var bits = [];
+      if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '')); }
+      if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
+      if (h.b && !h.d) bits.push('drops from a boss in ' + esc(h.b[0][0]));   // one drop clause is enough for the short line
+      if (h.q) bits.push('is a quest reward');
+      if (h.o) bits.push('is found in ' + esc(h.o[0][1]));
+      if (h.ct) bits.push('comes in ' + esc(h.ct[0][1]));
+      txt = 'Recipe ' + (bits.length ? bits.join(', or ') : 'item');
+      tag = h.bop ? '<span class="hd-trd bop" title="The recipe item binds when picked up: you have to get it yourself">Binds when picked up</span>' : '<span class="hd-trd" title="You can buy and sell the recipe item on the auction house">Tradeable</span>';
+    }
+    return txt ? '<div class="hd-learn"><span class="hd-k">Learn it</span><a href="#hd-learn" class="hd-lgo">' + txt + '</a>' + tag + '</div>' : '';
+  }
+  function npcSpot(h) {   // the first seller or dropper with a map spot: its card goes on the page
+    var l = [].concat(h.v || [], h.d || []).filter(function (x) { return x[6]; });
+    return l.length ? l[0] : null;
+  }
   function recipePage(r) {
     var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
     var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
-    var h = '<div class="hq hd hd-rec">' +
+    var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };
+    var h = '<div class="hq hd hd-rec"' + (ART[r.p] ? ' style="--art:url(/assets/prof-art/' + r.p + '.webp)"' : '') + '>' +
       '<div class="hq-crumb"><a class="hq-cr" href="/recipe/">Recipes</a> / <a class="hq-cr" href="/recipe/?p=' + r.p + '">' + esc(PROF[r.p] || '') + '</a>' + (r.cat ? ' / <a class="hq-cr" href="/recipe/?p=' + r.p + '&amp;cat=' + encodeURIComponent(r.cat) + '">' + esc(r.cat) + '</a>' : '') + '<span class="hd-findwrap">' + findBox() + '</span></div>' +
       '<header class="hq-head"><span class="hd-crest q' + q + '">' + ic(made ? made[3] : r.ic, 'hd-cimg') + '</span><div><h1>' + esc(r.n) + '</h1>' +
-      '<div class="hq-meta">' + meta + '</div></div>' + shareBtn(location.origin + rurl(r.id, r.sl)) + '</header>' +
+      '<div class="hq-meta">' + meta + '</div>' + learnLine(r) + '</div>' + shareBtn(location.origin + rurl(r.id, r.sl)) + '</header>' +
       '<div class="hd-top"><div class="hd-tcol">' + (made ? '<div class="hd-makes"><span class="hd-k">Makes' + (made[4] > 1 ? ' ' + made[4] : '') + '</span>' + ilink(made) + '</div>' : '') + tt +
       '<div class="hd-skill"><span class="hd-k">Skill</span>' + skillBar(r, null) + '<p id="hdSkill"></p></div><div id="hdKnown"></div></div>' +
       '<div class="hd-side"><div id="hdCost">' + costPanel(r, null) + '</div>' + (r.tools ? '<div class="hd-fact"><img src="/assets/icons/inv_misc_gear_01.webp" alt=""><span>Needs ' + esc(r.tools.join(', ')) + '</span></div>' : '') + cdFact(r) + '</div></div>' +
-      '<div class="hq-rule"></div><h2 class="hd-h2">How to learn it</h2><div class="hd-grid">' + learnPanel(r).join('') + '</div>' +
+      '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-learn">How to learn it</h2><div class="hd-grid">' + learnPanel(r).join('') + '</div>' +
       '<p class="hq-srcs"><a href="/about/" title="Recipes: Profession leveling data (Forever), the game\'s own files and Blizzard\'s Forever recipe data. Trainer prices and drop chances marked C: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
+    // the seller's or dropper's card on the page, beside its list: the first row with a map spot to start, any row switches it
+    var lst = root.querySelector('.hd-grid .hd-vend') || root.querySelector('.hd-grid .hd-drop') || root.querySelector('.hd-grid .hd-talk');
+    if (lst && window.wsNpcInline) {
+      // only rows whose NPC has a map spot can be picked; the rest say so quietly (board 5 Dec)
+      var rows = [].slice.call(lst.querySelectorAll('li')).filter(function (li) { return li.querySelector('.hd-np'); });
+      [].forEach.call(lst.querySelectorAll('li .hd-np0'), function (n) { if (!n.parentNode.querySelector('.hd-nospot')) n.insertAdjacentHTML('afterend', '<span class="hd-nospot">no spot known</span>'); });
+      var first = rows[0];
+      if (first) {
+        var pair = document.createElement('div'); pair.className = 'hd-pair'; lst.parentNode.insertBefore(pair, lst); pair.appendChild(lst);
+        var mb = document.createElement('section'); mb.className = 'hd-box hd-mapbox'; mb.innerHTML = '<h3></h3><div class="hd-inmap"></div>'; pair.appendChild(mb);
+        var pick = function (li) {
+          rows.forEach(function (x) { x.classList.toggle('on', x === li); x.setAttribute('aria-current', x === li ? 'true' : 'false'); });
+          var n = li.querySelector('.hd-np'), key = n.getAttribute('data-npc') || n.textContent.trim(), m = mb.querySelector('.hd-inmap');
+          mb.querySelector('h3').textContent = 'Where to find ' + n.textContent.trim();
+          var fresh = m.cloneNode(false); m.parentNode.replaceChild(fresh, m); wsNpcInline(fresh, key, n.textContent.trim());
+        };
+        rows.forEach(function (li) { li.classList.add('hd-pk'); li.tabIndex = 0; li.addEventListener('click', function (e) { if (!e.target.closest('a')) pick(li); });
+          li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(li); } }); });
+        pick(first);
+      }
+    }
     document.title = r.n + ' · ' + (PROF[r.p] || '') + ' recipe · WoW Forever';
     wireFind(); wireMore();
     Promise.all([prices(), recipeIdx()]).then(function (res) {

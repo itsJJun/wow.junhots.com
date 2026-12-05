@@ -1319,6 +1319,38 @@ function pages() {
     await pg.goto(BASE + 'recipe/10001', { waitUntil: 'load' }); await until(pg, async () => !!await txt('b[title^="Trainer price"]'), 10000);
     { const m = await txt('b[title^="Trainer price on Forever"]'), cl = await txt('b[title^="Trainer price from Classic"]');
       /^1\s*g?\s*50\s*s?$/.test(m) && !cl ? ok('items', '/recipe/10001', 'Big Black Mace: Forever trainer price 1g 50s, no Classic tag') : fail('items', '/recipe/10001', `Forever "${m}", Classic "${cl}"`); }
+    // recipe page polish (board 5 Dec, wowf.io gaps): the game's profession art behind the title, a "Learn it" line, Tradeable,
+    // the dropper's own map card on the page, and Common item names readable in the light theme
+    await pg.goto(BASE + 'recipe/1250793', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('.hd-mapbox .ws-npc-map'), 10000);
+    { const r = await pg.evaluate(() => { const h = document.querySelector('.hd-rec .hq-head'), bg = getComputedStyle(h, '::before').backgroundImage;
+        document.documentElement.setAttribute('data-theme', 'light'); const c = getComputedStyle(document.querySelector('.hd-makes .hd-il')).color; document.documentElement.removeAttribute('data-theme');
+        return { art: /prof-art\/alchemy\.webp/.test(bg), learn: (document.querySelector('.hd-learn') || {}).textContent || '', map: !!document.querySelector('.hd-mapbox .ws-npc-map'), lightName: c }; });
+      r.art && /Recipe drops from 2 mobs in Teldrassil and Durotar/.test(r.learn) && /Tradeable/.test(r.learn) && r.map && r.lightName !== 'rgb(255, 255, 255)'
+        ? ok('items', '/recipe/1250793', 'Elixir of Minor Spirit: Alchemy art, "Learn it" line, Tradeable, the dropper\'s map on the page, names readable in light') : fail('items', '/recipe/1250793', JSON.stringify(r)); }
+    // any drop row switches the map card, and the picked row is marked (board 5 Dec)
+    { const rows = await pg.$$('.hd-pair .hd-pk'); if (rows.length > 1) { await rows[0].click(); await pg.waitForTimeout(150); }
+      const sw = await pg.evaluate(() => ({ on: (document.querySelector('.hd-pk.on .hd-np, .hd-pk.on .hd-np0') || {}).textContent, h: document.querySelector('.hd-mapbox h3').textContent }));
+      sw.on && sw.h === 'Where to find ' + sw.on ? ok('items', '/recipe/1250793', `clicking a drop row shows its card ("${sw.h}")`) : fail('items', '/recipe/1250793', JSON.stringify(sw)); }
+    // starter recipes say so from the game's own data (SkillLineAbility AcquireMethod 1)
+    await pg.goto(BASE + 'recipe/3275', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
+    { const l = await txt('.hd-learn'); /Comes with Apprentice First Aid/.test(l) ? ok('items', '/recipe/3275', 'Linen Bandage: "Comes with Apprentice First Aid"') : fail('items', '/recipe/3275', l); }
+    // recipes with no recipe item: a quest or an NPC you talk to, from Classic data (board 5 Dec: Smelt Dark Iron = Gloom'rel)
+    await pg.goto(BASE + 'recipe/14891', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
+    await until(pg, async () => /Blackrock Depths dungeon/.test(await txt('.hd-mapbox')), 8000);
+    { const l = await txt('.hd-learn'), b = await txt('.hd-grid'), m = await txt('.hd-mapbox'), sk = await txt('.hd-skill'), tot = await pg.evaluate(() => [...document.querySelectorAll('.hd-ctot')].map(e => e.textContent).join('|'));
+      /Talk to Gloom'rel in Blackrock Depths after the quest The Spectral Chalice, Mining 230/.test(l) && /Taught when you talk to/.test(b) && /Inside the Blackrock Depths dungeon/.test(m)
+        && /230 · no skill-up colours known/.test(sk) && !/230.*230/.test(sk) && !/0\s*c?$/.test(tot.split('|')[0]) && /—/.test(tot)
+        ? ok('items', '/recipe/14891', "Smelt Dark Iron: talk to Gloom'rel after the quest and Mining 230, his card, one skill number, no 0c total") : fail('items', '/recipe/14891', [l, m.slice(0, 60), sk, tot].join(' | ')); }
+    await pg.goto(BASE + 'recipe/9972', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
+    { const l = await txt('.hd-learn'); /Reward from the quest The Mithril Kid/.test(l) && await pg.$('.hd-grid a.hd-ql') ? ok('items', '/recipe/9972', 'Ornate Mithril Breastplate: quest reward, linked') : fail('items', '/recipe/9972', l); }
+    // a mob that drops a recipe has a map card (mob cards file), and rows with no spot are not clickable
+    await pg.goto(BASE + 'recipe/1255134', { waitUntil: 'load' }); await until(pg, async () => /Inside the/.test(await txt('.hd-mapbox')), 10000);
+    { const r = await pg.evaluate(() => ({ map: /Inside the .* dungeon/.test(document.querySelector('.hd-mapbox').textContent), bad: [...document.querySelectorAll('.hd-pk')].filter(li => !li.querySelector('.hd-np')).length, ns: document.querySelectorAll('.hd-nospot').length }));
+      r.map && !r.bad ? ok('items', '/recipe/1255134', `dungeon dropper's card says which dungeon, ${r.ns} row(s) marked "no spot known", none of them clickable`) : fail('items', '/recipe/1255134', JSON.stringify(r)); }
+    // no "trainer" label without evidence (Forever trainer list or Classic trainer data), across every recipe (board 5 Dec)
+    { const bad = [], dir = path.join(ROOT, 'recipe', 'data');
+      for (const f of fs.readdirSync(dir).filter(f => /^r\d+\.json$/.test(f))) for (const [id, r] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))) if (r.how && r.how.t === 'trainer' && !r.how.ev) bad.push(id + ' ' + r.n);
+      !bad.length ? ok('items', '/recipe/', 'every "trainer" recipe has trainer evidence') : fail('items', '/recipe/', `${bad.length} unproven trainer labels: ${bad.slice(0, 5).join(', ')}`); }
     // columns of "Where to get it" never overlap or spill (board review 5 Dec: Dropped by ran over Found in), at 1280 and 1440
     for (const w of [1280, 1440]) {
       await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(200);

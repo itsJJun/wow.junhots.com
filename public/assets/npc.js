@@ -76,8 +76,13 @@
     mapEl.innerHTML = mapInner(+a.um, a.zn, +a.u, +a.v, Math.max(lo, zi));
   }
   function load() {
-    if (!loading) loading = Promise.all(['/data/npcs.json', MAPS + 'mini.json'].map(function (u) { return fetch(u).then(function (r) { return r.json(); }); }))
-      .then(function (a) { data = a[0]; MINI = a[1]; for (var m in MINI.t) MINI.t[m] = new Set(MINI.t[m]); return data; })
+    // item and recipe pages also name hostile mobs (who drop things): their cards are in a second file, loaded only there
+    var mobs = /^\/(item|recipe)\//.test(location.pathname);
+    if (!loading) loading = Promise.all(['/data/npcs.json', MAPS + 'mini.json'].concat(mobs ? ['/data/npcs-mobs.json'] : []).map(function (u) { return fetch(u).then(function (r) { return r.json(); }); }))
+      .then(function (a) {
+        data = a[0]; MINI = a[1]; for (var m in MINI.t) MINI.t[m] = new Set(MINI.t[m]);
+        if (a[2]) ['z', 'n'].forEach(function (k) { for (var x in a[2][k]) if (!data[k][x]) data[k][x] = a[2][k][x]; });
+        return data; })
       .catch(function () { loading = null; return null; });
     return loading;
   }
@@ -104,6 +109,7 @@
     '.ws-npc{position:fixed;z-index:9999;width:360px;max-width:calc(100vw - 16px);background:var(--panel,#1c1b19);color:var(--ink,#eee);border:1px solid var(--line,#3a3733);' +
     'border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;pointer-events:auto}' +
     '.ws-npc.in{opacity:1;transform:none}' +
+    '.ws-npc.ws-npc-inl{position:relative;z-index:auto;width:auto;max-width:none;box-shadow:none;transition:none}' +
     '.ws-npc.ws-it{pointer-events:none}' +   /* item cards are only text: never in the way of the next name under the mouse */
     '.ws-npc-top{display:flex;gap:10px;padding:10px 12px}' +
     '.ws-npc-pic{flex:0 0 76px;height:96px;border-radius:7px;overflow:hidden;background:#141413;position:relative}' +
@@ -112,7 +118,7 @@
     '.ws-npc-txt b{font-size:14px;line-height:1.25}' +
     '.ws-npc-sub,.ws-npc-dim{color:var(--muted,#a49e95)}' +
     '.ws-npc-fac{align-self:flex-start;margin-top:3px;font-size:11.5px;padding:0 6px;border-radius:4px;border:1px solid var(--line,#3a3733)}' +
-    '.ws-npc-fac.H{color:#e0614f}.ws-npc-fac.A{color:#5b9bf0}.ws-npc-fac.bad{background:color-mix(in srgb,var(--bad,#e0614f) 14%,transparent)}' +
+    '.ws-npc-fac.en{color:var(--muted,#a49e95)}.ws-npc-fac.H{color:#e0614f}.ws-npc-fac.A{color:#5b9bf0}.ws-npc-fac.bad{background:color-mix(in srgb,var(--bad,#e0614f) 14%,transparent)}' +
     '.ws-npc-map{position:relative;border-top:1px solid var(--line,#3a3733);aspect-ratio:3/2;background:#141413;overflow:hidden;touch-action:none}' +
     '.ws-npc-map svg{display:block;width:100%;height:100%}' +
     '.ws-npc-map .wz-dim{fill:rgba(10,9,8,.55);fill-rule:evenodd}' +
@@ -136,7 +142,7 @@
     if (!data) return null;
     var id = /^\d+$/.test(key) ? key : data.k[key];
     var n = id && data.n[id];
-    return n ? { id: id, name: n[0], sub: n[1], fac: n[2], spots: n[3], disp: n[4] } : null;
+    return n ? { id: id, name: n[0], sub: n[1], fac: n[2], spots: n[3], disp: n[4], lv: n[5] || '' } : null;
   }
   function place(s) {
     var z = data.z[s[0]] || ['', 0], t = s[3] && data.t[s[3]];
@@ -149,6 +155,7 @@
     var me = fac(), s = n.spots[0], z = data.z[s[0]] || ['', 0];
     var tag = '';
     if (FAC[n.fac] && (!me || me !== n.fac)) tag = '<span class="ws-npc-fac ' + n.fac + (me ? ' bad' : '') + '">' + FAC[n.fac] + ' only</span>';
+    else if (!n.fac && n.lv) tag = '<span class="ws-npc-fac en">Enemy · level ' + esc(n.lv.replace('-', '–')) + '</span>';   // mobs (item and recipe pages): friendly to no one
     var h = '<div class="ws-npc-top">' +
       (n.disp ? '<div class="ws-npc-pic"><img alt="" src="https://render.worldofwarcraft.com/us/npcs/zoom/creature-display-' + n.disp + '.jpg" onerror="this.parentNode.remove()"></div>' : '') +
       '<div class="ws-npc-txt"><b>' + esc(n.name) + '</b>' + (n.sub ? '<span class="ws-npc-sub">&lt;' + esc(n.sub) + '&gt;</span>' : '') +
@@ -247,6 +254,13 @@
     requestAnimationFrame(function () { if (card) card.classList.add('in'); });
     if (isItem ? !items : !data) (isItem ? loadItems() : load()).then(function () { if (cur === el && card) { card.innerHTML = html(key, label, note); position(el); } });
   }
+  // inline card (recipe pages, 5 Dec board: wowf.io shows the drop NPC's map on the page): same card, in the page flow
+  window.wsNpcInline = function (el, key, label, note) {
+    el.classList.add('ws-npc', 'in', 'ws-npc-inl');
+    var draw = function () { el.innerHTML = cardHtml(key, label, note); };
+    draw(); if (!data) load().then(draw);
+    el.addEventListener('click', function (e) { var b = e.target.closest('[data-nz]'); if (b && !b.disabled) zoomMap(b.closest('.ws-npc-map'), +b.dataset.nz); });
+  };
   function hide() {
     clearTimeout(showT); clearTimeout(hideT);
     if (cur) cur.classList.remove('ws-npc-on');

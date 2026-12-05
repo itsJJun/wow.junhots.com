@@ -61,7 +61,7 @@ def _group_chances(rows):
 def load():
     src = os.path.join(SRC, 'farm-finder/src/cdb.sql.gz')
     st = os.stat(src)
-    key = 'db4-%d-%d' % (st.st_size, int(st.st_mtime))
+    key = 'db6-%d-%d' % (st.st_size, int(st.st_mtime))
     if os.path.exists(CACHE):
         try:
             c = json.load(open(CACHE))
@@ -118,7 +118,43 @@ def load():
     SCD = {sp: max(rt, crt) for sp, rt, crt in _tables(sql, 'spell_template', ['Id', 'RecoveryTime', 'CategoryRecoveryTime']) if rt or crt}
     # the skill a recipe item asks for in Classic (to show when Forever's files say another number)
     IRS = {e: rk for e, cl, rk in _tables(sql, 'item_template', ['entry', 'class', 'RequiredSkillRank']) if cl == 9 and rk}
-    c = {'key': key, 'C': C, 'G': G, 'L': L, 'V': V, 'T': T, 'M': M, 'SCD': SCD, 'IRS': IRS}
+    # how a recipe is learned besides trainers and recipe items (board 5 Dec): a "learn spell" (effect 36) teaches it,
+    # a quest gives it (RewSpell / RewSpellCast), or an NPC teaches it when you talk to them (gossip script: cast spell)
+    LRN, SPN = {}, {}
+    stc = ['Id', 'SpellName'] + ['Effect%d' % j for j in (1, 2, 3)] + ['EffectTriggerSpell%d' % j for j in (1, 2, 3)]
+    for r in _tables(sql, 'spell_template', stc):
+        SPN[r[0]] = r[1]
+        for j in range(3):
+            if r[2 + j] == 36 and r[5 + j]: LRN.setdefault(r[0], r[5 + j])
+    QRS, QT = collections.defaultdict(list), {}
+    for e, t, rs, rc in _tables(sql, 'quest_template', ['entry', 'Title', 'RewSpell', 'RewSpellCast']):
+        QT[e] = t
+        for x in {rs, rc} - {0, None}: QRS[x].append([e, t])
+    COND = {r[0]: r[1:] for r in _tables(sql, 'conditions', ['condition_entry', 'type', 'value1', 'value2'])}
+    def needs(c, depth=0):
+        """what the gossip option asks first: [['s', skill line, value] | ['q', quest, title] | ['k', spell, name]];
+        None when we can't say it plainly (an OR, or a condition type we don't read)"""
+        if not c: return []
+        r = COND.get(c)
+        if not r or depth > 6: return None
+        t, a, b = r
+        if t == -1:
+            x, y = needs(a, depth + 1), needs(b, depth + 1)
+            return None if x is None or y is None else x + y
+        if t == 7: return [['s', a, b]]                              # skill at least b
+        if t == 8: return [['q', a, QT.get(a, '')]]                  # quest turned in
+        if t == 17: return [['k', a, SPN.get(a, '')]] if b == 0 else []   # knows a spell (b 1 = must not know it yet: the recipe itself)
+        return None
+    scr = collections.defaultdict(set)
+    for i, cmd, d in _tables(sql, 'dbscripts_on_gossip', ['id', 'command', 'datalong']):
+        if cmd == 15 and d: scr[i].add(d)
+    menu = collections.defaultdict(list)
+    for m, a, cid in _tables(sql, 'gossip_menu_option', ['menu_id', 'action_script_id', 'condition_id']):
+        for d in scr.get(a, ()): menu[m].append([d, needs(cid)])
+    GSP = collections.defaultdict(list)   # spell -> [[npc, needs or None]]
+    for e, g in _tables(sql, 'creature_template', ['Entry', 'GossipMenuId']):
+        for d, nd in menu.get(g, ()): GSP[d].append([e, nd])
+    c = {'key': key, 'C': C, 'G': G, 'L': L, 'V': V, 'T': T, 'M': M, 'SCD': SCD, 'IRS': IRS, 'LRN': LRN, 'QRS': QRS, 'GSP': GSP}
     try: json.dump(c, open(CACHE, 'w'))
     except Exception: pass
     return json.loads(json.dumps(c))

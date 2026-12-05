@@ -280,3 +280,60 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 .hd-bsrc { flex-wrap: nowrap; overflow: hidden; } .hd-bsrc:has(.hd-bmore[aria-expanded="true"]) { flex-wrap: wrap; }
 .hd-bmore { flex: none; white-space: nowrap; }
 @media (max-width: 760px) { .hd-bsrc { flex-wrap: wrap; } }
+/* ---- recipe page polish (5 Dec board: close the wowf.io recipe-page gaps) ---- */
+/* the game's own profession art (Forever client, interface/professions/professionbackgroundart*) behind the title, faded in from the left */
+.hd-rec .hq-head { padding: 18px 18px 16px; margin: 4px 0 14px; border-radius: 12px; overflow: hidden; isolation: isolate; background: var(--bg, #121110);
+  box-shadow: inset 0 0 0 1px var(--gold-line, #3a2f20); }
+.hd-rec .hq-head::before { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; background: var(--art, none) right 0 top 56% / auto 200% no-repeat; filter: brightness(1.7) contrast(1.1); }   /* the art fades out on its own edges (alpha baked in) */
+.hd-rec .hq-head::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, var(--bg, #121110) 42%, transparent 68%); }
+html.ws-site[data-theme="light"] .hd-rec .hq-head::before { filter: invert(1) sepia(.5) saturate(.9) contrast(1.15); opacity: .75; }
+.hd-learn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 7px; font-size: 13.5px; color: color-mix(in srgb, var(--ink) 88%, var(--muted)); }
+.hd-learn .hd-k { margin-right: 2px; }
+.hd-rec .hd-learn { display: block; line-height: 1.6; } .hd-rec .hd-learn .hd-k { display: inline; margin-right: 8px; } .hd-rec .hd-learn .hd-trd { display: inline-block; margin-left: 8px; vertical-align: 1px; }   /* one flowing line: a long source wraps like text, the label stays beside it */
+.hd-trd { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 4px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line2, #4d463a); }   /* quiet: a fact, not news */
+.hd-trd.bop { color: #e8a25a; background: #e8a25a14; box-shadow: inset 0 0 0 1px #e8a25a55; }   /* warm: you must get it yourself */
+html.ws-site[data-theme="light"] .hd-trd.bop { color: #9a5a14; }
+.hd-lgo { color: inherit !important; text-decoration: none !important; border-bottom: 1px dotted color-mix(in srgb, currentColor 45%, transparent); }
+.hd-lgo:hover { color: var(--gold) !important; border-bottom-color: var(--gold); }
+/* the seller's or dropper's own map card, on the page */
+html.ws-site .hd-mapbox .ws-npc-inl { margin-top: 4px; box-shadow: none; }
+/* on the page the card sits in the same warm inset frame as the site's other cards (board 5 Dec: the tooltip ring read near-white here) */
+html.ws-site:not([data-theme="light"]) .hd-mapbox .ws-npc-inl { border: 8px solid transparent; border-image: url(/assets/ui/hl-inset.png) 16 / 8px stretch; background-color: #231e19; }
+.hd-pair .hd-nospot { margin-left: 8px; font-size: 12px; color: var(--hquiet); font-style: italic; }
+.hd-mapbox h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the list and its card side by side across the full width; the map takes the extra room */
+.hd-pair { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.35fr); gap: 18px; align-items: start; }
+.hd-pair > .hd-box { min-width: 0; }
+.hd-pk { cursor: pointer; border-radius: 6px; padding-left: 8px !important; padding-right: 8px !important; transition: background-color .12s cubic-bezier(.4,0,.2,1), box-shadow .12s cubic-bezier(.4,0,.2,1); }
+.hd-pk:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.hd-pk.on { background: color-mix(in srgb, var(--gold, #e8c170) 10%, transparent); box-shadow: inset 2px 0 0 var(--gold, #e8c170); }
+.hd-pk:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 900px) { .hd-pair { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .hd-rec .hq-head { padding: 14px 12px; } .hd-rec .hq-head::before { opacity: .4; } html.ws-site[data-theme="light"] .hd-rec .hq-head::before { opacity: .35; } }   /* text runs over the art on phones */
+/* light theme: item links in quality colours you can read on paper (white Common names were invisible; board review 5 Dec) */
+html.ws-site[data-theme="light"] .hd .hd-il.q1t { color: var(--ink); } html.ws-site[data-theme="light"] .hd .hd-il.q0t { color: #6d6d6d; }
+html.ws-site[data-theme="light"] .hd .hd-il.q2t { color: #138a00; } html.ws-site[data-theme="light"] .hd .hd-il.q3t { color: #1f5fbf; }
+html.ws-site[data-theme="light"] .hd .hd-il.q4t { color: #7b2fb0; } html.ws-site[data-theme="light"] .hd .hd-il.q5t { color: #b85c00; }
+html.ws-site[data-theme="light"] .hd-new { color: #2f7a3a; border-color: #2f7a3a66; }
+/* Copy link sits on the art: give it its own dark glass so it stays readable */
+.hd-rec .hq-head .hq-share { white-space: nowrap; flex: none; align-self: flex-start; padding: 4px 10px; border-radius: 999px; color: var(--ink);
+  background: color-mix(in srgb, var(--bg, #121110) 78%, transparent); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(3px); }
+/* light theme: paper tones for the divider, the VENDOR tag and the empty skill bar (board 5 Dec) */
+html.ws-site[data-theme="light"] .hd .hq-rule { opacity: .28; }
+html.ws-site[data-theme="light"] .hd-ctag.vendor { color: #8a5a1c; } html.ws-site[data-theme="light"] .hd-ctag.ah { color: #1f5fbf; }
+html.ws-site[data-theme="light"] .hd-skb { background: #e6dfcf; box-shadow: inset 0 0 0 1px #c9bea6; }
+/* phones: a small icon beside the title, the rest under it, so the header stays short */
+@media (max-width: 640px) {
+  .hd-rec .hq-head { display: grid; grid-template-columns: 40px 1fr auto; gap: 4px 10px; align-items: center; }
+  .hd-rec .hq-head > div { display: contents; }
+  .hd-rec .hq-head .hd-crest { width: 40px; height: 40px; grid-row: 1; grid-column: 1; background-size: 40px; }
+  .hd-rec .hq-head .hd-crest::after { inset: 6px; }
+  .hd-rec .hq-head .hd-cimg { width: 27px; height: 27px; }
+  .hd-rec .hq-head h1 { grid-row: 1; grid-column: 2; font-size: 24px !important; margin: 0 !important; }
+  .hd-rec .hq-head .hq-share { grid-row: 1; grid-column: 3; }
+  .hd-rec .hq-head .hq-meta, .hd-rec .hq-head .hd-learn { grid-column: 1 / -1; }
+  .hd-rec .hd-learn { display: block; line-height: 1.55; } .hd-rec .hd-learn .hd-k { display: inline; margin-right: 6px; } .hd-rec .hd-learn .hd-trd { display: inline-block; margin-left: 6px; }
+}
+
+.hd-sk1 { margin: 4px 0 0; font-size: 14px; color: var(--hink); } .hd-sk1 i { font-style: normal; font-size: 12px; color: var(--hquiet); }
