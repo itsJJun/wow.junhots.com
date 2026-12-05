@@ -7,6 +7,11 @@ fix from the 5 Dec re-compare with Forever Leveling BiS 1.12.1 and GearQuest 1.4
 2. Enhancement Shamans score Nature/Fire spell damage and Retribution Paladins Holy spell damage (both were 0).
 3. Melee and hunter weapons carry a weapon speed weight with the speed it was measured at (there was none).
 4. Weapon speed weights may be below 0 and survive own_weights.py and sane.py (every other weight stays >= 0).
+5. Hunters keep only their best mana shots and may do any share of a kill with free shots, so under level 30 their mana
+   stats stay under 10% of Agility; and the
+   weights come from an engine with Forever's measured Spirit mana rule for every class.
+6. Spirit stays below Agility for Rogues and ranged Hunters on every bracket (5 Dec board review). Warriors are left
+   out on purpose: Forever's measured health regen (check 1) makes Spirit worth more than Strength there.
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +52,29 @@ base = {k: 1.0 for k in ('str', 'agi', 'sta', 'int', 'spi', 'armor', 'atkpwr', '
 def one(**kw): return {'W': {'X': {'y': {'b': [[9, dict(base, **kw)]]}}}}
 ok(not sane.check(one(), one(speed=-1.0)), 'sane.py refuses a negative weapon speed weight')
 ok(sane.check(one(), one(str=-1.0)), 'sane.py lets a negative Strength weight through')
+
+# 5. hunters don't spend mana that slows their leveling (5 Dec): the sim keeps only the mana shots with the best damage per
+#    mana and may do any share of a kill with free shots (auto shot, pet), paying Mend Pet mana for what the pet takes.
+#    Below level 30 that makes mana stats nearly worthless: Spirit and mp5 under 10% of Agility (they were 2-3x Agility
+#    when the sim fired every shot on every mob), and Intellect too, except Marksmanship, whose Careful Aim talent turns
+#    Intellect into ranged attack power.
+for s in ('marksmanship', 'beastmastery', 'survival'):
+    for up, st in W['HUNTER'][s]['b']:
+        if 20 <= up <= 29:
+            agi = st.get('agi', 1)
+            for k in ('spi', 'manargn') + (() if s == 'marksmanship' else ('int',)):
+                ok(st.get(k, 0) < 0.1 * agi, 'Hunter %s up to %d: %s %.2f vs Agility %.2f (mana shots slow leveling)' % (s, up, k, st.get(k, 0), agi))
+ok(json.load(open(os.path.join(HERE, 'own_weights.json')))['meta'].get('commit', '')[:7] not in ('27573ac',),
+   'weights come from engine 27573ac, which gives hunters, paladins, druids and warlocks the old Spirit mana rule (EV-0253)')
+
+# 6. Spirit below Agility on every bracket (5 Dec board review)
+for c, specs in (('ROGUE', ('combat', 'assassination', 'subtlety')), ('HUNTER', ('marksmanship', 'beastmastery', 'survival'))):
+    for s in specs:
+        for up, st in W[c][s]['b']:
+            ok(st.get('spi', 0) < st.get('agi', 0) or up < 10, '%s %s up to %d: Spirit %.2f is not below Agility %.2f' % (c, s, up, st.get('spi', 0), st.get('agi', 0)))
+for c, specs in json.load(open(os.path.join(HERE, 'held.json')))['W'].items():
+    for s, h in specs.items():
+        ok(h['from'] >= 50 or s == 'survivalmelee', 'held.json holds %s %s from level %d: only level 50+ (and Survival melee) may be held' % (c, s, h['from']))
 
 for b in bad: print('FAIL', b)
 print('stat weight checks: %d failed' % len(bad))
