@@ -1,19 +1,7 @@
 {
- "why": "Brackets held while a sim reading is open (README \"Held brackets\"). Ranged hunters 55-60 copy the 54 bracket until the kit-averaged fix: typical level 60 gear sits where a hunter stops drinking, so one step of Spirit reads 2x Agility. Survival (melee) keeps its 5 Dec (#191) values: its Spirit rose with the 784e23b engine and is not checked yet.",
+ "why": "Brackets held while a sim reading is open (README \"Held brackets\"). Survival (melee) keeps its 5 Dec (#191) values: its Spirit rose with the 784e23b engine and is not checked yet. Combat Rogue 55-59 copies the 54 bracket while Jun decides whether Forever's measured health regen may put rogue Spirit above Agility there (it reads 1.04x). Ranged hunters 55-59 are no longer held: their Spirit spike came from counting Spirit's mana regen during the whole walk to the next mob, but it only starts 5 s after the last shot (five-second rule, gen.FSR).",
  "W": {
   "HUNTER": {
-   "marksmanship": {
-    "from": 55,
-    "copy": 54
-   },
-   "beastmastery": {
-    "from": 55,
-    "copy": 54
-   },
-   "survival": {
-    "from": 55,
-    "copy": 54
-   },
    "survivalmelee": {
     "from": 0,
     "b": [
@@ -279,6 +267,13 @@
       }
      ]
     ]
+   }
+  },
+  "ROGUE": {
+   "combat": {
+    "from": 55,
+    "to": 59,
+    "copy": 54
    }
   }
  }

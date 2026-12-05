@@ -69,6 +69,10 @@ a { color: var(--accent); }
 .ready .pk { flex-basis: 100%; color: var(--muted); font-size: 13px; }
 .ready .pk b { color: var(--ink); font-weight: 500; }
 .tg.up { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.tg.wu { background: color-mix(in srgb, #e8c170 16%, transparent); color: #e8c170; font-variant-numeric: tabular-nums; }
+#dans i.wu { font-style: normal; color: #e8c170; font-weight: 600; font-variant-numeric: tabular-nums; }
+html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans i.wu { color: #8a5a12; }
+#dans i.we { font-style: normal; color: var(--muted); }
 :root[data-theme="light"] .tg.in { color: #7a4fc9; } :root[data-theme="light"] .tg.opt { color: #1f8aa0; }
 .go { font: inherit; font-size: 13px; padding: 4px 11px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--good) 50%, var(--line)); background: none; color: var(--good); text-decoration: none; cursor: pointer; white-space: nowrap; }
 .go:hover { border-color: var(--good); }
@@ -108,11 +112,11 @@ a { color: var(--accent); }
 .loot img, .rwi { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--line); flex: none; }
 .loot .nm { font-weight: 600; }
 .loot .sl { color: var(--muted); font-size: 12px; flex: 1; min-width: 0; }
-.loot .pc { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.loot .pc { color: var(--muted); font-size: 11.5px; white-space: nowrap; cursor: help; }
 .recs { font-size: 12px; color: var(--muted); margin: 4px 0 0 6px; }
 .recs summary { cursor: pointer; width: max-content; }
 .recs summary:hover { color: var(--ink); }
-.boss.open .bw { display: none; }
+.boss.open .bw { visibility: hidden; }   /* keeps its room, so tags and the arrow stay on the right when open */
 .bfilter { display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--muted); margin: -2px 0 6px; }
 .bfilter label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
 /* quests: one line each, the rest on click */
@@ -766,7 +770,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <section class="card" id="dSec">
   <div class="dhead" id="dhead"></div>
-  <p class="wf-answer" id="dans"></p>
+  <p class="wf-answer" id="dans"></p><script src="/assets/gear-score.js" defer></script><script src="/assets/db.js" defer></script>
 </section>
 
 <div class="grid" id="grid">
@@ -979,7 +983,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function draw() {
     if (!cur) return;
     drawPick();
-    var d = cur, r = onRoute(d), l = linkOf(d), ups = BG[d.n] || [], fromRoute = /\/level-route\//.test(document.referrer);
+    var d = cur, r = onRoute(d), l = linkOf(d), ups = routeUps(d), fromRoute = /\/level-route\//.test(document.referrer);
     document.title = d.n + ' · Dungeons';
     var nb = d.b.filter(function (b) { return !b.tr && !b.ch; }).length;
     var tags = [];
@@ -996,6 +1000,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (ups.length) { a.className = 'wf-answer good'; a.innerHTML = '<span>' + ups.length + (ups.length === 1 ? ' upgrade' : ' upgrades') + ' for ' + esc(spec) + ': ' + ups.map(function (x) { return '<b class="q' + x[5] + '" data-item="' + x[0] + '" tabindex="0">' + esc(x[1]) + '</b>'; }).join(', ') + '.</span>'; }
     else if (r) { a.className = 'wf-answer'; a.innerHTML = '<span>No drop here beats the gear your route gives you by level ' + Math.floor(r.lv) + ' (' + esc(spec) + ').</span>'; }
     else { a.className = 'wf-answer'; a.innerHTML = '<span>Not on your route' + (R && d.lv[0] >= 50 ? ': you reach level 60 before it' : '') + '. Drops that suit ' + esc(spec) + ' are not marked.</span>'; }
+    ANS = { s: d.s, cls: a.className, html: a.innerHTML, ups: ups, lv: r ? Math.floor(r.lv) : 0 };
     // map + bosses
     var has = d.fl.length > 0;
     $('grid').classList.toggle('nomap', !has);
@@ -1004,32 +1009,62 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     map = has ? DGMap($('map'), d, BASE, { onPin: function (i) { openBoss(i, true); }, hover: function (i) { hotRow(i); } }) : null;
     openB.forEach(function (i) { if (map && d.b[i] && d.b[i].p) map.show(i); });
     drawBosses();
+    drawWorn(); wornUps();
     drawQuests();
     drawEnt();
   }
+  // drops that beat what you wear now (your game file): db.js wsWornUps, the same verdict as the Items pages (5 Dec, wowf.io idea #8)
+  var WU = { s: '', g: null, ups: {} };
+  function wornUps() {
+    var d = cur; if (!d || !GAME || !window.wsWornUps || (WU.s === d.s && WU.g === GAME)) return;
+    WU = { s: d.s, g: GAME, ups: {} };
+    var ids = []; d.b.forEach(function (b) { b.l.forEach(function (x) { ids.push(x[0]); }); });
+    wsWornUps(ids).then(function (r) { if (WU.s !== d.s || cur !== d) return; WU.ups = r ? r.ups : {}; WU.me = r && r.me; drawBosses(); drawWorn(); });
+  }
+  // the route's upgrades, minus what your game file says you already wear
+  function routeUps(d) { return (BG[d.n] || []).filter(function (x) { return !(GAME && GAME.worn && GAME.worn.has(x[0])); }); }
+  var wuOf = function (id) { return cur && WU.s === cur.s ? WU.ups[id] : null; };
+  // one verdict line (board, 5 Dec): what beats your gear now first, then what the route says for later
+  var ANS = {};
+  function drawWorn() {
+    var a = $('dans'), d = cur; if (!a || !d || ANS.s !== d.s) return;
+    var l = WU.s === d.s ? Object.keys(WU.ups).map(function (k) { return [+k, WU.ups[k]]; }) : [];
+    if (!l.length) { a.className = ANS.cls; a.innerHTML = ANS.html; return; }
+    var gain = function (x) { return /^\+/.test(x[1].lab) ? x[1].mine - x[1].vsc : -1; };
+    l.sort(function (x, y) { return gain(y) - gain(x); });
+    var nm = function (id, n, q) { return '<b class="q' + q + '" data-item="' + id + '" tabindex="0">' + esc(n) + '</b>'; };
+    var list = function (xs, f) { var t = xs.slice(0, 4).map(f); if (xs.length > 4) t.push(xs.length - 4 + ' more'); return t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0]; };
+    var now = list(l, function (x) { var it = IT[x[0]] || ['Item ' + x[0], 1]; return nm(x[0], it[0], it[1]) + (/^\+/.test(x[1].lab) ? ' <i class="wu">' + esc(x[1].lab) + '</i>' : ' <i class="we">(empty slot)</i>'); });
+    var later = ANS.ups.length && ANS.lv ? ' By level ' + ANS.lv + ', ' + list(ANS.ups, function (x) { return nm(x[0], x[1], x[5]); }) + (ANS.ups.length === 1 ? ' still beats' : ' still beat') + ' your route\'s gear.' :
+      ANS.lv ? ' By level ' + ANS.lv + ' your route\'s gear is better.' : '';
+    a.className = 'wf-answer good';
+    a.innerHTML = '<span>Worth a run now: ' + now + '.' + later + '</span>';
+  }
+  addEventListener('load', function () { wornUps(); });
   function hotRow(i) { var r = $('bosses').querySelectorAll('.boss'); for (var k = 0; k < r.length; k++) r[k].classList.toggle('hot', +r[k].dataset.b === i); }
   function drawBosses() {
-    var d = cur, nums = DGNum(d), ups = BG[d.n] || [], upIds = {};
+    var d = cur, nums = DGNum(d), ups = routeUps(d), upIds = {};
     ups.forEach(function (x) { upIds[x[0]] = 1; });
     var nUp = 0;
     $('bossSum').textContent = d.fl.length ? '' : 'no map yet for this Forever dungeon';
     $('bosses').innerHTML = d.b.map(function (b, i) {
       var u = b.l.filter(function (x) { return upIds[x[0]]; }).length; nUp += u;
+      var wn = b.l.filter(function (x) { return wuOf(x[0]); }).length;
       var num = nums[i], cls = b.tr || b.ch ? 'x' : num === 'R' ? 'r' : '';
       var w = b.tr ? 'Any monster in the dungeon' : b.ch ? 'Chest' : b.rl ? b.rl.replace(/^[\d.]+ /, '') : b.r ? 'Rare, not always there' : b.of ? 'Part of ' + b.of : (b.w || '').split('. ')[0];
       return '<div class="boss' + (openB.has(i) ? ' open' : '') + '" data-b="' + i + '"><button type="button" class="bh" aria-expanded="' + openB.has(i) + '"><span class="bn ' + cls + '">' + (num || (b.ch ? '◆' : '·')) + '</span>' +
         '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw">' + esc(w) + '</span>' +
-        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + (u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '') + '<span class="bcar">▶</span></button>' +
+        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + (u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '') + (wn ? '<span class="tg wu" title="Beats what you wear now (your game file)">▲ ' + wn + ' for you</span>' : '') + '<span class="bcar">▶</span></button>' +
         '<div class="bbody">' + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
     }).join('');
   }
   function lootHtml(b, upIds) {
-    var l = b.l.slice().sort(function (x, y) { return (upIds[y[0]] ? 1 : 0) - (upIds[x[0]] ? 1 : 0); });
+    var l = b.l.slice().sort(function (x, y) { return (upIds[y[0]] || wuOf(y[0]) ? 1 : 0) - (upIds[x[0]] || wuOf(x[0]) ? 1 : 0); });
     var h = '<ul class="loot">' + l.map(function (x) {
-      var it = IT[x[0]] || ['Item ' + x[0], 1, '', '', 0], u = upIds[x[0]];
-      return '<li' + (u ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
+      var it = IT[x[0]] || ['Item ' + x[0], 1, '', '', 0], u = upIds[x[0]], w = wuOf(x[0]);
+      return '<li' + (u || w ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
         '<span class="sl">' + esc(it[3]) + (it[4] ? ' · level ' + it[4] : '') + (x[2] ? ' · ' + esc(x[2]) : '') + (x[3] ? ' · ' + esc(x[3]) : '') + '</span>' +
-        (x[1] ? '<span class="pc">' + Math.round(x[1]) + '%</span>' : '') + (u ? '<span class="tg up">upgrade</span>' : '') + '</li>';
+        (x[1] ? '<span class="pc" title="Drop chance">' + Math.round(x[1]) + '%</span>' : '') + (u ? '<span class="tg up">upgrade</span>' : '') + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + '">▲ ' + esc(/^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : '') + '</li>';
     }).join('') + '</ul>';
     if (b.rc && b.rc.length) h += '<details class="recs"><summary>Also drops ' + b.rc.length + (b.rc.length === 1 ? ' recipe' : ' recipes') + '</summary>' + b.rc.map(function (x) { return esc((IT[x[0]] || [''])[0]); }).join(', ') + '</details>';
     return b.l.length || b.rc ? h : '<p class="recs">No loot listed.</p>';
@@ -1051,7 +1086,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   $('bosses').addEventListener('mouseleave', function () { if (map) map.hot(-1); });
 
   function drawQuests() {
-    var d = cur, f = fac()[0], cls = $('cls').value.toUpperCase(), r = RT[d.n] || {}, ups = BG[d.n] || [];
+    var d = cur, f = fac()[0], cls = $('cls').value.toUpperCase(), r = RT[d.n] || {}, ups = routeUps(d);
     var byId = {}; d.q.forEach(function (q) { byId[q.id] = q; });
     var qs = d.q.filter(function (q) { return !q.lead && (q.f === 'B' || q.f === f) && (!q.cls || q.cls === cls); });
     var nOn = qs.filter(function (q) { return r.qs && r.qs.has(q.id); }).length;
@@ -1127,7 +1162,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       if (!rec || !rec.data) return;
       var db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB, qs = db && db.quests;
       if (!db) return;
-      GAME = { level: +db.level || 0, done: new Set(lst(qs && qs.done).map(Number)), log: {} };
+      GAME = { level: +db.level || 0, done: new Set(lst(qs && qs.done).map(Number)), log: {}, worn: new Set(Object.keys(db.gear || {}).map(function (k) { return +(db.gear[k] && db.gear[k].id); })) };
+      // your race and class from the file: the route marks ("3 upgrades for ...") follow the character the file is for
+      var fr = ({ 'Night Elf': 'NightElf', Scourge: 'Undead' })[db.race] || String(db.race || '').replace(/\s+/g, ''), fc = String(db['class'] || '').toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); });
+      if (RACES[fr] && (DB.combos[fr] || []).indexOf(fc) >= 0 && ($('race').value !== fr || $('cls').value !== fc)) {
+        $('race').value = fr; ls.set('lr.race', fr); ls.set('lr.cls', fc); fillCls(fc);
+      }
       lst(qs && qs.log).forEach(function (x) { GAME.log[+x.id] = { ready: !!x.ready }; });
       if (cur) draw();
     }).catch(function () {});

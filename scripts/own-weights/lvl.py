@@ -115,6 +115,20 @@ def fight_full(r):
 def kph(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, dur=None, tap=1.0, wand=0.0):
     """Kills per hour averaged over the MIX of mob levels. dur: None (calibrate) or the dict this returned for the baseline."""
     global GAP
+    from gen import DUNGEON, dungeon_request, die_share     # level 60: boss fights (gen.py DUNGEON)
+    if DUNGEON and L >= DUNGEON['from']:
+        cal = {k: dict(v) for k, v in dur.get('boss', {}).items()} if isinstance(dur, dict) else {}
+        tot = 0.0
+        for d, gap, wt in DUNGEON['fights']:
+            GAP = gap
+            try:
+                f = fight_full(dungeon_request(request(L, gear, talents, summon, rot, d, bonus)))
+                health = run(request(L, gear, talents, summon, rot, d, bonus, iters=1), 'prepare')['player']['stats']['Health']
+            finally: GAP = 0
+            lost = die_share(health, cal.setdefault(d, {}))
+            tot += wt * (f['dps'] + f['pet']) * (1 - lost)
+            if verbose: print('  L%d boss (level %d, %.0f s): dps %.1f pet %.1f mana %+.0f health %.0f dies %.1f%%' % (L, L + gap, d, f['dps'], f['pet'], f['mana'], health, 200 * lost))
+        return tot, {'mix': {}, 'boss': cal}
     cals = dur if isinstance(dur, dict) and 'mix' in dur else {'mix': {}}
     tot = 0.0
     for gap, wt in MIX.items():
@@ -136,6 +150,7 @@ def kph1(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, 
     f = fight_full(request(L, gear, talents, summon, rot, dur, bonus))
     prep = run(request(L, gear, talents, summon, rot, dur, bonus, iters=1), 'prepare')['player']
     regen = prep['mana']['regen_per_second_not_casting']
+    cregen = prep['mana'].get('regen_per_second_casting', 0.0)   # inside the five-second rule (see gen.FSR)
     maxm, maxh = prep['mana']['max'], prep['stats']['Health']
     crit = prep['stats']['SpellCritPercent'] / 100.0
     W = wand * 0.95 * (1 + 0.5 * crit)                       # wand: no mana, not helped by spell power
@@ -163,7 +178,8 @@ def kph1(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, 
     for frac in ([0.0, 0.2, 0.4, 0.6] if wand else [0.0]):   # share of the mob's health done while wanding
         ts = (1 - frac) * mobhp / dS; tw = frac * mobhp / dW if frac else 0.0
         T = ts + tw
-        M = max(0.0, mS * ts - regen * travel); H = max(0.0, hS * T - hpr * travel)
+        f5 = min(travel, max(0.0, 5.0 - tw))   # travel seconds still inside the five-second rule after the last spell
+        M = max(0.0, mS * ts - cregen * f5 - regen * (travel - f5)); H = max(0.0, hS * T - hpr * travel)
         t = max(M / d, H / fo)                                # eat + drink, no tapping
         if TAP_BASE and c > 0 and M / d > (H / fo if H else 0):
             t1 = (M + c * H) / (d + c * fo)                    # tap health into mana while eating

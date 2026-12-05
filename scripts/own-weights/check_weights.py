@@ -8,10 +8,19 @@ fix from the 5 Dec re-compare with Forever Leveling BiS 1.12.1 and GearQuest 1.4
 3. Melee and hunter weapons carry a weapon speed weight with the speed it was measured at (there was none).
 4. Weapon speed weights may be below 0 and survive own_weights.py and sane.py (every other weight stays >= 0).
 5. Hunters keep only their best mana shots and may do any share of a kill with free shots, so under level 30 their mana
-   stats stay under 10% of Agility; and the
-   weights come from an engine with Forever's measured Spirit mana rule for every class.
-6. Spirit stays below Agility for Rogues and ranged Hunters on every bracket (5 Dec board review). Warriors are left
+   stats stay under 15% of Agility; and the weights come from an engine with Forever's measured Spirit mana rule for every class.
+6. Spirit stays below Agility for Rogues and ranged Hunters on every bracket (5 Dec board review). Ranged hunters
+   55-59 are computed again (no longer held): the five-second rule (gen.FSR) fixed their Spirit spike. Warriors are left
    out on purpose: Forever's measured health regen (check 1) makes Spirit worth more than Strength there.
+7. Level 60 is scored on boss fights, not leveling (gen.DUNGEON): no health back between fights, so warriors and rogues
+   get no Spirit there; damage dealers still value Stamina (dying to raid-wide damage) and casters value hit (bosses are
+   2-3 levels above you). check_caps.py (engine, run by run.sh) checks that hit stops counting past the cap.
+8. Level 60 board review (5 Dec): ranged hunters stand at range at a boss, so their melee weapon's damage is worth ~0;
+   running short of mana is a smooth split between two ways to fight (boss.mix), never all or nothing; Balance values
+   mana there (its kit weapon was Energetic Rod, 48 mana back on every spell, so mana never counted; such weapons are
+   left out of the weight kit, runner.ENERGIZERS).
+9. A rogue with a dagger uses Backstab at a boss (boss.behind): every Sinister Strike and Hemorrhage becomes Backstab,
+   so none fires in the energy gap below Backstab's cost; the leveling rotations stay without it.
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,15 +64,16 @@ ok(sane.check(one(), one(str=-1.0)), 'sane.py lets a negative Strength weight th
 
 # 5. hunters don't spend mana that slows their leveling (5 Dec): the sim keeps only the mana shots with the best damage per
 #    mana and may do any share of a kill with free shots (auto shot, pet), paying Mend Pet mana for what the pet takes.
-#    Below level 30 that makes mana stats nearly worthless: Spirit and mp5 under 10% of Agility (they were 2-3x Agility
-#    when the sim fired every shot on every mob), and Intellect too, except Marksmanship, whose Careful Aim talent turns
+#    Below level 30 that makes mana stats nearly worthless: Spirit and mp5 under 15% of Agility (they were 2-3x Agility
+#    when the sim fired every shot on every mob; the five-second rule made walking regen smaller, so Beast Mastery mp5
+#    at 25-29 rose from 9.8% to 10.1% of Agility, a real change, still 20x under the old bug), and Intellect too, except Marksmanship, whose Careful Aim talent turns
 #    Intellect into ranged attack power.
 for s in ('marksmanship', 'beastmastery', 'survival'):
     for up, st in W['HUNTER'][s]['b']:
         if 20 <= up <= 29:
             agi = st.get('agi', 1)
             for k in ('spi', 'manargn') + (() if s == 'marksmanship' else ('int',)):
-                ok(st.get(k, 0) < 0.1 * agi, 'Hunter %s up to %d: %s %.2f vs Agility %.2f (mana shots slow leveling)' % (s, up, k, st.get(k, 0), agi))
+                ok(st.get(k, 0) < 0.15 * agi, 'Hunter %s up to %d: %s %.2f vs Agility %.2f (mana shots slow leveling)' % (s, up, k, st.get(k, 0), agi))
 ok(json.load(open(os.path.join(HERE, 'own_weights.json')))['meta'].get('commit', '')[:7] not in ('27573ac',),
    'weights come from engine 27573ac, which gives hunters, paladins, druids and warlocks the old Spirit mana rule (EV-0253)')
 
@@ -75,6 +85,41 @@ for c, specs in (('ROGUE', ('combat', 'assassination', 'subtlety')), ('HUNTER', 
 for c, specs in json.load(open(os.path.join(HERE, 'held.json')))['W'].items():
     for s, h in specs.items():
         ok(h['from'] >= 50 or s == 'survivalmelee', 'held.json holds %s %s from level %d: only level 50+ (and Survival melee) may be held' % (c, s, h['from']))
+
+# 7. level 60 = boss fights
+ROLE = {('WARRIOR', 'protection'), ('PALADIN', 'protection'), ('PALADIN', 'holy'), ('DRUID', 'bear'), ('DRUID', 'restoration'),
+        ('PRIEST', 'holy'), ('PRIEST', 'discipline'), ('SHAMAN', 'restoration'), ('HUNTER', 'survivalmelee')}
+for c, specs in W.items():
+    for s, v in specs.items():
+        if (c, s) in ROLE: continue
+        up, st = v['b'][-1]
+        ok(up == 60 and st.get('sta', 0) > 0, '%s %s at level 60: Stamina %.2f (dying to raid-wide damage gives it a value)' % (c, s, st.get('sta', 0)))
+        if c in ('WARRIOR', 'ROGUE'): ok(st.get('spi', 0) == 0, '%s %s at level 60: Spirit %.2f (no health back between boss fights)' % (c, s, st.get('spi', 0)))
+for c, s in (('MAGE', 'arcane'), ('PRIEST', 'shadow'), ('WARLOCK', 'demonology'), ('DRUID', 'balance'), ('SHAMAN', 'elemental')):
+    ok(W[c][s]['b'][-1][1].get('hitPct', 0) > 1.0, '%s %s at level 60: hit %.2f against a boss 2-3 levels up' % (c, s, W[c][s]['b'][-1][1].get('hitPct', 0)))
+
+# 8. level 60 board review
+from boss import mix
+for s in ('beastmastery', 'marksmanship', 'survival'):
+    st = W['HUNTER'][s]['b'][-1][1]
+    ok(st.get('dps', 0) <= 0.02 * st.get('rangedDps', 0), 'HUNTER %s at level 60: melee weapon damage %.2f vs ranged %.2f (a hunter stands at range at a boss)' % (s, st.get('dps', 0), st.get('rangedDps', 0)))
+lo, hi, D = (200.0, 5.0), (300.0, 50.0), 240.0
+ys = [mix(D, M, lo, hi) for M in range(0, 15001)]   # 1 mana steps
+ok(all(y2 >= y1 - 1e-9 for y1, y2 in zip(ys, ys[1:])), 'boss.mix: more mana must never do less damage')
+ok(max(y2 - y1 for y1, y2 in zip(ys, ys[1:])) < 0.5, 'boss.mix: no jump as mana runs short (all or nothing)')
+ok(abs(mix(D, hi[1] * D, lo, hi) - hi[0]) < 1e-9 and abs(mix(D, lo[1] * D, lo, hi) - lo[0]) < 1e-9, 'boss.mix: ends at each tier')
+ok(W['DRUID']['balance']['b'][-1][1].get('manargn', 0) > 0, 'DRUID balance at level 60: mp5 %.2f (mana must count at a boss)' % W['DRUID']['balance']['b'][-1][1].get('manargn', 0))
+
+# 9. a rogue with a dagger Backstabs a boss (5 Dec): every Sinister Strike and Hemorrhage becomes Backstab, none is left to
+#    fire between their cost and Backstab's (a first try kept Sinister Strike and cast Backstab twice a fight)
+import apls
+from boss import behind, BACKSTAB, FILLERS
+ids = lambda rot: [x['action'].get('castSpell', {}).get('spellId', {}).get('spellId') for x in rot['priorityList']]
+for name in ('ROGUE_SS', 'ROGUE_HEMO'):
+    rot = getattr(apls, name)
+    ok(BACKSTAB in ids(behind(rot)) and not set(FILLERS) & set(ids(behind(rot))), 'boss.behind(apls.%s): Backstab replaces every Sinister Strike and Hemorrhage' % name)
+    ok(BACKSTAB not in ids(rot), 'boss.behind must not change apls.%s itself (leveling: the mob faces you)' % name)
+ok(ids(behind(apls.WARRIOR_DPS)) == ids(apls.WARRIOR_DPS), 'boss.behind leaves other rotations alone')
 
 for b in bad: print('FAIL', b)
 print('stat weight checks: %d failed' % len(bad))

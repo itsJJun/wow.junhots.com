@@ -92,7 +92,8 @@ const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.d
 fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
 // a level 15 Orc with Ragefire Chasm quests: one done, one in the log, one ready to hand in (Dungeons "Ready?", 5 Dec)
 const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(DUNQ));
-fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
+// wearing Robe of Evocation and Subterranean Cape (Ragefire Chasm drops), nothing on the wrists or in the hands
+fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14150,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
   `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n}\n`);
 // a level 40 Warlock with no points in Demonology (Class macros: a talent macro it can't have greys out, 5 Dec)
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
@@ -330,7 +331,7 @@ function pages() {
   {
     const { execFileSync } = require('child_process');
     const vers = {};
-    for (const n of ['GearSnapshot', 'JunhotsGuide']) {
+    for (const n of ['GearSnapshot', 'JunhotsGuide', 'JunhotsGear']) {
       try {
         const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'downloads', n + '.json'), 'utf8')).addon;
         const toc = execFileSync('unzip', ['-p', path.join(ROOT, 'downloads', n + '.zip'), `${n}/${n}.toc`]).toString();
@@ -408,6 +409,20 @@ function pages() {
     await until(pg, async () => await rows() > 0);
     const zl = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.zn')].map(t => t.textContent.trim()));
     zl.length && zl.every(t => t === 'The Barrens') && /z=The\+Barrens/.test(pg.url()) && !/v=zones/.test(pg.url()) ? ok('quests', '/quest/?v=zones', `a zone opens its ${zl.length}+ quests in the list`) : fail('quests', '/quest/?v=zones', `clicking The Barrens gave ${zl.length} rows (${[...new Set(zl)].slice(0, 3)}) at ${pg.url()}`);
+    // the overview map: pins of two nearby zones (Durotar 39,58 and The Barrens 56,20 on Kalimdor) never cover each other or a name,
+    // and keep their east/west order (5 Dec: "The Barrens" sat on top of pin 1 and "Durotar")
+    await pg.goto(BASE + 'quest/1527', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-world .hq-wp').length >= 2), 10000);
+    const wm = await pg.evaluate(() => {
+      const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      const ps = [...document.querySelectorAll('.hq-world .hq-wp')], boxes = [];
+      ps.forEach(p => { boxes.push(R(p.querySelector('.hq-disc'))); const em = p.querySelector('em'); if (em && !em.hidden && em.offsetWidth) boxes.push(R(em)); });
+      let hits = 0; for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (over(boxes[i], boxes[j])) hits++;
+      const x = n => { const p = ps.find(q => q.dataset.n === n); return p ? R(p.querySelector('.hq-disc')).left : null; };
+      // a pin moved aside keeps a dot at its true spot with a thin line to it (board, 5 Dec): one dot and one line per moved pin
+      const dots = [...document.querySelectorAll('.hq-world .hq-wd')].map(d => d.dataset.n), lines = document.querySelectorAll('.hq-world line.hq-co').length;
+      return { n: ps.length, hits, west: x('3') < x('1'), dots, lines, labels: ps.map(p => (p.querySelector('em') || {}).textContent || '').join(' | ') };
+    });
+    !wm.hits && wm.west && wm.dots.join() === '3' && wm.lines === 1 ? ok('quests', '/quest/1527', `overview map: ${wm.n} pins, no pin or name covers another (${wm.labels}); moved pin 3 has its true-spot dot`) : fail('quests', '/quest/1527', 'overview map: ' + JSON.stringify(wm));
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
   }
@@ -475,6 +490,21 @@ function pages() {
     const ql = await pg.$$eval('.qh .ql', e => e.map(x => x.textContent.trim()).filter(Boolean));
     ql.length && ql.every(t => /^level \d+( · from \d+)?$/.test(t)) && ql.some(t => /from/.test(t))
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
+    // drops that beat what you wear now (wowf.io idea #8): the same verdict as the Items pages, never on what you can't use
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.loot .tg.wu').length > 0), 10000);
+    const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
+    const line = await pg.evaluate(() => (document.getElementById('dans') || {}).textContent || '');
+    const cls = await pg.evaluate(() => (document.getElementById('cls') || {}).value);
+    const pc = await pg.evaluate(() => [...document.querySelectorAll('.loot .pc')].every(e => e.title === 'Drop chance'));
+    console.log('    worn marks: ' + JSON.stringify(wu));
+    // the file wears a two-hand staff: one-handers are scored against it (weapons are one slot), never as an "empty slot" (board, 5 Dec)
+    !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && /^▲ \+\d/.test(wu['Satyrskin Cloak']) && cls === 'Warlock' && pc &&
+      /^Worth a run now: Satyrskin Cloak \+[\d.]+ and Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
+    // an off-hand item next to a two-hander: not an empty slot, it needs a one-hander
+    await pg.goto(BASE + 'item/15926', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Upgrade for you/.test((document.querySelector('.hd-up') || {}).textContent || '')), 10000);
+    const oh = await pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || '');
+    /^Goes beside a one-hander\. You use a two-hander, Defias Mage Staff\.$/.test(oh) ? ok('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh) : fail('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh);
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : ok('dungeon', '/dungeons/', 'no script errors');
     await pg.context().close();
   }
@@ -804,7 +834,10 @@ function pages() {
     s = await st();
     const sp = R.r.find(r => r[1] === "Shal'ma")[7].length / 2;
     s.rings === sp && s.loot >= 1 && new RegExp('any of ' + sp + ' spots').test(s.where) && /[?&]r=276198/.test(pg.url()) ? ok('rares', '/rares/?z=1411', `Shal'ma: ${s.rings} spots on the map, ${s.loot} loot`) : fail('rares', '/rares/?z=1411', `picked: ${JSON.stringify(s).slice(0, 300)}`);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).on !== '', 10000); s = await st();
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).on !== '', 10000);
+    // (the mouse stays where the row button was; after the reload the picked row scrolls into view, so another row can sit
+    // under it, and hovering a row shows that rare's spots: move the mouse off the page, as a person would)
+    await pg.mouse.move(1, 1); await until(pg, async () => (await st()).rings === sp, 3000); s = await st();
     s.on === "Shal'ma" && s.rings === sp ? ok('rares', '/rares/', 'a picked rare stays after a reload') : fail('rares', '/rares/', `after a reload: "${s.on}", ${s.rings} spots`);
     // a pin on the map picks its rare too
     await pg.click('.rr-pin:not(.on)', { force: true }); await pg.waitForTimeout(250); s = await st();
@@ -843,8 +876,9 @@ function pages() {
       ? ok('rares', '/rares/?z=1413', `The Barrens: no markers cover each other, ${o.cl.length} bubbles (${o.cl.join(', ')}), key under the map`) : fail('rares', '/rares/?z=1413', JSON.stringify({ o, nums: s.nums, pins: s.pins }).slice(0, 300));
     // hover a bubble: who is in it; click it: zoom in and its rares get their own pins
     const big = await pg.$$eval('.rr-cl', cs => { let i = 0; cs.forEach((c, k) => { if (c.dataset.ids.split(',').length > cs[i].dataset.ids.split(',').length) i = k; }); return i; });
-    const cl0 = (await pg.$$('.rr-cl'))[big], ids0 = (await cl0.getAttribute('data-ids')).split(',');
-    await cl0.hover({ force: true }); await pg.waitForTimeout(120);
+    // (a locator, not an element: leaving a hovered list row redraws the map, so a held element can be gone)
+    const ids0 = (await pg.$$eval('.rr-cl', (cs, i) => cs[i].dataset.ids, big)).split(','), cl0 = pg.locator('.rr-cl[data-ids="' + ids0.join(',') + '"]');
+    await pg.mouse.move(1, 1); await cl0.hover({ force: true }); await pg.waitForTimeout(120);
     const tip = await pg.$eval('.rr-tip', t => ({ hid: t.hidden, n: t.querySelectorAll('.rr-tl li').length }));
     await cl0.click({ force: true }); await pg.waitForTimeout(250); o = await ov();
     const own = await pg.$$eval('.rr-pin', (ps, ids) => ps.filter(p => ids.includes(p.dataset.id)).length, ids0);
@@ -935,6 +969,20 @@ function pages() {
       ? ok('spirit', '/gear-upgrades/', `Fury L36: ${r.n} Spirit-led pick (${r.name}) shows the heart mark, the hover line and the legend`)
       : fail('spirit', '/gear-upgrades/', 'Fury L36 Spirit note: ' + JSON.stringify(r));
     else r.n === 0 ? ok('spirit', '/gear-upgrades/', 'Frost Mage L36: no Spirit note (mana users get Spirit from the weights alone)') : fail('spirit', '/gear-upgrades/', 'Spirit note shown for a Mage: ' + JSON.stringify(r));
+    await pg.context().close();
+  }
+  // ---- level 60: boss-fight scoring (5 Dec): the notes say so, Stamina is marked an estimate, warriors get no Spirit there ----
+  for (const L of [60, 36]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
+    await pg.evaluate(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
+    const r = await pg.evaluate(() => { const t = document.getElementById('notes').textContent, v = document.getElementById('lv60');
+      return { boss: t.includes('At level 60 there is no XP') && !!v && v.getBoundingClientRect().height > 0, sta: /Stamina [0-9.]+ \(estimate\)/.test(t), staAny: /Stamina [0-9.]+/.test(t), spi: document.querySelectorAll('#toplist .tg.spi').length }; });
+    if (L === 60) r.boss && (r.sta || !r.staAny) && r.spi === 0
+      ? ok('level60', '/gear-upgrades/', 'Fury L60: the data line and notes explain boss-fight scoring, Stamina marked estimate' + (r.sta ? '' : ' (not in top 6)') + ', no Spirit picks')
+      : fail('level60', '/gear-upgrades/', 'Fury L60: ' + JSON.stringify(r));
+    else !r.boss && !r.sta ? ok('level60', '/gear-upgrades/', 'Fury L36: leveling notes only') : fail('level60', '/gear-upgrades/', 'Fury L36 shows level 60 notes: ' + JSON.stringify(r));
     await pg.context().close();
   }
 
