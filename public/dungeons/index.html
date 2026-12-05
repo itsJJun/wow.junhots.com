@@ -1091,6 +1091,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('bosses').innerHTML = d.b.map(function (b, i) {
       var u = b.l.filter(function (x) { return upIds[x[0]]; }).length; nUp += u;
       var wn = b.l.filter(function (x) { return needOf(x[0]); }).length;
+      // ONE count tag per boss (board 5 Dec): with your game file, "▲ N for you" counts what beats your gear now and what beats your
+      // route's gear (the split is in its hover); without it, the route's "N upgrades"
+      var rOnly = b.l.filter(function (x) { return upIds[x[0]] && !owned(x[0]) && !needOf(x[0]); }).length, nAll = wn + rOnly;
+      var upTag = wn ? '<span class="tg wu" title="' + wn + (wn === 1 ? ' drop beats' : ' drops beat') + ' what you wear now (your game file)' + (rOnly ? '; ' + rOnly + (rOnly === 1 ? ' more beats' : ' more beat') + ' the gear your route gives' : '') + '">▲ ' + nAll + ' for you</span>'
+        : u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '';
       var lfn = lfActive() && b.l.length ? b.l.filter(function (x) { return lfPass(x[0], upIds); }).length : -1;   // loot filter on: how many of its drops match
       var lfOnlyUp = LF.who === 'up' && !lfTypes().length && !LF.st && !LF.lo && !LF.hi;   // then the upgrade tags already say it: no "N matches" beside them
       var my = mineOf(b);
@@ -1098,7 +1103,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var w = b.tr ? 'Any monster in the dungeon' : b.ch ? 'Chest' : b.rl ? b.rl.replace(/^[\d.]+ /, '') : b.r ? 'Rare, not always there' : b.of ? 'Part of ' + b.of : (b.w || '').split('. ')[0];
       return '<div class="boss' + (openB.has(i) ? ' open' : '') + (lfn === 0 ? ' lf-none' : '') + '" data-b="' + i + '"><button type="button" class="bh" aria-expanded="' + openB.has(i) + '"><span class="bn ' + cls + '">' + (num || (b.ch ? '◆' : '·')) + '</span>' +
         '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw">' + esc(w) + '</span>' +
-        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + (u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '') + (wn ? '<span class="tg wu" title="Beats what you wear now (your game file)">▲ ' + wn + ' for you</span>' : '') + (lfn > 0 && !lfOnlyUp ? '<span class="tg lfm" title="Drops that match your loot filter">' + lfn + (lfn === 1 ? ' match' : ' matches') + '</span>' : '') + (my ? '<span class="tg yo" title="Your loot log (Gear Snapshot): you looted this boss ' + my.k + (my.k === 1 ? ' time' : ' times') + '">' + my.k + (my.k === 1 ? ' kill' : ' kills') + ' by you</span>' : '') + '<span class="bcar">▶</span></button>' +
+        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + upTag + (lfn > 0 && !lfOnlyUp ? '<span class="tg lfm" title="Drops that match your loot filter">' + lfn + (lfn === 1 ? ' match' : ' matches') + '</span>' : '') + (my ? '<span class="tg yo" title="Your loot log (Gear Snapshot): you looted this boss ' + my.k + (my.k === 1 ? ' time' : ' times') + '">' + my.k + (my.k === 1 ? ' kill' : ' kills') + ' by you</span>' : '') + '<span class="bcar">▶</span></button>' +
         '<div class="bbody">' + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
     }).join('');
   }
@@ -1243,7 +1248,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var it = IT[x[0]] || ['Item ' + x[0], 1, '', '', 0], u = upIds[x[0]], w = wuOf(x[0]);
       return '<li' + (u || w ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="it"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
         '<span class="sl">' + esc(it[3]) + (it[4] ? ' · level ' + it[4] : '') + (x[2] ? ' · ' + esc(x[2]) : '') + (x[3] ? ' · ' + esc(x[3]) : '') + (GAME && GAME.have && GAME.have[x[0]] ? '<span class="hv" title="From your Gear Snapshot file">✓ ' + esc(GAME.have[x[0]]) + '</span>' : '') + '</span></span>' +
-        (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + Math.round(x[1]) + '%</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (u ? '<span class="tg up">upgrade</span>' : '') + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + '">▲ ' + esc(owned(x[0]) ? ownLab(owned(x[0])) : /^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : '') + '</span></li>';
+        (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + Math.round(x[1]) + '%</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + (u ? '. It also beats the gear your route gives' : '') + '">▲ ' + esc(owned(x[0]) ? ownLab(owned(x[0])) : /^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : u ? '<span class="tg up">upgrade</span>' : '') + '</span></li>';
     }).join('') + '</ul>' + (hid ? '<p class="loot-hid">' + (l.length ? hid + ' more hidden by your loot filter' : 'All ' + hid + ' drops hidden by your loot filter') + '</p>' : '');
     if (!l.length) h = h.replace(/^<ul class="loot">[\s\S]*?<\/ul>/, '');
     // what you saw drop that the list doesn't have (Forever adds items to old bosses): green and better only

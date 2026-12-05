@@ -689,6 +689,12 @@ function pages() {
     !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && wu['Satyrskin Cloak'] === '▲ equip it' && cls === 'Warlock' && pc &&
       /^Worth a run now: Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
+    // one count tag per boss head and per drop (board 5 Dec): never the route's green "upgrade" beside the gold "▲ for you"
+    {
+      const two = await pg.evaluate(() => [...document.querySelectorAll('.boss .bh, .loot li:not(.lh)')].filter(e => e.querySelectorAll(':scope > .tg.up, :scope > .tg.wu, .tgs > .tg.up, .tgs > .tg.wu').length > 1).map(e => e.textContent.trim().slice(0, 50)));
+      const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .bh .tg.wu')].map(t => t.textContent + ' | ' + t.title));
+      !two.length && heads.length ? ok('dungeon', '/dungeons/#ragefire-chasm', `one count tag per boss and drop (${heads[0]})`) : fail('dungeon', '/dungeons/#ragefire-chasm', 'two count tags side by side: ' + JSON.stringify({ two, heads }));
+    }
     // your own kills (board 5 Dec): bosses matched to your loot log by creature id; a count ("2 of 4 kills"), never a guessed %
     const yo = await pg.evaluate(() => [...document.querySelectorAll('#bosses .boss')].map(b => ({ n: b.querySelector('.bname').textContent, k: (b.querySelector('.bh .tg.yo') || {}).textContent || '',
       rows: Object.fromEntries([...b.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.yo') || {}).textContent || ''])), x: (b.querySelector('.yo-x') || {}).textContent || '', up: (b.querySelector('.bh .tg.wu') || {}).textContent || '' })));
