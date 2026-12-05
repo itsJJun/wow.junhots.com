@@ -552,3 +552,16 @@ html.ws-site :is(.tab.on, button.on) i { color: var(--muted) !important; }
 html.ws-site :is(.tab.on, button.on) :is(.ck, .rd) { color: var(--ink) !important; }
 /* the gear-upgrade tag keeps its game arrow (the unboxed-marks rule above clears backgrounds) */
 html.ws-site span.tag.up { background: url(/assets/ui/hl-up-arrow.png) no-repeat left center / 12px 13px !important; padding-left: 16px !important; }
+/* ---- Gear upgrades (4 Dec Hearthlight pass) ---- */
+/* a card's own buy / craft line goes under the card, not squeezed beside the name (.vs was made for the 3-column list rows) */
+html.ws-site .sitem .vs { grid-column: 1 / -1; }
+/* the whole card opens on click, so item names on it don't need the hover-card underline; it shows on hover */
+html.ws-site :is(.sitem, .trow) [data-item] { text-decoration: none; }
+html.ws-site :is(.sitem, .trow):hover [data-item] { text-decoration: underline solid color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+html.ws-site :is(.trow, .sitem) :is(.tg, .wn) { white-space: nowrap; }
+/* the plan summary: three figures on one quiet line with thin rules between, not three boxed tiles */
+html.ws-site main.wrap:has(> section.gp) .tiles { gap: 0; }
+html.ws-site main.wrap:has(> section.gp) div.tile { border: 0 !important; border-image: none !important; border-radius: 0; background: none !important; padding: 2px 18px; border-left: 1px solid var(--line) !important; }
+html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-left: 0 !important; padding-left: 0; }
+@media (max-width: 760px) { html.ws-site main.wrap:has(> section.gp) div.tile { border-left: 0 !important; padding: 6px 0; border-top: 1px solid var(--line) !important; } html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-top: 0 !important; } }
+html.ws-site .sitem .shead .right .small { white-space: nowrap; }

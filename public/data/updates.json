@@ -27,6 +27,14 @@
   },
   {
     "date": "2026-12-04",
+    "kind": "fix",
+    "title": "Gear upgrades: cleaner cards",
+    "text": "A card's Buy and Craft prices now sit on their own line under the item instead of squeezing its name. Item names on cards drop the dotted underline (the whole card opens on click), and the plan's three totals sit on one quiet line instead of three boxes.",
+    "link": "/gear-upgrades/",
+    "linkText": "Gear upgrades"
+  },
+  {
+    "date": "2026-12-04",
     "kind": "new",
     "title": "Zones by level: where to quest at every level",
     "text": "The Quests page has a Zones by level view: every leveling zone, a small bar for each level showing how many quests it has, and its main range lit. It comes from Forever's own quests, so new zones like Zephras Isle, Riverglades and Mount Hyjal are in it. Pick your faction to hide the other side's zones, and click a zone to see its quests.",
