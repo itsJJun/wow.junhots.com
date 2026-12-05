@@ -60,6 +60,7 @@
 .cs-tag { justify-self: end; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 3px; letter-spacing: .02em; }
 .cs-tag.c { color: var(--chg); background: #e8c1701a; box-shadow: inset 0 0 0 1px #e8c17040; }
 .cs-tag.t { color: #d9b2ff; background: #b48cf01f; box-shadow: inset 0 0 0 1px #b48cf04d; cursor: help; }
+.cs-tag.t.have { color: #a6e3a1; background: #7fd18a1f; box-shadow: inset 0 0 0 1px #7fd18a55; }
 .cs-tag.n { color: var(--new); background: #7cc4ff17; box-shadow: inset 0 0 0 1px #7cc4ff3d; }
 /* what changed, in a few words (board review 5 Dec), and a tiny header over the list */
 .cs-hint { justify-self: end; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--chg); opacity: .9; }
@@ -175,3 +176,4 @@ html.ws-site[data-theme="light"] .cs-copy { color: var(--ink); background: color
 html.ws-site[data-theme="light"] .cs-copy.ok { color: #1f6b2c; background: #2d8a3e14; box-shadow: inset 0 0 0 1px #2d8a3e; }
 html.ws-site[data-theme="light"] .cs-mhow kbd { color: var(--ink); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
 html.ws-site[data-theme="light"] .cs-tag.t { color: #6b3fb5; background: #6b3fb514; box-shadow: inset 0 0 0 1px #6b3fb545; }
+html.ws-site[data-theme="light"] .cs-tag.t.have { color: #2f7a3a; background: #2f7a3a14; box-shadow: inset 0 0 0 1px #2f7a3a45; }
