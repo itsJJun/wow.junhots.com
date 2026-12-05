@@ -485,7 +485,7 @@ def build_home(updates):
     secs = ['<section class="ws-sec ws-tools"><h2>All tools</h2>%s</section>' % ''.join(cols)]
     latest = ''
     if updates:
-        latest = ('<section class="ws-sec"><h2>Latest updates</h2><div class="ws-ups">%s</div>'
+        latest = ('<section class="ws-sec ws-latest"><h2>Latest updates</h2><div class="ws-ups">%s</div>'
                   '<a href="/updates/" style="color:var(--muted);font-size:13px">All updates</a></section>' % ''.join(update_html(u, True) for u in [x for x in updates if x.get('kind') != 'fix'][:2]))
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'

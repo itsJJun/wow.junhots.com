@@ -391,11 +391,11 @@ function pages() {
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ rows: document.querySelectorAll('.gm-row').length, on: [...document.querySelectorAll('.gm-row.on .gm-nm')].map(x => x.textContent),
       dots: document.querySelectorAll('.gm-d').length, pies: document.querySelectorAll('.gm-pie').length, ter: document.querySelectorAll('.gm-ter image').length,
-      zone: (document.querySelector('.gm-zl b') || {}).textContent, best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'), you: (document.querySelector('.gm-you') || {}).textContent,
+      zone: (document.querySelector('.gm-zl b') || {}).textContent, zlOff: !!document.querySelector('.gm-zl') && !document.querySelector('.gm-map .gm-zl'), key: !!document.querySelector('.gm-key'), heads: document.querySelectorAll('.gm-lh span').length, fills: [...new Set([...document.querySelectorAll('.gm-d:not(.gm-pie)')].map(c => c.getAttribute('fill')))], best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'), you: (document.querySelector('.gm-you') || {}).textContent,
       sk: Object.fromEntries([...document.querySelectorAll('.gm-row')].map(r => [r.querySelector('.gm-nm').textContent, r.querySelector('.gm-sk').className.replace('gm-sk', '').trim()])) }));
     await pg.goto(BASE + 'gathering-map/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
     let s = await st();
-    s.rows >= 28 && s.dots > 100 && s.zone === 'Durotar' && s.best >= 5 && s.on.length ? ok('gather', '/gathering-map/', `Durotar: ${s.rows} herbs, ${s.dots} dots, ${s.on.join(', ')} on`) : fail('gather', '/gathering-map/', JSON.stringify(s).slice(0, 300));
+    s.rows >= 28 && s.dots > 100 && s.zone === 'Durotar' && s.zlOff && !s.key && s.heads === 4 && s.best >= 5 && s.on.length ? ok('gather', '/gathering-map/', `Durotar: ${s.rows} herbs, ${s.dots} dots, ${s.on.join(', ')} on`) : fail('gather', '/gathering-map/', JSON.stringify(s).slice(0, 300));
     // zoom in: the game's own minimap pictures (real ground) come in, and every one of them exists
     const m = await pg.$('.gm-map'), bx = await m.boundingBox();
     for (let i = 0; i < 6; i++) { await pg.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.mouse.wheel(0, -200); await pg.waitForTimeout(100); }
@@ -418,7 +418,7 @@ function pages() {
     await pg.keyboard.press('Escape');
     await until(pg, async () => /150/.test((await st()).you), 6000); s = await st();
     const good = s.on.every(n => ['or', 'ye', 'gr'].includes(s.sk[n]));
-    /Herbalism 150/.test(s.you) && /next: Fadeleaf at 160/.test(s.you) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
+    /Herbalism 150/.test(s.you) && /next: Fadeleaf at 160/.test(s.you) && s.key && s.zlOff && s.fills.every(f => ['#ff9a3d', '#ffd23f', '#5fd16a', '#a39d92'].includes(f)) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
       ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone} (first best zone ${s.firstCur ? '' : 'NOT '}current), on ${s.on}, Liferoot ${s.sk['Liferoot']}, Kingsblood ${s.sk['Kingsblood']}, Bruiseweed ${s.sk['Bruiseweed']}, Peacebloom ${s.sk['Peacebloom']}, Fadeleaf ${s.sk['Fadeleaf']}`);
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();

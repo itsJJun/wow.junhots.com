@@ -233,7 +233,7 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-tgrp { padding: 12px 0 4px; }
 .ws-tgrp h3 { margin: 0 0 8px; font: 600 11px/1 var(--body); letter-spacing: .28em; text-transform: uppercase; color: var(--gold) !important; display: flex; align-items: center; gap: 12px; }
 .ws-tgrp h3::after { content: ""; flex: 1; max-width: 1000px; height: 1px; background: linear-gradient(90deg, var(--gold-line), transparent 70%); }
-.ws-tcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 10px; }
+.ws-tcs { display: grid; grid-template-columns: repeat(auto-fit, minmax(228px, 1fr)); gap: 10px; }   /* auto-fit: a group's cards fill its row, no half-empty rows (board review 5 Dec) */
 .ws-tc { position: relative; display: flex; align-items: center; gap: 10px; min-height: 78px; padding: 10px 14px 10px 9px; border-radius: 7px; overflow: hidden; isolation: isolate;
   color: var(--ink) !important; text-decoration: none !important;
   background: linear-gradient(90deg, var(--panel) 38%, color-mix(in srgb, var(--panel) 70%, transparent)), var(--art) var(--ax) 45% / 300% auto no-repeat;
@@ -273,6 +273,13 @@ html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(
 .ws-up h3 { margin: 1px 0 3px; font-size: 15px; }
 .ws-up p { margin: 0; color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
 .ws-up a { color: var(--accent); }
+/* home: the two latest updates as picture cards, big enough to read (board review 5 Dec: the thumbnail was too small) */
+.ws-latest .ws-ups { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; gap: 14px; }
+.ws-latest .ws-up { grid-template-columns: 1fr; gap: 10px; padding: 10px 10px 14px; }
+.ws-latest .ws-up > img { width: 100%; height: auto; aspect-ratio: 2 / 1; object-position: top center; }
+.ws-latest .ws-up > div { padding: 0 4px; }
+.ws-latest .ws-up .ws-upic { display: none; }
+@media (max-width: 760px) { .ws-latest .ws-ups { grid-template-columns: 1fr; } }
 .ws-utabs { max-width: 880px; position: relative; }
 .ws-utabs > input { position: absolute; opacity: 0; pointer-events: none; }
 .ws-utabs > label { display: inline-flex; align-items: center; gap: 7px; margin: 0 4px 14px 0; padding: 6px 14px; border-radius: 999px; cursor: pointer;
