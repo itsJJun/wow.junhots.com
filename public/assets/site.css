@@ -229,21 +229,40 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-steps .ws-card::before { counter-increment: s; content: counter(s); grid-row: span 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
   font: 600 12px var(--body); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line2); }
 .ws-steps .ws-card:first-child::before { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-.ws-dir { display: grid; border-top: 1px solid var(--line); }   /* every tool once: one row per category */
-.ws-drow { display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.ws-drow h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted) !important; }
-.ws-drow > div { display: flex; flex-wrap: wrap; gap: 8px; }
-.ws-tool { display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
-  color: var(--ink); text-decoration: none; transition: border-color .12s, background-color .12s; }
-.ws-tool:hover { background: var(--raised); border-color: var(--line2); }
-.ws-tool img { width: 32px; height: 32px; border-radius: 8px; }
-.ws-tool span { display: grid; line-height: 1.25; }
-.ws-tool b { font-size: 14px; font-weight: 500; }
-.ws-tool small { font-size: 12.5px; color: var(--muted); }
-@media (max-width: 640px) { .ws-drow { grid-template-columns: 1fr; } }
+/* ---- Home "All tools": cards by group (5 Dec, idea #2 rich look). Ring medallion icon, faded zone art per group, one true fact. ---- */
+.ws-tgrp { padding: 12px 0 4px; }
+.ws-tgrp h3 { margin: 0 0 8px; font: 600 11px/1 var(--body); letter-spacing: .28em; text-transform: uppercase; color: var(--gold) !important; display: flex; align-items: center; gap: 12px; }
+.ws-tgrp h3::after { content: ""; flex: 1; max-width: 1000px; height: 1px; background: linear-gradient(90deg, var(--gold-line), transparent 70%); }
+.ws-tcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 10px; }
+.ws-tc { position: relative; display: flex; align-items: center; gap: 10px; min-height: 78px; padding: 10px 14px 10px 9px; border-radius: 7px; overflow: hidden; isolation: isolate;
+  color: var(--ink) !important; text-decoration: none !important;
+  background: linear-gradient(90deg, var(--panel) 38%, color-mix(in srgb, var(--panel) 70%, transparent)), var(--art) var(--ax) 45% / 300% auto no-repeat;
+  background-blend-mode: normal, luminosity; box-shadow: inset 0 0 0 1px var(--line);
+  transition: transform .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1); }
+.ws-tc::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 90% at 100% 0, rgba(255,200,120,.08), transparent 60%); }
+.ws-tc .cr { width: 46px; height: 46px; flex: none; display: grid; place-items: center;
+  background: url(/assets/ui/hl-ring-in.png) center / 39px no-repeat, url(/assets/ui/hl-ring.png) center / 46px no-repeat; transition: filter .2s cubic-bezier(.4,0,.2,1); }
+.ws-tc .cr img { width: 27px; height: 27px; border-radius: 50%; }
+.ws-tc .tx { display: grid; gap: 1px; min-width: 0; line-height: 1.3; }
+.ws-tc b { font-size: 15px; font-weight: 600; }
+.ws-tc small { font-size: 12.5px; color: var(--muted); }
+.ws-tc em { font-style: normal; font-size: 11.5px; color: var(--gold); margin-top: 1px; }
+.ws-tc small, .ws-tc em, .ws-tc b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-tc .new { position: absolute; top: 8px; right: 8px; font: 700 9px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: #1c1406; background: linear-gradient(#ffd98a, #e0a54c); padding: 3px 5px; border-radius: 3px; }
+.ws-tc.is-new { box-shadow: inset 0 0 0 1px #c08a3e, 0 0 14px rgba(224,165,76,.14); }
+.ws-tc:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px #c08a3e, 0 0 0 1px rgba(224,165,76,.25), 0 8px 22px rgba(0,0,0,.4), 0 0 18px rgba(224,165,76,.16); }
+.ws-tc:hover .cr { filter: drop-shadow(0 0 6px rgba(255,190,90,.55)); }
+.ws-tc:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+html.ws-site[data-theme="light"] .ws-tc em { color: var(--hl-bronze); }
+html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(--hl-bronze), 0 6px 16px rgba(60,40,10,.16); }
+@media (max-width: 640px) { .ws-tcs { grid-template-columns: 1fr; gap: 8px; } .ws-tc { min-height: 66px; } }
+@media (prefers-reduced-motion: reduce) { .ws-tc, .ws-tc .cr { transition: none; } .ws-tc:hover { transform: none; } }
 .ws-ups { display: grid; gap: 10px; max-width: 880px; }
 .ws-up { display: grid; grid-template-columns: 168px 1fr; gap: 14px; align-items: start; padding: 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
 .ws-up img { width: 168px; height: 94px; object-fit: cover; object-position: top left; border-radius: 7px; border: 1px solid var(--line); background: var(--raised); }
+.ws-upic { width: 168px; height: 94px; display: grid; place-items: center; border-radius: 7px; border: 1px solid var(--line);
+  background: url(/assets/ui/hl-ring-in.png) center / 50px no-repeat, url(/assets/ui/hl-ring.png) center / 62px no-repeat, radial-gradient(ellipse at center, #2a1f14, var(--raised) 70%); }
+.ws-up .ws-upic img { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; object-fit: cover; }
 .ws-up time { color: var(--muted); font-size: 12.5px; }
 .ws-up h3 { margin: 1px 0 3px; font-size: 15px; }
 .ws-up p { margin: 0; color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
@@ -276,6 +295,7 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
   .ws-hero p { font-size: 15px; }
   .ws-up { grid-template-columns: 1fr; }
   .ws-up img { width: 100%; height: auto; aspect-ratio: 16 / 7; }
+  .ws-upic { width: 100%; height: auto; aspect-ratio: 16 / 7; }
 }
 
 /* ---- About / data sources */
@@ -393,7 +413,6 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
 .ws-main > .ws-sec > h2 { font-family: var(--head) !important; font-size: 20px !important; font-weight: 400 !important; color: var(--ink) !important;
   display: flex; align-items: center; gap: 12px; }
 .ws-main > .ws-sec > h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold-line), transparent); }
-.ws-drow h3 { color: color-mix(in srgb, var(--gold) 70%, var(--muted)) !important; }
 
 /* ---- Home top: map art for new visitors; your character once your game files are loaded (site.js homeTop) ---- */
 .ws-top { position: relative; display: grid; gap: 34px; align-items: center; min-height: 300px; padding: 44px 36px 34px;
