@@ -15,6 +15,10 @@ fix from the 5 Dec re-compare with Forever Leveling BiS 1.12.1 and GearQuest 1.4
 7. Level 60 is scored on boss fights, not leveling (gen.DUNGEON): no health back between fights, so warriors and rogues
    get no Spirit there; damage dealers still value Stamina (dying to raid-wide damage) and casters value hit (bosses are
    2-3 levels above you). check_caps.py (engine, run by run.sh) checks that hit stops counting past the cap.
+8. Level 60 board review (5 Dec): ranged hunters stand at range at a boss, so their melee weapon's damage is worth ~0;
+   running short of mana is a smooth split between two ways to fight (boss.mix), never all or nothing; Balance values
+   mana there (its kit weapon was Energetic Rod, 48 mana back on every spell, so mana never counted; such weapons are
+   left out of the weight kit, runner.ENERGIZERS).
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -90,6 +94,18 @@ for c, specs in W.items():
         if c in ('WARRIOR', 'ROGUE'): ok(st.get('spi', 0) == 0, '%s %s at level 60: Spirit %.2f (no health back between boss fights)' % (c, s, st.get('spi', 0)))
 for c, s in (('MAGE', 'arcane'), ('PRIEST', 'shadow'), ('WARLOCK', 'demonology'), ('DRUID', 'balance'), ('SHAMAN', 'elemental')):
     ok(W[c][s]['b'][-1][1].get('hitPct', 0) > 1.0, '%s %s at level 60: hit %.2f against a boss 2-3 levels up' % (c, s, W[c][s]['b'][-1][1].get('hitPct', 0)))
+
+# 8. level 60 board review
+from boss import mix
+for s in ('beastmastery', 'marksmanship', 'survival'):
+    st = W['HUNTER'][s]['b'][-1][1]
+    ok(st.get('dps', 0) <= 0.02 * st.get('rangedDps', 0), 'HUNTER %s at level 60: melee weapon damage %.2f vs ranged %.2f (a hunter stands at range at a boss)' % (s, st.get('dps', 0), st.get('rangedDps', 0)))
+lo, hi, D = (200.0, 5.0), (300.0, 50.0), 240.0
+ys = [mix(D, M, lo, hi) for M in range(0, 15001)]   # 1 mana steps
+ok(all(y2 >= y1 - 1e-9 for y1, y2 in zip(ys, ys[1:])), 'boss.mix: more mana must never do less damage')
+ok(max(y2 - y1 for y1, y2 in zip(ys, ys[1:])) < 0.5, 'boss.mix: no jump as mana runs short (all or nothing)')
+ok(abs(mix(D, hi[1] * D, lo, hi) - hi[0]) < 1e-9 and abs(mix(D, lo[1] * D, lo, hi) - lo[0]) < 1e-9, 'boss.mix: ends at each tier')
+ok(W['DRUID']['balance']['b'][-1][1].get('manargn', 0) > 0, 'DRUID balance at level 60: mp5 %.2f (mana must count at a boss)' % W['DRUID']['balance']['b'][-1][1].get('manargn', 0))
 
 for b in bad: print('FAIL', b)
 print('stat weight checks: %d failed' % len(bad))
