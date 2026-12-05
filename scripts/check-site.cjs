@@ -783,7 +783,8 @@ function pages() {
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ zone: (document.querySelector('.rr-zl b') || {}).textContent, rows: document.querySelectorAll('.rr-r').length,
-      nums: [...document.querySelectorAll('.rr-r .rr-no')].map(x => x.textContent).join(','), pins: [...document.querySelectorAll('.rr-pin text')].map(x => x.textContent).sort((a, b) => a - b).join(','),
+      nums: [...document.querySelectorAll('.rr-r .rr-no')].map(x => x.textContent).join(','), pins: (() => { const n = {}; document.querySelectorAll('.rr-r').forEach(li => { n[li.dataset.id] = (li.querySelector('.rr-no') || {}).textContent; });
+        return [...document.querySelectorAll('.rr-pin text')].map(x => x.textContent).concat([...document.querySelectorAll('.rr-cl')].flatMap(c => c.dataset.ids.split(',').map(i => n[i]))).sort((a, b) => a - b).join(','); })(),
       on: (document.querySelector('.rr-r.on .rr-tx b') || {}).textContent || '', rings: document.querySelectorAll('.rr-sp circle').length, loot: document.querySelectorAll('.rr-r.on .rr-loot a').length,
       where: (document.querySelector('.rr-r.on .rr-where') || {}).textContent || '', news: document.querySelectorAll('.rr-r .rr-new').length, nomap: !!document.querySelector('.rr-map.grid .rr-nomap'),
       ter: document.querySelectorAll('.rr-ter image').length, wide: document.documentElement.scrollWidth > innerWidth + 1, names: [...document.querySelectorAll('.rr-r .rr-tx b')].map(x => x.textContent) }));
@@ -818,7 +819,33 @@ function pages() {
     await pg.goto(BASE + 'rares/?z=a16593', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
     await pg.click('.rr-r .rr-rb'); await pg.waitForTimeout(200); s = await st();
     s.zone === 'Zephras Isle' && s.nomap && s.rings > 0 && /any of \d+ spots/.test(s.where) ? ok('rares', '/rares/?z=a16593', `Zephras Isle (no map yet): ${s.rows} rares, ${s.rings} spots on a grid`) : fail('rares', '/rares/?z=a16593', JSON.stringify(s).slice(0, 300));
+    // The Barrens (board review 2): no two markers cover each other, close ones are a bubble with a count, a key says what the colours mean
+    await pg.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); await pg.waitForTimeout(200);
+    const ov = () => pg.evaluate(() => { const b = [...document.querySelectorAll('.rr-pin circle, .rr-cl rect')].map(c => c.getBoundingClientRect()); let n = 0;
+      for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const dx = (b[i].x + b[i].width / 2) - (b[j].x + b[j].width / 2), dy = (b[i].y + b[i].height / 2) - (b[j].y + b[j].height / 2);
+        if (Math.abs(dx) < (b[i].width + b[j].width) / 2 - 3 && Math.abs(dy) < (b[i].height + b[j].height) / 2 - 3) n++; }
+      return { n, pins: document.querySelectorAll('.rr-pin').length, cl: [...document.querySelectorAll('.rr-cl')].map(c => c.dataset.ids.split(',').length), key: (document.querySelector('.rr-key') || {}).textContent || '' }; });
+    let o = await ov(); s = await st();
+    o.n === 0 && o.cl.length > 0 && s.nums === s.pins && /Rare elite/.test(o.key) && /Close together/.test(o.key)
+      ? ok('rares', '/rares/?z=1413', `The Barrens: no markers cover each other, ${o.cl.length} bubbles (${o.cl.join(', ')}), key under the map`) : fail('rares', '/rares/?z=1413', JSON.stringify({ o, nums: s.nums, pins: s.pins }).slice(0, 300));
+    // hover a bubble: who is in it; click it: zoom in and its rares get their own pins
+    const big = await pg.$$eval('.rr-cl', cs => { let i = 0; cs.forEach((c, k) => { if (c.dataset.ids.split(',').length > cs[i].dataset.ids.split(',').length) i = k; }); return i; });
+    const cl0 = (await pg.$$('.rr-cl'))[big], ids0 = (await cl0.getAttribute('data-ids')).split(',');
+    await cl0.hover({ force: true }); await pg.waitForTimeout(120);
+    const tip = await pg.$eval('.rr-tip', t => ({ hid: t.hidden, n: t.querySelectorAll('.rr-tl li').length }));
+    await cl0.click({ force: true }); await pg.waitForTimeout(250); o = await ov();
+    const own = await pg.$$eval('.rr-pin', (ps, ids) => ps.filter(p => ids.includes(p.dataset.id)).length, ids0);
+    !tip.hid && tip.n === ids0.length && own >= 2 && o.n === 0 ? ok('rares', '/rares/?z=1413', `a bubble of ${ids0.length} lists them on hover; a click zooms in (${own} own pins)`) : fail('rares', '/rares/?z=1413', JSON.stringify({ tip, own, o }).slice(0, 300));
     pg.errs.length ? fail('rares', '/rares/', pg.errs.join(' | ')) : ok('rares', '/rares/', 'no script errors');
+    // your level (My character 57): Durotar's rares give no XP, so they fade, and the key says why
+    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ level: 57 })));
+    await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    const lo = await pg.evaluate(() => ({ rows: document.querySelectorAll('.rr-r').length, lo: document.querySelectorAll('.rr-r.lo').length, pins: document.querySelectorAll('.rr-pin.lo, .rr-cl.lo').length, key: (document.querySelector('.rr-key') || {}).textContent }));
+    await pg.goto(BASE + 'rares/?z=1452', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    const hi = await pg.evaluate(() => document.querySelectorAll('.rr-r.lo').length);
+    await pg.evaluate(() => localStorage.removeItem('wf-char'));
+    lo.rows > 0 && lo.lo === lo.rows && lo.pins > 0 && /no XP for you at level 57/.test(lo.key) && hi === 0
+      ? ok('rares', '/rares/', `level 57: Durotar's ${lo.rows} rares fade (no XP), Winterspring's don't`) : fail('rares', '/rares/', JSON.stringify({ lo, hi }));
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.rr-r')).length > 0, 10000);

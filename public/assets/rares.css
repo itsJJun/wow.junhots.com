@@ -76,7 +76,12 @@
 .rr-pin text { fill: #15110c; font-family: Inter, system-ui, sans-serif; font-weight: 800; text-anchor: middle; pointer-events: none; }
 .rr-pin:hover circle { stroke: #fff; }
 .rr-pin.on circle { stroke: #fff; filter: drop-shadow(0 0 .6px #fff); }
-.rr-pin.dim { opacity: .35; }
+.rr-pin.dim, .rr-cl.dim { opacity: .35; }
+.rr-pin.lo:not(.on) circle { fill: #8a8378; } .rr-pin.lo.el:not(.on) circle { fill: #9c8556; }   /* grey to you: no XP */
+.rr-cl { cursor: pointer; transition: opacity .15s var(--ease); }
+.rr-cl rect { fill: #1d150dee; stroke: #e6d3a8; }
+.rr-cl text { fill: #f4e6c4; font-family: Inter, system-ui, sans-serif; font-weight: 800; text-anchor: middle; pointer-events: none; }
+.rr-cl:hover rect, .rr-cl.on rect { stroke: #fff; } .rr-cl.lo { opacity: .6; }
 .rr-pins { filter: drop-shadow(0 1px 1.4px rgba(0, 0, 0, .85)); }
 .rr-sp circle { fill: var(--silver); stroke: #000; }
 .rr-sp.el circle { fill: var(--gold); }
@@ -91,13 +96,24 @@
 .rr-zbtn button:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
 .rr-hint { position: absolute; right: 10px; bottom: 10px; margin: 0; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; color: #d9cdb5; background: #0d0a07c7; box-shadow: 0 0 0 1px #00000080; pointer-events: none; }
 .rr-tip { position: absolute; z-index: 3; pointer-events: none; display: grid; gap: 2px; padding: 7px 11px; border-radius: 4px; max-width: 300px;
-  background: #0d0a07f2; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6b4f2c, 0 6px 16px #000a; }
+  background: #0d0a07; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6b4f2c, 0 6px 16px #000a; }
 .rr-tip b { font-size: 14px; color: #ece2cc; } .rr-tip em { font-style: normal; font-size: 12.5px; color: #c4b8a1; } .rr-tip small { font-size: 12px; color: #a0947f; }
 .rr-map.grid { background: radial-gradient(ellipse at 50% 45%, #2a2117, #120e0a 75%); }
 .rr-gl line { stroke: #ffffff12; }
 .rr-nomap { position: absolute; left: 10px; top: 10px; margin: 0; padding: 4px 10px; border-radius: 4px; font-size: 12.5px; color: #d9cdb5; background: #0d0a07c7; box-shadow: 0 0 0 1px #00000080; pointer-events: none; }
 .rr-lead line { stroke: #000c; } .rr-lead circle { fill: #f4ead6; stroke: #000; stroke-width: .2; }
 .rr-lead.dim { opacity: .35; }
+.rr-tl { list-style: none; margin: 3px 0 2px; padding: 0; display: grid; gap: 2px; font-size: 13px; color: #ece2cc; }
+.rr-tl i { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-right: 7px; border-radius: 99px; font: 800 10.5px/1 Inter, system-ui, sans-serif; color: #15110c; background: var(--silver); }
+.rr-tl .el i { background: var(--gold); } .rr-tl small { color: #a0947f; font-size: 11.5px; }
+/* the key under the map */
+.rr-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0 2px; font-size: 12.5px; color: var(--gquiet); }
+.rr-key span { display: inline-flex; align-items: center; gap: 6px; }
+.rr-kp { width: 11px; height: 11px; border-radius: 99px; background: var(--silver); box-shadow: 0 0 0 1px #000; }
+.rr-kp.el { background: var(--gold); } .rr-kp.lo { background: #8a8378; }
+.rr-kc { display: inline-grid; place-items: center; height: 17px; padding: 0 7px; border-radius: 99px; font: 800 10px/1 Inter, system-ui, sans-serif; font-style: normal;
+  color: #f4e6c4; background: #1d150d; box-shadow: inset 0 0 0 1.5px #e6d3a8, 0 0 0 1px #000; }
+.rr-r.lo:not(.on) .rr-tx { opacity: .55; }
 @media (max-width: 900px) {
   .rr-body { grid-template-columns: 1fr; gap: 10px; }
   .rr-side { display: contents; }   /* phone: zone first, then the map, then search and the list */
@@ -119,4 +135,5 @@ html.ws-site[data-theme="light"] .rr .q1t { color: var(--ink); } html.ws-site[da
 html.ws-site[data-theme="light"] .rr .q4t { color: #7b2fb5; } html.ws-site[data-theme="light"] .rr .q5t { color: #b35a00; }
 html.ws-site[data-theme="light"] .rr-pin circle { fill: #d5dbe3; } html.ws-site[data-theme="light"] .rr-pin.el circle { fill: #f0c060; }
 html.ws-site[data-theme="light"] .rr-no { color: #1a1510; }
+html.ws-site[data-theme="light"] .rr-kp { box-shadow: 0 0 0 1px #0006; } html.ws-site[data-theme="light"] .rr-kp.el { background: #f0c060; } html.ws-site[data-theme="light"] .rr-kp:not(.el):not(.lo) { background: #d5dbe3; }
 @media (prefers-reduced-motion: reduce) { .rr *, .rr *::before { transition: none !important; animation: none !important; } }

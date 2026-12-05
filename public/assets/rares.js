@@ -15,6 +15,10 @@
   var P = new URLSearchParams(location.search);
   var S = { z: P.get('z') || '', r: +P.get('r') || 0, f: ({ elite: 1, new: 1 })[P.get('f')] ? P.get('f') : '', q: P.get('q') || '', hov: 0 };
   var V = { s: 1, cx: 50, cy: 50 * AR };
+  var who = window.WFCHAR ? WFCHAR.get() : {}, ME = +who.level || 0;   // your level: the game file wins over My character
+  // the game's grey level: a monster at or below it gives you no XP
+  var grey = function (L) { return L <= 5 ? 0 : L < 40 ? L - Math.floor(L / 10) - 5 : L < 60 ? L - Math.floor(L / 5) - 1 : L - 9; };
+  var low = function (r) { return ME > 0 && r[3] <= grey(ME); };
 
   var lv = function (r) { return r[2] === r[3] ? 'Level ' + r[2] : 'Level ' + r[2] + '–' + r[3]; };
   var kind = function (r) { return r[4] === 2 ? 'Rare elite' : 'Rare'; };
@@ -43,7 +47,7 @@
   }
   function row(r, withZone) {
     var on = r[0] === S.r;
-    return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + '" data-id="' + r[0] + '">' +
+    return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + (low(r) ? ' lo" title="Grey to you: no XP at level ' + ME : '') + '" data-id="' + r[0] + '">' +
       '<button type="button" class="rr-rb" aria-expanded="' + on + '"><span class="rr-no">' + (withZone ? '' : NUM[r[0]]) + '</span>' +
       '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lv(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
       (withZone ? ' · ' + esc(D.z[r[6]][0]) : '') + '</small>' + (on ? '' : loot(r)) + '</span></button>' +
@@ -78,6 +82,8 @@
         '<div class="rr-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
         (hasMap(S.z) ? '' : '<p class="rr-nomap">No map of ' + esc(z[0]) + ' in the game files yet: spots by their map position</p>') +
         '<div class="rr-tip" role="tooltip" hidden></div><p class="rr-hint">' + (S.r ? 'Every spot it can be at · ' : 'Pick a rare to see its spots · ') + 'scroll to zoom</p></figure>' +
+      '<p class="rr-key"><span><i class="rr-kp"></i>Rare</span><span><i class="rr-kp el"></i>Rare elite</span><span><i class="rr-kc">3 rares</i>Close together: click to zoom in</span>' +
+        (list.some(low) ? '<span><i class="rr-kp lo"></i>Faded: no XP for you at level ' + ME + '</span>' : '') + '</p>' +
       '</div></div>';
     draw(); save();
   }
@@ -115,24 +121,44 @@
       sl.forEach(function (p) { g += '<circle cx="' + f2(p[0]) + '" cy="' + f2(p[1] * AR) + '" r="' + f2(sr) + '" stroke-width="' + f2(1.4 * px) + '"/>'; });
       h += '<g class="rr-sp' + (r[4] === 2 ? ' el' : '') + (focus !== lastFocus ? ' rr-fade' : '') + '">' + g + '</g>';   // fades in once, not on every zoom
     });
-    var R = (w < 600 ? 9 : 11) * px, g = '', lines = '', put = [];
-    // place pins in list order; one that would cover another moves to the nearest free place around its spot
-    var at = {};
-    list.forEach(function (r) {
-      var p = pinAt(r), x = p[0], y = p[1] * AR, best = [x, y];
-      var free = function (q) { return put.every(function (o) { return (o[0] - q[0]) * (o[0] - q[0]) + (o[1] - q[1]) * (o[1] - q[1]) >= 3.6 * R * R; }); };
+    var R = (w < 600 ? 9 : 11) * px, g = '', lines = '', put = [], items = [], anc = {}, used = {};
+    list.forEach(function (r) { var p = pinAt(r); anc[r[0]] = [p[0], p[1] * AR]; });
+    // 3 or more pins this close become one bubble with a count (click it to zoom in); the picked rare always keeps its own pin
+    var CR = 2.6 * R, near = function (a, b) { return (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) < CR * CR; };
+    list.slice().sort(function (a, b) { return (b[0] === S.r) - (a[0] === S.r); }).forEach(function (r) {   // the picked rare first: it keeps its true spot
+      if (used[r[0]]) return; used[r[0]] = 1;
+      var mem = [r];
+      if (r[0] !== S.r && V.s < 8) list.forEach(function (o) { if (!used[o[0]] && o[0] !== S.r && near(anc[r[0]], anc[o[0]])) mem.push(o); });
+      if (mem.length < 3) { items.push({ r: r, x: anc[r[0]][0], y: anc[r[0]][1] }); return; }
+      var cx = 0, cy = 0; mem.forEach(function (o) { used[o[0]] = 1; cx += anc[o[0]][0]; cy += anc[o[0]][1]; });
+      items.push({ m: mem, x: cx / mem.length, y: cy / mem.length });
+    });
+    // one that would cover another moves to the nearest free place around its spot, with a thin line back to it
+    var pw = function (it) { return it.m ? R * (1.25 + .5 * (String(it.m.length).length + 6) * .56 * .9) : R; };   // half the width of a pin or a pill
+    items.forEach(function (it) {
+      var x = it.x, y = it.y, best = [x, y], hw = pw(it);
+      var free = function (q) { return put.every(function (o) { return Math.abs(o[0] - q[0]) >= .95 * (o[2] + hw) || Math.abs(o[1] - q[1]) >= 1.9 * R; }); };
       if (!free(best)) {
         search: for (var ring = 1; ring <= 4; ring++) for (var k = 0; k < 12; k++) {
           var a = k / 12 * 2 * Math.PI - Math.PI / 2, q = [x + Math.cos(a) * ring * 2 * R, y + Math.sin(a) * ring * 2 * R];
           if (free(q)) { best = q; break search; }
         }
       }
-      put.push(best); at[r[0]] = [x, y, best[0], best[1]];
+      put.push([best[0], best[1], hw]); it.c = [x, y, best[0], best[1]];
     });
-    list.slice().sort(function (a, b) { return (a[0] === focus) - (b[0] === focus); }).forEach(function (r) {   // the picked pin last, so it sits on top
-      var c = at[r[0]], dim = focus && r[0] !== focus ? ' dim' : '', on = r[0] === focus ? ' on' : '';
+    var has = function (it, id) { return it.r ? it.r[0] === id : it.m.some(function (o) { return o[0] === id; }); };
+    items.sort(function (a, b) { return has(a, focus) - has(b, focus); }).forEach(function (it) {   // the picked pin last, so it sits on top
+      var c = it.c, inF = focus && has(it, focus), dim = focus && !inF ? ' dim' : '', on = inF ? ' on' : '';
       if (c[0] !== c[2] || c[1] !== c[3]) lines += '<g class="rr-lead' + dim + '"><line x1="' + f2(c[0]) + '" y1="' + f2(c[1]) + '" x2="' + f2(c[2]) + '" y2="' + f2(c[3]) + '" stroke-width="' + f2(1.5 * px) + '"/><circle cx="' + f2(c[0]) + '" cy="' + f2(c[1]) + '" r="' + f2(2.5 * px) + '"/></g>';
-      g += '<g class="rr-pin' + (r[4] === 2 ? ' el' : '') + (r[5] ? ' nw' : '') + dim + on + '" data-id="' + r[0] + '" transform="translate(' + f2(c[2]) + ' ' + f2(c[3]) + ')">' +
+      if (it.m) {
+        var hw = pw(it), ids = it.m.map(function (o) { return o[0]; });
+        g += '<g class="rr-cl' + dim + on + (it.m.every(low) ? ' lo' : '') + '" data-ids="' + ids.join(',') + '" transform="translate(' + f2(c[2]) + ' ' + f2(c[3]) + ')">' +
+          '<rect x="' + f2(-hw) + '" y="' + f2(-R) + '" width="' + f2(2 * hw) + '" height="' + f2(2 * R) + '" rx="' + f2(R) + '" stroke-width="' + f2(2 * px) + '"/>' +
+          '<text y="' + f2(R * .34) + '" font-size="' + f2(R * .9) + '">' + it.m.length + ' rares</text></g>';
+        return;
+      }
+      var r = it.r;
+      g += '<g class="rr-pin' + (r[4] === 2 ? ' el' : '') + (r[5] ? ' nw' : '') + (low(r) ? ' lo' : '') + dim + on + '" data-id="' + r[0] + '" transform="translate(' + f2(c[2]) + ' ' + f2(c[3]) + ')">' +
         '<circle r="' + f2(R) + '" stroke-width="' + f2(2 * px) + '"/><text y="' + f2(R * .36) + '" font-size="' + f2(R * (NUM[r[0]] > 9 ? .95 : 1.1)) + '">' + NUM[r[0]] + '</text></g>';
     });
     h += lines; lastFocus = focus;
@@ -153,6 +179,15 @@
     sl.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1] * AR); y1 = Math.max(y1, p[1] * AR); });
     var s = Math.min(3, 100 / (x1 - x0 + 24), 100 * AR / (y1 - y0 + 16));
     V = { s: Math.max(1, s), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  }
+  function open(cg) {
+    var ids = cg.dataset.ids.split(',').map(Number), pts = ids.map(function (id) { var p = pinAt(D.r.filter(function (x) { return x[0] === id; })[0]); return [p[0], p[1] * AR]; }), d = 1e9;
+    for (var a = 0; a < pts.length; a++) for (var b = a + 1; b < pts.length; b++) d = Math.min(d, Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]));
+    var w = root.querySelector('.rr-mv').clientWidth || 800, Rm = (w < 600 ? 9 : 11) * 100 / w;   // a pin's size in map units at 1x
+    var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; pts.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+    var all = Math.min(100 / (x1 - x0 + 8 * Rm), 100 * AR / (y1 - y0 + 6 * Rm)), apart = d > 0 ? 2.6 * Rm / d * 1.15 : 8;
+    V = { s: cl(Math.max(V.s * 1.4, Math.min(all, apart)), 1, 8), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }; draw();
+    var tp = root.querySelector('.rr-tip'); if (tp) tp.hidden = true;
   }
   function pick(id, fromMap) {
     S.r = S.r === id && !fromMap ? 0 : id;
@@ -175,7 +210,8 @@
   });
   root.addEventListener('click', function (e) {
     if (drag && drag.moved) return;
-    var t = e.target.closest('[data-f],[data-zoom],.rr-rb,.rr-pin'); if (!t) return;
+    var t = e.target.closest('[data-f],[data-zoom],.rr-rb,.rr-pin,.rr-cl'); if (!t) return;
+    if (t.classList.contains('rr-cl')) { open(t); return; }
     if (t.dataset.f != null) { S.f = t.dataset.f; render(); return; }
     if (t.dataset.zoom) { zoom(+t.dataset.zoom > 0 ? 1.6 : 1 / 1.6); return; }
     if (t.classList.contains('rr-pin')) { pick(+t.dataset.id, true); return; }
@@ -209,11 +245,18 @@
       if (drag.moved) { V.cx = drag.cx - dx * k; V.cy = drag.cy - dy * k; draw(); }
       return;
     }
-    var c = e.target.closest('.rr-pin'), tp = root.querySelector('.rr-tip'); if (!tp) return;
+    var c = e.target.closest('.rr-pin,.rr-cl'), tp = root.querySelector('.rr-tip'); if (!tp) return;
     if (!c || !m) { tp.hidden = true; return; }
-    var r = D.r.filter(function (x) { return x[0] === +c.dataset.id; })[0], bx = m.getBoundingClientRect();
-    tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lv(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em><small>' + where(r) +
-      (r[8].length ? ' · drops ' + esc(D.i[r[8][0]][0]) + (r[8].length > 1 ? ' and ' + (r[8].length - 1) + ' more' : '') : '') + '</small>';
+    var bx = m.getBoundingClientRect(), byId = function (id) { return D.r.filter(function (x) { return x[0] === id; })[0]; };
+    if (c.dataset.ids) {
+      tp.innerHTML = '<b>' + c.dataset.ids.split(',').length + ' rares close together</b><ul class="rr-tl">' + c.dataset.ids.split(',').map(function (id) { var r = byId(+id);
+        return '<li class="' + (r[4] === 2 ? 'el' : '') + '"><i>' + NUM[r[0]] + '</i>' + esc(r[1]) + ' <small>' + lv(r).replace('Level ', '') + '</small></li>'; }).join('') + '</ul><small>Click to zoom in</small>';
+    } else {
+      var r = byId(+c.dataset.id);
+      tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lv(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em><small>' + where(r) +
+        (r[8].length ? ' · drops ' + esc(D.i[r[8][0]][0]) + (r[8].length > 1 ? ' and ' + (r[8].length - 1) + ' more' : '') : '') + '</small>' +
+        (low(r) ? '<small>Grey to you: no XP at level ' + ME + '</small>' : '');
+    }
     tp.hidden = false;
     var tw = tp.offsetWidth, th = tp.offsetHeight, mx = e.clientX - bx.left, my = e.clientY - bx.top;
     tp.style.left = (mx + 16 + tw > bx.width - 6 ? mx - 16 - tw : mx + 16) + 'px';
@@ -228,12 +271,46 @@
   });
   addEventListener('resize', function () { draw(); });
 
+  function parseLua(src) {
+    var i = 0, n = src.length;
+    function ws() { for (;;) { while (i < n && /\s/.test(src[i])) i++; if (src[i] === '-' && src[i + 1] === '-') { while (i < n && src[i] !== '\n') i++; } else return; } }
+    function str() { var q = src[i++], s = ''; while (i < n && src[i] !== q) { if (src[i] === '\\') { i++; var c = src[i]; s += c === 'n' ? '\n' : c === 't' ? '\t' : c; } else s += src[i]; i++; } i++; return s; }
+    function val() {
+      ws(); var c = src[i];
+      if (c === '{') return tbl();
+      if (c === '"' || c === "'") return str();
+      var m = /^(-?[0-9.]+(?:e[-+]?\d+)?|true|false|nil)/i.exec(src.slice(i, i + 40));
+      if (m) { i += m[0].length; return m[0] === 'true' ? true : m[0] === 'false' ? false : m[0] === 'nil' ? null : +m[0]; }
+      throw new Error('bad lua at ' + i);
+    }
+    function tbl() {
+      i++; var o = {}, k = 1;
+      for (;;) {
+        ws(); if (src[i] === '}') { i++; return o; }
+        if (src[i] === '[') { i++; var key = val(); ws(); i++; ws(); i++; o[key] = val(); }
+        else { var m = /^[A-Za-z_]\w*\s*=(?!=)/.exec(src.slice(i, i + 80)); if (m) { i += m[0].length; o[m[0].replace(/\s*=$/, '')] = val(); } else o[k++] = val(); }
+        ws(); if (src[i] === ',' || src[i] === ';') i++;
+      }
+    }
+    var out = {};
+    for (;;) { ws(); if (i >= n) return out; var m = /^([A-Za-z_]\w*)\s*=/.exec(src.slice(i, i + 200)); if (!m) return out; i += m[0].length; out[m[1]] = val(); }
+  }
+  function game() {
+    if (!window.wsFiles || !wsFiles.get) return;
+    wsFiles.get('snap').then(function (rec) {
+      if (!rec || !rec.data) return;
+      var db; try { db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB; } catch (e) { return; }
+      var l = db && +db.level; if (!l || l === ME) return;
+      ME = l; if (D) { var keep = V; render(); V = keep; draw(); }
+    }).catch(function () {});
+  }
+
   Promise.all([fetch('/rares/data/rares.json').then(function (r) { return r.json(); }), fetch(MP + 'mini.json').then(function (r) { return r.json(); })]).then(function (r) {
     D = r[0]; MINI = r[1];
     for (var k in MINI.t) MINI.t[k] = new Set(MINI.t[k]);
     D.r.forEach(function (x) { x[6] = String(x[6]); (BYZ[x[6]] = BYZ[x[6]] || []).push(x); });
     for (var z in BYZ) BYZ[z].forEach(function (x, i) { NUM[x[0]] = i + 1; });
     var r0 = D.r.filter(function (x) { return x[0] === S.r; })[0]; if (r0) { S.z = r0[6]; fit(r0); }
-    render();
+    render(); game(); addEventListener('ws-files', game);
   }).catch(function () { root.innerHTML = '<p class="rr-meta">The rares did not load. Try again in a moment.</p>'; });
 })();
