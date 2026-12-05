@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Recipes: Mooncloth is back, cooldowns shown, honest vendor prices",
+    "text": "Mooncloth and 8 other crafts that were missing now have their pages. Crafts on a cooldown say so (\"You can make it once every 4 days\") and never count as a way to make a stack. Cost to craft no longer uses vendors who only stock one or two at a time.",
+    "link": "/recipe/18560/mooncloth",
+    "linkText": "Mooncloth"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "Auction house: every price on every auction house",
     "text": "Browse everything listed right now in the game's own categories, on any realm type and faction, Booty Bay too. Each item shows its price against its usual price and a 14 day line. Click one for a chart of its typical and lowest price each day, and what buying the cheapest listings costs. New prices every hour.",

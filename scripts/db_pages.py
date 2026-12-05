@@ -282,6 +282,32 @@ def main():
                            'r': reag, 'src': 'trainer', 'it': it, 'cnt': 1, 'p': 'mining'}
     # smelting reagents: SpellReagents is not in our files; Blizzard's Forever recipe data has them
     BS = json.load(gzip.open(sorted(glob.glob(os.path.join(SRC, 'blizzard-static/static-*.json.gz')))[-1]))
+    # crafts the Profession leveling data leaves out (Mooncloth, Rune Edge, Ironvine...: board review 5 Dec): every
+    # profession recipe in the game files (SkillLineAbility) that Blizzard's Forever recipe data also lists (same id)
+    CRAFT_LINES = {171: 'alchemy', 164: 'blacksmithing', 333: 'enchanting', 202: 'engineering', 165: 'leatherworking', 197: 'tailoring', 185: 'cooking', 129: 'firstaid'}
+    INPROF = {}   # recipe id -> its category, for recipes the game's profession window lists (Blizzard data)
+    for bp in BS.get('professions', []):
+        for t in bp.get('tiers', []):
+            for c in t.get('categories', []):
+                for rr in c.get('recipes', []): INPROF[str(rr)] = c.get('name') or ''
+    made = {r.get('it') for r in RECIPES.values()}
+    ADDED = set()
+    added = []
+    for sp, ls in sorted(SLA.items()):
+        for r in ls:
+            pk = CRAFT_LINES.get(int(r['SkillLine']))
+            if not pk or sp in RECIPES: continue
+            e = ST.eff.get(sp, {}).get(0); b = BS['recipes'].get(r['ID'])
+            if not e or e['Effect'] != '24' or not b or not b.get('reagents') or r['ID'] not in INPROF: continue
+            it = int(e['EffectItemType'] or 0); nm = ST.name.get(sp, '')
+            # only what Forever really has: the item has been on Forever's auction house, and no other recipe makes it already
+            if not nm or JUNK.search(nm) or JUNK2.search(nm) or it not in base or b.get('item') != it or it not in AH_SEEN or it in made: continue
+            made.add(it)
+            lo, hi = int(r['TrivialSkillLineRankLow'] or 0), int(r['TrivialSkillLineRankHigh'] or 0)
+            RECIPES[sp] = {'id': sp, 'n': nm, 'ic': icon(it), 'cat': INPROF[r['ID']], 'l': int(r['MinSkillLineRank'] or 1), 's': [lo, (lo + hi) // 2, hi],
+                           'r': [[int(a), int(c)] for a, c in b['reagents']], 'it': it, 'cnt': int(b.get('qty') or 1), 'p': pk}
+            added.append(nm); ADDED.add(sp)
+    print('  %d recipes added from the game files: %s' % (len(added), ', '.join(sorted(added))))
     by_item = {}
     for rid, r in BS['recipes'].items():
         if r.get('item'): by_item.setdefault(r['item'], r)
@@ -307,6 +333,14 @@ def main():
                 if cand in RECIPES: TEACH[i] = cand
     TAUGHT_BY = collections.defaultdict(list)
     for pid, sp in TEACH.items(): TAUGHT_BY[sp].append(pid)
+    # the game files say skill 1 for recipes learned from an item (Mooncloth): the skill you need is the item's own
+    for sp in ADDED:
+        if RECIPES[sp]['l'] <= 1:
+            rk = [int((raw(pid) or {}).get('RequiredSkillRank') or 0) for pid in TAUGHT_BY.get(sp, [])]
+            if rk and max(rk) > 1:
+                RECIPES[sp]['l'] = max(rk)   # Forever's own files win; Classic's number goes in the hover when it differs
+                crk = [int(CD['IRS'].get(str(pid)) or 0) for pid in TAUGHT_BY.get(sp, [])]
+                if crk and max(crk) and max(crk) != max(rk): RECIPES[sp]['lc'] = max(crk)
     # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
     TRAIN = collections.defaultdict(list)
     for t, l in CD['T'].items():
@@ -496,9 +530,13 @@ def main():
     print('  %d items kept (%d left out: no source, no use)' % (len(keep), len(items) - len(keep)))
 
     # ---- recipe records
-    def vbuy(a):   # a vendor sells it: its price (0 = no vendor)
+    def vbuy(a):   # a vendor sells it without running out: its price (0 = none)
+        # a seller with only 1-5 at a time (Felcloth from Vi'el, herbs from Hula'mahi) isn't a price you can build on
+        # (board review 5 Dec); a vendor item with no Classic stock data (Forever's own) counts
         x = items.get(a) or {}
-        return x.get('buy', 0) if (x.get('src') or {}).get('v') else 0
+        if not (x.get('src') or {}).get('v'): return 0
+        cap = CD['V'].get(str(a))
+        return x.get('buy', 0) if not cap or any(int(mc) == 0 for _, mc in cap) else 0
     recs, rindex = {}, {}
     for sp, r in RECIPES.items():
         how = r.get('how') or {}
@@ -511,6 +549,11 @@ def main():
             if items.get(r['it'], {}).get('sell'): x['isell'] = items[r['it']]['sell']
             if items.get(r['it'], {}).get('bd') in (1, 4): x['ibop'] = 1
         if r.get('txt'): x['txt'] = r['txt']
+        if r.get('lc'): x['lc'] = r['lc']
+        # cooldown: the game's own text first ("only once every 4 days" = Forever), else Classic's spell data
+        m = re.search(r'once every (\d+) (day|hour)', ST.text(sp) or '')
+        if m: x['cd'] = [int(m.group(1)) * (86400 if m.group(2) == 'day' else 3600), 'g']
+        elif CD['SCD'].get(str(sp)): x['cd'] = [CD['SCD'][str(sp)] // 1000, 'c']
         if r.get('tools'): x['tools'] = r['tools']
         if r.get('new'): x['new'] = 1
         if r.get('src') == 'trainer' or (sp in TRAIN and not TAUGHT_BY.get(sp)):
@@ -535,6 +578,7 @@ def main():
         recs[sp] = x
         hb = {'trainer': 1}.get(x['how']['t'], 0) | (2 if x['how'].get('v') else 0) | (4 if x['how'].get('d') or x['how'].get('b') else 0) | (8 if x['how'].get('q') else 0)
         rindex[sp] = [x['n'], x['p'], x['l'], (x.get('it') or [0, '', 1, x['ic']])[3] or x['ic'], (x.get('it') or [0, '', r.get('q') and QUAL.get(r['q'], 1) or 1])[2], hb, x['cat'], x['sl'], (x.get('it') or [0])[0], (x.get('it') or [0, 0, 0, 0, 1])[4], [[a[0], a[4], a[5]] for a in x['r']]]
+        if x.get('cd'): rindex[sp].append(x['cd'][0])
 
     # ---- write
     for d in ('item/data', 'recipe/data'): os.makedirs(os.path.join(PUB, d), exist_ok=True)
