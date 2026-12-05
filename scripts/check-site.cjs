@@ -20,6 +20,8 @@
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
 //   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
+//   world    the World map (5 Dec): flight routes, boats, zeppelins, the tram; faction and layers kept in the address; a zone opens;
+//            flight master and quest giver cards (/way); phone
 //   tips     a quest page's Good to know lines (5 Dec): timed, escort, single spawns, best drop, same-monster quests, phone
 //   chain    a quest page's chain (4 Dec, Jun saw "The Rise of the Machines › The Rise of the Machines"): numbered steps in
 //            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
@@ -719,7 +721,7 @@ function pages() {
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']], ['world-map/?z=1454', ['.gm-head h1', '.gm-row .gm-nm', '.wm-zl b', '.wm-g', '.wm-chip span']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
@@ -1018,11 +1020,66 @@ function pages() {
     await ph.context().close();
   }
 
+  // ---- world: the World map (5 Dec, Wowhead idea #5; Jun: "the wowhead one has a full path of the zep boat"): every layer, boats and zeppelins drawn ----
+  console.log('world: the World map: flights, boats, zeppelins, trainers, services');
+  {
+    const W = JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map', 'data', 'world.json'), 'utf8')), bad = [];
+    for (const l of W.L) for (const q of l[4]) { if (!W.z[q[0]]) bad.push(l[0] + ': zone ' + q[0]); if (!(q[1] >= 0 && q[1] <= 100 && q[2] >= 0 && q[2] <= 100)) bad.push(l[0] + ': spot ' + q[3]); }
+    for (const e of W.F.e) if (!W.F.n[e[0]] || !W.F.n[e[1]]) bad.push('flight route ' + e);
+    const kinds = k => W.T.filter(t => t[0] === k).length, keys = W.L.map(l => l[0]);
+    for (const k of ['inn', 'bank', 'ah', 'dun', 'quest', 'rare', 'c-warlock', 'c-druid', 'p-tailoring', 'p-firstaid']) if (!keys.includes(k)) bad.push('no layer ' + k);
+    W.F.n.length >= 60 && W.F.e.length >= 140 && kinds('boat') >= 6 && kinds('zeppelin') >= 4 && kinds('tram') >= 1 && !bad.length
+      ? ok('world', '/world-map/data/world.json', `${W.L.length} layers, ${W.F.n.length} flight masters, ${W.F.e.length} routes, ${kinds('boat')} boats, ${kinds('zeppelin')} zeppelins, every spot on a map`)
+      : fail('world', '/world-map/data/world.json', bad.slice(0, 4).join(' | ') || `${W.F.n.length} fm, ${W.F.e.length} routes, ${kinds('boat')} boats, ${kinds('zeppelin')} zeppelins`);
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ boat: document.querySelectorAll('.wm-tr.boat').length, zep: document.querySelectorAll('.wm-tr.zeppelin').length, tram: document.querySelectorAll('.wm-tr.tram').length,
+      zdock: document.querySelectorAll('.wm-p[data-p^="t:"]').length, fp: document.querySelectorAll('.wm-fp').length, blue: document.querySelectorAll('.wm-fp[stroke="#4a8cff"]').length, red: document.querySelectorAll('.wm-fp[stroke="#e0554a"]').length,
+      zone: (document.querySelector('.wm-zl b') || {}).textContent || '', q: location.search }));
+    await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await st()).fp > 0, 10000);
+    let s = await st();
+    s.boat >= 6 && s.zep >= 3 && s.tram === 1 && s.zdock === 2 && s.fp >= 140 && s.blue && s.red ? ok('world', '/world-map/', `opens with ${s.fp} flight routes, ${s.boat} boat and ${s.zep} zeppelin lines, the tram, the 2 Zephras Isle zeppelin docks`) : fail('world', '/world-map/', JSON.stringify(s));
+    // a boat line says where it goes
+    await pg.evaluate(() => { const g = document.querySelector('.wm-ln.tr .wm-tr.boat'); g.closest('.wm-ln').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 900, clientY: 400 })); });
+    const lc = await pg.evaluate(() => (document.querySelector('.wm-tip') || {}).innerText || '');
+    /↔[\s\S]*Boat · /.test(lc) ? ok('world', '/world-map/', 'a boat line\'s card: "' + lc.split('\n')[0] + '"') : fail('world', '/world-map/', 'boat line card: ' + lc.slice(0, 120));
+    // Horde only: no Alliance routes, kept in the address and after a reload; a layer ticked stays too
+    await pg.click('.wm-fac button[data-f="H"]'); await pg.click('.gm-tog[data-l="inn"]'); await pg.waitForTimeout(200);
+    s = await st();
+    const h1 = s.blue === 0 && s.red > 0 && /f=H/.test(s.q) && /l=[^&]*inn/.test(s.q);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).fp > 0, 10000); const s2 = await st();
+    const kept = await pg.evaluate(() => (document.querySelector('.gm-tog[data-l="inn"]') || { getAttribute: () => '' }).getAttribute('aria-pressed') === 'true');
+    h1 && s2.blue === 0 && s2.red > 0 && kept ? ok('world', '/world-map/?f=H', `Horde only: ${s2.red} red routes, no Alliance ones, Innkeepers ticked, both kept after a reload`) : fail('world', '/world-map/?f=H', JSON.stringify({ s, s2, kept }));
+    await pg.context().close();
+    // a zone opens on click; in a zone, a flight master says where it flies; a quest giver's card links its quests and copies /way
+    const zp = await newPage();
+    await zp.goto(BASE + 'world-map/?l=dun&f=all', { waitUntil: 'load' }); await until(zp, async () => (await zp.$$('.gm-zo[data-z="1411"]')).length > 0, 10000);
+    const zb = await (await zp.$('.gm-zo[data-z="1411"]')).boundingBox();
+    await zp.mouse.click(zb.x + zb.width * .45, zb.y + zb.height * .55); await zp.waitForTimeout(300);
+    const zn = await zp.evaluate(() => [(document.querySelector('.wm-zl b') || {}).textContent, location.search]);
+    zn[0] === 'Durotar' && /z=1411/.test(zn[1]) ? ok('world', '/world-map/', 'clicking Durotar opens its map, kept in the address') : fail('world', '/world-map/', 'zone click: ' + zn);
+    await zp.goto(BASE + 'world-map/?z=1454&l=fm,fp,quest&f=H', { waitUntil: 'load' }); await until(zp, async () => (await zp.$$('.wm-p[data-p^="fm:"]')).length > 0, 10000);
+    const pinCard = async sel => { const b = await (await zp.$(sel)).boundingBox(); await zp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await zp.waitForTimeout(250);
+      return zp.evaluate(() => { const t = document.querySelector('.wm-tip'); return { txt: t && !t.hidden ? t.innerText : '', pinned: !!(t && t.classList.contains('pinned')), links: t ? t.querySelectorAll('a.wm-q').length : 0, way: ((t && t.querySelector('.wm-way')) || { dataset: {} }).dataset.way || '' }; }); };
+    const fm = await pinCard('.wm-p[data-p^="fm:"]');
+    const fmN = await zp.evaluate(() => document.querySelectorAll('.wm-p[data-p^="fm:"]').length);
+    fmN === 1 && /Orgrimmar/.test(fm.txt) && /Flies to [^]*Thunder Bluff/.test(fm.txt) && fm.pinned ? ok('world', '/world-map/?z=1454', 'Orgrimmar: one flight master, its card lists where it flies (Thunder Bluff ...)') : fail('world', '/world-map/?z=1454', `${fmN} flight masters, card: ${fm.txt.slice(0, 150)}`);
+    await zp.keyboard.press('Escape');
+    const qg = await pinCard('.wm-p[data-p^="quest:"]');
+    qg.links > 0 && /^\/way Orgrimmar \d+\.\d \d+\.\d$/.test(qg.way) ? ok('world', '/world-map/?z=1454', `a quest giver's card: ${qg.links} quest links, "${qg.way}"`) : fail('world', '/world-map/?z=1454', JSON.stringify(qg).slice(0, 200));
+    zp.errs.length ? fail('world', '/world-map/', zp.errs.join(' | ')) : ok('world', '/world-map/', 'no script errors');
+    await zp.context().close();
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'world-map/', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.wm-fp')).length > 0, 10000);
+    const w = await ph.evaluate(() => { const t = document.querySelector('.wm-zl b'); return { wide: document.documentElement.scrollWidth > innerWidth + 1, map: (document.querySelector('.wm-map') || {}).clientWidth || 0, title: t ? t.getBoundingClientRect().height : 99 }; });
+    !w.wide && w.map > 300 && w.title < 30 ? ok('world', '/world-map/ (phone)', 'fits a 390px phone, map first, title on one line') : fail('world', '/world-map/ (phone)', JSON.stringify(w));
+    await ph.context().close();
+  }
+
   // ---- crest: every tool page has its icon in the gold ring by the title and faded art behind, never over the page (5 Dec, idea #2) ----
   console.log('crest: tool page titles');
   {
     const pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' });
-    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|item|recipe|waylaid-crates|rares)\//.test(u)));
+    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|world-map|item|recipe|waylaid-crates|rares)\//.test(u)));
     const bad = [];
     for (const u of tools) {
       await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });

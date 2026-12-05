@@ -2,6 +2,15 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "World map: flights, boats and zeppelins",
+    "text": "One map of both continents. Every flight route, boat, zeppelin and the tram, drawn as lines. Tick what else to show: dungeons, quest givers, rares, inns, banks, auction houses, and every class and profession trainer. Pick your faction, open any zone, click a pin to copy its /way.",
+    "image": "/assets/updates/2026-12-05-world-map.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Quest pages: Good to know",
     "text": "Quest pages now warn you before you go: timed quests, escorts that fail if they die, monsters that stand in only one spot and how soon they come back, which monster drops the item most, and other quests on the same monsters to take along.",
     "image": "/assets/updates/2026-12-05-quest-tips.webp",

@@ -1,0 +1,80 @@
+/* World map (5 Dec, Wowhead idea #5): on top of gather.css (same map frame, list rows, zoom buttons and hover card) */
+.wm-side { gap: 6px; max-height: calc(100vh - 24px); overflow: auto; scrollbar-width: thin; scrollbar-color: #3a3027 transparent; padding-right: 2px; }
+.wm-g { margin: 8px 2px 0; font: 600 10.5px/1.2 var(--body, Inter, sans-serif); letter-spacing: .08em; text-transform: uppercase; color: var(--gfaint); }
+.wm-list { max-height: none; }
+.wm-list .gm-row { grid-template-columns: minmax(0, 1fr) 44px; }
+/* faction: one row of three */
+.wm-fac { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 6px; background: var(--gfield); box-shadow: inset 0 0 0 1px var(--grule); }
+.wm-fac button { all: unset; cursor: pointer; text-align: center; padding: 6px 4px; border-radius: 4px; font-size: 13.5px; font-weight: 600; color: var(--gquiet);
+  transition: color .12s var(--ease), background-color .12s var(--ease); }
+.wm-fac button:hover { color: var(--gink); background: var(--ghov); }
+.wm-fac button[aria-checked="true"] { color: #ffe3a8; background: linear-gradient(180deg, #3a2a17, #241a10); box-shadow: inset 0 0 0 1px #6b4f2c, inset 0 -2px 0 var(--fc, #e8c170); }
+.wm-fac button:active { transform: scale(.97); }
+.wm-fac button:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
+/* class and profession trainers: icon chips, lit with their colour when on */
+.wm-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; padding: 4px; border-radius: 6px; background: var(--gfield); box-shadow: inset 0 0 0 1px var(--grule); }
+.wm-chip { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 6px 3px 3px; border-radius: 4px; font-size: 12.5px; color: var(--gbody);
+  transition: color .12s var(--ease), background-color .12s var(--ease), box-shadow .12s var(--ease); }
+.wm-chip .gm-ic { width: 20px; height: 20px; filter: saturate(.45) brightness(.8); transition: filter .12s var(--ease); }
+.wm-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm-chip:hover { color: var(--gink); background: var(--ghov); }
+.wm-chip:hover .gm-ic, .wm-chip.on .gm-ic { filter: none; }
+.wm-chip.on { color: var(--gink); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.wm-chip.none { opacity: .45; }
+.wm-chip:active { transform: scale(.97); }
+.wm-chip:focus-visible { outline: 2px solid #e8c170; outline-offset: 1px; }
+.wm-more { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 8px; border-radius: 4px; font-size: 13px; color: var(--gquiet); text-decoration: none;
+  transition: background-color .12s var(--ease), color .12s var(--ease); }
+.wm-more:hover { background: var(--ghov); color: var(--gink); }
+.wm-more b { color: #e8c170 !important; }
+/* above the map: zone name, then Copy link at the far end */
+.wm-copy { all: unset; cursor: pointer; margin-left: auto; align-self: center; font-size: 12.5px; color: var(--gbody); padding: 3px 10px; border-radius: 4px; background: var(--gfield);
+  box-shadow: inset 0 0 0 1px var(--grule); transition: color .12s var(--ease), background-color .12s var(--ease); white-space: nowrap; }
+.wm-copy:hover { color: var(--gink); background: var(--ghov); }
+.wm-copy:active { transform: scale(.97); }
+.wm-copy.ok { color: #7fd36a; }
+.wm-copy:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
+/* lines: flight routes thin and solid, boats / zeppelins / tram dashed; a wide clear line under each to hover */
+.wm-ln path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.wm-hit { stroke: transparent; stroke-width: 12px; pointer-events: stroke; cursor: help; }
+.wm-fp { stroke-width: 1.3px; opacity: .78; pointer-events: none; transition: opacity .12s var(--ease), stroke-width .12s var(--ease); }
+.wm-tr { stroke-width: 2.4px; stroke-dasharray: 7 5; pointer-events: none; filter: drop-shadow(0 1px 1px #000c); transition: stroke-width .12s var(--ease); }
+.wm-tr.tram { stroke-dasharray: 2 4; }
+.wm-ln:hover .wm-fp { opacity: 1; stroke-width: 2.6px; }
+.wm-ln:hover .wm-tr { stroke-width: 3.6px; }
+@media (prefers-reduced-motion: no-preference) { .wm-tr { animation: wm-sail 1.6s linear infinite; } }
+@keyframes wm-sail { to { stroke-dashoffset: -24; } }
+/* pins: dots on both continents, icon rings in a zone */
+.wm-dot { stroke: #000c; cursor: pointer; transition: opacity .12s var(--ease); }
+.wm-dot:hover { stroke: #fff; }
+.wm-zone .wm-p { cursor: pointer; filter: drop-shadow(0 1px 2px #000); }
+.wm-zone .wm-p:hover circle { stroke: #fff; }
+/* the card: a click keeps it (with links you can use) */
+.wm-tip { white-space: normal; max-width: 300px; }
+.wm-tip.pinned { pointer-events: auto; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #b8894d, 0 8px 20px #000c; }
+.wm-tip .gm-tl em { white-space: normal; }
+.wm-to { font-size: 12px; color: var(--gbody); line-height: 1.45; }
+.wm-qs { display: grid; gap: 1px; max-height: 180px; overflow: auto; }
+.wm-q { display: flex; gap: 7px; font-size: 12.5px; color: var(--gink); text-decoration: none; line-height: 1.5; }
+.wm-q i { font-style: normal; color: var(--gquiet); min-width: 18px; text-align: right; }
+a.wm-q:hover { color: #f4dc9a; text-decoration: underline; text-underline-offset: 2px; }
+.wm-go { font-size: 12.5px; color: #e8c170; text-decoration: none; } .wm-go:hover { color: #f4dc9a; }
+.wm-way { all: unset; cursor: pointer; justify-self: start; font-size: 12px; font-weight: 600; color: #f4dc9a; padding: 2px 8px; border-radius: 3px;
+  background: linear-gradient(180deg, #2b2014, #17110b); box-shadow: inset 0 0 0 1px #6b4f2c; transition: box-shadow .12s var(--ease); }
+.wm-tip:not(.pinned) .wm-way, .wm-tip:not(.pinned) .wm-go { display: none; }
+.wm-way:hover { box-shadow: inset 0 0 0 1px #b8894d; } .wm-way:active { transform: scale(.96); } .wm-way.ok { color: #7fd36a; }
+/* key under the map */
+.wm-legend { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; color: var(--gquiet); }
+.wm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.wm-k { width: 18px; height: 0; border-top: 2px solid var(--c); }
+.wm-k.dash { border-top-style: dashed; border-top-width: 2.5px; }
+@media (max-width: 900px) {
+  .wm-side { position: static; max-height: none; overflow: visible; }
+  .wm-zl { flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+  .wm-zl > span { display: none; }   /* (tap a zone: the map says so on hover cards; the title stays one line) */
+  .wm-zl b { font-size: 17px; }
+  .wm-zl b i { font-size: 14px; }
+}
+html.ws-site[data-theme="light"] .wm-g { color: var(--muted); }
