@@ -94,6 +94,28 @@ def run(lua_src, ver='?'):
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 14):
         ex('ADDON_VERSION = "%s"; ev("PLAYER_LOGOUT")' % ver)
         check('the addon saves its own version (%s) for the website\'s update notice' % ver, get('db("addon")') == ver)
+    # (1.15) talent ranks and your spells as their tooltips show them (Class spells: Jun's Shadow Bolt Rank 8 says 567 to 596 in game)
+    if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 15):
+        ex('''C_Spell = {}
+function GetNumSpellTabs() return 1 end
+function GetSpellTabInfo() return "Demonology", nil, 0, 2 end
+function GetSpellBookItemInfo(i) return "SPELL", ({ 11660, 172 })[i] end
+function GetSpellDescription(id) if id == 11660 then return "Sends a shadowy bolt at the enemy, causing 567 to 596 Shadow damage." end return "" end
+function GetSpellInfo(id) return "Shadow Bolt", nil, nil, 2900 end
+function GetSpellPowerCost() return { { cost = 315, type = 0 } } end
+function GetNumTalentTabs() return 3 end
+function GetNumTalents() return 2 end
+function GetTalentInfo(tab, i) if tab == 2 and i == 1 then return "Demonic Sacrifice", nil, 1, 1, 1, 1 end return "Other", nil, 1, 2, 0, 5 end
+ev("PLAYER_LOGOUT")''')
+        tip = get('(function() local t = db("tips"); local e = type(t) == "table" and rawget(t, 11660); return type(e) == "table" and (e.d .. "|" .. tostring(e.c) .. "|" .. tostring(e.m)) or "" end)()') or ''
+        empty = get('(function() local t = db("tips"); return type(t) == "table" and rawget(t, 172) ~= nil end)()')
+        tal = get('(function() local t = db("talents"); local x = type(t) == "table" and rawget(t, 2); local r = type(x) == "table" and type(rawget(x, "t")) == "table" and rawget(rawget(x, "t"), "Demonic Sacrifice"); return tostring(r) .. "/" .. tostring(type(x) == "table" and rawget(x, "points")) end)()')
+        check('your spells are saved as their tooltips show them (got "%s")' % tip, tip == 'Sends a shadowy bolt at the enemy, causing 567 to 596 Shadow damage.|2900|315')
+        check('a spell with no tooltip text is left out', not empty)
+        check('talent ranks are saved by name (got %s)' % tal, tal == '1/1')
+        ex('function GetSpellDescription() return "" end; ev("PLAYER_LOGOUT")')
+        tip2 = get('(function() local t = db("tips"); local e = type(t) == "table" and rawget(t, 11660); return type(e) == "table" and e.d or "" end)()') or ''
+        check('a save while the spellbook answers nothing keeps the last tooltips', '567 to 596' in tip2)
     return fails
 
 
