@@ -865,8 +865,10 @@ function pages() {
     const up = await pg.evaluate(() => [...document.querySelectorAll('.rr-r')].filter(li => li.querySelector('.rr-upm')).map(li => li.querySelector('.rr-tx b').textContent).sort().join(','));
     await pg.click('.rr-r:has(.rr-tx b:text-is("Shal\'ma")) .rr-rb'); await pg.waitForTimeout(200);
     const tag = await pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || '');
-    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && /^▲ \+\d+\.\d$/.test(tag)
-      ? ok('rares', '/rares/', `game file (Warlock 12): upgrades marked on ${up.split(',').length} rares, "${tag}" on Shal'ma's Shawl`) : fail('rares', '/rares/', JSON.stringify({ up, tag }));
+    // and every page's upgrade label (WSGEAR.upgradeLabel): a real gain, an empty slot, and a +0.1 that is noise
+    const lab = await pg.evaluate(() => [WSGEAR.upgradeLabel(12, 10), WSGEAR.upgradeLabel(3, 0), WSGEAR.upgradeLabel(10.1, 10), WSGEAR.upgradeLabel(9, 10)]);
+    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+2.0|fills an empty slot||'
+      ? ok('rares', '/rares/', `game file (Warlock 12): ${up.split(',').length} rares drop something for you ("${tag}"); labels: +2.0, empty slot, +0.1 not marked`) : fail('rares', '/rares/', JSON.stringify({ up, tag, lab }));
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.rr-r')).length > 0, 10000);

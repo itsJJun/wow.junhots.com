@@ -54,7 +54,15 @@
     }
     return s;
   };
-  // how every page prints an upgrade: the gear score it adds over what you wear (Gear upgrades, Best gear by level, item pages, Rares)
-  G.upgradeLabel = function (mine, worn) { return '+' + (Math.round(((mine || 0) - (worn || 0)) * 10) / 10).toFixed(1); };
+  // how every page prints an upgrade (Gear upgrades, Best gear by level, item pages, Rares): the gear score it adds over what
+  // you wear, "+11.1"; "fills an empty slot" when you wear nothing there; '' when it's not an upgrade, or the gain is under
+  // 2% of what you wear (a +0.1 is noise, not an upgrade)
+  G.MIN_GAIN = 0.02;
+  G.upgradeLabel = function (mine, worn) {
+    mine = mine || 0; worn = worn || 0;
+    if (worn <= 0) return mine > 0.05 ? 'fills an empty slot' : '';
+    var gain = mine - worn; if (gain <= Math.max(0.05, worn * G.MIN_GAIN)) return '';
+    return '+' + (Math.round(gain * 10) / 10).toFixed(1);
+  };
   window.WSGEAR = G;
 })();

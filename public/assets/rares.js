@@ -45,7 +45,8 @@
     }).join('') + '</ul>'
       : '<span class="rr-lsm">' + r[8].slice(0, 3).map(function (i) { var it = D.i[i]; return ic(it[2], 'rr-sic', it[1]); }).join('') +
         '<span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? '<em>+' + (r[8].length - 1) + '</em>' : '') +
-        (r[8].some(function (i) { return UPS[i]; }) ? '<b class="rr-upm" title="Drops an upgrade for you">▲ upgrade</b>' : '') + '</span>';
+        (r[8].some(function (i) { return UPS[i] && UPS[i].t[0] === '+'; }) ? '<b class="rr-upm" title="Drops an upgrade for you">▲ upgrade</b>'
+          : r[8].some(function (i) { return UPS[i]; }) ? '<b class="rr-upm" title="Drops something for a slot you have empty">▲ empty slot</b>' : '') + '</span>';
   }
 
   // ---------------------------------------------------------------- draw
@@ -354,7 +355,7 @@
         var vs = SLOTS[inv].map(function (s) { var e = worn[s]; return e ? sc(e.st, e.dps, e.sp, e.inv || inv, s === 17 ? 'off' : 'main') : 0; });
         if (inv === 17 && worn[17]) vs[0] += sc(worn[17].st, worn[17].dps, worn[17].sp, worn[17].inv || 22, 'off');   // a two-hander replaces both hands
         var low = Math.min.apply(null, vs);
-        if (mine > low + 0.05) UPS[id] = { t: G.upgradeLabel(mine, low), lv: x[7] > YOU.level ? x[7] : 0 };
+        var t = G.upgradeLabel(mine, low); if (t) UPS[id] = { t: t, lv: x[7] > YOU.level ? x[7] : 0 };
       });
       var keep = V; render(); V = keep; draw();
     }).catch(function () {});
