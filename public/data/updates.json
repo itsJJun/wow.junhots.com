@@ -3,7 +3,7 @@
     "date": "2026-12-05",
     "kind": "fix",
     "title": "Quest maps: nearby places no longer cover each other",
-    "text": "On a quest's overview map, two places close together (like Durotar and The Barrens on Kalimdor) used to stack their pins and names on top of each other. Now each pin sits just beside the other, on its own side of the map, and names move out of the way.",
+    "text": "On a quest's overview map, two places close together (like Durotar and The Barrens on Kalimdor) used to stack their pins and names on top of each other. Now each pin sits just beside the other, and a small dot with a thin line marks its true spot. Names move out of the way.",
     "link": "/quest/1527/call-of-fire",
     "linkText": "Call of Fire"
   },

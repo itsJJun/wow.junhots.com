@@ -408,9 +408,11 @@ function pages() {
       ps.forEach(p => { boxes.push(R(p.querySelector('.hq-disc'))); const em = p.querySelector('em'); if (em && !em.hidden && em.offsetWidth) boxes.push(R(em)); });
       let hits = 0; for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (over(boxes[i], boxes[j])) hits++;
       const x = n => { const p = ps.find(q => q.dataset.n === n); return p ? R(p.querySelector('.hq-disc')).left : null; };
-      return { n: ps.length, hits, west: x('3') < x('1'), labels: ps.map(p => (p.querySelector('em') || {}).textContent || '').join(' | ') };
+      // a pin moved aside keeps a dot at its true spot with a thin line to it (board, 5 Dec): one dot and one line per moved pin
+      const dots = [...document.querySelectorAll('.hq-world .hq-wd')].map(d => d.dataset.n), lines = document.querySelectorAll('.hq-world line.hq-co').length;
+      return { n: ps.length, hits, west: x('3') < x('1'), dots, lines, labels: ps.map(p => (p.querySelector('em') || {}).textContent || '').join(' | ') };
     });
-    !wm.hits && wm.west ? ok('quests', '/quest/1527', `overview map: ${wm.n} pins, no pin or name covers another (${wm.labels})`) : fail('quests', '/quest/1527', 'overview map: ' + JSON.stringify(wm));
+    !wm.hits && wm.west && wm.dots.join() === '3' && wm.lines === 1 ? ok('quests', '/quest/1527', `overview map: ${wm.n} pins, no pin or name covers another (${wm.labels}); moved pin 3 has its true-spot dot`) : fail('quests', '/quest/1527', 'overview map: ' + JSON.stringify(wm));
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
   }

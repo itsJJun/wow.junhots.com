@@ -310,19 +310,25 @@
     var trip = PINS.slice(); if (STEPS[0] && STEPS[0].same && PINS[0] && PINS[0].n === STEPS[0].n) trip.push(PINS[0]);
     trip.forEach(function (p) { var b = wpos(p); if (prev && b && (b[0] !== prev[0] || b[1] !== prev[1])) pts.push('<polyline points="' + prev.join(',') + ' ' + b.join(',') + '"/>'); prev = b; });
     var h = '<img src="' + src + '" alt="Map" draggable="false"><svg viewBox="0 0 100 100" preserveAspectRatio="none">' + pts.join('') + '</svg>';
-    var used = [], fw = WF.clientWidth, fh = WF.clientHeight;
+    var used = [], co = [], fw = WF.clientWidth, fh = WF.clientHeight;
     // a pin is 21px tall and 33px wide (41px with two digits): pins closer than that sit side by side, never on top of each other
     var px = fw ? 100 / (fw * s) : 0, dh = fh ? 23 / (fh * Hh / 10000) : 3 / s;
     PINS.forEach(function (p) {
       var q = wpos(p); if (!q) return;
-      q = q.slice(); q[2] = px ? (String(p.n).length > 1 ? 43 : 35) * px : 3.2 / s; var k = 0;   // (two steps at one spot: side by side, not one under the other)
+      var o = q; q = q.slice(); q[2] = px ? (String(p.n).length > 1 ? 43 : 35) * px : 3.2 / s; var k = 0;   // (two steps at one spot: side by side, not one under the other)
       var near = function () { return used.filter(function (u) { return Math.abs(u[0] - q[0]) < (u[2] + q[2]) / 2 - 1e-6 && Math.abs(u[1] - q[1]) < dh; })[0]; }, u0;
       // move it just clear of the pin it touches, on its own side (west stays west), so it never lands far from its spot
       var dir = 0; while ((u0 = near()) && k++ < 8) { dir = dir || (q[0] < u0[0] ? -1 : 1); q[0] = u0[0] + dir * (u0[2] + q[2]) / 2; }
       used.push(q);
+      // a pin moved aside keeps a small dot at its true spot, with a thin line to it (board, 5 Dec)
+      if (Math.abs(q[0] - o[0]) > 0.01) {
+        co.push('<line class="hq-co" x1="' + f2(o[0]) + '" y1="' + f2(o[1]) + '" x2="' + f2(q[0]) + '" y2="' + f2(q[1]) + '"/>');
+        h += '<i class="hq-wd" data-n="' + p.n + '" style="left:' + f2(o[0]) + '%;top:' + f2(o[1]) + '%"></i>';
+      }
       h += '<span class="hq-wp ' + p.c + ' ' + p.side + '" data-n="' + p.n + '" style="left:' + q[0] + '%;top:' + q[1] + '%"' + (p.x != null ? pinAttrs(p.t, p.z, f1(p.x), f1(p.y)) : '') + '>' +
         disc(p.n, p.c) + (p.lab && v !== 'z' ? '<em>' + esc(p.lab) + '</em>' : '') + '</span>';
     });
+    h = h.replace('</svg>', co.join('') + '</svg>');
     var wi = WF.querySelector('.hq-wi');
     wi.style.cssText = 'width:' + 100 * s + '%;height:' + f2(Hh) + '%;left:' + f2(L) + '%;top:' + f2(T) + '%';
     wi.innerHTML = h;
