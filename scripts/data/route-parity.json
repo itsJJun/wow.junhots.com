@@ -337,7 +337,7 @@
   },
   "page:dunLate": {
    "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. Test: dun_gps_test.py",
-   "fp": "395fc8a847f9",
+   "fp": "1926fbe74824",
    "status": "todo",
    "why": "Page 5 Dec: dunFix (counted in this block) now calls dunJoin after its pickup moves; port with DunJoin, then live. the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first)"
   },
@@ -986,6 +986,11 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:stZn": {
+   "fp": "1d326068fbf3",
+   "status": "todo",
+   "why": "a trip stop's zone (continent + zone name; none for a dungeon stop), for zoneJoin. Port with DunJoin."
+  },
   "page:stZone": {
    "status": "page",
    "why": "drawing the page"
@@ -1135,6 +1140,11 @@
   "page:zn": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:zoneJoin": {
+   "fp": "7e405336cb22",
+   "status": "todo",
+   "why": "going back (5 Dec): a zone's later visit on the trip joins the visit before it when nothing in between is needed for it and the travel is less (orderSecs); one join per call from dunFix, 'no' answers recorded only once none can join; kept in the plan (lr.plan j, keys z+line). Not yet in the addon's DunFix: port with DunJoin."
   },
   "page:zoomAt": {
    "status": "page",

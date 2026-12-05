@@ -9,6 +9,7 @@
 //   - no quest left out (reputation, Leave out) on the trip
 //   - a dungeon only once you have its pickups on the trip, wherever they are (that you can take by then)
 //   - a dungeon once: a later visit that could join the one before, with no line breaking and no more travel
+//   - a zone once: the same for a later visit to a zone, when joining it to the one before is less travel
 //   (a dungeon break counts when the trip could keep the rule: the pickup's stop sooner, with no other line then
 //   coming before what it needs)
 // Exits 1 on any break or page error.
@@ -75,6 +76,15 @@ const HOOK = `
         for (var v = 1; v < runs.length; v++) { var g = L0.slice(runs[v][0], runs[v][1] + 1), t3 = L0.slice(0, runs[v - 1][1] + 1).concat(g, L0.slice(runs[v - 1][1] + 1).filter(function (y) { return g.indexOf(y) < 0; }));
           var tc = orderSecs(t3, L0, wh, null);
           if (sim(t3).bad.length <= nb && tc[0] <= tc[1]) bad.push(['same dungeon twice', Dn + ' at ' + (runs[v - 1][0] + 1) + ' and ' + (runs[v][0] + 1) + ' (' + Math.round((tc[1] - tc[0]) / 60) + ' min)']); }
+      });
+      // one visit to a zone: a later visit that could join the one before (nothing in between needed for it) with less
+      // travel (5 Dec, Orc Warlock at level 52: Desolace, then Mulgore, Thunder Bluff and Dire Maul, then Desolace again)
+      var znOf = function (st) { var w = stW(st); return dunOf(st) || !w ? null : w.w[0] + ':' + zn(w.z); }, zs = {};
+      L0.forEach(function (st) { var Z = znOf(st); if (!Z || zs[Z]) return; zs[Z] = 1;
+        var runs = [], cur = null; L0.forEach(function (x, k) { if (znOf(x) === Z) { if (cur && cur[1] === k - 1) cur[1] = k; else runs.push(cur = [k, k]); } });
+        for (var v = 1; v < runs.length; v++) { var g = L0.slice(runs[v][0], runs[v][1] + 1), t3 = L0.slice(0, runs[v - 1][1] + 1).concat(g, L0.slice(runs[v - 1][1] + 1).filter(function (y) { return g.indexOf(y) < 0; }));
+          var tc = orderSecs(t3, L0, wh, null);
+          if (sim(t3).bad.length <= nb && tc[0] < tc[1]) bad.push(['same zone twice', Z.split(':')[1] + ' at ' + (runs[v - 1][0] + 1) + ' and ' + (runs[v][0] + 1) + ' (' + Math.round((tc[1] - tc[0]) / 60) + ' min)']); }
       });
       return { n: L0.length, bad: bad };
     }
