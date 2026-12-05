@@ -244,7 +244,7 @@ def rest_time(M, H, d, fo, tap, tap_left, heal):
     return best
 
 
-from boss import DUNGEON, die_share, mix, _phi, _z   # level 60 boss fights (pure parts)
+from boss import DUNGEON, die_share, mix, behind, _phi, _z   # level 60 boss fights (pure parts)
 
 INNERVATE = 29166
 FLUSH = 100000.0   # mana added for a run that must never run dry
@@ -255,12 +255,25 @@ def dungeon_request(r):
     r['raid']['parties'][0]['players'][0]['inFrontOfTarget'] = False
     return r
 
-def boss_rot(C):
+DAGGER = 15   # item subclass 15 = dagger
+_ITEMS = None
+def dagger(wpn):
+    """True when the main hand is a dagger."""
+    global _ITEMS
+    if _ITEMS is None:
+        from kit import DB   # the gear file the kits come from
+        _ITEMS = {x['i']: x for x in DB['items']}
+    mh = (wpn or {}).get(MH)
+    return bool(mh) and _ITEMS.get(mh[0], {}).get('s') == DAGGER
+
+def boss_rot(C, wpn=None):
     """The rotation at a boss: the class's boss rotation if it has one (the leveling one may leave spells out only because
-    the mob hits you), at range for a ranged class. Innervate goes out once a fight (its condition reads current mana, which
-    a run that never runs dry can't reach; the mana it gives is the same whenever it is cast)."""
+    the mob hits you), at range for a ranged class, from behind for a rogue with a dagger. Innervate goes out once a fight
+    (its condition reads current mana, which a run that never runs dry can't reach; the mana it gives is the same whenever
+    it is cast)."""
     rot = copy.deepcopy(C.get('boss_rot') or C['rot'])
     if C.get('ranged'): rot = at_range(rot)
+    if C['cls'] == 'ROGUE' and dagger(wpn): rot = behind(rot)
     for x in rot.get('priorityList', []):
         if sid(x) == INNERVATE: x['action']['condition'] = {'cmp': {'op': 'OpGt', 'lhs': {'remainingTime': {}}, 'rhs': {'const': {'val': '20s'}}}}
     return rot
@@ -273,7 +286,7 @@ def dungeon(C, L, gear, wpn, talents, bonus=None, verbose=False, strike=None, ca
     time in the better tier, a smooth slope, not all or nothing. The tiers are chosen on the base gear."""
     const = consts(C, L, gear, wpn, talents)
     cal = {k: (dict(v) if isinstance(v, dict) else v) for k, v in (cal or {}).items()}
-    rot0 = boss_rot(C)
+    rot0 = boss_rot(C, wpn)
     tot = 0.0
     for dur, gap, wt in DUNGEON['fights']:
         req = lambda rot, b, it=None: dungeon_request(request(dict(C, rot=rot), L, gear, wpn, talents, dur, b, it, gap, const, strike))
