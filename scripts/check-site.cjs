@@ -815,9 +815,9 @@ function pages() {
     // (the page can still be starting up and put its own skill back: set 100 again until the strip follows)
     await until(pg, async () => { await set100(); const x = await st(); return x.map && x.on === 'Journeyman'; }, 10000); let s = await st();
     s.segs === 4 && s.on === 'Journeyman' && s.done === 1 ? ok('profinfo', '/' + p, 'skill 100: Journeyman lit, Apprentice done') : fail('profinfo', '/' + p, `rank strip: ${JSON.stringify(s).slice(0, 300)}`);
-    /Next: Expert at skill 125/.test(s.next) && /Costs 45\s*s · Classic price, may differ/.test(s.next) && /You need level 20/.test(s.next) && /Josef Gregorian, Undercity/.test(s.next)
-      ? ok('profinfo', '/' + p, 'next rank: Expert at 125, Classic cost 45s, "You need level 20" for a level 18, the Horde trainer') : fail('profinfo', '/' + p, 'next rank line: ' + s.next.slice(0, 200));
-    /You need level 20/.test(s.step) && /Costs 45\s*s · Classic price/.test(s.step) && s.map && /Josef Gregorian · Undercity/.test(s.cap)
+    /Next: Expert at skill 125/.test(s.next) && /Costs 50\s*s/.test(s.next) && !/Classic/.test(s.next) && /You need level 20/.test(s.next) && /Josef Gregorian, Undercity/.test(s.next)
+      ? ok('profinfo', '/' + p, 'next rank: Expert at 125, Forever cost 50s (What\'s Training data), "You need level 20" for a level 18, the Horde trainer') : fail('profinfo', '/' + p, 'next rank line: ' + s.next.slice(0, 200));
+    /You need level 20/.test(s.step) && /Costs 50\s*s/.test(s.step) && !/Classic price/.test(s.step) && s.map && /Josef Gregorian · Undercity/.test(s.cap)
       ? ok('profinfo', '/' + p, 'the Train Expert step: cost, level warning, and Josef Gregorian on the Undercity map') : fail('profinfo', '/' + p, `train step: "${s.step}" map ${s.map} "${s.cap}"`);
     s.pairs.length === 1 && /^enchanting:.*disenchant/i.test(s.pairs[0]) && s.best.join() === 'Mage,Priest,Warlock'
       ? ok('profinfo', '/' + p, 'pairs with Enchanting and best for Mage, Priest, Warlock, with reasons on hover') : fail('profinfo', '/' + p, `pairs ${s.pairs} best ${s.best}`);
@@ -828,8 +828,8 @@ function pages() {
     big > 500 && gone ? ok('profinfo', '/' + p, `clicking the trainer map opens it ${big}px wide, Esc closes it`) : fail('profinfo', '/' + p, `big map ${big}px, closed ${gone}`);
     const rings = await pg.evaluate(() => [...document.querySelectorAll('#rkBar .rkc')].map(x => x.style.getPropertyValue('--cc')));
     rings.length && rings.every(Boolean) ? ok('profinfo', '/' + p, 'class icons carry their class colour ring') : fail('profinfo', '/' + p, 'class rings: ' + rings);
-    const costTip = await pg.evaluate(() => [...document.querySelectorAll('#rkBar .pill, #steps .step.train .pill')].filter(x => /Costs/.test(x.textContent)).every(x => /Classic/.test(x.title)));
-    costTip ? ok('profinfo', '/' + p, 'every training cost says it is Classic data on hover') : fail('profinfo', '/' + p, 'a training cost without the Classic note');
+    const costTip = await pg.evaluate(() => [...document.querySelectorAll('#rkBar .pill, #steps .step.train .pill')].filter(x => /Costs/.test(x.textContent)).every(x => /Classic/.test(x.title) ? /Classic price/.test(x.textContent) : /on Forever/.test(x.title) && !/Classic/.test(x.textContent)));
+    costTip ? ok('profinfo', '/' + p, 'every training cost says where it comes from on hover (Forever, or Classic with a tag)') : fail('profinfo', '/' + p, 'a training cost without its source note');
     await pg.click('#rkBar .rkp[data-p="enchanting"]');
     await until(pg, () => pg.evaluate(() => /Tailoring/.test((document.querySelector('#rkBar .rkp') || {}).title || '')));
     const ench = await pg.evaluate(() => ((document.querySelector('#rkBar .rkp') || {}).title || ''));
@@ -1216,6 +1216,10 @@ function pages() {
       const t = await txt('.hd-tt'), miss = want.filter(r => !r.test(t));
       !miss.length ? ok('items', '/item/' + id, `tooltip matches the game (${want.length} line${want.length > 1 ? "s" : ""} checked)`) : fail('items', '/item/' + id, `missing ${miss.join(', ')} in "${t.slice(0, 160)}"`);
     }
+    // trainer recipes show Forever's own trainer price (What's Training data, board order 5 Dec), not a Classic guess
+    await pg.goto(BASE + 'recipe/10001', { waitUntil: 'load' }); await until(pg, async () => !!await txt('b[title^="Trainer price"]'), 10000);
+    { const m = await txt('b[title^="Trainer price on Forever"]'), cl = await txt('b[title^="Trainer price from Classic"]');
+      /^1\s*g?\s*50\s*s?$/.test(m) && !cl ? ok('items', '/recipe/10001', 'Big Black Mace: Forever trainer price 1g 50s, no Classic tag') : fail('items', '/recipe/10001', `Forever "${m}", Classic "${cl}"`); }
     // columns of "Where to get it" never overlap or spill (board review 5 Dec: Dropped by ran over Found in), at 1280 and 1440
     for (const w of [1280, 1440]) {
       await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(200);
