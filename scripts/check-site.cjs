@@ -86,6 +86,9 @@ const gearText = (t, blank) => `GearSnapshotDB = {\n["name"] = "Testchar",\n["re
 const GEAR = path.join(TMP, 'gear', 'GearSnapshot.lua'), BLANK = path.join(TMP, 'blank', 'GearSnapshot.lua');
 fs.mkdirSync(path.dirname(GEAR)); fs.mkdirSync(path.dirname(BLANK));
 fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1795200000, true));
+// Gear Snapshot 1.16: the spec comes from our own Junhots Gear (a bear druid picked with /jgear spec), not Forever Leveling BiS (drop plan step 6)
+const GSPEC = path.join(TMP, 'gspec', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GSPEC));
+fs.writeFileSync(GSPEC, gearText(Math.floor(Date.now() / 1000) - 600).replace('["class"] = "WARLOCK",\n["race"] = "Orc",', '["class"] = "DRUID",\n["race"] = "Tauren",\n["addon"] = "1.16",\n["spec"] = "bear",\n["specFrom"] = "gear-you",'));
 fs.writeFileSync(SINGLE, snapText(1795000000));
 // gathering map: a character with Herbalism 150 and Mining 80
 const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GATHER));
@@ -1206,9 +1209,9 @@ function pages() {
   console.log('spirit: Spirit note on Gear upgrades');
   for (const [cls, want] of [['WARRIOR', true], ['MAGE', false]]) {
     const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
-    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
-    await pg.evaluate(c => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: c, race: 2, spec: c === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } })), cls);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    // the saved setup goes in before the page's own scripts run: set after load, the page's first save could still overwrite it (flaky Mage run, 5 Dec)
+    await pg.addInitScript(c => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: c, race: 2, spec: c === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } })), cls);
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
     const r = await pg.evaluate(() => { const t = document.querySelector('#toplist .trow .tg.spi'); if (!t) return { n: 0 };
       const row = t.closest('.trow'), sub = row.querySelector('.sub'), tb = t.getBoundingClientRect(), sb = sub.getBoundingClientRect();
       return { n: document.querySelectorAll('#toplist .trow .tg.spi').length, name: row.querySelector('.nm').textContent, title: t.title, mark: getComputedStyle(t, '::before').content,
@@ -1223,9 +1226,8 @@ function pages() {
   // ---- level 60: boss-fight scoring (5 Dec): the notes say so, Stamina is marked an estimate, warriors get no Spirit there ----
   for (const L of [60, 36]) {
     const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
-    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
-    await pg.evaluate(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
-    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
+    await pg.addInitScript(l => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARRIOR', race: 2, spec: 'fury', level: l, got: {} })), L);
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3 && (document.getElementById('notes') || {}).textContent), 10000);
     const r = await pg.evaluate(() => { const t = document.getElementById('notes').textContent, v = document.getElementById('lv60');
       return { boss: t.includes('At level 60 there is no XP') && !!v && v.getBoundingClientRect().height > 0, sta: /Stamina [0-9.]+ \(estimate\)/.test(t), staAny: /Stamina [0-9.]+/.test(t), spi: document.querySelectorAll('#toplist .tg.spi').length }; });
     if (L === 60) r.boss && (r.sta || !r.staAny) && r.spi === 0
@@ -1600,6 +1602,15 @@ function pages() {
         /Soldier's Wristguards/.test(w2) && /still loading/.test(msg) ? ok('fixed', '/' + p, 'a blank loading-screen save keeps your gear (28 Nov)') :
         fail('fixed', '/' + p, `a blank loading-screen save replaced the gear (wrist: "${w2.trim().slice(0, 60)}", note: "${msg.slice(0, 60)}")`);
     } catch (e) { fail('fixed', '/' + p, 'gear file: ' + e.message.slice(0, 120)); }
+    // (Gear Snapshot 1.16) the spec Junhots Gear saved opens directly with the site's own key, and the page says where it came from
+    try {
+      await pg.setInputFiles('#gearfile', GSPEC);
+      await until(pg, async () => /Junhots Gear/.test(await pg.evaluate(() => document.getElementById('charNote').textContent)), 6000);
+      const g = await pg.evaluate(() => ({ spec: (document.querySelector('#specPick [aria-pressed="true"]') || {}).dataset, note: document.getElementById('charNote').textContent }));
+      g.spec && g.spec.s === 'bear' && /spec: your pick in Junhots Gear/.test(g.note) ? ok('fixed', '/' + p, 'Gear Snapshot 1.16: a Bear spec picked in Junhots Gear opens as Bear, "spec: your pick in Junhots Gear"')
+        : fail('fixed', '/' + p, 'Junhots Gear spec: ' + JSON.stringify({ spec: g.spec && g.spec.s, note: g.note.slice(0, 120) }));
+      await pg.setInputFiles('#gearfile', GEAR); await until(pg, async () => /Soldier's Wristguards/.test(await worn()));
+    } catch (e) { fail('fixed', '/' + p, 'Junhots Gear spec: ' + e.message.slice(0, 120)); }
     // 20 Nov: the character's hover card offered Living Cowl as "Upgrade now", but the Head list didn't have it.
     // Every upgrade a slot's hover card offers must be in that slot's list.
     {
