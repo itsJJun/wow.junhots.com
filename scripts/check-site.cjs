@@ -500,6 +500,25 @@ function pages() {
     await pg.context().close();
   }
   {
+    // 24 Nov: a crafted item with a random suffix (Wild Leather Cloak of ...) showed the base item's price, not its suffix's.
+    // The site's suffix prices (mocked here) must price each suffix version, crafted or not, and a suffix that the
+    // full scan didn't see says None listed (not another suffix's price).
+    const p = 'gear-upgrades/', pg = await newPage(), t = Math.floor(Date.now() / 1000) - 600;
+    await pg.route('**/api/sfx', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ full: t, items: {
+      'Wild Leather Cloak of Shadow Wrath': { p: 23456, n: 3, t }, 'Lunar Coronet of Shadow Wrath': { p: 34567, n: 2, t } } }) }));
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    try {
+      await pg.setInputFiles('#gearfile', GEAR);
+      const opt = n => pg.evaluate(n => { const o = [...document.querySelectorAll('.opt')].find(o => (o.querySelector('.nm') || {}).textContent === n); return o ? o.textContent.replace(/\s+/g, ' ') : ''; }, n);
+      await until(pg, async () => /listed with/.test(await opt('Wild Leather Cloak of Shadow Wrath')), 8000);
+      const cloak = await opt('Wild Leather Cloak of Shadow Wrath'), lunar = await opt('Lunar Coronet of Shadow Wrath'), royal = await opt('Royal Headband of Shadow Wrath');
+      /Buy 2g 34s/.test(cloak) && /3 listed with “of Shadow Wrath”/.test(cloak) ? ok('fixed', '/' + p, 'a crafted item with a random suffix uses that suffix\'s price (24 Nov: Wild Leather Cloak)') : fail('fixed', '/' + p, 'crafted suffix price: ' + (cloak.slice(0, 160) || 'Wild Leather Cloak of Shadow Wrath not listed'));
+      /3g 45s/.test(lunar) && /2 listed with/.test(lunar) && /None listed/.test(royal) ? ok('fixed', '/' + p, 'suffix prices for dropped greens too, and None listed for a suffix the scan did not see') : fail('fixed', '/' + p, `suffix prices: Lunar "${lunar.slice(0, 120)}", Royal "${royal.slice(0, 120)}"`);
+    } catch (e) { fail('fixed', '/' + p, 'suffix prices: ' + e.message.slice(0, 120)); }
+    pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+  {
     const p = 'profession-leveling/', pg = await newPage();
     await pg.goto(BASE + p + '#tailoring', { waitUntil: 'load' }); await pg.waitForTimeout(1500);
     const rows = await pg.evaluate(() => [...document.querySelectorAll('#shop tr')].map(tr => [...tr.cells].map(c => c.textContent.trim())));
