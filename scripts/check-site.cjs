@@ -12,7 +12,10 @@
 //            and a pick that lands after the menu was redrawn while the file picker was open
 //   quests   the Quests page (4 Dec): every quest listed, name search, filters kept in the address and after a reload,
 //            sorting, and a game file ticks done quests and sets the class; Zones by level: ranges, faction, a zone opens its quests
-//   search   the site search (4 Dec): on every page, "/" and the Search button open it, it finds dungeons and quests, Enter opens
+//   items    item and recipe pages (5 Dec): an item page shows the game's tooltip, where to get it and what it is for;
+//            "Upgrade for you?" against what your game file wears; the Items list filters and keeps them in the address;
+//            a recipe page counts the cost to craft and ticks a recipe your game file knows; the Recipes list per profession
+//   search   the site search (4 Dec): on every page, "/" and the Search button open it, it finds dungeons, quests and items, Enter opens
 //   fixed    one check per site bug Jun reported before 4 Dec (Gear upgrades items, duplicates, AH house, blank saves;
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
@@ -38,6 +41,7 @@ function serve() {
     const srv = http.createServer((req, rsp) => {
       let p = decodeURIComponent(req.url.split('?')[0]);
       if (/^\/quest\/\d+(\/[^/]*)?$/.test(p)) p = '/quest/index.html';   // the Worker's own quest page route
+      if (/^\/(item|recipe)\/\d/.test(p)) p = '/' + p.split('/')[1] + '/';   // the Worker serves these from the list page's shell
       let f = path.join(ROOT, p);
       if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
       if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
@@ -142,8 +146,9 @@ function pages() {
 
   // ---- worker: pages the Cloudflare Worker makes (only on a real site: BASE=<preview or live URL>) ----
   if (process.env.BASE) {
-    console.log('worker: quest pages made by the Worker');
-    for (const [p, want] of [['quest/783', /\/quest\/783\/[a-z0-9-]+$/], ['quest/4201/the-love-potion', /\/quest\/4201\/the-love-potion$/]]) {
+    console.log('worker: quest, item and recipe pages made by the Worker');
+    for (const [p, want] of [['quest/783', /\/quest\/783\/[a-z0-9-]+$/], ['quest/4201/the-love-potion', /\/quest\/4201\/the-love-potion$/],
+        ['item/4306', /\/item\/4306\/silk-cloth$/], ['recipe/2385/wrong-name', /\/recipe\/2385\/brown-linen-vest$/]]) {
       const pg = await newPage();
       const r = await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(800);
       const h1 = await pg.evaluate(() => { const h = document.querySelector('h1'); return h ? h.textContent.trim() : ''; });
@@ -153,6 +158,8 @@ function pages() {
     }
     const pg = await newPage(), r = await pg.goto(BASE + 'quest/99999999/none', { waitUntil: 'load' });
     r && r.status() === 404 ? ok('worker', '/quest/99999999', 'unknown quest gives 404') : fail('worker', '/quest/99999999', 'unknown quest gave ' + (r && r.status()));
+    const r2 = await pg.goto(BASE + 'item/99999999/none', { waitUntil: 'load' });
+    r2 && r2.status() === 404 ? ok('worker', '/item/99999999', 'unknown item gives 404') : fail('worker', '/item/99999999', 'unknown item gave ' + (r2 && r2.status()));
     await pg.context().close();
   }
 
@@ -426,8 +433,58 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- items: item and recipe pages (5 Dec, wowf.io ideas 4 and 5) ----
+  console.log('items: item and recipe pages, their lists, upgrade and known recipe from your game file');
+  {
+    const pg = await newPage(), txt = sel => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, sel);
+    const count = () => pg.evaluate(() => { const b = document.querySelector('.hq-cnt b'); return b ? +b.textContent.replace(/\D/g, '') : 0; });
+    // an item page: tooltip, sources and uses, the address gets its name
+    await pg.goto(BASE + 'item/4306', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-tt'), 10000);
+    const tt = await txt('.hd-tt'), h2 = await pg.evaluate(() => [...document.querySelectorAll('.hd-box h3')].map(h => h.firstChild.textContent.trim()));
+    /^Silk Cloth/.test(tt) && /Sell Price/.test(tt) && h2.includes('Dropped by') && h2.includes('Used to make') && /\/item\/4306\/silk-cloth$/.test(pg.url())
+      ? ok('items', '/item/4306', `Silk Cloth: tooltip, ${h2.length} sections, address named`) : fail('items', '/item/4306', `tooltip "${tt.slice(0, 40)}", sections ${h2.join(', ')}, address ${pg.url()}`);
+    const dup = await pg.evaluate(() => { const n = [...document.querySelectorAll('.hd-box .hd-ql')].map(a => a.textContent); return n.length - new Set(n).size; });
+    dup === 0 ? ok('items', '/item/4306', 'the same quest at several givers shows once') : fail('items', '/item/4306', dup + ' repeated quest rows');
+    // the Items list: filters in the address, kept after a reload, a name finds the item
+    await pg.goto(BASE + 'item/', { waitUntil: 'load' }); await until(pg, async () => await count() > 15000, 15000);
+    const all = await count();
+    all > 15000 ? ok('items', '/item/', `${all} items listed`) : fail('items', '/item/', `list shows ${all} items`);
+    await pg.click('#hqFlt [data-c="2"]'); await until(pg, async () => await count() < all);
+    const wp = await count(), wty = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.ty')].slice(0, 20).map(t => t.textContent));
+    wp > 500 && wp < all / 3 && /[?&]c=2\b/.test(pg.url()) && wty.length === 20 && wty.every(t => /Hand|Ranged|Thrown/.test(t)) ? ok('items', '/item/', `Weapons: ${wp} items`) : fail('items', '/item/', `Weapons gave ${wp} (${wty.slice(0, 3)}) at ${pg.url()}`);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => await count() > 0, 15000);
+    await count() === wp ? ok('items', '/item/', 'filters stay after a reload') : fail('items', '/item/', `after a reload ${await count()} items`);
+    await pg.goto(BASE + 'item/', { waitUntil: 'load' }); await until(pg, async () => await count() > 15000, 15000);
+    await pg.fill('#hqFlt .hq-find input', 'linen cloth'); await until(pg, async () => await count() < 50);
+    const ln = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.nm a')].map(a => a.textContent));
+    ln.includes('Linen Cloth') ? ok('items', '/item/', 'typing a name finds Linen Cloth') : fail('items', '/item/', 'typing "linen cloth" gave ' + ln.slice(0, 3).join(', '));
+    // your game file: known recipe ticked, skill marked, upgrade against what you wear (Soldier's Wristguards on the wrist)
+    await pg.goto(BASE + 'recipe/2385', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-cost'), 10000);
+    const cost = await pg.evaluate(() => document.querySelectorAll('.hd-crows li').length);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), GEAR);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    const known = await until(pg, async () => /You know this recipe/.test(await txt('#hdKnown')), 6000), skw = await txt('#hdSkill');
+    cost === 2 && known && /Your skill 300: grey/.test(skw) && await pg.evaluate(() => !!document.querySelector('.hd-me'))
+      ? ok('items', '/recipe/2385', 'Brown Linen Vest: 2 reagents, known recipe ticked, your skill on the bar') : fail('items', '/recipe/2385', `reagents ${cost}, known ${known}, skill "${skw}"`);
+    await pg.goto(BASE + 'item/4045', { waitUntil: 'load' });
+    const up = await until(pg, async () => /better than Soldier's Wristguards/i.test(await txt('#hdUp')), 8000);
+    up ? ok('items', '/item/4045', 'Upgrade for you: better than the worn wrist item') : fail('items', '/item/4045', 'upgrade panel says "' + await txt('#hdUp') + '"');
+    await pg.goto(BASE + 'item/6550', { waitUntil: 'load' });
+    const mail = await until(pg, async () => /can't wear Mail/.test(await txt('#hdUp')), 8000);
+    mail ? ok('items', '/item/6550', 'a Warlock is told Mail is not for them') : fail('items', '/item/6550', 'upgrade panel says "' + await txt('#hdUp') + '"');
+    // the Recipes list: one profession, known recipes ticked
+    await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' }); await until(pg, async () => await count() > 0, 10000);
+    const tl = await count(), tick = await pg.evaluate(() => [...document.querySelectorAll('#hqList tr.kn td.nm')].map(t => t.textContent.trim()));
+    tl > 300 && tl < 600 && tick.includes('Brown Linen Vest') ? ok('items', '/recipe/', `Tailoring: ${tl} recipes, known one ticked`) : fail('items', '/recipe/', `Tailoring gave ${tl}, ticked ${tick.join(', ')}`);
+    pg.errs.length ? fail('items', '/item/', pg.errs.join(' | ')) : pg.missing.length ? fail('items', '/item/', 'missing files: ' + [...new Set(pg.missing)].slice(0, 5).join(', ')) : ok('items', '/item/', 'no script errors, no missing files');
+    await pg.context().close();
+  }
+
   // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----
-  console.log('search: one box finds tools, dungeons, zones and quests from any page');
+  console.log('search: one box finds tools, dungeons, zones, quests and items from any page');
   {
     const dj = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons', 'data', 'dungeons.json'), 'utf8')).d.map(x => x.s).join();
     const sj = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'search.json'), 'utf8')).d.map(x => x[1]).join();
@@ -444,6 +501,10 @@ function pages() {
     (await first()) === '/dungeons/#the-deadmines' ? ok('search', '/gear-upgrades/', 'finds The Deadmines first') : fail('search', '/gear-upgrades/', 'top result for "deadmines": ' + await first());
     await pg.keyboard.press('Escape');
     !(await shown()) ? ok('search', '/gear-upgrades/', 'Esc closes it') : fail('search', '/gear-upgrades/', 'Esc did not close it');
+    await pg.click('.ws-side [data-ws-search]'); await until(pg, shown, 3000); await pg.fill('.ws-search input', 'arcanite bar');   // items too (5 Dec)
+    await until(pg, async () => /^\/item\/12360\//.test(await first()), 10000);
+    /^\/item\/12360\//.test(await first()) ? ok('search', '/gear-upgrades/', 'finds the item Arcanite Bar first') : fail('search', '/gear-upgrades/', 'top result for "arcanite bar": ' + await first());
+    await pg.keyboard.press('Escape'); await until(pg, async () => !await shown(), 3000);
     await pg.click('.ws-side [data-ws-search]'); await until(pg, shown, 3000);
     await pg.keyboard.type('love potion');
     await until(pg, async () => /^\/quest\/4201\//.test(await first()), 8000);

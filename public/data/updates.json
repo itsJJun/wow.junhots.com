@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Item and recipe pages",
+    "text": "Every item and recipe on Forever has its own page: the game's tooltip, today's auction price with 14 days of history, who drops or sells it, and what it is used for. Recipe pages count the cost to craft and the profit at today's prices, and with your game files they tick the recipes you know and say if an item is an upgrade for you.",
+    "link": "/item/",
+    "linkText": "Items",
+    "image": "/assets/updates/2026-12-05-item-pages.webp"
+  },
+  {
     "date": "2026-12-04",
     "kind": "fix",
     "title": "Gear upgrades: cleaner cards",

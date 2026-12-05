@@ -174,6 +174,11 @@ def header(active_cat=None, active_tool=None, active_top=None):
         if 'route' in c['tools']:   # quest pages (3 Dec): with the leveling tools
             items.append('<a href="/quest/"%s title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span>%s</a>' % (
                 cur_attr(cur == 'quest'), ind(cur == 'quest', 'ws-ind')))
+            items.append('<a href="/item/"%s title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span>%s</a>' % (
+                cur_attr(cur == 'item'), ind(cur == 'item', 'ws-ind')))   # item pages (5 Dec)
+        if 'leveling' in c['tools']:   # recipe pages (5 Dec): with the profession tools
+            items.append('<a href="/recipe/"%s title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span>%s</a>' % (
+                cur_attr(cur == 'recipe'), ind(cur == 'recipe', 'ws-ind')))
     items.append('<div class="ws-glabel">Site</div>')
     items.append('<a href="/setup/"%s title="Set up once">%s<span>Set up once</span>%s</a>' % (cur_attr(cur == 'setup'), SETUP_ICON, ind(cur == 'setup', 'ws-ind')))
     items.append('<a href="/updates/"%s title="Updates">%s<span>Updates</span>%s</a>' % (cur_attr(cur == 'updates'), UPD_ICON, ind(cur == 'updates', 'ws-ind')))
@@ -669,6 +674,21 @@ def build_quest():
                  body, active_top='quest', og='/assets/og/quests.jpg'))
 
 
+def build_db():
+    """Item and recipe pages (5 Dec, wowf.io ideas 4 and 5): /item/ and /recipe/ (lists) and, through the Worker
+    (src/dbpage.js), /item/<id>/<slug> and /recipe/<id>/<slug>. Drawn by /assets/db.js from /item/data/ and /recipe/data/
+    (scripts/db_pages.py, run by hand when the game data changes: it reads project files the CI doesn't have)."""
+    for kind, title, desc, og in (
+            ('item', 'Items · WoW Forever', 'Every item on WoW Forever: where it drops, who sells it, what it is for, and its auction price today.', '/assets/og/items.jpg'),
+            ('recipe', 'Recipes · WoW Forever', 'Every recipe on WoW Forever: cost to craft and profit at today\'s auction prices, and how to learn it.', '/assets/og/recipes.jpg')):
+        body = ('<div id="dbp" class="hq-root"><div class="hq"><p class="hq-q">Loading…</p></div></div>\n'
+                '<link rel="stylesheet" href="/assets/quest.css">\n<link rel="stylesheet" href="/assets/db.css">\n'
+                '<script src="/assets/trend.js" defer></script>\n<script src="/assets/db.js" defer></script>')
+        os.makedirs(os.path.join(PUB, kind), exist_ok=True)
+        open(os.path.join(PUB, kind, 'index.html'), 'w').write(own_page('/%s/' % kind, title, desc, body, active_top=kind,
+                                                                        og=og if os.path.exists(os.path.join(PUB, og[1:])) else None))
+
+
 def build_404():
     body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
             '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
@@ -678,6 +698,13 @@ def build_404():
 
 def build_seo(updates):
     paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/']
+    paths += ['/item/', '/recipe/']
+    for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
+        try:
+            ix = json.load(open(os.path.join(PUB, kind, 'data/index.json')))[key]
+            paths += ['/%s/%s/%s' % (kind, k, v[slug]) for k, v in sorted(ix.items(), key=lambda kv: int(kv[0]))]
+        except Exception:
+            pass
     try:   # every quest page (src/quest.js serves them)
         qi = json.load(open(os.path.join(PUB, 'quest/data/index.json')))['q']
         paths += ['/quest/%s/%s' % (k, v[4]) for k, v in sorted(qi.items(), key=lambda kv: int(kv[0]))]
@@ -713,6 +740,7 @@ def main():
     build_admin()
     build_404()
     build_quest()
+    build_db()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)
