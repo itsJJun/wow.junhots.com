@@ -60,6 +60,11 @@ STN = {'sta': 'Stamina', 'int': 'Intellect', 'spi': 'Spirit', 'str': 'Strength',
        'defrtng': 'Defense', 'exprtng': 'Expertise', 'splpen': 'Spell Penetration', 'hastertng': 'Haste', 'natres': 'Nature Resistance',
        'firres': 'Fire Resistance', 'frores': 'Frost Resistance', 'shares': 'Shadow Resistance', 'arcres': 'Arcane Resistance'}
 PRIMARY = ('str', 'agi', 'sta', 'int', 'spi', 'natres', 'firres', 'frores', 'shares', 'arcres')
+# Items list stat filter (bit n = STATBITS[n]); the page has the same names in the same order (db.js STATF)
+STATBITS = [('sta',), ('int',), ('spi',), ('str',), ('agi',), ('splpwr', 'spldmg', 'shasplpwr', 'firsplpwr', 'frosplpwr', 'arcsplpwr', 'natsplpwr', 'holsplpwr'),
+            ('splheal',), ('critPct', 'splcritPct', 'rgdcritPct'), ('hitPct', 'splhitPct', 'rgdhitPct'), ('atkpwr', 'rgdatkpwr', 'feratkpwr'),
+            ('manargn',), ('defrtng', 'dodgePct', 'parryPct', 'blockPct', 'block'), ('natres', 'firres', 'frores', 'shares', 'arcres')]
+DGI = {}   # dungeon name -> number in the item index's 'dg' list
 
 
 def slug(s):
@@ -482,7 +487,10 @@ def main():
         items[i] = x
         sb = (1 if 'd' in src or 'b' in src or 'sk' in src else 0) | (2 if 'q' in src else 0) | (4 if 'c' in src else 0) | (8 if 'v' in src else 0) \
             | (16 if 'ct' in src else 0) | (32 if 'b' in src else 0) | (64 if 'o' in src else 0) | (128 if bd not in (1, 4) else 0)
-        index[i] = [x['n'], x['q'], x['ic'], x['il'], x['rl'], x['c'], x['s'], x['inv'], sb, x['sl']]
+        # Items list filters (5 Dec, after wowf.io's item database): which stats it has (bits, see STATBITS) and the dungeons whose bosses drop it
+        stb = sum(1 << n for n, keys in enumerate(STATBITS) if any(x.get('st', {}).get(k) for k in keys))
+        dgs = sorted({DGI.setdefault(r[0], len(DGI)) for r in DLOOT.get(i, []) if r[0]})
+        index[i] = [x['n'], x['q'], x['ic'], x['il'], x['rl'], x['c'], x['s'], x['inv'], sb, x['sl'], stb, dgs or 0]
     # keep items a player can meet: any source, any use, or tradeable gear/goods with a sell price (the rest are leftovers)
     keep = {i for i, x in items.items() if x.get('src') or x.get('use') or i in GEAR or i in QI or i in API or i in AH_SEEN or i in DLOOT or i == 6948 or x['n'].startswith('Conjured ')}
     print('  %d items kept (%d left out: no source, no use)' % (len(keep), len(items) - len(keep)))
@@ -537,11 +545,56 @@ def main():
             open(os.path.join(PUB, prefix + '%02d.json' % n), 'w').write(json.dumps(sh.get(n, {}), ensure_ascii=False, separators=(',', ':')))
     shards('item/data/i', {i: items[i] for i in keep})
     open(os.path.join(PUB, 'item/data/index.json'), 'w').write(json.dumps({'v': 1, 'i': {i: index[i] for i in sorted(keep)},
-        'cls': {c: n for c, n in CLSN.items()}, 'sub': {'%d.%d' % k: v for k, v in SUBN.items() if k[0] in (0, 1, 2, 4, 7, 9, 15, 12)}}, ensure_ascii=False, separators=(',', ':')))
+        'cls': {c: n for c, n in CLSN.items()}, 'dg': sorted(DGI, key=DGI.get), 'sub': {'%d.%d' % k: v for k, v in SUBN.items() if k[0] in (0, 1, 2, 4, 7, 9, 15, 12)}}, ensure_ascii=False, separators=(',', ':')))
     shards('recipe/data/r', recs)
     profs = {k: [PROF_NAME[k], PROF_ICON[k]] for k in sorted({r['p'] for r in recs.values()})}
     open(os.path.join(PUB, 'recipe/data/index.json'), 'w').write(json.dumps({'v': 1, 'r': rindex, 'p': profs}, ensure_ascii=False, separators=(',', ':')))
     open(os.path.join(PUB, 'item/data/w.json'), 'w').write(json.dumps({'W': GDB['W'], 'aprof': GDB['aprof'], 'wprof': GDB['wprof']}, separators=(',', ':')))
+    # Best gear by level (5 Dec, wowf.io idea 11): every wearable item with fixed stats from Gear upgrades' data, with each
+    # place to get it and the level you can get it there (the same rules as Gear upgrades: quest level - 3, dungeon's
+    # lowest level, craft skill's level). The Items page ranks them per slot for any class, spec and level.
+    WING = {}
+    for nm, lv, npcs in (('Scarlet Monastery: Graveyard', 30, 'Interrogator Vishas|Bloodmage Thalnos|Azshir the Sleepless|Fallen Champion|Ironspine'),
+                         ('Scarlet Monastery: Library', 33, 'Houndmaster Loksey|Arcanist Doan'), ('Scarlet Monastery: Armory', 36, 'Herod'),
+                         ('Scarlet Monastery: Cathedral', 38, 'High Inquisitor Fairbanks|Scarlet Commander Mograine|High Inquisitor Whitemane'),
+                         ('Dire Maul: East', 0, 'Zevrim Thornhoof|Hydrospawn|Lethtendris|Pimgib|Alzzin the Wildshaper|Isalien'),
+                         ('Dire Maul: West', 0, "Tendris Warpwood|Illyanna Ravenoak|Magister Kalendris|Immol'thar|Prince Tortheldrin|Tsu'zee"),
+                         ('Dire Maul: North', 0, "Captain Kromcrush|Cho'Rush the Observer|King Gordok"),
+                         ('Lower Blackrock Spire', 0, "Highlord Omokk|Shadow Hunter Vosh'gajin|War Master Voone|Mother Smolderweb|Urok Doomhowl|Quartermaster Zigris|Gizrul the Slavener|Halycon|Overlord Wyrmthalak|Bannok Grimaxe|Crystal Fang|Ghok Bashguud|Spirestone Battle Lord|Spirestone Butcher|Spirestone Lord Magus|Burning Felguard"),
+                         ('Upper Blackrock Spire', 0, 'Pyroguard Emberseer|Solakar Flamewreath|Jed Runewatcher|Warchief Rend Blackhand|Gyth|The Beast|General Drakkisath|Lord Valthalak|Mor Grayhoof'),
+                         ('Stratholme: Live', 0, 'Timmy the Cruel|Cannon Master Willey|Archivist Galford|Hearthsinger Forresten|Malor the Zealous|Skul|The Unforgiven|Postmaster Malown'),
+                         ('Stratholme: Undead', 0, "Magistrate Barthilas|Baroness Anastari|Nerub'enkan|Maleki the Pallid|Ramstein the Gorger|Baron Rivendare|Stonespine"),
+                         ('Maraudon: Orange', 0, 'Noxxion|Razorlash'), ('Maraudon: Purple', 0, 'Lord Vyletongue|Meshlok the Harvester|Celebras the Cursed'),
+                         ('Maraudon: Inner', 0, 'Tinkerer Gizlock|Landslide|Rotgrip|Princess Theradras')):
+        for n in npcs.split('|'): WING[n] = (nm, lv)
+    DSIDE = {16919: 1, 717: 1, 2437: 2}   # Hall of Thanes, Stockade: Alliance; Ragefire Chasm: Horde (Gear upgrades' DUNGEON_SIDE)
+    craft_lv = lambda sk: 0 if not sk or sk <= 75 else 10 if sk <= 150 else 20 if sk <= 225 else 35
+    places, gi = {}, {}
+    pl = lambda n: places.setdefault(n, len(places))
+    for g in GDB['items']:
+        if g.get('x') or not g.get('st') or g['i'] not in keep or g.get('rm'): continue
+        if not any(k != 'armor' for k in g['st']) and not g.get('w'): continue   # armor only: nothing to rank
+        ss = []
+        for sr in g['src']:
+            t = sr['t']
+            if t == 'q':   # [kind, level, side 0/1/2, class mask, quest name, zone, quest id]
+                lv = max(sr.get('rq') or 0, ((sr['ml'] + 3) if sr.get('ml') else (sr.get('ql') or 0)) - 3)
+                ss.append(['q', lv, sr.get('sd') if sr.get('sd') in (1, 2) else 0, sr.get('rc') or 0, sr['n'], pl(GDB['zones'].get(str(sr.get('z')), '')), sr['id']])
+            elif t == 'd' or (t == 'b' and sr.get('dg')):
+                d = GDB['dun'].get(str(sr['z'])); w = WING.get(sr.get('npc'))
+                place = w[0] if w else (d[0] if d else GDB['zones'].get(str(sr['z']), ''))
+                lv = (w[1] if w and w[1] else d[1] if d else 0)
+                ss.append(['d' if t == 'd' else 't', lv, DSIDE.get(sr['z'], 0), 0, sr.get('npc') or '', pl(place)])
+            elif t == 'c':
+                ss.append(['c', craft_lv(sr.get('sk')), 0, 0, sr['p'], sr.get('sk') or 0, 1 if sr.get('bop') else 0])
+            elif t == 'b':
+                ss.append(['b', 0, 0, 0])
+        if not ss: continue
+        e = [g['st'], g['w'][0] if g.get('w') else 0, g['w'][1] if g.get('w') else 0, g.get('cm') or 0, ss]
+        if g.get('rs'): e.append(g['rs'])
+        gi[g['i']] = e
+    open(os.path.join(PUB, 'item/data/g.json'), 'w').write(json.dumps({'v': 1, 'p': sorted(places, key=places.get), 'i': gi}, ensure_ascii=False, separators=(',', ':')))
+    print('  best gear: %d items, %d KB' % (len(gi), os.path.getsize(os.path.join(PUB, 'item/data/g.json')) // 1024))
     sz = sum(os.path.getsize(p) for p in glob.glob(os.path.join(PUB, 'item/data/i*.json')))
     print('  wrote %d item pages (%d KB in shards, index %d KB), %d recipe pages (index %d KB)' % (
         len(keep), sz // 1024, os.path.getsize(os.path.join(PUB, 'item/data/index.json')) // 1024, len(recs),
