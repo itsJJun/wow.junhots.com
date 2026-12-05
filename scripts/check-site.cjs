@@ -861,7 +861,7 @@ function pages() {
   {
     const pg = await newPage(), asOf = Math.floor(Date.now() / 1000) - 600;
     // synthetic prices: Copper Ore 30c, Tin Ore 20c, Copper Bar 5s (so making the bar from ore is cheaper)
-    await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,3\ni,2770,30,40,4\ni,2771,20,40,4\ni,2840,500,10,1\n` }));
+    await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,3\ni,2770,30,40,4\ni,2771,20,40,4\ni,2840,500,10,1\ni,3575,10,40,4\ni,2776,1000,40,4\ni,3577,1300,40,4\n` }));
     const st = () => pg.evaluate(() => {
       const row = id => document.getElementById('wc' + id), tiles = r => r ? [...r.querySelectorAll('.wc-b')].map(b => ({ n: b.querySelector('.wc-bn').textContent, best: b.classList.contains('best'), ready: b.classList.contains('ready'),
         mk: (b.querySelector('.wc-mk') || {}).textContent || '', hv: (b.querySelector('.wc-hv span') || {}).textContent || '' })) : [];
@@ -882,6 +882,9 @@ function pages() {
     const pb = await pg.evaluate(() => { const b = [...document.querySelectorAll('#wc248682 .wc-b')].find(x => x.querySelector('.wc-bn').textContent === 'Peacebloom'); return b ? { v: !!b.querySelector('.wc-mk.v'), card: b.querySelector('.hq-card').textContent } : null; });
     !badV.length && pb && !pb.v && /Vendors sell only a few at a time: Maria Lumere \(Stormwind City\)/.test(pb.card)
       ? ok('crates', '/waylaid-crates/', `vendor price only from a named seller with steady stock (${s.vend.length} tiles); Peacebloom's 1-at-a-time sellers named, not priced`) : fail('crates', '/waylaid-crates/', `bad vendor tiles: ${JSON.stringify(badV).slice(0, 300)} Peacebloom: ${JSON.stringify(pb)}`);
+    // a bundle of 10 can't come from a cooldown recipe: Gold Bar is smelted from Gold Ore, not transmuted from Iron Bar
+    const gb = await pg.evaluate(() => { const b = [...document.querySelectorAll('.wc-b')].find(x => x.querySelector('.wc-bn').textContent === 'Gold Bar'); return b ? b.querySelector('.hq-card').textContent : ''; });
+    /Make it yourself \(Mining\): 1 Gold Ore each/.test(gb) && !/Iron Bar/.test(gb) ? ok('crates', '/waylaid-crates/', 'Gold Bar made from Gold Ore, never a cooldown transmute') : fail('crates', '/waylaid-crates/', 'Gold Bar card: ' + gb);
     const lvOk = CJ.crates.every((c, i) => s.lvs[i] === 'level ' + c.rl) && s.lvs.includes('level 35');
     lvOk ? ok('crates', '/waylaid-crates/', 'each crate shows its own level from the game files (10 to 35)') : fail('crates', '/waylaid-crates/', 'levels ' + s.lvs.join());
     await until(pg, async () => (await st()).map, 8000); s = await st();

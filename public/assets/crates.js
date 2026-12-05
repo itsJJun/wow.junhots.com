@@ -139,6 +139,11 @@
             '<td class="pr">' + (r.best ? coin(r.best.cost) : PRI === null ? '…' : '<span class="hq-q" title="None of its bundles is on the auction house right now">—</span>') + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
+    // a bundle is 10-20 at once, so recipes on a cooldown (Transmute: Iron to Gold makes one Gold Bar per cast) don't count as "make it"
+    function noCooldown(rx) {
+      var by = {}; Object.keys(rx.by).forEach(function (id) { var l = rx.by[id].filter(function (rid) { return !/^Transmute:/.test(rx.r[rid][0]); }); if (l.length) by[id] = l; });
+      return by;
+    }
     function hhmm(t) { return new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
     function soldBy(id) { var sd = D.sold && D.sold[id]; return sd ? sd.w.map(function (w) { return esc(w[0]) + (w[1] ? ' (' + esc(w[1]) + ')' : ''); }).join(', ') + (sd.n > sd.w.length ? ' and ' + (sd.n - sd.w.length) + ' more' : '') : 'vendors'; }
     function crateName(c) { return it(c.id)[0].replace(/^Waylaid Crate: /, ''); }
@@ -159,7 +164,7 @@
     fetch('/waylaid-crates/data/crates.json').then(function (r) { return r.json(); }).then(function (d) {
       D = d; loop(); hubs(); controls(); draw();
       // vendor prices: only sellers with unlimited stock (crates.json "vend"), never the 1-5 at a time herb and part sellers
-      Promise.all([A.prices(), A.recipeIdx()]).then(function (r) { PRI = r[0] || false; RX = r[1] ? { r: r[1].r, by: r[1].by, p: r[1].p, vend: D.vend || {} } : null; draw(); });
+      Promise.all([A.prices(), A.recipeIdx()]).then(function (r) { PRI = r[0] || false; RX = r[1] ? { r: r[1].r, by: noCooldown(r[1]), p: r[1].p, vend: D.vend || {} } : null; draw(); });
       var again = function () { controls(); draw(); };
       A.game(again); addEventListener('ws-files', function () { A.game(again); });
     }).catch(function () { document.getElementById('wcList').innerHTML = '<p>Could not load the crates. Check your connection and reload.</p>'; });
