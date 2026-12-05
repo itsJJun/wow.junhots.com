@@ -144,6 +144,9 @@
 .hq-wi > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .hq-wi > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .hq-wi polyline { fill: none; stroke: #ffe9b0; stroke-width: 1.4; stroke-dasharray: 5 4; opacity: .85; vector-effect: non-scaling-stroke; }
+.hq-wi line.hq-co { stroke: #fff4dc; stroke-width: 1; opacity: .75; vector-effect: non-scaling-stroke; }
+.hq-wd { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff4dc; box-shadow: 0 0 0 1px rgba(0,0,0,.65); pointer-events: none; }
+.hq-hot .hq-wd:not(.hot) { opacity: .4; }
 .hq-wl { position: absolute; left: 8px; top: 6px; font: 400 12.5px var(--head); color: #fff4dc; text-shadow: 0 0 3px #000, 0 1px 2px #000; pointer-events: none; }
 .hq-wp { cursor: pointer; transition: opacity .15s; z-index: 2; }
 .hq-wp .hq-disc { transition: transform .15s, box-shadow .15s; }
