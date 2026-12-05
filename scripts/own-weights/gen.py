@@ -46,6 +46,7 @@ _CONST = {}
 PWS = [(6, 45, 45), (12, 87, 80), (18, 155, 130), (24, 227, 175), (30, 292, 210), (36, 369, 250), (42, 471, 300), (48, 592, 355),
        (54, 750, 425), (60, 929, 500)]   # Power Word: Shield ranks (Forever client): level, absorb, mana; +10% of spell power
 DUR_VAR = 0.0   # fight length spread (share of the fight); the weapon speed weight sets it so swing counts don't step
+FSR = 5.0   # five-second rule: Spirit's mana regen starts 5 s after the last mana spent (the engine's casting vs not-casting regen)
 APPROACH = 3.0   # seconds a ranged class casts before the mob reaches it (assumption: about 2 casts)
 
 # Out-of-combat health regen from Spirit: regen.py (Forever's measured rule, by class and level). Sitting x1.33.
@@ -344,6 +345,7 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
         tiers[0] = Rk([])
         for k in ks: tiers[k] = f if k == len(order) else Rk(order[:k])
     regen = prep['mana']['regen_per_second_not_casting'] if prep.get('mana') else 0.0
+    cregen = prep['mana'].get('regen_per_second_casting', 0.0) if prep.get('mana') else 0.0
     maxm = prep['mana']['max'] if prep.get('mana') else 0.0
     maxh = prep['stats']['Health']
     dS = max(1.0, f['dps'] + f['pet']); mS = max(0.0, -f['mana'] / dur); hS = max(0.0, -f['hp'] / dur)
@@ -404,7 +406,9 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
         ts = (1 - frac) * mobhp / dS; tw = frac * mobhp / dW if frac else 0.0
         T = ts + tw
         walk = min(travel, TAP_SECONDS)
-        Mk = max(0.0, mS * ts + mW * tw + (pet_hit * T / hpm if hpm else 0.0) + shield_mana - regen * travel - tap * walk)
+        f5 = min(travel, max(0.0, FSR - tw))   # travel seconds still inside the five-second rule after the last mana spell
+        Mk = max(0.0, mS * ts + mW * tw + (pet_hit * T / hpm if hpm else 0.0) + shield_mana
+                 - cregen * f5 - regen * (travel - f5) - tap * max(0.0, walk - f5))
         Hk = max(0.0, hS * T - absorb - hpr * travel)                                   # per kill
         n = min(maxm / Mk if Mk > 0 else 50.0, 0.6 * maxh / Hk if Hk > 0 else 50.0, 50.0)
         n = max(1.0, n)
