@@ -367,6 +367,31 @@ function pages() {
     old === '/downloads/GearSnapshot.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Gear Snapshot shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Gear Snapshot file (got "${old}")`);
     const cur = await tagFor(`\t["addon"] = "${vers.GearSnapshot}",\n`);
     cur === '' ? ok('update', '/gear-upgrades/', 'the newest Gear Snapshot shows no Update') : fail('update', '/gear-upgrades/', 'Update shown although the file is from the newest Gear Snapshot');
+    // Jun 5 Dec: "Update" stayed after the new version was installed. The site only sees the save file, so the tag says
+    // both ways out (Get / Have it? /reload, load again), and loading the file the new version wrote clears it at once.
+    {
+      const pg = await newPage();
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(600);
+      const load = async (ver) => {
+        const f = path.join(TMP, 'upd2', ver, 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(f), { recursive: true });
+        fs.writeFileSync(f, snapText(1795000000).replace('GearSnapshotDB = {\n', `GearSnapshotDB = {\n\t["addon"] = "${ver}",\n`));
+        await openMenu(pg);
+        await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+        await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f);
+        await until(pg, async () => /Loaded/.test(await toastText(pg)));
+        await pg.keyboard.press('Escape');
+      };
+      const side = () => pg.evaluate(() => { const a = document.querySelector('.ws-fstat a.ws-upd'), h = document.querySelector('.ws-fstat .ws-updh');
+        return { tag: a ? a.textContent : '', hint: h ? h.textContent : '', tip: h ? h.title : '' }; });
+      await load('1.14'); await until(pg, async () => !!(await side()).tag, 3000);
+      const a1 = await side();
+      a1.tag === `Gear Snapshot ${vers.GearSnapshot}Get` && /^Have it\? \/reload, load again$/.test(a1.hint) && /\/reload or log out/.test(a1.tip)
+        ? ok('update', '/gear-upgrades/', `old file: "${a1.tag.replace(/Get$/, ' [Get]')}" + "${a1.hint}"`) : fail('update', '/gear-upgrades/', 'old file tag: ' + JSON.stringify(a1));
+      await load(vers.GearSnapshot); await until(pg, async () => !(await side()).tag, 3000);
+      const a2 = await side();
+      !a2.tag && !a2.hint ? ok('update', '/gear-upgrades/', `after /reload the new file (${vers.GearSnapshot}) clears the tag on the same page`) : fail('update', '/gear-upgrades/', 'tag stays after loading the new file: ' + JSON.stringify(a2));
+      await pg.context().close();
+    }
     const g = await tagFor('', 'guide', 'JunhotsGuideCharDB = {\n\t["name"] = "Testchar",\n\t["site"] = {\n\t\t["addon"] = "0.1.0",\n\t},\n}\n');
     g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
