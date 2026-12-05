@@ -268,7 +268,9 @@ class Book:
                 v = v / k if g[1] == '/' else v * k
                 return show(round(v, 1) if v % 1 else int(v))
             sp, letter, i = m.group(10) or sid, m.group(11), int(m.group(12) or 1)
-            return show(number(sp, letter, i))
+            v = self.val(sp, letter, i, level)
+            if v is None: self.miss += 1; return '—'   # a number the game files don't have (it comes from the server)
+            return show(v)
         pat = (r'\$\{(.*?)\}(\.\d)?|\$<(\w+)>|\$[lL]([^;]*);|\$[gG]([^;]*);|\$([/*][\d.]+);\$?(\d*)([smMoSt])(\d?)'
                r'|\$(\d*)([smMoStdaAhnuxbqewrif])(\d?)')
         return re.sub(pat, rep, s)

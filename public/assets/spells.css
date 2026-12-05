@@ -1,7 +1,7 @@
 /* Class spells (5 Dec): every trainer spell, Forever text, what changed from Classic. Hearthlight look, like the Gathering map. */
 .cs { --gink:#ece2cc; --gbody:#c4b8a1; --gquiet:#a0947f; --gfaint:#7a7060; --gbronze:#b8894d; --grule:#3a3027; --ghov:#1a1510; --gfield:#0d0b09;
   --ease: cubic-bezier(.4,0,.2,1); --chg:#e8c170; --new:#7cc4ff;
-  max-width: 1080px; display: grid; gap: 14px; color: var(--gbody); font-variant-numeric: tabular-nums; }
+  max-width: 1080px; display: grid; gap: 14px; container-type: inline-size; color: var(--gbody); font-variant-numeric: tabular-nums; }
 .cs b { color: var(--gink); font-weight: 600; }
 .cs-ic { width: 36px; height: 36px; border-radius: 4px; flex: none; box-shadow: 0 0 0 1px #000, 0 0 0 2px #3a3027; }
 /* head */
@@ -12,8 +12,8 @@
 .cs-head h1 { margin: 0 0 3px; font: 400 32px/1.1 var(--head) !important; color: var(--gink) !important; text-shadow: 0 1px 0 #000; }
 .cs-meta { margin: 0; font-size: 13.5px; color: var(--gquiet); }
 /* class picker: each class in its own colour */
-.cs-cls { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 6px; background: var(--gfield); box-shadow: inset 0 0 0 1px var(--grule); }
-.cs-cls button { all: unset; cursor: pointer; flex: 1 1 0; min-width: 92px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 8px; border-radius: 4px;
+.cs-cls { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px; padding: 4px; border-radius: 6px; background: var(--gfield); box-shadow: inset 0 0 0 1px var(--grule); }
+.cs-cls button { all: unset; cursor: pointer; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 4px; border-radius: 4px;
   font-size: 13.5px; font-weight: 600; color: var(--gquiet); transition: color .12s var(--ease), background-color .12s var(--ease), box-shadow .12s var(--ease); }
 .cs-cls button .cs-ic { width: 22px; height: 22px; box-shadow: 0 0 0 1px #000; filter: saturate(.35) brightness(.75); transition: filter .12s var(--ease); }
 .cs-cls button:hover { color: var(--gink); background: var(--ghov); }
@@ -85,15 +85,37 @@
 .cs-cl mark { color: var(--gink); font-weight: 600; background: none; }   /* what Forever changed, as Classic had it */
 .cs-none { color: var(--gquiet); }
 .cs-foot { margin: 6px 0 0; font-size: 12px; color: var(--gfaint); }
-@media (max-width: 760px) {
-  .cs-cls { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; }   /* phone: the nine class icons in one row, the name is in the title */
-  .cs-cls button { min-width: 0; padding: 7px 0; }
+/* narrow: the nine class icons in one row, each name in its title (the page title says which class) */
+@container (max-width: 860px) {
+  .cs-cls button { padding: 7px 0; }
   .cs-cls button span { display: none; }
   .cs-cls button .cs-ic { width: 26px; height: 26px; }
+}
+@media (max-width: 760px) {
   .cs-h { grid-template-columns: 36px minmax(0, 1fr) auto 12px; gap: 9px; }
   .cs-co { display: none; }
   .cs-b { padding-left: 12px; }
   .cs-you { margin-left: 0; flex-basis: 100%; }
   .cs-q { max-width: none; }
 }
+/* light theme: the same page in the site's light colours */
+html.ws-site[data-theme="light"] .cs { --gink: var(--ink); --gbody: color-mix(in srgb, var(--ink) 82%, var(--muted)); --gquiet: var(--muted); --gfaint: var(--muted);
+  --grule: var(--line); --ghov: var(--raised); --gfield: var(--panel); --chg: #8e6427; --new: #2f74c0; }
+html.ws-site[data-theme="light"] .cs-head h1 { color: var(--ink) !important; text-shadow: none; }
+html.ws-site[data-theme="light"] :is(.cs-seg button[aria-pressed="true"], .cs-rks button[aria-pressed="true"]) { color: var(--ink); background: color-mix(in srgb, #8e6427 16%, var(--panel)); box-shadow: inset 0 0 0 1px #8e6427; }
+html.ws-site[data-theme="light"] .cs-seg button[aria-pressed="true"] small { color: var(--muted); }
+html.ws-site[data-theme="light"] .cs-cls button[aria-selected="true"] { color: color-mix(in srgb, var(--cc) 50%, #000); background: color-mix(in srgb, var(--cc) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cc) 60%, #000), inset 0 -2px 0 color-mix(in srgb, var(--cc) 70%, #000); }
+html.ws-site[data-theme="light"] .cs-cls button .cs-ic { filter: saturate(.5); }
+html.ws-site[data-theme="light"] .cs-sp.open { box-shadow: inset 0 0 0 1px var(--line); }
+html.ws-site[data-theme="light"] .cs-h:hover .cs-nm b { color: #8e6427; }
+html.ws-site[data-theme="light"] .cs-tx { color: #6b4a12; }
+html.ws-site[data-theme="light"] .cs-tx mark { color: #1d6b28; background: #5fd16a26; box-shadow: 0 1px 0 #3a9a46; }
+html.ws-site[data-theme="light"] .cs-cl { background: #0000000a; box-shadow: inset 2px 0 0 var(--line); }
+html.ws-site[data-theme="light"] :is(.cs-you b, .cs-tr) { color: var(--ink); }
+html.ws-site[data-theme="light"] .cs-load { color: #8e6427; border-bottom-color: #8e642788; }
+html.ws-site[data-theme="light"] .cs-lv h2 small { color: #b4561a; }
+html.ws-site[data-theme="light"] .cs-lv h2 { border-image: linear-gradient(90deg, #8e6427, #8e642740 50%, transparent) 1; }
+html.ws-site[data-theme="light"] .cs-tag.c { background: #8e64271a; box-shadow: inset 0 0 0 1px #8e642750; }
+html.ws-site[data-theme="light"] .cs-tag.n { background: #2f74c014; box-shadow: inset 0 0 0 1px #2f74c045; }
+html.ws-site[data-theme="light"] .cs-q input:focus { box-shadow: inset 0 0 0 1px #8e6427, 0 0 0 3px #8e642733; }
 @media (prefers-reduced-motion: reduce) { .cs *, .cs *::before { transition: none !important; animation: none !important; } }

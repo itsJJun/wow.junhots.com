@@ -2,6 +2,23 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "Class spells: every spell, WoW Forever vs Classic",
+    "text": "Pick a class and see every trainer spell by level, with its cost. Changed and new spells are marked, and opening one shows the WoW Forever numbers next to Classic's, with the changed words lit up. Load your game files and it opens on your class and level.",
+    "image": "/assets/updates/2026-12-05-class-spells.webp",
+    "link": "/class-spells/",
+    "linkText": "Class spells"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Gathering map: readable in the light theme",
+    "text": "The light theme made the Gathering map's words pale on pale. They are dark now, like the rest of the site.",
+    "link": "/gathering-map/",
+    "linkText": "Gathering map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Dungeons: are you ready to go?",
     "text": "Load your game files and each dungeon shows your level against its level, how many of its quests you already have, and which ones to pick up before you go. Quests you did are ticked, and the ones in your log say so.",
     "image": "/assets/updates/2026-12-05-dungeon-ready.webp",

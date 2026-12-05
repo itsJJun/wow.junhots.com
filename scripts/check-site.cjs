@@ -453,6 +453,70 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- spells: Class spells (5 Dec, wowf.io idea #13): every class, Forever vs Classic, your class and level from your file ----
+  console.log('spells: Class spells');
+  {
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ h1: (document.querySelector('.cs-head h1') || {}).textContent, rows: document.querySelectorAll('.cs-sp').length,
+      lv: document.querySelectorAll('.cs-lv').length, tags: [...document.querySelectorAll('.cs-sp .cs-tag')].map(t => t.textContent),
+      open: [...document.querySelectorAll('.cs-sp.open')].map(o => ({ n: o.querySelector('.cs-nm b').textContent, tx: (o.querySelector('.cs-tx') || {}).textContent || '',
+        cl: (o.querySelector('.cs-cl p') || {}).textContent || '', marks: o.querySelectorAll('.cs-tx mark').length, rk: o.querySelectorAll('.cs-rks button').length })),
+      totals: document.querySelectorAll('.cs-lv h2 em').length, you: (document.querySelector('.cs-you') || {}).textContent || '',
+      sel: (document.querySelector('.cs-cls [aria-selected="true"]') || {}).title, wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+    await pg.goto(BASE + 'class-spells/?c=warlock&s=shadow-bolt', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    let s = await st(), sb = s.open[0] || {};
+    s.h1 === 'Warlock spells' && s.rows >= 40 && s.lv >= 20 && sb.n === 'Shadow Bolt' && /Sends a shadowy bolt at the enemy, causing \d+ to \d+ Shadow damage/.test(sb.tx) && sb.marks > 0 && /\d+ to \d+/.test(sb.cl) && sb.rk >= 9
+      ? ok('spells', '/class-spells/', `Warlock: ${s.rows} spells, Shadow Bolt opens with ${sb.rk} ranks, changed words marked`) : fail('spells', '/class-spells/', JSON.stringify(s).slice(0, 400));
+    // rank chip: rank 1 text
+    await pg.click('.cs-sp.open .cs-rks button:first-child'); await pg.waitForTimeout(150); s = await st();
+    /causing \d+ to \d+ Shadow damage/.test(s.open[0].tx) && s.open[0].tx !== sb.tx ? ok('spells', '/class-spells/', 'a rank chip shows that rank') : fail('spells', '/class-spells/', 'rank 1: ' + s.open[0].tx);
+    // filters, view, class switch, all in the address
+    await pg.click('[data-f="c"]'); await pg.waitForTimeout(150); s = await st();
+    s.tags.length === s.rows && s.tags.every(t => t === 'Changed') && /f=c/.test(pg.url()) ? ok('spells', '/class-spells/?f=c', `Changed filter: ${s.rows} spells`) : fail('spells', '/class-spells/?f=c', `${s.rows} rows, tags ${[...new Set(s.tags)]}, ${pg.url()}`);
+    await pg.click('[data-f=""]'); await pg.click('[data-v="ranks"]'); await pg.waitForTimeout(150); s = await st();
+    s.totals >= 10 && /v=ranks/.test(pg.url()) ? ok('spells', '/class-spells/?v=ranks', `Every rank: ${s.rows} ranks, a cost per level`) : fail('spells', '/class-spells/?v=ranks', JSON.stringify(s).slice(0, 300));
+    await pg.click('.cs-cls [data-c="MAGE"]'); await until(pg, async () => (await st()).h1 === 'Mage spells'); s = await st();
+    s.h1 === 'Mage spells' && /c=mage/.test(pg.url()) && s.sel === 'Mage' ? ok('spells', '/class-spells/?c=mage', `Mage: ${s.rows} rows`) : fail('spells', '/class-spells/?c=mage', JSON.stringify(s).slice(0, 300));
+    // your file (a level 15 Warlock): no class in the address -> your class and level
+    await pg.goto(BASE + 'class-spells/', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
+    s.h1 === 'Warlock spells' && /Level 15/.test(s.you) ? ok('spells', '/class-spells/', 'game file: Warlock, level 15') : fail('spells', '/class-spells/', `game file: ${s.h1}, "${s.you}"`);
+    pg.errs.length ? fail('spells', '/class-spells/', pg.errs.join(' | ')) : ok('spells', '/class-spells/', 'no script errors');
+    await pg.context().close();
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'class-spells/?c=druid&s=moonfire', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
+    const w = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+    !w ? ok('spells', '/class-spells/ (phone)', 'fits a 390px phone') : fail('spells', '/class-spells/ (phone)', 'wider than the phone');
+    await ph.context().close();
+  }
+
+  // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
+  console.log('lighttext: own pages in the light theme');
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']]]) {
+    const pg = await newPage();
+    await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    if (await pg.evaluate(() => document.documentElement.dataset.theme !== 'light')) { await pg.click('[data-wf-toggle]:visible'); await pg.waitForTimeout(300); }
+    const bad = await pg.evaluate(sels => {
+      const rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      const lum = c => { const v = rgb(c).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+      const bgOf = el => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (b && !/rgba\(0, 0, 0, 0\)|transparent/.test(b) && !/rgba\([^)]*, 0\.[0-4]\d*\)/.test(b)) return b; } return 'rgb(255,255,255)'; };
+      const out = [];
+      for (const s of sels) { const el = document.querySelector(s); if (!el) { out.push(s + ' missing'); continue; }
+        const a = lum(getComputedStyle(el).color), b = lum(bgOf(el)), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+        if (r < 4.5) out.push(s + ' contrast ' + r.toFixed(1)); }
+      return out;
+    }, sel);
+    const light = await pg.evaluate(() => document.documentElement.dataset.theme === 'light');
+    light && !bad.length ? ok('lighttext', '/' + p, 'readable in the light theme') : fail('lighttext', '/' + p, light ? bad.join(', ') : 'could not switch to the light theme');
+    await pg.context().close();
+  }
+
   // ---- updates: the Updates list is newest first (5 Dec: two new entries were added at the bottom and never showed on Home) ----
   console.log('updates: newest first');
   {
@@ -487,10 +551,11 @@ function pages() {
     const bad = [];
     for (const u of tools) {
       await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });
+      await pg.waitForSelector('main h1', { timeout: 6000 }).catch(() => {});   // Class spells draws its title after its data loads
       const r = await pg.evaluate(() => {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
+        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
           artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
       });
       if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));

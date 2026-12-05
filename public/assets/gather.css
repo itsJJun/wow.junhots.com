@@ -108,4 +108,17 @@
 }
 .gm-pop .gm-d { transform-box: fill-box; transform-origin: center; animation: gm-pop .4s cubic-bezier(.34,1.56,.64,1) backwards; }   /* a new zone: dots pop in */
 @keyframes gm-pop { from { transform: scale(0); opacity: 0; } }
+/* light theme (5 Dec): the page in the site's light colours; things drawn over the map (tooltip, buttons) keep the dark look */
+html.ws-site[data-theme="light"] .gm { --gink: var(--ink); --gbody: color-mix(in srgb, var(--ink) 82%, var(--muted)); --gquiet: var(--muted); --gfaint: var(--muted);
+  --grule: var(--line); --ghov: var(--raised); --gfield: var(--panel); }
+html.ws-site[data-theme="light"] .gm-tip { --gink: #ece2cc; --gbody: #c4b8a1; --gquiet: #a0947f; --gfaint: #7a7060; }
+html.ws-site[data-theme="light"] .gm-head h1 { color: var(--ink) !important; text-shadow: none; }
+html.ws-site[data-theme="light"] .gm-zl b { color: #6b4a12; text-shadow: none; }
+html.ws-site[data-theme="light"] .gm-tabs button[aria-selected="true"] { color: var(--ink); background: color-mix(in srgb, #8e6427 16%, var(--panel)); box-shadow: inset 0 0 0 1px #8e6427; }
+html.ws-site[data-theme="light"] :is(.gm-you b) { color: var(--ink); }
+html.ws-site[data-theme="light"] .gm-load { color: #8e6427; border-bottom-color: #8e642788; }
+html.ws-site[data-theme="light"] .gm-zb.cur { background: linear-gradient(90deg, color-mix(in srgb, #8e6427 18%, transparent), transparent); box-shadow: inset 2px 0 0 #8e6427; }
+html.ws-site[data-theme="light"] .gm-sk { background: #0000000d; }
+html.ws-site[data-theme="light"] .gm-sk.or { color: #b35a00; } html.ws-site[data-theme="light"] .gm-sk.ye { color: #8a6d00; }
+html.ws-site[data-theme="light"] .gm-sk.gr { color: #23863a; } html.ws-site[data-theme="light"] .gm-sk.no { color: #b8322a; } html.ws-site[data-theme="light"] .gm-sk.new { color: #6b3fb5; }
 @media (prefers-reduced-motion: reduce) { .gm *, .gm *::before { transition: none !important; animation: none !important; } }
