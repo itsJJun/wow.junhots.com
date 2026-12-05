@@ -1180,6 +1180,22 @@ function pages() {
     await ph.context().close();
   }
 
+  // ---- headdigits: the heading font's digits are Inter's (board 5 Dec: Marcellus draws 0 like the letter O, "Tier O set", "Level 1-6O") ----
+  console.log('headdigits: heading digits');
+  for (const u of ['', 'class-spells/', 'level-route/', 'warlock-guide/', 'dungeons/']) {
+    const pg = await newPage();
+    await pg.goto(BASE + u, { waitUntil: 'load' });
+    const r = await pg.evaluate(async () => {
+      await document.fonts.ready;
+      const m = (f, t) => { const s = document.createElement('span'); s.style.cssText = 'position:absolute;visibility:hidden;font-size:40px;white-space:nowrap;font-family:' + f; s.textContent = t; document.body.appendChild(s); const w = s.getBoundingClientRect().width; s.remove(); return w; };
+      await document.fonts.load('40px Marcellus', 'O'); await document.fonts.load('40px Inter', '0');
+      return { d: m('var(--head)', '0123456789'), i: m('Inter', '0123456789'), o: m('var(--head)', 'OOOO'), oi: m('Inter', 'OOOO') };
+    });
+    Math.abs(r.d - r.i) < 0.5 && Math.abs(r.o - r.oi) > 1 ? ok('headdigits', '/' + u, 'heading digits are Inter\'s, letters stay Marcellus')
+      : fail('headdigits', '/' + u, 'heading font: ' + JSON.stringify(r));
+    await pg.context().close();
+  }
+
   // ---- crest: every tool page has its icon in the gold ring by the title and faded art behind, never over the page (5 Dec, idea #2) ----
   console.log('crest: tool page titles');
   {

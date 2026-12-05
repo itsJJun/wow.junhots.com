@@ -422,8 +422,9 @@ ul.ws-steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
 .wf-i-p-skinning { background-image: url(/assets/ui/p-skinning.webp); }
 
 /* ---- look: a game-style heading font (Marcellus, SIL Open Font License) and thin gold lines ---- */
-@font-face { font-family: "Marcellus"; src: url(/assets/fonts/marcellus.woff2) format("woff2"); font-display: swap; }
-:root { --gold: #c9a85a; --gold-line: color-mix(in srgb, #8a7440 70%, transparent); --head: "Marcellus", Georgia, serif; }
+/* its digits come from Inter (board 5 Dec): Marcellus draws 0 like the letter O ("Tier O set", "Level 1-6O") */
+@font-face { font-family: "Marcellus"; src: url(/assets/fonts/marcellus.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-002F, U+003A-10FFFF; }
+:root { --gold: #c9a85a; --gold-line: color-mix(in srgb, #8a7440 70%, transparent); --head: "Marcellus", "Inter", Georgia, serif; }
 html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !important; letter-spacing: .005em; }
 .ws-main > .ws-sec > h2 { font-family: var(--head) !important; font-size: 20px !important; font-weight: 400 !important; color: var(--ink) !important;
   display: flex; align-items: center; gap: 12px; }
