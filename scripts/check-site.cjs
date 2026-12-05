@@ -784,6 +784,13 @@ function pages() {
     const qrec = i => (sh[i % 100] = sh[i % 100] || JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data', 'q' + String(i % 100).padStart(2, '0') + '.json'), 'utf8')))[i];
     const ids = Object.keys(D.cq || {}), off = ids.filter(i => { const r = qrec(+i); return !r || !r.ch || r.ch.map(c => c[0]).join() !== D.cs[D.cq[i]].map(c => c[0]).join(); });
     const asc = (D.cs[D.cq[6602]] || []).find(r => r[0] === 6601) || [], noPage = D.cs.flat().filter(r => r[7].some(p => !p[2] && qrec(p[0])));
+    const QA = JSON.parse(fs.readFileSync(path.join(ROOT, 'level-route/data/quests-all.json'), 'utf8')).q, JK = /\b(unused|deprecated|nyi|zzold|placeholder|reuse ?me)\b|[\[\]<>]|^z+[A-Z]/i;
+    const nextOf = {}; Object.entries(QA).forEach(([k, v]) => { [...(v[10] || []), ...(v[11] || [])].forEach(p => (nextOf[p] = nextOf[p] || []).push(+k)); if (v[12]) (nextOf[k] = nextOf[k] || []).push(v[12]); });
+    const silent = D.cs.map((c, i) => [i, c]).filter(([i, c]) => c.some(r => (nextOf[r[0]] || []).some(y => QA[y] && !qrec(y) && !JK.test(QA[y][0]) && (!r[8] || !QA[y][3] || QA[y][3] === r[8]))) && !(D.cg[i] || []).some(g => g[0] === 'e')).map(([i, c]) => c[0][1]);
+    const ony = (D.cg[D.cq[4903]] || []).find(g => g[0] === 'e') || [];
+    silent.length && fail('dungeon', 'dungeons.json', 'chains that stop without a gap line: ' + silent.join(', '));
+    JSON.stringify(ony) === '["e",4,"The Test of Skulls ×4",[6601,"Ascension...","ascension"]]' ? ok('dungeon', 'dungeons.json', `no chain stops silently (${Object.keys(D.cg).length} gap lines); Warlord's Command ends "then 4 more (The Test of Skulls ×4), goes on at Ascension..."`)
+      : fail('dungeon', 'dungeons.json', 'Onyxia (Horde) gap: ' + JSON.stringify(ony));
     ids.length > 200 && !off.length && JSON.stringify(asc[7]) === '[[6585,"The Test of Skulls, Axtroz",""]]' && !noPage.length
       ? ok('dungeon', 'dungeons.json', `${ids.length} dungeon quests have their quest page's chain; Ascension... needs The Test of Skulls, Axtroz (no page, not linked)`)
       : fail('dungeon', 'dungeons.json', `chains: ${ids.length}, differ from quest pages: ${off.slice(0, 5)}, Ascension needs ${JSON.stringify(asc[7])}, unlinked with a page: ${noPage.length}`);
@@ -805,7 +812,8 @@ function pages() {
       if (!q.classList.contains('open')) q.querySelector('.qh').click();
       const c = q.querySelector('.qc');
       return c && { h: c.querySelector('.qc-h').textContent, all: !!c.querySelector('.qc-all'),
-        rows: [...c.querySelectorAll('li')].map(li => ({ d: li.querySelector('.qc-d').textContent, t: li.querySelector('.qc-t').textContent, href: li.querySelector('a.qc-n') ? li.querySelector('a.qc-n').getAttribute('href') : '', shown: li.offsetParent !== null })) };
+        btn: c.querySelector('.qc-all') ? c.querySelector('.qc-all').textContent : '', gaps: [...c.querySelectorAll('li.qc-gap')].map(li => li.textContent),
+        rows: [...c.querySelectorAll('li:not(.qc-gap)')].map(li => ({ d: li.querySelector('.qc-d').textContent, t: li.querySelector('.qc-t').textContent, href: li.querySelector('a.qc-n') ? li.querySelector('a.qc-n').getAttribute('href') : '', shown: li.offsetParent !== null })) };
     }, n);
     const lf = await chainOf('Leaders of the Fang'), lr = lf ? lf.rows : [];
     lf && lf.h === 'Quest chain · step 7 of 7 · 0 done' && lr.length === 7 && lr[0].href === '/quest/886/the-barrens-oases' && /^The Barrens Oasesnext for you/.test(lr[0].t) &&
@@ -820,15 +828,48 @@ function pages() {
     await pg.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
     await pg.selectOption('#race', 'Human').catch(() => {}); await pg.waitForTimeout(300);
     const jb = await chainOf('Jail Break'), shown = jb ? jb.rows.filter(r => r.shown).map(r => r.d) : [];
-    jb && jb.all && shown.join() === '10,11,12,13,14a' && jb.rows.length === 20 ? ok('dungeon', '/dungeons/#blackrock-depths', 'Jail Break!: shows steps ' + shown.join(', ') + ' of 19, then "Show all 20 quests"')
+    jb && jb.all && shown.join() === '10,11,12,13,14a' && jb.rows.length === 20 && jb.btn === 'Show all 19 steps' && /step 12 of 19/.test(jb.h) ? ok('dungeon', '/dungeons/#blackrock-depths', 'Jail Break!: "' + jb.h + '", shows steps ' + shown.join(', ') + ', then "' + jb.btn + '" (one count everywhere)')
       : fail('dungeon', '/dungeons/#blackrock-depths', 'long chain: ' + JSON.stringify(jb).slice(0, 400));
     if (jb && jb.all) {
       await pg.click('#quests .qrow.open .qc-all');
       const all = await pg.evaluate(() => [...document.querySelectorAll('#quests .qrow.open .qc li')].filter(li => li.offsetParent !== null).length);
-      all === 20 ? ok('dungeon', '/dungeons/#blackrock-depths', 'Show all: 20 of 20 steps') : fail('dungeon', '/dungeons/#blackrock-depths', 'after Show all: ' + all);
+      all === 20 ? ok('dungeon', '/dungeons/#blackrock-depths', 'Show all: all 20 quests of the 19 steps') : fail('dungeon', '/dungeons/#blackrock-depths', 'after Show all: ' + all);
     }
+    // every chain on the page: the header's total is the button's total, and every step has a place line (zone, or how it starts)
+    const sweep = await pg.evaluate(() => { const bad = [], noPlace = [];
+      document.querySelectorAll('#quests .qrow').forEach(q => { if (!q.classList.contains('open')) q.querySelector('.qh').click(); });
+      document.querySelectorAll('#quests .qc').forEach(c => { const h = (c.querySelector('.qc-h').textContent.match(/of (\d+)/) || [])[1], b = c.querySelector('.qc-all'); if (b && b.textContent !== 'Show all ' + h + ' steps') bad.push(h + ' vs ' + b.textContent);
+        c.querySelectorAll('li:not(.qc-gap)').forEach(li => { if (!li.querySelector('.qc-w').textContent.trim()) noPlace.push(li.querySelector('.qc-n').textContent); }); });
+      const note = [...document.querySelectorAll('#quests .qc li')].find(li => /A Crumpled Up Note/.test(li.textContent));
+      return { n: document.querySelectorAll('#quests .qc').length, bad, noPlace, note: note ? note.querySelector('.qc-w').textContent : '' }; });
+    sweep.n > 3 && !sweep.bad.length && !sweep.noPlace.length && sweep.note === 'starts from a drop: Anvilrage Overseer and 2 more'
+      ? ok('dungeon', '/dungeons/#blackrock-depths', `${sweep.n} chains: header total = button total, every step has a place line ("${sweep.note}")`) : fail('dungeon', '/dungeons/#blackrock-depths', 'chain sweep: ' + JSON.stringify(sweep));
+    // the Horde Onyxia chain never stops silently after Emberstrife
+    // and the chain after the gap (Ascension...) never says "next for you": the quests before it have no pages
+    await pg.goto(BASE + 'dungeons/#upper-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    const bl = await chainOf('Blood of the Black Dragon'), urd = await pg.evaluate(() => document.getElementById('ready').textContent);
+    bl && bl.gaps.length === 1 && /^…Before step 1: 4 quests \(The Test of Skulls ×4\), after Emberstrife\./.test(bl.gaps[0]) && !bl.rows.some(r => /next for you/.test(r.t)) && !/Ascension/.test(urd)
+      ? ok('dungeon', '/dungeons/#upper-blackrock-spire', 'Blood of the Black Dragon Champion: "Before step 1: 4 quests (The Test of Skulls ×4), after Emberstrife", no "next for you", not in Pick up first')
+      : fail('dungeon', '/dungeons/#upper-blackrock-spire', 'start gap: ' + JSON.stringify([bl, urd]).slice(0, 600));
+    await pg.goto(BASE + 'dungeons/#lower-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    const wc = await chainOf("Warlord's Command");
+    if (wc && wc.all) await pg.click('#quests .qrow.open .qc-all');
+    const wg = await pg.evaluate(() => { const g = document.querySelector('#quests .qrow.open .qc li.qc-gap'); return g && g.offsetParent !== null ? [g.querySelector('.qc-t').textContent, g.querySelector('a').getAttribute('href'), g.previousElementSibling.textContent] : null; });
+    wg && wg[0] === 'Then 4 more quests (The Test of Skulls ×4) we have no pages for yet. The chain goes on at Ascension...' && wg[1] === '/quest/6601/ascension' && /^8Emberstrife/.test(wg[2]) && wc.btn === 'Show all 8 steps'
+      ? ok('dungeon', '/dungeons/#lower-blackrock-spire', "Warlord's Command: after 8 Emberstrife, \"" + wg[0] + '"') : fail('dungeon', '/dungeons/#lower-blackrock-spire', 'Onyxia gap line: ' + JSON.stringify([wg, wc && wc.btn]));
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
     await pg.context().close();
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
+    await ph.selectOption('#race', 'Human').catch(() => {}); await ph.waitForTimeout(300);   // Jail Break! is an Alliance quest
+    const tg = await ph.evaluate(() => { const q = [...document.querySelectorAll('#quests .qrow')].find(x => /Jail Break/.test(x.querySelector('.qn').textContent)); if (!q) return null; q.querySelector('.qh').click();
+      const t = [...q.querySelectorAll('.tg')].filter(e => e.offsetParent !== null), p = q.querySelector('.qb p');
+      return { tags: t.map(e => e.textContent), below: t.every(e => e.getBoundingClientRect().bottom <= p.getBoundingClientRect().top + 1), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    tg && tg.tags.includes('starts inside') && new Set(tg.tags).size === tg.tags.length && tg.below && !tg.wide
+      ? ok('dungeon', '/dungeons/#blackrock-depths (phone)', 'open quest: ' + tg.tags.join(', ') + ' under the title, above the quest text, once') : fail('dungeon', '/dungeons/#blackrock-depths (phone)', 'tags: ' + JSON.stringify(tg));
+    await ph.context().close();
   }
 
   // ---- spells: Class spells (5 Dec, wowf.io idea #13): every class, Forever vs Classic, your class and level from your file ----

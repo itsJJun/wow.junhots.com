@@ -202,6 +202,9 @@ a.qc-n:hover { color: var(--accent); text-decoration-color: currentColor; }
 .qc-w { display: block; font-size: 12px; }
 .qc-w a { color: inherit; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 2px; }
 .qc-here { color: #b48cf0; }
+.qc li.qc-gap .qc-d { border-style: dashed; color: var(--muted); letter-spacing: -1px; }
+.qc li.qc-gap .qc-t { color: var(--muted); font-size: 12px; padding-top: 3px; }
+.qc li.qc-gap a { color: inherit; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 2px; }
 :root[data-theme="light"] .qc-here { color: #7a4fc9; }
 .qc-all { all: unset; cursor: pointer; margin: 4px 0 0 35px; font-size: 12px; color: var(--accent); font-weight: 600; }
 .qc-all:hover { text-decoration: underline; } .qc-all:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
@@ -228,9 +231,9 @@ footer { font-size: 12px; color: var(--muted); }
   .qh { grid-template-columns: minmax(0, 1fr) auto 14px; row-gap: 0; }
   .qh .qr, .qh .qtags, .qn .qo1 { display: none; }
   /* phone: what your game file says (done, in your log) goes on a small line under the name */
-  .qh .qtags:has(.done, .log) { display: flex; grid-column: 1; grid-row: 2; justify-content: flex-start; padding-left: 22px; font-size: 12px; }
+  .qh .qtags:has(.done, .log), .qrow.open .qh .qtags:not(:empty) { display: flex; grid-column: 1; grid-row: 2; justify-content: flex-start; padding-left: 22px; font-size: 12px; }
   .qh .qtags .tg:not(.done):not(.log) { display: none; }
-  .qb .qtags { display: flex; justify-content: flex-start; }
+  .qrow.open .qh .qtags .tg { display: inline-block; }   /* open: every tag sits under the title, before the quest text (board) */
   .pick .rt { margin-left: 0; }
 }
 </style>
@@ -1320,11 +1323,17 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     return ok;
   }
   // the step you still have to pick up: the first one not done, unless that one is in your log already (finish it first)
-  function chainNext(rows, ok) { var r = rows.filter(function (r) { return !ok[r[0]]; })[0]; return r && !logQ(r[0]) ? r : null; }
+  // false: the first open step is step 1 and quests we have no page for come before it (Ascension...), so we can't say what's next
+  function chainNext(rows, ok, q) {
+    var r = rows.filter(function (r) { return !ok[r[0]]; })[0];
+    if (r && r[4] === rows[0][4] && ((DB.cg && DB.cg[DB.cq[q.id]]) || []).some(function (g) { return g[0] === 's'; })) return false;
+    return r && !logQ(r[0]) ? r : null;
+  }
   function chainHtml(q, d, rows) {
     var steps = [], stepN = {}, stepI = {}, nameN = {}, nameI = {}, cur = 0;
     rows.forEach(function (r, i) { if (steps.indexOf(r[4]) < 0) steps.push(r[4]); stepN[r[4]] = (stepN[r[4]] || 0) + 1; nameN[r[1]] = (nameN[r[1]] || 0) + 1; if (r[0] === q.id) cur = i; });
-    var ok = chainDone(rows), nx = GAME ? chainNext(rows, ok) : null, nDone = rows.filter(function (r) { return doneQ(r[0]); }).length;
+    var ok = chainDone(rows), nx = GAME ? chainNext(rows, ok, q) || null : null;
+    var nDone = steps.filter(function (st) { return rows.every(function (r) { return r[4] !== st || doneQ(r[0]) || ok[r[0]]; }); }).length;
     // a long chain shows 5 steps around this quest (from where you are, when that's close), the rest on "Show all"
     var open = -1; rows.some(function (r, i) { return !ok[r[0]] && (open = i, true); });
     var long = rows.length > 7, lo = Math.max(0, Math.min(cur - 2, open >= 0 && cur - open <= 5 ? open : cur, rows.length - 5)), hi = long ? Math.max(lo + 5, Math.min(rows.length, cur + 3)) : rows.length;
@@ -1334,7 +1343,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var num = (steps.indexOf(r[4]) + 1) + (stepN[r[4]] > 1 ? 'abcdefghij'.charAt(stepI[r[4]] = stepI[r[4]] == null ? 0 : stepI[r[4]] + 1) : '');
       var part = nameN[r[1]] > 1 ? (nameI[r[1]] = (nameI[r[1]] || 0) + 1) : 0;
       var nm = me ? '<b class="qc-n">' + esc(r[1]) + '</b>' : '<a class="qc-n" href="/quest/' + r[0] + '/' + r[2] + '">' + esc(r[1]) + '</a>';
-      var here = r[6] === d.n, where = [part ? 'part ' + part + ' of ' + nameN[r[1]] : '', here && r[5] === d.n ? '' : esc(r[5]),
+      var here = r[6] === d.n, where = [part ? 'part ' + part + ' of ' + nameN[r[1]] : '', here && r[5] === d.n ? '' : esc(r[5] || r[11] || (here ? '' : 'where it starts isn\'t in our data yet')),
         here ? '<span class="qc-here">in this dungeon</span>' : r[6] && r[6] !== r[5] ? esc(r[6]) : ''].filter(Boolean);
       if (r[7] && r[7].length) where.push('also needs ' + r[7].map(function (p) { return p[2] ? '<a href="/quest/' + p[0] + '/' + p[2] + '">' + esc(p[1]) + '</a>' : esc(p[1]); }).join(' and '));
       var mark = me ? 'this quest' : lg ? (lg.ready ? 'ready to hand in' : 'in your log') : nx === r ? 'next for you' : '';
@@ -1342,9 +1351,18 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
         '<i class="qc-d">' + (dn ? '✓' : num) + '</i><span class="qc-t">' + nm + (mark ? '<span class="qc-m">' + mark + '</span>' : '') +
         '<span class="qc-w">' + where.join(' · ') + '</span></span></li>';
     }).join('');
+    var gaps = (DB.cg && DB.cg[DB.cq[q.id]]) || [], gapLi = function (w) {
+      return gaps.filter(function (g) { return g[0] === w; }).map(function (g) {
+        var more = g[1] + ' quest' + (g[1] > 1 ? 's' : '') + ' (' + esc(g[2]) + ')', q2 = g[3] ? '<a href="/quest/' + g[3][0] + '/' + g[3][2] + '">' + esc(g[3][1]) + '</a>' : '';
+        var far = w === 's' ? lo > 0 : hi < rows.length;
+        return '<li class="qc-gap' + (far ? ' far' : '') + '"><i class="qc-d">…</i><span class="qc-t">' + (w === 's'
+          ? 'Before step 1: ' + more + (q2 ? ', after ' + q2 : '') + '. We have no pages for ' + (g[1] > 1 ? 'them' : 'it') + ' yet.'
+          : 'Then ' + more.replace(/^(\d+) /, '$1 more ') + ' we have no pages for yet' + (q2 ? '. The chain goes on at ' + q2 : '') + (q2 && /\.$/.test(g[3][1]) ? '' : '.')) + '</span></li>';
+      }).join('');
+    };
     return '<div class="qc' + (long ? ' clip' : '') + '"><p class="qc-h"><b>Quest chain</b> · step ' + (steps.indexOf(rows[cur][4]) + 1) + ' of ' + steps.length +
-      (GAME ? ' · ' + nDone + ' done' : '') + '</p><ol>' + li + '</ol>' +
-      (long ? '<button type="button" class="qc-all">Show all ' + rows.length + ' quests</button>' : '') + '</div>';
+      (GAME ? ' · ' + nDone + ' done' : '') + '</p><ol>' + gapLi('s') + li + gapLi('e') + '</ol>' +
+      (long ? '<button type="button" class="qc-all">Show all ' + steps.length + ' steps</button>' : '') + '</div>';
   }
   function drawQuests() {
     var d = cur, f = fac()[0], cls = $('cls').value.toUpperCase(), r = RT[d.n] || {}, ups = routeUps(d);
@@ -1389,7 +1407,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     get.forEach(function (q) {
       var a = q.after && byId[q.after] && !doneQ(q.after) && !logQ(q.after) ? byId[q.after] : q, rows = chainRows(q);
       if (rows) {   // the whole chain: the first step before this quest you still have to pick up
-        var me = rows.filter(function (r) { return r[0] === q.id; })[0], n = chainNext(rows.filter(function (r) { return r[4] < me[4]; }), chainDone(rows));
+        var me = rows.filter(function (r) { return r[0] === q.id; })[0], n = chainNext(rows.filter(function (r) { return r[4] < me[4]; }), chainDone(rows), q);
+        if (n === false) return;   // the chain starts with quests we have no page for: nothing we can name to pick up
         a = n ? byId[n[0]] || { id: n[0], n: n[1], p: n[5] } : q;
         if (a !== q && byId[a.id] && inside(byId[a.id])) return;   // that step starts inside: nothing to pick up before you go
       }
