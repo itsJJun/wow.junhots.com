@@ -1,0 +1,4133 @@
+{
+"!JunhotsLagCheck": {
+"addon": "!JunhotsLagCheck",
+"bindings": [],
+"blizzard_writes": {},
+"events": {
+"ADDON_LOADED": [
+"LagCheck.lua:64",
+"LagCheck.lua:166"
+],
+"LOADING_SCREEN_DISABLED": [
+"LagCheck.lua:68"
+],
+"LOADING_SCREEN_ENABLED": [
+"LagCheck.lua:67"
+],
+"PLAYER_ENTERING_WORLD": [
+"LagCheck.lua:66"
+],
+"PLAYER_LOGIN": [
+"LagCheck.lua:65"
+],
+"PLAYER_LOGOUT": [
+"LagCheck.lua:69"
+]
+},
+"files": 1,
+"frames": {},
+"globals": {
+"SLASH_JUNHOTSLAGCHECK1": [
+"LagCheck.lua"
+]
+},
+"hooks": {},
+"libs": [],
+"map": {},
+"missing": [],
+"quest_actions": {},
+"savedvars": [
+"JunhotsLagCheckDB"
+],
+"slash": {
+"/lagcheck": [
+"LagCheck.lua:176"
+]
+},
+"title": "Junhots Lag Check (Jun only)",
+"tooltip": {},
+"unparsed": [],
+"version": "0.1.0"
+},
+"DialogueUI": {
+"addon": "DialogueUI",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"Code/Dialogue/RewardTooltipCode.lua:290"
+],
+"GossipFrame:UnregisterEvent": [
+"Code/Core.lua:408",
+"Code/Core.lua:409",
+"Code/Core.lua:410"
+],
+"Minimap:Hide": [
+"Code/Camera.lua:67",
+"Code/Camera.lua:1201"
+],
+"Minimap:Show": [
+"Code/Camera.lua:64",
+"Code/Camera.lua:1198"
+],
+"QuestFrame:SetParent": [
+"Code/Core.lua:417",
+"Code/Core.lua:445"
+],
+"QuestFrame:SetScale": [
+"Code/Core.lua:418",
+"Code/Core.lua:446"
+],
+"QuestFrame:UnregisterAllEvents": [
+"Code/Core.lua:415"
+],
+"UIParent:SetAlpha": [
+"Code/Camera.lua:63",
+"Code/Camera.lua:66",
+"Code/Camera.lua:701",
+"Code/Camera.lua:746",
+"Code/Camera.lua:764"
+],
+"UIParent:SetShown": [
+"Code/Camera.lua:58"
+],
+"UIParent:Show": [
+"Code/Dialogue/AlertFrame.lua:258"
+],
+"UIParent:UnregisterEvent": [
+"Code/Camera.lua:45"
+]
+},
+"events": {
+"ADDON_LOADED": [
+"Initialization.lua:205"
+],
+"ADVENTURE_MAP_OPEN": [
+"Code/Dialogue/DialogueUI.lua:2493"
+],
+"ADVENTURE_MAP_QUEST_UPDATE": [
+"Code/GossipData/GossipData_AutoQuest.lua:181"
+],
+"ADVENTURE_MAP_UPDATE_POIS": [
+"Code/GossipData/GossipData_AutoQuest.lua:182"
+],
+"BAG_UPDATE_COOLDOWN": [
+"Code/Widget/Widget_ItemButton.lua:515"
+],
+"BAG_UPDATE_DELAYED": [
+"Code/Widget/Widget_ItemButton.lua:514",
+"Code/Widget/Widget_ItemButton.lua:532",
+"Code/Widget/Widget_QuickSlot.lua:88"
+],
+"CHAT_MSG_LOOT": [
+"Code/Widget/Widget_QuestItemDisplay.lua:885",
+"Code/Widget/Widget_QuickSlot.lua:44"
+],
+"CHAT_MSG_SYSTEM": [
+"Code/Dialogue/QuestFlyout.lua:362"
+],
+"CINEMATIC_START": [
+"API.lua:660",
+"Code/Camera.lua:802",
+"Code/Camera.lua:831"
+],
+"CINEMATIC_STOP": [
+"API.lua:661"
+],
+"DISPLAY_SIZE_CHANGED": [
+"API.lua:251"
+],
+"FULLSCREEN_DIALOG": [
+"Code/Dialogue/QuestFlyout.lua:334"
+],
+"GAME_PAD_ACTIVE_CHANGED": [
+"Code/Utility/DeviceUtil.lua:134",
+"Code/Settings/Settings.lua:86"
+],
+"GAME_PAD_CONNECTED": [
+"Code/Utility/DeviceUtil.lua:132"
+],
+"GAME_PAD_DISCONNECTED": [
+"Code/Utility/DeviceUtil.lua:133",
+"Code/Settings/Settings.lua:87"
+],
+"GLOBAL_MOUSE_DOWN": [
+"Code/Scroll/Scroll_Swipe.lua:279",
+"Code/Settings/Settings_Keybinding.lua:44",
+"Code/Settings/Settings_DropdownMenu.lua:245",
+"Code/Dialogue/Clipboard.lua:246",
+"Code/Dialogue/UITemplates.lua:2255"
+],
+"GLOBAL_MOUSE_UP": [
+"Code/Scroll/Scroll_Swipe.lua:280",
+"Code/Dialogue/Clipboard.lua:247",
+"Code/Widget/WidgetManager.lua:85"
+],
+"GOSSIP_CLOSED": [
+"Code/GossipData/GossipData_QuickSlot.lua:48",
+"Code/Dialogue/DialogueUI.lua:2485",
+"Code/Core.lua:427",
+"Code/Core.lua:432"
+],
+"GOSSIP_CONFIRM": [
+"Code/Dialogue/DialogueUI.lua:2486",
+"Code/Dialogue/DialogueUI.lua:2666"
+],
+"GOSSIP_CONFIRM_CANCEL": [
+"Code/Dialogue/DialogueUI.lua:2669"
+],
+"GOSSIP_ENTER_CODE": [
+"Code/Dialogue/DialogueUI.lua:2487"
+],
+"GOSSIP_SHOW": [
+"Code/GossipData/GossipData_QuickSlot.lua:47",
+"Code/Dialogue/DialogueUI.lua:2484",
+"Code/Core.lua:426",
+"Code/Core.lua:431"
+],
+"ITEM_DATA_LOAD_RESULT": [
+"Code/CallbackRegistry.lua:277"
+],
+"LFG_PROPOSAL_DONE": [
+"Code/Dialogue/AlertFrame.lua:89"
+],
+"LFG_PROPOSAL_FAILED": [
+"Code/Dialogue/AlertFrame.lua:90"
+],
+"LFG_PROPOSAL_SHOW": [
+"Code/Dialogue/AlertFrame.lua:88"
+],
+"LOADING_SCREEN_DISABLED": [
+"Initialization.lua:207",
+"Code/Dialogue/DialogueUI.lua:520"
+],
+"LOADING_SCREEN_ENABLED": [
+"Code/Dialogue/DialogueUI.lua:2492"
+],
+"LOOT_CLOSED": [
+"Code/Dialogue/QuestFlyout.lua:337"
+],
+"LOOT_OPENED": [
+"Code/Dialogue/QuestFlyout.lua:336"
+],
+"MERCHANT_CLOSED": [
+"Code/Widget/Widget_QuestItemDisplay.lua:355",
+"Code/Widget/Widget_QuestItemDisplay.lua:490"
+],
+"MERCHANT_SHOW": [
+"Code/Widget/Widget_QuestItemDisplay.lua:354",
+"Code/Widget/Widget_QuestItemDisplay.lua:489"
+],
+"MODIFIER_STATE_CHANGED": [
+"Code/Utility/TTS.lua:584",
+"Code/Tooltip/Tooltip_Private.lua:443",
+"Code/Dialogue/UITemplates.lua:1961",
+"Code/Widget/Widget_QuickSlot.lua:312"
+],
+"NEW_HOUSING_ITEM_ACQUIRED": [
+"Code/Widget/Widget_ItemButton.lua:609"
+],
+"NEW_MOUNT_ADDED": [
+"Code/Widget/Widget_ItemButton.lua:573"
+],
+"NEW_PET_ADDED": [
+"Code/Widget/Widget_ItemButton.lua:585"
+],
+"NEW_TOY_ADDED": [
+"Code/Widget/Widget_ItemButton.lua:597"
+],
+"PLAYER_CAMPING": [
+"Code/Camera.lua:379"
+],
+"PLAYER_CHOICE_UPDATE": [
+"Code/Dialogue/DialogueUI.lua:2496"
+],
+"PLAYER_ENTERING_WORLD": [
+"Initialization.lua:206",
+"Code/Utility/QuestMuter.lua:47",
+"Code/Dialogue/ChatFrame.lua:637"
+],
+"PLAYER_EQUIPMENT_CHANGED": [
+"Code/Widget/Widget_ItemButton.lua:531"
+],
+"PLAYER_INSIDE_QUEST_BLOB_STATE_CHANGED": [
+"Code/QuestAreaTrigger.lua:215"
+],
+"PLAYER_IS_GLIDING_CHANGED": [
+"Code/Camera.lua:385"
+],
+"PLAYER_LEVEL_UP": [
+"Code/Dialogue/StatusBar.lua:373"
+],
+"PLAYER_LOGOUT": [
+"Code/Camera.lua:377"
+],
+"PLAYER_MOUNT_DISPLAY_CHANGED": [
+"Code/Camera.lua:380"
+],
+"PLAYER_QUITING": [
+"Code/Camera.lua:378"
+],
+"PLAYER_REGEN_DISABLED": [
+"Code/Camera.lua:800",
+"Code/Camera.lua:829",
+"Code/Settings/Settings_Keybinding.lua:43",
+"Code/Dialogue/ActionButton.lua:320",
+"Code/Dialogue/ActionButton.lua:352"
+],
+"PLAYER_REGEN_ENABLED": [
+"Code/Dialogue/KeyboardControl.lua:114",
+"Code/Book/BookUI.lua:1457",
+"Code/Widget/Widget_ItemButton.lua:513",
+"Code/Widget/Widget_ItemButton.lua:530",
+"Code/Widget/Widget_QuestItemDisplay.lua:589"
+],
+"PLAYER_SOFT_INTERACT_CHANGED": [
+"Code/NameplateGossip.lua:88"
+],
+"PLAYER_TARGET_CHANGED": [
+"Code/GossipData/GossipData_QuickSlot.lua:49"
+],
+"PLAYER_XP_UPDATE": [
+"Code/Dialogue/StatusBar.lua:372"
+],
+"PLAY_MOVIE": [
+"API.lua:662",
+"Code/Camera.lua:801",
+"Code/Camera.lua:830"
+],
+"QUEST_ACCEPTED": [
+"Code/Utility/QuestMuter.lua:45",
+"Code/Dialogue/AlertFrame.lua:86",
+"Code/Dialogue/DialogueUI.lua:2490",
+"Code/Widget/Widget_QuestPopup.lua:405",
+"Code/Widget/Widget_QuestPopup.lua:408"
+],
+"QUEST_DATA_LOAD_RESULT": [
+"Code/CallbackRegistry.lua:265"
+],
+"QUEST_FINISHED": [
+"Code/Dialogue/DialogueUI.lua:2489",
+"Code/Widget/Widget_QuestPopup.lua:308"
+],
+"QUEST_ITEM_UPDATE": [
+"Code/Dialogue/DialogueUI.lua:1640",
+"Code/Dialogue/DialogueUI.lua:1897"
+],
+"QUEST_LOG_UPDATE": [
+"Code/Dialogue/DialogueUI.lua:2488",
+"Code/Core.lua:433"
+],
+"QUEST_REMOVED": [
+"Code/Utility/QuestMuter.lua:46"
+],
+"QUEST_TURNED_IN": [
+"Code/Dialogue/AlertFrame.lua:87",
+"Code/Dialogue/QuestFlyout.lua:360"
+],
+"SPELL_DATA_LOAD_RESULT": [
+"Code/CallbackRegistry.lua:289"
+],
+"STOP_MOVIE": [
+"API.lua:663"
+],
+"TOOLTIP_DATA_UPDATE": [
+"Code/CallbackRegistry.lua:330",
+"Code/Tooltip/Tooltip_Private.lua:735",
+"Code/GossipData/GossipData_Racing.lua:365",
+"Code/Book/BookUI_Component.lua:310"
+],
+"TRANSMOG_COSMETIC_COLLECTION_SOURCE_ADDED": [
+"Code/Widget/Widget_ItemButton.lua:560"
+],
+"UI_ERROR_MESSAGE": [
+"Code/Dialogue/AlertFrame.lua:84",
+"Code/Dialogue/QuestFlyout.lua:361"
+],
+"UI_INFO_MESSAGE": [
+"Code/Dialogue/AlertFrame.lua:85"
+],
+"UI_SCALE_CHANGED": [
+"API.lua:250"
+],
+"UNIT_AURA": [
+"Code/GossipData/GossipData_Racing.lua:50",
+"Code/GossipData/GossipData_QuickSlot.lua:50"
+],
+"UPDATE_BINDINGS": [
+"Code/Dialogue/KeyboardControl.lua:442",
+"Code/Dialogue/KeyboardControl.lua:444"
+],
+"UPDATE_FACTION": [
+"Code/Dialogue/FriendshipBar.lua:279"
+],
+"UPDATE_INSTANCE_INFO": [
+"Code/Tooltip/Tooltip_Private.lua:973"
+],
+"UPDATE_SHAPESHIFT_FORM": [
+"Code/Camera.lua:382"
+],
+"VOICE_CHAT_TTS_PLAYBACK_FINISHED": [
+"Code/Utility/TTS.lua:353"
+],
+"VOICE_CHAT_TTS_PLAYBACK_STARTED": [
+"Code/Utility/TTS.lua:203",
+"Code/Utility/TTS.lua:352",
+"Code/Utility/TTS.lua:735"
+]
+},
+"files": 91,
+"frames": {
+"DUIBookFrame": [
+"Code/Book/BookUI.xml"
+],
+"DUIDialogSettings": [
+"Code/Settings/Settings.xml"
+],
+"DUIQuestFrame": [
+"Code/Dialogue/DialogueUI.xml"
+]
+},
+"globals": {
+"DUIBookUIMixin": [
+"Code/Book/BookUI.lua"
+],
+"DUIDialogBaseMixin": [
+"Code/Dialogue/DialogueUI.lua"
+],
+"DUIDialogHotkeyFrameMixin": [
+"Code/Dialogue/UITemplates.lua"
+],
+"DUIDialogIconFrameMixin": [
+"Code/Dialogue/UITemplates.lua"
+],
+"DUIDialogInputBoxMixin": [
+"Code/Dialogue/UITemplates.lua"
+],
+"DUIDialogItemButtonMixin": [
+"Code/Dialogue/UITemplates.lua"
+],
+"DUIDialogOptionButtonLockMixin": [
+"Code/Dialogue/UITemplates.lua"
+],
+"DUIDialogOptionButtonMixin": [
+"Code/Dialogue/UITemplates.lua"
+],
+"DUIDialogQuestPortraitMixin": [
+"Code/Dialogue/UITemplates.lua"
+],
+"DUIDialogQuestTypeFrameMixin": [
+"Code/Dialogue/UITemplates.lua"
+],
+"DUIDialogSettingsArrowOptionMixin": [
+"Code/Settings/Settings.lua"
+],
+"DUIDialogSettingsCheckboxMixin": [
+"Code/Settings/Settings.lua"
+],
+"DUIDialogSettingsDropdownButtonMixin": [
+"Code/Settings/Settings.lua"
+],
+"DUIDialogSettingsKeybindingMixin": [
+"Code/Settings/Settings_Keybinding.lua"
+],
+"DUIDialogSettingsMixin": [
+"Code/Settings/Settings.lua"
+],
+"DUIDialogSettingsOptionMixin": [
+"Code/Settings/Settings.lua"
+],
+"DUIDialogSettingsTabButtonMixin": [
+"Code/Settings/Settings.lua"
+],
+"DUIDialogSmallItemButtonMixin": [
+"Code/Dialogue/UITemplates.lua"
+],
+"DUIGenericTitledFrameMixin": [
+"Code/SharedUITemplates/GenericFrame.lua"
+],
+"DUIUtilityActorMixin": [
+"API.lua"
+],
+"DialogueUIAPI": [
+"Initialization.lua"
+],
+"DialogueUI_DB": [
+"Initialization.lua"
+],
+"DialogueUI_Saves": [
+"Initialization.lua"
+],
+"DialogueUI_ShowSettingsFrame": [
+"Code/Settings/Settings.lua"
+],
+"MAX_QUESTS": [
+"API.lua"
+],
+"PARAGRAPH_SPACING": [
+"Code/Widget/Widget_ItemButton.lua"
+],
+"PlayerActor": [
+"API.lua"
+],
+"TEXT_SPACING": [
+"Code/Widget/Widget_ItemButton.lua"
+]
+},
+"hooks": {
+"addon.DialogueUI:OnShow": [
+"Code/Dialogue/Tutorial.lua:28"
+]
+},
+"libs": [],
+"map": {
+"C_SuperTrack.SetSuperTrackedUserWaypoint": [
+"API.lua:3414",
+"API.lua:3417"
+],
+"SetUserWaypoint": [
+"API.lua:3411"
+]
+},
+"missing": [
+"Locales/zhCN.lua",
+"Locales/zhTW.lua",
+"Locales/deDE.lua",
+"Locales/frFR.lua",
+"Locales/itIT.lua",
+"Locales/ptBR.lua",
+"Locales/frFR.lua",
+"Locales/ruRU.lua",
+"Locales/koKR.lua",
+"Locales/esMX.lua",
+"Locales/esES.lua",
+"Locales/arAR.lua",
+"Code/Widget/SplashScreen_Gamepad.lua",
+"Code/SupportedAddOns/Wholly.lua",
+"Code/SupportedAddOns/Roleplay.lua",
+"Code/SupportedAddOns/Pawn.lua",
+"Code/SupportedAddOns/InteractiveWormholes.lua",
+"Code/SupportedAddOns/Rematch.lua",
+"Code/SupportedAddOns/BtWQuests.lua",
+"Code/SupportedAddOns/MultiLanguage.lua",
+"Code/SupportedAddOns/CzechQuests.lua",
+"Code/SupportedAddOns/WowUkrainizer.lua",
+"Code/SupportedAddOns/ChattyLittleNpc.lua",
+"Code/SupportedAddOns/WorldFrameAddOns.lua",
+"Code/SupportedAddOns/Platine1AddOns.lua"
+],
+"quest_actions": {
+"AcceptQuest": [
+"Code/Dialogue/DialogueUI.lua:2743",
+"Code/Widget/Widget_QuestPopup.lua:316"
+],
+"AcknowledgeAutoAcceptQuest": [
+"Code/Dialogue/DialogueUI.lua:2563",
+"Code/Dialogue/DialogueUI.lua:2741"
+],
+"C_GossipInfo.SelectActiveQuest": [
+"Code/Dialogue/UITemplates.lua:144",
+"Code/Dialogue/DialogueUI.lua:1425"
+],
+"C_GossipInfo.SelectAvailableQuest": [
+"Code/Dialogue/UITemplates.lua:138",
+"Code/Dialogue/DialogueUI.lua:1201"
+],
+"C_GossipInfo.SelectOption": [
+"Code/Dialogue/UITemplates.lua:226",
+"Code/Dialogue/UITemplates.lua:2313",
+"Code/Dialogue/DialogueUI.lua:1216",
+"Code/Dialogue/DialogueUI.lua:1225"
+],
+"CloseGossip": [
+"API.lua:618"
+],
+"CloseQuest": [
+"Code/Dialogue/UITemplates.lua:191",
+"Code/Dialogue/DialogueUI.lua:2510",
+"Code/Widget/Widget_QuestPopup.lua:252",
+"Code/Core.lua:185",
+"Code/Core.lua:195"
+],
+"CompleteQuest": [
+"Code/Dialogue/UITemplates.lua:182",
+"Code/Dialogue/DialogueUI.lua:1722"
+],
+"DeclineQuest": [
+"Code/Dialogue/UITemplates.lua:186",
+"Code/Dialogue/DialogueUI.lua:2436"
+],
+"GetQuestReward": [
+"API.lua:1119"
+],
+"SelectActiveQuest": [
+"Code/Dialogue/UITemplates.lua:155",
+"Code/Dialogue/DialogueUI.lua:1985"
+],
+"SelectAvailableQuest": [
+"Code/Dialogue/UITemplates.lua:150"
+]
+},
+"savedvars": [
+"DialogueUI_DB",
+"DialogueUI_Saves"
+],
+"slash": {},
+"title": "Dialogue UI",
+"tooltip": {},
+"unparsed": [],
+"version": "1.0.7 c"
+},
+"Disenchantry": {
+"addon": "Disenchantry",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"DisenchantResults.lua:391",
+"UI/Widgets.lua:28",
+"UI/Windows.lua:35",
+"UI/Settings.lua:119",
+"UI/Settings.lua:140"
+],
+"GameTooltip:Show": [
+"DisenchantResults.lua:375",
+"Statistics.lua:94",
+"UI/Widgets.lua:75",
+"UI/ItemList.lua:27",
+"UI/Blacklist.lua:38"
+]
+},
+"events": {
+"AUCTIONATOR_AVERAGE": [
+"UI/Settings.lua:132"
+],
+"AUCTIONATOR_LAST": [
+"UI/Settings.lua:132"
+],
+"AUCTION_HOUSE_BROWSE_FAILURE": [
+"UI/Auction.lua:448"
+],
+"AUCTION_HOUSE_BROWSE_RESULTS_ADDED": [
+"UI/Auction.lua:447"
+],
+"AUCTION_HOUSE_BROWSE_RESULTS_UPDATED": [
+"UI/Auction.lua:447"
+],
+"AUCTION_HOUSE_CLOSED": [
+"UI/Auction.lua:445",
+"Disenchantry.lua:145"
+],
+"AUCTION_HOUSE_SHOW": [
+"UI/Auction.lua:444"
+],
+"CHAT_MSG_SYSTEM": [
+"UI/Auction.lua:448"
+],
+"COMPACT_BUTTON": [
+"UI/Diagnostics.lua:62"
+],
+"ERR_CANT_BE_DISENCHANTED": [
+"Core/ItemRules.lua:39"
+],
+"FULL_BUTTON": [
+"UI/Diagnostics.lua:62"
+],
+"ITEM_DISENCHANT_NOT_DISENCHANTABLE": [
+"Core/ItemRules.lua:39"
+],
+"ITEM_SEARCH_RESULTS_UPDATED": [
+"UI/Auction.lua:448"
+],
+"LOOT_CLOSED": [
+"Disenchantry.lua:145"
+],
+"LOOT_OPENED": [
+"Disenchantry.lua:145"
+],
+"LOOT_READY": [
+"Disenchantry.lua:145"
+],
+"MM_ALT_HIDE": [
+"UI/Launcher.lua:24"
+],
+"MM_COMPACT_HINT": [
+"UI/Launcher.lua:24"
+],
+"MM_DRAG": [
+"UI/Launcher.lua:24"
+],
+"MM_LEFT": [
+"UI/Launcher.lua:24"
+],
+"MM_RIGHT": [
+"UI/Launcher.lua:24"
+],
+"UI_ERROR_MESSAGE": [
+"UI/Auction.lua:448"
+],
+"UI_INFO_MESSAGE": [
+"UI/Auction.lua:448"
+],
+"UNIT_SPELLCAST_FAILED": [
+"Disenchantry.lua:144"
+],
+"UNIT_SPELLCAST_INTERRUPTED": [
+"Disenchantry.lua:144"
+],
+"UNIT_SPELLCAST_SENT": [
+"Disenchantry.lua:144"
+],
+"UNIT_SPELLCAST_SUCCEEDED": [
+"Disenchantry.lua:144"
+]
+},
+"files": 30,
+"frames": {
+"DisenchantryAuctionTab": [
+"UI/Auction.lua:422"
+],
+"Disenchantry_ScanTooltip": [
+"Core/ItemRules.lua:21"
+]
+},
+"globals": {
+"DisenchantryCharacterDB": [
+"Core/Storage.lua"
+],
+"DisenchantryDB": [
+"Core/Storage.lua"
+],
+"SLASH_DISENCHANTRY1": [
+"Disenchantry.lua"
+],
+"SLASH_DISENCHANTRY2": [
+"Disenchantry.lua"
+]
+},
+"hooks": {
+"C_AuctionHouse.PlaceBid": [
+"Core/AuctionPurchase.lua:119"
+],
+"ah.SetDisplayMode": [
+"UI/Auction.lua:437"
+],
+"button:OnHide": [
+"Hotkeys.lua:18"
+],
+"button:OnShow": [
+"Hotkeys.lua:17"
+],
+"control:OnHide": [
+"UI/Widgets.lua:35"
+],
+"tooltip:OnTooltipCleared": [
+"DisenchantResults.lua:288"
+],
+"tooltip:OnTooltipSetItem": [
+"DisenchantResults.lua:320"
+],
+"window.TitleBar:OnDragStop": [
+"Statistics.lua:143"
+],
+"window:OnHide": [
+"UI/Settings.lua:178"
+]
+},
+"libs": [],
+"map": {},
+"missing": [
+"Libs/LibStub/LibStub.lua",
+"Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua",
+"Libs/LibDataBroker-1.1/LibDataBroker-1.1.lua",
+"Libs/LibDBIcon-1.0/LibDBIcon-1.0.lua",
+"Locales/Additional.lua",
+"Locales.lua"
+],
+"quest_actions": {},
+"savedvars": [
+"DisenchantryDB",
+"DisenchantryCharacterDB"
+],
+"slash": {
+"/ed": [
+"Disenchantry.lua:133"
+]
+},
+"title": "Disenchantry",
+"tooltip": {
+"PostCall Item": [
+"DisenchantResults.lua:313"
+]
+},
+"unparsed": [],
+"version": "1.3.5"
+},
+"ForeverDungeonJournal": {
+"addon": "ForeverDungeonJournal",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip.<field> =": [
+"Systems/TooltipBacking.lua:83"
+],
+"GameTooltip:ClearAllPoints": [
+"Systems/MapMarkers.lua:1283",
+"Systems/QuestText.lua:1972"
+],
+"GameTooltip:Hide": [
+"Systems/MapMarkers.lua:89",
+"Systems/MapMarkers.lua:533",
+"Systems/MapMarkers.lua:1193",
+"Systems/MapMarkers.lua:1199",
+"Systems/MapMarkers.lua:1292"
+],
+"GameTooltip:SetPoint": [
+"Systems/MapMarkers.lua:1285",
+"Systems/QuestText.lua:1981",
+"Systems/QuestText.lua:1983"
+],
+"GameTooltip:Show": [
+"Systems/MapMarkers.lua:531",
+"Systems/MapMarkers.lua:1191",
+"Systems/MapMarkers.lua:1287",
+"Systems/MapMarkers.lua:2240",
+"Systems/MapMarkers.lua:2265"
+]
+},
+"events": {
+"ACHIEVEMENT_EARNED": [
+"Systems/RPGMode.lua:3899"
+],
+"ADDON_ACTION_BLOCKED": [
+"Systems/LFGButton.lua:491"
+],
+"ADDON_ACTION_FORBIDDEN": [
+"Systems/LFGButton.lua:492"
+],
+"ADDON_LOADED": [
+"Systems/ForeverFilter.lua:87",
+"Systems/LFGButton.lua:266"
+],
+"BAG_UPDATE_DELAYED": [
+"Systems/Favourites.lua:868",
+"Core/Journal.lua:18884",
+"Systems/ItemIdLearner.lua:330",
+"Systems/QuestText.lua:729",
+"Systems/QuestText.lua:3760"
+],
+"BANKFRAME_OPENED": [
+"Systems/TierSets.lua:1196"
+],
+"BOSS_KILL": [
+"Systems/RPGMode.lua:1231",
+"Systems/RPGMode.lua:2770"
+],
+"CHAT_MSG_ADDON": [
+"Systems/VersionCheck.lua:177"
+],
+"CHAT_MSG_COMBAT_FACTION_CHANGE": [
+"Systems/RunLog.lua:2867"
+],
+"CHAT_MSG_INSTANCE_CHAT": [
+"Systems/LFGButton.lua:1257"
+],
+"CHAT_MSG_INSTANCE_CHAT_LEADER": [
+"Systems/LFGButton.lua:1257"
+],
+"CHAT_MSG_PARTY": [
+"Systems/LFGButton.lua:1256",
+"Systems/LFGButton.lua:1340"
+],
+"CHAT_MSG_PARTY_LEADER": [
+"Systems/LFGButton.lua:1256",
+"Systems/LFGButton.lua:1340"
+],
+"CHAT_MSG_RAID": [
+"Systems/LFGButton.lua:1256",
+"Systems/LFGButton.lua:1340"
+],
+"CHAT_MSG_RAID_LEADER": [
+"Systems/LFGButton.lua:1256",
+"Systems/LFGButton.lua:1340"
+],
+"CRITERIA_EARNED": [
+"Systems/RPGMode.lua:3899"
+],
+"CRITERIA_UPDATE": [
+"Systems/RPGMode.lua:3898"
+],
+"CURRENCY_DISPLAY_UPDATE": [
+"Systems/UndermineReals.lua:706",
+"Systems/UndermineReals.lua:990"
+],
+"DUNGEON_HOME_ART": [
+"UI/ThemeData.lua:206",
+"UI/ThemeData.lua:236"
+],
+"DUNGEON_HOME_TEXCOORD": [
+"UI/ThemeData.lua:206",
+"UI/ThemeData.lua:236"
+],
+"DUNGEON_PAGE_ART": [
+"UI/ThemeData.lua:206",
+"UI/ThemeData.lua:236"
+],
+"DUNGEON_PAGE_TEXCOORD": [
+"UI/ThemeData.lua:206",
+"UI/ThemeData.lua:236"
+],
+"ENCOUNTER_END": [
+"Systems/RPGMode.lua:1230",
+"Systems/RPGMode.lua:2770"
+],
+"GET_ITEM_INFO_RECEIVED": [
+"Systems/LootFilter.lua:568",
+"Systems/LootFilter.lua:2059",
+"Systems/LootFilter.lua:2506",
+"Systems/Favourites.lua:865",
+"Core/Journal.lua:18885"
+],
+"GLOBAL_MOUSE_DOWN": [
+"Core/Journal.lua:3589"
+],
+"GLOBAL_MOUSE_UP": [
+"Core/Journal.lua:11862"
+],
+"GROUP_ROSTER_UPDATE": [
+"Systems/VersionCheck.lua:177",
+"Systems/RunLog.lua:3209",
+"Systems/RunLogUI.lua:4801"
+],
+"ITEM_DATA_LOAD_RESULT": [
+"Systems/LootFilter.lua:568",
+"Systems/Favourites.lua:870",
+"Systems/Favourites.lua:871",
+"Systems/ItemIdLearner.lua:330",
+"Systems/BossSummon.lua:201"
+],
+"LFG_LIST_ACTIVE_ENTRY_UPDATE": [
+"Systems/LFGButton.lua:490"
+],
+"LOOT_HISTORY_FULL_UPDATE": [
+"Systems/RunLog.lua:2868"
+],
+"LOOT_HISTORY_ROLL_CHANGED": [
+"Systems/RunLog.lua:2868"
+],
+"LOOT_HISTORY_ROLL_COMPLETE": [
+"Systems/RunLog.lua:2868"
+],
+"LOOT_HISTORY_UPDATE_DROP": [
+"Systems/RunLog.lua:2868"
+],
+"LOOT_OPENED": [
+"Systems/RPGMode.lua:1228",
+"Systems/ItemIdLearner.lua:329"
+],
+"LOOT_READY": [
+"Systems/ItemIdLearner.lua:329"
+],
+"MAJOR_FACTION_RENOWN_LEVEL_CHANGED": [
+"Systems/PvP.lua:415"
+],
+"NAME_PLATE_UNIT_REMOVED": [
+"Systems/RPGMode.lua:1233"
+],
+"PARTY_KILL": [
+"Systems/RPGMode.lua:1235"
+],
+"PLAYER_ENTERING_WORLD": [
+"Systems/RunLogUI.lua:2574",
+"Systems/RunLogUI.lua:4799",
+"Core/Journal.lua:18876",
+"Systems/ScarletWing.lua:399",
+"Systems/RPGMode.lua:1225"
+],
+"PLAYER_EQUIPMENT_CHANGED": [
+"Systems/Favourites.lua:869",
+"Systems/ItemIdLearner.lua:330",
+"Systems/TierSets.lua:1196"
+],
+"PLAYER_LEAVING_WORLD": [
+"Systems/PortraitPool.lua:443",
+"Core/Journal.lua:18875",
+"Systems/WingFromText.lua:164"
+],
+"PLAYER_LEVEL_UP": [
+"Systems/RunLogUI.lua:4931",
+"Core/Journal.lua:18883",
+"Systems/QuestText.lua:3760",
+"Systems/OnyxiaAttunement.lua:545",
+"Systems/TierSets.lua:1762"
+],
+"PLAYER_LOGIN": [
+"Systems/MapMarkers.lua:1803",
+"Systems/MapMarkers.lua:2080",
+"Systems/MapMarkers.lua:2118",
+"Systems/VersionCheck.lua:177",
+"Systems/RunLogUI.lua:4512"
+],
+"PLAYER_LOGOUT": [
+"Systems/DungeonPosition.lua:1897"
+],
+"PLAYER_REGEN_DISABLED": [
+"Systems/MapMarkers.lua:2081",
+"Systems/Favourites.lua:866",
+"Systems/LFGButton.lua:345",
+"Systems/GamePad.lua:724"
+],
+"PLAYER_REGEN_ENABLED": [
+"Systems/MapMarkers.lua:2082",
+"Systems/RunLogUI.lua:4800",
+"Systems/RPGMode.lua:3898",
+"Systems/GamePad.lua:725"
+],
+"PLAYER_TARGET_CHANGED": [
+"Systems/RPGMode.lua:1226"
+],
+"QUEST_ACCEPTED": [
+"Systems/MapMarkers.lua:1858",
+"Systems/MapMarkers.lua:2480",
+"Core/Journal.lua:18880",
+"Systems/RPGMode.lua:2125",
+"Systems/RPGMode.lua:3112"
+],
+"QUEST_DATA_LOAD_RESULT": [
+"Core/Journal.lua:18882",
+"Systems/QuestText.lua:3760",
+"Systems/TierSets.lua:1196",
+"Systems/PvPRewards.lua:2014"
+],
+"QUEST_DETAIL": [
+"Systems/QuestText.lua:100",
+"Systems/QuestText.lua:3760"
+],
+"QUEST_LOG_UPDATE": [
+"Systems/MapMarkers.lua:1860",
+"Core/Journal.lua:18878",
+"Systems/QuestText.lua:102",
+"Systems/QuestText.lua:3758",
+"Systems/PvPRewards.lua:2014"
+],
+"QUEST_REMOVED": [
+"Systems/MapMarkers.lua:2480",
+"Core/Journal.lua:18881",
+"Systems/QuestText.lua:3759",
+"Systems/PvPRewards.lua:2014",
+"Systems/Tier05Chain.lua:825"
+],
+"QUEST_TURNED_IN": [
+"Systems/MapMarkers.lua:1859",
+"Systems/MapMarkers.lua:2480",
+"Core/Journal.lua:18879",
+"Systems/RPGMode.lua:1232",
+"Systems/RPGMode.lua:3111"
+],
+"RECEIVED_ACHIEVEMENT_LIST": [
+"Systems/RPGMode.lua:3899"
+],
+"START_LOOT_ROLL": [
+"Systems/ItemIdLearner.lua:329"
+],
+"ST_DIR_N": [
+"Core/Journal.lua:8950"
+],
+"ST_DIR_NE": [
+"Core/Journal.lua:8950"
+],
+"ST_DIR_NW": [
+"Core/Journal.lua:8950"
+],
+"ST_DIR_S": [
+"Core/Journal.lua:8950"
+],
+"ST_DIR_SE": [
+"Core/Journal.lua:8950"
+],
+"ST_DIR_SW": [
+"Core/Journal.lua:8950"
+],
+"UNIT_AURA": [
+"Systems/QuestText.lua:3760"
+],
+"UNIT_DIED": [
+"Systems/RPGMode.lua:1234"
+],
+"UNIT_HEALTH": [
+"Systems/RPGMode.lua:1229"
+],
+"UNIT_PORTRAIT_UPDATE": [
+"Systems/RunLogUI.lua:2575"
+],
+"UNIT_QUEST_LOG_CHANGED": [
+"Systems/QuestText.lua:3759"
+],
+"UPDATE_FACTION": [
+"Systems/PvP.lua:415",
+"Systems/PvPRewards.lua:2014"
+],
+"UPDATE_MOUSEOVER_UNIT": [
+"Systems/RPGMode.lua:1227"
+],
+"YOU_WON": [
+"Systems/RunLog.lua:226"
+],
+"ZONE_CHANGED": [
+"Systems/ScarletWing.lua:399",
+"Systems/RPGMode.lua:2769",
+"Systems/WingFromText.lua:164"
+],
+"ZONE_CHANGED_INDOORS": [
+"Systems/ScarletWing.lua:399",
+"Systems/RPGMode.lua:2769",
+"Systems/WingFromText.lua:164"
+],
+"ZONE_CHANGED_NEW_AREA": [
+"Core/Journal.lua:18877",
+"Systems/ScarletWing.lua:399",
+"Systems/RPGMode.lua:2769",
+"Systems/WingFromText.lua:164"
+]
+},
+"files": 50,
+"frames": {
+"FDJExportFrame": [
+"Systems/CharacterExport.lua:138"
+],
+"ForeverDungeonJournalBossTarget": [
+"Systems/RunLogUI.lua:4112"
+],
+"ForeverDungeonJournalCopyBox": [
+"Systems/LFGButton.lua:813"
+],
+"ForeverDungeonJournalCopyScroll": [
+"Systems/LFGButton.lua:836"
+],
+"ForeverDungeonJournalFavouriteContextMenu": [
+"Systems/Favourites.lua:260"
+],
+"ForeverDungeonJournalFavourites": [
+"Systems/Favourites.lua:540"
+],
+"ForeverDungeonJournalFrameCloseButton": [
+"Core/Journal.lua:16813"
+],
+"ForeverDungeonJournalLFGBrowseTab": [
+"Systems/LFGButton.lua:256"
+],
+"ForeverDungeonJournalLFGMenu": [
+"Systems/LFGButton.lua:539"
+],
+"ForeverDungeonJournalLFGOverlay": [
+"Systems/LFGButton.lua:244"
+],
+"ForeverDungeonJournalLootFilter": [
+"Systems/LootFilter.lua:1189"
+],
+"ForeverDungeonJournalLootFilterResults": [
+"Systems/LootFilter.lua:2013"
+],
+"ForeverDungeonJournalLootFilterResultsScroll": [
+"Systems/LootFilter.lua:2045"
+],
+"ForeverDungeonJournalModeChooser": [
+"Systems/RPGMode.lua:1432"
+],
+"ForeverDungeonJournalNameScan": [
+"Systems/ClientNames.lua:84"
+],
+"ForeverDungeonJournalNotice": [
+"Core/Bootstrap.lua:73"
+],
+"ForeverDungeonJournalOnyxiaMenu": [
+"Systems/OnyxiaAttunement.lua:235"
+],
+"ForeverDungeonJournalOnyxiaPopup": [
+"Systems/OnyxiaAttunement.lua:453"
+],
+"ForeverDungeonJournalOptionsPanel": [
+"Systems/OptionsPanel.lua:20"
+],
+"ForeverDungeonJournalPvPMenu": [
+"Systems/PvP.lua:729"
+],
+"ForeverDungeonJournalPvPPanel": [
+"Systems/PvP.lua:611"
+],
+"ForeverDungeonJournalPvPRewardsPage": [
+"Systems/PvPRewards.lua:1789"
+],
+"ForeverDungeonJournalPvPRewardsScroll": [
+"Systems/PvPRewards.lua:1998"
+],
+"ForeverDungeonJournalQuestRowMenu": [
+"Core/Journal.lua:3559"
+],
+"ForeverDungeonJournalRPGConfirm": [
+"Systems/RPGMode.lua:1384"
+],
+"ForeverDungeonJournalRPGDone": [
+"Systems/RPGMode.lua:3230"
+],
+"ForeverDungeonJournalRPGIntro": [
+"Systems/RPGMode.lua:1564"
+],
+"ForeverDungeonJournalRareTarget": [
+"Systems/RunLogUI.lua:4041"
+],
+"ForeverDungeonJournalRealsMenu": [
+"Systems/UndermineReals.lua:824"
+],
+"ForeverDungeonJournalRealsPanel": [
+"Systems/UndermineReals.lua:591"
+],
+"ForeverDungeonJournalRealsScroll": [
+"Systems/UndermineReals.lua:679"
+],
+"ForeverDungeonJournalResetAsk": [
+"Systems/RunLogUI.lua:2987"
+],
+"ForeverDungeonJournalResetUIAsk": [
+"Systems/HomeEdit.lua:825"
+],
+"ForeverDungeonJournalRunLog": [
+"Systems/RunLogUI.lua:2023"
+],
+"ForeverDungeonJournalRunLogMenu": [
+"Systems/RunLogUI.lua:2446"
+],
+"ForeverDungeonJournalRunTracker": [
+"Systems/RunLogUI.lua:3200"
+],
+"ForeverDungeonJournalSettings": [
+"Systems/SettingsPanel.lua:1639"
+],
+"ForeverDungeonJournalSettingsSearch": [
+"Systems/SettingsPanel.lua:2072"
+],
+"ForeverDungeonJournalSleepingBagMenu": [
+"Systems/QuestText.lua:592"
+],
+"ForeverDungeonJournalTierMenu": [
+"Systems/TierSets.lua:1514"
+],
+"ForeverDungeonJournalTierPanel": [
+"Systems/TierSets.lua:1021"
+],
+"ForeverDungeonJournalTierScroll": [
+"Systems/TierSets.lua:1159"
+],
+"ForeverDungeonJournalTierSourceTip": [
+"Systems/TierSets.lua:1662"
+],
+"ForeverDungeonJournalTrackerClosedNotice": [
+"Systems/RunLogUI.lua:3146"
+],
+"ForeverDungeonJournalTrackerMenu": [
+"Systems/RunLogUI.lua:2899"
+],
+"ForeverDungeonJournalUnlockToast": [
+"Systems/RPGMode.lua:700",
+"Systems/RPGMode.lua:828"
+],
+"ForeverDungeonJournalWorldMapToggle": [
+"Systems/WorldMapOverlay.lua:543"
+],
+"LibDBIcon10_ForeverDungeonJournal": [
+"Core/Journal.lua:18601"
+]
+},
+"globals": {
+"BINDING_NAME_FOREVERDUNGEONJOURNAL_OPENI": [
+"Systems/ItemSource.lua"
+],
+"BINDING_NAME_FOREVERDUNGEONJOURNAL_TOGGL": [
+"Core/Bootstrap.lua"
+],
+"ForeverDungeonJournalCharacterDB": [
+"Systems/LootFilter.lua",
+"Systems/Favourites.lua",
+"Systems/RunLog.lua",
+"Systems/RunLogUI.lua",
+"Core/Journal.lua"
+],
+"ForeverDungeonJournalDB": [
+"Core/Bootstrap.lua",
+"Systems/MapMarkers.lua",
+"Systems/RunLog.lua",
+"Systems/RunLogUI.lua",
+"Systems/ClientNames.lua"
+],
+"ForeverDungeonJournal_OnAddonCompartment": [
+"Systems/SettingsPanel.lua"
+],
+"ForeverDungeonJournal_OpenHoveredItem": [
+"Systems/ItemSource.lua"
+],
+"SLASH_FOREVERDUNGEONJOURNAL1": [
+"Core/Journal.lua"
+],
+"SLASH_FOREVERDUNGEONJOURNAL2": [
+"Core/Journal.lua"
+]
+},
+"hooks": {
+"LFGParentFrame:OnShow": [
+"Systems/LFGButton.lua:655"
+],
+"RollOnLoot": [
+"Systems/RunLog.lua:2665"
+],
+"WorldMapFrame:OnHide": [
+"Systems/WorldMapOverlay.lua:636"
+],
+"WorldMapFrame:OnShow": [
+"Systems/MapMarkers.lua:1548",
+"Systems/MapMarkers.lua:1951",
+"Systems/WorldMapOverlay.lua:635"
+],
+"b.SetShown": [
+"Systems/TierSets.lua:383"
+],
+"b.Show": [
+"Systems/TierSets.lua:382"
+],
+"b:OnShow": [
+"Systems/LFGButton.lua:653"
+],
+"bag:OnHide": [
+"Systems/OnyxiaAttunement.lua:362"
+],
+"bag:OnShow": [
+"Systems/OnyxiaAttunement.lua:361"
+],
+"button:OnEnter": [
+"Core/Journal.lua:9065"
+],
+"button:OnLeave": [
+"Core/Journal.lua:9072"
+],
+"button:OnMouseDown": [
+"Core/Journal.lua:2264"
+],
+"button:OnMouseUp": [
+"Core/Journal.lua:2265"
+],
+"card:OnLeave": [
+"Systems/DoneTickTooltip.lua:61"
+],
+"card:OnUpdate": [
+"Systems/DoneTickTooltip.lua:58"
+],
+"d:OnHide": [
+"Systems/DungeonPosition.lua:1642"
+],
+"e:OnClick": [
+"Systems/SettingsPanel.lua:2123"
+],
+"edit:OnClick": [
+"Systems/HomeEdit.lua:1157",
+"Systems/HomeEdit.lua:1206"
+],
+"edit:OnEnter": [
+"Systems/HomeEdit.lua:1198"
+],
+"edit:OnLeave": [
+"Systems/HomeEdit.lua:1205"
+],
+"eye:OnHide": [
+"Systems/LFGButton.lua:341"
+],
+"eye:OnUpdate": [
+"Systems/LFGButton.lua:340"
+],
+"f:OnHide": [
+"Systems/HomeEdit.lua:1156"
+],
+"f:OnMouseUp": [
+"Core/Journal.lua:5152"
+],
+"f:OnUpdate": [
+"Systems/QuestText.lua:2794"
+],
+"frame.questDetailScroll:OnVerticalScroll": [
+"Core/Journal.lua:17716"
+],
+"frame.selectedQuestMeta.SetText": [
+"Core/Journal.lua:17683"
+],
+"frame:OnHide": [
+"Systems/LootFilter.lua:2069",
+"Systems/LootFilter.lua:2312",
+"Systems/Resize.lua:342",
+"Systems/GamePad.lua:710"
+],
+"frame:OnShow": [
+"Systems/GamePad.lua:705"
+],
+"fs.Hide": [
+"Core/Journal.lua:8755"
+],
+"fs.SetText": [
+"Core/Journal.lua:8753",
+"Systems/DarkMode.lua:197",
+"Systems/DarkMode.lua:255"
+],
+"fs.SetTextColor": [
+"Systems/DarkMode.lua:193"
+],
+"fs.Show": [
+"Core/Journal.lua:8754"
+],
+"home:OnHide": [
+"Systems/TierSets.lua:1186",
+"Systems/UndermineReals.lua:702",
+"Systems/PvP.lua:643"
+],
+"home:OnShow": [
+"Systems/RunLogUI.lua:2563",
+"Systems/TierSets.lua:1188",
+"Systems/TierSets.lua:1563"
+],
+"icon:OnShow": [
+"Systems/RunLogUI.lua:5008"
+],
+"itemTooltip:OnHide": [
+"Core/Journal.lua:5990",
+"Core/Journal.lua:6019"
+],
+"itemTooltip:OnSizeChanged": [
+"Core/Journal.lua:5994"
+],
+"journal:OnHide": [
+"Systems/WorldMapOverlay.lua:651"
+],
+"journal:OnShow": [
+"Systems/RunLogUI.lua:4996",
+"Systems/WorldMapOverlay.lua:646"
+],
+"layer:OnMouseDown": [
+"Core/Journal.lua:11855"
+],
+"lootScroll:OnSizeChanged": [
+"Core/Journal.lua:17448"
+],
+"marker:OnEnter": [
+"Systems/MapMarkers.lua:535",
+"Core/Journal.lua:1389"
+],
+"marker:OnHide": [
+"Core/Journal.lua:2325"
+],
+"marker:OnLeave": [
+"Systems/MapMarkers.lua:539"
+],
+"marker:OnMouseUp": [
+"Core/Journal.lua:1394"
+],
+"obj.SetShown": [
+"Systems/HomeEdit.lua:949"
+],
+"obj.Show": [
+"Systems/HomeEdit.lua:948"
+],
+"other:OnHide": [
+"Systems/TierSets.lua:1639",
+"Systems/UndermineReals.lua:948",
+"Systems/PvP.lua:878"
+],
+"other:OnShow": [
+"Systems/TierSets.lua:1638",
+"Systems/UndermineReals.lua:947",
+"Systems/PvP.lua:877"
+],
+"page:OnShow": [
+"Systems/SettingsPanel.lua:1610"
+],
+"page:OnSizeChanged": [
+"Systems/RPGMode.lua:3489"
+],
+"panel:OnHide": [
+"Core/Journal.lua:11861",
+"Systems/SettingsPanel.lua:2131",
+"Systems/PvPRewards.lua:2011",
+"Systems/WorldMapOverlay.lua:145"
+],
+"panel:OnMouseUp": [
+"Core/Journal.lua:11858"
+],
+"panel:OnSizeChanged": [
+"Systems/Tier05Chain.lua:888"
+],
+"scroll:OnScrollRangeChanged": [
+"Systems/RunLogUI.lua:1365",
+"Systems/SettingsPanel.lua:1605"
+],
+"scroll:OnSizeChanged": [
+"Systems/RunLogUI.lua:1366",
+"Systems/SettingsPanel.lua:1606"
+],
+"strip:OnHide": [
+"Core/Journal.lua:5988"
+],
+"t:OnHide": [
+"Systems/RPGMode.lua:1985"
+],
+"tab:OnEnter": [
+"Systems/RPGMode.lua:2446"
+],
+"tab:OnLeave": [
+"Systems/RPGMode.lua:2454"
+],
+"tip:OnHide": [
+"Systems/RunLogUI.lua:1222"
+],
+"viewMenu:OnHide": [
+"Systems/HomeEdit.lua:777"
+],
+"viewMenu:OnShow": [
+"Systems/HomeEdit.lua:776"
+],
+"win:OnShow": [
+"Systems/Favourites.lua:573",
+"Systems/RunLogUI.lua:2207"
+]
+},
+"libs": [],
+"map": {
+"C_SuperTrack.SetSuperTrackedMapPin": [
+"Systems/DungeonPosition.lua:55",
+"Systems/DungeonPosition.lua:1746"
+]
+},
+"missing": [
+"Localization/Localization.lua",
+"Localization/Locale_frFR.lua",
+"Localization/Locale_esES.lua",
+"Localization/Locale_ruRU.lua",
+"Localization/Locale_itIT.lua",
+"Localization/Locale_ptBR.lua",
+"Localization/Locale_koKR.lua",
+"Localization/Locale_zhCN.lua",
+"Localization/Locale_zhTW.lua",
+"Localization/Content_deDE.lua",
+"Localization/Content_frFR.lua",
+"Localization/Content_esES.lua",
+"Localization/Content_ruRU.lua",
+"Localization/Content_itIT.lua",
+"Localization/Content_ptBR.lua",
+"Localization/Content_koKR.lua",
+"Localization/Content_zhCN.lua",
+"Localization/Content_zhTW.lua",
+"Localization/Content_NewDungeons.lua",
+"Data/Dungeons.lua",
+"Data/SharedLoot.lua",
+"Data/DungeonEntrances.lua",
+"Data/DungeonRoutes.lua",
+"Data/Bosses.lua",
+"Data/QuestMaps.lua",
+"Data/QuestChains.lua",
+"Data/QuestRewards.lua",
+"Data/QuestShareability.lua",
+"Data/QuestUpdates.lua",
+"Data/Breadcrumbs.lua",
+"Localization/Content_Verified.lua",
+"Localization/Content_ruRU_Client.lua",
+"Localization/Content_ruRU_Extra.lua",
+"Data/DungeonAliases.lua",
+"Data/RunLogWings.lua",
+"Data/RunLogEncounters.lua",
+"Data/PvPRewards.lua",
+"Libs/LibDeflate/LibDeflate.lua"
+],
+"quest_actions": {
+"AcceptQuest": [
+"Systems/QuestText.lua:3773"
+]
+},
+"savedvars": [
+"ForeverDungeonJournalDB",
+"ForeverDungeonJournalCharacterDB"
+],
+"slash": {
+"/dj": [
+"Core/Journal.lua:18710"
+]
+},
+"title": "DungeonJournal",
+"tooltip": {
+"itemTooltip:OnHide": [
+"Core/Journal.lua:5990",
+"Core/Journal.lua:6019"
+],
+"itemTooltip:OnSizeChanged": [
+"Core/Journal.lua:5994"
+]
+},
+"unparsed": [],
+"version": "3.0.2"
+},
+"ForeverLevelingBiS": {
+"addon": "ForeverLevelingBiS",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"Widgets.lua:285",
+"BisStats.lua:220",
+"UI.lua:332",
+"UI.lua:3836",
+"WeightsPanel.lua:296"
+],
+"GameTooltip:Show": [
+"Widgets.lua:1453",
+"Widgets.lua:3179",
+"BisStats.lua:207",
+"UI.lua:228",
+"UI.lua:314"
+]
+},
+"events": {
+"ACTIVE_COMBAT_CONFIG_CHANGED": [
+"Hit.lua:510",
+"Tooltip.lua:2332"
+],
+"ACTIVE_TALENT_GROUP_CHANGED": [
+"Hit.lua:511",
+"Tooltip.lua:2332"
+],
+"ADDON_LOADED": [
+"Core.lua:230",
+"QuestWindow.lua:1024",
+"DialogueUI.lua:120",
+"CharacterPanel.lua:389"
+],
+"AUCTION_HOUSE_CLOSED": [
+"AuctionSearch.lua:125"
+],
+"AUCTION_HOUSE_SHOW": [
+"AuctionSearch.lua:124"
+],
+"BAG_UPDATE_DELAYED": [
+"Scoring.lua:1998",
+"Equipped.lua:475",
+"UI.lua:3876",
+"Tooltip.lua:2331",
+"QuestWindow.lua:1025"
+],
+"BANKFRAME_CLOSED": [
+"Equipped.lua:474"
+],
+"BANKFRAME_OPENED": [
+"Equipped.lua:474"
+],
+"CVAR_UPDATE": [
+"Sound.lua:157"
+],
+"EQUIPMENT_SETS_CHANGED": [
+"Scoring.lua:2000",
+"Equipped.lua:476",
+"UI.lua:3875",
+"Tooltip.lua:2331",
+"QuestWindow.lua:1025"
+],
+"GAME_PAD_ACTIVE_CHANGED": [
+"Waypoint.lua:57"
+],
+"GET_ITEM_INFO_RECEIVED": [
+"UI.lua:5663",
+"QuestPanel.lua:565",
+"Tooltip.lua:2331",
+"QuestWindow.lua:1025",
+"BagMarks.lua:439"
+],
+"GLOBAL_MOUSE_DOWN": [
+"Widgets.lua:2124",
+"WishLists.lua:203"
+],
+"MODIFIER_STATE_CHANGED": [
+"Tooltip.lua:2333"
+],
+"NEW_RECIPE_LEARNED": [
+"Player.lua:384"
+],
+"PLAYERBANKSLOTS_CHANGED": [
+"Scoring.lua:1999",
+"Equipped.lua:476",
+"UI.lua:3876",
+"Tooltip.lua:2331"
+],
+"PLAYER_ENTERING_WORLD": [
+"Core.lua:232",
+"CharacterPanel.lua:389",
+"WishList.lua:2801"
+],
+"PLAYER_EQUIPMENT_CHANGED": [
+"Scoring.lua:1998",
+"UI.lua:3875",
+"UI.lua:5663",
+"Tooltip.lua:2330",
+"QuestWindow.lua:1024"
+],
+"PLAYER_INTERACTION_MANAGER_FRAME_HIDE": [
+"Equipped.lua:475"
+],
+"PLAYER_INTERACTION_MANAGER_FRAME_SHOW": [
+"Equipped.lua:474"
+],
+"PLAYER_LEVEL_UP": [
+"Core.lua:233",
+"Player.lua:314",
+"Scoring.lua:1998",
+"UI.lua:5663",
+"Tooltip.lua:2330"
+],
+"PLAYER_LOGIN": [
+"Core.lua:231",
+"Player.lua:313",
+"Player.lua:328",
+"Player.lua:384",
+"WeightProfiles.lua:603"
+],
+"PLAYER_REGEN_DISABLED": [
+"Widgets.lua:2734",
+"UI.lua:3875",
+"WeightsEditor.lua:814"
+],
+"PLAYER_REGEN_ENABLED": [
+"UI.lua:3876",
+"WeightsEditor.lua:815",
+"WhatsNew.lua:380"
+],
+"PLAYER_TALENT_UPDATE": [
+"Hit.lua:510",
+"Tooltip.lua:2332"
+],
+"QUEST_ACCEPTED": [
+"Scoring.lua:1999",
+"UI.lua:5665",
+"QuestPanel.lua:565",
+"CharacterPanel.lua:392"
+],
+"QUEST_COMPLETE": [
+"QuestWindow.lua:1026"
+],
+"QUEST_DATA_LOAD_RESULT": [
+"UI.lua:5664",
+"CharacterPanel.lua:391"
+],
+"QUEST_DETAIL": [
+"QuestWindow.lua:1026"
+],
+"QUEST_FINISHED": [
+"QuestWindow.lua:1026"
+],
+"QUEST_LOG_UPDATE": [
+"WishList.lua:2801"
+],
+"QUEST_PROGRESS": [
+"QuestWindow.lua:1026"
+],
+"QUEST_REMOVED": [
+"Scoring.lua:1999",
+"UI.lua:5665",
+"QuestPanel.lua:565",
+"CharacterPanel.lua:392"
+],
+"QUEST_TURNED_IN": [
+"Scoring.lua:1999",
+"Scoring.lua:2332",
+"UI.lua:5665",
+"QuestPanel.lua:565",
+"CharacterPanel.lua:392"
+],
+"SKILL_LINES_CHANGED": [
+"Player.lua:329"
+],
+"SPELLS_CHANGED": [
+"Hit.lua:511"
+],
+"TRADE_SKILL_LIST_UPDATE": [
+"Player.lua:384"
+],
+"TRADE_SKILL_SHOW": [
+"Player.lua:384"
+],
+"TRAIT_CONFIG_UPDATED": [
+"Hit.lua:510"
+],
+"UNIT_NAME_UPDATE": [
+"Core.lua:234"
+],
+"UPDATE_BINDINGS": [
+"Options.lua:256"
+],
+"ZONE_CHANGED": [
+"UI.lua:4027"
+],
+"ZONE_CHANGED_INDOORS": [
+"UI.lua:4027"
+],
+"ZONE_CHANGED_NEW_AREA": [
+"UI.lua:4027",
+"WishList.lua:2802"
+]
+},
+"files": 42,
+"frames": {
+"ForeverLevelingBiSFrame": [
+"UI.lua:5084"
+],
+"ForeverLevelingBiSMinimapButton": [
+"Minimap.lua:45"
+],
+"ForeverLevelingBiSQuestPanel": [
+"QuestPanel.lua:461"
+],
+"ForeverLevelingBiSWhatsNew": [
+"WhatsNew.lua:303"
+],
+"ForeverLevelingBiSWishDock": [
+"WishList.lua:1992"
+],
+"ForeverLevelingBiSWishList": [
+"WishList.lua:1868"
+]
+},
+"globals": {
+"BINDING_HEADER_FOREVERLEVELINGBIS": [
+"Options.lua"
+],
+"BINDING_NAME_FOREVERLEVELINGBIS_WISHLIST": [
+"Options.lua"
+],
+"ForeverLevelingBiSChar": [
+"Core.lua"
+],
+"ForeverLevelingBiSDB": [
+"Core.lua"
+],
+"ForeverLevelingBiS_API": [
+"API.lua"
+],
+"ForeverLevelingBiS_DevNS": [
+"Core.lua"
+],
+"ForeverLevelingBiS_OnAddonCompartmentCli": [
+"UI.lua"
+],
+"ForeverLevelingBiS_ToggleWishList": [
+"WishList.lua"
+],
+"SLASH_FOREVERLEVELINGBIS1": [
+"Commands.lua"
+],
+"SLASH_FOREVERLEVELINGBIS2": [
+"Commands.lua"
+]
+},
+"hooks": {
+"CharacterFrame:OnShow": [
+"CharacterPanel.lua:356"
+],
+"CharacterFrame:OnSizeChanged": [
+"CharacterPanel.lua:357"
+],
+"ContainerFrame_Update": [
+"BagMarks.lua:244"
+],
+"Item.Bind": [
+"BagMarks.lua:287"
+],
+"QuestInfoItem_OnClick": [
+"QuestWindow.lua:994"
+],
+"QuestInfo_Display": [
+"QuestWindow.lua:990"
+],
+"QuestLogQuests_Update": [
+"QuestWindow.lua:1005"
+],
+"anchor:OnHide": [
+"Widgets.lua:2757"
+],
+"at:OnSizeChanged": [
+"Widgets.lua:3954"
+],
+"b.SetText": [
+"Widgets.lua:671"
+],
+"b:OnClick": [
+"UI.lua:6420",
+"FilterBar.lua:937"
+],
+"b:OnDisable": [
+"Widgets.lua:528",
+"Widgets.lua:558"
+],
+"b:OnEditFocusGained": [
+"WeightsEditor.lua:639"
+],
+"b:OnEditFocusLost": [
+"WeightsEditor.lua:640"
+],
+"b:OnEnable": [
+"Widgets.lua:532",
+"Widgets.lua:559"
+],
+"b:OnEnter": [
+"QuestsTab.lua:711"
+],
+"b:OnLeave": [
+"QuestsTab.lua:719"
+],
+"b:OnMouseDown": [
+"Widgets.lua:522",
+"Widgets.lua:552"
+],
+"b:OnMouseUp": [
+"Widgets.lua:525",
+"Widgets.lua:555"
+],
+"bar.SetMinMaxValues": [
+"Widgets.lua:3558"
+],
+"bar.SetValue": [
+"Widgets.lua:3557"
+],
+"bar:OnMouseUp": [
+"Widgets.lua:3559"
+],
+"bars.bis:OnHide": [
+"FilterBar.lua:938"
+],
+"bind:OnLeave": [
+"Options.lua:223"
+],
+"bind:OnMouseDown": [
+"Options.lua:221"
+],
+"block.armor:OnEnter": [
+"FilterBar.lua:281"
+],
+"block.armor:OnLeave": [
+"FilterBar.lua:282"
+],
+"box:OnEditFocusGained": [
+"WeightsEditor.lua:504"
+],
+"box:OnEditFocusLost": [
+"WeightsPanel.lua:1031",
+"WeightsEditor.lua:511"
+],
+"box:OnHide": [
+"WishLists.lua:569"
+],
+"btn.Update": [
+"BagMarks.lua:284"
+],
+"c:OnEnter": [
+"Widgets.lua:1979"
+],
+"c:OnHide": [
+"Widgets.lua:2975"
+],
+"c:OnLeave": [
+"Widgets.lua:1980"
+],
+"daylight:OnHide": [
+"CharacterPanel.lua:346"
+],
+"daylight:OnShow": [
+"CharacterPanel.lua:345"
+],
+"daylight:OnSizeChanged": [
+"CharacterPanel.lua:347"
+],
+"drop:OnSizeChanged": [
+"Widgets.lua:4173",
+"Widgets.lua:4505"
+],
+"f.box:OnEditFocusLost": [
+"FilterBar.lua:477"
+],
+"f.name:OnEditFocusGained": [
+"WeightsEditor.lua:602"
+],
+"f.name:OnEditFocusLost": [
+"WeightsEditor.lua:603"
+],
+"f:OnHide": [
+"CharacterPanel.lua:236"
+],
+"f:OnShow": [
+"Widgets.lua:4003",
+"Widgets.lua:4051",
+"WeightsPanel.lua:599",
+"WeightsPanel.lua:663"
+],
+"f:OnSizeChanged": [
+"Widgets.lua:1113"
+],
+"frame.UpdateItems": [
+"BagMarks.lua:238"
+],
+"frame:OnHide": [
+"UI.lua:6421"
+],
+"fs.SetText": [
+"Widgets.lua:1312"
+],
+"gearPanel:OnHide": [
+"UI.lua:5283"
+],
+"gearPanel:OnShow": [
+"UI.lua:5282"
+],
+"main:OnHide": [
+"QuestPanel.lua:466"
+],
+"mixin.SetItem": [
+"DialogueUI.lua:87"
+],
+"owner.Hide": [
+"Widgets.lua:1253"
+],
+"owner.SetAlpha": [
+"Widgets.lua:1255"
+],
+"owner.SetShown": [
+"Widgets.lua:1254"
+],
+"owner.Show": [
+"Widgets.lua:1252"
+],
+"panel.back:OnMouseDown": [
+"QuestPanel.lua:489"
+],
+"panel.back:OnMouseUp": [
+"QuestPanel.lua:490"
+],
+"panel.copy:OnEditFocusGained": [
+"QuestPanel.lua:546"
+],
+"panel.nameBox:OnEditFocusLost": [
+"WeightsPanel.lua:980"
+],
+"panel:OnHide": [
+"UI.lua:5323",
+"Settings.lua:936"
+],
+"panel:OnShow": [
+"UI.lua:5322"
+],
+"row:OnClick": [
+"Settings.lua:935"
+],
+"row:OnEnter": [
+"WishList.lua:438"
+],
+"row:OnLeave": [
+"WishList.lua:439"
+],
+"tab:OnEnter": [
+"Widgets.lua:3279"
+],
+"tab:OnLeave": [
+"Widgets.lua:3280"
+],
+"text.SetText": [
+"WishList.lua:695"
+],
+"title.SetText": [
+"Widgets.lua:1066",
+"Widgets.lua:1080",
+"Widgets.lua:1112"
+],
+"tooltip.Show": [
+"Tooltip.lua:1942"
+],
+"tooltip:OnHide": [
+"Tooltip.lua:1938"
+],
+"tooltip:OnShow": [
+"Tooltip.lua:1934"
+],
+"tooltip:OnSizeChanged": [
+"Tooltip.lua:1930"
+],
+"tooltip:OnTooltipCleared": [
+"Tooltip.lua:1929"
+],
+"tooltip:OnTooltipSetItem": [
+"Tooltip.lua:2288"
+]
+},
+"libs": [],
+"map": {
+"C_SuperTrack.SetSuperTrackedUserWaypoint": [
+"Waypoint.lua:79",
+"Waypoint.lua:80"
+],
+"SetUserWaypoint": [
+"Waypoint.lua:78"
+]
+},
+"missing": [
+"Locales/zhCN.lua",
+"Locales/zhTW.lua",
+"Locales/deDE.lua",
+"Locales/koKR.lua",
+"Locales/esES.lua",
+"Locales/esMX.lua",
+"Locales/ruRU.lua",
+"Locales/frFR.lua",
+"Locales/ptBR.lua",
+"Data/Tables.lua",
+"Data/Items.lua",
+"Data/Quests.lua",
+"Data/Zones.lua",
+"Data/Sets.lua",
+"Data/Names_zhCN.lua",
+"Data/Names_zhTW.lua",
+"Data/Names_deDE.lua",
+"Data/Names_koKR.lua",
+"Data/Names_esES.lua",
+"Data/Names_esMX.lua",
+"Data/Names_ruRU.lua",
+"Data/Names_frFR.lua",
+"Data/Names_ptBR.lua",
+"Data/Overrides.lua",
+"Data/ItemEffects.lua",
+"Data/ModelEffects.lua",
+"Data/SetBonuses.lua",
+"Data/ModelWeights.lua"
+],
+"quest_actions": {},
+"savedvars": [
+"ForeverLevelingBiSDB",
+"ForeverLevelingBiSChar"
+],
+"slash": {
+"/bis": [
+"Commands.lua:7"
+],
+"/flbis": [
+"Commands.lua:8"
+]
+},
+"title": "Forever Leveling BiS",
+"tooltip": {
+"PostCall Item": [
+"Tooltip.lua:2285"
+]
+},
+"unparsed": [],
+"version": "v1.12.1"
+},
+"GearSnapshot": {
+"addon": "GearSnapshot",
+"bindings": [],
+"blizzard_writes": {},
+"events": {
+"BAG_UPDATE_DELAYED": [
+"GearSnapshot.lua:957"
+],
+"BANKFRAME_CLOSED": [
+"GearSnapshot.lua:957"
+],
+"BANKFRAME_OPENED": [
+"GearSnapshot.lua:957"
+],
+"CRAFT_SHOW": [
+"GearSnapshot.lua:955"
+],
+"CRAFT_UPDATE": [
+"GearSnapshot.lua:955"
+],
+"LOOT_CLOSED": [
+"GearSnapshot.lua:957"
+],
+"LOOT_OPENED": [
+"GearSnapshot.lua:957"
+],
+"LOOT_READY": [
+"GearSnapshot.lua:957"
+],
+"MAIL_INBOX_UPDATE": [
+"GearSnapshot.lua:957"
+],
+"PLAYERBANKSLOTS_CHANGED": [
+"GearSnapshot.lua:957"
+],
+"PLAYERREAGENTBANKSLOTS_CHANGED": [
+"GearSnapshot.lua:957"
+],
+"PLAYER_ENTERING_WORLD": [
+"GearSnapshot.lua:952"
+],
+"PLAYER_EQUIPMENT_CHANGED": [
+"GearSnapshot.lua:952"
+],
+"PLAYER_LEVEL_UP": [
+"GearSnapshot.lua:952"
+],
+"PLAYER_LOGOUT": [
+"GearSnapshot.lua:952"
+],
+"PLAYER_XP_UPDATE": [
+"GearSnapshot.lua:957"
+],
+"QUEST_ACCEPTED": [
+"GearSnapshot.lua:956"
+],
+"QUEST_LOG_UPDATE": [
+"GearSnapshot.lua:956"
+],
+"QUEST_REMOVED": [
+"GearSnapshot.lua:956"
+],
+"QUEST_TURNED_IN": [
+"GearSnapshot.lua:956"
+],
+"SKILL_LINES_CHANGED": [
+"GearSnapshot.lua:952"
+],
+"TAXIMAP_OPENED": [
+"GearSnapshot.lua:957"
+],
+"TRADE_SKILL_LIST_UPDATE": [
+"GearSnapshot.lua:955"
+],
+"TRADE_SKILL_SHOW": [
+"GearSnapshot.lua:955"
+],
+"TRADE_SKILL_UPDATE": [
+"GearSnapshot.lua:955"
+],
+"UPDATE_EXHAUSTION": [
+"GearSnapshot.lua:957"
+],
+"ZONE_CHANGED": [
+"GearSnapshot.lua:956"
+],
+"ZONE_CHANGED_NEW_AREA": [
+"GearSnapshot.lua:956"
+]
+},
+"files": 1,
+"frames": {},
+"globals": {
+"GearSnapshotBags": [
+"GearSnapshot.lua"
+],
+"GearSnapshotDB": [
+"GearSnapshot.lua"
+],
+"SLASH_GEARSNAPSHOT1": [
+"GearSnapshot.lua"
+]
+},
+"hooks": {
+"C_AuctionHouse.SendBrowseQuery": [
+"GearSnapshot.lua:235"
+]
+},
+"libs": [],
+"map": {},
+"missing": [],
+"quest_actions": {},
+"savedvars": [
+"GearSnapshotBags",
+"GearSnapshotDB"
+],
+"slash": {
+"/gearsnap": [
+"GearSnapshot.lua:1012"
+]
+},
+"title": "Gear Snapshot",
+"tooltip": {},
+"unparsed": [],
+"version": "1.15"
+},
+"JunhotsAuctionLog": {
+"addon": "JunhotsAuctionLog",
+"bindings": [],
+"blizzard_writes": {},
+"events": {
+"ADDON_LOADED": [
+"JunhotsAuctionLog.lua:151"
+],
+"AUCTION_CANCELED": [
+"JunhotsAuctionLog.lua:152"
+],
+"AUCTION_HOUSE_AUCTION_CREATED": [
+"JunhotsAuctionLog.lua:151"
+],
+"AUCTION_HOUSE_CLOSED": [
+"JunhotsAuctionLog.lua:151"
+],
+"AUCTION_HOUSE_SHOW": [
+"JunhotsAuctionLog.lua:151"
+],
+"CHAT_MSG_SYSTEM": [
+"JunhotsAuctionLog.lua:152"
+],
+"MAIL_INBOX_UPDATE": [
+"JunhotsAuctionLog.lua:152"
+],
+"OWNED_AUCTIONS_UPDATED": [
+"JunhotsAuctionLog.lua:152"
+]
+},
+"files": 1,
+"frames": {},
+"globals": {
+"JunhotsAuctionLogDB": [
+"JunhotsAuctionLog.lua"
+]
+},
+"hooks": {
+"CancelAuction": [
+"JunhotsAuctionLog.lua:55"
+]
+},
+"libs": [],
+"map": {},
+"missing": [],
+"quest_actions": {},
+"savedvars": [
+"JunhotsAuctionLogDB"
+],
+"slash": {},
+"title": "Junhots Auction Log",
+"tooltip": {},
+"unparsed": [],
+"version": "0.2"
+},
+"JunhotsGear": {
+"addon": "JunhotsGear",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"Libs/JunhotsKit/JunhotsKit.lua:911"
+],
+"GameTooltip:Show": [
+"Libs/JunhotsKit/JunhotsKit.lua:906"
+]
+},
+"events": {
+"CHARACTER_POINTS_CHANGED": [
+"Gear.lua:264"
+],
+"PLAYER_LEVEL_UP": [
+"Gear.lua:264"
+],
+"PLAYER_LOGIN": [
+"Gear.lua:256"
+],
+"PLAYER_TALENT_UPDATE": [
+"Gear.lua:264"
+],
+"QUEST_COMPLETE": [
+"Gear.lua:267"
+],
+"QUEST_FINISHED": [
+"Gear.lua:268"
+],
+"TRAIT_CONFIG_UPDATED": [
+"Gear.lua:264"
+]
+},
+"files": 4,
+"frames": {},
+"globals": {
+"JunhotsGearAPI": [
+"Gear.lua"
+],
+"JunhotsGearCharDB": [
+"Gear.lua"
+],
+"JunhotsGearDB": [
+"Gear.lua"
+],
+"JunhotsGearData": [
+"Data.lua"
+],
+"SLASH_JUNHOTSGEAR1": [
+"Gear.lua"
+]
+},
+"hooks": {},
+"libs": [],
+"map": {},
+"missing": [],
+"quest_actions": {},
+"savedvars": [
+"JunhotsGearDB",
+"JunhotsGearCharDB"
+],
+"slash": {
+"/jgear": [
+"Gear.lua:270"
+]
+},
+"title": "Junhots Gear",
+"tooltip": {
+"PostCall Item": [
+"Gear.lua:261"
+]
+},
+"unparsed": [],
+"version": "0.1.4"
+},
+"JunhotsGuide": {
+"addon": "JunhotsGuide",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"Libs/JunhotsKit/JunhotsKit.lua:910",
+"UI.lua:267",
+"UI.lua:351",
+"UI.lua:466",
+"UI.lua:473"
+],
+"GameTooltip:Show": [
+"Libs/JunhotsKit/JunhotsKit.lua:905",
+"UI.lua:265",
+"UI.lua:350",
+"UI.lua:464",
+"UI.lua:472"
+]
+},
+"events": {
+"ADDON_LOADED": [
+"Core.lua:2176"
+],
+"BAG_UPDATE_COOLDOWN": [
+"Use.lua:544"
+],
+"BAG_UPDATE_DELAYED": [
+"Use.lua:544"
+],
+"GOSSIP_SHOW": [
+"Core.lua:2177"
+],
+"HEARTHSTONE_BOUND": [
+"Core.lua:2177"
+],
+"MODIFIER_STATE_CHANGED": [
+"UI.lua:646"
+],
+"PLAYER_ENTERING_WORLD": [
+"Core.lua:2177"
+],
+"PLAYER_LEVEL_UP": [
+"Core.lua:2177"
+],
+"PLAYER_LOGIN": [
+"Core.lua:2176"
+],
+"PLAYER_LOGOUT": [
+"Core.lua:2177"
+],
+"PLAYER_REGEN_DISABLED": [
+"UI.lua:1755",
+"UI.lua:1756"
+],
+"PLAYER_REGEN_ENABLED": [
+"UI.lua:1756",
+"Use.lua:544"
+],
+"PLAYER_TARGET_CHANGED": [
+"Core.lua:2177",
+"Use.lua:541",
+"Use.lua:544"
+],
+"PLAYER_XP_UPDATE": [
+"Core.lua:2177"
+],
+"QUEST_ACCEPTED": [
+"Core.lua:2176",
+"Use.lua:544"
+],
+"QUEST_COMPLETE": [
+"Reward.lua:358"
+],
+"QUEST_DETAIL": [
+"Reward.lua:358"
+],
+"QUEST_FINISHED": [
+"Reward.lua:358"
+],
+"QUEST_GREETING": [
+"Reward.lua:358"
+],
+"QUEST_LOG_UPDATE": [
+"Core.lua:2176",
+"Use.lua:544"
+],
+"QUEST_PROGRESS": [
+"Reward.lua:358"
+],
+"QUEST_REMOVED": [
+"Core.lua:2176"
+],
+"QUEST_TURNED_IN": [
+"Core.lua:2176"
+],
+"TAXIMAP_OPENED": [
+"Core.lua:2177"
+],
+"TRAINER_CLOSED": [
+"Core.lua:2177"
+],
+"TRAINER_SHOW": [
+"Core.lua:2177"
+],
+"TRAINER_UPDATE": [
+"Core.lua:2177"
+],
+"UNIT_SPELLCAST_SUCCEEDED": [
+"Core.lua:2180"
+],
+"UPDATE_BINDINGS": [
+"Use.lua:544"
+],
+"UPDATE_FACTION": [
+"Core.lua:2177"
+],
+"UPDATE_MOUSEOVER_UNIT": [
+"Core.lua:2177"
+],
+"ZONE_CHANGED_NEW_AREA": [
+"Core.lua:2177"
+]
+},
+"files": 24,
+"frames": {
+"JunhotsGuideFrame": [
+"UI.lua:404"
+],
+"JunhotsGuideList": [
+"UI.lua:1468"
+],
+"JunhotsGuideMenu": [
+"UI.lua:292"
+],
+"JunhotsGuideMinimapButton": [
+"Settings.lua:691"
+],
+"JunhotsGuidePaste": [
+"Paste.lua:230"
+],
+"JunhotsGuideReload": [
+"UI.lua:390"
+],
+"JunhotsGuideSettings": [
+"Settings.lua:467"
+],
+"JunhotsGuideUse": [
+"Use.lua:362"
+],
+"JunhotsGuideUseTip": [
+"Use.lua:54"
+]
+},
+"globals": {
+"BINDING_HEADER_JUNHOTSGUIDE": [
+"Use.lua"
+],
+"JunhotsGuideCharDB": [
+"Core.lua"
+],
+"JunhotsGuideDB": [
+"Core.lua"
+],
+"SLASH_JUNHOTSGUIDE1": [
+"Core.lua"
+],
+"SLASH_JUNHOTSGUIDE2": [
+"Core.lua"
+],
+"SLASH_JUNHOTSGUIDE3": [
+"Core.lua"
+]
+},
+"hooks": {
+"WorldMapFrame:OnShow": [
+"Map.lua:198"
+],
+"f:OnEnter": [
+"Settings.lua:36"
+],
+"f:OnLeave": [
+"Settings.lua:37"
+],
+"rb:OnEnter": [
+"UI.lua:396"
+],
+"rb:OnLeave": [
+"UI.lua:397"
+],
+"win:OnHide": [
+"Settings.lua:476"
+],
+"win:OnShow": [
+"Settings.lua:489"
+]
+},
+"libs": [],
+"map": {},
+"missing": [],
+"quest_actions": {},
+"savedvars": [
+"JunhotsGuideDB",
+"JunhotsGuideCharDB"
+],
+"slash": {
+"/jg": [
+"Core.lua:2192"
+],
+"/jguide": [
+"Core.lua:2194"
+],
+"/junhotsguide": [
+"Core.lua:2193"
+]
+},
+"title": "Junhots Guide",
+"tooltip": {},
+"unparsed": [],
+"version": "0.3.77"
+},
+"JunhotsMarket": {
+"addon": "JunhotsMarket",
+"bindings": [],
+"blizzard_writes": {
+"AuctionHouseFrame:SetAlpha": [
+"Sell.lua:1726"
+],
+"GameTooltip:Hide": [
+"Libs/JunhotsKit/JunhotsKit.lua:900"
+],
+"GameTooltip:Show": [
+"Libs/JunhotsKit/JunhotsKit.lua:898"
+]
+},
+"events": {
+"ADDON_LOADED": [
+"Core.lua:32",
+"Sell.lua:2688"
+],
+"AUCTION_CANCELED": [
+"Auctions.lua:199",
+"Log.lua:130"
+],
+"AUCTION_HOUSE_AUCTION_CREATED": [
+"Sell.lua:369",
+"Log.lua:130"
+],
+"AUCTION_HOUSE_BROWSE_FAILURE": [
+"Scan.lua:126"
+],
+"AUCTION_HOUSE_BROWSE_RESULTS_UPDATED": [
+"Scan.lua:118"
+],
+"AUCTION_HOUSE_CLOSED": [
+"Scan.lua:142",
+"Sell.lua:403",
+"Sell.lua:2316",
+"Auctions.lua:203",
+"Buy.lua:193"
+],
+"AUCTION_HOUSE_POST_ERROR": [
+"Sell.lua:396"
+],
+"AUCTION_HOUSE_POST_WARNING": [
+"Sell.lua:389"
+],
+"AUCTION_HOUSE_SHOW": [
+"Scan.lua:141",
+"Sell.lua:2306",
+"Log.lua:130"
+],
+"AUCTION_HOUSE_THROTTLED_SYSTEM_READY": [
+"Scan.lua:140"
+],
+"BAG_UPDATE_DELAYED": [
+"Sell.lua:405",
+"Sell.lua:2462"
+],
+"COMMODITY_PRICE_UNAVAILABLE": [
+"Buy.lua:185"
+],
+"COMMODITY_PRICE_UPDATED": [
+"Buy.lua:182"
+],
+"COMMODITY_PURCHASE_FAILED": [
+"Buy.lua:192"
+],
+"COMMODITY_PURCHASE_SUCCEEDED": [
+"Buy.lua:191"
+],
+"COMMODITY_SEARCH_RESULTS_UPDATED": [
+"Scan.lua:129"
+],
+"ITEM_SEARCH_RESULTS_UPDATED": [
+"Scan.lua:132"
+],
+"MAIL_INBOX_UPDATE": [
+"Ledger.lua:187"
+],
+"MAIL_SHOW": [
+"Log.lua:225"
+],
+"MERCHANT_CLOSED": [
+"Sell.lua:2463"
+],
+"MERCHANT_SHOW": [
+"Sell.lua:2461"
+],
+"OWNED_AUCTIONS_UPDATED": [
+"Scan.lua:137",
+"Auctions.lua:195"
+],
+"PLAYER_LOGIN": [
+"Log.lua:134"
+],
+"PLAYER_MONEY": [
+"Sell.lua:2323"
+],
+"PLAYER_REGEN_ENABLED": [
+"Sell.lua:2466"
+],
+"TRADE_SKILL_LIST_UPDATE": [
+"Sell.lua:2560"
+],
+"TRADE_SKILL_SHOW": [
+"Sell.lua:2687"
+]
+},
+"files": 12,
+"frames": {
+"JunhotsMarketAuctions": [
+"Auctions.lua:342"
+],
+"JunhotsMarketAuctionsScroll": [
+"Auctions.lua:371"
+],
+"JunhotsMarketBuy": [
+"Buy.lua:478"
+],
+"JunhotsMarketBuyScroll": [
+"Buy.lua:518"
+],
+"JunhotsMarketDisenchantButton": [
+"Sell.lua:1330"
+],
+"JunhotsMarketGameTab": [
+"Sell.lua:1955"
+],
+"JunhotsMarketLedger": [
+"Ledger.lua:192"
+],
+"JunhotsMarketLedgerScroll": [
+"Ledger.lua:214"
+],
+"JunhotsMarketScroll": [
+"Sell.lua:1899"
+],
+"JunhotsMarketSearch": [
+"Buy.lua:482"
+],
+"JunhotsMarketSell": [
+"Sell.lua:1782"
+],
+"JunhotsMarketTab_": [
+"Sell.lua:2017"
+],
+"JunhotsMarketTicker": [
+"Sell.lua:2141"
+],
+"JunhotsMarketTip": [
+"Sell.lua:2357"
+],
+"JunhotsMarketVendorButton": [
+"Sell.lua:2436"
+]
+},
+"globals": {
+"BINDING_HEADER_JUNHOTSMARKET": [
+"Sell.lua"
+],
+"JunhotsMarketAPI": [
+"Core.lua"
+],
+"JunhotsMarketCharDB": [
+"Core.lua"
+],
+"JunhotsMarketDB": [
+"Core.lua"
+],
+"JunhotsMarketData": [
+"Data_US.lua",
+"Data_EU.lua"
+],
+"SLASH_JUNHOTSMARKET1": [
+"Core.lua"
+]
+},
+"hooks": {
+"MerchantFrame_Update": [
+"Sell.lua:2459"
+],
+"b.StopOpening": [
+"Log.lua:210"
+],
+"b:OnEnter": [
+"Sell.lua:1270",
+"Log.lua:197"
+],
+"b:OnLeave": [
+"Sell.lua:1281",
+"Log.lua:207"
+],
+"b:PreClick": [
+"Log.lua:208"
+],
+"box:OnTextChanged": [
+"Buy.lua:487"
+],
+"form.Init": [
+"Sell.lua:2678"
+],
+"frame:OnEnter": [
+"Sell.lua:1678"
+],
+"frame:OnLeave": [
+"Sell.lua:1686"
+]
+},
+"libs": [],
+"map": {},
+"missing": [],
+"quest_actions": {},
+"savedvars": [
+"JunhotsMarketDB",
+"JunhotsMarketCharDB"
+],
+"slash": {
+"/jm": [
+"Core.lua:260"
+]
+},
+"title": "Junhots Market",
+"tooltip": {
+"PostCall Item": [
+"Tooltip.lua:73"
+]
+},
+"unparsed": [],
+"version": "0.9.19"
+},
+"JunhotsPets": {
+"addon": "JunhotsPets",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"Libs/JunhotsKit/JunhotsKit.lua:911"
+],
+"GameTooltip:Show": [
+"Libs/JunhotsKit/JunhotsKit.lua:906",
+"Merchant.lua:183",
+"Merchant.lua:273",
+"Panel.lua:50",
+"Panel.lua:86"
+],
+"MerchantFrame:SetAlpha": [
+"Merchant.lua:97",
+"Merchant.lua:212",
+"Merchant.lua:319",
+"Merchant.lua:428",
+"Merchant.lua:438"
+]
+},
+"events": {
+"ADDON_LOADED": [
+"Panel.lua:793"
+],
+"BAG_UPDATE_DELAYED": [
+"Core.lua:417"
+],
+"MERCHANT_CLOSED": [
+"Merchant.lua:469"
+],
+"MERCHANT_SHOW": [
+"Merchant.lua:468"
+],
+"PET_BAR_UPDATE": [
+"Core.lua:414"
+],
+"PLAYER_LEVEL_UP": [
+"Core.lua:416"
+],
+"PLAYER_LOGIN": [
+"Core.lua:408",
+"Core.lua:410",
+"Tooltip.lua:20",
+"Merchant.lua:462",
+"Panel.lua:788"
+],
+"PLAYER_LOGOUT": [
+"Panel.lua:838"
+],
+"SPELLS_CHANGED": [
+"Core.lua:415"
+],
+"TRAINER_SHOW": [
+"Core.lua:418"
+],
+"UNIT_PET": [
+"Core.lua:413"
+]
+},
+"files": 7,
+"frames": {
+"JunhotsPetsPanel": [
+"Panel.lua:110"
+]
+},
+"globals": {
+"JunhotsPets": [
+"Core.lua"
+],
+"JunhotsPetsCharDB": [
+"Core.lua"
+],
+"SLASH_JUNHOTSPETS1": [
+"Core.lua"
+],
+"SLASH_JUNHOTSPETSDEBUG1": [
+"Panel.lua"
+]
+},
+"hooks": {
+"GameTooltip:OnTooltipSetItem": [
+"Tooltip.lua:28"
+],
+"MerchantFrame_Update": [
+"Merchant.lua:467"
+],
+"MerchantFrame_UpdateMerchantInfo": [
+"Merchant.lua:466"
+],
+"book:OnHide": [
+"Panel.lua:767"
+],
+"book:OnShow": [
+"Panel.lua:766"
+],
+"pages:OnHide": [
+"Panel.lua:771"
+],
+"pages:OnShow": [
+"Panel.lua:772"
+],
+"win:OnHide": [
+"Merchant.lua:222"
+]
+},
+"libs": [],
+"map": {
+"C_SuperTrack.SetSuperTrackedUserWaypoint": [
+"Core.lua:329",
+"Core.lua:329"
+],
+"SetUserWaypoint": [
+"Core.lua:326",
+"Core.lua:328"
+]
+},
+"missing": [],
+"quest_actions": {},
+"savedvars": [
+"JunhotsPetsCharDB"
+],
+"slash": {
+"/jpets": [
+"Core.lua:438"
+],
+"/jpetsdebug": [
+"Panel.lua:840"
+]
+},
+"title": "Junhots Pets",
+"tooltip": {
+"GameTooltip:OnTooltipSetItem": [
+"Tooltip.lua:28"
+],
+"PostCall Item": [
+"Tooltip.lua:24"
+]
+},
+"unparsed": [],
+"version": "0.1.0"
+},
+"JunhotsSpots": {
+"addon": "JunhotsSpots",
+"bindings": [],
+"blizzard_writes": {},
+"events": {},
+"files": 1,
+"frames": {
+"JunhotsSpotsNote": [
+"JunhotsSpots.lua:53"
+]
+},
+"globals": {
+"JunhotsSpotsDB": [
+"JunhotsSpots.lua"
+],
+"JunhotsSpotsWatch": [
+"JunhotsSpots.lua"
+],
+"SLASH_JUNHOTSSPOTS1": [
+"JunhotsSpots.lua"
+]
+},
+"hooks": {},
+"libs": [],
+"map": {
+"SetUserWaypoint": [
+"JunhotsSpots.lua:76",
+"JunhotsSpots.lua:77"
+]
+},
+"missing": [],
+"quest_actions": {},
+"savedvars": [
+"JunhotsSpotsDB"
+],
+"slash": {
+"/spots": [
+"JunhotsSpots.lua:177"
+]
+},
+"title": "Junhots Spots (Jun only)",
+"tooltip": {},
+"unparsed": [],
+"version": "3"
+},
+"JunhotsTravel": {
+"addon": "JunhotsTravel",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"Libs/JunhotsKit/JunhotsKit.lua:910"
+],
+"GameTooltip:Show": [
+"Libs/JunhotsKit/JunhotsKit.lua:905"
+]
+},
+"events": {
+"ADDON_ACTION_BLOCKED": [
+"Core.lua:164"
+],
+"ADDON_ACTION_FORBIDDEN": [
+"Core.lua:163"
+],
+"ADDON_LOADED": [
+"Core.lua:1529",
+"Stops.lua:322"
+],
+"CHAT_MSG_ADDON": [
+"Transport.lua:407"
+],
+"GLOBAL_MOUSE_DOWN": [
+"Map.lua:1478"
+],
+"GLOBAL_MOUSE_UP": [
+"Map.lua:1476"
+],
+"GROUP_JOINED": [
+"Transport.lua:410"
+],
+"HEARTHSTONE_BOUND": [
+"Core.lua:1545"
+],
+"LOOT_READY": [
+"Hunt.lua:1479"
+],
+"MINIMAP_UPDATE_ZOOM": [
+"Minimap.lua:322"
+],
+"NAME_PLATE_UNIT_ADDED": [
+"Hunt.lua:1482"
+],
+"NAME_PLATE_UNIT_REMOVED": [
+"Hunt.lua:1484"
+],
+"PLAYER_ALIVE": [
+"Corpse.lua:97"
+],
+"PLAYER_CONTROL_GAINED": [
+"Core.lua:1544"
+],
+"PLAYER_DEAD": [
+"Corpse.lua:97"
+],
+"PLAYER_ENTERING_WORLD": [
+"Core.lua:1543",
+"Corpse.lua:97",
+"Minimap.lua:323"
+],
+"PLAYER_LEAVING_WORLD": [
+"Transport.lua:409"
+],
+"PLAYER_LOGIN": [
+"Transport.lua:402",
+"Transport.lua:404",
+"Core.lua:1530",
+"Map.lua:1650",
+"Stops.lua:323"
+],
+"PLAYER_REGEN_DISABLED": [
+"Hunt.lua:1481",
+"HuntCard.lua:655"
+],
+"PLAYER_REGEN_ENABLED": [
+"HuntCard.lua:656"
+],
+"PLAYER_TARGET_CHANGED": [
+"Hunt.lua:1480"
+],
+"PLAYER_UNGHOST": [
+"Corpse.lua:97"
+],
+"QUEST_LOG_UPDATE": [
+"Core.lua:1546",
+"Hunt.lua:1478"
+],
+"TAXIMAP_OPENED": [
+"Core.lua:1541",
+"Map.lua:1651"
+],
+"UNIT_SPELLCAST_SUCCEEDED": [
+"Core.lua:1547"
+],
+"UPDATE_MOUSEOVER_UNIT": [
+"Hunt.lua:1483"
+],
+"USER_WAYPOINT_UPDATED": [
+"Core.lua:1542"
+],
+"ZONE_CHANGED_NEW_AREA": [
+"Corpse.lua:97"
+]
+},
+"files": 20,
+"frames": {
+"JunhotsTravelArrow": [
+"UI.lua:59"
+],
+"JunhotsTravelCompass": [
+"Compass.lua:22"
+],
+"JunhotsTravelHuntTab": [
+"HuntCard.lua:401"
+],
+"JunhotsTravelMinimapButton": [
+"Settings.lua:1346"
+],
+"JunhotsTravelNearby": [
+"Nearby.lua:129"
+],
+"JunhotsTravelPanel": [
+"UI.lua:260"
+],
+"JunhotsTravelReport": [
+"Report.lua:68"
+],
+"JunhotsTravelSettings": [
+"Settings.lua:1021"
+],
+"JunhotsTravelTargetButton": [
+"Target.lua:53"
+],
+"JunhotsTravelTooltip": [
+"Core.lua:149"
+],
+"JunhotsTravelWay": [
+"Way.lua:269"
+]
+},
+"globals": {
+"BINDING_HEADER_JUNHOTSTRAVEL": [
+"Target.lua"
+],
+"BINDING_NAME_JUNHOTSTRAVEL_HUNT": [
+"HuntCard.lua"
+],
+"JunhotsTravel": [
+"Core.lua"
+],
+"JunhotsTravelCharDB": [
+"Core.lua"
+],
+"JunhotsTravelDB": [
+"Transport.lua",
+"Core.lua"
+],
+"JunhotsTravel_HuntKey": [
+"HuntCard.lua"
+],
+"SLASH_JUNHOTSTRAVEL1": [
+"Core.lua"
+],
+"SLASH_JUNHOTSTRAVEL2": [
+"Core.lua"
+],
+"SLASH_JUNHOTSTRAVELWAY1": [
+"Way.lua"
+],
+"TomTom": [
+"Way.lua"
+]
+},
+"hooks": {
+"AddQuestWatch": [
+"Hunt.lua:1474"
+],
+"C_QuestLog.AddQuestWatch": [
+"Hunt.lua:1476"
+],
+"TakeTaxiNode": [
+"Core.lua:1620"
+],
+"eb:OnTextChanged": [
+"Way.lua:352"
+],
+"f:OnEnter": [
+"Settings.lua:35"
+],
+"f:OnLeave": [
+"Settings.lua:36"
+],
+"f:OnShow": [
+"Core.lua:111"
+],
+"sc:OnMouseDown": [
+"Map.lua:1291"
+],
+"sc:OnMouseUp": [
+"Map.lua:1297"
+],
+"tip:OnUpdate": [
+"Core.lua:152"
+],
+"win:OnHide": [
+"Settings.lua:1030"
+],
+"win:OnShow": [
+"Settings.lua:1045"
+]
+},
+"libs": [],
+"map": {
+"AddCanvasClickHandler": [
+"Map.lua:1264",
+"Map.lua:1267"
+],
+"C_SuperTrack.SetSuperTrackedUserWaypoint": [
+"Marker.lua:47",
+"Marker.lua:47"
+],
+"SetUserWaypoint": [
+"Marker.lua:31",
+"Marker.lua:46"
+]
+},
+"missing": [
+"Data.lua",
+"ZoneGrid.lua",
+"Walk_0.lua",
+"Walk_1.lua",
+"Heights.lua",
+"Ras.lua",
+"Ras_0.lua",
+"Ras_1.lua",
+"Water_0.lua",
+"Water_1.lua",
+"Steep_0.lua",
+"Steep_1.lua",
+"Cliff_0.lua",
+"Cliff_1.lua",
+"Deck_0.lua",
+"Deck_1.lua",
+"Lay_0.lua",
+"Lay_1.lua",
+"Map_2991.lua",
+"Map_30.lua",
+"Map_489.lua",
+"Map_529.lua",
+"Spawns.lua"
+],
+"quest_actions": {},
+"savedvars": [
+"JunhotsTravelDB",
+"JunhotsTravelCharDB"
+],
+"slash": {
+"/jt": [
+"Core.lua:1676"
+],
+"/way": [
+"Way.lua:461"
+]
+},
+"title": "Junhots Travel",
+"tooltip": {},
+"unparsed": [],
+"version": "1.12.37"
+},
+"LayerSwap": {
+"addon": "LayerSwap",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"LayerSwap.lua:6810",
+"LayerSwap.lua:6882",
+"LayerSwap.lua:7899",
+"LayerSwap.lua:8156"
+],
+"GameTooltip:Show": [
+"LayerSwap.lua:6808",
+"LayerSwap.lua:6880",
+"LayerSwap.lua:7897",
+"LayerSwap.lua:8154"
+]
+},
+"events": {
+"CHANNEL_PASSWORD_REQUEST": [
+"LayerSwap.lua:8687"
+],
+"CHAT_MSG_CHANNEL_NOTICE": [
+"LayerSwap.lua:8687"
+],
+"CHAT_MSG_CHANNEL_NOTICE_USER": [
+"LayerSwap.lua:8687"
+],
+"LOADING_SCREEN_DISABLED": [
+"LayerSwap.lua:8688"
+],
+"PLAYER_ALIVE": [
+"LayerSwap.lua:8689"
+],
+"PLAYER_DEAD": [
+"LayerSwap.lua:8689"
+],
+"PLAYER_ENTERING_WORLD": [
+"LayerSwap.lua:8677"
+],
+"PLAYER_LOGIN": [
+"LayerSwap.lua:8677"
+],
+"PLAYER_LOGOUT": [
+"LayerSwap.lua:8677"
+],
+"PLAYER_REGEN_DISABLED": [
+"LayerSwap.lua:8688"
+],
+"PLAYER_REGEN_ENABLED": [
+"LayerSwap.lua:8688"
+],
+"PLAYER_UNGHOST": [
+"LayerSwap.lua:8689"
+],
+"UNIT_AURA": [
+"LayerSwap.lua:2307"
+],
+"UNIT_NAME_UPDATE": [
+"LayerSwap.lua:8689"
+],
+"WHO_LIST_UPDATE": [
+"LayerSwap.lua:4365"
+],
+"ZONE_CHANGED_NEW_AREA": [
+"LayerSwap.lua:8677"
+]
+},
+"files": 1,
+"frames": {
+"LayerSwapMenu": [
+"LayerSwap.lua:7404"
+],
+"LayerSwapMini": [
+"LayerSwap.lua:7707"
+],
+"LayerSwapMiniLogo": [
+"LayerSwap.lua:7735"
+],
+"LayerSwapOption": [
+"LayerSwap.lua:7961",
+"LayerSwap.lua:8017"
+],
+"LayerSwapOptions": [
+"LayerSwap.lua:7945"
+],
+"LayerSwapOptionsOpen": [
+"LayerSwap.lua:8185"
+],
+"LayerSwapOptionsReset": [
+"LayerSwap.lua:8212"
+],
+"LayerSwapPanel": [
+"LayerSwap.lua:6713"
+],
+"LayerSwapPanelGuildButton": [
+"LayerSwap.lua:6908"
+],
+"LayerSwapPanelHostButton": [
+"LayerSwap.lua:6900"
+],
+"LayerSwapPanelLineButton": [
+"LayerSwap.lua:6761"
+],
+"LayerSwapPanelSwapButton": [
+"LayerSwap.lua:6864"
+],
+"LayerSwapSettingsMenu": [
+"LayerSwap.lua:7922"
+]
+},
+"globals": {
+"BINDING_NAME_LAYERSWAP_PANEL": [
+"LayerSwap.lua"
+],
+"BINDING_NAME_LAYERSWAP_SWAP": [
+"LayerSwap.lua"
+],
+"LayerSwapDB": [
+"LayerSwap.lua"
+],
+"LayerSwapMiniSwap": [
+"LayerSwap.lua"
+],
+"LayerSwap_PanelKey": [
+"LayerSwap.lua"
+],
+"LayerSwap_SwapKey": [
+"LayerSwap.lua"
+],
+"SLASH_LAYERSWAP1": [
+"LayerSwap.lua"
+],
+"SLASH_LAYERSWAP2": [
+"LayerSwap.lua"
+]
+},
+"hooks": {},
+"libs": [],
+"map": {},
+"missing": [
+"Libs/LibStub/LibStub.lua",
+"Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua",
+"Libs/LibDataBroker-1.1/LibDataBroker-1.1.lua",
+"Libs/LibDBIcon-1.0/LibDBIcon-1.0.lua",
+"Locales/deDE.lua",
+"Locales/esES.lua",
+"Locales/esMX.lua",
+"Locales/frFR.lua",
+"Locales/itIT.lua",
+"Locales/ptBR.lua",
+"Locales/ruRU.lua",
+"Locales/zhCN.lua",
+"Locales/zhTW.lua",
+"Locales/koKR.lua"
+],
+"quest_actions": {},
+"savedvars": [
+"LayerSwapDB"
+],
+"slash": {
+"/layerswap": [
+"LayerSwap.lua:9556"
+],
+"/ls": [
+"LayerSwap.lua:9555"
+]
+},
+"title": "LayerSwap",
+"tooltip": {},
+"unparsed": [],
+"version": "1.14.72"
+},
+"Myslot": {
+"addon": "Myslot",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"gui.lua:1141",
+"gui.lua:1174",
+"gui.lua:1272",
+"gui.lua:1728"
+],
+"GameTooltip:Show": [
+"gui.lua:1138",
+"gui.lua:1171",
+"gui.lua:1269",
+"gui.lua:1725"
+]
+},
+"events": {
+"TRAIT_CONFIG_CREATED": [
+"Myslot.lua:915"
+],
+"TRAIT_CONFIG_DELETED": [
+"Myslot.lua:703"
+],
+"TRAIT_CONFIG_UPDATED": [
+"Myslot.lua:916"
+]
+},
+"files": 6,
+"frames": {},
+"globals": {
+"MyslotExports": [
+"gui.lua"
+],
+"MyslotSettings": [
+"gui.lua",
+"options.lua"
+],
+"SLASH_MYSLOT1": [
+"gui.lua"
+]
+},
+"hooks": {
+"C_CooldownViewer.SetLayoutData": [
+"Myslot.lua:1583"
+],
+"SetItemRef": [
+"share.lua:735"
+],
+"exportEditbox:OnTextChanged": [
+"gui.lua:1714"
+],
+"f:OnShow": [
+"gui.lua:1276"
+]
+},
+"libs": [
+"Myslot-5.0"
+],
+"map": {},
+"missing": [
+"libs/LibStub/LibStub.lua",
+"libs/CallbackHandler-1.0/CallbackHandler-1.0.lua",
+"libs/LibDataBroker-1.1/LibDataBroker-1.1.lua",
+"libs/LibDBIcon-1.0/LibDBIcon-1.0.lua",
+"libs/base64.lua",
+"libs/crc32.lua",
+"libs/lua-pb/lua-pb.xml",
+"protobuf/Myslot.lua",
+"locales.lua"
+],
+"quest_actions": {},
+"savedvars": [
+"MyslotExports",
+"MyslotSettings"
+],
+"slash": {
+"/myslot": [
+"gui.lua:1933"
+]
+},
+"title": "Myslot",
+"tooltip": {},
+"unparsed": [],
+"version": "v6.3.2"
+},
+"OpenMap": {
+"addon": "OpenMap",
+"bindings": [],
+"blizzard_writes": {
+"GameTooltip:Hide": [
+"Map/Routes.lua:218",
+"Map/Dungeons.lua:1484",
+"Map/PadView.lua:752",
+"Map/Nav.lua:1180",
+"Map/Nav.lua:1193"
+],
+"GameTooltip:SetPoint": [
+"Map/Routes.lua:204"
+],
+"GameTooltip:Show": [
+"Map/Stitch.lua:1343",
+"Map/Flights.lua:300",
+"Map/Routes.lua:216",
+"Map/Explore.lua:129",
+"Map/Explore.lua:137"
+]
+},
+"events": {
+"ACHIEVEMENT_EARNED": [
+"Map/Explore.lua:297"
+],
+"ADDON_ACTION_BLOCKED": [
+"Map/Combat.lua:169"
+],
+"ADDON_ACTION_FORBIDDEN": [
+"Map/Combat.lua:168"
+],
+"ADDON_LOADED": [
+"Map/Extras.lua:1338",
+"Map/Combat.lua:143",
+"Init.lua:82"
+],
+"BN_CHAT_MSG_ADDON": [
+"Map/Friends.lua:756"
+],
+"BN_FRIEND_ACCOUNT_OFFLINE": [
+"Map/Friends.lua:758"
+],
+"BN_FRIEND_ACCOUNT_ONLINE": [
+"Map/Friends.lua:758"
+],
+"BN_FRIEND_INFO_CHANGED": [
+"Map/Friends.lua:757"
+],
+"CHAT_MSG_ADDON": [
+"Map/Pins.lua:848",
+"Map/Friends.lua:755"
+],
+"CVAR_UPDATE": [
+"Map/Quests.lua:452",
+"Map/Compat.lua:221"
+],
+"FRIENDLIST_UPDATE": [
+"Map/Friends.lua:757"
+],
+"GLOBAL_MOUSE_DOWN": [
+"Map/Dungeons.lua:1442"
+],
+"GLOBAL_MOUSE_UP": [
+"Map/WorldMap.lua:2513"
+],
+"GROUP_ROSTER_UPDATE": [
+"Map/Friends.lua:758"
+],
+"GUILD_ROSTER_UPDATE": [
+"Map/Friends.lua:757"
+],
+"HEARTHSTONE_BOUND": [
+"Map/WorldMap.lua:2509"
+],
+"INPUT_DEVICE_INTERFACE_TRANSITION": [
+"Map/WorldMap.lua:2525",
+"Map/Gamepad.lua:196",
+"Map/PadView.lua:1366"
+],
+"LOADING_SCREEN_DISABLED": [
+"Map/WorldMap.lua:2303",
+"Map/WorldMap.lua:2511"
+],
+"LOADING_SCREEN_ENABLED": [
+"Map/WorldMap.lua:2510"
+],
+"MAP_EXPLORATION_UPDATED": [
+"Map/WorldMap.lua:2263",
+"Map/Explore.lua:294",
+"Map/Townsfolk.lua:267"
+],
+"PLAYER_ENTERING_WORLD": [
+"Map/WorldMap.lua:2117",
+"Map/WorldMap.lua:2304",
+"Map/WorldMap.lua:2502",
+"Map/Dungeons.lua:2812",
+"Map/Nav.lua:1534"
+],
+"PLAYER_GUILD_UPDATE": [
+"Map/Friends.lua:757"
+],
+"PLAYER_LEVEL_UP": [
+"Map/Dungeons.lua:2807"
+],
+"PLAYER_LOGIN": [
+"Map/Launcher.lua:132",
+"Map/Welcome.lua:71",
+"Map/QuestieDB.lua:93",
+"Init.lua:83"
+],
+"PLAYER_LOGOUT": [
+"Core.lua:218",
+"Map/Extras.lua:1345"
+],
+"PLAYER_REGEN_DISABLED": [
+"Map/WorldMap.lua:2301"
+],
+"PLAYER_REGEN_ENABLED": [
+"Core.lua:123",
+"Map/WorldMap.lua:2152",
+"Map/WorldMap.lua:2299",
+"Map/WorldMap.lua:2455",
+"Map/WorldMap.lua:2480"
+],
+"QUESTLINE_UPDATE": [
+"Map/Quests.lua:452"
+],
+"QUEST_LOG_UPDATE": [
+"Map/Quests.lua:452"
+],
+"QUEST_POI_UPDATE": [
+"Map/Quests.lua:452"
+],
+"QUEST_TURNED_IN": [
+"Map/Dungeons.lua:2815"
+],
+"QUEST_WATCH_LIST_CHANGED": [
+"Map/Quests.lua:452"
+],
+"SUPER_TRACKING_CHANGED": [
+"Map/Quests.lua:452",
+"Map/PadView.lua:1353",
+"Map/Nav.lua:1508"
+],
+"TAXIMAP_OPENED": [
+"Map/Flights.lua:381"
+],
+"TAXI_NODE_STATUS_CHANGED": [
+"Map/Flights.lua:382"
+],
+"USER_WAYPOINT_UPDATED": [
+"Map/PadView.lua:1352",
+"Map/Nav.lua:1507"
+],
+"ZONE_CHANGED": [
+"Map/WorldMap.lua:2276",
+"Map/WorldMap.lua:2502",
+"Map/Explore.lua:295",
+"Map/Townsfolk.lua:267"
+],
+"ZONE_CHANGED_INDOORS": [
+"Map/WorldMap.lua:2502"
+],
+"ZONE_CHANGED_NEW_AREA": [
+"Map/WorldMap.lua:2118",
+"Map/WorldMap.lua:2268",
+"Map/WorldMap.lua:2502",
+"Map/Extras.lua:1328",
+"Map/Explore.lua:296"
+]
+},
+"files": 40,
+"frames": {
+"OpenMapBench": [
+"Map/Bench.lua:261"
+],
+"OpenMapDungeonChooser": [
+"Map/Dungeons.lua:1435"
+],
+"OpenMapDungeonView": [
+"Map/Dungeons.lua:324"
+],
+"OpenMapMenu": [
+"Map/Panel.lua:1433"
+],
+"OpenMapMinimapButton": [
+"Map/Launcher.lua:60"
+],
+"OpenMapNews": [
+"Map/News.lua:219"
+],
+"OpenMapNoteEditor": [
+"Map/Paint.lua:172"
+],
+"OpenMapNotesExport": [
+"Map/Paint.lua:434"
+],
+"OpenMapPinEditor": [
+"Map/Pins.lua:504"
+],
+"OpenMapPins": [
+"Map/Pins.lua:689"
+],
+"OpenMapPinsCode": [
+"Map/Pins.lua:392"
+],
+"OpenMapReport": [
+"Map/Report.lua:132"
+]
+},
+"globals": {
+"OpenMapAPI": [
+"API.lua"
+],
+"OpenMapCharDB": [
+"Core.lua"
+],
+"OpenMapDB": [
+"Core.lua"
+],
+"SLASH_OPENMAP1": [
+"Init.lua"
+],
+"SLASH_OPENMAP2": [
+"Init.lua"
+]
+},
+"hooks": {
+"CloseSpecialWindows": [
+"Core.lua:146"
+],
+"M.Invalidate": [
+"Map/Extras.lua:1227"
+],
+"QuestMapFrame_ReturnFromQuestDetails": [
+"Map/WorldMap.lua:2160"
+],
+"QuestMapFrame_ShowQuestDetails": [
+"Map/WorldMap.lua:2170",
+"Map/PadView.lua:1328"
+],
+"ShowUIPanel": [
+"Map/Window.lua:529",
+"Map/Window.lua:558"
+],
+"TakeTaxiNode": [
+"Map/Flights.lua:384"
+],
+"UIParent:OnSizeChanged": [
+"Map/Panel.lua:1811"
+],
+"UpdateUIPanelPositions": [
+"Map/Window.lua:530",
+"Map/Window.lua:559"
+],
+"WorldMapFrame:OnShow": [
+"Map/Declutter.lua:300",
+"Map/Flights.lua:383",
+"Map/Welcome.lua:77"
+],
+"_G.WorldMapFrame:OnHide": [
+"Map/Stitch.lua:1482",
+"Map/Nav.lua:213"
+],
+"box:OnEditFocusGained": [
+"Map/Nav.lua:946"
+],
+"box:OnEditFocusLost": [
+"Map/Nav.lua:949"
+],
+"box:OnEscapePressed": [
+"Map/Nav.lua:948"
+],
+"box:OnTextChanged": [
+"Map/Nav.lua:945"
+],
+"btn.SetActive": [
+"Map/WorldMap.lua:2142"
+],
+"details:OnHide": [
+"Map/Gamepad.lua:193",
+"Map/PadView.lua:1335"
+],
+"details:OnShow": [
+"Map/Gamepad.lua:192",
+"Map/Window.lua:708"
+],
+"details:OnSizeChanged": [
+"Map/Window.lua:709"
+],
+"dj.RefreshWorldMapOverlay": [
+"Map/DungeonJournal.lua:24"
+],
+"f:OnShow": [
+"Map/Compat.lua:47"
+],
+"frame.UpdateDistanceText": [
+"Map/Nav.lua:1569"
+],
+"handle:OnDragStart": [
+"Map/Window.lua:542"
+],
+"handle:OnDragStop": [
+"Map/Window.lua:543"
+],
+"handle:OnHide": [
+"Map/Window.lua:545"
+],
+"icon:OnEnter": [
+"Map/PadView.lua:686"
+],
+"list:OnHide": [
+"Map/Pins.lua:793"
+],
+"log:OnHide": [
+"Map/Panel.lua:1821"
+],
+"log:OnShow": [
+"Map/Panel.lua:1820"
+],
+"map.AcquirePin": [
+"Map/WorldMap.lua:1563"
+],
+"map.GamepadTryPlaceWaypoint": [
+"Map/WorldMap.lua:2095",
+"Map/PadView.lua:1339"
+],
+"map.HandleUserActionMaximizeSelf": [
+"Map/Window.lua:587"
+],
+"map.HandleUserActionMinimizeSelf": [
+"Map/Window.lua:590"
+],
+"map.Maximize": [
+"Map/Window.lua:576",
+"Map/Window.lua:763"
+],
+"map.Minimize": [
+"Map/Window.lua:577",
+"Map/Window.lua:764",
+"Map/Panel.lua:1428"
+],
+"map.NavigateToGamepadCursor": [
+"Map/PadView.lua:1320"
+],
+"map.NavigateToParentMap": [
+"Map/PadView.lua:1323"
+],
+"map.OnCanvasScaleChanged": [
+"Map/Extras.lua:1342",
+"Map/Battlegrounds.lua:264",
+"Map/Nav.lua:1505",
+"Map/Compat.lua:235"
+],
+"map.OnMapChanged": [
+"Map/WorldMap.lua:2203",
+"Map/Quests.lua:463",
+"Map/Dungeons.lua:2720",
+"Map/Battlegrounds.lua:263",
+"Map/Nav.lua:1499"
+],
+"map.QuestLog:OnHide": [
+"Map/Dungeons.lua:2741"
+],
+"map.QuestLog:OnShow": [
+"Map/Dungeons.lua:2740"
+],
+"map.RefreshDetailLayers": [
+"Map/WorldMap.lua:2032"
+],
+"map.RefreshOverlayFrames": [
+"Map/WorldMap.lua:2151",
+"Map/Extras.lua:245",
+"Map/Window.lua:629",
+"Map/Panel.lua:1380"
+],
+"map.SetAlpha": [
+"Map/Extras.lua:1332"
+],
+"map.SetDisplayState": [
+"Map/Window.lua:758"
+],
+"map.UpdateMaximizedSize": [
+"Map/Window.lua:609"
+],
+"map:OnHide": [
+"Map/Extras.lua:1316",
+"Map/Extras.lua:1319",
+"Map/Extras.lua:1341",
+"Map/Quests.lua:466",
+"Map/Dungeons.lua:2788"
+],
+"map:OnShow": [
+"Map/WorldMap.lua:2280",
+"Map/Extras.lua:243",
+"Map/Extras.lua:666",
+"Map/Extras.lua:1315",
+"Map/Extras.lua:1325"
+],
+"map:OnSizeChanged": [
+"Map/Window.lua:492"
+],
+"minimize:OnMouseDown": [
+"Map/Window.lua:789"
+],
+"mod.Refresh": [
+"Map/PadView.lua:1345"
+],
+"ms.Slider:OnMouseUp": [
+"Map/Panel.lua:1307"
+],
+"pin.Refresh": [
+"Map/WorldMap.lua:1540"
+],
+"pin.StartPlayerPing": [
+"Map/WorldMap.lua:849"
+],
+"pin.SynchronizePinSizes": [
+"Map/WorldMap.lua:837"
+],
+"pointer.RescaleMarkers": [
+"Map/Extras.lua:1301"
+],
+"provider.RefreshAllData": [
+"Map/Nav.lua:1516"
+],
+"r:OnEnter": [
+"Map/Panel.lua:1310"
+],
+"r:OnLeave": [
+"Map/Panel.lua:1311"
+],
+"s:OnMouseUp": [
+"Map/Panel.lua:1344"
+],
+"sc.CalculateScrollExtents": [
+"Map/WorldMap.lua:2035"
+],
+"sc.CreateZoomLevels": [
+"Map/WorldMap.lua:2014",
+"Map/Battlegrounds.lua:262"
+],
+"sc.InstantPanAndZoom": [
+"Map/WorldMap.lua:2070"
+],
+"sc.MarkCanvasDirty": [
+"Map/Combat.lua:142"
+],
+"sc.ResetZoom": [
+"Map/WorldMap.lua:2018"
+],
+"sc:OnMouseDown": [
+"Map/WorldMap.lua:2042",
+"Map/WorldMap.lua:2043",
+"Map/WorldMap.lua:2044"
+],
+"sc:OnMouseUp": [
+"Map/WorldMap.lua:2046",
+"Map/WorldMap.lua:2049"
+],
+"sc:OnMouseWheel": [
+"Map/WorldMap.lua:2041",
+"Map/Dungeons.lua:2796"
+],
+"sc:OnSizeChanged": [
+"Map/WorldMap.lua:2040",
+"Map/Extras.lua:244",
+"Map/Dungeons.lua:2801",
+"Map/Panel.lua:1413"
+],
+"sc:OnUpdate": [
+"Map/WorldMap.lua:2050",
+"Map/WorldMap.lua:2051"
+],
+"utils.SetDrawOrder": [
+"Map/Extras.lua:606"
+],
+"view:OnShow": [
+"Map/Dungeons.lua:719"
+],
+"worldMap:OnHide": [
+"Map/Gamepad.lua:187"
+],
+"worldMap:OnShow": [
+"Map/Explore.lua:301",
+"Map/Townsfolk.lua:270",
+"Map/Nav.lua:1053",
+"Map/Friends.lua:776"
+]
+},
+"libs": [],
+"map": {
+"AcquirePin": [
+"Map/WorldMap.lua:1563",
+"Map/Extras.lua:659",
+"Map/Extras.lua:726"
+],
+"AddCanvasClickHandler": [
+"Map/WorldMap.lua:1779",
+"Map/WorldMap.lua:2121"
+],
+"AddDataProvider": [
+"Map/WorldMap.lua:2255"
+],
+"C_SuperTrack.SetSuperTrackedQuestID": [
+"Map/Quests.lua:235",
+"Map/Quests.lua:237"
+],
+"C_SuperTrack.SetSuperTrackedUserWaypoint": [
+"Map/Nav.lua:203",
+"Map/Nav.lua:204",
+"Map/Nav.lua:281",
+"Map/Nav.lua:327",
+"Map/Nav.lua:327"
+],
+"SetUserWaypoint": [
+"Map/WorldMap.lua:2103",
+"Map/PadView.lua:1168",
+"Map/Nav.lua:202",
+"Map/Nav.lua:326",
+"Map/Nav.lua:350"
+]
+},
+"missing": [
+"Libs/LibStub/LibStub.lua",
+"Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua",
+"Libs/AceGUI-3.0/AceGUI-3.0.xml",
+"Libs/AceConfig-3.0/AceConfig-3.0.xml",
+"Locales/deDE.lua",
+"Locales/esES.lua",
+"Locales/esMX.lua",
+"Locales/frFR.lua",
+"Locales/itIT.lua",
+"Locales/koKR.lua",
+"Locales/ptBR.lua",
+"Locales/ruRU.lua",
+"Locales/zhCN.lua",
+"Locales/zhTW.lua",
+"Data/Forever/Reveal.lua",
+"Data/Forever/Places.lua",
+"Data/Forever/DungeonMaps.lua",
+"Data/Forever/DungeonDrawn.lua",
+"Data/Forever/DungeonMinimap.lua",
+"Data/Forever/DungeonBosses.lua",
+"Data/Forever/Battlegrounds.lua",
+"Data/Forever/Grade.lua",
+"Data/Forever/Levels.lua",
+"Data/Forever/Fishing.lua",
+"Data/Forever/FlightData.lua",
+"Data/Forever/Minimap.lua",
+"Data/Forever/MinimapLOD.lua",
+"Data/Forever/Caves.lua",
+"Data/Forever/CaveMinimap.lua",
+"Data/Forever/Gaps.lua",
+"Data/Forever/Tiles.lua",
+"Data/Forever/GapFills.lua",
+"Data/Forever/GapPlaces.lua",
+"Data/Forever/Tones.lua",
+"Data/Forever/ArtEdits.lua",
+"Data/Forever/Labels.lua",
+"Data/Forever/Banners.lua",
+"Data/Forever/Letters.lua",
+"Data/Forever/ZoneArt.lua",
+"Data/Forever/Fog.lua",
+"Data/Forever/Chart.lua",
+"Data/Forever/Explore.lua"
+],
+"quest_actions": {},
+"savedvars": [
+"OpenMapDB",
+"OpenMapCharDB"
+],
+"slash": {
+"/openmap": [
+"Init.lua:117"
+]
+},
+"title": "OpenMap",
+"tooltip": {},
+"unparsed": [],
+"version": "v0.8.17"
+}
+}
