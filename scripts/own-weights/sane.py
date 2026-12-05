@@ -4,10 +4,12 @@
   python3 scripts/own-weights/sane.py OLD.json NEW.json
 
 Fails (exit 1) when a spec or level bracket went missing, a weight is not a finite number >= 0, or more than a fifth
-of all weights moved by over half (an engine break, not a balance patch). The 4 Dec run moved 31 of 4216 values that
+of all weights moved by over half (an engine break, not a balance patch). Weapon speed weights may be below 0. The 4 Dec run moved 31 of 4216 values that
 far (Warrior Stamina from health downtime), well under the limit.
 """
 import json, math, sys
+
+SPEED = {'speed', 'ohSpeed', 'rangedSpeed'}
 
 
 def flat(o, p=''):
@@ -30,7 +32,8 @@ def check(old, new):
     fo = dict(flat(old['W']))
     fn = dict(flat(new['W']))
     for k, x in fn.items():
-        if isinstance(x, (int, float)) and (not math.isfinite(x) or x < 0):
+        neg_ok = k.rsplit('/', 1)[-1] in SPEED     # weapon speed: below 0 means a faster weapon is better
+        if isinstance(x, (int, float)) and (not math.isfinite(x) or (x < 0 and not neg_ok)):
             bad.append('bad value %s = %s' % (k, x))
     gone = [k for k in fo if k not in fn]
     if len(gone) > len(fo) // 20:

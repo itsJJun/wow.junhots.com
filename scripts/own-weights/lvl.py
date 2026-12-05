@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Leveling stat weights from the MythicSim Forever engine: kills per hour per stat point (test run)."""
 import copy, csv, json, subprocess, sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import regen as hpregen
 ENG = os.environ['MSE_ENGINE']
 BIN = ENG + '/target/release/forever-engine'
 OUT = os.environ.get('OW_OUT', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out'))
@@ -140,8 +142,8 @@ def kph1(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, 
     dS = f['dps'] + f['pet']; mS = -f['mana'] / dur; hS = -f['hp'] / dur
     dW = W + f['pet'] + f['dot']
     d, fo, c = rate(DRINK, L) + regen, rate(FOOD, L), tap
-    hpr = max(0.0, 0.1034 * prep['stats']['Spirit'] + 1.293) / 2.0   # warlock health from Spirit out of combat (see gen.HP_PER_SPIRIT)
-    fo += 1.5 * hpr                                            # x1.5 sitting, on top of food
+    hpr = hpregen.hp_regen('WARLOCK', prep['stats']['Spirit'], L)   # warlock health from Spirit out of combat (regen.py)
+    fo += hpregen.SIT * hpr                                      # sitting, on top of food
     armor = prep['stats']['Armor']
     red = armor / (armor + 400.0 + 85.0 * (L + GAP))          # classic armor formula vs the mob's level
     mob = float(e['CreatureAutoAttackDps']) * 0.92 * (1 - red)   # one mob's damage per second on you

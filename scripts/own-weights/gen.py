@@ -45,18 +45,11 @@ def ammo(L):
 _CONST = {}
 PWS = [(6, 45, 45), (12, 87, 80), (18, 155, 130), (24, 227, 175), (30, 292, 210), (36, 369, 250), (42, 471, 300), (48, 592, 355),
        (54, 750, 425), (60, 929, 500)]   # Power Word: Shield ranks (Forever client): level, absorb, mana; +10% of spell power
+DUR_VAR = 0.0   # fight length spread (share of the fight); the weapon speed weight sets it so swing counts don't step
 APPROACH = 3.0   # seconds a ranged class casts before the mob reaches it (assumption: about 2 casts)
 
-# Out-of-combat health regen from Spirit, per 2 s tick, by class (Classic 1.12 rule as in vmangos Unit::GetRegenHPPerSpirit;
-# Forever's own formula is not published). x1.5 while sitting (eating sits you down), and food adds on top.
-# Warlock checked in game 26 Nov (level 48, Spirit 118, standing): +13 and +14 per tick vs 15.7 by the rule above, so the
-# Warlock line is scaled to the measured 13.5 (x0.862). Other classes are unmeasured and keep the vmangos values.
-HP_PER_SPIRIT = {'DRUID': (0.11, 1.0), 'HUNTER': (0.43, -5.5), 'MAGE': (0.11, 1.0), 'PALADIN': (0.25, 0.0), 'PRIEST': (0.15, 1.4),
-                 'ROGUE': (0.84, -13.0), 'SHAMAN': (0.28, -3.6), 'WARLOCK': (0.1034, 1.293), 'WARRIOR': (1.26, -22.6)}
-def hp_regen(cls, spirit):
-    """Health per second from Spirit, standing, out of combat."""
-    a, b = HP_PER_SPIRIT[cls]
-    return max(0.0, a * spirit + b) / 2.0
+# Out-of-combat health regen from Spirit: regen.py (Forever's measured rule, by class and level). Sitting x1.33.
+from regen import hp_regen, SIT
 
 # Self-healing between pulls: hybrids heal with mana and drink it back, which beats eating (more health per second of rest).
 # The heal each class levels with, and the form it must leave to cast it (that form's mana cost is paid again after).
@@ -104,7 +97,7 @@ def request(C, L, gear, wpn, talents, dur, bonus=None, iters=None, gap=0, const=
     iters = iters or lvl.ITERS
     r = copy.deepcopy(tpl(C['tmpl']))
     r['raid']['buffs'] = {}; r['raid']['debuffs'] = {}
-    r['encounter']['duration'] = dur; r['encounter']['durationVariation'] = 0
+    r['encounter']['duration'] = dur; r['encounter']['durationVariation'] = round(DUR_VAR * dur, 2)
     t = r['encounter']['targets'][0]; M = max(10, min(63, L + gap)); e = EXP[M]
     t['level'] = M; t['name'] = 'Level %d mob' % M
     st = [0.0] * 41; st[30] = float(e['CreatureArmor']); st[32] = float(e['CreatureHealth']); t['stats'] = st
@@ -243,8 +236,8 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
     # Spirit Tap doubles Spirit (so Spirit's own mana regen) for 15 s after each kill: the walk to the next mob and, after the
     # last kill before a stop, the first seconds of that rest. Its "50% of regen while casting" part is left out.
     tap = prep['mana'].get('spirit_regen_per_second', 0.0) if (C.get('spirit_tap') and L >= 15 and prep.get('mana')) else 0.0
-    hpr = hp_regen(C['cls'], ps.get('Spirit', 0.0))           # health from Spirit: standing while walking, x1.5 sitting
-    fo += 1.5 * hpr
+    hpr = hp_regen(C['cls'], ps.get('Spirit', 0.0), L)        # health from Spirit: standing while walking, x1.33 sitting
+    fo += SIT * hpr
     heal = None
     if C['cls'] in SELF_HEAL and maxm > 0:
         h = heal_spell(SELF_HEAL[C['cls']], L, ps.get('HealingPower', 0.0))
