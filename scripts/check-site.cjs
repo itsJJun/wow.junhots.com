@@ -92,6 +92,10 @@ fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] 
 const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(DUNQ));
 fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
   `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n}\n`);
+// a level 40 Warlock with no points in Demonology (Class macros: a talent macro it can't have greys out, 5 Dec)
+const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
+fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
+  `["talents"] = {\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
 { const d = new Date(Date.now() - 86400e3); fs.utimesSync(SINGLE, d, d); }   // (the older file of the 24 Nov check)
 
 const meta = pg => pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('ws.files') || '{}'); } catch (e) { return {}; } });
@@ -514,6 +518,19 @@ function pages() {
     await pg.keyboard.press('Escape');
     await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
     s.h1 === 'Warlock spells' && /Level 15/.test(s.you) ? ok('spells', '/class-spells/', 'game file: Warlock, level 15') : fail('spells', '/class-spells/', `game file: ${s.h1}, "${s.you}"`);
+    // macros: a talent macro shows a Talent chip; a level 40 file with 0 points in Demonology greys out Fast demon swap (Fel Domination), not the others
+    await pg.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-mc')).length > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALF);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /Level 40/.test((await st()).you), 6000);
+    const mt = await pg.evaluate(() => { const c = [...document.querySelectorAll('.cs-mc')], f = c.find(x => /Fast demon swap/.test(x.querySelector('b').textContent));
+      return { chip: f && (f.querySelector('.cs-tag.t') || {}).title, off: f && f.classList.contains('later'), others: c.filter(x => x !== f && !x.querySelector('.cs-tag.t') && x.classList.contains('later') && +x.querySelector('.cs-mlv').textContent.replace(/\D/g, '') <= 40).map(x => x.querySelector('b').textContent),
+        chips: document.querySelectorAll('.cs-mc .cs-tag.t').length }; });
+    mt.chips === 1 && /Fel Domination \(Demonology talent/.test(mt.chip || '') && /0 in Demonology/.test(mt.chip || '') && mt.off && !mt.others.length
+      ? ok('spells', '/class-spells/?v=macros', 'Fast demon swap: Talent chip, greyed with 0 points in Demonology') : fail('spells', '/class-spells/?v=macros', JSON.stringify(mt));
     pg.errs.length ? fail('spells', '/class-spells/', pg.errs.join(' | ')) : ok('spells', '/class-spells/', 'no script errors');
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });

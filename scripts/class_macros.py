@@ -119,17 +119,21 @@ M = {
 CLASSES = ['WARRIOR', 'PALADIN', 'HUNTER', 'ROGUE', 'PRIEST', 'SHAMAN', 'MAGE', 'WARLOCK', 'DRUID']
 
 
+TAL = {}   # class -> {talent spell name: [talent tree 1-3, points needed in that tree]}
+
+
 def known(c):
-    """name -> [level, icon, new in Forever]"""
-    out = {}
+    """name -> [level, icon, new in Forever]; talent spells also go in TAL[c]"""
+    out = {}; TAL[c] = {}
     d = json.load(open(os.path.join(ROOT, 'public/class-spells/data/%s.json' % c.lower())))
     for s in d['s']:
         out[s[0]] = [min(r[1] for r in s[4]), s[2], s[3] == 'n']
     for tc in json.load(open(os.path.join(SRC, 'talent-planner/data.json')))['classes']:
         if tc['id'] != c: continue
-        for tab in tc['tabs']:
+        for ti, tab in enumerate(tc['tabs']):
             for n in tab['nodes']:
                 if n.get('cast') == 'Passive': continue
+                TAL[c][n['n']] = [ti + 1, (n['r'] - 1) * 5]
                 lv = 10 + (n['r'] - 1) * 5
                 if n['n'] not in out or out[n['n']][0] > lv: out[n['n']] = [lv, n['ic'], out.get(n['n'], [0, 0, False])[2]]
     if c == 'WARLOCK':
@@ -172,7 +176,8 @@ def main():
             new = any(k[n][2] for n in names if n in k)
             first = cast[0] if cast else names[0] if names else None
             icons = {n: (k[n][1] if n in k else ITEMS[n]) for n in set(re.findall(r'\{([^}]+)\}', what)) if n in k or n in ITEMS}
-            rows.append([title, k[first][1] if first in k else ITEMS.get(first, PET_ONLY.get(c, 'inv_misc_questionmark')), lv, 1 if new else 0, text, what, icons])
+            tal = [[n] + TAL[c][n] for n in dict.fromkeys(names) if n in TAL[c]]   # talents it needs: [name, tree, points in that tree]
+            rows.append([title, k[first][1] if first in k else ITEMS.get(first, PET_ONLY.get(c, 'inv_misc_questionmark')), lv, 1 if new else 0, text, what, icons, tal])
         rows.sort(key=lambda r: (r[2], r[0]))
         res[c] = rows
     if bad:

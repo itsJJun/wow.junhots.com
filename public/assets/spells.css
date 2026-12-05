@@ -59,6 +59,7 @@
 .cs-lv.past .cs-nm b { color: var(--gbody); }
 .cs-tag { justify-self: end; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 3px; letter-spacing: .02em; }
 .cs-tag.c { color: var(--chg); background: #e8c1701a; box-shadow: inset 0 0 0 1px #e8c17040; }
+.cs-tag.t { color: #d9b2ff; background: #b48cf01f; box-shadow: inset 0 0 0 1px #b48cf04d; cursor: help; }
 .cs-tag.n { color: var(--new); background: #7cc4ff17; box-shadow: inset 0 0 0 1px #7cc4ff3d; }
 .cs-co { text-align: right; font-size: 13px; color: var(--gink); white-space: nowrap; }
 .cs-car { width: 0; height: 0; border: 4.5px solid transparent; border-left: 6px solid var(--gfaint); justify-self: end; transition: transform .2s var(--ease), border-color .12s var(--ease); }
@@ -154,3 +155,4 @@ html.ws-site[data-theme="light"] .cs-msp b { color: #8e6427; }
 html.ws-site[data-theme="light"] .cs-copy { color: var(--ink); background: color-mix(in srgb, #8e6427 14%, var(--panel)); box-shadow: inset 0 0 0 1px #8e6427; }
 html.ws-site[data-theme="light"] .cs-copy.ok { color: #1f6b2c; background: #2d8a3e14; box-shadow: inset 0 0 0 1px #2d8a3e; }
 html.ws-site[data-theme="light"] .cs-mhow kbd { color: var(--ink); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+html.ws-site[data-theme="light"] .cs-tag.t { color: #6b3fb5; background: #6b3fb514; box-shadow: inset 0 0 0 1px #6b3fb545; }

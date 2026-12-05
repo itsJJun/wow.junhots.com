@@ -115,6 +115,9 @@
       'Trainer costs: What\'s Training Forever data (MIT).</p>';
     var y = scrollY; root.innerHTML = html; scrollTo(0, y);
   }
+  var TREES = { WARRIOR: ['Arms', 'Fury', 'Protection'], PALADIN: ['Holy', 'Protection', 'Retribution'], HUNTER: ['Beast Mastery', 'Marksmanship', 'Survival'],
+    ROGUE: ['Assassination', 'Combat', 'Subtlety'], PRIEST: ['Discipline', 'Holy', 'Shadow'], SHAMAN: ['Elemental', 'Enhancement', 'Restoration'],
+    MAGE: ['Arcane', 'Fire', 'Frost'], WARLOCK: ['Affliction', 'Demonology', 'Destruction'], DRUID: ['Balance', 'Feral Combat', 'Restoration'] };
   // ---- macros (wowf.io idea #12): ready to paste, every spell name checked against the game's (scripts/class_macros.py)
   function macros(lv) {
     if (!MAC) { fetch('/class-spells/data/macros.json').then(function (r) { return r.json(); }).then(function (m) { MAC = m; draw(); }).catch(function () { MAC = {}; draw(); }); return '<p class="cs-meta">Loading the macros…</p>'; }
@@ -123,9 +126,15 @@
     var what = function (m) { return esc(m[5]).replace(/\{([^}]+)\}/g, function (x, n) { var k = n.replace(/&#39;/g, "'"); return '<span class="cs-msp">' + (m[6][k] ? ic(m[6][k]) : '') + '<b>' + n + '</b></span>'; }); };
     return '<p class="cs-mhow">Copy one, then in the game type <kbd>/macro</kbd>, make a new macro and paste it in.' + (lv ? '' : ' Load your game files to see which ones you can use yet.') + '</p>' +
       '<div class="cs-mac">' + list.map(function (m) {
-        var later = lv && m[2] > lv, i = all.indexOf(m);
-        return '<article class="cs-mc' + (later ? ' later' : '') + '"><div class="cs-mh">' + ic(m[1]) + '<b>' + esc(m[0]) + '</b>' +
+        var later = lv && m[2] > lv, i = all.indexOf(m), tal = m[7] || [], tn = TREES[S.c] || [];
+        // a talent macro: the chip names the talent; your file's points per tree say when you can't have it yet
+        // (the save has points per tree, not each talent, so with enough points it stays on)
+        var pts = GAME && GAME.cls === S.c && GAME.pts, miss = pts ? tal.filter(function (t) { return (pts[t[1]] || 0) < t[2] + 1; }) : [];
+        var tTip = tal.map(function (t) { return t[0] + ' (' + (tn[t[1] - 1] || 'tree ' + t[1]) + ' talent, ' + (t[2] + 1) + '+ points there)'; }).join(', ');
+        var off = later || miss.length;
+        return '<article class="cs-mc' + (off ? ' later' : '') + '"><div class="cs-mh">' + ic(m[1]) + '<b>' + esc(m[0]) + '</b>' +
           '<span class="cs-mlv"' + (later ? ' title="You get it in ' + (m[2] - lv) + ' level' + (m[2] - lv > 1 ? 's' : '') + '"' : '') + '>Level ' + m[2] + '</span>' +
+          (tal.length ? '<span class="cs-tag t" title="Needs ' + esc(tTip) + (miss.length ? '. Your file: ' + miss.map(function (t) { return (pts[t[1]] || 0) + ' in ' + (tn[t[1] - 1] || 'tree ' + t[1]); }).join(', ') : '') + '">Talent</span>' : '') +
           (m[3] ? '<span class="cs-tag n" title="It uses a spell that is new in WoW Forever">New</span>' : '') +
           '<button type="button" class="cs-copy" data-copy="' + i + '">Copy</button></div>' +
           '<pre class="cs-mt">' + esc(m[4]) + '</pre><p class="cs-mw">' + what(m) + '</p></article>';
@@ -205,7 +214,9 @@
       if (!rec || !rec.data) return;
       var db; try { db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB; } catch (e) { return; }
       if (!db || !db.class) return;
-      var first = !GAME; GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0 };
+      var first = !GAME, pts = {};
+      if (db.talents) Object.keys(db.talents).forEach(function (k) { pts[+k] = +(db.talents[k] && db.talents[k].points) || 0; });   // points per talent tree
+      GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null };
       // your file picks your class, unless the address asked for another one
       if (first && !P.get('c') && GAME.cls !== S.c && CL.some(function (x) { return x[0] === GAME.cls; })) load(GAME.cls); else if (D) draw();
     }).catch(function () {});
