@@ -776,6 +776,61 @@ function pages() {
     !ov.length && !wide ? ok('dungeon', '/dungeons/ (phone)', 'open loot filter fits 390px, nothing fixed on top of it') : fail('dungeon', '/dungeons/ (phone)', JSON.stringify({ ov, wide }));
     await ph.context().close();
   }
+  // ---- dungeon: quest chains (5 Dec, the Journal's "Show quest chain"): each dungeon quest shows the same whole chain as its quest page ----
+  console.log('dungeon: quest chains');
+  {
+    // data: every chain is the quest page's chain; a step we have no quest page for is named, not linked
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), sh = {};
+    const qrec = i => (sh[i % 100] = sh[i % 100] || JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data', 'q' + String(i % 100).padStart(2, '0') + '.json'), 'utf8')))[i];
+    const ids = Object.keys(D.cq || {}), off = ids.filter(i => { const r = qrec(+i); return !r || !r.ch || r.ch.map(c => c[0]).join() !== D.cs[D.cq[i]].map(c => c[0]).join(); });
+    const asc = (D.cs[D.cq[6602]] || []).find(r => r[0] === 6601) || [], noPage = D.cs.flat().filter(r => r[7].some(p => !p[2] && qrec(p[0])));
+    ids.length > 200 && !off.length && JSON.stringify(asc[7]) === '[[6585,"The Test of Skulls, Axtroz",""]]' && !noPage.length
+      ? ok('dungeon', 'dungeons.json', `${ids.length} dungeon quests have their quest page's chain; Ascension... needs The Test of Skulls, Axtroz (no page, not linked)`)
+      : fail('dungeon', 'dungeons.json', `chains: ${ids.length}, differ from quest pages: ${off.slice(0, 5)}, Ascension needs ${JSON.stringify(asc[7])}, unlinked with a page: ${noPage.length}`);
+    // page: Wailing Caverns with the Ragefire file (Orc Warlock 15, none of this chain done)
+    const pg = await newPage();
+    await pg.goto(BASE + 'dungeons/#wailing-caverns', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, () => pg.evaluate(() => !document.getElementById('ready').hidden), 6000);
+    const rd = await pg.evaluate(() => { const r = document.getElementById('ready'), m = r.querySelector('.pkm'); return r.textContent + (m ? ' [' + m.title + ']' : ''); });   // "and 3 more" names the rest on hover
+    // "Pick up first" names the chain's first step (The Barrens Oases), not Leaders of the Fang, which needs 6 quests first
+    /The Barrens Oases \(Thunder Bluff\)/.test(rd) && !/Leaders of the Fang/.test(rd) ? ok('dungeon', '/dungeons/#wailing-caverns', 'Pick up first: the chain\'s first step, The Barrens Oases (Thunder Bluff)')
+      : fail('dungeon', '/dungeons/#wailing-caverns', 'Ready?: ' + rd);
+    const chainOf = n => pg.evaluate(n => {
+      const q = [...document.querySelectorAll('#quests .qrow')].find(x => x.querySelector('.qn').textContent.includes(n)); if (!q) return null;
+      if (!q.classList.contains('open')) q.querySelector('.qh').click();
+      const c = q.querySelector('.qc');
+      return c && { h: c.querySelector('.qc-h').textContent, all: !!c.querySelector('.qc-all'),
+        rows: [...c.querySelectorAll('li')].map(li => ({ d: li.querySelector('.qc-d').textContent, t: li.querySelector('.qc-t').textContent, href: li.querySelector('a.qc-n') ? li.querySelector('a.qc-n').getAttribute('href') : '', shown: li.offsetParent !== null })) };
+    }, n);
+    const lf = await chainOf('Leaders of the Fang'), lr = lf ? lf.rows : [];
+    lf && lf.h === 'Quest chain · step 7 of 7 · 0 done' && lr.length === 7 && lr[0].href === '/quest/886/the-barrens-oases' && /^The Barrens Oasesnext for you/.test(lr[0].t) &&
+      lr[6].t === 'Leaders of the Fangthis questThunder Bluff · in this dungeon' && lr[6].d === '7' && !lr[6].href && lr.every(r => r.shown) && !lf.all
+      ? ok('dungeon', '/dungeons/#wailing-caverns', `Leaders of the Fang: "${lf.h}", 1 The Barrens Oases (next for you) ... 7 this quest, in this dungeon`) : fail('dungeon', '/dungeons/#wailing-caverns', 'chain: ' + JSON.stringify(lf).slice(0, 600));
+    // Ragefire: same-name steps say which part they are
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .tg.log')).length > 0, 10000);
+    const he = await chainOf('Hidden Enemies'), hr = he ? he.rows : [];
+    he && he.h === 'Quest chain · step 3 of 5 · 0 done' && hr.length === 5 && hr[0].t === 'Hidden Enemiesnext for youpart 1 of 5 · Orgrimmar' && hr[2].t === 'Hidden Enemiesthis questpart 3 of 5 · Orgrimmar · in this dungeon'
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'Hidden Enemies: 5 steps, "part 1 of 5" ... "part 3 of 5", this quest') : fail('dungeon', '/dungeons/#ragefire-chasm', 'chain: ' + JSON.stringify(he).slice(0, 600));
+    // a long chain shows the steps around this quest and "Show all"
+    await pg.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await pg.selectOption('#race', 'Human').catch(() => {}); await pg.waitForTimeout(300);
+    const jb = await chainOf('Jail Break'), shown = jb ? jb.rows.filter(r => r.shown).map(r => r.d) : [];
+    jb && jb.all && shown.join() === '10,11,12,13,14a' && jb.rows.length === 20 ? ok('dungeon', '/dungeons/#blackrock-depths', 'Jail Break!: shows steps ' + shown.join(', ') + ' of 19, then "Show all 20 quests"')
+      : fail('dungeon', '/dungeons/#blackrock-depths', 'long chain: ' + JSON.stringify(jb).slice(0, 400));
+    if (jb && jb.all) {
+      await pg.click('#quests .qrow.open .qc-all');
+      const all = await pg.evaluate(() => [...document.querySelectorAll('#quests .qrow.open .qc li')].filter(li => li.offsetParent !== null).length);
+      all === 20 ? ok('dungeon', '/dungeons/#blackrock-depths', 'Show all: 20 of 20 steps') : fail('dungeon', '/dungeons/#blackrock-depths', 'after Show all: ' + all);
+    }
+    pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+
   // ---- spells: Class spells (5 Dec, wowf.io idea #13): every class, Forever vs Classic, your class and level from your file ----
   console.log('spells: Class spells');
   {
