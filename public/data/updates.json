@@ -1,6 +1,15 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Maps: steady when you tick things, docks at line ends",
+    "text": "The World map and the Gathering map no longer flash when you tick a layer, zoom or switch the look: what is already on the map stays. Boat, zeppelin and tram lines now end in a dock dot, so a line that stops at a pier in the water no longer looks cut off. Zone names step aside instead of sitting under a pin, and both maps now share the same names, halo and open-zone frame.",
+    "image": "/assets/updates/2026-12-05-maps-steady.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "World map: flights, boats and zeppelins",
     "text": "One map of both continents on the game's real ground. Boats, zeppelins and the tram are drawn as lines; point at a flight master to see where it flies, or tick to show every route. Tick what else to show: dungeons, quest givers, rares, inns, banks, auction houses, every class and profession trainer. Pick your faction, open any zone, click a pin to copy its /way.",

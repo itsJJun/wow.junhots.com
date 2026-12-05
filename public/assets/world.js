@@ -77,7 +77,7 @@
       ['Places', 'Services'].map(function (g) { return '<h3 class="wm-g">' + g + '</h3><ul class="gm-list wm-list">' + (groups[g] || []).map(function (l) { return row(l[0], l[1], l[3], count(l[0])); }).join('') + '</ul>'; }).join('') +
       ['Class trainers', 'Profession trainers'].map(function (g) { return '<h3 class="wm-g">' + g + '</h3><div class="wm-chips">' + (groups[g] || []).map(function (l) { return chip(l[0], l[1], l[3]); }).join('') + '</div>'; }).join('') +
       '<a class="wm-more" href="/gathering-map/">' + ic('trade_herbalism') + '<span>Herbs and ore are on the <b>Gathering map</b></span></a>';
-    var z = S.z ? D.z[S.z] : null;
+    var z = S.z ? D.z[S.z] : null, keep = root.querySelector('.gm-mv');   // the map itself stays (made again it flashed: Jun 5 Dec)
     root.innerHTML =
       '<div class="gm-head"><span class="gm-crest">' + ic('inv_misc_map_01') + '</span><div><h1>World map</h1>' +
       '<p class="gm-meta">Tick what to show · your faction only if you like · the address keeps it, so you can send the link</p></div></div>' +
@@ -88,6 +88,7 @@
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
       MB.lookSwitch() + '<div class="gm-tip wm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · point at a flight master for its routes · click a pin to keep its card</p></figure>' +
       legend() + '</div></div>';
+    var mv = root.querySelector('.gm-mv'); if (keep && keep.firstChild && mv) { mv.dataset.sig = keep.dataset.sig; mv.appendChild(keep.firstChild); }
     draw(); save();
   }
   function legend() {
@@ -129,7 +130,10 @@
         var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = q[0] - p[0], dy = q[1] - p[1], k = t[0] === 'tram' ? 0 : .12;
         d += 'M' + f2(p[0]) + ' ' + f2(p[1]) + 'Q' + f2(mx - dy * k) + ' ' + f2(my + dx * k) + ' ' + f2(q[0]) + ' ' + f2(q[1]);
       }
-      if (d) g += '<g class="wm-ln tr" data-t="' + i + '"><path class="wm-hit" d="' + d + '"/><path class="wm-tr ' + t[0] + '" stroke="' + colOf(t[0]) + '" d="' + d + '"/></g>';
+      // each end a dock dot the same size at any zoom (Jun 5 Dec: a line that stopped in the water looked like it went on under the land)
+      var ends = S.z ? '' : t[2].map(function (st) { var o = outer(st[0], st[1], st[2]); return o ? 'M' + f2(o[0]) + ' ' + f2(o[1]) + 'h0' : ''; }).join('');
+      if (d) g += '<g class="wm-ln tr" data-t="' + i + '"><path class="wm-hit" d="' + d + '"/><path class="wm-tr ' + t[0] + '" stroke="' + colOf(t[0]) + '" d="' + d + '"/>' +
+        (ends ? '<path class="wm-end" d="' + ends + '"/><path class="wm-endc" stroke="' + colOf(t[0]) + '" d="' + ends + '"/>' : '') + '</g>';
     });
     return g;
   }
@@ -158,19 +162,20 @@
   }
   function draw() {
     var mv = root.querySelector('.gm-mv'); if (!mv || !MINI) return;
-    var vb = view(), w = mv.clientWidth || 800, sig = S.z + '|' + MB.look(), svg = mv.firstChild;
+    var vb = view(), w = mv.clientWidth || 800, sig = String(S.z), svg = mv.firstChild;   // the look changes in place (no new map: no flash)
     if (!svg || mv.dataset.sig !== sig) {
       var wb = S.z ? { base: '', labels: '' } : MB.world(D.z);
       mv.innerHTML = '<svg class="' + (S.z ? 'wm-zone' : 'gm-world wm-world') + '" preserveAspectRatio="xMidYMid slice"><g class="wm-base">' + wb.base + '</g><g class="wm-lines"></g>' + wb.labels + '<g class="wm-pins"></g></svg>';
       svg = mv.firstChild; mv.dataset.sig = sig;
     }
     svg.setAttribute('viewBox', vb.map(f2).join(' '));
-    if (S.z) svg.querySelector('.wm-base').innerHTML = MB.zone(S.z, vb).h; else MB.ground(svg, vb, V.s);
-    svg.querySelector('.wm-lines').innerHTML = lines();
-    svg.querySelector('.wm-pins').innerHTML = pins(vb, w);
+    if (S.z) MB.patch(svg.querySelector('.wm-base'), MB.zone(S.z, vb).h + MB.zoneFrame(S.z, D.z));   // a zone: the rest dimmed, neighbours open on a click
+    MB.patch(svg.querySelector('.wm-lines'), lines());
+    MB.patch(svg.querySelector('.wm-pins'), pins(vb, w));
+    if (!S.z) MB.ground(svg, vb, V.s, '.wm-p');   // after the pins: a zone name never sits under one
     root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : V.s <= 1; });
   }
-  function lines1() { var g = root.querySelector('.wm-lines'); if (g) g.innerHTML = lines(); }   // only the lines (a flight master under the mouse)
+  function lines1() { var g = root.querySelector('.wm-lines'); if (g) MB.patch(g, lines()); }   // only the lines (a flight master under the mouse)
   function zoom(f, fx, fy) {
     var vb = view(), s2 = cl(V.s * f, 1, MB.maxZoom(S.z)); if (s2 === V.s) return;
     fx = fx == null ? .5 : fx; fy = fy == null ? .5 : fy;
@@ -303,7 +308,7 @@
     if (p) { S.pin = { ref: p.dataset.p }; lines1(); show(card(p.dataset.p), e.clientX, e.clientY, true, routeDir(p.dataset.p)); return; }   // a click keeps the card, with its links
     if (S.pin) { unpin(); return; }
     var zo = el && el.closest('.gm-zo');
-    if (zo && !S.z) { S.z = +zo.dataset.z; V = { s: 1, cx: 50, cy: 50 * AR }; unpin(); render(); }
+    if (zo) { S.z = +zo.dataset.z; V = { s: 1, cx: 50, cy: 50 * AR }; unpin(); render(); }
   });
   root.addEventListener('pointerleave', function () { if (S.hfm >= 0) { S.hfm = -1; lines1(); } if (!S.pin) { var tp = tip(); if (tp) tp.hidden = true; } });
   root.addEventListener('keydown', function (e) {
