@@ -2046,7 +2046,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (!s.q) return;
       if (s.t === 'turnin') tin[s.q] = r.n;
       if (s.t === 'accept' && acc[s.q] == null) acc[s.q] = r.n;
-      if ((s.t === 'accept' || s.t === 'turnin' || s.t === 'do') && isDone(r, 1)) took[s.q] = 1;   // ticked on the page
+      if ((s.t === 'accept' || s.t === 'turnin') && isDone(r, 1)) took[s.q] = 1;   // ticked on the page (a pickup or hand-in: an objective tick alone left its pickup's stop open but took its chain off the trip back, CI 5 Dec, Gnome Warrior's Washed Ashore)
       var ka = LKST[s.q] = LKST[s.q] || []; if (ka.indexOf(s) < 0) { ka.push(s); LKGREW[s.q] = 1; }   // all its steps are left out
     }); });
     // a quest you can't have: not done, not in your log, and you passed where you take it (or hand it in)
@@ -2525,7 +2525,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (r.k === 'fp') return !!ticks['fp' + r.i];
     if (r.k !== 'step') return false;
     if (r.s.t === 'note') return false;
-    return [{ i: r.i, s: r.s }].concat(r.more || []).every(function (m) { return (m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q] || m.s.t === 'do' && ticks['q' + m.s.q + ':do'] || m.s.t === 'accept' && TD[m.s.q])) || !!ticks[m.i + ':' + m.s.t]; });   // (its objective ticked on a line from your log: done here too)
+    return [{ i: r.i, s: r.s }].concat(r.more || []).every(function (m) { return (m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q] || m.s.t === 'do' && ticks['q' + m.s.q + ':do'])) || !!ticks[m.i + ':' + m.s.t]; });   // (its objective ticked on a line from your log: done here too)
   }
   // from your quest log: an accept is done when you hold the quest, a 'do' when the quest (or its objective o) is finished
   function inLogDone(s) {
@@ -2556,7 +2556,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (RouteTravel.TP_MG_Q.some(function (q) { return doneQ.has(q) || logQ.has(q) || TT[q] || Object.keys(ticks).some(function (k) { var m = /^(\d+):accept$/.exec(k); return m ? R.steps[+m[1]] && R.steps[+m[1]].q === q : k === 'q' + q + ':accept'; }); })) RouteTravel.learnMG(kn, R.fac);
     return kn;
   }
-  var TT = {}, TD = {}, HEREG = -1, ABQ = [];   // (HEREG: the last route line your game files alone have done)   // (ABQ: the quests the page says to abandon, for scripts/check-level-route.cjs)
+  var TT = {}, HEREG = -1, ABQ = [];   // (HEREG: the last route line your game files alone have done)   // (ABQ: the quests the page says to abandon, for scripts/check-level-route.cjs)
   // quests that start from a random monster drop (Jun 30 Nov: Find OOX-22/FE, "only do it if it drops"). Route steps
   // carry s.rd = [the drop quest, chance % or 0] (scripts/route-dropflag.cjs). You have it once your game files show a
   // quest of its chain in your log or done; until then its lines are shown dimmed and never send you back.
@@ -2565,9 +2565,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   var rdOff = function (s) { return !!(s && s.rd && !RDH[s.rd[0]]); };
   // level estimates: a drop you don't have gives its XP only that often (known chances only)
   var rdLoss = function (s) { return s.t === 'turnin' && rdOff(s) && s.rd[1] && !doneQ.has(s.q) ? (s.xp || 0) * (1 - s.rd[1] / 100) : 0; };
-  // (TD: quests with an objective line ticked: you picked them up, so their pickup line is done too; a tick on the
-  // objective left the pickup's stop open but off the trip back, CI 5 Dec, Gnome Warrior's Washed Ashore)
-  function tinTicks() { TT = {}; TD = {}; Object.keys(ticks).forEach(function (k) { var d = /^(\d+):do$/.exec(k), dq = d ? R.steps[+d[1]] && R.steps[+d[1]].q : (/^q(\d+):do$/.exec(k) || [])[1]; if (dq && ticks[k]) TD[+dq] = 1; });
+  function tinTicks() { TT = {};
     Object.keys(ticks).forEach(function (k) { var m = /^(\d+):turnin$/.exec(k), q = m ? R.steps[+m[1]] && R.steps[+m[1]].q : (/^q(\d+):turnin$/.exec(k) || [])[1]; if (q) TT[+q] = 1; });
   }
   function setTick(r, on) {

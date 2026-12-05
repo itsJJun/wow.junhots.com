@@ -509,10 +509,9 @@
   },
   "page:isDone": {
    "addon": "Core.lua IsDone. A trip stop whose hand-in is not finished stays where you are, as on the page (guide 0.3.71, NotDoneIn)",
-   "fp": "fb8760a74206",
-   "status": "todo",
-   "test": "list_test, here_parity_test",
-   "why": "Page 5 Dec: a pickup line counts done once an objective line of that quest is ticked (TD, from tinTicks): a ticked objective dropped its pickup stop from the trip back while that stop still showed open (CI order check, Gnome Warrior, Washed Ashore). Not yet in the addon; port, then live"
+   "fp": "adfd2d929b1c",
+   "status": "live",
+   "test": "list_test, here_parity_test"
   },
   "page:judge": {
    "status": "paste",
@@ -536,7 +535,7 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
    "fp": "d97648304865",
    "status": "live",
    "test": "notes_test, window_test"
@@ -670,7 +669,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"
