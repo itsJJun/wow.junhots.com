@@ -219,8 +219,8 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 @media (max-width: 1000px) { .ws-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .ws-grid { grid-template-columns: 1fr; } }
 .ws-card { display: grid; grid-template-columns: 40px 1fr; gap: 3px 13px; align-items: start; padding: 13px 14px; border-radius: 10px; background: var(--panel);
-  border: 1px solid var(--line); box-shadow: var(--elev); color: var(--ink); text-decoration: none; transition: border-color .12s, background-color .12s; }
-.ws-card:hover { border-color: var(--line2); background: var(--raised); }
+  border: 1px solid var(--line); box-shadow: var(--elev); color: var(--ink); text-decoration: none; transition: border-color .12s, background-color .12s, transform .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1); }
+.ws-card:hover { border-color: var(--line2); background: var(--raised); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.28); }
 .ws-card img { width: 40px; height: 40px; border-radius: 8px; grid-row: span 2; }
 .ws-card b { font-weight: 600; font-size: 14.5px; }
 .ws-card span { color: var(--muted); font-size: 13px; line-height: 1.4; }
@@ -233,7 +233,7 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-tgrp { padding: 12px 0 4px; }
 .ws-tgrp h3 { margin: 0 0 8px; font: 600 11px/1 var(--body); letter-spacing: .28em; text-transform: uppercase; color: var(--gold) !important; display: flex; align-items: center; gap: 12px; }
 .ws-tgrp h3::after { content: ""; flex: 1; max-width: 1000px; height: 1px; background: linear-gradient(90deg, var(--gold-line), transparent 70%); }
-.ws-tcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 10px; }
+.ws-tcs { display: grid; grid-template-columns: repeat(auto-fit, minmax(228px, 1fr)); gap: 10px; }   /* auto-fit: a group's cards fill its row, no half-empty rows (board review 5 Dec) */
 .ws-tc { position: relative; display: flex; align-items: center; gap: 10px; min-height: 78px; padding: 10px 14px 10px 9px; border-radius: 7px; overflow: hidden; isolation: isolate;
   color: var(--ink) !important; text-decoration: none !important;
   background: linear-gradient(90deg, var(--panel) 38%, color-mix(in srgb, var(--panel) 70%, transparent)), var(--art) var(--ax) 45% / 300% auto no-repeat;
@@ -248,7 +248,10 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-tc small { font-size: 12.5px; color: var(--muted); }
 .ws-tc em { font-style: normal; font-size: 11.5px; color: var(--gold); margin-top: 1px; }
 .ws-tc small, .ws-tc em, .ws-tc b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ws-tc .new { position: absolute; top: 8px; right: 8px; font: 700 9px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: #1c1406; background: linear-gradient(#ffd98a, #e0a54c); padding: 3px 5px; border-radius: 3px; }
+.ws-tc .new { position: absolute; top: 8px; right: 8px; font: 700 9px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: #1c1406; padding: 3px 5px; border-radius: 3px;
+  background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.7) 50%, transparent 65%) 150% 0 / 300% 100% no-repeat, linear-gradient(#ffd98a, #e0a54c);
+  animation: ws-sweep 4.5s cubic-bezier(.4,0,.2,1) 1.2s infinite; }
+@keyframes ws-sweep { 0% { background-position: 150% 0, 0 0; } 30%, 100% { background-position: -50% 0, 0 0; } }
 .ws-tc.is-new { box-shadow: inset 0 0 0 1px #c08a3e, 0 0 14px rgba(224,165,76,.14); }
 .ws-tc:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px #c08a3e, 0 0 0 1px rgba(224,165,76,.25), 0 8px 22px rgba(0,0,0,.4), 0 0 18px rgba(224,165,76,.16); }
 .ws-tc:hover .cr { filter: drop-shadow(0 0 6px rgba(255,190,90,.55)); }
@@ -256,7 +259,10 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 html.ws-site[data-theme="light"] .ws-tc em { color: var(--hl-bronze); }
 html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(--hl-bronze), 0 6px 16px rgba(60,40,10,.16); }
 @media (max-width: 640px) { .ws-tcs { grid-template-columns: 1fr; gap: 8px; } .ws-tc { min-height: 66px; } }
-@media (prefers-reduced-motion: reduce) { .ws-tc, .ws-tc .cr { transition: none; } .ws-tc:hover { transform: none; } }
+/* motion (5 Dec, idea #3): sections rise in as you scroll to them (site.js adds ws-rv only below the fold, so nothing on screen blinks) */
+.ws-rv { opacity: 0; transform: translateY(10px); transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1); }
+.ws-rv.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .ws-tc, .ws-tc .cr, .ws-card, .ws-rv { transition: none; } .ws-tc:hover, .ws-card:hover { transform: none; } .ws-rv { opacity: 1; transform: none; } .ws-tc .new { animation: none; } }
 .ws-ups { display: grid; gap: 10px; max-width: 880px; }
 .ws-up { display: grid; grid-template-columns: 168px 1fr; gap: 14px; align-items: start; padding: 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
 .ws-up img { width: 168px; height: 94px; object-fit: cover; object-position: top left; border-radius: 7px; border: 1px solid var(--line); background: var(--raised); }
@@ -267,6 +273,13 @@ html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(
 .ws-up h3 { margin: 1px 0 3px; font-size: 15px; }
 .ws-up p { margin: 0; color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
 .ws-up a { color: var(--accent); }
+/* home: the two latest updates as picture cards, big enough to read (board review 5 Dec: the thumbnail was too small) */
+.ws-latest .ws-ups { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; gap: 14px; }
+.ws-latest .ws-up { grid-template-columns: 1fr; gap: 10px; padding: 10px 10px 14px; }
+.ws-latest .ws-up > img { width: 100%; height: auto; aspect-ratio: 2 / 1; object-position: top center; }
+.ws-latest .ws-up > div { padding: 0 4px; }
+.ws-latest .ws-up .ws-upic { display: none; }
+@media (max-width: 760px) { .ws-latest .ws-ups { grid-template-columns: 1fr; } }
 .ws-utabs { max-width: 880px; position: relative; }
 .ws-utabs > input { position: absolute; opacity: 0; pointer-events: none; }
 .ws-utabs > label { display: inline-flex; align-items: center; gap: 7px; margin: 0 4px 14px 0; padding: 6px 14px; border-radius: 999px; cursor: pointer;
@@ -565,3 +578,28 @@ html.ws-site main.wrap:has(> section.gp) div.tile { border: 0 !important; border
 html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-left: 0 !important; padding-left: 0; }
 @media (max-width: 760px) { html.ws-site main.wrap:has(> section.gp) div.tile { border-left: 0 !important; padding: 6px 0; border-top: 1px solid var(--line) !important; } html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-top: 0 !important; } }
 html.ws-site .sitem .shead .right .small { white-space: nowrap; }
+/* board review 5 Dec: the jump bar is a full-width solid bar with a shadow, not a floating strip over the cards,
+   and anything scrolled to (Your plan, a slot) stops below it */
+html.ws-site .minibar { left: var(--ws-sw); right: 0; transform: translateY(-110%); max-width: none; justify-content: center; border-radius: 0; border-width: 0 0 1px !important;
+  background: var(--panel) !important; backdrop-filter: none; box-shadow: 0 8px 18px rgba(0, 0, 0, .45); }
+html.ws-site .minibar.show { transform: none; }
+html.ws-site:has(#minibar) :is([id], h2, h3) { scroll-margin-top: 64px; }
+html.ws-site:has(#minibar.show) .wf-top { display: none !important; }   /* one Top button, not two */
+/* every row two lines high: "plan" and "best" become small marks (their words stay in the hover), and the line never wraps */
+html.ws-site .trow .sub { display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.ws-site .trow .sub .tg { font-size: 0 !important; padding: 0 !important; width: 13px; height: 13px; line-height: 13px !important; display: inline-block !important; text-align: center; vertical-align: -2px; margin-left: 4px; border-radius: 50%; }
+html.ws-site .trow .sub .tg::before { font-size: 10px; font-weight: 700; line-height: 13px; content: "★"; color: #ffd98a; }
+html.ws-site .trow .sub .tg.plan::before { content: "✓"; color: var(--good); }
+html.ws-site .trow .sub .wn { margin-left: 6px; }
+/* ---- Rich look on every tool page (5 Dec, idea #2): the tool's icon in the gold ring before its title, and the faded
+   zone map of its home group behind the top of the page (build_site.page_crest) ---- */
+html.ws-site h1.ws-h1c { display: flex; align-items: center; gap: 12px; }
+.ws-crest { width: 52px; height: 52px; flex: none; display: inline-grid; place-items: center;
+  background: url(/assets/ui/hl-ring-in.png) center / 44px no-repeat, url(/assets/ui/hl-ring.png) center / 52px no-repeat; }
+.ws-crest img { width: 30px; height: 30px; border-radius: 50%; display: block; }
+.ws-headart { position: absolute; z-index: -1; top: 0; left: var(--ws-sw); right: 0; height: 230px; pointer-events: none;
+  background: var(--art) 78% 50% / cover no-repeat; opacity: .26; filter: saturate(.75);
+  -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 62%, #000 86%, transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 62%, #000 86%, transparent); mask-composite: intersect; }
+html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6) sepia(.2); }
+@media (max-width: 900px) { .ws-headart { left: 0; height: 170px; } .ws-crest { width: 44px; height: 44px; background-size: 37px, 44px; } .ws-crest img { width: 25px; height: 25px; } }
