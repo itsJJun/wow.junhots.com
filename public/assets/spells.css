@@ -92,6 +92,9 @@
 .cs-cl b { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gfaint); font-weight: 600; }
 .cs-cl p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--gquiet); }
 .cs-cl mark { color: var(--gink); font-weight: 600; background: none; }   /* what Forever changed, as Classic had it */
+/* what spell power adds in game (the numbers above are the base) */
+.cs-pow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; max-width: 72ch; font-size: 13px; color: var(--gquiet); cursor: help; }
+.cs-pow b { color: #c9a0ff; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cs-none { color: var(--gquiet); }
 .cs-foot { margin: 6px 0 0; font-size: 12px; color: var(--gfaint); }
 /* narrow: the nine class icons in one row, each name in its title (the page title says which class) */
@@ -121,6 +124,7 @@ html.ws-site[data-theme="light"] .cs-sp.open { box-shadow: inset 0 0 0 1px var(-
 html.ws-site[data-theme="light"] .cs-h:hover .cs-nm b { color: #8e6427; }
 html.ws-site[data-theme="light"] .cs-tx { color: #6b4a12; }
 html.ws-site[data-theme="light"] .cs-tx mark { color: #1d6b28; background: #5fd16a26; box-shadow: 0 1px 0 #3a9a46; }
+html.ws-site[data-theme="light"] .cs-pow b { color: #6a3aa8; }
 html.ws-site[data-theme="light"] .cs-cl { background: #0000000a; box-shadow: inset 2px 0 0 var(--line); }
 html.ws-site[data-theme="light"] :is(.cs-you b, .cs-tr) { color: var(--ink); }
 html.ws-site[data-theme="light"] .cs-load { color: #8e6427; border-bottom-color: #8e642788; }
