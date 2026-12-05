@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "better",
+    "title": "Level route: each dungeon's quests in one visit, and fewer trips on the way back",
+    "text": "Every route now does all of a dungeon's quests in one visit once their pickups are ready, with no separate trip in for one quest (184 fewer dungeon trips over all routes, up to an hour less on a route). On the way back, a second visit to the same dungeon or zone joins the first when that's shorter. A quest that's ready to hand in now shows at the first stop near its quest giver. A quest that only needs a talk says who to talk to. A hand-in that needs a dungeon first says after which dungeon.",
+    "link": "/level-route/",
+    "linkText": "Level route"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "Gear Snapshot 1.15: your own spell tooltips on Class spells",
     "text": "Gear Snapshot now saves each spell in your spellbook as its tooltip shows it in the game, with your gear, talents and buffs in the numbers, plus your talent ranks. Load the file and Class spells shows your own numbers next to the base ones, like Shadow Bolt 567 to 596 instead of 188 to 210.",
