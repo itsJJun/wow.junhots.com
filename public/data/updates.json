@@ -68,6 +68,14 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "Level route: class quests on every route, Fel Essence fixed",
+    "text": "Every route now has its class quests, and fish or battleground-mark quests get a Do step before the hand-in (fish or buy them, win the battleground). Standing in Blasted Lands with Flawless Fel Essence in your log, the Dark Portal essence now comes on this visit instead of after Orgrimmar and Felwood. A follow-up quest from the same NPC is offered only once all its earlier quests are handed in (Making Sense of It in Un'Goro).",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Auction house: every price on every auction house",
     "text": "Browse everything listed right now in the game's own categories, on any realm type and faction, Booty Bay too. Each item shows its price against its usual price and a 14 day line. Click one for a chart of its typical and lowest price each day, and what buying the cheapest listings costs. New prices every hour.",
     "image": "/assets/updates/2026-12-05-auction-house.webp",
@@ -192,7 +200,7 @@
     "date": "2026-12-04",
     "kind": "new",
     "title": "Level route: shorter trips back, dungeons ready, reputation",
-    "text": "Far ahead of the route? The trip back now leaves out far visits that give little XP at your level (a flight to Silithus for a few quests at 57), as long as the rest still gets you to 60; the box names the zones left out, and the trip goes to the nearest stop first. A dungeon on the trip comes only after every pickup for it, and once (a second visit only when a quest needs a hand-in outside first). With the Junhots Guide file loaded, quests a faction won't give you yet (Timbermaw Hold while Hostile) are left out too, under a new 'left out: reputation' tile.",
+    "text": "Far ahead of the route? The trip back now leaves out far visits that give little XP at your level (a flight to Silithus for a few quests at 57), as long as the rest still gets you to 60; the box names the zones left out, and the trip goes to the nearest stop first. A dungeon on the trip comes only after every pickup for it. With the Junhots Guide file loaded, quests a faction won't give you yet (Timbermaw Hold while Hostile) are left out too, under a new 'left out: reputation' tile.",
     "link": "/level-route/",
     "linkText": "Open the Level route"
   },
