@@ -16,11 +16,44 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   global_clash     a global / slash command another installed addon (OpenMap) already owns
   missing_file     a .toc that lists a file the zip does not have
   too_many_frames  WoW Forever's per-addon caps (10000 frames)
+  spellbook_tabs   5 Dec: Junhots Pets 0.2.7 "Spells to learn" page stayed over the spellbook when its category tabs
+                   were clicked ("it wouldn't let me click on this"); _covered: a page over the tabs themselves;
+                   _ok: the fixed page (steps aside on a tab click, says why it covers the pages)
+  merchant_alpha0  Pets: MerchantFrame:SetAlpha(0) under its own window; ah_alpha0: Market's AuctionHouseFrame:SetAlpha(0):
+                   game buttons left uncovered take clicks nobody can see; _covered: fully covered passes
+  invisible_button a shown button at alpha 0 that still takes the mouse
 """
 import json, os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
+
+# a "Spells to learn" page like Junhots Pets': a side tab on the spellbook opens a page over the book's pages
+SPELLPAGE = '''
+-- gate-allow-cover: PlayerSpellsFrame.Pages our page shows the spells to learn in place of the book's pages
+local book = PlayerSpellsFrame
+local page = CreateFrame("Frame", "GatePage", UIParent)
+page:SetFrameStrata("HIGH"); page:EnableMouse(true); page:Hide()
+page:SetPoint("TOPLEFT", book, "TOPLEFT", {anchor}); page:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -9, 9)
+local tab = CreateFrame("Button", nil, book)
+tab:SetSize(44, 48); tab:SetPoint("TOPLEFT", book, "TOPRIGHT", -2, -60)
+tab:SetScript("OnClick", function() page:SetShown(not page:IsShown()) end)
+book:HookScript("OnHide", function() page:Hide() end)
+{hook}'''
+HIDE_ON_TAB = ('hooksecurefunc(book.SpellBookFrame, "SetTab", function() page:Hide() end)\n'
+               'hooksecurefunc(book, "SetTab", function() page:Hide() end)')
+# our own window on top of a game window we turned invisible (h = our window's height; the game's tabs hang below)
+ALPHA0 = '''
+local f = CreateFrame("Frame", nil, UIParent)
+f:SetFrameStrata("HIGH"); f:EnableMouse(true); f:Hide()
+f:SetPoint("TOPLEFT", {win}, "TOPLEFT", 0, 0); f:SetSize(820, {h})
+f:RegisterEvent("{ev}"); f:RegisterEvent("{close}")
+f:SetScript("OnEvent", function(_, e) local open = e == "{ev}"; {win}:SetAlpha(open and 0 or 1); f:SetShown(open) end)
+'''
+INVISIBLE = '''
+local b = CreateFrame("Button", "GateInvisibleButton", UIParent)
+b:SetPoint("CENTER"); b:SetSize(200, 200); b:SetAlpha(0)
+b:SetScript("OnClick", function() end)'''
 
 TOC = '## Interface: 11508\n## Title: {name}\n## Version: 1\n## SavedVariables: {name}DB\n{files}\n'
 CASES = {
@@ -80,6 +113,32 @@ local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) e
     'global_clash': ({'Core.lua': 'SLASH_OPENMAP1 = "/openmap"\nSlashCmdList.OPENMAP = function() end'}, '/openmap'),
     'missing_file': ({'Core.lua': 'local x = 1', '_toc_extra': 'Gone.lua'}, 'Gone.lua'),
     'too_many_frames': ({'Core.lua': 'for i = 1, 9000 do CreateFrame("Frame") end'}, 'Frame objects'),
+    # 5 Dec: Junhots Pets 0.2.7 "Spells to learn" page sat over the spellbook; clicking the book's own category tabs
+    # changed nothing you could see (the page stayed on top) -> "it wouldn't let me click on this"
+    'spellbook_tabs': ({'Core.lua': SPELLPAGE.format(anchor='6, -77', hook='')}, 'the tab seems to do nothing'),
+    # the same page placed over the tabs themselves
+    'spellbook_tabs_covered': ({'Core.lua': SPELLPAGE.format(anchor='6, -30', hook=HIDE_ON_TAB)},
+                               "spellbook's Tab1 (tab) is under a mouse frame of ours"),
+    # the fixed page: hides when a game tab is clicked; covering the pages is on purpose and says why
+    'spellbook_ok': ({'Core.lua': SPELLPAGE.format(anchor='6, -77', hook=HIDE_ON_TAB)}, None),
+    # Pets 0.2.x MerchantFrame:SetAlpha(0) under its own Demon Trainer window, Market Sell.lua AuctionHouseFrame:SetAlpha(0)
+    # under its own AH window: any game button left uncovered still takes clicks nobody can see
+    'merchant_alpha0': ({'Core.lua': ALPHA0.format(win='MerchantFrame', ev='MERCHANT_SHOW', close='MERCHANT_CLOSED', h=300)},
+                        'we made the merchant invisible'),
+    'ah_alpha0': ({'Core.lua': ALPHA0.format(win='AuctionHouseFrame', ev='AUCTION_HOUSE_SHOW', close='AUCTION_HOUSE_CLOSED', h=500)},
+                  'auction house invisible (alpha 0) but its BuyTab'),
+    # the fix Pets 0.2.9 uses: the uncovered game tabs stop taking the mouse while the window is invisible
+    'merchant_alpha0_tabs_off': ({'Core.lua': ALPHA0.format(win='MerchantFrame', ev='MERCHANT_SHOW', close='MERCHANT_CLOSED', h=440)
+                                  + 'hooksecurefunc(MerchantFrame, "SetAlpha", function(_, a) MerchantFrameTab1:EnableMouse(a > 0); '
+                                    'MerchantFrameTab2:EnableMouse(a > 0) end)\n'}, None),
+    'ah_alpha0_covered': ({'Core.lua': ALPHA0.format(win='AuctionHouseFrame', ev='AUCTION_HOUSE_SHOW', close='AUCTION_HOUSE_CLOSED', h=600)}, None),
+    'invisible_button': ({'Core.lua': INVISIBLE}, 'shown at alpha 0 but still takes the mouse'),
+    # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
+    'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'
+                                + SPELLPAGE.format(anchor='6, -77', hook='')}, 'the tab seems to do nothing'),
+    # an allow line needs a reason
+    'cover_no_reason': ({'Core.lua': SPELLPAGE.replace('our page shows the spells to learn in place of the book\'s pages', 'x')
+                         .format(anchor='6, -77', hook=HIDE_ON_TAB)}, "spellbook's Pages (its contents) is under"),
 }
 
 
