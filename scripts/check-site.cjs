@@ -876,8 +876,9 @@ function pages() {
       ? ok('rares', '/rares/?z=1413', `The Barrens: no markers cover each other, ${o.cl.length} bubbles (${o.cl.join(', ')}), key under the map`) : fail('rares', '/rares/?z=1413', JSON.stringify({ o, nums: s.nums, pins: s.pins }).slice(0, 300));
     // hover a bubble: who is in it; click it: zoom in and its rares get their own pins
     const big = await pg.$$eval('.rr-cl', cs => { let i = 0; cs.forEach((c, k) => { if (c.dataset.ids.split(',').length > cs[i].dataset.ids.split(',').length) i = k; }); return i; });
-    const cl0 = (await pg.$$('.rr-cl'))[big], ids0 = (await cl0.getAttribute('data-ids')).split(',');
-    await cl0.hover({ force: true }); await pg.waitForTimeout(120);
+    // (a locator, not an element: leaving a hovered list row redraws the map, so a held element can be gone)
+    const ids0 = (await pg.$$eval('.rr-cl', (cs, i) => cs[i].dataset.ids, big)).split(','), cl0 = pg.locator('.rr-cl[data-ids="' + ids0.join(',') + '"]');
+    await pg.mouse.move(1, 1); await cl0.hover({ force: true }); await pg.waitForTimeout(120);
     const tip = await pg.$eval('.rr-tip', t => ({ hid: t.hidden, n: t.querySelectorAll('.rr-tl li').length }));
     await cl0.click({ force: true }); await pg.waitForTimeout(250); o = await ov();
     const own = await pg.$$eval('.rr-pin', (ps, ids) => ps.filter(p => ids.includes(p.dataset.id)).length, ids0);
