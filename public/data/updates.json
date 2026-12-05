@@ -2,6 +2,14 @@
   {
     "date": "2026-12-05",
     "kind": "fix",
+    "title": "Class spells: what changed, right in the list",
+    "text": "Each changed spell now says what changed most without opening it, like \"damage −13 to −49%\" or \"learn 20 levels sooner\". The page opens on your class (from your game file, or the last one you picked), the class is in the address so links open the same one, and the trainer cost column is named.",
+    "link": "/class-spells/",
+    "linkText": "Class spells"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
     "title": "Quest maps: nearby places no longer cover each other",
     "text": "On a quest's overview map, two places close together (like Durotar and The Barrens on Kalimdor) used to stack their pins and names on top of each other. Now each pin sits just beside the other, and a small dot with a thin line marks its true spot. Names move out of the way.",
     "link": "/quest/1527/call-of-fire",
@@ -41,14 +49,6 @@
     "image": "/assets/updates/2026-12-05-dungeon-upgrades.webp",
     "link": "/dungeons/#ragefire-chasm",
     "linkText": "Dungeons"
-  },
-  {
-    "date": "2026-12-05",
-    "kind": "fix",
-    "title": "Recipes: Mooncloth is back, cooldowns shown, honest vendor prices",
-    "text": "Mooncloth and 8 other crafts that were missing now have their pages. Crafts on a cooldown say so (\"You can make it once every 4 days\") and never count as a way to make a stack. Cost to craft no longer uses vendors who only stock one or two at a time.",
-    "link": "/recipe/18560/mooncloth",
-    "linkText": "Mooncloth"
   },
   {
     "date": "2026-12-05",
