@@ -187,6 +187,9 @@ def header(active_cat=None, active_tool=None, active_top=None):
         if 'leveling' in c['tools']:   # gathering map (5 Dec): with the profession tools
             items.append('<a href="/gathering-map/"%s title="Gathering map"><img src="%s" alt="" width="20" height="20"><span>Gathering map</span>%s</a>' % (
                 cur_attr(cur == 'gather'), icon_url('trade_herbalism'), ind(cur == 'gather', 'ws-ind')))
+        if 'leveling' in c['tools']:   # Waylaid Crates (5 Dec, wowf.io idea #10): with the profession tools
+            items.append('<a href="/waylaid-crates/"%s title="Waylaid Crates"><img src="%s" alt="" width="20" height="20"><span>Waylaid Crates</span>%s</a>' % (
+                cur_attr(cur == 'crates'), icon_url('inv_crate_05'), ind(cur == 'crates', 'ws-ind')))
         if 'demons' in c['tools']:   # class spells (5 Dec): with the class guides
             items.append('<a href="/class-spells/"%s title="Class spells"><img src="%s" alt="" width="20" height="20"><span>Class spells</span>%s</a>' % (
                 cur_attr(cur == 'spells'), icon_url('inv_misc_book_11'), ind(cur == 'spells', 'ws-ind')))
@@ -480,8 +483,9 @@ def build_home(updates):
     EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
                        ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
-                          ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True)],
-             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Every spell, Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
+                          ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
+                          ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
+             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
     # own pages that go before a tool: Auction house first of the gold tools
     PRE = {'tailoring': [('/auction-house/', icon_url('inv_misc_coin_02'), 'Auction house', 'Every price, every house', 'New prices every hour',
@@ -765,7 +769,7 @@ def build_db():
             ('recipe', 'Recipes · WoW Forever', 'Every recipe on WoW Forever: cost to craft and profit at today\'s auction prices, and how to learn it.', '/assets/og/recipes.jpg')):
         body = ('<div id="dbp" class="hq-root"><div class="hq"><p class="hq-q">Loading…</p></div></div>\n'
                 '<link rel="stylesheet" href="/assets/quest.css">\n<link rel="stylesheet" href="/assets/db.css">\n'
-                '<script src="/assets/trend.js" defer></script>\n<script src="/assets/db.js" defer></script>')
+                '<script src="/assets/trend.js" defer></script>\n<script src="/assets/gear-score.js" defer></script>\n<script src="/assets/db.js" defer></script>')
         os.makedirs(os.path.join(PUB, kind), exist_ok=True)
         open(os.path.join(PUB, kind, 'index.html'), 'w').write(own_page('/%s/' % kind, title, desc, body, active_top=kind,
                                                                         og=og if os.path.exists(os.path.join(PUB, og[1:])) else None))
@@ -779,6 +783,19 @@ def build_gather():
     open(os.path.join(PUB, 'gathering-map/index.html'), 'w').write(
         own_page('/gathering-map/', 'Gathering map · WoW Forever', 'Every herb and ore spot on WoW Forever, zone by zone: coloured by your skill, '
                  'today\'s auction price, the best zones for you, and the real ground when you zoom in.', body, active_top='gather'))
+
+
+def build_crates():
+    """Waylaid Crates (5 Dec, wowf.io idea #10): every material crate's bundles, what each costs you today, the cheapest one, what
+    you already have, and your faction's trade hub. Drawn by /assets/crates.js (with db.js's price and game-file helpers) from
+    /waylaid-crates/data/crates.json (scripts/crates_data.py, run by hand: it reads the game's own files from the project files)."""
+    body = ('<div id="dbp" class="hq-root"><div class="hq"><p class="hq-q">Loading…</p></div></div>\n'
+            '<link rel="stylesheet" href="/assets/quest.css">\n<link rel="stylesheet" href="/assets/db.css">\n<link rel="stylesheet" href="/assets/crates.css">\n'
+            '<script src="/assets/trend.js" defer></script>\n<script src="/assets/crates.js" defer></script>\n<script src="/assets/db.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'waylaid-crates'), exist_ok=True)
+    open(os.path.join(PUB, 'waylaid-crates/index.html'), 'w').write(own_page(
+        '/waylaid-crates/', 'Waylaid Crates · WoW Forever', 'Every Waylaid Crate on WoW Forever: the bundles each one takes, what they cost you at '
+        'today\'s auction prices, the cheapest one to fill, and where to hand it in for Merchant\'s Favor.', body, active_top='crates'))
 
 
 def build_spells():
@@ -824,7 +841,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/auction-house/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/']
     paths += ['/item/', '/recipe/']
     for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
         try:
@@ -871,6 +888,8 @@ def main():
     build_gather()
     build_spells()
     build_who()
+    build_crates()
+    build_ah()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)
