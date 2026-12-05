@@ -163,6 +163,10 @@
   var TIPIC = { tm: 'inv_misc_pocketwatch_01', es: 'ability_warrior_battleshout', sp: 'ability_hunter_snipershot', bd: 'inv_misc_bag_10',
     hi: 'ability_warrior_challange', tg: 'inv_scroll_03', h: 'inv_misc_note_01' };
   var TIPORD = { h: 0, tm: 1, es: 2, us: 3, sp: 4, hi: 5, bd: 6, tg: 7 };
+  // where each tip comes from (board review 5 Dec: every tip shows its source on hover, none is a guess)
+  var TIPSRC = { tm: 'From the quest data (Classic 1.12 time limit)', es: 'From the quest\'s own objective text', us: 'From the Forever game files: the item\'s own Use text',
+    sp: 'From Questie Forever spawn spots; the come-back time is from Classic 1.12 data', hi: 'From Questie Forever monster levels', bd: 'From Classic 1.12 drop chances',
+    tg: 'From our quest data: these quests ask for the same monsters', h: 'Checked by hand' };
   function clv(t) { return '<span class="hq-tipcl" tabindex="0" title="From Classic 1.12 data: on Forever it may differ">' + esc(t) + '</span>'; }
   function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   function tipHtml(t) {
@@ -176,7 +180,7 @@
     else if (t.k === 'tg') x = 'Same monsters as ' + t.q.map(function (p) { return qlink(p) + ' <i>' + p[3] + '</i>'; }).join(', ') + (t.more ? ' and ' + t.more + ' more' : '') + '. Take ' + (t.q.length + (t.more || 0) > 1 ? 'them' : 'it') + ' too and do both in one trip.';
     else if (t.k === 'h') x = esc(t.t) + (t.s ? ' <i>' + esc(t.s) + '</i>' : '');
     else return '';
-    return '<li>' + ic(t.k === 'us' ? t.ic : TIPIC[t.k]) + '<div>' + x + '</div></li>';
+    return '<li title="' + TIPSRC[t.k] + '">' + ic(t.k === 'us' ? t.ic : TIPIC[t.k]) + '<div>' + x + '</div></li>';
   }
   function tips() {
     var tp = (Q.tp || []).slice().sort(function (a, b) { return TIPORD[a.k] - TIPORD[b.k]; });
