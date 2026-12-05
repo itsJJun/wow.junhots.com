@@ -20,6 +20,7 @@
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
 //   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
+//   tips     a quest page's Good to know lines (5 Dec): timed, escort, single spawns, best drop, same-monster quests, phone
 //   chain    a quest page's chain (4 Dec, Jun saw "The Rise of the Machines › The Rise of the Machines"): numbered steps in
 //            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
 //   gather   the Gathering map (5 Dec): herbs and ores per zone, real ground tiles on zoom, shared spots, picks kept in the
@@ -1134,6 +1135,36 @@ function pages() {
     const jc = (await rows()).filter(x => x.name === 'Just Compensation');
     jc.length === 1 && /Warlock/.test(jc[0].meta) ? ok('chain', '/quest/8994', 'game file: only your class\'s version of a class quest') : fail('chain', '/quest/8994', 'class versions shown: ' + jc.map(x => x.meta).join(' | '));
     pg.errs.length ? fail('chain', '/quest/', pg.errs.join(' | ')) : ok('chain', '/quest/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- tips: "Good to know" on quest pages (5 Dec, Wowhead idea #1; scripts/quest_tips.py) ----
+  console.log('tips: Good to know on quest pages');
+  {
+    const pg = await newPage();
+    const tips = () => pg.evaluate(() => [...document.querySelectorAll('.hq-tips li')].map(li => ({ t: li.textContent.replace(/\s+/g, ' ').trim(),
+      cl: [...li.querySelectorAll('.hq-tipcl')].map(e => [e.textContent, e.title, getComputedStyle(e).display]), a: [...li.querySelectorAll('a')].map(a => a.getAttribute('href')) })));
+    const open = async id => { await pg.goto(BASE + 'quest/' + id, { waitUntil: 'load' }); await until(pg, async () => await pg.evaluate(() => !!document.querySelector('.hq-head')), 10000); return tips(); };
+    let r = await open(938);   // Mist: timed and an escort
+    r.length === 2 && /^Timed\. You have 9 min after you take it/.test(r[0].t) && r[0].cl.length === 1 && /Classic/.test(r[0].cl[0][1]) && r[0].cl[0][2] === 'inline' && /^Lead Mist safely .* the quest fails/.test(r[1].t)
+      ? ok('tips', '/quest/938', 'Mist: timed (9 min, says Classic on hover) and escort lines') : fail('tips', '/quest/938', JSON.stringify(r).slice(0, 400));
+    r = await open(1012);      // three named druids: one line, "and" before the last name
+    r.length === 1 && /^Only one each of Taneel Darkwood, Uthil Mooncall and Mavoris Cloudsbreak\. If someone just killed one, it comes back in about 5 min\.$/.test(r[0].t)
+      ? ok('tips', '/quest/1012', 'Insane Druids: one line for the three single spawns') : fail('tips', '/quest/1012', JSON.stringify(r).slice(0, 400));
+    r = await open(568);       // same raptors as Raptor Mastery: a working link
+    const link = r.flatMap(x => x.a).find(h => /^\/quest\/195\//.test(h || ''));
+    link ? ok('tips', '/quest/568', 'The Defense of Grom\'gol links Raptor Mastery (same monsters)') : fail('tips', '/quest/568', JSON.stringify(r).slice(0, 400));
+    if (link) { await pg.click('.hq-tips a[href^="/quest/195/"]'); await until(pg, async () => /Raptor Mastery/.test(await pg.title()), 10000);
+      /Raptor Mastery/.test(await pg.title()) ? ok('tips', '/quest/195', 'the link opens that quest') : fail('tips', '/quest/195', 'opened ' + await pg.title()); }
+    r = await open(783);       // nothing to add: no empty box
+    !r.length && !(await pg.$('.hq-tips')) ? ok('tips', '/quest/783', 'no Good to know box when there is nothing to say') : fail('tips', '/quest/783', 'box shown: ' + JSON.stringify(r).slice(0, 200));
+    const bad = [];
+    for (const id of [7903, 1116, 553, 1221, 309, 5321]) { r = await open(id); if (!r.length || r.some(x => /NaN|undefined|null|\[object/.test(x.t))) bad.push(id + ': ' + JSON.stringify(r).slice(0, 160)); }
+    !bad.length ? ok('tips', '/quest/', 'drop, level, Use and escort lines read cleanly on 6 quests') : fail('tips', '/quest/', bad.join(' | '));
+    await pg.setViewportSize({ width: 390, height: 844 }); await open(1116);
+    const ov = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    ov <= 0 ? ok('tips', '/quest/1116', 'fits a phone') : fail('tips', '/quest/1116', 'page is ' + ov + ' px too wide on a phone');
+    pg.errs.length ? fail('tips', '/quest/', pg.errs.join(' | ')) : ok('tips', '/quest/', 'no script errors');
     await pg.context().close();
   }
 

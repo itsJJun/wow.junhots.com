@@ -2,6 +2,15 @@
   {
     "date": "2026-12-05",
     "kind": "new",
+    "title": "Quest pages: Good to know",
+    "text": "Quest pages now warn you before you go: timed quests, escorts that fail if they die, monsters that stand in only one spot and how soon they come back, which monster drops the item most, and other quests on the same monsters to take along.",
+    "image": "/assets/updates/2026-12-05-quest-tips.webp",
+    "link": "/quest/938",
+    "linkText": "See one: Mist"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
     "title": "Gear Snapshot 1.15: your own spell tooltips on Class spells",
     "text": "Gear Snapshot now saves each spell in your spellbook as its tooltip shows it in the game, with your gear, talents and buffs in the numbers, plus your talent ranks. Load the file and Class spells shows your own numbers next to the base ones, like Shadow Bolt 567 to 596 instead of 188 to 210.",
     "link": "/class-spells/?c=warlock&s=shadow-bolt",
