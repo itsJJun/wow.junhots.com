@@ -809,6 +809,13 @@ function pages() {
       /\/item\/\?v=best/.test(pg.url()) ? ok('items', '/item/?v=best', 'All items and Best gear switch both ways') : fail('items', '/item/?v=best', 'view switch ended at ' + pg.url());
       const xl = await pg.evaluate(() => !!document.querySelector('.hq-meta a[href="/gear-upgrades/"]')), gu = await pg.evaluate(() => fetch('/gear-upgrades/').then(r => r.text()).then(t => t.includes('href="/item/?v=best"')));
       xl && gu ? ok('items', '/item/?v=best', 'Best gear by level and Gear upgrades link to each other') : fail('items', '/item/?v=best', `cross-links: best page ${xl}, gear upgrades ${gu}`);
+      // one score for both pages (board 5 Dec): Gear upgrades and the Items pages share /assets/gear-score.js, and score the
+      // same items the same, here a staff (stats + weapon DPS) for a Human Holy Priest (racial spirit) and an Arms Warrior
+      const cases = [[2042, 'PRIEST', 'holy', 25, 'Human'], [2042, 'WARRIOR', 'arms', 25, 'Orc'], [6550, 'WARLOCK', 'affliction', 40, 'Orc']];
+      const mine = await pg.evaluate(cs => Promise.all(cs.map(a => wsScoreOf.apply(null, a))), cases);
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => { try { return typeof wsScoreOf === 'function' && wsScoreOf(2042, 'PRIEST', 'holy', 25, 'Human') != null; } catch (e) { return false; } }), 15000);
+      const theirs = await pg.evaluate(cs => cs.map(a => wsScoreOf.apply(null, a)), cases);
+      mine.every((v, i) => v > 0 && Math.abs(v - theirs[i]) < 0.01) ? ok('items', '/item/', `same score as Gear upgrades: ${mine.map(v => v.toFixed(2)).join(', ')}`) : fail('items', '/item/', `Items ${mine} vs Gear upgrades ${theirs}`);
     }
     // cost to craft takes the cheapest way to each reagent: Bolt of Woolen Cloth made from Wool Cloth when that beats the
     // auction house (board review 5 Dec), and the profit follows (synthetic prices)
