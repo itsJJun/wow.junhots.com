@@ -922,6 +922,46 @@ function pages() {
     await ph.context().close();
   }
 
+  // ---- dungeon: shared loot (board 5 Dec): a dungeon-wide table (Instructor Malicia opened to 28 drops) folds into one line ----
+  console.log('dungeon: shared loot');
+  {
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), SL = D.sl || {};
+    const bad = Object.entries(SL).filter(([k, v]) => { const d = D.d.find(x => x.s === k); return !d || v.ids.some(i => d.b.filter(b => !b.tr && !b.ch && b.l.some(x => x[0] === i)).length < 3); });
+    (SL.scholomance || {}).ids && SL.scholomance.ids.length === 27 && SL.scholomance.n === 6 && (SL['dire-maul-north'] || {}).n === 3 && !bad.length
+      ? ok('dungeon', 'dungeons.json', 'shared loot: Scholomance 27 drops on 6 bosses, Dire Maul North 13 on 3 guards; every one listed by 3 or more bosses')
+      : fail('dungeon', 'dungeons.json', 'shared loot: ' + JSON.stringify({ keys: Object.keys(SL), bad: bad.map(b => b[0]) }));
+    const pg = await newPage();
+    const boss = n => pg.evaluate(n => { const b = [...document.querySelectorAll('#bosses .boss')].find(x => x.querySelector('.bname').textContent === n); if (!b.classList.contains('open')) b.querySelector('.bh').click();
+      const f = b.querySelector('.shl'); return { main: b.querySelectorAll(':scope .bbody > .loot li:not(.lh)').length, sum: f ? f.querySelector('summary').textContent : '', open: f ? f.open : null,
+        inF: f ? f.querySelectorAll('li').length : 0, upIn: f ? f.querySelectorAll('.tg.wu, .tg.up, li.isup').length : 0, upOut: b.querySelectorAll(':scope .bbody > .loot li.isup').length }; }, n);
+    await pg.goto(BASE + 'dungeons/#scholomance', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#bosses .boss')).length > 0, 10000);
+    const m = await boss('Instructor Malicia');
+    await pg.evaluate(() => { const s = [...document.querySelectorAll('#bosses .boss.open .shl summary')][0]; s.click(); });
+    const m2 = await boss('Instructor Malicia'), il = await boss('Lady Illucia Barov');
+    // folded: her own drop shows, the 27 shared ones are one line; opened once, it stays open on the next boss (Lady Illucia has no own drop, so no "+")
+    // (a drop your route marks as an upgrade stays in the list: m.upOut)
+    m.main === 1 + m.upOut && new RegExp('^\\+ ' + (27 - m.upOut) + ' drops shared with 5 other bosses here: Bloodmail, Cadaverous, Deathbone and Necropile sets and \\d+ more$').test(m.sum)
+      && m.open === false && m2.open === true && m2.inF === 27 - m2.upOut && il.main === il.upOut && il.open === true && new RegExp('^' + (il.upOut ? '\\+ ' : '') + (27 - il.upOut) + ' drops shared with 5 other bosses here').test(il.sum)
+      ? ok('dungeon', '/dungeons/#scholomance', 'shared loot: Instructor Malicia shows her own drop' + (m.upOut ? ' and ' + m.upOut + ' route upgrade' : '') + ', then "' + m.sum + '"; opened, it stays open on Lady Illucia')
+      : fail('dungeon', '/dungeons/#scholomance', 'shared loot: ' + JSON.stringify({ m, m2, il }));
+    // with your game file, a shared drop that's an upgrade for you is never hidden in the fold (Warlock 58 with empty cloth slots)
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TIER0);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#bosses .tg.wu').length > 0), 10000).catch(() => {});
+    const w = await boss('Instructor Malicia');
+    w.upOut > 0 && w.upIn === 0 && w.inF + w.upOut === 27 ? ok('dungeon', '/dungeons/#scholomance', `shared loot with your file: ${w.upOut} upgrades for you stay in the list, ${w.inF} fold`)
+      : fail('dungeon', '/dungeons/#scholomance', 'shared loot with your file: ' + JSON.stringify(w));
+    // the loot filter on: nothing folds (the filter already narrows the list)
+    await pg.goto(BASE + 'dungeons/?lf=-cloth#scholomance', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#bosses .boss')).length > 0, 10000);
+    const lf = await boss('Instructor Malicia');
+    lf.sum === '' ? ok('dungeon', '/dungeons/?lf=-cloth#scholomance', 'shared loot: no fold while the loot filter is on') : fail('dungeon', '/dungeons/?lf=-cloth#scholomance', 'shared loot with filter: ' + JSON.stringify(lf));
+    pg.errs.length ? fail('dungeon', '/dungeons/ shared loot', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+
   // ---- dungeon: Tier 0 sets (5 Dec, the Journal's Tier Sets page): your class's set on every dungeon that drops a piece ----
   console.log('dungeon: tier 0');
   {
