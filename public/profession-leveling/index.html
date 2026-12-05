@@ -374,7 +374,7 @@ input, select, textarea { color-scheme: inherit; }
 .rks li.on b { color: var(--accent); } .rks li.on span { color: var(--ink); }
 .rks li i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); border-radius: 0 2px 2px 0; }
 .rkn { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
-.rkn b { color: var(--ink); } .rkn .pill { font-size: 11px; } .rkn .pill .coin { font-size: inherit; }
+.rkn b { color: var(--ink); } .rkn .pill i, .step.train .pill i { font-style: normal; font-weight: 500; opacity: .85; } .rkn .pill { font-size: 11px; } .rkn .pill .coin { font-size: inherit; }
 .rkx { display: flex; gap: 6px 16px; align-items: center; flex-wrap: wrap; }
 .rkx > span { display: inline-flex; gap: 5px; align-items: center; }
 .rkx .rkl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 700; margin-right: 2px; }
@@ -2555,7 +2555,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const tn = rank.how ? howNpc(rank.how) : (myTrainer(S.prof, rank.name) || {}).npc;
     const body = '<div class="shead"><div class="t"><span class="rng">At skill ' + rank.at + '</span><span class="nm">' + (rank.how ? 'Get ' : GI('trainer') + 'Train ') + rank.name + ' ' + PROFS[S.prof].label + '</span></div><div class="right">' +
       (low ? '<span class="pill bad" title="You can\'t learn it before character level ' + rank.lvl + '">You need level ' + rank.lvl + '</span> ' : '') +
-      (ri.cost ? '<span class="pill mute" title="' + CLASSIC_T + '">Costs ' + coin(ri.cost) + '</span> ' : '') + '<span class="pill acc">cap ' + rank.cap + '</span></div></div>' +
+      (ri.cost ? '<span class="pill mute" title="' + CLASSIC_T + '">Costs ' + coin(ri.cost) + ' <i>· Classic price</i></span> ' : '') + '<span class="pill acc">cap ' + rank.cap + '</span></div></div>' +
       '<p class="stepnote"><span>You can\'t go past ' + rank.prev + ' without it.' + (rank.lvl ? ' Needs character level ' + rank.lvl + (low ? ' (you are ' + lv + ')' : '') + '.' : '') + (where ? ' ' + npcText(where) + '.' : ' Any ' + PROFS[S.prof].label.toLowerCase() + ' trainer in a capital city.') + (rank.how ? '' : ' Learn the new recipes listed in the next steps while you are there.') + '</span></p>' + (extra || '');
     return tn ? '<article class="step train hasmap"><div class="tbody">' + body + '</div><div class="tmap" data-tnpc="' + esc(tn) + '"></div></article>' : '<article class="step train">' + body + '</article>';
   }
@@ -2639,7 +2639,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     else {
       const low = nx.lvl && lv && lv < nx.lvl, tr = nx.how ? null : myTrainer(p, nx.name), hn = nx.how ? howNpc(nx.how) : null;
       next = '<span>Next: <b>' + nx.name + '</b> at skill ' + nx.at + (now.s >= nx.at ? ' <span class="pill acc" title="You can\'t go past ' + nx.prev + ' without it">train it now</span>' : '') + '</span>' +
-        (nx.cost ? '<span class="pill mute" title="' + CLASSIC_T + '">Costs ' + coin(nx.cost) + '</span>' : nx.how ? '<span>' + npcText(nx.how.replace(/^(.)/, c => c.toUpperCase())) + '</span>' : '') +
+        (nx.cost ? '<span class="pill mute" title="' + CLASSIC_T + '">Costs ' + coin(nx.cost) + ' <i>· Classic price, may differ</i></span>' : nx.how ? '<span>' + npcText(nx.how.replace(/^(.)/, c => c.toUpperCase())) + '</span>' : '') +
         (nx.lvl ? (low ? '<span class="pill bad" title="You are level ' + lv + '">You need level ' + nx.lvl + '</span>' : '<span' + (lv ? ' title="You are level ' + lv + '"' : '') + '>Level ' + nx.lvl + (lv ? ' ✓' : '') + '</span>') : '') +
         (tr ? '<span>' + GI('trainer') + npc(tr.npc) + ', ' + esc(tr.location) + '</span>' : (!nx.how && !hn && !isGuide(p) && !myFac() ? '<span>Any ' + lab.toLowerCase() + ' trainer in a capital city</span>' : isGuide(p) && !nx.how ? '<span>Any ' + lab.toLowerCase() + ' trainer in a capital city</span>' : ''));
     }

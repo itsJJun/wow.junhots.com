@@ -476,9 +476,9 @@ function pages() {
         map: tr ? !!tr.querySelector('.tmap .ws-npc-map svg image') && !!tr.querySelector('.tmap .ws-npc-map > i') : false, cap: tr && tr.querySelector('.tmcap') ? tr.querySelector('.tmcap').textContent : '' }; });
     await until(pg, async () => (await st()).map, 10000); let s = await st();
     s.segs === 4 && s.on === 'Journeyman' && s.done === 1 ? ok('profinfo', '/' + p, 'skill 100: Journeyman lit, Apprentice done') : fail('profinfo', '/' + p, `rank strip: ${JSON.stringify(s).slice(0, 300)}`);
-    /Next: Expert at skill 125/.test(s.next) && /Costs 45\s*s/.test(s.next) && /You need level 20/.test(s.next) && /Josef Gregorian, Undercity/.test(s.next)
+    /Next: Expert at skill 125/.test(s.next) && /Costs 45\s*s · Classic price, may differ/.test(s.next) && /You need level 20/.test(s.next) && /Josef Gregorian, Undercity/.test(s.next)
       ? ok('profinfo', '/' + p, 'next rank: Expert at 125, Classic cost 45s, "You need level 20" for a level 18, the Horde trainer') : fail('profinfo', '/' + p, 'next rank line: ' + s.next.slice(0, 200));
-    /You need level 20/.test(s.step) && /Costs 45\s*s/.test(s.step) && s.map && /Josef Gregorian · Undercity/.test(s.cap)
+    /You need level 20/.test(s.step) && /Costs 45\s*s · Classic price/.test(s.step) && s.map && /Josef Gregorian · Undercity/.test(s.cap)
       ? ok('profinfo', '/' + p, 'the Train Expert step: cost, level warning, and Josef Gregorian on the Undercity map') : fail('profinfo', '/' + p, `train step: "${s.step}" map ${s.map} "${s.cap}"`);
     s.pairs.length === 1 && /^enchanting:.*disenchant/i.test(s.pairs[0]) && s.best.join() === 'Mage,Priest,Warlock'
       ? ok('profinfo', '/' + p, 'pairs with Enchanting and best for Mage, Priest, Warlock, with reasons on hover') : fail('profinfo', '/' + p, `pairs ${s.pairs} best ${s.best}`);
