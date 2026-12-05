@@ -578,6 +578,19 @@ html.ws-site main.wrap:has(> section.gp) div.tile { border: 0 !important; border
 html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-left: 0 !important; padding-left: 0; }
 @media (max-width: 760px) { html.ws-site main.wrap:has(> section.gp) div.tile { border-left: 0 !important; padding: 6px 0; border-top: 1px solid var(--line) !important; } html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-top: 0 !important; } }
 html.ws-site .sitem .shead .right .small { white-space: nowrap; }
+/* board review 5 Dec: the jump bar is a full-width solid bar with a shadow, not a floating strip over the cards,
+   and anything scrolled to (Your plan, a slot) stops below it */
+html.ws-site .minibar { left: var(--ws-sw); right: 0; transform: translateY(-110%); max-width: none; justify-content: center; border-radius: 0; border-width: 0 0 1px !important;
+  background: var(--panel) !important; backdrop-filter: none; box-shadow: 0 8px 18px rgba(0, 0, 0, .45); }
+html.ws-site .minibar.show { transform: none; }
+html.ws-site:has(#minibar) :is([id], h2, h3) { scroll-margin-top: 64px; }
+html.ws-site:has(#minibar.show) .wf-top { display: none !important; }   /* one Top button, not two */
+/* every row two lines high: "plan" and "best" become small marks (their words stay in the hover), and the line never wraps */
+html.ws-site .trow .sub { display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.ws-site .trow .sub .tg { font-size: 0 !important; padding: 0 !important; width: 13px; height: 13px; line-height: 13px !important; display: inline-block !important; text-align: center; vertical-align: -2px; margin-left: 4px; border-radius: 50%; }
+html.ws-site .trow .sub .tg::before { font-size: 10px; font-weight: 700; line-height: 13px; content: "★"; color: #ffd98a; }
+html.ws-site .trow .sub .tg.plan::before { content: "✓"; color: var(--good); }
+html.ws-site .trow .sub .wn { margin-left: 6px; }
 /* ---- Rich look on every tool page (5 Dec, idea #2): the tool's icon in the gold ring before its title, and the faded
    zone map of its home group behind the top of the page (build_site.page_crest) ---- */
 html.ws-site h1.ws-h1c { display: flex; align-items: center; gap: 12px; }

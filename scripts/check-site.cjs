@@ -24,6 +24,7 @@
 //   updates  the Updates list stays newest first (5 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
+//   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -468,6 +469,22 @@ function pages() {
     }
     !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
     pg.missing.length ? fail('crest', '/', 'missing ' + pg.missing.slice(0, 3)) : 0;
+    await pg.context().close();
+  }
+
+  // ---- gearbar: Gear upgrades rows line up and the jump bar never covers what you scroll to (board review 5 Dec) ----
+  console.log('gearbar: Gear upgrades rows and jump bar');
+  for (const w of [1440, 1366, 390]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: w, height: 900 });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.trow').length > 3), 10000);
+    const hs = await pg.evaluate(() => [...new Set([...document.querySelectorAll('.trow')].map(x => Math.round(x.getBoundingClientRect().height)))]);
+    await pg.evaluate(() => scrollTo(0, 1400)); await pg.waitForTimeout(500);
+    await pg.evaluate(() => document.getElementById('planH').scrollIntoView({ block: 'start' })); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const m = document.getElementById('minibar'), mb = m.getBoundingClientRect(), h = document.getElementById('planH').getBoundingClientRect();
+      return { show: m.classList.contains('show'), under: Math.round(h.top - mb.bottom), solid: getComputedStyle(m).backgroundColor.replace(/\s/g, '').match(/rgba?\((\d+,){2}\d+(,1)?\)$/) !== null, tops: [...document.querySelectorAll('.wf-top, #toTop')].filter(e => e.offsetParent && getComputedStyle(e).display !== 'none').length }; });
+    hs.length === 1 && r.show && r.under >= 0 && r.solid && r.tops <= 1
+      ? ok('gearbar', '/gear-upgrades/', `${w}px: every row ${hs[0]}px, Your plan stops ${r.under}px under the solid jump bar, one Top button`)
+      : fail('gearbar', '/gear-upgrades/', `${w}px: row heights ${hs}, ${JSON.stringify(r)}`);
     await pg.context().close();
   }
 
