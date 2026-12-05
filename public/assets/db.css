@@ -280,3 +280,28 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 .hd-bsrc { flex-wrap: nowrap; overflow: hidden; } .hd-bsrc:has(.hd-bmore[aria-expanded="true"]) { flex-wrap: wrap; }
 .hd-bmore { flex: none; white-space: nowrap; }
 @media (max-width: 760px) { .hd-bsrc { flex-wrap: wrap; } }
+/* ---- recipe page polish (5 Dec board: close the wowf.io recipe-page gaps) ---- */
+/* the game's own profession art (Forever client, interface/professions/professionbackgroundart*) behind the title, faded in from the left */
+.hd-rec .hq-head { padding: 18px 18px 16px; margin: 4px 0 14px; border-radius: 12px; overflow: hidden; isolation: isolate; background: var(--bg, #121110);
+  box-shadow: inset 0 0 0 1px var(--gold-line, #3a2f20); }
+.hd-rec .hq-head::before { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; background: var(--art, none) right 0 top 56% / auto 200% no-repeat; filter: brightness(1.7) contrast(1.1); }   /* the art fades out on its own edges (alpha baked in) */
+.hd-rec .hq-head::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, var(--bg, #121110) 42%, transparent 68%); }
+html.ws-site[data-theme="light"] .hd-rec .hq-head::before { filter: invert(1) sepia(.5) saturate(.9) contrast(1.15); opacity: .75; }
+.hd-learn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 7px; font-size: 13.5px; color: color-mix(in srgb, var(--ink) 88%, var(--muted)); }
+.hd-learn .hd-k { margin-right: 2px; }
+.hd-trd { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 4px; color: #7fd18a; background: #7fd18a1a; box-shadow: inset 0 0 0 1px #7fd18a44; }
+.hd-trd.no { color: var(--muted); background: none; box-shadow: inset 0 0 0 1px var(--line); }
+html.ws-site[data-theme="light"] .hd-trd { color: #2f7a3a; }
+/* the seller's or dropper's own map card, on the page */
+html.ws-site .hd-mapbox .ws-npc-inl { margin-top: 4px; box-shadow: none; }   /* the Hearthlight card frame, like the hover cards */
+.hd-mapbox h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .hd-rec .hq-head { padding: 14px 12px; } .hd-rec .hq-head::before { opacity: .4; } html.ws-site[data-theme="light"] .hd-rec .hq-head::before { opacity: .35; } }   /* text runs over the art on phones */
+/* light theme: item links in quality colours you can read on paper (white Common names were invisible; board review 5 Dec) */
+html.ws-site[data-theme="light"] .hd .hd-il.q1t { color: var(--ink); } html.ws-site[data-theme="light"] .hd .hd-il.q0t { color: #6d6d6d; }
+html.ws-site[data-theme="light"] .hd .hd-il.q2t { color: #138a00; } html.ws-site[data-theme="light"] .hd .hd-il.q3t { color: #1f5fbf; }
+html.ws-site[data-theme="light"] .hd .hd-il.q4t { color: #7b2fb0; } html.ws-site[data-theme="light"] .hd .hd-il.q5t { color: #b85c00; }
+html.ws-site[data-theme="light"] .hd-new { color: #2f7a3a; border-color: #2f7a3a66; }
+/* Copy link sits on the art: give it its own dark glass so it stays readable */
+.hd-rec .hq-head .hq-share { align-self: flex-start; padding: 4px 10px; border-radius: 999px; color: var(--ink);
+  background: color-mix(in srgb, var(--bg, #121110) 78%, transparent); box-shadow: inset 0 0 0 1px var(--line); backdrop-filter: blur(3px); }

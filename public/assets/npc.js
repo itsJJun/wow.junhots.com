@@ -104,6 +104,7 @@
     '.ws-npc{position:fixed;z-index:9999;width:360px;max-width:calc(100vw - 16px);background:var(--panel,#1c1b19);color:var(--ink,#eee);border:1px solid var(--line,#3a3733);' +
     'border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;pointer-events:auto}' +
     '.ws-npc.in{opacity:1;transform:none}' +
+    '.ws-npc.ws-npc-inl{position:relative;z-index:auto;width:auto;max-width:none;box-shadow:none;transition:none}' +
     '.ws-npc.ws-it{pointer-events:none}' +   /* item cards are only text: never in the way of the next name under the mouse */
     '.ws-npc-top{display:flex;gap:10px;padding:10px 12px}' +
     '.ws-npc-pic{flex:0 0 76px;height:96px;border-radius:7px;overflow:hidden;background:#141413;position:relative}' +
@@ -247,6 +248,13 @@
     requestAnimationFrame(function () { if (card) card.classList.add('in'); });
     if (isItem ? !items : !data) (isItem ? loadItems() : load()).then(function () { if (cur === el && card) { card.innerHTML = html(key, label, note); position(el); } });
   }
+  // inline card (recipe pages, 5 Dec board: wowf.io shows the drop NPC's map on the page): same card, in the page flow
+  window.wsNpcInline = function (el, key, label, note) {
+    el.classList.add('ws-npc', 'in', 'ws-npc-inl');
+    var draw = function () { el.innerHTML = cardHtml(key, label, note); };
+    draw(); if (!data) load().then(draw);
+    el.addEventListener('click', function (e) { var b = e.target.closest('[data-nz]'); if (b && !b.disabled) zoomMap(b.closest('.ws-npc-map'), +b.dataset.nz); });
+  };
   function hide() {
     clearTimeout(showT); clearTimeout(hideT);
     if (cur) cur.classList.remove('ws-npc-on');

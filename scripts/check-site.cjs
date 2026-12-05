@@ -1220,6 +1220,14 @@ function pages() {
     await pg.goto(BASE + 'recipe/10001', { waitUntil: 'load' }); await until(pg, async () => !!await txt('b[title^="Trainer price"]'), 10000);
     { const m = await txt('b[title^="Trainer price on Forever"]'), cl = await txt('b[title^="Trainer price from Classic"]');
       /^1\s*g?\s*50\s*s?$/.test(m) && !cl ? ok('items', '/recipe/10001', 'Big Black Mace: Forever trainer price 1g 50s, no Classic tag') : fail('items', '/recipe/10001', `Forever "${m}", Classic "${cl}"`); }
+    // recipe page polish (board 5 Dec, wowf.io gaps): the game's profession art behind the title, a "Learn it" line, Tradeable,
+    // the dropper's own map card on the page, and Common item names readable in the light theme
+    await pg.goto(BASE + 'recipe/1250793', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('.hd-mapbox .ws-npc-map'), 10000);
+    { const r = await pg.evaluate(() => { const h = document.querySelector('.hd-rec .hq-head'), bg = getComputedStyle(h, '::before').backgroundImage;
+        document.documentElement.setAttribute('data-theme', 'light'); const c = getComputedStyle(document.querySelector('.hd-makes .hd-il')).color; document.documentElement.removeAttribute('data-theme');
+        return { art: /prof-art\/alchemy\.webp/.test(bg), learn: (document.querySelector('.hd-learn') || {}).textContent || '', map: !!document.querySelector('.hd-mapbox .ws-npc-map'), lightName: c }; });
+      r.art && /drops in Teldrassil, Durotar/.test(r.learn) && /Tradeable/.test(r.learn) && r.map && r.lightName !== 'rgb(255, 255, 255)'
+        ? ok('items', '/recipe/1250793', 'Elixir of Minor Spirit: Alchemy art, "Learn it" line, Tradeable, the dropper\'s map on the page, names readable in light') : fail('items', '/recipe/1250793', JSON.stringify(r)); }
     // columns of "Where to get it" never overlap or spill (board review 5 Dec: Dropped by ran over Found in), at 1280 and 1440
     for (const w of [1280, 1440]) {
       await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(200);
