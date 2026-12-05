@@ -132,6 +132,28 @@ COMBAT = true; function InCombatLockdown() return COMBAT end''')
         ex('function GetSpellDescription() return "" end; ev(NEW and "PLAYER_ENTERING_WORLD" or "PLAYER_LOGOUT")')
         tip2 = get('(function() local t = db("tips"); local e = type(t) == "table" and rawget(t, 11660); return type(e) == "table" and e.d or "" end)()') or ''
         check('a save while the spellbook answers nothing keeps the last tooltips', ('600 to 630' if vt >= (1, 15, 1) else '567 to 596') in tip2)
+    # (1.16) the spec comes from our own Junhots Gear first (drop plan step 6); Forever Leveling BiS only as the fallback
+    if vt >= (1, 16):
+        spec = lambda: '%s/%s' % (get('db("spec")'), get('db("specFrom")'))
+        ex('ForeverLevelingBiSDB = { chars = { ["Jun-"] = { spec = "affliction" } } }; GetUnitName = nil')
+        ex('JunhotsGearAPI = { Spec = function() return "WARLOCK", "demonology", "talents" end }; ev("PLAYER_LOGOUT")')
+        check('Junhots Gear\'s spec from your talents wins over Forever Leveling BiS (got %s)' % spec(), spec() == 'demonology/gear-talents')
+        ex('JunhotsGearAPI = { Spec = function() return "DRUID", "bear", "you" end }; ev("PLAYER_LOGOUT")')
+        check('your /jgear pick is saved with the site\'s own key (got %s)' % spec(), spec() == 'bear/gear-you')
+        ex('JunhotsGearAPI = { Spec = function() return "WARLOCK", "destruction", "guess" end }; ev("PLAYER_LOGOUT")')
+        check('a Junhots Gear guess loses to a real Forever Leveling BiS pick (got %s)' % spec(), spec() == 'affliction/flb')
+        ex('ForeverLevelingBiSDB = nil; ev("PLAYER_LOGOUT")')
+        check('a Junhots Gear guess never beats the talent points in the same file (got %s)' % spec(), spec() == 'None/None')
+        ex('function GetTalentInfo(tab, i) return "Other", nil, 1, 2, 0, 5 end; GearSnapshotDB.talents = nil; ev("PLAYER_LOGOUT")')   # a new character: no points yet
+        check('with no talent points and no Forever Leveling BiS the guess is used (got %s)' % spec(), spec() == 'destruction/gear-guess')
+        ex('JunhotsGearAPI = { Spec = function() error("broken") end }; ev("PLAYER_LOGOUT")')
+        check('a broken Junhots Gear keeps the last spec (got %s)' % spec(), spec() == 'destruction/gear-guess')
+        ex('JunhotsGearAPI = nil; function GetTalentInfo(tab, i) if tab == 3 and i == 1 then return "Bane", nil, 1, 1, 5, 5 end return "Other", nil, 1, 2, 0, 5 end; ev("PLAYER_LOGOUT")')
+        check('an old guess is dropped once the file has talent points, even with Junhots Gear gone (got %s)' % spec(), spec() == 'None/None')
+        ex('JunhotsGearAPI = { Spec = function() return "DRUID", "feral", "talents" end }; ForeverLevelingBiSDB = { chars = { ["Jun-"] = { spec = "bear" } } }; ev("PLAYER_LOGOUT")')
+        check('talents can\'t tell Bear from Feral: a Bear pick in Forever Leveling BiS stays (got %s)' % spec(), spec() == 'bear/flb')
+        ex('JunhotsGearAPI = nil; ForeverLevelingBiSDB = { chars = { ["Jun-"] = { spec = "demonology" } } }; ev("PLAYER_LOGOUT")')
+        check('without Junhots Gear, Forever Leveling BiS still works (got %s)' % spec(), spec() == 'demonology/flb')
     return fails
 
 

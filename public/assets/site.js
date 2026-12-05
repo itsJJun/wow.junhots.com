@@ -954,6 +954,8 @@
     ROGUE: ['assassination', 'combat', 'subtlety'], PRIEST: ['discipline', 'holy', 'shadow'], SHAMAN: ['elemental', 'enhancement', 'restoration'],
     MAGE: ['arcane', 'fire', 'frost'], WARLOCK: ['affliction', 'demonology', 'destruction'], DRUID: ['balance', 'feral', 'restoration'] };
   // your level, class, race, spec and worn items from GearSnapshot.lua (spec: Forever Leveling BiS's pick, else the talent tab with most points)
+  // the whole GearSnapshotDB table from a GearSnapshot.lua text, for pages that need more than snapLook (Talent planner)
+  window.wsSnapDB = function (t) { var m = /GearSnapshotDB\s*=\s*\{/.exec(t); if (!m) return null; try { return luaTable(t, m.index); } catch (e) { return null; } };
   function snapLook(t) {
     var m = /GearSnapshotDB\s*=\s*\{/.exec(t); if (!m) return null;
     var db; try { db = luaTable(t, m.index); } catch (e) { return null; }
