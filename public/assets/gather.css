@@ -100,4 +100,6 @@
   .gm-hint { display: none; }
   .gm-best li:nth-child(n+6) { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .gm *, .gm *::before { transition: none !important; } }
+.gm-pop .gm-d { transform-box: fill-box; transform-origin: center; animation: gm-pop .4s cubic-bezier(.34,1.56,.64,1) backwards; }   /* a new zone: dots pop in */
+@keyframes gm-pop { from { transform: scale(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gm *, .gm *::before { transition: none !important; animation: none !important; } }

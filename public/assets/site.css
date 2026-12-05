@@ -219,8 +219,8 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 @media (max-width: 1000px) { .ws-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .ws-grid { grid-template-columns: 1fr; } }
 .ws-card { display: grid; grid-template-columns: 40px 1fr; gap: 3px 13px; align-items: start; padding: 13px 14px; border-radius: 10px; background: var(--panel);
-  border: 1px solid var(--line); box-shadow: var(--elev); color: var(--ink); text-decoration: none; transition: border-color .12s, background-color .12s; }
-.ws-card:hover { border-color: var(--line2); background: var(--raised); }
+  border: 1px solid var(--line); box-shadow: var(--elev); color: var(--ink); text-decoration: none; transition: border-color .12s, background-color .12s, transform .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1); }
+.ws-card:hover { border-color: var(--line2); background: var(--raised); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.28); }
 .ws-card img { width: 40px; height: 40px; border-radius: 8px; grid-row: span 2; }
 .ws-card b { font-weight: 600; font-size: 14.5px; }
 .ws-card span { color: var(--muted); font-size: 13px; line-height: 1.4; }
@@ -248,7 +248,10 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-tc small { font-size: 12.5px; color: var(--muted); }
 .ws-tc em { font-style: normal; font-size: 11.5px; color: var(--gold); margin-top: 1px; }
 .ws-tc small, .ws-tc em, .ws-tc b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ws-tc .new { position: absolute; top: 8px; right: 8px; font: 700 9px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: #1c1406; background: linear-gradient(#ffd98a, #e0a54c); padding: 3px 5px; border-radius: 3px; }
+.ws-tc .new { position: absolute; top: 8px; right: 8px; font: 700 9px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; color: #1c1406; padding: 3px 5px; border-radius: 3px;
+  background: linear-gradient(100deg, transparent 35%, rgba(255,255,255,.7) 50%, transparent 65%) 150% 0 / 300% 100% no-repeat, linear-gradient(#ffd98a, #e0a54c);
+  animation: ws-sweep 4.5s cubic-bezier(.4,0,.2,1) 1.2s infinite; }
+@keyframes ws-sweep { 0% { background-position: 150% 0, 0 0; } 30%, 100% { background-position: -50% 0, 0 0; } }
 .ws-tc.is-new { box-shadow: inset 0 0 0 1px #c08a3e, 0 0 14px rgba(224,165,76,.14); }
 .ws-tc:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px #c08a3e, 0 0 0 1px rgba(224,165,76,.25), 0 8px 22px rgba(0,0,0,.4), 0 0 18px rgba(224,165,76,.16); }
 .ws-tc:hover .cr { filter: drop-shadow(0 0 6px rgba(255,190,90,.55)); }
@@ -256,7 +259,10 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 html.ws-site[data-theme="light"] .ws-tc em { color: var(--hl-bronze); }
 html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(--hl-bronze), 0 6px 16px rgba(60,40,10,.16); }
 @media (max-width: 640px) { .ws-tcs { grid-template-columns: 1fr; gap: 8px; } .ws-tc { min-height: 66px; } }
-@media (prefers-reduced-motion: reduce) { .ws-tc, .ws-tc .cr { transition: none; } .ws-tc:hover { transform: none; } }
+/* motion (5 Dec, idea #3): sections rise in as you scroll to them (site.js adds ws-rv only below the fold, so nothing on screen blinks) */
+.ws-rv { opacity: 0; transform: translateY(10px); transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1); }
+.ws-rv.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .ws-tc, .ws-tc .cr, .ws-card, .ws-rv { transition: none; } .ws-tc:hover, .ws-card:hover { transform: none; } .ws-rv { opacity: 1; transform: none; } .ws-tc .new { animation: none; } }
 .ws-ups { display: grid; gap: 10px; max-width: 880px; }
 .ws-up { display: grid; grid-template-columns: 168px 1fr; gap: 14px; align-items: start; padding: 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
 .ws-up img { width: 168px; height: 94px; object-fit: cover; object-position: top left; border-radius: 7px; border: 1px solid var(--line); background: var(--raised); }

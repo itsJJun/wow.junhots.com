@@ -99,8 +99,10 @@
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
       '<div class="gm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move</p></figure>' +
       '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + '</span></h2><ol>' + zl + '</ol></section></div></div>';
+    var sig = S.p + ':' + S.z; POP = sig !== lastSig; lastSig = sig;   // a new zone or tab: the dots pop in once (not on every zoom or drag)
     draw(); save();
   }
+  var POP = false, lastSig = '';
   function view() {
     var W = 100 / V.s, H = W * AR;
     V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = cl(V.cy, H / 2, 100 * AR - H / 2);
@@ -132,18 +134,19 @@
       }
     });
     var g = '';
-    keys.forEach(function (key) {
+    keys.forEach(function (key, k) {
       var l = at[key], xy = key.split(','), x = +xy[0], y = +xy[1] * AR, dim = S.hov >= 0 && l.indexOf(S.hov) < 0 ? ' dim' : '';
-      if (l.length === 1) { g += '<circle class="gm-d' + dim + '" data-n="' + l[0] + '" cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="' + colourOf(l[0]) + '" stroke-width="' + f2(sw) + '"/>'; return; }
+      var st = POP ? ' style="animation-delay:' + (k * 53 % 320) + 'ms"' : '';
+      if (l.length === 1) { g += '<circle class="gm-d' + dim + '"' + st + ' data-n="' + l[0] + '" cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="' + colourOf(l[0]) + '" stroke-width="' + f2(sw) + '"/>'; return; }
       var p = '';
       l.forEach(function (i, j) {
         var a0 = j / l.length * 2 * Math.PI - Math.PI / 2, a1 = (j + 1) / l.length * 2 * Math.PI - Math.PI / 2;
         p += '<path d="M' + f2(x) + ' ' + f2(y) + 'L' + (x + r * Math.cos(a0)).toFixed(3) + ' ' + (y + r * Math.sin(a0)).toFixed(3) + 'A' + f2(r) + ' ' + f2(r) + ' 0 0 1 ' +
           (x + r * Math.cos(a1)).toFixed(3) + ' ' + (y + r * Math.sin(a1)).toFixed(3) + 'Z" fill="' + colourOf(i) + '"/>';
       });
-      g += '<g class="gm-d gm-pie' + dim + '" data-n="' + l.join(',') + '">' + p + '<circle cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="none" stroke-width="' + f2(sw) + '"/></g>';
+      g += '<g class="gm-d gm-pie' + dim + '"' + st + ' data-n="' + l.join(',') + '">' + p + '<circle cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="none" stroke-width="' + f2(sw) + '"/></g>';
     });
-    h += '<g class="gm-dots">' + g + '</g>';
+    h += '<g class="gm-dots' + (POP ? ' gm-pop' : '') + '">' + g + '</g>'; POP = false;
     mv.innerHTML = '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice">' + h + '</svg>';
     root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= 8 : V.s <= 1; });
   }
