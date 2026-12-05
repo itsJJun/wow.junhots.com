@@ -21,6 +21,7 @@
 //            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
 //   gather   the Gathering map (5 Dec): herbs and ores per zone, real ground tiles on zoom, shared spots, picks kept in the
 //            address, skill colours from your file
+//   updates  the Updates list stays newest first (5 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
@@ -420,6 +421,14 @@ function pages() {
       ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone} (first best zone ${s.firstCur ? '' : 'NOT '}current), on ${s.on}, Liferoot ${s.sk['Liferoot']}, Kingsblood ${s.sk['Kingsblood']}, Bruiseweed ${s.sk['Bruiseweed']}, Peacebloom ${s.sk['Peacebloom']}, Fadeleaf ${s.sk['Fadeleaf']}`);
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();
+  }
+
+  // ---- updates: the Updates list is newest first (5 Dec: two new entries were added at the bottom and never showed on Home) ----
+  console.log('updates: newest first');
+  {
+    const u = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'updates.json'), 'utf8'));
+    const bad = u.findIndex((x, i) => i && x.date > u[i - 1].date);
+    bad < 0 ? ok('updates', '/updates/', `${u.length} entries, newest first`) : fail('updates', '/updates/', `"${u[bad].title}" (${u[bad].date}) sits below an older entry`);
   }
 
   // ---- home: the All tools cards (5 Dec, idea #2): every tool in the side menu has a card, with its fact, nothing cut off ----

@@ -1,5 +1,31 @@
 [
   {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Gathering map: every herb and ore on WoW Forever",
+    "text": "Pick Herbalism or Mining and see every spot in a zone, coloured per herb. Zoom in and the map turns into the game's real ground. Load your game files and each herb is coloured like in the game for your skill, and the map opens in the best zone for you. A spot that can grow several herbs or ores shows them all.",
+    "image": "/assets/updates/2026-12-05-gathering-map.webp",
+    "link": "/gathering-map/",
+    "linkText": "Open the Gathering map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Home: every tool as a picture card",
+    "text": "All tools on the home page are now cards: the tool's icon in a gold ring, a faded zone map behind each group, and one fact each (5,937 quests, 35 dungeons). Cards lift a little when you point at them.",
+    "link": "/",
+    "linkText": "Home"
+  },
+  {
+    "date": "2026-12-04",
+    "kind": "new",
+    "title": "Quest pages: the whole chain in order",
+    "text": "Every quest page now lists its chain as numbered steps, with Part 2 of 3 when names repeat and the same number for steps you can do in any order. With your game files, done quests are ticked and the next one is marked.",
+    "image": "/assets/updates/2026-12-04-quest-chains.webp",
+    "link": "/quest/4062/the-rise-of-the-machines",
+    "linkText": "See an example"
+  },
+  {
     "date": "2026-12-04",
     "kind": "new",
     "title": "Zones by level: where to quest at every level",
@@ -836,23 +862,5 @@
     "image": "/assets/updates/2026-11-16-launch.webp",
     "link": "/",
     "linkText": "See all tools"
-  },
-  {
-    "date": "2026-12-05",
-    "kind": "new",
-    "title": "Gathering map: every herb and ore on WoW Forever",
-    "text": "Pick Herbalism or Mining and see every spot in a zone, coloured per herb. Zoom in and the map turns into the game's real ground. Load your game files and each herb is coloured like in the game for your skill, and the map opens in the best zone for you. A spot that can grow several herbs or ores shows them all.",
-    "image": "/assets/updates/2026-12-05-gathering-map.webp",
-    "link": "/gathering-map/",
-    "linkText": "Open the Gathering map"
-  },
-  {
-    "date": "2026-12-04",
-    "kind": "new",
-    "title": "Quest pages: the whole chain in order",
-    "text": "Every quest page now lists its chain as numbered steps, with Part 2 of 3 when names repeat and the same number for steps you can do in any order. With your game files, done quests are ticked and the next one is marked.",
-    "image": "/assets/updates/2026-12-04-quest-chains.webp",
-    "link": "/quest/4062/the-rise-of-the-machines",
-    "linkText": "See an example"
   }
 ]
