@@ -86,6 +86,9 @@ const gearText = (t, blank) => `GearSnapshotDB = {\n["name"] = "Testchar",\n["re
 const GEAR = path.join(TMP, 'gear', 'GearSnapshot.lua'), BLANK = path.join(TMP, 'blank', 'GearSnapshot.lua');
 fs.mkdirSync(path.dirname(GEAR)); fs.mkdirSync(path.dirname(BLANK));
 fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1795200000, true));
+// Gear Snapshot 1.16: the spec comes from our own Junhots Gear (a bear druid picked with /jgear spec), not Forever Leveling BiS (drop plan step 6)
+const GSPEC = path.join(TMP, 'gspec', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GSPEC));
+fs.writeFileSync(GSPEC, gearText(Math.floor(Date.now() / 1000) - 600).replace('["class"] = "WARLOCK",\n["race"] = "Orc",', '["class"] = "DRUID",\n["race"] = "Tauren",\n["addon"] = "1.16",\n["spec"] = "bear",\n["specFrom"] = "gear-you",'));
 fs.writeFileSync(SINGLE, snapText(1795000000));
 // gathering map: a character with Herbalism 150 and Mining 80
 const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GATHER));
@@ -1514,6 +1517,15 @@ function pages() {
         /Soldier's Wristguards/.test(w2) && /still loading/.test(msg) ? ok('fixed', '/' + p, 'a blank loading-screen save keeps your gear (28 Nov)') :
         fail('fixed', '/' + p, `a blank loading-screen save replaced the gear (wrist: "${w2.trim().slice(0, 60)}", note: "${msg.slice(0, 60)}")`);
     } catch (e) { fail('fixed', '/' + p, 'gear file: ' + e.message.slice(0, 120)); }
+    // (Gear Snapshot 1.16) the spec Junhots Gear saved opens directly with the site's own key, and the page says where it came from
+    try {
+      await pg.setInputFiles('#gearfile', GSPEC);
+      await until(pg, async () => /Junhots Gear/.test(await pg.evaluate(() => document.getElementById('charNote').textContent)), 6000);
+      const g = await pg.evaluate(() => ({ spec: (document.querySelector('#specPick [aria-pressed="true"]') || {}).dataset, note: document.getElementById('charNote').textContent }));
+      g.spec && g.spec.s === 'bear' && /spec: your pick in Junhots Gear/.test(g.note) ? ok('fixed', '/' + p, 'Gear Snapshot 1.16: a Bear spec picked in Junhots Gear opens as Bear, "spec: your pick in Junhots Gear"')
+        : fail('fixed', '/' + p, 'Junhots Gear spec: ' + JSON.stringify({ spec: g.spec && g.spec.s, note: g.note.slice(0, 120) }));
+      await pg.setInputFiles('#gearfile', GEAR); await until(pg, async () => /Soldier's Wristguards/.test(await worn()));
+    } catch (e) { fail('fixed', '/' + p, 'Junhots Gear spec: ' + e.message.slice(0, 120)); }
     // 20 Nov: the character's hover card offered Living Cowl as "Upgrade now", but the Head list didn't have it.
     // Every upgrade a slot's hover card offers must be in that slot's list.
     {
