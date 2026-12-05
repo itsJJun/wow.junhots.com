@@ -2942,9 +2942,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       return frozen.indexOf(st) >= 0 || st.rows.some(function (r) { return open(r) && stepsOf(r).some(function (s) { return s.q && (!cut[s.q] || keepS(s)); }); }); });
   }
   // The trip's order, whichever way it was made (nearest first, the route's own order, stops on the way): a dungeon only
-  // once you have its pickups on the trip, and once, unless a quest needs a hand-in or pickup outside in between
-  // (Jun 4 Dec at Kargath: four trips into Blackrock Depths, Dark Iron Legacy picked up after all of them). A stop is
-  // moved only when no line of the trip then comes before what it needs. Checked: scripts/check-level-route-trip.cjs.
+  // once you have its pickups on the trip (Jun 4 Dec at Kargath: four trips into Blackrock Depths, Dark Iron Legacy
+  // picked up after all of them). A pickup's stop is moved before the dungeon only when no line of the trip then comes
+  // before what it needs. Checked: scripts/check-level-route-trip.cjs.
   function tripSim(sts) {
     var have = new Set(Array.from(logQ.keys())), tin = new Set(Array.from(doneQ)), hist = [], bad = 0, oLeft = {};
     // (by your game files only: a tick on the trip never changes its stops or their order, Jun 29 Nov)
@@ -2978,21 +2978,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var late = dunLate(sts, sim, f);
         for (var j = 0; j < late.length && !moved; j++) { var x = sts[late[j]];
           var t = sts.slice(0, f).concat([x], sts.slice(f).filter(function (y) { return y !== x; }));
-          if (tripSim(t).bad <= sim.bad) { sts = t; moved = true; DUNMV.add(x); continue; }
-          // (or the dungeon visit after that stop, when the stop can't come sooner)
-          var e = f; while (e + 1 < sts.length && stDun(sts[e + 1]) === D) e++;
-          var run = sts.slice(f, e + 1);
-          var rest = sts.filter(function (y) { return run.indexOf(y) < 0; }), xi = rest.indexOf(x), t3 = rest.slice(0, xi + 1).concat(run, rest.slice(xi + 1));
-          if (tripSim(t3).bad <= sim.bad) { sts = t3; moved = true; run.forEach(function (y) { DUNMV.add(y); }); } }
-        // a later visit to the same dungeon joins the one before when nothing in between is needed for it
-        var runs = [], cur = null; if (!moved) sts.forEach(function (x, k) { if (stDun(x) === D) { if (cur && cur[1] === k - 1) cur[1] = k; else runs.push(cur = [k, k]); } });
-        // (the earlier visit waits for the later one first: when the earlier one is done, the later one stays where
-        // it was, so a file load can't move it; play check 5 Dec, Razorfen Downs)
-        for (var v = 1; v < runs.length && !moved; v++) { var g0 = sts.slice(runs[v - 1][0], runs[v - 1][1] + 1), grp = sts.slice(runs[v][0], runs[v][1] + 1);
-          var rest0 = sts.filter(function (y) { return g0.indexOf(y) < 0; }), at0 = rest0.indexOf(grp[0]), t4 = rest0.slice(0, at0).concat(g0, rest0.slice(at0));
-          if (tripSim(t4).bad <= sim.bad) { sts = t4; moved = true; g0.forEach(function (y) { DUNMV.add(y); }); continue; }
-          var t2 = sts.slice(0, runs[v - 1][1] + 1).concat(grp, sts.slice(runs[v - 1][1] + 1).filter(function (y) { return grp.indexOf(y) < 0; }));
-          if (tripSim(t2).bad <= sim.bad) { sts = t2; moved = true; grp.forEach(function (y) { DUNMV.add(y); }); } } }
+          if (tripSim(t).bad <= sim.bad) { sts = t; moved = true; DUNMV.add(x); } } }
+    // (only that way: a stop moved before the dungeon is gone once done, so the dungeon stays where it is at the next
+    // file load. Moving the dungeon later, or joining two visits to it, flipped back and forth as you played: play check
+    // 5 Dec, Gnomeregan and Razorfen Downs. A second visit stays when its quests need it; see the open list)
       if (!moved) break;
     }
     return sts;
