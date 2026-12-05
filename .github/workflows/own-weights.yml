@@ -1,6 +1,8 @@
 # Daily re-check of our own leveling stat weights (scripts/own-weights). Pulls the newest MythicSim Forever engine; if
 # it changed since the last run (new commit = new game data or fixes), re-runs every sim and opens a PR with the new
-# Gear upgrades data. Same engine = nothing to do (a minute). Jun merges the PR.
+# Gear upgrades data. Same engine = nothing to do (a minute). The job merges its own PR once the required "site" check
+# passes and scripts/own-weights/sane.py finds the new weights sane (4 Dec: PR #77 sat a week because a PR opened by
+# the job's token never starts the site check, and main moved on until it conflicted).
 # Also warns (a GitHub issue, closed again by itself) when the game got a new build and the engine has had no update for
 # 4 days, since then our weights may miss a patch (scripts/own-weights/staleness.py).
 # Started daily by GitHub's schedule and, as a backstop, by the Worker's cron (src/ownweights.js, like the price job).
@@ -19,6 +21,7 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+  actions: write
 concurrency:
   group: own-weights
   cancel-in-progress: false
@@ -70,6 +73,7 @@ jobs:
         if: steps.eng.outputs.same == '0'
         run: scripts/own-weights/run.sh
       - name: Open a PR
+        id: pr
         if: steps.eng.outputs.same == '0'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -80,7 +84,32 @@ jobs:
           git checkout -B "$b"
           git add public/data public/gear-upgrades/index.html scripts/own-weights/own_weights.json
           git commit -q -m "Gear upgrades: re-run own stat weights (engine $(git -C "$MSE_ENGINE" rev-parse --short HEAD))"
+          sane=0; git show HEAD~1:scripts/own-weights/own_weights.json > "$RUNNER_TEMP/old.json" \
+            && python3 scripts/own-weights/sane.py "$RUNNER_TEMP/old.json" scripts/own-weights/own_weights.json && sane=1
+          echo "sane=$sane" >> "$GITHUB_OUTPUT"
           git push -f origin "$b"
           gh pr view "$b" --json state -q .state 2>/dev/null | grep -q OPEN || gh pr create --base main --head "$b" \
             --title "Gear upgrades: new stat weights (sim engine update)" \
-            --body "The MythicSim Forever engine changed, so the daily job re-ran our leveling stat weights for all specs. Merge to put them on Gear upgrades. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            --body "The MythicSim Forever engine changed, so the daily job re-ran our leveling stat weights for all specs. It merges itself once the site check passes and the weights look sane (scripts/own-weights/sane.py). Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+      # A push by the job's own token starts no other workflow, so start the required site check on the branch by hand
+      # (workflow_dispatch is the one event that token may start), wait for it, then merge if it and sane.py passed.
+      - name: Site check, then merge
+        if: steps.pr.outputs.sane == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          b=own-weights/update
+          sha=$(git rev-parse HEAD)
+          gh workflow run site-checks.yml --ref "$b"
+          id=""
+          for i in $(seq 1 30); do
+            sleep 10
+            id=$(gh run list --workflow site-checks.yml --branch "$b" --event workflow_dispatch --limit 5 \
+              --json databaseId,headSha -q ".[] | select(.headSha == \"$sha\") | .databaseId" | head -n 1)
+            [ -n "$id" ] && break
+          done
+          [ -n "$id" ] || { echo "site check did not start"; exit 1; }
+          gh run watch "$id" --exit-status --interval 30
+          n=$(gh pr view "$b" --json number -q .number)
+          gh api -X PUT "repos/${{ github.repository }}/pulls/$n/merge" -f merge_method=squash -f sha="$sha"
+          git push origin --delete "$b"

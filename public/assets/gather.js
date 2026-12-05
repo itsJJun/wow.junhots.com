@@ -1,0 +1,272 @@
+// Gathering map (5 Dec, idea #1 from the wowf.io study): every herb and ore spot on WoW Forever, zone by zone.
+// The zone's own map, and the game's minimap pictures (real terrain) fading in as you zoom in. Dots coloured per herb;
+// with your Gear Snapshot file each herb's skill is coloured like the game (orange / yellow / green / grey) and the
+// list starts with what still gives you points. Prices: the site's hourly auction house prices for your realm.
+// Data: /gathering-map/data/nodes.json (scripts/gather_map.py). Zone pictures: the Level route's maps/ and maps/t/.
+(function () {
+  'use strict';
+  var root = document.getElementById('gm'); if (!root) return;
+  var MP = '/level-route/data/maps/', ICON = 'https://wow.zamimg.com/images/wow/icons/medium/', TS = 533.3333333, AR = 2 / 3;
+  var COL = ['#ffd23f', '#ff5a5f', '#4cc9f0', '#80ed99', '#c77dff', '#ff9f1c', '#f15bb5', '#e9ecef'];
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var nf = function (n) { return Number(n).toLocaleString('en-US'); }, f2 = function (v) { return (+v).toFixed(2); };
+  var cl = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  function coin(c) {
+    c = Math.round(c || 0); var g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, k = c % 100;
+    return '<span class="coin">' + (g ? '<span class="g">' + g + '<span class="u"></span></span>' : '') + (s ? '<span class="s">' + s + '<span class="u"></span></span>' : '') +
+      (k && !g ? '<span class="c">' + k + '<span class="u"></span></span>' : '') + '</span>';
+  }
+  function ic(name, fb) { return '<img class="gm-ic" src="' + ICON + esc(name || fb) + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'; }
+
+  var D = null, MINI = null, PRICE = {}, SKILL = { herb: null, ore: null };
+  var P = new URLSearchParams(location.search);
+  var S = { p: P.get('p') === 'ore' ? 'ore' : 'herb', z: +P.get('z') || 0, on: (P.get('n') || '').split(',').filter(Boolean), hov: -1, picked: !!P.get('n'), zPicked: !!P.get('z') };
+  var V = { s: 1, cx: 50, cy: 50 * AR };   // map view: zoom and centre (map units: 0-100 across, 0-66.7 down)
+
+  // ---------------------------------------------------------------- your skill: orange / yellow / green / grey, as the game colours a node
+  function tier(req) {
+    var sk = SKILL[S.p]; if (req == null) return 'new'; if (sk == null) return '';
+    return sk < req ? 'no' : sk < req + 25 ? 'or' : sk < req + 50 ? 'ye' : sk < req + 100 ? 'gr' : 'gy';
+  }
+  var TIER = { no: 'Needs more skill', or: 'Always a skill point', ye: 'Usually a skill point', gr: 'Sometimes a skill point', gy: 'No more skill points', new: 'New in WoW Forever' };
+  function kindNodes() { var out = []; D.n.forEach(function (n, i) { if (n[2] === S.p) out.push(i); }); return out; }
+  function zoneCount(um, i) { var z = D.z[um]; return z ? z[2][i] || 0 : 0; }
+
+  // ---------------------------------------------------------------- which herbs are on: your pick, or what suits you in this zone
+  function defaults() {
+    var ns = kindNodes().filter(function (i) { return zoneCount(S.z, i); });
+    var good = ns.filter(function (i) { var t = tier(D.n[i][3]); return t === 'or' || t === 'ye' || t === 'gr'; });
+    var RK = { or: 0, ye: 1, gr: 2 }, rk = function (i) { var t = tier(D.n[i][3]); return t in RK ? RK[t] : 3; };   // most skill points first, then most spots
+    var l = (good.length ? good : ns).sort(function (a, b) { return rk(a) - rk(b) || zoneCount(S.z, b) - zoneCount(S.z, a); });
+    return l.slice(0, 4).map(function (i) { return D.n[i][0]; });
+  }
+  function onIdx() { var m = {}; D.n.forEach(function (n, i) { m[n[0]] = i; }); return S.on.map(function (k) { return m[k]; }).filter(function (i) { return i != null && D.n[i][2] === S.p; }); }
+  function colourOf(i) { var l = onIdx(), k = l.indexOf(i); return k < 0 ? null : COL[k % COL.length]; }
+
+  // ---------------------------------------------------------------- best zones for what you picked (with your skill: only herbs that still give points)
+  function pointNodes() { return kindNodes().filter(function (i) { var t = tier(D.n[i][3]); return t === 'or' || t === 'ye' || t === 'gr'; }); }
+  // what the list ranks: your picks; else (your file) every herb that still gives you points; else every herb
+  function bestFor() { return S.picked ? 'picked' : SKILL[S.p] != null && pointNodes().length ? 'points' : 'all'; }
+  function bestZones() {
+    var w = bestFor(), l = w === 'picked' ? onIdx() : w === 'points' ? pointNodes() : kindNodes(); if (!l.length) l = kindNodes();
+    return Object.keys(D.z).map(function (um) {
+      var n = 0, gold = 0;
+      l.forEach(function (i) { var c = zoneCount(um, i); n += c; gold += c * (PRICE[D.n[i][4]] || 0); });
+      return { um: +um, n: n, gold: gold, name: D.z[um][0], cont: D.z[um][1] };
+    }).filter(function (z) { return z.n > 0; }).sort(function (a, b) { return b.n - a.n; });
+  }
+
+  // ---------------------------------------------------------------- draw
+  function save() {
+    var q = new URLSearchParams(); if (S.p === 'ore') q.set('p', 'ore'); q.set('z', S.z); if (S.picked) q.set('n', S.on.join(','));
+    history.replaceState(null, '', location.pathname + '?' + q);
+  }
+  function render() {
+    if (!S.picked && !S.zPicked && SKILL[S.p] != null) {   // your file, nothing picked: the zone with the most herbs that still give you points
+      var bz = bestZones(); if (bz.length) S.z = bz[0].um;
+    }
+    var zs = bestZones();
+    if (!S.z || !D.z[S.z] || !kindNodes().some(function (i) { return zoneCount(S.z, i); })) S.z = zs.length ? zs[0].um : +Object.keys(D.z)[0];
+    if (!S.picked) S.on = defaults();
+    zs = bestZones();
+    var max = zs.length ? zs[0].n : 1, z = D.z[S.z], tot = 0;
+    kindNodes().forEach(function (i) { tot += zoneCount(S.z, i); });
+    var rows = kindNodes().map(function (i) {
+      var n = D.n[i], c = zoneCount(S.z, i), col = colourOf(i), t = tier(n[3]), pr = PRICE[n[4]];
+      return '<li class="gm-row' + (col ? ' on' : '') + (c ? '' : ' none') + '" data-i="' + i + '" style="--c:' + (col || 'transparent') + '">' +
+        '<button type="button" class="gm-tog" aria-pressed="' + !!col + '" title="' + (col ? 'Hide' : 'Show') + ' ' + esc(n[1]) + ' on the map"><i class="gm-sw"></i>' + ic(n[5], S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') +
+        '<span class="gm-nm">' + esc(n[1]) + '</span></button>' +
+        '<span class="gm-sk ' + t + '" title="' + esc(t ? TIER[t] : 'Skill needed') + '">' + (n[3] == null ? 'New' : n[3]) + '</span>' +
+        '<span class="gm-n" title="Spots in ' + esc(z[0]) + '">' + (c ? nf(c) : '–') + '</span>' +
+        '<span class="gm-pr" title="Cheapest on your auction house now">' + (pr ? coin(pr) : '') + '</span></li>';
+    }).join('');
+    var sk = SKILL[S.p], who = sk != null ? 'Your ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') + ' <b>' + sk + '</b>' : '<button type="button" class="gm-load" data-ws-files>Load your game files</button> to colour skills for you';
+    var zl = zs.slice(0, 10).map(function (x) {
+      return '<li><button type="button" class="gm-zb' + (x.um === S.z ? ' cur' : '') + '" data-z="' + x.um + '"><span class="gm-zn">' + esc(x.name) + '</span>' +
+        '<span class="gm-bar"><i style="width:' + f2(x.n / max * 100) + '%"></i></span><span class="gm-zc">' + nf(x.n) + '</span>' +
+        (x.gold ? '<span class="gm-zg" title="All these spots at today\'s price, one of each">' + coin(x.gold) + '</span>' : '') + '</button></li>';
+    }).join('');
+    root.innerHTML =
+      '<div class="gm-head"><span class="gm-crest">' + ic(S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') + '</span><div><h1>Gathering map</h1>' +
+      '<p class="gm-meta">' + nf(D.total) + ' herb and ore spots from the game\'s own data · zoom in for the real ground</p></div>' +
+      '<div class="gm-tabs" role="tablist">' + [['herb', 'Herbalism', 'trade_herbalism'], ['ore', 'Mining', 'trade_mining']].map(function (t) {
+        return '<button type="button" role="tab" aria-selected="' + (S.p === t[0]) + '" data-p="' + t[0] + '">' + ic(t[2]) + t[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="gm-body"><aside class="gm-side"><div class="gm-you">' + who + '</div>' +
+      '<ul class="gm-list" aria-label="' + (S.p === 'herb' ? 'Herbs' : 'Ores') + '">' + rows + '</ul>' +
+      '<p class="gm-key"><span class="gm-sk or">or</span><span class="gm-sk ye">ye</span><span class="gm-sk gr">gr</span><span class="gm-sk gy">gy</span> skill points, as in the game</p></aside>' +
+      '<div class="gm-main"><figure class="gm-map" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="gm-mv"></div>' +
+      '<figcaption class="gm-zl"><b>' + esc(z[0]) + '</b><span>' + nf(tot) + ' spots</span></figcaption>' +
+      '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
+      '<div class="gm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move</p></figure>' +
+      '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + '</span></h2><ol>' + zl + '</ol></section></div></div>';
+    draw(); save();
+  }
+  function view() {
+    var W = 100 / V.s, H = W * AR;
+    V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = cl(V.cy, H / 2, 100 * AR - H / 2);
+    return [V.cx - W / 2, V.cy - H / 2, W, H];
+  }
+  function draw() {
+    var mv = root.querySelector('.gm-mv'); if (!mv) return;
+    var vb = view(), b = MINI && MINI.um[S.z], h = '<image href="' + MP + S.z + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
+    var fade = cl((V.s - 1.6) / 1.2, 0, 1);   // the real ground fades in from zoom 1.6x to 2.8x
+    if (fade > 0 && b && MINI.t[b[0]]) {
+      var m = b[0], X0 = b[1], Y0 = b[2], X1 = b[3], Y1 = b[4], tw = TS / (Y1 - Y0) * 100, th = TS / (X1 - X0) * 100 * AR;
+      var wy = function (sx) { return Y1 - sx / 100 * (Y1 - Y0); }, wx = function (sy) { return X1 - sy / (100 * AR) * (X1 - X0); };
+      var c0 = Math.floor(32 - wy(vb[0]) / TS), c1 = Math.floor(32 - wy(vb[0] + vb[2]) / TS), r0 = Math.floor(32 - wx(vb[1]) / TS), r1 = Math.floor(32 - wx(vb[1] + vb[3]) / TS), g = '';
+      for (var rr = r0; rr <= r1; rr++) for (var cc = c0; cc <= c1; cc++) {
+        if (!MINI.t[m].has(rr + '_' + cc)) continue;
+        g += '<image href="' + MP + 't/' + m + '_' + rr + '_' + cc + '.webp" x="' + f2((Y1 - (32 - cc) * TS) / (Y1 - Y0) * 100) + '" y="' + f2((X1 - (32 - rr) * TS) / (X1 - X0) * 100 * AR) +
+          '" width="' + f2(tw + 0.03) + '" height="' + f2(th + 0.03) + '" preserveAspectRatio="none"/>';
+      }
+      h += '<g class="gm-ter" style="opacity:' + f2(fade) + '">' + g + '</g>';
+    }
+    var w = mv.clientWidth || 800, r = (w < 600 ? 3 : 4.2) * vb[2] / w, sw = (w < 600 ? 1 : 1.4) * vb[2] / w;   // dots stay the same size on screen
+    // one spot can grow several herbs or ores (the game picks one each time): those spots are split pies
+    var at = {}, keys = [];
+    onIdx().forEach(function (i) {
+      var pts = (D.d[S.z] || {})[i]; if (!pts) return;
+      for (var k = 0; k + 1 < pts.length; k += 2) {   // spots under half a map unit apart are the same spot (the data has them 0.1-0.4 apart)
+        var key = (Math.round(pts[k] * 2) / 2) + ',' + (Math.round(pts[k + 1] * 2) / 2);
+        if (!at[key]) { at[key] = []; keys.push(key); } if (at[key].indexOf(i) < 0) at[key].push(i);
+      }
+    });
+    var g = '';
+    keys.forEach(function (key) {
+      var l = at[key], xy = key.split(','), x = +xy[0], y = +xy[1] * AR, dim = S.hov >= 0 && l.indexOf(S.hov) < 0 ? ' dim' : '';
+      if (l.length === 1) { g += '<circle class="gm-d' + dim + '" data-n="' + l[0] + '" cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="' + colourOf(l[0]) + '" stroke-width="' + f2(sw) + '"/>'; return; }
+      var p = '';
+      l.forEach(function (i, j) {
+        var a0 = j / l.length * 2 * Math.PI - Math.PI / 2, a1 = (j + 1) / l.length * 2 * Math.PI - Math.PI / 2;
+        p += '<path d="M' + f2(x) + ' ' + f2(y) + 'L' + (x + r * Math.cos(a0)).toFixed(3) + ' ' + (y + r * Math.sin(a0)).toFixed(3) + 'A' + f2(r) + ' ' + f2(r) + ' 0 0 1 ' +
+          (x + r * Math.cos(a1)).toFixed(3) + ' ' + (y + r * Math.sin(a1)).toFixed(3) + 'Z" fill="' + colourOf(i) + '"/>';
+      });
+      g += '<g class="gm-d gm-pie' + dim + '" data-n="' + l.join(',') + '">' + p + '<circle cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="none" stroke-width="' + f2(sw) + '"/></g>';
+    });
+    h += '<g class="gm-dots">' + g + '</g>';
+    mv.innerHTML = '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice">' + h + '</svg>';
+    root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= 8 : V.s <= 1; });
+  }
+  function zoom(f, fx, fy) {   // f: factor; fx, fy: the point under the mouse (0-1 of the map box), kept still
+    var vb = view(), s2 = cl(V.s * f, 1, 8); if (s2 === V.s) return;
+    fx = fx == null ? .5 : fx; fy = fy == null ? .5 : fy;
+    var ax = vb[0] + fx * vb[2], ay = vb[1] + fy * vb[3];
+    V.s = s2; var W = 100 / s2, H = W * AR;
+    V.cx = ax - (fx - .5) * W; V.cy = ay - (fy - .5) * H; draw();
+  }
+
+  // ---------------------------------------------------------------- hover and click
+  var tip = function () { return root.querySelector('.gm-tip'); };
+  root.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-p],[data-z],[data-zoom],.gm-tog'); if (!t) return;
+    if (t.dataset.p) { if (t.dataset.p !== S.p) { S.p = t.dataset.p; S.picked = false; S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render(); } return; }
+    if (t.dataset.z) { S.z = +t.dataset.z; S.zPicked = true; if (!S.picked) S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render(); return; }
+    if (t.dataset.zoom) { zoom(+t.dataset.zoom > 0 ? 1.6 : 1 / 1.6); return; }
+    var i = +t.closest('.gm-row').dataset.i, k = D.n[i][0], at = S.on.indexOf(k);
+    S.picked = true; if (at >= 0) S.on.splice(at, 1); else S.on.push(k);
+    var keepV = V; render(); V = keepV; draw();
+  });
+  root.addEventListener('mouseover', function (e) {
+    var r = e.target.closest('.gm-row');
+    var i = r && r.classList.contains('on') ? +r.dataset.i : -1;
+    if (i !== S.hov) { S.hov = i; draw(); }
+  });
+  root.addEventListener('mouseleave', function () { if (S.hov >= 0) { S.hov = -1; draw(); } });
+  root.addEventListener('wheel', function (e) {
+    var m = e.target.closest('.gm-map'); if (!m) return;
+    e.preventDefault(); var bx = m.getBoundingClientRect();
+    zoom(e.deltaY < 0 ? 1.25 : 1 / 1.25, (e.clientX - bx.left) / bx.width, (e.clientY - bx.top) / bx.height);
+  }, { passive: false });
+  root.addEventListener('dblclick', function (e) {
+    var m = e.target.closest('.gm-map'); if (!m) return; var bx = m.getBoundingClientRect();
+    zoom(2, (e.clientX - bx.left) / bx.width, (e.clientY - bx.top) / bx.height);
+  });
+  var drag = null;
+  root.addEventListener('pointerdown', function (e) {
+    var m = e.target.closest('.gm-map'); if (!m || e.target.closest('button')) return;
+    drag = { x: e.clientX, y: e.clientY, cx: V.cx, cy: V.cy, w: m.getBoundingClientRect().width, moved: false }; m.setPointerCapture(e.pointerId);
+  });
+  root.addEventListener('pointermove', function (e) {
+    var m = e.target.closest('.gm-map');
+    if (drag) {
+      var k = 100 / V.s / drag.w, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      V.cx = drag.cx - dx * k; V.cy = drag.cy - dy * k; draw(); return;
+    }
+    var c = e.target.closest('.gm-d'), tp = tip(); if (!tp) return;
+    if (!c || !m) { tp.hidden = true; return; }
+    var ids = c.dataset.n.split(',').map(Number), bx = m.getBoundingClientRect(), ci = c.tagName === 'circle' ? c : c.querySelector('circle');
+    var line = function (i) {
+      var n = D.n[i], t = tier(n[3]), pr = PRICE[n[4]];
+      return '<span class="gm-tl">' + ic(n[5], S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') + '<span><b>' + esc(n[1]) + '</b><em>' + (n[3] == null ? 'New in WoW Forever' : 'Skill ' + n[3] + (t && t !== 'new' ? ' · ' + TIER[t] : '')) +
+        (pr ? ' · ' + coin(pr) : '') + '</em></span></span>';
+    };
+    tp.innerHTML = (ids.length > 1 ? '<small class="gm-tor">One of these grows here</small>' : '') + ids.map(line).join('') +
+      '<small>' + (+ci.getAttribute('cx')).toFixed(1) + ', ' + (+ci.getAttribute('cy') / AR).toFixed(1) + '</small>';
+    tp.hidden = false;   // beside the mouse, always inside the map (flips left near the right edge)
+    var tw = tp.offsetWidth, th = tp.offsetHeight, mx = e.clientX - bx.left, my = e.clientY - bx.top;
+    tp.style.left = (mx + 14 + tw > bx.width - 6 ? mx - 14 - tw : mx + 14) + 'px';
+    tp.style.top = cl(my - th / 2, 6, bx.height - th - 6) + 'px';
+  });
+  root.addEventListener('pointerup', function () { drag = null; });
+  root.addEventListener('keydown', function (e) {
+    if (!e.target.closest('.gm-map')) return;
+    var st = 8 / V.s, k = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+    if (k) { V.cx += k[0]; V.cy += k[1]; draw(); e.preventDefault(); }
+    else if (e.key === '+' || e.key === '=') zoom(1.6); else if (e.key === '-') zoom(1 / 1.6);
+  });
+  addEventListener('resize', function () { draw(); });
+
+  // ---------------------------------------------------------------- your game file (Gear Snapshot: skills) and today's prices
+  function parseLua(src) {
+    var i = 0, n = src.length;
+    function ws() { for (;;) { while (i < n && /\s/.test(src[i])) i++; if (src[i] === '-' && src[i + 1] === '-') { while (i < n && src[i] !== '\n') i++; } else return; } }
+    function str() { var q = src[i++], s = ''; while (i < n && src[i] !== q) { if (src[i] === '\\') { i++; var c = src[i]; s += c === 'n' ? '\n' : c === 't' ? '\t' : c; } else s += src[i]; i++; } i++; return s; }
+    function val() {
+      ws(); var c = src[i];
+      if (c === '{') return tbl();
+      if (c === '"' || c === "'") return str();
+      var m = /^(-?[0-9.]+(?:e[-+]?\d+)?|true|false|nil)/i.exec(src.slice(i, i + 40));
+      if (m) { i += m[0].length; return m[0] === 'true' ? true : m[0] === 'false' ? false : m[0] === 'nil' ? null : +m[0]; }
+      throw new Error('bad lua at ' + i);
+    }
+    function tbl() {
+      i++; var o = {}, k = 1;
+      for (;;) {
+        ws(); if (src[i] === '}') { i++; return o; }
+        if (src[i] === '[') { i++; var key = val(); ws(); i++; ws(); i++; o[key] = val(); }
+        else { var m = /^[A-Za-z_]\w*\s*=(?!=)/.exec(src.slice(i, i + 80)); if (m) { i += m[0].length; o[m[0].replace(/\s*=$/, '')] = val(); } else o[k++] = val(); }
+        ws(); if (src[i] === ',' || src[i] === ';') i++;
+      }
+    }
+    var out = {};
+    for (;;) { ws(); if (i >= n) return out; var m = /^([A-Za-z_]\w*)\s*=/.exec(src.slice(i, i + 200)); if (!m) return out; i += m[0].length; out[m[1]] = val(); }
+  }
+  function game() {
+    if (!window.wsFiles || !wsFiles.get) return;
+    wsFiles.get('snap').then(function (rec) {
+      if (!rec || !rec.data) return;
+      var db; try { db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB; } catch (e) { return; }
+      var sk = (db && db.skills) || {};
+      var h = sk.Herbalism != null ? +sk.Herbalism : null, o = sk.Mining != null ? +sk.Mining : null;
+      if (h === SKILL.herb && o === SKILL.ore) return;
+      SKILL = { herb: h, ore: o }; if (D) { if (!S.picked) S.on = []; render(); }
+    }).catch(function () {});
+  }
+  function prices() {
+    if (!window.wsRaw) return;
+    wsRaw().then(function (r) {
+      if (!r || !r.items) return;
+      D.n.forEach(function (n) { var x = r.items[n[4]]; if (x && x[0]) PRICE[n[4]] = x[0]; });
+      if (D) { var keepV = V; render(); V = keepV; draw(); }
+    }).catch(function () {});
+  }
+
+  Promise.all([fetch('/gathering-map/data/nodes.json').then(function (r) { return r.json(); }), fetch(MP + 'mini.json').then(function (r) { return r.json(); })]).then(function (r) {
+    D = r[0]; MINI = r[1];
+    for (var k in MINI.t) MINI.t[k] = new Set(MINI.t[k]);
+    D.total = 0; for (var z in D.z) for (var i in D.z[z][2]) D.total += D.z[z][2][i];
+    render(); game(); prices();
+    addEventListener('ws-files', game); addEventListener('ws-house', function () { PRICE = {}; prices(); });
+  }).catch(function () { root.innerHTML = '<p class="gm-meta">The map did not load. Try again in a moment.</p>'; });
+})();

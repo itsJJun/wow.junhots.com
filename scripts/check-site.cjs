@@ -17,6 +17,12 @@
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
 //   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
+//   chain    a quest page's chain (4 Dec, Jun saw "The Rise of the Machines › The Rise of the Machines"): numbered steps in
+//            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
+//   gather   the Gathering map (5 Dec): herbs and ores per zone, real ground tiles on zoom, shared spots, picks kept in the
+//            address, skill colours from your file
+//   updates  the Updates list stays newest first (5 Dec)
+//   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
@@ -35,6 +41,7 @@ function serve() {
   return new Promise(res => {
     const srv = http.createServer((req, rsp) => {
       let p = decodeURIComponent(req.url.split('?')[0]);
+      if (/^\/quest\/\d+(\/[^/]*)?$/.test(p)) p = '/quest/index.html';   // the Worker's own quest page route
       let f = path.join(ROOT, p);
       if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
       if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
@@ -70,6 +77,9 @@ const GEAR = path.join(TMP, 'gear', 'GearSnapshot.lua'), BLANK = path.join(TMP, 
 fs.mkdirSync(path.dirname(GEAR)); fs.mkdirSync(path.dirname(BLANK));
 fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1795200000, true));
 fs.writeFileSync(SINGLE, snapText(1795000000));
+// gathering map: a character with Herbalism 150 and Mining 80
+const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GATHER));
+fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
 { const d = new Date(Date.now() - 86400e3); fs.utimesSync(SINGLE, d, d); }   // (the older file of the 24 Nov check)
 
 const meta = pg => pg.evaluate(() => { try { return JSON.parse(localStorage.getItem('ws.files') || '{}'); } catch (e) { return {}; } });
@@ -374,6 +384,120 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- gather: the Gathering map (5 Dec, wowf.io idea #1) ----
+  console.log('gather: herbs and ores on the zone map');
+  {
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ rows: document.querySelectorAll('.gm-row').length, on: [...document.querySelectorAll('.gm-row.on .gm-nm')].map(x => x.textContent),
+      dots: document.querySelectorAll('.gm-d').length, pies: document.querySelectorAll('.gm-pie').length, ter: document.querySelectorAll('.gm-ter image').length,
+      zone: (document.querySelector('.gm-zl b') || {}).textContent, best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'), you: (document.querySelector('.gm-you') || {}).textContent,
+      sk: Object.fromEntries([...document.querySelectorAll('.gm-row')].map(r => [r.querySelector('.gm-nm').textContent, r.querySelector('.gm-sk').className.replace('gm-sk', '').trim()])) }));
+    await pg.goto(BASE + 'gathering-map/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
+    let s = await st();
+    s.rows >= 28 && s.dots > 100 && s.zone === 'Durotar' && s.best >= 5 && s.on.length ? ok('gather', '/gathering-map/', `Durotar: ${s.rows} herbs, ${s.dots} dots, ${s.on.join(', ')} on`) : fail('gather', '/gathering-map/', JSON.stringify(s).slice(0, 300));
+    // zoom in: the game's own minimap pictures (real ground) come in, and every one of them exists
+    const m = await pg.$('.gm-map'), bx = await m.boundingBox();
+    for (let i = 0; i < 6; i++) { await pg.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.mouse.wheel(0, -200); await pg.waitForTimeout(100); }
+    await until(pg, async () => (await st()).ter > 0); await pg.waitForTimeout(800); s = await st();
+    s.ter > 0 && !pg.missing.length ? ok('gather', '/gathering-map/', `zoomed in: ${s.ter} ground pictures`) : fail('gather', '/gathering-map/', `zoomed in: ${s.ter} ground pictures, missing ${pg.missing.slice(0, 3)}`);
+    // a herb you click stays picked in the address and after a reload
+    await pg.click('.gm-row:has(.gm-nm:text-is("Mageroyal")) .gm-tog');
+    await until(pg, async () => (await st()).on.includes('Mageroyal'));
+    const url = pg.url(); await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000); s = await st();
+    /[?&]n=[^&]*mageroyal/.test(url) && s.on.includes('Mageroyal') ? ok('gather', '/gathering-map/', 'a picked herb stays after a reload') : fail('gather', '/gathering-map/', `after a reload: ${s.on.join(', ')} (${url})`);
+    // Mining: one spot can grow several ores, shown as a split dot
+    await pg.goto(BASE + 'gathering-map/?p=ore&z=1417&n=silver-vein,gold-vein,mithril-deposit,truesilver-deposit', { waitUntil: 'load' }); await until(pg, async () => (await st()).pies > 0, 10000); s = await st();
+    s.zone === 'Arathi Highlands' && s.pies > 20 ? ok('gather', '/gathering-map/?p=ore', `Arathi Highlands: ${s.pies} spots shared by several ores`) : fail('gather', '/gathering-map/?p=ore', JSON.stringify(s).slice(0, 300));
+    // your file: Herbalism 150 colours each herb like the game and starts with herbs that still give points
+    await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), GATHER);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /150/.test((await st()).you), 6000); s = await st();
+    const good = s.on.every(n => ['or', 'ye', 'gr'].includes(s.sk[n]));
+    /Herbalism 150/.test(s.you) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
+      ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone} (first best zone ${s.firstCur ? '' : 'NOT '}current), on ${s.on}, Liferoot ${s.sk['Liferoot']}, Kingsblood ${s.sk['Kingsblood']}, Bruiseweed ${s.sk['Bruiseweed']}, Peacebloom ${s.sk['Peacebloom']}, Fadeleaf ${s.sk['Fadeleaf']}`);
+    pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- updates: the Updates list is newest first (5 Dec: two new entries were added at the bottom and never showed on Home) ----
+  console.log('updates: newest first');
+  {
+    const u = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'updates.json'), 'utf8'));
+    const bad = u.findIndex((x, i) => i && x.date > u[i - 1].date);
+    bad < 0 ? ok('updates', '/updates/', `${u.length} entries, newest first`) : fail('updates', '/updates/', `"${u[bad].title}" (${u[bad].date}) sits below an older entry`);
+  }
+
+  // ---- home: the All tools cards (5 Dec, idea #2): every tool in the side menu has a card, with its fact, nothing cut off ----
+  console.log('home: All tools cards');
+  for (const [w, h] of [[1920, 1000], [1366, 800], [390, 844]]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: w, height: h });
+    await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => document.querySelector('.ws-tools').scrollIntoView()); await pg.waitForTimeout(300);
+    const s = await pg.evaluate(() => {
+      const cards = [...document.querySelectorAll('.ws-tools .ws-tc')], hrefs = cards.map(a => a.getAttribute('href'));
+      const menu = [...document.querySelectorAll('.ws-side a[href^="/"]')].map(a => a.getAttribute('href')).filter(u => u !== '/' && !/^\/(updates|setup|feedback)\//.test(u));
+      return { n: cards.length, missing: menu.filter(u => !hrefs.includes(u)), dup: hrefs.filter((u, i) => hrefs.indexOf(u) !== i),
+        noFact: cards.filter(a => !(a.querySelector('em') || {}).textContent).map(a => a.getAttribute('href')),
+        cut: cards.flatMap(a => [...a.querySelectorAll('b, small, em')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)),
+        art: [...document.querySelectorAll('.ws-tgrp')].every(g => /art-[a-z]+\.webp/.test(getComputedStyle(g).getPropertyValue('--art'))) };
+    });
+    s.n >= 16 && !s.missing.length && !s.dup.length && !s.noFact.length && !s.cut.length && s.art && !pg.missing.length
+      ? ok('home', '/', `${w}px: ${s.n} tool cards, each with its fact, nothing cut off`) : fail('home', '/', `${w}px: ${JSON.stringify(s).slice(0, 300)} missing files ${pg.missing.slice(0, 3)}`);
+    await pg.context().close();
+  }
+
+  // ---- chain: a quest page lists its whole chain as numbered steps (4 Dec, the doubled name Jun saw) ----
+  console.log('chain: quest pages list the chain in order');
+  {
+    const pg = await newPage();
+    const rows = () => pg.evaluate(() => [...document.querySelectorAll('#hqChain .hq-crow')].map(li => ({
+      step: li.querySelector('.hq-disc').textContent.trim(), name: li.querySelector('.hq-cn').textContent.trim(),
+      part: (li.querySelector('.hq-cpt') || {}).textContent || '', cur: li.classList.contains('cur'), done: li.classList.contains('dn'),
+      next: !!li.querySelector('.hq-cnext'), meta: li.querySelector('.hq-cm').textContent, far: li.classList.contains('far'), shown: li.offsetParent !== null })));
+    const open = async id => { await pg.goto(BASE + 'quest/' + id, { waitUntil: 'load' }); await until(pg, async () => (await rows()).length > 0, 10000); return rows(); };
+    // the bug: The Rise of the Machines listed twice with no order
+    let r = await open(4062);
+    const rotm = r.length === 3 && r.map(x => x.step).join() === '1,2,3' && r.map(x => x.part).join() === 'Part 1 of 3,Part 2 of 3,Part 3 of 3' && r[1].cur;
+    rotm ? ok('chain', '/quest/4062', 'The Rise of the Machines: steps 1, 2, 3, each "Part N of 3", this quest marked') : fail('chain', '/quest/4062', 'rows ' + JSON.stringify(r));
+    // never the same name twice without a part number, on a few chains
+    for (const id of [4062, 783, 8994, 4061]) {
+      r = id === 4062 ? r : await open(id);
+      const seen = {}, dup = r.filter(x => !x.part && (seen[x.name] = (seen[x.name] || 0) + 1) > 1);
+      !dup.length && r.some(x => x.cur) ? ok('chain', '/quest/' + id, `${r.length} steps, no name twice without a part number`) : fail('chain', '/quest/' + id, `doubled: ${dup.map(x => x.name)}, this quest ${r.some(x => x.cur) ? '' : 'not '}marked`);
+    }
+    // any order: Elwynn's 5a and 5b; numbers in order with no gaps
+    r = await open(783);
+    const nums = r.map(x => parseInt(x.step, 10)), gap = nums.some((n, i) => i && (n < nums[i - 1] || n > nums[i - 1] + 1));
+    r.some(x => /^\d+a$/.test(x.step)) && r.some(x => /^\d+b$/.test(x.step)) && nums[0] === 1 && !gap ? ok('chain', '/quest/783', 'any-order steps share a number (' + r.map(x => x.step).join(' ') + ')') : fail('chain', '/quest/783', 'steps ' + r.map(x => x.step).join(' '));
+    // a long chain folds around this quest, Show all opens it and closes it
+    r = await open(8994);
+    const vis = r.filter(x => x.shown).length;
+    if (r.length > 10 && vis <= 9 && r.find(x => x.cur).shown) {
+      await pg.click('.hq-call'); const all = (await rows()).filter(x => x.shown).length;
+      await pg.click('.hq-call'); const back = (await rows()).filter(x => x.shown).length;
+      all === r.length && back === vis ? ok('chain', '/quest/8994', `long chain shows ${vis} of ${r.length}, Show all opens and closes it`) : fail('chain', '/quest/8994', `Show all gave ${all} of ${r.length}, then ${back}`);
+    } else fail('chain', '/quest/8994', `long chain shows ${vis} of ${r.length} rows`);
+    // your game file: a done quest gets a tick, the first one not done says Next for you; an Alliance chain stays whole for a Horde file
+    await pg.goto(BASE + 'quest/783', { waitUntil: 'load' }); await until(pg, async () => (await rows()).length > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => (await rows()).some(x => x.done), 5000); r = await rows();
+    r.length === 7 && r[0].done && r[0].step === '' && r[1] && r[1].next ? ok('chain', '/quest/783', 'game file: done quest ticked, the next one says Next for you') : fail('chain', '/quest/783', 'with the game file: ' + JSON.stringify(r.slice(0, 3)));
+    // class versions: the file says WARLOCK, so of the 8 class versions of Just Compensation only the Warlock one is left
+    await pg.goto(BASE + 'quest/8994', { waitUntil: 'load' });
+    await until(pg, async () => (await rows()).filter(x => x.name === 'Just Compensation').length === 1, 8000);
+    const jc = (await rows()).filter(x => x.name === 'Just Compensation');
+    jc.length === 1 && /Warlock/.test(jc[0].meta) ? ok('chain', '/quest/8994', 'game file: only your class\'s version of a class quest') : fail('chain', '/quest/8994', 'class versions shown: ' + jc.map(x => x.meta).join(' | '));
+    pg.errs.length ? fail('chain', '/quest/', pg.errs.join(' | ')) : ok('chain', '/quest/', 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----
   console.log('search: one box finds tools, dungeons, zones and quests from any page');
   {
@@ -444,6 +568,25 @@ function pages() {
       n && !miss.length ? ok('fixed', '/' + p, `all ${n} upgrades on the character's hover cards are in their slot's list (20 Nov: Living Cowl)`) :
         fail('fixed', '/' + p, n ? 'hover card upgrades missing from the slot list: ' + miss.slice(0, 4).join(', ') : 'no upgrades on the character\'s hover cards');
     }
+    pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+  {
+    // 24 Nov: a crafted item with a random suffix (Wild Leather Cloak of ...) showed the base item's price, not its suffix's.
+    // The site's suffix prices (mocked here) must price each suffix version, crafted or not, and a suffix that the
+    // full scan didn't see says None listed (not another suffix's price).
+    const p = 'gear-upgrades/', pg = await newPage(), t = Math.floor(Date.now() / 1000) - 600;
+    await pg.route('**/api/sfx', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ full: t, items: {
+      'Wild Leather Cloak of Shadow Wrath': { p: 23456, n: 3, t }, 'Lunar Coronet of Shadow Wrath': { p: 34567, n: 2, t } } }) }));
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    try {
+      await pg.setInputFiles('#gearfile', GEAR);
+      const opt = n => pg.evaluate(n => { const o = [...document.querySelectorAll('.opt')].find(o => (o.querySelector('.nm') || {}).textContent === n); return o ? o.textContent.replace(/\s+/g, ' ') : ''; }, n);
+      await until(pg, async () => /listed with/.test(await opt('Wild Leather Cloak of Shadow Wrath')), 8000);
+      const cloak = await opt('Wild Leather Cloak of Shadow Wrath'), lunar = await opt('Lunar Coronet of Shadow Wrath'), royal = await opt('Royal Headband of Shadow Wrath');
+      /Buy 2g 34s/.test(cloak) && /3 listed with “of Shadow Wrath”/.test(cloak) ? ok('fixed', '/' + p, 'a crafted item with a random suffix uses that suffix\'s price (24 Nov: Wild Leather Cloak)') : fail('fixed', '/' + p, 'crafted suffix price: ' + (cloak.slice(0, 160) || 'Wild Leather Cloak of Shadow Wrath not listed'));
+      /3g 45s/.test(lunar) && /2 listed with/.test(lunar) && /None listed/.test(royal) ? ok('fixed', '/' + p, 'suffix prices for dropped greens too, and None listed for a suffix the scan did not see') : fail('fixed', '/' + p, `suffix prices: Lunar "${lunar.slice(0, 120)}", Royal "${royal.slice(0, 120)}"`);
+    } catch (e) { fail('fixed', '/' + p, 'suffix prices: ' + e.message.slice(0, 120)); }
     pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
