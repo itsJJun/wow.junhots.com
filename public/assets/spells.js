@@ -67,7 +67,30 @@
     return chips +
       '<div class="cs-facts">' + lvTxt + facts + (r[2] != null ? '<span class="cs-tr">Trainer ' + coin(r[2]) + '</span>' : '') + '</div>' +
       '<p class="cs-tx" title="As written in WoW Forever\'s own game files (the tooltip text and numbers)">' + (r[3] ? marked(r[3]) : '<i>No tooltip text in the game files.</i>') + '</p>' +
+      spLine(r) +
       (r[4] ? '<div class="cs-cl"><b title="From the Classic game files">In Classic</b><p>' + marked(r[4]) + '</p></div>' : r[7] === 'n' && s[3] !== 'n' ? '<div class="cs-cl"><b>In Classic</b><p>This rank is new in WoW Forever.</p></div>' : '');
+  }
+  // what spell power adds: the files' numbers are the base, the game's tooltip adds your gear's spell power and talents
+  // (Jun, 5 Dec, level 57: Shadow Bolt Rank 8 says 567-596 in game = (188-210 + 0.857 x his gear's 289 Shadow damage) x his talents)
+  var SCHOOL = { 2: ['hol', 'Holy'], 4: ['fir', 'Fire'], 8: ['nat', 'Nature'], 16: ['fro', 'Frost'], 32: ['sha', 'Shadow'], 64: ['arc', 'Arcane'] };
+  function spLine(r) {
+    // Gear Snapshot 1.15+: your own tooltip for this rank, as the game shows it (gear, talents and buffs in it)
+    var tp = GAME && GAME.cls === S.c && GAME.tips && GAME.tips[r[0]];
+    if (tp && tp.d) {
+      var base = r[5][1] || '', bms = /sec cast/.test(base) ? Math.round(parseFloat(base) * 1000) : /instant/i.test(base) ? 0 : null;
+      var cast = tp.c != null && tp.c !== bms ? (tp.c ? +(tp.c / 1000).toFixed(2) + ' sec cast' : 'Instant') : '';   // only when yours differs
+      var extra = [tp.m && tp.m + ' Mana' !== r[5][0] ? tp.m + ' Mana' : '', cast].filter(Boolean).join(' · ');
+      return '<div class="cs-pow you" title="Your tooltip in the game (from your Gear Snapshot file): your gear, talents and buffs are in these numbers">' +
+        '<b>In your game, with your gear and talents</b><span>' + String(tp.d).split(/(\d[\d,.]*\d|\d)/).map(function (x, k) { return k % 2 ? '<em>' + esc(x) + '</em>' : esc(x); }).join('') + (extra ? ' <i>' + esc(extra) + '</i>' : '') + '</span></div>';
+    }
+    var p = r[11]; if (!p) return '';
+    var sc = SCHOOL[p[1]], what = p[2] ? 'healing' : (sc ? sc[1] : 'spell') + ' damage', pc = Math.round(p[0] * 100) + '%';
+    var g = GAME && GAME.cls === S.c && GAME.sp, n = 0;
+    if (g) n = (g.splpwr || 0) + (p[2] ? g.splheal || 0 : (g.spldmg || 0) + (sc ? g[sc[0] + 'splpwr'] || 0 : 0));
+    var tip = 'The numbers above are the base from the game files. In game the tooltip adds ' + pc + ' of your ' + what + ' from gear, then your talents and buffs.';
+    return '<div class="cs-pow" title="' + esc(tip) + '">' + (n
+      ? '<b>' + Math.round(p[3] + p[0] * n) + (p[4] !== p[3] ? ' to ' + Math.round(p[4] + p[0] * n) : '') + '</b><span>with your gear\'s ' + n + ' ' + esc(what) + ' (+' + pc + ' of it), before talents and buffs</span>'
+      : '<b>+' + pc + '</b><span>of your gear\'s ' + esc(what) + ' is added in game, then talents and buffs</span>') + '</div>';
   }
   // the biggest change from Classic in a few words, for the closed row (board review 5 Dec): level, then cost/cast/cooldown,
   // then the tooltip's own numbers (as a % with what they are), then new / removed effects; blank when only the wording changed
@@ -97,7 +120,7 @@
       var lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps), at = r[3] ? r[3].lastIndexOf('\u0002') : -1;
       var nn = at >= 0 ? NOUN.exec(r[3].slice(at, at + 40).replace(/[\u0001\u0002]/g, '')) : null;
       var sg = function (v) { return (v > 0 ? '+' : '−') + Math.abs(v); };
-      return (nn ? nn[1].toLowerCase() : 'numbers') + ' ' + (lo === hi ? sg(lo) + '%' : lo < 0 && hi > 0 ? sg(lo) + '% to ' + sg(hi) + '%' : (hi < 0 ? sg(hi) + ' to ' + sg(lo) : sg(lo) + ' to ' + sg(hi)) + '%');
+      return (r[11] && nn && /damage|healing/i.test(nn[1]) ? 'base ' : '') + (nn ? nn[1].toLowerCase() : 'numbers') + ' ' + (lo === hi ? sg(lo) + '%' : lo < 0 && hi > 0 ? sg(lo) + '% to ' + sg(hi) + '%' : (hi < 0 ? sg(hi) + ' to ' + sg(lo) : sg(lo) + ' to ' + sg(hi)) + '%');
     }
     if (!r[3] || !r[4]) return '';
     // words Forever's tooltip has that Classic's doesn't (and the other way): 3+ real words = a new or a dropped effect
@@ -109,16 +132,22 @@
     if (add.length >= 3) return 'effect changed';
     return '';   // only the wording changed: nothing worth a word in the row
   }
+  function coCell(s, r) {   // r = the rank the row stands for, or null for the closed row (rank 1)
+    var x = r || s[4][0], cost = x[2];
+    return '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges for ' + (r ? 'rank ' + (s[4].indexOf(r) + 1) : 'the first rank') + '"' : '') + '>' +
+      (cost != null ? coin(cost) : x[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : '') + '</span>';
+  }
   function row(i, rank) {
     var s = D.s[i], o = !!S.open[i], r = rank != null ? s[4][rank] : null;
     var sub = rank != null ? 'Rank ' + (rank + 1) + (s[1] ? ' · ' + esc(s[1]) : '') : (s[1] ? esc(s[1]) + ' · ' : '') + (s[4].length > 1 ? s[4].length + ' ranks' : '1 rank');
-    var cost = r ? r[2] : s[4][0][2];
+    // the cost cell follows the rank you are looking at: the picked row's rank, the rank shown in an open row, else rank 1
+    var cr = r || (o ? s[4][S.rk[i] != null ? S.rk[i] : s[4].length - 1] : null);
     var tag = r ? (r[7] === 'n' && s[3] === 'n' ? TAG.n : r[7] === 'c' ? TAG.c : r[7] === 'n' ? '<span class="cs-tag n" title="This rank is not in Classic">New rank</span>' : '') : TAG[s[3]] || '';
     return '<div class="cs-sp' + (o ? ' open' : '') + '" data-i="' + i + '"' + (rank != null ? ' data-r="' + rank + '"' : '') + ' id="' + slug(s[0]) + (rank != null ? '-' + (rank + 1) : '') + '">' +
       '<button type="button" class="cs-h" aria-expanded="' + o + '">' + ic(s[2]) +
       '<span class="cs-nm"><b>' + esc(s[0]) + '</b><small>' + sub + '</small></span>' +
       (function (h) { return '<span class="cs-hint' + (/effect/.test(h) ? ' soft' : '') + '">' + esc(h) + '</span>'; })(/class="cs-tag c"/.test(tag) ? hint(s, rank) : '') + (tag || '<span></span>') +
-      '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges' + (rank != null ? ' for this rank' : ' for the first rank') + '"' : '') + '>' + (cost != null ? coin(cost) : (r || s[4][0])[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : '') + '</span><i class="cs-car" aria-hidden="true"></i></button>' +
+      coCell(s, cr) + '<i class="cs-car" aria-hidden="true"></i></button>' +
       (o ? '<div class="cs-b">' + body(i) + '</div>' : '') + '</div>';
   }
   function draw() {
@@ -210,7 +239,7 @@
     if ((b = e.target.closest('[data-v]'))) { S.v = b.dataset.v; S.open = {}; draw(); url(); return; }
     if ((b = e.target.closest('[data-f]'))) { S.f = b.dataset.f; draw(); url(); return; }
     if ((b = e.target.closest('[data-clear]'))) { S.f = ''; S.q = ''; draw(); url(); return; }
-    if ((b = e.target.closest('[data-rk]'))) { var sp = b.closest('.cs-sp'), i = +sp.dataset.i; S.rk[i] = +b.dataset.rk; sp.querySelector('.cs-b').innerHTML = body(i); return; }
+    if ((b = e.target.closest('[data-rk]'))) { var sp = b.closest('.cs-sp'), i = +sp.dataset.i; S.rk[i] = +b.dataset.rk; sp.querySelector('.cs-b').innerHTML = body(i); if (sp.dataset.r == null) sp.querySelector('.cs-co').outerHTML = coCell(D.s[i], D.s[i][4][S.rk[i]]); return; }
     if ((b = e.target.closest('.cs-h'))) {
       var el = b.closest('.cs-sp'), j = +el.dataset.i, rank = el.dataset.r;
       if (rank != null) S.rk[j] = +rank;
@@ -258,7 +287,10 @@
       if (!db || !db.class) return;
       var first = !GAME, pts = {};
       if (db.talents) Object.keys(db.talents).forEach(function (k) { pts[+k] = +(db.talents[k] && db.talents[k].points) || 0; });   // points per talent tree
-      GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null };
+      var sp = {};   // spell power on your gear, by stat (splpwr all, spldmg damage, splheal healing, shasplpwr Shadow...)
+      if (db.gear) Object.keys(db.gear).forEach(function (k) { var st = db.gear[k] && db.gear[k].stats; if (st) Object.keys(st).forEach(function (n) { if (/spl(pwr|dmg|heal)$/.test(n)) sp[n] = (sp[n] || 0) + (+st[n] || 0); }); });
+      GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null, sp: Object.keys(sp).length ? sp : null,
+        tips: db.tips && typeof db.tips === 'object' ? db.tips : null };   // (Gear Snapshot 1.15) your spells as their tooltips show them
       // your file picks your class, unless the address asked for another one
       if (first && !P.get('c') && GAME.cls !== S.c && CL.some(function (x) { return x[0] === GAME.cls; })) load(GAME.cls); else if (D) draw();
     }).catch(function () {});

@@ -88,6 +88,19 @@ class Book:
         return {'lo': lo, 'hi': hi, 'per': int(num(r['EffectAuraPeriod'])), 'rad': r['EffectRadiusIndex_0'] if r['EffectRadiusIndex_0'] != '0' else r['EffectRadiusIndex_1'], 'chain': int(num(r['EffectChainTargets'])),
                 'misc': int(num(r['EffectMiscValue_0'])), 'combo': num(r['EffectPointsPerResource']), 'mult': num(r['EffectAmplitude'])}
 
+    def sp(self, sid):
+        """[spell power share, school mask, 1 = heal, base low, base high] for a direct hit or heal the game adds spell power to; None for the rest.
+        Measured 5 Dec (Jun, level 57 Demonology): Shadow Bolt Rank 8's tooltip 567-596 = (188-210 + 0.857 x his gear's 289 shadow damage) x ~1.30
+        (talents/buffs). So the files' numbers are the base, and the game's tooltip adds your spell power and talents."""
+        for i in range(3):
+            r = self.eff.get(str(sid), {}).get(i)
+            if not r or r['Effect'] not in ('2', '10'): continue
+            c = num(r['EffectBonusCoefficient'])
+            if c <= 0: return None
+            e = self.e(sid, i)
+            return [round(c, 3), int(num((self.misc.get(str(sid)) or {}).get('SchoolMask'))), int(r['Effect'] == '10'), round(abs(e['lo'])), round(abs(e['hi']))]
+        return None
+
     def m(self, sid):
         if self.cn is not None:
             r = self.cn.get(int(sid))
@@ -412,7 +425,8 @@ def main():
                 if st == 'c' and norm(ct) != norm(ft): ct, ft = marks(ct, ft)
                 rows.append([s, l, price.get(cls, {}).get(s), ft, ct if st == 'c' else '', ff, cf if st == 'c' and cf != ff else None, st,
                              cby.get(cs) if st == 'c' and cby.get(cs) != l else None, fb.desc.get(str(s), ('', '', ''))[0],
-                             cb.desc.get(str(cs), ('', '', ''))[0] if cs is not None and cs != s else None])   # which Classic rank it was compared with
+                             cb.desc.get(str(cs), ('', '', ''))[0] if cs is not None and cs != s else None,   # which Classic rank it was compared with
+                             fb.sp(s)])   # 11: what spell power adds (the game's tooltip includes it)
             status = 'n' if not cranks else 'c' if changed or len(cranks) != len(ranks) else ''
             n_ch += status == 'c'; n_new += status == 'n'
             m = fb.misc.get(str(ranks[-1][1])) or {}

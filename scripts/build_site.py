@@ -181,6 +181,8 @@ def header(active_cat=None, active_tool=None, active_top=None):
                 cur_attr(cur == 'quest'), ind(cur == 'quest', 'ws-ind')))
             items.append('<a href="/item/"%s title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span>%s</a>' % (
                 cur_attr(cur == 'item'), ind(cur == 'item', 'ws-ind')))   # item pages (5 Dec)
+            items.append('<a href="/rares/"%s title="Rares"><img src="%s" alt="" width="20" height="20"><span>Rares</span>%s</a>' % (
+                cur_attr(cur == 'rares'), icon_url('ability_hunter_snipershot'), ind(cur == 'rares', 'ws-ind')))   # rares (5 Dec)
         if 'leveling' in c['tools']:   # recipe pages (5 Dec): with the profession tools
             items.append('<a href="/recipe/"%s title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span>%s</a>' % (
                 cur_attr(cur == 'recipe'), ind(cur == 'recipe', 'ws-ind')))
@@ -481,7 +483,8 @@ def build_home(updates):
             'warlock': 'Demonology, 1 to 60', 'demons': 'Which books, and when'}
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
     EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
-                       ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True)],
+                       ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True),
+                       ('/rares/', icon_url('ability_hunter_snipershot'), 'Rares', 'Spots and own loot', num(_count('rares/data/rares.json', 'r'), 'rares'), 'Every rare monster on WoW Forever: every spot it can be at, and its own loot.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
@@ -821,6 +824,17 @@ def build_who():
     open(os.path.join(PUB, 'census/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
 
 
+def build_rares():
+    """Rares (5 Dec, wowf.io idea #14): every rare and rare elite on WoW Forever, zone by zone: numbered pins on the zone map,
+    every spot each can be at, its own loot. Drawn by /assets/rares.js from /rares/data/rares.json (scripts/rares.py, run by hand)."""
+    body = ('<div id="rr" class="rr"><p class="rr-meta">Loading the rares…</p></div>\n'
+            '<link rel="stylesheet" href="/assets/rares.css">\n<script src="/assets/gear-score.js" defer></script>\n<script src="/assets/rares.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'rares'), exist_ok=True)
+    page = own_page('/rares/', 'Rares · WoW Forever', 'Every rare and rare elite on WoW Forever, zone by zone: every spot each one can be at, '
+                    'its level, and the loot only it drops. The new Forever rares too.', body, active_top='rares')
+    open(os.path.join(PUB, 'rares/index.html'), 'w').write(add_art(page, CAT_OF.get('route')))
+
+
 def build_ah():
     """Auction house (5 Dec, wowf.io idea #7): everything listed on one auction house in the game's categories, with its
     usual price, a 14 day line and the cheapest listings. Drawn by /assets/ah.js from Blizzard's hourly data (site.js
@@ -841,7 +855,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/', '/rares/']
     paths += ['/item/', '/recipe/']
     for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
         try:
@@ -890,6 +904,7 @@ def main():
     build_who()
     build_crates()
     build_ah()
+    build_rares()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)

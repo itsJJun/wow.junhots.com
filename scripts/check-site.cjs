@@ -31,6 +31,8 @@
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
+//   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
+//            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
@@ -97,6 +99,18 @@ fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
 fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
   `["talents"] = {\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// a level 57 Warlock with Jun's 5 Dec gear spell power (Shadow Bolt check): 166 Shadow + 116 all spells + 7 spell damage = 289 Shadow damage
+const SPF = path.join(TMP, 'spf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(SPF));
+fs.writeFileSync(SPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 57,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795500000,\n["gear"] = {\n` +
+  `[1] = {\n["id"] = 14281,\n["stats"] = {\n["armor"] = 56,\n["shasplpwr"] = 93,\n},\n},\n[5] = {\n["id"] = 1,\n["stats"] = {\n["shasplpwr"] = 73,\n["splpwr"] = 60,\n},\n},\n` +
+  `[7] = {\n["id"] = 2,\n["stats"] = {\n["splpwr"] = 56,\n["spldmg"] = 7,\n["firsplpwr"] = 23,\n["splheal"] = 9,\n},\n},\n},\n` +
+  `["talents"] = {\n{\n["points"] = 17,\n},\n{\n["points"] = 31,\n},\n{\n["points"] = 0,\n},\n},\n}\n`);
+// the same Warlock with Gear Snapshot 1.15's own tooltips: Jun's in-game Shadow Bolt Rank 8 (567 to 596, 2.9 sec cast, 315 Mana)
+const SPT = path.join(TMP, 'spt', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(SPT));
+fs.writeFileSync(SPT, fs.readFileSync(SPF, 'utf8').replace('["time"] = 1795500000,', '["time"] = 1795500100,\n["addon"] = "1.15",\n["tips"] = {\n[11660] = {\n["d"] = "Sends a shadowy bolt at the enemy, causing 567 to 596 Shadow damage.",\n["c"] = 2900,\n["m"] = 315,\n},\n},'));
+// a level 12 Warlock holding Felweaver's Staff and nothing else (Rares: loot that's an upgrade for you, 5 Dec)
+const UPF = path.join(TMP, 'upf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(UPF));
+fs.writeFileSync(UPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 12,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n[16] = {\n["id"] = 284287,\n["name"] = "Felweaver's Staff",\n},\n},\n}\n`);
 // Waylaid Crates: 25 Tin Ore in the bags (fills Apprentice Ore's Tin Ore bundle), 5 Copper Ore in the bank
 const CRATES = path.join(TMP, 'crates', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(CRATES));
 fs.writeFileSync(CRATES, `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
@@ -353,6 +367,31 @@ function pages() {
     old === '/downloads/GearSnapshot.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Gear Snapshot shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Gear Snapshot file (got "${old}")`);
     const cur = await tagFor(`\t["addon"] = "${vers.GearSnapshot}",\n`);
     cur === '' ? ok('update', '/gear-upgrades/', 'the newest Gear Snapshot shows no Update') : fail('update', '/gear-upgrades/', 'Update shown although the file is from the newest Gear Snapshot');
+    // Jun 5 Dec: "Update" stayed after the new version was installed. The site only sees the save file, so the tag says
+    // both ways out (Get / Have it? /reload, load again), and loading the file the new version wrote clears it at once.
+    {
+      const pg = await newPage();
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(600);
+      const load = async (ver) => {
+        const f = path.join(TMP, 'upd2', ver, 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(f), { recursive: true });
+        fs.writeFileSync(f, snapText(1795000000).replace('GearSnapshotDB = {\n', `GearSnapshotDB = {\n\t["addon"] = "${ver}",\n`));
+        await openMenu(pg);
+        await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+        await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f);
+        await until(pg, async () => /Loaded/.test(await toastText(pg)));
+        await pg.keyboard.press('Escape');
+      };
+      const side = () => pg.evaluate(() => { const a = document.querySelector('.ws-fstat a.ws-upd'), h = document.querySelector('.ws-fstat .ws-updh');
+        return { tag: a ? a.textContent : '', hint: h ? h.textContent : '', tip: h ? h.title : '' }; });
+      await load('1.14'); await until(pg, async () => !!(await side()).tag, 3000);
+      const a1 = await side();
+      a1.tag === `Gear Snapshot ${vers.GearSnapshot}Get` && /^Have it\? \/reload, load again$/.test(a1.hint) && /\/reload or log out/.test(a1.tip)
+        ? ok('update', '/gear-upgrades/', `old file: "${a1.tag.replace(/Get$/, ' [Get]')}" + "${a1.hint}"`) : fail('update', '/gear-upgrades/', 'old file tag: ' + JSON.stringify(a1));
+      await load(vers.GearSnapshot); await until(pg, async () => !(await side()).tag, 3000);
+      const a2 = await side();
+      !a2.tag && !a2.hint ? ok('update', '/gear-upgrades/', `after /reload the new file (${vers.GearSnapshot}) clears the tag on the same page`) : fail('update', '/gear-upgrades/', 'tag stays after loading the new file: ' + JSON.stringify(a2));
+      await pg.context().close();
+    }
     const g = await tagFor('', 'guide', 'JunhotsGuideCharDB = {\n\t["name"] = "Testchar",\n\t["site"] = {\n\t\t["addon"] = "0.1.0",\n\t},\n}\n');
     g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
@@ -428,7 +467,8 @@ function pages() {
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ rows: document.querySelectorAll('.gm-row').length, on: [...document.querySelectorAll('.gm-row.on .gm-nm')].map(x => x.textContent),
       dots: document.querySelectorAll('.gm-d').length, pies: document.querySelectorAll('.gm-pie').length, ter: document.querySelectorAll('.gm-ter image').length,
-      zone: (document.querySelector('.gm-zl b') || {}).textContent, zlOff: !!document.querySelector('.gm-zl') && !document.querySelector('.gm-map .gm-zl'), key: !!document.querySelector('.gm-key'), heads: document.querySelectorAll('.gm-lh span').length, fills: [...new Set([...document.querySelectorAll('.gm-d:not(.gm-pie)')].map(c => c.getAttribute('fill')))], best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'), you: (document.querySelector('.gm-you') || {}).textContent,
+      zone: (document.querySelector('.gm-zl b') || {}).textContent, zlOff: !!document.querySelector('.gm-zl') && !document.querySelector('.gm-map .gm-zl'), key: !!document.querySelector('.gm-key'), heads: document.querySelectorAll('.gm-lh span').length, fills: [...new Set([...document.querySelectorAll('.gm-d:not(.gm-pie)')].map(c => c.getAttribute('fill')))], best: document.querySelectorAll('.gm-zb').length, firstCur: !!document.querySelector('.gm-zb.cur') && document.querySelector('.gm-zb').classList.contains('cur'),
+      world: new Set([...document.querySelectorAll('.gm-world .gm-wg')].map(g => g.dataset.n)).size, zo: document.querySelectorAll('.gm-world .gm-zo').length, wfills: [...new Set([...document.querySelectorAll('.gm-world .gm-wd')].map(c => c.getAttribute('stroke')))], you: (document.querySelector('.gm-you') || {}).textContent,
       sk: Object.fromEntries([...document.querySelectorAll('.gm-row')].map(r => [r.querySelector('.gm-nm').textContent, r.querySelector('.gm-sk').className.replace('gm-sk', '').trim()])) }));
     await pg.goto(BASE + 'gathering-map/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).dots > 0, 10000);
     let s = await st();
@@ -455,8 +495,37 @@ function pages() {
     await pg.keyboard.press('Escape');
     await until(pg, async () => /150/.test((await st()).you), 6000); s = await st();
     const good = s.on.every(n => ['or', 'ye', 'gr'].includes(s.sk[n]));
-    /Herbalism 150/.test(s.you) && /next: Fadeleaf at 160/.test(s.you) && s.key && s.zlOff && s.fills.every(f => ['#ff9a3d', '#ffd23f', '#5fd16a', '#a39d92'].includes(f)) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.firstCur
+    /Herbalism 150/.test(s.you) && /next: Fadeleaf at 160/.test(s.you) && s.key && s.zlOff && s.wfills.length && s.wfills.every(f => ['#ff9a3d', '#ffd23f', '#5fd16a', '#a39d92'].includes(f)) && s.sk['Liferoot'] === 'or' && s.sk['Kingsblood'] === 'ye' && s.sk['Bruiseweed'] === 'gr' && s.sk['Peacebloom'] === 'gy' && s.sk['Fadeleaf'] === 'no' && good && s.on.length && s.world && /Kalimdor/.test(s.zone)
       ? ok('gather', '/gathering-map/', `game file: Herbalism 150, opens ${s.zone} with ${s.on.join(', ')}`) : fail('gather', '/gathering-map/', `game file: "${s.you}", ${s.zone} (first best zone ${s.firstCur ? '' : 'NOT '}current), on ${s.on}, Liferoot ${s.sk['Liferoot']}, Kingsblood ${s.sk['Kingsblood']}, Bruiseweed ${s.sk['Bruiseweed']}, Peacebloom ${s.sk['Peacebloom']}, Fadeleaf ${s.sk['Fadeleaf']}`);
+    // both continents (Jun, 5 Dec: "should it not show both continents"): no zone in the address opens Kalimdor and the Eastern Kingdoms with
+    // every spot; each dot lands inside its own zone's shape; a zone shows its count on hover and opens on a click; Both continents goes back
+    await pg.goto(BASE + 'gathering-map/?n=peacebloom,silverleaf,earthroot', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); s = await st();
+    const dotsIn = await pg.evaluate(async () => {
+      const [d, mini] = await Promise.all([fetch('/gathering-map/data/nodes.json').then(r => r.json()), fetch('/level-route/data/maps/mini.json').then(r => r.json())]);
+      const C = { 1: [36799.81, 24533.2, 17066.6, 12799.9], 0: [35199.9, 23466.6, 16000, 7466.6] }, res = {};
+      for (const um of ['1413', '1429', '1426', '1412']) {
+        const zo = document.querySelector('.gm-zo[data-z="' + um + '"]'), b = mini.um[um], c = C[d.z[um][1]], pts = d.d[um]['0'] || d.d[um]['1'] || [];
+        let n = 0, inn = 0; const pt = zo.ownerSVGElement.createSVGPoint();
+        for (let j = 0; j + 1 < pts.length; j += 6) { const Y = b[4] - pts[j] / 100 * (b[4] - b[2]), X = b[3] - pts[j + 1] / 100 * (b[3] - b[1]); pt.x = (c[2] - Y) / c[0] * 1002; pt.y = (c[3] - X) / c[1] * 668; n++; if (zo.isPointInFill(pt)) inn++; }
+        res[d.z[um][0]] = n ? Math.round(inn / n * 100) : -1;
+      } return res; });
+    const allIn = Object.values(dotsIn).every(v => v >= 80);   // the outlines are drawn a little inside the zone edge
+    s.world === 3 && s.zo >= 38 && /^Kalimdor & Eastern Kingdoms/.test(s.zone) && !/[?&]z=/.test(pg.url()) && allIn
+      ? ok('gather', '/gathering-map/', `opens on both continents: ${s.zo} zones, dots inside their own zone (${Object.entries(dotsIn).map(([k, v]) => k + ' ' + v + '%').join(', ')})`)
+      : fail('gather', '/gathering-map/', 'both continents: ' + JSON.stringify({ world: s.world, zo: s.zo, zone: s.zone, url: pg.url(), dotsIn }));
+    const bar = pg.locator('.gm-zo[data-z="1413"]'), bb = await bar.boundingBox();
+    await pg.mouse.move(bb.x + bb.width * .55, bb.y + bb.height * .45); await until(pg, () => pg.evaluate(() => !document.querySelector('.gm-tip').hidden), 2000);
+    const tipTx = await pg.evaluate(() => document.querySelector('.gm-tip').textContent);
+    // a drag that ends on a zone does not open it; a click does
+    await pg.mouse.down(); await pg.mouse.move(bb.x + bb.width * .55 + 40, bb.y + bb.height * .45 + 10, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(250);
+    const afterDrag = await st();
+    await pg.mouse.move(1, 1); await pg.waitForTimeout(100);
+    const bb2 = await bar.boundingBox(); await pg.mouse.click(bb2.x + bb2.width * .55, bb2.y + bb2.height * .45);
+    await until(pg, async () => (await st()).zone === 'The Barrens', 3000); s = await st();
+    /^The Barrens/.test(tipTx) && /Click to open the zone/.test(tipTx) && afterDrag.world && s.zone === 'The Barrens' && s.dots > 50 && /[?&]z=1413/.test(pg.url())
+      ? ok('gather', '/gathering-map/', `a zone says "${tipTx.slice(0, 40)}…" on hover, a drag doesn't open it, a click opens The Barrens`) : fail('gather', '/gathering-map/', JSON.stringify({ tipTx, afterDrag: afterDrag.world, zone: s.zone, url: pg.url() }));
+    await pg.click('.gm-back'); await until(pg, async () => (await st()).world > 0, 3000); s = await st();
+    s.world === 3 && !/[?&]z=/.test(pg.url()) ? ok('gather', '/gathering-map/', '"Both continents" goes back, same herbs on') : fail('gather', '/gathering-map/', 'back: ' + JSON.stringify({ world: s.world, url: pg.url() }));
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
     await pg.context().close();
   }
@@ -538,9 +607,9 @@ function pages() {
       const r = await pg.evaluate(() => { const row = n => [...document.querySelectorAll('.cs-sp')].find(x => x.querySelector('.cs-nm b').textContent === n);
         return { imm: (row('Immolate').querySelector('.cs-hint') || {}).textContent, coe: (row('Curse of the Elements').querySelector('.cs-hint') || {}).textContent,
           cost: (row('Corruption').querySelector('.cs-co') || {}).title, head: [...document.querySelectorAll('.cs-colh span')].map(x => x.textContent).join(','), url: location.search,
-          free: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
-      /^damage −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !r.vague
-        ? ok('spells', '/class-spells/', `closed rows say what changed ("Immolate: ${r.imm}"), never just "tooltip changed", level 1 spells say Free`) : fail('spells', '/class-spells/', JSON.stringify(r));
+          free: (row('Summon Imp').querySelector('.cs-co') || {}).textContent, sbOpen: (row('Shadow Bolt').querySelector('.cs-co') || {}).textContent, vague: [...document.querySelectorAll('.cs-hint')].filter(x => /tooltip/.test(x.textContent)).length }; });
+      /^base damage −\d+ to −\d+%$/.test(r.imm) && /^learn \d+ levels sooner$/.test(r.coe) && /trainer charges/.test(r.cost) && r.head === 'Spell,What changed,Train cost' && /c=warlock/.test(r.url) && r.free === 'Free' && !/Free/.test(r.sbOpen) && !r.vague
+        ? ok('spells', '/class-spells/', `closed rows say what changed ("Immolate: ${r.imm}"), never just "tooltip changed", level 1 spells say Free, open Shadow Bolt (top rank) not`) : fail('spells', '/class-spells/', JSON.stringify(r));
     }
     // rank chip: rank 1 text
     await pg.click('.cs-sp.open .cs-rks button:first-child'); await pg.waitForTimeout(150); s = await st();
@@ -574,6 +643,44 @@ function pages() {
         chips: document.querySelectorAll('.cs-mc .cs-tag.t').length }; });
     mt.chips === 1 && /Fel Domination \(Demonology talent/.test(mt.chip || '') && /0 in Demonology/.test(mt.chip || '') && mt.off && !mt.others.length
       ? ok('spells', '/class-spells/?v=macros', 'Fast demon swap: Talent chip, greyed with 0 points in Demonology') : fail('spells', '/class-spells/?v=macros', JSON.stringify(mt));
+    // Jun's in-game Shadow Bolt Rank 8 (5 Dec, level 57 Demonology): 315 Mana, 2.9 sec cast, 567 to 596 Shadow damage. The tooltip adds his gear's
+    // 289 Shadow damage x 0.857 and his talents (one multiplier), so the files' base 188-210 must explain both ends with the same multiplier.
+    {
+      const wl = await (await fetch(BASE + 'class-spells/data/warlock.json')).json(), sbr = wl.s.find(x => x[0] === 'Shadow Bolt')[4].find(r => r[0] === 11660) || [];
+      const p = sbr[11] || [], mLo = 567 / (p[3] + p[0] * 289), mHi = 596 / (p[4] + p[0] * 289);
+      sbr[1] === 52 && sbr[5][0] === '315 Mana' && p[0] === 0.857 && p[1] === 32 && p[3] === 188 && p[4] === 210 && Math.abs(mLo - mHi) < 0.01 && mLo > 1 && mLo < 1.5
+        ? ok('spells', '/class-spells/data/warlock.json', `Shadow Bolt R8 = the game's: base 188-210 + 0.857 x spell power, talents x${mLo.toFixed(2)} at both ends gives Jun's 567-596; 315 Mana`)
+        : fail('spells', '/class-spells/data/warlock.json', 'Shadow Bolt R8 ' + JSON.stringify([sbr[1], sbr[5], p, mLo, mHi]));
+    }
+    // the open spell says what spell power adds; with a file it does the sum for your gear (Shadow: all-spell + spell damage + Shadow, not Fire or healing)
+    const pw = () => pg.evaluate(() => { const o = document.querySelector('.cs-sp.open'); return { pow: ((o && o.querySelector('.cs-pow')) || {}).textContent || '', tx: ((o && o.querySelector('.cs-tx')) || {}).textContent || '',
+      hint: ((document.querySelector('.cs-sp[data-i] .cs-hint, .cs-sp .cs-hint') || {}).textContent || '') }; });
+    await pg.goto(BASE + 'class-spells/?c=warlock&s=shadow-bolt', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    await pg.locator('.cs-sp.open .cs-rks button[title^="Rank 8,"]').click(); await until(pg, async () => /188 to 210/.test((await pw()).tx), 3000);
+    let spw = await pw();
+    // the open row's cost is the rank you are looking at, not rank 1's "Free" (board review 5 Dec)
+    const sbCo = await pg.evaluate(() => { const c = document.querySelector('.cs-sp.open .cs-co'); return c ? [c.title, c.textContent.trim()] : []; });
+    sbCo[0] === 'What the trainer charges for rank 8' && !/Free/.test(sbCo[1]) && /2.*30/.test(sbCo[1]) ? ok('spells', '/class-spells/?s=shadow-bolt', 'row cost follows the picked rank: R8 ' + sbCo[1]) : fail('spells', '/class-spells/?s=shadow-bolt', 'row cost with R8 open: ' + JSON.stringify(sbCo));
+    /^\+86%of your gear's Shadow damage is added in game, then talents and buffs$/.test(spw.pow) ? ok('spells', '/class-spells/?s=shadow-bolt', 'Shadow Bolt R8: "' + spw.pow.replace('%', '% ') + '"') : fail('spells', '/class-spells/?s=shadow-bolt', JSON.stringify(spw));
+    const sbHint = await pg.evaluate(() => { const r = [...document.querySelectorAll('.cs-sp')].find(x => /Shadow Bolt/.test(x.querySelector('.cs-nm b').textContent)); return ((r && r.querySelector('.cs-hint')) || {}).textContent || ''; });
+    /^base damage /.test(sbHint) ? ok('spells', '/class-spells/', 'Shadow Bolt row: "' + sbHint + '" (the base, before spell power)') : fail('spells', '/class-spells/', 'Shadow Bolt row hint: ' + sbHint);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SPF);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /^436 to 458/.test((await pw()).pow), 6000); spw = await pw();
+    /^436 to 458with your gear's 289 Shadow damage \(\+86% of it\), before talents and buffs$/.test(spw.pow) ? ok('spells', '/class-spells/?s=shadow-bolt', 'your gear: "' + spw.pow.replace('458', '458 ') + '"') : fail('spells', '/class-spells/?s=shadow-bolt', 'with a file: ' + JSON.stringify(spw));
+    // Gear Snapshot 1.15: the rank you know shows your own tooltip (gear, talents and buffs in it), and your cast time when it differs
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SPT);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, async () => /In your game, with your gear and talents/.test((await pw()).pow), 6000); spw = await pw();
+    const em = await pg.evaluate(() => [...document.querySelectorAll('.cs-sp.open .cs-pow.you em')].map(e => e.textContent).join(','));
+    /^In your game, with your gear and talentsSends a shadowy bolt at the enemy, causing 567 to 596 Shadow damage\. 2\.9 sec cast$/.test(spw.pow) && em === '567,596'
+      ? ok('spells', '/class-spells/?s=shadow-bolt', 'Gear Snapshot 1.15 file: Shadow Bolt R8 "' + spw.pow.replace('game', 'game: ') + '" (Jun\'s tooltip)') : fail('spells', '/class-spells/?s=shadow-bolt', 'tooltip file: ' + JSON.stringify({ spw, em }));
     pg.errs.length ? fail('spells', '/class-spells/', pg.errs.join(' | ')) : ok('spells', '/class-spells/', 'no script errors');
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
@@ -611,7 +718,7 @@ function pages() {
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
@@ -801,11 +908,120 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- rares: Rares (5 Dec, wowf.io idea #14): every rare on the zone map, every spot it can be at, its own loot ----
+  console.log('rares: rare monsters on the zone map');
+  {
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'rares', 'data', 'rares.json'), 'utf8')), bad = [];
+    for (const r of R.r) {
+      if (!R.z[r[6]]) bad.push(r[1] + ': zone ' + r[6]);
+      if (!r[7].length || r[7].some(v => !(v >= 0 && v <= 100))) bad.push(r[1] + ': spots');
+      if (!(r[2] >= 1 && r[2] <= 63 && r[3] >= r[2])) bad.push(r[1] + ': level ' + r[2]);
+      for (const i of r[8]) if (!R.i[i]) bad.push(r[1] + ': loot ' + i);
+      if (r[9] && !R.d[r[9]]) bad.push(r[1] + ': dungeon ' + r[9]);
+    }
+    for (const [k, z] of Object.entries(R.z)) if (z[4] && !fs.existsSync(path.join(ROOT, 'level-route', 'data', 'maps', k + '.webp'))) bad.push(z[0] + ': no map picture');
+    R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ zone: (document.querySelector('.rr-zl b') || {}).textContent, rows: document.querySelectorAll('.rr-r').length,
+      nums: [...document.querySelectorAll('.rr-r .rr-no')].map(x => x.textContent).join(','), pins: (() => { const n = {}; document.querySelectorAll('.rr-r').forEach(li => { n[li.dataset.id] = (li.querySelector('.rr-no') || {}).textContent; });
+        return [...document.querySelectorAll('.rr-pin text')].map(x => x.textContent).concat([...document.querySelectorAll('.rr-cl')].flatMap(c => c.dataset.ids.split(',').map(i => n[i]))).sort((a, b) => a - b).join(','); })(),
+      on: (document.querySelector('.rr-r.on .rr-tx b') || {}).textContent || '', rings: document.querySelectorAll('.rr-sp circle').length, loot: document.querySelectorAll('.rr-r.on .rr-loot a').length,
+      where: (document.querySelector('.rr-r.on .rr-where') || {}).textContent || '', news: document.querySelectorAll('.rr-r .rr-new').length, nomap: !!document.querySelector('.rr-map.grid .rr-nomap'),
+      ter: document.querySelectorAll('.rr-ter image').length, wide: document.documentElement.scrollWidth > innerWidth + 1, names: [...document.querySelectorAll('.rr-r .rr-tx b')].map(x => x.textContent) }));
+    await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    let s = await st();
+    s.zone === 'Durotar' && s.rows >= 8 && s.nums === s.pins && s.names.includes("Shal'ma") ? ok('rares', '/rares/?z=1411', `Durotar: ${s.rows} rares, pins numbered like the list`) : fail('rares', '/rares/?z=1411', JSON.stringify(s).slice(0, 300));
+    // pick one: every spot it can be at, its own loot, kept in the address and after a reload
+    await pg.click('.rr-r:has(.rr-tx b:text-is("Shal\'ma")) .rr-rb'); await until(pg, async () => (await st()).on === "Shal'ma");
+    s = await st();
+    const sp = R.r.find(r => r[1] === "Shal'ma")[7].length / 2;
+    s.rings === sp && s.loot >= 1 && new RegExp('any of ' + sp + ' spots').test(s.where) && /[?&]r=276198/.test(pg.url()) ? ok('rares', '/rares/?z=1411', `Shal'ma: ${s.rings} spots on the map, ${s.loot} loot`) : fail('rares', '/rares/?z=1411', `picked: ${JSON.stringify(s).slice(0, 300)}`);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).on !== '', 10000);
+    // (the mouse stays where the row button was; after the reload the picked row scrolls into view, so another row can sit
+    // under it, and hovering a row shows that rare's spots: move the mouse off the page, as a person would)
+    await pg.mouse.move(1, 1); await until(pg, async () => (await st()).rings === sp, 3000); s = await st();
+    s.on === "Shal'ma" && s.rings === sp ? ok('rares', '/rares/', 'a picked rare stays after a reload') : fail('rares', '/rares/', `after a reload: "${s.on}", ${s.rings} spots`);
+    // a pin on the map picks its rare too
+    await pg.click('.rr-pin:not(.on)', { force: true }); await pg.waitForTimeout(250); s = await st();
+    s.on && s.on !== "Shal'ma" && s.rings > 0 ? ok('rares', '/rares/', `a pin picks its rare (${s.on})`) : fail('rares', '/rares/', 'clicking a pin did not pick its rare');
+    // zoom in: the real ground comes in, every picture exists
+    const m = await pg.$('.rr-map'), bx = await m.boundingBox();
+    for (let i = 0; i < 6; i++) { await pg.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.mouse.wheel(0, -200); await pg.waitForTimeout(100); }
+    await until(pg, async () => (await st()).ter > 0); await pg.waitForTimeout(600); s = await st();
+    s.ter > 0 && !pg.missing.length ? ok('rares', '/rares/', `zoomed in: ${s.ter} ground pictures`) : fail('rares', '/rares/', `zoomed in: ${s.ter} ground pictures, missing ${pg.missing.slice(0, 3)}`);
+    // New in Forever: only the new ones
+    await pg.click('.rr-seg [data-f="new"]'); await pg.waitForTimeout(200); s = await st();
+    s.rows >= 2 && s.news === s.rows && /[?&]f=new/.test(pg.url()) ? ok('rares', '/rares/?f=new', `Durotar new in Forever: ${s.names.join(', ')}`) : fail('rares', '/rares/?f=new', JSON.stringify(s).slice(0, 300));
+    await pg.click('.rr-seg [data-f=""]');
+    // search by loot finds the rare in another zone; picking it opens that zone
+    await pg.fill('.rr-q', "ghostfang's steps"); await pg.waitForTimeout(200); s = await st();
+    const one = s.names.length === 1 && s.names[0] === 'Ghostfang';
+    await pg.click('.rr-r .rr-rb'); await pg.waitForTimeout(250); s = await st();
+    one && s.zone === 'Dun Morogh' && s.on === 'Ghostfang' && s.rings > 0 ? ok('rares', '/rares/', 'loot search finds Ghostfang and opens Dun Morogh') : fail('rares', '/rares/', `loot search: ${one ? 'found' : 'not found'}, then ${s.zone} / "${s.on}"`);
+    // a new zone with no map yet: says so, and still shows the spots on a grid by map position
+    await pg.goto(BASE + 'rares/?z=a16593', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    await pg.click('.rr-r .rr-rb'); await pg.waitForTimeout(200); s = await st();
+    s.zone === 'Zephras Isle' && s.nomap && s.rings > 0 && /any of \d+ spots/.test(s.where) ? ok('rares', '/rares/?z=a16593', `Zephras Isle (no map yet): ${s.rows} rares, ${s.rings} spots on a grid`) : fail('rares', '/rares/?z=a16593', JSON.stringify(s).slice(0, 300));
+    // a rare by a dungeon's door says so and links the dungeon (board review 2: Ambassador Bloodrage, Razorfen Downs)
+    await pg.goto(BASE + 'rares/?z=1413&r=7895', { waitUntil: 'load' }); await until(pg, async () => (await st()).on !== '', 10000);
+    const dg = await pg.evaluate(() => { const a = document.querySelector('.rr-r.on .rr-dg'); return a ? [a.textContent, a.getAttribute('href')] : null; });
+    dg && dg[0] === 'By the Razorfen Downs entrance' && dg[1] === '/dungeons/#razorfen-downs' && Object.keys(R.d).length >= 5
+      ? ok('rares', '/rares/?r=7895', `Ambassador Bloodrage: "${dg[0]}", links its dungeon (${R.r.filter(r => r[9]).length} rares by a dungeon door)`) : fail('rares', '/rares/?r=7895', JSON.stringify(dg));
+    // The Barrens (board review 2): no two markers cover each other, close ones are a bubble with a count, a key says what the colours mean
+    await pg.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); await pg.waitForTimeout(200);
+    const ov = () => pg.evaluate(() => { const b = [...document.querySelectorAll('.rr-pin circle, .rr-cl rect')].map(c => c.getBoundingClientRect()); let n = 0;
+      for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const dx = (b[i].x + b[i].width / 2) - (b[j].x + b[j].width / 2), dy = (b[i].y + b[i].height / 2) - (b[j].y + b[j].height / 2);
+        if (Math.abs(dx) < (b[i].width + b[j].width) / 2 - 3 && Math.abs(dy) < (b[i].height + b[j].height) / 2 - 3) n++; }
+      return { n, pins: document.querySelectorAll('.rr-pin').length, cl: [...document.querySelectorAll('.rr-cl')].map(c => c.dataset.ids.split(',').length), key: (document.querySelector('.rr-key') || {}).textContent || '' }; });
+    let o = await ov(); s = await st();
+    o.n === 0 && o.cl.length > 0 && s.nums === s.pins && /Rare elite/.test(o.key) && /Close together/.test(o.key)
+      ? ok('rares', '/rares/?z=1413', `The Barrens: no markers cover each other, ${o.cl.length} bubbles (${o.cl.join(', ')}), key under the map`) : fail('rares', '/rares/?z=1413', JSON.stringify({ o, nums: s.nums, pins: s.pins }).slice(0, 300));
+    // hover a bubble: who is in it; click it: zoom in and its rares get their own pins
+    const big = await pg.$$eval('.rr-cl', cs => { let i = 0; cs.forEach((c, k) => { if (c.dataset.ids.split(',').length > cs[i].dataset.ids.split(',').length) i = k; }); return i; });
+    // (a locator, not an element: leaving a hovered list row redraws the map, so a held element can be gone)
+    const ids0 = (await pg.$$eval('.rr-cl', (cs, i) => cs[i].dataset.ids, big)).split(','), cl0 = pg.locator('.rr-cl[data-ids="' + ids0.join(',') + '"]');
+    await pg.mouse.move(1, 1); await cl0.hover({ force: true }); await pg.waitForTimeout(120);
+    const tip = await pg.$eval('.rr-tip', t => ({ hid: t.hidden, n: t.querySelectorAll('.rr-tl li').length }));
+    await cl0.click({ force: true }); await pg.waitForTimeout(250); o = await ov();
+    const own = await pg.$$eval('.rr-pin', (ps, ids) => ps.filter(p => ids.includes(p.dataset.id)).length, ids0);
+    !tip.hid && tip.n === ids0.length && own >= 2 && o.n === 0 ? ok('rares', '/rares/?z=1413', `a bubble of ${ids0.length} lists them on hover; a click zooms in (${own} own pins)`) : fail('rares', '/rares/?z=1413', JSON.stringify({ tip, own, o }).slice(0, 300));
+    pg.errs.length ? fail('rares', '/rares/', pg.errs.join(' | ')) : ok('rares', '/rares/', 'no script errors');
+    // your level (My character 57): Durotar's rares give no XP, so they fade, and the key says why
+    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ level: 57 })));
+    await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    const lo = await pg.evaluate(() => ({ rows: document.querySelectorAll('.rr-r').length, lo: document.querySelectorAll('.rr-r.lo').length, pins: document.querySelectorAll('.rr-pin.lo, .rr-cl.lo').length, key: (document.querySelector('.rr-key') || {}).textContent }));
+    await pg.goto(BASE + 'rares/?z=1452', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    const hi = await pg.evaluate(() => document.querySelectorAll('.rr-r.lo').length);
+    await pg.evaluate(() => localStorage.removeItem('wf-char'));
+    lo.rows > 0 && lo.lo === lo.rows && lo.pins > 0 && /no XP for you at level 57/.test(lo.key) && hi === 0
+      ? ok('rares', '/rares/', `level 57: Durotar's ${lo.rows} rares fade (no XP), Winterspring's don't`) : fail('rares', '/rares/', JSON.stringify({ lo, hi }));
+    // a level 12 Warlock's game file: loot that beats what they wear is marked (cloth, cloak, ring), not what they can't use
+    // (axe, shield, leather) nor the staff they already hold
+    await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+    await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), UPF);
+    await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
+    await until(pg, async () => (await pg.$$('.rr-upm')).length > 0, 8000);
+    const up = await pg.evaluate(() => [...document.querySelectorAll('.rr-r')].filter(li => li.querySelector('.rr-upm')).map(li => li.querySelector('.rr-tx b').textContent).sort().join(','));
+    await pg.click('.rr-r:has(.rr-tx b:text-is("Shal\'ma")) .rr-rb'); await pg.waitForTimeout(200);
+    const tag = await pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || '');
+    // and every page's upgrade label (WSGEAR.upgradeLabel): a real gain, an empty slot, and a +0.1 that is noise
+    const lab = await pg.evaluate(() => [WSGEAR.upgradeLabel(12, 10), WSGEAR.upgradeLabel(3, 0), WSGEAR.upgradeLabel(10.1, 10), WSGEAR.upgradeLabel(9, 10)]);
+    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+2.0|fills an empty slot||'
+      ? ok('rares', '/rares/', `game file (Warlock 12): ${up.split(',').length} rares drop something for you ("${tag}"); labels: +2.0, empty slot, +0.1 not marked`) : fail('rares', '/rares/', JSON.stringify({ up, tag, lab }));
+    await pg.context().close();
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.rr-r')).length > 0, 10000);
+    const w = await ph.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1, map: (document.querySelector('.rr-map') || {}).clientWidth || 0 }));
+    !w.wide && w.map > 300 ? ok('rares', '/rares/ (phone)', 'fits a 390px phone, map first') : fail('rares', '/rares/ (phone)', JSON.stringify(w));
+    await ph.context().close();
+  }
+
   // ---- crest: every tool page has its icon in the gold ring by the title and faded art behind, never over the page (5 Dec, idea #2) ----
   console.log('crest: tool page titles');
   {
     const pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' });
-    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|item|recipe|waylaid-crates)\//.test(u)));
+    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|item|recipe|waylaid-crates|rares)\//.test(u)));
     const bad = [];
     for (const u of tools) {
       await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });
@@ -1144,6 +1360,39 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- craft: Craft finder + Profession leveling: the 9 missing crafts, Mooncloth's cooldown, vendor prices only from unlimited stock (board review 5 Dec) ----
+  {
+    // 5 Dec (board review): the 9 crafts the data left out are in both tools (scripts/craft_extra.py). Mooncloth says
+    // "once every 4 days" and never makes a leveling step; a vendor price counts only where a vendor has unlimited stock
+    // (Auctionator remembers limited ones too: Strange Dust), on prices from the page and from your own file.
+    const NINE = [18560, 1294289, 1230117, 4508, 1244645, 1244646, 1244647, 1244648, 1231583];
+    let p = 'tailoring-finder/', pg = await newPage();
+    await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    const f = await pg.evaluate(n => ({ nine: BUILTIN.recipes.filter(r => n.includes(r.sp)).length, lim: BUILTIN.vlim.includes('10940') && !('10940' in BUILTIN.vendor) }), NINE);
+    await pg.fill('#q', 'mooncloth'); await pg.waitForTimeout(800);
+    const row = await pg.evaluate(() => { const r = [...document.querySelectorAll('#rows tr')].find(tr => { const n = tr.querySelector('.rname span[data-item]'); return n && n.textContent === 'Mooncloth'; }); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+    f.nine === 9 && f.lim && /once every 4 days/.test(row) && /from Qia \(Everlook/.test(row)
+      ? ok('craft', '/' + p, 'the 9 missing crafts are in; Mooncloth: "once every 4 days", pattern from Qia; Strange Dust has no vendor price')
+      : fail('craft', '/' + p, JSON.stringify({ f, row: row.slice(0, 160) }));
+    pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    p = 'profession-leveling/'; pg = await newPage();
+    await pg.goto(BASE + p + '#tailoring', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#steps .shead').length > 0), 8000);
+    const nine = await pg.evaluate(n => Object.values(DATA.profs).flatMap(x => x.recipes).filter(r => n.includes(r.id)).length, NINE);
+    const steps = await pg.evaluate(() => [...document.querySelectorAll('#steps .shead .nm')].map(e => (e.childNodes[0] || {}).textContent || '').map(t => t.trim()));
+    // your own Auctionator file says a vendor sold Strange Dust (limited stock), Copper Rod and Simple Wood (unlimited)
+    await pg.evaluate(() => { const s = JSON.parse(localStorage.getItem('prof-leveling-v1') || '{}'); s.market = { prices: {}, vendor: { '10940': 1, '6217': 1, '4470': 1 }, scan: DATA.scan + 1, items: 3, name: 'Auctionator.lua' }; localStorage.setItem('prof-leveling-v1', JSON.stringify(s)); });
+    await pg.goto(BASE + p + '#enchanting', { waitUntil: 'load' }); await pg.reload({ waitUntil: 'load' });   // (a new #hash alone doesn't reload)
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#shop tr').length > 3), 8000);
+    const shop = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('#shop tr')].map(tr => [...tr.cells].map(c => c.textContent.trim())).filter(c => c.length > 2).map(c => [c[0], c.join(' ')])));
+    const vend = n => /Vendor/.test(Object.entries(shop).find(([k]) => k.startsWith(n))?.[1] || '');
+    const has = n => Object.keys(shop).some(k => k.startsWith(n));
+    nine === 9 && steps.length && !steps.includes('Mooncloth') && has('Strange Dust') && !vend('Strange Dust') && vend('Copper Rod')
+      ? ok('craft', '/' + p, `the 9 crafts are in; no Mooncloth step in ${steps.length} Tailoring steps; your file's vendor price counts for Copper Rod, not for Strange Dust (limited stock)`)
+      : fail('craft', '/' + p, JSON.stringify({ nine, moon: steps.includes('Mooncloth'), dust: shop['Strange Dust'], rod: Object.keys(shop).filter(k => /Rod|Dust/.test(k)) }));
+    pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
   // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----
   console.log('search: one box finds tools, dungeons, zones, quests and items from any page');
   {
