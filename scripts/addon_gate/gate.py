@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Junhots addon release gate (Jun 5 Dec: "a quality check with every update, and is it compatible with other addons?").
+
+Every release of every Junhots addon runs this before it ships or is installed on Jun's PC:
+
+  python3 scripts/addon_gate/gate.py <addon folder or .zip> [--log General.log] [--sv SavedVariables.lua ...]
+
+It checks, against the third-party addons Jun has installed (thirdparty.json, from fingerprint.py) and our other addons:
+  1. Clashes:   globals, named frames, slash commands, saved variables, key bindings that another addon also uses.
+  2. Forever:   events WoW Forever refuses to addons (the "blocked from an action" popup), the combat log, protected
+                calls, ReloadUI, Hide/SetAlpha on UIParent, writes on Blizzard frames, old global APIs Forever
+                removed (known_missing.json: a bare call is an error, a guarded one is fine).
+  3. Load test: every file of the addon runs in a stand-in game (loadtest.py, LuaJIT): no Lua error while loading or in
+                ADDON_LOADED / PLAYER_LOGIN / PLAYER_ENTERING_WORLD, every handler under the time budget (Jun 5 Dec:
+                Junhots Guide's login ran past the game's script time limit and every addon stopped working).
+  4. Game log:  with --log, any Lua error from this addon in Jun's Logs/General.log since its files were installed.
+  5. Overlaps:  what it shares with DialogueUI, OpenMap and the rest (quest-window events, map hooks, tooltip hooks):
+                not errors, but the list the reviewer pass (REVIEW.md) must look at.
+
+Exit code 0 = pass. A line can say it is fine on purpose: "-- gate: ok <why>" on that line or the one above; a global
+the addon means to own: "-- gate-allow-global: Name <why>" anywhere in its files.
+"""
+import hashlib, json, os, re, shutil, sys, tempfile, time, zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import fingerprint as FP  # noqa: E402
+
+OURS = re.compile(r'^(Junhots|!Junhots|GearSnapshot)')
+# names every addon may write without owning them (shared embeddable libraries carry their own versioning)
+SHARED = {'LibStub', 'BINDING_HEADER_OTHER'}
+# WoW Forever runs the newer ("Midnight") addon rules: these events are refused (DBM's own Forever list + every combat
+# log sub-event). Asking for one shows "<addon> has been blocked from an action only available to the Blizzard UI".
+FORBIDDEN_EVENTS = {'COMBAT_LOG_EVENT_UNFILTERED', 'COMBAT_LOG_EVENT', 'INSTANCE_ENCOUNTER_ENGAGE_UNIT', 'CHAT_MSG_MONSTER_YELL',
+                    'CHAT_MSG_MONSTER_SAY', 'CHAT_MSG_MONSTER_EMOTE', 'CHAT_MSG_MONSTER_WHISPER', 'CHAT_MSG_RAID_BOSS_EMOTE',
+                    'CHAT_MSG_RAID_BOSS_WHISPER', 'RAID_BOSS_EMOTE', 'RAID_BOSS_WHISPER', 'UNIT_DIED', 'UNIT_DESTROYED',
+                    'PARTY_KILL'}
+FORBIDDEN_PREFIX = ('SPELL_', 'SWING_', 'RANGE_', 'DAMAGE_SHIELD', 'ENVIRONMENTAL_')
+# events proven fine in game from an addon (wow-forever-restricted-api memory)
+UNIT_OK = {'UNIT_SPELLCAST_SUCCEEDED', 'UNIT_INVENTORY_CHANGED', 'UNIT_PET', 'UNIT_NAME_UPDATE', 'UNIT_QUEST_LOG_CHANGED',
+           'UNIT_AURA', 'UNIT_LEVEL', 'UNIT_MODEL_CHANGED', 'UNIT_PORTRAIT_UPDATE', 'UNIT_SPELLCAST_START',
+           'UNIT_SPELLCAST_STOP', 'UNIT_SPELLCAST_CHANNEL_START', 'UNIT_SPELLCAST_CHANNEL_STOP', 'UNIT_SPELLCAST_INTERRUPTED',
+           'UNIT_SPELLCAST_FAILED', 'UNIT_ENTERED_VEHICLE', 'UNIT_EXITED_VEHICLE', 'UNIT_FACTION', 'UNIT_FLAGS',
+           'UNIT_TARGET', 'UNIT_STATS', 'UNIT_RESISTANCES', 'UNIT_ATTACK_POWER', 'UNIT_RANGEDDAMAGE', 'UNIT_DAMAGE',
+           'UNIT_MAXHEALTH', 'UNIT_HEALTH', 'UNIT_POWER_UPDATE', 'UNIT_MAXPOWER', 'UNIT_DISPLAYPOWER', 'UNIT_PET_EXPERIENCE',
+           'UNIT_PET_TRAINING_POINTS', 'UNIT_HAPPINESS', 'UNIT_SPELL_HASTE', 'UNIT_ATTACK_SPEED'}
+PROTECTED = ['CastSpellByName', 'CastSpellByID', 'CastSpell', 'UseContainerItem', 'UseAction', 'UseInventoryItem', 'UseItemByName',
+             'TargetUnit', 'TargetNearest', 'TargetNearestEnemy', 'TargetLastTarget', 'AssistUnit', 'ClearTarget', 'FocusUnit',
+             'ClearFocus', 'RunMacro', 'RunMacroText', 'SpellStopCasting', 'SpellTargetUnit', 'StartAttack', 'StopAttack',
+             'AttackTarget', 'PetAttack', 'InteractUnit', 'JumpOrAscendStart', 'MoveForwardStart', 'ToggleAutoRun', 'ToggleRun',
+             'CameraOrSelectOrMoveStart', 'SetBinding', 'SetBindingClick', 'SetBindingSpell', 'SetBindingItem',
+             'SetBindingMacro', 'SetOverrideBinding', 'SetOverrideBindingClick', 'ClearOverrideBindings', 'CancelUnitBuff',
+             'CancelShapeshiftForm', 'PickupContainerItem', 'HideUIPanel', 'ShowUIPanel', 'ToggleFrame', 'ToggleGameMenu',
+             'CloseAllWindows', 'TakeTaxiNode', 'ReloadUI']
+# old global APIs that newer clients moved into C_ namespaces. Forever is a newer client: calling one bare can be
+# "attempt to call a nil value". VERIFIED_MISSING were seen missing in Jun's own game log; the rest must be guarded.
+LEGACY = {'GetItemInfo': 'C_Item.GetItemInfo', 'GetItemInfoInstant': 'C_Item.GetItemInfoInstant', 'GetItemIcon': 'C_Item.GetItemIconByID',
+          'GetItemCount': 'C_Item.GetItemCount', 'GetItemSpell': 'C_Item.GetItemSpell', 'GetItemCooldown': 'C_Item.GetItemCooldown',
+          'IsEquippableItem': 'C_Item.IsEquippableItem', 'GetItemQualityColor': 'C_Item.GetItemQualityColor',
+          'GetDetailedItemLevelInfo': 'C_Item.GetDetailedItemLevelInfo', 'IsUsableItem': 'C_Item.IsUsableItem',
+          'GetContainerNumSlots': 'C_Container.GetContainerNumSlots', 'GetContainerItemInfo': 'C_Container.GetContainerItemInfo',
+          'GetContainerItemLink': 'C_Container.GetContainerItemLink', 'GetContainerItemID': 'C_Container.GetContainerItemID',
+          'GetContainerNumFreeSlots': 'C_Container.GetContainerNumFreeSlots', 'GetSpellInfo': 'C_Spell.GetSpellInfo',
+          'GetSpellTexture': 'C_Spell.GetSpellTexture', 'GetSpellCooldown': 'C_Spell.GetSpellCooldown',
+          'GetSpellLink': 'C_Spell.GetSpellLink', 'GetSpellDescription': 'C_Spell.GetSpellDescription',
+          'IsUsableSpell': 'C_Spell.IsSpellUsable', 'GetAddOnMetadata': 'C_AddOns.GetAddOnMetadata',
+          'IsAddOnLoaded': 'C_AddOns.IsAddOnLoaded', 'GetAddOnInfo': 'C_AddOns.GetAddOnInfo', 'GetNumAddOns': 'C_AddOns.GetNumAddOns',
+          'LoadAddOn': 'C_AddOns.LoadAddOn', 'EnableAddOn': 'C_AddOns.EnableAddOn', 'DisableAddOn': 'C_AddOns.DisableAddOn',
+          'GetMouseFocus': 'GetMouseFoci', 'UnitAura': 'C_UnitAuras.GetAuraDataByIndex', 'UnitBuff': 'C_UnitAuras.GetBuffDataByIndex',
+          'UnitDebuff': 'C_UnitAuras.GetDebuffDataByIndex', 'GetNumQuestLogEntries': 'C_QuestLog.GetNumQuestLogEntries',
+          'GetQuestLogTitle': 'C_QuestLog.GetInfo', 'SelectQuestLogEntry': 'C_QuestLog.SetSelectedQuest',
+          'GetQuestLogIndexByID': 'C_QuestLog.GetLogIndexForQuestID', 'IsQuestFlaggedCompleted': 'C_QuestLog.IsQuestFlaggedCompleted',
+          'GetNumGossipOptions': 'C_GossipInfo.GetOptions', 'GetGossipOptions': 'C_GossipInfo.GetOptions',
+          'EasyMenu': 'MenuUtil', 'UIDropDownMenu_Initialize': 'MenuUtil', 'InterfaceOptions_AddCategory': 'Settings.RegisterCanvasLayoutCategory'}
+# another addon's function that does heavy work in one go: other addons must use the sliced one (Jun 5 Dec: Junhots
+# Guide called JunhotsTravel.Route up to 24 times in one handler, 15 ms-1.5 s each -> 27-33 s frozen at Camp Mojache,
+# every addon stopped, NPCs not clickable; Travel 1.12.38 adds RouteAsync). Any reference counts (an alias is a call).
+SLICED_ONLY = {'JunhotsTravel.Route': ('JunhotsTravel', 'JunhotsTravel.RouteAsync(..., callback)')}
+PANELS = {'ShowUIPanel', 'HideUIPanel', 'ToggleFrame', 'CloseAllWindows', 'ToggleGameMenu'}
+KNOWN_FILE = os.path.join(HERE, 'known_missing.json')
+
+
+def load_json(p, default):
+    try:
+        with open(p) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+class Report:
+    def __init__(self, addon):
+        self.addon, self.errors, self.warns, self.overlaps, self.notes = addon, [], [], [], []
+
+    def err(self, s): self.errors.append(s)
+    def warn(self, s): self.warns.append(s)
+    def overlap(self, s): self.overlaps.append(s)
+    def note(self, s): self.notes.append(s)
+
+    def text(self):
+        out = [f'== Addon gate: {self.addon}  ->  {"PASS" if not self.errors else "FAIL"}  '
+               f'({len(self.errors)} errors, {len(self.warns)} warnings, {len(self.overlaps)} overlaps for the reviewer)']
+        for title, rows in (('ERRORS (fix before shipping)', self.errors), ('Warnings', self.warns),
+                            ('Overlaps with other addons (reviewer pass: REVIEW.md)', self.overlaps), ('Notes', self.notes)):
+            if rows:
+                out.append(f'-- {title}')
+                out += ['  ' + r for r in rows]
+        return '\n'.join(out)
+
+
+def addon_dir_from(path, tmp):
+    if path.lower().endswith('.zip'):
+        with zipfile.ZipFile(path) as z:
+            z.extractall(tmp)
+        tops = [d for d in os.listdir(tmp) if os.path.isdir(os.path.join(tmp, d))]
+        if len(tops) != 1:
+            sys.exit(f'{path}: expected one addon folder in the zip, found {tops}')
+        return os.path.join(tmp, tops[0])
+    return os.path.normpath(path)
+
+
+def lua_files(d):
+    for root, _, fs in os.walk(d):
+        for f in fs:
+            if f.lower().endswith('.lua'):
+                yield os.path.join(root, f)
+
+
+def suppressed(lines, n):
+    """'-- gate: ok' on line n (1-based) or the line above."""
+    return any('gate: ok' in lines[i] for i in (n - 1, n - 2) if 0 <= i < len(lines))
+
+
+def check_static(d, fp, rep, others):
+    name = fp['addon']
+    allow_globals = set(SHARED)
+    srcs = {}
+    for p in lua_files(d):
+        s = FP.read(p)
+        srcs[os.path.relpath(p, d).replace('\\', '/')] = s
+        for m in re.finditer(r'gate-allow-global:\s*([\w.]+)', s):
+            allow_globals.add(m.group(1))
+    prefix = re.sub(r'^!', '', name)
+    own_re = re.compile(r'^(_?' + re.escape(prefix) + r'|SLASH_' + re.escape(prefix.upper()) + r'|BINDING_(HEADER|NAME)_.*'
+                        + re.escape(prefix.upper()) + r'|' + re.escape(prefix) + r'|JunhotsKit)', re.I)
+
+    # 1. clashes
+    def owners(kind, key):
+        return sorted(o['addon'] for o in others.values() if key in o.get(kind, {}) and o['addon'] != name)
+    for g, where in sorted(fp['globals'].items()):
+        if g in fp['savedvars']:
+            continue
+        clash = [o for o in owners('globals', g) if not (g == 'JunhotsKit' and OURS.match(o))]
+        if clash and g not in allow_globals:
+            rep.err(f'global {g} is also written by {", ".join(clash)} ({where[0]})')
+        elif not own_re.match(g) and g not in allow_globals:
+            rep.warn(f'global {g} is not named after the addon ({where[0]}): another addon could take it; '
+                     f'make it local, or add "-- gate-allow-global: {g} <why>"')
+    for fr, where in sorted(fp['frames'].items()):
+        clash = owners('frames', fr)
+        if clash:
+            rep.err(f'frame name {fr} is also used by {", ".join(clash)} ({where[0]})')
+    for sl, where in sorted(fp['slash'].items()):
+        clash = owners('slash', sl)
+        if clash and not any('gate: ok' in srcs.get(w.split(':')[0], '').split('\n')[int(w.split(':')[1]) - 1]
+                             for w in where if ':' in w and w.split(':')[1].isdigit()):
+            rep.err(f'slash command {sl} is also registered by {", ".join(clash)} ({where[0]}); the one loaded last wins')
+    for sv in fp['savedvars']:
+        clash = sorted(o['addon'] for o in others.values() if sv in o.get('savedvars', []) and o['addon'] != name)
+        if clash:
+            rep.err(f'saved variable {sv} is also saved by {", ".join(clash)}: they overwrite each other')
+    for b in fp['bindings']:
+        clash = sorted(o['addon'] for o in others.values() if b in o.get('bindings', []) and o['addon'] != name)
+        if clash:
+            rep.err(f'key binding {b} also defined by {", ".join(clash)}')
+
+    # 2. Forever rules + taint
+    known = load_json(KNOWN_FILE, {})
+    for rel, s in sorted(srcs.items()):
+        if '/Libs/' in '/' + rel and 'JunhotsKit' not in rel:
+            continue  # third-party libraries embedded as-is (their authors' code)
+        if len(s) > 400 * 1024 and s.count('function') < len(s) / 20000:
+            continue  # data tables
+        code = FP.strip_comments(s)
+        lines, raw = code.split('\n'), s.split('\n')
+        for n, ln in enumerate(lines, 1):
+            if suppressed(raw, n):
+                continue
+            at = f'{rel}:{n}'
+            near_reg = re.search(r'Register|ipairs\s*\(\s*\{|\.On\s*\(', ln) or any('RegisterEvent' in x for x in lines[n:n + 3])
+            if near_reg:
+                for ev in re.findall(r'"([A-Z][A-Z0-9_]+)"', ln):
+                    if ev in FORBIDDEN_EVENTS or ev.startswith(FORBIDDEN_PREFIX) or \
+                            (ev.startswith('UNIT_') and ev not in UNIT_OK and 'RegisterUnitEvent' not in ln):
+                        rep.err(f'{at}: asks for the event {ev}, which WoW Forever refuses to addons (login popup)')
+            for api, (owner, use) in SLICED_ONLY.items():
+                if fp['addon'] != owner and re.search(r'\b' + re.escape(api) + r'\b', ln):
+                    rep.err(f'{at}: uses {api}, which can take over a second per call and freezes the game when called '
+                            f'from an event or tick (Jun 5 Dec, Camp Mojache); use {use}')
+            if re.search(r'\bCombatLogGetCurrentEventInfo\s*\(', ln):
+                rep.err(f'{at}: reads the combat log (refused on Forever)')
+            for p in PROTECTED:
+                if re.search(r'(?<![\w.:"\'])' + p + r'\s*\(', ln):
+                    if p.startswith('SetBinding') and any('InCombatLockdown()' in x for x in lines[max(0, n - 13):n]):
+                        continue
+                    if p in PANELS:
+                        rep.warn(f'{at}: calls {p}() (the game\'s window manager; from addon code it can taint the panel '
+                                 f'layout in combat). Fine on a click out of combat: mark "-- gate: ok <why>"')
+                    elif p == 'ReloadUI':
+                        rep.err(f'{at}: calls ReloadUI(), which WoW Forever ignores from addon code; use a secure macro button with /reload')
+                    else:
+                        rep.err(f'{at}: calls the protected {p}() (taint: "blocked from an action"); use a secure button/macro '
+                                f'or mark "-- gate: ok <why>"')
+            # (the shared GameTooltip for hover tips is what every addon does; the 29 Nov "taint" was the combat log event,
+            # proven 30 Nov, so it is not checked)
+            m = re.search(r'(?<![\w.])(UIParent|WorldFrame)\s*:\s*(Hide|Show|SetAlpha|SetScale|EnableMouse|SetShown)\s*\(', ln)
+            if m:
+                rep.err(f'{at}: changes {m.group(1)}:{m.group(2)} (every addon and the game\'s own UI sit on it)')
+            for old, new in LEGACY.items():
+                for mm in re.finditer(r'(?<![\w.:"\'])' + old + r'\s*\(', ln):
+                    before = ln[:mm.start()]
+                    near = '\n'.join(lines[max(0, n - 5):n - 1] + [before])
+                    guarded = (re.search(r'\b' + old + r'\s+(and|then)\b', near)            # "X and X(...)", "if ... X then"
+                               or re.search(r'\bif\b[^\n]*\b' + old + r'\b', near)
+                               or re.search(r'\bC_\w+\s+and\s+C_\w+\.\w+\)?\s*or\b', before)  # fallback after the C_ API
+                               or re.search(r'\blocal\s+' + old + r'\s*=', srcs[rel]))        # a local of the same name
+                    if guarded:
+                        continue
+                    if old in known:
+                        rep.err(f'{at}: calls {old}(), which WoW Forever does not have ({known[old]}); use {new}')
+                    else:
+                        rep.warn(f'{at}: calls the old global {old}() unguarded; newer clients moved it to {new}. Use '
+                                 f'"({new.split(".")[0]} and {new}) or {old}" or guard it')
+    # a Blizzard frame we change (not hooks: hooks are fine)
+    for k, where in sorted(fp['blizzard_writes'].items()):
+        if k.split(':')[0].split('.')[0] in ('UIParent', 'WorldFrame', 'GameTooltip'):
+            continue  # reported above line by line
+        rep.warn(f'changes the Blizzard frame {k} ({where[0]}): check it with DialogueUI/OpenMap shown (REVIEW.md)')
+    for m in fp.get('missing', []):
+        rep.err(f'the .toc lists {m}, which is not in the addon (the game shows "Error loading" and skips it)')
+    if fp['unparsed']:
+        rep.warn('LuaJIT could not read ' + ', '.join(fp['unparsed'][:5]) + ' (syntax error?)')
+
+    # 5. overlaps
+    QUESTUI = {'QUEST_DETAIL', 'QUEST_PROGRESS', 'QUEST_COMPLETE', 'QUEST_GREETING', 'QUEST_FINISHED', 'GOSSIP_SHOW',
+               'GOSSIP_CLOSED', 'QUEST_ACCEPT_CONFIRM', 'QUEST_AUTOCOMPLETE', 'PLAYER_INTERACTION_MANAGER_FRAME_SHOW',
+               'MERCHANT_SHOW', 'TAXIMAP_OPENED', 'TRAINER_SHOW', 'MAIL_SHOW', 'AUCTION_HOUSE_SHOW'}
+    for ev in sorted(set(fp['events']) & QUESTUI):
+        who = [o['addon'] for o in others.values() if ev in o.get('events', {}) and o['addon'] != name]
+        acts = [o['addon'] for o in others.values() if o['addon'] in who and o.get('quest_actions')
+                and (ev.startswith('QUEST_') or ev.startswith('GOSSIP_'))]
+        if who:
+            rep.overlap(f'{ev}: also handled by {", ".join(sorted(who))}' + (f'; {", ".join(sorted(acts))} also accept/turn in '
+                        f'quests or pick gossip for you' if acts else '') + f'  (ours: {fp["events"][ev][0]})')
+    for h, where in sorted(fp['hooks'].items()):
+        root = h.split(':')[0].split('.')[0].replace('_G', '')
+        if not root or root[0].islower():
+            continue  # a frame of our own
+        who = [o['addon'] for o in others.values() if o['addon'] != name and any(
+            x.replace('_G.', '') == h.replace('_G.', '') for x in o.get('hooks', {}))]
+        if who:
+            rep.overlap(f'hook {h}: also hooked by {", ".join(sorted(who))} ({where[0]})')
+    for k, where in sorted(fp['map'].items()):
+        who = [o['addon'] for o in others.values() if k in o.get('map', {}) and o['addon'] != name]
+        if who:
+            rep.overlap(f'map {k}: also used by {", ".join(sorted(who))} ({where[0]})')
+    for k, where in sorted(fp['tooltip'].items()):
+        who = [o['addon'] for o in others.values() if k in o.get('tooltip', {}) and o['addon'] != name]
+        if who:
+            rep.overlap(f'tooltip {k}: also used by {", ".join(sorted(who))} ({where[0]})')
+    if fp['quest_actions']:
+        rep.overlap('takes quest/gossip actions itself: ' + ', '.join(f'{k} ({v[0]})' for k, v in sorted(fp['quest_actions'].items()))
+                    + '  -> must not double up with DialogueUI\'s auto-select / auto-complete')
+
+
+def check_log(d, fp, rep, log, since=None):
+    """Lua errors from this addon in Jun's Logs/General.log written after the addon's files were installed."""
+    if not log or not os.path.exists(log):
+        return
+    name = fp['addon']
+    if since is None:
+        since = max(os.path.getmtime(p) for p in lua_files(d))
+    # General.log lines: "12/5 09:05:28.904  [E][Lua] Lua Error: Interface/AddOns/<Addon>/File.lua:756: msg"
+    yr = time.gmtime(os.path.getmtime(log)).tm_year
+    seen, timeouts = {}, 0
+    for ln in open(log, encoding='utf-8', errors='replace'):
+        m = re.match(r'(\d+)/(\d+) (\d+):(\d+):(\d+)\.\d+\s+\[E\]\[Lua\] Lua Error: (.*)', ln)
+        if not m:
+            continue
+        mo, dy, hh, mi, ss, msg = m.groups()
+        msg = msg.strip()
+        # (General.log times are the PC's local time; compare loosely: within the same day after install)
+        t = time.mktime((yr, int(mo), int(dy), int(hh), int(mi), int(ss), 0, 0, -1))
+        if 'AddOns/' + name + '/' not in msg and f'"{name}"' not in msg:
+            continue
+        if t + 14 * 3600 < since:
+            continue
+        if 'exceeded its execution time limit' in msg:
+            timeouts += 1
+            continue
+        key = re.sub(r'^Interface/AddOns/', '', msg)
+        seen[key] = seen.get(key, 0) + 1
+    for k, c in sorted(seen.items(), key=lambda x: -x[1]):
+        rep.err(f'game log: {k}' + (f'  (x{c})' if c > 1 else ''))
+    if timeouts:
+        rep.warn(f'game log: {timeouts} "exceeded its execution time limit" lines name {name} (the game stopped every '
+                 f'addon\'s scripts; the first "script ran too long" line names the addon that caused it)')
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('addon', help='addon folder or .zip')
+    ap.add_argument('--thirdparty', default=os.path.join(HERE, 'thirdparty.json'))
+    ap.add_argument('--ours', help='folder with our other addons (default: our fingerprints in thirdparty.json)')
+    ap.add_argument('--log', help="Jun's Logs/General.log (staged)")
+    ap.add_argument('--sv', action='append', default=[], help='SavedVariables .lua files to load before ADDON_LOADED')
+    ap.add_argument('--budget-ms', type=float, default=None, help='per-handler time budget for the load test')
+    ap.add_argument('--no-load', action='store_true', help='skip the load test')
+    ap.add_argument('--player', help="a real character for the load test: Gear Snapshot's per-character saved file "
+                                     "(WTF/Account/<acct>/<realm>/<char>/SavedVariables/GearSnapshot.lua): done quests, log, level")
+    ap.add_argument('--with', dest='others', action='append', default=[],
+                    help='another addon folder to load first in the stand-in (e.g. JunhotsTravel for the Guide: '
+                         'their cross-calls run in the in-world test too)')
+    ap.add_argument('--json', help='write the result here')
+    a = ap.parse_args()
+    tmp = tempfile.mkdtemp()
+    try:
+        d = addon_dir_from(a.addon, tmp)
+        fp = FP.scan_addon(d)
+        if not fp:
+            sys.exit(f'{a.addon}: no .toc')
+        rep = Report(f'{fp["title"]} {fp["version"]}')
+        others = load_json(a.thirdparty, {})
+        others = {k: v for k, v in others.items() if v.get('addon') != fp['addon']}
+        if a.ours:
+            for k, v in FP.scan(a.ours).items():
+                if v['addon'] != fp['addon']:
+                    others[k] = v
+        if not others:
+            rep.warn('no third-party fingerprints loaded (thirdparty.json): clash checks ran against nothing')
+        else:
+            rep.note(f'compared with {len(others)} other addons: ' + ', '.join(sorted(others)))
+        check_static(d, fp, rep, others)
+        if not a.no_load:
+            import loadtest
+            loadtest.run(d, rep, svs=a.sv, budget_ms=a.budget_ms, others=a.others, player=a.player)
+        check_log(d, fp, rep, a.log)
+        print(rep.text())
+        if a.json:
+            h = hashlib.sha256()
+            for p in sorted(lua_files(d)):
+                h.update(open(p, 'rb').read())
+            with open(a.json, 'w') as f:
+                json.dump({'addon': fp['addon'], 'version': fp['version'], 'pass': not rep.errors, 'sha256': h.hexdigest(),
+                           'errors': rep.errors, 'warnings': rep.warns, 'overlaps': rep.overlaps,
+                           'time': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}, f, indent=1)
+        return 1 if rep.errors else 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

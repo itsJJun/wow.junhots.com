@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Regression tests for the addon release gate: every bug class Jun hit in game gets a tiny addon here that the gate
+must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/tests/test_gate.py
+
+  forbidden_event  29 Nov: Junhots Travel 1.10.30 asked for COMBAT_LOG_EVENT_UNFILTERED -> "blocked from an action" popup
+  missing_api      5 Dec: Junhots Gear 0.1.4 Gear.lua:225 called GetItemInfo, missing on WoW Forever -> quest reward error
+  nil_saved_vars   5 Dec: !JunhotsLagCheck LagCheck.lua:171 indexed its saved table before making it -> error at load
+  slow_login       5 Dec: Junhots Guide 0.3.77 login ran "too long" -> every addon stopped, NPC turn-ins did nothing
+  world_freeze     5 Dec: Junhots Guide froze single frames 27.7 s / 33.4 s at Camp Mojache and 0.3-3.5 s at Kargath
+                   (flight masters) -> every addon stopped again; the in-world pass must fail it and name the code
+  sync_route       the cause: the Guide called JunhotsTravel.Route (15 ms-1.5 s each, up to 24 per handler); other
+                   addons may only use RouteAsync
+  world_hang       the same, but a handler that never ends (the gate stops it after 3 s and fails it)
+  reloadui         1 Dec: ReloadUI() from addon code does nothing on Forever
+  hide_uiparent    hiding UIParent from addon code (DialogueUI's HideUI does it on purpose; ours must not fight it)
+  global_clash     a global / slash command another installed addon (OpenMap) already owns
+  missing_file     a .toc that lists a file the zip does not have
+  too_many_frames  WoW Forever's per-addon caps (10000 frames)
+"""
+import json, os, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
+
+TOC = '## Interface: 11508\n## Title: {name}\n## Version: 1\n## SavedVariables: {name}DB\n{files}\n'
+CASES = {
+    'clean': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  GateCleanDB = GateCleanDB or {}
+  local name = C_Item.GetItemInfo(6948)
+  SLASH_GATECLEAN1 = "/gateclean"
+  SlashCmdList.GATECLEAN = function() print(name) end
+end)'''}, None),
+    'forbidden_event': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")'},
+                        'COMBAT_LOG_EVENT_UNFILTERED'),
+    'missing_api': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("QUEST_COMPLETE")
+f:SetScript("OnEvent", function(_, _, link)
+  local _, _, _, _, _, _, _, _, _, _, sell = GetItemInfo(link)
+end)'''}, 'GetItemInfo'),
+    'nil_saved_vars': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("ADDON_LOADED")
+f:SetScript("OnEvent", function(_, _, name)
+  if name ~= "nil_saved_vars" then return end
+  local db = nil_saved_varsDB
+  db.runs = db.runs or {}
+end)'''}, "attempt to index local 'db'"),
+    'slow_login': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  local t = {}
+  for i = 1, 4000000 do t[#t + 1] = tostring(i) .. "x" end
+end)'''}, 'budget'),
+    'world_freeze': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("TAXIMAP_OPENED")
+local function PlanFlights()
+  local t = {}
+  for i = 1, 400000 do t[#t + 1] = tostring(i) .. "x" end
+end
+f:SetScript("OnEvent", function()
+  if GetSubZoneText() == "Camp Mojache" then PlanFlights() end
+end)'''}, 'Camp Mojache: one TAXIMAP_OPENED run'),
+    'world_hang': ({'Core.lua': '''
+C_Timer.NewTicker(0.5, function()
+  if GetSubZoneText() ~= "Kargath" then return end
+  local n = 0
+  while true do n = n + 1 end
+end)'''}, 'Kargath: one timer run ran over'),
+    'sync_route': ({'Core.lua': '''
+local R = JunhotsTravel and JunhotsTravel.Route
+local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) end end'''}, 'JunhotsTravel.Route'),
+    'reloadui': ({'Core.lua': 'SLASH_RLX1 = "/rlx"\nSlashCmdList.RLX = function() ReloadUI() end'}, 'ReloadUI'),
+    'hide_uiparent': ({'Core.lua': 'local function f() UIParent:SetAlpha(0) end'}, 'UIParent'),
+    'global_clash': ({'Core.lua': 'SLASH_OPENMAP1 = "/openmap"\nSlashCmdList.OPENMAP = function() end'}, '/openmap'),
+    'missing_file': ({'Core.lua': 'local x = 1', '_toc_extra': 'Gone.lua'}, 'Gone.lua'),
+    'too_many_frames': ({'Core.lua': 'for i = 1, 9000 do CreateFrame("Frame") end'}, 'Frame objects'),
+}
+
+
+def make(root, name, files):
+    d = os.path.join(root, name)
+    os.makedirs(d)
+    names = [k for k in files if not k.startswith('_')] + ([files['_toc_extra']] if '_toc_extra' in files else [])
+    with open(os.path.join(d, name + '.toc'), 'w') as f:
+        f.write(TOC.format(name=name, files='\n'.join(names)))
+    for k, v in files.items():
+        if not k.startswith('_'):
+            with open(os.path.join(d, k), 'w') as f:
+                f.write(v)
+    return d
+
+
+def main():
+    bad = 0
+    with tempfile.TemporaryDirectory() as root:
+        for name, (files, want) in CASES.items():
+            d = make(root, name, files)
+            out = os.path.join(root, name + '.json')
+            p = subprocess.run([sys.executable, GATE, d, '--json', out], capture_output=True, text=True)
+            try:
+                r = json.load(open(out))
+            except Exception:
+                print(f'FAIL {name}: gate crashed\n{p.stdout}\n{p.stderr}')
+                bad += 1
+                continue
+            errs = '\n'.join(r['errors'])
+            if want is None:
+                ok = r['pass'] and p.returncode == 0
+                why = 'should pass' if not ok else ''
+            else:
+                ok = (not r['pass']) and p.returncode == 1 and want.lower() in errs.lower()
+                why = f'should fail with "{want}"' if not ok else ''
+            print(('ok  ' if ok else 'FAIL') + f' {name} {why}')
+            if not ok:
+                print(p.stdout)
+                bad += 1
+    print(f'{len(CASES) - bad}/{len(CASES)} gate regression cases pass')
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
