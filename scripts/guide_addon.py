@@ -226,12 +226,13 @@ def export(data_dir):
                     if e and e.get('k') == 'o' and e.get('n'): objs.add(e['n'])
     b.append('}\nns.OBJ = {\n')
     b += ['[%s]=true,\n' % lua(n) for n in sorted(objs)]
-    # quest items you use, from the game's files (scripts/guide_quest_items.py): item -> its quests on the route
+    # quest items you use or open, from the game's files (scripts/guide_quest_items.py): item -> its quests, every
+    # quest (not only the route's: a quest off the route that hands you a pack to open gets its button too, reviewer 0.3.95)
     qip = os.path.join(REPO, 'scripts/data/guide-quest-items.json')
     b.append('}\nns.QI = {\n')
     if os.path.exists(qip):
         for i, v in json.load(open(qip)).items():
-            qs = [int(q) for q in v['q'] if int(q) in usedQ]
+            qs = [int(q) for q in v['q']]
             if qs: b.append('[%s]={%s},\n' % (i, ','.join(map(str, qs))))
     b.append('}\nns.ZONE = {\n')
     b += ['[%s]=%s,\n' % (k, lua(v)) for k, v in sorted(ZN.items(), key=lambda kv: int(kv[0]))]

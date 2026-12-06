@@ -261,6 +261,9 @@ a.hq-dtag { text-decoration: none !important; }
 .hq-kinds { display: contents; }
 .hq-frow .hq-sel:first-of-type { margin-left: 6px; }
 .hq-tbl { display: grid; gap: 6px; }
+/* page jumps (site speed, 6 Dec): list pages show one "Loading…" line, then filters and list together (db.js / quest.js loaded()) */
+.hq-loading > :is(.hq-flt, .hq-tbl, .hd-pbar, .hd-bsrc, .hq-srcs, .wc-loop, .wc-hubs, .wc-best) { display: none; }
+.hq:not(.hq-loading) > .hq-wait { display: none; }
 .hq-cnt { font-size: 13px; color: var(--hquiet); padding: 2px 0; } .hq-cnt b { color: var(--hink); } .hq-cnt i { font-style: normal; }
 .hq-tbl table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .hq-tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--hquiet); border-bottom: 1px solid var(--hrule); padding: 0; }

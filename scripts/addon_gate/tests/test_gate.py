@@ -26,8 +26,15 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   anchor_mix       5 Dec: Junhots Gear 0.2.5 slot view divider pinned TOPLEFT + RIGHT drew through the panel, rows
                    overlapped and caught clicks; _slant: two top anchors at different heights; _ok: two corners;
                    _code: the same in code the test game never runs (JunhotsKit K.Glint: TOP + BOTTOM + a tweened LEFT)
+  stack_price      5 Dec: Junhots Market 0.9.47 Bags full "Shed Lizard Skin ×2  vendor 4s 4c": each or the whole stack?
+                   ("if it's x2 it should say how much total"); _ok: the price says "each" under it
+  rival_defer      6 Dec: Market's tooltip stepped aside when Disenchantry was loaded, but Disenchantry's value needs
+                   Auctionator (off): "Expected disenchant value: No data" and no value from us; _not: "if not loaded
+                   then return" (stay out of the way only when the other one is missing) passes
+  stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
+                   source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
@@ -70,6 +77,40 @@ b:SetScript("OnClick", function() end)'''
 
 TOC = '## Interface: 11508\n## Title: {name}\n## Version: 1\n## SavedVariables: {name}DB\n{files}\n'
 CASES = {
+    'stack_price': ({'Core.lua': '''
+local function money(c) return c .. "c" end
+local function drawRow(r, p)
+  r.name:SetText(p.name .. (p.n > 1 and ("  |cff8a8478\u00d7" .. p.n .. "|r") or ""))
+  r.val:SetText(money(p.worth))
+end
+GateStackDraw = drawRow
+'''}, 'stack count'),
+    'stack_price_ok': ({'Core.lua': '''
+local function money(c) return c .. "c" end
+local function drawRow(r, p)
+  r.name:SetText(p.name .. (p.n > 1 and ("  |cff8a8478\u00d7" .. p.n .. "|r") or ""))
+  r.val:SetText(money(p.worth))
+  r.sub:SetText(p.n > 1 and (money(p.worth / p.n) .. " each") or "")
+end
+GateStackOkDraw = drawRow
+'''}, None),
+    'rival_defer': ({'Core.lua': '''
+local function lines(id)
+  local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  local other = IsLoaded and IsLoaded("Disenchantry")
+  if other then return nil end
+  return { "Disenchant", 100 }
+end
+GateRivalDeferLines = lines
+'''}, 'hides its own feature when Disenchantry is loaded'),
+    'rival_defer_not': ({'Core.lua': '''
+local function autoSell()
+  local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if not (IsLoaded and IsLoaded("Leatrix_Plus")) then return false end
+  return true
+end
+GateRivalDeferNotSell = autoSell
+'''}, None),
     'clean': ({'Core.lua': '''
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
@@ -163,6 +204,21 @@ if false then glint(UIParent) end
 '''}, 'is anchored TOP and then LEFT'),
     # an old JunhotsKit copy must not ship (board 5 Dec: kit fixes reach every addon)
     'old_kit': ({'Core.lua': 'local x = 1', 'Libs/JunhotsKit/JunhotsKit.lua': 'local MINOR = 3\nlocal K = {}\n'}, 'bundles JunhotsKit MINOR 3'),
+    # not a mix: a new local with the same name (Travel Settings.lua loops), an if arm that returns (Map Bar.lua)
+    'anchor_code_ok': ({'Core.lua': '''
+local f = CreateFrame("Frame", nil, UIParent)
+for i = 1, 3 do local t = f:CreateTexture(); t:SetPoint("TOPLEFT", i, 0) end
+for i = 1, 3 do local t = f:CreateTexture(); t:SetPoint("BOTTOM", i, 0) end
+local function place(bar)
+  local title = f:CreateFontString()
+  if bar then
+    title:SetPoint("RIGHT", bar, "RIGHT", -14, 0)
+    return
+  end
+  title:SetPoint("TOP", 0, -10)
+end
+place(nil)
+'''}, None),
     'anchor_ok': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -40)')}, None),
     # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
     'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'
@@ -185,6 +241,27 @@ def make(root, name, files):
             with open(os.path.join(d, k), 'w') as f:
                 f.write(v)
     return d
+
+
+def stale_cases(root):
+    """Warnings, not errors: a source folder with a newer build of the same addon next to it."""
+    bad = 0
+    for name, built, want in (('stale_src', '2', True), ('stale_src_ok', '0', False)):
+        area = os.path.join(root, name)
+        d = make(os.path.join(area, 'src'), 'GateStale', {'Core.lua': 'local x = 1\n'})
+        os.makedirs(os.path.join(area, 'work'))
+        with zipfile.ZipFile(os.path.join(area, 'work', 'GateStale-next.zip'), 'w') as z:
+            z.writestr('GateStale/GateStale.toc', TOC.replace('Version: 1', 'Version: ' + built)
+                       .format(name='GateStale', files='Core.lua'))
+            z.writestr('GateStale/Core.lua', 'local x = 1\n')
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any('GateStale-next.zip holds 2' in w for w in r['warnings'])
+        ok = got == want and r['pass']
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]}'))
+        bad += not ok
+    return bad
 
 
 def main():
@@ -211,7 +288,9 @@ def main():
             if not ok:
                 print(p.stdout)
                 bad += 1
-    print(f'{len(CASES) - bad}/{len(CASES)} gate regression cases pass')
+        bad += stale_cases(root)
+    n = len(CASES) + 2
+    print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
 

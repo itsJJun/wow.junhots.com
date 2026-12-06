@@ -928,6 +928,72 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- jumps: pages don't jump while they load (site speed, 6 Dec: the footer showed on the first screen and then jumped away on most pages,
+  // CLS 0.24; the item, recipe and quest lists drew their filters above the "Loading…" line, CLS up to 0.64). Phone size, 4x slower CPU, fast 4G. ----
+  console.log('jumps: layout shift while each page loads');
+  {
+    const JUMPS = ['class-spells/', 'rares/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
+      'level-route/', 'farm-finder/', 'gear-upgrades/', 'vendor-flips/'];   // dungeons/ jumps too (0.42): fixed after its open PRs merge
+    // and on a desktop screen for the pages whose layout differs most there
+    const RUNS = JUMPS.map(p => [p, 'phone']).concat(['class-spells/', 'recipe/', 'quest/', 'level-route/', 'gear-upgrades/', 'vendor-flips/'].map(p => [p, 'desktop']));
+    for (const [p, dev] of RUNS) {
+      const ctx = await browser.newContext(dev === 'phone' ? { viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+      await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+      const cdp = await ctx.newCDPSession(pg); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 });   // fast 4G
+      await pg.addInitScript(() => { window.__sh = []; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__sh.push([e.value, (e.sources || []).map(x => x.node && x.node.nodeType === 1 ? x.node.tagName.toLowerCase() + (x.node.id ? '#' + x.node.id : '') + (typeof x.node.className === 'string' && x.node.className ? '.' + x.node.className.trim().split(/\s+/)[0] : '') : '?').join(' ')]); }).observe({ type: 'layout-shift', buffered: true }); });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+      const sh = await pg.evaluate(() => window.__sh), cls = sh.reduce((a, b) => a + b[0], 0);
+      cls < 0.1 ? ok('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3)) : fail('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3) + ' (0.1 at most): ' + sh.filter(x => x[0] > 0.01).map(x => x[0].toFixed(3) + ' ' + x[1]).join('; ').slice(0, 300));
+      await ctx.close();
+    }
+  }
+
+  // ---- profspeed: Profession leveling's route math stays fast enough for a phone (site speed, 6 Dec: the page took 30 s to show a route on a
+  // Pixel 7 because every plan built new key strings millions of times; the same plans now take a quarter of the time) ----
+  console.log('profspeed: the route math for every profession, with patterns');
+  {
+    const p = 'profession-leveling/', html = fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8');
+    const eng = html.match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m), dsrc = (html.match(/src="\/(data\/profession-leveling-DATA-[0-9a-f]+\.js)"/) || [])[1];
+    if (!eng || !dsrc) fail('profspeed', '/' + p, 'could not find the route math or its data file in the page');
+    else {
+      const { ENGINE, DATA } = new Function(fs.readFileSync(path.join(ROOT, dsrc), 'utf8') + '\n' + eng[0] + '\nreturn { ENGINE, DATA };')();
+      const price = id => ({ c: id * 7919 % 5000 + 100, src: 'ah' });   // made-up prices: the same work every run
+      const per = []; let all = 0;
+      for (const prof of Object.keys(DATA.profs)) {
+        if (!DATA.profs[prof].recipes || !DATA.profs[prof].parts) continue;
+        const opts = { price, sell: true, de: prof === 'tailoring', deFactor: 1, patterns: true, profit: false, perCraft: 0, ownedRods: new Set(), known: new Set(), banned: new Set(), deFull: new Set() };
+        const t = Date.now(), pl = ENGINE.make(DATA, prof, opts).plan(1, 300), ms = Date.now() - t; all += ms; per.push(prof + ' ' + ms);
+        if (!pl.res.steps.length || pl.res.total <= 0) fail('profspeed', '/' + p, prof + ': no route');
+      }
+      // 6 Dec on the build machine: 5.5 s before, 1.3 s after; 3.5 s leaves room for a slow runner and still catches the old cost
+      all < 3500 ? ok('profspeed', '/' + p, `every profession's route with patterns in ${all} ms (${per.join(', ')})`)
+        : fail('profspeed', '/' + p, `route math took ${all} ms, over 3.5 s (${per.join(', ')}): something made the planner slow again`);
+    }
+  }
+
+  // ---- profkeep: Profession leveling shows the route first and keeps it for the next visit (site speed, 6 Dec). A kept route must be
+  // exactly what the planner works out (same steps, shopping list, money and cards), and "Cheapest to level" fills in after the route ----
+  console.log('profkeep: the route kept between visits is the same route');
+  {
+    const p = 'profession-leveling/', pg = await newPage();
+    const grab = () => pg.evaluate(() => ['steps', 'profs', 'tiles', 'shop', 'budget', 'syn'].map(id => { const e = document.getElementById(id); if (!e) return '-';
+      const c = e.cloneNode(true); c.querySelectorAll('[data-skip]').forEach(x => { x.textContent = ''; }); return c.textContent.replace(/\s+/g, ' '); }));   // (the skip badges fill in later, on their own clock)
+    const settle = () => until(pg, () => pg.evaluate(() => !!document.querySelector('#steps .step') && !document.querySelector('.prank[aria-busy]') && !!document.querySelector('.prank .pchip b:not(.pwait)')), 30000);
+    for (const prof of ['tailoring', 'leatherworking']) {
+      await pg.goto(BASE + 'about/'); await pg.evaluate(() => localStorage.removeItem('pl-kept'));   // a first visit: nothing kept yet
+      await pg.goto(BASE + p + '#' + prof, { waitUntil: 'load' }); const s1 = await settle(); await pg.waitForTimeout(1500);
+      const a = await grab(), k1 = await pg.evaluate(() => window.__plKept || 0);
+      await pg.reload({ waitUntil: 'load' }); const s2 = await settle(); await pg.waitForTimeout(1500);
+      const b = await grab(), k2 = await pg.evaluate(() => window.__plKept || 0);
+      const names = ['steps', 'profs', 'tiles', 'shop', 'budget', 'syn'], diff = a.map((x, i) => x === b[i] ? null : names[i]).filter(Boolean);
+      diff.forEach(n => { const i = names.indexOf(n); let j = 0; while (a[i][j] === b[i][j]) j++; console.log('    ' + n + ' first: …' + a[i].slice(Math.max(0, j - 60), j + 80) + '\n    ' + n + ' again: …' + b[i].slice(Math.max(0, j - 60), j + 80)); });
+      s1 && s2 && k1 === 0 && k2 > 0 && !diff.length ? ok('profkeep', '/' + p + '#' + prof, `reload used ${k2} kept routes and shows the same page (route, cards, money, shopping list)`)
+        : fail('profkeep', '/' + p + '#' + prof, `settled ${s1}/${s2}, kept routes used ${k1} then ${k2}, different: ${diff.join(', ') || 'none'}`);
+    }
+    pg.errs.length ? fail('profkeep', '/' + p, 'script errors: ' + pg.errs.join(' | ')) : ok('profkeep', '/' + p, 'no script errors');
+  }
+
   // ---- profinfo: Profession leveling's ranks, training cost, your trainer on a map, level warnings, pairs with (5 Dec, wowf.io idea 6) ----
   console.log('profinfo: ranks, training cost, trainer map, level warning, pairs with');
   {
@@ -1327,11 +1393,13 @@ function pages() {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
-          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
+          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main'),
+          // the art is the biggest thing on a phone's first screen on most pages (LCP), and CSS finds it late: the page preloads it (speed, 6 Dec)
+          pre: !art || [...document.querySelectorAll('link[rel=preload][as=image]')].some(l => l.getAttribute('fetchpriority') === 'high' && art.style.getPropertyValue('--art').includes(l.getAttribute('href'))) };
       });
-      if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));
+      if (!((r.crest || r.own) && r.art && r.artOk && r.above && r.pre)) bad.push(u + ' ' + JSON.stringify(r));
     }
-    !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
+    !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page, art preloaded`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
     pg.missing.length ? fail('crest', '/', 'missing ' + pg.missing.slice(0, 3)) : 0;
     await pg.context().close();
   }
