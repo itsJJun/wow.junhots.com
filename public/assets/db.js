@@ -617,13 +617,15 @@
   var RHOW = [[1, 'Trainer'], [2, 'Vendor'], [4, 'Drop'], [8, 'Quest']];
   var SLOTN = { 1: 'Head', 2: 'Neck', 3: 'Shoulder', 16: 'Back', 5: 'Chest', 9: 'Wrist', 10: 'Hands', 6: 'Waist', 7: 'Legs', 8: 'Feet', 11: 'Finger', 12: 'Trinket',
     13: 'One-Hand', 17: 'Two-Hand', 21: 'Main Hand', 22: 'Off Hand', 14: 'Shield', 23: 'Held In Off-hand', 15: 'Ranged', 25: 'Thrown', 26: 'Ranged', 28: 'Relic' };
+  // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading…" line until the data is in, then show at once
+  function loaded() { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); }
   function listPage() {
     var isI = KIND === 'item';
     if (isI && new URLSearchParams(location.search).get('v') === 'best') return bestPage();
     var my = ++VIEW;
-    root.innerHTML = '<div class="hq hq-findpage hd hd-list"><header class="hq-head"><span class="hd-crest q1">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hd hd-list hq-loading"><header class="hq-head"><span class="hd-crest q1">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
       '<div class="hq-meta">' + (isI ? 'Every item on Forever: where to get it, what it\'s for, today\'s price' : 'Every recipe on Forever: cost to craft and profit at today\'s prices, how to learn it') + '</div></div></header>' +
-      (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
+      (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false;
     var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || 'il', d: P.get('d') === '1' ? 1 : -1 }
                 : { q: P.get('q') || '', p: P.get('p') || '', hb: +P.get('hb') || 0, cat: P.get('cat') || '', lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, kn: P.get('kn') || '', s: P.get('s') || 'sk', d: P.get('d') === '1' ? -1 : 1 };
@@ -758,10 +760,10 @@
     });
     loadIndex().then(function () {
       if (!isI && !F.p && !P.has('p') && GAME) { /* (stays on All: the bar shows your professions) */ }
-      pbar(); controls(); draw();
+      loaded(); pbar(); controls(); draw();
       var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus();
       prices().then(function (p) { PRI = p; if (p && VIEW === my) draw(); });
-    }).catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
+    }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () { if (INDEX && VIEW === my) { controls(); draw(); } };
     game(again); addEventListener('ws-files', function () { game(again); });
   }
@@ -783,9 +785,9 @@
   var specName = function (s) { return SPECN[s] || s.replace(/^./, function (c) { return c.toUpperCase(); }); };
   function bestPage() {
     var my = ++VIEW;
-    root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best"><header class="hq-head"><span class="hd-crest q1">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best hq-loading"><header class="hq-head"><span class="hd-crest q1">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
       '<div class="hq-meta">Plan ahead: the best piece for every slot you can get by a level, for any class and spec. <a class="hd-xl" href="/gear-upgrades/">What beats the gear you wear now? Gear upgrades →</a></div></div></header>' +
-      '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
+      '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, hl = '', touched = false, allSrc = false;
     var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 7 };
     function save() {
@@ -984,10 +986,10 @@
       if (VIEW !== my) return;
       W = r[1]; G = r[2];
       if (!IBY) { IBY = {}; INDEX.forEach(function (x) { IBY[x.id] = x; }); }
-      fill(); controls(); draw();
+      loaded(); fill(); controls(); draw();
       if (GAME) again();   // (the game files came before the item data)
       prices().then(function (p) { PRI = p; if (p && VIEW === my) draw(); });
-    }).catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
+    }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () {   // your game files arrived: your class, spec, level and faction (unless you already picked)
       if (VIEW !== my || !G) return;
       wornData().then(function (w) {
