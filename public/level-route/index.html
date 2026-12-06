@@ -2994,7 +2994,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function dunLate(sts, sim, f) { var D = stDun(sts[f]), dq = dunQ()[D], w0 = stW(sts[f]), out = [];
     if (!dq || !w0) return out;
     sts.forEach(function (x, k) { if (k <= f || stDun(x) === D) return;   // (anywhere on the trip: Jun 4 Dec, "before we go to the dungeon we do all quest that is done outside")
-      if (sim.lines[k].some(function (s) { return s.t === 'accept' && dq[s.q] && !sim.hist[f].have.has(s.q) && preOk(s.q, sim.hist[f].tin); })) out.push(k); });
+      // (its pre-quest picked up and handed in at that same stop counts: 6 Dec, Kargath case on new route data, Franclorn
+      // Forgewright gives Dark Iron Legacy right after its pre-quest, and the trip went into Blackrock Depths first)
+      var tk = new Set(sim.hist[f].tin), hk = new Set(sim.hist[f].have);
+      if (sim.lines[k].some(function (s) { var ok = s.t === 'accept' && dq[s.q] && !sim.hist[f].have.has(s.q) && preOk(s.q, tk);
+        if (s.t === 'accept' && preOk(s.q, tk)) hk.add(s.q); if (s.t === 'turnin' && hk.has(s.q)) tk.add(s.q); return ok; })) out.push(k); });
     return out; }
   var DUNMV = new Set();   // (stops this moved: the order check lets them out of the route's order)
   function dunFix(sts, frozen) {

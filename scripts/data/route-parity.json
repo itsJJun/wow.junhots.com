@@ -331,9 +331,9 @@
   },
   "page:dunLate": {
    "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. Test: dun_gps_test.py",
-   "fp": "c547219d937d",
-   "status": "live",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first)"
+   "fp": "9e4ecefc1c8c",
+   "status": "todo",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) Not yet (6 Dec, Kargath case on the every-quest route data): a stop that picks up and hands in a dungeon pickup's pre-quest itself (Franclorn Forgewright: Dark Iron Legacy after its pre-quest) counts as a late pickup, so it moves before the dungeon."
   },
   "page:dunQ": {
    "status": "paste",
@@ -533,7 +533,7 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
    "fp": "d97648304865",
    "status": "live",
    "test": "notes_test, window_test"
@@ -667,7 +667,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"
