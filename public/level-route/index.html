@@ -3343,8 +3343,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (m.s.t === 'accept' && m.s.q && (ticks[m.i + ':accept'] || T2H[m.i + ':accept']) === 2 && !rdOff(m.s) && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); });   // (its stop is done, so it isn't on the trip any more: Jun 29 Nov, War on the Woodpaw)
     lq0.forEach(function (q) {   // picked up in a part you said yes to: its lines behind where you left off come along
       if (doneQ.has(q) || TT[q]) return; var a = accAt(q), hN = hereStop.rows[0].n; if (!a || a.r.n >= hN) return;
-      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); var tk2 = !logQ.has(q) && (ticks[a.i + ':accept'] || T2H[a.i + ':accept']), onT = sa && best.sts.indexOf(sa) >= 0; if (!sa || (!pkYes(sa.ch) || lowQ(q)) && !tk2 && !(onT && isDone(a.r)) || !onT && !isDone(a.r) && !tk2) return;   // (picked up at a stop on the trip, ticked or by your game files: the same either way, so a tick changes nothing)   // (or ticked on the trip back: its lines come along, Jun 29 Nov)   // (a pickup ticked that your game files already have in your log is no news: a Done on its stop doesn't bring its lines; CI 6 Dec, Skyborne Alliance Rogue 46, Summoning the Princess)
-      rows.forEach(function (r) { if (r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); })) {
+      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); var tk2 = ticks[a.i + ':accept'] || T2H[a.i + ':accept'], onT = sa && best.sts.indexOf(sa) >= 0; if (!sa || (!pkYes(sa.ch) || lowQ(q)) && !tk2 && !(onT && isDone(a.r)) || !onT && !isDone(a.r) && !tk2) return;   // (picked up at a stop on the trip, ticked or by your game files: the same either way, so a tick changes nothing)   // (or ticked on the trip back: its lines come along, Jun 29 Nov)
+      // (a quest in your log with its hand-in still ahead, brought along only by its pickup ticked on the trip back: only its
+      // lines the trip shown had; its objectives come ahead from your log anyway, so a Done there never adds a stop. CI 6 Dec,
+      // Skyborne Alliance Rogue 46, Summoning the Princess; a hand-in behind you still comes along: follow check, Troll Rogue 38)
+      var t2o = tk2 && !(!pkYes(sa.ch) || lowQ(q)) ? false : tk2 && logQ.has(q) && !(onT && isDone(a.r)) &&
+        rows.some(function (r) { return r.n >= hN && r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q && s.t === 'turnin'; }); });
+      rows.forEach(function (r) { if (r.n < hN && r.k === 'step' && !isDone(r) && (!t2o || p0I[r.i]) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); })) {
         var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st); } });
     });
     // a stop where you ticked a line on the trip back stays on it until its lines are done: you're there (a WANTED

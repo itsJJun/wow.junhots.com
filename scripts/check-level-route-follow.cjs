@@ -29,6 +29,9 @@ const HOOK = `
       var f = window.__lrT.id1, plan = [], dn = function (r) { return isDone(r); };
       if (pick && skipStop) [hereStop].concat(catchNext()).forEach(function (x) { if (x !== skipStop) x.rows.forEach(function (r) { if (r.k === 'step' && !dn(r)) plan.push(r.i < R.n0 ? r.i : 'q' + r.s.q + ':' + r.s.t); }); });   // a line added from your log: by quest (its number changes)
       var h = pick && skipStop ? skipStop.rows[0].n : here, fwd = [];
+      // (the stop you are at counts from its first line, as on the page, the lock pass and the buttons check; CI 6 Dec play
+      // check, Troll Rogue 22: The Glowing Shard's pickup in the Wailing Caverns stop you're at)
+      if (!(pick && skipStop) && hereStop && rows[here] && hereStop.rows.indexOf(rows[here]) >= 0) hereStop.rows.forEach(function (r) { if (r.n < h) h = r.n; });
       rows.forEach(function (r) { if (r.k === 'step' && r.n >= h && !dn(r) && fwd.length < 300) fwd.push(r.s.q + ':' + r.s.t); });
       return { here: f(hereStop), hereDone: hereStop ? stopDone(hereStop) : null, skip: f(skipStop), sel: f(sel), pick: pick ? (pick.cs || [pick.c.name]).join('|') : '',
         plan: plan, fwd: fwd.join(' '), name: hereStop ? hereStop.ch.name + ' #' + hereStop.num + ' ' + hereStop.title : 'end' };
@@ -42,6 +45,7 @@ const HOOK = `
     },
     fwd: function () {
       var h = skipStop ? skipStop.rows[0].n : here;
+      if (!skipStop && hereStop && rows[here] && hereStop.rows.indexOf(rows[here]) >= 0) hereStop.rows.forEach(function (r) { if (r.n < h) h = r.n; });
       return [].concat.apply([], rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
         return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
           return { t: m.s.t, q: m.s.q, lg: !!m.s.lg, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); }));

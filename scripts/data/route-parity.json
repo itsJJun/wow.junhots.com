@@ -229,9 +229,9 @@
   },
   "page:catchUp0": {
    "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, the zone you are in first, each part in its order, a stop once what it needs is done, a held dungeon after its pick-ups outside, 40-quest log), then the page's dunFix (pick-only, 0.3.74), never with more breaks than the page's order by its trip check; only when less travel (orderSecs). farCut is not redone in game: the page's cut reaches the guide in the plan. Step box GPS mark when the order differs. Tests: gps_test.py, dun_gps_test.py",
-   "fp": "5abc80206d8e",
+   "fp": "1b3138360a77",
    "status": "todo",
-   "why": "going back Not yet (6 Dec, every-quest route data): a quest picked up in a part you said yes to makes its other part a yes only while the trip back to its pickup part is shown (or at a file load), so a Done that finishes that part never starts a new trip (Troll Warlock 30, Torek's Assault); a pickup ticked on the trip back that your game files already have in your log brings none of its lines along (Skyborne Alliance Rogue 46, Summoning the Princess)."
+   "why": "going back Not yet (6 Dec, every-quest route data): a quest picked up in a part you said yes to makes its other part a yes only while the trip back to its pickup part is shown (or at a file load), so a Done that finishes that part never starts a new trip (Troll Warlock 30, Torek's Assault); a quest in your log whose hand-in is still ahead, brought along only by its pickup ticked on the trip back, keeps only the lines the trip shown had (Skyborne Alliance Rogue 46, Summoning the Princess); a hand-in behind you still comes along (follow check, Troll Rogue 38)."
   },
   "page:catchUpDone": {
    "status": "paste",
