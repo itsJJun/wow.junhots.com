@@ -706,11 +706,12 @@ function pages() {
     /Level 15/.test(s.txt) && /2 of 4 quests in your log · 1 done/.test(s.txt) && /Pick up first: Slaying the Beast \(Orgrimmar\), The Power to Destroy\.\.\. \(Undercity\)$/.test(s.txt) && !/Returning the Lost Satchel/.test(s.txt)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', s.txt.replace(/\s+/g, ' ')) : fail('dungeon', '/dungeons/#ragefire-chasm', 'Ready? strip: ' + s.txt);
     // "Pick up first" on every dungeon, for a Horde warlock, a Horde mage and an Alliance paladin: never a lead marked OPTIONAL, never a
-    // quest that starts inside the dungeon, never a place cut in half like "Twilight Mementos (49.0))" (board 6 Dec: the Gear thread found
+    // quest that starts inside the dungeon or from a dropped item, never a place cut in half like "Twilight Mementos (49.0))" (board 6 Dec: the Gear thread found
     // all three in the data the Ready? strip uses)
     const pku = await pg.evaluate(async () => {
       const J = await (await fetch('/dungeons/data/dungeons.json')).json(), bad = [], wait = ms => new Promise(r => setTimeout(r, ms)), cur = location.hash,
         r0 = document.getElementById('race').value, c0 = document.getElementById('cls').value;
+      const drop = q => /^(item start:|use (an?|the) )/i.test(q.p || '') || /\b(dropped|looted) (by|from)\b/i.test(q.p || '');
       const inside = q => !!q.in || /\binside\b/i.test(q.p || ''), optional = q => /^OPTIONAL\b/i.test(q.warn || '');
       let n = 0;
       for (const [race, cls] of [['Orc', 'Warlock'], ['Troll', 'Mage'], ['Human', 'Paladin']]) {
@@ -722,7 +723,7 @@ function pages() {
           const t = pk.textContent; if ((t.match(/\(/g) || []).length !== (t.match(/\)/g) || []).length) bad.push(d.s + ' ' + cls + ': brackets "' + t.slice(0, 120) + '"');
           pk.querySelectorAll('b').forEach(b => {
             n++; const qs = d.q.filter(q => q.n === b.textContent);
-            if (qs.length && qs.every(q => optional(q) || inside(q))) bad.push(d.s + ' ' + cls + ': ' + b.textContent + (qs.some(optional) ? ' is optional' : ' starts inside'));
+            if (qs.length && qs.every(q => optional(q) || inside(q) || drop(q))) bad.push(d.s + ' ' + cls + ': ' + b.textContent + (qs.some(optional) ? ' is optional' : qs.some(drop) ? ' starts from a dropped item' : ' starts inside'));
           });
         }
       }
@@ -730,7 +731,7 @@ function pages() {
       r.value = r0; r.dispatchEvent(new Event('change')); c.value = c0; c.dispatchEvent(new Event('change'));
       location.hash = cur; await wait(300); return { n, bad };
     });
-    !pku.bad.length && pku.n > 30 ? ok('dungeon', '/dungeons/', `Pick up first on all ${pku.n} pick-ups (3 characters, every dungeon): no optional lead, nothing that starts inside, whole places`)
+    !pku.bad.length && pku.n > 30 ? ok('dungeon', '/dungeons/', `Pick up first on all ${pku.n} pick-ups (3 characters, every dungeon): no optional lead, nothing that starts inside or from a drop, whole places`)
       : fail('dungeon', '/dungeons/', `Pick up first (${pku.n} checked): ` + pku.bad.slice(0, 5).join(' | '));
     /ready to hand in/.test(tagOf('Hidden Enemies')) && /in your log/.test(tagOf('Searching for the Lost Satchel')) && /done/i.test(tagOf('Testing an Enemy'))
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quests tagged done / in your log / ready to hand in') : fail('dungeon', '/dungeons/#ragefire-chasm', 'tags: ' + JSON.stringify(s.tags).slice(0, 400));

@@ -1120,7 +1120,9 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var el = $('ready'); if (!el) return;
     if (!GAME || !qs.length) { el.hidden = true; return; }
     // a quest that starts inside the dungeon (or from an item dropped there) can't be picked up before you go
-    var inside = function (q) { return !!q.in || /\binside\b/i.test(q.p || ''); };
+    // or from an item that drops ("Item start: Glowing Shard, dropped by ...", "Use the Damp Note dropped by ...", board 6 Dec)
+    var fromDrop = function (q) { return /^(item start:|use (an?|the) )/i.test(q.p || '') || /\b(dropped|looted) (by|from)\b/i.test(q.p || ''); };
+    var inside = function (q) { return !!q.in || /\binside\b/i.test(q.p || '') || fromDrop(q); };
     var dn = qs.filter(function (q) { return doneQ(q.id); }), lg = qs.filter(function (q) { return !doneQ(q.id) && logQ(q.id); });
     var get = qs.filter(function (q) { return !doneQ(q.id) && !logQ(q.id) && !inside(q); }), lv = level(), lo = d.lv[0], hi = d.lv[1];
     var lvOk = lv >= lo, all = !get.length, seen = {}, pk = [];
