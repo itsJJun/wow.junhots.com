@@ -108,7 +108,7 @@
   }
   function fmFocus() { var p = S.pin && /^fm:/.test(S.pin.ref) ? +S.pin.ref.slice(3) : -1; return p >= 0 ? p : S.hfm; }
   function lines() {   // flight routes (thin, by faction), then boats, zeppelins and the tram (dashed): each with a wide line to hover
-    var g = '';
+    var g = '', mvw = (root.querySelector('.gm-mv') || {}).clientWidth || 800, kk = view()[2] / mvw;   // map units per screen px
     var one = !isOn('fp') ? fmFocus() : -1;
     if (isOn('fp') || one >= 0) D.F.e.forEach(function (e, i) {
       if (one >= 0 && e[0] !== one && e[1] !== one) return;
@@ -121,7 +121,7 @@
     });
     D.T.forEach(function (t, i) {
       if (!isOn(t[0]) || !facOk(t[1])) return;
-      var d = '';
+      var d = '', badge = '';
       for (var j = 0; j + 1 < t[2].length; j++) {
         var a = t[2][j], b = t[2][j + 1], p, q;
         if (S.z) { p = inZone(S.z, a[0], a[1], a[2]); q = inZone(S.z, b[0], b[1], b[2]); if (!p && !q) continue; if (!p || !q) { var o = p || q; d += 'M' + f2(o[0]) + ' ' + f2(o[1]) + 'h0'; continue; } }
@@ -130,22 +130,28 @@
         // a gentle bow so boats and zeppelins read as sea and air routes, not as roads
         var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = q[0] - p[0], dy = q[1] - p[1], k = t[0] === 'tram' ? 0 : .12;
         d += 'M' + f2(p[0]) + ' ' + f2(p[1]) + 'Q' + f2(mx - dy * k) + ' ' + f2(my + dx * k) + ' ' + f2(q[0]) + ' ' + f2(q[1]);
+        if (!S.z && Math.hypot(dx, dy) / kk < 90) {   // short on screen: a badge in its middle (the curve's middle: half way to its bend)
+          var bx = mx - dy * k / 2, by = my + dx * k / 2, br = 7.5 * kk;
+          badge += '<circle class="wm-bdg" cx="' + f2(bx) + '" cy="' + f2(by) + '" r="' + f2(br) + '" stroke="' + colOf(t[0]) + '" stroke-width="' + f2(1.4 * kk) + '"/><image href="' + ICON + TRAVEL.filter(function (x) { return x[0] === t[0]; })[0][2] + '.jpg" x="' + f2(bx - br * .72) + '" y="' + f2(by - br * .72) + '" width="' + f2(br * 1.44) + '" height="' + f2(br * 1.44) + '" clip-path="circle(50%)"/>';
+        }
       }
       // each end a dock dot the same size at any zoom (Jun 5 Dec: a line that stopped in the water looked like it went on under the land)
       var ends = S.z ? '' : t[2].map(function (st) { var o = outer(st[0], st[1], st[2]); return o ? 'M' + f2(o[0]) + ' ' + f2(o[1]) + 'h0' : ''; }).join('');
       if (d) g += '<g class="wm-ln tr' + (S.hl === 't:' + i ? ' hot' : '') + '" data-t="' + i + '"><path class="wm-hit" d="' + d + '"/><path class="wm-tr ' + t[0] + '" stroke="' + colOf(t[0]) + '" d="' + d + '"/>' +
-        (ends ? '<path class="wm-end" d="' + ends + '"/><path class="wm-endc" stroke="' + colOf(t[0]) + '" d="' + ends + '"/>' : '') + '</g>';
+        (ends ? '<path class="wm-end" d="' + ends + '"/><path class="wm-endc" stroke="' + colOf(t[0]) + '" d="' + ends + '"/>' : '') + badge + '</g>';
     });
     return g;
   }
   function pins(vb, w) {
     var g = '', zin = !!S.z, R = (zin ? (w < 600 ? 8 : 10.5) : (w < 600 ? 2.6 : 3.6)) * vb[2] / w, n = 0;
-    var put = function (xy, k, ref, f, iconName) {
-      var col = colOf(k), ring = f && f !== 'N' && (k === 'fm') ? FCOL[f] : col;
-      if (zin) g += '<g class="wm-p" data-p="' + ref + '" style="--c:' + col + '"><circle cx="' + f2(xy[0]) + '" cy="' + f2(xy[1]) + '" r="' + f2(R) + '" fill="#0d0a07" stroke="' + ring + '" stroke-width="' + f2(R * .22) + '"/>' +
+    var put = function (xy, k, ref, f, iconName, to) {
+      var col = colOf(k), ring = f && f !== 'N' && (k === 'fm') ? FCOL[f] : col, R0 = R;
+      if (to) R = (w < 600 ? 6.5 : 8) * vb[2] / w;   // a dock to a place with no map here: its icon, and where it goes
+      if (zin || to) g += '<g class="wm-p" data-p="' + ref + '" style="--c:' + col + '"><circle cx="' + f2(xy[0]) + '" cy="' + f2(xy[1]) + '" r="' + f2(R) + '" fill="#0d0a07" stroke="' + ring + '" stroke-width="' + f2(R * .22) + '"/>' +
         '<image href="' + ICON + iconName + '.jpg" x="' + f2(xy[0] - R * .7) + '" y="' + f2(xy[1] - R * .7) + '" width="' + f2(R * 1.4) + '" height="' + f2(R * 1.4) + '" clip-path="circle(50%)"/></g>';
       else g += '<circle class="wm-p wm-dot" data-p="' + ref + '" cx="' + f2(xy[0]) + '" cy="' + f2(xy[1]) + '" r="' + f2(R) + '" fill="' + ring + '" stroke-width="' + f2(R * .35) + '"/>';
-      n++;
+      if (to) g += '<text class="wm-port wm-off" x="' + f2(xy[0] + R * 1.5) + '" y="' + f2(xy[1]) + '" font-size="' + f2(12 * vb[2] / w) + '" stroke-width="' + f2(3.5 * vb[2] / w) + '">' + esc(to) + '</text>';
+      R = R0; n++;
     };
     // big layers first so the few (flight masters, dungeons) sit on top
     var order = D.L.slice().sort(function (a, b) { return b[4].length - a[4].length; });
@@ -157,7 +163,8 @@
     D.T.forEach(function (t, i) {   // in a zone: the docks; on both continents: a dock whose other end has no map here (Zephras Isle)
       if (!isOn(t[0]) || !facOk(t[1])) return;
       var off = t[2].some(function (s) { return !CONT[s[0]]; }); if (!S.z && !off) return;
-      t[2].forEach(function (s, j) { var xy = S.z ? inZone(S.z, s[0], s[1], s[2]) : outer(s[0], s[1], s[2]); if (xy && (!S.z || inBox(xy))) put(xy, t[0], 't:' + i + ':' + j, t[1], TRAVEL.filter(function (x) { return x[0] === t[0]; })[0][2]); });
+      var away = t[2].filter(function (s) { return !CONT[s[0]]; }).map(function (s) { return s[3]; }).join(', ');
+      t[2].forEach(function (s, j) { var xy = S.z ? inZone(S.z, s[0], s[1], s[2]) : outer(s[0], s[1], s[2]); if (xy && (!S.z || inBox(xy))) put(xy, t[0], 't:' + i + ':' + j, t[1], TRAVEL.filter(function (x) { return x[0] === t[0]; })[0][2], S.z ? '' : ({ boat: 'Boat', zeppelin: 'Zeppelin', tram: 'Tram' })[t[0]] + ' to ' + away); });
     });
     return g;
   }
@@ -173,7 +180,7 @@
     if (S.z) MB.patch(svg.querySelector('.wm-base'), MB.zone(S.z, vb).h + MB.zoneFrame(S.z, D.z));   // a zone: the rest dimmed, neighbours open on a click
     MB.patch(svg.querySelector('.wm-lines'), lines());
     MB.patch(svg.querySelector('.wm-pins'), pins(vb, w));
-    if (!S.z) MB.ground(svg, vb, V.s, '.wm-p');   // after the pins: a zone name never sits under one
+    if (!S.z) MB.ground(svg, vb, V.s, '.wm-p, .wm-off');   // after the pins: a zone name never sits under one
     MB.patch(svg.querySelector('.wm-ports'), ports(vb, w));
     root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : !S.z && V.s <= 1; });   // in a zone, out goes on to both continents
   }

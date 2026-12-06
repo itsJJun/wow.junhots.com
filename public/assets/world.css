@@ -49,6 +49,7 @@
 .wm-lines.focus .wm-ln.hot .wm-tr { stroke-width: 3.6px; }
 .wm-lines.focus .wm-ln.hot .wm-fp { opacity: 1; stroke-width: 2.6px; }
 .wm-port { pointer-events: none; font-family: var(--head); fill: #f6ead0; stroke: #000000d0; paint-order: stroke; stroke-linejoin: round; dominant-baseline: middle; letter-spacing: .03em; }
+.wm-bdg { fill: #0d0a07; cursor: help; }
 .wm-end { stroke: #0d0a07; stroke-width: 9px; pointer-events: none; }
 .wm-endc { stroke-width: 4.5px; pointer-events: none; }
 .wm-ln:hover .wm-fp { opacity: 1; stroke-width: 2.6px; }

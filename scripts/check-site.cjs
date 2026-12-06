@@ -1332,16 +1332,25 @@ function pages() {
     await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr.boat')).length > 0, 10000);
     const at = await pg.evaluate(() => { const e = document.querySelector('.wm-ln.tr .wm-tr.boat'), L = e.getTotalLength(), q = e.getPointAtLength(L * .45), m = e.getScreenCTM(); return [q.x * m.a + m.e, q.y * m.d + m.f, e.closest('.wm-ln').dataset.t]; });
     await pg.mouse.move(at[0], at[1]); await pg.waitForTimeout(250);
-    const sp = await pg.evaluate(t => { const tp = document.querySelector('.wm-tip'), tr = tp && !tp.hidden ? tp.getBoundingClientRect() : null, ps = [...document.querySelectorAll('.wm-port')];
+    const sp = await pg.evaluate(t => { const tp = document.querySelector('.wm-tip'), tr = tp && !tp.hidden ? tp.getBoundingClientRect() : null, ps = [...document.querySelectorAll('.wm-port:not(.wm-off)')];
       return { focus: document.querySelector('.wm-lines').classList.contains('focus'), hot: [...document.querySelectorAll('.wm-ln.hot')].map(g => g.dataset.t), names: ps.map(p => p.textContent),
         card: (tp && tp.innerText || '').split('\n')[0], clear: !!tr && ps.every(p => { const r = p.getBoundingClientRect(); return r.right < tr.left || r.left > tr.right || r.bottom < tr.top || r.top > tr.bottom; }),
         faded: +getComputedStyle(document.querySelector('.wm-ln:not(.hot)')).opacity }; }, at[2]);
     await pg.mouse.move(2, 2); await pg.evaluate(() => document.getElementById('wm').dispatchEvent(new PointerEvent('pointerleave'))); await pg.waitForTimeout(250);
-    const off = await pg.evaluate(() => ({ focus: document.querySelector('.wm-lines').classList.contains('focus'), names: document.querySelectorAll('.wm-port').length }));
+    const off = await pg.evaluate(() => ({ focus: document.querySelector('.wm-lines').classList.contains('focus'), names: document.querySelectorAll('.wm-port:not(.wm-off)').length }));
     const want = sp.card.split(' ↔ ');
     sp.focus && sp.hot.length === 1 && sp.hot[0] === at[2] && sp.names.length >= 2 && want.every(n => sp.names.includes(n)) && sp.clear && sp.faded < .5 && !off.focus && !off.names
       ? ok('mapbase', '/world-map/', `spotlight: "${sp.card}" stands out, the rest fade, its ports named (${sp.names.join(', ')}), card clear of them; all back on leaving`)
       : fail('mapbase', '/world-map/', JSON.stringify({ sp, off }));
+    // Alliance has one zeppelin too (Forever's Alterac Mountains to Zephras Isle): its dock shows its icon and where it goes, never a bare dot
+    // (Jun 6 Dec: "does alliance not have zep?"); a short line (the Feathermoon ferry) carries a boat badge so it reads as a boat
+    await pg.goto(BASE + 'world-map/?f=A', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr')).length > 0, 10000);
+    const al = await pg.evaluate(() => ({ n: (document.querySelector('.gm-tog[data-l="zeppelin"]') || { closest: () => null }).closest('.gm-row').querySelector('.gm-n').textContent,
+      off: [...document.querySelectorAll('.wm-off')].map(t => t.textContent), ring: document.querySelectorAll('g.wm-p[data-p^="t:"] image').length,
+      ferry: [...document.querySelectorAll('.wm-ln.tr')].filter(g => g.querySelector('.wm-bdg')).length }));
+    al.n === '1' && al.off.length === 1 && /^Zeppelin to Zephras Isle$/.test(al.off[0]) && al.ring === 1 && al.ferry >= 1
+      ? ok('mapbase', '/world-map/?f=A', `Alliance: its 1 zeppelin shows as "${al.off[0]}" with its icon; ${al.ferry} short boat lines carry a boat badge`)
+      : fail('mapbase', '/world-map/?f=A', JSON.stringify(al));
     pg.errs.length ? fail('mapbase', '/world-map/ + /gathering-map/', pg.errs.join(' | ')) : ok('mapbase', '/world-map/ + /gathering-map/', 'no script errors');
     await pg.context().close();
   }
