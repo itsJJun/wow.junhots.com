@@ -355,13 +355,32 @@ function pages() {
     const bad = [];
     for (const [p, want] of [['recipe/2385', false], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
       const pg = await newPage(), got = { raw: 0, hist: 0 };
-      pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizh\?/.test(u)) got.hist++; });
+      pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizhs?[?/]/.test(u)) got.hist++; });
       await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
       if (!got.raw || !!got.hist !== want) bad.push(p + ' ' + JSON.stringify(got));
       await pg.context().close();
     }
     bad.length ? fail('light', 'AH history', 'history fetched where unused (or missing): ' + bad.join(' | '))
       : ok('light', 'AH history', 'recipe, item list, Best gear, Waylaid Crates: hourly prices only; item page: prices + history');
+    // an item page reads only its own history shard (/api/blizhs/<house>/<id % 100>, ~9 KB, not the ~900 KB file); a shard that is
+    // missing or older than the hourly prices falls back to the full file, and the 14-day chart draws either way
+    const asOf = Math.floor(Date.now() / 1000) - 600, today = Math.floor((asOf - 1577836800) / 86400);
+    const rows = `h,4306,` + Array.from({ length: 10 }, (_, k) => `${today - 9 + k}:${900 + k * 20}:${1000 + k * 25}:${40 + k}::`).join(';') + '\n';
+    const res = {};
+    for (const [name, shard] of [['shard', `#${asOf},113,1\n` + rows], ['stale', `#${asOf - 3600},113,1\n` + rows], ['missing', null]]) {
+      const pg = await newPage(), got = { shard: [], full: 0 };
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,1\ni,4306,1100,40,4\n` }));
+      await pg.route(/\/api\/blizh\?/, r => { got.full++; r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,1\n` + rows }); });
+      await pg.route(/\/api\/blizhs\//, r => { got.shard.push(r.request().url().replace(/^.*\/api\/blizhs\//, '')); shard ? r.fulfill({ status: 200, contentType: 'text/plain', body: shard }) : r.fulfill({ status: 404, body: '' }); });
+      await pg.goto(BASE + 'item/4306', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdPrice svg')), 8000);
+      res[name] = { shard: got.shard, full: got.full, chart: await pg.evaluate(() => !!document.querySelector('#hdPrice svg')), errs: pg.errs.length };
+      await pg.context().close();
+    }
+    const okS = res.shard.shard.join() === 'us-113/6' && !res.shard.full && res.shard.chart, okT = res.stale.full === 1 && res.stale.chart, okM = res.missing.full === 1 && res.missing.chart;
+    okS && okT && okM && !res.shard.errs && !res.stale.errs && !res.missing.errs
+      ? ok('light', '/item/4306', 'price chart from its one history shard (us-113/6), no full file; a stale or missing shard falls back to the full file, chart drawn')
+      : fail('light', '/item/4306', 'history shard: ' + JSON.stringify(res));
   }
 
   // ---- update: the side panel says when a newer addon is out ----
