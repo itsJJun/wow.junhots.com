@@ -144,10 +144,10 @@
   },
   "page:addLogSteps": {
    "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test).. Same-NPC follow-up only when this hand-in is its last open pre-quest: ported (Live.lua LastPre, last_pre_test). 5 Dec (route #210), ported 0.3.85: a quest's own pre-quests don't count in the zone-ahead guard only while the game has you in that zone (Live.lua ZoneAhead wentOn, GetRealZoneText; fel_zone_test); a line from your log keeps the stop it was put at while that stop is still ahead (Live.lua Keep: pick-up place 'a', ready hand-in 'ar', side trip 's', objective again 'd'), worked out fresh on newer game files (XP, level, log), the addon's LOGAT/keepK (tick_keep_test on the route thread's CI states, level-route/cases/ci-states-5dec.json)",
-   "fp": "d26fae9ef178",
+   "fp": "387ab3238f1a",
    "status": "todo",
    "test": "live_log_test",
-   "why": "Not yet (5 Dec, Volcanic Activity): when the route's next visit to the hand-in's zone comes only once the quest is grey there, the side trip (logSide, stops on the way) is tried first; if it doesn't pay the quest is 'grey' (abandon). Side-trip answers are keyed by quest + 'r' when ready (a ready quest is asked again), answers saved before 5 Dec are dropped (lr.plan sv 2), and answers made during one file load are made again on the next pass (PMSN)"
+   "why": "Not yet (5 Dec, Volcanic Activity): when the route's next visit to the hand-in's zone comes only once the quest is grey there, the side trip (logSide, stops on the way) is tried first; if it doesn't pay the quest is 'grey' (abandon). Side-trip answers are keyed by quest + 'r' when ready (a ready quest is asked again), answers saved before 5 Dec are dropped (lr.plan sv 2), and answers made during one file load are made again on the next pass (PMSN) Not yet (6 Dec): a side trip's objective line ticked Done stays drawn (shown done) unless your game files say the quest is ready, so it can be unticked (Troll Mage 14)."
   },
   "page:ahCost": {
    "status": "page",
@@ -229,9 +229,9 @@
   },
   "page:catchUp0": {
    "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, the zone you are in first, each part in its order, a stop once what it needs is done, a held dungeon after its pick-ups outside, 40-quest log), then the page's dunFix (pick-only, 0.3.74), never with more breaks than the page's order by its trip check; only when less travel (orderSecs). farCut is not redone in game: the page's cut reaches the guide in the plan. Step box GPS mark when the order differs. Tests: gps_test.py, dun_gps_test.py",
-   "fp": "73f9bbdfb557",
-   "status": "live",
-   "why": "going back"
+   "fp": "5abc80206d8e",
+   "status": "todo",
+   "why": "going back Not yet (6 Dec, every-quest route data): a quest picked up in a part you said yes to makes its other part a yes only while the trip back to its pickup part is shown (or at a file load), so a Done that finishes that part never starts a new trip (Troll Warlock 30, Torek's Assault); a pickup ticked on the trip back that your game files already have in your log brings none of its lines along (Skyborne Alliance Rogue 46, Summoning the Princess)."
   },
   "page:catchUpDone": {
    "status": "paste",
@@ -407,9 +407,10 @@
   },
   "page:findHere0": {
    "addon": "Core.lua OwnHere. Page 4 Dec PM: a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG): ported (OwnHere gs). 5 Dec (route #210), ported 0.3.85: ticks never move you past a line added from your log you haven't done (OwnHere addU/liveBefore: a live line sits right after its .at), and that line is where you are (tick_keep_test)",
-   "fp": "9125f8bbf62d",
-   "status": "live",
-   "test": "list_test"
+   "fp": "0795f7c18dc8",
+   "status": "todo",
+   "test": "list_test",
+   "why": " Not yet (6 Dec, every-quest route data): lines your game files already put behind you come back as 'you are here' after a tick only where the same-place walk from the last line the files have done reaches them (Tauren Shaman 14, Border Crossings ticked at the Sepulcher brought back the inn and flight master)."
   },
   "page:firstDo": {
    "addon": "Core.lua S.firstDo",
