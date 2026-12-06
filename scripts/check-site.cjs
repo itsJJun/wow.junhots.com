@@ -1621,6 +1621,35 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
     await pg.context().close();
   }
 
+  // ---- vendors: reputation and gold vendor gear is a source (5 Dec, Junhots Gear replacing Forever Leveling BiS, which lists it) ----
+  console.log('vendors: vendor gear on Gear upgrades and Best gear by level');
+  for (const [race, side] of [[2, 'Horde'], [1, 'Alliance']]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.context().addInitScript(r => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'ROGUE', race: r, spec: 'combat', level: 44, got: {} })), race);
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    await pg.click('#srcChips [data-cat="vendor"]'); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const rows = [...document.querySelectorAll('#toplist .trow')];
+      return { n: +((document.querySelector('#srcChips [data-cat="vendor"] .n') || {}).textContent || 0), rows: rows.length, names: rows.map(t => t.querySelector('.nm').textContent),
+        rep: rows.some(t => /needs (Friendly|Honored|Revered|Exalted) with \w/.test(t.textContent)) || null }; });
+    if (r.rep === null) { await pg.click('#toplist .trow'); await pg.waitForTimeout(300); r.rep = await pg.evaluate(() => /needs (Friendly|Honored|Revered|Exalted) with \w/.test(document.querySelector('#toplist .trow').textContent)); }
+    const darkspear = r.names.some(x => /Insurgent's Band|Relentless Raider's Seal/.test(x));
+    r.n > 0 && r.rows > 0 && r.rep && (side === 'Horde' ? darkspear : !darkspear)
+      ? ok('vendors', '/gear-upgrades/', `Combat Rogue 44 ${side}: Vendors chip ${r.n}, rows say which reputation they need` + (side === 'Horde' ? ', Darkspear Raiders gear listed' : ', no Horde-only Darkspear gear'))
+      : fail('vendors', '/gear-upgrades/', `Combat Rogue 44 ${side}: ` + JSON.stringify({ ...r, names: r.names.slice(0, 6), darkspear }));
+    await pg.context().close();
+  }
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?v=best&cl=rogue&sp=combat&lv=44&fa=H', { waitUntil: 'load' });
+    const got = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList tbody tr')].some(t => /Vendor/.test((t.querySelector('.hd-bk.v') || {}).textContent || ''))), 15000);
+    const r = await pg.evaluate(() => { const t = [...document.querySelectorAll('#hqList tbody tr')].find(t => t.querySelector('.hd-bk.v'));
+      return { chip: [...document.querySelectorAll('button, label')].some(b => b.textContent.trim() === 'Vendors'), row: t ? t.querySelector('.hd-bk.v').parentElement.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) : '' }; });
+    got && r.chip && /(Friendly|Honored|Revered|Exalted) with \w/.test(r.row)
+      ? ok('vendors', '/item/?v=best', 'Combat Rogue 44 Horde: a Vendors chip and a vendor pick with its reputation (' + r.row.replace(/^.*?Vendor/, 'Vendor').slice(0, 70) + ')')
+      : fail('vendors', '/item/?v=best', JSON.stringify(r));
+    await pg.context().close();
+  }
+
   // ---- chain: a quest page lists its whole chain as numbered steps (4 Dec, the doubled name Jun saw) ----
   console.log('chain: quest pages list the chain in order');
   {
