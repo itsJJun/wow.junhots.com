@@ -26,6 +26,11 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   anchor_mix       5 Dec: Junhots Gear 0.2.5 slot view divider pinned TOPLEFT + RIGHT drew through the panel, rows
                    overlapped and caught clicks; _slant: two top anchors at different heights; _ok: two corners;
                    _code: the same in code the test game never runs (JunhotsKit K.Glint: TOP + BOTTOM + a tweened LEFT)
+  stack_price      5 Dec: Junhots Market 0.9.47 Bags full "Shed Lizard Skin ×2  vendor 4s 4c": each or the whole stack?
+                   ("if it's x2 it should say how much total"); _ok: the price says "each" under it
+  rival_defer      6 Dec: Market's tooltip stepped aside when Disenchantry was loaded, but Disenchantry's value needs
+                   Auctionator (off): "Expected disenchant value: No data" and no value from us; _not: "if not loaded
+                   then return" (stay out of the way only when the other one is missing) passes
 """
 import json, os, subprocess, sys, tempfile
 
@@ -70,6 +75,40 @@ b:SetScript("OnClick", function() end)'''
 
 TOC = '## Interface: 11508\n## Title: {name}\n## Version: 1\n## SavedVariables: {name}DB\n{files}\n'
 CASES = {
+    'stack_price': ({'Core.lua': '''
+local function money(c) return c .. "c" end
+local function drawRow(r, p)
+  r.name:SetText(p.name .. (p.n > 1 and ("  |cff8a8478\u00d7" .. p.n .. "|r") or ""))
+  r.val:SetText(money(p.worth))
+end
+GateStackDraw = drawRow
+'''}, 'stack count'),
+    'stack_price_ok': ({'Core.lua': '''
+local function money(c) return c .. "c" end
+local function drawRow(r, p)
+  r.name:SetText(p.name .. (p.n > 1 and ("  |cff8a8478\u00d7" .. p.n .. "|r") or ""))
+  r.val:SetText(money(p.worth))
+  r.sub:SetText(p.n > 1 and (money(p.worth / p.n) .. " each") or "")
+end
+GateStackOkDraw = drawRow
+'''}, None),
+    'rival_defer': ({'Core.lua': '''
+local function lines(id)
+  local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  local other = IsLoaded and IsLoaded("Disenchantry")
+  if other then return nil end
+  return { "Disenchant", 100 }
+end
+GateRivalDeferLines = lines
+'''}, 'hides its own feature when Disenchantry is loaded'),
+    'rival_defer_not': ({'Core.lua': '''
+local function autoSell()
+  local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if not (IsLoaded and IsLoaded("Leatrix_Plus")) then return false end
+  return true
+end
+GateRivalDeferNotSell = autoSell
+'''}, None),
     'clean': ({'Core.lua': '''
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")

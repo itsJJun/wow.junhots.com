@@ -630,9 +630,9 @@
     var KINDS = [[1, 'Dungeon'], [2, 'Raid'], [4, 'Class'], [8, 'Elite'], [16, 'PvP'], [32, 'On our route']];
     var LCLS = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid'];
     var CCOL = { Warrior: '#c79c6e', Paladin: '#f58cba', Hunter: '#abd473', Rogue: '#fff569', Priest: '#ffffff', Shaman: '#2a8cff', Mage: '#69ccf0', Warlock: '#9482c9', Druid: '#ff7d0a' };
-    root.innerHTML = '<div class="hq hq-findpage"><header class="hq-head"><span class="hq-crest"><img src="/assets/ui/hl-quest.png" alt=""></span><div><h1>Quests</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hq-loading"><header class="hq-head"><span class="hq-crest"><img src="/assets/ui/hl-quest.png" alt=""></span><div><h1>Quests</h1>' +
       '<div class="hq-meta">Every quest on Forever: where to go, each step on a map, rewards</div></div></header>' +
-      '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading quests…</p></div></div>';
+      '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading quests…</p></div>';
     var P = new URLSearchParams(location.search), F = {
       q: P.get('q') || '', fac: P.get('fac'), lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, k: +P.get('k') || 0,
       z: P.get('z') || '', c: P.get('c'), hide: P.get('hide') === '1', s: P.get('s') || 'lv', d: P.get('d') === '1' ? -1 : 1, v: P.get('v') === 'zones' ? 'z' : '' }, shown = 100;
@@ -804,8 +804,10 @@
       else if (b.hasAttribute('data-more')) { shown += 100; draw(); }
     });
     listRefresh = function () { if (INDEX) { controls(); draw(); } };
-    loadIndex().then(function () { controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
-      .catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
+    // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading quests…" line until the data is in
+    var loaded = function () { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); };
+    loadIndex().then(function () { loaded(); controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
+      .catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
     game(); addEventListener('ws-files', function () { game(); });   // (the one further down is never reached on this page)
   }
 })();
