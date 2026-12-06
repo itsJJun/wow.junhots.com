@@ -477,19 +477,37 @@
   // {asOf, today, items: {id: [[day, lowest, usual, most listed, sold, ran out, TSM sold/day, TSM market, TSM historical], ...]}}
   // (null = not known; TSM market/historical only on today's entry), and
   // wsSales(hist, id) -> {days, since, spd (sold per day), sr (share of listings that sell), usual} from full days
-  var HISTP = {};
-  window.wsHist = function (hs) {
+  // wsHist(hs, ids): only a few items' history (6 Dec, phone speed): the full file is ~900 KB a house, so a page about a few
+  // items reads just the shards they sit in (/api/blizhs/<house>/<id % 100>, ~9 KB each). If a shard is missing, fails or
+  // is older than the hourly prices, the full file is used instead. A shard result has only those shards' items (part: true).
+  var HISTP = {}, SHARDP = {}, SHARD_MAX = 8;
+  function parseHist(t) {
+    var L = (t || '').split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
+    var items = {}, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
+    for (var i = 1; i < L.length; i++) {
+      var f = L[i].split(','); if (f[0] !== 'h') continue;
+      items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8])]; });
+    }
+    return { asOf: +head[1], today: today, items: items };
+  }
+  function fullHist(hs) {
+    return HISTP[hs] || (HISTP[hs] = fetch('/api/blizh?h=' + hs).then(function (r) { return r.ok ? r.text() : ''; }).then(parseHist).catch(function () { return null; }));
+  }
+  function shardText(hs, n) {
+    var k = hs + '/' + n;
+    return SHARDP[k] || (SHARDP[k] = fetch('/api/blizhs/' + k).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }));
+  }
+  window.wsHist = function (hs, ids) {
     hs = hs || house();
-    if (HISTP[hs]) return HISTP[hs];
-    return (HISTP[hs] = fetch('/api/blizh?h=' + hs).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
-      var L = t.split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
-      var items = {}, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
-      for (var i = 1; i < L.length; i++) {
-        var f = L[i].split(','); if (f[0] !== 'h') continue;
-        items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8])]; });
-      }
-      return { asOf: +head[1], today: today, items: items };
-    }).catch(function () { return null; }));
+    var sh = [];
+    (ids || []).forEach(function (id) { var n = +id % 100; if (n >= 0 && sh.indexOf(n) < 0) sh.push(n); });
+    if (HISTP[hs] || !sh.length || sh.length > SHARD_MAX) return fullHist(hs);
+    return Promise.all([window.wsRaw ? wsRaw(hs) : null].concat(sh.map(function (n) { return shardText(hs, n); }))).then(function (r) {
+      var raw = r[0], parts = r.slice(1).map(parseHist), a = parts[0] && parts[0].asOf;
+      if (!a || parts.some(function (p) { return !p || p.asOf !== a; }) || (raw && raw.asOf > a)) return fullHist(hs);
+      var items = {}; parts.forEach(function (p) { for (var k in p.items) items[k] = p.items[k]; });
+      return { asOf: a, today: parts[0].today, items: items, part: true };
+    }).catch(function () { return fullHist(hs); });
   };
   // Any auction house's hourly prices: wsRaw(h) -> Promise {asOf, items: {id: [cheapest, units, listings]},
   // ladder: {id: [[price, units], ...]}, sfx: {id: 1 (has random suffixes)}} or null

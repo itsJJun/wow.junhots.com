@@ -571,8 +571,9 @@ G.C_Container = {
 }
 G.C_Spell = { GetSpellInfo = function() return nil end, GetSpellName = function() return nil end, GetSpellTexture = function() return 136243 end,
   GetSpellCooldown = function() return { startTime = 0, duration = 0, isEnabled = true } end, IsSpellUsable = function() return false end }
-G.IsSpellKnown = function() return false end
-G.IsPlayerSpell = function() return false end
+-- IsSpellKnown / IsPlayerSpell are deprecated-only on Forever (nil with the fallback cvar off): the current call
+G.C_SpellBook = setmetatable({ IsSpellKnown = function() return false end, IsSpellInSpellBook = function() return false end },
+  { __index = function(t, k) local s = Stub("C_SpellBook." .. k); rawset(t, k, s); return s end })
 G.GetSpellBookItemInfo = nil
 G.C_TaxiMap = { GetAllTaxiNodes = function() return {} end, GetTaxiNodesForMap = function() return {} end }
 G.NumTaxiNodes = function() return 0 end
@@ -719,6 +720,8 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     dep = os.path.join(HERE, 'deprecated_globals.txt')
     if os.path.exists(dep):
         game.DEPRECATED = lua.table_from({ln.strip(): True for ln in open(dep) if ln.strip() and not ln.startswith('#')})
+        # nothing the stand-in defines may stand in for one of them (Forever's default: the fallback cvar is off)
+        lua.eval('function(G, D) for k in pairs(D) do rawset(G, k, nil) end end')(game.G, game.DEPRECATED)
     import clicks
     clicks.build(lua, game)   # the game's windows our addons dock to, with their real buttons
     import anchors

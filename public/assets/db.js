@@ -120,14 +120,14 @@
 
   // ------------------------------------------------------------------ prices (your auction house, Blizzard's hourly data)
   // the 14 days of history are ~900 KB a house and only the item page's price chart draws them (site speed, 6 Dec):
-  // prices() = {raw, hist: null}; prices(true) = with the history
-  var PR = null, PRH = null;
-  function prices(withHist) {
+  // prices() = {raw, hist: null}; prices([ids]) = with those items' history (site.js wsHist reads just their shards)
+  var PR = null, PRH = {};
+  function prices(histIds) {
     if (!window.wsRaw) return Promise.resolve(false);
     if (!PR) PR = wsRaw().then(function (raw) { return raw ? { raw: raw, hist: null } : false; }).catch(function () { return false; });
-    if (!withHist) return PR;
-    if (!PRH) PRH = Promise.all([PR, window.wsHist ? wsHist() : null]).then(function (r) { return r[0] ? { raw: r[0].raw, hist: r[1] } : false; }).catch(function () { return false; });
-    return PRH;
+    if (!histIds) return PR;
+    var k = histIds.join();
+    return PRH[k] || (PRH[k] = Promise.all([PR, window.wsHist ? wsHist(null, histIds) : null]).then(function (r) { return r[0] ? { raw: r[0].raw, hist: r[1] } : false; }).catch(function () { return false; }));
   }
   function nowPrice(P, id) { var r = P && P.raw && P.raw.items[String(id)]; return r ? r[0] : null; }
   function houseName() { return window.wsSiteName ? wsSiteName() : 'Horde auction house'; }
@@ -453,7 +453,7 @@
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever';
     wireFind(); wireMore();
-    prices(true).then(function (P) {
+    prices([x.id]).then(function (P) {
       var pe = document.getElementById('hdPrice'); if (pe) pe.innerHTML = pricePanel(x, P);
       if (!P || !document.querySelector('[data-rc]')) return;
       recipeIdx().then(function (RX) {   // cost to make it now
