@@ -755,6 +755,12 @@ function pages() {
     !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && wu['Satyrskin Cloak'] === '▲ equip it' && cls === 'Warlock' && pc &&
       /^Worth a run now: Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
+    // one count tag per boss head and per drop (board 5 Dec): never the route's green "upgrade" beside the gold "▲ for you"
+    {
+      const two = await pg.evaluate(() => [...document.querySelectorAll('.boss .bh, .loot li:not(.lh)')].filter(e => e.querySelectorAll(':scope > .tg.up, :scope > .tg.wu, .tgs > .tg.up, .tgs > .tg.wu').length > 1).map(e => e.textContent.trim().slice(0, 50)));
+      const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .bh .tg.wu')].map(t => t.textContent + ' | ' + t.title));
+      !two.length && heads.length ? ok('dungeon', '/dungeons/#ragefire-chasm', `one count tag per boss and drop (${heads[0]})`) : fail('dungeon', '/dungeons/#ragefire-chasm', 'two count tags side by side: ' + JSON.stringify({ two, heads }));
+    }
     // your own kills (board 5 Dec): bosses matched to your loot log by creature id; a count ("2 of 4 kills"), never a guessed %
     const yo = await pg.evaluate(() => [...document.querySelectorAll('#bosses .boss')].map(b => ({ n: b.querySelector('.bname').textContent, k: (b.querySelector('.bh .tg.yo') || {}).textContent || '',
       rows: Object.fromEntries([...b.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.yo') || {}).textContent || ''])), x: (b.querySelector('.yo-x') || {}).textContent || '', up: (b.querySelector('.bh .tg.wu') || {}).textContent || '' })));
@@ -782,6 +788,62 @@ function pages() {
     await pg.context().close();
   }
 
+  // the loot filter (board 5 Dec, the Dungeon Journal addon's filter inventoried from its code): armour and weapon type, stats
+  // (any or all), resistances, level, what your class can use, upgrades for you; quest rewards it leaves out fade; the address keeps it
+  {
+    const pg = await newPage(), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons', 'data', 'dungeons.json'), 'utf8'));
+    const cuffs = D.f && D.f['14148'];   // Crystalline Cuffs: cloth wrist, Stamina + Spirit
+    const nf = D.f ? Object.keys(D.f).length : 0;
+    nf >= 1800 && cuffs && cuffs.join() === '4,1,9,' + ((1 << 2) | (1 << 4)) ? ok('dungeon', '/dungeons/data/dungeons.json', `loot filter data for ${nf} items (Crystalline Cuffs: cloth, wrist, Stamina + Spirit)`) : fail('dungeon', '/dungeons/data/dungeons.json', `filter data: ${nf} items, cuffs ${cuffs}`);
+    const lib = D.d.find(d => d.s === 'scarlet-monastery-library'), INT = 1 << 3;
+    const want = id => { const f = D.f[id]; return !!f && f[0] === 4 && f[1] === 1 && f[2] !== 16 && ![2, 11, 12, 23].includes(f[2]) && !!(f[3] & INT); };
+    const nWant = lib.b.reduce((n, b) => n + b.l.filter(x => want(x[0])).length, 0), nAll = lib.b.reduce((n, b) => n + b.l.length, 0);
+    await pg.goto(BASE + 'dungeons/#scarlet-monastery-library', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
+    await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lft="cloth"]'); await pg.click('#lf [data-lfs="3"]');
+    const seen = () => pg.evaluate(() => { const out = []; document.querySelectorAll('.boss').forEach(b => { const o = b.classList.contains('open'); if (!o) b.querySelector('.bh').click(); b.querySelectorAll('.loot li:not(.lh) .nm').forEach(n => out.push(+n.dataset.item)); if (!o) b.querySelector('.bh').click(); }); return out; });
+    let ids = await seen(), sum = await pg.evaluate(() => (document.querySelector('#lf .lf-bar') || {}).textContent || '');
+    const rw = await pg.evaluate(() => [...document.querySelectorAll('#quests .qrw [data-item], #quests .rwi[data-item]')].map(e => [+e.dataset.item, e.classList.contains('lf-out')]));
+    const rwOk = rw.every(([id, out]) => out === !want(id));
+    // "1 match" / "2 matches" on the boss heads (board), and Ring, Trinket, Off-hand under Slot, not Armour
+    const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .tg.lfm')].map(t => t.textContent));
+    const grp = await pg.evaluate(() => { const g = {}; let cur = ''; document.querySelectorAll('#lfPanel > *').forEach(e => { if (e.tagName === 'B') cur = e.textContent; else e.querySelectorAll('[data-lft]').forEach(c => { g[c.dataset.lft] = cur; }); }); return g; });
+    const headsOk = heads.length > 0 && heads.every(t => /^1 match$|^([02-9]|\d\d+) matches$/.test(t)), grpOk = grp.cloth === 'Armour' && grp.ring === 'Slot' && grp.trinket === 'Slot' && grp.held === 'Slot';
+    headsOk && grpOk ? ok('dungeon', '/dungeons/', `boss heads say ${heads.join(', ')}; Ring, Trinket, Off-hand under Slot`) : fail('dungeon', '/dungeons/', JSON.stringify({ heads, grp }));
+    ids.length === nWant && ids.every(want) && new RegExp('Cloth · Intellect: ' + nWant + ' of ' + nAll + ' items').test(sum) && /[?&]lf=-cloth-8\b/.test(pg.url()) && rwOk
+      ? ok('dungeon', '/dungeons/?lf=-cloth-8', `Library, Cloth + Intellect: ${nWant} of ${nAll} drops, the address keeps it, ${rw.filter(r => r[1]).length} of ${rw.length} quest rewards fade`) : fail('dungeon', '/dungeons/', JSON.stringify({ ids, nWant, sum, url: pg.url(), rw }));
+    // kept after a reload; another dungeon uses the same filter; "Must have every stat picked" narrows; Clear empties it
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => /Cloth · Intellect/.test(await pg.evaluate(() => (document.querySelector('#lf .lf-bar') || {}).textContent || '')), 8000);
+    const kept = (await seen()).length;
+    if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfs="4"]'); const any2 = (await seen()).length;
+    await pg.check('#lf [data-lfa]'); const all2 = (await seen()).length;
+    const both = lib.b.reduce((n, b) => n + b.l.filter(x => want(x[0]) || (D.f[x[0]] && D.f[x[0]][0] === 4 && D.f[x[0]][1] === 1 && (D.f[x[0]][3] & 16) && ![2, 11, 12, 16, 23].includes(D.f[x[0]][2]))).length, 0);
+    await pg.click('#lf .lf-end [data-lfx]'); const cleared = (await seen()).length;
+    kept === nWant && any2 === both && all2 <= nWant && cleared === nAll && !/[?&]lf=/.test(pg.url())
+      ? ok('dungeon', '/dungeons/', `filter kept after a reload (${kept}); Intellect or Spirit ${any2}, both ${all2}; Clear shows all ${cleared}`) : fail('dungeon', '/dungeons/', JSON.stringify({ kept, nWant, any2, both, all2, cleared, url: pg.url() }));
+    // what your class can use: a Warlock sees no leather, mail, shields, axes or maces in Ragefire Chasm
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(200); await pg.selectOption('#cls', 'Warlock').catch(() => {}); await pg.waitForTimeout(300);
+    if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfw="use"]');
+    const wl = await seen(), bad = wl.filter(id => { const f = D.f[id]; return !f || (f[0] === 4 && f[1] >= 2 && f[1] <= 6 && f[2] !== 16) || (f[0] === 2 && ![7, 10, 15, 19].includes(f[1])); });
+    const lab = await pg.evaluate(() => (document.querySelector('#lf [data-lfw="use"]') || {}).textContent);
+    // the counts follow Show (board): with "Warlock can use", no leather, mail or shield choices, and no count above what's shown
+    const ch = await pg.evaluate(() => [...document.querySelectorAll('#lf [data-lft]')].map(c => [c.dataset.lft, +((c.querySelector('i') || {}).textContent || 0)]));
+    const chOk = !ch.some(([t]) => ['leather', 'mail', 'plate', 'shield', 'ax1', 'ax2', 'mc1', 'mc2'].includes(t)) && ch.reduce((n, c) => n + c[1], 0) <= wl.length;
+    chOk ? ok('dungeon', '/dungeons/#ragefire-chasm', `choices follow Show: ${ch.map(c => c.join(' ')).join(', ')}`) : fail('dungeon', '/dungeons/#ragefire-chasm', 'choices with "Warlock can use": ' + JSON.stringify(ch));
+    wl.length > 0 && !bad.length && lab === 'Warlock can use' ? ok('dungeon', '/dungeons/#ragefire-chasm', `"Warlock can use": ${wl.length} drops, no leather, mail, shields, axes or maces`) : fail('dungeon', '/dungeons/#ragefire-chasm', JSON.stringify({ lab, wl, bad }));
+    await pg.click('#lf .lf-end [data-lfx]').catch(() => {});
+    pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    // a 390px phone: nothing fixed (the Top button) sits on the open panel
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#scarlet-monastery-library', { waitUntil: 'load' }); await until(ph, async () => !!await ph.$('#lf [data-lfo]'), 10000);
+    await ph.mouse.wheel(0, 2500); await ph.waitForTimeout(400); await ph.click('#lf [data-lfo]'); await ph.waitForTimeout(300);
+    await ph.evaluate(() => document.getElementById('lfPanel').scrollIntoView({ block: 'end' })); await ph.waitForTimeout(300);
+    const ov = await ph.evaluate(() => { const p = document.getElementById('lfPanel').getBoundingClientRect(); return [...document.querySelectorAll('body *')].filter(e => getComputedStyle(e).position === 'fixed' && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map(e => [e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.height && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top).map(([c]) => String(c)); });
+    const wide = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+    !ov.length && !wide ? ok('dungeon', '/dungeons/ (phone)', 'open loot filter fits 390px, nothing fixed on top of it') : fail('dungeon', '/dungeons/ (phone)', JSON.stringify({ ov, wide }));
+    await ph.context().close();
+  }
   // ---- spells: Class spells (5 Dec, wowf.io idea #13): every class, Forever vs Classic, your class and level from your file ----
   console.log('spells: Class spells');
   {
