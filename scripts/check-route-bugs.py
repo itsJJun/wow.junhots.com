@@ -150,8 +150,35 @@ console.log(JSON.stringify(bad));"""
     return json.loads(out.stdout)
 
 
+def a_dungeon_door_right():
+    """Jun 6 Dec (re-visits question, Orc Warlock 59): Egg Freezing/Egg Collection said Scholomance and the Krastinov
+    quests said Stratholme, so the door shown was in the wrong zone. Every line inside a dungeon names the dungeon whose
+    door is where the line sends you, and that is the quest's own dungeon when it has one."""
+    import math
+    cnt = {}
+    for name, r in routes(False):
+        for s in r['steps']:
+            if s.get('in') and s.get('dun') and s.get('dq') == s['dun'] and s.get('w') and s.get('dr'):
+                k = json.dumps([s['w'], s['dr']]); cnt.setdefault(s['dun'], {}); cnt[s['dun']][k] = cnt[s['dun']].get(k, 0) + 1
+    door = {d: json.loads(max(v.items(), key=lambda kv: kv[1])[0]) for d, v in cnt.items()}
+    near = lambda w, d: d in door and w and w[0] == door[d][0][0] and math.hypot(w[1] - door[d][0][1], w[2] - door[d][0][2]) < 300
+    qdq = {s['q']: s['dq'] for _, r in routes(False) for s in r['steps'] if s.get('q') and s.get('dq')}
+    nxt = {int(k): v[12] for k, v in json.load(open(os.path.join(D, 'quests-all.json')))['q'].items() if v[12]}
+    bad = []
+    for name, r in routes(False):
+        for i, s in enumerate(r['steps']):
+            if not (s.get('in') and s.get('dun') and s.get('w')):
+                continue
+            want = s.get('dq') or qdq.get(nxt.get(s.get('q')))
+            if want and want != s['dun'] and near(s['w'], want) and not near(s['w'], s['dun']):
+                bad.append('%s line %d q%s: says %s, the quest is in %s' % (name, i, s.get('q'), s['dun'], want))
+            elif s['dun'] in door and s.get('dr') != door[s['dun']][1]:
+                bad.append('%s line %d q%s: %s door spot %s, not %s' % (name, i, s.get('q'), s['dun'], s.get('dr'), door[s['dun']][1]))
+    return bad[:20] + (['... %d more' % (len(bad) - 20)] if len(bad) > 20 else [])
+
+
 ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
-          'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known}
+          'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:

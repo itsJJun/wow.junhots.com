@@ -243,10 +243,45 @@ def export(data_dir):
         for i, v in json.load(open(qip)).items():
             qs = [int(q) for q in v['q']]
             if qs: b.append('[%s]={%s},\n' % (i, ','.join(map(str, qs))))
+    # quests that hand you an item to use and have nothing for the quest log to count (Jun 6 Dec, Mechanical Romance:
+    # "ready" the moment you take it, so the guide sent him straight to the hand-in, out at sea; the way is to drink the
+    # Guided Buoyancy Accelerant at the Half-Buried Mech, then swim south to the oil rig): while the item is in your bags
+    # the guide puts a "Use <item>" Do line before the hand-in, with the item's button. Only for a quest the route has
+    # no Do line for. [quest] = {item, item name, how[, at]}: only quests in scripts/data/guide-use-how.json (checked by
+    # hand: how and where to use it). (An item with no Use gets no line in game: the game says if it has a Use.)
+    hp = os.path.join(REPO, 'scripts/data/guide-use-how.json')
+    how = json.load(open(hp)) if os.path.exists(hp) else {}
+    b.append('}\nns.QUSE = {\n')
+    if os.path.exists(qip):
+        given = {}
+        for i, v in json.load(open(qip)).items():
+            for q, k in v['q'].items():
+                # (only quests checked by hand: most given items are delivered or used on one thing, never "anywhere";
+                # their Use fails elsewhere and the item stays. Reviewer 0.3.106: Filled Etched Phial, Drawing Kit)
+                if k == 'given' and int(q) in usedQ and int(q) in nodo and str(q) in how: given.setdefault(int(q), (int(i), v['n']))
+        for q in sorted(given):
+            i, nm = given[q]
+            t = how[str(q)]['how']
+            at = how[str(q)].get('at')
+            b.append('[%d]={%d,%s,%s%s},\n' % (q, i, lua(nm), lua(t), (',' + lua(at)) if at else ''))
+    # where a person stands when the map can't show it (Jun 6 Dec, Sebastian Jurgens: on an oil rig out at sea, off
+    # the Tanaris map): said under their stop. scripts/data/guide-npc-where.json, checked by hand
+    wp = os.path.join(REPO, 'scripts/data/guide-npc-where.json')
+    b.append('}\nns.WHERE = {\n')
+    if os.path.exists(wp):
+        b += ['[%s]=%s,\n' % (lua(n), lua(v['where'])) for n, v in sorted(json.load(open(wp)).items())]
     b.append('}\nns.ZONE = {\n')
     b += ['[%s]=%s,\n' % (k, lua(v)) for k, v in sorted(ZN.items(), key=lambda kv: int(kv[0]))]
     b.append('}\nns.NPC = {\n')
     b += ['[%d]=%s,\n' % (n, lua(NPC[str(n)])) for n in sorted(usedN) if str(n) in NPC]
+    # people who walk off with whoever does their escort (the quest data's type "escort"): their stop says they may be
+    # gone and come back when it ends (Jun 6 Dec, Tooga: "i dont see toga?")
+    b.append('}\nns.ESC = {\n')
+    b += ['[%s]=true,\n' % lua(n) for n in sorted({v[3] for v in Q.values() if len(v) > 6 and v[6] == 'escort' and isinstance(v[3], str) and v[3]})]
+    # people who walk around: their paths, drawn dotted on the map (Jun 6 Dec: Questie's walking lines)
+    b.append('}\n-- [name] = { {continent, x, y, x, y, ...}, ... } world yards, each path in walking order\nns.WALK = {\n')
+    for name, paths in sorted(walk_paths(data_dir).items()):
+        b.append('[%s]={%s},\n' % (lua(name), ','.join('{%s}' % ','.join(map(str, p)) for p in paths)))
     b.append('}\n')
     out['Data_Names.lua'] = ''.join(b)
     # quests that start from a random monster drop: where their monsters stand (data/rdmobs.json, game spawn data) and
@@ -277,6 +312,20 @@ def export(data_dir):
                    x[4] or None, x[5] or None] + spot(x[19]) + [x[15] or None] + spot(x[16]) + [x[20], x[10] or None, x[11] or None, x[13] or None, x[14] or None]
             while rec and rec[-1] is None: rec.pop()
             b.append('Q[%d]=%s\n' % (int(q), lua(rec)))
+        # breadcrumbs (Questie's Forever database: breadcrumbForQuestId and the target's breadcrumbs list): a quest
+        # that only sends you to another one. The game takes it away once you have that one in your log or done, but
+        # never marks it done, so without this the guide kept sending you to it (Jun 6 Dec: Yuka Screwspigot with
+        # Ribbly Screwspigot in the log). [breadcrumb] = {the quests it leads to}
+        bc = collections.defaultdict(set)
+        qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+        if os.path.exists(qp):
+            QQ = json.load(open(qp, encoding='utf-8'))['Quest']
+            for k, z in QQ.items():
+                t = z.get('27')
+                if isinstance(t, int) and t and k in qa and str(t) in qa: bc[int(k)].add(t)
+                for c in z.get('28') or []:
+                    if isinstance(c, int) and str(c) in qa and k in qa: bc[c].add(int(k))
+        b.append('ns.BREAD = {\n' + ''.join('[%d]={%s},\n' % (q, ','.join(map(str, sorted(bc[q])))) for q in sorted(bc)) + '}\n')
         out['Data_Quests.lua'] = ''.join(b)
     # (the export's own lines too: a change in how lines are made, like loot_here, is new data for the page's paste)
     built = hashlib.sha1((''.join(sorted(v['v'] for v in routes.values())) + hashlib.sha1(json.dumps(lines).encode()).hexdigest()).encode()).hexdigest()[:10]
@@ -284,6 +333,72 @@ def export(data_dir):
         ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n' + \
         'ns.LEFTWHY = %s\n' % lua([w for w, _ in sorted(WHY.items(), key=lambda x: x[1])])
     return out, built, {rid: v['v'] for rid, v in sorted(routes.items())}, len(lines)
+
+
+def walk_paths(data_dir):
+    """Questie's Forever database has the walking paths (waypoints, zone %) of the people who walk around. For the quest
+    people (who give or take a quest players were seen doing on Forever) -> world yards on the map, {name: [[c, x, y, ...]]}.
+    Zone % -> world: a straight-line fit per zone from the quest data's spots, which have both (x% gives the world y,
+    y% the world x; within 7 yd everywhere). A path under 15 yd across (an NPC turning on the spot) is left out; points
+    closer than 8 yd are merged, and a long path keeps 80 points at most."""
+    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    ap = os.path.join(data_dir, 'quests-all.json')
+    if not (os.path.exists(qp) and os.path.exists(ap)): return {}
+    qdb = json.load(open(qp, encoding='utf-8'))
+    N, Q = qdb['Npc'], qdb['Quest']
+    qa = json.load(open(ap, encoding='utf-8'))['q']
+    pairs = collections.defaultdict(set)
+    for x in qa.values():
+        for zi, pi in ((5, 19), (9, 18), (15, 16)):
+            p = x[pi] if len(x) > pi else None
+            if x[zi] and isinstance(p, list) and len(p) == 3 and p[2]: pairs[str(x[zi])].add((p[0], p[1], p[2][0], p[2][1], p[2][2]))
+    def line(a, b):   # least squares b = k * a + m
+        n = len(a); ma, mb = sum(a) / n, sum(b) / n
+        va = sum((u - ma) ** 2 for u in a)
+        k = sum((u - ma) * (v - mb) for u, v in zip(a, b)) / va if va else 0
+        return k, mb - k * ma
+    fit = {}
+    for z, ps in pairs.items():
+        if len(ps) < 3: continue
+        c = collections.Counter(p[2] for p in ps).most_common(1)[0][0]
+        ps = [p for p in ps if p[2] == c]
+        for _ in range(3):   # (drop a stray spot, a quest data typo, and fit again)
+            kx = line([p[1] for p in ps], [p[3] for p in ps]); ky = line([p[0] for p in ps], [p[4] for p in ps])
+            r = [math.hypot(kx[0] * p[1] + kx[1] - p[3], ky[0] * p[0] + ky[1] - p[4]) for p in ps]
+            lim = max(5, sorted(r)[len(r) // 2] * 3)
+            if max(r) <= lim: break
+            ps = [p for p, e in zip(ps, r) if e <= lim]
+        if len(ps) >= 3 and max(r) < 15: fit[z] = (c, kx, ky)
+    def npcs(v):
+        if isinstance(v, dict): v = v.get('1')
+        elif isinstance(v, list): v = v[0] if v else None
+        return [n for n in (v or []) if isinstance(n, int)]
+    used = set()
+    for k, x in qa.items():
+        if x[0]: z = Q.get(k) or {}; used |= set(npcs(z.get('2'))) | set(npcs(z.get('3')))
+    out = {}
+    for n in sorted(used):
+        v = N.get(str(n)) or {}
+        w, name = v.get('8'), v.get('1')
+        if not (w and name): continue
+        zs = w.items() if isinstance(w, dict) else ((str(i + 1), p) for i, p in enumerate(w) if p)
+        paths = []
+        for z, pl in zs:
+            if z not in fit: continue
+            c, kx, ky = fit[z]
+            for p in pl:
+                pts = [(kx[0] * y + kx[1], ky[0] * x + ky[1]) for x, y in p]
+                if len(pts) < 2 or max(math.hypot(a - pts[0][0], b - pts[0][1]) for a, b in pts) < 15: continue
+                length = sum(math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1))
+                gap = max(8, length / 79)
+                keep = [pts[0]]
+                for q in pts[1:-1]:
+                    if math.hypot(q[0] - keep[-1][0], q[1] - keep[-1][1]) >= gap: keep.append(q)
+                keep.append(pts[-1])
+                path = [int(c)] + [int(round(u)) for q in keep for u in q]
+                if path not in paths: paths.append(path)
+        if paths and name not in out: out[name] = paths
+    return out
 
 
 # talent tab order -> weight key (as the Gear upgrades page reads talents: Druid tab 3 = restoration)
