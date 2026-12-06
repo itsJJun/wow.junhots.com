@@ -2936,7 +2936,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function pmGet() {
     var id = 'v2|' + R.id + '|' + (snap && snap.name || '');   // v2 (27 Nov): answers made by the old quarter-level rule are dropped
     if (!PM || PM.id !== id) { try { PM = JSON.parse(ls.get('lr.plan') || 'null'); } catch (e) { PM = null; } if (!PM || PM.id !== id) PM = { id: id, c: {}, w: {} }; }
-    if (PM.sv !== 2) { PM.s = {}; PM.sv = 2; }   // (side-trip answers made before stops on the way were weighed, 5 Dec: asked again)
+    if (PM.sv !== 3) { PM.s = {}; PM.sv = 3; }   // (side-trip answers made before stops on the way were weighed, 5 Dec, or before a trip from where you are, 6 Dec: asked again)
     return PM;
   }
   var PMREC = false, PMNEW = 0, PMSN = {};
