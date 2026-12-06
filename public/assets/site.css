@@ -201,6 +201,12 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-nudge button:hover { color: var(--ink); background: var(--raised, rgba(127,127,127,.15)); }
 
 /* ---- footer ---- */
+/* page jumps (site speed, 6 Dec): a page drawn by its own script starts nearly empty, so the footer showed on the first screen and then
+   jumped away (CLS 0.24 on most of these pages). Their body reaches the bottom of the first screen, so the footer starts just below it
+   (minus its 28px gap, and on phones the 99px header above). Pages written in the HTML keep their footer where it was.
+   start: a grid page keeps its rows packed at the top. */
+body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }
+@media (max-width: 899px) { body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
 .ws-foot { border-top: 1px solid var(--line); margin-top: 28px; font: 13px/1.5 var(--body); color: var(--muted); }
 .ws-foot > div { max-width: 1240px; margin: 0 auto; padding: 18px 16px 26px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; }
 .ws-foot a { color: var(--muted); text-decoration: none; }
