@@ -398,7 +398,11 @@ OWN_HEAD_ART = ('demons', 'warlock')
 def add_art(s, cat):
     if not cat or 'class="ws-headart"' in s: return s
     k = s.index('</div>', s.find('id="wsPop"')) + 6
-    return s[:k] + '\n<div class="ws-headart" style="--art:url(/assets/home/art-%s.webp)" aria-hidden="true"></div>' % cat['id'] + s[k:]
+    art = '/assets/home/art-%s.webp' % cat['id']
+    # The header art is a CSS background, so the browser only finds it after the stylesheet; on most pages it is the
+    # biggest thing on the first screen (LCP). A high-priority preload starts it with the HTML.
+    return (s[:k] + '\n<link rel="preload" as="image" href="%s" fetchpriority="high">' % art
+            + '\n<div class="ws-headart" style="--art:url(%s)" aria-hidden="true"></div>' % art + s[k:])
 
 
 def build_tool(t):
@@ -797,6 +801,8 @@ def build_crates():
     you already have, and your faction's trade hub. Drawn by /assets/crates.js (with db.js's price and game-file helpers) from
     /waylaid-crates/data/crates.json (scripts/crates_data.py, run by hand: it reads the game's own files from the project files)."""
     body = ('<div id="dbp" class="hq-root"><div class="hq"><p class="hq-q">Loading…</p></div></div>\n'
+            # the crates and the hub map (NPC spots + map list): fetch them with the page, not after the scripts (site speed, 6 Dec: LCP)
+            '<link rel="preload" href="/waylaid-crates/data/crates.json" as="fetch" crossorigin>\n<link rel="preload" href="/data/npcs.json" as="fetch" crossorigin>\n<link rel="preload" href="/level-route/data/maps/mini.json" as="fetch" crossorigin>\n'
             '<link rel="stylesheet" href="/assets/quest.css">\n<link rel="stylesheet" href="/assets/db.css">\n<link rel="stylesheet" href="/assets/crates.css">\n'
             '<script src="/assets/trend.js" defer></script>\n<script src="/assets/crates.js" defer></script>\n<script src="/assets/db.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'waylaid-crates'), exist_ok=True)

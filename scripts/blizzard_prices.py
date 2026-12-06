@@ -4,10 +4,12 @@ For every auction house with listings in each region (US, EU) it builds:
   - prices: cheapest buyout per unit, units listed, auctions, price per random suffix, and the cheapest listings in
     order (to price buying many), one gzip section per house,
   - history: 14 days per item (lowest price, usual price, most units listed, units sold), one gzip section per house,
+    and the same history split into 100 small files per house by item id % 100 (shards, 6 Dec: a page about one
+    item reads ~9 KB instead of ~900 KB), sent as a third bundle (k=s) next to the full one, which stays as it is,
   - fp: the cheapest price of a few hundred common items in every house, so a page can tell which house a
     visitor's own scan came from.
-It sends them to the site (POST /api/admin/bliz?r=<region>&k=p|h, Bearer ADMIN_PASSWORD); pages read one house at a
-time from /api/bliz?h=us-113 and /api/blizh?h=us-113 (src/index.js). Prints a short summary, never the keys.
+It sends them to the site (POST /api/admin/bliz?r=<region>&k=p|h|s, Bearer ADMIN_PASSWORD); pages read one house at a
+time from /api/bliz?h=us-113 and /api/blizh?h=us-113, one shard from /api/blizhs/us-113/42 (src/index.js). Prints a short summary, never the keys.
 
 Env: BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET (Battle.net developer client), ADMIN_PASSWORD (the site's admin page).
 Args: --region us|eu (default both), --state DIR (kept between runs by the workflow's cache; default .bliz-state),
@@ -71,6 +73,8 @@ RULESET = 1
 SITE = 'https://wow.junhots.com/api/admin/bliz'
 HERE = os.path.dirname(os.path.abspath(__file__))
 DAYS = 14
+SHARDS = 100        # history shards per house (item id % 100)
+SPAD = 32768        # the shard bundle's header line, padded: 101 offsets per house
 SOLD_RULE = 2   # 2 = cancelled listings no longer count (27 Nov 2026); older sold counts are cleared once
 TL = {'SHORT': 0, 'MEDIUM': 1, 'LONG': 2, 'VERY_LONG': 3}
 FACTION = {'Alliance': 'A', 'Horde': 'H', 'Blackwater': 'N'}
@@ -297,6 +301,36 @@ def history_text(snap, house, hist, tsm=None):
     return '\n'.join(lines) + '\n'
 
 
+def shard_texts(snap, house, text):
+    """one house's history text -> SHARDS texts, by item id % SHARDS; each is a whole history file of its own
+    ("#snap,house,items" then its h rows). Together they hold every row of the full text, once."""
+    rows = [[] for _ in range(SHARDS)]
+    lines = [l for l in text.split('\n')[1:] if l]
+    for l in lines:
+        if not l.startswith('h,'):
+            raise ValueError('history row: ' + l[:40])
+        rows[int(l.split(',', 2)[1]) % SHARDS].append(l)
+    if sum(map(len, rows)) != len(lines):
+        raise ValueError('shards lost rows')
+    return ['#%d,%d,%d\n' % (snap, house, len(r)) + ''.join(l + '\n' for l in r) for r in rows]
+
+
+def shard_bundle(region, snap, shards):
+    """shards: [(house, [SHARDS texts])] -> bytes: a JSON line padded to SPAD with each house's SHARDS + 1 byte offsets
+    ({v, region, k: 's', asOf, n, h: {house: [start of shard 0, ..., end of the last]}}), then the gzip shards in order"""
+    head = {'v': 1, 'region': region, 'k': 's', 'asOf': snap, 'n': SHARDS, 'h': {}}
+    blobs, pos = [], SPAD
+    for h, texts in shards:
+        offs = [pos]
+        for t in texts:
+            b = gzip.compress(t.encode(), 9, mtime=0); blobs.append(b); pos += len(b); offs.append(pos)
+        head['h'][str(h)] = offs
+    line = json.dumps(head, separators=(',', ':'))
+    if len(line) >= SPAD:
+        raise ValueError('shard header too long (%d)' % len(line))
+    return (line + ' ' * (SPAD - 1 - len(line)) + '\n').encode() + b''.join(blobs)
+
+
 def fingerprint(snap, per_house):
     """the cheapest price of up to 300 items listed in the most houses, most units first"""
     count, units = {}, {}
@@ -325,7 +359,8 @@ def bundle(region, kind, snap, sections, meta, extra=None):
     return (line + ' ' * (pad - 1 - len(line)) + '\n').encode() + b''.join(b for _, b in blobs)
 
 
-def post(region, kind, body):
+def post(region, kind, body, must=True):
+    """must=False: a failure is printed, not fatal (the shards are extra: pages fall back to the full history)"""
     pw = os.environ.get('ADMIN_PASSWORD', '')
     if not pw:
         sys.exit('ADMIN_PASSWORD is not set: not sent to the site')
@@ -338,7 +373,8 @@ def post(region, kind, body):
         except Exception as e:
             print('site', region, kind, 'failed:', str(e)[:200])
             time.sleep(10)
-    sys.exit('could not send %s %s to the site' % (region, kind))
+    if must:
+        sys.exit('could not send %s %s to the site' % (region, kind))
 
 
 def run_region(tok, region, state_dir, out_dir, send, suffix_of):
@@ -408,16 +444,22 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         state['patch'] = patch
     extra = {'patch': patch} if patch else {}
     pb, hb = bundle(region, 'p', snap, p_secs, meta, extra), bundle(region, 'h', snap, h_secs, meta, extra)
+    try:
+        sb = shard_bundle(region, snap, [(h, shard_texts(snap, h, text)) for h, text in h_secs])
+    except Exception as e:   # never stops the job: the full history is what pages fall back to
+        sb = None; print(region, 'shards skipped:', str(e)[:200])
     print(region, 'TSM days', sorted(tsm), '| items today', len(tsm.get(today) or {}))
-    print(region, 'snapshot', snap, '| gap', gap, '| prices', len(pb), 'bytes | history', len(hb), 'bytes')
+    print(region, 'snapshot', snap, '| gap', gap, '| prices', len(pb), 'bytes | history', len(hb), 'bytes | shards', len(sb) if sb else 0, 'bytes')
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
         open(os.path.join(out_dir, region + '-p.bin'), 'wb').write(pb)
         open(os.path.join(out_dir, region + '-h.bin'), 'wb').write(hb)
+        if sb: open(os.path.join(out_dir, region + '-s.bin'), 'wb').write(sb)
         if region == LIFE_HOUSE[0] and (time.gmtime(snap).tm_hour == 12 or os.environ.get('LIFE_DUMP') == '1'):
             life_dump(state, os.path.join(out_dir, 'life-%s-%d.csv.gz' % LIFE_HOUSE))
     if send:
         post(region, 'p', pb); post(region, 'h', hb)
+        if sb: post(region, 's', sb, must=False)
     state['asOf'] = snap
     os.makedirs(state_dir, exist_ok=True)
     open(path + '.tmp', 'wb').write(gzip.compress(pickle.dumps(state, 4), 3))

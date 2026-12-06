@@ -131,6 +131,118 @@ def suppressed(lines, n):
     return any('gate: ok' in lines[i] for i in (n - 1, n - 2) if 0 <= i < len(lines))
 
 
+
+def _func_spans(lines):
+    """(start, end) line numbers (1-based) of each function, by indentation: "function" ... the "end" at its indent."""
+    spans = []
+    for i, ln in enumerate(lines):
+        m = re.match(r'^(\s*)(?:local\s+)?(?:function\b|[\w.:\[\]"]+\s*=\s*function\b)', ln)
+        if not m or re.search(r'\bend\b[\s,)]*$', ln):
+            continue
+        ind = m.group(1)
+        for j in range(i + 1, len(lines)):
+            if re.match('^' + ind + r'end\b', lines[j]):
+                spans.append((i + 1, j + 1))
+                break
+    return spans
+
+
+def _inner(spans, n):
+    best = None
+    for a, b in spans:
+        if a <= n <= b and (best is None or b - a < best[1] - best[0]):
+            best = (a, b)
+    return best
+
+
+COUNT_RE = re.compile('["\'][^"\'\n]*\u00d7\\s*["\']\\s*\\.\\.')          # a text ending in the stack sign, then the count
+MONEY_RE = re.compile(r'\b(?:[mM]oney\w*|GetMoneyString|GetCoinTextureString|GetCoinText)\s*\(')
+STR_RE = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'')
+WORD_RE = re.compile(r'each|total|per item|apiece', re.I)
+
+
+def _said(body):
+    return re.search(r'Stack(?:Words|Sub)\s*\(', body) or any(WORD_RE.search(t) for t in STR_RE.findall(body))
+
+
+def stack_unlabelled(lines):
+    """Lines that put a stack count (×N) on screen inside a function that also shows a price, where nothing in that
+    function says "each" or "total"."""
+    spans = _func_spans(lines)
+    out = []
+    for i, ln in enumerate(lines, 1):
+        if not COUNT_RE.search(ln):
+            continue
+        sp = _inner(spans, i)
+        body = '\n'.join(lines[sp[0] - 1:sp[1]]) if sp else ln
+        if MONEY_RE.search(body) and not _said(body):
+            out.append(i)
+    return out
+
+
+LOADED_RE = re.compile(r'(?:IsAddOnLoaded|IsLoaded)\s*\(\s*"([^"]+)"\s*\)')
+
+
+def defers_to(lines):
+    """Lines where a feature returns early because another (not Junhots) addon is loaded: "if X then return",
+    X being IsAddOnLoaded("Other") or a local set from it in the same function."""
+    spans = _func_spans(lines)
+    out = []
+    for i, ln in enumerate(lines, 1):
+        for m in LOADED_RE.finditer(ln):
+            other = m.group(1)
+            if re.match(r'!?Junhots', other, re.I):
+                continue
+            sp = _inner(spans, i) or (i, min(len(lines), i + 3))
+            var = re.search(r'local\s+(\w+)\s*=\s*[^\n]*$', ln[:m.end()])
+            names = [re.escape(var.group(1))] if var else []
+            for j in range(i, sp[1] + 1):
+                t = lines[j - 1]
+                hit = re.search(r'\bif\s+(?!not\b)[^\n]*?(?:' + '|'.join(names + [r'IsAddOnLoaded\s*\(\s*"' + re.escape(other) + '"',
+                                r'IsLoaded\s*\(\s*"' + re.escape(other) + '"']) + r')[^\n]*?\bthen\s+return\b', t)
+                if hit and not re.search(r'\bnot\s*\(?[^\n]*' + re.escape(other), t[:hit.end()]):
+                    out.append((j, other))
+                    break
+    return out
+
+
+def load_deprecated():
+    p = os.path.join(HERE, 'deprecated_globals.txt')
+    if not os.path.exists(p):
+        return set()
+    return {ln.strip() for ln in open(p) if ln.strip() and not ln.startswith('#')}
+
+
+def _blank_strings(ln):
+    return re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', '""', ln)
+
+
+def deprecated_uses(src, deprecated):
+    """[(line, name)]: a deprecated-only global used anywhere but as the fallback after the current call. A guard alone
+    ("if ChatEdit_InsertLink then ...") is not enough: with the cvar off the feature silently does nothing (Travel
+    1.12.52 banners). Fine: "(Current) or OldName", an "elseif"/"else" branch after the current call, a local or a
+    function of the same name."""
+    if not deprecated:
+        return []
+    code = FP.strip_comments(src)
+    lines = [_blank_strings(x) for x in code.split('\n')]
+    pat = re.compile(r'(?<![\w.:])(' + '|'.join(sorted(map(re.escape, deprecated), key=len, reverse=True)) + r')\b(?!\s*=[^=])')
+    out = []
+    for n, ln in enumerate(lines, 1):
+        for m in pat.finditer(ln):
+            name, before = m.group(1), ln[:m.start()]
+            if re.search(r'\blocal\s+(?:[\w,\s]*,\s*)?' + name + r'\b', code) or re.search(r'\bfunction\s+' + name + r'\b', code):
+                continue
+            if re.search(r'\bor\s*\(?\s*$', before) or re.search(r'\belseif\b|\belse\b', before):
+                continue
+            prev = [x.strip() for x in lines[max(0, n - 4):n - 1] if x.strip()]
+            if prev and (prev[-1] == 'else' or prev[-1].startswith('elseif')) and not re.match(r'\s*(if|elseif)\b', ln):
+                continue
+            if (n, name) not in out:
+                out.append((n, name))
+    return out
+
+
 def check_static(d, fp, rep, others):
     name = fp['addon']
     allow_globals = set(SHARED)
@@ -253,6 +365,36 @@ def check_static(d, fp, rep, others):
                     else:
                         rep.warn(f'{at}: calls the old global {old}() unguarded; newer clients moved it to {new}. Use '
                                  f'"({new.split(".")[0]} and {new}) or {old}" or guard it')
+    # 3a. (6 Dec, Travel 1.12.53 banners never showed) globals Forever has only with cvar loadDeprecationFallbacks
+    deprecated = load_deprecated()
+    for rel, s in sorted(srcs.items()):
+        if '/Libs/' in '/' + rel and 'JunhotsKit' not in rel:
+            continue
+        if len(s) > 400 * 1024 and s.count('function') < len(s) / 20000:
+            continue
+        for n, name in deprecated_uses(s, deprecated):
+            if not suppressed(s.split('\n'), n):
+                rep.err(f'{rel}:{n}: uses {name}, which WoW Forever only has when the cvar loadDeprecationFallbacks is on '
+                        f'(off by default), so this does nothing for most players, guarded or not (Travel 1.12.52 banners). '
+                        f'Call the current API first and keep {name} only as the fallback after it '
+                        f'("(Current) or {name}" / "elseif {name} then"), or mark "-- gate: ok <why>"')
+    # 3b. (Jun 6 Dec) two Market bugs, as classes: checked in every addon's code
+    for rel, s in sorted(srcs.items()):
+        if '/Libs/' in '/' + rel or (len(s) > 400 * 1024 and s.count('function') < len(s) / 20000):
+            continue
+        code = FP.strip_comments(s)
+        lines, raw = code.split('\n'), s.split('\n')
+        for n in stack_unlabelled(lines):
+            if not suppressed(raw, n):
+                rep.err(f'{rel}:{n}: shows a stack count (×N) next to a price without saying which it is: say "each" or '
+                        f'"total" (Jun 5 Dec, Bags full "Shed Lizard Skin ×2  vendor 4s 4c": "if it\'s x2 it should say how '
+                        f'much total"), or mark "-- gate: ok <why>"')
+        for n, other in defers_to(lines):
+            if not suppressed(raw, n):
+                rep.err(f'{rel}:{n}: hides its own feature when {other} is loaded. Another addon\'s data can be gone (Jun '
+                        f'6 Dec: Disenchantry needs Auctionator, which was off: "Expected disenchant value: No data", and '
+                        f'Market showed nothing). Show ours, or mark "-- gate: ok <why>"')
+
     # a Blizzard frame we change (not hooks: hooks are fine)
     for k, where in sorted(fp['blizzard_writes'].items()):
         if k.split(':')[0].split('.')[0] in ('UIParent', 'WorldFrame', 'GameTooltip'):
@@ -329,6 +471,49 @@ def check_log(d, fp, rep, log, since=None):
                  f'addon\'s scripts; the first "script ran too long" line names the addon that caused it)')
 
 
+def _ver(v):
+    return tuple(int(x) for x in re.findall(r'\d+', v or ''))
+
+
+def _toc_version(text):
+    m = re.search(r'^##\s*Version:\s*(\S+)', text, re.M)
+    return m.group(1) if m else ''
+
+
+def check_stale(arg, d, fp, rep):
+    """A source folder older than a build of the same addon next to it (5 Dec: junhots-map/src stayed 0.2.4 while
+    work/ held 0.2.8 with the new kit; gating src failed on fixes that had already shipped)."""
+    if arg.lower().endswith('.zip') or not os.path.isdir(arg):
+        return
+    here, area = os.path.abspath(d), os.path.dirname(os.path.abspath(d))
+    parts = here.split(os.sep)
+    srcs = [i for i, x in enumerate(parts[:-1]) if x == 'src']
+    if srcs:
+        area = os.sep.join(parts[:srcs[-1]])
+    name, mine, best = fp['addon'], _ver(fp['version']), None
+    toc = f'{name}/{name}.toc'
+    for root, dirs, files in os.walk(area):
+        if os.path.abspath(root).startswith(here) or root[len(area):].count(os.sep) >= 3:
+            dirs[:] = []
+            continue
+        for f in files:
+            p, v = os.path.join(root, f), ''
+            try:
+                if f.lower().endswith('.zip'):
+                    with zipfile.ZipFile(p) as z:
+                        if toc in z.namelist():
+                            v = _toc_version(z.read(toc).decode('utf-8', 'replace'))
+                elif f == name + '.toc':
+                    v = _toc_version(open(p, encoding='utf-8', errors='replace').read())
+            except Exception:
+                continue
+            if v and _ver(v) > mine and (not best or _ver(v) > _ver(best[0])):
+                best = (v, p)
+    if best:
+        rep.warn(f'this folder is {fp["version"]} but {best[1]} holds {best[0]}: gate the newest build, and copy it '
+                 f'back into this folder so other threads and the gate see the shipped code')
+
+
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -364,6 +549,7 @@ def main():
         else:
             rep.note(f'compared with {len(others)} other addons: ' + ', '.join(sorted(others)))
         check_static(d, fp, rep, others)
+        check_stale(a.addon, d, fp, rep)
         if not a.no_load:
             import loadtest
             loadtest.run(d, rep, svs=a.sv, budget_ms=a.budget_ms, others=a.others, player=a.player)

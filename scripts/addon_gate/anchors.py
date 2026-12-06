@@ -107,7 +107,7 @@ function GAME.Explore(name)
     for k, f in pairs(list) do if mine(f) then cmds[#cmds + 1] = { k, f } end end
     table.sort(cmds, function(a, b) return tostring(a[1]) < tostring(b[1]) end)
     for _, c in ipairs(cmds) do
-      GAME.Run("/" .. tostring(c[1]):lower(), c[2], "")
+      (GAME.SVAround or function(_, _, fn) fn() end)("slash", "/" .. tostring(c[1]):lower(), function() GAME.Run("/" .. tostring(c[1]):lower(), c[2], "") end)
       GAME.Timers(0.3); GAME.AnchorLint(name)
     end
   end
@@ -121,8 +121,10 @@ function GAME.Explore(name)
       if n >= 80 then break end
       if GAME.Visible(f) then
         pressed[f] = true; n = n + 1
-        GAME.Run("OnClick", f.__scripts.OnClick, f, "LeftButton", false)
-        GAME.Timers(0.2); GAME.AnchorLint(name)
+        (GAME.SVAround or function(_, _, fn) fn() end)("button", f, function()
+          GAME.Run("OnClick", f.__scripts.OnClick, f, "LeftButton", false); GAME.Timers(0.2)
+        end)
+        GAME.AnchorLint(name)
       end
     end
   end
@@ -137,8 +139,9 @@ end
 # its ClearAllPoints/SetAllPoints, the end of its function (closures made inside count), or 25 lines; points in different arms of one if never both apply.
 import re as _re
 _TOK = _re.compile(r'--\[(=*)\[.*?\]\1\]|--[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|\[\[.*?\]\]|'
-                   r'\b(if|elseif|else|end|function|do|then|repeat|until)\b|'
-                   r'([\w\.\[\]]+):(SetPoint\(\s*"(\w+)"|ClearAllPoints\(|SetAllPoints\()', _re.S)
+                   r'\b(if|elseif|else|end|function|do|then|repeat|until|return)\b|'
+                   r'([\w\.\[\]]+):(SetPoint\(\s*"(\w+)"|ClearAllPoints\(|SetAllPoints\()|'
+                   r'([\w\.\[\]]+)\s*=(?!=)', _re.S)   # a new value in the name (local t = ... in a loop): a new object
 _FY = {'TOPLEFT': 0, 'TOP': 0, 'TOPRIGHT': 0, 'LEFT': .5, 'CENTER': .5, 'RIGHT': .5,
        'BOTTOMLEFT': 1, 'BOTTOM': 1, 'BOTTOMRIGHT': 1}
 _FX = {'TOPLEFT': 0, 'LEFT': 0, 'BOTTOMLEFT': 0, 'TOP': .5, 'CENTER': .5, 'BOTTOM': .5,
@@ -154,10 +157,16 @@ def _mix(a, b):
 
 def scan(rel, src):
     """[(line, object, point, point, axis, text)] for one file."""
-    line_of = lambda pos: src.count('\n', 0, pos)
-    stack, nid, calls, fid = [], 0, [], 0
+    if len(src) > 400 * 1024 and src.count('function') < len(src) / 20000:
+        return []   # data tables
+    if 'SetPoint' not in src:
+        return []
+    import bisect
+    nl = [i for i, c in enumerate(src) if c == '\n']
+    line_of = lambda pos: bisect.bisect_left(nl, pos)
+    stack, nid, calls, fid, ended = [], 0, [], 0, set()
     for m in _TOK.finditer(src):
-        kw, obj = m.group(2), m.group(3)
+        kw, obj = m.group(2), m.group(3) or m.group(6)
         if kw:
             if kw == 'if':
                 nid += 1
@@ -175,10 +184,17 @@ def scan(rel, src):
                     stack.append(['blk'])
             elif kw in ('end', 'until') and stack:
                 stack.pop()
+            elif kw == 'return':   # an if arm that returns: what comes after that if never runs with it (Map Bar.lua)
+                for it in reversed(stack):
+                    if it[0] == 'fn':
+                        break
+                    if it[0] == 'if':
+                        ended.add((it[1], it[2]))
+                        break
         elif obj:
             arms = {it[1]: it[2] for it in stack if it[0] == 'if'}
             fns = tuple(it[1] for it in stack if it[0] == 'fn')
-            calls.append((line_of(m.start()), obj, m.group(5), arms, fns))
+            calls.append((line_of(m.start()), obj, m.group(5) if m.group(3) else None, arms, fns))
     out, lines = [], src.split('\n')
     for a, (i, obj, pt, arms, f) in enumerate(calls):
         if pt is None:
@@ -192,6 +208,8 @@ def scan(rel, src):
             if pt2 is None:
                 break
             if any(k in arms2 and arms2[k] != v for k, v in arms.items()):
+                continue
+            if any(k not in arms2 and (k, v) in ended for k, v in arms.items()):
                 continue
             axis = _mix(pt.upper(), pt2.upper())
             if axis:

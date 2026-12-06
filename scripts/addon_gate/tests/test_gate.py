@@ -26,8 +26,23 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   anchor_mix       5 Dec: Junhots Gear 0.2.5 slot view divider pinned TOPLEFT + RIGHT drew through the panel, rows
                    overlapped and caught clicks; _slant: two top anchors at different heights; _ok: two corners;
                    _code: the same in code the test game never runs (JunhotsKit K.Glint: TOP + BOTTOM + a tweened LEFT)
+  stack_price      5 Dec: Junhots Market 0.9.47 Bags full "Shed Lizard Skin ×2  vendor 4s 4c": each or the whole stack?
+                   ("if it's x2 it should say how much total"); _ok: the price says "each" under it
+  rival_defer      6 Dec: Market's tooltip stepped aside when Disenchantry was loaded, but Disenchantry's value needs
+                   Auctionator (off): "Expected disenchant value: No data" and no value from us; _not: "if not loaded
+                   then return" (stay out of the way only when the other one is missing) passes
+  opt_wipes_data   6 Dec: Junhots Map 0.2.10: a setting's key was also its saved pins table, so turning the setting
+                   deleted every pin; reset_wipes_data: Guide 0.3.98 "Reset to defaults" list held the tracker's saved
+                   spot (after the player moved it); _allowed: said on purpose with a reason;
+                   menu_wipes_data: the same in a right-click menu (MenuUtil); _ok: settings in their own
+                   table, reset clears only that
+  deprecated_global 6 Dec: Junhots Travel 1.12.52 banners called RaidNotice_AddMessage, which Forever defines only with
+                   the cvar loadDeprecationFallbacks (off by default): no banner ever showed; _ok: current API first,
+                   the old name only as a guarded fallback
+  stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
+                   source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
@@ -69,7 +84,104 @@ b:SetPoint("CENTER"); b:SetSize(200, 200); b:SetAlpha(0)
 b:SetScript("OnClick", function() end)'''
 
 TOC = '## Interface: 11508\n## Title: {name}\n## Version: 1\n## SavedVariables: {name}DB\n{files}\n'
+# an addon with saved pins (data) and a settings page (Map 0.2.10 / Guide 0.3.98 shapes)
+OPTS = '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  {name}DB = {name}DB or {{}}
+  local db = {name}DB
+  db.settings = db.settings or {{ scale = 1 }}
+  db.pins = db.pins or {{ {{ x = 0.1, y = 0.2 }}, {{ x = 0.3, y = 0.4 }} }}
+  local win = CreateFrame("Frame", nil, UIParent)
+  win:SetMovable(true); win:RegisterForDrag("LeftButton")
+  win:SetScript("OnDragStart", win.StartMoving)
+  win:SetScript("OnDragStop", function(w) w:StopMovingOrSizing(); db.trackerPos = {{ 900, 700 }} end)
+  local panel = CreateFrame("Frame"); panel:Hide()   -- shown only in the game's Settings window
+  local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+  cb.Text = cb:CreateFontString(nil, "OVERLAY"); cb.Text:SetText("Show pins")
+  cb:SetScript("OnClick", function(self) {store} = self:GetChecked() and true or false end)
+  local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  reset:SetText("Reset to defaults")
+  StaticPopupDialogs["{name}_RESET"] = {{ text = "Sure?", button1 = YES, button2 = NO,
+    OnAccept = function() for _, k in ipairs({{ {wipe} }}) do {wtarget}[k] = nil end end }}
+  reset:SetScript("OnClick", function() StaticPopup_Show("{name}_RESET") end)
+  Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "{name}"))
+end)
+'''
 CASES = {
+    'opt_wipes_data': ({'Core.lua': OPTS.format(name='opt_wipes_data', store='db["pins"]', wipe='"scale"',
+                                                 wtarget='db.settings')}, 'turning the option "Show pins" off and on (opt_wipes_data/Core.lua:14) removed opt_wipes_dataDB.pins'),
+    'reset_wipes_data': ({'Core.lua': OPTS.format(name='reset_wipes_data', store='db.settings.pins', wipe='"scale", "trackerPos"',
+                                                   wtarget='db')}, 'pressing "Reset to defaults" (reset_wipes_data/Core.lua:17) removed reset_wipes_dataDB.trackerPos'),
+    'reset_wipes_allowed': ({'Core.lua': '-- gate-allow-wipe: trackerPos this reset also puts the tracker back on purpose\n'
+                             + OPTS.format(name='reset_wipes_allowed', store='db.settings.pins', wipe='"scale", "trackerPos"',
+                                           wtarget='db')}, None),
+    'menu_wipes_data': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  menu_wipes_dataDB = menu_wipes_dataDB or { pins = { { x = 1 } } }
+  local db = menu_wipes_dataDB
+  local b = CreateFrame("Button", nil, UIParent)
+  b:SetText("Filter")
+  b:SetScript("OnClick", function(self)
+    MenuUtil.CreateContextMenu(self, function(owner, root)
+      root:CreateCheckbox("Pins", function() return db.pins ~= false end, function() db.pins = not db.pins end)
+    end)
+  end)
+end)
+'''}, 'turning the option "Pins" off and on (menu_wipes_data/Core.lua:10) removed menu_wipes_dataDB.pins'),
+    'deprecated_global': ({'Core.lua': '''
+local function Banner(text)
+  RaidNotice_AddMessage(RaidWarningFrame, text, ChatTypeInfo["RAID_WARNING"])
+end
+GateDepBanner = Banner
+'''}, 'uses RaidNotice_AddMessage, which WoW Forever only has when the cvar loadDeprecationFallbacks is on'),
+    'deprecated_global_ok': ({'Core.lua': '''
+local function Banner(text, c)
+  if RaidWarningUtil and RaidWarningUtil.AddMessage then RaidWarningUtil.AddMessage(text, c)
+  elseif RaidNotice_AddMessage then RaidNotice_AddMessage(RaidWarningFrame, text, c) end
+  local say = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+end
+GateDepBanner = Banner
+'''}, None),
+    'opt_data_ok': ({'Core.lua': OPTS.format(name='opt_data_ok', store='db.settings.pins', wipe='"scale"',
+                                              wtarget='db.settings')}, None),
+    'stack_price': ({'Core.lua': '''
+local function money(c) return c .. "c" end
+local function drawRow(r, p)
+  r.name:SetText(p.name .. (p.n > 1 and ("  |cff8a8478\u00d7" .. p.n .. "|r") or ""))
+  r.val:SetText(money(p.worth))
+end
+GateStackDraw = drawRow
+'''}, 'stack count'),
+    'stack_price_ok': ({'Core.lua': '''
+local function money(c) return c .. "c" end
+local function drawRow(r, p)
+  r.name:SetText(p.name .. (p.n > 1 and ("  |cff8a8478\u00d7" .. p.n .. "|r") or ""))
+  r.val:SetText(money(p.worth))
+  r.sub:SetText(p.n > 1 and (money(p.worth / p.n) .. " each") or "")
+end
+GateStackOkDraw = drawRow
+'''}, None),
+    'rival_defer': ({'Core.lua': '''
+local function lines(id)
+  local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  local other = IsLoaded and IsLoaded("Disenchantry")
+  if other then return nil end
+  return { "Disenchant", 100 }
+end
+GateRivalDeferLines = lines
+'''}, 'hides its own feature when Disenchantry is loaded'),
+    'rival_defer_not': ({'Core.lua': '''
+local function autoSell()
+  local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if not (IsLoaded and IsLoaded("Leatrix_Plus")) then return false end
+  return true
+end
+GateRivalDeferNotSell = autoSell
+'''}, None),
     'clean': ({'Core.lua': '''
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
@@ -163,6 +275,21 @@ if false then glint(UIParent) end
 '''}, 'is anchored TOP and then LEFT'),
     # an old JunhotsKit copy must not ship (board 5 Dec: kit fixes reach every addon)
     'old_kit': ({'Core.lua': 'local x = 1', 'Libs/JunhotsKit/JunhotsKit.lua': 'local MINOR = 3\nlocal K = {}\n'}, 'bundles JunhotsKit MINOR 3'),
+    # not a mix: a new local with the same name (Travel Settings.lua loops), an if arm that returns (Map Bar.lua)
+    'anchor_code_ok': ({'Core.lua': '''
+local f = CreateFrame("Frame", nil, UIParent)
+for i = 1, 3 do local t = f:CreateTexture(); t:SetPoint("TOPLEFT", i, 0) end
+for i = 1, 3 do local t = f:CreateTexture(); t:SetPoint("BOTTOM", i, 0) end
+local function place(bar)
+  local title = f:CreateFontString()
+  if bar then
+    title:SetPoint("RIGHT", bar, "RIGHT", -14, 0)
+    return
+  end
+  title:SetPoint("TOP", 0, -10)
+end
+place(nil)
+'''}, None),
     'anchor_ok': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -40)')}, None),
     # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
     'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'
@@ -185,6 +312,27 @@ def make(root, name, files):
             with open(os.path.join(d, k), 'w') as f:
                 f.write(v)
     return d
+
+
+def stale_cases(root):
+    """Warnings, not errors: a source folder with a newer build of the same addon next to it."""
+    bad = 0
+    for name, built, want in (('stale_src', '2', True), ('stale_src_ok', '0', False)):
+        area = os.path.join(root, name)
+        d = make(os.path.join(area, 'src'), 'GateStale', {'Core.lua': 'local x = 1\n'})
+        os.makedirs(os.path.join(area, 'work'))
+        with zipfile.ZipFile(os.path.join(area, 'work', 'GateStale-next.zip'), 'w') as z:
+            z.writestr('GateStale/GateStale.toc', TOC.replace('Version: 1', 'Version: ' + built)
+                       .format(name='GateStale', files='Core.lua'))
+            z.writestr('GateStale/Core.lua', 'local x = 1\n')
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any('GateStale-next.zip holds 2' in w for w in r['warnings'])
+        ok = got == want and r['pass']
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]}'))
+        bad += not ok
+    return bad
 
 
 def main():
@@ -211,7 +359,9 @@ def main():
             if not ok:
                 print(p.stdout)
                 bad += 1
-    print(f'{len(CASES) - bad}/{len(CASES)} gate regression cases pass')
+        bad += stale_cases(root)
+    n = len(CASES) + 2
+    print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
 
