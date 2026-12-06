@@ -12,11 +12,13 @@
     var esc = A.esc, coin = A.coin, ic = A.ic, root = A.root;
     var P = new URLSearchParams(location.search), D = null, PRI = null, RX = null, open = '';
     var B = { ty: P.has('ty') ? +P.get('ty') : -1, t: P.has('t') ? +P.get('t') : -1, f: P.get('f') || '', mine: P.get('mine') === '1' };
-    root.innerHTML = '<div class="hq hd wc"><header class="hq-head"><span class="hd-crest q2">' + ic('inv_crate_05', 'hd-cimg') + '</span><div><h1>Waylaid Crates</h1>' +
+    root.innerHTML = '<div class="hq hd wc hq-loading"><header class="hq-head"><span class="hd-crest q2">' + ic('inv_crate_05', 'hd-cimg') + '</span><div><h1>Waylaid Crates</h1>' +
       '<div class="hq-meta"><span>Fill a crate with any one bundle and hand it in for Merchant\'s Favor. What every bundle costs you today, and what you already have.</span></div></div></header>' +
       '<div id="wcLoop" class="wc-loop"></div><div id="wcHub" class="wc-hubs"></div><div class="hq-flt" id="wcFlt"></div><div id="wcBest" class="wc-best"></div>' +
-      '<div class="hq-tbl" id="wcList"><p class="hq-q">Loading the crates…</p></div>' +
+      '<div class="hq-tbl" id="wcList"></div><p class="hq-q hq-wait">Loading the crates…</p>' +
       '<p class="hq-srcs"><a href="/about/" title="Crates and bundles: the game\'s own files (each crate\'s Stock Crate spell). Hand-in NPCs and the Supply Officers\' wares: QuestieDB (Forever). Shipping Label reward: Blizzard\'s Forever quest data. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
+    // page jumps (site speed, 6 Dec): everything below the title waits behind one "Loading the crates…" line, then shows at once
+    var loaded = function () { var w = root.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); };
     var it = function (id) { return D.items[id] || ['Item ' + id, 1, '', '']; };
     var iurl = function (id) { var x = it(id); return x[3] ? '/item/' + id + '/' + x[3] : ''; };
     function fac() { return B.f === 'A' || B.f === 'H' ? B.f : A.myFac() || 'H'; }
@@ -157,11 +159,11 @@
       open = ''; save(); controls(); draw();
     });
     fetch('/waylaid-crates/data/crates.json').then(function (r) { return r.json(); }).then(function (d) {
-      D = d; loop(); hubs(); controls(); draw();
+      loaded(); D = d; loop(); hubs(); controls(); draw();
       // vendor prices: only sellers with unlimited stock (crates.json "vend"), never the 1-5 at a time herb and part sellers
       Promise.all([A.prices(), A.recipeIdx()]).then(function (r) { PRI = r[0] || false; RX = r[1] ? { r: r[1].r, by: r[1].by, p: r[1].p, vend: D.vend || {} } : null; draw(); });
       var again = function () { controls(); draw(); };
       A.game(again); addEventListener('ws-files', function () { A.game(again); });
-    }).catch(function () { document.getElementById('wcList').innerHTML = '<p>Could not load the crates. Check your connection and reload.</p>'; });
+    }).catch(function () { loaded(); document.getElementById('wcList').innerHTML = '<p>Could not load the crates. Check your connection and reload.</p>'; });
   };
 })();
