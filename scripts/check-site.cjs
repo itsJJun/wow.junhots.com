@@ -1368,11 +1368,13 @@ function pages() {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
-          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
+          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main'),
+          // the art is the biggest thing on a phone's first screen on most pages (LCP), and CSS finds it late: the page preloads it (speed, 6 Dec)
+          pre: !art || [...document.querySelectorAll('link[rel=preload][as=image]')].some(l => l.getAttribute('fetchpriority') === 'high' && art.style.getPropertyValue('--art').includes(l.getAttribute('href'))) };
       });
-      if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));
+      if (!((r.crest || r.own) && r.art && r.artOk && r.above && r.pre)) bad.push(u + ' ' + JSON.stringify(r));
     }
-    !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
+    !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page, art preloaded`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
     pg.missing.length ? fail('crest', '/', 'missing ' + pg.missing.slice(0, 3)) : 0;
     await pg.context().close();
   }
