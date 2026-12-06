@@ -163,6 +163,21 @@ if false then glint(UIParent) end
 '''}, 'is anchored TOP and then LEFT'),
     # an old JunhotsKit copy must not ship (board 5 Dec: kit fixes reach every addon)
     'old_kit': ({'Core.lua': 'local x = 1', 'Libs/JunhotsKit/JunhotsKit.lua': 'local MINOR = 3\nlocal K = {}\n'}, 'bundles JunhotsKit MINOR 3'),
+    # not a mix: a new local with the same name (Travel Settings.lua loops), an if arm that returns (Map Bar.lua)
+    'anchor_code_ok': ({'Core.lua': '''
+local f = CreateFrame("Frame", nil, UIParent)
+for i = 1, 3 do local t = f:CreateTexture(); t:SetPoint("TOPLEFT", i, 0) end
+for i = 1, 3 do local t = f:CreateTexture(); t:SetPoint("BOTTOM", i, 0) end
+local function place(bar)
+  local title = f:CreateFontString()
+  if bar then
+    title:SetPoint("RIGHT", bar, "RIGHT", -14, 0)
+    return
+  end
+  title:SetPoint("TOP", 0, -10)
+end
+place(nil)
+'''}, None),
     'anchor_ok': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -40)')}, None),
     # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
     'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'
