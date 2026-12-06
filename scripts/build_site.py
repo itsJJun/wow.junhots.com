@@ -398,7 +398,11 @@ OWN_HEAD_ART = ('demons', 'warlock')
 def add_art(s, cat):
     if not cat or 'class="ws-headart"' in s: return s
     k = s.index('</div>', s.find('id="wsPop"')) + 6
-    return s[:k] + '\n<div class="ws-headart" style="--art:url(/assets/home/art-%s.webp)" aria-hidden="true"></div>' % cat['id'] + s[k:]
+    art = '/assets/home/art-%s.webp' % cat['id']
+    # The header art is a CSS background, so the browser only finds it after the stylesheet; on most pages it is the
+    # biggest thing on the first screen (LCP). A high-priority preload starts it with the HTML.
+    return (s[:k] + '\n<link rel="preload" as="image" href="%s" fetchpriority="high">' % art
+            + '\n<div class="ws-headart" style="--art:url(%s)" aria-hidden="true"></div>' % art + s[k:])
 
 
 def build_tool(t):
