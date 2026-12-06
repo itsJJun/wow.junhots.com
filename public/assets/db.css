@@ -67,6 +67,7 @@
 .hd-have { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--hink); }
 .hd-have .hq-tick { color: #7fd36a; } .hd-have i { font-style: normal; color: var(--hquiet); }
 .hd-have.no { color: var(--hquiet); }
+.hd-up .hd-ownup { margin: 4px 0 0; font-size: 13px; } .hd-yown { white-space: normal; line-height: 1.25; }
 /* where to get it / what it's for */
 .hd-h2 { margin: 2px 0 0; font: 400 19px/1.2 var(--head); color: var(--hink); }
 .hd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px 22px; align-items: start; }

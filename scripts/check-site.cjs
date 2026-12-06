@@ -126,6 +126,13 @@ fs.writeFileSync(SPT, fs.readFileSync(SPF, 'utf8').replace('["time"] = 179550000
 // a level 12 Warlock holding Felweaver's Staff and nothing else (Rares: loot that's an upgrade for you, 5 Dec)
 const UPF = path.join(TMP, 'upf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(UPF));
 fs.writeFileSync(UPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 12,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n[16] = {\n["id"] = 284287,\n["name"] = "Felweaver's Staff",\n},\n},\n}\n`);
+// an upgrade you already own (board, 5 Dec): bags on this character and another one, added to a game file
+const bagsLua = (own, alt) => `["bags"] = {\n["chars"] = {\n["Testchar-Forever"] = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["bags"] = {\n${own.map(i => `[${i}] = 1,\n`).join('')}},\n},\n` +
+  (alt ? `["Altchar-Forever"] = {\n["name"] = "Altchar",\n["realm"] = "Forever",\n["bags"] = {\n${alt.map(i => `[${i}] = 1,\n`).join('')}},\n},\n` : '') + `},\n},\n`;
+const withBags = (text, own, alt) => text.replace(/\}\n$/, bagsLua(own, alt) + '}\n');
+const OWNF = n => { const f = path.join(TMP, 'own' + n, 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(f), { recursive: true }); return f; };
+// Rares: Shal'ma's Shawl in your bags, Geolord's Mitts (binds when equipped) on Altchar
+const UPF2 = OWNF('r'); fs.writeFileSync(UPF2, withBags(fs.readFileSync(UPF, 'utf8'), [286746], [284323]));
 // Waylaid Crates: 25 Tin Ore in the bags (fills Apprentice Ore's Tin Ore bundle), 5 Copper Ore in the bank
 const CRATES = path.join(TMP, 'crates', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(CRATES));
 fs.writeFileSync(CRATES, `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
@@ -1404,6 +1411,23 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
     const lab = await pg.evaluate(() => [WSGEAR.upgradeLabel(12, 10), WSGEAR.upgradeLabel(3, 0), WSGEAR.upgradeLabel(10.1, 10), WSGEAR.upgradeLabel(9, 10)]);
     up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+2.0|fills an empty slot||'
       ? ok('rares', '/rares/', `game file (Warlock 12): ${up.split(',').length} rares drop something for you ("${tag}"); labels: +2.0, empty slot, +0.1 not marked`) : fail('rares', '/rares/', JSON.stringify({ up, tag, lab }));
+    // an upgrade you already own says where it is and doesn't mark its rare (board, 5 Dec); another character's soulbound item isn't yours
+    {
+      await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), UPF2);
+      await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
+      const marks = () => pg.evaluate(() => [...document.querySelectorAll('.rr-r')].filter(li => li.querySelector('.rr-upm')).map(li => li.querySelector('.rr-tx b').textContent).sort().join(','));
+      await until(pg, async () => await marks() === 'Dustwind Eggtender', 8000);
+      const up2 = await marks(), tagOf = async n => { if (!await pg.$(`.rr-r.on:has(.rr-tx b:text-is("${n}"))`)) { await pg.click(`.rr-r:has(.rr-tx b:text-is("${n}")) .rr-rb`); await pg.waitForTimeout(200); } return pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || ''); };
+      const t1 = await tagOf("Shal'ma"), t2 = await tagOf('Geolord Mottle');
+      const bop = await pg.evaluate(() => WSGEAR.ownedUsable({ 273005: { w: 'on Altchar', alt: 1, who: 'Altchar' }, 286745: { w: 'on Altchar', alt: 1, who: 'Altchar' }, 2589: { w: 'in your bank' } }, ['273005', '286745', '2589']).then(o => Object.keys(o).sort().join(',')));
+      up2 === 'Dustwind Eggtender' && t1 === '▲ equip it' && t2 === '▲ get it from Altchar' && bop === '2589,286745'
+        ? ok('rares', '/rares/', `owned upgrades: "${t1}" (bags), "${t2}" (Altchar), their rares unmarked; Altchar's soulbound Satyrskin Cloak isn't yours`) : fail('rares', '/rares/', JSON.stringify({ up2, t1, t2, bop }));
+      await pg.goto(BASE + 'item/286746', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdUp .hd-ownup')), 8000);
+      const sv = await pg.evaluate(() => (document.querySelector('#hdUp .hd-ownup') || {}).textContent || '');
+      sv === 'You have one in your bags. Equip it.' ? ok('rares', '/item/286746', `same file, Shal'ma's Shawl's item page: "${sv}"`) : fail('rares', '/item/286746', 'owned line: ' + sv);
+    }
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.rr-r')).length > 0, 10000);
@@ -1822,6 +1846,29 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
       const chips = await pg.evaluate(() => document.querySelectorAll('#hdBsrc .hd-bp').length), more = await txt('#hdBsrc [data-more]');
       yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
         : fail('items', '/item/?v=best', `you wear ${yw.slice(0, 6)}, ${chips} source chips`);
+      // the best wrist piece in your bags: Best gear says "▲ equip it", and its item page says where it is (board, 5 Dec)
+      if (wrist) {
+        const f = OWNF('b'); fs.writeFileSync(f, withBags(gearText(1795000100), [wrist.id]));
+        await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+        await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f);
+        await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
+        const wy = async () => ((await brows()).find(x => x.slot === 'Wrist') || {}).you || '';
+        await until(pg, async () => /equip it/.test(await wy()), 8000);
+        const wv = (await wy()).trim(), p3 = await pg.context().newPage();
+        await p3.goto(BASE + 'item/' + wrist.id, { waitUntil: 'load' });
+        await until(p3, () => p3.evaluate(() => !!document.querySelector('#hdUp .hd-ownup')), 8000);
+        const iv = await p3.evaluate(() => (document.querySelector('#hdUp .hd-ownup') || {}).textContent || '');
+        await p3.close();
+        const p4 = await pg.context().newPage(); let gv = '';
+        try {
+          await p4.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await p4.waitForTimeout(1500); await p4.setInputFiles('#gearfile', f);
+          const gopt = () => p4.evaluate(id => { const o = document.querySelector('#slot-wrist .opt[data-cid="' + id + '"]'); return o ? o.textContent.replace(/\s+/g, ' ') : ''; }, String(wrist.id));
+          await until(p4, async () => /equip it/.test(await gopt()), 8000); gv = await gopt();
+        } catch (e) { gv = 'error ' + e.message.slice(0, 80); }
+        await p4.close();
+        wv === '▲ equip it' && iv === 'You have one in your bags. Equip it.' && /In your bags/.test(gv) && /equip it/.test(gv) && /I equipped it/.test(gv)
+          ? ok('items', '/item/?v=best', `one file, one item in your bags, three pages: Best gear "${wv}", item page "${iv}", Gear upgrades wrist list "In your bags … equip it"`) : fail('items', '/item/?v=best', JSON.stringify({ wv, iv, gv: gv.slice(0, 160) }));
+      }
       await pg.locator('#hqFlt [data-lv]').fill('20'); await until(pg, async () => /level 20/.test(await txt('#hqList .hq-cnt b')));
       r = await brows();
       r.every(x => x.lv <= 20) && /[?&]lv=20\b/.test(pg.url()) ? ok('items', '/item/?v=best', `level 20: every piece by level 20, address keeps it`) : fail('items', '/item/?v=best', `level 20 gave ${r.map(x => x.lv)} at ${pg.url()}`);
@@ -2057,6 +2104,24 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
         : fail('fixed', '/' + p, 'Junhots Gear spec: ' + JSON.stringify({ spec: g.spec && g.spec.s, note: g.note.slice(0, 120) }));
       await pg.setInputFiles('#gearfile', GEAR); await until(pg, async () => /Soldier's Wristguards/.test(await worn()));
     } catch (e) { fail('fixed', '/' + p, 'Junhots Gear spec: ' + e.message.slice(0, 120)); }
+    // an upgrade you already own is listed as yours, "equip it", not as a drop or a price, and isn't counted in the source chips (board, 5 Dec)
+    try {
+      const top = () => pg.evaluate(() => [...document.querySelectorAll('#toplist .trow')].map(r => { const n = r.querySelector('.nm'); return { id: n.dataset.item, n: n.textContent, cost: (r.querySelector('.cost') || {}).textContent || '' }; }));
+      const all = () => pg.evaluate(() => +((document.querySelector('#srcChips [data-cat="all"] .n') || {}).textContent || 0));
+      const pick = (await top()).find(r => /^\d+$/.test(r.id) && !/ \+ | of /.test(r.n)), n0 = await all();
+      if (!pick) throw new Error('no plain item in the top list');
+      const f = OWNF('g');
+      fs.writeFileSync(f, withBags(gearText(1795000200), [+pick.id]));
+      await pg.setInputFiles('#gearfile', f);
+      const row = async () => (await top()).find(r => r.id === pick.id) || {};
+      await until(pg, async () => (await row()).cost === 'equip it', 8000);
+      // says it once (board, 5 Dec): "Chest · In your bags" and "equip it" under the gain; no "Upgrade now", no where-to-get block
+      const r1 = await row(), n1 = await all(), card = await pg.evaluate(id => { const r = [...document.querySelectorAll('#toplist .trow')].find(t => t.querySelector('.nm').dataset.item === id); return r ? { t: r.textContent, b: (r.querySelector('[data-got]') || {}).textContent } : {}; }, pick.id);
+      const times = w => (card.t || '').split(w).length - 1;
+      r1.cost === 'equip it' && times('equip it') === 1 && times('In your bags') === 1 && !/Upgrade now/.test(card.t) && card.b === 'I equipped it' && n1 < n0
+        ? ok('fixed', '/' + p, `${pick.n} in your bags: one "In your bags", one "equip it", button "I equipped it", Everything ${n0} -> ${n1}`) : fail('fixed', '/' + p, 'owned upgrade: ' + JSON.stringify({ pick, r1, card, n0, n1 }));
+      await pg.setInputFiles('#gearfile', GEAR); await until(pg, async () => (await row()).cost !== 'equip it', 8000);
+    } catch (e) { fail('fixed', '/' + p, 'owned upgrade: ' + e.message.slice(0, 120)); }
     // 20 Nov: the character's hover card offered Living Cowl as "Upgrade now", but the Head list didn't have it.
     // Every upgrade a slot's hover card offers must be in that slot's list.
     {

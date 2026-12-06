@@ -1884,7 +1884,14 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (optCache.has(c)) return optCache.get(c);
     const out = computeOptions(c); optCache.set(c, out); return out;
   }
+  // an upgrade you already own (not a random-suffix item: the file doesn't say which suffix you have)
+  function ownedOf(c) {
+    const g = S.gear; if (!g || !g.ownOk || !g.own || (g.cls && g.cls !== P.cls) || c.suf || c.pair) return null;
+    const id = String(c.id); return /^\d+$/.test(id) ? g.own[id] || null : null;
+  }
   function computeOptions(c) {
+    const ow = ownedOf(c);
+    if (ow) return [{ c, kind: "have", own: ow, cost: 0, lev: 0, pat: 0, mat: 0, fav: 0 }];
     if (c.pair) {
       const parts = c.pair.filter(Boolean).map(cheapest); if (parts.some(p => !p)) return [];
       return [{ c, kind: "pair", parts, free: parts.every(isFree), cost: parts.reduce((t, o) => t + (o.kind === "craft" ? o.pat + o.mat : o.cost), 0), lev: 0, pat: 0, mat: 0, fav: 0 }];
@@ -2047,6 +2054,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   // Where to get an option, as { pill, main, sub: [...] }: one tag, the one thing to look for, then short facts.
   function srcParts(o) {
     const s = o.s || {}, c = o.c;
+    if (o.kind === "have" && o.own) return { pill: '<span class="pill mute">Yours</span>', main: '<b>' + esc(o.own.w.replace(/^./, ch => ch.toUpperCase())) + '</b>', sub: [] };
     if (o.kind === "have") return { pill: '<span class="pill mute">Bags</span>', main: 'You wear or carry it', sub: [] };
     if (o.kind === "quest") return { pill: '<span class="pill quest">' + GI('quest') + 'Quest</span>', main: '<b>' + esc(s.n) + '</b>', sub: [s.z && esc(s.z), lvTxt(s)] };
     if (o.kind === "drop") return { pill: '<span class="pill drop">' + GI('skull') + 'Dungeon</span>', main: s.npc === "Trash" ? 'Trash mobs' : s.npc ? '<b>' + esc(s.npc) + '</b>' : 'Any boss',
@@ -2349,12 +2357,12 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       if (!show.length) h += '<p class="none">Nothing beats it within your look-ahead.</p>';
       show.forEach(x => {
         const o = x.o, c = o.c; const isPick = isP(x);
-        const cost = optCost(o), vs = vsHtml(c), ko = [o].concat(x.alts).find(y => y.kind === "craft");
+        const cost = optCost(o), vs = o.own ? '' : vsHtml(c), ko = [o].concat(x.alts).find(y => y.kind === "craft");
         const orBuy = !vs && isFree(o) && x.alts.find(a => a.kind === "buy" && !a.unpriced && a.cost);
-        h += '<div class="opt' + (isPick ? " best" : "") + (x.xtra ? " xtra" : "") + '" data-cid="' + c.id + '" data-card-beside>' + iconC(c, "") + '<div><div class="nm q' + c.q + '"><span' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span></div><div class="small muted">' + whenTag(c, o) + ' ' + (c.setup ? SETUP_NAME[c.setup] : '') + '</div>' + statsHtml(c, w) + '</div>' +
-          '<div class="rt"><span class="gain">' + fmt1(x.g) + '</span>' + (vs && !isFree(o) ? '' : '<span class="small">' + (isFree(o) ? '<span class="muted">free</span>' + (orBuy ? ' <span class="muted">or</span> ' + coin(orBuy.cost) : '') : cost === null ? '<span class="muted">' + (o.kind === "craft" ? "you craft" : o.none ? "none listed" : "price ?") + '</span>' : coin(cost)) + (o.fav ? ' <span class="muted">+' + GI('favor') + o.fav + ' favor</span>' : '') + '</span>') + '</div>' + vs +
+        h += '<div class="opt' + (isPick ? " best" : "") + (x.xtra ? " xtra" : "") + '" data-cid="' + c.id + '" data-card-beside>' + iconC(c, "") + '<div><div class="nm q' + c.q + '"><span' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span></div><div class="small muted">' + (o.own && obtainLv(c) <= L ? '' : whenTag(c, o)) + ' ' + (c.setup ? SETUP_NAME[c.setup] : '') + '</div>' + statsHtml(c, w) + '</div>' +
+          '<div class="rt"><span class="gain">' + fmt1(x.g) + '</span>' + (vs && !isFree(o) ? '' : '<span class="small">' + (o.own ? '<span class="muted" title="You already have it: ' + esc(o.own.w) + '">' + esc(WSGEAR.ownedLabel(o.own)) + '</span>' : isFree(o) ? '<span class="muted">free</span>' + (orBuy ? ' <span class="muted">or</span> ' + coin(orBuy.cost) : '') : cost === null ? '<span class="muted">' + (o.kind === "craft" ? "you craft" : o.none ? "none listed" : "price ?") + '</span>' : coin(cost)) + (o.fav ? ' <span class="muted">+' + GI('favor') + o.fav + ' favor</span>' : '') + '</span>') + '</div>' + vs +
           '<div class="how">' + optHow(o) + x.alts.map(optHow).join('') + (ko && ko.lev && !vs ? '<span>Leveling to ' + c.sk + ': <b>' + coin(ko.lev) + '</b></span>' : '') + (ko && !ko.ok ? '<span class="pill bad">pattern not on the AH right now</span>' : '') + '</div>' +
-          '<div class="acts"><button class="btn tiny" type="button" data-got="' + c.id + '">I got this</button>' + (ko && ko.prof && !S.known[c.spell] && ko.patHow !== "trainer" ? '<button class="btn tiny" type="button" data-known="' + c.spell + '">I know the pattern</button>' : (ko && ko.prof && S.known[c.spell] ? '<button class="btn tiny" type="button" data-unknown="' + c.spell + '">forget pattern</button>' : '')) + '</div></div>';
+          '<div class="acts"><button class="btn tiny" type="button" data-got="' + c.id + '">' + (o.own ? 'I equipped it' : 'I got this') + '</button>' + (ko && ko.prof && !S.known[c.spell] && ko.patHow !== "trainer" ? '<button class="btn tiny" type="button" data-known="' + c.spell + '">I know the pattern</button>' : (ko && ko.prof && S.known[c.spell] ? '<button class="btn tiny" type="button" data-unknown="' + c.spell + '">forget pattern</button>' : '')) + '</div></div>';
       });
       if (nX) h += '<button class="btn tiny allopts" type="button" data-all="' + slot + '">Show all ' + top.length + '</button>';
       h += '</article>';
@@ -2374,7 +2382,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   // ---------- best upgrades across all slots and sources ----------
   const CATS = [["all", "Everything"], ["quest", "Quests"], ["drop", "Dungeons"], ["buy", "Auction house"], ["craft", "Crafting"]];
   const CAT_ICON = { quest: "quest", drop: "skull", buy: "ah", craft: "profession" };
-  const catOf = o => o.kind === "pair" ? (o.parts.every(p => p.kind === "quest" || p.kind === "have") ? "quest" : o.parts.some(p => p.kind === "drop") ? "drop" : o.parts.some(p => p.kind === "craft") ? "craft" : "buy") : o.kind === "have" ? "quest" : o.kind;
+  const catOf = o => o.kind === "pair" ? (o.parts.every(p => p.kind === "quest" || p.kind === "have") ? "quest" : o.parts.some(p => p.kind === "drop") ? "drop" : o.parts.some(p => p.kind === "craft") ? "craft" : "buy") : o.kind === "have" ? (o.own ? "have" : "quest") : o.kind;
   function renderTop(P2) {
     const rows = [];
     for (const [slot] of SLOTS) {
@@ -2386,7 +2394,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     }
     const count = {}; CATS.forEach(([k]) => count[k] = 0);
     const seenAll = new Set();
-    rows.forEach(r => { count[r.cat]++; const k = cardKey(r.o.c, r.g); if (!seenAll.has(k)) { seenAll.add(k); count.all++; } });
+    rows.forEach(r => { if (r.cat === "have") return; count[r.cat]++; const k = cardKey(r.o.c, r.g); if (!seenAll.has(k)) { seenAll.add(k); count.all++; } });
     $("srcChips").innerHTML = CATS.map(([k, l]) => '<button type="button" class="chip" data-cat="' + k + '" aria-pressed="' + (S.src === k) + '">' + (CAT_ICON[k] ? GI(CAT_ICON[k]) : '') + l + '<span class="n">' + count[k] + '</span></button>').join("");
     $("srcChips").querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { S.src = b.dataset.cat; save(); renderTop(P2); });
     const L = +S.level;
@@ -2411,13 +2419,13 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       const o = r.o, c = o.c, pick = P2.best.picks[r.slot];
       const isPick = pick && pick.o.c.id === c.id && pick.o.kind === o.kind;
       const total = o.kind === "craft" ? (o.unpriced ? null : o.pat + o.mat + (o.lev || 0)) : o.cost;
-      const cost = isFree(o) ? '<span class="cost free">free</span>' : '<span class="cost">' + (total === null ? '<span class="muted">' + (o.kind === "craft" ? "you craft" : "price ?") + '</span>' : coin(total)) + (o.fav ? ' <span class="muted">+' + GI('favor') + o.fav + ' favor</span>' : '') + '</span>';
+      const cost = o.own ? '<span class="cost free" title="You already have it: ' + esc(o.own.w) + '">' + esc(WSGEAR.ownedLabel(o.own)) + '</span>' : isFree(o) ? '<span class="cost free">free</span>' : '<span class="cost">' + (total === null ? '<span class="muted">' + (o.kind === "craft" ? "you craft" : "price ?") + '</span>' : coin(total)) + (o.fav ? ' <span class="muted">+' + GI('favor') + o.fav + ' favor</span>' : '') + '</span>';
       const tags = (isPick ? '<span class="tg plan" title="Part of your plan below">plan</span>' : '') + (r.g >= best[r.slot] - 0.05 ? '<span class="tg" title="Biggest upgrade for this slot">best</span>' : '') + (spiritLed(c) ? '<span class="tg spi" title="' + esc(SPIRIT_NOTE) + '">Spirit</span>' : '');
       return '<div class="trow k-' + r.cat + '" data-more tabindex="0" aria-expanded="false">' + iconC(c, "") +
-        '<div class="tm"><span class="nm q' + c.q + '"' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span><span class="sub">' + (r.cat === "craft" && c.prof ? PI(c.prof) : CAT_ICON[r.cat] ? GI(CAT_ICON[r.cat]) : '<i class="dot"></i>') + SLOTNAME[r.slot] + ' · ' + (SRC[r.cat] || r.cat) + whenTag(c, o) + tags + '</span></div>' +
+        '<div class="tm"><span class="nm q' + c.q + '"' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span><span class="sub">' + (r.cat === "craft" && c.prof ? PI(c.prof) : CAT_ICON[r.cat] ? GI(CAT_ICON[r.cat]) : '<i class="dot"></i>') + SLOTNAME[r.slot] + ' · ' + (SRC[r.cat] || r.cat) + (o.own && obtainLv(c) <= +S.level ? '' : whenTag(c, o)) + tags + '</span></div>' +
         '<div class="rt"><span class="gain">' + fmt1(r.g) + '</span>' + cost + '</div>' +
-        '<div class="more">' + (spiritLed(c) ? '<div class="spn">' + esc(SPIRIT_NOTE) + '</div>' : '') + vsHtml(c) + '<div class="how">' + optHow(o) + (o.kind === "craft" && !o.unpriced ? '<span>Pattern + materials <b>' + coin(o.pat + o.mat) + '</b></span>' + (o.lev ? '<span>Leveling to ' + c.sk + ': <b>' + coin(o.lev) + '</b></span>' : '') : '') + '</div>' +
-        '<div class="acts"><button class="btn tiny" type="button" data-got="' + c.id + '">I got this</button><span class="small muted">replaces ' + esc(wornFor(r.slot).n) + '</span></div></div></div>';
+        '<div class="more">' + (spiritLed(c) ? '<div class="spn">' + esc(SPIRIT_NOTE) + '</div>' : '') + (o.own ? '' : vsHtml(c)) + '<div class="how">' + (o.own ? '' : optHow(o)) + (o.kind === "craft" && !o.unpriced ? '<span>Pattern + materials <b>' + coin(o.pat + o.mat) + '</b></span>' + (o.lev ? '<span>Leveling to ' + c.sk + ': <b>' + coin(o.lev) + '</b></span>' : '') : '') + '</div>' +
+        '<div class="acts"><button class="btn tiny" type="button" data-got="' + c.id + '">' + (o.own ? 'I equipped it' : 'I got this') + '</button><span class="small muted">replaces ' + esc(wornFor(r.slot).n) + '</span></div></div></div>';
     };
     const sub = t => '<h3 style="font-size:14px;color:var(--muted);margin-top:4px">' + t + '</h3>';
     $("toplist").innerHTML = sub('You can get these now (level ' + L + ')') + (nowList.length ? nowList.map(rowHtml).join("") : '<p class="none">Nothing in this group beats your gear at level ' + L + '.</p>') +
@@ -2793,6 +2801,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const d = db.time ? new Date(db.time * 1000) : null;
     return { t: d ? +d : 0, fileAt: +fileAt || 0, worn, cls, race, spec, specFrom, className: (CLASSES.find(c => c[1] === cls) || [])[2], wskills: wsk, level: +db.level || null, skills, profs, knownSp, recN, name: db.name || "Your character", money: db.money, bis: db.bis || null,
       date: d ? d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : (db.date || "no date"), count: Object.keys(db.gear).length,
+      own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {}, ownOk: 0,
       missing: Object.entries(worn).filter(([k, w]) => w.nostats && !/^trinket|^(mainhand|offhand)$/.test(k)).map(([k, w]) => w.n),
       sfx: db.ah && db.ah.items ? { items: db.ah.items, full: db.ah.full || null, count: Object.keys(db.ah.items).length } : null };
   }
@@ -2838,6 +2847,9 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       const g = gearFromSnap(db0, fileAt);
       try { KNOWN.fromText(text); } catch (e) {} // share skills + recipes with the other tabs
       S.gear = g; S.got = {};
+      // an upgrade you already own is listed as yours, free, with where it is (board, 5 Dec); another character's item
+      // that binds when picked up stays with them, so those are checked against our item data first
+      if (window.WSGEAR && WSGEAR.ownedUsable) WSGEAR.ownedUsable(g.own, Object.keys(g.own).filter(id => DBI[id])).then(ok => { if (S.gear !== g) return; g.own = ok; g.ownOk = 1; save(); render(); });
       if (g.cls) { S.cls = g.cls; if (g.race) S.race = g.race; if (g.spec) S.spec = g.spec; else if (S.cls !== g.cls) S.spec = null; }
       if (g.level) S.level = g.level;
       Object.assign(S.skill, g.skills);

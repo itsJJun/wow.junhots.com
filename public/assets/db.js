@@ -94,7 +94,8 @@
       var fac = db.faction || '';
       if (!fac) fac = /^(orc|undead|scourge|tauren|troll)$/i.test(db.race || '') ? 'Horde' : /^(human|dwarf|night ?elf|gnome)$/i.test(db.race || '') ? 'Alliance' : '';
       var g = { name: db.name, cls: String(db['class'] || '').toUpperCase(), race: db.race || '', level: +db.level || 0, fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null,
-                gear: db.gear || {}, spec: db.spec, recipes: db.recipes || {}, skills: db.skills || {}, have: {}, alts: {} };
+                gear: db.gear || {}, spec: db.spec, recipes: db.recipes || {}, skills: db.skills || {}, have: {}, alts: {},
+                own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {} };
       var me = db.name + '-' + (db.realm || '');
       var chars = (db.bags && db.bags.chars) || {};
       Object.keys(chars).forEach(function (k) {
@@ -336,6 +337,11 @@
     if (vs.e && vs.e.id === x.id) return { wear: 1, mine: mine };
     return { lab: upLabel(mine, vs.sc), mine: mine, vsc: vs.sc, vs: vs };
   }
+  // an item you already have, on this character or (when it doesn't bind on pickup) on another one: { w, alt, who }
+  function ownedHere(x) {
+    var o = GAME && GAME.own && GAME.own[x.id];
+    return o && window.WSGEAR && WSGEAR.ownedLabel && (!o.alt || (x.bd !== 1 && x.bd !== 4)) ? o : null;
+  }
   function upgradePanel(x, W, WORN) {
     if (!SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return '';
     var me = mySpec(W.W || {});
@@ -353,9 +359,10 @@
     if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
     var vs = J.vs, mine = J.mine;
     var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
-    var lab = J.lab;
+    var lab = J.lab, mine0 = ownedHere(x);
+    var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
     if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' +
-      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' +
+      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' + got +
       '<p class="hd-sc">Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
     return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">Not better than ' + name + ' <i title="Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + (mine > vs.sc ? ': under 2% better does not count' : '') + '">(' + (mine >= vs.sc ? '+' : '') + (Math.round((mine - vs.sc) * 10) / 10).toFixed(1) + ')</i></p></div>';
   }
@@ -899,6 +906,14 @@
     }
     function own(id) { if (!GAME) return ''; for (var k in GAME.gear) if (GAME.gear[k] && +GAME.gear[k].id === id) return 'w'; return GAME.have[id] ? 'b' : GAME.alts[id] ? 'a' : ''; }
     var OWN = { w: 'You wear it', b: 'In your bags', a: 'On another character' };
+    // owned upgrades you can use (another character's soulbound item isn't yours): id -> { w, alt, who } | null, checked once
+    var OWNC = {};
+    function ownCheck(ids) {
+      var need = ids.filter(function (id) { return GAME && GAME.own && GAME.own[id] && !(id in OWNC); });
+      if (!need.length || !window.WSGEAR || !WSGEAR.ownedUsable) return;
+      need.forEach(function (id) { OWNC[id] = null; });
+      WSGEAR.ownedUsable(GAME.own, need).then(function (ok) { var any = false; need.forEach(function (id) { if (ok[id]) { OWNC[id] = ok[id]; any = true; } }); if (any) draw(); });
+    }
     function srcHtml(c) {
       var s = c.s, pn = function (i) { return esc(G.p[i] || ''); };
       if (s[0] === 'q') return '<span class="hd-bk q">Quest</span><a class="hd-ql" href="/quest/' + s[6] + '/' + slugify(s[4]) + '">' + esc(s[4]) + '</a>' + (G.p[s[5]] ? '<i>' + pn(s[5]) + '</i>' : '');
@@ -927,17 +942,21 @@
         else r.you = r.pair != null ? ws[r.pair] || null : ws[0] || null;
       });
       var hasPr = !!PRI;
+      if (showYou) ownCheck(rows.map(function (r) { return r.c && r.c.x.id; }).filter(Boolean));
       var body = rows.map(function (r) {
         var c = r.c, pk = c ? placeOf(c) : null;
         if (!c) return '<tr class="none"><td class="sl">' + r.name + '</td><td class="nm" colspan="' + (showYou ? 5 : 4) + '"><span class="hq-q">Nothing yet at this level</span></td></tr>';
         var o = own(c.x.id), pv = nowPrice(PRI, c.x.id), sc = r.off && c.off != null ? c.off : c.sc;
         var you = '';
         if (showYou) {
-          if (!r.you) you = '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
+          if (!r.you) you = o !== 'w' && OWNC[c.x.id] ? '<span class="hd-yw hd-yown" title="Your slot is empty, and you already have this: ' + esc(OWNC[c.x.id].w) + '"><b class="up">▲ ' + esc(WSGEAR.ownedLabel(OWNC[c.x.id])) + '</b></span>'
+            : '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
           else {
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
             var lab = upLabel(sc, r.you.sc);
-            if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 2% of it') + '">' + TICK + 'Best</span>';
+            var ow = lab && o !== 'w' && OWNC[c.x.id];
+            if (ow) you = '<span class="hd-yw hd-yown" title="An upgrade you already have: ' + esc(ow.w) + ' (score ' + sc.toFixed(1) + ' against ' + r.you.sc.toFixed(1) + ' for ' + wn + ')"><b class="up">▲ ' + esc(WSGEAR.ownedLabel(ow)) + '</b></span>';
+            else if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 2% of it') + '">' + TICK + 'Best</span>';
             else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + sc.toFixed(1) + ' against ' + r.you.sc.toFixed(1) + ' for ' + wn + ', what you wear">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
               '<b class="up">' + lab + '</b></a>';
           }
