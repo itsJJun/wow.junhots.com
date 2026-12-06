@@ -33,13 +33,16 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
     ticks = {}; $('char').innerHTML = '<option>T</option>'; applyQuests(); };
   setUp([]);
   // the stops ahead (as the page draws them, the route's own lines), next 2 levels
-  var stops = [], lv0 = null;
+  var mkStops = function () { var stops = [], lv0 = null;
   var hz = false;   // (a hearth between two stops: no trip to time, the hand-in then the hearth)
   for (var n = here; n < rows.length && stops.length < 400; n++) { var r = rows[n]; if (r.k === 'step' && r.s.t === 'hearth' && stops.length) hz = true; if (r.k !== 'step' || !r.s.w || r.s.in || r.i >= R.n0) continue;
     if (lv0 == null) lv0 = r.s.lv || L; if ((r.s.lv || L) > lv0 + 2) break;
     var w = { map: r.s.w[0], x: r.s.w[1], y: r.s.w[2], lv: Math.floor(r.s.lv || L), i: r.i }, pv = stops[stops.length - 1];
     if (hz) { w.h = 1; hz = false; }
-    if (!pv || w.h || pv.map !== w.map || Math.hypot(pv.x - w.x, pv.y - w.y) > 30) stops.push(w); }
+    if (!pv || w.h || pv.map !== w.map || Math.hypot(pv.x - w.x, pv.y - w.y) > 30) stops.push(w);
+    else pv.lv = w.lv; }   // (the level you leave a stop at: a hand-in on the way comes after its last line; CI 6 Dec, SkyborneH Rogue 58->59)
+  return stops; };
+  var stops = mkStops();
   if (stops.length < 2) return { n: 0, bad: [] };
   var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (y) { kn.add(y); }); tpKn(kn);
   var o = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls }, rt = function (a, b) { var r = T.route(a, b, o); return r ? r.secs : 1e9; };
@@ -62,24 +65,30 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
   cand.sort(function (a, b) { return a.nr - b.nr; }); var pk = cand.slice(0, nc);
   if (mode === 'ready') (pin || []).forEach(function (q) { if (!pk.some(function (c) { return c.q === q; })) pk.push({ q: q, x: QA.q[q], E: P(QA.q[q][18]), O: null, ready: true, nr: 0, pin: 1 }); });
   // the cheapest stop on the way, timed by itself
-  var base = []; for (var i = 0; i + 1 < stops.length; i++) base.push(stops[i + 1].h ? 0 : rt(stops[i], stops[i + 1]));
   var test = [];
   // (its XP where you'd be then, against the route's own pace there)
-  pk.forEach(function (c) { var bestD = 1e9, bx = 0, ok = false;
+  var cost = function (c, stops) { var base = []; for (var i = 0; i + 1 < stops.length; i++) base.push(stops[i + 1].h ? 0 : rt(stops[i], stops[i + 1]));
+    var bestD = 1e9, bx = 0, ok = false;
     for (var i = 0; i + 1 < stops.length; i++) { var A = stops[i], B = stops[i + 1]; if (!B.h && A.map !== c.E.map && B.map !== c.E.map || (c.x[1] || 0) <= greyAt(A.lv)) continue;
       var t = 0, cur = A; if (c.O) { t += rt(cur, c.O) + c.x[20]; cur = c.O; } t += rt(cur, c.E) + 10 + (B.h ? 0 : rt(c.E, B)) - base[i];
       var xp = Math.round(c.x[17] * xpf(A.lv - c.x[1])); if (t < 1e8 && xp / Math.max(60, t) >= pay * lvPace(A.lv) && (!ok || t < bestD)) { ok = true; bestD = t; bx = xp; c.pair = A.i + '>' + B.i + ' base ' + Math.round(base[i]) + ' d(AB) ' + Math.round(Math.hypot(A.x - B.x, A.y - B.y)); } }
-    if (c.pin || ok) test.push({ q: c.q, ready: c.ready, d: Math.round(bestD), xp: bx, pair: c.pair }); });
+    return { ok: ok, d: bestD, xp: bx }; };
+  pk.forEach(function (c) { var k = cost(c, stops); if (c.pin || k.ok) test.push({ q: c.q, ready: c.ready, d: Math.round(k.d), xp: k.xp, pair: c.pair, x: c.x, E: c.E, O: c.O, pin: c.pin }); });
   var info = pk.map(function (c) { return c.q + ':' + Math.round(c.nr); }).join(' ') + ' | ' + test.map(function (c) { return c.q + ' ' + c.d + 's ' + c.xp; }).join(', ') + ' | pace ' + lvPace(L);
   if (!test.length) return { n: 0, bad: [], info: info };
   setUp(test);
+  // (the stops as the page draws them with these quests in your log: they can change the trip back, which chains are
+  // worth going back for; CI 6 Dec, Dwarf Priest 57: two ready quests in the log took the trip back to 2080-2160 away,
+  // so the cheap pair the empty-log stops had wasn't on the trip any more. A pinned quest is checked either way.)
+  var stops2 = mkStops(), gone = [];
   var bad = [];
   test.forEach(function (c) { var g = LOGST[c.q] || {};
+    if (!c.pin) { var k2 = cost(c, stops2); if (!k2.ok) { gone.push(c.q); return; } c.d = Math.round(k2.d); c.xp = k2.xp; }
     var tin = rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === c.q && s.t === 'turnin'; }); });
     var dbg = ''; if (window.__owV && (g.st !== 'on' || !tin)) { var o0 = ORDER || R.steps.map(function (s, i) { return i; }), k0 = Math.max(0, o0.indexOf(rows[here].i)); var sd = logSide(c.q, QA.q[c.q], o0, k0, c.ready);
       dbg = ' [side ' + JSON.stringify(sd && { ok: sd.ok, k: sd.k, secs: Math.round(sd.secs), xp: sd.xp, cx: sd.cx, lv: sd.lv, way: sd.way }) + ' pace ' + (sd && lvPace(Math.floor(sd.lv || 1)).toFixed(1)) + ' q lv ' + QA.q[c.q][1] + ' grey@' + greyAt(L) + ' page ' + ((window.__SD || {})[c.q] || '-') + ' here.i ' + rows[here].i + ' pair ' + c.pair + ']'; }
     if (g.st !== 'on' || !tin) bad.push(QA.q[c.q][0] + ' (' + c.q + (c.ready ? ', ready' : ', to do') + '): ' + (g.st || 'not listed') + (g.secs ? ' ' + Math.round(g.secs) + ' s trip' : '') + (tin ? '' : ', no hand-in line') + '; on the way costs ' + c.d + ' s for ' + c.xp + ' xp' + dbg); });
-  return { n: test.length, bad: bad, info: info };
+  return { n: test.length, bad: bad, info: info + (gone.length ? ' | not on the way with them in the log: ' + gone.join(',') : '') };
 })`;
 const srv = http.createServer((q, r) => {
   let f = path.join(PUB, decodeURIComponent(q.url.split('?')[0]));
