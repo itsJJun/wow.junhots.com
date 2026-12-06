@@ -1796,6 +1796,16 @@ function pages() {
     lvOk ? ok('crates', '/waylaid-crates/', 'each crate shows its own level from the game files (10 to 35)') : fail('crates', '/waylaid-crates/', 'levels ' + s.lvs.join());
     await until(pg, async () => (await st()).map, 8000); s = await st();
     s.map ? ok('crates', '/waylaid-crates/', 'your trade hub on a map') : fail('crates', '/waylaid-crates/', 'no hub map');
+    // phone speed (6 Dec): the data the first screen needs (crates, NPC spots, map list) is preloaded with the page, and each preload is
+    // the very file the scripts ask for: one download each, no "preloaded but not used" (a wrong URL or mode would fetch it twice)
+    {
+      const pre = await pg.evaluate(() => [...document.querySelectorAll('link[rel=preload][as=fetch]')].map(l => ({ u: l.href, co: l.hasAttribute('crossorigin') })));
+      const res = await pg.evaluate(() => performance.getEntriesByType('resource').map(e => [e.name, e.initiatorType]));
+      const need = ['/waylaid-crates/data/crates.json', '/data/npcs.json', '/level-route/data/maps/mini.json'];
+      const bad = need.filter(u => { const p = pre.find(x => x.u.endsWith(u)), r = res.filter(e => e[0].endsWith(u)); return !p || !p.co || r.length !== 1 || r[0][1] !== 'link'; });
+      bad.length ? fail('crates', '/waylaid-crates/', 'preloads: ' + JSON.stringify({ bad, pre, res: res.filter(e => /json/.test(e[0])) }).slice(0, 500))
+        : ok('crates', '/waylaid-crates/', `first-screen data preloaded and used, one download each (${need.length} files)`);
+    }
     // a type and the other faction's hub stay in the address
     await pg.click('[data-ty="5"]'); await pg.click('[data-f="A"]'); await pg.waitForTimeout(300); s = await st();
     s.rows === 4 && s.tys.join() === 'Ingots' && /Azeroth Commerce/.test(s.org) && /[?&]ty=5/.test(pg.url()) && /[?&]f=A/.test(pg.url())
