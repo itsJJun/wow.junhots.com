@@ -651,7 +651,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
 <div class="ws-headart" style="--art:url(/assets/home/art-gold.webp)" aria-hidden="true"></div>
 
-<div class="wrap">
+<div class="wrap ws-wait">
 <header class="wf-head">
   <h1 class="ws-h1c"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="30" height="30"></span>Farm finder</h1>
   <p class="wf-lead">Monsters worth killing for gold: what they drop, how often, and what it sells for.</p>
@@ -660,7 +660,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <section class="card" id="topSec">
   <p class="wf-answer" id="answer">Loading…</p>
-  <div class="bar">
+  <div class="bar" data-ws-later>
     <label>Level <input type="number" id="lvA" min="1" max="63"> to <input type="number" id="lvB" min="1" max="63"></label>
     <label>Zone <select id="zone"><option value="">All zones</option></select></label>
     <div class="chips" id="chips"></div>
@@ -671,7 +671,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <input id="snapFile" type="file" accept=".lua" hidden><div id="msg" hidden></div>
 </section>
 
-<section class="card" id="listSec">
+<section class="card" id="listSec" data-ws-later>
   <h2 data-wf-name="Monsters">Monsters <span class="muted" id="sum"></span></h2>
   <table id="mobs">
     <thead><tr><th>Monster</th><th class="tcol">Main drops</th><th class="r" title="Each drop: chance × how many × what it sells for. Coin and random gear not counted.">Per kill</th></tr></thead>
@@ -869,6 +869,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   }
   function render() {
     if (!D) return;
+    document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait'));   // page jumps (site speed, 6 Dec): the controls and list show at once, with their data
     VER++; defaults();
     $('lvA').value = S.a; $('lvB').value = S.b; $('q').value = S.q || ''; chips();
     const list = D.m.filter(matches);
@@ -942,7 +943,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const zs = Object.keys(D.z).filter(k => D.m.some(m => String(m[4]) === k)).sort((a, b) => D.z[a][0].localeCompare(D.z[b][0]));
     $('zone').innerHTML = '<option value="">All zones</option>' + zs.map(k => '<option value="' + k + '"' + (S.zone === k ? ' selected' : '') + '>' + esc(D.z[k][0]) + '</option>').join('');
     render();
-  }).catch(() => { $('rows').innerHTML = '<tr><td colspan="3" class="empty">Could not load the monster list. Reload the page.</td></tr>'; });
+  }).catch(() => { document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); $('rows').innerHTML = '<tr><td colspan="3" class="empty">Could not load the monster list. Reload the page.</td></tr>'; });
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadMarket); else setTimeout(loadMarket, 0);
 })();
 </script>

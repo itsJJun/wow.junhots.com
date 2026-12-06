@@ -488,6 +488,13 @@ html.ws-site .wf-fold-h { font-family: var(--head); font-weight: 400 !important;
 html.ws-site .wf-fold-h :is(.muted, #nwhere, .wf-sub, small) { font-family: var(--body); font-size: 13px !important; letter-spacing: 0; }
 html.ws-site .wf-fold-h > .wi { display: none; }
 html.ws-site .wf-fold { border-color: transparent; opacity: .75; }
+/* page jumps (site speed, 6 Dec): a section that starts folded is folded from the first paint, not after the fold script runs */
+html.ws-site [data-wf-fold="closed"]:not(.wf-sec) > :not(:first-child) { display: none; }
+/* and a tool page whose controls fill in from its data keeps what comes after them out of view until its first draw (the page takes
+   "ws-wait" off its wrap), so nothing on screen moves: the part marked data-ws-later and everything after it */
+html.ws-site .ws-wait [data-ws-later], html.ws-site .ws-wait [data-ws-later] ~ * { display: none !important; }
+html.ws-site body > .ws-wait { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }   /* (the footer waits below the screen too) */
+@media (max-width: 899px) { html.ws-site body > .ws-wait { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
 html.ws-site .optsw.dsw.on { border-color: var(--line2) !important; }
 html.ws-site .optsw.dsw.on input { background: var(--accent) !important; }
 /* Level route: your picks sit on the page, the stop you are on is the one raised block */

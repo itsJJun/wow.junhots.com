@@ -662,7 +662,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
 <div class="ws-headart" style="--art:url(/assets/home/art-gold.webp)" aria-hidden="true"></div>
 
-<div class="wrap">
+<div class="wrap ws-wait">
 <header class="wf-head">
   <h1 class="ws-h1c"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="30" height="30"></span>Flips and deals</h1>
   <p class="wf-lead">Cheap buys to resell: on your auction house, at Booty Bay, or to a vendor.</p>
@@ -675,7 +675,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div class="status" id="msg" role="status"></div>
 </section>
 
-<section class="card" id="dealSec">
+<section class="card" id="dealSec" data-ws-later>
   <h2 data-wf-name="Deals" title="At least 25% under the usual price, for items that sell. Resell at the usual price.">Deals <span class="muted" id="dealSum"></span></h2>
   <div class="grid" id="dealGrid"><span class="empty">Loading hourly prices…</span></div>
 </section>
@@ -933,6 +933,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   addEventListener('ws-house', loadMarket);
 
   function render() {
+    document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait'));   // page jumps (site speed, 6 Dec): the lists show with their data
     const tiny = !!S.tiny, F = flips(), keep = f => tiny || f.gain >= MIN;
     if (MK) {
       const D = deals().filter(keep), B = bbFlips().filter(keep), raw = MK.raw[MK.mine];

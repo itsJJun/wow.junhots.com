@@ -8,6 +8,9 @@
   // one opened the menu, the other shut it again, so files loaded once and then never until a refresh (Level route, 4 Dec).
   if (window.__wsSiteJs) return;
   window.__wsSiteJs = 1;
+  // page jumps (site speed, 6 Dec): a tool page keeps part of itself out of view (class ws-wait) until its first draw; if that draw
+  // never comes (its data failed to load), show the page anyway after 15 s
+  setTimeout(function () { document.querySelectorAll('.ws-wait').forEach(function (e) { e.classList.remove('ws-wait'); }); }, 15000);
   var KINDS = [
     // always: hand it over on every visit (the tools keep prices and bags only until the page closes);
     // GearSnapshot only once per new file, since Gear upgrades saves your gear and you may have edited it since
