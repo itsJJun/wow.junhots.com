@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-06",
+    "kind": "fix",
+    "title": "Maps: zoom out of a zone, spotlight on a line",
+    "text": "An opened zone on the World map and the Gathering map is now a closer look, not a locked frame: drag past its edge, zoom out with the wheel or the minus button, and keep zooming out to land back on both continents at the same place. On the World map, point at a boat, zeppelin, tram or flight line: it lights up, the others fade, and its ports are named at its ends.",
+    "image": "/assets/updates/2026-12-06-map-spotlight.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
     "date": "2026-12-05",
     "kind": "fix",
     "title": "Maps: steady when you tick things, docks at line ends",

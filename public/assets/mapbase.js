@@ -173,6 +173,17 @@
       patch(gr, h); gr.dataset.on = key;
     });
   }
+  // an opened zone is a closer look, not a locked frame (Jun 5 Dec video: "i want it be able to zoom out/drag around"): its view may zoom
+  // out to ZMIN and its middle may go 30 units past the zone's edge (the real ground goes on around it); zooming out further goes back
+  // to both continents, showing the same place (zoneOut)
+  var ZMIN = .55;
+  function zonePan(V) { V.cx = cl(V.cx, -30, 130); V.cy = cl(V.cy, -30 * AR, 130 * AR); }
+  function zoneOut(um, vb) {   // the both-continents view {s, cx, cy} that shows what this zone view shows
+    var a = zoneWorld(um, vb[0], vb[1] / AR), b = zoneWorld(um, vb[0] + vb[2], (vb[1] + vb[3]) / AR); if (!a || !b) return null;
+    var p = outer(a[0], a[1], a[2]), q = outer(b[0], b[1], b[2]); if (!p || !q) return null;
+    return { s: cl(100 / Math.abs(q[0] - p[0]), 1, 16), cx: (p[0] + q[0]) / 2, cy: (p[1] + q[1]) / 2 };
+  }
+
   // one zone: its real ground (the game's 512 px tiles in view) or its painted map. Returns { svg markup, ground: true when the real ground }
   function zone(um, vb) {
     var b = M.MINI && M.MINI.um[um], on = LOOK === 'ground' && b && M.MINI.t[b[0]];
@@ -199,5 +210,5 @@
   }
 
   window.WSMAP = { MP: MP, TS: TS, AR: AR, CONT: CONT, CY0: CY0, CW: CW, CH: CH, data: M, load: load, look: look, maxZoom: maxZoom, lookSwitch: lookSwitch,
-    outer: outer, zoneWorld: zoneWorld, world: world, ground: ground, labels: labels, zone: zone, zoneFrame: zoneFrame, patch: patch, box: box };
+    outer: outer, zoneWorld: zoneWorld, world: world, ground: ground, labels: labels, zone: zone, zoneFrame: zoneFrame, patch: patch, box: box, ZMIN: ZMIN, zonePan: zonePan, zoneOut: zoneOut };
 })();

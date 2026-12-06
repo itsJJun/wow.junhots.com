@@ -1280,7 +1280,7 @@ function pages() {
   }
 
   // ---- mapbase: the Gathering map and the World map draw on one shared map (mapbase.js); ticking a layer never flashes (Jun 5 Dec video) ----
-  console.log('mapbase: one shared map, no flash, lines over the ground');
+  console.log('mapbase: one shared map, no flash, lines over the ground, free zoom in a zone, line spotlight');
   {
     const own = ['gather.js', 'world.js'].filter(f => /function (ground|labels|zoneFrame)\(|t16\//.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8')));
     const html = ['gathering-map', 'world-map'].filter(d => !/assets\/mapbase\.js[^]*assets\/(gather|world)\.js/.test(fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8')));
@@ -1310,6 +1310,38 @@ function pages() {
     const ln = await pg.evaluate(() => { const k = [...document.querySelector('.gm-mv svg').children].map(e => e.getAttribute('class') || e.tagName); const ord = ['wm-base', 'wm-lines', 'wm-pins'].map(c => k.indexOf(c));
       return { ord, lines: document.querySelectorAll('.wm-ln.tr').length, ends: document.querySelectorAll('.wm-ln.tr .wm-endc').length, dots: [...document.querySelectorAll('.wm-ln.tr .wm-endc')].reduce((n, e) => n + (e.getAttribute('d').match(/M/g) || []).length, 0) }; });
     ln.ord[0] >= 0 && ln.ord[0] < ln.ord[1] && ln.ord[1] < ln.ord[2] && ln.lines > 10 && ln.ends === ln.lines && ln.dots >= 2 * ln.lines - 2 ? ok('mapbase', '/world-map/', `lines drawn over the ground and under the pins; all ${ln.lines} boat, zeppelin and tram lines end in dock dots`) : fail('mapbase', '/world-map/', JSON.stringify(ln));
+    // an opened zone is a closer look, not a locked frame (Jun 5 Dec video): at 1x it drags past its edge, "−" works, and zooming out
+    // far goes back to both continents showing the same place
+    const zbad = [];
+    for (const base of ['world-map', 'gathering-map']) {
+      await pg.goto(BASE + base + '/?z=1417', { waitUntil: 'load' }); await until(pg, async () => (await fresh())[1] > 0, 10000);
+      const vb = () => pg.evaluate(() => document.querySelector('.gm-mv svg').getAttribute('viewBox').split(' ').map(Number));
+      const v0 = await vb(), outOn = await pg.evaluate(() => !document.querySelector('[data-zoom="-1"]').disabled);
+      const bx = await (await pg.$('.gm-map')).boundingBox(), cx = bx.x + bx.width / 2, cy = bx.y + bx.height / 2;
+      await pg.mouse.move(cx, cy); await pg.mouse.down(); await pg.mouse.move(cx + 160, cy + 80, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(150);
+      const v1 = await vb();
+      if (!outOn) zbad.push(base + ': zoom-out button off in a zone');
+      if (!(v1[0] < v0[0] - 5 && v1[1] < v0[1] - 2)) zbad.push(base + ': drag at 1x did not move ' + v0.slice(0, 2) + ' -> ' + v1.slice(0, 2));
+      await pg.mouse.move(cx, cy); for (let i = 0; i < 4; i++) { await pg.mouse.wheel(0, 200); await pg.waitForTimeout(250); }
+      const o = await pg.evaluate(() => { const t = (document.querySelector('.gm-zl b') || {}).textContent || '', z = document.querySelector('.gm-zo[data-z="1417"]'), r = z && z.getBoundingClientRect(), m = document.querySelector('.gm-map').getBoundingClientRect(), s = document.querySelector('.gm-mv svg').getAttribute('viewBox').split(' ').map(Number);
+        return { t, near: !!r && m.left + m.width / 2 > r.left - m.width / 4 && m.left + m.width / 2 < r.right + m.width / 4 && m.top + m.height / 2 > r.top - m.height / 4 && m.top + m.height / 2 < r.bottom + m.height / 4, zoomed: s[2] < 60 }; });
+      if (!/Kalimdor/.test(o.t) || !o.near || !o.zoomed) zbad.push(base + ': zooming out of Arathi ' + JSON.stringify(o));
+    }
+    !zbad.length ? ok('mapbase', '/world-map/ + /gathering-map/', 'an opened zone drags past its edge at 1x, "−" works, and zooming out goes back to both continents at Arathi') : fail('mapbase', '/world-map/ + /gathering-map/', zbad.join(' | '));
+    // spotlight (Jun's pick): the line under the mouse stands out, the rest fade, its ports are named at its ends, the card keeps clear of them
+    await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr.boat')).length > 0, 10000);
+    const at = await pg.evaluate(() => { const e = document.querySelector('.wm-ln.tr .wm-tr.boat'), L = e.getTotalLength(), q = e.getPointAtLength(L * .45), m = e.getScreenCTM(); return [q.x * m.a + m.e, q.y * m.d + m.f, e.closest('.wm-ln').dataset.t]; });
+    await pg.mouse.move(at[0], at[1]); await pg.waitForTimeout(250);
+    const sp = await pg.evaluate(t => { const tp = document.querySelector('.wm-tip'), tr = tp && !tp.hidden ? tp.getBoundingClientRect() : null, ps = [...document.querySelectorAll('.wm-port')];
+      return { focus: document.querySelector('.wm-lines').classList.contains('focus'), hot: [...document.querySelectorAll('.wm-ln.hot')].map(g => g.dataset.t), names: ps.map(p => p.textContent),
+        card: (tp && tp.innerText || '').split('\n')[0], clear: !!tr && ps.every(p => { const r = p.getBoundingClientRect(); return r.right < tr.left || r.left > tr.right || r.bottom < tr.top || r.top > tr.bottom; }),
+        faded: +getComputedStyle(document.querySelector('.wm-ln:not(.hot)')).opacity }; }, at[2]);
+    await pg.mouse.move(2, 2); await pg.evaluate(() => document.getElementById('wm').dispatchEvent(new PointerEvent('pointerleave'))); await pg.waitForTimeout(250);
+    const off = await pg.evaluate(() => ({ focus: document.querySelector('.wm-lines').classList.contains('focus'), names: document.querySelectorAll('.wm-port').length }));
+    const want = sp.card.split(' ↔ ');
+    sp.focus && sp.hot.length === 1 && sp.hot[0] === at[2] && sp.names.length >= 2 && want.every(n => sp.names.includes(n)) && sp.clear && sp.faded < .5 && !off.focus && !off.names
+      ? ok('mapbase', '/world-map/', `spotlight: "${sp.card}" stands out, the rest fade, its ports named (${sp.names.join(', ')}), card clear of them; all back on leaving`)
+      : fail('mapbase', '/world-map/', JSON.stringify({ sp, off }));
     pg.errs.length ? fail('mapbase', '/world-map/ + /gathering-map/', pg.errs.join(' | ')) : ok('mapbase', '/world-map/ + /gathering-map/', 'no script errors');
     await pg.context().close();
   }
