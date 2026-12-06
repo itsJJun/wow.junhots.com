@@ -303,6 +303,8 @@ def export(data_dir):
     qp = os.path.join(data_dir, 'quests-all.json')
     if os.path.exists(qp):
         qa = json.load(open(qp))['q']
+        qq = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+        if os.path.exists(qq): fill_spots(qa, json.load(open(qq, encoding='utf-8')))
         def spot(v): return [None] * 3 if not (v and len(v) > 2 and v[2]) else [v[2][0], int(round(v[2][1])), int(round(v[2][2]))]
         b = [hdr, 'local Q = {}; ns.QA = Q\n']
         for q in sorted(qa, key=int):
@@ -335,18 +337,10 @@ def export(data_dir):
     return out, built, {rid: v['v'] for rid, v in sorted(routes.items())}, len(lines)
 
 
-def walk_paths(data_dir):
-    """Questie's Forever database has the walking paths (waypoints, zone %) of the people who walk around. For the quest
-    people (who give or take a quest players were seen doing on Forever) -> world yards on the map, {name: [[c, x, y, ...]]}.
-    Zone % -> world: a straight-line fit per zone from the quest data's spots, which have both (x% gives the world y,
-    y% the world x; within 7 yd everywhere). A path under 15 yd across (an NPC turning on the spot) is left out; points
-    closer than 8 yd are merged, and a long path keeps 80 points at most."""
-    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
-    ap = os.path.join(data_dir, 'quests-all.json')
-    if not (os.path.exists(qp) and os.path.exists(ap)): return {}
-    qdb = json.load(open(qp, encoding='utf-8'))
-    N, Q = qdb['Npc'], qdb['Quest']
-    qa = json.load(open(ap, encoding='utf-8'))['q']
+def zone_fit(qa):
+    """Zone % -> world yards, a straight-line fit per zone from the quest data's spots, which have both (x% gives the
+    world y, y% the world x; within 7 yd everywhere): {zone: (continent, (k, m) for world x from y%, (k, m) for world y
+    from x%)}."""
     pairs = collections.defaultdict(set)
     for x in qa.values():
         for zi, pi in ((5, 19), (9, 18), (15, 16)):
@@ -369,6 +363,65 @@ def walk_paths(data_dir):
             if max(r) <= lim: break
             ps = [p for p, e in zip(ps, r) if e <= lim]
         if len(ps) >= 3 and max(r) < 15: fit[z] = (c, kx, ky)
+    return fit
+
+
+def zone_world(fit, z, mx, my):
+    """A zone % spot -> [continent, world x, world y], or None (no fit for the zone)."""
+    f = fit.get(str(z))
+    if not f: return None
+    c, kx, ky = f
+    return [c, kx[0] * my + kx[1], ky[0] * mx + ky[1]]
+
+
+def fill_spots(qa, qdb):
+    """A quest whose giver or hand-in has no spot in the quest data (the person's zone has no map there: Nami, Frosty
+    Favors, is in Hyjal and in Everlook; Jun 6 Dec, the Guide never put the ready hand-in on his way through Everlook):
+    the person's spawn from Questie's Forever database, in a zone the map knows, the quest's own zone first. Changes qa
+    in place; returns how many spots it filled."""
+    fit = zone_fit(qa)
+    N, Q = qdb['Npc'], qdb['Quest']
+    def ids(v):
+        out = []
+        for a in (v or []):
+            for n in (a if isinstance(a, list) else [a]):
+                if isinstance(n, int): out.append(n)
+        return out
+    n = 0
+    for k, x in qa.items():
+        z = Q.get(k) or {}
+        for zi, pi, key, who in ((9, 18, '3', 8), (5, 19, '2', 4)):
+            p = x[pi] if len(x) > pi else None
+            if isinstance(p, list) and len(p) == 3 and p[2]: continue
+            best = None
+            for nid in ids(z.get(key)):
+                v = N.get(str(nid)) or {}
+                if x[who] and v.get('1') != x[who]: continue   # (the quest data's own person only)
+                for zone, sp in (v.get('7') or {}).items():
+                    if not sp or str(zone) not in fit: continue
+                    w = zone_world(fit, zone, sp[0][0], sp[0][1])
+                    rank = 0 if str(zone) == str(x[zi]) else 1
+                    if not best or rank < best[0]: best = (rank, int(zone), [sp[0][0], sp[0][1], [w[0], round(w[1], 1), round(w[2], 1)]])
+            if best:
+                while len(x) <= pi: x.append(None)
+                x[zi], x[pi] = best[1], best[2]
+                n += 1
+    return n
+
+
+def walk_paths(data_dir):
+    """Questie's Forever database has the walking paths (waypoints, zone %) of the people who walk around. For the quest
+    people (who give or take a quest players were seen doing on Forever) -> world yards on the map, {name: [[c, x, y, ...]]}.
+    Zone % -> world: a straight-line fit per zone from the quest data's spots, which have both (x% gives the world y,
+    y% the world x; within 7 yd everywhere). A path under 15 yd across (an NPC turning on the spot) is left out; points
+    closer than 8 yd are merged, and a long path keeps 80 points at most."""
+    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    ap = os.path.join(data_dir, 'quests-all.json')
+    if not (os.path.exists(qp) and os.path.exists(ap)): return {}
+    qdb = json.load(open(qp, encoding='utf-8'))
+    N, Q = qdb['Npc'], qdb['Quest']
+    qa = json.load(open(ap, encoding='utf-8'))['q']
+    fit = zone_fit(qa)
     def npcs(v):
         if isinstance(v, dict): v = v.get('1')
         elif isinstance(v, list): v = v[0] if v else None
