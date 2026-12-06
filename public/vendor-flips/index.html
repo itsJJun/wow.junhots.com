@@ -670,13 +670,13 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <ol class="wf-start"><li>Auctionator full scan</li><li>/reload, then load your game files</li><li>Buy, then sell to any vendor</li></ol>
 </header>
 
-<section class="card" id="topSec">
+<section class="card" id="topSec" data-ws-later>
   <p class="wf-answer" id="answer"></p>
   <div class="status"><span id="src"></span> <label class="load" for="file">Load Auctionator.lua</label><input id="file" type="file" accept=".lua,.bak,text/plain"> · <label class="small"><input type="checkbox" id="tiny"> Show flips under 1s</label></div>
   <div class="status" id="msg" role="status"></div>
 </section>
 
-<section class="card" id="dealSec" data-ws-later>
+<section class="card" id="dealSec">
   <h2 data-wf-name="Deals" title="At least 25% under the usual price, for items that sell. Resell at the usual price.">Deals <span class="muted" id="dealSum"></span></h2>
   <div class="grid" id="dealGrid"><span class="empty">Loading hourly prices…</span></div>
 </section>
@@ -719,6 +719,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
   // ---- prices: [cheapest, listed] for items in the newest scan day only (older days are gone from the AH) ----
   let P = { p: DATA.ah || {}, scan: DATA.scan, name: 'built in' };
+  let reading = 0;
   function findBytes(buf, str, from) {
     const pat = [...str].map(c => c.charCodeAt(0));
     outer: for (let i = from || 0; i <= buf.length - pat.length; i++) { for (let j = 0; j < pat.length; j++) if (buf[i + j] !== pat[j]) continue outer; return i; }
@@ -795,11 +796,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   }
   $('file').addEventListener('change', e => {
     const f = e.target.files && e.target.files[0]; if (!f || /tradeskillmaster|gearsnapshot/i.test(f.name)) return;
+    reading++;
     f.arrayBuffer().then(ab => {
       const r = parse(new Uint8Array(ab));
       if (r.scan < P.scan && P.name !== 'built in') return;   // keep the newer scan
       P = { p: r.p, scan: r.scan, name: f.name }; $('msg').textContent = ''; render();
-    }).catch(err => { $('msg').textContent = 'Could not read ' + f.name + ': ' + err.message; });
+    }).catch(err => { $('msg').textContent = 'Could not read ' + f.name + ': ' + err.message; }).finally(() => { reading--; unwait(); });
   });
 
   // ---- flips ----
@@ -922,19 +924,26 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $(el).innerHTML = (arr.slice(0, n).map(card).join('') || '<span class="empty">' + none + '</span>') +
       (arr.length > n ? '<button class="more" data-more="' + key + '">Show all ' + arr.length + '</button>' : '');
   }
+  // page jumps (site speed, 6 Dec): the best-now answer, Deals and Booty Bay flips sit above Craft and sell, and their prices come last
+  // (about 5 s on a phone): Blizzard's hourly data, and the site's latest auction prices (site.js wsAhFed), which change the answer and
+  // the craft cards. The lists show together once both are in (or failed), or after 8 s, so nothing jumps down.
+  let mkDone = false, ahDone = false, drawn = false;   // reading (declared with P): a price file being read
+  const unwait = () => { if (drawn && mkDone && ahDone && !reading) document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); };
+  setTimeout(() => { mkDone = ahDone = true; unwait(); }, 8000);
+  addEventListener('DOMContentLoaded', () => Promise.resolve(window.wsAhFed).then(() => { ahDone = true; unwait(); }));
   function loadMarket() {
-    const pr = window.wsPair && wsPair(); if (!pr) return;
+    const pr = window.wsPair && wsPair(); if (!pr) { mkDone = true; unwait(); return; }
     const hs = [pr.mine, pr.neutral];
     Promise.all([...hs.map(h => wsRaw(h)), ...hs.map(h => wsHist(h)), wsHouseLabel(pr.mine)]).then(r => {
       MK = { mine: pr.mine, neutral: pr.neutral, raw: { [pr.mine]: r[0], [pr.neutral]: r[1] }, hist: { [pr.mine]: r[2], [pr.neutral]: r[3] }, label: r[4] };
-      render();
-    });
+      mkDone = true; render();
+    }, () => { mkDone = true; unwait(); });
   }
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadMarket); else setTimeout(loadMarket, 0);
   addEventListener('ws-house', loadMarket);
 
   function render() {
-    document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait'));   // page jumps (site speed, 6 Dec): the lists show with their data
+    drawn = true; unwait();   // page jumps: the lists show with their data (above)
     const tiny = !!S.tiny, F = flips(), keep = f => tiny || f.gain >= MIN;
     if (MK) {
       const D = deals().filter(keep), B = bbFlips().filter(keep), raw = MK.raw[MK.mine];
