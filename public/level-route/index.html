@@ -2269,7 +2269,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var dl = []; for (var i2 = 0; i2 < n0; i2++) { var s2 = R.steps[i2]; if (s2.t === 'do' && s2.q === q && !hidden(s2)) dl.push(i2); }
       if (!dl.length || dl.some(function (i2) { return ord.indexOf(i2) >= fromN || cuI[i2]; })) return;
       dl.filter(function (i2) { return !inLogDone(R.steps[i2]) && !ticks[i2 + ':do']; }).forEach(function (i2) {
-        var s2 = R.steps[i2], z = findZ(s2.z, fromN), k2 = z >= 0 && z < tk ? endStop(z) : -1;
+        var s2 = R.steps[i2], z = findZ(s2.z, fromN), sfK = 0, k2 = z >= 0 && z < tk ? endStop(z) : -1;
         if (k2 >= 0 && s2.a && s2.a[1] != null) {   // the stop ahead nearest the objective (not just the first one: it stays put while you play on)
           var bd = 1e9, bk = -1;
           var k6 = fromN < anc.length && anc[fromN] >= 0 && anc[fromN] < z ? anc[fromN] : z;   // (the stop you stand at counts from its first line: lines of it you did don't move the objective on)
@@ -2277,7 +2277,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
             var d5 = Math.hypot(s5.a[1] - s2.a[1], (s5.a[2] - s2.a[2]) * AR); if (d5 < bd - 0.5) { bd = d5; bk = k5; } }
           if (bk >= 0) k2 = endStop(bk);
           var sf = R.steps[ord[fromL]];   // (the kill spot you just did is nearer: do it there, before going on; Gnome Mage 46: Water Pouches by Caliph Scorpidsting)
-          if (fromL < fromN && sf && sf.t === 'do' && sf.z === s2.z && sf.a && sf.a[1] != null && Math.hypot(sf.a[1] - s2.a[1], (sf.a[2] - s2.a[2]) * AR) < bd - 0.5) k2 = fromL;
+          if (fromL < fromN && sf && sf.t === 'do' && sf.z === s2.z && sf.a && sf.a[1] != null && Math.hypot(sf.a[1] - s2.a[1], (sf.a[2] - s2.a[2]) * AR) < bd - 0.5) { k2 = fromL; sfK = 1; }
         }
         // where it was drawn last time stays while that place is still ahead of the last line you did (Troll Mage 14: Done
         // on Kolkar Leaders at Regthar, the stop it was drawn after, moved Altered Beings on past Echeyakee)
@@ -2286,7 +2286,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         // handed in at Auberdine moved Buzzbox 411's objective on past How Big a Threat?)
         var kpt = kLo >= 0 && (kLo >= from && kLo >= fromL || kLo >= ord.indexOf(HEREG)) && kLo < tk && !hidden(R.steps[kL]); if (kpt) k2 = kLo;
         if (k2 < 0 || k2 >= tk) k2 = startStop(tk);
-        if (k2 < fromL && !kpt) k2 = tk - 1;   // (ahead: where you left off is the hand-in's place: right before the hand-in)
+        if ((k2 < fromL || k2 < fromN && !sfK) && !kpt) k2 = tk - 1;   // (... and not in between the last line you did and where you are, behind you: CI 6 Dec, Undead Paladin 26 at Blackfathom Deeps, Vorsha the Lasher)   // (ahead: where you left off is the hand-in's place: right before the hand-in)
         if (k2 >= tk) k2 = tk - 1;   // (always before the hand-in)
         if (LOGAT.m[lgCtx + q + ':' + i2] !== ord[k2]) { LOGAT.m[lgCtx + q + ':' + i2] = ord[k2]; lgCh = true; }
         add.push({ k: k2, s: { t: 'do', q: q, o: s2.o, lv: R.steps[ord[Math.min(tk, ord.length - 1)]].lv, a: s2.a, z: s2.z, w: s2.w, ds: s2.ds, dk: s2.dk, dm: s2.dm, lg: 1, side: 1 } });
@@ -2526,7 +2526,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // of a trip the route takes anyway, or of a short hop little out of the way (the 6 least, as the crow flies)
     var A = best.A || { map: best.s.w[0], x: best.s.w[1], y: best.s.w[2] }, Bk = A, base = 0, way = null, r0 = -1, lv = 0;
     try { var one = function (a, b, b0) { var u = 0, c = a; if (!ready) { u += rt(c, O) + x[20]; c = O; } return u + rt(c, E) + 10 + (b ? rt(E, b) : 0) - b0; };
-      var rOf = function (s, u) { var l = Math.max(myL, Math.floor(s.lv || 1)); return (x[1] || 0) <= greyAt(l) ? -1 : x[17] * xpf(l - x[1]) / Math.max(60, u); };
+      var rOf = function (s, u) { var l = Math.max(myL, Math.floor(s.lv || 1)); return (x[1] || 0) <= greyAt(l) ? -1 : x[17] * xpf(l - x[1]) / Math.max(60, u) / lvPace(l); };   // (against the route's own pace at that stop's level, as the trip is weighed: CI 6 Dec, Skyborne Shaman 33, Ordanus took a later stop at 34 where the pace is higher)
       var cand = ways.filter(function (wy) { return wy.base != null; }).concat(ways.filter(function (wy) { return wy.base == null; }).sort(function (a, b) { return a.cd - b.cd; }).slice(0, 6));
       r0 = rOf(best.s, one(A, A, 0));
       cand.forEach(function (wy) { var a = wy.A || { map: wy.s.w[0], x: wy.s.w[1], y: wy.s.w[2] }; if (wy.base == null) wy.base = rt(a, wy.B);
