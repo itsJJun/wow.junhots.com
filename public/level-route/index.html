@@ -1383,6 +1383,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     // fights and looting, so only a hearth under 30 minutes of route time after the last one counts as not ready.
     const HEARTH_CD = 1800;
     const lvl = s => Math.floor(s.lv || 1);
+    // the route's own "Get the flight path" line a few lines on takes that flight path there: not picked up on the way
+    // first, which hid that line (6 Dec: ticking the Silverpine inn line took the Sepulcher flight master stop away)
+    const own = {}; steps.forEach((s, i) => { if (s.t === 'fp' && s.nd) (own[s.nd] = own[s.nd] || []).push(i); });
+    o.own = (id, i) => (own[id] || []).some(j => j > i && j <= i + 12);
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i];
       if (s.t === 'section' || s.t === 'fly') continue;
@@ -1437,11 +1441,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   Travel.CAPITAL_FP = { 1637: 23, 1638: 22, 1497: 11, 1519: 2, 1537: 6 };
   // standing next to a flight master you don't have (or in its capital): learn it
   Travel.prototype.pickup = function (w, known, o, res, i, z) {
-    const cap = Travel.CAPITAL_FP[z];
-    if (cap && !known.has(cap) && facOk(this.taxi[cap].fac, o.fac)) { known.add(cap); res.fp[i] = cap; return; }
+    const cap = Travel.CAPITAL_FP[z], mine = id => o.own && o.own(+id, i);
+    if (cap && !known.has(cap) && !mine(cap) && facOk(this.taxi[cap].fac, o.fac)) { known.add(cap); res.fp[i] = cap; return; }
     for (const id in this.taxi) {
       const t = this.taxi[id];
-      if (known.has(+id) || t.map !== w.map || !facOk(t.fac, o.fac) || !clsOk(t.cls, o.cls)) continue;
+      if (known.has(+id) || mine(id) || t.map !== w.map || !facOk(t.fac, o.fac) || !clsOk(t.cls, o.cls)) continue;
       if (Math.hypot(t.x - w.x, t.y - w.y) < 250) { known.add(+id); res.fp[i] = +id; }
     }
   };
@@ -2055,6 +2059,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // left to the game.
   function locked() {
     var tin = {}, acc = {}, took = {}, lk = {}, h = pick && skipStop ? skipStop.rows[0].n : here;   // where you are, not the catch-up stop
+    // (the whole stop you're at counts as ahead: a hand-in there of a quest you don't have, drawn before the line you're
+    // at, showed until a tick elsewhere moved things, then went; 6 Dec, Human Warlock 14 at Auberdine, Plagued Lands)
+    if (!(pick && skipStop) && hereStop && rows[here] && hereStop.rows.indexOf(rows[here]) >= 0) hereStop.rows.forEach(function (r) { if (r.n < h) h = r.n; });
     // LKST is reset once per render, not here
     rows.forEach(function (r) { stepsOf(r).forEach(function (s) {
       if (!s.q) return;
