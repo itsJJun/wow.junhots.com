@@ -31,6 +31,11 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   rival_defer      6 Dec: Market's tooltip stepped aside when Disenchantry was loaded, but Disenchantry's value needs
                    Auctionator (off): "Expected disenchant value: No data" and no value from us; _not: "if not loaded
                    then return" (stay out of the way only when the other one is missing) passes
+  opt_wipes_data   6 Dec: Junhots Map 0.2.10: a setting's key was also its saved pins table, so turning the setting
+                   deleted every pin; reset_wipes_data: Guide 0.3.98 "Reset to defaults" list held the tracker's saved
+                   spot (after the player moved it); _allowed: said on purpose with a reason;
+                   menu_wipes_data: the same in a right-click menu (MenuUtil); _ok: settings in their own
+                   table, reset clears only that
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
@@ -76,7 +81,56 @@ b:SetPoint("CENTER"); b:SetSize(200, 200); b:SetAlpha(0)
 b:SetScript("OnClick", function() end)'''
 
 TOC = '## Interface: 11508\n## Title: {name}\n## Version: 1\n## SavedVariables: {name}DB\n{files}\n'
+# an addon with saved pins (data) and a settings page (Map 0.2.10 / Guide 0.3.98 shapes)
+OPTS = '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  {name}DB = {name}DB or {{}}
+  local db = {name}DB
+  db.settings = db.settings or {{ scale = 1 }}
+  db.pins = db.pins or {{ {{ x = 0.1, y = 0.2 }}, {{ x = 0.3, y = 0.4 }} }}
+  local win = CreateFrame("Frame", nil, UIParent)
+  win:SetMovable(true); win:RegisterForDrag("LeftButton")
+  win:SetScript("OnDragStart", win.StartMoving)
+  win:SetScript("OnDragStop", function(w) w:StopMovingOrSizing(); db.trackerPos = {{ 900, 700 }} end)
+  local panel = CreateFrame("Frame"); panel:Hide()   -- shown only in the game's Settings window
+  local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+  cb.Text = cb:CreateFontString(nil, "OVERLAY"); cb.Text:SetText("Show pins")
+  cb:SetScript("OnClick", function(self) {store} = self:GetChecked() and true or false end)
+  local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  reset:SetText("Reset to defaults")
+  StaticPopupDialogs["{name}_RESET"] = {{ text = "Sure?", button1 = YES, button2 = NO,
+    OnAccept = function() for _, k in ipairs({{ {wipe} }}) do {wtarget}[k] = nil end end }}
+  reset:SetScript("OnClick", function() StaticPopup_Show("{name}_RESET") end)
+  Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "{name}"))
+end)
+'''
 CASES = {
+    'opt_wipes_data': ({'Core.lua': OPTS.format(name='opt_wipes_data', store='db["pins"]', wipe='"scale"',
+                                                 wtarget='db.settings')}, 'turning the option "Show pins" off and on (opt_wipes_data/Core.lua:14) removed opt_wipes_dataDB.pins'),
+    'reset_wipes_data': ({'Core.lua': OPTS.format(name='reset_wipes_data', store='db.settings.pins', wipe='"scale", "trackerPos"',
+                                                   wtarget='db')}, 'pressing "Reset to defaults" (reset_wipes_data/Core.lua:17) removed reset_wipes_dataDB.trackerPos'),
+    'reset_wipes_allowed': ({'Core.lua': '-- gate-allow-wipe: trackerPos this reset also puts the tracker back on purpose\n'
+                             + OPTS.format(name='reset_wipes_allowed', store='db.settings.pins', wipe='"scale", "trackerPos"',
+                                           wtarget='db')}, None),
+    'menu_wipes_data': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  menu_wipes_dataDB = menu_wipes_dataDB or { pins = { { x = 1 } } }
+  local db = menu_wipes_dataDB
+  local b = CreateFrame("Button", nil, UIParent)
+  b:SetText("Filter")
+  b:SetScript("OnClick", function(self)
+    MenuUtil.CreateContextMenu(self, function(owner, root)
+      root:CreateCheckbox("Pins", function() return db.pins ~= false end, function() db.pins = not db.pins end)
+    end)
+  end)
+end)
+'''}, 'turning the option "Pins" off and on (menu_wipes_data/Core.lua:10) removed menu_wipes_dataDB.pins'),
+    'opt_data_ok': ({'Core.lua': OPTS.format(name='opt_data_ok', store='db.settings.pins', wipe='"scale"',
+                                              wtarget='db.settings')}, None),
     'stack_price': ({'Core.lua': '''
 local function money(c) return c .. "c" end
 local function drawRow(r, p)
