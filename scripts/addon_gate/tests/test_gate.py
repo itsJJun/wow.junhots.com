@@ -31,8 +31,10 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   rival_defer      6 Dec: Market's tooltip stepped aside when Disenchantry was loaded, but Disenchantry's value needs
                    Auctionator (off): "Expected disenchant value: No data" and no value from us; _not: "if not loaded
                    then return" (stay out of the way only when the other one is missing) passes
+  stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
+                   source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
@@ -241,6 +243,27 @@ def make(root, name, files):
     return d
 
 
+def stale_cases(root):
+    """Warnings, not errors: a source folder with a newer build of the same addon next to it."""
+    bad = 0
+    for name, built, want in (('stale_src', '2', True), ('stale_src_ok', '0', False)):
+        area = os.path.join(root, name)
+        d = make(os.path.join(area, 'src'), 'GateStale', {'Core.lua': 'local x = 1\n'})
+        os.makedirs(os.path.join(area, 'work'))
+        with zipfile.ZipFile(os.path.join(area, 'work', 'GateStale-next.zip'), 'w') as z:
+            z.writestr('GateStale/GateStale.toc', TOC.replace('Version: 1', 'Version: ' + built)
+                       .format(name='GateStale', files='Core.lua'))
+            z.writestr('GateStale/Core.lua', 'local x = 1\n')
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any('GateStale-next.zip holds 2' in w for w in r['warnings'])
+        ok = got == want and r['pass']
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]}'))
+        bad += not ok
+    return bad
+
+
 def main():
     bad = 0
     with tempfile.TemporaryDirectory() as root:
@@ -265,7 +288,9 @@ def main():
             if not ok:
                 print(p.stdout)
                 bad += 1
-    print(f'{len(CASES) - bad}/{len(CASES)} gate regression cases pass')
+        bad += stale_cases(root)
+    n = len(CASES) + 2
+    print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
 
