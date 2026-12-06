@@ -180,6 +180,16 @@ def stack_unlabelled(lines):
     return out
 
 
+ROLL_RE = re.compile(r'([A-Za-z_][\w.]*)\s*=\s*math\.floor\(\s*\(*\s*([A-Za-z_][\w.]*)\s*\+\s*[^\n]*?\b(?:dt|el|elapsed|elapsedTime)\b')
+
+
+def rounds_own_place(lines):
+    """(Jun 6 Dec, Market 0.9.75 ticker "freezes and lags a lot") lines where a running place is rounded and fed back
+    each frame: "x = math.floor((x + dt * speed) * 2 + 0.5) / 2". At a high frame rate a frame's move rounds back to
+    nothing, so it stands still, then lurches when the frame rate dips."""
+    return [i for i, ln in enumerate(lines, 1) for m in [ROLL_RE.search(ln)] if m and m.group(1) == m.group(2)]
+
+
 LOADED_RE = re.compile(r'(?:IsAddOnLoaded|IsLoaded)\s*\(\s*"([^"]+)"\s*\)')
 
 
@@ -395,6 +405,11 @@ def check_static(d, fp, rep, others):
                 rep.err(f'{rel}:{n}: shows a stack count (×N) next to a price without saying which it is: say "each" or '
                         f'"total" (Jun 5 Dec, Bags full "Shed Lizard Skin ×2  vendor 4s 4c": "if it\'s x2 it should say how '
                         f'much total"), or mark "-- gate: ok <why>"')
+        for n in rounds_own_place(lines):
+            if not suppressed(raw, n):
+                rep.err(f'{rel}:{n}: rounds a moving place and keeps the rounded value, each frame: at a high frame rate '
+                        f'the move rounds to nothing and it stands still, then jumps (Jun 6 Dec, Market ticker "freezes '
+                        f'and lags a lot"). Keep the exact place and round only where it is drawn, or mark "-- gate: ok <why>"')
         for n, other in defers_to(lines):
             if not suppressed(raw, n):
                 rep.err(f'{rel}:{n}: hides its own feature when {other} is loaded. Another addon\'s data can be gone (Jun '
