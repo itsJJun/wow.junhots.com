@@ -401,13 +401,32 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
     const bad = [];
     for (const [p, want] of [['recipe/2385', false], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
       const pg = await newPage(), got = { raw: 0, hist: 0 };
-      pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizh\?/.test(u)) got.hist++; });
+      pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizhs?[?/]/.test(u)) got.hist++; });
       await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
       if (!got.raw || !!got.hist !== want) bad.push(p + ' ' + JSON.stringify(got));
       await pg.context().close();
     }
     bad.length ? fail('light', 'AH history', 'history fetched where unused (or missing): ' + bad.join(' | '))
       : ok('light', 'AH history', 'recipe, item list, Best gear, Waylaid Crates: hourly prices only; item page: prices + history');
+    // an item page reads only its own history shard (/api/blizhs/<house>/<id % 100>, ~9 KB, not the ~900 KB file); a shard that is
+    // missing or older than the hourly prices falls back to the full file, and the 14-day chart draws either way
+    const asOf = Math.floor(Date.now() / 1000) - 600, today = Math.floor((asOf - 1577836800) / 86400);
+    const rows = `h,4306,` + Array.from({ length: 10 }, (_, k) => `${today - 9 + k}:${900 + k * 20}:${1000 + k * 25}:${40 + k}::`).join(';') + '\n';
+    const res = {};
+    for (const [name, shard] of [['shard', `#${asOf},113,1\n` + rows], ['stale', `#${asOf - 3600},113,1\n` + rows], ['missing', null]]) {
+      const pg = await newPage(), got = { shard: [], full: 0 };
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,1\ni,4306,1100,40,4\n` }));
+      await pg.route(/\/api\/blizh\?/, r => { got.full++; r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,1\n` + rows }); });
+      await pg.route(/\/api\/blizhs\//, r => { got.shard.push(r.request().url().replace(/^.*\/api\/blizhs\//, '')); shard ? r.fulfill({ status: 200, contentType: 'text/plain', body: shard }) : r.fulfill({ status: 404, body: '' }); });
+      await pg.goto(BASE + 'item/4306', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdPrice svg')), 8000);
+      res[name] = { shard: got.shard, full: got.full, chart: await pg.evaluate(() => !!document.querySelector('#hdPrice svg')), errs: pg.errs.length };
+      await pg.context().close();
+    }
+    const okS = res.shard.shard.join() === 'us-113/6' && !res.shard.full && res.shard.chart, okT = res.stale.full === 1 && res.stale.chart, okM = res.missing.full === 1 && res.missing.chart;
+    okS && okT && okM && !res.shard.errs && !res.stale.errs && !res.missing.errs
+      ? ok('light', '/item/4306', 'price chart from its one history shard (us-113/6), no full file; a stale or missing shard falls back to the full file, chart drawn')
+      : fail('light', '/item/4306', 'history shard: ' + JSON.stringify(res));
   }
 
   // ---- update: the side panel says when a newer addon is out ----
@@ -1455,7 +1474,7 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
   }
 
   // ---- mapbase: the Gathering map and the World map draw on one shared map (mapbase.js); ticking a layer never flashes (Jun 5 Dec video) ----
-  console.log('mapbase: one shared map, no flash, lines over the ground');
+  console.log('mapbase: one shared map, no flash, lines over the ground, free zoom in a zone, line spotlight');
   {
     const own = ['gather.js', 'world.js'].filter(f => /function (ground|labels|zoneFrame)\(|t16\//.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8')));
     const html = ['gathering-map', 'world-map'].filter(d => !/assets\/mapbase\.js[^]*assets\/(gather|world)\.js/.test(fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8')));
@@ -1485,6 +1504,47 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
     const ln = await pg.evaluate(() => { const k = [...document.querySelector('.gm-mv svg').children].map(e => e.getAttribute('class') || e.tagName); const ord = ['wm-base', 'wm-lines', 'wm-pins'].map(c => k.indexOf(c));
       return { ord, lines: document.querySelectorAll('.wm-ln.tr').length, ends: document.querySelectorAll('.wm-ln.tr .wm-endc').length, dots: [...document.querySelectorAll('.wm-ln.tr .wm-endc')].reduce((n, e) => n + (e.getAttribute('d').match(/M/g) || []).length, 0) }; });
     ln.ord[0] >= 0 && ln.ord[0] < ln.ord[1] && ln.ord[1] < ln.ord[2] && ln.lines > 10 && ln.ends === ln.lines && ln.dots >= 2 * ln.lines - 2 ? ok('mapbase', '/world-map/', `lines drawn over the ground and under the pins; all ${ln.lines} boat, zeppelin and tram lines end in dock dots`) : fail('mapbase', '/world-map/', JSON.stringify(ln));
+    // an opened zone is a closer look, not a locked frame (Jun 5 Dec video): at 1x it drags past its edge, "−" works, and zooming out
+    // far goes back to both continents showing the same place
+    const zbad = [];
+    for (const base of ['world-map', 'gathering-map']) {
+      await pg.goto(BASE + base + '/?z=1417', { waitUntil: 'load' }); await until(pg, async () => (await fresh())[1] > 0, 10000);
+      const vb = () => pg.evaluate(() => document.querySelector('.gm-mv svg').getAttribute('viewBox').split(' ').map(Number));
+      const v0 = await vb(), outOn = await pg.evaluate(() => !document.querySelector('[data-zoom="-1"]').disabled);
+      const bx = await (await pg.$('.gm-map')).boundingBox(), cx = bx.x + bx.width / 2, cy = bx.y + bx.height / 2;
+      await pg.mouse.move(cx, cy); await pg.mouse.down(); await pg.mouse.move(cx + 160, cy + 80, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(150);
+      const v1 = await vb();
+      if (!outOn) zbad.push(base + ': zoom-out button off in a zone');
+      if (!(v1[0] < v0[0] - 5 && v1[1] < v0[1] - 2)) zbad.push(base + ': drag at 1x did not move ' + v0.slice(0, 2) + ' -> ' + v1.slice(0, 2));
+      await pg.mouse.move(cx, cy); for (let i = 0; i < 4; i++) { await pg.mouse.wheel(0, 200); await pg.waitForTimeout(250); }
+      const o = await pg.evaluate(() => { const t = (document.querySelector('.gm-zl b') || {}).textContent || '', z = document.querySelector('.gm-zo[data-z="1417"]'), r = z && z.getBoundingClientRect(), m = document.querySelector('.gm-map').getBoundingClientRect(), s = document.querySelector('.gm-mv svg').getAttribute('viewBox').split(' ').map(Number);
+        return { t, near: !!r && m.left + m.width / 2 > r.left - m.width / 4 && m.left + m.width / 2 < r.right + m.width / 4 && m.top + m.height / 2 > r.top - m.height / 4 && m.top + m.height / 2 < r.bottom + m.height / 4, zoomed: s[2] < 60 }; });
+      if (!/Kalimdor/.test(o.t) || !o.near || !o.zoomed) zbad.push(base + ': zooming out of Arathi ' + JSON.stringify(o));
+    }
+    !zbad.length ? ok('mapbase', '/world-map/ + /gathering-map/', 'an opened zone drags past its edge at 1x, "−" works, and zooming out goes back to both continents at Arathi') : fail('mapbase', '/world-map/ + /gathering-map/', zbad.join(' | '));
+    // spotlight (Jun's pick): the line under the mouse stands out, the rest fade, its ports are named at its ends, the card keeps clear of them
+    await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr.boat')).length > 0, 10000);
+    const at = await pg.evaluate(() => { const e = document.querySelector('.wm-ln.tr .wm-tr.boat'), L = e.getTotalLength(), q = e.getPointAtLength(L * .45), m = e.getScreenCTM(); return [q.x * m.a + m.e, q.y * m.d + m.f, e.closest('.wm-ln').dataset.t]; });
+    await pg.mouse.move(at[0], at[1]); await pg.waitForTimeout(250);
+    const sp = await pg.evaluate(t => { const tp = document.querySelector('.wm-tip'), tr = tp && !tp.hidden ? tp.getBoundingClientRect() : null, ps = [...document.querySelectorAll('.wm-port:not(.wm-off)')];
+      return { focus: document.querySelector('.wm-lines').classList.contains('focus'), hot: [...document.querySelectorAll('.wm-ln.hot')].map(g => g.dataset.t), names: ps.map(p => p.textContent),
+        card: (tp && tp.innerText || '').split('\n')[0], clear: !!tr && ps.every(p => { const r = p.getBoundingClientRect(); return r.right < tr.left || r.left > tr.right || r.bottom < tr.top || r.top > tr.bottom; }),
+        faded: +getComputedStyle(document.querySelector('.wm-ln:not(.hot)')).opacity }; }, at[2]);
+    await pg.mouse.move(2, 2); await pg.evaluate(() => document.getElementById('wm').dispatchEvent(new PointerEvent('pointerleave'))); await pg.waitForTimeout(250);
+    const off = await pg.evaluate(() => ({ focus: document.querySelector('.wm-lines').classList.contains('focus'), names: document.querySelectorAll('.wm-port:not(.wm-off)').length }));
+    const want = sp.card.split(' ↔ ');
+    sp.focus && sp.hot.length === 1 && sp.hot[0] === at[2] && sp.names.length >= 2 && want.every(n => sp.names.includes(n)) && sp.clear && sp.faded < .5 && !off.focus && !off.names
+      ? ok('mapbase', '/world-map/', `spotlight: "${sp.card}" stands out, the rest fade, its ports named (${sp.names.join(', ')}), card clear of them; all back on leaving`)
+      : fail('mapbase', '/world-map/', JSON.stringify({ sp, off }));
+    // Alliance has one zeppelin too (Forever's Alterac Mountains to Zephras Isle): its dock shows its icon and where it goes, never a bare dot
+    // (Jun 6 Dec: "does alliance not have zep?"); a short line (the Feathermoon ferry) carries a boat badge so it reads as a boat
+    await pg.goto(BASE + 'world-map/?f=A', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr')).length > 0, 10000);
+    const al = await pg.evaluate(() => ({ n: (document.querySelector('.gm-tog[data-l="zeppelin"]') || { closest: () => null }).closest('.gm-row').querySelector('.gm-n').textContent,
+      off: [...document.querySelectorAll('.wm-off')].map(t => t.textContent), ring: document.querySelectorAll('g.wm-p[data-p^="t:"] image').length,
+      ferry: [...document.querySelectorAll('.wm-ln.tr')].filter(g => g.querySelector('.wm-bdg')).length }));
+    al.n === '1' && al.off.length === 1 && /^Zeppelin to Zephras Isle$/.test(al.off[0]) && al.ring === 1 && al.ferry >= 1
+      ? ok('mapbase', '/world-map/?f=A', `Alliance: its 1 zeppelin shows as "${al.off[0]}" with its icon; ${al.ferry} short boat lines carry a boat badge`)
+      : fail('mapbase', '/world-map/?f=A', JSON.stringify(al));
     pg.errs.length ? fail('mapbase', '/world-map/ + /gathering-map/', pg.errs.join(' | ')) : ok('mapbase', '/world-map/ + /gathering-map/', 'no script errors');
     await pg.context().close();
   }

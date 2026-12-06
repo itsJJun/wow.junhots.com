@@ -38,7 +38,10 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    table, reset clears only that
   deprecated_global 6 Dec: Junhots Travel 1.12.52 banners called RaidNotice_AddMessage, which Forever defines only with
                    the cvar loadDeprecationFallbacks (off by default): no banner ever showed; _ok: current API first,
-                   the old name only as a guarded fallback
+                   the old name only as a guarded fallback; _run: the stand-in has none of them either (Market:
+                   it stubbed IsPlayerSpell, so the C_SpellBook path never ran)
+  deprecated_extract 6 Dec: the deprecated list missed 74 names (IsSpellKnown, getglobal...) defined as indented
+                   "function X(" inside the cvar-guarded do blocks: the extractor reads both forms
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
@@ -145,7 +148,18 @@ local function Banner(text, c)
   local say = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
 end
 GateDepBanner = Banner
+local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  local Known = IsPlayerSpell or (C_SpellBook and C_SpellBook.IsSpellKnown) or IsSpellKnown
+  GateDepKnown = Known(686)
+end)
 '''}, None),
+    'deprecated_global_run': ({'Core.lua': '''
+local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  GateDepKnown = IsPlayerSpell(686) -- gate: ok the stand-in itself must have no IsPlayerSpell (Forever default)
+end)
+'''}, "attempt to call global 'IsPlayerSpell'"),
     'opt_data_ok': ({'Core.lua': OPTS.format(name='opt_data_ok', store='db.settings.pins', wipe='"scale"',
                                               wtarget='db.settings')}, None),
     'stack_price': ({'Core.lua': '''
@@ -335,6 +349,37 @@ def stale_cases(root):
     return bad
 
 
+def extract_cases():
+    """6 Dec: the first deprecated list missed 74 names (IsSpellKnown, getglobal, ...) defined as indented
+    `function X(` lines inside the cvar-guarded do blocks. The extractor takes both forms, and the shipped list has them."""
+    sys.path.insert(0, os.path.dirname(HERE))
+    import deprecated_extract as E
+    src = """if not GetCVarBool("loadDeprecationFallbacks") then return end
+TopName = C_Thing.Top
+function TopFunc() end
+do
+	function IndentedFunc(id) return C_Spell.IsSpellKnown(id) end
+	IndentedAssign = C_Thing.Old
+	local helper = 1
+end
+local function LocalOne() end
+Mixin.Method = 1
+Table = {
+	field = 1,
+}
+"""
+    got = E.names_in(src)
+    want = {'TopName', 'TopFunc', 'IndentedFunc', 'IndentedAssign', 'Table'}
+    listed = {ln.strip() for ln in open(os.path.join(os.path.dirname(HERE), 'deprecated_globals.txt')) if not ln.startswith('#')}
+    bad = 0
+    for name, ok, why in (('deprecated_extract', got == want, f'got {sorted(got)}'),
+                          ('deprecated_list_indented', {'IsSpellKnown', 'IsPlayerSpell', 'getglobal', 'GetActionTexture'} <= listed,
+                           'the list lacks indented definitions')):
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' {why}'))
+        bad += not ok
+    return bad
+
+
 def main():
     bad = 0
     with tempfile.TemporaryDirectory() as root:
@@ -360,7 +405,8 @@ def main():
                 print(p.stdout)
                 bad += 1
         bad += stale_cases(root)
-    n = len(CASES) + 2
+        bad += extract_cases()
+    n = len(CASES) + 4
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
