@@ -39,7 +39,8 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
     if (lv0 == null) lv0 = r.s.lv || L; if ((r.s.lv || L) > lv0 + 2) break;
     var w = { map: r.s.w[0], x: r.s.w[1], y: r.s.w[2], lv: Math.floor(r.s.lv || L), i: r.i }, pv = stops[stops.length - 1];
     if (hz) { w.h = 1; hz = false; }
-    if (!pv || w.h || pv.map !== w.map || Math.hypot(pv.x - w.x, pv.y - w.y) > 30) stops.push(w); }
+    if (!pv || w.h || pv.map !== w.map || Math.hypot(pv.x - w.x, pv.y - w.y) > 30) stops.push(w);
+    else pv.lv = w.lv; }   // (the level you leave a stop at: a hand-in on the way comes after its last line; CI 6 Dec, SkyborneH Rogue 58->59)
   return stops; };
   var stops = mkStops();
   if (stops.length < 2) return { n: 0, bad: [] };
