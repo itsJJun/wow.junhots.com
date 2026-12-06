@@ -178,7 +178,6 @@ def prices_text(snap, house, cur, suffix_of):
 
 
 LIFE_HOUSE = ('us', 113)   # the house whose ended listings are logged one by one (checking the sold rule, 29 Nov 2026)
-RAW_UNTIL = 1796515200   # until 6 Dec 2026 00:00 UTC: also save each hour's full listing of LIFE_HOUSE (artifact "raw"), to try rules on
 LIFE_DAYS = 2   # a dump is made every day at 12 UTC, so 2 days overlap
 LIFE_V = {'sold': 1, 'cheaper': 2, 'relist': 3, 'out': 4, 'part': 5}
 
@@ -188,9 +187,10 @@ def sold_units(prev, cur, log=None):
     log: a list that gets (auction id, item, units, unit price, how it ended) for every listing that ended or shrank,
     how it ended = sold / cheaper (gone while a cheaper one stayed) / relist (same stack listed again) / out / part"""
     sold, gone, kept, fresh = {}, {}, {}, {}
-    for aid, p in prev.items():   # the cheapest of last hour's listings that are still up, per item
-        if aid in cur and (p[0] not in kept or p[2] < kept[p[0]]):
-            kept[p[0]] = p[2]
+    key = lambda x: (x[0], x[4] if len(x) > 4 else ())   # item and bonuses (an item's random "of the X")
+    for aid, p in prev.items():   # the cheapest of last hour's listings that are still up, per item and bonuses
+        if aid in cur and (key(p) not in kept or p[2] < kept[key(p)]):
+            kept[key(p)] = p[2]
     for aid, c in cur.items():    # new listings this hour, by item, stack size and bonuses (an item's random "of the X")
         if aid not in prev:
             fresh.setdefault((c[0], c[1], c[4] if len(c) > 4 else ()), []).append(c[2])
@@ -198,7 +198,7 @@ def sold_units(prev, cur, log=None):
         c = cur.get(aid)
         if c is None:
             if p[3] >= 2:   # still had 2+ hours left: bought, unless a cheaper one stayed (then it was taken down)
-                if p[0] not in kept or p[2] <= kept[p[0]]:
+                if key(p) not in kept or p[2] <= kept[key(p)]:
                     again = fresh.get((p[0], p[1], p[4] if len(p) > 4 else ()))
                     if again and min(again) <= p[2]:   # the same stack listed again at or under its price: a repost
                         again.remove(min(again))
@@ -430,10 +430,6 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         p_secs.append((h, text)); h_secs.append((h, history_text(snap, h, state['hist'][h], tsm)))
         meta[h] = [len(items), fac.get(h, '?'), t]; per_house[h] = items
         state['prev'][h] = {aid: (x if x[4] else x[:4]) for aid, x in cur.items()}   # bonuses kept only where there are some
-        if (region, h) == LIFE_HOUSE and out_dir and time.time() < RAW_UNTIL:
-            os.makedirs(out_dir, exist_ok=True)
-            open(os.path.join(out_dir, 'raw-%s-%d.pkl.gz' % LIFE_HOUSE), 'wb').write(
-                gzip.compress(pickle.dumps((snap, state['prev'][h]), 4), 6))
         print(region, h, fac.get(h), '| listings', len(cur), '| items', len(items), '| sold, ran out',
               'not compared' if sold is None else (sum(sold[0].values()), sum(sold[1].values())))
     p_secs.append(('fp', fingerprint(snap, per_house)))

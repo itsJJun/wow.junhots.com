@@ -243,6 +243,25 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
+  // ---- sold: the price job's sold count (ground truth from a player's own auctions, 2 + 6 Dec): an item with a random "of the X"
+  // that sold is not read as taken down because another "of the X" copy was cheaper or listed again ----
+  {
+    const { execFileSync } = require('child_process');
+    const got = execFileSync('python3', ['-c', `
+import sys, json; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B
+v = lambda prev, cur: [r[4] for r in sorted((lambda L: (B.sold_units(prev, cur, L), L)[1])([]))]
+print(json.dumps([
+  v({1: (10086, 1, 10799, 3, (7,)), 2: (10086, 1, 9000, 3, (6,))}, {2: (10086, 1, 9000, 3, (6,))}),
+  v({1: (10086, 1, 10799, 3, (6,)), 2: (10086, 1, 9000, 3, (6,))}, {2: (10086, 1, 9000, 3, (6,))}),
+  v({1: (4088, 1, 22000, 3, (100,))}, {9: (4088, 1, 21000, 3, (200,))}),
+  v({1: (4088, 1, 22000, 3, (100,))}, {9: (4088, 1, 21000, 3, (100,))}),
+  v({1: (4306, 20, 200, 3)}, {1: (4306, 15, 200, 3)}),
+  v({1: (4306, 20, 200, 1)}, {})]))`]).toString().trim();
+    const want = JSON.stringify([['sold'], ['cheaper'], ['sold'], ['relist'], ['part'], ['out']]);
+    got === want ? ok('sold', 'price job sold_units', 'other "of the X" copies never hide a sale; same copy = cheaper / relist; part; out')
+      : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
+  }
+
   // ---- worker: pages the Cloudflare Worker makes (only on a real site: BASE=<preview or live URL>) ----
   if (process.env.BASE) {
     console.log('worker: quest, item and recipe pages made by the Worker');
