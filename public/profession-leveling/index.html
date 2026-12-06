@@ -94,7 +94,7 @@ button, select, input { font: 600 12px var(--body); }
 .pchip { font: inherit; font-size: 12.5px; font-weight: 500; display: inline-flex; gap: 5px; align-items: center; padding: 2px 9px 2px 3px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
 .pchip .ico { width: 20px; height: 20px; border-radius: 50%; }
 .prank { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); font-weight: 600; }
-.prank .pchip b { font-weight: 700; } .prank .pchip .coin { font-size: inherit; }
+.prank .pchip b { font-weight: 700; } .prank .pchip .pwait { color: var(--muted); font-weight: 400; } .prank .pchip .coin { font-size: inherit; }
 .prank .pchip.best { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
 .prank .tag { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 99px; } .prank .tag.best { color: var(--good); border: 1px solid var(--good); }
 .prank .tag.now { color: var(--accent); }
@@ -1720,16 +1720,50 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       ownedRods: new Set(S.rods.concat(DATA.profs[prof].vtools || [])), known: new Set(S.known), banned: new Set(bans), deFull: new Set(deFullFor(prof)), patCost
     };
   }
+  const planKey = prof => JSON.stringify([prof, S.skill[prof], S.goal[prof], S.perCraft, canDE(prof), S.sell, S.patterns, S.profit, S.rods, S.known, S.banned, S.over, market ? market.scan : 0, market && market.pats, myFac(), deFullFor(prof)]);
+  const planned = prof => !!cache[prof] && cache[prof].key === planKey(prof);
   function planFor(prof) {
-    const key = JSON.stringify([prof, S.skill[prof], S.goal[prof], S.perCraft, canDE(prof), S.sell, S.patterns, S.profit, S.rods, S.known, S.banned, S.over, market ? market.scan : 0, market && market.pats, myFac(), deFullFor(prof)]);
+    const key = planKey(prof);
     if (cache[prof] && cache[prof].key === key) return cache[prof].plan;
     const opts = optsFor(prof, S.banned);
     const m = ENGINE.make(DATA, prof, opts);
     const from = Math.max(1, Math.min(299, +S.skill[prof] || 1)), to = Math.max(from + 1, Math.min(300, +S.goal[prof] || 300));
-    const pl = m.plan(from, to);
+    let pl = kept(key, m, from, to);
+    if (!pl) { pl = m.plan(from, to); keep(key, pl); }
     pl.m = m; pl.segs = decorate(ENGINE.segments(pl.res.steps, brkOf(prof)), m);
     cache[prof] = { key, plan: pl };
     return pl;
+  }
+  // ---------- routes kept between visits (site speed, 6 Dec) ----------
+  // The planner's answer for each set of settings is kept in this browser, so the next visit shows the route at once. It is only
+  // reused for the same settings, the same price data and the same planner code (a hash of it), so the route is exactly what the
+  // planner would work out again.
+  const KEPT = "pl-kept", KEPTV = (() => { const src = (document.querySelector('script[src*="profession-leveling-DATA-"]') || {}).src || "", code = ENGINE.make.toString() + ENGINE.segments.toString();
+    let h = 0; for (let i = 0; i < code.length; i++) h = (h * 31 + code.charCodeAt(i)) | 0; return src.replace(/^.*\//, "") + ":" + DATA.scan + ":" + h; })();
+  let keptAll = null;
+  function keptStore() {
+    if (keptAll) return keptAll;
+    try { const o = JSON.parse(localStorage.getItem(KEPT) || "null"); keptAll = o && o.v === KEPTV ? o : { v: KEPTV, p: {} }; } catch (e) { keptAll = { v: KEPTV, p: {} }; }
+    return keptAll;
+  }
+  function kept(key, m, from, to) {
+    const k = keptStore().p[key]; if (!k || k.f !== from || k.t !== to) return null;
+    const byId = new Map(m.recs.map(x => [x.r.id, x])), P = m.P, rods = P.rods || {};
+    const steps = [];
+    for (const a of k.st) { if (a.length === 1) { steps.push({ s: a[0], none: true }); continue; } const x = byId.get(a[1]); if (!x) return null; steps.push({ s: a[0], x, p: a[2], e: a[3], net: a[4], free: !!a[5] }); }
+    const unlocks = [];
+    for (const [key2, cost] of k.u) { const rod = key2[0] === "t" ? key2.slice(1) : null, rec = rod ? P.recipes.find(z => z.id === rods[rod]) : P.recipes.find(z => "p" + z.id === key2); if (!rec) return null; unlocks.push({ key: key2, cost, rec, rod }); }
+    window.__plKept = (window.__plKept || 0) + 1;
+    return { from, to, res: { steps, total: k.tot, missing: k.mis, credits: k.cr }, unlocks, unit: m.unit, matCost: m.matCost, credit: m.credit };
+  }
+  let keepTimer = null;
+  function keep(key, pl) {
+    const o = keptStore(), r = pl.res;
+    delete o.p[key];   // newest last; keep the 16 newest
+    o.p[key] = { f: pl.from, t: pl.to, tot: r.total, mis: r.missing, cr: r.credits, u: pl.unlocks.map(u => [u.key, u.cost]),
+      st: r.steps.map(st => st.none ? [st.s] : [st.s, st.x.r.id, st.p, st.e, st.net, st.free ? 1 : 0]) };
+    const ks = Object.keys(o.p); ks.slice(0, Math.max(0, ks.length - 16)).forEach(k => delete o.p[k]);
+    clearTimeout(keepTimer); keepTimer = setTimeout(() => { try { localStorage.setItem(KEPT, JSON.stringify(o)); } catch (e) { try { localStorage.removeItem(KEPT); } catch (e2) {} } }, 500);
   }
   // ---------- what skipping a pattern costs ----------
   // compares the full route with and without one pattern; cached per settings, computed one at a time after each render
@@ -2025,7 +2059,22 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // ---------- rendering ----------
   // every crafting profession, cheapest real cost first, with its trend and next week
   const CRAFT = PRIMARY.filter(k => PROFS[k]);
+  // site speed (6 Dec): the route you look at comes first. The other professions for "Cheapest to level" are planned after it is on
+  // screen, one per task, and the row fills in when all are done (null until then).
+  let rankTimer = null;
   function profRank() {
+    const todo = CRAFT.filter(k => !isMax(k) && !planned(k));
+    if (todo.length) {
+      clearTimeout(rankTimer);
+      const step = () => {
+        if (window.frameElement && !window.frameElement.offsetWidth) { rankTimer = setTimeout(step, 1000); return; }   // a hidden Hub tab waits
+        const k = CRAFT.find(x => !isMax(x) && !planned(x));
+        if (k) { try { planFor(k); } catch (e) { console.error(e); } rankTimer = setTimeout(step, 0); return; }
+        rankTimer = null; renderProfs();
+      };
+      rankTimer = setTimeout(step, 50);
+      return null;
+    }
     return CRAFT.filter(k => !isMax(k)).map(k => {
       const pl = planFor(k), tt = total(pl), net = tt.net, need = shopping(pl, k), amts = {};
       for (const id in need) amts[id] = need[id].q;
@@ -2037,7 +2086,9 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   const rankBits = r => { const up = r.tr && r.tr.ch > 0, when = r.o.k === "up" ? "now" : r.o.k === "dn" ? "wait" : "";
     return (r.tr ? '<span class="ca ' + (up ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + '</span>' : '') + (when ? '<span class="tag ' + when + '">' + (when === "now" ? "level now" : "can wait") + '</span>' : ''); };
   function rankHtml(rows) {
-    if (S.mine.length >= 2 || rows.length < 2) return "";
+    if (S.mine.length >= 2) return "";
+    if (!rows) return '<div class="prank" aria-busy="true">Cheapest to level:' + CRAFT.filter(k => !isMax(k)).map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + ' <b class="pwait">…</b></button>').join('') + '</div>';
+    if (rows.length < 2) return "";
     return '<div class="prank">Cheapest to level:' + rows.map((r, i) => {
       const up = r.tr && r.tr.ch > 0, when = r.o.k === "up" ? "now" : r.o.k === "dn" ? "wait" : "";
       const tip = LABEL(r.k) + " " + S.skill[r.k] + " → " + S.goal[r.k] + ": " + coinTxt(Math.max(0, r.net)) + " after money back" + (r.tt.back > 0.5 ? " (spend " + coinTxt(r.tt.upfront) + ", sell the crafts for " + coinTxt(r.tt.back) + ")" : "") +
@@ -2049,7 +2100,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   }
   function renderProfs() {
     const alloc = budgetAlloc(), cmp = profCompare(alloc), ranks = profRank(), RK = {};
-    ranks.forEach(r => { RK[r.k] = r; });
+    (ranks || []).forEach(r => { RK[r.k] = r; });
     const myR = S.mine.map(k => RK[k]).filter(Boolean).sort((a, b) => a.net - b.net), cheapMine = myR.length === 2 && myR[1].net - myR[0].net > 100 ? myR[0].k : null;
     const card = k => {
       let sub;
@@ -2860,7 +2911,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     $("srcInfo").innerHTML = "Prices: " + (market ? (/site scan/i.test(market.name || "") ? "latest scan of the " + (window.wsSiteName ? wsSiteName() : "Horde auction house") : "file you loaded") : "built-in scan of the Horde auction house, PvP realm") + ", <b>" + d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</b>" + (market ? " · " + fmtN(market.items) + " items" : (window.wfStale ? wfStale(scan, 7, "These prices are") : "")) + (Object.keys(S.over).length ? ' · <a href="#" id="clearOver">clear ' + Object.keys(S.over).length + ' typed price' + (Object.keys(S.over).length > 1 ? "s" : "") + '</a>' : "");
     if ($("clearOver")) $("clearOver").onclick = e => { e.preventDefault(); S.over = {}; save(); render(); };
   }
-  let pending = null;
+  let pending = null, synTimer = null;
   const off = (el, v) => { el.classList.toggle("wf-off", v); el.hidden = v; };   // hidden: the Jump to bar skips it
   function render() {
     document.querySelector("main").classList.add("busy");
@@ -2884,7 +2935,10 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       cashView(pl);
       renderSource(); renderProfs(); renderSettings(); renderBudget(pl, alloc); renderTiles(pl); renderRibbon(pl); renderSteps(pl); fillMaps(); renderShop(pl); renderSell();
       $("csk").value = Math.max(1, Math.min(300, +($("csk").dataset.touched ? $("csk").value : S.skill[S.prof])));
-      renderCalcList(); renderCalc(); renderSyn();
+      renderCalcList(); renderCalc();
+      // site speed (6 Dec): "Tailoring feeds Enchanting" sits far down the page and plans Enchanting too: it fills in after the route
+      // is on screen, and only when it is shown
+      clearTimeout(synTimer); synTimer = setTimeout(() => { if (!$("synH").closest("section").hidden) renderSyn(); }, 0);
       document.querySelector("main").classList.remove("busy");
     }, 10);
   }
