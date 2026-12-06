@@ -2296,7 +2296,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (sd && sd.ok) {
           var kk = endStop(sd.k), lq = function (y, s) { if (!M.quests[y]) { var z = QA.q[y]; M.quests[y] = [z[0], z[1], z[2], z[4], z[8], '', '', 0, [], [z[10], z[11]]]; } s.q = y; s.lv = sd.lv; s.lg = 1; s.side = 1; add.push({ k: kk, s: s }); };
           if (!M.quests[q]) M.quests[q] = [x[0], x[1], x[2], x[4], x[8], '', '', 0, [], [x[10], x[11]]];
-          if (!rd) lq(q, { t: 'do', a: [x[15], x[16][0], x[16][1]], z: x[15], w: x[16][2] });
+          // (its objective line ticked Done stays, shown done, so you can untick it; CI 6 Dec, Troll Mage 14, a side trip's line vanished on its tick)
+          if (!v.ready && x[16]) lq(q, { t: 'do', a: [x[15], x[16][0], x[16][1]], z: x[15], w: x[16][2] });
           lq(q, { t: 'turnin', xp: sd.xp, a: [x[9], x[18][0], x[18][1]], z: x[9], w: x[18][2] });
           sd.ch.forEach(function (y) { var z = QA.q[y], lvy = Math.floor(sd.lv || 1);
             lq(y, { t: 'accept', a: [z[5], z[19][0], z[19][1]], z: z[5], w: z[19][2] });
@@ -2850,17 +2851,24 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var lsG = ldG && stops.find(function (st) { return st.rows.indexOf(ldG) >= 0; });
       if (lsG && lsG !== lst) { var uG = lsG.rows.find(function (r) { return r.n < here && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r); }); if (uG) here = uG.n; } }
     // (the place: of the last done line, or of the line before it when it has none, like a quest started from an item)
-    var an = null; if (ld) for (var j1 = ld.n; j1 >= 0 && !an; j1--) { var r1 = rows[j1]; if (r1.k === 'travel') break; if (r1.k === 'step' && r1.s.a && r1.s.a[1] != null) an = r1.s; }
-    if (an) {
+    var sameAt = function (ld, lo) {   // the first line not done in the place of line ld (back from it); lines before lo don't count
+      var an = null; if (ld) for (var j1 = ld.n; j1 >= 0 && !an; j1--) { var r1 = rows[j1]; if (r1.k === 'travel') break; if (r1.k === 'step' && r1.s.a && r1.s.a[1] != null) an = r1.s; }
+      if (!an) return null;
       var a0 = an.a, u2 = null;
       for (var j0 = ld.n; j0 >= 0; j0--) {
         var r0 = rows[j0]; if (r0.k === 'travel') break; if (r0.k !== 'step' || r0.s.t === 'note' || r0.i >= R.n0) continue;
         var a1 = r0.s.a; if (!a1 || a1[1] == null) continue;
         if (r0.s.z !== an.z || Math.hypot(a1[1] - a0[1], (a1[2] - a0[2]) * AR) >= 2.2) break;
-        if (!isDone(r0) && !rdRow(r0)) u2 = r0;
+        if (!isDone(r0) && !rdRow(r0) && !(lo != null && r0.n < lo)) u2 = r0;
       }
-      if (u2 && u2.n < here) here = u2.n;
-    }
+      return u2;
+    };
+    // (lines your game files already put behind you come back only where they would from the last line the files have
+    // done: a tick next to them never brings them back, as its place reaches a little further; CI 6 Dec, Tauren Shaman 14,
+    // Border Crossings ticked at the Sepulcher brought back the inn and the flight master)
+    var lo2 = null; if (ld && lastG < lastDone) { var ldG2 = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastG && r.n < here) ldG2 = r; });
+      var uG2 = ldG2 && sameAt(ldG2); lo2 = uG2 ? uG2.n : ldG2 ? ldG2.n : null; }
+    var u2 = sameAt(ld, lo2); if (u2 && u2.n < here) here = u2.n;
     // the line right after the last one you pressed Done on, when you went on in the same place without it: it is still
     // where you are (Dwarf Paladin 54: an upload counted older lines done there and skipped Cleansing Felwood)
     if (ld) { var tl = -1, rt = null; for (i = 0; i < lastDone; i++) if (ticks[i + ':' + R.steps[i].t] === 1 && !R.steps[i].rd) tl = i;   // (a drop quest's pickup goes wherever it dropped: not a place)
@@ -3168,7 +3176,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
           stepsOf(r).forEach(function (s) {
             if (!s.q || !open(s.q) || other(s, c) || rdOff(s)) return;   // (a drop quest you don't have is no reason to go back)
             if (ahd(s, st)) { if (!isDone(r) && v.lgs.indexOf(st) < 0) v.lgs.push(st); return; }   // (a part you said yes to keeps them: going back there, they aren't drawn ahead)
-            if (!isDone(r) && s.t !== 'accept' && aCh[s.q] && aCh[s.q] !== c && hv.has(s.q) && pkYes(aCh[s.q])) v.yq = 1;   // (a quest picked up in a part you said yes to)
+            if (!isDone(r) && s.t !== 'accept' && aCh[s.q] && aCh[s.q] !== c && hv.has(s.q) && pkYes(aCh[s.q]) && (PMREC || pick0 && (pick0.all || pick0.sts).some(function (x) { return x.ch && x.ch.idx === aCh[s.q].idx; }))) v.yq = 1;   // (a quest picked up in a part you said yes to)
+            // (... while the trip back to that part is shown: once it is over, a Done ahead that finishes that part's last line
+            // never starts a new trip to these lines; CI 6 Dec, Troll Warlock 30: Torek's Assault after Done on Keeper Bel'dugur)
             if (s.t === 'accept' && !hv.has(s.q) && tIn[s.q] && tIn[s.q].ch !== c && !v.oq[s.q]) { v.oq[s.q] = 1; v.xp += xpAt(tIn[s.q].s, L); }   // its hand-in in a later part
             if (!isDone(r)) { if (!v.st) v.st = st; if (v.sts.indexOf(st) < 0) v.sts.push(st); }
             if (s.t !== 'turnin') return;
@@ -3333,7 +3343,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (m.s.t === 'accept' && m.s.q && (ticks[m.i + ':accept'] || T2H[m.i + ':accept']) === 2 && !rdOff(m.s) && lq0.indexOf(m.s.q) < 0) lq0.push(m.s.q); }); });   // (its stop is done, so it isn't on the trip any more: Jun 29 Nov, War on the Woodpaw)
     lq0.forEach(function (q) {   // picked up in a part you said yes to: its lines behind where you left off come along
       if (doneQ.has(q) || TT[q]) return; var a = accAt(q), hN = hereStop.rows[0].n; if (!a || a.r.n >= hN) return;
-      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); var tk2 = ticks[a.i + ':accept'] || T2H[a.i + ':accept'], onT = sa && best.sts.indexOf(sa) >= 0; if (!sa || (!pkYes(sa.ch) || lowQ(q)) && !tk2 && !(onT && isDone(a.r)) || !onT && !isDone(a.r) && !tk2) return;   // (picked up at a stop on the trip, ticked or by your game files: the same either way, so a tick changes nothing)   // (or ticked on the trip back: its lines come along, Jun 29 Nov)
+      var sa = stops.find(function (x) { return x.rows.indexOf(a.r) >= 0; }); var tk2 = !logQ.has(q) && (ticks[a.i + ':accept'] || T2H[a.i + ':accept']), onT = sa && best.sts.indexOf(sa) >= 0; if (!sa || (!pkYes(sa.ch) || lowQ(q)) && !tk2 && !(onT && isDone(a.r)) || !onT && !isDone(a.r) && !tk2) return;   // (picked up at a stop on the trip, ticked or by your game files: the same either way, so a tick changes nothing)   // (or ticked on the trip back: its lines come along, Jun 29 Nov)   // (a pickup ticked that your game files already have in your log is no news: a Done on its stop doesn't bring its lines; CI 6 Dec, Skyborne Alliance Rogue 46, Summoning the Princess)
       rows.forEach(function (r) { if (r.n < hN && r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); })) {
         var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st); } });
     });
