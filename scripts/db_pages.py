@@ -684,6 +684,10 @@ def main():
                 ss.append(['c', craft_lv(sr.get('sk')), 0, 0, sr['p'], sr.get('sk') or 0, 1 if sr.get('bop') else 0])
             elif t == 'b':
                 ss.append(['b', 0, 0, 0])
+            elif t == 'v':   # [kind, level, side, class mask, vendor, zone, [faction name, standing] or 0, price]
+                rp = sr.get('rp')
+                ss.append(['v', 0, sr.get('sd') if sr.get('sd') in (1, 2) else 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')),
+                           [GDB.get('fac', {}).get(str(rp[0]), ''), rp[1]] if rp else 0, sr.get('p') or 0])
         if not ss: continue
         e = [g['st'], g['w'][0] if g.get('w') else 0, g['w'][1] if g.get('w') else 0, g.get('cm') or 0, ss]
         if g.get('rs'): e.append(g['rs'])
