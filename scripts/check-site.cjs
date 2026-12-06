@@ -258,7 +258,7 @@ print(json.dumps([
   v({1: (4306, 20, 200, 3)}, {1: (4306, 15, 200, 3)}),
   v({1: (4306, 20, 200, 1)}, {})]))`]).toString().trim();
     const want = JSON.stringify([['sold'], ['cheaper'], ['sold'], ['relist'], ['part'], ['out']]);
-    got === want ? ok('sold', 'price job sold_units', 'other "of the X" copies never hide a sale; same copy = cheaper / relist; part; out')
+    JSON.stringify(JSON.parse(got)) === want ? ok('sold', 'price job sold_units', 'other "of the X" copies never hide a sale; same copy = cheaper / relist; part; out')
       : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
   }
 
