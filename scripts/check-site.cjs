@@ -616,6 +616,12 @@ function pages() {
       return { n: v.length, cont: v.filter(([t]) => /^(Kalimdor|Eastern Kingdoms)$/.test(t)).length, out, over };
     });
     await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); await pg.waitForTimeout(400);
+    // the two continent pictures are the biggest thing on a phone's first screen (LCP) and the map script finds them late: the page
+    // preloads exactly the ones the first view draws (speed, 6 Dec)
+    const pre = await pg.evaluate(() => { const want = [...document.querySelectorAll('.gm-mv image')].map(i => i.getAttribute('href')).filter(h => /\/maps\/\d+\.webp$/.test(h));
+      const got = [...document.querySelectorAll('link[rel=preload][as=image]')].map(l => l.getAttribute('href')); return { want: [...new Set(want)].sort(), got: got.sort() }; });
+    pre.want.length === 2 && JSON.stringify(pre.want) === JSON.stringify(pre.got) ? ok('gather', '/gathering-map/', 'both continent pictures preloaded, nothing else: ' + pre.got.join(', '))
+      : fail('gather', '/gathering-map/', 'continent preloads ' + JSON.stringify(pre));
     const n1 = await names();
     const fb = await pg.locator('.gm-mv').boundingBox();
     for (let i = 0; i < 3; i++) { await pg.mouse.move(fb.x + fb.width * .1, fb.y + fb.height * .5); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(220); }
