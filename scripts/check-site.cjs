@@ -197,6 +197,52 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- shards: AH history in 100 small files per house (6 Dec, phone speed): the price job splits it, the Worker stores and serves
+  // one shard by path, and the shards together are the full history row for row (pages fall back to the full file) ----
+  {
+    console.log('shards: price job history shards -> Worker -> same rows as the full history');
+    const { execFileSync } = require('child_process'), zlib = require('zlib'), os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'shards-'));
+    // synthetic history for two houses (no real data): 300 items, 14 days, some empty fields like the real file
+    execFileSync('python3', ['-c', `
+import sys, json; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B
+snap, out = 1796526303, ${JSON.stringify(tmp)}
+secs = []
+for h in (113, 114):
+    hist = {i * 37 + h: {2520 + d: [100 * i + d, (200 * i + d) if d % 3 else None, i % 7, d % 4 or None, 0, None] for d in range(14 if i % 5 else 3)} for i in range(1, 301)}
+    secs.append((h, B.history_text(snap, h, hist)))
+open(out + '/full.json', 'w').write(json.dumps(dict((str(h), t) for h, t in secs)))
+open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(snap, h, t)) for h, t in secs]))
+`]);
+    const full = JSON.parse(fs.readFileSync(path.join(tmp, 'full.json'), 'utf8')), bin = fs.readFileSync(path.join(tmp, 's.bin'));
+    fs.copyFileSync(path.join(__dirname, '..', 'src', 'bliz.js'), path.join(tmp, 'bliz.mjs'));   // as .mjs: no module-type warning
+    const W = await import(require('url').pathToFileURL(path.join(tmp, 'bliz.mjs')).href);
+    const kv = {}, env = { WOW: {
+      getWithMetadata: async (k, o) => { const v = kv[k]; return v ? { value: (o && o.type) === 'arrayBuffer' ? v.buf : { cancel: async () => {} }, metadata: v.meta } : { value: null, metadata: null }; },
+      put: async (k, buf, o) => { kv[k] = { buf, meta: o.metadata }; } } };
+    const ab = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+    const st = await W.storeBundle({ arrayBuffer: async () => ab }, env, new URL('https://x/api/admin/bliz?r=us&k=s'));
+    const bad = await W.storeBundle({ arrayBuffer: async () => ab.slice(0, 40000) }, env, new URL('https://x/api/admin/bliz?r=us&k=s'));
+    const errs = [];
+    for (const h of ['113', '114']) {
+      const rows = [];
+      for (let s = 0; s < 100; s++) {
+        const res = await W.shard(env, 'us', h, s);
+        if (!res || res.headers.get('x-as-of') !== '1796526303') { errs.push(h + '/' + s + ' missing'); continue; }
+        const t = zlib.gunzipSync(Buffer.from(await res.arrayBuffer())).toString(), L = t.split('\n').filter(Boolean);
+        if (!/^#1796526303,\d+,\d+$/.test(L[0]) || +L[0].split(',')[2] !== L.length - 1 || L.slice(1).some(l => +l.split(',')[1] % 100 !== s)) errs.push(h + '/' + s + ' wrong rows');
+        rows.push(...L.slice(1));
+      }
+      const want = full[h].split('\n').slice(1).filter(Boolean);
+      if (rows.slice().sort().join('\n') !== want.slice().sort().join('\n')) errs.push(h + ': shards != full history (' + rows.length + ' vs ' + want.length + ' rows)');
+    }
+    const none = await W.shard(env, 'us', '999', 3), off = await W.shard(env, 'us', '113', 100);
+    st.status === 200 && st.body.houses === 2 && bad.status === 400 && !none && !off && !errs.length
+      ? ok('shards', 'price job + /api/blizhs', '2 houses × 100 shards, merged = the full history row for row; a cut upload is refused; unknown house or shard 100 = none')
+      : fail('shards', 'price job + /api/blizhs', JSON.stringify({ st, bad: bad.status, none: !!none, off: !!off, errs: errs.slice(0, 5) }));
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
   // ---- worker: pages the Cloudflare Worker makes (only on a real site: BASE=<preview or live URL>) ----
   if (process.env.BASE) {
     console.log('worker: quest, item and recipe pages made by the Worker');
@@ -348,6 +394,20 @@ function pages() {
       framed ? ok('light', '/' + p, 'bags loaded: the planner frame starts, once') : fail('light', '/' + p, 'bags loaded but the planner frame never started');
     } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
     await pg.context().close();
+  }
+  // the 14 days of AH history (~900 KB a house) only on pages that draw them (6 Dec): recipe, item list, Best gear and
+  // Waylaid Crates use the hourly prices alone; an item page's price chart asks for the history
+  {
+    const bad = [];
+    for (const [p, want] of [['recipe/2385', false], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
+      const pg = await newPage(), got = { raw: 0, hist: 0 };
+      pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizh\?/.test(u)) got.hist++; });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+      if (!got.raw || !!got.hist !== want) bad.push(p + ' ' + JSON.stringify(got));
+      await pg.context().close();
+    }
+    bad.length ? fail('light', 'AH history', 'history fetched where unused (or missing): ' + bad.join(' | '))
+      : ok('light', 'AH history', 'recipe, item list, Best gear, Waylaid Crates: hourly prices only; item page: prices + history');
   }
 
   // ---- update: the side panel says when a newer addon is out ----
