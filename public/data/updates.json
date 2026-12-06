@@ -1,5 +1,53 @@
 [
   {
+    "date": "2026-12-06",
+    "kind": "fix",
+    "title": "Maps: zoom out of a zone, spotlight on a line",
+    "text": "An opened zone on the World map and the Gathering map is now a closer look, not a locked frame: drag past its edge, zoom out with the wheel or the minus button, and keep zooming out to land back on both continents at the same place. On the World map, point at a boat, zeppelin, tram or flight line: it lights up, the others fade, and its ports are named at its ends. Docks to Zephras Isle (Horde and Alliance each have a zeppelin there) show their icon and where they go, and short ferries such as Feathermoon carry a boat badge.",
+    "image": "/assets/updates/2026-12-06-map-spotlight.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Maps: steady when you tick things, docks at line ends",
+    "text": "The World map and the Gathering map no longer flash when you tick a layer, zoom or switch the look: what is already on the map stays. Boat, zeppelin and tram lines now end in a dock dot, so a line that stops at a pier in the water no longer looks cut off. Zone names step aside instead of sitting under a pin, and both maps now share the same names, halo and open-zone frame.",
+    "image": "/assets/updates/2026-12-05-maps-steady.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Level route: a quest you can hand in on the way is handed in, not abandoned",
+    "text": "A finished quest from your log whose hand-in is off the route was timed as a trip there and back from the nearest stop, so Volcanic Activity (hand-in at Ratchet) said abandon, though the route flies past Ratchet anyway. Now the route also tries a quick stop between two stops it goes to anyway and counts only the extra time, so it gets a hand-in line there. The same goes for a quest with little left to do. The quest log list is now one \"Skipped by the route\" list: each row says Abandon it, Worth adding back or Your call, with why, and shows the quest's name (no more \"Quest 654\"). A quest that is grey at your level is listed to abandon even when we have no time data for it, first in the full-log list, the same as the guide addon."
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Level route: a hand-in never says \"do it first\" without its objective stop",
+    "text": "An addon save on older line numbers could mark the objective of a quest you hadn't picked up yet as done. The trip back then dropped that stop but kept the pickup and hand-in, so the hand-in said \"do it first\" (A Reliquary of Purity in Moonglade, Silithus left out). Now an objective only counts as done when your game files agree, newer game files clear any Done on an objective your quest log says isn't finished, and a new check stands at stops along every route with such a save loaded: every hand-in on the trip back keeps its objective stop before it."
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "World map: flights, boats and zeppelins",
+    "text": "One map of both continents on the game's real ground. Boats, zeppelins and the tram are drawn as lines; point at a flight master to see where it flies, or tick to show every route. Tick what else to show: dungeons, quest givers, rares, inns, banks, auction houses, every class and profession trainer. Pick your faction, open any zone, click a pin to copy its /way.",
+    "image": "/assets/updates/2026-12-05-world-map.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Quest pages: Good to know",
+    "text": "Quest pages now warn you before you go: timed quests, escorts that fail if they die, monsters that stand in only one spot and how soon they come back, which monster drops the item most, and other quests on the same monsters to take along.",
+    "image": "/assets/updates/2026-12-05-quest-tips.webp",
+    "link": "/quest/938",
+    "linkText": "See one: Mist"
+  },
+  {
     "date": "2026-12-05",
     "kind": "new",
     "title": "Gear Snapshot 1.15: your own spell tooltips on Class spells",
@@ -72,6 +120,14 @@
     "text": "Mooncloth and 8 other crafts that were missing now have their pages. Crafts on a cooldown say so (\"You can make it once every 4 days\") and never count as a way to make a stack. Cost to craft no longer uses vendors who only stock one or two at a time.",
     "link": "/recipe/18560/mooncloth",
     "linkText": "Mooncloth"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Level route: class quests on every route, Fel Essence fixed",
+    "text": "Every route now has its class quests, and fish or battleground-mark quests get a Do step before the hand-in (fish or buy them, win the battleground). Standing in Blasted Lands with Flawless Fel Essence in your log, the Dark Portal essence now comes on this visit instead of after Orgrimmar and Felwood. A follow-up quest from the same NPC is offered only once all its earlier quests are handed in (Making Sense of It in Un'Goro).",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
   },
   {
     "date": "2026-12-05",
@@ -200,7 +256,7 @@
     "date": "2026-12-04",
     "kind": "new",
     "title": "Level route: shorter trips back, dungeons ready, reputation",
-    "text": "Far ahead of the route? The trip back now leaves out far visits that give little XP at your level (a flight to Silithus for a few quests at 57), as long as the rest still gets you to 60; the box names the zones left out, and the trip goes to the nearest stop first. A dungeon on the trip comes only after every pickup for it, and once (a second visit only when a quest needs a hand-in outside first). With the Junhots Guide file loaded, quests a faction won't give you yet (Timbermaw Hold while Hostile) are left out too, under a new 'left out: reputation' tile.",
+    "text": "Far ahead of the route? The trip back now leaves out far visits that give little XP at your level (a flight to Silithus for a few quests at 57), as long as the rest still gets you to 60; the box names the zones left out, and the trip goes to the nearest stop first. A dungeon on the trip comes only after every pickup for it. With the Junhots Guide file loaded, quests a faction won't give you yet (Timbermaw Hold while Hostile) are left out too, under a new 'left out: reputation' tile.",
     "link": "/level-route/",
     "linkText": "Open the Level route"
   },

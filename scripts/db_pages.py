@@ -34,7 +34,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import db_cdb
 
 rows = lambda f: csv.DictReader(open(f, encoding='utf-8'))
-JUNK = re.compile(r'\b(test|unused|deprecated|nyi|zzold|placeholder|reuseme|debug)\b|^monster -|^\[|^zz|^tes |\(old\)', re.I)
+# ("High Test": High Test Eternium Fishing Line is a real Stranglethorn fishing prize)
+JUNK = re.compile(r'(?<!High )\btest\b|\b(unused|deprecated|nyi|zzold|placeholder|reuseme|debug)\b|^monster -|^\[|^zz|^tes |\(old\)', re.I)
 JUNK2 = re.compile(r'\bPH\b|^OLD\b|\bQA\b|\bDEV\b|^NPC |\bDNT\b|\bTMP\b|\bUNUSED\b|^\d+ (Green|Blue|Epic|Purple)\b')
 QUAL = {'poor': 0, 'common': 1, 'uncommon': 2, 'rare': 3, 'epic': 4, 'legendary': 5}
 SLOT = {1: 'Head', 2: 'Neck', 3: 'Shoulder', 4: 'Shirt', 5: 'Chest', 6: 'Waist', 7: 'Legs', 8: 'Feet', 9: 'Wrist', 10: 'Hands',
@@ -59,6 +60,8 @@ STN = {'sta': 'Stamina', 'int': 'Intellect', 'spi': 'Spirit', 'str': 'Strength',
        'healthrgn': 'Health per 5', 'atkpwr': 'Attack Power', 'rgdatkpwr': 'Ranged Attack Power', 'feratkpwr': 'Feral Attack Power',
        'defrtng': 'Defense', 'exprtng': 'Expertise', 'splpen': 'Spell Penetration', 'hastertng': 'Haste', 'natres': 'Nature Resistance',
        'firres': 'Fire Resistance', 'frores': 'Frost Resistance', 'shares': 'Shadow Resistance', 'arcres': 'Arcane Resistance'}
+VS = {125: 'Attack Power Vs Humanoids', 127: 'Attack Power Vs Demons', 128: 'Attack Power Vs Undead', 131: 'Attack Power Vs Beasts',
+      132: 'Attack Power Vs Mechanical', 135: 'Spell Damage Vs Demons', 136: 'Spell Damage Vs Undead'}
 PRIMARY = ('str', 'agi', 'sta', 'int', 'spi', 'natres', 'firres', 'frores', 'shares', 'arcres')
 # Items list stat filter (bit n = STATBITS[n]); the page has the same names in the same order (db.js STATF)
 STATBITS = [('sta',), ('int',), ('spi',), ('str',), ('agi',), ('splpwr', 'spldmg', 'shasplpwr', 'firsplpwr', 'frosplpwr', 'arcsplpwr', 'natsplpwr', 'holsplpwr'),
@@ -66,6 +69,14 @@ STATBITS = [('sta',), ('int',), ('spi',), ('str',), ('agi',), ('splpwr', 'spldmg
             ('manargn',), ('defrtng', 'dodgePct', 'parryPct', 'blockPct', 'block'), ('natres', 'firres', 'frores', 'shares', 'arcres')]
 DGI = {}   # dungeon name -> number in the item index's 'dg' list
 
+
+
+def dropped_report(rows):
+    """scripts/data/dropped-items.json: every item the junk filters leave out although Blizzard's Forever item data or the
+    auction house has it. The site checks ("item names") fail on any without a dev marker such as "Test ...", "Monster - ..."
+    or DEPRECATED, so a word filter can never quietly drop a real item (5 Dec: "test" took High Test Eternium Fishing Line)."""
+    open(os.path.join(REPO, 'scripts/data/dropped-items.json'), 'w').write(
+        '{\n"items": [\n' + ',\n'.join(json.dumps(r, ensure_ascii=False) for r in sorted(rows)) + '\n]\n}\n')   # (one per line)
 
 def slug(s):
     return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower().replace("'", ''))).strip('-') or 'item'
@@ -137,6 +148,15 @@ class SpellText:
             v = self.val(int(other) if other else sp, key, int(i) if i else 1)
             if v is None: ok[0] = False; return ''
             return v
+        def expr(m):   # "${$s1/10}.1": a sum worked out, shown with that many decimals (the game's own tooltip format)
+            inner = re.sub(r'\$(\d+)?([smM])(\d)?', lambda q: (lambda v: v.replace(',', '') if v and re.fullmatch(r'[\d,.]+', v) else 'X')(
+                self.val(int(q.group(1)) if q.group(1) else sp, q.group(2), int(q.group(3)) if q.group(3) else 1)), m.group(1))
+            if not re.fullmatch(r'[\d.\s+\-*/()]+', inner): ok[0] = False; return ''
+            try: v = eval(inner, {'__builtins__': {}})
+            except Exception: ok[0] = False; return ''
+            n = int(m.group(2) or 0)
+            return format(round(abs(v), n), ',.%df' % n)   # the game shows the size, as with $s ("by 0.2 sec", not -0.2)
+        d = re.sub(r'\$\{([^}]*)\}(?:\.(\d))?', expr, d)
         out = re.sub(r'\$(\d+)?([smMotdhx])(\d)?', sub, d)
         # "$lsingular:plural;" after a number: the form that number takes
         out = re.sub(r'([\d,.]+)(\D{0,12}?)\$[lL]([^:;]*):([^;]*);', lambda m: m.group(1) + m.group(2) + (m.group(3) if m.group(1) == '1' else m.group(4)), out)
@@ -152,6 +172,7 @@ def main():
     ITEM = {int(r['ID']): r for r in rows(os.path.join(OWN, 'Item.csv'))}
     cwd = os.getcwd(); os.chdir(OWN); sys.path.insert(0, OWN)
     import isparse, hitem   # (own-items: read their files from that folder)
+    from wdps import dps as wdps   # the game's weapon damage tables (ItemDamage*) by item level and quality
     HOT = hitem.H
     os.chdir(cwd)
     num_row = lambda r: {k: (v if k.endswith('_lang') else float(v) if '.' in v else int(v)) if v != '' else 0 for k, v in r.items()}
@@ -196,14 +217,16 @@ def main():
     def raw(i):
         return HOT.get(i) or (num_row(SPARSE[i]) if i in SPARSE else None)
     ids = sorted(set(SPARSE) | set(HOT))
-    base = {}
+    base, DROPPED = {}, []
     for i in ids:
         h = raw(i); it = ITEM.get(i)
         if not h or not it: continue
         n = (h.get('Display_lang') or '').strip()
+        if n and (JUNK.search(n) or JUNK2.search(n)) and (i in API or i in AH_SEEN or str(i) in AH_SEEN): DROPPED.append([i, n])
         if not n or JUNK.search(n) or JUNK2.search(n): continue
         base[i] = h
     print('  %d items with a name' % len(base))
+    dropped_report(DROPPED)
 
     # ---- quests (our quest pages): rewards, objectives, starts, route levels
     QREW, QNEED, QSTART, QROUTE = collections.defaultdict(list), collections.defaultdict(list), {}, {}
@@ -334,14 +357,20 @@ def main():
     TAUGHT_BY = collections.defaultdict(list)
     for pid, sp in TEACH.items(): TAUGHT_BY[sp].append(pid)
     # the game files say skill 1 for recipes learned from an item (Mooncloth): the skill you need is the item's own
-    for sp in ADDED:
-        if RECIPES[sp]['l'] <= 1:
-            rk = [int((raw(pid) or {}).get('RequiredSkillRank') or 0) for pid in TAUGHT_BY.get(sp, [])]
+    # (Profession leveling data may now carry these too: craft_extra.py copies them back from our own recipe pages)
+    for sp in RECIPES:
+        if sp not in ADDED and not RECIPES[sp].get('new'): continue
+        rk = [int((raw(pid) or {}).get('RequiredSkillRank') or 0) for pid in TAUGHT_BY.get(sp, [])]
+        if RECIPES[sp]['l'] <= 1 or (sp not in ADDED and rk and max(rk) == RECIPES[sp]['l']):
             if rk and max(rk) > 1:
                 RECIPES[sp]['l'] = max(rk)   # Forever's own files win; Classic's number goes in the hover when it differs
                 crk = [int(CD['IRS'].get(str(pid)) or 0) for pid in TAUGHT_BY.get(sp, [])]
                 if crk and max(crk) and max(crk) != max(rk): RECIPES[sp]['lc'] = max(crk)
     # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
+    CTRAIN = {ST.teach.get(int(t), int(t)) for t in CD['T']}
+    # Forever trainer prices: What's Training addon's Forever recipe files (MIT, notice in public/recipe/data/WhatsTraining-LICENSE.txt),
+    # read by the Junhots Recipes builder into one table so the site and the addon show the same price
+    WTP = json.load(open(os.path.join(SRC, 'recipes-addon/tools/data/wt_trainer_prices.json')))
     TRAIN = collections.defaultdict(list)
     for t, l in CD['T'].items():
         learned = ST.teach.get(int(t), int(t))
@@ -356,7 +385,7 @@ def main():
             lab = STN.get(k, k); v = st[k]
             txt = ('%+g%s' if lab.startswith('%') else '%+g %s') % (round(v, 2), lab)
             if k in PRIMARY: out.append([txt, 'w'])
-            elif green: out.append(['Equip: ' + txt.lstrip('+'), 'g'])
+            elif green: out.append([txt if not lab.startswith('%') else 'Equip: ' + txt.lstrip('+'), 'g'])   # "+16 Attack Power", as Blizzard's own tooltips
         return out
     def spells_of(i, trig):
         out = []
@@ -397,7 +426,17 @@ def main():
         if w:
             t.append([w['damage']['display_string'], 'w', w['attack_speed']['display_string']])
             t.append([w['dps']['display_string'], 'w'])
-        elif x.get('w'): t.append(['(%s damage per second)' % num(round(x['w'][0], 1)), 'w', 'Speed %.2f' % x['w'][1]])
+        elif x.get('w'):
+            # items Blizzard's data lacks (Forever's new ones): the damage range from the game's damage tables, the way the Gear upgrades
+            # list works out its dps. Same as Blizzard's own line on 815 of 816 plain weapons (not caster, rare or lower, fixed level,
+            # 33 of 33 hotfix-cache ones); caster, epic and level-scaling weapons keep the dps line only (5 Dec, Jun: no damage line)
+            d = wdps(s, inv, h.get('ItemLevel') or 0, h.get('OverallQualityID') or 0) if c == 2 and s != 16 else None
+            sp_, v_ = (h.get('ItemDelay') or 0) / 1000.0, h.get('DmgVariance') or 0
+            if d and sp_ and not ((h.get('Flags_4') or 0) >> 8) & 7 and (h.get('OverallQualityID') or 0) <= 3 and not h.get('PlayerLevelToItemLevelCurveID') and (h.get('ItemLevel') or 0) > 1:
+                mn, mx = max(1, math.floor(d * sp_ * (1 - v_ / 2))), math.floor(d * sp_ * (1 + v_ / 2) + 0.5)
+                t.append(['%d - %d Damage' % (mn, mx), 'w', 'Speed %.2f' % sp_])
+                t.append(['(%s damage per second)' % num(round((mn + mx) / 2.0 / sp_, 1)), 'w'])
+            else: t.append(['(%s damage per second)' % num(round(x['w'][0], 1)), 'w', 'Speed %.2f' % x['w'][1]])
         if p.get('armor'): t.append([p['armor']['display']['display_string'], 'w'])
         elif x.get('st', {}).get('armor'): t.append(['%d Armor' % x['st']['armor'], 'w'])
         if p.get('stats'):
@@ -408,6 +447,16 @@ def main():
         else:
             own = hitem.stats(h) if (h.get('StatModifier_bonusStat_0') is not None) else {}
             t += stat_lines(own, True)
+            # "Vs" stats the Gear upgrades list doesn't score (game stat ids, named from Blizzard's own tooltips on items that have them;
+            # 125 from Gravespike Repeater: Wowhead Forever shows +9 Attack Power against Humanoids, the same 9 this works out)
+            if h.get('StatModifier_bonusStat_0') is not None:
+                b = hitem.budget(h)
+                for n in range(10):
+                    k, a_ = h.get('StatModifier_bonusStat_%d' % n), h.get('StatPercentEditor_%d' % n)
+                    if k in VS and a_:
+                        v = math.floor(abs(a_) * b / 10000 + 0.5) * (1 if a_ >= 0 else -1)
+                        if v: t.append(['%+d %s' % (v, VS[k]), 'g'])
+        if p.get('durability'): t.append([p['durability']['display_string'], 'w'])   # (Blizzard's data only: it isn't in the game files)
         cm = h.get('AllowableClass') or -1
         if cm not in (-1, 0) and (cm & ALLC) != ALLC and cm & ALLC:
             t.append(['Classes: ' + ', '.join(n for m, n in CLASSES if cm & m), 'w'])
@@ -555,12 +604,14 @@ def main():
         if m: x['cd'] = [int(m.group(1)) * (86400 if m.group(2) == 'day' else 3600), 'g']
         elif CD['SCD'].get(str(sp)): x['cd'] = [CD['SCD'][str(sp)] // 1000, 'c']
         if r.get('tools'): x['tools'] = r['tools']
-        if r.get('new'): x['new'] = 1
+        # "New in Forever" only when Classic has no pattern or trainer for it (craft_extra.py marks every craft it copies back new)
+        if r.get('new') and not any(str(pid) in CD['IRS'] for pid in TAUGHT_BY.get(sp, [])) and sp not in CTRAIN: x['new'] = 1
         if r.get('src') == 'trainer' or (sp in TRAIN and not TAUGHT_BY.get(sp)):
             t = TRAIN.get(sp) or []
             costs = sorted({c[1] for c in t})
             x['how'] = {'t': 'trainer'}
-            if costs: x['how']['cost'] = costs[0]
+            if str(sp) in WTP: x['how']['cost'] = WTP[str(sp)]['copper']; x['how']['cf'] = 1   # Forever's trainer price wins
+            elif costs: x['how']['cost'] = costs[0]
             if t: x['how']['rq'] = max(c[2] for c in t)
         else:
             pids = TAUGHT_BY.get(sp) or ([how['pid']] if how.get('pid') else [])

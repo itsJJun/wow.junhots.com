@@ -62,7 +62,7 @@ const HOOK = `
     // the quests the page says to abandon: [quest, state, no-time-data quest, trip secs, dungeon quest]
     ab: function (extra) { extra.forEach(function (q) { if (!logQ.has(q)) logQ.set(q, { ready: false, obj: [], title: '' }); }); applyQuests(); render();
       if (typeof ABQ === 'undefined') return null;   // (a page from before the abandon rules)
-      return ABQ.map(function (q) { var g = LOGST[q] || {}; return [q, g.st || '', g.nd || '', g.secs || 0, DH.has(q) || !!(QA.q[q] && QA.q[q][21] & 4)]; }); },
+      return ABQ.map(function (q) { var g = LOGST[q] || {}; return [q, g.st || '', g.nd || '', g.secs || 0, DH.has(q) || !!(QA.q[q] && QA.q[q][21] & 4), !!g.gr]; }); },
     // a saved case's lines ticked one after another, as you play (Jun 29 Nov: after the Camp Mojache ticks the page said
     // to hand in A Grim Discovery with no step to do it): after each tick no other stop may change, and no hand-in
     // may come before its objectives
@@ -264,7 +264,7 @@ const HOOK = `
       var h = skipStop ? skipStop.rows[0].n : here;
       return rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
         return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
-          return { t: m.s.t, q: m.s.q, n: r.n, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); });
+          return { t: m.s.t, q: m.s.q, z: m.s.z, n: r.n, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s))) || !!ticks[m.i + ':' + m.s.t] }; }); });
     }
   };
   function loadSPF(text) {`;
@@ -303,7 +303,7 @@ let PORT;
           bad.push([id, L, mode, 'ready hand-in in the city you are in not shown', q, x[0]]); }); };
       const abChk = (ab, L, mode) => { nAb++; (ab || []).forEach(x => {
         if (x[4]) bad.push([id, L, mode, 'abandon: dungeon quest', x[0], QA[x[0]] && QA[x[0]][0]]);
-        else if (x[1] === 'far' && (x[2] || !x[3])) bad.push([id, L, mode, 'abandon: no time data', x[0], QA[x[0]] && QA[x[0]][0]]); }); };
+        else if (x[1] === 'far' && !x[5] && (x[2] || !x[3])) bad.push([id, L, mode, 'abandon: no time data', x[0], QA[x[0]] && QA[x[0]][0]]); }); };
       // saved cases from players' game files (Jun 29 Nov: A New Cloak's Sheen): tick that line, no other stop may change
       for (const f of fs.readdirSync(path.join(__dirname, 'route-cases')).filter(f => f.endsWith('.json'))) {
         const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'route-cases', f))); if (c.route !== id) continue;
@@ -326,6 +326,11 @@ let PORT;
         if (c.far) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (far visits, Jun 4 Dec)
           if (tr.n > c.far.maxStops) bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', tr.n + ' stops', 'want ' + c.far.maxStops + ' or fewer']);
           c.far.out.filter(z => tr.z.includes(z)).forEach(z => bad.push([id, c.level, 'case ' + f, 'going back: far visits not worth the flight kept', z, tr.z.join(', ')])); }
+        // a quest in your log with an objective line on a later visit to the zone you are in comes on this visit (Jun 3 Dec:
+        // Flawless Fel Essence at the Dark Portal came after Orgrimmar and Felwood)
+        if (c.zoneAhead) { await p.evaluate(c => window.__lrT.setCase(c), c); const fw = (await p.evaluate(() => window.__lrT.fwd())).flat();
+          const Z = c.zoneAhead.zone, at = fw.findIndex(x => x.t === 'do' && x.q === c.zoneAhead.q && x.z === Z), out = fw.findIndex(x => x.z != null && x.z !== Z);
+          if (at < 0 || out >= 0 && at > out) bad.push([id, c.level, 'case ' + f, 'objective in the zone you are in comes after the route leaves it', c.zoneAhead.q, 'line ' + at + ', zone left at ' + out]); }
         if (c.dunReady) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (Jun 4 Dec, Kargath: into Blackrock Depths 4 times, pickups after)
           const D = c.dunReady.dungeon, at = (tr.s || []).map((x, k) => x.d === D ? k : -1).filter(k => k >= 0), first = at.length ? at[0] : Infinity;
           const visits = at.filter((k, n) => n === 0 || at[n - 1] !== k - 1).length;

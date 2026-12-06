@@ -5,10 +5,11 @@
 // Data: /gathering-map/data/nodes.json (scripts/gather_map.py). Zone pictures: the Level route's maps/ and maps/t/.
 // Opens on both continents (Jun, 5 Dec: "should it not show both continents"): every spot of what you picked across
 // Kalimdor and the Eastern Kingdoms; hover a zone for its count, click it to open the zone.
+// The map itself (ocean, real ground, painted map switch, zone shapes, names, open-zone frame) is the site's shared map: mapbase.js.
 (function () {
   'use strict';
   var root = document.getElementById('gm'); if (!root) return;
-  var MP = '/level-route/data/maps/', ICON = 'https://wow.zamimg.com/images/wow/icons/medium/', TS = 533.3333333, AR = 2 / 3;
+  var MB = window.WSMAP, ICON = 'https://wow.zamimg.com/images/wow/icons/medium/', AR = MB.AR, CONT = MB.CONT, MINI = null;   // the shared map (mapbase.js)
   var COL = ['#ffd23f', '#ff5a5f', '#4cc9f0', '#80ed99', '#c77dff', '#ff9f1c', '#f15bb5', '#e9ecef'];
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var nf = function (n) { return Number(n).toLocaleString('en-US'); }, f2 = function (v) { return (+v).toFixed(2); };
@@ -20,12 +21,7 @@
   }
   function ic(name, fb) { return '<img class="gm-ic" src="' + ICON + esc(name || fb) + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'; }
 
-  var D = null, MINI = null, ZO = null, PRICE = {}, SKILL = { herb: null, ore: null };
-  // both continents side by side: the game's continent maps (1002 x 668), each cropped to its land. Continent edges in world
-  // units from the classic WorldMapArea (checked 5 Dec: every zone's outline sits inside its projected zone box)
-  var CONT = { 1: { m: 1414, W: 36799.81, H: 24533.2, L: 17066.6, T: 12799.9, x0: 282, ox: 0, name: 'Kalimdor' },
-    0: { m: 1415, W: 35199.9, H: 23466.6, L: 16000, T: 7466.6, x0: 262, ox: 50, name: 'Eastern Kingdoms' } };
-  var CY0 = 15, CW = 480, CH = 640;   // the crop of each continent picture: x0..x0+480, 15..655 -> 50 x 66.7 map units
+  var D = null, PRICE = {}, SKILL = { herb: null, ore: null };
   function cpx(um, x, y) {   // a zone spot (0-100) -> its continent picture's pixels
     var b = MINI.um[um], c = CONT[D.z[um][1]]; if (!b || !c) return null;
     var Y = b[4] - x / 100 * (b[4] - b[2]), X = b[3] - y / 100 * (b[3] - b[1]);
@@ -102,9 +98,10 @@
         '<span class="gm-bar"><i style="width:' + f2(x.n / max * 100) + '%"></i></span><span class="gm-zc">' + nf(x.n) + '</span>' +
         (x.gold ? '<span class="gm-zg" title="All these spots at today\'s price, one of each">' + coin(x.gold) + '</span>' : '') + '</button></li>';
     }).join('');
+    var keep = root.querySelector('.gm-mv');
     root.innerHTML =
       '<div class="gm-head"><span class="gm-crest">' + ic(S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') + '</span><div><h1>Gathering map</h1>' +
-      '<p class="gm-meta">' + nf(D.total) + ' herb and ore spots from the game\'s own data · zoom in for the real ground</p></div>' +
+      '<p class="gm-meta">' + nf(D.total) + ' herb and ore spots from the game\'s own data, on its real ground</p></div>' +
       '<div class="gm-tabs" role="tablist">' + [['herb', 'Herbalism', 'trade_herbalism'], ['ore', 'Mining', 'trade_mining']].map(function (t) {
         return '<button type="button" role="tab" aria-selected="' + (S.p === t[0]) + '" data-p="' + t[0] + '">' + ic(t[2]) + t[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="gm-body"><aside class="gm-side' + (Object.keys(PRICE).length ? ' has-pr' : '') + '"><div class="gm-you">' + who + '</div>' +
@@ -114,62 +111,58 @@
       '<div class="gm-main"><div class="gm-zl">' + (S.z ? '<button type="button" class="gm-back" data-z="0" title="Show both continents">&larr; Both continents</button><b>' + esc(z[0]) + '</b>'
         : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') + '<span>' + nf(tot) + ' ' + (S.p === 'herb' ? 'herb' : 'ore') + ' spots' + (S.z ? '' : ' · click a zone to open it') + '</span></div>' +
       '<figure class="gm-map' + (S.z ? '' : ' world') + '" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="gm-mv"></div>' +
+      MB.lookSwitch() +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
       '<div class="gm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move</p></figure>' +
       '<section class="gm-best"><h2>Best zones <span>' + ({ picked: 'for what you picked', points: 'for ' + (S.p === 'herb' ? 'herbs' : 'ores') + ' that still give you points', all: 'for all ' + (S.p === 'herb' ? 'herbs' : 'ores') })[bestFor()] + '</span></h2><ol>' + zl + '</ol></section></div></div>';
     var sig = S.p + ':' + S.z; POP = sig !== lastSig; lastSig = sig; WSIG = '';   // a new zone or tab: the dots pop in once (not on every zoom or drag)
+    var mv = root.querySelector('.gm-mv'); if (keep && keep.firstChild && mv) { mv.dataset.sig = keep.dataset.sig; mv.appendChild(keep.firstChild); }   // the map itself stays (made again it flashed: Jun 5 Dec)
     draw(); save();
   }
   var POP = false, lastSig = '';
   function view() {
     var W = 100 / V.s, H = W * AR;
-    V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = cl(V.cy, H / 2, 100 * AR - H / 2);
+    if (S.z) MB.zonePan(V);   // a zone: drag past its edge too (Jun 5 Dec)
+    else { V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = cl(V.cy, H / 2, 100 * AR - H / 2); }
     return [V.cx - W / 2, V.cy - H / 2, W, H];
   }
   var WSIG = '';
-  function world(mv) {   // both continents: one path per herb (round dots that keep their size on screen), zone outlines to click
-    var vb = view(), svg = mv.firstChild, sig = S.p + '|' + S.on.join(',') + '|' + S.hov + '|' + bySkill() + '|' + Object.keys(SKILL).map(function (k) { return SKILL[k]; });
-    if (svg && WSIG === sig) { svg.setAttribute('viewBox', vb.map(f2).join(' ')); svg.style.setProperty('--dw', dotW()); return; }
-    WSIG = sig;
-    var on = onIdx(), part = { 0: '', 1: '' };
-    [1, 0].forEach(function (k) {
-      var c = CONT[k], g = '';
-      // zone outlines (the game's zone shapes on the continent map): hover lights one up, click opens it
-      Object.keys(D.z).forEach(function (um) { if (D.z[um][1] === k && ZO && ZO[um]) g += '<path class="gm-zo" data-z="' + um + '" d="' + ZO[um][0] + '"/>'; });
-      on.forEach(function (i) {
-        var d = '';
-        Object.keys(D.d).forEach(function (um) {
-          if (!D.z[um] || D.z[um][1] !== k) return; var pts = D.d[um][i]; if (!pts) return;
-          for (var j = 0; j + 1 < pts.length; j += 2) { var q = cpx(um, pts[j], pts[j + 1]); if (q) d += 'M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + 'h0'; }
-        });
-        if (d) g += '<g class="gm-wg' + (S.hov >= 0 && S.hov !== i ? ' dim' : '') + '" data-n="' + i + '"><path class="gm-wr" d="' + d + '"/><path class="gm-wd" stroke="' + colourOf(i) + '" d="' + d + '"/></g>';
-      });
-      // the picture fades out at its sides (the cut edges of the sea and its half names), so the two continents sit apart on the dark
-      var box = '<svg x="' + c.ox + '" y="0" width="50" height="' + f2(100 * AR) + '" viewBox="' + c.x0 + ' ' + CY0 + ' ' + CW + ' ' + CH + '" preserveAspectRatio="none">';
-      part[k] = '<g mask="url(#gmM' + k + ')">' + box + '<image href="' + MP + c.m + '.webp" x="0" y="0" width="1002" height="668"/></svg></g>' + box + g + '</svg>';
-    });
-    var fade = '<defs><linearGradient id="gmF"><stop offset=".06" stop-color="#000"/><stop offset=".2" stop-color="#fff"/><stop offset=".8" stop-color="#fff"/><stop offset=".94" stop-color="#000"/></linearGradient>' +
-      [1, 0].map(function (k) { return '<mask id="gmM' + k + '" maskUnits="userSpaceOnUse" x="' + CONT[k].ox + '" y="0" width="50" height="' + f2(100 * AR) + '"><rect x="' + CONT[k].ox + '" y="0" width="50" height="' + f2(100 * AR) + '" fill="url(#gmF)"/></mask>'; }).join('') + '</defs>';
-    mv.innerHTML = '<svg class="gm-world" viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice" style="--dw:' + dotW() + '">' + fade + part[1] + part[0] + '</svg>';
-    if (POP) { mv.firstChild.classList.add('gm-pop'); POP = false; }
+  function base(mv, sig, html, cls) {   // the map under the dots: made once per view (both continents, or one zone), then only changed in place
+    var svg = mv.firstChild;
+    if (!svg || mv.dataset.sig !== sig) { mv.innerHTML = '<svg class="' + cls + '" preserveAspectRatio="xMidYMid slice">' + html + '</svg>'; svg = mv.firstChild; mv.dataset.sig = sig; WSIG = ''; }
+    return svg;
   }
-  function dotW() { var w = (root.querySelector('.gm-mv') || {}).clientWidth || 800; return f2((w < 600 ? 1.8 : 2.8) + (V.s - 1) * (w < 600 ? .7 : 1.1)) + 'px'; }   // ~3 px across both continents, growing as you zoom in
+  function world(mv) {   // both continents: one path per herb (round dots that keep their size on screen) over the shared map's zones to click
+    var vb = view(), sig = S.p + '|' + S.on.join(',') + '|' + S.hov + '|' + bySkill() + '|' + Object.keys(SKILL).map(function (k) { return SKILL[k]; });
+    var svg = base(mv, 'w', (function () { var wb = MB.world(D.z); return wb.base + '<g class="gm-wdots"></g>' + wb.labels; })(), 'gm-world');   // names on top: a dot never hides one
+    svg.setAttribute('viewBox', vb.map(f2).join(' ')); svg.style.setProperty('--dw', dotW());
+    if (WSIG !== sig) {
+      WSIG = sig;
+      var on = onIdx(), h = '';
+      [1, 0].forEach(function (k) {
+        var g = '';
+        on.forEach(function (i) {
+          var d = '';
+          Object.keys(D.d).forEach(function (um) {
+            if (!D.z[um] || D.z[um][1] !== k) return; var pts = D.d[um][i]; if (!pts) return;
+            for (var j = 0; j + 1 < pts.length; j += 2) { var q = cpx(um, pts[j], pts[j + 1]); if (q) d += 'M' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + 'h0'; }
+          });
+          if (d) g += '<g class="gm-wg' + (S.hov >= 0 && S.hov !== i ? ' dim' : '') + '" data-n="' + i + '"><path class="gm-wh" d="' + d + '"/><path class="gm-wr" d="' + d + '"/><path class="gm-wd" stroke="' + colourOf(i) + '" d="' + d + '"/></g>';
+        });
+        h += MB.box(k) + g + '</svg>';
+      });
+      var wd = svg.querySelector('.gm-wdots'); wd.innerHTML = h;
+      svg.classList.toggle('gm-pop', POP); POP = false;
+    }
+    MB.ground(svg, vb, V.s);
+  }
+  function dotW() { var w = (root.querySelector('.gm-mv') || {}).clientWidth || 800; return f2(Math.min(w < 600 ? 7 : 9, (w < 600 ? 2.2 : 3.2) + (V.s - 1) * (w < 600 ? .7 : 1))) + 'px'; }   // ~3 px across both continents, growing as you zoom in (to 9 px)
   function draw() {
     var mv = root.querySelector('.gm-mv'); if (!mv) return;
-    if (!S.z) { world(mv); root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= 8 : V.s <= 1; }); return; }
-    var vb = view(), b = MINI && MINI.um[S.z], h = '<image href="' + MP + S.z + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
-    var fade = cl((V.s - 1.6) / 1.2, 0, 1);   // the real ground fades in from zoom 1.6x to 2.8x
-    if (fade > 0 && b && MINI.t[b[0]]) {
-      var m = b[0], X0 = b[1], Y0 = b[2], X1 = b[3], Y1 = b[4], tw = TS / (Y1 - Y0) * 100, th = TS / (X1 - X0) * 100 * AR;
-      var wy = function (sx) { return Y1 - sx / 100 * (Y1 - Y0); }, wx = function (sy) { return X1 - sy / (100 * AR) * (X1 - X0); };
-      var c0 = Math.floor(32 - wy(vb[0]) / TS), c1 = Math.floor(32 - wy(vb[0] + vb[2]) / TS), r0 = Math.floor(32 - wx(vb[1]) / TS), r1 = Math.floor(32 - wx(vb[1] + vb[3]) / TS), g = '';
-      for (var rr = r0; rr <= r1; rr++) for (var cc = c0; cc <= c1; cc++) {
-        if (!MINI.t[m].has(rr + '_' + cc)) continue;
-        g += '<image href="' + MP + 't/' + m + '_' + rr + '_' + cc + '.webp" x="' + f2((Y1 - (32 - cc) * TS) / (Y1 - Y0) * 100) + '" y="' + f2((X1 - (32 - rr) * TS) / (X1 - X0) * 100 * AR) +
-          '" width="' + f2(tw + 0.03) + '" height="' + f2(th + 0.03) + '" preserveAspectRatio="none"/>';
-      }
-      h += '<g class="gm-ter" style="opacity:' + f2(fade) + '">' + g + '</g>';
-    }
+    if (!S.z) { world(mv); root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : !S.z && V.s <= 1; }); return; }
+    var vb = view(), zv = MB.zone(S.z, vb), fade = zv.ground ? 1 : 0;   // the real ground (the game's own 512 px tiles) or the zone's painted map
+    var svg = base(mv, 'z' + S.z, '<g class="gm-zbase"></g><g class="gm-dots"></g>', 'gm-zone');
+    svg.setAttribute('viewBox', vb.map(f2).join(' ')); MB.patch(svg.querySelector('.gm-zbase'), zv.h + MB.zoneFrame(S.z, D.z));
     var w = mv.clientWidth || 800, r = (w < 600 ? 3 : 4.2) * vb[2] / w, sw = (w < 600 ? 1 : 1.4) * (fade > .3 ? 1.5 : 1) * vb[2] / w;   // dots stay the same size on screen
     // one spot can grow several herbs or ores (the game picks one each time): those spots are split pies
     var at = {}, keys = [];
@@ -193,12 +186,17 @@
       });
       g += '<g class="gm-d gm-pie' + dim + '"' + st + ' data-n="' + l.join(',') + '">' + p + '<circle cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(r) + '" fill="none" stroke-width="' + f2(sw) + '"/></g>';
     });
-    h += '<g class="gm-dots' + (POP ? ' gm-pop' : '') + (fade > .3 ? ' gm-zin' : '') + '">' + g + '</g>'; POP = false;   // on the real ground: dark rim, soft shadow
-    mv.innerHTML = '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice">' + h + '</svg>';
-    root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= 8 : V.s <= 1; });
+    var dg = svg.querySelector('.gm-dots'); dg.setAttribute('class', 'gm-dots' + (POP ? ' gm-pop' : '') + (fade > .3 ? ' gm-zin' : '')); POP = false;   // on the real ground: dark rim, soft shadow
+    dg.innerHTML = g;
+    root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : !S.z && V.s <= 1; });
   }
   function zoom(f, fx, fy) {   // f: factor; fx, fy: the point under the mouse (0-1 of the map box), kept still
-    var vb = view(), s2 = cl(V.s * f, 1, 8); if (s2 === V.s) return;
+    var vb = view();
+    if (S.z && V.s * f < MB.ZMIN - 1e-6) {   // zoomed out past the zone: both continents, at the same place
+      var o = MB.zoneOut(S.z, vb); if (!o) return;
+      S.z = 0; S.zPicked = false; tip().hidden = true; if (!S.picked) S.on = []; var nv = { s: cl(o.s * Math.max(f, .62), 1, 16), cx: o.cx, cy: o.cy }; render(); V = nv; draw(); save(); return;
+    }
+    var s2 = cl(V.s * f, S.z ? MB.ZMIN : 1, MB.maxZoom(S.z)); if (s2 === V.s) return;
     fx = fx == null ? .5 : fx; fy = fy == null ? .5 : fy;
     var ax = vb[0] + fx * vb[2], ay = vb[1] + fy * vb[3];
     V.s = s2; var W = 100 / s2, H = W * AR;
@@ -208,7 +206,12 @@
   // ---------------------------------------------------------------- hover and click
   var tip = function () { return root.querySelector('.gm-tip'); };
   root.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-p],[data-z],[data-zoom],.gm-tog'); if (!t || t.classList.contains('gm-zo')) return;   // zones open on pointerup
+    var t = e.target.closest('[data-p],[data-z],[data-zoom],[data-look],.gm-tog'); if (!t || t.classList.contains('gm-zo')) return;   // zones open on pointerup
+    if (t.dataset.look) {
+      MB.look(t.dataset.look);
+      root.querySelectorAll('[data-look]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.look === MB.look())); });
+      if (V.s > MB.maxZoom(S.z)) zoom(MB.maxZoom(S.z) / V.s); else draw(); return;
+    }
     if (t.dataset.p) { if (t.dataset.p !== S.p) { S.p = t.dataset.p; S.picked = false; S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render(); } return; }
     if (t.dataset.z) { S.z = +t.dataset.z; S.zPicked = !!S.z; tip().hidden = true; if (!S.picked) S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render(); return; }
     if (t.dataset.zoom) { zoom(+t.dataset.zoom > 0 ? 1.6 : 1 / 1.6); return; }
@@ -222,6 +225,9 @@
     if (i !== S.hov) { S.hov = i; draw(); }
   });
   root.addEventListener('mouseleave', function () { if (S.hov >= 0) { S.hov = -1; draw(); } });
+  root.addEventListener('pointerout', function (e) {   // the card goes when the mouse leaves the map (it stayed over the dots before)
+    var to = e.relatedTarget; if (e.target.closest('.gm-map') && !(to && to.closest && to.closest('.gm-map'))) { var t = tip(); if (t) t.hidden = true; }
+  });
   root.addEventListener('wheel', function (e) {
     var m = e.target.closest('.gm-map'); if (!m) return;
     e.preventDefault(); var bx = m.getBoundingClientRect();
@@ -251,7 +257,7 @@
         return '<span class="gm-tn"><i style="background:' + colourOf(x[0]) + '"></i>' + esc(D.n[x[0]][1]) + '<em>' + nf(x[1]) + '</em></span>'; }).join('') +
         (n ? '' : '<span class="gm-tn">None of what you picked</span>') + '<small>Click to open the zone</small>';
       tp.hidden = false; var bz = m.getBoundingClientRect(), tw2 = tp.offsetWidth, th2 = tp.offsetHeight, mx2 = e.clientX - bz.left, my2 = e.clientY - bz.top;
-      if (V.s < 1.2) {   // whole map: the card sits at the top of the other continent, next to the gap, so it never covers the one you look at
+      if (!S.z && V.s < 1.2) {   // whole map: the card sits at the top of the other continent, next to the gap, so it never covers the one you look at
         tp.style.left = (D.z[um][1] === 1 ? bz.width / 2 + 12 : bz.width / 2 - 12 - tw2) + 'px'; tp.style.top = '12px';
       } else {   // zoomed in: beside the mouse, on the side away from the zone's middle
         var zb = zo.getBoundingClientRect(), left = e.clientX < zb.left + zb.width / 2;
@@ -275,7 +281,7 @@
   });
   root.addEventListener('pointerup', function (e) {
     // both continents: a press and release without a drag on a zone opens it (the map holds the pointer, so the click lands on the map, not the zone)
-    var d = drag; drag = null; if (!d || d.moved || S.z) return;
+    var d = drag; drag = null; if (!d || d.moved) return;   // in a zone too: a dimmed neighbour opens
     var el = document.elementFromPoint(e.clientX, e.clientY), zo = el && el.closest('.gm-zo'); if (!zo) return;
     S.z = +zo.dataset.z; S.zPicked = true; tip().hidden = true; if (!S.picked) S.on = []; V = { s: 1, cx: 50, cy: 50 * AR }; render();
   });
@@ -332,11 +338,9 @@
     }).catch(function () {});
   }
 
-  Promise.all([fetch('/gathering-map/data/nodes.json').then(function (r) { return r.json(); }), fetch(MP + 'mini.json').then(function (r) { return r.json(); }),
-    fetch(MP + 'zones.json').then(function (r) { return r.json(); }).catch(function () { return null; })]).then(function (r) {
-    D = r[0]; MINI = r[1]; ZO = r[2];
+  Promise.all([fetch('/gathering-map/data/nodes.json').then(function (r) { return r.json(); }), MB.load()]).then(function (r) {
+    D = r[0]; MINI = r[1].MINI;
     D.all = {}; for (var zz in D.z) for (var ii in D.z[zz][2]) D.all[ii] = (D.all[ii] || 0) + D.z[zz][2][ii];
-    for (var k in MINI.t) MINI.t[k] = new Set(MINI.t[k]);
     D.total = 0; for (var z in D.z) for (var i in D.z[z][2]) D.total += D.z[z][2][i];
     render(); game(); prices();
     addEventListener('ws-files', game); addEventListener('ws-house', function () { PRICE = {}; prices(); });

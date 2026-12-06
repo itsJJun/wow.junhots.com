@@ -119,11 +119,15 @@
   }
 
   // ------------------------------------------------------------------ prices (your auction house, Blizzard's hourly data)
-  var PR = null;
-  function prices() {
-    if (PR) return PR;
-    if (!window.wsRaw) return (PR = Promise.resolve(false));
-    return (PR = Promise.all([wsRaw(), window.wsHist ? wsHist() : null]).then(function (r) { return r[0] ? { raw: r[0], hist: r[1] } : false; }).catch(function () { return false; }));
+  // the 14 days of history are ~900 KB a house and only the item page's price chart draws them (site speed, 6 Dec):
+  // prices() = {raw, hist: null}; prices([ids]) = with those items' history (site.js wsHist reads just their shards)
+  var PR = null, PRH = {};
+  function prices(histIds) {
+    if (!window.wsRaw) return Promise.resolve(false);
+    if (!PR) PR = wsRaw().then(function (raw) { return raw ? { raw: raw, hist: null } : false; }).catch(function () { return false; });
+    if (!histIds) return PR;
+    var k = histIds.join();
+    return PRH[k] || (PRH[k] = Promise.all([PR, window.wsHist ? wsHist(null, histIds) : null]).then(function (r) { return r[0] ? { raw: r[0].raw, hist: r[1] } : false; }).catch(function () { return false; }));
   }
   function nowPrice(P, id) { var r = P && P.raw && P.raw.items[String(id)]; return r ? r[0] : null; }
   function houseName() { return window.wsSiteName ? wsSiteName() : 'Horde auction house'; }
@@ -339,7 +343,8 @@
     if (!me) return '<div class="hd-up">' + head + '<p class="hq-q">Load your game files, or pick your class on <a href="/">Home</a>, to see.</p></div>';
     var who = esc(me.name || CNAME[me.cid]) + ' <i>· ' + esc(me.spec.replace(/^./, function (c) { return c.toUpperCase(); })) + ' ' + CNAME[me.cid] + ' ' + (GAME ? me.lv : '') + '</i>';
     var no = function (t) { return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + t + '</p></div>'; };
-    var J = judge(x, W, GAME ? WORN || {} : null, me);
+    if (GAME && !WORN) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Checking what you wear…</p></div>';
+    var J = judge(x, W, GAME ? WORN : null, me);
     if (J.no) return no(J.no);
     if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
     var later = x.rl > me.lv && GAME ? ' <span class="hd-lv">at level ' + x.rl + '</span>' : '';
@@ -448,7 +453,7 @@
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever';
     wireFind(); wireMore();
-    prices().then(function (P) {
+    prices([x.id]).then(function (P) {
       var pe = document.getElementById('hdPrice'); if (pe) pe.innerHTML = pricePanel(x, P);
       if (!P || !document.querySelector('[data-rc]')) return;
       recipeIdx().then(function (RX) {   // cost to make it now
@@ -460,7 +465,9 @@
         });
       });
     });
-    var up = function () { Promise.all([weights(), wornData()]).then(function (r) { if (r[0]) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
+    // only the latest answer draws (5 Dec: an answer started before your game file loaded came back last and said "Fills an empty slot"
+    // next to the staff you wear)
+    var upN = 0, up = function () { var n = ++upN; Promise.all([weights(), wornData()]).then(function (r) { if (r[0] && n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
     up(); have(x);
     var refresh = function () { up(); have(x); };
     game(refresh); addEventListener('ws-files', function () { game(refresh); });
@@ -551,7 +558,7 @@
     var h = r.how || {}, out = [];
     if (h.t === 'trainer') {
       out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
-        (h.cost != null ? '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>' : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
+        (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
       return out;
     }
     if (h.it) {
@@ -614,13 +621,15 @@
   var RHOW = [[1, 'Trainer'], [2, 'Vendor'], [4, 'Drop'], [8, 'Quest']];
   var SLOTN = { 1: 'Head', 2: 'Neck', 3: 'Shoulder', 16: 'Back', 5: 'Chest', 9: 'Wrist', 10: 'Hands', 6: 'Waist', 7: 'Legs', 8: 'Feet', 11: 'Finger', 12: 'Trinket',
     13: 'One-Hand', 17: 'Two-Hand', 21: 'Main Hand', 22: 'Off Hand', 14: 'Shield', 23: 'Held In Off-hand', 15: 'Ranged', 25: 'Thrown', 26: 'Ranged', 28: 'Relic' };
+  // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading…" line until the data is in, then show at once
+  function loaded() { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); }
   function listPage() {
     var isI = KIND === 'item';
     if (isI && new URLSearchParams(location.search).get('v') === 'best') return bestPage();
     var my = ++VIEW;
-    root.innerHTML = '<div class="hq hq-findpage hd hd-list"><header class="hq-head"><span class="hd-crest q1">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hd hd-list hq-loading"><header class="hq-head"><span class="hd-crest q1">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
       '<div class="hq-meta">' + (isI ? 'Every item on Forever: where to get it, what it\'s for, today\'s price' : 'Every recipe on Forever: cost to craft and profit at today\'s prices, how to learn it') + '</div></div></header>' +
-      (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
+      (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false;
     var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || 'il', d: P.get('d') === '1' ? 1 : -1 }
                 : { q: P.get('q') || '', p: P.get('p') || '', hb: +P.get('hb') || 0, cat: P.get('cat') || '', lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, kn: P.get('kn') || '', s: P.get('s') || 'sk', d: P.get('d') === '1' ? -1 : 1 };
@@ -755,10 +764,10 @@
     });
     loadIndex().then(function () {
       if (!isI && !F.p && !P.has('p') && GAME) { /* (stays on All: the bar shows your professions) */ }
-      pbar(); controls(); draw();
+      loaded(); pbar(); controls(); draw();
       var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus();
       prices().then(function (p) { PRI = p; if (p && VIEW === my) draw(); });
-    }).catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
+    }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () { if (INDEX && VIEW === my) { controls(); draw(); } };
     game(again); addEventListener('ws-files', function () { game(again); });
   }
@@ -781,9 +790,9 @@
   var specName = function (s) { return SPECN[s] || s.replace(/^./, function (c) { return c.toUpperCase(); }); };
   function bestPage() {
     var my = ++VIEW;
-    root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best"><header class="hq-head"><span class="hd-crest q1">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best hq-loading"><header class="hq-head"><span class="hd-crest q1">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
       '<div class="hq-meta">Plan ahead: the best piece for every slot you can get by a level, for any class and spec. <a class="hd-xl" href="/gear-upgrades/">What beats the gear you wear now? Gear upgrades →</a></div></div></header>' +
-      '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
+      '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, hl = '', touched = false, allSrc = false;
     var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 23 };
     function save() {
@@ -983,10 +992,10 @@
       if (VIEW !== my) return;
       W = r[1]; G = r[2];
       if (!IBY) { IBY = {}; INDEX.forEach(function (x) { IBY[x.id] = x; }); }
-      fill(); controls(); draw();
+      loaded(); fill(); controls(); draw();
       if (GAME) again();   // (the game files came before the item data)
       prices().then(function (p) { PRI = p; if (p && VIEW === my) draw(); });
-    }).catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
+    }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () {   // your game files arrived: your class, spec, level and faction (unless you already picked)
       if (VIEW !== my || !G) return;
       wornData().then(function (w) {
@@ -1022,7 +1031,7 @@
     return;
   }
   if (/^\/waylaid-crates\//.test(location.pathname)) {   // Waylaid Crates (crates.js) draws with these helpers
-    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: prices, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
+    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: function () { return prices(); }, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
       houseName: houseName, ago: ago, game: game, getGame: function () { return GAME; } });
     return;
   }
