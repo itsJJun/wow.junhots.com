@@ -27,6 +27,7 @@ Exit code 0 = pass. It checks, against Jun's other enabled addons (`thirdparty.j
 | Stack price | a stack count (`×N`) shown in a function that also shows a price, with nothing there saying "each" or "total" (Market 0.9.47 Bags full: "Shed Lizard Skin ×2  vendor 4s 4c", Jun: "if it's x2 it should say how much total"). A list whose column titles say it takes `-- gate: ok <why>` |
 | Hides behind another addon | `if <other addon> loaded then return`: our own feature steps aside for a third-party addon whose data can be gone (Market's disenchant value stepped aside for Disenchantry, whose value needs Auctionator: with Auctionator off, "No data" and nothing from us). `if not loaded then return` (only when the other is missing) is fine |
 | Kit version | the addon bundles a JunhotsKit older than `kit_minor.json` (raise it with each kit release; on a machine with the project files the canonical kit's MINOR sets the bar and a lower json number warns) |
+| Stale source (warning) | gating a source folder when a newer build of the same addon sits next to it (another .toc or a zip up to 3 folders under the area folder, the parent of `src/`): Map's `src/` stayed 0.2.4 with the old kit after 0.2.8 shipped from `work/`. Gate the newest build and copy it back into the source folder |
 | Files | the .toc lists a file the zip does not have |
 
 For the addons that work together, load the partner first and use the real character:
