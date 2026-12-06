@@ -231,6 +231,11 @@ a { color: var(--accent); }
 .tag.up { color: var(--good); border: 0; border-radius: 0; padding: 0 0 0 15px; background: url(/assets/ui/hl-up-arrow.png) no-repeat left center / 12px 13px; }
 .upsum { font-size: 13px; color: var(--good); font-weight: 600; }
 .upsum.muted { color: var(--muted); font-weight: 400; }
+/* page jumps (site speed, 6 Dec): the pickers start empty and fill once the route data is in, which pushed the whole page down twice
+   on a phone (CLS 0.57). They start at about their filled width, and on a phone the spec's upgrade line has its own row from the start. */
+.pick select#race { min-width: 7.2em; } .pick select#cls { min-width: 5.6em; } .pick select#spec { min-width: 7.6em; }
+@media (max-width: 560px) { .upsum:empty { flex-basis: 100%; min-height: 20px; } }
+/* the dungeons, route and map wait out of view until they are drawn (class ws-wait, site.css) */
 .tag.of { color: #fff; background: var(--opt); border-color: var(--opt); }
 .tag.rd { color: #fff; background: var(--good); border-color: var(--good); }
 /* a quest that starts from a random monster drop: dashed = only if it drops */
@@ -1045,7 +1050,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
 <div class="ws-headart" style="--art:url(/assets/home/art-levelup.webp)" aria-hidden="true"></div>
 
-<div class="wrap">
+<div class="wrap ws-wait">
 <header class="wf-head">
   <h1 class="ws-h1c"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="30" height="30"></span>Level 1-60 route</h1>
   <p class="wf-lead">Every quest in order on a map, with how to get there, trainer visits and dungeons.</p>
@@ -1076,7 +1081,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div id="startBody"></div>
 </section>
 
-<section class="card" id="dunSec" data-wf-fold="closed">
+<section class="card" id="dunSec" data-wf-fold="closed" data-ws-later>
   <h2 data-wf-name="Dungeons"><i class="wi wi-skull" aria-hidden="true"></i>Dungeons <span class="muted" id="dunSum"></span></h2>
   <div id="duns"></div>
 </section>
@@ -3488,6 +3493,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     $('gaps').classList.toggle('hidden', !gp.length);
     $('routeSum').textContent = nq + ' quests · ' + chaps.length + ' parts · about ' + Math.round(plan.total / 3600) + ' h of travel';
     drawOpt(); drawUp(); drawStart(); drawDuns(); drawTabs(); drawChapter(); drawNext(); search();
+    document.querySelectorAll('.ws-wait').forEach(function (e) { e.classList.remove('ws-wait'); });   // page jumps (site speed, 6 Dec): dungeons, route and map show together, drawn
     saveLink(); pmSave();
     if (pendDun) { var pd = duns.find(function (d) { return d.name === pendDun; }); pendDun = null; if (pd && pd.stop) goStop(pd.stop.gi); }
   }

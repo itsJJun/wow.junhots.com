@@ -1183,7 +1183,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
 <div class="ws-headart" style="--art:url(/assets/home/art-character.webp)" aria-hidden="true"></div>
 
-<main class="wrap">
+<main class="wrap ws-wait">
 
 <header class="wf-head">
   <h1 class="ws-h1c"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_crown_01.webp" alt="" width="30" height="30"></span>Gear upgrades</h1>
@@ -1191,7 +1191,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <ol class="wf-start"><li>Pick your class, spec and level</li><li>Load your gear, or start from empty slots</li><li>Follow your plan</li></ol>
 </header>
 
-<section class="card charbar" aria-label="Your character">
+<section class="card charbar" aria-label="Your character" data-ws-later>
   <div class="row"><span class="lbl">Class</span><div class="clsrow" id="clsPick" role="group" aria-label="Class"></div></div>
   <div class="row"><span class="lbl">Spec</span><div class="chips" id="specPick" role="group" aria-label="Spec (stat weights)"></div>
     <label class="field"><span>Race</span><select id="race"></select></label>
@@ -2891,6 +2891,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const P2 = bestPlan(); P2.rec = P2.best;
     if (forced !== undefined && forced !== false) { P2.best = plan(forced, 0); P2.forced = true; }
     renderTop(P2); renderDoll(P2); renderTiles(P2); renderPlan(P2); renderMilestones(P2); renderSlots(P2); renderFav(P2);
+    document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait'));   // page jumps (site speed, 6 Dec): your character, gear and plan show together
   }
   // events
   const num = (id, fn) => $(id).addEventListener("change", () => { fn(+$(id).value); forced = false; POOL = null; for (const k in wCache) delete wCache[k]; save(); render(); renderNotes(); });
