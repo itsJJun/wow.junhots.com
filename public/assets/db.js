@@ -782,7 +782,8 @@
   var SKL = { 202: 'Engineering', 164: 'Blacksmithing', 165: 'Leatherworking', 197: 'Tailoring', 171: 'Alchemy', 333: 'Enchanting' };
   var SPECN = { beastmastery: 'Beast Mastery', survivalmelee: 'Survival melee', bear: 'Bear tank' };
   var CLC = { WARRIOR: '#c79c6e', PALADIN: '#f58cba', HUNTER: '#abd473', ROGUE: '#fff569', PRIEST: '#ffffff', SHAMAN: '#0070de', MAGE: '#69ccf0', WARLOCK: '#9482c9', DRUID: '#ff7d0a' };
-  var BSRC = [[1, 'Quests'], [2, 'Dungeons'], [4, 'Crafted'], [8, 'World drops']];
+  var BSRC = [[1, 'Quests'], [2, 'Dungeons'], [16, 'Vendors'], [4, 'Crafted'], [8, 'World drops']];
+  var REP = { 4: 'Friendly', 5: 'Honored', 6: 'Revered', 7: 'Exalted' };   // reputation a vendor item needs (the game's item data)
   // slot rows: name, inventory types, gear slot numbers in your game file (for "you wear")
   var BSLOT = [['Head', [1], [1]], ['Neck', [2], [2]], ['Shoulder', [3], [3]], ['Back', [16], [15]], ['Chest', [5, 20], [5]], ['Wrist', [9], [9]], ['Hands', [10], [10]],
     ['Waist', [6], [6]], ['Legs', [7], [7]], ['Feet', [8], [8]], ['Finger', [11], [11, 12]], ['Trinket', [12], [13, 14]]];
@@ -793,14 +794,14 @@
       '<div class="hq-meta">Plan ahead: the best piece for every slot you can get by a level, for any class and spec. <a class="hd-xl" href="/gear-upgrades/">What beats the gear you wear now? Gear upgrades →</a></div></div></header>' +
       '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, hl = '', touched = false, allSrc = false;
-    var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 7 };
+    var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 23 };
     function save() {
       var o = new URLSearchParams({ v: 'best' }), me = mySpec(W.W) || {};
       if (B.cl && B.cl !== me.cls) o.set('cl', B.cl.toLowerCase());
       if (B.sp && (B.cl !== me.cls || B.sp !== me.spec)) o.set('sp', B.sp);
       if (B.lv && B.lv !== myLv()) o.set('lv', B.lv);
       if (B.fa && B.fa !== myFac()) o.set('fa', B.fa);
-      if (B.src !== 7) o.set('src', B.src);
+      if (B.src !== 23) o.set('src', B.src);
       history.replaceState(null, '', '/item/?' + o);
     }
     function myLv() { return (GAME && GAME.level) || +siteChar().level || 0; }
@@ -839,7 +840,7 @@
       if (x.s >= 1 && x.s <= 4) { var m = +W.aprof[cid] || 1; if (m >= 3 && L < 40) m--; return x.s <= m; }
       return false;
     }
-    var KBIT = { q: 1, d: 2, t: 2, c: 4, b: 8 }, KORD = { q: 0, d: 1, t: 2, c: 3, b: 4 };
+    var KBIT = { q: 1, d: 2, t: 2, c: 4, b: 8, v: 16 }, KORD = { q: 0, d: 1, t: 2, v: 3, c: 4, b: 5 };
     function getAt(x, e, cid, side) {   // the easiest place to get it: [level, source]
       var best = null;
       e[4].forEach(function (s) {
@@ -904,12 +905,13 @@
       if (s[0] === 'q') return '<span class="hd-bk q">Quest</span><a class="hd-ql" href="/quest/' + s[6] + '/' + slugify(s[4]) + '">' + esc(s[4]) + '</a>' + (G.p[s[5]] ? '<i>' + pn(s[5]) + '</i>' : '');
       if (s[0] === 'd') return '<span class="hd-bk d">Boss</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + '</i>';
       if (s[0] === 't') return '<span class="hd-bk d">Drop</span><span>Any monster</span><i>' + pn(s[5]) + '</i>';
+      if (s[0] === 'v') return '<span class="hd-bk v">Vendor</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + (s[6] ? ' · ' + (REP[s[6][1]] || '') + ' with ' + esc(s[6][0]) : '') + '</i>';
       if (s[0] === 'c') return '<span class="hd-bk c">Craft</span><span>' + esc(s[4]) + ' ' + s[5] + '</span>' + (s[6] ? '<i>you must make it</i>' : '<i>or buy it</i>');
       return '<span class="hd-bk b">World</span><span>Rare drop</span><i>auction house</i>';
     }
     function placeOf(c) {
       var s = c.s;
-      return s[0] === 'q' ? ['q' + s[5], G.p[s[5]] ? 'Quests in ' + G.p[s[5]] : 'Other quests', 'q'] : s[0] === 'd' || s[0] === 't' ? ['d' + s[5], G.p[s[5]] || '', 'd'] : s[0] === 'c' ? ['c' + s[4], s[4], 'c'] : ['b', 'World drops', 'b'];
+      return s[0] === 'q' ? ['q' + s[5], G.p[s[5]] ? 'Quests in ' + G.p[s[5]] : 'Other quests', 'q'] : s[0] === 'd' || s[0] === 't' ? ['d' + s[5], G.p[s[5]] || '', 'd'] : s[0] === 'c' ? ['c' + s[4], s[4], 'c'] : s[0] === 'v' ? ['v' + s[4], s[4] + (G.p[s[5]] ? ', ' + G.p[s[5]] : ''), 'v'] : ['b', 'World drops', 'b'];
     }
     function draw() {
       save();

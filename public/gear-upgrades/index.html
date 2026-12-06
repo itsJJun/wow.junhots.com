@@ -390,7 +390,7 @@ ul.notes b { color: var(--ink); }
 .chip .n { font: 600 11px var(--mono); opacity: .75; margin-left: 4px; }
 .toplist { display: grid; gap: 8px; }
 .trow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 10px; padding: 9px 12px; }
-.trow.k-quest { border-left-color: var(--yellow); } .trow.k-drop { border-left-color: var(--q4); } .trow.k-buy { border-left-color: var(--q3); } .trow.k-craft { border-left-color: var(--good); } .trow.k-have { border-left-color: var(--silver); }
+.trow.k-quest { border-left-color: var(--yellow); } .trow.k-drop { border-left-color: var(--q4); } .trow.k-buy { border-left-color: var(--q3); } .trow.k-craft { border-left-color: var(--good); } .trow.k-have { border-left-color: var(--silver); } .trow.k-vendor { border-left-color: var(--q2); }
 .trow .nm { font-weight: 700; font-size: 15px; line-height: 1.25; }
 .trow .sl { font: 700 11px var(--mono); color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
 .trow .how { grid-column: 2 / 4; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: center; }
@@ -543,7 +543,7 @@ input, select, textarea { color-scheme: inherit; }
 .trow .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; font-size: 12px; color: var(--muted); }
 .trow .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); }
 .trow.k-quest .dot { background: var(--yellow); } .trow.k-drop .dot { background: var(--q4); } .trow.k-buy .dot { background: var(--q3); }
-.trow.k-craft .dot { background: var(--good); } .trow.k-have .dot { background: var(--silver); }
+.trow.k-craft .dot { background: var(--good); } .trow.k-have .dot { background: var(--silver); } .trow.k-vendor .dot { background: var(--q2); }
 .trow .tg, #topSub .tg { font-size: 10.5px; font-weight: 600; line-height: 15px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--line2); color: var(--muted); }
 .trow .tg.spi, #topSub .tg.spi { color: #7fd8c0; border-color: color-mix(in srgb, #7fd8c0 45%, var(--line)); }
 .trow .more .spn { font-size: 12px; color: var(--muted); } .trow .more .spn::before { content: "\2665"; color: #7fd8c0; margin-right: 6px; }
@@ -1418,8 +1418,8 @@ const KNOWN = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = KNOWN;
 </script>
-<script id="gdb" type="application/octet-stream" data-src="/data/gear-a6d2111717eaef.bin"></script>
-<script src="/data/gear-upgrades-ICONS-e7c80c4aa5ac11.js"></script>
+<script id="gdb" type="application/octet-stream" data-src="/data/gear-d6eb172a8d8c57.bin"></script>
+<script src="/data/gear-upgrades-ICONS-39c9f4c0a033ff.js"></script>
 <script>const DOLLART = {"empty":{"head":"/assets/i/6f68fd49a5e618.webp","neck":"/assets/i/ff3af4a6af8543.webp","shoulder":"/assets/i/043990f37b9ee1.webp","back":"/assets/i/92aaf4dc63f154.webp","chest":"/assets/i/92aaf4dc63f154.webp","shirt":"/assets/i/15acd94edae47a.webp","tabard":"/assets/i/8d248f3a9a148a.webp","wrist":"/assets/i/f51e0a1717c717.webp","hands":"/assets/i/84e8964949fd4b.webp","waist":"/assets/i/429f85a7029e4c.webp","legs":"/assets/i/df13f377cd5eb3.webp","feet":"/assets/i/521e1002cb5050.webp","finger":"/assets/i/622201e4166751.webp","trinket":"/assets/i/e0ed135b545743.webp","mainhand":"/assets/i/359a0e73b609d2.webp","offhand":"/assets/i/6d1aedb3e645c9.webp","ranged":"/assets/i/5d2fd05684632f.webp","relic":"/assets/i/16ddc7af019c9f.webp"},"bg":{"mage":"/assets/i/2173e5566759be.webp","paladin":"/assets/i/82ae9b88222ebd.webp","priest":"/assets/i/ca7a8953a54d30.webp","rogue":"/assets/i/c7b8248bc3d065.webp","shaman":"/assets/i/6c005564927008.webp","warlock":"/assets/i/dc4befec461816.webp","warrior":"/assets/i/89c6d258c8155c.webp","druid":"/assets/i/493d351be4e29c.webp","hunter":"/assets/i/13c3195886277d.webp"},"arrow":"/assets/i/b1795596fd7e8d.webp"};</script>
 <script src="/assets/char/char3d.js"></script>
 <script>
@@ -1607,6 +1607,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (s.t === "q") return questOpen(s);
     if (s.t === "d") return !(DUNGEON_SIDE[s.z] && DUNGEON_SIDE[s.z] !== P.side);
     if (s.t === "c") return !s.bop || hasProf(s.p);
+    if (s.t === "v") return !(s.sd && s.sd !== P.side);
     return true;
   }
 
@@ -1716,7 +1717,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
         if (s.dg) { e.z = DB.zones[s.z] || ""; e.npc = s.npc; }
         if (a && !troll(x, a)) { e.ah = a[0]; e.ahq = a[1]; } else if (!s.dg) continue;
         c.src.push(e);
-      } else if (s.t === "c" && !c.prof) {
+      } else if (s.t === "v") c.src.push({ t: "vendor", npc: s.npc, z: DB.zones[s.z] || "", p: s.p || 0, rp: s.rp, lv: 0 });
+      else if (s.t === "c" && !c.prof) {
         Object.assign(c, CRAFTS[s.sp] || {}, { prof: s.p, sk: s.sk, spell: s.sp, bop: !!s.bop });
         craftLv = craftLevel(s.sk);
         const a = DB.ah[x.i]; if (a && !s.bop && !troll(x, a)) { c.ah = a[0]; c.ahq = a[1]; }
@@ -1868,7 +1870,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     for (const s of c.src || []) {
       const kind = s.t === "boe" ? (s.ah ? "buy" : "drop") : s.t;
       if (seen[kind]) continue; seen[kind] = 1;
-      let cost = kind === "buy" ? s.ah : 0, unpriced = false, sfx = null;
+      let cost = kind === "buy" ? s.ah : kind === "vendor" ? s.p : 0, unpriced = false, sfx = null;
       if (kind === "buy" && c.suf) {
         sfx = sfxInfo(c.n, c.base);
         if (sfx && sfx.p) cost = sfx.p;
@@ -2044,6 +2046,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   // The game's own icons (site.css .wf-i, /assets/ui/): quest !, dungeon skull, auctioneer, profession icons
   const GI = k => '<i class="wf-i wf-i-' + k + '"></i>';
   const PI = n => n ? GI('p-' + String(n).toLowerCase().replace(/[^a-z]/g, '')) : GI('profession');
+  const REP = { 4: "Friendly", 5: "Honored", 6: "Revered", 7: "Exalted" };   // reputation a vendor item needs (the game's item data)
   // Where to get an option, as { pill, main, sub: [...] }: one tag, the one thing to look for, then short facts.
   function srcParts(o) {
     const s = o.s || {}, c = o.c;
@@ -2051,6 +2054,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (o.kind === "quest") return { pill: '<span class="pill quest">' + GI('quest') + 'Quest</span>', main: '<b>' + esc(s.n) + '</b>', sub: [s.z && esc(s.z), lvTxt(s)] };
     if (o.kind === "drop") return { pill: '<span class="pill drop">' + GI('skull') + 'Dungeon</span>', main: s.npc === "Trash" ? 'Trash mobs' : s.npc ? '<b>' + esc(s.npc) + '</b>' : 'Any boss',
       sub: [esc(s.z || "a dungeon"), s.dl && 'levels ' + s.dl[0] + '–' + s.dl[1], s.pct && Math.round(s.pct) + '% drop'] };
+    if (o.kind === "vendor") return { pill: '<span class="pill blue">' + GI('vendor') + 'Vendor</span>', main: '<b>' + esc(s.npc) + '</b>',
+      sub: [s.z && esc(s.z), s.rp && 'needs ' + (REP[s.rp[1]] || 'reputation') + ' with ' + esc((DB.fac || {})[s.rp[0]] || 'their faction')] };
     if (o.kind === "buy") {
       const pill = '<span class="pill blue">' + GI('ah') + 'Buy</span>';
       if (!o.s && !c.suf) return { pill, main: ahName(), sub: [(c.ahq || "a few") + ' listed'] };
@@ -2136,7 +2141,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       $("ribbon").innerHTML = h;
     } else $("ribbon").innerHTML = "";
     const L = +S.level;
-    const isBuy = p => p.o.kind === "buy" || (p.o.kind === "pair" && !p.o.free);
+    const isBuy = p => p.o.kind === "buy" || p.o.kind === "vendor" || (p.o.kind === "pair" && !p.o.free);
     const frees = picks.filter(p => isFree(p.o)).sort((a, b2) => obtainLv(a.o.c) - obtainLv(b2.o.c) || b2.g - a.g);
     const buysNow = picks.filter(p => isBuy(p) && obtainLv(p.o.c) <= L).sort((a, b2) => b2.g - a.g);
     const buysLater = picks.filter(p => isBuy(p) && obtainLv(p.o.c) > L).sort((a, b2) => obtainLv(a.o.c) - obtainLv(b2.o.c));
@@ -2244,7 +2249,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const base = rows[0], recT = P2.rec ? P2.rec.target : null;
     // 17 Nov (Jun): one line per new craft that says plainly whether it is an upgrade for you, and from which character
     // level; if not, what you wear in that slot instead. The score column is what this skill adds, not a running total.
-    const SRCW = { quest: "quest reward", drop: "dungeon drop", buy: "auction house", have: "in your bags" };
+    const SRCW = { quest: "quest reward", drop: "dungeon drop", buy: "auction house", vendor: "vendor", have: "in your bags" };
     const status = (u, p) => {
       // crafted by you in this plan (the same item bought or looted does not count as a Tailoring upgrade)
       const ids = k => { const x = p.picks[k]; return !x ? [] : x.o.kind === "pair" ? x.o.parts.filter(y => y.kind === "craft").map(y => y.c.id) : x.o.kind === "craft" ? [x.o.c.id] : []; };
@@ -2372,9 +2377,9 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   }
   function gotIt(id) { const c = getItem(id); if (!c) return; S.got[c.slot] = c.id; save(); render(); }
   // ---------- best upgrades across all slots and sources ----------
-  const CATS = [["all", "Everything"], ["quest", "Quests"], ["drop", "Dungeons"], ["buy", "Auction house"], ["craft", "Crafting"]];
-  const CAT_ICON = { quest: "quest", drop: "skull", buy: "ah", craft: "profession" };
-  const catOf = o => o.kind === "pair" ? (o.parts.every(p => p.kind === "quest" || p.kind === "have") ? "quest" : o.parts.some(p => p.kind === "drop") ? "drop" : o.parts.some(p => p.kind === "craft") ? "craft" : "buy") : o.kind === "have" ? "quest" : o.kind;
+  const CATS = [["all", "Everything"], ["quest", "Quests"], ["drop", "Dungeons"], ["vendor", "Vendors"], ["buy", "Auction house"], ["craft", "Crafting"]];
+  const CAT_ICON = { quest: "quest", drop: "skull", vendor: "vendor", buy: "ah", craft: "profession" };
+  const catOf = o => o.kind === "pair" ? (o.parts.every(p => p.kind === "quest" || p.kind === "have") ? "quest" : o.parts.some(p => p.kind === "drop") ? "drop" : o.parts.some(p => p.kind === "craft") ? "craft" : o.parts.some(p => p.kind === "vendor") && !o.parts.some(p => p.kind === "buy") ? "vendor" : "buy") : o.kind === "have" ? "quest" : o.kind;
   function renderTop(P2) {
     const rows = [];
     for (const [slot] of SLOTS) {
@@ -2406,7 +2411,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const best = {}; rows.forEach(r => { if (!best[r.slot] || r.g > best[r.slot]) best[r.slot] = r.g; });
     const anySpi = nowList.concat(+S.ahead ? laterList : []).some(r => spiritLed(r.o.c));
     $("topSub").innerHTML = 'Biggest first · green = score gain · <span class="tg plan" title="In your plan below">plan</span> <span class="tg" title="Biggest upgrade for that slot">best</span>' + (anySpi ? ' <span class="tg spi" title="' + esc(SPIRIT_NOTE) + '">Spirit</span>' : '');
-    const SRC = { quest: "Quest", drop: "Dungeon", buy: "Auction house", craft: "Craft", have: "In your bags" };
+    const SRC = { quest: "Quest", drop: "Dungeon", vendor: "Vendor", buy: "Auction house", craft: "Craft", have: "In your bags" };
     const rowHtml = r => {
       const o = r.o, c = o.c, pick = P2.best.picks[r.slot];
       const isPick = pick && pick.o.c.id === c.id && pick.o.kind === o.kind;
