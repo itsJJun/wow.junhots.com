@@ -220,8 +220,8 @@ def _blank_strings(ln):
 def deprecated_uses(src, deprecated):
     """[(line, name)]: a deprecated-only global used anywhere but as the fallback after the current call. A guard alone
     ("if ChatEdit_InsertLink then ...") is not enough: with the cvar off the feature silently does nothing (Travel
-    1.12.52 banners). Fine: "(Current) or OldName", an "elseif"/"else" branch after the current call, a local or a
-    function of the same name."""
+    1.12.52 banners). Fine: "(Current) or OldName", "OldName or (Current)", an "elseif"/"else" branch after the current
+    call, a local or a function of the same name."""
     if not deprecated:
         return []
     code = FP.strip_comments(src)
@@ -234,6 +234,12 @@ def deprecated_uses(src, deprecated):
             if re.search(r'\blocal\s+(?:[\w,\s]*,\s*)?' + name + r'\b', code) or re.search(r'\bfunction\s+' + name + r'\b', code):
                 continue
             if re.search(r'\bor\s*\(?\s*$', before) or re.search(r'\belseif\b|\belse\b', before):
+                continue
+            # a later alternative after the current call: "(SB.IsSpellKnown(id)) or (IsPlayerSpell and IsPlayerSpell(id))"
+            if re.search(r'\b\w+\s*\.\s*\w+\s*\(.*\bor\b', before):
+                continue
+            # first in an "or" chain that also holds the current call: "IsPlayerSpell or (C_SpellBook and ...) or ..."
+            if re.match(r'\s*\)?\s*or\b', ln[m.end():]) and re.search(r'\bC_\w+\s*\.\s*\w+|\b[A-Z]\w*Util\s*\.\s*\w+', ln[m.end():]):
                 continue
             prev = [x.strip() for x in lines[max(0, n - 4):n - 1] if x.strip()]
             if prev and (prev[-1] == 'else' or prev[-1].startswith('elseif')) and not re.match(r'\s*(if|elseif)\b', ln):
