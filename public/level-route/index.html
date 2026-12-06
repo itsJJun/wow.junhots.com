@@ -2403,8 +2403,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       // (... only while your game files have you in that zone: following the route you hand the pre-quest in on the way
       // to its pickup, and then the route goes on as before; play check 5 Dec, Troll Priest 54, Alas, Andorhal)
       var preQ = {}; if (snap && snap.where && zn(sq2.z) === snap.where.zone) (function pq(q) { var p = (M.quests[q] || [])[9]; if (p) p[0].concat(p[1]).forEach(function (y) { if (!preQ[y]) { preQ[y] = 1; pq(y); } }); })(sq2.q);
-      if (zAcc[sq2.q] != null && (function () { for (var kd = run[1] + 1; kd < zAcc[sq2.q]; kd++) { var ixd = ord[kd], sd = R.steps[ixd];
-        if (sd && sd.q && !hidden(sd) && !preQ[sd.q] && (doneQ.has(sd.q) || sd.t === 'accept' && logQ.has(sd.q) || sd.t === 'do' && inLogDone(sd) || ticks[ixd + ':' + sd.t])) return true; } return false; })()) continue;
+      // (... and so does the zone visit's own last line done in your game files, when the pickup comes right after it; CI 6
+      // Dec play check, Undead Priest 24: Steelsnap picked up in Thunder Bluff after the Thousand Needles visit was done)
+      if (zAcc[sq2.q] != null && (function () { for (var kd = run[1]; kd < zAcc[sq2.q]; kd++) { var ixd = ord[kd], sd = R.steps[ixd];
+        if (sd && sd.q && !hidden(sd) && !preQ[sd.q] && (doneQ.has(sd.q) || sd.t === 'accept' && logQ.has(sd.q) || sd.t === 'do' && inLogDone(sd) || kd > run[1] && ticks[ixd + ':' + sd.t])) return true; } return false; })()) continue;
       mvFrom[ix] = 1; (mvAt[run[1]] = mvAt[run[1]] || []).push(ix); nMv++; }
     if (!add.length && !nMv) { ORDER = null; return false; }
     add.forEach(function (a, n) { a.n = n; });
@@ -2443,9 +2445,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var P = function (p) { return p && p[2] ? { map: p[2][0], x: p[2][1], y: p[2][2] } : null; };
     var O = ready ? null : P(x[16]), E = P(x[18]); if (!E || (!ready && !O)) return null;
     var hw = (O || E), best = null, lv0 = null;
+    // (your level, and the next 2 levels counted from the first stop where you are, not from the line you did last: CI 6 Dec on-the-way
+    // sweep, Gnome Rogue 56, Moontouched Wildkin's stop on the way at 58.1 was past a window counted from 56.0; and a
+    // route line's level lags yours: Troll Priest 40 timed The Theramore Docks at level 39, without a mount)
+    var myL = myLevel() || 0, hL = myL; for (var kh = here; kh < rows.length; kh++) { var rh = rows[kh]; if (rh.k === 'step' && rh.s.w && !rh.s.in && rh.i < R.n0) { hL = Math.max(myL, rh.s.lv || 0); break; } }
     for (var k = k0; k < ord.length; k++) {
       var s = R.steps[ord[k]]; if (!s || hidden(s) || !s.w || s.in) continue;
-      if (lv0 == null) lv0 = Math.max(s.lv || 1, myLevel() || 0); if ((s.lv || 1) > lv0 + 2) break;   // (next 2 levels from your level: the stop before where you are can be lower, CI 6 Dec, Volcanic Activity)
+      if (lv0 == null) lv0 = Math.max(s.lv || 1, hL); if ((s.lv || 1) > lv0 + 2) break;   // (next 2 levels from your level: the stop before where you are can be lower, CI 6 Dec, Volcanic Activity)
       if (s.w[0] !== hw.map) continue;
       var d = Math.hypot(s.w[1] - hw.x, s.w[2] - hw.y); if (!best || d < best.d) best = { k: k, d: d, s: s };
     }
@@ -2465,7 +2471,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       for (var kp = k0; kp < ord.length && nT < 80; kp++) {
         var sp0 = R.steps[ord[kp]]; if (sp0 && !hidden(sp0) && sp0.t === 'hearth' && pv && !(plan && plan.skip && plan.skip[ord[kp]])) hz = true;   // (not one the trip plan skips: flown then)
         if (!sp0 || hidden(sp0) || !sp0.w || sp0.in) continue;
-        if (lvP == null) lvP = Math.max(sp0.lv || 1, myLevel() || 0); if ((sp0.lv || 1) > lvP + 2) break;
+        if (lvP == null) lvP = Math.max(sp0.lv || 1, hL); if ((sp0.lv || 1) > lvP + 2) break;
         if (pv && hz) ways.push({ k: pv.k, s: pv.s, B: null, base: 0 });   // (its hand-in, then the hearth from there, whatever map it is on)
         else if (pv && (pv.s.w[0] !== sp0.w[0] || Math.hypot(pv.s.w[1] - sp0.w[1], pv.s.w[2] - sp0.w[2]) > 1000)) {
           nT++; var mk = ord[pv.k] + '>' + ord[kp], rp = logSide.m[mk];
@@ -2483,19 +2489,19 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     } catch (e) {}
     if (!best) return null;
     if (!ready && x[20] == null) return { ok: false, xp: Math.round(x[17] * xpf(Math.floor(best.s.lv || 1) - x[1])), secs: null, lv: best.s.lv, nd: x[0] };
-    var o = { known: kn, fac: R.fac[0], lvl: Math.floor(best.s.lv || 1), cls: R.cls }, rt = function (a, b) { return T.route(a, b, o).secs; };
+    var o = { known: kn, fac: R.fac[0], lvl: Math.max(myL, Math.floor(best.s.lv || 1)), cls: R.cls }, rt = function (a, b) { return T.route(a, b, o).secs; };
     // the best start for its XP per second (its XP where you'd be then): back to the nearest stop, or a stop on the way
     // of a trip the route takes anyway, or of a short hop little out of the way (the 6 least, as the crow flies)
     var A = best.A || { map: best.s.w[0], x: best.s.w[1], y: best.s.w[2] }, Bk = A, base = 0, way = null, r0 = -1, lv = 0;
     try { var one = function (a, b, b0) { var u = 0, c = a; if (!ready) { u += rt(c, O) + x[20]; c = O; } return u + rt(c, E) + 10 + (b ? rt(E, b) : 0) - b0; };
-      var rOf = function (s, u) { var l = Math.floor(s.lv || 1); return (x[1] || 0) <= greyAt(l) ? -1 : x[17] * xpf(l - x[1]) / Math.max(60, u); };
+      var rOf = function (s, u) { var l = Math.max(myL, Math.floor(s.lv || 1)); return (x[1] || 0) <= greyAt(l) ? -1 : x[17] * xpf(l - x[1]) / Math.max(60, u); };
       var cand = ways.filter(function (wy) { return wy.base != null; }).concat(ways.filter(function (wy) { return wy.base == null; }).sort(function (a, b) { return a.cd - b.cd; }).slice(0, 6));
       r0 = rOf(best.s, one(A, A, 0));
       cand.forEach(function (wy) { var a = { map: wy.s.w[0], x: wy.s.w[1], y: wy.s.w[2] }; if (wy.base == null) wy.base = rt(a, wy.B);
         var r = rOf(wy.s, one(a, wy.B, wy.base)); if (r > r0) { r0 = r; way = wy; } });
       if (way) { best = { k: way.k, s: way.s }; A = { map: way.s.w[0], x: way.s.w[1], y: way.s.w[2] }; Bk = way.B; base = way.base; }
     } catch (e) {}
-    lv = Math.floor(best.s.lv || 1); if (r0 < 0 || (x[1] || 0) <= greyAt(lv)) return { ok: false, xp: 0, secs: null, lv: best.s.lv };
+    lv = Math.max(myL, Math.floor(best.s.lv || 1)); if (r0 < 0 || (x[1] || 0) <= greyAt(lv)) return { ok: false, xp: 0, secs: null, lv: best.s.lv };
     var t = 0, cur = A;
     try {
       if (!ready) { t += rt(A, O) + x[20]; cur = O; }
