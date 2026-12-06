@@ -107,7 +107,7 @@ function GAME.Explore(name)
     for k, f in pairs(list) do if mine(f) then cmds[#cmds + 1] = { k, f } end end
     table.sort(cmds, function(a, b) return tostring(a[1]) < tostring(b[1]) end)
     for _, c in ipairs(cmds) do
-      GAME.Run("/" .. tostring(c[1]):lower(), c[2], "")
+      (GAME.SVAround or function(_, _, fn) fn() end)("slash", "/" .. tostring(c[1]):lower(), function() GAME.Run("/" .. tostring(c[1]):lower(), c[2], "") end)
       GAME.Timers(0.3); GAME.AnchorLint(name)
     end
   end
@@ -121,8 +121,10 @@ function GAME.Explore(name)
       if n >= 80 then break end
       if GAME.Visible(f) then
         pressed[f] = true; n = n + 1
-        GAME.Run("OnClick", f.__scripts.OnClick, f, "LeftButton", false)
-        GAME.Timers(0.2); GAME.AnchorLint(name)
+        (GAME.SVAround or function(_, _, fn) fn() end)("button", f, function()
+          GAME.Run("OnClick", f.__scripts.OnClick, f, "LeftButton", false); GAME.Timers(0.2)
+        end)
+        GAME.AnchorLint(name)
       end
     end
   end

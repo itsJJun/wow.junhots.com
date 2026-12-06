@@ -415,6 +415,8 @@ G.WorldMapFrame.AddCanvasClickHandler = function() end
 G.WorldMapFrame.AddDataProvider = function() end
 G.WorldMapFrame.pinPools = {}
 G.GameTooltip = NewWidget("GameTooltip", "GameTooltip"); G.GameTooltip.__shown = false
+G.GameTooltip_Hide = function() G.GameTooltip:Hide() end
+G.GameTooltip_SetDefaultAnchor = function(t, o) end
 G.ItemRefTooltip = NewWidget("GameTooltip", "ItemRefTooltip")
 G.DEFAULT_CHAT_FRAME = NewWidget("MessageFrame", "ChatFrame1"); G.ChatFrame1 = G.DEFAULT_CHAT_FRAME
 G.DEFAULT_CHAT_FRAME.AddMessage = function() end
@@ -717,6 +719,8 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     clicks.build(lua, game)   # the game's windows our addons dock to, with their real buttons
     import anchors
     anchors.build(lua, game)
+    import saveddata
+    saveddata.build(lua, game)
     if char:
         game.charName = char
     G = game.G
@@ -738,11 +742,13 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
       if not ok then return false, e end
       return true, ""
     end''')
-    total_load = 0.0
+    total_load, svnames = 0.0, []
     for d in addons:
         an = os.path.basename(os.path.normpath(d))
         files, meta = FP.toc_files(d, next(os.path.join(d, f) for f in os.listdir(d) if f.lower() == an.lower() + '.toc'))
         game.meta[an] = lua.table_from({'Version': meta.get('Version', ''), 'Title': meta.get('Title', an)})
+        if an == name:
+            svnames = meta['SavedVariables'] + meta['SavedVariablesPerCharacter']
         ns = lua.table()
         for p in files:
             if not p.lower().endswith('.lua'):
@@ -772,10 +778,12 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     game.Timers(5)
     nworld = len(game.runs)
     game.AnchorLint(name)   # the layout after login
+    saveddata.base(lua, game, svnames)
     world(lua, game)
     srcs = [FP.read(os.path.join(r, f)) for r, _, fs in os.walk(addon_dir) for f in fs if f.lower().endswith('.lua')]
     clicks.run(lua, game, name, rep, srcs)
     anchors.run(lua, game, name, rep)
+    saveddata.run(lua, game, name, rep, svnames, srcs)
     # errors
     stub_gap = re.compile(r"attempt to (perform arithmetic|compare|concatenate|index).*(table|stub)|stub:")
     seen = set()
