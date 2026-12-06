@@ -231,7 +231,7 @@
    "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, the zone you are in first, each part in its order, a stop once what it needs is done, a held dungeon after its pick-ups outside, 40-quest log), then the page's dunFix (pick-only, 0.3.74), never with more breaks than the page's order by its trip check; only when less travel (orderSecs). farCut is not redone in game: the page's cut reaches the guide in the plan. Step box GPS mark when the order differs. Tests: gps_test.py, dun_gps_test.py",
    "fp": "1b3138360a77",
    "status": "todo",
-   "why": "going back Not yet (6 Dec, every-quest route data): a quest picked up in a part you said yes to makes its other part a yes only while the trip back to its pickup part is shown (or at a file load), so a Done that finishes that part never starts a new trip (Troll Warlock 30, Torek's Assault); a quest in your log whose hand-in is still ahead, brought along only by its pickup ticked on the trip back, keeps only the lines the trip shown had (Skyborne Alliance Rogue 46, Summoning the Princess); a hand-in behind you still comes along (follow check, Troll Rogue 38)."
+   "why": "Also (6 Dec, Night Elf Priest 52 at Gadgetzan, catchNext): objectives from your log drawn right before the stop you go back to, for quests handed in there, are the last stops of the trip back. going back Not yet (6 Dec, every-quest route data): a quest picked up in a part you said yes to makes its other part a yes only while the trip back to its pickup part is shown (or at a file load), so a Done that finishes that part never starts a new trip (Troll Warlock 30, Torek's Assault); a quest in your log whose hand-in is still ahead, brought along only by its pickup ticked on the trip back, keeps only the lines the trip shown had (Skyborne Alliance Rogue 46, Summoning the Princess); a hand-in behind you still comes along (follow check, Troll Rogue 38)."
   },
   "page:catchUpDone": {
    "status": "paste",
@@ -408,10 +408,10 @@
   },
   "page:findHere0": {
    "addon": "Core.lua OwnHere. Page 4 Dec PM: a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG): ported (OwnHere gs). 5 Dec (route #210), ported 0.3.85: ticks never move you past a line added from your log you haven't done (OwnHere addU/liveBefore: a live line sits right after its .at), and that line is where you are (tick_keep_test)",
-   "fp": "018111054b00",
+   "fp": "0795f7c18dc8",
    "status": "todo",
    "test": "list_test",
-   "why": "Also (6 Dec, Night Elf Priest 52 at Gadgetzan): the objective lines right before where you are, of quests handed in at that stop, are looked for from the stop's first line, not from where you are in it (a hand-in earlier in the stop counts).  Not yet (6 Dec, every-quest route data): lines your game files already put behind you come back as 'you are here' after a tick only where the same-place walk from the last line the files have done reaches them (Tauren Shaman 14, Border Crossings ticked at the Sepulcher brought back the inn and flight master)."
+   "why": " Not yet (6 Dec, every-quest route data): lines your game files already put behind you come back as 'you are here' after a tick only where the same-place walk from the last line the files have done reaches them (Tauren Shaman 14, Border Crossings ticked at the Sepulcher brought back the inn and flight master)."
   },
   "page:firstDo": {
    "addon": "Core.lua S.firstDo",
