@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-06",
+    "kind": "new",
+    "title": "Level route: every quest you can take is on the route, or it says why not",
+    "text": "Every quest your race and class can take was weighed on the whole route to level 60: it goes on the route when that gets you to 60 sooner, and stays off when it doesn't. Before, 58,033 quests across the routes were neither on the route nor given a reason (J.D. Collie's three pylons in Un'Goro were among them). Now none are: each quest left out says why, in minutes and XP, and a check stops any update that leaves one out with no reason. Every route reaches 60 sooner, 7 to 22 hours (122.5 h down to 109.5 h on average), with less travel for each bit of XP on every route. The Junhots Guide download has the new routes and reasons.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-06",
     "kind": "fix",
     "title": "Maps: zoom out of a zone, spotlight on a line",
     "text": "An opened zone on the World map and the Gathering map is now a closer look, not a locked frame: drag past its edge, zoom out with the wheel or the minus button, and keep zooming out to land back on both continents at the same place. On the World map, point at a boat, zeppelin, tram or flight line: it lights up, the others fade, and its ports are named at its ends. Docks to Zephras Isle (Horde and Alliance each have a zeppelin there) show their icon and where they go, and short ferries such as Feathermoon carry a boat badge.",
