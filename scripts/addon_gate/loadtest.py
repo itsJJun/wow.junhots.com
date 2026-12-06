@@ -69,13 +69,21 @@ stubMT = {
   __tostring = function(t) return "stub:" .. rawget(t, STUB) end,
   __concat = function(a, b) return tostring(a) .. tostring(b) end,
 }
+GAME.Stub = Stub
 GAME.IsStub = function(v) return type(v) == "table" and rawget(v, STUB) ~= nil end
 -- ---------- frames ----------
 local frames, byEvent, onUpdate = {}, {}, {}
 local widgetMT
 local function NewWidget(kind, name, parent)
   local w = setmetatable({ __kind = kind, __name = name, __parent = parent, __shown = true, __scripts = {}, __events = {},
-    __w = 100, __h = 20, __level = 1, __strata = "MEDIUM", __alpha = 1, __text = "", __children = {}, __attr = {}, __addon = GAME.current }, widgetMT)
+    __w = 100, __h = 20, __level = 1, __strata = "MEDIUM", __alpha = 1, __text = "", __children = {}, __attr = {}, __addon = GAME.current,
+    __pts = {}, __scale = 1 }, widgetMT)
+  for lv = 2, 7 do   -- where the addon made it (for the blocked-clicks report; CreateTexture tail-calls here)
+    local i = debug.getinfo(lv, "Sl")
+    if not i then break end
+    local src = i.source or ""
+    if src:find("/AddOns/", 1, true) then w.__at = src:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0); break end
+  end
   if parent and type(parent) == "table" and rawget(parent, "__children") then table.insert(parent.__children, w) end
   frames[#frames + 1] = w
   local c = GAME.count[GAME.current]; if not c then c = {}; GAME.count[GAME.current] = c end
@@ -94,6 +102,8 @@ function M:SetParent(p) self.__parent = p end
 function M:Show() self.__shown = true; local f = self.__scripts.OnShow; if f then GAME.Run("OnShow", f, self) end end
 function M:Hide() self.__shown = false; local f = self.__scripts.OnHide; if f then GAME.Run("OnHide", f, self) end end
 function M:SetShown(v) if v then self:Show() else self:Hide() end end
+function M:SetClipsChildren(v) self.__clips = v and true or false end
+function M:DoesClipChildren() return self.__clips == true end
 function M:IsShown() return self.__shown end
 function M:IsVisible() return self.__shown and (not self.__parent or type(self.__parent) ~= "table" or not self.__parent.IsVisible or self.__parent:IsVisible()) end
 function M:SetScript(k, f) self.__scripts[k] = f; if k == "OnUpdate" then onUpdate[self] = f end end
@@ -105,33 +115,142 @@ function M:RegisterUnitEvent(e) return M.RegisterEvent(self, e) end
 function M:UnregisterEvent(e) self.__events[e] = nil; if byEvent[e] then byEvent[e][self] = nil end end
 function M:UnregisterAllEvents() for e in pairs(self.__events) do M.UnregisterEvent(self, e) end end
 function M:IsEventRegistered(e) return self.__events[e] == true end
-function M:GetWidth() return self.__w end
-function M:GetHeight() return self.__h end
-function M:GetSize() return self.__w, self.__h end
-function M:SetWidth(w) self.__w = tonumber(w) or self.__w end
-function M:SetHeight(h) self.__h = tonumber(h) or self.__h end
-function M:SetSize(w, h) self.__w = tonumber(w) or self.__w; self.__h = tonumber(h or w) or self.__h end
-function M:GetScale() return 1 end
-function M:GetEffectiveScale() return 1 end
-function M:GetFrameLevel() return self.__level end
-function M:SetFrameLevel(l) self.__level = l end
+-- ---------- layout: anchors, sizes and scale resolve to screen rectangles (UIParent = 1920 x 1080) ----------
+GAME.lgen = 1
+local function touch() GAME.lgen = GAME.lgen + 1 end
+function M:SetWidth(w) self.__w = tonumber(w) or self.__w; touch() end
+function M:SetHeight(h) self.__h = tonumber(h) or self.__h; touch() end
+function M:SetSize(w, h) self.__w = tonumber(w) or self.__w; self.__h = tonumber(h or w) or self.__h; touch() end
+function M:SetScale(x) self.__scale = tonumber(x) or 1; touch() end
+function M:GetScale() return self.__scale or 1 end
+function M:GetEffectiveScale()
+  local s, x = 1, self
+  while type(x) == "table" and x.__kind do s = s * (x.__scale or 1); x = x.__parent end
+  return s
+end
+function M:SetPoint(point, a, b, c, d)
+  if type(point) ~= "string" then return end
+  local rel, relPoint, x, y
+  if type(a) == "number" then x, y = a, b
+  else rel = a; if type(b) == "number" then x, y = b, c elseif type(b) == "string" then relPoint, x, y = b, c, d end end
+  self.__pts = self.__pts or {}
+  self.__pts[point:upper()] = { rel, (relPoint or point):upper(), tonumber(x) or 0, tonumber(y) or 0 }
+  for lv = 2, 5 do   -- where the addon anchored it (for the anchor-mix report)
+    local i = debug.getinfo(lv, "Sl")
+    if not i then break end
+    if (i.source or ""):find("/AddOns/", 1, true) then self.__ptAt = i.source:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0); break end
+  end
+  touch()
+end
+function M:ClearAllPoints() self.__pts = {}; touch() end
+function M:ClearPoint(p) if self.__pts then self.__pts[tostring(p):upper()] = nil end; touch() end
+function M:SetAllPoints(rel) self.__pts = { TOPLEFT = { rel, "TOPLEFT", 0, 0 }, BOTTOMRIGHT = { rel, "BOTTOMRIGHT", 0, 0 } }; touch() end
+function M:GetNumPoints() local n = 0; for _ in pairs(self.__pts or {}) do n = n + 1 end; return n end
+function M:GetPoint(i)
+  local n = 0
+  for p, a in pairs(self.__pts or {}) do n = n + 1; if n == (i or 1) then return p, a[1] or self.__parent, a[2], a[3], a[4] end end
+  return nil
+end
+local function relOf(w, rel)
+  if type(rel) == "string" then rel = GAME.G[rel] end
+  if rel == nil then rel = w.__parent end
+  if type(rel) ~= "table" or not rel.__kind then rel = GAME.G.UIParent end
+  return rel
+end
+local function at(l, b, r, t, p)
+  local x = p:find("LEFT", 1, true) and l or (p:find("RIGHT", 1, true) and r or (l + r) / 2)
+  local y = p:find("TOP", 1, true) and t or (p:find("BOTTOM", 1, true) and b or (b + t) / 2)
+  return x, y
+end
+-- screen rectangle (left, bottom, right, top) or nil when the frame has no usable anchors
+function GAME.Rect(w, depth)
+  if w == GAME.G.UIParent then return 0, 0, 1920, 1080 end
+  if w.__lgen == GAME.lgen then if w.__l then return w.__l, w.__b, w.__r, w.__t end return nil end
+  depth = (depth or 0) + 1
+  if depth > 400 then return nil end   -- too deep to tell now: not cached, so a later look from nearer the top works
+  w.__lgen, w.__l = GAME.lgen, nil     -- marks it in progress (an anchor loop comes back nil)
+  local s = M.GetEffectiveScale(w)
+  local L, R, CX, T, B, CY
+  for p, a in pairs(w.__pts or {}) do
+    local rel = relOf(w, a[1])
+    if rel ~= w then
+      local rl, rb, rr, rt = GAME.Rect(rel, depth)
+      if rl then
+        local x, y = at(rl, rb, rr, rt, a[2])
+        x, y = x + a[3] * s, y + a[4] * s
+        if p:find("LEFT", 1, true) then L = x elseif p:find("RIGHT", 1, true) then R = x else CX = x end
+        if p:find("TOP", 1, true) then T = y elseif p:find("BOTTOM", 1, true) then B = y else CY = y end
+      end
+    end
+  end
+  local W, H = (w.__w or 0) * s, (w.__h or 0) * s
+  if not L then if R then L = R - W elseif CX then L = CX - W / 2 end end
+  if not R and L then R = L + W end
+  if not T then if B then T = B + H elseif CY then T = CY + H / 2 end end
+  if not B and T then B = T - H end
+  w.__lgen = GAME.lgen
+  if not (L and B and R and T) then w.__l = nil; return nil end
+  w.__l, w.__b, w.__r, w.__t = L, B, R, T
+  return L, B, R, T
+end
+function M:GetWidth() local l, _, r = GAME.Rect(self); if l and self.__pts and next(self.__pts) then return (r - l) / M.GetEffectiveScale(self) end return self.__w end
+function M:GetHeight() local l, b, _, t = GAME.Rect(self); if l and self.__pts and next(self.__pts) then return (t - b) / M.GetEffectiveScale(self) end return self.__h end
+function M:GetSize() return M.GetWidth(self), M.GetHeight(self) end
+function M:GetLeft() local l = GAME.Rect(self); return l and l / M.GetEffectiveScale(self) or 450 end
+function M:GetRight() local _, _, r = GAME.Rect(self); return r and r / M.GetEffectiveScale(self) or 550 end
+function M:GetTop() local _, _, _, t = GAME.Rect(self); return t and t / M.GetEffectiveScale(self) or 410 end
+function M:GetBottom() local _, b = GAME.Rect(self); return b and b / M.GetEffectiveScale(self) or 390 end
+function M:GetCenter() local l, b, r, t = GAME.Rect(self); if not l then return 500, 400 end; local s = M.GetEffectiveScale(self); return (l + r) / 2 / s, (b + t) / 2 / s end
+function M:GetRect() local l, b, r, t = GAME.Rect(self); if not l then return 450, 390, 100, 20 end; local s = M.GetEffectiveScale(self); return l / s, b / s, (r - l) / s, (t - b) / s end
+-- mouse: Buttons/EditBoxes take clicks unless told not to; a Frame does once it has EnableMouse(true) or a mouse script
+function M:EnableMouse(v) self.__mouse = v and true or false end
+function M:IsMouseEnabled() return GAME.TakesMouse(self) end
+function M:SetMouseClickEnabled(v) self.__click = v and true or false end
+function M:SetMouseMotionEnabled(v) self.__motion = v and true or false end
+function M:IsMouseClickEnabled() return self.__click ~= false and GAME.TakesMouse(self) end
+local MOUSEKIND = { Button = true, CheckButton = true, EditBox = true, Slider = true, ItemButton = true, DropdownButton = true }
+local MOUSESCRIPT = { "OnClick", "OnMouseDown", "OnMouseUp", "OnEnter", "OnDoubleClick", "OnDragStart", "OnReceiveDrag" }
+function GAME.TakesMouse(w)
+  if w.__mouse ~= nil then return w.__mouse end
+  if MOUSEKIND[w.__kind] then return true end
+  for _, k in ipairs(MOUSESCRIPT) do if w.__scripts and w.__scripts[k] then return true end end
+  return false
+end
+function GAME.BlocksClicks(w) return GAME.TakesMouse(w) and w.__click ~= false end
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+function GAME.Strata(w)
+  local x = w
+  while type(x) == "table" and x.__kind do if x.__strataSet then return STRATA[x.__strata] or 3, x.__strata end; x = x.__parent end
+  return 3, "MEDIUM"
+end
+function GAME.Level(w)
+  if w.__levelSet then return w.__level end
+  local p = w.__parent
+  if type(p) == "table" and p.__kind then return GAME.Level(p) + 1 end
+  return 1
+end
+function GAME.Alpha(w)
+  local a, x = 1, w
+  while type(x) == "table" and x.__kind do a = a * (x.__alpha or 1); x = x.__parent end
+  return a
+end
+function GAME.Visible(w)
+  local x = w
+  while type(x) == "table" and x.__kind do if not x.__shown then return false end; x = x.__parent end
+  return true
+end
+function GAME.Frames() return frames end
+function M:GetFrameLevel() return GAME.Level(self) end
+function M:SetFrameLevel(l) self.__level = tonumber(l) or 1; self.__levelSet = true end
 function M:GetFrameStrata() return self.__strata end
-function M:SetFrameStrata(s) self.__strata = s end
+function M:SetFrameStrata(s) self.__strata = s; self.__strataSet = true end
 function M:GetAlpha() return self.__alpha end
-function M:SetAlpha(a) self.__alpha = a end
-function M:GetEffectiveAlpha() return self.__alpha end
+function M:SetAlpha(a) self.__alpha = tonumber(a) or 1; self.__alphaBy = GAME.current end
+function M:GetEffectiveAlpha() return GAME.Alpha(self) end
 function M:SetText(t) self.__text = t end
 function M:GetText() return self.__text end
 function M:GetStringWidth() return #(tostring(self.__text or "")) * 6 end
 function M:GetStringHeight() return 12 end
-function M:GetNumPoints() return 0 end
-function M:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
-function M:GetCenter() return 500, 400 end
-function M:GetLeft() return 450 end
-function M:GetRight() return 550 end
-function M:GetTop() return 410 end
-function M:GetBottom() return 390 end
-function M:GetRect() return 450, 390, 100, 20 end
 function M:GetChildren() return unpack(self.__children) end
 function M:GetNumChildren() return #self.__children end
 function M:GetRegions() return end
@@ -182,9 +301,16 @@ function M:GetDebugName() return self.__name or "?" end
 local function child(kind) return function(self, name) return NewWidget(kind, name, self) end end
 M.CreateTexture = child("Texture"); M.CreateFontString = child("FontString"); M.CreateMaskTexture = child("MaskTexture")
 M.CreateLine = child("Line"); M.CreateAnimationGroup = child("AnimationGroup"); M.CreateAnimation = child("Animation")
+-- one level only: its own keys are no-op methods, so a walk like "while f.Parent do f = f.Parent end" still ends
+local partMT = { __index = function(_, k) if type(k) == "string" and k:sub(1, 2) == "__" then return nil end; return function() return nil end end,
+  __call = function() return nil end }
+local part = setmetatable({}, partMT)
+GAME.Part = part
 widgetMT = { __index = function(t, k)
   local m = M[k]; if m then return m end
-  if type(k) == "string" and k:match("^[A-Z]") then return function() return nil end end
+  -- an unknown capitalised key is a method the stand-in lacks or a template part (t.Icon, page.SchematicForm): a stub
+  -- that is both (callable, returns nil; its methods do nothing)
+  if type(k) == "string" and k:match("^[A-Z]") then return part end
   return nil
 end }
 GAME.frames = frames
@@ -366,6 +492,8 @@ G.IsModifierKeyDown = function() return false end
 G.GetCursorPosition = function() return 960, 540 end
 G.GetScreenWidth = function() return 1920 end
 G.GetScreenHeight = function() return 1080 end
+-- names WoW Forever does not have (moved into C_ tables): stay nil, never a stand-in
+local ABSENT = { GetNumQuestLogEntries = true, GetNumAddOns = true, IsAddOnLoaded = true, GetSpellBookItemInfo = true, GetItemInfo = true }
 G.GetNumQuestLogEntries = nil
 G.GetNumAddOns = nil
 G.C_AddOns = {
@@ -491,6 +619,11 @@ G.SlashCmdList = {}
 G.UISpecialFrames = {}
 G.StaticPopupDialogs = {}
 G.NUM_BAG_SLOTS = 4
+G.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
+G.NUM_REAGENTBAG_SLOTS = 1
+G.NUM_BANKBAGSLOTS = 7
+G.MAX_PLAYER_LEVEL = 60
+G.MERCHANT_ITEMS_PER_PAGE = 10
 G.RAID_CLASS_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1, colorStr = "ffffffff" } end })
 G.ITEM_QUALITY_COLORS = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1, hex = "|cffffffff" } end })
 G.canaccessvalue = function() return true end
@@ -534,7 +667,12 @@ setmetatable(G, { __index = function(t, k)
   -- a game API the stand-in lacks: a stub (callable, returns nil). Any other name (an addon's global, its saved
   -- variables, another addon's API table) is nil, as in the game when that addon isn't there.
   -- ALL_CAPS names are the game's GlobalStrings ("ERR_AUCTION_SOLD_S"): a string, as in the game
+  -- except counts and limits (NUM_TOTAL_EQUIPPED_BAG_SLOTS, MAX_PLAYER_LEVEL): numbers
+  if k:match("^NUM_") or k:match("^MAX_") or k:match("_PER_PAGE$") then rawset(t, k, 0); return 0 end
   if k:match("^%u[%u%d]*_[%u%d_]+$") then rawset(t, k, k); return k end
+  -- counts ("GetNumX", "GetMerchantNumItems"): 0, as with nothing open
+  if ABSENT[k] then GAME.missing[k] = (GAME.missing[k] or 0) + 1; return nil end
+  if k:match("^GetNum%u") or k:match("^Get%w+Num%u") then local f = function() return 0, 0 end; rawset(t, k, f); return f end
   if k:match("^C_%u") or k:match("^Enum") or k:match("^Get%u") or k:match("^Is%u")
     or k:match("^Unit%u") or k:match("^Has%u") or k:match("^Can%u") or k:match("^Num%u") then
     local s = Stub(k)
@@ -575,6 +713,10 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     lua = L.LuaRuntime(unpack_returned_tuples=True)
     lua.execute('if jit then jit.off() end')   # the game's Lua is an interpreter (and the stop-after-N-s hook needs it)
     game = lua.execute(GAME)
+    import clicks
+    clicks.build(lua, game)   # the game's windows our addons dock to, with their real buttons
+    import anchors
+    anchors.build(lua, game)
     if char:
         game.charName = char
     G = game.G
@@ -629,7 +771,11 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
         game.Fire(e)
     game.Timers(5)
     nworld = len(game.runs)
+    game.AnchorLint(name)   # the layout after login
     world(lua, game)
+    srcs = [FP.read(os.path.join(r, f)) for r, _, fs in os.walk(addon_dir) for f in fs if f.lower().endswith('.lua')]
+    clicks.run(lua, game, name, rep, srcs)
+    anchors.run(lua, game, name, rep)
     # errors
     stub_gap = re.compile(r"attempt to (perform arithmetic|compare|concatenate|index).*(table|stub)|stub:")
     seen = set()

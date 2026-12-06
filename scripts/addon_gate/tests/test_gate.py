@@ -16,14 +16,101 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   global_clash     a global / slash command another installed addon (OpenMap) already owns
   missing_file     a .toc that lists a file the zip does not have
   too_many_frames  WoW Forever's per-addon caps (10000 frames)
+  spellbook_tabs   5 Dec: Junhots Pets 0.2.7 "Spells to learn" page stayed over the spellbook when its category tabs
+                   were clicked ("it wouldn't let me click on this"); _covered: a page over the tabs themselves;
+                   _ok: the fixed page (steps aside on a tab click, says why it covers the pages)
+  merchant_alpha0  Pets: MerchantFrame:SetAlpha(0) under its own window; ah_alpha0: Market's AuctionHouseFrame:SetAlpha(0):
+                   game buttons left uncovered take clicks nobody can see; _covered: fully covered passes
+  invisible_button a shown button at alpha 0 that still takes the mouse
+  old_kit          an addon bundling a JunhotsKit older than kit_minor.json (fixes like K.Glint would be missing)
+  anchor_mix       5 Dec: Junhots Gear 0.2.5 slot view divider pinned TOPLEFT + RIGHT drew through the panel, rows
+                   overlapped and caught clicks; _slant: two top anchors at different heights; _ok: two corners;
+                   _code: the same in code the test game never runs (JunhotsKit K.Glint: TOP + BOTTOM + a tweened LEFT)
+  stack_price      5 Dec: Junhots Market 0.9.47 Bags full "Shed Lizard Skin ×2  vendor 4s 4c": each or the whole stack?
+                   ("if it's x2 it should say how much total"); _ok: the price says "each" under it
+  rival_defer      6 Dec: Market's tooltip stepped aside when Disenchantry was loaded, but Disenchantry's value needs
+                   Auctionator (off): "Expected disenchant value: No data" and no value from us; _not: "if not loaded
+                   then return" (stay out of the way only when the other one is missing) passes
+  stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
+                   source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
 
+# a "Spells to learn" page like Junhots Pets': a side tab on the spellbook opens a page over the book's pages
+SPELLPAGE = '''
+-- gate-allow-cover: PlayerSpellsFrame.Pages our page shows the spells to learn in place of the book's pages
+local book = PlayerSpellsFrame
+local page = CreateFrame("Frame", "GatePage", UIParent)
+page:SetFrameStrata("HIGH"); page:EnableMouse(true); page:Hide()
+page:SetPoint("TOPLEFT", book, "TOPLEFT", {anchor}); page:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -9, 9)
+local tab = CreateFrame("Button", nil, book)
+tab:SetSize(44, 48); tab:SetPoint("TOPLEFT", book, "TOPRIGHT", -2, -60)
+tab:SetScript("OnClick", function() page:SetShown(not page:IsShown()) end)
+book:HookScript("OnHide", function() page:Hide() end)
+{hook}'''
+HIDE_ON_TAB = ('hooksecurefunc(book.SpellBookFrame, "SetTab", function() page:Hide() end)\n'
+               'hooksecurefunc(book, "SetTab", function() page:Hide() end)')
+# our own window on top of a game window we turned invisible (h = our window's height; the game's tabs hang below)
+ALPHA0 = '''
+local f = CreateFrame("Frame", nil, UIParent)
+f:SetFrameStrata("HIGH"); f:EnableMouse(true); f:Hide()
+f:SetPoint("TOPLEFT", {win}, "TOPLEFT", 0, 0); f:SetSize(820, {h})
+f:RegisterEvent("{ev}"); f:RegisterEvent("{close}")
+f:SetScript("OnEvent", function(_, e) local open = e == "{ev}"; {win}:SetAlpha(open and 0 or 1); f:SetShown(open) end)
+'''
+# a window that opens on its slash command, with one divider line (line = how the divider is anchored)
+PANEL = '''
+local w = CreateFrame("Frame", "GatePanelWindow", UIParent)
+w:SetSize(400, 300); w:SetPoint("CENTER"); w:Hide()
+local d = w:CreateTexture(nil, "ARTWORK"); d:SetHeight(1)
+{line}
+SLASH_GATEPANEL1 = "/gatepanel"
+SlashCmdList.GATEPANEL = function() w:SetShown(not w:IsShown()) end
+'''
+INVISIBLE = '''
+local b = CreateFrame("Button", "GateInvisibleButton", UIParent)
+b:SetPoint("CENTER"); b:SetSize(200, 200); b:SetAlpha(0)
+b:SetScript("OnClick", function() end)'''
+
 TOC = '## Interface: 11508\n## Title: {name}\n## Version: 1\n## SavedVariables: {name}DB\n{files}\n'
 CASES = {
+    'stack_price': ({'Core.lua': '''
+local function money(c) return c .. "c" end
+local function drawRow(r, p)
+  r.name:SetText(p.name .. (p.n > 1 and ("  |cff8a8478\u00d7" .. p.n .. "|r") or ""))
+  r.val:SetText(money(p.worth))
+end
+GateStackDraw = drawRow
+'''}, 'stack count'),
+    'stack_price_ok': ({'Core.lua': '''
+local function money(c) return c .. "c" end
+local function drawRow(r, p)
+  r.name:SetText(p.name .. (p.n > 1 and ("  |cff8a8478\u00d7" .. p.n .. "|r") or ""))
+  r.val:SetText(money(p.worth))
+  r.sub:SetText(p.n > 1 and (money(p.worth / p.n) .. " each") or "")
+end
+GateStackOkDraw = drawRow
+'''}, None),
+    'rival_defer': ({'Core.lua': '''
+local function lines(id)
+  local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  local other = IsLoaded and IsLoaded("Disenchantry")
+  if other then return nil end
+  return { "Disenchant", 100 }
+end
+GateRivalDeferLines = lines
+'''}, 'hides its own feature when Disenchantry is loaded'),
+    'rival_defer_not': ({'Core.lua': '''
+local function autoSell()
+  local IsLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  if not (IsLoaded and IsLoaded("Leatrix_Plus")) then return false end
+  return true
+end
+GateRivalDeferNotSell = autoSell
+'''}, None),
     'clean': ({'Core.lua': '''
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
@@ -80,6 +167,65 @@ local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) e
     'global_clash': ({'Core.lua': 'SLASH_OPENMAP1 = "/openmap"\nSlashCmdList.OPENMAP = function() end'}, '/openmap'),
     'missing_file': ({'Core.lua': 'local x = 1', '_toc_extra': 'Gone.lua'}, 'Gone.lua'),
     'too_many_frames': ({'Core.lua': 'for i = 1, 9000 do CreateFrame("Frame") end'}, 'Frame objects'),
+    # 5 Dec: Junhots Pets 0.2.7 "Spells to learn" page sat over the spellbook; clicking the book's own category tabs
+    # changed nothing you could see (the page stayed on top) -> "it wouldn't let me click on this"
+    'spellbook_tabs': ({'Core.lua': SPELLPAGE.format(anchor='6, -77', hook='')}, 'the tab seems to do nothing'),
+    # the same page placed over the tabs themselves
+    'spellbook_tabs_covered': ({'Core.lua': SPELLPAGE.format(anchor='6, -30', hook=HIDE_ON_TAB)},
+                               "spellbook's Tab1 (tab) is under a mouse frame of ours"),
+    # the fixed page: hides when a game tab is clicked; covering the pages is on purpose and says why
+    'spellbook_ok': ({'Core.lua': SPELLPAGE.format(anchor='6, -77', hook=HIDE_ON_TAB)}, None),
+    # Pets 0.2.x MerchantFrame:SetAlpha(0) under its own Demon Trainer window, Market Sell.lua AuctionHouseFrame:SetAlpha(0)
+    # under its own AH window: any game button left uncovered still takes clicks nobody can see
+    'merchant_alpha0': ({'Core.lua': ALPHA0.format(win='MerchantFrame', ev='MERCHANT_SHOW', close='MERCHANT_CLOSED', h=300)},
+                        'we made the merchant invisible'),
+    'ah_alpha0': ({'Core.lua': ALPHA0.format(win='AuctionHouseFrame', ev='AUCTION_HOUSE_SHOW', close='AUCTION_HOUSE_CLOSED', h=500)},
+                  'auction house invisible (alpha 0) but its BuyTab'),
+    # the fix Pets 0.2.9 uses: the uncovered game tabs stop taking the mouse while the window is invisible
+    'merchant_alpha0_tabs_off': ({'Core.lua': ALPHA0.format(win='MerchantFrame', ev='MERCHANT_SHOW', close='MERCHANT_CLOSED', h=440)
+                                  + 'hooksecurefunc(MerchantFrame, "SetAlpha", function(_, a) MerchantFrameTab1:EnableMouse(a > 0); '
+                                    'MerchantFrameTab2:EnableMouse(a > 0) end)\n'}, None),
+    'ah_alpha0_covered': ({'Core.lua': ALPHA0.format(win='AuctionHouseFrame', ev='AUCTION_HOUSE_SHOW', close='AUCTION_HOUSE_CLOSED', h=600)}, None),
+    'invisible_button': ({'Core.lua': INVISIBLE}, 'shown at alpha 0 but still takes the mouse'),
+    # Gear 0.2.5 slot view (5 Dec): a 1 px divider pinned TOPLEFT + RIGHT grew to the window's middle (a line through the
+    # panel), rows pinned the same way overlapped and caught each other's clicks; found when the window opens (/command)
+    'anchor_mix': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("RIGHT", w, "RIGHT", -10, 0)')},
+                   'is pinned by its top and a middle point'),
+    'anchor_slant': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -60)')},
+                     'two anchors on the same height point to different places'),
+    # code the stand-in never runs: JunhotsKit K.Glint pinned TOP + BOTTOM, then a tween moved its LEFT (width ignored)
+    'anchor_mix_code': ({'Core.lua': '''
+local function glint(region)
+  local g = region:CreateTexture(nil, "OVERLAY")
+  g:SetPoint("TOP"); g:SetPoint("BOTTOM"); g:SetWidth(36)
+  C_Timer.NewTicker(10, function() g:SetPoint("LEFT", region, "LEFT", 5, 0) end)
+end
+if false then glint(UIParent) end
+'''}, 'is anchored TOP and then LEFT'),
+    # an old JunhotsKit copy must not ship (board 5 Dec: kit fixes reach every addon)
+    'old_kit': ({'Core.lua': 'local x = 1', 'Libs/JunhotsKit/JunhotsKit.lua': 'local MINOR = 3\nlocal K = {}\n'}, 'bundles JunhotsKit MINOR 3'),
+    # not a mix: a new local with the same name (Travel Settings.lua loops), an if arm that returns (Map Bar.lua)
+    'anchor_code_ok': ({'Core.lua': '''
+local f = CreateFrame("Frame", nil, UIParent)
+for i = 1, 3 do local t = f:CreateTexture(); t:SetPoint("TOPLEFT", i, 0) end
+for i = 1, 3 do local t = f:CreateTexture(); t:SetPoint("BOTTOM", i, 0) end
+local function place(bar)
+  local title = f:CreateFontString()
+  if bar then
+    title:SetPoint("RIGHT", bar, "RIGHT", -14, 0)
+    return
+  end
+  title:SetPoint("TOP", 0, -10)
+end
+place(nil)
+'''}, None),
+    'anchor_ok': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -40)')}, None),
+    # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
+    'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'
+                                + SPELLPAGE.format(anchor='6, -77', hook='')}, 'the tab seems to do nothing'),
+    # an allow line needs a reason
+    'cover_no_reason': ({'Core.lua': SPELLPAGE.replace('our page shows the spells to learn in place of the book\'s pages', 'x')
+                         .format(anchor='6, -77', hook=HIDE_ON_TAB)}, "spellbook's Pages (its contents) is under"),
 }
 
 
@@ -91,9 +237,31 @@ def make(root, name, files):
         f.write(TOC.format(name=name, files='\n'.join(names)))
     for k, v in files.items():
         if not k.startswith('_'):
+            os.makedirs(os.path.dirname(os.path.join(d, k)), exist_ok=True)
             with open(os.path.join(d, k), 'w') as f:
                 f.write(v)
     return d
+
+
+def stale_cases(root):
+    """Warnings, not errors: a source folder with a newer build of the same addon next to it."""
+    bad = 0
+    for name, built, want in (('stale_src', '2', True), ('stale_src_ok', '0', False)):
+        area = os.path.join(root, name)
+        d = make(os.path.join(area, 'src'), 'GateStale', {'Core.lua': 'local x = 1\n'})
+        os.makedirs(os.path.join(area, 'work'))
+        with zipfile.ZipFile(os.path.join(area, 'work', 'GateStale-next.zip'), 'w') as z:
+            z.writestr('GateStale/GateStale.toc', TOC.replace('Version: 1', 'Version: ' + built)
+                       .format(name='GateStale', files='Core.lua'))
+            z.writestr('GateStale/Core.lua', 'local x = 1\n')
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any('GateStale-next.zip holds 2' in w for w in r['warnings'])
+        ok = got == want and r['pass']
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]}'))
+        bad += not ok
+    return bad
 
 
 def main():
@@ -120,7 +288,9 @@ def main():
             if not ok:
                 print(p.stdout)
                 bad += 1
-    print(f'{len(CASES) - bad}/{len(CASES)} gate regression cases pass')
+        bad += stale_cases(root)
+    n = len(CASES) + 2
+    print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
 

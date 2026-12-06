@@ -8,6 +8,9 @@
   // one opened the menu, the other shut it again, so files loaded once and then never until a refresh (Level route, 4 Dec).
   if (window.__wsSiteJs) return;
   window.__wsSiteJs = 1;
+  // page jumps (site speed, 6 Dec): a tool page keeps part of itself out of view (class ws-wait) until its first draw; if that draw
+  // never comes (its data failed to load), show the page anyway after 15 s
+  setTimeout(function () { document.querySelectorAll('.ws-wait').forEach(function (e) { e.classList.remove('ws-wait'); }); }, 15000);
   var KINDS = [
     // always: hand it over on every visit (the tools keep prices and bags only until the page closes);
     // GearSnapshot only once per new file, since Gear upgrades saves your gear and you may have edited it since
@@ -599,16 +602,20 @@
     });
   }
   window.wsHouse = { get: house, fromScan: houseFromScan };   // (tests)
+  // window.wsAhFed: settles once the first auction prices this page gets from the site are handed over (or none come), so a page
+  // can show its price lists once instead of drawing them twice (page jumps, site speed 6 Dec)
+  var ahFed; window.wsAhFed = new Promise(function (r) { ahFed = r; });
   function autoFeed() {
-    var m = meta();
+    var m = meta(), ahHere = false;
     KINDS.forEach(function (k) {
       var info = m[k.key];
-      if (k.key === 'ah' && targetsHere(k).length) { feedAh(); return; }
+      if (k.key === 'ah' && targetsHere(k).length) { ahHere = true; Promise.resolve(feedAh()).then(ahFed, ahFed); return; }
       if (!info || !targetsHere(k).length) return;
       var always = k.always || (k.alwaysOn || []).some(function (sel) { return $(sel); });
       if (!always && +ls.get(fedKey(k.key)) >= info.at) return;   // this page already has this file
       getRec(k.key).then(function (rec) { if (rec) feed(k, rec); });
     });
+    if (!ahHere) ahFed();
   }
 
   // Load again after /reload in game: browsers send no change event when the file picked is the same one as last time,

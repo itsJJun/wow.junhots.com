@@ -1,6 +1,33 @@
 [
   {
     "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Maps: steady when you tick things, docks at line ends",
+    "text": "The World map and the Gathering map no longer flash when you tick a layer, zoom or switch the look: what is already on the map stays. Boat, zeppelin and tram lines now end in a dock dot, so a line that stops at a pier in the water no longer looks cut off. Zone names step aside instead of sitting under a pin, and both maps now share the same names, halo and open-zone frame.",
+    "image": "/assets/updates/2026-12-05-maps-steady.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "World map: flights, boats and zeppelins",
+    "text": "One map of both continents on the game's real ground. Boats, zeppelins and the tram are drawn as lines; point at a flight master to see where it flies, or tick to show every route. Tick what else to show: dungeons, quest givers, rares, inns, banks, auction houses, every class and profession trainer. Pick your faction, open any zone, click a pin to copy its /way.",
+    "image": "/assets/updates/2026-12-05-world-map.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Quest pages: Good to know",
+    "text": "Quest pages now warn you before you go: timed quests, escorts that fail if they die, monsters that stand in only one spot and how soon they come back, which monster drops the item most, and other quests on the same monsters to take along.",
+    "image": "/assets/updates/2026-12-05-quest-tips.webp",
+    "link": "/quest/938",
+    "linkText": "See one: Mist"
+  },
+  {
+    "date": "2026-12-05",
     "kind": "new",
     "title": "Gear Snapshot 1.15: your own spell tooltips on Class spells",
     "text": "Gear Snapshot now saves each spell in your spellbook as its tooltip shows it in the game, with your gear, talents and buffs in the numbers, plus your talent ranks. Load the file and Class spells shows your own numbers next to the base ones, like Shadow Bolt 567 to 596 instead of 188 to 210.",
