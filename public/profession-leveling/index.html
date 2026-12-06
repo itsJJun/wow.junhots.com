@@ -1115,7 +1115,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 </script>
 <style id="wf-macro-css">.wfmac { font: inherit; font-size: 11.5px; font-weight: 600; padding: 0 8px; margin-left: 6px; border-radius: 99px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; white-space: nowrap; } .wfmac:hover { background: var(--accent); color: var(--on-accent); }</style>
 
-<main class="wrap">
+<main class="wrap ws-wait">
 
 <div class="top">
   <div style="display:grid;gap:4px;max-width:640px">
@@ -1132,7 +1132,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 <div class="msg" id="msg" role="status"></div>
 <div id="drop" aria-hidden="true" style="position:fixed;inset:0;z-index:50;display:none;place-items:center;background:color-mix(in srgb, var(--bg) 88%, transparent);border:3px dashed var(--accent);font:700 22px var(--body);color:var(--accent)">Drop Auctionator.lua (prices) or TradeSkillMaster.lua (bags)</div>
 
-<div class="profs" id="profs" role="group" aria-label="Profession"></div>
+<div class="profs" id="profs" role="group" aria-label="Profession" data-ws-later></div>
 <p class="wf-answer good" id="doneAns" hidden></p>
 <div class="rkbar" id="rkBar" aria-label="Profession ranks"></div>
 
@@ -2912,6 +2912,8 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     $("srcInfo").innerHTML = "Prices: " + (market ? (/site scan/i.test(market.name || "") ? "latest scan of the " + (window.wsSiteName ? wsSiteName() : "Horde auction house") : "file you loaded") : "built-in scan of the Horde auction house, PvP realm") + ", <b>" + d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</b>" + (market ? " · " + fmtN(market.items) + " items" : (window.wfStale ? wfStale(scan, 7, "These prices are") : "")) + (Object.keys(S.over).length ? ' · <a href="#" id="clearOver">clear ' + Object.keys(S.over).length + ' typed price' + (Object.keys(S.over).length > 1 ? "s" : "") + '</a>' : "");
     if ($("clearOver")) $("clearOver").onclick = e => { e.preventDefault(); S.over = {}; save(); render(); };
   }
+  // page jumps (site speed, 6 Dec): the cards and the route wait out of view until the first draw (main.ws-wait, site.css), which
+  // takes "ws-wait" off with "busy"
   let pending = null, synTimer = null;
   const off = (el, v) => { el.classList.toggle("wf-off", v); el.hidden = v; };   // hidden: the Jump to bar skips it
   function render() {
@@ -2925,11 +2927,11 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       if (fish) $("sellLink").hidden = true;
       setTimeout(() => dispatchEvent(new Event("scroll")), 50);
       renderRanks();
-      if (fish) { renderProfs(); renderGuide(S.prof); document.querySelector("main").classList.remove("busy"); return; }
+      if (fish) { renderProfs(); renderGuide(S.prof); document.querySelector("main").classList.remove("busy", "ws-wait"); return; }
       if (done) {
         $("doneAns").innerHTML = '<span><b>' + PROFS[S.prof].label + ' is done.</b> 300 is the max.</span>' + (showSet ? '' : '<button class="btn tiny" type="button" id="notMax">Not 300?</button>');
         if ($("notMax")) $("notMax").onclick = () => { showSet = true; render(); };
-        renderProfs(); if (showSet) renderSettings(); document.querySelector("main").classList.remove("busy"); return;
+        renderProfs(); if (showSet) renderSettings(); document.querySelector("main").classList.remove("busy", "ws-wait"); return;
       }
       const alloc = budgetAlloc();
       const pl = viewFor(S.prof, alloc);
@@ -2940,7 +2942,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       // site speed (6 Dec): "Tailoring feeds Enchanting" sits far down the page and plans Enchanting too: it fills in after the route
       // is on screen, and only when it is shown
       clearTimeout(synTimer); synTimer = setTimeout(() => { if (!$("synH").closest("section").hidden) renderSyn(); }, 0);
-      document.querySelector("main").classList.remove("busy");
+      document.querySelector("main").classList.remove("busy", "ws-wait");
     }, 10);
   }
   // ---------- Gathering and Fishing: no crafts, so a where-to-go guide by skill ----------
