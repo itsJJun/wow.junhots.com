@@ -3179,7 +3179,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function catchUp0(L, win) {
     var pick0 = pick; pick = null; skipStop = null; skipped = []; PMN.c = {}; PMN.hs = {};   // (pick0: the trip back shown before this draw)
     NEARF = null;   // (a draw with no trip back, or one that never gets to the nearby order, must not keep the last draw's choice: CI 4 Dec)
-    if (!L || !hereStop || L >= 60) return;
+    if (!L || !hereStop) return;   // (at 60 too: only quests in your log weigh then, so a hand-in ahead never lacks its objective; CI 6 Dec, Orc Shaman 60, A Taste of Flame)
     var g = greyAt(L), skip = (ls.get('lr.skip') || '').split('|'), best = null, cands = [];
     var PACE = paceAhead(L);
     // whose quest is it: a quest you don't have yet counts in the part of its pickup (its hand-in may be parts later)
