@@ -23,7 +23,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 P = os.path.join(REPO, 'public/dungeons/data/dungeons.json')
 QD = os.path.join(REPO, 'public/quest/data')
 QA_P = os.path.join(REPO, 'public/level-route/data/quests-all.json')   # [name, lv, rq, faction, ..., 10 needs all, 11 needs one, 12 next]
-JUNK = re.compile(r'\b(unused|deprecated|nyi|zzold|placeholder|reuse ?me)\b|[\[\]<>]|^z+[A-Z]', re.I)
+JUNK = re.compile(r'\b(unused|deprecated|nyi|zzold|placeholder|reuse ?me)\b|[\[\]<>]|(?-i:^z+[A-Z])', re.I)
 
 
 def names(ids, QA):
