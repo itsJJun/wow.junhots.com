@@ -2445,10 +2445,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var ways = [];
     try { var pv = null, lvP = null, nT = 0, bestP = null;
       var kk0 = Array.from(kn).sort().join(','); if (!logSide.m || logSide.m.R !== R || logSide.m.kn !== kk0) logSide.m = { R: R, kn: kk0 };   // (each trip timed once)
+      // (a hearth between two stops is no trip to time: hand it in, then hearth from there; CI 6 Dec, Gnome Warlock: the
+      // hearth to Darnassus timed as a 29 min flight made a hand-in in the Barrens 'cost -83 s')
+      var hz = false;
       for (var kp = k0; kp < ord.length && nT < 80; kp++) {
-        var sp0 = R.steps[ord[kp]]; if (!sp0 || hidden(sp0) || !sp0.w || sp0.in) continue;
+        var sp0 = R.steps[ord[kp]]; if (sp0 && !hidden(sp0) && sp0.t === 'hearth' && pv && !(plan && plan.skip && plan.skip[ord[kp]])) hz = true;   // (not one the trip plan skips: flown then)
+        if (!sp0 || hidden(sp0) || !sp0.w || sp0.in) continue;
         if (lvP == null) lvP = sp0.lv || 1; if ((sp0.lv || 1) > lvP + 2) break;
-        if (pv && (pv.s.w[0] !== sp0.w[0] || Math.hypot(pv.s.w[1] - sp0.w[1], pv.s.w[2] - sp0.w[2]) > 1000)) {
+        if (pv && hz) { if (pv.s.w[0] === hw.map) ways.push({ k: pv.k, s: pv.s, B: null, base: 0 }); }   // (its hand-in, then the hearth)
+        else if (pv && (pv.s.w[0] !== sp0.w[0] || Math.hypot(pv.s.w[1] - sp0.w[1], pv.s.w[2] - sp0.w[2]) > 1000)) {
           nT++; var mk = ord[pv.k] + '>' + ord[kp], rp = logSide.m[mk];
           if (rp === undefined) rp = logSide.m[mk] = T.route({ map: pv.s.w[0], x: pv.s.w[1], y: pv.s.w[2] }, { map: sp0.w[0], x: sp0.w[1], y: sp0.w[2] }, { known: kn, fac: R.fac[0], lvl: Math.floor(pv.s.lv || 1), cls: R.cls }) || null;
           if (rp && (pv.s.w[0] === hw.map || sp0.w[0] === hw.map)) ways.push({ k: pv.k, s: pv.s, B: { map: sp0.w[0], x: sp0.w[1], y: sp0.w[2] }, base: rp.secs });
@@ -2458,7 +2463,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
           (rp && rp.all || []).forEach(function (l, li) { var pl = T.places[l.to]; if (!pl || li === rp.all.length - 1 || pl.map !== hw.map) return;
             var dp = Math.hypot(pl.x - hw.x, pl.y - hw.y); if (dp < 500 && (!bestP || dp < bestP.d)) bestP = { k: pv.k, d: dp, s: pv.s, A: { map: pl.map, x: pl.x, y: pl.y } }; });
         }
-        pv = { k: kp, s: sp0 };
+        pv = { k: kp, s: sp0 }; hz = false;
       }
       if (bestP && (!best || bestP.d < best.d)) best = bestP;
     } catch (e) {}
@@ -2468,7 +2473,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // the best start for its XP per second (its XP where you'd be then): back to the nearest stop, or a stop on the way
     // of a trip the route takes anyway, or of a short hop little out of the way (the 6 least, as the crow flies)
     var A = best.A || { map: best.s.w[0], x: best.s.w[1], y: best.s.w[2] }, Bk = A, base = 0, way = null, r0 = -1, lv = 0;
-    try { var one = function (a, b, b0) { var u = 0, c = a; if (!ready) { u += rt(c, O) + x[20]; c = O; } return u + rt(c, E) + 10 + rt(E, b) - b0; };
+    try { var one = function (a, b, b0) { var u = 0, c = a; if (!ready) { u += rt(c, O) + x[20]; c = O; } return u + rt(c, E) + 10 + (b ? rt(E, b) : 0) - b0; };
       var rOf = function (s, u) { var l = Math.floor(s.lv || 1); return (x[1] || 0) <= greyAt(l) ? -1 : x[17] * xpf(l - x[1]) / Math.max(60, u); };
       var cand = ways.filter(function (wy) { return wy.base != null; }).concat(ways.filter(function (wy) { return wy.base == null; }).sort(function (a, b) { return a.cd - b.cd; }).slice(0, 6));
       r0 = rOf(best.s, one(A, A, 0));
@@ -2482,7 +2487,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (!ready) { t += rt(A, O) + x[20]; cur = O; }
       t += rt(cur, E) + 10; cur = E;
       var xp = Math.round(x[17] * xpf(lv - x[1])), cx = 0, free = 0, ch = [], nd = null, seen = {}, n = 0;
-      var top = { secs: t + rt(cur, Bk) - base, cx: 0, n: 0 }, rate = function (c) { return (xp + c.cx) / Math.max(60, c.secs); };
+      var top = { secs: t + (Bk ? rt(cur, Bk) : 0) - base, cx: 0, n: 0 }, rate = function (c) { return (xp + c.cx) / Math.max(60, c.secs); };
       var tin = {}; R.steps.slice(0, R.n0).forEach(function (s) { if (s.t === 'turnin') tin[s.q] = s; });
       var had = function (y) { return doneQ.has(y) || y === q || ch.indexOf(y) >= 0; };
       for (var nq = nextQ(q); nq && !seen[nq] && n < 8; nq = nextQ(nq)) {
@@ -2496,7 +2501,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (O2) { t += rt(cur, O2) + y[20]; cur = O2; }
         t += rt(cur, E2) + 10; cur = E2;
         cx += Math.round(y[17] * xpf(lv - y[1])); ch.push(nq); n++;
-        var c = { secs: t + rt(cur, Bk) - base, cx: cx + free, n: n }; if (rate(c) > rate(top)) top = c;
+        var c = { secs: t + (Bk ? rt(cur, Bk) : 0) - base, cx: cx + free, n: n }; if (rate(c) > rate(top)) top = c;
       }
       // quests along the trip: giver, objectives and hand-in within 200 yd of the trip's spots, each paying by itself
       var sp = [O, E].concat(ch.slice(0, top.n).reduce(function (a, y) { var z = QA.q[y]; return a.concat([P(z[19]), z[16] ? P(z[16]) : null, P(z[18])]); }, [])).filter(function (p) { return p && p.map === A.map; });

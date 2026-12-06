@@ -34,10 +34,12 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
   setUp([]);
   // the stops ahead (as the page draws them, the route's own lines), next 2 levels
   var stops = [], lv0 = null;
-  for (var n = here; n < rows.length && stops.length < 400; n++) { var r = rows[n]; if (r.k !== 'step' || !r.s.w || r.s.in || r.i >= R.n0) continue;
+  var hz = false;   // (a hearth between two stops: no trip to time, the hand-in then the hearth)
+  for (var n = here; n < rows.length && stops.length < 400; n++) { var r = rows[n]; if (r.k === 'step' && r.s.t === 'hearth' && stops.length) hz = true; if (r.k !== 'step' || !r.s.w || r.s.in || r.i >= R.n0) continue;
     if (lv0 == null) lv0 = r.s.lv || L; if ((r.s.lv || L) > lv0 + 2) break;
     var w = { map: r.s.w[0], x: r.s.w[1], y: r.s.w[2], lv: Math.floor(r.s.lv || L), i: r.i }, pv = stops[stops.length - 1];
-    if (!pv || pv.map !== w.map || Math.hypot(pv.x - w.x, pv.y - w.y) > 30) stops.push(w); }
+    if (hz) { w.h = 1; hz = false; }
+    if (!pv || w.h || pv.map !== w.map || Math.hypot(pv.x - w.x, pv.y - w.y) > 30) stops.push(w); }
   if (stops.length < 2) return { n: 0, bad: [] };
   var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (y) { kn.add(y); }); tpKn(kn);
   var o = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls }, rt = function (a, b) { var r = T.route(a, b, o); return r ? r.secs : 1e9; };
@@ -53,19 +55,19 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
     var nr = Math.min.apply(null, stops.map(function (w) { return w.map === E.map ? Math.hypot(w.x - E.x, w.y - E.y) : 1e9; }));
     if (nr < 300) return;   // (near a stop of the route: handed in there, another check's case)
     // little out of the way of a trip between two stops, as the crow flies (A to it to B, less A to B)
-    var sg = 1e9; for (var i = 0; i + 1 < stops.length; i++) { var A = stops[i], B = stops[i + 1]; if (A.map !== E.map || B.map !== E.map) continue;
-      sg = Math.min(sg, Math.hypot(A.x - E.x, A.y - E.y) + Math.hypot(E.x - B.x, E.y - B.y) - Math.hypot(A.x - B.x, A.y - B.y)); }
+    var sg = 1e9; for (var i = 0; i + 1 < stops.length; i++) { var A = stops[i], B = stops[i + 1]; if (A.map !== E.map || !B.h && B.map !== E.map) continue;
+      sg = Math.min(sg, Math.hypot(A.x - E.x, A.y - E.y) + (B.h ? 0 : Math.hypot(E.x - B.x, E.y - B.y) - Math.hypot(A.x - B.x, A.y - B.y))); }
     if (sg > 2500) return;
     cand.push({ q: q, x: x, E: E, O: O, ready: ready, nr: sg }); });
   cand.sort(function (a, b) { return a.nr - b.nr; }); var pk = cand.slice(0, nc);
   if (mode === 'ready') (pin || []).forEach(function (q) { if (!pk.some(function (c) { return c.q === q; })) pk.push({ q: q, x: QA.q[q], E: P(QA.q[q][18]), O: null, ready: true, nr: 0, pin: 1 }); });
   // the cheapest stop on the way, timed by itself
-  var base = []; for (var i = 0; i + 1 < stops.length; i++) base.push(rt(stops[i], stops[i + 1]));
+  var base = []; for (var i = 0; i + 1 < stops.length; i++) base.push(stops[i + 1].h ? 0 : rt(stops[i], stops[i + 1]));
   var test = [];
   // (its XP where you'd be then, against the route's own pace there)
   pk.forEach(function (c) { var bestD = 1e9, bx = 0, ok = false;
-    for (var i = 0; i + 1 < stops.length; i++) { var A = stops[i], B = stops[i + 1]; if (A.map !== c.E.map && B.map !== c.E.map || (c.x[1] || 0) <= greyAt(A.lv)) continue;
-      var t = 0, cur = A; if (c.O) { t += rt(cur, c.O) + c.x[20]; cur = c.O; } t += rt(cur, c.E) + 10 + rt(c.E, B) - base[i];
+    for (var i = 0; i + 1 < stops.length; i++) { var A = stops[i], B = stops[i + 1]; if (A.map !== c.E.map && (B.h || B.map !== c.E.map) || (c.x[1] || 0) <= greyAt(A.lv)) continue;
+      var t = 0, cur = A; if (c.O) { t += rt(cur, c.O) + c.x[20]; cur = c.O; } t += rt(cur, c.E) + 10 + (B.h ? 0 : rt(c.E, B)) - base[i];
       var xp = Math.round(c.x[17] * xpf(A.lv - c.x[1])); if (t < 1e8 && xp / Math.max(60, t) >= pay * lvPace(A.lv) && (!ok || t < bestD)) { ok = true; bestD = t; bx = xp; c.pair = A.i + '>' + B.i + ' base ' + Math.round(base[i]) + ' d(AB) ' + Math.round(Math.hypot(A.x - B.x, A.y - B.y)); } }
     if (c.pin || ok) test.push({ q: c.q, ready: c.ready, d: Math.round(bestD), xp: bx, pair: c.pair }); });
   var info = pk.map(function (c) { return c.q + ':' + Math.round(c.nr); }).join(' ') + ' | ' + test.map(function (c) { return c.q + ' ' + c.d + 's ' + c.xp; }).join(', ') + ' | pace ' + lvPace(L);
