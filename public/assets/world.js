@@ -28,7 +28,7 @@
   var P = new URLSearchParams(location.search);
   var mine = '';   // your faction, when the site knows your race (npc.js); set when the data is in
   var S = { on: P.has('l') ? P.get('l').split(',').filter(Boolean) : ['fm', 'boat', 'zeppelin', 'tram', 'dun'], f: P.has('f') ? (P.get('f') === 'A' || P.get('f') === 'H' ? P.get('f') : '') : mine,
-    z: +P.get('z') || 0, pin: null, hfm: -1 };
+    z: +P.get('z') || 0, pin: null, hfm: -1, hl: '' };   // hl: the line under the mouse ('t:3', 'fp:12'): it stands out, the rest fade
   var V = { s: 1, cx: 50, cy: 50 * AR };
   (function () { var v = (P.get('v') || '').split(',').map(Number); if (v.length === 3 && v.every(isFinite)) V = { s: cl(v[0], 1, 16), cx: v[1], cy: v[2] }; })();
   function isOn(k) { return S.on.indexOf(k) >= 0; }
@@ -86,7 +86,7 @@
       '<span>' + (S.z ? '' : 'click a zone to open it') + '</span><button type="button" class="wm-copy" data-copy title="Copy a link to this map, with what you ticked">Copy link</button></div>' +
       '<figure class="gm-map wm-map' + (S.z ? '' : ' world') + '" tabindex="0" aria-label="Map of ' + esc(z ? z[0] : 'both continents') + '"><div class="gm-mv"></div>' +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
-      MB.lookSwitch() + '<div class="gm-tip wm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · point at a flight master for its routes · click a pin to keep its card</p></figure>' +
+      MB.lookSwitch() + '<div class="gm-tip wm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move · point at a line or a flight master · click a pin to keep its card</p></figure>' +
       legend() + '</div></div>';
     var mv = root.querySelector('.gm-mv'); if (keep && keep.firstChild && mv) { mv.dataset.sig = keep.dataset.sig; mv.appendChild(keep.firstChild); }
     draw(); save();
@@ -102,12 +102,13 @@
   function boxAR() { var m = root.querySelector('.gm-mv'); return m && m.clientWidth ? m.clientHeight / m.clientWidth : AR; }
   function view() {
     var A = boxAR(), W = 100 / V.s, H = W * A;
-    V.cx = W >= 100 ? 50 : cl(V.cx, W / 2, 100 - W / 2); V.cy = H >= 100 * AR ? 50 * AR : cl(V.cy, H / 2, 100 * AR - H / 2);
+    if (S.z) MB.zonePan(V);   // a zone: drag past its edge too
+    else { V.cx = W >= 100 ? 50 : cl(V.cx, W / 2, 100 - W / 2); V.cy = H >= 100 * AR ? 50 * AR : cl(V.cy, H / 2, 100 * AR - H / 2); }
     return [V.cx - W / 2, V.cy - H / 2, W, H];
   }
   function fmFocus() { var p = S.pin && /^fm:/.test(S.pin.ref) ? +S.pin.ref.slice(3) : -1; return p >= 0 ? p : S.hfm; }
   function lines() {   // flight routes (thin, by faction), then boats, zeppelins and the tram (dashed): each with a wide line to hover
-    var g = '';
+    var g = '', mvw = (root.querySelector('.gm-mv') || {}).clientWidth || 800, kk = view()[2] / mvw;   // map units per screen px
     var one = !isOn('fp') ? fmFocus() : -1;
     if (isOn('fp') || one >= 0) D.F.e.forEach(function (e, i) {
       if (one >= 0 && e[0] !== one && e[1] !== one) return;
@@ -116,11 +117,11 @@
       if (S.z && !inBox(p) && !inBox(q)) return;   // in a zone: only the routes that start here (not every line flying over)
       var f = a[4] === b[4] ? a[4] : a[4] === 'N' ? b[4] : b[4] === 'N' ? a[4] : 'N';
       var d = 'M' + f2(p[0]) + ' ' + f2(p[1]) + 'L' + f2(q[0]) + ' ' + f2(q[1]);
-      g += '<g class="wm-ln fp" data-fp="' + i + '"><path class="wm-hit" d="' + d + '"/><path class="wm-fp" stroke="' + FCOL[f] + '" d="' + d + '"/></g>';
+      g += '<g class="wm-ln fp' + (S.hl === 'fp:' + i ? ' hot' : '') + '" data-fp="' + i + '"><path class="wm-hit" d="' + d + '"/><path class="wm-fp" stroke="' + FCOL[f] + '" d="' + d + '"/></g>';
     });
     D.T.forEach(function (t, i) {
       if (!isOn(t[0]) || !facOk(t[1])) return;
-      var d = '';
+      var d = '', badge = '';
       for (var j = 0; j + 1 < t[2].length; j++) {
         var a = t[2][j], b = t[2][j + 1], p, q;
         if (S.z) { p = inZone(S.z, a[0], a[1], a[2]); q = inZone(S.z, b[0], b[1], b[2]); if (!p && !q) continue; if (!p || !q) { var o = p || q; d += 'M' + f2(o[0]) + ' ' + f2(o[1]) + 'h0'; continue; } }
@@ -129,22 +130,28 @@
         // a gentle bow so boats and zeppelins read as sea and air routes, not as roads
         var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, dx = q[0] - p[0], dy = q[1] - p[1], k = t[0] === 'tram' ? 0 : .12;
         d += 'M' + f2(p[0]) + ' ' + f2(p[1]) + 'Q' + f2(mx - dy * k) + ' ' + f2(my + dx * k) + ' ' + f2(q[0]) + ' ' + f2(q[1]);
+        if (!S.z && Math.hypot(dx, dy) / kk < 90) {   // short on screen: a badge in its middle (the curve's middle: half way to its bend)
+          var bx = mx - dy * k / 2, by = my + dx * k / 2, br = 7.5 * kk;
+          badge += '<circle class="wm-bdg" cx="' + f2(bx) + '" cy="' + f2(by) + '" r="' + f2(br) + '" stroke="' + colOf(t[0]) + '" stroke-width="' + f2(1.4 * kk) + '"/><image href="' + ICON + TRAVEL.filter(function (x) { return x[0] === t[0]; })[0][2] + '.jpg" x="' + f2(bx - br * .72) + '" y="' + f2(by - br * .72) + '" width="' + f2(br * 1.44) + '" height="' + f2(br * 1.44) + '" clip-path="circle(50%)"/>';
+        }
       }
       // each end a dock dot the same size at any zoom (Jun 5 Dec: a line that stopped in the water looked like it went on under the land)
       var ends = S.z ? '' : t[2].map(function (st) { var o = outer(st[0], st[1], st[2]); return o ? 'M' + f2(o[0]) + ' ' + f2(o[1]) + 'h0' : ''; }).join('');
-      if (d) g += '<g class="wm-ln tr" data-t="' + i + '"><path class="wm-hit" d="' + d + '"/><path class="wm-tr ' + t[0] + '" stroke="' + colOf(t[0]) + '" d="' + d + '"/>' +
-        (ends ? '<path class="wm-end" d="' + ends + '"/><path class="wm-endc" stroke="' + colOf(t[0]) + '" d="' + ends + '"/>' : '') + '</g>';
+      if (d) g += '<g class="wm-ln tr' + (S.hl === 't:' + i ? ' hot' : '') + '" data-t="' + i + '"><path class="wm-hit" d="' + d + '"/><path class="wm-tr ' + t[0] + '" stroke="' + colOf(t[0]) + '" d="' + d + '"/>' +
+        (ends ? '<path class="wm-end" d="' + ends + '"/><path class="wm-endc" stroke="' + colOf(t[0]) + '" d="' + ends + '"/>' : '') + badge + '</g>';
     });
     return g;
   }
   function pins(vb, w) {
     var g = '', zin = !!S.z, R = (zin ? (w < 600 ? 8 : 10.5) : (w < 600 ? 2.6 : 3.6)) * vb[2] / w, n = 0;
-    var put = function (xy, k, ref, f, iconName) {
-      var col = colOf(k), ring = f && f !== 'N' && (k === 'fm') ? FCOL[f] : col;
-      if (zin) g += '<g class="wm-p" data-p="' + ref + '" style="--c:' + col + '"><circle cx="' + f2(xy[0]) + '" cy="' + f2(xy[1]) + '" r="' + f2(R) + '" fill="#0d0a07" stroke="' + ring + '" stroke-width="' + f2(R * .22) + '"/>' +
+    var put = function (xy, k, ref, f, iconName, to) {
+      var col = colOf(k), ring = f && f !== 'N' && (k === 'fm') ? FCOL[f] : col, R0 = R;
+      if (to) R = (w < 600 ? 6.5 : 8) * vb[2] / w;   // a dock to a place with no map here: its icon, and where it goes
+      if (zin || to) g += '<g class="wm-p" data-p="' + ref + '" style="--c:' + col + '"><circle cx="' + f2(xy[0]) + '" cy="' + f2(xy[1]) + '" r="' + f2(R) + '" fill="#0d0a07" stroke="' + ring + '" stroke-width="' + f2(R * .22) + '"/>' +
         '<image href="' + ICON + iconName + '.jpg" x="' + f2(xy[0] - R * .7) + '" y="' + f2(xy[1] - R * .7) + '" width="' + f2(R * 1.4) + '" height="' + f2(R * 1.4) + '" clip-path="circle(50%)"/></g>';
       else g += '<circle class="wm-p wm-dot" data-p="' + ref + '" cx="' + f2(xy[0]) + '" cy="' + f2(xy[1]) + '" r="' + f2(R) + '" fill="' + ring + '" stroke-width="' + f2(R * .35) + '"/>';
-      n++;
+      if (to) g += '<text class="wm-port wm-off" x="' + f2(xy[0] + R * 1.5) + '" y="' + f2(xy[1]) + '" font-size="' + f2(12 * vb[2] / w) + '" stroke-width="' + f2(3.5 * vb[2] / w) + '">' + esc(to) + '</text>';
+      R = R0; n++;
     };
     // big layers first so the few (flight masters, dungeons) sit on top
     var order = D.L.slice().sort(function (a, b) { return b[4].length - a[4].length; });
@@ -156,7 +163,8 @@
     D.T.forEach(function (t, i) {   // in a zone: the docks; on both continents: a dock whose other end has no map here (Zephras Isle)
       if (!isOn(t[0]) || !facOk(t[1])) return;
       var off = t[2].some(function (s) { return !CONT[s[0]]; }); if (!S.z && !off) return;
-      t[2].forEach(function (s, j) { var xy = S.z ? inZone(S.z, s[0], s[1], s[2]) : outer(s[0], s[1], s[2]); if (xy && (!S.z || inBox(xy))) put(xy, t[0], 't:' + i + ':' + j, t[1], TRAVEL.filter(function (x) { return x[0] === t[0]; })[0][2]); });
+      var away = t[2].filter(function (s) { return !CONT[s[0]]; }).map(function (s) { return s[3]; }).join(', ');
+      t[2].forEach(function (s, j) { var xy = S.z ? inZone(S.z, s[0], s[1], s[2]) : outer(s[0], s[1], s[2]); if (xy && (!S.z || inBox(xy))) put(xy, t[0], 't:' + i + ':' + j, t[1], TRAVEL.filter(function (x) { return x[0] === t[0]; })[0][2], S.z ? '' : ({ boat: 'Boat', zeppelin: 'Zeppelin', tram: 'Tram' })[t[0]] + ' to ' + away); });
     });
     return g;
   }
@@ -165,19 +173,28 @@
     var vb = view(), w = mv.clientWidth || 800, sig = String(S.z), svg = mv.firstChild;   // the look changes in place (no new map: no flash)
     if (!svg || mv.dataset.sig !== sig) {
       var wb = S.z ? { base: '', labels: '' } : MB.world(D.z);
-      mv.innerHTML = '<svg class="' + (S.z ? 'wm-zone' : 'gm-world wm-world') + '" preserveAspectRatio="xMidYMid slice"><g class="wm-base">' + wb.base + '</g><g class="wm-lines"></g>' + wb.labels + '<g class="wm-pins"></g></svg>';
+      mv.innerHTML = '<svg class="' + (S.z ? 'wm-zone' : 'gm-world wm-world') + '" preserveAspectRatio="xMidYMid slice"><g class="wm-base">' + wb.base + '</g><g class="wm-lines"></g>' + wb.labels + '<g class="wm-pins"></g><g class="wm-ports"></g></svg>';
       svg = mv.firstChild; mv.dataset.sig = sig;
     }
     svg.setAttribute('viewBox', vb.map(f2).join(' '));
     if (S.z) MB.patch(svg.querySelector('.wm-base'), MB.zone(S.z, vb).h + MB.zoneFrame(S.z, D.z));   // a zone: the rest dimmed, neighbours open on a click
     MB.patch(svg.querySelector('.wm-lines'), lines());
     MB.patch(svg.querySelector('.wm-pins'), pins(vb, w));
-    if (!S.z) MB.ground(svg, vb, V.s, '.wm-p');   // after the pins: a zone name never sits under one
-    root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : V.s <= 1; });
+    if (!S.z) MB.ground(svg, vb, V.s, '.wm-p, .wm-off');   // after the pins: a zone name never sits under one
+    MB.patch(svg.querySelector('.wm-ports'), ports(vb, w));
+    root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : !S.z && V.s <= 1; });   // in a zone, out goes on to both continents
   }
-  function lines1() { var g = root.querySelector('.wm-lines'); if (g) MB.patch(g, lines()); }   // only the lines (a flight master under the mouse)
+  function lines1() {
+    var g = root.querySelector('.wm-lines'), mv = root.querySelector('.gm-mv'); if (!g) return; MB.patch(g, lines());
+    var pg = root.querySelector('.wm-ports'); if (pg) MB.patch(pg, ports(view(), mv.clientWidth || 800));
+  }   // only the lines (a flight master under the mouse)
   function zoom(f, fx, fy) {
-    var vb = view(), s2 = cl(V.s * f, 1, MB.maxZoom(S.z)); if (s2 === V.s) return;
+    var vb = view();
+    if (S.z && V.s * f < MB.ZMIN - 1e-6) {   // zoomed out past the zone: both continents, at the same place
+      var o = MB.zoneOut(S.z, vb); if (!o) return;
+      S.z = 0; V = { s: cl(o.s * Math.max(f, .62), 1, 16), cx: o.cx, cy: o.cy }; unpin(); S.hl = ''; render(); return;
+    }
+    var s2 = cl(V.s * f, S.z ? MB.ZMIN : 1, MB.maxZoom(S.z)); if (s2 === V.s) return;
     fx = fx == null ? .5 : fx; fy = fy == null ? .5 : fy;
     var ax = vb[0] + fx * vb[2], ay = vb[1] + fy * vb[3];
     V.s = s2; var W = 100 / s2, H = W * AR;
@@ -212,6 +229,24 @@
       '<small>' + esc(zoneName(p[0])) + ' ' + (+p[1]).toFixed(1) + ', ' + (+p[2]).toFixed(1) + '</small>' +
       '<button type="button" class="wm-way" data-way="' + esc(way(p[0], p[1], p[2])) + '">Copy /way</button>';
   }
+  // spotlight (Jun picked it 5 Dec): the line under the mouse or its dock stands out, the others fade, and its ports are named at its ends
+  function ports(vb, w) {
+    var lg = root.querySelector('.wm-lines'); if (lg) lg.classList.toggle('focus', !!S.hl);
+    if (!S.hl) return '';
+    var k = vb[2] / w, a = S.hl.split(':'), st = [];
+    if (a[0] === 't') { var t = D.T[+a[1]]; if (!t) return ''; st = t[2].map(function (s) { return [S.z ? inZone(S.z, s[0], s[1], s[2]) : outer(s[0], s[1], s[2]), s[3]]; }); }
+    else { var e = D.F.e[+a[1]]; if (!e) return ''; st = [e[0], e[1]].map(function (j) { var n = D.F.n[j]; return [at(n[0], n[1], n[2]), n[3].split(',')[0]]; }); }
+    st = st.filter(function (x) { return x[0]; });
+    return st.map(function (x, i) {
+      var o = st.length > 1 ? st[i ? i - 1 : 1][0] : x[0], right = o[0] <= x[0][0];   // the name on the far side from the line
+      return '<text class="wm-port" x="' + f2(x[0][0] + (right ? 10 : -10) * k) + '" y="' + f2(x[0][1]) + '" font-size="' + f2(13 * k) + '" stroke-width="' + f2(3.5 * k) + '" text-anchor="' + (right ? 'start' : 'end') + '">' + esc(x[1]) + '</text>';
+    }).join('');
+  }
+  function lineSide(g) {   // a line's card goes beside the line, not along it, so the port names at its ends stay clear
+    var b = g.querySelector('.wm-tr, .wm-fp'), n = b && b.getTotalLength ? b.getTotalLength() : 0; if (!n) return null;
+    var p = b.getPointAtLength(0), q = b.getPointAtLength(n), dx = q.x - p.x, dy = q.y - p.y;
+    return dx || dy ? [-dy, dx] : null;   // show() puts the card on the side away from this
+  }
   function lineCard(g) {
     if (g.dataset.fp != null) { var e = D.F.e[+g.dataset.fp]; return '<span class="gm-tl">' + ic('inv_misc_map_01') + '<span><b>' + esc(D.F.n[e[0]][3].split(',')[0]) + ' &harr; ' + esc(D.F.n[e[1]][3].split(',')[0]) + '</b><em>Flight route</em></span></span>'; }
     var t = D.T[+g.dataset.t];
@@ -241,8 +276,12 @@
       if (top < 6 || top + th > bx.height - 6) top = away[1] < 0 ? my - 14 - th : my + 14;
     }
     if (!away) { left = mx + 14 + tw > bx.width - 6 ? mx - 14 - tw : mx + 14; top = my - th / 2; }
-    tp.style.left = cl(left, 6, bx.width - tw - 6) + 'px';
-    tp.style.top = cl(top, 6, bx.height - th - 6) + 'px';
+    // never over a port name of the line in the spotlight: else the first of over, under, left of, right of the mouse that is clear
+    var ports = [].map.call(root.querySelectorAll('.wm-port'), function (t) { var r = t.getBoundingClientRect(); return [r.left - bx.left - 4, r.top - bx.top - 4, r.right - bx.left + 4, r.bottom - bx.top + 4]; });
+    var fit = function (l, t) { l = cl(l, 6, bx.width - tw - 6); t = cl(t, 6, bx.height - th - 6); return ports.some(function (q) { return l < q[2] && l + tw > q[0] && t < q[3] && t + th > q[1]; }) ? null : [l, t]; };
+    var at = fit(left, top) || fit(mx - tw / 2, my - 16 - th) || fit(mx - tw / 2, my + 16) || fit(mx - 16 - tw, my - th / 2) || fit(mx + 16, my - th / 2) || [cl(left, 6, bx.width - tw - 6), cl(top, 6, bx.height - th - 6)];
+    tp.style.left = at[0] + 'px';
+    tp.style.top = at[1] + 'px';
   }
   function place() {}
   function unpin() { var had = S.pin && /^fm:/.test(S.pin.ref); S.pin = null; if (had) lines1(); var tp = tip(); if (tp) { tp.hidden = true; tp.classList.remove('pinned'); } }
@@ -288,9 +327,11 @@
     }
     if (S.pin || !m || e.target.closest('.wm-tip')) return;
     var p = e.target.closest('.wm-p'), ln = !p && e.target.closest('.wm-ln'), zo = !p && !ln && e.target.closest('.gm-zo');
-    var hf = p && /^fm:/.test(p.dataset.p) ? +p.dataset.p.slice(3) : -1; if (hf !== S.hfm) { S.hfm = hf; lines1(); }
+    var hf = p && /^fm:/.test(p.dataset.p) ? +p.dataset.p.slice(3) : -1;
+    var hl = ln ? (ln.dataset.t != null ? 't:' + ln.dataset.t : 'fp:' + ln.dataset.fp) : p && /^t:/.test(p.dataset.p) ? p.dataset.p.split(':').slice(0, 2).join(':') : '';
+    if (hf !== S.hfm || hl !== S.hl) { S.hfm = hf; S.hl = hl; lines1(); }
     if (p) { show(card(p.dataset.p), e.clientX, e.clientY, false, routeDir(p.dataset.p)); return; }
-    if (ln) { show(lineCard(ln), e.clientX, e.clientY); return; }
+    if (ln) { show(lineCard(ln), e.clientX, e.clientY, false, lineSide(ln)); return; }
     if (zo) {
       var um = +zo.dataset.z, c = [];
       D.L.forEach(function (l) { if (!isOn(l[0])) return; var n = l[4].filter(function (q) { return q[0] === um && facOk(q[5]); }).length; if (n) c.push([l, n]); });
@@ -308,9 +349,9 @@
     if (p) { S.pin = { ref: p.dataset.p }; lines1(); show(card(p.dataset.p), e.clientX, e.clientY, true, routeDir(p.dataset.p)); return; }   // a click keeps the card, with its links
     if (S.pin) { unpin(); return; }
     var zo = el && el.closest('.gm-zo');
-    if (zo) { S.z = +zo.dataset.z; V = { s: 1, cx: 50, cy: 50 * AR }; unpin(); render(); }
+    if (zo) { S.hl = ''; S.z = +zo.dataset.z; V = { s: 1, cx: 50, cy: 50 * AR }; unpin(); render(); }
   });
-  root.addEventListener('pointerleave', function () { if (S.hfm >= 0) { S.hfm = -1; lines1(); } if (!S.pin) { var tp = tip(); if (tp) tp.hidden = true; } });
+  root.addEventListener('pointerleave', function () { if (S.hfm >= 0 || S.hl) { S.hfm = -1; S.hl = ''; lines1(); } if (!S.pin) { var tp = tip(); if (tp) tp.hidden = true; } });
   root.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { unpin(); return; }
     if (!e.target.closest('.wm-map')) return;
