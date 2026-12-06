@@ -395,6 +395,20 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
     } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
     await pg.context().close();
   }
+  // the 14 days of AH history (~900 KB a house) only on pages that draw them (6 Dec): recipe, item list, Best gear and
+  // Waylaid Crates use the hourly prices alone; an item page's price chart asks for the history
+  {
+    const bad = [];
+    for (const [p, want] of [['recipe/2385', false], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
+      const pg = await newPage(), got = { raw: 0, hist: 0 };
+      pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizh\?/.test(u)) got.hist++; });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+      if (!got.raw || !!got.hist !== want) bad.push(p + ' ' + JSON.stringify(got));
+      await pg.context().close();
+    }
+    bad.length ? fail('light', 'AH history', 'history fetched where unused (or missing): ' + bad.join(' | '))
+      : ok('light', 'AH history', 'recipe, item list, Best gear, Waylaid Crates: hourly prices only; item page: prices + history');
+  }
 
   // ---- update: the side panel says when a newer addon is out ----
   console.log('update: addon versions and the side panel Update tag');
