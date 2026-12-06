@@ -100,7 +100,12 @@ fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] 
 const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(DUNQ));
 // wearing Robe of Evocation and Subterranean Cape (Ragefire Chasm drops), nothing on the wrists or in the hands
 fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14150,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
-  `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n}\n`);
+  `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n` +
+  // your loot log (Gear Snapshot 1.9+): Bazzalan looted 4 times, Satyrskin Cloak seen twice, Linen Cloth (white) and a cape off another boss's list
+  // bags (Gear Snapshot 1.7+): Satyrskin Cloak (an upgrade) already in this character's bags, Chasm Walkers and Crystalline
+  // Cuffs (soulbound: an upgrade an alt can't pass over, so it stays "for you") in an alt's bank
+  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[273005] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[273007] = 1,\n[14148] = 1,\n},\n},\n},\n},\n` +
+  `["loot"] = {\n["m"] = {\n[11519] = {\n["n"] = 4,\n["c"] = 120,\n["i"] = {\n[273005] = 2,\n[2589] = 3,\n[14149] = 1,\n},\n},\n},\n},\n}\n`);
 // a level 40 Warlock with no points in Demonology (Class macros: a talent macro it can't have greys out, 5 Dec)
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
 fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
@@ -845,15 +850,32 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
     // drops that beat what you wear now (wowf.io idea #8): the same verdict as the Items pages, never on what you can't use
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.loot .tg.wu').length > 0), 10000);
-    const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
+    const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
     const line = await pg.evaluate(() => (document.getElementById('dans') || {}).textContent || '');
     const cls = await pg.evaluate(() => (document.getElementById('cls') || {}).value);
-    const pc = await pg.evaluate(() => [...document.querySelectorAll('.loot .pc')].every(e => e.title === 'Drop chance'));
+    const pc = await pg.evaluate(() => [...document.querySelectorAll('.loot .pc')].every(e => e.title === 'Drop chance (Dungeon Journal)'));
     console.log('    worn marks: ' + JSON.stringify(wu));
     // the file wears a two-hand staff: one-handers are scored against it (weapons are one slot), never as an "empty slot" (board, 5 Dec)
-    !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && /^▲ \+\d/.test(wu['Satyrskin Cloak']) && cls === 'Warlock' && pc &&
-      /^Worth a run now: Satyrskin Cloak \+[\d.]+ and Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
+    !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && wu['Satyrskin Cloak'] === '▲ equip it' && cls === 'Warlock' && pc &&
+      /^Worth a run now: Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
+    // your own kills (board 5 Dec): bosses matched to your loot log by creature id; a count ("2 of 4 kills"), never a guessed %
+    const yo = await pg.evaluate(() => [...document.querySelectorAll('#bosses .boss')].map(b => ({ n: b.querySelector('.bname').textContent, k: (b.querySelector('.bh .tg.yo') || {}).textContent || '',
+      rows: Object.fromEntries([...b.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.yo') || {}).textContent || ''])), x: (b.querySelector('.yo-x') || {}).textContent || '', up: (b.querySelector('.bh .tg.wu') || {}).textContent || '' })));
+    const bz = yo.find(b => b.n === 'Bazzalan') || {};
+    bz.k === '4 kills by you' && bz.rows['Satyrskin Cloak'] === '2/4' && bz.rows['Searing Dagger'] === '0/4' && bz.x === 'Also dropped for you: Subterranean Cape (1 in 4)' &&
+      yo.filter(b => b.n !== 'Bazzalan').every(b => !b.k && !b.x && Object.values(b.rows).every(v => !v))
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'your kills from the loot log: Bazzalan "4 kills by you", cloak 2/4, dagger 0/4, the cape off another list, nothing on other bosses')
+      : fail('dungeon', '/dungeons/#ragefire-chasm', 'your kills: ' + JSON.stringify(yo).slice(0, 500));
+    // what you already have, one quiet word on the slot line (FDJ "you have it", board 5 Dec): worn, your bags, an alt
+    const hv = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.sl .hv') || {}).textContent || ''])));
+    hv['Robe of Evocation'] === '✓ you wear it' && hv['Subterranean Cape'] === '✓ you wear it' && hv['Satyrskin Cloak'] === '✓ in your bags' && hv['Chasm Walkers'] === '✓ on Altchar' && hv['Crystalline Cuffs'] === '✓ on Altchar' &&
+      Object.entries(hv).filter(([, v]) => v).length === 5
+      && !yo.find(b => b.n === 'Bazzalan').up && yo.find(b => b.n === 'Taragaman the Hungerer').up === '▲ 1 for you'
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'loot you have: worn, in your bags, on an alt; an upgrade in your bags says "equip it" and isn\'t counted on the boss') : fail('dungeon', '/dungeons/#ragefire-chasm', 'you have it: ' + JSON.stringify(hv));
+    // every boss the page can match by creature id has one (scripts/dungeon_boss_ids.py)
+    const ids = await pg.evaluate(() => fetch('/dungeons/data/dungeons.json').then(r => r.json()).then(j => { let n = 0, w = 0; j.d.forEach(d => d.b.forEach(b => { if (!b.tr && !b.ch) { n++; if (b.id && b.id.length) w++; } })); return [w, n]; }));
+    ids[0] >= 280 && ids[0] / ids[1] > 0.9 ? ok('dungeon', '/dungeons/', ids[0] + ' of ' + ids[1] + ' bosses have creature ids') : fail('dungeon', '/dungeons/', 'bosses with creature ids: ' + ids.join(' of ') + ' (run scripts/dungeon_boss_ids.py)');
     // an off-hand item next to a two-hander: not an empty slot, it needs a one-hander
     // every verdict the box ever shows is kept: a slow answer must never flash (or leave) "Fills an empty slot" next to the staff (live check, 5 Dec)
     await pg.addInitScript(() => { window.__verd = []; new MutationObserver(() => document.querySelectorAll('.hd-up .hd-verdict').forEach(v => { if (window.__verd[window.__verd.length - 1] !== v.textContent) window.__verd.push(v.textContent); })).observe(document, { childList: true, subtree: true, characterData: true }); });
