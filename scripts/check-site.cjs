@@ -928,6 +928,29 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- profspeed: Profession leveling's route math stays fast enough for a phone (site speed, 6 Dec: the page took 30 s to show a route on a
+  // Pixel 7 because every plan built new key strings millions of times; the same plans now take a quarter of the time) ----
+  console.log('profspeed: the route math for every profession, with patterns');
+  {
+    const p = 'profession-leveling/', html = fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8');
+    const eng = html.match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m), dsrc = (html.match(/src="\/(data\/profession-leveling-DATA-[0-9a-f]+\.js)"/) || [])[1];
+    if (!eng || !dsrc) fail('profspeed', '/' + p, 'could not find the route math or its data file in the page');
+    else {
+      const { ENGINE, DATA } = new Function(fs.readFileSync(path.join(ROOT, dsrc), 'utf8') + '\n' + eng[0] + '\nreturn { ENGINE, DATA };')();
+      const price = id => ({ c: id * 7919 % 5000 + 100, src: 'ah' });   // made-up prices: the same work every run
+      const per = []; let all = 0;
+      for (const prof of Object.keys(DATA.profs)) {
+        if (!DATA.profs[prof].recipes || !DATA.profs[prof].parts) continue;
+        const opts = { price, sell: true, de: prof === 'tailoring', deFactor: 1, patterns: true, profit: false, perCraft: 0, ownedRods: new Set(), known: new Set(), banned: new Set(), deFull: new Set() };
+        const t = Date.now(), pl = ENGINE.make(DATA, prof, opts).plan(1, 300), ms = Date.now() - t; all += ms; per.push(prof + ' ' + ms);
+        if (!pl.res.steps.length || pl.res.total <= 0) fail('profspeed', '/' + p, prof + ': no route');
+      }
+      // 6 Dec on the build machine: 5.5 s before, 1.3 s after; 3.5 s leaves room for a slow runner and still catches the old cost
+      all < 3500 ? ok('profspeed', '/' + p, `every profession's route with patterns in ${all} ms (${per.join(', ')})`)
+        : fail('profspeed', '/' + p, `route math took ${all} ms, over 3.5 s (${per.join(', ')}): something made the planner slow again`);
+    }
+  }
+
   // ---- profinfo: Profession leveling's ranks, training cost, your trainer on a map, level warnings, pairs with (5 Dec, wowf.io idea 6) ----
   console.log('profinfo: ranks, training cost, trainer map, level warning, pairs with');
   {
