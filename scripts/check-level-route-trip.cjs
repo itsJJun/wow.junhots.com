@@ -92,6 +92,12 @@ const HOOK = `
         if (s.t === 'do') seen[s.q] = 1;
         else if (s.t === 'turnin' && !seen[s.q] && !(logQ.get(s.q) || {}).ready && dl[s.q] && dl[s.q].some(function (x) { return !inLogDone(x); }) && (logQ.has(s.q) || rows.some(function (y) { return y.k === 'step' && y.n >= hh && y.n < r.n && !isDone(y) && stepsOf(y).some(function (x) { return x.q === s.q && x.t === 'accept'; }); })))   // (a quest you have, or pick up on the way first)
           bad.push(['hand-in without its objective', 'route ahead line ' + (r.i + 1) + ': turnin ' + nm(s.q) + ' (' + s.q + ')']); }); });
+      // a lead-in quest the game no longer offers (the quest it leads to is in your log or done, per your game files) is
+      // never a line to do, on the trip or the route ahead (Jun 6 Dec: sent to Yuka Screwspigot with Ribbly Screwspigot
+      // already in the log)
+      var gd = new Set((snap && snap.done) || []);
+      rows.forEach(function (r) { if (r.k !== 'step' || r.n < hh && L0.every(function (st) { return st.rows.indexOf(r) < 0; }) || isDone(r) || hidden(r.s)) return;
+        stepsOf(r).forEach(function (s) { var t = s.q && BREAD[s.q]; if (t && s.t === 'accept' && !logQ.has(s.q) && !gd.has(s.q) && !doneQ.has(s.q) && (logQ.has(t) || gd.has(t))) bad.push(['lead-in quest after the quest it leads to', 'line ' + (r.i + 1) + ': accept ' + nm(s.q) + ' (' + s.q + '), leads to ' + nm(t) + ' (' + t + ')']); }); });
       return { n: L0.length, bad: bad };
     }
   };

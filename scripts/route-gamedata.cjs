@@ -29,7 +29,8 @@ function find(R, D) {
   });
   return out;
 }
-module.exports = { find };
+function maps(D) { return load(D).um; }
+module.exports = { find, maps };
 if (require.main === module) {
   const D = path.join(__dirname, '..', 'public', 'level-route', 'data'), QA = JSON.parse(fs.readFileSync(path.join(D, 'quests-all.json'))).q;
   let n = 0; const by = {};

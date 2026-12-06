@@ -82,6 +82,15 @@ def left_short(why):
     m = re.match(r'needs (.+), which was dropped$', why)
     if m: return 'needs ' + m.group(1) + ' (off route)'
     if 'holiday' in why: return 'holiday quest'
+    # the weigh pass's reasons (6 Dec: every quest on the route or a reason), in a few words
+    m = re.match(r'slower: .*; the route reaches 60 (?:about (\d+) min (later with it|sooner without it)|no sooner with it)$', why)
+    if m: return '%s min faster without it' % m.group(1) if m.group(1) else 'no faster with it'
+    if why.startswith('not worth the time'): return 'not worth the time'
+    if why.startswith('quest log full there'): return 'quest log full there'
+    if why.startswith(('giver or hand-in place unknown', 'objective place unknown')): return 'no known place'
+    if why.startswith('the route is never near'): return 'never near the route at its level'
+    m = re.match(r'needs (.+?) first, which the route leaves out$', why) or re.match(r'needs (.+), which the route leaves out \(slower\)$', why)
+    if m: return 'needs ' + m.group(1) + ' (off route)'
     return re.sub(r'^not (for this character|on the route): ', '', why)
 
 
