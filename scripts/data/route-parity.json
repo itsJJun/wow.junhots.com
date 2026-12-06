@@ -355,9 +355,10 @@
   },
   "page:eitherDone": {
    "addon": "Core.lua ns.EitherDone (0.3.42) / Live.lua ForMe",
-   "fp": "08c111497516",
-   "status": "live",
-   "test": "train_test"
+   "fp": "47aee5f212df",
+   "status": "todo",
+   "test": "train_test",
+   "why": "Not yet (6 Dec, Yuka Screwspigot with Ribbly Screwspigot in the log): a lead-in quest (BREAD, quest-extra 'b') counts as done once the quest it leads to is in your log or done, so it never shows as a line to do"
   },
   "page:el": {
    "status": "page",

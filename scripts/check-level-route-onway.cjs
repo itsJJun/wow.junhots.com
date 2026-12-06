@@ -90,9 +90,9 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
   // (its XP where you'd be then, against the route's own pace there)
   var cost = function (c, stops) { var base = []; for (var i = 0; i + 1 < stops.length; i++) base.push(stops[i + 1].h ? 0 : rt(stops[i], stops[i + 1]));
     var bestD = 1e9, bx = 0, ok = false;
-    for (var i = 0; i + 1 < stops.length; i++) { var A = stops[i], B = stops[i + 1]; if (!B.h && A.map !== c.E.map && B.map !== c.E.map || (c.x[1] || 0) <= greyAt(A.lv)) continue;
+    for (var i = 0; i + 1 < stops.length; i++) { var A = stops[i], B = stops[i + 1], lA = Math.max(L, A.lv); if (!B.h && A.map !== c.E.map && B.map !== c.E.map || (c.x[1] || 0) <= greyAt(lA)) continue;   // (at your level when the route line's is lower, as the page: CI 6 Dec)
       var t = 0, cur = A; if (c.O) { t += rt(cur, c.O) + c.x[20]; cur = c.O; } t += rt(cur, c.E) + 10 + (B.h ? 0 : rt(c.E, B)) - base[i];
-      var xp = Math.round(c.x[17] * xpf(A.lv - c.x[1])); if (t < 1e8 && xp / Math.max(60, t) >= pay * lvPace(A.lv) && (!ok || t < bestD)) { ok = true; bestD = t; bx = xp; c.pair = A.i + '>' + B.i + ' base ' + Math.round(base[i]) + ' d(AB) ' + Math.round(Math.hypot(A.x - B.x, A.y - B.y)); } }
+      var xp = Math.round(c.x[17] * xpf(lA - c.x[1])); if (t < 1e8 && xp / Math.max(60, t) >= pay * lvPace(lA) && (!ok || t < bestD)) { ok = true; bestD = t; bx = xp; c.pair = A.i + '>' + B.i + ' base ' + Math.round(base[i]) + ' d(AB) ' + Math.round(Math.hypot(A.x - B.x, A.y - B.y)); } }
     return { ok: ok, d: bestD, xp: bx }; };
   pk.forEach(function (c) { var k = cost(c, stops); if (c.pin || k.ok) test.push({ q: c.q, ready: c.ready, d: Math.round(k.d), xp: k.xp, pair: c.pair, x: c.x, E: c.E, O: c.O, pin: c.pin }); });
   var info = pk.map(function (c) { return c.q + ':' + Math.round(c.nr); }).join(' ') + ' | ' + test.map(function (c) { return c.q + ' ' + c.d + 's ' + c.xp; }).join(', ') + ' | pace ' + lvPace(L);

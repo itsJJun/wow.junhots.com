@@ -97,8 +97,20 @@ def a_gather_has_do():
     return bad
 
 
+def a_breadcrumbs_known():
+    """Yuka Screwspigot (6 Dec): the route page knows every lead-in quest (BREAD) the Questie Forever data has, so one
+    whose quest it leads to is in your log or done is never offered."""
+    import re
+    want = {int(k): v['b'] for k, v in json.load(open(os.path.join(ROOT, 'scripts/data/quest-extra.json')))['q'].items() if 'b' in v}
+    m = re.search(r'var BREAD = \{([0-9:,]*)\};', open(os.path.join(ROOT, 'public/level-route/index.html')).read())
+    if not m:
+        return ['public/level-route/index.html: no BREAD table']
+    got = {int(a): int(b) for a, b in (x.split(':') for x in m.group(1).split(',') if x)}
+    return ['lead-in %d -> %s on the page, %s in quest-extra.json' % (q, got.get(q), want.get(q)) for q in sorted(set(want) | set(got)) if got.get(q) != want.get(q)]
+
+
 ASSERT = {'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
-          'live-matches-main': a_live_matches_main}
+          'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:
