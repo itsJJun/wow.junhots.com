@@ -421,6 +421,49 @@ def check_log(d, fp, rep, log, since=None):
                  f'addon\'s scripts; the first "script ran too long" line names the addon that caused it)')
 
 
+def _ver(v):
+    return tuple(int(x) for x in re.findall(r'\d+', v or ''))
+
+
+def _toc_version(text):
+    m = re.search(r'^##\s*Version:\s*(\S+)', text, re.M)
+    return m.group(1) if m else ''
+
+
+def check_stale(arg, d, fp, rep):
+    """A source folder older than a build of the same addon next to it (5 Dec: junhots-map/src stayed 0.2.4 while
+    work/ held 0.2.8 with the new kit; gating src failed on fixes that had already shipped)."""
+    if arg.lower().endswith('.zip') or not os.path.isdir(arg):
+        return
+    here, area = os.path.abspath(d), os.path.dirname(os.path.abspath(d))
+    parts = here.split(os.sep)
+    srcs = [i for i, x in enumerate(parts[:-1]) if x == 'src']
+    if srcs:
+        area = os.sep.join(parts[:srcs[-1]])
+    name, mine, best = fp['addon'], _ver(fp['version']), None
+    toc = f'{name}/{name}.toc'
+    for root, dirs, files in os.walk(area):
+        if os.path.abspath(root).startswith(here) or root[len(area):].count(os.sep) >= 3:
+            dirs[:] = []
+            continue
+        for f in files:
+            p, v = os.path.join(root, f), ''
+            try:
+                if f.lower().endswith('.zip'):
+                    with zipfile.ZipFile(p) as z:
+                        if toc in z.namelist():
+                            v = _toc_version(z.read(toc).decode('utf-8', 'replace'))
+                elif f == name + '.toc':
+                    v = _toc_version(open(p, encoding='utf-8', errors='replace').read())
+            except Exception:
+                continue
+            if v and _ver(v) > mine and (not best or _ver(v) > _ver(best[0])):
+                best = (v, p)
+    if best:
+        rep.warn(f'this folder is {fp["version"]} but {best[1]} holds {best[0]}: gate the newest build, and copy it '
+                 f'back into this folder so other threads and the gate see the shipped code')
+
+
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -456,6 +499,7 @@ def main():
         else:
             rep.note(f'compared with {len(others)} other addons: ' + ', '.join(sorted(others)))
         check_static(d, fp, rep, others)
+        check_stale(a.addon, d, fp, rep)
         if not a.no_load:
             import loadtest
             loadtest.run(d, rep, svs=a.sv, budget_ms=a.budget_ms, others=a.others, player=a.player)

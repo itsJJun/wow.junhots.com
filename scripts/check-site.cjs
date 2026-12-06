@@ -932,16 +932,19 @@ function pages() {
   // CLS 0.24; the item, recipe and quest lists drew their filters above the "Loading…" line, CLS up to 0.64). Phone size, 4x slower CPU, fast 4G. ----
   console.log('jumps: layout shift while each page loads');
   {
-    const JUMPS = ['class-spells/', 'rares/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/'];   // dungeons/ jumps too (0.42): fixed after its open PRs merge
-    for (const p of JUMPS) {
-      const ctx = await browser.newContext({ viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }), pg = await ctx.newPage();
+    const JUMPS = ['class-spells/', 'rares/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
+      'level-route/', 'farm-finder/', 'gear-upgrades/', 'vendor-flips/'];   // dungeons/ jumps too (0.42): fixed after its open PRs merge
+    // and on a desktop screen for the pages whose layout differs most there
+    const RUNS = JUMPS.map(p => [p, 'phone']).concat(['class-spells/', 'recipe/', 'quest/', 'level-route/', 'gear-upgrades/', 'vendor-flips/'].map(p => [p, 'desktop']));
+    for (const [p, dev] of RUNS) {
+      const ctx = await browser.newContext(dev === 'phone' ? { viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
       await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
       const cdp = await ctx.newCDPSession(pg); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
       await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 });   // fast 4G
       await pg.addInitScript(() => { window.__sh = []; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__sh.push([e.value, (e.sources || []).map(x => x.node && x.node.nodeType === 1 ? x.node.tagName.toLowerCase() + (x.node.id ? '#' + x.node.id : '') + (typeof x.node.className === 'string' && x.node.className ? '.' + x.node.className.trim().split(/\s+/)[0] : '') : '?').join(' ')]); }).observe({ type: 'layout-shift', buffered: true }); });
       await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
       const sh = await pg.evaluate(() => window.__sh), cls = sh.reduce((a, b) => a + b[0], 0);
-      cls < 0.1 ? ok('jumps', '/' + p, 'layout shift ' + cls.toFixed(3)) : fail('jumps', '/' + p, 'layout shift ' + cls.toFixed(3) + ' (0.1 at most): ' + sh.filter(x => x[0] > 0.01).map(x => x[0].toFixed(3) + ' ' + x[1]).join('; ').slice(0, 300));
+      cls < 0.1 ? ok('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3)) : fail('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3) + ' (0.1 at most): ' + sh.filter(x => x[0] > 0.01).map(x => x[0].toFixed(3) + ' ' + x[1]).join('; ').slice(0, 300));
       await ctx.close();
     }
   }
@@ -1390,11 +1393,13 @@ function pages() {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
-          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
+          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main'),
+          // the art is the biggest thing on a phone's first screen on most pages (LCP), and CSS finds it late: the page preloads it (speed, 6 Dec)
+          pre: !art || [...document.querySelectorAll('link[rel=preload][as=image]')].some(l => l.getAttribute('fetchpriority') === 'high' && art.style.getPropertyValue('--art').includes(l.getAttribute('href'))) };
       });
-      if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));
+      if (!((r.crest || r.own) && r.art && r.artOk && r.above && r.pre)) bad.push(u + ' ' + JSON.stringify(r));
     }
-    !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
+    !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page, art preloaded`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
     pg.missing.length ? fail('crest', '/', 'missing ' + pg.missing.slice(0, 3)) : 0;
     await pg.context().close();
   }
