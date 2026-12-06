@@ -93,6 +93,12 @@ fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1
 const GSPEC = path.join(TMP, 'gspec', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GSPEC));
 fs.writeFileSync(GSPEC, gearText(Math.floor(Date.now() / 1000) - 600).replace('["class"] = "WARLOCK",\n["race"] = "Orc",', '["class"] = "DRUID",\n["race"] = "Tauren",\n["addon"] = "1.16",\n["spec"] = "bear",\n["specFrom"] = "gear-you",'));
 fs.writeFileSync(SINGLE, snapText(1795000000));
+// Dungeons Tier 0: a level 58 Warlock wearing Dreadmist Mask, Bracers and Belt, the Robe in the bags; an alt's bank has
+// Dreadmist Wraps (binds when equipped: counts) and Dreadmist Mantle (binds on pickup: an alt can't pass it over, so it doesn't)
+const TIER0 = path.join(TMP, 'tier0', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TIER0));
+fs.writeFileSync(TIER0, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 58,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n` +
+  `["gear"] = {\n[1] = {\n["id"] = 16698,\n},\n[9] = {\n["id"] = 16703,\n},\n[6] = {\n["id"] = 16702,\n},\n},\n` +
+  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[16700] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[16701] = 1,\n[16705] = 1,\n},\n},\n},\n},\n}\n`);
 // gathering map: a character with Herbalism 150 and Mining 80
 const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GATHER));
 fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
@@ -939,6 +945,69 @@ function pages() {
       return { tags: t.map(e => e.textContent), below: t.every(e => e.getBoundingClientRect().bottom <= p.getBoundingClientRect().top + 1), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
     tg && tg.tags.includes('starts inside') && new Set(tg.tags).size === tg.tags.length && tg.below && !tg.wide
       ? ok('dungeon', '/dungeons/#blackrock-depths (phone)', 'open quest: ' + tg.tags.join(', ') + ' under the title, above the quest text, once') : fail('dungeon', '/dungeons/#blackrock-depths (phone)', 'tags: ' + JSON.stringify(tg));
+    await ph.context().close();
+  }
+
+  // ---- dungeon: Tier 0 sets (5 Dec, the Journal's Tier Sets page): your class's set on every dungeon that drops a piece ----
+  console.log('dungeon: tier 0');
+  {
+    // data: nine sets, one class each, one piece per slot, every piece dropped by a boss on this page, bonuses filled in
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), ts = D.ts || [];
+    const loot = new Set(D.d.flatMap(d => d.b.flatMap(b => b.l.map(x => x[0]))));
+    const bad = ts.filter(t => t[3].length !== 8 || new Set(t[3]).size !== 8 || t[3].some(i => !loot.has(i) || !D.it[i]) || t[4].length < 5 || t[4].some(b => /\$|\{/.test(b[1])));
+    const dm = (ts.find(t => t[0] === 'Warlock') || [])[4] || [];
+    ts.length === 9 && new Set(ts.map(t => t[0])).size === 9 && !bad.length && dm[0] && dm[0][1] === '+8 All Resistances.' && /by up to 18\.$/.test(dm[1][1])
+      ? ok('dungeon', 'dungeons.json', `Tier 0: 9 sets, 72 pieces, all dropped by a boss here; Dreadmist bonuses as the game has them ("${dm[0][1]}")`)
+      : fail('dungeon', 'dungeons.json', 'Tier 0 data: ' + JSON.stringify({ n: ts.length, bad: bad.map(t => t[2]), dm }).slice(0, 500));
+    const pg = await newPage();
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    const rfc = await pg.evaluate(() => document.getElementById('tsSec').hidden);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TIER0);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => { location.hash = '#scholomance'; });
+    await until(pg, () => pg.evaluate(() => !document.getElementById('tsSec').hidden && /Scholomance/.test(document.title)), 8000);
+    await until(pg, () => pg.evaluate(() => /on Altchar/.test(document.getElementById('ts').textContent)), 6000);   // the alt's bind types load after
+    const read = () => pg.evaluate(() => ({ sum: document.getElementById('tsSum').textContent, rows: [...document.querySelectorAll('#ts li')].map(li => ({ n: li.querySelector('.nm').textContent, here: li.classList.contains('here'),
+      w: li.querySelector('.w').textContent, y: li.querySelector('.y').textContent, tip: [...li.querySelectorAll('.src')].map(e => e.title).join('|') })), on: document.querySelectorAll('.ts-bon li.on').length,
+      bon: document.querySelector('.ts-bon summary').textContent, nx: [...document.querySelectorAll('.ts-bon li')].map(li => (li.querySelector('.nx') || {}).textContent || '') }));
+    const a = await read(), row = n => a.rows.find(r => r.n === n) || {};
+    // 4 of 8 here: Mask (Gandling), Mantle (Jandice), Wraps (Polkelt), Belt (trash); you have 5, wear 3, so the 2- and 3-piece bonuses are on
+    // board 5 Dec: what you have but don't wear says what to do, and the bonus it reaches says which pieces; trash is one calm word with the
+    // monsters in the hover; a drop with no % says so in the hover
+    a.sum === 'Dreadmist Raiment (Warlock) · 4 of 8 drop here · you have 5' && a.rows.length === 8 && a.rows.filter(r => r.here).length === 4 && a.rows.every(r => r.w)
+      && row('Dreadmist Wraps').y === '✓ on Altchar · mail it over' && row('Dreadmist Mantle').y === '' && row('Dreadmist Robe').y === '✓ in your bags · equip it' && /^Upper Spire: General Drakkisath \d+%$/.test(row('Dreadmist Robe').w)
+      && a.on === 2 && /you wear 3 of 8, your own pieces reach 5/.test(a.bon) && a.nx[2] === 'Equip your Dreadmist Robe' && a.nx[3] === 'Equip your Dreadmist Robe and Dreadmist Wraps (on Altchar)' && !a.nx[4]
+      && row('Dreadmist Belt').w === 'Scholomance trash · Stratholme: Living trash · Stratholme: Undead trash'.replace(/ · /g, '') && /^Monsters: Scholomance Necromancer/.test(row('Dreadmist Belt').tip)
+      && /Drop chance not in our data/.test(row('Dreadmist Wraps').tip) && rfc
+      ? ok('dungeon', '/dungeons/#scholomance', 'Tier 0: "' + a.sum + '"; Robe "in your bags · equip it", Wraps "on Altchar · mail it over", soulbound Mantle not counted; 4 pieces: "Equip your Dreadmist Robe"; Belt: "Scholomance trash" (monsters in the hover); hidden on Ragefire')
+      : fail('dungeon', '/dungeons/#scholomance', 'Tier 0: ' + JSON.stringify({ a, rfc }).slice(0, 900));
+    // a boss here opens in Bosses; another dungeon's name goes there, and the rows follow
+    await pg.locator('#ts button[data-tb]', { hasText: 'Jandice Barov' }).click(); await pg.waitForTimeout(200);
+    const op = await pg.evaluate(() => [...document.querySelectorAll('#bosses .boss.open .bname')].map(e => e.textContent).join());
+    await pg.locator('#ts button[data-d="stratholme-undead"]').first().click();
+    await until(pg, () => pg.evaluate(() => /Stratholme: Undead/.test(document.title)), 6000);
+    const b = await read();
+    await pg.selectOption('#cls', 'Mage'); await pg.waitForTimeout(800);
+    const mg = await pg.evaluate(() => document.getElementById('tsSum').textContent);
+    op === 'Jandice Barov' && /3 of 8 drop here/.test(b.sum) && (b.rows.find(r => r.n === 'Dreadmist Leggings') || {}).here && /^Magister's Regalia \(Mage\)/.test(mg)
+      ? ok('dungeon', '/dungeons/#stratholme-undead', 'Tier 0: Jandice Barov opens her boss row; "Stratholme: Undead" goes there (3 of 8 here); Mage shows Magister\'s Regalia')
+      : fail('dungeon', '/dungeons/#stratholme-undead', 'Tier 0 clicks: ' + JSON.stringify({ op, sum: b.sum, mg }));
+    pg.errs.length ? fail('dungeon', '/dungeons/ tier 0', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    // phone: every place it drops stays on screen, one per line
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#scholomance', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
+    await ph.selectOption('#race', 'Orc').catch(() => {}); await ph.waitForTimeout(200); await ph.selectOption('#cls', 'Warlock').catch(() => {}); await ph.waitForTimeout(600);
+    // and the counts sit on their own line under the set's name; the heading's 0 is a digit, not the display font's O-like zero
+    const pw = await ph.evaluate(() => { const s = [...document.querySelectorAll('#ts .src')], n = document.querySelector('#tsSum .tsn'), z = document.querySelector('#tsSec h2 .num'), r = document.createRange();
+      r.selectNodeContents(document.getElementById('tsSum').lastChild); const cnt = r.getBoundingClientRect();
+      return { n: s.length, out: s.filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.textContent), wide: document.documentElement.scrollWidth > innerWidth + 1,
+        own: n && cnt.top >= n.getBoundingClientRect().bottom - 1 && /^4 of 8 drop here/.test(r.toString().trim()), zero: z && !/Marcellus/.test(getComputedStyle(z).fontFamily) }; });
+    pw.n >= 8 && !pw.out.length && !pw.wide && pw.own && pw.zero ? ok('dungeon', '/dungeons/#scholomance (phone)', `Tier 0: all ${pw.n} drop places fit on a 390 px screen; counts on their own line; the 0 is a digit`)
+      : fail('dungeon', '/dungeons/#scholomance (phone)', 'Tier 0 phone: ' + JSON.stringify(pw));
     await ph.context().close();
   }
 
