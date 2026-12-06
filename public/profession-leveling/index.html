@@ -1421,31 +1421,51 @@ const ENGINE = (function () {
     const rodLearn = {}; Object.entries(rods).forEach(([t, rid]) => { const rr = P.recipes.find(z => z.id === rid); rodLearn[t] = rr ? rr.l : 0; });
     const byLevel = []; for (let s = 0; s <= 400; s++) byLevel.push([]);
     recs.forEach(x => { for (let s = x.r.l; s < x.r.s[2] && s <= 400; s++) byLevel[s].push(x); });
-    function usable(x, s, unlocked) {
+    // speed (site speed, 5 Dec: this ran millions of times per plan and built a new "p"/"t" key string on every call, 23 s on a
+    // phone): each recipe's unlock keys are worked out once here; same answers as before
+    recs.forEach(x => {
       const r = x.r;
-      if (r.l > s) return false;
-      if (r.src === "recipe" && r.buy && !(opts.known && opts.known.has(r.id)) && !unlocked.has("p" + r.id)) return false;
-      if (r.tools) for (const t of r.tools) { if (opts.ownedRods && opts.ownedRods.has(t)) continue; if (!unlocked.has("t" + t)) return false; if (rodLearn[t] > s) return false; }
+      x.pk = r.src === "recipe" && r.buy && !(opts.known && opts.known.has(r.id)) ? "p" + r.id : null;
+      x.tk = (r.tools || []).filter(t => !(opts.ownedRods && opts.ownedRods.has(t))).map(t => ["t" + t, rodLearn[t]]);
+    });
+    function usable(x, s, unlocked) {
+      if (x.r.l > s) return false;
+      if (x.pk !== null && !unlocked.has(x.pk)) return false;
+      for (let i = 0; i < x.tk.length; i++) { if (!unlocked.has(x.tk[i][0])) return false; if (x.tk[i][1] > s) return false; }
       return true;
     }
+    // per recipe, the lowest skill it can be used at with these unlocks (Infinity = locked): usable() without the Set lookups per level
+    recs.forEach((x, i) => { x.i = i; x.y = x.r.s[0]; x.g = x.r.s[2]; x.paid = Math.max(opts.profit ? -Infinity : 0, x.cost - x.cred) + (opts.perCraft || 0); });
+    const gate = new Float64Array(recs.length);
     function simulate(from, to, unlocked, credits) {
       const steps = []; const cr = Object.assign({}, credits); let total = 0;
+      for (let i = 0; i < recs.length; i++) {
+        const x = recs[i]; let m = x.r.l;
+        if (x.pk !== null && !unlocked.has(x.pk)) m = Infinity;
+        else for (let k = 0; k < x.tk.length; k++) { if (!unlocked.has(x.tk[k][0])) { m = Infinity; break; } if (x.tk[k][1] > m) m = x.tk[k][1]; }
+        gate[i] = m;
+      }
+      const perCraft = opts.perCraft || 0;
       for (let s = from; s < to; s++) {
-        let best = null;
-        for (const x of byLevel[s] || []) {
-          if (!usable(x, s, unlocked)) continue;
-          const p = chance(x.r, s); if (p <= 0) continue;
-          let net = x.cost - x.cred, free = false;
-          if (x.bolt && cr[x.bolt] > 0) { const u = unit(x.bolt); net = Math.max(0, x.cost - (u ? u.c * (x.r.cnt || 1) : 0)); free = true; }
-          if (!opts.profit && net < 0) net = 0;
-          net += opts.perCraft || 0;
+        let bx = null, be = 0, bp = 0, bn = 0, bf = false;
+        const row = byLevel[s] || [];
+        for (let j = 0; j < row.length; j++) {
+          const x = row[j];
+          if (gate[x.i] > s) continue;
+          const p = s < x.y ? 1 : s >= x.g ? 0 : (x.g - s) / (x.g - x.y); if (p <= 0) continue;   // = chance(x.r, s)
+          let net = x.paid, free = false;
+          if (x.bolt && cr[x.bolt] > 0) {
+            const u = unit(x.bolt); net = Math.max(0, x.cost - (u ? u.c * (x.r.cnt || 1) : 0)); free = true;
+            if (!opts.profit && net < 0) net = 0;
+            net += perCraft;
+          }
           const e = net / p;
-          if (!best || e < best.e - 1e-9 || (Math.abs(e - best.e) < 1e-9 && p > best.p)) best = { x, e, p, net, free };
+          if (!bx || e < be - 1e-9 || (Math.abs(e - be) < 1e-9 && p > bp)) { bx = x; be = e; bp = p; bn = net; bf = free; }
         }
-        if (!best) { steps.push({ s, none: true }); continue; }
-        if (best.free) cr[best.x.bolt] -= 1 / best.p * (best.x.r.cnt || 1);
-        total += best.e;
-        steps.push({ s, x: best.x, p: best.p, e: best.e, net: best.net, free: best.free });
+        if (!bx) { steps.push({ s, none: true }); continue; }
+        if (bf) cr[bx.bolt] -= 1 / bp * (bx.r.cnt || 1);
+        total += be;
+        steps.push({ s, x: bx, p: bp, e: be, net: bn, free: bf });
       }
       total -= smooth(steps, unlocked);
       return { steps, total, missing: steps.some(z => z.none) };
@@ -1491,7 +1511,13 @@ const ENGINE = (function () {
       for (const st of steps) if (!st.none) for (const [id, n] of st.x.r.r) if (parts[id]) need[id] = (need[id] || 0) + n / st.p;
       return need;
     }
+    const solved = new Map();   // the same set of unlocks is tried again and again while plan() adds and drops them
     function solve(from, to, unlocked) {
+      const key = from + ":" + to + ":" + [...unlocked].sort().join("|");
+      if (solved.has(key)) return solved.get(key);
+      const res = solve1(from, to, unlocked); solved.set(key, res); return res;
+    }
+    function solve1(from, to, unlocked) {
       let credits = {}, res = null;
       for (let it = 0; it < 6; it++) {
         res = simulate(from, to, unlocked, credits);
@@ -1743,6 +1769,8 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const step = () => {
       // wait while this page is a hidden tab in the Hub, so it doesn't slow the other tabs
       if (window.frameElement && !window.frameElement.offsetWidth) { skipTimer = setTimeout(step, 1000); return; }
+      // and until the page has finished loading, so the route shows first on a slow phone (site speed, 5 Dec)
+      if (document.readyState !== "complete") { skipTimer = setTimeout(step, 250); return; }
       const job = skipQueue.shift(); if (!job) return;
       const key = skipKey(job.prof, job.id);
       if (skipCache[key] === undefined) { try { skipCache[key] = computeSkip(job.prof, job.id); } catch (e) { skipCache[key] = null; } paintSkips(); }
