@@ -36,6 +36,9 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    spot (after the player moved it); _allowed: said on purpose with a reason;
                    menu_wipes_data: the same in a right-click menu (MenuUtil); _ok: settings in their own
                    table, reset clears only that
+  deprecated_global 6 Dec: Junhots Travel 1.12.52 banners called RaidNotice_AddMessage, which Forever defines only with
+                   the cvar loadDeprecationFallbacks (off by default): no banner ever showed; _ok: current API first,
+                   the old name only as a guarded fallback
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
@@ -129,6 +132,20 @@ f:SetScript("OnEvent", function()
   end)
 end)
 '''}, 'turning the option "Pins" off and on (menu_wipes_data/Core.lua:10) removed menu_wipes_dataDB.pins'),
+    'deprecated_global': ({'Core.lua': '''
+local function Banner(text)
+  RaidNotice_AddMessage(RaidWarningFrame, text, ChatTypeInfo["RAID_WARNING"])
+end
+GateDepBanner = Banner
+'''}, 'uses RaidNotice_AddMessage, which WoW Forever only has when the cvar loadDeprecationFallbacks is on'),
+    'deprecated_global_ok': ({'Core.lua': '''
+local function Banner(text, c)
+  if RaidWarningUtil and RaidWarningUtil.AddMessage then RaidWarningUtil.AddMessage(text, c)
+  elseif RaidNotice_AddMessage then RaidNotice_AddMessage(RaidWarningFrame, text, c) end
+  local say = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+end
+GateDepBanner = Banner
+'''}, None),
     'opt_data_ok': ({'Core.lua': OPTS.format(name='opt_data_ok', store='db.settings.pins', wipe='"scale"',
                                               wtarget='db.settings')}, None),
     'stack_price': ({'Core.lua': '''
