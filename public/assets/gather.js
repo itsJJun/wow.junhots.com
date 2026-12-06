@@ -122,7 +122,8 @@
   var POP = false, lastSig = '';
   function view() {
     var W = 100 / V.s, H = W * AR;
-    V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = cl(V.cy, H / 2, 100 * AR - H / 2);
+    if (S.z) MB.zonePan(V);   // a zone: drag past its edge too (Jun 5 Dec)
+    else { V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = cl(V.cy, H / 2, 100 * AR - H / 2); }
     return [V.cx - W / 2, V.cy - H / 2, W, H];
   }
   var WSIG = '';
@@ -158,7 +159,7 @@
   function dotW() { var w = (root.querySelector('.gm-mv') || {}).clientWidth || 800; return f2(Math.min(w < 600 ? 7 : 9, (w < 600 ? 2.2 : 3.2) + (V.s - 1) * (w < 600 ? .7 : 1))) + 'px'; }   // ~3 px across both continents, growing as you zoom in (to 9 px)
   function draw() {
     var mv = root.querySelector('.gm-mv'); if (!mv) return;
-    if (!S.z) { world(mv); root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : V.s <= 1; }); return; }
+    if (!S.z) { world(mv); root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : !S.z && V.s <= 1; }); return; }
     var vb = view(), zv = MB.zone(S.z, vb), fade = zv.ground ? 1 : 0;   // the real ground (the game's own 512 px tiles) or the zone's painted map
     var svg = base(mv, 'z' + S.z, '<g class="gm-zbase"></g><g class="gm-dots"></g>', 'gm-zone');
     svg.setAttribute('viewBox', vb.map(f2).join(' ')); MB.patch(svg.querySelector('.gm-zbase'), zv.h + MB.zoneFrame(S.z, D.z));
@@ -187,10 +188,15 @@
     });
     var dg = svg.querySelector('.gm-dots'); dg.setAttribute('class', 'gm-dots' + (POP ? ' gm-pop' : '') + (fade > .3 ? ' gm-zin' : '')); POP = false;   // on the real ground: dark rim, soft shadow
     dg.innerHTML = g;
-    root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : V.s <= 1; });
+    root.querySelectorAll('.gm-zbtn button').forEach(function (bt) { bt.disabled = +bt.dataset.zoom > 0 ? V.s >= MB.maxZoom(S.z) : !S.z && V.s <= 1; });
   }
   function zoom(f, fx, fy) {   // f: factor; fx, fy: the point under the mouse (0-1 of the map box), kept still
-    var vb = view(), s2 = cl(V.s * f, 1, MB.maxZoom(S.z)); if (s2 === V.s) return;
+    var vb = view();
+    if (S.z && V.s * f < MB.ZMIN - 1e-6) {   // zoomed out past the zone: both continents, at the same place
+      var o = MB.zoneOut(S.z, vb); if (!o) return;
+      S.z = 0; S.zPicked = false; tip().hidden = true; if (!S.picked) S.on = []; var nv = { s: cl(o.s * Math.max(f, .62), 1, 16), cx: o.cx, cy: o.cy }; render(); V = nv; draw(); save(); return;
+    }
+    var s2 = cl(V.s * f, S.z ? MB.ZMIN : 1, MB.maxZoom(S.z)); if (s2 === V.s) return;
     fx = fx == null ? .5 : fx; fy = fy == null ? .5 : fy;
     var ax = vb[0] + fx * vb[2], ay = vb[1] + fy * vb[3];
     V.s = s2; var W = 100 / s2, H = W * AR;
