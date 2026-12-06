@@ -1710,7 +1710,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (g) o.push(g + '<span class="u g">g</span>'); if (s) o.push(s + '<span class="u s">s</span>'); if (k && !g) o.push(k + '<span class="u c">c</span>');
     return '<span class="coin">' + (o.join(' ') || '0') + '</span>';
   }
-  var qn = function (q) { var x = M.quests[q]; return x ? x[0] : 'Quest ' + q; };
+  var qn = function (q) { var x = M.quests[q]; return x ? x[0] : typeof QA !== 'undefined' && QA && QA.q[q] ? QA.q[q][0] : 'Quest ' + q; };   // (a quest off every route: its name from quests-all; Jun 5 Dec saw "Quest 654" in the quest log list)
   var zn = function (z) { return M.zones[z] || ''; };
   var umName = function (um) { return UMZ[um] ? UMZ[um][6] : ''; };
   var pin = function (st) { return '<i class="pn">' + st.num + '</i>'; };
@@ -1752,12 +1752,19 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // an objective line without an objective number that your game files say isn't finished: the quest's only objective
   // line, or (a quest done in several zones) one whose zone has an objective still to do (Jun 2 Dec: a Done click on the
   // feathers stayed after the game files said 6/10)
+  // a quest with one objective line on the route (that line is all of it)
+  function oneDo(q) { var nd = 0; for (var i = 0; i < R.n0; i++) if (R.steps[i].t === 'do' && R.steps[i].q === q) nd++; return nd <= 1; }
   function doLeft(s) {
     var left = objLeft(s.q); if (!left) return false;
     var nd = 0; for (var i = 0; i < R.n0; i++) if (R.steps[i].t === 'do' && R.steps[i].q === s.q) nd++;
     if (nd <= 1) return true;
-    var mo = (M.quests[s.q] || [])[8] || [];
-    return s.z != null && left.some(function (o) { return mo.some(function (ob) { return objIs(o, ob) && (ob[1] || []).some(function (zs) { return zs[0] === s.z; }); }); });
+    // each objective left, by its name, else by its place in the list (a spot to explore has no name in the game files:
+    // Valuable Vantages, CI 5 Dec, an addon save on old line numbers ticked both its lines though nothing was explored)
+    var mo = (M.quests[s.q] || [])[8] || [], l = logQ.get(s.q).obj, hit = false, unk = false;
+    l.forEach(function (o, i) { if (!o || o.done) return;
+      var nm0 = String(o.text || '').replace(/:\s*\d+\s*\/\s*\d+\s*$/, '').trim(), ob = mo.find(function (x) { return objIs(o, x); }) || (!nm0 ? mo[i] : null);
+      if (!ob || !(ob[1] || []).length || s.z == null) unk = true; else if (ob[1].some(function (zs) { return zs[0] === s.z; })) hit = true; });
+    return hit || unk;
   }
   // ---- sync with the Junhots Guide addon (Guide 0.3.5+ saves JunhotsGuideCharDB.site: here, done, hand) ----
   // Load game files with JunhotsGuide.lua: the lines the addon saw done in game (not just ticked or skipped there) are
@@ -1827,7 +1834,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       sl.forEach(function (k) { if (!ticks[k]) { ticks[k] = 1; nt++; } });
       Object.keys(dn).forEach(function (ln) { var i = +ln - 1; if (hand[ln] || i < 0 || i >= R.n0) return; var s = R.steps[i];
         if (!s || s.t === 'section' || s.t === 'note' || ticks[i + ':' + s.t]) return;
-        if (s.q && !doneQ.has(s.q) && (s.t === 'turnin' || s.t === 'accept' && !logQ.has(s.q) && !snap.folded || s.t === 'do' && logQ.has(s.q) && (s.o ? !inLogDone(s) : doLeft(s)))) return;   // (your quest log says otherwise)
+        if (s.q && !doneQ.has(s.q) && (s.t === 'turnin' || s.t === 'accept' && !logQ.has(s.q) && !snap.folded || s.t === 'do' && logQ.has(s.q) && (s.o ? !inLogDone(s) : objLeft(s.q) || logQ.get(s.q).ready ? doLeft(s) : true))) return;   // (your quest log says otherwise; a quest in your log not finished whose objectives the file doesn't list: not done either)
+        if (s.t === 'do' && s.q && !doneQ.has(s.q) && !logQ.has(s.q) && !snap.folded) return;   // (an objective of a quest you haven't taken: not done. Jun 5 Dec in Moonglade, A Reliquary of Purity: an addon save on older line numbers marked its Silithus line done, the trip cut that stop and kept the pickup and hand-in, "do it first")
         ticks[i + ':' + s.t] = 1; nt++; });
       ls.set(gk, String(g.t)); if (nt) saveTicks();
     }
@@ -1851,7 +1859,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (newer) Object.keys(ticks).forEach(function (k) { var m = /^(q?)(\d+):(turnin|do|accept)$/.exec(k); if (!m || gsl.indexOf(k) >= 0) return;
         var s = m[1] ? { t: m[3], q: +m[2] } : R.steps[+m[2]]; if (!s || !s.q || doneQ.has(s.q)) return;
         var inL = logQ.has(s.q), gone = !inL && !snap.folded;   // (folded zones in the quest log hide quests: then only what it shows counts)
-        if (s.t === 'turnin' && (inL || gone) || s.t === 'accept' && gone || s.t === 'do' && inL && (s.o ? !inLogDone(s) : doLeft(s))) { delete ticks[k]; tc++; } });
+        if (s.t === 'turnin' && (inL || gone) || s.t === 'accept' && gone || s.t === 'do' && (gone || inL && (s.o ? !inLogDone(s) : doLeft(s) || !objLeft(s.q) && !logQ.get(s.q).ready && oneDo(s.q)))) { delete ticks[k]; tc++; } });   // (an objective Done on a quest neither in your log nor handed in goes too: A Reliquary of Purity, Jun 5 Dec)
       if (snap.t) ls.set(sk, String(snap.t));
       if (tc) saveTicks();
     }
@@ -1862,7 +1870,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     $('logWarn').innerHTML = mine && snap.folded ? 'Some zones in your quest log are folded, so ' + (snap.n - logQ.size) + ' quests are hidden. Unfold them in the quest log, then /reload.' : '';
     var fp = [snap && snap.at || '', doneQ.size, Array.from(logQ.keys()).sort().join(','), ready, snap && snap.level || 0].join('|'), pm0 = pmOn() ? pmGet() : null, fresh = !pm0 || pm0.fp !== fp;
     if (pm0 && fresh) { pm0.fp = fp; ls.set('lr.plan', JSON.stringify(pm0)); }   // (the same files again: nothing new is asked)
-    PMREC = fresh; try { for (var pk = 0; pk < 3; pk++) { PMNEW = 0; jumped = false; render(); if (!PMNEW) break; } } finally { PMREC = false; }
+    PMREC = fresh; PMSN = {}; try { for (var pk = 0; pk < 3; pk++) { PMNEW = 0; jumped = false; render(); if (!PMNEW) break; } } finally { PMREC = false; }
   }
   // WoW SavedVariables -> JS objects (Lua lists become {1: .., 2: ..})
   function parseLua(src) {
@@ -2269,10 +2277,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var rd = v.ready || !!ticks['q' + q + ':do'];   // (its objective line ticked Done: as if ready)
       var k0L = bh && pick && skipStop ? fromN : from, fz = function (z) { var k = findZ(z, k0L); if (k >= 0 && k < fromN && endStop(k) >= fromN) k = findZ(z, fromN); return k; };   // (a stop that runs on into where you are: from there)
       var oz = x[16] && !rd ? x[15] : x[9], a = keepK('a' + q + (rd ? 'r' : ''), endStop(fz(oz))), b = a < 0 ? -1 : endStop(findZ(x[9], a));
-      if ((b < 0 || !x[18]) && x[18] && x[18][2] && (rd || x[16] && x[16][2])) {   // off the route: a side trip when it pays (chain included)
+      // (the route's next visit to its zone comes only once it's grey: a stop on the way before that, when it pays; the
+      // on-the-way sweep, 5 Dec: The Legend of Stalvan ready at level 37 said grey, the route back in Duskwood at 45)
+      var gB = b >= 0 && x[18] && (x[1] || 0) <= greyAt(Math.floor(R.steps[ord[b]].lv || 1));
+      if ((b < 0 || !x[18] || gB) && x[18] && x[18][2] && (rd || x[16] && x[16][2])) {   // off the route: a side trip when it pays (chain included)
         var sd = logSide(q, x, ord, bh && pick && skipStop ? fromN : from, rd);
         if (sd && sd.k != null) sd.k = keepK('s' + q, sd.k);   // (a tick never moves the side trip: CI 5 Dec, keepK)
-        if (sd && sd.k != null && pmOn()) { var ps = (pmGet().s || {})[q]; if (ps == null) { PMN.s[q] = sd.ok ? 1 : 0; if (!PMREC) sd.ok = false; } else sd.ok = !!ps; }   // the answer given before stays
+        // the answer given before stays (asked again once your game files say it's ready: a new question, Jun 5 Dec
+        // Volcanic Activity; a Done tick never asks again, CI 5 Dec: Winds in the Desert's side trip went on a tick)
+        var pq = q + (v.ready ? 'r' : ''); if (sd && sd.k != null && pmOn()) { var ps = (pmGet().s || {})[pq]; if (ps == null || PMREC && PMSN[pq]) { PMN.s[pq] = sd.ok ? 1 : 0; if (!PMREC) sd.ok = false; } else sd.ok = !!ps; }
         if (sd && sd.ok) {
           var kk = endStop(sd.k), lq = function (y, s) { if (!M.quests[y]) { var z = QA.q[y]; M.quests[y] = [z[0], z[1], z[2], z[4], z[8], '', '', 0, [], [z[10], z[11]]]; } s.q = y; s.lv = sd.lv; s.lg = 1; s.side = 1; add.push({ k: kk, s: s }); };
           if (!M.quests[q]) M.quests[q] = [x[0], x[1], x[2], x[4], x[8], '', '', 0, [], [x[10], x[11]]];
@@ -2284,6 +2297,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
             lq(y, { t: 'turnin', xp: Math.round(z[17] * xpf(lvy - z[1])), a: [z[9], z[18][0], z[18][1]], z: z[9], w: z[18][2] }); });
           LOGST[q] = { st: 'on' }; return;
         }
+        if (gB) { LOGST[q] = { st: 'grey', lv: R.steps[ord[b]].lv }; return; }
         LOGST[q] = { st: 'far', xp: sd ? sd.xp : null, cx: sd ? sd.cx : 0, al: sd && sd.al, secs: sd ? sd.secs : null, nd: sd && sd.nd }; return;
       }
       // a quest done inside a dungeon the route has no line for, not finished yet: no hand-in line (Jun 2 Dec, Elven
@@ -2423,7 +2437,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var hw = (O || E), best = null, lv0 = null;
     for (var k = k0; k < ord.length; k++) {
       var s = R.steps[ord[k]]; if (!s || hidden(s) || !s.w || s.in) continue;
-      if (lv0 == null) lv0 = s.lv || 1; if ((s.lv || 1) > lv0 + 2) break;
+      if (lv0 == null) lv0 = Math.max(s.lv || 1, myLevel() || 0); if ((s.lv || 1) > lv0 + 2) break;   // (next 2 levels from your level: the stop before where you are can be lower, CI 6 Dec, Volcanic Activity)
       if (s.w[0] !== hw.map) continue;
       var d = Math.hypot(s.w[1] - hw.x, s.w[2] - hw.y); if (!best || d < best.d) best = { k: k, d: d, s: s };
     }
@@ -2431,29 +2445,55 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // a trip of the route that passes a flight master, boat or zeppelin stop near it (Jun 2 Dec, Undercity: Delivery to
     // Andron Gant was never handed in though the route took the zeppelin through Undercity): the side trip starts there,
     // after the stop before that trip, when that is shorter than from the nearest stop
+    // and a stop on the way: off a trip between two stops of the route and on to the next stop, counting only the extra
+    // time (Jun 5 Dec in Un'Goro: Volcanic Activity, ready, hand-in at Ratchet, said "abandon, 27 min trip" though the
+    // route flies past Ratchet; "its on the way so can turn in real quick", "fix the anything like that")
+    var ways = [];
     try { var pv = null, lvP = null, nT = 0, bestP = null;
-      for (var kp = k0; kp < ord.length && nT < 24; kp++) {
-        var sp0 = R.steps[ord[kp]]; if (!sp0 || hidden(sp0) || !sp0.w || sp0.in) continue;
-        if (lvP == null) lvP = sp0.lv || 1; if ((sp0.lv || 1) > lvP + 2) break;
-        if (pv && (pv.s.w[0] !== sp0.w[0] || Math.hypot(pv.s.w[1] - sp0.w[1], pv.s.w[2] - sp0.w[2]) > 1000)) {
-          nT++; var rp = T.route({ map: pv.s.w[0], x: pv.s.w[1], y: pv.s.w[2] }, { map: sp0.w[0], x: sp0.w[1], y: sp0.w[2] }, { known: kn, fac: R.fac[0], lvl: Math.floor(pv.s.lv || 1), cls: R.cls });
+      var kk0 = Array.from(kn).sort().join(','); if (!logSide.m || logSide.m.R !== R || logSide.m.kn !== kk0) logSide.m = { R: R, kn: kk0 };   // (each trip timed once)
+      // (a hearth between two stops is no trip to time: hand it in, then hearth from there; CI 6 Dec, Gnome Warlock: the
+      // hearth to Darnassus timed as a 29 min flight made a hand-in in the Barrens 'cost -83 s')
+      var hz = false;
+      for (var kp = k0; kp < ord.length && nT < 80; kp++) {
+        var sp0 = R.steps[ord[kp]]; if (sp0 && !hidden(sp0) && sp0.t === 'hearth' && pv && !(plan && plan.skip && plan.skip[ord[kp]])) hz = true;   // (not one the trip plan skips: flown then)
+        if (!sp0 || hidden(sp0) || !sp0.w || sp0.in) continue;
+        if (lvP == null) lvP = Math.max(sp0.lv || 1, myLevel() || 0); if ((sp0.lv || 1) > lvP + 2) break;
+        if (pv && hz) ways.push({ k: pv.k, s: pv.s, B: null, base: 0 });   // (its hand-in, then the hearth from there, whatever map it is on)
+        else if (pv && (pv.s.w[0] !== sp0.w[0] || Math.hypot(pv.s.w[1] - sp0.w[1], pv.s.w[2] - sp0.w[2]) > 1000)) {
+          nT++; var mk = ord[pv.k] + '>' + ord[kp], rp = logSide.m[mk];
+          if (rp === undefined) rp = logSide.m[mk] = T.route({ map: pv.s.w[0], x: pv.s.w[1], y: pv.s.w[2] }, { map: sp0.w[0], x: sp0.w[1], y: sp0.w[2] }, { known: kn, fac: R.fac[0], lvl: Math.floor(pv.s.lv || 1), cls: R.cls }) || null;
+          if (rp && (pv.s.w[0] === hw.map || sp0.w[0] === hw.map)) ways.push({ k: pv.k, s: pv.s, B: { map: sp0.w[0], x: sp0.w[1], y: sp0.w[2] }, base: rp.secs });
+        } else if (pv && sp0.w[0] === hw.map) {   // (a short hop: timed below if it is among the least out of the way)
+          var cd = Math.hypot(pv.s.w[1] - hw.x, pv.s.w[2] - hw.y) + Math.hypot(hw.x - sp0.w[1], hw.y - sp0.w[2]) - Math.hypot(pv.s.w[1] - sp0.w[1], pv.s.w[2] - sp0.w[2]);
+          ways.push({ k: pv.k, s: pv.s, B: { map: sp0.w[0], x: sp0.w[1], y: sp0.w[2] }, cd: cd });
           (rp && rp.all || []).forEach(function (l, li) { var pl = T.places[l.to]; if (!pl || li === rp.all.length - 1 || pl.map !== hw.map) return;
             var dp = Math.hypot(pl.x - hw.x, pl.y - hw.y); if (dp < 500 && (!bestP || dp < bestP.d)) bestP = { k: pv.k, d: dp, s: pv.s, A: { map: pl.map, x: pl.x, y: pl.y } }; });
         }
-        pv = { k: kp, s: sp0 };
+        pv = { k: kp, s: sp0 }; hz = false;
       }
       if (bestP && (!best || bestP.d < best.d)) best = bestP;
     } catch (e) {}
     if (!best) return null;
-    var lv = Math.floor(best.s.lv || 1); if ((x[1] || 0) <= greyAt(lv)) return { ok: false, xp: 0, secs: null, lv: best.s.lv };
-    if (!ready && x[20] == null) return { ok: false, xp: Math.round(x[17] * xpf(lv - x[1])), secs: null, lv: best.s.lv, nd: x[0] };
-    var o = { known: kn, fac: R.fac[0], lvl: lv, cls: R.cls }, A = best.A || { map: best.s.w[0], x: best.s.w[1], y: best.s.w[2] };
-    var rt = function (a, b) { return T.route(a, b, o).secs; }, t = 0, cur = A;
+    if (!ready && x[20] == null) return { ok: false, xp: Math.round(x[17] * xpf(Math.floor(best.s.lv || 1) - x[1])), secs: null, lv: best.s.lv, nd: x[0] };
+    var o = { known: kn, fac: R.fac[0], lvl: Math.floor(best.s.lv || 1), cls: R.cls }, rt = function (a, b) { return T.route(a, b, o).secs; };
+    // the best start for its XP per second (its XP where you'd be then): back to the nearest stop, or a stop on the way
+    // of a trip the route takes anyway, or of a short hop little out of the way (the 6 least, as the crow flies)
+    var A = best.A || { map: best.s.w[0], x: best.s.w[1], y: best.s.w[2] }, Bk = A, base = 0, way = null, r0 = -1, lv = 0;
+    try { var one = function (a, b, b0) { var u = 0, c = a; if (!ready) { u += rt(c, O) + x[20]; c = O; } return u + rt(c, E) + 10 + (b ? rt(E, b) : 0) - b0; };
+      var rOf = function (s, u) { var l = Math.floor(s.lv || 1); return (x[1] || 0) <= greyAt(l) ? -1 : x[17] * xpf(l - x[1]) / Math.max(60, u); };
+      var cand = ways.filter(function (wy) { return wy.base != null; }).concat(ways.filter(function (wy) { return wy.base == null; }).sort(function (a, b) { return a.cd - b.cd; }).slice(0, 6));
+      r0 = rOf(best.s, one(A, A, 0));
+      cand.forEach(function (wy) { var a = { map: wy.s.w[0], x: wy.s.w[1], y: wy.s.w[2] }; if (wy.base == null) wy.base = rt(a, wy.B);
+        var r = rOf(wy.s, one(a, wy.B, wy.base)); if (r > r0) { r0 = r; way = wy; } });
+      if (way) { best = { k: way.k, s: way.s }; A = { map: way.s.w[0], x: way.s.w[1], y: way.s.w[2] }; Bk = way.B; base = way.base; }
+    } catch (e) {}
+    lv = Math.floor(best.s.lv || 1); if (r0 < 0 || (x[1] || 0) <= greyAt(lv)) return { ok: false, xp: 0, secs: null, lv: best.s.lv };
+    var t = 0, cur = A;
     try {
       if (!ready) { t += rt(A, O) + x[20]; cur = O; }
       t += rt(cur, E) + 10; cur = E;
       var xp = Math.round(x[17] * xpf(lv - x[1])), cx = 0, free = 0, ch = [], nd = null, seen = {}, n = 0;
-      var top = { secs: t + rt(cur, A), cx: 0, n: 0 }, rate = function (c) { return (xp + c.cx) / Math.max(60, c.secs); };
+      var top = { secs: t + (Bk ? rt(cur, Bk) : 0) - base, cx: 0, n: 0 }, rate = function (c) { return (xp + c.cx) / Math.max(60, c.secs); };
       var tin = {}; R.steps.slice(0, R.n0).forEach(function (s) { if (s.t === 'turnin') tin[s.q] = s; });
       var had = function (y) { return doneQ.has(y) || y === q || ch.indexOf(y) >= 0; };
       for (var nq = nextQ(q); nq && !seen[nq] && n < 8; nq = nextQ(nq)) {
@@ -2467,7 +2507,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (O2) { t += rt(cur, O2) + y[20]; cur = O2; }
         t += rt(cur, E2) + 10; cur = E2;
         cx += Math.round(y[17] * xpf(lv - y[1])); ch.push(nq); n++;
-        var c = { secs: t + rt(cur, A), cx: cx + free, n: n }; if (rate(c) > rate(top)) top = c;
+        var c = { secs: t + (Bk ? rt(cur, Bk) : 0) - base, cx: cx + free, n: n }; if (rate(c) > rate(top)) top = c;
       }
       // quests along the trip: giver, objectives and hand-in within 200 yd of the trip's spots, each paying by itself
       var sp = [O, E].concat(ch.slice(0, top.n).reduce(function (a, y) { var z = QA.q[y]; return a.concat([P(z[19]), z[16] ? P(z[16]) : null, P(z[18])]); }, [])).filter(function (p) { return p && p.map === A.map; });
@@ -2484,7 +2524,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         al.push(yq); top.cx += gx; top.secs += sec;
       });
     } catch (e) { return null; }
-    return { ok: rate(top) >= lvPace(lv), k: best.k, xp: xp, cx: top.cx, secs: top.secs, lv: best.s.lv, ch: ch.slice(0, top.n).concat(al), al: al.length, nd: top.n === n ? nd : null };
+    return { ok: rate(top) >= lvPace(lv), k: best.k, xp: xp, cx: top.cx, secs: top.secs, lv: best.s.lv, way: !!way, ch: ch.slice(0, top.n).concat(al), al: al.length, nd: top.n === n ? nd : null };
   }
   // ---- rows: steps in order, plus travel legs and flight paths picked up on the way
   // the inn your hearthstone is set at (the game's name for it, from your game files): only when one inn has that name
@@ -2867,16 +2907,19 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function pmGet() {
     var id = 'v2|' + R.id + '|' + (snap && snap.name || '');   // v2 (27 Nov): answers made by the old quarter-level rule are dropped
     if (!PM || PM.id !== id) { try { PM = JSON.parse(ls.get('lr.plan') || 'null'); } catch (e) { PM = null; } if (!PM || PM.id !== id) PM = { id: id, c: {}, w: {} }; }
+    if (PM.sv !== 2) { PM.s = {}; PM.sv = 2; }   // (side-trip answers made before stops on the way were weighed, 5 Dec: asked again)
     return PM;
   }
-  var PMREC = false, PMNEW = 0;
+  var PMREC = false, PMNEW = 0, PMSN = {};
   function pmSave() {
     if (!pmOn() || !PMREC) return;
     var pm = pmGet(), k;
     for (k in PMN.hs || {}) PMN.c[k] = pick && (pick.all || pick.sts).indexOf(PMN.hs[k]) >= 0 ? 1 : 0;   // (the part you are in: what the page did)
     for (k in PMN.c) if (pm.c[k] == null) { pm.c[k] = PMN.c[k]; PMNEW++; }
     for (k in PMN.w) if (pm.w[k] == null) { pm.w[k] = WORTH[k] ? 1 : 0; PMNEW++; }
-    pm.s = pm.s || {}; for (k in PMN.s) if (pm.s[k] == null) { pm.s[k] = PMN.s[k]; PMNEW++; }   // side trips for log quests   // what the page ended up doing (a chain that waits counts as no)
+    // (a side-trip answer made in this file load is made again on the next pass: the first pass draws from where you
+    // were before the new files, 5 Dec on-the-way sweep)
+    pm.s = pm.s || {}; for (k in PMN.s) if (pm.s[k] == null || PMSN[k]) { if (pm.s[k] !== PMN.s[k]) PMNEW++; pm.s[k] = PMN.s[k]; PMSN[k] = 1; }   // side trips for log quests   // what the page ended up doing (a chain that waits counts as no)
     pm.l = pm.l || {}; for (k in LOCK) if (pm.l[k] == null) pm.l[k] = LOCK[k];   // chains left out
     ls.set('lr.plan', JSON.stringify(pm));
   }
@@ -3542,7 +3585,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var row = function (main, meta, st) { return '<li><span class="ys-n">' + main + '</span><span class="ys-m">' + (meta || '') + '</span>' + (st ? show(st) : '<span></span>') + '</li>'; };
     var rowOf = {}, accOf = {};
     rows.forEach(function (r) { if (r.k !== 'step') return; [r.s].concat((r.more || []).map(function (m) { return m.s; })).forEach(function (s) { if (s.t === 'turnin') rowOf[s.q] = r; if (s.t === 'accept' && !accOf[s.q]) accOf[s.q] = { r: r, s: s }; }); });
-    var nm = function (q) { return esc(M.quests[q] ? qn(q) : ((logQ.get(q) || {}).title || 'Quest ' + q)); };
+    var nm = function (q) { return esc(M.quests[q] ? qn(q) : ((logQ.get(q) || {}).title || qn(q))); };
     var tiles = [];   // { k, n, label, rows }
 
     // ready to turn in: on your way, behind you, or off the route
@@ -3610,28 +3653,42 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var lxp = function (q, lv) { var x = QA && QA.q[q]; return x && x[17] && lv ? Math.round(x[17] * xpf(Math.floor(lv) - (x[1] || 0))) : null; };
     var kxp = function (v) { return v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : String(v); };
     var gAb = [], gOn = [], gOff = [], gYou = []; ABQ = [];
+    // one list of what the route skips (Jun 5 Dec: "it has abandon and 'abandoned'", "literly no differance", "is it worth
+    // it to add or not"): each row says what to do and why
+    var AB1 = '<b class="ys-ab">Abandon it</b> · in your log, ';
+    var rxp = function (q) { var x = 0; R.steps.forEach(function (s) { if (s.q === q && s.t === 'turnin' && s.xp) x = s.xp; }); return x; };
     nr.forEach(function (q) {
-      var g = LOGST[q] || {}, dq = DH.has(q) || !!(QA && QA.q[q] && QA.q[q][21] & 4);
+      var g = LOGST[q] || (LOGST[q] = {}), dq = DH.has(q) || !!(QA && QA.q[q] && QA.q[q][21] & 4);
       if (!dunOn && dq) return gYou.push(row(nm(q), 'Dungeons are off'));
       if (g.st === 'on') { var lr0 = lgRow(q), t = rows.find(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q && s.lg && s.t === 'turnin'; }); });
         var tx = t && stepsOf(t).find(function (s) { return s.q === q && s.t === 'turnin'; });
         return gOn.push(row(nm(q), (tx && tx.xp ? '+' + kxp(tx.xp) + ' xp' : 'On your route') + lgBtn(q, 1), lr0)); }
-      if (g.st === 'off') return gOff.push(row(nm(q), lgBtn(q, 0).replace(/^ /, '')));
+      if (g.st === 'off') { var ox = rxp(q); return gOff.push(row(nm(q), '<b>Your call</b> · in your log, you left it out' + (ox ? ': +' + kxp(ox) + ' xp on the route' : '') + lgBtn(q, 0))); }
       // never abandon a dungeon quest, or a quest we have no time data for (Jun 29 Nov: Rot and Regret, Maraudon)
       if (g.st !== 'on' && dq) return gYou.push(row(nm(q), 'Dungeon quest · keep it'));
+      // grey now: abandon it whatever its time data (guide 0.3.90 the same, Jun 5 Dec at Torwa: Not on Squealing Terms,
+      // level 45 at 58, sat under "Your call")
+      var qx = QA && QA.q[q]; if (g.st !== 'grey' && qx && (qx[1] || 0) <= greyAt(myLevel() || 1)) { g.gr = 1; ABQ.push(q); return gAb.push(row(nm(q), AB1 + 'grey at your level (a level ' + (qx[1] || 0) + ' quest)')); }
       if (g.st === 'far' && g.nd) return gYou.push(row(nm(q), 'Off your route · no time data yet'));
-      if (g.st === 'grey') { ABQ.push(q); var gx = lxp(q, g.lv); return gAb.push(row(nm(q), 'Grey when the route gets there (level ' + Math.floor(g.lv) + ')' + (gx != null ? ' · ' + kxp(gx) + ' xp' : ''))); }
+      if (g.st === 'grey') { ABQ.push(q); var gx = lxp(q, g.lv); return gAb.push(row(nm(q), AB1 + 'grey when the route gets there (level ' + Math.floor(g.lv) + ')' + (gx != null ? ' · ' + kxp(gx) + ' xp' : ''))); }
       if (g.st === 'far' && g.xp == null && QA && QA.q[q] && QA.q[q][21] & 20) return gYou.push(row(nm(q), (QA.q[q][21] & 4 ? 'Dungeon quest' : 'Repeatable quest') + ', not on your route'));   // (repeatable: Craftsman's Writ)
       var w = logWhere(q);
       if ((g.st === 'far' || w && !w.a) && !(g.xp != null && g.secs)) return gYou.push(row(nm(q), 'The route never goes there · no time data yet'));
-      if (g.st === 'far' || w && !w.a) { ABQ.push(q); return gAb.push(row(nm(q), 'Off your route: +' + kxp(g.xp + (g.cx || 0)) + ' xp' + (g.cx ? (g.al ? ' with quests on the way' : ' with the quests it opens') : '') + ' for a ' + mins(g.secs) + ' trip')); }
+      if (g.st === 'far' || w && !w.a) { ABQ.push(q); return gAb.push(row(nm(q), AB1 + 'off your route: +' + kxp(g.xp + (g.cx || 0)) + ' xp' + (g.cx ? (g.al ? ' with quests on the way' : ' with the quests it opens') : '') + ' for a ' + mins(g.secs) + ' trip')); }
       if (w) return gOn.push(row(nm(q), esc(logText(w)), w.st));
       gYou.push(row(nm(q), 'Not in our quest data'));
     });
     var hd = function (c, t, l) { return l.length ? ['<li class="ys-h ' + c + '">' + t + ' · ' + l.length + '</li>'].concat(l) : []; };
-    var gAq = abList().filter(function (q) { return ABH.has(q); }).map(function (q) { return row(nm(q), '<button type="button" class="ys-lt" data-abq="' + q + '">Add back</button>'); });
+    // quests you dropped (gone from your log, no hand-in) or left out with Leave out / Skip, that this route has: worth adding
+    // back when the route still passes the giver, else your call (the giver is behind you)
+    var hI = rows[here] ? rows[here].i : R.n0, gAq = abList().filter(function (q) { return ABH.has(q) && R.steps.some(function (s, i) { return i < R.n0 && s.q === q; }); }).map(function (q) {
+      var ai = -1, fu = 0; R.steps.forEach(function (s, i) { if (i < R.n0 && s.q === q && s.t === 'accept' && ai < 0) ai = i; });
+      ABH.forEach(function (x) { var p = (M.quests[x] || [])[9]; if (x !== q && p && (p[0].indexOf(q) >= 0 || p[1].indexOf(q) >= 0)) fu++; });
+      var ax = rxp(q), v = ax ? '+' + kxp(ax) + ' xp' + (fu ? ' and ' + fu + ' follow-up' + (fu > 1 ? 's' : '') : '') : '';
+      return row(nm(q), (ai > hI ? '<b class="ok">Worth adding back</b> · you dropped it, the route still passes its giver' : '<b>Your call</b> · you dropped it, its giver is behind you') + (v ? ': ' + v : '') + ' <button type="button" class="ys-lt" data-abq="' + q + '">Add back</button>'); });
+    var gSk = gAb.concat(gOff, gAq);
     if (nr.length || gAq.length) tiles.push({ k: 'off', n: nr.length + gAq.length, label: 'from your log' + (gAb.length ? ' · <b class="ys-ab">' + gAb.length + ' to abandon</b>' : ''),
-      rows: hd('ab', 'Abandon', gAb).concat(hd('ok', 'Keep: on your route', gOn), hd('', 'Left out by you', gOff), hd('', 'Abandoned (left out with their follow-ups)', gAq), hd('', 'Your call', gYou)) });
+      rows: hd('ab', 'Skipped by the route', gSk).concat(hd('ok', 'On your route', gOn), hd('', 'Your call', gYou)) });
 
     // the start line: where, and how you get there from where you are
     var wh = snap && snap.where, st0 = hereStop.rows.find(function (r) { return r.s && r.s.w; }), trip = '';
@@ -4046,7 +4103,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     for (var k2 = st.gi; k2 <= at.gi; k2++) stops[k2].rows.forEach(function (r) { stepsOf(r).forEach(function (s) { if (!s.q || isDone(r)) return;
       if (s.t === 'accept' && !logQ.has(s.q) && !got[s.q] && !rdOff(s)) { got[s.q] = 1; n++; over = Math.max(over, n - 40); }
       else if (s.t === 'turnin' && (logQ.has(s.q) || got[s.q])) n--; }); });
-    var val = function (q) { var g = LOGST[q] || {}; return g.st === 'grey' ? -1 : (g.xp || 0) / Math.max(g.secs || 1, 1); };
+    var val = function (q) { var g = LOGST[q] || {}; return g.st === 'grey' || g.gr ? -1 : (g.xp || 0) / Math.max(g.secs || 1, 1); };
     var pk = ABQ.filter(function (q) { return logQ.has(q) && !need[q]; }).sort(function (a, b) { return val(a) - val(b); }).slice(0, over);
     return '<div class="alsoh logfull"><b>Quest log ' + have + '/40</b> · drop ' + over + ' before ' + (at === st ? 'the pickups here' : 'stop ' + at.num) +
       (pk.length ? ': ' + pk.map(function (q) { return '<b>' + esc(qn(q)) + '</b>'; }).join(', ') + (pk.length < over ? ', and ' + (over - pk.length) + ' you don\'t need' : '') : '') + '</div>';
