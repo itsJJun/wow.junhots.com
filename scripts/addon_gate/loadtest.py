@@ -415,6 +415,8 @@ G.WorldMapFrame.AddCanvasClickHandler = function() end
 G.WorldMapFrame.AddDataProvider = function() end
 G.WorldMapFrame.pinPools = {}
 G.GameTooltip = NewWidget("GameTooltip", "GameTooltip"); G.GameTooltip.__shown = false
+G.GameTooltip_Hide = function() G.GameTooltip:Hide() end
+G.GameTooltip_SetDefaultAnchor = function(t, o) end
 G.ItemRefTooltip = NewWidget("GameTooltip", "ItemRefTooltip")
 G.DEFAULT_CHAT_FRAME = NewWidget("MessageFrame", "ChatFrame1"); G.ChatFrame1 = G.DEFAULT_CHAT_FRAME
 G.DEFAULT_CHAT_FRAME.AddMessage = function() end
@@ -635,7 +637,6 @@ G.collectgarbage = collectgarbage
 G.PlaySound = function() end
 G.PlaySoundFile = function() end
 G.SOUNDKIT = setmetatable({}, { __index = function() return 0 end })
-G.ChatEdit_GetActiveWindow = function() return nil end
 G.GetCoinTextureString = function(c) return tostring(c) end
 G.BreakUpLargeNumbers = function(n) return tostring(n) end
 G.ReloadUI = function() end
@@ -668,6 +669,8 @@ setmetatable(G, { __index = function(t, k)
   -- variables, another addon's API table) is nil, as in the game when that addon isn't there.
   -- ALL_CAPS names are the game's GlobalStrings ("ERR_AUCTION_SOLD_S"): a string, as in the game
   -- except counts and limits (NUM_TOTAL_EQUIPPED_BAG_SLOTS, MAX_PLAYER_LEVEL): numbers
+  -- only there with cvar loadDeprecationFallbacks (off by default on Forever): nil, as for most players
+  if GAME.DEPRECATED and GAME.DEPRECATED[k] then GAME.missing[k] = (GAME.missing[k] or 0) + 1; return nil end
   if k:match("^NUM_") or k:match("^MAX_") or k:match("_PER_PAGE$") then rawset(t, k, 0); return 0 end
   if k:match("^%u[%u%d]*_[%u%d_]+$") then rawset(t, k, k); return k end
   -- counts ("GetNumX", "GetMerchantNumItems"): 0, as with nothing open
@@ -713,10 +716,15 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     lua = L.LuaRuntime(unpack_returned_tuples=True)
     lua.execute('if jit then jit.off() end')   # the game's Lua is an interpreter (and the stop-after-N-s hook needs it)
     game = lua.execute(GAME)
+    dep = os.path.join(HERE, 'deprecated_globals.txt')
+    if os.path.exists(dep):
+        game.DEPRECATED = lua.table_from({ln.strip(): True for ln in open(dep) if ln.strip() and not ln.startswith('#')})
     import clicks
     clicks.build(lua, game)   # the game's windows our addons dock to, with their real buttons
     import anchors
     anchors.build(lua, game)
+    import saveddata
+    saveddata.build(lua, game)
     if char:
         game.charName = char
     G = game.G
@@ -738,11 +746,13 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
       if not ok then return false, e end
       return true, ""
     end''')
-    total_load = 0.0
+    total_load, svnames = 0.0, []
     for d in addons:
         an = os.path.basename(os.path.normpath(d))
         files, meta = FP.toc_files(d, next(os.path.join(d, f) for f in os.listdir(d) if f.lower() == an.lower() + '.toc'))
         game.meta[an] = lua.table_from({'Version': meta.get('Version', ''), 'Title': meta.get('Title', an)})
+        if an == name:
+            svnames = meta['SavedVariables'] + meta['SavedVariablesPerCharacter']
         ns = lua.table()
         for p in files:
             if not p.lower().endswith('.lua'):
@@ -772,10 +782,12 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     game.Timers(5)
     nworld = len(game.runs)
     game.AnchorLint(name)   # the layout after login
+    saveddata.base(lua, game, svnames)
     world(lua, game)
     srcs = [FP.read(os.path.join(r, f)) for r, _, fs in os.walk(addon_dir) for f in fs if f.lower().endswith('.lua')]
     clicks.run(lua, game, name, rep, srcs)
     anchors.run(lua, game, name, rep)
+    saveddata.run(lua, game, name, rep, svnames, srcs)
     # errors
     stub_gap = re.compile(r"attempt to (perform arithmetic|compare|concatenate|index).*(table|stub)|stub:")
     seen = set()

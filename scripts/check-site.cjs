@@ -197,6 +197,52 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- shards: AH history in 100 small files per house (6 Dec, phone speed): the price job splits it, the Worker stores and serves
+  // one shard by path, and the shards together are the full history row for row (pages fall back to the full file) ----
+  {
+    console.log('shards: price job history shards -> Worker -> same rows as the full history');
+    const { execFileSync } = require('child_process'), zlib = require('zlib'), os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'shards-'));
+    // synthetic history for two houses (no real data): 300 items, 14 days, some empty fields like the real file
+    execFileSync('python3', ['-c', `
+import sys, json; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B
+snap, out = 1796526303, ${JSON.stringify(tmp)}
+secs = []
+for h in (113, 114):
+    hist = {i * 37 + h: {2520 + d: [100 * i + d, (200 * i + d) if d % 3 else None, i % 7, d % 4 or None, 0, None] for d in range(14 if i % 5 else 3)} for i in range(1, 301)}
+    secs.append((h, B.history_text(snap, h, hist)))
+open(out + '/full.json', 'w').write(json.dumps(dict((str(h), t) for h, t in secs)))
+open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(snap, h, t)) for h, t in secs]))
+`]);
+    const full = JSON.parse(fs.readFileSync(path.join(tmp, 'full.json'), 'utf8')), bin = fs.readFileSync(path.join(tmp, 's.bin'));
+    fs.copyFileSync(path.join(__dirname, '..', 'src', 'bliz.js'), path.join(tmp, 'bliz.mjs'));   // as .mjs: no module-type warning
+    const W = await import(require('url').pathToFileURL(path.join(tmp, 'bliz.mjs')).href);
+    const kv = {}, env = { WOW: {
+      getWithMetadata: async (k, o) => { const v = kv[k]; return v ? { value: (o && o.type) === 'arrayBuffer' ? v.buf : { cancel: async () => {} }, metadata: v.meta } : { value: null, metadata: null }; },
+      put: async (k, buf, o) => { kv[k] = { buf, meta: o.metadata }; } } };
+    const ab = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+    const st = await W.storeBundle({ arrayBuffer: async () => ab }, env, new URL('https://x/api/admin/bliz?r=us&k=s'));
+    const bad = await W.storeBundle({ arrayBuffer: async () => ab.slice(0, 40000) }, env, new URL('https://x/api/admin/bliz?r=us&k=s'));
+    const errs = [];
+    for (const h of ['113', '114']) {
+      const rows = [];
+      for (let s = 0; s < 100; s++) {
+        const res = await W.shard(env, 'us', h, s);
+        if (!res || res.headers.get('x-as-of') !== '1796526303') { errs.push(h + '/' + s + ' missing'); continue; }
+        const t = zlib.gunzipSync(Buffer.from(await res.arrayBuffer())).toString(), L = t.split('\n').filter(Boolean);
+        if (!/^#1796526303,\d+,\d+$/.test(L[0]) || +L[0].split(',')[2] !== L.length - 1 || L.slice(1).some(l => +l.split(',')[1] % 100 !== s)) errs.push(h + '/' + s + ' wrong rows');
+        rows.push(...L.slice(1));
+      }
+      const want = full[h].split('\n').slice(1).filter(Boolean);
+      if (rows.slice().sort().join('\n') !== want.slice().sort().join('\n')) errs.push(h + ': shards != full history (' + rows.length + ' vs ' + want.length + ' rows)');
+    }
+    const none = await W.shard(env, 'us', '999', 3), off = await W.shard(env, 'us', '113', 100);
+    st.status === 200 && st.body.houses === 2 && bad.status === 400 && !none && !off && !errs.length
+      ? ok('shards', 'price job + /api/blizhs', '2 houses × 100 shards, merged = the full history row for row; a cut upload is refused; unknown house or shard 100 = none')
+      : fail('shards', 'price job + /api/blizhs', JSON.stringify({ st, bad: bad.status, none: !!none, off: !!off, errs: errs.slice(0, 5) }));
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
   // ---- worker: pages the Cloudflare Worker makes (only on a real site: BASE=<preview or live URL>) ----
   if (process.env.BASE) {
     console.log('worker: quest, item and recipe pages made by the Worker');
@@ -348,6 +394,20 @@ function pages() {
       framed ? ok('light', '/' + p, 'bags loaded: the planner frame starts, once') : fail('light', '/' + p, 'bags loaded but the planner frame never started');
     } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
     await pg.context().close();
+  }
+  // the 14 days of AH history (~900 KB a house) only on pages that draw them (6 Dec): recipe, item list, Best gear and
+  // Waylaid Crates use the hourly prices alone; an item page's price chart asks for the history
+  {
+    const bad = [];
+    for (const [p, want] of [['recipe/2385', false], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
+      const pg = await newPage(), got = { raw: 0, hist: 0 };
+      pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizh\?/.test(u)) got.hist++; });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+      if (!got.raw || !!got.hist !== want) bad.push(p + ' ' + JSON.stringify(got));
+      await pg.context().close();
+    }
+    bad.length ? fail('light', 'AH history', 'history fetched where unused (or missing): ' + bad.join(' | '))
+      : ok('light', 'AH history', 'recipe, item list, Best gear, Waylaid Crates: hourly prices only; item page: prices + history');
   }
 
   // ---- update: the side panel says when a newer addon is out ----
@@ -616,6 +676,12 @@ function pages() {
       return { n: v.length, cont: v.filter(([t]) => /^(Kalimdor|Eastern Kingdoms)$/.test(t)).length, out, over };
     });
     await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); await pg.waitForTimeout(400);
+    // the two continent pictures are the biggest thing on a phone's first screen (LCP) and the map script finds them late: the page
+    // preloads exactly the ones the first view draws (speed, 6 Dec)
+    const pre = await pg.evaluate(() => { const want = [...document.querySelectorAll('.gm-mv image')].map(i => i.getAttribute('href')).filter(h => /\/maps\/\d+\.webp$/.test(h));
+      const got = [...document.querySelectorAll('link[rel=preload][as=image]')].map(l => l.getAttribute('href')); return { want: [...new Set(want)].sort(), got: got.sort() }; });
+    pre.want.length === 2 && JSON.stringify(pre.want) === JSON.stringify(pre.got) ? ok('gather', '/gathering-map/', 'both continent pictures preloaded, nothing else: ' + pre.got.join(', '))
+      : fail('gather', '/gathering-map/', 'continent preloads ' + JSON.stringify(pre));
     const n1 = await names();
     const fb = await pg.locator('.gm-mv').boundingBox();
     for (let i = 0; i < 3; i++) { await pg.mouse.move(fb.x + fb.width * .1, fb.y + fb.height * .5); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(220); }
@@ -705,6 +771,34 @@ function pages() {
     const t = Object.entries(s.tags), tagOf = n => (t.find(([k]) => k.includes(n)) || [, ''])[1];
     /Level 15/.test(s.txt) && /2 of 4 quests in your log · 1 done/.test(s.txt) && /Pick up first: Slaying the Beast \(Orgrimmar\), The Power to Destroy\.\.\. \(Undercity\)$/.test(s.txt) && !/Returning the Lost Satchel/.test(s.txt)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', s.txt.replace(/\s+/g, ' ')) : fail('dungeon', '/dungeons/#ragefire-chasm', 'Ready? strip: ' + s.txt);
+    // "Pick up first" on every dungeon, for a Horde warlock, a Horde mage and an Alliance paladin: never a lead marked OPTIONAL, never a
+    // quest that starts inside the dungeon or from a dropped item, never a place cut in half like "Twilight Mementos (49.0))" (board 6 Dec: the Gear thread found
+    // all three in the data the Ready? strip uses)
+    const pku = await pg.evaluate(async () => {
+      const J = await (await fetch('/dungeons/data/dungeons.json')).json(), bad = [], wait = ms => new Promise(r => setTimeout(r, ms)), cur = location.hash,
+        r0 = document.getElementById('race').value, c0 = document.getElementById('cls').value;
+      const drop = q => /^(item start:|use (an?|the) )/i.test(q.p || '') || /\b(dropped|looted) (by|from)\b/i.test(q.p || '');
+      const inside = q => !!q.in || /\binside\b/i.test(q.p || ''), optional = q => /^OPTIONAL\b/i.test(q.warn || '');
+      let n = 0;
+      for (const [race, cls] of [['Orc', 'Warlock'], ['Troll', 'Mage'], ['Human', 'Paladin']]) {
+        const r = document.getElementById('race'), c = document.getElementById('cls');
+        r.value = race; r.dispatchEvent(new Event('change')); c.value = cls; c.dispatchEvent(new Event('change'));
+        for (const d of J.d) {
+          location.hash = d.s; await wait(20);
+          const pk = document.querySelector('#ready:not([hidden]) .pk'); if (!pk) continue;
+          const t = pk.textContent; if ((t.match(/\(/g) || []).length !== (t.match(/\)/g) || []).length) bad.push(d.s + ' ' + cls + ': brackets "' + t.slice(0, 120) + '"');
+          pk.querySelectorAll('b').forEach(b => {
+            n++; const qs = d.q.filter(q => q.n === b.textContent);
+            if (qs.length && qs.every(q => optional(q) || inside(q) || drop(q))) bad.push(d.s + ' ' + cls + ': ' + b.textContent + (qs.some(optional) ? ' is optional' : qs.some(drop) ? ' starts from a dropped item' : ' starts inside'));
+          });
+        }
+      }
+      const r = document.getElementById('race'), c = document.getElementById('cls');
+      r.value = r0; r.dispatchEvent(new Event('change')); c.value = c0; c.dispatchEvent(new Event('change'));
+      location.hash = cur; await wait(300); return { n, bad };
+    });
+    !pku.bad.length && pku.n > 30 ? ok('dungeon', '/dungeons/', `Pick up first on all ${pku.n} pick-ups (3 characters, every dungeon): no optional lead, nothing that starts inside or from a drop, whole places`)
+      : fail('dungeon', '/dungeons/', `Pick up first (${pku.n} checked): ` + pku.bad.slice(0, 5).join(' | '));
     /ready to hand in/.test(tagOf('Hidden Enemies')) && /in your log/.test(tagOf('Searching for the Lost Satchel')) && /done/i.test(tagOf('Testing an Enemy'))
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quests tagged done / in your log / ready to hand in') : fail('dungeon', '/dungeons/#ragefire-chasm', 'tags: ' + JSON.stringify(s.tags).slice(0, 400));
     // a quest's levels read in words: "level 15 · from 9", not "9+" (board review 5 Dec)
@@ -933,9 +1027,9 @@ function pages() {
   console.log('jumps: layout shift while each page loads');
   {
     const JUMPS = ['class-spells/', 'rares/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
-      'level-route/', 'farm-finder/', 'gear-upgrades/', 'vendor-flips/'];   // dungeons/ jumps too (0.42): fixed after its open PRs merge
+      'level-route/', 'farm-finder/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'];   // dungeons/ jumps too (0.42): fixed after its open PRs merge
     // and on a desktop screen for the pages whose layout differs most there
-    const RUNS = JUMPS.map(p => [p, 'phone']).concat(['class-spells/', 'recipe/', 'quest/', 'level-route/', 'gear-upgrades/', 'vendor-flips/'].map(p => [p, 'desktop']));
+    const RUNS = JUMPS.map(p => [p, 'phone']).concat(['class-spells/', 'recipe/', 'quest/', 'level-route/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'].map(p => [p, 'desktop']));
     for (const [p, dev] of RUNS) {
       const ctx = await browser.newContext(dev === 'phone' ? { viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
       await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
@@ -943,8 +1037,23 @@ function pages() {
       await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 });   // fast 4G
       await pg.addInitScript(() => { window.__sh = []; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__sh.push([e.value, (e.sources || []).map(x => x.node && x.node.nodeType === 1 ? x.node.tagName.toLowerCase() + (x.node.id ? '#' + x.node.id : '') + (typeof x.node.className === 'string' && x.node.className ? '.' + x.node.className.trim().split(/\s+/)[0] : '') : '?').join(' ')]); }).observe({ type: 'layout-shift', buffered: true }); });
       await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+      // a page still waiting for its first draw (ws-wait, Profession leveling plans its route first) is measured once it has drawn
+      if (await pg.$('.ws-wait')) { await pg.waitForFunction(() => !document.querySelector('.ws-wait'), null, { timeout: 30000 }).catch(() => {}); await pg.waitForTimeout(1500); }
       const sh = await pg.evaluate(() => window.__sh), cls = sh.reduce((a, b) => a + b[0], 0);
       cls < 0.1 ? ok('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3)) : fail('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3) + ' (0.1 at most): ' + sh.filter(x => x[0] > 0.01).map(x => x[0].toFixed(3) + ' ' + x[1]).join('; ').slice(0, 300));
+      await ctx.close();
+    }
+    // Flips and deals: its prices come last (live: about 5 s on a phone) and change the answer, the deals and the craft cards near the top.
+    // The lists stay out of view until those prices are in (or failed), so nothing jumps (6 Dec: 0.17 on a slow load)
+    {
+      const ctx = await browser.newContext({ viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+      await pg.route(/\/api\//, async r => { await new Promise(res => setTimeout(res, 3000)); await r.fulfill({ status: 404, body: '' }).catch(() => {}); });
+      await pg.goto(BASE + 'vendor-flips/', { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const early = await pg.evaluate(() => !!document.querySelector('.ws-wait'));
+      await pg.waitForFunction(() => !document.querySelector('.ws-wait'), null, { timeout: 12000 }).catch(() => {});
+      const late = await pg.evaluate(() => ({ shown: !document.querySelector('.ws-wait'), cards: document.querySelectorAll('#craftGrid > *').length, ans: document.getElementById('answer').textContent.trim() }));
+      early && late.shown && late.cards && late.ans ? ok('jumps', '/vendor-flips/', 'prices 3 s late: the lists wait for them, then show once (' + late.cards + ' craft cards)')
+        : fail('jumps', '/vendor-flips/', 'prices 3 s late: ' + JSON.stringify({ hiddenAt1500ms: early, ...late }));
       await ctx.close();
     }
   }
@@ -1753,6 +1862,16 @@ function pages() {
     lvOk ? ok('crates', '/waylaid-crates/', 'each crate shows its own level from the game files (10 to 35)') : fail('crates', '/waylaid-crates/', 'levels ' + s.lvs.join());
     await until(pg, async () => (await st()).map, 8000); s = await st();
     s.map ? ok('crates', '/waylaid-crates/', 'your trade hub on a map') : fail('crates', '/waylaid-crates/', 'no hub map');
+    // phone speed (6 Dec): the data the first screen needs (crates, NPC spots, map list) is preloaded with the page, and each preload is
+    // the very file the scripts ask for: one download each, no "preloaded but not used" (a wrong URL or mode would fetch it twice)
+    {
+      const pre = await pg.evaluate(() => [...document.querySelectorAll('link[rel=preload][as=fetch]')].map(l => ({ u: l.href, co: l.hasAttribute('crossorigin') })));
+      const res = await pg.evaluate(() => performance.getEntriesByType('resource').map(e => [e.name, e.initiatorType]));
+      const need = ['/waylaid-crates/data/crates.json', '/data/npcs.json', '/level-route/data/maps/mini.json'];
+      const bad = need.filter(u => { const p = pre.find(x => x.u.endsWith(u)), r = res.filter(e => e[0].endsWith(u)); return !p || !p.co || r.length !== 1 || r[0][1] !== 'link'; });
+      bad.length ? fail('crates', '/waylaid-crates/', 'preloads: ' + JSON.stringify({ bad, pre, res: res.filter(e => /json/.test(e[0])) }).slice(0, 500))
+        : ok('crates', '/waylaid-crates/', `first-screen data preloaded and used, one download each (${need.length} files)`);
+    }
     // a type and the other faction's hub stay in the address
     await pg.click('[data-ty="5"]'); await pg.click('[data-f="A"]'); await pg.waitForTimeout(300); s = await st();
     s.rows === 4 && s.tys.join() === 'Ingots' && /Azeroth Commerce/.test(s.org) && /[?&]ty=5/.test(pg.url()) && /[?&]f=A/.test(pg.url())

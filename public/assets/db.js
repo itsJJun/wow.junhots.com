@@ -119,11 +119,15 @@
   }
 
   // ------------------------------------------------------------------ prices (your auction house, Blizzard's hourly data)
-  var PR = null;
-  function prices() {
-    if (PR) return PR;
-    if (!window.wsRaw) return (PR = Promise.resolve(false));
-    return (PR = Promise.all([wsRaw(), window.wsHist ? wsHist() : null]).then(function (r) { return r[0] ? { raw: r[0], hist: r[1] } : false; }).catch(function () { return false; }));
+  // the 14 days of history are ~900 KB a house and only the item page's price chart draws them (site speed, 6 Dec):
+  // prices() = {raw, hist: null}; prices(true) = with the history
+  var PR = null, PRH = null;
+  function prices(withHist) {
+    if (!window.wsRaw) return Promise.resolve(false);
+    if (!PR) PR = wsRaw().then(function (raw) { return raw ? { raw: raw, hist: null } : false; }).catch(function () { return false; });
+    if (!withHist) return PR;
+    if (!PRH) PRH = Promise.all([PR, window.wsHist ? wsHist() : null]).then(function (r) { return r[0] ? { raw: r[0].raw, hist: r[1] } : false; }).catch(function () { return false; });
+    return PRH;
   }
   function nowPrice(P, id) { var r = P && P.raw && P.raw.items[String(id)]; return r ? r[0] : null; }
   function houseName() { return window.wsSiteName ? wsSiteName() : 'Horde auction house'; }
@@ -449,7 +453,7 @@
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever';
     wireFind(); wireMore();
-    prices().then(function (P) {
+    prices(true).then(function (P) {
       var pe = document.getElementById('hdPrice'); if (pe) pe.innerHTML = pricePanel(x, P);
       if (!P || !document.querySelector('[data-rc]')) return;
       recipeIdx().then(function (RX) {   // cost to make it now
@@ -1025,7 +1029,7 @@
     return;
   }
   if (/^\/waylaid-crates\//.test(location.pathname)) {   // Waylaid Crates (crates.js) draws with these helpers
-    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: prices, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
+    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: function () { return prices(); }, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
       houseName: houseName, ago: ago, game: game, getGame: function () { return GAME; } });
     return;
   }
