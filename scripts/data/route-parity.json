@@ -408,10 +408,10 @@
   },
   "page:findHere0": {
    "addon": "Core.lua OwnHere. Page 4 Dec PM: a tick never moves you past lines still to do at the stop of the last line your game files have done (lastG): ported (OwnHere gs). 5 Dec (route #210), ported 0.3.85: ticks never move you past a line added from your log you haven't done (OwnHere addU/liveBefore: a live line sits right after its .at), and that line is where you are (tick_keep_test)",
-   "fp": "0795f7c18dc8",
+   "fp": "018111054b00",
    "status": "todo",
    "test": "list_test",
-   "why": " Not yet (6 Dec, every-quest route data): lines your game files already put behind you come back as 'you are here' after a tick only where the same-place walk from the last line the files have done reaches them (Tauren Shaman 14, Border Crossings ticked at the Sepulcher brought back the inn and flight master)."
+   "why": "Also (6 Dec, Night Elf Priest 52 at Gadgetzan): the objective lines right before where you are, of quests handed in at that stop, are looked for from the stop's first line, not from where you are in it (a hand-in earlier in the stop counts).  Not yet (6 Dec, every-quest route data): lines your game files already put behind you come back as 'you are here' after a tick only where the same-place walk from the last line the files have done reaches them (Tauren Shaman 14, Border Crossings ticked at the Sepulcher brought back the inn and flight master)."
   },
   "page:firstDo": {
    "addon": "Core.lua S.firstDo",

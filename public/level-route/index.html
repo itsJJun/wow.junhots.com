@@ -2897,8 +2897,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (rq.k === 'step' && rq.i < R.n0 && rq.s.t !== 'note' && !rdRow(rq) && !isDone(rq)) { if (jt1 < here) here = jt1; break; } } }   // (a drop quest you don't have is never where you are: Jun 3 Dec, Gordunni Cobalt)
     // objectives right before it of quests handed in at that place: they come first
     if (here < rows.length) {
-      var tq = {}; for (var jt = here; jt < rows.length && rows[jt].k !== 'travel'; jt++) { var rt0 = rows[jt]; if (rt0.k === 'step' && !isDone(rt0)) stepsOf(rt0).forEach(function (s) { if (s.t === 'turnin' && s.q && !doneQ.has(s.q)) tq[s.q] = 1; }); }
-      for (var jb = here - 1, nt = 0, sd0 = 0; jb >= 0; jb--) { var rb0 = rows[jb];
+      // (from the first line of the stop you are at: a hand-in there before where you are counts too; CI 6 Dec, Night Elf
+      // Priest 52 at Gadgetzan, The Dunemaul Compound's objective drawn right before the stop was on neither the trip back nor ahead)
+      var stH = null; for (var sh = 0; sh < stops.length && !stH; sh++) if (stops[sh].rows.some(function (r) { return r.n >= here; })) stH = stops[sh];
+      var h0 = stH && stH.rows[0].n < here ? stH.rows[0].n : here;
+      var tq = {}; for (var jt = h0; jt < rows.length && rows[jt].k !== 'travel'; jt++) { var rt0 = rows[jt]; if (rt0.k === 'step' && !isDone(rt0)) stepsOf(rt0).forEach(function (s) { if (s.t === 'turnin' && s.q && !doneQ.has(s.q)) tq[s.q] = 1; }); }
+      for (var jb = h0 - 1, nt = 0, sd0 = 0; jb >= 0; jb--) { var rb0 = rows[jb];
         if (rb0.k !== 'step') { if (rb0.k === 'travel' && ++nt > 2) break; if (rb0.k === 'travel' || rb0.k === 'sec') continue; break; }   // (up to 2 trips back)
         if (isDone(rb0)) { sd0 = 1; continue; }
         if (rb0.s.t === 'note' || rb0.i >= R.n0 && !stepsOf(rb0).some(function (s) { return tq[s.q]; })) continue;   // (lines done, and lines added from your log for other quests, stay where they are)
