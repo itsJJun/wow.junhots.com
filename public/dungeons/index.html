@@ -1124,8 +1124,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var dn = qs.filter(function (q) { return doneQ(q.id); }), lg = qs.filter(function (q) { return !doneQ(q.id) && logQ(q.id); });
     var get = qs.filter(function (q) { return !doneQ(q.id) && !logQ(q.id) && !inside(q); }), lv = level(), lo = d.lv[0], hi = d.lv[1];
     var lvOk = lv >= lo, all = !get.length, seen = {}, pk = [];
-    get.forEach(function (q) { var a = q.after && byId[q.after] && !doneQ(q.after) && !logQ(q.after) ? byId[q.after] : q; if (!seen[a.id]) { seen[a.id] = 1; pk.push(a); } });
-    var pkTxt = pk.slice(0, 4).map(function (a) { return '<b>' + esc(a.n) + '</b>' + (a.p ? ' (' + esc(String(a.p).split(', ').slice(-1)[0]) + ')' : ''); });
+    // the quest before it, unless that one is optional (e.g. a class-only lead-in) or starts inside the dungeon (board, 6 Dec)
+    var optional = function (q) { return /^OPTIONAL\b/i.test(q.warn || ''); };
+    get.forEach(function (q) { var l = q.after && byId[q.after], a = l && !optional(l) && !inside(l) && !doneQ(l.id) && !logQ(l.id) ? l : q; if (!seen[a.id]) { seen[a.id] = 1; pk.push(a); } });
+    // where: the last part of the giver's place, without its map spot ("Riverglades", not "49.0)")
+    var place = function (p) { return String(p).replace(/\s*\(\s*[\d.]+\s*,\s*[\d.]+\s*\)\s*$/, '').split(', ').slice(-1)[0]; };
+    var pkTxt = pk.slice(0, 4).map(function (a) { return '<b>' + esc(a.n) + '</b>' + (a.p ? ' (' + esc(place(a.p)) + ')' : ''); });
     el.innerHTML = '<b>' + (all && lvOk ? 'Ready to go' : 'Ready?') + '</b>' +
       '<span class="rk' + (lvOk ? ' ok' : ' wait') + '"><i></i>' + (lv ? 'Level <b>' + lv + '</b> · dungeon ' + lo + '-' + hi : 'Dungeon ' + lo + '-' + hi) + '</span>' +
       '<span class="rk' + (all ? ' ok' : ' wait') + '"><i></i><b>' + lg.length + '</b> of ' + (lg.length + get.length) + ' quests in your log' + (dn.length ? ' · ' + dn.length + ' done' : '') + '</span>' +
