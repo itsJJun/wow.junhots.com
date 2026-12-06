@@ -1132,7 +1132,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 // flight paths and times, boats, zeppelins, lifts, portals and walking costs between fixed places.
 (function (root) {
   'use strict';
-  const RUN = 7, MOUNT = 7 * 1.6, DETOUR = 1.4, MAXDIRECT = 2500, FLY_START = 10;
+  const RUN = 7, MOUNT = 7 * 1.6, DETOUR = 1.4, MAXDIRECT = 2500, FLY_START = 10, SWIM = 4.722222, SWIMDET = 1.1;   // (SWIM: the base swim speed, CMaNGOS baseMoveSpeed[MOVE_SWIM]; a mount does not swim)
 
   function Travel(data) {
     this.d = data;
@@ -1229,7 +1229,25 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   };
 
   // Fastest way from a to b ({map,x,y}). o = {known:Set(taxi ids), fac:'H'|'A', lvl, cls}
+  // places only the sea reaches (travel.json swimIn: a box and the shore spot you swim from; Jun 6 Dec, Half-Buried
+  // Mech on the Tanaris coast: "omg siwiming takes forever", the cliffs leave only the sea from 63.5, 63): the way in
+  // or out is a swim at swim speed (no mount in water) from that spot, the rest of the trip as usual
+  Travel.prototype.swimAt = function (p) {
+    for (const c of this.d.swimIn || []) if (p && c.map === p.map && p.x >= c.box[0] && p.x <= c.box[1] && p.y >= c.box[2] && p.y <= c.box[3]) return c;
+    return null;
+  };
   Travel.prototype.route = function (a, b, o) {
+    const cA = this.swimAt(a), cB = this.swimAt(b);
+    if (cA !== cB) {
+      const E = c => ({ map: c.map, x: c.entry[0], y: c.entry[1] }), sw = (c, p, to) => ({ k: 'walk', swim: true, to: to, secs: Math.hypot(p.x - c.entry[0], p.y - c.entry[1]) * SWIMDET / SWIM });
+      const A = cA ? E(cA) : a, B = cB ? E(cB) : b, pre = cA ? [sw(cA, a, 'shore')] : [], post = cB ? [sw(cB, b, 'T')] : [];
+      const r = A.map === B.map && Math.hypot(A.x - B.x, A.y - B.y) < 1 ? { secs: 0, legs: [], all: [] } : this.route0(A, B, o);
+      if (!r) return null;
+      return { secs: r.secs + pre.concat(post).reduce((t, l) => t + l.secs, 0), legs: pre.concat(r.legs, post), all: pre.concat(r.all, post), swim: 1 };
+    }
+    return this.route0(a, b, o);
+  };
+  Travel.prototype.route0 = function (a, b, o) {
     const speed = (o.lvl || 1) >= 40 ? MOUNT : RUN;
     const nodes = [{ key: 'S', map: a.map, x: a.x, y: a.y, zone: a.zone || null }, { key: 'T', map: b.map, x: b.x, y: b.y, zone: b.zone || null }];
     for (const k in this.places) {
@@ -1311,7 +1329,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
         if (facOk(p.f, o.fac)) relax(u, idx['pb' + n.portal], p.s, { k: p.k, n: p.n });
       }
     }
-    if (dist[1] === Infinity) return o.swim ? (o.loose ? null : this.route(a, b, Object.assign({}, o, { swim: false, loose: true }))) : this.route(a, b, Object.assign({}, o, { swim: true }));
+    if (dist[1] === Infinity) return o.swim ? (o.loose ? null : this.route0(a, b, Object.assign({}, o, { swim: false, loose: true }))) : this.route0(a, b, Object.assign({}, o, { swim: true }));
     const legs = [];
     for (let v = 1; prev[v]; v = prev[v][0]) legs.unshift(Object.assign({ to: nodes[v].key, secs: dist[v] - dist[prev[v][0]] }, prev[v][1]));
     // merge legs of the same kind (walks, multi-stop flights)

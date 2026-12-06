@@ -6,7 +6,7 @@ when a saved case file is gone, or when a data assertion fails. Gaps (a bug whos
 "todo": listed every run, and a failure with STRICT=1.
   python3 scripts/check-route-bugs.py
 """
-import json, os, sys, glob
+import json, glob, os, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 D = os.path.join(ROOT, 'public/level-route/data')
 REG = json.load(open(os.path.join(ROOT, 'scripts/data/route-bugs.json')))
@@ -109,7 +109,48 @@ def a_breadcrumbs_known():
     return ['lead-in %d -> %s on the page, %s in quest-extra.json' % (q, got.get(q), want.get(q)) for q in sorted(set(want) | set(got)) if got.get(q) != want.get(q)]
 
 
-ASSERT = {'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
+def a_swim_in_timed():
+    """Half-Buried Mech (Jun 6 Dec, "omg siwiming takes forever"): a place only the sea reaches (travel.json swimIn) is
+    timed as a swim from its shore spot at swim speed, on the route page's own travel code, from every route line before it."""
+    import re, subprocess, tempfile
+    page = open(os.path.join(ROOT, 'public/level-route/index.html')).read()
+    a = page.index('(function (root) {\n'); b = page.index('})(this);', a) + len('})(this);')
+    tr = json.load(open(os.path.join(ROOT, 'public/level-route/data/travel.json')))
+    if not any('Half-Buried' in c.get('name', '') for c in tr.get('swimIn', [])):
+        return ['travel.json: no swimIn entry for the Half-Buried Mech cove']
+    spots = []
+    for f in sorted(glob.glob(os.path.join(ROOT, 'public/level-route/data/routes/*.json'))):
+        st = json.load(open(f))['steps']; prev = None
+        for s in st:
+            w = s.get('w')
+            if not w: continue
+            for c in tr['swimIn']:
+                bx = c['box']
+                inb = lambda v: c['map'] == v[0] and bx[0] <= v[1] <= bx[1] and bx[2] <= v[2] <= bx[3]
+                if inb(w) and prev and not inb(prev):   # (coming in from outside)
+                    spots.append([os.path.basename(f), s.get('q'), prev, w, c['entry']])
+            prev = w
+        if len(spots) > 400: break
+    for c in tr['swimIn']:
+        bx = c['box']; e = c['entry']
+        if bx[0] <= e[0] <= bx[1] and bx[2] <= e[1] <= bx[3]: return ['travel.json swimIn %s: its shore spot is inside its box' % c['name']]
+    probe = [[0, None, [c['map'], c['entry'][0], c['entry'][1]], [c['map'], (c['box'][0] + c['box'][1]) / 2, (c['box'][2] + c['box'][3]) / 2], c['entry']] for c in tr['swimIn']]
+    js = page[a:b].replace('})(this);', '})(global);') + """
+const T = new global.RouteTravel(require(process.argv[2])), bad = [];
+for (const [f, q, p, w, e] of require(process.argv[3])) { const P = v => ({ map: v[0], x: v[1], y: v[2] });
+  const r = T.route(P(p), P(w), { known: new Set(), fac: 'H', lvl: 60 }), need = Math.hypot(w[1] - e[0], w[2] - e[1]) / 4.722222;
+  const sw = r ? r.legs.filter(l => l.swim).reduce((t, l) => t + l.secs, 0) : 0;
+  if (sw < need * 0.99) bad.push(f + ' quest ' + q + ': ' + Math.round(sw) + ' s swimming, needs ' + Math.round(need) + ' s from the shore spot'); }
+console.log(JSON.stringify(bad));"""
+    with tempfile.TemporaryDirectory() as d:
+        open(os.path.join(d, 't.js'), 'w').write(js.replace("if (typeof module !== 'undefined') module.exports = Travel; else root.RouteTravel = Travel;", 'root.RouteTravel = Travel;'))
+        json.dump(spots + probe, open(os.path.join(d, 's.json'), 'w'))
+        out = subprocess.run(['node', os.path.join(d, 't.js'), os.path.join(ROOT, 'public/level-route/data/travel.json'), os.path.join(d, 's.json')], capture_output=True, text=True)
+    if out.returncode: return ['travel code failed: ' + out.stderr[-300:]]
+    return json.loads(out.stdout)
+
+
+ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
           'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
