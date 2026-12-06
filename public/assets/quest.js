@@ -118,7 +118,7 @@
       '<header class="hq-head"><span class="hq-crest"><img src="/assets/ui/hl-quest.png" alt=""></span><div><h1>' + esc(q.n) + '</h1>' +
       '<div class="hq-meta">' + tags.join(' <i>·</i> ') + '</div></div>' +
       '<button type="button" class="hq-share" data-copy="' + esc(location.origin + qurl(q.id, q.n)) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Copy link</button></header>' +
-      '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' +
+      '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' + tips() +
       '<div class="hq-rule"></div><div class="hq-steps">' + STEPS.map(stepHtml).join('') + '</div><div class="hq-rule"></div>' +
       rewards() + chain() + text() +
       '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text, QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: straight lines from our travel data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
@@ -157,6 +157,35 @@
     if (q.rt) h += '<div class="hq-you"><span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span><a class="hq-go" href="/level-route/">Open in route ›</a></div>';
     else h += '<div class="hq-you"><span class="hq-q">Not on our level route</span></div>';
     return h;
+  }
+  // "Good to know" (5 Dec, Jun: "im new to the game, can you find and generate those?"): scripts/quest_tips.py writes q.tp
+  // from data we hold; numbers from Classic 1.12 data are underlined and say so when you point at them
+  var TIPIC = { tm: 'inv_misc_pocketwatch_01', es: 'ability_warrior_battleshout', sp: 'ability_hunter_snipershot', bd: 'inv_misc_bag_10',
+    hi: 'ability_warrior_challange', tg: 'inv_scroll_03', h: 'inv_misc_note_01' };
+  var TIPORD = { h: 0, tm: 1, es: 2, us: 3, sp: 4, hi: 5, bd: 6, tg: 7 };
+  // where each tip comes from (board review 5 Dec: every tip shows its source on hover, none is a guess)
+  var TIPSRC = { tm: 'From the quest data (Classic 1.12 time limit)', es: 'From the quest\'s own objective text', us: 'From the Forever game files: the item\'s own Use text',
+    sp: 'From Questie Forever spawn spots; the come-back time is from Classic 1.12 data', hi: 'From Questie Forever monster levels', bd: 'From Classic 1.12 drop chances',
+    tg: 'From our quest data: these quests ask for the same monsters', h: 'Checked by hand' };
+  function clv(t) { return '<span class="hq-tipcl" tabindex="0" title="From Classic 1.12 data: on Forever it may differ">' + esc(t) + '</span>'; }
+  function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function tipHtml(t) {
+    var x;
+    if (t.k === 'tm') x = '<b>Timed.</b> You have ' + clv(t.t) + ' after you take it. If time runs out, drop it and take it again.';
+    else if (t.k === 'es') x = '<b>' + esc(t.n) + '.</b> If they die, the quest fails: drop it and take it again.';
+    else if (t.k === 'us') x = 'Use the <b>' + esc(t.n) + '</b>: <q>' + esc(t.t) + '</q>';
+    else if (t.k === 'sp') x = 'Only one ' + (t.n.length > 1 ? 'each of ' : '') + andList(t.n.map(function (n) { return '<b>' + esc(n) + '</b>'; })) + '. If someone just killed ' + (t.n.length > 1 ? 'one' : 'it') + ', it comes back' + (t.r ? ' in about ' + clv(t.r) : ': wait near its spot') + '.';
+    else if (t.k === 'hi') x = 'The monsters that drop <b>' + esc(t.i) + '</b> are level ' + esc(t.lv) + ', ' + t.d + ' above this quest. Go a few levels later, or bring a friend.';
+    else if (t.k === 'bd') x = 'Hunt <b>' + esc(t.n) + '</b> for ' + esc(t.i) + ': ' + clv(t.p + '%') + ' drop. ' + esc(t.w) + ' drops it only ' + clv(t.wp + '%') + '.';
+    else if (t.k === 'tg') x = 'Same monsters as ' + t.q.map(function (p) { return qlink(p) + ' <i>' + p[3] + '</i>'; }).join(', ') + (t.more ? ' and ' + t.more + ' more' : '') + '. Take ' + (t.q.length + (t.more || 0) > 1 ? 'them' : 'it') + ' too and do both in one trip.';
+    else if (t.k === 'h') x = esc(t.t) + (t.s ? ' <i>' + esc(t.s) + '</i>' : '');
+    else return '';
+    return '<li title="' + TIPSRC[t.k] + '">' + ic(t.k === 'us' ? t.ic : TIPIC[t.k]) + '<div>' + x + '</div></li>';
+  }
+  function tips() {
+    var tp = (Q.tp || []).slice().sort(function (a, b) { return TIPORD[a.k] - TIPORD[b.k]; });
+    if (!tp.length) return '';
+    return '<section class="hq-tips"><h2 class="hq-h2">Good to know</h2><ul>' + tp.map(tipHtml).join('') + '</ul></section>';
   }
   function stepHtml(x) {
     var o = x.o, top = '', facts = [];
@@ -257,7 +286,7 @@
         (next === r && !me2 ? '<span class="hq-cnext">Next for you</span>' : '') + (lg && !d ? '<span class="hq-clog">' + (lg.ready ? 'Ready to hand in' : 'In your log') + '</span>' : '');
       var meta = 'Level ' + esc(r[3]) + (r[5] ? ' · ' + esc(r[5]) : '') + (r[6] ? ' · <span class="hq-dtag">' + esc(r[6]) + '</span>' : '') + (r[9] ? ' · ' + esc(r[9].replace(/,/g, ', ')) : '');
       var needs = r[7] && r[7].length ? '<span class="hq-cneed">Also needs ' + r[7].map(function (p) { return '<a href="/quest/' + p[0] + '/' + p[2] + '">' + esc(p[1]) + '</a>'; }).join(' and ') + '</span>' : '';
-      return '<li class="' + cls2 + '"><b class="hq-disc">' + (d ? TICK : st + letter) + '</b><div class="hq-cb"><span class="hq-cl1">' + name + tags + '</span><span class="hq-cm">' + meta + '</span>' + needs + '</div></li>';
+      return '<li class="' + cls2 + '"><b class="hq-disc">' + (d ? TICK : st + letter) + '</b><div class="hq-cb"><span class="hq-tcl">' + name + tags + '</span><span class="hq-cm">' + meta + '</span>' + needs + '</div></li>';
     }).join('');
     var sub = rows.length + ' quests' + (GAME ? ' · ' + nDone + ' done' : '') + (stepN && Object.keys(stepN).some(function (k) { return stepN[k] > 1; }) ? ' · same number = any order' : '');
     var more = function (n, w) { return n ? '<li class="hq-cmore ' + w + '"><button type="button" data-chall>' + n + (w === 'up' ? ' earlier' : ' later') + ' quest' + (n > 1 ? 's' : '') + '</button></li>' : ''; };
@@ -601,9 +630,9 @@
     var KINDS = [[1, 'Dungeon'], [2, 'Raid'], [4, 'Class'], [8, 'Elite'], [16, 'PvP'], [32, 'On our route']];
     var LCLS = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid'];
     var CCOL = { Warrior: '#c79c6e', Paladin: '#f58cba', Hunter: '#abd473', Rogue: '#fff569', Priest: '#ffffff', Shaman: '#2a8cff', Mage: '#69ccf0', Warlock: '#9482c9', Druid: '#ff7d0a' };
-    root.innerHTML = '<div class="hq hq-findpage"><header class="hq-head"><span class="hq-crest"><img src="/assets/ui/hl-quest.png" alt=""></span><div><h1>Quests</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hq-loading"><header class="hq-head"><span class="hq-crest"><img src="/assets/ui/hl-quest.png" alt=""></span><div><h1>Quests</h1>' +
       '<div class="hq-meta">Every quest on Forever: where to go, each step on a map, rewards</div></div></header>' +
-      '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading quests…</p></div></div>';
+      '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading quests…</p></div>';
     var P = new URLSearchParams(location.search), F = {
       q: P.get('q') || '', fac: P.get('fac'), lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, k: +P.get('k') || 0,
       z: P.get('z') || '', c: P.get('c'), hide: P.get('hide') === '1', s: P.get('s') || 'lv', d: P.get('d') === '1' ? -1 : 1, v: P.get('v') === 'zones' ? 'z' : '' }, shown = 100;
@@ -775,8 +804,10 @@
       else if (b.hasAttribute('data-more')) { shown += 100; draw(); }
     });
     listRefresh = function () { if (INDEX) { controls(); draw(); } };
-    loadIndex().then(function () { controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
-      .catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
+    // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading quests…" line until the data is in
+    var loaded = function () { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); };
+    loadIndex().then(function () { loaded(); controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
+      .catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the quests. Check your connection and reload.</p>'; });
     game(); addEventListener('ws-files', function () { game(); });   // (the one further down is never reached on this page)
   }
 })();
