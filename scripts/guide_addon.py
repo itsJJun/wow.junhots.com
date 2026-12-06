@@ -234,6 +234,33 @@ def export(data_dir):
         for i, v in json.load(open(qip)).items():
             qs = [int(q) for q in v['q']]
             if qs: b.append('[%s]={%s},\n' % (i, ','.join(map(str, qs))))
+    # quests that hand you an item to use and have nothing for the quest log to count (Jun 6 Dec, Mechanical Romance:
+    # "ready" the moment you take it, so the guide sent him straight to the hand-in, out at sea; the way is to drink the
+    # Guided Buoyancy Accelerant at the Half-Buried Mech, then swim south to the oil rig): while the item is in your bags
+    # the guide puts a "Use <item>" Do line before the hand-in, with the item's button. Only for a quest the route has
+    # no Do line for. [quest] = {item, item name, how[, at]}: only quests in scripts/data/guide-use-how.json (checked by
+    # hand: how and where to use it). (An item with no Use gets no line in game: the game says if it has a Use.)
+    hp = os.path.join(REPO, 'scripts/data/guide-use-how.json')
+    how = json.load(open(hp)) if os.path.exists(hp) else {}
+    b.append('}\nns.QUSE = {\n')
+    if os.path.exists(qip):
+        given = {}
+        for i, v in json.load(open(qip)).items():
+            for q, k in v['q'].items():
+                # (only quests checked by hand: most given items are delivered or used on one thing, never "anywhere";
+                # their Use fails elsewhere and the item stays. Reviewer 0.3.106: Filled Etched Phial, Drawing Kit)
+                if k == 'given' and int(q) in usedQ and int(q) in nodo and str(q) in how: given.setdefault(int(q), (int(i), v['n']))
+        for q in sorted(given):
+            i, nm = given[q]
+            t = how[str(q)]['how']
+            at = how[str(q)].get('at')
+            b.append('[%d]={%d,%s,%s%s},\n' % (q, i, lua(nm), lua(t), (',' + lua(at)) if at else ''))
+    # where a person stands when the map can't show it (Jun 6 Dec, Sebastian Jurgens: on an oil rig out at sea, off
+    # the Tanaris map): said under their stop. scripts/data/guide-npc-where.json, checked by hand
+    wp = os.path.join(REPO, 'scripts/data/guide-npc-where.json')
+    b.append('}\nns.WHERE = {\n')
+    if os.path.exists(wp):
+        b += ['[%s]=%s,\n' % (lua(n), lua(v['where'])) for n, v in sorted(json.load(open(wp)).items())]
     b.append('}\nns.ZONE = {\n')
     b += ['[%s]=%s,\n' % (k, lua(v)) for k, v in sorted(ZN.items(), key=lambda kv: int(kv[0]))]
     b.append('}\nns.NPC = {\n')
