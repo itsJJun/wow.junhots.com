@@ -1,0 +1,5 @@
+{
+  "minor": 16,
+  "why": "JunhotsKit MINOR 15 (5 Dec): K.Glint anchored by its two left corners (anchor-mix check); 16: board kit update. Every Junhots addon must bundle at least this. Raise it with each kit release (the canonical copy is design-language/core/JunhotsKit in the project files).",
+  "canonical": "/mnt/project-files/design-language/core/JunhotsKit/JunhotsKit.lua"
+}

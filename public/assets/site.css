@@ -201,6 +201,12 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-nudge button:hover { color: var(--ink); background: var(--raised, rgba(127,127,127,.15)); }
 
 /* ---- footer ---- */
+/* page jumps (site speed, 6 Dec): a page drawn by its own script starts nearly empty, so the footer showed on the first screen and then
+   jumped away (CLS 0.24 on most of these pages). Their body reaches the bottom of the first screen, so the footer starts just below it
+   (minus its 28px gap, and on phones the 99px header above). Pages written in the HTML keep their footer where it was.
+   start: a grid page keeps its rows packed at the top. */
+body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }
+@media (max-width: 899px) { body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
 .ws-foot { border-top: 1px solid var(--line); margin-top: 28px; font: 13px/1.5 var(--body); color: var(--muted); }
 .ws-foot > div { max-width: 1240px; margin: 0 auto; padding: 18px 16px 26px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; }
 .ws-foot a { color: var(--muted); text-decoration: none; }
@@ -434,6 +440,9 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
   overflow: hidden; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--gold-line); }
 .ws-top.has-char { box-shadow: none; padding: 8px 0 0; overflow: visible; }
 .ws-top-bg { position: absolute; inset: 0; background: url(/assets/home-map.webp) 70% 40% / cover; filter: saturate(.75) brightness(.55); }
+/* alive (Jun 5 Dec "more alive"): the map drifts slowly, like a camera over the world; the char stage breathes a warm light */
+.ws-top-bg { inset: -4%; transform-origin: 70% 40%; animation: ws-drift 46s ease-in-out infinite alternate; will-change: transform; }
+@keyframes ws-drift { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.07) translate3d(-2.2%, -1.2%, 0); } }
 .ws-top-bg::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(18,17,16,.94) 0%, rgba(18,17,16,.6) 55%, rgba(18,17,16,.15)), linear-gradient(0deg, rgba(18,17,16,.9) 0%, transparent 50%); }
 /* the map banner stays dark in the light theme too */
@@ -452,6 +461,10 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.85), inset 0 0 0 2px rgba(233,205,140,.12), 0 18px 40px -18px rgba(0,0,0,.8); }
 .ws-top-char::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.85), inset 0 0 0 2px rgba(233,205,140,.12), inset 0 -60px 50px -40px rgba(0,0,0,.6); }
+.ws-top-char::before { content: ""; position: absolute; inset: -3%; pointer-events: none; background: inherit; background-image: inherit;
+  animation: ws-drift2 34s ease-in-out infinite alternate; will-change: transform; }
+@keyframes ws-drift2 { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.08) translate3d(1.5%, -1.5%, 0); } }
+@media (prefers-reduced-motion: reduce) { .ws-top-bg, .ws-top-char::before { animation: none; } }   /* after the rules it stops, so it wins */
 .ws-top-char canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .ws-tag { position: absolute; left: 12px; bottom: 10px; font: 600 12px var(--body); color: #e9dcb8; background: rgba(10,9,8,.7);
   padding: 4px 9px; border-radius: 999px; box-shadow: inset 0 0 0 1px #5b4b26; pointer-events: none; }
@@ -481,6 +494,13 @@ html.ws-site .wf-fold-h { font-family: var(--head); font-weight: 400 !important;
 html.ws-site .wf-fold-h :is(.muted, #nwhere, .wf-sub, small) { font-family: var(--body); font-size: 13px !important; letter-spacing: 0; }
 html.ws-site .wf-fold-h > .wi { display: none; }
 html.ws-site .wf-fold { border-color: transparent; opacity: .75; }
+/* page jumps (site speed, 6 Dec): a section that starts folded is folded from the first paint, not after the fold script runs */
+html.ws-site [data-wf-fold="closed"]:not(.wf-sec) > :not(:first-child) { display: none; }
+/* and a tool page whose controls fill in from its data keeps what comes after them out of view until its first draw (the page takes
+   "ws-wait" off its wrap), so nothing on screen moves: the part marked data-ws-later and everything after it */
+html.ws-site .ws-wait [data-ws-later], html.ws-site .ws-wait [data-ws-later] ~ * { display: none !important; }
+html.ws-site body > .ws-wait { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }   /* (the footer waits below the screen too) */
+@media (max-width: 899px) { html.ws-site body > .ws-wait { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
 html.ws-site .optsw.dsw.on { border-color: var(--line2) !important; }
 html.ws-site .optsw.dsw.on input { background: var(--accent) !important; }
 /* Level route: your picks sit on the page, the stop you are on is the one raised block */

@@ -34,7 +34,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import db_cdb
 
 rows = lambda f: csv.DictReader(open(f, encoding='utf-8'))
-JUNK = re.compile(r'\b(test|unused|deprecated|nyi|zzold|placeholder|reuseme|debug)\b|^monster -|^\[|^zz|^tes |\(old\)', re.I)
+# ("High Test": High Test Eternium Fishing Line is a real Stranglethorn fishing prize)
+JUNK = re.compile(r'(?<!High )\btest\b|\b(unused|deprecated|nyi|zzold|placeholder|reuseme|debug)\b|^monster -|^\[|^zz|^tes |\(old\)', re.I)
 JUNK2 = re.compile(r'\bPH\b|^OLD\b|\bQA\b|\bDEV\b|^NPC |\bDNT\b|\bTMP\b|\bUNUSED\b|^\d+ (Green|Blue|Epic|Purple)\b')
 QUAL = {'poor': 0, 'common': 1, 'uncommon': 2, 'rare': 3, 'epic': 4, 'legendary': 5}
 SLOT = {1: 'Head', 2: 'Neck', 3: 'Shoulder', 4: 'Shirt', 5: 'Chest', 6: 'Waist', 7: 'Legs', 8: 'Feet', 9: 'Wrist', 10: 'Hands',
@@ -68,6 +69,14 @@ STATBITS = [('sta',), ('int',), ('spi',), ('str',), ('agi',), ('splpwr', 'spldmg
             ('manargn',), ('defrtng', 'dodgePct', 'parryPct', 'blockPct', 'block'), ('natres', 'firres', 'frores', 'shares', 'arcres')]
 DGI = {}   # dungeon name -> number in the item index's 'dg' list
 
+
+
+def dropped_report(rows):
+    """scripts/data/dropped-items.json: every item the junk filters leave out although Blizzard's Forever item data or the
+    auction house has it. The site checks ("item names") fail on any without a dev marker such as "Test ...", "Monster - ..."
+    or DEPRECATED, so a word filter can never quietly drop a real item (5 Dec: "test" took High Test Eternium Fishing Line)."""
+    open(os.path.join(REPO, 'scripts/data/dropped-items.json'), 'w').write(
+        '{\n"items": [\n' + ',\n'.join(json.dumps(r, ensure_ascii=False) for r in sorted(rows)) + '\n]\n}\n')   # (one per line)
 
 def slug(s):
     return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower().replace("'", ''))).strip('-') or 'item'
@@ -208,14 +217,16 @@ def main():
     def raw(i):
         return HOT.get(i) or (num_row(SPARSE[i]) if i in SPARSE else None)
     ids = sorted(set(SPARSE) | set(HOT))
-    base = {}
+    base, DROPPED = {}, []
     for i in ids:
         h = raw(i); it = ITEM.get(i)
         if not h or not it: continue
         n = (h.get('Display_lang') or '').strip()
+        if n and (JUNK.search(n) or JUNK2.search(n)) and (i in API or i in AH_SEEN or str(i) in AH_SEEN): DROPPED.append([i, n])
         if not n or JUNK.search(n) or JUNK2.search(n): continue
         base[i] = h
     print('  %d items with a name' % len(base))
+    dropped_report(DROPPED)
 
     # ---- quests (our quest pages): rewards, objectives, starts, route levels
     QREW, QNEED, QSTART, QROUTE = collections.defaultdict(list), collections.defaultdict(list), {}, {}
@@ -357,6 +368,9 @@ def main():
                 if crk and max(crk) and max(crk) != max(rk): RECIPES[sp]['lc'] = max(crk)
     # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
     CTRAIN = {ST.teach.get(int(t), int(t)) for t in CD['T']}
+    # Forever trainer prices: What's Training addon's Forever recipe files (MIT, notice in public/recipe/data/WhatsTraining-LICENSE.txt),
+    # read by the Junhots Recipes builder into one table so the site and the addon show the same price
+    WTP = json.load(open(os.path.join(SRC, 'recipes-addon/tools/data/wt_trainer_prices.json')))
     TRAIN = collections.defaultdict(list)
     for t, l in CD['T'].items():
         learned = ST.teach.get(int(t), int(t))
@@ -596,7 +610,8 @@ def main():
             t = TRAIN.get(sp) or []
             costs = sorted({c[1] for c in t})
             x['how'] = {'t': 'trainer'}
-            if costs: x['how']['cost'] = costs[0]
+            if str(sp) in WTP: x['how']['cost'] = WTP[str(sp)]['copper']; x['how']['cf'] = 1   # Forever's trainer price wins
+            elif costs: x['how']['cost'] = costs[0]
             if t: x['how']['rq'] = max(c[2] for c in t)
         else:
             pids = TAUGHT_BY.get(sp) or ([how['pid']] if how.get('pid') else [])

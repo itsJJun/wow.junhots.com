@@ -94,7 +94,7 @@ button, select, input { font: 600 12px var(--body); }
 .pchip { font: inherit; font-size: 12.5px; font-weight: 500; display: inline-flex; gap: 5px; align-items: center; padding: 2px 9px 2px 3px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
 .pchip .ico { width: 20px; height: 20px; border-radius: 50%; }
 .prank { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); font-weight: 600; }
-.prank .pchip b { font-weight: 700; } .prank .pchip .coin { font-size: inherit; }
+.prank .pchip b { font-weight: 700; } .prank .pchip .pwait { color: var(--muted); font-weight: 400; } .prank .pchip .coin { font-size: inherit; }
 .prank .pchip.best { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
 .prank .tag { font-size: 10.5px; font-weight: 700; padding: 0 5px; border-radius: 99px; } .prank .tag.best { color: var(--good); border: 1px solid var(--good); }
 .prank .tag.now { color: var(--accent); }
@@ -957,9 +957,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[target=_blank], [data-no-prerender]"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body>
-<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28"><span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><button type="button" class="ws-find" data-ws-search aria-haspopup="dialog" title="Search the site (press /)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>/</kbd></button><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><a href="/quest/" title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span></a><a href="/item/" title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span></a><a href="/rares/" title="Rares"><img src="/assets/icons/ability_hunter_snipershot.webp" alt="" width="20" height="20"><span>Rares</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" aria-current="page" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><a href="/recipe/" title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span></a><a href="/gathering-map/" title="Gathering map"><img src="/assets/icons/trade_herbalism.webp" alt="" width="20" height="20"><span>Gathering map</span></a><a href="/waylaid-crates/" title="Waylaid Crates"><img src="/assets/icons/inv_crate_05.webp" alt="" width="20" height="20"><span>Waylaid Crates</span></a><div class="ws-glabel">Gold</div><a href="/auction-house/" title="Auction house"><img src="/assets/icons/inv_misc_coin_02.webp" alt="" width="20" height="20"><span>Auction house</span></a><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" title="Warlock leveling"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock leveling</span></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><a href="/class-spells/" title="Class spells"><img src="/assets/icons/inv_misc_book_11.webp" alt="" width="20" height="20"><span>Class spells</span></a><a href="/census/" title="Who plays"><img src="/assets/icons/inv_misc_groupneedmore.webp" alt="" width="20" height="20"><span>Who plays</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
+<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28"><span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><button type="button" class="ws-find" data-ws-search aria-haspopup="dialog" title="Search the site (press /)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>/</kbd></button><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><a href="/quest/" title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span></a><a href="/item/" title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span></a><a href="/rares/" title="Rares"><img src="/assets/icons/ability_hunter_snipershot.webp" alt="" width="20" height="20"><span>Rares</span></a><a href="/world-map/" title="World map"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>World map</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" aria-current="page" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><a href="/recipe/" title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span></a><a href="/gathering-map/" title="Gathering map"><img src="/assets/icons/trade_herbalism.webp" alt="" width="20" height="20"><span>Gathering map</span></a><a href="/waylaid-crates/" title="Waylaid Crates"><img src="/assets/icons/inv_crate_05.webp" alt="" width="20" height="20"><span>Waylaid Crates</span></a><div class="ws-glabel">Gold</div><a href="/auction-house/" title="Auction house"><img src="/assets/icons/inv_misc_coin_02.webp" alt="" width="20" height="20"><span>Auction house</span></a><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" title="Warlock leveling"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock leveling</span></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><a href="/class-spells/" title="Class spells"><img src="/assets/icons/inv_misc_book_11.webp" alt="" width="20" height="20"><span>Class spells</span></a><a href="/census/" title="Who plays"><img src="/assets/icons/inv_misc_groupneedmore.webp" alt="" width="20" height="20"><span>Who plays</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
 <div class="ws-head" role="banner"><div class="ws-bar"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28"><b>junhots</b></a><div class="ws-tabs" role="navigation" aria-label="Sections"><a href="/">Home</a><a href="/gear-upgrades/">Gear</a><a href="/level-route/">Leveling</a><a href="/profession-leveling/" aria-current="page">Professions<i class="ws-tab" aria-hidden="true"></i></a><a href="/tailoring-finder/">Gold</a><a href="/warlock-guide/">Classes</a><a href="/updates/">Updates</a></div><div class="ws-acts"><button type="button" class="ws-btn ws-findm" data-ws-search aria-haspopup="dialog" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span class="ws-dots"></span></button><button type="button" class="ws-btn wf-toggle inline" data-wf-toggle></button><a class="ws-btn" href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS</a></div></div><div class="ws-sub" role="navigation" aria-label="Professions"><div><a href="/profession-leveling/" aria-current="page"><img src="/assets/icons/trade_engraving.webp" alt="" width="18" height="18">Profession leveling</a><a href="/enchants/"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="18" height="18">Enchants</a><a href="/enchant-macros/"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="18" height="18">Enchant macros</a></div></div></div>
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
+<link rel="preload" as="image" href="/assets/home/art-professions.webp" fetchpriority="high">
 <div class="ws-headart" style="--art:url(/assets/home/art-professions.webp)" aria-hidden="true"></div>
 
 <script id="wf-known">/* shared known-recipes loader (from enchant-priority/known.js) */
@@ -1114,7 +1115,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 </script>
 <style id="wf-macro-css">.wfmac { font: inherit; font-size: 11.5px; font-weight: 600; padding: 0 8px; margin-left: 6px; border-radius: 99px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; white-space: nowrap; } .wfmac:hover { background: var(--accent); color: var(--on-accent); }</style>
 
-<main class="wrap">
+<main class="wrap ws-wait">
 
 <div class="top">
   <div style="display:grid;gap:4px;max-width:640px">
@@ -1131,7 +1132,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 <div class="msg" id="msg" role="status"></div>
 <div id="drop" aria-hidden="true" style="position:fixed;inset:0;z-index:50;display:none;place-items:center;background:color-mix(in srgb, var(--bg) 88%, transparent);border:3px dashed var(--accent);font:700 22px var(--body);color:var(--accent)">Drop Auctionator.lua (prices) or TradeSkillMaster.lua (bags)</div>
 
-<div class="profs" id="profs" role="group" aria-label="Profession"></div>
+<div class="profs" id="profs" role="group" aria-label="Profession" data-ws-later></div>
 <p class="wf-answer good" id="doneAns" hidden></p>
 <div class="rkbar" id="rkBar" aria-label="Profession ranks"></div>
 
@@ -1421,31 +1422,51 @@ const ENGINE = (function () {
     const rodLearn = {}; Object.entries(rods).forEach(([t, rid]) => { const rr = P.recipes.find(z => z.id === rid); rodLearn[t] = rr ? rr.l : 0; });
     const byLevel = []; for (let s = 0; s <= 400; s++) byLevel.push([]);
     recs.forEach(x => { for (let s = x.r.l; s < x.r.s[2] && s <= 400; s++) byLevel[s].push(x); });
-    function usable(x, s, unlocked) {
+    // speed (site speed, 5 Dec: this ran millions of times per plan and built a new "p"/"t" key string on every call, 23 s on a
+    // phone): each recipe's unlock keys are worked out once here; same answers as before
+    recs.forEach(x => {
       const r = x.r;
-      if (r.l > s) return false;
-      if (r.src === "recipe" && r.buy && !(opts.known && opts.known.has(r.id)) && !unlocked.has("p" + r.id)) return false;
-      if (r.tools) for (const t of r.tools) { if (opts.ownedRods && opts.ownedRods.has(t)) continue; if (!unlocked.has("t" + t)) return false; if (rodLearn[t] > s) return false; }
+      x.pk = r.src === "recipe" && r.buy && !(opts.known && opts.known.has(r.id)) ? "p" + r.id : null;
+      x.tk = (r.tools || []).filter(t => !(opts.ownedRods && opts.ownedRods.has(t))).map(t => ["t" + t, rodLearn[t]]);
+    });
+    function usable(x, s, unlocked) {
+      if (x.r.l > s) return false;
+      if (x.pk !== null && !unlocked.has(x.pk)) return false;
+      for (let i = 0; i < x.tk.length; i++) { if (!unlocked.has(x.tk[i][0])) return false; if (x.tk[i][1] > s) return false; }
       return true;
     }
+    // per recipe, the lowest skill it can be used at with these unlocks (Infinity = locked): usable() without the Set lookups per level
+    recs.forEach((x, i) => { x.i = i; x.y = x.r.s[0]; x.g = x.r.s[2]; x.paid = Math.max(opts.profit ? -Infinity : 0, x.cost - x.cred) + (opts.perCraft || 0); });
+    const gate = new Float64Array(recs.length);
     function simulate(from, to, unlocked, credits) {
       const steps = []; const cr = Object.assign({}, credits); let total = 0;
+      for (let i = 0; i < recs.length; i++) {
+        const x = recs[i]; let m = x.r.l;
+        if (x.pk !== null && !unlocked.has(x.pk)) m = Infinity;
+        else for (let k = 0; k < x.tk.length; k++) { if (!unlocked.has(x.tk[k][0])) { m = Infinity; break; } if (x.tk[k][1] > m) m = x.tk[k][1]; }
+        gate[i] = m;
+      }
+      const perCraft = opts.perCraft || 0;
       for (let s = from; s < to; s++) {
-        let best = null;
-        for (const x of byLevel[s] || []) {
-          if (!usable(x, s, unlocked)) continue;
-          const p = chance(x.r, s); if (p <= 0) continue;
-          let net = x.cost - x.cred, free = false;
-          if (x.bolt && cr[x.bolt] > 0) { const u = unit(x.bolt); net = Math.max(0, x.cost - (u ? u.c * (x.r.cnt || 1) : 0)); free = true; }
-          if (!opts.profit && net < 0) net = 0;
-          net += opts.perCraft || 0;
+        let bx = null, be = 0, bp = 0, bn = 0, bf = false;
+        const row = byLevel[s] || [];
+        for (let j = 0; j < row.length; j++) {
+          const x = row[j];
+          if (gate[x.i] > s) continue;
+          const p = s < x.y ? 1 : s >= x.g ? 0 : (x.g - s) / (x.g - x.y); if (p <= 0) continue;   // = chance(x.r, s)
+          let net = x.paid, free = false;
+          if (x.bolt && cr[x.bolt] > 0) {
+            const u = unit(x.bolt); net = Math.max(0, x.cost - (u ? u.c * (x.r.cnt || 1) : 0)); free = true;
+            if (!opts.profit && net < 0) net = 0;
+            net += perCraft;
+          }
           const e = net / p;
-          if (!best || e < best.e - 1e-9 || (Math.abs(e - best.e) < 1e-9 && p > best.p)) best = { x, e, p, net, free };
+          if (!bx || e < be - 1e-9 || (Math.abs(e - be) < 1e-9 && p > bp)) { bx = x; be = e; bp = p; bn = net; bf = free; }
         }
-        if (!best) { steps.push({ s, none: true }); continue; }
-        if (best.free) cr[best.x.bolt] -= 1 / best.p * (best.x.r.cnt || 1);
-        total += best.e;
-        steps.push({ s, x: best.x, p: best.p, e: best.e, net: best.net, free: best.free });
+        if (!bx) { steps.push({ s, none: true }); continue; }
+        if (bf) cr[bx.bolt] -= 1 / bp * (bx.r.cnt || 1);
+        total += be;
+        steps.push({ s, x: bx, p: bp, e: be, net: bn, free: bf });
       }
       total -= smooth(steps, unlocked);
       return { steps, total, missing: steps.some(z => z.none) };
@@ -1491,7 +1512,13 @@ const ENGINE = (function () {
       for (const st of steps) if (!st.none) for (const [id, n] of st.x.r.r) if (parts[id]) need[id] = (need[id] || 0) + n / st.p;
       return need;
     }
+    const solved = new Map();   // the same set of unlocks is tried again and again while plan() adds and drops them
     function solve(from, to, unlocked) {
+      const key = from + ":" + to + ":" + [...unlocked].sort().join("|");
+      if (solved.has(key)) return solved.get(key);
+      const res = solve1(from, to, unlocked); solved.set(key, res); return res;
+    }
+    function solve1(from, to, unlocked) {
       let credits = {}, res = null;
       for (let it = 0; it < 6; it++) {
         res = simulate(from, to, unlocked, credits);
@@ -1694,16 +1721,50 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       ownedRods: new Set(S.rods.concat(DATA.profs[prof].vtools || [])), known: new Set(S.known), banned: new Set(bans), deFull: new Set(deFullFor(prof)), patCost
     };
   }
+  const planKey = prof => JSON.stringify([prof, S.skill[prof], S.goal[prof], S.perCraft, canDE(prof), S.sell, S.patterns, S.profit, S.rods, S.known, S.banned, S.over, market ? market.scan : 0, market && market.pats, myFac(), deFullFor(prof)]);
+  const planned = prof => !!cache[prof] && cache[prof].key === planKey(prof);
   function planFor(prof) {
-    const key = JSON.stringify([prof, S.skill[prof], S.goal[prof], S.perCraft, canDE(prof), S.sell, S.patterns, S.profit, S.rods, S.known, S.banned, S.over, market ? market.scan : 0, market && market.pats, myFac(), deFullFor(prof)]);
+    const key = planKey(prof);
     if (cache[prof] && cache[prof].key === key) return cache[prof].plan;
     const opts = optsFor(prof, S.banned);
     const m = ENGINE.make(DATA, prof, opts);
     const from = Math.max(1, Math.min(299, +S.skill[prof] || 1)), to = Math.max(from + 1, Math.min(300, +S.goal[prof] || 300));
-    const pl = m.plan(from, to);
+    let pl = kept(key, m, from, to);
+    if (!pl) { pl = m.plan(from, to); keep(key, pl); }
     pl.m = m; pl.segs = decorate(ENGINE.segments(pl.res.steps, brkOf(prof)), m);
     cache[prof] = { key, plan: pl };
     return pl;
+  }
+  // ---------- routes kept between visits (site speed, 6 Dec) ----------
+  // The planner's answer for each set of settings is kept in this browser, so the next visit shows the route at once. It is only
+  // reused for the same settings, the same price data and the same planner code (a hash of it), so the route is exactly what the
+  // planner would work out again.
+  const KEPT = "pl-kept", KEPTV = (() => { const src = (document.querySelector('script[src*="profession-leveling-DATA-"]') || {}).src || "", code = ENGINE.make.toString() + ENGINE.segments.toString();
+    let h = 0; for (let i = 0; i < code.length; i++) h = (h * 31 + code.charCodeAt(i)) | 0; return src.replace(/^.*\//, "") + ":" + DATA.scan + ":" + h; })();
+  let keptAll = null;
+  function keptStore() {
+    if (keptAll) return keptAll;
+    try { const o = JSON.parse(localStorage.getItem(KEPT) || "null"); keptAll = o && o.v === KEPTV ? o : { v: KEPTV, p: {} }; } catch (e) { keptAll = { v: KEPTV, p: {} }; }
+    return keptAll;
+  }
+  function kept(key, m, from, to) {
+    const k = keptStore().p[key]; if (!k || k.f !== from || k.t !== to) return null;
+    const byId = new Map(m.recs.map(x => [x.r.id, x])), P = m.P, rods = P.rods || {};
+    const steps = [];
+    for (const a of k.st) { if (a.length === 1) { steps.push({ s: a[0], none: true }); continue; } const x = byId.get(a[1]); if (!x) return null; steps.push({ s: a[0], x, p: a[2], e: a[3], net: a[4], free: !!a[5] }); }
+    const unlocks = [];
+    for (const [key2, cost] of k.u) { const rod = key2[0] === "t" ? key2.slice(1) : null, rec = rod ? P.recipes.find(z => z.id === rods[rod]) : P.recipes.find(z => "p" + z.id === key2); if (!rec) return null; unlocks.push({ key: key2, cost, rec, rod }); }
+    window.__plKept = (window.__plKept || 0) + 1;
+    return { from, to, res: { steps, total: k.tot, missing: k.mis, credits: k.cr }, unlocks, unit: m.unit, matCost: m.matCost, credit: m.credit };
+  }
+  let keepTimer = null;
+  function keep(key, pl) {
+    const o = keptStore(), r = pl.res;
+    delete o.p[key];   // newest last; keep the 16 newest
+    o.p[key] = { f: pl.from, t: pl.to, tot: r.total, mis: r.missing, cr: r.credits, u: pl.unlocks.map(u => [u.key, u.cost]),
+      st: r.steps.map(st => st.none ? [st.s] : [st.s, st.x.r.id, st.p, st.e, st.net, st.free ? 1 : 0]) };
+    const ks = Object.keys(o.p); ks.slice(0, Math.max(0, ks.length - 16)).forEach(k => delete o.p[k]);
+    clearTimeout(keepTimer); keepTimer = setTimeout(() => { try { localStorage.setItem(KEPT, JSON.stringify(o)); } catch (e) { try { localStorage.removeItem(KEPT); } catch (e2) {} } }, 500);
   }
   // ---------- what skipping a pattern costs ----------
   // compares the full route with and without one pattern; cached per settings, computed one at a time after each render
@@ -1743,6 +1804,8 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const step = () => {
       // wait while this page is a hidden tab in the Hub, so it doesn't slow the other tabs
       if (window.frameElement && !window.frameElement.offsetWidth) { skipTimer = setTimeout(step, 1000); return; }
+      // and until the page has finished loading, so the route shows first on a slow phone (site speed, 5 Dec)
+      if (document.readyState !== "complete") { skipTimer = setTimeout(step, 250); return; }
       const job = skipQueue.shift(); if (!job) return;
       const key = skipKey(job.prof, job.id);
       if (skipCache[key] === undefined) { try { skipCache[key] = computeSkip(job.prof, job.id); } catch (e) { skipCache[key] = null; } paintSkips(); }
@@ -1997,7 +2060,22 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // ---------- rendering ----------
   // every crafting profession, cheapest real cost first, with its trend and next week
   const CRAFT = PRIMARY.filter(k => PROFS[k]);
+  // site speed (6 Dec): the route you look at comes first. The other professions for "Cheapest to level" are planned after it is on
+  // screen, one per task, and the row fills in when all are done (null until then).
+  let rankTimer = null;
   function profRank() {
+    const todo = CRAFT.filter(k => !isMax(k) && !planned(k));
+    if (todo.length) {
+      clearTimeout(rankTimer);
+      const step = () => {
+        if (window.frameElement && !window.frameElement.offsetWidth) { rankTimer = setTimeout(step, 1000); return; }   // a hidden Hub tab waits
+        const k = CRAFT.find(x => !isMax(x) && !planned(x));
+        if (k) { try { planFor(k); } catch (e) { console.error(e); } rankTimer = setTimeout(step, 0); return; }
+        rankTimer = null; renderProfs();
+      };
+      rankTimer = setTimeout(step, 50);
+      return null;
+    }
     return CRAFT.filter(k => !isMax(k)).map(k => {
       const pl = planFor(k), tt = total(pl), net = tt.net, need = shopping(pl, k), amts = {};
       for (const id in need) amts[id] = need[id].q;
@@ -2009,7 +2087,9 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   const rankBits = r => { const up = r.tr && r.tr.ch > 0, when = r.o.k === "up" ? "now" : r.o.k === "dn" ? "wait" : "";
     return (r.tr ? '<span class="ca ' + (up ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + '</span>' : '') + (when ? '<span class="tag ' + when + '">' + (when === "now" ? "level now" : "can wait") + '</span>' : ''); };
   function rankHtml(rows) {
-    if (S.mine.length >= 2 || rows.length < 2) return "";
+    if (S.mine.length >= 2) return "";
+    if (!rows) return '<div class="prank" aria-busy="true">Cheapest to level:' + CRAFT.filter(k => !isMax(k)).map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + ' <b class="pwait">…</b></button>').join('') + '</div>';
+    if (rows.length < 2) return "";
     return '<div class="prank">Cheapest to level:' + rows.map((r, i) => {
       const up = r.tr && r.tr.ch > 0, when = r.o.k === "up" ? "now" : r.o.k === "dn" ? "wait" : "";
       const tip = LABEL(r.k) + " " + S.skill[r.k] + " → " + S.goal[r.k] + ": " + coinTxt(Math.max(0, r.net)) + " after money back" + (r.tt.back > 0.5 ? " (spend " + coinTxt(r.tt.upfront) + ", sell the crafts for " + coinTxt(r.tt.back) + ")" : "") +
@@ -2021,7 +2101,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   }
   function renderProfs() {
     const alloc = budgetAlloc(), cmp = profCompare(alloc), ranks = profRank(), RK = {};
-    ranks.forEach(r => { RK[r.k] = r; });
+    (ranks || []).forEach(r => { RK[r.k] = r; });
     const myR = S.mine.map(k => RK[k]).filter(Boolean).sort((a, b) => a.net - b.net), cheapMine = myR.length === 2 && myR[1].net - myR[0].net > 100 ? myR[0].k : null;
     const card = k => {
       let sub;
@@ -2562,16 +2642,18 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const tn = rank.how ? howNpc(rank.how) : (myTrainer(S.prof, rank.name) || {}).npc;
     const body = '<div class="shead"><div class="t"><span class="rng">At skill ' + rank.at + '</span><span class="nm">' + (rank.how ? 'Get ' : GI('trainer') + 'Train ') + rank.name + ' ' + PROFS[S.prof].label + '</span></div><div class="right">' +
       (low ? '<span class="pill bad" title="You can\'t learn it before character level ' + rank.lvl + '">You need level ' + rank.lvl + '</span> ' : '') +
-      (ri.cost ? '<span class="pill mute" title="' + CLASSIC_T + '">Costs ' + coin(ri.cost) + ' <i>· Classic price</i></span> ' : '') + '<span class="pill acc">cap ' + rank.cap + '</span></div></div>' +
+      (ri.cost ? '<span class="pill mute" title="' + (ri.cf ? FOREVER_T : CLASSIC_T) + '">Costs ' + coin(ri.cost) + (ri.cf ? '' : ' <i>· Classic price</i>') + '</span> ' : '') + '<span class="pill acc">cap ' + rank.cap + '</span></div></div>' +
       '<p class="stepnote"><span>You can\'t go past ' + rank.prev + ' without it.' + (rank.lvl ? ' Needs character level ' + rank.lvl + (low ? ' (you are ' + lv + ')' : '') + '.' : '') + (where ? ' ' + npcText(where) + '.' : ' Any ' + PROFS[S.prof].label.toLowerCase() + ' trainer in a capital city.') + (rank.how ? '' : ' Learn the new recipes listed in the next steps while you are there.') + '</span></p>' + (extra || '');
     return tn ? '<article class="step train hasmap"><div class="tbody">' + body + '</div><div class="tmap" data-tnpc="' + esc(tn) + '"></div></article>' : '<article class="step train">' + body + '</article>';
   }
   // ---------- profession info (5 Dec, wowf.io idea 6): ranks, training cost, your trainer on a map, level warnings, pairs with / best for
   // Training costs: Classic 1.12 trainer data (CMaNGOS npc_trainer, rank spells). Forever may differ, so every cost says so on hover.
-  const RCOST = { alchemy: [10, 450, 5000, 45000], blacksmithing: [9, 450, 4500, 50000], enchanting: [10, 500, 5000, 50000], engineering: [10, 450, 4500, 45000],
-    leatherworking: [10, 500, 5000, 50000], tailoring: [10, 450, 4500, 50000], mining: [10, 500, 4500, 50000], herbalism: [10, 500, 5000, 50000],
+  // Forever trainer prices for Journeyman, Expert and Artisan (What's Training addon data, MIT, 5 Dec); Apprentice stays Classic
+  const RCOST = { alchemy: [10, 500, 5000, 50000], blacksmithing: [9, 500, 5000, 50000], enchanting: [10, 500, 5000, 50000], engineering: [10, 500, 5000, 50000],
+    leatherworking: [10, 500, 5000, 50000], tailoring: [10, 500, 5000, 50000], mining: [10, 500, 5000, 50000], herbalism: [10, 500, 5000, 50000],
     skinning: [10, 500, 5000, 50000], firstaid: [100, 500], cooking: [100, 500], fishing: [100, 500] };
   const CLASSIC_T = "Training cost from Classic 1.12 data. Forever may differ.";
+  const FOREVER_T = "Trainer price on Forever (What's Training addon data).";
   const RCAP = { Apprentice: 75, Journeyman: 150, Expert: 225, Artisan: 300 };
   const PAIRS = { tailoring: [["enchanting", "Disenchant the green cloth items you make: Enchanting gets dust and essences"]], enchanting: [["tailoring", "Tailoring makes cheap green items to disenchant"]],
     alchemy: [["herbalism", "Herbalism picks the herbs every potion needs"]], herbalism: [["alchemy", "Alchemy turns your herbs into potions and flasks"]],
@@ -2591,7 +2673,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   function rankList(p) {
     const ext = isGuide(p) ? GUIDES[p].bands.filter(b => b.t).map(b => ({ at: b.t.at, name: b.t.nm, prev: b.t.prev, cap: RCAP[b.t.nm], lvl: b.t.lvl, how: /^(buy|quest)/.test(b.t.how || "") ? b.t.how : "" })) : ranksOf(p);
     const c = RCOST[p] || [];
-    return [{ at: 1, name: "Apprentice", cap: 75, prev: 0 }].concat(ext).map((r, i) => Object.assign({}, r, { cost: r.how || c[i] == null ? null : c[i] }));
+    return [{ at: 1, name: "Apprentice", cap: 75, prev: 0 }].concat(ext).map((r, i) => Object.assign({}, r, { cost: r.how || c[i] == null ? null : c[i], cf: i > 0 }));
   }
   const myLvl = () => { try { return +((window.WFCHAR ? WFCHAR.get() : JSON.parse(localStorage.getItem("wf-char") || "{}")) || {}).level || 0; } catch (e) { return 0; } };
   function rankNow(p, rl) {
@@ -2646,7 +2728,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     else {
       const low = nx.lvl && lv && lv < nx.lvl, tr = nx.how ? null : myTrainer(p, nx.name), hn = nx.how ? howNpc(nx.how) : null;
       next = '<span>Next: <b>' + nx.name + '</b> at skill ' + nx.at + (now.s >= nx.at ? ' <span class="pill acc" title="You can\'t go past ' + nx.prev + ' without it">train it now</span>' : '') + '</span>' +
-        (nx.cost ? '<span class="pill mute" title="' + CLASSIC_T + '">Costs ' + coin(nx.cost) + ' <i>· Classic price, may differ</i></span>' : nx.how ? '<span>' + npcText(nx.how.replace(/^(.)/, c => c.toUpperCase())) + '</span>' : '') +
+        (nx.cost ? '<span class="pill mute" title="' + (nx.cf ? FOREVER_T : CLASSIC_T) + '">Costs ' + coin(nx.cost) + (nx.cf ? '' : ' <i>· Classic price, may differ</i>') + '</span>' : nx.how ? '<span>' + npcText(nx.how.replace(/^(.)/, c => c.toUpperCase())) + '</span>' : '') +
         (nx.lvl ? (low ? '<span class="pill bad" title="You are level ' + lv + '">You need level ' + nx.lvl + '</span>' : '<span' + (lv ? ' title="You are level ' + lv + '"' : '') + '>Level ' + nx.lvl + (lv ? ' ✓' : '') + '</span>') : '') +
         (tr ? '<span>' + GI('trainer') + npc(tr.npc) + ', ' + esc(tr.location) + '</span>' : (!nx.how && !hn && !isGuide(p) && !myFac() ? '<span>Any ' + lab.toLowerCase() + ' trainer in a capital city</span>' : isGuide(p) && !nx.how ? '<span>Any ' + lab.toLowerCase() + ' trainer in a capital city</span>' : ''));
     }
@@ -2830,7 +2912,9 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     $("srcInfo").innerHTML = "Prices: " + (market ? (/site scan/i.test(market.name || "") ? "latest scan of the " + (window.wsSiteName ? wsSiteName() : "Horde auction house") : "file you loaded") : "built-in scan of the Horde auction house, PvP realm") + ", <b>" + d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</b>" + (market ? " · " + fmtN(market.items) + " items" : (window.wfStale ? wfStale(scan, 7, "These prices are") : "")) + (Object.keys(S.over).length ? ' · <a href="#" id="clearOver">clear ' + Object.keys(S.over).length + ' typed price' + (Object.keys(S.over).length > 1 ? "s" : "") + '</a>' : "");
     if ($("clearOver")) $("clearOver").onclick = e => { e.preventDefault(); S.over = {}; save(); render(); };
   }
-  let pending = null;
+  // page jumps (site speed, 6 Dec): the cards and the route wait out of view until the first draw (main.ws-wait, site.css), which
+  // takes "ws-wait" off with "busy"
+  let pending = null, synTimer = null;
   const off = (el, v) => { el.classList.toggle("wf-off", v); el.hidden = v; };   // hidden: the Jump to bar skips it
   function render() {
     document.querySelector("main").classList.add("busy");
@@ -2843,19 +2927,22 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       if (fish) $("sellLink").hidden = true;
       setTimeout(() => dispatchEvent(new Event("scroll")), 50);
       renderRanks();
-      if (fish) { renderProfs(); renderGuide(S.prof); document.querySelector("main").classList.remove("busy"); return; }
+      if (fish) { renderProfs(); renderGuide(S.prof); document.querySelector("main").classList.remove("busy", "ws-wait"); return; }
       if (done) {
         $("doneAns").innerHTML = '<span><b>' + PROFS[S.prof].label + ' is done.</b> 300 is the max.</span>' + (showSet ? '' : '<button class="btn tiny" type="button" id="notMax">Not 300?</button>');
         if ($("notMax")) $("notMax").onclick = () => { showSet = true; render(); };
-        renderProfs(); if (showSet) renderSettings(); document.querySelector("main").classList.remove("busy"); return;
+        renderProfs(); if (showSet) renderSettings(); document.querySelector("main").classList.remove("busy", "ws-wait"); return;
       }
       const alloc = budgetAlloc();
       const pl = viewFor(S.prof, alloc);
       cashView(pl);
       renderSource(); renderProfs(); renderSettings(); renderBudget(pl, alloc); renderTiles(pl); renderRibbon(pl); renderSteps(pl); fillMaps(); renderShop(pl); renderSell();
       $("csk").value = Math.max(1, Math.min(300, +($("csk").dataset.touched ? $("csk").value : S.skill[S.prof])));
-      renderCalcList(); renderCalc(); renderSyn();
-      document.querySelector("main").classList.remove("busy");
+      renderCalcList(); renderCalc();
+      // site speed (6 Dec): "Tailoring feeds Enchanting" sits far down the page and plans Enchanting too: it fills in after the route
+      // is on screen, and only when it is shown
+      clearTimeout(synTimer); synTimer = setTimeout(() => { if (!$("synH").closest("section").hidden) renderSyn(); }, 0);
+      document.querySelector("main").classList.remove("busy", "ws-wait");
     }, 10);
   }
   // ---------- Gathering and Fishing: no crafts, so a where-to-go guide by skill ----------
