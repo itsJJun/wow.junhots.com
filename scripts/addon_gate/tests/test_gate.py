@@ -42,6 +42,8 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    it stubbed IsPlayerSpell, so the C_SpellBook path never ran)
   deprecated_extract 6 Dec: the deprecated list missed 74 names (IsSpellKnown, getglobal...) defined as indented
                    "function X(" inside the cvar-guarded do blocks: the extractor reads both forms
+  rounded_roll     6 Dec: Junhots Market 0.9.75 price ticker rounded its own place every frame: at 90+ fps it stood
+                   still, then lurched ("this part freezes and lags a lot"); _ok: exact place kept, only the drawn one rounded
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
@@ -195,6 +197,21 @@ local function autoSell()
   return true
 end
 GateRivalDeferNotSell = autoSell
+'''}, None),
+    'rounded_roll': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f.off = 0
+f:SetScript("OnUpdate", function(self, dt)
+  self.off = math.floor(((self.off + dt * 22) % 500) * 2 + 0.5) / 2
+end)
+'''}, 'rounds a moving place'),
+    'rounded_roll_ok': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f.pos, f.off = 0, 0
+f:SetScript("OnUpdate", function(self, dt)
+  self.pos = (self.pos + math.min(dt, 0.1) * 22) % 500
+  self.off = math.floor(self.pos * 2 + 0.5) / 2
+end)
 '''}, None),
     'clean': ({'Core.lua': '''
 local f = CreateFrame("Frame")
