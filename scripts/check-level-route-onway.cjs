@@ -20,16 +20,18 @@ const HOOK = `window.__ow = function (c, a) { return eval(c).apply(null, a); };\
 // in the page: your game file, then the quests to test, and what the page did with each
 // Jun's own case, always tested: Orc Warlock in Un'Goro at level 55, Volcanic Activity ready
 const PIN = { 'durotar-Orc-Warlock': { 2100: [4502] } };
+// Jun's own case, always tested: Orc Warlock at 55 in Swamp of Sorrows near Stonard, The Burning Beast ready (6 Dec)
+const PINH = { 'durotar-Orc-Warlock': { 2209: { L: 55, c: [{ q: 81900, Y: { map: 0, x: -10495.7, y: -3248.4, z: 8 } }] } } };
 const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
   // (the flight masters you know: the route's own up to here)
   known = new Set(); R.steps.slice(0, at).forEach(function (s) { if (s.t === 'fp' && s.nd) known.add(s.nd); });
   var s0 = R.steps[at], P = function (p) { return p && p[2] ? { map: p[2][0], x: p[2][1], y: p[2][2] } : null; };
   var onR = {}; R.steps.forEach(function (s) { if (s.q) onR[s.q] = 1; });
-  var setUp = function (extra) {
+  var setUp = function (extra, Y) {
     pmClear();   // (no answers from another spot: each spot is a first look)
     logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: [], title: '' }); });
     extra.forEach(function (c) { logQ.set(c.q, { ready: c.ready, obj: c.ready ? [] : [{ text: 'x: 0/1', done: false }], title: '' }); });
-    snap = { name: 'T', level: L, where: { cont: s0.w[0], wx: s0.w[1], wy: s0.w[2], zone: zn(s0.z), x: 50, y: 50, map: 0, time: 0 }, hearth: '', cls: R.cls, done: done, n: logQ.size, folded: false, at: '' };
+    snap = { name: 'T', level: L, where: Y ? { cont: Y.map, wx: Y.x, wy: Y.y, zone: zn(Y.z), x: 50, y: 50, map: 0, time: 0 } : { cont: s0.w[0], wx: s0.w[1], wy: s0.w[2], zone: zn(s0.z), x: 50, y: 50, map: 0, time: 0 }, hearth: '', cls: R.cls, done: done, n: logQ.size, folded: false, at: '' };
     ticks = {}; $('char').innerHTML = '<option>T</option>'; applyQuests(); };
   setUp([]);
   // the stops ahead (as the page draws them, the route's own lines), next 2 levels
@@ -48,6 +50,25 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
   var o = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls }, rt = function (a, b) { var r = T.route(a, b, o); return r ? r.secs : 1e9; };
   var fms = Object.keys(T.taxi).map(Number).filter(function (id) { var t = T.taxi[id]; return !t.cls && (!t.fac || t.fac === R.fac[0] || t.fac === 'N') && kn.has(id); });
   // quests the route doesn't have, for you, not grey, hand-in near a flight master you know, on a continent the stops ahead are on
+  if (mode === 'here') {
+    // you stand near a ready hand-in the route never goes near: handed in from where you are, then on to the route's next
+    // stop, when that pays (Jun 6 Dec in Swamp of Sorrows: The Burning Beast ready, Bloodmage Lynnore just south in the
+    // Blasted Lands; "its little different zone but its close")
+    var F = stops[0], o2 = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls }, rt2 = function (a, b) { var r = T.route(a, b, o2); return r ? r.secs : 1e9; };
+    var hc = (pin || []).map(function (p) { return { q: p.q, Y: p.Y, pin: 1 }; }), gen = [];
+    Object.keys(QA.q).forEach(function (k) { var q = +k, x = QA.q[q];
+      if (onR[q] || doneQ.has(q) || logQ.has(q) || x[21] & 31 || !forMe(q) || (x[2] || 0) > L || (x[1] || 0) <= greyAt(L + 2) || (x[1] || 0) > L || !x[17]) return;
+      var E = P(x[18]); if (E) gen.push({ q: q, Y: { map: E.map, x: E.x + 300, y: E.y, z: x[9] }, lv: x[1] }); });
+    gen.sort(function (a, b) { return Math.abs(a.lv - L) - Math.abs(b.lv - L) || a.q - b.q; }); hc = hc.concat(gen.slice(0, nc));
+    var badH = [], nH = 0;
+    hc.forEach(function (c) { var x = QA.q[c.q], E = P(x[18]); if (!E) return;
+      var d = rt2(c.Y, E) + 10 + rt2(E, F) - rt2(c.Y, F), xp = Math.round(x[17] * xpf(L - x[1]));
+      if (!c.pin && (!(d < 1e8) || xp / Math.max(60, d) < pay * lvPace(L))) return;   // (a pinned case is checked either way)
+      nH++; setUp([{ q: c.q, ready: true }], c.Y); var g = LOGST[c.q] || {};
+      var tin = rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === c.q && s.t === 'turnin'; }); });
+      if (g.st !== 'on' || !tin) badH.push(x[0] + ' (' + c.q + ', ready, you ' + Math.round(Math.hypot(c.Y.x - E.x, c.Y.y - E.y)) + ' yd away): ' + (g.st || 'not listed') + (g.secs ? ' ' + Math.round(g.secs) + ' s trip' : '') + (tin ? '' : ', no hand-in line') + '; from where you are it costs ' + Math.round(d) + ' s for ' + xp + ' xp'); });
+    return { n: nH, bad: badH, info: 'here ' + hc.map(function (c) { return c.q; }).join(' ') };
+  }
   var maps = {}; stops.forEach(function (w) { maps[w.map] = 1; });
   var cand = [];
   Object.keys(QA.q).forEach(function (k) { var q = +k, x = QA.q[q];
@@ -87,6 +108,7 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
     var tin = rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === c.q && s.t === 'turnin'; }); });
     var dbg = ''; if (window.__owV && (g.st !== 'on' || !tin)) { var o0 = ORDER || R.steps.map(function (s, i) { return i; }), k0 = Math.max(0, o0.indexOf(rows[here].i)); var sd = logSide(c.q, QA.q[c.q], o0, k0, c.ready);
       dbg = ' [side ' + JSON.stringify(sd && { ok: sd.ok, k: sd.k, secs: Math.round(sd.secs), xp: sd.xp, cx: sd.cx, lv: sd.lv, way: sd.way }) + ' pace ' + (sd && lvPace(Math.floor(sd.lv || 1)).toFixed(1)) + ' q lv ' + QA.q[c.q][1] + ' grey@' + greyAt(L) + ' page ' + ((window.__SD || {})[c.q] || '-') + ' here.i ' + rows[here].i + ' pair ' + c.pair + ']'; }
+    if (c.pin && onR[c.q] && tin) return;   // (a pinned quest the route itself has now: its own hand-in line; 6 Dec, Volcanic Activity on the Orc Warlock route)
     if (g.st !== 'on' || !tin) bad.push(QA.q[c.q][0] + ' (' + c.q + (c.ready ? ', ready' : ', to do') + '): ' + (g.st || 'not listed') + (g.secs ? ' ' + Math.round(g.secs) + ' s trip' : '') + (tin ? '' : ', no hand-in line') + '; on the way costs ' + c.d + ' s for ' + c.xp + ' xp' + dbg); });
   return { n: test.length, bad: bad, info: info + (gone.length ? ' | not on the way with them in the log: ' + gone.join(',') : '') };
 })`;
@@ -114,10 +136,10 @@ const srv = http.createServer((q, r) => {
     await p.waitForFunction(() => window.__ow && window.__ow('(function () { return !!(QA && R && rows.length); })', []), null, { timeout: 60000 });
     const at = []; st.forEach((s, i) => { if (s.w && s.q && (s.t === 'accept' || s.t === 'turnin') && s.lv >= 10 && s.lv < 59) at.push(i); });
     const pin = PIN[id] || {}, spots = process.env.STEPS ? process.env.STEPS.split(',').map(Number) : at.filter((x, n) => n % STRIDE === SEED % STRIDE);
-    for (const i of [...new Set(spots.concat(Object.keys(pin).map(Number)))].sort((x, y) => x - y)) {
+    for (const i of [...new Set(spots.concat(Object.keys(pin).map(Number), Object.keys(PINH[id] || {}).map(Number)))].sort((x, y) => x - y)) {
       const done = new Set(), log = new Set(); st.slice(0, i).forEach(s => { if (!s.q) return; if (s.t === 'turnin') { done.add(s.q); log.delete(s.q); } else if (s.t === 'accept' && !done.has(s.q)) log.add(s.q); });
-      for (const mode of ['ready', 'todo']) {
-        const r = await p.evaluate(([c, a]) => window.__ow(c, a), [RUN, [[...done], [...log].slice(0, 25), Math.floor(st[i].lv), i, NC, PAY, mode, pin[i] || []]]);
+      for (const mode of ['ready', 'todo', 'here']) {
+        const r = await p.evaluate(([c, a]) => window.__ow(c, a), [RUN, [[...done], [...log].slice(0, 25), mode === 'here' && PINH[id] && PINH[id][i] ? PINH[id][i].L : Math.floor(st[i].lv), i, NC, PAY, mode, (mode === 'here' ? (PINH[id] || {})[i] && PINH[id][i].c : pin[i]) || []]]);
         if (process.env.V) console.log(id, i, mode, r.info);
         nPos++; nQ += r.n; r.bad.forEach(x => bad.push(id + ' line ' + i + ' (level ' + Math.floor(st[i].lv) + '): ' + x));
       }

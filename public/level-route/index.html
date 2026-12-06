@@ -2467,11 +2467,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var kk0 = Array.from(kn).sort().join(','); if (!logSide.m || logSide.m.R !== R || logSide.m.kn !== kk0) logSide.m = { R: R, kn: kk0 };   // (each trip timed once)
       // (a hearth between two stops is no trip to time: hand it in, then hearth from there; CI 6 Dec, Gnome Warlock: the
       // hearth to Darnassus timed as a 29 min flight made a hand-in in the Barrens 'cost -83 s')
-      var hz = false;
+      var hz = false, first = null;
       for (var kp = k0; kp < ord.length && nT < 80; kp++) {
         var sp0 = R.steps[ord[kp]]; if (sp0 && !hidden(sp0) && sp0.t === 'hearth' && pv && !(plan && plan.skip && plan.skip[ord[kp]])) hz = true;   // (not one the trip plan skips: flown then)
         if (!sp0 || hidden(sp0) || !sp0.w || sp0.in) continue;
         if (lvP == null) lvP = Math.max(sp0.lv || 1, hL); if ((sp0.lv || 1) > lvP + 2) break;
+        if (!first) first = { k: kp, s: sp0 };
         if (pv && hz) ways.push({ k: pv.k, s: pv.s, B: null, base: 0 });   // (its hand-in, then the hearth from there, whatever map it is on)
         else if (pv && (pv.s.w[0] !== sp0.w[0] || Math.hypot(pv.s.w[1] - sp0.w[1], pv.s.w[2] - sp0.w[2]) > 1000)) {
           nT++; var mk = ord[pv.k] + '>' + ord[kp], rp = logSide.m[mk];
@@ -2485,6 +2486,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         }
         pv = { k: kp, s: sp0 }; hz = false;
       }
+      // where your game files have you: hand it in from there, then on to the route's next stop, when that pays (Jun 6 Dec
+      // in Swamp of Sorrows: The Burning Beast ready, Bloodmage Lynnore just south in the Blasted Lands, the route never
+      // near it; "its little different zone but its close")
+      var wh = snap && snap.where;
+      if (first && wh && wh.cont != null && wh.wx != null && wh.cont === hw.map) { var Y = { map: wh.cont, x: wh.wx, y: wh.wy }, F = { map: first.s.w[0], x: first.s.w[1], y: first.s.w[2] };
+        var rY = T.route(Y, F, { known: kn, fac: R.fac[0], lvl: Math.max(myL, Math.floor(first.s.lv || 1)), cls: R.cls });
+        if (rY) { ways.push({ k: k0, s: first.s, A: Y, B: F, base: rY.secs, you: 1 }); if (!best) best = { k: k0, d: 0, s: first.s, A: Y }; } }   // (... even when the route ahead is on another continent)
       if (bestP && (!best || bestP.d < best.d)) best = bestP;
     } catch (e) {}
     if (!best) return null;
@@ -2497,9 +2505,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var rOf = function (s, u) { var l = Math.max(myL, Math.floor(s.lv || 1)); return (x[1] || 0) <= greyAt(l) ? -1 : x[17] * xpf(l - x[1]) / Math.max(60, u); };
       var cand = ways.filter(function (wy) { return wy.base != null; }).concat(ways.filter(function (wy) { return wy.base == null; }).sort(function (a, b) { return a.cd - b.cd; }).slice(0, 6));
       r0 = rOf(best.s, one(A, A, 0));
-      cand.forEach(function (wy) { var a = { map: wy.s.w[0], x: wy.s.w[1], y: wy.s.w[2] }; if (wy.base == null) wy.base = rt(a, wy.B);
+      cand.forEach(function (wy) { var a = wy.A || { map: wy.s.w[0], x: wy.s.w[1], y: wy.s.w[2] }; if (wy.base == null) wy.base = rt(a, wy.B);
         var r = rOf(wy.s, one(a, wy.B, wy.base)); if (r > r0) { r0 = r; way = wy; } });
-      if (way) { best = { k: way.k, s: way.s }; A = { map: way.s.w[0], x: way.s.w[1], y: way.s.w[2] }; Bk = way.B; base = way.base; }
+      if (way) { best = { k: way.k, s: way.s }; A = way.A || { map: way.s.w[0], x: way.s.w[1], y: way.s.w[2] }; Bk = way.B; base = way.base; }
     } catch (e) {}
     lv = Math.max(myL, Math.floor(best.s.lv || 1)); if (r0 < 0 || (x[1] || 0) <= greyAt(lv)) return { ok: false, xp: 0, secs: null, lv: best.s.lv };
     var t = 0, cur = A;
