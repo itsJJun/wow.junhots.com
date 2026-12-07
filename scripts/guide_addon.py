@@ -262,7 +262,9 @@ def export(data_dir):
             for q, k in v['q'].items():
                 # (only quests checked by hand: most given items are delivered or used on one thing, never "anywhere";
                 # their Use fails elsewhere and the item stays. Reviewer 0.3.106: Filled Etched Phial, Drawing Kit)
-                if k == 'given' and int(q) in usedQ and int(q) in nodo and str(q) in how: given.setdefault(int(q), (int(i), v['n']))
+                # (off every route too: route PR 288 left Mechanical Romance out everywhere, and a quest in your log the
+                # route doesn't have still gets the Guide's own lines to its hand-in, out at sea)
+                if k == 'given' and (int(q) not in usedQ or int(q) in nodo) and str(q) in how: given.setdefault(int(q), (int(i), v['n']))
         for q in sorted(given):
             i, nm = given[q]
             t = how[str(q)]['how']
