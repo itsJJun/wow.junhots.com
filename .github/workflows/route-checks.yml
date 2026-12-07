@@ -16,6 +16,9 @@
 #             "abandon" (Jun 5 Dec, Volcanic Activity at Ratchet: "fix the anything like that error"). Must be 0 too
 #   lost    = scripts/check-route-lost.cjs (plan job) no quest leaves a route without a reason in its 'left' map; dungeon
 #             quests and their pre-quests never leave; a dungeon most same-faction routes run is on every route
+#   left    = scripts/check-route-left.cjs (plan job) every quest your race and class can take is on the route or left
+#             out with a reason; one that clearly pays near the route was timed on the whole route (Jun 6 Dec, the
+#             pylon quests in Un'Goro: "IF IT SHOULD BE ON ROUTE IT SHOULD BE"). Must be 0: never compared with live
 #   rules   = scripts/route-audit.cjs (plan job)    every line against the game's rules: no new problem
 #   sync    = scripts/check-level-route-sync.cjs     what the guide addon saves reaches the page: skipped pickups and
 #             lines, done lines, quests done off the route (Jun 3 Dec: "i skiped these on addon but ... websiste knew it")
@@ -30,6 +33,8 @@ on:
       - 'scripts/check-level-route*.cjs'
       - 'scripts/route-checks-*.cjs'
       - 'scripts/check-route-lost.cjs'
+      - 'scripts/check-route-left.cjs'
+      - 'scripts/data/route-takeable.json'
       - 'public/assets/guide.js'
       - 'scripts/route-audit.cjs'
       - 'scripts/route-gamereq.cjs'
@@ -67,6 +72,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: node scripts/check-route-lost.cjs "${BASE:-origin/main}"
+      # every quest your race and class can take: on the route, or left out with a reason (Jun 6 Dec, the pylons)
+      - name: On the route or a reason
+        run: node scripts/check-route-left.cjs
       # every route line against the game's rules (faction, class, level, pre-quests, order, log room, trips back to an
       # NPC you already visited): no problem the live routes don't have (Jun 3 Dec: "how do you make sure...")
       - name: Game rules

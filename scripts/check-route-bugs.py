@@ -6,7 +6,7 @@ when a saved case file is gone, or when a data assertion fails. Gaps (a bug whos
 "todo": listed every run, and a failure with STRICT=1.
   python3 scripts/check-route-bugs.py
 """
-import json, os, sys, glob
+import json, glob, os, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 D = os.path.join(ROOT, 'public/level-route/data')
 REG = json.load(open(os.path.join(ROOT, 'scripts/data/route-bugs.json')))
@@ -97,8 +97,88 @@ def a_gather_has_do():
     return bad
 
 
-ASSERT = {'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
-          'live-matches-main': a_live_matches_main}
+def a_breadcrumbs_known():
+    """Yuka Screwspigot (6 Dec): the route page knows every lead-in quest (BREAD) the Questie Forever data has, so one
+    whose quest it leads to is in your log or done is never offered."""
+    import re
+    want = {int(k): v['b'] for k, v in json.load(open(os.path.join(ROOT, 'scripts/data/quest-extra.json')))['q'].items() if 'b' in v}
+    m = re.search(r'var BREAD = \{([0-9:,]*)\};', open(os.path.join(ROOT, 'public/level-route/index.html')).read())
+    if not m:
+        return ['public/level-route/index.html: no BREAD table']
+    got = {int(a): int(b) for a, b in (x.split(':') for x in m.group(1).split(',') if x)}
+    return ['lead-in %d -> %s on the page, %s in quest-extra.json' % (q, got.get(q), want.get(q)) for q in sorted(set(want) | set(got)) if got.get(q) != want.get(q)]
+
+
+def a_swim_in_timed():
+    """Half-Buried Mech (Jun 6 Dec, "omg siwiming takes forever"): a place only the sea reaches (travel.json swimIn) is
+    timed as a swim from its shore spot at swim speed, on the route page's own travel code, from every route line before it."""
+    import re, subprocess, tempfile
+    page = open(os.path.join(ROOT, 'public/level-route/index.html')).read()
+    a = page.index('(function (root) {\n'); b = page.index('})(this);', a) + len('})(this);')
+    tr = json.load(open(os.path.join(ROOT, 'public/level-route/data/travel.json')))
+    if not any('Half-Buried' in c.get('name', '') for c in tr.get('swimIn', [])):
+        return ['travel.json: no swimIn entry for the Half-Buried Mech cove']
+    spots = []
+    for f in sorted(glob.glob(os.path.join(ROOT, 'public/level-route/data/routes/*.json'))):
+        st = json.load(open(f))['steps']; prev = None
+        for s in st:
+            w = s.get('w')
+            if not w: continue
+            for c in tr['swimIn']:
+                bx = c['box']
+                inb = lambda v: c['map'] == v[0] and bx[0] <= v[1] <= bx[1] and bx[2] <= v[2] <= bx[3]
+                if inb(w) and prev and not inb(prev):   # (coming in from outside)
+                    spots.append([os.path.basename(f), s.get('q'), prev, w, c['entry']])
+            prev = w
+        if len(spots) > 400: break
+    for c in tr['swimIn']:
+        bx = c['box']; e = c['entry']
+        if bx[0] <= e[0] <= bx[1] and bx[2] <= e[1] <= bx[3]: return ['travel.json swimIn %s: its shore spot is inside its box' % c['name']]
+    probe = [[0, None, [c['map'], c['entry'][0], c['entry'][1]], [c['map'], (c['box'][0] + c['box'][1]) / 2, (c['box'][2] + c['box'][3]) / 2], c['entry']] for c in tr['swimIn']]
+    js = page[a:b].replace('})(this);', '})(global);') + """
+const T = new global.RouteTravel(require(process.argv[2])), bad = [];
+for (const [f, q, p, w, e] of require(process.argv[3])) { const P = v => ({ map: v[0], x: v[1], y: v[2] });
+  const r = T.route(P(p), P(w), { known: new Set(), fac: 'H', lvl: 60 }), need = Math.hypot(w[1] - e[0], w[2] - e[1]) / 4.722222;
+  const sw = r ? r.legs.filter(l => l.swim).reduce((t, l) => t + l.secs, 0) : 0;
+  if (sw < need * 0.99) bad.push(f + ' quest ' + q + ': ' + Math.round(sw) + ' s swimming, needs ' + Math.round(need) + ' s from the shore spot'); }
+console.log(JSON.stringify(bad));"""
+    with tempfile.TemporaryDirectory() as d:
+        open(os.path.join(d, 't.js'), 'w').write(js.replace("if (typeof module !== 'undefined') module.exports = Travel; else root.RouteTravel = Travel;", 'root.RouteTravel = Travel;'))
+        json.dump(spots + probe, open(os.path.join(d, 's.json'), 'w'))
+        out = subprocess.run(['node', os.path.join(d, 't.js'), os.path.join(ROOT, 'public/level-route/data/travel.json'), os.path.join(d, 's.json')], capture_output=True, text=True)
+    if out.returncode: return ['travel code failed: ' + out.stderr[-300:]]
+    return json.loads(out.stdout)
+
+
+def a_dungeon_door_right():
+    """Jun 6 Dec (re-visits question, Orc Warlock 59): Egg Freezing/Egg Collection said Scholomance and the Krastinov
+    quests said Stratholme, so the door shown was in the wrong zone. Every line inside a dungeon names the dungeon whose
+    door is where the line sends you, and that is the quest's own dungeon when it has one."""
+    import math
+    cnt = {}
+    for name, r in routes(False):
+        for s in r['steps']:
+            if s.get('in') and s.get('dun') and s.get('dq') == s['dun'] and s.get('w') and s.get('dr'):
+                k = json.dumps([s['w'], s['dr']]); cnt.setdefault(s['dun'], {}); cnt[s['dun']][k] = cnt[s['dun']].get(k, 0) + 1
+    door = {d: json.loads(max(v.items(), key=lambda kv: kv[1])[0]) for d, v in cnt.items()}
+    near = lambda w, d: d in door and w and w[0] == door[d][0][0] and math.hypot(w[1] - door[d][0][1], w[2] - door[d][0][2]) < 300
+    qdq = {s['q']: s['dq'] for _, r in routes(False) for s in r['steps'] if s.get('q') and s.get('dq')}
+    nxt = {int(k): v[12] for k, v in json.load(open(os.path.join(D, 'quests-all.json')))['q'].items() if v[12]}
+    bad = []
+    for name, r in routes(False):
+        for i, s in enumerate(r['steps']):
+            if not (s.get('in') and s.get('dun') and s.get('w')):
+                continue
+            want = s.get('dq') or qdq.get(nxt.get(s.get('q')))
+            if want and want != s['dun'] and near(s['w'], want) and not near(s['w'], s['dun']):
+                bad.append('%s line %d q%s: says %s, the quest is in %s' % (name, i, s.get('q'), s['dun'], want))
+            elif s['dun'] in door and s.get('dr') != door[s['dun']][1]:
+                bad.append('%s line %d q%s: %s door spot %s, not %s' % (name, i, s.get('q'), s['dun'], s.get('dr'), door[s['dun']][1]))
+    return bad[:20] + (['... %d more' % (len(bad) - 20)] if len(bad) > 20 else [])
+
+
+ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
+          'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:
