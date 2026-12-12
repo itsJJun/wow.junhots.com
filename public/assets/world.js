@@ -360,6 +360,7 @@
     else if (e.key === '+' || e.key === '=') zoom(1.6); else if (e.key === '-') zoom(1 / 1.6);
   });
   addEventListener('resize', function () { draw(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { draw(); });   // names are placed by their width: again once the heading font is in
 
   Promise.all([fetch('/world-map/data/world.json').then(function (r) { return r.json(); }), MB.load()]).then(function (r) {
     D = r[0]; MINI = r[1].MINI;
