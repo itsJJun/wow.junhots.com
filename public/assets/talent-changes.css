@@ -10,22 +10,25 @@
 .tc-k.c { color: var(--tc-chg); } .tc-k.c i { background: var(--tc-chg); }
 .tc-k.n { color: var(--tc-new); } .tc-k.n i { background: var(--tc-new); }
 .tc-k.g { color: var(--tc-gone); } .tc-k.g i { background: none; box-shadow: inset 0 0 0 1.5px var(--tc-gone); }
-.tc-k.s { color: var(--muted); } .tc-k.s i { background: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.tc-k.s { color: var(--muted); font-weight: 500; }
 .tc-src { margin-left: auto; color: var(--muted); font-weight: 500; font-size: 12px; }
 
-/* dots on the trees */
-.tc-d { display: none; position: absolute; left: -5px; top: -5px; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 2px #120d08, 0 1px 3px #000; pointer-events: none; }
-.tc-on .t.tc-c .tc-d { display: block; background: #e8c170; }   /* fixed colours: the trees are dark art in both themes */
-.tc-on .t.tc-n .tc-d { display: block; background: #7cc4ff; }
-.tc-on .t.off.tc-c, .tc-on .t.off.tc-n { opacity: .62; }   /* a locked talent still shows its mark */
+/* dots on the trees: beside each talent in its grid cell (talent-changes.js), so a locked talent's grey never greys its dot */
+.tc-d { display: none; position: relative; z-index: 2; align-self: start; justify-self: start; margin: -1px 0 0 -1px; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 2px #120d08, 0 1px 3px #000; pointer-events: none; }
+.tc-on .tc-d.c { display: block; background: #e8c170; }   /* fixed colours: the trees are dark art in both themes */
+.tc-on .tc-d.n { display: block; background: #7cc4ff; }
+.tc-h { display: none; margin: 0 10px 0 auto; font: 600 11.5px/1 system-ui, sans-serif; font-style: normal; color: rgba(243, 234, 217, .8); text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.tc-on .tc-h { display: inline-flex; align-items: center; gap: 5px; }
+.tc-h i { width: 7px; height: 7px; border-radius: 50%; } .tc-h i.c { background: #e8c170; } .tc-h i.n { background: #7cc4ff; margin-left: 6px; }
 
 /* dropped Classic talents under each tree */
 .tc-gone { display: none; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(243, 234, 217, .14); font-size: 12px; color: #e9dcc6; }
 .tc-on .tc-gone { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .tc-gone > b { flex-basis: 100%; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #e0a090; text-shadow: 0 1px 2px #000; }
-.tc-g { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 2px; border-radius: 5px; background: rgba(12, 9, 6, .62); box-shadow: inset 0 0 0 1px rgba(201, 139, 122, .35); cursor: help; text-decoration: line-through; text-decoration-color: rgba(201, 139, 122, .7); }
-.tc-g img { border-radius: 3px; filter: grayscale(.7); }
-.tc-g:hover, .tc-g:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--tc-gone); color: #fff; }
+.tc-g { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 2px; border-radius: 5px; background: rgba(12, 9, 6, .55); box-shadow: inset 0 0 0 1px rgba(243, 234, 217, .12); color: rgba(243, 234, 217, .66); cursor: help; }
+.tc-g img { border-radius: 3px; filter: grayscale(1); opacity: .7; }
+.tc-g:hover, .tc-g:focus-visible { outline: none; box-shadow: inset 0 0 0 1px #e0a090; color: #f3ead9; }
+.tc-g:hover img, .tc-g:focus-visible img { filter: none; opacity: 1; }
 .tc-none { color: rgba(243, 234, 217, .6); font-style: italic; }
 
 /* tooltip */

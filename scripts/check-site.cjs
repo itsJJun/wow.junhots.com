@@ -2418,7 +2418,7 @@ print(json.dumps([
     !dc.bad.length ? ok(T, '/data/talent-changes.json', `all 9 classes: entries are planner talents, counts add up, every change marked (Warlock ${dc.war.join('/')})`) : fail(T, '/data/talent-changes.json', dc.bad.slice(0, 6).join(' | '));
     dc.sup === 'c' && dc.bane === 'Improved Curse of Agony' ? ok(T, '/data/talent-changes.json', 'Suppression is changed; Improved Bane of Agony was Improved Curse of Agony (matched by its Classic spell)') : fail(T, '/data/talent-changes.json', JSON.stringify(dc));
     const st = () => pg.evaluate(() => ({ on: document.getElementById('chg').getAttribute('aria-pressed'), sum: document.getElementById('tcSum').hidden ? '' : document.getElementById('tcSum').textContent,
-      dots: [...document.querySelectorAll('.t .tc-d')].filter(d => getComputedStyle(d).display !== 'none').length, gone: [...document.querySelectorAll('.tc-gone')].filter(g => getComputedStyle(g).display !== 'none').length,
+      dots: [...document.querySelectorAll('.tc-d')].filter(d => getComputedStyle(d).display !== 'none').length, gone: [...document.querySelectorAll('.tc-gone')].filter(g => getComputedStyle(g).display !== 'none').length,
       chips: document.querySelectorAll('.tc-gone .tc-g').length, c: document.querySelectorAll('.t.tc-c').length, n: document.querySelectorAll('.t.tc-n').length }));
     let s0 = await st();
     s0.on === 'false' && !s0.sum && !s0.dots && !s0.gone ? ok(T, '/' + p, 'off at first: no dots, no Gone list, no summary') : fail(T, '/' + p, 'first visit: ' + JSON.stringify(s0));
@@ -2433,7 +2433,16 @@ print(json.dumps([
     await pg.click('#chg'); await pg.waitForTimeout(700);
     s0 = await st();
     s0.on === 'true' && s0.sum.startsWith(dc.war[1] + ' changed' + dc.war[2] + ' new' + dc.war[3] + ' gone' + dc.war[0] + ' the same') && s0.c === dc.war[1] && s0.n === dc.war[2] && s0.dots === dc.war[1] + dc.war[2] && s0.gone === 3 && s0.chips === dc.war[3]
-      ? ok(T, '/' + p, `on: "${s0.sum.replace(/(\d+ \w+)(?=\d)/g, '$1 · ')}", a dot on each of the ${s0.dots} changed or new talents, ${s0.chips} gone talents under 3 trees`) : fail(T, '/' + p, 'on: ' + JSON.stringify(s0) + ' want ' + dc.war);
+      ? ok(T, '/' + p, `on: ${dc.war[1]} changed, ${dc.war[2]} new, ${dc.war[3]} gone, ${dc.war[0]} the same in the summary, a dot on each of the ${s0.dots} changed or new talents, ${s0.chips} gone talents under 3 trees`) : fail(T, '/' + p, 'on: ' + JSON.stringify(s0) + ' want ' + dc.war);
+    // board review 12 Dec: a dot keeps its colour on a locked (greyed) talent, the same talents get none, each tree counts its own, Gone chips read plainly
+    const lk = await pg.evaluate(() => {
+      const d = [...document.querySelectorAll('.tc-d')], locked = d.filter(x => { const t = x.parentNode.querySelector(`.t[data-n="${x.dataset.n}"]`); return t && t.classList.contains('off'); });
+      const heads = [...document.querySelectorAll('.tree h3 .tc-h')].map(h => h.textContent), sum = re => heads.reduce((a, h) => a + (+((re.exec(h) || [])[1] || 0)), 0);
+      return { inside: document.querySelectorAll('.t .tc-d').length, locked: locked.length, grey: locked.filter(x => getComputedStyle(x).filter !== 'none' || !/rgb\((232, 193, 112|124, 196, 255)\)/.test(getComputedStyle(x).backgroundColor)).length,
+        heads, c: sum(/(\d+) changed/), n: sum(/(\d+) new/), strike: [...document.querySelectorAll('.tc-g')].filter(g => /line-through/.test(getComputedStyle(g).textDecorationLine)).length };
+    });
+    !lk.inside && lk.locked > 0 && !lk.grey ? ok(T, '/' + p, `dots sit beside the talents: ${lk.locked} locked talents keep a gold or blue dot`) : fail(T, '/' + p, 'locked dots: ' + JSON.stringify(lk));
+    lk.heads.length === 3 && lk.c === dc.war[1] && lk.n === dc.war[2] && !lk.strike ? ok(T, '/' + p, 'each tree counts its own: ' + lk.heads.join(' | ') + '; Gone chips without strike-through') : fail(T, '/' + p, 'tree counts: ' + JSON.stringify(lk) + ' want ' + dc.war);
     t0 = await tipOf('Suppression');
     /Changed/.test(t0.txt) && /In Classic Reduces the chance for enemies to resist your Affliction spells by 2%/.test(t0.txt) && t0.fm > 0 && t0.cm > 0 && t0.inView
       ? ok(T, '/' + p, 'Suppression: Changed, Classic\'s text with the changed words marked in both texts, tooltip on screen') : fail(T, '/' + p, 'Suppression tip: ' + JSON.stringify(t0));

@@ -33,18 +33,23 @@
     if (sum && n) {
       sum.hidden = false;
       sum.innerHTML = '<span class="tc-k c"><i></i>' + n[1] + ' changed</span><span class="tc-k n"><i></i>' + n[2] + ' new</span>' +
-        '<span class="tc-k g"><i></i>' + n[3] + ' gone</span><span class="tc-k s"><i></i>' + n[0] + ' the same</span><span class="tc-src">vs Classic Era 1.15</span>';
+        '<span class="tc-k g"><i></i>' + n[3] + ' gone</span><span class="tc-k s">' + n[0] + ' the same, no dot</span><span class="tc-src">vs Classic Era 1.15</span>';
     }
+    // the dot sits beside the talent in its grid cell, not inside it: a locked talent is greyed out, its dot keeps its colour
     trees.querySelectorAll('.t[data-n]').forEach(function (el) {
       var r = info(+el.dataset.n), st = r ? (r[0] === 'r' ? '' : r[0]) : '';
       el.classList.toggle('tc-c', st === 'c'); el.classList.toggle('tc-n', st === 'n');
-      if (st && !el.querySelector('.tc-d')) el.insertAdjacentHTML('beforeend', '<i class="tc-d" aria-hidden="true"></i>');
+      if (st && !el.parentNode.querySelector('.tc-d[data-n="' + el.dataset.n + '"]'))
+        el.insertAdjacentHTML('afterend', '<i class="tc-d ' + st + '" data-n="' + el.dataset.n + '" style="grid-row:' + el.style.gridRow + ';grid-column:' + el.style.gridColumn + '" aria-hidden="true"></i>');
       if (st) el.setAttribute('aria-label', el.getAttribute('aria-label').replace(/ · .*$/, '') + ' · ' + LABEL[st]);
     });
     var gone = (J.g || {})[c] || [], C = DATA.classes.filter(function (x) { return x.id === c; })[0];
     trees.querySelectorAll('.tree').forEach(function (sec, ti) {
       if (!C || sec.querySelector('.tc-gone')) return;
       var tab = C.tabs[ti] && C.tabs[ti].name, g = gone.filter(function (x) { return x[0] === tab; });
+      var k = { c: 0, n: 0 }; (C.tabs[ti] ? C.tabs[ti].nodes : []).forEach(function (n) { var r = info(n.id); if (r && k[r[0]] !== undefined) k[r[0]]++; });
+      var h = sec.querySelector('h3'), hp = h && h.querySelector('span');   // this tree's count by its name, beside the points
+      if (h && hp) hp.insertAdjacentHTML('beforebegin', '<em class="tc-h">' + [k.c ? '<i class="c"></i>' + k.c + ' changed' : '', k.n ? '<i class="n"></i>' + k.n + ' new' : ''].filter(Boolean).join('') + '</em>');
       sec.insertAdjacentHTML('beforeend', '<div class="tc-gone"><b>Gone from Classic</b>' + (g.length ? g.map(function (x, i) {
         return '<span class="tc-g" tabindex="0" data-g="' + gone.indexOf(x) + '"><img src="' + esc(ICON(x[4])) + '" alt="" width="18" height="18" loading="lazy" onerror="this.style.visibility=\'hidden\'">' + esc(x[1]) + '</span>';
       }).join('') : '<span class="tc-none">nothing</span>') + '</div>');
