@@ -3178,6 +3178,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     }
   }
   function holdSave() {   // (after the last pass of a redraw: the passes before it can group stops another way)
+    if (HFNEW) HFANS = HFNEW;
     if (!R || HELD || !hereStop || !QA) return; var k = 'lr.hold.' + R.id;
     if (alsoHere(hereStop).length) ls.set(k, JSON.stringify({ k: stKeys(hereStop), tk: Object.keys(ticks) })); else if (ls.get(k)) ls.set(k, '');
   }
@@ -3518,7 +3519,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // hand-in too when it is there and nothing else of the quest is left anywhere, or the objectives alone, whichever
   // saves more. Only stops whose every open line is one of those quests (a pickup or a quest you don't have holds the
   // stop where it is). A tie goes to now (within HF_TIE s; HF_KEEP once first or standing at one, so it doesn't flip).
-  var HF_TIE = 30, HF_KEEP = 45, HFSET = '';
+  var HF_TIE = 30, HF_KEEP = 45, HFSET = '', HFANS = null, HFNEW = null;
   function hereFirst(seq) {
     var wh = snap && snap.where, fs = hereStop;
     if (!wh || wh.cont == null || wh.wx == null || !wh.zone || !fs || !T || !seq.length) { HFSET = ''; return seq; }
@@ -3546,7 +3547,26 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       o.forEach(function (l) { var q = l.q; if (!q || !logQ.has(q) || doneQ.has(q)) return;
         if (l.t === 'do' && !l.s.rd) { dSt[q] = true; cand.add(st); }
         else if (l.t === 'turnin' && !tSt[q]) { tSt[q] = l.s; cand.add(st); if (logQ.get(q).ready) dSt[q] = dSt[q] || 'ready'; } }); }
-    if (!Object.keys(dSt).length) { HFSET = ''; return seq; }
+    // (an answer holds on the same game files: a tick never flips it, also once the stop you go on from is done and the
+    // next one is; CI 12 Dec, Troll Mage 30 The Sacred Flame, Human Rogue 14 Cave Mushrooms. Asked again on newer files,
+    // a skipped part, a left-out quest or the dungeon switch. Saved from the last pass of a redraw only, holdSave)
+    var lgS = []; logQ.forEach(function (v, q) { lgS.push(q + (v.ready ? 'r' : '')); });
+    var mk = [R.id, wh.cont, Math.round(wh.wx), Math.round(wh.wy), snap.t || 0, snap.done ? snap.done.length : 0, lgS.sort().join(','), ls.get('lr.skip') || '', ls.get('lr.logoff') || '', dunOn ? 1 : 0].join(':');
+    var fin = function (fresh) {
+      var ans = HFANS && HFANS.k === mk ? HFANS.a : {}, out = [];
+      var mineSt = function (st) { if (stopDone(st) || seq.indexOf(st) >= 0) return false; var o = openOf(st), n = 0;
+        return o.every(function (l) { if (l.t === 'note') return true; var q = l.q; if (!q || !logQ.has(q) || doneQ.has(q)) return false; n++; return l.t === 'do' && !l.s.rd || l.t === 'turnin'; }) && n > 0; };
+      stops.forEach(function (st) { if (ans[st.gi] === 1 && mineSt(st) || ans[st.gi] == null && fresh.indexOf(st) >= 0) out.push(st); });
+      // (a hand-in only with every open objective of its quest, as above)
+      for (var pass = 0; pass < 3; pass++) { var drop = null;
+        out.forEach(function (st) { if (drop) return; openOf(st).forEach(function (l) { if (drop || l.t !== 'turnin' || logQ.get(l.q).ready) return;
+          if (stops.some(function (x) { return out.indexOf(x) < 0 && openOf(x).some(function (y) { return y.t === 'do' && y.q === l.q; }); })) drop = st; }); });
+        if (!drop) break; out.splice(out.indexOf(drop), 1); }
+      HFNEW = { k: mk, a: Object.assign({}, ans) }; cand.forEach(function (st) { if (HFNEW.a[st.gi] == null) HFNEW.a[st.gi] = fresh.indexOf(st) >= 0 ? 1 : 0; });
+      HFSET = out.map(function (st) { return st.gi; }).join(',');
+      return out.concat(seq.filter(function (st) { return out.indexOf(st) < 0; }));
+    };
+    if (!Object.keys(dSt).length) return fin([]);
     // (an objective of the quest anywhere else still to do: its hand-in can't come first)
     stops.forEach(function (st) { if (cand.has(st)) return; openOf(st).forEach(function (l) { if (l.t === 'do' && l.q && dSt[l.q]) dOut[l.q] = true; }); });
     // where the trip goes next from here: its stop nearest you
@@ -3579,12 +3599,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var g = saves(h); if (!pk[q] || g > pk[q][1]) pk[q] = [w, g]; if (g > bg) { best = h; bg = g; } }); });
     var all = {}, any = false; Object.keys(pk).forEach(function (q) { if (pk[q][1] > 0) { all[q] = pk[q][0]; any = true; } });
     if (any) { var h2 = setOf(all), g2 = saves(h2); if (h2.length && g2 >= bg) { best = h2; bg = g2; } }
-    if (!best.length) { HFSET = ''; return seq; }
+    if (!best.length) return fin([]);
     // (once first, or standing at one: kept a little longer, so it doesn't flip on and off)
     var key = best.map(function (st) { return st.gi; }).join(','), by = best.some(function (st) { var sp = P(st); return sp && sp.map === wh.cont && Math.hypot(sp.x - wh.wx, sp.y - wh.wy) <= 150; });
-    if (bg < -(key === HFSET || by ? HF_KEEP : HF_TIE)) { HFSET = ''; return seq; }
-    HFSET = key;
-    return best.concat(seq.filter(function (st) { return best.indexOf(st) < 0; }));
+    if (bg < -(key === HFSET || by ? HF_KEEP : HF_TIE)) return fin([]);
+    return fin(best);
   }
 
   // ready hand-ins you pass on the way: a trip stop with only hand-ins of quests ready in your log (and pickups you can

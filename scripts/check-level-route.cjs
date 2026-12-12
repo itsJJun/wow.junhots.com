@@ -31,7 +31,7 @@ const HOOK = `
     set: function (done, log, level) {
       logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: ((M.quests[q] || [])[8] || []).map(function (ob) { return { text: ob[0] + ': 0/5', have: 0, need: 5, done: false }; }), title: '' }); });   // (objectives from game data, none done yet: log quests on the way, 2 Dec)
       snap = { name: 'T', level: level, where: null, hearth: '', cls: R.cls, done: done, n: log.length, folded: false, at: '' };
-      ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; REPS = null; REPS0 = null; if (typeof HFSET !== 'undefined') HFSET = ''; applyQuests();
+      ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; REPS = null; REPS0 = null; if (typeof HFSET !== 'undefined') { HFSET = ''; HFANS = null; HFNEW = null; } applyQuests();
     },
     qa: function () { return !!QA && !!R && rows.length > 0; },
     // tick the first pickup on the trip back whose quest has objectives, like a click on its line (Jun 29 Nov: War on
@@ -52,7 +52,7 @@ const HOOK = `
       logQ = new Map(); c.log.forEach(function (x) { logQ.set(x.id, { ready: x.ready, obj: x.obj, title: '' }); });
       snap = { name: 'T', level: c.level, xp: c.xp || 0, xpMax: c.xpMax || 0, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
       ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>';
-      REPS = c.rep ? { s: c.rep, v: null } : null; REPS0 = REPS ? JSON.stringify(REPS) : null; if (typeof HFSET !== 'undefined') HFSET = ''; applyQuests();   // (your standings, site.repS)
+      REPS = c.rep ? { s: c.rep, v: null } : null; REPS0 = REPS ? JSON.stringify(REPS) : null; if (typeof HFSET !== 'undefined') { HFSET = ''; HFANS = null; HFNEW = null; } applyQuests();   // (your standings, site.repS)
     },
     // why a quest is left out for your standing, and its quest-log row state (Jun 6 Dec, Kernda while Hostile)
     repNow: function (q) { render(); return { why: REPWHY[q] || null, st: LOGST[q] ? LOGST[q].st : null }; },
@@ -130,8 +130,10 @@ const HOOK = `
           if (!r0 || sig(g0) !== sigB[g0] || r0.k !== 'step' || isDone(r0) || r0.s.t === 'note' || r0.s.t === 'hearth') continue;
           var qs = stepsOf(r0).map(function (s) { return s.q; }).filter(Boolean), lab = stepsOf(r0).map(function (s) { return s.t + ' ' + ((M.quests[s.q] || [])[0] || s.q || ''); }).join(' + ');
           if (only && lab.toLowerCase().indexOf(only.toLowerCase()) < 0) continue;
+          var hfG = typeof HFSET !== 'undefined' && HFSET ? HFSET.split(',').map(Number) : [], hfB = B.filter(function (g) { return ST(g) && hfG.indexOf(ST(g).gi) >= 0; });   // (by stop key: a stop's gi can change with the redraw)
           setTick(r0, true); render(); nt++;
-          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
+          // (a tick that ends the trip back: stops from later on the route it had put first go back to their place)
+          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)) && (pick && skipStop || hfB.indexOf(g) < 0); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
           var n = Math.min(inB.length, exp.length), bad = null;
           for (var k = 0; k < n && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
           if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
