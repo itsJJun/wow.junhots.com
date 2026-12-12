@@ -1797,6 +1797,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // Timbermaw Hold givers won't talk to him): route-meta.json rep (planner/reptable.py). The route's own hand-ins for
   // that faction before the pickup count (from the bottom of your standing, or its value when the addon saved it).
   var RSTAND = ['Hated', 'Hostile', 'Unfriendly', 'Neutral', 'Friendly', 'Honored', 'Revered', 'Exalted'], RBASE = [-42000, -6000, -3000, 0, 3000, 9000, 21000, 42000];
+  // ... and quests handed in to one of the people who won't talk to you below Neutral (Jun 6 Dec, Winterfall Ritual Totem:
+  // "is the guide telling me to farm it to neutral?" Kernda takes it inside Timbermaw Hold, Jun was Hostile; the hold's
+  // furbolgs attack you then): left out, in your log too, till you are Neutral (Guide 0.3.109 REP / RepWait, the same people)
+  var REPNPC = { 'Furze': 'Timbermaw Hold', 'Elder Bramblesnap': 'Timbermaw Hold', 'Gatekeeper Rageroar': 'Timbermaw Hold', 'Korsa': 'Timbermaw Hold',
+    'Graal': 'Timbermaw Hold', 'Lorekeeper Nok': 'Timbermaw Hold', 'Kernda': 'Timbermaw Hold', 'Gorn One Eye': 'Timbermaw Hold' };
   function repHide() {
     REPWHY = {};
     if (!REPS || !M.rep) return;
@@ -1805,7 +1810,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       R.steps.forEach(function (s) { var q = s.q; if (!q || doneQ.has(q)) return;
         if (s.t === 'accept' && f.need[q] != null && !seen[q]) { seen[q] = 1;
           if (!logQ.has(q) && v < f.need[q]) { ABH.add(q); var ns = RBASE.filter(function (b) { return b <= f.need[q]; }).length; REPWHY[q] = { f: f.n, has: RSTAND[sid - 1], need: RSTAND[ns - 1] }; } }
-        else if (s.t === 'turnin' && f.gain[q] && !ABH.has(q)) v += f.gain[q]; }); });
+        else if (s.t === 'turnin' && REPNPC[(M.quests[q] || [])[4]] === f.n && v < 0 && !seen['t' + q]) { seen['t' + q] = 1; ABH.add(q); REPWHY[q] = { f: f.n, has: RSTAND[sid - 1], need: 'Neutral', who: M.quests[q][4], log: logQ.has(q) }; }
+        else if (s.t === 'turnin' && f.gain[q] && !ABH.has(q)) v += f.gain[q]; });
+      // (a quest in your log the route doesn't have, handed in to one of them: left out the same, at your standing now)
+      logQ.forEach(function (lv, q) { var x = QA && QA.q[q]; if (REPWHY[q] || doneQ.has(q) || !x || REPNPC[x[8]] !== f.n || sid > 3) return;
+        ABH.add(q); REPWHY[q] = { f: f.n, has: RSTAND[sid - 1], need: 'Neutral', who: x[8], log: true }; }); });
   }
   var rng = function (t) { var o = {}; String(t || '').split(',').forEach(function (p) { var m = /^(\d+)(?:-(\d+))?$/.exec(p.trim()); if (m) for (var n = +m[1]; n <= +(m[2] || m[1]); n++) o[n] = 1; }); return o; };
   // the guide addon's own list of quests it saw handed in (Guide 0.3.13 JunhotsGuideCharDB.handed), for this character
@@ -2302,6 +2311,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (k >= 0 && LOGAT.m[lgCtx + key] !== ord[k]) { LOGAT.m[lgCtx + key] = ord[k]; LOGAT.S[lgSig] = JSON.stringify(LOGAT.m); }
       return k; };
     logQ.forEach(function (v, q) {
+      if (REPWHY[q] && REPWHY[q].log && !doneQ.has(q)) { LOGST[q] = { st: 'rep' }; return; }   // (handed in to someone who won't talk to you yet: repHide)
       var x = QA && QA.q[q], bh = x && (behind(q) || LOGKEEP[q]); if (!x || doneQ.has(q) || inR[q] && !bh || (x[3] && x[3] !== R.fac[0])) return;
       if (bh) LOGKEEP[q] = 1;
       if (off.indexOf(q) >= 0) { LOGST[q] = { st: 'off' }; return; }
@@ -3697,7 +3707,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var t = WTRIP[p], why = WORTH[p] ? (t && t.up ? 'gear upgrade' : 'worth the trip') : WLATER[p] ? 'worth the trip, after this one' : t && t.sk ? 'skipped' : t ? 'not worth the trip' : '';
       return row(nm(+p), 'opens ' + ns.slice(0, 3).join(', ') + (ns.length > 3 ? ' +' + (ns.length - 3) : '') + (why ? ' · <b>' + why + '</b>' : ''), stopAt(a.n));
     }) });
-    var rq = Object.keys(REPWHY), rf = {};   // (route pickups, from repHide: one heading per faction)
+    var rq = Object.keys(REPWHY).filter(function (q) { return !REPWHY[q].log; }), rf = {};   // (route pickups, from repHide: one heading per faction)
     rq.forEach(function (q) { var w = REPWHY[q], k = w.f + ' · you are ' + w.has; (rf[k] = rf[k] || []).push(row(nm(+q), 'needs ' + w.need)); });
     if (rq.length) tiles.push({ k: 'rep', n: rq.length, label: 'left out: reputation', rows: [].concat.apply([], Object.keys(rf).map(function (k) { return ['<li class="ys-h">' + esc(k) + ' · ' + rf[k].length + '</li>'].concat(rf[k]); })) });
     // quest rewards that beat the gear you wear (from the Gear upgrades page)
@@ -3715,7 +3725,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       return row('<a class="dgl" href="' + DGURL + '#' + dgSlug(d.name) + '">' + esc(d.name) + '</a>', h === d.all.length ? '<span class="ok">all ' + h + ' quests</span>' : h + ' of ' + d.all.length + ' quests', d.ready || d.stop);
     }) });
     // in your log but not on this route
-    var nr = []; logQ.forEach(function (v, q) { if (!doneQ.has(q) && (!v.ready || LOGST[q] && (LOGST[q].st === 'far' || LOGST[q].st === 'grey')) && (LOGST[q] || !rowOf[q] && !accOf[q])) nr.push(q); });   // (ready ones too when the route won't take them)
+    var nr = []; logQ.forEach(function (v, q) { if (!doneQ.has(q) && (!v.ready || LOGST[q] && (LOGST[q].st === 'far' || LOGST[q].st === 'grey' || LOGST[q].st === 'rep')) && (LOGST[q] || !rowOf[q] && !accOf[q])) nr.push(q); });   // (ready ones too when the route won't take them)
     var lgBtn = function (q, on) { return ' <button type="button" class="ys-lt" data-logq="' + q + '">' + (on ? 'Leave out' : 'Add back') + '</button>'; };
     var lgRow = function (q) { var r = rows.find(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q && s.lg; }); }); return r && stopAt(r.n); };
     // sorted into: abandon (no XP left where the route gets there, or the route never goes there), on your route,
@@ -3733,6 +3743,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (g.st === 'on') { var lr0 = lgRow(q), t = rows.find(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q && s.lg && s.t === 'turnin'; }); });
         var tx = t && stepsOf(t).find(function (s) { return s.q === q && s.t === 'turnin'; });
         return gOn.push(row(nm(q), (tx && tx.xp ? '+' + kxp(tx.xp) + ' xp' : 'On your route') + lgBtn(q, 1), lr0)); }
+      if (g.st === 'rep') { var rw = REPWHY[q]; return gAb.push(row(nm(q), AB1 + esc(rw.who) + ' takes it only at Neutral ' + esc(rw.f) + ', you are ' + rw.has)); }
       if (g.st === 'off') { var ox = rxp(q); return gOff.push(row(nm(q), '<b>Your call</b> · in your log, you left it out' + (ox ? ': +' + kxp(ox) + ' xp on the route' : '') + lgBtn(q, 0))); }
       // never abandon a dungeon quest, or a quest we have no time data for (Jun 29 Nov: Rot and Regret, Maraudon)
       if (g.st !== 'on' && dq) return gYou.push(row(nm(q), 'Dungeon quest · keep it'));
