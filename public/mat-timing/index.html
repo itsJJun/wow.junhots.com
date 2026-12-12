@@ -22,7 +22,18 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .tile .d { font-size: 11.5px; color: var(--muted); margin-left: 4px; }
 #chart svg { display: block; width: 100%; height: auto; }
 #chart .ax { font: 11px var(--body); fill: var(--muted); }
-#chart .bl { font: 600 11px var(--body); }
+#chart .bl { font: 600 12px var(--body); fill: var(--ink); }
+#chart .bl .bn { fill: var(--ink); }
+#chart .cap { font: 600 11.5px var(--body); fill: var(--ink); }
+/* Who's levelling: one calm strip of six equal figures (8 Dec, Jun: the boxes looked awkward) */
+#tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 6px 0 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+html.ws-site #tiles div.tile { border: 0 !important; border-image: none !important; border-radius: 0; background: none !important; box-shadow: none !important; padding: 11px 16px 12px; border-left: 1px solid var(--line) !important; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+html.ws-site #tiles div.tile:first-child { border-left: 0 !important; }
+#tiles .tile .k { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tiles .tile .v { font: 650 24px/1.05 var(--body); font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--ink); }
+#tiles .tile .d { margin: 0; font-size: 11.5px; color: var(--good); white-space: nowrap; }
+#tiles .tile.main .v { color: var(--accent); }
+@media (max-width: 760px) { #tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } html.ws-site #tiles div.tile:nth-child(3n+1) { border-left: 0 !important; } html.ws-site #tiles div.tile:nth-child(n+4) { border-top: 1px solid var(--line) !important; } #tiles .tile .v { font-size: 20px; } }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 4px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; align-items: center; }
@@ -36,7 +47,7 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 .mc .meta { font-size: 11.5px; color: var(--muted); }
 .mc .rt { text-align: right; grid-row: span 2; display: grid; gap: 2px; justify-items: end; }
 .mc .pr { font: 600 12px var(--mono); color: var(--ink); }
-.mc .det { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
+.mc .det { grid-column: 1 / -1; font-size: 13px; line-height: 1.55; color: color-mix(in srgb, var(--ink) 86%, var(--muted)); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .mc:not(.wf-open):not(.wf-peek) .det { display: none; }
 .cmp { display: grid; grid-template-columns: 74px 1fr 40px; gap: 2px 6px; align-items: center; margin: 5px 0; font-size: 11.5px; }
 .cmp .b { height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
@@ -686,7 +697,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <h2 data-wf-name="Who's levelling">Who's levelling <span class="muted" style="font-weight:500">Horde, PvP realms</span></h2>
   <div class="tiles" id="tiles"></div>
   <div id="chart"></div>
-  <div class="legend"><span><i style="background:var(--accent)"></i>Characters per level now</span><span><i style="background:transparent;border:1.5px solid var(--muted)"></i>Same shape <span id="firstDay"></span></span><span>Bands on top: where each cloth drops</span></div>
+  <div class="legend"><span><i style="background:var(--accent)"></i>Characters per level now</span><span><i style="background:transparent;border:1.5px solid var(--muted)"></i>Same shape <span id="firstDay"></span></span><span>Bands on top: the levels where each cloth drops</span></div>
 </section>
 
 <section class="card">
@@ -838,29 +849,42 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
     ['Median level', median(H)],
     ['Levels 20–29', top(20, 29)], ['30–39', top(30, 39)], ['40–49', top(40, 49)], ['50+', top(50, 60)],
     ['Average level', mean(H).toFixed(1), tr.length > 1 ? '+' + moved.toFixed(1) + ' since ' + day(tdays[0]) : '']
-  ].map(([k, v, d]) => '<div class="tile"><span class="k">' + k + '</span><span class="v">' + v + '</span>' + (d ? '<span class="d">' + d + '</span>' : '') + '</div>').join('');
+  ].map(([k, v, d], i) => '<div class="tile' + (i === 0 || i === 5 ? ' main' : '') + '"><span class="k">' + k + '</span><span class="v">' + v + '</span>' + (d ? '<span class="d">' + d + '</span>' : '') + '</div>').join('');
   if (tdays.length) $('firstDay').textContent = 'on ' + day(tdays[0]);
 
   // ---- chart: characters per level, the first trend day's shape (scaled to today's total), cloth bands on top
   // (drawn again once Blizzard's prices are in: the cloth bands carry each cloth's Buy now / Wait)
   function drawChart() {
-    const W = 900, Ht = 220, L = 34, R = 8, T = 30, B = 22, n = 51, bw = (W - L - R) / n;
+    // (8 Dec, Jun: the cloth bands looked unfinished and level 60 dwarfed every other bar.) Two calm lanes of pill bands over the
+    // chart, each starting with its status dot; the chart's scale follows levels 10-59, so the level 60 bar is cut with a break
+    // mark and its own count.
+    const W = 900, Ht = 268, L = 34, R = 8, T = 78, B = 22, n = 51, bw = (W - L - R) / n;
     const first = tr.length ? tr[0] : null, ft = first ? first.reduce((a, b) => a + b, 0) : 1;
     const ghost = first ? first.map(x => x / ft * tot) : null;
-    const mx = Math.max(...H.slice(9), ...(ghost ? ghost.slice(9, 59) : [0])) * 1.05;
-    const y = v => T + (Ht - T - B) * (1 - v / mx), x = l => L + (l - 10) * bw;
+    const mx = Math.max(...H.slice(9, 59), ...(ghost ? ghost.slice(9, 59) : [0])) * 1.12;
+    const y = v => T + (Ht - T - B) * (1 - Math.min(v, mx) / mx), x = l => L + (l - 10) * bw;
     let s = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="Horde characters by level">';
-    const step = [100, 200, 500, 1000, 2000, 5000, 10000].find(st => mx / st <= 5) || 20000;
-    for (let v = 0; v <= mx; v += step) { const yy = y(v), g = v; s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)" stroke-width="1"/>' + (g ? '<text class="ax" x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>' : ''); }
-    const CL = [['Linen', 5, 18], ['Wool', 15, 28], ['Silk', 24, 38], ['Mageweave', 35, 48], ['Runecloth', 48, 60]];
-    CL.forEach(([nm, lo, hi], i) => {
-      const a = x(Math.max(lo, 10)), b = x(Math.min(hi, 60) + 1) - 2, yy = 4 + (i % 2) * 12, st = MKT.mat({ Linen: 2589, Wool: 2592, Silk: 4306, Mageweave: 4338, Runecloth: 14047 }[nm]);
-      const col = { buy: 'var(--good)', low: 'var(--good)', wait: 'var(--q3)', dear: 'var(--q3)', steady: 'var(--muted)' }[st ? st.k : 'steady'];
-      s += '<rect x="' + a + '" y="' + yy + '" width="' + (b - a) + '" height="9" rx="2" fill="' + col + '" opacity=".22"/><text class="bl" x="' + (a + 4) + '" y="' + (yy + 8) + '" fill="' + col + '">' + nm + (st ? ' · ' + st.label : '') + '</text>';
+    const step = [100, 200, 500, 1000, 2000, 5000, 10000, 20000].find(st => mx / st <= 5) || 50000;
+    for (let v = 0; v <= mx; v += step) { const yy = y(v); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)" stroke-width="1"' + (v ? ' stroke-dasharray="2 4"' : '') + '/>' + (v ? '<text class="ax" x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>' : ''); }
+    const CL = [['Linen', 5, 18, 2589], ['Wool', 15, 28, 2592], ['Silk', 24, 38, 4306], ['Mageweave', 35, 48, 4338], ['Runecloth', 48, 60, 14047]];
+    CL.forEach(([nm, lo, hi, id], i) => {
+      const a = x(Math.max(lo, 10)) + 1, b = x(Math.min(hi, 60) + 1) - 1, yy = 10 + (i % 2) * 28, st = MKT.mat(id), k = st ? st.k : 'steady';
+      const col = { buy: 'var(--good)', low: 'var(--good)', wait: 'var(--q3)', dear: 'var(--q3)', steady: 'var(--muted)' }[k];
+      s += '<g class="band"><title>' + nm + ' Cloth drops at levels ' + lo + '–' + hi + (st ? ': ' + st.label : '') + '</title>' +
+        '<line x1="' + a + '" x2="' + a + '" y1="' + (yy + 22) + '" y2="' + (Ht - B) + '" stroke="' + col + '" stroke-opacity=".28" stroke-dasharray="1 3"/>' +
+        '<line x1="' + b + '" x2="' + b + '" y1="' + (yy + 22) + '" y2="' + (Ht - B) + '" stroke="' + col + '" stroke-opacity=".28" stroke-dasharray="1 3"/>' +
+        '<rect x="' + a + '" y="' + yy + '" width="' + (b - a) + '" height="22" rx="11" fill="' + col + '" fill-opacity=".14" stroke="' + col + '" stroke-opacity=".55"/>' +
+        '<circle cx="' + (a + 12) + '" cy="' + (yy + 11) + '" r="4" fill="' + col + '"/>' +
+        '<text class="bl" x="' + (a + 22) + '" y="' + (yy + 15) + '"><tspan class="bn">' + nm + '</tspan><tspan fill="' + col + '" dx="6">' + (st ? st.label : '') + '</tspan></text></g>';
     });
     for (let l = 10; l <= 60; l++) {
-      const v = H[l - 1], yy = y(v);
+      const v = H[l - 1], yy = y(v), cut = v > mx;
       s += '<rect x="' + (x(l) + 1) + '" y="' + yy + '" width="' + (bw - 2) + '" height="' + (Ht - B - yy) + '" rx="1.5" fill="var(--accent)" opacity=".85"><title>Level ' + l + ': ' + v.toLocaleString() + ' (' + (v / tot * 100).toFixed(1) + '%)</title></rect>';
+      if (cut) {   // the level 60 crowd: a break in the bar and its own number
+        const bx = x(l) + 1, by = T + 14;
+        s += '<path d="M' + (bx - 2) + ' ' + (by + 3) + 'L' + (bx + bw) + ' ' + (by - 3) + 'M' + (bx - 2) + ' ' + (by + 8) + 'L' + (bx + bw) + ' ' + (by + 2) + '" stroke="var(--panel)" stroke-width="3"/>' +
+          '<text class="cap" x="' + (bx - 6) + '" y="' + (T + 6) + '" text-anchor="end">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : v) + ' at ' + l + '</text>';
+      }
     }
     if (ghost) {
       let p = '';

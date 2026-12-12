@@ -629,9 +629,9 @@ html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6
 
 /* A card that opens over or among other cards (hover peek, or clicked open) stands clearly apart from the ones behind it
    (8 Dec, Jun: Lesser Wizard Oil on Profession leveling, Crimson Felt Hat in Compare every slot and Wool Cloth in Materials
-   blended into their neighbours): a solid raised face, a gold edge, a dark moat ring and a deep shadow. */
-html.ws-site .wf-peek { background-color: var(--raised) !important; border-color: color-mix(in srgb, var(--accent) 58%, var(--line2)) !important;
-  box-shadow: 0 0 0 5px var(--bg), 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent), 0 22px 44px -6px rgb(0 0 0 / .72), 0 8px 18px rgb(0 0 0 / .45) !important; }
-html.ws-site .wf-open:not(.wf-peek) { background-color: var(--raised) !important; border-color: color-mix(in srgb, var(--accent) 58%, var(--line2)) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent), 0 10px 26px -8px rgb(0 0 0 / .6) !important; }
-html.ws-site[data-theme="light"] .wf-peek { box-shadow: 0 0 0 5px var(--bg), 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent), 0 20px 40px -6px rgb(60 40 10 / .35), 0 6px 14px rgb(60 40 10 / .2) !important; }
+   blended into their neighbours): a lighter solid face, a gold edge and a dark halo that pushes the cards behind back. */
+html.ws-site .wf-peek { border-radius: 8px !important; background-color: var(--hover) !important; background-image: none !important; border: 1px solid color-mix(in srgb, var(--accent) 70%, var(--line2)) !important; border-image: none !important;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .6), 0 0 48px 14px rgb(0 0 0 / .55), 0 26px 50px -10px rgb(0 0 0 / .8) !important; }
+html.ws-site .wf-open:not(.wf-peek) { background-color: var(--hover) !important; border-image: none !important; border: 1px solid color-mix(in srgb, var(--accent) 62%, var(--line2)) !important;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .5), 0 12px 30px -8px rgb(0 0 0 / .7) !important; }
+html.ws-site[data-theme="light"] .wf-peek { box-shadow: 0 0 0 1px rgb(60 40 10 / .15), 0 0 40px 10px rgb(60 40 10 / .18), 0 22px 44px -8px rgb(60 40 10 / .4) !important; }
