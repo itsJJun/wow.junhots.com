@@ -2486,7 +2486,7 @@ print(json.dumps([
 
   // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
   // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
-  // invisible tap area above and below it. Kept dense on purpose: the Level route's step ticks (one 21 px row per step).
+  // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.
   console.log('taps: 390 px phone, 40 px taps');
   let tapBad = 0;
   for (const p of list.concat(['quest/166', 'item/19971'])) {
@@ -2500,7 +2500,10 @@ print(json.dumps([
         if (!b.width || !b.height || b.height >= 39.5 || cs.visibility === 'hidden' || e.closest('[hidden]')) continue;
         if (cs.display === 'inline' && (e.tagName === 'BUTTON' || (e.tagName === 'A' && !e.querySelector('img')))) continue;   // text link in a sentence
         if ((b.width <= 2 && b.height <= 2) || (cs.opacity === '0' && cs.pointerEvents === 'none')) continue;   // hidden file input, tab radio
-        if (e.type === 'checkbox' && e.matches('li > input[data-r]')) continue;   // route step ticks
+        if (e.type === 'checkbox' && e.matches('li > input[data-r]')) {   // route step ticks: short rows, the whole row is the tap
+          e.scrollIntoView({ block: 'center' }); const l = e.closest('li').getBoundingClientRect(), t = document.elementFromPoint(l.right - 6, l.top + l.height / 2);
+          if (t === e) continue;
+        }
         if ((e.type === 'checkbox' || e.type === 'radio') && e.closest('label') && e.closest('label').getBoundingClientRect().height >= 39.5) continue;
         e.scrollIntoView({ block: 'center' });
         const c = e.getBoundingClientRect(), d = (40 - c.height) / 2 - .5, x = c.left + c.width / 2, hit = y => { const t = document.elementFromPoint(x, y); return t && (t === e || e.contains(t)); };
