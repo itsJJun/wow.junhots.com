@@ -2473,6 +2473,23 @@ print(json.dumps([
     await pg.context().close(); await pg2.context().close();
   }
 
+  // ---- tlook: Talent planner polish (12 Dec, wowf.io look check): class icons on the class chips, tree titles in the heading font, 40px taps on a phone ----
+  console.log('tlook: talent planner look');
+  {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1440, height: 900 });
+    await pg.goto(BASE + 'talent-planner/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => document.querySelectorAll('#trees .tree h3').length === 3), 10000);
+    const s = await pg.evaluate(() => { const ch = [...document.querySelectorAll('#classes .chip')], h3 = document.querySelector('#trees .tree h3'), sp = h3.querySelector('span');
+      return { chips: ch.length, icons: ch.filter(c => /classicon_/.test(getComputedStyle(c, '::before').backgroundImage)).length, font: getComputedStyle(h3).fontFamily,
+        pts: getComputedStyle(sp).fontFamily, wrap: document.querySelector('#classes').getBoundingClientRect().height }; });
+    s.chips === 9 && s.icons === 9 && /Marcellus/.test(s.font) && !/Marcellus/.test(s.pts) && s.wrap < 60 ? ok('tlook', '/talent-planner/', '9 class chips with their icons on one row, tree titles in the heading font, points in plain digits')
+      : fail('tlook', '/talent-planner/', JSON.stringify(s));
+    await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300);
+    const p = await pg.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1,
+      small: [...document.querySelectorAll('#classes .chip, #topSec .btn:not([hidden]), #topSec select')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 39.5; }).map(e => e.id || e.textContent).slice(0, 4) }));
+    !p.wide && !p.small.length ? ok('tlook', '/talent-planner/ (phone)', 'fits a 390px phone, chips and buttons 40px') : fail('tlook', '/talent-planner/ (phone)', JSON.stringify(p));
+    await pg.close();
+  }
+
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----
   console.log('bronze: chosen buttons and tabs keep light text');
   const lum = c => { let m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(c), k = 255; if (!m) { m = /color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)/.exec(c); k = 1; } if (!m) return null; const f = v => { v /= k; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(+m[1]) + 0.7152 * f(+m[2]) + 0.0722 * f(+m[3]); };
