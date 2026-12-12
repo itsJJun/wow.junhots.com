@@ -29,6 +29,7 @@
 //            address, skill colours from your file
 //   profinfo Profession leveling's rank strip, Classic training cost, your trainer on a city map, level warnings, pairs with (5 Dec)
 //   updates  the Updates list stays newest first (5 Dec)
+//   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
@@ -2260,6 +2261,37 @@ print(json.dumps([
     const f = res.fresh, l = res.late;
     f && f.ok && !f.old && !/not loaded/.test(f.txt) && l && l.old ? ok('fixed', '/' + p, 'AH prices in the side panel follow the hourly prices: fresh shows the time, 3+ hours behind is marked (25 Nov)')
       : fail('fixed', '/' + p, `AH prices badge: fresh ${JSON.stringify(f)}, 5 hours behind ${JSON.stringify(l)} (25 Nov: stuck "2 days old")`);
+  }
+
+  // ---- matsig: Buy now / Wait follows the price right now too (8 Dec, Jun: Mageweave +11% vs usual said "Buy now") ----
+  console.log('matsig: Buy now / Wait and the price right now');
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => typeof MKT !== 'undefined'), 8000);
+    const r = await pg.evaluate(() => {
+      const ids = Object.keys(MKT.data.mats).filter(id => !MKT.data.mats[id].of), base = {};
+      MKT.live(() => null); ids.forEach(id => { base[id] = MKT.mat(id).k; });
+      const out = [];
+      for (const vs of [11, -15, 3]) {
+        MKT.live(() => vs);
+        ids.forEach(id => { const m = MKT.mat(id), b = base[id];
+          const want = vs >= 10 && (b === 'low' || b === 'steady') ? 'wait' : vs <= -10 && (b === 'wait' || b === 'dear' || b === 'steady') ? 'low' : b;
+          if (m.k !== want) out.push([m.m.n, vs, b, m.k]);
+          if (vs >= 10 && m.label === 'Buy now' && /cheapest/i.test(m.why)) out.push([m.m.n, vs, 'says cheapest']);
+          if (want !== b && !new RegExp(Math.abs(vs) + '% (over|under) its usual').test(m.why)) out.push([m.m.n, vs, 'why: ' + m.why.slice(0, 60)]); });
+      }
+      MKT.live(() => null);
+      return { n: ids.length, lows: ids.filter(id => base[id] === 'low').length, out: out.slice(0, 5) };
+    });
+    !r.out.length && r.n > 30 ? ok('matsig', '/mat-timing/', `${r.n} materials: 11% over usual never says "Buy now, at its cheapest", 15% under turns Wait into Buy now, 3% changes nothing`)
+      : fail('matsig', '/mat-timing/', JSON.stringify(r));
+    // the same rule on every page that carries the Buy now / Wait tags
+    for (const p of ['profession-leveling/', 'tailoring-finder/', 'sell-spare-mats/']) {
+      const src = fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8');
+      /const live = fn =>/.test(src) && /function priceVs\(id\)/.test(src) ? ok('matsig', '/' + p, 'same price rule') : fail('matsig', '/' + p, 'Buy now / Wait without the price rule');
+    }
+    pg.errs.length ? fail('matsig', '/mat-timing/', pg.errs.join(' | ')) : ok('matsig', '/mat-timing/', 'no script errors');
+    await pg.context().close();
   }
 
   // ---- talents: the build order (4 Dec, after wowf.io): each point's level, in click order, kept in the link ----
