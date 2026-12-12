@@ -643,9 +643,11 @@ def export_l60(lines, ZN):
     fit = zone_fit(qa)
     stat = {}
     sf = sorted(glob.glob(os.path.join(SRC, 'blizzard-static', 'static-*.json.gz')))
-    if sf:
-        import gzip
-        stat = json.load(gzip.open(sf[-1]))['quests']
+    if not sf:   # (without Blizzard's class limits every plan took all four class copies of a quest: main after PR 311)
+        sys.exit('guide_addon.py: no %s/blizzard-static/static-*.json.gz: the level 60 plans need its class limits '
+                 '(set WF_SRC to the project folder)' % SRC)
+    import gzip
+    stat = json.load(gzip.open(sf[-1]))['quests']
     zid = {v: int(k) for k, v in ZN.items()}
     # a uiMap id (the quest pages' objective centres) -> the zone id the route's lines use, by the zone's name
     um = {}
