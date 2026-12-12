@@ -2483,9 +2483,35 @@ print(json.dumps([
         pts: getComputedStyle(sp).fontFamily, wrap: document.querySelector('#classes').getBoundingClientRect().height }; });
     s.chips === 9 && s.icons === 9 && /Marcellus/.test(s.font) && !/Marcellus/.test(s.pts) && s.wrap < 60 ? ok('tlook', '/talent-planner/', '9 class chips with their icons on one row, tree titles in the heading font, points in plain digits')
       : fail('tlook', '/talent-planner/', JSON.stringify(s));
+    // board's extras: spec icon + tree reset on each title, arrowheads (gold when lit), level bar, saved builds, click hint in the tooltip
+    const H = '#warlock-255222.23552332312-60-0-ohhiiijjjjjkkkkkllmmmnnnoopppqrr001111122222334455';
+    await pg.evaluate(h => { location.hash = h; }, H);
+    await until(pg, async () => pg.evaluate(() => /^18\/31\/0$/.test([...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'))), 5000);
+    const x = await pg.evaluate(() => { const ps = [...document.querySelectorAll('#trees svg.arrows > path')], segs = [...document.querySelectorAll('.tl-lvt i')];
+      return { si: [...document.querySelectorAll('#trees .tree h3 .tl-si')].map(i => i.src.split('/').pop()).join(' '), rs: document.querySelectorAll('#trees .tree h3 .tl-rs').length,
+        rsOff: [...document.querySelectorAll('.tl-rs')].map(b => b.disabled).join(), heads: ps.length && ps.every(p => /^url\(#tlA\d(on)?\)$/.test(p.getAttribute('marker-end')) && /on\)$/.test(p.getAttribute('marker-end')) === p.classList.contains('on')),
+        lit: ps.some(p => p.classList.contains('on')), bar: document.querySelector('.tl-lvh') && document.querySelector('.tl-lvh').textContent, segs: segs.map(i => parseFloat(i.style.width).toFixed(1)).join(),
+        left: getComputedStyle(document.getElementById('left')).display }; });
+    x.si === 'spell_shadow_deathcoil.jpg spell_shadow_metamorphosis.jpg spell_shadow_rainoffire.jpg' && x.rs === 3 && x.rsOff === 'false,false,true' && x.heads && x.lit
+      && /Needs level 58/.test(x.bar) && /2 of 51 points left at level 60/.test(x.bar) && x.segs === '35.3,60.8' && x.left === 'none'
+      ? ok('tlook', '/talent-planner/', 'spec icons and resets on the tree titles, arrowheads gold when lit, level bar "Needs level 58 · 2 of 51 points left"')
+      : fail('tlook', '/talent-planner/ (extras)', JSON.stringify(x));
+    await pg.hover('#trees .tree:nth-child(2) .t'); await pg.waitForTimeout(150);
+    const hint = await pg.evaluate(() => (document.querySelector('#tip .tl-hint') || {}).textContent || '');
+    /Right-click: take one back/.test(hint) ? ok('tlook', '/talent-planner/', 'the tooltip says what a click does') : fail('tlook', '/talent-planner/ (tooltip hint)', JSON.stringify(hint));
+    await pg.fill('.tl-svf input', 'Demo 18/31'); await pg.click('.tl-svf button'); await pg.waitForTimeout(100);
+    await pg.click('#trees .tree:nth-child(1) .tl-rs');
+    await until(pg, async () => pg.evaluate(() => /^0\/31\/0$/.test([...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'))), 5000);
+    const r = await pg.evaluate(() => ({ h: location.hash, order: [...document.querySelectorAll('#order .tb')].map(t => t.textContent).filter(Boolean).join() }));
+    await pg.click('.tl-sbo'); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.tl-sb.on') && /^18\//.test(document.querySelector('#trees .tree h3 > span').textContent)), 5000);
+    const back = await pg.evaluate(() => ({ h: location.hash, pts: [...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'),
+      on: (document.querySelector('.tl-sb.on') || {}).textContent, kept: JSON.parse(localStorage.getItem('wf-talent-builds') || '[]').length }));
+    /^#warlock-\.23552332312-60-0-o[h-r]+$/.test(r.h) && r.order === 'Demonology' && back.h === H && back.pts === '18/31/0' && /Demo 18\/31/.test(back.on) && back.kept === 1
+      ? ok('tlook', '/talent-planner/', 'one tree resets on its own (points and build order), a saved build opens again')
+      : fail('tlook', '/talent-planner/ (reset/saved)', JSON.stringify({ r, back }));
     await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300);
     const p = await pg.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1,
-      small: [...document.querySelectorAll('#classes .chip, #topSec .btn:not([hidden]), #topSec select')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 39.5; }).map(e => e.id || e.textContent).slice(0, 4) }));
+      small: [...document.querySelectorAll('#classes .chip, #topSec .btn:not([hidden]), #topSec select, .tl-svf input, .tl-sb button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 39.5; }).map(e => e.id || e.textContent).slice(0, 4) }));
     !p.wide && !p.small.length ? ok('tlook', '/talent-planner/ (phone)', 'fits a 390px phone, chips and buttons 40px') : fail('tlook', '/talent-planner/ (phone)', JSON.stringify(p));
     await pg.close();
   }
