@@ -562,6 +562,15 @@ print(json.dumps([
     await until(pg, async () => await count() < all);
     const dn = await count(), url = pg.url();
     dn > 100 && dn < all / 3 && /[?&]k=1\b/.test(url) ? ok('quests', '/quest/', `Dungeon filter: ${dn} quests`) : fail('quests', '/quest/', `Dungeon filter gave ${dn} of ${all} (address ${url})`);
+    // every kind chip works on its own and after others (8 Dec, Jun: Dungeon / Raid / Class did nothing after the first click,
+    // each redraw of the filter row added one more listener, so a click was flipped on and back off)
+    const kchip = async (k, want) => { await pg.click(`#hqFlt [data-k="${k}"]`); await pg.waitForTimeout(150);
+      return pg.evaluate(() => ({ k: +(new URLSearchParams(location.search).get('k') || 0), on: [...document.querySelectorAll('#hqFlt .hq-kinds .on')].map(b => +b.dataset.k), n: +document.querySelector('.hq-cnt b').textContent.replace(/\D/g, '') })); };
+    const kseq = [];
+    for (const [k, want] of [[2, 3], [4, 7], [2, 5], [1, 4], [4, 0], [1, 1]]) { const r = await kchip(k, want); kseq.push(r); if (r.k !== want || r.on.reduce((a, b) => a | b, 0) !== want) break; }
+    const kbad = kseq.find((r, i) => r.k !== [3, 7, 5, 4, 0, 1][i] || r.on.reduce((a, b) => a | b, 0) !== r.k);
+    !kbad && kseq.length === 6 && kseq[4].n === all && kseq[5].n === dn ? ok('quests', '/quest/', `kind chips: Raid, Class, off and on again in any order (${kseq.map(r => r.n).join(' > ')} quests)`)
+      : fail('quests', '/quest/', 'kind chips stuck: ' + JSON.stringify(kseq));
     await pg.reload({ waitUntil: 'load' }); await until(pg, async () => await count() > 0, 10000);
     const kept = await pg.evaluate(() => { const b = document.querySelector('#hqFlt [data-k="1"]'); return b && b.classList.contains('on'); });
     kept && await count() === dn ? ok('quests', '/quest/', 'filters stay after a reload') : fail('quests', '/quest/', `after a reload: Dungeon ${kept ? 'on' : 'off'}, ${await count()} quests`);
