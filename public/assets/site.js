@@ -715,7 +715,7 @@
       d.innerHTML = KINDS.map(function (k) { return '<i class="' + (m[k.key] ? 'on' : '') + '"></i>'; }).join('');
     });
     document.querySelectorAll('[data-ws-files]').forEach(function (b) { b.title = n + ' of ' + KINDS.length + ' game files loaded'; });
-    if (document.readyState !== 'loading') { factionNote(); startHere(); homeTop(); needFrame(); }   // all depend on which files are loaded
+    if (document.readyState !== 'loading') { syncChar(); factionNote(); startHere(); homeTop(); needFrame(); }   // all depend on which files are loaded
     // side panel: one line per file. Backups (TSM, Questie, Shortest Path) only when Gear Snapshot is not loaded.
     // AH prices: the age of the prices the pages use: Blizzard's hourly prices for your auction house, or your own scan
     // when it is newer (same rule as feedAh).
@@ -989,6 +989,25 @@
     var tabs = C3_TABS[db['class']] || [], spec = typeof db.spec === 'string' ? db.spec : '', best = 0;
     if (!spec && db.talents) Object.keys(db.talents).forEach(function (k) { var pts = +(db.talents[k] && db.talents[k].points) || 0; if (pts > best && tabs[+k - 1]) { best = pts; spec = tabs[+k - 1]; } });
     return { top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, spec: spec, time: db.time }, gear: gear };
+  }
+  // My character (wf-char, which Home's next steps, Rares, Class spells and the census read) follows your Gear Snapshot file:
+  // each newly loaded file sets its level and class (8 Dec, Jun at level 60: Home still said "Warlock 35, Level 35 to 60"
+  // from the level typed once, next to "Level 60" from the same file). A blank save (loading screen) changes nothing,
+  // and a level typed by hand stays until the next file.
+  function syncChar() {
+    var m = meta().snap, sig = m ? String(m.mod || m.at) : '';
+    if (!sig || !window.TextDecoder || ls.get('ws.charsig') === sig) return;
+    getRec('snap').then(function (rec) {
+      if (!rec || !rec.data || ls.get('ws.charsig') === sig) return;
+      var me = snapLook(new TextDecoder('utf-8').decode(rec.data)); if (!me) return;
+      var v = me.top, lv = Math.round(+v.level || 0), cls = String(v['class'] || '').toUpperCase(), c = myChar(), ch = false;
+      ls.set('ws.charsig', sig);
+      if (lv >= 1 && lv <= 60 && +c.level !== lv) { c.level = lv; ch = true; }
+      if (CLASSES.some(function (x) { return x[0] === cls; }) && c.cls !== cls) { c.cls = cls; if (c.spec) delete c.spec; ch = true; }
+      if (!ch) return;
+      c.at = Date.now(); ls.set('wf-char', JSON.stringify(c));
+      startHere(); try { dispatchEvent(new Event('ws-char')); } catch (e) {}
+    }).catch(function () {});
   }
   var homeSig = null;
   function homeTop() {
