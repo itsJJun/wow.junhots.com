@@ -49,6 +49,8 @@
   var iurl = function (id, sl) { return '/item/' + id + '/' + (sl || ''); };
   var rurl = function (id, sl) { return '/recipe/' + id + '/' + (sl || ''); };
   function ilink(c, extra) {   // c = [id, name, quality, icon]
+    // (an item the game files don't name, e.g. "Item 23567" in Crystal Infused Bandage, has no page: no link to a 404, 12 Dec sweep)
+    if (!c[3] && /^Item \d+$/.test(c[1])) return '<span class="hd-il q' + c[2] + 't">' + ic(c[3], 'hd-ic s', c[2]) + '<span>' + esc(c[1]) + '</span>' + (extra || '') + '</span>';
     return '<a class="hd-il q' + c[2] + 't" href="' + iurl(c[0], slugify(c[1])) + '">' + ic(c[3], 'hd-ic s', c[2]) + '<span>' + esc(c[1]) + '</span>' + (extra || '') + '</a>';
   }
   function qlink(q) { return '<a class="hd-ql" href="/quest/' + q[0] + '/' + q[2] + '">' + esc(q[1]) + '</a>'; }
@@ -423,6 +425,7 @@
   }
   function uses(x) {
     var u = x.use || {}, out = [];
+    if (x.in) out.push(box('Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + pct(r[4], 1); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' shown</p>' : ''));   // (a box's own page, 12 Dec sweep)
     if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + ' ' + u.t[3] + '</span></div>', '', 'hd-wide'));
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
     if (u.q) { var uq = sortFac(oneQ(u.q), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
