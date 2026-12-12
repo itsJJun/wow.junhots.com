@@ -29,6 +29,8 @@
 //            address, skill colours from your file
 //   profinfo Profession leveling's rank strip, Classic training cost, your trainer on a city map, level warnings, pairs with (5 Dec)
 //   updates  the Updates list stays newest first (5 Dec)
+//   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
+//   mylevel  your Gear Snapshot file sets My character's level and class: Home's next steps and every tool follow a level 60 file (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
@@ -93,6 +95,12 @@ fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1
 const GSPEC = path.join(TMP, 'gspec', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GSPEC));
 fs.writeFileSync(GSPEC, gearText(Math.floor(Date.now() / 1000) - 600).replace('["class"] = "WARLOCK",\n["race"] = "Orc",', '["class"] = "DRUID",\n["race"] = "Tauren",\n["addon"] = "1.16",\n["spec"] = "bear",\n["specFrom"] = "gear-you",'));
 fs.writeFileSync(SINGLE, snapText(1795000000));
+// Jun's character at level 60 (8 Dec: Home still said "Warlock 35, Level 35 to 60" from a level typed once), and the same
+// character's blank save from a loading screen, which must not undo it
+const L60 = path.join(TMP, 'l60', 'GearSnapshot.lua'), L60B = path.join(TMP, 'l60b', 'GearSnapshot.lua');
+fs.mkdirSync(path.dirname(L60)); fs.mkdirSync(path.dirname(L60B));
+fs.writeFileSync(L60, gearText(1795600000).replace('["level"] = 40,', '["level"] = 60,'));
+fs.writeFileSync(L60B, gearText(1795600100, true).replace('["level"] = 40,', '["level"] = 0,').replace('["class"] = "WARLOCK",\n', ''));
 // gathering map: a character with Herbalism 150 and Mining 80
 const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GATHER));
 fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
@@ -562,6 +570,15 @@ print(json.dumps([
     await until(pg, async () => await count() < all);
     const dn = await count(), url = pg.url();
     dn > 100 && dn < all / 3 && /[?&]k=1\b/.test(url) ? ok('quests', '/quest/', `Dungeon filter: ${dn} quests`) : fail('quests', '/quest/', `Dungeon filter gave ${dn} of ${all} (address ${url})`);
+    // every kind chip works on its own and after others (8 Dec, Jun: Dungeon / Raid / Class did nothing after the first click,
+    // each redraw of the filter row added one more listener, so a click was flipped on and back off)
+    const kchip = async (k, want) => { await pg.click(`#hqFlt [data-k="${k}"]`); await pg.waitForTimeout(150);
+      return pg.evaluate(() => ({ k: +(new URLSearchParams(location.search).get('k') || 0), on: [...document.querySelectorAll('#hqFlt .hq-kinds .on')].map(b => +b.dataset.k), n: +document.querySelector('.hq-cnt b').textContent.replace(/\D/g, '') })); };
+    const kseq = [];
+    for (const [k, want] of [[2, 3], [4, 7], [2, 5], [1, 4], [4, 0], [1, 1]]) { const r = await kchip(k, want); kseq.push(r); if (r.k !== want || r.on.reduce((a, b) => a | b, 0) !== want) break; }
+    const kbad = kseq.find((r, i) => r.k !== [3, 7, 5, 4, 0, 1][i] || r.on.reduce((a, b) => a | b, 0) !== r.k);
+    !kbad && kseq.length === 6 && kseq[4].n === all && kseq[5].n === dn ? ok('quests', '/quest/', `kind chips: Raid, Class, off and on again in any order (${kseq.map(r => r.n).join(' > ')} quests)`)
+      : fail('quests', '/quest/', 'kind chips stuck: ' + JSON.stringify(kseq));
     await pg.reload({ waitUntil: 'load' }); await until(pg, async () => await count() > 0, 10000);
     const kept = await pg.evaluate(() => { const b = document.querySelector('#hqFlt [data-k="1"]'); return b && b.classList.contains('on'); });
     kept && await count() === dn ? ok('quests', '/quest/', 'filters stay after a reload') : fail('quests', '/quest/', `after a reload: Dungeon ${kept ? 'on' : 'off'}, ${await count()} quests`);
@@ -1449,6 +1466,18 @@ print(json.dumps([
     await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await st()).boat > 0, 10000);
     let s = await st();
     s.boat >= 6 && s.zep >= 3 && s.tram === 1 && s.zdock === 2 && s.fp === 0 ? ok('world', '/world-map/', `opens with ${s.boat} boat and ${s.zep} zeppelin lines, the tram, the 2 Zephras Isle zeppelin docks, no flight-route spaghetti`) : fail('world', '/world-map/', JSON.stringify(s));
+    // zoomed all the way out with the usual layers (flight masters, dungeons): most zones are named, no name on a pin or on another
+    // name (8 Dec, Jun: "fully zoomed out shows only a few locations": 3 of 41 zone names, the rest hid under the pins)
+    await pg.goto(BASE + 'world-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).boat > 0, 10000); await pg.waitForTimeout(300);
+    const znm = await pg.evaluate(() => {
+      const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      const t = [...document.querySelectorAll('.gm-lb text:not(.gm-cn)')], vis = t.filter(x => x.getAttribute('visibility') === 'visible'), bx = vis.map(R);
+      const pins = [...document.querySelectorAll('.wm-p, .wm-off')].map(R);
+      let hits = 0; bx.forEach((b, i) => { for (let j = i + 1; j < bx.length; j++) if (over(b, bx[j])) hits++; if (pins.some(p => over(b, p))) hits++; });
+      return { n: t.length, vis: vis.length, hits, pins: pins.length, names: vis.map(x => x.textContent) };
+    });
+    znm.vis >= 28 && znm.vis >= znm.n * .65 && !znm.hits && znm.pins > 60 && znm.names.includes('Durotar') && znm.names.includes('Elwynn Forest')
+      ? ok('world', '/world-map/', `zoomed out: ${znm.vis} of ${znm.n} zones named over ${znm.pins} pins, none covered`) : fail('world', '/world-map/', 'zoomed out zone names: ' + JSON.stringify(znm).slice(0, 300));
     // a flight master under the mouse shows its own routes; the Flight routes tick shows all of them
     await pg.evaluate(() => { const p = [...document.querySelectorAll('.wm-p[data-p^="fm:"]')].find(e => { const b = e.getBoundingClientRect(); return b.width > 0; }); p.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 400 })); });
     const one = (await st()).fp;
@@ -2069,6 +2098,37 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- mylevel: a newly loaded Gear Snapshot file sets My character's level and class (8 Dec, Jun at level 60) ----
+  console.log('mylevel: your game file sets your level everywhere');
+  {
+    const pg = await newPage();
+    await pg.goto(BASE, { waitUntil: 'load' });
+    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARLOCK', level: 35 })));
+    await pg.reload({ waitUntil: 'load' });
+    const st = () => pg.evaluate(() => ({ h: ((document.querySelector('.ws-start h2') || {}).textContent || '').trim(), cards: [...document.querySelectorAll('.ws-start .ws-steps .ws-card b')].map(b => b.textContent),
+      top: document.querySelector('.ws-top.has-char .ws-h') ? document.querySelector('.ws-top .ws-h').textContent.trim() : '', c: JSON.parse(localStorage.getItem('wf-char') || '{}') }));
+    const before = await st();
+    const load = async f => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
+    await load(L60);
+    await until(pg, async () => / 60$/.test((await st()).h));
+    let a = await st();
+    /Warlock 35/.test(before.h) && /Warlock 60$/.test(a.h) && a.c.level === 60 && !a.cards.some(t => /to 60|Continue your route/.test(t)) && /Gear for your level 60/.test(a.cards.join('|')) && (!a.top || /Level 60/.test(a.top))
+      ? ok('mylevel', '/', `level 60 file: "${before.h}" became "${a.h}" (${a.cards.join(' | ')})`) : fail('mylevel', '/', 'after a level 60 file: ' + JSON.stringify({ before: before.h, a }));
+    // the same page on another tool reads the new level (Rares reads My character)
+    const pr = await (await pg.context().newPage());
+    await pr.goto(BASE + 'rares/', { waitUntil: 'load' });
+    const lv = await pr.evaluate(() => window.WFCHAR && WFCHAR.get().level);
+    lv === 60 ? ok('mylevel', '/rares/', 'another tool reads level 60') : fail('mylevel', '/rares/', 'My character level is ' + lv);
+    await pr.close();
+    // a blank save (loading screen) changes nothing; a level typed by hand stays until the next file
+    await load(L60B); await pg.waitForTimeout(600);
+    a = await st();
+    a.c.level === 60 && a.c.cls === 'WARLOCK' ? ok('mylevel', '/', 'a blank save keeps level 60') : fail('mylevel', '/', 'blank save changed My character: ' + JSON.stringify(a.c));
+    pg.errs.length ? fail('mylevel', '/', pg.errs.join(' | ')) : ok('mylevel', '/', 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- fixed: one check for each site bug Jun reported before 4 Dec that a page test can see (4 Dec audit:
   // Jun, "if that issue comes back, other issues might come back"). The rest run in check-vendor-prices.cjs,
   // check-routes.cjs and check_gear_snapshot.py (same workflow) or in the route checks. ----
@@ -2260,6 +2320,37 @@ print(json.dumps([
     const f = res.fresh, l = res.late;
     f && f.ok && !f.old && !/not loaded/.test(f.txt) && l && l.old ? ok('fixed', '/' + p, 'AH prices in the side panel follow the hourly prices: fresh shows the time, 3+ hours behind is marked (25 Nov)')
       : fail('fixed', '/' + p, `AH prices badge: fresh ${JSON.stringify(f)}, 5 hours behind ${JSON.stringify(l)} (25 Nov: stuck "2 days old")`);
+  }
+
+  // ---- matsig: Buy now / Wait follows the price right now too (8 Dec, Jun: Mageweave +11% vs usual said "Buy now") ----
+  console.log('matsig: Buy now / Wait and the price right now');
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => typeof MKT !== 'undefined'), 8000);
+    const r = await pg.evaluate(() => {
+      const ids = Object.keys(MKT.data.mats).filter(id => !MKT.data.mats[id].of), base = {};
+      MKT.live(() => null); ids.forEach(id => { base[id] = MKT.mat(id).k; });
+      const out = [];
+      for (const vs of [11, -15, 3]) {
+        MKT.live(() => vs);
+        ids.forEach(id => { const m = MKT.mat(id), b = base[id];
+          const want = vs >= 10 && (b === 'low' || b === 'steady') ? 'wait' : vs <= -10 && (b === 'wait' || b === 'dear' || b === 'steady') ? 'low' : b;
+          if (m.k !== want) out.push([m.m.n, vs, b, m.k]);
+          if (vs >= 10 && m.label === 'Buy now' && /cheapest/i.test(m.why)) out.push([m.m.n, vs, 'says cheapest']);
+          if (want !== b && !new RegExp(Math.abs(vs) + '% (over|under) its usual').test(m.why)) out.push([m.m.n, vs, 'why: ' + m.why.slice(0, 60)]); });
+      }
+      MKT.live(() => null);
+      return { n: ids.length, lows: ids.filter(id => base[id] === 'low').length, out: out.slice(0, 5) };
+    });
+    !r.out.length && r.n > 30 ? ok('matsig', '/mat-timing/', `${r.n} materials: 11% over usual never says "Buy now, at its cheapest", 15% under turns Wait into Buy now, 3% changes nothing`)
+      : fail('matsig', '/mat-timing/', JSON.stringify(r));
+    // the same rule on every page that carries the Buy now / Wait tags
+    for (const p of ['profession-leveling/', 'tailoring-finder/', 'sell-spare-mats/']) {
+      const src = fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8');
+      /const live = fn =>/.test(src) && /function priceVs\(id\)/.test(src) ? ok('matsig', '/' + p, 'same price rule') : fail('matsig', '/' + p, 'Buy now / Wait without the price rule');
+    }
+    pg.errs.length ? fail('matsig', '/mat-timing/', pg.errs.join(' | ')) : ok('matsig', '/mat-timing/', 'no script errors');
+    await pg.context().close();
   }
 
   // ---- talents: the build order (4 Dec, after wowf.io): each point's level, in click order, kept in the link ----
