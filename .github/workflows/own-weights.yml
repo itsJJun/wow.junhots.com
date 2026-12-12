@@ -30,7 +30,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      # OWN_WEIGHTS_TOKEN (optional repo secret, Jun's fine-grained token: this repo, Contents + Pull requests write): the
+      # job pushes and opens its PR as Jun, so the PR's checks run like any other PR. With the job's own token GitHub
+      # holds those runs for a person to approve ("action_required"), and the merge is refused with 'Required status
+      # check "site" is expected' (12 Dec: PR #244 sat a week like that). Without the secret the job still works, but
+      # its PR waits for Jun to press "Approve workflows to run".
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.OWN_WEIGHTS_TOKEN || github.token }}
       - name: Newest engine
         id: eng
         run: |
@@ -112,7 +119,7 @@ jobs:
         id: pr
         if: steps.fit.outputs.ok == '1'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OWN_WEIGHTS_TOKEN || github.token }}
         run: |
           if git diff --quiet -- public scripts/own-weights/own_weights.json; then echo "weights unchanged"; exit 0; fi
           b=own-weights/update
@@ -132,7 +139,7 @@ jobs:
       - name: Site check, then merge
         if: steps.pr.outputs.sane == '1'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OWN_WEIGHTS_TOKEN || github.token }}
         run: |
           b=own-weights/update
           sha=$(git rev-parse HEAD)
@@ -147,5 +154,9 @@ jobs:
           [ -n "$id" ] || { echo "site check did not start"; exit 1; }
           gh run watch "$id" --exit-status --interval 30
           n=$(gh pr view "$b" --json number -q .number)
-          gh api -X PUT "repos/${{ github.repository }}/pulls/$n/merge" -f merge_method=squash -f sha="$sha"
-          git push origin --delete "$b"
+          if gh api -X PUT "repos/${{ github.repository }}/pulls/$n/merge" -f merge_method=squash -f sha="$sha"; then
+            git push origin --delete "$b"; exit 0
+          fi
+          # Refused (no OWN_WEIGHTS_TOKEN: GitHub holds the PR's own checks for a person). Say so plainly, once.
+          t="Stat weights: new weights wait for your OK"
+          gh issue list --state open --json title -q ".[].title" | grep -qxF "$t" || gh issue create --title "$t" --body "The daily job made new stat weights (PR #$n): sane.py and the site check passed, but GitHub won't let the job merge its own PR until a person presses **Approve workflows to run** on it. Press it, and merge once the checks are green. To stop this for good, add the repo secret OWN_WEIGHTS_TOKEN (see .github/workflows/own-weights.yml)."
