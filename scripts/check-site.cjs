@@ -20,6 +20,7 @@
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
 //   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
+//   tchanges the Talent planner's Classic changes (12 Dec): changed/new dots, Classic text in the tooltip, gone talents, data guards
 //   world    the World map (5 Dec): flight routes, boats, zeppelins, the tram; faction and layers kept in the address; a zone opens;
 //            flight master and quest giver cards (/way); phone
 //   tips     a quest page's Good to know lines (5 Dec): timed, escort, single spawns, best drop, same-monster quests, phone
@@ -2390,6 +2391,69 @@ print(json.dumps([
     (await ord()).length === 2 ? ok('talents', '/' + p, 'taking a point back takes its level off the order') : fail('talents', '/' + p, 'after a right-click: ' + JSON.stringify(await ord()));
     pg.errs.length || pg2.errs.length ? fail('talents', '/' + p, pg.errs.concat(pg2.errs).join(' | ')) : 0;
     await pg.context().close(); await pg2.context().close();
+  }
+
+  // ---- tchanges: the Talent planner's Classic changes (12 Dec board sweep, Wowhead Forever's talent-changes tool; scripts/talent_changes.py) ----
+  console.log('tchanges: Classic changes on the Talent planner');
+  {
+    const p = 'talent-planner/', pg = await newPage(), T = 'tchanges';
+    await pg.goto(BASE + p + '#warlock-0-60-0', { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    // the data: every class, every entry a planner talent, counts add up, a "changed" talent shows what changed, no unread game tokens
+    const dc = await pg.evaluate(async () => {
+      const J = await (await fetch('/data/talent-changes.json')).json(), bad = [];
+      DATA.classes.forEach(c => {
+        const names = new Set(c.tabs.flatMap(t => t.nodes.map(n => n.n))), rows = J.c[c.id] || {}, n = J.n[c.id] || [];
+        if (!J.c[c.id] || !J.g[c.id]) bad.push(c.id + ' missing');
+        Object.keys(rows).forEach(k => { if (!names.has(k)) bad.push(c.id + ' ' + k + ' not a planner talent'); });
+        const ch = Object.values(rows).filter(r => r[0] === 'c').length, nw = Object.values(rows).filter(r => r[0] === 'n').length;
+        if (n[1] !== ch || n[2] !== nw || n[0] + n[1] + n[2] !== names.size || n[3] !== J.g[c.id].length) bad.push(c.id + ' counts ' + JSON.stringify(n));
+        Object.entries(rows).forEach(([k, r]) => {
+          if (r[0] === 'c' && r[2] === c.tabs.flatMap(t => t.nodes).find(x => x.n === k).max && !r[4].some(q => /\u0001/.test(q[0] + q[1]))) bad.push(c.id + ' ' + k + ' changed but nothing marked');
+          (r[4] || []).forEach(q => { if (/\$|\{|\}|%%/.test(q[0])) bad.push(c.id + ' ' + k + ' token: ' + q[0].slice(0, 60)); });
+        });
+        J.g[c.id].forEach(g => { if (names.has(g[1])) bad.push(c.id + ' ' + g[1] + ' gone but in Forever'); });
+      });
+      return { bad, war: J.n.WARLOCK, mage: J.n.MAGE, sup: (J.c.WARLOCK['Suppression'] || [])[0], bane: (J.c.WARLOCK['Improved Bane of Agony'] || [])[1] };
+    });
+    !dc.bad.length ? ok(T, '/data/talent-changes.json', `all 9 classes: entries are planner talents, counts add up, every change marked (Warlock ${dc.war.join('/')})`) : fail(T, '/data/talent-changes.json', dc.bad.slice(0, 6).join(' | '));
+    dc.sup === 'c' && dc.bane === 'Improved Curse of Agony' ? ok(T, '/data/talent-changes.json', 'Suppression is changed; Improved Bane of Agony was Improved Curse of Agony (matched by its Classic spell)') : fail(T, '/data/talent-changes.json', JSON.stringify(dc));
+    const st = () => pg.evaluate(() => ({ on: document.getElementById('chg').getAttribute('aria-pressed'), sum: document.getElementById('tcSum').hidden ? '' : document.getElementById('tcSum').textContent,
+      dots: [...document.querySelectorAll('.t .tc-d')].filter(d => getComputedStyle(d).display !== 'none').length, gone: [...document.querySelectorAll('.tc-gone')].filter(g => getComputedStyle(g).display !== 'none').length,
+      chips: document.querySelectorAll('.tc-gone .tc-g').length, c: document.querySelectorAll('.t.tc-c').length, n: document.querySelectorAll('.t.tc-n').length }));
+    let s0 = await st();
+    s0.on === 'false' && !s0.sum && !s0.dots && !s0.gone ? ok(T, '/' + p, 'off at first: no dots, no Gone list, no summary') : fail(T, '/' + p, 'first visit: ' + JSON.stringify(s0));
+    const tipOf = async name => {
+      const id = await pg.evaluate(nm => { const c = document.querySelector('#classes .chip.on').dataset.c; for (const x of DATA.classes) if (x.id === c) for (const t of x.tabs) for (const n of t.nodes) if (n.n === nm) return n.id; }, name);
+      await pg.mouse.move(0, 0); await pg.hover(`.t[data-n="${id}"]`); await pg.waitForTimeout(150);
+      return pg.evaluate(() => { const t = document.getElementById('tip'), r = t.getBoundingClientRect();
+        return { txt: t.innerText.replace(/\s+/g, ' '), fm: t.querySelectorAll(':scope > p mark').length, cm: t.querySelectorAll('.tc-cl p mark').length, inView: r.top >= 0 && r.bottom <= innerHeight, x: !!t.querySelector('.tc-x') }; });
+    };
+    let t0 = await tipOf('Suppression');
+    !t0.x && !/In Classic/.test(t0.txt) ? ok(T, '/' + p, 'off: the tooltip is the planner\'s own') : fail(T, '/' + p, 'off tooltip: ' + t0.txt);
+    await pg.click('#chg'); await pg.waitForTimeout(700);
+    s0 = await st();
+    s0.on === 'true' && s0.sum.startsWith(dc.war[1] + ' changed' + dc.war[2] + ' new' + dc.war[3] + ' gone' + dc.war[0] + ' the same') && s0.c === dc.war[1] && s0.n === dc.war[2] && s0.dots === dc.war[1] + dc.war[2] && s0.gone === 3 && s0.chips === dc.war[3]
+      ? ok(T, '/' + p, `on: "${s0.sum.replace(/(\d+ \w+)(?=\d)/g, '$1 · ')}", a dot on each of the ${s0.dots} changed or new talents, ${s0.chips} gone talents under 3 trees`) : fail(T, '/' + p, 'on: ' + JSON.stringify(s0) + ' want ' + dc.war);
+    t0 = await tipOf('Suppression');
+    /Changed/.test(t0.txt) && /In Classic Reduces the chance for enemies to resist your Affliction spells by 2%/.test(t0.txt) && t0.fm > 0 && t0.cm > 0 && t0.inView
+      ? ok(T, '/' + p, 'Suppression: Changed, Classic\'s text with the changed words marked in both texts, tooltip on screen') : fail(T, '/' + p, 'Suppression tip: ' + JSON.stringify(t0));
+    t0 = await tipOf('Improved Bane of Agony');
+    /Was Improved Curse of Agony/.test(t0.txt) && /In Classic · 3 ranks/.test(t0.txt) && /At 2\/2 in Forever: .*10%/.test(t0.txt) && t0.inView
+      ? ok(T, '/' + p, 'a renamed talent with fewer ranks: "Was Improved Curse of Agony", Classic\'s 3 ranks, what Forever\'s 2/2 changed') : fail(T, '/' + p, 'Bane tip: ' + JSON.stringify(t0));
+    t0 = await tipOf('Pandemic');
+    /New in Forever/.test(t0.txt) && !/In Classic/.test(t0.txt) ? ok(T, '/' + p, 'a Forever-only talent says New in Forever') : fail(T, '/' + p, 'Pandemic tip: ' + JSON.stringify(t0));
+    await pg.hover('.tc-gone .tc-g'); await pg.waitForTimeout(150);
+    const g0 = await pg.evaluate(() => { const t = document.getElementById('tip'); return t.hidden ? '' : t.innerText.replace(/\s+/g, ' '); });
+    /^Improved Curse of Weakness 3 ranks in Classic Gone in Forever Increases the effect of your Curse of Weakness by \d+%/.test(g0) ? ok(T, '/' + p, 'a gone talent shows its Classic text: "' + g0.slice(0, 70) + '…"') : fail(T, '/' + p, 'gone tip: ' + g0);
+    // another class: the marks follow; a reload keeps the switch on
+    await pg.click('#classes [data-c="MAGE"]'); await pg.waitForTimeout(300);
+    s0 = await st();
+    s0.c === dc.mage[1] && s0.n === dc.mage[2] && s0.chips === dc.mage[3] && s0.sum.startsWith(dc.mage[1] + ' changed') ? ok(T, '/' + p, `Mage: ${s0.c} changed, ${s0.n} new, ${s0.chips} gone`) : fail(T, '/' + p, 'Mage: ' + JSON.stringify(s0) + ' want ' + dc.mage);
+    await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(900);
+    s0 = await st();
+    s0.on === 'true' && s0.dots > 0 ? ok(T, '/' + p, 'a reload keeps Classic changes on') : fail(T, '/' + p, 'after reload: ' + JSON.stringify(s0));
+    pg.errs.length ? fail(T, '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
   }
 
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----
