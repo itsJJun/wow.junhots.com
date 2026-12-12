@@ -10,6 +10,8 @@
 //            time) and single-file Load (twice, same file); each page loads site.js once; each page's own Load
 //            buttons twice with the same file, a linked WoW folder's Refresh 3 times,
 //            and a pick that lands after the menu was redrawn while the file picker was open
+//   sweep    data accuracy (board sweep 12 Dec): every chain and item link opens a page, every place has its zone map and
+//            every spot sits inside it (quests and NPC cards), every item has its name and icon; a box's page lists what's inside
 //   quests   the Quests page (4 Dec): every quest listed, name search, filters kept in the address and after a reload,
 //            sorting, and a game file ticks done quests and sets the class; Zones by level: ranges, faction, a zone opens its quests
 //   items    item and recipe pages (5 Dec): an item page shows the game's tooltip, where to get it and what it is for;
@@ -538,6 +540,85 @@ print(json.dumps([
     const QA = JSON.parse(fs.readFileSync(path.join(ROOT, 'level-route/data/quests-all.json'), 'utf8')).q, noRoute = Object.keys(Q).filter(i => !QA[i]);
     !noRoute.length ? ok('names', 'level-route quests-all.json', `all ${Object.keys(Q).length} quests with a page are in the Level route's quest list`)
       : fail('names', 'level-route quests-all.json', noRoute.length + ' quests with a page missing from the route list: ' + noRoute.slice(0, 8).map(i => Q[i].n).join(', '));
+  }
+
+  // ---- sweep: data accuracy on every quest, item, recipe and NPC (board sweep 12 Dec): no link to a page that isn't there,
+  //      no map that isn't there, no spot off its map, no item without its icon ----
+  console.log('sweep: every link, map, map spot and icon in the quest, item, recipe and NPC data');
+  {
+    const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+    const shardsOf = (dir, l) => { const o = {}; for (let n = 0; n < 100; n++) Object.assign(o, rd(`${dir}/data/${l}${String(n).padStart(2, '0')}.json`)); return o; };
+    const Q = shardsOf('quest', 'q'), I = shardsOf('item', 'i'), R = shardsOf('recipe', 'r');
+    const QI = rd('quest/data/index.json').q, II = rd('item/data/index.json').i;
+    const MAPS = new Set(fs.readdirSync(path.join(ROOT, 'level-route/data/maps')).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5)));
+    const MINI = rd('level-route/data/maps/mini.json').um, NPCMAP = new Set(fs.readdirSync(path.join(ROOT, 'assets/npc/map')).map(f => f.slice(0, -5)));
+    // 1. a quest's chain links go to quests with a page (Furen's Armor, Khan Shaka, Arena Grandmaster and A Bubbling Cauldron
+    //    aren't in Blizzard's Forever data, so 12 quests linked to a 404)
+    const deadQ = [];
+    for (const [id, q] of Object.entries(Q)) {
+      for (const k of ['pa', 'po', 'nx', 'pv']) for (const p of q[k] || []) if (!QI[p[0]]) deadQ.push(`${q.n} ${k} → ${p[1]}`);
+      for (const r of q.ch || []) if (!QI[r[0]]) deadQ.push(`${q.n} chain → ${r[1]}`);
+    }
+    !deadQ.length ? ok('sweep', 'quest data', `every chain link of ${Object.keys(Q).length} quests opens a quest page`)
+      : fail('sweep', 'quest data', deadQ.length + ' chain links to quests with no page: ' + deadQ.slice(0, 6).join('; '));
+    // 2. every place on a quest page has its zone map (Deadwind Pass had none: the Craftsman's Writ hand-ins showed a black box)
+    //    and every spot sits inside its map
+    const noMap = [], offMap = [];
+    const walk = (x, id) => {
+      if (Array.isArray(x)) { x.forEach(v => walk(v, id)); return; }
+      if (!x || typeof x !== 'object') return;
+      if (x.um && typeof x.x === 'number' && x.x >= 0) {
+        if (!MAPS.has(String(x.um)) || !MINI[x.um]) noMap.push(`${Q[id].n}: ${x.z || x.um}`);
+        if (!(x.x > 0 && x.x < 100 && x.y > 0 && x.y < 100)) offMap.push(`${Q[id].n}: ${x.n} ${x.x},${x.y}`);
+      }
+      for (const v of Object.values(x)) walk(v, id);
+    };
+    for (const id in Q) walk(Q[id], id);
+    !noMap.length ? ok('sweep', 'quest data', 'every quest giver, hand-in and objective place has its zone map') : fail('sweep', 'quest data', noMap.length + ' places with no zone map: ' + [...new Set(noMap)].slice(0, 6).join('; '));
+    !offMap.length ? ok('sweep', 'quest data', 'every quest spot is inside its map') : fail('sweep', 'quest data', offMap.length + ' spots off the map: ' + offMap.slice(0, 6).join('; '));
+    // 3. NPC cards: every spot inside its zone map, and the zone's small map is there
+    const N = rd('data/npcs.json'), npcBad = [];
+    for (const [id, n] of Object.entries(N.n)) for (const s of n[3]) {
+      if (s[1] == null || s[1] < 0) continue;
+      const z = N.z[s[0]];
+      if (!z) { npcBad.push(`${n[0]}: zone ${s[0]} unknown`); continue; }
+      if (!(s[1] > 0 && s[1] < 100 && s[2] > 0 && s[2] < 100)) npcBad.push(`${n[0]}: ${z[0]} ${s[1]},${s[2]}`);
+      if (z[1] && !NPCMAP.has(String(z[1]))) npcBad.push(`${n[0]}: ${z[0]} map missing`);
+    }
+    const dw = Object.values(N.z).find(z => z[0] === 'Deadwind Pass');
+    !npcBad.length && dw && dw[1] ? ok('sweep', 'data/npcs.json', `${Object.keys(N.n).length} NPCs: every spot inside its zone map; Deadwind Pass has its map`)
+      : fail('sweep', 'data/npcs.json', JSON.stringify({ bad: npcBad.slice(0, 6), deadwind: dw }));
+    // 4. every item link on item and recipe pages opens an item page (1,368 "Comes in" links went to 149 boxes with no page:
+    //    Sturdy Junkbox, the Darkmoon prizes...); only an item the game files don't name ("Item 23567", no icon) is shown unlinked
+    const deadI = [], isCard = x => Array.isArray(x) && x.length >= 4 && Number.isInteger(x[0]) && typeof x[1] === 'string' && Number.isInteger(x[2]) && x[2] >= 0 && x[2] <= 7 && typeof x[3] === 'string';
+    const walkI = (x, from) => {
+      if (isCard(x)) { if (!II[x[0]] && !(x[3] === '' && /^Item \d+$/.test(x[1]))) deadI.push(`${from} → ${x[1]}`); return; }
+      if (Array.isArray(x)) x.forEach(v => walkI(v, from)); else if (x && typeof x === 'object') for (const v of Object.values(x)) walkI(v, from);
+    };
+    for (const r of Object.values(I)) walkI(r, r.n);
+    for (const r of Object.values(R)) walkI(r, r.n);
+    const box = I[16884];
+    !deadI.length && box && (box.in || []).length ? ok('sweep', 'item + recipe data', `every item link opens an item page; Sturdy Junkbox has its page with ${box.inn || box.in.length} things inside`)
+      : fail('sweep', 'item + recipe data', JSON.stringify({ dead: deadI.length, first: deadI.slice(0, 6), junkbox: !!box }));
+    // 5. icons and names: every item page and every item on a quest page has its icon (White Bandit Mask, Farholde Keep Tabard had none)
+    const noIc = Object.entries(II).filter(([, v]) => !v[0] || !v[2]).map(([i, v]) => v[0] || i);
+    for (const q of Object.values(Q)) {
+      for (const o of q.o || []) if (o.k === 'i' && !o.ic) noIc.push(`${q.n}: ${o.n}`);
+      for (const k of ['rc', 'rg']) for (const c of q[k] || []) if (!c[3]) noIc.push(`${q.n}: ${c[1]}`);
+    }
+    !noIc.length ? ok('sweep', 'item + quest data', `all ${Object.keys(II).length} items and every quest item have a name and an icon`) : fail('sweep', 'item + quest data', noIc.length + ' with no icon or name: ' + noIc.slice(0, 6).join('; '));
+    // 6. the outcome on the page: a Deadwind Pass hand-in draws its map; a box's page lists what's inside, each a link
+    const pg = await newPage(), miss = [];
+    pg.on('response', r => { if (r.status() === 404) miss.push(r.url()); });
+    await pg.goto(BASE + 'quest/94337/', { waitUntil: 'load' });
+    const drawn = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('img, image')].some(e => /maps\/1430\.webp/.test(e.getAttribute('src') || e.getAttribute('href') || ''))), 8000);
+    await pg.waitForTimeout(600);
+    drawn && !miss.some(u => /1430/.test(u)) ? ok('sweep', '/quest/94337/', 'the Deadwind Pass hand-in shows its zone map') : fail('sweep', '/quest/94337/', JSON.stringify({ drawn, miss }));
+    await pg.goto(BASE + 'item/16884/sturdy-junkbox', { waitUntil: 'load' });
+    const inside = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('h2, h3, .hd-bh, b')].some(e => /^Open it: has inside/.test(e.textContent.trim()))), 8000);
+    const links = await pg.$$eval('a.hd-il', as => as.length);
+    inside && links >= 10 ? ok('sweep', '/item/16884/', `Sturdy Junkbox lists what's inside (${links} item links)`) : fail('sweep', '/item/16884/', JSON.stringify({ inside, links }));
+    await pg.close();
   }
 
   // ---- quests: the Quests page lists every quest, its filters work and stay in the address, your game file marks done ----
@@ -1798,7 +1879,7 @@ print(json.dumps([
     // Blizzard's Forever item data or the auction house has; each must carry a dev marker, never just a plain word
     {
       const DR = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/dropped-items.json'), 'utf8')).items;
-      const DEV = /<[A-Z]{2,}>|^\[|\bNYI\b|REUSEME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|^Unused\b|\((test|old)\)|^zz|\bPH\b|\bQA\b|\bDEV\b|\bDNT\b|\bTMP\b|^OLD\b|^Monster - |\btest\b|^\d+ (Green|Blue|Epic|Purple)\b/i;
+      const DEV = /<[A-Z]{2,}>|^\[|\bNYI\b|REUSEME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|^Unused\b|\((test|old)\)|^zz|\bPH\b|\bQA\b|\bDEV\b|\bDNT\b|\bTMP\b|^OLD\b|^Monster - |\btest\b|^\d+ (Green|Blue|Epic|Purple)\b|^Template Item$/i;
       const bad = (DR || []).filter(r => !DEV.test(r[1] || '') || /^High Test\b/i.test(r[1]));
       const I71 = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i71.json'), 'utf8'));
       DR && !bad.length && I71[19971] ? ok('items', 'scripts/data/dropped-items.json', `${DR.length} items left out, every one a dev entry ("Test Fire Sword", "Monster - Torch", "DEPRECATED ITEM"); High Test Eternium Fishing Line has its page`)
