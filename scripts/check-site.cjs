@@ -1476,8 +1476,20 @@ print(json.dumps([
       let hits = 0; bx.forEach((b, i) => { for (let j = i + 1; j < bx.length; j++) if (over(b, bx[j])) hits++; if (pins.some(p => over(b, p))) hits++; });
       return { n: t.length, vis: vis.length, hits, pins: pins.length, names: vis.map(x => x.textContent) };
     });
-    znm.vis >= 28 && znm.vis >= znm.n * .65 && !znm.hits && znm.pins > 60 && znm.names.includes('Durotar') && znm.names.includes('Elwynn Forest')
+    // (12 Dec board review: 12 Eastern Kingdoms levelling zones were still blank) all but at most 3 zones named zoomed all the way out,
+    // and every one named from the first zoom step, still none on a pin or on another name
+    znm.vis >= znm.n - 3 && znm.n >= 40 && !znm.hits && znm.pins > 60 && znm.names.includes('Durotar') && znm.names.includes('Elwynn Forest')
       ? ok('world', '/world-map/', `zoomed out: ${znm.vis} of ${znm.n} zones named over ${znm.pins} pins, none covered`) : fail('world', '/world-map/', 'zoomed out zone names: ' + JSON.stringify(znm).slice(0, 300));
+    {
+      const wb = await pg.locator('#wm').boundingBox(); await pg.mouse.move(wb.x + wb.width * .78, wb.y + wb.height * .45); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(900);
+      const z1 = await pg.evaluate(() => {
+        const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        const t = [...document.querySelectorAll('.gm-lb text:not(.gm-cn)')], vis = t.filter(x => x.getAttribute('visibility') === 'visible'), bx = vis.map(R), pins = [...document.querySelectorAll('.wm-p, .wm-off')].map(R);
+        let hits = 0; bx.forEach((b, i) => { for (let j = i + 1; j < bx.length; j++) if (over(b, bx[j])) hits++; if (pins.some(p => over(b, p))) hits++; });
+        return { n: t.length, hid: t.filter(x => x.getAttribute('visibility') !== 'visible').map(x => x.textContent), hits, q: location.search };
+      });
+      !z1.hid.length && !z1.hits ? ok('world', '/world-map/', `one zoom step in: all ${z1.n} zones named, none covered`) : fail('world', '/world-map/', 'one step in: ' + JSON.stringify(z1));
+    }
     // a flight master under the mouse shows its own routes; the Flight routes tick shows all of them
     await pg.evaluate(() => { const p = [...document.querySelectorAll('.wm-p[data-p^="fm:"]')].find(e => { const b = e.getBoundingClientRect(); return b.width > 0; }); p.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 400 })); });
     const one = (await st()).fp;
