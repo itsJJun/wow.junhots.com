@@ -1138,7 +1138,7 @@ print(json.dumps([
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']], ['world-map/?z=1454', ['.gm-head h1', '.gm-row .gm-nm', '.wm-zl b', '.wm-g', '.wm-chip span']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']], ['hunter-pets/?l=34&fam=2', ['.rr-head h1', '.hp-abh b', '.hp-rt', '.hp-f[aria-pressed="true"]', '.hp-tb b']], ['world-map/?z=1454', ['.gm-head h1', '.gm-row .gm-nm', '.wm-zl b', '.wm-g', '.wm-chip span']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
@@ -1162,7 +1162,7 @@ print(json.dumps([
   // CLS 0.24; the item, recipe and quest lists drew their filters above the "Loading…" line, CLS up to 0.64). Phone size, 4x slower CPU, fast 4G. ----
   console.log('jumps: layout shift while each page loads');
   {
-    const JUMPS = ['class-spells/', 'rares/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
+    const JUMPS = ['class-spells/', 'rares/', 'hunter-pets/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
       'level-route/', 'farm-finder/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'];   // dungeons/ jumps too (0.42): fixed after its open PRs merge
     // and on a desktop screen for the pages whose layout differs most there
     const RUNS = JUMPS.map(p => [p, 'phone']).concat(['class-spells/', 'recipe/', 'quest/', 'level-route/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'].map(p => [p, 'desktop']));
@@ -1527,6 +1527,63 @@ print(json.dumps([
     const w = await ph.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1, map: (document.querySelector('.rr-map') || {}).clientWidth || 0 }));
     !w.wide && w.map > 300 ? ok('rares', '/rares/ (phone)', 'fits a 390px phone, map first') : fail('rares', '/rares/ (phone)', JSON.stringify(w));
     await ph.context().close();
+  }
+
+  // ---- pets: Hunter pets (12 Dec, Wowhead gap list): the best rank for your level and who teaches it, beasts on the zone map, Forever changes ----
+  console.log('pets: hunter pets, next ranks and where to tame');
+  {
+    const H = JSON.parse(fs.readFileSync(path.join(ROOT, 'hunter-pets', 'data', 'pets.json'), 'utf8')), bad = [], F = {};
+    for (const f of H.f) { F[f[0]] = f; for (const k of f[4]) if (!H.a[k]) bad.push(f[1] + ': ability ' + k); }
+    if (H.f.some(f => /^(Imp|Voidwalker|Succubus|Felhunter|Felguard|Doomguard|Infernal)$/.test(f[1]))) bad.push('a warlock demon family');
+    for (const [k, a] of Object.entries(H.a)) {
+      if (a[0] === 'Summoning' || a[4].some(r => !(r[1] >= 1 && r[1] <= 60))) bad.push(a[0] + ': a helper spell or a rank without a pet level');
+      if (new Set(a[4].map(r => r[1])).size !== a[4].length) bad.push(a[0] + ': two ranks at one pet level');
+      if (/Firebolt|Blood Pact|Phase Shift|Fire Shield/.test(a[0])) bad.push(a[0] + ': a demon spell');
+    }
+    for (const b of H.b) {
+      if (!H.z[b[6]] || !F[b[4]]) bad.push(b[1] + ': zone or family');
+      if (!b[7].length || b[7].some(v => !(v >= 0 && v <= 100))) bad.push(b[1] + ': spots');
+      if (!(b[2] >= 1 && b[2] <= 63 && b[3] >= b[2])) bad.push(b[1] + ': level');
+      for (const [k, i] of b[8]) if (!H.a[k] || !H.a[k][4][i]) bad.push(b[1] + ': teaches ' + k + ' ' + i);
+    }
+    H.b.length > 450 && H.f.length >= 18 && !bad.length ? ok('pets', '/hunter-pets/data/pets.json', `${H.b.length} beasts, ${H.f.length} families, ${Object.keys(H.a).length} abilities, no demons or helper spells`) : fail('pets', '/hunter-pets/data/pets.json', bad.slice(0, 4).join(' | ') || H.b.length + ' beasts');
+    const pg = await newPage(); await pg.setViewportSize({ width: 1440, height: 1000 });
+    const st = () => pg.evaluate(() => ({ abs: document.querySelectorAll('.hp-ab').length, fam: (document.querySelector('.hp-fh b') || {}).textContent || '',
+      best: Object.fromEntries([...document.querySelectorAll('.hp-ab')].map(li => [li.dataset.k, (li.querySelector('.hp-rk.best') || {}).textContent || ''])),
+      tl: [...document.querySelectorAll('.hp-ab[data-k="bite"] .hp-tb small')].map(x => +x.textContent.split(/[–·]/)[0]),
+      zone: (document.querySelector('.rr-zl b') || {}).textContent || '', on: (document.querySelector('.rr-r.on .rr-tx b') || {}).textContent || '',
+      rows: document.querySelectorAll('.rr-r').length, rings: document.querySelectorAll('.rr-sp circle').length, bar: !!document.querySelector('.hp-bar'),
+      nums: [...document.querySelectorAll('.rr-r .rr-no')].map(x => x.textContent).join(','), pins: (() => { const n = {}; document.querySelectorAll('.rr-r').forEach(li => { n[li.dataset.id] = (li.querySelector('.rr-no') || {}).textContent; });
+        return [...document.querySelectorAll('.rr-pin text')].map(x => x.textContent).concat([...document.querySelectorAll('.rr-cl')].flatMap(c => c.dataset.ids.split(',').map(i => n[i]))).sort((a, b) => a - b).join(','); })(),
+      h2: [...document.querySelectorAll('.hp-chs h2')].map(x => x.textContent), news: document.querySelectorAll('.hp-new li').length, chg: document.querySelectorAll('.hp-cr').length,
+      ren: (document.querySelector('.hp-chs') || {}).textContent || '', wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+    // a cat at level 34: Bite's best rank is the one at pet level 32, and every beast offered can be tamed at 34
+    await pg.goto(BASE + 'hunter-pets/?l=34&fam=2', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
+    let s = await st();
+    s.fam === 'Cat' && s.best.bite === '32' && s.best.prowl === '30' && s.tl.length && s.tl.every(l => l <= 34) ? ok('pets', '/hunter-pets/?fam=2', `Cat at 34: Bite best at pet level 32, ${s.abs} abilities, teachers all tameable`) : fail('pets', '/hunter-pets/?fam=2', JSON.stringify(s).slice(0, 300));
+    // a lower level moves the gold rank down, kept in the address
+    await pg.fill('.hp-lv input', '10'); await pg.press('.hp-lv input', 'Enter'); await until(pg, async () => (await st()).best.bite === '8'); s = await st();
+    s.best.bite === '8' && !s.best.prowl && /[?&]l=10/.test(pg.url()) ? ok('pets', '/hunter-pets/?l=10', 'level 10: Bite best at 8, Prowl not yet') : fail('pets', '/hunter-pets/?l=10', JSON.stringify(s.best));
+    // a teacher opens its spots on the zone map
+    await pg.fill('.hp-lv input', '34'); await pg.press('.hp-lv input', 'Enter'); await until(pg, async () => (await st()).best.bite === '32');
+    const tname = await pg.textContent('.hp-ab[data-k="bite"] .hp-tb b');
+    await pg.click('.hp-ab[data-k="bite"] .hp-tb'); await until(pg, async () => (await st()).on !== ''); s = await st();
+    s.on === tname && s.rings > 0 && /[?&]v=beasts/.test(pg.url()) && /[?&]b=\d+/.test(pg.url()) ? ok('pets', '/hunter-pets/', `a teacher opens on the map: ${tname} in ${s.zone}`) : fail('pets', '/hunter-pets/', `teacher ${tname}: ${JSON.stringify(s).slice(0, 200)}`);
+    // the zone map: pins numbered like the list
+    await pg.goto(BASE + 'hunter-pets/?v=beasts&z=1441&l=34', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); s = await st();
+    s.zone === 'Thousand Needles' && s.rows >= 10 && s.nums === s.pins ? ok('pets', '/hunter-pets/?v=beasts', `Thousand Needles: ${s.rows} beasts, pins numbered like the list`) : fail('pets', '/hunter-pets/?v=beasts', JSON.stringify(s).slice(0, 300));
+    // Forever changes: the new abilities, renames and changed numbers, no level box
+    await pg.goto(BASE + 'hunter-pets/?v=changes', { waitUntil: 'load' }); await until(pg, async () => (await st()).h2.length > 0, 10000); s = await st();
+    s.news >= 10 && s.chg >= 5 && !s.bar && /Owl.*is now.*Bird of Prey/.test(s.ren) && /Cobra Reflexes/.test(s.ren) ? ok('pets', '/hunter-pets/?v=changes', `${s.news} new abilities, ${s.chg} changed, Owl is Bird of Prey`) : fail('pets', '/hunter-pets/?v=changes', JSON.stringify(s).slice(0, 300));
+    // phone: fits 390 px, every button and box at least 40 px tall
+    await pg.setViewportSize({ width: 390, height: 844 });
+    for (const u of ['hunter-pets/?l=34&fam=1', 'hunter-pets/?v=beasts&l=34&fam=1']) {
+      await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0 || (await st()).rows > 0, 10000);
+      const p = await pg.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1,
+        small: [...document.querySelectorAll('#hp button, #hp input, #hp select')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 39.5; }).map(e => e.className || e.tagName).slice(0, 4) }));
+      !p.wide && !p.small.length ? ok('pets', '/' + u + ' (phone)', 'fits a 390px phone, tap targets 40px') : fail('pets', '/' + u + ' (phone)', JSON.stringify(p));
+    }
+    await pg.close();
   }
 
   // ---- world: the World map (5 Dec, Wowhead idea #5; Jun: "the wowhead one has a full path of the zep boat"): every layer, boats and zeppelins drawn ----
