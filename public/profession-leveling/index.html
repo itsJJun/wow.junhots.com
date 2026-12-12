@@ -1293,6 +1293,12 @@ const MKT = (function () {
     if (r >= 1.25) return { k: 'pricey', pc, label: 'Pricier than usual', why: silver(q[0]) + ' is ' + pc + '% over its usual ' + silver(q[2]) + ' (the 7 days before this scan).' };
     return null;
   }
+  // the price now against its usual, in %: Blizzard's hourly prices when the page has them (MKT.live), else your own scan (5+ listed)
+  let LIVE = null;
+  function priceVs(id) {
+    const v = LIVE ? LIVE(id) : null; if (v !== null && v !== undefined && isFinite(v)) return v;
+    const q = ahRec && ahRec.p && ahRec.p[String(id)]; return q && q[0] && q[2] && (q[1] || 0) >= 5 ? (q[0] / q[2] - 1) * 100 : null;
+  }
   // three labels (review 16 Nov); the five kinds stay for sorting and the hover text
   const LBL = { buy: 'Buy now', low: 'Buy now', wait: 'Wait', dear: 'Wait', steady: 'No signal' };
   const PCLS = { buy: 'low', low: 'low', wait: 'wait', dear: 'wait', steady: '' };
@@ -1305,14 +1311,23 @@ const MKT = (function () {
     let k = b.now < 0.06 && m.hi >= 40 ? 'dear' : r <= 0.9 ? 'buy' : r >= 1.1 ? 'wait' : b.now >= 0.2 ? 'low' : 'steady';
     if (k === 'steady' && sc && sc.ch > 0.25) k = 'buy';
     if (k === 'steady' && sc && sc.ch < -0.25) k = 'wait';
+    // the price right now has the last word over the crowd (8 Dec, Jun: Mageweave said "Buy now, at its cheapest" while it was
+    // 11% over its usual price): 10%+ over usual turns "cheapest" or "no signal" into Wait, 10%+ under turns "getting cheaper",
+    // "few farm it yet" or "no signal" into Buy now. "Getting dearer" with a high price stays Buy now (it is still going up), and so on.
+    const vs = priceVs(id); let pn = '';
+    if (vs !== null) {
+      if (vs >= 10 && (k === 'low' || k === 'steady')) { k = 'wait'; pn = 'Pricier than usual right now: ' + Math.round(vs) + '% over its usual price of the last 7 days. Plenty of players still farm it, so buy only what you need now.'; }
+      else if (vs <= -10 && (k === 'wait' || k === 'dear' || k === 'steady')) { k = 'low'; pn = 'Cheaper than usual right now: ' + Math.round(-vs) + '% under its usual price of the last 7 days.'; }
+    }
     const where = 'It drops for players at levels ' + m.lo + '–' + m.hi + ': ' + pct(b.now) + ' of Horde now, about ' + pct(b.wk) + ' in a week.';
-    const why = {
+    let why = {
       buy: 'Getting dearer. The crowd is leaving its levels, so fewer people farm it while crafters still need it.',
       low: 'At its cheapest. The crowd sits in its levels, so the most of it is being looted and listed now.',
       wait: 'Getting cheaper. The crowd is moving into its levels, so more of it will be listed soon. Buy only what you need now.',
       dear: 'Few players are high enough to farm it yet, so it stays dear until the crowd gets there.',
       steady: 'The number of players farming it is about the same next week.'
     }[k];
+    if (pn) why = pn;
     const ev = sc ? ' Your scans: ' + silver(sc.a[1]) + ' (' + day(sc.a[0]) + ') → ' + silver(sc.b[1]) + ' (' + day(sc.b[0]) + ')' + (sc.a[2] && sc.b[2] ? ', listed ' + sc.a[2].toLocaleString() + ' → ' + sc.b[2].toLocaleString() : '') + '.' : '';
     return cache[id] = { k, label: LBL[k], why: why + ' ' + where + ev, band: b, m, sc };
   }
@@ -1342,7 +1357,8 @@ const MKT = (function () {
   (document.head || document.documentElement).appendChild(css);
   const when = new Date(D.snapshot + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const refresh = rec => { if (rec) ahRec = rec; ahUsed = mergeAH(rec); for (const k in cache) delete cache[k]; return ahUsed; };
-  return { band, mat, crowd, refresh, ahUsed: () => ahUsed, pill, crowdPill, deal, dealTag, pct, silver, data: D, total: T, when,
+  const live = fn => { LIVE = fn; for (const k in cache) delete cache[k]; };
+  return { band, mat, crowd, refresh, live, ahUsed: () => ahUsed, pill, crowdPill, deal, dealTag, pct, silver, data: D, total: T, when,
     note: 'Level crowd: classicplus.io census of ' + T.toLocaleString() + ' Horde PvP characters, ' + when + '.' };
 })();
 
