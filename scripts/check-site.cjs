@@ -943,6 +943,8 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
     // drops that beat what you wear now (wowf.io idea #8): the same verdict as the Items pages, never on what you can't use
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.loot .tg.wu').length > 0), 10000);
+    // the marks settle once the whole file is read (the weapons come last): wait for the full verdict before reading them
+    await until(pg, () => pg.evaluate(() => /By level \d+/.test((document.getElementById('dans') || {}).textContent || '')), 8000);
     const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
     const line = await pg.evaluate(() => (document.getElementById('dans') || {}).textContent || '');
     const cls = await pg.evaluate(() => (document.getElementById('cls') || {}).value);
@@ -2481,6 +2483,38 @@ print(json.dumps([
     pg.errs.length || pg2.errs.length ? fail('talents', '/' + p, pg.errs.concat(pg2.errs).join(' | ')) : 0;
     await pg.context().close(); await pg2.context().close();
   }
+
+  // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
+  // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
+  // invisible tap area above and below it. Kept dense on purpose: the Level route's step ticks (one 21 px row per step).
+  console.log('taps: 390 px phone, 40 px taps');
+  let tapBad = 0;
+  for (const p of list.concat(['quest/166', 'item/19971'])) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    try { await pg.goto(BASE + p, { waitUntil: 'load', timeout: 20000 }); } catch (e) { fail('taps', '/' + p, 'did not load'); await ctx.close(); continue; }
+    await pg.waitForTimeout(1200);
+    const r = await pg.evaluate(() => {
+      const wide = document.documentElement.scrollWidth > innerWidth + 1, small = {};
+      for (const e of document.querySelectorAll('button, input:not([type=hidden]), select, [role=button], summary, a')) {
+        const b = e.getBoundingClientRect(), cs = getComputedStyle(e);
+        if (!b.width || !b.height || b.height >= 39.5 || cs.visibility === 'hidden' || e.closest('[hidden]')) continue;
+        if (cs.display === 'inline' && (e.tagName === 'BUTTON' || (e.tagName === 'A' && !e.querySelector('img')))) continue;   // text link in a sentence
+        if ((b.width <= 2 && b.height <= 2) || (cs.opacity === '0' && cs.pointerEvents === 'none')) continue;   // hidden file input, tab radio
+        if (e.type === 'checkbox' && e.matches('li > input[data-r]')) continue;   // route step ticks
+        if ((e.type === 'checkbox' || e.type === 'radio') && e.closest('label') && e.closest('label').getBoundingClientRect().height >= 39.5) continue;
+        e.scrollIntoView({ block: 'center' });
+        const c = e.getBoundingClientRect(), d = (40 - c.height) / 2 - .5, x = c.left + c.width / 2, hit = y => { const t = document.elementFromPoint(x, y); return t && (t === e || e.contains(t)); };
+        if (hit(c.top - d) && hit(c.bottom + d)) continue;   // taller invisible tap area
+        const k = (e.closest('[id]') ? '#' + e.closest('[id]').id + ' ' : '') + e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.split(' ')[0] : '');
+        small[k] = Math.min(small[k] || 99, Math.round(c.height));
+      }
+      return { wide, small: Object.entries(small).slice(0, 5).map(([k, v]) => k + '=' + v) };
+    });
+    if (r.wide) { tapBad++; fail('taps', '/' + p, 'wider than a 390 px phone'); }
+    if (r.small.length) { tapBad++; fail('taps', '/' + p, 'taps under 40 px: ' + r.small.join(', ')); }
+    await ctx.close();
+  }
+  if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone with 40 px taps');
 
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----
   console.log('bronze: chosen buttons and tabs keep light text');
