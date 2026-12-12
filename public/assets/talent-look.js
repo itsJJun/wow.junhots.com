@@ -112,8 +112,8 @@
   var tip = document.getElementById('tip');
   if (tip) new MutationObserver(function () {
     if (tip.hidden || tip.querySelector('.tl-hint') || !tip.firstChild) return;
-    var t = document.querySelector('.t:hover, .t:focus'); if (!t) return;
-    var full = /(\d+)\/(\d+)/.exec((t.querySelector('.rk') || {}).textContent || ''), max = full && full[1] === full[2], none = full && full[1] === '0';
+    if (document.querySelector('.ord li:hover')) return;   // the build order list shows the same tip, but a click there adds nothing
+    var full = /(\d+)\/(\d+)/.exec((tip.querySelector('.rk') || {}).textContent || ''), max = full && full[1] === full[2], none = full && full[1] === '0';
     var add = touch ? 'Tap: add a point' : 'Click: add a point', back = 'Right-click: take one back';
     var hint = touch ? (max ? '' : add) : max ? back : none ? add : add + ' · ' + back; if (!hint) return;
     tip.insertAdjacentHTML('beforeend', '<div class="tl-hint">' + hint + '</div>');

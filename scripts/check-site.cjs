@@ -2496,9 +2496,10 @@ print(json.dumps([
       && /Needs level 58/.test(x.bar) && /2 of 51 points left at level 60/.test(x.bar) && x.segs === '35.3,60.8' && x.left === 'none'
       ? ok('tlook', '/talent-planner/', 'spec icons and resets on the tree titles, arrowheads gold when lit, level bar "Needs level 58 · 2 of 51 points left"')
       : fail('tlook', '/talent-planner/ (extras)', JSON.stringify(x));
-    await pg.hover('#trees .tree:nth-child(2) .t'); await pg.waitForTimeout(150);
-    const hint = await pg.evaluate(() => (document.querySelector('#tip .tl-hint') || {}).textContent || '');
-    /Right-click: take one back/.test(hint) ? ok('tlook', '/talent-planner/', 'the tooltip says what a click does') : fail('tlook', '/talent-planner/ (tooltip hint)', JSON.stringify(hint));
+    const tipHint = async sel => { await pg.hover(sel); await pg.waitForTimeout(150); return pg.evaluate(() => (document.querySelector('#tip .tl-hint') || {}).textContent || ''); };
+    const hint = [await tipHint('#trees .tree:nth-child(2) .t.max'), await tipHint('#trees .tree:nth-child(3) .t.can')];   // a full talent, then an empty one
+    hint[0] === 'Right-click: take one back' && hint[1] === 'Click: add a point' ? ok('tlook', '/talent-planner/', 'the tooltip says what a click does, for the talent under the mouse')
+      : fail('tlook', '/talent-planner/ (tooltip hint)', JSON.stringify(hint));
     await pg.fill('.tl-svf input', 'Demo 18/31'); await pg.click('.tl-svf button'); await pg.waitForTimeout(100);
     await pg.click('#trees .tree:nth-child(1) .tl-rs');
     await until(pg, async () => pg.evaluate(() => /^0\/31\/0$/.test([...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'))), 5000);
