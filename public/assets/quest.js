@@ -805,18 +805,24 @@
     // Your quests (12 Dec, board pick after the Wowhead Forever study; their Quest Unstuck needs their desktop app to upload
     // your character): every quest chain set against your own Gear Snapshot file, read here in the browser. Chains come from
     // scripts/quest_mine.py (whole stories, the game's own "needs" links). A chain falls in one group:
-    //   go     you started it (a quest done or in your log) and can go on now: the next quest, and where to get it
+    //   go     you started it (a quest done or in your log) and can go on now: what to do next and where
     //   ready  not started, its first quest is open to you, near your level (5 below to 3 above)
     //   wait   the next quest needs a level or another quest first: which one, as a link
-    //   left   everything still to do is 6 or more levels below you
-    var MINE = null, MSHOW = { go: 8, ready: 8, wait: 6, left: 6 };
+    //   left   everything still to do is grey for you (the game's grey level, the same as for monsters)
+    // Inside a group: quests ready to hand in first, then one zone at a time (Jun's #1: less travel), the zone with most first.
+    var MINE = null, MSHOW = { go: 9, ready: 9, wait: 6, left: 6 };
     function loadMine() { return MINE ? Promise.resolve(MINE) : fetch(QD + 'mine.json').then(function (r) { return r.json(); }).then(function (d) { MINE = d; return d; }); }
+    // the game's quest colours: red 5+ above you, orange 3-4 above, yellow 2 below to 2 above, green down to the grey level, then grey
+    function greyLv(p) { return p <= 5 ? 0 : p <= 39 ? p - 5 - Math.floor(p / 10) : p <= 59 ? p - 1 - Math.floor(p / 5) : p - 9; }
+    function qcol(q, p) { var d = q - p; return d >= 5 ? 'red' : d >= 3 ? 'ora' : d >= -2 ? 'yel' : q > greyLv(p) ? 'grn' : 'gry'; }
+    var QCOLN = { red: 'red: far above you', ora: 'orange: above you', yel: 'yellow: your level', grn: 'green: easy', gry: 'grey: little XP' };
     function mineGroups() {
       var by = {}; INDEX.forEach(function (x) { by[x.id] = x; });
-      var m = me(), fac = GAME.fac, ci = LCLS.indexOf(m.cls), lv = GAME.level || m.lv || 1;
+      var m = me(), fac = GAME.fac, ci = LCLS.indexOf(m.cls), lv = GAME.level || m.lv || 1, grey = greyLv(lv);
       var vis = function (id) { var x = by[id]; return !!x && !(fac && x.f && x.f !== fac) && !(x.cm && (ci < 0 || !(x.cm & (1 << ci)))); };
       var did = function (id) { return GAME.done.has(id); };
-      var G = { go: [], ready: [], wait: [], left: [], fin: 0 };
+      var Z = function (i) { return i >= 0 ? MINE.z[i] : ''; };
+      var G = { go: [], ready: [], wait: [], left: [], fin: 0, lv: lv, grey: grey };
       MINE.c.forEach(function (c) {
         var rows = c.filter(function (r) { return vis(r[0]); }).map(function (r) {
           // (another copy of the same quest, e.g. a repeatable's first time, is not a quest to do first)
@@ -836,38 +842,45 @@
         });
         if (!todo.length) { G.fin++; return; }
         var logs = todo.filter(function (r) { return r.log; }), open = todo.filter(function (r) { return r.open; });
+        logs.sort(function (a, b) { return !!b.log.ready - !!a.log.ready; });
         var shut = todo.filter(function (r) { return !r.log && !r.open; });
         var started = nd > 0 || logs.length > 0;
-        var far = todo.every(function (r) { return r.x.lv > 0 && r.x.lv <= lv - 6; });
-        var next = logs.concat(open)[0] || shut[0];
-        var ch = { rows: rows, nd: nd, next: next, more: logs.length + open.length - 1, xp: todo.reduce(function (a, r) { return a + (r.x.xp || 0); }, 0),
-          title: rows[0].x.n, w: next.x.w, lv: next.x.lv > 0 ? next.x.lv : next.x.rl, started: started };
+        var far = todo.every(function (r) { return r.x.lv > 0 && r.x.lv <= grey; });
+        var next = logs.concat(open)[0] || shut[0], g = MINE.g[next.id] || ['', -1, 0, '', -1, '', -1];
+        // the place this card sends you: the hand-in, the objective, or the quest giver
+        var where = next.log ? (next.log.ready || !g[5] ? Z(g[4]) : Z(g[6]) || Z(g[1])) : Z(g[1]);
+        var ch = { rows: rows, nd: nd, next: next, g: g, more: logs.length + open.length - 1, xp: todo.reduce(function (a, r) { return a + (r.x.xp || 0); }, 0),
+          title: rows[0].x.n, w: where || next.x.w, lv: next.x.lv > 0 ? next.x.lv : next.x.rl, started: started, hand: !!(next.log && next.log.ready) };
         if (far && (started || open.length)) { G.left.push(ch); return; }
         if (logs.length || (started && open.length)) { G.go.push(ch); return; }
         if (!started && open.length) { if (ch.lv >= lv - 5 && ch.lv <= lv + 3) G.ready.push(ch); return; }
         if (shut.length && (started || (next.x.rl <= lv + 5 && next.lvl))) G.wait.push(ch);
       });
-      var near = function (a, b) { return Math.abs(a.lv - lv) - Math.abs(b.lv - lv) || b.xp - a.xp; };
-      G.go.sort(function (a, b) { return (b.next.log ? (b.next.log.ready ? 2 : 1) : 0) - (a.next.log ? (a.next.log.ready ? 2 : 1) : 0) || near(a, b); });
-      G.ready.sort(near);
-      G.wait.sort(function (a, b) { return (a.next.lvl || 0) - (b.next.lvl || 0) || b.started - a.started || near(a, b); });
-      G.left.sort(function (a, b) { return b.lv - a.lv || b.xp - a.xp; });
-      G.lv = lv;
+      // one zone at a time: ready-to-hand-in first, then the zone with the most cards; inside a zone the nearest level first
+      ['go', 'ready', 'wait', 'left'].forEach(function (k) {
+        var n = {}; G[k].forEach(function (c) { n[c.w] = (n[c.w] || 0) + 1; });
+        G[k].sort(function (a, b) { return b.hand - a.hand || (a.hand ? 0 : n[b.w] - n[a.w] || a.w.localeCompare(b.w)) ||
+          (k === 'wait' ? (a.next.lvl || 0) - (b.next.lvl || 0) : k === 'left' ? b.lv - a.lv : Math.abs(a.lv - lv) - Math.abs(b.lv - lv)) || b.xp - a.xp; });
+      });
       return G;
     }
-    function mineCard(ch) {
-      var r = ch.next, x = r.x, g = MINE.g[r.id], n = ch.rows.length, pct = Math.round(ch.nd / n * 100), what;
+    function mineCard(ch, lv, showZone) {
+      var r = ch.next, x = r.x, g = ch.g, n = ch.rows.length, pct = Math.round(ch.nd / n * 100), what, Z = function (i) { return i >= 0 ? MINE.z[i] : ''; };
       var ql = function (id) { var q = INDEX.filter(function (y) { return y.id === id; })[0]; return q ? '<a href="/quest/' + q.id + '/' + q.s + '">' + esc(q.n) + '</a>' : ''; };
-      if (r.log) what = r.log.ready ? '<em class="rd">Ready to hand in</em>' : '<em class="lg">In your quest log</em>';
-      else if (r.open) what = !g ? 'You can take it now' : (g[2] === 'i' ? 'Starts from an item: <b>' + esc(g[0]) + '</b>' : (g[2] === 'o' ? 'Starts at <b>' : 'Get it from <b>') + esc(g[0]) + '</b>' + (g[1] ? ' in ' + esc(g[1]) : ''));
+      var at = function (name, z) { return '<b>' + esc(name) + '</b>' + (z ? ' in ' + esc(z) : ''); };
+      if (r.log) what = r.log.ready || !g[5] ? (g[3] ? (r.log.ready ? '<em class="rd">Hand in</em> to ' : 'Talk to ') + at(g[3], Z(g[4])) : '<em class="rd">Ready to hand in</em>')
+        : '<em class="lg">To do</em> ' + esc(g[5]) + (Z(g[6]) ? ' · ' + esc(Z(g[6])) : '');
+      else if (r.open) what = !g[0] ? 'You can take it now' : (g[2] === 2 ? 'Starts from an item: <b>' + esc(g[0]) + '</b>' : (g[2] === 1 ? 'Starts at ' : 'Get it from ') + at(g[0], Z(g[1])));
       else if (r.lvl) what = '<em class="lk">Reach level ' + r.lvl + '</em>' + (r.miss.length ? ' and do ' + ql(r.miss[0]) + ' first' : '');
       else what = '<em class="lk">First do</em> ' + ql(r.miss[0]);
+      var ql_ = x.lv > 0 ? x.lv : x.rl, col = qcol(ql_, lv);
       return '<article class="hq-mc">' +
         '<div class="hq-mh"><a class="hq-mt" href="/quest/' + ch.rows[0].x.id + '/' + ch.rows[0].x.s + '#hqChain">' + esc(ch.title) + '</a>' +
-          '<span class="hq-mz">' + esc(ch.w) + '</span></div>' +
+          (showZone ? '<span class="hq-mz">' + esc(ch.w) + '</span>' : '') + '</div>' +
         '<div class="hq-mp" title="' + ch.nd + ' of ' + n + ' quests of this chain done"><span class="bar"><i style="width:' + pct + '%"></i></span><span class="n"><b>' + ch.nd + '</b> of ' + n + '</span></div>' +
-        '<div class="hq-mn"><span class="lv">' + (x.lv > 0 ? x.lv : x.rl) + '</span><a href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' + (x.k & 1 ? '<em class="dn">Dungeon</em>' : x.k & 2 ? '<em class="rd">Raid</em>' : '') +
-          (ch.more > 0 ? '<i class="hq-mm">+' + ch.more + ' more</i>' : '') + '</div>' +
+        '<div class="hq-mn"><span class="lv ' + col + '" title="Quest level ' + ql_ + ' (' + QCOLN[col] + ')">' + ql_ + '</span><a href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' +
+          (x.k & 1 ? '<em class="dn">Dungeon</em>' : x.k & 2 ? '<em class="rd">Raid</em>' : '') +
+          (ch.more > 0 ? '<i class="hq-mm">and ' + ch.more + ' more</i>' : '') + '</div>' +
         '<div class="hq-mw">' + what + '</div>' +
         (ch.xp ? '<div class="hq-mx">' + nf(ch.xp) + ' XP left</div>' : '') + '</article>';
     }
@@ -883,15 +896,21 @@
       var G = mineGroups(), log = Object.keys(GAME.log).length;
       var sec = function (k, title, line) {
         var l = G[k]; if (!l.length) return '';
-        return '<section class="hq-ms" data-g="' + k + '"><h2 class="hq-h2">' + title + ' <span>' + l.length + '</span></h2><p class="hq-ml">' + line + '</p>' +
-          '<div class="hq-mg">' + l.slice(0, MSHOW[k]).map(mineCard).join('') + '</div>' +
-          (l.length > MSHOW[k] ? '<button type="button" class="hq-more" data-mmore="' + k + '">Show ' + Math.min(12, l.length - MSHOW[k]) + ' more <i>of ' + (l.length - MSHOW[k]) + '</i></button>' : '') + '</section>';
+        var shown = l.slice(0, MSHOW[k]), h = '', cur = null, nz = {};
+        l.forEach(function (c) { var z = c.hand ? '\u0001' : c.w; nz[z] = (nz[z] || 0) + 1; });
+        shown.forEach(function (c) {
+          var z = c.hand ? '\u0001' : c.w;
+          if (z !== cur) { h += (cur === null ? '' : '</div>') + '<h3 class="hq-mzh">' + (c.hand ? 'Ready to hand in' : esc(z || 'Other places')) + ' <span>' + nz[z] + '</span></h3><div class="hq-mg">'; cur = z; }
+          h += mineCard(c, G.lv, c.hand);
+        });
+        return '<section class="hq-ms" data-g="' + k + '"><h2 class="hq-h2">' + title + ' <span>' + l.length + '</span></h2><p class="hq-ml">' + line + '</p>' + h + '</div>' +
+          (l.length > MSHOW[k] ? '<button type="button" class="hq-more" data-mmore="' + k + '">Show ' + Math.min(12, l.length - MSHOW[k]) + ' more</button>' : '') + '</section>';
       };
       box.innerHTML = '<div class="hq-cnt"><b>' + esc(GAME.name || 'Your character') + '</b> · level ' + G.lv + ' · ' + nf(GAME.done.size) + ' quests done · ' + log + ' in your log · ' + G.fin + ' chains finished</div>' +
-        sec('go', 'Pick up where you left off', 'Chains you started. The next quest and where to get it.') +
+        sec('go', 'Pick up where you left off', 'Chains you started: what to do next, and where.') +
         sec('ready', 'Ready to start', 'Chains you haven\'t started, open to you now, near your level.') +
         sec('wait', 'Waiting on something', 'The next quest needs a higher level or another quest first.') +
-        sec('left', 'Left behind', 'Chains with everything left 6 or more levels below you.') +
+        sec('left', 'Left behind', 'Chains where everything left is grey for you (level ' + G.grey + ' or lower).') +
         (G.go.length + G.ready.length + G.wait.length + G.left.length ? '' : '<p class="hq-none">Every chain open to you is done.</p>');
     }
     document.getElementById('hqList').addEventListener('click', function (e) {
