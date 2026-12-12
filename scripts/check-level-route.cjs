@@ -31,7 +31,7 @@ const HOOK = `
     set: function (done, log, level) {
       logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: ((M.quests[q] || [])[8] || []).map(function (ob) { return { text: ob[0] + ': 0/5', have: 0, need: 5, done: false }; }), title: '' }); });   // (objectives from game data, none done yet: log quests on the way, 2 Dec)
       snap = { name: 'T', level: level, where: null, hearth: '', cls: R.cls, done: done, n: log.length, folded: false, at: '' };
-      ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; REPS = null; REPS0 = null; applyQuests();
+      ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; REPS = null; REPS0 = null; if (typeof HFSET !== 'undefined') HFSET = ''; applyQuests();
     },
     qa: function () { return !!QA && !!R && rows.length > 0; },
     // tick the first pickup on the trip back whose quest has objectives, like a click on its line (Jun 29 Nov: War on
@@ -52,7 +52,7 @@ const HOOK = `
       logQ = new Map(); c.log.forEach(function (x) { logQ.set(x.id, { ready: x.ready, obj: x.obj, title: '' }); });
       snap = { name: 'T', level: c.level, xp: c.xp || 0, xpMax: c.xpMax || 0, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
       ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>';
-      REPS = c.rep ? { s: c.rep, v: null } : null; REPS0 = REPS ? JSON.stringify(REPS) : null; applyQuests();   // (your standings, site.repS)
+      REPS = c.rep ? { s: c.rep, v: null } : null; REPS0 = REPS ? JSON.stringify(REPS) : null; if (typeof HFSET !== 'undefined') HFSET = ''; applyQuests();   // (your standings, site.repS)
     },
     // why a quest is left out for your standing, and its quest-log row state (Jun 6 Dec, Kernda while Hostile)
     repNow: function (q) { render(); return { why: REPWHY[q] || null, st: LOGST[q] ? LOGST[q].st : null }; },
@@ -62,6 +62,9 @@ const HOOK = `
       // each stop's dungeon and pickups (a dungeon waits for its pickups, Jun 4 Dec at Kargath)
       var sq = L.map(function (st) { var a = []; st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'accept' && s.q) a.push(s.q); }); }); return { d: st.loc && st.loc.dun || '', a: a, t: st.title }; });
       return { n: L.length, z: z, s: sq }; },
+    // the trip's stops in order, each with the quests whose objective lines it still has open
+    tripDo: function () { render(); if (!pick || !skipStop) return []; return [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }).map(function (st) { var d = [];
+      st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'do' && s.q && !inLogDone(s)) d.push(s.q); }); }); return d; }); },
     // the quests the page says to abandon: [quest, state, no-time-data quest, trip secs, dungeon quest]
     ab: function (extra) { extra.forEach(function (q) { if (!logQ.has(q)) logQ.set(q, { ready: false, obj: [], title: '' }); }); applyQuests(); render();
       if (typeof ABQ === 'undefined') return null;   // (a page from before the abandon rules)
@@ -341,6 +344,11 @@ let PORT;
           c.dunReady.before.forEach(q => { const k = (tr.s || []).findIndex(x => x.a.includes(q));
             if (k < 0) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', q, 'pickup not on the trip']);
             else if (k > first) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', q, 'picked up at trip stop ' + (k + 1) + ', ' + D + ' at ' + (first + 1)]); }); }
+        // your log's quest with objectives in the zone you are in, that the route only gets to later: first on the trip
+        // (Jun 6 Dec in Winterspring, Winterfall Activity: "why is it not telling me to do this quest when im in the same zone")
+        if (c.hereFirst) { await p.evaluate(c => window.__lrT.setCase(c), c); const td = await p.evaluate(() => window.__lrT.tripDo());
+          const at = td.findIndex(d => d.includes(c.hereFirst.q));
+          if (at < 0 || at > c.hereFirst.by) bad.push([id, c.level, 'case ' + f, 'objective in the zone you are in left for a later visit', c.hereFirst.q, at < 0 ? 'not on the trip (' + td.length + ' stops)' : 'trip stop ' + (at + 1) + ', want by ' + (c.hereFirst.by + 1)]); }
         // a hand-in to someone who won't talk to you at your standing is no stop, in your log too (Jun 6 Dec, Winterfall
         // Ritual Totem to Kernda while Hostile with Timbermaw Hold)
         if (c.repOut) { await p.evaluate(c => window.__lrT.setCase(c), c); const fw = (await p.evaluate(() => window.__lrT.fwd())).flat();

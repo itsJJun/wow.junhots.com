@@ -2210,6 +2210,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   var logOff = function () { return (ls.get('lr.logoff') || '').split(',').filter(Boolean).map(Number); };
   function addLogSteps() {
     var hh = pick && skipStop && cuHT != null && rows[cuHT] ? cuHT : here;
+    // (stops from later on the route put first while you are in their zone, hereFirst: lines from your log go on from the
+    // trip's own first stop, as without them; else everything between would count as behind you, CI onway 'here')
+    if (pick && skipStop && HFSET) { var hfG = HFSET.split(',').map(Number), st0h = pick.sts.find(function (st) { return hfG.indexOf(st.gi) < 0 && !stopDone(st); }); if (st0h) hh = st0h.rows[0].n; }
     var n0 = R.n0, hi = rows[hh] ? rows[hh].i : 0, inR = {}, off = logOff(), add = [];
     for (var hb = hh - 1; hb >= 0 && rows[hh]; hb--) { var rb = rows[hb]; if (rb.k === 'step' && rb.i < n0 && rb.s.t !== 'note') { if (isDone(rb)) hi = rb.i; break; } }   // the place you stand: the last line you did (a trip after it isn't made yet)
     // a quest in your log whose turn-in on the route is behind where you are (and not in the going-back list):
@@ -3501,9 +3504,87 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     }
     best.sts = farCut(best.sts, L, PACE, frozen, nearYou);   // (in the order you'll go: the travel each visit adds)
     best.sts = dunFix(best.sts, frozen);   // (dungeons: pickups first, one visit; whichever order won)
+    best.sts = hereFirst(best.sts);   // (your log's quests in the zone you are in, from later on the route: first, when no more travel)
     if (!best.sts.length) return;
     best.st = best.sts[0];
     pick = best; skipStop = hereStop; hereStop = best.st; here = best.st.rows[0].n;
+  }
+
+  // quests in your log with objectives in the zone you are in, that the route only gets to after the stop you go on
+  // from: their stops go first while you are here, when that is no more travel than the route's own visit (Jun 6 Dec in
+  // Winterspring, Winterfall Activity 1/8 in the log: "why is it not telling me to do this quest when im in the same
+  // zone"; Guide 0.3.108 HereFirst, the same rule). Weighed in travel only (the objectives take as long now as later):
+  // from you through them and on to the trip's stop nearest you, against the bend they are in the route's own way. The
+  // hand-in too when it is there and nothing else of the quest is left anywhere, or the objectives alone, whichever
+  // saves more. Only stops whose every open line is one of those quests (a pickup or a quest you don't have holds the
+  // stop where it is). A tie goes to now (within HF_TIE s; HF_KEEP once first or standing at one, so it doesn't flip).
+  var HF_TIE = 30, HF_KEEP = 45, HFSET = '';
+  function hereFirst(seq) {
+    var wh = snap && snap.where, fs = hereStop;
+    if (!wh || wh.cont == null || wh.wx == null || !wh.zone || !fs || !T || !seq.length) { HFSET = ''; return seq; }
+    var fsAt = stops.indexOf(fs); if (fsAt < 0) { HFSET = ''; return seq; }
+    var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (x) { kn.add(x); }); tpKn(kn);
+    var to = { known: kn, fac: R.fac[0], lvl: Math.floor(myLevel() || 1), cls: R.cls };
+    var P = function (st, last) { var w = st && stW(st, last); return w && w.w ? { map: w.w[0], x: w.w[1], y: w.w[2], z: zn(w.z) } : null; };
+    var tt = function (a, b) {
+      if (!a || !b) return 0; if (a.map === b.map && Math.hypot(a.x - b.x, a.y - b.y) < 1) return 0;
+      var key = [a.map, Math.round(a.x), Math.round(a.y), b.map, Math.round(b.x), Math.round(b.y), kn.size].join(',');
+      if (!(key in GOS)) { var tr = null; try { tr = T.route(a, b, to); } catch (e) {} GOS[key] = tr && isFinite(tr.secs) ? tr.secs : a.map === b.map ? Math.hypot(a.x - b.x, a.y - b.y) / 7 : 600; }
+      return GOS[key];
+    };
+    // a stop's open lines: {t, q} of each line not done (a flight point not taken holds it too)
+    var OPEN = new Map(), openOf = function (st) { var o = OPEN.get(st); if (o) return o; o = [];
+      st.rows.forEach(function (r) { if (r.k === 'fp') { if (!isDone(r)) o.push({ t: 'fp' }); return; } if (r.k !== 'step' || isDone(r)) return;
+        [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) { var x = m.s;
+          if (ticks[m.i + ':' + x.t] || x.q && (doneQ.has(x.q) || inLogDone(x) || TT[x.q] || x.t === 'do' && ticks['q' + x.q + ':do'])) return;
+          if (rdOff(x)) return; o.push({ t: x.t, q: x.q, s: x }); }); });
+      OPEN.set(st, o); return o; };
+    var me = { map: wh.cont, x: wh.wx, y: wh.wy };
+    var dSt = {}, tSt = {}, dOut = {}, cand = new Set();
+    for (var k = fsAt + 1; k < stops.length; k++) { var st = stops[k], o = openOf(st), sp = P(st);
+      if (!o.length || st.loc && st.loc.dun || !sp || sp.map !== wh.cont || sp.z !== wh.zone) continue;
+      o.forEach(function (l) { var q = l.q; if (!q || !logQ.has(q) || doneQ.has(q)) return;
+        if (l.t === 'do' && !l.s.rd) { dSt[q] = true; cand.add(st); }
+        else if (l.t === 'turnin' && !tSt[q]) { tSt[q] = l.s; cand.add(st); if (logQ.get(q).ready) dSt[q] = dSt[q] || 'ready'; } }); }
+    if (!Object.keys(dSt).length) { HFSET = ''; return seq; }
+    // (an objective of the quest anywhere else still to do: its hand-in can't come first)
+    stops.forEach(function (st) { if (cand.has(st)) return; openOf(st).forEach(function (l) { if (l.t === 'do' && l.q && dSt[l.q]) dOut[l.q] = true; }); });
+    // where the trip goes next from here: its stop nearest you
+    var nxt = P(fs), nd0 = Infinity;
+    seq.forEach(function (st) { var sp = P(st); if (!sp || !openOf(st).length) return; var d = (sp.map === wh.cont ? 0 : 1e6) + Math.hypot(sp.x - wh.wx, sp.y - wh.wy); if (d < nd0) { nd0 = d; nxt = sp; } });
+    // the stops a choice takes (quest -> 't': with its hand-in, 'd': the objectives alone): every open line one of them
+    // (a hand-in goes only with every open objective of its quest: one at a stop held by other lines keeps the hand-in
+    // where it is too; the trip sweep's 'hand-in without its objective', Raptor Mastery at Hemet Nesingwary)
+    var setOf = function (pk) { var noT = {};
+      for (var pass = 0; pass < 3; pass++) { var h = [], inH = new Set(), again = false;
+        for (var k = fsAt + 1; k < stops.length; k++) { var st = stops[k]; if (!cand.has(st)) continue; var mine = false, other = false;
+          openOf(st).forEach(function (l) { var q = l.q, w = q && pk[q];
+            if (w && (l.t === 'do' && dSt[q] !== 'ready' || l.t === 'turnin' && !noT[q] && (w === 't' || dSt[q] === 'ready') && !dOut[q] && tSt[q] === l.s)) mine = true;
+            else if (l.t !== 'note') other = true; });
+          if (mine && !other) { h.push(st); inH.add(st); } }
+        cand.forEach(function (st) { if (inH.has(st)) return; openOf(st).forEach(function (l) { if (l.t === 'do' && l.q && pk[l.q] && !noT[l.q]) { noT[l.q] = 1; again = true; } }); });
+        if (!again) return h; }
+      return []; };
+    // the travel it saves: the route's own bend for them, less the way from you through them and on to the trip
+    var saves = function (h) { if (!h.length) return -1;
+      var now = 0, p = me; h.forEach(function (st) { now += tt(p, P(st)); p = P(st, true); }); now += tt(p, nxt) - tt(me, nxt);
+      var later = 0, prev = P(fs, true), run = null, last = null;
+      for (var k = fsAt + 1; k <= stops.length; k++) { var st = stops[k], sp = st && openOf(st).length ? P(st) : null;
+        if (st && h.indexOf(st) >= 0) { if (sp) { run = run == null ? tt(prev, sp) : run + tt(last, sp); last = P(st, true); } }
+        else if (sp || !st) { if (run != null) { later += run + tt(last, sp) - tt(prev, sp); run = null; } if (sp) prev = P(st, true); } }
+      return later - now; };
+    // each quest on its own, with its hand-in or without (whichever saves more); then the ones that save, together
+    var pk = {}, best = [], bg = -Infinity;
+    Object.keys(dSt).forEach(function (q) { ['t', 'd'].forEach(function (w) { var o = {}; o[q] = w; var h = setOf(o); if (!h.length) return;
+      var g = saves(h); if (!pk[q] || g > pk[q][1]) pk[q] = [w, g]; if (g > bg) { best = h; bg = g; } }); });
+    var all = {}, any = false; Object.keys(pk).forEach(function (q) { if (pk[q][1] > 0) { all[q] = pk[q][0]; any = true; } });
+    if (any) { var h2 = setOf(all), g2 = saves(h2); if (h2.length && g2 >= bg) { best = h2; bg = g2; } }
+    if (!best.length) { HFSET = ''; return seq; }
+    // (once first, or standing at one: kept a little longer, so it doesn't flip on and off)
+    var key = best.map(function (st) { return st.gi; }).join(','), by = best.some(function (st) { var sp = P(st); return sp && sp.map === wh.cont && Math.hypot(sp.x - wh.wx, sp.y - wh.wy) <= 150; });
+    if (bg < -(key === HFSET || by ? HF_KEEP : HF_TIE)) { HFSET = ''; return seq; }
+    HFSET = key;
+    return best.concat(seq.filter(function (st) { return best.indexOf(st) < 0; }));
   }
 
   // ready hand-ins you pass on the way: a trip stop with only hand-ins of quests ready in your log (and pickups you can
