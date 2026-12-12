@@ -26,14 +26,15 @@ h2 { font-size: 15px; margin: 0 0 8px; }
 #chart .bl .bn { fill: var(--ink); }
 #chart .cap { font: 600 11.5px var(--body); fill: var(--ink); }
 /* Who's levelling: one calm strip of six equal figures (8 Dec, Jun: the boxes looked awkward) */
-#tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 6px 0 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+#tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; margin: 6px 0 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 html.ws-site #tiles div.tile { border: 0 !important; border-image: none !important; border-radius: 0; background: none !important; box-shadow: none !important; padding: 11px 16px 12px; border-left: 1px solid var(--line) !important; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 html.ws-site #tiles div.tile:first-child { border-left: 0 !important; }
 #tiles .tile .k { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tiles .tile .v { font: 650 24px/1.05 var(--body); font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--ink); }
 #tiles .tile .d { margin: 0; font-size: 11.5px; color: var(--good); white-space: nowrap; }
 #tiles .tile.main .v { color: var(--accent); }
-@media (max-width: 760px) { #tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } html.ws-site #tiles div.tile:nth-child(3n+1) { border-left: 0 !important; } html.ws-site #tiles div.tile:nth-child(n+4) { border-top: 1px solid var(--line) !important; } #tiles .tile .v { font-size: 20px; } }
+#tiles .tile .d.m { color: var(--muted); }
+@media (max-width: 760px) { #tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } html.ws-site #tiles div.tile:first-child { grid-column: 1 / -1; } html.ws-site #tiles div.tile:nth-child(3n+2) { border-left: 0 !important; } html.ws-site #tiles div.tile:nth-child(n+2) { border-top: 1px solid var(--line) !important; } #tiles .tile .v { font-size: 20px; } }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 4px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; align-items: center; }
@@ -513,6 +514,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function close() {  // end the hover preview
     if (!cur) return; var c = cur; cur = null; box = null;
     clearTimeout(c._wfT); c._wfIn = false; c.classList.remove('wf-peek'); c.style.marginBottom = ''; c.style.removeProperty('--wf-h0');
+    document.querySelectorAll('.wf-under').forEach(function (u) { u.classList.remove('wf-under'); });
   }
   function peek(c) {  // hover: show details on top of the cards below, so nothing moves
     if (c.classList.contains('wf-open') || c.tagName === 'TR') return;
@@ -521,6 +523,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var mb = parseFloat(getComputedStyle(c).marginBottom) || 0, h0 = c.getBoundingClientRect().height;
     c.style.setProperty('--wf-h0', h0 + 'px'); c.classList.add('wf-peek'); var h1 = c.getBoundingClientRect().height;
     if (h1 > h0) c.style.marginBottom = (mb + h0 - h1) + 'px';
+    // a card the preview only half covers fades out, so no half-cut text peeks out below it
+    var pb = c.getBoundingClientRect(), sib = c.parentElement ? c.parentElement.children : [];
+    for (var i = 0; i < sib.length && i < 600; i++) { var s = sib[i]; if (s === c) continue; var r = s.getBoundingClientRect();
+      if (r.top < pb.bottom - 1 && r.bottom > pb.bottom + 1 && r.top >= box.top && r.left < pb.right && r.right > pb.left) s.classList.add('wf-under'); }
   }
   document.addEventListener('mousemove', function (e) {
     if (cur && box && (e.clientY > box.bottom || e.clientY < box.top || e.clientX < box.left || e.clientX > box.right)) {
@@ -697,7 +703,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <h2 data-wf-name="Who's levelling">Who's levelling <span class="muted" style="font-weight:500">Horde, PvP realms</span></h2>
   <div class="tiles" id="tiles"></div>
   <div id="chart"></div>
-  <div class="legend"><span><i style="background:var(--accent)"></i>Characters per level now</span><span><i style="background:transparent;border:1.5px solid var(--muted)"></i>Same shape <span id="firstDay"></span></span><span>Bands on top: the levels where each cloth drops</span></div>
+  <div class="legend"><span><i style="background:var(--accent)"></i>Characters per level now</span><span><i style="background:transparent;border:1.5px dashed var(--muted)"></i>Dashed outline: how levels were spread <span id="firstDay"></span></span><span>Bands on top: the levels where each cloth drops</span></div>
 </section>
 
 <section class="card">
@@ -845,11 +851,14 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   const moved = tr.length > 1 ? mean(tr[tr.length - 1]) - mean(tr[0]) : 0;
   const top = (lo, hi) => MKT.pct(MKT.band(lo, hi).now);
   $('src').innerHTML = 'Census of Horde PvP characters, ' + MKT.when + ', ' + tot.toLocaleString() + ' characters.' + (window.wfStale ? wfStale(MKT.data.snapshot, 3, 'This census is') : '');
+  // (8 Dec board review) every band from 10 up, so the shares add up to 100%; one middle number (the median, with the
+  // average's move under it); level 60 gets its own tile instead of hiding in "50+".
+  const k60 = H[59] >= 1000 ? Math.round(H[59] / 1000) + 'k' : String(H[59]);
   $('tiles').innerHTML = [
-    ['Median level', median(H)],
-    ['Levels 20–29', top(20, 29)], ['30–39', top(30, 39)], ['40–49', top(40, 49)], ['50+', top(50, 60)],
-    ['Average level', mean(H).toFixed(1), tr.length > 1 ? '+' + moved.toFixed(1) + ' since ' + day(tdays[0]) : '']
-  ].map(([k, v, d], i) => '<div class="tile' + (i === 0 || i === 5 ? ' main' : '') + '"><span class="k">' + k + '</span><span class="v">' + v + '</span>' + (d ? '<span class="d">' + d + '</span>' : '') + '</div>').join('');
+    ['Median level', median(H), tr.length > 1 ? 'average ' + (moved >= 0 ? '+' : '') + moved.toFixed(1) + ' since ' + day(tdays[0]) : ''],
+    ['Levels 10–19', top(10, 19)], ['20–29', top(20, 29)], ['30–39', top(30, 39)], ['40–49', top(40, 49)], ['50–59', top(50, 59)],
+    ['At 60', k60, top(60, 60) + ' of all']
+  ].map(([k, v, d], i) => '<div class="tile' + (i === 0 ? ' main' : '') + '"><span class="k">' + k + '</span><span class="v">' + v + '</span>' + (d ? '<span class="d' + (i ? ' m' : '') + '">' + d + '</span>' : '') + '</div>').join('');
   if (tdays.length) $('firstDay').textContent = 'on ' + day(tdays[0]);
 
   // ---- chart: characters per level, the first trend day's shape (scaled to today's total), cloth bands on top
