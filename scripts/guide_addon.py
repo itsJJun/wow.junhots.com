@@ -614,6 +614,15 @@ def toc_with(toc, data_files):
 L60_CLASSES = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid']
 L60_PIECES = {'An Earnest Proposition': 'bracers', 'Just Compensation': 'belt, gloves',
               "Anthion's Parting Words": 'legs, boots, shoulders', 'Saving the Best for Last': 'head, chest'}
+# a part's name from its rewards' slots, in the quest's reward order: the words Junhots Gear's Dungeon Set 2 page uses
+# (SetPage.lua partName: "Wrists", "Waist and hands", "Feet, legs and shoulders"), so both addons name a part alike
+L60_SLOTWORD = {'Head': 'head', 'Shoulder': 'shoulders', 'Chest': 'chest', 'Robe': 'chest', 'Wrist': 'wrists',
+                'Hands': 'hands', 'Waist': 'waist', 'Legs': 'legs', 'Feet': 'feet'}
+def l60_part_name(page):
+    words = [L60_SLOTWORD[r[4]] for r in (page or {}).get('rg') or [] if len(r) > 4 and r[4] in L60_SLOTWORD]
+    if not words: return None
+    s = words[0] if len(words) == 1 else ', '.join(words[:-1]) + ' and ' + words[-1]
+    return s[:1].upper() + s[1:]
 
 
 def export_l60(lines, ZN):
@@ -835,7 +844,8 @@ def export_l60(lines, ZN):
                 ex = dict(ex or {})
                 if part is None:
                     nxt = next((rr for rr in rows[rows.index(r):] if rr[0] == 'piece'), None)
-                    part = 'Set 2: ' + L60_PIECES.get((P.get(nxt[1]) or {}).get('n'), 'more') if nxt else 'Set 2'
+                    nm = nxt and (l60_part_name(P.get(nxt[1])) or L60_PIECES.get((P.get(nxt[1]) or {}).get('n')))
+                    part = 'Set 2: ' + nm if nm else 'Set 2'
                     ex['ch'] = part
                 if key != lastkey or 'ch' in ex: g_ += 1
                 lastkey = key
