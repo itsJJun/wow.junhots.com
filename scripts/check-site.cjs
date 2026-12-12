@@ -1470,7 +1470,8 @@ print(json.dumps([
     s.boat >= 6 && s.zep >= 3 && s.tram === 1 && s.zdock === 2 && s.fp === 0 ? ok('world', '/world-map/', `opens with ${s.boat} boat and ${s.zep} zeppelin lines, the tram, the 2 Zephras Isle zeppelin docks, no flight-route spaghetti`) : fail('world', '/world-map/', JSON.stringify(s));
     // zoomed all the way out with the usual layers (flight masters, dungeons): most zones are named, no name on a pin or on another
     // name (8 Dec, Jun: "fully zoomed out shows only a few locations": 3 of 41 zone names, the rest hid under the pins)
-    await pg.goto(BASE + 'world-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).boat > 0, 10000); await pg.waitForTimeout(300);
+    await pg.goto(BASE + 'world-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).boat > 0, 10000);
+    await pg.evaluate(() => document.fonts && document.fonts.ready); await pg.waitForTimeout(500);   // names are placed again once the fonts are in
     const znm = await pg.evaluate(() => {
       const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
       const t = [...document.querySelectorAll('.gm-lb text:not(.gm-cn)')], vis = t.filter(x => x.getAttribute('visibility') === 'visible'), bx = vis.map(R);
@@ -1478,8 +1479,20 @@ print(json.dumps([
       let hits = 0; bx.forEach((b, i) => { for (let j = i + 1; j < bx.length; j++) if (over(b, bx[j])) hits++; if (pins.some(p => over(b, p))) hits++; });
       return { n: t.length, vis: vis.length, hits, pins: pins.length, names: vis.map(x => x.textContent) };
     });
-    znm.vis >= 28 && znm.vis >= znm.n * .65 && !znm.hits && znm.pins > 60 && znm.names.includes('Durotar') && znm.names.includes('Elwynn Forest')
+    // (12 Dec board review: 12 Eastern Kingdoms levelling zones were still blank) all but at most 4 zones named zoomed all the way out (38 of 41 at 1440 px; the margin is for font rendering),
+    // and every one named from the first zoom step, still none on a pin or on another name
+    znm.vis >= znm.n - 4 && znm.n >= 40 && !znm.hits && znm.pins > 60 && znm.names.includes('Durotar') && znm.names.includes('Elwynn Forest')
       ? ok('world', '/world-map/', `zoomed out: ${znm.vis} of ${znm.n} zones named over ${znm.pins} pins, none covered`) : fail('world', '/world-map/', 'zoomed out zone names: ' + JSON.stringify(znm).slice(0, 300));
+    {
+      const wb = await pg.locator('#wm').boundingBox(); await pg.mouse.move(wb.x + wb.width * .78, wb.y + wb.height * .45); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(900);
+      const z1 = await pg.evaluate(() => {
+        const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        const t = [...document.querySelectorAll('.gm-lb text:not(.gm-cn)')], vis = t.filter(x => x.getAttribute('visibility') === 'visible'), bx = vis.map(R), pins = [...document.querySelectorAll('.wm-p, .wm-off')].map(R);
+        let hits = 0; bx.forEach((b, i) => { for (let j = i + 1; j < bx.length; j++) if (over(b, bx[j])) hits++; if (pins.some(p => over(b, p))) hits++; });
+        return { n: t.length, hid: t.filter(x => x.getAttribute('visibility') !== 'visible').map(x => x.textContent), hits, q: location.search };
+      });
+      !z1.hid.length && !z1.hits ? ok('world', '/world-map/', `one zoom step in: all ${z1.n} zones named, none covered`) : fail('world', '/world-map/', 'one step in: ' + JSON.stringify(z1));
+    }
     // a flight master under the mouse shows its own routes; the Flight routes tick shows all of them
     await pg.evaluate(() => { const p = [...document.querySelectorAll('.wm-p[data-p^="fm:"]')].find(e => { const b = e.getBoundingClientRect(); return b.width > 0; }); p.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 400 })); });
     const one = (await st()).fp;
@@ -1575,7 +1588,8 @@ print(json.dumps([
     // spotlight (Jun's pick): the line under the mouse stands out, the rest fade, its ports are named at its ends, the card keeps clear of them
     await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr.boat')).length > 0, 10000);
     const at = await pg.evaluate(() => { const e = document.querySelector('.wm-ln.tr .wm-tr.boat'), L = e.getTotalLength(), q = e.getPointAtLength(L * .45), m = e.getScreenCTM(); return [q.x * m.a + m.e, q.y * m.d + m.f, e.closest('.wm-ln').dataset.t]; });
-    await pg.mouse.move(at[0], at[1]); await pg.waitForTimeout(250);
+    await pg.mouse.move(at[0], at[1]);
+    await until(pg, () => pg.evaluate(() => { const o = document.querySelector('.wm-lines.focus .wm-ln:not(.hot)'); return !!o && +getComputedStyle(o).opacity < .5; }), 2000);
     const sp = await pg.evaluate(t => { const tp = document.querySelector('.wm-tip'), tr = tp && !tp.hidden ? tp.getBoundingClientRect() : null, ps = [...document.querySelectorAll('.wm-port:not(.wm-off)')];
       return { focus: document.querySelector('.wm-lines').classList.contains('focus'), hot: [...document.querySelectorAll('.wm-ln.hot')].map(g => g.dataset.t), names: ps.map(p => p.textContent),
         card: (tp && tp.innerText || '').split('\n')[0], clear: !!tr && ps.every(p => { const r = p.getBoundingClientRect(); return r.right < tr.left || r.left > tr.right || r.bottom < tr.top || r.top > tr.bottom; }),
