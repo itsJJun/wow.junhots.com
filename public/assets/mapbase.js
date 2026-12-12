@@ -123,6 +123,11 @@
     svg.querySelectorAll('.gm-hd').forEach(function (e) { e.setAttribute('radius', f2(2 / k)); });
     var R = svg.getBoundingClientRect(), keep = [], ts = [], marks = [];
     if (avoid) { var av = svg.querySelectorAll(avoid); if (av.length <= 900) av.forEach(function (e) { var q = e.getBoundingClientRect(); if (q.right > R.left && q.left < R.right && q.bottom > R.top && q.top < R.bottom) marks.push({ l: q.left, r: q.right, t: q.top, b: q.bottom }); }); }
+    // the same view, pins and fonts as last time: every name is already where it goes (a hover redraws the map, and placing
+    // 41 names among 100 pins a few times over is too slow to redo on every mouse move)
+    var key = vb.map(f2).join() + '|' + w + '|' + s + '|' + (document.fonts ? document.fonts.status + document.fonts.size : '') + '|' + marks.map(function (o) { return Math.round(o.l) + ',' + Math.round(o.t); }).join(';');
+    if (svg._wfLabels === key) return;
+    svg._wfLabels = key;
     svg.querySelectorAll('.gm-lb').forEach(function (g) {
       var m = g.getScreenCTM(), fl = svg.querySelector('#gmH' + g.dataset.k);   // the halo works only over the part in view (deep zooms stay smooth)
       if (m && fl) { fl.setAttribute('x', f2((R.left - m.e) / m.a)); fl.setAttribute('y', f2((R.top - m.f) / m.d)); fl.setAttribute('width', f2(R.width / m.a)); fl.setAttribute('height', f2(R.height / m.d)); }
