@@ -1432,6 +1432,15 @@ print(json.dumps([
       if (r[9] && !R.d[r[9]]) bad.push(r[1] + ': dungeon ' + r[9]);
     }
     for (const [k, z] of Object.entries(R.z)) if (z[4] && !fs.existsSync(path.join(ROOT, 'level-route', 'data', 'maps', k + '.webp'))) bad.push(z[0] + ': no map picture');
+    // zones sit under their own continent (12 Dec: Elwynn and Stormwind were under "Kalimdor"), and every zone shows real levels
+    {
+      const pz = await newPage(); await pz.goto(BASE + 'rares/?z=1429', { waitUntil: 'load' }); await until(pz, async () => pz.evaluate(() => document.querySelectorAll('.rr-zsel optgroup').length > 1), 10000);
+      const g = await pz.evaluate(() => Object.fromEntries([...document.querySelectorAll('.rr-zsel optgroup')].map(o => [o.label, [...o.querySelectorAll('option')].map(x => x.textContent)])));
+      const ek = (g['Eastern Kingdoms'] || []).join('|'), ka = (g['Kalimdor'] || []).join('|'), nul = Object.values(g).flat().filter(t => /null|undefined/.test(t));
+      /Elwynn Forest/.test(ek) && /Stormwind City/.test(ek) && /Durotar/.test(ka) && !/Elwynn/.test(ka) && !nul.length ? ok('rares', '/rares/ zones', 'zones under their own continent, every one with levels')
+        : fail('rares', '/rares/ zones', `EK: ${ek.slice(0, 80)} | Kalimdor: ${ka.slice(0, 80)} | ${nul.slice(0, 2)}`);
+      await pz.close();
+    }
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ zone: (document.querySelector('.rr-zl b') || {}).textContent, rows: document.querySelectorAll('.rr-r').length,
