@@ -167,6 +167,11 @@ def main():
         f = files.get(r['IconFileDataID'])
         if f: icon_of[int(r['ID'])] = f
         if r['ClassID'] == '7' and r['SubclassID'] in ('7', '9'): gather[int(r['ID'])] = 'herb' if r['SubclassID'] == '9' else 'ore'
+    # icons that table lacks (Forever's hotfixed items, e.g. White Bandit Mask; 12 Dec sweep): the item pages' own list
+    ip = os.path.join(REPO, 'public/item/data/index.json')
+    if os.path.exists(ip):
+        for k, v in json.load(open(ip, encoding='utf-8'))['i'].items():
+            if v[2] and int(k) not in icon_of: icon_of[int(k)] = v[2]
     for r in csv.DictReader(open(os.path.join(SRC, 'farm-finder/src/ItemSparse.csv'), encoding='utf-8')):
         qual[int(r['ID'])] = int(r['OverallQualityID'] or 1)
         if r.get('Bonding') in ('0', '2', '3'): tradeable.add(int(r['ID']))   # (not bind on pickup / quest item: the AH can have it)
@@ -583,6 +588,10 @@ def main():
             if any(inn): w['inn'] = [x for x in inn if x]
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(os.path.join(OUT, 'q*.json')): os.remove(f)
+    # chain links only to quests that have a page here (12 Dec sweep: Furen's Armor, Khan Shaka, Arena Grandmaster and
+    # A Bubbling Cauldron are not in Blizzard's Forever data, so their links were 404s)
+    for r in recs.values():
+        for k in ('pa', 'po', 'nx', 'pv'): r[k] = [p for p in r.get(k) or [] if p[0] in recs]
     import quest_chain; quest_chain.add_chains(recs)   # numbered chain on each page (Jun 4 Dec)
     import quest_tips; quest_tips.add_tips(recs)       # "Good to know" tips (5 Dec)
     shards = collections.defaultdict(dict)
