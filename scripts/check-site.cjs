@@ -1449,6 +1449,18 @@ print(json.dumps([
     await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await st()).boat > 0, 10000);
     let s = await st();
     s.boat >= 6 && s.zep >= 3 && s.tram === 1 && s.zdock === 2 && s.fp === 0 ? ok('world', '/world-map/', `opens with ${s.boat} boat and ${s.zep} zeppelin lines, the tram, the 2 Zephras Isle zeppelin docks, no flight-route spaghetti`) : fail('world', '/world-map/', JSON.stringify(s));
+    // zoomed all the way out with the usual layers (flight masters, dungeons): most zones are named, no name on a pin or on another
+    // name (8 Dec, Jun: "fully zoomed out shows only a few locations": 3 of 41 zone names, the rest hid under the pins)
+    await pg.goto(BASE + 'world-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).boat > 0, 10000); await pg.waitForTimeout(300);
+    const znm = await pg.evaluate(() => {
+      const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      const t = [...document.querySelectorAll('.gm-lb text:not(.gm-cn)')], vis = t.filter(x => x.getAttribute('visibility') === 'visible'), bx = vis.map(R);
+      const pins = [...document.querySelectorAll('.wm-p, .wm-off')].map(R);
+      let hits = 0; bx.forEach((b, i) => { for (let j = i + 1; j < bx.length; j++) if (over(b, bx[j])) hits++; if (pins.some(p => over(b, p))) hits++; });
+      return { n: t.length, vis: vis.length, hits, pins: pins.length, names: vis.map(x => x.textContent) };
+    });
+    znm.vis >= 28 && znm.vis >= znm.n * .65 && !znm.hits && znm.pins > 60 && znm.names.includes('Durotar') && znm.names.includes('Elwynn Forest')
+      ? ok('world', '/world-map/', `zoomed out: ${znm.vis} of ${znm.n} zones named over ${znm.pins} pins, none covered`) : fail('world', '/world-map/', 'zoomed out zone names: ' + JSON.stringify(znm).slice(0, 300));
     // a flight master under the mouse shows its own routes; the Flight routes tick shows all of them
     await pg.evaluate(() => { const p = [...document.querySelectorAll('.wm-p[data-p^="fm:"]')].find(e => { const b = e.getBoundingClientRect(); return b.width > 0; }); p.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 400 })); });
     const one = (await st()).fp;

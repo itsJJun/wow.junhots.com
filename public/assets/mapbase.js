@@ -130,7 +130,7 @@
       g.querySelectorAll('text').forEach(function (t) { ts.push(t); });
     });
     ts.sort(function (a, b) { return +b.dataset.a - +a.dataset.a; }).forEach(function (t) {
-      var cn = t.classList.contains('gm-cn'), on = cn ? s < 1.6 : all || +t.dataset.a >= big;
+      var cn = t.classList.contains('gm-cn'), on = cn ? s < 1.6 : all || +t.dataset.a >= big || !!avoid;   // the World map names every zone that fits at 1x too (8 Dec)
       t.removeAttribute('transform');
       if (cn) t.setAttribute('font-size', f2((w < 600 ? 12 : 15) / k));
       if (!on) { t.setAttribute('visibility', 'hidden'); return; }
@@ -138,10 +138,19 @@
       var r = t.getBoundingClientRect(), mg = 4, cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
       if (cx < R.left || cx > R.right || cy < R.top || cy > R.bottom || r.width > R.width - 2 * mg) { t.setAttribute('visibility', 'hidden'); return; }
       var dx = r.left < R.left + mg ? R.left + mg - r.left : r.right > R.right - mg ? R.right - mg - r.right : 0, dy = r.top < R.top + mg ? R.top + mg - r.top : r.bottom > R.bottom - mg ? R.bottom - mg - r.bottom : 0;
-      if (dx || dy) t.setAttribute('transform', 'translate(' + f2(dx / k) + ' ' + f2(dy / k) + ')');
-      var b = { l: r.left + dx - 3, r: r.right + dx + 3, t: r.top + dy - 2, b: r.bottom + dy + 2 };
-      var hit = function (o) { return b.l < o.r && b.r > o.l && b.t < o.b && b.b > o.t; };
-      if (keep.some(hit) || (!cn && marks.some(hit))) { t.setAttribute('visibility', 'hidden'); return; }
+      // a name that would sit on a pin or another name first tries a little above or below, then a little to the side, inside
+      // the map (8 Dec, Jun: zoomed all the way out the World map named 3 of 41 zones, the rest hid under flight masters)
+      var lh = r.height, hw = r.width / 2, tries = cn ? [[0, 0]] : [[0, 0], [0, -lh * .8], [0, lh * .8], [-hw * .5, 0], [hw * .5, 0], [0, -lh * 1.5], [0, lh * 1.5], [-hw * .5, -lh * .8], [hw * .5, lh * .8], [hw * .5, -lh * .8], [-hw * .5, lh * .8], [-hw, 0], [hw, 0], [0, -lh * 2.2], [0, lh * 2.2]], b = null;
+      var hit = function (c) { return function (o) { return c.l < o.r && c.r > o.l && c.t < o.b && c.b > o.t; }; };
+      for (var i = 0; i < tries.length && !b; i++) {
+        var ox = dx + tries[i][0], oy = dy + tries[i][1], tm = (ox || oy) && t.getScreenCTM();
+        // screen px to the name's own units (the continent pictures stretch, so across and down differ), then measured where it really is
+        if (tm) t.setAttribute('transform', 'translate(' + f2(ox / tm.a) + ' ' + f2(oy / tm.d) + ')'); else t.removeAttribute('transform');
+        var q = tm ? t.getBoundingClientRect() : r, c = { l: q.left - 3, r: q.right + 3, t: q.top - 2, b: q.bottom + 2 };
+        if (c.l < R.left || c.r > R.right || c.t < R.top || c.b > R.bottom) continue;
+        if (!keep.some(hit(c)) && (cn || !marks.some(hit(c)))) b = c;
+      }
+      if (!b) { t.removeAttribute('transform'); t.setAttribute('visibility', 'hidden'); return; }
       keep.push(b);
     });
   }
