@@ -63,23 +63,54 @@ jobs:
           elif [ -n "$n" ]; then
             gh issue close "$n" --comment "Engine caught up: $MSG"
           fi
-      - name: Build engine
+      # Our small engine.patch can stop fitting when the engine's author rewrites the lines around it (8-12 Dec: every
+      # run failed at "Build engine" for 5 days, only a red-run email said so). Check first: when it no longer fits,
+      # open one plain issue with the failing lines and stop cleanly (the site keeps the last weights); close it when
+      # it fits again. Fix = re-make engine.patch on the newest engine (scripts/own-weights/README.md).
+      - name: Does our engine patch still fit?
+        id: fit
         if: steps.eng.outputs.same == '0'
+        run: |
+          if git -C "$MSE_ENGINE" apply --check "$GITHUB_WORKSPACE/scripts/own-weights/engine.patch" 2> "$RUNNER_TEMP/fit.txt"; then
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/fit.txt"; echo "ok=0" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Warn when it doesn't, all clear when it does
+        if: steps.eng.outputs.same == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          t="Stat weights: our engine patch no longer fits the new engine"
+          n=$(gh issue list --state open --json number,title -q ".[] | select(.title == \"$t\") | .number" | head -n 1)
+          if [ "${{ steps.fit.outputs.ok }}" = 1 ]; then
+            [ -n "$n" ] && gh issue close "$n" --comment "Fits again (engine $(git -C "$MSE_ENGINE" rev-parse --short HEAD))."
+            exit 0
+          fi
+          [ -n "$n" ] && { echo "already open: #$n"; exit 0; }
+          gh issue create --title "$t" --body "The MythicSim Forever engine changed the lines our scripts/own-weights/engine.patch edits, so the daily job can't build it and skips the sims. The site keeps the last stat weights until engine.patch is re-made on the newest engine (engine $(git -C "$MSE_ENGINE" rev-parse --short HEAD)). This issue closes itself once the patch fits.
+
+          \`\`\`
+          $(cat "$RUNNER_TEMP/fit.txt")
+          \`\`\`
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+      - name: Build engine
+        if: steps.fit.outputs.ok == '1'
         run: |
           cd "$MSE_ENGINE"
           git apply "$GITHUB_WORKSPACE/scripts/own-weights/engine.patch"
           cargo build --locked --release
       - name: Run the sims
-        if: steps.eng.outputs.same == '0'
+        if: steps.fit.outputs.ok == '1'
         run: scripts/own-weights/run.sh
       # (the Junhots Guide download scores quest rewards with these weights too: write them into its zip in the same PR,
       # so the guide never lags the site. Board 5 Dec; scripts/check_guide_gear.py guards it in Junhots Guide checks)
       - name: Same weights in the guide download
-        if: steps.eng.outputs.same == '0'
+        if: steps.fit.outputs.ok == '1'
         run: python3 scripts/check_guide_gear.py --fix
       - name: Open a PR
         id: pr
-        if: steps.eng.outputs.same == '0'
+        if: steps.fit.outputs.ok == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
