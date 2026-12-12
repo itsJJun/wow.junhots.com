@@ -683,6 +683,10 @@
         inp.addEventListener('input', function () { F.q = inp.value; shown = 100; draw(); });
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var a = document.querySelector('#hqList tbody a'); if (a) a.click(); } });
       }
+      // The filter row is redrawn on every pick but the box stays, so its click and change listeners go on once
+      // (8 Dec, Jun: Dungeon / Raid / Class did nothing: each redraw added another listener, so the second chip
+      // clicked was flipped on and straight back off).
+      if (box.dataset.wired) return; box.dataset.wired = '1';
       box.addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
         if (b.dataset.v != null) { if (F.v === b.dataset.v) return; F.v = b.dataset.v; }
