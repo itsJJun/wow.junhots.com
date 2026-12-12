@@ -1546,11 +1546,14 @@ print(json.dumps([
       if (!(b[2] >= 1 && b[2] <= 63 && b[3] >= b[2])) bad.push(b[1] + ': level');
       for (const [k, i] of b[8]) if (!H.a[k] || !H.a[k][4][i]) bad.push(b[1] + ': teaches ' + k + ' ' + i);
     }
+    // a teacher below the rank's pet level is rare (board 12 Dec: Spot, 20, teaches Dash at 30); the page says when your pet can learn it
+    const under = H.b.flatMap(b => b[8].filter(([k, i]) => H.a[k] && H.a[k][4][i] && b[3] < H.a[k][4][i][1]).map(([k]) => b[1] + ' ' + k));
+    if (under.length > 5) bad.push(under.length + ' teachers below the rank\'s pet level: ' + under.slice(0, 3).join(', '));
     H.b.length > 450 && H.f.length >= 18 && !bad.length ? ok('pets', '/hunter-pets/data/pets.json', `${H.b.length} beasts, ${H.f.length} families, ${Object.keys(H.a).length} abilities, no demons or helper spells`) : fail('pets', '/hunter-pets/data/pets.json', bad.slice(0, 4).join(' | ') || H.b.length + ' beasts');
     const pg = await newPage(); await pg.setViewportSize({ width: 1440, height: 1000 });
     const st = () => pg.evaluate(() => ({ abs: document.querySelectorAll('.hp-ab').length, fam: (document.querySelector('.hp-fh b') || {}).textContent || '',
       best: Object.fromEntries([...document.querySelectorAll('.hp-ab')].map(li => [li.dataset.k, (li.querySelector('.hp-rk.best') || {}).textContent || ''])),
-      tl: [...document.querySelectorAll('.hp-ab[data-k="bite"] .hp-tb small')].map(x => +x.textContent.split(/[–·]/)[0]),
+      tl: [...document.querySelectorAll('.hp-ab[data-k="bite"] .hp-tb:not(.hi) small')].map(x => +x.textContent.split(/[–·]/)[0]),
       zone: (document.querySelector('.rr-zl b') || {}).textContent || '', on: (document.querySelector('.rr-r.on .rr-tx b') || {}).textContent || '',
       rows: document.querySelectorAll('.rr-r').length, rings: document.querySelectorAll('.rr-sp circle').length, bar: !!document.querySelector('.hp-bar'),
       nums: [...document.querySelectorAll('.rr-r .rr-no')].map(x => x.textContent).join(','), pins: (() => { const n = {}; document.querySelectorAll('.rr-r').forEach(li => { n[li.dataset.id] = (li.querySelector('.rr-no') || {}).textContent; });
@@ -1561,6 +1564,10 @@ print(json.dumps([
     await pg.goto(BASE + 'hunter-pets/?l=34&fam=2', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
     let s = await st();
     s.fam === 'Cat' && s.best.bite === '32' && s.best.prowl === '30' && s.tl.length && s.tl.every(l => l <= 34) ? ok('pets', '/hunter-pets/?fam=2', `Cat at 34: Bite best at pet level 32, ${s.abs} abilities, teachers all tameable`) : fail('pets', '/hunter-pets/?fam=2', JSON.stringify(s).slice(0, 300));
+    // tameable teachers first; the ones too high come after, faded and saying so; "and N more", not "+N"
+    const ord = await pg.evaluate(() => [...document.querySelectorAll('.hp-tl')].map(t => [...t.querySelectorAll('.hp-tb')].map(b => b.classList.contains('hi') ? (/too high to tame yet/.test(b.textContent) ? 'H' : 'x') : 'o').join('')));
+    const more = await pg.evaluate(() => [...document.querySelectorAll('.hp-more')].map(b => b.textContent));
+    ord.every(o => /^o*H*$/.test(o)) && more.every(t => /^and \d+ more$/.test(t)) ? ok('pets', '/hunter-pets/?fam=2', 'teachers you can tame first, too-high ones faded after, "and N more"') : fail('pets', '/hunter-pets/?fam=2', JSON.stringify({ ord, more }));
     // a lower level moves the gold rank down, kept in the address
     await pg.fill('.hp-lv input', '10'); await pg.press('.hp-lv input', 'Enter'); await until(pg, async () => (await st()).best.bite === '8'); s = await st();
     s.best.bite === '8' && !s.best.prowl && /[?&]l=10/.test(pg.url()) ? ok('pets', '/hunter-pets/?l=10', 'level 10: Bite best at 8, Prowl not yet') : fail('pets', '/hunter-pets/?l=10', JSON.stringify(s.best));
@@ -1569,7 +1576,18 @@ print(json.dumps([
     const tname = await pg.textContent('.hp-ab[data-k="bite"] .hp-tb b');
     await pg.click('.hp-ab[data-k="bite"] .hp-tb'); await until(pg, async () => (await st()).on !== ''); s = await st();
     s.on === tname && s.rings > 0 && /[?&]v=beasts/.test(pg.url()) && /[?&]b=\d+/.test(pg.url()) ? ok('pets', '/hunter-pets/', `a teacher opens on the map: ${tname} in ${s.zone}`) : fail('pets', '/hunter-pets/', `teacher ${tname}: ${JSON.stringify(s).slice(0, 200)}`);
+    // Spot (level 20) teaches Dash at pet level 30: tameable at 20, and the page says your pet learns it at 30
+    await pg.goto(BASE + 'hunter-pets/?l=20&fam=2', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
+    const spot = await pg.evaluate(() => [...document.querySelectorAll('.hp-ab[data-k="dash"] .hp-tb')].map(b => b.textContent).find(t => /^Spot/.test(t)) || '');
+    /your pet learns it at 30/.test(spot) ? ok('pets', '/hunter-pets/?l=20', 'Spot teaches Dash: your pet learns it at 30') : fail('pets', '/hunter-pets/?l=20', 'Spot: "' + spot + '"');
     // the zone map: pins numbered like the list
+    await pg.goto(BASE + 'hunter-pets/?v=beasts&z=1441&l=34', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); s = await st();
+    const touch = await pg.evaluate(() => { const c = [...document.querySelectorAll('.rr-pin > circle:first-child, .rr-cl rect')].map(e => e.getBoundingClientRect()), o = [];
+      for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) { const A = c[a], B = c[b]; if (A.left < B.right + 3 && B.left < A.right + 3 && A.top < B.bottom + 3 && B.top < A.bottom + 3) o.push(a + '/' + b); } return o; });
+    const touchAll = touch.slice(); await pg.click('.rr-r:nth-child(2) .rr-rb'); await pg.waitForTimeout(300);   // and zoomed in on a picked beast
+    touchAll.push(...(await pg.evaluate(() => { const c = [...document.querySelectorAll('.rr-pin > circle:first-child, .rr-cl rect')].map(e => e.getBoundingClientRect()), o = [];
+      for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) { const A = c[a], B = c[b]; if (A.left < B.right + 3 && B.left < A.right + 3 && A.top < B.bottom + 3 && B.top < A.bottom + 3) o.push('picked ' + a + '/' + b); } return o; })));
+    touchAll.length ? fail('pets', '/hunter-pets/?v=beasts', 'pins touching: ' + touchAll.slice(0, 4)) : ok('pets', '/hunter-pets/?v=beasts', 'no two pins touch (3 px gap at least), zoomed in too');
     await pg.goto(BASE + 'hunter-pets/?v=beasts&z=1441&l=34', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); s = await st();
     s.zone === 'Thousand Needles' && s.rows >= 10 && s.nums === s.pins ? ok('pets', '/hunter-pets/?v=beasts', `Thousand Needles: ${s.rows} beasts, pins numbered like the list`) : fail('pets', '/hunter-pets/?v=beasts', JSON.stringify(s).slice(0, 300));
     // Forever changes: the new abilities, renames and changed numbers, no level box

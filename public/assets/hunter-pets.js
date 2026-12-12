@@ -39,7 +39,9 @@
   function best(k) { var rk = D.a[k][4], o = -1; rk.forEach(function (r, i) { if (r[1] <= L()) o = i; }); return o; }
   function teachers(k, i) {   // beasts that teach this rank: ones you can tame first, nearest your level first, one per name
     var seen = {}, out = [];
-    (TEACH[k + ':' + i] || []).slice().sort(function (a, b) { return high(a) - high(b) || (high(a) ? a[2] - b[2] : b[3] - a[3]); }).forEach(function (b) {
+    (TEACH[k + ':' + i] || []).slice().sort(function (a, b) {   // tameable now first, nearest your level first; then the ones above you, lowest first
+      return high(a) - high(b) || (high(a) ? a[2] - b[2] : Math.abs(L() - a[3]) - Math.abs(L() - b[3]));
+    }).forEach(function (b) {
       if (seen[b[1]]) return; seen[b[1]] = 1; out.push(b);
     });
     return out;
@@ -74,13 +76,15 @@
 
   // ---------------------------------------------------------------- Next ranks
   function teachHtml(k, i) {
-    var a = D.a[k], ts = teachers(k, i), ok = ts.filter(function (b) { return !high(b); });
+    var a = D.a[k], ts = teachers(k, i), pl = a[4][i][1];
     if (!ts.length) return '<p class="hp-none">' + (a[3] ? 'New in Forever: no beast in our data teaches it yet.' : 'No beast in our data teaches this rank.') + '</p>';
-    var pool = ok.length ? ok : ts, show = S.more[k + ':' + i] ? pool : pool.slice(0, 4);
-    return '<div class="hp-tl"><span class="hp-tlh">' + (ok.length ? 'Tame to learn it' : 'Taught by beasts above your level') + '</span>' + show.map(function (b) {
+    var show = S.more[k + ':' + i] ? ts : ts.slice(0, 4);
+    return '<div class="hp-tl"><span class="hp-tlh">Tame to learn it</span>' + show.map(function (b) {
+      // too high: you can't tame it yet; below the rank's pet level: your pet learns it only once it reaches that level (Classic's rule)
+      var note = high(b) ? 'too high to tame yet' : b[3] < pl ? 'your pet learns it at ' + pl : '';
       return '<button type="button" class="hp-tb' + (high(b) ? ' hi' : '') + (gold(b) ? ' el' : '') + '" data-b="' + b[0] + '" title="Show it on the map">' + ic(FAM[b[4]][2], 'hp-tfi') +
-        '<b>' + esc(b[1]) + '</b><small>' + lv(b).replace('Level ', '') + ' · ' + esc(D.z[b[6]][0]) + (tag(b) ? ' · ' + tag(b) : '') + '</small></button>';
-    }).join('') + (pool.length > show.length ? '<button type="button" class="hp-more" data-more="' + k + ':' + i + '">+' + (pool.length - show.length) + ' more</button>' : '') + '</div>';
+        '<b>' + esc(b[1]) + '</b><small>' + lv(b).replace('Level ', '') + ' · ' + esc(D.z[b[6]][0]) + (tag(b) ? ' · ' + tag(b) : '') + (note ? ' · <i>' + note + '</i>' : '') + '</small></button>';
+    }).join('') + (ts.length > show.length ? '<button type="button" class="hp-more" data-more="' + k + ':' + i + '">and ' + (ts.length - show.length) + ' more</button>' : '') + '</div>';
   }
   function abilityRow(k) {
     var a = D.a[k], rk = a[4], bi = best(k), si = S.sel[k] != null ? S.sel[k] : (bi >= 0 ? bi : 0), r = rk[si];
@@ -257,7 +261,7 @@
     var pw = function (it) { return it.m ? R * (1.25 + .5 * (String(it.m.length).length + 7) * .56 * .9) : R; };
     items.forEach(function (it) {
       var x = it.x, y = it.y, bst = [x, y], hw = pw(it);
-      var free = function (q) { return put.every(function (o) { return Math.abs(o[0] - q[0]) >= .95 * (o[2] + hw) || Math.abs(o[1] - q[1]) >= 1.9 * R; }); };
+      var free = function (q) { return put.every(function (o) { return Math.abs(o[0] - q[0]) >= o[2] + hw + .45 * R || Math.abs(o[1] - q[1]) >= 2.6 * R; }); };   // a clear gap (about 5 px), never touching
       if (!free(bst)) {
         search: for (var ring = 1; ring <= 4; ring++) for (var k = 0; k < 12; k++) {
           var an = k / 12 * 2 * Math.PI - Math.PI / 2, q = [x + Math.cos(an) * ring * 2 * R, y + Math.sin(an) * ring * 2 * R];
