@@ -590,6 +590,7 @@ def main():
     for s, d in shards.items():
         json.dump(d, open(os.path.join(OUT, 'q%02d.json' % s), 'w'), separators=(',', ':'), ensure_ascii=False)
     json.dump({'q': index}, open(os.path.join(OUT, 'index.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
+    import quest_mine; quest_mine.write_mine(recs)      # Your quests: whole chains for the Quests page (12 Dec)
     dropped_report('quests', DROPPED)
     print('Quest pages: %d quests, %d data files' % (len(recs), len(shards)))
     return recs
