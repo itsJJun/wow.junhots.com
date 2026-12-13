@@ -310,7 +310,10 @@ def export(data_dir):
     if os.path.exists(qp):
         qa = json.load(open(qp))['q']
         qq = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
-        if os.path.exists(qq): fill_spots(qa, json.load(open(qq, encoding='utf-8')))
+        if os.path.exists(qq):
+            qdb0 = json.load(open(qq, encoding='utf-8'))
+            fill_spots(qa, qdb0)
+            real_spots(qa, qdb0)
         def spot(v): return [None] * 3 if not (v and len(v) > 2 and v[2]) else [v[2][0], int(round(v[2][1])), int(round(v[2][2]))]
         b = [hdr, 'local Q = {}; ns.QA = Q\n']
         for q in sorted(qa, key=int):
@@ -379,6 +382,29 @@ def zone_world(fit, z, mx, my):
     if not f: return None
     c, kx, ky = f
     return [c, kx[0] * my + kx[1], ky[0] * mx + ky[1]]
+
+
+def real_spots(qa, qdb):
+    """Quest people whose real spot isn't the quest data's (shown at the zone map's edge, so the data has them on the
+    beach: Sebastian Jurgens stands on an oil rig out at sea, Jun 6 Dec). scripts/data/guide-npc-spots.json, from Jun's
+    own game: their giver/hand-in spot moves there (world yards; the map spot stays on the zone map's edge, where the
+    game draws them). By the person's id in Questie's quest data (other people share the name). Changes qa in place;
+    returns how many spots it moved."""
+    sp = os.path.join(REPO, 'scripts/data/guide-npc-spots.json')
+    if not (qdb and os.path.exists(sp)): return 0
+    real = {v['id']: v for k, v in json.load(open(sp)).items() if not k.startswith('_')}
+    Q, n = qdb['Quest'], 0
+    for k, x in qa.items():
+        z = Q.get(k) or {}
+        for pi, key, who in ((18, '3', 8), (19, '2', 4)):
+            for a in (z.get(key) or []):
+                for nid in (a if isinstance(a, list) else [a]):
+                    r = real.get(nid)
+                    p = x[pi] if len(x) > pi else None
+                    if r and x[who] == (qdb['Npc'].get(str(nid)) or {}).get('1') and isinstance(p, list) and len(p) == 3:
+                        x[pi] = [p[0], p[1], [r['c'], r['wx'], r['wy']]]
+                        n += 1
+    return n
 
 
 def fill_spots(qa, qdb):
@@ -639,7 +665,7 @@ def export_l60(lines, ZN):
     qa = json.load(open(os.path.join(DATA, 'quests-all.json')))['q']
     qq = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
     qdb = json.load(open(qq, encoding='utf-8')) if os.path.exists(qq) else None
-    if qdb: fill_spots(qa, qdb)
+    if qdb: fill_spots(qa, qdb); real_spots(qa, qdb)
     fit = zone_fit(qa)
     stat = {}
     sf = sorted(glob.glob(os.path.join(SRC, 'blizzard-static', 'static-*.json.gz')))

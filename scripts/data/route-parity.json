@@ -354,11 +354,10 @@
    "why": "drawing the page"
   },
   "page:eitherDone": {
-   "addon": "Core.lua ns.EitherDone (0.3.42) / Live.lua ForMe",
+   "addon": "Core.lua ns.EitherDone (0.3.42; breadcrumbs ns.BREAD 0.3.105) / Live.lua ForMe: a quest not in your log and not done counts as done when one of its either/or partners is in your log or done (or a partner's other pre-quest is done), and a lead-in (breadcrumb, Questie Forever data) when the quest it leads to is in your log or done. Same as the page: the page adds it to doneQ, so all its lines go; the Guide's IsDone does the same per line.",
    "fp": "47aee5f212df",
-   "status": "todo",
-   "test": "train_test",
-   "why": "Not yet (6 Dec, Yuka Screwspigot with Ribbly Screwspigot in the log): a lead-in quest (BREAD, quest-extra 'b') counts as done once the quest it leads to is in your log or done, so it never shows as a line to do"
+   "status": "live",
+   "test": "train_test, breadcrumb_test"
   },
   "page:el": {
    "status": "page",

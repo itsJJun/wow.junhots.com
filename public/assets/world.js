@@ -42,7 +42,8 @@
   }
   function inBox(p) { return p[0] >= 0 && p[0] <= 100 && p[1] >= 0 && p[1] <= 100 * AR; }
   function at(c, wx, wy) { return S.z ? inZone(S.z, c, wx, wy) : outer(c, wx, wy); }
-  function pinAt(p) { if (S.z) return p[0] === S.z ? [p[1], p[2] * AR] : null; var w = zoneWorld(p[0], p[1], p[2]); return w && outer(w[0], w[1], w[2]); }
+  function pinAt(p) { if (S.z) return p[0] === S.z ? [Math.max(1, Math.min(99, p[1])), Math.max(1, Math.min(99, p[2])) * AR] : null;   // (a person off the zone map, out at sea: on its edge, as in the game)
+  var w = zoneWorld(p[0], p[1], p[2]); return w && outer(w[0], w[1], w[2]); }
 
   // ---------------------------------------------------------------- counts (your faction only when picked)
   function layerOf(k) { return D.L.filter(function (l) { return l[0] === k; })[0]; }

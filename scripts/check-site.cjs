@@ -50,6 +50,8 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..', 'public');
+// the Guide's people whose real spot is off their zone map (out at sea): may sit past the map's edge; "seaspots" checks them
+const SEA = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'data/guide-npc-spots.json'), 'utf8'))).filter(k => !k.startsWith('_')));
 const fails = [];
 const fail = (check, page, msg) => { fails.push(`${check} ${page}: ${msg}`); console.log(`  ✗ ${check} ${page}: ${msg}`); };
 const ok = (check, page, msg) => console.log(`  ✓ ${check} ${page}${msg ? ': ' + msg : ''}`);
@@ -573,7 +575,7 @@ print(json.dumps([
       if (!x || typeof x !== 'object') return;
       if (x.um && typeof x.x === 'number' && x.x >= 0) {
         if (!MAPS.has(String(x.um)) || !MINI[x.um]) noMap.push(`${Q[id].n}: ${x.z || x.um}`);
-        if (!(x.x > 0 && x.x < 100 && x.y > 0 && x.y < 100)) offMap.push(`${Q[id].n}: ${x.n} ${x.x},${x.y}`);
+        if (!(x.x > 0 && x.x < 100 && x.y > 0 && x.y < 100) && !SEA.has(x.n)) offMap.push(`${Q[id].n}: ${x.n} ${x.x},${x.y}`);
       }
       for (const v of Object.values(x)) walk(v, id);
     };
@@ -586,7 +588,7 @@ print(json.dumps([
       if (s[1] == null || s[1] < 0) continue;
       const z = N.z[s[0]];
       if (!z) { npcBad.push(`${n[0]}: zone ${s[0]} unknown`); continue; }
-      if (!(s[1] > 0 && s[1] < 100 && s[2] > 0 && s[2] < 100)) npcBad.push(`${n[0]}: ${z[0]} ${s[1]},${s[2]}`);
+      if (!(s[1] > 0 && s[1] < 100 && s[2] > 0 && s[2] < 100) && !SEA.has(n[0])) npcBad.push(`${n[0]}: ${z[0]} ${s[1]},${s[2]}`);
       if (z[1] && !NPCMAP.has(String(z[1]))) npcBad.push(`${n[0]}: ${z[0]} map missing`);
     }
     const dw = Object.values(N.z).find(z => z[0] === 'Deadwind Pass');
@@ -1008,6 +1010,8 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
     // drops that beat what you wear now (wowf.io idea #8): the same verdict as the Items pages, never on what you can't use
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.loot .tg.wu').length > 0), 10000);
+    // the marks settle once the whole file is read (the weapons come last): wait for the full verdict before reading them
+    await until(pg, () => pg.evaluate(() => /By level \d+/.test((document.getElementById('dans') || {}).textContent || '')), 8000);
     const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
     const line = await pg.evaluate(() => (document.getElementById('dans') || {}).textContent || '');
     const cls = await pg.evaluate(() => (document.getElementById('cls') || {}).value);
@@ -1682,7 +1686,7 @@ print(json.dumps([
   console.log('world: the World map: flights, boats, zeppelins, trainers, services');
   {
     const W = JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map', 'data', 'world.json'), 'utf8')), bad = [];
-    for (const l of W.L) for (const q of l[4]) { if (!W.z[q[0]]) bad.push(l[0] + ': zone ' + q[0]); if (!(q[1] >= 0 && q[1] <= 100 && q[2] >= 0 && q[2] <= 100)) bad.push(l[0] + ': spot ' + q[3]); }
+    for (const l of W.L) for (const q of l[4]) { if (!W.z[q[0]]) bad.push(l[0] + ': zone ' + q[0]); if (!(q[1] >= 0 && q[1] <= 100 && q[2] >= 0 && q[2] <= 100) && !SEA.has(q[3])) bad.push(l[0] + ': spot ' + q[3]); }
     for (const e of W.F.e) if (!W.F.n[e[0]] || !W.F.n[e[1]]) bad.push('flight route ' + e);
     const kinds = k => W.T.filter(t => t[0] === k).length, keys = W.L.map(l => l[0]);
     for (const k of ['inn', 'bank', 'ah', 'dun', 'quest', 'rare', 'c-warlock', 'c-druid', 'p-tailoring', 'p-firstaid']) if (!keys.includes(k)) bad.push('no layer ' + k);
@@ -1939,6 +1943,122 @@ print(json.dumps([
     got && r.chip && /(Friendly|Honored|Revered|Exalted) with \w/.test(r.row)
       ? ok('vendors', '/item/?v=best', 'Combat Rogue 44 Horde: a Vendors chip and a vendor pick with its reputation (' + r.row.replace(/^.*?Vendor/, 'Vendor').slice(0, 70) + ')')
       : fail('vendors', '/item/?v=best', JSON.stringify(r));
+    await pg.context().close();
+  }
+
+  // ---- gearrares: world rares' own gear is in the gear data and shows as a Rare source (board 13 Dec: 67 BoP pieces 61 rares drop had no stats) ----
+  console.log('gearrares: rare drops in the gear data, Gear upgrades, Best gear and the Rares page');
+  {
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'rares/data/rares.json'), 'utf8'));
+    const gb = /data-src="\/data\/(gear-[0-9a-f]+\.bin)"/.exec(fs.readFileSync(path.join(ROOT, 'gear-upgrades/index.html'), 'utf8'))[1];
+    const G = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(ROOT, 'data', gb))).toString()), GI = {};
+    G.items.forEach(x => { GI[x.i] = x; });
+    const miss = [], nosrc = [], nostat = []; let n = 0;
+    for (const r of R.r) for (const i of r[8]) {
+      const x = R.i[i]; if (!x[5]) continue; n++;
+      const g = GI[i];
+      if (!g) { miss.push(i + ' ' + x[0]); continue; }
+      if (!g.src.some(s => s.t === 'r' && s.id === r[0])) nosrc.push(i + ' ' + r[1]);
+      if (g.st && Object.keys(g.st).length && !Object.keys(x[5][0]).length) nostat.push(i + ' ' + x[0]);
+    }
+    !miss.length && !nosrc.length && !nostat.length
+      ? ok('gearrares', '/rares/', `all ${n} gear drops of the Rares page are in the gear data (${gb}), each with its rare as a source and the same stats on the Rares page`)
+      : fail('gearrares', '/rares/', JSON.stringify({ miss: miss.slice(0, 5), nmiss: miss.length, nosrc: nosrc.slice(0, 5), nnosrc: nosrc.length, nostat: nostat.slice(0, 5) }));
+  }
+  {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.context().addInitScript(() => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'MAGE', race: 2, spec: 'frost', level: 15, got: {} })));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    await pg.click('#srcChips [data-cat="rare"]'); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const rows = [...document.querySelectorAll('#toplist .trow')], a = document.querySelector('#toplist a[href^="/rares/?z="]');
+      return { n: +((document.querySelector('#srcChips [data-cat="rare"] .n') || {}).textContent || 0), rows: rows.length, names: rows.map(t => t.querySelector('.nm').textContent),
+        pill: [...document.querySelectorAll('#toplist .pill.rare')].length, icon: !!document.querySelector('#toplist .pill.rare .wf-i-rare'), link: a ? a.getAttribute('href') : '', inBtn: !!(a && a.closest('button')),
+        line: (document.querySelector('#toplist .pill.rare') || { parentElement: {} }).parentElement.textContent || '' }; });
+    r.n > 0 && r.rows > 0 && r.pill > 0 && r.icon && /^\/rares\/\?z=\w+&r=\d+$/.test(r.link) && !r.inBtn && r.names.includes("Adept's Gloves") && /level \d+ rare( elite)?/.test(r.line)
+      ? ok('gearrares', '/gear-upgrades/', `Frost Mage 15: Rares chip ${r.n}, Adept's Gloves among them, Rare tag + "${r.line.replace(/\s+/g, ' ').trim().slice(0, 80)}"`)
+      : fail('gearrares', '/gear-upgrades/', 'Frost Mage 15: ' + JSON.stringify({ ...r, names: r.names.slice(0, 6) }));
+    await pg.context().close();
+  }
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=15&fa=H', { waitUntil: 'load' });
+    const got = await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList tbody tr a[href^="/rares/?z="]')), 15000);
+    const r = await pg.evaluate(() => { const a = document.querySelector('#hqList tbody tr a[href^="/rares/?z="]');
+      return a ? { tag: a.previousElementSibling.textContent, row: a.closest('tr').textContent.replace(/\s+/g, ' ').trim().slice(0, 120), href: a.getAttribute('href') } : null; });
+    got && r && r.tag === 'Rare'
+      ? ok('gearrares', '/item/?v=best', 'Frost Mage 15 Horde: a pick from a rare, linked to its spot on the Rares page (' + r.row.slice(0, 70) + ')')
+      : fail('gearrares', '/item/?v=best', 'no rare pick for Frost Mage 15: ' + JSON.stringify(r));
+    if (got) {
+      await pg.click('#hqList tbody tr a[href^="/rares/?z="]');
+      const on = await until(pg, () => pg.evaluate(() => /^\/rares\//.test(location.pathname) && !!document.querySelector('.rr-q')), 15000);
+      const sel = on && await pg.evaluate(() => new URLSearchParams(location.search).get('r'));
+      on && sel && r.href.endsWith('r=' + sel) ? ok('gearrares', '/rares/', 'the link opens the Rares page on that rare') : fail('gearrares', '/rares/', 'link did not open the rare: ' + JSON.stringify({ on, sel, href: r && r.href }));
+    }
+    await pg.context().close();
+  }
+
+  // ---- seaspots: quest people off the zone map stand at their real spot, the Guide's (board 13 Dec: Sebastian Jurgens' oil rig) ----
+  console.log('seaspots: NPC cards, quest pages and the world map agree with the Guide on people off the zone map');
+  {
+    // data: scripts/data/guide-npc-spots.json (the Guide's, world yards) = public/data/npcs.json = quest pages = world map
+    const SP = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'scripts/data/guide-npc-spots.json'), 'utf8'));
+    const WH = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'scripts/data/guide-npc-where.json'), 'utf8'));
+    const MI = JSON.parse(fs.readFileSync(path.join(ROOT, 'level-route/data/maps/mini.json'), 'utf8')).um;
+    const NP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/npcs.json'), 'utf8'));
+    const WM = JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map/data/world.json'), 'utf8'));
+    const QS = fs.readdirSync(path.join(ROOT, 'quest/data')).filter(n => /^q\d\d\.json$/.test(n)).map(n => JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data', n), 'utf8')));
+    const CONT = { 0: [-16000, 7466.6, -19199.9, 16000], 1: [-11733.3, 12799.9, -19733.2, 17066.6] };
+    const ppl = Object.entries(SP).filter(([k]) => !k.startsWith('_')).map(([n, v]) => ({ n, ...v })), byId = {}, byName = {};
+    ppl.forEach(p => { byId[p.id] = p; byName[p.n] = p; });
+    const zxy = (um, p) => { const b = MI[um]; return b && b[0] === p.c ? [(b[4] - p.wy) / (b[4] - b[2]) * 100, (b[3] - p.wx) / (b[3] - b[1]) * 100] : null; };
+    const near = (a, b, d = 0.15) => a && b && Math.abs(a[0] - b[0]) <= d && Math.abs(a[1] - b[1]) <= d;
+    const offm = (x, y) => x < 0 || x > 100 || y < 0 || y > 100;
+    const bad = [], stray = [], seen = { card: 0, quest: 0, world: 0 };
+    for (const p of ppl) {   // NPC card
+      const e = NP.n[p.id];
+      if (!e || e[0] !== p.n) { bad.push('card: no ' + p.n + ' ' + p.id); continue; }
+      const s = e[3][0], z = NP.z[s[0]] || [], want = zxy(z[1], p);
+      if (!want || !near([s[1], s[2]], want)) bad.push('card ' + p.n + ': ' + s.slice(1, 3) + ' want ' + (want || []).map(v => v.toFixed(1))); else seen.card++;
+    }
+    for (const sh of QS) for (const [id, q] of Object.entries(sh)) for (const key of ['s', 't']) {   // quest pages: spot, continent pin, Guide's words
+      const w = q[key]; if (!w || w.k !== 'n' || w.x == null || !w.um) continue;
+      const p = byId[w.id] && byId[w.id].n === w.n ? byId[w.id] : null;
+      if (!p) { if (offm(w.x, w.y)) stray.push(id + ' ' + w.n + ' ' + w.x + ',' + w.y); continue; }
+      const want = zxy(w.um, p), k = CONT[p.c], cp = [(k[3] - p.wy) / (k[3] - k[2]) * 100, (k[1] - p.wx) / (k[1] - k[0]) * 100];
+      const words = offm(w.x, w.y) && WH[p.n] ? w.sea === WH[p.n].where : !offm(w.x, w.y) || !WH[p.n];
+      if (!near([w.x, w.y], want) || !w.pin || !near([w.pin[3], w.pin[4]], cp, 0.05) || !words) bad.push('quest ' + id + ' ' + key + ' ' + p.n + ': ' + [w.x, w.y] + ' pin ' + (w.pin || []).slice(3) + ' sea ' + !!w.sea);
+      else seen.quest++;
+    }
+    for (const l of WM.L) for (const pt of (Array.isArray(l[4]) ? l[4] : [])) {   // world map (by name)
+      const p = byName[pt[3]]; if (!p) continue;
+      const want = zxy(pt[0], p); if (!want) continue;
+      if (!near([pt[1], pt[2]], want)) bad.push('world ' + p.n + ': ' + pt.slice(1, 3)); else seen.world++;
+    }
+    const offAll = ppl.filter(p => { const e = NP.n[p.id], z = e && NP.z[e[3][0][0]]; const xy = z && zxy(z[1], p); return xy && offm(xy[0], xy[1]); });
+    const notSea = offAll.filter(p => !/\bsea\b/i.test(p.src || ''));
+    !bad.length && !stray.length && !notSea.length && seen.card === ppl.length && seen.quest >= 5 && offAll.some(p => p.n === 'Sebastian Jurgens')
+      ? ok('seaspots', '/quest/', `${ppl.length} of the Guide's people at their real spot: ${seen.card} NPC cards, ${seen.quest} quest givers / hand-ins, ${seen.world} world map pins; ${offAll.length} off the zone map (${offAll.map(p => p.n).join(', ')})`)
+      : fail('seaspots', '/quest/', JSON.stringify({ bad: bad.slice(0, 6), stray: stray.slice(0, 6), notSea: notSea.map(p => p.n), seen }));
+    // the look: Mechanical Romance's hand-in pin sits on the map's edge with an arrow out to sea, the step says where he is
+    const pg = await newPage();
+    await pg.goto(BASE + 'quest/84137', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.hq-off')), 10000);
+    const r = await pg.evaluate(() => {
+      const off = document.querySelector('.hq-off'), st = off && off.closest('.hq-s'), m = st && st.querySelector('.hq-map'), pin = m && m.querySelector('.hq-pin.end');
+      if (!pin) return { off: !!off };
+      const mr = m.getBoundingClientRect(), pr = pin.getBoundingClientRect(), ar = off.getBoundingClientRect();
+      const inside = b => b.left >= mr.left - 1 && b.right <= mr.right + 1 && b.top >= mr.top - 1 && b.bottom <= mr.bottom + 1;
+      return { off: true, pin: inside(pr), arrow: ar.top >= mr.top && ar.top <= mr.bottom - 20, rot: off.style.transform, sub: st.querySelector('.hq-st p').textContent,
+        fact: (st.querySelector('.hq-sea') || {}).textContent || '', no125: !/\b125\b/.test(st.querySelector('.hq-st').textContent) };
+    });
+    r.off && r.pin && r.arrow && /rotate\(90/.test(r.rot) && /out at sea/.test(r.sub) && /oil rig out at sea/.test(r.fact) && r.no125
+      ? ok('seaspots', '/quest/84137', 'Mechanical Romance: Sebastian Jurgens\' pin on the Tanaris map edge, arrow pointing south, "' + r.fact.slice(0, 60) + '…"')
+      : fail('seaspots', '/quest/84137', JSON.stringify(r));
+    await pg.hover('.hq-s:has(.hq-off) .hq-hn[data-npc]');
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-npc-map .ws-npc-off')), 8000);
+    const c = await pg.evaluate(() => { const m = document.querySelector('.ws-npc-map'); return m ? { cap: (m.querySelector('span.s') || {}).textContent || '', arrow: !!m.querySelector('.ws-npc-off') } : null; });
+    c && c.arrow && /^Out at sea · 1,1\d0 yd south$/.test(c.cap)
+      ? ok('seaspots', '/quest/84137', 'his NPC card: marker on the edge, arrow out, "' + c.cap + '"') : fail('seaspots', '/quest/84137', 'NPC card: ' + JSON.stringify(c));
     await pg.context().close();
   }
 
@@ -2662,6 +2782,41 @@ print(json.dumps([
     pg.errs.length || pg2.errs.length ? fail('talents', '/' + p, pg.errs.concat(pg2.errs).join(' | ')) : 0;
     await pg.context().close(); await pg2.context().close();
   }
+
+  // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
+  // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
+  // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.
+  console.log('taps: 390 px phone, 40 px taps');
+  let tapBad = 0;
+  for (const p of list.concat(['quest/166', 'item/19971'])) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    try { await pg.goto(BASE + p, { waitUntil: 'load', timeout: 20000 }); } catch (e) { fail('taps', '/' + p, 'did not load'); await ctx.close(); continue; }
+    await pg.waitForTimeout(1200);
+    const r = await pg.evaluate(() => {
+      const wide = document.documentElement.scrollWidth > innerWidth + 1, small = {};
+      for (const e of document.querySelectorAll('button, input:not([type=hidden]), select, [role=button], summary, a')) {
+        const b = e.getBoundingClientRect(), cs = getComputedStyle(e);
+        if (!b.width || !b.height || b.height >= 39.5 || cs.visibility === 'hidden' || e.closest('[hidden]')) continue;
+        if (cs.display === 'inline' && (e.tagName === 'BUTTON' || (e.tagName === 'A' && !e.querySelector('img')))) continue;   // text link in a sentence
+        if ((b.width <= 2 && b.height <= 2) || (cs.opacity === '0' && cs.pointerEvents === 'none')) continue;   // hidden file input, tab radio
+        if (e.type === 'checkbox' && e.matches('li > input[data-r]')) {   // route step ticks: short rows, the whole row is the tap
+          e.scrollIntoView({ block: 'center' }); const l = e.closest('li').getBoundingClientRect(), t = document.elementFromPoint(l.right - 6, l.top + l.height / 2);
+          if (t === e) continue;
+        }
+        if ((e.type === 'checkbox' || e.type === 'radio') && e.closest('label') && e.closest('label').getBoundingClientRect().height >= 39.5) continue;
+        e.scrollIntoView({ block: 'center' });
+        const c = e.getBoundingClientRect(), d = (40 - c.height) / 2 - .5, x = c.left + c.width / 2, hit = y => { const t = document.elementFromPoint(x, y); return t && (t === e || e.contains(t)); };
+        if (hit(c.top - d) && hit(c.bottom + d)) continue;   // taller invisible tap area
+        const k = (e.closest('[id]') ? '#' + e.closest('[id]').id + ' ' : '') + e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.split(' ')[0] : '');
+        small[k] = Math.min(small[k] || 99, Math.round(c.height));
+      }
+      return { wide, small: Object.entries(small).slice(0, 5).map(([k, v]) => k + '=' + v) };
+    });
+    if (r.wide) { tapBad++; fail('taps', '/' + p, 'wider than a 390 px phone'); }
+    if (r.small.length) { tapBad++; fail('taps', '/' + p, 'taps under 40 px: ' + r.small.join(', ')); }
+    await ctx.close();
+  }
+  if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone with 40 px taps');
 
   // ---- tlook: Talent planner polish (12 Dec, wowf.io look check): class icons on the class chips, tree titles in the heading font, 40px taps on a phone ----
   console.log('tlook: talent planner look');
