@@ -668,3 +668,18 @@ html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6
   html.ws-site li > input[type=checkbox]:is([data-r], [data-rh]):focus-visible { outline: none; }
   html.ws-site li > input[type=checkbox]:is([data-r], [data-rh]):focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }   /* (these clip, or carry their own ::after) */
 }
+
+
+/* A card that opens over or among other cards (hover peek, or clicked open) stands clearly apart from the ones behind it
+   (8 Dec, Jun: Lesser Wizard Oil on Profession leveling, Crimson Felt Hat in Compare every slot and Wool Cloth in Materials
+   blended into their neighbours): a lighter solid face, a light edge and a dark halo that pushes the cards behind back.
+   Gold stays for what it already means (a best pick), so it is not reused for "open". A card the hover preview only
+   half covers fades out (.wf-under), so no cut-off text shows below the preview. */
+html.ws-site .wf-peek { border-radius: 8px !important; background-color: var(--hover) !important; background-image: none !important; border: 1px solid color-mix(in srgb, var(--ink) 34%, var(--line2)) !important; border-image: none !important;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .6), 0 0 48px 14px rgb(0 0 0 / .55), 0 26px 50px -10px rgb(0 0 0 / .8) !important; }
+html.ws-site .wf-open:not(.wf-peek) { background-color: var(--hover) !important; border-image: none !important; border: 1px solid color-mix(in srgb, var(--ink) 28%, var(--line2)) !important;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .5), 0 12px 30px -8px rgb(0 0 0 / .7) !important; }
+html.ws-site .best:is(.wf-peek, .wf-open) { border-color: var(--accent) !important; }
+.wf-under { opacity: 0 !important; transition: opacity .12s; }
+@media (prefers-reduced-motion: reduce) { .wf-under { transition: none; } }
+html.ws-site[data-theme="light"] .wf-peek { box-shadow: 0 0 0 1px rgb(60 40 10 / .15), 0 0 40px 10px rgb(60 40 10 / .18), 0 22px 44px -8px rgb(60 40 10 / .4) !important; }
