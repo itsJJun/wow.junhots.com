@@ -331,6 +331,12 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:dunAfter": {
+   "addon": "UI.lua ns.AfterText: a hand-in whose objective is done inside a dungeon stop ahead says \"after <stop>\" (not do it first)",
+   "fp": "b269c5c73b5c",
+   "status": "live",
+   "test": "dun_gps_test, notes_test"
+  },
   "page:dunLate": {
    "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. Test: dun_gps_test.py",
    "fp": "9e4ecefc1c8c",
@@ -484,8 +490,8 @@
   "page:hereFirst": {
    "addon": "Core.lua HereFirst (0.3.108): same rule (forward stops in your zone whose open lines are all your log quests' objectives / ready hand-in, travel saved vs the route's bend, HF_TIE 30 / HF_KEEP 45). Page 12 Dec differs: a hand-in goes only with every open objective of its quest (an objective at a stop held by other lines keeps the hand-in back; trip sweep 'hand-in without its objective'): guide asked to match. Page 12 Dec also: a stop's answer (put first or not) holds until the game files change (HFANS, saved at holdSave), so a tick never flips another stop in or out; a new stop gets a fresh answer; a hand-in waiting on objectives outside the set drops out. Guide matches (13 Dec): a hand-in only with every open objective of its quest (Core HereFirst Set, 0.3.108+); the answer holds until your log, the stop you go on from, the zone, level or done count change (hfHold), so a tick never flips a stop in or out: here_first_tick_test (Jun's save at Everlook, 60 line ticks + 40 whole stops, 0 flips; fails without the hold). Side trips go on from the trip's own stop (Live.lua from S.fromStop), not the stops put first.",
    "fp": "2f854efc7d55",
-   "test": "here_first_test, hf_handin_test, here_first_tick_test",
-   "status": "live"
+   "status": "live",
+   "test": "here_first_test, hf_handin_test, here_first_tick_test"
   },
   "page:hidden": {
    "status": "paste",
@@ -542,8 +548,8 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
-   "fp": "d97648304865",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list. 13 Dec: hand-in tags talk first (talkTo) / after <dungeon stop> (dunAfter), the not-finished tag only without them",
+   "fp": "6cbef723f6c5",
    "status": "live",
    "test": "notes_test, window_test"
   },
@@ -677,7 +683,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"
@@ -722,6 +728,12 @@
   "page:onTheWay": {
    "status": "paste",
    "why": "hand-ins moved onto the way"
+  },
+  "page:onWay": {
+   "addon": "Live.lua OnWay: a ready hand-in the route hands in later is copied to the first stop ahead within 80 yd of its NPC (not a dungeon stop). Page 13 Dec (from closed PR 241): not for one already handed in at the stop you're at (near / city / on the trip there); a far detour offered now still gets its copy ahead, and a copy in the next 3 stops counts as 'soon' for the far offer (Core.lua PullStop Soon)",
+   "fp": "b30d831fd97d",
+   "status": "live",
+   "test": "on_way_test"
   },
   "page:oneDo": {
    "status": "page",
@@ -850,8 +862,8 @@
    "why": "reading game files on the page (the addon reads the game itself)"
   },
   "page:readyHere": {
-   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in",
-   "fp": "93893d207774",
+   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in. 13 Dec: a stop ahead shows the onWay copies (rhFu follow-ups); a far one is not offered when an onWay copy in the next 3 stops hands it in",
+   "fp": "c0f40e1bfd54",
    "status": "live",
    "test": "off_route_test, pull_far_test, ready_here_test"
   },
@@ -872,6 +884,12 @@
   "page:rfTick": {
    "status": "page",
    "why": "ticks on the page; the addon reads pickups from the game"
+  },
+  "page:rhFu": {
+   "addon": "ns.FollowUps: with each early hand-in, the route's pickups the same NPC gives right after it (split out of readyHere 13 Dec so onWay copies get them too)",
+   "fp": "fce028a259b8",
+   "status": "live",
+   "test": "follow_test, ready_here_test"
   },
   "page:rhLines": {
    "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"; follow-up pickups at the same NPC: ported 0.3.40 (ns.FollowUps)",
@@ -1026,6 +1044,12 @@
   "page:stopHtml": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:talkTo": {
+   "addon": "Core.lua ns.TalkTo + UI.lua row tag: a hand-in whose quest needs only a talk says \"talk first: talk to X, then pick the chat option\"",
+   "fp": "d7b69b7886cb",
+   "status": "live",
+   "test": "talk_test"
   },
   "page:thenHtml": {
    "status": "page",
