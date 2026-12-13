@@ -11,6 +11,7 @@
 //   census, census:try   the daily level census from classicplus.io (src/census.js)
 //   bliz:p:<region>      hourly prices for every auction house in the region (us, eu) from Blizzard's Battle.net API,
 //   bliz:h:<region>      and 14 days of history: bundles posted by the GitHub job scripts/blizzard_prices.py (src/bliz.js)
+//   bliz:s:<region>      the same history in 100 shards per house (item id % 100), read one at a time by /api/blizhs
 //   bliz:latest          (old) the first version's prices for US house 113 only, until the bundles arrive
 //   fah:<house>:<slot>   hourly prices from Forever AH (Blizzard's auction data), one slot of the market table each (src/fah.js)
 // Secrets (set in the Cloudflare dashboard, never in the repo): ADMIN_PASSWORD, TURNSTILE_SECRET.
@@ -20,7 +21,7 @@ import { CENSUS_PAGES, censusPage, refreshCensus, fullCensus } from './census.js
 import { questPage } from './quest.js';
 import { dbPage } from './dbpage.js';
 import { refreshFah, fahPrices } from './fah.js';
-import { storeBundle, section, houses, parseHouse, kickPriceJob } from './bliz.js';
+import { storeBundle, section, shard, houses, parseHouse, kickPriceJob } from './bliz.js';
 import { kickOwnWeights } from './ownweights.js';
 import { travelCode } from './travelreport.js';
 
@@ -103,7 +104,7 @@ async function admin(request, env, url) {
     await env.WOW.put('sfx:latest', JSON.stringify(merged));
     return json({ ok: true, at: merged.at, count: Object.keys(merged.items).length, full: merged.full });
   }
-  // hourly Blizzard bundles from the GitHub job (scripts/blizzard_prices.py, src/bliz.js): ?r=us|eu&k=p|h
+  // hourly Blizzard bundles from the GitHub job (scripts/blizzard_prices.py, src/bliz.js): ?r=us|eu&k=p|h|s
   if (p === '/api/admin/bliz' && request.method === 'POST' && url.searchParams.get('r')) {
     const res = await storeBundle(request, env, url);
     return json(res.body, res.status);
@@ -250,6 +251,12 @@ const worker = {
           if (v) return new Response(v, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300' } });
         }
         return json({ error: 'No prices yet.' }, 404);
+      }
+      // one shard of a house's history: /api/blizhs/us-113/42 = items with id % 100 = 42 (the shard in the path, 6 Dec)
+      if (p.startsWith('/api/blizhs/') && request.method === 'GET') {
+        const m = /^\/api\/blizhs\/((?:us|eu)-\d{3})\/(\d{1,2})$/.exec(p), hs = m && parseHouse(m[1]);
+        if (!hs) return json({ error: 'Bad house or shard.' }, 400);
+        return (await shard(env, hs[0], hs[1], +m[2])) || json({ error: 'No shard.' }, 404, { 'cache-control': 'public, max-age=60' });
       }
       if (p === '/api/blizfp' && request.method === 'GET') {
         const res = await section(env, 'p', url.searchParams.get('r') || 'us', 'fp');

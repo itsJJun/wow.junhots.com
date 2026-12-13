@@ -35,7 +35,7 @@ import db_cdb
 
 rows = lambda f: csv.DictReader(open(f, encoding='utf-8'))
 # ("High Test": High Test Eternium Fishing Line is a real Stranglethorn fishing prize)
-JUNK = re.compile(r'(?<!High )\btest\b|\b(unused|deprecated|nyi|zzold|placeholder|reuseme|debug)\b|^monster -|^\[|^zz|^tes |\(old\)', re.I)
+JUNK = re.compile(r'(?<!High )\btest\b|\b(unused|deprecated|nyi|zzold|placeholder|reuseme|debug)\b|^monster -|^\[|^zz|^tes |\(old\)|^template item$', re.I)   # (Template Item: a blank green chest with no icon, 12 Dec sweep)
 JUNK2 = re.compile(r'\bPH\b|^OLD\b|\bQA\b|\bDEV\b|^NPC |\bDNT\b|\bTMP\b|\bUNUSED\b|^\d+ (Green|Blue|Epic|Purple)\b')
 QUAL = {'poor': 0, 'common': 1, 'uncommon': 2, 'rare': 3, 'epic': 4, 'legendary': 5}
 SLOT = {1: 'Head', 2: 'Neck', 3: 'Shoulder', 4: 'Shirt', 5: 'Chest', 6: 'Waist', 7: 'Legs', 8: 'Feet', 9: 'Wrist', 10: 'Hands',
@@ -631,6 +631,17 @@ def main():
         rindex[sp] = [x['n'], x['p'], x['l'], (x.get('it') or [0, '', 1, x['ic']])[3] or x['ic'], (x.get('it') or [0, '', r.get('q') and QUAL.get(r['q'], 1) or 1])[2], hb, x['cat'], x['sl'], (x.get('it') or [0])[0], (x.get('it') or [0, 0, 0, 0, 1])[4], [[a[0], a[4], a[5]] for a in x['r']]]
         if x.get('cd'): rindex[sp].append(x['cd'][0])
 
+    # a box named under "Comes in" gets its own page too, with what's inside (12 Dec sweep: 1,368 "Comes in" links to
+    # 149 boxes went to a 404 page: Sturdy Junkbox, the Darkmoon prizes, Message in a Bottle, Small Locked Chest...)
+    inside = collections.defaultdict(list)
+    for i in sorted(keep):
+        for r in (items[i].get('src') or {}).get('ct') or []: inside[r[0]].append(cardc(i) + [r[4]])
+    for c, got in inside.items():
+        if c not in items: continue
+        items[c]['in'] = sorted(got, key=lambda r: (-(r[4] or 0), r[1]))[:100]
+        if len(got) > 100: items[c]['inn'] = len(got)
+        keep.add(c)
+
     # ---- write
     for d in ('item/data', 'recipe/data'): os.makedirs(os.path.join(PUB, d), exist_ok=True)
     def shards(prefix, recs_):
@@ -684,6 +695,12 @@ def main():
                 ss.append(['c', craft_lv(sr.get('sk')), 0, 0, sr['p'], sr.get('sk') or 0, 1 if sr.get('bop') else 0])
             elif t == 'b':
                 ss.append(['b', 0, 0, 0])
+            elif t == 'r':   # a world rare's own loot: [kind, its level, 0, 0, rare, zone, npc id, Rares page zone key]
+                ss.append(['r', (sr.get('lv') or [0])[0], 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')), sr['id'], sr.get('zk') or ''])
+            elif t == 'v':   # [kind, level, side, class mask, vendor, zone, [faction name, standing] or 0, price]
+                rp = sr.get('rp')
+                ss.append(['v', 0, sr.get('sd') if sr.get('sd') in (1, 2) else 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')),
+                           [GDB.get('fac', {}).get(str(rp[0]), ''), rp[1]] if rp else 0, sr.get('p') or 0])
         if not ss: continue
         e = [g['st'], g['w'][0] if g.get('w') else 0, g['w'][1] if g.get('w') else 0, g.get('cm') or 0, ss]
         if g.get('rs'): e.append(g['rs'])
