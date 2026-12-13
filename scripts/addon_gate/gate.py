@@ -180,6 +180,16 @@ def stack_unlabelled(lines):
     return out
 
 
+ROLL_RE = re.compile(r'([A-Za-z_][\w.]*)\s*=\s*math\.floor\(\s*\(*\s*([A-Za-z_][\w.]*)\s*\+\s*[^\n]*?\b(?:dt|el|elapsed|elapsedTime)\b')
+
+
+def rounds_own_place(lines):
+    """(Jun 6 Dec, Market 0.9.75 ticker "freezes and lags a lot") lines where a running place is rounded and fed back
+    each frame: "x = math.floor((x + dt * speed) * 2 + 0.5) / 2". At a high frame rate a frame's move rounds back to
+    nothing, so it stands still, then lurches when the frame rate dips."""
+    return [i for i, ln in enumerate(lines, 1) for m in [ROLL_RE.search(ln)] if m and m.group(1) == m.group(2)]
+
+
 LOADED_RE = re.compile(r'(?:IsAddOnLoaded|IsLoaded)\s*\(\s*"([^"]+)"\s*\)')
 
 
@@ -203,6 +213,49 @@ def defers_to(lines):
                 if hit and not re.search(r'\bnot\s*\(?[^\n]*' + re.escape(other), t[:hit.end()]):
                     out.append((j, other))
                     break
+    return out
+
+
+def load_deprecated():
+    p = os.path.join(HERE, 'deprecated_globals.txt')
+    if not os.path.exists(p):
+        return set()
+    return {ln.strip() for ln in open(p) if ln.strip() and not ln.startswith('#')}
+
+
+def _blank_strings(ln):
+    return re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', '""', ln)
+
+
+def deprecated_uses(src, deprecated):
+    """[(line, name)]: a deprecated-only global used anywhere but as the fallback after the current call. A guard alone
+    ("if ChatEdit_InsertLink then ...") is not enough: with the cvar off the feature silently does nothing (Travel
+    1.12.52 banners). Fine: "(Current) or OldName", "OldName or (Current)", an "elseif"/"else" branch after the current
+    call, a local or a function of the same name."""
+    if not deprecated:
+        return []
+    code = FP.strip_comments(src)
+    lines = [_blank_strings(x) for x in code.split('\n')]
+    pat = re.compile(r'(?<![\w.:])(' + '|'.join(sorted(map(re.escape, deprecated), key=len, reverse=True)) + r')\b(?!\s*=[^=])')
+    out = []
+    for n, ln in enumerate(lines, 1):
+        for m in pat.finditer(ln):
+            name, before = m.group(1), ln[:m.start()]
+            if re.search(r'\blocal\s+(?:[\w,\s]*,\s*)?' + name + r'\b', code) or re.search(r'\bfunction\s+' + name + r'\b', code):
+                continue
+            if re.search(r'\bor\s*\(?\s*$', before) or re.search(r'\belseif\b|\belse\b', before):
+                continue
+            # a later alternative after the current call: "(SB.IsSpellKnown(id)) or (IsPlayerSpell and IsPlayerSpell(id))"
+            if re.search(r'\b\w+\s*\.\s*\w+\s*\(.*\bor\b', before):
+                continue
+            # first in an "or" chain that also holds the current call: "IsPlayerSpell or (C_SpellBook and ...) or ..."
+            if re.match(r'\s*\)?\s*or\b', ln[m.end():]) and re.search(r'\bC_\w+\s*\.\s*\w+|\b[A-Z]\w*Util\s*\.\s*\w+', ln[m.end():]):
+                continue
+            prev = [x.strip() for x in lines[max(0, n - 4):n - 1] if x.strip()]
+            if prev and (prev[-1] == 'else' or prev[-1].startswith('elseif')) and not re.match(r'\s*(if|elseif)\b', ln):
+                continue
+            if (n, name) not in out:
+                out.append((n, name))
     return out
 
 
@@ -328,6 +381,19 @@ def check_static(d, fp, rep, others):
                     else:
                         rep.warn(f'{at}: calls the old global {old}() unguarded; newer clients moved it to {new}. Use '
                                  f'"({new.split(".")[0]} and {new}) or {old}" or guard it')
+    # 3a. (6 Dec, Travel 1.12.53 banners never showed) globals Forever has only with cvar loadDeprecationFallbacks
+    deprecated = load_deprecated()
+    for rel, s in sorted(srcs.items()):
+        if '/Libs/' in '/' + rel and 'JunhotsKit' not in rel:
+            continue
+        if len(s) > 400 * 1024 and s.count('function') < len(s) / 20000:
+            continue
+        for n, name in deprecated_uses(s, deprecated):
+            if not suppressed(s.split('\n'), n):
+                rep.err(f'{rel}:{n}: uses {name}, which WoW Forever only has when the cvar loadDeprecationFallbacks is on '
+                        f'(off by default), so this does nothing for most players, guarded or not (Travel 1.12.52 banners). '
+                        f'Call the current API first and keep {name} only as the fallback after it '
+                        f'("(Current) or {name}" / "elseif {name} then"), or mark "-- gate: ok <why>"')
     # 3b. (Jun 6 Dec) two Market bugs, as classes: checked in every addon's code
     for rel, s in sorted(srcs.items()):
         if '/Libs/' in '/' + rel or (len(s) > 400 * 1024 and s.count('function') < len(s) / 20000):
@@ -339,6 +405,11 @@ def check_static(d, fp, rep, others):
                 rep.err(f'{rel}:{n}: shows a stack count (×N) next to a price without saying which it is: say "each" or '
                         f'"total" (Jun 5 Dec, Bags full "Shed Lizard Skin ×2  vendor 4s 4c": "if it\'s x2 it should say how '
                         f'much total"), or mark "-- gate: ok <why>"')
+        for n in rounds_own_place(lines):
+            if not suppressed(raw, n):
+                rep.err(f'{rel}:{n}: rounds a moving place and keeps the rounded value, each frame: at a high frame rate '
+                        f'the move rounds to nothing and it stands still, then jumps (Jun 6 Dec, Market ticker "freezes '
+                        f'and lags a lot"). Keep the exact place and round only where it is drawn, or mark "-- gate: ok <why>"')
         for n, other in defers_to(lines):
             if not suppressed(raw, n):
                 rep.err(f'{rel}:{n}: hides its own feature when {other} is loaded. Another addon\'s data can be gone (Jun '

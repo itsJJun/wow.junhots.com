@@ -123,27 +123,70 @@
     svg.querySelectorAll('.gm-hd').forEach(function (e) { e.setAttribute('radius', f2(2 / k)); });
     var R = svg.getBoundingClientRect(), keep = [], ts = [], marks = [];
     if (avoid) { var av = svg.querySelectorAll(avoid); if (av.length <= 900) av.forEach(function (e) { var q = e.getBoundingClientRect(); if (q.right > R.left && q.left < R.right && q.bottom > R.top && q.top < R.bottom) marks.push({ l: q.left, r: q.right, t: q.top, b: q.bottom }); }); }
+    // the same view, pins and fonts as last time: every name is already where it goes (a hover redraws the map, and placing
+    // 41 names among 100 pins a few times over is too slow to redo on every mouse move)
+    var key = vb.map(f2).join() + '|' + w + '|' + s + '|' + (document.fonts ? document.fonts.status + document.fonts.size : '') + '|' + marks.map(function (o) { return Math.round(o.l) + ',' + Math.round(o.t); }).join(';');
+    if (svg._wfLabels === key) return;
+    svg._wfLabels = key;
     svg.querySelectorAll('.gm-lb').forEach(function (g) {
       var m = g.getScreenCTM(), fl = svg.querySelector('#gmH' + g.dataset.k);   // the halo works only over the part in view (deep zooms stay smooth)
       if (m && fl) { fl.setAttribute('x', f2((R.left - m.e) / m.a)); fl.setAttribute('y', f2((R.top - m.f) / m.d)); fl.setAttribute('width', f2(R.width / m.a)); fl.setAttribute('height', f2(R.height / m.d)); }
       g.setAttribute('font-size', f2(px / k)); g.setAttribute('stroke-width', f2(3 / k)); g.style.opacity = all ? 1 : .85;
       g.querySelectorAll('text').forEach(function (t) { ts.push(t); });
     });
-    ts.sort(function (a, b) { return +b.dataset.a - +a.dataset.a; }).forEach(function (t) {
-      var cn = t.classList.contains('gm-cn'), on = cn ? s < 1.6 : all || +t.dataset.a >= big;
+    // every name gets a spot: first at full size, the biggest zones first; a name with no room then tries again one size
+    // smaller (on one line, then on two) and then one more, after every other name has its spot (12 Dec board review: 12 Eastern Kingdoms levelling
+    // zones still had no name zoomed out). A name still never sits on a pin or on another name.
+    var later = [];
+    function lines(t, two) {   // a long name may go on two lines, split at the space nearest its middle
+      var n = t.dataset.n || t.textContent, sp = -1;
+      if (two) for (var i = 0; i < n.length; i++) if (n[i] === ' ' && (sp < 0 || Math.abs(i - n.length / 2) < Math.abs(sp - n.length / 2))) sp = i;
+      if (sp < 0) { if (t.dataset.n) { t.textContent = n; delete t.dataset.n; } return !two; }
+      var x = t.getAttribute('x');
+      t.dataset.n = n; t.innerHTML = '<tspan x="' + x + '" dy="-.5em">' + esc(n.slice(0, sp)) + ' </tspan><tspan x="' + x + '" dy="1.05em">' + esc(n.slice(sp + 1)) + '</tspan>';
+      return true;
+    }
+    function place(t, sc, two) {
+      var cn = t.classList.contains('gm-cn');
       t.removeAttribute('transform');
-      if (cn) t.setAttribute('font-size', f2((w < 600 ? 12 : 15) / k));
-      if (!on) { t.setAttribute('visibility', 'hidden'); return; }
+      if (!lines(t, two)) return false;
+      if (cn) t.setAttribute('font-size', f2((w < 600 ? 12 : 15) / k)); else if (sc < 1) t.setAttribute('font-size', f2(px * sc / k)); else t.removeAttribute('font-size');
       t.setAttribute('visibility', 'visible');
       var r = t.getBoundingClientRect(), mg = 4, cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-      if (cx < R.left || cx > R.right || cy < R.top || cy > R.bottom || r.width > R.width - 2 * mg) { t.setAttribute('visibility', 'hidden'); return; }
+      if (cx < R.left || cx > R.right || cy < R.top || cy > R.bottom || r.width > R.width - 2 * mg) return false;
       var dx = r.left < R.left + mg ? R.left + mg - r.left : r.right > R.right - mg ? R.right - mg - r.right : 0, dy = r.top < R.top + mg ? R.top + mg - r.top : r.bottom > R.bottom - mg ? R.bottom - mg - r.bottom : 0;
-      if (dx || dy) t.setAttribute('transform', 'translate(' + f2(dx / k) + ' ' + f2(dy / k) + ')');
-      var b = { l: r.left + dx - 3, r: r.right + dx + 3, t: r.top + dy - 2, b: r.bottom + dy + 2 };
-      var hit = function (o) { return b.l < o.r && b.r > o.l && b.t < o.b && b.b > o.t; };
-      if (keep.some(hit) || (!cn && marks.some(hit))) { t.setAttribute('visibility', 'hidden'); return; }
-      keep.push(b);
-    });
+      // a name that would sit on a pin or another name first tries a little above or below, then a little to the side, inside
+      // the map (8 Dec, Jun: zoomed all the way out the World map named 3 of 41 zones, the rest hid under flight masters)
+      var lh = r.height / (t.dataset.n ? 2 : 1), hw = r.width / 2, tries = cn ? [[0, 0]] : [[0, 0], [0, -lh * .8], [0, lh * .8], [-hw * .5, 0], [hw * .5, 0], [0, -lh * 1.5], [0, lh * 1.5], [-hw * .5, -lh * .8], [hw * .5, lh * .8], [hw * .5, -lh * .8], [-hw * .5, lh * .8], [-hw, 0], [hw, 0], [0, -lh * 2.2], [0, lh * 2.2], [-hw, -lh], [hw, -lh], [-hw, lh], [hw, lh], [0, -lh * 3], [0, lh * 3]].concat(sc < 1 ? [[-hw * .25, -lh * 1.2], [hw * .25, -lh * 1.2], [-hw * .25, lh * 1.2], [hw * .25, lh * 1.2], [-hw * .75, -lh * .4], [hw * .75, -lh * .4], [-hw * .75, lh * .4], [hw * .75, lh * .4]] : []), b = null;
+      var hit = function (c) { return function (o) { return c.l < o.r && c.r > o.l && c.t < o.b && c.b > o.t; }; };
+      for (var i = 0; i < tries.length && !b; i++) {
+        var ox = dx + tries[i][0], oy = dy + tries[i][1], tm = (ox || oy) && t.getScreenCTM();
+        // screen px to the name's own units (the continent pictures stretch, so across and down differ), then measured where it really is
+        if (tm) t.setAttribute('transform', 'translate(' + f2(ox / tm.a) + ' ' + f2(oy / tm.d) + ')'); else t.removeAttribute('transform');
+        var q = tm ? t.getBoundingClientRect() : r, c = { l: q.left - 3, r: q.right + 3, t: q.top - 2, b: q.bottom + 2 };
+        if (c.l < R.left || c.r > R.right || c.t < R.top || c.b > R.bottom) continue;
+        if (!keep.some(hit(c)) && (cn || !marks.some(hit(c)))) b = c;
+      }
+      if (!b) { t.removeAttribute('transform'); return false; }
+      keep.push(b); return true;
+    }
+    function run(ord) {   // place every name in this order; returns how many found no spot
+      keep = []; later = [];
+      ts.slice().sort(ord).forEach(function (t) {
+        var cn = t.classList.contains('gm-cn'), on = cn ? s < 1.6 : all || +t.dataset.a >= big || !!avoid;   // the World map names every zone that fits at 1x too (8 Dec)
+        if (!on) { lines(t); t.removeAttribute('font-size'); t.removeAttribute('transform'); t.setAttribute('visibility', 'hidden'); return; }
+        if (!place(t, 1)) { if (cn || !avoid && !all) t.setAttribute('visibility', 'hidden'); else later.push(t); }
+      });
+      [[.86], [.86, 1], [.74], [.74, 1]].forEach(function (p) { later = later.filter(function (t) { return !place(t, p[0], p[1]); }); });
+      later.forEach(function (t) { lines(t); t.removeAttribute('font-size'); t.setAttribute('visibility', 'hidden'); });
+      return later.length;
+    }
+    // among pins no single order fits every name on every screen: try a few (small zones first, big first, north to south)
+    // and keep the one that names the most
+    var big1 = function (a, b) { return +b.dataset.a - +a.dataset.a; }, cnf = function (f) { return function (a, b) { var x = a.classList.contains('gm-cn'), y = b.classList.contains('gm-cn'); return x !== y ? (x ? -1 : 1) : f(a, b); }; };
+    var orders = avoid ? [function (a, b) { return -big1(a, b); }, big1, function (a, b) { return +a.getAttribute('y') - +b.getAttribute('y'); }].map(cnf) : [big1], best = -1, bn = 1e9;
+    for (var o = 0; o < orders.length && bn; o++) { var n = run(orders[o]); if (n < bn) { bn = n; best = o; } }
+    if (best !== o - 1) run(orders[best]);
   }
   // the real ground on both continents, always sharper than the screen: 16 x 16 tile pictures below 2.6x, 4 x 4 to 7x, then the game's own tiles
   function ground(svg, vb, s, avoid) {
@@ -173,6 +216,17 @@
       patch(gr, h); gr.dataset.on = key;
     });
   }
+  // an opened zone is a closer look, not a locked frame (Jun 5 Dec video: "i want it be able to zoom out/drag around"): its view may zoom
+  // out to ZMIN and its middle may go 30 units past the zone's edge (the real ground goes on around it); zooming out further goes back
+  // to both continents, showing the same place (zoneOut)
+  var ZMIN = .55;
+  function zonePan(V) { V.cx = cl(V.cx, -30, 130); V.cy = cl(V.cy, -30 * AR, 130 * AR); }
+  function zoneOut(um, vb) {   // the both-continents view {s, cx, cy} that shows what this zone view shows
+    var a = zoneWorld(um, vb[0], vb[1] / AR), b = zoneWorld(um, vb[0] + vb[2], (vb[1] + vb[3]) / AR); if (!a || !b) return null;
+    var p = outer(a[0], a[1], a[2]), q = outer(b[0], b[1], b[2]); if (!p || !q) return null;
+    return { s: cl(100 / Math.abs(q[0] - p[0]), 1, 16), cx: (p[0] + q[0]) / 2, cy: (p[1] + q[1]) / 2 };
+  }
+
   // one zone: its real ground (the game's 512 px tiles in view) or its painted map. Returns { svg markup, ground: true when the real ground }
   function zone(um, vb) {
     var b = M.MINI && M.MINI.um[um], on = LOOK === 'ground' && b && M.MINI.t[b[0]];
@@ -199,5 +253,5 @@
   }
 
   window.WSMAP = { MP: MP, TS: TS, AR: AR, CONT: CONT, CY0: CY0, CW: CW, CH: CH, data: M, load: load, look: look, maxZoom: maxZoom, lookSwitch: lookSwitch,
-    outer: outer, zoneWorld: zoneWorld, world: world, ground: ground, labels: labels, zone: zone, zoneFrame: zoneFrame, patch: patch, box: box };
+    outer: outer, zoneWorld: zoneWorld, world: world, ground: ground, labels: labels, zone: zone, zoneFrame: zoneFrame, patch: patch, box: box, ZMIN: ZMIN, zonePan: zonePan, zoneOut: zoneOut };
 })();
