@@ -1,5 +1,5 @@
 {
-  "_why": "Quest people whose spot sits on a zone map's edge (3% or less, 95% or more) or in deep water. Each one is checked by hand: 'land' = a known place on dry ground (Travel's game-file water data agrees); 'where' = the map can't show it, so the Guide says where under the stop (guide-npc-where.json). Jun 6 Dec: Sebastian Jurgens' spot was the edge of the Tanaris map, he stands on an oil rig out at sea. tests/edge_spot_test.py fails on a new one.",
+  "_why": "Quest people and quest objectives whose spot sits on a zone map's edge (3% or less, 95% or more: the game clamps anyone off the map to its edge, so the spot may be wrong) or, for people, in deep water. Each one is checked by hand: 'land' = a known place on dry ground (Travel's game-file water data agrees); 'water' = a thing you swim to, near land; 'where' = the map can't show it: it needs a real spot in guide-npc-spots.json and the Guide says where under the stop (guide-npc-where.json); 'unsure' = off the map and nobody knows the true spot yet: on a route the Guide must say 'near X, out at sea' under the stop, never a precise spot. Objectives are keyed 'quest <id> objective'. Jun 6 Dec: Sebastian Jurgens' spot was the edge of the Tanaris map, he stands on an oil rig out at sea. tests/edge_spot_test.py fails on a new one.",
   "Lieutenant Doren": "land: Rebel Camp, north edge of Stranglethorn Vale",
   "Lost Shipping Crate": "land: by the Rebel Camp, north edge of Stranglethorn Vale",
   "Gorn": "land: Kargath, west edge of the Badlands",
@@ -24,5 +24,8 @@
   "Varimathras": "land: Undercity, underground (the water in the data is the moat above it)",
   "Befouled Water Globe": "water: about 56 yd off the shore in the water data; not checked in game yet",
   "Discarded Fishing Toolbox": "water: in the Loch Modan lake, about 120 yd off the shore in the water data; not checked in game yet",
-  "OOX-09/HL Distress Beacon": "water: about 90 yd off the shore in the water data; not checked in game yet"
+  "OOX-09/HL Distress Beacon": "water: about 90 yd off the shore in the water data; not checked in game yet",
+  "quest 8738 objective": "land: dry ground at the south edge of the Silithus map (water data: dry, no water within 80 yd)",
+  "quest 817 objective": "land: dry ground on the south coast of Durotar (water data: dry; sea within 80 yd)",
+  "quest 1375 objective": "land: dry ground at the south edge of the Desolace map (water data: dry, no water within 80 yd)"
 }
