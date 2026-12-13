@@ -62,7 +62,7 @@
     tip.style.top = Math.max(8, Math.min(innerHeight - th - 8, top)) + 'px';
   }
   function more() {
-    if (!on || !J || tip.hidden || tip.querySelector('.tc-x')) return;
+    if (!on || !J || !J.c || tip.hidden || tip.querySelector('.tc-x')) return;
     var b = tip.querySelector('b'); if (!b) return;
     var c = cls(), name = b.textContent, x = null;
     for (var id in byId) if (byId[id].c.id === c && byId[id].n.n === name) { x = byId[id]; break; }
