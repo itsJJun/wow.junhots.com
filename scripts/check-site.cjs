@@ -27,6 +27,7 @@
 //   tips     a quest page's Good to know lines (5 Dec): timed, escort, single spawns, best drop, same-monster quests, phone
 //   chain    a quest page's chain (4 Dec, Jun saw "The Rise of the Machines › The Rise of the Machines"): numbered steps in
 //            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
+//   mine     Your quests (12 Dec): your file's chains sorted into go on / ready / waiting / left behind, the next quest and where
 //   gather   the Gathering map (5 Dec): herbs and ores per zone, real ground tiles on zoom, shared spots, picks kept in the
 //            address, skill colours from your file
 //   profinfo Profession leveling's rank strip, Classic training cost, your trainer on a city map, level warnings, pairs with (5 Dec)
@@ -707,6 +708,67 @@ print(json.dumps([
     !wm.hits && wm.west && wm.dots.join() === '3' && wm.lines === 1 ? ok('quests', '/quest/1527', `overview map: ${wm.n} pins, no pin or name covers another (${wm.labels}); moved pin 3 has its true-spot dot`) : fail('quests', '/quest/1527', 'overview map: ' + JSON.stringify(wm));
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
+  }
+
+  // ---- mine: Your quests (12 Dec, our answer to Wowhead's Quest Unstuck): every quest chain set against your game file ----
+  console.log('mine: Your quests sorts your chains from your game file');
+  {
+    const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+    const M = rd('quest/data/mine.json'), IX = rd('quest/data/index.json').q;
+    const L = i => (IX[i] || [])[1] || 0, RL = i => +((IX[i] || [])[5] || L(i));
+    const hw = i => IX[i] && (!IX[i][3] || IX[i][3] === 'H') && (!IX[i][7] || IX[i][7] & (1 << 7));   // a Horde Warlock sees it
+    // simple whole chains for a Horde Warlock: every quest visible, the first step one quest, nothing needed from outside
+    const simple = M.c.filter(c => c.length >= 3 && c.every(r => hw(r[0])) && c.filter(r => r[1] === 1).length === 1 && c.filter(r => r[1] === 2).length === 1 &&
+      c.every(r => r[2].concat(r[3]).every(p => c.some(x => x[0] === p))) && new Set(c.map(r => IX[r[0]][0])).size === c.length);
+    const LV = 23;
+    const goC = simple.find(c => L(c[0][0]) >= 14 && L(c[0][0]) <= 21 && RL(c[1][0]) <= LV && L(c[1][0]) > LV - 6);   // step 1 done: go on with step 2
+    const logC = simple.find(c => c !== goC && L(c[0][0]) >= 18 && L(c[0][0]) <= 24 && RL(c[0][0]) <= LV);            // step 1 in the log, ready to hand in
+    const leftC = simple.find(c => c.every(r => L(r[0]) > 0 && L(r[0]) <= LV - 8) && RL(c[0][0]) <= LV);               // all far below: left behind
+    const waitC = simple.find(c => RL(c[0][0]) > LV && RL(c[0][0]) <= LV + 3);                                           // first quest needs a level or two more
+    const MF = path.join(TMP, 'mine', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(MF), { recursive: true });
+    fs.writeFileSync(MF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = ${LV},\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["faction"] = "Horde",\n["time"] = 1797100000,\n["gear"] = {\n},\n` +
+      `["quests"] = {\n["done"] = {\n${goC ? goC[0][0] + ',\n' : ''}},\n["log"] = {\n${logC ? `{\n["id"] = ${logC[0][0]},\n["ready"] = true,\n},\n` : ''}},\n["inLog"] = 1,\n["logTime"] = 1797100000,\n["doneTime"] = 1797100000,\n},\n}\n`);
+    const pg = await newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(BASE + 'quest/?v=mine', { waitUntil: 'load' });
+    const btn = await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList [data-loadfiles]')), 10000);
+    btn ? ok('mine', '/quest/?v=mine', 'with no game file it says what it does and offers Load game files') : fail('mine', '/quest/?v=mine', 'no Load game files button before a file');
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), MF);
+    await until(pg, async () => /Loaded|saved/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-ms').length > 0), 10000);
+    const card = (g, name) => pg.evaluate(([g, name]) => { const s = document.querySelector(`.hq-ms[data-g="${g}"]`); if (!s) return null;
+      const c = [...s.querySelectorAll('.hq-mc')].find(c => c.querySelector('.hq-mt').textContent === name); return c ? { next: c.querySelector('.hq-mn a').textContent, what: c.querySelector('.hq-mw').textContent, n: c.querySelector('.hq-mp .n').textContent } : null; }, [g, name]);
+    // (a group shows its first cards: open the rest so a check never depends on the sort)
+    for (let i = 0; i < 30; i++) { const b = pg.locator('.hq-ms [data-mmore]').first(); if (!await b.count()) break; await b.click(); await pg.waitForTimeout(60); }
+    const nm = i => IX[i][0];
+    if (goC) { const c = await card('go', nm(goC[0][0])); c && c.next === nm(goC[1][0]) && /^(Get it from|Starts)/.test(c.what) && /^1 of /.test(c.n) ? ok('mine', '/quest/?v=mine', `step 1 done: "${nm(goC[0][0])}" says go on with "${c.next}", ${c.what}`) : fail('mine', '/quest/?v=mine', 'started chain: ' + JSON.stringify({ want: nm(goC[1][0]), c })); }
+    else fail('mine', 'quest/data/mine.json', 'no simple chain to test with');
+    { const c = logC && await card('go', nm(logC[0][0])); c && /^Hand in to \S/.test(c.what) ? ok('mine', '/quest/?v=mine', `a quest in the log ready to hand in says where: "${c.what}"`) : fail('mine', '/quest/?v=mine', 'log chain: ' + JSON.stringify(c)); }
+    { const c = leftC && await card('left', nm(leftC[0][0])); c ? ok('mine', '/quest/?v=mine', `"${nm(leftC[0][0])}" (level ${L(leftC[0][0])}) is left behind`) : fail('mine', '/quest/?v=mine', 'not in Left behind: ' + nm(leftC[0][0])); }
+    { const c = waitC && await card('wait', nm(waitC[0][0])), w = waitC && 'Reach level ' + RL(waitC[0][0]);
+      c && c.what.startsWith(w) ? ok('mine', '/quest/?v=mine', `"${nm(waitC[0][0])}" waits: ${w}`) : fail('mine', '/quest/?v=mine', 'waiting chain: ' + JSON.stringify({ w, c })); }
+    // board review 12 Dec: each heading's count is its cards; one zone at a time (a zone's heading once per group, its own count
+    // right); every card says what to do (no bare "In your quest log"); no "+2" for a count
+    const shape = await pg.evaluate(() => [...document.querySelectorAll('.hq-ms')].map(s => ({ g: s.dataset.g, n: +s.querySelector('h2 span').textContent,
+      cards: s.querySelectorAll('.hq-mc').length, zones: [...s.querySelectorAll('.hq-mzh')].map(h => [h.firstChild.textContent.trim(), +h.querySelector('span').textContent, h.nextElementSibling.querySelectorAll('.hq-mc').length]),
+      bare: [...s.querySelectorAll(".hq-mw")].filter(w => /^(In your quest log|Ready to hand in|To do)$/.test(w.textContent.trim())).length, plus: /\+\d/.test(s.textContent) })));
+    const badShape = shape.filter(s => s.n !== s.cards || new Set(s.zones.map(z => z[0])).size !== s.zones.length || s.zones.some(z => z[1] !== z[2]) || s.bare || s.plus);
+    shape.length && !badShape.length ? ok('mine', '/quest/?v=mine', 'counts match the cards, one zone heading per zone, every card says what to do: ' + shape.map(s => `${s.g} ${s.n} in ${s.zones.length} places`).join(', '))
+      : fail('mine', '/quest/?v=mine', JSON.stringify(badShape.map(s => ({ ...s, zones: s.zones.slice(0, 6) }))).slice(0, 600));
+    // the level square: the game's quest colour for your level, and says what it is on hover
+    const sq = await pg.evaluate(() => [...document.querySelectorAll('.hq-mn .lv')].map(e => [+e.textContent, e.className.replace('lv', '').trim(), e.title]));
+    const gl = p => p <= 5 ? 0 : p <= 39 ? p - 5 - Math.floor(p / 10) : p <= 59 ? p - 1 - Math.floor(p / 5) : p - 9;
+    const want = q => q - LV >= 5 ? 'red' : q - LV >= 3 ? 'ora' : q - LV >= -2 ? 'yel' : q > gl(LV) ? 'grn' : 'gry';
+    const sqBad = sq.filter(([q, c, t]) => c !== want(q) || !t.startsWith('Quest level ' + q));
+    sq.length && !sqBad.length ? ok('mine', '/quest/?v=mine', `${sq.length} level squares in the game's quest colours for level ${LV}, each with "Quest level N" on hover`) : fail('mine', '/quest/?v=mine', 'level squares: ' + JSON.stringify(sqBad.slice(0, 5)));
+    // nothing done shows as to do, nothing of the Alliance or another class shows, and the address keeps the view
+    const bad = await pg.evaluate(() => [...document.querySelectorAll('.hq-mn a')].map(a => a.getAttribute('href')));
+    const wrong = bad.map(h => +h.split('/')[2]).filter(i => (goC && i === goC[0][0]) || !hw(i));
+    !wrong.length && !errs.length && /v=mine/.test(pg.url()) ? ok('mine', '/quest/?v=mine', `${bad.length} cards: no done quest offered, nothing for the Alliance or another class, view kept in the address`)
+      : fail('mine', '/quest/?v=mine', JSON.stringify({ wrong: wrong.slice(0, 5).map(nm), errs, url: pg.url() }));
+    await pg.close();
   }
 
   // ---- gather: the Gathering map (5 Dec, wowf.io idea #1) ----
