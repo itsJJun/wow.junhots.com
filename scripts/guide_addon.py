@@ -288,6 +288,13 @@ def export(data_dir):
     b.append('}\n-- [name] = { {continent, x, y, x, y, ...}, ... } world yards, each path in walking order\nns.WALK = {\n')
     for name, paths in sorted(walk_paths(data_dir).items()):
         b.append('[%s]={%s},\n' % (lua(name), ','.join('{%s}' % ','.join(map(str, p)) for p in paths)))
+    # quests a reputation gates and what the route's hand-ins give (route-meta.json rep, planner/reptable.py: the game's
+    # requiredMinRep and reward reputation): the page's repHide, worked out again in game from your standing (Core RepRun)
+    b.append('}\n-- [faction id] = { name, need = {[quest] = least standing}, gain = {[quest] = standing it gives} }\nns.REPQ = {\n')
+    for fid, f in sorted((meta.get('rep') or {}).items(), key=lambda kv: int(kv[0])):
+        b.append('[%d]={n=%s,need={%s},gain={%s}},\n' % (int(fid), lua(f['n']),
+            ','.join('[%d]=%d' % (int(q), int(v)) for q, v in sorted(f.get('need', {}).items(), key=lambda kv: int(kv[0]))),
+            ','.join('[%d]=%d' % (int(q), int(v)) for q, v in sorted(f.get('gain', {}).items(), key=lambda kv: int(kv[0])))))
     b.append('}\n')
     out['Data_Names.lua'] = ''.join(b)
     # quests that start from a random monster drop: where their monsters stand (data/rdmobs.json, game spawn data) and
