@@ -22,17 +22,21 @@
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
 //   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
+//   tchanges the Talent planner's Classic changes (12 Dec): changed/new dots, Classic text in the tooltip, gone talents, data guards
 //   world    the World map (5 Dec): flight routes, boats, zeppelins, the tram; faction and layers kept in the address; a zone opens;
 //            flight master and quest giver cards (/way); phone
 //   tips     a quest page's Good to know lines (5 Dec): timed, escort, single spawns, best drop, same-monster quests, phone
 //   chain    a quest page's chain (4 Dec, Jun saw "The Rise of the Machines › The Rise of the Machines"): numbered steps in
 //            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
+//   mine     Your quests (12 Dec): your file's chains sorted into go on / ready / waiting / left behind, the next quest and where
 //   gather   the Gathering map (5 Dec): herbs and ores per zone, real ground tiles on zoom, shared spots, picks kept in the
 //            address, skill colours from your file
 //   profinfo Profession leveling's rank strip, Classic training cost, your trainer on a city map, level warnings, pairs with (5 Dec)
 //   updates  the Updates list stays newest first (5 Dec)
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   mylevel  your Gear Snapshot file sets My character's level and class: Home's next steps and every tool follow a level 60 file (8 Dec)
+//   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
+//   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
@@ -707,6 +711,67 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- mine: Your quests (12 Dec, our answer to Wowhead's Quest Unstuck): every quest chain set against your game file ----
+  console.log('mine: Your quests sorts your chains from your game file');
+  {
+    const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+    const M = rd('quest/data/mine.json'), IX = rd('quest/data/index.json').q;
+    const L = i => (IX[i] || [])[1] || 0, RL = i => +((IX[i] || [])[5] || L(i));
+    const hw = i => IX[i] && (!IX[i][3] || IX[i][3] === 'H') && (!IX[i][7] || IX[i][7] & (1 << 7));   // a Horde Warlock sees it
+    // simple whole chains for a Horde Warlock: every quest visible, the first step one quest, nothing needed from outside
+    const simple = M.c.filter(c => c.length >= 3 && c.every(r => hw(r[0])) && c.filter(r => r[1] === 1).length === 1 && c.filter(r => r[1] === 2).length === 1 &&
+      c.every(r => r[2].concat(r[3]).every(p => c.some(x => x[0] === p))) && new Set(c.map(r => IX[r[0]][0])).size === c.length);
+    const LV = 23;
+    const goC = simple.find(c => L(c[0][0]) >= 14 && L(c[0][0]) <= 21 && RL(c[1][0]) <= LV && L(c[1][0]) > LV - 6);   // step 1 done: go on with step 2
+    const logC = simple.find(c => c !== goC && L(c[0][0]) >= 18 && L(c[0][0]) <= 24 && RL(c[0][0]) <= LV);            // step 1 in the log, ready to hand in
+    const leftC = simple.find(c => c.every(r => L(r[0]) > 0 && L(r[0]) <= LV - 8) && RL(c[0][0]) <= LV);               // all far below: left behind
+    const waitC = simple.find(c => RL(c[0][0]) > LV && RL(c[0][0]) <= LV + 3);                                           // first quest needs a level or two more
+    const MF = path.join(TMP, 'mine', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(MF), { recursive: true });
+    fs.writeFileSync(MF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = ${LV},\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["faction"] = "Horde",\n["time"] = 1797100000,\n["gear"] = {\n},\n` +
+      `["quests"] = {\n["done"] = {\n${goC ? goC[0][0] + ',\n' : ''}},\n["log"] = {\n${logC ? `{\n["id"] = ${logC[0][0]},\n["ready"] = true,\n},\n` : ''}},\n["inLog"] = 1,\n["logTime"] = 1797100000,\n["doneTime"] = 1797100000,\n},\n}\n`);
+    const pg = await newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(BASE + 'quest/?v=mine', { waitUntil: 'load' });
+    const btn = await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList [data-loadfiles]')), 10000);
+    btn ? ok('mine', '/quest/?v=mine', 'with no game file it says what it does and offers Load game files') : fail('mine', '/quest/?v=mine', 'no Load game files button before a file');
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), MF);
+    await until(pg, async () => /Loaded|saved/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-ms').length > 0), 10000);
+    const card = (g, name) => pg.evaluate(([g, name]) => { const s = document.querySelector(`.hq-ms[data-g="${g}"]`); if (!s) return null;
+      const c = [...s.querySelectorAll('.hq-mc')].find(c => c.querySelector('.hq-mt').textContent === name); return c ? { next: c.querySelector('.hq-mn a').textContent, what: c.querySelector('.hq-mw').textContent, n: c.querySelector('.hq-mp .n').textContent } : null; }, [g, name]);
+    // (a group shows its first cards: open the rest so a check never depends on the sort)
+    for (let i = 0; i < 30; i++) { const b = pg.locator('.hq-ms [data-mmore]').first(); if (!await b.count()) break; await b.click(); await pg.waitForTimeout(60); }
+    const nm = i => IX[i][0];
+    if (goC) { const c = await card('go', nm(goC[0][0])); c && c.next === nm(goC[1][0]) && /^(Get it from|Starts)/.test(c.what) && /^1 of /.test(c.n) ? ok('mine', '/quest/?v=mine', `step 1 done: "${nm(goC[0][0])}" says go on with "${c.next}", ${c.what}`) : fail('mine', '/quest/?v=mine', 'started chain: ' + JSON.stringify({ want: nm(goC[1][0]), c })); }
+    else fail('mine', 'quest/data/mine.json', 'no simple chain to test with');
+    { const c = logC && await card('go', nm(logC[0][0])); c && /^Hand in to \S/.test(c.what) ? ok('mine', '/quest/?v=mine', `a quest in the log ready to hand in says where: "${c.what}"`) : fail('mine', '/quest/?v=mine', 'log chain: ' + JSON.stringify(c)); }
+    { const c = leftC && await card('left', nm(leftC[0][0])); c ? ok('mine', '/quest/?v=mine', `"${nm(leftC[0][0])}" (level ${L(leftC[0][0])}) is left behind`) : fail('mine', '/quest/?v=mine', 'not in Left behind: ' + nm(leftC[0][0])); }
+    { const c = waitC && await card('wait', nm(waitC[0][0])), w = waitC && 'Reach level ' + RL(waitC[0][0]);
+      c && c.what.startsWith(w) ? ok('mine', '/quest/?v=mine', `"${nm(waitC[0][0])}" waits: ${w}`) : fail('mine', '/quest/?v=mine', 'waiting chain: ' + JSON.stringify({ w, c })); }
+    // board review 12 Dec: each heading's count is its cards; one zone at a time (a zone's heading once per group, its own count
+    // right); every card says what to do (no bare "In your quest log"); no "+2" for a count
+    const shape = await pg.evaluate(() => [...document.querySelectorAll('.hq-ms')].map(s => ({ g: s.dataset.g, n: +s.querySelector('h2 span').textContent,
+      cards: s.querySelectorAll('.hq-mc').length, zones: [...s.querySelectorAll('.hq-mzh')].map(h => [h.firstChild.textContent.trim(), +h.querySelector('span').textContent, h.nextElementSibling.querySelectorAll('.hq-mc').length]),
+      bare: [...s.querySelectorAll(".hq-mw")].filter(w => /^(In your quest log|Ready to hand in|To do)$/.test(w.textContent.trim())).length, plus: /\+\d/.test(s.textContent) })));
+    const badShape = shape.filter(s => s.n !== s.cards || new Set(s.zones.map(z => z[0])).size !== s.zones.length || s.zones.some(z => z[1] !== z[2]) || s.bare || s.plus);
+    shape.length && !badShape.length ? ok('mine', '/quest/?v=mine', 'counts match the cards, one zone heading per zone, every card says what to do: ' + shape.map(s => `${s.g} ${s.n} in ${s.zones.length} places`).join(', '))
+      : fail('mine', '/quest/?v=mine', JSON.stringify(badShape.map(s => ({ ...s, zones: s.zones.slice(0, 6) }))).slice(0, 600));
+    // the level square: the game's quest colour for your level, and says what it is on hover
+    const sq = await pg.evaluate(() => [...document.querySelectorAll('.hq-mn .lv')].map(e => [+e.textContent, e.className.replace('lv', '').trim(), e.title]));
+    const gl = p => p <= 5 ? 0 : p <= 39 ? p - 5 - Math.floor(p / 10) : p <= 59 ? p - 1 - Math.floor(p / 5) : p - 9;
+    const want = q => q - LV >= 5 ? 'red' : q - LV >= 3 ? 'ora' : q - LV >= -2 ? 'yel' : q > gl(LV) ? 'grn' : 'gry';
+    const sqBad = sq.filter(([q, c, t]) => c !== want(q) || !t.startsWith('Quest level ' + q));
+    sq.length && !sqBad.length ? ok('mine', '/quest/?v=mine', `${sq.length} level squares in the game's quest colours for level ${LV}, each with "Quest level N" on hover`) : fail('mine', '/quest/?v=mine', 'level squares: ' + JSON.stringify(sqBad.slice(0, 5)));
+    // nothing done shows as to do, nothing of the Alliance or another class shows, and the address keeps the view
+    const bad = await pg.evaluate(() => [...document.querySelectorAll('.hq-mn a')].map(a => a.getAttribute('href')));
+    const wrong = bad.map(h => +h.split('/')[2]).filter(i => (goC && i === goC[0][0]) || !hw(i));
+    !wrong.length && !errs.length && /v=mine/.test(pg.url()) ? ok('mine', '/quest/?v=mine', `${bad.length} cards: no done quest offered, nothing for the Alliance or another class, view kept in the address`)
+      : fail('mine', '/quest/?v=mine', JSON.stringify({ wrong: wrong.slice(0, 5).map(nm), errs, url: pg.url() }));
+    await pg.close();
+  }
+
   // ---- gather: the Gathering map (5 Dec, wowf.io idea #1) ----
   console.log('gather: herbs and ores on the zone map');
   {
@@ -1138,7 +1203,7 @@ print(json.dumps([
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']], ['world-map/?z=1454', ['.gm-head h1', '.gm-row .gm-nm', '.wm-zl b', '.wm-g', '.wm-chip span']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']], ['hunter-pets/?l=34&fam=2', ['.rr-head h1', '.hp-abh b', '.hp-rt', '.hp-f[aria-pressed="true"]', '.hp-tb b']], ['world-map/?z=1454', ['.gm-head h1', '.gm-row .gm-nm', '.wm-zl b', '.wm-g', '.wm-chip span']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
@@ -1162,7 +1227,7 @@ print(json.dumps([
   // CLS 0.24; the item, recipe and quest lists drew their filters above the "Loading…" line, CLS up to 0.64). Phone size, 4x slower CPU, fast 4G. ----
   console.log('jumps: layout shift while each page loads');
   {
-    const JUMPS = ['class-spells/', 'rares/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
+    const JUMPS = ['class-spells/', 'rares/', 'hunter-pets/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
       'level-route/', 'farm-finder/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'];   // dungeons/ jumps too (0.42): fixed after its open PRs merge
     // and on a desktop screen for the pages whose layout differs most there
     const RUNS = JUMPS.map(p => [p, 'phone']).concat(['class-spells/', 'recipe/', 'quest/', 'level-route/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'].map(p => [p, 'desktop']));
@@ -1432,6 +1497,15 @@ print(json.dumps([
       if (r[9] && !R.d[r[9]]) bad.push(r[1] + ': dungeon ' + r[9]);
     }
     for (const [k, z] of Object.entries(R.z)) if (z[4] && !fs.existsSync(path.join(ROOT, 'level-route', 'data', 'maps', k + '.webp'))) bad.push(z[0] + ': no map picture');
+    // zones sit under their own continent (12 Dec: Elwynn and Stormwind were under "Kalimdor"), and every zone shows real levels
+    {
+      const pz = await newPage(); await pz.goto(BASE + 'rares/?z=1429', { waitUntil: 'load' }); await until(pz, async () => pz.evaluate(() => document.querySelectorAll('.rr-zsel optgroup').length > 1), 10000);
+      const g = await pz.evaluate(() => Object.fromEntries([...document.querySelectorAll('.rr-zsel optgroup')].map(o => [o.label, [...o.querySelectorAll('option')].map(x => x.textContent)])));
+      const ek = (g['Eastern Kingdoms'] || []).join('|'), ka = (g['Kalimdor'] || []).join('|'), nul = Object.values(g).flat().filter(t => /null|undefined/.test(t));
+      /Elwynn Forest/.test(ek) && /Stormwind City/.test(ek) && /Durotar/.test(ka) && !/Elwynn/.test(ka) && !nul.length ? ok('rares', '/rares/ zones', 'zones under their own continent, every one with levels')
+        : fail('rares', '/rares/ zones', `EK: ${ek.slice(0, 80)} | Kalimdor: ${ka.slice(0, 80)} | ${nul.slice(0, 2)}`);
+      await pz.close();
+    }
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ zone: (document.querySelector('.rr-zl b') || {}).textContent, rows: document.querySelectorAll('.rr-r').length,
@@ -1527,6 +1601,81 @@ print(json.dumps([
     const w = await ph.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1, map: (document.querySelector('.rr-map') || {}).clientWidth || 0 }));
     !w.wide && w.map > 300 ? ok('rares', '/rares/ (phone)', 'fits a 390px phone, map first') : fail('rares', '/rares/ (phone)', JSON.stringify(w));
     await ph.context().close();
+  }
+
+  // ---- pets: Hunter pets (12 Dec, Wowhead gap list): the best rank for your level and who teaches it, beasts on the zone map, Forever changes ----
+  console.log('pets: hunter pets, next ranks and where to tame');
+  {
+    const H = JSON.parse(fs.readFileSync(path.join(ROOT, 'hunter-pets', 'data', 'pets.json'), 'utf8')), bad = [], F = {};
+    for (const f of H.f) { F[f[0]] = f; for (const k of f[4]) if (!H.a[k]) bad.push(f[1] + ': ability ' + k); }
+    if (H.f.some(f => /^(Imp|Voidwalker|Succubus|Felhunter|Felguard|Doomguard|Infernal)$/.test(f[1]))) bad.push('a warlock demon family');
+    for (const [k, a] of Object.entries(H.a)) {
+      if (a[0] === 'Summoning' || a[4].some(r => !(r[1] >= 1 && r[1] <= 60))) bad.push(a[0] + ': a helper spell or a rank without a pet level');
+      if (new Set(a[4].map(r => r[1])).size !== a[4].length) bad.push(a[0] + ': two ranks at one pet level');
+      if (/Firebolt|Blood Pact|Phase Shift|Fire Shield/.test(a[0])) bad.push(a[0] + ': a demon spell');
+    }
+    for (const b of H.b) {
+      if (!H.z[b[6]] || !F[b[4]]) bad.push(b[1] + ': zone or family');
+      if (!b[7].length || b[7].some(v => !(v >= 0 && v <= 100))) bad.push(b[1] + ': spots');
+      if (!(b[2] >= 1 && b[2] <= 63 && b[3] >= b[2])) bad.push(b[1] + ': level');
+      for (const [k, i] of b[8]) if (!H.a[k] || !H.a[k][4][i]) bad.push(b[1] + ': teaches ' + k + ' ' + i);
+    }
+    // a teacher below the rank's pet level is rare (board 12 Dec: Spot, 20, teaches Dash at 30); the page says when your pet can learn it
+    const under = H.b.flatMap(b => b[8].filter(([k, i]) => H.a[k] && H.a[k][4][i] && b[3] < H.a[k][4][i][1]).map(([k]) => b[1] + ' ' + k));
+    if (under.length > 5) bad.push(under.length + ' teachers below the rank\'s pet level: ' + under.slice(0, 3).join(', '));
+    H.b.length > 450 && H.f.length >= 18 && !bad.length ? ok('pets', '/hunter-pets/data/pets.json', `${H.b.length} beasts, ${H.f.length} families, ${Object.keys(H.a).length} abilities, no demons or helper spells`) : fail('pets', '/hunter-pets/data/pets.json', bad.slice(0, 4).join(' | ') || H.b.length + ' beasts');
+    const pg = await newPage(); await pg.setViewportSize({ width: 1440, height: 1000 });
+    const st = () => pg.evaluate(() => ({ abs: document.querySelectorAll('.hp-ab').length, fam: (document.querySelector('.hp-fh b') || {}).textContent || '',
+      best: Object.fromEntries([...document.querySelectorAll('.hp-ab')].map(li => [li.dataset.k, (li.querySelector('.hp-rk.best') || {}).textContent || ''])),
+      tl: [...document.querySelectorAll('.hp-ab[data-k="bite"] .hp-tb:not(.hi) small')].map(x => +x.textContent.split(/[–·]/)[0]),
+      zone: (document.querySelector('.rr-zl b') || {}).textContent || '', on: (document.querySelector('.rr-r.on .rr-tx b') || {}).textContent || '',
+      rows: document.querySelectorAll('.rr-r').length, rings: document.querySelectorAll('.rr-sp circle').length, bar: !!document.querySelector('.hp-bar'),
+      nums: [...document.querySelectorAll('.rr-r .rr-no')].map(x => x.textContent).join(','), pins: (() => { const n = {}; document.querySelectorAll('.rr-r').forEach(li => { n[li.dataset.id] = (li.querySelector('.rr-no') || {}).textContent; });
+        return [...document.querySelectorAll('.rr-pin text')].map(x => x.textContent).concat([...document.querySelectorAll('.rr-cl')].flatMap(c => c.dataset.ids.split(',').map(i => n[i]))).sort((a, b) => a - b).join(','); })(),
+      h2: [...document.querySelectorAll('.hp-chs h2')].map(x => x.textContent), news: document.querySelectorAll('.hp-new li').length, chg: document.querySelectorAll('.hp-cr').length,
+      ren: (document.querySelector('.hp-chs') || {}).textContent || '', wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+    // a cat at level 34: Bite's best rank is the one at pet level 32, and every beast offered can be tamed at 34
+    await pg.goto(BASE + 'hunter-pets/?l=34&fam=2', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
+    let s = await st();
+    s.fam === 'Cat' && s.best.bite === '32' && s.best.prowl === '30' && s.tl.length && s.tl.every(l => l <= 34) ? ok('pets', '/hunter-pets/?fam=2', `Cat at 34: Bite best at pet level 32, ${s.abs} abilities, teachers all tameable`) : fail('pets', '/hunter-pets/?fam=2', JSON.stringify(s).slice(0, 300));
+    // tameable teachers first; the ones too high come after, faded and saying so; "and N more", not "+N"
+    const ord = await pg.evaluate(() => [...document.querySelectorAll('.hp-tl')].map(t => [...t.querySelectorAll('.hp-tb')].map(b => b.classList.contains('hi') ? (/too high to tame yet/.test(b.textContent) ? 'H' : 'x') : 'o').join('')));
+    const more = await pg.evaluate(() => [...document.querySelectorAll('.hp-more')].map(b => b.textContent));
+    ord.every(o => /^o*H*$/.test(o)) && more.every(t => /^and \d+ more$/.test(t)) ? ok('pets', '/hunter-pets/?fam=2', 'teachers you can tame first, too-high ones faded after, "and N more"') : fail('pets', '/hunter-pets/?fam=2', JSON.stringify({ ord, more }));
+    // a lower level moves the gold rank down, kept in the address
+    await pg.fill('.hp-lv input', '10'); await pg.press('.hp-lv input', 'Enter'); await until(pg, async () => (await st()).best.bite === '8'); s = await st();
+    s.best.bite === '8' && !s.best.prowl && /[?&]l=10/.test(pg.url()) ? ok('pets', '/hunter-pets/?l=10', 'level 10: Bite best at 8, Prowl not yet') : fail('pets', '/hunter-pets/?l=10', JSON.stringify(s.best));
+    // a teacher opens its spots on the zone map
+    await pg.fill('.hp-lv input', '34'); await pg.press('.hp-lv input', 'Enter'); await until(pg, async () => (await st()).best.bite === '32');
+    const tname = await pg.textContent('.hp-ab[data-k="bite"] .hp-tb b');
+    await pg.click('.hp-ab[data-k="bite"] .hp-tb'); await until(pg, async () => (await st()).on !== ''); s = await st();
+    s.on === tname && s.rings > 0 && /[?&]v=beasts/.test(pg.url()) && /[?&]b=\d+/.test(pg.url()) ? ok('pets', '/hunter-pets/', `a teacher opens on the map: ${tname} in ${s.zone}`) : fail('pets', '/hunter-pets/', `teacher ${tname}: ${JSON.stringify(s).slice(0, 200)}`);
+    // Spot (level 20) teaches Dash at pet level 30: tameable at 20, and the page says your pet learns it at 30
+    await pg.goto(BASE + 'hunter-pets/?l=20&fam=2', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
+    const spot = await pg.evaluate(() => [...document.querySelectorAll('.hp-ab[data-k="dash"] .hp-tb')].map(b => b.textContent).find(t => /^Spot/.test(t)) || '');
+    /your pet learns it at 30/.test(spot) ? ok('pets', '/hunter-pets/?l=20', 'Spot teaches Dash: your pet learns it at 30') : fail('pets', '/hunter-pets/?l=20', 'Spot: "' + spot + '"');
+    // the zone map: pins numbered like the list
+    await pg.goto(BASE + 'hunter-pets/?v=beasts&z=1441&l=34', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); s = await st();
+    const touch = await pg.evaluate(() => { const c = [...document.querySelectorAll('.rr-pin > circle:first-child, .rr-cl rect')].map(e => e.getBoundingClientRect()), o = [];
+      for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) { const A = c[a], B = c[b]; if (A.left < B.right + 3 && B.left < A.right + 3 && A.top < B.bottom + 3 && B.top < A.bottom + 3) o.push(a + '/' + b); } return o; });
+    const touchAll = touch.slice(); await pg.click('.rr-r:nth-child(2) .rr-rb'); await pg.waitForTimeout(300);   // and zoomed in on a picked beast
+    touchAll.push(...(await pg.evaluate(() => { const c = [...document.querySelectorAll('.rr-pin > circle:first-child, .rr-cl rect')].map(e => e.getBoundingClientRect()), o = [];
+      for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) { const A = c[a], B = c[b]; if (A.left < B.right + 3 && B.left < A.right + 3 && A.top < B.bottom + 3 && B.top < A.bottom + 3) o.push('picked ' + a + '/' + b); } return o; })));
+    touchAll.length ? fail('pets', '/hunter-pets/?v=beasts', 'pins touching: ' + touchAll.slice(0, 4)) : ok('pets', '/hunter-pets/?v=beasts', 'no two pins touch (3 px gap at least), zoomed in too');
+    await pg.goto(BASE + 'hunter-pets/?v=beasts&z=1441&l=34', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); s = await st();
+    s.zone === 'Thousand Needles' && s.rows >= 10 && s.nums === s.pins ? ok('pets', '/hunter-pets/?v=beasts', `Thousand Needles: ${s.rows} beasts, pins numbered like the list`) : fail('pets', '/hunter-pets/?v=beasts', JSON.stringify(s).slice(0, 300));
+    // Forever changes: the new abilities, renames and changed numbers, no level box
+    await pg.goto(BASE + 'hunter-pets/?v=changes', { waitUntil: 'load' }); await until(pg, async () => (await st()).h2.length > 0, 10000); s = await st();
+    s.news >= 10 && s.chg >= 5 && !s.bar && /Owl.*is now.*Bird of Prey/.test(s.ren) && /Cobra Reflexes/.test(s.ren) ? ok('pets', '/hunter-pets/?v=changes', `${s.news} new abilities, ${s.chg} changed, Owl is Bird of Prey`) : fail('pets', '/hunter-pets/?v=changes', JSON.stringify(s).slice(0, 300));
+    // phone: fits 390 px, every button and box at least 40 px tall
+    await pg.setViewportSize({ width: 390, height: 844 });
+    for (const u of ['hunter-pets/?l=34&fam=1', 'hunter-pets/?v=beasts&l=34&fam=1']) {
+      await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0 || (await st()).rows > 0, 10000);
+      const p = await pg.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1,
+        small: [...document.querySelectorAll('#hp button, #hp input, #hp select')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 39.5; }).map(e => e.className || e.tagName).slice(0, 4) }));
+      !p.wide && !p.small.length ? ok('pets', '/' + u + ' (phone)', 'fits a 390px phone, tap targets 40px') : fail('pets', '/' + u + ' (phone)', JSON.stringify(p));
+    }
+    await pg.close();
   }
 
   // ---- world: the World map (5 Dec, Wowhead idea #5; Jun: "the wowhead one has a full path of the zep boat"): every layer, boats and zeppelins drawn ----
@@ -1696,7 +1845,7 @@ print(json.dumps([
   console.log('crest: tool page titles');
   {
     const pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' });
-    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|world-map|item|recipe|waylaid-crates|rares)\//.test(u)));
+    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|world-map|item|recipe|waylaid-crates|rares|hunter-pets)\//.test(u)));
     const bad = [];
     for (const u of tools) {
       await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });
@@ -2224,6 +2373,47 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----
+  console.log('looks: item tooltips, open cards, Who\'s levelling tiles');
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?q=thunderfury', { waitUntil: 'load' });
+    const link = pg.locator('a[href^="/item/"]:not([data-item])', { hasText: 'Thunderfury' }).first();
+    await link.waitFor({ timeout: 8000 }); await link.hover();
+    await until(pg, () => pg.evaluate(() => /Sell Price/.test((document.querySelector('.ws-npc.ws-it') || {}).textContent || '')), 6000);
+    const tt = await pg.evaluate(() => (document.querySelector('.ws-npc.ws-it') || {}).textContent || '');
+    /Thunderfury/.test(tt) && /One-Hand/.test(tt) && /Sell Price/.test(tt) ? ok('looks', '/item/', 'hovering an item link shows its game tooltip') : fail('looks', '/item/', 'item link tooltip: ' + tt.slice(0, 120));
+    // an open card has its own face and edge, not the same frame as the cards behind it
+    await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' });
+    const mc = pg.locator('.mc', { hasText: 'Wool Cloth' }).first(); await mc.waitFor({ timeout: 8000 }); await mc.click(); await pg.waitForTimeout(300);
+    const cs = await pg.evaluate(() => { const o = document.querySelector('.mc.wf-open'), n = document.querySelector('.mc:not(.wf-open)'); if (!o || !n) return null;
+      const a = getComputedStyle(o), b = getComputedStyle(n); return { bi: a.borderImageSource, bg: a.backgroundColor, nbg: b.backgroundColor, bc: a.borderTopColor, nbc: b.borderTopColor }; });
+    cs && cs.bi === 'none' && cs.bg !== cs.nbg && cs.bc !== cs.nbc ? ok('looks', '/mat-timing/', 'an open card has its own face and edge') : fail('looks', '/mat-timing/', 'open card blends in: ' + JSON.stringify(cs));
+    // Who's levelling (board review 12 Dec): one strip of 7 on a wide screen, every band from 10 to 60 so the shares add up to 100%
+    const tl = await pg.evaluate(() => [...document.querySelectorAll('#tiles .tile')].map((t, i) => ({ top: Math.round(t.getBoundingClientRect().top), k: t.querySelector('.k').textContent, t: (t.querySelector(i === 6 ? '.d' : '.v') || {}).textContent || '' })));
+    const pcs = tl.slice(1).map(t => parseFloat(t.t) || 0), sum = Math.round(pcs.reduce((a, b) => a + b, 0));
+    tl.length === 7 && new Set(tl.map(t => t.top)).size === 1 && /10.19/.test(tl[1].k) && /60/.test(tl[6].k) && Math.abs(sum - 100) <= 3
+      ? ok('looks', '/mat-timing/', `7 numbers in one strip, the level bands add up to ${sum}%`) : fail('looks', '/mat-timing/', 'tiles: ' + JSON.stringify({ tl, sum }));
+    // a hover preview never leaves a half-covered card's text showing below it (board review 12 Dec, Compare every slot)
+    await pg.setViewportSize({ width: 1400, height: 1000 });
+    await pg.goto(BASE, { waitUntil: 'load' });
+    await pg.evaluate(() => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARLOCK', spec: 'demonology', race: '2', level: 58 })));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
+    await pg.locator('#slotH').click({ timeout: 15000 });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#slots .opt').length > 4), 15000);
+    // a card with a shorter visible card under it, so the preview is sure to grow past that one
+    await pg.evaluate(() => { const vis = e => e && e.offsetParent !== null; for (const o of document.querySelectorAll('#slots .opt')) { const n = o.nextElementSibling;
+      if (vis(o) && n && n.matches('.opt') && vis(n)) { o.dataset.t = '1'; break; } } });
+    const tgt = pg.locator('#slots .opt[data-t="1"]'); await tgt.scrollIntoViewIfNeeded(); await pg.evaluate(() => scrollBy(0, 60)); await tgt.hover(); await pg.waitForTimeout(700);
+    const pv = await pg.evaluate(() => { const c = document.querySelector('.wf-peek'); if (!c) return null; const b = c.getBoundingClientRect(), bad = [];
+      for (const s of c.parentElement.children) { if (s === c) continue; const r = s.getBoundingClientRect(); if (r.top < b.bottom - 1 && r.bottom > b.bottom + 1 && r.top > b.top && +getComputedStyle(s).opacity > 0.05) bad.push(s.textContent.trim().slice(0, 40)); }
+      return { bad, edge: getComputedStyle(c).borderTopColor, best: getComputedStyle(document.querySelector('#slots .opt.best')).borderTopColor }; });
+    pv && !pv.bad.length && pv.edge !== pv.best ? ok('looks', '/gear-upgrades/', 'a hover preview hides the card it half covers; its edge is not the gold "pick" edge')
+      : fail('looks', '/gear-upgrades/', 'hover preview: ' + JSON.stringify(pv));
+    pg.errs.length ? fail('looks', '/', pg.errs.join(' | ')) : ok('looks', '/', 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- fixed: one check for each site bug Jun reported before 4 Dec that a page test can see (4 Dec audit:
   // Jun, "if that issue comes back, other issues might come back"). The rest run in check-vendor-prices.cjs,
   // check-routes.cjs and check_gear_snapshot.py (same workflow) or in the route checks. ----
@@ -2515,6 +2705,87 @@ print(json.dumps([
       small: [...document.querySelectorAll('#classes .chip, #topSec .btn:not([hidden]), #topSec select, .tl-svf input, .tl-sb button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 39.5; }).map(e => e.id || e.textContent).slice(0, 4) }));
     !p.wide && !p.small.length ? ok('tlook', '/talent-planner/ (phone)', 'fits a 390px phone, chips and buttons 40px') : fail('tlook', '/talent-planner/ (phone)', JSON.stringify(p));
     await pg.close();
+  }
+
+  // ---- tchanges: the Talent planner's Classic changes (12 Dec board sweep, Wowhead Forever's talent-changes tool; scripts/talent_changes.py) ----
+  console.log('tchanges: Classic changes on the Talent planner');
+  {
+    const p = 'talent-planner/', pg = await newPage(), T = 'tchanges';
+    await pg.goto(BASE + p + '#warlock-0-60-0', { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    // the data: every class, every entry a planner talent, counts add up, a "changed" talent shows what changed, no unread game tokens
+    const dc = await pg.evaluate(async () => {
+      const J = await (await fetch('/data/talent-changes.json')).json(), bad = [];
+      DATA.classes.forEach(c => {
+        const names = new Set(c.tabs.flatMap(t => t.nodes.map(n => n.n))), rows = J.c[c.id] || {}, n = J.n[c.id] || [];
+        if (!J.c[c.id] || !J.g[c.id]) bad.push(c.id + ' missing');
+        Object.keys(rows).forEach(k => { if (!names.has(k)) bad.push(c.id + ' ' + k + ' not a planner talent'); });
+        const ch = Object.values(rows).filter(r => r[0] === 'c').length, nw = Object.values(rows).filter(r => r[0] === 'n').length;
+        if (n[1] !== ch || n[2] !== nw || n[0] + n[1] + n[2] !== names.size || n[3] !== J.g[c.id].length) bad.push(c.id + ' counts ' + JSON.stringify(n));
+        Object.entries(rows).forEach(([k, r]) => {
+          if (r[0] === 'c' && r[2] === c.tabs.flatMap(t => t.nodes).find(x => x.n === k).max && !r[4].some(q => /\u0001/.test(q[0] + q[1]))) bad.push(c.id + ' ' + k + ' changed but nothing marked');
+          (r[4] || []).forEach(q => { if (/\$|\{|\}|%%/.test(q[0])) bad.push(c.id + ' ' + k + ' token: ' + q[0].slice(0, 60)); });
+        });
+        J.g[c.id].forEach(g => { if (names.has(g[1])) bad.push(c.id + ' ' + g[1] + ' gone but in Forever'); });
+      });
+      return { bad, war: J.n.WARLOCK, mage: J.n.MAGE, sup: (J.c.WARLOCK['Suppression'] || [])[0], bane: (J.c.WARLOCK['Improved Bane of Agony'] || [])[1] };
+    });
+    !dc.bad.length ? ok(T, '/data/talent-changes.json', `all 9 classes: entries are planner talents, counts add up, every change marked (Warlock ${dc.war.join('/')})`) : fail(T, '/data/talent-changes.json', dc.bad.slice(0, 6).join(' | '));
+    dc.sup === 'c' && dc.bane === 'Improved Curse of Agony' ? ok(T, '/data/talent-changes.json', 'Suppression is changed; Improved Bane of Agony was Improved Curse of Agony (matched by its Classic spell)') : fail(T, '/data/talent-changes.json', JSON.stringify(dc));
+    const st = () => pg.evaluate(() => ({ on: document.getElementById('chg').getAttribute('aria-pressed'), sum: document.getElementById('tcSum').hidden ? '' : document.getElementById('tcSum').textContent,
+      dots: [...document.querySelectorAll('.tc-d')].filter(d => getComputedStyle(d).display !== 'none').length, gone: [...document.querySelectorAll('.tc-gone')].filter(g => getComputedStyle(g).display !== 'none').length,
+      chips: document.querySelectorAll('.tc-gone .tc-g').length, c: document.querySelectorAll('.t.tc-c').length, n: document.querySelectorAll('.t.tc-n').length }));
+    let s0 = await st();
+    s0.on === 'false' && !s0.sum && !s0.dots && !s0.gone ? ok(T, '/' + p, 'off at first: no dots, no Gone list, no summary') : fail(T, '/' + p, 'first visit: ' + JSON.stringify(s0));
+    const tipOf = async name => {
+      const id = await pg.evaluate(nm => { const c = document.querySelector('#classes .chip.on').dataset.c; for (const x of DATA.classes) if (x.id === c) for (const t of x.tabs) for (const n of t.nodes) if (n.n === nm) return n.id; }, name);
+      await pg.mouse.move(0, 0); await pg.hover(`.t[data-n="${id}"]`); await pg.waitForTimeout(150);
+      return pg.evaluate(() => { const t = document.getElementById('tip'), r = t.getBoundingClientRect();
+        return { txt: t.innerText.replace(/\s+/g, ' '), fm: t.querySelectorAll(':scope > p mark').length, cm: t.querySelectorAll('.tc-cl p mark').length, inView: r.top >= 0 && r.bottom <= innerHeight, x: !!t.querySelector('.tc-x') }; });
+    };
+    let t0 = await tipOf('Suppression');
+    !t0.x && !/In Classic/.test(t0.txt) ? ok(T, '/' + p, 'off: the tooltip is the planner\'s own') : fail(T, '/' + p, 'off tooltip: ' + t0.txt);
+    await pg.click('#chg'); await pg.waitForTimeout(700);
+    s0 = await st();
+    s0.on === 'true' && s0.sum.startsWith(dc.war[1] + ' changed' + dc.war[2] + ' new' + dc.war[3] + ' gone' + dc.war[0] + ' the same') && s0.c === dc.war[1] && s0.n === dc.war[2] && s0.dots === dc.war[1] + dc.war[2] && s0.gone === 3 && s0.chips === dc.war[3]
+      ? ok(T, '/' + p, `on: ${dc.war[1]} changed, ${dc.war[2]} new, ${dc.war[3]} gone, ${dc.war[0]} the same in the summary, a dot on each of the ${s0.dots} changed or new talents, ${s0.chips} gone talents under 3 trees`) : fail(T, '/' + p, 'on: ' + JSON.stringify(s0) + ' want ' + dc.war);
+    // board review 12 Dec: a dot keeps its colour on a locked (greyed) talent, the same talents get none, each tree counts its own, Gone chips read plainly
+    const lk = await pg.evaluate(() => {
+      const d = [...document.querySelectorAll('.tc-d')], locked = d.filter(x => { const t = x.parentNode.querySelector(`.t[data-n="${x.dataset.n}"]`); return t && t.classList.contains('off'); });
+      const heads = [...document.querySelectorAll('.tree h3 .tc-h')].map(h => h.textContent), sum = re => heads.reduce((a, h) => a + (+((re.exec(h) || [])[1] || 0)), 0);
+      return { inside: document.querySelectorAll('.t .tc-d').length, locked: locked.length, grey: locked.filter(x => getComputedStyle(x).filter !== 'none' || !/rgb\((232, 193, 112|124, 196, 255)\)/.test(getComputedStyle(x).backgroundColor)).length,
+        heads, c: sum(/(\d+) changed/), n: sum(/(\d+) new/), strike: [...document.querySelectorAll('.tc-g')].filter(g => /line-through/.test(getComputedStyle(g).textDecorationLine)).length };
+    });
+    !lk.inside && lk.locked > 0 && !lk.grey ? ok(T, '/' + p, `dots sit beside the talents: ${lk.locked} locked talents keep a gold or blue dot`) : fail(T, '/' + p, 'locked dots: ' + JSON.stringify(lk));
+    lk.heads.length === 3 && lk.c === dc.war[1] && lk.n === dc.war[2] && !lk.strike ? ok(T, '/' + p, 'each tree counts its own: ' + lk.heads.join(' | ') + '; Gone chips without strike-through') : fail(T, '/' + p, 'tree counts: ' + JSON.stringify(lk) + ' want ' + dc.war);
+    t0 = await tipOf('Suppression');
+    /Changed/.test(t0.txt) && /In Classic Reduces the chance for enemies to resist your Affliction spells by 2%/.test(t0.txt) && t0.fm > 0 && t0.cm > 0 && t0.inView
+      ? ok(T, '/' + p, 'Suppression: Changed, Classic\'s text with the changed words marked in both texts, tooltip on screen') : fail(T, '/' + p, 'Suppression tip: ' + JSON.stringify(t0));
+    t0 = await tipOf('Improved Bane of Agony');
+    /Was Improved Curse of Agony/.test(t0.txt) && /In Classic · 3 ranks/.test(t0.txt) && /At 2\/2 in Forever: .*10%/.test(t0.txt) && t0.inView
+      ? ok(T, '/' + p, 'a renamed talent with fewer ranks: "Was Improved Curse of Agony", Classic\'s 3 ranks, what Forever\'s 2/2 changed') : fail(T, '/' + p, 'Bane tip: ' + JSON.stringify(t0));
+    t0 = await tipOf('Pandemic');
+    /New in Forever/.test(t0.txt) && !/In Classic/.test(t0.txt) ? ok(T, '/' + p, 'a Forever-only talent says New in Forever') : fail(T, '/' + p, 'Pandemic tip: ' + JSON.stringify(t0));
+    await pg.hover('.tc-gone .tc-g'); await pg.waitForTimeout(150);
+    const g0 = await pg.evaluate(() => { const t = document.getElementById('tip'); return t.hidden ? '' : t.innerText.replace(/\s+/g, ' '); });
+    /^Improved Curse of Weakness 3 ranks in Classic Gone in Forever Increases the effect of your Curse of Weakness by \d+%/.test(g0) ? ok(T, '/' + p, 'a gone talent shows its Classic text: "' + g0.slice(0, 70) + '…"') : fail(T, '/' + p, 'gone tip: ' + g0);
+    // another class: the marks follow; a reload keeps the switch on
+    await pg.click('#classes [data-c="MAGE"]'); await pg.waitForTimeout(300);
+    s0 = await st();
+    s0.c === dc.mage[1] && s0.n === dc.mage[2] && s0.chips === dc.mage[3] && s0.sum.startsWith(dc.mage[1] + ' changed') ? ok(T, '/' + p, `Mage: ${s0.c} changed, ${s0.n} new, ${s0.chips} gone`) : fail(T, '/' + p, 'Mage: ' + JSON.stringify(s0) + ' want ' + dc.mage);
+    await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(900);
+    s0 = await st();
+    s0.on === 'true' && s0.dots > 0 ? ok(T, '/' + p, 'a reload keeps Classic changes on') : fail(T, '/' + p, 'after reload: ' + JSON.stringify(s0));
+    pg.errs.length ? fail(T, '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+
+  {   // hovering a talent while the Classic data is still loading throws nothing (13 Dec: J was the pending fetch, J.c undefined)
+    const pg = await newPage();
+    await pg.route('**/data/talent-changes.json', async r => { await new Promise(f => setTimeout(f, 1500)); await r.continue(); });
+    await pg.goto(BASE + 'talent-planner/', { waitUntil: 'load' }); await pg.waitForTimeout(300);
+    await pg.click('#chg'); await pg.hover('#trees .t'); await pg.waitForTimeout(200); await pg.hover('#trees .tree:nth-child(2) .t'); await pg.waitForTimeout(1800);
+    pg.errs.length ? fail('tchanges', '/talent-planner/ (loading)', pg.errs.join(' | ')) : ok('tchanges', '/talent-planner/', 'a hover while Classic changes load throws nothing');
+    await pg.context().close();
   }
 
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----

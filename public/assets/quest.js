@@ -635,7 +635,7 @@
       '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading quests…</p></div>';
     var P = new URLSearchParams(location.search), F = {
       q: P.get('q') || '', fac: P.get('fac'), lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, k: +P.get('k') || 0,
-      z: P.get('z') || '', c: P.get('c'), hide: P.get('hide') === '1', s: P.get('s') || 'lv', d: P.get('d') === '1' ? -1 : 1, v: P.get('v') === 'zones' ? 'z' : '' }, shown = 100;
+      z: P.get('z') || '', c: P.get('c'), hide: P.get('hide') === '1', s: P.get('s') || 'lv', d: P.get('d') === '1' ? -1 : 1, v: P.get('v') === 'zones' ? 'z' : P.get('v') === 'mine' ? 'm' : '' }, shown = 100;
     function me() {   // what the site knows about you: game files first, then the class and level picked on Home
       var sc = siteChar(), cls = (GAME && GAME.cls) || sc.cls || '', lv = (GAME && GAME.level) || +sc.level || 0;
       cls = LCLS.filter(function (n) { return n.toLowerCase() === String(cls).toLowerCase(); })[0] || '';
@@ -649,7 +649,7 @@
       var o = new URLSearchParams();
       if (F.q) o.set('q', F.q); if (F.fac != null) o.set('fac', F.fac); if (F.lo) o.set('lo', F.lo); if (F.hi) o.set('hi', F.hi);
       if (F.k) o.set('k', F.k); if (F.z) o.set('z', F.z); if (F.c != null) o.set('c', F.c); if (F.hide) o.set('hide', '1');
-      if (F.s !== 'lv') o.set('s', F.s); if (F.d < 0) o.set('d', '1'); if (F.v) o.set('v', 'zones');
+      if (F.s !== 'lv') o.set('s', F.s); if (F.d < 0) o.set('d', '1'); if (F.v) o.set('v', F.v === 'm' ? 'mine' : 'zones');
       var u = location.pathname + (o.toString() ? '?' + o : ''); if (u !== location.pathname + location.search) history.replaceState(null, '', u);
     }
     function seg(name, val, opts) {
@@ -660,7 +660,8 @@
       var e = eff(), m = e.m, zones = {};
       INDEX.forEach(function (x) { if (x.w) zones[x.w] = 1; });
       var dot = function (f) { return '<i class="hq-fd ' + f + '"></i>'; };
-      var vw = seg('v', F.v, [['', 'List'], ['z', 'Zones by level']]).replace('class="hq-seg"', 'class="hq-seg hq-view"');
+      var vw = seg('v', F.v, [['', 'List'], ['z', 'Zones by level'], ['m', 'Your quests']]).replace('class="hq-seg"', 'class="hq-seg hq-view"');
+      if (F.v === 'm') { document.getElementById('hqFlt').innerHTML = '<div class="hq-frow">' + vw + '</div>'; wire(); return; }   // (Your quests: your file sets faction, class and level)
       document.getElementById('hqFlt').innerHTML = '<div class="hq-frow">' + vw + '</div>' +
         '<div class="hq-frow">' + (F.v ? '' : findBox().replace('Find any quest"', 'Find a quest by name"')) +
         seg('fac', e.fac, [['', 'Both factions'], ['A', dot('A') + 'Alliance'], ['H', dot('H') + 'Horde']]) +
@@ -729,6 +730,7 @@
       save();
       var custom = F.q || F.fac != null || F.lo || F.hi || F.k || F.z || F.c != null || F.hide;
       var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !(F.v ? F.fac != null || F.lo || F.hi : custom);
+      if (F.v === 'm') return drawMine();
       if (F.v) return drawZones();
       var list = rows(), e = eff(), box = document.getElementById('hqList');
       var th = function (k, label, cls) { return '<th class="' + (cls || '') + '" aria-sort="' + (F.s === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (F.s === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
@@ -800,12 +802,125 @@
         '<div class="hq-zg"' + (my ? ' style="--me:' + pos(my) + '"' : '') + '><div class="hq-zax"><span></span><span class="tr">' + axis +
         (my ? '<b class="me" style="left:' + pos(my) + '">You ' + my + '</b>' : '') + '</span><span class="rg">Level</span></div>' + rowsH + '</div>';
     }
+    // Your quests (12 Dec, board pick after the Wowhead Forever study; their Quest Unstuck needs their desktop app to upload
+    // your character): every quest chain set against your own Gear Snapshot file, read here in the browser. Chains come from
+    // scripts/quest_mine.py (whole stories, the game's own "needs" links). A chain falls in one group:
+    //   go     you started it (a quest done or in your log) and can go on now: what to do next and where
+    //   ready  not started, its first quest is open to you, near your level (5 below to 3 above)
+    //   wait   the next quest needs a level or another quest first: which one, as a link
+    //   left   everything still to do is grey for you (the game's grey level, the same as for monsters)
+    // Inside a group: quests ready to hand in first, then one zone at a time (Jun's #1: less travel), the zone with most first.
+    var MINE = null, MSHOW = { go: 9, ready: 9, wait: 6, left: 6 };
+    function loadMine() { return MINE ? Promise.resolve(MINE) : fetch(QD + 'mine.json').then(function (r) { return r.json(); }).then(function (d) { MINE = d; return d; }); }
+    // the game's quest colours: red 5+ above you, orange 3-4 above, yellow 2 below to 2 above, green down to the grey level, then grey
+    function greyLv(p) { return p <= 5 ? 0 : p <= 39 ? p - 5 - Math.floor(p / 10) : p <= 59 ? p - 1 - Math.floor(p / 5) : p - 9; }
+    function qcol(q, p) { var d = q - p; return d >= 5 ? 'red' : d >= 3 ? 'ora' : d >= -2 ? 'yel' : q > greyLv(p) ? 'grn' : 'gry'; }
+    var QCOLN = { red: 'red: far above you', ora: 'orange: above you', yel: 'yellow: your level', grn: 'green: easy', gry: 'grey: little XP' };
+    function mineGroups() {
+      var by = {}; INDEX.forEach(function (x) { by[x.id] = x; });
+      var m = me(), fac = GAME.fac, ci = LCLS.indexOf(m.cls), lv = GAME.level || m.lv || 1, grey = greyLv(lv);
+      var vis = function (id) { var x = by[id]; return !!x && !(fac && x.f && x.f !== fac) && !(x.cm && (ci < 0 || !(x.cm & (1 << ci)))); };
+      var did = function (id) { return GAME.done.has(id); };
+      var Z = function (i) { return i >= 0 ? MINE.z[i] : ''; };
+      var G = { go: [], ready: [], wait: [], left: [], fin: 0, lv: lv, grey: grey };
+      MINE.c.forEach(function (c) {
+        var rows = c.filter(function (r) { return vis(r[0]); }).map(function (r) {
+          // (another copy of the same quest, e.g. a repeatable's first time, is not a quest to do first)
+          var own = function (p) { return vis(p) && by[p].n !== by[r[0]].n; };
+          return { id: r[0], st: r[1], x: by[r[0]], done: did(r[0]), log: GAME.log[r[0]], all: r[2].filter(own), any: r[3].filter(own) };
+        });
+        if (rows.length < 2) return;
+        var nd = 0, todo = [];
+        rows.forEach(function (r) {
+          if (r.done) { nd++; return; }
+          todo.push(r);
+          if (r.log) return;
+          r.miss = r.all.filter(function (p) { return !did(p); });
+          if (r.any.length && !r.any.some(did)) r.miss.push(r.any[0]);
+          r.lvl = r.x.rl > lv ? r.x.rl : 0;
+          r.open = !r.miss.length && !r.lvl;
+        });
+        if (!todo.length) { G.fin++; return; }
+        var logs = todo.filter(function (r) { return r.log; }), open = todo.filter(function (r) { return r.open; });
+        logs.sort(function (a, b) { return !!b.log.ready - !!a.log.ready; });
+        var shut = todo.filter(function (r) { return !r.log && !r.open; });
+        var started = nd > 0 || logs.length > 0;
+        var far = todo.every(function (r) { return r.x.lv > 0 && r.x.lv <= grey; });
+        var next = logs.concat(open)[0] || shut[0], g = MINE.g[next.id] || ['', -1, 0, '', -1, '', -1];
+        // the place this card sends you: the hand-in, the objective, or the quest giver
+        var where = next.log ? (next.log.ready || !g[5] ? Z(g[4]) : Z(g[6]) || Z(g[1])) : Z(g[1]);
+        var ch = { rows: rows, nd: nd, next: next, g: g, more: logs.length + open.length - 1, xp: todo.reduce(function (a, r) { return a + (r.x.xp || 0); }, 0),
+          title: rows[0].x.n, w: where || next.x.w, lv: next.x.lv > 0 ? next.x.lv : next.x.rl, started: started, hand: !!(next.log && next.log.ready) };
+        if (far && (started || open.length)) { G.left.push(ch); return; }
+        if (logs.length || (started && open.length)) { G.go.push(ch); return; }
+        if (!started && open.length) { if (ch.lv >= lv - 5 && ch.lv <= lv + 3) G.ready.push(ch); return; }
+        if (shut.length && (started || (next.x.rl <= lv + 5 && next.lvl))) G.wait.push(ch);
+      });
+      // one zone at a time: ready-to-hand-in first, then the zone with the most cards; inside a zone the nearest level first
+      ['go', 'ready', 'wait', 'left'].forEach(function (k) {
+        var n = {}; G[k].forEach(function (c) { n[c.w] = (n[c.w] || 0) + 1; });
+        G[k].sort(function (a, b) { return b.hand - a.hand || (a.hand ? 0 : n[b.w] - n[a.w] || a.w.localeCompare(b.w)) ||
+          (k === 'wait' ? (a.next.lvl || 0) - (b.next.lvl || 0) : k === 'left' ? b.lv - a.lv : Math.abs(a.lv - lv) - Math.abs(b.lv - lv)) || b.xp - a.xp; });
+      });
+      return G;
+    }
+    function mineCard(ch, lv, showZone) {
+      var r = ch.next, x = r.x, g = ch.g, n = ch.rows.length, pct = Math.round(ch.nd / n * 100), what, Z = function (i) { return i >= 0 ? MINE.z[i] : ''; };
+      var ql = function (id) { var q = INDEX.filter(function (y) { return y.id === id; })[0]; return q ? '<a href="/quest/' + q.id + '/' + q.s + '">' + esc(q.n) + '</a>' : ''; };
+      var at = function (name, z) { return '<b>' + esc(name) + '</b>' + (z ? ' in ' + esc(z) : ''); };
+      if (r.log) what = r.log.ready || !g[5] ? (g[3] ? (r.log.ready ? '<em class="rd">Hand in</em> to ' : 'Talk to ') + at(g[3], Z(g[4])) : '<em class="rd">Ready to hand in</em>')
+        : '<em class="lg">To do</em> ' + esc(g[5]) + (Z(g[6]) ? ' · ' + esc(Z(g[6])) : '');
+      else if (r.open) what = !g[0] ? 'You can take it now' : (g[2] === 2 ? 'Starts from an item: <b>' + esc(g[0]) + '</b>' : (g[2] === 1 ? 'Starts at ' : 'Get it from ') + at(g[0], Z(g[1])));
+      else if (r.lvl) what = '<em class="lk">Reach level ' + r.lvl + '</em>' + (r.miss.length ? ' and do ' + ql(r.miss[0]) + ' first' : '');
+      else what = '<em class="lk">First do</em> ' + ql(r.miss[0]);
+      var ql_ = x.lv > 0 ? x.lv : x.rl, col = qcol(ql_, lv);
+      return '<article class="hq-mc">' +
+        '<div class="hq-mh"><a class="hq-mt" href="/quest/' + ch.rows[0].x.id + '/' + ch.rows[0].x.s + '#hqChain">' + esc(ch.title) + '</a>' +
+          (showZone ? '<span class="hq-mz">' + esc(ch.w) + '</span>' : '') + '</div>' +
+        '<div class="hq-mp" title="' + ch.nd + ' of ' + n + ' quests of this chain done"><span class="bar"><i style="width:' + pct + '%"></i></span><span class="n"><b>' + ch.nd + '</b> of ' + n + '</span></div>' +
+        '<div class="hq-mn"><span class="lv ' + col + '" title="Quest level ' + ql_ + ' (' + QCOLN[col] + ')">' + ql_ + '</span><a href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' +
+          (x.k & 1 ? '<em class="dn">Dungeon</em>' : x.k & 2 ? '<em class="rd">Raid</em>' : '') +
+          (ch.more > 0 ? '<i class="hq-mm">and ' + ch.more + ' more</i>' : '') + '</div>' +
+        '<div class="hq-mw">' + what + '</div>' +
+        (ch.xp ? '<div class="hq-mx">' + nf(ch.xp) + ' XP left</div>' : '') + '</article>';
+    }
+    function drawMine() {
+      var box = document.getElementById('hqList');
+      if (!GAME) {
+        box.innerHTML = '<div class="hq-m0"><p><b>Load your game files</b> and this page sorts every quest chain for your character: the ones you started, the ones you can start now, the ones waiting on a level or another quest, and the ones you left behind.</p>' +
+          '<p class="hq-q">It reads the Gear Snapshot file in your WoW folder, here in your browser. Nothing is uploaded.</p>' +
+          '<button type="button" class="hq-more" data-loadfiles>Load game files</button></div>';
+        return;
+      }
+      if (!MINE) { box.innerHTML = '<p class="hq-q">Loading your chains…</p>'; loadMine().then(function () { if (F.v === 'm') drawMine(); }); return; }
+      var G = mineGroups(), log = Object.keys(GAME.log).length;
+      var sec = function (k, title, line) {
+        var l = G[k]; if (!l.length) return '';
+        var shown = l.slice(0, MSHOW[k]), h = '', cur = null, nz = {};
+        l.forEach(function (c) { var z = c.hand ? '\u0001' : c.w; nz[z] = (nz[z] || 0) + 1; });
+        shown.forEach(function (c) {
+          var z = c.hand ? '\u0001' : c.w;
+          if (z !== cur) { h += (cur === null ? '' : '</div>') + '<h3 class="hq-mzh">' + (c.hand ? 'Ready to hand in' : esc(z || 'Other places')) + ' <span>' + nz[z] + '</span></h3><div class="hq-mg">'; cur = z; }
+          h += mineCard(c, G.lv, c.hand);
+        });
+        return '<section class="hq-ms" data-g="' + k + '"><h2 class="hq-h2">' + title + ' <span>' + l.length + '</span></h2><p class="hq-ml">' + line + '</p>' + h + '</div>' +
+          (l.length > MSHOW[k] ? '<button type="button" class="hq-more" data-mmore="' + k + '">Show ' + Math.min(12, l.length - MSHOW[k]) + ' more</button>' : '') + '</section>';
+      };
+      box.innerHTML = '<div class="hq-cnt"><b>' + esc(GAME.name || 'Your character') + '</b> · level ' + G.lv + ' · ' + nf(GAME.done.size) + ' quests done · ' + log + ' in your log · ' + G.fin + ' chains finished</div>' +
+        sec('go', 'Pick up where you left off', 'Chains you started: what to do next, and where.') +
+        sec('ready', 'Ready to start', 'Chains you haven\'t started, open to you now, near your level.') +
+        sec('wait', 'Waiting on something', 'The next quest needs a higher level or another quest first.') +
+        sec('left', 'Left behind', 'Chains where everything left is grey for you (level ' + G.grey + ' or lower).') +
+        (G.go.length + G.ready.length + G.wait.length + G.left.length ? '' : '<p class="hq-none">Every chain open to you is done.</p>');
+    }
     document.getElementById('hqList').addEventListener('click', function (e) {
       var zr = e.target.closest('.hq-zr');
       if (zr && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); F.v = ''; F.z = zr.dataset.zone; F.lo = F.hi = 0; shown = 100; controls(); draw(); scrollTo(0, 0); return; }
       var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.s) { if (F.s === b.dataset.s) F.d = -F.d; else { F.s = b.dataset.s; F.d = b.dataset.s === 'xp' ? -1 : 1; } draw(); }
       else if (b.hasAttribute('data-more')) { shown += 100; draw(); }
+      else if (b.dataset.mmore) { MSHOW[b.dataset.mmore] += 12; drawMine(); }
+      else if (b.hasAttribute('data-loadfiles')) { var lf = document.querySelector('[data-ws-files]'); if (lf) lf.click(); }
     });
     listRefresh = function () { if (INDEX) { controls(); draw(); } };
     // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading quests…" line until the data is in
