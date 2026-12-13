@@ -2007,23 +2007,29 @@ print(json.dumps([
     await pg.evaluate(() => { window.scrollTo(0, 500); addEventListener('click', e => { if (e.ctrlKey) { window.__ctrl = e.defaultPrevented; e.preventDefault(); } }); });
     await pg.waitForTimeout(200);
     const links = pg.locator('#hqList a.hd-la'), name = (await links.nth(6).textContent()).trim(), url0 = pg.url(), y0 = await pg.evaluate(() => scrollY);
+    const rt0 = await links.nth(6).evaluate(a => a.closest('tr').getBoundingClientRect().top);   // the row's place on screen
     await links.nth(6).click();
     await until(pg, () => pg.evaluate(() => { const p = document.querySelector('.hp.on h2'); return p && p.textContent.length > 0; }), 8000);
     await pg.waitForTimeout(350);
     const r = await pg.evaluate(() => { const p = document.querySelector('.hp'), b = p.getBoundingClientRect(), s = document.querySelector('.hp-scrim');
       return { name: p.querySelector('h2').textContent, tt: !!p.querySelector('.hd-tt'), full: (p.querySelector('.hp-full') || {}).getAttribute ? p.querySelector('.hp-full').getAttribute('href') : '',
-        y: scrollY, cur: !!document.querySelector('#hqList .hp-cur'), l: b.left, r: b.right, t: b.top, bt: b.bottom, scrim: s && !s.hidden, iw: innerWidth, ih: innerHeight }; });
+        y: scrollY, cur: !!document.querySelector('#hqList .hp-cur'), rt: document.querySelector('#hqList .hp-cur') ? document.querySelector('#hqList .hp-cur').getBoundingClientRect().top : -1, l: b.left, r: b.right, t: b.top, bt: b.bottom, scrim: s && !s.hidden, iw: innerWidth, ih: innerHeight,
+        // board 13 Dec: the name once (header, not the tooltip's own title too); no empty "prices can't be reached" box
+        once: !p.querySelector('.hd-tt .hd-tn') && p.querySelectorAll('h2').length === 1, nobox: !/can.t be reached/i.test(p.textContent),
+        // wide screens: the list narrows beside the panel, Type / Item level / Price now stay in sight
+        side: document.documentElement.classList.contains('hp-side'),
+        cols: [2, 3, 5].every(i => { const th = document.querySelector('#hqList thead th:nth-child(' + i + ')'), q = th && th.getBoundingClientRect(); return q && q.width > 0 && q.right <= b.left + 1; }) }; });
     const place = w > 600 ? r.r >= r.iw - 20 && r.l > r.iw / 2 && r.t === 0 && !r.scrim : Math.abs(r.bt - r.ih) < 2 && r.t > 40 && r.l === 0 && r.scrim;
-    r.name === name && r.tt && /^\/item\/\d+\//.test(r.full) && pg.url() === url0 && r.y === y0 && r.cur && place
-      ? ok('panel', '/item/?c=4', `${tag}: clicking ${name} opens its card ${w > 600 ? 'on the right' : 'as a bottom sheet'}, the list stays (same address, scroll ${r.y})`)
-      : fail('panel', '/item/?c=4', tag + ': ' + JSON.stringify({ ...r, want: name, url: pg.url() !== url0, y0 }));
+    r.name === name && r.tt && /^\/item\/\d+\//.test(r.full) && pg.url() === url0 && (w > 600 ? Math.abs(r.rt - rt0) <= 2 : r.y === y0) && r.cur && place && r.once && r.nobox && (w > 600 ? r.side && r.cols : !r.side)
+      ? ok('panel', '/item/?c=4', `${tag}: clicking ${name} opens its card ${w > 600 ? 'on the right, the list narrowed beside it with Type, Item level and Price in sight' : 'as a bottom sheet'}, the list stays (same address, ${w > 600 ? 'the row in the same place on screen' : 'scroll ' + r.y}); the name once, no empty price box`)
+      : fail('panel', '/item/?c=4', tag + ': ' + JSON.stringify({ ...r, want: name, url: pg.url() !== url0, y0, rt0 }));
     // another item swaps the card; Esc closes and gives the focus back to the row
     if (w > 600) {
       const n2 = (await links.nth(8).textContent()).trim(); await links.nth(8).click();
       await until(pg, () => pg.evaluate(n => (document.querySelector('.hp.on h2') || {}).textContent === n, n2), 8000);
     }
     await pg.keyboard.press('Escape'); await pg.waitForTimeout(450);
-    const e1 = await pg.evaluate(() => ({ hid: document.querySelector('.hp').hidden, y: scrollY, foc: !!(document.activeElement && document.activeElement.closest('#hqList')), lock: document.documentElement.classList.contains('hp-lock') }));
+    const e1 = await pg.evaluate(() => ({ hid: document.querySelector('.hp').hidden, y: scrollY, foc: !!(document.activeElement && document.activeElement.closest('#hqList')), lock: document.documentElement.classList.contains('hp-lock') || document.documentElement.classList.contains('hp-side') }));
     // a click outside closes it; the browser's Back closes it and stays on the list
     await links.nth(9).click(); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hp.on h2')), 8000); await pg.waitForTimeout(300);
     if (w > 600) await pg.click('h1', { force: true }); else await pg.click('.hp-scrim', { position: { x: 30, y: 20 } });
@@ -2040,6 +2046,17 @@ print(json.dumps([
       ? ok('panel', '/item/?c=4', `${tag}: Esc, a click outside and Back close it (focus back on the row, scroll kept); Ctrl+click still opens the page`)
       : fail('panel', '/item/?c=4', tag + ': ' + JSON.stringify({ e1, e2, e3, url3: url3 !== url0, e4 }));
     pg.errs && pg.errs.length ? fail('panel', '/item/?c=4', pg.errs.join(' | ')) : ok('panel', '/item/?c=4', tag + ': no script errors');
+    await pg.context().close();
+  }
+  { // below 1280 px the panel lies over the list instead
+    const pg = await newPage(); await pg.setViewportSize({ width: 1200, height: 860 });
+    await pg.goto(BASE + 'item/?c=4', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList a.hd-la').length > 3), 15000);
+    await pg.locator('#hqList a.hd-la').nth(2).click(); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hp.on h2')), 8000);
+    const side = await pg.evaluate(() => document.documentElement.classList.contains('hp-side'));
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
+    const after = await pg.evaluate(() => document.documentElement.classList.contains('hp-side'));
+    !side && !after ? ok('panel', '/item/?c=4', '1200 px: the panel lies over the list (it narrows only from 1280 px)') : fail('panel', '/item/?c=4', '1200 px: ' + JSON.stringify({ side, after }));
     await pg.context().close();
   }
   { // Best gear: a pick's name opens the panel too

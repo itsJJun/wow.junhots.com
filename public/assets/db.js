@@ -1031,16 +1031,17 @@
     return HP;
   }
   function hpCard(x) {
-    var cn = x.cn && x.ty && x.cn !== x.ty ? esc(x.ty) + ' <i>·</i> ' + esc(x.cn) : esc(x.ty || x.cn || '');
-    var meta = [cn, x.il ? 'Item level ' + x.il : '', x.rl > 1 ? 'Needs level ' + x.rl : ''].filter(Boolean).join(' <i>·</i> ');
+    // (the name once: board 13 Dec. The header has the icon, the name in its quality colour, Copy link and ×; the tooltip
+    //  under it drops its own title line)
     var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4, url = iurl(x.id, x.sl);
+    var tt = tooltip(x).replace(/<b class="hd-tn[^"]*">[\s\S]*?<\/b>/, '');
     return '<div class="hp-grab" aria-hidden="true"></div>' +
-      '<header class="hp-head"><span class="hd-crest q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h2 class="q' + x.q + 't">' + esc(x.n) + '</h2><div class="hq-meta">' + meta + '</div></div>' +
-      '<button type="button" class="hp-x" aria-label="Close">×</button></header>' +
-      '<div class="hp-body">' + tooltip(x) + '<div class="hp-have"></div><div class="hp-up"></div>' + (bop ? '' : '<div class="hp-price">' + pricePanel(x, null) + '</div>') +
+      '<header class="hp-head"><span class="hd-crest q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><h2 class="q' + x.q + 't">' + esc(x.n) + '</h2>' +
+      shareBtn(location.origin + url) + '<button type="button" class="hp-x" aria-label="Close">×</button></header>' +
+      '<div class="hp-body">' + tt + '<div class="hp-have"></div><div class="hp-up"></div>' + (bop ? '' : '<div class="hp-price"></div>') +
       (src.length ? '<h3 class="hp-h">Where to get it</h3>' + getIntro(x) + src.join('') : (x.src || {}).wd ? '<h3 class="hp-h">Where to get it</h3>' + getIntro(x) : '') +
       (use.length ? '<h3 class="hp-h">What it\'s for</h3>' + use.join('') : '') + '</div>' +
-      '<footer class="hp-foot"><a class="hp-full" href="' + url + '">Full page</a>' + shareBtn(location.origin + url) + '</footer>';
+      '<footer class="hp-foot"><a class="hp-full" href="' + url + '">Full page</a></footer>';
   }
   function hpOpen(id, from) {
     var el = hpEl(), n = ++HPN, wasOpen = !el.hidden && el.classList.contains('on');
@@ -1054,22 +1055,36 @@
     } else { try { if (HPpushed) history.replaceState({ hp: id }, '', location.href); } catch (e) {} }
     document.querySelectorAll('.hp-cur').forEach(function (a) { a.classList.remove('hp-cur'); });
     if (from) { var row = from.closest('tr, li') || from; row.classList.add('hp-cur'); }
+    hpSide(true);
     var nn = id % 100;
     fetch('/item/data/i' + (nn < 10 ? '0' : '') + nn + '.json').then(function (r) { return r.json(); }).then(function (d) {
       var x = d[id]; if (n !== HPN || el.hidden) return;
       if (!x) { el.innerHTML = '<p class="hp-wait">Nothing with the number ' + esc(id) + '.</p>'; return; }
       el.innerHTML = hpCard(x); el.setAttribute('aria-label', x.n); el.scrollTop = 0;
       if (!wasOpen) el.focus({ preventScroll: true });
-      prices([x.id]).then(function (P) { var pe = el.querySelector('.hp-price'); if (pe && n === HPN) pe.innerHTML = pricePanel(x, P); });
+      prices([x.id]).then(function (P) {   // (no price: one faint line, never an empty box; prices not reachable: nothing)
+        var pe = el.querySelector('.hp-price'); if (!pe || n !== HPN || !P) return;
+        pe.innerHTML = nowPrice(P, x.id) ? pricePanel(x, P) : '<p class="hp-np">No auction price yet</p>';
+      });
       Promise.all([weights(), wornData()]).then(function (r) { var ue = el.querySelector('.hp-up'); if (r[0] && ue && n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1]); });
       var he = el.querySelector('.hp-have');
       if (GAME && he) { var k = GAME.have[x.id] || 0, a = GAME.alts[x.id] || 0; if (k || a) he.innerHTML = '<p class="hd-have">' + TICK + (k ? 'You have <b>' + nf(k) + '</b>' : 'Your other characters have <b>' + nf(a) + '</b>') + '</p>'; }
     }).catch(function () { if (n === HPN) el.innerHTML = '<p class="hp-wait">Could not load this item. Check your connection.</p>'; });
   }
+  // wide screens (1280 px and up): the list narrows beside the panel so Type, Item level and Price stay in sight (board
+  // 13 Dec); the row you clicked stays where it was on screen. Narrower: the panel lies over the list.
+  function hpSide(on) {
+    var want = !!on && innerWidth >= 1280 && !phone(), h = document.documentElement;
+    if (h.classList.contains('hp-side') === want) return;
+    var row = document.querySelector('.hp-cur'), t0 = row ? row.getBoundingClientRect().top : 0;
+    h.classList.toggle('hp-side', want);
+    if (row) scrollBy(0, row.getBoundingClientRect().top - t0);
+  }
   function hpHide() {
     if (!HP || HP.hidden) return;
     HPN++; HPpushed = false;
     HP.classList.remove('on'); HP.previousSibling.classList.remove('on');
+    hpSide(false);
     document.documentElement.classList.remove('hp-lock');
     document.querySelectorAll('.hp-cur').forEach(function (a) { a.classList.remove('hp-cur'); });
     var el = HP, done = function () { if (!el.classList.contains('on')) { el.hidden = true; el.previousSibling.hidden = true; } };
@@ -1088,6 +1103,7 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && HP && !HP.hidden && !document.querySelector('.ws-search:not([hidden])')) { e.preventDefault(); hpClose(); } });
     addEventListener('popstate', function (e) { if (HP && !HP.hidden && !(e.state && e.state.hp)) hpHide(); });
+    addEventListener('resize', function () { if (HP && HP.classList.contains('on')) hpSide(true); });
   }
 
   // ------------------------------------------------------------------ start
