@@ -1997,6 +1997,62 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- panel: click an item in a list, its card opens beside the list (board 13 Dec, as on wowf.io) ----
+  console.log('panel: item side panel on the Items list, desktop and phone');
+  for (const [w, h, tag] of [[1440, 900, 'desktop'], [390, 844, 'phone']]) {
+    const pg = await newPage();
+    await pg.setViewportSize({ width: w, height: h });
+    await pg.goto(BASE + 'item/?c=4', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList a.hd-la').length > 12), 15000);
+    await pg.evaluate(() => { window.scrollTo(0, 500); addEventListener('click', e => { if (e.ctrlKey) { window.__ctrl = e.defaultPrevented; e.preventDefault(); } }); });
+    await pg.waitForTimeout(200);
+    const links = pg.locator('#hqList a.hd-la'), name = (await links.nth(6).textContent()).trim(), url0 = pg.url(), y0 = await pg.evaluate(() => scrollY);
+    await links.nth(6).click();
+    await until(pg, () => pg.evaluate(() => { const p = document.querySelector('.hp.on h2'); return p && p.textContent.length > 0; }), 8000);
+    await pg.waitForTimeout(350);
+    const r = await pg.evaluate(() => { const p = document.querySelector('.hp'), b = p.getBoundingClientRect(), s = document.querySelector('.hp-scrim');
+      return { name: p.querySelector('h2').textContent, tt: !!p.querySelector('.hd-tt'), full: (p.querySelector('.hp-full') || {}).getAttribute ? p.querySelector('.hp-full').getAttribute('href') : '',
+        y: scrollY, cur: !!document.querySelector('#hqList .hp-cur'), l: b.left, r: b.right, t: b.top, bt: b.bottom, scrim: s && !s.hidden, iw: innerWidth, ih: innerHeight }; });
+    const place = w > 600 ? r.r >= r.iw - 20 && r.l > r.iw / 2 && r.t === 0 && !r.scrim : Math.abs(r.bt - r.ih) < 2 && r.t > 40 && r.l === 0 && r.scrim;
+    r.name === name && r.tt && /^\/item\/\d+\//.test(r.full) && pg.url() === url0 && r.y === y0 && r.cur && place
+      ? ok('panel', '/item/?c=4', `${tag}: clicking ${name} opens its card ${w > 600 ? 'on the right' : 'as a bottom sheet'}, the list stays (same address, scroll ${r.y})`)
+      : fail('panel', '/item/?c=4', tag + ': ' + JSON.stringify({ ...r, want: name, url: pg.url() !== url0, y0 }));
+    // another item swaps the card; Esc closes and gives the focus back to the row
+    if (w > 600) {
+      const n2 = (await links.nth(8).textContent()).trim(); await links.nth(8).click();
+      await until(pg, () => pg.evaluate(n => (document.querySelector('.hp.on h2') || {}).textContent === n, n2), 8000);
+    }
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(450);
+    const e1 = await pg.evaluate(() => ({ hid: document.querySelector('.hp').hidden, y: scrollY, foc: !!(document.activeElement && document.activeElement.closest('#hqList')), lock: document.documentElement.classList.contains('hp-lock') }));
+    // a click outside closes it; the browser's Back closes it and stays on the list
+    await links.nth(9).click(); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hp.on h2')), 8000); await pg.waitForTimeout(300);
+    if (w > 600) await pg.click('h1', { force: true }); else await pg.click('.hp-scrim', { position: { x: 30, y: 20 } });
+    await pg.waitForTimeout(450);
+    const e2 = await pg.evaluate(() => document.querySelector('.hp').hidden);
+    await links.nth(10).click(); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hp.on h2')), 8000); await pg.waitForTimeout(200);
+    await pg.goBack(); await pg.waitForTimeout(500);
+    const e3 = await pg.evaluate(() => ({ hid: document.querySelector('.hp').hidden, list: !!document.querySelector('#hqList') }));
+    const url3 = pg.url();
+    // Ctrl/Cmd click still opens the full page (the panel leaves it alone)
+    await links.nth(11).click({ modifiers: ['Control'] }); await pg.waitForTimeout(200);
+    const e4 = await pg.evaluate(() => ({ ctrl: window.__ctrl, hid: document.querySelector('.hp').hidden }));
+    e1.hid && e1.y === y0 && e1.foc && !e1.lock && e2 && e3.hid && e3.list && url3 === url0 && e4.ctrl === false && e4.hid
+      ? ok('panel', '/item/?c=4', `${tag}: Esc, a click outside and Back close it (focus back on the row, scroll kept); Ctrl+click still opens the page`)
+      : fail('panel', '/item/?c=4', tag + ': ' + JSON.stringify({ e1, e2, e3, url3: url3 !== url0, e4 }));
+    pg.errs && pg.errs.length ? fail('panel', '/item/?c=4', pg.errs.join(' | ')) : ok('panel', '/item/?c=4', tag + ': no script errors');
+    await pg.context().close();
+  }
+  { // Best gear: a pick's name opens the panel too
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=30&fa=H', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.hd-bnm a.hd-la')), 15000);
+    const a = pg.locator('.hd-bnm a.hd-la').first(), n = (await a.textContent()).trim(), u0 = pg.url();
+    await a.click(); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hp.on h2')), 8000);
+    const got = await pg.evaluate(() => (document.querySelector('.hp h2') || {}).textContent);
+    got === n && pg.url() === u0 ? ok('panel', '/item/?v=best', 'Best gear: ' + n + ' opens in the panel, the list stays') : fail('panel', '/item/?v=best', JSON.stringify({ got, n, moved: pg.url() !== u0 }));
+    await pg.context().close();
+  }
+
   // ---- seaspots: quest people off the zone map stand at their real spot, the Guide's (board 13 Dec: Sebastian Jurgens' oil rig) ----
   console.log('seaspots: NPC cards, quest pages and the world map agree with the Guide on people off the zone map');
   {
