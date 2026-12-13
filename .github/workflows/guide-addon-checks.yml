@@ -3,6 +3,7 @@
 #   items = scripts/check_guide_items.py   the download's own Use.lua, game functions faked
 #   plan  = scripts/check_guide_plan.py    a plan from the website pastes into this download, every route (Jun 4 Dec),
 #                                          and it hides the hearths the page's travel plan skips
+#                                          and its versions (toc, Core.lua ns.VERSION, download note) are one (board 13 Dec)
 #   gear  = scripts/check_guide_gear.py    the download's Data_Gear.lua is what the Gear upgrades page's data makes now
 #                                          (gear thread 5 Dec: the guide's reward picks must match the site's weights)
 name: Junhots Guide checks
