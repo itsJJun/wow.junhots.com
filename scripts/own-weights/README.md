@@ -1,6 +1,6 @@
 # Own leveling stat weights
 
-Gear upgrades scores items with stat weights from these sims, not an addon's. Engine: [MythicSim Forever engine](https://github.com/sage3648/mythicsim-forever-engine) (MIT), built with `engine.patch` (lets bonus hit/crit/dodge/parry % through).
+Gear upgrades scores items with stat weights from these sims, not an addon's. Engine: [MythicSim Forever engine](https://github.com/sage3648/mythicsim-forever-engine) (MIT), built with `engine.patch` (lets bonus hit/crit/dodge/parry % through). When the engine's author rewrites those lines, the daily job opens the issue "Stat weights: our engine patch no longer fits the new engine" and skips the sims; re-make it on the newest engine (clone it, make the same two changes, `git diff > engine.patch`, `cargo build --locked --release`).
 
 - **Spirit's health regen** (`regen.py`, `data/hp_regen_spirit.tsv`): Forever's measured rule, 1.517 x the TBC Classic regen tables by class and level (first 50 Spirit / above), a tick every 2.02 s, x1.33 sitting ([wowsims/forever EV-0158](https://github.com/wowsims/forever), MIT; matches Jun's level 48 Warlock). Until 5 Dec we used the vmangos formula, which valued Spirit up to 2x too high.
 - **Weapon speed** (`runner.py`): the same weapon swung 0.3/0.6 s slower and faster at the same DPS (`MSE_SPEED_OVERRIDE` in `engine.patch`), over fights of varied length; weight per +0.1 s from the speed measured at (`speedRef`), like Forever Leveling BiS. May be below 0.

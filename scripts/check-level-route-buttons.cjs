@@ -47,6 +47,9 @@ const HOOK = `
     },
     fwd: function () {
       var h = skipStop ? skipStop.rows[0].n : here;
+      // (the stop you are at counts from its first line: a line of it not done is still to do there, as Done ticks it; the
+      // lock pass counts it so too. CI 6 Dec, Human Warlock 14: Thundris Windweaver's pickup in the stop you're at)
+      if (!skipStop && hereStop && rows[here] && hereStop.rows.indexOf(rows[here]) >= 0) hereStop.rows.forEach(function (r) { if (r.n < h) h = r.n; });
       return [].concat.apply([], rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
         return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
           return { t: m.s.t, q: m.s.q, done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); }));

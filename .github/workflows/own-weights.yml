@@ -30,7 +30,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      # OWN_WEIGHTS_TOKEN (optional repo secret, Jun's fine-grained token: this repo, Contents + Pull requests write): the
+      # job pushes and opens its PR as Jun, so the PR's checks run like any other PR. With the job's own token GitHub
+      # holds those runs for a person to approve ("action_required"), and the merge is refused with 'Required status
+      # check "site" is expected' (12 Dec: PR #244 sat a week like that). Without the secret the job still works, but
+      # its PR waits for Jun to press "Approve workflows to run".
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.OWN_WEIGHTS_TOKEN || github.token }}
       - name: Newest engine
         id: eng
         run: |
@@ -63,25 +70,56 @@ jobs:
           elif [ -n "$n" ]; then
             gh issue close "$n" --comment "Engine caught up: $MSG"
           fi
-      - name: Build engine
+      # Our small engine.patch can stop fitting when the engine's author rewrites the lines around it (8-12 Dec: every
+      # run failed at "Build engine" for 5 days, only a red-run email said so). Check first: when it no longer fits,
+      # open one plain issue with the failing lines and stop cleanly (the site keeps the last weights); close it when
+      # it fits again. Fix = re-make engine.patch on the newest engine (scripts/own-weights/README.md).
+      - name: Does our engine patch still fit?
+        id: fit
         if: steps.eng.outputs.same == '0'
+        run: |
+          if git -C "$MSE_ENGINE" apply --check "$GITHUB_WORKSPACE/scripts/own-weights/engine.patch" 2> "$RUNNER_TEMP/fit.txt"; then
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          else
+            cat "$RUNNER_TEMP/fit.txt"; echo "ok=0" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Warn when it doesn't, all clear when it does
+        if: steps.eng.outputs.same == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          t="Stat weights: our engine patch no longer fits the new engine"
+          n=$(gh issue list --state open --json number,title -q ".[] | select(.title == \"$t\") | .number" | head -n 1)
+          if [ "${{ steps.fit.outputs.ok }}" = 1 ]; then
+            [ -n "$n" ] && gh issue close "$n" --comment "Fits again (engine $(git -C "$MSE_ENGINE" rev-parse --short HEAD))."
+            exit 0
+          fi
+          [ -n "$n" ] && { echo "already open: #$n"; exit 0; }
+          gh issue create --title "$t" --body "The MythicSim Forever engine changed the lines our scripts/own-weights/engine.patch edits, so the daily job can't build it and skips the sims. The site keeps the last stat weights until engine.patch is re-made on the newest engine (engine $(git -C "$MSE_ENGINE" rev-parse --short HEAD)). This issue closes itself once the patch fits.
+
+          \`\`\`
+          $(cat "$RUNNER_TEMP/fit.txt")
+          \`\`\`
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+      - name: Build engine
+        if: steps.fit.outputs.ok == '1'
         run: |
           cd "$MSE_ENGINE"
           git apply "$GITHUB_WORKSPACE/scripts/own-weights/engine.patch"
           cargo build --locked --release
       - name: Run the sims
-        if: steps.eng.outputs.same == '0'
+        if: steps.fit.outputs.ok == '1'
         run: scripts/own-weights/run.sh
       # (the Junhots Guide download scores quest rewards with these weights too: write them into its zip in the same PR,
       # so the guide never lags the site. Board 5 Dec; scripts/check_guide_gear.py guards it in Junhots Guide checks)
       - name: Same weights in the guide download
-        if: steps.eng.outputs.same == '0'
+        if: steps.fit.outputs.ok == '1'
         run: python3 scripts/check_guide_gear.py --fix
       - name: Open a PR
         id: pr
-        if: steps.eng.outputs.same == '0'
+        if: steps.fit.outputs.ok == '1'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OWN_WEIGHTS_TOKEN || github.token }}
         run: |
           if git diff --quiet -- public scripts/own-weights/own_weights.json; then echo "weights unchanged"; exit 0; fi
           b=own-weights/update
@@ -101,7 +139,7 @@ jobs:
       - name: Site check, then merge
         if: steps.pr.outputs.sane == '1'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.OWN_WEIGHTS_TOKEN || github.token }}
         run: |
           b=own-weights/update
           sha=$(git rev-parse HEAD)
@@ -116,5 +154,9 @@ jobs:
           [ -n "$id" ] || { echo "site check did not start"; exit 1; }
           gh run watch "$id" --exit-status --interval 30
           n=$(gh pr view "$b" --json number -q .number)
-          gh api -X PUT "repos/${{ github.repository }}/pulls/$n/merge" -f merge_method=squash -f sha="$sha"
-          git push origin --delete "$b"
+          if gh api -X PUT "repos/${{ github.repository }}/pulls/$n/merge" -f merge_method=squash -f sha="$sha"; then
+            git push origin --delete "$b"; exit 0
+          fi
+          # Refused (no OWN_WEIGHTS_TOKEN: GitHub holds the PR's own checks for a person). Say so plainly, once.
+          t="Stat weights: new weights wait for your OK"
+          gh issue list --state open --json title -q ".[].title" | grep -qxF "$t" || gh issue create --title "$t" --body "The daily job made new stat weights (PR #$n): sane.py and the site check passed, but GitHub won't let the job merge its own PR until a person presses **Approve workflows to run** on it. Press it, and merge once the checks are green. To stop this for good, add the repo secret OWN_WEIGHTS_TOKEN (see .github/workflows/own-weights.yml)."
