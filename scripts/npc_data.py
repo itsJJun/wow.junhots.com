@@ -144,6 +144,7 @@ for i, r in Q.items():
 K = {n: ids[0] for n, ids in names.items() if len(ids) == 1}
 out = {'z': {str(k): v for k, v in sorted(Z.items())}, 't': {str(k): v for k, v in sorted(TW.items())},
        'n': {str(k): v for k, v in sorted(N.items())}, 'k': dict(sorted(K.items()))}
+import npc_sea_spots; npc_sea_spots.fix_npcs(out)   # quest people off the zone map at their real spot (the Guide's file)
 p = os.path.join(REPO, 'public/data/npcs.json')
 json.dump(out, open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print('%d NPCs (%d with a picture, %d in a town), %d zones, %d KB -> %s' % (
