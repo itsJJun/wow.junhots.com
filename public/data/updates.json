@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-12",
+    "kind": "new",
+    "title": "Hunter pets: the next rank for your pet, and who teaches it",
+    "text": "A new page with every tameable beast on WoW Forever. Pick your pet's family and your level: each ability shows its ranks, the best one for your level in gold, and the beasts you can tame to learn it, one click from their spots on the zone map. Forever changes are listed too: 10 new abilities (Swipe, Web, Dismember and more), the new Fox family, Owl renamed Bird of Prey, and the numbers that moved.",
+    "image": "/assets/updates/2026-12-12-hunter-pets.webp",
+    "link": "/hunter-pets/",
+    "linkText": "Open Hunter pets"
+  },
+  {
     "date": "2026-12-06",
     "kind": "new",
     "title": "Level route: every quest you can take is on the route, or it says why not",
