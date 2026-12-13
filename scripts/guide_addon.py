@@ -941,6 +941,11 @@ def main():
             rel = os.path.relpath(os.path.join(root, fn), ADDON).replace(os.sep, '/')
             if rel.startswith('Data_') or fn in SKIP_MEDIA or fn.startswith('.'): continue
             files[rel] = open(os.path.join(root, fn), 'rb').read()
+    # (the version the Guide saves for the website and shows when the game can't say: always the toc's. It said 0.3.90
+    # from 0.3.90 to 0.3.123, board 13 Dec)
+    core, nv = re.subn(rb'^ns\.VERSION = "[^"]*"', b'ns.VERSION = "' + ver.encode() + b'"', files['Core.lua'], count=1, flags=re.M)
+    if nv != 1: sys.exit('Core.lua has no ns.VERSION line to stamp')
+    files['Core.lua'] = core
     files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + (['Data_L60.lua'] if 'Data_L60.lua' in data else []) + ['Data_Mobs.lua'] + (['Data_Givers.lua'] if 'Data_Givers.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
     for k, v in data.items(): files[k] = v.encode()
     buf = io.BytesIO()

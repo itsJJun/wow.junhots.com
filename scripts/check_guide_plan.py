@@ -38,9 +38,16 @@ def main():
         if f not in ('Paste.lua',) and not f.startswith('Data_') and f not in ('Core.lua', 'Plan.lua', 'Items.lua', 'Vendors.lua'): continue
         chunk = L.eval('function(src, name, ns) local f = assert(loadstring(src, name)); return f("JunhotsGuide", ns) end')
         chunk(z.read(names[f]).decode('utf-8', 'replace'), f, ns)
+    # the version the download says it is (window title when the game can't say, the save the website reads) is its
+    # toc's and the download note's: it said 0.3.90 from 0.3.90 to 0.3.123 (board 13 Dec)
+    import re
+    tv = next((l.split(':', 1)[1].strip() for l in toc if l.startswith('## Version:')), None)
+    nv = L.eval('function(ns) return ns.VERSION end')(ns)
+    jv = json.load(open(ZIP[:-4] + '.json')).get('addon') if os.path.exists(ZIP[:-4] + '.json') else tv
+    print('version check: toc %s, Core.lua %s, download note %s' % (tv, nv, jv))
+    if not tv or nv != tv or jv != tv: print('FAIL the download\'s versions differ (rebuild: scripts/guide_addon.py)'); return 1
     # the page's kinds, read from guide.js itself (T1), so a new kind there can't slip by
     js = open(GUIDE_JS, encoding='utf-8').read()
-    import re
     m = re.search(r"var T1 = (\{[^}]*\})", js)
     if not m: print('FAIL guide.js: no T1 kind table'); return 1
     T1 = json.loads(re.sub(r"(\w+):", r'"\1":', m.group(1)).replace("'", '"'))
