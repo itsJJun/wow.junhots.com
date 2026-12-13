@@ -1,18 +1,24 @@
 diff --git a/src/prepare/character.rs b/src/prepare/character.rs
-index ad65ddcb..a75a9111 100644
+index 00b7187c..9b2181e8 100644
 --- a/src/prepare/character.rs
 +++ b/src/prepare/character.rs
-@@ -403,7 +403,7 @@ impl Sim {
-             }
-             // Go sets weapon damage and school hit from the pseudo stats; zeros, which the UI
-             // sends by default, change nothing.
--            if bonus.f64s("pseudo_stats").iter().any(|value| *value != 0.0) {
-+            if bonus.f64s("pseudo_stats").iter().enumerate().any(|(index, value)| *value != 0.0 && index <= 11 && index != 4 && index != 5) {
-                 return Err(Refusal::new(
-                     "bonus_stats",
-                     "bonus pseudo stats are unsupported".to_string(),
+@@ -434,7 +434,13 @@ impl Sim {
+             let (off_hand, bonus_oh_dps) = weapon_dps("PseudoStatOffHandDps");
+             let (ranged, bonus_ranged_dps) = weapon_dps("PseudoStatRangedDps");
+             let unsupported = pseudo.iter().enumerate().any(|(index, value)| {
+-                *value != 0.0 && ![main_hand, off_hand, ranged].contains(&index)
++                *value != 0.0
++                    && ![main_hand, off_hand, ranged].contains(&index)
++                    // junhots: also allow dodge/parry (4, 5) and the percent hit/crit stats (12 on),
++                    // which stats_from_pseudo_stats already reads, for hit/crit/dodge/parry weights.
++                    && index <= 11
++                    && index != 4
++                    && index != 5
+             });
+             if unsupported
+                 || [bonus_mh_dps, bonus_oh_dps, bonus_ranged_dps]
 diff --git a/src/prepare/items.rs b/src/prepare/items.rs
-index 383891ae..cd0244ec 100644
+index 7146b1cf..b256957c 100644
 --- a/src/prepare/items.rs
 +++ b/src/prepare/items.rs
 @@ -254,6 +254,23 @@ pub(crate) fn new_item(spec: &Message, rules: Rules) -> Result<Item, Refusal> {

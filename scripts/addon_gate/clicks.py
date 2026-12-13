@@ -255,6 +255,7 @@ local function insideShown(f)
 end
 -- one look at a window: hits go into the list as {kind, control id, frame site, detail}
 function GAME.ClickCheck(win, name, hits, step)
+  if GAME.AnchorLint then GAME.AnchorLint(name) end   -- anchors.py: sizes nobody set, at this step too
   if not GAME.Visible(win) then return end
   local mine = ours(name)
   local hidden = GAME.Alpha(win) <= 0.05

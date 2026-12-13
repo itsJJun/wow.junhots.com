@@ -7,7 +7,10 @@ quest it belongs to:
   - in that quest's zone, with the quest in your log, the item shows (and comes first on the quest's own line);
   - the item of a quest done in another zone, and a quest item tied to no quest here, don't show;
   - even when the game names no item and gives no quest text (Forever's log often doesn't).
-Also checks that the download's ns.QI holds every link of scripts/data/guide-quest-items.json for the route's quests.
+Also checks that the download's ns.QI holds every link of scripts/data/guide-quest-items.json for the route's quests,
+and (where the game's files are, /mnt/project-files/own-items or GUIDE_ITEMS_SRC) that the file is up to date: made
+again from the game's files it must come out the same, so no quest item to use or open is ever left out (Jun, 6 Dec:
+no button for A Small Pack on It's a Secret to Everybody; it opens, it has no "Use:").
   pip install lupa; python3 scripts/check_guide_items.py
 """
 import io, json, os, sys, zipfile
@@ -31,10 +34,12 @@ C_Container = {
 	GetContainerItemID = function(bag, slot) return bag == 0 and BAGS[slot] or nil end,
 }
 GetItemInfoInstant = function(id) return id, "", "", "", 134400, 12, 0 end   -- every bag item: a quest item (class 12)
-GetItemSpell = function(id) return "Use" end                                  -- with a Use:
+OPEN = {}
+GetItemSpell = function(id) if OPEN[id] then return nil end return "Use" end   -- with a Use: (an item that opens has none)
 C_Item = { GetItemNameByID = function(id) return NAMES[id] end }
 GetNumQuestLogEntries = function() return #LOG end
-GetQuestLogTitle = function(i) local q = LOG[i]; return "Quest " .. q, 1, nil, false, false, nil, nil, q end
+GetQuestLogTitle = function(i) local q = LOG[i]; if type(q) == "string" then return q, 1, nil, true end   -- (a zone header)
+	return "Quest " .. q, 1, nil, false, false, nil, nil, q end
 GetQuestLogSpecialItemInfo = function() return nil end   -- (Forever's log often names no item)
 GetQuestLogQuestText = function() return "", "" end      -- (nor any text)
 SelectQuestLogEntry = function() end
@@ -70,17 +75,29 @@ def main():
     for k, v in ns.QI.items(): QI[int(k)] = [int(v[i]) for i in range(1, len(v) + 1)]
     fails = []
 
+    # 0. the file is what the game's files give today (every quest item to use or open)
+    src = os.environ.get('GUIDE_ITEMS_SRC') or '/mnt/project-files/own-items'
+    if os.path.exists(os.path.join(src, 'qdb.json')):
+        import subprocess, tempfile
+        with tempfile.TemporaryDirectory() as td:
+            out = os.path.join(td, 'gqi.json')
+            subprocess.run([sys.executable, os.path.join(REPO, 'scripts/guide_quest_items.py'), src], check=True,
+                           env=dict(os.environ, GQI_OUT=out), stdout=subprocess.DEVNULL)
+            if json.load(open(out)) != json.load(open(QI_JSON)):
+                fails.append('scripts/data/guide-quest-items.json is out of date: run scripts/guide_quest_items.py, then rebuild')
+    else: print('note: game files not here, freshness of guide-quest-items.json not checked')
     # 1. the download has every link the game's files give for the route's quests
     want = json.load(open(QI_JSON))
+    G.OPEN = L.table_from({int(i): True for i, v in want.items() if v.get('o')})
     onroute = set(dz)
     for i, v in want.items():
         for q in v['q']:
-            if int(q) in onroute and int(q) not in QI.get(int(i), []):
+            if int(q) not in QI.get(int(i), []):   # (every quest: off the route too)
                 fails.append('download misses item %s (%s) for quest %s: rebuild with scripts/guide_addon.py' % (i, v['n'], q))
 
     def shown(bags, log, zone, here=None):
         G.BAGS = L.table_from(bags); G.LOG = L.table_from(log); G.ZONE = zone
-        S.log = L.table_from({q: L.table_from({'id': q, 'ready': False}) for q in log})
+        S.log = L.table_from({q: L.table_from({'id': q, 'ready': False}) for q in log if not isinstance(q, str)})
         S.here = L.table_from({'q': here}) if here else None
         S.hereStop = None
         lst = ns.UseList()
@@ -109,6 +126,14 @@ def main():
             # out of its zone (somewhere no quest of the log is done): nothing shows
             got = shown(bags, log, 'Nowhere Zone')
             if got: fails.append('items %s shown in a zone none of their quests is in (quest %d)' % (got, q))
+    # Jun's case (6 Dec): It's a Secret to Everybody (3845) in Un'Goro Crater, A Small Pack (11107) opens, no Use:
+    if 3845 in dz and shown([11107, JUNK], [3845], "Un'Goro Crater") != [11107]:
+        fails.append("A Small Pack not shown for It's a Secret to Everybody in Un'Goro Crater")
+    # a quest off the route that hands you a pack to open (reviewer 0.3.95): Tazan's Satchel (7209) for quest 1858,
+    # found by the quest log's zone header
+    if 1858 in dz: fails.append('quest 1858 is on a route now: pick another off-route case')
+    elif shown([7209, JUNK], ['Durotar', 1858], 'Durotar') != [7209]:
+        fails.append("Tazan's Satchel (opens) not shown for off-route quest 1858 under its zone header")
     # Jun's case, by name: Gettin' Buzzed (91608) in Azshara, its Pellet Gun (238501)
     if 91608 in dz and shown([238501, JUNK], [91608], 'Azshara') != [238501]:
         fails.append("Pellet Gun not shown for Gettin' Buzzed in Azshara")

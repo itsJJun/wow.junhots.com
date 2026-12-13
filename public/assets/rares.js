@@ -9,7 +9,7 @@
   var f2 = function (v) { return (+v).toFixed(2); };
   var cl = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
   function ic(name, cls, q) { return '<img class="' + (cls || 'rr-ic') + (q != null ? ' q' + q : '') + '" src="' + ICON + esc(name || 'inv_misc_questionmark') + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'; }
-  var CONT = ['Kalimdor', 'Eastern Kingdoms', 'New lands'];
+  var CONT = ['Eastern Kingdoms', 'Kalimdor', 'New lands'];   // the game's continent order in the zone data (0 Eastern Kingdoms, 1 Kalimdor)
 
   var D = null, MINI = null, BYZ = {}, NUM = {};
   var P = new URLSearchParams(location.search);
@@ -372,6 +372,9 @@
     for (var k in MINI.t) MINI.t[k] = new Set(MINI.t[k]);
     D.r.forEach(function (x) { x[6] = String(x[6]); (BYZ[x[6]] = BYZ[x[6]] || []).push(x); });
     for (var z in BYZ) BYZ[z].forEach(function (x, i) { NUM[x[0]] = i + 1; });
+    for (var zk in BYZ) if (D.z[zk] && D.z[zk][2] == null) {   // cities have no level range in the zone data: the rares' own levels
+      D.z[zk][2] = Math.min.apply(null, BYZ[zk].map(function (x) { return x[2]; })); D.z[zk][3] = Math.max.apply(null, BYZ[zk].map(function (x) { return x[3]; }));
+    }
     var r0 = D.r.filter(function (x) { return x[0] === S.r; })[0]; if (r0) { S.z = r0[6]; fit(r0); }
     render(); game(); addEventListener('ws-files', game);
     var li = root.querySelector('.rr-r.on'), ul = li && li.parentNode;   // opened on a rare: its row in view in the list (the list scrolls, not the page)

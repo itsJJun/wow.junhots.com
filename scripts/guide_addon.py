@@ -82,6 +82,19 @@ def left_short(why):
     m = re.match(r'needs (.+), which was dropped$', why)
     if m: return 'needs ' + m.group(1) + ' (off route)'
     if 'holiday' in why: return 'holiday quest'
+    # the weigh pass's reasons (6 Dec: every quest on the route or a reason), in a few words
+    m = re.match(r'slower: .*; the route reaches 60 (?:about (\d+) min (later with it|sooner without it)|no sooner with it)$', why)
+    if m: return '%s min faster without it' % m.group(1) if m.group(1) else 'no faster with it'
+    # (6 Dec, route PR 288: "not worth the time: about 108 min for 34582 xp at level 37 (the route earns that in 71 min)":
+    # the time it costs over the route's own pace, as before)
+    m = re.match(r'not worth the time: about (\d+) min for \d+ xp at level \d+ \(the route earns that in (\d+) min\)$', why)
+    if m and int(m.group(1)) > int(m.group(2)): return '%d min faster without it' % (int(m.group(1)) - int(m.group(2)))
+    if why.startswith('not worth the time'): return 'not worth the time'
+    if why.startswith('quest log full there'): return 'quest log full there'
+    if why.startswith(('giver or hand-in place unknown', 'objective place unknown')): return 'no known place'
+    if why.startswith('the route is never near'): return 'never near the route at its level'
+    m = re.match(r'needs (.+?) first, which the route leaves out$', why) or re.match(r'needs (.+), which the route leaves out \(slower\)$', why)
+    if m: return 'needs ' + m.group(1) + ' (off route)'
     return re.sub(r'^not (for this character|on the route): ', '', why)
 
 
@@ -226,17 +239,55 @@ def export(data_dir):
                     if e and e.get('k') == 'o' and e.get('n'): objs.add(e['n'])
     b.append('}\nns.OBJ = {\n')
     b += ['[%s]=true,\n' % lua(n) for n in sorted(objs)]
-    # quest items you use, from the game's files (scripts/guide_quest_items.py): item -> its quests on the route
+    # quest items you use or open, from the game's files (scripts/guide_quest_items.py): item -> its quests, every
+    # quest (not only the route's: a quest off the route that hands you a pack to open gets its button too, reviewer 0.3.95)
     qip = os.path.join(REPO, 'scripts/data/guide-quest-items.json')
     b.append('}\nns.QI = {\n')
     if os.path.exists(qip):
         for i, v in json.load(open(qip)).items():
-            qs = [int(q) for q in v['q'] if int(q) in usedQ]
+            qs = [int(q) for q in v['q']]
             if qs: b.append('[%s]={%s},\n' % (i, ','.join(map(str, qs))))
+    # quests that hand you an item to use and have nothing for the quest log to count (Jun 6 Dec, Mechanical Romance:
+    # "ready" the moment you take it, so the guide sent him straight to the hand-in, out at sea; the way is to drink the
+    # Guided Buoyancy Accelerant at the Half-Buried Mech, then swim south to the oil rig): while the item is in your bags
+    # the guide puts a "Use <item>" Do line before the hand-in, with the item's button. Only for a quest the route has
+    # no Do line for. [quest] = {item, item name, how[, at]}: only quests in scripts/data/guide-use-how.json (checked by
+    # hand: how and where to use it). (An item with no Use gets no line in game: the game says if it has a Use.)
+    hp = os.path.join(REPO, 'scripts/data/guide-use-how.json')
+    how = json.load(open(hp)) if os.path.exists(hp) else {}
+    b.append('}\nns.QUSE = {\n')
+    if os.path.exists(qip):
+        given = {}
+        for i, v in json.load(open(qip)).items():
+            for q, k in v['q'].items():
+                # (only quests checked by hand: most given items are delivered or used on one thing, never "anywhere";
+                # their Use fails elsewhere and the item stays. Reviewer 0.3.106: Filled Etched Phial, Drawing Kit)
+                # (off every route too: route PR 288 left Mechanical Romance out everywhere, and a quest in your log the
+                # route doesn't have still gets the Guide's own lines to its hand-in, out at sea)
+                if k == 'given' and (int(q) not in usedQ or int(q) in nodo) and str(q) in how: given.setdefault(int(q), (int(i), v['n']))
+        for q in sorted(given):
+            i, nm = given[q]
+            t = how[str(q)]['how']
+            at = how[str(q)].get('at')
+            b.append('[%d]={%d,%s,%s%s},\n' % (q, i, lua(nm), lua(t), (',' + lua(at)) if at else ''))
+    # where a person stands when the map can't show it (Jun 6 Dec, Sebastian Jurgens: on an oil rig out at sea, off
+    # the Tanaris map): said under their stop. scripts/data/guide-npc-where.json, checked by hand
+    wp = os.path.join(REPO, 'scripts/data/guide-npc-where.json')
+    b.append('}\nns.WHERE = {\n')
+    if os.path.exists(wp):
+        b += ['[%s]=%s,\n' % (lua(n), lua(v['where'])) for n, v in sorted(json.load(open(wp)).items())]
     b.append('}\nns.ZONE = {\n')
     b += ['[%s]=%s,\n' % (k, lua(v)) for k, v in sorted(ZN.items(), key=lambda kv: int(kv[0]))]
     b.append('}\nns.NPC = {\n')
     b += ['[%d]=%s,\n' % (n, lua(NPC[str(n)])) for n in sorted(usedN) if str(n) in NPC]
+    # people who walk off with whoever does their escort (the quest data's type "escort"): their stop says they may be
+    # gone and come back when it ends (Jun 6 Dec, Tooga: "i dont see toga?")
+    b.append('}\nns.ESC = {\n')
+    b += ['[%s]=true,\n' % lua(n) for n in sorted({v[3] for v in Q.values() if len(v) > 6 and v[6] == 'escort' and isinstance(v[3], str) and v[3]})]
+    # people who walk around: their paths, drawn dotted on the map (Jun 6 Dec: Questie's walking lines)
+    b.append('}\n-- [name] = { {continent, x, y, x, y, ...}, ... } world yards, each path in walking order\nns.WALK = {\n')
+    for name, paths in sorted(walk_paths(data_dir).items()):
+        b.append('[%s]={%s},\n' % (lua(name), ','.join('{%s}' % ','.join(map(str, p)) for p in paths)))
     b.append('}\n')
     out['Data_Names.lua'] = ''.join(b)
     # quests that start from a random monster drop: where their monsters stand (data/rdmobs.json, game spawn data) and
@@ -258,6 +309,8 @@ def export(data_dir):
     qp = os.path.join(data_dir, 'quests-all.json')
     if os.path.exists(qp):
         qa = json.load(open(qp))['q']
+        qq = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+        if os.path.exists(qq): fill_spots(qa, json.load(open(qq, encoding='utf-8')))
         def spot(v): return [None] * 3 if not (v and len(v) > 2 and v[2]) else [v[2][0], int(round(v[2][1])), int(round(v[2][2]))]
         b = [hdr, 'local Q = {}; ns.QA = Q\n']
         for q in sorted(qa, key=int):
@@ -267,13 +320,145 @@ def export(data_dir):
                    x[4] or None, x[5] or None] + spot(x[19]) + [x[15] or None] + spot(x[16]) + [x[20], x[10] or None, x[11] or None, x[13] or None, x[14] or None]
             while rec and rec[-1] is None: rec.pop()
             b.append('Q[%d]=%s\n' % (int(q), lua(rec)))
+        # breadcrumbs (Questie's Forever database: breadcrumbForQuestId and the target's breadcrumbs list): a quest
+        # that only sends you to another one. The game takes it away once you have that one in your log or done, but
+        # never marks it done, so without this the guide kept sending you to it (Jun 6 Dec: Yuka Screwspigot with
+        # Ribbly Screwspigot in the log). [breadcrumb] = {the quests it leads to}
+        bc = collections.defaultdict(set)
+        qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+        if os.path.exists(qp):
+            QQ = json.load(open(qp, encoding='utf-8'))['Quest']
+            for k, z in QQ.items():
+                t = z.get('27')
+                if isinstance(t, int) and t and k in qa and str(t) in qa: bc[int(k)].add(t)
+                for c in z.get('28') or []:
+                    if isinstance(c, int) and str(c) in qa and k in qa: bc[c].add(int(k))
+        b.append('ns.BREAD = {\n' + ''.join('[%d]={%s},\n' % (q, ','.join(map(str, sorted(bc[q])))) for q in sorted(bc)) + '}\n')
         out['Data_Quests.lua'] = ''.join(b)
+    out['Data_L60.lua'], _ = export_l60(lines, ZN)
     # (the export's own lines too: a change in how lines are made, like loot_here, is new data for the page's paste)
     built = hashlib.sha1((''.join(sorted(v['v'] for v in routes.values())) + hashlib.sha1(json.dumps(lines).encode()).hexdigest()).encode()).hexdigest()[:10]
     out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
         ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n' + \
         'ns.LEFTWHY = %s\n' % lua([w for w, _ in sorted(WHY.items(), key=lambda x: x[1])])
     return out, built, {rid: v['v'] for rid, v in sorted(routes.items())}, len(lines)
+
+
+def zone_fit(qa):
+    """Zone % -> world yards, a straight-line fit per zone from the quest data's spots, which have both (x% gives the
+    world y, y% the world x; within 7 yd everywhere): {zone: (continent, (k, m) for world x from y%, (k, m) for world y
+    from x%)}."""
+    pairs = collections.defaultdict(set)
+    for x in qa.values():
+        for zi, pi in ((5, 19), (9, 18), (15, 16)):
+            p = x[pi] if len(x) > pi else None
+            if x[zi] and isinstance(p, list) and len(p) == 3 and p[2]: pairs[str(x[zi])].add((p[0], p[1], p[2][0], p[2][1], p[2][2]))
+    def line(a, b):   # least squares b = k * a + m
+        n = len(a); ma, mb = sum(a) / n, sum(b) / n
+        va = sum((u - ma) ** 2 for u in a)
+        k = sum((u - ma) * (v - mb) for u, v in zip(a, b)) / va if va else 0
+        return k, mb - k * ma
+    fit = {}
+    for z, ps in pairs.items():
+        if len(ps) < 3: continue
+        c = collections.Counter(p[2] for p in ps).most_common(1)[0][0]
+        ps = [p for p in ps if p[2] == c]
+        for _ in range(3):   # (drop a stray spot, a quest data typo, and fit again)
+            kx = line([p[1] for p in ps], [p[3] for p in ps]); ky = line([p[0] for p in ps], [p[4] for p in ps])
+            r = [math.hypot(kx[0] * p[1] + kx[1] - p[3], ky[0] * p[0] + ky[1] - p[4]) for p in ps]
+            lim = max(5, sorted(r)[len(r) // 2] * 3)
+            if max(r) <= lim: break
+            ps = [p for p, e in zip(ps, r) if e <= lim]
+        if len(ps) >= 3 and max(r) < 15: fit[z] = (c, kx, ky)
+    return fit
+
+
+def zone_world(fit, z, mx, my):
+    """A zone % spot -> [continent, world x, world y], or None (no fit for the zone)."""
+    f = fit.get(str(z))
+    if not f: return None
+    c, kx, ky = f
+    return [c, kx[0] * my + kx[1], ky[0] * mx + ky[1]]
+
+
+def fill_spots(qa, qdb):
+    """A quest whose giver or hand-in has no spot in the quest data (the person's zone has no map there: Nami, Frosty
+    Favors, is in Hyjal and in Everlook; Jun 6 Dec, the Guide never put the ready hand-in on his way through Everlook):
+    the person's spawn from Questie's Forever database, in a zone the map knows, the quest's own zone first. Changes qa
+    in place; returns how many spots it filled."""
+    fit = zone_fit(qa)
+    N, Q = qdb['Npc'], qdb['Quest']
+    def ids(v):
+        out = []
+        for a in (v or []):
+            for n in (a if isinstance(a, list) else [a]):
+                if isinstance(n, int): out.append(n)
+        return out
+    n = 0
+    for k, x in qa.items():
+        z = Q.get(k) or {}
+        for zi, pi, key, who in ((9, 18, '3', 8), (5, 19, '2', 4)):
+            p = x[pi] if len(x) > pi else None
+            if isinstance(p, list) and len(p) == 3 and p[2]: continue
+            best = None
+            for nid in ids(z.get(key)):
+                v = N.get(str(nid)) or {}
+                if x[who] and v.get('1') != x[who]: continue   # (the quest data's own person only)
+                for zone, sp in (v.get('7') or {}).items():
+                    if not sp or str(zone) not in fit: continue
+                    w = zone_world(fit, zone, sp[0][0], sp[0][1])
+                    rank = 0 if str(zone) == str(x[zi]) else 1
+                    if not best or rank < best[0]: best = (rank, int(zone), [sp[0][0], sp[0][1], [w[0], round(w[1], 1), round(w[2], 1)]])
+            if best:
+                while len(x) <= pi: x.append(None)
+                x[zi], x[pi] = best[1], best[2]
+                n += 1
+    return n
+
+
+def walk_paths(data_dir):
+    """Questie's Forever database has the walking paths (waypoints, zone %) of the people who walk around. For the quest
+    people (who give or take a quest players were seen doing on Forever) -> world yards on the map, {name: [[c, x, y, ...]]}.
+    Zone % -> world: a straight-line fit per zone from the quest data's spots, which have both (x% gives the world y,
+    y% the world x; within 7 yd everywhere). A path under 15 yd across (an NPC turning on the spot) is left out; points
+    closer than 8 yd are merged, and a long path keeps 80 points at most."""
+    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    ap = os.path.join(data_dir, 'quests-all.json')
+    if not (os.path.exists(qp) and os.path.exists(ap)): return {}
+    qdb = json.load(open(qp, encoding='utf-8'))
+    N, Q = qdb['Npc'], qdb['Quest']
+    qa = json.load(open(ap, encoding='utf-8'))['q']
+    fit = zone_fit(qa)
+    def npcs(v):
+        if isinstance(v, dict): v = v.get('1')
+        elif isinstance(v, list): v = v[0] if v else None
+        return [n for n in (v or []) if isinstance(n, int)]
+    used = set()
+    for k, x in qa.items():
+        if x[0]: z = Q.get(k) or {}; used |= set(npcs(z.get('2'))) | set(npcs(z.get('3')))
+    out = {}
+    for n in sorted(used):
+        v = N.get(str(n)) or {}
+        w, name = v.get('8'), v.get('1')
+        if not (w and name): continue
+        zs = w.items() if isinstance(w, dict) else ((str(i + 1), p) for i, p in enumerate(w) if p)
+        paths = []
+        for z, pl in zs:
+            if z not in fit: continue
+            c, kx, ky = fit[z]
+            for p in pl:
+                pts = [(kx[0] * y + kx[1], ky[0] * x + ky[1]) for x, y in p]
+                if len(pts) < 2 or max(math.hypot(a - pts[0][0], b - pts[0][1]) for a, b in pts) < 15: continue
+                length = sum(math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1))
+                gap = max(8, length / 79)
+                keep = [pts[0]]
+                for q in pts[1:-1]:
+                    if math.hypot(q[0] - keep[-1][0], q[1] - keep[-1][1]) >= gap: keep.append(q)
+                keep.append(pts[-1])
+                path = [int(c)] + [int(round(u)) for q in keep for u in q]
+                if path not in paths: paths.append(path)
+        if paths and name not in out: out[name] = paths
+    return out
 
 
 # talent tab order -> weight key (as the Gear upgrades page reads talents: Druid tab 3 = restoration)
@@ -318,6 +503,104 @@ def export_gear(db):
     return ''.join(b), n
 
 
+def export_mobs():
+    """The quest pages' objectives (public/quest/data, the same data as the Level route) -> Data_Mobs.lua: for each quest,
+    the mobs to kill and the mobs that drop its items, so the guide marks them in game (nameplate icon, tooltip line;
+    Jun 5 Dec, Questie's marks). Creatures only (an object you click is not a mob). Questie's Forever database adds the
+    mobs the quest pages miss (a kill it credits, an item's droppers when it names 60 or fewer; drop chance unknown = 0;
+    a quest the pages don't have gets its item icon from the item pages),
+    so every mob Questie marks is marked here too (Jun: a swap has to be at least as good)."""
+    import glob
+    hdr = '-- Made by scripts/guide_addon.py (wow.junhots.com) from the quest pages data. Do not edit by hand.\nlocal _, ns = ...\n'
+    b = [hdr, '-- [quest] = { {objective name, item icon ("" = kill), npc id, drop %% (0 = kill or not known), npc id, drop %%, ...}, ... }\nns.QMOB = {\n']
+    qdb = None
+    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    if os.path.exists(qp): qdb = json.load(open(qp, encoding='utf-8'))
+    mobs = {}   # quest -> [[name, icon, {npc: pct}], ...]
+    for f in sorted(glob.glob(os.path.join(PUB, 'quest', 'data', 'q[0-9]*.json'))):
+        for k, v in json.load(open(f, encoding='utf-8')).items():
+            if not isinstance(v, dict): continue
+            objs = []
+            for o in v.get('o', []):
+                if o.get('k') not in ('k', 'i') or not o.get('n'): continue
+                ids = {}
+                for x in o.get('src', []):
+                    if not x.get('o') and x.get('id'): ids[x['id']] = (x.get('p') or 0) if o['k'] == 'i' else 0
+                objs.append([o['n'], o.get('ic', '') if o['k'] == 'i' else '', ids, o['k']])
+            if objs: mobs[int(k)] = objs
+    added = 0
+    icons = None
+    if qdb:
+        Q, I, N = qdb['Quest'], qdb['Item'], qdb['Npc']
+        for k, x in Q.items():
+            ob = x.get('10')
+            if not ob: continue
+            if isinstance(ob, list): ob = {str(i + 1): v for i, v in enumerate(ob)}
+            objs = mobs.setdefault(int(k), [])
+            def find(name, kind): return next((o for o in objs if o[0] == name and o[3] == kind), None)
+            for c in ob.get('1') or []:
+                if not (c and c[0]) or any(c[0] in o[2] for o in objs): continue
+                nm = (c[1] if len(c) > 1 and c[1] else None) or (N.get(str(c[0])) or {}).get('1')
+                if not nm: continue
+                o = find(nm, 'k')
+                if not o: o = [nm, '', {}, 'k']; objs.append(o)
+                o[2][c[0]] = 0; added += 1
+            for it in ob.get('3') or []:
+                if not (it and it[0]): continue
+                dr = (I.get(str(it[0])) or {}).get('2') or []
+                nm = (I.get(str(it[0])) or {}).get('1')
+                if not nm or not (0 < len(dr) <= 60): continue   # (more: a potion, cloth, a gem anything drops)
+                o = find(nm, 'i')
+                if not o:   # (an item objective the quest pages don't have: its icon from the item pages, else a bag)
+                    if icons is None:
+                        icons = {}
+                        for g in glob.glob(os.path.join(PUB, 'item', 'data', 'i[0-9]*.json')):
+                            for ik, iv in json.load(open(g, encoding='utf-8')).items():
+                                if isinstance(iv, dict) and iv.get('ic'): icons[int(ik)] = iv['ic']
+                    o = [nm, icons.get(it[0], 'inv_misc_bag_08'), {}, 'i']; objs.append(o)
+                for n in dr:
+                    if n not in o[2]: o[2][n] = 0; added += 1
+    nq = nm = 0
+    for q in sorted(mobs):
+        rows = []
+        for name, ic, ids, kind in mobs[q]:
+            if not ids: continue
+            top = sorted(ids.items(), key=lambda kv: (-(kv[1] or 0), kv[0]))[:60]
+            nm += len(top)
+            rows.append('{%s,"%s",%s}' % (lua(name), ic, ','.join('%d,%s' % (i, ('%g' % round(p, 1)) if p else '0') for i, p in top)))
+        if rows: b.append('[%d]={%s},\n' % (q, ','.join(rows))); nq += 1
+    b.append('}\n')
+    return ''.join(b), nq, nm
+
+
+def export_givers():
+    """Who gives and who takes each quest (Questie's Forever database, startedBy/finishedBy npc ids), for the quests the
+    guide knows (Data_Quests.lua, every quest players were seen doing on Forever) -> Data_Givers.lua, so an NPC's
+    tooltip lists the quests it has for you and the ones you can hand in there (Jun 5 Dec: Questie's NPC tooltips;
+    Questie is off). People only: an object or an item that starts a quest has no unit tooltip."""
+    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    ap = os.path.join(DATA, 'quests-all.json')
+    if not (os.path.exists(qp) and os.path.exists(ap)): return None, 0
+    Q = json.load(open(qp, encoding='utf-8'))['Quest']
+    qa = json.load(open(ap, encoding='utf-8'))['q']
+    def npcs(v):   # ({npcs}, {objects}, {items}) as a list or a {"1": ...} table
+        if isinstance(v, dict): v = v.get('1')
+        elif isinstance(v, list): v = v[0] if v else None
+        return [n for n in (v or []) if isinstance(n, int)]
+    gives, takes = {}, {}
+    for k, x in qa.items():
+        if not x[0]: continue
+        z = Q.get(k) or {}
+        for n in npcs(z.get('2')): gives.setdefault(n, []).append(int(k))
+        for n in npcs(z.get('3')): takes.setdefault(n, []).append(int(k))
+    b = ['-- Made by scripts/guide_addon.py (wow.junhots.com) from Questie\'s Forever database. Do not edit by hand.\nlocal _, ns = ...\n',
+         '-- [npc id] = { {quests it gives}, {quests it takes} }\nns.QGIVE = {\n']
+    for n in sorted(set(gives) | set(takes)):
+        b.append('[%d]={{%s},{%s}},\n' % (n, ','.join(map(str, sorted(gives.get(n, [])))), ','.join(map(str, sorted(takes.get(n, []))))))
+    b.append('}\n')
+    return ''.join(b), len(set(gives) | set(takes))
+
+
 def toc_with(toc, data_files):
     """The .toc's file list: the data files of this build first, then the code files it already lists."""
     head, code = [], []
@@ -328,6 +611,272 @@ def toc_with(toc, data_files):
     return '\n'.join(head) + '\n\n' + '\n'.join(data_files + code) + '\n'
 
 
+L60_CLASSES = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid']
+L60_PIECES = {'An Earnest Proposition': 'bracers', 'Just Compensation': 'belt, gloves',
+              "Anthion's Parting Words": 'legs, boots, shoulders', 'Saving the Best for Last': 'head, chest'}
+# a part's name from its rewards' slots, in the quest's reward order: the words Junhots Gear's Dungeon Set 2 page uses
+# (SetPage.lua partName: "Wrists", "Waist and hands", "Feet, legs and shoulders"), so both addons name a part alike
+L60_SLOTWORD = {'Head': 'head', 'Shoulder': 'shoulders', 'Chest': 'chest', 'Robe': 'chest', 'Wrist': 'wrists',
+                'Hands': 'hands', 'Waist': 'waist', 'Legs': 'legs', 'Feet': 'feet'}
+def l60_part_name(page):
+    words = [L60_SLOTWORD[r[4]] for r in (page or {}).get('rg') or [] if len(r) > 4 and r[4] in L60_SLOTWORD]
+    if not words: return None
+    s = words[0] if len(words) == 1 else ', '.join(words[:-1]) + ' and ' + words[-1]
+    return s[:1].upper() + s[1:]
+
+
+def export_l60(lines, ZN):
+    """Level 60 (Jun 8 Dec: at 60 XP no longer matters, only gold and gear): your class's Dungeon Set 2 chain as a plan
+    the Guide shows once you reach 60, in the route's line format. The chain is the game's own (quests-all pre-quests
+    and next quests, walked from your class's An Earnest Proposition; class pairs from the Blizzard static quest data),
+    each quest's giver, objectives and hand-in placed from the quest pages (public/quest/data, the Level route's data):
+    a spot in a zone, a dungeon (the route's own dungeon spots), or the Auction House in your capital for things you buy
+    or someone makes. Quests at the same person are taken together, then done, then handed in together.
+    -> (Data_L60.lua text, number of plans)."""
+    P = {}
+    for f in glob.glob(os.path.join(PUB, 'quest', 'data', 'q*.json')):
+        if not f.endswith('index.json'): P.update(json.load(open(f)))
+    qa = json.load(open(os.path.join(DATA, 'quests-all.json')))['q']
+    qq = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    qdb = json.load(open(qq, encoding='utf-8')) if os.path.exists(qq) else None
+    if qdb: fill_spots(qa, qdb)
+    fit = zone_fit(qa)
+    stat = {}
+    sf = sorted(glob.glob(os.path.join(SRC, 'blizzard-static', 'static-*.json.gz')))
+    if not sf:   # (without Blizzard's class limits every plan took all four class copies of a quest: main after PR 311)
+        sys.exit('guide_addon.py: no %s/blizzard-static/static-*.json.gz: the level 60 plans need its class limits '
+                 '(set WF_SRC to the project folder)' % SRC)
+    import gzip
+    stat = json.load(gzip.open(sf[-1]))['quests']
+    zid = {v: int(k) for k, v in ZN.items()}
+    # a uiMap id (the quest pages' objective centres) -> the zone id the route's lines use, by the zone's name
+    um = {}
+    for v in P.values():
+        for e in (v.get('s'), v.get('t')):
+            if e and e.get('um') and e.get('z') in zid: um[e['um']] = zid[e['z']]
+    # dungeons: the site's dungeon guide (public/dungeons/data/dungeons.json): each wing's entrance (its map spot, made a
+    # world spot the way the quest pages do) and its bosses; the zone id the route's lines use for it
+    wc, zw = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
+    for rec in lines:
+        ex = rec[8] or {}
+        if rec[5] is not None and rec[2]: zw[rec[2]][(rec[5], rec[6], rec[7])] += 1
+        if ex.get('dun') and rec[2]: wc[ex['dun']][rec[2]] += 1
+    mini = json.load(open(os.path.join(DATA, 'maps', 'mini.json')))['um']
+    wing, wings, boss = {}, collections.defaultdict(list), {}
+    for d in json.load(open(os.path.join(PUB, 'dungeons', 'data', 'dungeons.json')))['d']:
+        e, nm = d.get('ent') or {}, d['n']
+        b = mini.get(str(e.get('um')))
+        z = (wc[nm].most_common(1)[0][0] if wc.get(nm) else None) or zid.get(nm) or zid.get(nm.split(':')[0])
+        if not (b and z and e.get('x') is not None): continue
+        c, x0, y0, x1, y1 = b
+        wing[nm] = (z, c, round(x1 - e['y'] * (x1 - x0), 1), round(y1 - e['x'] * (y1 - y0), 1))
+        wings[z].append(nm)
+        for bb in d.get('b') or []:
+            if bb.get('n'): boss.setdefault(bb['n'], nm)
+    def dun_of(z, name=None):
+        """a dungeon zone (or a wing's name) -> (name shown, zone, map, x, y), or None. A zone with several wings and
+        no wing named: the dungeon's own name, at its first wing's door"""
+        if name and name in wing: return (name,) + wing[name]
+        if name and name.split(':')[0] in zid: z = zid[name.split(':')[0]]
+        ws = wings.get(z) or []
+        if not ws: return None
+        return ((ws[0] if len(ws) == 1 else ZN.get(str(z), ws[0].split(':')[0])),) + wing[ws[0]]
+    def classes(q):
+        c = [x['name'] for x in ((stat.get(q) or {}).get('requirements') or {}).get('classes', [])]
+        return c or (P.get(q) or {}).get('c') or []
+    def forme(q, F, C):
+        x = qa.get(q)
+        if not x: return False
+        if x[3] and x[3] != F: return False
+        c = classes(q)
+        return not c or C in c
+    succ = collections.defaultdict(set)
+    for k, x in qa.items():
+        for pq in (x[10] or []) + (x[11] or []): succ[str(pq)].add(k)
+        if x[12]: succ[k].add(str(x[12]))
+    # the Auction House: the auctioneer nearest your chain's first giver, in that capital (Questie's Forever spawns)
+    def ah_near(z, mx, my):
+        best = None
+        for nid, v in ((qdb or {}).get('Npc') or {}).items():
+            if not (v.get('1') or '').startswith('Auctioneer '): continue
+            for sp in ((v.get('7') or {}).get(str(z)) or []):
+                d = math.hypot(sp[0] - mx, sp[1] - my)
+                if not best or d < best[0]: best = (d, sp[0], sp[1])
+        return best and (best[1], best[2])
+    def spot(z, mx, my):
+        w = zone_world(fit, z, mx, my)
+        return [z, round(mx, 1), round(my, 1), w[0], round(w[1], 1), round(w[2], 1)] if w else None
+    seen_at = {}   # a person who stands inside somewhere: the place the chain met them first (Bodley in Blackrock
+                   # Mountain gives the Dire Maul piece's quest too; the quest pages put him where its objective is)
+    def person(q, which):
+        """giver ('s') or hand-in ('t'): (place key, [zone, x, y, map, wx, wy], extra)"""
+        x, pg = qa[q], (P.get(q) or {}).get(which) or {}
+        z, sp = (x[5], x[19]) if which == 's' else (x[9], x[18])
+        who = x[4] if which == 's' else x[8]
+        if pg.get('in') or not (isinstance(sp, list) and len(sp) == 3 and sp[2]):
+            if who in seen_at: return seen_at[who]
+            dn = (P.get(q) or {}).get('dn') or {}
+            d = dun_of(zid.get(dn.get('n', '').split(':')[0]), dn.get('n')) if which == 't' and dn else None
+            d = d or dun_of(zid.get(pg.get('z')), pg.get('z')) or dun_of(z)
+            if d: r = ('dun', d[0]), [d[1], None, None, d[2], d[3], d[4]], {'dun': d[0], 'i': 1}
+            else:
+                zz = z or zid.get(pg.get('z'))
+                if zz not in zw: return None, None, None
+                c, wx, wy = zw[zz].most_common(1)[0][0]   # (a zone the map has no spot in, like Blackrock Mountain: its way in)
+                r = ('npc', who, zz), [zz, None, None, c, wx, wy], {'i': 1, 'wi': 1}
+            seen_at[who] = r
+            return r
+        return ('npc', who, z), [z, round(sp[0], 1), round(sp[1], 1), sp[2][0], round(sp[2][1], 1), round(sp[2][2], 1)], {}
+    hand_fix = {}
+    def objectives(q, ah, F):
+        """a quest's objective places: [(place key, spot, extra, [objective names])]"""
+        v, x = P.get(q) or {}, qa[q]
+        dn = (v.get('dn') or {}).get('n')
+        out = collections.OrderedDict()
+        def add(key, sp, ex, name):
+            if key not in out: out[key] = [sp, dict(ex), []]
+            if name not in out[key][2]: out[key][2].append(name)
+            if key == ('ah',): out[key][1].setdefault('ah', []).append(name)
+        tk, tsp, tex = person(q, 't')
+        carry = []
+        kills = {o.get('n') for o in v.get('o') or [] if o.get('k') == 'k'}
+        for o in v.get('o') or []:
+            nm = o.get('n')
+            if not nm or o.get('gv'): continue   # (an item the quest gives you)
+            ctr = o.get('ctr')
+            # a boss of a dungeon drops it, or is it (the dungeon guide's boss lists): that wing. Several, for other
+            # classes too (the Left Piece of Lord Valthalak's Amulet): the one this quest has you kill
+            srcs = [x['n'] for x in o.get('src') or [] if x.get('n') in boss]
+            if o.get('k') == 'k' and nm in boss: srcs = [nm]
+            ws = {boss[n] for n in srcs if n in kills} or {boss[n] for n in srcs}
+            if len(ws) == 1:
+                d = dun_of(None, ws.pop()); add(('dun', d[0]), [d[1], None, None, d[2], d[3], d[4]], {'dun': d[0], 'dq': d[0], 'i': 1}, nm)
+                continue
+            # sold by a vendor (the Hallowed Brazier at the Argent Dawn's quartermasters): one of your side who stays in one
+            # zone. One who moves around (Lhara at the Darkmoon Faire) isn't a place: then the Auction House
+            vs = [x for x in o.get('src') or [] if x.get('v')]
+            if vs and len(vs) == len(o.get('src') or []):
+                best = None
+                for x in vs:
+                    nv = ((qdb or {}).get('Npc') or {}).get(str(x.get('id'))) or {}
+                    if nv.get('13') not in (None, 'AH', F): continue
+                    zz = [zn for zn, l in (nv.get('7') or {}).items() if l and str(zn) in fit]
+                    if len(zz) == 1 and (not best or x['n'] < best[0]): best = (x['n'], int(zz[0]), nv['7'][zz[0]][0])
+                if best:
+                    add(('npc', best[0], best[1]), spot(best[1], best[2][0], best[2][1]), {'by': [nm]}, nm); continue
+                if ah:
+                    add(('ah',), ah, {}, nm); continue
+            # ([?, [], zone]: somewhere in a zone with no map spots, a dungeon; [x, y, map, x, y]: a spot)
+            zs = [p[2] for p in (o.get('sp') or []) if isinstance(p, list) and len(p) == 3 and isinstance(p[1], list) and isinstance(p[2], int)]
+            if ctr and um.get(ctr[0]) and spot(um[ctr[0]], ctr[1], ctr[2]):
+                z = um[ctr[0]]; add(('z', z), spot(z, ctr[1], ctr[2]), {}, nm)
+            elif zs and dun_of(zs[0], dn):
+                d = dun_of(zs[0], dn); add(('dun', d[0]), [d[1], None, None, d[2], d[3], d[4]], {'dun': d[0], 'dq': d[0], 'i': 1}, nm)
+            elif o.get('k') == 'i' and not o.get('src') and (o.get('bu') or o.get('mk')) and ah:   # (bought, or someone makes it)
+                add(('ah',), ah, {}, nm)
+            elif tk and tk[0] == 'dun':   # (somewhere inside the dungeon you hand it in, Falrin in Dire Maul)
+                add(tk, tsp, dict(tex, dq=tex.get('dun')), nm)
+            elif x[15] and isinstance(x[16], list) and len(x[16]) == 3 and x[16][2]:
+                z, sp = x[15], x[16]; add(('z', z), [z, round(sp[0], 1), round(sp[1], 1), sp[2][0], round(sp[2][1], 1), round(sp[2][2], 1)], {}, nm)
+            elif tk:   # (a thing an earlier quest gave you, or nowhere known: said at the hand-in, so it's never "do it first" with no step)
+                carry.append(nm)
+        # handed in inside a dungeon you do it in: the same wing (Lord Valthalak's spirit, in Upper Blackrock Spire)
+        if tk and tk[0] == 'dun':
+            for k, (sp, ex, names) in out.items():
+                if k[0] == 'dun' and k != tk and sp[0] == tsp[0]:
+                    r = (k, sp, {'dun': ex['dun'], 'i': 1})
+                    hand_fix[q] = r; seen_at[qa[q][8]] = r
+                    if tk in out: o0 = out.pop(tk); [add(k, sp, ex, n) for n in o0[2]]
+                    tk, tsp, tex = r
+                    break
+        for nm in carry: add(tk, tsp, dict(tex, dq=tex.get('dun')) if tex.get('dun') else tex, nm)   # (last: they come with the rest)
+        return [(k, sp, ex, names) for k, (sp, ex, names) in out.items()]
+    plans, qs = {}, set()
+    for F in 'HA':
+        for C in L60_CLASSES:
+            st = [q for q, v in P.items() if v.get('n') == 'An Earnest Proposition' and q in qa and forme(q, F, C) and classes(q) == [C]]
+            if not st: continue
+            start = min(st, key=int)
+            seen, todo = {start}, [start]
+            while todo:
+                q = todo.pop()
+                for n in succ[q]:
+                    if n not in seen and forme(n, F, C): seen.add(n); todo.append(n)
+            if len(seen) < 10: continue   # (a copy of the chain with no quests after it: we don't know its way yet)
+            g = qa[start]
+            ahz = g[5]
+            a = ah_near(ahz, g[19][0], g[19][1]) if isinstance(g[19], list) else None
+            ah = spot(ahz, a[0], a[1]) if a else None
+            done, rows, last, chap = set(), [], None, 1
+            def ready(q):
+                x = qa[q]
+                if any(str(p) in seen and str(p) not in done for p in (x[10] or [])): return False
+                one = [str(p) for p in (x[11] or []) if str(p) in seen]
+                return not one or any(p in done for p in one)
+            while len(done) < len(seen):
+                av = sorted((q for q in seen if q not in done and ready(q)), key=int)
+                if not av: break
+                by = collections.OrderedDict()
+                for q in av: by.setdefault(qa[q][4], []).append(q)
+                wave = by.get(last) or next(iter(by.values()))
+                for q in wave: rows.append(('a', q) + person(q, 's') + ([],))
+                # the wave's objectives, nearest first from its giver (a place in a dungeon you hand it in at: last)
+                ds, tail = [], []
+                for q in wave:
+                    for k, sp, ex, names in objectives(q, ah, F):
+                        hk = (hand_fix.get(q) or person(q, 't'))[0]
+                        (tail if k == hk else ds).append(('d', q, k, sp, ex, names))
+                at = person(wave[0], 's')[1]
+                while ds:
+                    def far(r): return math.hypot(r[3][4] - at[4], r[3][5] - at[5]) if at and r[3] and r[3][3] == at[3] else 1e7
+                    r = min(ds, key=far); ds.remove(r); rows.append(r); at = r[3] or at
+                rows += tail
+                for q in sorted(wave, key=lambda q: (qa[q][8] or '', int(q))):
+                    rows.append(('t', q) + (hand_fix.get(q) or person(q, 't')) + ([],))
+                    if (P.get(q) or {}).get('n') in L60_PIECES: rows.append(('piece', q))
+                last = qa[wave[-1]][8]
+                done |= set(wave)
+            # lines: {t, q, zone, x, y, map, wx, wy, extra}; extra.g = the stop, extra.ch = a new part's name
+            out, g_, lastkey, part = [], 0, None, None
+            for r in rows:
+                if r[0] == 'piece':
+                    part = None; lastkey = None; continue
+                t, q, key, sp, ex, names = r
+                if sp is None: continue
+                ex = dict(ex or {})
+                if part is None:
+                    nxt = next((rr for rr in rows[rows.index(r):] if rr[0] == 'piece'), None)
+                    nm = nxt and (l60_part_name(P.get(nxt[1])) or L60_PIECES.get((P.get(nxt[1]) or {}).get('n')))
+                    part = 'Set 2: ' + nm if nm else 'Set 2'
+                    ex['ch'] = part
+                if key != lastkey or 'ch' in ex: g_ += 1
+                lastkey = key
+                ex['g'] = g_
+                if t == 'd' and names and len([o for o in (P.get(q) or {}).get('o') or [] if not o.get('gv')]) > 1: ex['ow'] = names
+                if t == 'd' and 'ah' in ex: ex['ah'] = names
+                out.append([t, int(q)] + sp[:3] + sp[3:6] + [ex])
+                qs.add(int(q))
+            plans[F + '-' + C] = out
+    hdr = '-- Made by scripts/guide_addon.py (wow.junhots.com) from the website\'s quest data. Do not edit by hand.\nlocal _, ns = ...\n'
+    b = [hdr, '-- level 60: your class\'s Dungeon Set 2 chain. [faction-class] = { {t, quest, zone, x, y, map, wx, wy, extra}, ... }\n',
+         '-- (extra.g: its stop; extra.ch: a new part starts; extra.ow: the objectives this line is for; extra.ah: buy them)\nns.L60 = {\n']
+    for k in sorted(plans):
+        b.append('[%s]={\n%s},\n' % (lua(k), ''.join(lua(r) + ',\n' for r in plans[k])))
+    b.append('}\n')
+    # the plan's quests for the window and the arrow (not on any route: the route's quest list doesn't have them)
+    b.append('ns.Q = ns.Q or {}\nlocal Q = ns.Q\n')
+    for q in sorted(qs):
+        v, x = P.get(str(q)) or {}, qa[str(q)]
+        objs = [o['n'] for o in v.get('o') or [] if o.get('n') and not o.get('gv')]
+        b.append('if not Q[%d] then Q[%d]=%s end\n' % (q, q, lua([v.get('n') or x[0], x[1], x[4], x[8], None, objs or None, None])))
+    # the quest's own words when they name a thing to use (the Ghost Revealer: Bodley is only seen with it)
+    b.append('ns.QT = ns.QT or {}\n')
+    for q in sorted(qs):
+        t = (P.get(str(q)) or {}).get('ot') or ''
+        if re.search(r'\b(use|using)\b', t, re.I): b.append('ns.QT[%d] = ns.QT[%d] or %s\n' % (q, q, lua(t)))
+    return ''.join(b), len(plans)
+
+
 def main():
     if not os.path.isdir(ADDON):
         print('Junhots Guide: no addon source at %s, download not rebuilt' % ADDON)
@@ -336,6 +885,9 @@ def main():
     ngear, gdb = 0, gear_db()
     if gdb:
         data['Data_Gear.lua'], ngear = export_gear(gdb)
+    data['Data_Mobs.lua'], nmq, nmm = export_mobs()
+    giv, ngiv = export_givers()
+    if giv: data['Data_Givers.lua'] = giv
     toc = open(os.path.join(ADDON, NAME + '.toc'), encoding='utf-8').read()
     ver = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
     files = {}
@@ -344,7 +896,7 @@ def main():
             rel = os.path.relpath(os.path.join(root, fn), ADDON).replace(os.sep, '/')
             if rel.startswith('Data_') or fn in SKIP_MEDIA or fn.startswith('.'): continue
             files[rel] = open(os.path.join(root, fn), 'rb').read()
-    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
+    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + (['Data_L60.lua'] if 'Data_L60.lua' in data else []) + ['Data_Mobs.lua'] + (['Data_Givers.lua'] if 'Data_Givers.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
     for k, v in data.items(): files[k] = v.encode()
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:

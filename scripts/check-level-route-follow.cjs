@@ -29,6 +29,9 @@ const HOOK = `
       var f = window.__lrT.id1, plan = [], dn = function (r) { return isDone(r); };
       if (pick && skipStop) [hereStop].concat(catchNext()).forEach(function (x) { if (x !== skipStop) x.rows.forEach(function (r) { if (r.k === 'step' && !dn(r)) plan.push(r.i < R.n0 ? r.i : 'q' + r.s.q + ':' + r.s.t); }); });   // a line added from your log: by quest (its number changes)
       var h = pick && skipStop ? skipStop.rows[0].n : here, fwd = [];
+      // (the stop you are at counts from its first line, as on the page, the lock pass and the buttons check; CI 6 Dec play
+      // check, Troll Rogue 22: The Glowing Shard's pickup in the Wailing Caverns stop you're at)
+      if (!(pick && skipStop) && hereStop && rows[here] && hereStop.rows.indexOf(rows[here]) >= 0) hereStop.rows.forEach(function (r) { if (r.n < h) h = r.n; });
       rows.forEach(function (r) { if (r.k === 'step' && r.n >= h && !dn(r) && fwd.length < 300) fwd.push(r.s.q + ':' + r.s.t); });
       return { here: f(hereStop), hereDone: hereStop ? stopDone(hereStop) : null, skip: f(skipStop), sel: f(sel), pick: pick ? (pick.cs || [pick.c.name]).join('|') : '',
         plan: plan, fwd: fwd.join(' '), name: hereStop ? hereStop.ch.name + ' #' + hereStop.num + ' ' + hereStop.title : 'end' };
@@ -42,6 +45,7 @@ const HOOK = `
     },
     fwd: function () {
       var h = skipStop ? skipStop.rows[0].n : here;
+      if (!skipStop && hereStop && rows[here] && hereStop.rows.indexOf(rows[here]) >= 0) hereStop.rows.forEach(function (r) { if (r.n < h) h = r.n; });
       return [].concat.apply([], rows.filter(function (r) { return r.k === 'step' && r.n >= h; }).map(function (r) {
         return [{ i: r.i, s: r.s }].concat(r.more || []).map(function (m) {
           return { t: m.s.t, q: m.s.q, lg: !!m.s.lg, rd: typeof rdOff === 'function' && rdOff(m.s), done: !!(m.s.q && (doneQ.has(m.s.q) || inLogDone(m.s) || typeof TT !== 'undefined' && TT[m.s.q])) || !!ticks[m.i + ':' + m.s.t] }; }); }));
@@ -84,6 +88,8 @@ const HOOK = `
     oldPart: function (names) { var out = [], L = snap.level, nOld = 0; for (var k = 0; k < names.length; k++) { var c = chaps.find(function (c) { return c.name === names[k]; }); if (!c) return null; var n = 0, lo = 0;
       c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q) out.push(s.q); if (!isDone(r) && s.t === 'turnin' && s.q && M.quests[s.q] && !doneQ.has(s.q)) { n++; if (L - (M.quests[s.q][1] || 0) >= 9) lo++; } }); });
       if (n && lo === n) nOld++; } return nOld ? out : null; },
+    // the quests on these parts' lines 9+ levels below you
+    lowQ: function (names) { var out = [], L = snap.level; names.forEach(function (nm) { var c = chaps.find(function (c) { return c.name === nm; }); if (c) c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q && M.quests[s.q] && L - (M.quests[s.q][1] || 0) >= 9) out.push(s.q); }); }); }); return out; },
     // every quest on the lines of these parts
     partQ: function (names) { var out = []; names.forEach(function (nm) { var c = chaps.find(function (c) { return c.name === nm; }); if (c) c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q) out.push(s.q); }); }); }); return out; }
   };
@@ -169,6 +175,11 @@ const srv = http.createServer((q, r) => {
               // (or a part that stays on the trip got old: its quests' lines in the other parts go with its expired "yes")
               if (!oq) { const olds = []; for (const nm of ap) if (nm && await ev(n => window.__lrT.oldPart(n), [nm])) olds.push(nm); if (olds.length) oq = await ev(n => window.__lrT.partQ(n), olds.concat(gone)); }
               if (oq) { const s = new Set(oq); before.seq = before.seq.filter(x => !s.has(+x.split(':')[0])); before.pick = after.pick; } } }
+          // (a part that stays on the trip but got old with this update: its "yes" expires (all its hand-ins left are 9+
+          // levels below you), so its quests that far below leave the trip; the page's oldC rule, Jun 1 Dec; CI 6 Dec play
+          // check, Human Rogue 38: The Legend of Stalvan once the Stranglethorn hand-ins around it were done)
+          { const olds = []; for (const nm of new Set(before.pick.split('|').concat(after.pick.split('|')))) if (nm && await ev(n => window.__lrT.oldPart(n), [nm])) olds.push(nm);
+            if (olds.length) { const lo = new Set(await ev(n => window.__lrT.lowQ(n), olds)); before.seq = before.seq.filter(x => !lo.has(+x.split(':')[0])); } }
           if (lvl > lv0) { const gq = new Set(await ev(a => window.__lrT.grey(a[0], a[1], a[2]), [[...new Set(before.seq.map(x => +x.split(':')[0]))], lv0, lvl])); before.seq = before.seq.filter(x => !gq.has(+x.split(':')[0])); }
           // (a log quest whose XP a level up cut leaves the trip when it is no longer worth it: not a change)
           if (lvl > lv0) { const fq = new Set(await ev(a => window.__lrT.lgFar(a[0], a[1]), [lv0, lvl])); before.seq = before.seq.filter(x => !fq.has(+x.split(':')[0])); }

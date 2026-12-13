@@ -78,7 +78,7 @@ local function NewWidget(kind, name, parent)
   local w = setmetatable({ __kind = kind, __name = name, __parent = parent, __shown = true, __scripts = {}, __events = {},
     __w = 100, __h = 20, __level = 1, __strata = "MEDIUM", __alpha = 1, __text = "", __children = {}, __attr = {}, __addon = GAME.current,
     __pts = {}, __scale = 1 }, widgetMT)
-  for lv = 3, 7 do   -- where the addon made it (for the blocked-clicks report)
+  for lv = 2, 7 do   -- where the addon made it (for the blocked-clicks report; CreateTexture tail-calls here)
     local i = debug.getinfo(lv, "Sl")
     if not i then break end
     local src = i.source or ""
@@ -135,6 +135,11 @@ function M:SetPoint(point, a, b, c, d)
   else rel = a; if type(b) == "number" then x, y = b, c elseif type(b) == "string" then relPoint, x, y = b, c, d end end
   self.__pts = self.__pts or {}
   self.__pts[point:upper()] = { rel, (relPoint or point):upper(), tonumber(x) or 0, tonumber(y) or 0 }
+  for lv = 2, 5 do   -- where the addon anchored it (for the anchor-mix report)
+    local i = debug.getinfo(lv, "Sl")
+    if not i then break end
+    if (i.source or ""):find("/AddOns/", 1, true) then self.__ptAt = i.source:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0); break end
+  end
   touch()
 end
 function M:ClearAllPoints() self.__pts = {}; touch() end
@@ -162,8 +167,8 @@ function GAME.Rect(w, depth)
   if w == GAME.G.UIParent then return 0, 0, 1920, 1080 end
   if w.__lgen == GAME.lgen then if w.__l then return w.__l, w.__b, w.__r, w.__t end return nil end
   depth = (depth or 0) + 1
-  w.__lgen, w.__l = GAME.lgen, nil
-  if depth > 60 then return nil end
+  if depth > 400 then return nil end   -- too deep to tell now: not cached, so a later look from nearer the top works
+  w.__lgen, w.__l = GAME.lgen, nil     -- marks it in progress (an anchor loop comes back nil)
   local s = M.GetEffectiveScale(w)
   local L, R, CX, T, B, CY
   for p, a in pairs(w.__pts or {}) do
@@ -410,6 +415,8 @@ G.WorldMapFrame.AddCanvasClickHandler = function() end
 G.WorldMapFrame.AddDataProvider = function() end
 G.WorldMapFrame.pinPools = {}
 G.GameTooltip = NewWidget("GameTooltip", "GameTooltip"); G.GameTooltip.__shown = false
+G.GameTooltip_Hide = function() G.GameTooltip:Hide() end
+G.GameTooltip_SetDefaultAnchor = function(t, o) end
 G.ItemRefTooltip = NewWidget("GameTooltip", "ItemRefTooltip")
 G.DEFAULT_CHAT_FRAME = NewWidget("MessageFrame", "ChatFrame1"); G.ChatFrame1 = G.DEFAULT_CHAT_FRAME
 G.DEFAULT_CHAT_FRAME.AddMessage = function() end
@@ -564,8 +571,9 @@ G.C_Container = {
 }
 G.C_Spell = { GetSpellInfo = function() return nil end, GetSpellName = function() return nil end, GetSpellTexture = function() return 136243 end,
   GetSpellCooldown = function() return { startTime = 0, duration = 0, isEnabled = true } end, IsSpellUsable = function() return false end }
-G.IsSpellKnown = function() return false end
-G.IsPlayerSpell = function() return false end
+-- IsSpellKnown / IsPlayerSpell are deprecated-only on Forever (nil with the fallback cvar off): the current call
+G.C_SpellBook = setmetatable({ IsSpellKnown = function() return false end, IsSpellInSpellBook = function() return false end },
+  { __index = function(t, k) local s = Stub("C_SpellBook." .. k); rawset(t, k, s); return s end })
 G.GetSpellBookItemInfo = nil
 G.C_TaxiMap = { GetAllTaxiNodes = function() return {} end, GetTaxiNodesForMap = function() return {} end }
 G.NumTaxiNodes = function() return 0 end
@@ -630,7 +638,6 @@ G.collectgarbage = collectgarbage
 G.PlaySound = function() end
 G.PlaySoundFile = function() end
 G.SOUNDKIT = setmetatable({}, { __index = function() return 0 end })
-G.ChatEdit_GetActiveWindow = function() return nil end
 G.GetCoinTextureString = function(c) return tostring(c) end
 G.BreakUpLargeNumbers = function(n) return tostring(n) end
 G.ReloadUI = function() end
@@ -663,6 +670,8 @@ setmetatable(G, { __index = function(t, k)
   -- variables, another addon's API table) is nil, as in the game when that addon isn't there.
   -- ALL_CAPS names are the game's GlobalStrings ("ERR_AUCTION_SOLD_S"): a string, as in the game
   -- except counts and limits (NUM_TOTAL_EQUIPPED_BAG_SLOTS, MAX_PLAYER_LEVEL): numbers
+  -- only there with cvar loadDeprecationFallbacks (off by default on Forever): nil, as for most players
+  if GAME.DEPRECATED and GAME.DEPRECATED[k] then GAME.missing[k] = (GAME.missing[k] or 0) + 1; return nil end
   if k:match("^NUM_") or k:match("^MAX_") or k:match("_PER_PAGE$") then rawset(t, k, 0); return 0 end
   if k:match("^%u[%u%d]*_[%u%d_]+$") then rawset(t, k, k); return k end
   -- counts ("GetNumX", "GetMerchantNumItems"): 0, as with nothing open
@@ -708,8 +717,17 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     lua = L.LuaRuntime(unpack_returned_tuples=True)
     lua.execute('if jit then jit.off() end')   # the game's Lua is an interpreter (and the stop-after-N-s hook needs it)
     game = lua.execute(GAME)
+    dep = os.path.join(HERE, 'deprecated_globals.txt')
+    if os.path.exists(dep):
+        game.DEPRECATED = lua.table_from({ln.strip(): True for ln in open(dep) if ln.strip() and not ln.startswith('#')})
+        # nothing the stand-in defines may stand in for one of them (Forever's default: the fallback cvar is off)
+        lua.eval('function(G, D) for k in pairs(D) do rawset(G, k, nil) end end')(game.G, game.DEPRECATED)
     import clicks
     clicks.build(lua, game)   # the game's windows our addons dock to, with their real buttons
+    import anchors
+    anchors.build(lua, game)
+    import saveddata
+    saveddata.build(lua, game)
     if char:
         game.charName = char
     G = game.G
@@ -731,11 +749,13 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
       if not ok then return false, e end
       return true, ""
     end''')
-    total_load = 0.0
+    total_load, svnames = 0.0, []
     for d in addons:
         an = os.path.basename(os.path.normpath(d))
         files, meta = FP.toc_files(d, next(os.path.join(d, f) for f in os.listdir(d) if f.lower() == an.lower() + '.toc'))
         game.meta[an] = lua.table_from({'Version': meta.get('Version', ''), 'Title': meta.get('Title', an)})
+        if an == name:
+            svnames = meta['SavedVariables'] + meta['SavedVariablesPerCharacter']
         ns = lua.table()
         for p in files:
             if not p.lower().endswith('.lua'):
@@ -764,9 +784,13 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
         game.Fire(e)
     game.Timers(5)
     nworld = len(game.runs)
+    game.AnchorLint(name)   # the layout after login
+    saveddata.base(lua, game, svnames)
     world(lua, game)
     srcs = [FP.read(os.path.join(r, f)) for r, _, fs in os.walk(addon_dir) for f in fs if f.lower().endswith('.lua')]
     clicks.run(lua, game, name, rep, srcs)
+    anchors.run(lua, game, name, rep)
+    saveddata.run(lua, game, name, rep, svnames, srcs)
     # errors
     stub_gap = re.compile(r"attempt to (perform arithmetic|compare|concatenate|index).*(table|stub)|stub:")
     seen = set()
