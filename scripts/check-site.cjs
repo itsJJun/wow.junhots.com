@@ -1008,6 +1008,8 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
     // drops that beat what you wear now (wowf.io idea #8): the same verdict as the Items pages, never on what you can't use
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.loot .tg.wu').length > 0), 10000);
+    // the marks settle once the whole file is read (the weapons come last): wait for the full verdict before reading them
+    await until(pg, () => pg.evaluate(() => /By level \d+/.test((document.getElementById('dans') || {}).textContent || '')), 8000);
     const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
     const line = await pg.evaluate(() => (document.getElementById('dans') || {}).textContent || '');
     const cls = await pg.evaluate(() => (document.getElementById('cls') || {}).value);
@@ -1942,6 +1944,57 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- gearrares: world rares' own gear is in the gear data and shows as a Rare source (board 13 Dec: 67 BoP pieces 61 rares drop had no stats) ----
+  console.log('gearrares: rare drops in the gear data, Gear upgrades, Best gear and the Rares page');
+  {
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'rares/data/rares.json'), 'utf8'));
+    const gb = /data-src="\/data\/(gear-[0-9a-f]+\.bin)"/.exec(fs.readFileSync(path.join(ROOT, 'gear-upgrades/index.html'), 'utf8'))[1];
+    const G = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(ROOT, 'data', gb))).toString()), GI = {};
+    G.items.forEach(x => { GI[x.i] = x; });
+    const miss = [], nosrc = [], nostat = []; let n = 0;
+    for (const r of R.r) for (const i of r[8]) {
+      const x = R.i[i]; if (!x[5]) continue; n++;
+      const g = GI[i];
+      if (!g) { miss.push(i + ' ' + x[0]); continue; }
+      if (!g.src.some(s => s.t === 'r' && s.id === r[0])) nosrc.push(i + ' ' + r[1]);
+      if (g.st && Object.keys(g.st).length && !Object.keys(x[5][0]).length) nostat.push(i + ' ' + x[0]);
+    }
+    !miss.length && !nosrc.length && !nostat.length
+      ? ok('gearrares', '/rares/', `all ${n} gear drops of the Rares page are in the gear data (${gb}), each with its rare as a source and the same stats on the Rares page`)
+      : fail('gearrares', '/rares/', JSON.stringify({ miss: miss.slice(0, 5), nmiss: miss.length, nosrc: nosrc.slice(0, 5), nnosrc: nosrc.length, nostat: nostat.slice(0, 5) }));
+  }
+  {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.context().addInitScript(() => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'MAGE', race: 2, spec: 'frost', level: 15, got: {} })));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    await pg.click('#srcChips [data-cat="rare"]'); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const rows = [...document.querySelectorAll('#toplist .trow')], a = document.querySelector('#toplist a[href^="/rares/?z="]');
+      return { n: +((document.querySelector('#srcChips [data-cat="rare"] .n') || {}).textContent || 0), rows: rows.length, names: rows.map(t => t.querySelector('.nm').textContent),
+        pill: [...document.querySelectorAll('#toplist .pill.rare')].length, icon: !!document.querySelector('#toplist .pill.rare .wf-i-rare'), link: a ? a.getAttribute('href') : '', inBtn: !!(a && a.closest('button')),
+        line: (document.querySelector('#toplist .pill.rare') || { parentElement: {} }).parentElement.textContent || '' }; });
+    r.n > 0 && r.rows > 0 && r.pill > 0 && r.icon && /^\/rares\/\?z=\w+&r=\d+$/.test(r.link) && !r.inBtn && r.names.includes("Adept's Gloves") && /level \d+ rare( elite)?/.test(r.line)
+      ? ok('gearrares', '/gear-upgrades/', `Frost Mage 15: Rares chip ${r.n}, Adept's Gloves among them, Rare tag + "${r.line.replace(/\s+/g, ' ').trim().slice(0, 80)}"`)
+      : fail('gearrares', '/gear-upgrades/', 'Frost Mage 15: ' + JSON.stringify({ ...r, names: r.names.slice(0, 6) }));
+    await pg.context().close();
+  }
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=15&fa=H', { waitUntil: 'load' });
+    const got = await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList tbody tr a[href^="/rares/?z="]')), 15000);
+    const r = await pg.evaluate(() => { const a = document.querySelector('#hqList tbody tr a[href^="/rares/?z="]');
+      return a ? { tag: a.previousElementSibling.textContent, row: a.closest('tr').textContent.replace(/\s+/g, ' ').trim().slice(0, 120), href: a.getAttribute('href') } : null; });
+    got && r && r.tag === 'Rare'
+      ? ok('gearrares', '/item/?v=best', 'Frost Mage 15 Horde: a pick from a rare, linked to its spot on the Rares page (' + r.row.slice(0, 70) + ')')
+      : fail('gearrares', '/item/?v=best', 'no rare pick for Frost Mage 15: ' + JSON.stringify(r));
+    if (got) {
+      await pg.click('#hqList tbody tr a[href^="/rares/?z="]');
+      const on = await until(pg, () => pg.evaluate(() => /^\/rares\//.test(location.pathname) && !!document.querySelector('.rr-q')), 15000);
+      const sel = on && await pg.evaluate(() => new URLSearchParams(location.search).get('r'));
+      on && sel && r.href.endsWith('r=' + sel) ? ok('gearrares', '/rares/', 'the link opens the Rares page on that rare') : fail('gearrares', '/rares/', 'link did not open the rare: ' + JSON.stringify({ on, sel, href: r && r.href }));
+    }
+    await pg.context().close();
+  }
+
   // ---- chain: a quest page lists its whole chain as numbered steps (4 Dec, the doubled name Jun saw) ----
   console.log('chain: quest pages list the chain in order');
   {
@@ -2662,6 +2715,41 @@ print(json.dumps([
     pg.errs.length || pg2.errs.length ? fail('talents', '/' + p, pg.errs.concat(pg2.errs).join(' | ')) : 0;
     await pg.context().close(); await pg2.context().close();
   }
+
+  // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
+  // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
+  // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.
+  console.log('taps: 390 px phone, 40 px taps');
+  let tapBad = 0;
+  for (const p of list.concat(['quest/166', 'item/19971'])) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    try { await pg.goto(BASE + p, { waitUntil: 'load', timeout: 20000 }); } catch (e) { fail('taps', '/' + p, 'did not load'); await ctx.close(); continue; }
+    await pg.waitForTimeout(1200);
+    const r = await pg.evaluate(() => {
+      const wide = document.documentElement.scrollWidth > innerWidth + 1, small = {};
+      for (const e of document.querySelectorAll('button, input:not([type=hidden]), select, [role=button], summary, a')) {
+        const b = e.getBoundingClientRect(), cs = getComputedStyle(e);
+        if (!b.width || !b.height || b.height >= 39.5 || cs.visibility === 'hidden' || e.closest('[hidden]')) continue;
+        if (cs.display === 'inline' && (e.tagName === 'BUTTON' || (e.tagName === 'A' && !e.querySelector('img')))) continue;   // text link in a sentence
+        if ((b.width <= 2 && b.height <= 2) || (cs.opacity === '0' && cs.pointerEvents === 'none')) continue;   // hidden file input, tab radio
+        if (e.type === 'checkbox' && e.matches('li > input[data-r]')) {   // route step ticks: short rows, the whole row is the tap
+          e.scrollIntoView({ block: 'center' }); const l = e.closest('li').getBoundingClientRect(), t = document.elementFromPoint(l.right - 6, l.top + l.height / 2);
+          if (t === e) continue;
+        }
+        if ((e.type === 'checkbox' || e.type === 'radio') && e.closest('label') && e.closest('label').getBoundingClientRect().height >= 39.5) continue;
+        e.scrollIntoView({ block: 'center' });
+        const c = e.getBoundingClientRect(), d = (40 - c.height) / 2 - .5, x = c.left + c.width / 2, hit = y => { const t = document.elementFromPoint(x, y); return t && (t === e || e.contains(t)); };
+        if (hit(c.top - d) && hit(c.bottom + d)) continue;   // taller invisible tap area
+        const k = (e.closest('[id]') ? '#' + e.closest('[id]').id + ' ' : '') + e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.split(' ')[0] : '');
+        small[k] = Math.min(small[k] || 99, Math.round(c.height));
+      }
+      return { wide, small: Object.entries(small).slice(0, 5).map(([k, v]) => k + '=' + v) };
+    });
+    if (r.wide) { tapBad++; fail('taps', '/' + p, 'wider than a 390 px phone'); }
+    if (r.small.length) { tapBad++; fail('taps', '/' + p, 'taps under 40 px: ' + r.small.join(', ')); }
+    await ctx.close();
+  }
+  if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone with 40 px taps');
 
   // ---- tlook: Talent planner polish (12 Dec, wowf.io look check): class icons on the class chips, tree titles in the heading font, 40px taps on a phone ----
   console.log('tlook: talent planner look');
