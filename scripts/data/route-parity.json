@@ -484,7 +484,7 @@
   },
   "page:hereFirst": {
    "addon": "Core.lua HereFirst (0.3.108): same rule (forward stops in your zone whose open lines are all your log quests' objectives / ready hand-in, travel saved vs the route's bend, HF_TIE 30 / HF_KEEP 45). Page 12 Dec differs: a hand-in goes only with every open objective of its quest (an objective at a stop held by other lines keeps the hand-in back; trip sweep 'hand-in without its objective'): guide asked to match. Page 12 Dec also: a stop's answer (put first or not) holds until the game files change (HFANS, saved at holdSave), so a tick never flips another stop in or out; a new stop gets a fresh answer; a hand-in waiting on objectives outside the set drops out.",
-   "fp": "15adf7a2cbd2",
+   "fp": "2f854efc7d55",
    "status": "live"
   },
   "page:hidden": {

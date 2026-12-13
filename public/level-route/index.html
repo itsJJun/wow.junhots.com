@@ -3554,15 +3554,17 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var mk = [R.id, wh.cont, Math.round(wh.wx), Math.round(wh.wy), snap.t || 0, snap.done ? snap.done.length : 0, lgS.sort().join(','), ls.get('lr.skip') || '', ls.get('lr.logoff') || '', dunOn ? 1 : 0].join(':');
     var fin = function (fresh) {
       var ans = HFANS && HFANS.k === mk ? HFANS.a : {}, out = [];
+      // (by the stop's first route line: its gi moves when a tick takes a stop out before it, Undead Priest 30 Test of Strength)
+      var hk = function (st) { var r = st.rows.find(function (r) { return r.i != null && r.i < R.n0; }); return r ? 'r' + r.i : 'g' + st.gi; };
       var mineSt = function (st) { if (stopDone(st) || seq.indexOf(st) >= 0) return false; var o = openOf(st), n = 0;
         return o.every(function (l) { if (l.t === 'note') return true; var q = l.q; if (!q || !logQ.has(q) || doneQ.has(q)) return false; n++; return l.t === 'do' && !l.s.rd || l.t === 'turnin'; }) && n > 0; };
-      stops.forEach(function (st) { if (ans[st.gi] === 1 && mineSt(st) || ans[st.gi] == null && fresh.indexOf(st) >= 0) out.push(st); });
+      stops.forEach(function (st) { if (ans[hk(st)] === 1 && mineSt(st) || ans[hk(st)] == null && fresh.indexOf(st) >= 0) out.push(st); });
       // (a hand-in only with every open objective of its quest, as above)
       for (var pass = 0; pass < 3; pass++) { var drop = null;
         out.forEach(function (st) { if (drop) return; openOf(st).forEach(function (l) { if (drop || l.t !== 'turnin' || logQ.get(l.q).ready) return;
           if (stops.some(function (x) { return out.indexOf(x) < 0 && openOf(x).some(function (y) { return y.t === 'do' && y.q === l.q; }); })) drop = st; }); });
         if (!drop) break; out.splice(out.indexOf(drop), 1); }
-      HFNEW = { k: mk, a: Object.assign({}, ans) }; cand.forEach(function (st) { if (HFNEW.a[st.gi] == null) HFNEW.a[st.gi] = fresh.indexOf(st) >= 0 ? 1 : 0; });
+      HFNEW = { k: mk, a: Object.assign({}, ans) }; cand.forEach(function (st) { if (HFNEW.a[hk(st)] == null) HFNEW.a[hk(st)] = fresh.indexOf(st) >= 0 ? 1 : 0; });
       HFSET = out.map(function (st) { return st.gi; }).join(',');
       return out.concat(seq.filter(function (st) { return out.indexOf(st) < 0; }));
     };
