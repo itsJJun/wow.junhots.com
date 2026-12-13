@@ -197,6 +197,8 @@ def header(active_cat=None, active_tool=None, active_top=None):
         if 'demons' in c['tools']:   # class spells (5 Dec): with the class guides
             items.append('<a href="/class-spells/"%s title="Class spells"><img src="%s" alt="" width="20" height="20"><span>Class spells</span>%s</a>' % (
                 cur_attr(cur == 'spells'), icon_url('inv_misc_book_11'), ind(cur == 'spells', 'ws-ind')))
+            items.append('<a href="/hunter-pets/"%s title="Hunter pets"><img src="%s" alt="" width="20" height="20"><span>Hunter pets</span>%s</a>' % (
+                cur_attr(cur == 'pets'), icon_url('ability_hunter_pet_bear'), ind(cur == 'pets', 'ws-ind')))   # hunter pets (12 Dec, Wowhead gap list)
             items.append('<a href="/census/"%s title="Who plays"><img src="%s" alt="" width="20" height="20"><span>Who plays</span>%s</a>' % (
                 cur_attr(cur == 'who'), icon_url('inv_misc_groupneedmore'), ind(cur == 'who', 'ws-ind')))
     items.append('<div class="ws-glabel">Site</div>')
@@ -496,6 +498,7 @@ def build_home(updates):
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
              'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
+                        ('/hunter-pets/', icon_url('ability_hunter_pet_bear'), 'Hunter pets', 'Next rank, who teaches it', num(_count('hunter-pets/data/pets.json', 'b'), 'beasts'), 'Every tameable beast on WoW Forever: what your pet can learn at your level, and which beast teaches it.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
     # own pages that go before a tool: Auction house first of the gold tools
     PRE = {'tailoring': [('/auction-house/', icon_url('inv_misc_coin_02'), 'Auction house', 'Every price, every house', 'New prices every hour',
@@ -845,6 +848,18 @@ def build_rares():
     open(os.path.join(PUB, 'rares/index.html'), 'w').write(add_art(page, CAT_OF.get('route')))
 
 
+def build_hunter_pets():
+    """Hunter pets (12 Dec, Wowhead gap list): every tameable beast on WoW Forever, what each family learns, the best rank
+    for your level and the beasts that teach it, and what Forever changed. Drawn by /assets/hunter-pets.js (on rares.css)
+    from /hunter-pets/data/pets.json (scripts/hunter_pets.py, run by hand)."""
+    body = ('<div id="hp" class="rr hp"><p class="rr-meta">Loading the hunter pets…</p></div>\n'
+            '<link rel="stylesheet" href="/assets/rares.css">\n<link rel="stylesheet" href="/assets/hunter-pets.css">\n<script src="/assets/hunter-pets.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'hunter-pets'), exist_ok=True)
+    page = own_page('/hunter-pets/', 'Hunter pets · WoW Forever', 'Every tameable beast on WoW Forever: what your pet can learn at your level, '
+                    'which beast teaches each rank and where to tame it, and what Forever changed from Classic.', body, active_top='pets')
+    open(os.path.join(PUB, 'hunter-pets/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
+
+
 def build_world():
     """World map (5 Dec, Wowhead idea #5): both continents with layers you tick (flight routes, boats, zeppelins, tram,
     dungeons, quest givers, rares, services, every trainer), your faction only, kept in the address. Drawn by
@@ -878,7 +893,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/', '/rares/', '/world-map/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/', '/rares/', '/world-map/', '/hunter-pets/']
     paths += ['/item/', '/recipe/']
     for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
         try:
@@ -928,6 +943,7 @@ def main():
     build_crates()
     build_ah()
     build_rares()
+    build_hunter_pets()
     build_world()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
