@@ -594,6 +594,7 @@ def main():
         for k in ('pa', 'po', 'nx', 'pv'): r[k] = [p for p in r.get(k) or [] if p[0] in recs]
     import quest_chain; quest_chain.add_chains(recs)   # numbered chain on each page (Jun 4 Dec)
     import quest_tips; quest_tips.add_tips(recs)       # "Good to know" tips (5 Dec)
+    import npc_sea_spots; npc_sea_spots.fix_quests(recs, TR['taxi'])   # people off the zone map: real spot (13 Dec)
     shards = collections.defaultdict(dict)
     for q, r in recs.items(): shards[q % 100][q] = r
     for s, d in shards.items():
