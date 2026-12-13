@@ -111,6 +111,10 @@ function audit(R) {
     return { acc: (x[2] || 0) <= L && (x[10] || []).every(p => tin[p] != null && tin[p] <= i) && (!(x[11] || []).length || x[11].some(p => tin[p] != null && tin[p] <= i)),
              tin: firstAcc[q] != null && firstAcc[q] < i && (lastDo[q] != null ? lastDo[q] < i : talkOnly(q)) };
   };
+  // (a pickup is no trip back when the log is full between the two visits: taking it the first time would overflow it,
+  // 35 quests as the weigh pass keeps 5 of 40 free; 6 Dec, Orc Warlock 55, Gahz'ridian once Half-Buried Mech left the route)
+  const lgN = []; { const o = new Set(); st.forEach(y => { if (y.q && y.t === 'accept') o.add(y.q); else if (y.q && y.t === 'turnin') o.delete(y.q); lgN.push(o.size); }); }
+  const logFull = (a, b) => { for (let k = a; k < b; k++) if (lgN[k] >= 35) return true; return false; };
   // the line before and after a visit (with a place): how far out of the way the visit is
   const wAt = (i, d) => { for (let k = i + d; k >= 0 && k < st.length; k += d) { const s = st[k]; if (s.t === 'hearth' || s.t === 'fly') return null; if (s.w) return s.w; } return null; };
   const hy = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
@@ -121,7 +125,7 @@ function audit(R) {
     // every line: the same NPC (within 5 yd) on an earlier visit, ready by then
     const at = lines.map(i => { const s = st[i]; let hit = null;
       for (const e of vis) { if (e.lo >= v.lo) break;
-        for (let k = e.lo; k <= e.hi; k++) if (st[k].w && near(st[k].w, s.w, 5)) { const r = ready(s.q, e.hi); if (s.t === 'accept' ? r.acc : r.tin) hit = e; break; } }
+        for (let k = e.lo; k <= e.hi; k++) if (st[k].w && near(st[k].w, s.w, 5)) { const r = ready(s.q, e.hi); if (s.t === 'accept' ? r.acc && !logFull(e.hi, i) : r.tin) hit = e; break; } }
       return hit; });
     if (at.some(e => !e)) return;
     const a = wAt(v.lo, -1), b = wAt(v.hi, 1);

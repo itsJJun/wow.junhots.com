@@ -23,6 +23,38 @@
       .catch(function () { iLoading = null; return null; });
     return iLoading;
   }
+  // ---- any link to an item page (/item/<id>) shows the game's own tooltip on hover, like Wowhead (8 Dec, Jun: "a hover
+  // tooltip box on items"). The lines come from the item page's own data file (/item/data/iNN.json, item id % 100), so the
+  // card says exactly what the item page says. The link still opens the page on a click; a tap on a phone just opens it.
+  var shards = {};
+  function loadShard(id) {
+    var n = id % 100, u = '/item/data/i' + (n < 10 ? '0' : '') + n + '.json';
+    return shards[n] || (shards[n] = fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { delete shards[n]; return null; }));
+  }
+  var shardData = {};
+  function coinHtml(c) {
+    c = Math.round(c || 0); var g = Math.floor(c / 10000), si = Math.floor(c / 100) % 100, co = c % 100, o = '';
+    if (g) o += g + '<i class="ws-co g"></i> '; if (si) o += si + '<i class="ws-co s"></i> '; if (co || (!g && !si)) o += co + '<i class="ws-co c"></i>';   // like the game: no empty coins
+    return o.trim();
+  }
+  function gameTipHtml(id, label) {
+    var d = shardData[id % 100], x = d && d[String(id)];
+    if (d === undefined) return '<div class="ws-it-tt"><div class="ws-it-b"><b>' + esc(label) + '</b><span class="m">Loading…</span></div></div>';
+    if (!x) return '<div class="ws-it-tt"><div class="ws-it-b"><b>' + esc(label) + '</b><span class="m">No details for this item here yet.</span></div></div>';
+    var L = ['<b class="ws-q' + x.q + '">' + esc(x.n) + '</b>'];
+    (x.tt || []).forEach(function (l) {
+      var c = { g: 'g', y: 'y', k: 'k', r: 'rd' }[l[1]] || '';
+      if (l[2] != null && l[2] !== '') L.push('<div class="r' + (c ? ' ' + c : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>');
+      else if (l[0]) L.push('<span' + (c ? ' class="' + c + '"' : '') + '>' + esc(l[0]) + '</span>');
+    });
+    if (x.sell) L.push('<span class="ws-it-sell">Sell Price: ' + coinHtml(x.sell) + '</span>');
+    return '<div class="ws-it-tt">' + (x.ic ? '<img class="ws-it-ic" alt="" src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(x.ic) + '.jpg" onerror="this.style.visibility=\'hidden\'">' : '') +
+      '<div class="ws-it-b">' + L.join('') + '</div></div>';
+  }
+  function linkId(a) {
+    if (!a || a.target === '_blank') return 0;
+    var m = /^\/item\/(\d+)(\/|$)/.exec(a.getAttribute('href') || ''); return m ? +m[1] : 0;
+  }
   // ---- the card's map: continent, whole zone, then closer (Jun 25 Nov: zoom in for the exact spot, zoom out to see
   // where the zone is). Zone art + the game's minimap tiles close up are the Level route's (maps/<map>.webp, maps/t/).
   // Continent bounds from the game (UiMapAssignment): x = north, y = west.
@@ -105,6 +137,9 @@
     '.ws-it-b .g{color:#1eff00}.ws-it-b .y{color:#ffd100}.ws-it-b .m{color:#a49e95;font-size:12px;margin-top:3px}' +
     '.ws-it-src{padding:6px 10px 8px;border-top:1px solid #3a3a46;display:flex;flex-direction:column;gap:2px;font-size:12.5px}' +
     '.ws-it-src div{display:flex;gap:6px}.ws-it-src em{font-style:normal;color:#ffd100;flex:0 0 54px}.ws-it-src .ws-npc-dim{color:#a49e95}' +
+    '.ws-it-b .k{color:#9d9d9d}.ws-it-b .rd{color:#ff4040}' +
+    '.ws-it-sell{margin-top:3px;display:flex;align-items:center;gap:3px;white-space:nowrap}.ws-co{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 2px 0 1px;vertical-align:-1px}' +
+    '.ws-co.g{background:radial-gradient(circle at 35% 35%,#fff3b0,#e0a92b 60%,#8a5a10)}.ws-co.s{background:radial-gradient(circle at 35% 35%,#fff,#c7ccd4 60%,#6d7380)}.ws-co.c{background:radial-gradient(circle at 35% 35%,#ffd2a8,#c26a2c 60%,#6e3410)}' +
     '.ws-q0{color:#9d9d9d}.ws-q1{color:#e8e6e3}.ws-q2{color:#3fd44f}.ws-q3{color:#3d8ef0}.ws-q4{color:#b55af0}.ws-q5{color:#ff8000}' +
     '.ws-npc{position:fixed;z-index:9999;width:360px;max-width:calc(100vw - 16px);background:var(--panel,#1c1b19);color:var(--ink,#eee);border:1px solid var(--line,#3a3733);' +
     'border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;pointer-events:auto}' +
@@ -196,10 +231,11 @@
     var h = '<div class="ws-it-tt">' + (it.ic ? '<img class="ws-it-ic" alt="" src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(it.ic) + '.jpg" onerror="this.style.visibility=\'hidden\'">' : '') +
       '<div class="ws-it-b">' + L.join('') + '</div></div>';
     // where it comes from: your faction's quest only, when the site knows your faction
-    var src = it.src.filter(function (x) { return x[0] !== 'q' || !me || !x[3] || x[3] === (me === 'A' ? 1 : 2); });
+    var src = it.src.filter(function (x) { return (x[0] !== 'q' && x[0] !== 'v') || !me || !x[3] || x[3] === (me === 'A' ? 1 : 2); });
     var rows = src.slice(0, 4).map(function (x) {
       if (x[0] === 'q') return '<div><em>Quest</em><span>' + esc(x[1]) + (x[2] ? ' · <span class="ws-npc-dim">' + esc(x[2]) + '</span>' : '') + '</span></div>';
       if (x[0] === 'd') return '<div><em>Drop</em><span>' + esc(x[1]) + (x[2] ? ' · <span class="ws-npc-dim">' + esc(x[2]) + '</span>' : '') + (x[3] ? ' · ' + Math.max(1, Math.round(x[3])) + '%' : '') + '</span></div>';
+      if (x[0] === 'v') return '<div><em>Vendor</em><span>' + esc(x[1]) + (x[2] ? ' · <span class="ws-npc-dim">' + esc(x[2]) + '</span>' : '') + (x[4] ? '<br><span class="ws-npc-dim">Needs ' + esc(x[4]) + '</span>' : '') + '</span></div>';
       if (x[0] === 'c') return '<div><em>Crafted</em><span>' + esc(x[1]) + (x[2] ? ' ' + x[2] : '') + '</span></div>';
       return '<div><em>Buy</em><span>Auction house</span></div>';
     });
@@ -245,14 +281,15 @@
       e.preventDefault(); if (Date.now() - wheelAt < 220 || !e.deltaY) return; wheelAt = Date.now();
       zoomMap(m, e.deltaY < 0 ? 1 : -1);
     }, { passive: false });
-    var isItem = el.hasAttribute('data-item'), key = el.getAttribute(isItem ? 'data-item' : 'data-npc'), label = el.textContent.trim() || key;
-    var note = el.getAttribute(isItem ? 'data-item-note' : 'data-npc-note'), html = isItem ? itemHtml : cardHtml;
+    var lid = isLink(el), isItem = !!lid || el.hasAttribute('data-item'), key = lid ? String(lid) : el.getAttribute(isItem ? 'data-item' : 'data-npc'), label = el.textContent.trim() || key;
+    var note = el.getAttribute(isItem ? 'data-item-note' : 'data-npc-note'), html = lid ? gameTipHtml.bind(null, lid) : isItem ? itemHtml : cardHtml;
     if (isItem) card.classList.add('ws-it');
-    card.innerHTML = html(key, label, note);
+    card.innerHTML = lid ? html(label) : html(key, label, note);
     document.body.appendChild(card);
     position(el);
     requestAnimationFrame(function () { if (card) card.classList.add('in'); });
-    if (isItem ? !items : !data) (isItem ? loadItems() : load()).then(function () { if (cur === el && card) { card.innerHTML = html(key, label, note); position(el); } });
+    if (lid) { if (shardData[lid % 100] === undefined) loadShard(lid).then(function (d) { shardData[lid % 100] = d; if (cur === el && card) { card.innerHTML = html(label); position(el); } }); }
+    else if (isItem ? !items : !data) (isItem ? loadItems() : load()).then(function () { if (cur === el && card) { card.innerHTML = html(key, label, note); position(el); } });
   }
   // inline card (recipe pages, 5 Dec board: wowf.io shows the drop NPC's map on the page): same card, in the page flow
   window.wsNpcInline = function (el, key, label, note) {
@@ -268,10 +305,18 @@
     card = null; cur = null;
   }
   function hideSoon() { clearTimeout(hideT); hideT = setTimeout(hide, 180); }
-  var target = function (e) { return e.target.closest ? e.target.closest('[data-npc], [data-item]') : null; };
+  // a link to an item page counts unless it sits in something with its own card (a name with data-item / data-npc, the
+  // Quests page's hover cards, a hover card itself) or says data-no-tip (quest reward tiles: Jun 3 Dec, no cards there)
+  function isLink(el) { return el && el.tagName === 'A' && !el.hasAttribute('data-item') ? linkId(el) : 0; }
+  var target = function (e) {
+    if (!e.target.closest) return null;
+    var el = e.target.closest('[data-npc], [data-item]'); if (el) return el;
+    var a = e.target.closest('a[href^="/item/"]');
+    return a && linkId(a) && !a.closest('[data-no-tip], .hq-hv, .ws-npc, .hq-card') ? a : null;
+  };
   document.addEventListener('pointerover', function (e) {
     var el = target(e); if (!el || e.pointerType === 'touch') return;
-    if (el.hasAttribute('data-item')) loadItems(); else load();
+    if (isLink(el)) loadShard(isLink(el)); else if (el.hasAttribute('data-item')) loadItems(); else load();
     clearTimeout(hideT); clearTimeout(showT);
     showT = setTimeout(function () { show(el); }, cur ? 0 : 90);
   });
@@ -285,7 +330,7 @@
   document.addEventListener('click', function (e) {
     var el = target(e);
     // a tap opens or closes the card; a mouse click keeps it open (hover already opened it)
-    if (el && lastPtr !== 'touch' && el.hasAttribute('data-card-pass')) return;
+    if (el && (isLink(el) || (lastPtr !== 'touch' && el.hasAttribute('data-card-pass')))) { if (isLink(el)) hide(); return; }   // an item link opens its page
     if (el) { e.preventDefault(); e.stopPropagation(); if (cur === el && lastPtr === 'touch') hide(); else show(el); return; }
     if (card && !card.contains(e.target)) hide();
   }, true);

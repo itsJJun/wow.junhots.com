@@ -49,6 +49,8 @@
   var iurl = function (id, sl) { return '/item/' + id + '/' + (sl || ''); };
   var rurl = function (id, sl) { return '/recipe/' + id + '/' + (sl || ''); };
   function ilink(c, extra) {   // c = [id, name, quality, icon]
+    // (an item the game files don't name, e.g. "Item 23567" in Crystal Infused Bandage, has no page: no link to a 404, 12 Dec sweep)
+    if (!c[3] && /^Item \d+$/.test(c[1])) return '<span class="hd-il q' + c[2] + 't">' + ic(c[3], 'hd-ic s', c[2]) + '<span>' + esc(c[1]) + '</span>' + (extra || '') + '</span>';
     return '<a class="hd-il q' + c[2] + 't" href="' + iurl(c[0], slugify(c[1])) + '">' + ic(c[3], 'hd-ic s', c[2]) + '<span>' + esc(c[1]) + '</span>' + (extra || '') + '</a>';
   }
   function qlink(q) { return '<a class="hd-ql" href="/quest/' + q[0] + '/' + q[2] + '">' + esc(q[1]) + '</a>'; }
@@ -119,11 +121,15 @@
   }
 
   // ------------------------------------------------------------------ prices (your auction house, Blizzard's hourly data)
-  var PR = null;
-  function prices() {
-    if (PR) return PR;
-    if (!window.wsRaw) return (PR = Promise.resolve(false));
-    return (PR = Promise.all([wsRaw(), window.wsHist ? wsHist() : null]).then(function (r) { return r[0] ? { raw: r[0], hist: r[1] } : false; }).catch(function () { return false; }));
+  // the 14 days of history are ~900 KB a house and only the item page's price chart draws them (site speed, 6 Dec):
+  // prices() = {raw, hist: null}; prices([ids]) = with those items' history (site.js wsHist reads just their shards)
+  var PR = null, PRH = {};
+  function prices(histIds) {
+    if (!window.wsRaw) return Promise.resolve(false);
+    if (!PR) PR = wsRaw().then(function (raw) { return raw ? { raw: raw, hist: null } : false; }).catch(function () { return false; });
+    if (!histIds) return PR;
+    var k = histIds.join();
+    return PRH[k] || (PRH[k] = Promise.all([PR, window.wsHist ? wsHist(null, histIds) : null]).then(function (r) { return r[0] ? { raw: r[0].raw, hist: r[1] } : false; }).catch(function () { return false; }));
   }
   function nowPrice(P, id) { var r = P && P.raw && P.raw.items[String(id)]; return r ? r[0] : null; }
   function houseName() { return window.wsSiteName ? wsSiteName() : 'Horde auction house'; }
@@ -339,7 +345,8 @@
     if (!me) return '<div class="hd-up">' + head + '<p class="hq-q">Load your game files, or pick your class on <a href="/">Home</a>, to see.</p></div>';
     var who = esc(me.name || CNAME[me.cid]) + ' <i>· ' + esc(me.spec.replace(/^./, function (c) { return c.toUpperCase(); })) + ' ' + CNAME[me.cid] + ' ' + (GAME ? me.lv : '') + '</i>';
     var no = function (t) { return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + t + '</p></div>'; };
-    var J = judge(x, W, GAME ? WORN || {} : null, me);
+    if (GAME && !WORN) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Checking what you wear…</p></div>';
+    var J = judge(x, W, GAME ? WORN : null, me);
     if (J.no) return no(J.no);
     if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
     var later = x.rl > me.lv && GAME ? ' <span class="hd-lv">at level ' + x.rl + '</span>' : '';
@@ -418,6 +425,7 @@
   }
   function uses(x) {
     var u = x.use || {}, out = [];
+    if (x.in) out.push(box('Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + pct(r[4], 1); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' shown</p>' : ''));   // (a box's own page, 12 Dec sweep)
     if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + ' ' + u.t[3] + '</span></div>', '', 'hd-wide'));
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
     if (u.q) { var uq = sortFac(oneQ(u.q), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
@@ -448,7 +456,7 @@
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever';
     wireFind(); wireMore();
-    prices().then(function (P) {
+    prices([x.id]).then(function (P) {
       var pe = document.getElementById('hdPrice'); if (pe) pe.innerHTML = pricePanel(x, P);
       if (!P || !document.querySelector('[data-rc]')) return;
       recipeIdx().then(function (RX) {   // cost to make it now
@@ -460,7 +468,9 @@
         });
       });
     });
-    var up = function () { Promise.all([weights(), wornData()]).then(function (r) { if (r[0]) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
+    // only the latest answer draws (5 Dec: an answer started before your game file loaded came back last and said "Fills an empty slot"
+    // next to the staff you wear)
+    var upN = 0, up = function () { var n = ++upN; Promise.all([weights(), wornData()]).then(function (r) { if (r[0] && n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
     up(); have(x);
     var refresh = function () { up(); have(x); };
     game(refresh); addEventListener('ws-files', function () { game(refresh); });
@@ -687,13 +697,15 @@
   var RHOW = [[1, 'Trainer'], [2, 'Vendor'], [4, 'Drop'], [8, 'Quest']];
   var SLOTN = { 1: 'Head', 2: 'Neck', 3: 'Shoulder', 16: 'Back', 5: 'Chest', 9: 'Wrist', 10: 'Hands', 6: 'Waist', 7: 'Legs', 8: 'Feet', 11: 'Finger', 12: 'Trinket',
     13: 'One-Hand', 17: 'Two-Hand', 21: 'Main Hand', 22: 'Off Hand', 14: 'Shield', 23: 'Held In Off-hand', 15: 'Ranged', 25: 'Thrown', 26: 'Ranged', 28: 'Relic' };
+  // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading…" line until the data is in, then show at once
+  function loaded() { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); }
   function listPage() {
     var isI = KIND === 'item';
     if (isI && new URLSearchParams(location.search).get('v') === 'best') return bestPage();
     var my = ++VIEW;
-    root.innerHTML = '<div class="hq hq-findpage hd hd-list"><header class="hq-head"><span class="hd-crest q1">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hd hd-list hq-loading"><header class="hq-head"><span class="hd-crest q1">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
       '<div class="hq-meta">' + (isI ? 'Every item on Forever: where to get it, what it\'s for, today\'s price' : 'Every recipe on Forever: cost to craft and profit at today\'s prices, how to learn it') + '</div></div></header>' +
-      (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
+      (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false;
     var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || 'il', d: P.get('d') === '1' ? 1 : -1 }
                 : { q: P.get('q') || '', p: P.get('p') || '', hb: +P.get('hb') || 0, cat: P.get('cat') || '', lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, kn: P.get('kn') || '', s: P.get('s') || 'sk', d: P.get('d') === '1' ? -1 : 1 };
@@ -828,10 +840,10 @@
     });
     loadIndex().then(function () {
       if (!isI && !F.p && !P.has('p') && GAME) { /* (stays on All: the bar shows your professions) */ }
-      pbar(); controls(); draw();
+      loaded(); pbar(); controls(); draw();
       var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus();
       prices().then(function (p) { PRI = p; if (p && VIEW === my) draw(); });
-    }).catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
+    }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () { if (INDEX && VIEW === my) { controls(); draw(); } };
     game(again); addEventListener('ws-files', function () { game(again); });
   }
@@ -846,25 +858,26 @@
   var SKL = { 202: 'Engineering', 164: 'Blacksmithing', 165: 'Leatherworking', 197: 'Tailoring', 171: 'Alchemy', 333: 'Enchanting' };
   var SPECN = { beastmastery: 'Beast Mastery', survivalmelee: 'Survival melee', bear: 'Bear tank' };
   var CLC = { WARRIOR: '#c79c6e', PALADIN: '#f58cba', HUNTER: '#abd473', ROGUE: '#fff569', PRIEST: '#ffffff', SHAMAN: '#0070de', MAGE: '#69ccf0', WARLOCK: '#9482c9', DRUID: '#ff7d0a' };
-  var BSRC = [[1, 'Quests'], [2, 'Dungeons'], [4, 'Crafted'], [8, 'World drops']];
+  var BSRC = [[1, 'Quests'], [2, 'Dungeons'], [32, 'Rares'], [16, 'Vendors'], [4, 'Crafted'], [8, 'World drops']];
+  var REP = { 4: 'Friendly', 5: 'Honored', 6: 'Revered', 7: 'Exalted' };   // reputation a vendor item needs (the game's item data)
   // slot rows: name, inventory types, gear slot numbers in your game file (for "you wear")
   var BSLOT = [['Head', [1], [1]], ['Neck', [2], [2]], ['Shoulder', [3], [3]], ['Back', [16], [15]], ['Chest', [5, 20], [5]], ['Wrist', [9], [9]], ['Hands', [10], [10]],
     ['Waist', [6], [6]], ['Legs', [7], [7]], ['Feet', [8], [8]], ['Finger', [11], [11, 12]], ['Trinket', [12], [13, 14]]];
   var specName = function (s) { return SPECN[s] || s.replace(/^./, function (c) { return c.toUpperCase(); }); };
   function bestPage() {
     var my = ++VIEW;
-    root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best"><header class="hq-head"><span class="hd-crest q1">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best hq-loading"><header class="hq-head"><span class="hd-crest q1">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
       '<div class="hq-meta">Plan ahead: the best piece for every slot you can get by a level, for any class and spec. <a class="hd-xl" href="/gear-upgrades/">What beats the gear you wear now? Gear upgrades →</a></div></div></header>' +
-      '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
+      '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, hl = '', touched = false, allSrc = false;
-    var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 7 };
+    var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 55 };
     function save() {
       var o = new URLSearchParams({ v: 'best' }), me = mySpec(W.W) || {};
       if (B.cl && B.cl !== me.cls) o.set('cl', B.cl.toLowerCase());
       if (B.sp && (B.cl !== me.cls || B.sp !== me.spec)) o.set('sp', B.sp);
       if (B.lv && B.lv !== myLv()) o.set('lv', B.lv);
       if (B.fa && B.fa !== myFac()) o.set('fa', B.fa);
-      if (B.src !== 7) o.set('src', B.src);
+      if (B.src !== 55) o.set('src', B.src);
       history.replaceState(null, '', '/item/?' + o);
     }
     function myLv() { return (GAME && GAME.level) || +siteChar().level || 0; }
@@ -903,7 +916,7 @@
       if (x.s >= 1 && x.s <= 4) { var m = +W.aprof[cid] || 1; if (m >= 3 && L < 40) m--; return x.s <= m; }
       return false;
     }
-    var KBIT = { q: 1, d: 2, t: 2, c: 4, b: 8 }, KORD = { q: 0, d: 1, t: 2, c: 3, b: 4 };
+    var KBIT = { q: 1, d: 2, t: 2, c: 4, b: 8, r: 32, v: 16 }, KORD = { q: 0, d: 1, t: 2, v: 3, c: 4, r: 5, b: 6 };   // (r: a world rare's own loot, its own Rares chip)
     function getAt(x, e, cid, side) {   // the easiest place to get it: [level, source]
       var best = null;
       e[4].forEach(function (s) {
@@ -968,12 +981,14 @@
       if (s[0] === 'q') return '<span class="hd-bk q">Quest</span><a class="hd-ql" href="/quest/' + s[6] + '/' + slugify(s[4]) + '">' + esc(s[4]) + '</a>' + (G.p[s[5]] ? '<i>' + pn(s[5]) + '</i>' : '');
       if (s[0] === 'd') return '<span class="hd-bk d">Boss</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + '</i>';
       if (s[0] === 't') return '<span class="hd-bk d">Drop</span><span>Any monster</span><i>' + pn(s[5]) + '</i>';
+      if (s[0] === 'v') return '<span class="hd-bk v">Vendor</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + (s[6] ? ' · ' + (REP[s[6][1]] || '') + ' with ' + esc(s[6][0]) : '') + '</i>';
       if (s[0] === 'c') return '<span class="hd-bk c">Craft</span><span>' + esc(s[4]) + ' ' + s[5] + '</span>' + (s[6] ? '<i>you must make it</i>' : '<i>or buy it</i>');
+      if (s[0] === 'r') return '<span class="hd-bk b">Rare</span><a class="hd-ql" href="/rares/?z=' + encodeURIComponent(s[7]) + '&amp;r=' + s[6] + '">' + esc(s[4]) + '</a><i>' + pn(s[5]) + '</i>';
       return '<span class="hd-bk b">World</span><span>Rare drop</span><i>auction house</i>';
     }
     function placeOf(c) {
       var s = c.s;
-      return s[0] === 'q' ? ['q' + s[5], G.p[s[5]] ? 'Quests in ' + G.p[s[5]] : 'Other quests', 'q'] : s[0] === 'd' || s[0] === 't' ? ['d' + s[5], G.p[s[5]] || '', 'd'] : s[0] === 'c' ? ['c' + s[4], s[4], 'c'] : ['b', 'World drops', 'b'];
+      return s[0] === 'q' ? ['q' + s[5], G.p[s[5]] ? 'Quests in ' + G.p[s[5]] : 'Other quests', 'q'] : s[0] === 'd' || s[0] === 't' ? ['d' + s[5], G.p[s[5]] || '', 'd'] : s[0] === 'c' ? ['c' + s[4], s[4], 'c'] : s[0] === 'v' ? ['v' + s[4], s[4] + (G.p[s[5]] ? ', ' + G.p[s[5]] : ''), 'v'] : s[0] === 'r' ? ['r' + s[5], 'Rares in ' + (G.p[s[5]] || 'the world'), 'b'] : ['b', 'World drops', 'b'];
     }
     function draw() {
       save();
@@ -1054,10 +1069,10 @@
       if (VIEW !== my) return;
       W = r[1]; G = r[2];
       if (!IBY) { IBY = {}; INDEX.forEach(function (x) { IBY[x.id] = x; }); }
-      fill(); controls(); draw();
+      loaded(); fill(); controls(); draw();
       if (GAME) again();   // (the game files came before the item data)
       prices().then(function (p) { PRI = p; if (p && VIEW === my) draw(); });
-    }).catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
+    }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () {   // your game files arrived: your class, spec, level and faction (unless you already picked)
       if (VIEW !== my || !G) return;
       wornData().then(function (w) {
@@ -1093,7 +1108,7 @@
     return;
   }
   if (/^\/waylaid-crates\//.test(location.pathname)) {   // Waylaid Crates (crates.js) draws with these helpers
-    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: prices, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
+    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: function () { return prices(); }, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
       houseName: houseName, ago: ago, game: game, getGame: function () { return GAME; } });
     return;
   }
