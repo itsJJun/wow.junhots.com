@@ -477,19 +477,37 @@
   // {asOf, today, items: {id: [[day, lowest, usual, most listed, sold, ran out, TSM sold/day, TSM market, TSM historical], ...]}}
   // (null = not known; TSM market/historical only on today's entry), and
   // wsSales(hist, id) -> {days, since, spd (sold per day), sr (share of listings that sell), usual} from full days
-  var HISTP = {};
-  window.wsHist = function (hs) {
+  // wsHist(hs, ids): only a few items' history (6 Dec, phone speed): the full file is ~900 KB a house, so a page about a few
+  // items reads just the shards they sit in (/api/blizhs/<house>/<id % 100>, ~9 KB each). If a shard is missing, fails or
+  // is older than the hourly prices, the full file is used instead. A shard result has only those shards' items (part: true).
+  var HISTP = {}, SHARDP = {}, SHARD_MAX = 8;
+  function parseHist(t) {
+    var L = (t || '').split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
+    var items = {}, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
+    for (var i = 1; i < L.length; i++) {
+      var f = L[i].split(','); if (f[0] !== 'h') continue;
+      items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8])]; });
+    }
+    return { asOf: +head[1], today: today, items: items };
+  }
+  function fullHist(hs) {
+    return HISTP[hs] || (HISTP[hs] = fetch('/api/blizh?h=' + hs).then(function (r) { return r.ok ? r.text() : ''; }).then(parseHist).catch(function () { return null; }));
+  }
+  function shardText(hs, n) {
+    var k = hs + '/' + n;
+    return SHARDP[k] || (SHARDP[k] = fetch('/api/blizhs/' + k).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }));
+  }
+  window.wsHist = function (hs, ids) {
     hs = hs || house();
-    if (HISTP[hs]) return HISTP[hs];
-    return (HISTP[hs] = fetch('/api/blizh?h=' + hs).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
-      var L = t.split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
-      var items = {}, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
-      for (var i = 1; i < L.length; i++) {
-        var f = L[i].split(','); if (f[0] !== 'h') continue;
-        items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8])]; });
-      }
-      return { asOf: +head[1], today: today, items: items };
-    }).catch(function () { return null; }));
+    var sh = [];
+    (ids || []).forEach(function (id) { var n = +id % 100; if (n >= 0 && sh.indexOf(n) < 0) sh.push(n); });
+    if (HISTP[hs] || !sh.length || sh.length > SHARD_MAX) return fullHist(hs);
+    return Promise.all([window.wsRaw ? wsRaw(hs) : null].concat(sh.map(function (n) { return shardText(hs, n); }))).then(function (r) {
+      var raw = r[0], parts = r.slice(1).map(parseHist), a = parts[0] && parts[0].asOf;
+      if (!a || parts.some(function (p) { return !p || p.asOf !== a; }) || (raw && raw.asOf > a)) return fullHist(hs);
+      var items = {}; parts.forEach(function (p) { for (var k in p.items) items[k] = p.items[k]; });
+      return { asOf: a, today: parts[0].today, items: items, part: true };
+    }).catch(function () { return fullHist(hs); });
   };
   // Any auction house's hourly prices: wsRaw(h) -> Promise {asOf, items: {id: [cheapest, units, listings]},
   // ladder: {id: [[price, units], ...]}, sfx: {id: 1 (has random suffixes)}} or null
@@ -697,7 +715,7 @@
       d.innerHTML = KINDS.map(function (k) { return '<i class="' + (m[k.key] ? 'on' : '') + '"></i>'; }).join('');
     });
     document.querySelectorAll('[data-ws-files]').forEach(function (b) { b.title = n + ' of ' + KINDS.length + ' game files loaded'; });
-    if (document.readyState !== 'loading') { factionNote(); startHere(); homeTop(); needFrame(); }   // all depend on which files are loaded
+    if (document.readyState !== 'loading') { syncChar(); factionNote(); startHere(); homeTop(); needFrame(); }   // all depend on which files are loaded
     // side panel: one line per file. Backups (TSM, Questie, Shortest Path) only when Gear Snapshot is not loaded.
     // AH prices: the age of the prices the pages use: Blizzard's hourly prices for your auction house, or your own scan
     // when it is newer (same rule as feedAh).
@@ -971,6 +989,25 @@
     var tabs = C3_TABS[db['class']] || [], spec = typeof db.spec === 'string' ? db.spec : '', best = 0;
     if (!spec && db.talents) Object.keys(db.talents).forEach(function (k) { var pts = +(db.talents[k] && db.talents[k].points) || 0; if (pts > best && tabs[+k - 1]) { best = pts; spec = tabs[+k - 1]; } });
     return { top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, spec: spec, time: db.time }, gear: gear };
+  }
+  // My character (wf-char, which Home's next steps, Rares, Class spells and the census read) follows your Gear Snapshot file:
+  // each newly loaded file sets its level and class (8 Dec, Jun at level 60: Home still said "Warlock 35, Level 35 to 60"
+  // from the level typed once, next to "Level 60" from the same file). A blank save (loading screen) changes nothing,
+  // and a level typed by hand stays until the next file.
+  function syncChar() {
+    var m = meta().snap, sig = m ? String(m.mod || m.at) : '';
+    if (!sig || !window.TextDecoder || ls.get('ws.charsig') === sig) return;
+    getRec('snap').then(function (rec) {
+      if (!rec || !rec.data || ls.get('ws.charsig') === sig) return;
+      var me = snapLook(new TextDecoder('utf-8').decode(rec.data)); if (!me) return;
+      var v = me.top, lv = Math.round(+v.level || 0), cls = String(v['class'] || '').toUpperCase(), c = myChar(), ch = false;
+      ls.set('ws.charsig', sig);
+      if (lv >= 1 && lv <= 60 && +c.level !== lv) { c.level = lv; ch = true; }
+      if (CLASSES.some(function (x) { return x[0] === cls; }) && c.cls !== cls) { c.cls = cls; if (c.spec) delete c.spec; ch = true; }
+      if (!ch) return;
+      c.at = Date.now(); ls.set('wf-char', JSON.stringify(c));
+      startHere(); try { dispatchEvent(new Event('ws-char')); } catch (e) {}
+    }).catch(function () {});
   }
   var homeSig = null;
   function homeTop() {

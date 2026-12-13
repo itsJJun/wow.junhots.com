@@ -85,7 +85,11 @@ def main():
         dr.sort(key=lambda i: (-idx[str(i)][1], -idx[str(i)][3], i))
         for i in dr[:6]: items[i] = [idx[str(i)][0], idx[str(i)][1], idx[str(i)][2], idx[str(i)][9], idx[str(i)][3], gear(i)]
         out.append([int(k), v['1'], v.get('4') or 0, v.get('5') or v.get('4') or 0, v['6'], 0 if int(k) in classic else 1, um, flat, dr[:6]])
-        if isinstance(um, int): zones[um] = [UNAME.get(um, '?'), UCONT.get(um, 0)] + list(ULV.get(um, (0, 0))) + [1]
+        if isinstance(um, int):
+            lv = ULV.get(um) or (None, None)
+            if lv[0] is None:   # a city has no level range in travel.json: the rares' own levels
+                lv = (min(r[2] for r in out if r[6] == um), max(r[3] for r in out if r[6] == um))
+            zones[um] = [UNAME.get(um, '?'), UCONT.get(um, 0)] + list(lv) + [1]
         else:
             lo = min(r[2] for r in out if r[6] == um); hi = max(r[3] for r in out if r[6] == um)
             zones[um] = [npcs['z'][str(area)][0], 2, lo, hi, 0]
