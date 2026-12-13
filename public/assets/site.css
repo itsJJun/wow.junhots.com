@@ -665,6 +665,7 @@ html.ws-site #trees .tree h3 { justify-content: flex-start; gap: 9px; }
 html.ws-site #trees .tree h3 .tl-si { width: 26px; height: 26px; flex: none; border-radius: 4px; box-shadow: 0 0 0 1px #000, 0 0 0 2px color-mix(in srgb, #b8894d 70%, #000); }
 html.ws-site #trees .tree h3 .tl-nm { font: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.ws-site #trees .tree h3 > span { margin-left: auto; }
+html.ws-site #trees .tree h3 { flex-wrap: wrap; } html.ws-site #trees .tree h3 .tc-h { order: 9; flex-basis: 100%; margin: 3px 0 0 35px; }   /* Classic changes counts on their own line, so the tree's name stays whole */
 html.ws-site .tl-rs { position: relative; width: 28px; height: 28px; flex: none; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
   color: #c9b27f; background: #0e0b08b3; box-shadow: inset 0 0 0 1px #6b4f2c; transition: color .12s cubic-bezier(.4,0,.2,1), box-shadow .12s cubic-bezier(.4,0,.2,1); }
 html.ws-site .tl-rs::after { content: ""; position: absolute; inset: -6px; }   /* 40 px to tap */

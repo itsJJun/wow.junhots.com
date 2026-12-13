@@ -2690,6 +2690,12 @@ print(json.dumps([
     const hint = [await tipHint('#trees .tree:nth-child(2) .t.max'), await tipHint('#trees .tree:nth-child(3) .t.can')];   // a full talent, then an empty one
     hint[0] === 'Right-click: take one back' && hint[1] === 'Click: add a point' ? ok('tlook', '/talent-planner/', 'the tooltip says what a click does, for the talent under the mouse')
       : fail('tlook', '/talent-planner/ (tooltip hint)', JSON.stringify(hint));
+    if (await pg.$('#chg')) {   // with Classic changes on, the counts sit on their own line and every tree name stays whole
+      await pg.click('#chg'); await until(pg, async () => pg.evaluate(() => [...document.querySelectorAll('.tc-h')].some(e => e.offsetWidth)), 6000);
+      const cut = await pg.evaluate(() => [...document.querySelectorAll('#trees .tl-nm')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+      !cut.length ? ok('tlook', '/talent-planner/', 'Classic changes on: tree names whole, counts on their own line') : fail('tlook', '/talent-planner/ (Classic changes)', 'names cut: ' + cut.join(', '));
+      await pg.click('#chg');
+    }
     await pg.fill('.tl-svf input', 'Demo 18/31'); await pg.click('.tl-svf button'); await pg.waitForTimeout(100);
     await pg.click('#trees .tree:nth-child(1) .tl-rs');
     await until(pg, async () => pg.evaluate(() => /^0\/31\/0$/.test([...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'))), 5000);
