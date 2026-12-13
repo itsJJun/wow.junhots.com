@@ -65,8 +65,15 @@
   function toWorld(b, u, v) { return [b[3] - v / 100 * (b[3] - b[1]), b[4] - u / 100 * (b[4] - b[2])]; }
   function toCont(c, w) { return [1002 * (c[5] - w[1]) / (c[5] - c[4]), 668 * (c[3] - w[0]) / (c[3] - c[2])]; }
   var f2 = function (v) { return v.toFixed(2); };
+  // a person past the zone map's edge (the game draws them on the edge: Sebastian Jurgens' oil rig, 13 Dec):
+  // the marker just inside the edge, an arrow out to the real spot, the yards and the way in the caption
+  function seaCap(b, u, v, pu, pv) {
+    var w0 = toWorld(b, u, v), w1 = toWorld(b, pu, pv), dn = w0[0] - w1[0], dw = w0[1] - w1[1], yd = Math.round(Math.hypot(dn, dw) / 10) * 10;
+    var ns = dn > 0 ? 'north' : 'south', ew = dw > 0 ? 'west' : 'east', an = Math.abs(dn), aw = Math.abs(dw);
+    return 'Out at sea · ' + yd.toLocaleString('en-US') + ' yd ' + (an > 2.4 * aw ? ns : aw > 2.4 * an ? ew : ns + '-' + ew);
+  }
   function mapInner(um, zname, u, v, zi) {
-    var b = MINI && MINI.um[um], c = b && CONT[b[0]], lv = ZOOMS[zi], h = '', vb, mx, my;
+    var b = MINI && MINI.um[um], c = b && CONT[b[0]], lv = ZOOMS[zi], h = '', vb, mx, my, off = u < 0 || u > 100 || v < 0 || v > 100, sea = '';
     if (lv === 0 && c) {   // continent: the zone outlined, everything else dimmed
       var p0 = toCont(c, toWorld(b, 0, 0)), p1 = toCont(c, toWorld(b, 100, 100)), pm = toCont(c, toWorld(b, u, v));
       var cx = (p0[0] + p1[0]) / 2, cy = (p0[1] + p1[1]) / 2, w = Math.min(1002, Math.max(600, (p1[0] - p0[0]) * 4)), hh = w * AR;
@@ -78,8 +85,9 @@
         '<rect class="wz-box" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" rx="' + f2(3 * k) + '"/>' +
         '<text class="wz-lab" x="' + f2(cx) + '" y="' + f2(Math.max(y0 + 16 * k, p0[1] - 6 * k)) + '" style="font-size:' + f2(13 * k) + 'px;stroke-width:' + f2(3.5 * k) + 'px">' + esc(zname) + '</text>';
     } else {
-      var W = 100 / lv, H = W * AR;
-      vb = [Math.min(Math.max(0, u - W / 2), 100 - W), Math.min(Math.max(0, v * AR - H / 2), 100 * AR - H), W, H]; mx = u; my = v * AR;
+      var W = 100 / lv, H = W * AR, pu = Math.max(0, Math.min(100, u)), pv = Math.max(0, Math.min(100, v));
+      vb = [Math.min(Math.max(0, pu - W / 2), 100 - W), Math.min(Math.max(0, pv * AR - H / 2), 100 * AR - H), W, H]; mx = pu; my = pv * AR;
+      if (off && b) sea = seaCap(b, u, v, pu, pv);
       h = '<image href="/assets/npc/map/' + um + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
       if (lv > 1) h += '<image href="' + MAPS + um + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
       if (lv >= 4 && b && MINI.t[b[0]]) {   // close up: the game's minimap tiles (533 yards each) under the zone map's names
@@ -95,9 +103,14 @@
         h += '<g opacity="0.85">' + g + '</g>';
       }
     }
-    var cap = lv === 0 && c ? '<span class="l">' + esc(zname) + ' is in ' + c[1] + '</span>' : '<span>Map spot ' + Math.round(u) + ', ' + Math.round(v) + '</span>';
+    var cap = lv === 0 && c ? '<span class="l">' + esc(zname) + ' is in ' + c[1] + '</span>' : sea ? '<span class="s">' + sea + '</span>' : '<span>Map spot ' + Math.round(u) + ', ' + Math.round(v) + '</span>';
+    var ml = (mx - vb[0]) / vb[2] * 100, mt = (my - vb[1]) / vb[3] * 100, arrow = '';
+    if (sea) {   // keep the marker and its arrow inside the card
+      ml = Math.max(10, Math.min(90, ml)); mt = Math.max(14, Math.min(82, mt));   // (the card's map is about 360 x 240: room for the 32 px arrow)
+      arrow = '<b class="ws-npc-off" style="left:' + f2(ml) + '%;top:' + f2(mt) + '%;transform:rotate(' + f2(Math.atan2((v - my / AR) * AR, u - mx) * 180 / Math.PI) + 'deg)"></b>';
+    }
     return '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + h + '</svg>' +
-      '<i style="left:' + f2((mx - vb[0]) / vb[2] * 100) + '%;top:' + f2((my - vb[1]) / vb[3] * 100) + '%"></i>' + cap +
+      '<i style="left:' + f2(ml) + '%;top:' + f2(mt) + '%"></i>' + arrow + cap +
       '<div class="ws-npc-zb"><button type="button" data-nz="-1" title="Zoom out' + (zi === 1 ? ': see where the zone is' : '') + '" aria-label="Zoom out"' + (zi <= (c ? 0 : 1) ? ' disabled' : '') + '>−</button>' +
       '<button type="button" data-nz="1" title="Zoom in" aria-label="Zoom in"' + (zi >= 4 ? ' disabled' : '') + '>+</button></div>';
   }
@@ -163,6 +176,13 @@
     '@media (prefers-reduced-motion:reduce){.ws-npc-map i:after{animation:none;opacity:0}}' +
     '.ws-npc-map span{position:absolute;right:6px;bottom:5px;font-size:12px;padding:1px 7px;border-radius:4px;background:rgba(20,20,19,.82);color:#eee}' +
     '.ws-npc-map span.l{right:auto;left:6px}' +
+    '.ws-npc-map span.s{left:6px;right:auto;top:6px;bottom:auto;color:#cfe6f7}' +
+    '.ws-npc-off{position:absolute;width:0;height:0;transform-origin:0 0;pointer-events:none}' +
+    '.ws-npc-off:before,.ws-npc-off:after{content:"";position:absolute;animation:wsNpcSea 1.6s ease-in-out infinite}' +
+    '.ws-npc-off:before{left:11px;top:-1.5px;width:11px;height:3px;border-radius:2px;background:var(--accent,#d9a441);box-shadow:0 0 0 1px #141413}' +
+    '.ws-npc-off:after{left:20px;top:-6px;border-left:10px solid var(--accent,#d9a441);border-top:6px solid transparent;border-bottom:6px solid transparent;filter:drop-shadow(0 0 1px #000)}' +
+    '@keyframes wsNpcSea{50%{transform:translateX(3px)}}' +
+    '@media (prefers-reduced-motion:reduce){.ws-npc-off:before,.ws-npc-off:after{animation:none}}' +
     '.ws-npc-note{padding:8px 12px;border-top:1px solid var(--line,#3a3733);color:var(--muted,#a49e95)}' +
     '@media (max-width:520px){.ws-npc{left:8px!important;right:8px;bottom:8px;top:auto!important;width:auto}}';
   document.head.appendChild(css);

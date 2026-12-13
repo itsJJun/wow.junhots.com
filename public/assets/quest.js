@@ -12,6 +12,8 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var f1 = function (v) { return (+v).toFixed(1); }, f2 = function (v) { return (+v).toFixed(2); }, cl = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
   var nf = function (n) { return Number(n).toLocaleString('en-US'); };
+  // a person past the zone map's edge (the game draws them on the edge: Sebastian Jurgens' oil rig, 13 Dec)
+  var offMap = function (u, v) { return u < 0 || u > 100 || v < 0 || v > 100; };
   var FAC = { H: 'Horde', A: 'Alliance' }, MINI = null, INDEX = null, Q = null, GAME = null, STEPS = [];
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function myFac() { if (GAME && GAME.fac) return GAME.fac; return window.WSNPC && WSNPC.fac ? WSNPC.fac() : null; }
@@ -220,8 +222,9 @@
       var nm = isItem ? hv(esc(wv.n), '<span class="hq-ch">' + ic(wv.ic) + '<span><b class="w">' + esc(wv.n) + '</b><small>Starts the quest</small></span></span>' + (wv.src && wv.src.length ? '<span class="hq-cl">From ' + esc(wv.src.join(', ')) + '</span>' : '')) : wv.h ? who({ n: wv.n, id: wv.id, h: 1 }) : esc(wv.n);
       if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">Not in our data</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
-      var sb = x.dun ? 'Inside ' + esc(Q.dn.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · ' + esc(wv.z) : '') + (wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ', ' + Math.round(wv.y) + '</span>' : '');
+      var sb = x.dun ? 'Inside ' + esc(Q.dn.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · ' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ', ' + Math.round(wv.y) + '</span>' : '');
       top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : wv.d ? por(wv.d) : '<span class="hq-por sym"><img src="/assets/ui/hl-' + (x.kind === 'give' ? 'quest' : 'turnin') + '.png" alt=""></span>') + '<div><h3>' + nm + '</h3><p>' + sb + '</p></div>';
+      if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
       if (x.dun && Q.dn.ent) facts.push('<span class="hq-q">Door: ' + esc(Q.dn.ez || '') + ' <span class="hq-num">' + Math.round(Q.dn.ent[1]) + ', ' + Math.round(Q.dn.ent[2]) + '</span></span>');
@@ -417,7 +420,7 @@
       marks = pinI((pm[0] - x0) / ww * 100, (pm[1] - y0) / hh * 100);
     } else {
       if (lv === 0) { a.zi = zi = 1; lv = 1; }
-      var W = 100 / lv, H = W * AR, c = el._c || [u, v * AR];
+      var off = offMap(u, v), pu = cl(u, 0, 100), pv = cl(v, 0, 100), W = 100 / lv, H = W * AR, c = el._c || [pu, pv * AR];
       vb = [cl(c[0] - W / 2, 0, 100 - W), cl(c[1] - H / 2, 0, 100 * AR - H), W, H];
       el._c = [vb[0] + W / 2, vb[1] + H / 2];
       h = '<image href="' + MP + um + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
@@ -435,10 +438,18 @@
       var rad = 2.6 * vb[2] / w;
       for (var i = 0; i + 1 < dots.length; i += 2)
         h += '<circle class="hq-d ' + a.dk + '" cx="' + f2(dots[i]) + '" cy="' + f2(dots[i + 1] * AR) + '" r="' + f2(rad) + '"' + pinAttrs(a.way, a.zn, f1(dots[i]), f1(dots[i + 1])) + '/>';
-      marks = pinI((u - vb[0]) / vb[2] * 100, (v * AR - vb[1]) / vb[3] * 100);
+      marks = off ? seaMark(el, b, u, v, pu, pv, vb, pinI) : pinI((u - vb[0]) / vb[2] * 100, (v * AR - vb[1]) / vb[3] * 100);
     }
     mv.innerHTML = '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + h + '</svg>' + marks;
     el._vb = vb; setBtns(el, zi, cn ? 0 : 1, 4);
+  }
+  // off the zone map: the pin just inside the edge, an arrow pointing out to the real spot, the yards past the edge
+  function seaMark(el, b, u, v, pu, pv, vb, pinI) {
+    var pw = el.clientWidth || 220, ph = el.clientHeight || pw * AR, mx = 34 / pw * 100, my = 34 / ph * 100;   // room for the 30 px arrow, the 22 px pin above
+    var l = cl((pu - vb[0]) / vb[2] * 100, mx, 100 - mx), t = cl((pv * AR - vb[1]) / vb[3] * 100, Math.max(24 / ph * 100, my), 100 - my);
+    var w0 = toWorld(b, u, v), w1 = toWorld(b, pu, pv), yd = Math.round(Math.hypot(w0[0] - w1[0], w0[1] - w1[1]) / 10) * 10;
+    var deg = Math.atan2((v - pv) * AR, u - pu) * 180 / Math.PI;
+    return pinI(l, t) + '<i class="hq-off" style="left:' + f2(l) + '%;top:' + f2(t) + '%;transform:rotate(' + f2(deg) + 'deg)" title="Out at sea, ' + nf(yd) + ' yd past the map edge"></i>';
   }
   function setBtns(el, zi, lo, hi) { var bs = el.querySelectorAll('.hq-zb button'); if (bs.length) { bs[0].disabled = zi <= lo; bs[1].disabled = zi >= hi; } }
   function zoomEl(el, d, fx, fy) {
