@@ -1,0 +1,11 @@
+{
+  "_why": "Quest people whose real spot is not where the quest data puts them: the game shows a person off the zone map at the map's edge, so the data (Questie Forever, the quest pages) has them on the beach. Their spot here is where Jun stood talking to them in his own game (the Guide's npcSeen: map id + map x/y), turned into world yards with the game's UiMapAssignment (build 1.60.1.71139, wago.tools db2): x = Region_3 - y% * (Region_3 - Region_0), y = Region_4 - x% * (Region_4 - Region_1). The Guide's arrow and Junhots Travel's way go there, so the way shows the swim. tests/edge_spot_test.py lists any 'where:' person in guide-npc-edge.json without a spot here, and any person Jun talked to standing far from the data's spot.",
+  "Sebastian Jurgens": {
+    "id": 228956, "um": 1414, "x": 59.17, "y": 99.64, "c": 1, "wx": -11645.0, "wy": -4707.8,
+    "src": "Jun's game 6 Dec 2026 (npcSeen, Kalimdor map: off the Tanaris map), an oil rig out at sea; the data had 55.3, 95.5 on the Tanaris beach, 1,533 yd away"
+  },
+  "Meridith the Mermaiden": {
+    "id": 15526, "um": 1446, "x": 58.64, "y": 96.93, "c": 1, "wx": -10333.8, "wy": -4264.9,
+    "src": "Jun's game 6 Dec 2026 (npcSeen, Tanaris map), in the sea; the data had 59.4, 96.0, 68 yd away"
+  }
+}
