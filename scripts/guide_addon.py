@@ -104,7 +104,7 @@ def export(data_dir):
     Q, NPC, ZN = meta['quests'], meta['npcs'], meta['zones']
     ZNAMES = set(ZN.values()) | set('The ' + z for z in ZN.values())
     lines, lindex, routes, usedQ, usedN = [], {}, {}, set(), set()
-    ZOF = {}   # a dungeon line's map (its pin) -> the zone the route file gives it (the page's zone checks use that)
+    ZOF, ZSEEN = {}, set()   # a dungeon line's map (its pin) -> the zone the route file gives it (the page's zone checks use that)
     WHY, HS = {}, {}
     # a line's town: the flight master's town within 300 yards (the page's placeName, for a stop with several people)
     TX = list(json.load(open(os.path.join(data_dir, 'travel.json')))['taxi'].values())
@@ -122,7 +122,10 @@ def export(data_dir):
         HS[r['id']] = dict(steps=r['steps'], race=r['race'], cls=r['cls'], fac=r['fac'])
         for s in r['steps']:
             a = s.get('a') or [s.get('z'), None, None]
-            if s.get('a') and s['a'][0] and s.get('z') and s['a'][0] != s['z']: ZOF[s['a'][0]] = s['z']
+            if s.get('z'): ZSEEN.add(s['z'])
+            if s.get('a') and s['a'][0] and s.get('z') and s['a'][0] != s['z']:
+                if ZOF.get(s['a'][0], s['z']) != s['z']: sys.exit('guide_addon: pin map %s is in two zones (%s, %s)' % (s['a'][0], ZOF[s['a'][0]], s['z']))
+                ZOF[s['a'][0]] = s['z']
             w = s.get('w') or [None, None, None]
             ex = {}
             for k in ('o', 'dk', 'dm', 'dun', 'dq', 'nd', 'npc', 'rd', 'ds', 'sk', 'sq', 'bg', 'by', 'ah', 'el', 'nl', 'acc', 'up', 'secs', 'lk'):
@@ -283,7 +286,8 @@ def export(data_dir):
     # a plan line's zone is its pin's map: a few dungeon lines have the dungeon's own (Zul'Farrak), where the route file
     # and the website's trip back say the zone outside (Tanaris). Core TripGPS weighs "the zone you are in" by this
     b.append('}\nns.ZONEOF = {\n')
-    b += ['[%d]=%d,\n' % (k, v) for k, v in sorted(ZOF.items())]
+    # (only a pin map no route line has as its zone: a dungeon's or a sub-area's, never a whole zone's. Reviewer, 0.3.122)
+    b += ['[%d]=%d,\n' % (k, v) for k, v in sorted(ZOF.items()) if k not in ZSEEN]
     b.append('}\nns.NPC = {\n')
     b += ['[%d]=%s,\n' % (n, lua(NPC[str(n)])) for n in sorted(usedN) if str(n) in NPC]
     # people who walk off with whoever does their escort (the quest data's type "escort"): their stop says they may be
