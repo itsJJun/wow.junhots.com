@@ -33,6 +33,8 @@
 //   updates  the Updates list stays newest first (5 Dec)
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   mylevel  your Gear Snapshot file sets My character's level and class: Home's next steps and every tool follow a level 60 file (8 Dec)
+//   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
+//   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
@@ -2230,6 +2232,47 @@ print(json.dumps([
     a = await st();
     a.c.level === 60 && a.c.cls === 'WARLOCK' ? ok('mylevel', '/', 'a blank save keeps level 60') : fail('mylevel', '/', 'blank save changed My character: ' + JSON.stringify(a.c));
     pg.errs.length ? fail('mylevel', '/', pg.errs.join(' | ')) : ok('mylevel', '/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----
+  console.log('looks: item tooltips, open cards, Who\'s levelling tiles');
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?q=thunderfury', { waitUntil: 'load' });
+    const link = pg.locator('a[href^="/item/"]:not([data-item])', { hasText: 'Thunderfury' }).first();
+    await link.waitFor({ timeout: 8000 }); await link.hover();
+    await until(pg, () => pg.evaluate(() => /Sell Price/.test((document.querySelector('.ws-npc.ws-it') || {}).textContent || '')), 6000);
+    const tt = await pg.evaluate(() => (document.querySelector('.ws-npc.ws-it') || {}).textContent || '');
+    /Thunderfury/.test(tt) && /One-Hand/.test(tt) && /Sell Price/.test(tt) ? ok('looks', '/item/', 'hovering an item link shows its game tooltip') : fail('looks', '/item/', 'item link tooltip: ' + tt.slice(0, 120));
+    // an open card has its own face and edge, not the same frame as the cards behind it
+    await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' });
+    const mc = pg.locator('.mc', { hasText: 'Wool Cloth' }).first(); await mc.waitFor({ timeout: 8000 }); await mc.click(); await pg.waitForTimeout(300);
+    const cs = await pg.evaluate(() => { const o = document.querySelector('.mc.wf-open'), n = document.querySelector('.mc:not(.wf-open)'); if (!o || !n) return null;
+      const a = getComputedStyle(o), b = getComputedStyle(n); return { bi: a.borderImageSource, bg: a.backgroundColor, nbg: b.backgroundColor, bc: a.borderTopColor, nbc: b.borderTopColor }; });
+    cs && cs.bi === 'none' && cs.bg !== cs.nbg && cs.bc !== cs.nbc ? ok('looks', '/mat-timing/', 'an open card has its own face and edge') : fail('looks', '/mat-timing/', 'open card blends in: ' + JSON.stringify(cs));
+    // Who's levelling (board review 12 Dec): one strip of 7 on a wide screen, every band from 10 to 60 so the shares add up to 100%
+    const tl = await pg.evaluate(() => [...document.querySelectorAll('#tiles .tile')].map((t, i) => ({ top: Math.round(t.getBoundingClientRect().top), k: t.querySelector('.k').textContent, t: (t.querySelector(i === 6 ? '.d' : '.v') || {}).textContent || '' })));
+    const pcs = tl.slice(1).map(t => parseFloat(t.t) || 0), sum = Math.round(pcs.reduce((a, b) => a + b, 0));
+    tl.length === 7 && new Set(tl.map(t => t.top)).size === 1 && /10.19/.test(tl[1].k) && /60/.test(tl[6].k) && Math.abs(sum - 100) <= 3
+      ? ok('looks', '/mat-timing/', `7 numbers in one strip, the level bands add up to ${sum}%`) : fail('looks', '/mat-timing/', 'tiles: ' + JSON.stringify({ tl, sum }));
+    // a hover preview never leaves a half-covered card's text showing below it (board review 12 Dec, Compare every slot)
+    await pg.setViewportSize({ width: 1400, height: 1000 });
+    await pg.goto(BASE, { waitUntil: 'load' });
+    await pg.evaluate(() => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARLOCK', spec: 'demonology', race: '2', level: 58 })));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
+    await pg.locator('#slotH').click({ timeout: 15000 });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#slots .opt').length > 4), 15000);
+    // a card with a shorter visible card under it, so the preview is sure to grow past that one
+    await pg.evaluate(() => { const vis = e => e && e.offsetParent !== null; for (const o of document.querySelectorAll('#slots .opt')) { const n = o.nextElementSibling;
+      if (vis(o) && n && n.matches('.opt') && vis(n)) { o.dataset.t = '1'; break; } } });
+    const tgt = pg.locator('#slots .opt[data-t="1"]'); await tgt.scrollIntoViewIfNeeded(); await pg.evaluate(() => scrollBy(0, 60)); await tgt.hover(); await pg.waitForTimeout(700);
+    const pv = await pg.evaluate(() => { const c = document.querySelector('.wf-peek'); if (!c) return null; const b = c.getBoundingClientRect(), bad = [];
+      for (const s of c.parentElement.children) { if (s === c) continue; const r = s.getBoundingClientRect(); if (r.top < b.bottom - 1 && r.bottom > b.bottom + 1 && r.top > b.top && +getComputedStyle(s).opacity > 0.05) bad.push(s.textContent.trim().slice(0, 40)); }
+      return { bad, edge: getComputedStyle(c).borderTopColor, best: getComputedStyle(document.querySelector('#slots .opt.best')).borderTopColor }; });
+    pv && !pv.bad.length && pv.edge !== pv.best ? ok('looks', '/gear-upgrades/', 'a hover preview hides the card it half covers; its edge is not the gold "pick" edge')
+      : fail('looks', '/gear-upgrades/', 'hover preview: ' + JSON.stringify(pv));
+    pg.errs.length ? fail('looks', '/', pg.errs.join(' | ')) : ok('looks', '/', 'no script errors');
     await pg.context().close();
   }
 

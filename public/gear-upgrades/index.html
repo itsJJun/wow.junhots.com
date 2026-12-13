@@ -561,7 +561,7 @@ input, select, textarea { color-scheme: inherit; }
 .opt:hover, .sitem:hover { border-color: var(--line2); }
 .opt:not(.wf-open):not(.wf-peek) :is(.how, .acts), .sitem:not(.wf-open):not(.wf-peek) :is(.facts, .alt) { display: none; }
 .opt.wf-open, .sitem.wf-open { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
-.slots > .slot:first-child .sh::after, .steps > .step:first-child > .shead .t::after { content: "Hover a card for where to get it, click to keep it open"; font-size: 11px; color: var(--muted); font-weight: 400; }
+.slots > .slot:first-child .sh::after, .steps > .step:first-child > .shead .t::after { content: "Gold edge: the pick for that slot. Hover a card for where to get it, click to keep it open"; font-size: 11px; color: var(--muted); font-weight: 400; }
 @media (pointer: coarse) { .slots > .slot:first-child .sh::after, .steps > .step:first-child > .shead .t::after { content: "Tap a card for where to get it"; } }
 .step { grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); align-items: start; }
 .step > :not(.sitem) { grid-column: 1 / -1; }
@@ -1011,6 +1011,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function close() {  // end the hover preview
     if (!cur) return; var c = cur; cur = null; box = null;
     clearTimeout(c._wfT); c._wfIn = false; c.classList.remove('wf-peek'); c.style.marginBottom = ''; c.style.removeProperty('--wf-h0');
+    document.querySelectorAll('.wf-under').forEach(function (u) { u.classList.remove('wf-under'); });
   }
   function peek(c) {  // hover: show details on top of the cards below, so nothing moves
     if (c.classList.contains('wf-open') || c.tagName === 'TR') return;
@@ -1019,6 +1020,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var mb = parseFloat(getComputedStyle(c).marginBottom) || 0, h0 = c.getBoundingClientRect().height;
     c.style.setProperty('--wf-h0', h0 + 'px'); c.classList.add('wf-peek'); var h1 = c.getBoundingClientRect().height;
     if (h1 > h0) c.style.marginBottom = (mb + h0 - h1) + 'px';
+    // a card the preview only half covers fades out, so no half-cut text peeks out below it
+    var pb = c.getBoundingClientRect(), sib = c.parentElement ? c.parentElement.children : [];
+    for (var i = 0; i < sib.length && i < 600; i++) { var s = sib[i]; if (s === c) continue; var r = s.getBoundingClientRect();
+      if (r.top < pb.bottom - 1 && r.bottom > pb.bottom + 1 && r.top >= box.top && r.left < pb.right && r.right > pb.left) s.classList.add('wf-under'); }
   }
   document.addEventListener('mousemove', function (e) {
     if (cur && box && (e.clientY > box.bottom || e.clientY < box.top || e.clientX < box.left || e.clientX > box.right)) {
