@@ -627,6 +627,87 @@ html.ws-site h1.ws-h1c { display: flex; align-items: center; gap: 12px; }
 html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6) sepia(.2); }
 @media (max-width: 900px) { .ws-headart { left: 0; height: 170px; } .ws-crest { width: 44px; height: 44px; background-size: 37px, 44px; } .ws-crest img { width: 25px; height: 25px; } }
 
+/* Talent planner polish (12 Dec, wowf.io look check: their planner reads richer). Class chips with the class's own icon,
+   Hearthlight buttons and boxes, tree titles in the heading font with the points in gold. Rules only, no new markup. */
+html.ws-site #classes { gap: 6px; }
+html.ws-site #classes .chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px 0 4px; font-size: 13.5px; font-weight: 600; color: #a0947f;
+  background: #100d0a; border: 0; border-radius: 99px; box-shadow: inset 0 0 0 1px #3a3027; transition: color .12s cubic-bezier(.4,0,.2,1), box-shadow .12s cubic-bezier(.4,0,.2,1), background-color .12s cubic-bezier(.4,0,.2,1); }
+html.ws-site #classes .chip::before { content: ""; width: 28px; height: 28px; flex: none; border-radius: 50%; background: #1a1510 center / cover no-repeat; box-shadow: 0 0 0 1px #000; }
+html.ws-site #classes .chip[data-c="WARRIOR"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_warrior.jpg); } html.ws-site #classes .chip[data-c="PALADIN"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_paladin.jpg); } html.ws-site #classes .chip[data-c="HUNTER"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_hunter.jpg); } html.ws-site #classes .chip[data-c="ROGUE"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_rogue.jpg); } html.ws-site #classes .chip[data-c="PRIEST"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_priest.jpg); } html.ws-site #classes .chip[data-c="SHAMAN"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_shaman.jpg); } html.ws-site #classes .chip[data-c="MAGE"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_mage.jpg); } html.ws-site #classes .chip[data-c="WARLOCK"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_warlock.jpg); } html.ws-site #classes .chip[data-c="DRUID"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_druid.jpg); }
+html.ws-site #classes .chip:hover { color: #ece2cc; box-shadow: inset 0 0 0 1px #5a4a36; }
+html.ws-site #classes .chip.on { color: #ffe3a8; background: linear-gradient(180deg, #3a2a17, #241a10); box-shadow: inset 0 0 0 1px #b8894d, 0 1px 0 #000; }
+html.ws-site #classes .chip.on::before { box-shadow: 0 0 0 1px #000, 0 0 0 2px #e8c170; }
+html.ws-site #classes .chip:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
+html.ws-site #topSec .btn, html.ws-site #topSec select { min-height: 34px; padding: 0 12px; font-size: 13px; font-weight: 600; color: #f4dc9a; border: 0; border-radius: 5px;
+  background: linear-gradient(180deg, #2b2014, #17110b); box-shadow: inset 0 0 0 1px #6b4f2c, 0 1px 0 #000; transition: color .12s cubic-bezier(.4,0,.2,1), box-shadow .12s cubic-bezier(.4,0,.2,1), transform .2s cubic-bezier(.4,0,.2,1); }
+html.ws-site #topSec select { padding-right: 6px; cursor: pointer; }
+html.ws-site #topSec .btn:hover, html.ws-site #topSec select:hover { color: #fff3d0; box-shadow: inset 0 0 0 1px #b8894d, 0 3px 8px #000a; transform: translateY(-1px); }
+html.ws-site #topSec .btn:active { transform: scale(.96); }
+html.ws-site #topSec .btn:focus-visible, html.ws-site #topSec select:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
+html.ws-site #topSec select option { background: #17120d; color: #ece2cc; }
+html.ws-site #trees .tree { border: 0; border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 0 0 2px color-mix(in srgb, #b8894d 55%, #000), 0 12px 28px #0009; }
+html.ws-site #trees .tree h3 { align-items: center; margin: 0 0 12px; padding: 4px 4px 9px; font: 400 21px/1.15 var(--head); letter-spacing: .01em; color: #f4dc9a;
+  border-bottom: 1px solid color-mix(in srgb, #b8894d 45%, transparent); text-shadow: 0 1px 0 #000, 0 0 12px #000; }
+html.ws-site #trees .tree h3 > span { font: 700 19px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums lining-nums; color: #f4dc9a; }   /* Marcellus draws 0 like an O */
+html.ws-site[data-theme="light"] #classes .chip { color: var(--muted); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+html.ws-site[data-theme="light"] #classes .chip:hover { color: var(--ink); box-shadow: inset 0 0 0 1px #8e6427; }
+html.ws-site[data-theme="light"] #classes .chip.on { color: var(--ink); background: color-mix(in srgb, #8e6427 16%, var(--panel)); box-shadow: inset 0 0 0 1px #8e6427; }
+html.ws-site[data-theme="light"] #topSec .btn, html.ws-site[data-theme="light"] #topSec select { color: #6b4a12; background: var(--panel); box-shadow: inset 0 0 0 1px #8e6427; }
+html.ws-site[data-theme="light"] #topSec .btn:hover, html.ws-site[data-theme="light"] #topSec select:hover { color: var(--ink); box-shadow: inset 0 0 0 1px #6b4a12, 0 2px 6px #6b4a1226; }
+html.ws-site[data-theme="light"] #topSec select option { background: var(--panel); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { html.ws-site #classes .chip, html.ws-site #topSec .btn, html.ws-site #topSec select { transition: none; } html.ws-site #topSec .btn:hover, html.ws-site #topSec select:hover { transform: none; } }
+@media (max-width: 900px) { html.ws-site #classes .chip, html.ws-site #topSec .btn, html.ws-site #topSec select { min-height: 40px; } }
+html.ws-site #topSec .btn[aria-pressed="true"] { color: #ffe3a8; background: linear-gradient(180deg, #3a2a17, #241a10); box-shadow: inset 0 0 0 1px #e8c170, inset 0 -2px 0 #e8c170; }   /* a switch that is on (Classic changes) */
+html.ws-site[data-theme="light"] #topSec .btn[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, #8e6427 16%, var(--panel)); box-shadow: inset 0 0 0 1px #8e6427, inset 0 -2px 0 #8e6427; }
+/* Talent planner extras (12 Dec, board): spec icon + tree reset on each title, arrowheads, the level bar, saved builds,
+   the click hint in the tooltip (talent-look.js). Small icons, a thin bar. */
+html.ws-site #trees .tree h3 { justify-content: flex-start; gap: 9px; }
+html.ws-site #trees .tree h3 .tl-si { width: 26px; height: 26px; flex: none; border-radius: 4px; box-shadow: 0 0 0 1px #000, 0 0 0 2px color-mix(in srgb, #b8894d 70%, #000); }
+html.ws-site #trees .tree h3 .tl-nm { font: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.ws-site #trees .tree h3 > span { margin-left: auto; }
+html.ws-site #trees .tree h3 { flex-wrap: wrap; } html.ws-site #trees .tree h3 .tc-h { order: 9; flex-basis: 100%; margin: 3px 0 0 35px; }   /* Classic changes counts on their own line, so the tree's name stays whole */
+html.ws-site .tl-rs { position: relative; width: 28px; height: 28px; flex: none; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  color: #c9b27f; background: #0e0b08b3; box-shadow: inset 0 0 0 1px #6b4f2c; transition: color .12s cubic-bezier(.4,0,.2,1), box-shadow .12s cubic-bezier(.4,0,.2,1); }
+html.ws-site .tl-rs::after { content: ""; position: absolute; inset: -6px; }   /* 40 px to tap */
+html.ws-site .tl-rs svg { width: 15px; height: 15px; }
+html.ws-site .tl-rs:hover { color: #fff3d0; box-shadow: inset 0 0 0 1px #e8c170; }
+html.ws-site .tl-rs:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
+html.ws-site .tl-rs:disabled { opacity: .3; cursor: default; color: #c9b27f; box-shadow: inset 0 0 0 1px #6b4f2c; }
+html.ws-site svg.arrows .tl-ah { fill: var(--line2); }
+html.ws-site svg.arrows .tl-ah.on { fill: var(--wowgold); }
+html.ws-site #topSec.tl-on #left, html.ws-site #topSec.tl-on > .hint { display: none; }
+html.ws-site .tl-lv { margin-top: 12px; }
+html.ws-site .tl-lvh { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+html.ws-site .tl-lvh span:first-child { color: var(--ink); font-weight: 600; }
+html.ws-site .tl-lvh b { color: #f4dc9a; font-weight: 700; }
+html.ws-site .tl-lvt { display: flex; height: 6px; border-radius: 99px; overflow: hidden; background: #0c0a08; box-shadow: inset 0 0 0 1px #3a3027; }
+html.ws-site .tl-lvt i { display: block; height: 100%; transition: width .2s cubic-bezier(.4,0,.2,1); }
+html.ws-site .tl-lvt i + i { box-shadow: inset 1px 0 0 #000; }
+html.ws-site .tl-lvt .t0 { background: #e8c170; } html.ws-site .tl-lvt .t1 { background: #7fb3d6; } html.ws-site .tl-lvt .t2 { background: #d9876a; }
+html.ws-site .tl-sv { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+html.ws-site .tl-svf { display: flex; gap: 6px; }
+html.ws-site .tl-svf input { width: 180px; min-height: 34px; padding: 0 10px; font: inherit; font-size: 13px; color: var(--ink); background: #100d0a; border: 0; border-radius: 5px; box-shadow: inset 0 0 0 1px #3a3027; }
+html.ws-site .tl-svf input:focus-visible { outline: 2px solid #e8c170; outline-offset: 1px; }
+html.ws-site .tl-svl { display: flex; flex-wrap: wrap; gap: 6px; }
+html.ws-site .tl-sb { display: inline-flex; align-items: center; border-radius: 99px; background: #100d0a; box-shadow: inset 0 0 0 1px #3a3027; }
+html.ws-site .tl-sb.on { background: linear-gradient(180deg, #3a2a17, #241a10); box-shadow: inset 0 0 0 1px #b8894d; }
+html.ws-site .tl-sb button { min-height: 32px; border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; }
+html.ws-site .tl-sbo { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 4px; color: #ece2cc; font-weight: 600 !important; }
+html.ws-site .tl-sb.on .tl-sbo { color: #ffe3a8; }
+html.ws-site .tl-sbo img { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 1px #000; }
+html.ws-site .tl-sbx { width: 28px; padding: 0; color: var(--muted); font-size: 16px !important; border-radius: 0 99px 99px 0; }
+html.ws-site .tl-sbx:hover { color: #ff9b8a; }
+html.ws-site .tl-sb button:focus-visible { outline: 2px solid #e8c170; outline-offset: -2px; border-radius: 99px; }
+html.ws-site .tip .tl-hint { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); opacity: .85; }
+html.ws-site[data-theme="light"] .tl-lvt { background: color-mix(in srgb, var(--ink) 8%, var(--panel)); box-shadow: inset 0 0 0 1px var(--line); }
+html.ws-site[data-theme="light"] .tl-lvt .t0 { background: #b8862e; } html.ws-site[data-theme="light"] .tl-lvt .t1 { background: #3f7fae; } html.ws-site[data-theme="light"] .tl-lvt .t2 { background: #b85f3f; }
+html.ws-site[data-theme="light"] .tl-lvh b { color: #8a5a10; }
+html.ws-site[data-theme="light"] .tl-svf input, html.ws-site[data-theme="light"] .tl-sb { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+html.ws-site[data-theme="light"] .tl-sb.on { background: color-mix(in srgb, #8e6427 16%, var(--panel)); box-shadow: inset 0 0 0 1px #8e6427; }
+html.ws-site[data-theme="light"] .tl-sbo, html.ws-site[data-theme="light"] .tl-sb.on .tl-sbo { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { html.ws-site .tl-rs, html.ws-site .tl-lvt i { transition: none; } }
+@media (max-width: 900px) { html.ws-site .tl-svf input, html.ws-site .tl-sb button { min-height: 40px; } html.ws-site .tl-svf { flex: 1 1 100%; } html.ws-site .tl-svf input { flex: 1; width: auto; } }
+
 /* A card that opens over or among other cards (hover peek, or clicked open) stands clearly apart from the ones behind it
    (8 Dec, Jun: Lesser Wizard Oil on Profession leveling, Crimson Felt Hat in Compare every slot and Wool Cloth in Materials
    blended into their neighbours): a lighter solid face, a light edge and a dark halo that pushes the cards behind back.
