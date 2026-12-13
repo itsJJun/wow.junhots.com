@@ -29,6 +29,8 @@ concrete problem (file:line, what Jun would see in game). Any problem blocks the
      all add lines. Is the new line short, and does it avoid repeating what another addon already says?
    - Merchant / auction / trainer windows: does ours hide, move, re-alpha or re-anchor a Blizzard frame that
      another addon also changes?
+   - Each `gate-allow-cover:` line: is covering that game button really the point (our page replaces it), and
+     does every game tab or button the player may still want stay reachable (our page steps aside on a click)?
 3. **Taint.** Anything that runs in combat and touches a Blizzard frame, action bars, bindings, the game menu or
    `UIParent`? Anything calling a protected function outside a secure button?
 4. **Old APIs.** Every warning about an old global: is it guarded, and does the C_ version get used first?

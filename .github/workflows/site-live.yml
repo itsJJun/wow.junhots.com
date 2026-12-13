@@ -1,0 +1,35 @@
+# After every merge that touches public/: wait until wow.junhots.com serves the merged files, then run the whole site
+# check suite against the live site (idea 37, 5 Dec: #222/#223 took ~25 minutes to go live while Cloudflare's deploy
+# queue waited behind PR previews; only the Level route had an "is it live" job). Red here = merged but not live after
+# 45 minutes, or live and broken (cache, Worker-only pages).
+name: Site is live
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-live
+  cancel-in-progress: true   # a newer merge replaces this one
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Wait until the live site serves this merge
+        run: python3 scripts/site-live.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: The whole site check suite, on the live site
+        run: BASE=https://wow.junhots.com/ node scripts/check-site.cjs

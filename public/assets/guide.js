@@ -63,10 +63,12 @@
     // (the stop's name, not its number: the addon numbers stops per part, the page its own way)
     var h = 'Guide in game: <b>' + esc(g.title || ('line ' + g.here)) + '</b>' + (g.zone ? ', ' + esc(g.zone) : '') +
       (when ? ' <span class="muted">(' + esc(when) + ')</span>' : '');
+    // (Guide 0.3.110: at level 60 the addon follows the Dungeon Set 2 quests, not this route: no line numbers sent)
+    if (g.l60) h = 'Guide in game: <b>level 60</b>, Dungeon Set 2 quests' + (when ? ' <span class="muted">(' + esc(when) + ')</span>' : '');
     if (g.plan) h += ' · <span class="muted">follows this page\'s plan</span>';
     var other = $('race') && $('cls') && race && cls && ($('race').value !== race || $('cls').value !== cls);
     if (other) h += ' · follows <b>' + esc((NAMES[race] || race) + ' ' + cls) + '</b> · <a href="#" data-g-show>show it</a>';
-    var old = j && ((!g.plan && j.routes && j.routes[g.route] && j.routes[g.route] !== g.routeV) || newer(j.addon, g.addon));   // (with the page's plan the addon has the page's own route lines)
+    var old = j && ((!g.plan && !g.l60 && j.routes && j.routes[g.route] && j.routes[g.route] !== g.routeV) || newer(j.addon, g.addon));   // (with the page's plan the addon has the page's own route lines)
     if (old) h += ' · <span style="color:var(--warn)">older route than this page</span> <a href="/downloads/JunhotsGuide.zip" download>get the new addon</a>';
     h += ' · <a href="#" data-g-copy title="Then in game: /jg paste, Ctrl+V">copy plan for the game</a>';
     out.innerHTML = h; out.hidden = false;
