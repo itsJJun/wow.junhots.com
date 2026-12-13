@@ -338,10 +338,11 @@
    "test": "dun_gps_test, notes_test"
   },
   "page:dunLate": {
-   "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. Test: dun_gps_test.py",
+   "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. 0.3.120: a dungeon pick-up whose pre-quest is picked up and handed in at that same stop counts as a late pick-up (the page's tk/hk per stop), so the Guide's break count matches the website's trip check on Jun's level 57 save at Kargath and the Blackrock Depths door (2 for the website's order, Blackrock Depths before Franclorn Forgewright; it counted 1).",
    "fp": "9e4ecefc1c8c",
-   "status": "todo",
-   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first) Not yet (6 Dec, Kargath case on the every-quest route data): a stop that picks up and hands in a dungeon pickup's pre-quest itself (Franclorn Forgewright: Dark Iron Legacy after its pre-quest) counts as a late pickup, so it moves before the dungeon."
+   "status": "live",
+   "test": "dun_gps_test",
+   "why": "the trip back's dungeon rule (Jun 4 Dec, Kargath: pickups first). Also (6 Dec, Kargath case on the every-quest route data): a stop that picks up and hands in a dungeon pickup's pre-quest itself (Franclorn Forgewright: Dark Iron Legacy after its pre-quest) counts as a late pickup, so it moves before the dungeon."
   },
   "page:dunQ": {
    "status": "paste",
@@ -596,7 +597,7 @@
    "test": "log_room_test, logfull_test"
   },
   "page:logSide": {
-   "addon": "Live.lua SideTrip: from the nearest stop ahead (same map, next 2 levels), do it, hand it in, its chain's next quests off the route while they pay, and quests along the trip (within 200 yd) that pay by themselves; whole trip vs the route pace. Flight/boat pass-through starts: a hop of the route's own travel (JunhotsTravel.Route) within 500 yd starts the trip (guide 0.3.71). 13 Dec, ported 0.3.119: each start weighed against the route's pace at that stop's level (rOf / ns.Pace); a hearth between two stops is no trip: from the stop before it, hand it in, then hearth (no way back); the 6 short hops (same map, under 1000 yd) least out of the way as the crow flies are starts too (onway_side_test: 361 ready + 44 to-do on the way + 102 before a hearth, 0 missed; the hearth case missed 6 on 0.3.118). Not yet: the long trips of the route (another map or over 1000 yd) as starts, which need Junhots Travel times for each trip, and behind quests' side trips (0.3.118)",
+   "addon": "Live.lua SideTrip: from the nearest stop ahead (same map, next 2 levels), do it, hand it in, its chain's next quests off the route while they pay, and quests along the trip (within 200 yd) that pay by themselves; whole trip vs the route pace. Flight/boat pass-through starts: a hop of the route's own travel (JunhotsTravel.Route) within 500 yd starts the trip (guide 0.3.71). 13 Dec, ported 0.3.119: each start weighed against the route's pace at that stop's level (rOf / ns.Pace); a hearth between two stops is no trip: from the stop before it, hand it in, then hearth (no way back); the 6 short hops (same map, under 1000 yd) least out of the way as the crow flies are starts too (onway_side_test: 361 ready + 44 to-do on the way + 102 before a hearth, 0 missed; the hearth case missed 6 on 0.3.118). 0.3.120: the start from where you stand uses where you stood when your log, XP or level last changed (the page's snap.where), so a tick never adds or drops it (tick_keep_test); also when the route's next visit to its zone comes only once it's grey (the page's gB; onway_side_test grey case: 12 of 12 missed on 0.3.119, 0 now). Not yet: the long trips of the route (another map or over 1000 yd) as starts, which need Junhots Travel times for each trip, and side trips for route quests behind you (addLogSteps behind): timed as the crow flies, 15 of them paid on the page's states (live-behind-page) that the page, timing with Junhots Travel, turns down, so they wait for Travel times too",
    "fp": "edb8634db909",
    "status": "todo",
    "test": "live_log_test, chain_side_test, pass_side_test, onway_side_test",
