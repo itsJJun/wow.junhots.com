@@ -2649,6 +2649,21 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   function nfQ(q) { var l = logQ.get(q); return !!(l && !l.ready && !doneQ.has(q) && l.obj.some(function (o) { return o && !o.done; }) && (ticks['q' + q + ':do'] || R.steps.some(function (x, xi) { return x.t === 'do' && x.q === q && ticks[xi + ':do']; }) || !R.steps.some(function (x) { return x.t === 'do' && x.q === q; }))); }
   // what is left of it: counts (6/10), else the objective's own words
   function nfLeft(q) { var l = logQ.get(q), n = progress({ q: q }); if (n || !l) return n; return l.obj.filter(function (o) { return o && !o.done && o.text; }).map(function (o) { return String(o.text).replace(/:\s*\d+\s*\/\s*\d+\s*$/, ''); }).slice(0, 2).join(', '); }
+  // a quest whose objectives left are all talking to one person (Blood and Thunder: "Speak to Warlord Goretooth to
+  // serve the Kargath Expeditionary Force", Jun 5 Dec at Kargath): the game files can't show it done until you talk, so
+  // its hand-in says "talk first" and who to talk to (the guide's ns.TalkTo). Who, or ''
+  function talkTo(q) { var l = logQ.get(q); if (!l || l.ready || doneQ.has(q)) return '';
+    var left = l.obj.filter(function (o) { return o && !o.done; }), who = '';
+    for (var k = 0; k < left.length; k++) { var m = /^(?:speak|talk) (?:to|with) (.+?)(?: to .*)?\.?$/i.exec(String(left[k].text || '').replace(/:\s*\d+\s*\/\s*\d+\s*$/, '').trim());
+      if (!m || who && m[1] !== who) return ''; who = m[1]; }
+    return who;
+  }
+  // an unfinished hand-in whose quest is still to do inside a dungeon further on (Jun 5 Dec at Kargath: KILL ON SIGHT
+  // said "do it first"): that dungeon's stop, or null; its hand-in says "after <dungeon>" (the guide's ns.DunFirst)
+  function dunAfter(q, st) { var l = logQ.get(q); if (!st || !l || l.ready || doneQ.has(q)) return null;
+    for (var j = st.gi + 1; j < stops.length; j++) { var x = stops[j]; if (x.loc && x.loc.dun && x.rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (y) { return y.t === 'do' && y.q === q && !inLogDone(y); }); })) return x; }
+    return null;
+  }
   function progress(s) {
     var l = logQ.get(s.q); if (!l || l.ready) return '';
     var ob = s.o ? [l.obj[s.o - 1]] : l.obj;
@@ -3706,7 +3721,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (Object.keys(keep2).length) coverAll();
       if (QA && logQ.size && addLogSteps()) pass();
     }
-    holdSave();
+    holdSave(); onWay();
     if (sel) sel = stops[sel.gi] || null;   // stops were rebuilt: same place, new object
     if (!jumped && hereStop) { cur = hereStop.ch.idx; sel = hereStop; curZone = null; bandSel = null; jumped = true; }
     if (cur >= chaps.length) cur = 0;
@@ -4040,7 +4055,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (s.t === 'turnin' && !doneQ.has(s.q) && logQ.get(s.q) && logQ.get(s.q).ready) tags += '<span class="tag rd" title="Your quest log says this quest is ready to turn in">ready</span>';
       else if (s.t === 'do' && !dn) { var pg = progress(s); if (pg) tags += '<span class="tag pg" title="Your progress, from your quest log">' + pg + '</span>'; }
       if (r.k === 'step' && !dn) [r.i].concat((r.more || []).map(function (m) { return m.i; })).forEach(function (ri) { (OWX[ri] || []).forEach(function (x) { var lo = logQ.get(x.q); tags += '<span class="tag pg" title="For ' + esc((M.quests[x.q] || [])[0] || '') + ' (in your quest log): it is right here">also get: ' + x.ow.map(function (n) { var o = lo && lo.obj.find(function (o) { return objIs(o, [n]); }); return esc(n) + (o && o.need > 1 ? ' ' + o.have + '/' + o.need : ''); }).join(', ') + '</span>'; }); });   // (2 Dec: log quests on the way)
-      if (s.t === 'turnin' && !dn) all.forEach(function (x) { if (x.t === 'turnin' && nfQ(x.q)) { var nf = nfLeft(x.q); tags += '<span class="tag pg" title="Your last game files say this quest isn\'t finished yet. Load your game files again once it is.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'not finished' + (nf ? ' · ' + esc(nf) : '') + '</span>'; } });   // (2 Dec, Jun at Revantusk: a Done click counted the feathers as done, the game still had 6/10)
+      if (s.t === 'turnin' && !dn) all.forEach(function (x) { var tw = x.t === 'turnin' && talkTo(x.q); if (tw) tags += '<span class="tag pg" title="Talk to ' + esc(tw) + ', then pick the chat option for ' + esc(qn(x.q)) + '. Then turn it in.">' + (all.length > 1 ? esc(qn(x.q)) + ': ' : '') + 'talk first: talk to ' + esc(tw) + ', then pick the chat option</span>'; });
+      if (s.t === 'turnin' && !dn) all.forEach(function (x) { var da = x.t === 'turnin' && !talkTo(x.q) && dunAfter(x.q, stops.find(function (y) { return y.rows.indexOf(r) >= 0; })); if (da) tags += '<span class="tag pg" title="Its objectives are inside ' + esc(da.loc.dun) + ': turn it in after that visit.">' + (all.length > 1 ? esc(qn(x.q)) + ': ' : '') + 'after ' + esc(da.title) + '</span>'; });
+      if (s.t === 'turnin' && !dn) all.forEach(function (x) { if (x.t === 'turnin' && nfQ(x.q) && !talkTo(x.q) && !dunAfter(x.q, stops.find(function (y) { return y.rows.indexOf(r) >= 0; }))) { var nf = nfLeft(x.q); tags += '<span class="tag pg" title="Your last game files say this quest isn\'t finished yet. Load your game files again once it is.">' + (all.length > 1 ? esc((M.quests[x.q] || [])[0] || '') + ': ' : '') + 'not finished' + (nf ? ' · ' + esc(nf) : '') + '</span>'; } });   // (2 Dec, Jun at Revantusk: a Done click counted the feathers as done, the game still had 6/10)
       if (s.t === 'do' && s.by && !dn) tags += '<span class="tag by" title="Sold by vendors">buy ' + esc(s.by.join(', ')) + '</span>';
       if (s.t === 'do' && s.ah && !dn) tags += '<span class="tag by" title="Crafted: buy it at the Auction House (or make it)">buy at the AH: ' + esc(s.ah.join(', ')) + '</span>' + s.ah.map(ahPrice).join('');
       if (s.t === 'do' && s.dk && !dn) tags += '<span class="tag dk" title="From Classic drop chances. Forever may differ.">about ' + Math.abs(s.dk) + (s.dk > 0 ? ' kills' : ' loots') + '</span>';
@@ -4174,8 +4191,34 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   document.addEventListener('click', function (e) { var w = e.target.closest && e.target.closest('[data-way]'); if (!w) return; e.preventDefault(); e.stopPropagation(); copyWay(w); }, true);
   document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' && e.key !== ' ') return; var w = e.target.closest && e.target.closest('[data-way]'); if (w) { e.preventDefault(); copyWay(w); } });
+  // a ready quest whose hand-in the route comes to later, at the same camp as a stop you reach before it: it shows at
+  // that stop too, "Also turn in here" (the guide's OnWay, Jun 5 Dec at Kargath: Lost Thunderbrew Recipe, The Last
+  // Element and Disharmony of Fire ready, the trip back through Kargath's flight master first, their hand-ins only at
+  // the route's later Kargath visit). The first stop ahead (trip back order, then the route) within 80 yd of its
+  // hand-in, never inside a dungeon; the stop you are at says it already (readyHere). Worked out once a redraw.
+  var OWM = null;
+  function onWay() {
+    OWM = {}; if (!QA || !logQ.size || !hereStop) return;
+    var l = [], seen = {}, add = function (x) { if (x && !seen[x.gi] && (x === hereStop || !stopDone(x))) { seen[x.gi] = 1; l.push(x); } };
+    if (pick && skipStop) goSeq().forEach(add);
+    else add(hereStop);
+    for (var g = (pick && skipStop ? skipStop : hereStop).gi; g < stops.length; g++) add(stops[g]);
+    var told = {}; readyHere(hereStop).forEach(function (o) { if (o.far == null) told[o.q] = 1; });   // (a far one worth a detour now still gets its copy ahead, like the guide's OnWay + PullStop)
+    var spots = function (x) { return x.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }); };
+    var qs = []; logQ.forEach(function (v, q) { if (v.ready && !doneQ.has(q) && !TT[q] && !told[q] && QA.q[q] && QA.q[q][18] && QA.q[q][18][2]) qs.push(q); });
+    qs.sort(function (a, b) { return a - b; }).forEach(function (q) {
+      var t = null, tk = -1;
+      for (var k = 0; k < l.length && !t; k++) l[k].rows.forEach(function (r) { if (!t && r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (!t && s.t === 'turnin' && s.q === q && s.w) { t = s; tk = k; } }); });
+      if (!t || tk < 2) return;
+      for (var j = 1; j < tk; j++) { var x = l[j];
+        if (x.loc && x.loc.dun) continue;
+        if (spots(x).some(function (s) { return s.w[0] === t.w[0] && Math.hypot(s.w[1] - t.w[1], s.w[2] - t.w[2]) <= 80; })) { (OWM[x.gi] = OWM[x.gi] || []).push({ q: q, x: QA.q[q] }); return; }
+      }
+    });
+  }
   function readyHere(st, any) {
-    if (!QA || !logQ.size || st !== hereStop && !any) return [];
+    if (!QA || !logQ.size) return [];
+    if (st !== hereStop && !any) return rhFu((OWM && OWM[st.gi] || []).map(function (o) { return { q: o.q, x: o.x, at: null, nb: true, ow: true }; }), st);
     var spots = function (x) { return x.rows.map(function (r) { return r.s; }).filter(function (s) { return s && s.w; }); };
     var prev = null, at = null; try { at = JSON.parse(ls.get('lr.at.' + R.id) || 'null'); } catch (e) {}
     if (at && at.w) prev = { title: at.t, rows: at.w.map(function (w) { return { s: { w: w } }; }) };
@@ -4214,7 +4257,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // pace at your level, unless one of the next 3 stops hands it in anyway (the guide addon does the same, 0.3.22)
     try { var L2 = Math.floor(snap && snap.level || st.lv || 1), pc2 = lvPace(L2), got2 = {}, sp2 = spots(st), nx3 = stops[st.gi + 1], ns2 = nx3 ? spots(nx3) : [], soon = {};
       out.forEach(function (o) { got2[o.q] = 1; });
-      for (var k3 = st.gi + 1; k3 <= st.gi + 3 && k3 < stops.length; k3++) stops[k3].rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q) soon[s.q] = 1; }); });
+      for (var k3 = st.gi + 1; k3 <= st.gi + 3 && k3 < stops.length; k3++) { stops[k3].rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q) soon[s.q] = 1; }); }); ((OWM && OWM[k3]) || []).forEach(function (o) { soon[o.q] = 1; }); }
       var hy = function (a, b) { return Math.hypot(a[1] - b[1], a[2] - b[2]); }, spd = L2 >= 40 ? 11.2 : 7;
       if (sp2.length) logQ.forEach(function (v, q) { var x = QA.q[q];
         if (got2[q] || soon[q] || vt[q] || !v.ready || !x || !x[18] || !x[18][2] || doneQ.has(q) || TT[q] || here[q] || (x[3] && x[3] !== R.fac[0])) return;
@@ -4225,8 +4268,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var secs = 10 + c * 1.4 / spd, xp = (x[17] || 0) * xpf(L2 - (x[1] > 0 ? x[1] : L2)); if (xp / secs < pc2) return;
         got2[q] = 1; out.push({ q: q, x: x, at: null, nb: false, far: Math.round(d) }); });
     } catch (e) {}
-    // with each early hand-in, the route's pickups the same NPC gives right after it (Jun 3 Dec: Delivery to
-    // Jes'rimon handed in early, then the route sent you back to Orgrimmar for Jes'rimon's Payment to Jediga)
+    return rhFu(out, st);
+  }
+  // with each early hand-in, the route's pickups the same NPC gives right after it (Jun 3 Dec: Delivery to
+  // Jes'rimon handed in early, then the route sent you back to Orgrimmar for Jes'rimon's Payment to Jediga)
+  function rhFu(out, st) {
     var Lf = Math.floor(snap && snap.level || st.lv || 1);
     out.forEach(function (o) { var w = o.x[18][2]; o.fu = [];
       for (var i = 0; i < R.n0; i++) { var s = R.steps[i]; if (s.t !== 'accept' || !s.q || !s.w || hidden(s) || doneQ.has(s.q) || logQ.has(s.q) || ticks[i + ':accept']) continue;

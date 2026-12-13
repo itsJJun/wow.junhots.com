@@ -147,6 +147,10 @@ const HOOK = `
     },
     // ready hand-ins at the stop you're at (Jun 28 Nov): these quests ready, then what the stop you're at shows
     rh: function (ready) { logQ.forEach(function (v, q) { v.ready = ready.indexOf(q) >= 0; }); render(); return window.__lrT.rhNow(); },
+    // ready hand-ins shown at a stop ahead, near their NPC, before the route's own hand-in (the guide's OnWay): [quest, stop title, stop number, drawn]
+    ow: function () { render(); var o = [], c0 = cur; Object.keys(typeof OWM === 'object' && OWM || {}).forEach(function (g) { OWM[g].forEach(function (y) {
+      cur = stops[g].ch.idx; drawChapter(); o.push([y.q, stops[g].title, stops[g].num, !!document.querySelector('#st' + g + ' [data-rh="' + y.q + '"]')]); }); }); cur = c0; drawChapter(); return o; },
+    talk: function (q) { render(); return typeof talkTo === 'function' ? talkTo(q) : ''; },
     rhNow: function () {
       if (!hereStop) return null;
       var tin = []; hereStop.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin') tin.push(s.q); }); });
@@ -353,6 +357,16 @@ let PORT;
           if (at < 0 || at > c.hereFirst.by) bad.push([id, c.level, 'case ' + f, 'objective in the zone you are in left for a later visit', c.hereFirst.q, at < 0 ? 'not on the trip (' + td.length + ' stops)' : 'trip stop ' + (at + 1) + ', want by ' + (c.hereFirst.by + 1)]); }
         // a hand-in to someone who won't talk to you at your standing is no stop, in your log too (Jun 6 Dec, Winterfall
         // Ritual Totem to Kernda while Hostile with Timbermaw Hold)
+        // ready hand-ins near the stop you are at come there, ones the route hands in later show at the first stop ahead near
+        // their NPC (Jun 5 Dec at Kargath; the guide's OnWay), and a quest left only to talk to someone says so (Blood and
+        // Thunder; the guide's TalkTo)
+        if (c.near) { await p.evaluate(c => window.__lrT.setCase(c), c); const rh = await p.evaluate(() => window.__lrT.rhNow());
+          c.near.forEach(q => { if (!rh || !(rh.tin.includes(q) || rh.rh.includes(q))) bad.push([id, c.level, 'case ' + f, 'ready hand-in near the stop you are at not shown', q, rh && JSON.stringify(rh.rh)]); }); }
+        if (c.ahead) { await p.evaluate(c => window.__lrT.setCase(c), c); const ow = await p.evaluate(() => window.__lrT.ow());
+          c.ahead.forEach(([q, at]) => { const x = ow.find(y => y[0] === q); if (!x || x[1] !== at || !x[3]) bad.push([id, c.level, 'case ' + f, 'ready hand-in not shown at the stop ahead near its NPC', q, at + (x ? ' (shown at ' + x[1] + (x[3] ? '' : ', not drawn') + ')' : '')]); }); }
+        if (c.talk) { await p.evaluate(c => window.__lrT.setCase(c), c); const tw = await p.evaluate(q => window.__lrT.talk(q), c.talk.q);
+          const shown = await p.evaluate(() => Array.from(document.querySelectorAll('.tag')).some(t => /talk first/.test(t.textContent)));
+          if (tw !== c.talk.who || !shown) bad.push([id, c.level, 'case ' + f, 'talk-only quest not shown as talk first', c.talk.q, tw]); }
         if (c.repOut) { await p.evaluate(c => window.__lrT.setCase(c), c); const fw = (await p.evaluate(() => window.__lrT.fwd())).flat();
           for (const q of c.repOut) { const rn = await p.evaluate(q => window.__lrT.repNow(q), q);
             fw.filter(x => x.q === q && !x.done).forEach(x => bad.push([id, c.level, 'case ' + f, 'hand-in to someone who needs better standing on the route', q, x.t + ' line, ' + (rn.why ? rn.why.who : 'no reason')]));

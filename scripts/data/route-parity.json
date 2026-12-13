@@ -331,6 +331,12 @@
    "status": "page",
    "why": "drawing the page"
   },
+  "page:dunAfter": {
+   "addon": "UI.lua ns.AfterText: a hand-in whose objective is done inside a dungeon stop ahead says \"after <stop>\" (not do it first)",
+   "fp": "b269c5c73b5c",
+   "status": "live",
+   "test": "dun_gps_test, notes_test"
+  },
   "page:dunLate": {
    "addon": "Core.lua TripGPS Sim/DunLate/Breaks/DunFix (pick-only, 0.3.74): the guide's re-route is checked and fixed by the same rules. 0.3.120: a dungeon pick-up whose pre-quest is picked up and handed in at that same stop counts as a late pick-up (the page's tk/hk per stop), so the Guide's break count matches the website's trip check on Jun's level 57 save at Kargath and the Blackrock Depths door (2 for the website's order, Blackrock Depths before Franclorn Forgewright; it counted 1).",
    "fp": "9e4ecefc1c8c",
@@ -543,8 +549,8 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list",
-   "fp": "d97648304865",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list. 13 Dec: hand-in tags talk first (talkTo) / after <dungeon stop> (dunAfter), the not-finished tag only without them",
+   "fp": "6cbef723f6c5",
    "status": "live",
    "test": "notes_test, window_test"
   },
@@ -678,7 +684,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"
@@ -723,6 +729,12 @@
   "page:onTheWay": {
    "status": "paste",
    "why": "hand-ins moved onto the way"
+  },
+  "page:onWay": {
+   "addon": "Live.lua OnWay: a ready hand-in the route hands in later is copied to the first stop ahead within 80 yd of its NPC (not a dungeon stop). Page 13 Dec (from closed PR 241): not for one already handed in at the stop you're at (near / city / on the trip there); a far detour offered now still gets its copy ahead, and a copy in the next 3 stops counts as 'soon' for the far offer (Core.lua PullStop Soon)",
+   "fp": "b30d831fd97d",
+   "status": "live",
+   "test": "on_way_test"
   },
   "page:oneDo": {
    "status": "page",
@@ -851,8 +863,8 @@
    "why": "reading game files on the page (the addon reads the game itself)"
   },
   "page:readyHere": {
-   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in",
-   "fp": "93893d207774",
+   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in. 13 Dec: a stop ahead shows the onWay copies (rhFu follow-ups); a far one is not offered when an onWay copy in the next 3 stops hands it in",
+   "fp": "c0f40e1bfd54",
    "status": "live",
    "test": "off_route_test, pull_far_test, ready_here_test"
   },
@@ -873,6 +885,12 @@
   "page:rfTick": {
    "status": "page",
    "why": "ticks on the page; the addon reads pickups from the game"
+  },
+  "page:rhFu": {
+   "addon": "ns.FollowUps: with each early hand-in, the route's pickups the same NPC gives right after it (split out of readyHere 13 Dec so onWay copies get them too)",
+   "fp": "fce028a259b8",
+   "status": "live",
+   "test": "follow_test, ready_here_test"
   },
   "page:rhLines": {
    "addon": "UI.lua: a stop of its own, \"Ready, not on the route\" / \"Ready, worth the trip: +X xp\"; follow-up pickups at the same NPC: ported 0.3.40 (ns.FollowUps)",
@@ -1027,6 +1045,12 @@
   "page:stopHtml": {
    "status": "page",
    "why": "drawing the page"
+  },
+  "page:talkTo": {
+   "addon": "Core.lua ns.TalkTo + UI.lua row tag: a hand-in whose quest needs only a talk says \"talk first: talk to X, then pick the chat option\"",
+   "fp": "d7b69b7886cb",
+   "status": "live",
+   "test": "talk_test"
   },
   "page:thenHtml": {
    "status": "page",
