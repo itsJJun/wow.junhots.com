@@ -3,6 +3,9 @@
 // then gzip sections. KV: bliz:<k>:<region> (k = p prices, h history), metadata = that JSON line.
 // Pages ask for one house (/api/bliz?h=us-113, /api/blizh?h=us-113, /api/blizfp?r=us): the Worker only slices bytes
 // and sends the gzip section as is, so it stays far under the free plan's CPU limit.
+// History shards (6 Dec): the same history split into 100 files per house by item id % 100 (k = s, KV bliz:s:<region>),
+// so a page about a few items reads ~9 KB each instead of the whole ~900 KB: /api/blizhs/us-113/42. The full history
+// stays as it was; pages fall back to it when a shard is missing or older (site.js wsHist).
 
 const REGIONS = ['us', 'eu'];
 const KINDS = ['p', 'h'];
@@ -11,6 +14,7 @@ const HEAD = 900;
 
 export async function storeBundle(request, env, url) {
   const r = url.searchParams.get('r'), k = url.searchParams.get('k');
+  if (k === 's') return storeShards(request, env, r);
   if (!REGIONS.includes(r) || !KINDS.includes(k)) return { status: 400, body: { error: 'Bad region or kind.' } };
   const buf = await request.arrayBuffer();
   if (buf.byteLength <= HEAD || buf.byteLength > MAX) return { status: 400, body: { error: 'Bad size.' } };
@@ -24,6 +28,50 @@ export async function storeBundle(request, env, url) {
   head.at = Date.now();
   await env.WOW.put(key, buf, { metadata: head, expirationTtl: 3 * 86400 });
   return { status: 200, body: { ok: true, region: r, k, asOf: head.asOf, sections: Object.keys(head.h).length } };
+}
+
+// The shard bundle: a JSON line padded to SPAD bytes {v, region, k: 's', asOf, n: 100, h: {house: [101 byte offsets]}},
+// then the gzip shards. Too big for KV metadata (1 KB), so the header stays in the value; metadata keeps the rest.
+const SPAD = 32768, SHARDS = 100;
+const sheads = {};   // parsed headers, per region and upload time
+function shardHead(buf) {
+  let head;
+  try { head = JSON.parse(new TextDecoder().decode(buf.slice(0, SPAD)).trim()); } catch (e) { return null; }
+  if (!head || head.v !== 1 || head.k !== 's' || head.n !== SHARDS || !(head.asOf > 0) || !head.h || typeof head.h !== 'object') return null;
+  for (const o of Object.values(head.h)) {
+    if (!Array.isArray(o) || o.length !== SHARDS + 1 || !(o[0] >= SPAD) || o[SHARDS] > buf.byteLength) return null;
+    for (let i = 0; i < SHARDS; i++) if (!(o[i + 1] >= o[i])) return null;
+  }
+  return head;
+}
+async function storeShards(request, env, r) {
+  if (!REGIONS.includes(r)) return { status: 400, body: { error: 'Bad region or kind.' } };
+  const buf = await request.arrayBuffer();
+  if (buf.byteLength <= SPAD || buf.byteLength > MAX) return { status: 400, body: { error: 'Bad size.' } };
+  const head = shardHead(buf);
+  if (!head || head.region !== r) return { status: 400, body: { error: 'Bad header.' } };
+  const key = 'bliz:s:' + r, old = await env.WOW.getWithMetadata(key, 'stream');
+  if (old.value) await old.value.cancel();
+  if (old.metadata && old.metadata.asOf >= head.asOf) return { status: 200, body: { ok: true, unchanged: true, asOf: old.metadata.asOf } };
+  const meta = { v: 1, region: r, k: 's', asOf: head.asOf, n: SHARDS, houses: Object.keys(head.h).length, at: Date.now() };
+  await env.WOW.put(key, buf, { metadata: meta, expirationTtl: 3 * 86400 });
+  return { status: 200, body: { ok: true, region: r, k: 's', asOf: head.asOf, houses: meta.houses } };
+}
+
+// -> Response with one house's history shard (item ids with id % 100 = sh), or null
+export async function shard(env, r, house, sh) {
+  if (!REGIONS.includes(r) || !(sh >= 0 && sh < SHARDS)) return null;
+  const got = await env.WOW.getWithMetadata('bliz:s:' + r, { type: 'arrayBuffer', cacheTtl: 300 });
+  if (!got.value || !got.metadata) return null;
+  const ck = r + ':' + got.metadata.at;
+  if (!sheads[ck]) { for (const k in sheads) if (k.startsWith(r + ':')) delete sheads[k]; sheads[ck] = shardHead(got.value) || 'bad'; }
+  const head = sheads[ck], o = head !== 'bad' && head.h[house];
+  if (!o) return null;
+  return new Response(got.value.slice(o[sh], o[sh + 1]), {
+    encodeBody: 'manual',
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'content-encoding': 'gzip', 'cache-control': 'public, max-age=300',
+               'x-as-of': String(head.asOf) },
+  });
 }
 
 // -> Response with one gzip section, or null

@@ -31,6 +31,19 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   rival_defer      6 Dec: Market's tooltip stepped aside when Disenchantry was loaded, but Disenchantry's value needs
                    Auctionator (off): "Expected disenchant value: No data" and no value from us; _not: "if not loaded
                    then return" (stay out of the way only when the other one is missing) passes
+  opt_wipes_data   6 Dec: Junhots Map 0.2.10: a setting's key was also its saved pins table, so turning the setting
+                   deleted every pin; reset_wipes_data: Guide 0.3.98 "Reset to defaults" list held the tracker's saved
+                   spot (after the player moved it); _allowed: said on purpose with a reason;
+                   menu_wipes_data: the same in a right-click menu (MenuUtil); _ok: settings in their own
+                   table, reset clears only that
+  deprecated_global 6 Dec: Junhots Travel 1.12.52 banners called RaidNotice_AddMessage, which Forever defines only with
+                   the cvar loadDeprecationFallbacks (off by default): no banner ever showed; _ok: current API first,
+                   the old name only as a guarded fallback; _run: the stand-in has none of them either (Market:
+                   it stubbed IsPlayerSpell, so the C_SpellBook path never ran)
+  deprecated_extract 6 Dec: the deprecated list missed 74 names (IsSpellKnown, getglobal...) defined as indented
+                   "function X(" inside the cvar-guarded do blocks: the extractor reads both forms
+  rounded_roll     6 Dec: Junhots Market 0.9.75 price ticker rounded its own place every frame: at 90+ fps it stood
+                   still, then lurched ("this part freezes and lags a lot"); _ok: exact place kept, only the drawn one rounded
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
@@ -76,7 +89,81 @@ b:SetPoint("CENTER"); b:SetSize(200, 200); b:SetAlpha(0)
 b:SetScript("OnClick", function() end)'''
 
 TOC = '## Interface: 11508\n## Title: {name}\n## Version: 1\n## SavedVariables: {name}DB\n{files}\n'
+# an addon with saved pins (data) and a settings page (Map 0.2.10 / Guide 0.3.98 shapes)
+OPTS = '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  {name}DB = {name}DB or {{}}
+  local db = {name}DB
+  db.settings = db.settings or {{ scale = 1 }}
+  db.pins = db.pins or {{ {{ x = 0.1, y = 0.2 }}, {{ x = 0.3, y = 0.4 }} }}
+  local win = CreateFrame("Frame", nil, UIParent)
+  win:SetMovable(true); win:RegisterForDrag("LeftButton")
+  win:SetScript("OnDragStart", win.StartMoving)
+  win:SetScript("OnDragStop", function(w) w:StopMovingOrSizing(); db.trackerPos = {{ 900, 700 }} end)
+  local panel = CreateFrame("Frame"); panel:Hide()   -- shown only in the game's Settings window
+  local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+  cb.Text = cb:CreateFontString(nil, "OVERLAY"); cb.Text:SetText("Show pins")
+  cb:SetScript("OnClick", function(self) {store} = self:GetChecked() and true or false end)
+  local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+  reset:SetText("Reset to defaults")
+  StaticPopupDialogs["{name}_RESET"] = {{ text = "Sure?", button1 = YES, button2 = NO,
+    OnAccept = function() for _, k in ipairs({{ {wipe} }}) do {wtarget}[k] = nil end end }}
+  reset:SetScript("OnClick", function() StaticPopup_Show("{name}_RESET") end)
+  Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "{name}"))
+end)
+'''
 CASES = {
+    'opt_wipes_data': ({'Core.lua': OPTS.format(name='opt_wipes_data', store='db["pins"]', wipe='"scale"',
+                                                 wtarget='db.settings')}, 'turning the option "Show pins" off and on (opt_wipes_data/Core.lua:14) removed opt_wipes_dataDB.pins'),
+    'reset_wipes_data': ({'Core.lua': OPTS.format(name='reset_wipes_data', store='db.settings.pins', wipe='"scale", "trackerPos"',
+                                                   wtarget='db')}, 'pressing "Reset to defaults" (reset_wipes_data/Core.lua:17) removed reset_wipes_dataDB.trackerPos'),
+    'reset_wipes_allowed': ({'Core.lua': '-- gate-allow-wipe: trackerPos this reset also puts the tracker back on purpose\n'
+                             + OPTS.format(name='reset_wipes_allowed', store='db.settings.pins', wipe='"scale", "trackerPos"',
+                                           wtarget='db')}, None),
+    'menu_wipes_data': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  menu_wipes_dataDB = menu_wipes_dataDB or { pins = { { x = 1 } } }
+  local db = menu_wipes_dataDB
+  local b = CreateFrame("Button", nil, UIParent)
+  b:SetText("Filter")
+  b:SetScript("OnClick", function(self)
+    MenuUtil.CreateContextMenu(self, function(owner, root)
+      root:CreateCheckbox("Pins", function() return db.pins ~= false end, function() db.pins = not db.pins end)
+    end)
+  end)
+end)
+'''}, 'turning the option "Pins" off and on (menu_wipes_data/Core.lua:10) removed menu_wipes_dataDB.pins'),
+    'deprecated_global': ({'Core.lua': '''
+local function Banner(text)
+  RaidNotice_AddMessage(RaidWarningFrame, text, ChatTypeInfo["RAID_WARNING"])
+end
+GateDepBanner = Banner
+'''}, 'uses RaidNotice_AddMessage, which WoW Forever only has when the cvar loadDeprecationFallbacks is on'),
+    'deprecated_global_ok': ({'Core.lua': '''
+local function Banner(text, c)
+  if RaidWarningUtil and RaidWarningUtil.AddMessage then RaidWarningUtil.AddMessage(text, c)
+  elseif RaidNotice_AddMessage then RaidNotice_AddMessage(RaidWarningFrame, text, c) end
+  local say = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+end
+GateDepBanner = Banner
+local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  local Known = IsPlayerSpell or (C_SpellBook and C_SpellBook.IsSpellKnown) or IsSpellKnown
+  GateDepKnown = Known(686)
+end)
+'''}, None),
+    'deprecated_global_run': ({'Core.lua': '''
+local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  GateDepKnown = IsPlayerSpell(686) -- gate: ok the stand-in itself must have no IsPlayerSpell (Forever default)
+end)
+'''}, "attempt to call global 'IsPlayerSpell'"),
+    'opt_data_ok': ({'Core.lua': OPTS.format(name='opt_data_ok', store='db.settings.pins', wipe='"scale"',
+                                              wtarget='db.settings')}, None),
     'stack_price': ({'Core.lua': '''
 local function money(c) return c .. "c" end
 local function drawRow(r, p)
@@ -110,6 +197,21 @@ local function autoSell()
   return true
 end
 GateRivalDeferNotSell = autoSell
+'''}, None),
+    'rounded_roll': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f.off = 0
+f:SetScript("OnUpdate", function(self, dt)
+  self.off = math.floor(((self.off + dt * 22) % 500) * 2 + 0.5) / 2
+end)
+'''}, 'rounds a moving place'),
+    'rounded_roll_ok': ({'Core.lua': '''
+local f = CreateFrame("Frame")
+f.pos, f.off = 0, 0
+f:SetScript("OnUpdate", function(self, dt)
+  self.pos = (self.pos + math.min(dt, 0.1) * 22) % 500
+  self.off = math.floor(self.pos * 2 + 0.5) / 2
+end)
 '''}, None),
     'clean': ({'Core.lua': '''
 local f = CreateFrame("Frame")
@@ -264,6 +366,37 @@ def stale_cases(root):
     return bad
 
 
+def extract_cases():
+    """6 Dec: the first deprecated list missed 74 names (IsSpellKnown, getglobal, ...) defined as indented
+    `function X(` lines inside the cvar-guarded do blocks. The extractor takes both forms, and the shipped list has them."""
+    sys.path.insert(0, os.path.dirname(HERE))
+    import deprecated_extract as E
+    src = """if not GetCVarBool("loadDeprecationFallbacks") then return end
+TopName = C_Thing.Top
+function TopFunc() end
+do
+	function IndentedFunc(id) return C_Spell.IsSpellKnown(id) end
+	IndentedAssign = C_Thing.Old
+	local helper = 1
+end
+local function LocalOne() end
+Mixin.Method = 1
+Table = {
+	field = 1,
+}
+"""
+    got = E.names_in(src)
+    want = {'TopName', 'TopFunc', 'IndentedFunc', 'IndentedAssign', 'Table'}
+    listed = {ln.strip() for ln in open(os.path.join(os.path.dirname(HERE), 'deprecated_globals.txt')) if not ln.startswith('#')}
+    bad = 0
+    for name, ok, why in (('deprecated_extract', got == want, f'got {sorted(got)}'),
+                          ('deprecated_list_indented', {'IsSpellKnown', 'IsPlayerSpell', 'getglobal', 'GetActionTexture'} <= listed,
+                           'the list lacks indented definitions')):
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' {why}'))
+        bad += not ok
+    return bad
+
+
 def main():
     bad = 0
     with tempfile.TemporaryDirectory() as root:
@@ -289,7 +422,8 @@ def main():
                 print(p.stdout)
                 bad += 1
         bad += stale_cases(root)
-    n = len(CASES) + 2
+        bad += extract_cases()
+    n = len(CASES) + 4
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

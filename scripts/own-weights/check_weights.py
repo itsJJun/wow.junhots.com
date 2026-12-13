@@ -21,6 +21,8 @@ fix from the 5 Dec re-compare with Forever Leveling BiS 1.12.1 and GearQuest 1.4
    left out of the weight kit, runner.ENERGIZERS).
 9. A rogue with a dagger uses Backstab at a boss (boss.behind): every Sinister Strike and Hemorrhage becomes Backstab,
    so none fires in the energy gap below Backstab's cost; the leveling rotations stay without it.
+10. The daily job checks engine.patch still fits the newest engine before building (12 Dec: it stopped fitting and every
+    run failed for 5 days); when it doesn't, it opens an issue and skips the sims. engine.patch keeps both our changes.
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -120,6 +122,21 @@ for name in ('ROGUE_SS', 'ROGUE_HEMO'):
     ok(BACKSTAB in ids(behind(rot)) and not set(FILLERS) & set(ids(behind(rot))), 'boss.behind(apls.%s): Backstab replaces every Sinister Strike and Hemorrhage' % name)
     ok(BACKSTAB not in ids(rot), 'boss.behind must not change apls.%s itself (leveling: the mob faces you)' % name)
 ok(ids(behind(apls.WARRIOR_DPS)) == ids(apls.WARRIOR_DPS), 'boss.behind leaves other rotations alone')
+
+# 10. engine.patch drift (12 Dec): the engine's author rewrote the lines engine.patch edits and every daily run failed
+#     at "Build engine" for 5 days. The job must check the patch fits before building, warn with an issue and skip
+#     the sims (never a half-built run), and the patch must keep both of our changes.
+import re
+wf = open(os.path.join(HERE, '..', '..', '.github', 'workflows', 'own-weights.yml')).read()
+steps = re.findall(r'^      - (?:name: (.+)|uses: )', wf, re.M)
+ok('Does our engine patch still fit?' in steps and steps.index('Does our engine patch still fit?') < steps.index('Build engine'),
+   'own-weights.yml: "Does our engine patch still fit?" must run before "Build engine"')
+for name in ('Build engine', 'Run the sims', 'Same weights in the guide download', 'Open a PR'):
+    m = re.search(r'- name: %s\n(?:        id: .+\n)?        if: (.+)' % re.escape(name), wf)
+    ok(m and "steps.fit.outputs.ok == '1'" in m.group(1), 'own-weights.yml: "%s" must only run when the patch fits' % name)
+pt = open(os.path.join(HERE, 'engine.patch')).read()
+ok(re.findall(r'^\+\+\+ b/(\S+)', pt, re.M) == ['src/prepare/character.rs', 'src/prepare/items.rs'] and 'MSE_SPEED_OVERRIDE' in pt
+   and 'index != 4' in pt and 'index != 5' in pt, 'engine.patch: must keep both changes (bonus hit/crit/dodge/parry %%, MSE_SPEED_OVERRIDE)')
 
 for b in bad: print('FAIL', b)
 print('stat weight checks: %d failed' % len(bad))
