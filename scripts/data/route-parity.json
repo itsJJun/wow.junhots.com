@@ -859,9 +859,10 @@
    "why": "drawing the page"
   },
   "page:repHide": {
+   "addon": "Core.lua RepRun (0.3.116, ns.REPQ from route-meta.json rep): your standing (the game's number, JunhotsGuideCharDB.repv) run along the route's order, adding the route's hand-in gains; a pick-up below its least standing (not in your log) and a hand-in to a Timbermaw Hold person below Neutral are left out with their quest (LockedQ). Log quests: RepWait (0.3.109) at your standing now. The REP people at Unfriendly or below and the unf/repOk marks still apply, so the Guide is never less strict than the page.",
    "fp": "4329f33aab69",
-   "status": "todo",
-   "why": "Not yet: the addon leaves out the Ursolan givers by name; the page leaves out every quest in route-meta.json rep (planner/reptable.py: Timbermaw Hold NPCs, requiredMinRep) your standing (site.rep) can't take, counting the route's own rep hand-ins before it 12 Dec (Jun 6 Dec Kernda): hand-ins to the Timbermaw Hold people (REPNPC: Furze, Bramblesnap, Rageroar, Korsa, Graal, Nok, Kernda, Gorn One Eye) left out below Neutral at the running standing, log quests too (REPWHY.log) = Guide 0.3.109 REP/RepWait, same names."
+   "status": "live",
+   "test": "rep_hide_test (Guide vs page on every route, 4 standings), rep_wait_test"
   },
   "page:rfTick": {
    "status": "page",
