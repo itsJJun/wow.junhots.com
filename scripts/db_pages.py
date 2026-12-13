@@ -695,6 +695,8 @@ def main():
                 ss.append(['c', craft_lv(sr.get('sk')), 0, 0, sr['p'], sr.get('sk') or 0, 1 if sr.get('bop') else 0])
             elif t == 'b':
                 ss.append(['b', 0, 0, 0])
+            elif t == 'r':   # a world rare's own loot: [kind, its level, 0, 0, rare, zone, npc id, Rares page zone key]
+                ss.append(['r', (sr.get('lv') or [0])[0], 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')), sr['id'], sr.get('zk') or ''])
             elif t == 'v':   # [kind, level, side, class mask, vendor, zone, [faction name, standing] or 0, price]
                 rp = sr.get('rp')
                 ss.append(['v', 0, sr.get('sd') if sr.get('sd') in (1, 2) else 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')),
