@@ -1,5 +1,31 @@
 [
   {
+    "date": "2026-12-12",
+    "kind": "new",
+    "title": "Hunter pets: the next rank for your pet, and who teaches it",
+    "text": "A new page with every tameable beast on WoW Forever. Pick your pet's family and your level: each ability shows its ranks, the best one for your level in gold, and the beasts you can tame to learn it, one click from their spots on the zone map. Forever changes are listed too: 10 new abilities (Swipe, Web, Dismember and more), the new Fox family, Owl renamed Bird of Prey, and the numbers that moved.",
+    "image": "/assets/updates/2026-12-12-hunter-pets.webp",
+    "link": "/hunter-pets/",
+    "linkText": "Open Hunter pets"
+  },
+  {
+    "date": "2026-12-06",
+    "kind": "new",
+    "title": "Level route: every quest you can take is on the route, or it says why not",
+    "text": "Every quest your race and class can take was weighed on the whole route to level 60: it goes on the route when that gets you to 60 sooner, and stays off when it doesn't. Before, 58,033 quests across the routes were neither on the route nor given a reason (J.D. Collie's three pylons in Un'Goro were among them). Now none are: each quest left out says why, in minutes and XP, and a check stops any update that leaves one out with no reason. Every route reaches 60 sooner, 7 to 22 hours (122.5 h down to 109.5 h on average), with less travel for each bit of XP on every route. The Junhots Guide download has the new routes and reasons.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-06",
+    "kind": "fix",
+    "title": "Maps: zoom out of a zone, spotlight on a line",
+    "text": "An opened zone on the World map and the Gathering map is now a closer look, not a locked frame: drag past its edge, zoom out with the wheel or the minus button, and keep zooming out to land back on both continents at the same place. On the World map, point at a boat, zeppelin, tram or flight line: it lights up, the others fade, and its ports are named at its ends. Docks to Zephras Isle (Horde and Alliance each have a zeppelin there) show their icon and where they go, and short ferries such as Feathermoon carry a boat badge.",
+    "image": "/assets/updates/2026-12-06-map-spotlight.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
     "date": "2026-12-05",
     "kind": "fix",
     "title": "Maps: steady when you tick things, docks at line ends",
@@ -7,6 +33,18 @@
     "image": "/assets/updates/2026-12-05-maps-steady.webp",
     "link": "/world-map/",
     "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Level route: a quest you can hand in on the way is handed in, not abandoned",
+    "text": "A finished quest from your log whose hand-in is off the route was timed as a trip there and back from the nearest stop, so Volcanic Activity (hand-in at Ratchet) said abandon, though the route flies past Ratchet anyway. Now the route also tries a quick stop between two stops it goes to anyway and counts only the extra time, so it gets a hand-in line there. The same goes for a quest with little left to do. The quest log list is now one \"Skipped by the route\" list: each row says Abandon it, Worth adding back or Your call, with why, and shows the quest's name (no more \"Quest 654\"). A quest that is grey at your level is listed to abandon even when we have no time data for it, first in the full-log list, the same as the guide addon."
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Level route: a hand-in never says \"do it first\" without its objective stop",
+    "text": "An addon save on older line numbers could mark the objective of a quest you hadn't picked up yet as done. The trip back then dropped that stop but kept the pickup and hand-in, so the hand-in said \"do it first\" (A Reliquary of Purity in Moonglade, Silithus left out). Now an objective only counts as done when your game files agree, newer game files clear any Done on an objective your quest log says isn't finished, and a new check stands at stops along every route with such a save loaded: every hand-in on the trip back keeps its objective stop before it."
   },
   {
     "date": "2026-12-05",

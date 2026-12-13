@@ -5,7 +5,7 @@ Built from Gear upgrades' item data (the newest /data/gear-<hash>.bin the gear p
 Forever-only items and changed stats are right, unlike Wowhead's classic data). One row per item:
   i[id] = [name, quality, icon, slot, type, required level, [stat lines], weapon "dps|speed" or "", [sources], random bonus 0/1]
   k[name] = id (first item with that name)
-Sources: [kind, text, zone] with kind q (quest), d (drop), c (crafted), b (auction house).
+Sources: [kind, text, zone] with kind q (quest), d (drop), c (crafted), b (auction house), v (vendor: + side, "Honored with X" or "").
 
 Run: python3 scripts/item_data.py   (build_site.py runs it too)
 """
@@ -29,6 +29,7 @@ STN = {'sta': 'Stamina', 'int': 'Intellect', 'spi': 'Spirit', 'str': 'Strength',
        'defrtng': 'Defense', 'exprtng': 'Expertise', 'splpen': 'Spell Penetration', 'natres': 'Nature Resistance', 'firres': 'Fire Resistance',
        'frores': 'Frost Resistance', 'shares': 'Shadow Resistance', 'arcres': 'Arcane Resistance'}
 ORDER = list(STN)
+REP = {4: 'Friendly', 5: 'Honored', 6: 'Revered', 7: 'Exalted'}
 
 
 def num(v):
@@ -52,6 +53,7 @@ def main():
     m = re.search(r'data-src="/data/(gear-[0-9a-f]+\.bin)"', page)
     db = json.loads(gzip.decompress(open(os.path.join(PUB, 'data', m.group(1)), 'rb').read()))
     zones = db.get('zones', {})
+    fac = db.get('fac', {})
     zn = lambda z: zones.get(str(z), '') if z is not None else ''
     items, names = {}, {}
     for x in db['items']:
@@ -67,6 +69,10 @@ def main():
                 src.append(['c', s.get('p', ''), s.get('sk', 0)])
             elif t == 'b':
                 src.append(['b'])
+            elif t == 'v':
+                rp = s.get('rp')
+                src.append(['v', s.get('npc', ''), zn(s.get('z')), s.get('sd', 0),
+                            ('%s with %s' % (REP.get(rp[1], ''), fac.get(str(rp[0]), ''))) if rp and fac.get(str(rp[0])) else ''])
         w = x.get('w')
         row = [x['n'], x['q'], x.get('ic', ''), SLOT.get(x['v'], ''), typ, x.get('r', 0), stat_lines(x.get('st') or {}),
                ('%s|%s' % (num(w[0]), num(w[1]))) if w else '', src, 1 if x.get('x') else 0]

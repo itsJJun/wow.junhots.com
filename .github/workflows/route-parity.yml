@@ -19,6 +19,8 @@ on:
       - 'scripts/route-audit.cjs'
       - 'scripts/check-route-lost.cjs'
       - 'scripts/check-site.cjs'
+      - 'scripts/check-route-objectives.cjs'
+      - 'public/level-route/data/route-meta.json'
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,3 +35,6 @@ jobs:
       # (Jun 4 Dec: "if that issue comes back, other issues might come back"): every route bug Jun reported keeps its check
       - name: Every route bug Jun reported keeps its check
         run: python3 scripts/check-route-bugs.py
+      # (Jun 5 Dec: "do it first" with no steps, "i say it should never happen"): every hand-in has its objective line
+      - name: Every hand-in on the route has its objective as a step before it
+        run: node scripts/check-route-objectives.cjs
