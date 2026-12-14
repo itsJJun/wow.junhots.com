@@ -2491,7 +2491,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // route line's level lags yours: Troll Priest 40 timed The Theramore Docks at level 39, without a mount)
     var myL = myLevel() || 0, hL = myL; for (var kh = here; kh < rows.length; kh++) { var rh = rows[kh]; if (rh.k === 'step' && rh.s.w && !rh.s.in && rh.i < R.n0) { hL = Math.max(myL, rh.s.lv || 0); break; } }
     for (var k = k0; k < ord.length; k++) {
-      var s = R.steps[ord[k]]; if (!s || hidden(s) || !s.w || s.in) continue;
+      var s = R.steps[ord[k]]; if (!s || hidden(s) || !s.w || s.in || s.t === 'fp' && s._have) continue;   // (a flight path you know is no stop: not drawn, CI 14 Dec, Gnome Warlock 30, a known Theramore line split the Barrens-Darnassus flight)
       if (lv0 == null) lv0 = Math.max(s.lv || 1, hL); if ((s.lv || 1) > lv0 + 2) break;   // (next 2 levels from your level: the stop before where you are can be lower, CI 6 Dec, Volcanic Activity)
       if (s.w[0] !== hw.map) continue;
       var d = Math.hypot(s.w[1] - hw.x, s.w[2] - hw.y); if (!best || d < best.d) best = { k: k, d: d, s: s };
@@ -2511,7 +2511,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var hz = false, first = null;
       for (var kp = k0; kp < ord.length && nT < 80; kp++) {
         var sp0 = R.steps[ord[kp]]; if (sp0 && !hidden(sp0) && sp0.t === 'hearth' && pv && !(plan && plan.skip && plan.skip[ord[kp]])) hz = true;   // (not one the trip plan skips: flown then)
-        if (!sp0 || hidden(sp0) || !sp0.w || sp0.in) continue;
+        if (!sp0 || hidden(sp0) || !sp0.w || sp0.in || sp0.t === 'fp' && sp0._have) continue;
         if (lvP == null) lvP = Math.max(sp0.lv || 1, hL); if ((sp0.lv || 1) > lvP + 2) break;
         if (!first) first = { k: kp, s: sp0 };
         if (pv && hz) ways.push({ k: pv.k, s: pv.s, B: null, base: 0 });   // (its hand-in, then the hearth from there, whatever map it is on)
