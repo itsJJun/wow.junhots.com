@@ -381,6 +381,32 @@ def export(data_dir):
             t = 'e' if sorts.get(iq) in EVENT_SORTS else 'r' if kd & 2 else 'p' if kd & 16 else 'd' if fl & 4 else 'R' if fl & 16 else None
             if t: tag[iq] = t
         b.append('ns.QTAG = {\n' + ''.join('[%d]="%s",\n' % (q, tag[q]) for q in sorted(tag)) + '}\n')
+        # for Junhots Map's quest card while Shift is held (Map 0.2.43, 14 Dec: Questie's card shows them): text = the
+        # quest's objective line (Questie's Forever database objectivesText), plain, cut at a word to 200 letters; rep =
+        # the reputation it gives (the Forever server's own quest data, Blizzard's static API: it differs from Questie on
+        # about 1 in 9, e.g. Ratchet's amounts), base amounts, a loss negative.
+        def short(t):
+            t = re.sub(r'\s+', ' ', re.sub(r'[|\x00-\x1f]', ' ', t)).strip()
+            if len(t) <= 200: return t
+            cut = t[:197].rsplit(' ', 1)[0].rstrip(' ,;:.')
+            return cut + '...'
+        qtext = {}
+        if os.path.exists(qq):
+            for k, z in qdb0['Quest'].items():
+                if k in qa and qa[k][0] and isinstance(z.get('8'), list):
+                    t = short(' '.join(str(x) for x in z['8'] if isinstance(x, str) and x.strip()))
+                    if t: qtext[int(k)] = t
+        b.append('ns.QTEXT = {\n' + ''.join('[%d]=%s,\n' % (q, lua(qtext[q])) for q in sorted(qtext)) + '}\n')
+        qrep = {}
+        sf = sorted(glob.glob(os.path.join(SRC, 'blizzard-static', 'static-*.json.gz')))
+        if sf:
+            import gzip
+            for k, z in json.load(gzip.open(sf[-1]))['quests'].items():
+                r = (z.get('rewards') or {}).get('reputations') or []
+                r = [(e['reward']['name'], e['value']) for e in r if e.get('reward', {}).get('name') and isinstance(e.get('value'), (int, float)) and e['value']]
+                if r and k in qa and qa[k][0]: qrep[int(k)] = r
+        # (one string a quest, "Name:amount;Name:amount", made a list only for a pin: ~7,000 small tables were ~1 MB at login. Reviewer, 0.3.137)
+        b.append('ns.QREP = {\n' + ''.join('[%d]=%s,\n' % (q, lua(';'.join('%s:%s' % (n.replace(':', ' ').replace(';', ' '), lua(v)) for n, v in qrep[q]))) for q in sorted(qrep)) + '}\n')
         out['Data_Quests.lua'] = ''.join(b)
     out['Data_L60.lua'], _ = export_l60(lines, ZN)
     # (the export's own lines too: a change in how lines are made, like loot_here, is new data for the page's paste)
