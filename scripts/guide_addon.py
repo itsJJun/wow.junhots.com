@@ -361,6 +361,26 @@ def export(data_dir):
                 for c in z.get('28') or []:
                     if isinstance(c, int) and str(c) in qa and k in qa: bc[c].add(int(k))
         b.append('ns.BREAD = {\n' + ''.join('[%d]={%s},\n' % (q, ','.join(map(str, sorted(bc[q])))) for q in sorted(bc)) + '}\n')
+        # each quest's kind, for Junhots Map's quest pins (Map 0.2.37, 14 Dec): e event (the game's quest sorts Seasonal,
+        # Darkmoon Faire, Lunar Festival, Midsummer in Questie's Forever database), r raid / p PvP (the quest's type in
+        # Blizzard's data, the Quests page's kinds), d dungeon / R repeatable (quests-all flags 4 / 16). One letter each.
+        EVENT_SORTS = {-22, -364, -366, -369}
+        qk = {}
+        ip = os.path.join(PUB, 'quest', 'data', 'index.json')
+        if os.path.exists(ip):
+            for k, r in json.load(open(ip))['q'].items(): qk[int(k)] = r[6]
+        sorts = {}
+        if os.path.exists(qq):
+            for k, z in qdb0['Quest'].items():
+                if isinstance(z.get('17'), int): sorts[int(k)] = z['17']
+        tag = {}
+        for q in sorted(qa, key=int):
+            x, iq = qa[q], int(q)
+            if not x[0]: continue
+            fl, kd = x[21] or 0, qk.get(iq, 0)
+            t = 'e' if sorts.get(iq) in EVENT_SORTS else 'r' if kd & 2 else 'p' if kd & 16 else 'd' if fl & 4 else 'R' if fl & 16 else None
+            if t: tag[iq] = t
+        b.append('ns.QTAG = {\n' + ''.join('[%d]="%s",\n' % (q, tag[q]) for q in sorted(tag)) + '}\n')
         out['Data_Quests.lua'] = ''.join(b)
     out['Data_L60.lua'], _ = export_l60(lines, ZN)
     # (the export's own lines too: a change in how lines are made, like loot_here, is new data for the page's paste)
