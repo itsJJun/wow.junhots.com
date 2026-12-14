@@ -169,11 +169,16 @@ def export(data_dir):
     # hearth lines the page's travel plan skips (hearthstone not ready yet, or slower than going on): the page hides
     # them, so the guide does too (Swamp of Sorrows: "Hearthstone" after the Sunken Temple, its hand-ins right outside)
     with tempfile.TemporaryDirectory() as td:
-        fi, fo = os.path.join(td, 'in.json'), os.path.join(td, 'out.json')
+        PACE = {}
+        fi, fo, fp = os.path.join(td, 'in.json'), os.path.join(td, 'out.json'), os.path.join(td, 'pace.json')
         json.dump(HS, open(fi, 'w'))
-        subprocess.run(['node', os.path.join(REPO, 'scripts', 'guide_hearth_skip.cjs'), fi, fo], check=True)
+        subprocess.run(['node', os.path.join(REPO, 'scripts', 'guide_hearth_skip.cjs'), fi, fo, fp], check=True)
         for rid, sk in json.load(open(fo)).items():
             if sk: routes[rid]['hs'] = ','.join(str(i + 1) for i in sk)
+        # the page's pace at each level (lvPace, from its travel plan), XP per second x 10000: side trips are weighed
+        # against it, so the guide's yardstick is the page's (route-parity logSide: crow-fly travel made it differ)
+        for rid, pc in json.load(open(fp)).items():
+            PACE[rid] = ','.join('%d:%d' % (L + 1, round(v * 10000)) for L, v in enumerate(pc) if v > 0)
     # a line in a zone the map gives no world spot for (Blackrock Mountain, 10074: Overmaster Pyron, Jun 2 Dec: no arrow):
     # the arrow goes to the zone's way in, the world spot the route gives that zone's other lines (its entrance). Done
     # after the lines are numbered, so a plan's line numbers stay the same.
@@ -362,7 +367,8 @@ def export(data_dir):
     built = hashlib.sha1((''.join(sorted(v['v'] for v in routes.values())) + hashlib.sha1(json.dumps(lines).encode()).hexdigest()).encode()).hexdigest()[:10]
     out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
         ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n' + \
-        'ns.LEFTWHY = %s\n' % lua([w for w, _ in sorted(WHY.items(), key=lambda x: x[1])])
+        'ns.LEFTWHY = %s\n' % lua([w for w, _ in sorted(WHY.items(), key=lambda x: x[1])]) + \
+        'ns.PACE = {\n' + ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(PACE.items())) + '}\n'   # (its own table: inside each route it broke the zip's packing, +160 KB)
     return out, built, {rid: v['v'] for rid, v in sorted(routes.items())}, len(lines)
 
 
