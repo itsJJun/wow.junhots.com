@@ -54,6 +54,9 @@ const HOOK = `
     // where a saved case puts you: is there a trip back, and the zone of its first stop (or of where you left off, without one)
     caseAt: function () { render(); var z = function (st) { var w = st && stW(st); return w ? zn(w.z) : null; };
       return { trip: !!(pick && skipStop), first: hereStop ? hereStop.num + ' ' + hereStop.title : null, firstZone: z(hereStop) }; },
+    // the trip back's stops in order: each stop's zone and the quests whose objective lines it still has open
+    tripZ: function () { render(); if (!pick || !skipStop) return null; return [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }).map(function (st) { var d = [], w = stW(st);
+      st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'do' && s.q && !inLogDone(s)) d.push(s.q); }); }); return { z: w ? w.z : null, d: d }; }); },
     setCase: function (c) {
       logQ = new Map(); c.log.forEach(function (x) { logQ.set(x.id, { ready: x.ready, obj: x.obj, title: '' }); });
       snap = { name: 'T', level: c.level, xp: c.xp || 0, xpMax: c.xpMax || 0, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
@@ -357,7 +360,11 @@ let PORT;
         // Flawless Fel Essence at the Dark Portal came after Orgrimmar and Felwood)
         if (c.zoneAhead) { await p.evaluate(c => window.__lrT.setCase(c), c); const fw = (await p.evaluate(() => window.__lrT.fwd())).flat();
           const Z = c.zoneAhead.zone, at = fw.findIndex(x => x.t === 'do' && x.q === c.zoneAhead.q && x.z === Z), out = fw.findIndex(x => x.z != null && x.z !== Z);
-          if (at < 0 || out >= 0 && at > out) bad.push([id, c.level, 'case ' + f, 'objective in the zone you are in comes after the route leaves it', c.zoneAhead.q, 'line ' + at + ', zone left at ' + out]); }
+          // (a trip back comes first: there, the line on a trip stop in this zone before the trip leaves it; 14 Dec, today's
+          // route puts Flawless Fel Essence first on the trip back from Blasted Lands)
+          const tz = await p.evaluate(() => window.__lrT.tripZ()), tAt = tz ? tz.findIndex(x => x.z === Z && x.d.includes(c.zoneAhead.q)) : -1, tOut = tz ? tz.findIndex(x => x.z != null && x.z !== Z) : -1;
+          if (tAt >= 0 && (tOut < 0 || tAt < tOut)) {}
+          else if (at < 0 || out >= 0 && at > out) bad.push([id, c.level, 'case ' + f, 'objective in the zone you are in comes after the route leaves it', c.zoneAhead.q, 'line ' + at + ', zone left at ' + out]); }
         if (c.dunReady) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (Jun 4 Dec, Kargath: into Blackrock Depths 4 times, pickups after)
           const D = c.dunReady.dungeon, at = (tr.s || []).map((x, k) => x.d === D ? k : -1).filter(k => k >= 0), first = at.length ? at[0] : Infinity;
           const visits = at.filter((k, n) => n === 0 || at[n - 1] !== k - 1).length;
