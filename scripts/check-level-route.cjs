@@ -142,7 +142,12 @@ const HOOK = `
           var hfG = typeof HFSET !== 'undefined' && HFSET ? HFSET.split(',').map(Number) : [], hfB = B.filter(function (g) { return ST(g) && hfG.indexOf(ST(g).gi) >= 0; });   // (by stop key: a stop's gi can change with the redraw)
           setTick(r0, true); render(); nt++;
           // (a tick that ends the trip back: stops from later on the route it had put first go back to their place)
-          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)) && (pick && skipStop || hfB.indexOf(g) < 0); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
+          // (a stop behind you left with only its flight path line: the trip back never goes back for one, so it may leave
+          // with the quest line that held it, like a finished stop; it is compared as usual while it stays. CI 14 Dec,
+          // Human Hunter 14: the hand-in of WANTED: Jai'vhanel at Auberdine counts its pickup done, and stop 1 Auberdine
+          // had only the Auberdine flight path left)
+          var fpLeft = function (g, A) { var x = ST(g); return A.indexOf(g) < 0 && hereStop && x.gi < hereStop.gi && x.rows.every(function (r) { return isDone(r) || r.k === 'fp' || r.k === 'step' && (r.s.t === 'fp' || r.s.t !== 'note' && stepsOf(r).every(rdOff)); }); };
+          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)) && !fpLeft(g, A) && (pick && skipStop || hfB.indexOf(g) < 0); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
           var n = Math.min(inB.length, exp.length), bad = null;
           for (var k = 0; k < n && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
           if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
