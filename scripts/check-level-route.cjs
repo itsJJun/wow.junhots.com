@@ -34,6 +34,9 @@ const HOOK = `
       ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; REPS = null; REPS0 = null; if (typeof HFSET !== 'undefined') { HFSET = ''; HFANS = null; HFNEW = null; } applyQuests();
     },
     qa: function () { return !!QA && !!R && rows.length > 0; },
+    // the route's pace (lvPace, the yardstick side trips are weighed by) worked out afresh with dungeons on or off
+    // (board 14 Dec: it was cached from whatever the page first showed, on levels applyHide had shifted)
+    paceAt: function (Ls, dun) { var d0 = dunOn; dunOn = dun; render(); R._pace = null; var v = Ls.map(function (L) { return lvPace(L); }); dunOn = d0; R._pace = null; render(); return v; },
     // tick the first pickup on the trip back whose quest has objectives, like a click on its line (Jun 29 Nov: War on
     // the Woodpaw ticked at Camp Mojache, its kill stop went grey while its hand-in stayed)
     tickAcc: function (nth) { var seen = 0;
@@ -296,7 +299,7 @@ let PORT;
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); PORT = srv.address().port;
   const b = await chromium.launch();
   const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && FILT.split(',').some(x => f.includes(x))).map(f => f.replace('.json', ''));
-  let nHold = 0, nFol = 0, nFolP = 0, nCity = 0, nTick = 0, nTall = 0, nCase = 0, nAb = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
+  let nPace = 0, nHold = 0, nFol = 0, nFolP = 0, nCity = 0, nTick = 0, nTall = 0, nCase = 0, nAb = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
     await ctx.route('**/level-route/', async rt => { let s = fs.readFileSync(process.env.PAGE || path.join(PUB, 'level-route', 'index.html'), 'utf8');   // (from disk: a fetch through the test server could reset under load, CI 5 Dec)
@@ -309,6 +312,9 @@ let PORT;
       await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' }); await p.waitForFunction(() => window.__lrT && window.__lrT.qa(), null, { timeout: 60000 });   // the every-quest list is loaded
       await p.waitForTimeout(300);
       const onR = new Set(R.steps.filter(s => s.q).map(s => s.q));
+      // the pace is the route file's own: the same with dungeons on or off, whatever the page showed first
+      { const PL = [20, 40, 50], a = await p.evaluate(L => window.__lrT.paceAt(L, true), PL), b2 = await p.evaluate(L => window.__lrT.paceAt(L, false), PL); nPace++;
+        PL.forEach((L, k) => { if (Math.abs(a[k] - b2[k]) > 1e-9) bad.push([id, L, 'pace', 'route pace changes with the dungeon switch', a[k].toFixed(3), b2[k].toFixed(3)]); }); }
       // a ready hand-in anywhere in the capital you're in shows on this visit (Jun 30 Nov: A Strange Request in Orgrimmar)
       const cityChk = (r1, L, mode) => { if (!r1 || !r1.cz) return; nCity++; r1.ready.forEach(q => { const x = QA[q];
         if (x && x[9] === r1.cz && x[18] && x[18][2] && !(x[3] && x[3] !== R.fac[0]) && !r1.tin.includes(q) && !r1.rh.includes(q) && !r1.vt.includes(q) && !r1.tt.includes(q))
@@ -494,7 +500,7 @@ let PORT;
   };
   const N = 4, parts = Array.from({ length: N }, (_, k) => ids.filter((_, i) => i % N === k));
   await Promise.all(parts.map(worker));
-  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy, 'city visits', nCity, '"Also turn in here" holds', nHold, 'stops finished with clicks', nFol, '(into another part', nFolP + ')', 'pickup ticks', nTick, 'lines ticked one at a time', nTall, 'saved cases', nCase, 'abandon lists', nAb);
+  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy, 'city visits', nCity, '"Also turn in here" holds', nHold, 'stops finished with clicks', nFol, '(into another part', nFolP + ')', 'pickup ticks', nTick, 'lines ticked one at a time', nTall, 'saved cases', nCase, 'abandon lists', nAb, 'route paces', nPace);
   const kinds = {}; bad.forEach(x => kinds[x[3]] = (kinds[x[3]] || 0) + 1);
   console.log('PROBLEMS', bad.length, JSON.stringify(kinds));
   const byQ = {}; bad.forEach(x => { const k = x[3] + ' | ' + x[5] + ' (' + x[4] + ')'; byQ[k] = (byQ[k] || 0) + 1; });
