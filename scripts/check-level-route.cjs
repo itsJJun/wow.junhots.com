@@ -51,6 +51,9 @@ const HOOK = `
     // tick each line of the first K stops shown, one at a time, then untick it (Jun 29 Nov: ticking A New Cloak's Sheen
     // turned Alpha Strike to "skip"): no other stop may change. You stand at the stop you're at (your file doesn't move).
     // a saved case (scripts/route-cases): your game file's quests and where you stood
+    // where a saved case puts you: is there a trip back, and the zone of its first stop (or of where you left off, without one)
+    caseAt: function () { render(); var z = function (st) { var w = st && stW(st); return w ? zn(w.z) : null; };
+      return { trip: !!(pick && skipStop), first: hereStop ? hereStop.num + ' ' + hereStop.title : null, firstZone: z(hereStop) }; },
     setCase: function (c) {
       logQ = new Map(); c.log.forEach(function (x) { logQ.set(x.id, { ready: x.ready, obj: x.obj, title: '' }); });
       snap = { name: 'T', level: c.level, xp: c.xp || 0, xpMax: c.xpMax || 0, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
@@ -326,6 +329,12 @@ let PORT;
       for (const f of fs.readdirSync(path.join(__dirname, 'route-cases')).filter(f => f.endsWith('.json'))) {
         const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'route-cases', f))); if (c.route !== id) continue;
         await p.evaluate(c => window.__lrT.setCase(c), c); nCase++;
+        // (each case says what it sets up, and fails loudly once today's route no longer puts you there: a case whose game
+        // file drifts with the route data tests nothing and passes; 14 Dec, fel-essence-zone had you past Blasted Lands)
+        { const su = c.setup, at = await p.evaluate(() => window.__lrT.caseAt());
+          if (!su) bad.push([id, c.level, 'case ' + f, 'saved case: no setup to check', '', c.note]);
+          else if (su.trip != null && su.trip !== at.trip || su.firstZone && su.firstZone !== at.firstZone)
+            bad.push([id, c.level, 'case ' + f, 'saved case: no longer sets up its situation', JSON.stringify(su), 'trip ' + at.trip + ', first stop ' + at.first + ' (' + at.firstZone + ')']); }
         cityChk(await p.evaluate(() => window.__lrT.rhNow()), c.level, 'case ' + f);
         (await p.evaluate(() => window.__lrT.goOrder()) || []).forEach(x => bad.push([id, c.level, 'case ' + f, 'going back: stops not listed in the order you do them', x[0], x[1] + ' / ' + x[2]]));
         if (c.tick) { const ta = await p.evaluate(c => window.__lrT.tickAll(3, 12, -1, c.tick), c);
