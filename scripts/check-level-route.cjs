@@ -230,8 +230,6 @@ const HOOK = `
       return out;
     },
     // where on the trip (0 = first stop) each of these quests is handed in (-1: not on the trip)
-    // the first trip stop in one of these zones (-1: none)
-    zoneAt: function (zs) { var seq = goSeq().filter(function (x) { return x !== skipStop; }); for (var k = 0; k < seq.length; k++) { var w = stW(seq[k]); if (w && zs.indexOf(zn(w.z)) >= 0) return k; } return -1; },
     tinAt: function (qs) { var seq = goSeq().filter(function (x) { return x !== skipStop; }); return qs.map(function (q) {
       for (var k = 0; k < seq.length; k++) if (seq[k].rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.t === 'turnin' && s.q === q; }); })) return k; return -1; }); },
     // going back: each part's going-back stops are listed in the order you do them (Jun 30 Nov: a trip line between two
@@ -332,11 +330,8 @@ let PORT;
         if (c.hold) { await p.evaluate(c => window.__lrT.setCase(c), c); const hd = await p.evaluate(c => window.__lrT.hold(c.hold, 8), c); nHold++;
           if (!hd || !hd.n) bad.push([id, c.level, 'case ' + f, 'saved case: no "Also turn in here" at that stop', c.hold, hd && hd.at]);
           else hd.bad.forEach(x => bad.push([id, c.level, 'case ' + f].concat(x))); }
-        // otw.by: by that trip stop; otw.before: before the trip's first stop in one of those zones (a stop number moves
-        // whenever the route gains or loses lines before it; the zone order is what the case is about)
         if (c.otw) { await p.evaluate(c => window.__lrT.setCase(c), c); const at = await p.evaluate(c => window.__lrT.tinAt(c.otw.q), c);
-          const zb = c.otw.before ? await p.evaluate(c => window.__lrT.zoneAt(c.otw.before), c) : -1, by = c.otw.before ? (zb < 0 ? Infinity : zb - 1) : c.otw.by;
-          at.forEach((k, n) => { if (k < 0 || k > by) bad.push([id, c.level, 'case ' + f, 'going back: ready hand-in on the way listed later', c.otw.q[n], 'trip stop ' + k + ', want by ' + (c.otw.before ? by + ' (before ' + c.otw.before.join('/') + ')' : by)]); }); }
+          at.forEach((k, n) => { if (k < 0 || k > c.otw.by) bad.push([id, c.level, 'case ' + f, 'going back: ready hand-in on the way listed later', c.otw.q[n], 'trip stop ' + k + ', want by ' + c.otw.by]); }); }
         if (c.follow) { await p.evaluate(c => window.__lrT.setCase(c), c); const fo = await p.evaluate(n => window.__lrT.follow(n), c.follow);
           if (!fo || !fo.parts) bad.push([id, c.level, 'case ' + f, 'saved case: no going-back stop in another part reached', c.follow, fo && fo.n]);
           else { nFol += fo.n; nFolP += fo.parts; fo.bad.forEach(x => bad.push([id, c.level, 'case ' + f].concat(x))); } }
