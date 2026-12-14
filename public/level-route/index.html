@@ -2461,12 +2461,18 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     return true;
   }
 
-  // the route's own XP per second around each level (its plan: travel + objectives + talking), worked out once
+  // the route's own XP per second around each level (its plan: travel + objectives + talking), worked out once, on the
+  // route file's own levels (s._lv0): the levels applyHide shifts (drop quests you don't hold, dungeons off) change with
+  // what you tick, and this is cached for the page's life, so it is the same yardstick whatever the page showed first.
+  // The guide addon carries the same numbers (scripts/guide_hearth_skip.cjs runs this function).
   function lvPace(L) {
     if (!R._pace || R._pace.id !== R.id) {
-      var st = R.steps.slice(0, R.n0), pl = T.plan(st, { race: R.race, cls: R.cls, fac: R.fac[0], known: null }, zn), xp = [], sec = [];
-      st.forEach(function (s, i) { var l = Math.floor(s.lv || 1); xp[l] = (xp[l] || 0) + (s.t === 'turnin' ? s.xp || 0 : 0);
-        sec[l] = (sec[l] || 0) + (pl.travel[i] ? pl.travel[i].secs : 0) + (s.t === 'do' ? (s.ds != null ? s.ds : 60) : s.t === 'accept' || s.t === 'turnin' ? 10 : 0); });
+      var st = R.steps.slice(0, R.n0), lv1 = st.map(function (s) { return s.lv; }), xp = [], sec = [], pl;
+      st.forEach(function (s) { if (s._lv0 != null) s.lv = s._lv0; });
+      try { pl = T.plan(st, { race: R.race, cls: R.cls, fac: R.fac[0], known: null }, zn);
+        st.forEach(function (s, i) { var l = Math.floor(s.lv || 1); xp[l] = (xp[l] || 0) + (s.t === 'turnin' ? s.xp || 0 : 0);
+          sec[l] = (sec[l] || 0) + (pl.travel[i] ? pl.travel[i].secs : 0) + (s.t === 'do' ? (s.ds != null ? s.ds : 60) : s.t === 'accept' || s.t === 'turnin' ? 10 : 0); });
+      } finally { st.forEach(function (s, i) { s.lv = lv1[i]; }); }
       R._pace = { id: R.id, xp: xp, sec: sec };
     }
     var P = R._pace, X = 0, S = 0; for (var l = L - 1; l <= L + 1; l++) { X += P.xp[l] || 0; S += P.sec[l] || 0; }
