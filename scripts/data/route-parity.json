@@ -706,7 +706,7 @@
   },
   "page:lvPace": {
    "addon": "Core.lua Pace (the route XP per second around your level)",
-   "fp": "bc2ae088a66b",
+   "fp": "8c95e5dc5dcc",
    "status": "live",
    "test": "pull_far_test"
   },
