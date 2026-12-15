@@ -751,7 +751,8 @@ def export_givers():
     qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
     ap = os.path.join(DATA, 'quests-all.json')
     if not (os.path.exists(qp) and os.path.exists(ap)): return None, 0
-    Q = json.load(open(qp, encoding='utf-8'))['Quest']
+    QDB = json.load(open(qp, encoding='utf-8'))
+    Q = QDB['Quest']
     qa = json.load(open(ap, encoding='utf-8'))['q']
     def npcs(v):   # ({npcs}, {objects}, {items}) as a list or a {"1": ...} table
         if isinstance(v, dict): v = v.get('1')
@@ -768,12 +769,52 @@ def export_givers():
     for n in sorted(set(gives) | set(takes)):
         b.append('[%d]={{%s},{%s}},\n' % (n, ','.join(map(str, sorted(gives.get(n, [])))), ','.join(map(str, sorted(takes.get(n, []))))))
     b.append('}\n')
+    # objects (0.3.139, Questie's object tooltips, VS-QUESTIE.md): what a poster, a chest or a crate has for you, by the
+    # name the game shows on its tooltip (the tooltip has no id). [object name] = { {zone, kind, quest, objective, item},
+    # ... }: kind "g" it gives the quest, "t" takes it, "i" drops the quest's item (objective = the item's name, item = its
+    # id), "o" is the quest's objective itself (objective = Questie's words for it, or nil). zone = the object's zone (the
+    # game's area id, ns.ZONE): one name in several zones ("Wanted Poster") counts only in the zone you are in.
+    O, I = QDB['Object'], QDB['Item']
+    known = {int(k) for k, x in qa.items() if x[0]}
+    objs = collections.defaultdict(set)
+    for oid, o in O.items():
+        n, z = o.get('1'), o.get('5') or 0
+        if not n or not isinstance(z, int): continue
+        for q in o.get('2') or []:
+            if q in known: objs[n].add((z, 'g', q, None, None))
+        for q in o.get('3') or []:
+            if q in known: objs[n].add((z, 't', q, None, None))
+    for k, x in Q.items():
+        if int(k) not in known: continue
+        ob = x.get('10') or {}
+        if isinstance(ob, list): ob = {str(i + 1): v for i, v in enumerate(ob)}
+        for c in ob.get('2') or []:
+            o = c and O.get(str(c[0]))
+            if o and o.get('1') and isinstance(o.get('5') or 0, int):
+                objs[o['1']].add((o.get('5') or 0, 'o', int(k), c[1] if len(c) > 1 and isinstance(c[1], str) and c[1] else None, None))
+        for it in ob.get('3') or []:
+            iv = it and I.get(str(it[0])) or {}
+            if not iv.get('1'): continue
+            for od in iv.get('3') or []:
+                o = O.get(str(od))
+                if o and o.get('1') and isinstance(o.get('5') or 0, int): objs[o['1']].add((o.get('5') or 0, 'i', int(k), iv['1'], it[0]))
+    b.append('-- [object name] = { {zone, "g" gives | "t" takes | "i" drops its item | "o" is its objective, quest, objective, item id}, ... }\nns.QOBJ = {\n')
+    for n in sorted(objs):
+        rows = sorted(objs[n], key=lambda e: (e[1], e[2], e[0], e[3] or '', e[4] or 0))
+        b.append('[%s]={%s},\n' % (lua(n), ','.join(lua([e[0], e[1], e[2]] + ([e[3], e[4]] if e[4] else [e[3]] if e[3] else [])) for e in rows)))
+    b.append('}\n')
+    # items that start a quest (the game says "This Item Begins a Quest", not which): [item id] = quest
+    b.append('-- [item id] = the quest it starts\nns.QSTARTI = {\n')
+    for i in sorted(I, key=int):
+        q = I[i].get('5')
+        if isinstance(q, int) and q in known: b.append('[%s]=%d,\n' % (i, q))
+    b.append('}\n')
     return ''.join(b), len(set(gives) | set(takes))
 
 
 # (file, tables) packed after they're written (Pack.lua): only tables nothing goes through whole (no pairs/next/#).
 # (Data_Gear.lua's GI: in export_gear, so check_guide_gear.py's --fix writes it packed too; Items.lua: in main)
-PACKED = [('Data_Mobs.lua', ['QMOB']), ('Data_Givers.lua', ['QGIVE']),
+PACKED = [('Data_Mobs.lua', ['QMOB']), ('Data_Givers.lua', ['QGIVE', 'QOBJ', 'QSTARTI']),
           ('Data_Quests.lua', ['QTEXT', 'QREP']), ('Data_L60.lua', ['L60']), ('Data_Names.lua', ['Q', 'HOW', 'WALK'])]
 
 
