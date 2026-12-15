@@ -35,7 +35,7 @@ def main():
     L.execute(MOCK)
     ns = L.eval('{}')
     for f in files:
-        if f not in ('Paste.lua',) and not f.startswith('Data_') and f not in ('Core.lua', 'Plan.lua', 'Items.lua', 'Vendors.lua'): continue
+        if f not in ('Paste.lua',) and not f.startswith('Data_') and f not in ('Pack.lua', 'Core.lua', 'Plan.lua', 'Items.lua', 'Vendors.lua'): continue
         chunk = L.eval('function(src, name, ns) local f = assert(loadstring(src, name)); return f("JunhotsGuide", ns) end')
         chunk(z.read(names[f]).decode('utf-8', 'replace'), f, ns)
     # the version the download says it is (window title when the game can't say, the save the website reads) is its

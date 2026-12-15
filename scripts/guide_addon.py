@@ -22,7 +22,7 @@ NAME = 'JunhotsGuide'
 GEAR_PAGE = os.path.join(PUB, 'gear-upgrades/index.html')   # its data file: the items + our own stat weights the page uses
 SKIP_MEDIA = {'Inter-Regular.ttf'}   # not used by the addon (Medium reads better at game sizes). (Plan.lua ships empty: the website writes it, and sends it again when an update emptied it)
 T = {'accept': 'a', 'turnin': 't', 'do': 'd', 'section': 's', 'hearth': 'h', 'bind': 'b', 'fp': 'f', 'train': 'r', 'note': 'n'}
-CH = 2500   # route lines per Data_Lines_N.lua
+LINES_RNG = 64   # route lines per bucket of the packed Data_Lines.lua (0.3.138)
 
 
 def lua(v):
@@ -35,6 +35,77 @@ def lua(v):
     if isinstance(v, list): return '{' + ','.join(lua(x) for x in v) + '}'
     if isinstance(v, dict): return '{' + ','.join(('%s=%s' % (k, lua(x)) if re.match(r'^[A-Za-z_]\w*$', k) else '[%s]=%s' % (lua(k), lua(x))) for k, x in v.items()) + '}'
     raise TypeError(v)
+
+
+# ---------- packed tables (0.3.138: memory) ----------
+# A big data table goes in as text: "\n<key>\t<value as Lua>" entries in a few dozen long strings (buckets), read
+# one entry at a time in game the first time it's asked for (Pack.lua). Same Lua text as the table had, so the same values.
+def pack_hash(k):
+    """A text key's bucket sum: the same as Pack.lua's Hash."""
+    b = k.encode('utf-8')
+    h = len(b)
+    for c in b: h = (h * 31 + c) % 1000003
+    return h
+
+
+def pack_lua(name, entries, nb=64, rng=0):
+    """[(key, value's Lua text)] -> the ns.Pack(...) call that makes ns[name]. rng > 0: a key's bucket is key // rng (runs
+    of numbers stay together: a route's lines); else key % nb, or pack_hash(key) % nb for text keys."""
+    tk = {isinstance(k, str) for k, _ in entries}
+    if len(tk) != 1: sys.exit('pack %s: keys must be all numbers or all text' % name)
+    tk = tk.pop()
+    if rng: nb = max(k for k, _ in entries) // rng + 1
+    bk = [[] for _ in range(nb)]
+    for k, v in entries:
+        ks = k if tk else str(k)
+        if not tk and (not isinstance(k, int) or k < 0): sys.exit('pack %s: key %r is not a whole number' % (name, k))
+        if any(c in ks for c in '\t\n\r') or any(c in v for c in '\n\r'): sys.exit('pack %s: key %r has a tab or line break' % (name, k))
+        bk[pack_hash(k) % nb if tk else (k // rng if rng else k % nb)].append('\n%s\t%s' % (ks, v))
+    out = []
+    for b in bk:
+        t = ''.join(b)
+        if not t: out.append('""'); continue
+        lv = 1   # (never level 0: Lua 5.1 refuses "[[" inside [[...]], reviewer 0.3.138)
+        while (t + ']' + '=' * lv + ']').find(']' + '=' * lv + ']') != len(t): lv += 1
+        out.append('[%s[\n%s]%s]' % ('=' * lv, t, '=' * lv))
+    return 'ns.Pack(%s, %d, %d, {\n%s,\n}%s)\n' % (lua(name), nb, rng, ',\n'.join(out), ', true' if tk else '')
+
+
+def lua_unquote(s):
+    """A key lua() wrote ("..." with \\ \" \n escapes) -> the text."""
+    return re.sub(r'\\(.)', lambda m: '\n' if m.group(1) == 'n' else m.group(1), s[1:-1])
+
+
+def pack_block(text, name, nb=64):
+    """Turn the 'ns.<name> = {' ... '}' block that lua() wrote in a data file into its ns.Pack call (same keys, same
+    values). Stops the build if the block isn't plain [key]=value entries."""
+    head = 'ns.%s = {\n' % name
+    i = text.find(head)
+    if i < 0 or text.find(head, i + 1) >= 0: sys.exit('pack %s: no single "%s" block' % (name, head.strip()))
+    j, depth, q, ents, st = i + len(head), 1, False, [], i + len(head)
+    while True:
+        c = text[j]
+        if q:
+            if c == '\\': j += 1
+            elif c == '"': q = False
+        elif c == '"': q = True
+        elif c == '-' and text[j + 1] == '-': sys.exit('pack %s: a comment inside the table' % name)
+        elif c == '{': depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 0: ents.append(text[st:j]); break
+        elif c == ',' and depth == 1: ents.append(text[st:j]); st = j + 1
+        j += 1
+    entries = []
+    for e in ents:
+        e = e.strip()
+        if not e: continue
+        m = re.match(r'^\[(\d+)\]=(.*)$', e, re.S) or re.match(r'^\[("(?:[^"\\]|\\.)*")\]=(.*)$', e, re.S) or re.match(r'^([A-Za-z_]\w*)=(.*)$', e, re.S)
+        if not m: sys.exit('pack %s: an entry that is not [key]=value: %s' % (name, e[:80]))
+        k = m.group(1)
+        k = int(k) if k.isdigit() else lua_unquote(k) if k.startswith('"') else k
+        entries.append((k, ' '.join(x.strip() for x in m.group(2).split('\n')).strip()))
+    return text[:i] + pack_lua(name, entries, nb) + text[j + 1:].lstrip('\n')
 
 
 LOOT_AR = 668 / 1002
@@ -191,10 +262,8 @@ def export(data_dir):
             rec[8] = dict(rec[8] or {}, wi=1)   # (wi: the spot is the way in, not the place itself)
     hdr = '-- Made by scripts/guide_addon.py (wow.junhots.com) from the website\'s route files. Do not edit by hand.\nlocal _, ns = ...\n'
     out = {}
-    for i in range(0, len(lines), CH):
-        b = [hdr, 'local L = ns.LINES or {}; ns.LINES = L\n', 'local function add(t) L[#L + 1] = t end\n']
-        b += ['add(' + lua(rec) + ')\n' for rec in lines[i:i + CH]]
-        out['Data_Lines_%d.lua' % (i // CH + 1)] = ''.join(b)
+    # (0.3.138: packed, 64 lines a bucket, so a route's runs of lines sit together; Core's Decode reads only its route's)
+    out['Data_Lines.lua'] = hdr + '-- the route lines, all routes: [n] = {type, quest, zone, x, y, map, world x, world y, extra}\n' + pack_lua('LINES', [(k + 1, lua(rec)) for k, rec in enumerate(lines)], rng=LINES_RNG)
 
     def placeOf(m, who):
         if not who: return None
@@ -339,14 +408,18 @@ def export(data_dir):
             fill_spots(qa, qdb0)
             real_spots(qa, qdb0)
         def spot(v): return [None] * 3 if not (v and len(v) > 2 and v[2]) else [v[2][0], int(round(v[2][1])), int(round(v[2][2]))]
-        b = [hdr, 'local Q = {}; ns.QA = Q\n']
+        b, qrec = [hdr], {}
         for q in sorted(qa, key=int):
             x = qa[q]
             if not x[0]: continue
             rec = [x[0], x[1] or 0, x[2] or 0, x[3] or None, x[8] or None, x[9] or None] + spot(x[18]) + [x[17] or 0, x[21] or 0, x[12] or None,
                    x[4] or None, x[5] or None] + spot(x[19]) + [x[15] or None] + spot(x[16]) + [x[20], x[10] or None, x[11] or None, x[13] or None, x[14] or None]
             while rec and rec[-1] is None: rec.pop()
-            b.append('Q[%d]=%s\n' % (int(q), lua(rec)))
+            qrec[int(q)] = rec
+        # (0.3.138: packed, read a quest the first time it's asked for; the few places that went through every quest
+        # use the lists qa_lists makes here instead)
+        b.append(pack_lua('QA', [(q, lua(r)) for q, r in sorted(qrec.items())]))
+        b.append(qa_lists(qrec))
         # breadcrumbs (Questie's Forever database: breadcrumbForQuestId and the target's breadcrumbs list): a quest
         # that only sends you to another one. The game takes it away once you have that one in your log or done, but
         # never marks it done, so without this the guide kept sending you to it (Jun 6 Dec: Yuka Screwspigot with
@@ -597,7 +670,7 @@ def export_gear(db):
                                                    lua(w[0]), lua(w[1]), lua(x.get('cm'))))
         n += 1
     b.append('}\n')
-    return ''.join(b), n
+    return pack_block(''.join(b), 'GI'), n   # (0.3.138: the items packed: read one the first time a reward asks)
 
 
 def export_mobs():
@@ -698,6 +771,47 @@ def export_givers():
     return ''.join(b), len(set(gives) | set(takes))
 
 
+# (file, tables) packed after they're written (Pack.lua): only tables nothing goes through whole (no pairs/next/#).
+# (Data_Gear.lua's GI: in export_gear, so check_guide_gear.py's --fix writes it packed too; Items.lua: in main)
+PACKED = [('Data_Mobs.lua', ['QMOB']), ('Data_Givers.lua', ['QGIVE']),
+          ('Data_Quests.lua', ['QTEXT', 'QREP']), ('Data_L60.lua', ['L60']), ('Data_Names.lua', ['Q', 'HOW', 'WALK'])]
+
+
+def qa_lists(qrec):
+    """The lists the Guide used to make by going through every quest in ns.QA (it's packed now, 0.3.138: going
+    through it would read all 6,000). Each is what that loop made, from the same values ({q: the quest's QA record}):
+      ns.QEITHER  Core's EitherDone: [quest] = the quests that have it in a one-of pre-quest list of 2 or more
+      ns.QUNLOCK  Live's Unlocks: [quest] = the quests (not flag 8) that need it, all-of or one-of
+      ns.QBYCONT  Live's side trips: [continent] = {[level] = quests}: flags 0, seconds known, objectives' continent
+                  known (or 0 s), given and handed in on that continent
+      ns.QIGIVER  Use's GiverQuest: [giver name, lower case] = the quest an item (a giver with no zone) starts, -1 if more
+      ns.QPINS    Givers' QuestPins: [side ("A", "H", "-" both)] = {[min level] = quests} (not flag 8)"""
+    def f(r, i): return r[i - 1] if len(r) >= i else None
+    def num(v): return float(lua(v)) if isinstance(v, float) else v   # (the value as the data file has it)
+    def has(m, b): return (int(m or 0) // b) % 2 == 1
+    def low(t): return ''.join(chr(ord(c) + 32) if 'A' <= c <= 'Z' else c for c in t).replace('\u2019', "'")   # (Lua's lower: A-Z only)
+    eit, unl, byc, igv, pins = collections.defaultdict(list), collections.defaultdict(list), {}, {}, {}
+    for q, r in sorted(qrec.items()):
+        g = f(r, 24)
+        if g and len(g) > 1:
+            for p in g: eit[p].append(q)
+        if not has(f(r, 11), 8):
+            for l in (f(r, 23) or [], f(r, 24) or []):
+                for p in l: unl[p].append(q)
+            pins.setdefault(f(r, 4) or '-', {}).setdefault(f(r, 3) or 0, []).append(q)
+        secs, oc, gc, ec = f(r, 22), f(r, 19), f(r, 15), f(r, 7)
+        if (f(r, 11) or 0) == 0 and secs is not None and (oc is not None or secs == 0) and gc is not None and gc == ec:
+            byc.setdefault(gc, {}).setdefault(math.floor(num(f(r, 2) or 0)), []).append(q)
+        gv = f(r, 13)
+        if isinstance(gv, str) and f(r, 14) is None:
+            k = low(gv)
+            igv[k] = -1 if k in igv else q
+    def lists(d): return '{' + ','.join('[%s]=%s' % (lua(k), lua(v)) for k, v in sorted(d.items())) + '}'
+    def nest(d): return '{' + ','.join('[%s]=%s' % (lua(k), lists(v)) for k, v in sorted(d.items())) + '}'
+    return ('ns.QEITHER = %s\nns.QUNLOCK = %s\nns.QBYCONT = %s\nns.QPINS = %s\nns.QIGIVER = {\n%s}\n'
+            % (lists(eit), lists(unl), nest(byc), nest(pins), ''.join('[%s]=%d,\n' % (lua(k), v) for k, v in sorted(igv.items()))))
+
+
 def toc_with(toc, data_files):
     """The .toc's file list: the data files of this build first, then the code files it already lists."""
     head, code = [], []
@@ -705,7 +819,8 @@ def toc_with(toc, data_files):
         if ln.startswith('#') or not ln.strip(): head.append(ln) if not code else None
         elif not ln.startswith('Data_'): code.append(ln.strip())
     while head and not head[-1].strip(): head.pop()
-    return '\n'.join(head) + '\n\n' + '\n'.join(data_files + code) + '\n'
+    first = [c for c in code if c == 'Pack.lua']   # (the packed tables' reader: before the data files that use it)
+    return '\n'.join(head) + '\n\n' + '\n'.join(first + data_files + [c for c in code if c not in first]) + '\n'
 
 
 L60_CLASSES = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman', 'Mage', 'Warlock', 'Druid']
@@ -985,6 +1100,10 @@ def main():
     data['Data_Mobs.lua'], nmq, nmm = export_mobs()
     giv, ngiv = export_givers()
     if giv: data['Data_Givers.lua'] = giv
+    # (0.3.138, board 15 Dec: memory) the big keyed tables go in packed: read an entry the first time it's asked for
+    for fn, names in PACKED:
+        for nm in names:
+            if fn in data: data[fn] = pack_block(data[fn], nm)
     toc = open(os.path.join(ADDON, NAME + '.toc'), encoding='utf-8').read()
     ver = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
     files = {}
@@ -998,7 +1117,9 @@ def main():
     core, nv = re.subn(rb'^ns\.VERSION = "[^"]*"', b'ns.VERSION = "' + ver.encode() + b'"', files['Core.lua'], count=1, flags=re.M)
     if nv != 1: sys.exit('Core.lua has no ns.VERSION line to stamp')
     files['Core.lua'] = core
-    files[NAME + '.toc'] = toc_with(toc, sorted(k for k in data if k.startswith('Data_Lines_')) + ['Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + (['Data_L60.lua'] if 'Data_L60.lua' in data else []) + ['Data_Mobs.lua'] + (['Data_Givers.lua'] if 'Data_Givers.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
+    for nm in ('ITEMICON', 'ITEMID'):   # (0.3.138: quest item icons and ids by name, packed: tools/make_item_icons.py writes them plain)
+        files['Items.lua'] = pack_block(files['Items.lua'].decode('utf-8'), nm).encode()
+    files[NAME + '.toc'] = toc_with(toc, ['Data_Lines.lua', 'Data_Names.lua', 'Data_Routes.lua'] + (['Data_Drops.lua'] if 'Data_Drops.lua' in data else []) + (['Data_Quests.lua'] if 'Data_Quests.lua' in data else []) + (['Data_L60.lua'] if 'Data_L60.lua' in data else []) + ['Data_Mobs.lua'] + (['Data_Givers.lua'] if 'Data_Givers.lua' in data else []) + (['Data_Gear.lua'] if ngear else [])).encode()
     for k, v in data.items(): files[k] = v.encode()
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:

@@ -16,7 +16,7 @@ emptier than the real one, so the budget is a warning line, not the game's exact
 Functions the stand-in does not know return a "stub" (callable, indexable, returns nil). An error that comes from a stub
 (arithmetic/compare on one) is a gap in the stand-in, reported as a note, never as the addon's fault.
 """
-import os, re, sys, time
+import json, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -703,8 +703,11 @@ return GAME
 '''
 
 
-def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=None):
-    """Load one addon (plus `others` loaded before it) in the stand-in; add findings to `rep`."""
+def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=None, mem_only=False):
+    """Load one addon (plus `others` loaded before it) in the stand-in; add findings to `rep`. Returns its memory
+    {'files_kb': its files + saved variables, 'login_kb': and after login + 5 s of timers} (KB, after a full collect,
+    over what the stand-in and `others`' files held before it). With `others`, login_kb has their login work in it
+    too: memory_check runs it alone. mem_only: stop after login (no in-world walk, no checks)."""
     try:
         import lupa.luajit21 as L
     except ImportError:
@@ -750,7 +753,10 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
       return true, ""
     end''')
     total_load, svnames = 0.0, []
+    memc = lua.eval('function() collectgarbage("collect"); collectgarbage("collect"); return collectgarbage("count") end')
+    mem = {}
     for d in addons:
+        if d == addon_dir: mem['before'] = memc()
         an = os.path.basename(os.path.normpath(d))
         files, meta = FP.toc_files(d, next(os.path.join(d, f) for f in os.listdir(d) if f.lower() == an.lower() + '.toc'))
         game.meta[an] = lua.table_from({'Version': meta.get('Version', ''), 'Title': meta.get('Title', an)})
@@ -774,6 +780,7 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
                       'setfenv(f, game.Env("SavedVariables")); return (pcall(f)) end')(game, src)
         if not ok:
             rep.warn(f'could not read saved variables {sv}')
+    mem['files_kb'] = round(memc() - mem['before'])
     nrun0 = len(game.runs)
     for d in addons:
         game.Fire('ADDON_LOADED', os.path.basename(os.path.normpath(d)))
@@ -783,6 +790,10 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     for e in ('QUEST_LOG_UPDATE', 'BAG_UPDATE_DELAYED', 'ZONE_CHANGED_NEW_AREA', 'UPDATE_FACTION', 'PLAYER_TARGET_CHANGED'):
         game.Fire(e)
     game.Timers(5)
+    mem['login_kb'] = round(memc() - mem['before'])
+    out = {'files_kb': mem['files_kb'], 'login_kb': mem['login_kb']}
+    if mem_only:
+        return out
     nworld = len(game.runs)
     game.AnchorLint(name)   # the layout after login
     saveddata.base(lua, game, svnames)
@@ -853,6 +864,30 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
         ws = [a for a in w.keys() if a != 'SavedVariables']
         if len(ws) > 1 and name in ws and str(k) not in ('JunhotsKit',):
             rep.err(f'load test: global {k} written by {", ".join(sorted(ws))}')
+    return out
+
+
+MEM_BUDGET = os.path.join(HERE, 'memory_budget.json')
+def memory_check(addon_dir, rep, svs=(), player=None, char=None):
+    """The addon's memory against its line in memory_budget.json (board 15 Dec, Guide 0.3.138: so it can't creep back
+    up unseen). Loaded alone (no `others`), so login_kb is only its own work. An addon with no line: just reported."""
+    name = os.path.basename(os.path.normpath(addon_dir))
+    try:
+        scratch = type(rep)(name)   # (its findings are the load test's, already in rep: only the numbers are wanted here)
+        got = run(addon_dir, scratch, svs=svs, player=player, char=char, mem_only=True)
+    except Exception as e:   # (a stand-in failure is the load test's to report, not this line's)
+        rep.note(f'memory: not measured ({e})'); return None
+    if not got: return None
+    budget = (json.load(open(MEM_BUDGET)) if os.path.exists(MEM_BUDGET) else {}).get(name)
+    msg = f"memory (alone in the stand-in, after a full collect): {got['files_kb'] / 1024:.1f} MB after its files and saved variables, {got['login_kb'] / 1024:.1f} MB after login"
+    if not budget:
+        rep.note(msg + ' (no budget line in memory_budget.json)'); return got
+    over = [f"{k} {got[k] / 1024:.1f} MB > budget {budget[k] / 1024:.1f} MB" for k in ('files_kb', 'login_kb') if k in budget and got[k] > budget[k]]
+    if over:
+        rep.err(msg + '. Over the budget: ' + '; '.join(over) + '. Find what grew (lt_mem PERFILE/SIZES) or, if it must, raise the line in scripts/addon_gate/memory_budget.json with why')
+    else:
+        rep.note(msg + f" (budget {budget.get('files_kb', 0) / 1024:.1f} / {budget.get('login_kb', 0) / 1024:.1f} MB)")
+    return got
 
 
 def set_player(lua, game, path, rep):
