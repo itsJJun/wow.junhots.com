@@ -3548,9 +3548,28 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // travel than the order above (orderSecs: from where you are to the stop you go on from). The Guide's own rule
   // (Core.lua TripNext): timed on the route CI's progress states, its first stop was 11.6 s a trip less travel than the
   // page's (board, 14 Dec). A dungeon stop keeps its place (dunFix: pickups first, one visit).
+  // (the choice holds until newer game files say where you are, as the nearby-first order's: a tick, you still stand where
+  // the file had you, never moves another stop first. CI order check, Human Hunter: ticking the pickups at Auberdine, the
+  // stop you stood at, put Washed Ashore before The Red Crystal. Kept per file and place, the last 40)
   function zoneFirst(seq, L) {
     var wh = snap && snap.where;
     if (!wh || wh.cont == null || wh.wx == null || !wh.zone || seq.length < 2) return seq;
+    var zk = [wh.cont, Math.round(wh.wx), Math.round(wh.wy), snap.t || 0, snap.done ? snap.done.length : 0].join(':'), zm = null;
+    try { zm = JSON.parse(ls.get('lr.zonef.' + R.id) || 'null'); } catch (e) {}
+    if (!zm || !zm.m) zm = { m: {}, o: [] };
+    if (zm.m[zk] !== undefined) {
+      var gk = zm.m[zk], kk = gk == null ? -1 : seq.findIndex(function (st) { return zfKey(st) === gk; });
+      if (kk <= 0) return seq;
+      var nk = seq.slice(); nk.unshift(nk.splice(kk, 1)[0]); return nk;
+    }
+    var out = zoneFirst0(seq, L, wh);
+    zm.m[zk] = out !== seq ? zfKey(out[0]) : null; zm.o.push(zk); while (zm.o.length > 40) delete zm.m[zm.o.shift()];
+    ls.set('lr.zonef.' + R.id, JSON.stringify(zm));
+    return out;
+  }
+  // (a stop by its first route line: stop numbers move when lines from your log are added)
+  function zfKey(st) { var r = st.rows.find(function (r) { return r.k === 'step' && r.i < R.n0; }); return r ? r.i : 't' + st.title; }
+  function zoneFirst0(seq, L, wh) {
     var can = function (s) {
       if (!s.q || doneQ.has(s.q) || TT[s.q] || rdOff(s)) return false;
       var lq = logQ.get(s.q), m = M.quests[s.q];
