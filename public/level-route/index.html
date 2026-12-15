@@ -3537,9 +3537,46 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     best.sts = farCut(best.sts, L, PACE, frozen, nearYou);   // (in the order you'll go: the travel each visit adds)
     best.sts = dunFix(best.sts, frozen);   // (dungeons: pickups first, one visit; whichever order won)
     best.sts = hereFirst(best.sts);   // (your log's quests in the zone you are in, from later on the route: first, when no more travel)
+    best.sts = zoneFirst(best.sts, L);   // (the nearest stop in the zone you are in that you can do now: first, when less travel)
     if (!best.sts.length) return;
     best.st = best.sts[0];
     pick = best; skipStop = hereStop; hereStop = best.st; here = best.st.rows[0].n;
+  }
+
+  // the trip back starts at the nearest of its stops in the zone you are in whose next line you can do now (a hand-in
+  // of a finished quest, a line of a quest in your log, a pickup whose quests before it are done), when that is less
+  // travel than the order above (orderSecs: from where you are to the stop you go on from). The Guide's own rule
+  // (Core.lua TripNext): timed on the route CI's progress states, its first stop was 11.6 s a trip less travel than the
+  // page's (board, 14 Dec). A dungeon stop keeps its place (dunFix: pickups first, one visit).
+  function zoneFirst(seq, L) {
+    var wh = snap && snap.where;
+    if (!wh || wh.cont == null || wh.wx == null || !wh.zone || seq.length < 2) return seq;
+    var can = function (s) {
+      if (!s.q || doneQ.has(s.q) || TT[s.q] || rdOff(s)) return false;
+      var lq = logQ.get(s.q), m = M.quests[s.q];
+      if (s.t === 'turnin') return !!lq && (lq.ready || !(m && (m[8] || []).length));
+      if (lq) return true;
+      if (s.t !== 'accept' || !m) return false;
+      var p = m[9] || [[], []];
+      return (m[2] || 0) <= L && p[0].every(function (y) { return doneQ.has(y); }) && (!p[1].length || p[1].some(function (y) { return doneQ.has(y); }));
+    };
+    var c = [];
+    seq.forEach(function (st, k) {
+      var w = stW(st); if (!k || !w || !w.w || w.w[0] !== wh.cont || zn(w.z) !== wh.zone || st.loc && st.loc.dun) return;
+      var r = st.rows.find(function (r) { return r.k === 'step' && !isDone(r); });
+      if (r && stepsOf(r).some(can)) c.push({ k: k, d: Math.hypot(w.w[1] - wh.wx, w.w[2] - wh.wy) });
+    });
+    if (!c.length || stW(seq[0]) && stW(seq[0]).w[0] === wh.cont && zn(stW(seq[0]).z) === wh.zone && Math.hypot(stW(seq[0]).w[1] - wh.wx, stW(seq[0]).w[2] - wh.wy) <= c.reduce(function (m, x) { return Math.min(m, x.d); }, Infinity)) return seq;
+    c.sort(function (a, b) { return a.d - b.d; });
+    // (the nearest whose lines all can go first: nothing on the trip breaks that didn't before, tripSim, the trip check's rules)
+    var b0 = tripSim(seq).bad;
+    for (var i = 0; i < c.length; i++) {
+      var nq = seq.slice(); nq.unshift(nq.splice(c[i].k, 1)[0]);
+      if (tripSim(nq).bad > b0) continue;
+      var t = orderSecs(nq, seq, wh, hereStop);
+      return t[0] < t[1] ? nq : seq;
+    }
+    return seq;
   }
 
   // quests in your log with objectives in the zone you are in, that the route only gets to after the stop you go on
