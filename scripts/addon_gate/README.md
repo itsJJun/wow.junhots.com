@@ -94,6 +94,7 @@ Disenchantry, and our 9 addons.
 - `saveddata.py` — options and resets must not wipe saved data (windows moved, every option/menu choice turned and back, resets pressed; saved tables counted around each press)
 - `clicks.py` — the blocked-clicks check: game windows with their buttons, and rules A/B/C
 - `loadtest.py` — the stand-in game (lupa LuaJIT); also runs alone: `loadtest.py <addon> --with <other addon>`
+- `memory_budget.json` — each addon's memory line (board 15 Dec, Guide 0.3.138): `loadtest.memory_check` loads the addon alone and fails the gate when it holds more than its line after its files or after login
 - `known_missing.json` — game APIs proven missing on WoW Forever
 - `kit_minor.json` — the oldest JunhotsKit MINOR an addon may ship
 - `REVIEW.md` — reviewer checklist and prompt

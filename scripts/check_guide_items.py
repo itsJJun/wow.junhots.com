@@ -55,15 +55,17 @@ def main():
     L.execute(MOCK)
     ns = L.eval('{ state = { log = {}, steps = {} }, MEDIA = {}, IsDone = function() return false end }')
     load = L.eval('function(src, name, ns) local f = assert(loadstring(src, name)); f("JunhotsGuide", ns) end')
-    for n in sorted(files):
-        if n.startswith('Data_Lines_') or n == 'Data_Names.lua': load(files[n], n, ns)
+    # (0.3.138: the data tables are packed, Pack.lua reads them; older downloads had Data_Lines_N.lua, plain)
+    for n in ['Pack.lua'] + sorted(f for f in files if f != 'Pack.lua'):
+        if n in files and (n.startswith('Data_Lines') or n in ('Pack.lua', 'Data_Names.lua')): load(files[n], n, ns)
+    if 'Pack.lua' in files: L.eval('function(ns) ns.PackAll(ns.LINES) end')(ns)
     load(files['Use.lua'], 'Use.lua', ns)
     G = L.globals()
     S = ns.state
     # the route's quest lines -> S.steps (as Core.lua decodes them) and each quest's zones (its "do" lines; else any line)
     steps, dz, anyz = [], {}, {}
     LN = ns.LINES
-    for i in range(1, len(LN) + 1):
+    for i in range(1, L.eval('function(t) local n = 0; for k in pairs(t) do if k > n then n = k end end; return n end')(LN) + 1):
         l = LN[i]
         t, q, zid = l[1], l[2], l[3]
         if q and zid and ns.ZONE[zid]:
