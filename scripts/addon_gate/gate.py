@@ -574,6 +574,7 @@ def main():
         if not a.no_load:
             import loadtest
             loadtest.run(d, rep, svs=a.sv, budget_ms=a.budget_ms, others=a.others, player=a.player)
+            loadtest.memory_check(d, rep, svs=a.sv, player=a.player)
         check_log(d, fp, rep, a.log)
         print(rep.text())
         if a.json:
