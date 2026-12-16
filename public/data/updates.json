@@ -2,6 +2,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "Says when Gear Snapshot stopped saving",
+    "text": "If Gear Snapshot is turned off in game, /reload saves your other addons but not it, so Your character stayed on an old date. The side panel now says so under it: tick Gear Snapshot in AddOns, then /reload."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "Lists you can read at a glance: the game's colours",
     "text": "The Recipes list shows a small bar of each recipe's skill colours, the way the trainer colours them (orange always gives a skill point, then yellow, green and grey), with your own skill marked on it once you load your game file. Learn from has the game's icon and its own colour for Trainer, Vendor, Drop and Quest. Once the site knows your level, quest levels are in the game's quest colours for you, and gear you can't wear yet shows its level in red.",
     "link": "/recipe/",
