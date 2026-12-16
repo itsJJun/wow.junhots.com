@@ -17,6 +17,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "Alliance players get Alliance numbers",
+    "text": "Once the site knows you play Alliance (your game file or the route's race), Mat timing, Sell spare mats, Profession leveling, Tailoring finder and Enchants use the Alliance level census and class counts instead of the Horde's."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "Hover cards on crafting mats and formula sellers",
     "text": "On Profession leveling, point at a material to see its game tooltip, or click it to open its page. On Enchants, point at a formula's price or a seller's or trainer's name to see who sells it, their town and a map."
   },

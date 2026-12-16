@@ -3468,6 +3468,33 @@ print(json.dumps([
     await pg.context().close(); await pg2.context().close();
   }
 
+  // ---- alliance: an Alliance visitor gets the Alliance census (16 Dec, board: "Alliance census and enchant demand"). The Worker
+  //      adds `alliance` to the pages' MKT_DATA and alliance + aclasses to Enchants' WF_CENSUS (src/census.js); here both are
+  //      put in by hand: a Human's Mat timing and Enchants count and name the Alliance, an Orc's stay Horde ----
+  console.log('alliance: Alliance census on Mat timing and Enchants');
+  {
+    const al = Array.from({ length: 60 }, (_, i) => (i < 20 ? 3000 : 500)), hd = Array.from({ length: 60 }, () => 1000);
+    const cls = n => ({ Warrior: n, Paladin: n, Hunter: n, Rogue: n, Priest: n, Shaman: n, Mage: n, Warlock: n, Druid: n });
+    for (const [race, fac] of [[1, 'Alliance'], [2, 'Horde']]) {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+      await ctx.addInitScript(([r, al, hd, a, h]) => { localStorage.setItem('wf-char', JSON.stringify({ level: 30, race: r, cls: 'MAGE' }));
+        window.WF_CENSUS = { snapshot: '2099-01-01', horde: hd, classes: h, alliance: al, aclasses: a }; }, [race, al, hd, cls(50000), cls(40000)]);
+      await ctx.route(/\/mat-timing\/$/, async r => { const res = await r.fetch(); const b = (await res.text()).replace(/("horde":\[[\d,]*\],)/, '$1"alliance":' + JSON.stringify(al) + ','); r.fulfill({ response: res, body: b }); });
+      await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!(window.MKT && document.getElementById('src').textContent)), 10000);
+      const mt = await pg.evaluate(() => ({ src: document.getElementById('src').textContent, h2: document.getElementById('wlFac').textContent, tot: MKT.total }));
+      const wantTot = (fac === 'Alliance' ? al : null);
+      const mOk = mt.src.includes('Census of ' + fac) && mt.h2.startsWith(fac) && (fac === 'Horde' ? !/Alliance/.test(mt.src) : mt.tot === wantTot.reduce((a, b) => a + b, 0));
+      mOk ? ok('alliance', '/mat-timing/', `${fac} visitor: "${mt.src.slice(0, 46)}…", ${mt.tot.toLocaleString('en-US')} characters`) : fail('alliance', '/mat-timing/', fac + ': ' + JSON.stringify(mt));
+      await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => /characters sampled/.test(document.getElementById('popnote').textContent)), 10000);
+      const en = await pg.evaluate(() => ({ lead: document.querySelector('.wf-lead').textContent, pop: document.getElementById('popnote').textContent, h2: [...document.querySelectorAll('.shead h2')].map(h => h.textContent).join('|') }));
+      const eOk = en.lead.includes('enchants ' + fac + ' players') && en.pop.includes(fac + ' characters') && en.h2.includes(fac + ' players on PvP realms') && (fac === 'Alliance' ? en.pop.startsWith('450,000') : en.pop.startsWith('360,000'));
+      eOk ? ok('alliance', '/enchants/', `${fac} visitor: "${en.pop.slice(0, 40)}…", lead and headings say ${fac}`) : fail('alliance', '/enchants/', fac + ': ' + JSON.stringify(en));
+      await ctx.close();
+    }
+  }
+
   // ---- matcards: hover cards on crafting mats and Enchants sellers (16 Dec, board ask from 25 Nov). Profession leveling's
   //      mat names link to their item page (its game tooltip on hover); on Enchants a formula's price and the seller and
   //      trainer names carry the NPC card (picture, town, map), and the card names what the NPC sells ----
