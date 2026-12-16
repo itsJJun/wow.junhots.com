@@ -130,7 +130,7 @@
     if (c < 0) h += '<div class="cg-big">' + img('inv_weapon_bow_02', 'l') + '<div><h3>Your starting ' + esc(D.roadName) + '</h3></div></div>';
     else { var x = r[c]; h += '<div class="cg-big">' + img(x[3], 'l') + '<div><h3><a class="it q' + x[4] + '" href="/item/' + x[1] + '/' + esc(x[10]) + '">' + esc(x[2]) + '</a></h3><span class="r">From level ' + x[0] + '</span></div></div>' +
       '<p class="desc"><b style="color:var(--ink)">' + esc(x[5]) + ':</b> ' + esc(x[6]) + '. ' + esc(wline(x)) + '</p>'; }
-    if (r[c + 1]) h += '<div class="cg-list"><div>' + img(r[c + 1][3], 's') + 'Next at ' + r[c + 1][0] + ': <a class="it q' + r[c + 1][4] + '" href="/item/' + r[c + 1][1] + '/' + esc(r[c + 1][10]) + '">' + esc(r[c + 1][2]) + '</a></div></div>';
+    if (r[c + 1]) h += '<div class="cg-list"><div>' + img(r[c + 1][3], 's') + '<p>Next at ' + r[c + 1][0] + ': <a class="it q' + r[c + 1][4] + '" href="/item/' + r[c + 1][1] + '/' + esc(r[c + 1][10]) + '">' + esc(r[c + 1][2]) + '</a></p></div></div>';
     return h + '</div>';
   }
   var CONT = { H: [1, 0], A: [0, 1] };   // which continent's beasts to show first (Horde: Kalimdor, Alliance: Eastern Kingdoms)
