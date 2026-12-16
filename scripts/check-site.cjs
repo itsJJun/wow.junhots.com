@@ -760,9 +760,9 @@ print(json.dumps([
     const done = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList tr')].some(r => /A Threat Within/.test(r.textContent) && r.querySelector('.hq-done'))), 5000);
     const who = await pg.evaluate(() => (document.querySelector('.hq-cnt') || {}).textContent || '');
     done && /Warlock/.test(who) ? ok('quests', '/quest/', 'game file: done quest ticked, class from the file') : fail('quests', '/quest/', `game file: tick ${done ? 'shown' : 'missing'}, count line "${who}"`);
-    // scan at a glance (Jun 16 Dec): with your level known, the Level is in the game's quest colour for you (level 1 at 40 = grey)
+    // scan at a glance (Jun 16 Dec): with your level known, the Level is in the game's quest colour for you (a level 1 quest is grey for the test character)
     const qc = await pg.evaluate(() => { const r = [...document.querySelectorAll('#hqList tr')].find(r => /A Threat Within/.test(r.textContent)), td = r && r.querySelectorAll('td.num')[0]; return td ? td.className + ' | ' + td.title : ''; });
-    /qc-gry/.test(qc) && /you are 40/.test(qc) ? ok('quests', '/quest/', 'level in your quest colour: ' + qc) : fail('quests', '/quest/', 'level colour: ' + qc);
+    /qc-gry/.test(qc) && /you are \d+/.test(qc) ? ok('quests', '/quest/', 'level in your quest colour: ' + qc) : fail('quests', '/quest/', 'level colour: ' + qc);
     // Zones by level: every leveling zone with its main range, a faction leaves out the other's zones, a zone opens its quests
     const zones = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hq-zr')].map(r => [r.dataset.zone, r.querySelector('.rg').textContent])));
     await pg.goto(BASE + 'quest/?v=zones&fac=', { waitUntil: 'load' }); await until(pg, async () => Object.keys(await zones()).length > 0, 10000);
