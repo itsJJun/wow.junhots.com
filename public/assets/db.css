@@ -193,7 +193,7 @@ html.ws-site[data-theme="light"] .dkb .b3, html.ws-site[data-theme="light"] .dke
 @media (max-width: 760px) {
   .hd-findwrap { display: none; } .hd-grid { grid-template-columns: 1fr; } .hd-rg { grid-template-columns: 1fr; gap: 6px; } .hd-rgh { padding-top: 0; }
   .hq-tbl td.ty, .hq-tbl th:nth-child(2), .hq-tbl td.hw, .hq-tbl th:nth-child(4) { display: none; }
-  .hw-ph { display: inline-flex; gap: 3px; margin-left: 2px; flex: none; } .hw-ph .wf-i { width: 14px; height: 14px; margin: 0; }
+  .hw-ph { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: -2px; } .hw-ph .wf-i { width: 14px; height: 14px; margin: 0; }
   .dkb { width: 32px; height: 5px; } .hq-tbl td.sk .dk { flex-direction: column; align-items: flex-end; gap: 5px; } .hq-tbl td.sk .dkn { min-width: 0; } .dkey { display: flex; margin: 6px 0 0; }
   .hd-pbn { display: none; } .hd-pb { padding: 3px; } .hd-pb.all { padding: 3px 10px; }
   .hd-pc { width: 76px; } .hd-pc i { width: 22px; }
