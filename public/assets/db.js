@@ -1011,6 +1011,101 @@
     game(again); addEventListener('ws-files', function () { game(again); });
   }
 
+  // ------------------------------------------------------------------ item side panel (board 13 Dec, as on wowf.io)
+  // Click an item in any list: its card opens beside the list, the list stays where it was. Right on desktop, a bottom
+  // sheet on phones. Esc, the close button, a click outside or the browser's Back close it. Ctrl/Cmd/Shift/middle click
+  // still opens the full page; so does "Full page" in the panel.
+  var HP = null, HPN = 0, HPfrom = null, HPpushed = false;
+  var phone = function () { return matchMedia('(max-width: 600px)').matches; };
+  function hpEl() {
+    if (HP) return HP;
+    HP = document.createElement('aside');
+    HP.className = 'hq hd hp'; HP.setAttribute('role', 'dialog'); HP.setAttribute('aria-label', 'Item'); HP.tabIndex = -1; HP.hidden = true;
+    var scrim = document.createElement('div'); scrim.className = 'hp-scrim'; scrim.hidden = true;
+    document.body.appendChild(scrim); document.body.appendChild(HP);
+    HP.addEventListener('click', function (e) {
+      if (e.target.closest('.hp-x')) { hpClose(); return; }
+      var b = e.target.closest('[data-more]'); if (b) { b.parentNode.querySelectorAll('.hd-x').forEach(function (li) { li.hidden = false; }); b.remove(); }
+    });
+    scrim.addEventListener('click', function () { hpClose(); });
+    return HP;
+  }
+  function hpCard(x) {
+    // (the name once: board 13 Dec. The header has the icon, the name in its quality colour, Copy link and ×; the tooltip
+    //  under it drops its own title line)
+    var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4, url = iurl(x.id, x.sl);
+    var tt = tooltip(x).replace(/<b class="hd-tn[^"]*">[\s\S]*?<\/b>/, '');
+    return '<div class="hp-grab" aria-hidden="true"></div>' +
+      '<header class="hp-head"><span class="hd-crest q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><h2 class="q' + x.q + 't">' + esc(x.n) + '</h2>' +
+      shareBtn(location.origin + url) + '<button type="button" class="hp-x" aria-label="Close">×</button></header>' +
+      '<div class="hp-body">' + tt + '<div class="hp-have"></div><div class="hp-up"></div>' + (bop ? '' : '<div class="hp-price"></div>') +
+      (src.length ? '<h3 class="hp-h">Where to get it</h3>' + getIntro(x) + src.join('') : (x.src || {}).wd ? '<h3 class="hp-h">Where to get it</h3>' + getIntro(x) : '') +
+      (use.length ? '<h3 class="hp-h">What it\'s for</h3>' + use.join('') : '') + '</div>' +
+      '<footer class="hp-foot"><a class="hp-full" href="' + url + '">Full page</a></footer>';
+  }
+  function hpOpen(id, from) {
+    var el = hpEl(), n = ++HPN, wasOpen = !el.hidden && el.classList.contains('on');
+    HPfrom = from || HPfrom;
+    if (!wasOpen) {
+      el.innerHTML = '<div class="hp-grab" aria-hidden="true"></div><p class="hp-wait">Loading…</p>';
+      el.hidden = false; el.previousSibling.hidden = !phone();
+      document.documentElement.classList.toggle('hp-lock', phone());   // (phones: the page behind keeps its place, it just can't scroll)
+      requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('on'); el.previousSibling.classList.add('on'); }); });
+      try { history.pushState({ hp: id }, '', location.href); HPpushed = true; } catch (e) { HPpushed = false; }
+    } else { try { if (HPpushed) history.replaceState({ hp: id }, '', location.href); } catch (e) {} }
+    document.querySelectorAll('.hp-cur').forEach(function (a) { a.classList.remove('hp-cur'); });
+    if (from) { var row = from.closest('tr, li') || from; row.classList.add('hp-cur'); }
+    hpSide(true);
+    var nn = id % 100;
+    fetch('/item/data/i' + (nn < 10 ? '0' : '') + nn + '.json').then(function (r) { return r.json(); }).then(function (d) {
+      var x = d[id]; if (n !== HPN || el.hidden) return;
+      if (!x) { el.innerHTML = '<p class="hp-wait">Nothing with the number ' + esc(id) + '.</p>'; return; }
+      el.innerHTML = hpCard(x); el.setAttribute('aria-label', x.n); el.scrollTop = 0;
+      if (!wasOpen) el.focus({ preventScroll: true });
+      prices([x.id]).then(function (P) {   // (no price: one faint line, never an empty box; prices not reachable: nothing)
+        var pe = el.querySelector('.hp-price'); if (!pe || n !== HPN || !P) return;
+        pe.innerHTML = nowPrice(P, x.id) ? pricePanel(x, P) : '<p class="hp-np">No auction price yet</p>';
+      });
+      Promise.all([weights(), wornData()]).then(function (r) { var ue = el.querySelector('.hp-up'); if (r[0] && ue && n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1]); });
+      var he = el.querySelector('.hp-have');
+      if (GAME && he) { var k = GAME.have[x.id] || 0, a = GAME.alts[x.id] || 0; if (k || a) he.innerHTML = '<p class="hd-have">' + TICK + (k ? 'You have <b>' + nf(k) + '</b>' : 'Your other characters have <b>' + nf(a) + '</b>') + '</p>'; }
+    }).catch(function () { if (n === HPN) el.innerHTML = '<p class="hp-wait">Could not load this item. Check your connection.</p>'; });
+  }
+  // wide screens (1280 px and up): the list narrows beside the panel so Type, Item level and Price stay in sight (board
+  // 13 Dec); the row you clicked stays where it was on screen. Narrower: the panel lies over the list.
+  function hpSide(on) {
+    var want = !!on && innerWidth >= 1280 && !phone(), h = document.documentElement;
+    if (h.classList.contains('hp-side') === want) return;
+    var row = document.querySelector('.hp-cur'), t0 = row ? row.getBoundingClientRect().top : 0;
+    h.classList.toggle('hp-side', want);
+    if (row) scrollBy(0, row.getBoundingClientRect().top - t0);
+  }
+  function hpHide() {
+    if (!HP || HP.hidden) return;
+    HPN++; HPpushed = false;
+    HP.classList.remove('on'); HP.previousSibling.classList.remove('on');
+    hpSide(false);
+    document.documentElement.classList.remove('hp-lock');
+    document.querySelectorAll('.hp-cur').forEach(function (a) { a.classList.remove('hp-cur'); });
+    var el = HP, done = function () { if (!el.classList.contains('on')) { el.hidden = true; el.previousSibling.hidden = true; } };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 230);
+    if (HPfrom && document.contains(HPfrom)) HPfrom.focus({ preventScroll: true });
+    HPfrom = null;
+  }
+  function hpClose() { if (!HP || HP.hidden || !HP.classList.contains('on')) return; if (HPpushed && history.state && history.state.hp) { HP.classList.remove('on'); history.back(); } else hpHide(); }   // (Back: popstate hides it)
+  if (root) {
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      var a = e.target.closest('a[href]');
+      var m = a && !a.closest('.hp-foot') && /^\/item\/(\d+)(\/[^?#]*)?$/.exec(a.getAttribute('href'));
+      if (m && !(mm && KIND === 'item' && +m[1] === +mm[1] && !a.closest('.hp'))) { e.preventDefault(); hpOpen(+m[1], a.closest('.hp') ? null : a); return; }
+      if (HP && !HP.hidden && !HP.contains(e.target) && !e.target.closest('.hp-scrim, .ws-npc, .ws-search, .hq-toast')) hpClose();   // a click outside
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && HP && !HP.hidden && !document.querySelector('.ws-search:not([hidden])')) { e.preventDefault(); hpClose(); } });
+    addEventListener('popstate', function (e) { if (HP && !HP.hidden && !(e.state && e.state.hp)) hpHide(); });
+    addEventListener('resize', function () { if (HP && HP.classList.contains('on')) hpSide(true); });
+  }
+
   // ------------------------------------------------------------------ start
   if (DUNGEONS) {   // Dungeons (wowf.io idea #8): which boss drops beat what you wear, judged exactly like the Items pages
     window.wsWornUps = function (ids) {
