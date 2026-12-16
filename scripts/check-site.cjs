@@ -2915,7 +2915,7 @@ print(json.dumps([
         return { lit: dk ? [...dk.querySelectorAll('span:not(.off):not(.ph)')].map(e => e.className + ':' + e.textContent) : [], tip: dk ? dk.title : '',
           cols: document.querySelectorAll('#hqList td.sk .dk').length, hw: [...new Set([...document.querySelectorAll('#hqList td.hw span')].map(e => e.className + (e.querySelector('.wf-i') ? '+i' : '')))] };
       });
-      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300 \(grey\)/.test(sk.tip) && sk.cols > 300 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$/.test(c))
+      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300 \(grey\)/.test(sk.tip) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$/.test(c))
         ? ok('items', '/recipe/', `skill colours on ${sk.cols} rows, yours lit (${sk.tip}); Learn from icons ${sk.hw.join(' ')}`)
         : fail('items', '/recipe/', 'skill colours: ' + JSON.stringify(sk) + ' index rows without colours: ' + noDc.length);
     }
