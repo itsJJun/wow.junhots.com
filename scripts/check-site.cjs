@@ -42,6 +42,8 @@
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
+//   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 and
+//            runs first for every page; browsers, search engines, link previews and our own jobs still get in
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
@@ -294,6 +296,64 @@ print(json.dumps([
     const want = JSON.stringify([['sold'], ['cheaper'], ['sold'], ['relist'], ['part'], ['out']]);
     JSON.stringify(JSON.parse(got)) === want ? ok('sold', 'price job sold_units', 'other "of the X" copies never hide a sale; same copy = cheaper / relist; part; out')
       : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
+  }
+
+  // ---- aibots: AI crawlers kept off the site (Jun 16 Dec, "the way Wowhead does", as long as nothing breaks) ----
+  // robots.txt names every bot in src/aibots.js; the Worker runs first for pages so it can answer them 403, while
+  // search engines, link previews, browsers, test browsers and our own jobs still get everything.
+  {
+    console.log('aibots: AI crawlers blocked, everyone else allowed');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'aibots.js'), 'utf8');
+    const names = [...src.split('export const AI_BOTS = [')[1].split('];')[0].matchAll(/^  '([^']+)',$/gm)].map(m => m[1]);
+    const robots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
+    const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && /Sitemap: https:\/\/wow\.junhots\.com\/sitemap\.xml/.test(robots);
+    const head = robots.split('Disallow: /\n')[0], missing = names.filter(n => !head.includes('User-agent: ' + n + '\n'));
+    for (const b of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'PerplexityBot', 'Bytespider']) if (!names.includes(b)) missing.push(b + ' (not in src/aibots.js)');
+    const bad = names.filter(n => /googlebot$|bingbot|facebookexternalhit|discord|slack|twitter|duckduckbot$|yandex|^applebot$/i.test(n));
+    !names.length || missing.length || bad.length || !want ? fail('aibots', '/robots.txt', !names.length ? 'no AI_BOTS list in src/aibots.js'
+      : missing.length ? 'missing ' + missing.join(', ') + ' (run scripts/build_site.py)' : bad.length ? 'search/link-preview bot on the block list: ' + bad.join(', ') : 'lost "User-agent: * Allow: /" or the sitemap')
+      : ok('aibots', '/robots.txt', names.length + ' AI bots told to stay out, everyone else allowed');
+    // the Worker's own test: who is blocked
+    const { aiBot } = await import(path.join(__dirname, '..', 'src', 'aibots.js'));
+    const req = ua => ({ headers: { get: k => k === 'user-agent' ? ua : null } });
+    const BLOCK = ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)', 'CCBot/2.0 (https://commoncrawl.org/faq/)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
+      'Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)',
+      'meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)', 'Scrapy/2.11.2 (+https://scrapy.org)'];
+    const ALLOW = ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.6778.33 Safari/537.36',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
+      'Mozilla/5.0 (compatible; Applebot/0.1; +http://www.apple.com/go/applebot)', 'DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)',
+      'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
+      'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'Twitterbot/1.0', 'curl/8.5.0', 'python-requests/2.32.3', 'Python-urllib/3.12', ''];
+    const wrong = [...BLOCK.filter(u => !aiBot(req(u), '/')).map(u => 'let in: ' + u.slice(0, 60)), ...ALLOW.filter(u => aiBot(req(u), '/')).map(u => 'blocked: ' + (u || '(no User-Agent)').slice(0, 60))];
+    if (aiBot(req(BLOCK[0]), '/robots.txt')) wrong.push('robots.txt blocked for GPTBot (it must be able to read the rules)');
+    wrong.length ? fail('aibots', 'src/aibots.js', wrong.join(' | ')) : ok('aibots', 'src/aibots.js', BLOCK.length + ' AI bots get 403; browsers, test browsers, search engines, link previews, curl, python get in');
+    // wrangler.jsonc: the Worker runs first for every page, and the "!" skips only cover pictures/fonts/styles
+    const wr = fs.readFileSync(path.join(__dirname, '..', 'wrangler.jsonc'), 'utf8');
+    const m = /"run_worker_first":\s*(\[[^\]]*\])/.exec(wr), pats = m ? JSON.parse(m[1]) : [];
+    const glob = (g, p) => new RegExp('^' + g.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(p);
+    const runs = p => pats.some(g => !g.startsWith('!') && glob(g, p)) && !pats.some(g => g.startsWith('!') && glob(g.slice(1), p));
+    const MUST = ['/', '/level-route/', '/gear-upgrades/', '/quest/783/a-threat-within', '/item/4306/silk-cloth', '/recipe/2385/brown-linen-vest', '/mat-timing/',
+      '/admin/', '/api/health', '/api/admin/ah', '/assets/char/char3d.js', '/assets/char/m/x', '/quest/data/index.json', '/data/updates.json', '/downloads/JunhotsGuide.zip'];
+    const SKIP = ['/favicon.svg', '/assets/og/home.jpg', '/assets/fonts/x.woff2', '/assets/i/abc', '/assets/icons/x.webp', '/assets/site.css'];
+    const wr2 = [...MUST.filter(p => !runs(p)).map(p => 'Worker skipped for ' + p), ...SKIP.filter(p => runs(p)).map(p => 'Worker runs for ' + p + ' (it would re-add Cross-Origin-Resource-Policy or cost requests)')];
+    !m ? fail('aibots', 'wrangler.jsonc', 'no run_worker_first list') : wr2.length ? fail('aibots', 'wrangler.jsonc', wr2.join(' | '))
+      : ok('aibots', 'wrangler.jsonc', 'Worker runs first for every page, /api, /assets/char; skips pictures, fonts, styles');
+    // on a real site (preview or live): the Worker really answers
+    if (process.env.BASE) {
+      const get = async (p, ua) => { try { const r = await fetch(BASE + p, { headers: { 'user-agent': ua }, redirect: 'manual' }); return [r.status, await r.text()]; } catch (e) { return [0, String(e)]; } };
+      const live = [];
+      for (const [p, ua, want] of [['', BLOCK[0], 403], ['level-route/', BLOCK[1], 403], ['quest/783/a-threat-within', BLOCK[3], 403], ['api/health', BLOCK[2], 403],
+          ['robots.txt', BLOCK[0], 200], ['', ALLOW[3], 200], ['level-route/', ALLOW[4], 200], ['', ALLOW[7], 200], ['', ALLOW[8], 200], ['api/health', ALLOW[12], 200]]) {
+        const [st, body] = await get(p, ua);
+        if (st !== want) live.push('/' + p + ' as ' + ua.slice(0, 40) + ' gave ' + st + ' (want ' + want + ')');
+        else if (p === 'robots.txt' && !body.includes('User-agent: GPTBot')) live.push('live robots.txt has no GPTBot line');
+      }
+      live.length ? fail('aibots', BASE, live.join(' | ')) : ok('aibots', BASE, 'AI bots get 403, robots.txt readable, Googlebot/Bingbot/link previews/python get 200');
+    }
   }
 
   // ---- worker: pages the Cloudflare Worker makes (only on a real site: BASE=<preview or live URL>) ----
