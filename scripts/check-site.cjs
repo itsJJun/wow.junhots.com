@@ -3478,13 +3478,19 @@ print(json.dumps([
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length > 5), 12000);
     const n = await pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length);
     await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);   // npc.js (deferred) listens for the hover
-    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); let b = await a.boundingBox();   // a scroll closes the card
-    await pg.mouse.move(b.x + 30, b.y + b.height / 2); await pg.mouse.move(b.x + 34, b.y + b.height / 2);
+    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); let b;   // a scroll closes the card
     const nm = await a.textContent();
-    const tip = await until(pg, () => pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim()), 10000);
+    // a late scroll or redraw closes a card already open, and the card only opens when the pointer comes onto the name
+    // (mouseover): every so often move off the name and back on until its card shows. diag says what was under the pointer.
+    let k = 0, diag = '';
+    const tip = await until(pg, async () => {
+      if (k++ % 4 === 0) { b = await pg.locator('a.matl:visible').first().boundingBox(); if (b) { await pg.mouse.move(2, 2); await pg.mouse.move(b.x + 30, b.y + b.height / 2, { steps: 3 });
+        diag = await pg.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return (e ? e.tagName + '.' + e.className : 'none') + ' npc:' + !!window.WSNPC + ' y:' + Math.round(scrollY); }, [b.x + 30, b.y + b.height / 2]); } }
+      return pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim());
+    }, 12000);
     const tt = tip ? await pg.evaluate(() => document.querySelector('.ws-npc').innerText) : '';
     n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
-      : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"`);
+      : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"; under the pointer: ${diag}`);
     await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.card .facts [data-npc]').length > 0), 12000);
     const cnt = await pg.evaluate(() => [document.querySelectorAll('.card .facts [data-npc]').length, document.querySelectorAll('td.wh [data-npc]').length]);
