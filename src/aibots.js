@@ -1,7 +1,7 @@
 // AI crawlers and scrapers kept off the site (Jun 16 Dec: "the way Wowhead does"). One list for both places:
-//   public/robots.txt asks them to stay out (scripts/build_site.py reads the names below), and the Worker answers 403
-//   to any request whose User-Agent has one of the names in it (src/index.js), so a bot that ignores robots.txt still
-//   gets nothing. Search engines (Googlebot, Bingbot...) and link previews (Discord, Slack, X, facebookexternalhit) are
+//   public/robots.txt asks them to stay out (scripts/build_site.py reads the names below), and on the routes the Worker
+//   runs for (quest, item, recipe, census pages, /api) it answers 403 to any request whose User-Agent has one of the
+//   names in it (src/index.js). Plain static pages skip the Worker (free plan request cap), so there robots.txt is it. Search engines (Googlebot, Bingbot...) and link previews (Discord, Slack, X, facebookexternalhit) are
 //   not on it. Google-Extended and Applebot-Extended only exist in robots.txt (Google and Apple read pages with their
 //   normal search bots and check robots.txt to see if the page may train AI); the rest also show in the User-Agent.
 // One quoted name per line: build_site.py reads this list with a plain pattern.

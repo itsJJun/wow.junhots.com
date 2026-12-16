@@ -1,6 +1,7 @@
-// junhots-wow Worker. Pages are static files in public/. Since 16 Dec this code runs first for pages too (see
-// run_worker_first in wrangler.jsonc) so AI crawlers get a 403 (src/aibots.js); it also handles /api/*, the census
-// pages, quest/item/recipe pages and the crons. Pictures, fonts and styles skip it and are served straight from public/.
+// junhots-wow Worker. Pages are static files in public/ (served by Cloudflare before this code runs).
+// This code handles /api/*, the census pages, quest/item/recipe pages, /assets/char/* (see run_worker_first in
+// wrangler.jsonc) and the crons; AI crawlers get a 403 on those (src/aibots.js). Never route every page through it
+// (Workers Free: 100k requests a day; 16 Dec outage).
 //
 // Storage: one KV namespace, binding WOW (this Worker's own; never the junhots.com one).
 //   ah:latest            the newest Auctionator.lua uploaded on /admin/ (raw bytes), metadata {at, size, name}

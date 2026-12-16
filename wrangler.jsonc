@@ -4,20 +4,19 @@
   "name": "junhots-wow",
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
-  // Static site: everything in public/ is served as is. The Worker code runs first for every page (16 Dec: AI crawlers
-  // get a 403, src/aibots.js), /api/*, the census pages, which get the newest level census put in (src/census.js),
-  // /assets/char/* (3D character files: other websites get 403), /quest/<id>/<slug> (src/quest.js: the one quest page
-  // with that quest's title and link preview put in), /item/<id>/<slug> and /recipe/<id>/<slug> (src/dbpage.js).
-  // The "!" lines skip the Worker (pictures, fonts, styles, gear data, link-preview pictures, the site icon): served
-  // straight from public/ with public/_headers. Never add "!/assets/*" (it would also skip /assets/char/*).
-  // scripts/check-site.cjs ("aibots") checks this list.
+  // Static site: everything in public/ is served as is, WITHOUT running the Worker (free, no daily request cap).
+  // The Worker code runs only for /api/* and the census pages, which get the newest level census put in (src/census.js),
+  // /assets/char/* (3D character files: other websites get 403), /quest/<id>/<slug> (src/quest.js), /item/<id>/<slug>
+  // and /recipe/<id>/<slug> (src/dbpage.js); their data files (/quest/data/* ...) skip it. AI crawlers get a 403 on these (src/aibots.js); static pages rely on robots.txt.
+  // NEVER "/*" or true here: 16 Dec that sent every page and file through the Worker and hit the Workers Free cap of
+  // 100k requests a day (Error 1027, site down until 00:00 UTC). scripts/check-site.cjs ("aibots") guards this list.
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/*", "!/assets/fonts/*", "!/assets/i/*", "!/assets/icons/*", "!/assets/ui/*", "!/assets/updates/*",
-      "!/assets/og/*", "!/assets/home/*", "!/assets/npc/*", "!/assets/*.css", "!/assets/home-map.webp", "!/data/*.bin", "!/favicon.svg"]
+    "run_worker_first": ["/api/*", "/mat-timing/*", "/sell-spare-mats/*", "/profession-leveling/*", "/tailoring-finder/*", "/enchants/*", "/assets/char/*", "/quest/*", "/item/*", "/recipe/*",
+      "!/quest/data/*", "!/item/data/*", "!/recipe/data/*"]
   },
   // wow.junhots.com only. Never add junhots.com or www.junhots.com here.
   "routes": [{ "pattern": "wow.junhots.com", "custom_domain": true }],
