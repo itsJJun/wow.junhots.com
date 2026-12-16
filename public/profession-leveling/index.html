@@ -397,7 +397,7 @@ input, select, textarea { color-scheme: inherit; }
 .tmbig > div { width: min(760px, 94vw); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 20px 60px #000c; }
 .tmbig .ws-npc-map { border-radius: 0; cursor: default; } .tmbig .tmcap { padding: 8px 12px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
 .tmbig button.x { border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; line-height: 1; }
-.matl { display: inline-flex; gap: 8px; align-items: center; color: inherit; text-decoration: none; } a.matl:hover { text-decoration: underline; text-decoration-color: var(--muted); }
+.matl { display: inline-flex; gap: 8px; align-items: center; color: inherit; text-decoration: none; } a.matl:hover { text-decoration: underline; text-decoration-color: var(--muted); } @media (max-width: 600px) { a.matl { min-height: 40px; } }
 .tmcap { font-size: 11.5px; color: var(--muted); } .tmcap span[data-npc] { color: var(--ink); font-weight: 600; }
 @media (max-width: 640px) { .step.train.hasmap { grid-template-columns: 1fr; } .tmap { max-width: 320px; } }
 .step:not(.train):not(.wf-open):not(.wf-peek) > :is(.facts, .dbar, .hint, .stepnote, .acts) { display: none; }

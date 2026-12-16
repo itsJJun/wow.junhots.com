@@ -3404,16 +3404,19 @@ print(json.dumps([
     await pg.goto(BASE + 'profession-leveling/', { waitUntil: 'load' });
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length > 5), 12000);
     const n = await pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length);
-    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); let b = await a.boundingBox();
+    await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);   // npc.js (deferred) listens for the hover
+    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); let b = await a.boundingBox();   // a scroll closes the card
     await pg.mouse.move(b.x + 30, b.y + b.height / 2); await pg.mouse.move(b.x + 34, b.y + b.height / 2);
-    const tip = await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-npc .hd-tt, .ws-npc')), 6000);
-    const nm = await a.textContent(), tt = tip ? await pg.evaluate(() => document.querySelector('.ws-npc').innerText) : '';
+    const nm = await a.textContent();
+    const tip = await until(pg, () => pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim()), 10000);
+    const tt = tip ? await pg.evaluate(() => document.querySelector('.ws-npc').innerText) : '';
     n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
       : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"`);
     await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.card .facts [data-npc]').length > 0), 12000);
     const cnt = await pg.evaluate(() => [document.querySelectorAll('.card .facts [data-npc]').length, document.querySelectorAll('td.wh [data-npc]').length]);
-    const s = pg.locator('.card .facts [data-npc]').first(); await s.scrollIntoViewIfNeeded(); b = await s.boundingBox();
+    await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);
+    const s = pg.locator('.card .facts [data-npc]').first(); await s.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); b = await s.boundingBox();
     await pg.mouse.move(b.x + 5, b.y + b.height / 2); await pg.mouse.move(b.x + 8, b.y + b.height / 2);
     await until(pg, () => pg.evaluate(() => /Sells /.test((document.querySelector('.ws-npc') || {}).innerText || '')), 8000);
     const card = await pg.evaluate(() => { const c = document.querySelector('.ws-npc'); return c ? c.innerText : ''; });
