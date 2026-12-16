@@ -3457,6 +3457,68 @@ print(json.dumps([
     await ctx.close();
   }
 
+  // ---- lvcol: levels in the game's colours for you (16 Dec, Jun: "hard to distinguish at a glance", round 2): monsters on
+  //      Rares, Farm finder, Hunter pets and quest pages; "Requires Level" red above you in tooltips and the item header ----
+  console.log('lvcol: monster and quest levels in the game colours for a level 30');
+  {
+    const pg = await newPage();
+    await pg.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ level: 30, cls: 'HUNTER' })));
+    const at = async (u, sel) => { await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(s => !!document.querySelector(s), sel), 15000); await pg.waitForTimeout(500); };
+    await at('rares/?z=1441', '.rr-r');
+    const ra = await pg.evaluate(() => [...document.querySelectorAll('.rr-r .rr-tx small > span[class^="qc-"]')].map(e => e.textContent + ':' + e.className));
+    ra.includes('Level 27:qc-grn') && ra.includes('Level 37:qc-red') && ra.includes('Level 31:qc-yel')
+      ? ok('lvcol', '/rares/?z=1441', `Thousand Needles rares at level 30: ${ra.slice(0, 4).join(', ')}`) : fail('lvcol', '/rares/?z=1441', 'rare levels not in your colours: ' + JSON.stringify(ra));
+    await at('farm-finder/', '#rows .zn');
+    const ff = await pg.evaluate(() => { const e = [...document.querySelectorAll('#rows .zn > span[class^="qc-"]')]; return { n: e.length, rows: document.querySelectorAll('#rows .zn').length, tip: e[0] ? e[0].title : '' }; });
+    ff.n && ff.n === ff.rows && /you are 30/.test(ff.tip) ? ok('lvcol', '/farm-finder/', `${ff.n} monster levels coloured ("${ff.tip}")`) : fail('lvcol', '/farm-finder/', 'farm finder levels: ' + JSON.stringify(ff));
+    await at('hunter-pets/', '.hp-tb');
+    const hp = await pg.evaluate(() => document.querySelectorAll('.hp-tb small > span[class^="qc-"]').length);
+    hp > 5 ? ok('lvcol', '/hunter-pets/', `${hp} beast levels coloured in Tame to learn it`) : fail('lvcol', '/hunter-pets/', 'beast levels not coloured: ' + hp);
+    await at('quest/189/bloodscalp-ears', 'h1');
+    const qh = await pg.evaluate(() => { const e = [...document.querySelectorAll('main span.qc-red')].find(x => /^Level 35$/.test(x.textContent)); return e ? e.title : ''; });
+    /orange|red/.test(qh) && /you are 30/.test(qh) ? ok('lvcol', '/quest/189', `quest level 35: "${qh}"`) : fail('lvcol', '/quest/189', 'quest header level not red for a 30: ' + qh);
+    await at('item/10019/dreamweave-gloves', '.hd-tt');
+    const it = await pg.evaluate(() => ({ head: !!document.querySelector('.hq-head span.qc-red'), tip: [...document.querySelectorAll('.hd-tt .hd-tl')].some(l => /^Requires Level 40$/.test(l.textContent) && l.classList.contains('r')) }));
+    it.head && it.tip ? ok('lvcol', '/item/10019', '"Needs level 40" and the tooltip\'s "Requires Level 40" red for a 30') : fail('lvcol', '/item/10019', 'item level 40 not red: ' + JSON.stringify(it));
+    await pg.context().close();
+  }
+
+  // ---- rcard: Recipes list ingredients card (16 Dec, Jun: "a simple window showing the ingredient to make that thing").
+  //      Point at a row: the recipe page's Cost to craft beside the names (no name under it covered); a phone: tap the cost,
+  //      a sheet inside the screen; tap elsewhere closes it ----
+  console.log('rcard: ingredients card on the Recipes list');
+  {
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, ids = new Set();
+    Object.values(RI).forEach(v => { if (v[8]) ids.add(v[8]); (v[10] || []).forEach(a => ids.add(a[0])); });
+    const bliz = '#' + Math.round(Date.now() / 1000 - 600) + ',113,' + ids.size + '\n' + [...ids].map(i => `i,${i},1200,5,5`).join('\n') + '\n';
+    for (const dev of ['desk', 'phone']) {
+      const ctx = await browser.newContext(dev === 'phone' ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+      await pg.route(/\/api\/bliz/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz }));
+      await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList td.pr')].some(t => t.textContent.trim())), 12000);
+      const row = pg.locator('#hqList tbody tr[data-r]').nth(3);
+      if (dev === 'desk') { const b = await row.locator('td.hw').boundingBox(); await pg.mouse.move(b.x + 10, b.y + b.height / 2); await pg.mouse.move(b.x + 20, b.y + b.height / 2); }
+      else await row.locator('td.pr').tap();
+      await until(pg, () => pg.evaluate(() => { const c = document.querySelector('.hd-rcard'); return c && c.querySelectorAll('.hd-crows li').length > 0; }), 8000);
+      const r = await pg.evaluate(() => {
+        const c = document.querySelector('.hd-rcard'); if (!c) return null;
+        const tr = document.querySelector('#hqList tr.rc-on'), cb = c.getBoundingClientRect(), nm = [...document.querySelectorAll('#hqList tbody td.nm')].map(t => t.getBoundingClientRect());
+        return { name: c.querySelector('.hd-rch b').textContent, row: tr ? tr.querySelector('td.nm span').firstChild.textContent : '', reag: c.querySelectorAll('.hd-crows li').length, total: /Total/.test(c.textContent),
+          sheet: c.classList.contains('sheet'), inView: cb.left >= 0 && cb.right <= 391 && cb.bottom <= 845, coversName: nm.some(n => n.right > cb.left + 1 && n.left < cb.right && n.bottom > cb.top && n.top < cb.bottom) };
+      });
+      const good = r && r.name === r.row && r.reag && r.total && (dev === 'desk' ? !r.sheet && !r.coversName : r.sheet && r.inView);
+      good ? ok('rcard', '/recipe/?p=tailoring', `${dev}: "${r.name}" card, ${r.reag} reagents + total` + (dev === 'desk' ? ', beside the names' : ', sheet inside the screen'))
+        : fail('rcard', '/recipe/?p=tailoring', dev + ' card: ' + JSON.stringify(r));
+      if (dev === 'phone') {
+        await pg.locator('main h1').tap();
+        const gone = await until(pg, () => pg.evaluate(() => !document.querySelector('.hd-rcard')), 3000);
+        gone ? ok('rcard', '/recipe/?p=tailoring', 'phone: a tap elsewhere closes it') : fail('rcard', '/recipe/?p=tailoring', 'phone card stays after a tap elsewhere');
+      }
+      if (pg.errs && pg.errs.length) fail('rcard', '/recipe/?p=tailoring', 'page errors: ' + pg.errs.join(' | '));
+      await ctx.close();
+    }
+  }
+
   // ---- recfit: the Recipes list fits a 390 px phone WITH prices (16 Dec: the learn-from icons beside the name, PR 377,
   //      widened the name column; with gold+silver costs the page scrolled sideways by 25 px). Every reagent and product
   //      priced at 14g 53s 99c, the widest coin text. ----

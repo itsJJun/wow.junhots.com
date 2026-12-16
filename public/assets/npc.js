@@ -44,6 +44,7 @@
     var L = ['<b class="ws-q' + x.q + '">' + esc(x.n) + '</b>'];
     (x.tt || []).forEach(function (l) {
       var c = { g: 'g', y: 'y', k: 'k', r: 'rd' }[l[1]] || '';
+      if (tooHigh(l[0])) c = 'rd';   // red when it's above your level, like the game (16 Dec)
       if (l[2] != null && l[2] !== '') L.push('<div class="r' + (c ? ' ' + c : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>');
       else if (l[0]) L.push('<span' + (c ? ' class="' + c + '"' : '') + '>' + esc(l[0]) + '</span>');
     });
@@ -51,6 +52,8 @@
     return '<div class="ws-it-tt">' + (x.ic ? '<img class="ws-it-ic" alt="" src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(x.ic) + '.jpg" onerror="this.style.visibility=\'hidden\'">' : '') +
       '<div class="ws-it-b">' + L.join('') + '</div></div>';
   }
+  // "Requires Level N" above your level: the game shows it red
+  function tooHigh(t) { var m = /^Requires Level (\d+)$/.exec(t || ''), me = window.WSLV ? WSLV.me() : 0; return !!(m && me && +m[1] > me); }
   function linkId(a) {
     if (!a || a.target === '_blank') return 0;
     var m = /^\/item\/(\d+)(\/|$)/.exec(a.getAttribute('href') || ''); return m ? +m[1] : 0;
@@ -245,7 +248,7 @@
     var eq = [];
     it.st.forEach(function (x) { if (BASE.test(x) && !/Bonus Armor/.test(x)) L.push('<span>' + esc(x) + '</span>'); else eq.push(x); });
     if (it.rnd) L.push('<span class="g">&lt;Random bonus: "of the …"&gt;</span>');
-    if (it.rl > 1) L.push('<span>Requires Level ' + it.rl + '</span>');
+    if (it.rl > 1) L.push('<span' + (tooHigh('Requires Level ' + it.rl) ? ' class="rd"' : '') + '>Requires Level ' + it.rl + '</span>');
     eq.forEach(function (x) { L.push('<span class="g">Equip: ' + esc(x) + '</span>'); });
     if (note) L.push('<span class="m">' + esc(note) + '</span>');
     var h = '<div class="ws-it-tt">' + (it.ic ? '<img class="ws-it-ic" alt="" src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(it.ic) + '.jpg" onerror="this.style.visibility=\'hidden\'">' : '') +
