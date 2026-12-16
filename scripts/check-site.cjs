@@ -3426,6 +3426,24 @@ print(json.dumps([
     await pg.context().close(); await pg2.context().close();
   }
 
+  // ---- recfit: the Recipes list fits a 390 px phone WITH prices (16 Dec: the learn-from icons beside the name, PR 377,
+  //      widened the name column; with gold+silver costs the page scrolled sideways by 25 px). Every reagent and product
+  //      priced at 14g 53s 99c, the widest coin text. ----
+  console.log('recfit: Recipes list on a 390 px phone with prices');
+  {
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, ids = new Set();
+    Object.values(RI).forEach(v => { if (v[8]) ids.add(v[8]); (v[10] || []).forEach(a => ids.add(a[0])); });
+    const bliz = '#' + Math.round(Date.now() / 1000 - 600) + ',113,' + ids.size + '\n' + [...ids].map(i => `i,${i},145399,5,5`).join('\n') + '\n';
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    await pg.route(/\/api\/bliz/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz }));
+    await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList td.pr')].some(t => t.textContent.trim())), 12000);
+    const r = await pg.evaluate(() => ({ page: document.documentElement.scrollWidth, vw: innerWidth, priced: [...document.querySelectorAll('#hqList td.pr')].filter(t => t.textContent.trim()).length }));
+    r.priced && r.page <= 391 ? ok('recfit', '/recipe/?p=tailoring', `${r.priced} rows priced, page ${r.page} px wide on a 390 px phone (a phone browser widens innerWidth to the page, so the 390 is fixed)`)
+      : fail('recfit', '/recipe/?p=tailoring', 'Recipes list wider than the phone with prices: ' + JSON.stringify(r));
+    await ctx.close();
+  }
+
   // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
   // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
   // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.
