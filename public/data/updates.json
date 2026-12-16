@@ -2,6 +2,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "More of the game's colours: monster levels and a recipe's ingredients",
+    "text": "Once the site knows your level, monster and beast levels on Rares, Farm finder, Hunter pets and quest pages are in the game's colours for you, and Requires Level turns red when it is above you. On the Recipes list, hover a recipe (or tap its cost on a phone) to see what it takes to make."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "Says when Gear Snapshot stopped saving",
     "text": "If Gear Snapshot is turned off in game, /reload saves your other addons but not it, so Your character stayed on an old date. The side panel now says so under it: tick Gear Snapshot in AddOns, then /reload."
   },
