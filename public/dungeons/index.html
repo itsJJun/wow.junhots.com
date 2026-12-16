@@ -143,6 +143,11 @@ body.lf-open .wf-top { display: none !important; }
 .tg.lfm { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .boss.lf-none > .bh { opacity: .55; }
 .loot-hid { margin: 4px 6px 0; font-size: 12px; color: var(--muted); }
+.shl { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.shl > summary { cursor: pointer; padding: 3px 6px; border-radius: 6px; width: fit-content; max-width: 100%; }
+.shl > summary:hover { background: var(--raised); }
+.shl > summary b { color: var(--ink); font-weight: 600; }
+.shl > .loot { margin-top: 2px; }
 .qrw .lf-out, .rwi.lf-out { opacity: .35; }
 @media (max-width: 640px) { .lf-p { grid-template-columns: 1fr; gap: 4px; } .lf-p > b { padding-top: 6px; } }
 .loot li.lh { padding-top: 0; padding-bottom: 0; font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
@@ -1325,17 +1330,38 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     lfChanged(); var again = $('lf').querySelector(sel); if (again) again.focus();
   });
   lfLoad();
+  var shlOpen = {};   // a shared table you opened stays open on every boss of that dungeon
+  $('bosses').addEventListener('toggle', function (e) {
+    if (!e.target.classList || !e.target.classList.contains('shl') || !cur) return;
+    var o = shlOpen[cur.s] = e.target.open;
+    $('bosses').querySelectorAll('.shl').forEach(function (d) { if (d.open !== o) d.open = o; });
+  }, true);
   function lootHtml(b, upIds) {
     var Y = mineOf(b), seen = function (id) { var c = Y && Y.i[id] || 0; return Y ? '<span class="yo' + (c ? '' : ' no') + '" title="Your loot log (Gear Snapshot): you saw it drop ' + c + (c === 1 ? ' time' : ' times') + ' in ' + Y.k + (Y.k === 1 ? ' kill' : ' kills') + '">' + c + '/' + Y.k + '</span>' : ''; };
     var l = b.l.filter(function (x) { return lfPass(x[0], upIds); }), hid = b.l.length - l.length;   // the Journal's order, always: rows never jump when your gear or bags change (board 5 Dec)
+    // a dungeon-wide shared table (Scholomance's six side-room bosses, the Gordok guards; dungeons.json "sl") folds into one line
+    // that opens (board 5 Dec: Instructor Malicia opened to 28 drops). Never with the loot filter on, never an upgrade for you.
+    var SL = DB.sl && cur && DB.sl[cur.s], fold = [], row;
+    if (SL && !lfActive() && !b.tr) {
+      fold = l.filter(function (x) { return SL.ids.indexOf(x[0]) >= 0 && !upIds[x[0]] && !wuOf(x[0]); });
+      if (fold.length < 8) fold = []; else l = l.filter(function (x) { return fold.indexOf(x) < 0; });
+    }
     var hasPc = l.some(function (x) { return x[1]; });
-    var h = '<ul class="loot">' + (hasPc || Y ? '<li class="lh" aria-hidden="true"><span></span><span></span><span>' + (hasPc ? 'Drop' : '') + '</span><span>' + (Y ? 'You' : '') + '</span><span></span></li>' : '') + l.map(function (x) {
+    var h = '<ul class="loot">' + (hasPc || Y ? '<li class="lh" aria-hidden="true"><span></span><span></span><span>' + (hasPc ? 'Drop' : '') + '</span><span>' + (Y ? 'You' : '') + '</span><span></span></li>' : '') + l.map(row = function (x) {
       var it = IT[x[0]] || ['Item ' + x[0], 1, '', '', 0], u = upIds[x[0]], w = wuOf(x[0]);
       return '<li' + (u || w ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="it"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
         '<span class="sl">' + esc(it[3]) + (it[4] ? ' · level ' + it[4] : '') + (x[2] ? ' · ' + esc(x[2]) : '') + (x[3] ? ' · ' + esc(x[3]) : '') + (GAME && GAME.have && GAME.have[x[0]] ? '<span class="hv" title="From your Gear Snapshot file">✓ ' + esc(GAME.have[x[0]]) + '</span>' : '') + '</span></span>' +
         (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + Math.round(x[1]) + '%</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + (u ? '. It also beats the gear your route gives' : '') + '">▲ ' + esc(owned(x[0]) ? ownLab(owned(x[0])) : /^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : u ? '<span class="tg up">upgrade</span>' : '') + '</span></li>';
     }).join('') + '</ul>' + (hid ? '<p class="loot-hid">' + (l.length ? hid + ' more hidden by your loot filter' : 'All ' + hid + ' drops hidden by your loot filter') + '</p>' : '');
     if (!l.length) h = h.replace(/^<ul class="loot">[\s\S]*?<\/ul>/, '');
+    if (fold.length) {
+      var inF = function (id) { return fold.some(function (x) { return x[0] === id; }); };
+      var sets = SL.sets.map(function (st) { return [st[0].split(' ')[0], st[1].filter(inF).length]; }).filter(function (st) { return st[1] >= 2; });
+      var rest = fold.length - sets.reduce(function (a, st) { return a + st[1]; }, 0), and = function (t) { return t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0]; };
+      var what = sets.length ? and(sets.map(function (st) { return st[0]; })) + ' sets' + (rest ? ' and ' + rest + ' more' : '')
+        : and(fold.slice(0, 2).map(function (x) { return esc((IT[x[0]] || [''])[0]); }).concat(fold.length > 2 ? [fold.length - 2 + ' more'] : []));
+      h += '<details class="shl"' + (shlOpen[cur.s] ? ' open' : '') + '><summary><b>' + (l.length ? '+ ' : '') + fold.length + ' drops shared with ' + (SL.n - 1) + ' other bosses here</b>: ' + what + '</summary><ul class="loot">' + fold.map(row).join('') + '</ul></details>';
+    }
     // what you saw drop that the list doesn't have (Forever adds items to old bosses): green and better only
     if (Y) { var inl = {}; b.l.forEach(function (x) { inl[x[0]] = 1; }); var extra = Object.keys(Y.i).filter(function (id) { var it = IT[id]; return !inl[id] && it && it[1] >= 2; });
       if (extra.length) h += '<p class="recs yo-x">Also dropped for you: ' + extra.map(function (id) { var it = IT[id]; return '<span class="q' + it[1] + '" data-item="' + id + '" tabindex="0">' + esc(it[0]) + '</span> (' + Y.i[id] + ' in ' + Y.k + ')'; }).join(', ') + '</p>'; }
