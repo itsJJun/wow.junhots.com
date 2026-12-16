@@ -206,6 +206,42 @@ a.qc-n:hover { color: var(--accent); text-decoration-color: currentColor; }
 .qc li.qc-gap .qc-t { color: var(--muted); font-size: 12px; padding-top: 3px; }
 .qc li.qc-gap a { color: inherit; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 2px; }
 :root[data-theme="light"] .qc-here { color: #7a4fc9; }
+/* Tier 0 set: one row per slot, head to feet */
+.ts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 22px minmax(150px, max-content) minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; max-width: 900px; }
+.ts li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; font-size: 13px; padding: 3px 6px; border-radius: 6px; }
+.ts li.here { background: color-mix(in srgb, #b48cf0 11%, transparent); }
+.ts img { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--line); }
+.ts .it { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.ts .nm { font-weight: 600; align-self: flex-start; }
+.ts .sl { color: var(--muted); font-size: 12px; }
+.ts .w { font-size: 12.5px; color: var(--muted); line-height: 1.35; min-width: 0; }
+.ts .w .src { white-space: nowrap; } .ts .w .src + .src::before { content: ' · '; white-space: normal; }
+.ts .w .h, .ts .w .h button { color: #b48cf0; font-weight: 600; }
+.ts .w button { all: unset; cursor: pointer; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 2px; }
+.ts .w button:hover { color: var(--accent); text-decoration-color: currentColor; }
+.ts .w button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.ts .w .pct { font-variant-numeric: tabular-nums; cursor: help; }
+.ts .y { font-size: 11.5px; color: var(--good); white-space: nowrap; }
+.ts-bon { margin: 8px 0 0; font-size: 12.5px; max-width: 900px; }
+.ts-bon summary { cursor: pointer; color: var(--ink); font-weight: 600; width: max-content; }
+.ts-bon ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; }
+.ts-bon li { display: contents; color: var(--muted); }
+.ts-bon li b { font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.ts-bon li.on b, .ts-bon li.on span { color: var(--good); }
+.ts-n { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+#tsSum::before { content: '· '; }
+.ts .y .do { color: var(--accent); font-weight: 600; }
+.ts-bon li .nx { display: block; color: var(--accent); font-weight: 600; font-size: 12px; }
+:root[data-theme="light"] .ts li.here { background: color-mix(in srgb, #7a4fc9 9%, transparent); }
+:root[data-theme="light"] .ts .w .h, :root[data-theme="light"] .ts .w .h button { color: #7a4fc9; }
+@media (max-width: 640px) {
+  .ts { grid-template-columns: 22px minmax(0, 1fr) auto; }
+  .ts li { row-gap: 1px; }
+  .ts .w { grid-column: 2 / -1; grid-row: 2; }
+  .ts .w .src { display: block; white-space: normal; } .ts .w .src + .src::before { content: none; }
+  #tsSum::before { content: none; } #tsSum .tsn { display: block; margin-top: 2px; } #tsSum .tss { display: none; }
+  .ts .y { white-space: normal; text-align: right; }
+}
 .qc-all { all: unset; cursor: pointer; margin: 4px 0 0 35px; font-size: 12px; color: var(--accent); font-weight: 600; }
 .qc-all:hover { text-decoration: underline; } .qc-all:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
 .ent p { margin: 0; font-size: 13.5px; }
@@ -854,6 +890,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </section>
 </div>
 
+<section class="card" id="tsSec" hidden>
+  <h2 data-wf-name="Tier 0 set">Tier <span class="num">0</span> set <span class="muted" id="tsSum"></span></h2>
+  <ul id="ts" class="ts"></ul>
+  <div id="tsMore"></div>
+</section>
+
 <section class="card" id="qSec">
   <h2 data-wf-name="Quests"><i class="wf-i wf-i-quest" aria-hidden="true"></i>Quests <span class="muted" id="qSum"></span></h2>
   <div id="ready" class="ready" hidden></div>
@@ -1078,6 +1120,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     drawLF(); drawBosses();
     drawWorn(); wornUps();
     drawQuests();
+    drawTier();
     drawEnt();
   }
   // drops that beat what you wear now (your game file): db.js wsWornUps, the same verdict as the Items pages (5 Dec, wowf.io idea #8)
@@ -1303,6 +1346,59 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   });
   $('bosses').addEventListener('mouseover', function (e) { var b = e.target.closest('.boss'); if (map) map.hot(b ? +b.dataset.b : -1); });
   $('bosses').addEventListener('mouseleave', function () { if (map) map.hot(-1); });
+
+  // Tier 0 (5 Dec, the Journal's Tier Sets page): your class's dungeon set on every dungeon that drops a piece of it. One row per slot,
+  // head to feet: where it drops (this dungeon first, its boss opens on click; other dungeons switch on click), what your game file
+  // says you have, and the set bonuses as Forever has them. Data: dungeons.json "ts" (scripts/dungeon_tier_sets.py, the game's own
+  // set tables); where it drops is the bosses' loot on this page, so the two never disagree.
+  var TS_SLOT = ['Head', 'Shoulder', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet'];
+  function tierSrc(id, d) {   // [[dungeon, boss index, drop %, which monsters]], this dungeon first, then the best chance
+    var out = [];
+    DB.d.forEach(function (g) { g.b.forEach(function (b, i) { b.l.forEach(function (x) { if (x[0] === id) out.push([g, i, x[1] || 0, x[2] || '']); }); }); });
+    return out.sort(function (a, b) { return (b[0] === d) - (a[0] === d) || b[2] - a[2]; });
+  }
+  // what you have: worn, your bags, bank or mail, or an alt's when it doesn't bind on pickup
+  var tierHave = function (id) { var h = GAME && GAME.have && GAME.have[id]; return h && (!/^on /.test(h) || (GAME.altFree && GAME.altFree[id])) ? h : ''; };
+  function drawTier() {
+    var d = cur, sec = $('tsSec'), c = $('cls').value, s = (DB.ts || []).filter(function (t) { return t[0] === c; })[0];
+    var src = s ? s[3].map(function (id) { return tierSrc(id, d); }) : [];
+    var nHere = src.filter(function (l) { return l.some(function (x) { return x[0] === d; }); }).length;
+    sec.hidden = !nHere; if (!nHere) { $('ts').innerHTML = $('tsMore').innerHTML = ''; return; }
+    var have = s[3].filter(tierHave).length, worn = GAME ? s[3].filter(function (id) { return GAME.worn.has(id); }).length : 0;
+    $('tsSum').innerHTML = '<span class="tsn">' + esc(s[2]) + ' (' + esc(c) + ')</span><span class="tss"> · </span>' + nHere + ' of 8 drop here' + (GAME ? ' · you have ' + have : '');
+    // what you have but don't wear: one step each (board 5 Dec, the PR 252 "equip it" rule), easiest first
+    var EASY = function (h) { return h === 'in your bags' ? 0 : h === 'in your bank' ? 1 : h === 'in your mail' ? 2 : 3; };
+    var DO = function (h) { return h === 'in your bags' ? 'equip it' : h === 'in your bank' ? 'take it out' : h === 'in your mail' ? 'collect it' : 'mail it over'; };
+    var spare = s[3].filter(function (id) { var h = tierHave(id); return h && h !== 'you wear it'; }).sort(function (a, b) { return EASY(tierHave(a)) - EASY(tierHave(b)); });
+    var hint = function (id) { var h = tierHave(id), n = esc((IT[id] || [''])[0]); return h === 'in your bags' ? n : n + ' (' + esc(h) + ')'; };
+    $('ts').innerHTML = s[3].map(function (id, k) {
+      var it = IT[id] || ['Item ' + id, 3, ''], l = src[k], h = tierHave(id), isHere = l[0] && l[0][0] === d;
+      var w = l.map(function (x) {
+        var g = x[0], b = g.b[x[1]], pc = x[2] ? ' <span class="pct" title="Drop chance (Dungeon Journal)">' + Math.round(x[2]) + '%</span>' : '';
+        var nopc = x[2] ? '' : ' title="Drop chance not in our data"', dn = esc(dun(g.sh || g.n));
+        // trash: one calm word, the monsters in the hover (board 5 Dec)
+        if (b.tr) { var tt = ' title="' + (x[3] ? 'Monsters: ' + esc(x[3]) : 'Any monster in the dungeon') + (x[2] ? '' : '. Drop chance not in our data') + '"';
+          return g === d ? '<span class="src h"' + tt + '>' + dn + ' trash' + pc + '</span>' : '<span class="src"' + tt + '><button type="button" data-d="' + g.s + '">' + dn + '</button> trash' + pc + '</span>'; }
+        return g === d ? '<span class="src h"' + nopc + '><button type="button" data-tb="' + x[1] + '" title="Show this boss">' + esc(b.n) + '</button>' + pc + '</span>'
+          : '<span class="src"' + nopc + '><button type="button" data-d="' + g.s + '" title="Go to ' + esc(g.n) + '">' + dn + '</button>: ' + esc(b.n) + pc + '</span>';
+      }).join('');
+      return '<li' + (isHere ? ' class="here"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="it"><span class="nm q' + it[1] + '" data-item="' + id + '" tabindex="0">' + esc(it[0]) + '</span><span class="sl">' + TS_SLOT[k] + '</span></span>' +
+        '<span class="w">' + w + '</span><span class="y">' + (h ? '<span title="From your Gear Snapshot file">✓ ' + esc(h) + '</span>' + (h !== 'you wear it' ? ' · <span class="do">' + DO(h) + '</span>' : '') : '') + '</span></li>';
+    }).join('');
+    $('tsMore').innerHTML = '<details class="ts-bon"' + (tierOpen ? ' open' : '') + '><summary>Set bonuses' + (GAME ? ' <span class="muted">· you wear ' + worn + ' of 8' + (spare.length && s[4].some(function (b) { return b[0] > worn && b[0] <= worn + spare.length; }) ? ', your own pieces reach ' + Math.min(worn + spare.length, s[4][s[4].length - 1][0]) : '') + '</span>' : '') + '</summary><ul>' +
+      s[4].map(function (b) {   // a bonus your own pieces reach: which ones to put on
+        var need = GAME && b[0] > worn && b[0] <= worn + spare.length ? spare.slice(0, b[0] - worn) : null;
+        return '<li' + (GAME && worn >= b[0] ? ' class="on"' : '') + '><b>' + b[0] + ' pieces</b><span>' + esc(b[1]) + (need ? '<span class="nx">Equip your ' + need.map(hint).join(' and ') + '</span>' : '') + '</span></li>';
+      }).join('') + '</ul></details>' +
+      '<p class="ts-n">Tier 0.5 coming once we confirm how Forever changed it.</p>';
+  }
+  var tierOpen = false;
+  $('tsMore').addEventListener('toggle', function (e) { if (e.target.classList.contains('ts-bon')) tierOpen = e.target.open; }, true);
+  $('ts').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-tb]'), g = e.target.closest('[data-d]');
+    if (t) { var i = +t.dataset.tb; openBoss(i, true); if (map && cur.b[i].p) map.show(i); }
+    else if (g) setDun(bySlug(g.dataset.d));
+  });
 
   // a quest's whole chain (5 Dec, the Journal's "Show quest chain"): the same chain its quest page shows
   // (scripts/dungeon_quest_chains.py), only your side's and your class's steps, your game file ticks what's done
