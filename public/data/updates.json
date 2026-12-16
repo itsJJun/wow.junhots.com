@@ -2,6 +2,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "More of the game's colours: monster levels and a recipe's ingredients",
+    "text": "Once the site knows your level, monster and beast levels on Rares, Farm finder, Hunter pets and quest pages are in the game's colours for you, and Requires Level turns red when it is above you. On the Recipes list, hover a recipe (or tap its cost on a phone) to see what it takes to make."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "Recipes list fits a phone again",
     "text": "With prices loaded, the Recipes list on a phone was a little wider than the screen. The learn-from icons now sit on the recipe name's last line."
   },
