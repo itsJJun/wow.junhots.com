@@ -861,8 +861,9 @@
             '<td class="num">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
         }
         var rc = rcost(x), kn = GAME && known(x), hw = RHOW.filter(function (h) { return x.hb & h[0]; });
-        return '<tr' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span>' + (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') +
-          (hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span>' : '') + '</a></td>' +
+        return '<tr' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) +   // phone: the learn-from icons ride on the name's last line (beside it, they made the column too wide: 16 Dec)
+          (hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span>' : '') + '</span>' +
+          (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a></td>' +
           '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td>' + skCell(x, GAME ? +GAME.skills[PROF[x.p]] || 0 : 0) +
           '<td class="hw">' + hw.map(function (h) { return '<span class="hb' + h[0] + '">' + hwIc(h[0]) + h[1] + '</span>'; }).join('') + '</td>' +
           '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';

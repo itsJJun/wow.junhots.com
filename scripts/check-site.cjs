@@ -603,6 +603,37 @@ print(json.dumps([
     g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
 
+  // ---- snapoff: Jun 16 Dec, "after I uploaded the files 'Your character' is still 6th". Gear Snapshot was unticked in
+  //      AddOns, so /reload wrote every other file but not it. A file of ours a day+ behind the others says so in place. ----
+  console.log('snapoff: an addon of ours that stopped saving says it looks turned off');
+  {
+    const pane = async (snapAgeDays) => {
+      const pg = await newPage();
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(600);
+      const now = Date.now() / 1000, dir = path.join(TMP, 'snapoff', String(snapAgeDays)); fs.mkdirSync(dir, { recursive: true });
+      const gs = path.join(dir, 'GearSnapshot.lua'), jg = path.join(dir, 'JunhotsGuide.lua');
+      fs.writeFileSync(gs, snapText(Math.round(now - snapAgeDays * 86400)));
+      fs.writeFileSync(jg, 'JunhotsGuideCharDB = {\n\t["name"] = "Testchar",\n}\n');
+      fs.utimesSync(gs, now - snapAgeDays * 86400, now - snapAgeDays * 86400); fs.utimesSync(jg, now, now);
+      for (const [kind, f] of [['snap', gs], ['guide', jg]]) {
+        await openMenu(pg);
+        await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+        await choose(pg, pg.locator(`#wsPop label:has([data-ws-kind="${kind}"])`), f);
+        await until(pg, async () => /Loaded/.test(await toastText(pg)));
+        await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+      }
+      await pg.waitForTimeout(400);
+      const r = await pg.evaluate(() => { const row = [...document.querySelectorAll('.ws-fstat div')].find(d => /Your character/.test(d.textContent)), h = document.querySelector('.ws-fstat .ws-off');
+        return { old: !!row && row.classList.contains('old'), hint: h ? h.textContent : '', tip: h ? h.title : '', cut: h ? h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().height > 30 : false }; });
+      await pg.context().close(); return r;
+    };
+    const a = await pane(10);
+    a.old && /Gear Snapshot/.test(a.hint) && /AddOns/.test(a.hint) && /\/reload/.test(a.hint) && /turned off/.test(a.tip) && !a.cut
+      ? ok('snapoff', '/gear-upgrades/', `Gear Snapshot 10 days behind the Guide file: "${a.hint}"`) : fail('snapoff', '/gear-upgrades/', 'no "looks off" line for a Gear Snapshot file behind the others: ' + JSON.stringify(a));
+    const b = await pane(0);
+    !b.old && !b.hint ? ok('snapoff', '/gear-upgrades/', 'both files fresh: no "looks off" line') : fail('snapoff', '/gear-upgrades/', '"looks off" shown with fresh files: ' + JSON.stringify(b));
+  }
+
   // ---- names: the junk-name filter never drops a real quest (board 5 Dec, after "test" took The Test of Skulls and
   //      "^z+[A-Z]" with ignore-case took every quest starting with Z) ----
   console.log('names: the quest junk filter drops only dev entries');
@@ -3423,6 +3454,24 @@ print(json.dumps([
     cnt[0] > 0 && cnt[1] > 20 && /Sells Formula/.test(card) && /Map spot/.test(card)
       ? ok('matcards', '/enchants/', `${cnt[0]} card prices + ${cnt[1]} table names with the NPC card ("${card.split('\n')[0]}", sells it, map)`)
       : fail('matcards', '/enchants/', `npc tags ${cnt}, card "${card.slice(0, 120)}"`);
+    await ctx.close();
+  }
+
+  // ---- recfit: the Recipes list fits a 390 px phone WITH prices (16 Dec: the learn-from icons beside the name, PR 377,
+  //      widened the name column; with gold+silver costs the page scrolled sideways by 25 px). Every reagent and product
+  //      priced at 14g 53s 99c, the widest coin text. ----
+  console.log('recfit: Recipes list on a 390 px phone with prices');
+  {
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, ids = new Set();
+    Object.values(RI).forEach(v => { if (v[8]) ids.add(v[8]); (v[10] || []).forEach(a => ids.add(a[0])); });
+    const bliz = '#' + Math.round(Date.now() / 1000 - 600) + ',113,' + ids.size + '\n' + [...ids].map(i => `i,${i},145399,5,5`).join('\n') + '\n';
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    await pg.route(/\/api\/bliz/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz }));
+    await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList td.pr')].some(t => t.textContent.trim())), 12000);
+    const r = await pg.evaluate(() => ({ page: document.documentElement.scrollWidth, vw: innerWidth, priced: [...document.querySelectorAll('#hqList td.pr')].filter(t => t.textContent.trim()).length }));
+    r.priced && r.page <= 391 ? ok('recfit', '/recipe/?p=tailoring', `${r.priced} rows priced, page ${r.page} px wide on a 390 px phone (a phone browser widens innerWidth to the page, so the 390 is fixed)`)
+      : fail('recfit', '/recipe/?p=tailoring', 'Recipes list wider than the phone with prices: ' + JSON.stringify(r));
     await ctx.close();
   }
 
