@@ -69,6 +69,9 @@ a { color: var(--accent); }
 .ready .pk { flex-basis: 100%; color: var(--muted); font-size: 13px; }
 .ready .pk b { color: var(--ink); font-weight: 500; }
 .tg.up { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.tg.yo { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-variant-numeric: tabular-nums; }
+.loot .yo { font-size: 11.5px; padding: 1px 6px; border-radius: 5px; white-space: nowrap; cursor: help; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.loot .yo.no { background: var(--raised); color: var(--muted); }
 .tg.wu { background: color-mix(in srgb, #e8c170 16%, transparent); color: #e8c170; font-variant-numeric: tabular-nums; }
 #dans i.wu { font-style: normal; color: #e8c170; font-weight: 600; font-variant-numeric: tabular-nums; }
 html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans i.wu { color: #8a5a12; }
@@ -106,12 +109,20 @@ html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans 
 .bbody { display: none; padding: 0 0 8px 28px; }
 .boss.open .bbody { display: block; }
 .bdesc { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); }
-.loot { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.loot li { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 2px 6px; border-radius: 6px; }
+/* one grid for the boss's whole list: icon · item (name over slot) · Drop · You · tag, so every row lines up (board 5 Dec) */
+.loot { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto auto; column-gap: 8px; row-gap: 2px; }
+.loot li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; font-size: 13px; padding: 2px 6px; border-radius: 6px; }
+.loot .it { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.loot .it .nm { align-self: flex-start; }
+.loot li.lh { padding-top: 0; padding-bottom: 0; font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.loot li.lh span:nth-child(3) { text-align: right; } .loot li.lh span:nth-child(4) { text-align: center; }
+.loot .yo { text-align: center; }
+.loot .pc { text-align: right; font-variant-numeric: tabular-nums; }
+.loot .tgs { display: flex; gap: 6px; }
 .loot li.isup { background: color-mix(in srgb, var(--good) 9%, transparent); }
 .loot img, .rwi { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--line); flex: none; }
 .loot .nm { font-weight: 600; }
-.loot .sl { color: var(--muted); font-size: 12px; flex: 1; min-width: 0; }
+.loot .sl { color: var(--muted); font-size: 12px; }
 .loot .pc { color: var(--muted); font-size: 11.5px; white-space: nowrap; cursor: help; }
 .recs { font-size: 12px; color: var(--muted); margin: 4px 0 0 6px; }
 .recs summary { cursor: pointer; width: max-content; }
@@ -152,10 +163,9 @@ footer { font-size: 12px; color: var(--muted); }
   .mcol { display: contents; }
   #mapSec { order: 1; } #bossSec { order: 2; } #entSec { order: 3; }
   .dhead > div:not(.dtags) { flex: 1 1 0; min-width: 0; }
-  .loot li { flex-wrap: wrap; row-gap: 0; min-width: 0; }
-  .loot .nm { min-width: 0; }
-  .loot .sl { order: 5; flex-basis: 100%; padding-left: 30px; }
   .ent .entw { grid-template-columns: 1fr; }
+  .loot .tgs { grid-column: 2 / -1; grid-row: 2; }   /* phone: the "▲ for you" tag goes under the item, the name keeps its room */
+  .loot .tgs:empty { display: none; }
   .dtags { margin-left: 0; }
   .chips { display: none; }
   .bands { display: none; }
@@ -1051,22 +1061,36 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('bosses').innerHTML = d.b.map(function (b, i) {
       var u = b.l.filter(function (x) { return upIds[x[0]]; }).length; nUp += u;
       var wn = b.l.filter(function (x) { return wuOf(x[0]); }).length;
+      var my = mineOf(b);
       var num = nums[i], cls = b.tr || b.ch ? 'x' : num === 'R' ? 'r' : '';
       var w = b.tr ? 'Any monster in the dungeon' : b.ch ? 'Chest' : b.rl ? b.rl.replace(/^[\d.]+ /, '') : b.r ? 'Rare, not always there' : b.of ? 'Part of ' + b.of : (b.w || '').split('. ')[0];
       return '<div class="boss' + (openB.has(i) ? ' open' : '') + '" data-b="' + i + '"><button type="button" class="bh" aria-expanded="' + openB.has(i) + '"><span class="bn ' + cls + '">' + (num || (b.ch ? '◆' : '·')) + '</span>' +
         '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw">' + esc(w) + '</span>' +
-        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + (u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '') + (wn ? '<span class="tg wu" title="Beats what you wear now (your game file)">▲ ' + wn + ' for you</span>' : '') + '<span class="bcar">▶</span></button>' +
+        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + (u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '') + (wn ? '<span class="tg wu" title="Beats what you wear now (your game file)">▲ ' + wn + ' for you</span>' : '') + (my ? '<span class="tg yo" title="Your loot log (Gear Snapshot): you looted this boss ' + my.k + (my.k === 1 ? ' time' : ' times') + '">' + my.k + (my.k === 1 ? ' kill' : ' kills') + ' by you</span>' : '') + '<span class="bcar">▶</span></button>' +
         '<div class="bbody">' + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
     }).join('');
   }
+  // your own loot log (Gear Snapshot 1.9+ copies GearSnapshotBags.loot.m into your file: per creature id, corpses looted n and
+  // items seen i), matched by creature id, never by name (board 5 Dec). A count, not a %: "3 in 12 kills", not a guessed chance.
+  function mineOf(b) {
+    var L = GAME && GAME.loot; if (!L || !b.id) return null;
+    var k = 0, it = {};
+    b.id.forEach(function (id) { var e = L[id]; if (!e || !(+e.n > 0)) return; k += +e.n; Object.keys(e.i || {}).forEach(function (i) { it[i] = (it[i] || 0) + (+e.i[i] || 0); }); });
+    return k ? { k: k, i: it } : null;
+  }
   function lootHtml(b, upIds) {
+    var Y = mineOf(b), seen = function (id) { var c = Y && Y.i[id] || 0; return Y ? '<span class="yo' + (c ? '' : ' no') + '" title="Your loot log (Gear Snapshot): you saw it drop ' + c + (c === 1 ? ' time' : ' times') + ' in ' + Y.k + (Y.k === 1 ? ' kill' : ' kills') + '">' + c + '/' + Y.k + '</span>' : ''; };
     var l = b.l.slice().sort(function (x, y) { return (upIds[y[0]] || wuOf(y[0]) ? 1 : 0) - (upIds[x[0]] || wuOf(x[0]) ? 1 : 0); });
-    var h = '<ul class="loot">' + l.map(function (x) {
+    var hasPc = l.some(function (x) { return x[1]; });
+    var h = '<ul class="loot">' + (hasPc || Y ? '<li class="lh" aria-hidden="true"><span></span><span></span><span>' + (hasPc ? 'Drop' : '') + '</span><span>' + (Y ? 'You' : '') + '</span><span></span></li>' : '') + l.map(function (x) {
       var it = IT[x[0]] || ['Item ' + x[0], 1, '', '', 0], u = upIds[x[0]], w = wuOf(x[0]);
-      return '<li' + (u || w ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
-        '<span class="sl">' + esc(it[3]) + (it[4] ? ' · level ' + it[4] : '') + (x[2] ? ' · ' + esc(x[2]) : '') + (x[3] ? ' · ' + esc(x[3]) : '') + '</span>' +
-        (x[1] ? '<span class="pc" title="Drop chance">' + Math.round(x[1]) + '%</span>' : '') + (u ? '<span class="tg up">upgrade</span>' : '') + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + '">▲ ' + esc(/^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : '') + '</li>';
+      return '<li' + (u || w ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="it"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
+        '<span class="sl">' + esc(it[3]) + (it[4] ? ' · level ' + it[4] : '') + (x[2] ? ' · ' + esc(x[2]) : '') + (x[3] ? ' · ' + esc(x[3]) : '') + '</span></span>' +
+        (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + Math.round(x[1]) + '%</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (u ? '<span class="tg up">upgrade</span>' : '') + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + '">▲ ' + esc(/^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : '') + '</span></li>';
     }).join('') + '</ul>';
+    // what you saw drop that the list doesn't have (Forever adds items to old bosses): green and better only
+    if (Y) { var inl = {}; b.l.forEach(function (x) { inl[x[0]] = 1; }); var extra = Object.keys(Y.i).filter(function (id) { var it = IT[id]; return !inl[id] && it && it[1] >= 2; });
+      if (extra.length) h += '<p class="recs yo-x">Also dropped for you: ' + extra.map(function (id) { var it = IT[id]; return '<span class="q' + it[1] + '" data-item="' + id + '" tabindex="0">' + esc(it[0]) + '</span> (' + Y.i[id] + ' in ' + Y.k + ')'; }).join(', ') + '</p>'; }
     if (b.rc && b.rc.length) h += '<details class="recs"><summary>Also drops ' + b.rc.length + (b.rc.length === 1 ? ' recipe' : ' recipes') + '</summary>' + b.rc.map(function (x) { return esc((IT[x[0]] || [''])[0]); }).join(', ') + '</details>';
     return b.l.length || b.rc ? h : '<p class="recs">No loot listed.</p>';
   }
@@ -1169,7 +1193,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       if (!rec || !rec.data) return;
       var db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB, qs = db && db.quests;
       if (!db) return;
-      GAME = { level: +db.level || 0, done: new Set(lst(qs && qs.done).map(Number)), log: {}, worn: new Set(Object.keys(db.gear || {}).map(function (k) { return +(db.gear[k] && db.gear[k].id); })) };
+      GAME = { level: +db.level || 0, done: new Set(lst(qs && qs.done).map(Number)), log: {}, worn: new Set(Object.keys(db.gear || {}).map(function (k) { return +(db.gear[k] && db.gear[k].id); })), loot: db.loot && db.loot.m || null };
       // your race and class from the file: the route marks ("3 upgrades for ...") follow the character the file is for
       var fr = ({ 'Night Elf': 'NightElf', Scourge: 'Undead' })[db.race] || String(db.race || '').replace(/\s+/g, ''), fc = String(db['class'] || '').toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); });
       if (RACES[fr] && (DB.combos[fr] || []).indexOf(fc) >= 0 && ($('race').value !== fr || $('cls').value !== fc)) {
