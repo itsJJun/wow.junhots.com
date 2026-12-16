@@ -3439,10 +3439,14 @@ print(json.dumps([
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length > 5), 12000);
     const n = await pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length);
     await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);   // npc.js (deferred) listens for the hover
-    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); let b = await a.boundingBox();   // a scroll closes the card
-    await pg.mouse.move(b.x + 30, b.y + b.height / 2); await pg.mouse.move(b.x + 34, b.y + b.height / 2);
+    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); let b;   // a scroll closes the card
     const nm = await a.textContent();
-    const tip = await until(pg, () => pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim()), 10000);
+    // the list redraws when prices or the census arrive, which drops a hover already made: point at the name again until its card shows
+    let k = 0;
+    const tip = await until(pg, async () => {
+      if (k++ % 4 === 0) { b = await pg.locator('a.matl:visible').first().boundingBox(); if (b) { await pg.mouse.move(b.x + 30 + (k % 2), b.y + b.height / 2); await pg.mouse.move(b.x + 34 - (k % 2), b.y + b.height / 2); } }
+      return pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim());
+    }, 12000);
     const tt = tip ? await pg.evaluate(() => document.querySelector('.ws-npc').innerText) : '';
     n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
       : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"`);
