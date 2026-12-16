@@ -397,6 +397,7 @@ input, select, textarea { color-scheme: inherit; }
 .tmbig > div { width: min(760px, 94vw); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 20px 60px #000c; }
 .tmbig .ws-npc-map { border-radius: 0; cursor: default; } .tmbig .tmcap { padding: 8px 12px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
 .tmbig button.x { border: 0; background: none; color: var(--muted); font-size: 20px; cursor: pointer; line-height: 1; }
+.matl { display: inline-flex; gap: 8px; align-items: center; color: inherit; text-decoration: none; } a.matl:hover { text-decoration: underline; text-decoration-color: var(--muted); } @media (max-width: 600px) { a.matl { min-height: 40px; } }
 .tmcap { font-size: 11.5px; color: var(--muted); } .tmcap span[data-npc] { color: var(--ink); font-weight: 600; }
 @media (max-width: 640px) { .step.train.hasmap { grid-template-columns: 1fr; } .tmap { max-width: 320px; } }
 .step:not(.train):not(.wf-open):not(.wf-peek) > :is(.facts, .dbar, .hint, .stepnote, .acts) { display: none; }
@@ -1704,6 +1705,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // budget spend; below zero means vendor sales paid back more than you spent
   const spendTxt = c => c < -0.5 ? coin(-c) + ' ahead' : coin(c);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const NOPAGE = { 23567: 1, 260826: 1 };   // the only items here with no item page (16 Dec); every other mat name links to its page, whose tooltip shows on hover
   const icon = (ic, cls) => ICONS[ic] ? '<img class="ico ' + (cls || "") + '" alt="" src="' + ICONS[ic] + '">' : '<span class="ico ' + (cls || "") + '"></span>';
   const itemName = id => (DATA.items[id] || {}).n || ("Item " + id);
   const itemIcon = id => (DATA.items[id] || {}).i;
@@ -2792,7 +2794,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       const allTxt = !all ? "" : all.got < buy ? '<div class="muted allnow" title="Listed on the auction house right now">only ' + fmtN(all.got) + ' listed</div>'
         : all.cost > c * 1.05 ? '<div class="muted allnow" title="Buying all ' + fmtN(buy) + ' right now, cheapest listings first. The cheap ones run out.">all now: ' + coin(all.cost) + '</div>' : "";
       (boltsOf[id] || []).forEach(bid => { const bu = price(bid); if (bu) ownTot += bu.c * bolts[bid].have; });
-      h += '<tr' + (buy === 0 ? ' class="covered"' : '') + '><td><span style="display:inline-flex;gap:8px;align-items:center">' + icon(itemIcon(id), "sm") + esc(itemName(id)) + '</span>' + (buy > 0 ? limitTip(pl.m, id) : '') + '</td><td class="r num">' + fmtN(Math.ceil(n.q - 0.05)) + '</td>' +
+      h += '<tr' + (buy === 0 ? ' class="covered"' : '') + '><td>' + (NOPAGE[id] ? '<span class="matl">' : '<a class="matl" href="/item/' + id + '">') + icon(itemIcon(id), "sm") + esc(itemName(id)) + (NOPAGE[id] ? '</span>' : '</a>') + '' + (buy > 0 ? limitTip(pl.m, id) : '') + '</td><td class="r num">' + fmtN(Math.ceil(n.q - 0.05)) + '</td>' +
         '<td class="r"><input class="price-in have-in' + (S.have[id] > 0 ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (S.have[id] > 0 ? S.have[id] : "") + '" placeholder="0" aria-label="How many ' + esc(itemName(id)) + ' you have"' + (S.useHave ? "" : " disabled") + '></td><td class="r num">' + (buy ? fmtN(buy) + (spare > 0 && buy >= spare ? '<div class="muted spare" title="Extra for bad luck: with it, the whole list is enough 9 times out of 10">+' + fmtN(spare) + ' spare</div>' : '') : '<span class="muted">none</span>') + '</td>' +
         '<td>' + (u ? '<span class="srcb ' + u.src + '">' + ({ ah: GI('ah') + "AH", vendor: GI('vendor') + "Vendor", est: "est", you: "You", craft: "Craft" }[u.src]) + '</span>' : "") + '</td>' +
         '<td class="r"><input class="price-in' + (S.over[id] !== undefined ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (u ? Math.round(u.c) : "") + '" aria-label="Price of ' + esc(itemName(id)) + ' in copper"></td><td class="r">' + coin(c) + allTxt + '</td><td>' + (u && u.src === 'vendor' ? '' : MKT.pill(id)) + '</td></tr>' + (boltsOf[id] || []).map(boltRow).join('');
@@ -2921,7 +2923,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     ids.forEach(id => { const u = price(id); if (u) saved += Math.min(made[id] || 0, used[id] || 0) * u.c; });
     let h = '<p class="muted small">Disenchant your <b style="color:var(--ink)">' + fmtN(greens) + '</b> Tailoring greens and blues: saves about ' + coin(saved) + ' on Enchanting.</p>';
     h += '<div class="tblwrap"><table><thead><tr><th>Material</th><th class="r">From disenchanting</th><th class="r">Enchanting route needs</th><th class="r">AH price</th></tr></thead><tbody>';
-    ids.filter(id => (made[id] || 0) >= 0.5 || (used[id] || 0) >= 0.5).forEach(id => { const u = price(id); const mm = made[id] || 0, uu = used[id] || 0; h += '<tr><td><span style="display:inline-flex;gap:8px;align-items:center">' + icon(itemIcon(id), "sm") + esc(itemName(id)) + '</span></td><td class="r num">' + (mm ? fmtN(mm) : "—") + '</td><td class="r num" style="color:' + (uu && mm >= uu ? "var(--good)" : "inherit") + '">' + (uu ? fmtN(uu) : "—") + '</td><td class="r">' + coin(u ? u.c : null) + '</td></tr>'; });
+    ids.filter(id => (made[id] || 0) >= 0.5 || (used[id] || 0) >= 0.5).forEach(id => { const u = price(id); const mm = made[id] || 0, uu = used[id] || 0; h += '<tr><td>' + (NOPAGE[id] ? '<span class="matl">' : '<a class="matl" href="/item/' + id + '">') + icon(itemIcon(id), "sm") + esc(itemName(id)) + (NOPAGE[id] ? '</span>' : '</a>') + '</td><td class="r num">' + (mm ? fmtN(mm) : "—") + '</td><td class="r num" style="color:' + (uu && mm >= uu ? "var(--good)" : "inherit") + '">' + (uu ? fmtN(uu) : "—") + '</td><td class="r">' + coin(u ? u.c : null) + '</td></tr>'; });
     h += '</tbody></table></div><p class="muted small" title="Disenchanting needs Enchanting about 1 for linen and wool greens, 25-75 silk, 100-150 mageweave, 175-225 runecloth. Blues give shards for late steps and Runed rods.">Level Tailoring first, Enchanting close behind.</p>';
     $("syn").innerHTML = h;
   }
