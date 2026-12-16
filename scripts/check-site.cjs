@@ -760,6 +760,9 @@ print(json.dumps([
     const done = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList tr')].some(r => /A Threat Within/.test(r.textContent) && r.querySelector('.hq-done'))), 5000);
     const who = await pg.evaluate(() => (document.querySelector('.hq-cnt') || {}).textContent || '');
     done && /Warlock/.test(who) ? ok('quests', '/quest/', 'game file: done quest ticked, class from the file') : fail('quests', '/quest/', `game file: tick ${done ? 'shown' : 'missing'}, count line "${who}"`);
+    // scan at a glance (Jun 16 Dec): with your level known, the Level is in the game's quest colour for you (a level 1 quest is grey for the test character)
+    const qc = await pg.evaluate(() => { const r = [...document.querySelectorAll('#hqList tr')].find(r => /A Threat Within/.test(r.textContent)), td = r && r.querySelectorAll('td.num')[0]; return td ? td.className + ' | ' + td.title : ''; });
+    /qc-gry/.test(qc) && /you are \d+/.test(qc) ? ok('quests', '/quest/', 'level in your quest colour: ' + qc) : fail('quests', '/quest/', 'level colour: ' + qc);
     // Zones by level: every leveling zone with its main range, a faction leaves out the other's zones, a zone opens its quests
     const zones = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hq-zr')].map(r => [r.dataset.zone, r.querySelector('.rg').textContent])));
     await pg.goto(BASE + 'quest/?v=zones&fac=', { waitUntil: 'load' }); await until(pg, async () => Object.keys(await zones()).length > 0, 10000);
@@ -2902,6 +2905,21 @@ print(json.dumps([
     await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' }); await until(pg, async () => await count() > 0, 10000);
     const tl = await count(), tick = await pg.evaluate(() => [...document.querySelectorAll('#hqList tr.kn td.nm')].map(t => t.textContent.trim()));
     tl > 300 && tl < 600 && tick.includes('Brown Linen Vest') ? ok('items', '/recipe/', `Tailoring: ${tl} recipes, known one ticked`) : fail('items', '/recipe/', `Tailoring gave ${tl}, ticked ${tick.join(', ')}`);
+    // scan at a glance (Jun 16 Dec: "too flat, hard to tell apart"): the Skill cell shows the trainer's colours, the one for you lit
+    // (Tailoring 300 in the test file: Brown Linen Vest is grey, your mark on its colour bar, a key above the list), and each way to learn has its own icon and colour
+    {
+      const RXC = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
+      const noDc = Object.keys(RXC).filter(k => !(Array.isArray(RXC[k][12]) && RXC[k][12].length === 3));
+      const sk = await pg.evaluate(() => {
+        const row = [...document.querySelectorAll('#hqList tr')].find(r => /Brown Linen Vest/.test(r.textContent)), dk = row && row.querySelector('td.sk .dk');
+        return { lit: dk ? [...dk.querySelectorAll('.dkn')].map(e => e.className + ':' + e.textContent) : [], tip: dk ? dk.title : '', bar: dk ? dk.querySelectorAll('.dkb i').length + (dk.querySelector('.dkb em') ? '+you' : '') : '',
+          key: (document.querySelector('#hqList .dkey') || {}).textContent || '',
+          cols: document.querySelectorAll('#hqList td.sk .dk').length, hw: [...new Set([...document.querySelectorAll('#hqList td.hw span')].map(e => e.className + (e.querySelector('.wf-i') ? '+i' : '')))] };
+      });
+      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /grey \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$/.test(c))
+        ? ok('items', '/recipe/', `skill colours on ${sk.cols} rows, yours lit (${sk.tip}); Learn from icons ${sk.hw.join(' ')}`)
+        : fail('items', '/recipe/', 'skill colours: ' + JSON.stringify(sk) + ' index rows without colours: ' + noDc.length);
+    }
     pg.errs.length ? fail('items', '/item/', pg.errs.join(' | ')) : pg.missing.length ? fail('items', '/item/', 'missing files: ' + [...new Set(pg.missing)].slice(0, 5).join(', ')) : ok('items', '/item/', 'no script errors, no missing files');
     await pg.context().close();
   }

@@ -743,7 +743,13 @@
       var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !(F.v ? F.fac != null || F.lo || F.hi : custom);
       if (F.v === 'm') return drawMine();
       if (F.v) return drawZones();
-      var list = rows(), e = eff(), box = document.getElementById('hqList');
+      var list = rows(), e = eff(), box = document.getElementById('hqList'), plv = e.m.lv;
+      // 16 Dec: the level in the game's quest colour for you (red far above you ... grey), once the site knows your level
+      var lvCell = function (x) {
+        if (!(x.lv > 0)) return '<td class="num"><span class="hq-any" title="Takes your level">yours</span>';
+        if (!plv) return '<td class="num">' + x.lv;
+        var c = qcol(x.lv, plv); return '<td class="num qc-' + c + '" title="Level ' + x.lv + ', ' + QCOLN[c] + ' (you are ' + plv + ')">' + x.lv;
+      };
       var th = function (k, label, cls) { return '<th class="' + (cls || '') + '" aria-sort="' + (F.s === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (F.s === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
       var st = function (x) {
         if (!GAME) return '';
@@ -763,7 +769,7 @@
       box.innerHTML = head + '<table><thead><tr>' + (GAME ? '<th class="st"><span class="vh">Status</span></th>' : '') + th('n', 'Quest') + th('w', 'Zone') + th('lv', 'Level', 'num') + th('rl', 'Req', 'num rq') + th('xp', 'XP', 'num xp') + '</tr></thead><tbody>' +
         list.slice(0, shown).map(function (x) {
           return '<tr' + (GAME && GAME.done.has(x.id) ? ' class="dn"' : '') + '>' + st(x) + '<td class="nm"><a class="hq-qa" href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' + tags(x) + '</td>' +
-            '<td class="zn">' + (x.f ? '<i class="hq-fd ' + x.f + '" title="' + FAC[x.f] + ' only"></i>' : '<i class="hq-fd"></i>') + esc(x.w || '') + '</td><td class="num">' + (x.lv > 0 ? x.lv : '<span class="hq-any" title="Takes your level">yours</span>') + '</td><td class="num rq">' + x.rl + '</td><td class="num xp">' + (x.xp ? nf(x.xp) : '') + '</td></tr>';
+            '<td class="zn">' + (x.f ? '<i class="hq-fd ' + x.f + '" title="' + FAC[x.f] + ' only"></i>' : '<i class="hq-fd"></i>') + esc(x.w || '') + '</td>' + lvCell(x) + '</td><td class="num rq">' + x.rl + '</td><td class="num xp">' + (x.xp ? nf(x.xp) : '') + '</td></tr>';
         }).join('') + '</tbody></table>' +
         (list.length > shown ? '<button type="button" class="hq-more" data-more>Show ' + nf(Math.min(100, list.length - shown)) + ' more <i>of ' + nf(list.length - shown) + '</i></button>' : '');
     }

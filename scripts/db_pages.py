@@ -653,7 +653,10 @@ def main():
         recs[sp] = x
         hb = {'trainer': 1}.get(x['how']['t'], 0) | (2 if x['how'].get('v') else 0) | (4 if x['how'].get('d') or x['how'].get('b') else 0) | (8 if x['how'].get('q') else 0)
         rindex[sp] = [x['n'], x['p'], x['l'], (x.get('it') or [0, '', 1, x['ic']])[3] or x['ic'], (x.get('it') or [0, '', r.get('q') and QUAL.get(r['q'], 1) or 1])[2], hb, x['cat'], x['sl'], (x.get('it') or [0])[0], (x.get('it') or [0, 0, 0, 0, 1])[4], [[a[0], a[4], a[5]] for a in x['r']]]
-        if x.get('cd'): rindex[sp].append(x['cd'][0])
+        # [11] cooldown seconds (0 = none), [12] the skill colours [yellow, green, grey] (16 Dec: the Recipes list shows the
+        # orange-yellow-green-grey strip, and with your game file the colour the recipe is for you, as the trainer shows it)
+        rindex[sp].append(x['cd'][0] if x.get('cd') else 0)
+        rindex[sp].append(list(x.get('sk') or []))
 
     # a box named under "Comes in" gets its own page too, with what's inside (12 Dec sweep: 1,368 "Comes in" links to
     # 149 boxes went to a 404 page: Sturdy Junkbox, the Darkmoon prizes, Message in a Bottle, Small Locked Chest...)
