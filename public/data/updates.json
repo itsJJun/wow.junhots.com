@@ -2,6 +2,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "Calmer Next card and Gear marks",
+    "text": "The Level route's Next card has a gold frame instead of a side stripe, and the green upgrade dots on Gear's phone bar no longer glow."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "Alliance players get Alliance numbers",
     "text": "Once the site knows you play Alliance (your game file or the route's race), Mat timing, Sell spare mats, Profession leveling, Tailoring finder and Enchants use the Alliance level census and class counts instead of the Horde's."
   },
