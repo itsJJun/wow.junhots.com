@@ -66,6 +66,7 @@ a { color: var(--accent); }
 .ready .rk i { display: inline-block; width: 8px; height: 8px; margin-right: 7px; vertical-align: 1px; border-radius: 50%; background: var(--muted); }
 .ready .rk.ok i { background: var(--good); box-shadow: 0 0 6px var(--good); } .ready .rk.wait i { background: var(--warn, #e0a84a); }
 .ready .rk b { color: var(--ink); font-weight: 600; }
+.ready .pkm { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .ready .pk { flex-basis: 100%; color: var(--muted); font-size: 13px; }
 .ready .pk b { color: var(--ink); font-weight: 500; }
 .tg.up { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
@@ -102,6 +103,12 @@ html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans 
 .bn.r, .bn.x { box-shadow: inset 0 0 0 1px var(--line2); color: var(--muted); }
 .boss.open .bn:not(.x), .boss.hot .bn:not(.x) { background: #e0a64a; color: #1d1a16; }
 .bname { font-weight: 600; }
+.bp { flex: none; display: block; width: 64px; height: 32px; margin: -4px 0; }
+/* the journal's pictures are made for a dark page: on light they sit on a small dark bed, not cut off like stickers */
+:root[data-theme="light"] img.bp { background: #1d1a16; border-radius: 6px; }
+.phw { display: none; }
+/* phone: no room for the one-line note beside a picture ("K..."); it's the first line inside the open boss instead */
+@media (max-width: 640px) { .bp { width: 48px; height: 24px; margin: -2px 0; } .bw { visibility: hidden; } .phw { display: block; } }
 .blv { font-size: 12px; color: var(--muted); }
 .bw { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
 .bcar { color: var(--muted); font-size: 11px; transition: transform .15s; }
@@ -114,6 +121,35 @@ html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans 
 .loot li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; font-size: 13px; padding: 2px 6px; border-radius: 6px; }
 .loot .it { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .loot .it .nm { align-self: flex-start; }
+.lf { margin: -2px 0 10px; }
+.lf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--muted); }
+.lf-btn { font: inherit; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); cursor: pointer; }
+.lf-btn svg { width: 14px; height: 14px; }
+.lf-btn.has { border-color: var(--accent); color: var(--accent); }
+.lf-sum b { color: var(--ink); font-weight: 600; }
+.lf-x { font: inherit; font-size: 12.5px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 2px 4px; min-height: 0 !important; }
+.lf-p { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--raised) 60%, transparent); box-shadow: inset 0 0 0 1px var(--line); display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: start; }
+.lf-p > b { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding-top: 6px; }
+.lf-g { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.lf-c { font: inherit; font-size: 12.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; min-height: 28px !important; }
+.lf-c i { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.lf-c[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); }
+.lf-c[aria-pressed="true"] i { color: var(--ink); }
+.lf-lv input { width: 52px; font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg, transparent); color: var(--ink); }
+.lf-end { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
+.lf-end input { accent-color: var(--accent); }
+.lf-end label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+body.lf-open .wf-top { display: none !important; }
+.tg.lfm { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.boss.lf-none > .bh { opacity: .55; }
+.loot-hid { margin: 4px 6px 0; font-size: 12px; color: var(--muted); }
+.shl { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.shl > summary { cursor: pointer; padding: 3px 6px; border-radius: 6px; width: fit-content; max-width: 100%; }
+.shl > summary:hover { background: var(--raised); }
+.shl > summary b { color: var(--ink); font-weight: 600; }
+.shl > .loot { margin-top: 2px; }
+.qrw .lf-out, .rwi.lf-out { opacity: .35; }
+@media (max-width: 640px) { .lf-p { grid-template-columns: 1fr; gap: 4px; } .lf-p > b { padding-top: 6px; } }
 .loot li.lh { padding-top: 0; padding-bottom: 0; font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .loot li.lh span:nth-child(3) { text-align: right; } .loot li.lh span:nth-child(4) { text-align: center; }
 .loot .yo { text-align: center; }
@@ -154,6 +190,71 @@ html.ws-site[data-theme="light"] .tg.wu, html.ws-site[data-theme="light"] #dans 
 .qb .qrw [data-item] { font-weight: 600; }
 .qb .qtags { display: none; }
 .qrow:has(.qh .tg.done) .qn { color: var(--muted); font-weight: 500; }   /* quests you already did step back */
+/* a quest's chain: numbered steps on a thin line, yours ticked, this quest lit */
+.qc { margin: 8px 0 6px; max-width: 680px; }
+.qc-h { color: var(--muted); } .qc-h b { color: var(--ink); }
+.qc ol { list-style: none; margin: 4px 0 0; padding: 0; display: grid; position: relative; }
+.qc ol::before { content: ''; position: absolute; left: 12.5px; top: 12px; bottom: 12px; width: 1px; background: var(--line2); }
+.qc li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 9px; align-items: start; padding: 3px 0; position: relative; }
+.qc.clip li.far { display: none; }
+.qc-d { justify-self: center; min-width: 20px; height: 20px; padding: 0 3px; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel); display: grid; place-items: center;
+  font: 600 10.5px/1 var(--body); font-style: normal; color: var(--muted); margin-top: 1px; }
+.qc li.dn .qc-d { border-color: color-mix(in srgb, var(--good) 55%, transparent); color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
+.qc li.cur .qc-d { border-color: var(--accent); color: var(--on-accent); background: var(--accent); }
+.qc li.cur.dn .qc-d { border: 2px solid var(--accent); color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--panel)); }
+.qc li.nx .qc-d, .qc li.lg .qc-d { border-color: var(--accent); color: var(--accent); }
+.qc-t { min-width: 0; line-height: 1.35; padding-top: 2px; }
+.qc-n { color: var(--ink); font-weight: 600; }
+a.qc-n { text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
+a.qc-n:hover { color: var(--accent); text-decoration-color: currentColor; }
+.qc li.dn .qc-n { color: var(--muted); font-weight: 500; }
+.qc-m { margin-left: 8px; font-size: 11.5px; color: var(--accent); font-weight: 600; }
+.qc li.cur .qc-m { color: var(--muted); font-weight: 500; }
+.qc-w { display: block; font-size: 12px; }
+.qc-w a { color: inherit; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 2px; }
+.qc-here { color: #b48cf0; }
+.qc li.qc-gap .qc-d { border-style: dashed; color: var(--muted); letter-spacing: -1px; }
+.qc li.qc-gap .qc-t { color: var(--muted); font-size: 12px; padding-top: 3px; }
+.qc li.qc-gap a { color: inherit; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 2px; }
+:root[data-theme="light"] .qc-here { color: #7a4fc9; }
+/* Tier 0 set: one row per slot, head to feet */
+.ts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 22px minmax(150px, max-content) minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; max-width: 900px; }
+.ts li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; font-size: 13px; padding: 3px 6px; border-radius: 6px; }
+.ts li.here { background: color-mix(in srgb, #b48cf0 11%, transparent); }
+.ts img { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--line); }
+.ts .it { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.ts .nm { font-weight: 600; align-self: flex-start; }
+.ts .sl { color: var(--muted); font-size: 12px; }
+.ts .w { font-size: 12.5px; color: var(--muted); line-height: 1.35; min-width: 0; }
+.ts .w .src { white-space: nowrap; } .ts .w .src + .src::before { content: ' · '; white-space: normal; }
+.ts .w .h, .ts .w .h button { color: #b48cf0; font-weight: 600; }
+.ts .w button { all: unset; cursor: pointer; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 2px; }
+.ts .w button:hover { color: var(--accent); text-decoration-color: currentColor; }
+.ts .w button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.ts .w .pct { font-variant-numeric: tabular-nums; cursor: help; }
+.ts .y { font-size: 11.5px; color: var(--good); white-space: nowrap; }
+.ts-bon { margin: 8px 0 0; font-size: 12.5px; max-width: 900px; }
+.ts-bon summary { cursor: pointer; color: var(--ink); font-weight: 600; width: max-content; }
+.ts-bon ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; }
+.ts-bon li { display: contents; color: var(--muted); }
+.ts-bon li b { font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.ts-bon li.on b, .ts-bon li.on span { color: var(--good); }
+.ts-n { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+#tsSum::before { content: '· '; }
+.ts .y .do { color: var(--accent); font-weight: 600; }
+.ts-bon li .nx { display: block; color: var(--accent); font-weight: 600; font-size: 12px; }
+:root[data-theme="light"] .ts li.here { background: color-mix(in srgb, #7a4fc9 9%, transparent); }
+:root[data-theme="light"] .ts .w .h, :root[data-theme="light"] .ts .w .h button { color: #7a4fc9; }
+@media (max-width: 640px) {
+  .ts { grid-template-columns: 22px minmax(0, 1fr) auto; }
+  .ts li { row-gap: 1px; }
+  .ts .w { grid-column: 2 / -1; grid-row: 2; }
+  .ts .w .src { display: block; white-space: normal; } .ts .w .src + .src::before { content: none; }
+  #tsSum::before { content: none; } #tsSum .tsn { display: block; margin-top: 2px; } #tsSum .tss { display: none; }
+  .ts .y { white-space: normal; text-align: right; }
+}
+.qc-all { all: unset; cursor: pointer; margin: 4px 0 0 35px; font-size: 12px; color: var(--accent); font-weight: 600; }
+.qc-all:hover { text-decoration: underline; } .qc-all:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
 .ent p { margin: 0; font-size: 13.5px; }
 .entmap { position: relative; margin-top: 8px; max-width: 520px; border-radius: 8px; overflow: hidden; line-height: 0; }
 .entmap img { width: 100%; height: auto; display: block; aspect-ratio: 1002 / 668; }
@@ -177,9 +278,9 @@ footer { font-size: 12px; color: var(--muted); }
   .qh { grid-template-columns: minmax(0, 1fr) auto 14px; row-gap: 0; }
   .qh .qr, .qh .qtags, .qn .qo1 { display: none; }
   /* phone: what your game file says (done, in your log) goes on a small line under the name */
-  .qh .qtags:has(.done, .log) { display: flex; grid-column: 1; grid-row: 2; justify-content: flex-start; padding-left: 22px; font-size: 12px; }
+  .qh .qtags:has(.done, .log), .qrow.open .qh .qtags:not(:empty) { display: flex; grid-column: 1; grid-row: 2; justify-content: flex-start; padding-left: 22px; font-size: 12px; }
   .qh .qtags .tg:not(.done):not(.log) { display: none; }
-  .qb .qtags { display: flex; justify-content: flex-start; }
+  .qrow.open .qh .qtags .tg { display: inline-block; }   /* open: every tag sits under the title, before the quest text (board) */
   .pick .rt { margin-left: 0; }
 }
 </style>
@@ -795,9 +896,16 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </div>
   <section class="card" id="bossSec">
     <h2 data-wf-name="Bosses">Bosses <span class="muted" id="bossSum"></span></h2>
+    <div id="lf" class="lf"></div>
     <div id="bosses"></div>
   </section>
 </div>
+
+<section class="card" id="tsSec" hidden>
+  <h2 data-wf-name="Tier 0 set">Tier <span class="num">0</span> set <span class="muted" id="tsSum"></span></h2>
+  <ul id="ts" class="ts"></ul>
+  <div id="tsMore"></div>
+</section>
 
 <section class="card" id="qSec">
   <h2 data-wf-name="Quests"><i class="wf-i wf-i-quest" aria-hidden="true"></i>Quests <span class="muted" id="qSum"></span></h2>
@@ -805,7 +913,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div id="quests" class="ql2"></div>
 </section>
 
-<footer>Bosses, drops, quests and boss spots: the Dungeon Journal addon (by Exehn). Lower Blackrock Spire's boss spots and the map file list: <a href="https://github.com/openmap-world/openmap" target="_blank" rel="noopener">OpenMap</a> (MIT licence). Maps: Blizzard's own dungeon maps. Upgrades for your spec: the same scoring as the <a href="/level-route/">Level 1-60 route</a> and Gear upgrades.</footer>
+<footer>Bosses, drops, quests and boss spots: the Dungeon Journal addon (by Exehn). Lower Blackrock Spire's boss spots and the map file list: <a href="https://github.com/openmap-world/openmap" target="_blank" rel="noopener">OpenMap</a> (MIT licence). Maps and boss pictures: Blizzard's own dungeon maps and Dungeon Journal portraits, from the game's files. Upgrades for your spec: the same scoring as the <a href="/level-route/">Level 1-60 route</a> and Gear upgrades.</footer>
 </div>
 <script>
 /* Dungeon map with numbered boss spots. Shared by the Dungeons page and the Level route (both inline this file).
@@ -1020,9 +1128,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (!has) $('map').innerHTML = '';
     map = has ? DGMap($('map'), d, BASE, { onPin: function (i) { openBoss(i, true); }, hover: function (i) { hotRow(i); } }) : null;
     openB.forEach(function (i) { if (map && d.b[i] && d.b[i].p) map.show(i); });
-    drawBosses();
+    drawLF(); drawBosses();
     drawWorn(); wornUps();
     drawQuests();
+    drawTier();
     drawEnt();
   }
   // drops that beat what you wear now (your game file): db.js wsWornUps, the same verdict as the Items pages (5 Dec, wowf.io idea #8)
@@ -1031,7 +1140,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var d = cur; if (!d || !GAME || !window.wsWornUps || (WU.s === d.s && WU.g === GAME)) return;
     WU = { s: d.s, g: GAME, ups: {} };
     var ids = []; d.b.forEach(function (b) { b.l.forEach(function (x) { ids.push(x[0]); }); });
-    wsWornUps(ids).then(function (r) { if (WU.s !== d.s || cur !== d) return; WU.ups = r ? r.ups : {}; WU.me = r && r.me; drawBosses(); drawWorn(); });
+    wsWornUps(ids).then(function (r) { if (WU.s !== d.s || cur !== d) return; WU.ups = r ? r.ups : {}; WU.me = r && r.me; drawLF(); drawBosses(); drawWorn(); });
   }
   // the route's upgrades, minus what your game file says you already wear
   function routeUps(d) { return (BG[d.n] || []).filter(function (x) { return !(GAME && GAME.worn && GAME.worn.has(x[0])); }); }
@@ -1063,17 +1172,29 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var d = cur, nums = DGNum(d), ups = routeUps(d), upIds = {};
     ups.forEach(function (x) { upIds[x[0]] = 1; });
     var nUp = 0;
+    // the game's own Dungeon Journal pictures (scripts/dungeon_boss_portraits.py): only in dungeons that have some; a row with
+    // none keeps an empty place so the names line up (no stand-in shape: a blank reads calmer than a fake face)
+    var hasPt = d.b.some(function (b) { return b.pt; });
+    var pic = function (b) { return !hasPt ? '' : b.pt ? '<img class="bp" src="/dungeons/boss/' + b.pt + '.webp" alt="" width="64" height="32" loading="lazy">'
+      : '<span class="bp" aria-hidden="true"></span>'; };
     $('bossSum').textContent = d.fl.length ? '' : 'no map yet for this Forever dungeon';
     $('bosses').innerHTML = d.b.map(function (b, i) {
       var u = b.l.filter(function (x) { return upIds[x[0]]; }).length; nUp += u;
       var wn = b.l.filter(function (x) { return needOf(x[0]); }).length;
+      // ONE count tag per boss (board 5 Dec): with your game file, "▲ N for you" counts what beats your gear now and what beats your
+      // route's gear (the split is in its hover); without it, the route's "N upgrades"
+      var rOnly = b.l.filter(function (x) { return upIds[x[0]] && !owned(x[0]) && !needOf(x[0]); }).length, nAll = wn + rOnly;
+      var upTag = wn ? '<span class="tg wu" title="' + wn + (wn === 1 ? ' drop beats' : ' drops beat') + ' what you wear now (your game file)' + (rOnly ? '; ' + rOnly + (rOnly === 1 ? ' more beats' : ' more beat') + ' the gear your route gives' : '') + '">▲ ' + nAll + ' for you</span>'
+        : u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '';
+      var lfn = lfActive() && b.l.length ? b.l.filter(function (x) { return lfPass(x[0], upIds); }).length : -1;   // loot filter on: how many of its drops match
+      var lfOnlyUp = LF.who === 'up' && !lfTypes().length && !LF.st && !LF.lo && !LF.hi;   // then the upgrade tags already say it: no "N matches" beside them
       var my = mineOf(b);
       var num = nums[i], cls = b.tr || b.ch ? 'x' : num === 'R' ? 'r' : '';
       var w = b.tr ? 'Any monster in the dungeon' : b.ch ? 'Chest' : b.rl ? b.rl.replace(/^[\d.]+ /, '') : b.r ? 'Rare, not always there' : b.of ? 'Part of ' + b.of : (b.w || '').split('. ')[0];
-      return '<div class="boss' + (openB.has(i) ? ' open' : '') + '" data-b="' + i + '"><button type="button" class="bh" aria-expanded="' + openB.has(i) + '"><span class="bn ' + cls + '">' + (num || (b.ch ? '◆' : '·')) + '</span>' +
-        '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw">' + esc(w) + '</span>' +
-        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + (u ? '<span class="tg up">' + u + (u === 1 ? ' upgrade' : ' upgrades') + '</span>' : '') + (wn ? '<span class="tg wu" title="Beats what you wear now (your game file)">▲ ' + wn + ' for you</span>' : '') + (my ? '<span class="tg yo" title="Your loot log (Gear Snapshot): you looted this boss ' + my.k + (my.k === 1 ? ' time' : ' times') + '">' + my.k + (my.k === 1 ? ' kill' : ' kills') + ' by you</span>' : '') + '<span class="bcar">▶</span></button>' +
-        '<div class="bbody">' + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
+      return '<div class="boss' + (openB.has(i) ? ' open' : '') + (lfn === 0 ? ' lf-none' : '') + '" data-b="' + i + '"><button type="button" class="bh" aria-expanded="' + openB.has(i) + '"><span class="bn ' + cls + '">' + (num || (b.ch ? '◆' : '·')) + '</span>' +
+        pic(b) + '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw">' + esc(w) + '</span>' +
+        (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + upTag + (lfn > 0 && !lfOnlyUp ? '<span class="tg lfm" title="Drops that match your loot filter">' + lfn + (lfn === 1 ? ' match' : ' matches') + '</span>' : '') + (my ? '<span class="tg yo" title="Your loot log (Gear Snapshot): you looted this boss ' + my.k + (my.k === 1 ? ' time' : ' times') + '">' + my.k + (my.k === 1 ? ' kill' : ' kills') + ' by you</span>' : '') + '<span class="bcar">▶</span></button>' +
+        '<div class="bbody">' + (w && !b.tr && !b.ch && w !== (b.w || '').split('. ')[0] ? '<p class="bdesc phw">' + esc(w) + '</p>' : '') + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
     }).join('');
   }
   // your own loot log (Gear Snapshot 1.9+ copies GearSnapshotBags.loot.m into your file: per creature id, corpses looted n and
@@ -1095,16 +1216,152 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       ['bags', 'bank', 'mail'].forEach(function (p) { Object.keys(c[p] || {}).forEach(function (id) { add(+id, 'on ' + (c.name || k.split('-')[0])); }); }); });
     return H;
   }
+  // ---- loot filter (FDJ inventory, board 5 Dec): who it's for, armour and weapon type, stats, resistances, level, quest rewards.
+  // One filter for every dungeon, kept in this browser and the address (?lf=). Data: dungeons.json "f" (scripts/dungeon_loot_filter.py).
+  var LF_ST = [['str', 'Strength'], ['agi', 'Agility'], ['sta', 'Stamina'], ['int', 'Intellect'], ['spi', 'Spirit'], ['sp', 'Spell power'], ['heal', 'Healing'], ['ap', 'Attack power'],
+    ['crit', 'Crit'], ['hit', 'Hit'], ['def', 'Defense'], ['mp5', 'Mana per 5'], ['hp5', 'Health per 5'], ['fire', 'Fire'], ['nature', 'Nature'], ['frost', 'Frost'], ['shadow', 'Shadow'], ['arcane', 'Arcane']];
+  var LF_RES0 = 13;   // bits 13+ are resistances
+  var LF_ARM = [['cloth', 'Cloth'], ['leather', 'Leather'], ['mail', 'Mail'], ['plate', 'Plate'], ['shield', 'Shield']];
+  var LF_SLOT = [['cloak', 'Cloak'], ['neck', 'Neck'], ['ring', 'Ring'], ['trinket', 'Trinket'], ['held', 'Off-hand']];
+  var LF_WPN = [['sw1', '1H Sword'], ['sw2', '2H Sword'], ['ax1', '1H Axe'], ['ax2', '2H Axe'], ['mc1', '1H Mace'], ['mc2', '2H Mace'], ['dag', 'Dagger'], ['fist', 'Fist'], ['pole', 'Polearm'], ['staff', 'Staff'],
+    ['bow', 'Bow'], ['gun', 'Gun'], ['xbow', 'Crossbow'], ['wand', 'Wand'], ['thrown', 'Thrown']];
+  var LF_WSUB = { 0: 'ax1', 1: 'ax2', 2: 'bow', 3: 'gun', 4: 'mc1', 5: 'mc2', 6: 'pole', 7: 'sw1', 8: 'sw2', 10: 'staff', 13: 'fist', 15: 'dag', 16: 'thrown', 18: 'xbow', 19: 'wand' };
+  // who can use what (our /item/data/w.json aprof and wprof; mail and plate from level 40 for hunters, shamans, warriors, paladins)
+  var LF_CID = { Warrior: 1, Paladin: 2, Hunter: 3, Rogue: 4, Priest: 5, Shaman: 7, Mage: 8, Warlock: 9, Druid: 11 };
+  var LF_APROF = { 1: 4, 2: 4, 3: 3, 7: 3, 4: 2, 11: 2, 5: 1, 8: 1, 9: 1 }, LF_SHIELD = { 1: 1, 2: 1, 7: 1 };
+  var LF_WPROF = { 1: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18], 2: [0, 1, 4, 5, 6, 7, 8], 3: [0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18], 4: [0, 2, 3, 4, 7, 13, 15, 16, 18],
+    5: [4, 10, 15, 19], 7: [0, 1, 4, 5, 10, 13, 15], 8: [7, 10, 15, 19], 9: [7, 10, 15, 19], 11: [4, 5, 6, 10, 13, 15] };
+  var LF = { who: '', t: {}, st: 0, all: false, lo: 0, hi: 0, q: true }, lfOpen = false;
+  function lfType(f) {
+    if (f[0] === 2) return LF_WSUB[f[1]] || '';
+    if (f[2] === 16) return 'cloak'; if (f[2] === 2) return 'neck'; if (f[2] === 11) return 'ring'; if (f[2] === 12) return 'trinket'; if (f[2] === 23) return 'held';
+    if (f[1] === 6) return 'shield';
+    return ['', 'cloth', 'leather', 'mail', 'plate'][f[1]] || '';
+  }
+  function lfCanUse(f) {
+    var cid = LF_CID[$('cls').value], lv = GAME && GAME.level || 0; if (!cid) return true;
+    if (f[0] === 2) return (LF_WPROF[cid] || []).indexOf(f[1]) >= 0;
+    if (f[1] === 6) return !!LF_SHIELD[cid];
+    if (f[1] >= 1 && f[1] <= 4 && f[2] !== 16) { var mx = LF_APROF[cid] || 1; if (lv && lv < 40 && mx >= 3 && (cid === 3 || cid === 7 ? f[1] === 3 : f[1] === 4)) return false; return f[1] <= mx; }
+    return true;
+  }
+  var lfTypes = function () { return Object.keys(LF.t); };
+  function lfActive() { return !!(LF.who || lfTypes().length || LF.st || LF.lo || LF.hi); }
+  // the Show choice alone: everything, what your class can use, or upgrades for you
+  function lfWho(id, f, upIds) {
+    if (LF.who === 'use') return !!f && lfCanUse(f);
+    if (LF.who === 'up') return !!(needOf(id) || (upIds && upIds[id] && !owned(id)));
+    return true;
+  }
+  // does this item pass the filter? upIds: the route's upgrades for this dungeon
+  function lfPass(id, upIds) {
+    if (!lfActive()) return true;
+    var f = DB.f && DB.f[id], it = IT[id];
+    var lv = it && it[4] || 0; if ((LF.lo && lv < LF.lo) || (LF.hi && lv > LF.hi)) return false;
+    if (!LF.who && !lfTypes().length && !LF.st) return true;
+    if (!f) return false;   // not armour or a weapon (or no data): only the level filter keeps it
+    if (!lfWho(id, f, upIds)) return false;
+    if (lfTypes().length && !LF.t[lfType(f)]) return false;
+    if (LF.st && (LF.all ? (f[3] & LF.st) !== LF.st : !(f[3] & LF.st))) return false;
+    return true;
+  }
+  function lfSave() {
+    var v = [LF.who, lfTypes().join('.'), LF.st || '', LF.all ? 1 : '', LF.lo || '', LF.hi || '', LF.q ? '' : 0].join('-').replace(/-+$/, '');
+    ls.set('dg.lf', v);
+    var u = new URL(location.href); if (v) u.searchParams.set('lf', v); else u.searchParams.delete('lf'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+  }
+  function lfLoad() {
+    var v = new URLSearchParams(location.search).get('lf'); if (v == null) v = ls.get('dg.lf') || '';
+    var p = v.split('-'); LF = { who: /^(use|up)$/.test(p[0]) ? p[0] : '', t: {}, st: +p[2] || 0, all: p[3] === '1', lo: +p[4] || 0, hi: +p[5] || 0, q: p[6] !== '0' };
+    (p[1] || '').split('.').forEach(function (t) { if (t) LF.t[t] = 1; });
+  }
+  function lfSummary() {
+    var t = [];
+    if (LF.who) t.push(LF.who === 'use' ? $('cls').value + ' can use' : 'Upgrades for you');
+    lfTypes().forEach(function (k) { var x = LF_ARM.concat(LF_SLOT, LF_WPN).filter(function (a) { return a[0] === k; })[0]; if (x) t.push(x[1]); });
+    var sn = LF_ST.filter(function (x, i) { return LF.st & (1 << i); }).map(function (x, i) { return x[1]; });
+    if (sn.length) t.push(sn.join(LF.all ? ' + ' : ' or '));
+    if (LF.lo || LF.hi) t.push('level ' + (LF.lo || 1) + '-' + (LF.hi || 60));
+    return t;
+  }
+  function drawLF() {
+    var d = cur, el = $('lf'); if (!d || !el) return;
+    var ids = []; d.b.forEach(function (b) { b.l.forEach(function (x) { ids.push(x[0]); }); });
+    var upIds = {}; routeUps(d).forEach(function (x) { upIds[x[0]] = 1; });
+    var shown = ids.filter(function (id) { return lfPass(id, upIds); }).length, on = lfActive(), sm = lfSummary();
+    // the counts follow Show (board): only what "Warlock can use" or "Upgrades for you" lets through
+    var cnt = { t: {}, s: {} }; ids.forEach(function (id) { var f = DB.f && DB.f[id]; if (!f || !lfWho(id, f, upIds)) return; var t = lfType(f); if (t) cnt.t[t] = (cnt.t[t] || 0) + 1; LF_ST.forEach(function (x, i) { if (f[3] & (1 << i)) cnt.s[i] = (cnt.s[i] || 0) + 1; }); });
+    var chip = function (attr, val, label, n, onq) { return '<button type="button" class="lf-c" ' + attr + '="' + val + '" aria-pressed="' + !!onq + '">' + esc(label) + (n ? '<i>' + n + '</i>' : '') + '</button>'; };
+    var types = function (L) { return L.filter(function (x) { return cnt.t[x[0]] || LF.t[x[0]]; }).map(function (x) { return chip('data-lft', x[0], x[1], cnt.t[x[0]] || 0, LF.t[x[0]]); }).join(''); };
+    var stats = function (a, z) { return LF_ST.map(function (x, i) { return i >= a && i < z && (cnt.s[i] || LF.st & (1 << i)) ? chip('data-lfs', i, x[1], cnt.s[i] || 0, LF.st & (1 << i)) : ''; }).join(''); };
+    var arm = types(LF_ARM), slo = types(LF_SLOT), wpn = types(LF_WPN), st = stats(0, LF_RES0), rs = stats(LF_RES0, LF_ST.length);
+    document.body.classList.toggle('lf-open', lfOpen);
+    el.innerHTML = '<div class="lf-bar"><button type="button" class="lf-btn' + (on ? ' has' : '') + '" data-lfo aria-expanded="' + lfOpen + '" aria-controls="lfPanel">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>Filter loot</button>' +
+      (on ? '<span class="lf-sum">' + esc(sm.join(' · ')) + ': <b>' + shown + '</b> of ' + ids.length + ' items</span><button type="button" class="lf-x" data-lfx>Clear</button>' : '') + '</div>' +
+      (lfOpen ? '<div class="lf-p" id="lfPanel" role="group" aria-label="Filter loot">' +
+        '<b>Show</b><div class="lf-g">' + chip('data-lfw', '', 'All loot', 0, !LF.who) + chip('data-lfw', 'use', $('cls').value + ' can use', 0, LF.who === 'use') + chip('data-lfw', 'up', 'Upgrades for you', 0, LF.who === 'up') + '</div>' +
+        (arm ? '<b>Armour</b><div class="lf-g">' + arm + '</div>' : '') + (slo ? '<b>Slot</b><div class="lf-g">' + slo + '</div>' : '') + (wpn ? '<b>Weapons</b><div class="lf-g">' + wpn + '</div>' : '') +
+        (st ? '<b>Stats</b><div class="lf-g">' + st + '</div>' : '') + (rs ? '<b>Resist</b><div class="lf-g">' + rs + '</div>' : '') +
+        '<b>Level</b><div class="lf-g lf-lv"><input type="number" min="1" max="60" inputmode="numeric" data-lfl="lo" aria-label="From level" placeholder="1" value="' + (LF.lo || '') + '"> to <input type="number" min="1" max="60" inputmode="numeric" data-lfl="hi" aria-label="To level" placeholder="60" value="' + (LF.hi || '') + '"></div>' +
+        '<div class="lf-end"><span><label><input type="checkbox" data-lfa' + (LF.all ? ' checked' : '') + '> Must have every stat picked</label> &nbsp; <label><input type="checkbox" data-lfq' + (LF.q ? ' checked' : '') + '> Fade quest rewards it leaves out</label></span>' +
+        '<span>' + (on ? '<b class="lf-sum">' + shown + '</b> of ' + ids.length + ' items here · <button type="button" class="lf-x" data-lfx>Clear</button> ' : '') + '<button type="button" class="lf-x" data-lfo>Done</button></span></div></div>' : '');
+  }
+  function lfChanged() { lfSave(); drawLF(); drawBosses(); drawQuests(); }
+  $('lf').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-lfo')) { lfOpen = !lfOpen; drawLF(); var f0 = $('lf').querySelector(lfOpen ? '.lf-c' : '[data-lfo]'); if (f0) f0.focus(); return; }
+    if (b.hasAttribute('data-lfx')) { LF = { who: '', t: {}, st: 0, all: false, lo: 0, hi: 0, q: true }; }
+    else if (b.hasAttribute('data-lfw')) LF.who = b.dataset.lfw;
+    else if (b.hasAttribute('data-lft')) { if (LF.t[b.dataset.lft]) delete LF.t[b.dataset.lft]; else LF.t[b.dataset.lft] = 1; }
+    else if (b.hasAttribute('data-lfs')) LF.st ^= 1 << +b.dataset.lfs;
+    else return;
+    var key = ['data-lfw', 'data-lft', 'data-lfs'].filter(function (a) { return b.hasAttribute(a); })[0], val = key && b.getAttribute(key);
+    lfChanged();
+    var again = key && $('lf').querySelector('[' + key + '="' + val + '"]'); if (again) again.focus();
+  });
+  $('lf').addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.hasAttribute('data-lfa')) LF.all = t.checked;
+    else if (t.hasAttribute('data-lfq')) LF.q = t.checked;
+    else if (t.dataset.lfl) { var v = Math.max(0, Math.min(60, Math.round(+t.value) || 0)); LF[t.dataset.lfl] = v; }
+    else return;
+    var sel = t.dataset.lfl ? '[data-lfl="' + t.dataset.lfl + '"]' : t.hasAttribute('data-lfa') ? '[data-lfa]' : '[data-lfq]';
+    lfChanged(); var again = $('lf').querySelector(sel); if (again) again.focus();
+  });
+  lfLoad();
+  var shlOpen = {};   // a shared table you opened stays open on every boss of that dungeon
+  $('bosses').addEventListener('toggle', function (e) {
+    if (!e.target.classList || !e.target.classList.contains('shl') || !cur) return;
+    var o = shlOpen[cur.s] = e.target.open;
+    $('bosses').querySelectorAll('.shl').forEach(function (d) { if (d.open !== o) d.open = o; });
+  }, true);
   function lootHtml(b, upIds) {
     var Y = mineOf(b), seen = function (id) { var c = Y && Y.i[id] || 0; return Y ? '<span class="yo' + (c ? '' : ' no') + '" title="Your loot log (Gear Snapshot): you saw it drop ' + c + (c === 1 ? ' time' : ' times') + ' in ' + Y.k + (Y.k === 1 ? ' kill' : ' kills') + '">' + c + '/' + Y.k + '</span>' : ''; };
-    var l = b.l;   // the Journal's order, always: rows never jump when your gear or bags change (board 5 Dec)
+    var l = b.l.filter(function (x) { return lfPass(x[0], upIds); }), hid = b.l.length - l.length;   // the Journal's order, always: rows never jump when your gear or bags change (board 5 Dec)
+    // a dungeon-wide shared table (Scholomance's six side-room bosses, the Gordok guards; dungeons.json "sl") folds into one line
+    // that opens (board 5 Dec: Instructor Malicia opened to 28 drops). Never with the loot filter on, never an upgrade for you.
+    var SL = DB.sl && cur && DB.sl[cur.s], fold = [], row;
+    if (SL && !lfActive() && !b.tr) {
+      fold = l.filter(function (x) { return SL.ids.indexOf(x[0]) >= 0 && !upIds[x[0]] && !wuOf(x[0]); });
+      if (fold.length < 8) fold = []; else l = l.filter(function (x) { return fold.indexOf(x) < 0; });
+    }
     var hasPc = l.some(function (x) { return x[1]; });
-    var h = '<ul class="loot">' + (hasPc || Y ? '<li class="lh" aria-hidden="true"><span></span><span></span><span>' + (hasPc ? 'Drop' : '') + '</span><span>' + (Y ? 'You' : '') + '</span><span></span></li>' : '') + l.map(function (x) {
+    var h = '<ul class="loot">' + (hasPc || Y ? '<li class="lh" aria-hidden="true"><span></span><span></span><span>' + (hasPc ? 'Drop' : '') + '</span><span>' + (Y ? 'You' : '') + '</span><span></span></li>' : '') + l.map(row = function (x) {
       var it = IT[x[0]] || ['Item ' + x[0], 1, '', '', 0], u = upIds[x[0]], w = wuOf(x[0]);
       return '<li' + (u || w ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="it"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
         '<span class="sl">' + esc(it[3]) + (it[4] ? ' · level ' + it[4] : '') + (x[2] ? ' · ' + esc(x[2]) : '') + (x[3] ? ' · ' + esc(x[3]) : '') + (GAME && GAME.have && GAME.have[x[0]] ? '<span class="hv" title="From your Gear Snapshot file">✓ ' + esc(GAME.have[x[0]]) + '</span>' : '') + '</span></span>' +
-        (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + Math.round(x[1]) + '%</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (u ? '<span class="tg up">upgrade</span>' : '') + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + '">▲ ' + esc(owned(x[0]) ? ownLab(owned(x[0])) : /^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : '') + '</span></li>';
-    }).join('') + '</ul>';
+        (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + Math.round(x[1]) + '%</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (w ? '<span class="tg wu" title="' + esc((/^\+/.test(w.lab) ? 'Score ' + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + (u ? '. It also beats the gear your route gives' : '') + '">▲ ' + esc(owned(x[0]) ? ownLab(owned(x[0])) : /^\+/.test(w.lab) ? w.lab : 'empty slot') + '</span>' : u ? '<span class="tg up">upgrade</span>' : '') + '</span></li>';
+    }).join('') + '</ul>' + (hid ? '<p class="loot-hid">' + (l.length ? hid + ' more hidden by your loot filter' : 'All ' + hid + ' drops hidden by your loot filter') + '</p>' : '');
+    if (!l.length) h = h.replace(/^<ul class="loot">[\s\S]*?<\/ul>/, '');
+    if (fold.length) {
+      var inF = function (id) { return fold.some(function (x) { return x[0] === id; }); };
+      var sets = SL.sets.map(function (st) { return [st[0].split(' ')[0], st[1].filter(inF).length]; }).filter(function (st) { return st[1] >= 2; });
+      var rest = fold.length - sets.reduce(function (a, st) { return a + st[1]; }, 0), and = function (t) { return t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0]; };
+      var what = sets.length ? and(sets.map(function (st) { return st[0]; })) + ' sets' + (rest ? ' and ' + rest + ' more' : '')
+        : and(fold.slice(0, 2).map(function (x) { return esc((IT[x[0]] || [''])[0]); }).concat(fold.length > 2 ? [fold.length - 2 + ' more'] : []));
+      h += '<details class="shl"' + (shlOpen[cur.s] ? ' open' : '') + '><summary><b>' + (l.length ? '+ ' : '') + fold.length + ' drops shared with ' + (SL.n - 1) + ' other bosses here</b>: ' + what + '</summary><ul class="loot">' + fold.map(row).join('') + '</ul></details>';
+    }
     // what you saw drop that the list doesn't have (Forever adds items to old bosses): green and better only
     if (Y) { var inl = {}; b.l.forEach(function (x) { inl[x[0]] = 1; }); var extra = Object.keys(Y.i).filter(function (id) { var it = IT[id]; return !inl[id] && it && it[1] >= 2; });
       if (extra.length) h += '<p class="recs yo-x">Also dropped for you: ' + extra.map(function (id) { var it = IT[id]; return '<span class="q' + it[1] + '" data-item="' + id + '" tabindex="0">' + esc(it[0]) + '</span> (' + Y.i[id] + ' in ' + Y.k + ')'; }).join(', ') + '</p>'; }
@@ -1127,6 +1384,120 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   $('bosses').addEventListener('mouseover', function (e) { var b = e.target.closest('.boss'); if (map) map.hot(b ? +b.dataset.b : -1); });
   $('bosses').addEventListener('mouseleave', function () { if (map) map.hot(-1); });
 
+  // Tier 0 (5 Dec, the Journal's Tier Sets page): your class's dungeon set on every dungeon that drops a piece of it. One row per slot,
+  // head to feet: where it drops (this dungeon first, its boss opens on click; other dungeons switch on click), what your game file
+  // says you have, and the set bonuses as Forever has them. Data: dungeons.json "ts" (scripts/dungeon_tier_sets.py, the game's own
+  // set tables); where it drops is the bosses' loot on this page, so the two never disagree.
+  var TS_SLOT = ['Head', 'Shoulder', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet'];
+  function tierSrc(id, d) {   // [[dungeon, boss index, drop %, which monsters]], this dungeon first, then the best chance
+    var out = [];
+    DB.d.forEach(function (g) { g.b.forEach(function (b, i) { b.l.forEach(function (x) { if (x[0] === id) out.push([g, i, x[1] || 0, x[2] || '']); }); }); });
+    return out.sort(function (a, b) { return (b[0] === d) - (a[0] === d) || b[2] - a[2]; });
+  }
+  // what you have: worn, your bags, bank or mail, or an alt's when it doesn't bind on pickup
+  var tierHave = function (id) { var h = GAME && GAME.have && GAME.have[id]; return h && (!/^on /.test(h) || (GAME.altFree && GAME.altFree[id])) ? h : ''; };
+  function drawTier() {
+    var d = cur, sec = $('tsSec'), c = $('cls').value, s = (DB.ts || []).filter(function (t) { return t[0] === c; })[0];
+    var src = s ? s[3].map(function (id) { return tierSrc(id, d); }) : [];
+    var nHere = src.filter(function (l) { return l.some(function (x) { return x[0] === d; }); }).length;
+    sec.hidden = !nHere; if (!nHere) { $('ts').innerHTML = $('tsMore').innerHTML = ''; return; }
+    var have = s[3].filter(tierHave).length, worn = GAME ? s[3].filter(function (id) { return GAME.worn.has(id); }).length : 0;
+    $('tsSum').innerHTML = '<span class="tsn">' + esc(s[2]) + ' (' + esc(c) + ')</span><span class="tss"> · </span>' + nHere + ' of 8 drop here' + (GAME ? ' · you have ' + have : '');
+    // what you have but don't wear: one step each (board 5 Dec, the PR 252 "equip it" rule), easiest first
+    var EASY = function (h) { return h === 'in your bags' ? 0 : h === 'in your bank' ? 1 : h === 'in your mail' ? 2 : 3; };
+    var DO = function (h) { return h === 'in your bags' ? 'equip it' : h === 'in your bank' ? 'take it out' : h === 'in your mail' ? 'collect it' : 'mail it over'; };
+    var spare = s[3].filter(function (id) { var h = tierHave(id); return h && h !== 'you wear it'; }).sort(function (a, b) { return EASY(tierHave(a)) - EASY(tierHave(b)); });
+    var hint = function (id) { var h = tierHave(id), n = esc((IT[id] || [''])[0]); return h === 'in your bags' ? n : n + ' (' + esc(h) + ')'; };
+    $('ts').innerHTML = s[3].map(function (id, k) {
+      var it = IT[id] || ['Item ' + id, 3, ''], l = src[k], h = tierHave(id), isHere = l[0] && l[0][0] === d;
+      var w = l.map(function (x) {
+        var g = x[0], b = g.b[x[1]], pc = x[2] ? ' <span class="pct" title="Drop chance (Dungeon Journal)">' + Math.round(x[2]) + '%</span>' : '';
+        var nopc = x[2] ? '' : ' title="Drop chance not in our data"', dn = esc(dun(g.sh || g.n));
+        // trash: one calm word, the monsters in the hover (board 5 Dec)
+        if (b.tr) { var tt = ' title="' + (x[3] ? 'Monsters: ' + esc(x[3]) : 'Any monster in the dungeon') + (x[2] ? '' : '. Drop chance not in our data') + '"';
+          return g === d ? '<span class="src h"' + tt + '>' + dn + ' trash' + pc + '</span>' : '<span class="src"' + tt + '><button type="button" data-d="' + g.s + '">' + dn + '</button> trash' + pc + '</span>'; }
+        return g === d ? '<span class="src h"' + nopc + '><button type="button" data-tb="' + x[1] + '" title="Show this boss">' + esc(b.n) + '</button>' + pc + '</span>'
+          : '<span class="src"' + nopc + '><button type="button" data-d="' + g.s + '" title="Go to ' + esc(g.n) + '">' + dn + '</button>: ' + esc(b.n) + pc + '</span>';
+      }).join('');
+      return '<li' + (isHere ? ' class="here"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="it"><span class="nm q' + it[1] + '" data-item="' + id + '" tabindex="0">' + esc(it[0]) + '</span><span class="sl">' + TS_SLOT[k] + '</span></span>' +
+        '<span class="w">' + w + '</span><span class="y">' + (h ? '<span title="From your Gear Snapshot file">✓ ' + esc(h) + '</span>' + (h !== 'you wear it' ? ' · <span class="do">' + DO(h) + '</span>' : '') : '') + '</span></li>';
+    }).join('');
+    $('tsMore').innerHTML = '<details class="ts-bon"' + (tierOpen ? ' open' : '') + '><summary>Set bonuses' + (GAME ? ' <span class="muted">· you wear ' + worn + ' of 8' + (spare.length && s[4].some(function (b) { return b[0] > worn && b[0] <= worn + spare.length; }) ? ', your own pieces reach ' + Math.min(worn + spare.length, s[4][s[4].length - 1][0]) : '') + '</span>' : '') + '</summary><ul>' +
+      s[4].map(function (b) {   // a bonus your own pieces reach: which ones to put on
+        var need = GAME && b[0] > worn && b[0] <= worn + spare.length ? spare.slice(0, b[0] - worn) : null;
+        return '<li' + (GAME && worn >= b[0] ? ' class="on"' : '') + '><b>' + b[0] + ' pieces</b><span>' + esc(b[1]) + (need ? '<span class="nx">Equip your ' + need.map(hint).join(' and ') + '</span>' : '') + '</span></li>';
+      }).join('') + '</ul></details>' +
+      '<p class="ts-n">Tier 0.5 coming once we confirm how Forever changed it.</p>';
+  }
+  var tierOpen = false;
+  $('tsMore').addEventListener('toggle', function (e) { if (e.target.classList.contains('ts-bon')) tierOpen = e.target.open; }, true);
+  $('ts').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-tb]'), g = e.target.closest('[data-d]');
+    if (t) { var i = +t.dataset.tb; openBoss(i, true); if (map && cur.b[i].p) map.show(i); }
+    else if (g) setDun(bySlug(g.dataset.d));
+  });
+
+  // a quest's whole chain (5 Dec, the Journal's "Show quest chain"): the same chain its quest page shows
+  // (scripts/dungeon_quest_chains.py), only your side's and your class's steps, your game file ticks what's done
+  function chainRows(q) {
+    var k = DB.cq && DB.cq[q.id]; if (k == null) return null;
+    var f = fac()[0], c = $('cls').value;
+    var rows = DB.cs[k].filter(function (r) { return r[0] === q.id || ((!r[8] || r[8] === f) && (!c || !r[9] || r[9].split(',').indexOf(c) >= 0)); });
+    return rows.length > 1 ? rows : null;
+  }
+  // steps you have done, or don't need: when any one of the quests before a step is enough, doing one covers the rest
+  function chainDone(rows) {
+    var steps = [], ok = {};
+    rows.forEach(function (r) { if (steps.indexOf(r[4]) < 0) steps.push(r[4]); if (doneQ(r[0])) ok[r[0]] = 1; });
+    rows.forEach(function (r) {
+      var p = steps[steps.indexOf(r[4]) - 1]; if (!r[10] || p == null) return;
+      var grp = rows.filter(function (x) { return x[4] === p; });
+      if (doneQ(r[0]) || logQ(r[0]) || grp.some(function (x) { return doneQ(x[0]) || logQ(x[0]); })) grp.forEach(function (x) { ok[x[0]] = 1; });
+    });
+    return ok;
+  }
+  // the step you still have to pick up: the first one not done, unless that one is in your log already (finish it first)
+  // false: the first open step is step 1 and quests we have no page for come before it (Ascension...), so we can't say what's next
+  function chainNext(rows, ok, q) {
+    var r = rows.filter(function (r) { return !ok[r[0]]; })[0];
+    if (r && r[4] === rows[0][4] && ((DB.cg && DB.cg[DB.cq[q.id]]) || []).some(function (g) { return g[0] === 's'; })) return false;
+    return r && !logQ(r[0]) ? r : null;
+  }
+  function chainHtml(q, d, rows) {
+    var steps = [], stepN = {}, stepI = {}, nameN = {}, nameI = {}, cur = 0;
+    rows.forEach(function (r, i) { if (steps.indexOf(r[4]) < 0) steps.push(r[4]); stepN[r[4]] = (stepN[r[4]] || 0) + 1; nameN[r[1]] = (nameN[r[1]] || 0) + 1; if (r[0] === q.id) cur = i; });
+    var ok = chainDone(rows), nx = GAME ? chainNext(rows, ok, q) || null : null;
+    var nDone = steps.filter(function (st) { return rows.every(function (r) { return r[4] !== st || doneQ(r[0]) || ok[r[0]]; }); }).length;
+    // a long chain shows 5 steps around this quest (from where you are, when that's close), the rest on "Show all"
+    var open = -1; rows.some(function (r, i) { return !ok[r[0]] && (open = i, true); });
+    var long = rows.length > 7, lo = Math.max(0, Math.min(cur - 2, open >= 0 && cur - open <= 5 ? open : cur, rows.length - 5)), hi = long ? Math.max(lo + 5, Math.min(rows.length, cur + 3)) : rows.length;
+    if (!long) lo = 0;
+    var li = rows.map(function (r, i) {
+      var me = r[0] === q.id, dn = doneQ(r[0]), lg = !dn && logQ(r[0]);
+      var num = (steps.indexOf(r[4]) + 1) + (stepN[r[4]] > 1 ? 'abcdefghij'.charAt(stepI[r[4]] = stepI[r[4]] == null ? 0 : stepI[r[4]] + 1) : '');
+      var part = nameN[r[1]] > 1 ? (nameI[r[1]] = (nameI[r[1]] || 0) + 1) : 0;
+      var nm = me ? '<b class="qc-n">' + esc(r[1]) + '</b>' : '<a class="qc-n" href="/quest/' + r[0] + '/' + r[2] + '">' + esc(r[1]) + '</a>';
+      var here = r[6] === d.n, where = [part ? 'part ' + part + ' of ' + nameN[r[1]] : '', here && r[5] === d.n ? '' : esc(r[5] || r[11] || (here ? '' : 'where it starts isn\'t in our data yet')),
+        here ? '<span class="qc-here">in this dungeon</span>' : r[6] && r[6] !== r[5] ? esc(r[6]) : ''].filter(Boolean);
+      if (r[7] && r[7].length) where.push('also needs ' + r[7].map(function (p) { return p[2] ? '<a href="/quest/' + p[0] + '/' + p[2] + '">' + esc(p[1]) + '</a>' : esc(p[1]); }).join(' and '));
+      var mark = me ? 'this quest' : lg ? (lg.ready ? 'ready to hand in' : 'in your log') : nx === r ? 'next for you' : '';
+      return '<li class="' + (me ? 'cur' : '') + (dn ? ' dn' : '') + (lg ? ' lg' : '') + (nx === r ? ' nx' : '') + (i < lo || i >= hi ? ' far' : '') + '">' +
+        '<i class="qc-d">' + (dn ? '✓' : num) + '</i><span class="qc-t">' + nm + (mark ? '<span class="qc-m">' + mark + '</span>' : '') +
+        '<span class="qc-w">' + where.join(' · ') + '</span></span></li>';
+    }).join('');
+    var gaps = (DB.cg && DB.cg[DB.cq[q.id]]) || [], gapLi = function (w) {
+      return gaps.filter(function (g) { return g[0] === w; }).map(function (g) {
+        var more = g[1] + ' quest' + (g[1] > 1 ? 's' : '') + ' (' + esc(g[2]) + ')', q2 = g[3] ? '<a href="/quest/' + g[3][0] + '/' + g[3][2] + '">' + esc(g[3][1]) + '</a>' : '';
+        var far = w === 's' ? lo > 0 : hi < rows.length;
+        return '<li class="qc-gap' + (far ? ' far' : '') + '"><i class="qc-d">…</i><span class="qc-t">' + (w === 's'
+          ? 'Before step 1: ' + more + (q2 ? ', after ' + q2 : '') + '. We have no pages for ' + (g[1] > 1 ? 'them' : 'it') + ' yet.'
+          : 'Then ' + more.replace(/^(\d+) /, '$1 more ') + ' we have no pages for yet' + (q2 ? '. The chain goes on at ' + q2 : '') + (q2 && /\.$/.test(g[3][1]) ? '' : '.')) + '</span></li>';
+      }).join('');
+    };
+    return '<div class="qc' + (long ? ' clip' : '') + '"><p class="qc-h"><b>Quest chain</b> · step ' + (steps.indexOf(rows[cur][4]) + 1) + ' of ' + steps.length +
+      (GAME ? ' · ' + nDone + ' done' : '') + '</p><ol>' + gapLi('s') + li + gapLi('e') + '</ol>' +
+      (long ? '<button type="button" class="qc-all">Show all ' + steps.length + ' steps</button>' : '') + '</div>';
+  }
   function drawQuests() {
     var d = cur, f = fac()[0], cls = $('cls').value.toUpperCase(), r = RT[d.n] || {}, ups = routeUps(d);
     var byId = {}; d.q.forEach(function (q) { byId[q.id] = q; });
@@ -1136,8 +1507,9 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('qSec').classList.toggle('hidden', !qs.length);
     drawReady(d, qs, byId);
     $('quests').innerHTML = qs.map(function (q) {
-      var rw = (q.rw || []).concat(q.rw2 || []).map(function (i) { var it = IT[i] || ['', 1, '']; return '<img class="rwi" src="' + icon(it[2]) + '" alt="' + esc(it[0]) + '" data-item="' + i + '" data-card-pass loading="lazy">'; }).join('');
-      var rwTxt = (q.rw || []).concat(q.rw2 || []).map(function (i) { var it = IT[i]; return it ? '<span class="q' + it[1] + '" data-item="' + i + '" tabindex="0">' + esc(it[0]) + '</span>' : ''; }).filter(Boolean).join(', ');
+      var out = function (i) { return LF.q && lfActive() && !lfPass(i, null) ? ' lf-out' : ''; };
+      var rw = (q.rw || []).concat(q.rw2 || []).map(function (i) { var it = IT[i] || ['', 1, '']; return '<img class="rwi' + out(i) + '" src="' + icon(it[2]) + '" alt="' + esc(it[0]) + '" data-item="' + i + '" data-card-pass loading="lazy">'; }).join('');
+      var rwTxt = (q.rw || []).concat(q.rw2 || []).map(function (i) { var it = IT[i]; return it ? '<span class="q' + it[1] + out(i) + '" data-item="' + i + '" tabindex="0">' + esc(it[0]) + '</span>' : ''; }).filter(Boolean).join(', ');
       var t = [];
       if (doneQ(q.id)) t.push('<span class="tg done">✓ done</span>');
       else if (logQ(q.id)) t.push('<span class="tg log">' + (logQ(q.id).ready ? 'ready to hand in' : 'in your log') + '</span>');
@@ -1145,14 +1517,15 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       else if (r.fq && r.fq.has(q.id)) t.push('<span class="tg opt" title="Starts far off your route: turn on Optional quests on the route page">optional</span>');
       if (q.in) t.push('<span class="tg in">starts inside</span>');
       if (q.cls) t.push('<span class="tg">' + esc(q.cls.charAt(0) + q.cls.slice(1).toLowerCase()) + ' quest</span>');
-      var lead = q.after && byId[q.after] ? '<p>Starts with <b>' + esc(byId[q.after].n) + '</b> (' + esc(byId[q.after].p) + ').</p>' : '';
+      var chr = chainRows(q), inCh = chr && chr.some(function (r) { return r[0] === q.after; });
+      var lead = q.after && byId[q.after] && !inCh ? '<p>Starts with <b>' + esc(byId[q.after].n) + '</b> (' + esc(byId[q.after].p) + ').</p>' : '';
       return '<div class="qrow" data-q="' + q.id + '"><button type="button" class="qh" aria-expanded="false"><span class="qn"><i class="wf-i wf-i-quest" aria-hidden="true"></i>' + esc(q.n) + '<span class="qo1">' + esc(q.o) + '</span></span>' +
         '<span class="ql">' + (q.lv ? 'level ' + q.lv : '') + (q.rq ? '<span class="muted" title="You can pick it up from level ' + q.rq + '"> · from ' + q.rq + '</span>' : '') + '</span>' +
         '<span class="qr">' + (rw || (q.m ? '<span class="muted">' + esc(q.m) + '</span>' : '')) + (q.pick && rw ? '<span class="muted"> pick one</span>' : '') + '</span>' +
         '<span class="qtags">' + t.join('') + '</span><span class="bcar">▶</span></button>' +
         '<div class="qb"><p>' + esc(q.o) + '</p><p>From <b>' + giver(q.p) + '</b>' + (q.rq ? ', from level ' + q.rq : '') + '.</p>' + lead +
         (rwTxt ? '<p class="qrw">Reward' + (q.pick ? ' (pick one)' : '') + ': ' + rwTxt + (q.m ? ' · ' + esc(q.m) : '') + '.</p>' : q.m ? '<p class="qrw">Reward: ' + esc(q.m) + '.</p>' : '') +
-        (t.length ? '<div class="qtags">' + t.join('') + '</div>' : '') + '</div></div>';
+        (chr ? chainHtml(q, d, chr) : '') + (t.length ? '<div class="qtags">' + t.join('') + '</div>' : '') + '</div></div>';
     }).join('');
   }
   var q2 = function () { return ''; };
@@ -1167,16 +1540,26 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var dn = qs.filter(function (q) { return doneQ(q.id); }), lg = qs.filter(function (q) { return !doneQ(q.id) && logQ(q.id); });
     var get = qs.filter(function (q) { return !doneQ(q.id) && !logQ(q.id) && !inside(q); }), lv = level(), lo = d.lv[0], hi = d.lv[1];
     var lvOk = lv >= lo, all = !get.length, seen = {}, pk = [];
-    // the quest before it, unless that one is optional (e.g. a class-only lead-in) or starts inside the dungeon (board, 6 Dec)
+    // the quest before it, unless that one is optional (e.g. a class-only lead-in) or starts inside the dungeon or from a drop (board, 6 Dec)
     var optional = function (q) { return /^OPTIONAL\b/i.test(q.warn || ''); };
-    get.forEach(function (q) { var l = q.after && byId[q.after], a = l && !optional(l) && !inside(l) && !doneQ(l.id) && !logQ(l.id) ? l : q; if (!seen[a.id]) { seen[a.id] = 1; pk.push(a); } });
+    get.forEach(function (q) {
+      var l = q.after && byId[q.after], a = l && !optional(l) && !inside(l) && !doneQ(l.id) && !logQ(l.id) ? l : q, rows = chainRows(q);
+      if (rows) {   // the whole chain: the first step before this quest you still have to pick up
+        var me = rows.filter(function (r) { return r[0] === q.id; })[0], n = chainNext(rows.filter(function (r) { return r[4] < me[4]; }), chainDone(rows), q);
+        if (n === false) return;   // the chain starts with quests we have no page for: nothing we can name to pick up
+        a = n ? byId[n[0]] || { id: n[0], n: n[1], p: n[5] } : q;
+        if (a !== q && optional(a)) a = q;   // an optional lead-in is not the step to pick up
+        if (a !== q && inside(a)) return;   // that step starts inside (or from a drop): nothing to pick up before you go
+      }
+      if (!seen[a.id]) { seen[a.id] = 1; pk.push(a); }
+    });
     // where: the last part of the giver's place, without its map spot ("Riverglades", not "49.0)")
     var place = function (p) { return String(p).replace(/\s*\(\s*[\d.]+\s*,\s*[\d.]+\s*\)\s*$/, '').split(', ').slice(-1)[0]; };
     var pkTxt = pk.slice(0, 4).map(function (a) { return '<b>' + esc(a.n) + '</b>' + (a.p ? ' (' + esc(place(a.p)) + ')' : ''); });
     el.innerHTML = '<b>' + (all && lvOk ? 'Ready to go' : 'Ready?') + '</b>' +
       '<span class="rk' + (lvOk ? ' ok' : ' wait') + '"><i></i>' + (lv ? 'Level <b>' + lv + '</b> · dungeon ' + lo + '-' + hi : 'Dungeon ' + lo + '-' + hi) + '</span>' +
       '<span class="rk' + (all ? ' ok' : ' wait') + '"><i></i><b>' + lg.length + '</b> of ' + (lg.length + get.length) + ' quests in your log' + (dn.length ? ' · ' + dn.length + ' done' : '') + '</span>' +
-      (pkTxt.length ? '<span class="pk">Pick up first: ' + pkTxt.join(', ') + (pk.length > 4 ? ' and ' + (pk.length - 4) + ' more' : '') + '</span>' : '');
+      (pkTxt.length ? '<span class="pk">Pick up first: ' + pkTxt.join(', ') + (pk.length > 4 ? ' and <span class="pkm" tabindex="0" title="' + esc(pk.slice(4).map(function (a) { return a.n + (a.p ? ' (' + place(a.p) + ')' : ''); }).join(', ')) + '">' + (pk.length - 4) + ' more</span>' : '') + '</span>' : '');
     el.hidden = false;
   }
   function parseLua(src) {
@@ -1233,6 +1616,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   // "Scout Riell, Sentinel Hill tower, Westfall": the NPC's name gets the NPC card (picture + map)
   function giver(p) { var i = String(p || '').indexOf(', '), n = i > 0 ? p.slice(0, i) : p; return n ? '<span data-npc="' + esc(n) + '" tabindex="0">' + esc(n) + '</span>' + esc(p.slice(n.length)) : ''; }
   $('quests').addEventListener('click', function (e) {
+    var all = e.target.closest('.qc-all');
+    if (all) { all.parentNode.classList.remove('clip'); all.remove(); return; }
     var h = e.target.closest('.qh'); if (!h) return;
     var o = h.parentNode.classList.toggle('open'); h.setAttribute('aria-expanded', o);
   });

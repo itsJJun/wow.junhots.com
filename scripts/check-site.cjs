@@ -105,6 +105,12 @@ fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1
 const GSPEC = path.join(TMP, 'gspec', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GSPEC));
 fs.writeFileSync(GSPEC, gearText(Math.floor(Date.now() / 1000) - 600).replace('["class"] = "WARLOCK",\n["race"] = "Orc",', '["class"] = "DRUID",\n["race"] = "Tauren",\n["addon"] = "1.16",\n["spec"] = "bear",\n["specFrom"] = "gear-you",'));
 fs.writeFileSync(SINGLE, snapText(1795000000));
+// Dungeons Tier 0: a level 58 Warlock wearing Dreadmist Mask, Bracers and Belt, the Robe in the bags; an alt's bank has
+// Dreadmist Wraps (binds when equipped: counts) and Dreadmist Mantle (binds on pickup: an alt can't pass it over, so it doesn't)
+const TIER0 = path.join(TMP, 'tier0', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TIER0));
+fs.writeFileSync(TIER0, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 58,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n` +
+  `["gear"] = {\n[1] = {\n["id"] = 16698,\n},\n[9] = {\n["id"] = 16703,\n},\n[6] = {\n["id"] = 16702,\n},\n},\n` +
+  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[16700] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[16701] = 1,\n[16705] = 1,\n},\n},\n},\n},\n}\n`);
 // Jun's character at level 60 (8 Dec: Home still said "Warlock 35, Level 35 to 60" from a level typed once), and the same
 // character's blank save from a loading screen, which must not undo it
 const L60 = path.join(TMP, 'l60', 'GearSnapshot.lua'), L60B = path.join(TMP, 'l60b', 'GearSnapshot.lua');
@@ -1061,7 +1067,7 @@ print(json.dumps([
         for (const d of J.d) {
           location.hash = d.s; await wait(20);
           const pk = document.querySelector('#ready:not([hidden]) .pk'); if (!pk) continue;
-          const t = pk.textContent; if ((t.match(/\(/g) || []).length !== (t.match(/\)/g) || []).length) bad.push(d.s + ' ' + cls + ': brackets "' + t.slice(0, 120) + '"');
+          const t = pk.textContent + ' ' + ((pk.querySelector('.pkm') || {}).title || ''); if ((t.match(/\(/g) || []).length !== (t.match(/\)/g) || []).length) bad.push(d.s + ' ' + cls + ': brackets "' + t.slice(0, 120) + '"');
           pk.querySelectorAll('b').forEach(b => {
             n++; const qs = d.q.filter(q => q.n === b.textContent);
             if (qs.length && qs.every(q => optional(q) || inside(q) || drop(q))) bad.push(d.s + ' ' + cls + ': ' + b.textContent + (qs.some(optional) ? ' is optional' : qs.some(drop) ? ' starts from a dropped item' : ' starts inside'));
@@ -1093,6 +1099,12 @@ print(json.dumps([
     !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && wu['Satyrskin Cloak'] === '▲ equip it' && cls === 'Warlock' && pc &&
       /^Worth a run now: Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
+    // one count tag per boss head and per drop (board 5 Dec): never the route's green "upgrade" beside the gold "▲ for you"
+    {
+      const two = await pg.evaluate(() => [...document.querySelectorAll('.boss .bh, .loot li:not(.lh)')].filter(e => e.querySelectorAll(':scope > .tg.up, :scope > .tg.wu, .tgs > .tg.up, .tgs > .tg.wu').length > 1).map(e => e.textContent.trim().slice(0, 50)));
+      const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .bh .tg.wu')].map(t => t.textContent + ' | ' + t.title));
+      !two.length && heads.length ? ok('dungeon', '/dungeons/#ragefire-chasm', `one count tag per boss and drop (${heads[0]})`) : fail('dungeon', '/dungeons/#ragefire-chasm', 'two count tags side by side: ' + JSON.stringify({ two, heads }));
+    }
     // your own kills (board 5 Dec): bosses matched to your loot log by creature id; a count ("2 of 4 kills"), never a guessed %
     const yo = await pg.evaluate(() => [...document.querySelectorAll('#bosses .boss')].map(b => ({ n: b.querySelector('.bname').textContent, k: (b.querySelector('.bh .tg.yo') || {}).textContent || '',
       rows: Object.fromEntries([...b.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.yo') || {}).textContent || ''])), x: (b.querySelector('.yo-x') || {}).textContent || '', up: (b.querySelector('.bh .tg.wu') || {}).textContent || '' })));
@@ -1118,6 +1130,319 @@ print(json.dumps([
     /^Goes beside a one-hander\. You use a two-hander, Defias Mage Staff\.$/.test(oh) && seen.every(v => !/empty slot/.test(v)) ? ok('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh) : fail('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh + ' (shown on the way: ' + seen.join(' / ') + ')');
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : ok('dungeon', '/dungeons/', 'no script errors');
     await pg.context().close();
+  }
+
+  // the loot filter (board 5 Dec, the Dungeon Journal addon's filter inventoried from its code): armour and weapon type, stats
+  // (any or all), resistances, level, what your class can use, upgrades for you; quest rewards it leaves out fade; the address keeps it
+  {
+    const pg = await newPage(), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons', 'data', 'dungeons.json'), 'utf8'));
+    const cuffs = D.f && D.f['14148'];   // Crystalline Cuffs: cloth wrist, Stamina + Spirit
+    const nf = D.f ? Object.keys(D.f).length : 0;
+    nf >= 1800 && cuffs && cuffs.join() === '4,1,9,' + ((1 << 2) | (1 << 4)) ? ok('dungeon', '/dungeons/data/dungeons.json', `loot filter data for ${nf} items (Crystalline Cuffs: cloth, wrist, Stamina + Spirit)`) : fail('dungeon', '/dungeons/data/dungeons.json', `filter data: ${nf} items, cuffs ${cuffs}`);
+    const lib = D.d.find(d => d.s === 'scarlet-monastery-library'), INT = 1 << 3;
+    const want = id => { const f = D.f[id]; return !!f && f[0] === 4 && f[1] === 1 && f[2] !== 16 && ![2, 11, 12, 23].includes(f[2]) && !!(f[3] & INT); };
+    const nWant = lib.b.reduce((n, b) => n + b.l.filter(x => want(x[0])).length, 0), nAll = lib.b.reduce((n, b) => n + b.l.length, 0);
+    await pg.goto(BASE + 'dungeons/#scarlet-monastery-library', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
+    await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lft="cloth"]'); await pg.click('#lf [data-lfs="3"]');
+    const seen = () => pg.evaluate(() => { const out = []; document.querySelectorAll('.boss').forEach(b => { const o = b.classList.contains('open'); if (!o) b.querySelector('.bh').click(); b.querySelectorAll('.loot li:not(.lh) .nm').forEach(n => out.push(+n.dataset.item)); if (!o) b.querySelector('.bh').click(); }); return out; });
+    let ids = await seen(), sum = await pg.evaluate(() => (document.querySelector('#lf .lf-bar') || {}).textContent || '');
+    const rw = await pg.evaluate(() => [...document.querySelectorAll('#quests .qrw [data-item], #quests .rwi[data-item]')].map(e => [+e.dataset.item, e.classList.contains('lf-out')]));
+    const rwOk = rw.every(([id, out]) => out === !want(id));
+    // "1 match" / "2 matches" on the boss heads (board), and Ring, Trinket, Off-hand under Slot, not Armour
+    const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .tg.lfm')].map(t => t.textContent));
+    const grp = await pg.evaluate(() => { const g = {}; let cur = ''; document.querySelectorAll('#lfPanel > *').forEach(e => { if (e.tagName === 'B') cur = e.textContent; else e.querySelectorAll('[data-lft]').forEach(c => { g[c.dataset.lft] = cur; }); }); return g; });
+    const headsOk = heads.length > 0 && heads.every(t => /^1 match$|^([02-9]|\d\d+) matches$/.test(t)), grpOk = grp.cloth === 'Armour' && grp.ring === 'Slot' && grp.trinket === 'Slot' && grp.held === 'Slot';
+    headsOk && grpOk ? ok('dungeon', '/dungeons/', `boss heads say ${heads.join(', ')}; Ring, Trinket, Off-hand under Slot`) : fail('dungeon', '/dungeons/', JSON.stringify({ heads, grp }));
+    ids.length === nWant && ids.every(want) && new RegExp('Cloth · Intellect: ' + nWant + ' of ' + nAll + ' items').test(sum) && /[?&]lf=-cloth-8\b/.test(pg.url()) && rwOk
+      ? ok('dungeon', '/dungeons/?lf=-cloth-8', `Library, Cloth + Intellect: ${nWant} of ${nAll} drops, the address keeps it, ${rw.filter(r => r[1]).length} of ${rw.length} quest rewards fade`) : fail('dungeon', '/dungeons/', JSON.stringify({ ids, nWant, sum, url: pg.url(), rw }));
+    // kept after a reload; another dungeon uses the same filter; "Must have every stat picked" narrows; Clear empties it
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => /Cloth · Intellect/.test(await pg.evaluate(() => (document.querySelector('#lf .lf-bar') || {}).textContent || '')), 8000);
+    const kept = (await seen()).length;
+    if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfs="4"]'); const any2 = (await seen()).length;
+    await pg.check('#lf [data-lfa]'); const all2 = (await seen()).length;
+    const both = lib.b.reduce((n, b) => n + b.l.filter(x => want(x[0]) || (D.f[x[0]] && D.f[x[0]][0] === 4 && D.f[x[0]][1] === 1 && (D.f[x[0]][3] & 16) && ![2, 11, 12, 16, 23].includes(D.f[x[0]][2]))).length, 0);
+    await pg.click('#lf .lf-end [data-lfx]'); const cleared = (await seen()).length;
+    kept === nWant && any2 === both && all2 <= nWant && cleared === nAll && !/[?&]lf=/.test(pg.url())
+      ? ok('dungeon', '/dungeons/', `filter kept after a reload (${kept}); Intellect or Spirit ${any2}, both ${all2}; Clear shows all ${cleared}`) : fail('dungeon', '/dungeons/', JSON.stringify({ kept, nWant, any2, both, all2, cleared, url: pg.url() }));
+    // what your class can use: a Warlock sees no leather, mail, shields, axes or maces in Ragefire Chasm
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(200); await pg.selectOption('#cls', 'Warlock').catch(() => {}); await pg.waitForTimeout(300);
+    if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfw="use"]');
+    const wl = await seen(), bad = wl.filter(id => { const f = D.f[id]; return !f || (f[0] === 4 && f[1] >= 2 && f[1] <= 6 && f[2] !== 16) || (f[0] === 2 && ![7, 10, 15, 19].includes(f[1])); });
+    const lab = await pg.evaluate(() => (document.querySelector('#lf [data-lfw="use"]') || {}).textContent);
+    // the counts follow Show (board): with "Warlock can use", no leather, mail or shield choices, and no count above what's shown
+    const ch = await pg.evaluate(() => [...document.querySelectorAll('#lf [data-lft]')].map(c => [c.dataset.lft, +((c.querySelector('i') || {}).textContent || 0)]));
+    const chOk = !ch.some(([t]) => ['leather', 'mail', 'plate', 'shield', 'ax1', 'ax2', 'mc1', 'mc2'].includes(t)) && ch.reduce((n, c) => n + c[1], 0) <= wl.length;
+    chOk ? ok('dungeon', '/dungeons/#ragefire-chasm', `choices follow Show: ${ch.map(c => c.join(' ')).join(', ')}`) : fail('dungeon', '/dungeons/#ragefire-chasm', 'choices with "Warlock can use": ' + JSON.stringify(ch));
+    wl.length > 0 && !bad.length && lab === 'Warlock can use' ? ok('dungeon', '/dungeons/#ragefire-chasm', `"Warlock can use": ${wl.length} drops, no leather, mail, shields, axes or maces`) : fail('dungeon', '/dungeons/#ragefire-chasm', JSON.stringify({ lab, wl, bad }));
+    await pg.click('#lf .lf-end [data-lfx]').catch(() => {});
+    pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    // a 390px phone: nothing fixed (the Top button) sits on the open panel
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#scarlet-monastery-library', { waitUntil: 'load' }); await until(ph, async () => !!await ph.$('#lf [data-lfo]'), 10000);
+    await ph.mouse.wheel(0, 2500); await ph.waitForTimeout(400); await ph.click('#lf [data-lfo]'); await ph.waitForTimeout(300);
+    await ph.evaluate(() => document.getElementById('lfPanel').scrollIntoView({ block: 'end' })); await ph.waitForTimeout(300);
+    const ov = await ph.evaluate(() => { const p = document.getElementById('lfPanel').getBoundingClientRect(); return [...document.querySelectorAll('body *')].filter(e => getComputedStyle(e).position === 'fixed' && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map(e => [e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.height && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top).map(([c]) => String(c)); });
+    const wide = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+    !ov.length && !wide ? ok('dungeon', '/dungeons/ (phone)', 'open loot filter fits 390px, nothing fixed on top of it') : fail('dungeon', '/dungeons/ (phone)', JSON.stringify({ ov, wide }));
+    await ph.context().close();
+  }
+  // ---- dungeon: quest chains (5 Dec, the Journal's "Show quest chain"): each dungeon quest shows the same whole chain as its quest page ----
+  console.log('dungeon: quest chains');
+  {
+    // the chains' junk rule may only take explicit dev tags (board 5 Dec): with ignore-case or plain words it hid real quests
+    // (Zombie Juice, The Test of Skulls) from the "N quests not shown" gap notes
+    {
+      const src = fs.readFileSync(path.join(__dirname, 'dungeon_quest_chains.py'), 'utf8'), line = (src.match(/^JUNK = re\.compile\(.*$/m) || [''])[0];
+      const loose = /re\.I\b|IGNORECASE|\\b\((test|unused|deprecated|nyi|placeholder)/i.test(line) || /\^z\+\[A-Z\]/.test(line);
+      const DD = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), gaps = JSON.stringify(DD.cg || {});
+      // (named in a gap note while the quest pages lack them, or a step of the chain once they have pages)
+      const shown = (n, id) => new RegExp(n).test(gaps) || (DD.cs || []).some(c => c.some(r => r[0] === id));
+      line && !loose && shown('The Test of Skulls ×4', 6585) && shown('Toxic Test', 9051)
+        ? ok('dungeon', 'scripts/dungeon_quest_chains.py', 'junk rule takes only dev tags (<NYI>, REUSEME); The Test of Skulls and Toxic Test are never hidden from the chains')
+        : fail('dungeon', 'scripts/dungeon_quest_chains.py', 'junk rule: ' + JSON.stringify({ line, loose }));
+    }
+    // data: every chain is the quest page's chain; a step we have no quest page for is named, not linked
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), sh = {};
+    const qrec = i => (sh[i % 100] = sh[i % 100] || JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data', 'q' + String(i % 100).padStart(2, '0') + '.json'), 'utf8')))[i];
+    const ids = Object.keys(D.cq || {}), off = ids.filter(i => { const r = qrec(+i); return !r || !r.ch || r.ch.map(c => c[0]).join() !== D.cs[D.cq[i]].map(c => c[0]).join(); });
+    const asc = (D.cs[D.cq[6602]] || []).find(r => r[0] === 6601) || [], noPage = D.cs.flat().filter(r => r[7].some(p => !p[2] && qrec(p[0])));
+    const QA = JSON.parse(fs.readFileSync(path.join(ROOT, 'level-route/data/quests-all.json'), 'utf8')).q, JK = /<[A-Z]{2,}>|^\[|\bNYI\b|REUSE ?ME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|^Unused\b|\((test|old)\)|^zz|^ZZ|\bPH\b|\bDNT\b|\bTMP\b|^OLD\b/;   // same rule as dungeon_quest_chains.py JUNK (dev tags only)
+    const nextOf = {}; Object.entries(QA).forEach(([k, v]) => { [...(v[10] || []), ...(v[11] || [])].forEach(p => (nextOf[p] = nextOf[p] || []).push(+k)); if (v[12]) (nextOf[k] = nextOf[k] || []).push(v[12]); });
+    const silent = D.cs.map((c, i) => [i, c]).filter(([i, c]) => c.some(r => (nextOf[r[0]] || []).some(y => QA[y] && !qrec(y) && !JK.test(QA[y][0]) && (!r[8] || !QA[y][3] || QA[y][3] === r[8]))) && !(D.cg[i] || []).some(g => g[0] === 'e')).map(([i, c]) => c[0][1]);
+    // the Horde Onyxia chain is whole since the quest pages have The Test of Skulls (6 Dec): 4 linked steps, then Ascension...
+    const och = D.cs[D.cq[6602]] || [], tos = och.filter(r => /^The Test of Skulls/.test(r[1])), ogap = D.cg[D.cq[6602]] || [];
+    silent.length && fail('dungeon', 'dungeons.json', 'chains that stop without a gap line: ' + silent.join(', '));
+    tos.length === 4 && tos.every(r => r[2]) && !ogap.length && och[0] && och[0][0] === 4903 && och.findIndex(r => r[0] === 6601) > och.indexOf(tos[3])
+      ? ok('dungeon', 'dungeons.json', `no chain stops silently (${Object.keys(D.cg).length} gap lines); Blood of the Black Dragon Champion's chain is whole: Warlord's Command ... The Test of Skulls ×4 (linked), then Ascension...`)
+      : fail('dungeon', 'dungeons.json', 'Onyxia (Horde) chain: ' + JSON.stringify({ tos, ogap }));
+    ids.length > 200 && !off.length && asc.length && !(asc[7] || []).some(p => !p[2]) && !noPage.length
+      ? ok('dungeon', 'dungeons.json', `${ids.length} dungeon quests have their quest page's chain; a step with no quest page is named, not linked`)
+      : fail('dungeon', 'dungeons.json', `chains: ${ids.length}, differ from quest pages: ${off.slice(0, 5)}, Ascension needs ${JSON.stringify(asc[7])}, unlinked with a page: ${noPage.length}`);
+    // page: Wailing Caverns with the Ragefire file (Orc Warlock 15, none of this chain done)
+    const pg = await newPage();
+    await pg.goto(BASE + 'dungeons/#wailing-caverns', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, () => pg.evaluate(() => !document.getElementById('ready').hidden), 6000);
+    const rd = await pg.evaluate(() => { const r = document.getElementById('ready'), m = r.querySelector('.pkm'); return r.textContent + (m ? ' [' + m.title + ']' : ''); });   // "and 3 more" names the rest on hover
+    // "Pick up first" names the chain's first step (The Barrens Oases), not Leaders of the Fang, which needs 6 quests first
+    /The Barrens Oases \(Thunder Bluff\)/.test(rd) && !/Leaders of the Fang/.test(rd) ? ok('dungeon', '/dungeons/#wailing-caverns', 'Pick up first: the chain\'s first step, The Barrens Oases (Thunder Bluff)')
+      : fail('dungeon', '/dungeons/#wailing-caverns', 'Ready?: ' + rd);
+    const chainOf = n => pg.evaluate(n => {
+      const q = [...document.querySelectorAll('#quests .qrow')].find(x => x.querySelector('.qn').textContent.includes(n)); if (!q) return null;
+      if (!q.classList.contains('open')) q.querySelector('.qh').click();
+      const c = q.querySelector('.qc');
+      return c && { h: c.querySelector('.qc-h').textContent, all: !!c.querySelector('.qc-all'),
+        btn: c.querySelector('.qc-all') ? c.querySelector('.qc-all').textContent : '', gaps: [...c.querySelectorAll('li.qc-gap')].map(li => li.textContent),
+        rows: [...c.querySelectorAll('li:not(.qc-gap)')].map(li => ({ d: li.querySelector('.qc-d').textContent, t: li.querySelector('.qc-t').textContent, href: li.querySelector('a.qc-n') ? li.querySelector('a.qc-n').getAttribute('href') : '', shown: li.offsetParent !== null })) };
+    }, n);
+    const lf = await chainOf('Leaders of the Fang'), lr = lf ? lf.rows : [];
+    lf && lf.h === 'Quest chain · step 7 of 7 · 0 done' && lr.length === 7 && lr[0].href === '/quest/886/the-barrens-oases' && /^The Barrens Oasesnext for you/.test(lr[0].t) &&
+      lr[6].t === 'Leaders of the Fangthis questThunder Bluff · in this dungeon' && lr[6].d === '7' && !lr[6].href && lr.every(r => r.shown) && !lf.all
+      ? ok('dungeon', '/dungeons/#wailing-caverns', `Leaders of the Fang: "${lf.h}", 1 The Barrens Oases (next for you) ... 7 this quest, in this dungeon`) : fail('dungeon', '/dungeons/#wailing-caverns', 'chain: ' + JSON.stringify(lf).slice(0, 600));
+    // Ragefire: same-name steps say which part they are
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .tg.log')).length > 0, 10000);
+    const he = await chainOf('Hidden Enemies'), hr = he ? he.rows : [];
+    he && he.h === 'Quest chain · step 3 of 5 · 0 done' && hr.length === 5 && hr[0].t === 'Hidden Enemiesnext for youpart 1 of 5 · Orgrimmar' && hr[2].t === 'Hidden Enemiesthis questpart 3 of 5 · Orgrimmar · in this dungeon'
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'Hidden Enemies: 5 steps, "part 1 of 5" ... "part 3 of 5", this quest') : fail('dungeon', '/dungeons/#ragefire-chasm', 'chain: ' + JSON.stringify(he).slice(0, 600));
+    // a long chain shows the steps around this quest and "Show all"
+    await pg.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await pg.selectOption('#race', 'Human').catch(() => {}); await pg.waitForTimeout(300);
+    const jb = await chainOf('Jail Break'), shown = jb ? jb.rows.filter(r => r.shown).map(r => r.d) : [];
+    jb && jb.all && shown.join() === '10,11,12,13,14a' && jb.rows.length === 20 && jb.btn === 'Show all 19 steps' && /step 12 of 19/.test(jb.h) ? ok('dungeon', '/dungeons/#blackrock-depths', 'Jail Break!: "' + jb.h + '", shows steps ' + shown.join(', ') + ', then "' + jb.btn + '" (one count everywhere)')
+      : fail('dungeon', '/dungeons/#blackrock-depths', 'long chain: ' + JSON.stringify(jb).slice(0, 400));
+    if (jb && jb.all) {
+      await pg.click('#quests .qrow.open .qc-all');
+      const all = await pg.evaluate(() => [...document.querySelectorAll('#quests .qrow.open .qc li')].filter(li => li.offsetParent !== null).length);
+      all === 20 ? ok('dungeon', '/dungeons/#blackrock-depths', 'Show all: all 20 quests of the 19 steps') : fail('dungeon', '/dungeons/#blackrock-depths', 'after Show all: ' + all);
+    }
+    // every chain on the page: the header's total is the button's total, and every step has a place line (zone, or how it starts)
+    const sweep = await pg.evaluate(() => { const bad = [], noPlace = [];
+      document.querySelectorAll('#quests .qrow').forEach(q => { if (!q.classList.contains('open')) q.querySelector('.qh').click(); });
+      document.querySelectorAll('#quests .qc').forEach(c => { const h = (c.querySelector('.qc-h').textContent.match(/of (\d+)/) || [])[1], b = c.querySelector('.qc-all'); if (b && b.textContent !== 'Show all ' + h + ' steps') bad.push(h + ' vs ' + b.textContent);
+        c.querySelectorAll('li:not(.qc-gap)').forEach(li => { if (!li.querySelector('.qc-w').textContent.trim()) noPlace.push(li.querySelector('.qc-n').textContent); }); });
+      const note = [...document.querySelectorAll('#quests .qc li')].find(li => /A Crumpled Up Note/.test(li.textContent));
+      return { n: document.querySelectorAll('#quests .qc').length, bad, noPlace, note: note ? note.querySelector('.qc-w').textContent : '' }; });
+    sweep.n > 3 && !sweep.bad.length && !sweep.noPlace.length && sweep.note === 'starts from a drop: Anvilrage Overseer and 2 more'
+      ? ok('dungeon', '/dungeons/#blackrock-depths', `${sweep.n} chains: header total = button total, every step has a place line ("${sweep.note}")`) : fail('dungeon', '/dungeons/#blackrock-depths', 'chain sweep: ' + JSON.stringify(sweep));
+    // the Horde Onyxia chain is whole (The Test of Skulls has quest pages since 6 Dec): no gap, and the next step is the chain's first
+    await pg.goto(BASE + 'dungeons/#upper-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    const bl = await chainOf('Blood of the Black Dragon'), urd = await pg.evaluate(() => document.getElementById('ready').textContent);
+    const blT = bl ? bl.rows.filter(r => /^The Test of Skulls/.test(r.t)) : [];
+    bl && !bl.gaps.length && blT.length === 4 && blT.every(r => /^\/quest\/658[2-5]\//.test(r.href)) && /^Warlord's Command/.test(bl.rows[0].t) && /next for you/.test(bl.rows[0].t) && !/Ascension/.test(urd)
+      ? ok('dungeon', '/dungeons/#upper-blackrock-spire', `Blood of the Black Dragon Champion: whole chain (${bl.btn}), The Test of Skulls ×4 linked, next for you = Warlord's Command, Ascension not in Pick up first`)
+      : fail('dungeon', '/dungeons/#upper-blackrock-spire', 'start gap: ' + JSON.stringify([bl, urd]).slice(0, 600));
+    await pg.goto(BASE + 'dungeons/#lower-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    const wc = await chainOf("Warlord's Command");
+    if (wc && wc.all) await pg.click('#quests .qrow.open .qc-all');
+    const wg = await pg.evaluate(() => { const g = document.querySelector('#quests .qrow.open .qc li.qc-gap'); return g && g.offsetParent !== null ? [g.querySelector('.qc-t').textContent, g.querySelector('a').getAttribute('href'), g.previousElementSibling.textContent] : null; });
+    !wg && wc && wc.btn === 'Show all ' + ((qrec(4903) || {}).ch || []).length + ' steps'
+      ? ok('dungeon', '/dungeons/#lower-blackrock-spire', "Warlord's Command: the whole chain, " + wc.btn + ', no gap line') : fail('dungeon', '/dungeons/#lower-blackrock-spire', 'Onyxia gap line: ' + JSON.stringify([wg, wc && wc.btn]));
+    pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
+    await ph.selectOption('#race', 'Human').catch(() => {}); await ph.waitForTimeout(300);   // Jail Break! is an Alliance quest
+    const tg = await ph.evaluate(() => { const q = [...document.querySelectorAll('#quests .qrow')].find(x => /Jail Break/.test(x.querySelector('.qn').textContent)); if (!q) return null; q.querySelector('.qh').click();
+      const t = [...q.querySelectorAll('.tg')].filter(e => e.offsetParent !== null), p = q.querySelector('.qb p');
+      return { tags: t.map(e => e.textContent), below: t.every(e => e.getBoundingClientRect().bottom <= p.getBoundingClientRect().top + 1), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    tg && tg.tags.includes('starts inside') && new Set(tg.tags).size === tg.tags.length && tg.below && !tg.wide
+      ? ok('dungeon', '/dungeons/#blackrock-depths (phone)', 'open quest: ' + tg.tags.join(', ') + ' under the title, above the quest text, once') : fail('dungeon', '/dungeons/#blackrock-depths (phone)', 'tags: ' + JSON.stringify(tg));
+    await ph.context().close();
+  }
+
+  // ---- dungeon: boss pictures (5 Dec, the Journal's boss portraits): the game's own Dungeon Journal pictures, never a wrong face ----
+  console.log('dungeon: boss pictures');
+  {
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8'));
+    const FJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/boss/files.json'), 'utf8')), F = FJ.f, nm = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const ALIAS = { "Shadowpriest Sezz'ziz": 'shadowpriest sezzizz', 'Emperor Dagran Thaurissan': 'emperor thaurissan' };
+    const FOREVER = ['hall-of-thanes', 'ruins-of-lordaeron', 'excavation-site-wetlands', 'city-of-dalaran', 'the-drowned-city', 'kroldok-stronghold', 'alcaz-prison', 'blackmaw-hold', 'shapers-terrace'];
+    const pts = D.d.flatMap(d => d.b.filter(b => b.pt).map(b => [d.s, b.n, b.pt]));
+    // a picture only when the game's file has the boss's own name; never in the dungeons Forever added (their names are new)
+    const wrong = pts.filter(([s, n, f]) => !F[f] || nm(F[f]) !== nm(ALIAS[n] || n) || FOREVER.includes(s) || !fs.existsSync(path.join(ROOT, 'dungeons/boss', f + '.webp')));
+    // pictures that look alike (board 5 Dec: "same face twice" in Lower Spire): each pair is a different game file drawn from the same
+    // model, reviewed by eye; a new lookalike after a data rebuild fails here until someone looks at it
+    const SEEN = ['captain kromcrush|guard fengus', 'captain kromcrush|guard moldar', 'captain kromcrush|guard slipkik', 'fineous darkvire|hurley blackbreath', 'guard fengus|guard moldar',
+      'guard fengus|guard slipkik', 'guard moldar|guard slipkik', 'highlord omokk|urok doomhowl', 'lord incendius|pyroguard emberseer', 'noxxion|viscous fallout'];
+    const newAlike = FJ.alike.map(p => p.join('|')).filter(p => !SEEN.includes(p)), twice = pts.map(p => p[2]).filter((f, i, a) => a.indexOf(f) !== i);
+    newAlike.length || twice.length ? fail('dungeon', 'dungeons/boss/files.json', 'boss pictures not reviewed: look alike ' + JSON.stringify(newAlike) + ', same file twice ' + JSON.stringify(twice))
+      : ok('dungeon', 'dungeons/boss/files.json', `boss pictures: every boss its own game file; the ${FJ.alike.length} pairs that look alike (one model, e.g. Highlord Omokk and Urok Doomhowl) are the reviewed ones`);
+    pts.length >= 150 && !wrong.length ? ok('dungeon', 'dungeons.json', `boss pictures: ${pts.length} bosses, each the game file of its own name, none in Forever's new dungeons`)
+      : fail('dungeon', 'dungeons.json', 'boss pictures: ' + pts.length + ', wrong: ' + JSON.stringify(wrong.slice(0, 8)));
+    const pg = await newPage();
+    const rows = async h => { await pg.goto(BASE + 'dungeons/#' + h, { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#bosses .boss')).length > 0, 10000);
+      await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#bosses img.bp')].every(i => i.complete)), 8000).catch(() => {});
+      return pg.evaluate(() => { const r = [...document.querySelectorAll('#bosses .boss')]; return { img: r.filter(x => x.querySelector('img.bp')).length, ok: [...document.querySelectorAll('#bosses img.bp')].filter(i => i.naturalWidth === 128).length,
+        bp: document.querySelectorAll('#bosses .bp').length, rows: r.length, left: new Set(r.map(x => Math.round(x.querySelector('.bname').getBoundingClientRect().left))).size }; }); };
+    const sc = await rows('scholomance');
+    // light theme: the pictures sit on a dark bed (made for a dark page)
+    const bed = await pg.evaluate(() => { document.documentElement.setAttribute('data-theme', 'light'); const i = document.querySelector('#bosses img.bp'), c = getComputedStyle(i); return c.backgroundColor + ' ' + c.borderTopLeftRadius; });
+    const st = await rows('the-stockade');
+    // Scholomance: 14 of 15 bosses have the game's picture (Death Knight Darkreaver has none), every name starts at the same place
+    sc.img === 14 && sc.ok === 14 && sc.bp === sc.rows && sc.left === 1 && st.bp === 0 && bed === 'rgb(29, 26, 22) 6px'
+      ? ok('dungeon', '/dungeons/#scholomance', 'boss pictures: 14 of 15 bosses, all loaded at 128x64, names line up, a dark bed in the light theme; The Stockade (none in the game) shows no picture column')
+      : fail('dungeon', '/dungeons/#scholomance', 'boss pictures: ' + JSON.stringify({ sc, st, bed }));
+    pg.errs.length ? fail('dungeon', '/dungeons/ pictures', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    // phone: the one-line note moves inside the open boss ("K..." beside the picture was cut to nothing)
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#lower-blackrock-spire', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#bosses .boss')).length > 0, 10000);
+    const pp = await ph.evaluate(() => { const b = [...document.querySelectorAll('#bosses .boss')].find(x => /Bannok Grimaxe/.test(x.textContent)); b.querySelector('.bh').click();
+      const w = b.querySelector('.phw'); return { note: w && w.offsetParent !== null ? w.textContent : '', rowNote: getComputedStyle(b.querySelector('.bw')).visibility, wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    pp.note === 'Rare, not always there' && pp.rowNote === 'hidden' && !pp.wide ? ok('dungeon', '/dungeons/#lower-blackrock-spire (phone)', 'boss pictures: the row note moves into the open boss ("Rare, not always there"), nothing wider than the screen')
+      : fail('dungeon', '/dungeons/#lower-blackrock-spire (phone)', 'boss pictures phone: ' + JSON.stringify(pp));
+    await ph.context().close();
+  }
+
+  // ---- dungeon: shared loot (board 5 Dec): a dungeon-wide table (Instructor Malicia opened to 28 drops) folds into one line ----
+  console.log('dungeon: shared loot');
+  {
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), SL = D.sl || {};
+    const bad = Object.entries(SL).filter(([k, v]) => { const d = D.d.find(x => x.s === k); return !d || v.ids.some(i => d.b.filter(b => !b.tr && !b.ch && b.l.some(x => x[0] === i)).length < 3); });
+    (SL.scholomance || {}).ids && SL.scholomance.ids.length === 27 && SL.scholomance.n === 6 && (SL['dire-maul-north'] || {}).n === 3 && !bad.length
+      ? ok('dungeon', 'dungeons.json', 'shared loot: Scholomance 27 drops on 6 bosses, Dire Maul North 13 on 3 guards; every one listed by 3 or more bosses')
+      : fail('dungeon', 'dungeons.json', 'shared loot: ' + JSON.stringify({ keys: Object.keys(SL), bad: bad.map(b => b[0]) }));
+    const pg = await newPage();
+    const boss = n => pg.evaluate(n => { const b = [...document.querySelectorAll('#bosses .boss')].find(x => x.querySelector('.bname').textContent === n); if (!b.classList.contains('open')) b.querySelector('.bh').click();
+      const f = b.querySelector('.shl'); return { main: b.querySelectorAll(':scope .bbody > .loot li:not(.lh)').length, sum: f ? f.querySelector('summary').textContent : '', open: f ? f.open : null,
+        inF: f ? f.querySelectorAll('li').length : 0, upIn: f ? f.querySelectorAll('.tg.wu, .tg.up, li.isup').length : 0, upOut: b.querySelectorAll(':scope .bbody > .loot li.isup').length }; }, n);
+    await pg.goto(BASE + 'dungeons/#scholomance', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#bosses .boss')).length > 0, 10000);
+    const m = await boss('Instructor Malicia');
+    await pg.evaluate(() => { const s = [...document.querySelectorAll('#bosses .boss.open .shl summary')][0]; s.click(); });
+    const m2 = await boss('Instructor Malicia'), il = await boss('Lady Illucia Barov');
+    // folded: her own drop shows, the 27 shared ones are one line; opened once, it stays open on the next boss (Lady Illucia has no own drop, so no "+")
+    // (a drop your route marks as an upgrade stays in the list: m.upOut)
+    m.main === 1 + m.upOut && new RegExp('^\\+ ' + (27 - m.upOut) + ' drops shared with 5 other bosses here: Bloodmail, Cadaverous, Deathbone and Necropile sets and \\d+ more$').test(m.sum)
+      && m.open === false && m2.open === true && m2.inF === 27 - m2.upOut && il.main === il.upOut && il.open === true && new RegExp('^' + (il.upOut ? '\\+ ' : '') + (27 - il.upOut) + ' drops shared with 5 other bosses here').test(il.sum)
+      ? ok('dungeon', '/dungeons/#scholomance', 'shared loot: Instructor Malicia shows her own drop' + (m.upOut ? ' and ' + m.upOut + ' route upgrade' : '') + ', then "' + m.sum + '"; opened, it stays open on Lady Illucia')
+      : fail('dungeon', '/dungeons/#scholomance', 'shared loot: ' + JSON.stringify({ m, m2, il }));
+    // with your game file, a shared drop that's an upgrade for you is never hidden in the fold (Warlock 58 with empty cloth slots)
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TIER0);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#bosses .tg.wu').length > 0), 10000).catch(() => {});
+    const w = await boss('Instructor Malicia');
+    w.upOut > 0 && w.upIn === 0 && w.inF + w.upOut === 27 ? ok('dungeon', '/dungeons/#scholomance', `shared loot with your file: ${w.upOut} upgrades for you stay in the list, ${w.inF} fold`)
+      : fail('dungeon', '/dungeons/#scholomance', 'shared loot with your file: ' + JSON.stringify(w));
+    // the loot filter on: nothing folds (the filter already narrows the list)
+    await pg.goto(BASE + 'dungeons/?lf=-cloth#scholomance', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#bosses .boss')).length > 0, 10000);
+    const lf = await boss('Instructor Malicia');
+    lf.sum === '' ? ok('dungeon', '/dungeons/?lf=-cloth#scholomance', 'shared loot: no fold while the loot filter is on') : fail('dungeon', '/dungeons/?lf=-cloth#scholomance', 'shared loot with filter: ' + JSON.stringify(lf));
+    pg.errs.length ? fail('dungeon', '/dungeons/ shared loot', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+
+  // ---- dungeon: Tier 0 sets (5 Dec, the Journal's Tier Sets page): your class's set on every dungeon that drops a piece ----
+  console.log('dungeon: tier 0');
+  {
+    // data: nine sets, one class each, one piece per slot, every piece dropped by a boss on this page, bonuses filled in
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), ts = D.ts || [];
+    const loot = new Set(D.d.flatMap(d => d.b.flatMap(b => b.l.map(x => x[0]))));
+    const bad = ts.filter(t => t[3].length !== 8 || new Set(t[3]).size !== 8 || t[3].some(i => !loot.has(i) || !D.it[i]) || t[4].length < 5 || t[4].some(b => /\$|\{/.test(b[1])));
+    const dm = (ts.find(t => t[0] === 'Warlock') || [])[4] || [];
+    ts.length === 9 && new Set(ts.map(t => t[0])).size === 9 && !bad.length && dm[0] && dm[0][1] === '+8 All Resistances.' && /by up to 18\.$/.test(dm[1][1])
+      ? ok('dungeon', 'dungeons.json', `Tier 0: 9 sets, 72 pieces, all dropped by a boss here; Dreadmist bonuses as the game has them ("${dm[0][1]}")`)
+      : fail('dungeon', 'dungeons.json', 'Tier 0 data: ' + JSON.stringify({ n: ts.length, bad: bad.map(t => t[2]), dm }).slice(0, 500));
+    const pg = await newPage();
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    const rfc = await pg.evaluate(() => document.getElementById('tsSec').hidden);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TIER0);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => { location.hash = '#scholomance'; });
+    await until(pg, () => pg.evaluate(() => !document.getElementById('tsSec').hidden && /Scholomance/.test(document.title)), 8000);
+    await until(pg, () => pg.evaluate(() => /on Altchar/.test(document.getElementById('ts').textContent)), 6000);   // the alt's bind types load after
+    const read = () => pg.evaluate(() => ({ sum: document.getElementById('tsSum').textContent, rows: [...document.querySelectorAll('#ts li')].map(li => ({ n: li.querySelector('.nm').textContent, here: li.classList.contains('here'),
+      w: li.querySelector('.w').textContent, y: li.querySelector('.y').textContent, tip: [...li.querySelectorAll('.src')].map(e => e.title).join('|') })), on: document.querySelectorAll('.ts-bon li.on').length,
+      bon: document.querySelector('.ts-bon summary').textContent, nx: [...document.querySelectorAll('.ts-bon li')].map(li => (li.querySelector('.nx') || {}).textContent || '') }));
+    const a = await read(), row = n => a.rows.find(r => r.n === n) || {};
+    // 4 of 8 here: Mask (Gandling), Mantle (Jandice), Wraps (Polkelt), Belt (trash); you have 5, wear 3, so the 2- and 3-piece bonuses are on
+    // board 5 Dec: what you have but don't wear says what to do, and the bonus it reaches says which pieces; trash is one calm word with the
+    // monsters in the hover; a drop with no % says so in the hover
+    a.sum === 'Dreadmist Raiment (Warlock) · 4 of 8 drop here · you have 5' && a.rows.length === 8 && a.rows.filter(r => r.here).length === 4 && a.rows.every(r => r.w)
+      && row('Dreadmist Wraps').y === '✓ on Altchar · mail it over' && row('Dreadmist Mantle').y === '' && row('Dreadmist Robe').y === '✓ in your bags · equip it' && /^Upper Spire: General Drakkisath \d+%$/.test(row('Dreadmist Robe').w)
+      && a.on === 2 && /you wear 3 of 8, your own pieces reach 5/.test(a.bon) && a.nx[2] === 'Equip your Dreadmist Robe' && a.nx[3] === 'Equip your Dreadmist Robe and Dreadmist Wraps (on Altchar)' && !a.nx[4]
+      && row('Dreadmist Belt').w === 'Scholomance trash · Stratholme: Living trash · Stratholme: Undead trash'.replace(/ · /g, '') && /^Monsters: Scholomance Necromancer/.test(row('Dreadmist Belt').tip)
+      && /Drop chance not in our data/.test(row('Dreadmist Wraps').tip) && rfc
+      ? ok('dungeon', '/dungeons/#scholomance', 'Tier 0: "' + a.sum + '"; Robe "in your bags · equip it", Wraps "on Altchar · mail it over", soulbound Mantle not counted; 4 pieces: "Equip your Dreadmist Robe"; Belt: "Scholomance trash" (monsters in the hover); hidden on Ragefire')
+      : fail('dungeon', '/dungeons/#scholomance', 'Tier 0: ' + JSON.stringify({ a, rfc }).slice(0, 900));
+    // a boss here opens in Bosses; another dungeon's name goes there, and the rows follow
+    await pg.locator('#ts button[data-tb]', { hasText: 'Jandice Barov' }).click(); await pg.waitForTimeout(200);
+    const op = await pg.evaluate(() => [...document.querySelectorAll('#bosses .boss.open .bname')].map(e => e.textContent).join());
+    await pg.locator('#ts button[data-d="stratholme-undead"]').first().click();
+    await until(pg, () => pg.evaluate(() => /Stratholme: Undead/.test(document.title)), 6000);
+    const b = await read();
+    await pg.selectOption('#cls', 'Mage'); await pg.waitForTimeout(800);
+    const mg = await pg.evaluate(() => document.getElementById('tsSum').textContent);
+    op === 'Jandice Barov' && /3 of 8 drop here/.test(b.sum) && (b.rows.find(r => r.n === 'Dreadmist Leggings') || {}).here && /^Magister's Regalia \(Mage\)/.test(mg)
+      ? ok('dungeon', '/dungeons/#stratholme-undead', 'Tier 0: Jandice Barov opens her boss row; "Stratholme: Undead" goes there (3 of 8 here); Mage shows Magister\'s Regalia')
+      : fail('dungeon', '/dungeons/#stratholme-undead', 'Tier 0 clicks: ' + JSON.stringify({ op, sum: b.sum, mg }));
+    pg.errs.length ? fail('dungeon', '/dungeons/ tier 0', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    // phone: every place it drops stays on screen, one per line
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#scholomance', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
+    await ph.selectOption('#race', 'Orc').catch(() => {}); await ph.waitForTimeout(200); await ph.selectOption('#cls', 'Warlock').catch(() => {}); await ph.waitForTimeout(600);
+    // and the counts sit on their own line under the set's name; the heading's 0 is a digit, not the display font's O-like zero
+    const pw = await ph.evaluate(() => { const s = [...document.querySelectorAll('#ts .src')], n = document.querySelector('#tsSum .tsn'), z = document.querySelector('#tsSec h2 .num'), r = document.createRange();
+      r.selectNodeContents(document.getElementById('tsSum').lastChild); const cnt = r.getBoundingClientRect();
+      return { n: s.length, out: s.filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.textContent), wide: document.documentElement.scrollWidth > innerWidth + 1,
+        own: n && cnt.top >= n.getBoundingClientRect().bottom - 1 && /^4 of 8 drop here/.test(r.toString().trim()), zero: z && !/Marcellus/.test(getComputedStyle(z).fontFamily) }; });
+    pw.n >= 8 && !pw.out.length && !pw.wide && pw.own && pw.zero ? ok('dungeon', '/dungeons/#scholomance (phone)', `Tier 0: all ${pw.n} drop places fit on a 390 px screen; counts on their own line; the 0 is a digit`)
+      : fail('dungeon', '/dungeons/#scholomance (phone)', 'Tier 0 phone: ' + JSON.stringify(pw));
+    await ph.context().close();
   }
 
   // ---- spells: Class spells (5 Dec, wowf.io idea #13): every class, Forever vs Classic, your class and level from your file ----
