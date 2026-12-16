@@ -2,6 +2,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "Calmer Next card and Gear marks",
+    "text": "The Level route's Next card has a gold frame instead of a side stripe, and the green upgrade dots on Gear's phone bar no longer glow."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "Hover cards on crafting mats and formula sellers",
     "text": "On Profession leveling, point at a material to see its game tooltip, or click it to open its page. On Enchants, point at a formula's price or a seller's or trainer's name to see who sells it, their town and a map."
   },
