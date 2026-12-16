@@ -44,6 +44,8 @@
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
 //   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 and
 //            runs first for every page; browsers, search engines, link previews and our own jobs still get in
+//   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, pet ranks a beast
+//            teaches, level and faction in the address, linked in every page's menu, fits a phone
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
@@ -2145,6 +2147,48 @@ print(json.dumps([
       !p.wide && !p.small.length ? ok('pets', '/' + u + ' (phone)', 'fits a 390px phone, tap targets 40px') : fail('pets', '/' + u + ' (phone)', JSON.stringify(p));
     }
     await pg.close();
+  }
+
+  // ---- cguide: class leveling guides (16 Dec board item, Hunter first): one talent a level, notes only once you have the spell,
+  //      the pet's best rank is one a beast can teach, the address keeps level and faction, every page links it, fits a phone ----
+  console.log('cguide: class leveling guides');
+  for (const cls of fs.readdirSync(ROOT).filter(d => /^[a-z]+-guide$/.test(d) && fs.existsSync(path.join(ROOT, d, 'data', 'guide.json')))) {
+    const G = JSON.parse(fs.readFileSync(path.join(ROOT, cls, 'data', 'guide.json'), 'utf8')), bad = [], lv = {};
+    for (const p of G.plan) for (let l = p[0]; l <= p[1]; l++) { if (lv[l]) bad.push('two talents at ' + l); lv[l] = p[2]; }
+    for (let l = 10; l <= 60; l++) if (!lv[l]) bad.push('no talent at ' + l);
+    for (const f of ['H', 'A']) { const r = (G.road || {})[f] || []; if (G.roadName && !r.length) bad.push('no weapons for ' + f); r.forEach((x, i) => { if (i && x[0] <= r[i - 1][0]) bad.push(f + ' weapons out of order at ' + x[0]); }); }
+    for (const b of G.bands) for (const n of b.notes) for (const m of n.matchAll(/\{([^}]+)\}/g)) if (!(m[1] in G.known)) bad.push('unknown spell ' + m[1]);
+    !bad.length ? ok('cguide', `/${cls}/data/guide.json`, `${G.name}: a talent every level 10 to 60, ${Object.keys(G.train).length} trainer visits, weapons in order for both factions`) : fail('cguide', `/${cls}/data/guide.json`, bad.slice(0, 4).join(' | '));
+    const menu = fs.readdirSync(ROOT, { recursive: true }).filter(f => f.endsWith('.html') && /href="\/class-spells\/"/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+    const noLink = menu.filter(f => !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`href="/${cls}/"`));
+    !noLink.length ? ok('cguide', `/${cls}/`, `in the side menu of all ${menu.length} pages`) : fail('cguide', `/${cls}/`, 'no menu link on ' + noLink.slice(0, 4).join(', '));
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => { const q = s => [...document.querySelectorAll(s)];
+      return { tal: (document.querySelector('#cg-now .cg-card h3') || {}).textContent || '', steps: q('#cg-now .cg-rs b').map(b => b.textContent),
+        rules: q('#cg-now .cg-rules li').map(l => l.textContent), raw: /\{[A-Z][^}]*\}|\(\d+\)/.test((document.getElementById('cg') || {}).textContent || ''),
+        pets: q('#cg-now .cg-pr').map(p => [(p.querySelector('b') || {}).textContent, !!p.querySelector('small')]), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    const open = async (u) => { await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000); return st(); };
+    // level 25: the talent of that level, the hawk fight, the Rapid Fire note (26) not yet; at 26 it shows
+    let s = await open(`${cls}/?l=25&f=H`), s26 = await open(`${cls}/?l=26&f=H`);
+    const r25 = s.rules.join(' '), want = lv[25];
+    s.tal === want && s.steps.length >= 3 && !s.raw && !/Rapid Fire/.test(r25) && (G.cls !== 'HUNTER' || s26.rules.some(r => /Rapid Fire/.test(r))) && !pg.errs.length && !pg.missing.length
+      ? ok('cguide', `/${cls}/?l=25`, `${want}, ${s.steps.length} fight steps, a note shows only once you have its spell`) : fail('cguide', `/${cls}/?l=25`, JSON.stringify({ s, r26: s26.rules, errs: pg.errs, missing: pg.missing }).slice(0, 300));
+    if (G.pets) {   // every pet rank offered can be taught by a beast of your side (Bite 8 has none on Forever: Bite 7 at 60)
+      const all = [];
+      for (const l of [10, 25, 42, 60]) for (const f of ['H', 'A']) { s = await open(`${cls}/?l=${l}&f=${f}`); all.push(...s.pets.map(p => [l + f, ...p])); }
+      const noT = all.filter(p => !p[2]);
+      all.length && !noT.length ? ok('cguide', `/${cls}/ (pet)`, `${all.length} best ranks at 10/25/42/60, both factions, each with a beast that teaches it`) : fail('cguide', `/${cls}/ (pet)`, JSON.stringify(noT.length ? noT : all).slice(0, 300));
+    }
+    // the + button moves the level and the address keeps it
+    await open(`${cls}/?l=30&f=A`); await pg.click('.cg-step button[data-d="1"]'); await pg.waitForTimeout(200);
+    const u = new URL(pg.url()), lvNow = await pg.inputValue('#cgLv');
+    u.searchParams.get('l') === '31' && u.searchParams.get('f') === 'A' && lvNow === '31' ? ok('cguide', `/${cls}/?l=30`, '+ goes to 31, the address keeps level and faction') : fail('cguide', `/${cls}/?l=30`, pg.url() + ' level ' + lvNow);
+    // phone: every tab fits 390 px
+    await pg.setViewportSize({ width: 390, height: 844 });
+    const wide = [];
+    for (const t of ['now', 'rotation', 'talents', 'pets', 'gear', 'dungeons', 'macros', 'race']) { await pg.goto(BASE + `${cls}/?l=60&f=H#${t}`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000); if ((await st()).wide) wide.push(t); }
+    !wide.length ? ok('cguide', `/${cls}/ (phone)`, 'every tab fits a 390px phone') : fail('cguide', `/${cls}/ (phone)`, 'too wide: ' + wide.join(', '));
+    await pg.context().close();
   }
 
   // ---- world: the World map (5 Dec, Wowhead idea #5; Jun: "the wowhead one has a full path of the zep boat"): every layer, boats and zeppelins drawn ----

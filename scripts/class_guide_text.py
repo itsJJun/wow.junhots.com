@@ -80,11 +80,12 @@ HUNTER = {
     'two': {'from': 18,
             'early': 'You get {Multi-Shot} at 18. Until then, pull one enemy at a time.',
             'steps': [['Pet', 'on enemy 1'], ['Serpent Sting', 'on enemy 1'], ['Serpent Sting', 'on enemy 2'], ['Multi-Shot', 'hits both'], ['Arcane Shot', 'enemy 1'], ['Auto Shot', 'enemy 1, then 2']],
+            'swap': [[25, 'Arcane Shot', 'Summon Hawk', 'enemy 1']],   # from 25 a hawk replaces Arcane Shot (shared cooldown)
             'late': [[20, 'Freezing Trap', 'From 20: drop {Freezing Trap} on the ground and let enemy 2 walk into it.']],
             'rules': ['Keep your pet on one enemy so it holds it.', 'Tab to the second only when the first is low.']},
     'pack': {'steps': [['Pet', "tank's target"], ['Hunter\'s Mark', "tank's target"], ['Multi-Shot', 'on cooldown'], ['Auto Shot', "tank's target"]],
              'from30': [['Explosive Trap', 34, 'at the pack'], ['Volley', 40, 'standing still']],
-             'rules': ['In a group, turn off your pet\'s taunt so it doesn\'t pull enemies off the tank.', 'Let the tank hit first. {Feign Death} (30) if a pack turns on you.']},
+             'rules': ['In a group, turn off your pet\'s taunt so it doesn\'t pull enemies off the tank.', 'Let the tank hit first.', '{Feign Death} (30) if a pack turns on you.']},
     'milestones': {
         4: 'ability_hunter_quickshot|{Serpent Sting} and {Aspect of the Monkey} at your trainer.',
         6: 'ability_hunter_snipershot|{Arcane Shot} and {Hunter\'s Mark}: your first instant hit.',

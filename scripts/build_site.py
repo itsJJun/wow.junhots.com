@@ -501,7 +501,8 @@ def build_home(updates):
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
-             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
+             'demons': [('/hunter-guide/', icon_url('classicon_hunter'), 'Hunter leveling', 'Beast Mastery, 1 to 60', 'Your level, step by step', 'Hunter leveling guide: your talent point, trainer, best ranged weapon, pet skills and how to fight at every level.', True),
+                        ('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/hunter-pets/', icon_url('ability_hunter_pet_bear'), 'Hunter pets', 'Next rank, who teaches it', num(_count('hunter-pets/data/pets.json', 'b'), 'beasts'), 'Every tameable beast on WoW Forever: what your pet can learn at your level, and which beast teaches it.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
     # own pages that go before a tool: Auction house first of the gold tools
@@ -854,7 +855,7 @@ def build_rares():
 
 # class leveling guides drawn by /assets/class-guide.js from /<class>-guide/data/guide.json (scripts/class_guides.py, run by hand):
 # [address name, menu name, menu icon]. The icon file must be in /assets/icons/.
-CLASS_GUIDES = [('hunter', 'Hunter', 'ability_hunter_pet_bear')]
+CLASS_GUIDES = [('hunter', 'Hunter', 'classicon_hunter')]
 
 
 def build_class_guides():

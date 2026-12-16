@@ -57,13 +57,16 @@
 .cg .ic.s { width: 22px; height: 22px; }
 .cg .ic.m { width: 34px; height: 34px; }
 .cg .ic.l { width: 46px; height: 46px; }
-.cg .sp { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; color: var(--ink); white-space: nowrap; }
-.cg .sp img { width: 16px; height: 16px; border-radius: 3px; border: 1px solid #000; vertical-align: -3px; }
+.cg .sp { display: inline; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.cg .sp img { width: 16px; height: 16px; border-radius: 3px; border: 1px solid #000; vertical-align: -3px; margin-right: 3px; }
 
 /* your level: milestone + cards */
 .cg-mile { display: flex; gap: 8px; align-items: center; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, var(--panel)), var(--panel));
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 9px; padding: 7px 9px; }
-.cg-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 9px; }
+.cg { container-type: inline-size; }
+.cg-now { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }   /* 4, 2 or 1 across: never 3 with one left over */
+@container (max-width: 940px) { .cg-now { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 520px) { .cg-now { grid-template-columns: 1fr; } }
 .cg-card { background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 10px; display: grid; gap: 6px; align-content: start; border-top: 3px solid var(--c, var(--gold)); }
 .cg-card .k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--c, var(--gold)); }
 .cg-big { display: flex; gap: 8px; align-items: center; }
@@ -73,6 +76,9 @@
 .cg-list { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .cg-list div { display: flex; gap: 6px; align-items: center; }
 .cg-list b { color: var(--ink); font-weight: 600; }
+.cg-list div > span { white-space: nowrap; }
+.cg-list div > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cg-dif { display: table; margin: 4px 0 0; }
 .cg-coin { color: var(--ink); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cg-list .cg-pr { align-items: flex-start; }
 .cg-pr > span { display: block; line-height: 1.3; }
@@ -98,6 +104,7 @@
 .cg-seg button[aria-pressed="true"] { background: var(--gold); color: var(--on-accent); }
 .cg-rules { margin: 0; padding-left: 14px; display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); }
 .cg-rules b { color: var(--ink); }
+.cg-from { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 999px; padding: 0 6px; line-height: 15px; margin-left: 2px; }
 .cg-bands { display: grid; gap: 6px; }
 .cg-band { display: grid; grid-template-columns: 82px 1fr; gap: 10px; align-items: start; padding: 8px 10px; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; text-align: left; color: inherit; font: inherit; width: 100%; }
 .cg-band.cur { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
@@ -122,8 +129,8 @@
 .cg-tile.on .rk { color: var(--good); } .cg-tile.max .rk { color: var(--wowgold); }
 .cg-tile.new img { animation: cgpulse 1.4s ease-in-out infinite; }
 @keyframes cgpulse { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 14px var(--gold); } }
-.cg-road { display: grid; grid-template-columns: repeat(51, 1fr); gap: 2px; }
-.cg-road button { height: 24px; border: 0; padding: 0; border-radius: 3px; background: var(--c); cursor: pointer; }
+.cg-road { display: grid; grid-template-columns: repeat(51, minmax(0, 1fr)); gap: 2px; }
+.cg-road button { height: 24px; min-width: 0; border: 0; padding: 0; border-radius: 3px; background: var(--c); cursor: pointer; }
 .cg-road button.fut { opacity: .22; }
 .cg-road button.now { outline: 2px solid var(--gold); outline-offset: 1px; }
 .cg-ticks { display: grid; grid-template-columns: repeat(51, 1fr); font-size: 11px; color: var(--muted); }
@@ -137,7 +144,7 @@
 .cg-pips { display: flex; gap: 2px; }
 .cg-pip { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--c); }
 .cg-pip.on { background: var(--c); }
-.cg-pill { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 1px 6px; border-radius: 99px; background: var(--gold); color: var(--on-accent); margin-left: 5px; vertical-align: 2px; }
+.cg-pill { white-space: nowrap; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 1px 6px; border-radius: 99px; background: var(--gold); color: var(--on-accent); margin-left: 5px; vertical-align: 2px; }
 .cg-pill.ghost { background: transparent; color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
 .cg-pill.warn { background: transparent; color: var(--warn, #e0a040); box-shadow: 0 0 0 1px var(--warn, #e0a040) inset; cursor: help; }
 
@@ -214,9 +221,13 @@
 
 @media (max-width: 860px) { .cg-trees { grid-template-columns: 1fr; } }
 @media (max-width: 600px) {
+  .cg-hero { display: grid; grid-template-columns: 48px 1fr; gap: 4px 14px; align-items: center; }
+  .cg-hero > div:last-child { display: contents; }
+  .cg-sub, .cg-tags { grid-column: 1 / -1; }
+  .cg-crest img { width: 44px; height: 44px; } .cg-crest .mini { width: 24px; height: 24px; }
   .cg-band { grid-template-columns: 1fr; gap: 4px; }
   .cg-st { grid-template-columns: 34px 1fr; } .cg-st .lv { grid-column: 1 / -1; } .cg-st .cg-pips { display: none; }
-  .cg-road button { height: 18px; }
+  .cg-road { gap: 1px; } .cg-road button { height: 18px; border-radius: 2px; }
   .cg-rs { width: 64px; }
   .cg-r { grid-template-columns: 34px 34px 1fr; } .cg-r .x { grid-column: 1 / -1; text-align: left; }
   .cg-dr { grid-template-columns: 1fr 48px; gap: 2px 6px; } .cg-dr .cg-trk { grid-column: 1 / -1; grid-row: 2; }
@@ -226,3 +237,5 @@
 
 .cg-two { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); }
 .cg-mini > h3 { align-self: center; }
+
+.cg-soon .cg-list { opacity: .72; }

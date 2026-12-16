@@ -23,6 +23,13 @@
     return '<span class="sp"' + tipA(n, lv > 1 ? 'From level ' + lv : '', D.text[n] || '') + '>' + (ic ? '<img src="' + ICON + ic + '.jpg" alt="">' : '') + esc(n) + '</span>';
   }
   var rich = function (t) { return String(t).replace(/\{([^}]+)\}/g, function (m, n) { return spell(n); }); };
+  // a note may carry the level it starts at, "(26)": hidden before that level on My level, a "from 26" tag on Rotation
+  function note(t, l, from) {
+    var m = /\s*\((\d+)\)/.exec(t), n = m ? +m[1] : 0;
+    if (from == null && n > l) return null;
+    return rich(m ? t.replace(m[0], from != null && n > from ? ' <span class="cg-from">from ' + n + '</span>' : '') : t);
+  }
+  var li = function (a) { return a.filter(function (x) { return x != null; }).map(function (x) { return '<li>' + x + '</li>'; }).join(''); };
   var petName = function () { return 'pet'; };
 
   // ---------------------------------------------------------------- talents by level
@@ -41,8 +48,9 @@
   function shell() {
     var who = window.WFCHAR ? WFCHAR.get() : {};
     var saved = +ls.get(KEY + '.lv'), mine = who && (!who.cls || String(who.cls).toUpperCase() === D.cls) ? +who.level : 0;
-    L = Math.min(60, Math.max(1, saved || mine || 10));
-    FAC = ls.get('cg.fac') || facOf(who.race) || 'H';
+    var q = new URLSearchParams(location.search), ql = +q.get('l'), qf = q.get('f');   // a shared link (?l=25&f=A) wins over what this browser saved
+    L = Math.min(60, Math.max(1, ql || saved || mine || 10));
+    FAC = (qf === 'H' || qf === 'A' ? qf : '') || ls.get('cg.fac') || facOf(who.race) || 'H';
     var best = bestStat(30);
     var tabs = [['now', 'My level', 'classicon_' + D.cls.toLowerCase()], ['rotation', 'Rotation', D.hero.tabs.rotation], ['talents', 'Talents', 'ability_marksmanship'],
       ['pets', 'Pets', 'ability_hunter_beasttaming'], ['gear', 'Gear', D.hero.tabs.gear], ['dungeons', 'Dungeons', 'inv_misc_key_14'],
@@ -64,13 +72,17 @@
     root.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { setL(L + +b.dataset.d); }; });
     document.getElementById('cgLv').onchange = function () { setL(+this.value || L); };
     document.getElementById('cgRange').oninput = function () { setL(+this.value); };
-    root.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { TAB = b.dataset.tab; history.replaceState(null, '', '#' + TAB); tabs.forEach(function (t) { var on = t[0] === TAB; root.querySelector('[data-tab="' + t[0] + '"]').setAttribute('aria-selected', on); document.getElementById('cg-' + t[0]).hidden = !on; }); }; });
-    root.querySelectorAll('[data-fac]').forEach(function (b) { b.onclick = function () { FAC = b.dataset.fac; ls.set('cg.fac', FAC); root.querySelectorAll('[data-fac]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.fac === FAC); }); draw(); }; });
+    root.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { TAB = b.dataset.tab; addr(); tabs.forEach(function (t) { var on = t[0] === TAB; root.querySelector('[data-tab="' + t[0] + '"]').setAttribute('aria-selected', on); document.getElementById('cg-' + t[0]).hidden = !on; }); }; });
+    root.querySelectorAll('[data-fac]').forEach(function (b) { b.onclick = function () { FAC = b.dataset.fac; ls.set('cg.fac', FAC); addr(); root.querySelectorAll('[data-fac]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.fac === FAC); }); draw(); }; });
     tooltip();
+  }
+  function addr() {   // level, faction and tab stay in the address, so a copied link opens the same view
+    var q = new URLSearchParams(location.search); q.set('l', L); q.set('f', FAC);
+    history.replaceState(null, '', location.pathname + '?' + q + (TAB && TAB !== 'now' ? '#' + TAB : ''));
   }
   function facOf(r) { r = String(r || '').toLowerCase(); return /orc|troll|tauren|undead|scourge|windshaper/.test(r) ? 'H' : /human|dwarf|night|gnome|high order/.test(r) ? 'A' : ''; }
   function setL(l) {
-    L = Math.min(60, Math.max(1, Math.round(l) || 1)); ls.set(KEY + '.lv', L);
+    L = Math.min(60, Math.max(1, Math.round(l) || 1)); ls.set(KEY + '.lv', L); addr();
     document.getElementById('cgLv').value = L; document.getElementById('cgRange').value = L; draw();
   }
 
@@ -88,9 +100,10 @@
     var t = TAL[p.name], nx = [];
     for (var l = L + 1; l <= 60 && nx.length < 3; l++) if (byLv[l]) nx.push(l);
     return '<div class="cg-card" style="--c:' + TC[t.t] + '"><span class="k">Talent point this level</span><div class="cg-big"' + tipA(p.name, 'Rank ' + p.rank + ' of ' + t.max + ' · ' + D.trees[t.t].name, t.d) + '>' + img(t.ic, 'l') +
-      '<div><h3>' + esc(p.name) + (p.differ ? ' <span class="cg-pill warn"' + tipA('Guides differ', '', D.differ[p.name]) + '>guides differ</span>' : '') + '</h3><span class="r">Rank ' + p.rank + ' of ' + t.max + ' · ' + esc(D.trees[t.t].name) + '</span></div></div>' +
+      '<div><h3>' + esc(p.name) + '</h3><span class="r">Rank ' + p.rank + ' of ' + t.max + ' · ' + esc(D.trees[t.t].name) + '</span>' + (p.differ ? '<span class="cg-pill warn cg-dif"' + tipA('Guides differ', '', D.differ[p.name]) + '>guides differ</span>' : '') + '</div></div>' +
       '<p class="desc">' + esc(p.why) + '</p>' +
-      (nx.length ? '<div class="cg-list"><b>Coming up</b>' + nx.map(function (l) { var q = byLv[l], tt = TAL[q.name]; return '<div>' + img(tt.ic, 's') + 'Lvl ' + l + ': ' + esc(q.name) + ' ' + q.rank + '/' + tt.max + '</div>'; }).join('') + '</div>' : '') + '</div>';
+      (nx.length ? '<div class="cg-list"><b>Coming up</b>' + nx.map(function (l) { var q = byLv[l], tt = TAL[q.name]; return '<div>' + img(tt.ic, 's') + 'Lvl ' + l + ': ' + esc(q.name) + ' ' + q.rank + '/' + tt.max + '</div>'; }).join('') + '</div>' :
+        '<div class="cg-list"><b>All ' + (L - 9) + ' points spent: ' + split(L).join(' / ') + '</b><div>' + img(D.spec.icon, 's') + 'Your ' + esc(D.spec.name) + ' build is done.</div></div>') + '</div>';
   }
   function trainLevels() { return Object.keys(D.train).map(Number).sort(function (a, b) { return a - b; }); }
   function cardTrainer() {
@@ -99,8 +112,10 @@
     var sum = function (rows) { return rows.reduce(function (a, r) { return a + (r[3] || 0); }, 0); };
     var h = '<div class="cg-card"><span class="k">Trainer</span>';
     if (now) h += '<div class="cg-big"><i class="wf-i wf-i-trainer"></i><h3>Go train now: ' + now.length + ' new</h3></div>' + list(now) + '<p class="mut" style="font-size:12px">All of it: ' + coin(sum(now)) + '</p>';
-    else h += '<div class="cg-big"><i class="wf-i wf-i-trainer"></i><h3>Nothing new at ' + L + '</h3></div>';
-    if (nxt.length) h += '<p class="mut" style="font-size:12px">' + (now ? 'Next visit' : 'Next visit') + ': level <b style="color:var(--ink)">' + nxt[0] + '</b>, ' + D.train[nxt[0]].length + ' new for ' + coin(sum(D.train[nxt[0]])) + '.</p>';
+    else h += '<div class="cg-big"><i class="wf-i wf-i-trainer"></i><h3>Nothing new at ' + L + '</h3></div>' +
+      (nxt.length ? '<p class="mut" style="font-size:12px;margin:0">Next visit, level <b style="color:var(--ink)">' + nxt[0] + '</b>:</p><div class="cg-soon">' + list(D.train[nxt[0]]) + '</div>' : '');
+    if (nxt.length && now) h += '<p class="mut" style="font-size:12px">Next visit: level <b style="color:var(--ink)">' + nxt[0] + '</b>, ' + D.train[nxt[0]].length + ' new for ' + coin(sum(D.train[nxt[0]])) + '</p>';
+    else if (nxt.length) h += '<p class="mut" style="font-size:12px">All of it: ' + coin(sum(D.train[nxt[0]])) + '</p>';
     return h + '</div>';
   }
   function roadAt(l) { var r = (D.road || {})[FAC] || [], c = -1; r.forEach(function (x, i) { if (x[0] <= l) c = i; }); return [r, c]; }
@@ -122,14 +137,14 @@
   // the other faction's home zones: never send someone there to tame a beast
   var AWAY = { H: /^(Elwynn Forest|Dun Morogh|Teldrassil|Darkshore|Westfall|Loch Modan|Redridge Mountains|Duskwood|Bloodmyst Isle|Azuremyst Isle)$/,
     A: /^(Durotar|Mulgore|Tirisfal Glades|The Barrens|Silverpine Forest|Eversong Woods|Ghostlands)$/ };
-  function petRank(key, l) { var a = D.pets.abil.filter(function (x) { return x[0] === key; })[0]; if (!a) return null; var c = -1; a[3].forEach(function (r, i) { if (r[0] <= l) c = i; }); return { a: a, c: c }; }
+  function petRank(key, l) { var a = D.pets.abil.filter(function (x) { return x[0] === key; })[0]; if (!a) return null; var c = -1, n = -1; a[3].forEach(function (r, i) { if (!teacher(r)) return; if (r[0] <= l) c = i; else if (n < 0) n = i; }); return { a: a, c: c, n: n }; }   // only ranks a beast can teach
   function teacher(r) { var o = CONT[FAC], ok = function (t) { return t && !AWAY[FAC].test(t[3]) ? t : null; }; return ok(r[2 + o[0]]) || ok(r[2 + o[1]]); }
   function cardPet() {
     if (!D.pets) return '';
     if (L < 10) return '<div class="cg-card" style="--c:var(--good)"><span class="k">Your pet</span><div class="cg-big">' + img('ability_hunter_beasttaming', 'l') + '<div><h3>Your pet comes at 10</h3><span class="r">' + spell('Tame Beast') + '</span></div></div><p class="desc">Until then you shoot alone. Pull one enemy at a time.</p></div>';
     var rows = ['bite', 'claw'].map(function (k) {
       var p = petRank(k, L); if (!p || p.c < 0) return '';
-      var r = p.a[3][p.c], t = teacher(r), nx = p.a[3][p.c + 1];
+      var r = p.a[3][p.c], t = teacher(r), nx = p.a[3][p.n];
       return '<div class="cg-pr"' + tipA(p.a[1] + ' ' + (p.c + 1), 'Pet level ' + r[0], r[1], t ? 'Tame ' + t[0] + ' (level ' + t[1] + (t[2] > t[1] ? '–' + t[2] : '') + ', ' + t[3] + ') to learn it' : '') + '>' + img(p.a[2], 's') +
         '<span><b>' + esc(p.a[1]) + ' ' + (p.c + 1) + '</b>' + (nx ? ' <em>· next at ' + nx[0] + '</em>' : '') + (t ? '<small>' + esc(t[0]) + ' · ' + esc(t[3]) + '</small>' : '') + '</span></div>';
     }).join('');
@@ -148,16 +163,20 @@
     var b = bandAt(l), mk = function (n, s) { return [n === 'Pet' ? 'Send your pet' : n, s, n === 'Pet' ? PETIC : D.icon[n], n === 'Pet' ? '' : n]; };
     var ok = function (n) { return n === 'Pet' ? l >= 10 : (D.known[n] || 99) <= l; };
     if (MODE === 'one') return b.one.map(function (x) { return mk(x[0], x[1]); });
-    if (MODE === 'two') { if (l < D.two.from) return null; return D.two.steps.filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); }); }
+    if (MODE === 'two') {
+      if (l < D.two.from) return null;
+      return D.two.steps.map(function (x) { (D.two.swap || []).forEach(function (w) { if (l >= w[0] && x[0] === w[1]) x = [w[2], w[3]]; }); return x; })
+        .filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); });
+    }
     var p = D.pack.steps.filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); });
     D.pack.from30.forEach(function (x) { if (l >= x[1]) p.splice(p.length - 1, 0, mk(x[0], x[2])); });
     return p;
   }
   function rules(l) {
     var b = bandAt(l);
-    if (MODE === 'one') return b.notes.slice(0, 3);
-    if (MODE === 'two') return l < D.two.from ? [D.two.early] : D.two.rules.concat(D.two.late.filter(function (x) { return l >= x[0]; }).map(function (x) { return x[2]; }));
-    return l < 13 ? ['Your first dungeon comes at 13.'] : D.pack.rules;
+    if (MODE === 'one') return b.notes.map(function (n) { return note(n, l); }).filter(function (x) { return x != null; }).slice(0, 3);
+    if (MODE === 'two') return (l < D.two.from ? [D.two.early] : D.two.rules.concat(D.two.late.filter(function (x) { return l >= x[0]; }).map(function (x) { return x[2]; }))).map(rich);
+    return l < 13 ? ['Your first dungeon comes at 13.'] : D.pack.rules.map(function (n) { return note(n, l); });
   }
   function strip(st) {
     return '<div class="cg-rot">' + st.map(function (s, i) { return '<div class="cg-rs"' + (s[3] ? tipA(s[3], D.known[s[3]] > 1 ? 'From level ' + D.known[s[3]] : '', D.text[s[3]] || '') : '') + '><span class="n">' + (i + 1) + '</span>' + img(s[2], 'm') + '<b>' + esc(s[0]) + '</b><small>' + esc(s[1]) + '</small></div>'; }).join('') + '</div>';
@@ -166,7 +185,7 @@
     var st = steps(L), b = bandAt(L);
     return '<div class="cg-card cg-wide" style="--c:var(--gold)"><div class="cg-ph"><span class="k">Your fight at level ' + L + ' · ' + esc(b.name) + '</span>' +
       '<span class="cg-seg" role="group" aria-label="Fight">' + [['one', 'One enemy'], ['two', 'Two enemies'], ['pack', 'Dungeon pack']].map(function (m) { return '<button type="button" data-mode="' + m[0] + '" aria-pressed="' + (MODE === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</span></div>' +
-      (st ? strip(st) : '') + '<ul class="cg-rules">' + rules(L).map(function (r) { return '<li>' + rich(r) + '</li>'; }).join('') + '</ul></div>';
+      (st ? strip(st) : '') + '<ul class="cg-rules">' + li(rules(L)) + '</ul></div>';
   }
   function drawNow() {
     var m = D.milestones[L], sp = split(L), pts = sp[0] + sp[1] + sp[2];
@@ -185,7 +204,7 @@
         var cur = L >= b.from && L <= b.to;
         return '<button type="button" class="cg-band' + (cur ? ' cur' : b.to < L ? ' past' : '') + '" data-go="' + b.from + '"><div class="lv">' + b.from + (b.to > b.from ? '–' + b.to : '') + '<small>' + esc(b.name) + '</small></div><div>' +
           '<div class="cg-strip">' + b.one.map(function (s, i) { var n = s[0] === 'Pet' ? 'Send your pet' : s[0]; return (i ? '<span class="arr">›</span>' : '') + '<span' + tipA(n, s[1], s[0] === 'Pet' ? '' : D.text[s[0]] || '') + '>' + img(s[0] === 'Pet' ? PETIC : D.icon[s[0]], 's', n) + '</span>'; }).join('') + '</div>' +
-          '<ul class="cg-rules">' + b.notes.map(function (n) { return '<li>' + rich(n) + '</li>'; }).join('') + '</ul></div></button>';
+          '<ul class="cg-rules">' + li(b.notes.map(function (n) { return note(n, L, b.from); })) + '</ul></div></button>';
       }).join('') + '</div>';
     el.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { setL(+b.dataset.go); }; });
   }
@@ -221,14 +240,14 @@
     var ab = D.pets.abil, AB = {}; ab.forEach(function (a) { AB[a[0]] = a; });
     var fam = D.pets.fams.map(function (f) {
       return '<div class="cg-mini">' + img(f[1], 'l') + '<h3>' + esc(f[0]) + '</h3><p>' + f[2].map(function (k) {
-        var a = AB[k]; if (!a) return ''; var c = -1; a[3].forEach(function (r, i) { if (r[0] <= L) c = i; });
+        var a = AB[k]; if (!a) return ''; var c = petRank(k, L).c; if (c < 0) a[3].forEach(function (r, i) { if (r[0] <= L) c = i; });   // a family skill no beast list covers
         return '<span class="sp"' + tipA(a[1] + (c >= 0 && a[3].length > 1 ? ' ' + (c + 1) : ''), c >= 0 ? 'Pet level ' + a[3][c][0] : 'From pet level ' + a[3][0][0], (a[3][Math.max(c, 0)] || [])[1] || '') + '>' + '<img src="' + ICON + a[2] + '.jpg" alt="">' + esc(a[1]) + '</span>';
       }).join(' ') + '</p></div>';
     }).join('');
     var ranks = ['bite', 'claw', 'dash', 'dive'].map(function (k) {
-      var a = AB[k]; if (!a) return '';
+      var a = AB[k]; if (!a) return ''; var cur = petRank(k, L).c;
       return '<div class="cg-tr"><span class="lv">' + img(a[2], 'm') + '</span><div><h3>' + esc(a[1]) + '</h3><div class="cg-chips" style="margin-top:3px">' + a[3].map(function (r, i) {
-        var t = teacher(r); return '<span' + (r[0] <= L && (!a[3][i + 1] || a[3][i + 1][0] > L) ? ' style="border-color:var(--gold)"' : r[0] > L ? ' style="opacity:.55"' : '') + tipA(a[1] + ' ' + (i + 1), 'Pet level ' + r[0], r[1], t ? 'Tame ' + t[0] + ' (level ' + t[1] + (t[2] > t[1] ? '–' + t[2] : '') + ', ' + t[3] + ')' : '') + '>' + (i + 1) + ' <em>lvl ' + r[0] + '</em></span>';
+        var t = teacher(r); return '<span' + (!t ? ' style="opacity:.4;border-style:dashed"' : i === cur ? ' style="border-color:var(--gold)"' : r[0] > L ? ' style="opacity:.55"' : '') + tipA(a[1] + ' ' + (i + 1), 'Pet level ' + r[0], r[1], t ? 'Tame ' + t[0] + ' (level ' + t[1] + (t[2] > t[1] ? '–' + t[2] : '') + ', ' + t[3] + ')' : 'No beast in our beast list knows this rank.') + '>' + (i + 1) + ' <em>lvl ' + r[0] + '</em></span>';
       }).join('') + '</div></div></div>';
     }).join('');
     el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('ability_hunter_beasttaming', '') + 'Your pet</h2><a class="mut" href="/hunter-pets/">Every tameable beast and where it is →</a></div>' +

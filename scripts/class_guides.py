@@ -246,13 +246,19 @@ def build(cls):
     two = g.get('two')
     if two:
         for name, _ in two['steps']: need(name, two['from'], 'two enemies')
+        for lv, old, new, _ in two.get('swap', []):
+            if old not in [x[0] for x in two['steps']]: die('two enemies swap: no step %r' % old)
+            need(new, lv, 'two enemies')
         for lv, name, txt in two.get('late', []): need(name, lv, 'two enemies'); marks(txt, lv, 'two enemies')
         marks(two['early'], 60, 'two enemies')
+        for r in two['rules']: marks(r, two['from'], 'two enemies rule')
     pack = g.get('pack')
     if pack:
         for name, _ in pack['steps']: need(name, 60, 'pack')   # the page shows a step only from the level you have it
         for name, lv, _ in pack.get('from30', []): need(name, lv, 'pack')
-        for r in pack['rules']: marks(r, 60, 'pack rule')
+        for r in pack['rules']:
+            m = re.search(r'\((\d+)\)', r)
+            marks(r, int(m.group(1)) if m else 13, 'pack rule')
     for lv, m in g['milestones'].items(): marks(m.split('|', 1)[1], lv, 'milestone %d' % lv)
     for t in g['tips']:
         marks(t[1], 60, 'tip')
