@@ -1,0 +1,329 @@
+/* Class leveling guides (/hunter-guide/ and the classes after it, 16 Dec): what to do at every level, with the Warlock guide's
+   layout. Drawn from /<class>-guide/data/guide.json (scripts/class_guides.py): the talent order is checked against Forever's
+   talent tree, and the trainer, weapons, racials, pet skills and dungeons come from the game's own files. */
+(function () {
+  'use strict';
+  var root = document.getElementById('cg'); if (!root) return;
+  var ICON = 'https://wow.zamimg.com/images/wow/icons/medium/';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var img = function (k, cls, alt) { return '<img class="ic ' + (cls || 'm') + '" src="' + ICON + esc(k || 'inv_misc_questionmark') + '.jpg" alt="' + esc(alt || '') + '" loading="lazy" onerror="this.style.visibility=\'hidden\'">'; };
+  var tipA = function (t, s, d, e) { return ' data-tt="' + esc(t) + '" data-ts="' + esc(s || '') + '" data-td="' + esc(d || '') + '" data-te="' + esc(e || '') + '"'; };
+  var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
+  var D, L = 10, FAC = 'H', TAB = 'now', MODE = 'one', byLv = {}, KEY = '';
+  var TC = ['#d8a24a', '#6ea8e0', '#7fbf6a'];   // tree colours: first, second, third tab
+
+  function coin(c) {
+    if (!c) return 'Free';   // the game's coins (site.css .coin)
+    var g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, k = c % 100;
+    return '<span class="coin cg-coin">' + (g ? '<span class="g">' + g + '<span class="u"></span></span>' : '') + (s ? '<span class="s">' + s + '<span class="u"></span></span>' : '') +
+      (k && !g ? '<span class="c">' + k + '<span class="u"></span></span>' : '') + '</span>';
+  }
+  function spell(n) {   // a spell, talent, pet skill or racial with its icon (tooltip: its text)
+    var ic = D.icon[n], lv = D.known[n];
+    return '<span class="sp"' + tipA(n, lv > 1 ? 'From level ' + lv : '', D.text[n] || '') + '>' + (ic ? '<img src="' + ICON + ic + '.jpg" alt="">' : '') + esc(n) + '</span>';
+  }
+  var rich = function (t) { return String(t).replace(/\{([^}]+)\}/g, function (m, n) { return spell(n); }); };
+  var petName = function () { return 'pet'; };
+
+  // ---------------------------------------------------------------- talents by level
+  function planIndex() {
+    var seen = {};
+    D.plan.forEach(function (p) {
+      var off = seen[p[2]] || 0; seen[p[2]] = off + p[1] - p[0] + 1;
+      for (var l = p[0]; l <= p[1]; l++) byLv[l] = { name: p[2], why: p[3], differ: p[4], rank: off + l - p[0] + 1, from: p[0], to: p[1] };
+    });
+  }
+  var TAL = {};
+  function talentsAt(l) { var s = {}; for (var x = 10; x <= l; x++) if (byLv[x]) s[byLv[x].name] = (s[byLv[x].name] || 0) + 1; return s; }
+  function split(l) { var s = talentsAt(l), t = [0, 0, 0]; Object.keys(s).forEach(function (n) { t[TAL[n].t] += s[n]; }); return t; }
+
+  // ---------------------------------------------------------------- header + bar
+  function shell() {
+    var who = window.WFCHAR ? WFCHAR.get() : {};
+    var saved = +ls.get(KEY + '.lv'), mine = who && (!who.cls || String(who.cls).toUpperCase() === D.cls) ? +who.level : 0;
+    L = Math.min(60, Math.max(1, saved || mine || 10));
+    FAC = ls.get('cg.fac') || facOf(who.race) || 'H';
+    var best = bestStat(30);
+    var tabs = [['now', 'My level', 'classicon_' + D.cls.toLowerCase()], ['rotation', 'Rotation', D.hero.tabs.rotation], ['talents', 'Talents', 'ability_marksmanship'],
+      ['pets', 'Pets', 'ability_hunter_beasttaming'], ['gear', 'Gear', D.hero.tabs.gear], ['dungeons', 'Dungeons', 'inv_misc_key_14'],
+      ['macros', 'Macros', 'inv_misc_note_02'], ['race', 'Race & tips', 'inv_misc_groupneedmore']].filter(function (t) { return t[0] !== 'pets' || D.pets; });
+    root.innerHTML = '<header class="cg-hero"><div class="cg-crest">' + img('classicon_' + D.cls.toLowerCase(), '', D.name) +
+        '<img class="mini ic" src="' + ICON + D.hero.crest + '.jpg" alt=""></div><div><h1>' + esc(D.name) + ' leveling guide</h1>' +
+        '<p class="cg-sub">' + esc(D.hero.sub) + '</p>' +
+        '<div class="cg-tags"><span class="cg-tag">' + '<img src="' + ICON + D.spec.icon + '.jpg" alt="">' + esc(D.spec.name) + ' <em>' + esc(D.spec.split) + '</em></span>' +
+        '<span class="cg-tag"><img src="' + ICON + best[1] + '.jpg" alt="">Best stat <em>' + esc(best[0]) + '</em></span>' +
+        '<span class="cg-tag"><img src="' + ICON + D.hero.tag[0] + '.jpg" alt="">' + esc(D.hero.tag[1]) + ' <em>' + esc(D.hero.tag[2]) + '</em></span>' +
+        '<span class="cg-fac" role="group" aria-label="Your faction"><button type="button" data-fac="H" aria-pressed="' + (FAC === 'H') + '"><i class="H"></i>Horde</button><button type="button" data-fac="A" aria-pressed="' + (FAC === 'A') + '"><i class="A"></i>Alliance</button></span>' +
+        '</div></div></header>' +
+      '<div class="cg-bar"><div class="cg-row"><label for="cgLv">My level</label><div class="cg-step"><button type="button" data-d="-1" aria-label="Level down">−</button>' +
+        '<input id="cgLv" type="number" min="1" max="60" value="' + L + '" inputmode="numeric"><button type="button" data-d="1" aria-label="Level up">+</button></div>' +
+        '<input type="range" min="1" max="60" value="' + L + '" aria-label="My level" id="cgRange"></div>' +
+        '<div class="cg-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === TAB) + '"><img src="' + ICON + t[2] + '.jpg" alt="">' + t[1] + '</button>'; }).join('') + '</div></div>' +
+      tabs.map(function (t) { return '<section class="cg-panel" id="cg-' + t[0] + '" data-p="' + t[0] + '"' + (t[0] === TAB ? '' : ' hidden') + '></section>'; }).join('') +
+      '<footer class="cg-foot" id="cgFoot"></footer><div id="cgTip" role="tooltip"></div>';
+    root.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { setL(L + +b.dataset.d); }; });
+    document.getElementById('cgLv').onchange = function () { setL(+this.value || L); };
+    document.getElementById('cgRange').oninput = function () { setL(+this.value); };
+    root.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { TAB = b.dataset.tab; history.replaceState(null, '', '#' + TAB); tabs.forEach(function (t) { var on = t[0] === TAB; root.querySelector('[data-tab="' + t[0] + '"]').setAttribute('aria-selected', on); document.getElementById('cg-' + t[0]).hidden = !on; }); }; });
+    root.querySelectorAll('[data-fac]').forEach(function (b) { b.onclick = function () { FAC = b.dataset.fac; ls.set('cg.fac', FAC); root.querySelectorAll('[data-fac]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.fac === FAC); }); draw(); }; });
+    tooltip();
+  }
+  function facOf(r) { r = String(r || '').toLowerCase(); return /orc|troll|tauren|undead|scourge|windshaper/.test(r) ? 'H' : /human|dwarf|night|gnome|high order/.test(r) ? 'A' : ''; }
+  function setL(l) {
+    L = Math.min(60, Math.max(1, Math.round(l) || 1)); ls.set(KEY + '.lv', L);
+    document.getElementById('cgLv').value = L; document.getElementById('cgRange').value = L; draw();
+  }
+
+  // ---------------------------------------------------------------- stats (our stat weights, in attack power)
+  var SN = { agi: ['Agility', 'spell_holy_blessingofagility'], str: ['Strength', 'spell_nature_strength'], atkpwr: ['Attack power', 'ability_warrior_battleshout'],
+    critPct: ['Crit chance', 'ability_criticalstrike'], hitPct: ['Hit chance', 'ability_marksmanship'], sta: ['Stamina', 'spell_holy_wordfortitude'],
+    int: ['Intellect', 'spell_holy_magicalsentry'], spi: ['Spirit', 'spell_holy_divinespirit'] };
+  function weightsAt(l) { for (var i = 0; i < D.stats.length; i++) if (l <= D.stats[i][0]) return D.stats[i][1]; return D.stats[D.stats.length - 1][1]; }
+  function bestStat(l) { var w = weightsAt(l), b = null; ['agi', 'str', 'sta', 'int', 'spi'].forEach(function (k) { if (w[k] && (!b || w[k] > w[b])) b = k; }); return b ? [SN[b][0], SN[b][1]] : ['', '']; }
+
+  // ---------------------------------------------------------------- My level
+  function cardTalent() {
+    var p = byLv[L];
+    if (!p) return '<div class="cg-card" style="--c:' + TC[0] + '"><span class="k">Talents</span><div class="cg-big">' + img('ability_marksmanship') + '<div><h3>No talents yet</h3><span class="r">Your first point comes at 10</span></div></div></div>';
+    var t = TAL[p.name], nx = [];
+    for (var l = L + 1; l <= 60 && nx.length < 3; l++) if (byLv[l]) nx.push(l);
+    return '<div class="cg-card" style="--c:' + TC[t.t] + '"><span class="k">Talent point this level</span><div class="cg-big"' + tipA(p.name, 'Rank ' + p.rank + ' of ' + t.max + ' · ' + D.trees[t.t].name, t.d) + '>' + img(t.ic, 'l') +
+      '<div><h3>' + esc(p.name) + (p.differ ? ' <span class="cg-pill warn"' + tipA('Guides differ', '', D.differ[p.name]) + '>guides differ</span>' : '') + '</h3><span class="r">Rank ' + p.rank + ' of ' + t.max + ' · ' + esc(D.trees[t.t].name) + '</span></div></div>' +
+      '<p class="desc">' + esc(p.why) + '</p>' +
+      (nx.length ? '<div class="cg-list"><b>Coming up</b>' + nx.map(function (l) { var q = byLv[l], tt = TAL[q.name]; return '<div>' + img(tt.ic, 's') + 'Lvl ' + l + ': ' + esc(q.name) + ' ' + q.rank + '/' + tt.max + '</div>'; }).join('') + '</div>' : '') + '</div>';
+  }
+  function trainLevels() { return Object.keys(D.train).map(Number).sort(function (a, b) { return a - b; }); }
+  function cardTrainer() {
+    var lv = trainLevels(), now = D.train[L], nxt = lv.filter(function (l) { return l > L; });
+    var list = function (rows) { return '<div class="cg-list">' + rows.map(function (r) { return '<div' + tipA(r[0], r[2], D.text[r[0]] || '') + '>' + img(r[1], 's') + '<b>' + esc(r[0]) + '</b>' + (r[2] ? ' <span>' + esc(r[2].replace('Rank ', 'rank ')) + '</span>' : '') + '<span style="margin-left:auto">' + coin(r[3]) + '</span></div>'; }).join('') + '</div>'; };
+    var sum = function (rows) { return rows.reduce(function (a, r) { return a + (r[3] || 0); }, 0); };
+    var h = '<div class="cg-card"><span class="k">Trainer</span>';
+    if (now) h += '<div class="cg-big"><i class="wf-i wf-i-trainer"></i><h3>Go train now: ' + now.length + ' new</h3></div>' + list(now) + '<p class="mut" style="font-size:12px">All of it: ' + coin(sum(now)) + '</p>';
+    else h += '<div class="cg-big"><i class="wf-i wf-i-trainer"></i><h3>Nothing new at ' + L + '</h3></div>';
+    if (nxt.length) h += '<p class="mut" style="font-size:12px">' + (now ? 'Next visit' : 'Next visit') + ': level <b style="color:var(--ink)">' + nxt[0] + '</b>, ' + D.train[nxt[0]].length + ' new for ' + coin(sum(D.train[nxt[0]])) + '.</p>';
+    return h + '</div>';
+  }
+  function roadAt(l) { var r = (D.road || {})[FAC] || [], c = -1; r.forEach(function (x, i) { if (x[0] <= l) c = i; }); return [r, c]; }
+  function wline(x) {   // [lv, id, name, icon, q, kind, where, dps, speed, stats, slug, score]
+    var st = Object.keys(x[9] || {}).filter(function (k) { return SN[k]; }).map(function (k) { return '+' + x[9][k] + (/Pct$/.test(k) ? '% ' : ' ') + SN[k][0]; });
+    return x[7].toFixed(1) + ' DPS, ' + x[8].toFixed(1) + ' speed' + (st.length ? ', ' + st.join(', ') : '');
+  }
+  function cardWeapon() {
+    var rc = roadAt(L), r = rc[0], c = rc[1];
+    if (!r.length) return '';
+    var h = '<div class="cg-card" style="--c:var(--q3)"><span class="k">Best ' + esc(D.roadName) + ' now</span>';
+    if (c < 0) h += '<div class="cg-big">' + img('inv_weapon_bow_02', 'l') + '<div><h3>Your starting ' + esc(D.roadName) + '</h3></div></div>';
+    else { var x = r[c]; h += '<div class="cg-big">' + img(x[3], 'l') + '<div><h3><a class="it q' + x[4] + '" href="/item/' + x[1] + '/' + esc(x[10]) + '">' + esc(x[2]) + '</a></h3><span class="r">From level ' + x[0] + '</span></div></div>' +
+      '<p class="desc"><b style="color:var(--ink)">' + esc(x[5]) + ':</b> ' + esc(x[6]) + '. ' + esc(wline(x)) + '</p>'; }
+    if (r[c + 1]) h += '<div class="cg-list"><div>' + img(r[c + 1][3], 's') + 'Next at ' + r[c + 1][0] + ': <a class="it q' + r[c + 1][4] + '" href="/item/' + r[c + 1][1] + '/' + esc(r[c + 1][10]) + '">' + esc(r[c + 1][2]) + '</a></div></div>';
+    return h + '</div>';
+  }
+  var CONT = { H: [1, 0], A: [0, 1] };   // which continent's beasts to show first (Horde: Kalimdor, Alliance: Eastern Kingdoms)
+  // the other faction's home zones: never send someone there to tame a beast
+  var AWAY = { H: /^(Elwynn Forest|Dun Morogh|Teldrassil|Darkshore|Westfall|Loch Modan|Redridge Mountains|Duskwood|Bloodmyst Isle|Azuremyst Isle)$/,
+    A: /^(Durotar|Mulgore|Tirisfal Glades|The Barrens|Silverpine Forest|Eversong Woods|Ghostlands)$/ };
+  function petRank(key, l) { var a = D.pets.abil.filter(function (x) { return x[0] === key; })[0]; if (!a) return null; var c = -1; a[3].forEach(function (r, i) { if (r[0] <= l) c = i; }); return { a: a, c: c }; }
+  function teacher(r) { var o = CONT[FAC], ok = function (t) { return t && !AWAY[FAC].test(t[3]) ? t : null; }; return ok(r[2 + o[0]]) || ok(r[2 + o[1]]); }
+  function cardPet() {
+    if (!D.pets) return '';
+    if (L < 10) return '<div class="cg-card" style="--c:var(--good)"><span class="k">Your pet</span><div class="cg-big">' + img('ability_hunter_beasttaming', 'l') + '<div><h3>Your pet comes at 10</h3><span class="r">' + spell('Tame Beast') + '</span></div></div><p class="desc">Until then you shoot alone. Pull one enemy at a time.</p></div>';
+    var rows = ['bite', 'claw'].map(function (k) {
+      var p = petRank(k, L); if (!p || p.c < 0) return '';
+      var r = p.a[3][p.c], t = teacher(r), nx = p.a[3][p.c + 1];
+      return '<div class="cg-pr"' + tipA(p.a[1] + ' ' + (p.c + 1), 'Pet level ' + r[0], r[1], t ? 'Tame ' + t[0] + ' (level ' + t[1] + (t[2] > t[1] ? '–' + t[2] : '') + ', ' + t[3] + ') to learn it' : '') + '>' + img(p.a[2], 's') +
+        '<span><b>' + esc(p.a[1]) + ' ' + (p.c + 1) + '</b>' + (nx ? ' <em>· next at ' + nx[0] + '</em>' : '') + (t ? '<small>' + esc(t[0]) + ' · ' + esc(t[3]) + '</small>' : '') + '</span></div>';
+    }).join('');
+    return '<div class="cg-card" style="--c:var(--good)"><span class="k">Your pet</span><div class="cg-big">' + img('ability_hunter_pet_cat', 'l') + '<div><h3>Best pet skills now</h3><span class="r">Bite or Claw, by family</span></div></div>' +
+      '<div class="cg-list">' + rows + '</div><p class="mut" style="font-size:12px">Tame a beast that knows the rank to teach it. <a href="/hunter-pets/">Every beast →</a></p></div>';
+  }
+  function dunFor(l) { return D.dungeons.filter(function (d) { return (!d[6] || d[6] === FAC) && l >= d[2] && l <= d[3]; }); }
+  function cardDungeons() {
+    var d = dunFor(L), first = D.dungeons.filter(function (x) { return !x[6] || x[6] === FAC; })[0];
+    return '<div class="cg-card cg-wide" style="--c:var(--accent)"><span class="k">Dungeons for you</span>' + (d.length ? '<div class="cg-chips">' + d.map(function (x) { return '<a href="/dungeons/' + x[1] + '/">' + img(x[4], 's') + esc(x[0]) + ' <em>' + x[2] + '–' + x[3] + '</em></a>'; }).join('') + '</div>'
+      : '<h3>None yet</h3><p class="mut">Your first is ' + esc(first[0]) + ' at ' + first[2] + ', ' + esc(first[5]) + '.</p>') + '</div>';
+  }
+  function bandAt(l) { return D.bands.filter(function (b) { return l >= b.from && l <= b.to; })[0]; }
+  var PETIC = 'ability_hunter_beastcall';
+  function steps(l) {
+    var b = bandAt(l), mk = function (n, s) { return [n === 'Pet' ? 'Send your pet' : n, s, n === 'Pet' ? PETIC : D.icon[n], n === 'Pet' ? '' : n]; };
+    var ok = function (n) { return n === 'Pet' ? l >= 10 : (D.known[n] || 99) <= l; };
+    if (MODE === 'one') return b.one.map(function (x) { return mk(x[0], x[1]); });
+    if (MODE === 'two') { if (l < D.two.from) return null; return D.two.steps.filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); }); }
+    var p = D.pack.steps.filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); });
+    D.pack.from30.forEach(function (x) { if (l >= x[1]) p.splice(p.length - 1, 0, mk(x[0], x[2])); });
+    return p;
+  }
+  function rules(l) {
+    var b = bandAt(l);
+    if (MODE === 'one') return b.notes.slice(0, 3);
+    if (MODE === 'two') return l < D.two.from ? [D.two.early] : D.two.rules.concat(D.two.late.filter(function (x) { return l >= x[0]; }).map(function (x) { return x[2]; }));
+    return l < 13 ? ['Your first dungeon comes at 13.'] : D.pack.rules;
+  }
+  function strip(st) {
+    return '<div class="cg-rot">' + st.map(function (s, i) { return '<div class="cg-rs"' + (s[3] ? tipA(s[3], D.known[s[3]] > 1 ? 'From level ' + D.known[s[3]] : '', D.text[s[3]] || '') : '') + '><span class="n">' + (i + 1) + '</span>' + img(s[2], 'm') + '<b>' + esc(s[0]) + '</b><small>' + esc(s[1]) + '</small></div>'; }).join('') + '</div>';
+  }
+  function fight() {
+    var st = steps(L), b = bandAt(L);
+    return '<div class="cg-card cg-wide" style="--c:var(--gold)"><div class="cg-ph"><span class="k">Your fight at level ' + L + ' · ' + esc(b.name) + '</span>' +
+      '<span class="cg-seg" role="group" aria-label="Fight">' + [['one', 'One enemy'], ['two', 'Two enemies'], ['pack', 'Dungeon pack']].map(function (m) { return '<button type="button" data-mode="' + m[0] + '" aria-pressed="' + (MODE === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</span></div>' +
+      (st ? strip(st) : '') + '<ul class="cg-rules">' + rules(L).map(function (r) { return '<li>' + rich(r) + '</li>'; }).join('') + '</ul></div>';
+  }
+  function drawNow() {
+    var m = D.milestones[L], sp = split(L), pts = sp[0] + sp[1] + sp[2];
+    var h = '<div class="cg-ph"><h2 class="cg-h2">' + img('classicon_' + D.cls.toLowerCase(), '') + 'At level ' + L + '</h2><span class="mut">' + (pts ? pts + (pts === 1 ? ' talent point: ' : ' talent points: ') + sp.join(' / ') : 'No talent points yet') + '</span></div>';
+    if (m) { var mm = m.split('|'); h += '<div class="cg-mile">' + img(mm[0], 'm') + '<span>' + rich(mm[1]) + '</span></div>'; }
+    h += '<div class="cg-now">' + cardTalent() + cardPet() + cardTrainer() + cardWeapon() + cardDungeons() + fight() + '</div>';
+    var el = document.getElementById('cg-now'); el.innerHTML = h;
+    el.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { MODE = b.dataset.mode; drawNow(); drawRot(); }; });
+  }
+
+  // ---------------------------------------------------------------- Rotation
+  function drawRot() {
+    var el = document.getElementById('cg-rotation');
+    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img(D.hero.tabs.rotation, '') + 'How to fight, level by level</h2><span class="mut">Click a stage to jump to it</span></div><div class="cg-bands">' +
+      D.bands.map(function (b) {
+        var cur = L >= b.from && L <= b.to;
+        return '<button type="button" class="cg-band' + (cur ? ' cur' : b.to < L ? ' past' : '') + '" data-go="' + b.from + '"><div class="lv">' + b.from + (b.to > b.from ? '–' + b.to : '') + '<small>' + esc(b.name) + '</small></div><div>' +
+          '<div class="cg-strip">' + b.one.map(function (s, i) { var n = s[0] === 'Pet' ? 'Send your pet' : s[0]; return (i ? '<span class="arr">›</span>' : '') + '<span' + tipA(n, s[1], s[0] === 'Pet' ? '' : D.text[s[0]] || '') + '>' + img(s[0] === 'Pet' ? PETIC : D.icon[s[0]], 's', n) + '</span>'; }).join('') + '</div>' +
+          '<ul class="cg-rules">' + b.notes.map(function (n) { return '<li>' + rich(n) + '</li>'; }).join('') + '</ul></div></button>';
+      }).join('') + '</div>';
+    el.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { setL(+b.dataset.go); }; });
+  }
+
+  // ---------------------------------------------------------------- Talents
+  function drawTal() {
+    var s = talentsAt(L), sp = split(L), el = document.getElementById('cg-talents');
+    var trees = D.trees.map(function (t, ti) {
+      var cells = t.nodes.map(function (n) {
+        var have = s[n[0]] || 0, cls = have ? (have >= n[3] ? ' on max' : ' on') : '', isNew = byLv[L] && byLv[L].name === n[0];
+        return '<span class="cg-tile' + cls + (isNew ? ' new' : '') + '" style="grid-row:' + n[1] + ';grid-column:' + n[2] + '"' + tipA(n[0], (have || 0) + '/' + n[3] + ' · ' + t.name + (n[7] ? ' · ' + n[7] + ' points in the tree' : ''), have ? n[5] : n[6]) + '>' +
+          '<img src="' + ICON + n[4] + '.jpg" alt="' + esc(n[0]) + '" loading="lazy">' + (have || n[3] > 1 ? '<span class="rk">' + have + '/' + n[3] + '</span>' : '') + '</span>';
+      }).join('');
+      return '<div class="cg-tree' + (ti === D.spec.tree ? ' main' : '') + '" style="--cc:' + TC[ti] + '"><div class="cg-th"><span>' + esc(t.name) + '</span><span>' + sp[ti] + '</span></div><div class="cg-grid">' + cells + '</div></div>';
+    }).join('');
+    var road = '', ticks = '';
+    for (var l = 10; l <= 60; l++) { var p = byLv[l]; road += '<button type="button" data-go="' + l + '" class="' + (l > L ? 'fut' : '') + (l === L ? ' now' : '') + '" style="--c:' + TC[TAL[p.name].t] + '"' + tipA('Level ' + l, p.name + ' ' + p.rank + '/' + TAL[p.name].max, '') + ' aria-label="Level ' + l + ': ' + esc(p.name) + '"></button>'; }
+    [10, 20, 30, 40, 50, 60].forEach(function (l) { ticks += '<span>' + l + '</span>'; });
+    var stepsH = D.plan.map(function (p) {
+      var t = TAL[p[2]], done = p[1] < L, cur = L >= p[0] && L <= p[1], have = Math.min(p[1], Math.max(p[0] - 1, L)) - p[0] + 1, n = p[1] - p[0] + 1, pips = '';
+      for (var i = 0; i < n; i++) pips += '<i class="cg-pip' + (i < have ? ' on' : '') + '"></i>';
+      return '<div class="cg-st' + (done ? ' done' : '') + (cur ? ' cur' : '') + '" data-go="' + p[0] + '" style="--c:' + TC[t.t] + '"><span class="lv">' + (p[0] === p[1] ? 'Lvl ' + p[0] : 'Lvl ' + p[0] + '–' + p[1]) + '</span>' + img(t.ic, 'm') +
+        '<div><h3>' + esc(p[2]) + (cur ? '<span class="cg-pill">Now</span>' : '') + (p[4] ? '<span class="cg-pill warn"' + tipA('Guides differ', '', D.differ[p[2]]) + '>guides differ</span>' : '') + '</h3><p>' + esc(p[3]) + '</p></div><span class="cg-pips">' + pips + '</span></div>';
+    }).join('');
+    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('ability_marksmanship', '') + 'Talents at level ' + L + '</h2><span class="mut">' + esc(D.spec.name) + ' ' + esc(D.spec.split) + ' · ' + sp.join(' / ') + ' now</span></div>' +
+      '<div class="cg-trees">' + trees + '</div><div><div class="cg-road">' + road + '</div><div class="cg-ticks">' + ticks + '</div></div><div class="cg-steps">' + stepsH + '</div>';
+    el.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { setL(+b.dataset.go); }; });
+  }
+
+  // ---------------------------------------------------------------- Pets
+  function drawPets() {
+    var el = document.getElementById('cg-pets'); if (!el) return;
+    var ab = D.pets.abil, AB = {}; ab.forEach(function (a) { AB[a[0]] = a; });
+    var fam = D.pets.fams.map(function (f) {
+      return '<div class="cg-mini">' + img(f[1], 'l') + '<h3>' + esc(f[0]) + '</h3><p>' + f[2].map(function (k) {
+        var a = AB[k]; if (!a) return ''; var c = -1; a[3].forEach(function (r, i) { if (r[0] <= L) c = i; });
+        return '<span class="sp"' + tipA(a[1] + (c >= 0 && a[3].length > 1 ? ' ' + (c + 1) : ''), c >= 0 ? 'Pet level ' + a[3][c][0] : 'From pet level ' + a[3][0][0], (a[3][Math.max(c, 0)] || [])[1] || '') + '>' + '<img src="' + ICON + a[2] + '.jpg" alt="">' + esc(a[1]) + '</span>';
+      }).join(' ') + '</p></div>';
+    }).join('');
+    var ranks = ['bite', 'claw', 'dash', 'dive'].map(function (k) {
+      var a = AB[k]; if (!a) return '';
+      return '<div class="cg-tr"><span class="lv">' + img(a[2], 'm') + '</span><div><h3>' + esc(a[1]) + '</h3><div class="cg-chips" style="margin-top:3px">' + a[3].map(function (r, i) {
+        var t = teacher(r); return '<span' + (r[0] <= L && (!a[3][i + 1] || a[3][i + 1][0] > L) ? ' style="border-color:var(--gold)"' : r[0] > L ? ' style="opacity:.55"' : '') + tipA(a[1] + ' ' + (i + 1), 'Pet level ' + r[0], r[1], t ? 'Tame ' + t[0] + ' (level ' + t[1] + (t[2] > t[1] ? '–' + t[2] : '') + ', ' + t[3] + ')' : '') + '>' + (i + 1) + ' <em>lvl ' + r[0] + '</em></span>';
+      }).join('') + '</div></div></div>';
+    }).join('');
+    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('ability_hunter_beasttaming', '') + 'Your pet</h2><a class="mut" href="/hunter-pets/">Every tameable beast and where it is →</a></div>' +
+      '<p class="mut">Any family levels fine. Pick by its skills: hover one to read it. Tame a beast that knows a rank to teach it to your pet.</p>' +
+      '<div class="cg-rows cg-two">' + ranks + '</div><div class="cg-cards">' + fam + '</div><p class="mut" style="font-size:12px">' + esc(D.pets.note) + '</p>';
+  }
+
+  // ---------------------------------------------------------------- Gear
+  function drawGear() {
+    var rc = roadAt(L), r = rc[0], c = rc[1], w = weightsAt(L), base = w.rgdatkpwr || w.atkpwr || 1, el = document.getElementById('cg-gear');
+    var rows = r.map(function (x, i) {
+      return '<div class="cg-r' + (i === c ? ' cur' : i < c ? ' past' : '') + '"><span class="lv">' + x[0] + '</span>' + img(x[3], 'm') + '<div><h3><a class="it q' + x[4] + '" href="/item/' + x[1] + '/' + esc(x[10]) + '">' + esc(x[2]) + '</a>' +
+        (i === c ? '<span class="cg-pill">Best now</span>' : i === c + 1 ? '<span class="cg-pill ghost">Next</span>' : '') + '</h3><p>' + esc(x[5]) + ': ' + esc(x[6]) + '</p></div><div class="x">' + x[7].toFixed(1) + ' DPS<small>' + esc(wline(x).split(', ').slice(1).join(', ')) + '</small></div></div>';
+    }).join('');
+    var pts = ['agi', 'str', 'sta', 'int', 'spi'].filter(function (k) { return w[k] > 0.05; }).sort(function (a, b) { return w[b] - w[a]; });
+    var pct = ['hitPct', 'critPct'].filter(function (k) { return w[k]; }).sort(function (a, b) { return w[b] - w[a]; });
+    var mx = Math.max.apply(null, pts.map(function (k) { return w[k]; }));
+    var stat = function (k, i, per) { var v = w[k] / base; return '<div class="cg-stat"><span class="no">' + (i + 1) + '</span>' + img(SN[k][1], 'm') + '<div><h3>' + SN[k][0] + '</h3><p>' + per + ' = <b style="color:var(--ink)">' + (v >= 10 ? Math.round(v) : v.toFixed(1)) + '</b> ' + (w.rgdatkpwr ? 'ranged ' : '') + 'attack power</p></div>' + (per === '1 point' ? '<div class="cg-sbar"><i style="width:' + (w[k] / mx * 100).toFixed(0) + '%"></i></div>' : '<span></span>') + '</div>'; };
+    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img(D.hero.tabs.gear, '') + 'Your ' + esc(D.roadName) + ', level by level</h2><span class="mut">' + (FAC === 'H' ? 'Horde' : 'Alliance') + ' · quests, dungeons and vendors</span></div>' +
+      '<div class="cg-rows">' + rows + '</div><p class="mut" style="font-size:12px">Picked with the same scoring as Gear upgrades: a new line only when it is at least 5% better. ' +
+      '<a href="/item/?v=best&cl=' + D.cls.toLowerCase() + '&sp=' + D.spec.key + '&lv=' + L + '&fa=' + FAC + '">Every slot at level ' + L + ' →</a></p>' +
+      '<div class="cg-ph"><h2 class="cg-h2">' + img(bestStat(L)[1], '') + 'What a stat is worth at ' + L + '</h2><span class="mut">From our own leveling sims</span></div>' +
+      '<div class="cg-rows">' + pts.map(function (k, i) { return stat(k, i, '1 point'); }).join('') + pct.map(function (k, i) { return stat(k, pts.length + i, '1%'); }).join('') + '</div>';
+  }
+
+  // ---------------------------------------------------------------- Dungeons
+  function drawDun() {
+    var el = document.getElementById('cg-dungeons'), MIN = 13, SPAN = 60 - MIN + 1, x = function (l) { return ((l - MIN) / SPAN * 100).toFixed(2) + '%'; };
+    var me = L >= MIN ? '<i class="me" style="left:' + ((L - MIN + .5) / SPAN * 100).toFixed(2) + '%"></i>' : '';
+    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_misc_key_14', '') + 'Dungeons by level</h2><a class="mut" href="/dungeons/">Bosses, drops and quests →</a></div><div class="cg-dtl">' +
+      D.dungeons.filter(function (d) { return !d[6] || d[6] === FAC; }).map(function (d) {
+        var now = L >= d[2] && L <= d[3];
+        return '<a class="cg-dr' + (now ? ' now' : d[3] < L ? ' past' : '') + '" href="/dungeons/' + d[1] + '/"><b>' + img(d[4], 's') + esc(d[0]) + '</b><span class="cg-trk"><span class="seg" style="left:' + x(d[2]) + ';width:' + ((d[3] - d[2] + 1) / SPAN * 100).toFixed(2) + '%"></span>' + me + '</span><span class="rng">' + d[2] + '–' + d[3] + '</span></a>';
+      }).join('') + '</div>';
+  }
+
+  // ---------------------------------------------------------------- Macros
+  function drawMac() {
+    var el = document.getElementById('cg-macros');
+    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_misc_note_02', '') + 'Macros</h2><a class="mut" href="/class-spells/?c=' + D.cls.toLowerCase() + '&v=macros">How to make a macro →</a></div><div class="cg-macros">' +
+      D.macros.map(function (m, i) {
+        return '<div class="cg-mac' + (m[2] > L ? ' locked' : '') + '"><div class="mh"><span>' + img(m[1], 'm') + '<h3>' + esc(m[0]) + '</h3></span>' + (m[2] > L ? '<span class="cg-pill ghost">At ' + m[2] + '</span>' : '') + '</div><p>' + rich(m[5].replace(/\{([^}]+)\}/g, function (a, n) { return D.icon[n] ? a : n; })) + '</p><pre id="cgm' + i + '">' + esc(m[4]) + '</pre><button type="button" class="cg-copy" data-copy="' + i + '">Copy</button></div>';
+      }).join('') + '</div>';
+    el.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () {
+      var t = D.macros[+b.dataset.copy][4], done = function () { b.textContent = 'Copied!'; b.classList.add('ok'); setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('ok'); }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, done); else done();
+    }; });
+  }
+
+  // ---------------------------------------------------------------- Race & tips
+  function drawRace() {
+    var el = document.getElementById('cg-race'), who = window.WFCHAR ? WFCHAR.get() : {}, mine = String(who.race || '').toLowerCase();
+    var races = D.races.filter(function (r) { return r[1] === (FAC === 'H' ? 'Horde' : 'Alliance'); });
+    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_misc_groupneedmore', '') + (FAC === 'H' ? 'Horde' : 'Alliance') + ' ' + esc(D.name) + ' races</h2><span class="mut">Racials from the game files</span></div><div class="cg-cards">' +
+      races.map(function (r) {
+        var on = mine && r[0].toLowerCase().replace(/ /g, '').indexOf(mine.replace(/ /g, '')) >= 0;
+        return '<div class="cg-race' + (on ? ' on' : '') + '"><header>' + img(r[2], 'l') + '<h3>' + esc(r[0]) + '</h3>' + (on ? '<span class="cg-pill">You</span>' : '') + '</header>' +
+          r[3].map(function (x) { var one = x[2].split(/(?<=\.) /)[0]; return '<div class="rl"' + tipA(x[0], x[1], x[2]) + '><span><b>' + esc(x[0]) + '</b><small>' + x[1] + '</small><br>' + esc(one) + (one.length < x[2].length ? ' …' : '') + '</span></div>'; }).join('') + '</div>';
+      }).join('') + '</div>' +
+      '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_misc_book_09', '') + 'Tips</h2></div><ul class="cg-tips">' +
+      D.tips.map(function (t) { var s = D.sources[t[2]]; return '<li>' + img(t[0], 'm') + '<span>' + rich(t[1]) + (t[2] === 'game' ? '<span class="cg-src" title="From the game files">game files</span>' : s ? '<a class="cg-src" href="' + esc(s[1]) + '" rel="noopener" target="_blank" title="' + esc(s[0]) + '">source</a>' : '') + '</span></li>'; }).join('') + '</ul>';
+  }
+
+  function foot() {
+    var src = {}; Object.keys(D.sources).forEach(function (k) { if (!/^blizz/.test(k)) src[D.sources[k][1]] = D.sources[k][0]; });
+    document.getElementById('cgFoot').innerHTML = '<p><b>Updated ' + esc(D.updated) + '.</b> Talent order: the ' + esc(D.spec.split) + ' leveling build most Forever guides use, checked step by step against Forever\'s talent tree. ' +
+      'Trainer spells and costs, racials, ' + esc(D.roadName) + 's and pet skills come from the game files; weapons are scored with our own stat weights.</p>' +
+      '<p>Sources: ' + Object.keys(src).map(function (u) { return '<a href="' + esc(u) + '" rel="noopener" target="_blank">' + esc(src[u]) + '</a>'; }).join(' · ') + '. Icons are World of Warcraft game art © Blizzard Entertainment.</p>';
+  }
+
+  function draw() { drawNow(); drawRot(); drawTal(); drawPets(); drawGear(); drawDun(); drawMac(); drawRace(); }
+
+  // ---------------------------------------------------------------- tooltip
+  function tooltip() {
+    var t = document.getElementById('cgTip');
+    root.addEventListener('mouseover', function (e) {
+      var el = e.target.closest('[data-tt]'); if (!el) { t.style.display = 'none'; return; }
+      t.innerHTML = '<div class="t">' + esc(el.dataset.tt) + '</div>' + (el.dataset.ts ? '<div class="s">' + esc(el.dataset.ts) + '</div>' : '') + (el.dataset.td ? '<div class="d">' + esc(el.dataset.td) + '</div>' : '') + (el.dataset.te ? '<div class="e">' + esc(el.dataset.te) + '</div>' : '');
+      t.style.display = 'block';
+    });
+    root.addEventListener('mousemove', function (e) {
+      if (t.style.display !== 'block') return;
+      var x = e.clientX + 14, y = e.clientY + 14, w = t.offsetWidth, h = t.offsetHeight;
+      if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+      t.style.left = x + 'px'; t.style.top = y + 'px';
+    });
+    root.addEventListener('mouseleave', function () { t.style.display = 'none'; });
+  }
+
+  fetch(root.dataset.src).then(function (r) { return r.json(); }).then(function (d) {
+    D = d; KEY = 'cg.' + d.cls.toLowerCase();
+    D.trees.forEach(function (t, ti) { t.nodes.forEach(function (n) { TAL[n[0]] = { t: ti, max: n[3], ic: n[4], d: n[5] }; }); });
+    planIndex();
+    var h = location.hash.slice(1); if (h) TAB = h;
+    shell(); foot(); draw();
+    if (window.WFCHAR && WFCHAR.on) WFCHAR.on(function () { var w = WFCHAR.get(); if (+w.level && !ls.get(KEY + '.lv')) setL(+w.level); });
+  }).catch(function () { root.innerHTML = '<p class="cg-meta">The guide did not load. Try again in a moment.</p>'; });
+})();
