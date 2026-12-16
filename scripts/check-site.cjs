@@ -3395,6 +3395,34 @@ print(json.dumps([
     await pg.context().close(); await pg2.context().close();
   }
 
+  // ---- matcards: hover cards on crafting mats and Enchants sellers (16 Dec, board ask from 25 Nov). Profession leveling's
+  //      mat names link to their item page (its game tooltip on hover); on Enchants a formula's price and the seller and
+  //      trainer names carry the NPC card (picture, town, map), and the card names what the NPC sells ----
+  console.log('matcards: Profession leveling mats + Enchants sellers');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+    await pg.goto(BASE + 'profession-leveling/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length > 5), 12000);
+    const n = await pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length);
+    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); let b = await a.boundingBox();
+    await pg.mouse.move(b.x + 30, b.y + b.height / 2); await pg.mouse.move(b.x + 34, b.y + b.height / 2);
+    const tip = await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-npc .hd-tt, .ws-npc')), 6000);
+    const nm = await a.textContent(), tt = tip ? await pg.evaluate(() => document.querySelector('.ws-npc').innerText) : '';
+    n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
+      : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"`);
+    await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.card .facts [data-npc]').length > 0), 12000);
+    const cnt = await pg.evaluate(() => [document.querySelectorAll('.card .facts [data-npc]').length, document.querySelectorAll('td.wh [data-npc]').length]);
+    const s = pg.locator('.card .facts [data-npc]').first(); await s.scrollIntoViewIfNeeded(); b = await s.boundingBox();
+    await pg.mouse.move(b.x + 5, b.y + b.height / 2); await pg.mouse.move(b.x + 8, b.y + b.height / 2);
+    await until(pg, () => pg.evaluate(() => /Sells /.test((document.querySelector('.ws-npc') || {}).innerText || '')), 8000);
+    const card = await pg.evaluate(() => { const c = document.querySelector('.ws-npc'); return c ? c.innerText : ''; });
+    cnt[0] > 0 && cnt[1] > 20 && /Sells Formula/.test(card) && /Map spot/.test(card)
+      ? ok('matcards', '/enchants/', `${cnt[0]} card prices + ${cnt[1]} table names with the NPC card ("${card.split('\n')[0]}", sells it, map)`)
+      : fail('matcards', '/enchants/', `npc tags ${cnt}, card "${card.slice(0, 120)}"`);
+    await ctx.close();
+  }
+
   // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
   // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
   // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.

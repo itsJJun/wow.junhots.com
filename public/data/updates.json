@@ -2,6 +2,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "Hover cards on crafting mats and formula sellers",
+    "text": "On Profession leveling, point at a material to see its game tooltip, or click it to open its page. On Enchants, point at a formula's price or a seller's or trainer's name to see who sells it, their town and a map."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "Lists you can read at a glance: the game's colours",
     "text": "The Recipes list shows a small bar of each recipe's skill colours, the way the trainer colours them (orange always gives a skill point, then yellow, green and grey), with your own skill marked on it once you load your game file. Learn from has the game's icon and its own colour for Trainer, Vendor, Drop and Quest. Once the site knows your level, quest levels are in the game's quest colours for you, and gear you can't wear yet shows its level in red.",
     "link": "/recipe/",
