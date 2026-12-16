@@ -910,8 +910,19 @@ def build_seo(updates):
     urls = ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (SITE, p, last) for p in paths)
     open(os.path.join(PUB, 'sitemap.xml'), 'w').write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s</urlset>\n' % urls)
-    open(os.path.join(PUB, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' % SITE)
+    open(os.path.join(PUB, 'robots.txt'), 'w').write(robots_txt())
     open(os.path.join(PUB, 'favicon.svg'), 'w').write(CREST)
+
+
+def robots_txt():
+    """AI crawlers may not read the site (16 Dec); everyone else may. The names come from src/aibots.js, the same list
+    the Worker blocks by User-Agent. scripts/check-site.cjs ("aibots") checks the two stay the same."""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'aibots.js')).read()
+    names = re.findall(r"^  '([^']+)',$", src.split('export const AI_BOTS = [', 1)[1].split('];', 1)[0], re.M)
+    assert len(names) > 20, 'src/aibots.js: AI_BOTS list not found'
+    return ('# AI crawlers and scrapers: please stay out (the site also answers them 403).\n'
+            + ''.join('User-agent: %s\n' % n for n in names) + 'Disallow: /\n\n'
+            + '# Everyone else, search engines included: welcome.\nUser-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' % SITE)
 
 
 def main():
