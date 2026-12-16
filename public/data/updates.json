@@ -2,6 +2,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "Alliance players get Alliance numbers",
+    "text": "Once the site knows you play Alliance (your game file or the route's race), Mat timing, Sell spare mats, Profession leveling, Tailoring finder and Enchants use the Alliance level census and class counts instead of the Horde's."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "Says when Gear Snapshot stopped saving",
     "text": "If Gear Snapshot is turned off in game, /reload saves your other addons but not it, so Your character stayed on an old date. The side panel now says so under it: tick Gear Snapshot in AddOns, then /reload."
   },
