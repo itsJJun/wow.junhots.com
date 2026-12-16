@@ -744,10 +744,14 @@
       el.innerHTML = shown.map(function (k) {
         var i = m[k.key], ah = k.key === 'ah', t = ah && site ? bt : i ? saved(i) : 0;
         var old = ah && site ? late : i && newest - saved(i) > 864e5;
+        // one of our addons a day+ behind the other files: the game saved the others since, so it is off in game (16 Dec, Jun:
+        // "Your character" still 6 Dec after loading: Gear Snapshot was unticked in AddOns and /reload never wrote it). Say so in place.
+        var off = old && !ah && ADDONS[k.key];
         var tip = ah && site ? 'Hourly prices for your auction house, updated ' + when(bt) + (late ? '. No new prices for 3+ hours.' : '. Nothing to load.')
+          : off ? 'The game saved your other addons on ' + when(newest) + ' but ' + ADDONS[k.key].name + ' last on ' + when(t) + ': it is probably turned off. On the character screen open AddOns, tick ' + ADDONS[k.key].name + ', log in or /reload, then load your game files again.'
           : old ? k.file + ' is older than your other files. In game /reload, then load it again.' : i ? k.file + ', saved ' + when(t) : k.file + ': not loaded';
         return '<div class="' + (t ? 'ok' : '') + (old ? ' old' : '') + '" title="' + esc(tip) + '"><i></i><span>' + esc(k.label) + '</span><em>' +
-          (t ? esc(age(t)) : 'not loaded') + '</em></div>' + updateTag(k.key, i);
+          (t ? esc(age(t)) : 'not loaded') + '</em></div>' + (off ? '<small class="ws-updh ws-off" title="' + esc(tip) + '">' + esc(ADDONS[k.key].name) + ' looks turned off: tick it in AddOns, then /reload</small>' : updateTag(k.key, i));
       }).join('');
     });
   }

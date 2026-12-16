@@ -62,6 +62,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-fstat a.ws-upd:hover em { background: var(--accent); color: var(--on-accent); }
 .ws-fstat .ws-updh { display: block; margin: -2px 0 2px 15px; font-size: 11px; line-height: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ws-fstat .ws-updh:has(~ .ws-updh) { display: none; }   /* two addons out of date: say it once, under the last */
+.ws-fstat .ws-updh.ws-off { white-space: normal; overflow: visible; color: var(--warn); }   /* an addon of ours that stopped saving: the why, on two lines if need be */
 .ws-pbtn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 8px;
   background: var(--accent); color: var(--on-accent); font: 600 13px var(--body); white-space: nowrap; }
 .ws-pbtn:hover { filter: brightness(1.08); }
