@@ -1,6 +1,15 @@
 [
   {
     "date": "2026-12-16",
+    "kind": "new",
+    "title": "Warlock guide: level 60 raid and dungeon builds",
+    "text": "The Warlock guide's Talents tab now has our own level 60 builds, worked out from WoW Forever's game files: a Raid build (2/31/18: sacrifice the Succubus, keep the Imp out, Searing Pain as the main spell) and a Dungeon build with 5 points moved for packs. Hover any talent to see why it is there. The boss rotation, and how it compares with the Shadow Bolt build, are right below.",
+    "image": "/assets/updates/2026-12-16-warlock-60.webp",
+    "link": "/warlock-guide/#talents",
+    "linkText": "Open the Warlock guide"
+  },
+  {
+    "date": "2026-12-16",
     "kind": "fix",
     "title": "Says when Gear Snapshot stopped saving",
     "text": "If Gear Snapshot is turned off in game, /reload saves your other addons but not it, so Your character stayed on an old date. The side panel now says so under it: tick Gear Snapshot in AddOns, then /reload."
