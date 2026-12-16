@@ -2,6 +2,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "Small text easier to read",
+    "text": "Tags and New badges are now at least 11 px, the hint words in search boxes are brighter, and the Level route's quest search has a magnifier. On phones, the Level route's step ticks show a ring when you move to them with the keyboard."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "More of the game's colours: monster levels and a recipe's ingredients",
     "text": "Once the site knows your level, monster and beast levels on Rares, Farm finder, Hunter pets and quest pages are in the game's colours for you, and Requires Level turns red when it is above you. On the Recipes list, hover a recipe (or tap its cost on a phone) to see what it takes to make."
   },

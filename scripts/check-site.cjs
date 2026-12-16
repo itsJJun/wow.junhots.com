@@ -1071,6 +1071,46 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- readfix: easier to read (16 Dec, design review): no text under 11px on tags and badges, search placeholders and the
+  //      owner's Log in at 4.5:1 or better, the route's step ticks keep a visible focus ring, and the route's hidden file
+  //      inputs are out of the tab order with the quest search named ----
+  console.log('readfix: 11px floor, placeholder contrast, focus ring, labels');
+  {
+    const lum = c => { const m = c.match(/[\d.]+/g).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const pg = await newPage();
+    await pg.goto(BASE, { waitUntil: 'load' });
+    const nw = await pg.$$eval('.ws-tc .new', e => e.map(x => parseFloat(getComputedStyle(x).fontSize)));
+    nw.length && nw.every(v => v >= 11) ? ok('readfix', '/', `${nw.length} "New" badges at ${nw[0]}px`) : fail('readfix', '/', '"New" badges: ' + JSON.stringify(nw));
+    const lg = await pg.evaluate(() => { document.documentElement.classList.add('ws-owner'); const a = document.querySelector('.ws-foot .ws-login'); if (!a) return null; const s = getComputedStyle(a); return { c: s.color, o: +s.opacity }; });
+    if (lg) { const m = lg.c.match(/[\d.]+/g).map(Number), bg = [17, 14, 11], mix = m.slice(0, 3).map((v, i) => Math.round(v * lg.o + bg[i] * (1 - lg.o)));
+      const r = ratio('rgb(' + mix.join(',') + ')', 'rgb(17,14,11)'); r >= 4.5 ? ok('readfix', '/', `Log in reads ${r.toFixed(1)}:1`) : fail('readfix', '/', `Log in ${r.toFixed(2)}:1`); }
+    await pg.goto(BASE + 'level-route/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('#nextCard input[type=checkbox]')), 15000);
+    const lr = await pg.evaluate(() => {
+      const q = document.getElementById('qs'), bgOf = el => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (!/rgba\(0, 0, 0, 0\)|transparent/.test(b)) return b; } return 'rgb(17,14,11)'; };
+      const small = [...document.querySelectorAll('.herebadge, .tag, .cu-m')].map(e => parseFloat(getComputedStyle(e).fontSize)).filter(v => v < 11);
+      return { ph: getComputedStyle(q, '::placeholder').color, bg: bgOf(q), name: q.getAttribute('aria-label') || (q.labels[0] || {}).textContent || '',
+        files: ['questieFile', 'spfFile', 'guideFile'].map(id => { const f = document.getElementById(id); return f ? id + ':' + f.tabIndex : id + ':none'; }), small };
+    });
+    const pr = ratio(lr.ph, lr.bg);
+    pr >= 4.5 && /quest/i.test(lr.name) ? ok('readfix', '/level-route/', `quest search named "${lr.name}", placeholder ${pr.toFixed(1)}:1`) : fail('readfix', '/level-route/', `search name "${lr.name}", placeholder ${lr.ph} on ${lr.bg} = ${pr.toFixed(2)}:1`);
+    lr.files.every(f => /:-1$|:none$/.test(f)) && lr.files.some(f => /:-1$/.test(f)) ? ok('readfix', '/level-route/', 'hidden file inputs out of the tab order: ' + lr.files.join(' ')) : fail('readfix', '/level-route/', 'file inputs: ' + lr.files.join(' '));
+    !lr.small.length ? ok('readfix', '/level-route/', 'badges and tags at 11px or more') : fail('readfix', '/level-route/', 'tags under 11px: ' + lr.small.join(','));
+    // phone: the step ticks are drawn by site.css; Tab onto one shows a solid ring
+    await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300);
+    const tick = pg.locator('#nextCard li > input[type=checkbox]:is([data-r], [data-rh])').first();
+    await tick.focus(); await pg.keyboard.press('Shift+Tab'); await pg.keyboard.press('Tab');
+    const ring = await pg.evaluate(() => { const a = document.activeElement, s = getComputedStyle(a); return { tag: a.tagName + (a.type ? ':' + a.type : ''), st: s.outlineStyle, w: s.outlineWidth }; });
+    ring.tag === 'INPUT:checkbox' && ring.st === 'solid' && parseFloat(ring.w) >= 2 ? ok('readfix', '/level-route/ (phone)', `a step tick shows a ${ring.w} ${ring.st} ring on Tab`) : fail('readfix', '/level-route/ (phone)', 'focus ring: ' + JSON.stringify(ring));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    // (a sub-row's .tg is drawn as a star icon with its words at 0px: not text)
+    const gt = await pg.evaluate(() => [...document.querySelectorAll('.trow .tg, #topSub .tg, .wn, .sr .role')].map(e => parseFloat(getComputedStyle(e).fontSize)).filter(v => v > 0));
+    gt.every(v => v >= 11) ? ok('readfix', '/gear-upgrades/', `${gt.length} tags at 11px or more`) : fail('readfix', '/gear-upgrades/', 'tags under 11px: ' + gt.filter(v => v < 11).length);
+    if (pg.errs.length) fail('readfix', '/', 'page errors: ' + pg.errs.join(' | '));
+    await pg.context().close();
+  }
+
   // ---- dungeon: the Dungeons page reads your game file: "Ready?" strip, in-log tags (5 Dec, wowf.io idea #8) ----
   console.log('dungeon: Ready? from your game file');
   {
