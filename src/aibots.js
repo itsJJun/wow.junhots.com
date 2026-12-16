@@ -1,7 +1,8 @@
-// AI TRAINING crawlers and scrapers kept off the site (Jun 16 Dec: "the way Wowhead does"). AI search and
-// user-asked reading stay allowed (ChatGPT-User, OAI-SearchBot, Claude-User, Claude-SearchBot, PerplexityBot,
-// Perplexity-User, DuckAssistBot, MistralAI-User, YouBot, Meta-ExternalFetcher), so AI answers can still read a page
-// when someone asks and link to it. Cloudflare's zone setting matches: Search Allow, Training Block, Agents Allow.
+// AI crawlers kept off the site (Jun 16 Dec: "AI search results may show my website, just not read it, like you can't
+// read Wowhead"). Blocked: AI TRAINING crawlers and USER-ASKED readers (ChatGPT-User, Claude-User, Perplexity-User,
+// MistralAI-User, DuckAssistBot, Meta-ExternalFetcher: an AI reading a page for someone). Allowed: AI SEARCH indexers
+// (OAI-SearchBot, Claude-SearchBot, PerplexityBot, YouBot), so AI search results still list and link the site.
+// Cloudflare's zone setting matches: Search Allow, Training "Disallow AI Training", Agent Block.
 // One list for both places:
 //   public/robots.txt asks them to stay out (scripts/build_site.py reads the names below), and on the routes the Worker
 //   runs for (quest, item, recipe, census pages, /api) it answers 403 to any request whose User-Agent has one of the
@@ -11,6 +12,12 @@
 // One quoted name per line: build_site.py reads this list with a plain pattern.
 export const AI_BOTS = [
   'GPTBot',
+  'ChatGPT-User',
+  'Claude-User',
+  'Perplexity-User',
+  'MistralAI-User',
+  'DuckAssistBot',
+  'Meta-ExternalFetcher',
   'ClaudeBot',
   'Claude-Web',
   'anthropic-ai',

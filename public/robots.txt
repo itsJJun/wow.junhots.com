@@ -1,5 +1,11 @@
 # AI crawlers and scrapers: please stay out (the site also answers them 403).
 User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: Claude-User
+User-agent: Perplexity-User
+User-agent: MistralAI-User
+User-agent: DuckAssistBot
+User-agent: Meta-ExternalFetcher
 User-agent: ClaudeBot
 User-agent: Claude-Web
 User-agent: anthropic-ai
