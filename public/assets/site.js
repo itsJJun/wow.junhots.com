@@ -849,7 +849,7 @@
   function guidePage() {
     var q = $('#qStat'); if (!q || $('#guideFile')) return;
     var sp = document.createElement('span'); sp.id = 'gStat'; sp.hidden = true;
-    var inp = document.createElement('input'); inp.id = 'guideFile'; inp.className = 'fin'; inp.type = 'file'; inp.accept = '.lua,.bak,text/plain';
+    var inp = document.createElement('input'); inp.id = 'guideFile'; inp.className = 'fin'; inp.type = 'file'; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true'); inp.accept = '.lua,.bak,text/plain';
     var sum = $('#sum'); q.parentNode.insertBefore(sp, sum && sum.parentNode === q.parentNode ? sum : null); q.parentNode.appendChild(inp);
     var sc = document.createElement('script'); sc.src = '/assets/guide.js'; document.head.appendChild(sc);
   }

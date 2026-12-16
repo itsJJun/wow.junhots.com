@@ -11,6 +11,12 @@
   {
     "date": "2026-12-16",
     "kind": "fix",
+    "title": "Small text easier to read",
+    "text": "Tags and New badges are now at least 11 px, the hint words in search boxes are brighter, and the Level route's quest search has a magnifier. On phones, the Level route's step ticks show a ring when you move to them with the keyboard."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
     "title": "Calmer Next card and Gear marks",
     "text": "The Level route's Next card has a gold frame instead of a side stripe, and the green upgrade dots on Gear's phone bar no longer glow."
   },
