@@ -1114,6 +1114,29 @@ function trainerText(e) {
   if (e.learn > 70) return 'Trainer: Godan (Orgrimmar), Teg Dawnstrider (Thunder Bluff), Lavinia Crowe (Undercity)';
   return 'Trainer: any Enchanting trainer, e.g. Jhag (Orgrimmar), Mot Dawnstrider (Thunder Bluff), Malcomb Wynn (Undercity)';
 }
+// Seller and trainer names get the site's NPC hover card: picture, town and map (16 Dec, board: "hover cards on Enchants sellers").
+// The formula's price on a card shows its first seller. Lokhtos is inside Blackrock Depths, so he has no map spot.
+const TRAINERS = ['Annora', 'Hgarth', 'Godan', 'Teg Dawnstrider', 'Lavinia Crowe', 'Jhag', 'Mot Dawnstrider', 'Malcomb Wynn'];
+function npcNames(e) {
+  const f = e.f;
+  if (f.kind === 'trainer') return TRAINERS;
+  if (f.kind === 'drop' || !f.where) return [];
+  const p = f.where.split(', '), out = [];
+  for (let i = 0; i < p.length; i += 2) p[i].split(' / ').forEach(n => out.push(n.trim()));
+  return out.filter(n => n && n !== 'Lokhtos Darkbargainer');
+}
+const npcTag = (n, inner, note) => `<span data-npc="${esc(n)}" tabindex="0"${note ? ` data-npc-note="${esc(note)}"` : ''}>${inner}</span>`;
+function srcHtml(e) {
+  let h = esc(srcText(e));
+  npcNames(e).forEach(n => { h = h.split(esc(n)).join(npcTag(n, esc(n))); });
+  return h;
+}
+function sellerTag(e, html) {
+  const n = e.f.kind === 'trainer' ? [] : npcNames(e);
+  if (!n.length) return html;
+  const p = e.f.where.split(', '), at = n => { const i = p.findIndex(x => x.split(' / ').map(y => y.trim()).includes(n)); return i >= 0 && p[i + 1] ? n + ' (' + p[i + 1] + ')' : n; };
+  return npcTag(n[0], html, 'Sells ' + e.f.item + (n.length > 1 ? '. Also sold by ' + n.slice(1).map(at).join(', ') : ''));
+}
 function srcText(e) {
   const f = e.f;
   if (f.kind === 'trainer') return trainerText(e);
@@ -1140,9 +1163,9 @@ function card(e, r, i) {
       <div style="flex:1;min-width:0"><div class="nm">${esc(e.n)} ${e.new ? '<span class="chip new">New in Forever</span>' : ''}</div></div>
       ${known(e) ? '<span class="kn-chip havebox" title="From your recipe file">Known</span>' : `<label class="havebox"><input type="checkbox" data-have="${e.id}" ${have ? 'checked' : ''}>I have it</label>`}</div>
     <div class="meter"><b>${r.pct.toFixed(1)}%</b><span class="tr"><i style="width:${Math.min(100, r.pct * 8)}%"></i></span>${whoHtml(r)}</div>
-    <div class="facts">${skillChip(e)}${ENG.hard(e) ? '<span class="chip hard">Hard to get</span>' : ''}<span><span class="muted">Formula:</span> ${fc.html}</span><span><span class="muted">Mats:</span> ${money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
+    <div class="facts">${skillChip(e)}${ENG.hard(e) ? '<span class="chip hard">Hard to get</span>' : ''}<span><span class="muted">Formula:</span> ${sellerTag(e, fc.html)}</span><span><span class="muted">Mats:</span> ${money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
     <div class="fx" title="${esc(e.txt)}">${esc(fx(e))}</div>
-    <div class="small muted">${esc(srcText(e))}</div></div>`;
+    <div class="small muted">${srcHtml(e)}</div></div>`;
 }
 function renderNext() {
   const list = Object.values(R).map(r => [byId[r.id], r]).filter(([e]) => !isHave(e)).sort((a, b) => b[1].d - a[1].d);
@@ -1192,7 +1215,7 @@ function row(e) {
     const mats = e.mats.map(m => `${m[2]}x ${esc(m[1])}`).join(', ');
     return `<tr class="${have ? 'have' : ''}"><td class="num">${e.learn <= S.skill ? `<span style="color:var(--good)">${e.learn}</span>` : e.learn}</td>
       <td class="en"><img class="ic" src="${ICONS[SLOT[e.cat][1]]}" alt=""> <b>${esc(e.n)}</b> ${e.new ? '<span class="chip new">New</span>' : ''}${ENG.hard(e) ? ' <span class="chip hard">Hard</span>' : ''}<div class="mats fx2" title="${esc(e.txt)}">${esc(fx(e))}</div></td>
-      <td class="wh">${esc(srcText(e))}</td><td>${fcost(e).html}</td>
+      <td class="wh">${srcHtml(e)}</td><td>${fcost(e).html}</td>
       <td class="num mt" title="${esc(mats)}">${money(e.cost)}${e.est ? '<span class="muted">*</span>' : ''}<div class="mats">${esc(mats)}</div></td>
       <td class="num">${r ? r.pct.toFixed(1) + '%' : '<span class="muted">·</span>'}</td>
       <td>${known(e) ? '<span class="kn-chip" title="From your recipe file">Known</span>' : `<input type="checkbox" data-have="${e.id}" ${have ? 'checked' : ''}>`}${MACRO.slotOf(e.full) ? ` <button class="mac" data-mac="${e.id}" title="Copy trade-window macro">Macro</button>` : ''}</td></tr>`;
