@@ -817,7 +817,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function row(m) {
     const pk = perKill(m), z = D.z[m[4]] || ['?'], top = m._y.filter(y => !y.coin && y.pk > 0 && y.ch >= 1).slice(0, 3), sp = pace(m), ph = perHour(m);
     return '<tr class="mob' + (open === m[0] ? ' open' : '') + '" data-m="' + m[0] + '" tabindex="0" aria-expanded="' + (open === m[0]) + '">' +
-      '<td><span class="mn">' + esc(m[1]) + '</span>' + tags(m) + '<span class="sub zn">' + 'Level ' + lvl(m) + ' · ' + esc(z[0]) + '</span></td>' +
+      '<td><span class="mn">' + esc(m[1]) + '</span>' + tags(m) + '<span class="sub zn">' + (window.WSLV ? WSLV.span(m[3], 'Level ' + lvl(m)) : 'Level ' + lvl(m)) + ' · ' + esc(z[0]) + '</span></td>' +
       '<td class="tcol"><div class="tops">' + top.map(y => '<span>' + icon(y.it) + '<span class="q' + y.it[1] + '">' + esc(y.it[0]) + '</span></span>').join('') + '</div></td>' +
       '<td class="r pk">' + coin(pk) + (sp ? '<span class="sub" title="At your pace: a kill every ' + Math.round(sp) + ' seconds">' + coin(ph) + ' an hour</span>' : '') + '</td></tr>' + (open === m[0] ? detail(m) : '');
   }
@@ -938,6 +938,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   $('zone').addEventListener('change', e => { S.zone = e.target.value; save(); shown = PAGE; render(); });
   let qt; $('q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { S.q = e.target.value.trim(); save(); shown = PAGE; render(); }, 200); });
   addEventListener('ws-house', loadMarket);
+  addEventListener('ws-char', function () { if (D) render(); });   // a game file set your level: levels in your colours
 
   Promise.all(['data/mobs.json', 'data/spots.json'].map(u => fetch(u).then(r => r.json()))).then(r => {
     D = r[0]; SPOTS = r[1];

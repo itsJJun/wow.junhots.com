@@ -42,8 +42,8 @@
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
-//   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 and
-//            runs first for every page; browsers, search engines, link previews and our own jobs still get in
+//   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 on its own
+//            routes; plain pages never run the Worker (16 Dec outage: free plan cap); browsers, search engines, jobs get in
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
@@ -299,8 +299,9 @@ print(json.dumps([
   }
 
   // ---- aibots: AI crawlers kept off the site (Jun 16 Dec, "the way Wowhead does", as long as nothing breaks) ----
-  // robots.txt names every bot in src/aibots.js; the Worker runs first for pages so it can answer them 403, while
-  // search engines, link previews, browsers, test browsers and our own jobs still get everything.
+  // robots.txt names every bot in src/aibots.js; on the Worker's own routes (quest/item/recipe/census pages, /api) it
+  // answers them 403, while search engines, link previews, browsers, test browsers and our own jobs still get everything.
+  // Plain pages must NOT run the Worker: 16 Dec "/*" hit the Workers Free cap (100k requests a day) and took the site down.
   {
     console.log('aibots: AI crawlers blocked, everyone else allowed');
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'aibots.js'), 'utf8');
@@ -331,28 +332,30 @@ print(json.dumps([
     const wrong = [...BLOCK.filter(u => !aiBot(req(u), '/')).map(u => 'let in: ' + u.slice(0, 60)), ...ALLOW.filter(u => aiBot(req(u), '/')).map(u => 'blocked: ' + (u || '(no User-Agent)').slice(0, 60))];
     if (aiBot(req(BLOCK[0]), '/robots.txt')) wrong.push('robots.txt blocked for GPTBot (it must be able to read the rules)');
     wrong.length ? fail('aibots', 'src/aibots.js', wrong.join(' | ')) : ok('aibots', 'src/aibots.js', BLOCK.length + ' AI bots get 403; browsers, test browsers, search engines, link previews, curl, python get in');
-    // wrangler.jsonc: the Worker runs first for every page, and the "!" skips only cover pictures/fonts/styles
+    // wrangler.jsonc: the Worker runs only for its own routes; plain pages and files are served without it (request cap)
     const wr = fs.readFileSync(path.join(__dirname, '..', 'wrangler.jsonc'), 'utf8');
     const m = /"run_worker_first":\s*(\[[^\]]*\])/.exec(wr), pats = m ? JSON.parse(m[1]) : [];
     const glob = (g, p) => new RegExp('^' + g.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(p);
     const runs = p => pats.some(g => !g.startsWith('!') && glob(g, p)) && !pats.some(g => g.startsWith('!') && glob(g.slice(1), p));
-    const MUST = ['/', '/level-route/', '/gear-upgrades/', '/quest/783/a-threat-within', '/item/4306/silk-cloth', '/recipe/2385/brown-linen-vest', '/mat-timing/',
-      '/admin/', '/api/health', '/api/admin/ah', '/assets/char/char3d.js', '/assets/char/m/x', '/quest/data/index.json', '/data/updates.json', '/downloads/JunhotsGuide.zip'];
-    const SKIP = ['/favicon.svg', '/assets/og/home.jpg', '/assets/fonts/x.woff2', '/assets/i/abc', '/assets/icons/x.webp', '/assets/site.css'];
-    const wr2 = [...MUST.filter(p => !runs(p)).map(p => 'Worker skipped for ' + p), ...SKIP.filter(p => runs(p)).map(p => 'Worker runs for ' + p + ' (it would re-add Cross-Origin-Resource-Policy or cost requests)')];
+    const MUST = ['/quest/783/a-threat-within', '/item/4306/silk-cloth', '/recipe/2385/brown-linen-vest', '/mat-timing/', '/api/health', '/api/admin/ah', '/assets/char/char3d.js'];
+    const SKIP = ['/', '/level-route/', '/gear-upgrades/', '/admin/', '/robots.txt', '/data/updates.json', '/quest/data/index.json', '/item/data/x.json', '/recipe/data/x.json', '/downloads/JunhotsGuide.zip',
+      '/favicon.svg', '/assets/og/home.jpg', '/assets/fonts/x.woff2', '/assets/i/abc', '/assets/site.js', '/assets/site.css'];
+    const wr2 = [...MUST.filter(p => !runs(p)).map(p => 'Worker skipped for ' + p),
+      ...SKIP.filter(p => runs(p)).map(p => 'Worker runs for ' + p + ' (every page/file through the Worker hits the free plan\'s 100k requests a day: site down, 16 Dec)')];
+    if (m && /true/.test(m[1])) wr2.push('run_worker_first: true');
     !m ? fail('aibots', 'wrangler.jsonc', 'no run_worker_first list') : wr2.length ? fail('aibots', 'wrangler.jsonc', wr2.join(' | '))
-      : ok('aibots', 'wrangler.jsonc', 'Worker runs first for every page, /api, /assets/char; skips pictures, fonts, styles');
+      : ok('aibots', 'wrangler.jsonc', 'Worker only on its own routes; plain pages and files skip it (request cap)');
     // on a real site (preview or live): the Worker really answers
     if (process.env.BASE) {
       const get = async (p, ua) => { try { const r = await fetch(BASE + p, { headers: { 'user-agent': ua }, redirect: 'manual' }); return [r.status, await r.text()]; } catch (e) { return [0, String(e)]; } };
       const live = [];
-      for (const [p, ua, want] of [['', BLOCK[0], 403], ['level-route/', BLOCK[1], 403], ['quest/783/a-threat-within', BLOCK[3], 403], ['api/health', BLOCK[2], 403],
-          ['robots.txt', BLOCK[0], 200], ['', ALLOW[3], 200], ['level-route/', ALLOW[4], 200], ['', ALLOW[7], 200], ['', ALLOW[8], 200], ['api/health', ALLOW[12], 200]]) {
+      for (const [p, ua, want] of [['quest/783/a-threat-within', BLOCK[0], 403], ['item/4306/silk-cloth', BLOCK[1], 403], ['api/health', BLOCK[2], 403],
+          ['robots.txt', BLOCK[0], 200], ['quest/783/a-threat-within', ALLOW[3], 200], ['item/4306/silk-cloth', ALLOW[4], 200], ['api/health', ALLOW[12], 200]]) {
         const [st, body] = await get(p, ua);
         if (st !== want) live.push('/' + p + ' as ' + ua.slice(0, 40) + ' gave ' + st + ' (want ' + want + ')');
         else if (p === 'robots.txt' && !body.includes('User-agent: GPTBot')) live.push('live robots.txt has no GPTBot line');
       }
-      live.length ? fail('aibots', BASE, live.join(' | ')) : ok('aibots', BASE, 'AI bots get 403, robots.txt readable, Googlebot/Bingbot/link previews/python get 200');
+      live.length ? fail('aibots', BASE, live.join(' | ')) : ok('aibots', BASE, 'AI bots get 403 on Worker pages, robots.txt readable, Googlebot/Bingbot/python get 200');
     }
   }
 
@@ -3451,6 +3454,117 @@ print(json.dumps([
       eOk ? ok('alliance', '/enchants/', `${fac} visitor: "${en.pop.slice(0, 40)}…", lead and headings say ${fac}`) : fail('alliance', '/enchants/', fac + ': ' + JSON.stringify(en));
       await ctx.close();
     }
+  }
+
+  // ---- matcards: hover cards on crafting mats and Enchants sellers (16 Dec, board ask from 25 Nov). Profession leveling's
+  //      mat names link to their item page (its game tooltip on hover); on Enchants a formula's price and the seller and
+  //      trainer names carry the NPC card (picture, town, map), and the card names what the NPC sells ----
+  console.log('matcards: Profession leveling mats + Enchants sellers');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+    await pg.goto(BASE + 'profession-leveling/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length > 5), 12000);
+    const n = await pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length);
+    await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);   // npc.js (deferred) listens for the hover
+    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); let b = await a.boundingBox();   // a scroll closes the card
+    await pg.mouse.move(b.x + 30, b.y + b.height / 2); await pg.mouse.move(b.x + 34, b.y + b.height / 2);
+    const nm = await a.textContent();
+    const tip = await until(pg, () => pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim()), 10000);
+    const tt = tip ? await pg.evaluate(() => document.querySelector('.ws-npc').innerText) : '';
+    n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
+      : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"`);
+    await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.card .facts [data-npc]').length > 0), 12000);
+    const cnt = await pg.evaluate(() => [document.querySelectorAll('.card .facts [data-npc]').length, document.querySelectorAll('td.wh [data-npc]').length]);
+    await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);
+    const s = pg.locator('.card .facts [data-npc]').first(); await s.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); b = await s.boundingBox();
+    await pg.mouse.move(b.x + 5, b.y + b.height / 2); await pg.mouse.move(b.x + 8, b.y + b.height / 2);
+    await until(pg, () => pg.evaluate(() => /Sells /.test((document.querySelector('.ws-npc') || {}).innerText || '')), 8000);
+    const card = await pg.evaluate(() => { const c = document.querySelector('.ws-npc'); return c ? c.innerText : ''; });
+    cnt[0] > 0 && cnt[1] > 20 && /Sells Formula/.test(card) && /Map spot/.test(card)
+      ? ok('matcards', '/enchants/', `${cnt[0]} card prices + ${cnt[1]} table names with the NPC card ("${card.split('\n')[0]}", sells it, map)`)
+      : fail('matcards', '/enchants/', `npc tags ${cnt}, card "${card.slice(0, 120)}"`);
+    await ctx.close();
+  }
+
+  // ---- lvcol: levels in the game's colours for you (16 Dec, Jun: "hard to distinguish at a glance", round 2): monsters on
+  //      Rares, Farm finder, Hunter pets and quest pages; "Requires Level" red above you in tooltips and the item header ----
+  console.log('lvcol: monster and quest levels in the game colours for a level 30');
+  {
+    const pg = await newPage();
+    await pg.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ level: 30, cls: 'HUNTER' })));
+    const at = async (u, sel) => { await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(s => !!document.querySelector(s), sel), 15000); await pg.waitForTimeout(500); };
+    await at('rares/?z=1441', '.rr-r');
+    const ra = await pg.evaluate(() => [...document.querySelectorAll('.rr-r .rr-tx small > span[class^="qc-"]')].map(e => e.textContent + ':' + e.className));
+    ra.includes('Level 27:qc-grn') && ra.includes('Level 37:qc-red') && ra.includes('Level 31:qc-yel')
+      ? ok('lvcol', '/rares/?z=1441', `Thousand Needles rares at level 30: ${ra.slice(0, 4).join(', ')}`) : fail('lvcol', '/rares/?z=1441', 'rare levels not in your colours: ' + JSON.stringify(ra));
+    await at('farm-finder/', '#rows .zn');
+    const ff = await pg.evaluate(() => { const e = [...document.querySelectorAll('#rows .zn > span[class^="qc-"]')]; return { n: e.length, rows: document.querySelectorAll('#rows .zn').length, tip: e[0] ? e[0].title : '' }; });
+    ff.n && ff.n === ff.rows && /you are 30/.test(ff.tip) ? ok('lvcol', '/farm-finder/', `${ff.n} monster levels coloured ("${ff.tip}")`) : fail('lvcol', '/farm-finder/', 'farm finder levels: ' + JSON.stringify(ff));
+    await at('hunter-pets/', '.hp-tb');
+    const hp = await pg.evaluate(() => document.querySelectorAll('.hp-tb small > span[class^="qc-"]').length);
+    hp > 5 ? ok('lvcol', '/hunter-pets/', `${hp} beast levels coloured in Tame to learn it`) : fail('lvcol', '/hunter-pets/', 'beast levels not coloured: ' + hp);
+    await at('quest/189/bloodscalp-ears', 'h1');
+    const qh = await pg.evaluate(() => { const e = [...document.querySelectorAll('main span.qc-red')].find(x => /^Level 35$/.test(x.textContent)); return e ? e.title : ''; });
+    /orange|red/.test(qh) && /you are 30/.test(qh) ? ok('lvcol', '/quest/189', `quest level 35: "${qh}"`) : fail('lvcol', '/quest/189', 'quest header level not red for a 30: ' + qh);
+    await at('item/10019/dreamweave-gloves', '.hd-tt');
+    const it = await pg.evaluate(() => ({ head: !!document.querySelector('.hq-head span.qc-red'), tip: [...document.querySelectorAll('.hd-tt .hd-tl')].some(l => /^Requires Level 40$/.test(l.textContent) && l.classList.contains('r')) }));
+    it.head && it.tip ? ok('lvcol', '/item/10019', '"Needs level 40" and the tooltip\'s "Requires Level 40" red for a 30') : fail('lvcol', '/item/10019', 'item level 40 not red: ' + JSON.stringify(it));
+    await pg.context().close();
+  }
+
+  // ---- rcard: Recipes list ingredients card (16 Dec, Jun: "a simple window showing the ingredient to make that thing").
+  //      Point at a row: the recipe page's Cost to craft beside the names (no name under it covered); a phone: tap the cost,
+  //      a sheet inside the screen; tap elsewhere closes it ----
+  console.log('rcard: ingredients card on the Recipes list');
+  {
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, ids = new Set();
+    Object.values(RI).forEach(v => { if (v[8]) ids.add(v[8]); (v[10] || []).forEach(a => ids.add(a[0])); });
+    const bliz = '#' + Math.round(Date.now() / 1000 - 600) + ',113,' + ids.size + '\n' + [...ids].map(i => `i,${i},1200,5,5`).join('\n') + '\n';
+    for (const dev of ['desk', 'phone']) {
+      const ctx = await browser.newContext(dev === 'phone' ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+      await pg.route(/\/api\/bliz/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz }));
+      await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList td.pr')].some(t => t.textContent.trim())), 12000);
+      const row = pg.locator('#hqList tbody tr[data-r]').nth(3);
+      if (dev === 'desk') { const b = await row.locator('td.hw').boundingBox(); await pg.mouse.move(b.x + 10, b.y + b.height / 2); await pg.mouse.move(b.x + 20, b.y + b.height / 2); }
+      else await row.locator('td.pr').tap();
+      await until(pg, () => pg.evaluate(() => { const c = document.querySelector('.hd-rcard'); return c && c.querySelectorAll('.hd-crows li').length > 0; }), 8000);
+      const r = await pg.evaluate(() => {
+        const c = document.querySelector('.hd-rcard'); if (!c) return null;
+        const tr = document.querySelector('#hqList tr.rc-on'), cb = c.getBoundingClientRect(), nm = [...document.querySelectorAll('#hqList tbody td.nm')].map(t => t.getBoundingClientRect());
+        return { name: c.querySelector('.hd-rch b').textContent, row: tr ? tr.querySelector('td.nm span').firstChild.textContent : '', reag: c.querySelectorAll('.hd-crows li').length, total: /Total/.test(c.textContent),
+          sheet: c.classList.contains('sheet'), inView: cb.left >= 0 && cb.right <= 391 && cb.bottom <= 845, coversName: nm.some(n => n.right > cb.left + 1 && n.left < cb.right && n.bottom > cb.top && n.top < cb.bottom) };
+      });
+      const good = r && r.name === r.row && r.reag && r.total && (dev === 'desk' ? !r.sheet && !r.coversName : r.sheet && r.inView);
+      good ? ok('rcard', '/recipe/?p=tailoring', `${dev}: "${r.name}" card, ${r.reag} reagents + total` + (dev === 'desk' ? ', beside the names' : ', sheet inside the screen'))
+        : fail('rcard', '/recipe/?p=tailoring', dev + ' card: ' + JSON.stringify(r));
+      if (dev === 'phone') {
+        await pg.locator('main h1').tap();
+        const gone = await until(pg, () => pg.evaluate(() => !document.querySelector('.hd-rcard')), 3000);
+        gone ? ok('rcard', '/recipe/?p=tailoring', 'phone: a tap elsewhere closes it') : fail('rcard', '/recipe/?p=tailoring', 'phone card stays after a tap elsewhere');
+      }
+      if (pg.errs && pg.errs.length) fail('rcard', '/recipe/?p=tailoring', 'page errors: ' + pg.errs.join(' | '));
+      await ctx.close();
+    }
+  }
+
+  // ---- recfit: the Recipes list fits a 390 px phone WITH prices (16 Dec: the learn-from icons beside the name, PR 377,
+  //      widened the name column; with gold+silver costs the page scrolled sideways by 25 px). Every reagent and product
+  //      priced at 14g 53s 99c, the widest coin text. ----
+  console.log('recfit: Recipes list on a 390 px phone with prices');
+  {
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, ids = new Set();
+    Object.values(RI).forEach(v => { if (v[8]) ids.add(v[8]); (v[10] || []).forEach(a => ids.add(a[0])); });
+    const bliz = '#' + Math.round(Date.now() / 1000 - 600) + ',113,' + ids.size + '\n' + [...ids].map(i => `i,${i},145399,5,5`).join('\n') + '\n';
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    await pg.route(/\/api\/bliz/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz }));
+    await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList td.pr')].some(t => t.textContent.trim())), 12000);
+    const r = await pg.evaluate(() => ({ page: document.documentElement.scrollWidth, vw: innerWidth, priced: [...document.querySelectorAll('#hqList td.pr')].filter(t => t.textContent.trim()).length }));
+    r.priced && r.page <= 391 ? ok('recfit', '/recipe/?p=tailoring', `${r.priced} rows priced, page ${r.page} px wide on a 390 px phone (a phone browser widens innerWidth to the page, so the 390 is fixed)`)
+      : fail('recfit', '/recipe/?p=tailoring', 'Recipes list wider than the phone with prices: ' + JSON.stringify(r));
+    await ctx.close();
   }
 
   // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
