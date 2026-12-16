@@ -2906,16 +2906,17 @@ print(json.dumps([
     const tl = await count(), tick = await pg.evaluate(() => [...document.querySelectorAll('#hqList tr.kn td.nm')].map(t => t.textContent.trim()));
     tl > 300 && tl < 600 && tick.includes('Brown Linen Vest') ? ok('items', '/recipe/', `Tailoring: ${tl} recipes, known one ticked`) : fail('items', '/recipe/', `Tailoring gave ${tl}, ticked ${tick.join(', ')}`);
     // scan at a glance (Jun 16 Dec: "too flat, hard to tell apart"): the Skill cell shows the trainer's colours, the one for you lit
-    // (Tailoring 300 in the test file: Brown Linen Vest is grey), and each way to learn has its own icon and colour
+    // (Tailoring 300 in the test file: Brown Linen Vest is grey, your mark on its colour bar, a key above the list), and each way to learn has its own icon and colour
     {
       const RXC = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
       const noDc = Object.keys(RXC).filter(k => !(Array.isArray(RXC[k][12]) && RXC[k][12].length === 3));
       const sk = await pg.evaluate(() => {
         const row = [...document.querySelectorAll('#hqList tr')].find(r => /Brown Linen Vest/.test(r.textContent)), dk = row && row.querySelector('td.sk .dk');
-        return { lit: dk ? [...dk.querySelectorAll('span:not(.off):not(.ph)')].map(e => e.className + ':' + e.textContent) : [], tip: dk ? dk.title : '',
+        return { lit: dk ? [...dk.querySelectorAll('.dkn')].map(e => e.className + ':' + e.textContent) : [], tip: dk ? dk.title : '', bar: dk ? dk.querySelectorAll('.dkb i').length + (dk.querySelector('.dkb em') ? '+you' : '') : '',
+          key: (document.querySelector('#hqList .dkey') || {}).textContent || '',
           cols: document.querySelectorAll('#hqList td.sk .dk').length, hw: [...new Set([...document.querySelectorAll('#hqList td.hw span')].map(e => e.className + (e.querySelector('.wf-i') ? '+i' : '')))] };
       });
-      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300 \(grey\)/.test(sk.tip) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$/.test(c))
+      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /grey \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$/.test(c))
         ? ok('items', '/recipe/', `skill colours on ${sk.cols} rows, yours lit (${sk.tip}); Learn from icons ${sk.hw.join(' ')}`)
         : fail('items', '/recipe/', 'skill colours: ' + JSON.stringify(sk) + ' index rows without colours: ' + noDc.length);
     }

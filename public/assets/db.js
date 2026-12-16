@@ -708,20 +708,27 @@
   // stays lit and the others fade (red: your skill is too low to learn it).
   var RHIC = { 1: 'trainer', 2: 'vendor', 4: 'skull', 8: 'quest' };
   function hwIc(h) { return '<i class="wf-i wf-i-' + RHIC[h] + '"></i>'; }
-  var DKC = ['ora', 'yel', 'grn', 'gry'], DKN = ['Orange', 'yellow', 'green', 'grey'];
+  var DKC = ['ora', 'yel', 'grn', 'gry'], DKW = ['always', 'usually', 'sometimes', 'never'];
+  // the Skill cell: the skill you learn it at, then a small bar of its colours (Jun 16 Dec: four bare numbers read as noise);
+  // the exact numbers are on hover, and the line above the list says what the colours mean
   function skCell(x, mine) {
     var b = x.dc, pts = [x.sk], cut = x.sk;
     if (!b || b.length < 3 || Math.max(b[0], b[1], b[2]) <= x.sk) return '<td class="num">' + x.sk + '</td>';   // no colour data
     b.forEach(function (n) { cut = Math.max(cut, n); pts.push(cut); });
-    var seg = [], at = -2;
-    pts.forEach(function (n, i) { if (i === 3 || n < pts[i + 1]) seg.push([n, i]); });
+    var seg = [];   // [from, colour index, to or 0]
+    pts.forEach(function (n, i) { if (i === 3 || n < pts[i + 1]) seg.push([n, i, i < 3 ? pts[i + 1] - 1 : 0]); });
+    var S = pts[3] - x.sk, G = Math.max(4, Math.round(S * 0.22)), at = -2;
     if (mine > 0) { at = mine < x.sk ? -1 : 0; seg.forEach(function (g, k) { if (mine >= g[0]) at = k; }); }
-    var tip = seg.map(function (g) { return DKN[g[1]] + ' ' + g[0]; }).join(' · ').replace(/^./, function (c) { return c.toUpperCase(); }) +
-      (at === -2 ? '' : ' · you: ' + mine + (at < 0 ? ' (too low to learn)' : ' (' + DKN[seg[at][1]].toLowerCase() + ')'));
-    var lit = at === -1 ? 'red' : at > -1 ? DKC[seg[at][1]] : 'ora';   // phones: one number, the learn skill, in your colour
-    return '<td class="num sk"><span class="dk" title="' + tip + '">' + seg.map(function (g, k) {
-      return '<span class="qc-' + (k === 0 && at === -1 ? 'red' : DKC[g[1]]) + (at > -2 && k !== Math.max(at, 0) ? ' off' : '') + '">' + g[0] + '</span>';
-    }).join('') + '<span class="ph qc-' + lit + '">' + x.sk + '</span></span></td>';
+    var tip = 'Learn at ' + x.sk + ' · ' + seg.map(function (g) {
+      return ['orange', 'yellow', 'green', 'grey'][g[1]] + ' ' + (g[2] ? (g[0] === g[2] ? g[0] : g[0] + '–' + g[2]) : g[0] + '+') + ': ' + DKW[g[1]];
+    }).join(', ') + (at === -2 ? '' : ' · you: ' + mine + (at < 0 ? ', too low to learn' : ''));
+    var bar = seg.map(function (g) { return '<i class="b' + g[1] + '" style="flex-grow:' + (g[2] ? g[2] + 1 - g[0] : G) + '"></i>'; }).join('');
+    if (at >= 0) bar += '<em style="left:' + (100 * Math.min(mine - x.sk + 0.5, S + G - 0.5) / (S + G)).toFixed(1) + '%"></em>';
+    return '<td class="num sk"><span class="dk" title="' + tip + '"><span class="dkn' + (at === -2 ? '' : ' qc-' + (at < 0 ? 'red' : DKC[seg[at][1]])) + '">' + x.sk + '</span><span class="dkb">' + bar + '</span></span></td>';
+  }
+  function dkKey(you) {
+    return '<span class="dkey" title="The Skill bar: how likely each craft is to raise your skill, as the trainer colours it. Point at a bar for its numbers.">Skill-up chance per craft: ' +
+      DKC.map(function (c, i) { return '<span><i class="b' + i + '"></i>' + DKW[i] + '</span>'; }).join('') + (you ? '<span><em></em>your skill</span>' : '') + '</span>';
   }
   var SLOTN = { 1: 'Head', 2: 'Neck', 3: 'Shoulder', 16: 'Back', 5: 'Chest', 9: 'Wrist', 10: 'Hands', 6: 'Waist', 7: 'Legs', 8: 'Feet', 11: 'Finger', 12: 'Trinket',
     13: 'One-Hand', 17: 'Two-Hand', 21: 'Main Hand', 22: 'Off Hand', 14: 'Shield', 23: 'Held In Off-hand', 15: 'Ranged', 25: 'Thrown', 26: 'Ranged', 28: 'Relic' };
@@ -844,7 +851,7 @@
       var list = rows(), box = document.getElementById('hqList');
       var th = function (k, label, cls) { return '<th class="' + (cls || '') + '" aria-sort="' + (F.s === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (F.s === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
       var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') : (list.length === 1 ? 'recipe' : 'recipes')) +
-        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + '</div>';
+        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? '' : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
       if (!list.length) { box.innerHTML = head + '<p class="hq-none">Nothing matches these filters.</p>'; return; }
       var mylv = isI ? (GAME && GAME.level) || +siteChar().level || 0 : 0;
       var body = list.slice(0, shown).map(function (x) {
