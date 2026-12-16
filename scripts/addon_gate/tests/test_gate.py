@@ -3,6 +3,13 @@
 must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/tests/test_gate.py
 
   forbidden_event  29 Nov: Junhots Travel 1.10.30 asked for COMBAT_LOG_EVENT_UNFILTERED -> "blocked from an action" popup
+  gone_event       16 Dec: Junhots Gear 0.2.26 Crafting page asked for LEARNED_SPELL_IN_TAB, which Forever's client lacks (12.0):
+                   the error stopped the window's build, four of five pages opened blank; _pcall: inside pcall it never fires
+                   (Recipes, GearSnapshot); _on: ns.On("X") (Market); _split: a list split over lines (GearSnapshot);
+                   _far/_single: single quotes, a list made far above (Market thread's cases); _any: the renamed event named anywhere;
+                   _table/_key: a one-line list made elsewhere, an { X = fn } table; _callback: RegisterFrameEventAndCallback;
+                   _noparen: RegisterEvent "X"; _ok/_layout_ok: current events, and caps strings that are not events
+                   (INVTYPE, TOPLEFT, GlobalStrings, chat types, ANCHOR_RIGHT, a setting key, an IsEventValid guard)
   missing_api      5 Dec: Junhots Gear 0.1.4 Gear.lua:225 called GetItemInfo, missing on WoW Forever -> quest reward error
   nil_saved_vars   5 Dec: !JunhotsLagCheck LagCheck.lua:171 indexed its saved table before making it -> error at load
   slow_login       5 Dec: Junhots Guide 0.3.77 login ran "too long" -> every addon stopped, NPC turn-ins did nothing
@@ -224,6 +231,38 @@ f:SetScript("OnEvent", function()
 end)'''}, None),
     'forbidden_event': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")'},
                         'COMBAT_LOG_EVENT_UNFILTERED'),
+    'gone_event': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:RegisterEvent("LEARNED_SPELL_IN_TAB")\nf:RegisterEvent("SPELLS_CHANGED")'},
+                   'LEARNED_SPELL_IN_TAB, which WoW Forever\'s client does not have'),
+    'gone_event_pcall': ({'Core.lua': 'local f = CreateFrame("Frame")\nfor _, e in ipairs({ "SKILL_LINES_CHANGED",\n  "LEARNED_SPELL_IN_TAB" }) do pcall(f.RegisterEvent, f, e) end'},
+                         'it is LEARNED_SPELL_IN_SKILL_LINE now'),
+    'gone_event_ok': ({'Core.lua': 'local f = CreateFrame("Frame")\nfor _, e in ipairs({ "LEARNED_SPELL_IN_SKILL_LINE", "SPELLS_CHANGED" }) do f:RegisterEvent(e) end\nlocal SLOTS = { "INVTYPE_HEAD", "INVTYPE_NECK" }'},
+                      None),
+    'gone_event_on': ({'Core.lua': 'local ns = {}\nfunction ns.On(e, fn) pcall(CreateFrame("Frame").RegisterEvent, CreateFrame("Frame"), e) end\nns.On("LOOT_HISTORY_FULL_UPDATE", function() end)'},
+                      'LOOT_HISTORY_FULL_UPDATE, which WoW Forever\'s client does not have'),
+    'gone_event_split': ({'Core.lua': 'local f = CreateFrame("Frame")\nfor _, e in ipairs({\n  "SPELLS_CHANGED", "BAG_UPDATE",\n  "CRAFT_CLOSE",\n}) do pcall(f.RegisterEvent, f, e) end'},
+                         'CRAFT_CLOSE, which WoW Forever\'s client does not have'),
+    'gone_event_any': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:SetScript("OnEvent", function(_, e) if e == "LEARNED_SPELL_IN_TAB" then print(e) end end)'},
+                       'LEARNED_SPELL_IN_TAB, which WoW Forever\'s client does not have'),
+    'gone_event_far': ({'Core.lua': "local EV = { 'SPELLS_CHANGED',\n  'LEARNED_SPELL_IN_TAB' }\nlocal f = CreateFrame('Frame')\n"
+                                    "local x = 1\nlocal y = 2\nlocal z = 3\nfor _, ev in ipairs(EV) do f:RegisterEvent(ev) end"},
+                       'LEARNED_SPELL_IN_TAB'),
+    'gone_event_single': ({'Core.lua': "local f = CreateFrame('Frame')\nf:RegisterEvent('SPELLS_CHANGED'); f:RegisterEvent('CRAFT_CLOSE')"},
+                          'CRAFT_CLOSE, which WoW Forever\'s client does not have'),
+    'gone_event_layout_ok': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:RegisterEvent("CHAT_MSG_LOOT")\nfor _, k in ipairs({ "LOOT_ROLL_YOU_WON", "LOOT_ITEM_SELF" }) do print(_G[k]) end\nlocal t = f:CreateTexture()\nfor _, p in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" } }) do t:SetPoint(p[1]) end\nf:RegisterEvent("TRADE_SHOW"); print(UnitName("NPC"))\n'
+                                         'for _, c in ipairs({ "CHAT_MSG_SAY", "MONSTER_PARTY" }) do print(c) end\n'
+                                         'for _, g in ipairs({ "ERR_QUEST_ACCEPTED_S", "QUEST_ACCEPTED", "LOOT_ITEM_SELF" }) do print(_G[g]) end\n'
+                                         'f:RegisterEvent("BAG_UPDATE"); GameTooltip:SetOwner(f, "ANCHOR_RIGHT")\n'
+                                         'if C_EventUtils and C_EventUtils.IsEventValid("LEARNED_SPELL_IN_TAB") then f:RegisterEvent("LEARNED_SPELL_IN_TAB") end\n'
+                                         'local ns = { On = function(k) return k end }; print(ns.On("XP_BAR"))'},
+                             None),
+    'gone_event_table': ({'Core.lua': 'local EV = { "AUCTION_ITEM_LIST_UPDATE", "PLAYER_LOGIN" }\nlocal f = CreateFrame("Frame")\nfor _, e in ipairs(EV) do pcall(f.RegisterEvent, f, e) end'},
+                         'names the event AUCTION_ITEM_LIST_UPDATE'),
+    'gone_event_key': ({'Core.lua': 'local H = { PLAYER_LOGIN = function() end, CRAFT_SHOW = function() end }\nlocal f = CreateFrame("Frame")\nfor e in pairs(H) do pcall(f.RegisterEvent, f, e) end'},
+                       'names the event CRAFT_SHOW'),
+    'gone_event_callback': ({'Core.lua': 'EventRegistry:RegisterFrameEventAndCallback("MADE_UP_CALLBACK_EVENT", function() end)'},
+                            'MADE_UP_CALLBACK_EVENT'),
+    'gone_event_noparen': ({'Core.lua': 'local f = CreateFrame("Frame")\npcall(function() f:RegisterEvent "MADE_UP_EVENT_NAME" end)'},
+                           'asks for the event MADE_UP_EVENT_NAME'),
     'missing_api': ({'Core.lua': '''
 local f = CreateFrame("Frame")
 f:RegisterEvent("QUEST_COMPLETE")

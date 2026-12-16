@@ -232,8 +232,10 @@
   // ------------------------------------------------------------------ the game's tooltip
   function tooltip(x, extra) {
     var h = '<div class="hd-tt"><b class="hd-tn q' + x.q + 't">' + esc(x.n) + '</b>';
+    var me = window.WSLV ? WSLV.me() : 0;
     (x.tt || []).forEach(function (l) {
-      var cls = { g: 'g', y: 'y', k: 'k', r: 'r' }[l[1]] || '';
+      var cls = { g: 'g', y: 'y', k: 'k', r: 'r' }[l[1]] || '', m = /^Requires Level (\d+)$/.exec(l[0] || '');
+      if (m && me && +m[1] > me) cls = 'r';   // above your level: red, like the game (16 Dec)
       h += l[2] != null && l[2] !== '' ? '<div class="hd-tl2' + (cls ? ' ' + cls : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>' : (l[0] ? '<div class="hd-tl' + (cls ? ' ' + cls : '') + '">' + esc(l[0]) + '</div>' : '');
     });
     if (x.sell) h += '<div class="hd-tl hd-sell">Sell Price: ' + coin(x.sell, 1) + '</div>';
@@ -450,7 +452,7 @@
   }
   function itemPage(x) {
     var cn = x.cn && x.ty && x.cn !== x.ty ? esc(x.ty) + ' <i>·</i> ' + esc(x.cn) : esc(x.ty || x.cn || '');
-    var meta = [cn, x.il ? 'Item level ' + x.il : '', x.rl > 1 ? 'Needs level ' + x.rl : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
+    var meta = [cn, x.il ? 'Item level ' + x.il : '', x.rl > 1 ? (window.WSLV && WSLV.me() && x.rl > WSLV.me() ? '<span class="qc-red" title="Above your level (' + WSLV.me() + ')">Needs level ' + x.rl + '</span>' : 'Needs level ' + x.rl) : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
     var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4;   // (binds when picked up: no price, the upgrade takes the right side)
     var h = '<div class="hq hd">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a><span class="hd-findwrap">' + findBox() + '</span></div>' +
@@ -810,6 +812,7 @@
       var b = e.target.closest('[data-p]'); if (!b) return; F.p = b.dataset.p; F.cat = ''; shown = 100; pbar(); controls(); draw();
     });
     function rcost(x) { return recipeCost(x, PRI, INDEX.rx); }   // [cost, profit] at today's prices, cheapest way to each reagent
+    var rcClose = isI ? function () {} : rcard(function () { return PRI; });   // the ingredients card (below)
     function known(x) { var pr = GAME && GAME.recipes[PROF[x.p]]; return !!(pr && pr.known && (pr.known[x.id] || pr.known[String(x.id)])); }
     function rows() {
       var t = F.q.trim().toLowerCase();
@@ -848,7 +851,7 @@
       save();
       var custom = Object.keys(F).some(function (k) { return k !== 's' && k !== 'd' && k !== 'p' && F[k] !== '' && F[k] !== 0 && F[k] != null; });
       var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !custom;
-      var list = rows(), box = document.getElementById('hqList');
+      var list = rows(), box = document.getElementById('hqList'); rcClose();
       var th = function (k, label, cls) { return '<th class="' + (cls || '') + '" aria-sort="' + (F.s === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (F.s === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
       var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') : (list.length === 1 ? 'recipe' : 'recipes')) +
         (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? '' : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
@@ -861,8 +864,9 @@
             '<td class="num">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
         }
         var rc = rcost(x), kn = GAME && known(x), hw = RHOW.filter(function (h) { return x.hb & h[0]; });
-        return '<tr' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span>' + (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') +
-          (hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span>' : '') + '</a></td>' +
+        return '<tr data-r="' + x.id + '"' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) +   // phone: the learn-from icons ride on the name's last line (beside it, they made the column too wide: 16 Dec)
+          (hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span>' : '') + '</span>' +
+          (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a></td>' +
           '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td>' + skCell(x, GAME ? +GAME.skills[PROF[x.p]] || 0 : 0) +
           '<td class="hw">' + hw.map(function (h) { return '<span class="hb' + h[0] + '">' + hwIc(h[0]) + h[1] + '</span>'; }).join('') + '</td>' +
           '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';
@@ -884,6 +888,61 @@
     }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () { if (INDEX && VIEW === my) { controls(); draw(); } };
     game(again); addEventListener('ws-files', function () { game(again); });
+  }
+
+  // ------------------------------------------------------------------ Recipes list: the ingredients card
+  // (16 Dec, Jun: "a simple window showing the ingredients to make that thing"). Point at a recipe row, or tap its cost on
+  // a phone, for the recipe page's own Cost to craft: each reagent with where it's cheapest now, the total, what it sells
+  // for and the profit. The recipe's details come from its shard (the same file its page reads), once per shard.
+  // Returns close(), for the list to call when it draws again.
+  function rcard(getP) {
+    var box = document.getElementById('hqList'), card = null, cur = null, showT = 0, hideT = 0, RS = {}, ptr = 'mouse', byId = null;
+    function shardOf(id) { var n = id % 100; return RS[n] || (RS[n] = fetch(shard(id)).then(function (r) { return r.json(); }).catch(function () { delete RS[n]; return null; })); }
+    function rowOf(id) { if (!byId) { byId = {}; INDEX.forEach(function (x) { byId[x.id] = x; }); } return byId[id]; }
+    function html(x, r) {
+      return '<div class="hd-rch">' + ic(x.ic, 'hd-ic', x.q) + '<span><b class="q' + x.q + 't">' + esc(x.n) + '</b><small>' + esc(PROF[x.p] || '') + ' ' + x.sk + (x.cnt > 1 ? ' · makes ' + x.cnt : '') + '</small></span></div>' +
+        (r ? costPanel(r, getP(), INDEX.rx) : r === null ? '<p class="hd-none">Could not load this recipe.</p>' : '<p class="hq-q">Loading…</p>');
+    }
+    function place(tr) {
+      if (!card || ptr === 'touch') return;   // a phone: the card sits at the bottom of the screen (CSS)
+      var rr = tr.getBoundingClientRect(), nx = tr.querySelector('td.nm + td') || tr, a = nx.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+      var x = a.left + w <= innerWidth - 8 ? a.left : Math.max(8, innerWidth - 8 - w);   // beside the names, like the game's tooltips (no name under it cut off)
+      var y = Math.max(8, Math.min(rr.top - 6, innerHeight - h - 8));
+      card.style.left = x + 'px'; card.style.top = y + 'px';
+    }
+    function open(tr) {
+      clearTimeout(hideT);
+      var id = +tr.dataset.r, x = rowOf(id); if (!x) return;
+      if (cur === tr && card) return;
+      close(); cur = tr; tr.classList.add('rc-on');
+      card = document.createElement('div'); card.className = 'hd-rcard' + (ptr === 'touch' ? ' sheet' : ''); card.setAttribute('role', 'tooltip');
+      var fill = function (r) { if (card && cur === tr) { card.innerHTML = html(x, r); place(tr); } };
+      fill(undefined); box.appendChild(card); place(tr);   // inside the list: its colours and theme apply
+      requestAnimationFrame(function () { if (card) card.classList.add('in'); });
+      shardOf(id).then(function (d) { fill(d ? d[String(id)] || null : null); });
+    }
+    function close() { clearTimeout(showT); clearTimeout(hideT); if (cur) cur.classList.remove('rc-on'); if (card) card.remove(); card = null; cur = null; }
+    document.addEventListener('pointerdown', function (e) { ptr = e.pointerType; }, true);
+    box.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch') return;
+      ptr = e.pointerType;
+      var tr = e.target.closest('tbody tr[data-r]');
+      if (!tr) { clearTimeout(showT); if (card) { clearTimeout(hideT); hideT = setTimeout(close, 120); } return; }
+      if (tr === cur) { clearTimeout(hideT); return; }
+      clearTimeout(showT); showT = setTimeout(function () { open(tr); }, card ? 0 : 140);   // once one is open, the next row's opens at once
+    });
+    box.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'touch') { clearTimeout(showT); hideT = setTimeout(close, 120); } });
+    // a phone: tap the cost or profit to open it, tap anywhere else to close it (a tap on its reagents opens their pages)
+    document.addEventListener('click', function (e) {
+      var c = e.target.closest && e.target.closest('#hqList tbody tr[data-r] td:is(.pr, .pf)');
+      if (c && ptr === 'touch') { var tr = c.parentNode; if (cur === tr) close(); else open(tr); return; }
+      if (card && !card.contains(e.target)) close();
+    });
+    box.addEventListener('focusin', function (e) { var tr = e.target.closest('tbody tr[data-r]'); if (tr && ptr !== 'touch') { ptr = 'key'; open(tr); } });
+    box.addEventListener('focusout', function (e) { if (!(e.relatedTarget && box.contains(e.relatedTarget))) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    addEventListener('scroll', function () { if (card && ptr !== 'touch') close(); }, { passive: true });
+    return close;
   }
 
   // ------------------------------------------------------------------ Best gear by level (/item/?v=best, wowf.io idea 11)

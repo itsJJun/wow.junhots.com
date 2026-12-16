@@ -768,3 +768,7 @@ html.ws-site .best:is(.wf-peek, .wf-open) { border-color: var(--accent) !importa
 .wf-under { opacity: 0 !important; transition: opacity .12s; }
 @media (prefers-reduced-motion: reduce) { .wf-under { transition: none; } }
 html.ws-site[data-theme="light"] .wf-peek { box-shadow: 0 0 0 1px rgb(60 40 10 / .15), 0 0 40px 10px rgb(60 40 10 / .18), 0 22px 44px -8px rgb(60 40 10 / .4) !important; }
+/* levels in the game's colours for you (site.js WSLV): quests, monsters, Requires Level */
+.qc-red { color: #ff5c5c !important; } .qc-ora { color: #ff8a4a; } .qc-yel { color: #ffe14d; } .qc-grn { color: #5ccf5c; } .qc-gry { color: #9a9a9a; }
+html.ws-site[data-theme="light"] .qc-red { color: #c62020 !important; } html.ws-site[data-theme="light"] .qc-ora { color: #b8520f; }
+html.ws-site[data-theme="light"] .qc-yel { color: #8a6d00; } html.ws-site[data-theme="light"] .qc-grn { color: #1f7a1f; } html.ws-site[data-theme="light"] .qc-gry { color: #6f6f6f; }

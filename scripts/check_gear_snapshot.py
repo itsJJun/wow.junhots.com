@@ -10,6 +10,7 @@ Needs the lupa package (pip install lupa); it installs it once if missing.
 import io, os, subprocess, sys, zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EVENTS = os.path.join(REPO, 'scripts', 'addon_gate', 'forever_events.txt')   # the events WoW Forever's client has
 
 try:
     import lupa
@@ -26,7 +27,8 @@ C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
             NewTimer = function(_, fn) timers[#timers + 1] = fn; return { Cancel = function() end } end,
             NewTicker = function() return { Cancel = function() end } end }
 function runTimers() local t = timers; timers = {}; for _, fn in ipairs(t) do pcall(fn) end end
-function CreateFrame() local fr = {}; fr.RegisterEvent = function() end
+REG = {}
+function CreateFrame() local fr = {}; fr.RegisterEvent = function(_, e) REG[#REG + 1] = e end
   fr.SetScript = function(_, w, fn) if w == "OnEvent" then handler = fn end end; return fr end
 SlashCmdList = {}
 UNKNOWNOBJECT = "Unknown"
@@ -154,6 +156,18 @@ COMBAT = true; function InCombatLockdown() return COMBAT end''')
         check('talents can\'t tell Bear from Feral: a Bear pick in Forever Leveling BiS stays (got %s)' % spec(), spec() == 'bear/flb')
         ex('JunhotsGearAPI = nil; ForeverLevelingBiSDB = { chars = { ["Jun-"] = { spec = "demonology" } } }; ev("PLAYER_LOGOUT")')
         check('without Junhots Gear, Forever Leveling BiS still works (got %s)' % spec(), spec() == 'demonology/flb')
+    # (1.17) 16 Dec: it listened for LEARNED_SPELL_IN_TAB, which WoW Forever's client (12.x) doesn't have, so a newly
+    # learned spell never refreshed the saved tooltips. Every event it asks for must be one Forever's client has.
+    if vt >= (1, 17):
+        have = {ln.strip() for ln in open(EVENTS) if ln.strip() and not ln.startswith('#')}
+        asked = [get('REG[%d]' % i) for i in range(1, int(get('#REG')) + 1)]
+        gone = sorted(set(e for e in asked if e not in have))
+        check('every event it asks for is one WoW Forever\'s client has (not: %s)' % ', '.join(gone), asked and not gone)
+        ex('''READS = 0; COMBAT = false
+function GetSpellDescription(id) READS = READS + 1; if id == 11660 then return "Sends a shadowy bolt at the enemy, causing 640 to 670 Shadow damage." end return "" end
+ev("LEARNED_SPELL_IN_SKILL_LINE")''')
+        t4 = get('(function() local t = db("tips"); local e = type(t) == "table" and rawget(t, 11660); return type(e) == "table" and e.d or "" end)()') or ''
+        check('a newly learned spell refreshes the saved tooltips (%s reads, "%s")' % (get('READS'), t4), '640 to 670' in t4)
     return fails
 
 

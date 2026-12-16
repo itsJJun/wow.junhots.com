@@ -449,6 +449,3 @@ html.ws-site[data-theme="light"] .hq-mw em.rd { color: #1a7f0e; }
 .hq-sea-t { color: #9fd3ff; }
 .hq-sea { color: #cfe6f7; }
 /* 16 Dec: the game's difficulty colours as text (quest levels for you, recipe skill colours, gear you can't wear yet) */
-.qc-red { color: #ff5c5c !important; } .qc-ora { color: #ff8a4a; } .qc-yel { color: #ffe14d; } .qc-grn { color: #5ccf5c; } .qc-gry { color: #9a9a9a; }
-html.ws-site[data-theme="light"] .qc-red { color: #c62020 !important; } html.ws-site[data-theme="light"] .qc-ora { color: #b8520f; }
-html.ws-site[data-theme="light"] .qc-yel { color: #8a6d00; } html.ws-site[data-theme="light"] .qc-grn { color: #1f7a1f; } html.ws-site[data-theme="light"] .qc-gry { color: #6f6f6f; }
