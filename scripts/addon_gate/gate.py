@@ -78,6 +78,43 @@ LEGACY = {'GetItemInfo': 'C_Item.GetItemInfo', 'GetItemInfoInstant': 'C_Item.Get
 SLICED_ONLY = {'JunhotsTravel.Route': ('JunhotsTravel', 'JunhotsTravel.RouteAsync(..., callback)')}
 PANELS = {'ShowUIPanel', 'HideUIPanel', 'ToggleFrame', 'CloseAllWindows', 'ToggleGameMenu'}
 KNOWN_FILE = os.path.join(HERE, 'known_missing.json')
+# every event Forever's own client knows (events_extract.py). 16 Dec: Junhots Gear 0.2.26 asked for LEARNED_SPELL_IN_TAB
+# (gone in 12.0): RegisterEvent raised an error, the window's build stopped, four of its five pages opened blank.
+EVENTS_FILE = os.path.join(HERE, 'forever_events.txt')
+GONE_FILE = os.path.join(HERE, 'gone_events.txt')
+# what replaced an event that is gone (said in the error)
+EVENT_NOW = {'LEARNED_SPELL_IN_TAB': 'LEARNED_SPELL_IN_SKILL_LINE', 'PLAYERREAGENTBANKSLOTS_CHANGED': 'PLAYERBANKSLOTS_CHANGED',
+             'TRADE_SKILL_UPDATE': 'TRADE_SKILL_LIST_UPDATE'}
+
+
+
+# a registration call's own event argument: f:RegisterEvent("X"), RegisterEvent "X", pcall(f.RegisterEvent, f, "X"),
+# f:RegisterUnitEvent("X", "player"), EventRegistry:RegisterFrameEventAndCallback("X", fn)
+DIRECT_EVENT = re.compile(r'(?:Register(?:Unit)?Event|RegisterFrameEventAndCallback)(?:\s*[(,]\s*(?:[\w.]+\s*,\s*)?|\s+)'
+                          r'["\']([A-Z][A-Z0-9_]+)["\']')
+QUOTED = re.compile(r'["\']([A-Z][A-Z0-9]*_[A-Z0-9_]+)["\']')
+TABLE_KEY = re.compile(r'(?<![\w.:])([A-Z][A-Z0-9]*_[A-Z0-9_]+)\s*=(?!=)')
+
+
+def event_names(ln, game_events, gone):
+    """(name, asked) for each event a code line asks for or names that WoW Forever's client lacks.
+    asked: a registration call's own argument that isn't in Forever's list (any name: a typo or a Retail-only event).
+    Named anywhere else (an ipairs list, ns.On("X"), a list made far above, ev == "X", an { X = fn } handler table):
+    only names from gone_events.txt, which are events of other clients, so TOPLEFT, GlobalStrings (LOOT_ITEM_SELF),
+    chat types (MONSTER_PARTY) and setting keys never count. A line that asks C_EventUtils.IsEventValid is a guard."""
+    if 'IsEventValid' in ln:
+        return []
+    asked = [e for e in DIRECT_EVENT.findall(ln) if e not in game_events]
+    named = [e for e in QUOTED.findall(ln) + TABLE_KEY.findall(ln) if e in gone and e not in asked]
+    return [(e, True) for e in dict.fromkeys(asked)] + [(e, False) for e in dict.fromkeys(named)]
+
+
+def load_events(path=EVENTS_FILE):
+    try:
+        with open(path) as f:
+            return {ln.strip() for ln in f if ln.strip() and not ln.startswith('#')}
+    except OSError:
+        return set()
 
 
 def load_json(p, default):
@@ -326,6 +363,7 @@ def check_static(d, fp, rep, others):
 
     # 3. Forever rules + taint
     known = load_json(KNOWN_FILE, {})
+    game_events, gone_events = load_events(), load_events(GONE_FILE)
     for rel, s in sorted(srcs.items()):
         if '/Libs/' in '/' + rel and 'JunhotsKit' not in rel:
             continue  # third-party libraries embedded as-is (their authors' code)
@@ -343,6 +381,15 @@ def check_static(d, fp, rep, others):
                     if ev in FORBIDDEN_EVENTS or ev.startswith(FORBIDDEN_PREFIX) or \
                             (ev.startswith('UNIT_') and ev not in UNIT_OK and 'RegisterUnitEvent' not in ln):
                         rep.err(f'{at}: asks for the event {ev}, which WoW Forever refuses to addons (login popup)')
+            if game_events:
+                for ev, asked in event_names(ln, game_events, gone_events):
+                    if ev in FORBIDDEN_EVENTS or ev.startswith(FORBIDDEN_PREFIX) or \
+                            (ev.startswith('UNIT_') and ev not in UNIT_OK and 'RegisterUnitEvent' not in ln):
+                        continue  # (already reported above as refused)
+                    now = EVENT_NOW.get(ev)
+                    rep.err(f'{at}: {"asks for" if asked else "names"} the event {ev}, which WoW Forever\'s client does not have'
+                            + (f' (it is {now} now)' if now else '') + ': registering it raises an error and the rest of that '
+                            'code never runs; inside pcall it never fires, so code waiting for it never runs')
             for api, (owner, use) in SLICED_ONLY.items():
                 if fp['addon'] != owner and re.search(r'\b' + re.escape(api) + r'\b', ln):
                     rep.err(f'{at}: uses {api}, which can take over a second per call and freezes the game when called '
