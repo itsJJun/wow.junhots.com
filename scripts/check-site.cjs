@@ -603,6 +603,37 @@ print(json.dumps([
     g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
 
+  // ---- snapoff: Jun 16 Dec, "after I uploaded the files 'Your character' is still 6th". Gear Snapshot was unticked in
+  //      AddOns, so /reload wrote every other file but not it. A file of ours a day+ behind the others says so in place. ----
+  console.log('snapoff: an addon of ours that stopped saving says it looks turned off');
+  {
+    const pane = async (snapAgeDays) => {
+      const pg = await newPage();
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(600);
+      const now = Date.now() / 1000, dir = path.join(TMP, 'snapoff', String(snapAgeDays)); fs.mkdirSync(dir, { recursive: true });
+      const gs = path.join(dir, 'GearSnapshot.lua'), jg = path.join(dir, 'JunhotsGuide.lua');
+      fs.writeFileSync(gs, snapText(Math.round(now - snapAgeDays * 86400)));
+      fs.writeFileSync(jg, 'JunhotsGuideCharDB = {\n\t["name"] = "Testchar",\n}\n');
+      fs.utimesSync(gs, now - snapAgeDays * 86400, now - snapAgeDays * 86400); fs.utimesSync(jg, now, now);
+      for (const [kind, f] of [['snap', gs], ['guide', jg]]) {
+        await openMenu(pg);
+        await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+        await choose(pg, pg.locator(`#wsPop label:has([data-ws-kind="${kind}"])`), f);
+        await until(pg, async () => /Loaded/.test(await toastText(pg)));
+        await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+      }
+      await pg.waitForTimeout(400);
+      const r = await pg.evaluate(() => { const row = [...document.querySelectorAll('.ws-fstat div')].find(d => /Your character/.test(d.textContent)), h = document.querySelector('.ws-fstat .ws-off');
+        return { old: !!row && row.classList.contains('old'), hint: h ? h.textContent : '', tip: h ? h.title : '', cut: h ? h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().height > 30 : false }; });
+      await pg.context().close(); return r;
+    };
+    const a = await pane(10);
+    a.old && /Gear Snapshot/.test(a.hint) && /AddOns/.test(a.hint) && /\/reload/.test(a.hint) && /turned off/.test(a.tip) && !a.cut
+      ? ok('snapoff', '/gear-upgrades/', `Gear Snapshot 10 days behind the Guide file: "${a.hint}"`) : fail('snapoff', '/gear-upgrades/', 'no "looks off" line for a Gear Snapshot file behind the others: ' + JSON.stringify(a));
+    const b = await pane(0);
+    !b.old && !b.hint ? ok('snapoff', '/gear-upgrades/', 'both files fresh: no "looks off" line') : fail('snapoff', '/gear-upgrades/', '"looks off" shown with fresh files: ' + JSON.stringify(b));
+  }
+
   // ---- names: the junk-name filter never drops a real quest (board 5 Dec, after "test" took The Test of Skulls and
   //      "^z+[A-Z]" with ignore-case took every quest starting with Z) ----
   console.log('names: the quest junk filter drops only dev entries');
