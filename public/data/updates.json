@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Lists you can read at a glance: the game's colours",
+    "text": "The Recipes list shows each recipe's skill colours the way the trainer does (orange, yellow, green, grey), and with your game file the colour it is for you now stays lit. Learn from has the game's icon and its own colour for Trainer, Vendor, Drop and Quest. Once the site knows your level, quest levels are in the game's quest colours for you, and gear you can't wear yet shows its level in red.",
+    "link": "/recipe/",
+    "linkText": "Open Recipes"
+  },
+  {
     "date": "2026-12-12",
     "kind": "new",
     "title": "Hunter pets: the next rank for your pet, and who teaches it",

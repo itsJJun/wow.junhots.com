@@ -163,6 +163,19 @@
 .hq-tbl td.ty { color: var(--hquiet); font-size: 13px; white-space: nowrap; } .hq-tbl td.ty .hd-pi { margin-right: 7px; }
 .hq-tbl td.pr { color: var(--hink); }
 .hq-tbl td.hw { white-space: nowrap; } .hq-tbl td.hw span { font-size: 11.5px; color: var(--hquiet); margin-right: 8px; }
+.hq-tbl td.hw span { display: inline-flex; align-items: center; vertical-align: middle; margin-right: 12px; font-weight: 500; }
+.hq-tbl td.hw .wf-i, .hq-chip .wf-i { width: 18px; height: 18px; margin-right: 5px; vertical-align: 0; }
+/* 16 Dec: one colour per way to learn (no gold: gold stays the site's one lit thing) */
+.hq-tbl td.hw .hb1 { color: #9cc0ec; } .hq-tbl td.hw .hb2 { color: #7fd6c6; }
+.hq-tbl td.hw .hb4 { color: #ec9a8e; } .hq-tbl td.hw .hb8 { color: #c9adf2; }
+html.ws-site[data-theme="light"] .hq-tbl td.hw .hb1 { color: #2f5f9e; }
+html.ws-site[data-theme="light"] .hq-tbl td.hw .hb2 { color: #1d7a6b; }
+html.ws-site[data-theme="light"] .hq-tbl td.hw .hb4 { color: #a84436; }
+html.ws-site[data-theme="light"] .hq-tbl td.hw .hb8 { color: #6a45a8; }
+.hq-tbl td.sk .dk { display: inline-flex; align-items: baseline; gap: 7px; font-variant-numeric: tabular-nums; }
+.hq-tbl td.sk .dk span { font-weight: 500; font-size: 12px; transition: opacity .15s; } .hq-tbl td.sk .dk span:first-child { font-size: 13.5px; font-weight: 600; }
+.hq-tbl td.sk .dk span.off { color: var(--hquiet); opacity: .45; font-weight: 400; } .hq-tbl td.sk .dk span.ph { display: none; }
+.hw-ph { display: none; }
 .hq-tbl td.pf.up { color: #8fe07a; } .hq-tbl td.pf.dn { color: #ff8a7a; }
 .hd-kn { display: inline-flex; color: #7fd36a; } .hq-tbl tr.kn td.nm a span { opacity: .75; }
 .hq-tbl td .coin { white-space: nowrap; }
@@ -170,6 +183,8 @@
 @media (max-width: 760px) {
   .hd-findwrap { display: none; } .hd-grid { grid-template-columns: 1fr; } .hd-rg { grid-template-columns: 1fr; gap: 6px; } .hd-rgh { padding-top: 0; }
   .hq-tbl td.ty, .hq-tbl th:nth-child(2), .hq-tbl td.hw, .hq-tbl th:nth-child(4) { display: none; }
+  .hw-ph { display: inline-flex; gap: 3px; margin-left: 2px; flex: none; } .hw-ph .wf-i { width: 14px; height: 14px; margin: 0; }
+  .hq-tbl td.sk .dk span { display: none; } .hq-tbl td.sk .dk span.ph { display: inline; font-size: 13.5px; font-weight: 600; opacity: 1; }
   .hd-pbn { display: none; } .hd-pb { padding: 3px; } .hd-pb.all { padding: 3px 10px; }
   .hd-pc { width: 76px; } .hd-pc i { width: 22px; }
 }

@@ -184,7 +184,7 @@
         INDEX = Object.keys(d.i).map(function (k) { var v = d.i[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), q: v[1], ic: v[2], il: v[3], rl: v[4], c: v[5], s: v[6], inv: v[7], sb: v[8], sl: v[9], st: v[10] || 0, dg: (v[11] || []).map(function (n) { return d.dg[n]; }) }; });
         INDEX.sub = d.sub; INDEX.cls = d.cls; INDEX.dg = (d.dg || []).slice().sort();
       } else {
-        INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [] }; });
+        INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [], dc: v[12] || [] }; });
         INDEX.rx = buildRx(d);
       }
       return INDEX;
@@ -702,6 +702,27 @@
   var STATF = ['Stamina', 'Intellect', 'Spirit', 'Strength', 'Agility', 'Spell Power', 'Healing', 'Crit', 'Hit', 'Attack Power', 'Mana per 5', 'Defense', 'Resistance'];
   var ISRC = [[1, 'Drops'], [2, 'Quests'], [4, 'Crafted'], [8, 'Vendors'], [32, 'Dungeon bosses']];
   var RHOW = [[1, 'Trainer'], [2, 'Vendor'], [4, 'Drop'], [8, 'Quest']];
+  // 16 Dec (Jun: "too flat, hard to tell apart at a glance"): each way to learn has its own game icon and colour
+  // (the icon alone on phones), and the Skill cell shows the recipe's colours the way the trainer does:
+  // orange from the skill you learn it at, then yellow, green and grey. With your game file, the colour it is for you now
+  // stays lit and the others fade (red: your skill is too low to learn it).
+  var RHIC = { 1: 'trainer', 2: 'vendor', 4: 'skull', 8: 'quest' };
+  function hwIc(h) { return '<i class="wf-i wf-i-' + RHIC[h] + '"></i>'; }
+  var DKC = ['ora', 'yel', 'grn', 'gry'], DKN = ['Orange', 'yellow', 'green', 'grey'];
+  function skCell(x, mine) {
+    var b = x.dc, pts = [x.sk], cut = x.sk;
+    if (!b || b.length < 3 || Math.max(b[0], b[1], b[2]) <= x.sk) return '<td class="num">' + x.sk + '</td>';   // no colour data
+    b.forEach(function (n) { cut = Math.max(cut, n); pts.push(cut); });
+    var seg = [], at = -2;
+    pts.forEach(function (n, i) { if (i === 3 || n < pts[i + 1]) seg.push([n, i]); });
+    if (mine > 0) { at = mine < x.sk ? -1 : 0; seg.forEach(function (g, k) { if (mine >= g[0]) at = k; }); }
+    var tip = seg.map(function (g) { return DKN[g[1]] + ' ' + g[0]; }).join(' · ').replace(/^./, function (c) { return c.toUpperCase(); }) +
+      (at === -2 ? '' : ' · you: ' + mine + (at < 0 ? ' (too low to learn)' : ' (' + DKN[seg[at][1]].toLowerCase() + ')'));
+    var lit = at === -1 ? 'red' : at > -1 ? DKC[seg[at][1]] : 'ora';   // phones: one number, the learn skill, in your colour
+    return '<td class="num sk"><span class="dk" title="' + tip + '">' + seg.map(function (g, k) {
+      return '<span class="qc-' + (k === 0 && at === -1 ? 'red' : DKC[g[1]]) + (at > -2 && k !== Math.max(at, 0) ? ' off' : '') + '">' + g[0] + '</span>';
+    }).join('') + '<span class="ph qc-' + lit + '">' + x.sk + '</span></span></td>';
+  }
   var SLOTN = { 1: 'Head', 2: 'Neck', 3: 'Shoulder', 16: 'Back', 5: 'Chest', 9: 'Wrist', 10: 'Hands', 6: 'Waist', 7: 'Legs', 8: 'Feet', 11: 'Finger', 12: 'Trinket',
     13: 'One-Hand', 17: 'Two-Hand', 21: 'Main Hand', 22: 'Off Hand', 14: 'Shield', 23: 'Held In Off-hand', 15: 'Ranged', 25: 'Thrown', 26: 'Ranged', 28: 'Relic' };
   // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading…" line until the data is in, then show at once
@@ -746,7 +767,7 @@
         var cats = {}; INDEX.forEach(function (x) { if (!F.p || x.p === F.p) cats[x.cat] = 1; });
         h += '<span class="hq-lvr"><span>Skill</span><input type="number" min="1" max="300" inputmode="numeric" data-lo value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest skill"><i>to</i><input type="number" min="1" max="300" inputmode="numeric" data-hi value="' + (F.hi || '') + '" placeholder="300" aria-label="Highest skill"></span>' +
           '<label class="hq-sel"><span>Kind</span><select data-cat><option value="">Any</option>' + Object.keys(cats).filter(Boolean).sort().map(function (c) { return '<option' + (c === F.cat ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label></div>' +
-          '<div class="hq-frow"><span class="hd-srcl">Learn from</span>' + RHOW.map(function (s) { return '<button type="button" class="hq-chip' + (F.hb & s[0] ? ' on' : '') + '" data-hb="' + s[0] + '">' + s[1] + '</button>'; }).join('') +
+          '<div class="hq-frow"><span class="hd-srcl">Learn from</span>' + RHOW.map(function (s) { return '<button type="button" class="hq-chip' + (F.hb & s[0] ? ' on' : '') + '" data-hb="' + s[0] + '">' + hwIc(s[0]) + s[1] + '</button>'; }).join('') +
           (GAME ? seg('kn', F.kn, [['', 'All'], ['y', 'Known'], ['n', 'Not known']]) : '') + '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>';
       }
       document.getElementById('hqFlt').innerHTML = h;
@@ -825,15 +846,18 @@
       var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') : (list.length === 1 ? 'recipe' : 'recipes')) +
         (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + '</div>';
       if (!list.length) { box.innerHTML = head + '<p class="hq-none">Nothing matches these filters.</p>'; return; }
+      var mylv = isI ? (GAME && GAME.level) || +siteChar().level || 0 : 0;
       var body = list.slice(0, shown).map(function (x) {
         if (isI) {
           var pv = nowPrice(PRI, x.id);
           return '<tr><td class="nm"><a class="hd-la q' + x.q + 't" href="/item/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span></a></td><td class="ty">' + esc(tyOf(x)) + '</td>' +
-            '<td class="num">' + (x.il || '') + '</td><td class="num rq">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
+            '<td class="num">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
         }
-        var rc = rcost(x), kn = GAME && known(x);
-        return '<tr' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span>' + (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a></td>' +
-          '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td><td class="num">' + x.sk + '</td><td class="hw">' + RHOW.filter(function (h) { return x.hb & h[0]; }).map(function (h) { return '<span>' + h[1] + '</span>'; }).join('') + '</td>' +
+        var rc = rcost(x), kn = GAME && known(x), hw = RHOW.filter(function (h) { return x.hb & h[0]; });
+        return '<tr' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span>' + (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') +
+          (hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span>' : '') + '</a></td>' +
+          '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td>' + skCell(x, GAME ? +GAME.skills[PROF[x.p]] || 0 : 0) +
+          '<td class="hw">' + hw.map(function (h) { return '<span class="hb' + h[0] + '">' + hwIc(h[0]) + h[1] + '</span>'; }).join('') + '</td>' +
           '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';
       }).join('');
       box.innerHTML = head + '<table><thead><tr>' + (isI ? th('n', 'Item') + th('ty', 'Type') + th('il', 'Item level', 'num') + th('rl', 'Needs', 'num') + th('pr', 'Price now', 'num')
