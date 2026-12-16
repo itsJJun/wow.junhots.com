@@ -34,8 +34,10 @@
   function who(x) {
     if (x.h) return '<span class="hq-hn" data-npc="' + x.id + '" tabindex="0">' + esc(x.n) + '</span>';
     if (x.o || !x.lv) return '<span class="hq-plain">' + esc(x.n) + '</span>';
-    return hv(esc(x.n), '<span class="hq-ch">' + por(x.d) + '<span><b class="w">' + esc(x.n) + '</b><small>' + (x.e ? '<span class="hq-elite">Elite</span> · ' : '') + 'Level ' + esc(x.lv) + '</small></span></span>', 'hq-hn');
+    return hv(esc(x.n), '<span class="hq-ch">' + por(x.d) + '<span><b class="w">' + esc(x.n) + '</b><small>' + (x.e ? '<span class="hq-elite">Elite</span> · ' : '') + lvs(String(x.lv).split(/[-–]/).pop(), 'Level ' + esc(x.lv)) + '</small></span></span>', 'hq-hn');
   }
+  // a level in the game's colour for you (site.js WSLV, 16 Dec); plain when the site doesn't know your level
+  function lvs(lv, t) { return window.WSLV ? WSLV.span(lv, t) : t; }
   function flyLine(f) {
     if (!f) return '';
     var me = myFac(), i = me === 'A' ? 1 : 0;
@@ -109,7 +111,8 @@
     MINI_NAME = q.zn || {};
     STEPS = buildSteps();
     var dn = q.dn, tags = [];
-    tags.push('Level ' + q.lv + (q.rl ? ' <i>· needs ' + q.rl + '</i>' : ''));
+    var meLv = window.WSLV ? WSLV.me() : 0;
+    tags.push(lvs(q.lv, 'Level ' + q.lv) + (q.rl ? ' <i>· ' + (meLv && q.rl > meLv ? '<span class="qc-red" title="Above your level (' + meLv + ')">needs ' + q.rl + '</span>' : 'needs ' + q.rl) + '</i>' : ''));
     if (dn) tags.push('<a class="hq-dtag" href="/dungeons/#' + esc(dn.s) + '">' + esc(dn.n) + '</a>');
     else if (q.ty) tags.push('<span class="hq-ttag">' + esc(q.ty) + '</span>');
     tags.push(q.f ? FAC[q.f] + ' only' : 'Horde and Alliance');
@@ -287,7 +290,7 @@
       var name = '<' + (me2 ? 'span' : 'a href="/quest/' + r[0] + '/' + r[2] + '"') + ' class="hq-cn">' + esc(r[1]) + '</' + (me2 ? 'span' : 'a') + '>';
       var tags = (part ? '<span class="hq-cpt">Part ' + part + ' of ' + nameN[r[1]] + '</span>' : '') + (me2 ? '<span class="hq-chere">This quest</span>' : '') +
         (next === r && !me2 ? '<span class="hq-cnext">Next for you</span>' : '') + (lg && !d ? '<span class="hq-clog">' + (lg.ready ? 'Ready to hand in' : 'In your log') + '</span>' : '');
-      var meta = 'Level ' + esc(r[3]) + (r[5] ? ' · ' + esc(r[5]) : '') + (r[6] ? ' · <span class="hq-dtag">' + esc(r[6]) + '</span>' : '') + (r[9] ? ' · ' + esc(r[9].replace(/,/g, ', ')) : '');
+      var meta = lvs(r[3], 'Level ' + esc(r[3])) + (r[5] ? ' · ' + esc(r[5]) : '') + (r[6] ? ' · <span class="hq-dtag">' + esc(r[6]) + '</span>' : '') + (r[9] ? ' · ' + esc(r[9].replace(/,/g, ', ')) : '');
       var needs = r[7] && r[7].length ? '<span class="hq-cneed">Also needs ' + r[7].map(function (p) { return '<a href="/quest/' + p[0] + '/' + p[2] + '">' + esc(p[1]) + '</a>'; }).join(' and ') + '</span>' : '';
       return '<li class="' + cls2 + '"><b class="hq-disc">' + (d ? TICK : st + letter) + '</b><div class="hq-cb"><span class="hq-tcl">' + name + tags + '</span><span class="hq-cm">' + meta + '</span>' + needs + '</div></li>';
     }).join('');

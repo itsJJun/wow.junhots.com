@@ -21,6 +21,8 @@
   var low = function (r) { return ME > 0 && r[3] <= grey(ME); };
 
   var lv = function (r) { return r[2] === r[3] ? 'Level ' + r[2] : 'Level ' + r[2] + '–' + r[3]; };
+  // the level in the game's colour for you (16 Dec): by its top level, the same one the faded rows go by
+  var lvc = function (r) { return window.WSLV && ME ? WSLV.span(r[3], lv(r), ME) : lv(r); };
   var kind = function (r) { return r[4] === 2 ? 'Rare elite' : 'Rare'; };
   var hasMap = function (z) { return D.z[z] && D.z[z][4]; };
   function pass(r) { return !S.f || (S.f === 'elite' ? r[4] === 2 : r[5] === 1); }
@@ -59,7 +61,7 @@
     var on = r[0] === S.r;
     return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + (low(r) ? ' lo" title="Grey to you: no XP at level ' + ME : '') + '" data-id="' + r[0] + '">' +
       '<button type="button" class="rr-rb" aria-expanded="' + on + '"><span class="rr-no">' + (withZone ? '' : NUM[r[0]]) + '</span>' +
-      '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lv(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
+      '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lvc(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
       (withZone ? ' · ' + esc(D.z[r[6]][0]) : '') + '</small>' + (on ? '' : loot(r)) + '</span></button>' +
       (on ? '<div class="rr-more"><p class="rr-where">' + where(r) + '</p>' + door(r) + loot(r, true) + '</div>' : '') + '</li>';
   }
@@ -263,7 +265,7 @@
         return '<li class="' + (r[4] === 2 ? 'el' : '') + '"><i>' + NUM[r[0]] + '</i>' + esc(r[1]) + ' <small>' + lv(r).replace('Level ', '') + '</small></li>'; }).join('') + '</ul><small>Click to zoom in</small>';
     } else {
       var r = byId(+c.dataset.id);
-      tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lv(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em>' + (r[9] ? '<small>' + door(r, 1) + '</small>' : '') + '<small>' + where(r) +
+      tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lvc(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em>' + (r[9] ? '<small>' + door(r, 1) + '</small>' : '') + '<small>' + where(r) +
         (r[8].length ? ' · drops ' + esc(D.i[r[8][0]][0]) + (r[8].length > 1 ? ' and ' + (r[8].length - 1) + ' more' : '') : '') + '</small>' +
         (low(r) ? '<small>Grey to you: no XP at level ' + ME + '</small>' : '');
     }

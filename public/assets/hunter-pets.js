@@ -26,6 +26,8 @@
   var tag = function (b) { return b[5] === 4 ? 'Rare' : b[5] === 2 ? 'Rare elite' : b[5] === 1 ? 'Elite' : ''; };
   var gold = function (b) { return b[5] > 0; };
   var high = function (b) { return b[2] > L(); };   // you can tame beasts up to your own level
+  // its level in the game's colour for your level (16 Dec): by its lowest level, the one you can tame first
+  var lvc = function (b, t) { return window.WSLV ? WSLV.span(b[2], t, L()) : t; };
   var hasMap = function (z) { return D.z[z] && D.z[z][4]; };
   var famOk = function (b) { return !S.fam || String(b[4]) === S.fam; };
   function spots(b) { var o = []; for (var k = 0; k + 1 < b[7].length; k += 2) o.push([b[7][k], b[7][k + 1]]); return o; }
@@ -83,7 +85,7 @@
       // too high: you can't tame it yet; below the rank's pet level: your pet learns it only once it reaches that level (Classic's rule)
       var note = high(b) ? 'too high to tame yet' : b[3] < pl ? 'your pet learns it at ' + pl : '';
       return '<button type="button" class="hp-tb' + (high(b) ? ' hi' : '') + (gold(b) ? ' el' : '') + '" data-b="' + b[0] + '" title="Show it on the map">' + ic(FAM[b[4]][2], 'hp-tfi') +
-        '<b>' + esc(b[1]) + '</b><small>' + lv(b).replace('Level ', '') + ' · ' + esc(D.z[b[6]][0]) + (tag(b) ? ' · ' + tag(b) : '') + (note ? ' · <i>' + note + '</i>' : '') + '</small></button>';
+        '<b>' + esc(b[1]) + '</b><small>' + lvc(b, lv(b).replace('Level ', '')) + ' · ' + esc(D.z[b[6]][0]) + (tag(b) ? ' · ' + tag(b) : '') + (note ? ' · <i>' + note + '</i>' : '') + '</small></button>';
     }).join('') + (ts.length > show.length ? '<button type="button" class="hp-more" data-more="' + k + ':' + i + '">and ' + (ts.length - show.length) + ' more</button>' : '') + '</div>';
   }
   function abilityRow(k) {
@@ -125,7 +127,7 @@
     var on = b[0] === S.b, f = FAM[b[4]];
     return '<li class="rr-r' + (on ? ' on' : '') + (gold(b) ? ' el' : '') + (high(b) ? ' lo" title="Above your level: you can tame it at ' + b[2] : '') + '" data-id="' + b[0] + '">' +
       '<button type="button" class="rr-rb" aria-expanded="' + on + '"><span class="rr-no">' + (withZone ? '' : NUM[b[0]]) + '</span>' +
-      '<span class="rr-tx"><b>' + esc(b[1]) + '</b><small>' + ic(f[2], 'hp-rfi') + esc(f[1]) + ' · ' + lv(b) + (tag(b) ? ' · <span class="rr-k">' + tag(b) + '</span>' : '') +
+      '<span class="rr-tx"><b>' + esc(b[1]) + '</b><small>' + ic(f[2], 'hp-rfi') + esc(f[1]) + ' · ' + lvc(b, lv(b)) + (tag(b) ? ' · <span class="rr-k">' + tag(b) + '</span>' : '') +
       (withZone ? ' · ' + esc(D.z[b[6]][0]) : '') + '</small>' + (on ? '' : teachChips(b)) + '</span></button>' +
       (on ? '<div class="rr-more">' + teachChips(b, 1) + '<p class="rr-where">' + (b[7].length === 2 ? 'Always at this spot' : 'At any of ' + b[7].length / 2 + ' spots') +
         (high(b) ? ' · you can tame it at level ' + b[2] : '') + '</p>' +
