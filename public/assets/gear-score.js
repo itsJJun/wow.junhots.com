@@ -64,5 +64,40 @@
     var gain = mine - worn; if (gain <= Math.max(0.05, worn * G.MIN_GAIN)) return '';
     return '+' + (Math.round(gain * 10) / 10).toFixed(1);
   };
+  // What you already have, from your Gear Snapshot file: your bags, bank and mail first, then your other characters
+  // (board, 5 Dec: an upgrade you already own says where it is, "equip it", and isn't counted as one to go and get).
+  // id -> { w: 'in your bags' | 'in your bank' | 'in your mail' | 'on Name', alt: 1 on another character }
+  G.ownedWhere = function (db) {
+    var H = {}, chars = (db && db.bags && db.bags.chars) || {}, me = db ? db.name + '-' + (db.realm || '') : '';
+    var mine = function (k) { var c = chars[k]; return (c.name === db.name && (!db.realm || c.realm === db.realm)) || k === me; };
+    var add = function (id, o) { id = +id; if (id && !H[id]) H[id] = o; };
+    Object.keys(chars).forEach(function (k) {
+      if (!mine(k)) return;
+      [['bags', 'in your bags'], ['bank', 'in your bank'], ['mail', 'in your mail']].forEach(function (p) { Object.keys(chars[k][p[0]] || {}).forEach(function (id) { add(id, { w: p[1] }); }); });
+    });
+    Object.keys(chars).forEach(function (k) {
+      var c = chars[k]; if (mine(k) || c.name === db.name) return;
+      var nm = c.name || k.split('-')[0];
+      ['bags', 'bank', 'mail'].forEach(function (p) { Object.keys(c[p] || {}).forEach(function (id) { add(id, { w: 'on ' + nm, alt: 1, who: nm }); }); });
+    });
+    return H;
+  };
+  // what to do about it: "equip it", "get it from the bank", "get it from your mail", "get it from Altname"
+  G.ownedLabel = function (o) {
+    return !o ? '' : o.w === 'in your bags' ? 'equip it' : o.w === 'in your bank' ? 'get it from the bank' : o.w === 'in your mail' ? 'get it from your mail' : 'get it from ' + (o.who || o.w.replace(/^on /, ''));
+  };
+  // the owned entries for these ids that you can really use: an item on another character that binds when picked up
+  // stays with them (our item data's bd 1 or 4), so it isn't yours. Fetches only the item files those alts' items are in.
+  G.ownedUsable = function (own, ids) {
+    var out = {}, alt = [];
+    (ids || []).forEach(function (id) { var o = own && own[id]; if (!o) return; if (o.alt) alt.push(+id); else out[id] = o; });
+    if (!alt.length) return Promise.resolve(out);
+    var sh = {}; alt.forEach(function (id) { sh[id % 100] = 1; });
+    return Promise.all(Object.keys(sh).map(function (n) { return fetch('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').then(function (r) { return r.json(); }).catch(function () { return {}; }); })).then(function (ds) {
+      var all = {}; ds.forEach(function (d) { for (var k in d) all[k] = d[k]; });
+      alt.forEach(function (id) { var x = all[id]; if (x && x.bd !== 1 && x.bd !== 4) out[id] = own[id]; });
+      return out;
+    });
+  };
   window.WSGEAR = G;
 })();
