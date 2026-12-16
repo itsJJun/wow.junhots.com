@@ -6,7 +6,9 @@
 //
 // KV key `census`: {snapshot, fetched, horde[60], trend[days][60], trendDays[days], classes{Warrior: n, ...}}
 //   horde = Horde characters on PvP realms per level (index = level - 1), trend = both factions per day (no faction split),
-//   classes = Horde characters on PvP realms per class.
+//   classes = Horde characters on PvP realms per class. alliance / aclasses = the same for the Alliance (16 Dec, board:
+//   "Alliance census and enchant demand": an Alliance visitor's Mat timing, Sell spare mats, Profession leveling, Tailoring
+//   finder and Enchants use these).
 //   Same numbers as level-census/fetch.py in the WoW Forever project.
 //
 // The census pages (CENSUS_PAGES) carry the census from build time inside `const MKT_DATA = {"snapshot":...,"horde":[...],
@@ -34,22 +36,24 @@ const counts = a => Array.isArray(a) && a.length === 60 && a.every(x => Number.i
 export function makeCensus(meta, lv) {
   const pvp = lv && lv.datasets && lv.datasets.pvp;
   if (!pvp || !DAY.test(lv.snapshotDate) || !Array.isArray(meta.combos) || !Array.isArray(meta.races)) throw new Error('census: unexpected shape');
-  const horde = new Array(60).fill(0), classes = {}, byClass = meta.datasets && meta.datasets.pvp && meta.datasets.pvp.counts;
+  const horde = new Array(60).fill(0), alliance = new Array(60).fill(0), classes = {}, aclasses = {}, byClass = meta.datasets && meta.datasets.pvp && meta.datasets.pvp.counts;
   meta.combos.forEach((cb, i) => {
     const race = meta.races[cb.race], row = pvp.counts[i] || [], cls = meta.classes && meta.classes[cb.class];
-    if (!race || race.faction !== 'Horde') return;
-    for (let l = 0; l < 60; l++) horde[l] += +row[l] || 0;
-    if (cls && /^[A-Za-z ]{2,20}$/.test(cls.name) && Array.isArray(byClass)) classes[cls.name] = (classes[cls.name] || 0) + (Math.round(+byClass[i]) || 0);
+    if (!race || (race.faction !== 'Horde' && race.faction !== 'Alliance')) return;
+    const H = race.faction === 'Horde', lvA = H ? horde : alliance, clA = H ? classes : aclasses;
+    for (let l = 0; l < 60; l++) lvA[l] += +row[l] || 0;
+    if (cls && /^[A-Za-z ]{2,20}$/.test(cls.name) && Array.isArray(byClass)) clA[cls.name] = (clA[cls.name] || 0) + (Math.round(+byClass[i]) || 0);
   });
-  if (Object.keys(classes).length < 5 || Object.values(classes).some(n => !Number.isInteger(n) || n < 0)) throw new Error('census: bad class counts');
+  const badCl = o => Object.keys(o).length < 5 || Object.values(o).some(n => !Number.isInteger(n) || n < 0);
+  if (badCl(classes) || badCl(aclasses)) throw new Error('census: bad class counts');
   const days = pvp.trend.days, trend = pvp.trend.classLevels.map(cl => {
     const a = new Array(60).fill(0);
     for (const c of cl) for (let l = 0; l < 60; l++) a[l] += +c[l] || 0;
     return a;
   });
-  if (!counts(horde) || horde.reduce((a, b) => a + b, 0) < 1000) throw new Error('census: too few characters');
+  if (!counts(horde) || horde.reduce((a, b) => a + b, 0) < 1000 || !counts(alliance) || alliance.reduce((a, b) => a + b, 0) < 1000) throw new Error('census: too few characters');
   if (!Array.isArray(days) || days.length !== trend.length || !days.every(d => DAY.test(d)) || !trend.every(counts)) throw new Error('census: bad trend');
-  return { snapshot: lv.snapshotDate, fetched: new Date().toISOString(), horde, trend, trendDays: days, classes };
+  return { snapshot: lv.snapshotDate, fetched: new Date().toISOString(), horde, alliance, trend, trendDays: days, classes, aclasses };
 }
 
 // Who plays (/census/, 5 Dec, wowf.io idea #18): the whole census, both factions, every race and class, per level.
@@ -81,10 +85,10 @@ export async function refreshCensus(env) {
   const old = await env.WOW.get('census', 'json');
   const lv = await get('census/levels');
   const full = await env.WOW.get('census:full', 'json');
-  if (old && old.classes && old.snapshot >= lv.snapshotDate && full && full.snapshot >= lv.snapshotDate) return old;
+  if (old && old.alliance && old.snapshot >= lv.snapshotDate && full && full.snapshot >= lv.snapshotDate) return old;
   const meta = await get('census');
   try { await env.WOW.put('census:full', JSON.stringify(makeFull(meta, lv))); } catch (e) { console.error(e); }   // never in the way of the pages' census
-  if (old && old.classes && old.snapshot >= lv.snapshotDate) return old;
+  if (old && old.alliance && old.snapshot >= lv.snapshotDate) return old;
   const c = makeCensus(meta, lv);
   await env.WOW.put('census', JSON.stringify(c));
   console.log('census', c.snapshot, c.horde.reduce((a, b) => a + b, 0));
@@ -104,7 +108,7 @@ export async function fullCensus(env, ctx) {
 
 export async function storedCensus(env, ctx) {
   const c = await env.WOW.get('census', { type: 'json', cacheTtl: 300 });
-  if (!c || !c.classes || Date.now() - Date.parse(c.snapshot + 'T17:00:00Z') > STALE_MS) {
+  if (!c || !c.alliance || Date.now() - Date.parse(c.snapshot + 'T17:00:00Z') > STALE_MS) {
     const t = +(await env.WOW.get('census:try', { cacheTtl: 60 })) || 0;
     if (Date.now() - t > RETRY_MS) ctx.waitUntil(refreshCensus(env).catch(e => console.error(e)));
   }
@@ -138,7 +142,7 @@ async function splice(body, c) {
     const j = buf.indexOf(0x5d, e + END.length); if (j < 0 || buf[j + 1] !== 0x2c) continue;   // "]," ends trendDays
     const m = OLD.exec(dec.decode(buf.subarray(i, j + 2)));
     if (!m || m[1] >= c.snapshot) break;   // not the expected shape, or the page is already as new
-    const fresh = enc.encode('const MKT_DATA = ' + JSON.stringify({ snapshot: c.snapshot, horde: c.horde, trend: c.trend, trendDays: c.trendDays }).slice(0, -1) + ',');
+    const fresh = enc.encode('const MKT_DATA = ' + JSON.stringify(c.alliance ? { snapshot: c.snapshot, horde: c.horde, alliance: c.alliance, trend: c.trend, trendDays: c.trendDays } : { snapshot: c.snapshot, horde: c.horde, trend: c.trend, trendDays: c.trendDays }).slice(0, -1) + ',');
     parts.push(buf.subarray(0, i), fresh, buf.subarray(j + 2));
     return new ReadableStream({
       async pull(ctl) {
@@ -173,7 +177,7 @@ export async function censusPage(request, env, ctx) {
   }
   if (HEAD_PAGES.includes(new URL(request.url).pathname)) {
     if (!c.classes) return new Response(res.body, { status: 200, headers: out });
-    const js = '<script>window.WF_CENSUS=' + JSON.stringify({ snapshot: c.snapshot, horde: c.horde, classes: c.classes }) + '</script>';
+    const js = '<script>window.WF_CENSUS=' + JSON.stringify({ snapshot: c.snapshot, horde: c.horde, classes: c.classes, alliance: c.alliance, aclasses: c.aclasses }) + '</script>';
     return new HTMLRewriter().on('head', { element(e) { e.append(js, { html: true }); } }).transform(new Response(res.body, { status: 200, headers: out }));
   }
   const b = await splice(res.body, c);

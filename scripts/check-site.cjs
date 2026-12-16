@@ -309,8 +309,9 @@ print(json.dumps([
     const robots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
     const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && /Sitemap: https:\/\/wow\.junhots\.com\/sitemap\.xml/.test(robots);
     const head = robots.split('Disallow: /\n')[0], missing = names.filter(n => !head.includes('User-agent: ' + n + '\n'));
-    for (const b of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'PerplexityBot', 'Bytespider']) if (!names.includes(b)) missing.push(b + ' (not in src/aibots.js)');
-    const bad = names.filter(n => /googlebot$|bingbot|facebookexternalhit|discord|slack|twitter|duckduckbot$|yandex|^applebot$/i.test(n));
+    for (const b of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'Bytespider', 'Meta-ExternalAgent', 'ChatGPT-User', 'Claude-User', 'Perplexity-User']) if (!names.includes(b)) missing.push(b + ' (not in src/aibots.js)');
+    // search engines, link previews and AI search indexers (Jun 16 Dec: AI search results may list the site, not read it)
+    const bad = names.filter(n => /googlebot$|bingbot|facebookexternalhit|discord|slack|twitter|duckduckbot$|yandex|^applebot$|searchbot|^perplexitybot$|^youbot$/i.test(n));
     !names.length || missing.length || bad.length || !want ? fail('aibots', '/robots.txt', !names.length ? 'no AI_BOTS list in src/aibots.js'
       : missing.length ? 'missing ' + missing.join(', ') + ' (run scripts/build_site.py)' : bad.length ? 'search/link-preview bot on the block list: ' + bad.join(', ') : 'lost "User-agent: * Allow: /" or the sitemap')
       : ok('aibots', '/robots.txt', names.length + ' AI bots told to stay out, everyone else allowed');
@@ -319,7 +320,10 @@ print(json.dumps([
     const req = ua => ({ headers: { get: k => k === 'user-agent' ? ua : null } });
     const BLOCK = ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
       'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)', 'CCBot/2.0 (https://commoncrawl.org/faq/)',
-      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
+      'Mozilla/5.0 (compatible; Google-Extended)', 'Mozilla/5.0 (compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)',
       'Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)',
       'meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)', 'Scrapy/2.11.2 (+https://scrapy.org)'];
     const ALLOW = ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -328,10 +332,13 @@ print(json.dumps([
       'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
       'Mozilla/5.0 (compatible; Applebot/0.1; +http://www.apple.com/go/applebot)', 'DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)',
       'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
-      'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'Twitterbot/1.0', 'curl/8.5.0', 'python-requests/2.32.3', 'Python-urllib/3.12', ''];
+      'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'Twitterbot/1.0', 'curl/8.5.0', 'python-requests/2.32.3', 'Python-urllib/3.12', '',
+      // AI search indexers: allowed, so AI search results list the site (Jun 16 Dec)
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +Claude-SearchBot@anthropic.com)', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)'];
     const wrong = [...BLOCK.filter(u => !aiBot(req(u), '/')).map(u => 'let in: ' + u.slice(0, 60)), ...ALLOW.filter(u => aiBot(req(u), '/')).map(u => 'blocked: ' + (u || '(no User-Agent)').slice(0, 60))];
     if (aiBot(req(BLOCK[0]), '/robots.txt')) wrong.push('robots.txt blocked for GPTBot (it must be able to read the rules)');
-    wrong.length ? fail('aibots', 'src/aibots.js', wrong.join(' | ')) : ok('aibots', 'src/aibots.js', BLOCK.length + ' AI bots get 403; browsers, test browsers, search engines, link previews, curl, python get in');
+    wrong.length ? fail('aibots', 'src/aibots.js', wrong.join(' | ')) : ok('aibots', 'src/aibots.js', BLOCK.length + ' AI bots get 403; browsers, test browsers, search engines, AI search indexers, link previews, curl, python get in');
     // wrangler.jsonc: the Worker runs only for its own routes; plain pages and files are served without it (request cap)
     const wr = fs.readFileSync(path.join(__dirname, '..', 'wrangler.jsonc'), 'utf8');
     const m = /"run_worker_first":\s*(\[[^\]]*\])/.exec(wr), pats = m ? JSON.parse(m[1]) : [];
@@ -349,8 +356,8 @@ print(json.dumps([
     if (process.env.BASE) {
       const get = async (p, ua) => { try { const r = await fetch(BASE + p, { headers: { 'user-agent': ua }, redirect: 'manual' }); return [r.status, await r.text()]; } catch (e) { return [0, String(e)]; } };
       const live = [];
-      for (const [p, ua, want] of [['quest/783/a-threat-within', BLOCK[0], 403], ['item/4306/silk-cloth', BLOCK[1], 403], ['api/health', BLOCK[2], 403],
-          ['robots.txt', BLOCK[0], 200], ['quest/783/a-threat-within', ALLOW[3], 200], ['item/4306/silk-cloth', ALLOW[4], 200], ['api/health', ALLOW[12], 200]]) {
+      for (const [p, ua, want] of [['quest/783/a-threat-within', BLOCK[0], 403], ['item/4306/silk-cloth', BLOCK[1], 403], ['quest/783/a-threat-within', BLOCK[5], 403], ['api/health', BLOCK[2], 403],
+          ['robots.txt', BLOCK[0], 200], ['quest/783/a-threat-within', ALLOW[ALLOW.length - 1], 200], ['quest/783/a-threat-within', ALLOW[3], 200], ['item/4306/silk-cloth', ALLOW[4], 200], ['api/health', ALLOW[12], 200]]) {
         const [st, body] = await get(p, ua);
         if (st !== want) live.push('/' + p + ' as ' + ua.slice(0, 40) + ' gave ' + st + ' (want ' + want + ')');
         else if (p === 'robots.txt' && !body.includes('User-agent: GPTBot')) live.push('live robots.txt has no GPTBot line');
@@ -3467,6 +3474,33 @@ print(json.dumps([
     (await ord()).length === 2 ? ok('talents', '/' + p, 'taking a point back takes its level off the order') : fail('talents', '/' + p, 'after a right-click: ' + JSON.stringify(await ord()));
     pg.errs.length || pg2.errs.length ? fail('talents', '/' + p, pg.errs.concat(pg2.errs).join(' | ')) : 0;
     await pg.context().close(); await pg2.context().close();
+  }
+
+  // ---- alliance: an Alliance visitor gets the Alliance census (16 Dec, board: "Alliance census and enchant demand"). The Worker
+  //      adds `alliance` to the pages' MKT_DATA and alliance + aclasses to Enchants' WF_CENSUS (src/census.js); here both are
+  //      put in by hand: a Human's Mat timing and Enchants count and name the Alliance, an Orc's stay Horde ----
+  console.log('alliance: Alliance census on Mat timing and Enchants');
+  {
+    const al = Array.from({ length: 60 }, (_, i) => (i < 20 ? 3000 : 500)), hd = Array.from({ length: 60 }, () => 1000);
+    const cls = n => ({ Warrior: n, Paladin: n, Hunter: n, Rogue: n, Priest: n, Shaman: n, Mage: n, Warlock: n, Druid: n });
+    for (const [race, fac] of [[1, 'Alliance'], [2, 'Horde']]) {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+      await ctx.addInitScript(([r, al, hd, a, h]) => { localStorage.setItem('wf-char', JSON.stringify({ level: 30, race: r, cls: 'MAGE' }));
+        window.WF_CENSUS = { snapshot: '2099-01-01', horde: hd, classes: h, alliance: al, aclasses: a }; }, [race, al, hd, cls(50000), cls(40000)]);
+      await ctx.route(/\/mat-timing\/$/, async r => { const res = await r.fetch(); const b = (await res.text()).replace(/("horde":\[[\d,]*\],)/, '$1"alliance":' + JSON.stringify(al) + ','); r.fulfill({ response: res, body: b }); });
+      await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!(window.MKT && document.getElementById('src').textContent)), 10000);
+      const mt = await pg.evaluate(() => ({ src: document.getElementById('src').textContent, h2: document.getElementById('wlFac').textContent, tot: MKT.total }));
+      const wantTot = (fac === 'Alliance' ? al : null);
+      const mOk = mt.src.includes('Census of ' + fac) && mt.h2.startsWith(fac) && (fac === 'Horde' ? !/Alliance/.test(mt.src) : mt.tot === wantTot.reduce((a, b) => a + b, 0));
+      mOk ? ok('alliance', '/mat-timing/', `${fac} visitor: "${mt.src.slice(0, 46)}…", ${mt.tot.toLocaleString('en-US')} characters`) : fail('alliance', '/mat-timing/', fac + ': ' + JSON.stringify(mt));
+      await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => /characters sampled/.test(document.getElementById('popnote').textContent)), 10000);
+      const en = await pg.evaluate(() => ({ lead: document.querySelector('.wf-lead').textContent, pop: document.getElementById('popnote').textContent, h2: [...document.querySelectorAll('.shead h2')].map(h => h.textContent).join('|') }));
+      const eOk = en.lead.includes('enchants ' + fac + ' players') && en.pop.includes(fac + ' characters') && en.h2.includes(fac + ' players on PvP realms') && (fac === 'Alliance' ? en.pop.startsWith('450,000') : en.pop.startsWith('360,000'));
+      eOk ? ok('alliance', '/enchants/', `${fac} visitor: "${en.pop.slice(0, 40)}…", lead and headings say ${fac}`) : fail('alliance', '/enchants/', fac + ': ' + JSON.stringify(en));
+      await ctx.close();
+    }
   }
 
   // ---- matcards: hover cards on crafting mats and Enchants sellers (16 Dec, board ask from 25 Nov). Profession leveling's
