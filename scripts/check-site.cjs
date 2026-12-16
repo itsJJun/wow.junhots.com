@@ -42,8 +42,8 @@
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
-//   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 and
-//            runs first for every page; browsers, search engines, link previews and our own jobs still get in
+//   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 on its own
+//            routes; plain pages never run the Worker (16 Dec outage: free plan cap); browsers, search engines, jobs get in
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
@@ -299,8 +299,9 @@ print(json.dumps([
   }
 
   // ---- aibots: AI crawlers kept off the site (Jun 16 Dec, "the way Wowhead does", as long as nothing breaks) ----
-  // robots.txt names every bot in src/aibots.js; the Worker runs first for pages so it can answer them 403, while
-  // search engines, link previews, browsers, test browsers and our own jobs still get everything.
+  // robots.txt names every bot in src/aibots.js; on the Worker's own routes (quest/item/recipe/census pages, /api) it
+  // answers them 403, while search engines, link previews, browsers, test browsers and our own jobs still get everything.
+  // Plain pages must NOT run the Worker: 16 Dec "/*" hit the Workers Free cap (100k requests a day) and took the site down.
   {
     console.log('aibots: AI crawlers blocked, everyone else allowed');
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'aibots.js'), 'utf8');
@@ -331,28 +332,30 @@ print(json.dumps([
     const wrong = [...BLOCK.filter(u => !aiBot(req(u), '/')).map(u => 'let in: ' + u.slice(0, 60)), ...ALLOW.filter(u => aiBot(req(u), '/')).map(u => 'blocked: ' + (u || '(no User-Agent)').slice(0, 60))];
     if (aiBot(req(BLOCK[0]), '/robots.txt')) wrong.push('robots.txt blocked for GPTBot (it must be able to read the rules)');
     wrong.length ? fail('aibots', 'src/aibots.js', wrong.join(' | ')) : ok('aibots', 'src/aibots.js', BLOCK.length + ' AI bots get 403; browsers, test browsers, search engines, link previews, curl, python get in');
-    // wrangler.jsonc: the Worker runs first for every page, and the "!" skips only cover pictures/fonts/styles
+    // wrangler.jsonc: the Worker runs only for its own routes; plain pages and files are served without it (request cap)
     const wr = fs.readFileSync(path.join(__dirname, '..', 'wrangler.jsonc'), 'utf8');
     const m = /"run_worker_first":\s*(\[[^\]]*\])/.exec(wr), pats = m ? JSON.parse(m[1]) : [];
     const glob = (g, p) => new RegExp('^' + g.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(p);
     const runs = p => pats.some(g => !g.startsWith('!') && glob(g, p)) && !pats.some(g => g.startsWith('!') && glob(g.slice(1), p));
-    const MUST = ['/', '/level-route/', '/gear-upgrades/', '/quest/783/a-threat-within', '/item/4306/silk-cloth', '/recipe/2385/brown-linen-vest', '/mat-timing/',
-      '/admin/', '/api/health', '/api/admin/ah', '/assets/char/char3d.js', '/assets/char/m/x', '/quest/data/index.json', '/data/updates.json', '/downloads/JunhotsGuide.zip'];
-    const SKIP = ['/favicon.svg', '/assets/og/home.jpg', '/assets/fonts/x.woff2', '/assets/i/abc', '/assets/icons/x.webp', '/assets/site.css'];
-    const wr2 = [...MUST.filter(p => !runs(p)).map(p => 'Worker skipped for ' + p), ...SKIP.filter(p => runs(p)).map(p => 'Worker runs for ' + p + ' (it would re-add Cross-Origin-Resource-Policy or cost requests)')];
+    const MUST = ['/quest/783/a-threat-within', '/item/4306/silk-cloth', '/recipe/2385/brown-linen-vest', '/mat-timing/', '/api/health', '/api/admin/ah', '/assets/char/char3d.js'];
+    const SKIP = ['/', '/level-route/', '/gear-upgrades/', '/admin/', '/robots.txt', '/data/updates.json', '/quest/data/index.json', '/item/data/x.json', '/recipe/data/x.json', '/downloads/JunhotsGuide.zip',
+      '/favicon.svg', '/assets/og/home.jpg', '/assets/fonts/x.woff2', '/assets/i/abc', '/assets/site.js', '/assets/site.css'];
+    const wr2 = [...MUST.filter(p => !runs(p)).map(p => 'Worker skipped for ' + p),
+      ...SKIP.filter(p => runs(p)).map(p => 'Worker runs for ' + p + ' (every page/file through the Worker hits the free plan\'s 100k requests a day: site down, 16 Dec)')];
+    if (m && /true/.test(m[1])) wr2.push('run_worker_first: true');
     !m ? fail('aibots', 'wrangler.jsonc', 'no run_worker_first list') : wr2.length ? fail('aibots', 'wrangler.jsonc', wr2.join(' | '))
-      : ok('aibots', 'wrangler.jsonc', 'Worker runs first for every page, /api, /assets/char; skips pictures, fonts, styles');
+      : ok('aibots', 'wrangler.jsonc', 'Worker only on its own routes; plain pages and files skip it (request cap)');
     // on a real site (preview or live): the Worker really answers
     if (process.env.BASE) {
       const get = async (p, ua) => { try { const r = await fetch(BASE + p, { headers: { 'user-agent': ua }, redirect: 'manual' }); return [r.status, await r.text()]; } catch (e) { return [0, String(e)]; } };
       const live = [];
-      for (const [p, ua, want] of [['', BLOCK[0], 403], ['level-route/', BLOCK[1], 403], ['quest/783/a-threat-within', BLOCK[3], 403], ['api/health', BLOCK[2], 403],
-          ['robots.txt', BLOCK[0], 200], ['', ALLOW[3], 200], ['level-route/', ALLOW[4], 200], ['', ALLOW[7], 200], ['', ALLOW[8], 200], ['api/health', ALLOW[12], 200]]) {
+      for (const [p, ua, want] of [['quest/783/a-threat-within', BLOCK[0], 403], ['item/4306/silk-cloth', BLOCK[1], 403], ['api/health', BLOCK[2], 403],
+          ['robots.txt', BLOCK[0], 200], ['quest/783/a-threat-within', ALLOW[3], 200], ['item/4306/silk-cloth', ALLOW[4], 200], ['api/health', ALLOW[12], 200]]) {
         const [st, body] = await get(p, ua);
         if (st !== want) live.push('/' + p + ' as ' + ua.slice(0, 40) + ' gave ' + st + ' (want ' + want + ')');
         else if (p === 'robots.txt' && !body.includes('User-agent: GPTBot')) live.push('live robots.txt has no GPTBot line');
       }
-      live.length ? fail('aibots', BASE, live.join(' | ')) : ok('aibots', BASE, 'AI bots get 403, robots.txt readable, Googlebot/Bingbot/link previews/python get 200');
+      live.length ? fail('aibots', BASE, live.join(' | ')) : ok('aibots', BASE, 'AI bots get 403 on Worker pages, robots.txt readable, Googlebot/Bingbot/python get 200');
     }
   }
 
