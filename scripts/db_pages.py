@@ -34,7 +34,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import db_cdb
 
 rows = lambda f: csv.DictReader(open(f, encoding='utf-8'))
-JUNK = re.compile(r'\b(test|unused|deprecated|nyi|zzold|placeholder|reuseme|debug)\b|^monster -|^\[|^zz|^tes |\(old\)', re.I)
+# ("High Test": High Test Eternium Fishing Line is a real Stranglethorn fishing prize)
+JUNK = re.compile(r'(?<!High )\btest\b|\b(unused|deprecated|nyi|zzold|placeholder|reuseme|debug)\b|^monster -|^\[|^zz|^tes |\(old\)|^template item$', re.I)   # (Template Item: a blank green chest with no icon, 12 Dec sweep)
 JUNK2 = re.compile(r'\bPH\b|^OLD\b|\bQA\b|\bDEV\b|^NPC |\bDNT\b|\bTMP\b|\bUNUSED\b|^\d+ (Green|Blue|Epic|Purple)\b')
 QUAL = {'poor': 0, 'common': 1, 'uncommon': 2, 'rare': 3, 'epic': 4, 'legendary': 5}
 SLOT = {1: 'Head', 2: 'Neck', 3: 'Shoulder', 4: 'Shirt', 5: 'Chest', 6: 'Waist', 7: 'Legs', 8: 'Feet', 9: 'Wrist', 10: 'Hands',
@@ -69,6 +70,14 @@ STATBITS = [('sta',), ('int',), ('spi',), ('str',), ('agi',), ('splpwr', 'spldmg
 DGI = {}   # dungeon name -> number in the item index's 'dg' list
 
 
+
+def dropped_report(rows):
+    """scripts/data/dropped-items.json: every item the junk filters leave out although Blizzard's Forever item data or the
+    auction house has it. The site checks ("item names") fail on any without a dev marker such as "Test ...", "Monster - ..."
+    or DEPRECATED, so a word filter can never quietly drop a real item (5 Dec: "test" took High Test Eternium Fishing Line)."""
+    open(os.path.join(REPO, 'scripts/data/dropped-items.json'), 'w').write(
+        '{\n"items": [\n' + ',\n'.join(json.dumps(r, ensure_ascii=False) for r in sorted(rows)) + '\n]\n}\n')   # (one per line)
+
 def slug(s):
     return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower().replace("'", ''))).strip('-') or 'item'
 
@@ -83,11 +92,12 @@ class SpellText:
         self.desc = {int(r['ID']): r['Description_lang'] for r in rows(os.path.join(OWN, 'Spell.csv'))}
         self.name = {int(r['ID']): r['Name_lang'] for r in rows(os.path.join(OWN, 'SpellName.csv'))}
         self.eff = collections.defaultdict(dict)
-        self.teach = {}
+        self.teach = {}; self.teach_all = {}
         for r in rows(os.path.join(OWN, 'SpellEffect.csv')):
             if r['DifficultyID'] not in ('0', ''): continue
             s = int(r['SpellID']); self.eff[s][int(r['EffectIndex'])] = r
-            if r['Effect'] == '36' and r['EffectTriggerSpell'] not in ('', '0'): self.teach[s] = int(r['EffectTriggerSpell'])
+            if r['Effect'] == '36' and r['EffectTriggerSpell'] not in ('', '0'):
+                self.teach[s] = int(r['EffectTriggerSpell']); self.teach_all.setdefault(s, []).append(int(r['EffectTriggerSpell']))   # one spell can teach two (Goblin Mortar + its rank)
         dur = {r['ID']: int(r['Duration']) for r in rows(os.path.join(EXTRA, 'SpellDuration.csv'))}
         self.dur = {}
         for r in rows(os.path.join(OWN, 'SpellMisc.csv')):
@@ -197,6 +207,9 @@ def main():
     QD = json.load(open(os.path.join(SRC, 'level-route/qdb-28nov-questie.json')))
     QI, QN, QO = QD['Item'], QD['Npc'], QD['Object']
     NPCS = json.load(open(os.path.join(PUB, 'data/npcs.json')))
+    if os.path.exists(os.path.join(PUB, 'data/npcs-mobs.json')):   # mobs that drop or sell things (scripts/npc_mobs.py): cards on item/recipe pages
+        _m = json.load(open(os.path.join(PUB, 'data/npcs-mobs.json')))
+        for _k in ('z', 'n'): NPCS[_k] = {**_m[_k], **NPCS[_k]}
     CD = db_cdb.load()
     PL = json.load(open(os.path.join(SRC, 'profession-leveling/data.json')))
     AREA = {int(r['ID']): r['AreaName_lang'] for r in rows(os.path.join(OWN, 'AreaTable.csv'))}
@@ -208,14 +221,16 @@ def main():
     def raw(i):
         return HOT.get(i) or (num_row(SPARSE[i]) if i in SPARSE else None)
     ids = sorted(set(SPARSE) | set(HOT))
-    base = {}
+    base, DROPPED = {}, []
     for i in ids:
         h = raw(i); it = ITEM.get(i)
         if not h or not it: continue
         n = (h.get('Display_lang') or '').strip()
+        if n and (JUNK.search(n) or JUNK2.search(n)) and (i in API or i in AH_SEEN or str(i) in AH_SEEN): DROPPED.append([i, n])
         if not n or JUNK.search(n) or JUNK2.search(n): continue
         base[i] = h
     print('  %d items with a name' % len(base))
+    dropped_report(DROPPED)
 
     # ---- quests (our quest pages): rewards, objectives, starts, route levels
     QREW, QNEED, QSTART, QROUTE = collections.defaultdict(list), collections.defaultdict(list), {}, {}
@@ -356,14 +371,16 @@ def main():
                 crk = [int(CD['IRS'].get(str(pid)) or 0) for pid in TAUGHT_BY.get(sp, [])]
                 if crk and max(crk) and max(crk) != max(rk): RECIPES[sp]['lc'] = max(crk)
     # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
-    CTRAIN = {ST.teach.get(int(t), int(t)) for t in CD['T']}
+    SKILLN = {int(r['ID']): r['DisplayName_lang'] for r in rows(os.path.join(OWN, 'SkillLine.csv'))}
+    TEACHES = lambda t: ST.teach_all.get(int(t)) or ([CD['LRN'][str(t)]] if str(t) in CD['LRN'] else [int(t)])   # Forever's files first, then Classic's learn spells
+    CTRAIN = {x for t in CD['T'] for x in TEACHES(t)}
     # Forever trainer prices: What's Training addon's Forever recipe files (MIT, notice in public/recipe/data/WhatsTraining-LICENSE.txt),
     # read by the Junhots Recipes builder into one table so the site and the addon show the same price
     WTP = json.load(open(os.path.join(SRC, 'recipes-addon/tools/data/wt_trainer_prices.json')))
     TRAIN = collections.defaultdict(list)
     for t, l in CD['T'].items():
-        learned = ST.teach.get(int(t), int(t))
-        for npc, cost, rs, rv, rl in l: TRAIN[learned].append([npc, cost, rv, rl])
+        for learned in TEACHES(t):
+            for npc, cost, rs, rv, rl in l: TRAIN[learned].append([npc, cost, rv, rl])
     print('  %d recipes, %d recipe items' % (len(RECIPES), len(TEACH)))
 
     # ---- tooltip
@@ -595,16 +612,34 @@ def main():
         if r.get('tools'): x['tools'] = r['tools']
         # "New in Forever" only when Classic has no pattern or trainer for it (craft_extra.py marks every craft it copies back new)
         if r.get('new') and not any(str(pid) in CD['IRS'] for pid in TAUGHT_BY.get(sp, [])) and sp not in CTRAIN: x['new'] = 1
-        if r.get('src') == 'trainer' or (sp in TRAIN and not TAUGHT_BY.get(sp)):
+        # how you learn it, each from evidence (board 5 Dec: no unproven "trainer" labels):
+        #   AcquireMethod 1 in the game's SkillLineAbility = it comes with the profession (Apprentice); a trainer only when
+        #   Forever's trainer list (What's Training) or Classic's trainer data has it; else the recipe item that teaches it
+        if any(int(a.get('AcquireMethod') or 0) == 1 for a in SLA.get(sp, [])):
+            x['how'] = {'t': 'start'}
+        elif str(sp) in WTP or (sp in TRAIN and (r.get('src') == 'trainer' or not TAUGHT_BY.get(sp))):
             t = TRAIN.get(sp) or []
             costs = sorted({c[1] for c in t})
-            x['how'] = {'t': 'trainer'}
+            x['how'] = {'t': 'trainer', 'ev': 'f' if str(sp) in WTP else 'c'}   # evidence: Forever trainer list, or Classic trainer data
             if str(sp) in WTP: x['how']['cost'] = WTP[str(sp)]['copper']; x['how']['cf'] = 1   # Forever's trainer price wins
             elif costs: x['how']['cost'] = costs[0]
             if t: x['how']['rq'] = max(c[2] for c in t)
         else:
             pids = TAUGHT_BY.get(sp) or ([how['pid']] if how.get('pid') else [])
             x['how'] = {'t': 'item'}
+            # no recipe item: a quest that gives it, or an NPC who teaches it when you talk to them (Classic data, board 5 Dec)
+            lsp = [str(sp)] + [l for l, v in CD['LRN'].items() if v == sp]
+            gq = [q for l in lsp for q in CD['QRS'].get(l, [])]
+            gn = [n for l in lsp for n in CD['GSP'].get(l, [])]
+            if not pids and gq:
+                x['how'] = {'t': 'quest', 'q': [QNAME.get(q[0]) or [q[0], q[1], '', 0, ''] for q in {q[0]: q for q in gq}.values()][:6]}
+            elif not pids and gn:
+                x['how'] = {'t': 'npc', 'n': [npc_info(n) for n in dict.fromkeys(g[0] for g in gn)][:4]}
+                nd = gn[0][1]   # what the first NPC asks before teaching it (Classic gossip conditions), named only when plain
+                if nd: x['how']['need'] = [(['q', QNAME[k[1]][1], k[1], QNAME[k[1]][2]] if k[1] in QNAME else ['q', k[2], 0, '']) if k[0] == 'q'
+                                           else ['s', '%s %d' % (SKILLN.get(k[1], ''), k[2])] if k[0] == 's' else ['k', k[2]] for k in nd
+                                           if (k[0] != 's' or SKILLN.get(k[1])) and k[-1]]
+            if x['how']['t'] in ('quest', 'npc') and x['l'] <= 1 and (x.get('sk') or [0])[0] > 1: x['l'] = x['sk'][0]   # game files say 1: the skill colours say when it turns orange
             if pids and cardc(pids[0]):
                 pid = pids[0]; x['how']['it'] = cardc(pid)
                 pi = items.get(pid) or {}
@@ -618,7 +653,21 @@ def main():
         recs[sp] = x
         hb = {'trainer': 1}.get(x['how']['t'], 0) | (2 if x['how'].get('v') else 0) | (4 if x['how'].get('d') or x['how'].get('b') else 0) | (8 if x['how'].get('q') else 0)
         rindex[sp] = [x['n'], x['p'], x['l'], (x.get('it') or [0, '', 1, x['ic']])[3] or x['ic'], (x.get('it') or [0, '', r.get('q') and QUAL.get(r['q'], 1) or 1])[2], hb, x['cat'], x['sl'], (x.get('it') or [0])[0], (x.get('it') or [0, 0, 0, 0, 1])[4], [[a[0], a[4], a[5]] for a in x['r']]]
-        if x.get('cd'): rindex[sp].append(x['cd'][0])
+        # [11] cooldown seconds (0 = none), [12] the skill colours [yellow, green, grey] (16 Dec: the Recipes list shows the
+        # orange-yellow-green-grey strip, and with your game file the colour the recipe is for you, as the trainer shows it)
+        rindex[sp].append(x['cd'][0] if x.get('cd') else 0)
+        rindex[sp].append(list(x.get('sk') or []))
+
+    # a box named under "Comes in" gets its own page too, with what's inside (12 Dec sweep: 1,368 "Comes in" links to
+    # 149 boxes went to a 404 page: Sturdy Junkbox, the Darkmoon prizes, Message in a Bottle, Small Locked Chest...)
+    inside = collections.defaultdict(list)
+    for i in sorted(keep):
+        for r in (items[i].get('src') or {}).get('ct') or []: inside[r[0]].append(cardc(i) + [r[4]])
+    for c, got in inside.items():
+        if c not in items: continue
+        items[c]['in'] = sorted(got, key=lambda r: (-(r[4] or 0), r[1]))[:100]
+        if len(got) > 100: items[c]['inn'] = len(got)
+        keep.add(c)
 
     # ---- write
     for d in ('item/data', 'recipe/data'): os.makedirs(os.path.join(PUB, d), exist_ok=True)
@@ -673,6 +722,12 @@ def main():
                 ss.append(['c', craft_lv(sr.get('sk')), 0, 0, sr['p'], sr.get('sk') or 0, 1 if sr.get('bop') else 0])
             elif t == 'b':
                 ss.append(['b', 0, 0, 0])
+            elif t == 'r':   # a world rare's own loot: [kind, its level, 0, 0, rare, zone, npc id, Rares page zone key]
+                ss.append(['r', (sr.get('lv') or [0])[0], 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')), sr['id'], sr.get('zk') or ''])
+            elif t == 'v':   # [kind, level, side, class mask, vendor, zone, [faction name, standing] or 0, price]
+                rp = sr.get('rp')
+                ss.append(['v', 0, sr.get('sd') if sr.get('sd') in (1, 2) else 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')),
+                           [GDB.get('fac', {}).get(str(rp[0]), ''), rp[1]] if rp else 0, sr.get('p') or 0])
         if not ss: continue
         e = [g['st'], g['w'][0] if g.get('w') else 0, g['w'][1] if g.get('w') else 0, g.get('cm') or 0, ss]
         if g.get('rs'): e.append(g['rs'])

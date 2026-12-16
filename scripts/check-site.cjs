@@ -10,6 +10,8 @@
 //            time) and single-file Load (twice, same file); each page loads site.js once; each page's own Load
 //            buttons twice with the same file, a linked WoW folder's Refresh 3 times,
 //            and a pick that lands after the menu was redrawn while the file picker was open
+//   sweep    data accuracy (board sweep 12 Dec): every chain and item link opens a page, every place has its zone map and
+//            every spot sits inside it (quests and NPC cards), every item has its name and icon; a box's page lists what's inside
 //   quests   the Quests page (4 Dec): every quest listed, name search, filters kept in the address and after a reload,
 //            sorting, and a game file ticks done quests and sets the class; Zones by level: ranges, faction, a zone opens its quests
 //   items    item and recipe pages (5 Dec): an item page shows the game's tooltip, where to get it and what it is for;
@@ -20,17 +22,29 @@
 //            Profession leveling Silk Cloth, rows add up, trend tile, skill 300 = Done; Felblood Soul Bag; hover cards;
 //            account-wide Auctionator; character GearSnapshot; linked folder re-reads), from the 4 Dec audit
 //   talents  the Talent planner's build order (4 Dec): a level per point in click order, kept in the shared link
+//   tchanges the Talent planner's Classic changes (12 Dec): changed/new dots, Classic text in the tooltip, gone talents, data guards
+//   world    the World map (5 Dec): flight routes, boats, zeppelins, the tram; faction and layers kept in the address; a zone opens;
+//            flight master and quest giver cards (/way); phone
+//   tips     a quest page's Good to know lines (5 Dec): timed, escort, single spawns, best drop, same-monster quests, phone
 //   chain    a quest page's chain (4 Dec, Jun saw "The Rise of the Machines › The Rise of the Machines"): numbered steps in
 //            order, a repeated name says Part N of M, any-order steps share a number, long chains fold, your file ticks done
+//   mine     Your quests (12 Dec): your file's chains sorted into go on / ready / waiting / left behind, the next quest and where
 //   gather   the Gathering map (5 Dec): herbs and ores per zone, real ground tiles on zoom, shared spots, picks kept in the
 //            address, skill colours from your file
 //   profinfo Profession leveling's rank strip, Classic training cost, your trainer on a city map, level warnings, pairs with (5 Dec)
 //   updates  the Updates list stays newest first (5 Dec)
+//   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
+//   mylevel  your Gear Snapshot file sets My character's level and class: Home's next steps and every tool follow a level 60 file (8 Dec)
+//   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
+//   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
+//   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
+//   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 on its own
+//            routes; plain pages never run the Worker (16 Dec outage: free plan cap); browsers, search engines, jobs get in
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
@@ -39,6 +53,8 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const { chromium } = require('playwright');
 
 const ROOT = path.join(__dirname, '..', 'public');
+// the Guide's people whose real spot is off their zone map (out at sea): may sit past the map's edge; "seaspots" checks them
+const SEA = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'data/guide-npc-spots.json'), 'utf8'))).filter(k => !k.startsWith('_')));
 const fails = [];
 const fail = (check, page, msg) => { fails.push(`${check} ${page}: ${msg}`); console.log(`  ✗ ${check} ${page}: ${msg}`); };
 const ok = (check, page, msg) => console.log(`  ✓ ${check} ${page}${msg ? ': ' + msg : ''}`);
@@ -90,6 +106,18 @@ fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1
 const GSPEC = path.join(TMP, 'gspec', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GSPEC));
 fs.writeFileSync(GSPEC, gearText(Math.floor(Date.now() / 1000) - 600).replace('["class"] = "WARLOCK",\n["race"] = "Orc",', '["class"] = "DRUID",\n["race"] = "Tauren",\n["addon"] = "1.16",\n["spec"] = "bear",\n["specFrom"] = "gear-you",'));
 fs.writeFileSync(SINGLE, snapText(1795000000));
+// Dungeons Tier 0: a level 58 Warlock wearing Dreadmist Mask, Bracers and Belt, the Robe in the bags; an alt's bank has
+// Dreadmist Wraps (binds when equipped: counts) and Dreadmist Mantle (binds on pickup: an alt can't pass it over, so it doesn't)
+const TIER0 = path.join(TMP, 'tier0', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TIER0));
+fs.writeFileSync(TIER0, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 58,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n` +
+  `["gear"] = {\n[1] = {\n["id"] = 16698,\n},\n[9] = {\n["id"] = 16703,\n},\n[6] = {\n["id"] = 16702,\n},\n},\n` +
+  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[16700] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[16701] = 1,\n[16705] = 1,\n},\n},\n},\n},\n}\n`);
+// Jun's character at level 60 (8 Dec: Home still said "Warlock 35, Level 35 to 60" from a level typed once), and the same
+// character's blank save from a loading screen, which must not undo it
+const L60 = path.join(TMP, 'l60', 'GearSnapshot.lua'), L60B = path.join(TMP, 'l60b', 'GearSnapshot.lua');
+fs.mkdirSync(path.dirname(L60)); fs.mkdirSync(path.dirname(L60B));
+fs.writeFileSync(L60, gearText(1795600000).replace('["level"] = 40,', '["level"] = 60,'));
+fs.writeFileSync(L60B, gearText(1795600100, true).replace('["level"] = 40,', '["level"] = 0,').replace('["class"] = "WARLOCK",\n', ''));
 // gathering map: a character with Herbalism 150 and Mining 80
 const GATHER = path.join(TMP, 'gather', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GATHER));
 fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n["skills"] = {\n["Herbalism"] = 150,\n["Mining"] = 80,\n},\n}\n`);
@@ -97,7 +125,12 @@ fs.writeFileSync(GATHER, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] 
 const DUNQ = path.join(TMP, 'dunq', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(DUNQ));
 // wearing Robe of Evocation and Subterranean Cape (Ragefire Chasm drops), nothing on the wrists or in the hands
 fs.writeFileSync(DUNQ, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 15,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n[5] = {\n["id"] = 14150,\n},\n[15] = {\n["id"] = 14149,\n},\n[16] = {\n["id"] = 1928,\n},\n},\n` +
-  `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n}\n`);
+  `["quests"] = {\n["done"] = {\n5723,\n},\n["log"] = {\n{\n["id"] = 5722,\n},\n{\n["id"] = 5728,\n["ready"] = true,\n},\n},\n["inLog"] = 2,\n["logTime"] = 1795300000,\n["doneTime"] = 1795300000,\n},\n` +
+  // your loot log (Gear Snapshot 1.9+): Bazzalan looted 4 times, Satyrskin Cloak seen twice, Linen Cloth (white) and a cape off another boss's list
+  // bags (Gear Snapshot 1.7+): Satyrskin Cloak (an upgrade) already in this character's bags, Chasm Walkers and Crystalline
+  // Cuffs (soulbound: an upgrade an alt can't pass over, so it stays "for you") in an alt's bank
+  `["bags"] = {\n["chars"] = {\n["Testchar-"] = {\n["name"] = "Testchar",\n["bags"] = {\n[273005] = 1,\n},\n},\n["Altchar-"] = {\n["name"] = "Altchar",\n["bank"] = {\n[273007] = 1,\n[14148] = 1,\n},\n},\n},\n},\n` +
+  `["loot"] = {\n["m"] = {\n[11519] = {\n["n"] = 4,\n["c"] = 120,\n["i"] = {\n[273005] = 2,\n[2589] = 3,\n[14149] = 1,\n},\n},\n},\n},\n}\n`);
 // a level 40 Warlock with no points in Demonology (Class macros: a talent macro it can't have greys out, 5 Dec)
 const TALF = path.join(TMP, 'talf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TALF));
 fs.writeFileSync(TALF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n},\n` +
@@ -123,6 +156,13 @@ fs.writeFileSync(SPT, fs.readFileSync(SPF, 'utf8').replace('["time"] = 179550000
 // a level 12 Warlock holding Felweaver's Staff and nothing else (Rares: loot that's an upgrade for you, 5 Dec)
 const UPF = path.join(TMP, 'upf', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(UPF));
 fs.writeFileSync(UPF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = 12,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795400000,\n["gear"] = {\n[16] = {\n["id"] = 284287,\n["name"] = "Felweaver's Staff",\n},\n},\n}\n`);
+// an upgrade you already own (board, 5 Dec): bags on this character and another one, added to a game file
+const bagsLua = (own, alt) => `["bags"] = {\n["chars"] = {\n["Testchar-Forever"] = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["bags"] = {\n${own.map(i => `[${i}] = 1,\n`).join('')}},\n},\n` +
+  (alt ? `["Altchar-Forever"] = {\n["name"] = "Altchar",\n["realm"] = "Forever",\n["bags"] = {\n${alt.map(i => `[${i}] = 1,\n`).join('')}},\n},\n` : '') + `},\n},\n`;
+const withBags = (text, own, alt) => text.replace(/\}\n$/, bagsLua(own, alt) + '}\n');
+const OWNF = n => { const f = path.join(TMP, 'own' + n, 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(f), { recursive: true }); return f; };
+// Rares: Shal'ma's Shawl in your bags, Geolord's Mitts (binds when equipped) on Altchar
+const UPF2 = OWNF('r'); fs.writeFileSync(UPF2, withBags(fs.readFileSync(UPF, 'utf8'), [286746], [284323]));
 // Waylaid Crates: 25 Tin Ore in the bags (fills Apprentice Ore's Tin Ore bundle), 5 Copper Ore in the bank
 const CRATES = path.join(TMP, 'crates', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(CRATES));
 fs.writeFileSync(CRATES, `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 30,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = 1795300000,\n["gear"] = {\n},\n` +
@@ -192,6 +232,139 @@ function pages() {
     if (twice.length) pg.errs.push('loads ' + twice.join(', ') + ' more than once');
     pg.errs.length ? fail('errors', '/' + p, pg.errs.join(' | ')) : pg.missing.length ? fail('errors', '/' + p, 'missing files: ' + [...new Set(pg.missing)].slice(0, 5).join(', ')) : ok('errors', '/' + p);
     await pg.context().close();
+  }
+
+  // ---- shards: AH history in 100 small files per house (6 Dec, phone speed): the price job splits it, the Worker stores and serves
+  // one shard by path, and the shards together are the full history row for row (pages fall back to the full file) ----
+  {
+    console.log('shards: price job history shards -> Worker -> same rows as the full history');
+    const { execFileSync } = require('child_process'), zlib = require('zlib'), os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'shards-'));
+    // synthetic history for two houses (no real data): 300 items, 14 days, some empty fields like the real file
+    execFileSync('python3', ['-c', `
+import sys, json; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B
+snap, out = 1796526303, ${JSON.stringify(tmp)}
+secs = []
+for h in (113, 114):
+    hist = {i * 37 + h: {2520 + d: [100 * i + d, (200 * i + d) if d % 3 else None, i % 7, d % 4 or None, 0, None] for d in range(14 if i % 5 else 3)} for i in range(1, 301)}
+    secs.append((h, B.history_text(snap, h, hist)))
+open(out + '/full.json', 'w').write(json.dumps(dict((str(h), t) for h, t in secs)))
+open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(snap, h, t)) for h, t in secs]))
+`]);
+    const full = JSON.parse(fs.readFileSync(path.join(tmp, 'full.json'), 'utf8')), bin = fs.readFileSync(path.join(tmp, 's.bin'));
+    fs.copyFileSync(path.join(__dirname, '..', 'src', 'bliz.js'), path.join(tmp, 'bliz.mjs'));   // as .mjs: no module-type warning
+    const W = await import(require('url').pathToFileURL(path.join(tmp, 'bliz.mjs')).href);
+    const kv = {}, env = { WOW: {
+      getWithMetadata: async (k, o) => { const v = kv[k]; return v ? { value: (o && o.type) === 'arrayBuffer' ? v.buf : { cancel: async () => {} }, metadata: v.meta } : { value: null, metadata: null }; },
+      put: async (k, buf, o) => { kv[k] = { buf, meta: o.metadata }; } } };
+    const ab = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
+    const st = await W.storeBundle({ arrayBuffer: async () => ab }, env, new URL('https://x/api/admin/bliz?r=us&k=s'));
+    const bad = await W.storeBundle({ arrayBuffer: async () => ab.slice(0, 40000) }, env, new URL('https://x/api/admin/bliz?r=us&k=s'));
+    const errs = [];
+    for (const h of ['113', '114']) {
+      const rows = [];
+      for (let s = 0; s < 100; s++) {
+        const res = await W.shard(env, 'us', h, s);
+        if (!res || res.headers.get('x-as-of') !== '1796526303') { errs.push(h + '/' + s + ' missing'); continue; }
+        const t = zlib.gunzipSync(Buffer.from(await res.arrayBuffer())).toString(), L = t.split('\n').filter(Boolean);
+        if (!/^#1796526303,\d+,\d+$/.test(L[0]) || +L[0].split(',')[2] !== L.length - 1 || L.slice(1).some(l => +l.split(',')[1] % 100 !== s)) errs.push(h + '/' + s + ' wrong rows');
+        rows.push(...L.slice(1));
+      }
+      const want = full[h].split('\n').slice(1).filter(Boolean);
+      if (rows.slice().sort().join('\n') !== want.slice().sort().join('\n')) errs.push(h + ': shards != full history (' + rows.length + ' vs ' + want.length + ' rows)');
+    }
+    const none = await W.shard(env, 'us', '999', 3), off = await W.shard(env, 'us', '113', 100);
+    st.status === 200 && st.body.houses === 2 && bad.status === 400 && !none && !off && !errs.length
+      ? ok('shards', 'price job + /api/blizhs', '2 houses × 100 shards, merged = the full history row for row; a cut upload is refused; unknown house or shard 100 = none')
+      : fail('shards', 'price job + /api/blizhs', JSON.stringify({ st, bad: bad.status, none: !!none, off: !!off, errs: errs.slice(0, 5) }));
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  // ---- sold: the price job's sold count (ground truth from a player's own auctions, 2 + 6 Dec): an item with a random "of the X"
+  // that sold is not read as taken down because another "of the X" copy was cheaper or listed again ----
+  {
+    const { execFileSync } = require('child_process');
+    const got = execFileSync('python3', ['-c', `
+import sys, json; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B
+v = lambda prev, cur: [r[4] for r in sorted((lambda L: (B.sold_units(prev, cur, L), L)[1])([]))]
+print(json.dumps([
+  v({1: (10086, 1, 10799, 3, (7,)), 2: (10086, 1, 9000, 3, (6,))}, {2: (10086, 1, 9000, 3, (6,))}),
+  v({1: (10086, 1, 10799, 3, (6,)), 2: (10086, 1, 9000, 3, (6,))}, {2: (10086, 1, 9000, 3, (6,))}),
+  v({1: (4088, 1, 22000, 3, (100,))}, {9: (4088, 1, 21000, 3, (200,))}),
+  v({1: (4088, 1, 22000, 3, (100,))}, {9: (4088, 1, 21000, 3, (100,))}),
+  v({1: (4306, 20, 200, 3)}, {1: (4306, 15, 200, 3)}),
+  v({1: (4306, 20, 200, 1)}, {})]))`]).toString().trim();
+    const want = JSON.stringify([['sold'], ['cheaper'], ['sold'], ['relist'], ['part'], ['out']]);
+    JSON.stringify(JSON.parse(got)) === want ? ok('sold', 'price job sold_units', 'other "of the X" copies never hide a sale; same copy = cheaper / relist; part; out')
+      : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
+  }
+
+  // ---- aibots: AI crawlers kept off the site (Jun 16 Dec, "the way Wowhead does", as long as nothing breaks) ----
+  // robots.txt names every bot in src/aibots.js; on the Worker's own routes (quest/item/recipe/census pages, /api) it
+  // answers them 403, while search engines, link previews, browsers, test browsers and our own jobs still get everything.
+  // Plain pages must NOT run the Worker: 16 Dec "/*" hit the Workers Free cap (100k requests a day) and took the site down.
+  {
+    console.log('aibots: AI crawlers blocked, everyone else allowed');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'aibots.js'), 'utf8');
+    const names = [...src.split('export const AI_BOTS = [')[1].split('];')[0].matchAll(/^  '([^']+)',$/gm)].map(m => m[1]);
+    const robots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
+    const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && /Sitemap: https:\/\/wow\.junhots\.com\/sitemap\.xml/.test(robots);
+    const head = robots.split('Disallow: /\n')[0], missing = names.filter(n => !head.includes('User-agent: ' + n + '\n'));
+    for (const b of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'Bytespider', 'Meta-ExternalAgent', 'ChatGPT-User', 'Claude-User', 'Perplexity-User']) if (!names.includes(b)) missing.push(b + ' (not in src/aibots.js)');
+    // search engines, link previews and AI search indexers (Jun 16 Dec: AI search results may list the site, not read it)
+    const bad = names.filter(n => /googlebot$|bingbot|facebookexternalhit|discord|slack|twitter|duckduckbot$|yandex|^applebot$|searchbot|^perplexitybot$|^youbot$/i.test(n));
+    !names.length || missing.length || bad.length || !want ? fail('aibots', '/robots.txt', !names.length ? 'no AI_BOTS list in src/aibots.js'
+      : missing.length ? 'missing ' + missing.join(', ') + ' (run scripts/build_site.py)' : bad.length ? 'search/link-preview bot on the block list: ' + bad.join(', ') : 'lost "User-agent: * Allow: /" or the sitemap')
+      : ok('aibots', '/robots.txt', names.length + ' AI bots told to stay out, everyone else allowed');
+    // the Worker's own test: who is blocked
+    const { aiBot } = await import(path.join(__dirname, '..', 'src', 'aibots.js'));
+    const req = ua => ({ headers: { get: k => k === 'user-agent' ? ua : null } });
+    const BLOCK = ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)', 'CCBot/2.0 (https://commoncrawl.org/faq/)',
+      'Mozilla/5.0 (compatible; Google-Extended)', 'Mozilla/5.0 (compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)',
+      'Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)',
+      'meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)', 'Scrapy/2.11.2 (+https://scrapy.org)'];
+    const ALLOW = ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.6778.33 Safari/537.36',
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
+      'Mozilla/5.0 (compatible; Applebot/0.1; +http://www.apple.com/go/applebot)', 'DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)',
+      'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
+      'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'Twitterbot/1.0', 'curl/8.5.0', 'python-requests/2.32.3', 'Python-urllib/3.12', '',
+      // AI search indexers: allowed, so AI search results list the site (Jun 16 Dec)
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +Claude-SearchBot@anthropic.com)', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)'];
+    const wrong = [...BLOCK.filter(u => !aiBot(req(u), '/')).map(u => 'let in: ' + u.slice(0, 60)), ...ALLOW.filter(u => aiBot(req(u), '/')).map(u => 'blocked: ' + (u || '(no User-Agent)').slice(0, 60))];
+    if (aiBot(req(BLOCK[0]), '/robots.txt')) wrong.push('robots.txt blocked for GPTBot (it must be able to read the rules)');
+    wrong.length ? fail('aibots', 'src/aibots.js', wrong.join(' | ')) : ok('aibots', 'src/aibots.js', BLOCK.length + ' AI bots get 403; browsers, test browsers, search engines, AI search indexers, link previews, curl, python get in');
+    // wrangler.jsonc: the Worker runs only for its own routes; plain pages and files are served without it (request cap)
+    const wr = fs.readFileSync(path.join(__dirname, '..', 'wrangler.jsonc'), 'utf8');
+    const m = /"run_worker_first":\s*(\[[^\]]*\])/.exec(wr), pats = m ? JSON.parse(m[1]) : [];
+    const glob = (g, p) => new RegExp('^' + g.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(p);
+    const runs = p => pats.some(g => !g.startsWith('!') && glob(g, p)) && !pats.some(g => g.startsWith('!') && glob(g.slice(1), p));
+    const MUST = ['/quest/783/a-threat-within', '/item/4306/silk-cloth', '/recipe/2385/brown-linen-vest', '/mat-timing/', '/api/health', '/api/admin/ah', '/assets/char/char3d.js'];
+    const SKIP = ['/', '/level-route/', '/gear-upgrades/', '/admin/', '/robots.txt', '/data/updates.json', '/quest/data/index.json', '/item/data/x.json', '/recipe/data/x.json', '/downloads/JunhotsGuide.zip',
+      '/favicon.svg', '/assets/og/home.jpg', '/assets/fonts/x.woff2', '/assets/i/abc', '/assets/site.js', '/assets/site.css'];
+    const wr2 = [...MUST.filter(p => !runs(p)).map(p => 'Worker skipped for ' + p),
+      ...SKIP.filter(p => runs(p)).map(p => 'Worker runs for ' + p + ' (every page/file through the Worker hits the free plan\'s 100k requests a day: site down, 16 Dec)')];
+    if (m && /true/.test(m[1])) wr2.push('run_worker_first: true');
+    !m ? fail('aibots', 'wrangler.jsonc', 'no run_worker_first list') : wr2.length ? fail('aibots', 'wrangler.jsonc', wr2.join(' | '))
+      : ok('aibots', 'wrangler.jsonc', 'Worker only on its own routes; plain pages and files skip it (request cap)');
+    // on a real site (preview or live): the Worker really answers
+    if (process.env.BASE) {
+      const get = async (p, ua) => { try { const r = await fetch(BASE + p, { headers: { 'user-agent': ua }, redirect: 'manual' }); return [r.status, await r.text()]; } catch (e) { return [0, String(e)]; } };
+      const live = [];
+      for (const [p, ua, want] of [['quest/783/a-threat-within', BLOCK[0], 403], ['item/4306/silk-cloth', BLOCK[1], 403], ['quest/783/a-threat-within', BLOCK[5], 403], ['api/health', BLOCK[2], 403],
+          ['robots.txt', BLOCK[0], 200], ['quest/783/a-threat-within', ALLOW[ALLOW.length - 1], 200], ['quest/783/a-threat-within', ALLOW[3], 200], ['item/4306/silk-cloth', ALLOW[4], 200], ['api/health', ALLOW[12], 200]]) {
+        const [st, body] = await get(p, ua);
+        if (st !== want) live.push('/' + p + ' as ' + ua.slice(0, 40) + ' gave ' + st + ' (want ' + want + ')');
+        else if (p === 'robots.txt' && !body.includes('User-agent: GPTBot')) live.push('live robots.txt has no GPTBot line');
+      }
+      live.length ? fail('aibots', BASE, live.join(' | ')) : ok('aibots', BASE, 'AI bots get 403 on Worker pages, robots.txt readable, Googlebot/Bingbot/python get 200');
+    }
   }
 
   // ---- worker: pages the Cloudflare Worker makes (only on a real site: BASE=<preview or live URL>) ----
@@ -346,6 +519,39 @@ function pages() {
     } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
     await pg.context().close();
   }
+  // the 14 days of AH history (~900 KB a house) only on pages that draw them (6 Dec): recipe, item list, Best gear and
+  // Waylaid Crates use the hourly prices alone; an item page's price chart asks for the history
+  {
+    const bad = [];
+    for (const [p, want] of [['recipe/2385', false], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
+      const pg = await newPage(), got = { raw: 0, hist: 0 };
+      pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizhs?[?/]/.test(u)) got.hist++; });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+      if (!got.raw || !!got.hist !== want) bad.push(p + ' ' + JSON.stringify(got));
+      await pg.context().close();
+    }
+    bad.length ? fail('light', 'AH history', 'history fetched where unused (or missing): ' + bad.join(' | '))
+      : ok('light', 'AH history', 'recipe, item list, Best gear, Waylaid Crates: hourly prices only; item page: prices + history');
+    // an item page reads only its own history shard (/api/blizhs/<house>/<id % 100>, ~9 KB, not the ~900 KB file); a shard that is
+    // missing or older than the hourly prices falls back to the full file, and the 14-day chart draws either way
+    const asOf = Math.floor(Date.now() / 1000) - 600, today = Math.floor((asOf - 1577836800) / 86400);
+    const rows = `h,4306,` + Array.from({ length: 10 }, (_, k) => `${today - 9 + k}:${900 + k * 20}:${1000 + k * 25}:${40 + k}::`).join(';') + '\n';
+    const res = {};
+    for (const [name, shard] of [['shard', `#${asOf},113,1\n` + rows], ['stale', `#${asOf - 3600},113,1\n` + rows], ['missing', null]]) {
+      const pg = await newPage(), got = { shard: [], full: 0 };
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,1\ni,4306,1100,40,4\n` }));
+      await pg.route(/\/api\/blizh\?/, r => { got.full++; r.fulfill({ status: 200, contentType: 'text/plain', body: `#${asOf},113,1\n` + rows }); });
+      await pg.route(/\/api\/blizhs\//, r => { got.shard.push(r.request().url().replace(/^.*\/api\/blizhs\//, '')); shard ? r.fulfill({ status: 200, contentType: 'text/plain', body: shard }) : r.fulfill({ status: 404, body: '' }); });
+      await pg.goto(BASE + 'item/4306', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdPrice svg')), 8000);
+      res[name] = { shard: got.shard, full: got.full, chart: await pg.evaluate(() => !!document.querySelector('#hdPrice svg')), errs: pg.errs.length };
+      await pg.context().close();
+    }
+    const okS = res.shard.shard.join() === 'us-113/6' && !res.shard.full && res.shard.chart, okT = res.stale.full === 1 && res.stale.chart, okM = res.missing.full === 1 && res.missing.chart;
+    okS && okT && okM && !res.shard.errs && !res.stale.errs && !res.missing.errs
+      ? ok('light', '/item/4306', 'price chart from its one history shard (us-113/6), no full file; a stale or missing shard falls back to the full file, chart drawn')
+      : fail('light', '/item/4306', 'history shard: ' + JSON.stringify(res));
+  }
 
   // ---- update: the side panel says when a newer addon is out ----
   console.log('update: addon versions and the side panel Update tag');
@@ -408,9 +614,154 @@ function pages() {
     g === '/downloads/JunhotsGuide.zip' ? ok('update', '/gear-upgrades/', 'a file from an old Junhots Guide shows Update') : fail('update', '/gear-upgrades/', `no Update tag for an old Junhots Guide file (got "${g}")`);
   }
 
+  // ---- snapoff: Jun 16 Dec, "after I uploaded the files 'Your character' is still 6th". Gear Snapshot was unticked in
+  //      AddOns, so /reload wrote every other file but not it. A file of ours a day+ behind the others says so in place. ----
+  console.log('snapoff: an addon of ours that stopped saving says it looks turned off');
+  {
+    const pane = async (snapAgeDays) => {
+      const pg = await newPage();
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(600);
+      const now = Date.now() / 1000, dir = path.join(TMP, 'snapoff', String(snapAgeDays)); fs.mkdirSync(dir, { recursive: true });
+      const gs = path.join(dir, 'GearSnapshot.lua'), jg = path.join(dir, 'JunhotsGuide.lua');
+      fs.writeFileSync(gs, snapText(Math.round(now - snapAgeDays * 86400)));
+      fs.writeFileSync(jg, 'JunhotsGuideCharDB = {\n\t["name"] = "Testchar",\n}\n');
+      fs.utimesSync(gs, now - snapAgeDays * 86400, now - snapAgeDays * 86400); fs.utimesSync(jg, now, now);
+      for (const [kind, f] of [['snap', gs], ['guide', jg]]) {
+        await openMenu(pg);
+        await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+        await choose(pg, pg.locator(`#wsPop label:has([data-ws-kind="${kind}"])`), f);
+        await until(pg, async () => /Loaded/.test(await toastText(pg)));
+        await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
+      }
+      await pg.waitForTimeout(400);
+      const r = await pg.evaluate(() => { const row = [...document.querySelectorAll('.ws-fstat div')].find(d => /Your character/.test(d.textContent)), h = document.querySelector('.ws-fstat .ws-off');
+        return { old: !!row && row.classList.contains('old'), hint: h ? h.textContent : '', tip: h ? h.title : '', cut: h ? h.scrollWidth > h.clientWidth + 1 || h.getBoundingClientRect().height > 30 : false }; });
+      await pg.context().close(); return r;
+    };
+    const a = await pane(10);
+    a.old && /Gear Snapshot/.test(a.hint) && /AddOns/.test(a.hint) && /\/reload/.test(a.hint) && /turned off/.test(a.tip) && !a.cut
+      ? ok('snapoff', '/gear-upgrades/', `Gear Snapshot 10 days behind the Guide file: "${a.hint}"`) : fail('snapoff', '/gear-upgrades/', 'no "looks off" line for a Gear Snapshot file behind the others: ' + JSON.stringify(a));
+    const b = await pane(0);
+    !b.old && !b.hint ? ok('snapoff', '/gear-upgrades/', 'both files fresh: no "looks off" line') : fail('snapoff', '/gear-upgrades/', '"looks off" shown with fresh files: ' + JSON.stringify(b));
+  }
+
+  // ---- names: the junk-name filter never drops a real quest (board 5 Dec, after "test" took The Test of Skulls and
+  //      "^z+[A-Z]" with ignore-case took every quest starting with Z) ----
+  console.log('names: the quest junk filter drops only dev entries');
+  {
+    // quest_pages.py lists every quest it leaves out that Blizzard's Forever data has; each must carry an explicit dev tag
+    // (<NYI>, REUSEME ...): plain words are never enough, since real quests are called "Test of Lore" or "Zombie Juice"
+    const DR = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/dropped-quests.json'), 'utf8')).quests;
+    const TAG = /<[A-Z]{2,}>|^\[|\bNYI\b|REUSEME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|\((test|old)\)|^zz|\bPH\b|\bQA\b|\bDEV\b|\bDNT\b|\bTMP\b|^OLD\b/i;
+    const bad = (DR || []).filter(r => !TAG.test(r[1] || ''));
+    DR && !bad.length ? ok('names', 'scripts/data/dropped-quests.json', `${DR.length} quests left out, every one a dev entry ("<NYI> A Blessing of Light", "REUSEME")`)
+      : fail('names', 'scripts/data/dropped-quests.json', 'a real quest is left out: ' + JSON.stringify(bad.slice(0, 8)));
+    const Q = {};
+    for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
+    const want = { 158: 'Zombie Juice', 7003: 'Zapped Giants', 6861: "Zinfizzlex's Portable Shredder Unit", 6582: 'The Test of Skulls, Scryer' };
+    const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([, n]) => n);
+    !lost.length ? ok('names', 'quest data', 'Zombie Juice, Zapped Giants, Zinfizzlex\'s Portable Shredder Unit and The Test of Skulls have pages')
+      : fail('names', 'quest data', 'missing: ' + lost.join(', '));
+    // the same outcome for the Level route (and the Guide addon, built from its files): every quest with a page is in its quest list
+    const QA = JSON.parse(fs.readFileSync(path.join(ROOT, 'level-route/data/quests-all.json'), 'utf8')).q, noRoute = Object.keys(Q).filter(i => !QA[i]);
+    !noRoute.length ? ok('names', 'level-route quests-all.json', `all ${Object.keys(Q).length} quests with a page are in the Level route's quest list`)
+      : fail('names', 'level-route quests-all.json', noRoute.length + ' quests with a page missing from the route list: ' + noRoute.slice(0, 8).map(i => Q[i].n).join(', '));
+  }
+
+  // ---- sweep: data accuracy on every quest, item, recipe and NPC (board sweep 12 Dec): no link to a page that isn't there,
+  //      no map that isn't there, no spot off its map, no item without its icon ----
+  console.log('sweep: every link, map, map spot and icon in the quest, item, recipe and NPC data');
+  {
+    const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+    const shardsOf = (dir, l) => { const o = {}; for (let n = 0; n < 100; n++) Object.assign(o, rd(`${dir}/data/${l}${String(n).padStart(2, '0')}.json`)); return o; };
+    const Q = shardsOf('quest', 'q'), I = shardsOf('item', 'i'), R = shardsOf('recipe', 'r');
+    const QI = rd('quest/data/index.json').q, II = rd('item/data/index.json').i;
+    const MAPS = new Set(fs.readdirSync(path.join(ROOT, 'level-route/data/maps')).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5)));
+    const MINI = rd('level-route/data/maps/mini.json').um, NPCMAP = new Set(fs.readdirSync(path.join(ROOT, 'assets/npc/map')).map(f => f.slice(0, -5)));
+    // 1. a quest's chain links go to quests with a page (Furen's Armor, Khan Shaka, Arena Grandmaster and A Bubbling Cauldron
+    //    aren't in Blizzard's Forever data, so 12 quests linked to a 404)
+    const deadQ = [];
+    for (const [id, q] of Object.entries(Q)) {
+      for (const k of ['pa', 'po', 'nx', 'pv']) for (const p of q[k] || []) if (!QI[p[0]]) deadQ.push(`${q.n} ${k} → ${p[1]}`);
+      for (const r of q.ch || []) if (!QI[r[0]]) deadQ.push(`${q.n} chain → ${r[1]}`);
+    }
+    !deadQ.length ? ok('sweep', 'quest data', `every chain link of ${Object.keys(Q).length} quests opens a quest page`)
+      : fail('sweep', 'quest data', deadQ.length + ' chain links to quests with no page: ' + deadQ.slice(0, 6).join('; '));
+    // 2. every place on a quest page has its zone map (Deadwind Pass had none: the Craftsman's Writ hand-ins showed a black box)
+    //    and every spot sits inside its map
+    const noMap = [], offMap = [];
+    const walk = (x, id) => {
+      if (Array.isArray(x)) { x.forEach(v => walk(v, id)); return; }
+      if (!x || typeof x !== 'object') return;
+      if (x.um && typeof x.x === 'number' && x.x >= 0) {
+        if (!MAPS.has(String(x.um)) || !MINI[x.um]) noMap.push(`${Q[id].n}: ${x.z || x.um}`);
+        if (!(x.x > 0 && x.x < 100 && x.y > 0 && x.y < 100) && !SEA.has(x.n)) offMap.push(`${Q[id].n}: ${x.n} ${x.x},${x.y}`);
+      }
+      for (const v of Object.values(x)) walk(v, id);
+    };
+    for (const id in Q) walk(Q[id], id);
+    !noMap.length ? ok('sweep', 'quest data', 'every quest giver, hand-in and objective place has its zone map') : fail('sweep', 'quest data', noMap.length + ' places with no zone map: ' + [...new Set(noMap)].slice(0, 6).join('; '));
+    !offMap.length ? ok('sweep', 'quest data', 'every quest spot is inside its map') : fail('sweep', 'quest data', offMap.length + ' spots off the map: ' + offMap.slice(0, 6).join('; '));
+    // 3. NPC cards: every spot inside its zone map, and the zone's small map is there
+    const N = rd('data/npcs.json'), npcBad = [];
+    for (const [id, n] of Object.entries(N.n)) for (const s of n[3]) {
+      if (s[1] == null || s[1] < 0) continue;
+      const z = N.z[s[0]];
+      if (!z) { npcBad.push(`${n[0]}: zone ${s[0]} unknown`); continue; }
+      if (!(s[1] > 0 && s[1] < 100 && s[2] > 0 && s[2] < 100) && !SEA.has(n[0])) npcBad.push(`${n[0]}: ${z[0]} ${s[1]},${s[2]}`);
+      if (z[1] && !NPCMAP.has(String(z[1]))) npcBad.push(`${n[0]}: ${z[0]} map missing`);
+    }
+    const dw = Object.values(N.z).find(z => z[0] === 'Deadwind Pass');
+    !npcBad.length && dw && dw[1] ? ok('sweep', 'data/npcs.json', `${Object.keys(N.n).length} NPCs: every spot inside its zone map; Deadwind Pass has its map`)
+      : fail('sweep', 'data/npcs.json', JSON.stringify({ bad: npcBad.slice(0, 6), deadwind: dw }));
+    // 4. every item link on item and recipe pages opens an item page (1,368 "Comes in" links went to 149 boxes with no page:
+    //    Sturdy Junkbox, the Darkmoon prizes...); only an item the game files don't name ("Item 23567", no icon) is shown unlinked
+    const deadI = [], isCard = x => Array.isArray(x) && x.length >= 4 && Number.isInteger(x[0]) && typeof x[1] === 'string' && Number.isInteger(x[2]) && x[2] >= 0 && x[2] <= 7 && typeof x[3] === 'string';
+    const walkI = (x, from) => {
+      if (isCard(x)) { if (!II[x[0]] && !(x[3] === '' && /^Item \d+$/.test(x[1]))) deadI.push(`${from} → ${x[1]}`); return; }
+      if (Array.isArray(x)) x.forEach(v => walkI(v, from)); else if (x && typeof x === 'object') for (const v of Object.values(x)) walkI(v, from);
+    };
+    for (const r of Object.values(I)) walkI(r, r.n);
+    for (const r of Object.values(R)) walkI(r, r.n);
+    const box = I[16884];
+    !deadI.length && box && (box.in || []).length ? ok('sweep', 'item + recipe data', `every item link opens an item page; Sturdy Junkbox has its page with ${box.inn || box.in.length} things inside`)
+      : fail('sweep', 'item + recipe data', JSON.stringify({ dead: deadI.length, first: deadI.slice(0, 6), junkbox: !!box }));
+    // 5. icons and names: every item page and every item on a quest page has its icon (White Bandit Mask, Farholde Keep Tabard had none)
+    const noIc = Object.entries(II).filter(([, v]) => !v[0] || !v[2]).map(([i, v]) => v[0] || i);
+    for (const q of Object.values(Q)) {
+      for (const o of q.o || []) if (o.k === 'i' && !o.ic) noIc.push(`${q.n}: ${o.n}`);
+      for (const k of ['rc', 'rg']) for (const c of q[k] || []) if (!c[3]) noIc.push(`${q.n}: ${c[1]}`);
+    }
+    !noIc.length ? ok('sweep', 'item + quest data', `all ${Object.keys(II).length} items and every quest item have a name and an icon`) : fail('sweep', 'item + quest data', noIc.length + ' with no icon or name: ' + noIc.slice(0, 6).join('; '));
+    // 6. the outcome on the page: a Deadwind Pass hand-in draws its map; a box's page lists what's inside, each a link
+    const pg = await newPage(), miss = [];
+    pg.on('response', r => { if (r.status() === 404) miss.push(r.url()); });
+    await pg.goto(BASE + 'quest/94337/', { waitUntil: 'load' });
+    const drawn = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('img, image')].some(e => /maps\/1430\.webp/.test(e.getAttribute('src') || e.getAttribute('href') || ''))), 8000);
+    await pg.waitForTimeout(600);
+    drawn && !miss.some(u => /1430/.test(u)) ? ok('sweep', '/quest/94337/', 'the Deadwind Pass hand-in shows its zone map') : fail('sweep', '/quest/94337/', JSON.stringify({ drawn, miss }));
+    await pg.goto(BASE + 'item/16884/sturdy-junkbox', { waitUntil: 'load' });
+    const inside = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('h2, h3, .hd-bh, b')].some(e => /^Open it: has inside/.test(e.textContent.trim()))), 8000);
+    const links = await pg.$$eval('a.hd-il', as => as.length);
+    inside && links >= 10 ? ok('sweep', '/item/16884/', `Sturdy Junkbox lists what's inside (${links} item links)`) : fail('sweep', '/item/16884/', JSON.stringify({ inside, links }));
+    await pg.close();
+  }
+
   // ---- quests: the Quests page lists every quest, its filters work and stay in the address, your game file marks done ----
   console.log('quests: the Quests list, its filters and your done quests');
   {
+    // quest names and stories with the word "test" are real quests (5 Dec: The Test of Skulls had no page, so the Horde Onyxia
+    // attunement split in two; 77 quests such as Tiger Mastery lost their story): the data must keep them
+    {
+      const Q = {};
+      for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
+      const want = { 6582: 'The Test of Skulls, Scryer', 6585: 'The Test of Skulls, Axtroz', 9051: 'Toxic Test', 5528: 'The Gordok Taste Test', 1149: 'Test of Faith', 1653: 'The Test of Righteousness' };
+      const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([i, n]) => n);
+      const ony = (Q[6602] || {}).ch || [], story = ['185', '186', '1152'].filter(i => !(Q[i] || {}).d);
+      !lost.length && ony[0] && ony[0][0] === 4903 && ony.some(r => r[0] === 6585) && !story.length
+        ? ok('quests', 'quest data', 'quests named "Test ..." have pages (The Test of Skulls, Toxic Test, Gordok Taste Test); the Horde Onyxia chain runs from Warlord\'s Command to Blood of the Black Dragon Champion; Tiger Mastery keeps its story')
+        : fail('quests', 'quest data', 'test names: ' + JSON.stringify({ lost, onyStart: ony[0] && ony[0][0], story }));
+    }
     const pg = await newPage(), rows = () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length);
     const count = () => pg.evaluate(() => { const b = document.querySelector('.hq-cnt b'); return b ? +b.textContent.replace(/\D/g, '') : 0; });
     await pg.goto(BASE + 'quest/?fac=', { waitUntil: 'load' });
@@ -426,6 +777,15 @@ function pages() {
     await until(pg, async () => await count() < all);
     const dn = await count(), url = pg.url();
     dn > 100 && dn < all / 3 && /[?&]k=1\b/.test(url) ? ok('quests', '/quest/', `Dungeon filter: ${dn} quests`) : fail('quests', '/quest/', `Dungeon filter gave ${dn} of ${all} (address ${url})`);
+    // every kind chip works on its own and after others (8 Dec, Jun: Dungeon / Raid / Class did nothing after the first click,
+    // each redraw of the filter row added one more listener, so a click was flipped on and back off)
+    const kchip = async (k, want) => { await pg.click(`#hqFlt [data-k="${k}"]`); await pg.waitForTimeout(150);
+      return pg.evaluate(() => ({ k: +(new URLSearchParams(location.search).get('k') || 0), on: [...document.querySelectorAll('#hqFlt .hq-kinds .on')].map(b => +b.dataset.k), n: +document.querySelector('.hq-cnt b').textContent.replace(/\D/g, '') })); };
+    const kseq = [];
+    for (const [k, want] of [[2, 3], [4, 7], [2, 5], [1, 4], [4, 0], [1, 1]]) { const r = await kchip(k, want); kseq.push(r); if (r.k !== want || r.on.reduce((a, b) => a | b, 0) !== want) break; }
+    const kbad = kseq.find((r, i) => r.k !== [3, 7, 5, 4, 0, 1][i] || r.on.reduce((a, b) => a | b, 0) !== r.k);
+    !kbad && kseq.length === 6 && kseq[4].n === all && kseq[5].n === dn ? ok('quests', '/quest/', `kind chips: Raid, Class, off and on again in any order (${kseq.map(r => r.n).join(' > ')} quests)`)
+      : fail('quests', '/quest/', 'kind chips stuck: ' + JSON.stringify(kseq));
     await pg.reload({ waitUntil: 'load' }); await until(pg, async () => await count() > 0, 10000);
     const kept = await pg.evaluate(() => { const b = document.querySelector('#hqFlt [data-k="1"]'); return b && b.classList.contains('on'); });
     kept && await count() === dn ? ok('quests', '/quest/', 'filters stay after a reload') : fail('quests', '/quest/', `after a reload: Dungeon ${kept ? 'on' : 'off'}, ${await count()} quests`);
@@ -442,6 +802,9 @@ function pages() {
     const done = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList tr')].some(r => /A Threat Within/.test(r.textContent) && r.querySelector('.hq-done'))), 5000);
     const who = await pg.evaluate(() => (document.querySelector('.hq-cnt') || {}).textContent || '');
     done && /Warlock/.test(who) ? ok('quests', '/quest/', 'game file: done quest ticked, class from the file') : fail('quests', '/quest/', `game file: tick ${done ? 'shown' : 'missing'}, count line "${who}"`);
+    // scan at a glance (Jun 16 Dec): with your level known, the Level is in the game's quest colour for you (a level 1 quest is grey for the test character)
+    const qc = await pg.evaluate(() => { const r = [...document.querySelectorAll('#hqList tr')].find(r => /A Threat Within/.test(r.textContent)), td = r && r.querySelectorAll('td.num')[0]; return td ? td.className + ' | ' + td.title : ''; });
+    /qc-gry/.test(qc) && /you are \d+/.test(qc) ? ok('quests', '/quest/', 'level in your quest colour: ' + qc) : fail('quests', '/quest/', 'level colour: ' + qc);
     // Zones by level: every leveling zone with its main range, a faction leaves out the other's zones, a zone opens its quests
     const zones = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.hq-zr')].map(r => [r.dataset.zone, r.querySelector('.rg').textContent])));
     await pg.goto(BASE + 'quest/?v=zones&fac=', { waitUntil: 'load' }); await until(pg, async () => Object.keys(await zones()).length > 0, 10000);
@@ -471,6 +834,67 @@ function pages() {
     !wm.hits && wm.west && wm.dots.join() === '3' && wm.lines === 1 ? ok('quests', '/quest/1527', `overview map: ${wm.n} pins, no pin or name covers another (${wm.labels}); moved pin 3 has its true-spot dot`) : fail('quests', '/quest/1527', 'overview map: ' + JSON.stringify(wm));
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
+  }
+
+  // ---- mine: Your quests (12 Dec, our answer to Wowhead's Quest Unstuck): every quest chain set against your game file ----
+  console.log('mine: Your quests sorts your chains from your game file');
+  {
+    const rd = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
+    const M = rd('quest/data/mine.json'), IX = rd('quest/data/index.json').q;
+    const L = i => (IX[i] || [])[1] || 0, RL = i => +((IX[i] || [])[5] || L(i));
+    const hw = i => IX[i] && (!IX[i][3] || IX[i][3] === 'H') && (!IX[i][7] || IX[i][7] & (1 << 7));   // a Horde Warlock sees it
+    // simple whole chains for a Horde Warlock: every quest visible, the first step one quest, nothing needed from outside
+    const simple = M.c.filter(c => c.length >= 3 && c.every(r => hw(r[0])) && c.filter(r => r[1] === 1).length === 1 && c.filter(r => r[1] === 2).length === 1 &&
+      c.every(r => r[2].concat(r[3]).every(p => c.some(x => x[0] === p))) && new Set(c.map(r => IX[r[0]][0])).size === c.length);
+    const LV = 23;
+    const goC = simple.find(c => L(c[0][0]) >= 14 && L(c[0][0]) <= 21 && RL(c[1][0]) <= LV && L(c[1][0]) > LV - 6);   // step 1 done: go on with step 2
+    const logC = simple.find(c => c !== goC && L(c[0][0]) >= 18 && L(c[0][0]) <= 24 && RL(c[0][0]) <= LV);            // step 1 in the log, ready to hand in
+    const leftC = simple.find(c => c.every(r => L(r[0]) > 0 && L(r[0]) <= LV - 8) && RL(c[0][0]) <= LV);               // all far below: left behind
+    const waitC = simple.find(c => RL(c[0][0]) > LV && RL(c[0][0]) <= LV + 3);                                           // first quest needs a level or two more
+    const MF = path.join(TMP, 'mine', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(MF), { recursive: true });
+    fs.writeFileSync(MF, `GearSnapshotDB = {\n["name"] = "Testchar",\n["level"] = ${LV},\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["faction"] = "Horde",\n["time"] = 1797100000,\n["gear"] = {\n},\n` +
+      `["quests"] = {\n["done"] = {\n${goC ? goC[0][0] + ',\n' : ''}},\n["log"] = {\n${logC ? `{\n["id"] = ${logC[0][0]},\n["ready"] = true,\n},\n` : ''}},\n["inLog"] = 1,\n["logTime"] = 1797100000,\n["doneTime"] = 1797100000,\n},\n}\n`);
+    const pg = await newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
+    await pg.goto(BASE + 'quest/?v=mine', { waitUntil: 'load' });
+    const btn = await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList [data-loadfiles]')), 10000);
+    btn ? ok('mine', '/quest/?v=mine', 'with no game file it says what it does and offers Load game files') : fail('mine', '/quest/?v=mine', 'no Load game files button before a file');
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), MF);
+    await until(pg, async () => /Loaded|saved/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-ms').length > 0), 10000);
+    const card = (g, name) => pg.evaluate(([g, name]) => { const s = document.querySelector(`.hq-ms[data-g="${g}"]`); if (!s) return null;
+      const c = [...s.querySelectorAll('.hq-mc')].find(c => c.querySelector('.hq-mt').textContent === name); return c ? { next: c.querySelector('.hq-mn a').textContent, what: c.querySelector('.hq-mw').textContent, n: c.querySelector('.hq-mp .n').textContent } : null; }, [g, name]);
+    // (a group shows its first cards: open the rest so a check never depends on the sort)
+    for (let i = 0; i < 30; i++) { const b = pg.locator('.hq-ms [data-mmore]').first(); if (!await b.count()) break; await b.click(); await pg.waitForTimeout(60); }
+    const nm = i => IX[i][0];
+    if (goC) { const c = await card('go', nm(goC[0][0])); c && c.next === nm(goC[1][0]) && /^(Get it from|Starts)/.test(c.what) && /^1 of /.test(c.n) ? ok('mine', '/quest/?v=mine', `step 1 done: "${nm(goC[0][0])}" says go on with "${c.next}", ${c.what}`) : fail('mine', '/quest/?v=mine', 'started chain: ' + JSON.stringify({ want: nm(goC[1][0]), c })); }
+    else fail('mine', 'quest/data/mine.json', 'no simple chain to test with');
+    { const c = logC && await card('go', nm(logC[0][0])); c && /^Hand in to \S/.test(c.what) ? ok('mine', '/quest/?v=mine', `a quest in the log ready to hand in says where: "${c.what}"`) : fail('mine', '/quest/?v=mine', 'log chain: ' + JSON.stringify(c)); }
+    { const c = leftC && await card('left', nm(leftC[0][0])); c ? ok('mine', '/quest/?v=mine', `"${nm(leftC[0][0])}" (level ${L(leftC[0][0])}) is left behind`) : fail('mine', '/quest/?v=mine', 'not in Left behind: ' + nm(leftC[0][0])); }
+    { const c = waitC && await card('wait', nm(waitC[0][0])), w = waitC && 'Reach level ' + RL(waitC[0][0]);
+      c && c.what.startsWith(w) ? ok('mine', '/quest/?v=mine', `"${nm(waitC[0][0])}" waits: ${w}`) : fail('mine', '/quest/?v=mine', 'waiting chain: ' + JSON.stringify({ w, c })); }
+    // board review 12 Dec: each heading's count is its cards; one zone at a time (a zone's heading once per group, its own count
+    // right); every card says what to do (no bare "In your quest log"); no "+2" for a count
+    const shape = await pg.evaluate(() => [...document.querySelectorAll('.hq-ms')].map(s => ({ g: s.dataset.g, n: +s.querySelector('h2 span').textContent,
+      cards: s.querySelectorAll('.hq-mc').length, zones: [...s.querySelectorAll('.hq-mzh')].map(h => [h.firstChild.textContent.trim(), +h.querySelector('span').textContent, h.nextElementSibling.querySelectorAll('.hq-mc').length]),
+      bare: [...s.querySelectorAll(".hq-mw")].filter(w => /^(In your quest log|Ready to hand in|To do)$/.test(w.textContent.trim())).length, plus: /\+\d/.test(s.textContent) })));
+    const badShape = shape.filter(s => s.n !== s.cards || new Set(s.zones.map(z => z[0])).size !== s.zones.length || s.zones.some(z => z[1] !== z[2]) || s.bare || s.plus);
+    shape.length && !badShape.length ? ok('mine', '/quest/?v=mine', 'counts match the cards, one zone heading per zone, every card says what to do: ' + shape.map(s => `${s.g} ${s.n} in ${s.zones.length} places`).join(', '))
+      : fail('mine', '/quest/?v=mine', JSON.stringify(badShape.map(s => ({ ...s, zones: s.zones.slice(0, 6) }))).slice(0, 600));
+    // the level square: the game's quest colour for your level, and says what it is on hover
+    const sq = await pg.evaluate(() => [...document.querySelectorAll('.hq-mn .lv')].map(e => [+e.textContent, e.className.replace('lv', '').trim(), e.title]));
+    const gl = p => p <= 5 ? 0 : p <= 39 ? p - 5 - Math.floor(p / 10) : p <= 59 ? p - 1 - Math.floor(p / 5) : p - 9;
+    const want = q => q - LV >= 5 ? 'red' : q - LV >= 3 ? 'ora' : q - LV >= -2 ? 'yel' : q > gl(LV) ? 'grn' : 'gry';
+    const sqBad = sq.filter(([q, c, t]) => c !== want(q) || !t.startsWith('Quest level ' + q));
+    sq.length && !sqBad.length ? ok('mine', '/quest/?v=mine', `${sq.length} level squares in the game's quest colours for level ${LV}, each with "Quest level N" on hover`) : fail('mine', '/quest/?v=mine', 'level squares: ' + JSON.stringify(sqBad.slice(0, 5)));
+    // nothing done shows as to do, nothing of the Alliance or another class shows, and the address keeps the view
+    const bad = await pg.evaluate(() => [...document.querySelectorAll('.hq-mn a')].map(a => a.getAttribute('href')));
+    const wrong = bad.map(h => +h.split('/')[2]).filter(i => (goC && i === goC[0][0]) || !hw(i));
+    !wrong.length && !errs.length && /v=mine/.test(pg.url()) ? ok('mine', '/quest/?v=mine', `${bad.length} cards: no done quest offered, nothing for the Alliance or another class, view kept in the address`)
+      : fail('mine', '/quest/?v=mine', JSON.stringify({ wrong: wrong.slice(0, 5).map(nm), errs, url: pg.url() }));
+    await pg.close();
   }
 
   // ---- gather: the Gathering map (5 Dec, wowf.io idea #1) ----
@@ -559,9 +983,9 @@ function pages() {
       ? ok('gather', '/gathering-map/', `zooming in to ${zTop.s}x: real ground at every step, ${Math.min(...zs.map(z => z.sharp))}+ picture pixels per screen pixel, at most ${Math.max(...zs.map(z => z.n))} pictures`)
       : fail('gather', '/gathering-map/', 'zoom in: ' + JSON.stringify({ zBad: zBad.slice(0, 3), top: zTop, missing: pg.missing.slice(0, 3) }));
     // both looks (Jun, 5 Dec: "is there option to have both?"): Painted map swaps the ground for the game's painted map, stops at 4x
-    // (past that it only blurs), and is kept after a reload; Real ground brings the ground back
+    // (past that it only blurs), and is kept after a reload; Real ground brings the ground back (kept hidden under the painted map: no flash)
     await pg.click('[data-look="paint"]'); await pg.waitForTimeout(500);
-    const paint = await pg.evaluate(() => { const svg = document.querySelector('.gm-world'); return { n: svg.querySelectorAll('.gm-gr image').length, pic: +getComputedStyle(svg.querySelector('.gm-pic')).opacity, s: +(100 / +svg.getAttribute('viewBox').split(' ')[2]).toFixed(2), inOff: document.querySelector('[data-zoom="1"]').disabled }; });
+    const paint = await pg.evaluate(() => { const svg = document.querySelector('.gm-world'); return { n: [...svg.querySelectorAll('.gm-gr')].filter(g => +getComputedStyle(g).opacity > 0).reduce((n, g) => n + g.querySelectorAll('image').length, 0), pic: +getComputedStyle(svg.querySelector('.gm-pic')).opacity, s: +(100 / +svg.getAttribute('viewBox').split(' ')[2]).toFixed(2), inOff: document.querySelector('[data-zoom="1"]').disabled }; });
     await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000);
     const kept = await pg.evaluate(() => document.querySelector('[data-look="paint"]').getAttribute('aria-pressed'));
     await pg.click('[data-look="ground"]'); await pg.waitForTimeout(500);
@@ -578,6 +1002,12 @@ function pages() {
       return { n: v.length, cont: v.filter(([t]) => /^(Kalimdor|Eastern Kingdoms)$/.test(t)).length, out, over };
     });
     await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000); await pg.waitForTimeout(400);
+    // the two continent pictures are the biggest thing on a phone's first screen (LCP) and the map script finds them late: the page
+    // preloads exactly the ones the first view draws (speed, 6 Dec)
+    const pre = await pg.evaluate(() => { const want = [...document.querySelectorAll('.gm-mv image')].map(i => i.getAttribute('href')).filter(h => /\/maps\/\d+\.webp$/.test(h));
+      const got = [...document.querySelectorAll('link[rel=preload][as=image]')].map(l => l.getAttribute('href')); return { want: [...new Set(want)].sort(), got: got.sort() }; });
+    pre.want.length === 2 && JSON.stringify(pre.want) === JSON.stringify(pre.got) ? ok('gather', '/gathering-map/', 'both continent pictures preloaded, nothing else: ' + pre.got.join(', '))
+      : fail('gather', '/gathering-map/', 'continent preloads ' + JSON.stringify(pre));
     const n1 = await names();
     const fb = await pg.locator('.gm-mv').boundingBox();
     for (let i = 0; i < 3; i++) { await pg.mouse.move(fb.x + fb.width * .1, fb.y + fb.height * .5); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(220); }
@@ -667,6 +1097,34 @@ function pages() {
     const t = Object.entries(s.tags), tagOf = n => (t.find(([k]) => k.includes(n)) || [, ''])[1];
     /Level 15/.test(s.txt) && /2 of 4 quests in your log · 1 done/.test(s.txt) && /Pick up first: Slaying the Beast \(Orgrimmar\), The Power to Destroy\.\.\. \(Undercity\)$/.test(s.txt) && !/Returning the Lost Satchel/.test(s.txt)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', s.txt.replace(/\s+/g, ' ')) : fail('dungeon', '/dungeons/#ragefire-chasm', 'Ready? strip: ' + s.txt);
+    // "Pick up first" on every dungeon, for a Horde warlock, a Horde mage and an Alliance paladin: never a lead marked OPTIONAL, never a
+    // quest that starts inside the dungeon or from a dropped item, never a place cut in half like "Twilight Mementos (49.0))" (board 6 Dec: the Gear thread found
+    // all three in the data the Ready? strip uses)
+    const pku = await pg.evaluate(async () => {
+      const J = await (await fetch('/dungeons/data/dungeons.json')).json(), bad = [], wait = ms => new Promise(r => setTimeout(r, ms)), cur = location.hash,
+        r0 = document.getElementById('race').value, c0 = document.getElementById('cls').value;
+      const drop = q => /^(item start:|use (an?|the) )/i.test(q.p || '') || /\b(dropped|looted) (by|from)\b/i.test(q.p || '');
+      const inside = q => !!q.in || /\binside\b/i.test(q.p || ''), optional = q => /^OPTIONAL\b/i.test(q.warn || '');
+      let n = 0;
+      for (const [race, cls] of [['Orc', 'Warlock'], ['Troll', 'Mage'], ['Human', 'Paladin']]) {
+        const r = document.getElementById('race'), c = document.getElementById('cls');
+        r.value = race; r.dispatchEvent(new Event('change')); c.value = cls; c.dispatchEvent(new Event('change'));
+        for (const d of J.d) {
+          location.hash = d.s; await wait(20);
+          const pk = document.querySelector('#ready:not([hidden]) .pk'); if (!pk) continue;
+          const t = pk.textContent + ' ' + ((pk.querySelector('.pkm') || {}).title || ''); if ((t.match(/\(/g) || []).length !== (t.match(/\)/g) || []).length) bad.push(d.s + ' ' + cls + ': brackets "' + t.slice(0, 120) + '"');
+          pk.querySelectorAll('b').forEach(b => {
+            n++; const qs = d.q.filter(q => q.n === b.textContent);
+            if (qs.length && qs.every(q => optional(q) || inside(q) || drop(q))) bad.push(d.s + ' ' + cls + ': ' + b.textContent + (qs.some(optional) ? ' is optional' : qs.some(drop) ? ' starts from a dropped item' : ' starts inside'));
+          });
+        }
+      }
+      const r = document.getElementById('race'), c = document.getElementById('cls');
+      r.value = r0; r.dispatchEvent(new Event('change')); c.value = c0; c.dispatchEvent(new Event('change'));
+      location.hash = cur; await wait(300); return { n, bad };
+    });
+    !pku.bad.length && pku.n > 30 ? ok('dungeon', '/dungeons/', `Pick up first on all ${pku.n} pick-ups (3 characters, every dungeon): no optional lead, nothing that starts inside or from a drop, whole places`)
+      : fail('dungeon', '/dungeons/', `Pick up first (${pku.n} checked): ` + pku.bad.slice(0, 5).join(' | '));
     /ready to hand in/.test(tagOf('Hidden Enemies')) && /in your log/.test(tagOf('Searching for the Lost Satchel')) && /done/i.test(tagOf('Testing an Enemy'))
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quests tagged done / in your log / ready to hand in') : fail('dungeon', '/dungeons/#ragefire-chasm', 'tags: ' + JSON.stringify(s.tags).slice(0, 400));
     // a quest's levels read in words: "level 15 · from 9", not "9+" (board review 5 Dec)
@@ -675,15 +1133,40 @@ function pages() {
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: "' + ql.find(t => /from/.test(t)) + '"') : fail('dungeon', '/dungeons/#ragefire-chasm', 'quest levels: ' + ql.slice(0, 5).join(' | '));
     // drops that beat what you wear now (wowf.io idea #8): the same verdict as the Items pages, never on what you can't use
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.loot .tg.wu').length > 0), 10000);
-    const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
+    // the marks settle once the whole file is read (the weapons come last): wait for the full verdict before reading them
+    await until(pg, () => pg.evaluate(() => /By level \d+/.test((document.getElementById('dans') || {}).textContent || '')), 8000);
+    const wu = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.tg.wu') || {}).textContent || ''])));
     const line = await pg.evaluate(() => (document.getElementById('dans') || {}).textContent || '');
     const cls = await pg.evaluate(() => (document.getElementById('cls') || {}).value);
-    const pc = await pg.evaluate(() => [...document.querySelectorAll('.loot .pc')].every(e => e.title === 'Drop chance'));
+    const pc = await pg.evaluate(() => [...document.querySelectorAll('.loot .pc')].every(e => e.title === 'Drop chance (Dungeon Journal)'));
     console.log('    worn marks: ' + JSON.stringify(wu));
     // the file wears a two-hand staff: one-handers are scored against it (weapons are one slot), never as an "empty slot" (board, 5 Dec)
-    !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && /^▲ \+\d/.test(wu['Satyrskin Cloak']) && cls === 'Warlock' && pc &&
-      /^Worth a run now: Satyrskin Cloak \+[\d.]+ and Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
+    !wu['Robe of Evocation'] && !wu['Cavedweller Bracers'] && !wu['Chasm Walkers'] && !wu['Trogg Scepter'] && /empty slot/.test(wu['Crystalline Cuffs']) && !/empty slot/.test(wu['Searing Dagger'] + wu['Chanting Blade']) && wu['Satyrskin Cloak'] === '▲ equip it' && cls === 'Warlock' && pc &&
+      /^Worth a run now: Crystalline Cuffs \(empty slot\)\. By level \d+ your route's gear is better\.$/.test(line) && !/Robe of Evocation|wear now|leave empty/.test(line)
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'drops that beat what you wear marked, none on worn, mail, leather, maces or one-handers vs a staff; one verdict: ' + line.slice(0, 120)) : fail('dungeon', '/dungeons/#ragefire-chasm', 'worn marks: ' + JSON.stringify(wu) + ' class: ' + cls + ' drop % hover: ' + pc + ' line: ' + line);
+    // one count tag per boss head and per drop (board 5 Dec): never the route's green "upgrade" beside the gold "▲ for you"
+    {
+      const two = await pg.evaluate(() => [...document.querySelectorAll('.boss .bh, .loot li:not(.lh)')].filter(e => e.querySelectorAll(':scope > .tg.up, :scope > .tg.wu, .tgs > .tg.up, .tgs > .tg.wu').length > 1).map(e => e.textContent.trim().slice(0, 50)));
+      const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .bh .tg.wu')].map(t => t.textContent + ' | ' + t.title));
+      !two.length && heads.length ? ok('dungeon', '/dungeons/#ragefire-chasm', `one count tag per boss and drop (${heads[0]})`) : fail('dungeon', '/dungeons/#ragefire-chasm', 'two count tags side by side: ' + JSON.stringify({ two, heads }));
+    }
+    // your own kills (board 5 Dec): bosses matched to your loot log by creature id; a count ("2 of 4 kills"), never a guessed %
+    const yo = await pg.evaluate(() => [...document.querySelectorAll('#bosses .boss')].map(b => ({ n: b.querySelector('.bname').textContent, k: (b.querySelector('.bh .tg.yo') || {}).textContent || '',
+      rows: Object.fromEntries([...b.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.yo') || {}).textContent || ''])), x: (b.querySelector('.yo-x') || {}).textContent || '', up: (b.querySelector('.bh .tg.wu') || {}).textContent || '' })));
+    const bz = yo.find(b => b.n === 'Bazzalan') || {};
+    bz.k === '4 kills by you' && bz.rows['Satyrskin Cloak'] === '2/4' && bz.rows['Searing Dagger'] === '0/4' && bz.x === 'Also dropped for you: Subterranean Cape (1 in 4)' &&
+      yo.filter(b => b.n !== 'Bazzalan').every(b => !b.k && !b.x && Object.values(b.rows).every(v => !v))
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'your kills from the loot log: Bazzalan "4 kills by you", cloak 2/4, dagger 0/4, the cape off another list, nothing on other bosses')
+      : fail('dungeon', '/dungeons/#ragefire-chasm', 'your kills: ' + JSON.stringify(yo).slice(0, 500));
+    // what you already have, one quiet word on the slot line (FDJ "you have it", board 5 Dec): worn, your bags, an alt
+    const hv = await pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('.loot li:not(.lh)')].map(li => [li.querySelector('.nm').textContent, (li.querySelector('.sl .hv') || {}).textContent || ''])));
+    hv['Robe of Evocation'] === '✓ you wear it' && hv['Subterranean Cape'] === '✓ you wear it' && hv['Satyrskin Cloak'] === '✓ in your bags' && hv['Chasm Walkers'] === '✓ on Altchar' && hv['Crystalline Cuffs'] === '✓ on Altchar' &&
+      Object.entries(hv).filter(([, v]) => v).length === 5
+      && !yo.find(b => b.n === 'Bazzalan').up && yo.find(b => b.n === 'Taragaman the Hungerer').up === '▲ 1 for you'
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'loot you have: worn, in your bags, on an alt; an upgrade in your bags says "equip it" and isn\'t counted on the boss') : fail('dungeon', '/dungeons/#ragefire-chasm', 'you have it: ' + JSON.stringify(hv));
+    // every boss the page can match by creature id has one (scripts/dungeon_boss_ids.py)
+    const ids = await pg.evaluate(() => fetch('/dungeons/data/dungeons.json').then(r => r.json()).then(j => { let n = 0, w = 0; j.d.forEach(d => d.b.forEach(b => { if (!b.tr && !b.ch) { n++; if (b.id && b.id.length) w++; } })); return [w, n]; }));
+    ids[0] >= 280 && ids[0] / ids[1] > 0.9 ? ok('dungeon', '/dungeons/', ids[0] + ' of ' + ids[1] + ' bosses have creature ids') : fail('dungeon', '/dungeons/', 'bosses with creature ids: ' + ids.join(' of ') + ' (run scripts/dungeon_boss_ids.py)');
     // an off-hand item next to a two-hander: not an empty slot, it needs a one-hander
     // every verdict the box ever shows is kept: a slow answer must never flash (or leave) "Fills an empty slot" next to the staff (live check, 5 Dec)
     await pg.addInitScript(() => { window.__verd = []; new MutationObserver(() => document.querySelectorAll('.hd-up .hd-verdict').forEach(v => { if (window.__verd[window.__verd.length - 1] !== v.textContent) window.__verd.push(v.textContent); })).observe(document, { childList: true, subtree: true, characterData: true }); });
@@ -692,6 +1175,319 @@ function pages() {
     /^Goes beside a one-hander\. You use a two-hander, Defias Mage Staff\.$/.test(oh) && seen.every(v => !/empty slot/.test(v)) ? ok('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh) : fail('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh + ' (shown on the way: ' + seen.join(' / ') + ')');
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : ok('dungeon', '/dungeons/', 'no script errors');
     await pg.context().close();
+  }
+
+  // the loot filter (board 5 Dec, the Dungeon Journal addon's filter inventoried from its code): armour and weapon type, stats
+  // (any or all), resistances, level, what your class can use, upgrades for you; quest rewards it leaves out fade; the address keeps it
+  {
+    const pg = await newPage(), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons', 'data', 'dungeons.json'), 'utf8'));
+    const cuffs = D.f && D.f['14148'];   // Crystalline Cuffs: cloth wrist, Stamina + Spirit
+    const nf = D.f ? Object.keys(D.f).length : 0;
+    nf >= 1800 && cuffs && cuffs.join() === '4,1,9,' + ((1 << 2) | (1 << 4)) ? ok('dungeon', '/dungeons/data/dungeons.json', `loot filter data for ${nf} items (Crystalline Cuffs: cloth, wrist, Stamina + Spirit)`) : fail('dungeon', '/dungeons/data/dungeons.json', `filter data: ${nf} items, cuffs ${cuffs}`);
+    const lib = D.d.find(d => d.s === 'scarlet-monastery-library'), INT = 1 << 3;
+    const want = id => { const f = D.f[id]; return !!f && f[0] === 4 && f[1] === 1 && f[2] !== 16 && ![2, 11, 12, 23].includes(f[2]) && !!(f[3] & INT); };
+    const nWant = lib.b.reduce((n, b) => n + b.l.filter(x => want(x[0])).length, 0), nAll = lib.b.reduce((n, b) => n + b.l.length, 0);
+    await pg.goto(BASE + 'dungeons/#scarlet-monastery-library', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
+    await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lft="cloth"]'); await pg.click('#lf [data-lfs="3"]');
+    const seen = () => pg.evaluate(() => { const out = []; document.querySelectorAll('.boss').forEach(b => { const o = b.classList.contains('open'); if (!o) b.querySelector('.bh').click(); b.querySelectorAll('.loot li:not(.lh) .nm').forEach(n => out.push(+n.dataset.item)); if (!o) b.querySelector('.bh').click(); }); return out; });
+    let ids = await seen(), sum = await pg.evaluate(() => (document.querySelector('#lf .lf-bar') || {}).textContent || '');
+    const rw = await pg.evaluate(() => [...document.querySelectorAll('#quests .qrw [data-item], #quests .rwi[data-item]')].map(e => [+e.dataset.item, e.classList.contains('lf-out')]));
+    const rwOk = rw.every(([id, out]) => out === !want(id));
+    // "1 match" / "2 matches" on the boss heads (board), and Ring, Trinket, Off-hand under Slot, not Armour
+    const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .tg.lfm')].map(t => t.textContent));
+    const grp = await pg.evaluate(() => { const g = {}; let cur = ''; document.querySelectorAll('#lfPanel > *').forEach(e => { if (e.tagName === 'B') cur = e.textContent; else e.querySelectorAll('[data-lft]').forEach(c => { g[c.dataset.lft] = cur; }); }); return g; });
+    const headsOk = heads.length > 0 && heads.every(t => /^1 match$|^([02-9]|\d\d+) matches$/.test(t)), grpOk = grp.cloth === 'Armour' && grp.ring === 'Slot' && grp.trinket === 'Slot' && grp.held === 'Slot';
+    headsOk && grpOk ? ok('dungeon', '/dungeons/', `boss heads say ${heads.join(', ')}; Ring, Trinket, Off-hand under Slot`) : fail('dungeon', '/dungeons/', JSON.stringify({ heads, grp }));
+    ids.length === nWant && ids.every(want) && new RegExp('Cloth · Intellect: ' + nWant + ' of ' + nAll + ' items').test(sum) && /[?&]lf=-cloth-8\b/.test(pg.url()) && rwOk
+      ? ok('dungeon', '/dungeons/?lf=-cloth-8', `Library, Cloth + Intellect: ${nWant} of ${nAll} drops, the address keeps it, ${rw.filter(r => r[1]).length} of ${rw.length} quest rewards fade`) : fail('dungeon', '/dungeons/', JSON.stringify({ ids, nWant, sum, url: pg.url(), rw }));
+    // kept after a reload; another dungeon uses the same filter; "Must have every stat picked" narrows; Clear empties it
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => /Cloth · Intellect/.test(await pg.evaluate(() => (document.querySelector('#lf .lf-bar') || {}).textContent || '')), 8000);
+    const kept = (await seen()).length;
+    if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfs="4"]'); const any2 = (await seen()).length;
+    await pg.check('#lf [data-lfa]'); const all2 = (await seen()).length;
+    const both = lib.b.reduce((n, b) => n + b.l.filter(x => want(x[0]) || (D.f[x[0]] && D.f[x[0]][0] === 4 && D.f[x[0]][1] === 1 && (D.f[x[0]][3] & 16) && ![2, 11, 12, 16, 23].includes(D.f[x[0]][2]))).length, 0);
+    await pg.click('#lf .lf-end [data-lfx]'); const cleared = (await seen()).length;
+    kept === nWant && any2 === both && all2 <= nWant && cleared === nAll && !/[?&]lf=/.test(pg.url())
+      ? ok('dungeon', '/dungeons/', `filter kept after a reload (${kept}); Intellect or Spirit ${any2}, both ${all2}; Clear shows all ${cleared}`) : fail('dungeon', '/dungeons/', JSON.stringify({ kept, nWant, any2, both, all2, cleared, url: pg.url() }));
+    // what your class can use: a Warlock sees no leather, mail, shields, axes or maces in Ragefire Chasm
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(200); await pg.selectOption('#cls', 'Warlock').catch(() => {}); await pg.waitForTimeout(300);
+    if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfw="use"]');
+    const wl = await seen(), bad = wl.filter(id => { const f = D.f[id]; return !f || (f[0] === 4 && f[1] >= 2 && f[1] <= 6 && f[2] !== 16) || (f[0] === 2 && ![7, 10, 15, 19].includes(f[1])); });
+    const lab = await pg.evaluate(() => (document.querySelector('#lf [data-lfw="use"]') || {}).textContent);
+    // the counts follow Show (board): with "Warlock can use", no leather, mail or shield choices, and no count above what's shown
+    const ch = await pg.evaluate(() => [...document.querySelectorAll('#lf [data-lft]')].map(c => [c.dataset.lft, +((c.querySelector('i') || {}).textContent || 0)]));
+    const chOk = !ch.some(([t]) => ['leather', 'mail', 'plate', 'shield', 'ax1', 'ax2', 'mc1', 'mc2'].includes(t)) && ch.reduce((n, c) => n + c[1], 0) <= wl.length;
+    chOk ? ok('dungeon', '/dungeons/#ragefire-chasm', `choices follow Show: ${ch.map(c => c.join(' ')).join(', ')}`) : fail('dungeon', '/dungeons/#ragefire-chasm', 'choices with "Warlock can use": ' + JSON.stringify(ch));
+    wl.length > 0 && !bad.length && lab === 'Warlock can use' ? ok('dungeon', '/dungeons/#ragefire-chasm', `"Warlock can use": ${wl.length} drops, no leather, mail, shields, axes or maces`) : fail('dungeon', '/dungeons/#ragefire-chasm', JSON.stringify({ lab, wl, bad }));
+    await pg.click('#lf .lf-end [data-lfx]').catch(() => {});
+    pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    // a 390px phone: nothing fixed (the Top button) sits on the open panel
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#scarlet-monastery-library', { waitUntil: 'load' }); await until(ph, async () => !!await ph.$('#lf [data-lfo]'), 10000);
+    await ph.mouse.wheel(0, 2500); await ph.waitForTimeout(400); await ph.click('#lf [data-lfo]'); await ph.waitForTimeout(300);
+    await ph.evaluate(() => document.getElementById('lfPanel').scrollIntoView({ block: 'end' })); await ph.waitForTimeout(300);
+    const ov = await ph.evaluate(() => { const p = document.getElementById('lfPanel').getBoundingClientRect(); return [...document.querySelectorAll('body *')].filter(e => getComputedStyle(e).position === 'fixed' && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map(e => [e.className, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.height && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top).map(([c]) => String(c)); });
+    const wide = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+    !ov.length && !wide ? ok('dungeon', '/dungeons/ (phone)', 'open loot filter fits 390px, nothing fixed on top of it') : fail('dungeon', '/dungeons/ (phone)', JSON.stringify({ ov, wide }));
+    await ph.context().close();
+  }
+  // ---- dungeon: quest chains (5 Dec, the Journal's "Show quest chain"): each dungeon quest shows the same whole chain as its quest page ----
+  console.log('dungeon: quest chains');
+  {
+    // the chains' junk rule may only take explicit dev tags (board 5 Dec): with ignore-case or plain words it hid real quests
+    // (Zombie Juice, The Test of Skulls) from the "N quests not shown" gap notes
+    {
+      const src = fs.readFileSync(path.join(__dirname, 'dungeon_quest_chains.py'), 'utf8'), line = (src.match(/^JUNK = re\.compile\(.*$/m) || [''])[0];
+      const loose = /re\.I\b|IGNORECASE|\\b\((test|unused|deprecated|nyi|placeholder)/i.test(line) || /\^z\+\[A-Z\]/.test(line);
+      const DD = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), gaps = JSON.stringify(DD.cg || {});
+      // (named in a gap note while the quest pages lack them, or a step of the chain once they have pages)
+      const shown = (n, id) => new RegExp(n).test(gaps) || (DD.cs || []).some(c => c.some(r => r[0] === id));
+      line && !loose && shown('The Test of Skulls ×4', 6585) && shown('Toxic Test', 9051)
+        ? ok('dungeon', 'scripts/dungeon_quest_chains.py', 'junk rule takes only dev tags (<NYI>, REUSEME); The Test of Skulls and Toxic Test are never hidden from the chains')
+        : fail('dungeon', 'scripts/dungeon_quest_chains.py', 'junk rule: ' + JSON.stringify({ line, loose }));
+    }
+    // data: every chain is the quest page's chain; a step we have no quest page for is named, not linked
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), sh = {};
+    const qrec = i => (sh[i % 100] = sh[i % 100] || JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data', 'q' + String(i % 100).padStart(2, '0') + '.json'), 'utf8')))[i];
+    const ids = Object.keys(D.cq || {}), off = ids.filter(i => { const r = qrec(+i); return !r || !r.ch || r.ch.map(c => c[0]).join() !== D.cs[D.cq[i]].map(c => c[0]).join(); });
+    const asc = (D.cs[D.cq[6602]] || []).find(r => r[0] === 6601) || [], noPage = D.cs.flat().filter(r => r[7].some(p => !p[2] && qrec(p[0])));
+    const QA = JSON.parse(fs.readFileSync(path.join(ROOT, 'level-route/data/quests-all.json'), 'utf8')).q, JK = /<[A-Z]{2,}>|^\[|\bNYI\b|REUSE ?ME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|^Unused\b|\((test|old)\)|^zz|^ZZ|\bPH\b|\bDNT\b|\bTMP\b|^OLD\b/;   // same rule as dungeon_quest_chains.py JUNK (dev tags only)
+    const nextOf = {}; Object.entries(QA).forEach(([k, v]) => { [...(v[10] || []), ...(v[11] || [])].forEach(p => (nextOf[p] = nextOf[p] || []).push(+k)); if (v[12]) (nextOf[k] = nextOf[k] || []).push(v[12]); });
+    const silent = D.cs.map((c, i) => [i, c]).filter(([i, c]) => c.some(r => (nextOf[r[0]] || []).some(y => QA[y] && !qrec(y) && !JK.test(QA[y][0]) && (!r[8] || !QA[y][3] || QA[y][3] === r[8]))) && !(D.cg[i] || []).some(g => g[0] === 'e')).map(([i, c]) => c[0][1]);
+    // the Horde Onyxia chain is whole since the quest pages have The Test of Skulls (6 Dec): 4 linked steps, then Ascension...
+    const och = D.cs[D.cq[6602]] || [], tos = och.filter(r => /^The Test of Skulls/.test(r[1])), ogap = D.cg[D.cq[6602]] || [];
+    silent.length && fail('dungeon', 'dungeons.json', 'chains that stop without a gap line: ' + silent.join(', '));
+    tos.length === 4 && tos.every(r => r[2]) && !ogap.length && och[0] && och[0][0] === 4903 && och.findIndex(r => r[0] === 6601) > och.indexOf(tos[3])
+      ? ok('dungeon', 'dungeons.json', `no chain stops silently (${Object.keys(D.cg).length} gap lines); Blood of the Black Dragon Champion's chain is whole: Warlord's Command ... The Test of Skulls ×4 (linked), then Ascension...`)
+      : fail('dungeon', 'dungeons.json', 'Onyxia (Horde) chain: ' + JSON.stringify({ tos, ogap }));
+    ids.length > 200 && !off.length && asc.length && !(asc[7] || []).some(p => !p[2]) && !noPage.length
+      ? ok('dungeon', 'dungeons.json', `${ids.length} dungeon quests have their quest page's chain; a step with no quest page is named, not linked`)
+      : fail('dungeon', 'dungeons.json', `chains: ${ids.length}, differ from quest pages: ${off.slice(0, 5)}, Ascension needs ${JSON.stringify(asc[7])}, unlinked with a page: ${noPage.length}`);
+    // page: Wailing Caverns with the Ragefire file (Orc Warlock 15, none of this chain done)
+    const pg = await newPage();
+    await pg.goto(BASE + 'dungeons/#wailing-caverns', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, () => pg.evaluate(() => !document.getElementById('ready').hidden), 6000);
+    const rd = await pg.evaluate(() => { const r = document.getElementById('ready'), m = r.querySelector('.pkm'); return r.textContent + (m ? ' [' + m.title + ']' : ''); });   // "and 3 more" names the rest on hover
+    // "Pick up first" names the chain's first step (The Barrens Oases), not Leaders of the Fang, which needs 6 quests first
+    /The Barrens Oases \(Thunder Bluff\)/.test(rd) && !/Leaders of the Fang/.test(rd) ? ok('dungeon', '/dungeons/#wailing-caverns', 'Pick up first: the chain\'s first step, The Barrens Oases (Thunder Bluff)')
+      : fail('dungeon', '/dungeons/#wailing-caverns', 'Ready?: ' + rd);
+    const chainOf = n => pg.evaluate(n => {
+      const q = [...document.querySelectorAll('#quests .qrow')].find(x => x.querySelector('.qn').textContent.includes(n)); if (!q) return null;
+      if (!q.classList.contains('open')) q.querySelector('.qh').click();
+      const c = q.querySelector('.qc');
+      return c && { h: c.querySelector('.qc-h').textContent, all: !!c.querySelector('.qc-all'),
+        btn: c.querySelector('.qc-all') ? c.querySelector('.qc-all').textContent : '', gaps: [...c.querySelectorAll('li.qc-gap')].map(li => li.textContent),
+        rows: [...c.querySelectorAll('li:not(.qc-gap)')].map(li => ({ d: li.querySelector('.qc-d').textContent, t: li.querySelector('.qc-t').textContent, href: li.querySelector('a.qc-n') ? li.querySelector('a.qc-n').getAttribute('href') : '', shown: li.offsetParent !== null })) };
+    }, n);
+    const lf = await chainOf('Leaders of the Fang'), lr = lf ? lf.rows : [];
+    lf && lf.h === 'Quest chain · step 7 of 7 · 0 done' && lr.length === 7 && lr[0].href === '/quest/886/the-barrens-oases' && /^The Barrens Oasesnext for you/.test(lr[0].t) &&
+      lr[6].t === 'Leaders of the Fangthis questThunder Bluff · in this dungeon' && lr[6].d === '7' && !lr[6].href && lr.every(r => r.shown) && !lf.all
+      ? ok('dungeon', '/dungeons/#wailing-caverns', `Leaders of the Fang: "${lf.h}", 1 The Barrens Oases (next for you) ... 7 this quest, in this dungeon`) : fail('dungeon', '/dungeons/#wailing-caverns', 'chain: ' + JSON.stringify(lf).slice(0, 600));
+    // Ragefire: same-name steps say which part they are
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .tg.log')).length > 0, 10000);
+    const he = await chainOf('Hidden Enemies'), hr = he ? he.rows : [];
+    he && he.h === 'Quest chain · step 3 of 5 · 0 done' && hr.length === 5 && hr[0].t === 'Hidden Enemiesnext for youpart 1 of 5 · Orgrimmar' && hr[2].t === 'Hidden Enemiesthis questpart 3 of 5 · Orgrimmar · in this dungeon'
+      ? ok('dungeon', '/dungeons/#ragefire-chasm', 'Hidden Enemies: 5 steps, "part 1 of 5" ... "part 3 of 5", this quest') : fail('dungeon', '/dungeons/#ragefire-chasm', 'chain: ' + JSON.stringify(he).slice(0, 600));
+    // a long chain shows the steps around this quest and "Show all"
+    await pg.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await pg.selectOption('#race', 'Human').catch(() => {}); await pg.waitForTimeout(300);
+    const jb = await chainOf('Jail Break'), shown = jb ? jb.rows.filter(r => r.shown).map(r => r.d) : [];
+    jb && jb.all && shown.join() === '10,11,12,13,14a' && jb.rows.length === 20 && jb.btn === 'Show all 19 steps' && /step 12 of 19/.test(jb.h) ? ok('dungeon', '/dungeons/#blackrock-depths', 'Jail Break!: "' + jb.h + '", shows steps ' + shown.join(', ') + ', then "' + jb.btn + '" (one count everywhere)')
+      : fail('dungeon', '/dungeons/#blackrock-depths', 'long chain: ' + JSON.stringify(jb).slice(0, 400));
+    if (jb && jb.all) {
+      await pg.click('#quests .qrow.open .qc-all');
+      const all = await pg.evaluate(() => [...document.querySelectorAll('#quests .qrow.open .qc li')].filter(li => li.offsetParent !== null).length);
+      all === 20 ? ok('dungeon', '/dungeons/#blackrock-depths', 'Show all: all 20 quests of the 19 steps') : fail('dungeon', '/dungeons/#blackrock-depths', 'after Show all: ' + all);
+    }
+    // every chain on the page: the header's total is the button's total, and every step has a place line (zone, or how it starts)
+    const sweep = await pg.evaluate(() => { const bad = [], noPlace = [];
+      document.querySelectorAll('#quests .qrow').forEach(q => { if (!q.classList.contains('open')) q.querySelector('.qh').click(); });
+      document.querySelectorAll('#quests .qc').forEach(c => { const h = (c.querySelector('.qc-h').textContent.match(/of (\d+)/) || [])[1], b = c.querySelector('.qc-all'); if (b && b.textContent !== 'Show all ' + h + ' steps') bad.push(h + ' vs ' + b.textContent);
+        c.querySelectorAll('li:not(.qc-gap)').forEach(li => { if (!li.querySelector('.qc-w').textContent.trim()) noPlace.push(li.querySelector('.qc-n').textContent); }); });
+      const note = [...document.querySelectorAll('#quests .qc li')].find(li => /A Crumpled Up Note/.test(li.textContent));
+      return { n: document.querySelectorAll('#quests .qc').length, bad, noPlace, note: note ? note.querySelector('.qc-w').textContent : '' }; });
+    sweep.n > 3 && !sweep.bad.length && !sweep.noPlace.length && sweep.note === 'starts from a drop: Anvilrage Overseer and 2 more'
+      ? ok('dungeon', '/dungeons/#blackrock-depths', `${sweep.n} chains: header total = button total, every step has a place line ("${sweep.note}")`) : fail('dungeon', '/dungeons/#blackrock-depths', 'chain sweep: ' + JSON.stringify(sweep));
+    // the Horde Onyxia chain is whole (The Test of Skulls has quest pages since 6 Dec): no gap, and the next step is the chain's first
+    await pg.goto(BASE + 'dungeons/#upper-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    const bl = await chainOf('Blood of the Black Dragon'), urd = await pg.evaluate(() => document.getElementById('ready').textContent);
+    const blT = bl ? bl.rows.filter(r => /^The Test of Skulls/.test(r.t)) : [];
+    bl && !bl.gaps.length && blT.length === 4 && blT.every(r => /^\/quest\/658[2-5]\//.test(r.href)) && /^Warlord's Command/.test(bl.rows[0].t) && /next for you/.test(bl.rows[0].t) && !/Ascension/.test(urd)
+      ? ok('dungeon', '/dungeons/#upper-blackrock-spire', `Blood of the Black Dragon Champion: whole chain (${bl.btn}), The Test of Skulls ×4 linked, next for you = Warlord's Command, Ascension not in Pick up first`)
+      : fail('dungeon', '/dungeons/#upper-blackrock-spire', 'start gap: ' + JSON.stringify([bl, urd]).slice(0, 600));
+    await pg.goto(BASE + 'dungeons/#lower-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    const wc = await chainOf("Warlord's Command");
+    if (wc && wc.all) await pg.click('#quests .qrow.open .qc-all');
+    const wg = await pg.evaluate(() => { const g = document.querySelector('#quests .qrow.open .qc li.qc-gap'); return g && g.offsetParent !== null ? [g.querySelector('.qc-t').textContent, g.querySelector('a').getAttribute('href'), g.previousElementSibling.textContent] : null; });
+    !wg && wc && wc.btn === 'Show all ' + ((qrec(4903) || {}).ch || []).length + ' steps'
+      ? ok('dungeon', '/dungeons/#lower-blackrock-spire', "Warlord's Command: the whole chain, " + wc.btn + ', no gap line') : fail('dungeon', '/dungeons/#lower-blackrock-spire', 'Onyxia gap line: ' + JSON.stringify([wg, wc && wc.btn]));
+    pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
+    await ph.selectOption('#race', 'Human').catch(() => {}); await ph.waitForTimeout(300);   // Jail Break! is an Alliance quest
+    const tg = await ph.evaluate(() => { const q = [...document.querySelectorAll('#quests .qrow')].find(x => /Jail Break/.test(x.querySelector('.qn').textContent)); if (!q) return null; q.querySelector('.qh').click();
+      const t = [...q.querySelectorAll('.tg')].filter(e => e.offsetParent !== null), p = q.querySelector('.qb p');
+      return { tags: t.map(e => e.textContent), below: t.every(e => e.getBoundingClientRect().bottom <= p.getBoundingClientRect().top + 1), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    tg && tg.tags.includes('starts inside') && new Set(tg.tags).size === tg.tags.length && tg.below && !tg.wide
+      ? ok('dungeon', '/dungeons/#blackrock-depths (phone)', 'open quest: ' + tg.tags.join(', ') + ' under the title, above the quest text, once') : fail('dungeon', '/dungeons/#blackrock-depths (phone)', 'tags: ' + JSON.stringify(tg));
+    await ph.context().close();
+  }
+
+  // ---- dungeon: boss pictures (5 Dec, the Journal's boss portraits): the game's own Dungeon Journal pictures, never a wrong face ----
+  console.log('dungeon: boss pictures');
+  {
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8'));
+    const FJ = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/boss/files.json'), 'utf8')), F = FJ.f, nm = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const ALIAS = { "Shadowpriest Sezz'ziz": 'shadowpriest sezzizz', 'Emperor Dagran Thaurissan': 'emperor thaurissan' };
+    const FOREVER = ['hall-of-thanes', 'ruins-of-lordaeron', 'excavation-site-wetlands', 'city-of-dalaran', 'the-drowned-city', 'kroldok-stronghold', 'alcaz-prison', 'blackmaw-hold', 'shapers-terrace'];
+    const pts = D.d.flatMap(d => d.b.filter(b => b.pt).map(b => [d.s, b.n, b.pt]));
+    // a picture only when the game's file has the boss's own name; never in the dungeons Forever added (their names are new)
+    const wrong = pts.filter(([s, n, f]) => !F[f] || nm(F[f]) !== nm(ALIAS[n] || n) || FOREVER.includes(s) || !fs.existsSync(path.join(ROOT, 'dungeons/boss', f + '.webp')));
+    // pictures that look alike (board 5 Dec: "same face twice" in Lower Spire): each pair is a different game file drawn from the same
+    // model, reviewed by eye; a new lookalike after a data rebuild fails here until someone looks at it
+    const SEEN = ['captain kromcrush|guard fengus', 'captain kromcrush|guard moldar', 'captain kromcrush|guard slipkik', 'fineous darkvire|hurley blackbreath', 'guard fengus|guard moldar',
+      'guard fengus|guard slipkik', 'guard moldar|guard slipkik', 'highlord omokk|urok doomhowl', 'lord incendius|pyroguard emberseer', 'noxxion|viscous fallout'];
+    const newAlike = FJ.alike.map(p => p.join('|')).filter(p => !SEEN.includes(p)), twice = pts.map(p => p[2]).filter((f, i, a) => a.indexOf(f) !== i);
+    newAlike.length || twice.length ? fail('dungeon', 'dungeons/boss/files.json', 'boss pictures not reviewed: look alike ' + JSON.stringify(newAlike) + ', same file twice ' + JSON.stringify(twice))
+      : ok('dungeon', 'dungeons/boss/files.json', `boss pictures: every boss its own game file; the ${FJ.alike.length} pairs that look alike (one model, e.g. Highlord Omokk and Urok Doomhowl) are the reviewed ones`);
+    pts.length >= 150 && !wrong.length ? ok('dungeon', 'dungeons.json', `boss pictures: ${pts.length} bosses, each the game file of its own name, none in Forever's new dungeons`)
+      : fail('dungeon', 'dungeons.json', 'boss pictures: ' + pts.length + ', wrong: ' + JSON.stringify(wrong.slice(0, 8)));
+    const pg = await newPage();
+    const rows = async h => { await pg.goto(BASE + 'dungeons/#' + h, { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#bosses .boss')).length > 0, 10000);
+      await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#bosses img.bp')].every(i => i.complete)), 8000).catch(() => {});
+      return pg.evaluate(() => { const r = [...document.querySelectorAll('#bosses .boss')]; return { img: r.filter(x => x.querySelector('img.bp')).length, ok: [...document.querySelectorAll('#bosses img.bp')].filter(i => i.naturalWidth === 128).length,
+        bp: document.querySelectorAll('#bosses .bp').length, rows: r.length, left: new Set(r.map(x => Math.round(x.querySelector('.bname').getBoundingClientRect().left))).size }; }); };
+    const sc = await rows('scholomance');
+    // light theme: the pictures sit on a dark bed (made for a dark page)
+    const bed = await pg.evaluate(() => { document.documentElement.setAttribute('data-theme', 'light'); const i = document.querySelector('#bosses img.bp'), c = getComputedStyle(i); return c.backgroundColor + ' ' + c.borderTopLeftRadius; });
+    const st = await rows('the-stockade');
+    // Scholomance: 14 of 15 bosses have the game's picture (Death Knight Darkreaver has none), every name starts at the same place
+    sc.img === 14 && sc.ok === 14 && sc.bp === sc.rows && sc.left === 1 && st.bp === 0 && bed === 'rgb(29, 26, 22) 6px'
+      ? ok('dungeon', '/dungeons/#scholomance', 'boss pictures: 14 of 15 bosses, all loaded at 128x64, names line up, a dark bed in the light theme; The Stockade (none in the game) shows no picture column')
+      : fail('dungeon', '/dungeons/#scholomance', 'boss pictures: ' + JSON.stringify({ sc, st, bed }));
+    pg.errs.length ? fail('dungeon', '/dungeons/ pictures', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    // phone: the one-line note moves inside the open boss ("K..." beside the picture was cut to nothing)
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#lower-blackrock-spire', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#bosses .boss')).length > 0, 10000);
+    const pp = await ph.evaluate(() => { const b = [...document.querySelectorAll('#bosses .boss')].find(x => /Bannok Grimaxe/.test(x.textContent)); b.querySelector('.bh').click();
+      const w = b.querySelector('.phw'); return { note: w && w.offsetParent !== null ? w.textContent : '', rowNote: getComputedStyle(b.querySelector('.bw')).visibility, wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    pp.note === 'Rare, not always there' && pp.rowNote === 'hidden' && !pp.wide ? ok('dungeon', '/dungeons/#lower-blackrock-spire (phone)', 'boss pictures: the row note moves into the open boss ("Rare, not always there"), nothing wider than the screen')
+      : fail('dungeon', '/dungeons/#lower-blackrock-spire (phone)', 'boss pictures phone: ' + JSON.stringify(pp));
+    await ph.context().close();
+  }
+
+  // ---- dungeon: shared loot (board 5 Dec): a dungeon-wide table (Instructor Malicia opened to 28 drops) folds into one line ----
+  console.log('dungeon: shared loot');
+  {
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), SL = D.sl || {};
+    const bad = Object.entries(SL).filter(([k, v]) => { const d = D.d.find(x => x.s === k); return !d || v.ids.some(i => d.b.filter(b => !b.tr && !b.ch && b.l.some(x => x[0] === i)).length < 3); });
+    (SL.scholomance || {}).ids && SL.scholomance.ids.length === 27 && SL.scholomance.n === 6 && (SL['dire-maul-north'] || {}).n === 3 && !bad.length
+      ? ok('dungeon', 'dungeons.json', 'shared loot: Scholomance 27 drops on 6 bosses, Dire Maul North 13 on 3 guards; every one listed by 3 or more bosses')
+      : fail('dungeon', 'dungeons.json', 'shared loot: ' + JSON.stringify({ keys: Object.keys(SL), bad: bad.map(b => b[0]) }));
+    const pg = await newPage();
+    const boss = n => pg.evaluate(n => { const b = [...document.querySelectorAll('#bosses .boss')].find(x => x.querySelector('.bname').textContent === n); if (!b.classList.contains('open')) b.querySelector('.bh').click();
+      const f = b.querySelector('.shl'); return { main: b.querySelectorAll(':scope .bbody > .loot li:not(.lh)').length, sum: f ? f.querySelector('summary').textContent : '', open: f ? f.open : null,
+        inF: f ? f.querySelectorAll('li').length : 0, upIn: f ? f.querySelectorAll('.tg.wu, .tg.up, li.isup').length : 0, upOut: b.querySelectorAll(':scope .bbody > .loot li.isup').length }; }, n);
+    await pg.goto(BASE + 'dungeons/#scholomance', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#bosses .boss')).length > 0, 10000);
+    const m = await boss('Instructor Malicia');
+    await pg.evaluate(() => { const s = [...document.querySelectorAll('#bosses .boss.open .shl summary')][0]; s.click(); });
+    const m2 = await boss('Instructor Malicia'), il = await boss('Lady Illucia Barov');
+    // folded: her own drop shows, the 27 shared ones are one line; opened once, it stays open on the next boss (Lady Illucia has no own drop, so no "+")
+    // (a drop your route marks as an upgrade stays in the list: m.upOut)
+    m.main === 1 + m.upOut && new RegExp('^\\+ ' + (27 - m.upOut) + ' drops shared with 5 other bosses here: Bloodmail, Cadaverous, Deathbone and Necropile sets and \\d+ more$').test(m.sum)
+      && m.open === false && m2.open === true && m2.inF === 27 - m2.upOut && il.main === il.upOut && il.open === true && new RegExp('^' + (il.upOut ? '\\+ ' : '') + (27 - il.upOut) + ' drops shared with 5 other bosses here').test(il.sum)
+      ? ok('dungeon', '/dungeons/#scholomance', 'shared loot: Instructor Malicia shows her own drop' + (m.upOut ? ' and ' + m.upOut + ' route upgrade' : '') + ', then "' + m.sum + '"; opened, it stays open on Lady Illucia')
+      : fail('dungeon', '/dungeons/#scholomance', 'shared loot: ' + JSON.stringify({ m, m2, il }));
+    // with your game file, a shared drop that's an upgrade for you is never hidden in the fold (Warlock 58 with empty cloth slots)
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TIER0);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#bosses .tg.wu').length > 0), 10000).catch(() => {});
+    const w = await boss('Instructor Malicia');
+    w.upOut > 0 && w.upIn === 0 && w.inF + w.upOut === 27 ? ok('dungeon', '/dungeons/#scholomance', `shared loot with your file: ${w.upOut} upgrades for you stay in the list, ${w.inF} fold`)
+      : fail('dungeon', '/dungeons/#scholomance', 'shared loot with your file: ' + JSON.stringify(w));
+    // the loot filter on: nothing folds (the filter already narrows the list)
+    await pg.goto(BASE + 'dungeons/?lf=-cloth#scholomance', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#bosses .boss')).length > 0, 10000);
+    const lf = await boss('Instructor Malicia');
+    lf.sum === '' ? ok('dungeon', '/dungeons/?lf=-cloth#scholomance', 'shared loot: no fold while the loot filter is on') : fail('dungeon', '/dungeons/?lf=-cloth#scholomance', 'shared loot with filter: ' + JSON.stringify(lf));
+    pg.errs.length ? fail('dungeon', '/dungeons/ shared loot', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+
+  // ---- dungeon: Tier 0 sets (5 Dec, the Journal's Tier Sets page): your class's set on every dungeon that drops a piece ----
+  console.log('dungeon: tier 0');
+  {
+    // data: nine sets, one class each, one piece per slot, every piece dropped by a boss on this page, bonuses filled in
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')), ts = D.ts || [];
+    const loot = new Set(D.d.flatMap(d => d.b.flatMap(b => b.l.map(x => x[0]))));
+    const bad = ts.filter(t => t[3].length !== 8 || new Set(t[3]).size !== 8 || t[3].some(i => !loot.has(i) || !D.it[i]) || t[4].length < 5 || t[4].some(b => /\$|\{/.test(b[1])));
+    const dm = (ts.find(t => t[0] === 'Warlock') || [])[4] || [];
+    ts.length === 9 && new Set(ts.map(t => t[0])).size === 9 && !bad.length && dm[0] && dm[0][1] === '+8 All Resistances.' && /by up to 18\.$/.test(dm[1][1])
+      ? ok('dungeon', 'dungeons.json', `Tier 0: 9 sets, 72 pieces, all dropped by a boss here; Dreadmist bonuses as the game has them ("${dm[0][1]}")`)
+      : fail('dungeon', 'dungeons.json', 'Tier 0 data: ' + JSON.stringify({ n: ts.length, bad: bad.map(t => t[2]), dm }).slice(0, 500));
+    const pg = await newPage();
+    await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
+    const rfc = await pg.evaluate(() => document.getElementById('tsSec').hidden);
+    await openMenu(pg);
+    await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TIER0);
+    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => { location.hash = '#scholomance'; });
+    await until(pg, () => pg.evaluate(() => !document.getElementById('tsSec').hidden && /Scholomance/.test(document.title)), 8000);
+    await until(pg, () => pg.evaluate(() => /on Altchar/.test(document.getElementById('ts').textContent)), 6000);   // the alt's bind types load after
+    const read = () => pg.evaluate(() => ({ sum: document.getElementById('tsSum').textContent, rows: [...document.querySelectorAll('#ts li')].map(li => ({ n: li.querySelector('.nm').textContent, here: li.classList.contains('here'),
+      w: li.querySelector('.w').textContent, y: li.querySelector('.y').textContent, tip: [...li.querySelectorAll('.src')].map(e => e.title).join('|') })), on: document.querySelectorAll('.ts-bon li.on').length,
+      bon: document.querySelector('.ts-bon summary').textContent, nx: [...document.querySelectorAll('.ts-bon li')].map(li => (li.querySelector('.nx') || {}).textContent || '') }));
+    const a = await read(), row = n => a.rows.find(r => r.n === n) || {};
+    // 4 of 8 here: Mask (Gandling), Mantle (Jandice), Wraps (Polkelt), Belt (trash); you have 5, wear 3, so the 2- and 3-piece bonuses are on
+    // board 5 Dec: what you have but don't wear says what to do, and the bonus it reaches says which pieces; trash is one calm word with the
+    // monsters in the hover; a drop with no % says so in the hover
+    a.sum === 'Dreadmist Raiment (Warlock) · 4 of 8 drop here · you have 5' && a.rows.length === 8 && a.rows.filter(r => r.here).length === 4 && a.rows.every(r => r.w)
+      && row('Dreadmist Wraps').y === '✓ on Altchar · mail it over' && row('Dreadmist Mantle').y === '' && row('Dreadmist Robe').y === '✓ in your bags · equip it' && /^Upper Spire: General Drakkisath \d+%$/.test(row('Dreadmist Robe').w)
+      && a.on === 2 && /you wear 3 of 8, your own pieces reach 5/.test(a.bon) && a.nx[2] === 'Equip your Dreadmist Robe' && a.nx[3] === 'Equip your Dreadmist Robe and Dreadmist Wraps (on Altchar)' && !a.nx[4]
+      && row('Dreadmist Belt').w === 'Scholomance trash · Stratholme: Living trash · Stratholme: Undead trash'.replace(/ · /g, '') && /^Monsters: Scholomance Necromancer/.test(row('Dreadmist Belt').tip)
+      && /Drop chance not in our data/.test(row('Dreadmist Wraps').tip) && rfc
+      ? ok('dungeon', '/dungeons/#scholomance', 'Tier 0: "' + a.sum + '"; Robe "in your bags · equip it", Wraps "on Altchar · mail it over", soulbound Mantle not counted; 4 pieces: "Equip your Dreadmist Robe"; Belt: "Scholomance trash" (monsters in the hover); hidden on Ragefire')
+      : fail('dungeon', '/dungeons/#scholomance', 'Tier 0: ' + JSON.stringify({ a, rfc }).slice(0, 900));
+    // a boss here opens in Bosses; another dungeon's name goes there, and the rows follow
+    await pg.locator('#ts button[data-tb]', { hasText: 'Jandice Barov' }).click(); await pg.waitForTimeout(200);
+    const op = await pg.evaluate(() => [...document.querySelectorAll('#bosses .boss.open .bname')].map(e => e.textContent).join());
+    await pg.locator('#ts button[data-d="stratholme-undead"]').first().click();
+    await until(pg, () => pg.evaluate(() => /Stratholme: Undead/.test(document.title)), 6000);
+    const b = await read();
+    await pg.selectOption('#cls', 'Mage'); await pg.waitForTimeout(800);
+    const mg = await pg.evaluate(() => document.getElementById('tsSum').textContent);
+    op === 'Jandice Barov' && /3 of 8 drop here/.test(b.sum) && (b.rows.find(r => r.n === 'Dreadmist Leggings') || {}).here && /^Magister's Regalia \(Mage\)/.test(mg)
+      ? ok('dungeon', '/dungeons/#stratholme-undead', 'Tier 0: Jandice Barov opens her boss row; "Stratholme: Undead" goes there (3 of 8 here); Mage shows Magister\'s Regalia')
+      : fail('dungeon', '/dungeons/#stratholme-undead', 'Tier 0 clicks: ' + JSON.stringify({ op, sum: b.sum, mg }));
+    pg.errs.length ? fail('dungeon', '/dungeons/ tier 0', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+    // phone: every place it drops stays on screen, one per line
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'dungeons/#scholomance', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
+    await ph.selectOption('#race', 'Orc').catch(() => {}); await ph.waitForTimeout(200); await ph.selectOption('#cls', 'Warlock').catch(() => {}); await ph.waitForTimeout(600);
+    // and the counts sit on their own line under the set's name; the heading's 0 is a digit, not the display font's O-like zero
+    const pw = await ph.evaluate(() => { const s = [...document.querySelectorAll('#ts .src')], n = document.querySelector('#tsSum .tsn'), z = document.querySelector('#tsSec h2 .num'), r = document.createRange();
+      r.selectNodeContents(document.getElementById('tsSum').lastChild); const cnt = r.getBoundingClientRect();
+      return { n: s.length, out: s.filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(e => e.textContent), wide: document.documentElement.scrollWidth > innerWidth + 1,
+        own: n && cnt.top >= n.getBoundingClientRect().bottom - 1 && /^4 of 8 drop here/.test(r.toString().trim()), zero: z && !/Marcellus/.test(getComputedStyle(z).fontFamily) }; });
+    pw.n >= 8 && !pw.out.length && !pw.wide && pw.own && pw.zero ? ok('dungeon', '/dungeons/#scholomance (phone)', `Tier 0: all ${pw.n} drop places fit on a 390 px screen; counts on their own line; the 0 is a digit`)
+      : fail('dungeon', '/dungeons/#scholomance (phone)', 'Tier 0 phone: ' + JSON.stringify(pw));
+    await ph.context().close();
   }
 
   // ---- spells: Class spells (5 Dec, wowf.io idea #13): every class, Forever vs Classic, your class and level from your file ----
@@ -870,7 +1666,7 @@ function pages() {
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']], ['hunter-pets/?l=34&fam=2', ['.rr-head h1', '.hp-abh b', '.hp-rt', '.hp-f[aria-pressed="true"]', '.hp-tb b']], ['world-map/?z=1454', ['.gm-head h1', '.gm-row .gm-nm', '.wm-zl b', '.wm-g', '.wm-chip span']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
@@ -888,6 +1684,87 @@ function pages() {
     const light = await pg.evaluate(() => document.documentElement.dataset.theme === 'light');
     light && !bad.length ? ok('lighttext', '/' + p, 'readable in the light theme') : fail('lighttext', '/' + p, light ? bad.join(', ') : 'could not switch to the light theme');
     await pg.context().close();
+  }
+
+  // ---- jumps: pages don't jump while they load (site speed, 6 Dec: the footer showed on the first screen and then jumped away on most pages,
+  // CLS 0.24; the item, recipe and quest lists drew their filters above the "Loading…" line, CLS up to 0.64). Phone size, 4x slower CPU, fast 4G. ----
+  console.log('jumps: layout shift while each page loads');
+  {
+    const JUMPS = ['class-spells/', 'rares/', 'hunter-pets/', 'census/', 'world-map/', 'gathering-map/', 'item/', 'recipe/', 'quest/', 'item/?v=best', 'waylaid-crates/', 'auction-house/', 'item/19971', 'quest/6582', 'enchants/', 'talent-planner/',
+      'level-route/', 'farm-finder/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'];   // dungeons/ jumps too (0.42): fixed after its open PRs merge
+    // and on a desktop screen for the pages whose layout differs most there
+    const RUNS = JUMPS.map(p => [p, 'phone']).concat(['class-spells/', 'recipe/', 'quest/', 'level-route/', 'gear-upgrades/', 'vendor-flips/', 'profession-leveling/'].map(p => [p, 'desktop']));
+    for (const [p, dev] of RUNS) {
+      const ctx = await browser.newContext(dev === 'phone' ? { viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+      await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+      const cdp = await ctx.newCDPSession(pg); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 });   // fast 4G
+      await pg.addInitScript(() => { window.__sh = []; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__sh.push([e.value, (e.sources || []).map(x => x.node && x.node.nodeType === 1 ? x.node.tagName.toLowerCase() + (x.node.id ? '#' + x.node.id : '') + (typeof x.node.className === 'string' && x.node.className ? '.' + x.node.className.trim().split(/\s+/)[0] : '') : '?').join(' ')]); }).observe({ type: 'layout-shift', buffered: true }); });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+      // a page still waiting for its first draw (ws-wait, Profession leveling plans its route first) is measured once it has drawn
+      if (await pg.$('.ws-wait')) { await pg.waitForFunction(() => !document.querySelector('.ws-wait'), null, { timeout: 30000 }).catch(() => {}); await pg.waitForTimeout(1500); }
+      const sh = await pg.evaluate(() => window.__sh), cls = sh.reduce((a, b) => a + b[0], 0);
+      cls < 0.1 ? ok('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3)) : fail('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3) + ' (0.1 at most): ' + sh.filter(x => x[0] > 0.01).map(x => x[0].toFixed(3) + ' ' + x[1]).join('; ').slice(0, 300));
+      await ctx.close();
+    }
+    // Flips and deals: its prices come last (live: about 5 s on a phone) and change the answer, the deals and the craft cards near the top.
+    // The lists stay out of view until those prices are in (or failed), so nothing jumps (6 Dec: 0.17 on a slow load)
+    {
+      const ctx = await browser.newContext({ viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+      await pg.route(/\/api\//, async r => { await new Promise(res => setTimeout(res, 3000)); await r.fulfill({ status: 404, body: '' }).catch(() => {}); });
+      await pg.goto(BASE + 'vendor-flips/', { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const early = await pg.evaluate(() => !!document.querySelector('.ws-wait'));
+      await pg.waitForFunction(() => !document.querySelector('.ws-wait'), null, { timeout: 12000 }).catch(() => {});
+      const late = await pg.evaluate(() => ({ shown: !document.querySelector('.ws-wait'), cards: document.querySelectorAll('#craftGrid > *').length, ans: document.getElementById('answer').textContent.trim() }));
+      early && late.shown && late.cards && late.ans ? ok('jumps', '/vendor-flips/', 'prices 3 s late: the lists wait for them, then show once (' + late.cards + ' craft cards)')
+        : fail('jumps', '/vendor-flips/', 'prices 3 s late: ' + JSON.stringify({ hiddenAt1500ms: early, ...late }));
+      await ctx.close();
+    }
+  }
+
+  // ---- profspeed: Profession leveling's route math stays fast enough for a phone (site speed, 6 Dec: the page took 30 s to show a route on a
+  // Pixel 7 because every plan built new key strings millions of times; the same plans now take a quarter of the time) ----
+  console.log('profspeed: the route math for every profession, with patterns');
+  {
+    const p = 'profession-leveling/', html = fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8');
+    const eng = html.match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m), dsrc = (html.match(/src="\/(data\/profession-leveling-DATA-[0-9a-f]+\.js)"/) || [])[1];
+    if (!eng || !dsrc) fail('profspeed', '/' + p, 'could not find the route math or its data file in the page');
+    else {
+      const { ENGINE, DATA } = new Function(fs.readFileSync(path.join(ROOT, dsrc), 'utf8') + '\n' + eng[0] + '\nreturn { ENGINE, DATA };')();
+      const price = id => ({ c: id * 7919 % 5000 + 100, src: 'ah' });   // made-up prices: the same work every run
+      const per = []; let all = 0;
+      for (const prof of Object.keys(DATA.profs)) {
+        if (!DATA.profs[prof].recipes || !DATA.profs[prof].parts) continue;
+        const opts = { price, sell: true, de: prof === 'tailoring', deFactor: 1, patterns: true, profit: false, perCraft: 0, ownedRods: new Set(), known: new Set(), banned: new Set(), deFull: new Set() };
+        const t = Date.now(), pl = ENGINE.make(DATA, prof, opts).plan(1, 300), ms = Date.now() - t; all += ms; per.push(prof + ' ' + ms);
+        if (!pl.res.steps.length || pl.res.total <= 0) fail('profspeed', '/' + p, prof + ': no route');
+      }
+      // 6 Dec on the build machine: 5.5 s before, 1.3 s after; 3.5 s leaves room for a slow runner and still catches the old cost
+      all < 3500 ? ok('profspeed', '/' + p, `every profession's route with patterns in ${all} ms (${per.join(', ')})`)
+        : fail('profspeed', '/' + p, `route math took ${all} ms, over 3.5 s (${per.join(', ')}): something made the planner slow again`);
+    }
+  }
+
+  // ---- profkeep: Profession leveling shows the route first and keeps it for the next visit (site speed, 6 Dec). A kept route must be
+  // exactly what the planner works out (same steps, shopping list, money and cards), and "Cheapest to level" fills in after the route ----
+  console.log('profkeep: the route kept between visits is the same route');
+  {
+    const p = 'profession-leveling/', pg = await newPage();
+    const grab = () => pg.evaluate(() => ['steps', 'profs', 'tiles', 'shop', 'budget', 'syn'].map(id => { const e = document.getElementById(id); if (!e) return '-';
+      const c = e.cloneNode(true); c.querySelectorAll('[data-skip]').forEach(x => { x.textContent = ''; }); return c.textContent.replace(/\s+/g, ' '); }));   // (the skip badges fill in later, on their own clock)
+    const settle = () => until(pg, () => pg.evaluate(() => !!document.querySelector('#steps .step') && !document.querySelector('.prank[aria-busy]') && !!document.querySelector('.prank .pchip b:not(.pwait)')), 30000);
+    for (const prof of ['tailoring', 'leatherworking']) {
+      await pg.goto(BASE + 'about/'); await pg.evaluate(() => localStorage.removeItem('pl-kept'));   // a first visit: nothing kept yet
+      await pg.goto(BASE + p + '#' + prof, { waitUntil: 'load' }); const s1 = await settle(); await pg.waitForTimeout(1500);
+      const a = await grab(), k1 = await pg.evaluate(() => window.__plKept || 0);
+      await pg.reload({ waitUntil: 'load' }); const s2 = await settle(); await pg.waitForTimeout(1500);
+      const b = await grab(), k2 = await pg.evaluate(() => window.__plKept || 0);
+      const names = ['steps', 'profs', 'tiles', 'shop', 'budget', 'syn'], diff = a.map((x, i) => x === b[i] ? null : names[i]).filter(Boolean);
+      diff.forEach(n => { const i = names.indexOf(n); let j = 0; while (a[i][j] === b[i][j]) j++; console.log('    ' + n + ' first: …' + a[i].slice(Math.max(0, j - 60), j + 80) + '\n    ' + n + ' again: …' + b[i].slice(Math.max(0, j - 60), j + 80)); });
+      s1 && s2 && k1 === 0 && k2 > 0 && !diff.length ? ok('profkeep', '/' + p + '#' + prof, `reload used ${k2} kept routes and shows the same page (route, cards, money, shopping list)`)
+        : fail('profkeep', '/' + p + '#' + prof, `settled ${s1}/${s2}, kept routes used ${k1} then ${k2}, different: ${diff.join(', ') || 'none'}`);
+    }
+    pg.errs.length ? fail('profkeep', '/' + p, 'script errors: ' + pg.errs.join(' | ')) : ok('profkeep', '/' + p, 'no script errors');
   }
 
   // ---- profinfo: Profession leveling's ranks, training cost, your trainer on a map, level warnings, pairs with (5 Dec, wowf.io idea 6) ----
@@ -1083,6 +1960,15 @@ function pages() {
       if (r[9] && !R.d[r[9]]) bad.push(r[1] + ': dungeon ' + r[9]);
     }
     for (const [k, z] of Object.entries(R.z)) if (z[4] && !fs.existsSync(path.join(ROOT, 'level-route', 'data', 'maps', k + '.webp'))) bad.push(z[0] + ': no map picture');
+    // zones sit under their own continent (12 Dec: Elwynn and Stormwind were under "Kalimdor"), and every zone shows real levels
+    {
+      const pz = await newPage(); await pz.goto(BASE + 'rares/?z=1429', { waitUntil: 'load' }); await until(pz, async () => pz.evaluate(() => document.querySelectorAll('.rr-zsel optgroup').length > 1), 10000);
+      const g = await pz.evaluate(() => Object.fromEntries([...document.querySelectorAll('.rr-zsel optgroup')].map(o => [o.label, [...o.querySelectorAll('option')].map(x => x.textContent)])));
+      const ek = (g['Eastern Kingdoms'] || []).join('|'), ka = (g['Kalimdor'] || []).join('|'), nul = Object.values(g).flat().filter(t => /null|undefined/.test(t));
+      /Elwynn Forest/.test(ek) && /Stormwind City/.test(ek) && /Durotar/.test(ka) && !/Elwynn/.test(ka) && !nul.length ? ok('rares', '/rares/ zones', 'zones under their own continent, every one with levels')
+        : fail('rares', '/rares/ zones', `EK: ${ek.slice(0, 80)} | Kalimdor: ${ka.slice(0, 80)} | ${nul.slice(0, 2)}`);
+      await pz.close();
+    }
     R.r.length > 300 && !bad.length ? ok('rares', '/rares/data/rares.json', `${R.r.length} rares in ${Object.keys(R.z).length} zones, every spot on its map`) : fail('rares', '/rares/data/rares.json', bad.slice(0, 4).join(' | ') || R.r.length + ' rares');
     const pg = await newPage();
     const st = () => pg.evaluate(() => ({ zone: (document.querySelector('.rr-zl b') || {}).textContent, rows: document.querySelectorAll('.rr-r').length,
@@ -1172,6 +2058,23 @@ function pages() {
     const lab = await pg.evaluate(() => [WSGEAR.upgradeLabel(12, 10), WSGEAR.upgradeLabel(3, 0), WSGEAR.upgradeLabel(10.1, 10), WSGEAR.upgradeLabel(9, 10)]);
     up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+2.0|fills an empty slot||'
       ? ok('rares', '/rares/', `game file (Warlock 12): ${up.split(',').length} rares drop something for you ("${tag}"); labels: +2.0, empty slot, +0.1 not marked`) : fail('rares', '/rares/', JSON.stringify({ up, tag, lab }));
+    // an upgrade you already own says where it is and doesn't mark its rare (board, 5 Dec); another character's soulbound item isn't yours
+    {
+      await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), UPF2);
+      await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
+      const marks = () => pg.evaluate(() => [...document.querySelectorAll('.rr-r')].filter(li => li.querySelector('.rr-upm')).map(li => li.querySelector('.rr-tx b').textContent).sort().join(','));
+      await until(pg, async () => await marks() === 'Dustwind Eggtender', 8000);
+      const up2 = await marks(), tagOf = async n => { if (!await pg.$(`.rr-r.on:has(.rr-tx b:text-is("${n}"))`)) { await pg.click(`.rr-r:has(.rr-tx b:text-is("${n}")) .rr-rb`); await pg.waitForTimeout(200); } return pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || ''); };
+      const t1 = await tagOf("Shal'ma"), t2 = await tagOf('Geolord Mottle');
+      const bop = await pg.evaluate(() => WSGEAR.ownedUsable({ 273005: { w: 'on Altchar', alt: 1, who: 'Altchar' }, 286745: { w: 'on Altchar', alt: 1, who: 'Altchar' }, 2589: { w: 'in your bank' } }, ['273005', '286745', '2589']).then(o => Object.keys(o).sort().join(',')));
+      up2 === 'Dustwind Eggtender' && t1 === '▲ equip it' && t2 === '▲ get it from Altchar' && bop === '2589,286745'
+        ? ok('rares', '/rares/', `owned upgrades: "${t1}" (bags), "${t2}" (Altchar), their rares unmarked; Altchar's soulbound Satyrskin Cloak isn't yours`) : fail('rares', '/rares/', JSON.stringify({ up2, t1, t2, bop }));
+      await pg.goto(BASE + 'item/286746', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdUp .hd-ownup')), 8000);
+      const sv = await pg.evaluate(() => (document.querySelector('#hdUp .hd-ownup') || {}).textContent || '');
+      sv === 'You have one in your bags. Equip it.' ? ok('rares', '/item/286746', `same file, Shal'ma's Shawl's item page: "${sv}"`) : fail('rares', '/item/286746', 'owned line: ' + sv);
+    }
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'rares/?z=1413', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.rr-r')).length > 0, 10000);
@@ -1180,11 +2083,297 @@ function pages() {
     await ph.context().close();
   }
 
+  // ---- pets: Hunter pets (12 Dec, Wowhead gap list): the best rank for your level and who teaches it, beasts on the zone map, Forever changes ----
+  console.log('pets: hunter pets, next ranks and where to tame');
+  {
+    const H = JSON.parse(fs.readFileSync(path.join(ROOT, 'hunter-pets', 'data', 'pets.json'), 'utf8')), bad = [], F = {};
+    for (const f of H.f) { F[f[0]] = f; for (const k of f[4]) if (!H.a[k]) bad.push(f[1] + ': ability ' + k); }
+    if (H.f.some(f => /^(Imp|Voidwalker|Succubus|Felhunter|Felguard|Doomguard|Infernal)$/.test(f[1]))) bad.push('a warlock demon family');
+    for (const [k, a] of Object.entries(H.a)) {
+      if (a[0] === 'Summoning' || a[4].some(r => !(r[1] >= 1 && r[1] <= 60))) bad.push(a[0] + ': a helper spell or a rank without a pet level');
+      if (new Set(a[4].map(r => r[1])).size !== a[4].length) bad.push(a[0] + ': two ranks at one pet level');
+      if (/Firebolt|Blood Pact|Phase Shift|Fire Shield/.test(a[0])) bad.push(a[0] + ': a demon spell');
+    }
+    for (const b of H.b) {
+      if (!H.z[b[6]] || !F[b[4]]) bad.push(b[1] + ': zone or family');
+      if (!b[7].length || b[7].some(v => !(v >= 0 && v <= 100))) bad.push(b[1] + ': spots');
+      if (!(b[2] >= 1 && b[2] <= 63 && b[3] >= b[2])) bad.push(b[1] + ': level');
+      for (const [k, i] of b[8]) if (!H.a[k] || !H.a[k][4][i]) bad.push(b[1] + ': teaches ' + k + ' ' + i);
+    }
+    // a teacher below the rank's pet level is rare (board 12 Dec: Spot, 20, teaches Dash at 30); the page says when your pet can learn it
+    const under = H.b.flatMap(b => b[8].filter(([k, i]) => H.a[k] && H.a[k][4][i] && b[3] < H.a[k][4][i][1]).map(([k]) => b[1] + ' ' + k));
+    if (under.length > 5) bad.push(under.length + ' teachers below the rank\'s pet level: ' + under.slice(0, 3).join(', '));
+    H.b.length > 450 && H.f.length >= 18 && !bad.length ? ok('pets', '/hunter-pets/data/pets.json', `${H.b.length} beasts, ${H.f.length} families, ${Object.keys(H.a).length} abilities, no demons or helper spells`) : fail('pets', '/hunter-pets/data/pets.json', bad.slice(0, 4).join(' | ') || H.b.length + ' beasts');
+    const pg = await newPage(); await pg.setViewportSize({ width: 1440, height: 1000 });
+    const st = () => pg.evaluate(() => ({ abs: document.querySelectorAll('.hp-ab').length, fam: (document.querySelector('.hp-fh b') || {}).textContent || '',
+      best: Object.fromEntries([...document.querySelectorAll('.hp-ab')].map(li => [li.dataset.k, (li.querySelector('.hp-rk.best') || {}).textContent || ''])),
+      tl: [...document.querySelectorAll('.hp-ab[data-k="bite"] .hp-tb:not(.hi) small')].map(x => +x.textContent.split(/[–·]/)[0]),
+      zone: (document.querySelector('.rr-zl b') || {}).textContent || '', on: (document.querySelector('.rr-r.on .rr-tx b') || {}).textContent || '',
+      rows: document.querySelectorAll('.rr-r').length, rings: document.querySelectorAll('.rr-sp circle').length, bar: !!document.querySelector('.hp-bar'),
+      nums: [...document.querySelectorAll('.rr-r .rr-no')].map(x => x.textContent).join(','), pins: (() => { const n = {}; document.querySelectorAll('.rr-r').forEach(li => { n[li.dataset.id] = (li.querySelector('.rr-no') || {}).textContent; });
+        return [...document.querySelectorAll('.rr-pin text')].map(x => x.textContent).concat([...document.querySelectorAll('.rr-cl')].flatMap(c => c.dataset.ids.split(',').map(i => n[i]))).sort((a, b) => a - b).join(','); })(),
+      h2: [...document.querySelectorAll('.hp-chs h2')].map(x => x.textContent), news: document.querySelectorAll('.hp-new li').length, chg: document.querySelectorAll('.hp-cr').length,
+      ren: (document.querySelector('.hp-chs') || {}).textContent || '', wide: document.documentElement.scrollWidth > innerWidth + 1 }));
+    // a cat at level 34: Bite's best rank is the one at pet level 32, and every beast offered can be tamed at 34
+    await pg.goto(BASE + 'hunter-pets/?l=34&fam=2', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
+    let s = await st();
+    s.fam === 'Cat' && s.best.bite === '32' && s.best.prowl === '30' && s.tl.length && s.tl.every(l => l <= 34) ? ok('pets', '/hunter-pets/?fam=2', `Cat at 34: Bite best at pet level 32, ${s.abs} abilities, teachers all tameable`) : fail('pets', '/hunter-pets/?fam=2', JSON.stringify(s).slice(0, 300));
+    // tameable teachers first; the ones too high come after, faded and saying so; "and N more", not "+N"
+    const ord = await pg.evaluate(() => [...document.querySelectorAll('.hp-tl')].map(t => [...t.querySelectorAll('.hp-tb')].map(b => b.classList.contains('hi') ? (/too high to tame yet/.test(b.textContent) ? 'H' : 'x') : 'o').join('')));
+    const more = await pg.evaluate(() => [...document.querySelectorAll('.hp-more')].map(b => b.textContent));
+    ord.every(o => /^o*H*$/.test(o)) && more.every(t => /^and \d+ more$/.test(t)) ? ok('pets', '/hunter-pets/?fam=2', 'teachers you can tame first, too-high ones faded after, "and N more"') : fail('pets', '/hunter-pets/?fam=2', JSON.stringify({ ord, more }));
+    // a lower level moves the gold rank down, kept in the address
+    await pg.fill('.hp-lv input', '10'); await pg.press('.hp-lv input', 'Enter'); await until(pg, async () => (await st()).best.bite === '8'); s = await st();
+    s.best.bite === '8' && !s.best.prowl && /[?&]l=10/.test(pg.url()) ? ok('pets', '/hunter-pets/?l=10', 'level 10: Bite best at 8, Prowl not yet') : fail('pets', '/hunter-pets/?l=10', JSON.stringify(s.best));
+    // a teacher opens its spots on the zone map
+    await pg.fill('.hp-lv input', '34'); await pg.press('.hp-lv input', 'Enter'); await until(pg, async () => (await st()).best.bite === '32');
+    const tname = await pg.textContent('.hp-ab[data-k="bite"] .hp-tb b');
+    await pg.click('.hp-ab[data-k="bite"] .hp-tb'); await until(pg, async () => (await st()).on !== ''); s = await st();
+    s.on === tname && s.rings > 0 && /[?&]v=beasts/.test(pg.url()) && /[?&]b=\d+/.test(pg.url()) ? ok('pets', '/hunter-pets/', `a teacher opens on the map: ${tname} in ${s.zone}`) : fail('pets', '/hunter-pets/', `teacher ${tname}: ${JSON.stringify(s).slice(0, 200)}`);
+    // Spot (level 20) teaches Dash at pet level 30: tameable at 20, and the page says your pet learns it at 30
+    await pg.goto(BASE + 'hunter-pets/?l=20&fam=2', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
+    const spot = await pg.evaluate(() => [...document.querySelectorAll('.hp-ab[data-k="dash"] .hp-tb')].map(b => b.textContent).find(t => /^Spot/.test(t)) || '');
+    /your pet learns it at 30/.test(spot) ? ok('pets', '/hunter-pets/?l=20', 'Spot teaches Dash: your pet learns it at 30') : fail('pets', '/hunter-pets/?l=20', 'Spot: "' + spot + '"');
+    // the zone map: pins numbered like the list
+    await pg.goto(BASE + 'hunter-pets/?v=beasts&z=1441&l=34', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); s = await st();
+    const touch = await pg.evaluate(() => { const c = [...document.querySelectorAll('.rr-pin > circle:first-child, .rr-cl rect')].map(e => e.getBoundingClientRect()), o = [];
+      for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) { const A = c[a], B = c[b]; if (A.left < B.right + 3 && B.left < A.right + 3 && A.top < B.bottom + 3 && B.top < A.bottom + 3) o.push(a + '/' + b); } return o; });
+    const touchAll = touch.slice(); await pg.click('.rr-r:nth-child(2) .rr-rb'); await pg.waitForTimeout(300);   // and zoomed in on a picked beast
+    touchAll.push(...(await pg.evaluate(() => { const c = [...document.querySelectorAll('.rr-pin > circle:first-child, .rr-cl rect')].map(e => e.getBoundingClientRect()), o = [];
+      for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) { const A = c[a], B = c[b]; if (A.left < B.right + 3 && B.left < A.right + 3 && A.top < B.bottom + 3 && B.top < A.bottom + 3) o.push('picked ' + a + '/' + b); } return o; })));
+    touchAll.length ? fail('pets', '/hunter-pets/?v=beasts', 'pins touching: ' + touchAll.slice(0, 4)) : ok('pets', '/hunter-pets/?v=beasts', 'no two pins touch (3 px gap at least), zoomed in too');
+    await pg.goto(BASE + 'hunter-pets/?v=beasts&z=1441&l=34', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000); s = await st();
+    s.zone === 'Thousand Needles' && s.rows >= 10 && s.nums === s.pins ? ok('pets', '/hunter-pets/?v=beasts', `Thousand Needles: ${s.rows} beasts, pins numbered like the list`) : fail('pets', '/hunter-pets/?v=beasts', JSON.stringify(s).slice(0, 300));
+    // Forever changes: the new abilities, renames and changed numbers, no level box
+    await pg.goto(BASE + 'hunter-pets/?v=changes', { waitUntil: 'load' }); await until(pg, async () => (await st()).h2.length > 0, 10000); s = await st();
+    s.news >= 10 && s.chg >= 5 && !s.bar && /Owl.*is now.*Bird of Prey/.test(s.ren) && /Cobra Reflexes/.test(s.ren) ? ok('pets', '/hunter-pets/?v=changes', `${s.news} new abilities, ${s.chg} changed, Owl is Bird of Prey`) : fail('pets', '/hunter-pets/?v=changes', JSON.stringify(s).slice(0, 300));
+    // phone: fits 390 px, every button and box at least 40 px tall
+    await pg.setViewportSize({ width: 390, height: 844 });
+    for (const u of ['hunter-pets/?l=34&fam=1', 'hunter-pets/?v=beasts&l=34&fam=1']) {
+      await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0 || (await st()).rows > 0, 10000);
+      const p = await pg.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1,
+        small: [...document.querySelectorAll('#hp button, #hp input, #hp select')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 39.5; }).map(e => e.className || e.tagName).slice(0, 4) }));
+      !p.wide && !p.small.length ? ok('pets', '/' + u + ' (phone)', 'fits a 390px phone, tap targets 40px') : fail('pets', '/' + u + ' (phone)', JSON.stringify(p));
+    }
+    await pg.close();
+  }
+
+  // ---- world: the World map (5 Dec, Wowhead idea #5; Jun: "the wowhead one has a full path of the zep boat"): every layer, boats and zeppelins drawn ----
+  console.log('world: the World map: flights, boats, zeppelins, trainers, services');
+  {
+    const W = JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map', 'data', 'world.json'), 'utf8')), bad = [];
+    for (const l of W.L) for (const q of l[4]) { if (!W.z[q[0]]) bad.push(l[0] + ': zone ' + q[0]); if (!(q[1] >= 0 && q[1] <= 100 && q[2] >= 0 && q[2] <= 100) && !SEA.has(q[3])) bad.push(l[0] + ': spot ' + q[3]); }
+    for (const e of W.F.e) if (!W.F.n[e[0]] || !W.F.n[e[1]]) bad.push('flight route ' + e);
+    const kinds = k => W.T.filter(t => t[0] === k).length, keys = W.L.map(l => l[0]);
+    for (const k of ['inn', 'bank', 'ah', 'dun', 'quest', 'rare', 'c-warlock', 'c-druid', 'p-tailoring', 'p-firstaid']) if (!keys.includes(k)) bad.push('no layer ' + k);
+    W.F.n.length >= 60 && W.F.e.length >= 140 && kinds('boat') >= 6 && kinds('zeppelin') >= 4 && kinds('tram') >= 1 && !bad.length
+      ? ok('world', '/world-map/data/world.json', `${W.L.length} layers, ${W.F.n.length} flight masters, ${W.F.e.length} routes, ${kinds('boat')} boats, ${kinds('zeppelin')} zeppelins, every spot on a map`)
+      : fail('world', '/world-map/data/world.json', bad.slice(0, 4).join(' | ') || `${W.F.n.length} fm, ${W.F.e.length} routes, ${kinds('boat')} boats, ${kinds('zeppelin')} zeppelins`);
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ boat: document.querySelectorAll('.wm-tr.boat').length, zep: document.querySelectorAll('.wm-tr.zeppelin').length, tram: document.querySelectorAll('.wm-tr.tram').length,
+      zdock: document.querySelectorAll('.wm-p[data-p^="t:"]').length, fp: document.querySelectorAll('.wm-fp').length, blue: document.querySelectorAll('.wm-fp[stroke="#4a8cff"]').length, red: document.querySelectorAll('.wm-fp[stroke="#e0554a"]').length,
+      zone: (document.querySelector('.wm-zl b') || {}).textContent || '', q: location.search }));
+    await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await st()).boat > 0, 10000);
+    let s = await st();
+    s.boat >= 6 && s.zep >= 3 && s.tram === 1 && s.zdock === 2 && s.fp === 0 ? ok('world', '/world-map/', `opens with ${s.boat} boat and ${s.zep} zeppelin lines, the tram, the 2 Zephras Isle zeppelin docks, no flight-route spaghetti`) : fail('world', '/world-map/', JSON.stringify(s));
+    // zoomed all the way out with the usual layers (flight masters, dungeons): most zones are named, no name on a pin or on another
+    // name (8 Dec, Jun: "fully zoomed out shows only a few locations": 3 of 41 zone names, the rest hid under the pins)
+    await pg.goto(BASE + 'world-map/', { waitUntil: 'load' }); await until(pg, async () => (await st()).boat > 0, 10000);
+    await pg.evaluate(() => document.fonts && document.fonts.ready); await pg.waitForTimeout(500);   // names are placed again once the fonts are in
+    const znm = await pg.evaluate(() => {
+      const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      const t = [...document.querySelectorAll('.gm-lb text:not(.gm-cn)')], vis = t.filter(x => x.getAttribute('visibility') === 'visible'), bx = vis.map(R);
+      const pins = [...document.querySelectorAll('.wm-p, .wm-off')].map(R);
+      let hits = 0; bx.forEach((b, i) => { for (let j = i + 1; j < bx.length; j++) if (over(b, bx[j])) hits++; if (pins.some(p => over(b, p))) hits++; });
+      return { n: t.length, vis: vis.length, hits, pins: pins.length, names: vis.map(x => x.textContent) };
+    });
+    // (12 Dec board review: 12 Eastern Kingdoms levelling zones were still blank) all but at most 4 zones named zoomed all the way out (38 of 41 at 1440 px; the margin is for font rendering),
+    // and every one named from the first zoom step, still none on a pin or on another name
+    znm.vis >= znm.n - 4 && znm.n >= 40 && !znm.hits && znm.pins > 60 && znm.names.includes('Durotar') && znm.names.includes('Elwynn Forest')
+      ? ok('world', '/world-map/', `zoomed out: ${znm.vis} of ${znm.n} zones named over ${znm.pins} pins, none covered`) : fail('world', '/world-map/', 'zoomed out zone names: ' + JSON.stringify(znm).slice(0, 300));
+    {
+      const wb = await pg.locator('#wm').boundingBox(); await pg.mouse.move(wb.x + wb.width * .78, wb.y + wb.height * .45); await pg.mouse.wheel(0, -300); await pg.waitForTimeout(900);
+      const z1 = await pg.evaluate(() => {
+        const R = e => e.getBoundingClientRect(), over = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+        const t = [...document.querySelectorAll('.gm-lb text:not(.gm-cn)')], vis = t.filter(x => x.getAttribute('visibility') === 'visible'), bx = vis.map(R), pins = [...document.querySelectorAll('.wm-p, .wm-off')].map(R);
+        let hits = 0; bx.forEach((b, i) => { for (let j = i + 1; j < bx.length; j++) if (over(b, bx[j])) hits++; if (pins.some(p => over(b, p))) hits++; });
+        return { n: t.length, hid: t.filter(x => x.getAttribute('visibility') !== 'visible').map(x => x.textContent), hits, q: location.search };
+      });
+      !z1.hid.length && !z1.hits ? ok('world', '/world-map/', `one zoom step in: all ${z1.n} zones named, none covered`) : fail('world', '/world-map/', 'one step in: ' + JSON.stringify(z1));
+    }
+    // a flight master under the mouse shows its own routes; the Flight routes tick shows all of them
+    await pg.evaluate(() => { const p = [...document.querySelectorAll('.wm-p[data-p^="fm:"]')].find(e => { const b = e.getBoundingClientRect(); return b.width > 0; }); p.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 700, clientY: 400 })); });
+    const one = (await st()).fp;
+    await pg.mouse.move(5, 5); await pg.evaluate(() => document.getElementById('wm').dispatchEvent(new PointerEvent('pointerleave'))); const gone = (await st()).fp;
+    await pg.click('.gm-tog[data-l="fp"]'); await pg.waitForTimeout(200); s = await st();
+    one > 0 && one < 20 && gone === 0 && s.fp >= 140 && s.blue && s.red ? ok('world', '/world-map/', `a flight master under the mouse shows its ${one} routes; ticking Flight routes shows all ${s.fp}`) : fail('world', '/world-map/', JSON.stringify({ one, gone, s }));
+    // a boat line says where it goes
+    await pg.evaluate(() => { const g = document.querySelector('.wm-ln.tr .wm-tr.boat'); g.closest('.wm-ln').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 900, clientY: 400 })); });
+    const lc = await pg.evaluate(() => (document.querySelector('.wm-tip') || {}).innerText || '');
+    /↔[\s\S]*Boat · /.test(lc) ? ok('world', '/world-map/', 'a boat line\'s card: "' + lc.split('\n')[0] + '"') : fail('world', '/world-map/', 'boat line card: ' + lc.slice(0, 120));
+    // Horde only: no Alliance routes, kept in the address and after a reload; a layer ticked stays too
+    await pg.click('.wm-fac button[data-f="H"]'); await pg.click('.gm-tog[data-l="inn"]'); await pg.waitForTimeout(200);
+    s = await st();
+    const h1 = s.blue === 0 && s.red > 0 && /f=H/.test(s.q) && /l=[^&]*inn/.test(s.q);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).fp > 0, 10000); const s2 = await st();
+    const kept = await pg.evaluate(() => (document.querySelector('.gm-tog[data-l="inn"]') || { getAttribute: () => '' }).getAttribute('aria-pressed') === 'true');
+    h1 && s2.blue === 0 && s2.red > 0 && kept ? ok('world', '/world-map/?f=H', `Horde only: ${s2.red} red routes, no Alliance ones, Innkeepers ticked, both kept after a reload`) : fail('world', '/world-map/?f=H', JSON.stringify({ s, s2, kept }));
+    await pg.context().close();
+    // a zone opens on click; in a zone, a flight master says where it flies; a quest giver's card links its quests and copies /way
+    const zp = await newPage();
+    await zp.goto(BASE + 'world-map/?l=dun&f=all', { waitUntil: 'load' }); await until(zp, async () => (await zp.$$('.gm-zo[data-z="1411"]')).length > 0, 10000);
+    const zb = await (await zp.$('.gm-zo[data-z="1411"]')).boundingBox();
+    await zp.mouse.click(zb.x + zb.width * .45, zb.y + zb.height * .55); await zp.waitForTimeout(300);
+    const zn = await zp.evaluate(() => [(document.querySelector('.wm-zl b') || {}).textContent, location.search]);
+    zn[0] === 'Durotar' && /z=1411/.test(zn[1]) ? ok('world', '/world-map/', 'clicking Durotar opens its map, kept in the address') : fail('world', '/world-map/', 'zone click: ' + zn);
+    await zp.goto(BASE + 'world-map/?z=1454&l=fm,fp,quest&f=H', { waitUntil: 'load' }); await until(zp, async () => (await zp.$$('.wm-p[data-p^="fm:"]')).length > 0, 10000);
+    const pinCard = async sel => { const b = await (await zp.$(sel)).boundingBox(); await zp.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await zp.waitForTimeout(250);
+      return zp.evaluate(() => { const t = document.querySelector('.wm-tip'); return { txt: t && !t.hidden ? t.innerText : '', pinned: !!(t && t.classList.contains('pinned')), links: t ? t.querySelectorAll('a.wm-q').length : 0, way: ((t && t.querySelector('.wm-way')) || { dataset: {} }).dataset.way || '' }; }); };
+    const fm = await pinCard('.wm-p[data-p^="fm:"]');
+    const fmN = await zp.evaluate(() => document.querySelectorAll('.wm-p[data-p^="fm:"]').length);
+    fmN === 1 && /Orgrimmar/.test(fm.txt) && /Flies to [^]*Thunder Bluff/.test(fm.txt) && fm.pinned ? ok('world', '/world-map/?z=1454', 'Orgrimmar: one flight master, its card lists where it flies (Thunder Bluff ...)') : fail('world', '/world-map/?z=1454', `${fmN} flight masters, card: ${fm.txt.slice(0, 150)}`);
+    await zp.keyboard.press('Escape');
+    const qg = await pinCard('.wm-p[data-p^="quest:"]');
+    qg.links > 0 && /^\/way Orgrimmar \d+\.\d \d+\.\d$/.test(qg.way) ? ok('world', '/world-map/?z=1454', `a quest giver's card: ${qg.links} quest links, "${qg.way}"`) : fail('world', '/world-map/?z=1454', JSON.stringify(qg).slice(0, 200));
+    zp.errs.length ? fail('world', '/world-map/', zp.errs.join(' | ')) : ok('world', '/world-map/', 'no script errors');
+    await zp.context().close();
+    const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
+    await ph.goto(BASE + 'world-map/', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.wm-fp')).length > 0, 10000);
+    const w = await ph.evaluate(() => { const t = document.querySelector('.wm-zl b'); return { wide: document.documentElement.scrollWidth > innerWidth + 1, map: (document.querySelector('.wm-map') || {}).clientWidth || 0, title: t ? t.getBoundingClientRect().height : 99 }; });
+    !w.wide && w.map > 300 && w.title < 30 ? ok('world', '/world-map/ (phone)', 'fits a 390px phone, map first, title on one line') : fail('world', '/world-map/ (phone)', JSON.stringify(w));
+    await ph.context().close();
+  }
+
+  // ---- mapbase: the Gathering map and the World map draw on one shared map (mapbase.js); ticking a layer never flashes (Jun 5 Dec video) ----
+  console.log('mapbase: one shared map, no flash, lines over the ground, free zoom in a zone, line spotlight');
+  {
+    const own = ['gather.js', 'world.js'].filter(f => /function (ground|labels|zoneFrame)\(|t16\//.test(fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8')));
+    const html = ['gathering-map', 'world-map'].filter(d => !/assets\/mapbase\.js[^]*assets\/(gather|world)\.js/.test(fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8')));
+    !own.length && !html.length ? ok('mapbase', '/assets/mapbase.js', 'both maps load the shared map first and keep no copy of their own') : fail('mapbase', '/assets/mapbase.js', `own copy in ${own.join(', ') || '-'}; mapbase not loaded first on ${html.join(', ') || '-'}`);
+    const pg = await newPage(); await pg.setViewportSize({ width: 1400, height: 1000 });
+    const tag = () => pg.evaluate(() => document.querySelectorAll('.gm-mv svg image').forEach(e => { e.__k = 1; }));
+    const fresh = () => pg.evaluate(() => { let n = 0, t = 0; document.querySelectorAll('.gm-mv svg image').forEach(e => { t++; if (!e.__k) n++; }); return [n, t]; });
+    const look = async v => { await pg.click('[data-look="' + v + '"]'); await pg.waitForTimeout(150); };
+    const bad = [];
+    for (const [u, tick] of [['world-map/?f=all', '.gm-tog[data-l="inn"]'], ['world-map/?z=1444&f=all', '.gm-tog[data-l="inn"]'], ['gathering-map/', '.gm-row:nth-child(6) .gm-tog'], ['gathering-map/?z=1444', '.gm-row:nth-child(2) .gm-tog']]) {
+      await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, async () => (await fresh())[1] > 0, 10000); await pg.waitForTimeout(400); await tag();
+      await pg.click(tick); await pg.waitForTimeout(200); const a = await fresh(); await tag();
+      const bx = await (await pg.$('.gm-map')).boundingBox(); await pg.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.mouse.wheel(0, -200); await pg.waitForTimeout(200);
+      const z = await fresh(); await tag();
+      let lk = [0, 0]; if (!/z=/.test(u)) { await look('paint'); await look('ground'); lk = await fresh(); await tag(); }
+      const zin = /world-map\/\?z/.test(u);   // a zone of the World map: the newly ticked pins are new pictures, nothing else
+      if (a[0] && !zin) bad.push(u + ' tick remade ' + a[0] + ' of ' + a[1] + ' pictures');
+      if (zin && a[0] > 40) bad.push(u + ' tick remade ' + a[0] + ' pictures (only the new pins may be new)');
+      if (z[0]) bad.push(u + ' zoom remade ' + z[0] + ' of ' + z[1] + ' pictures');
+      if (lk[0]) bad.push(u + ' Painted and back remade ' + lk[0] + ' ground pictures');
+      const sh = await pg.evaluate(() => ({ cn: document.querySelectorAll('.gm-mv .gm-cn').length, halo: !!document.querySelector('.gm-mv filter[id^="gmH"]'), out: document.querySelectorAll('.gm-mv .gm-out').length, own: document.querySelectorAll('.gm-mv .gm-own').length, nb: document.querySelectorAll('.gm-mv .gm-zo').length }));
+      if (/z=/.test(u) ? !(sh.out === 1 && sh.own === 1 && sh.nb > 3) : !(sh.cn === 2 && sh.halo && sh.nb >= 30)) bad.push(u + ' map parts ' + JSON.stringify(sh));
+    }
+    !bad.length ? ok('mapbase', '/world-map/ + /gathering-map/', 'ticking a layer, zooming or switching the look keeps every picture already shown (no flash); continent names, name halo and the open-zone frame on both') : fail('mapbase', '/world-map/ + /gathering-map/', bad.slice(0, 4).join(' | '));
+    // lines over the ground and under the pins; each boat, zeppelin and tram line ends in dock dots (a line stopping in the water looked cut off)
+    await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr')).length > 0, 10000);
+    const ln = await pg.evaluate(() => { const k = [...document.querySelector('.gm-mv svg').children].map(e => e.getAttribute('class') || e.tagName); const ord = ['wm-base', 'wm-lines', 'wm-pins'].map(c => k.indexOf(c));
+      return { ord, lines: document.querySelectorAll('.wm-ln.tr').length, ends: document.querySelectorAll('.wm-ln.tr .wm-endc').length, dots: [...document.querySelectorAll('.wm-ln.tr .wm-endc')].reduce((n, e) => n + (e.getAttribute('d').match(/M/g) || []).length, 0) }; });
+    ln.ord[0] >= 0 && ln.ord[0] < ln.ord[1] && ln.ord[1] < ln.ord[2] && ln.lines > 10 && ln.ends === ln.lines && ln.dots >= 2 * ln.lines - 2 ? ok('mapbase', '/world-map/', `lines drawn over the ground and under the pins; all ${ln.lines} boat, zeppelin and tram lines end in dock dots`) : fail('mapbase', '/world-map/', JSON.stringify(ln));
+    // an opened zone is a closer look, not a locked frame (Jun 5 Dec video): at 1x it drags past its edge, "−" works, and zooming out
+    // far goes back to both continents showing the same place
+    const zbad = [];
+    for (const base of ['world-map', 'gathering-map']) {
+      await pg.goto(BASE + base + '/?z=1417', { waitUntil: 'load' }); await until(pg, async () => (await fresh())[1] > 0, 10000);
+      const vb = () => pg.evaluate(() => document.querySelector('.gm-mv svg').getAttribute('viewBox').split(' ').map(Number));
+      const v0 = await vb(), outOn = await pg.evaluate(() => !document.querySelector('[data-zoom="-1"]').disabled);
+      const bx = await (await pg.$('.gm-map')).boundingBox(), cx = bx.x + bx.width / 2, cy = bx.y + bx.height / 2;
+      await pg.mouse.move(cx, cy); await pg.mouse.down(); await pg.mouse.move(cx + 160, cy + 80, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(150);
+      const v1 = await vb();
+      if (!outOn) zbad.push(base + ': zoom-out button off in a zone');
+      if (!(v1[0] < v0[0] - 5 && v1[1] < v0[1] - 2)) zbad.push(base + ': drag at 1x did not move ' + v0.slice(0, 2) + ' -> ' + v1.slice(0, 2));
+      await pg.mouse.move(cx, cy); for (let i = 0; i < 4; i++) { await pg.mouse.wheel(0, 200); await pg.waitForTimeout(250); }
+      const o = await pg.evaluate(() => { const t = (document.querySelector('.gm-zl b') || {}).textContent || '', z = document.querySelector('.gm-zo[data-z="1417"]'), r = z && z.getBoundingClientRect(), m = document.querySelector('.gm-map').getBoundingClientRect(), s = document.querySelector('.gm-mv svg').getAttribute('viewBox').split(' ').map(Number);
+        return { t, near: !!r && m.left + m.width / 2 > r.left - m.width / 4 && m.left + m.width / 2 < r.right + m.width / 4 && m.top + m.height / 2 > r.top - m.height / 4 && m.top + m.height / 2 < r.bottom + m.height / 4, zoomed: s[2] < 60 }; });
+      if (!/Kalimdor/.test(o.t) || !o.near || !o.zoomed) zbad.push(base + ': zooming out of Arathi ' + JSON.stringify(o));
+    }
+    !zbad.length ? ok('mapbase', '/world-map/ + /gathering-map/', 'an opened zone drags past its edge at 1x, "−" works, and zooming out goes back to both continents at Arathi') : fail('mapbase', '/world-map/ + /gathering-map/', zbad.join(' | '));
+    // spotlight (Jun's pick): the line under the mouse stands out, the rest fade, its ports are named at its ends, the card keeps clear of them
+    await pg.goto(BASE + 'world-map/?f=all', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr.boat')).length > 0, 10000);
+    const at = await pg.evaluate(() => { const e = document.querySelector('.wm-ln.tr .wm-tr.boat'), L = e.getTotalLength(), q = e.getPointAtLength(L * .45), m = e.getScreenCTM(); return [q.x * m.a + m.e, q.y * m.d + m.f, e.closest('.wm-ln').dataset.t]; });
+    await pg.mouse.move(at[0], at[1]);
+    await until(pg, () => pg.evaluate(() => { const o = document.querySelector('.wm-lines.focus .wm-ln:not(.hot)'); return !!o && +getComputedStyle(o).opacity < .5; }), 2000);
+    const sp = await pg.evaluate(t => { const tp = document.querySelector('.wm-tip'), tr = tp && !tp.hidden ? tp.getBoundingClientRect() : null, ps = [...document.querySelectorAll('.wm-port:not(.wm-off)')];
+      return { focus: document.querySelector('.wm-lines').classList.contains('focus'), hot: [...document.querySelectorAll('.wm-ln.hot')].map(g => g.dataset.t), names: ps.map(p => p.textContent),
+        card: (tp && tp.innerText || '').split('\n')[0], clear: !!tr && ps.every(p => { const r = p.getBoundingClientRect(); return r.right < tr.left || r.left > tr.right || r.bottom < tr.top || r.top > tr.bottom; }),
+        faded: +getComputedStyle(document.querySelector('.wm-ln:not(.hot)')).opacity }; }, at[2]);
+    await pg.mouse.move(2, 2); await pg.evaluate(() => document.getElementById('wm').dispatchEvent(new PointerEvent('pointerleave'))); await pg.waitForTimeout(250);
+    const off = await pg.evaluate(() => ({ focus: document.querySelector('.wm-lines').classList.contains('focus'), names: document.querySelectorAll('.wm-port:not(.wm-off)').length }));
+    const want = sp.card.split(' ↔ ');
+    sp.focus && sp.hot.length === 1 && sp.hot[0] === at[2] && sp.names.length >= 2 && want.every(n => sp.names.includes(n)) && sp.clear && sp.faded < .5 && !off.focus && !off.names
+      ? ok('mapbase', '/world-map/', `spotlight: "${sp.card}" stands out, the rest fade, its ports named (${sp.names.join(', ')}), card clear of them; all back on leaving`)
+      : fail('mapbase', '/world-map/', JSON.stringify({ sp, off }));
+    // Alliance has one zeppelin too (Forever's Alterac Mountains to Zephras Isle): its dock shows its icon and where it goes, never a bare dot
+    // (Jun 6 Dec: "does alliance not have zep?"); a short line (the Feathermoon ferry) carries a boat badge so it reads as a boat
+    await pg.goto(BASE + 'world-map/?f=A', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.wm-tr')).length > 0, 10000);
+    const al = await pg.evaluate(() => ({ n: (document.querySelector('.gm-tog[data-l="zeppelin"]') || { closest: () => null }).closest('.gm-row').querySelector('.gm-n').textContent,
+      off: [...document.querySelectorAll('.wm-off')].map(t => t.textContent), ring: document.querySelectorAll('g.wm-p[data-p^="t:"] image').length,
+      ferry: [...document.querySelectorAll('.wm-ln.tr')].filter(g => g.querySelector('.wm-bdg')).length }));
+    al.n === '1' && al.off.length === 1 && /^Zeppelin to Zephras Isle$/.test(al.off[0]) && al.ring === 1 && al.ferry >= 1
+      ? ok('mapbase', '/world-map/?f=A', `Alliance: its 1 zeppelin shows as "${al.off[0]}" with its icon; ${al.ferry} short boat lines carry a boat badge`)
+      : fail('mapbase', '/world-map/?f=A', JSON.stringify(al));
+    pg.errs.length ? fail('mapbase', '/world-map/ + /gathering-map/', pg.errs.join(' | ')) : ok('mapbase', '/world-map/ + /gathering-map/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- headdigits: the heading font's digits are Inter's (board 5 Dec: Marcellus draws 0 like the letter O, "Tier O set", "Level 1-6O") ----
+  console.log('headdigits: heading digits');
+  for (const u of ['', 'class-spells/', 'level-route/', 'warlock-guide/', 'dungeons/']) {
+    const pg = await newPage();
+    await pg.goto(BASE + u, { waitUntil: 'load' });
+    const r = await pg.evaluate(async () => {
+      await document.fonts.ready;
+      const m = (f, t) => { const s = document.createElement('span'); s.style.cssText = 'position:absolute;visibility:hidden;font-size:40px;white-space:nowrap;font-family:' + f; s.textContent = t; document.body.appendChild(s); const w = s.getBoundingClientRect().width; s.remove(); return w; };
+      await document.fonts.load('40px Marcellus', 'O'); await document.fonts.load('40px "Head Digits"', '0'); await document.fonts.load('300 40px Inter', '0');
+      // Inter's digits at weight 300 and 95% size (board: match Marcellus's thin strokes)
+      return { d: m('var(--head)', '0123456789'), i: m('Inter;font-weight:300', '0123456789') * 0.95, o: m('var(--head)', 'OOOO'), oi: m('Inter', 'OOOO') };
+    });
+    Math.abs(r.d - r.i) < 0.5 && Math.abs(r.o - r.oi) > 1 ? ok('headdigits', '/' + u, 'heading digits are Inter 300 at 95%, letters stay Marcellus')
+      : fail('headdigits', '/' + u, 'heading font: ' + JSON.stringify(r));
+    await pg.context().close();
+  }
+
+  // ---- wl60: Warlock guide level 60 builds (16 Dec, board item): 51 points each, Forever's row and prerequisite rules hold,
+  // every point says why, and the Talent planner link opens the same build ----
+  console.log('wl60: Warlock level 60 builds');
+  {
+    const p = 'warlock-guide/', pg = await newPage();
+    await pg.goto(BASE + p + '#talents', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#e60Trees .tile')).length > 0, 10000);
+    for (const b of ['raid', 'dungeon']) {
+      await pg.click(`[data-e60="${b}"]`); await pg.waitForTimeout(100);
+      const r = await pg.evaluate(() => {
+        const rk = {}, bad = [];
+        document.querySelectorAll('#e60Trees .tile').forEach(t => { const m = t.getAttribute('aria-label').match(/^(.*) (\d+) of (\d+)$/); const n = +m[2]; if (n) { rk[m[1]] = n; if (!t.dataset.te || t.dataset.te === 'Not in this build') bad.push('no reason: ' + m[1]); } });
+        const tp = {}; Object.entries(rk).forEach(([n, v]) => { const t = TAL[n]; tp[t.tree] = (tp[t.tree] || 0) + v; });
+        Object.entries(rk).forEach(([n, v]) => { const t = TAL[n]; const below = Object.entries(rk).filter(([k]) => TAL[k].tree === t.tree && TAL[k].row < t.row).reduce((a, [, x]) => a + x, 0);
+          if (below < t.req) bad.push(`${n} needs ${t.req} points above, has ${below}`); if (v > t.max) bad.push(n + ' over max'); });
+        if (rk['Soul Link'] && rk['Demonic Sacrifice'] !== 1) bad.push('Soul Link without Demonic Sacrifice');
+        if (rk['Demonic Pact'] && rk['Soul Link'] !== 1) bad.push('Demonic Pact without Soul Link');
+        const sum = Object.values(rk).reduce((a, x) => a + x, 0), link = document.querySelector('#e60Top a').getAttribute('href');
+        return { sum, bad, pts: ['Affliction', 'Demonology', 'Destruction'].map(t => tp[t] || 0).join('/'), head: document.querySelector('#e60Top .pts').firstChild.textContent.replace(/\s/g, ''), link, rot: document.querySelectorAll('#e60Rot .rot-step img[src=""]').length };
+      });
+      r.sum === 51 && !r.bad.length && r.pts === r.head && !r.rot ? ok('wl60', '/' + p, `${b}: ${r.pts}, 51 points, rows and prerequisites hold, every point has a reason, rotation icons drawn`)
+        : fail('wl60', '/' + p, b + ' ' + JSON.stringify(r));
+      const pl = await newPage();
+      await pl.goto(BASE + r.link.replace(/^\//, ''), { waitUntil: 'load' }); await pl.waitForTimeout(800);
+      const tpts = await pl.evaluate(() => [...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'));
+      tpts === r.pts ? ok('wl60', r.link, `${b}: the Talent planner opens the same ${tpts}`) : fail('wl60', r.link, `${b}: planner shows ${tpts}, guide ${r.pts}`);
+      await pl.context().close();
+    }
+    pg.errs.length ? fail('wl60', '/' + p, pg.errs.join(' | ')) : ok('wl60', '/' + p, 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- crest: every tool page has its icon in the gold ring by the title and faded art behind, never over the page (5 Dec, idea #2) ----
   console.log('crest: tool page titles');
   {
     const pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' });
-    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|item|recipe|waylaid-crates|rares)\//.test(u)));
+    const tools = await pg.evaluate(() => [...document.querySelectorAll('.ws-tools .ws-tc')].map(a => a.getAttribute('href')).filter(u => !/^\/(quest|gathering-map|world-map|item|recipe|waylaid-crates|rares|hunter-pets)\//.test(u)));
     const bad = [];
     for (const u of tools) {
       await pg.goto(BASE + u.slice(1), { waitUntil: 'load' });
@@ -1193,11 +2382,13 @@ function pages() {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
-          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main') };
+          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main'),
+          // the art is the biggest thing on a phone's first screen on most pages (LCP), and CSS finds it late: the page preloads it (speed, 6 Dec)
+          pre: !art || [...document.querySelectorAll('link[rel=preload][as=image]')].some(l => l.getAttribute('fetchpriority') === 'high' && art.style.getPropertyValue('--art').includes(l.getAttribute('href'))) };
       });
-      if (!((r.crest || r.own) && r.art && r.artOk && r.above)) bad.push(u + ' ' + JSON.stringify(r));
+      if (!((r.crest || r.own) && r.art && r.artOk && r.above && r.pre)) bad.push(u + ' ' + JSON.stringify(r));
     }
-    !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
+    !bad.length && tools.length >= 14 ? ok('crest', '/', `${tools.length} tool pages: ring icon by the title, art behind the page, art preloaded`) : fail('crest', '/', bad.slice(0, 3).join(' | ') || `only ${tools.length} tool pages`);
     pg.missing.length ? fail('crest', '/', 'missing ' + pg.missing.slice(0, 3)) : 0;
     await pg.context().close();
   }
@@ -1250,6 +2441,224 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- vendors: reputation and gold vendor gear is a source (5 Dec, Junhots Gear replacing Forever Leveling BiS, which lists it) ----
+  console.log('vendors: vendor gear on Gear upgrades and Best gear by level');
+  for (const [race, side] of [[2, 'Horde'], [1, 'Alliance']]) {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.context().addInitScript(r => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'ROGUE', race: r, spec: 'combat', level: 44, got: {} })), race);
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    await pg.click('#srcChips [data-cat="vendor"]'); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const rows = [...document.querySelectorAll('#toplist .trow')];
+      return { n: +((document.querySelector('#srcChips [data-cat="vendor"] .n') || {}).textContent || 0), rows: rows.length, names: rows.map(t => t.querySelector('.nm').textContent),
+        rep: rows.some(t => /needs (Friendly|Honored|Revered|Exalted) with \w/.test(t.textContent)) || null }; });
+    if (r.rep === null) { await pg.click('#toplist .trow'); await pg.waitForTimeout(300); r.rep = await pg.evaluate(() => /needs (Friendly|Honored|Revered|Exalted) with \w/.test(document.querySelector('#toplist .trow').textContent)); }
+    const darkspear = r.names.some(x => /Insurgent's Band|Relentless Raider's Seal/.test(x));
+    r.n > 0 && r.rows > 0 && r.rep && (side === 'Horde' ? darkspear : !darkspear)
+      ? ok('vendors', '/gear-upgrades/', `Combat Rogue 44 ${side}: Vendors chip ${r.n}, rows say which reputation they need` + (side === 'Horde' ? ', Darkspear Raiders gear listed' : ', no Horde-only Darkspear gear'))
+      : fail('vendors', '/gear-upgrades/', `Combat Rogue 44 ${side}: ` + JSON.stringify({ ...r, names: r.names.slice(0, 6), darkspear }));
+    await pg.context().close();
+  }
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?v=best&cl=rogue&sp=combat&lv=44&fa=H', { waitUntil: 'load' });
+    const got = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList tbody tr')].some(t => /Vendor/.test((t.querySelector('.hd-bk.v') || {}).textContent || ''))), 15000);
+    const r = await pg.evaluate(() => { const t = [...document.querySelectorAll('#hqList tbody tr')].find(t => t.querySelector('.hd-bk.v'));
+      return { chip: [...document.querySelectorAll('button, label')].some(b => b.textContent.trim() === 'Vendors'), row: t ? t.querySelector('.hd-bk.v').parentElement.textContent.replace(/\s+/g, ' ').trim().slice(0, 120) : '' }; });
+    got && r.chip && /(Friendly|Honored|Revered|Exalted) with \w/.test(r.row)
+      ? ok('vendors', '/item/?v=best', 'Combat Rogue 44 Horde: a Vendors chip and a vendor pick with its reputation (' + r.row.replace(/^.*?Vendor/, 'Vendor').slice(0, 70) + ')')
+      : fail('vendors', '/item/?v=best', JSON.stringify(r));
+    await pg.context().close();
+  }
+
+  // ---- gearrares: world rares' own gear is in the gear data and shows as a Rare source (board 13 Dec: 67 BoP pieces 61 rares drop had no stats) ----
+  console.log('gearrares: rare drops in the gear data, Gear upgrades, Best gear and the Rares page');
+  {
+    const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'rares/data/rares.json'), 'utf8'));
+    const gb = /data-src="\/data\/(gear-[0-9a-f]+\.bin)"/.exec(fs.readFileSync(path.join(ROOT, 'gear-upgrades/index.html'), 'utf8'))[1];
+    const G = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(ROOT, 'data', gb))).toString()), GI = {};
+    G.items.forEach(x => { GI[x.i] = x; });
+    const miss = [], nosrc = [], nostat = []; let n = 0;
+    for (const r of R.r) for (const i of r[8]) {
+      const x = R.i[i]; if (!x[5]) continue; n++;
+      const g = GI[i];
+      if (!g) { miss.push(i + ' ' + x[0]); continue; }
+      if (!g.src.some(s => s.t === 'r' && s.id === r[0])) nosrc.push(i + ' ' + r[1]);
+      if (g.st && Object.keys(g.st).length && !Object.keys(x[5][0]).length) nostat.push(i + ' ' + x[0]);
+    }
+    !miss.length && !nosrc.length && !nostat.length
+      ? ok('gearrares', '/rares/', `all ${n} gear drops of the Rares page are in the gear data (${gb}), each with its rare as a source and the same stats on the Rares page`)
+      : fail('gearrares', '/rares/', JSON.stringify({ miss: miss.slice(0, 5), nmiss: miss.length, nosrc: nosrc.slice(0, 5), nnosrc: nosrc.length, nostat: nostat.slice(0, 5) }));
+  }
+  {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    await pg.context().addInitScript(() => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'MAGE', race: 2, spec: 'frost', level: 15, got: {} })));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
+    await pg.click('#srcChips [data-cat="rare"]'); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const rows = [...document.querySelectorAll('#toplist .trow')], a = document.querySelector('#toplist a[href^="/rares/?z="]');
+      return { n: +((document.querySelector('#srcChips [data-cat="rare"] .n') || {}).textContent || 0), rows: rows.length, names: rows.map(t => t.querySelector('.nm').textContent),
+        pill: [...document.querySelectorAll('#toplist .pill.rare')].length, icon: !!document.querySelector('#toplist .pill.rare .wf-i-rare'), link: a ? a.getAttribute('href') : '', inBtn: !!(a && a.closest('button')),
+        line: (document.querySelector('#toplist .pill.rare') || { parentElement: {} }).parentElement.textContent || '' }; });
+    r.n > 0 && r.rows > 0 && r.pill > 0 && r.icon && /^\/rares\/\?z=\w+&r=\d+$/.test(r.link) && !r.inBtn && r.names.includes("Adept's Gloves") && /level \d+ rare( elite)?/.test(r.line)
+      ? ok('gearrares', '/gear-upgrades/', `Frost Mage 15: Rares chip ${r.n}, Adept's Gloves among them, Rare tag + "${r.line.replace(/\s+/g, ' ').trim().slice(0, 80)}"`)
+      : fail('gearrares', '/gear-upgrades/', 'Frost Mage 15: ' + JSON.stringify({ ...r, names: r.names.slice(0, 6) }));
+    await pg.context().close();
+  }
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=15&fa=H', { waitUntil: 'load' });
+    const got = await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList tbody tr a[href^="/rares/?z="]')), 15000);
+    const r = await pg.evaluate(() => { const a = document.querySelector('#hqList tbody tr a[href^="/rares/?z="]');
+      return a ? { tag: a.previousElementSibling.textContent, row: a.closest('tr').textContent.replace(/\s+/g, ' ').trim().slice(0, 120), href: a.getAttribute('href') } : null; });
+    got && r && r.tag === 'Rare'
+      ? ok('gearrares', '/item/?v=best', 'Frost Mage 15 Horde: a pick from a rare, linked to its spot on the Rares page (' + r.row.slice(0, 70) + ')')
+      : fail('gearrares', '/item/?v=best', 'no rare pick for Frost Mage 15: ' + JSON.stringify(r));
+    if (got) {
+      await pg.click('#hqList tbody tr a[href^="/rares/?z="]');
+      const on = await until(pg, () => pg.evaluate(() => /^\/rares\//.test(location.pathname) && !!document.querySelector('.rr-q')), 15000);
+      const sel = on && await pg.evaluate(() => new URLSearchParams(location.search).get('r'));
+      on && sel && r.href.endsWith('r=' + sel) ? ok('gearrares', '/rares/', 'the link opens the Rares page on that rare') : fail('gearrares', '/rares/', 'link did not open the rare: ' + JSON.stringify({ on, sel, href: r && r.href }));
+    }
+    await pg.context().close();
+  }
+
+  // ---- panel: click an item in a list, its card opens beside the list (board 13 Dec, as on wowf.io) ----
+  console.log('panel: item side panel on the Items list, desktop and phone');
+  for (const [w, h, tag] of [[1440, 900, 'desktop'], [390, 844, 'phone']]) {
+    const pg = await newPage();
+    await pg.setViewportSize({ width: w, height: h });
+    await pg.goto(BASE + 'item/?c=4', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList a.hd-la').length > 12), 15000);
+    await pg.evaluate(() => { window.scrollTo(0, 500); addEventListener('click', e => { if (e.ctrlKey) { window.__ctrl = e.defaultPrevented; e.preventDefault(); } }); });
+    await pg.waitForTimeout(200);
+    const links = pg.locator('#hqList a.hd-la'), name = (await links.nth(6).textContent()).trim(), url0 = pg.url(), y0 = await pg.evaluate(() => scrollY);
+    const rt0 = await links.nth(6).evaluate(a => a.closest('tr').getBoundingClientRect().top);   // the row's place on screen
+    await links.nth(6).click();
+    await until(pg, () => pg.evaluate(() => { const p = document.querySelector('.hp.on h2'); return p && p.textContent.length > 0; }), 8000);
+    await pg.waitForTimeout(350);
+    const r = await pg.evaluate(() => { const p = document.querySelector('.hp'), b = p.getBoundingClientRect(), s = document.querySelector('.hp-scrim');
+      return { name: p.querySelector('h2').textContent, tt: !!p.querySelector('.hd-tt'), full: (p.querySelector('.hp-full') || {}).getAttribute ? p.querySelector('.hp-full').getAttribute('href') : '',
+        y: scrollY, cur: !!document.querySelector('#hqList .hp-cur'), rt: document.querySelector('#hqList .hp-cur') ? document.querySelector('#hqList .hp-cur').getBoundingClientRect().top : -1, l: b.left, r: b.right, t: b.top, bt: b.bottom, scrim: s && !s.hidden, iw: innerWidth, ih: innerHeight,
+        // board 13 Dec: the name once (header, not the tooltip's own title too); no empty "prices can't be reached" box
+        once: !p.querySelector('.hd-tt .hd-tn') && p.querySelectorAll('h2').length === 1, nobox: !/can.t be reached/i.test(p.textContent),
+        // wide screens: the list narrows beside the panel, Type / Item level / Price now stay in sight
+        side: document.documentElement.classList.contains('hp-side'),
+        cols: [2, 3, 5].every(i => { const th = document.querySelector('#hqList thead th:nth-child(' + i + ')'), q = th && th.getBoundingClientRect(); return q && q.width > 0 && q.right <= b.left + 1; }) }; });
+    const place = w > 600 ? r.r >= r.iw - 20 && r.l > r.iw / 2 && r.t === 0 && !r.scrim : Math.abs(r.bt - r.ih) < 2 && r.t > 40 && r.l === 0 && r.scrim;
+    r.name === name && r.tt && /^\/item\/\d+\//.test(r.full) && pg.url() === url0 && (w > 600 ? Math.abs(r.rt - rt0) <= 2 : r.y === y0) && r.cur && place && r.once && r.nobox && (w > 600 ? r.side && r.cols : !r.side)
+      ? ok('panel', '/item/?c=4', `${tag}: clicking ${name} opens its card ${w > 600 ? 'on the right, the list narrowed beside it with Type, Item level and Price in sight' : 'as a bottom sheet'}, the list stays (same address, ${w > 600 ? 'the row in the same place on screen' : 'scroll ' + r.y}); the name once, no empty price box`)
+      : fail('panel', '/item/?c=4', tag + ': ' + JSON.stringify({ ...r, want: name, url: pg.url() !== url0, y0, rt0 }));
+    // another item swaps the card; Esc closes and gives the focus back to the row
+    if (w > 600) {
+      const n2 = (await links.nth(8).textContent()).trim(); await links.nth(8).click();
+      await until(pg, () => pg.evaluate(n => (document.querySelector('.hp.on h2') || {}).textContent === n, n2), 8000);
+    }
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(450);
+    const e1 = await pg.evaluate(() => ({ hid: document.querySelector('.hp').hidden, y: scrollY, foc: !!(document.activeElement && document.activeElement.closest('#hqList')), lock: document.documentElement.classList.contains('hp-lock') || document.documentElement.classList.contains('hp-side') }));
+    // a click outside closes it; the browser's Back closes it and stays on the list
+    await links.nth(9).click(); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hp.on h2')), 8000); await pg.waitForTimeout(300);
+    if (w > 600) await pg.click('h1', { force: true }); else await pg.click('.hp-scrim', { position: { x: 30, y: 20 } });
+    await pg.waitForTimeout(450);
+    const e2 = await pg.evaluate(() => document.querySelector('.hp').hidden);
+    await links.nth(10).click(); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hp.on h2')), 8000); await pg.waitForTimeout(200);
+    await pg.goBack(); await pg.waitForTimeout(500);
+    const e3 = await pg.evaluate(() => ({ hid: document.querySelector('.hp').hidden, list: !!document.querySelector('#hqList') }));
+    const url3 = pg.url();
+    // Ctrl/Cmd click still opens the full page (the panel leaves it alone)
+    await links.nth(11).click({ modifiers: ['Control'] }); await pg.waitForTimeout(200);
+    const e4 = await pg.evaluate(() => ({ ctrl: window.__ctrl, hid: document.querySelector('.hp').hidden }));
+    e1.hid && e1.y === y0 && e1.foc && !e1.lock && e2 && e3.hid && e3.list && url3 === url0 && e4.ctrl === false && e4.hid
+      ? ok('panel', '/item/?c=4', `${tag}: Esc, a click outside and Back close it (focus back on the row, scroll kept); Ctrl+click still opens the page`)
+      : fail('panel', '/item/?c=4', tag + ': ' + JSON.stringify({ e1, e2, e3, url3: url3 !== url0, e4 }));
+    pg.errs && pg.errs.length ? fail('panel', '/item/?c=4', pg.errs.join(' | ')) : ok('panel', '/item/?c=4', tag + ': no script errors');
+    await pg.context().close();
+  }
+  { // below 1280 px the panel lies over the list instead
+    const pg = await newPage(); await pg.setViewportSize({ width: 1200, height: 860 });
+    await pg.goto(BASE + 'item/?c=4', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList a.hd-la').length > 3), 15000);
+    await pg.locator('#hqList a.hd-la').nth(2).click(); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hp.on h2')), 8000);
+    const side = await pg.evaluate(() => document.documentElement.classList.contains('hp-side'));
+    await pg.keyboard.press('Escape'); await pg.waitForTimeout(400);
+    const after = await pg.evaluate(() => document.documentElement.classList.contains('hp-side'));
+    !side && !after ? ok('panel', '/item/?c=4', '1200 px: the panel lies over the list (it narrows only from 1280 px)') : fail('panel', '/item/?c=4', '1200 px: ' + JSON.stringify({ side, after }));
+    await pg.context().close();
+  }
+  { // Best gear: a pick's name opens the panel too
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=30&fa=H', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.hd-bnm a.hd-la')), 15000);
+    const a = pg.locator('.hd-bnm a.hd-la').first(), n = (await a.textContent()).trim(), u0 = pg.url();
+    await a.click(); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hp.on h2')), 8000);
+    const got = await pg.evaluate(() => (document.querySelector('.hp h2') || {}).textContent);
+    got === n && pg.url() === u0 ? ok('panel', '/item/?v=best', 'Best gear: ' + n + ' opens in the panel, the list stays') : fail('panel', '/item/?v=best', JSON.stringify({ got, n, moved: pg.url() !== u0 }));
+    await pg.context().close();
+  }
+
+  // ---- seaspots: quest people off the zone map stand at their real spot, the Guide's (board 13 Dec: Sebastian Jurgens' oil rig) ----
+  console.log('seaspots: NPC cards, quest pages and the world map agree with the Guide on people off the zone map');
+  {
+    // data: scripts/data/guide-npc-spots.json (the Guide's, world yards) = public/data/npcs.json = quest pages = world map
+    const SP = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'scripts/data/guide-npc-spots.json'), 'utf8'));
+    const WH = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'scripts/data/guide-npc-where.json'), 'utf8'));
+    const MI = JSON.parse(fs.readFileSync(path.join(ROOT, 'level-route/data/maps/mini.json'), 'utf8')).um;
+    const NP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/npcs.json'), 'utf8'));
+    const WM = JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map/data/world.json'), 'utf8'));
+    const QS = fs.readdirSync(path.join(ROOT, 'quest/data')).filter(n => /^q\d\d\.json$/.test(n)).map(n => JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data', n), 'utf8')));
+    const CONT = { 0: [-16000, 7466.6, -19199.9, 16000], 1: [-11733.3, 12799.9, -19733.2, 17066.6] };
+    const ppl = Object.entries(SP).filter(([k]) => !k.startsWith('_')).map(([n, v]) => ({ n, ...v })), byId = {}, byName = {};
+    ppl.forEach(p => { byId[p.id] = p; byName[p.n] = p; });
+    const zxy = (um, p) => { const b = MI[um]; return b && b[0] === p.c ? [(b[4] - p.wy) / (b[4] - b[2]) * 100, (b[3] - p.wx) / (b[3] - b[1]) * 100] : null; };
+    const near = (a, b, d = 0.15) => a && b && Math.abs(a[0] - b[0]) <= d && Math.abs(a[1] - b[1]) <= d;
+    const offm = (x, y) => x < 0 || x > 100 || y < 0 || y > 100;
+    const bad = [], stray = [], seen = { card: 0, quest: 0, world: 0 };
+    for (const p of ppl) {   // NPC card
+      const e = NP.n[p.id];
+      if (!e || e[0] !== p.n) { bad.push('card: no ' + p.n + ' ' + p.id); continue; }
+      const s = e[3][0], z = NP.z[s[0]] || [], want = zxy(z[1], p);
+      if (!want || !near([s[1], s[2]], want)) bad.push('card ' + p.n + ': ' + s.slice(1, 3) + ' want ' + (want || []).map(v => v.toFixed(1))); else seen.card++;
+    }
+    for (const sh of QS) for (const [id, q] of Object.entries(sh)) for (const key of ['s', 't']) {   // quest pages: spot, continent pin, Guide's words
+      const w = q[key]; if (!w || w.k !== 'n' || w.x == null || !w.um) continue;
+      const p = byId[w.id] && byId[w.id].n === w.n ? byId[w.id] : null;
+      if (!p) { if (offm(w.x, w.y)) stray.push(id + ' ' + w.n + ' ' + w.x + ',' + w.y); continue; }
+      const want = zxy(w.um, p), k = CONT[p.c], cp = [(k[3] - p.wy) / (k[3] - k[2]) * 100, (k[1] - p.wx) / (k[1] - k[0]) * 100];
+      const words = offm(w.x, w.y) && WH[p.n] ? w.sea === WH[p.n].where : !offm(w.x, w.y) || !WH[p.n];
+      if (!near([w.x, w.y], want) || !w.pin || !near([w.pin[3], w.pin[4]], cp, 0.05) || !words) bad.push('quest ' + id + ' ' + key + ' ' + p.n + ': ' + [w.x, w.y] + ' pin ' + (w.pin || []).slice(3) + ' sea ' + !!w.sea);
+      else seen.quest++;
+    }
+    for (const l of WM.L) for (const pt of (Array.isArray(l[4]) ? l[4] : [])) {   // world map (by name)
+      const p = byName[pt[3]]; if (!p) continue;
+      const want = zxy(pt[0], p); if (!want) continue;
+      if (!near([pt[1], pt[2]], want)) bad.push('world ' + p.n + ': ' + pt.slice(1, 3)); else seen.world++;
+    }
+    const offAll = ppl.filter(p => { const e = NP.n[p.id], z = e && NP.z[e[3][0][0]]; const xy = z && zxy(z[1], p); return xy && offm(xy[0], xy[1]); });
+    const notSea = offAll.filter(p => !/\bsea\b/i.test(p.src || ''));
+    !bad.length && !stray.length && !notSea.length && seen.card === ppl.length && seen.quest >= 5 && offAll.some(p => p.n === 'Sebastian Jurgens')
+      ? ok('seaspots', '/quest/', `${ppl.length} of the Guide's people at their real spot: ${seen.card} NPC cards, ${seen.quest} quest givers / hand-ins, ${seen.world} world map pins; ${offAll.length} off the zone map (${offAll.map(p => p.n).join(', ')})`)
+      : fail('seaspots', '/quest/', JSON.stringify({ bad: bad.slice(0, 6), stray: stray.slice(0, 6), notSea: notSea.map(p => p.n), seen }));
+    // the look: Mechanical Romance's hand-in pin sits on the map's edge with an arrow out to sea, the step says where he is
+    const pg = await newPage();
+    await pg.goto(BASE + 'quest/84137', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.hq-off')), 10000);
+    const r = await pg.evaluate(() => {
+      const off = document.querySelector('.hq-off'), st = off && off.closest('.hq-s'), m = st && st.querySelector('.hq-map'), pin = m && m.querySelector('.hq-pin.end');
+      if (!pin) return { off: !!off };
+      const mr = m.getBoundingClientRect(), pr = pin.getBoundingClientRect(), ar = off.getBoundingClientRect();
+      const inside = b => b.left >= mr.left - 1 && b.right <= mr.right + 1 && b.top >= mr.top - 1 && b.bottom <= mr.bottom + 1;
+      return { off: true, pin: inside(pr), arrow: ar.top >= mr.top && ar.top <= mr.bottom - 20, rot: off.style.transform, sub: st.querySelector('.hq-st p').textContent,
+        fact: (st.querySelector('.hq-sea') || {}).textContent || '', no125: !/\b125\b/.test(st.querySelector('.hq-st').textContent) };
+    });
+    r.off && r.pin && r.arrow && /rotate\(90/.test(r.rot) && /out at sea/.test(r.sub) && /oil rig out at sea/.test(r.fact) && r.no125
+      ? ok('seaspots', '/quest/84137', 'Mechanical Romance: Sebastian Jurgens\' pin on the Tanaris map edge, arrow pointing south, "' + r.fact.slice(0, 60) + '…"')
+      : fail('seaspots', '/quest/84137', JSON.stringify(r));
+    await pg.hover('.hq-s:has(.hq-off) .hq-hn[data-npc]');
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-npc-map .ws-npc-off')), 8000);
+    const c = await pg.evaluate(() => { const m = document.querySelector('.ws-npc-map'); return m ? { cap: (m.querySelector('span.s') || {}).textContent || '', arrow: !!m.querySelector('.ws-npc-off') } : null; });
+    c && c.arrow && /^Out at sea · 1,1\d0 yd south$/.test(c.cap)
+      ? ok('seaspots', '/quest/84137', 'his NPC card: marker on the edge, arrow out, "' + c.cap + '"') : fail('seaspots', '/quest/84137', 'NPC card: ' + JSON.stringify(c));
+    await pg.context().close();
+  }
+
   // ---- chain: a quest page lists its whole chain as numbered steps (4 Dec, the doubled name Jun saw) ----
   console.log('chain: quest pages list the chain in order');
   {
@@ -1299,9 +2708,49 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- tips: "Good to know" on quest pages (5 Dec, Wowhead idea #1; scripts/quest_tips.py) ----
+  console.log('tips: Good to know on quest pages');
+  {
+    const pg = await newPage();
+    const tips = () => pg.evaluate(() => [...document.querySelectorAll('.hq-tips li')].map(li => ({ t: li.textContent.replace(/\s+/g, ' ').trim(),
+      cl: [...li.querySelectorAll('.hq-tipcl')].map(e => [e.textContent, e.title, getComputedStyle(e).display]), a: [...li.querySelectorAll('a')].map(a => a.getAttribute('href')), src: li.title })));
+    const open = async id => { await pg.goto(BASE + 'quest/' + id, { waitUntil: 'load' }); await until(pg, async () => await pg.evaluate(() => !!document.querySelector('.hq-head')), 10000); return tips(); };
+    let r = await open(938);   // Mist: timed and an escort
+    r.length === 2 && /^Timed\. You have 9 min after you take it/.test(r[0].t) && r[0].cl.length === 1 && /Classic/.test(r[0].cl[0][1]) && r[0].cl[0][2] === 'inline' && /^Lead Mist safely .* the quest fails/.test(r[1].t)
+      ? ok('tips', '/quest/938', 'Mist: timed (9 min, says Classic on hover) and escort lines') : fail('tips', '/quest/938', JSON.stringify(r).slice(0, 400));
+    r = await open(1012);      // three named druids: one line, "and" before the last name
+    r.length === 1 && /^Only one each of Taneel Darkwood, Uthil Mooncall and Mavoris Cloudsbreak\. If someone just killed one, it comes back in about 5 min\.$/.test(r[0].t)
+      ? ok('tips', '/quest/1012', 'Insane Druids: one line for the three single spawns') : fail('tips', '/quest/1012', JSON.stringify(r).slice(0, 400));
+    r = await open(568);       // same raptors as Raptor Mastery: a working link
+    const link = r.flatMap(x => x.a).find(h => /^\/quest\/195\//.test(h || ''));
+    link ? ok('tips', '/quest/568', 'The Defense of Grom\'gol links Raptor Mastery (same monsters)') : fail('tips', '/quest/568', JSON.stringify(r).slice(0, 400));
+    if (link) { await pg.click('.hq-tips a[href^="/quest/195/"]'); await until(pg, async () => /Raptor Mastery/.test(await pg.title()), 10000);
+      /Raptor Mastery/.test(await pg.title()) ? ok('tips', '/quest/195', 'the link opens that quest') : fail('tips', '/quest/195', 'opened ' + await pg.title()); }
+    r = await open(783);       // nothing to add: no empty box
+    !r.length && !(await pg.$('.hq-tips')) ? ok('tips', '/quest/783', 'no Good to know box when there is nothing to say') : fail('tips', '/quest/783', 'box shown: ' + JSON.stringify(r).slice(0, 200));
+    const bad = [];
+    for (const id of [7903, 1116, 553, 1221, 309, 5321]) { r = await open(id); if (!r.length || r.some(x => /NaN|undefined|null|\[object/.test(x.t) || !/^(From |Checked by hand)/.test(x.src))) bad.push(id + ': ' + JSON.stringify(r).slice(0, 160)); }
+    !bad.length ? ok('tips', '/quest/', 'drop, level, Use and escort lines read cleanly on 6 quests, each says its source on hover') : fail('tips', '/quest/', bad.join(' | '));
+    await pg.setViewportSize({ width: 390, height: 844 }); await open(1116);
+    const ov = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    ov <= 0 ? ok('tips', '/quest/1116', 'fits a phone') : fail('tips', '/quest/1116', 'page is ' + ov + ' px too wide on a phone');
+    pg.errs.length ? fail('tips', '/quest/', pg.errs.join(' | ')) : ok('tips', '/quest/', 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- items: item and recipe pages (5 Dec, wowf.io ideas 4 and 5) ----
   console.log('items: item and recipe pages, their lists, upgrade and known recipe from your game file');
   {
+    // item names (board 5 Dec, after "test" took High Test Eternium Fishing Line): db_pages.py lists every item it leaves out that
+    // Blizzard's Forever item data or the auction house has; each must carry a dev marker, never just a plain word
+    {
+      const DR = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/dropped-items.json'), 'utf8')).items;
+      const DEV = /<[A-Z]{2,}>|^\[|\bNYI\b|REUSEME|DEPRECATED|^Deprecated\b|\bPlaceholder\b|\bUNUSED\b|^Unused\b|\((test|old)\)|^zz|\bPH\b|\bQA\b|\bDEV\b|\bDNT\b|\bTMP\b|^OLD\b|^Monster - |\btest\b|^\d+ (Green|Blue|Epic|Purple)\b|^Template Item$/i;
+      const bad = (DR || []).filter(r => !DEV.test(r[1] || '') || /^High Test\b/i.test(r[1]));
+      const I71 = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i71.json'), 'utf8'));
+      DR && !bad.length && I71[19971] ? ok('items', 'scripts/data/dropped-items.json', `${DR.length} items left out, every one a dev entry ("Test Fire Sword", "Monster - Torch", "DEPRECATED ITEM"); High Test Eternium Fishing Line has its page`)
+        : fail('items', 'scripts/data/dropped-items.json', 'a real item is left out: ' + JSON.stringify({ bad: bad.slice(0, 8), fishingLine: !!I71[19971] }));
+    }
     const pg = await newPage(), txt = sel => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, sel);
     const count = () => pg.evaluate(() => { const b = document.querySelector('.hq-cnt b'); return b ? +b.textContent.replace(/\D/g, '') : 0; });
     // an item page: tooltip, sources and uses, the address gets its name
@@ -1321,6 +2770,38 @@ function pages() {
     await pg.goto(BASE + 'recipe/10001', { waitUntil: 'load' }); await until(pg, async () => !!await txt('b[title^="Trainer price"]'), 10000);
     { const m = await txt('b[title^="Trainer price on Forever"]'), cl = await txt('b[title^="Trainer price from Classic"]');
       /^1\s*g?\s*50\s*s?$/.test(m) && !cl ? ok('items', '/recipe/10001', 'Big Black Mace: Forever trainer price 1g 50s, no Classic tag') : fail('items', '/recipe/10001', `Forever "${m}", Classic "${cl}"`); }
+    // recipe page polish (board 5 Dec, wowf.io gaps): the game's profession art behind the title, a "Learn it" line, Tradeable,
+    // the dropper's own map card on the page, and Common item names readable in the light theme
+    await pg.goto(BASE + 'recipe/1250793', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('.hd-mapbox .ws-npc-map'), 10000);
+    { const r = await pg.evaluate(() => { const h = document.querySelector('.hd-rec .hq-head'), bg = getComputedStyle(h, '::before').backgroundImage;
+        document.documentElement.setAttribute('data-theme', 'light'); const c = getComputedStyle(document.querySelector('.hd-makes .hd-il')).color; document.documentElement.removeAttribute('data-theme');
+        return { art: /prof-art\/alchemy\.webp/.test(bg), learn: (document.querySelector('.hd-learn') || {}).textContent || '', map: !!document.querySelector('.hd-mapbox .ws-npc-map'), lightName: c }; });
+      r.art && /Recipe drops from 2 mobs in Teldrassil and Durotar/.test(r.learn) && /Tradeable/.test(r.learn) && r.map && r.lightName !== 'rgb(255, 255, 255)'
+        ? ok('items', '/recipe/1250793', 'Elixir of Minor Spirit: Alchemy art, "Learn it" line, Tradeable, the dropper\'s map on the page, names readable in light') : fail('items', '/recipe/1250793', JSON.stringify(r)); }
+    // any drop row switches the map card, and the picked row is marked (board 5 Dec)
+    { const rows = await pg.$$('.hd-pair .hd-pk'); if (rows.length > 1) { await rows[0].click(); await pg.waitForTimeout(150); }
+      const sw = await pg.evaluate(() => ({ on: (document.querySelector('.hd-pk.on .hd-np, .hd-pk.on .hd-np0') || {}).textContent, h: document.querySelector('.hd-mapbox h3').textContent }));
+      sw.on && sw.h === 'Where to find ' + sw.on ? ok('items', '/recipe/1250793', `clicking a drop row shows its card ("${sw.h}")`) : fail('items', '/recipe/1250793', JSON.stringify(sw)); }
+    // starter recipes say so from the game's own data (SkillLineAbility AcquireMethod 1)
+    await pg.goto(BASE + 'recipe/3275', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
+    { const l = await txt('.hd-learn'); /Comes with Apprentice First Aid/.test(l) ? ok('items', '/recipe/3275', 'Linen Bandage: "Comes with Apprentice First Aid"') : fail('items', '/recipe/3275', l); }
+    // recipes with no recipe item: a quest or an NPC you talk to, from Classic data (board 5 Dec: Smelt Dark Iron = Gloom'rel)
+    await pg.goto(BASE + 'recipe/14891', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
+    await until(pg, async () => /Blackrock Depths dungeon/.test(await txt('.hd-mapbox')), 8000);
+    { const l = await txt('.hd-learn'), b = await txt('.hd-grid'), m = await txt('.hd-mapbox'), sk = await txt('.hd-skill'), tot = await pg.evaluate(() => [...document.querySelectorAll('.hd-ctot')].map(e => e.textContent).join('|'));
+      /Talk to Gloom'rel in Blackrock Depths after the quest The Spectral Chalice, Mining 230/.test(l) && /Taught when you talk to/.test(b) && /Inside the Blackrock Depths dungeon/.test(m)
+        && /230 · no skill-up colours known/.test(sk) && !/230.*230/.test(sk) && !/0\s*c?$/.test(tot.split('|')[0]) && /—/.test(tot)
+        ? ok('items', '/recipe/14891', "Smelt Dark Iron: talk to Gloom'rel after the quest and Mining 230, his card, one skill number, no 0c total") : fail('items', '/recipe/14891', [l, m.slice(0, 60), sk, tot].join(' | ')); }
+    await pg.goto(BASE + 'recipe/9972', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
+    { const l = await txt('.hd-learn'); /Reward from the quest The Mithril Kid/.test(l) && await pg.$('.hd-grid a.hd-ql') ? ok('items', '/recipe/9972', 'Ornate Mithril Breastplate: quest reward, linked') : fail('items', '/recipe/9972', l); }
+    // a mob that drops a recipe has a map card (mob cards file), and rows with no spot are not clickable
+    await pg.goto(BASE + 'recipe/1255134', { waitUntil: 'load' }); await until(pg, async () => /Inside the/.test(await txt('.hd-mapbox')), 10000);
+    { const r = await pg.evaluate(() => ({ map: /Inside the .* dungeon/.test(document.querySelector('.hd-mapbox').textContent), bad: [...document.querySelectorAll('.hd-pk')].filter(li => !li.querySelector('.hd-np')).length, ns: document.querySelectorAll('.hd-nospot').length }));
+      r.map && !r.bad ? ok('items', '/recipe/1255134', `dungeon dropper's card says which dungeon, ${r.ns} row(s) marked "no spot known", none of them clickable`) : fail('items', '/recipe/1255134', JSON.stringify(r)); }
+    // no "trainer" label without evidence (Forever trainer list or Classic trainer data), across every recipe (board 5 Dec)
+    { const bad = [], dir = path.join(ROOT, 'recipe', 'data');
+      for (const f of fs.readdirSync(dir).filter(f => /^r\d+\.json$/.test(f))) for (const [id, r] of Object.entries(JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))) if (r.how && r.how.t === 'trainer' && !r.how.ev) bad.push(id + ' ' + r.n);
+      !bad.length ? ok('items', '/recipe/', 'every "trainer" recipe has trainer evidence') : fail('items', '/recipe/', `${bad.length} unproven trainer labels: ${bad.slice(0, 5).join(', ')}`); }
     // columns of "Where to get it" never overlap or spill (board review 5 Dec: Dropped by ran over Found in), at 1280 and 1440
     for (const w of [1280, 1440]) {
       await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(200);
@@ -1411,6 +2892,29 @@ function pages() {
       const chips = await pg.evaluate(() => document.querySelectorAll('#hdBsrc .hd-bp').length), more = await txt('#hdBsrc [data-more]');
       yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
         : fail('items', '/item/?v=best', `you wear ${yw.slice(0, 6)}, ${chips} source chips`);
+      // the best wrist piece in your bags: Best gear says "▲ equip it", and its item page says where it is (board, 5 Dec)
+      if (wrist) {
+        const f = OWNF('b'); fs.writeFileSync(f, withBags(gearText(1795000100), [wrist.id]));
+        await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+        await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f);
+        await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
+        const wy = async () => ((await brows()).find(x => x.slot === 'Wrist') || {}).you || '';
+        await until(pg, async () => /equip it/.test(await wy()), 8000);
+        const wv = (await wy()).trim(), p3 = await pg.context().newPage();
+        await p3.goto(BASE + 'item/' + wrist.id, { waitUntil: 'load' });
+        await until(p3, () => p3.evaluate(() => !!document.querySelector('#hdUp .hd-ownup')), 8000);
+        const iv = await p3.evaluate(() => (document.querySelector('#hdUp .hd-ownup') || {}).textContent || '');
+        await p3.close();
+        const p4 = await pg.context().newPage(); let gv = '';
+        try {
+          await p4.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await p4.waitForTimeout(1500); await p4.setInputFiles('#gearfile', f);
+          const gopt = () => p4.evaluate(id => { const o = document.querySelector('#slot-wrist .opt[data-cid="' + id + '"]'); return o ? o.textContent.replace(/\s+/g, ' ') : ''; }, String(wrist.id));
+          await until(p4, async () => /equip it/.test(await gopt()), 8000); gv = await gopt();
+        } catch (e) { gv = 'error ' + e.message.slice(0, 80); }
+        await p4.close();
+        wv === '▲ equip it' && iv === 'You have one in your bags. Equip it.' && /In your bags/.test(gv) && /equip it/.test(gv) && /I equipped it/.test(gv)
+          ? ok('items', '/item/?v=best', `one file, one item in your bags, three pages: Best gear "${wv}", item page "${iv}", Gear upgrades wrist list "In your bags … equip it"`) : fail('items', '/item/?v=best', JSON.stringify({ wv, iv, gv: gv.slice(0, 160) }));
+      }
       await pg.locator('#hqFlt [data-lv]').fill('20'); await until(pg, async () => /level 20/.test(await txt('#hqList .hq-cnt b')));
       r = await brows();
       r.every(x => x.lv <= 20) && /[?&]lv=20\b/.test(pg.url()) ? ok('items', '/item/?v=best', `level 20: every piece by level 20, address keeps it`) : fail('items', '/item/?v=best', `level 20 gave ${r.map(x => x.lv)} at ${pg.url()}`);
@@ -1474,6 +2978,21 @@ function pages() {
     await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' }); await until(pg, async () => await count() > 0, 10000);
     const tl = await count(), tick = await pg.evaluate(() => [...document.querySelectorAll('#hqList tr.kn td.nm')].map(t => t.textContent.trim()));
     tl > 300 && tl < 600 && tick.includes('Brown Linen Vest') ? ok('items', '/recipe/', `Tailoring: ${tl} recipes, known one ticked`) : fail('items', '/recipe/', `Tailoring gave ${tl}, ticked ${tick.join(', ')}`);
+    // scan at a glance (Jun 16 Dec: "too flat, hard to tell apart"): the Skill cell shows the trainer's colours, the one for you lit
+    // (Tailoring 300 in the test file: Brown Linen Vest is grey, your mark on its colour bar, a key above the list), and each way to learn has its own icon and colour
+    {
+      const RXC = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
+      const noDc = Object.keys(RXC).filter(k => !(Array.isArray(RXC[k][12]) && RXC[k][12].length === 3));
+      const sk = await pg.evaluate(() => {
+        const row = [...document.querySelectorAll('#hqList tr')].find(r => /Brown Linen Vest/.test(r.textContent)), dk = row && row.querySelector('td.sk .dk');
+        return { lit: dk ? [...dk.querySelectorAll('.dkn')].map(e => e.className + ':' + e.textContent) : [], tip: dk ? dk.title : '', bar: dk ? dk.querySelectorAll('.dkb i').length + (dk.querySelector('.dkb em') ? '+you' : '') : '',
+          key: (document.querySelector('#hqList .dkey') || {}).textContent || '',
+          cols: document.querySelectorAll('#hqList td.sk .dk').length, hw: [...new Set([...document.querySelectorAll('#hqList td.hw span')].map(e => e.className + (e.querySelector('.wf-i') ? '+i' : '')))] };
+      });
+      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /grey \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$/.test(c))
+        ? ok('items', '/recipe/', `skill colours on ${sk.cols} rows, yours lit (${sk.tip}); Learn from icons ${sk.hw.join(' ')}`)
+        : fail('items', '/recipe/', 'skill colours: ' + JSON.stringify(sk) + ' index rows without colours: ' + noDc.length);
+    }
     pg.errs.length ? fail('items', '/item/', pg.errs.join(' | ')) : pg.missing.length ? fail('items', '/item/', 'missing files: ' + [...new Set(pg.missing)].slice(0, 5).join(', ')) : ok('items', '/item/', 'no script errors, no missing files');
     await pg.context().close();
   }
@@ -1511,6 +3030,16 @@ function pages() {
     lvOk ? ok('crates', '/waylaid-crates/', 'each crate shows its own level from the game files (10 to 35)') : fail('crates', '/waylaid-crates/', 'levels ' + s.lvs.join());
     await until(pg, async () => (await st()).map, 8000); s = await st();
     s.map ? ok('crates', '/waylaid-crates/', 'your trade hub on a map') : fail('crates', '/waylaid-crates/', 'no hub map');
+    // phone speed (6 Dec): the data the first screen needs (crates, NPC spots, map list) is preloaded with the page, and each preload is
+    // the very file the scripts ask for: one download each, no "preloaded but not used" (a wrong URL or mode would fetch it twice)
+    {
+      const pre = await pg.evaluate(() => [...document.querySelectorAll('link[rel=preload][as=fetch]')].map(l => ({ u: l.href, co: l.hasAttribute('crossorigin') })));
+      const res = await pg.evaluate(() => performance.getEntriesByType('resource').map(e => [e.name, e.initiatorType]));
+      const need = ['/waylaid-crates/data/crates.json', '/data/npcs.json', '/level-route/data/maps/mini.json'];
+      const bad = need.filter(u => { const p = pre.find(x => x.u.endsWith(u)), r = res.filter(e => e[0].endsWith(u)); return !p || !p.co || r.length !== 1 || r[0][1] !== 'link'; });
+      bad.length ? fail('crates', '/waylaid-crates/', 'preloads: ' + JSON.stringify({ bad, pre, res: res.filter(e => /json/.test(e[0])) }).slice(0, 500))
+        : ok('crates', '/waylaid-crates/', `first-screen data preloaded and used, one download each (${need.length} files)`);
+    }
     // a type and the other faction's hub stay in the address
     await pg.click('[data-ty="5"]'); await pg.click('[data-f="A"]'); await pg.waitForTimeout(300); s = await st();
     s.rows === 4 && s.tys.join() === 'Ingots' && /Azeroth Commerce/.test(s.org) && /[?&]ty=5/.test(pg.url()) && /[?&]f=A/.test(pg.url())
@@ -1600,6 +3129,78 @@ function pages() {
     await pg.context().close();
   }
 
+  // ---- mylevel: a newly loaded Gear Snapshot file sets My character's level and class (8 Dec, Jun at level 60) ----
+  console.log('mylevel: your game file sets your level everywhere');
+  {
+    const pg = await newPage();
+    await pg.goto(BASE, { waitUntil: 'load' });
+    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARLOCK', level: 35 })));
+    await pg.reload({ waitUntil: 'load' });
+    const st = () => pg.evaluate(() => ({ h: ((document.querySelector('.ws-start h2') || {}).textContent || '').trim(), cards: [...document.querySelectorAll('.ws-start .ws-steps .ws-card b')].map(b => b.textContent),
+      top: document.querySelector('.ws-top.has-char .ws-h') ? document.querySelector('.ws-top .ws-h').textContent.trim() : '', c: JSON.parse(localStorage.getItem('wf-char') || '{}') }));
+    const before = await st();
+    const load = async f => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
+    await load(L60);
+    await until(pg, async () => / 60$/.test((await st()).h));
+    let a = await st();
+    /Warlock 35/.test(before.h) && /Warlock 60$/.test(a.h) && a.c.level === 60 && !a.cards.some(t => /to 60|Continue your route/.test(t)) && /Gear for your level 60/.test(a.cards.join('|')) && (!a.top || /Level 60/.test(a.top))
+      ? ok('mylevel', '/', `level 60 file: "${before.h}" became "${a.h}" (${a.cards.join(' | ')})`) : fail('mylevel', '/', 'after a level 60 file: ' + JSON.stringify({ before: before.h, a }));
+    // the same page on another tool reads the new level (Rares reads My character)
+    const pr = await (await pg.context().newPage());
+    await pr.goto(BASE + 'rares/', { waitUntil: 'load' });
+    const lv = await pr.evaluate(() => window.WFCHAR && WFCHAR.get().level);
+    lv === 60 ? ok('mylevel', '/rares/', 'another tool reads level 60') : fail('mylevel', '/rares/', 'My character level is ' + lv);
+    await pr.close();
+    // a blank save (loading screen) changes nothing; a level typed by hand stays until the next file
+    await load(L60B); await pg.waitForTimeout(600);
+    a = await st();
+    a.c.level === 60 && a.c.cls === 'WARLOCK' ? ok('mylevel', '/', 'a blank save keeps level 60') : fail('mylevel', '/', 'blank save changed My character: ' + JSON.stringify(a.c));
+    pg.errs.length ? fail('mylevel', '/', pg.errs.join(' | ')) : ok('mylevel', '/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----
+  console.log('looks: item tooltips, open cards, Who\'s levelling tiles');
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'item/?q=thunderfury', { waitUntil: 'load' });
+    const link = pg.locator('a[href^="/item/"]:not([data-item])', { hasText: 'Thunderfury' }).first();
+    await link.waitFor({ timeout: 8000 }); await link.hover();
+    await until(pg, () => pg.evaluate(() => /Sell Price/.test((document.querySelector('.ws-npc.ws-it') || {}).textContent || '')), 6000);
+    const tt = await pg.evaluate(() => (document.querySelector('.ws-npc.ws-it') || {}).textContent || '');
+    /Thunderfury/.test(tt) && /One-Hand/.test(tt) && /Sell Price/.test(tt) ? ok('looks', '/item/', 'hovering an item link shows its game tooltip') : fail('looks', '/item/', 'item link tooltip: ' + tt.slice(0, 120));
+    // an open card has its own face and edge, not the same frame as the cards behind it
+    await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' });
+    const mc = pg.locator('.mc', { hasText: 'Wool Cloth' }).first(); await mc.waitFor({ timeout: 8000 }); await mc.click(); await pg.waitForTimeout(300);
+    const cs = await pg.evaluate(() => { const o = document.querySelector('.mc.wf-open'), n = document.querySelector('.mc:not(.wf-open)'); if (!o || !n) return null;
+      const a = getComputedStyle(o), b = getComputedStyle(n); return { bi: a.borderImageSource, bg: a.backgroundColor, nbg: b.backgroundColor, bc: a.borderTopColor, nbc: b.borderTopColor }; });
+    cs && cs.bi === 'none' && cs.bg !== cs.nbg && cs.bc !== cs.nbc ? ok('looks', '/mat-timing/', 'an open card has its own face and edge') : fail('looks', '/mat-timing/', 'open card blends in: ' + JSON.stringify(cs));
+    // Who's levelling (board review 12 Dec): one strip of 7 on a wide screen, every band from 10 to 60 so the shares add up to 100%
+    const tl = await pg.evaluate(() => [...document.querySelectorAll('#tiles .tile')].map((t, i) => ({ top: Math.round(t.getBoundingClientRect().top), k: t.querySelector('.k').textContent, t: (t.querySelector(i === 6 ? '.d' : '.v') || {}).textContent || '' })));
+    const pcs = tl.slice(1).map(t => parseFloat(t.t) || 0), sum = Math.round(pcs.reduce((a, b) => a + b, 0));
+    tl.length === 7 && new Set(tl.map(t => t.top)).size === 1 && /10.19/.test(tl[1].k) && /60/.test(tl[6].k) && Math.abs(sum - 100) <= 3
+      ? ok('looks', '/mat-timing/', `7 numbers in one strip, the level bands add up to ${sum}%`) : fail('looks', '/mat-timing/', 'tiles: ' + JSON.stringify({ tl, sum }));
+    // a hover preview never leaves a half-covered card's text showing below it (board review 12 Dec, Compare every slot)
+    await pg.setViewportSize({ width: 1400, height: 1000 });
+    await pg.goto(BASE, { waitUntil: 'load' });
+    await pg.evaluate(() => localStorage.setItem('crafted-upgrades-v1', JSON.stringify({ cls: 'WARLOCK', spec: 'demonology', race: '2', level: 58 })));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
+    await pg.locator('#slotH').click({ timeout: 15000 });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('#slots .opt').length > 4), 15000);
+    // a card with a shorter visible card under it, so the preview is sure to grow past that one
+    await pg.evaluate(() => { const vis = e => e && e.offsetParent !== null; for (const o of document.querySelectorAll('#slots .opt')) { const n = o.nextElementSibling;
+      if (vis(o) && n && n.matches('.opt') && vis(n)) { o.dataset.t = '1'; break; } } });
+    const tgt = pg.locator('#slots .opt[data-t="1"]'); await tgt.scrollIntoViewIfNeeded(); await pg.evaluate(() => scrollBy(0, 60)); await tgt.hover(); await pg.waitForTimeout(700);
+    const pv = await pg.evaluate(() => { const c = document.querySelector('.wf-peek'); if (!c) return null; const b = c.getBoundingClientRect(), bad = [];
+      for (const s of c.parentElement.children) { if (s === c) continue; const r = s.getBoundingClientRect(); if (r.top < b.bottom - 1 && r.bottom > b.bottom + 1 && r.top > b.top && +getComputedStyle(s).opacity > 0.05) bad.push(s.textContent.trim().slice(0, 40)); }
+      return { bad, edge: getComputedStyle(c).borderTopColor, best: getComputedStyle(document.querySelector('#slots .opt.best')).borderTopColor }; });
+    pv && !pv.bad.length && pv.edge !== pv.best ? ok('looks', '/gear-upgrades/', 'a hover preview hides the card it half covers; its edge is not the gold "pick" edge')
+      : fail('looks', '/gear-upgrades/', 'hover preview: ' + JSON.stringify(pv));
+    pg.errs.length ? fail('looks', '/', pg.errs.join(' | ')) : ok('looks', '/', 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- fixed: one check for each site bug Jun reported before 4 Dec that a page test can see (4 Dec audit:
   // Jun, "if that issue comes back, other issues might come back"). The rest run in check-vendor-prices.cjs,
   // check-routes.cjs and check_gear_snapshot.py (same workflow) or in the route checks. ----
@@ -1636,6 +3237,24 @@ function pages() {
         : fail('fixed', '/' + p, 'Junhots Gear spec: ' + JSON.stringify({ spec: g.spec && g.spec.s, note: g.note.slice(0, 120) }));
       await pg.setInputFiles('#gearfile', GEAR); await until(pg, async () => /Soldier's Wristguards/.test(await worn()));
     } catch (e) { fail('fixed', '/' + p, 'Junhots Gear spec: ' + e.message.slice(0, 120)); }
+    // an upgrade you already own is listed as yours, "equip it", not as a drop or a price, and isn't counted in the source chips (board, 5 Dec)
+    try {
+      const top = () => pg.evaluate(() => [...document.querySelectorAll('#toplist .trow')].map(r => { const n = r.querySelector('.nm'); return { id: n.dataset.item, n: n.textContent, cost: (r.querySelector('.cost') || {}).textContent || '' }; }));
+      const all = () => pg.evaluate(() => +((document.querySelector('#srcChips [data-cat="all"] .n') || {}).textContent || 0));
+      const pick = (await top()).find(r => /^\d+$/.test(r.id) && !/ \+ | of /.test(r.n)), n0 = await all();
+      if (!pick) throw new Error('no plain item in the top list');
+      const f = OWNF('g');
+      fs.writeFileSync(f, withBags(gearText(1795000200), [+pick.id]));
+      await pg.setInputFiles('#gearfile', f);
+      const row = async () => (await top()).find(r => r.id === pick.id) || {};
+      await until(pg, async () => (await row()).cost === 'equip it', 8000);
+      // says it once (board, 5 Dec): "Chest · In your bags" and "equip it" under the gain; no "Upgrade now", no where-to-get block
+      const r1 = await row(), n1 = await all(), card = await pg.evaluate(id => { const r = [...document.querySelectorAll('#toplist .trow')].find(t => t.querySelector('.nm').dataset.item === id); return r ? { t: r.textContent, b: (r.querySelector('[data-got]') || {}).textContent } : {}; }, pick.id);
+      const times = w => (card.t || '').split(w).length - 1;
+      r1.cost === 'equip it' && times('equip it') === 1 && times('In your bags') === 1 && !/Upgrade now/.test(card.t) && card.b === 'I equipped it' && n1 < n0
+        ? ok('fixed', '/' + p, `${pick.n} in your bags: one "In your bags", one "equip it", button "I equipped it", Everything ${n0} -> ${n1}`) : fail('fixed', '/' + p, 'owned upgrade: ' + JSON.stringify({ pick, r1, card, n0, n1 }));
+      await pg.setInputFiles('#gearfile', GEAR); await until(pg, async () => (await row()).cost !== 'equip it', 8000);
+    } catch (e) { fail('fixed', '/' + p, 'owned upgrade: ' + e.message.slice(0, 120)); }
     // 20 Nov: the character's hover card offered Living Cowl as "Upgrade now", but the Head list didn't have it.
     // Every upgrade a slot's hover card offers must be in that slot's list.
     {
@@ -1793,6 +3412,37 @@ function pages() {
       : fail('fixed', '/' + p, `AH prices badge: fresh ${JSON.stringify(f)}, 5 hours behind ${JSON.stringify(l)} (25 Nov: stuck "2 days old")`);
   }
 
+  // ---- matsig: Buy now / Wait follows the price right now too (8 Dec, Jun: Mageweave +11% vs usual said "Buy now") ----
+  console.log('matsig: Buy now / Wait and the price right now');
+  {
+    const pg = await newPage();
+    await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => typeof MKT !== 'undefined'), 8000);
+    const r = await pg.evaluate(() => {
+      const ids = Object.keys(MKT.data.mats).filter(id => !MKT.data.mats[id].of), base = {};
+      MKT.live(() => null); ids.forEach(id => { base[id] = MKT.mat(id).k; });
+      const out = [];
+      for (const vs of [11, -15, 3]) {
+        MKT.live(() => vs);
+        ids.forEach(id => { const m = MKT.mat(id), b = base[id];
+          const want = vs >= 10 && (b === 'low' || b === 'steady') ? 'wait' : vs <= -10 && (b === 'wait' || b === 'dear' || b === 'steady') ? 'low' : b;
+          if (m.k !== want) out.push([m.m.n, vs, b, m.k]);
+          if (vs >= 10 && m.label === 'Buy now' && /cheapest/i.test(m.why)) out.push([m.m.n, vs, 'says cheapest']);
+          if (want !== b && !new RegExp(Math.abs(vs) + '% (over|under) its usual').test(m.why)) out.push([m.m.n, vs, 'why: ' + m.why.slice(0, 60)]); });
+      }
+      MKT.live(() => null);
+      return { n: ids.length, lows: ids.filter(id => base[id] === 'low').length, out: out.slice(0, 5) };
+    });
+    !r.out.length && r.n > 30 ? ok('matsig', '/mat-timing/', `${r.n} materials: 11% over usual never says "Buy now, at its cheapest", 15% under turns Wait into Buy now, 3% changes nothing`)
+      : fail('matsig', '/mat-timing/', JSON.stringify(r));
+    // the same rule on every page that carries the Buy now / Wait tags
+    for (const p of ['profession-leveling/', 'tailoring-finder/', 'sell-spare-mats/']) {
+      const src = fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8');
+      /const live = fn =>/.test(src) && /function priceVs\(id\)/.test(src) ? ok('matsig', '/' + p, 'same price rule') : fail('matsig', '/' + p, 'Buy now / Wait without the price rule');
+    }
+    pg.errs.length ? fail('matsig', '/mat-timing/', pg.errs.join(' | ')) : ok('matsig', '/mat-timing/', 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- talents: the build order (4 Dec, after wowf.io): each point's level, in click order, kept in the link ----
   console.log('talents: build order with a level for each point');
   {
@@ -1816,6 +3466,289 @@ function pages() {
     (await ord()).length === 2 ? ok('talents', '/' + p, 'taking a point back takes its level off the order') : fail('talents', '/' + p, 'after a right-click: ' + JSON.stringify(await ord()));
     pg.errs.length || pg2.errs.length ? fail('talents', '/' + p, pg.errs.concat(pg2.errs).join(' | ')) : 0;
     await pg.context().close(); await pg2.context().close();
+  }
+
+  // ---- matcards: hover cards on crafting mats and Enchants sellers (16 Dec, board ask from 25 Nov). Profession leveling's
+  //      mat names link to their item page (its game tooltip on hover); on Enchants a formula's price and the seller and
+  //      trainer names carry the NPC card (picture, town, map), and the card names what the NPC sells ----
+  console.log('matcards: Profession leveling mats + Enchants sellers');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+    await pg.goto(BASE + 'profession-leveling/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length > 5), 12000);
+    const n = await pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length);
+    await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);   // npc.js (deferred) listens for the hover
+    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); let b;   // a scroll closes the card
+    const nm = await a.textContent();
+    // a late scroll or redraw closes a card already open, and the card only opens when the pointer comes onto the name
+    // (mouseover): every so often move off the name and back on until its card shows. diag says what was under the pointer.
+    let k = 0, diag = '';
+    const tip = await until(pg, async () => {
+      if (k++ % 4 === 0) { b = await pg.locator('a.matl:visible').first().boundingBox(); if (b) { await pg.mouse.move(2, 2); await pg.mouse.move(b.x + 30, b.y + b.height / 2, { steps: 3 });
+        diag = await pg.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return (e ? e.tagName + '.' + e.className : 'none') + ' npc:' + !!window.WSNPC + ' y:' + Math.round(scrollY); }, [b.x + 30, b.y + b.height / 2]); } }
+      return pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim());
+    }, 12000);
+    const tt = tip ? await pg.evaluate(() => document.querySelector('.ws-npc').innerText) : '';
+    n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
+      : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"; under the pointer: ${diag}`);
+    await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.card .facts [data-npc]').length > 0), 12000);
+    const cnt = await pg.evaluate(() => [document.querySelectorAll('.card .facts [data-npc]').length, document.querySelectorAll('td.wh [data-npc]').length]);
+    await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);
+    const s = pg.locator('.card .facts [data-npc]').first(); await s.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); b = await s.boundingBox();
+    await pg.mouse.move(b.x + 5, b.y + b.height / 2); await pg.mouse.move(b.x + 8, b.y + b.height / 2);
+    await until(pg, () => pg.evaluate(() => /Sells /.test((document.querySelector('.ws-npc') || {}).innerText || '')), 8000);
+    const card = await pg.evaluate(() => { const c = document.querySelector('.ws-npc'); return c ? c.innerText : ''; });
+    cnt[0] > 0 && cnt[1] > 20 && /Sells Formula/.test(card) && /Map spot/.test(card)
+      ? ok('matcards', '/enchants/', `${cnt[0]} card prices + ${cnt[1]} table names with the NPC card ("${card.split('\n')[0]}", sells it, map)`)
+      : fail('matcards', '/enchants/', `npc tags ${cnt}, card "${card.slice(0, 120)}"`);
+    await ctx.close();
+  }
+
+  // ---- lvcol: levels in the game's colours for you (16 Dec, Jun: "hard to distinguish at a glance", round 2): monsters on
+  //      Rares, Farm finder, Hunter pets and quest pages; "Requires Level" red above you in tooltips and the item header ----
+  console.log('lvcol: monster and quest levels in the game colours for a level 30');
+  {
+    const pg = await newPage();
+    await pg.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ level: 30, cls: 'HUNTER' })));
+    const at = async (u, sel) => { await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(s => !!document.querySelector(s), sel), 15000); await pg.waitForTimeout(500); };
+    await at('rares/?z=1441', '.rr-r');
+    const ra = await pg.evaluate(() => [...document.querySelectorAll('.rr-r .rr-tx small > span[class^="qc-"]')].map(e => e.textContent + ':' + e.className));
+    ra.includes('Level 27:qc-grn') && ra.includes('Level 37:qc-red') && ra.includes('Level 31:qc-yel')
+      ? ok('lvcol', '/rares/?z=1441', `Thousand Needles rares at level 30: ${ra.slice(0, 4).join(', ')}`) : fail('lvcol', '/rares/?z=1441', 'rare levels not in your colours: ' + JSON.stringify(ra));
+    await at('farm-finder/', '#rows .zn');
+    const ff = await pg.evaluate(() => { const e = [...document.querySelectorAll('#rows .zn > span[class^="qc-"]')]; return { n: e.length, rows: document.querySelectorAll('#rows .zn').length, tip: e[0] ? e[0].title : '' }; });
+    ff.n && ff.n === ff.rows && /you are 30/.test(ff.tip) ? ok('lvcol', '/farm-finder/', `${ff.n} monster levels coloured ("${ff.tip}")`) : fail('lvcol', '/farm-finder/', 'farm finder levels: ' + JSON.stringify(ff));
+    await at('hunter-pets/', '.hp-tb');
+    const hp = await pg.evaluate(() => document.querySelectorAll('.hp-tb small > span[class^="qc-"]').length);
+    hp > 5 ? ok('lvcol', '/hunter-pets/', `${hp} beast levels coloured in Tame to learn it`) : fail('lvcol', '/hunter-pets/', 'beast levels not coloured: ' + hp);
+    await at('quest/189/bloodscalp-ears', 'h1');
+    const qh = await pg.evaluate(() => { const e = [...document.querySelectorAll('main span.qc-red')].find(x => /^Level 35$/.test(x.textContent)); return e ? e.title : ''; });
+    /orange|red/.test(qh) && /you are 30/.test(qh) ? ok('lvcol', '/quest/189', `quest level 35: "${qh}"`) : fail('lvcol', '/quest/189', 'quest header level not red for a 30: ' + qh);
+    await at('item/10019/dreamweave-gloves', '.hd-tt');
+    const it = await pg.evaluate(() => ({ head: !!document.querySelector('.hq-head span.qc-red'), tip: [...document.querySelectorAll('.hd-tt .hd-tl')].some(l => /^Requires Level 40$/.test(l.textContent) && l.classList.contains('r')) }));
+    it.head && it.tip ? ok('lvcol', '/item/10019', '"Needs level 40" and the tooltip\'s "Requires Level 40" red for a 30') : fail('lvcol', '/item/10019', 'item level 40 not red: ' + JSON.stringify(it));
+    await pg.context().close();
+  }
+
+  // ---- rcard: Recipes list ingredients card (16 Dec, Jun: "a simple window showing the ingredient to make that thing").
+  //      Point at a row: the recipe page's Cost to craft beside the names (no name under it covered); a phone: tap the cost,
+  //      a sheet inside the screen; tap elsewhere closes it ----
+  console.log('rcard: ingredients card on the Recipes list');
+  {
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, ids = new Set();
+    Object.values(RI).forEach(v => { if (v[8]) ids.add(v[8]); (v[10] || []).forEach(a => ids.add(a[0])); });
+    const bliz = '#' + Math.round(Date.now() / 1000 - 600) + ',113,' + ids.size + '\n' + [...ids].map(i => `i,${i},1200,5,5`).join('\n') + '\n';
+    for (const dev of ['desk', 'phone']) {
+      const ctx = await browser.newContext(dev === 'phone' ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+      await pg.route(/\/api\/bliz/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz }));
+      await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList td.pr')].some(t => t.textContent.trim())), 12000);
+      const row = pg.locator('#hqList tbody tr[data-r]').nth(3);
+      if (dev === 'desk') { const b = await row.locator('td.hw').boundingBox(); await pg.mouse.move(b.x + 10, b.y + b.height / 2); await pg.mouse.move(b.x + 20, b.y + b.height / 2); }
+      else await row.locator('td.pr').tap();
+      await until(pg, () => pg.evaluate(() => { const c = document.querySelector('.hd-rcard'); return c && c.querySelectorAll('.hd-crows li').length > 0; }), 8000);
+      const r = await pg.evaluate(() => {
+        const c = document.querySelector('.hd-rcard'); if (!c) return null;
+        const tr = document.querySelector('#hqList tr.rc-on'), cb = c.getBoundingClientRect(), nm = [...document.querySelectorAll('#hqList tbody td.nm')].map(t => t.getBoundingClientRect());
+        return { name: c.querySelector('.hd-rch b').textContent, row: tr ? tr.querySelector('td.nm span').firstChild.textContent : '', reag: c.querySelectorAll('.hd-crows li').length, total: /Total/.test(c.textContent),
+          sheet: c.classList.contains('sheet'), inView: cb.left >= 0 && cb.right <= 391 && cb.bottom <= 845, coversName: nm.some(n => n.right > cb.left + 1 && n.left < cb.right && n.bottom > cb.top && n.top < cb.bottom) };
+      });
+      const good = r && r.name === r.row && r.reag && r.total && (dev === 'desk' ? !r.sheet && !r.coversName : r.sheet && r.inView);
+      good ? ok('rcard', '/recipe/?p=tailoring', `${dev}: "${r.name}" card, ${r.reag} reagents + total` + (dev === 'desk' ? ', beside the names' : ', sheet inside the screen'))
+        : fail('rcard', '/recipe/?p=tailoring', dev + ' card: ' + JSON.stringify(r));
+      if (dev === 'phone') {
+        await pg.locator('main h1').tap();
+        const gone = await until(pg, () => pg.evaluate(() => !document.querySelector('.hd-rcard')), 3000);
+        gone ? ok('rcard', '/recipe/?p=tailoring', 'phone: a tap elsewhere closes it') : fail('rcard', '/recipe/?p=tailoring', 'phone card stays after a tap elsewhere');
+      }
+      if (pg.errs && pg.errs.length) fail('rcard', '/recipe/?p=tailoring', 'page errors: ' + pg.errs.join(' | '));
+      await ctx.close();
+    }
+  }
+
+  // ---- recfit: the Recipes list fits a 390 px phone WITH prices (16 Dec: the learn-from icons beside the name, PR 377,
+  //      widened the name column; with gold+silver costs the page scrolled sideways by 25 px). Every reagent and product
+  //      priced at 14g 53s 99c, the widest coin text. ----
+  console.log('recfit: Recipes list on a 390 px phone with prices');
+  {
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, ids = new Set();
+    Object.values(RI).forEach(v => { if (v[8]) ids.add(v[8]); (v[10] || []).forEach(a => ids.add(a[0])); });
+    const bliz = '#' + Math.round(Date.now() / 1000 - 600) + ',113,' + ids.size + '\n' + [...ids].map(i => `i,${i},145399,5,5`).join('\n') + '\n';
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    await pg.route(/\/api\/bliz/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz }));
+    await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList td.pr')].some(t => t.textContent.trim())), 12000);
+    const r = await pg.evaluate(() => ({ page: document.documentElement.scrollWidth, vw: innerWidth, priced: [...document.querySelectorAll('#hqList td.pr')].filter(t => t.textContent.trim()).length }));
+    r.priced && r.page <= 391 ? ok('recfit', '/recipe/?p=tailoring', `${r.priced} rows priced, page ${r.page} px wide on a 390 px phone (a phone browser widens innerWidth to the page, so the 390 is fixed)`)
+      : fail('recfit', '/recipe/?p=tailoring', 'Recipes list wider than the phone with prices: ' + JSON.stringify(r));
+    await ctx.close();
+  }
+
+  // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
+  // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
+  // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.
+  console.log('taps: 390 px phone, 40 px taps');
+  let tapBad = 0;
+  for (const p of list.concat(['quest/166', 'item/19971'])) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    try { await pg.goto(BASE + p, { waitUntil: 'load', timeout: 20000 }); } catch (e) { fail('taps', '/' + p, 'did not load'); await ctx.close(); continue; }
+    await pg.waitForTimeout(1200);
+    const r = await pg.evaluate(() => {
+      const wide = document.documentElement.scrollWidth > innerWidth + 1, small = {};
+      for (const e of document.querySelectorAll('button, input:not([type=hidden]), select, [role=button], summary, a')) {
+        const b = e.getBoundingClientRect(), cs = getComputedStyle(e);
+        if (!b.width || !b.height || b.height >= 39.5 || cs.visibility === 'hidden' || e.closest('[hidden]')) continue;
+        if (cs.display === 'inline' && (e.tagName === 'BUTTON' || (e.tagName === 'A' && !e.querySelector('img')))) continue;   // text link in a sentence
+        if ((b.width <= 2 && b.height <= 2) || (cs.opacity === '0' && cs.pointerEvents === 'none')) continue;   // hidden file input, tab radio
+        if (e.type === 'checkbox' && e.matches('li > input[data-r]')) {   // route step ticks: short rows, the whole row is the tap
+          e.scrollIntoView({ block: 'center' }); const l = e.closest('li').getBoundingClientRect(), t = document.elementFromPoint(l.right - 6, l.top + l.height / 2);
+          if (t === e) continue;
+        }
+        if ((e.type === 'checkbox' || e.type === 'radio') && e.closest('label') && e.closest('label').getBoundingClientRect().height >= 39.5) continue;
+        e.scrollIntoView({ block: 'center' });
+        const c = e.getBoundingClientRect(), d = (40 - c.height) / 2 - .5, x = c.left + c.width / 2, hit = y => { const t = document.elementFromPoint(x, y); return t && (t === e || e.contains(t)); };
+        if (hit(c.top - d) && hit(c.bottom + d)) continue;   // taller invisible tap area
+        const k = (e.closest('[id]') ? '#' + e.closest('[id]').id + ' ' : '') + e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.split(' ')[0] : '');
+        small[k] = Math.min(small[k] || 99, Math.round(c.height));
+      }
+      return { wide, small: Object.entries(small).slice(0, 5).map(([k, v]) => k + '=' + v) };
+    });
+    if (r.wide) { tapBad++; fail('taps', '/' + p, 'wider than a 390 px phone'); }
+    if (r.small.length) { tapBad++; fail('taps', '/' + p, 'taps under 40 px: ' + r.small.join(', ')); }
+    await ctx.close();
+  }
+  if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone with 40 px taps');
+
+  // ---- tlook: Talent planner polish (12 Dec, wowf.io look check): class icons on the class chips, tree titles in the heading font, 40px taps on a phone ----
+  console.log('tlook: talent planner look');
+  {
+    const pg = await newPage(); await pg.setViewportSize({ width: 1440, height: 900 });
+    await pg.goto(BASE + 'talent-planner/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => document.querySelectorAll('#trees .tree h3').length === 3), 10000);
+    const s = await pg.evaluate(() => { const ch = [...document.querySelectorAll('#classes .chip')], h3 = document.querySelector('#trees .tree h3'), sp = h3.querySelector('span');
+      return { chips: ch.length, icons: ch.filter(c => /classicon_/.test(getComputedStyle(c, '::before').backgroundImage)).length, font: getComputedStyle(h3).fontFamily,
+        pts: getComputedStyle(sp).fontFamily, wrap: document.querySelector('#classes').getBoundingClientRect().height }; });
+    s.chips === 9 && s.icons === 9 && /Marcellus/.test(s.font) && !/Marcellus/.test(s.pts) && s.wrap < 60 ? ok('tlook', '/talent-planner/', '9 class chips with their icons on one row, tree titles in the heading font, points in plain digits')
+      : fail('tlook', '/talent-planner/', JSON.stringify(s));
+    // board's extras: spec icon + tree reset on each title, arrowheads (gold when lit), level bar, saved builds, click hint in the tooltip
+    const H = '#warlock-255222.23552332312-60-0-ohhiiijjjjjkkkkkllmmmnnnoopppqrr001111122222334455';
+    await pg.evaluate(h => { location.hash = h; }, H);
+    await until(pg, async () => pg.evaluate(() => /^18\/31\/0$/.test([...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'))), 5000);
+    const x = await pg.evaluate(() => { const ps = [...document.querySelectorAll('#trees svg.arrows > path')], segs = [...document.querySelectorAll('.tl-lvt i')];
+      return { si: [...document.querySelectorAll('#trees .tree h3 .tl-si')].map(i => i.src.split('/').pop()).join(' '), rs: document.querySelectorAll('#trees .tree h3 .tl-rs').length,
+        rsOff: [...document.querySelectorAll('.tl-rs')].map(b => b.disabled).join(), heads: ps.length && ps.every(p => /^url\(#tlA\d(on)?\)$/.test(p.getAttribute('marker-end')) && /on\)$/.test(p.getAttribute('marker-end')) === p.classList.contains('on')),
+        lit: ps.some(p => p.classList.contains('on')), bar: document.querySelector('.tl-lvh') && document.querySelector('.tl-lvh').textContent, segs: segs.map(i => parseFloat(i.style.width).toFixed(1)).join(),
+        left: getComputedStyle(document.getElementById('left')).display }; });
+    x.si === 'spell_shadow_deathcoil.jpg spell_shadow_metamorphosis.jpg spell_shadow_rainoffire.jpg' && x.rs === 3 && x.rsOff === 'false,false,true' && x.heads && x.lit
+      && /Needs level 58/.test(x.bar) && /2 of 51 points left at level 60/.test(x.bar) && x.segs === '35.3,60.8' && x.left === 'none'
+      ? ok('tlook', '/talent-planner/', 'spec icons and resets on the tree titles, arrowheads gold when lit, level bar "Needs level 58 · 2 of 51 points left"')
+      : fail('tlook', '/talent-planner/ (extras)', JSON.stringify(x));
+    const tipHint = async sel => { await pg.hover(sel); await pg.waitForTimeout(150); return pg.evaluate(() => (document.querySelector('#tip .tl-hint') || {}).textContent || ''); };
+    const hint = [await tipHint('#trees .tree:nth-child(2) .t.max'), await tipHint('#trees .tree:nth-child(3) .t.can')];   // a full talent, then an empty one
+    hint[0] === 'Right-click: take one back' && hint[1] === 'Click: add a point' ? ok('tlook', '/talent-planner/', 'the tooltip says what a click does, for the talent under the mouse')
+      : fail('tlook', '/talent-planner/ (tooltip hint)', JSON.stringify(hint));
+    if (await pg.$('#chg')) {   // with Classic changes on, the counts sit on their own line and every tree name stays whole
+      await pg.click('#chg'); await until(pg, async () => pg.evaluate(() => [...document.querySelectorAll('.tc-h')].some(e => e.offsetWidth)), 6000);
+      const cut = await pg.evaluate(() => [...document.querySelectorAll('#trees .tl-nm')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+      !cut.length ? ok('tlook', '/talent-planner/', 'Classic changes on: tree names whole, counts on their own line') : fail('tlook', '/talent-planner/ (Classic changes)', 'names cut: ' + cut.join(', '));
+      await pg.click('#chg');
+    }
+    await pg.fill('.tl-svf input', 'Demo 18/31'); await pg.click('.tl-svf button'); await pg.waitForTimeout(100);
+    await pg.click('#trees .tree:nth-child(1) .tl-rs');
+    await until(pg, async () => pg.evaluate(() => /^0\/31\/0$/.test([...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'))), 5000);
+    const r = await pg.evaluate(() => ({ h: location.hash, order: [...document.querySelectorAll('#order .tb')].map(t => t.textContent).filter(Boolean).join() }));
+    await pg.click('.tl-sbo'); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.tl-sb.on') && /^18\//.test(document.querySelector('#trees .tree h3 > span').textContent)), 5000);
+    const back = await pg.evaluate(() => ({ h: location.hash, pts: [...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'),
+      on: (document.querySelector('.tl-sb.on') || {}).textContent, kept: JSON.parse(localStorage.getItem('wf-talent-builds') || '[]').length }));
+    /^#warlock-\.23552332312-60-0-o[h-r]+$/.test(r.h) && r.order === 'Demonology' && back.h === H && back.pts === '18/31/0' && /Demo 18\/31/.test(back.on) && back.kept === 1
+      ? ok('tlook', '/talent-planner/', 'one tree resets on its own (points and build order), a saved build opens again')
+      : fail('tlook', '/talent-planner/ (reset/saved)', JSON.stringify({ r, back }));
+    await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300);
+    const p = await pg.evaluate(() => ({ wide: document.documentElement.scrollWidth > innerWidth + 1,
+      small: [...document.querySelectorAll('#classes .chip, #topSec .btn:not([hidden]), #topSec select, .tl-svf input, .tl-sb button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 39.5; }).map(e => e.id || e.textContent).slice(0, 4) }));
+    !p.wide && !p.small.length ? ok('tlook', '/talent-planner/ (phone)', 'fits a 390px phone, chips and buttons 40px') : fail('tlook', '/talent-planner/ (phone)', JSON.stringify(p));
+    await pg.close();
+  }
+
+  // ---- tchanges: the Talent planner's Classic changes (12 Dec board sweep, Wowhead Forever's talent-changes tool; scripts/talent_changes.py) ----
+  console.log('tchanges: Classic changes on the Talent planner');
+  {
+    const p = 'talent-planner/', pg = await newPage(), T = 'tchanges';
+    await pg.goto(BASE + p + '#warlock-0-60-0', { waitUntil: 'load' }); await pg.waitForTimeout(800);
+    // the data: every class, every entry a planner talent, counts add up, a "changed" talent shows what changed, no unread game tokens
+    const dc = await pg.evaluate(async () => {
+      const J = await (await fetch('/data/talent-changes.json')).json(), bad = [];
+      DATA.classes.forEach(c => {
+        const names = new Set(c.tabs.flatMap(t => t.nodes.map(n => n.n))), rows = J.c[c.id] || {}, n = J.n[c.id] || [];
+        if (!J.c[c.id] || !J.g[c.id]) bad.push(c.id + ' missing');
+        Object.keys(rows).forEach(k => { if (!names.has(k)) bad.push(c.id + ' ' + k + ' not a planner talent'); });
+        const ch = Object.values(rows).filter(r => r[0] === 'c').length, nw = Object.values(rows).filter(r => r[0] === 'n').length;
+        if (n[1] !== ch || n[2] !== nw || n[0] + n[1] + n[2] !== names.size || n[3] !== J.g[c.id].length) bad.push(c.id + ' counts ' + JSON.stringify(n));
+        Object.entries(rows).forEach(([k, r]) => {
+          if (r[0] === 'c' && r[2] === c.tabs.flatMap(t => t.nodes).find(x => x.n === k).max && !r[4].some(q => /\u0001/.test(q[0] + q[1]))) bad.push(c.id + ' ' + k + ' changed but nothing marked');
+          (r[4] || []).forEach(q => { if (/\$|\{|\}|%%/.test(q[0])) bad.push(c.id + ' ' + k + ' token: ' + q[0].slice(0, 60)); });
+        });
+        J.g[c.id].forEach(g => { if (names.has(g[1])) bad.push(c.id + ' ' + g[1] + ' gone but in Forever'); });
+      });
+      return { bad, war: J.n.WARLOCK, mage: J.n.MAGE, sup: (J.c.WARLOCK['Suppression'] || [])[0], bane: (J.c.WARLOCK['Improved Bane of Agony'] || [])[1] };
+    });
+    !dc.bad.length ? ok(T, '/data/talent-changes.json', `all 9 classes: entries are planner talents, counts add up, every change marked (Warlock ${dc.war.join('/')})`) : fail(T, '/data/talent-changes.json', dc.bad.slice(0, 6).join(' | '));
+    dc.sup === 'c' && dc.bane === 'Improved Curse of Agony' ? ok(T, '/data/talent-changes.json', 'Suppression is changed; Improved Bane of Agony was Improved Curse of Agony (matched by its Classic spell)') : fail(T, '/data/talent-changes.json', JSON.stringify(dc));
+    const st = () => pg.evaluate(() => ({ on: document.getElementById('chg').getAttribute('aria-pressed'), sum: document.getElementById('tcSum').hidden ? '' : document.getElementById('tcSum').textContent,
+      dots: [...document.querySelectorAll('.tc-d')].filter(d => getComputedStyle(d).display !== 'none').length, gone: [...document.querySelectorAll('.tc-gone')].filter(g => getComputedStyle(g).display !== 'none').length,
+      chips: document.querySelectorAll('.tc-gone .tc-g').length, c: document.querySelectorAll('.t.tc-c').length, n: document.querySelectorAll('.t.tc-n').length }));
+    let s0 = await st();
+    s0.on === 'false' && !s0.sum && !s0.dots && !s0.gone ? ok(T, '/' + p, 'off at first: no dots, no Gone list, no summary') : fail(T, '/' + p, 'first visit: ' + JSON.stringify(s0));
+    const tipOf = async name => {
+      const id = await pg.evaluate(nm => { const c = document.querySelector('#classes .chip.on').dataset.c; for (const x of DATA.classes) if (x.id === c) for (const t of x.tabs) for (const n of t.nodes) if (n.n === nm) return n.id; }, name);
+      await pg.mouse.move(0, 0); await pg.hover(`.t[data-n="${id}"]`); await pg.waitForTimeout(150);
+      return pg.evaluate(() => { const t = document.getElementById('tip'), r = t.getBoundingClientRect();
+        return { txt: t.innerText.replace(/\s+/g, ' '), fm: t.querySelectorAll(':scope > p mark').length, cm: t.querySelectorAll('.tc-cl p mark').length, inView: r.top >= 0 && r.bottom <= innerHeight, x: !!t.querySelector('.tc-x') }; });
+    };
+    let t0 = await tipOf('Suppression');
+    !t0.x && !/In Classic/.test(t0.txt) ? ok(T, '/' + p, 'off: the tooltip is the planner\'s own') : fail(T, '/' + p, 'off tooltip: ' + t0.txt);
+    await pg.click('#chg'); await pg.waitForTimeout(700);
+    s0 = await st();
+    s0.on === 'true' && s0.sum.startsWith(dc.war[1] + ' changed' + dc.war[2] + ' new' + dc.war[3] + ' gone' + dc.war[0] + ' the same') && s0.c === dc.war[1] && s0.n === dc.war[2] && s0.dots === dc.war[1] + dc.war[2] && s0.gone === 3 && s0.chips === dc.war[3]
+      ? ok(T, '/' + p, `on: ${dc.war[1]} changed, ${dc.war[2]} new, ${dc.war[3]} gone, ${dc.war[0]} the same in the summary, a dot on each of the ${s0.dots} changed or new talents, ${s0.chips} gone talents under 3 trees`) : fail(T, '/' + p, 'on: ' + JSON.stringify(s0) + ' want ' + dc.war);
+    // board review 12 Dec: a dot keeps its colour on a locked (greyed) talent, the same talents get none, each tree counts its own, Gone chips read plainly
+    const lk = await pg.evaluate(() => {
+      const d = [...document.querySelectorAll('.tc-d')], locked = d.filter(x => { const t = x.parentNode.querySelector(`.t[data-n="${x.dataset.n}"]`); return t && t.classList.contains('off'); });
+      const heads = [...document.querySelectorAll('.tree h3 .tc-h')].map(h => h.textContent), sum = re => heads.reduce((a, h) => a + (+((re.exec(h) || [])[1] || 0)), 0);
+      return { inside: document.querySelectorAll('.t .tc-d').length, locked: locked.length, grey: locked.filter(x => getComputedStyle(x).filter !== 'none' || !/rgb\((232, 193, 112|124, 196, 255)\)/.test(getComputedStyle(x).backgroundColor)).length,
+        heads, c: sum(/(\d+) changed/), n: sum(/(\d+) new/), strike: [...document.querySelectorAll('.tc-g')].filter(g => /line-through/.test(getComputedStyle(g).textDecorationLine)).length };
+    });
+    !lk.inside && lk.locked > 0 && !lk.grey ? ok(T, '/' + p, `dots sit beside the talents: ${lk.locked} locked talents keep a gold or blue dot`) : fail(T, '/' + p, 'locked dots: ' + JSON.stringify(lk));
+    lk.heads.length === 3 && lk.c === dc.war[1] && lk.n === dc.war[2] && !lk.strike ? ok(T, '/' + p, 'each tree counts its own: ' + lk.heads.join(' | ') + '; Gone chips without strike-through') : fail(T, '/' + p, 'tree counts: ' + JSON.stringify(lk) + ' want ' + dc.war);
+    t0 = await tipOf('Suppression');
+    /Changed/.test(t0.txt) && /In Classic Reduces the chance for enemies to resist your Affliction spells by 2%/.test(t0.txt) && t0.fm > 0 && t0.cm > 0 && t0.inView
+      ? ok(T, '/' + p, 'Suppression: Changed, Classic\'s text with the changed words marked in both texts, tooltip on screen') : fail(T, '/' + p, 'Suppression tip: ' + JSON.stringify(t0));
+    t0 = await tipOf('Improved Bane of Agony');
+    /Was Improved Curse of Agony/.test(t0.txt) && /In Classic · 3 ranks/.test(t0.txt) && /At 2\/2 in Forever: .*10%/.test(t0.txt) && t0.inView
+      ? ok(T, '/' + p, 'a renamed talent with fewer ranks: "Was Improved Curse of Agony", Classic\'s 3 ranks, what Forever\'s 2/2 changed') : fail(T, '/' + p, 'Bane tip: ' + JSON.stringify(t0));
+    t0 = await tipOf('Pandemic');
+    /New in Forever/.test(t0.txt) && !/In Classic/.test(t0.txt) ? ok(T, '/' + p, 'a Forever-only talent says New in Forever') : fail(T, '/' + p, 'Pandemic tip: ' + JSON.stringify(t0));
+    await pg.hover('.tc-gone .tc-g'); await pg.waitForTimeout(150);
+    const g0 = await pg.evaluate(() => { const t = document.getElementById('tip'); return t.hidden ? '' : t.innerText.replace(/\s+/g, ' '); });
+    /^Improved Curse of Weakness 3 ranks in Classic Gone in Forever Increases the effect of your Curse of Weakness by \d+%/.test(g0) ? ok(T, '/' + p, 'a gone talent shows its Classic text: "' + g0.slice(0, 70) + '…"') : fail(T, '/' + p, 'gone tip: ' + g0);
+    // another class: the marks follow; a reload keeps the switch on
+    await pg.click('#classes [data-c="MAGE"]'); await pg.waitForTimeout(300);
+    s0 = await st();
+    s0.c === dc.mage[1] && s0.n === dc.mage[2] && s0.chips === dc.mage[3] && s0.sum.startsWith(dc.mage[1] + ' changed') ? ok(T, '/' + p, `Mage: ${s0.c} changed, ${s0.n} new, ${s0.chips} gone`) : fail(T, '/' + p, 'Mage: ' + JSON.stringify(s0) + ' want ' + dc.mage);
+    await pg.reload({ waitUntil: 'load' }); await pg.waitForTimeout(900);
+    s0 = await st();
+    s0.on === 'true' && s0.dots > 0 ? ok(T, '/' + p, 'a reload keeps Classic changes on') : fail(T, '/' + p, 'after reload: ' + JSON.stringify(s0));
+    pg.errs.length ? fail(T, '/' + p, pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+
+  {   // hovering a talent while the Classic data is still loading throws nothing (13 Dec: J was the pending fetch, J.c undefined)
+    const pg = await newPage();
+    await pg.route('**/data/talent-changes.json', async r => { await new Promise(f => setTimeout(f, 1500)); await r.continue(); });
+    await pg.goto(BASE + 'talent-planner/', { waitUntil: 'load' }); await pg.waitForTimeout(300);
+    await pg.click('#chg'); await pg.hover('#trees .t'); await pg.waitForTimeout(200); await pg.hover('#trees .tree:nth-child(2) .t'); await pg.waitForTimeout(1800);
+    pg.errs.length ? fail('tchanges', '/talent-planner/ (loading)', pg.errs.join(' | ')) : ok('tchanges', '/talent-planner/', 'a hover while Classic changes load throws nothing');
+    await pg.context().close();
   }
 
   // ---- bronze: no dark text on a chosen (bronze or gold) control ----

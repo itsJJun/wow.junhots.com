@@ -1,5 +1,117 @@
 [
   {
+    "date": "2026-12-16",
+    "kind": "new",
+    "title": "Warlock guide: level 60 raid and dungeon builds",
+    "text": "The Warlock guide's Talents tab now has our own level 60 builds, worked out from WoW Forever's game files: a Raid build (2/31/18: sacrifice the Succubus, keep the Imp out, Searing Pain as the main spell) and a Dungeon build with 5 points moved for packs. Hover any talent to see why it is there. The boss rotation, and how it compares with the Shadow Bolt build, are right below.",
+    "image": "/assets/updates/2026-12-16-warlock-60.webp",
+    "link": "/warlock-guide/#talents",
+    "linkText": "Open the Warlock guide"
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Calmer Next card and Gear marks",
+    "text": "The Level route's Next card has a gold frame instead of a side stripe, and the green upgrade dots on Gear's phone bar no longer glow."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Hover cards on crafting mats and formula sellers",
+    "text": "On Profession leveling, point at a material to see its game tooltip, or click it to open its page. On Enchants, point at a formula's price or a seller's or trainer's name to see who sells it, their town and a map."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "More of the game's colours: monster levels and a recipe's ingredients",
+    "text": "Once the site knows your level, monster and beast levels on Rares, Farm finder, Hunter pets and quest pages are in the game's colours for you, and Requires Level turns red when it is above you. On the Recipes list, hover a recipe (or tap its cost on a phone) to see what it takes to make."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Says when Gear Snapshot stopped saving",
+    "text": "If Gear Snapshot is turned off in game, /reload saves your other addons but not it, so Your character stayed on an old date. The side panel now says so under it: tick Gear Snapshot in AddOns, then /reload."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Recipes list fits a phone again",
+    "text": "With prices loaded, the Recipes list on a phone was a little wider than the screen. The learn-from icons now sit on the recipe name's last line."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Lists you can read at a glance: the game's colours",
+    "text": "The Recipes list shows a small bar of each recipe's skill colours, the way the trainer colours them (orange always gives a skill point, then yellow, green and grey), with your own skill marked on it once you load your game file. Learn from has the game's icon and its own colour for Trainer, Vendor, Drop and Quest. Once the site knows your level, quest levels are in the game's quest colours for you, and gear you can't wear yet shows its level in red.",
+    "link": "/recipe/",
+    "linkText": "Open Recipes"
+  },
+  {
+    "date": "2026-12-12",
+    "kind": "new",
+    "title": "Hunter pets: the next rank for your pet, and who teaches it",
+    "text": "A new page with every tameable beast on WoW Forever. Pick your pet's family and your level: each ability shows its ranks, the best one for your level in gold, and the beasts you can tame to learn it, one click from their spots on the zone map. Forever changes are listed too: 10 new abilities (Swipe, Web, Dismember and more), the new Fox family, Owl renamed Bird of Prey, and the numbers that moved.",
+    "image": "/assets/updates/2026-12-12-hunter-pets.webp",
+    "link": "/hunter-pets/",
+    "linkText": "Open Hunter pets"
+  },
+  {
+    "date": "2026-12-06",
+    "kind": "new",
+    "title": "Level route: every quest you can take is on the route, or it says why not",
+    "text": "Every quest your race and class can take was weighed on the whole route to level 60: it goes on the route when that gets you to 60 sooner, and stays off when it doesn't. Before, 58,033 quests across the routes were neither on the route nor given a reason (J.D. Collie's three pylons in Un'Goro were among them). Now none are: each quest left out says why, in minutes and XP, and a check stops any update that leaves one out with no reason. Every route reaches 60 sooner, 7 to 22 hours (122.5 h down to 109.5 h on average), with less travel for each bit of XP on every route. The Junhots Guide download has the new routes and reasons.",
+    "link": "/level-route/",
+    "linkText": "Open the Level route"
+  },
+  {
+    "date": "2026-12-06",
+    "kind": "fix",
+    "title": "Maps: zoom out of a zone, spotlight on a line",
+    "text": "An opened zone on the World map and the Gathering map is now a closer look, not a locked frame: drag past its edge, zoom out with the wheel or the minus button, and keep zooming out to land back on both continents at the same place. On the World map, point at a boat, zeppelin, tram or flight line: it lights up, the others fade, and its ports are named at its ends. Docks to Zephras Isle (Horde and Alliance each have a zeppelin there) show their icon and where they go, and short ferries such as Feathermoon carry a boat badge.",
+    "image": "/assets/updates/2026-12-06-map-spotlight.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Maps: steady when you tick things, docks at line ends",
+    "text": "The World map and the Gathering map no longer flash when you tick a layer, zoom or switch the look: what is already on the map stays. Boat, zeppelin and tram lines now end in a dock dot, so a line that stops at a pier in the water no longer looks cut off. Zone names step aside instead of sitting under a pin, and both maps now share the same names, halo and open-zone frame.",
+    "image": "/assets/updates/2026-12-05-maps-steady.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Level route: a quest you can hand in on the way is handed in, not abandoned",
+    "text": "A finished quest from your log whose hand-in is off the route was timed as a trip there and back from the nearest stop, so Volcanic Activity (hand-in at Ratchet) said abandon, though the route flies past Ratchet anyway. Now the route also tries a quick stop between two stops it goes to anyway and counts only the extra time, so it gets a hand-in line there. The same goes for a quest with little left to do. The quest log list is now one \"Skipped by the route\" list: each row says Abandon it, Worth adding back or Your call, with why, and shows the quest's name (no more \"Quest 654\"). A quest that is grey at your level is listed to abandon even when we have no time data for it, first in the full-log list, the same as the guide addon."
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "fix",
+    "title": "Level route: a hand-in never says \"do it first\" without its objective stop",
+    "text": "An addon save on older line numbers could mark the objective of a quest you hadn't picked up yet as done. The trip back then dropped that stop but kept the pickup and hand-in, so the hand-in said \"do it first\" (A Reliquary of Purity in Moonglade, Silithus left out). Now an objective only counts as done when your game files agree, newer game files clear any Done on an objective your quest log says isn't finished, and a new check stands at stops along every route with such a save loaded: every hand-in on the trip back keeps its objective stop before it."
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "World map: flights, boats and zeppelins",
+    "text": "One map of both continents on the game's real ground. Boats, zeppelins and the tram are drawn as lines; point at a flight master to see where it flies, or tick to show every route. Tick what else to show: dungeons, quest givers, rares, inns, banks, auction houses, every class and profession trainer. Pick your faction, open any zone, click a pin to copy its /way.",
+    "image": "/assets/updates/2026-12-05-world-map.webp",
+    "link": "/world-map/",
+    "linkText": "Open the World map"
+  },
+  {
+    "date": "2026-12-05",
+    "kind": "new",
+    "title": "Quest pages: Good to know",
+    "text": "Quest pages now warn you before you go: timed quests, escorts that fail if they die, monsters that stand in only one spot and how soon they come back, which monster drops the item most, and other quests on the same monsters to take along.",
+    "image": "/assets/updates/2026-12-05-quest-tips.webp",
+    "link": "/quest/938",
+    "linkText": "See one: Mist"
+  },
+  {
     "date": "2026-12-05",
     "kind": "new",
     "title": "Gear Snapshot 1.15: your own spell tooltips on Class spells",

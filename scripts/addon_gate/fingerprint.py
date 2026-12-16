@@ -17,7 +17,7 @@ QUEST_ACTIONS = ['AcceptQuest', 'CompleteQuest', 'GetQuestReward', 'DeclineQuest
                  'SelectAvailableQuest', 'SelectGossipOption', 'SelectGossipActiveQuest', 'SelectGossipAvailableQuest',
                  'AcknowledgeAutoAcceptQuest', 'C_GossipInfo.SelectOption', 'C_GossipInfo.SelectActiveQuest',
                  'C_GossipInfo.SelectAvailableQuest', 'C_GossipInfo.CloseGossip', 'CloseGossip', 'QuestDetailAcceptButton_OnClick',
-                 'C_QuestLog.AbandonQuest']
+                 'C_QuestLog.AbandonQuest', 'TakeTaxiNode']
 # Blizzard frames whose look or behaviour two addons can fight over
 BLIZZ_FRAMES = ['UIParent', 'WorldFrame', 'WorldMapFrame', 'Minimap', 'MinimapCluster', 'QuestFrame', 'GossipFrame',
                 'QuestFrameRewardPanel', 'QuestFrameDetailPanel', 'QuestFrameProgressPanel', 'QuestFrameGreetingPanel',

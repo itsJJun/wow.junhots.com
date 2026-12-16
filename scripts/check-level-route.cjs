@@ -31,9 +31,12 @@ const HOOK = `
     set: function (done, log, level) {
       logQ = new Map(); log.forEach(function (q) { logQ.set(q, { ready: false, obj: ((M.quests[q] || [])[8] || []).map(function (ob) { return { text: ob[0] + ': 0/5', have: 0, need: 5, done: false }; }), title: '' }); });   // (objectives from game data, none done yet: log quests on the way, 2 Dec)
       snap = { name: 'T', level: level, where: null, hearth: '', cls: R.cls, done: done, n: log.length, folded: false, at: '' };
-      ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; applyQuests();
+      ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; REPS = null; REPS0 = null; if (typeof HFSET !== 'undefined') { HFSET = ''; HFANS = null; HFNEW = null; } applyQuests();
     },
     qa: function () { return !!QA && !!R && rows.length > 0; },
+    // the route's pace (lvPace, the yardstick side trips are weighed by) worked out afresh with dungeons on or off
+    // (board 14 Dec: it was cached from whatever the page first showed, on levels applyHide had shifted)
+    paceAt: function (Ls, dun) { var d0 = dunOn; dunOn = dun; render(); R._pace = null; var v = Ls.map(function (L) { return lvPace(L); }); dunOn = d0; R._pace = null; render(); return v; },
     // tick the first pickup on the trip back whose quest has objectives, like a click on its line (Jun 29 Nov: War on
     // the Woodpaw ticked at Camp Mojache, its kill stop went grey while its hand-in stayed)
     tickAcc: function (nth) { var seen = 0;
@@ -48,21 +51,33 @@ const HOOK = `
     // tick each line of the first K stops shown, one at a time, then untick it (Jun 29 Nov: ticking A New Cloak's Sheen
     // turned Alpha Strike to "skip"): no other stop may change. You stand at the stop you're at (your file doesn't move).
     // a saved case (scripts/route-cases): your game file's quests and where you stood
+    // where a saved case puts you: is there a trip back, and the zone of its first stop (or of where you left off, without one)
+    caseAt: function () { render(); var z = function (st) { var w = st && stW(st); return w ? zn(w.z) : null; };
+      return { trip: !!(pick && skipStop), first: hereStop ? hereStop.num + ' ' + hereStop.title : null, firstZone: z(hereStop) }; },
+    // the trip back's stops in order: each stop's zone and the quests whose objective lines it still has open
+    tripZ: function () { render(); if (!pick || !skipStop) return null; return [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }).map(function (st) { var d = [], w = stW(st);
+      st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'do' && s.q && !inLogDone(s)) d.push(s.q); }); }); return { z: w ? w.z : null, d: d }; }); },
     setCase: function (c) {
       logQ = new Map(); c.log.forEach(function (x) { logQ.set(x.id, { ready: x.ready, obj: x.obj, title: '' }); });
       snap = { name: 'T', level: c.level, xp: c.xp || 0, xpMax: c.xpMax || 0, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
-      ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; applyQuests();
+      ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>';
+      REPS = c.rep ? { s: c.rep, v: null } : null; REPS0 = REPS ? JSON.stringify(REPS) : null; if (typeof HFSET !== 'undefined') { HFSET = ''; HFANS = null; HFNEW = null; } applyQuests();   // (your standings, site.repS)
     },
+    // why a quest is left out for your standing, and its quest-log row state (Jun 6 Dec, Kernda while Hostile)
+    repNow: function (q) { render(); return { why: REPWHY[q] || null, st: LOGST[q] ? LOGST[q].st : null }; },
     // the trip back: how many stops, and the zones they are in (far visits, Jun 4 Dec)
     trip: function () { render(); if (!pick || !skipStop) return { n: 0, z: [] }; var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }), z = [];
       L.forEach(function (st) { var w = stW(st); if (w && z.indexOf(zn(w.z)) < 0) z.push(zn(w.z)); });
       // each stop's dungeon and pickups (a dungeon waits for its pickups, Jun 4 Dec at Kargath)
       var sq = L.map(function (st) { var a = []; st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'accept' && s.q) a.push(s.q); }); }); return { d: st.loc && st.loc.dun || '', a: a, t: st.title }; });
       return { n: L.length, z: z, s: sq }; },
+    // the trip's stops in order, each with the quests whose objective lines it still has open
+    tripDo: function () { render(); if (!pick || !skipStop) return []; return [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }).map(function (st) { var d = [];
+      st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'do' && s.q && !inLogDone(s)) d.push(s.q); }); }); return d; }); },
     // the quests the page says to abandon: [quest, state, no-time-data quest, trip secs, dungeon quest]
     ab: function (extra) { extra.forEach(function (q) { if (!logQ.has(q)) logQ.set(q, { ready: false, obj: [], title: '' }); }); applyQuests(); render();
       if (typeof ABQ === 'undefined') return null;   // (a page from before the abandon rules)
-      return ABQ.map(function (q) { var g = LOGST[q] || {}; return [q, g.st || '', g.nd || '', g.secs || 0, DH.has(q) || !!(QA.q[q] && QA.q[q][21] & 4)]; }); },
+      return ABQ.map(function (q) { var g = LOGST[q] || {}; return [q, g.st || '', g.nd || '', g.secs || 0, DH.has(q) || !!(QA.q[q] && QA.q[q][21] & 4), !!g.gr]; }); },
     // a saved case's lines ticked one after another, as you play (Jun 29 Nov: after the Camp Mojache ticks the page said
     // to hand in A Grim Discovery with no step to do it): after each tick no other stop may change, and no hand-in
     // may come before its objectives
@@ -124,8 +139,15 @@ const HOOK = `
           if (!r0 || sig(g0) !== sigB[g0] || r0.k !== 'step' || isDone(r0) || r0.s.t === 'note' || r0.s.t === 'hearth') continue;
           var qs = stepsOf(r0).map(function (s) { return s.q; }).filter(Boolean), lab = stepsOf(r0).map(function (s) { return s.t + ' ' + ((M.quests[s.q] || [])[0] || s.q || ''); }).join(' + ');
           if (only && lab.toLowerCase().indexOf(only.toLowerCase()) < 0) continue;
+          var hfG = typeof HFSET !== 'undefined' && HFSET ? HFSET.split(',').map(Number) : [], hfB = B.filter(function (g) { return ST(g) && hfG.indexOf(ST(g).gi) >= 0; });   // (by stop key: a stop's gi can change with the redraw)
           setTick(r0, true); render(); nt++;
-          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
+          // (a tick that ends the trip back: stops from later on the route it had put first go back to their place)
+          // (a stop behind you left with only its flight path line: the trip back never goes back for one, so it may leave
+          // with the quest line that held it, like a finished stop; it is compared as usual while it stays. CI 14 Dec,
+          // Human Hunter 14: the hand-in of WANTED: Jai'vhanel at Auberdine counts its pickup done, and stop 1 Auberdine
+          // had only the Auberdine flight path left)
+          var fpLeft = function (g, A) { var x = ST(g); return A.indexOf(g) < 0 && hereStop && x.gi < hereStop.gi && x.rows.every(function (r) { return isDone(r) || r.k === 'fp' || r.k === 'step' && (r.s.t === 'fp' || r.s.t !== 'note' && stepsOf(r).every(rdOff)); }); };
+          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)) && !fpLeft(g, A) && (pick && skipStop || hfB.indexOf(g) < 0); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
           var n = Math.min(inB.length, exp.length), bad = null;
           for (var k = 0; k < n && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
           if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
@@ -139,6 +161,10 @@ const HOOK = `
     },
     // ready hand-ins at the stop you're at (Jun 28 Nov): these quests ready, then what the stop you're at shows
     rh: function (ready) { logQ.forEach(function (v, q) { v.ready = ready.indexOf(q) >= 0; }); render(); return window.__lrT.rhNow(); },
+    // ready hand-ins shown at a stop ahead, near their NPC, before the route's own hand-in (the guide's OnWay): [quest, stop title, stop number, drawn]
+    ow: function () { render(); var o = [], c0 = cur; Object.keys(typeof OWM === 'object' && OWM || {}).forEach(function (g) { OWM[g].forEach(function (y) {
+      cur = stops[g].ch.idx; drawChapter(); o.push([y.q, stops[g].title, stops[g].num, !!document.querySelector('#st' + g + ' [data-rh="' + y.q + '"]')]); }); }); cur = c0; drawChapter(); return o; },
+    talk: function (q) { render(); return typeof talkTo === 'function' ? talkTo(q) : ''; },
     rhNow: function () {
       if (!hereStop) return null;
       var tin = []; hereStop.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin') tin.push(s.q); }); });
@@ -284,7 +310,7 @@ let PORT;
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); PORT = srv.address().port;
   const b = await chromium.launch();
   const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && FILT.split(',').some(x => f.includes(x))).map(f => f.replace('.json', ''));
-  let nHold = 0, nFol = 0, nFolP = 0, nCity = 0, nTick = 0, nTall = 0, nCase = 0, nAb = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
+  let nPace = 0, nHold = 0, nFol = 0, nFolP = 0, nCity = 0, nTick = 0, nTall = 0, nCase = 0, nAb = 0, nFwd = 0, nScen = 0, nDet = 0, nStops = 0, nRdy = 0, bad = [], errs = [];
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
     await ctx.route('**/level-route/', async rt => { let s = fs.readFileSync(process.env.PAGE || path.join(PUB, 'level-route', 'index.html'), 'utf8');   // (from disk: a fetch through the test server could reset under load, CI 5 Dec)
@@ -297,17 +323,26 @@ let PORT;
       await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' }); await p.waitForFunction(() => window.__lrT && window.__lrT.qa(), null, { timeout: 60000 });   // the every-quest list is loaded
       await p.waitForTimeout(300);
       const onR = new Set(R.steps.filter(s => s.q).map(s => s.q));
+      // the pace is the route file's own: the same with dungeons on or off, whatever the page showed first
+      { const PL = [20, 40, 50], a = await p.evaluate(L => window.__lrT.paceAt(L, true), PL), b2 = await p.evaluate(L => window.__lrT.paceAt(L, false), PL); nPace++;
+        PL.forEach((L, k) => { if (Math.abs(a[k] - b2[k]) > 1e-9) bad.push([id, L, 'pace', 'route pace changes with the dungeon switch', a[k].toFixed(3), b2[k].toFixed(3)]); }); }
       // a ready hand-in anywhere in the capital you're in shows on this visit (Jun 30 Nov: A Strange Request in Orgrimmar)
       const cityChk = (r1, L, mode) => { if (!r1 || !r1.cz) return; nCity++; r1.ready.forEach(q => { const x = QA[q];
         if (x && x[9] === r1.cz && x[18] && x[18][2] && !(x[3] && x[3] !== R.fac[0]) && !r1.tin.includes(q) && !r1.rh.includes(q) && !r1.vt.includes(q) && !r1.tt.includes(q))
           bad.push([id, L, mode, 'ready hand-in in the city you are in not shown', q, x[0]]); }); };
       const abChk = (ab, L, mode) => { nAb++; (ab || []).forEach(x => {
         if (x[4]) bad.push([id, L, mode, 'abandon: dungeon quest', x[0], QA[x[0]] && QA[x[0]][0]]);
-        else if (x[1] === 'far' && (x[2] || !x[3])) bad.push([id, L, mode, 'abandon: no time data', x[0], QA[x[0]] && QA[x[0]][0]]); }); };
+        else if (x[1] === 'far' && !x[5] && (x[2] || !x[3])) bad.push([id, L, mode, 'abandon: no time data', x[0], QA[x[0]] && QA[x[0]][0]]); }); };
       // saved cases from players' game files (Jun 29 Nov: A New Cloak's Sheen): tick that line, no other stop may change
       for (const f of fs.readdirSync(path.join(__dirname, 'route-cases')).filter(f => f.endsWith('.json'))) {
         const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'route-cases', f))); if (c.route !== id) continue;
         await p.evaluate(c => window.__lrT.setCase(c), c); nCase++;
+        // (each case says what it sets up, and fails loudly once today's route no longer puts you there: a case whose game
+        // file drifts with the route data tests nothing and passes; 14 Dec, fel-essence-zone had you past Blasted Lands)
+        { const su = c.setup, at = await p.evaluate(() => window.__lrT.caseAt());
+          if (!su) bad.push([id, c.level, 'case ' + f, 'saved case: no setup to check', '', c.note]);
+          else if (su.trip != null && su.trip !== at.trip || su.firstZone && su.firstZone !== at.firstZone)
+            bad.push([id, c.level, 'case ' + f, 'saved case: no longer sets up its situation', JSON.stringify(su), 'trip ' + at.trip + ', first stop ' + at.first + ' (' + at.firstZone + ')']); }
         cityChk(await p.evaluate(() => window.__lrT.rhNow()), c.level, 'case ' + f);
         (await p.evaluate(() => window.__lrT.goOrder()) || []).forEach(x => bad.push([id, c.level, 'case ' + f, 'going back: stops not listed in the order you do them', x[0], x[1] + ' / ' + x[2]]));
         if (c.tick) { const ta = await p.evaluate(c => window.__lrT.tickAll(3, 12, -1, c.tick), c);
@@ -330,7 +365,11 @@ let PORT;
         // Flawless Fel Essence at the Dark Portal came after Orgrimmar and Felwood)
         if (c.zoneAhead) { await p.evaluate(c => window.__lrT.setCase(c), c); const fw = (await p.evaluate(() => window.__lrT.fwd())).flat();
           const Z = c.zoneAhead.zone, at = fw.findIndex(x => x.t === 'do' && x.q === c.zoneAhead.q && x.z === Z), out = fw.findIndex(x => x.z != null && x.z !== Z);
-          if (at < 0 || out >= 0 && at > out) bad.push([id, c.level, 'case ' + f, 'objective in the zone you are in comes after the route leaves it', c.zoneAhead.q, 'line ' + at + ', zone left at ' + out]); }
+          // (a trip back comes first: there, the line on a trip stop in this zone before the trip leaves it; 14 Dec, today's
+          // route puts Flawless Fel Essence first on the trip back from Blasted Lands)
+          const tz = await p.evaluate(() => window.__lrT.tripZ()), tAt = tz ? tz.findIndex(x => x.z === Z && x.d.includes(c.zoneAhead.q)) : -1, tOut = tz ? tz.findIndex(x => x.z != null && x.z !== Z) : -1;
+          if (tAt >= 0 && (tOut < 0 || tAt < tOut)) {}
+          else if (at < 0 || out >= 0 && at > out) bad.push([id, c.level, 'case ' + f, 'objective in the zone you are in comes after the route leaves it', c.zoneAhead.q, 'line ' + at + ', zone left at ' + out]); }
         if (c.dunReady) { await p.evaluate(c => window.__lrT.setCase(c), c); const tr = await p.evaluate(() => window.__lrT.trip());   // (Jun 4 Dec, Kargath: into Blackrock Depths 4 times, pickups after)
           const D = c.dunReady.dungeon, at = (tr.s || []).map((x, k) => x.d === D ? k : -1).filter(k => k >= 0), first = at.length ? at[0] : Infinity;
           const visits = at.filter((k, n) => n === 0 || at[n - 1] !== k - 1).length;
@@ -338,6 +377,27 @@ let PORT;
           c.dunReady.before.forEach(q => { const k = (tr.s || []).findIndex(x => x.a.includes(q));
             if (k < 0) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', q, 'pickup not on the trip']);
             else if (k > first) bad.push([id, c.level, 'case ' + f, 'going back: into a dungeon before its pickups', q, 'picked up at trip stop ' + (k + 1) + ', ' + D + ' at ' + (first + 1)]); }); }
+        // your log's quest with objectives in the zone you are in, that the route only gets to later: first on the trip
+        // (Jun 6 Dec in Winterspring, Winterfall Activity: "why is it not telling me to do this quest when im in the same zone")
+        if (c.hereFirst) { await p.evaluate(c => window.__lrT.setCase(c), c); const td = await p.evaluate(() => window.__lrT.tripDo());
+          const at = td.findIndex(d => d.includes(c.hereFirst.q));
+          if (at < 0 || at > c.hereFirst.by) bad.push([id, c.level, 'case ' + f, 'objective in the zone you are in left for a later visit', c.hereFirst.q, at < 0 ? 'not on the trip (' + td.length + ' stops)' : 'trip stop ' + (at + 1) + ', want by ' + (c.hereFirst.by + 1)]); }
+        // a hand-in to someone who won't talk to you at your standing is no stop, in your log too (Jun 6 Dec, Winterfall
+        // Ritual Totem to Kernda while Hostile with Timbermaw Hold)
+        // ready hand-ins near the stop you are at come there, ones the route hands in later show at the first stop ahead near
+        // their NPC (Jun 5 Dec at Kargath; the guide's OnWay), and a quest left only to talk to someone says so (Blood and
+        // Thunder; the guide's TalkTo)
+        if (c.near) { await p.evaluate(c => window.__lrT.setCase(c), c); const rh = await p.evaluate(() => window.__lrT.rhNow());
+          c.near.forEach(q => { if (!rh || !(rh.tin.includes(q) || rh.rh.includes(q))) bad.push([id, c.level, 'case ' + f, 'ready hand-in near the stop you are at not shown', q, rh && JSON.stringify(rh.rh)]); }); }
+        if (c.ahead) { await p.evaluate(c => window.__lrT.setCase(c), c); const ow = await p.evaluate(() => window.__lrT.ow());
+          c.ahead.forEach(([q, at]) => { const x = ow.find(y => y[0] === q); if (!x || x[1] !== at || !x[3]) bad.push([id, c.level, 'case ' + f, 'ready hand-in not shown at the stop ahead near its NPC', q, at + (x ? ' (shown at ' + x[1] + (x[3] ? '' : ', not drawn') + ')' : '')]); }); }
+        if (c.talk) { await p.evaluate(c => window.__lrT.setCase(c), c); const tw = await p.evaluate(q => window.__lrT.talk(q), c.talk.q);
+          const shown = await p.evaluate(() => Array.from(document.querySelectorAll('.tag')).some(t => /talk first/.test(t.textContent)));
+          if (tw !== c.talk.who || !shown) bad.push([id, c.level, 'case ' + f, 'talk-only quest not shown as talk first', c.talk.q, tw]); }
+        if (c.repOut) { await p.evaluate(c => window.__lrT.setCase(c), c); const fw = (await p.evaluate(() => window.__lrT.fwd())).flat();
+          for (const q of c.repOut) { const rn = await p.evaluate(q => window.__lrT.repNow(q), q);
+            fw.filter(x => x.q === q && !x.done).forEach(x => bad.push([id, c.level, 'case ' + f, 'hand-in to someone who needs better standing on the route', q, x.t + ' line, ' + (rn.why ? rn.why.who : 'no reason')]));
+            if (!rn.why || rn.st !== 'rep') bad.push([id, c.level, 'case ' + f, 'hand-in to someone who needs better standing on the route', q, 'quest log row ' + rn.st]); } }
         await p.evaluate(c => window.__lrT.setCase(c), c); abChk(await p.evaluate(() => window.__lrT.ab([])), c.level, 'case ' + f);
       }
       // one block per NPC at a stop (Jun 29 Nov: Hadoken Swiftstrider twice at Camp Mojache)
@@ -461,7 +521,7 @@ let PORT;
   };
   const N = 4, parts = Array.from({ length: N }, (_, k) => ids.filter((_, i) => i % N === k));
   await Promise.all(parts.map(worker));
-  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy, 'city visits', nCity, '"Also turn in here" holds', nHold, 'stops finished with clicks', nFol, '(into another part', nFolP + ')', 'pickup ticks', nTick, 'lines ticked one at a time', nTall, 'saved cases', nCase, 'abandon lists', nAb);
+  console.log('\nroutes', ids.length, 'scenarios', nScen, 'with a going-back list', nDet, 'going-back stops checked', nStops, 'route-ahead steps checked', nFwd, 'ready-here states', nRdy, 'city visits', nCity, '"Also turn in here" holds', nHold, 'stops finished with clicks', nFol, '(into another part', nFolP + ')', 'pickup ticks', nTick, 'lines ticked one at a time', nTall, 'saved cases', nCase, 'abandon lists', nAb, 'route paces', nPace);
   const kinds = {}; bad.forEach(x => kinds[x[3]] = (kinds[x[3]] || 0) + 1);
   console.log('PROBLEMS', bad.length, JSON.stringify(kinds));
   const byQ = {}; bad.forEach(x => { const k = x[3] + ' | ' + x[5] + ' (' + x[4] + ')'; byQ[k] = (byQ[k] || 0) + 1; });

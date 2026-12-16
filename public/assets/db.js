@@ -49,6 +49,8 @@
   var iurl = function (id, sl) { return '/item/' + id + '/' + (sl || ''); };
   var rurl = function (id, sl) { return '/recipe/' + id + '/' + (sl || ''); };
   function ilink(c, extra) {   // c = [id, name, quality, icon]
+    // (an item the game files don't name, e.g. "Item 23567" in Crystal Infused Bandage, has no page: no link to a 404, 12 Dec sweep)
+    if (!c[3] && /^Item \d+$/.test(c[1])) return '<span class="hd-il q' + c[2] + 't">' + ic(c[3], 'hd-ic s', c[2]) + '<span>' + esc(c[1]) + '</span>' + (extra || '') + '</span>';
     return '<a class="hd-il q' + c[2] + 't" href="' + iurl(c[0], slugify(c[1])) + '">' + ic(c[3], 'hd-ic s', c[2]) + '<span>' + esc(c[1]) + '</span>' + (extra || '') + '</a>';
   }
   function qlink(q) { return '<a class="hd-ql" href="/quest/' + q[0] + '/' + q[2] + '">' + esc(q[1]) + '</a>'; }
@@ -94,7 +96,8 @@
       var fac = db.faction || '';
       if (!fac) fac = /^(orc|undead|scourge|tauren|troll)$/i.test(db.race || '') ? 'Horde' : /^(human|dwarf|night ?elf|gnome)$/i.test(db.race || '') ? 'Alliance' : '';
       var g = { name: db.name, cls: String(db['class'] || '').toUpperCase(), race: db.race || '', level: +db.level || 0, fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null,
-                gear: db.gear || {}, spec: db.spec, recipes: db.recipes || {}, skills: db.skills || {}, have: {}, alts: {} };
+                gear: db.gear || {}, spec: db.spec, recipes: db.recipes || {}, skills: db.skills || {}, have: {}, alts: {},
+                own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {} };
       var me = db.name + '-' + (db.realm || '');
       var chars = (db.bags && db.bags.chars) || {};
       Object.keys(chars).forEach(function (k) {
@@ -119,11 +122,15 @@
   }
 
   // ------------------------------------------------------------------ prices (your auction house, Blizzard's hourly data)
-  var PR = null;
-  function prices() {
-    if (PR) return PR;
-    if (!window.wsRaw) return (PR = Promise.resolve(false));
-    return (PR = Promise.all([wsRaw(), window.wsHist ? wsHist() : null]).then(function (r) { return r[0] ? { raw: r[0], hist: r[1] } : false; }).catch(function () { return false; }));
+  // the 14 days of history are ~900 KB a house and only the item page's price chart draws them (site speed, 6 Dec):
+  // prices() = {raw, hist: null}; prices([ids]) = with those items' history (site.js wsHist reads just their shards)
+  var PR = null, PRH = {};
+  function prices(histIds) {
+    if (!window.wsRaw) return Promise.resolve(false);
+    if (!PR) PR = wsRaw().then(function (raw) { return raw ? { raw: raw, hist: null } : false; }).catch(function () { return false; });
+    if (!histIds) return PR;
+    var k = histIds.join();
+    return PRH[k] || (PRH[k] = Promise.all([PR, window.wsHist ? wsHist(null, histIds) : null]).then(function (r) { return r[0] ? { raw: r[0].raw, hist: r[1] } : false; }).catch(function () { return false; }));
   }
   function nowPrice(P, id) { var r = P && P.raw && P.raw.items[String(id)]; return r ? r[0] : null; }
   function houseName() { return window.wsSiteName ? wsSiteName() : 'Horde auction house'; }
@@ -177,7 +184,7 @@
         INDEX = Object.keys(d.i).map(function (k) { var v = d.i[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), q: v[1], ic: v[2], il: v[3], rl: v[4], c: v[5], s: v[6], inv: v[7], sb: v[8], sl: v[9], st: v[10] || 0, dg: (v[11] || []).map(function (n) { return d.dg[n]; }) }; });
         INDEX.sub = d.sub; INDEX.cls = d.cls; INDEX.dg = (d.dg || []).slice().sort();
       } else {
-        INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [] }; });
+        INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [], dc: v[12] || [] }; });
         INDEX.rx = buildRx(d);
       }
       return INDEX;
@@ -225,8 +232,10 @@
   // ------------------------------------------------------------------ the game's tooltip
   function tooltip(x, extra) {
     var h = '<div class="hd-tt"><b class="hd-tn q' + x.q + 't">' + esc(x.n) + '</b>';
+    var me = window.WSLV ? WSLV.me() : 0;
     (x.tt || []).forEach(function (l) {
-      var cls = { g: 'g', y: 'y', k: 'k', r: 'r' }[l[1]] || '';
+      var cls = { g: 'g', y: 'y', k: 'k', r: 'r' }[l[1]] || '', m = /^Requires Level (\d+)$/.exec(l[0] || '');
+      if (m && me && +m[1] > me) cls = 'r';   // above your level: red, like the game (16 Dec)
       h += l[2] != null && l[2] !== '' ? '<div class="hd-tl2' + (cls ? ' ' + cls : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>' : (l[0] ? '<div class="hd-tl' + (cls ? ' ' + cls : '') + '">' + esc(l[0]) + '</div>' : '');
     });
     if (x.sell) h += '<div class="hd-tl hd-sell">Sell Price: ' + coin(x.sell, 1) + '</div>';
@@ -332,6 +341,11 @@
     if (vs.e && vs.e.id === x.id) return { wear: 1, mine: mine };
     return { lab: upLabel(mine, vs.sc), mine: mine, vsc: vs.sc, vs: vs };
   }
+  // an item you already have, on this character or (when it doesn't bind on pickup) on another one: { w, alt, who }
+  function ownedHere(x) {
+    var o = GAME && GAME.own && GAME.own[x.id];
+    return o && window.WSGEAR && WSGEAR.ownedLabel && (!o.alt || (x.bd !== 1 && x.bd !== 4)) ? o : null;
+  }
   function upgradePanel(x, W, WORN) {
     if (!SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return '';
     var me = mySpec(W.W || {});
@@ -349,9 +363,10 @@
     if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
     var vs = J.vs, mine = J.mine;
     var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
-    var lab = J.lab;
+    var lab = J.lab, mine0 = ownedHere(x);
+    var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
     if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' +
-      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' +
+      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' + got +
       '<p class="hd-sc">Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
     return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">Not better than ' + name + ' <i title="Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + (mine > vs.sc ? ': under 2% better does not count' : '') + '">(' + (mine >= vs.sc ? '+' : '') + (Math.round((mine - vs.sc) * 10) / 10).toFixed(1) + ')</i></p></div>';
   }
@@ -419,6 +434,7 @@
   }
   function uses(x) {
     var u = x.use || {}, out = [];
+    if (x.in) out.push(box('Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + pct(r[4], 1); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' shown</p>' : ''));   // (a box's own page, 12 Dec sweep)
     if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + ' ' + u.t[3] + '</span></div>', '', 'hd-wide'));
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
     if (u.q) { var uq = sortFac(oneQ(u.q), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
@@ -436,7 +452,7 @@
   }
   function itemPage(x) {
     var cn = x.cn && x.ty && x.cn !== x.ty ? esc(x.ty) + ' <i>·</i> ' + esc(x.cn) : esc(x.ty || x.cn || '');
-    var meta = [cn, x.il ? 'Item level ' + x.il : '', x.rl > 1 ? 'Needs level ' + x.rl : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
+    var meta = [cn, x.il ? 'Item level ' + x.il : '', x.rl > 1 ? (window.WSLV && WSLV.me() && x.rl > WSLV.me() ? '<span class="qc-red" title="Above your level (' + WSLV.me() + ')">Needs level ' + x.rl + '</span>' : 'Needs level ' + x.rl) : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
     var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4;   // (binds when picked up: no price, the upgrade takes the right side)
     var h = '<div class="hq hd">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a><span class="hd-findwrap">' + findBox() + '</span></div>' +
@@ -449,7 +465,7 @@
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever';
     wireFind(); wireMore();
-    prices().then(function (P) {
+    prices([x.id]).then(function (P) {
       var pe = document.getElementById('hdPrice'); if (pe) pe.innerHTML = pricePanel(x, P);
       if (!P || !document.querySelector('[data-rc]')) return;
       recipeIdx().then(function (RX) {   // cost to make it now
@@ -499,7 +515,10 @@
 
   // ------------------------------------------------------------------ recipe page
   var SKC = ['or', 'ye', 'gr', 'gy'];
+  // no colour data: the game files give one number for every colour (or none), so show the number, not a made-up bar (board 5 Dec)
+  function noSkillColours(r) { var k = r.sk || []; return !k.length || (k[0] === k[1] && k[1] === k[2]); }
   function skillBar(r, mine) {
+    if (noSkillColours(r)) return '<p class="hd-sk1">' + (r.l > 1 ? r.l : r.sk[0] || 1) + ' <i title="Forever\'s files have no skill-up colours for this recipe">· no skill-up colours known</i></p>';
     var l = r.l || 1, y = r.sk[0] || l, g = r.sk[1] || y, gy = r.sk[2] || g, pad = Math.max(5, Math.round((gy - l) * 0.2));
     var lo = Math.max(0, l - pad), top = gy + pad;   // the bar shows this recipe's own range, a little either side
     var p = function (v) { return (cl(v - lo, 0, top - lo) / (top - lo) * 100).toFixed(2) + '%'; };
@@ -518,6 +537,7 @@
   function skillWord(r, s) {
     if (s == null) return '';
     if (s < r.l) return '<span class="hd-sw no">Your skill ' + s + ': you need ' + r.l + '</span>';
+    if (noSkillColours(r)) return '<span class="hd-sw">Your skill ' + s + ': you can learn it</span>';
     var c = s < (r.sk[0] || r.l) ? ['or', 'orange: a skill point every craft'] : s < (r.sk[1] || 0) ? ['ye', 'yellow: a skill point most crafts'] : s < (r.sk[2] || 0) ? ['gr', 'green: a skill point now and then'] : ['gy', 'grey: no more skill points'];
     return '<span class="hd-sw ' + c[0] + '">Your skill ' + s + ': ' + c[1] + '</span>';
   }
@@ -536,7 +556,9 @@
       rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none">—</span>') + '</span>' + alt + '</li>';
     });
     var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
-    out += '<div class="hd-ctot"><span>' + (known ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '…' : coin(total)) + '</b></div>';
+    // a total of 0 only because nothing has a price is no total (board 5 Dec)
+    if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Load AH prices to see the cost.') + '</p>';
+    else out += '<div class="hd-ctot"><span>' + (known ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '…' : coin(total)) + '</b></div>';
     var n = (r.it && r.it[4]) || 1, ven = r.isell ? r.isell * n : 0, sell = r.it && P && !r.ibop ? nowPrice(P, r.it[0]) : null, back = sell ? Math.floor(sell * n * 0.95) : 0;
     var made = n > 1 ? ' (' + n + ' made)' : '';
     if (r.ibop) out += '<p class="hd-none">' + esc(r.it[1]) + ' binds when picked up: it can\'t go on the auction house.</p>';
@@ -552,6 +574,20 @@
   }
   function learnPanel(r) {
     var h = r.how || {}, out = [];
+    if (h.t === 'start') {
+      out.push(box('Comes with the profession', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>You know it as soon as you learn Apprentice ' + esc(PROF[r.p] || '') + ' from any trainer.</span></div><p class="hd-foot" title="The game\'s own profession data (SkillLineAbility) marks it as learned with the profession">From the game\'s own files</p>', '', 'hd-wide'));
+      return out;
+    }
+    var CLS = '<p class="hd-foot" title="From Classic 1.12 data (CMaNGOS): not yet checked on Forever">Classic data</p>';
+    if (h.t === 'quest') {
+      out.push(box('Quest reward', '', rowsOf(h.q, function (q) { return fdot(q[4]) + (q[2] ? qlink(q) : esc(q[1])) + '<span class="hd-rt">level ' + (q[3] > 0 ? q[3] : 'any') + '</span>'; }), CLS, 'hd-wide'));
+      return out;
+    }
+    if (h.t === 'npc') {
+      out.push(box('Taught when you talk to', '', rowsOf(h.n, function (n) { return npcName(n) + '<span class="hd-rt">' + esc(n[4] || '') + '</span>'; }),
+        '<p class="hd-foot" title="From Classic 1.12 data (CMaNGOS): not yet checked on Forever">' + (h.need ? 'First: ' + needText(h.need, 1) + '. ' : '') + 'Classic data</p>', 'hd-talk'));
+      return out;
+    }
     if (h.t === 'trainer') {
       out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
         (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
@@ -559,8 +595,8 @@
     }
     if (h.it) {
       out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), h.buy ? '<p class="hd-foot">Costs ' + coin(h.buy, 1) + ' (less with reputation)</p>' : ''));
-      if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], r[8]); }), '', 'hd-drop'));
+      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), h.buy ? '<p class="hd-foot">Costs ' + coin(h.buy, 1) + ' (less with reputation)</p>' : '', 'hd-vend'));
+      if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
       if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + pct(r[3], 1); })));
@@ -568,20 +604,73 @@
     } else out.push(box('How to learn', '', '<p class="hq-q">We don\'t know where this recipe comes from yet.</p>', '', 'hd-wide'));
     return out;
   }
+  // one line under the title: how you learn it (wowf.io shows "Learned from" up top, 5 Dec board)
+  // what an NPC asks before teaching a recipe (Classic gossip conditions): quests first, then skills and specialisations
+  function needText(nd, links) {
+    var q = nd.filter(function (k) { return k[0] === 'q'; }).map(function (k) { return 'the quest ' + (links && k[3] ? qlink([k[2], k[1], k[3]]) : esc(k[1])); });
+    return q.concat(nd.filter(function (k) { return k[0] !== 'q'; }).map(function (k) { return esc(k[1]); })).join(', ');
+  }
+  function learnLine(r) {
+    var h = r.how || {}, txt = '', tag = '';
+    var zones = function (l) { var o = []; (l || []).forEach(function (x) { if (x[4] && o.indexOf(x[4]) < 0) o.push(x[4]); }); return o; };
+    var and = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; };
+    if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
+    else if (h.t === 'quest') txt = 'Reward from the quest ' + esc(h.q[0][1]);
+    else if (h.t === 'npc') txt = 'Talk to ' + esc(h.n[0][1]) + (h.n[0][4] ? ' in ' + esc(h.n[0][4]) : '') + (h.need ? ' after ' + needText(h.need) : '');
+    else if (h.t === 'trainer') txt = 'Any ' + esc(PROF[r.p] || '') + ' trainer' + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
+    else if (h.it) {
+      var bits = [];
+      if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '')); }
+      if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
+      if (h.b && !h.d) bits.push('drops from a boss in ' + esc(h.b[0][0]));   // one drop clause is enough for the short line
+      if (h.q) bits.push('is a quest reward');
+      if (h.o) bits.push('is found in ' + esc(h.o[0][1]));
+      if (h.ct) bits.push('comes in ' + esc(h.ct[0][1]));
+      txt = 'Recipe ' + (bits.length ? bits.join(', or ') : 'item');
+      tag = h.bop ? '<span class="hd-trd bop" title="The recipe item binds when picked up: you have to get it yourself">Binds when picked up</span>' : '<span class="hd-trd" title="You can buy and sell the recipe item on the auction house">Tradeable</span>';
+    }
+    return txt ? '<div class="hd-learn"><span class="hd-k">Learn it</span><a href="#hd-learn" class="hd-lgo">' + txt + '</a>' + tag + '</div>' : '';
+  }
+  function npcSpot(h) {   // the first seller or dropper with a map spot: its card goes on the page
+    var l = [].concat(h.v || [], h.d || []).filter(function (x) { return x[6]; });
+    return l.length ? l[0] : null;
+  }
   function recipePage(r) {
     var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
     var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
-    var h = '<div class="hq hd hd-rec">' +
+    var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };
+    var h = '<div class="hq hd hd-rec"' + (ART[r.p] ? ' style="--art:url(/assets/prof-art/' + r.p + '.webp)"' : '') + '>' +
       '<div class="hq-crumb"><a class="hq-cr" href="/recipe/">Recipes</a> / <a class="hq-cr" href="/recipe/?p=' + r.p + '">' + esc(PROF[r.p] || '') + '</a>' + (r.cat ? ' / <a class="hq-cr" href="/recipe/?p=' + r.p + '&amp;cat=' + encodeURIComponent(r.cat) + '">' + esc(r.cat) + '</a>' : '') + '<span class="hd-findwrap">' + findBox() + '</span></div>' +
       '<header class="hq-head"><span class="hd-crest q' + q + '">' + ic(made ? made[3] : r.ic, 'hd-cimg') + '</span><div><h1>' + esc(r.n) + '</h1>' +
-      '<div class="hq-meta">' + meta + '</div></div>' + shareBtn(location.origin + rurl(r.id, r.sl)) + '</header>' +
+      '<div class="hq-meta">' + meta + '</div>' + learnLine(r) + '</div>' + shareBtn(location.origin + rurl(r.id, r.sl)) + '</header>' +
       '<div class="hd-top"><div class="hd-tcol">' + (made ? '<div class="hd-makes"><span class="hd-k">Makes' + (made[4] > 1 ? ' ' + made[4] : '') + '</span>' + ilink(made) + '</div>' : '') + tt +
       '<div class="hd-skill"><span class="hd-k">Skill</span>' + skillBar(r, null) + '<p id="hdSkill"></p></div><div id="hdKnown"></div></div>' +
       '<div class="hd-side"><div id="hdCost">' + costPanel(r, null) + '</div>' + (r.tools ? '<div class="hd-fact"><img src="/assets/icons/inv_misc_gear_01.webp" alt=""><span>Needs ' + esc(r.tools.join(', ')) + '</span></div>' : '') + cdFact(r) + '</div></div>' +
-      '<div class="hq-rule"></div><h2 class="hd-h2">How to learn it</h2><div class="hd-grid">' + learnPanel(r).join('') + '</div>' +
+      '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-learn">How to learn it</h2><div class="hd-grid">' + learnPanel(r).join('') + '</div>' +
       '<p class="hq-srcs"><a href="/about/" title="Recipes: Profession leveling data (Forever), the game\'s own files and Blizzard\'s Forever recipe data. Trainer prices and drop chances marked C: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
+    // the seller's or dropper's card on the page, beside its list: the first row with a map spot to start, any row switches it
+    var lst = root.querySelector('.hd-grid .hd-vend') || root.querySelector('.hd-grid .hd-drop') || root.querySelector('.hd-grid .hd-talk');
+    if (lst && window.wsNpcInline) {
+      // only rows whose NPC has a map spot can be picked; the rest say so quietly (board 5 Dec)
+      var rows = [].slice.call(lst.querySelectorAll('li')).filter(function (li) { return li.querySelector('.hd-np'); });
+      [].forEach.call(lst.querySelectorAll('li .hd-np0'), function (n) { if (!n.parentNode.querySelector('.hd-nospot')) n.insertAdjacentHTML('afterend', '<span class="hd-nospot">no spot known</span>'); });
+      var first = rows[0];
+      if (first) {
+        var pair = document.createElement('div'); pair.className = 'hd-pair'; lst.parentNode.insertBefore(pair, lst); pair.appendChild(lst);
+        var mb = document.createElement('section'); mb.className = 'hd-box hd-mapbox'; mb.innerHTML = '<h3></h3><div class="hd-inmap"></div>'; pair.appendChild(mb);
+        var pick = function (li) {
+          rows.forEach(function (x) { x.classList.toggle('on', x === li); x.setAttribute('aria-current', x === li ? 'true' : 'false'); });
+          var n = li.querySelector('.hd-np'), key = n.getAttribute('data-npc') || n.textContent.trim(), m = mb.querySelector('.hd-inmap');
+          mb.querySelector('h3').textContent = 'Where to find ' + n.textContent.trim();
+          var fresh = m.cloneNode(false); m.parentNode.replaceChild(fresh, m); wsNpcInline(fresh, key, n.textContent.trim());
+        };
+        rows.forEach(function (li) { li.classList.add('hd-pk'); li.tabIndex = 0; li.addEventListener('click', function (e) { if (!e.target.closest('a')) pick(li); });
+          li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(li); } }); });
+        pick(first);
+      }
+    }
     document.title = r.n + ' · ' + (PROF[r.p] || '') + ' recipe · WoW Forever';
     wireFind(); wireMore();
     Promise.all([prices(), recipeIdx()]).then(function (res) {
@@ -615,15 +704,45 @@
   var STATF = ['Stamina', 'Intellect', 'Spirit', 'Strength', 'Agility', 'Spell Power', 'Healing', 'Crit', 'Hit', 'Attack Power', 'Mana per 5', 'Defense', 'Resistance'];
   var ISRC = [[1, 'Drops'], [2, 'Quests'], [4, 'Crafted'], [8, 'Vendors'], [32, 'Dungeon bosses']];
   var RHOW = [[1, 'Trainer'], [2, 'Vendor'], [4, 'Drop'], [8, 'Quest']];
+  // 16 Dec (Jun: "too flat, hard to tell apart at a glance"): each way to learn has its own game icon and colour
+  // (the icon alone on phones), and the Skill cell shows the recipe's colours the way the trainer does:
+  // orange from the skill you learn it at, then yellow, green and grey. With your game file, the colour it is for you now
+  // stays lit and the others fade (red: your skill is too low to learn it).
+  var RHIC = { 1: 'trainer', 2: 'vendor', 4: 'skull', 8: 'quest' };
+  function hwIc(h) { return '<i class="wf-i wf-i-' + RHIC[h] + '"></i>'; }
+  var DKC = ['ora', 'yel', 'grn', 'gry'], DKW = ['always', 'usually', 'sometimes', 'never'];
+  // the Skill cell: the skill you learn it at, then a small bar of its colours (Jun 16 Dec: four bare numbers read as noise);
+  // the exact numbers are on hover, and the line above the list says what the colours mean
+  function skCell(x, mine) {
+    var b = x.dc, pts = [x.sk], cut = x.sk;
+    if (!b || b.length < 3 || Math.max(b[0], b[1], b[2]) <= x.sk) return '<td class="num">' + x.sk + '</td>';   // no colour data
+    b.forEach(function (n) { cut = Math.max(cut, n); pts.push(cut); });
+    var seg = [];   // [from, colour index, to or 0]
+    pts.forEach(function (n, i) { if (i === 3 || n < pts[i + 1]) seg.push([n, i, i < 3 ? pts[i + 1] - 1 : 0]); });
+    var S = pts[3] - x.sk, G = Math.max(4, Math.round(S * 0.22)), at = -2;
+    if (mine > 0) { at = mine < x.sk ? -1 : 0; seg.forEach(function (g, k) { if (mine >= g[0]) at = k; }); }
+    var tip = 'Learn at ' + x.sk + ' · ' + seg.map(function (g) {
+      return ['orange', 'yellow', 'green', 'grey'][g[1]] + ' ' + (g[2] ? (g[0] === g[2] ? g[0] : g[0] + '–' + g[2]) : g[0] + '+') + ': ' + DKW[g[1]];
+    }).join(', ') + (at === -2 ? '' : ' · you: ' + mine + (at < 0 ? ', too low to learn' : ''));
+    var bar = seg.map(function (g) { return '<i class="b' + g[1] + '" style="flex-grow:' + (g[2] ? g[2] + 1 - g[0] : G) + '"></i>'; }).join('');
+    if (at >= 0) bar += '<em style="left:' + (100 * Math.min(mine - x.sk + 0.5, S + G - 0.5) / (S + G)).toFixed(1) + '%"></em>';
+    return '<td class="num sk"><span class="dk" title="' + tip + '"><span class="dkn' + (at === -2 ? '' : ' qc-' + (at < 0 ? 'red' : DKC[seg[at][1]])) + '">' + x.sk + '</span><span class="dkb">' + bar + '</span></span></td>';
+  }
+  function dkKey(you) {
+    return '<span class="dkey" title="The Skill bar: how likely each craft is to raise your skill, as the trainer colours it. Point at a bar for its numbers.">Skill-up chance per craft: ' +
+      DKC.map(function (c, i) { return '<span><i class="b' + i + '"></i>' + DKW[i] + '</span>'; }).join('') + (you ? '<span><em></em>your skill</span>' : '') + '</span>';
+  }
   var SLOTN = { 1: 'Head', 2: 'Neck', 3: 'Shoulder', 16: 'Back', 5: 'Chest', 9: 'Wrist', 10: 'Hands', 6: 'Waist', 7: 'Legs', 8: 'Feet', 11: 'Finger', 12: 'Trinket',
     13: 'One-Hand', 17: 'Two-Hand', 21: 'Main Hand', 22: 'Off Hand', 14: 'Shield', 23: 'Held In Off-hand', 15: 'Ranged', 25: 'Thrown', 26: 'Ranged', 28: 'Relic' };
+  // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading…" line until the data is in, then show at once
+  function loaded() { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); }
   function listPage() {
     var isI = KIND === 'item';
     if (isI && new URLSearchParams(location.search).get('v') === 'best') return bestPage();
     var my = ++VIEW;
-    root.innerHTML = '<div class="hq hq-findpage hd hd-list"><header class="hq-head"><span class="hd-crest q1">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hd hd-list hq-loading"><header class="hq-head"><span class="hd-crest q1">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
       '<div class="hq-meta">' + (isI ? 'Every item on Forever: where to get it, what it\'s for, today\'s price' : 'Every recipe on Forever: cost to craft and profit at today\'s prices, how to learn it') + '</div></div></header>' +
-      (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
+      (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false;
     var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || 'il', d: P.get('d') === '1' ? 1 : -1 }
                 : { q: P.get('q') || '', p: P.get('p') || '', hb: +P.get('hb') || 0, cat: P.get('cat') || '', lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, kn: P.get('kn') || '', s: P.get('s') || 'sk', d: P.get('d') === '1' ? -1 : 1 };
@@ -657,7 +776,7 @@
         var cats = {}; INDEX.forEach(function (x) { if (!F.p || x.p === F.p) cats[x.cat] = 1; });
         h += '<span class="hq-lvr"><span>Skill</span><input type="number" min="1" max="300" inputmode="numeric" data-lo value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest skill"><i>to</i><input type="number" min="1" max="300" inputmode="numeric" data-hi value="' + (F.hi || '') + '" placeholder="300" aria-label="Highest skill"></span>' +
           '<label class="hq-sel"><span>Kind</span><select data-cat><option value="">Any</option>' + Object.keys(cats).filter(Boolean).sort().map(function (c) { return '<option' + (c === F.cat ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label></div>' +
-          '<div class="hq-frow"><span class="hd-srcl">Learn from</span>' + RHOW.map(function (s) { return '<button type="button" class="hq-chip' + (F.hb & s[0] ? ' on' : '') + '" data-hb="' + s[0] + '">' + s[1] + '</button>'; }).join('') +
+          '<div class="hq-frow"><span class="hd-srcl">Learn from</span>' + RHOW.map(function (s) { return '<button type="button" class="hq-chip' + (F.hb & s[0] ? ' on' : '') + '" data-hb="' + s[0] + '">' + hwIc(s[0]) + s[1] + '</button>'; }).join('') +
           (GAME ? seg('kn', F.kn, [['', 'All'], ['y', 'Known'], ['n', 'Not known']]) : '') + '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>';
       }
       document.getElementById('hqFlt').innerHTML = h;
@@ -693,6 +812,7 @@
       var b = e.target.closest('[data-p]'); if (!b) return; F.p = b.dataset.p; F.cat = ''; shown = 100; pbar(); controls(); draw();
     });
     function rcost(x) { return recipeCost(x, PRI, INDEX.rx); }   // [cost, profit] at today's prices, cheapest way to each reagent
+    var rcClose = isI ? function () {} : rcard(function () { return PRI; });   // the ingredients card (below)
     function known(x) { var pr = GAME && GAME.recipes[PROF[x.p]]; return !!(pr && pr.known && (pr.known[x.id] || pr.known[String(x.id)])); }
     function rows() {
       var t = F.q.trim().toLowerCase();
@@ -731,20 +851,24 @@
       save();
       var custom = Object.keys(F).some(function (k) { return k !== 's' && k !== 'd' && k !== 'p' && F[k] !== '' && F[k] !== 0 && F[k] != null; });
       var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !custom;
-      var list = rows(), box = document.getElementById('hqList');
+      var list = rows(), box = document.getElementById('hqList'); rcClose();
       var th = function (k, label, cls) { return '<th class="' + (cls || '') + '" aria-sort="' + (F.s === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (F.s === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
       var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') : (list.length === 1 ? 'recipe' : 'recipes')) +
-        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + '</div>';
+        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? '' : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
       if (!list.length) { box.innerHTML = head + '<p class="hq-none">Nothing matches these filters.</p>'; return; }
+      var mylv = isI ? (GAME && GAME.level) || +siteChar().level || 0 : 0;
       var body = list.slice(0, shown).map(function (x) {
         if (isI) {
           var pv = nowPrice(PRI, x.id);
           return '<tr><td class="nm"><a class="hd-la q' + x.q + 't" href="/item/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span></a></td><td class="ty">' + esc(tyOf(x)) + '</td>' +
-            '<td class="num">' + (x.il || '') + '</td><td class="num rq">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
+            '<td class="num">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
         }
-        var rc = rcost(x), kn = GAME && known(x);
-        return '<tr' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span>' + (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a></td>' +
-          '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td><td class="num">' + x.sk + '</td><td class="hw">' + RHOW.filter(function (h) { return x.hb & h[0]; }).map(function (h) { return '<span>' + h[1] + '</span>'; }).join('') + '</td>' +
+        var rc = rcost(x), kn = GAME && known(x), hw = RHOW.filter(function (h) { return x.hb & h[0]; });
+        return '<tr data-r="' + x.id + '"' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) +   // phone: the learn-from icons ride on the name's last line (beside it, they made the column too wide: 16 Dec)
+          (hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span>' : '') + '</span>' +
+          (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a></td>' +
+          '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td>' + skCell(x, GAME ? +GAME.skills[PROF[x.p]] || 0 : 0) +
+          '<td class="hw">' + hw.map(function (h) { return '<span class="hb' + h[0] + '">' + hwIc(h[0]) + h[1] + '</span>'; }).join('') + '</td>' +
           '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';
       }).join('');
       box.innerHTML = head + '<table><thead><tr>' + (isI ? th('n', 'Item') + th('ty', 'Type') + th('il', 'Item level', 'num') + th('rl', 'Needs', 'num') + th('pr', 'Price now', 'num')
@@ -758,12 +882,67 @@
     });
     loadIndex().then(function () {
       if (!isI && !F.p && !P.has('p') && GAME) { /* (stays on All: the bar shows your professions) */ }
-      pbar(); controls(); draw();
+      loaded(); pbar(); controls(); draw();
       var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus();
       prices().then(function (p) { PRI = p; if (p && VIEW === my) draw(); });
-    }).catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
+    }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () { if (INDEX && VIEW === my) { controls(); draw(); } };
     game(again); addEventListener('ws-files', function () { game(again); });
+  }
+
+  // ------------------------------------------------------------------ Recipes list: the ingredients card
+  // (16 Dec, Jun: "a simple window showing the ingredients to make that thing"). Point at a recipe row, or tap its cost on
+  // a phone, for the recipe page's own Cost to craft: each reagent with where it's cheapest now, the total, what it sells
+  // for and the profit. The recipe's details come from its shard (the same file its page reads), once per shard.
+  // Returns close(), for the list to call when it draws again.
+  function rcard(getP) {
+    var box = document.getElementById('hqList'), card = null, cur = null, showT = 0, hideT = 0, RS = {}, ptr = 'mouse', byId = null;
+    function shardOf(id) { var n = id % 100; return RS[n] || (RS[n] = fetch(shard(id)).then(function (r) { return r.json(); }).catch(function () { delete RS[n]; return null; })); }
+    function rowOf(id) { if (!byId) { byId = {}; INDEX.forEach(function (x) { byId[x.id] = x; }); } return byId[id]; }
+    function html(x, r) {
+      return '<div class="hd-rch">' + ic(x.ic, 'hd-ic', x.q) + '<span><b class="q' + x.q + 't">' + esc(x.n) + '</b><small>' + esc(PROF[x.p] || '') + ' ' + x.sk + (x.cnt > 1 ? ' · makes ' + x.cnt : '') + '</small></span></div>' +
+        (r ? costPanel(r, getP(), INDEX.rx) : r === null ? '<p class="hd-none">Could not load this recipe.</p>' : '<p class="hq-q">Loading…</p>');
+    }
+    function place(tr) {
+      if (!card || ptr === 'touch') return;   // a phone: the card sits at the bottom of the screen (CSS)
+      var rr = tr.getBoundingClientRect(), nx = tr.querySelector('td.nm + td') || tr, a = nx.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+      var x = a.left + w <= innerWidth - 8 ? a.left : Math.max(8, innerWidth - 8 - w);   // beside the names, like the game's tooltips (no name under it cut off)
+      var y = Math.max(8, Math.min(rr.top - 6, innerHeight - h - 8));
+      card.style.left = x + 'px'; card.style.top = y + 'px';
+    }
+    function open(tr) {
+      clearTimeout(hideT);
+      var id = +tr.dataset.r, x = rowOf(id); if (!x) return;
+      if (cur === tr && card) return;
+      close(); cur = tr; tr.classList.add('rc-on');
+      card = document.createElement('div'); card.className = 'hd-rcard' + (ptr === 'touch' ? ' sheet' : ''); card.setAttribute('role', 'tooltip');
+      var fill = function (r) { if (card && cur === tr) { card.innerHTML = html(x, r); place(tr); } };
+      fill(undefined); box.appendChild(card); place(tr);   // inside the list: its colours and theme apply
+      requestAnimationFrame(function () { if (card) card.classList.add('in'); });
+      shardOf(id).then(function (d) { fill(d ? d[String(id)] || null : null); });
+    }
+    function close() { clearTimeout(showT); clearTimeout(hideT); if (cur) cur.classList.remove('rc-on'); if (card) card.remove(); card = null; cur = null; }
+    document.addEventListener('pointerdown', function (e) { ptr = e.pointerType; }, true);
+    box.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch') return;
+      ptr = e.pointerType;
+      var tr = e.target.closest('tbody tr[data-r]');
+      if (!tr) { clearTimeout(showT); if (card) { clearTimeout(hideT); hideT = setTimeout(close, 120); } return; }
+      if (tr === cur) { clearTimeout(hideT); return; }
+      clearTimeout(showT); showT = setTimeout(function () { open(tr); }, card ? 0 : 140);   // once one is open, the next row's opens at once
+    });
+    box.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'touch') { clearTimeout(showT); hideT = setTimeout(close, 120); } });
+    // a phone: tap the cost or profit to open it, tap anywhere else to close it (a tap on its reagents opens their pages)
+    document.addEventListener('click', function (e) {
+      var c = e.target.closest && e.target.closest('#hqList tbody tr[data-r] td:is(.pr, .pf)');
+      if (c && ptr === 'touch') { var tr = c.parentNode; if (cur === tr) close(); else open(tr); return; }
+      if (card && !card.contains(e.target)) close();
+    });
+    box.addEventListener('focusin', function (e) { var tr = e.target.closest('tbody tr[data-r]'); if (tr && ptr !== 'touch') { ptr = 'key'; open(tr); } });
+    box.addEventListener('focusout', function (e) { if (!(e.relatedTarget && box.contains(e.relatedTarget))) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    addEventListener('scroll', function () { if (card && ptr !== 'touch') close(); }, { passive: true });
+    return close;
   }
 
   // ------------------------------------------------------------------ Best gear by level (/item/?v=best, wowf.io idea 11)
@@ -776,25 +955,26 @@
   var SKL = { 202: 'Engineering', 164: 'Blacksmithing', 165: 'Leatherworking', 197: 'Tailoring', 171: 'Alchemy', 333: 'Enchanting' };
   var SPECN = { beastmastery: 'Beast Mastery', survivalmelee: 'Survival melee', bear: 'Bear tank' };
   var CLC = { WARRIOR: '#c79c6e', PALADIN: '#f58cba', HUNTER: '#abd473', ROGUE: '#fff569', PRIEST: '#ffffff', SHAMAN: '#0070de', MAGE: '#69ccf0', WARLOCK: '#9482c9', DRUID: '#ff7d0a' };
-  var BSRC = [[1, 'Quests'], [2, 'Dungeons'], [4, 'Crafted'], [8, 'World drops']];
+  var BSRC = [[1, 'Quests'], [2, 'Dungeons'], [32, 'Rares'], [16, 'Vendors'], [4, 'Crafted'], [8, 'World drops']];
+  var REP = { 4: 'Friendly', 5: 'Honored', 6: 'Revered', 7: 'Exalted' };   // reputation a vendor item needs (the game's item data)
   // slot rows: name, inventory types, gear slot numbers in your game file (for "you wear")
   var BSLOT = [['Head', [1], [1]], ['Neck', [2], [2]], ['Shoulder', [3], [3]], ['Back', [16], [15]], ['Chest', [5, 20], [5]], ['Wrist', [9], [9]], ['Hands', [10], [10]],
     ['Waist', [6], [6]], ['Legs', [7], [7]], ['Feet', [8], [8]], ['Finger', [11], [11, 12]], ['Trinket', [12], [13, 14]]];
   var specName = function (s) { return SPECN[s] || s.replace(/^./, function (c) { return c.toUpperCase(); }); };
   function bestPage() {
     var my = ++VIEW;
-    root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best"><header class="hq-head"><span class="hd-crest q1">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
+    root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best hq-loading"><header class="hq-head"><span class="hd-crest q1">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
       '<div class="hq-meta">Plan ahead: the best piece for every slot you can get by a level, for any class and spec. <a class="hd-xl" href="/gear-upgrades/">What beats the gear you wear now? Gear upgrades →</a></div></div></header>' +
-      '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"><p class="hq-q">Loading…</p></div></div>';
+      '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, hl = '', touched = false, allSrc = false;
-    var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 7 };
+    var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 55 };
     function save() {
       var o = new URLSearchParams({ v: 'best' }), me = mySpec(W.W) || {};
       if (B.cl && B.cl !== me.cls) o.set('cl', B.cl.toLowerCase());
       if (B.sp && (B.cl !== me.cls || B.sp !== me.spec)) o.set('sp', B.sp);
       if (B.lv && B.lv !== myLv()) o.set('lv', B.lv);
       if (B.fa && B.fa !== myFac()) o.set('fa', B.fa);
-      if (B.src !== 7) o.set('src', B.src);
+      if (B.src !== 55) o.set('src', B.src);
       history.replaceState(null, '', '/item/?' + o);
     }
     function myLv() { return (GAME && GAME.level) || +siteChar().level || 0; }
@@ -833,7 +1013,7 @@
       if (x.s >= 1 && x.s <= 4) { var m = +W.aprof[cid] || 1; if (m >= 3 && L < 40) m--; return x.s <= m; }
       return false;
     }
-    var KBIT = { q: 1, d: 2, t: 2, c: 4, b: 8 }, KORD = { q: 0, d: 1, t: 2, c: 3, b: 4 };
+    var KBIT = { q: 1, d: 2, t: 2, c: 4, b: 8, r: 32, v: 16 }, KORD = { q: 0, d: 1, t: 2, v: 3, c: 4, r: 5, b: 6 };   // (r: a world rare's own loot, its own Rares chip)
     function getAt(x, e, cid, side) {   // the easiest place to get it: [level, source]
       var best = null;
       e[4].forEach(function (s) {
@@ -893,17 +1073,27 @@
     }
     function own(id) { if (!GAME) return ''; for (var k in GAME.gear) if (GAME.gear[k] && +GAME.gear[k].id === id) return 'w'; return GAME.have[id] ? 'b' : GAME.alts[id] ? 'a' : ''; }
     var OWN = { w: 'You wear it', b: 'In your bags', a: 'On another character' };
+    // owned upgrades you can use (another character's soulbound item isn't yours): id -> { w, alt, who } | null, checked once
+    var OWNC = {};
+    function ownCheck(ids) {
+      var need = ids.filter(function (id) { return GAME && GAME.own && GAME.own[id] && !(id in OWNC); });
+      if (!need.length || !window.WSGEAR || !WSGEAR.ownedUsable) return;
+      need.forEach(function (id) { OWNC[id] = null; });
+      WSGEAR.ownedUsable(GAME.own, need).then(function (ok) { var any = false; need.forEach(function (id) { if (ok[id]) { OWNC[id] = ok[id]; any = true; } }); if (any) draw(); });
+    }
     function srcHtml(c) {
       var s = c.s, pn = function (i) { return esc(G.p[i] || ''); };
       if (s[0] === 'q') return '<span class="hd-bk q">Quest</span><a class="hd-ql" href="/quest/' + s[6] + '/' + slugify(s[4]) + '">' + esc(s[4]) + '</a>' + (G.p[s[5]] ? '<i>' + pn(s[5]) + '</i>' : '');
       if (s[0] === 'd') return '<span class="hd-bk d">Boss</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + '</i>';
       if (s[0] === 't') return '<span class="hd-bk d">Drop</span><span>Any monster</span><i>' + pn(s[5]) + '</i>';
+      if (s[0] === 'v') return '<span class="hd-bk v">Vendor</span><span>' + esc(s[4]) + '</span><i>' + pn(s[5]) + (s[6] ? ' · ' + (REP[s[6][1]] || '') + ' with ' + esc(s[6][0]) : '') + '</i>';
       if (s[0] === 'c') return '<span class="hd-bk c">Craft</span><span>' + esc(s[4]) + ' ' + s[5] + '</span>' + (s[6] ? '<i>you must make it</i>' : '<i>or buy it</i>');
+      if (s[0] === 'r') return '<span class="hd-bk b">Rare</span><a class="hd-ql" href="/rares/?z=' + encodeURIComponent(s[7]) + '&amp;r=' + s[6] + '">' + esc(s[4]) + '</a><i>' + pn(s[5]) + '</i>';
       return '<span class="hd-bk b">World</span><span>Rare drop</span><i>auction house</i>';
     }
     function placeOf(c) {
       var s = c.s;
-      return s[0] === 'q' ? ['q' + s[5], G.p[s[5]] ? 'Quests in ' + G.p[s[5]] : 'Other quests', 'q'] : s[0] === 'd' || s[0] === 't' ? ['d' + s[5], G.p[s[5]] || '', 'd'] : s[0] === 'c' ? ['c' + s[4], s[4], 'c'] : ['b', 'World drops', 'b'];
+      return s[0] === 'q' ? ['q' + s[5], G.p[s[5]] ? 'Quests in ' + G.p[s[5]] : 'Other quests', 'q'] : s[0] === 'd' || s[0] === 't' ? ['d' + s[5], G.p[s[5]] || '', 'd'] : s[0] === 'c' ? ['c' + s[4], s[4], 'c'] : s[0] === 'v' ? ['v' + s[4], s[4] + (G.p[s[5]] ? ', ' + G.p[s[5]] : ''), 'v'] : s[0] === 'r' ? ['r' + s[5], 'Rares in ' + (G.p[s[5]] || 'the world'), 'b'] : ['b', 'World drops', 'b'];
     }
     function draw() {
       save();
@@ -921,17 +1111,21 @@
         else r.you = r.pair != null ? ws[r.pair] || null : ws[0] || null;
       });
       var hasPr = !!PRI;
+      if (showYou) ownCheck(rows.map(function (r) { return r.c && r.c.x.id; }).filter(Boolean));
       var body = rows.map(function (r) {
         var c = r.c, pk = c ? placeOf(c) : null;
         if (!c) return '<tr class="none"><td class="sl">' + r.name + '</td><td class="nm" colspan="' + (showYou ? 5 : 4) + '"><span class="hq-q">Nothing yet at this level</span></td></tr>';
         var o = own(c.x.id), pv = nowPrice(PRI, c.x.id), sc = r.off && c.off != null ? c.off : c.sc;
         var you = '';
         if (showYou) {
-          if (!r.you) you = '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
+          if (!r.you) you = o !== 'w' && OWNC[c.x.id] ? '<span class="hd-yw hd-yown" title="Your slot is empty, and you already have this: ' + esc(OWNC[c.x.id].w) + '"><b class="up">▲ ' + esc(WSGEAR.ownedLabel(OWNC[c.x.id])) + '</b></span>'
+            : '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
           else {
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
             var lab = upLabel(sc, r.you.sc);
-            if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 2% of it') + '">' + TICK + 'Best</span>';
+            var ow = lab && o !== 'w' && OWNC[c.x.id];
+            if (ow) you = '<span class="hd-yw hd-yown" title="An upgrade you already have: ' + esc(ow.w) + ' (score ' + sc.toFixed(1) + ' against ' + r.you.sc.toFixed(1) + ' for ' + wn + ')"><b class="up">▲ ' + esc(WSGEAR.ownedLabel(ow)) + '</b></span>';
+            else if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 2% of it') + '">' + TICK + 'Best</span>';
             else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + sc.toFixed(1) + ' against ' + r.you.sc.toFixed(1) + ' for ' + wn + ', what you wear">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
               '<b class="up">' + lab + '</b></a>';
           }
@@ -984,10 +1178,10 @@
       if (VIEW !== my) return;
       W = r[1]; G = r[2];
       if (!IBY) { IBY = {}; INDEX.forEach(function (x) { IBY[x.id] = x; }); }
-      fill(); controls(); draw();
+      loaded(); fill(); controls(); draw();
       if (GAME) again();   // (the game files came before the item data)
       prices().then(function (p) { PRI = p; if (p && VIEW === my) draw(); });
-    }).catch(function () { document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
+    }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () {   // your game files arrived: your class, spec, level and faction (unless you already picked)
       if (VIEW !== my || !G) return;
       wornData().then(function (w) {
@@ -997,6 +1191,101 @@
       });
     };
     game(again); addEventListener('ws-files', function () { game(again); });
+  }
+
+  // ------------------------------------------------------------------ item side panel (board 13 Dec, as on wowf.io)
+  // Click an item in any list: its card opens beside the list, the list stays where it was. Right on desktop, a bottom
+  // sheet on phones. Esc, the close button, a click outside or the browser's Back close it. Ctrl/Cmd/Shift/middle click
+  // still opens the full page; so does "Full page" in the panel.
+  var HP = null, HPN = 0, HPfrom = null, HPpushed = false;
+  var phone = function () { return matchMedia('(max-width: 600px)').matches; };
+  function hpEl() {
+    if (HP) return HP;
+    HP = document.createElement('aside');
+    HP.className = 'hq hd hp'; HP.setAttribute('role', 'dialog'); HP.setAttribute('aria-label', 'Item'); HP.tabIndex = -1; HP.hidden = true;
+    var scrim = document.createElement('div'); scrim.className = 'hp-scrim'; scrim.hidden = true;
+    document.body.appendChild(scrim); document.body.appendChild(HP);
+    HP.addEventListener('click', function (e) {
+      if (e.target.closest('.hp-x')) { hpClose(); return; }
+      var b = e.target.closest('[data-more]'); if (b) { b.parentNode.querySelectorAll('.hd-x').forEach(function (li) { li.hidden = false; }); b.remove(); }
+    });
+    scrim.addEventListener('click', function () { hpClose(); });
+    return HP;
+  }
+  function hpCard(x) {
+    // (the name once: board 13 Dec. The header has the icon, the name in its quality colour, Copy link and ×; the tooltip
+    //  under it drops its own title line)
+    var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4, url = iurl(x.id, x.sl);
+    var tt = tooltip(x).replace(/<b class="hd-tn[^"]*">[\s\S]*?<\/b>/, '');
+    return '<div class="hp-grab" aria-hidden="true"></div>' +
+      '<header class="hp-head"><span class="hd-crest q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><h2 class="q' + x.q + 't">' + esc(x.n) + '</h2>' +
+      shareBtn(location.origin + url) + '<button type="button" class="hp-x" aria-label="Close">×</button></header>' +
+      '<div class="hp-body">' + tt + '<div class="hp-have"></div><div class="hp-up"></div>' + (bop ? '' : '<div class="hp-price"></div>') +
+      (src.length ? '<h3 class="hp-h">Where to get it</h3>' + getIntro(x) + src.join('') : (x.src || {}).wd ? '<h3 class="hp-h">Where to get it</h3>' + getIntro(x) : '') +
+      (use.length ? '<h3 class="hp-h">What it\'s for</h3>' + use.join('') : '') + '</div>' +
+      '<footer class="hp-foot"><a class="hp-full" href="' + url + '">Full page</a></footer>';
+  }
+  function hpOpen(id, from) {
+    var el = hpEl(), n = ++HPN, wasOpen = !el.hidden && el.classList.contains('on');
+    HPfrom = from || HPfrom;
+    if (!wasOpen) {
+      el.innerHTML = '<div class="hp-grab" aria-hidden="true"></div><p class="hp-wait">Loading…</p>';
+      el.hidden = false; el.previousSibling.hidden = !phone();
+      document.documentElement.classList.toggle('hp-lock', phone());   // (phones: the page behind keeps its place, it just can't scroll)
+      requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('on'); el.previousSibling.classList.add('on'); }); });
+      try { history.pushState({ hp: id }, '', location.href); HPpushed = true; } catch (e) { HPpushed = false; }
+    } else { try { if (HPpushed) history.replaceState({ hp: id }, '', location.href); } catch (e) {} }
+    document.querySelectorAll('.hp-cur').forEach(function (a) { a.classList.remove('hp-cur'); });
+    if (from) { var row = from.closest('tr, li') || from; row.classList.add('hp-cur'); }
+    hpSide(true);
+    var nn = id % 100;
+    fetch('/item/data/i' + (nn < 10 ? '0' : '') + nn + '.json').then(function (r) { return r.json(); }).then(function (d) {
+      var x = d[id]; if (n !== HPN || el.hidden) return;
+      if (!x) { el.innerHTML = '<p class="hp-wait">Nothing with the number ' + esc(id) + '.</p>'; return; }
+      el.innerHTML = hpCard(x); el.setAttribute('aria-label', x.n); el.scrollTop = 0;
+      if (!wasOpen) el.focus({ preventScroll: true });
+      prices([x.id]).then(function (P) {   // (no price: one faint line, never an empty box; prices not reachable: nothing)
+        var pe = el.querySelector('.hp-price'); if (!pe || n !== HPN || !P) return;
+        pe.innerHTML = nowPrice(P, x.id) ? pricePanel(x, P) : '<p class="hp-np">No auction price yet</p>';
+      });
+      Promise.all([weights(), wornData()]).then(function (r) { var ue = el.querySelector('.hp-up'); if (r[0] && ue && n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1]); });
+      var he = el.querySelector('.hp-have');
+      if (GAME && he) { var k = GAME.have[x.id] || 0, a = GAME.alts[x.id] || 0; if (k || a) he.innerHTML = '<p class="hd-have">' + TICK + (k ? 'You have <b>' + nf(k) + '</b>' : 'Your other characters have <b>' + nf(a) + '</b>') + '</p>'; }
+    }).catch(function () { if (n === HPN) el.innerHTML = '<p class="hp-wait">Could not load this item. Check your connection.</p>'; });
+  }
+  // wide screens (1280 px and up): the list narrows beside the panel so Type, Item level and Price stay in sight (board
+  // 13 Dec); the row you clicked stays where it was on screen. Narrower: the panel lies over the list.
+  function hpSide(on) {
+    var want = !!on && innerWidth >= 1280 && !phone(), h = document.documentElement;
+    if (h.classList.contains('hp-side') === want) return;
+    var row = document.querySelector('.hp-cur'), t0 = row ? row.getBoundingClientRect().top : 0;
+    h.classList.toggle('hp-side', want);
+    if (row) scrollBy(0, row.getBoundingClientRect().top - t0);
+  }
+  function hpHide() {
+    if (!HP || HP.hidden) return;
+    HPN++; HPpushed = false;
+    HP.classList.remove('on'); HP.previousSibling.classList.remove('on');
+    hpSide(false);
+    document.documentElement.classList.remove('hp-lock');
+    document.querySelectorAll('.hp-cur').forEach(function (a) { a.classList.remove('hp-cur'); });
+    var el = HP, done = function () { if (!el.classList.contains('on')) { el.hidden = true; el.previousSibling.hidden = true; } };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 230);
+    if (HPfrom && document.contains(HPfrom)) HPfrom.focus({ preventScroll: true });
+    HPfrom = null;
+  }
+  function hpClose() { if (!HP || HP.hidden || !HP.classList.contains('on')) return; if (HPpushed && history.state && history.state.hp) { HP.classList.remove('on'); history.back(); } else hpHide(); }   // (Back: popstate hides it)
+  if (root) {
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      var a = e.target.closest('a[href]');
+      var m = a && !a.closest('.hp-foot') && /^\/item\/(\d+)(\/[^?#]*)?$/.exec(a.getAttribute('href'));
+      if (m && !(mm && KIND === 'item' && +m[1] === +mm[1] && !a.closest('.hp'))) { e.preventDefault(); hpOpen(+m[1], a.closest('.hp') ? null : a); return; }
+      if (HP && !HP.hidden && !HP.contains(e.target) && !e.target.closest('.hp-scrim, .ws-npc, .ws-search, .hq-toast')) hpClose();   // a click outside
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && HP && !HP.hidden && !document.querySelector('.ws-search:not([hidden])')) { e.preventDefault(); hpClose(); } });
+    addEventListener('popstate', function (e) { if (HP && !HP.hidden && !(e.state && e.state.hp)) hpHide(); });
+    addEventListener('resize', function () { if (HP && HP.classList.contains('on')) hpSide(true); });
   }
 
   // ------------------------------------------------------------------ start
@@ -1023,7 +1312,7 @@
     return;
   }
   if (/^\/waylaid-crates\//.test(location.pathname)) {   // Waylaid Crates (crates.js) draws with these helpers
-    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: prices, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
+    if (window.wsCrates) wsCrates({ root: root, esc: esc, coin: coin, ic: ic, prices: function () { return prices(); }, unitCost: unitCost, recipeIdx: recipeIdx, myFac: myFac,
       houseName: houseName, ago: ago, game: game, getGame: function () { return GAME; } });
     return;
   }

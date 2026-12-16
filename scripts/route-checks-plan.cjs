@@ -11,16 +11,20 @@ const ROOT = path.join(__dirname, '..'), D = 'public/level-route/data/routes/';
 const base = process.argv[2] || '';
 const CHECKS = ['order', 'buttons', 'follow', 'play', 'trip'], GROUP = +(process.env.GROUP || 3);
 const all = fs.readdirSync(path.join(ROOT, D)).filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
+// files the checks also read (check-level-route.cjs requires these and replays the saved cases): a change to one runs
+// every route and is part of every job's key (14 Dec: a PR changing only a saved case ran no route job at all)
+const CHECK_READS = /^scripts\/(route-cases\/.+\.json|route-(npc-merge|gamedata|citymerge|dropflag|gamereq)\.cjs|data\/quest-reqs\.json)$/;
 let changed = null;   // null = full
 if (base && !process.env.FULL) {
   const files = execSync('git diff --name-only ' + base + ' HEAD', { cwd: ROOT }).toString().split('\n').filter(Boolean);
-  const shared = files.filter(f => (f.startsWith('public/level-route/') && !f.startsWith(D)) || /^scripts\/(check-level-route|route-checks-)/.test(f) || f === '.github/workflows/route-checks.yml');
+  const shared = files.filter(f => (f.startsWith('public/level-route/') && !f.startsWith(D)) || /^scripts\/(check-level-route|route-checks-)/.test(f) || f === '.github/workflows/route-checks.yml' || CHECK_READS.test(f));
   if (!shared.length) changed = new Set(files.filter(f => f.startsWith(D)).map(f => path.basename(f, '.json').replace(/-opt$|-u[0-9a-f]{8}$/, '')).filter(r => all.includes(r)));
 }
 const routes = changed ? all.filter(r => changed.has(r)) : all;
 // every file a check reads, other than route files: the page, the other level-route data, the check scripts
 const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? (d + e.name + '/' === D ? [] : walk(d + e.name + '/')) : [d + e.name]);
-const sharedFiles = walk('public/level-route/').concat(fs.readdirSync(path.join(ROOT, 'scripts')).filter(f => /^(check-level-route|route-checks-compare)/.test(f)).map(f => 'scripts/' + f), ['.github/workflows/route-checks.yml']).sort();
+const sharedFiles = walk('public/level-route/').concat(fs.readdirSync(path.join(ROOT, 'scripts')).filter(f => /^(check-level-route|route-checks-compare)/.test(f)).map(f => 'scripts/' + f), ['.github/workflows/route-checks.yml'],
+  walk('scripts/').filter(f => CHECK_READS.test(f))).sort();
 // (the workflow's max-parallel line and its comment don't change what a check does: left out, so a change to how
 // many jobs run at once keeps every earlier pass)
 const readKey = f => { const b = fs.readFileSync(path.join(ROOT, f)); if (f !== '.github/workflows/route-checks.yml') return b;

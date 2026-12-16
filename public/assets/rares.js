@@ -9,7 +9,7 @@
   var f2 = function (v) { return (+v).toFixed(2); };
   var cl = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
   function ic(name, cls, q) { return '<img class="' + (cls || 'rr-ic') + (q != null ? ' q' + q : '') + '" src="' + ICON + esc(name || 'inv_misc_questionmark') + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'; }
-  var CONT = ['Kalimdor', 'Eastern Kingdoms', 'New lands'];
+  var CONT = ['Eastern Kingdoms', 'Kalimdor', 'New lands'];   // the game's continent order in the zone data (0 Eastern Kingdoms, 1 Kalimdor)
 
   var D = null, MINI = null, BYZ = {}, NUM = {};
   var P = new URLSearchParams(location.search);
@@ -21,6 +21,8 @@
   var low = function (r) { return ME > 0 && r[3] <= grey(ME); };
 
   var lv = function (r) { return r[2] === r[3] ? 'Level ' + r[2] : 'Level ' + r[2] + '–' + r[3]; };
+  // the level in the game's colour for you (16 Dec): by its top level, the same one the faded rows go by
+  var lvc = function (r) { return window.WSLV && ME ? WSLV.span(r[3], lv(r), ME) : lv(r); };
   var kind = function (r) { return r[4] === 2 ? 'Rare elite' : 'Rare'; };
   var hasMap = function (z) { return D.z[z] && D.z[z][4]; };
   function pass(r) { return !S.f || (S.f === 'elite' ? r[4] === 2 : r[5] === 1); }
@@ -41,12 +43,13 @@
     return big ? '<ul class="rr-loot">' + r[8].map(function (i) {
       var it = D.i[i], u = UPS[i];
       return '<li><a class="rr-la" href="/item/' + i + '/' + esc(it[3]) + '">' + ic(it[2], 'rr-lic', it[1]) + '<span class="q' + it[1] + 't">' + esc(it[0]) + '</span>' +
-        (u ? '<em class="rr-up" title="Gear score it adds over what you wear in that slot (the same score as Gear upgrades)">▲ ' + u.t + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
+        (u && u.own ? '<em class="rr-up" title="An upgrade you already have: ' + esc(u.where) + '">▲ ' + esc(u.own) + (u.lv ? ' at level ' + u.lv : '') + '</em>'
+          : u ? '<em class="rr-up" title="Gear score it adds over what you wear in that slot (the same score as Gear upgrades)">▲ ' + u.t + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
     }).join('') + '</ul>'
       : '<span class="rr-lsm">' + r[8].slice(0, 3).map(function (i) { var it = D.i[i]; return ic(it[2], 'rr-sic', it[1]); }).join('') +
         '<span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? '<em>+' + (r[8].length - 1) + '</em>' : '') +
-        (r[8].some(function (i) { return UPS[i] && UPS[i].t[0] === '+'; }) ? '<b class="rr-upm" title="Drops an upgrade for you">▲ upgrade</b>'
-          : r[8].some(function (i) { return UPS[i]; }) ? '<b class="rr-upm" title="Drops something for a slot you have empty">▲ empty slot</b>' : '') + '</span>';
+        (r[8].some(function (i) { return UPS[i] && !UPS[i].own && UPS[i].t[0] === '+'; }) ? '<b class="rr-upm" title="Drops an upgrade for you">▲ upgrade</b>'
+          : r[8].some(function (i) { return UPS[i] && !UPS[i].own; }) ? '<b class="rr-upm" title="Drops something for a slot you have empty">▲ empty slot</b>' : '') + '</span>';
   }
 
   // ---------------------------------------------------------------- draw
@@ -58,7 +61,7 @@
     var on = r[0] === S.r;
     return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + (low(r) ? ' lo" title="Grey to you: no XP at level ' + ME : '') + '" data-id="' + r[0] + '">' +
       '<button type="button" class="rr-rb" aria-expanded="' + on + '"><span class="rr-no">' + (withZone ? '' : NUM[r[0]]) + '</span>' +
-      '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lv(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
+      '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lvc(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
       (withZone ? ' · ' + esc(D.z[r[6]][0]) : '') + '</small>' + (on ? '' : loot(r)) + '</span></button>' +
       (on ? '<div class="rr-more"><p class="rr-where">' + where(r) + '</p>' + door(r) + loot(r, true) + '</div>' : '') + '</li>';
   }
@@ -262,7 +265,7 @@
         return '<li class="' + (r[4] === 2 ? 'el' : '') + '"><i>' + NUM[r[0]] + '</i>' + esc(r[1]) + ' <small>' + lv(r).replace('Level ', '') + '</small></li>'; }).join('') + '</ul><small>Click to zoom in</small>';
     } else {
       var r = byId(+c.dataset.id);
-      tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lv(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em>' + (r[9] ? '<small>' + door(r, 1) + '</small>' : '') + '<small>' + where(r) +
+      tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lvc(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em>' + (r[9] ? '<small>' + door(r, 1) + '</small>' : '') + '<small>' + where(r) +
         (r[8].length ? ' · drops ' + esc(D.i[r[8][0]][0]) + (r[8].length > 1 ? ' and ' + (r[8].length - 1) + ' more' : '') : '') + '</small>' +
         (low(r) ? '<small>Grey to you: no XP at level ' + ME + '</small>' : '');
     }
@@ -310,7 +313,8 @@
       if (!rec || !rec.data) return;
       var db; try { db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB; } catch (e) { return; }
       var l = db && +db.level; if (!l) return;
-      ME = l; YOU = { cls: String(db['class'] || '').toUpperCase(), race: db.race || '', level: l, gear: db.gear || {}, spec: db.spec, talents: db.talents };
+      ME = l; YOU = { cls: String(db['class'] || '').toUpperCase(), race: db.race || '', level: l, gear: db.gear || {}, spec: db.spec, talents: db.talents,
+        own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {} };
       if (D) { var keep = V; render(); V = keep; draw(); }
       upgrades();
     }).catch(function () {});
@@ -357,7 +361,11 @@
         var low = Math.min.apply(null, vs);
         var t = G.upgradeLabel(mine, low); if (t) UPS[id] = { t: t, lv: x[7] > YOU.level ? x[7] : 0 };
       });
-      var keep = V; render(); V = keep; draw();
+      // an upgrade you already have says where it is ("equip it") and doesn't mark the rare (board, 5 Dec)
+      return (G.ownedUsable ? G.ownedUsable(YOU.own, Object.keys(UPS)) : Promise.resolve({})).then(function (ok) {
+        Object.keys(ok).forEach(function (id) { UPS[id].own = G.ownedLabel(ok[id]); UPS[id].where = ok[id].w; });
+        var keep = V; render(); V = keep; draw();
+      });
     }).catch(function () {});
   }
 
@@ -366,6 +374,9 @@
     for (var k in MINI.t) MINI.t[k] = new Set(MINI.t[k]);
     D.r.forEach(function (x) { x[6] = String(x[6]); (BYZ[x[6]] = BYZ[x[6]] || []).push(x); });
     for (var z in BYZ) BYZ[z].forEach(function (x, i) { NUM[x[0]] = i + 1; });
+    for (var zk in BYZ) if (D.z[zk] && D.z[zk][2] == null) {   // cities have no level range in the zone data: the rares' own levels
+      D.z[zk][2] = Math.min.apply(null, BYZ[zk].map(function (x) { return x[2]; })); D.z[zk][3] = Math.max.apply(null, BYZ[zk].map(function (x) { return x[3]; }));
+    }
     var r0 = D.r.filter(function (x) { return x[0] === S.r; })[0]; if (r0) { S.z = r0[6]; fit(r0); }
     render(); game(); addEventListener('ws-files', game);
     var li = root.querySelector('.rr-r.on'), ul = li && li.parentNode;   // opened on a rare: its row in view in the list (the list scrolls, not the page)

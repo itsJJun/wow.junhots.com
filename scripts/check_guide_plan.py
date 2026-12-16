@@ -35,12 +35,19 @@ def main():
     L.execute(MOCK)
     ns = L.eval('{}')
     for f in files:
-        if f not in ('Paste.lua',) and not f.startswith('Data_') and f not in ('Core.lua', 'Plan.lua', 'Items.lua', 'Vendors.lua'): continue
+        if f not in ('Paste.lua',) and not f.startswith('Data_') and f not in ('Pack.lua', 'Core.lua', 'Plan.lua', 'Items.lua', 'Vendors.lua'): continue
         chunk = L.eval('function(src, name, ns) local f = assert(loadstring(src, name)); return f("JunhotsGuide", ns) end')
         chunk(z.read(names[f]).decode('utf-8', 'replace'), f, ns)
+    # the version the download says it is (window title when the game can't say, the save the website reads) is its
+    # toc's and the download note's: it said 0.3.90 from 0.3.90 to 0.3.123 (board 13 Dec)
+    import re
+    tv = next((l.split(':', 1)[1].strip() for l in toc if l.startswith('## Version:')), None)
+    nv = L.eval('function(ns) return ns.VERSION end')(ns)
+    jv = json.load(open(ZIP[:-4] + '.json')).get('addon') if os.path.exists(ZIP[:-4] + '.json') else tv
+    print('version check: toc %s, Core.lua %s, download note %s' % (tv, nv, jv))
+    if not tv or nv != tv or jv != tv: print('FAIL the download\'s versions differ (rebuild: scripts/guide_addon.py)'); return 1
     # the page's kinds, read from guide.js itself (T1), so a new kind there can't slip by
     js = open(GUIDE_JS, encoding='utf-8').read()
-    import re
     m = re.search(r"var T1 = (\{[^}]*\})", js)
     if not m: print('FAIL guide.js: no T1 kind table'); return 1
     T1 = json.loads(re.sub(r"(\w+):", r'"\1":', m.group(1)).replace("'", '"'))
@@ -72,10 +79,10 @@ def main():
         guide_addon.loot_here(r['steps'], Q)
         HS[r['id']] = dict(steps=r['steps'], race=r['race'], cls=r['cls'], fac=r['fac'])
     with tempfile.TemporaryDirectory() as td:
-        fi, fo = os.path.join(td, 'in.json'), os.path.join(td, 'out.json')
+        fi, fo, fp = os.path.join(td, 'in.json'), os.path.join(td, 'out.json'), os.path.join(td, 'pace.json')
         json.dump(HS, open(fi, 'w'))
-        subprocess.run(['node', os.path.join(REPO, 'scripts', 'guide_hearth_skip.cjs'), fi, fo], check=True)
-        page = json.load(open(fo))
+        subprocess.run(['node', os.path.join(REPO, 'scripts', 'guide_hearth_skip.cjs'), fi, fo, fp], check=True)
+        page = json.load(open(fo)); pace = json.load(open(fp))
     for rid, sk in sorted(page.items()):
         want = ','.join(str(i + 1) for i in sk)
         got = L.eval('function(ns, id) return ns.ROUTES[id].hs or "" end')(ns, rid)
@@ -83,7 +90,17 @@ def main():
             hb += 1
             if hb <= 5: print('FAIL', rid, 'hearths the page skips', want or '-', 'guide hides', got or '-', '(rebuild: scripts/guide_addon.py)')
     print('hearth check: %d routes, %d different' % (len(page), hb))
-    return 1 if bad or hb else 0
+    # the pace side trips are weighed against is the page's own (lvPace, from its travel plan): a change to the page's
+    # planner, its travel data or a route needs a guide rebuild
+    pb = 0
+    for rid, pc in sorted(pace.items()):
+        want = ','.join('%d:%d' % (L + 1, round(v * 10000)) for L, v in enumerate(pc) if v > 0)
+        got = L.eval('function(ns, id) return ns.PACE and ns.PACE[id] or "" end')(ns, rid)
+        if got != want:
+            pb += 1
+            if pb <= 5: print('FAIL', rid, 'pace: page', want[:60], 'guide', (got or '-')[:60], '(rebuild: scripts/guide_addon.py)')
+    print('pace check: %d routes, %d different' % (len(pace), pb))
+    return 1 if bad or hb or pb else 0
 
 if __name__ == '__main__':
     sys.exit(main())

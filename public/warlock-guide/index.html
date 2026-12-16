@@ -134,6 +134,33 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 .tile.new img { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 3px var(--gold), 0 0 14px var(--gold); } }
 
+/* Level 60 builds */
+.e60-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.e60-top .pts { font-family: var(--display); color: var(--gold); font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+.e60-top .pts small { font-family: var(--body); font-size: 12px; font-weight: 700; color: var(--ink); margin-left: 6px; }
+.e60-top p { font-size: 13px; color: var(--muted); flex: 1 1 260px; }
+.e60-top p b { color: var(--ink); }
+.e60-top a { font: 700 12px var(--body); color: var(--gold); white-space: nowrap; }
+.e60-why { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+@media (min-width: 1360px) { .e60-why { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 560px) { .e60-why { grid-template-columns: 1fr; } }
+.e60-why .mini { padding: 7px 8px; border-left: 3px solid var(--c); }
+.e60-why .mini h3 { font-size: 13px; }
+.e60-why .mini .ic { grid-row: span 2; }
+.e60-sub { font: 700 11px var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 4px; }
+.e60-rules { margin: 4px 0 0; padding-left: 13px; display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+.e60-rules b { color: var(--ink); }
+.e60-vs { display: grid; grid-template-columns: auto 1fr auto; gap: 5px 9px; align-items: center; font-size: 12px; }
+.e60-vs .nm { font-weight: 700; white-space: nowrap; }
+.e60-vs .bar60 { position: relative; height: 11px; border-radius: 4px; background: var(--sunken); }
+.e60-vs .bar60 i { position: absolute; top: 0; bottom: 0; background: var(--c); }
+.e60-vs .bar60.dv i { inset: 0 auto 0 auto; border-radius: 0; }
+.e60-vs .bar60.dv::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--ink); opacity: .6; }
+.e60-vs .val { font-weight: 700; white-space: nowrap; color: var(--c); font-variant-numeric: tabular-nums; }
+.e60-vs p { grid-column: 1 / -1; color: var(--muted); }
+.unv { display: inline-block; font: 700 10px var(--body); color: var(--gold); border: 1px dashed var(--gold); border-radius: 4px; padding: 0 3px; margin-left: 3px; vertical-align: 1px; cursor: help; }
+.tile.skip img { opacity: .55; }
+
 /* Level road */
 .road { display: grid; grid-template-columns: repeat(51, 1fr); gap: 2px; }
 .road button { height: 25px; border: 0; padding: 0; border-radius: 3px; background: var(--c); cursor: pointer; }
@@ -882,9 +909,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[target=_blank], [data-no-prerender]"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body>
-<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28"><span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><button type="button" class="ws-find" data-ws-search aria-haspopup="dialog" title="Search the site (press /)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>/</kbd></button><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><a href="/quest/" title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span></a><a href="/item/" title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span></a><a href="/rares/" title="Rares"><img src="/assets/icons/ability_hunter_snipershot.webp" alt="" width="20" height="20"><span>Rares</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><a href="/recipe/" title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span></a><a href="/gathering-map/" title="Gathering map"><img src="/assets/icons/trade_herbalism.webp" alt="" width="20" height="20"><span>Gathering map</span></a><a href="/waylaid-crates/" title="Waylaid Crates"><img src="/assets/icons/inv_crate_05.webp" alt="" width="20" height="20"><span>Waylaid Crates</span></a><div class="ws-glabel">Gold</div><a href="/auction-house/" title="Auction house"><img src="/assets/icons/inv_misc_coin_02.webp" alt="" width="20" height="20"><span>Auction house</span></a><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" aria-current="page" title="Warlock leveling"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock leveling</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><a href="/class-spells/" title="Class spells"><img src="/assets/icons/inv_misc_book_11.webp" alt="" width="20" height="20"><span>Class spells</span></a><a href="/census/" title="Who plays"><img src="/assets/icons/inv_misc_groupneedmore.webp" alt="" width="20" height="20"><span>Who plays</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
+<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28"><span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><button type="button" class="ws-find" data-ws-search aria-haspopup="dialog" title="Search the site (press /)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>/</kbd></button><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><a href="/quest/" title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span></a><a href="/item/" title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span></a><a href="/rares/" title="Rares"><img src="/assets/icons/ability_hunter_snipershot.webp" alt="" width="20" height="20"><span>Rares</span></a><a href="/world-map/" title="World map"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>World map</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><a href="/recipe/" title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span></a><a href="/gathering-map/" title="Gathering map"><img src="/assets/icons/trade_herbalism.webp" alt="" width="20" height="20"><span>Gathering map</span></a><a href="/waylaid-crates/" title="Waylaid Crates"><img src="/assets/icons/inv_crate_05.webp" alt="" width="20" height="20"><span>Waylaid Crates</span></a><div class="ws-glabel">Gold</div><a href="/auction-house/" title="Auction house"><img src="/assets/icons/inv_misc_coin_02.webp" alt="" width="20" height="20"><span>Auction house</span></a><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" aria-current="page" title="Warlock leveling"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock leveling</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><a href="/class-spells/" title="Class spells"><img src="/assets/icons/inv_misc_book_11.webp" alt="" width="20" height="20"><span>Class spells</span></a><a href="/hunter-pets/" title="Hunter pets"><img src="/assets/icons/ability_hunter_pet_bear.webp" alt="" width="20" height="20"><span>Hunter pets</span></a><a href="/census/" title="Who plays"><img src="/assets/icons/inv_misc_groupneedmore.webp" alt="" width="20" height="20"><span>Who plays</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
 <div class="ws-head" role="banner"><div class="ws-bar"><a class="ws-brand" href="/" aria-label="junhots WoW tools home"><img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28"><b>junhots</b></a><div class="ws-tabs" role="navigation" aria-label="Sections"><a href="/">Home</a><a href="/gear-upgrades/">Gear</a><a href="/level-route/">Leveling</a><a href="/profession-leveling/">Professions</a><a href="/tailoring-finder/">Gold</a><a href="/warlock-guide/" aria-current="page">Classes<i class="ws-tab" aria-hidden="true"></i></a><a href="/updates/">Updates</a></div><div class="ws-acts"><button type="button" class="ws-btn ws-findm" data-ws-search aria-haspopup="dialog" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span class="ws-dots"></span></button><button type="button" class="ws-btn wf-toggle inline" data-wf-toggle></button><a class="ws-btn" href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS</a></div></div><div class="ws-sub" role="navigation" aria-label="Class guides"><div><a href="/warlock-guide/" aria-current="page"><img src="/assets/icons/classicon_warlock.webp" alt="" width="18" height="18">Warlock leveling</a><a href="/demon-trainer/"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="18" height="18">Warlock demons</a></div></div></div>
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
+<link rel="preload" as="image" href="/assets/home/art-guides.webp" fetchpriority="high">
 <div class="ws-headart" style="--art:url(/assets/home/art-guides.webp)" aria-hidden="true"></div>
 
 <div class="wrap">
@@ -962,12 +990,27 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <p class="muted" style="font-size:14px">Example: 100 Spell Power adds about <b style="color:var(--ink)">160 damage</b> to a full Bane of Agony and <b style="color:var(--ink)">80</b> to a full Corruption. That is why Bane of Agony is worth it on anything that lives long, and why Spell Power is your best stat. DoT numbers only count if every tick lands. Values are Mobalytics' rank 1 beta records, so use them as a guide, not exact damage.</p>
   </section>
 
+  <section class="panel" data-tab="talents" id="end60" aria-labelledby="h-end60">
+    <div class="panel-head">
+      <h2 id="h-end60" class="h2i"><img data-icon="classicon_warlock" alt="">Level 60 builds</h2>
+      <div class="toggle" role="group" aria-label="Which level 60 build">
+        <button type="button" data-e60="raid" aria-pressed="true">Raid</button>
+        <button type="button" data-e60="dungeon" aria-pressed="false">Dungeon</button>
+      </div>
+    </div>
+    <div class="e60-top" id="e60Top"></div>
+    <div class="trees" id="e60Trees"></div>
+    <div class="e60-why" id="e60Why"></div>
+    <div><div class="e60-sub" id="e60RotH"></div><div class="rot" id="e60Rot"></div><ul class="e60-rules" id="e60Rules"></ul></div>
+    <div class="e60-vs" id="e60Vs"></div>
+  </section>
+
   <section class="panel" data-tab="talents" id="trees" aria-labelledby="h-trees">
     <div class="panel-head">
       <h2 id="h-trees" class="h2i"><img data-icon="inv_misc_book_09" alt="">Talent trees</h2>
       <div class="toggle" role="group" aria-label="Which build to show">
         <button type="button" id="tMine" aria-pressed="true">At my level</button>
-        <button type="button" id="tFull" aria-pressed="false">Full 60 build</button>
+        <button type="button" id="tFull" aria-pressed="false">Leveling build, all points</button>
       </div>
     </div>
     <div class="trees" id="treeWrap"></div>
@@ -1331,7 +1374,7 @@ const MILESTONES = {
   40: ['spell_nature_swiftness', '<b>Summon Felsteed</b> at the trainer: your free mount. Master Demonologist is complete.'],
   41: ['inv_ability_soulharvesterwarlock_demonicsoul', '<b>Demonic Pact</b>: sacrifice a Voidwalker or Felhunter, then summon your Succubus and keep both.'],
   45: ['spell_shadow_abominationexplosion', 'Improved Corruption 5/5: <b>Corruption is instant</b> again.'],
-  60: ['classicon_warlock', '<b>Max level!</b> Time for dungeons and gear.']
+  60: ['classicon_warlock', '<b>Max level!</b> Time for dungeons and gear. Your raid and dungeon talents: <a href="#talents">Level 60 builds</a>.']
 };
 const RACIALS = [
   ['racial_orc_berserkerstrength', 'Blood Fury', 'Button', 'A short burst of extra Spell Power. On Forever it no longer lowers healing, so press it on tough fights.'],
@@ -1446,6 +1489,95 @@ function renderTrees() {
   }).join('');
 }
 
+// Level 60 builds (16 Dec 2026). Talent effects and spell numbers read from Forever's game files (build 1.60.1.71427,
+// talent trees unchanged since 1.60.1.71091); maths in the project's warlock-guide/tools/sim60.py, rules check in builds60.py.
+const UNV = t => `<span class="unv" ${tipAttrs('Not confirmed in game yet', '', t, '')} tabindex="0">?</span>`;
+const E60DEMO = { 'Improved Imp': 3, 'Unholy Power': 5, 'Fel Vitality': 3, 'Demonic Energies': 2, 'Demonic Sacrifice': 1, 'Master Summoner': 2,
+  'Decimation': 2, 'Demonic Brand': 3, 'Soul Link': 1, 'Demonic Knowledge': 3, 'Master Demonologist': 5, 'Demonic Pact': 1 };
+const E60WHY = {
+  'Suppression': '+2% hit, so fewer spells miss a boss, and 8% less threat.',
+  'Improved Imp': 'The Imp stays out all fight: its Firebolt hits 30% harder.',
+  'Unholy Power': 'Your Imp deals 10% more damage.',
+  'Fel Vitality': '15% more mana for you, so fewer Life Taps.',
+  'Demonic Energies': 'Opens the next row. Your spells heal the Imp a little.',
+  'Demonic Sacrifice': 'Sacrifice the Succubus: +15% Fire damage for 2 hours.',
+  'Master Summoner': 'Opens the next row. Summons are fast and cheap after a wipe.',
+  'Decimation': 'Soul Fire\'s cooldown drops from 1 min to 6 sec. Under 35% health: Searing Pain +6%, and Soul Fire is 40% faster and needs no shard.',
+  'Demonic Brand': 'Every Searing Pain brands the target: the Imp\'s next 6 attacks deal extra damage. Searing Pain makes half the threat.',
+  'Soul Link': '+3% damage for you and the Imp. 30% of the damage you take goes to the Imp.',
+  'Demonic Knowledge': '+60 spell damage at level 60 while a demon is out.',
+  'Master Demonologist': 'Imp out: +10% Fire damage for you and the Imp.',
+  'Demonic Pact': 'Keeps the Succubus\'s +15% Fire while the Imp is out.',
+  'Bane': 'Immolate 0.5 sec faster, Soul Fire 2 sec faster.',
+  'Aftermath': 'Immolate\'s first hit +50%.',
+  'Ruin': 'Crits from Searing Pain, Immolate, Soul Fire and Hellfire hit much harder.',
+  'Agonizing Flames': '+10% damage on Searing Pain, Immolate and Soul Fire, and +10% crit on Searing Pain.',
+  'Molten Skin': 'You take 10% less damage from everything.'
+};
+const E60 = {
+  raid: {
+    ranks: { 'Suppression': 2, ...E60DEMO, 'Bane': 5, 'Aftermath': 5, 'Ruin': 5, 'Agonizing Flames': 3 },
+    hash: '#warlock-02.0305003201220301351.0050055003-60-0',
+    name: 'Fire Pact',
+    line: '<b>Sacrifice your Succubus, keep the Imp out, cast Searing Pain.</b> Demonology keeps 26 of the 31 points you levelled with.',
+    why: [
+      ['spell_shadow_psychicscream', 'var(--dest)', '+15% Fire', 'Demonic Sacrifice on the Succubus. Demonic Pact keeps it while the Imp is out.'],
+      ['spell_shadow_summonimp', 'var(--dest)', '+10% Fire', 'Master Demonologist with the Imp out. Soul Link adds 3%.'],
+      ['spell_fire_soulburn', 'var(--gold)', 'Searing Pain is your main spell', '168 mana (Shadow Bolt: 380), so fewer Life Taps. Each cast re-brands for Demonic Brand.'],
+      ['spell_fire_fireball02', 'var(--gold)', 'Soul Fire under 35%', 'Decimation: every 6 sec, no Soul Shard, 40% faster cast.']
+    ],
+    rotH: 'Boss fight, in this order',
+    rot: [['Curse of the Elements', 'one per raid'], ['Immolate', 'keep it up'], ['Corruption', 'keep it up'], ['Bane of Doom', 'long fights'], ['Searing Pain', 'main spell'], ['Soul Fire', 'under 35%, every 6 sec']],
+    rules: ['<b>Before the pull:</b> summon the Succubus, Demonic Sacrifice, summon the Imp, then Soul Link.',
+      '<b>Never summon the Succubus again</b> while you want the buff: that ends it.',
+      '<b>Short fight?</b> Bane of Agony instead of Bane of Doom: Doom only hits after 1 minute.']
+  },
+  dungeon: {
+    ranks: { 'Suppression': 2, ...E60DEMO, 'Bane': 5, 'Molten Skin': 5, 'Ruin': 5, 'Agonizing Flames': 3 },
+    hash: '#warlock-02.0305003201220301351.0055005003-60-0',
+    name: 'Fire Pact, tougher',
+    line: '<b>The Raid build with 5 points moved:</b> Aftermath 5 out, Molten Skin 5 in. Trash dies before Immolate pays off, and packs hit you.',
+    why: [
+      ['spell_fire_incinerate', 'var(--dest)', 'Hellfire for packs', 'It is Fire, so the +15% and +10% count. It burns you too, every second.'],
+      ['ability_mage_moltenarmor', 'var(--gold)', '10% less damage taken', 'Molten Skin, plus Soul Link sending 30% of your damage taken to the Imp.'],
+      ['spell_shadow_unsummonbuilding', 'var(--aff)', 'Less threat', 'Suppression 8%, and Demonic Brand halves Searing Pain\'s threat.'],
+      ['spell_fire_soulburn', 'var(--gold)', 'Bosses: the Raid rotation', 'Same spells, same order.']
+    ],
+    rotH: 'Pack of enemies',
+    rot: [['Corruption', '2 or 3 enemies'], ['Hellfire', 'next to the tank'], ['Searing Pain', 'the kill target'], ['Soul Fire', 'big enemy under 35%']],
+    rules: ['<b>Wait for the tank</b> to hold the pack before Hellfire, and watch your health: it burns you every second.',
+      '<b>Life Tap between pulls</b>, then let the healer top you up or eat.']
+  }
+};
+const E60IC = { 'Soul Fire': 'spell_fire_fireball02', 'Bane of Doom': 'spell_shadow_auraofdarkness' };
+let e60 = 'raid';
+function renderEnd60() {
+  const b = E60[e60], tp = treePoints(b.ranks);
+  document.getElementById('e60Top').innerHTML = `<div class="pts">${tp.Affliction} / ${tp.Demonology} / ${tp.Destruction}<small>${b.name}</small></div><p>${b.line}</p><a href="/talent-planner/${b.hash}">Open in Talent planner ›</a>`;
+  document.getElementById('e60Trees').innerHTML = TREES.map(tr => {
+    const cells = TALENTS.filter(t => t.tree === tr.id).map(t => {
+      const n = b.ranks[t.name] || 0;
+      const cls = ['tile', n ? 'on' : 'skip', n && n === t.max ? 'max' : ''].join(' ');
+      return `<button type="button" class="${cls}" style="grid-row:${t.row};grid-column:${t.col}" aria-label="${esc(t.name)} ${n} of ${t.max}" ${tipAttrs(t.name, `Rank ${n}/${t.max}${t.active ? ' · active ability' : ''}`, t.desc, n ? E60WHY[t.name] : 'Not in this build')}><img src="${ICON[t.icon]}" alt=""><span class="rk">${n}/${t.max}</span></button>`;
+    }).join('');
+    return `<div class="tree" style="--tbg:${tr.bg}"><div class="tree-h"><span style="color:${tr.color}">${tr.id}</span><span>${tp[tr.id]}</span></div><div class="grid">${cells}</div></div>`;
+  }).join('');
+  document.getElementById('e60Why').innerHTML = b.why.map(([ic, c, h, p]) => `<div class="mini" style="--c:${c}">${img(ic, 'm')}<h3>${h}</h3><p>${p}</p></div>`).join('');
+  document.getElementById('e60RotH').textContent = b.rotH;
+  document.getElementById('e60Rot').innerHTML = b.rot.map(([n, sub], i) => `<div class="rot-step" ${tipAttrs(n, sub, '')}><span class="n">${i + 1}</span>${img(S[n] || E60IC[n], 'l')}<b>${n}</b><small>${sub}</small></div>`).join('');
+  document.getElementById('e60Rules').innerHTML = b.rules.map(r => `<li>${r}</li>`).join('');
+  const how = 'Expected damage of your own spells on 1, 2 and 3 minute bosses, at 300 to 500 spell damage and 8 to 13% crit, from Forever\'s spell numbers. Short on mana = 7,000 mana and Life Tap for the rest; mana to spare = no Life Taps. Not counted: your demon\'s own damage (not in the game files we can read).';
+  const row = (lbl, side, lo, hi, c) => `<div class="nm">${lbl}</div><div class="bar60 dv" ${tipAttrs(lbl, (side < 0 ? 'Fire Pact' : 'Shadow Pact') + ' ahead by ' + lo + ' to ' + hi + '%', how, '')}><i style="background:${c};${side < 0 ? 'right:50%' : 'left:50%'};width:${hi * 4}%"></i></div><div class="val" style="--c:${c}">${side < 0 ? 'Fire' : 'Shadow'} +${lo} to ${hi}%</div>`;
+  document.getElementById('e60Vs').innerHTML = e60 !== 'raid' ? '' : `<div class="e60-sub" style="grid-column:1/-1;margin:0">Fire Pact or Shadow Pact?</div>
+    ${row('Short on mana', -1, 1, 4, 'var(--dest)')}${row('Mana to spare', 1, 5, 7, 'var(--aff)')}
+    <p>Shadow Pact is the other 60 build players use: sacrifice the Imp, keep the Succubus, Shadow Bolt as the main spell. In our maths the two are within a few percent.${UNV(how + ' Crits counted as double damage with Ruin; Decimation\'s 40% counted after Bane.')} We pick Fire Pact because the same setup also powers Hellfire in dungeons, the Imp attacks from range, and Searing Pain brands for free.</p>`;
+}
+document.querySelectorAll('[data-e60]').forEach(btn => btn.addEventListener('click', () => {
+  e60 = btn.dataset.e60;
+  document.querySelectorAll('[data-e60]').forEach(x => x.setAttribute('aria-pressed', String(x === btn)));
+  renderEnd60();
+}));
+
 function renderRoad() {
   const bar = document.getElementById('roadBar');
   if (!bar.children.length) {
@@ -1490,6 +1622,7 @@ function renderStatic() {
   document.getElementById('trainerRows').innerHTML = TRAINER.map(([lv, buys]) => `<div class="tr" data-lv="${lv}"><div class="lv">${lv}</div><div class="buy">${buys.map(([n, from]) => `<span ${tipAttrs(n, from ? 'New rank from level ' + from : 'Spell', '')}>${img(S[n], 's')}${n}${from ? ' <em class="muted">(' + from + ')</em>' : ''}</span>`).join('')}</div></div>`).join('');
   document.getElementById('orcCards').innerHTML = RACIALS.map(([ic, n, w, t]) => `<div class="mini" style="--c:var(--demo)">${img(ic, 'l')}<span class="when">${w}</span><h3>${n}</h3><p>${t}</p></div>`).join('');
   renderGear();
+  renderEnd60();
   document.querySelectorAll('[data-dshow]').forEach(btn => btn.addEventListener('click', () => {
     dshow = btn.dataset.dshow;
     document.querySelectorAll('[data-dshow]').forEach(x => x.setAttribute('aria-pressed', String(x === btn)));

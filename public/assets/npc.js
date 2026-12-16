@@ -23,6 +23,41 @@
       .catch(function () { iLoading = null; return null; });
     return iLoading;
   }
+  // ---- any link to an item page (/item/<id>) shows the game's own tooltip on hover, like Wowhead (8 Dec, Jun: "a hover
+  // tooltip box on items"). The lines come from the item page's own data file (/item/data/iNN.json, item id % 100), so the
+  // card says exactly what the item page says. The link still opens the page on a click; a tap on a phone just opens it.
+  var shards = {};
+  function loadShard(id) {
+    var n = id % 100, u = '/item/data/i' + (n < 10 ? '0' : '') + n + '.json';
+    return shards[n] || (shards[n] = fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { delete shards[n]; return null; }));
+  }
+  var shardData = {};
+  function coinHtml(c) {
+    c = Math.round(c || 0); var g = Math.floor(c / 10000), si = Math.floor(c / 100) % 100, co = c % 100, o = '';
+    if (g) o += g + '<i class="ws-co g"></i> '; if (si) o += si + '<i class="ws-co s"></i> '; if (co || (!g && !si)) o += co + '<i class="ws-co c"></i>';   // like the game: no empty coins
+    return o.trim();
+  }
+  function gameTipHtml(id, label) {
+    var d = shardData[id % 100], x = d && d[String(id)];
+    if (d === undefined) return '<div class="ws-it-tt"><div class="ws-it-b"><b>' + esc(label) + '</b><span class="m">Loading…</span></div></div>';
+    if (!x) return '<div class="ws-it-tt"><div class="ws-it-b"><b>' + esc(label) + '</b><span class="m">No details for this item here yet.</span></div></div>';
+    var L = ['<b class="ws-q' + x.q + '">' + esc(x.n) + '</b>'];
+    (x.tt || []).forEach(function (l) {
+      var c = { g: 'g', y: 'y', k: 'k', r: 'rd' }[l[1]] || '';
+      if (tooHigh(l[0])) c = 'rd';   // red when it's above your level, like the game (16 Dec)
+      if (l[2] != null && l[2] !== '') L.push('<div class="r' + (c ? ' ' + c : '') + '"><span>' + esc(l[0]) + '</span><span>' + esc(l[2]) + '</span></div>');
+      else if (l[0]) L.push('<span' + (c ? ' class="' + c + '"' : '') + '>' + esc(l[0]) + '</span>');
+    });
+    if (x.sell) L.push('<span class="ws-it-sell">Sell Price: ' + coinHtml(x.sell) + '</span>');
+    return '<div class="ws-it-tt">' + (x.ic ? '<img class="ws-it-ic" alt="" src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(x.ic) + '.jpg" onerror="this.style.visibility=\'hidden\'">' : '') +
+      '<div class="ws-it-b">' + L.join('') + '</div></div>';
+  }
+  // "Requires Level N" above your level: the game shows it red
+  function tooHigh(t) { var m = /^Requires Level (\d+)$/.exec(t || ''), me = window.WSLV ? WSLV.me() : 0; return !!(m && me && +m[1] > me); }
+  function linkId(a) {
+    if (!a || a.target === '_blank') return 0;
+    var m = /^\/item\/(\d+)(\/|$)/.exec(a.getAttribute('href') || ''); return m ? +m[1] : 0;
+  }
   // ---- the card's map: continent, whole zone, then closer (Jun 25 Nov: zoom in for the exact spot, zoom out to see
   // where the zone is). Zone art + the game's minimap tiles close up are the Level route's (maps/<map>.webp, maps/t/).
   // Continent bounds from the game (UiMapAssignment): x = north, y = west.
@@ -33,8 +68,15 @@
   function toWorld(b, u, v) { return [b[3] - v / 100 * (b[3] - b[1]), b[4] - u / 100 * (b[4] - b[2])]; }
   function toCont(c, w) { return [1002 * (c[5] - w[1]) / (c[5] - c[4]), 668 * (c[3] - w[0]) / (c[3] - c[2])]; }
   var f2 = function (v) { return v.toFixed(2); };
+  // a person past the zone map's edge (the game draws them on the edge: Sebastian Jurgens' oil rig, 13 Dec):
+  // the marker just inside the edge, an arrow out to the real spot, the yards and the way in the caption
+  function seaCap(b, u, v, pu, pv) {
+    var w0 = toWorld(b, u, v), w1 = toWorld(b, pu, pv), dn = w0[0] - w1[0], dw = w0[1] - w1[1], yd = Math.round(Math.hypot(dn, dw) / 10) * 10;
+    var ns = dn > 0 ? 'north' : 'south', ew = dw > 0 ? 'west' : 'east', an = Math.abs(dn), aw = Math.abs(dw);
+    return 'Out at sea · ' + yd.toLocaleString('en-US') + ' yd ' + (an > 2.4 * aw ? ns : aw > 2.4 * an ? ew : ns + '-' + ew);
+  }
   function mapInner(um, zname, u, v, zi) {
-    var b = MINI && MINI.um[um], c = b && CONT[b[0]], lv = ZOOMS[zi], h = '', vb, mx, my;
+    var b = MINI && MINI.um[um], c = b && CONT[b[0]], lv = ZOOMS[zi], h = '', vb, mx, my, off = u < 0 || u > 100 || v < 0 || v > 100, sea = '';
     if (lv === 0 && c) {   // continent: the zone outlined, everything else dimmed
       var p0 = toCont(c, toWorld(b, 0, 0)), p1 = toCont(c, toWorld(b, 100, 100)), pm = toCont(c, toWorld(b, u, v));
       var cx = (p0[0] + p1[0]) / 2, cy = (p0[1] + p1[1]) / 2, w = Math.min(1002, Math.max(600, (p1[0] - p0[0]) * 4)), hh = w * AR;
@@ -46,8 +88,9 @@
         '<rect class="wz-box" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" rx="' + f2(3 * k) + '"/>' +
         '<text class="wz-lab" x="' + f2(cx) + '" y="' + f2(Math.max(y0 + 16 * k, p0[1] - 6 * k)) + '" style="font-size:' + f2(13 * k) + 'px;stroke-width:' + f2(3.5 * k) + 'px">' + esc(zname) + '</text>';
     } else {
-      var W = 100 / lv, H = W * AR;
-      vb = [Math.min(Math.max(0, u - W / 2), 100 - W), Math.min(Math.max(0, v * AR - H / 2), 100 * AR - H), W, H]; mx = u; my = v * AR;
+      var W = 100 / lv, H = W * AR, pu = Math.max(0, Math.min(100, u)), pv = Math.max(0, Math.min(100, v));
+      vb = [Math.min(Math.max(0, pu - W / 2), 100 - W), Math.min(Math.max(0, pv * AR - H / 2), 100 * AR - H), W, H]; mx = pu; my = pv * AR;
+      if (off && b) sea = seaCap(b, u, v, pu, pv);
       h = '<image href="/assets/npc/map/' + um + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
       if (lv > 1) h += '<image href="' + MAPS + um + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
       if (lv >= 4 && b && MINI.t[b[0]]) {   // close up: the game's minimap tiles (533 yards each) under the zone map's names
@@ -63,9 +106,14 @@
         h += '<g opacity="0.85">' + g + '</g>';
       }
     }
-    var cap = lv === 0 && c ? '<span class="l">' + esc(zname) + ' is in ' + c[1] + '</span>' : '<span>Map spot ' + Math.round(u) + ', ' + Math.round(v) + '</span>';
+    var cap = lv === 0 && c ? '<span class="l">' + esc(zname) + ' is in ' + c[1] + '</span>' : sea ? '<span class="s">' + sea + '</span>' : '<span>Map spot ' + Math.round(u) + ', ' + Math.round(v) + '</span>';
+    var ml = (mx - vb[0]) / vb[2] * 100, mt = (my - vb[1]) / vb[3] * 100, arrow = '';
+    if (sea) {   // keep the marker and its arrow inside the card
+      ml = Math.max(10, Math.min(90, ml)); mt = Math.max(14, Math.min(82, mt));   // (the card's map is about 360 x 240: room for the 32 px arrow)
+      arrow = '<b class="ws-npc-off" style="left:' + f2(ml) + '%;top:' + f2(mt) + '%;transform:rotate(' + f2(Math.atan2((v - my / AR) * AR, u - mx) * 180 / Math.PI) + 'deg)"></b>';
+    }
     return '<svg viewBox="' + vb.map(f2).join(' ') + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + h + '</svg>' +
-      '<i style="left:' + f2((mx - vb[0]) / vb[2] * 100) + '%;top:' + f2((my - vb[1]) / vb[3] * 100) + '%"></i>' + cap +
+      '<i style="left:' + f2(ml) + '%;top:' + f2(mt) + '%"></i>' + arrow + cap +
       '<div class="ws-npc-zb"><button type="button" data-nz="-1" title="Zoom out' + (zi === 1 ? ': see where the zone is' : '') + '" aria-label="Zoom out"' + (zi <= (c ? 0 : 1) ? ' disabled' : '') + '>−</button>' +
       '<button type="button" data-nz="1" title="Zoom in" aria-label="Zoom in"' + (zi >= 4 ? ' disabled' : '') + '>+</button></div>';
   }
@@ -76,8 +124,13 @@
     mapEl.innerHTML = mapInner(+a.um, a.zn, +a.u, +a.v, Math.max(lo, zi));
   }
   function load() {
-    if (!loading) loading = Promise.all(['/data/npcs.json', MAPS + 'mini.json'].map(function (u) { return fetch(u).then(function (r) { return r.json(); }); }))
-      .then(function (a) { data = a[0]; MINI = a[1]; for (var m in MINI.t) MINI.t[m] = new Set(MINI.t[m]); return data; })
+    // item and recipe pages also name hostile mobs (who drop things): their cards are in a second file, loaded only there
+    var mobs = /^\/(item|recipe)\//.test(location.pathname);
+    if (!loading) loading = Promise.all(['/data/npcs.json', MAPS + 'mini.json'].concat(mobs ? ['/data/npcs-mobs.json'] : []).map(function (u) { return fetch(u).then(function (r) { return r.json(); }); }))
+      .then(function (a) {
+        data = a[0]; MINI = a[1]; for (var m in MINI.t) MINI.t[m] = new Set(MINI.t[m]);
+        if (a[2]) ['z', 'n'].forEach(function (k) { for (var x in a[2][k]) if (!data[k][x]) data[k][x] = a[2][k][x]; });
+        return data; })
       .catch(function () { loading = null; return null; });
     return loading;
   }
@@ -100,10 +153,14 @@
     '.ws-it-b .g{color:#1eff00}.ws-it-b .y{color:#ffd100}.ws-it-b .m{color:#a49e95;font-size:12px;margin-top:3px}' +
     '.ws-it-src{padding:6px 10px 8px;border-top:1px solid #3a3a46;display:flex;flex-direction:column;gap:2px;font-size:12.5px}' +
     '.ws-it-src div{display:flex;gap:6px}.ws-it-src em{font-style:normal;color:#ffd100;flex:0 0 54px}.ws-it-src .ws-npc-dim{color:#a49e95}' +
+    '.ws-it-b .k{color:#9d9d9d}.ws-it-b .rd{color:#ff4040}' +
+    '.ws-it-sell{margin-top:3px;display:flex;align-items:center;gap:3px;white-space:nowrap}.ws-co{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 2px 0 1px;vertical-align:-1px}' +
+    '.ws-co.g{background:radial-gradient(circle at 35% 35%,#fff3b0,#e0a92b 60%,#8a5a10)}.ws-co.s{background:radial-gradient(circle at 35% 35%,#fff,#c7ccd4 60%,#6d7380)}.ws-co.c{background:radial-gradient(circle at 35% 35%,#ffd2a8,#c26a2c 60%,#6e3410)}' +
     '.ws-q0{color:#9d9d9d}.ws-q1{color:#e8e6e3}.ws-q2{color:#3fd44f}.ws-q3{color:#3d8ef0}.ws-q4{color:#b55af0}.ws-q5{color:#ff8000}' +
     '.ws-npc{position:fixed;z-index:9999;width:360px;max-width:calc(100vw - 16px);background:var(--panel,#1c1b19);color:var(--ink,#eee);border:1px solid var(--line,#3a3733);' +
     'border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;pointer-events:auto}' +
     '.ws-npc.in{opacity:1;transform:none}' +
+    '.ws-npc.ws-npc-inl{position:relative;z-index:auto;width:auto;max-width:none;box-shadow:none;transition:none}' +
     '.ws-npc.ws-it{pointer-events:none}' +   /* item cards are only text: never in the way of the next name under the mouse */
     '.ws-npc-top{display:flex;gap:10px;padding:10px 12px}' +
     '.ws-npc-pic{flex:0 0 76px;height:96px;border-radius:7px;overflow:hidden;background:#141413;position:relative}' +
@@ -112,7 +169,7 @@
     '.ws-npc-txt b{font-size:14px;line-height:1.25}' +
     '.ws-npc-sub,.ws-npc-dim{color:var(--muted,#a49e95)}' +
     '.ws-npc-fac{align-self:flex-start;margin-top:3px;font-size:11.5px;padding:0 6px;border-radius:4px;border:1px solid var(--line,#3a3733)}' +
-    '.ws-npc-fac.H{color:#e0614f}.ws-npc-fac.A{color:#5b9bf0}.ws-npc-fac.bad{background:color-mix(in srgb,var(--bad,#e0614f) 14%,transparent)}' +
+    '.ws-npc-fac.en{color:var(--muted,#a49e95)}.ws-npc-fac.H{color:#e0614f}.ws-npc-fac.A{color:#5b9bf0}.ws-npc-fac.bad{background:color-mix(in srgb,var(--bad,#e0614f) 14%,transparent)}' +
     '.ws-npc-map{position:relative;border-top:1px solid var(--line,#3a3733);aspect-ratio:3/2;background:#141413;overflow:hidden;touch-action:none}' +
     '.ws-npc-map svg{display:block;width:100%;height:100%}' +
     '.ws-npc-map .wz-dim{fill:rgba(10,9,8,.55);fill-rule:evenodd}' +
@@ -128,6 +185,13 @@
     '@media (prefers-reduced-motion:reduce){.ws-npc-map i:after{animation:none;opacity:0}}' +
     '.ws-npc-map span{position:absolute;right:6px;bottom:5px;font-size:12px;padding:1px 7px;border-radius:4px;background:rgba(20,20,19,.82);color:#eee}' +
     '.ws-npc-map span.l{right:auto;left:6px}' +
+    '.ws-npc-map span.s{left:6px;right:auto;top:6px;bottom:auto;color:#cfe6f7}' +
+    '.ws-npc-off{position:absolute;width:0;height:0;transform-origin:0 0;pointer-events:none}' +
+    '.ws-npc-off:before,.ws-npc-off:after{content:"";position:absolute;animation:wsNpcSea 1.6s ease-in-out infinite}' +
+    '.ws-npc-off:before{left:11px;top:-1.5px;width:11px;height:3px;border-radius:2px;background:var(--accent,#d9a441);box-shadow:0 0 0 1px #141413}' +
+    '.ws-npc-off:after{left:20px;top:-6px;border-left:10px solid var(--accent,#d9a441);border-top:6px solid transparent;border-bottom:6px solid transparent;filter:drop-shadow(0 0 1px #000)}' +
+    '@keyframes wsNpcSea{50%{transform:translateX(3px)}}' +
+    '@media (prefers-reduced-motion:reduce){.ws-npc-off:before,.ws-npc-off:after{animation:none}}' +
     '.ws-npc-note{padding:8px 12px;border-top:1px solid var(--line,#3a3733);color:var(--muted,#a49e95)}' +
     '@media (max-width:520px){.ws-npc{left:8px!important;right:8px;bottom:8px;top:auto!important;width:auto}}';
   document.head.appendChild(css);
@@ -136,7 +200,7 @@
     if (!data) return null;
     var id = /^\d+$/.test(key) ? key : data.k[key];
     var n = id && data.n[id];
-    return n ? { id: id, name: n[0], sub: n[1], fac: n[2], spots: n[3], disp: n[4] } : null;
+    return n ? { id: id, name: n[0], sub: n[1], fac: n[2], spots: n[3], disp: n[4], lv: n[5] || '' } : null;
   }
   function place(s) {
     var z = data.z[s[0]] || ['', 0], t = s[3] && data.t[s[3]];
@@ -149,6 +213,7 @@
     var me = fac(), s = n.spots[0], z = data.z[s[0]] || ['', 0];
     var tag = '';
     if (FAC[n.fac] && (!me || me !== n.fac)) tag = '<span class="ws-npc-fac ' + n.fac + (me ? ' bad' : '') + '">' + FAC[n.fac] + ' only</span>';
+    else if (!n.fac && n.lv) tag = '<span class="ws-npc-fac en">Enemy · level ' + esc(n.lv.replace('-', '–')) + '</span>';   // mobs (item and recipe pages): friendly to no one
     var h = '<div class="ws-npc-top">' +
       (n.disp ? '<div class="ws-npc-pic"><img alt="" src="https://render.worldofwarcraft.com/us/npcs/zoom/creature-display-' + n.disp + '.jpg" onerror="this.parentNode.remove()"></div>' : '') +
       '<div class="ws-npc-txt"><b>' + esc(n.name) + '</b>' + (n.sub ? '<span class="ws-npc-sub">&lt;' + esc(n.sub) + '&gt;</span>' : '') +
@@ -183,16 +248,17 @@
     var eq = [];
     it.st.forEach(function (x) { if (BASE.test(x) && !/Bonus Armor/.test(x)) L.push('<span>' + esc(x) + '</span>'); else eq.push(x); });
     if (it.rnd) L.push('<span class="g">&lt;Random bonus: "of the …"&gt;</span>');
-    if (it.rl > 1) L.push('<span>Requires Level ' + it.rl + '</span>');
+    if (it.rl > 1) L.push('<span' + (tooHigh('Requires Level ' + it.rl) ? ' class="rd"' : '') + '>Requires Level ' + it.rl + '</span>');
     eq.forEach(function (x) { L.push('<span class="g">Equip: ' + esc(x) + '</span>'); });
     if (note) L.push('<span class="m">' + esc(note) + '</span>');
     var h = '<div class="ws-it-tt">' + (it.ic ? '<img class="ws-it-ic" alt="" src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(it.ic) + '.jpg" onerror="this.style.visibility=\'hidden\'">' : '') +
       '<div class="ws-it-b">' + L.join('') + '</div></div>';
     // where it comes from: your faction's quest only, when the site knows your faction
-    var src = it.src.filter(function (x) { return x[0] !== 'q' || !me || !x[3] || x[3] === (me === 'A' ? 1 : 2); });
+    var src = it.src.filter(function (x) { return (x[0] !== 'q' && x[0] !== 'v') || !me || !x[3] || x[3] === (me === 'A' ? 1 : 2); });
     var rows = src.slice(0, 4).map(function (x) {
       if (x[0] === 'q') return '<div><em>Quest</em><span>' + esc(x[1]) + (x[2] ? ' · <span class="ws-npc-dim">' + esc(x[2]) + '</span>' : '') + '</span></div>';
       if (x[0] === 'd') return '<div><em>Drop</em><span>' + esc(x[1]) + (x[2] ? ' · <span class="ws-npc-dim">' + esc(x[2]) + '</span>' : '') + (x[3] ? ' · ' + Math.max(1, Math.round(x[3])) + '%' : '') + '</span></div>';
+      if (x[0] === 'v') return '<div><em>Vendor</em><span>' + esc(x[1]) + (x[2] ? ' · <span class="ws-npc-dim">' + esc(x[2]) + '</span>' : '') + (x[4] ? '<br><span class="ws-npc-dim">Needs ' + esc(x[4]) + '</span>' : '') + '</span></div>';
       if (x[0] === 'c') return '<div><em>Crafted</em><span>' + esc(x[1]) + (x[2] ? ' ' + x[2] : '') + '</span></div>';
       return '<div><em>Buy</em><span>Auction house</span></div>';
     });
@@ -238,15 +304,23 @@
       e.preventDefault(); if (Date.now() - wheelAt < 220 || !e.deltaY) return; wheelAt = Date.now();
       zoomMap(m, e.deltaY < 0 ? 1 : -1);
     }, { passive: false });
-    var isItem = el.hasAttribute('data-item'), key = el.getAttribute(isItem ? 'data-item' : 'data-npc'), label = el.textContent.trim() || key;
-    var note = el.getAttribute(isItem ? 'data-item-note' : 'data-npc-note'), html = isItem ? itemHtml : cardHtml;
+    var lid = isLink(el), isItem = !!lid || el.hasAttribute('data-item'), key = lid ? String(lid) : el.getAttribute(isItem ? 'data-item' : 'data-npc'), label = el.textContent.trim() || key;
+    var note = el.getAttribute(isItem ? 'data-item-note' : 'data-npc-note'), html = lid ? gameTipHtml.bind(null, lid) : isItem ? itemHtml : cardHtml;
     if (isItem) card.classList.add('ws-it');
-    card.innerHTML = html(key, label, note);
+    card.innerHTML = lid ? html(label) : html(key, label, note);
     document.body.appendChild(card);
     position(el);
     requestAnimationFrame(function () { if (card) card.classList.add('in'); });
-    if (isItem ? !items : !data) (isItem ? loadItems() : load()).then(function () { if (cur === el && card) { card.innerHTML = html(key, label, note); position(el); } });
+    if (lid) { if (shardData[lid % 100] === undefined) loadShard(lid).then(function (d) { shardData[lid % 100] = d; if (cur === el && card) { card.innerHTML = html(label); position(el); } }); }
+    else if (isItem ? !items : !data) (isItem ? loadItems() : load()).then(function () { if (cur === el && card) { card.innerHTML = html(key, label, note); position(el); } });
   }
+  // inline card (recipe pages, 5 Dec board: wowf.io shows the drop NPC's map on the page): same card, in the page flow
+  window.wsNpcInline = function (el, key, label, note) {
+    el.classList.add('ws-npc', 'in', 'ws-npc-inl');
+    var draw = function () { el.innerHTML = cardHtml(key, label, note); };
+    draw(); if (!data) load().then(draw);
+    el.addEventListener('click', function (e) { var b = e.target.closest('[data-nz]'); if (b && !b.disabled) zoomMap(b.closest('.ws-npc-map'), +b.dataset.nz); });
+  };
   function hide() {
     clearTimeout(showT); clearTimeout(hideT);
     if (cur) cur.classList.remove('ws-npc-on');
@@ -254,10 +328,18 @@
     card = null; cur = null;
   }
   function hideSoon() { clearTimeout(hideT); hideT = setTimeout(hide, 180); }
-  var target = function (e) { return e.target.closest ? e.target.closest('[data-npc], [data-item]') : null; };
+  // a link to an item page counts unless it sits in something with its own card (a name with data-item / data-npc, the
+  // Quests page's hover cards, a hover card itself) or says data-no-tip (quest reward tiles: Jun 3 Dec, no cards there)
+  function isLink(el) { return el && el.tagName === 'A' && !el.hasAttribute('data-item') ? linkId(el) : 0; }
+  var target = function (e) {
+    if (!e.target.closest) return null;
+    var el = e.target.closest('[data-npc], [data-item]'); if (el) return el;
+    var a = e.target.closest('a[href^="/item/"]');
+    return a && linkId(a) && !a.closest('[data-no-tip], .hq-hv, .ws-npc, .hq-card') ? a : null;
+  };
   document.addEventListener('pointerover', function (e) {
     var el = target(e); if (!el || e.pointerType === 'touch') return;
-    if (el.hasAttribute('data-item')) loadItems(); else load();
+    if (isLink(el)) loadShard(isLink(el)); else if (el.hasAttribute('data-item')) loadItems(); else load();
     clearTimeout(hideT); clearTimeout(showT);
     showT = setTimeout(function () { show(el); }, cur ? 0 : 90);
   });
@@ -271,7 +353,7 @@
   document.addEventListener('click', function (e) {
     var el = target(e);
     // a tap opens or closes the card; a mouse click keeps it open (hover already opened it)
-    if (el && lastPtr !== 'touch' && el.hasAttribute('data-card-pass')) return;
+    if (el && (isLink(el) || (lastPtr !== 'touch' && el.hasAttribute('data-card-pass')))) { if (isLink(el)) hide(); return; }   // an item link opens its page
     if (el) { e.preventDefault(); e.stopPropagation(); if (cur === el && lastPtr === 'touch') hide(); else show(el); return; }
     if (card && !card.contains(e.target)) hide();
   }, true);

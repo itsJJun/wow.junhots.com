@@ -11,9 +11,14 @@
 #   trip    = scripts/check-level-route-trip.cjs     you stand at stops all along the route (holes in your progress,
 #             a part skipped, scattered quests done, somewhere else on the map): every rule on the trip back (pickups
 #             first, pre-quests, dungeons only with their pickups and once). Must be 0: never compared with live
-#             (Jun 4 Dec, Kargath: "even if you fix this time, it breaks 999999 other times")
+#             (Jun 4 Dec, Kargath: "even if you fix this time, it breaks 999999 other times"); then
+#             scripts/check-level-route-onway.cjs: a log quest with its hand-in on the way is handed in, never
+#             "abandon" (Jun 5 Dec, Volcanic Activity at Ratchet: "fix the anything like that error"). Must be 0 too
 #   lost    = scripts/check-route-lost.cjs (plan job) no quest leaves a route without a reason in its 'left' map; dungeon
 #             quests and their pre-quests never leave; a dungeon most same-faction routes run is on every route
+#   left    = scripts/check-route-left.cjs (plan job) every quest your race and class can take is on the route or left
+#             out with a reason; one that clearly pays near the route was timed on the whole route (Jun 6 Dec, the
+#             pylon quests in Un'Goro: "IF IT SHOULD BE ON ROUTE IT SHOULD BE"). Must be 0: never compared with live
 #   rules   = scripts/route-audit.cjs (plan job)    every line against the game's rules: no new problem
 #   sync    = scripts/check-level-route-sync.cjs     what the guide addon saves reaches the page: skipped pickups and
 #             lines, done lines, quests done off the route (Jun 3 Dec: "i skiped these on addon but ... websiste knew it")
@@ -28,9 +33,16 @@ on:
       - 'scripts/check-level-route*.cjs'
       - 'scripts/route-checks-*.cjs'
       - 'scripts/check-route-lost.cjs'
+      - 'scripts/check-route-left.cjs'
+      - 'scripts/data/route-takeable.json'
       - 'public/assets/guide.js'
       - 'scripts/route-audit.cjs'
       - 'scripts/route-gamereq.cjs'
+      - 'scripts/route-npc-merge.cjs'
+      - 'scripts/route-gamedata.cjs'
+      - 'scripts/route-citymerge.cjs'
+      - 'scripts/route-dropflag.cjs'
+      - 'scripts/route-cases/**'
       - 'scripts/data/quest-holiday.json'
       - 'scripts/data/quest-reqs.json'
       - '.github/workflows/route-checks.yml'
@@ -65,6 +77,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: node scripts/check-route-lost.cjs "${BASE:-origin/main}"
+      # every quest your race and class can take: on the route, or left out with a reason (Jun 6 Dec, the pylons)
+      - name: On the route or a reason
+        run: node scripts/check-route-left.cjs
       # every route line against the game's rules (faction, class, level, pre-quests, order, log room, trips back to an
       # NPC you already visited): no problem the live routes don't have (Jun 3 Dec: "how do you make sure...")
       - name: Game rules
@@ -131,7 +146,7 @@ jobs:
               buttons) LVS=14,30,46 MAXA=30 node scripts/check-level-route-buttons.cjs "$ROUTES" ;;
               follow)  node scripts/check-level-route-follow.cjs "$ROUTES" ;;
               play)    PLAY=1 node scripts/check-level-route-follow.cjs "$ROUTES" ;;
-              trip)    STRIDE=60 node scripts/check-level-route-trip.cjs "$ROUTES" ;;
+              trip)    STRIDE=60 node scripts/check-level-route-trip.cjs "$ROUTES" && node scripts/check-level-route-onway.cjs "$ROUTES" ;;
             esac
           }
           # play presses at random: 3 rounds (SEED), so one unlucky round decides nothing (follow: 1, it takes ~30 min a round)
@@ -139,7 +154,7 @@ jobs:
           ok=1; T=""; L=""
           for s in $SEEDS; do SEED=$s OUTJ=/tmp/this-$s.json run_check || ok=0; T="$T,/tmp/this-$s.json"; L="$L,/tmp/live-$s.json"; done
           [ $ok = 1 ] && exit 0
-          [ "$CHECK" = trip ] && { echo "Trip rules must have 0 breaks (not compared with live)."; exit 1; }
+          [ "$CHECK" = trip ] && { echo "Trip rules and on-the-way hand-ins must have 0 breaks (not compared with live)."; exit 1; }
           for s in $SEEDS; do [ -f /tmp/this-$s.json ] || exit 1; done
           echo "::group::The same check on the live site (main)"
           git fetch --depth=1 origin main && git worktree add /tmp/live FETCH_HEAD

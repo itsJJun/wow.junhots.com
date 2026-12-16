@@ -183,6 +183,8 @@ def header(active_cat=None, active_tool=None, active_top=None):
                 cur_attr(cur == 'item'), ind(cur == 'item', 'ws-ind')))   # item pages (5 Dec)
             items.append('<a href="/rares/"%s title="Rares"><img src="%s" alt="" width="20" height="20"><span>Rares</span>%s</a>' % (
                 cur_attr(cur == 'rares'), icon_url('ability_hunter_snipershot'), ind(cur == 'rares', 'ws-ind')))   # rares (5 Dec)
+            items.append('<a href="/world-map/"%s title="World map"><img src="%s" alt="" width="20" height="20"><span>World map</span>%s</a>' % (
+                cur_attr(cur == 'world'), icon_url('inv_misc_map_01'), ind(cur == 'world', 'ws-ind')))   # world map (5 Dec, Wowhead idea #5)
         if 'leveling' in c['tools']:   # recipe pages (5 Dec): with the profession tools
             items.append('<a href="/recipe/"%s title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span>%s</a>' % (
                 cur_attr(cur == 'recipe'), ind(cur == 'recipe', 'ws-ind')))
@@ -195,6 +197,8 @@ def header(active_cat=None, active_tool=None, active_top=None):
         if 'demons' in c['tools']:   # class spells (5 Dec): with the class guides
             items.append('<a href="/class-spells/"%s title="Class spells"><img src="%s" alt="" width="20" height="20"><span>Class spells</span>%s</a>' % (
                 cur_attr(cur == 'spells'), icon_url('inv_misc_book_11'), ind(cur == 'spells', 'ws-ind')))
+            items.append('<a href="/hunter-pets/"%s title="Hunter pets"><img src="%s" alt="" width="20" height="20"><span>Hunter pets</span>%s</a>' % (
+                cur_attr(cur == 'pets'), icon_url('ability_hunter_pet_bear'), ind(cur == 'pets', 'ws-ind')))   # hunter pets (12 Dec, Wowhead gap list)
             items.append('<a href="/census/"%s title="Who plays"><img src="%s" alt="" width="20" height="20"><span>Who plays</span>%s</a>' % (
                 cur_attr(cur == 'who'), icon_url('inv_misc_groupneedmore'), ind(cur == 'who', 'ws-ind')))
     items.append('<div class="ws-glabel">Site</div>')
@@ -396,7 +400,11 @@ OWN_HEAD_ART = ('demons', 'warlock')
 def add_art(s, cat):
     if not cat or 'class="ws-headart"' in s: return s
     k = s.index('</div>', s.find('id="wsPop"')) + 6
-    return s[:k] + '\n<div class="ws-headart" style="--art:url(/assets/home/art-%s.webp)" aria-hidden="true"></div>' % cat['id'] + s[k:]
+    art = '/assets/home/art-%s.webp' % cat['id']
+    # The header art is a CSS background, so the browser only finds it after the stylesheet; on most pages it is the
+    # biggest thing on the first screen (LCP). A high-priority preload starts it with the HTML.
+    return (s[:k] + '\n<link rel="preload" as="image" href="%s" fetchpriority="high">' % art
+            + '\n<div class="ws-headart" style="--art:url(%s)" aria-hidden="true"></div>' % art + s[k:])
 
 
 def build_tool(t):
@@ -484,11 +492,13 @@ def build_home(updates):
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
     EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
                        ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True),
-                       ('/rares/', icon_url('ability_hunter_snipershot'), 'Rares', 'Spots and own loot', num(_count('rares/data/rares.json', 'r'), 'rares'), 'Every rare monster on WoW Forever: every spot it can be at, and its own loot.', True)],
+                       ('/rares/', icon_url('ability_hunter_snipershot'), 'Rares', 'Spots and own loot', num(_count('rares/data/rares.json', 'r'), 'rares'), 'Every rare monster on WoW Forever: every spot it can be at, and its own loot.', True),
+                       ('/world-map/', icon_url('inv_misc_map_01'), 'World map', 'Flights, boats, trainers', num(_count('world-map/data/world.json', 'F', lambda f: len(f['e'])), 'flight routes'), 'One map of both continents: flight routes, boats and zeppelins, dungeons, trainers, innkeepers and more, your faction only.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
              'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
+                        ('/hunter-pets/', icon_url('ability_hunter_pet_bear'), 'Hunter pets', 'Next rank, who teaches it', num(_count('hunter-pets/data/pets.json', 'b'), 'beasts'), 'Every tameable beast on WoW Forever: what your pet can learn at your level, and which beast teaches it.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
     # own pages that go before a tool: Auction house first of the gold tools
     PRE = {'tailoring': [('/auction-house/', icon_url('inv_misc_coin_02'), 'Auction house', 'Every price, every house', 'New prices every hour',
@@ -577,7 +587,7 @@ CREDITS = [
     # (name, url or None, what it gives the tools)
     ('MythicSim Forever engine', 'https://github.com/sage3648/mythicsim-forever-engine', 'Combat sims (MIT license) behind our own leveling stat weights on Gear upgrades.'),
     ('Forever Leveling BiS addon', None, 'Gear rules (ported from its scoring) behind Gear upgrades, and the stat weights for the enchant ranking on Enchants.'),
-    ('wago.tools', 'https://wago.tools/', 'Forever\'s own game data tables: item stats, icons, random suffixes and gear rules for Gear upgrades.'),
+    ('wago.tools', 'https://wago.tools/', 'Forever\'s own game data tables: item stats, icons, random suffixes and gear rules for Gear upgrades, and the profession art behind recipe titles.'),
     ('wowtbc.gg WoW Forever database', 'https://wowtbc.gg/warcraftforever/', 'Recipes, reagents, skill levels and trainer data for Profession leveling and the Craft finder.'),
     ('classicplus.io', 'https://classicplus.io/', 'The daily level census of Horde characters that Mat timing and the "level crowd" tags read.'),
     ('TradeSkillMaster public data', 'https://www.tradeskillmaster.com/', 'Horde PvP sale rates and price history in the Craft finder and Sell spare mats.'),
@@ -779,10 +789,10 @@ def build_db():
                                                                         og=og if os.path.exists(os.path.join(PUB, og[1:])) else None))
 def build_gather():
     """Gathering map (5 Dec, wowf.io idea #1): every herb and ore spot per zone, coloured by your skill, the game's
-    minimap pictures (real ground) when zoomed in. Drawn by /assets/gather.js from /gathering-map/data/ (scripts/gather_map.py)."""
+    minimap pictures (real ground) when zoomed in. Drawn by /assets/gather.js on the shared map /assets/mapbase.js from /gathering-map/data/ (scripts/gather_map.py)."""
     import gather_map; gather_map.main()
     body = ('<div id="gm" class="gm"><p class="gm-meta">Loading the map…</p></div>\n'
-            '<link rel="stylesheet" href="/assets/gather.css">\n<script src="/assets/gather.js" defer></script>')
+            '<link rel="stylesheet" href="/assets/gather.css">\n<script src="/assets/mapbase.js" defer></script>\n<script src="/assets/gather.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'gathering-map'), exist_ok=True)
     open(os.path.join(PUB, 'gathering-map/index.html'), 'w').write(
         own_page('/gathering-map/', 'Gathering map · WoW Forever', 'Every herb and ore spot on WoW Forever, zone by zone: coloured by your skill, '
@@ -794,6 +804,8 @@ def build_crates():
     you already have, and your faction's trade hub. Drawn by /assets/crates.js (with db.js's price and game-file helpers) from
     /waylaid-crates/data/crates.json (scripts/crates_data.py, run by hand: it reads the game's own files from the project files)."""
     body = ('<div id="dbp" class="hq-root"><div class="hq"><p class="hq-q">Loading…</p></div></div>\n'
+            # the crates and the hub map (NPC spots + map list): fetch them with the page, not after the scripts (site speed, 6 Dec: LCP)
+            '<link rel="preload" href="/waylaid-crates/data/crates.json" as="fetch" crossorigin>\n<link rel="preload" href="/data/npcs.json" as="fetch" crossorigin>\n<link rel="preload" href="/level-route/data/maps/mini.json" as="fetch" crossorigin>\n'
             '<link rel="stylesheet" href="/assets/quest.css">\n<link rel="stylesheet" href="/assets/db.css">\n<link rel="stylesheet" href="/assets/crates.css">\n'
             '<script src="/assets/trend.js" defer></script>\n<script src="/assets/crates.js" defer></script>\n<script src="/assets/db.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'waylaid-crates'), exist_ok=True)
@@ -836,6 +848,31 @@ def build_rares():
     open(os.path.join(PUB, 'rares/index.html'), 'w').write(add_art(page, CAT_OF.get('route')))
 
 
+def build_hunter_pets():
+    """Hunter pets (12 Dec, Wowhead gap list): every tameable beast on WoW Forever, what each family learns, the best rank
+    for your level and the beasts that teach it, and what Forever changed. Drawn by /assets/hunter-pets.js (on rares.css)
+    from /hunter-pets/data/pets.json (scripts/hunter_pets.py, run by hand)."""
+    body = ('<div id="hp" class="rr hp"><p class="rr-meta">Loading the hunter pets…</p></div>\n'
+            '<link rel="stylesheet" href="/assets/rares.css">\n<link rel="stylesheet" href="/assets/hunter-pets.css">\n<script src="/assets/hunter-pets.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'hunter-pets'), exist_ok=True)
+    page = own_page('/hunter-pets/', 'Hunter pets · WoW Forever', 'Every tameable beast on WoW Forever: what your pet can learn at your level, '
+                    'which beast teaches each rank and where to tame it, and what Forever changed from Classic.', body, active_top='pets')
+    open(os.path.join(PUB, 'hunter-pets/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
+
+
+def build_world():
+    """World map (5 Dec, Wowhead idea #5): both continents with layers you tick (flight routes, boats, zeppelins, tram,
+    dungeons, quest givers, rares, services, every trainer), your faction only, kept in the address. Drawn by
+    /assets/world.js on the shared map /assets/mapbase.js (and gather.css) from /world-map/data/world.json (scripts/world_map.py)."""
+    import world_map; world_map.main()
+    body = ('<div id="wm" class="gm wm"><p class="gm-meta">Loading the map…</p></div>\n'
+            '<link rel="stylesheet" href="/assets/gather.css">\n<link rel="stylesheet" href="/assets/world.css">\n<script src="/assets/mapbase.js" defer></script>\n<script src="/assets/world.js" defer></script>')
+    os.makedirs(os.path.join(PUB, 'world-map'), exist_ok=True)
+    page = own_page('/world-map/', 'World map · WoW Forever', 'One map of WoW Forever: every flight route, boat, zeppelin and the tram, dungeons, '
+                    'quest givers, rares, innkeepers, bankers and every trainer. Your faction only, and a link that keeps what you picked.', body, active_top='world')
+    open(os.path.join(PUB, 'world-map/index.html'), 'w').write(add_art(page, CAT_OF.get('route')))
+
+
 def build_ah():
     """Auction house (5 Dec, wowf.io idea #7): everything listed on one auction house in the game's categories, with its
     usual price, a 14 day line and the cheapest listings. Drawn by /assets/ah.js from Blizzard's hourly data (site.js
@@ -856,7 +893,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/', '/rares/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/', '/rares/', '/world-map/', '/hunter-pets/']
     paths += ['/item/', '/recipe/']
     for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
         try:
@@ -873,8 +910,19 @@ def build_seo(updates):
     urls = ''.join('<url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n' % (SITE, p, last) for p in paths)
     open(os.path.join(PUB, 'sitemap.xml'), 'w').write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s</urlset>\n' % urls)
-    open(os.path.join(PUB, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' % SITE)
+    open(os.path.join(PUB, 'robots.txt'), 'w').write(robots_txt())
     open(os.path.join(PUB, 'favicon.svg'), 'w').write(CREST)
+
+
+def robots_txt():
+    """AI crawlers may not read the site (16 Dec); everyone else may. The names come from src/aibots.js, the same list
+    the Worker blocks by User-Agent. scripts/check-site.cjs ("aibots") checks the two stay the same."""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'aibots.js')).read()
+    names = re.findall(r"^  '([^']+)',$", src.split('export const AI_BOTS = [', 1)[1].split('];', 1)[0], re.M)
+    assert len(names) > 20, 'src/aibots.js: AI_BOTS list not found'
+    return ('# AI crawlers and scrapers: please stay out (the site also answers them 403).\n'
+            + ''.join('User-agent: %s\n' % n for n in names) + 'Disallow: /\n\n'
+            + '# Everyone else, search engines included: welcome.\nUser-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n' % SITE)
 
 
 def main():
@@ -906,6 +954,8 @@ def main():
     build_crates()
     build_ah()
     build_rares()
+    build_hunter_pets()
+    build_world()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data
     print('Done: %s' % PUB)
