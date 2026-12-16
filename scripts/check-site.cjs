@@ -38,6 +38,7 @@
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
+//   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
@@ -2334,6 +2335,37 @@ print(json.dumps([
     });
     Math.abs(r.d - r.i) < 0.5 && Math.abs(r.o - r.oi) > 1 ? ok('headdigits', '/' + u, 'heading digits are Inter 300 at 95%, letters stay Marcellus')
       : fail('headdigits', '/' + u, 'heading font: ' + JSON.stringify(r));
+    await pg.context().close();
+  }
+
+  // ---- wl60: Warlock guide level 60 builds (16 Dec, board item): 51 points each, Forever's row and prerequisite rules hold,
+  // every point says why, and the Talent planner link opens the same build ----
+  console.log('wl60: Warlock level 60 builds');
+  {
+    const p = 'warlock-guide/', pg = await newPage();
+    await pg.goto(BASE + p + '#talents', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#e60Trees .tile')).length > 0, 10000);
+    for (const b of ['raid', 'dungeon']) {
+      await pg.click(`[data-e60="${b}"]`); await pg.waitForTimeout(100);
+      const r = await pg.evaluate(() => {
+        const rk = {}, bad = [];
+        document.querySelectorAll('#e60Trees .tile').forEach(t => { const m = t.getAttribute('aria-label').match(/^(.*) (\d+) of (\d+)$/); const n = +m[2]; if (n) { rk[m[1]] = n; if (!t.dataset.te || t.dataset.te === 'Not in this build') bad.push('no reason: ' + m[1]); } });
+        const tp = {}; Object.entries(rk).forEach(([n, v]) => { const t = TAL[n]; tp[t.tree] = (tp[t.tree] || 0) + v; });
+        Object.entries(rk).forEach(([n, v]) => { const t = TAL[n]; const below = Object.entries(rk).filter(([k]) => TAL[k].tree === t.tree && TAL[k].row < t.row).reduce((a, [, x]) => a + x, 0);
+          if (below < t.req) bad.push(`${n} needs ${t.req} points above, has ${below}`); if (v > t.max) bad.push(n + ' over max'); });
+        if (rk['Soul Link'] && rk['Demonic Sacrifice'] !== 1) bad.push('Soul Link without Demonic Sacrifice');
+        if (rk['Demonic Pact'] && rk['Soul Link'] !== 1) bad.push('Demonic Pact without Soul Link');
+        const sum = Object.values(rk).reduce((a, x) => a + x, 0), link = document.querySelector('#e60Top a').getAttribute('href');
+        return { sum, bad, pts: ['Affliction', 'Demonology', 'Destruction'].map(t => tp[t] || 0).join('/'), head: document.querySelector('#e60Top .pts').firstChild.textContent.replace(/\s/g, ''), link, rot: document.querySelectorAll('#e60Rot .rot-step img[src=""]').length };
+      });
+      r.sum === 51 && !r.bad.length && r.pts === r.head && !r.rot ? ok('wl60', '/' + p, `${b}: ${r.pts}, 51 points, rows and prerequisites hold, every point has a reason, rotation icons drawn`)
+        : fail('wl60', '/' + p, b + ' ' + JSON.stringify(r));
+      const pl = await newPage();
+      await pl.goto(BASE + r.link.replace(/^\//, ''), { waitUntil: 'load' }); await pl.waitForTimeout(800);
+      const tpts = await pl.evaluate(() => [...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'));
+      tpts === r.pts ? ok('wl60', r.link, `${b}: the Talent planner opens the same ${tpts}`) : fail('wl60', r.link, `${b}: planner shows ${tpts}, guide ${r.pts}`);
+      await pl.context().close();
+    }
+    pg.errs.length ? fail('wl60', '/' + p, pg.errs.join(' | ')) : ok('wl60', '/' + p, 'no script errors');
     await pg.context().close();
   }
 

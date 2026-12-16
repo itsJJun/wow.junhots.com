@@ -1,6 +1,15 @@
 [
   {
     "date": "2026-12-16",
+    "kind": "new",
+    "title": "Warlock guide: level 60 raid and dungeon builds",
+    "text": "The Warlock guide's Talents tab now has our own level 60 builds, worked out from WoW Forever's game files: a Raid build (2/31/18: sacrifice the Succubus, keep the Imp out, Searing Pain as the main spell) and a Dungeon build with 5 points moved for packs. Hover any talent to see why it is there. The boss rotation, and how it compares with the Shadow Bolt build, are right below.",
+    "image": "/assets/updates/2026-12-16-warlock-60.webp",
+    "link": "/warlock-guide/#talents",
+    "linkText": "Open the Warlock guide"
+  },
+  {
+    "date": "2026-12-16",
     "kind": "fix",
     "title": "Calmer Next card and Gear marks",
     "text": "The Level route's Next card has a gold frame instead of a side stripe, and the green upgrade dots on Gear's phone bar no longer glow."
