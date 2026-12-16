@@ -347,9 +347,12 @@ def check_static(d, fp, rep, others):
                     if ev in FORBIDDEN_EVENTS or ev.startswith(FORBIDDEN_PREFIX) or \
                             (ev.startswith('UNIT_') and ev not in UNIT_OK and 'RegisterUnitEvent' not in ln):
                         rep.err(f'{at}: asks for the event {ev}, which WoW Forever refuses to addons (login popup)')
-                    elif ev in GONE_EVENTS:
-                        rep.err(f'{at}: asks for the event {ev}, which WoW Forever never sends (removed from the game); '
-                                f'ask for {GONE_EVENTS[ev]}')
+            # (review) a gone event's name anywhere in code, not only near a registration: names sit on the next line of
+            # a multi-line list, in single quotes, in a key table or a table made far above (comments are stripped)
+            for ev in re.findall(r'["\']([A-Z][A-Z0-9_]+)["\']', ln):
+                if ev in GONE_EVENTS:
+                    rep.err(f'{at}: names the event {ev}, which WoW Forever never sends (removed from the game); '
+                            f'ask for {GONE_EVENTS[ev]}')
             for api, (owner, use) in SLICED_ONLY.items():
                 if fp['addon'] != owner and re.search(r'\b' + re.escape(api) + r'\b', ln):
                     rep.err(f'{at}: uses {api}, which can take over a second per call and freezes the game when called '
