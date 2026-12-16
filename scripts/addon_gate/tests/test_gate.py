@@ -44,6 +44,8 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    "function X(" inside the cvar-guarded do blocks: the extractor reads both forms
   rounded_roll     6 Dec: Junhots Market 0.9.75 price ticker rounded its own place every frame: at 90+ fps it stood
                    still, then lurched ("this part freezes and lags a lot"); _ok: exact place kept, only the drawn one rounded
+  gone_event       16 Dec: Junhots Market's disenchant skill re-check listened for LEARNED_SPELL_IN_TAB, which Forever
+                   never sends (removed in 12.0): learning Disenchant was not seen at once; _ok: LEARNED_SPELL_IN_SKILL_LINE
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
 """
@@ -224,6 +226,12 @@ f:SetScript("OnEvent", function()
 end)'''}, None),
     'forbidden_event': ({'Core.lua': 'local f = CreateFrame("Frame")\nf:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")'},
                         'COMBAT_LOG_EVENT_UNFILTERED'),
+    'gone_event': ({'Core.lua': 'local f = CreateFrame("Frame")\n'
+                                'for _, ev in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB" }) do pcall(f.RegisterEvent, f, ev) end'},
+                   'LEARNED_SPELL_IN_TAB'),
+    'gone_event_ok': ({'Core.lua': 'local f = CreateFrame("Frame")\n'
+                                   'for _, ev in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE" }) do f:RegisterEvent(ev) end'},
+                      None),
     'missing_api': ({'Core.lua': '''
 local f = CreateFrame("Frame")
 f:RegisterEvent("QUEST_COMPLETE")

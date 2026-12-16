@@ -36,6 +36,10 @@ FORBIDDEN_EVENTS = {'COMBAT_LOG_EVENT_UNFILTERED', 'COMBAT_LOG_EVENT', 'INSTANCE
                     'CHAT_MSG_RAID_BOSS_WHISPER', 'RAID_BOSS_EMOTE', 'RAID_BOSS_WHISPER', 'UNIT_DIED', 'UNIT_DESTROYED',
                     'PARTY_KILL'}
 FORBIDDEN_PREFIX = ('SPELL_', 'SWING_', 'RANGE_', 'DAMAGE_SHIELD', 'ENVIRONMENTAL_')
+# events this client never sends (removed from the game; not in its own API docs, Blizzard_APIDocumentationGenerated):
+# asking for one does nothing, or errors "unknown event" unless pcall'd. name -> what to ask for instead
+# (16 Dec, Gear thread: Market's Core.lua disenchant re-check listened for LEARNED_SPELL_IN_TAB, removed in 12.0)
+GONE_EVENTS = {'LEARNED_SPELL_IN_TAB': 'LEARNED_SPELL_IN_SKILL_LINE'}
 # events proven fine in game from an addon (wow-forever-restricted-api memory)
 UNIT_OK = {'UNIT_SPELLCAST_SUCCEEDED', 'UNIT_INVENTORY_CHANGED', 'UNIT_PET', 'UNIT_NAME_UPDATE', 'UNIT_QUEST_LOG_CHANGED',
            'UNIT_AURA', 'UNIT_LEVEL', 'UNIT_MODEL_CHANGED', 'UNIT_PORTRAIT_UPDATE', 'UNIT_SPELLCAST_START',
@@ -343,6 +347,9 @@ def check_static(d, fp, rep, others):
                     if ev in FORBIDDEN_EVENTS or ev.startswith(FORBIDDEN_PREFIX) or \
                             (ev.startswith('UNIT_') and ev not in UNIT_OK and 'RegisterUnitEvent' not in ln):
                         rep.err(f'{at}: asks for the event {ev}, which WoW Forever refuses to addons (login popup)')
+                    elif ev in GONE_EVENTS:
+                        rep.err(f'{at}: asks for the event {ev}, which WoW Forever never sends (removed from the game); '
+                                f'ask for {GONE_EVENTS[ev]}')
             for api, (owner, use) in SLICED_ONLY.items():
                 if fp['addon'] != owner and re.search(r'\b' + re.escape(api) + r'\b', ln):
                     rep.err(f'{at}: uses {api}, which can take over a second per call and freezes the game when called '
