@@ -45,6 +45,8 @@
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
 //   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 on its own
 //            routes; plain pages never run the Worker (16 Dec outage: free plan cap); browsers, search engines, jobs get in
+//   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, no trainer rank of a talent you lack, Keep up card, city teleports and race spells per faction, pet ranks a beast
+//            teaches, level and faction in the address, linked in every page's menu, fits a phone
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
@@ -1088,7 +1090,11 @@ print(json.dumps([
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const pg = await newPage();
     await pg.goto(BASE, { waitUntil: 'load' });
-    const nw = await pg.$$eval('.ws-tc .new', e => e.map(x => parseFloat(getComputedStyle(x).fontSize)));
+    // (19 Dec) the New tags leave the home page by themselves two weeks after launch (build_site NEW_UNTIL): with none left,
+    // a tag is put on the first card here, so the check still measures the badge style
+    const nw = await pg.evaluate(() => { let e = [...document.querySelectorAll('.ws-tc .new')];
+      if (!e.length && document.querySelector('.ws-tc')) { const t = document.createElement('span'); t.className = 'new'; t.textContent = 'New'; document.querySelector('.ws-tc').appendChild(t); e = [t]; }
+      return e.map(x => parseFloat(getComputedStyle(x).fontSize)); });
     nw.length && nw.every(v => v >= 11) ? ok('readfix', '/', `${nw.length} "New" badges at ${nw[0]}px`) : fail('readfix', '/', '"New" badges: ' + JSON.stringify(nw));
     const lg = await pg.evaluate(() => { document.documentElement.classList.add('ws-owner'); const a = document.querySelector('.ws-foot .ws-login'); if (!a) return null; const s = getComputedStyle(a); return { c: s.color, o: +s.opacity }; });
     if (lg) { const m = lg.c.match(/[\d.]+/g).map(Number), bg = [17, 14, 11], mix = m.slice(0, 3).map((v, i) => Math.round(v * lg.o + bg[i] * (1 - lg.o)));
@@ -2198,6 +2204,71 @@ print(json.dumps([
     await pg.close();
   }
 
+  // ---- cguide: class leveling guides (16 Dec board item, Hunter first): one talent a level, notes only once you have the spell,
+  //      the pet's best rank is one a beast can teach, the address keeps level and faction, every page links it, fits a phone ----
+  console.log('cguide: class leveling guides');
+  for (const cls of fs.readdirSync(ROOT).filter(d => /^[a-z]+-guide$/.test(d) && fs.existsSync(path.join(ROOT, d, 'data', 'guide.json')))) {
+    const G = JSON.parse(fs.readFileSync(path.join(ROOT, cls, 'data', 'guide.json'), 'utf8')), bad = [], lv = {};
+    for (const p of G.plan) for (let l = p[0]; l <= p[1]; l++) { if (lv[l]) bad.push('two talents at ' + l); lv[l] = p[2]; }
+    for (let l = 10; l <= 60; l++) if (!lv[l]) bad.push('no talent at ' + l);
+    for (const f of ['H', 'A']) { const r = (G.road || {})[f] || []; if (G.roadName && !r.length) bad.push('no weapons for ' + f); r.forEach((x, i) => { if (i && x[0] <= r[i - 1][0]) bad.push(f + ' weapons out of order at ' + x[0]); }); }
+    for (const b of G.bands) for (const n of b.notes) for (const m of n.matchAll(/\{([^}]+)\}/g)) if (!(m[1] in G.known)) bad.push('unknown spell ' + m[1]);
+    // (19 Dec) the trainer never sells a rank of a talent you don't have yet: Counterattack and Sniper Shot ranks showed for Beast Mastery
+    const talName = new Set(G.trees.flatMap(t => t.nodes.map(n => n[0]))), first = {};
+    for (const p of G.plan) if (!(p[2] in first)) first[p[2]] = p[0];
+    for (const [l, rows] of Object.entries(G.train)) for (const r of rows) if (talName.has(r[0]) && !(first[r[0]] <= +l)) bad.push(`trainer sells ${r[0]} ${r[2]} at ${l}, talent ${first[r[0]] ? 'taken at ' + first[r[0]] : 'never taken'}`);
+    !bad.length ? ok('cguide', `/${cls}/data/guide.json`, `${G.name}: a talent every level 10 to 60, ${Object.keys(G.train).length} trainer visits, weapons in order for both factions`) : fail('cguide', `/${cls}/data/guide.json`, bad.slice(0, 4).join(' | '));
+    const menu = fs.readdirSync(ROOT, { recursive: true }).filter(f => f.endsWith('.html') && /href="\/class-spells\/"/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+    const noLink = menu.filter(f => !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`href="/${cls}/"`));
+    !noLink.length ? ok('cguide', `/${cls}/`, `in the side menu of all ${menu.length} pages`) : fail('cguide', `/${cls}/`, 'no menu link on ' + noLink.slice(0, 4).join(', '));
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => { const q = s => [...document.querySelectorAll(s)];
+      return { tal: (document.querySelector('#cg-now .cg-card h3') || {}).textContent || '', steps: q('#cg-now .cg-rs b').map(b => b.textContent),
+        rules: q('#cg-now .cg-rules li').map(l => l.textContent), raw: /\{[A-Z][^}]*\}|\(\d+\)/.test((document.getElementById('cg') || {}).textContent || ''),
+        pets: q('#cg-now .cg-pr').map(p => [(p.querySelector('b') || {}).textContent, !!p.querySelector('small')]), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    const open = async (u) => { await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000); return st(); };
+    // level 25: the talent of that level, the hawk fight, the Rapid Fire note (26) not yet; at 26 it shows
+    let s = await open(`${cls}/?l=25&f=H`), s26 = await open(`${cls}/?l=26&f=H`);
+    const r25 = s.rules.join(' '), want = lv[25];
+    s.tal === want && s.steps.length >= 3 && !s.raw && !/Rapid Fire/.test(r25) && (G.cls !== 'HUNTER' || s26.rules.some(r => /Rapid Fire/.test(r))) && !pg.errs.length && !pg.missing.length
+      ? ok('cguide', `/${cls}/?l=25`, `${want}, ${s.steps.length} fight steps, a note shows only once you have its spell`) : fail('cguide', `/${cls}/?l=25`, JSON.stringify({ s, r26: s26.rules, errs: pg.errs, missing: pg.missing }).slice(0, 300));
+    if (!G.pets && (G.keep || []).length) {   // (19 Dec, Paladin) the Keep up card in the pet's place: what you have at that level, nothing past its last level
+      const want = l => G.keep.filter(x => x[1] <= l && !(x[3] < l)).map(x => x[0] + '|' + x[2]);
+      const got = [];
+      for (const l of [10, 22, 23, 60]) { s = await open(`${cls}/?l=${l}&f=A`); const g = await pg.evaluate(() => [...document.querySelectorAll('#cg-now .cg-pr')].map(p => p.querySelector('b').textContent + '|' + (p.querySelector('small') || {}).textContent)); got.push([l, g.join(','), want(l).join(',')]); }
+      const off = got.filter(x => x[1] !== x[2] || !x[1]);
+      !off.length ? ok('cguide', `/${cls}/ (keep up)`, `Keep up card right at 10/22/23/60: ${got[3][1].split(',').length} at 60`) : fail('cguide', `/${cls}/ (keep up)`, JSON.stringify(off).slice(0, 300));
+    }
+    const sided = Object.entries(G.train).filter(([, rows]) => rows.some(r => r[4]));
+    if (sided.length) {   // (19 Dec, Mage, Priest) a city teleport, portal or race's priest spell shows only to its own faction, a race spell tagged with its race
+      const bad = [];
+      for (const [l] of sided) for (const f of ['H', 'A']) {
+        await open(`${cls}/?l=${l}&f=${f}`);
+        const rows = await pg.evaluate(() => [...document.querySelectorAll('#cg-now .cg-card')].filter(c => /Trainer/.test((c.querySelector('.k') || {}).textContent)).flatMap(c => [...c.querySelectorAll('.cg-list > div')].map(d => [d.querySelector('b').textContent, d.textContent])));
+        const names = rows.map(r => r[0]), want = G.train[l].filter(r => !r[4] || r[4] === f).map(r => r[0]);
+        const tag = G.train[l].filter(r => r[5] && (!r[4] || r[4] === f) && !rows.some(x => x[0] === r[0] && x[1].includes(r[5] + ' only')));   // a race's own spell says whose
+        if (names.some(n => G.train[l].some(r => r[0] === n && r[4] && r[4] !== f)) || want.some(n => !names.includes(n)) || tag.length) bad.push(`${l}${f}: ${names.join(', ')}`);
+      }
+      !bad.length ? ok('cguide', `/${cls}/ (trainer side)`, `city teleports, portals and race spells only for their own faction (race spells tagged) at ${sided.length} trainer levels`) : fail('cguide', `/${cls}/ (trainer side)`, bad.slice(0, 3).join(' | '));
+    }
+    if (G.pets) {   // every pet rank offered can be taught by a beast of your side (Bite 8 has none on Forever: Bite 7 at 60)
+      const all = [];
+      for (const l of [10, 25, 42, 60]) for (const f of ['H', 'A']) { s = await open(`${cls}/?l=${l}&f=${f}`); all.push(...s.pets.map(p => [l + f, ...p])); }
+      const noT = all.filter(p => !p[2]);
+      all.length && !noT.length ? ok('cguide', `/${cls}/ (pet)`, `${all.length} best ranks at 10/25/42/60, both factions, each with a beast that teaches it`) : fail('cguide', `/${cls}/ (pet)`, JSON.stringify(noT.length ? noT : all).slice(0, 300));
+    }
+    // the + button moves the level and the address keeps it
+    await open(`${cls}/?l=30&f=A`); await pg.click('.cg-step button[data-d="1"]'); await pg.waitForTimeout(200);
+    const u = new URL(pg.url()), lvNow = await pg.inputValue('#cgLv');
+    u.searchParams.get('l') === '31' && u.searchParams.get('f') === 'A' && lvNow === '31' ? ok('cguide', `/${cls}/?l=30`, '+ goes to 31, the address keeps level and faction') : fail('cguide', `/${cls}/?l=30`, pg.url() + ' level ' + lvNow);
+    // phone: every tab fits 390 px
+    await pg.setViewportSize({ width: 390, height: 844 });
+    const wide = [];
+    for (const t of ['now', 'rotation', 'talents', 'pets', 'gear', 'dungeons', 'macros', 'race']) { await pg.goto(BASE + `${cls}/?l=60&f=H#${t}`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000); if ((await st()).wide) wide.push(t); }
+    !wide.length ? ok('cguide', `/${cls}/ (phone)`, 'every tab fits a 390px phone') : fail('cguide', `/${cls}/ (phone)`, 'too wide: ' + wide.join(', '));
+    await pg.context().close();
+  }
+
   // ---- world: the World map (5 Dec, Wowhead idea #5; Jun: "the wowhead one has a full path of the zep boat"): every layer, boats and zeppelins drawn ----
   console.log('world: the World map: flights, boats, zeppelins, trainers, services');
   {
@@ -2421,7 +2492,7 @@ print(json.dumps([
       const r = await pg.evaluate(() => {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
+        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /-guide\/|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
           artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main'),
           // the art is the biggest thing on a phone's first screen on most pages (LCP), and CSS finds it late: the page preloads it (speed, 6 Dec)
           pre: !art || [...document.querySelectorAll('link[rel=preload][as=image]')].some(l => l.getAttribute('fetchpriority') === 'high' && art.style.getPropertyValue('--art').includes(l.getAttribute('href'))) };
@@ -3549,13 +3620,15 @@ print(json.dumps([
     const nm = await a.textContent();
     // a late scroll or redraw closes a card already open, and the card only opens when the pointer comes onto the name
     // (mouseover): every so often move off the name and back on until its card shows. diag says what was under the pointer.
-    let k = 0, diag = '';
-    const tip = await until(pg, async () => {
+    let k = 0, diag = '', seen = '';
+    await until(pg, async () => {
       if (k++ % 4 === 0) { b = await pg.locator('a.matl:visible').first().boundingBox(); if (b) { await pg.mouse.move(2, 2); await pg.mouse.move(b.x + 30, b.y + b.height / 2, { steps: 3 });
         diag = await pg.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return (e ? e.tagName + '.' + e.className : 'none') + ' npc:' + !!window.WSNPC + ' y:' + Math.round(scrollY); }, [b.x + 30, b.y + b.height / 2]); } }
-      return pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim());
+      const t = await pg.evaluate(() => (document.querySelector('.ws-npc') || {}).innerText || '');
+      if (t.includes(nm.trim())) seen = t;
+      return !!seen;
     }, 12000);
-    const tt = tip ? await pg.evaluate(() => document.querySelector('.ws-npc').innerText) : '';
+    const tt = seen;   // (19 Dec) the text as the card showed it: a late scroll can close the card right after (CI read it empty a moment later)
     n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
       : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"; under the pointer: ${diag}`);
     await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
