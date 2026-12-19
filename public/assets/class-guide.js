@@ -91,9 +91,15 @@
   // ---------------------------------------------------------------- stats (our stat weights, in attack power)
   var SN = { agi: ['Agility', 'spell_holy_blessingofagility'], str: ['Strength', 'spell_nature_strength'], atkpwr: ['Attack power', 'ability_warrior_battleshout'],
     critPct: ['Crit chance', 'ability_criticalstrike'], hitPct: ['Hit chance', 'ability_marksmanship'], sta: ['Stamina', 'spell_holy_wordfortitude'],
-    int: ['Intellect', 'spell_holy_magicalsentry'], spi: ['Spirit', 'spell_holy_divinespirit'] };
+    int: ['Intellect', 'spell_holy_magicalsentry'], spi: ['Spirit', 'spell_holy_divinespirit'],
+    splpwr: ['Spell power', 'spell_nature_starfall'], spldmg: ['Spell damage', 'spell_fire_flamebolt'], splheal: ['Healing', 'spell_holy_flashheal'],
+    frosplpwr: ['Frost damage', 'spell_frost_frostbolt02'], firsplpwr: ['Fire damage', 'spell_fire_flamebolt'], arcsplpwr: ['Arcane damage', 'spell_nature_starfall'],
+    shasplpwr: ['Shadow damage', 'spell_shadow_shadowbolt'], natsplpwr: ['Nature damage', 'spell_nature_lightning'], holsplpwr: ['Holy damage', 'spell_holy_holybolt'],
+    manargn: ['Mana per 5 sec', 'spell_shadow_siphonmana'] };
+  var CAST = false;   // set on load: a staff caster, whose weapon is worth its stats, not its DPS
+  function spellW(w) { return !!(w.splpwr && !w.atkpwr && !w.rgdatkpwr); }   // a caster's weights: a stat is worth so much spell power
   function weightsAt(l) { for (var i = 0; i < D.stats.length; i++) if (l <= D.stats[i][0]) return D.stats[i][1]; return D.stats[D.stats.length - 1][1]; }
-  function bestStat(l) { var w = weightsAt(l), b = null; ['agi', 'str', 'sta', 'int', 'spi'].forEach(function (k) { if (w[k] && (!b || w[k] > w[b])) b = k; }); return b ? [SN[b][0], SN[b][1]] : ['', '']; }
+  function bestStat(l) { var w = weightsAt(l), b = null; if (spellW(w)) return SN.splpwr; ['agi', 'str', 'sta', 'int', 'spi'].forEach(function (k) { if (w[k] && (!b || w[k] > w[b])) b = k; }); return b ? [SN[b][0], SN[b][1]] : ['', '']; }
 
   // ---------------------------------------------------------------- My level
   function cardTalent() {
@@ -107,22 +113,26 @@
       (nx.length ? '<div class="cg-list"><b>Coming up</b>' + nx.map(function (l) { var q = byLv[l], tt = TAL[q.name]; return '<div>' + img(tt.ic, 's') + 'Lvl ' + l + ': ' + esc(q.name) + ' ' + q.rank + '/' + tt.max + '</div>'; }).join('') + '</div>' :
         '<div class="cg-list"><b>All ' + (L - 9) + ' points spent: ' + split(L).join(' / ') + '</b><div>' + img(D.spec.icon, 's') + 'Your ' + esc(D.spec.name) + ' build is done.</div></div>') + '</div>';
   }
-  function trainLevels() { return Object.keys(D.train).map(Number).sort(function (a, b) { return a - b; }); }
+  function myRace() { var w = window.WFCHAR ? WFCHAR.get() : {}; return String(w.race || '').toLowerCase(); }
+  // a city teleport is one faction's; a priest racial spell only its races' (all of them shown, tagged, until your character file says your race)
+  function TR(l) { var me = myRace(), r = (D.train[l] || []).filter(function (x) { return (!x[4] || x[4] === FAC) && (!x[5] || !me || x[5].toLowerCase().split(', ').indexOf(me) >= 0); }); return r.length ? r : null; }   // a city teleport is one faction's
+  function trainLevels() { return Object.keys(D.train).map(Number).filter(TR).sort(function (a, b) { return a - b; }); }
   function cardTrainer() {
-    var lv = trainLevels(), now = D.train[L], nxt = lv.filter(function (l) { return l > L; });
-    var list = function (rows) { return '<div class="cg-list">' + rows.map(function (r) { return '<div' + tipA(r[0], r[2], D.text[r[0]] || '') + '>' + img(r[1], 's') + '<b>' + esc(r[0]) + '</b>' + (r[2] ? ' <span>' + esc(r[2].replace('Rank ', 'rank ')) + '</span>' : '') + '<span style="margin-left:auto">' + coin(r[3]) + '</span></div>'; }).join('') + '</div>'; };
-    var sum = function (rows) { return rows.reduce(function (a, r) { return a + (r[3] || 0); }, 0); };
+    var lv = trainLevels(), now = TR(L), nxt = lv.filter(function (l) { return l > L; });
+    var list = function (rows) { return '<div class="cg-list">' + rows.map(function (r) { return '<div' + tipA(r[0], r[2], D.text[r[0]] || '') + '>' + img(r[1], 's') + '<b>' + esc(r[0]) + '</b>' + (r[5] && !myRace() ? ' <span>' + esc(r[5]) + ' only</span>' : r[2] ? ' <span>' + esc(r[2].replace('Rank ', 'rank ')) + '</span>' : '') + '<span style="margin-left:auto">' + coin(r[3]) + '</span></div>'; }).join('') + '</div>'; };
+    var sum = function (rows) { return rows.reduce(function (a, r) { return a + (r[5] && !myRace() ? 0 : r[3] || 0); }, 0); };   // another race's spell isn't yours to buy
     var h = '<div class="cg-card"><span class="k">Trainer</span>';
     if (now) h += '<div class="cg-big"><i class="wf-i wf-i-trainer"></i><h3>Go train now: ' + now.length + ' new</h3></div>' + list(now) + '<p class="mut" style="font-size:12px">All of it: ' + coin(sum(now)) + '</p>';
     else h += '<div class="cg-big"><i class="wf-i wf-i-trainer"></i><h3>Nothing new at ' + L + '</h3></div>' +
-      (nxt.length ? '<p class="mut" style="font-size:12px;margin:0">Next visit, level <b style="color:var(--ink)">' + nxt[0] + '</b>:</p><div class="cg-soon">' + list(D.train[nxt[0]]) + '</div>' : '');
-    if (nxt.length && now) h += '<p class="mut" style="font-size:12px">Next visit: level <b style="color:var(--ink)">' + nxt[0] + '</b>, ' + D.train[nxt[0]].length + ' new for ' + coin(sum(D.train[nxt[0]])) + '</p>';
-    else if (nxt.length) h += '<p class="mut" style="font-size:12px">All of it: ' + coin(sum(D.train[nxt[0]])) + '</p>';
+      (nxt.length ? '<p class="mut" style="font-size:12px;margin:0">Next visit, level <b style="color:var(--ink)">' + nxt[0] + '</b>:</p><div class="cg-soon">' + list(TR(nxt[0])) + '</div>' : '');
+    if (nxt.length && now) h += '<p class="mut" style="font-size:12px">Next visit: level <b style="color:var(--ink)">' + nxt[0] + '</b>, ' + TR(nxt[0]).length + ' new for ' + coin(sum(TR(nxt[0]))) + '</p>';
+    else if (nxt.length) h += '<p class="mut" style="font-size:12px">All of it: ' + coin(sum(TR(nxt[0]))) + '</p>';
     return h + '</div>';
   }
   function roadAt(l) { var r = (D.road || {})[FAC] || [], c = -1; r.forEach(function (x, i) { if (x[0] <= l) c = i; }); return [r, c]; }
   function wline(x) {   // [lv, id, name, icon, q, kind, where, dps, speed, stats, slug, score]
-    var st = Object.keys(x[9] || {}).filter(function (k) { return SN[k]; }).map(function (k) { return '+' + x[9][k] + (/Pct$/.test(k) ? '% ' : ' ') + SN[k][0]; });
+    var st = Object.keys(x[9] || {}).filter(function (k) { return SN[k]; }).sort(function (a, b) { return CAST ? /spl/.test(b) - /spl/.test(a) : 0; }).map(function (k) { return (x[9][k] < 0 ? '' : '+') + x[9][k] + (/Pct$/.test(k) ? '% ' : ' ') + SN[k][0]; });
+    if (CAST) return st.join(', ');
     return x[7].toFixed(1) + ' DPS, ' + x[8].toFixed(1) + ' speed' + (st.length ? ', ' + st.join(', ') : '');
   }
   function cardWeapon() {
@@ -171,15 +181,15 @@
   var PETIC = 'ability_hunter_beastcall';
   function steps(l) {
     var b = bandAt(l), mk = function (n, s) { return [n === 'Pet' ? 'Send your pet' : n, s, n === 'Pet' ? PETIC : D.icon[n], n === 'Pet' ? '' : n]; };
-    var ok = function (n) { return n === 'Pet' ? l >= 10 : (D.known[n] || 99) <= l; };
+    var ok = function (n, to) { return (to == null || l <= to) && (n === 'Pet' ? l >= 10 : (D.known[n] || 99) <= l); };   // a step may end at a level (its 3rd item)
     if (MODE === 'one') return b.one.map(function (x) { return mk(x[0], x[1]); });
     if (MODE === 'two') {
       if (l < D.two.from) return null;
       return D.two.steps.map(function (x) { (D.two.swap || []).forEach(function (w) { if (l >= w[0] && x[0] === w[1]) x = [w[2], w[3]]; }); return x; })
-        .filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); });
+        .filter(function (x) { return ok(x[0], x[2]); }).map(function (x) { return mk(x[0], x[1]); });
     }
     var p = D.pack.steps.map(function (x) { (D.pack.swap || []).forEach(function (w) { if (l >= w[0] && x[0] === w[1]) x = [w[2], w[3]]; }); return x; })
-      .filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); });
+      .filter(function (x) { return ok(x[0], x[2]); }).map(function (x) { return mk(x[0], x[1]); });
     D.pack.from30.forEach(function (x) { if (l >= x[1]) p.splice(p.length - 1, 0, mk(x[0], x[2])); });
     return p;
   }
@@ -268,15 +278,15 @@
 
   // ---------------------------------------------------------------- Gear
   function drawGear() {
-    var rc = roadAt(L), r = rc[0], c = rc[1], w = weightsAt(L), base = w.rgdatkpwr || w.atkpwr || 1, el = document.getElementById('cg-gear');
+    var rc = roadAt(L), r = rc[0], c = rc[1], w = weightsAt(L), base = (spellW(w) && w.splpwr) || w.rgdatkpwr || w.atkpwr || 1, unit = spellW(w) ? 'spell power' : (w.rgdatkpwr ? 'ranged ' : '') + 'attack power', el = document.getElementById('cg-gear');
     var rows = r.map(function (x, i) {
       return '<div class="cg-r' + (i === c ? ' cur' : i < c ? ' past' : '') + '"><span class="lv">' + x[0] + '</span>' + img(x[3], 'm') + '<div><h3><a class="it q' + x[4] + '" href="/item/' + x[1] + '/' + esc(x[10]) + '">' + esc(x[2]) + '</a>' +
-        (i === c ? '<span class="cg-pill lit">Best now</span>' : i === c + 1 ? '<span class="cg-pill ghost">Next</span>' : '') + '</h3><p>' + esc(x[5]) + ': ' + esc(x[6]) + '</p></div><div class="x">' + x[7].toFixed(1) + ' DPS<small>' + esc(wline(x).split(', ').slice(1).join(', ')) + '</small></div></div>';
+        (i === c ? '<span class="cg-pill lit">Best now</span>' : i === c + 1 ? '<span class="cg-pill ghost">Next</span>' : '') + '</h3><p>' + esc(x[5]) + ': ' + esc(x[6]) + '</p></div><div class="x">' + (CAST ? esc(wline(x).split(', ')[0]) + '<small>' + esc(wline(x).split(', ').slice(1).join(', ')) : x[7].toFixed(1) + ' DPS<small>' + esc(wline(x).split(', ').slice(1).join(', '))) + '</small></div></div>';
     }).join('');
-    var pts = ['agi', 'str', 'sta', 'int', 'spi'].filter(function (k) { return w[k] > 0.05; }).sort(function (a, b) { return w[b] - w[a]; });
+    var pts = ['agi', 'str', 'sta', 'int', 'spi'].concat(spellW(w) ? ['manargn'] : []).filter(function (k) { return w[k] > 0.05; }).sort(function (a, b) { return w[b] - w[a]; });
     var pct = ['hitPct', 'critPct'].filter(function (k) { return w[k]; }).sort(function (a, b) { return w[b] - w[a]; });
     var mx = Math.max.apply(null, pts.map(function (k) { return w[k]; }));
-    var stat = function (k, i, per) { var v = w[k] / base; return '<div class="cg-stat"><span class="no">' + (i + 1) + '</span>' + img(SN[k][1], 'm') + '<div><h3>' + SN[k][0] + '</h3><p>' + per + ' = <b style="color:var(--ink)">' + (v >= 10 ? Math.round(v) : v.toFixed(1)) + '</b> ' + (w.rgdatkpwr ? 'ranged ' : '') + 'attack power</p></div>' + (per === '1 point' ? '<div class="cg-sbar"><i style="width:' + (w[k] / mx * 100).toFixed(0) + '%"></i></div>' : '<span></span>') + '</div>'; };
+    var stat = function (k, i, per) { var v = w[k] / base; return '<div class="cg-stat"><span class="no">' + (i + 1) + '</span>' + img(SN[k][1], 'm') + '<div><h3>' + SN[k][0] + '</h3><p>' + per + ' = <b style="color:var(--ink)">' + (v >= 10 ? Math.round(v) : v.toFixed(1)) + '</b> ' + unit + '</p></div>' + (per === '1 point' ? '<div class="cg-sbar"><i style="width:' + (w[k] / mx * 100).toFixed(0) + '%"></i></div>' : '<span></span>') + '</div>'; };
     el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img(D.hero.tabs.gear, '') + 'Your ' + esc(D.roadName) + ', level by level</h2><span class="mut">' + (FAC === 'H' ? 'Horde' : 'Alliance') + ' · quests, dungeons and vendors</span></div>' +
       '<div class="cg-rows">' + rows + '</div><p class="mut" style="font-size:12px">Picked with the same scoring as Gear upgrades: a new line only when it is at least 5% better. ' +
       '<a href="/item/?v=best&cl=' + D.cls.toLowerCase() + '&sp=' + D.spec.key + '&lv=' + L + '&fa=' + FAC + '">Every slot at level ' + L + ' →</a></p>' +
@@ -324,7 +334,7 @@
 
   function foot() {
     var src = {}; Object.keys(D.sources).forEach(function (k) { if (!/^blizz/.test(k)) src[D.sources[k][1]] = D.sources[k][0]; });
-    document.getElementById('cgFoot').innerHTML = '<p><b>Updated ' + esc(D.updated) + '.</b> Talents: the ' + esc(D.spec.split) + ' build most Forever guides use, checked against Forever\'s tree. ' +
+    document.getElementById('cgFoot').innerHTML = '<p><b>Updated ' + esc(D.updated) + '.</b> Talents: ' + esc(D.spec.by || 'the ' + D.spec.split + ' build most Forever guides use') + ', checked against Forever\'s tree. ' +
       'Everything else is from the game files.</p>' +
       '<p>Sources: ' + Object.keys(src).map(function (u) { return '<a href="' + esc(u) + '" rel="noopener" target="_blank">' + esc(src[u]) + '</a>'; }).join(' · ') + '. Icons © Blizzard Entertainment.</p>';
   }
@@ -349,7 +359,7 @@
   }
 
   fetch(root.dataset.src).then(function (r) { return r.json(); }).then(function (d) {
-    D = d; KEY = 'cg.' + d.cls.toLowerCase();
+    D = d; CAST = !!d.roadCast; KEY = 'cg.' + d.cls.toLowerCase();
     D.trees.forEach(function (t, ti) { t.nodes.forEach(function (n) { TAL[n[0]] = { t: ti, max: n[3], ic: n[4], d: n[5] }; }); });
     planIndex();
     var h = location.hash.slice(1); if (h) TAB = h;
