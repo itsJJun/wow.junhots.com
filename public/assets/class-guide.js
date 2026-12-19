@@ -239,7 +239,19 @@
         return '<span class="cg-tile' + cls + (isNew ? ' new' : '') + '" style="grid-row:' + n[1] + ';grid-column:' + n[2] + '"' + tipA(n[0], (have || 0) + '/' + n[3] + ' · ' + t.name + (n[7] ? ' · ' + n[7] + ' points in the tree' : ''), have ? n[5] : n[6]) + '>' +
           '<img src="' + ICON + n[4] + '.jpg" alt="' + esc(n[0]) + '" loading="lazy">' + (have || n[3] > 1 ? '<span class="rk">' + have + '/' + n[3] + '</span>' : '') + '</span>';
       }).join('');
-      return '<div class="cg-tree' + (ti === D.spec.tree ? ' main' : '') + '" style="--cc:' + TC[ti] + '"><div class="cg-th"><span>' + esc(t.name) + '</span><span>' + sp[ti] + '</span></div><div class="cg-grid">' + cells + '</div></div>';
+      // prerequisite arrows, as in the game's talent window: gold once the talent they come from is full at this level.
+      // Each arrow is a grid item spanning the cells it crosses, so it follows the grid at every width.
+      var at = {}; t.nodes.forEach(function (n) { at[n[0]] = n; });
+      var arrows = t.nodes.map(function (n) {
+        return (n[8] || []).map(function (pn) {
+          var a = at[pn]; if (!a) return '';
+          var on = (s[pn] || 0) >= a[3] ? ' on' : '';
+          return a[1] === n[1] ? '<i class="cg-ar h' + on + '" style="grid-row:' + n[1] + ';grid-column:' + a[2] + '/' + (n[2] + 1) + ';--k:' + (n[2] - a[2] + 1) + '"></i>'
+            : '<i class="cg-ar v' + on + '" style="grid-row:' + a[1] + '/' + (n[1] + 1) + ';grid-column:' + n[2] + '"></i>';
+        }).join('');
+      }).join('');
+      var art = t.bg ? ' art" style="--cc:' + TC[ti] + ';--art:url(/assets/talent-bg/' + t.bg + '.webp)' : '" style="--cc:' + TC[ti];
+      return '<div class="cg-tree' + (ti === D.spec.tree ? ' main' : '') + art + '"><div class="cg-th"><span>' + (t.ic ? '<img src="' + ICON + t.ic + '.jpg" alt="" loading="lazy">' : '') + esc(t.name) + '</span><span>' + sp[ti] + '</span></div><div class="cg-grid">' + arrows + cells + '</div></div>';
     }).join('');
     var road = '', ticks = '';
     for (var l = 10; l <= 60; l++) { var p = byLv[l]; road += '<button type="button" data-go="' + l + '" class="' + (l > L ? 'fut' : '') + (l === L ? ' now' : '') + '" style="--c:' + TC[TAL[p.name].t] + '"' + tipA('Level ' + l, p.name + ' ' + p.rank + '/' + TAL[p.name].max, '') + ' aria-label="Level ' + l + ': ' + esc(p.name) + '"></button>'; }

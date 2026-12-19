@@ -2207,7 +2207,8 @@ print(json.dumps([
   }
 
   // ---- cguide: class leveling guides (16 Dec board item, Hunter first): one talent a level, notes only once you have the spell,
-  //      the pet's best rank is one a beast can teach, the address keeps level and faction, every page links it, fits a phone ----
+  //      the pet's best rank is one a beast can teach, the address keeps level and faction, every page links it, fits a phone,
+  //      each talent tree on its game art with its prerequisite arrows (19 Dec) ----
   console.log('cguide: class leveling guides');
   for (const cls of fs.readdirSync(ROOT).filter(d => /^[a-z]+-guide$/.test(d) && fs.existsSync(path.join(ROOT, d, 'data', 'guide.json')))) {
     const G = JSON.parse(fs.readFileSync(path.join(ROOT, cls, 'data', 'guide.json'), 'utf8')), bad = [], lv = {};
@@ -2259,6 +2260,23 @@ print(json.dumps([
       const noT = all.filter(p => !p[2]);
       all.length && !noT.length ? ok('cguide', `/${cls}/ (pet)`, `${all.length} best ranks at 10/25/42/60, both factions, each with a beast that teaches it`) : fail('cguide', `/${cls}/ (pet)`, JSON.stringify(noT.length ? noT : all).slice(0, 300));
     }
+    // (19 Dec, Jun: "the talent calculator have each of the in-game backgrounds") each tree on its own art from the game's
+    // talent window, and an arrow for every prerequisite, gold exactly when the talent it comes from is full at that level
+    {
+      await pg.goto(BASE + `${cls}/?l=40&f=H#talents`, { waitUntil: 'load' });
+      await until(pg, async () => (await pg.$$('#cg-talents .cg-tree')).length === 3, 10000);
+      const tv = await pg.evaluate(() => [...document.querySelectorAll('#cg-talents .cg-tree')].map(t => ({ bg: getComputedStyle(t).backgroundImage,
+        ar: t.querySelectorAll('.cg-ar').length, on: t.querySelectorAll('.cg-ar.on').length })));
+      const lvl = {}; for (const p of G.plan) for (let l = p[0]; l <= Math.min(p[1], 40); l++) lvl[p[2]] = (lvl[p[2]] || 0) + 1;
+      const bad = [];
+      for (const [i, t] of G.trees.entries()) {
+        const got = tv[i] || {}, max = Object.fromEntries(t.nodes.map(n => [n[0], n[3]])), edges = t.nodes.flatMap(n => n[8] || []);
+        if (!t.bg || !String(got.bg).includes(`/assets/talent-bg/${t.bg}.webp`) || !fs.existsSync(path.join(ROOT, 'assets', 'talent-bg', t.bg + '.webp'))) bad.push(t.name + ' art ' + got.bg);
+        if (got.ar !== edges.length || got.on !== edges.filter(e => (lvl[e] || 0) >= max[e]).length) bad.push(`${t.name} arrows ${got.ar}/${edges.length} gold ${got.on}`);
+      }
+      !bad.length && !pg.missing.length ? ok('cguide', `/${cls}/#talents (art)`, `each tree on its game art, ${G.trees.reduce((a, t) => a + t.nodes.flatMap(n => n[8] || []).length, 0)} prerequisite arrows, gold where the talent above is full at 40`)
+        : fail('cguide', `/${cls}/#talents (art)`, JSON.stringify({ bad, missing: pg.missing }).slice(0, 400));
+    }
     // the + button moves the level and the address keeps it
     await open(`${cls}/?l=30&f=A`); await pg.click('.cg-step button[data-d="1"]'); await pg.waitForTimeout(200);
     const u = new URL(pg.url()), lvNow = await pg.inputValue('#cgLv');
@@ -2268,6 +2286,15 @@ print(json.dumps([
     const wide = [];
     for (const t of ['now', 'rotation', 'talents', 'pets', 'gear', 'dungeons', 'macros', 'race']) { await pg.goto(BASE + `${cls}/?l=60&f=H#${t}`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000); if ((await st()).wide) wide.push(t); }
     !wide.length ? ok('cguide', `/${cls}/ (phone)`, 'every tab fits a 390px phone') : fail('cguide', `/${cls}/ (phone)`, 'too wide: ' + wide.join(', '));
+    await pg.context().close();
+  }
+  {   // (19 Dec) the Warlock guide's two tree views on the game's art too, with its 8 prerequisite arrows each
+    const pg = await newPage();
+    await pg.goto(BASE + 'warlock-guide/', { waitUntil: 'load' });
+    await until(pg, async () => (await pg.$$('#treeWrap .tree')).length === 3 && (await pg.$$('#e60Trees .tree')).length === 3, 10000);
+    const wv = await pg.evaluate(() => ['treeWrap', 'e60Trees'].map(id => [...document.querySelectorAll('#' + id + ' .tree')].map(t => [/talent-bg.warlock[a-z]+[.]webp/.test(getComputedStyle(t).backgroundImage), t.querySelectorAll('.cg-ar').length])));
+    const okW = wv.every(v => v.length === 3 && v.every(t => t[0]) && v.reduce((a, t) => a + t[1], 0) === 8);
+    okW && !pg.missing.length ? ok('cguide', '/warlock-guide/ (talent art)', 'both tree views on the game art, 8 prerequisite arrows each') : fail('cguide', '/warlock-guide/ (talent art)', JSON.stringify({ wv, missing: pg.missing }));
     await pg.context().close();
   }
 
