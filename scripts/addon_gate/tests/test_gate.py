@@ -53,6 +53,9 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    still, then lurched ("this part freezes and lags a lot"); _ok: exact place kept, only the drawn one rounded
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
+  plus_count       19 Dec (board, Gear 0.2.28): counts written "+3 more" / "+" .. n .. " later" read like stat
+                   bonuses: "and 3 more", "3 later"; plus_count_fmt: "+%d quests"; plus_count_ok: gains stay
+                   ("+" .. pct .. "%", "+" .. money(c) .. "|r", "+250 xp", "and " .. n .. " more")
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
                    a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
@@ -305,6 +308,12 @@ end)'''}, 'Kargath: one timer run ran over'),
     'sync_route': ({'Core.lua': '''
 local R = JunhotsTravel and JunhotsTravel.Route
 local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) end end'''}, 'JunhotsTravel.Route'),
+    'plus_count': ({'Core.lua': 'local function M(n) return "  +" .. n .. " more (Shift)" end\nlocal function L(m) return "+" .. #m.later .. " later" end'}, '"+N"'),
+    'plus_count_fmt': ({'Core.lua': 'local function Q(n) return ("+%d quests"):format(n) end'}, '"+N"'),
+    'plus_count_ok': ({'Core.lua': 'local function money(c) return c .. "c" end\n'
+                       'local function G(p) return "+" .. p .. "%" end\nlocal function C(c) return "+" .. money(c) .. "|r" end\n'
+                       'local function X(x) return "+" .. x .. " xp" end\nlocal function A(n) return "and " .. n .. " more" end\n'
+                       '-- "+3 more" in a comment is fine\nlocal function P(p) return ("+%d%%"):format(p) end'}, None),
     'dash_text': ({'Core.lua': '-- levels 1–5 (a comment is fine)\nlocal function L(a, b) return a .. "–" .. b end'}, 'dash'),
     'dash_escaped': ({'Core.lua': 'local function L(a, b) return a .. "\\226\\128\\147" .. b end'}, 'dash'),
     'reloadui': ({'Core.lua': 'SLASH_RLX1 = "/rlx"\nSlashCmdList.RLX = function() ReloadUI() end'}, 'ReloadUI'),
