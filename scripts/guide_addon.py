@@ -279,11 +279,17 @@ def export(data_dir):
     # (0.3.138: packed, 64 lines a bucket, so a route's runs of lines sit together; Core's Decode reads only its route's)
     out['Data_Lines.lua'] = hdr + '-- the route lines, all routes: [n] = {type, quest, zone, x, y, map, world x, world y, extra}\n' + pack_lua('LINES', [(k + 1, lua(rec)) for k, rec in enumerate(lines)], rng=LINES_RNG)
 
+    LINKWORDS = {'in', 'at', 'and', 'or', 'of', 'the', 'to', 'on', 'near', 'by', 'for', 'from', 'with', 'into', 'inside', 'outside', 'a', 'an'}
     def placeOf(m, who):
         if not who: return None
         pm = re.search(re.escape(who) + r"(?:,[^,]*,)? (?:in|at) ((?:[A-Z][\w'-]*|of|the)(?: (?:[A-Z][\w'-]*|of|the))*)", m[5] or '')
         if not pm: return None
         pl = re.sub(r'(?: of| the)+$', '', pm.group(1)); pl = pl[0].upper() + pl[1:]
+        # ("Nazgrel in Thrall's chamber in Orgrimmar": the place is "Thrall's chamber", never a bare "Thrall's")
+        if pl.endswith("'s") and pl == pm.group(1):
+            nx = re.match(r" ([a-z][\w-]*)", (m[5] or '')[pm.end(1):])
+            if nx and nx.group(1) not in LINKWORDS: pl += ' ' + nx.group(1)   # ("Thrall's in the Valley": never "Thrall's in". Reviewer 0.3.151)
+            else: return None   # (a cut possessive names no place: the stop takes its person instead)
         return None if pl in ('The', 'Of') or pl in ZNAMES else pl
     b = [hdr, '-- quest: name, level, giver, hand-in, giver\'s place, objective names, hand-in\'s place\nns.Q = {\n']
     for q in sorted(usedQ):
