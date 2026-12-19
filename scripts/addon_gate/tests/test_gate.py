@@ -310,6 +310,13 @@ local R = JunhotsTravel and JunhotsTravel.Route
 local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) end end'''}, 'JunhotsTravel.Route'),
     'plus_count': ({'Core.lua': 'local function M(n) return "  +" .. n .. " more (Shift)" end\nlocal function L(m) return "+" .. #m.later .. " later" end'}, '"+N"'),
     'plus_count_fmt': ({'Core.lua': 'local function Q(n) return ("+%d quests"):format(n) end'}, '"+N"'),
+    # (board 19 Dec: Market 0.9.106's "+ 13 more" got past: a space after the plus)
+    'plus_count_space_lit': ({'Core.lua': 'local function M() return "+ 13 more" end'}, '"+N"'),
+    'plus_count_space_fmt': ({'Core.lua': 'local tr = function(s) return s end\nlocal function M(n) return (tr"+ %d more"):format(n) end'}, '"+N"'),
+    'plus_count_space_cat': ({'Core.lua': 'local function L(n) return "+ " .. n .. " later" end'}, '"+N"'),
+    'plus_count_space_tostring': ({'Core.lua': 'local function L(n) return "+  " .. tostring(n) .. " more" end'}, '"+N"'),
+    'plus_count_space_ok': ({'Core.lua': 'local function X(x) return "+ " .. x .. " xp" end\nlocal function G(p) return ("+ %d%%"):format(p) end\n'
+                             'local function S(a, b) return a .. " + " .. b end\nlocal function R() return "+ 250 xp" end'}, None),
     'plus_count_ok': ({'Core.lua': 'local function money(c) return c .. "c" end\n'
                        'local function G(p) return "+" .. p .. "%" end\nlocal function C(c) return "+" .. money(c) .. "|r" end\n'
                        'local function X(x) return "+" .. x .. " xp" end\nlocal function A(n) return "and " .. n .. " more" end\n'
