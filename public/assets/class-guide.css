@@ -239,3 +239,43 @@
 .cg-mini > h3 { align-self: center; }
 
 .cg-soon .cg-list { opacity: .72; }
+
+/* ---- Hearthlight pass (design review 19 Dec): the site's game frames and quiet marks, as on the Warlock guide ---- */
+/* a tab's content is not a box of its own: the game's divider sits above it, so cards are never nested */
+.cg-panel { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 22px 0 0;
+  background: url(/assets/ui/hl-rule-l.png) left top / 9px 9px no-repeat, url(/assets/ui/hl-rule-r.png) right top / 9px 9px no-repeat, url(/assets/ui/hl-rule-m.png) left 9px top / calc(100% - 18px) 9px no-repeat; }
+.cg-h2 { color: var(--ink); font-size: 20px; font-weight: 400; }
+/* one lit thing: card labels are quiet words, not coloured bars and capitals */
+.cg-card { border-top: 1px solid var(--line); }
+.cg-card .k, .cg-mini .when { font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--muted); }
+/* the game's inset frame on every card-like block (site.css does this for div.card) */
+html.ws-site:not([data-theme="light"]) :is(.cg-card, .cg-mile, .cg-band, .cg-tree, .cg-st, .cg-r, .cg-tr, .cg-stat, .cg-mini, .cg-race, .cg-mac) {
+  border: 8px solid transparent; border-radius: 0; border-image: url(/assets/ui/hl-inset.png) 16 / 8px stretch; background: #231e19; box-shadow: none; }
+html.ws-site:not([data-theme="light"]) :is(.cg-card) { padding: 4px 6px; }
+html.ws-site:not([data-theme="light"]) :is(.cg-band, .cg-st, .cg-r, .cg-tr, .cg-stat) { padding: 1px 4px; }
+html.ws-site:not([data-theme="light"]) :is(.cg-mini, .cg-race, .cg-mac) { padding: 3px 4px; }
+html.ws-site:not([data-theme="light"]) .cg-mile { padding: 1px 4px; }
+/* the current one is lit by a gold edge inside the frame, not a glow */
+html.ws-site:not([data-theme="light"]) :is(.cg-band.cur, .cg-st.cur, .cg-r.cur, .cg-tr.next, .cg-mini.on, .cg-race.on) { background: #2b2318; box-shadow: inset 0 0 0 1px var(--gold); }
+.cg-st { border-left-width: 1px; }
+html.ws-site:not([data-theme="light"]) .cg-tree { background: #231e19; }
+/* chosen controls are bronze with ink text, as everywhere on the site; game buttons are cut stone (4px), not pills */
+.cg-tabs button, .cg-seg, .cg-fac, .cg-step, .cg-copy { border-radius: 4px; }
+.cg-tabs button[aria-selected="true"], .cg-seg button[aria-pressed="true"], .cg-fac button[aria-pressed="true"], .cg-copy {
+  background: color-mix(in srgb, var(--hl-bronze, #a07a3c) 22%, var(--raised)); color: var(--ink); border-color: var(--hl-bronze, #a07a3c); box-shadow: inset 0 0 0 1px var(--hl-bronze, #a07a3c); }
+.cg-copy.ok { background: color-mix(in srgb, var(--good) 22%, var(--raised)); box-shadow: inset 0 0 0 1px var(--good); }
+.cg-rs .n { background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line2); }
+/* marks are words with their icon, not boxed pills or chips */
+.cg-tag { background: none; border: 0; border-radius: 0; padding: 0 6px 0 0; }
+.cg-pill, .cg-pill.ghost { background: none; box-shadow: none; padding: 0; border-radius: 0; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--muted); margin-left: 6px; vertical-align: 0; }
+.cg-pill.warn { color: var(--warn, #e0a040); box-shadow: none; border-bottom: 1px dotted currentColor; }
+.cg-pill.lit { color: var(--gold); }
+.cg-from { border: 0; border-radius: 0; padding: 0; font-size: 12px; font-weight: 600; }
+.cg-chips a, .cg-chips span { background: none; border: 0; border-radius: 0; padding: 0 8px 0 0; }
+/* the new talent on the tree: a steady gold ring, no blurred glow */
+@keyframes cgpulse { 50% { box-shadow: 0 0 0 3px var(--gold); } }
+/* small print stays readable: 12px, lines under 100 characters, no one-word last line */
+.cg-pr small, .cg-foot, .cg-mac pre { font-size: 12px; }
+.cg-foot p { max-width: 60ch; }
+.cg p, .cg-rules li { text-wrap: pretty; }
+.cg .desc { color: var(--muted); }

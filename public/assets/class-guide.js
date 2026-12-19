@@ -63,9 +63,9 @@
         '<span class="cg-tag"><img src="' + ICON + D.hero.tag[0] + '.jpg" alt="">' + esc(D.hero.tag[1]) + ' <em>' + esc(D.hero.tag[2]) + '</em></span>' +
         '<span class="cg-fac" role="group" aria-label="Your faction"><button type="button" data-fac="H" aria-pressed="' + (FAC === 'H') + '"><i class="H"></i>Horde</button><button type="button" data-fac="A" aria-pressed="' + (FAC === 'A') + '"><i class="A"></i>Alliance</button></span>' +
         '</div></div></header>' +
-      '<div class="cg-bar"><div class="cg-row"><label for="cgLv">My level</label><div class="cg-step"><button type="button" data-d="-1" aria-label="Level down">−</button>' +
+      '<div class="cg-bar"><div class="cg-row"><label for="cgLv" id="cgLvLab">My level</label><div class="cg-step"><button type="button" data-d="-1" aria-label="Level down">−</button>' +
         '<input id="cgLv" type="number" min="1" max="60" value="' + L + '" inputmode="numeric"><button type="button" data-d="1" aria-label="Level up">+</button></div>' +
-        '<input type="range" min="1" max="60" value="' + L + '" aria-label="My level" id="cgRange"></div>' +
+        '<input type="range" min="1" max="60" value="' + L + '" aria-labelledby="cgLvLab" id="cgRange"></div>' +
         '<div class="cg-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === TAB) + '"><img src="' + ICON + t[2] + '.jpg" alt="">' + t[1] + '</button>'; }).join('') + '</div></div>' +
       tabs.map(function (t) { return '<section class="cg-panel" id="cg-' + t[0] + '" data-p="' + t[0] + '"' + (t[0] === TAB ? '' : ' hidden') + '></section>'; }).join('') +
       '<footer class="cg-foot" id="cgFoot"></footer><div id="cgTip" role="tooltip"></div>';
@@ -227,7 +227,7 @@
       var t = TAL[p[2]], done = p[1] < L, cur = L >= p[0] && L <= p[1], have = Math.min(p[1], Math.max(p[0] - 1, L)) - p[0] + 1, n = p[1] - p[0] + 1, pips = '';
       for (var i = 0; i < n; i++) pips += '<i class="cg-pip' + (i < have ? ' on' : '') + '"></i>';
       return '<div class="cg-st' + (done ? ' done' : '') + (cur ? ' cur' : '') + '" data-go="' + p[0] + '" style="--c:' + TC[t.t] + '"><span class="lv">' + (p[0] === p[1] ? 'Lvl ' + p[0] : 'Lvl ' + p[0] + '–' + p[1]) + '</span>' + img(t.ic, 'm') +
-        '<div><h3>' + esc(p[2]) + (cur ? '<span class="cg-pill">Now</span>' : '') + (p[4] ? '<span class="cg-pill warn"' + tipA('Guides differ', '', D.differ[p[2]]) + '>guides differ</span>' : '') + '</h3><p>' + esc(p[3]) + '</p></div><span class="cg-pips">' + pips + '</span></div>';
+        '<div><h3>' + esc(p[2]) + (cur ? '<span class="cg-pill lit">Now</span>' : '') + (p[4] ? '<span class="cg-pill warn"' + tipA('Guides differ', '', D.differ[p[2]]) + '>guides differ</span>' : '') + '</h3><p>' + esc(p[3]) + '</p></div><span class="cg-pips">' + pips + '</span></div>';
     }).join('');
     el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('ability_marksmanship', '') + 'Talents at level ' + L + '</h2><span class="mut">' + esc(D.spec.name) + ' ' + esc(D.spec.split) + ' · ' + sp.join(' / ') + ' now</span></div>' +
       '<div class="cg-trees">' + trees + '</div><div><div class="cg-road">' + road + '</div><div class="cg-ticks">' + ticks + '</div></div><div class="cg-steps">' + stepsH + '</div>';
@@ -260,7 +260,7 @@
     var rc = roadAt(L), r = rc[0], c = rc[1], w = weightsAt(L), base = w.rgdatkpwr || w.atkpwr || 1, el = document.getElementById('cg-gear');
     var rows = r.map(function (x, i) {
       return '<div class="cg-r' + (i === c ? ' cur' : i < c ? ' past' : '') + '"><span class="lv">' + x[0] + '</span>' + img(x[3], 'm') + '<div><h3><a class="it q' + x[4] + '" href="/item/' + x[1] + '/' + esc(x[10]) + '">' + esc(x[2]) + '</a>' +
-        (i === c ? '<span class="cg-pill">Best now</span>' : i === c + 1 ? '<span class="cg-pill ghost">Next</span>' : '') + '</h3><p>' + esc(x[5]) + ': ' + esc(x[6]) + '</p></div><div class="x">' + x[7].toFixed(1) + ' DPS<small>' + esc(wline(x).split(', ').slice(1).join(', ')) + '</small></div></div>';
+        (i === c ? '<span class="cg-pill lit">Best now</span>' : i === c + 1 ? '<span class="cg-pill ghost">Next</span>' : '') + '</h3><p>' + esc(x[5]) + ': ' + esc(x[6]) + '</p></div><div class="x">' + x[7].toFixed(1) + ' DPS<small>' + esc(wline(x).split(', ').slice(1).join(', ')) + '</small></div></div>';
     }).join('');
     var pts = ['agi', 'str', 'sta', 'int', 'spi'].filter(function (k) { return w[k] > 0.05; }).sort(function (a, b) { return w[b] - w[a]; });
     var pct = ['hitPct', 'critPct'].filter(function (k) { return w[k]; }).sort(function (a, b) { return w[b] - w[a]; });
@@ -304,7 +304,7 @@
     el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_misc_groupneedmore', '') + (FAC === 'H' ? 'Horde' : 'Alliance') + ' ' + esc(D.name) + ' races</h2><span class="mut">Racials from the game files</span></div><div class="cg-cards">' +
       races.map(function (r) {
         var on = mine && r[0].toLowerCase().replace(/ /g, '').indexOf(mine.replace(/ /g, '')) >= 0;
-        return '<div class="cg-race' + (on ? ' on' : '') + '"><header>' + img(r[2], 'l') + '<h3>' + esc(r[0]) + '</h3>' + (on ? '<span class="cg-pill">You</span>' : '') + '</header>' +
+        return '<div class="cg-race' + (on ? ' on' : '') + '"><header>' + img(r[2], 'l') + '<h3>' + esc(r[0]) + '</h3>' + (on ? '<span class="cg-pill lit">You</span>' : '') + '</header>' +
           r[3].map(function (x) { var one = x[2].split(/(?<=\.) /)[0]; return '<div class="rl"' + tipA(x[0], x[1], x[2]) + '><span><b>' + esc(x[0]) + '</b><small>' + x[1] + '</small><br>' + esc(one) + (one.length < x[2].length ? ' …' : '') + '</span></div>'; }).join('') + '</div>';
       }).join('') + '</div>' +
       '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_misc_book_09', '') + 'Tips</h2></div><ul class="cg-tips">' +
@@ -313,9 +313,9 @@
 
   function foot() {
     var src = {}; Object.keys(D.sources).forEach(function (k) { if (!/^blizz/.test(k)) src[D.sources[k][1]] = D.sources[k][0]; });
-    document.getElementById('cgFoot').innerHTML = '<p><b>Updated ' + esc(D.updated) + '.</b> Talent order: the ' + esc(D.spec.split) + ' leveling build most Forever guides use, checked step by step against Forever\'s talent tree. ' +
-      'Trainer spells and costs, racials, ' + esc(D.roadName) + 's and pet skills come from the game files; weapons are scored with our own stat weights.</p>' +
-      '<p>Sources: ' + Object.keys(src).map(function (u) { return '<a href="' + esc(u) + '" rel="noopener" target="_blank">' + esc(src[u]) + '</a>'; }).join(' · ') + '. Icons are World of Warcraft game art © Blizzard Entertainment.</p>';
+    document.getElementById('cgFoot').innerHTML = '<p><b>Updated ' + esc(D.updated) + '.</b> Talents: the ' + esc(D.spec.split) + ' build most Forever guides use, checked against Forever\'s tree. ' +
+      'Everything else is from the game files.</p>' +
+      '<p>Sources: ' + Object.keys(src).map(function (u) { return '<a href="' + esc(u) + '" rel="noopener" target="_blank">' + esc(src[u]) + '</a>'; }).join(' · ') + '. Icons © Blizzard Entertainment.</p>';
   }
 
   function draw() { drawNow(); drawRot(); drawTal(); drawPets(); drawGear(); drawDun(); drawMac(); drawRace(); }
@@ -344,5 +344,12 @@
     var h = location.hash.slice(1); if (h) TAB = h;
     shell(); foot(); draw();
     if (window.WFCHAR && WFCHAR.on) WFCHAR.on(function () { var w = WFCHAR.get(); if (+w.level && !ls.get(KEY + '.lv')) setL(+w.level); });
-  }).catch(function () { root.innerHTML = '<p class="cg-meta">The guide did not load. Try again in a moment.</p>'; });
+    // keyboard: left and right arrows step the level, wherever you are on the page (not while typing in a box)
+    document.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') || (e.target || {}).isContentEditable) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); setL(L + (e.key === 'ArrowRight' ? 1 : -1)); }
+    });
+  }).catch(function () {
+    root.innerHTML = '<p class="cg-meta">The guide did not load. <button type="button" class="cg-copy" onclick="location.reload()">Try again</button></p>';
+  });
 })();
