@@ -45,7 +45,7 @@
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
 //   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 on its own
 //            routes; plain pages never run the Worker (16 Dec outage: free plan cap); browsers, search engines, jobs get in
-//   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, no trainer rank of a talent you lack, Keep up card, pet ranks a beast
+//   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, no trainer rank of a talent you lack, Keep up card, city teleports and race spells per faction, pet ranks a beast
 //            teaches, level and faction in the address, linked in every page's menu, fits a phone
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
@@ -2239,6 +2239,18 @@ print(json.dumps([
       const off = got.filter(x => x[1] !== x[2] || !x[1]);
       !off.length ? ok('cguide', `/${cls}/ (keep up)`, `Keep up card right at 10/22/23/60: ${got[3][1].split(',').length} at 60`) : fail('cguide', `/${cls}/ (keep up)`, JSON.stringify(off).slice(0, 300));
     }
+    const sided = Object.entries(G.train).filter(([, rows]) => rows.some(r => r[4]));
+    if (sided.length) {   // (19 Dec, Mage, Priest) a city teleport, portal or race's priest spell shows only to its own faction, a race spell tagged with its race
+      const bad = [];
+      for (const [l] of sided) for (const f of ['H', 'A']) {
+        await open(`${cls}/?l=${l}&f=${f}`);
+        const rows = await pg.evaluate(() => [...document.querySelectorAll('#cg-now .cg-card')].filter(c => /Trainer/.test((c.querySelector('.k') || {}).textContent)).flatMap(c => [...c.querySelectorAll('.cg-list > div')].map(d => [d.querySelector('b').textContent, d.textContent])));
+        const names = rows.map(r => r[0]), want = G.train[l].filter(r => !r[4] || r[4] === f).map(r => r[0]);
+        const tag = G.train[l].filter(r => r[5] && (!r[4] || r[4] === f) && !rows.some(x => x[0] === r[0] && x[1].includes(r[5] + ' only')));   // a race's own spell says whose
+        if (names.some(n => G.train[l].some(r => r[0] === n && r[4] && r[4] !== f)) || want.some(n => !names.includes(n)) || tag.length) bad.push(`${l}${f}: ${names.join(', ')}`);
+      }
+      !bad.length ? ok('cguide', `/${cls}/ (trainer side)`, `city teleports, portals and race spells only for their own faction (race spells tagged) at ${sided.length} trainer levels`) : fail('cguide', `/${cls}/ (trainer side)`, bad.slice(0, 3).join(' | '));
+    }
     if (G.pets) {   // every pet rank offered can be taught by a beast of your side (Bite 8 has none on Forever: Bite 7 at 60)
       const all = [];
       for (const l of [10, 25, 42, 60]) for (const f of ['H', 'A']) { s = await open(`${cls}/?l=${l}&f=${f}`); all.push(...s.pets.map(p => [l + f, ...p])); }
@@ -3608,13 +3620,15 @@ print(json.dumps([
     const nm = await a.textContent();
     // a late scroll or redraw closes a card already open, and the card only opens when the pointer comes onto the name
     // (mouseover): every so often move off the name and back on until its card shows. diag says what was under the pointer.
-    let k = 0, diag = '';
-    const tip = await until(pg, async () => {
+    let k = 0, diag = '', seen = '';
+    await until(pg, async () => {
       if (k++ % 4 === 0) { b = await pg.locator('a.matl:visible').first().boundingBox(); if (b) { await pg.mouse.move(2, 2); await pg.mouse.move(b.x + 30, b.y + b.height / 2, { steps: 3 });
         diag = await pg.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return (e ? e.tagName + '.' + e.className : 'none') + ' npc:' + !!window.WSNPC + ' y:' + Math.round(scrollY); }, [b.x + 30, b.y + b.height / 2]); } }
-      return pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim());
+      const t = await pg.evaluate(() => (document.querySelector('.ws-npc') || {}).innerText || '');
+      if (t.includes(nm.trim())) seen = t;
+      return !!seen;
     }, 12000);
-    const tt = tip ? await pg.evaluate(() => (document.querySelector('.ws-npc') || {}).innerText || '') : '';   // (19 Dec) the card can close between the two reads
+    const tt = seen;   // (19 Dec) the text as the card showed it: a late scroll can close the card right after (CI read it empty a moment later)
     n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
       : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"; under the pointer: ${diag}`);
     await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
