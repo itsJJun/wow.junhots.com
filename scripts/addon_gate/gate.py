@@ -296,6 +296,29 @@ def deprecated_uses(src, deprecated):
     return out
 
 
+PLUS_CAT = re.compile(r'\+\s*["\']\s*\.\.\s*(?P<expr>(?:(?!\.\.).)+?)\s*\.\.\s*["\'](?P<next>.?)')
+PLUS_FMT = re.compile(r'\+\s*%[0-9.]*[ds](?!%)\s+(?!xp\b|exp\b|rep\b|reputation\b|skill\b|stamina\b)[A-Za-z]')
+PLUS_LIT = re.compile(r'\+\s*\d+\s+(?:more|later|others?|items?|quests?|bosses|upgrades?)\b')
+PLUS_NAME = re.compile(r'\(?\s*(?:[\w.]*\.)?(more|left|rest|later|count|extra|others|n|hidden|num)\b')
+PLUS_WORD = re.compile(r'\s+(?!xp\b|exp\b|rep\b|reputation\b|skill\b|stamina\b)[A-Za-z]')
+
+
+def plus_count(ln):
+    """A count written as "+N" on screen ("+3 more", "+" .. n .. " later", "+%d quests"; with spaces too: "+ 13 more",
+    "+ %d more", "+ " .. n .. " more": board 19 Dec, Market 0.9.106), or None. A gain stays: a
+    percent ("+" .. p .. "%"), money ("+" .. money(x) .. "|r") or an amount with a unit ("+250 xp")."""
+    for m in PLUS_CAT.finditer(ln):
+        e = m.group('expr').strip()
+        if m.group('next') == '%':
+            continue
+        if '#' in e or PLUS_NAME.match(e) or PLUS_WORD.match(ln[m.start('next'):m.start('next') + 14]):
+            return m.group(0)[:40]
+    for s in re.finditer(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'', ln):
+        if PLUS_FMT.search(s.group(0)) or PLUS_LIT.search(s.group(0)):
+            return s.group(0)[:40]
+    return None
+
+
 def check_static(d, fp, rep, others):
     name = fp['addon']
     allow_globals = set(SHARED)
@@ -400,6 +423,11 @@ def check_static(d, fp, rep, others):
                     rep.err(f'{at}: puts an en/em dash on screen ({mm.group(0)[:40]}); the game\'s font draws it as a dot '
                             f'("1\u20135" reads "1\u00b75"): use a plain "-"')
                     break
+            # (board 19 Dec, Gear 0.2.28: "+3 more", "+2 later" read like a stat bonus; Jun's rule: a count says
+            # "and 3 more" / "3 later". "+12%", "+250 xp" and "+1g" are gains and stay.)
+            pc = plus_count(ln)
+            if pc:
+                rep.err(f'{at}: writes a count as "+N" ({pc}); it reads like a stat bonus: say "and N more" or "N later"')
             if re.search(r'\bCombatLogGetCurrentEventInfo\s*\(', ln):
                 rep.err(f'{at}: reads the combat log (refused on Forever)')
             for p in PROTECTED:
