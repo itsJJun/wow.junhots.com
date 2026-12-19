@@ -74,6 +74,17 @@ Jun's rule: "every fix we do, find every related situation so it never happens a
 
 `python3 scripts/addon_gate/tests/test_gate.py` must stay all-pass (CI: `.github/workflows/addon-gate.yml`).
 
+Every regression test is mutation-checked: break the line the fix touched and the test must fail. Run those checks
+with `mutrun.py`, never a runner of your own that counts any error as a catch (19 Dec: a test name that did not
+exist made python exit with "can't open file", the runner read that as "caught", and three Gear releases' checks
+were never run). It refuses a test that does not pass on the unchanged code, a test that cannot run after the change,
+and a change that is not in the file exactly once; it always puts the line back.
+
+```
+python3 scripts/addon_gate/mutrun.py --root path/to/addon-dev --test "python3 tests/x_test.py" src/X/File.lua "old" "new"
+python3 scripts/addon_gate/mutrun.py --root path/to/addon-dev --list muts.json   # [{"file", "old", "new", "test"}]
+```
+
 ## Refreshing thirdparty.json
 
 `thirdparty.json` holds names only (globals, frames, slash commands, events, hooks), never third-party code. Refresh
@@ -93,6 +104,7 @@ Disenchantry, and our 9 addons.
 - `anchors.py` — the anchor-mix check (stand-in run + code scan) and the addon explorer (slash commands, buttons)
 - `saveddata.py` — options and resets must not wipe saved data (windows moved, every option/menu choice turned and back, resets pressed; saved tables counted around each press)
 - `clicks.py` — the blocked-clicks check: game windows with their buttons, and rules A/B/C
+- `mutrun.py` — the mutation check for addon tests (refuses missing or failing tests; `mutrun_*` cases in test_gate.py)
 - `loadtest.py` — the stand-in game (lupa LuaJIT); also runs alone: `loadtest.py <addon> --with <other addon>`
 - `memory_budget.json` — each addon's memory line (board 15 Dec, Guide 0.3.138): `loadtest.memory_check` loads the addon alone and fails the gate when it holds more than its line after its files or after login
 - `known_missing.json` — game APIs proven missing on WoW Forever

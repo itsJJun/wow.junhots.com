@@ -62,6 +62,10 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    SetScale counts; _faded_ok: a part at alpha 0 (a glow faded out) is not seen; _scroll_ok: a
                    tall list inside a scroll frame; _full_ok: stretched over the screen; _fits_ok: "-- gate: fits
                    <why>" where it is made
+  mutrun_*         19 Dec (board, Gear 0.2.46-0.2.48): the mutation runner counted python's "can't open file" (a test
+                   name that did not exist) as a catch: every mutation of three releases read CAUGHT with no test run.
+                   mutrun.py refuses a missing or failing test, a test that can't run after the change, a change not
+                   in the file once or changing nothing; it counts a real catch, names a miss, always puts the line back
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
                    a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
@@ -482,6 +486,45 @@ Table = {
     return bad
 
 
+def mutrun_cases(root):
+    """19 Dec (board, Gear 0.2.46-0.2.48): the mutation runner was given a test name that did not exist; python's
+    "can't open file" exit counted as a catch, so every mutation of three releases read CAUGHT with no test run.
+    mutrun.py must refuse a missing or failing test, count a real catch, name a miss, and always put the line back."""
+    d = os.path.join(root, 'mutrun')
+    os.makedirs(os.path.join(d, 'tests'))
+    lua = 'local function gain(a, b) return a - b end\n-- a note no test reads\nreturn gain\n'
+    open(os.path.join(d, 'Core.lua'), 'w').write(lua)
+    open(os.path.join(d, 'tests', 'core_test.py'), 'w').write(
+        "import sys\ns = open('Core.lua').read()\nok = 'return a - b' in s\nprint('ALL PASS' if ok else 'FAIL gain')\nsys.exit(0 if ok else 1)\n")
+    open(os.path.join(d, 'tests', 'broken_test.py'), 'w').write("print('FAIL always')\nraise SystemExit(1)\n")
+    open(os.path.join(d, 'tests', 'needs_test.py'), 'w').write(
+        "import os, sys\nif 'a + b' in open('Core.lua').read(): os.execvp(sys.executable, [sys.executable, 'tests/gone.py'])\n")
+    runner = os.path.join(os.path.dirname(HERE), 'mutrun.py')
+
+    def mut(test, old, new):
+        p = subprocess.run([sys.executable, runner, '--root', d, '--test', test, 'Core.lua', old, new],
+                           capture_output=True, text=True)
+        return p.returncode, p.stdout + p.stderr
+
+    py = sys.executable
+    bad = 0
+    for name, test, old, new, code, word in (
+            ('mutrun_missing_test', py + ' tests/core_test_test.py', 'a - b', 'a + b', 2, 'REFUSED'),   # the bug
+            ('mutrun_failing_test', py + ' tests/broken_test.py', 'a - b', 'a + b', 2, 'REFUSED'),
+            ('mutrun_not_run_after', py + ' tests/needs_test.py', 'a - b', 'a + b', 2, 'REFUSED'),
+            ('mutrun_not_once', py + ' tests/core_test.py', 'a', 'b', 2, 'REFUSED'),
+            ('mutrun_no_change', py + ' tests/core_test.py', 'a - b', 'a - b', 2, 'REFUSED'),
+            ('mutrun_caught', py + ' tests/core_test.py', 'a - b', 'a + b', 0, 'CAUGHT'),
+            ('mutrun_missed', py + ' tests/core_test.py', 'a note no test reads', 'a changed note', 1, 'MISSED')):
+        got, out = mut(test, old, new)
+        restored = open(os.path.join(d, 'Core.lua')).read() == lua
+        ok = got == code and word in out and (word == 'REFUSED' or 'REFUSED' not in out) and \
+            (word != 'REFUSED' or 'CAUGHT' not in out) and restored
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' exit {got} (want {code}, {word}), restored {restored}\n{out}'))
+        bad += not ok
+    return bad
+
+
 def main():
     bad = 0
     with tempfile.TemporaryDirectory() as root:
@@ -508,7 +551,8 @@ def main():
                 bad += 1
         bad += stale_cases(root)
         bad += extract_cases()
-    n = len(CASES) + 4
+        bad += mutrun_cases(root)
+    n = len(CASES) + 4 + 7
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
