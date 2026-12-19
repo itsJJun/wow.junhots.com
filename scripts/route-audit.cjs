@@ -30,7 +30,7 @@
 //                  from the next quest's giver though the other is given right there
 //   [reputation (check, kept)]  needs a standing above Neutral with a faction
 //   [breadcrumb late (check, kept)]  a lead-in quest picked up after the quest it leads to (the game may not offer it)
-//   Data: scripts/data/quest-extra.json (game fields quests-all.json leaves out), quest-faction-fix.json (found in game)
+//   Data: scripts/data/quest-extra.json (game fields quests-all.json leaves out), quest-faction-fix.json (found in game), quest-faction-data.json (giver friendly only to the other faction)
 //   [class quest]  a quest for this class (and race) up to level 58 that is on no line of the route and has no reason in
 //                  its 'left' list (Jun 3 Dec: "class quest": always on, never dropped for XP per hour alone)
 const fs = require('fs'), path = require('path');
@@ -41,7 +41,7 @@ const G = require('./route-gamereq.cjs');
 const M = JSON.parse(fs.readFileSync(path.join(D, 'route-meta.json'))).quests;
 const LOGMAX = 40;
 const XQ = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/quest-extra.json'))).q;
-const FFIX = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/quest-faction-fix.json'))).q;
+const FFIX = require('./route-factionblock.cjs').FIX;   // (quest-faction-fix.json found in game + quest-faction-data.json from the givers)
 const REPN = { 21: 'Booty Bay', 59: 'Thorium Brotherhood', 87: 'Bloodsail Buccaneers', 270: 'Zandalar Tribe', 349: 'Ravenholdt', 509: 'League of Arathor', 510: 'The Defilers', 529: 'Argent Dawn', 576: 'Timbermaw Hold', 609: 'Cenarion Circle', 729: 'Frostwolf Clan', 730: 'Stormpike Guard', 889: 'Warsong Outriders', 890: 'Silverwing Sentinels' };
 const STAND = v => v >= 42000 ? 'Exalted' : v >= 21000 ? 'Revered' : v >= 9000 ? 'Honored' : v >= 3000 ? 'Friendly' : v >= 0 ? 'Neutral' : 'Unfriendly';
 // a quest with nothing to do between pickup and hand-in (take a letter, speak to someone): ready at once. Anything else
