@@ -48,27 +48,41 @@ def pack_hash(k):
     return h
 
 
-def pack_lua(name, entries, nb=64, rng=0):
+QSIDE = {}   # (quest id -> 'A' or 'H': an Alliance-only or Horde-only quest, from the QA build; 0.3.147 side buckets)
+# (only when the addon's Pack.lua reads side buckets: an older Pack.lua would never find those entries)
+def pack_sides_ok():
+    try: return 'function ns.PackDropSide' in open(os.path.join(ADDON, 'Pack.lua'), encoding='utf-8').read()
+    except OSError: return False
+
+
+def pack_lua(name, entries, nb=64, rng=0, side=None):
     """[(key, value's Lua text)] -> the ns.Pack(...) call that makes ns[name]. rng > 0: a key's bucket is key // rng (runs
-    of numbers stay together: a route's lines); else key % nb, or pack_hash(key) % nb for text keys."""
+    of numbers stay together: a route's lines); else key % nb, or pack_hash(key) % nb for text keys.
+    side (0.3.147, number keys): {key: 'A' or 'H'}: those entries go in side buckets, which the Guide lets go at login
+    for the other side (Pack.lua ns.PackDropSide)."""
     tk = {isinstance(k, str) for k, _ in entries}
     if len(tk) != 1: sys.exit('pack %s: keys must be all numbers or all text' % name)
     tk = tk.pop()
     if rng: nb = max(k for k, _ in entries) // rng + 1
-    bk = [[] for _ in range(nb)]
+    if side and tk: sys.exit('pack %s: side buckets need number keys' % name)
+    bks = {g: [[] for _ in range(nb)] for g in ('', 'A', 'H')} if side else {'': [[] for _ in range(nb)]}
     for k, v in entries:
         ks = k if tk else str(k)
         if not tk and (not isinstance(k, int) or k < 0): sys.exit('pack %s: key %r is not a whole number' % (name, k))
         if any(c in ks for c in '\t\n\r') or any(c in v for c in '\n\r'): sys.exit('pack %s: key %r has a tab or line break' % (name, k))
-        bk[pack_hash(k) % nb if tk else (k // rng if rng else k % nb)].append('\n%s\t%s' % (ks, v))
-    out = []
-    for b in bk:
-        t = ''.join(b)
-        if not t: out.append('""'); continue
-        lv = 1   # (never level 0: Lua 5.1 refuses "[[" inside [[...]], reviewer 0.3.138)
-        while (t + ']' + '=' * lv + ']').find(']' + '=' * lv + ']') != len(t): lv += 1
-        out.append('[%s[\n%s]%s]' % ('=' * lv, t, '=' * lv))
-    return 'ns.Pack(%s, %d, %d, {\n%s,\n}%s)\n' % (lua(name), nb, rng, ',\n'.join(out), ', true' if tk else '')
+        bks[(side or {}).get(k, '')][pack_hash(k) % nb if tk else (k // rng if rng else k % nb)].append('\n%s\t%s' % (ks, v))
+    def arr(bk):
+        out = []
+        for b in bk:
+            t = ''.join(b)
+            if not t: out.append('""'); continue
+            lv = 1   # (never level 0: Lua 5.1 refuses "[[" inside [[...]], reviewer 0.3.138)
+            while (t + ']' + '=' * lv + ']').find(']' + '=' * lv + ']') != len(t): lv += 1
+            out.append('[%s[\n%s]%s]' % ('=' * lv, t, '=' * lv))
+        return '{\n%s,\n}' % ',\n'.join(out)
+    if side:
+        return 'ns.Pack(%s, %d, %d, %s, nil, { A = %s, H = %s })\n' % (lua(name), nb, rng, arr(bks['']), arr(bks['A']), arr(bks['H']))
+    return 'ns.Pack(%s, %d, %d, %s%s)\n' % (lua(name), nb, rng, arr(bks['']), ', true' if tk else '')
 
 
 def lua_unquote(s):
@@ -105,7 +119,7 @@ def pack_block(text, name, nb=64):
         k = m.group(1)
         k = int(k) if k.isdigit() else lua_unquote(k) if k.startswith('"') else k
         entries.append((k, ' '.join(x.strip() for x in m.group(2).split('\n')).strip()))
-    return text[:i] + pack_lua(name, entries, nb) + text[j + 1:].lstrip('\n')
+    return text[:i] + pack_lua(name, entries, nb, side=QSIDE if name in SIDED and pack_sides_ok() else None) + text[j + 1:].lstrip('\n')
 
 
 LOOT_AR = 668 / 1002
@@ -265,11 +279,17 @@ def export(data_dir):
     # (0.3.138: packed, 64 lines a bucket, so a route's runs of lines sit together; Core's Decode reads only its route's)
     out['Data_Lines.lua'] = hdr + '-- the route lines, all routes: [n] = {type, quest, zone, x, y, map, world x, world y, extra}\n' + pack_lua('LINES', [(k + 1, lua(rec)) for k, rec in enumerate(lines)], rng=LINES_RNG)
 
+    LINKWORDS = {'in', 'at', 'and', 'or', 'of', 'the', 'to', 'on', 'near', 'by', 'for', 'from', 'with', 'into', 'inside', 'outside', 'a', 'an'}
     def placeOf(m, who):
         if not who: return None
         pm = re.search(re.escape(who) + r"(?:,[^,]*,)? (?:in|at) ((?:[A-Z][\w'-]*|of|the)(?: (?:[A-Z][\w'-]*|of|the))*)", m[5] or '')
         if not pm: return None
         pl = re.sub(r'(?: of| the)+$', '', pm.group(1)); pl = pl[0].upper() + pl[1:]
+        # ("Nazgrel in Thrall's chamber in Orgrimmar": the place is "Thrall's chamber", never a bare "Thrall's")
+        if pl.endswith("'s") and pl == pm.group(1):
+            nx = re.match(r" ([a-z][\w-]*)", (m[5] or '')[pm.end(1):])
+            if nx and nx.group(1) not in LINKWORDS: pl += ' ' + nx.group(1)   # ("Thrall's in the Valley": never "Thrall's in". Reviewer 0.3.151)
+            else: return None   # (a cut possessive names no place: the stop takes its person instead)
         return None if pl in ('The', 'Of') or pl in ZNAMES else pl
     b = [hdr, '-- quest: name, level, giver, hand-in, giver\'s place, objective names, hand-in\'s place\nns.Q = {\n']
     for q in sorted(usedQ):
@@ -418,7 +438,21 @@ def export(data_dir):
             qrec[int(q)] = rec
         # (0.3.138: packed, read a quest the first time it's asked for; the few places that went through every quest
         # use the lists qa_lists makes here instead)
-        b.append(pack_lua('QA', [(q, lua(r)) for q, r in sorted(qrec.items())]))
+        # (0.3.147: a quest for one side only goes in that side's buckets: the other side's are let go at login. Its
+        # side letter alone has been wrong before (3 Dec: the first giver's faction, for a quest both sides get), so a
+        # quest moves only when its race mask is there too and lists only that side's races, Skyborne included
+        # (Forever's one-side masks carry it: 2^32 Alliance, 2^33 Horde); a letter its races contradict stops the build)
+        A_RACES, H_RACES = 1 | 4 | 8 | 64 | 2 ** 32, 2 | 16 | 32 | 128 | 2 ** 33
+        bad = []
+        for q, r in qrec.items():
+            f = r[3] if len(r) > 3 else None
+            rm = r[25] if len(r) > 25 and isinstance(r[25], int) and r[25] > 0 else 0
+            if f not in ('A', 'H') or not rm: continue
+            own, other = (A_RACES, H_RACES) if f == 'A' else (H_RACES, A_RACES)
+            if rm & other and not rm & own: bad.append((q, f, rm))
+            elif rm & own and not rm & other: QSIDE[q] = f
+        if bad: sys.exit('side letter vs race mask: %d quests disagree, e.g. %s' % (len(bad), bad[:5]))
+        b.append(pack_lua('QA', [(q, lua(r)) for q, r in sorted(qrec.items())], side=QSIDE if pack_sides_ok() else None))
         b.append(qa_lists(qrec))
         # breadcrumbs (Questie's Forever database: breadcrumbForQuestId and the target's breadcrumbs list): a quest
         # that only sends you to another one. The game takes it away once you have that one in your log or done, but
@@ -836,6 +870,7 @@ def export_givers():
 
 # (file, tables) packed after they're written (Pack.lua): only tables nothing goes through whole (no pairs/next/#).
 # (Data_Gear.lua's GI: in export_gear, so check_guide_gear.py's --fix writes it packed too; Items.lua: in main)
+SIDED = ('QTEXT', 'QREP')   # (keyed by quest: the other side's are let go at login, as QA's; 0.3.147)
 PACKED = [('Data_Mobs.lua', ['QMOB', 'MOBN', 'RARE']), ('Data_Givers.lua', ['QGIVE', 'QOBJ', 'QSTARTI']),
           ('Data_Quests.lua', ['QTEXT', 'QREP']), ('Data_L60.lua', ['L60']), ('Data_Names.lua', ['Q', 'HOW', 'WALK'])]
 
