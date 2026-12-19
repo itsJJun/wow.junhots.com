@@ -72,9 +72,15 @@ def talents(cls):
     for ti, t in enumerate(c['tabs']):
         nodes = []
         for n in t['nodes']:
-            pre = [ids[p]['n'] for p in n['pre'] if ids[p]['r'] < n['r']]   # an edge from a lower row is the other end of it
+            # an edge from a lower row is the other end of it; a same-row edge counts one way only (Mind Flay -> Improved Mind Flay)
+            pre = [ids[p]['n'] for p in n['pre'] if ids[p]['r'] < n['r'] or (ids[p]['r'] == n['r'] and n['id'] not in ids[p]['pre'])]
             nodes.append({'n': n['n'], 'r': n['r'], 'c': n['c'], 'max': n['max'], 'need': n['need'], 'ic': n['ic'], 'd': n['d'][-1], 'd1': n['d'][0], 'pre': pre, 't': ti})
-        trees.append({'name': t['name'], 'nodes': nodes})
+        for x in nodes:   # the guide draws arrows straight down a column or rightwards along a row only
+            for pn in x['pre']:
+                a = next(y for y in nodes if y['n'] == pn)
+                if not ((a['c'] == x['c'] and a['r'] < x['r']) or (a['r'] == x['r'] and a['c'] < x['c'])):
+                    die('%s %s: arrow from %s is not straight down or rightwards' % (cls, x['n'], pn))
+        trees.append({'name': t['name'], 'nodes': nodes, 'bg': t['bg'][4:], 'ic': SPEC_IC[cls][t['name']]})
     return trees
 
 
@@ -101,6 +107,17 @@ def check_plan(g, trees):
 
 
 # a mage's city teleports and portals: one faction each (the trainer file has no faction), shown only to that side
+# each tree's spec icon (Classic Era TalentTab, as the talent planner's titles) and its in-game background art:
+# public/assets/talent-bg/<bg>.webp = Forever's Interface/TalentFrame/<Spec>-TopLeft/TopRight/BottomLeft/BottomRight joined
+SPEC_IC = {'MAGE': {'Arcane': 'spell_holy_magicalsentry', 'Fire': 'spell_fire_firebolt02', 'Frost': 'spell_frost_frostbolt02'},
+           'WARRIOR': {'Arms': 'ability_rogue_eviscerate', 'Fury': 'ability_warrior_innerrage', 'Protection': 'inv_shield_06'},
+           'ROGUE': {'Assassination': 'ability_rogue_eviscerate', 'Combat': 'ability_backstab', 'Subtlety': 'ability_stealth'},
+           'PRIEST': {'Discipline': 'spell_holy_wordfortitude', 'Holy': 'spell_holy_guardianspirit', 'Shadow': 'spell_shadow_shadowwordpain'},
+           'SHAMAN': {'Elemental': 'spell_nature_lightning', 'Enhancement': 'spell_nature_lightningshield', 'Restoration': 'spell_nature_magicimmunity'},
+           'DRUID': {'Balance': 'spell_nature_starfall', 'Feral Combat': 'ability_racial_bearform', 'Restoration': 'spell_nature_healingtouch'},
+           'WARLOCK': {'Affliction': 'spell_shadow_deathcoil', 'Demonology': 'spell_shadow_metamorphosis', 'Destruction': 'spell_shadow_rainoffire'},
+           'HUNTER': {'Beast Mastery': 'ability_hunter_beasttaming', 'Marksmanship': 'ability_marksmanship', 'Survival': 'ability_hunter_swiftstrike'},
+           'PALADIN': {'Holy': 'spell_holy_holybolt', 'Protection': 'spell_holy_devotionaura', 'Retribution': 'spell_holy_auraoflight'}}
 CITY_SIDE = {'Orgrimmar': 'H', 'Undercity': 'H', 'Thunder Bluff': 'H', 'Silvermoon': 'H', 'Stormwind': 'A', 'Ironforge': 'A', 'Darnassus': 'A', 'Exodar': 'A'}
 
 
@@ -342,7 +359,8 @@ def build(cls):
     macros = load('class-spells/data/macros.json').get(cls, [])
     out = {
         'v': 1, 'cls': cls, 'name': NAME[cls], 'color': COLOR[cls], 'spec': g['spec'], 'hero': g['hero'], 'split': split,
-        'trees': [{'name': t['name'], 'nodes': [[n['n'], n['r'], n['c'], n['max'], n['ic'], n['d'], n['d1'], n['need']] for n in t['nodes']]} for t in trees],
+        'trees': [{'name': t['name'], 'bg': t['bg'], 'ic': t['ic'],
+                   'nodes': [[n['n'], n['r'], n['c'], n['max'], n['ic'], n['d'], n['d1'], n['need'], n['pre']] for n in t['nodes']]} for t in trees],
         'plan': [p[:4] + ([1] if len(p) > 4 else []) for p in g['plan']], 'differ': g.get('differ', {}),
         'train': {str(k): v for k, v in sorted(train.items())},
         'known': known, 'icon': icon,
