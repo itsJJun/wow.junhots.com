@@ -129,7 +129,7 @@
     var rc = roadAt(L), r = rc[0], c = rc[1];
     if (!r.length) return '';
     var h = '<div class="cg-card" style="--c:var(--q3)"><span class="k">Best ' + esc(D.roadName) + ' now</span>';
-    if (c < 0) h += '<div class="cg-big">' + img('inv_weapon_bow_02', 'l') + '<div><h3>Your starting ' + esc(D.roadName) + '</h3></div></div>';
+    if (c < 0) h += '<div class="cg-big">' + img(D.roadIcon || 'inv_weapon_bow_02', 'l') + '<div><h3>Your starting ' + esc(D.roadName) + '</h3></div></div>';
     else { var x = r[c]; h += '<div class="cg-big">' + img(x[3], 'l') + '<div><h3><a class="it q' + x[4] + '" href="/item/' + x[1] + '/' + esc(x[10]) + '">' + esc(x[2]) + '</a></h3><span class="r">From level ' + x[0] + '</span></div></div>' +
       '<p class="desc"><b style="color:var(--ink)">' + esc(x[5]) + ':</b> ' + esc(x[6]) + '. ' + esc(wline(x)) + '</p>'; }
     if (r[c + 1]) h += '<div class="cg-list"><div>' + img(r[c + 1][3], 's') + '<p>Next at ' + r[c + 1][0] + ': <a class="it q' + r[c + 1][4] + '" href="/item/' + r[c + 1][1] + '/' + esc(r[c + 1][10]) + '">' + esc(r[c + 1][2]) + '</a></p></div></div>';
@@ -153,6 +153,14 @@
     return '<div class="cg-card" style="--c:var(--good)"><span class="k">Your pet</span><div class="cg-big">' + img('ability_hunter_pet_cat', 'l') + '<div><h3>Best pet skills now</h3><span class="r">Bite or Claw, by family</span></div></div>' +
       '<div class="cg-list">' + rows + '</div><p class="mut" style="font-size:12px">Tame a beast that knows the rank to teach it. <a href="/hunter-pets/">Every beast →</a></p></div>';
   }
+  // what to keep up (seals, auras, blessings...): every one you know at your level, and the next one to come
+  function cardKeep() {
+    var k = D.keep || []; if (!k.length) return '';
+    var have = k.filter(function (x) { return x[1] <= L && !(x[3] < L); }), nx = k.filter(function (x) { return x[1] > L; }).sort(function (a, b) { return a[1] - b[1]; })[0];
+    var row = function (x) { return '<div class="cg-pr"' + tipA(x[0], x[1] > 1 ? 'From level ' + x[1] : '', D.text[x[0]] || '') + '>' + img(D.icon[x[0]], 's') + '<span><b>' + esc(x[0]) + '</b><small>' + esc(x[2]) + '</small></span></div>'; };
+    return '<div class="cg-card" style="--c:var(--good)"><span class="k">Keep up</span><div class="cg-big">' + img(D.icon[have[0][0]], 'l') + '<div><h3>Before every pull</h3><span class="r">' + have.length + ' to keep on you</span></div></div>' +
+      '<div class="cg-list">' + have.map(row).join('') + '</div>' + (nx ? '<p class="mut" style="font-size:12px">Next: ' + spell(nx[0]) + ' at ' + nx[1] + '</p>' : '') + '</div>';
+  }
   function dunFor(l) { return D.dungeons.filter(function (d) { return (!d[6] || d[6] === FAC) && l >= d[2] && l <= d[3]; }); }
   function cardDungeons() {
     var d = dunFor(L), first = D.dungeons.filter(function (x) { return !x[6] || x[6] === FAC; })[0];
@@ -170,7 +178,8 @@
       return D.two.steps.map(function (x) { (D.two.swap || []).forEach(function (w) { if (l >= w[0] && x[0] === w[1]) x = [w[2], w[3]]; }); return x; })
         .filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); });
     }
-    var p = D.pack.steps.filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); });
+    var p = D.pack.steps.map(function (x) { (D.pack.swap || []).forEach(function (w) { if (l >= w[0] && x[0] === w[1]) x = [w[2], w[3]]; }); return x; })
+      .filter(function (x) { return ok(x[0]); }).map(function (x) { return mk(x[0], x[1]); });
     D.pack.from30.forEach(function (x) { if (l >= x[1]) p.splice(p.length - 1, 0, mk(x[0], x[2])); });
     return p;
   }
@@ -193,7 +202,7 @@
     var m = D.milestones[L], sp = split(L), pts = sp[0] + sp[1] + sp[2];
     var h = '<div class="cg-ph"><h2 class="cg-h2">' + img('classicon_' + D.cls.toLowerCase(), '') + 'At level ' + L + '</h2><span class="mut">' + (pts ? pts + (pts === 1 ? ' talent point: ' : ' talent points: ') + sp.join(' / ') : 'No talent points yet') + '</span></div>';
     if (m) { var mm = m.split('|'); h += '<div class="cg-mile">' + img(mm[0], 'm') + '<span>' + rich(mm[1], true) + '</span></div>'; }
-    h += '<div class="cg-now">' + cardTalent() + cardPet() + cardTrainer() + cardWeapon() + cardDungeons() + fight() + '</div>';
+    h += '<div class="cg-now">' + cardTalent() + (D.pets ? cardPet() : cardKeep()) + cardTrainer() + cardWeapon() + cardDungeons() + fight() + '</div>';
     var el = document.getElementById('cg-now'); el.innerHTML = h;
     el.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { MODE = b.dataset.mode; drawNow(); drawRot(); }; });
   }

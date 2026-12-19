@@ -35,7 +35,11 @@ NAME = {'WARRIOR': 'Warrior', 'PALADIN': 'Paladin', 'HUNTER': 'Hunter', 'ROGUE':
 COLOR = {'WARRIOR': '#c79c6e', 'PALADIN': '#f58cba', 'HUNTER': '#abd473', 'ROGUE': '#fff569', 'PRIEST': '#ffffff', 'SHAMAN': '#0070de',
          'MAGE': '#69ccf0', 'WARLOCK': '#9482c9', 'DRUID': '#ff7d0a'}
 # the weapon road each class follows on the My level tab: inventory types, weapon subclasses
-ROAD = {'HUNTER': {'name': 'ranged weapon', 'inv': (15, 26), 'sub': (2, 3, 18)}}
+# (melee: scored with the main-hand dps and speed weights; a weapon type the class's races don't start with is usable from
+# the level a weapon master can teach it: 10, or the game's own later level, polearms at 20)
+ROAD = {'HUNTER': {'name': 'ranged weapon', 'inv': (15, 26), 'sub': (2, 3, 18), 'icon': 'inv_weapon_bow_02'},
+        'PALADIN': {'name': 'two-handed weapon', 'inv': (17,), 'sub': (1, 5, 6, 8), 'icon': 'inv_hammer_04', 'melee': True}}
+TRAIN_LEVEL = 10   # /assets/gear-score.js TRAIN_LEVEL
 BASE = {'*': {'Attack': 'ability_meleedamage'}, 'HUNTER': {'Auto Shot': 'ability_whirlwind'}}   # every character has these at 1
 RACE_LINE = {'Human': 754, 'Orc': 125, 'Dwarf': 101, 'Night Elf': 126, 'Undead': 220, 'Tauren': 124, 'Gnome': 753, 'Troll': 733,
              'High Order Skyborne': 2980, 'Windshaper Skyborne': 2980}
@@ -163,23 +167,33 @@ def road(cls, spec):
         for up, w in bands:
             if L <= up: return w
         return bands[-1][1]
-    def score(w, st, dps, sp):   # /assets/gear-score.js G.score for a ranged weapon
+    pre = '' if R.get('melee') else 'ranged'
+    def score(w, st, dps, sp):   # /assets/gear-score.js G.score for a main-hand or ranged weapon
         s = sum(v * w.get(k, 0) for k, v in (st or {}).items())
         if dps:
-            wt, ref = w.get('rangedSpeed', 0), w.get('rangedSpeedRef', 2.8)
-            s += max(0, dps * w.get('rangedDps', 0) + ((sp - ref) * 10 * wt if wt and sp else 0))
+            k = (pre + 'Speed') if pre else 'speed'
+            wt, ref = w.get(k, 0), w.get(k + 'Ref', 2.8 if pre else 3.3)
+            s += max(0, dps * w.get(pre + 'Dps' if pre else 'dps', 0) + ((sp - ref) * 10 * wt if wt and sp else 0))
         return s
     mask = CMASK[CID[cls]]
+    gdb = gear_db()
+    wprof = set(gdb['wprof'][str(CID[cls])])
     out = {}
     for side, key in ((2, 'H'), (1, 'A')):
+        # weapon types every race of this class and faction starts with; any other from the weapon master's level
+        races = [r for r in gdb['races'] if CID[cls] in r['cl'] and r['f'] == ('Horde' if side == 2 else 'Alliance')]
+        start = set.intersection(*[set((gdb['startw'].get(str(r['id'])) or {}).get(str(CID[cls])) or []) for r in races]) if races else set()
+        def from_lv(sub):
+            if sub in start or not R.get('melee'): return 1
+            return max(TRAIN_LEVEL, int((gdb['wtrain'] or {}).get(str(sub), 0)))
         cand = []
         for k, e in g['i'].items():
             x = ix.get(k)
-            if not x or x[5] != 2 or x[7] not in R['inv'] or x[6] not in R['sub']: continue
+            if not x or x[5] != 2 or x[7] not in R['inv'] or x[6] not in R['sub'] or x[6] not in wprof: continue
             at = None
             for s in e[4]:
                 if s[0] not in KS or (s[2] and s[2] != side) or (s[3] and not s[3] & mask): continue
-                lv = max(x[4] or 0, s[1])
+                lv = max(x[4] or 0, s[1], from_lv(x[6]))
                 if at is None or lv < at[0] or (lv == at[0] and s[0] == 'q' and at[1][0] != 'q'): at = (lv, s)
             if at: cand.append((k, x, e, at))
         rows, cur, seen = [], None, set()
@@ -199,6 +213,16 @@ def road(cls, spec):
             seen.add(k); cur = best
         out[key] = rows
     return out
+
+
+_GDB = None
+def gear_db():   # Gear upgrades' item data: weapon types by class, start weapons by race, weapon master levels
+    global _GDB
+    if _GDB is None:
+        import gzip   # the file Gear upgrades loads now
+        src = re.search(r'id="gdb"[^>]*data-src="/(data/gear-[0-9a-f]+\.bin)"', open(os.path.join(PUB, 'gear-upgrades', 'index.html')).read()).group(1)
+        _GDB = json.loads(gzip.open(os.path.join(PUB, src)).read())
+    return _GDB
 
 
 def stats(cls, spec):
@@ -222,9 +246,23 @@ def build(cls):
     races = racials(cls)
     # every name the written text may use, with the level you have it
     known = {n: lv for n, (lv, _) in learn.items()}
+    # a talent's spell is yours only from the level the plan takes it (the trainer data also lists it, from the spell's own
+    # level), and its higher ranks are trained only once you have it: a rank before that level moves to it, a talent the
+    # plan never takes leaves the trainer list
+    tal_names = {n['n'] for t in trees for n in t['nodes']}
+    for n in tal_names - set(learned_tal): known.pop(n, None)
     for t in trees:
         for n in t['nodes']:
-            if n['n'] in learned_tal: known[n['n']] = min(known.get(n['n'], 99), learned_tal[n['n']]); icon.setdefault(n['n'], n['ic'])
+            if n['n'] in learned_tal: known[n['n']] = max(known.get(n['n'], 0), learned_tal[n['n']]); icon.setdefault(n['n'], n['ic'])
+    moved = collections.defaultdict(list)
+    for L in list(train):
+        keep = []
+        for x in train[L]:
+            if x[0] not in tal_names: keep.append(x)
+            elif x[0] in learned_tal: (keep if learned_tal[x[0]] <= L else moved[learned_tal[x[0]]]).append(x)
+        train[L] = keep
+    for L, xs in moved.items(): train[L] = train.get(L, []) + xs
+    for L in [L for L in train if not train[L]]: del train[L]
     for k, ic in dict(BASE['*'], **BASE.get(cls, {})).items(): known[k] = 1; icon[k] = ic
     for a in abil: known.setdefault(a[1], a[3][0][0] if a[3] else 1); icon.setdefault(a[1], a[2])
     for r in races:
@@ -252,8 +290,12 @@ def build(cls):
         for lv, name, txt in two.get('late', []): need(name, lv, 'two enemies'); marks(txt, lv, 'two enemies')
         marks(two['early'], 60, 'two enemies')
         for r in two['rules']: marks(r, two['from'], 'two enemies rule')
+    for k in g.get('keep', []): need(k[0], k[1], 'keep up')
     pack = g.get('pack')
     if pack:
+        for lv, old, new, _ in pack.get('swap', []):
+            if old not in [x[0] for x in pack['steps']]: die('pack swap: no step %r' % old)
+            need(new, lv, 'pack')
         for name, _ in pack['steps']: need(name, 60, 'pack')   # the page shows a step only from the level you have it
         for name, lv, _ in pack.get('from30', []): need(name, lv, 'pack')
         for r in pack['rules']:
@@ -275,8 +317,8 @@ def build(cls):
         'known': known, 'icon': icon,
         'text': dict(text, **{n['n']: n['d'] for t in trees for n in t['nodes'] if n['n'] in learned_tal}, **{x[0]: x[2] for r in races for x in r[3]},
                      **{a[1]: a[3][0][1] for a in abil if a[3]}),
-        'bands': g['bands'], 'two': two, 'pack': pack, 'milestones': {str(k): v for k, v in g['milestones'].items()}, 'tips': g['tips'],
-        'road': road(cls, g['spec']['key']), 'roadName': ROAD.get(cls, {}).get('name', ''),
+        'bands': g['bands'], 'keep': g.get('keep', []), 'two': two, 'pack': pack, 'milestones': {str(k): v for k, v in g['milestones'].items()}, 'tips': g['tips'],
+        'road': road(cls, g['spec']['key']), 'roadName': ROAD.get(cls, {}).get('name', ''), 'roadIcon': ROAD.get(cls, {}).get('icon', ''),
         'stats': stats(cls, g['spec']['key']), 'dungeons': dungeons(), 'races': races, 'macros': macros,
         'pets': {'abil': abil, 'fams': fams, 'note': g.get('pet_note', '')} if abil else None,
         'sources': g['sources'], 'updated': g['updated'],

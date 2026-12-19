@@ -45,7 +45,7 @@
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
 //   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 on its own
 //            routes; plain pages never run the Worker (16 Dec outage: free plan cap); browsers, search engines, jobs get in
-//   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, pet ranks a beast
+//   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, no trainer rank of a talent you lack, Keep up card, pet ranks a beast
 //            teaches, level and faction in the address, linked in every page's menu, fits a phone
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
@@ -1090,7 +1090,11 @@ print(json.dumps([
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const pg = await newPage();
     await pg.goto(BASE, { waitUntil: 'load' });
-    const nw = await pg.$$eval('.ws-tc .new', e => e.map(x => parseFloat(getComputedStyle(x).fontSize)));
+    // (19 Dec) the New tags leave the home page by themselves two weeks after launch (build_site NEW_UNTIL): with none left,
+    // a tag is put on the first card here, so the check still measures the badge style
+    const nw = await pg.evaluate(() => { let e = [...document.querySelectorAll('.ws-tc .new')];
+      if (!e.length && document.querySelector('.ws-tc')) { const t = document.createElement('span'); t.className = 'new'; t.textContent = 'New'; document.querySelector('.ws-tc').appendChild(t); e = [t]; }
+      return e.map(x => parseFloat(getComputedStyle(x).fontSize)); });
     nw.length && nw.every(v => v >= 11) ? ok('readfix', '/', `${nw.length} "New" badges at ${nw[0]}px`) : fail('readfix', '/', '"New" badges: ' + JSON.stringify(nw));
     const lg = await pg.evaluate(() => { document.documentElement.classList.add('ws-owner'); const a = document.querySelector('.ws-foot .ws-login'); if (!a) return null; const s = getComputedStyle(a); return { c: s.color, o: +s.opacity }; });
     if (lg) { const m = lg.c.match(/[\d.]+/g).map(Number), bg = [17, 14, 11], mix = m.slice(0, 3).map((v, i) => Math.round(v * lg.o + bg[i] * (1 - lg.o)));
@@ -2209,6 +2213,10 @@ print(json.dumps([
     for (let l = 10; l <= 60; l++) if (!lv[l]) bad.push('no talent at ' + l);
     for (const f of ['H', 'A']) { const r = (G.road || {})[f] || []; if (G.roadName && !r.length) bad.push('no weapons for ' + f); r.forEach((x, i) => { if (i && x[0] <= r[i - 1][0]) bad.push(f + ' weapons out of order at ' + x[0]); }); }
     for (const b of G.bands) for (const n of b.notes) for (const m of n.matchAll(/\{([^}]+)\}/g)) if (!(m[1] in G.known)) bad.push('unknown spell ' + m[1]);
+    // (19 Dec) the trainer never sells a rank of a talent you don't have yet: Counterattack and Sniper Shot ranks showed for Beast Mastery
+    const talName = new Set(G.trees.flatMap(t => t.nodes.map(n => n[0]))), first = {};
+    for (const p of G.plan) if (!(p[2] in first)) first[p[2]] = p[0];
+    for (const [l, rows] of Object.entries(G.train)) for (const r of rows) if (talName.has(r[0]) && !(first[r[0]] <= +l)) bad.push(`trainer sells ${r[0]} ${r[2]} at ${l}, talent ${first[r[0]] ? 'taken at ' + first[r[0]] : 'never taken'}`);
     !bad.length ? ok('cguide', `/${cls}/data/guide.json`, `${G.name}: a talent every level 10 to 60, ${Object.keys(G.train).length} trainer visits, weapons in order for both factions`) : fail('cguide', `/${cls}/data/guide.json`, bad.slice(0, 4).join(' | '));
     const menu = fs.readdirSync(ROOT, { recursive: true }).filter(f => f.endsWith('.html') && /href="\/class-spells\/"/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
     const noLink = menu.filter(f => !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`href="/${cls}/"`));
@@ -2224,6 +2232,13 @@ print(json.dumps([
     const r25 = s.rules.join(' '), want = lv[25];
     s.tal === want && s.steps.length >= 3 && !s.raw && !/Rapid Fire/.test(r25) && (G.cls !== 'HUNTER' || s26.rules.some(r => /Rapid Fire/.test(r))) && !pg.errs.length && !pg.missing.length
       ? ok('cguide', `/${cls}/?l=25`, `${want}, ${s.steps.length} fight steps, a note shows only once you have its spell`) : fail('cguide', `/${cls}/?l=25`, JSON.stringify({ s, r26: s26.rules, errs: pg.errs, missing: pg.missing }).slice(0, 300));
+    if (!G.pets && (G.keep || []).length) {   // (19 Dec, Paladin) the Keep up card in the pet's place: what you have at that level, nothing past its last level
+      const want = l => G.keep.filter(x => x[1] <= l && !(x[3] < l)).map(x => x[0] + '|' + x[2]);
+      const got = [];
+      for (const l of [10, 22, 23, 60]) { s = await open(`${cls}/?l=${l}&f=A`); const g = await pg.evaluate(() => [...document.querySelectorAll('#cg-now .cg-pr')].map(p => p.querySelector('b').textContent + '|' + (p.querySelector('small') || {}).textContent)); got.push([l, g.join(','), want(l).join(',')]); }
+      const off = got.filter(x => x[1] !== x[2] || !x[1]);
+      !off.length ? ok('cguide', `/${cls}/ (keep up)`, `Keep up card right at 10/22/23/60: ${got[3][1].split(',').length} at 60`) : fail('cguide', `/${cls}/ (keep up)`, JSON.stringify(off).slice(0, 300));
+    }
     if (G.pets) {   // every pet rank offered can be taught by a beast of your side (Bite 8 has none on Forever: Bite 7 at 60)
       const all = [];
       for (const l of [10, 25, 42, 60]) for (const f of ['H', 'A']) { s = await open(`${cls}/?l=${l}&f=${f}`); all.push(...s.pets.map(p => [l + f, ...p])); }
@@ -3599,7 +3614,7 @@ print(json.dumps([
         diag = await pg.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return (e ? e.tagName + '.' + e.className : 'none') + ' npc:' + !!window.WSNPC + ' y:' + Math.round(scrollY); }, [b.x + 30, b.y + b.height / 2]); } }
       return pg.evaluate(n => ((document.querySelector('.ws-npc') || {}).innerText || '').includes(n), nm.trim());
     }, 12000);
-    const tt = tip ? await pg.evaluate(() => document.querySelector('.ws-npc').innerText) : '';
+    const tt = tip ? await pg.evaluate(() => (document.querySelector('.ws-npc') || {}).innerText || '') : '';   // (19 Dec) the card can close between the two reads
     n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
       : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"; under the pointer: ${diag}`);
     await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
