@@ -38,12 +38,15 @@
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
+//   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
-//   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 and
-//            runs first for every page; browsers, search engines, link previews and our own jobs still get in
+//   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 on its own
+//            routes; plain pages never run the Worker (16 Dec outage: free plan cap); browsers, search engines, jobs get in
+//   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, no trainer rank of a talent you lack, Keep up card, city teleports and race spells per faction, pet ranks a beast
+//            teaches, level and faction in the address, linked in every page's menu, fits a phone
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
@@ -299,8 +302,9 @@ print(json.dumps([
   }
 
   // ---- aibots: AI crawlers kept off the site (Jun 16 Dec, "the way Wowhead does", as long as nothing breaks) ----
-  // robots.txt names every bot in src/aibots.js; the Worker runs first for pages so it can answer them 403, while
-  // search engines, link previews, browsers, test browsers and our own jobs still get everything.
+  // robots.txt names every bot in src/aibots.js; on the Worker's own routes (quest/item/recipe/census pages, /api) it
+  // answers them 403, while search engines, link previews, browsers, test browsers and our own jobs still get everything.
+  // Plain pages must NOT run the Worker: 16 Dec "/*" hit the Workers Free cap (100k requests a day) and took the site down.
   {
     console.log('aibots: AI crawlers blocked, everyone else allowed');
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'aibots.js'), 'utf8');
@@ -308,8 +312,9 @@ print(json.dumps([
     const robots = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
     const want = /^User-agent: \*\nAllow: \/$/m.test(robots) && /Sitemap: https:\/\/wow\.junhots\.com\/sitemap\.xml/.test(robots);
     const head = robots.split('Disallow: /\n')[0], missing = names.filter(n => !head.includes('User-agent: ' + n + '\n'));
-    for (const b of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'PerplexityBot', 'Bytespider']) if (!names.includes(b)) missing.push(b + ' (not in src/aibots.js)');
-    const bad = names.filter(n => /googlebot$|bingbot|facebookexternalhit|discord|slack|twitter|duckduckbot$|yandex|^applebot$/i.test(n));
+    for (const b of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'Bytespider', 'Meta-ExternalAgent', 'ChatGPT-User', 'Claude-User', 'Perplexity-User']) if (!names.includes(b)) missing.push(b + ' (not in src/aibots.js)');
+    // search engines, link previews and AI search indexers (Jun 16 Dec: AI search results may list the site, not read it)
+    const bad = names.filter(n => /googlebot$|bingbot|facebookexternalhit|discord|slack|twitter|duckduckbot$|yandex|^applebot$|searchbot|^perplexitybot$|^youbot$/i.test(n));
     !names.length || missing.length || bad.length || !want ? fail('aibots', '/robots.txt', !names.length ? 'no AI_BOTS list in src/aibots.js'
       : missing.length ? 'missing ' + missing.join(', ') + ' (run scripts/build_site.py)' : bad.length ? 'search/link-preview bot on the block list: ' + bad.join(', ') : 'lost "User-agent: * Allow: /" or the sitemap')
       : ok('aibots', '/robots.txt', names.length + ' AI bots told to stay out, everyone else allowed');
@@ -318,7 +323,10 @@ print(json.dumps([
     const req = ua => ({ headers: { get: k => k === 'user-agent' ? ua : null } });
     const BLOCK = ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
       'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)', 'CCBot/2.0 (https://commoncrawl.org/faq/)',
-      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
+      'Mozilla/5.0 (compatible; Google-Extended)', 'Mozilla/5.0 (compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)',
       'Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)',
       'meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)', 'Scrapy/2.11.2 (+https://scrapy.org)'];
     const ALLOW = ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -327,32 +335,37 @@ print(json.dumps([
       'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
       'Mozilla/5.0 (compatible; Applebot/0.1; +http://www.apple.com/go/applebot)', 'DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)',
       'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)',
-      'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'Twitterbot/1.0', 'curl/8.5.0', 'python-requests/2.32.3', 'Python-urllib/3.12', ''];
+      'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)', 'Twitterbot/1.0', 'curl/8.5.0', 'python-requests/2.32.3', 'Python-urllib/3.12', '',
+      // AI search indexers: allowed, so AI search results list the site (Jun 16 Dec)
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
+      'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +Claude-SearchBot@anthropic.com)', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)'];
     const wrong = [...BLOCK.filter(u => !aiBot(req(u), '/')).map(u => 'let in: ' + u.slice(0, 60)), ...ALLOW.filter(u => aiBot(req(u), '/')).map(u => 'blocked: ' + (u || '(no User-Agent)').slice(0, 60))];
     if (aiBot(req(BLOCK[0]), '/robots.txt')) wrong.push('robots.txt blocked for GPTBot (it must be able to read the rules)');
-    wrong.length ? fail('aibots', 'src/aibots.js', wrong.join(' | ')) : ok('aibots', 'src/aibots.js', BLOCK.length + ' AI bots get 403; browsers, test browsers, search engines, link previews, curl, python get in');
-    // wrangler.jsonc: the Worker runs first for every page, and the "!" skips only cover pictures/fonts/styles
+    wrong.length ? fail('aibots', 'src/aibots.js', wrong.join(' | ')) : ok('aibots', 'src/aibots.js', BLOCK.length + ' AI bots get 403; browsers, test browsers, search engines, AI search indexers, link previews, curl, python get in');
+    // wrangler.jsonc: the Worker runs only for its own routes; plain pages and files are served without it (request cap)
     const wr = fs.readFileSync(path.join(__dirname, '..', 'wrangler.jsonc'), 'utf8');
     const m = /"run_worker_first":\s*(\[[^\]]*\])/.exec(wr), pats = m ? JSON.parse(m[1]) : [];
     const glob = (g, p) => new RegExp('^' + g.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(p);
     const runs = p => pats.some(g => !g.startsWith('!') && glob(g, p)) && !pats.some(g => g.startsWith('!') && glob(g.slice(1), p));
-    const MUST = ['/', '/level-route/', '/gear-upgrades/', '/quest/783/a-threat-within', '/item/4306/silk-cloth', '/recipe/2385/brown-linen-vest', '/mat-timing/',
-      '/admin/', '/api/health', '/api/admin/ah', '/assets/char/char3d.js', '/assets/char/m/x', '/quest/data/index.json', '/data/updates.json', '/downloads/JunhotsGuide.zip'];
-    const SKIP = ['/favicon.svg', '/assets/og/home.jpg', '/assets/fonts/x.woff2', '/assets/i/abc', '/assets/icons/x.webp', '/assets/site.css'];
-    const wr2 = [...MUST.filter(p => !runs(p)).map(p => 'Worker skipped for ' + p), ...SKIP.filter(p => runs(p)).map(p => 'Worker runs for ' + p + ' (it would re-add Cross-Origin-Resource-Policy or cost requests)')];
+    const MUST = ['/quest/783/a-threat-within', '/item/4306/silk-cloth', '/recipe/2385/brown-linen-vest', '/mat-timing/', '/api/health', '/api/admin/ah', '/assets/char/char3d.js'];
+    const SKIP = ['/', '/level-route/', '/gear-upgrades/', '/admin/', '/robots.txt', '/data/updates.json', '/quest/data/index.json', '/item/data/x.json', '/recipe/data/x.json', '/downloads/JunhotsGuide.zip',
+      '/favicon.svg', '/assets/og/home.jpg', '/assets/fonts/x.woff2', '/assets/i/abc', '/assets/site.js', '/assets/site.css'];
+    const wr2 = [...MUST.filter(p => !runs(p)).map(p => 'Worker skipped for ' + p),
+      ...SKIP.filter(p => runs(p)).map(p => 'Worker runs for ' + p + ' (every page/file through the Worker hits the free plan\'s 100k requests a day: site down, 16 Dec)')];
+    if (m && /true/.test(m[1])) wr2.push('run_worker_first: true');
     !m ? fail('aibots', 'wrangler.jsonc', 'no run_worker_first list') : wr2.length ? fail('aibots', 'wrangler.jsonc', wr2.join(' | '))
-      : ok('aibots', 'wrangler.jsonc', 'Worker runs first for every page, /api, /assets/char; skips pictures, fonts, styles');
+      : ok('aibots', 'wrangler.jsonc', 'Worker only on its own routes; plain pages and files skip it (request cap)');
     // on a real site (preview or live): the Worker really answers
     if (process.env.BASE) {
       const get = async (p, ua) => { try { const r = await fetch(BASE + p, { headers: { 'user-agent': ua }, redirect: 'manual' }); return [r.status, await r.text()]; } catch (e) { return [0, String(e)]; } };
       const live = [];
-      for (const [p, ua, want] of [['', BLOCK[0], 403], ['level-route/', BLOCK[1], 403], ['quest/783/a-threat-within', BLOCK[3], 403], ['api/health', BLOCK[2], 403],
-          ['robots.txt', BLOCK[0], 200], ['', ALLOW[3], 200], ['level-route/', ALLOW[4], 200], ['', ALLOW[7], 200], ['', ALLOW[8], 200], ['api/health', ALLOW[12], 200]]) {
+      for (const [p, ua, want] of [['quest/783/a-threat-within', BLOCK[0], 403], ['item/4306/silk-cloth', BLOCK[1], 403], ['quest/783/a-threat-within', BLOCK[5], 403], ['api/health', BLOCK[2], 403],
+          ['robots.txt', BLOCK[0], 200], ['quest/783/a-threat-within', ALLOW[ALLOW.length - 1], 200], ['quest/783/a-threat-within', ALLOW[3], 200], ['item/4306/silk-cloth', ALLOW[4], 200], ['api/health', ALLOW[12], 200]]) {
         const [st, body] = await get(p, ua);
         if (st !== want) live.push('/' + p + ' as ' + ua.slice(0, 40) + ' gave ' + st + ' (want ' + want + ')');
         else if (p === 'robots.txt' && !body.includes('User-agent: GPTBot')) live.push('live robots.txt has no GPTBot line');
       }
-      live.length ? fail('aibots', BASE, live.join(' | ')) : ok('aibots', BASE, 'AI bots get 403, robots.txt readable, Googlebot/Bingbot/link previews/python get 200');
+      live.length ? fail('aibots', BASE, live.join(' | ')) : ok('aibots', BASE, 'AI bots get 403 on Worker pages, robots.txt readable, Googlebot/Bingbot/python get 200');
     }
   }
 
@@ -1065,6 +1078,50 @@ print(json.dumps([
         : fail('gather', '/gathering-map/', 'name contrast: ' + JSON.stringify(lc));
     }
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- readfix: easier to read (16 Dec, design review): no text under 11px on tags and badges, search placeholders and the
+  //      owner's Log in at 4.5:1 or better, the route's step ticks keep a visible focus ring, and the route's hidden file
+  //      inputs are out of the tab order with the quest search named ----
+  console.log('readfix: 11px floor, placeholder contrast, focus ring, labels');
+  {
+    const lum = c => { const m = c.match(/[\d.]+/g).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const pg = await newPage();
+    await pg.goto(BASE, { waitUntil: 'load' });
+    // (19 Dec) the New tags leave the home page by themselves two weeks after launch (build_site NEW_UNTIL): with none left,
+    // a tag is put on the first card here, so the check still measures the badge style
+    const nw = await pg.evaluate(() => { let e = [...document.querySelectorAll('.ws-tc .new')];
+      if (!e.length && document.querySelector('.ws-tc')) { const t = document.createElement('span'); t.className = 'new'; t.textContent = 'New'; document.querySelector('.ws-tc').appendChild(t); e = [t]; }
+      return e.map(x => parseFloat(getComputedStyle(x).fontSize)); });
+    nw.length && nw.every(v => v >= 11) ? ok('readfix', '/', `${nw.length} "New" badges at ${nw[0]}px`) : fail('readfix', '/', '"New" badges: ' + JSON.stringify(nw));
+    const lg = await pg.evaluate(() => { document.documentElement.classList.add('ws-owner'); const a = document.querySelector('.ws-foot .ws-login'); if (!a) return null; const s = getComputedStyle(a); return { c: s.color, o: +s.opacity }; });
+    if (lg) { const m = lg.c.match(/[\d.]+/g).map(Number), bg = [17, 14, 11], mix = m.slice(0, 3).map((v, i) => Math.round(v * lg.o + bg[i] * (1 - lg.o)));
+      const r = ratio('rgb(' + mix.join(',') + ')', 'rgb(17,14,11)'); r >= 4.5 ? ok('readfix', '/', `Log in reads ${r.toFixed(1)}:1`) : fail('readfix', '/', `Log in ${r.toFixed(2)}:1`); }
+    await pg.goto(BASE + 'level-route/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('#nextCard input[type=checkbox]')), 15000);
+    const lr = await pg.evaluate(() => {
+      const q = document.getElementById('qs'), bgOf = el => { for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e).backgroundColor; if (!/rgba\(0, 0, 0, 0\)|transparent/.test(b)) return b; } return 'rgb(17,14,11)'; };
+      const small = [...document.querySelectorAll('.herebadge, .tag, .cu-m')].map(e => parseFloat(getComputedStyle(e).fontSize)).filter(v => v < 11);
+      return { ph: getComputedStyle(q, '::placeholder').color, bg: bgOf(q), name: q.getAttribute('aria-label') || (q.labels[0] || {}).textContent || '',
+        files: ['questieFile', 'spfFile', 'guideFile'].map(id => { const f = document.getElementById(id); return f ? id + ':' + f.tabIndex : id + ':none'; }), small };
+    });
+    const pr = ratio(lr.ph, lr.bg);
+    pr >= 4.5 && /quest/i.test(lr.name) ? ok('readfix', '/level-route/', `quest search named "${lr.name}", placeholder ${pr.toFixed(1)}:1`) : fail('readfix', '/level-route/', `search name "${lr.name}", placeholder ${lr.ph} on ${lr.bg} = ${pr.toFixed(2)}:1`);
+    lr.files.every(f => /:-1$|:none$/.test(f)) && lr.files.some(f => /:-1$/.test(f)) ? ok('readfix', '/level-route/', 'hidden file inputs out of the tab order: ' + lr.files.join(' ')) : fail('readfix', '/level-route/', 'file inputs: ' + lr.files.join(' '));
+    !lr.small.length ? ok('readfix', '/level-route/', 'badges and tags at 11px or more') : fail('readfix', '/level-route/', 'tags under 11px: ' + lr.small.join(','));
+    // phone: the step ticks are drawn by site.css; Tab onto one shows a solid ring
+    await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300);
+    const tick = pg.locator('#nextCard li > input[type=checkbox]:is([data-r], [data-rh])').first();
+    await tick.focus(); await pg.keyboard.press('Shift+Tab'); await pg.keyboard.press('Tab');
+    const ring = await pg.evaluate(() => { const a = document.activeElement, s = getComputedStyle(a); return { tag: a.tagName + (a.type ? ':' + a.type : ''), st: s.outlineStyle, w: s.outlineWidth }; });
+    ring.tag === 'INPUT:checkbox' && ring.st === 'solid' && parseFloat(ring.w) >= 2 ? ok('readfix', '/level-route/ (phone)', `a step tick shows a ${ring.w} ${ring.st} ring on Tab`) : fail('readfix', '/level-route/ (phone)', 'focus ring: ' + JSON.stringify(ring));
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+    // (a sub-row's .tg is drawn as a star icon with its words at 0px: not text)
+    const gt = await pg.evaluate(() => [...document.querySelectorAll('.trow .tg, #topSub .tg, .wn, .sr .role')].map(e => parseFloat(getComputedStyle(e).fontSize)).filter(v => v > 0));
+    gt.every(v => v >= 11) ? ok('readfix', '/gear-upgrades/', `${gt.length} tags at 11px or more`) : fail('readfix', '/gear-upgrades/', 'tags under 11px: ' + gt.filter(v => v < 11).length);
+    if (pg.errs.length) fail('readfix', '/', 'page errors: ' + pg.errs.join(' | '));
     await pg.context().close();
   }
 
@@ -2147,6 +2204,71 @@ print(json.dumps([
     await pg.close();
   }
 
+  // ---- cguide: class leveling guides (16 Dec board item, Hunter first): one talent a level, notes only once you have the spell,
+  //      the pet's best rank is one a beast can teach, the address keeps level and faction, every page links it, fits a phone ----
+  console.log('cguide: class leveling guides');
+  for (const cls of fs.readdirSync(ROOT).filter(d => /^[a-z]+-guide$/.test(d) && fs.existsSync(path.join(ROOT, d, 'data', 'guide.json')))) {
+    const G = JSON.parse(fs.readFileSync(path.join(ROOT, cls, 'data', 'guide.json'), 'utf8')), bad = [], lv = {};
+    for (const p of G.plan) for (let l = p[0]; l <= p[1]; l++) { if (lv[l]) bad.push('two talents at ' + l); lv[l] = p[2]; }
+    for (let l = 10; l <= 60; l++) if (!lv[l]) bad.push('no talent at ' + l);
+    for (const f of ['H', 'A']) { const r = (G.road || {})[f] || []; if (G.roadName && !r.length) bad.push('no weapons for ' + f); r.forEach((x, i) => { if (i && x[0] <= r[i - 1][0]) bad.push(f + ' weapons out of order at ' + x[0]); }); }
+    for (const b of G.bands) for (const n of b.notes) for (const m of n.matchAll(/\{([^}]+)\}/g)) if (!(m[1] in G.known)) bad.push('unknown spell ' + m[1]);
+    // (19 Dec) the trainer never sells a rank of a talent you don't have yet: Counterattack and Sniper Shot ranks showed for Beast Mastery
+    const talName = new Set(G.trees.flatMap(t => t.nodes.map(n => n[0]))), first = {};
+    for (const p of G.plan) if (!(p[2] in first)) first[p[2]] = p[0];
+    for (const [l, rows] of Object.entries(G.train)) for (const r of rows) if (talName.has(r[0]) && !(first[r[0]] <= +l)) bad.push(`trainer sells ${r[0]} ${r[2]} at ${l}, talent ${first[r[0]] ? 'taken at ' + first[r[0]] : 'never taken'}`);
+    !bad.length ? ok('cguide', `/${cls}/data/guide.json`, `${G.name}: a talent every level 10 to 60, ${Object.keys(G.train).length} trainer visits, weapons in order for both factions`) : fail('cguide', `/${cls}/data/guide.json`, bad.slice(0, 4).join(' | '));
+    const menu = fs.readdirSync(ROOT, { recursive: true }).filter(f => f.endsWith('.html') && /href="\/class-spells\/"/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+    const noLink = menu.filter(f => !fs.readFileSync(path.join(ROOT, f), 'utf8').includes(`href="/${cls}/"`));
+    !noLink.length ? ok('cguide', `/${cls}/`, `in the side menu of all ${menu.length} pages`) : fail('cguide', `/${cls}/`, 'no menu link on ' + noLink.slice(0, 4).join(', '));
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => { const q = s => [...document.querySelectorAll(s)];
+      return { tal: (document.querySelector('#cg-now .cg-card h3') || {}).textContent || '', steps: q('#cg-now .cg-rs b').map(b => b.textContent),
+        rules: q('#cg-now .cg-rules li').map(l => l.textContent), raw: /\{[A-Z][^}]*\}|\(\d+\)/.test((document.getElementById('cg') || {}).textContent || ''),
+        pets: q('#cg-now .cg-pr').map(p => [(p.querySelector('b') || {}).textContent, !!p.querySelector('small')]), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    const open = async (u) => { await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000); return st(); };
+    // level 25: the talent of that level, the hawk fight, the Rapid Fire note (26) not yet; at 26 it shows
+    let s = await open(`${cls}/?l=25&f=H`), s26 = await open(`${cls}/?l=26&f=H`);
+    const r25 = s.rules.join(' '), want = lv[25];
+    s.tal === want && s.steps.length >= 3 && !s.raw && !/Rapid Fire/.test(r25) && (G.cls !== 'HUNTER' || s26.rules.some(r => /Rapid Fire/.test(r))) && !pg.errs.length && !pg.missing.length
+      ? ok('cguide', `/${cls}/?l=25`, `${want}, ${s.steps.length} fight steps, a note shows only once you have its spell`) : fail('cguide', `/${cls}/?l=25`, JSON.stringify({ s, r26: s26.rules, errs: pg.errs, missing: pg.missing }).slice(0, 300));
+    if (!G.pets && (G.keep || []).length) {   // (19 Dec, Paladin) the Keep up card in the pet's place: what you have at that level, nothing past its last level
+      const want = l => G.keep.filter(x => x[1] <= l && !(x[3] < l)).map(x => x[0] + '|' + x[2]);
+      const got = [];
+      for (const l of [10, 22, 23, 60]) { s = await open(`${cls}/?l=${l}&f=A`); const g = await pg.evaluate(() => [...document.querySelectorAll('#cg-now .cg-pr')].map(p => p.querySelector('b').textContent + '|' + (p.querySelector('small') || {}).textContent)); got.push([l, g.join(','), want(l).join(',')]); }
+      const off = got.filter(x => x[1] !== x[2] || !x[1]);
+      !off.length ? ok('cguide', `/${cls}/ (keep up)`, `Keep up card right at 10/22/23/60: ${got[3][1].split(',').length} at 60`) : fail('cguide', `/${cls}/ (keep up)`, JSON.stringify(off).slice(0, 300));
+    }
+    const sided = Object.entries(G.train).filter(([, rows]) => rows.some(r => r[4]));
+    if (sided.length) {   // (19 Dec, Mage, Priest) a city teleport, portal or race's priest spell shows only to its own faction, a race spell tagged with its race
+      const bad = [];
+      for (const [l] of sided) for (const f of ['H', 'A']) {
+        await open(`${cls}/?l=${l}&f=${f}`);
+        const rows = await pg.evaluate(() => [...document.querySelectorAll('#cg-now .cg-card')].filter(c => /Trainer/.test((c.querySelector('.k') || {}).textContent)).flatMap(c => [...c.querySelectorAll('.cg-list > div')].map(d => [d.querySelector('b').textContent, d.textContent])));
+        const names = rows.map(r => r[0]), want = G.train[l].filter(r => !r[4] || r[4] === f).map(r => r[0]);
+        const tag = G.train[l].filter(r => r[5] && (!r[4] || r[4] === f) && !rows.some(x => x[0] === r[0] && x[1].includes(r[5] + ' only')));   // a race's own spell says whose
+        if (names.some(n => G.train[l].some(r => r[0] === n && r[4] && r[4] !== f)) || want.some(n => !names.includes(n)) || tag.length) bad.push(`${l}${f}: ${names.join(', ')}`);
+      }
+      !bad.length ? ok('cguide', `/${cls}/ (trainer side)`, `city teleports, portals and race spells only for their own faction (race spells tagged) at ${sided.length} trainer levels`) : fail('cguide', `/${cls}/ (trainer side)`, bad.slice(0, 3).join(' | '));
+    }
+    if (G.pets) {   // every pet rank offered can be taught by a beast of your side (Bite 8 has none on Forever: Bite 7 at 60)
+      const all = [];
+      for (const l of [10, 25, 42, 60]) for (const f of ['H', 'A']) { s = await open(`${cls}/?l=${l}&f=${f}`); all.push(...s.pets.map(p => [l + f, ...p])); }
+      const noT = all.filter(p => !p[2]);
+      all.length && !noT.length ? ok('cguide', `/${cls}/ (pet)`, `${all.length} best ranks at 10/25/42/60, both factions, each with a beast that teaches it`) : fail('cguide', `/${cls}/ (pet)`, JSON.stringify(noT.length ? noT : all).slice(0, 300));
+    }
+    // the + button moves the level and the address keeps it
+    await open(`${cls}/?l=30&f=A`); await pg.click('.cg-step button[data-d="1"]'); await pg.waitForTimeout(200);
+    const u = new URL(pg.url()), lvNow = await pg.inputValue('#cgLv');
+    u.searchParams.get('l') === '31' && u.searchParams.get('f') === 'A' && lvNow === '31' ? ok('cguide', `/${cls}/?l=30`, '+ goes to 31, the address keeps level and faction') : fail('cguide', `/${cls}/?l=30`, pg.url() + ' level ' + lvNow);
+    // phone: every tab fits 390 px
+    await pg.setViewportSize({ width: 390, height: 844 });
+    const wide = [];
+    for (const t of ['now', 'rotation', 'talents', 'pets', 'gear', 'dungeons', 'macros', 'race']) { await pg.goto(BASE + `${cls}/?l=60&f=H#${t}`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000); if ((await st()).wide) wide.push(t); }
+    !wide.length ? ok('cguide', `/${cls}/ (phone)`, 'every tab fits a 390px phone') : fail('cguide', `/${cls}/ (phone)`, 'too wide: ' + wide.join(', '));
+    await pg.context().close();
+  }
+
   // ---- world: the World map (5 Dec, Wowhead idea #5; Jun: "the wowhead one has a full path of the zep boat"): every layer, boats and zeppelins drawn ----
   console.log('world: the World map: flights, boats, zeppelins, trainers, services');
   {
@@ -2327,6 +2449,37 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- wl60: Warlock guide level 60 builds (16 Dec, board item): 51 points each, Forever's row and prerequisite rules hold,
+  // every point says why, and the Talent planner link opens the same build ----
+  console.log('wl60: Warlock level 60 builds');
+  {
+    const p = 'warlock-guide/', pg = await newPage();
+    await pg.goto(BASE + p + '#talents', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#e60Trees .tile')).length > 0, 10000);
+    for (const b of ['raid', 'dungeon']) {
+      await pg.click(`[data-e60="${b}"]`); await pg.waitForTimeout(100);
+      const r = await pg.evaluate(() => {
+        const rk = {}, bad = [];
+        document.querySelectorAll('#e60Trees .tile').forEach(t => { const m = t.getAttribute('aria-label').match(/^(.*) (\d+) of (\d+)$/); const n = +m[2]; if (n) { rk[m[1]] = n; if (!t.dataset.te || t.dataset.te === 'Not in this build') bad.push('no reason: ' + m[1]); } });
+        const tp = {}; Object.entries(rk).forEach(([n, v]) => { const t = TAL[n]; tp[t.tree] = (tp[t.tree] || 0) + v; });
+        Object.entries(rk).forEach(([n, v]) => { const t = TAL[n]; const below = Object.entries(rk).filter(([k]) => TAL[k].tree === t.tree && TAL[k].row < t.row).reduce((a, [, x]) => a + x, 0);
+          if (below < t.req) bad.push(`${n} needs ${t.req} points above, has ${below}`); if (v > t.max) bad.push(n + ' over max'); });
+        if (rk['Soul Link'] && rk['Demonic Sacrifice'] !== 1) bad.push('Soul Link without Demonic Sacrifice');
+        if (rk['Demonic Pact'] && rk['Soul Link'] !== 1) bad.push('Demonic Pact without Soul Link');
+        const sum = Object.values(rk).reduce((a, x) => a + x, 0), link = document.querySelector('#e60Top a').getAttribute('href');
+        return { sum, bad, pts: ['Affliction', 'Demonology', 'Destruction'].map(t => tp[t] || 0).join('/'), head: document.querySelector('#e60Top .pts').firstChild.textContent.replace(/\s/g, ''), link, rot: document.querySelectorAll('#e60Rot .rot-step img[src=""]').length };
+      });
+      r.sum === 51 && !r.bad.length && r.pts === r.head && !r.rot ? ok('wl60', '/' + p, `${b}: ${r.pts}, 51 points, rows and prerequisites hold, every point has a reason, rotation icons drawn`)
+        : fail('wl60', '/' + p, b + ' ' + JSON.stringify(r));
+      const pl = await newPage();
+      await pl.goto(BASE + r.link.replace(/^\//, ''), { waitUntil: 'load' }); await pl.waitForTimeout(800);
+      const tpts = await pl.evaluate(() => [...document.querySelectorAll('#trees .tree h3 > span')].map(x => x.textContent).join('/'));
+      tpts === r.pts ? ok('wl60', r.link, `${b}: the Talent planner opens the same ${tpts}`) : fail('wl60', r.link, `${b}: planner shows ${tpts}, guide ${r.pts}`);
+      await pl.context().close();
+    }
+    pg.errs.length ? fail('wl60', '/' + p, pg.errs.join(' | ')) : ok('wl60', '/' + p, 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- crest: every tool page has its icon in the gold ring by the title and faded art behind, never over the page (5 Dec, idea #2) ----
   console.log('crest: tool page titles');
   {
@@ -2339,7 +2492,7 @@ print(json.dumps([
       const r = await pg.evaluate(() => {
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /warlock-guide|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
+        return { crest: !!im && im.complete && im.naturalWidth > 0, own: /-guide\/|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
           artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main'),
           // the art is the biggest thing on a phone's first screen on most pages (LCP), and CSS finds it late: the page preloads it (speed, 6 Dec)
           pre: !art || [...document.querySelectorAll('link[rel=preload][as=image]')].some(l => l.getAttribute('fetchpriority') === 'high' && art.style.getPropertyValue('--art').includes(l.getAttribute('href'))) };
@@ -3424,6 +3577,152 @@ print(json.dumps([
     (await ord()).length === 2 ? ok('talents', '/' + p, 'taking a point back takes its level off the order') : fail('talents', '/' + p, 'after a right-click: ' + JSON.stringify(await ord()));
     pg.errs.length || pg2.errs.length ? fail('talents', '/' + p, pg.errs.concat(pg2.errs).join(' | ')) : 0;
     await pg.context().close(); await pg2.context().close();
+  }
+
+  // ---- alliance: an Alliance visitor gets the Alliance census (16 Dec, board: "Alliance census and enchant demand"). The Worker
+  //      adds `alliance` to the pages' MKT_DATA and alliance + aclasses to Enchants' WF_CENSUS (src/census.js); here both are
+  //      put in by hand: a Human's Mat timing and Enchants count and name the Alliance, an Orc's stay Horde ----
+  console.log('alliance: Alliance census on Mat timing and Enchants');
+  {
+    const al = Array.from({ length: 60 }, (_, i) => (i < 20 ? 3000 : 500)), hd = Array.from({ length: 60 }, () => 1000);
+    const cls = n => ({ Warrior: n, Paladin: n, Hunter: n, Rogue: n, Priest: n, Shaman: n, Mage: n, Warlock: n, Druid: n });
+    for (const [race, fac] of [[1, 'Alliance'], [2, 'Horde']]) {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+      await ctx.addInitScript(([r, al, hd, a, h]) => { localStorage.setItem('wf-char', JSON.stringify({ level: 30, race: r, cls: 'MAGE' }));
+        window.WF_CENSUS = { snapshot: '2099-01-01', horde: hd, classes: h, alliance: al, aclasses: a }; }, [race, al, hd, cls(50000), cls(40000)]);
+      await ctx.route(/\/mat-timing\/$/, async r => { const res = await r.fetch(); const b = (await res.text()).replace(/("horde":\[[\d,]*\],)/, '$1"alliance":' + JSON.stringify(al) + ','); r.fulfill({ response: res, body: b }); });
+      await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => !!(window.MKT && document.getElementById('src').textContent)), 10000);
+      const mt = await pg.evaluate(() => ({ src: document.getElementById('src').textContent, h2: document.getElementById('wlFac').textContent, tot: MKT.total }));
+      const wantTot = (fac === 'Alliance' ? al : null);
+      const mOk = mt.src.includes('Census of ' + fac) && mt.h2.startsWith(fac) && (fac === 'Horde' ? !/Alliance/.test(mt.src) : mt.tot === wantTot.reduce((a, b) => a + b, 0));
+      mOk ? ok('alliance', '/mat-timing/', `${fac} visitor: "${mt.src.slice(0, 46)}…", ${mt.tot.toLocaleString('en-US')} characters`) : fail('alliance', '/mat-timing/', fac + ': ' + JSON.stringify(mt));
+      await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => /characters sampled/.test(document.getElementById('popnote').textContent)), 10000);
+      const en = await pg.evaluate(() => ({ lead: document.querySelector('.wf-lead').textContent, pop: document.getElementById('popnote').textContent, h2: [...document.querySelectorAll('.shead h2')].map(h => h.textContent).join('|') }));
+      const eOk = en.lead.includes('enchants ' + fac + ' players') && en.pop.includes(fac + ' characters') && en.h2.includes(fac + ' players on PvP realms') && (fac === 'Alliance' ? en.pop.startsWith('450,000') : en.pop.startsWith('360,000'));
+      eOk ? ok('alliance', '/enchants/', `${fac} visitor: "${en.pop.slice(0, 40)}…", lead and headings say ${fac}`) : fail('alliance', '/enchants/', fac + ': ' + JSON.stringify(en));
+      await ctx.close();
+    }
+  }
+
+  // ---- matcards: hover cards on crafting mats and Enchants sellers (16 Dec, board ask from 25 Nov). Profession leveling's
+  //      mat names link to their item page (its game tooltip on hover); on Enchants a formula's price and the seller and
+  //      trainer names carry the NPC card (picture, town, map), and the card names what the NPC sells ----
+  console.log('matcards: Profession leveling mats + Enchants sellers');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+    await pg.goto(BASE + 'profession-leveling/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length > 5), 12000);
+    const n = await pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length);
+    await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);   // npc.js (deferred) listens for the hover
+    const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); let b;   // a scroll closes the card
+    const nm = await a.textContent();
+    // a late scroll or redraw closes a card already open, and the card only opens when the pointer comes onto the name
+    // (mouseover): every so often move off the name and back on until its card shows. diag says what was under the pointer.
+    let k = 0, diag = '', seen = '';
+    await until(pg, async () => {
+      if (k++ % 4 === 0) { b = await pg.locator('a.matl:visible').first().boundingBox(); if (b) { await pg.mouse.move(2, 2); await pg.mouse.move(b.x + 30, b.y + b.height / 2, { steps: 3 });
+        diag = await pg.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return (e ? e.tagName + '.' + e.className : 'none') + ' npc:' + !!window.WSNPC + ' y:' + Math.round(scrollY); }, [b.x + 30, b.y + b.height / 2]); } }
+      const t = await pg.evaluate(() => (document.querySelector('.ws-npc') || {}).innerText || '');
+      if (t.includes(nm.trim())) seen = t;
+      return !!seen;
+    }, 12000);
+    const tt = seen;   // (19 Dec) the text as the card showed it: a late scroll can close the card right after (CI read it empty a moment later)
+    n > 5 && tt.includes(nm.trim()) ? ok('matcards', '/profession-leveling/', `${n} mat names link to their item page; "${nm.trim()}" shows its tooltip`)
+      : fail('matcards', '/profession-leveling/', `mat links ${n}, tooltip "${tt.slice(0, 80)}" for "${nm}"; under the pointer: ${diag}`);
+    await pg.goto(BASE + 'enchants/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.card .facts [data-npc]').length > 0), 12000);
+    const cnt = await pg.evaluate(() => [document.querySelectorAll('.card .facts [data-npc]').length, document.querySelectorAll('td.wh [data-npc]').length]);
+    await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);
+    const s = pg.locator('.card .facts [data-npc]').first(); await s.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); b = await s.boundingBox();
+    await pg.mouse.move(b.x + 5, b.y + b.height / 2); await pg.mouse.move(b.x + 8, b.y + b.height / 2);
+    await until(pg, () => pg.evaluate(() => /Sells /.test((document.querySelector('.ws-npc') || {}).innerText || '')), 8000);
+    const card = await pg.evaluate(() => { const c = document.querySelector('.ws-npc'); return c ? c.innerText : ''; });
+    cnt[0] > 0 && cnt[1] > 20 && /Sells Formula/.test(card) && /Map spot/.test(card)
+      ? ok('matcards', '/enchants/', `${cnt[0]} card prices + ${cnt[1]} table names with the NPC card ("${card.split('\n')[0]}", sells it, map)`)
+      : fail('matcards', '/enchants/', `npc tags ${cnt}, card "${card.slice(0, 120)}"`);
+    await ctx.close();
+  }
+
+  // ---- lvcol: levels in the game's colours for you (16 Dec, Jun: "hard to distinguish at a glance", round 2): monsters on
+  //      Rares, Farm finder, Hunter pets and quest pages; "Requires Level" red above you in tooltips and the item header ----
+  console.log('lvcol: monster and quest levels in the game colours for a level 30');
+  {
+    const pg = await newPage();
+    await pg.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ level: 30, cls: 'HUNTER' })));
+    const at = async (u, sel) => { await pg.goto(BASE + u, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(s => !!document.querySelector(s), sel), 15000); await pg.waitForTimeout(500); };
+    await at('rares/?z=1441', '.rr-r');
+    const ra = await pg.evaluate(() => [...document.querySelectorAll('.rr-r .rr-tx small > span[class^="qc-"]')].map(e => e.textContent + ':' + e.className));
+    ra.includes('Level 27:qc-grn') && ra.includes('Level 37:qc-red') && ra.includes('Level 31:qc-yel')
+      ? ok('lvcol', '/rares/?z=1441', `Thousand Needles rares at level 30: ${ra.slice(0, 4).join(', ')}`) : fail('lvcol', '/rares/?z=1441', 'rare levels not in your colours: ' + JSON.stringify(ra));
+    await at('farm-finder/', '#rows .zn');
+    const ff = await pg.evaluate(() => { const e = [...document.querySelectorAll('#rows .zn > span[class^="qc-"]')]; return { n: e.length, rows: document.querySelectorAll('#rows .zn').length, tip: e[0] ? e[0].title : '' }; });
+    ff.n && ff.n === ff.rows && /you are 30/.test(ff.tip) ? ok('lvcol', '/farm-finder/', `${ff.n} monster levels coloured ("${ff.tip}")`) : fail('lvcol', '/farm-finder/', 'farm finder levels: ' + JSON.stringify(ff));
+    await at('hunter-pets/', '.hp-tb');
+    const hp = await pg.evaluate(() => document.querySelectorAll('.hp-tb small > span[class^="qc-"]').length);
+    hp > 5 ? ok('lvcol', '/hunter-pets/', `${hp} beast levels coloured in Tame to learn it`) : fail('lvcol', '/hunter-pets/', 'beast levels not coloured: ' + hp);
+    await at('quest/189/bloodscalp-ears', 'h1');
+    const qh = await pg.evaluate(() => { const e = [...document.querySelectorAll('main span.qc-red')].find(x => /^Level 35$/.test(x.textContent)); return e ? e.title : ''; });
+    /orange|red/.test(qh) && /you are 30/.test(qh) ? ok('lvcol', '/quest/189', `quest level 35: "${qh}"`) : fail('lvcol', '/quest/189', 'quest header level not red for a 30: ' + qh);
+    await at('item/10019/dreamweave-gloves', '.hd-tt');
+    const it = await pg.evaluate(() => ({ head: !!document.querySelector('.hq-head span.qc-red'), tip: [...document.querySelectorAll('.hd-tt .hd-tl')].some(l => /^Requires Level 40$/.test(l.textContent) && l.classList.contains('r')) }));
+    it.head && it.tip ? ok('lvcol', '/item/10019', '"Needs level 40" and the tooltip\'s "Requires Level 40" red for a 30') : fail('lvcol', '/item/10019', 'item level 40 not red: ' + JSON.stringify(it));
+    await pg.context().close();
+  }
+
+  // ---- rcard: Recipes list ingredients card (16 Dec, Jun: "a simple window showing the ingredient to make that thing").
+  //      Point at a row: the recipe page's Cost to craft beside the names (no name under it covered); a phone: tap the cost,
+  //      a sheet inside the screen; tap elsewhere closes it ----
+  console.log('rcard: ingredients card on the Recipes list');
+  {
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, ids = new Set();
+    Object.values(RI).forEach(v => { if (v[8]) ids.add(v[8]); (v[10] || []).forEach(a => ids.add(a[0])); });
+    const bliz = '#' + Math.round(Date.now() / 1000 - 600) + ',113,' + ids.size + '\n' + [...ids].map(i => `i,${i},1200,5,5`).join('\n') + '\n';
+    for (const dev of ['desk', 'phone']) {
+      const ctx = await browser.newContext(dev === 'phone' ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
+      await pg.route(/\/api\/bliz/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz }));
+      await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList td.pr')].some(t => t.textContent.trim())), 12000);
+      const row = pg.locator('#hqList tbody tr[data-r]').nth(3);
+      if (dev === 'desk') { const b = await row.locator('td.hw').boundingBox(); await pg.mouse.move(b.x + 10, b.y + b.height / 2); await pg.mouse.move(b.x + 20, b.y + b.height / 2); }
+      else await row.locator('td.pr').tap();
+      await until(pg, () => pg.evaluate(() => { const c = document.querySelector('.hd-rcard'); return c && c.querySelectorAll('.hd-crows li').length > 0; }), 8000);
+      const r = await pg.evaluate(() => {
+        const c = document.querySelector('.hd-rcard'); if (!c) return null;
+        const tr = document.querySelector('#hqList tr.rc-on'), cb = c.getBoundingClientRect(), nm = [...document.querySelectorAll('#hqList tbody td.nm')].map(t => t.getBoundingClientRect());
+        return { name: c.querySelector('.hd-rch b').textContent, row: tr ? tr.querySelector('td.nm span').firstChild.textContent : '', reag: c.querySelectorAll('.hd-crows li').length, total: /Total/.test(c.textContent),
+          sheet: c.classList.contains('sheet'), inView: cb.left >= 0 && cb.right <= 391 && cb.bottom <= 845, coversName: nm.some(n => n.right > cb.left + 1 && n.left < cb.right && n.bottom > cb.top && n.top < cb.bottom) };
+      });
+      const good = r && r.name === r.row && r.reag && r.total && (dev === 'desk' ? !r.sheet && !r.coversName : r.sheet && r.inView);
+      good ? ok('rcard', '/recipe/?p=tailoring', `${dev}: "${r.name}" card, ${r.reag} reagents + total` + (dev === 'desk' ? ', beside the names' : ', sheet inside the screen'))
+        : fail('rcard', '/recipe/?p=tailoring', dev + ' card: ' + JSON.stringify(r));
+      if (dev === 'phone') {
+        await pg.locator('main h1').tap();
+        const gone = await until(pg, () => pg.evaluate(() => !document.querySelector('.hd-rcard')), 3000);
+        gone ? ok('rcard', '/recipe/?p=tailoring', 'phone: a tap elsewhere closes it') : fail('rcard', '/recipe/?p=tailoring', 'phone card stays after a tap elsewhere');
+      }
+      if (pg.errs && pg.errs.length) fail('rcard', '/recipe/?p=tailoring', 'page errors: ' + pg.errs.join(' | '));
+      await ctx.close();
+    }
+  }
+
+  // ---- recfit: the Recipes list fits a 390 px phone WITH prices (16 Dec: the learn-from icons beside the name, PR 377,
+  //      widened the name column; with gold+silver costs the page scrolled sideways by 25 px). Every reagent and product
+  //      priced at 14g 53s 99c, the widest coin text. ----
+  console.log('recfit: Recipes list on a 390 px phone with prices');
+  {
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe/data/index.json'), 'utf8')).r, ids = new Set();
+    Object.values(RI).forEach(v => { if (v[8]) ids.add(v[8]); (v[10] || []).forEach(a => ids.add(a[0])); });
+    const bliz = '#' + Math.round(Date.now() / 1000 - 600) + ',113,' + ids.size + '\n' + [...ids].map(i => `i,${i},145399,5,5`).join('\n') + '\n';
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    await pg.route(/\/api\/bliz/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz }));
+    await pg.goto(BASE + 'recipe/?p=tailoring', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList td.pr')].some(t => t.textContent.trim())), 12000);
+    const r = await pg.evaluate(() => ({ page: document.documentElement.scrollWidth, vw: innerWidth, priced: [...document.querySelectorAll('#hqList td.pr')].filter(t => t.textContent.trim()).length }));
+    r.priced && r.page <= 391 ? ok('recfit', '/recipe/?p=tailoring', `${r.priced} rows priced, page ${r.page} px wide on a 390 px phone (a phone browser widens innerWidth to the page, so the 390 is fixed)`)
+      : fail('recfit', '/recipe/?p=tailoring', 'Recipes list wider than the phone with prices: ' + JSON.stringify(r));
+    await ctx.close();
   }
 
   // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----

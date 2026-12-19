@@ -194,6 +194,10 @@ def header(active_cat=None, active_tool=None, active_top=None):
         if 'leveling' in c['tools']:   # Waylaid Crates (5 Dec, wowf.io idea #10): with the profession tools
             items.append('<a href="/waylaid-crates/"%s title="Waylaid Crates"><img src="%s" alt="" width="20" height="20"><span>Waylaid Crates</span>%s</a>' % (
                 cur_attr(cur == 'crates'), icon_url('inv_crate_05'), ind(cur == 'crates', 'ws-ind')))
+        if 'demons' in c['tools']:   # class leveling guides made by scripts/class_guides.py (16 Dec): after the Warlock guide
+            for cg, cn, ci in CLASS_GUIDES:
+                items.append('<a href="/%s-guide/"%s title="%s leveling"><img src="%s" alt="" width="20" height="20"><span>%s leveling</span>%s</a>' % (
+                    cg, cur_attr(cur == cg + '-guide'), cn, icon_url(ci), cn, ind(cur == cg + '-guide', 'ws-ind')))
         if 'demons' in c['tools']:   # class spells (5 Dec): with the class guides
             items.append('<a href="/class-spells/"%s title="Class spells"><img src="%s" alt="" width="20" height="20"><span>Class spells</span>%s</a>' % (
                 cur_attr(cur == 'spells'), icon_url('inv_misc_book_11'), ind(cur == 'spells', 'ws-ind')))
@@ -497,7 +501,8 @@ def build_home(updates):
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
-             'demons': [('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
+             'demons': [('/hunter-guide/', icon_url('classicon_hunter'), 'Hunter leveling', 'Beast Mastery, 1 to 60', 'Your level, step by step', 'Hunter leveling guide: your talent point, trainer, best ranged weapon, pet skills and how to fight at every level.', True),
+                        ('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/hunter-pets/', icon_url('ability_hunter_pet_bear'), 'Hunter pets', 'Next rank, who teaches it', num(_count('hunter-pets/data/pets.json', 'b'), 'beasts'), 'Every tameable beast on WoW Forever: what your pet can learn at your level, and which beast teaches it.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
     # own pages that go before a tool: Auction house first of the gold tools
@@ -848,6 +853,24 @@ def build_rares():
     open(os.path.join(PUB, 'rares/index.html'), 'w').write(add_art(page, CAT_OF.get('route')))
 
 
+# class leveling guides drawn by /assets/class-guide.js from /<class>-guide/data/guide.json (scripts/class_guides.py, run by hand):
+# [address name, menu name, menu icon]. The icon file must be in /assets/icons/.
+CLASS_GUIDES = [('hunter', 'Hunter', 'classicon_hunter')]
+
+
+def build_class_guides():
+    """Class leveling guides (16 Dec board item): the Warlock guide's layout for every class, from the game's own files
+    (talents, trainer, racials, weapons, pet skills) plus a checked talent order and fight steps (scripts/class_guide_text.py)."""
+    for cg, cn, ci in CLASS_GUIDES:
+        if not os.path.exists(os.path.join(PUB, cg + '-guide/data/guide.json')): continue
+        body = ('<div id="cg" class="cg" data-src="/%s-guide/data/guide.json"><p class="cg-meta">Loading the %s guide…</p></div>\n' % (cg, cn) +
+                '<link rel="preload" href="/%s-guide/data/guide.json" as="fetch" crossorigin>\n' % cg +
+                '<link rel="stylesheet" href="/assets/class-guide.css">\n<script src="/assets/class-guide.js" defer></script>')
+        page = own_page('/%s-guide/' % cg, '%s leveling guide · WoW Forever' % cn, 'WoW Forever %s leveling guide: your talent point at every level, '
+                        'what to train, your best weapon, your pet, racials and how to fight, from the game\'s own files.' % cn, body, active_top=cg + '-guide')
+        open(os.path.join(PUB, cg + '-guide/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
+
+
 def build_hunter_pets():
     """Hunter pets (12 Dec, Wowhead gap list): every tameable beast on WoW Forever, what each family learns, the best rank
     for your level and the beasts that teach it, and what Forever changed. Drawn by /assets/hunter-pets.js (on rares.css)
@@ -893,7 +916,7 @@ def build_404():
 
 
 def build_seo(updates):
-    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/', '/rares/', '/world-map/', '/hunter-pets/']
+    paths = ['/'] + [path_of(t['id']) for t in TOOLS] + ['/setup/', '/updates/', '/about/', '/quest/', '/gathering-map/', '/class-spells/', '/census/', '/waylaid-crates/', '/auction-house/', '/rares/', '/world-map/', '/hunter-pets/'] + ['/%s-guide/' % g[0] for g in CLASS_GUIDES]
     paths += ['/item/', '/recipe/']
     for kind, key, slug in (('item', 'i', 9), ('recipe', 'r', 7)):   # every item and recipe page (src/dbpage.js)
         try:
@@ -955,6 +978,7 @@ def main():
     build_ah()
     build_rares()
     build_hunter_pets()
+    build_class_guides()
     build_world()
     build_seo(updates)
     import item_data; item_data.main()   # item hover cards: /data/items.json from the gear page's item data

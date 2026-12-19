@@ -8,6 +8,23 @@
   // one opened the menu, the other shut it again, so files loaded once and then never until a refresh (Level route, 4 Dec).
   if (window.__wsSiteJs) return;
   window.__wsSiteJs = 1;
+  // Levels in the game's colours for you (16 Dec, Jun: "hard to tell apart at a glance"). The game's own rule for quests
+  // and monsters alike: red 5+ above you, orange 3-4 above, yellow within 2, green down to its grey level, grey below that.
+  // me(): your level from My character (a loaded game file sets it). col() is '' without a level, so pages stay neutral.
+  window.WSLV = {
+    me: function () { try { return Math.round(+(JSON.parse(localStorage.getItem('wf-char') || '{}') || {}).level || 0); } catch (e) { return 0; } },
+    grey: function (p) { return p <= 5 ? 0 : p <= 39 ? p - 5 - Math.floor(p / 10) : p <= 59 ? p - 1 - Math.floor(p / 5) : p - 9; },
+    col: function (lv, me) {
+      me = me == null ? WSLV.me() : me; lv = +lv; if (!me || !lv) return '';
+      var d = lv - me; return d >= 5 ? 'red' : d >= 3 ? 'ora' : d >= -2 ? 'yel' : lv > WSLV.grey(me) ? 'grn' : 'gry';
+    },
+    name: { red: 'red: far above you', ora: 'orange: above you', yel: 'yellow: about your level', grn: 'green: easy', gry: 'grey: little or no XP' },
+    // a level as a coloured span with a short why on hover; plain text when the site doesn't know your level
+    span: function (lv, text, me) {
+      me = me == null ? WSLV.me() : me; var c = WSLV.col(lv, me);
+      return c ? '<span class="qc-' + c + '" title="Level ' + lv + ', ' + WSLV.name[c] + ' (you are ' + me + ')">' + text + '</span>' : String(text);
+    }
+  };
   // page jumps (site speed, 6 Dec): a tool page keeps part of itself out of view (class ws-wait) until its first draw; if that draw
   // never comes (its data failed to load), show the page anyway after 15 s
   setTimeout(function () { document.querySelectorAll('.ws-wait').forEach(function (e) { e.classList.remove('ws-wait'); }); }, 15000);
@@ -832,7 +849,7 @@
   function guidePage() {
     var q = $('#qStat'); if (!q || $('#guideFile')) return;
     var sp = document.createElement('span'); sp.id = 'gStat'; sp.hidden = true;
-    var inp = document.createElement('input'); inp.id = 'guideFile'; inp.className = 'fin'; inp.type = 'file'; inp.accept = '.lua,.bak,text/plain';
+    var inp = document.createElement('input'); inp.id = 'guideFile'; inp.className = 'fin'; inp.type = 'file'; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true'); inp.accept = '.lua,.bak,text/plain';
     var sum = $('#sum'); q.parentNode.insertBefore(sp, sum && sum.parentNode === q.parentNode ? sum : null); q.parentNode.appendChild(inp);
     var sc = document.createElement('script'); sc.src = '/assets/guide.js'; document.head.appendChild(sc);
   }

@@ -1,9 +1,63 @@
 [
   {
+    "date": "2026-12-19",
+    "kind": "new",
+    "title": "Hunter leveling guide: what to do at every level",
+    "text": "A new guide for the most played class on WoW Forever. Set your level and it shows your talent point, what to train and what it costs, your best ranged weapon and the next one, your pet's best Bite and Claw and which beast teaches them, and how to fight one enemy, two, or a dungeon pack. Talents, trainer spells, racials and weapons come from Forever's own game files; where guides disagree, it says so.",
+    "image": "/assets/updates/2026-12-19-hunter-guide.webp",
+    "link": "/hunter-guide/",
+    "linkText": "Open the Hunter guide"
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "new",
+    "title": "Warlock guide: level 60 raid and dungeon builds",
+    "text": "The Warlock guide's Talents tab now has our own level 60 builds, worked out from WoW Forever's game files: a Raid build (2/31/18: sacrifice the Succubus, keep the Imp out, Searing Pain as the main spell) and a Dungeon build with 5 points moved for packs. Hover any talent to see why it is there. The boss rotation, and how it compares with the Shadow Bolt build, are right below.",
+    "image": "/assets/updates/2026-12-16-warlock-60.webp",
+    "link": "/warlock-guide/#talents",
+    "linkText": "Open the Warlock guide"
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Small text easier to read",
+    "text": "Tags and New badges are now at least 11 px, the hint words in search boxes are brighter, and the Level route's quest search has a magnifier. On phones, the Level route's step ticks show a ring when you move to them with the keyboard."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Calmer Next card and Gear marks",
+    "text": "The Level route's Next card has a gold frame instead of a side stripe, and the green upgrade dots on Gear's phone bar no longer glow."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Alliance players get Alliance numbers",
+    "text": "Once the site knows you play Alliance (your game file or the route's race), Mat timing, Sell spare mats, Profession leveling, Tailoring finder and Enchants use the Alliance level census and class counts instead of the Horde's."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Hover cards on crafting mats and formula sellers",
+    "text": "On Profession leveling, point at a material to see its game tooltip, or click it to open its page. On Enchants, point at a formula's price or a seller's or trainer's name to see who sells it, their town and a map."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "More of the game's colours: monster levels and a recipe's ingredients",
+    "text": "Once the site knows your level, monster and beast levels on Rares, Farm finder, Hunter pets and quest pages are in the game's colours for you, and Requires Level turns red when it is above you. On the Recipes list, hover a recipe (or tap its cost on a phone) to see what it takes to make."
+  },
+  {
     "date": "2026-12-16",
     "kind": "fix",
     "title": "Says when Gear Snapshot stopped saving",
     "text": "If Gear Snapshot is turned off in game, /reload saves your other addons but not it, so Your character stayed on an old date. The side panel now says so under it: tick Gear Snapshot in AddOns, then /reload."
+  },
+  {
+    "date": "2026-12-16",
+    "kind": "fix",
+    "title": "Recipes list fits a phone again",
+    "text": "With prices loaded, the Recipes list on a phone was a little wider than the screen. The learn-from icons now sit on the recipe name's last line."
   },
   {
     "date": "2026-12-16",
