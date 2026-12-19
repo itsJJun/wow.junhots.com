@@ -22,7 +22,8 @@
     var ic = D.icon[n], lv = D.known[n];
     return '<span class="sp"' + tipA(n, lv > 1 ? 'From level ' + lv : '', D.text[n] || '') + '>' + (ic ? '<img src="' + ICON + ic + '.jpg" alt="">' : '') + esc(n) + '</span>';
   }
-  var rich = function (t) { return String(t).replace(/\{([^}]+)\}/g, function (m, n) { return spell(n); }); };
+  // {Spell} marks: the spell with its icon and tooltip; bare (no icon) where a big icon already stands beside the line
+  var rich = function (t, bare) { return String(t).replace(/\{([^}]+)\}/g, function (m, n) { return bare ? '<b' + tipA(n, D.known[n] > 1 ? 'From level ' + D.known[n] : '', D.text[n] || '') + '>' + esc(n) + '</b>' : spell(n); }); };
   // a note may carry the level it starts at, "(26)": hidden before that level on My level, a "from 26" tag on Rotation
   function note(t, l, from) {
     var m = /\s*\((\d+)\)/.exec(t), n = m ? +m[1] : 0;
@@ -58,6 +59,7 @@
     root.innerHTML = '<header class="cg-hero"><div class="cg-crest">' + img('classicon_' + D.cls.toLowerCase(), '', D.name) +
         '<img class="mini ic" src="' + ICON + D.hero.crest + '.jpg" alt=""></div><div><h1>' + esc(D.name) + ' leveling guide</h1>' +
         '<p class="cg-sub">' + esc(D.hero.sub) + '</p>' +
+        '<ol class="cg-start"><li>Set your level below</li><li>Follow the cards for that level</li><li>Come back each time you level up</li></ol>' +
         '<div class="cg-tags"><span class="cg-tag">' + '<img src="' + ICON + D.spec.icon + '.jpg" alt="">' + esc(D.spec.name) + ' <em>' + esc(D.spec.split) + '</em></span>' +
         '<span class="cg-tag"><img src="' + ICON + best[1] + '.jpg" alt="">Best stat <em>' + esc(best[0]) + '</em></span>' +
         '<span class="cg-tag"><img src="' + ICON + D.hero.tag[0] + '.jpg" alt="">' + esc(D.hero.tag[1]) + ' <em>' + esc(D.hero.tag[2]) + '</em></span>' +
@@ -175,7 +177,7 @@
   function rules(l) {
     var b = bandAt(l);
     if (MODE === 'one') return b.notes.map(function (n) { return note(n, l); }).filter(function (x) { return x != null; }).slice(0, 3);
-    if (MODE === 'two') return (l < D.two.from ? [D.two.early] : D.two.rules.concat(D.two.late.filter(function (x) { return l >= x[0]; }).map(function (x) { return x[2]; }))).map(rich);
+    if (MODE === 'two') return (l < D.two.from ? [D.two.early] : D.two.rules.concat(D.two.late.filter(function (x) { return l >= x[0]; }).map(function (x) { return x[2]; }))).map(function (x) { return rich(x); });
     return l < 13 ? ['Your first dungeon comes at 13.'] : D.pack.rules.map(function (n) { return note(n, l); });
   }
   function strip(st) {
@@ -190,7 +192,7 @@
   function drawNow() {
     var m = D.milestones[L], sp = split(L), pts = sp[0] + sp[1] + sp[2];
     var h = '<div class="cg-ph"><h2 class="cg-h2">' + img('classicon_' + D.cls.toLowerCase(), '') + 'At level ' + L + '</h2><span class="mut">' + (pts ? pts + (pts === 1 ? ' talent point: ' : ' talent points: ') + sp.join(' / ') : 'No talent points yet') + '</span></div>';
-    if (m) { var mm = m.split('|'); h += '<div class="cg-mile">' + img(mm[0], 'm') + '<span>' + rich(mm[1]) + '</span></div>'; }
+    if (m) { var mm = m.split('|'); h += '<div class="cg-mile">' + img(mm[0], 'm') + '<span>' + rich(mm[1], true) + '</span></div>'; }
     h += '<div class="cg-now">' + cardTalent() + cardPet() + cardTrainer() + cardWeapon() + cardDungeons() + fight() + '</div>';
     var el = document.getElementById('cg-now'); el.innerHTML = h;
     el.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { MODE = b.dataset.mode; drawNow(); drawRot(); }; });
