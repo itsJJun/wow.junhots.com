@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-19",
+    "kind": "fix",
+    "title": "Class guide talent trees on the game's art",
+    "text": "Each talent tree in the class guides, the Warlock guide too, now sits on its own picture from the game's talent window, with its spec icon and arrows that turn gold once the talent above is full.",
+    "link": "/hunter-guide/#talents",
+    "linkText": "See the Hunter trees"
+  },
+  {
+    "date": "2026-12-19",
     "kind": "new",
     "title": "Paladin leveling guide: what to do at every level",
     "text": "Set your level and it shows your Retribution talent point, what to train, your best two-handed weapon, your seals and blessings to keep up and how to fight. Same layout as the Hunter guide, built from Forever's own game files.",
