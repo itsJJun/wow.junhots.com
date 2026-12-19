@@ -350,7 +350,7 @@ window.wfStale = function (when, maxDays, what) {
     ['sale rate', 'How often an item actually sells, from TradeSkillMaster data (0.1 = about 1 in 10 listings sell).'],
     ['Stuck', 'Listings are piling up faster than the rest of the auction house, or sellers are cutting the price hard.'],
     ['disenchant', 'Destroying a green or blue item with Enchanting to get dust, essences or shards.'],
-    ['Big crowd', 'Many Horde players are at the levels that can use this item right now.']
+    ['Big crowd', 'Many players of your faction are at the levels that can use this item right now.']
   ];
   var SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|BUTTON|ABBR|CODE|SVG|TITLE|LABEL)$/;
   var done = {};
@@ -700,7 +700,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 </header>
 
 <section class="card">
-  <h2 data-wf-name="Who's levelling">Who's levelling <span class="muted" style="font-weight:500">Horde, PvP realms</span></h2>
+  <h2 data-wf-name="Who's levelling">Who's levelling <span class="muted" style="font-weight:500" id="wlFac">Horde, PvP realms</span></h2>
   <div class="tiles" id="tiles"></div>
   <div id="chart"></div>
   <div class="legend"><span><i style="background:var(--accent)"></i>Characters per level now</span><span><i style="background:transparent;border:1.5px dashed var(--muted)"></i>Dashed outline: how levels were spread <span id="firstDay"></span></span><span>Bands on top: the levels where each cloth drops</span></div>
@@ -723,7 +723,10 @@ const MKT_DATA = {"snapshot":"2026-11-15","horde":[0,0,0,0,0,0,0,0,0,1840,1518,1
    MKT_DATA is filled in by level-census/build.py: Horde PvP characters per level (classicplus.io), the last daily
    snapshots (both factions, for the direction of travel), each mat's level band and your recent Auctionator scans. */
 const MKT = (function () {
-  const D = MKT_DATA, H = D.horde, T = H.reduce((a, b) => a + b, 0) || 1;
+  // Alliance players get the Alliance level crowd (16 Dec, board: "Alliance census"): the site knows your faction from your game
+  // file or the route's race; D.alliance comes with the Worker's daily census (no alliance yet = Horde, as before)
+  const D = MKT_DATA, AL = Array.isArray(D.alliance) && D.alliance.length === 60 && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(),
+    H = AL ? D.alliance : D.horde, FN = AL ? 'Alliance' : 'Horde', T = H.reduce((a, b) => a + b, 0) || 1;
   const sh = (A, lo, hi) => { let s = 0, t = 0; for (let i = 0; i < 60; i++) { t += A[i]; if (i + 1 >= lo && i + 1 <= hi) s += A[i]; } return t ? s / t : 0; };
   // share of Horde players at levels lo..hi now, and in about a week (last days' change, straight line)
   function band(lo, hi) {
@@ -794,7 +797,7 @@ const MKT = (function () {
       if (vs >= 10 && (k === 'low' || k === 'steady')) { k = 'wait'; pn = 'Pricier than usual right now: ' + Math.round(vs) + '% over its usual price of the last 7 days. Plenty of players still farm it, so buy only what you need now.'; }
       else if (vs <= -10 && (k === 'wait' || k === 'dear' || k === 'steady')) { k = 'low'; pn = 'Cheaper than usual right now: ' + Math.round(-vs) + '% under its usual price of the last 7 days.'; }
     }
-    const where = 'It drops for players at levels ' + m.lo + '–' + m.hi + ': ' + pct(b.now) + ' of Horde now, about ' + pct(b.wk) + ' in a week.';
+    const where = 'It drops for players at levels ' + m.lo + '–' + m.hi + ': ' + pct(b.now) + ' of ' + FN + ' now, about ' + pct(b.wk) + ' in a week.';
     let why = {
       buy: 'Getting dearer. The crowd is leaving its levels, so fewer people farm it while crafters still need it.',
       low: 'At its cheapest. The crowd sits in its levels, so the most of it is being looted and listed now.',
@@ -812,7 +815,7 @@ const MKT = (function () {
     const b = band(req, req + 7), r = b.now > 0 ? b.wk / b.now : 1;
     const k = r >= 1.15 ? 'up' : r <= 0.85 ? 'down' : 'flat';
     const lbl = (b.now >= 0.2 ? 'Big crowd' : b.now >= 0.08 ? 'Crowd' : 'Few buyers') + (k === 'up' ? ', growing' : k === 'down' ? ', sell soon' : '');
-    const why = pct(b.now) + ' of Horde are levels ' + b.lo + '–' + b.hi + ' (can wear it and still upgrade), about ' + pct(b.wk) + ' in a week. ' +
+    const why = pct(b.now) + ' of ' + FN + ' are levels ' + b.lo + '–' + b.hi + ' (can wear it and still upgrade), about ' + pct(b.wk) + ' in a week. ' +
       (k === 'down' ? 'Sell soon: buyers are outlevelling it.' : k === 'up' ? 'More buyers are on the way, so it can wait or be crafted ahead.' : 'Demand holds this week.');
     return { k, cls: b.now >= 0.08 ? '' : 'dear', label: lbl, why, band: b };   // neutral: who can buy it, not good or bad
   }
@@ -833,15 +836,15 @@ const MKT = (function () {
   const when = new Date(D.snapshot + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const refresh = rec => { if (rec) ahRec = rec; ahUsed = mergeAH(rec); for (const k in cache) delete cache[k]; return ahUsed; };
   const live = fn => { LIVE = fn; for (const k in cache) delete cache[k]; };
-  return { band, mat, crowd, refresh, live, ahUsed: () => ahUsed, pill, crowdPill, deal, dealTag, pct, silver, data: D, total: T, when,
-    note: 'Level crowd: classicplus.io census of ' + T.toLocaleString() + ' Horde PvP characters, ' + when + '.' };
+  return { band, mat, crowd, refresh, live, ahUsed: () => ahUsed, pill, crowdPill, deal, dealTag, pct, silver, data: D, total: T, when, levels: H, faction: FN,
+    note: 'Level crowd: classicplus.io census of ' + T.toLocaleString() + ' ' + FN + ' PvP characters, ' + when + '.' };
 })();
 
 </script>
 <script>
 const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c518fb9ce.jpg", "4306": "/assets/i/4d7ee72b7b1435.jpg", "4338": "/assets/i/a8327363d319c5.jpg", "14047": "/assets/i/92c039560399f8.jpg", "2318": "/assets/i/0b6150430292f1.jpg", "2319": "/assets/i/233f5f578eac32.jpg", "4234": "/assets/i/83f4a3e44b5434.jpg", "4304": "/assets/i/001b38b7a0a009.jpg", "8170": "/assets/i/c8696198f164c3.jpg", "10940": "/assets/i/5a8306ac0fcfc7.jpg", "11083": "/assets/i/72f0805ed93ce7.jpg", "11137": "/assets/i/14daad377e9de0.jpg", "11176": "/assets/i/4ef7ebdcc7b443.jpg", "16204": "/assets/i/19f3812206d90d.jpg", "10938": "/assets/i/58324a840d6772.jpg", "10939": "/assets/i/01b2622655d0f3.jpg", "10998": "/assets/i/01086e329c1c79.jpg", "11082": "/assets/i/41d547507757b5.jpg", "11134": "/assets/i/fef0d5619abb37.jpg", "11135": "/assets/i/5d5bf77db12a68.jpg", "11174": "/assets/i/d3fa858cf0a32e.jpg", "11175": "/assets/i/0698eab922bd3f.jpg", "16202": "/assets/i/d1e65def664970.jpg", "16203": "/assets/i/21699fa2f3f47d.jpg", "10978": "/assets/i/042ff2ed9870b6.jpg", "11084": "/assets/i/c54f4dae739b38.jpg", "11138": "/assets/i/79bfd7edca506e.jpg", "11139": "/assets/i/c6039d069c0e4a.jpg", "11177": "/assets/i/5f9ed61888ba25.jpg", "11178": "/assets/i/3323908f946240.jpg", "14343": "/assets/i/aeba7b7c4ef213.jpg", "14344": "/assets/i/23819ef3924ef3.jpg", "2770": "/assets/i/a84a633cca26bc.jpg", "2771": "/assets/i/1d17f5529adfd7.jpg", "2772": "/assets/i/5ec5abf4b80486.jpg", "3858": "/assets/i/b6a34292bfe89b.jpg", "10620": "/assets/i/8d3547752a4399.jpg", "2996": "/assets/i/5ce1a262073c40.jpg", "2997": "/assets/i/fdb7477d152a90.jpg", "4305": "/assets/i/686020843aa361.jpg", "4339": "/assets/i/b4710c78c42b67.jpg", "14048": "/assets/i/81fcf8a57d0843.jpg"};
 (function () {
-  const $ = id => document.getElementById(id), D = MKT.data, H = D.horde;
+  const $ = id => document.getElementById(id), D = MKT.data, H = MKT.levels;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const day = s => new Date(s + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const tot = H.reduce((a, b) => a + b, 0);
@@ -850,7 +853,8 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   const tr = D.trend, tdays = D.trendDays || [];
   const moved = tr.length > 1 ? mean(tr[tr.length - 1]) - mean(tr[0]) : 0;
   const top = (lo, hi) => MKT.pct(MKT.band(lo, hi).now);
-  $('src').innerHTML = 'Census of Horde PvP characters, ' + MKT.when + ', ' + tot.toLocaleString() + ' characters.' + (window.wfStale ? wfStale(MKT.data.snapshot, 3, 'This census is') : '');
+  if (MKT.faction !== 'Horde') $('wlFac').textContent = MKT.faction + ', PvP realms';
+  $('src').innerHTML = 'Census of ' + MKT.faction + ' PvP characters, ' + MKT.when + ', ' + tot.toLocaleString() + ' characters.' + (window.wfStale ? wfStale(MKT.data.snapshot, 3, 'This census is') : '');
   // (8 Dec board review) every band from 10 up, so the shares add up to 100%; one middle number (the median, with the
   // average's move under it); level 60 gets its own tile instead of hiding in "50+".
   const k60 = H[59] >= 1000 ? Math.round(H[59] / 1000) + 'k' : String(H[59]);
@@ -872,7 +876,7 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
     const ghost = first ? first.map(x => x / ft * tot) : null;
     const mx = Math.max(...H.slice(9, 59), ...(ghost ? ghost.slice(9, 59) : [0])) * 1.12;
     const y = v => T + (Ht - T - B) * (1 - Math.min(v, mx) / mx), x = l => L + (l - 10) * bw;
-    let s = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="Horde characters by level">';
+    let s = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" role="img" aria-label="' + MKT.faction + ' characters by level">';
     const step = [100, 200, 500, 1000, 2000, 5000, 10000, 20000].find(st => mx / st <= 5) || 50000;
     for (let v = 0; v <= mx; v += step) { const yy = y(v); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)" stroke-width="1"' + (v ? ' stroke-dasharray="2 4"' : '') + '/>' + (v ? '<text class="ax" x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>' : ''); }
     const CL = [['Linen', 5, 18, 2589], ['Wool', 15, 28, 2592], ['Silk', 24, 38, 4306], ['Mageweave', 35, 48, 4338], ['Runecloth', 48, 60, 14047]];
@@ -938,7 +942,7 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
     const rows = (m.h || []).slice(-5).map(r => '<tr><td>' + day(r[0]) + '</td><td>' + (r[1] > 1 ? MKT.silver(r[1]) : '—') + '</td><td>' + (r[2] ? r[2].toLocaleString() : '—') + '</td></tr>').join('');
     return '<div class="mc" data-kind="' + kindOf(m.k) + '">' + (ICONS[id] ? '<img src="' + ICONS[id] + '" alt="">' : '<span></span>') +
       '<span class="nm">' + esc(m.n) + '</span><span class="rt">' + MKT.pill(id) + (last ? '<span class="pr">' + MKT.dealTag(id) + '<span class="coin">' + MKT.silver(last[1]).replace(/(\d+)([gsc])/g, '<span class="$2">$1</span><span class="u $2">$2</span>') + '</span></span>' : '') + '</span>' +
-      '<span class="meta">' + (m.of ? boltLine(m) : 'Drops at levels ' + m.lo + '–' + m.hi + ' · ' + MKT.pct(s.band.now) + ' of Horde there') + trend(id) + '</span>' +
+      '<span class="meta">' + (m.of ? boltLine(m) : 'Drops at levels ' + m.lo + '–' + m.hi + ' · ' + MKT.pct(s.band.now) + ' of ' + MKT.faction + ' there') + trend(id) + '</span>' +
       '<div class="det">' + esc(s.why) + '<div class="cmp">' + bar('There now', s.band.now) + bar('In a week', s.band.wk, 'wk') + '</div>' +
       (rows ? '<table><thead><tr><th>Your scan</th><th>Cheapest</th><th>Listed</th></tr></thead><tbody>' + rows + '</tbody></table>' : '') + '</div></div>';
   }
