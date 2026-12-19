@@ -13,6 +13,8 @@ It checks, against the third-party addons Jun has installed (thirdparty.json, fr
   3. Load test: every file of the addon runs in a stand-in game (loadtest.py, LuaJIT): no Lua error while loading or in
                 ADDON_LOADED / PLAYER_LOGIN / PLAYER_ENTERING_WORLD, every handler under the time budget (Jun 5 Dec:
                 Junhots Guide's login ran past the game's script time limit and every addon stopped working).
+                Each window it opens (slash commands, its buttons) must fit 1024 x 768 at UI scale 1 or scroll inside
+                itself (anchors.py; board 19 Dec: Gear's settings were 802 tall, the game's screen is 768).
   4. Game log:  with --log, any Lua error from this addon in Jun's Logs/General.log since its files were installed.
   5. Overlaps:  what it shares with DialogueUI, OpenMap and the rest (quest-window events, map hooks, tooltip hooks):
                 not errors, but the list the reviewer pass (REVIEW.md) must look at.

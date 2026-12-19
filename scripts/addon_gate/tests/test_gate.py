@@ -56,6 +56,12 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   plus_count       19 Dec (board, Gear 0.2.28): counts written "+3 more" / "+" .. n .. " later" read like stat
                    bonuses: "and 3 more", "3 later"; plus_count_fmt: "+%d quests"; plus_count_ok: gains stay
                    ("+" .. pct .. "%", "+" .. money(c) .. "|r", "+250 xp", "and " .. n .. " more")
+  window_tall      19 Dec (board, Gear 0.2.44 settings 802 tall): with no UI scale set the game's screen is 768 units
+                   tall on every monitor (1024 wide at 4:3), so the window's bottom is cut; _wide_tab: side tabs hanging
+                   past a 986 wide window (Gear Best gear, 1027); _child_tall: a part below the window counts; _scaled:
+                   SetScale counts; _faded_ok: a part at alpha 0 (a glow faded out) is not seen; _scroll_ok: a
+                   tall list inside a scroll frame; _full_ok: stretched over the screen; _fits_ok: "-- gate: fits
+                   <why>" where it is made
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
                    a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
@@ -95,6 +101,17 @@ local d = w:CreateTexture(nil, "ARTWORK"); d:SetHeight(1)
 SLASH_GATEPANEL1 = "/gatepanel"
 SlashCmdList.GATEPANEL = function() w:SetShown(not w:IsShown()) end
 '''
+# a window opened by its slash command (body = what is in it; size = the window's own size)
+SIZEWIN = '''
+{note}local w = CreateFrame("Frame", "GateSizeWindow", UIParent)
+w:SetSize({size}); w:SetPoint("CENTER"); w:Hide()
+{body}
+SLASH_GATESIZE1 = "/gatesize"
+SlashCmdList.GATESIZE = function() w:SetShown(not w:IsShown()) end
+'''
+SCROLLBODY = ('local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate"); sf:SetPoint("TOPLEFT", 8, -30); sf:SetPoint("BOTTOMRIGHT", -28, 8)\n'
+              'local c = CreateFrame("Frame", nil, w); c:SetSize(380, 3000); c:SetPoint("TOPLEFT"); sf:SetScrollChild(c)\n'
+              'for i = 1, 60 do local r = CreateFrame("Button", nil, c); r:SetSize(360, 40); r:SetPoint("TOPLEFT", 0, -(i - 1) * 50) end')
 INVISIBLE = '''
 local b = CreateFrame("Button", "GateInvisibleButton", UIParent)
 b:SetPoint("CENTER"); b:SetSize(200, 200); b:SetAlpha(0)
@@ -380,6 +397,15 @@ local function place(bar)
 end
 place(nil)
 '''}, None),
+    'window_tall': ({'Core.lua': SIZEWIN.format(note='', size='420, 802', body='')}, '802 tall'),
+    'window_wide_tab': ({'Core.lua': SIZEWIN.format(note='', size='986, 478', body='local t = CreateFrame("Button", nil, w); t:SetSize(44, 48); t:SetPoint("TOPLEFT", w, "TOPRIGHT", -3, -60)')},
+                        '1027 wide (reaching out: window_wide_tab/Core.lua:4)'),
+    'window_child_tall': ({'Core.lua': SIZEWIN.format(note='', size='420, 600', body='local l = CreateFrame("Frame", nil, w); l:SetSize(400, 300); l:SetPoint("TOP", w, "BOTTOM", 0, 0)')}, '900 tall'),
+    'window_scaled': ({'Core.lua': SIZEWIN.format(note='', size='420, 700', body='w:SetScale(1.2)')}, '840 tall'),
+    'window_scroll_ok': ({'Core.lua': SIZEWIN.format(note='', size='420, 600', body=SCROLLBODY)}, None),
+    'window_full_ok': ({'Core.lua': SIZEWIN.format(note='', size='420, 600', body='w:ClearAllPoints(); w:SetAllPoints(UIParent)')}, None),
+    'window_faded_ok': ({'Core.lua': SIZEWIN.format(note='', size='420, 600', body='local g = CreateFrame("Frame", nil, w); g:SetSize(420, 1400); g:SetPoint("CENTER"); g:SetAlpha(0)')}, None),
+    'window_fits_ok': ({'Core.lua': SIZEWIN.format(note='-- gate: fits it sets its height from UIParent:GetHeight() when shown\n', size='420, 802', body='')}, None),
     'anchor_ok': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -40)')}, None),
     # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
     'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'

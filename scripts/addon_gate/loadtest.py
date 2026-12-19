@@ -84,6 +84,14 @@ local function NewWidget(kind, name, parent)
     local src = i.source or ""
     if src:find("/AddOns/", 1, true) then w.__at = src:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0); break end
   end
+  if w.__at and w.__at:find("/Libs/", 1, true) then   -- made by a shared library (JunhotsKit K.Window): the addon's own line that asked
+    for lv = 3, 12 do
+      local i = debug.getinfo(lv, "Sl")
+      if not i then break end
+      local src = i.source or ""
+      if src:find("/AddOns/", 1, true) and not src:find("/Libs/", 1, true) then w.__by = src:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0); break end
+    end
+  end
   if parent and type(parent) == "table" and rawget(parent, "__children") then table.insert(parent.__children, w) end
   frames[#frames + 1] = w
   local c = GAME.count[GAME.current]; if not c then c = {}; GAME.count[GAME.current] = c end
@@ -102,6 +110,18 @@ function M:SetParent(p) self.__parent = p end
 function M:Show() self.__shown = true; local f = self.__scripts.OnShow; if f then GAME.Run("OnShow", f, self) end end
 function M:Hide() self.__shown = false; local f = self.__scripts.OnHide; if f then GAME.Run("OnHide", f, self) end end
 function M:SetShown(v) if v then self:Show() else self:Hide() end end
+-- the game makes the scroll child a child of the scroll frame (what it clips: the window-size check skips what is inside)
+function M:SetScrollChild(c)
+  if type(c) == "table" and rawget(c, "__kind") and c.__parent ~= self then
+    local old = c.__parent
+    if type(old) == "table" and rawget(old, "__children") then
+      for i, x in ipairs(old.__children) do if x == c then table.remove(old.__children, i); break end end
+    end
+    c.__parent = self; table.insert(self.__children, c)
+  end
+  self.__scrollChild = c
+end
+function M:GetScrollChild() return self.__scrollChild end
 function M:SetClipsChildren(v) self.__clips = v and true or false end
 function M:DoesClipChildren() return self.__clips == true end
 function M:IsShown() return self.__shown end
@@ -800,7 +820,7 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     world(lua, game)
     srcs = [FP.read(os.path.join(r, f)) for r, _, fs in os.walk(addon_dir) for f in fs if f.lower().endswith('.lua')]
     clicks.run(lua, game, name, rep, srcs)
-    anchors.run(lua, game, name, rep)
+    anchors.run(lua, game, name, rep, addon_dir)
     saveddata.run(lua, game, name, rep, svnames, srcs)
     # errors
     stub_gap = re.compile(r"attempt to (perform arithmetic|compare|concatenate|index).*(table|stub)|stub:")

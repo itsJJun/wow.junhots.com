@@ -90,6 +90,72 @@ function GAME.AnchorLint(name)
         end
       end
     end
+  end  GAME.SizeLint(name)
+end
+-- window size (board 19 Dec, Gear 0.2.44 settings 802 tall): with no UI scale set the game's screen is 768 units tall
+-- whatever the monitor, and a 4:3 one is 1024 wide. Each shown window of the addon (its top frame and every frame under
+-- it that is not inside a scroll frame or a frame that clips) must fit that, or scroll inside itself. A side whose size
+-- comes from anchors on both edges (a frame stretched over the screen or another window) follows the screen: not checked.
+GAME.sizeHits = {}
+GAME.SCREEN = { 1024, 768 }
+local function stretched(w, axis)
+  local a, b
+  for p in pairs(w.__pts or {}) do
+    if axis == 1 then if p:find("TOP", 1, true) then a = true elseif p:find("BOTTOM", 1, true) then b = true end
+    else if p:find("LEFT", 1, true) then a = true elseif p:find("RIGHT", 1, true) then b = true end end
+  end
+  return a and b
+end
+local REGION = { Texture = true, FontString = true, Line = true, MaskTexture = true, AnimationGroup = true }
+function GAME.SizeLint(name)
+  local hits = GAME.sizeHits[name]
+  if not hits then hits = {}; GAME.sizeHits[name] = hits end
+  local box = {}
+  for _, w in ipairs(GAME.Frames()) do
+    if not REGION[w.__kind] and owner(w) == name and GAME.Visible(w) and GAME.Alpha(w) > 0 then
+      local win, x, cut = w, w, false
+      while true do   -- the addon's own top frame of this one; nil when a scroll frame or a clipping frame holds it
+        local p = x.__parent
+        if type(p) ~= "table" or not rawget(p, "__kind") or p == G.UIParent or owner(p) ~= name then break end
+        if p.__kind == "ScrollFrame" or p.__clips then cut = true; break end
+        x = p
+      end
+      win = x
+      if not cut then
+        local l, b, r, t = GAME.Rect(w)
+        if l then
+          local bx = box[win]
+          if not bx then bx = { l, b, r, t, by = { w, w, w, w } }; box[win] = bx
+          else
+            local v = { l, b, r, t }
+            for i = 1, 4 do
+              local better = (i <= 2) and v[i] < bx[i] or (i > 2 and v[i] > bx[i])
+              if better then bx[i] = v[i]; bx.by[i] = w end
+            end
+          end
+        end
+      end
+    end
+  end
+  for win, bx in pairs(box) do
+    local W = not stretched(win, 2) and bx[3] - bx[1] or 0
+    local H = not stretched(win, 1) and bx[4] - bx[2] or 0
+    if W > GAME.SCREEN[1] + 0.5 or H > GAME.SCREEN[2] + 0.5 then
+      local at = win.__by or win.__at or "?"
+      local key = at .. " " .. tostring(win.__name)
+      local h = hits[key]
+      if not h then h = { at = at, name = win.__name, w = 0, h = 0 }; hits[key] = h end
+      if W > h.w or H > h.h then   -- the frames at its far edges, for the report
+        local out, seen = {}, {}
+        for i = 1, 4 do
+          local f = bx.by[i]
+          local lab = f ~= win and (f.__by or f.__at)
+          if lab and not seen[lab] then seen[lab] = true; out[#out + 1] = lab end
+        end
+        h.edges = table.concat(out, ", ")
+      end
+      h.w, h.h = math.max(h.w, W), math.max(h.h, H)
+    end
   end
 end
 -- open the addon's own windows the way a player does: its slash commands, then each of its buttons (two rounds, so a
@@ -241,11 +307,52 @@ def build(lua, game):
     lua.execute(LUA, game)
 
 
-def run(lua, game, name, rep):
+def size_report(game, name, rep, addon_dir=None):
+    """Windows of the addon that a 1024 x 768 screen (UI scale 1, or no UI scale set) cuts off. A window made on a line
+    with "-- gate: fits <why>" (or the line above) is let through: say why it fits."""
+    hits = game.sizeHits[name]
+    items = []
+    for key in (list(hits.keys()) if hits else []):
+        h = hits[key]
+        at = str(h.at)
+        if _fits_note(addon_dir, at):
+            continue
+        items.append((at, str(h.name) if h.name else '', float(h.w), float(h.h), str(h.edges or '')))
+    items.sort()
+    sw, sh = game.SCREEN[1], game.SCREEN[2]
+    for at, nm, w, h, edges in items[:12]:
+        over = ' and '.join(x for x in (f'{w:.0f} wide' if w > sw + .5 else '', f'{h:.0f} tall' if h > sh + .5 else '') if x)
+        rep.err(f'window too big: {at}{" (" + nm + ")" if nm else ""} is {over}{" (reaching out: " + edges + ")" if edges else ""} at UI scale 1, so a {sw:.0f} x {sh:.0f} '
+                f'screen (or any screen with no UI scale set: the game makes it {sh:.0f} tall) cuts it off (Gear 0.2.44 '
+                f'settings, 802 tall). Fold parts, scroll inside the window, or cap it at UIParent:GetHeight(); '
+                f'if it truly fits, "-- gate: fits <why>" where it is made')
+    if len(items) > 12:
+        rep.err(f'window too big: {len(items) - 12} more ({len(items)} in all)')
+    if items:
+        rep.note(f'window size: {len(items)} too big for {sw:.0f} x {sh:.0f}')
+    return items
+
+
+def _fits_note(addon_dir, at):
+    import os
+    m = _re.match(r'(.+):(\d+)$', at)
+    if not m or not addon_dir:
+        return False
+    path = os.path.join(os.path.dirname(os.path.normpath(addon_dir)), m.group(1))
+    try:
+        lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
+    except OSError:
+        return False
+    n = int(m.group(2))
+    return any('gate: fits' in lines[k] for k in (n - 1, n - 2) if 0 <= k < len(lines))
+
+
+def run(lua, game, name, rep, addon_dir=None):
     """Open the addon's own windows (slash commands, its buttons), then report the anchor mixes found during the run
     (login, every game window step of the click pass, every press here)."""
     game.Explore(name)
     game.AnchorLint(name)
+    size_report(game, name, rep, addon_dir)
     hits = game.anchorHits[name]
     if not hits or not hits.n:
         return
