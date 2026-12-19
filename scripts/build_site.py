@@ -502,6 +502,13 @@ def build_home(updates):
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
              'demons': [('/hunter-guide/', icon_url('classicon_hunter'), 'Hunter leveling', 'Beast Mastery, 1 to 60', 'Your level, step by step', 'Hunter leveling guide: your talent point, trainer, best ranged weapon, pet skills and how to fight at every level.', True),
+                        ('/paladin-guide/', icon_url('classicon_paladin'), 'Paladin leveling', 'Retribution, 1 to 60', 'Your level, step by step', 'Paladin leveling guide: your talent point, trainer, best two-handed weapon, seals and how to fight at every level.', True),
+                        ('/druid-guide/', icon_url('classicon_druid'), 'Druid leveling', 'Feral, 1 to 60', 'Your level, step by step', 'Druid leveling guide: your talent point, trainer, best two-handed weapon, forms and how to fight at every level.', True),
+                        ('/warrior-guide/', icon_url('classicon_warrior'), 'Warrior leveling', 'Protection, 1 to 60', 'Your level, step by step', 'Warrior leveling guide: your talent point, trainer, best one-handed weapon, shouts and how to fight at every level.', True),
+                        ('/mage-guide/', icon_url('classicon_mage'), 'Mage leveling', 'Frost, 1 to 60', 'Your level, step by step', 'Mage leveling guide: your talent point, trainer, best staff, armor spells and how to fight at every level.', True),
+                        ('/rogue-guide/', icon_url('classicon_rogue'), 'Rogue leveling', 'Combat, 1 to 60', 'Your level, step by step', 'Rogue leveling guide: your talent point, trainer, best main-hand weapon and how to fight at every level.', True),
+                        ('/shaman-guide/', icon_url('classicon_shaman'), 'Shaman leveling', 'Enhancement, 1 to 60', 'Your level, step by step', 'Shaman leveling guide: your talent point, trainer, best two-handed weapon, weapon spells and how to fight at every level.', True),
+                        ('/priest-guide/', icon_url('classicon_priest'), 'Priest leveling', 'Shadow, 1 to 60', 'Your level, step by step', 'Priest leveling guide: your talent point, trainer, best wand, buffs and how to fight at every level.', True),
                         ('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/hunter-pets/', icon_url('ability_hunter_pet_bear'), 'Hunter pets', 'Next rank, who teaches it', num(_count('hunter-pets/data/pets.json', 'b'), 'beasts'), 'Every tameable beast on WoW Forever: what your pet can learn at your level, and which beast teaches it.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
@@ -855,7 +862,7 @@ def build_rares():
 
 # class leveling guides drawn by /assets/class-guide.js from /<class>-guide/data/guide.json (scripts/class_guides.py, run by hand):
 # [address name, menu name, menu icon]. The icon file must be in /assets/icons/.
-CLASS_GUIDES = [('hunter', 'Hunter', 'classicon_hunter')]
+CLASS_GUIDES = [('hunter', 'Hunter', 'classicon_hunter'), ('paladin', 'Paladin', 'classicon_paladin'), ('druid', 'Druid', 'classicon_druid'), ('warrior', 'Warrior', 'classicon_warrior'), ('mage', 'Mage', 'classicon_mage'), ('rogue', 'Rogue', 'classicon_rogue'), ('shaman', 'Shaman', 'classicon_shaman'), ('priest', 'Priest', 'classicon_priest')]
 
 
 def build_class_guides():
@@ -867,7 +874,7 @@ def build_class_guides():
                 '<link rel="preload" href="/%s-guide/data/guide.json" as="fetch" crossorigin>\n' % cg +
                 '<link rel="stylesheet" href="/assets/class-guide.css">\n<script src="/assets/class-guide.js" defer></script>')
         page = own_page('/%s-guide/' % cg, '%s leveling guide · WoW Forever' % cn, 'WoW Forever %s leveling guide: your talent point at every level, '
-                        'what to train, your best weapon, your pet, racials and how to fight, from the game\'s own files.' % cn, body, active_top=cg + '-guide')
+                        'what to train, your best weapon, %s, racials and how to fight, from the game\'s own files.' % (cn, 'your pet' if cg == 'hunter' else 'what to keep up'), body, active_top=cg + '-guide')
         open(os.path.join(PUB, cg + '-guide/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
 
 

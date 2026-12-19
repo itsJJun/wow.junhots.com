@@ -1324,7 +1324,7 @@ print(json.dumps([
     // "Pick up first" names the chain's first step (The Barrens Oases), not Leaders of the Fang, which needs 6 quests first
     /The Barrens Oases \(Thunder Bluff\)/.test(rd) && !/Leaders of the Fang/.test(rd) ? ok('dungeon', '/dungeons/#wailing-caverns', 'Pick up first: the chain\'s first step, The Barrens Oases (Thunder Bluff)')
       : fail('dungeon', '/dungeons/#wailing-caverns', 'Ready?: ' + rd);
-    const chainOf = n => pg.evaluate(n => {
+    const chainOf1 = n => pg.evaluate(n => {
       const q = [...document.querySelectorAll('#quests .qrow')].find(x => x.querySelector('.qn').textContent.includes(n)); if (!q) return null;
       if (!q.classList.contains('open')) q.querySelector('.qh').click();
       const c = q.querySelector('.qc');
@@ -1332,6 +1332,8 @@ print(json.dumps([
         btn: c.querySelector('.qc-all') ? c.querySelector('.qc-all').textContent : '', gaps: [...c.querySelectorAll('li.qc-gap')].map(li => li.textContent),
         rows: [...c.querySelectorAll('li:not(.qc-gap)')].map(li => ({ d: li.querySelector('.qc-d').textContent, t: li.querySelector('.qc-t').textContent, href: li.querySelector('a.qc-n') ? li.querySelector('a.qc-n').getAttribute('href') : '', shown: li.offsetParent !== null })) };
     }, n);
+    // (19 Dec) on a busy CI machine the quest row or its opened chain can come a moment late (BRD read null once): wait for it
+    const chainOf = async n => { let r = null; await until(pg, async () => !!(r = await chainOf1(n)), 8000); return r; };
     const lf = await chainOf('Leaders of the Fang'), lr = lf ? lf.rows : [];
     lf && lf.h === 'Quest chain · step 7 of 7 · 0 done' && lr.length === 7 && lr[0].href === '/quest/886/the-barrens-oases' && /^The Barrens Oasesnext for you/.test(lr[0].t) &&
       lr[6].t === 'Leaders of the Fangthis questThunder Bluff · in this dungeon' && lr[6].d === '7' && !lr[6].href && lr.every(r => r.shown) && !lf.all
