@@ -38,9 +38,15 @@ COLOR = {'WARRIOR': '#c79c6e', 'PALADIN': '#f58cba', 'HUNTER': '#abd473', 'ROGUE
 # (melee: scored with the main-hand dps and speed weights; a weapon type the class's races don't start with is usable from
 # the level a weapon master can teach it: 10, or the game's own later level, polearms at 20)
 ROAD = {'HUNTER': {'name': 'ranged weapon', 'inv': (15, 26), 'sub': (2, 3, 18), 'icon': 'inv_weapon_bow_02'},
-        'PALADIN': {'name': 'two-handed weapon', 'inv': (17,), 'sub': (1, 5, 6, 8), 'icon': 'inv_hammer_04', 'melee': True}}
+        'PALADIN': {'name': 'two-handed weapon', 'inv': (17,), 'sub': (1, 5, 6, 8), 'icon': 'inv_hammer_04', 'melee': True},
+        'DRUID': {'name': 'two-handed weapon', 'inv': (17,), 'sub': (5, 6, 10), 'icon': 'inv_staff_08', 'melee': True},
+        'WARRIOR': {'name': 'one-handed weapon', 'inv': (13, 21), 'sub': (0, 4, 7, 13, 15), 'icon': 'inv_sword_04', 'melee': True},
+        'MAGE': {'name': 'staff', 'inv': (17,), 'sub': (10,), 'icon': 'inv_staff_08', 'melee': True, 'cast': True},
+        'ROGUE': {'name': 'main-hand weapon', 'inv': (13, 21), 'sub': (0, 4, 7, 13), 'icon': 'inv_sword_04', 'melee': True},
+        'SHAMAN': {'name': 'two-handed weapon', 'inv': (17,), 'sub': (1, 5, 10), 'icon': 'inv_hammer_04', 'melee': True},
+        'PRIEST': {'name': 'wand', 'inv': (15, 26), 'sub': (19,), 'icon': 'inv_wand_01'}}
 TRAIN_LEVEL = 10   # /assets/gear-score.js TRAIN_LEVEL
-BASE = {'*': {'Attack': 'ability_meleedamage'}, 'HUNTER': {'Auto Shot': 'ability_whirlwind'}}   # every character has these at 1
+BASE = {'*': {'Attack': 'ability_meleedamage'}, 'HUNTER': {'Auto Shot': 'ability_whirlwind'}, 'PRIEST': {'Shoot': 'ability_shootwand'}}   # every character has these at 1
 RACE_LINE = {'Human': 754, 'Orc': 125, 'Dwarf': 101, 'Night Elf': 126, 'Undead': 220, 'Tauren': 124, 'Gnome': 753, 'Troll': 733,
              'High Order Skyborne': 2980, 'Windshaper Skyborne': 2980}
 RACE_IC = {'Human': 'achievement_character_human_male', 'Orc': 'achievement_character_orc_male', 'Dwarf': 'achievement_character_dwarf_male',
@@ -94,18 +100,41 @@ def check_plan(g, trees):
     return learned, per_tree
 
 
+# a mage's city teleports and portals: one faction each (the trainer file has no faction), shown only to that side
+CITY_SIDE = {'Orgrimmar': 'H', 'Undercity': 'H', 'Thunder Bluff': 'H', 'Silvermoon': 'H', 'Stormwind': 'A', 'Ironforge': 'A', 'Darnassus': 'A', 'Exodar': 'A'}
+
+
+def race_only(cls):   # spell id -> (side, race names) for a spell only some of the class's races learn (priest racial spells)
+    import class_spells as CS
+    races = [r for r in gear_db()['races'] if CID[cls] in r['cl']]
+    out = {}
+    for a in CS.rd(CS.F, 'SkillLineAbility.csv'):
+        m = int(a['RaceMasks_0'] or 0)
+        if m <= 0: continue
+        have = [r for r in races if m & (1 << (r['id'] - 1))]
+        if not have or len(have) == len(races): continue
+        sides = set(r['f'] for r in have)
+        out[int(a['Spell'])] = ({'Horde': 'H', 'Alliance': 'A'}[sides.pop()] if len(sides) == 1 else '', ', '.join(r['n'] for r in have))
+    return out
+
+
 def trainer(cls):
     d = load('class-spells/data/%s.json' % cls.lower())
+    ro = race_only(cls)
     learn, icon, train, text = {}, {}, collections.defaultdict(list), {}
     for s in d['s']:
         name, ic = s[0], s[2]
+        m = re.match(r'(?:Teleport|Portal): (.+)$', name); m = m if m and m.group(1) in CITY_SIDE else None
         icon[name] = ic
         for r in s[4]:
             lv, cost = r[1] or 1, r[2]
             if name not in learn or lv < learn[name][0]: learn[name] = (lv, cost)
             text.setdefault(name, re.sub('[\x01\x02]', '', r[3] or ''))
             if cost:   # sold by the trainer (talent ranks and free level-1 spells are not)
-                train[lv].append([name, ic, r[9] or '', cost])
+                side, who = ro.get(r[0], ('', ''))
+                row = [name, ic, r[9] or '', cost, CITY_SIDE[m.group(1)] if m else side, who]
+                while row and not row[-1] and len(row) > 4: row.pop()
+                train[lv].append(row)
     return learn, icon, train, text
 
 
@@ -227,7 +256,7 @@ def gear_db():   # Gear upgrades' item data: weapon types by class, start weapon
 
 def stats(cls, spec):
     W = load('item/data/w.json')['W'][cls][spec]['b']
-    keep = ['agi', 'str', 'atkpwr', 'rgdatkpwr', 'critPct', 'hitPct', 'sta', 'int', 'spi']
+    keep = ['agi', 'str', 'atkpwr', 'rgdatkpwr', 'splpwr', 'critPct', 'hitPct', 'sta', 'int', 'spi', 'manargn']
     return [[up, {k: round(w[k], 2) for k in keep if w.get(k)}] for up, w in W]
 
 
@@ -283,12 +312,14 @@ def build(cls):
             marks(n, int(m.group(1)) if m else b['from'], 'band note')
     two = g.get('two')
     if two:
-        for name, _ in two['steps']: need(name, two['from'], 'two enemies')
+        for x in two['steps']: need(x[0], 60 if len(x) < 3 else x[2], 'two enemies')   # (the page shows a step from the level you have it)
         for lv, old, new, _ in two.get('swap', []):
             if old not in [x[0] for x in two['steps']]: die('two enemies swap: no step %r' % old)
             need(new, lv, 'two enemies')
         for lv, name, txt in two.get('late', []): need(name, lv, 'two enemies'); marks(txt, lv, 'two enemies')
         marks(two['early'], 60, 'two enemies')
+        for t in [two['early']] + two['rules'] + [x[2] for x in two.get('late', [])]:   # shown as written: a "(N)" level mark would show raw
+            if re.search(r'\(\d+\)', t): die('two enemies: no "(N)" level marks here: %r' % t)
         for r in two['rules']: marks(r, two['from'], 'two enemies rule')
     for k in g.get('keep', []): need(k[0], k[1], 'keep up')
     pack = g.get('pack')
@@ -296,7 +327,7 @@ def build(cls):
         for lv, old, new, _ in pack.get('swap', []):
             if old not in [x[0] for x in pack['steps']]: die('pack swap: no step %r' % old)
             need(new, lv, 'pack')
-        for name, _ in pack['steps']: need(name, 60, 'pack')   # the page shows a step only from the level you have it
+        for x in pack['steps']: need(x[0], 60 if len(x) < 3 else x[2], 'pack')   # the page shows a step only from the level you have it
         for name, lv, _ in pack.get('from30', []): need(name, lv, 'pack')
         for r in pack['rules']:
             m = re.search(r'\((\d+)\)', r)
@@ -318,7 +349,7 @@ def build(cls):
         'text': dict(text, **{n['n']: n['d'] for t in trees for n in t['nodes'] if n['n'] in learned_tal}, **{x[0]: x[2] for r in races for x in r[3]},
                      **{a[1]: a[3][0][1] for a in abil if a[3]}),
         'bands': g['bands'], 'keep': g.get('keep', []), 'two': two, 'pack': pack, 'milestones': {str(k): v for k, v in g['milestones'].items()}, 'tips': g['tips'],
-        'road': road(cls, g['spec']['key']), 'roadName': ROAD.get(cls, {}).get('name', ''), 'roadIcon': ROAD.get(cls, {}).get('icon', ''),
+        'road': road(cls, g['spec']['key']), 'roadName': ROAD.get(cls, {}).get('name', ''), 'roadIcon': ROAD.get(cls, {}).get('icon', ''), 'roadCast': bool(ROAD.get(cls, {}).get('cast')),
         'stats': stats(cls, g['spec']['key']), 'dungeons': dungeons(), 'races': races, 'macros': macros,
         'pets': {'abil': abil, 'fams': fams, 'note': g.get('pet_note', '')} if abil else None,
         'sources': g['sources'], 'updated': g['updated'],
