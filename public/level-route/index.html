@@ -155,6 +155,7 @@ a { color: var(--accent); }
 .pin.done circle { fill: #3a342d; opacity: .55; stroke: none; }
 .pin.here circle { fill: #f0a030; }
 .pin text.sm { font-size: 1.2px; }
+.pin text.d3 { font-size: 1.25px; letter-spacing: -.04px; } .pin text.sm.d3 { font-size: .98px; }
 .pin.sel circle:not(.ring), .pin.sel rect { stroke: #fff; stroke-width: .5; }
 .pin.dun rect { fill: #b48cf0; }
 .pin.here.dun rect { fill: #f0a030; }
@@ -308,6 +309,7 @@ a { color: var(--accent); }
 .tw-map .tw-ship { stroke: #9fd3ff; }
 .tw-me { fill: #4aa3ff; stroke: #fff; }
 .tw-to { fill: #f0a830; stroke: #1b1712; }
+.tw-lift { fill: none; stroke: #9fd3ff; }
 .tw-lab { fill: #fff; stroke: rgba(0,0,0,.85); paint-order: stroke; text-anchor: middle; font-weight: 700; font-family: inherit; }
 .tw-cap { display: flex; align-items: center; gap: 12px; padding: 6px 4px 2px; font-size: 12.5px; color: #cfc4b0; }
 .tw-cap span { white-space: nowrap; display: inline-flex; align-items: center; }
@@ -397,8 +399,8 @@ footer { font-size: 12px; color: var(--muted); }
 @media (max-width: 760px) { #nbody { grid-template-columns: 1fr; } }
 .then { font-size: 12.5px; margin-top: 6px; }
 .then ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
-.then li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; align-items: baseline; }
-.then li .n { justify-self: end; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #f0a030; background: #1c1814; color: #f0a030; font-size: 10.5px; font-weight: 700; box-sizing: border-box; }
+.then li { display: grid; grid-template-columns: minmax(18px, auto) minmax(0, 1fr) auto; gap: 6px; align-items: baseline; }
+.then li .n { justify-self: end; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 9px; border: 2px solid #f0a030; background: #1c1814; color: #f0a030; font-size: 10.5px; font-weight: 700; box-sizing: border-box; }
 .then li b { font-weight: 600; } .then li em { font-style: normal; color: var(--muted); font-size: 11.5px; }
 .then li i { font-style: normal; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .then li.lg { color: var(--muted); } .then li.lg span:first-child { color: var(--good); text-align: right; }
@@ -425,7 +427,7 @@ footer { font-size: 12px; color: var(--muted); }
 .side .stop.sel:not(.here) { background: var(--raised); border-radius: 8px; outline: 0; }
 .side .stop.sel + .stop, .side .stop.here + .stop { border-top-color: transparent; }
 .stop .hd input { display: none; }
-.stop .n { min-width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; background: var(--sunken); color: var(--muted); text-align: center; }
+.stop .n { min-width: 22px; height: 22px; border-radius: 11px; padding: 0 4px; box-sizing: border-box; display: inline-grid; place-items: center; font-size: 12px; background: var(--sunken); color: var(--muted); text-align: center; }
 .stop.nx .n { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
 .stop.here .n { background: var(--accent); color: var(--on-accent); }
 .stop.done .n { background: none; color: var(--good); }
@@ -439,7 +441,7 @@ footer { font-size: 12px; color: var(--muted); }
 .leg .ar { color: var(--muted); }
 .side .run { margin: 4px 0; border-style: solid; border-color: transparent; background: none; padding: 4px 6px; }
 .side .stop.mini { padding: 3px 4px; }
-.side .stop.mini .n { width: 22px; }
+.side .stop.mini .n { min-width: 22px; }
 .chap { padding-bottom: 4px; }
 .lmode { margin: 4px 0 6px; }
 #nbody .stop, #nbody .stop.sel, #nbody .stop.here { background: none; border: 0; padding: 0; outline: 0; }
@@ -1627,8 +1629,17 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var cs = Object.keys(conts); if (!cs.length) return '';
     var um = cs.length > 1 ? 947 : cs[0] === '0' ? 1415 : 1414;
     var xy = pts.map(function (x) { return wmUV(um, x.p); });
+    // boats and zeppelins on their real paths (data/rides.json, the game's own paths: board 19 Dec); where the game
+    // jumps the ship over open sea (no path there) the line goes straight; lifts as a ring where you ride
+    var ride = pts.map(function (x, i) {
+      var r = i && x.l && (x.k === 'boat' || x.k === 'zeppelin') && RIDES && RIDES[x.l.a + ':' + x.l.b]; if (!r) return null;
+      var z = [xy[i - 1]]; r.forEach(function (q) { var u = q && wmUV(um, { map: q[0], x: q[1], y: q[2] }); if (u) z.push(u); });
+      z.push(xy[i]); return z.length > 3 && z[0] && z[z.length - 1] ? z : null;   // (starts and ends on the docks, so the walk lines meet it)
+    });
+    var lifts = (tr.all || []).filter(function (l) { return l.k === 'lift' && T.places[l.to]; }).map(function (l) { return wmUV(um, T.places[l.to]); }).filter(Boolean);
     // frame the trip (at least a third of the map), keep 3:2
-    var ok = xy.filter(Boolean), X = ok.map(function (q) { return q[0]; }), Y = ok.map(function (q) { return q[1]; });
+    var ok = xy.filter(Boolean).concat(lifts); ride.forEach(function (z) { if (z) ok = ok.concat(z); });
+    var X = ok.map(function (q) { return q[0]; }), Y = ok.map(function (q) { return q[1]; });
     var x0 = Math.min.apply(0, X), x1 = Math.max.apply(0, X), y0 = Math.min.apply(0, Y), y1 = Math.max.apply(0, Y);
     var w = Math.max(x1 - x0 + 120, 340, (y1 - y0 + 90) * 1.5), h = w / 1.5;
     if (w > 1002) { w = 1002; h = 668; }
@@ -1644,11 +1655,20 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         g.push('<path class="tw-fly" d="M' + f1(a[0]) + ' ' + f1(a[1]) + 'L' + f1(b[0]) + ' ' + f1(b[1]) + '" stroke-width="' + f1(2.4 * k) + '"/>');
         if (!pts[i - 1].via) boards.push([a, 'cur']);
         boards.push([b, '']);
+      } else if (ride[i]) {   // (the ship's own path; its icon halfway along)
+        var z = ride[i], ll = 0, half, acc = 0, mid = z[0];
+        g.push('<path class="tw-ship" d="M' + z.map(function (q) { return f1(q[0]) + ' ' + f1(q[1]); }).join('L') + '" stroke-width="' + f1(2.8 * k) + '" stroke-dasharray="0 ' + f1(7 * k) + '"/>');
+        for (var j = 1; j < z.length; j++) ll += Math.hypot(z[j][0] - z[j - 1][0], z[j][1] - z[j - 1][1]);
+        half = ll / 2;
+        for (var j = 1; j < z.length; j++) { var d = Math.hypot(z[j][0] - z[j - 1][0], z[j][1] - z[j - 1][1]); if (acc + d >= half) { var t2 = (half - acc) / (d || 1); mid = [z[j - 1][0] + t2 * (z[j][0] - z[j - 1][0]), z[j - 1][1] + t2 * (z[j][1] - z[j - 1][1])]; break; } acc += d; }
+        if (WIC[kind]) g.push(img(WIC[kind], mid, 22 * k));
       } else {
         g.push('<path class="tw-' + (kind === 'walk' ? 'walk' : 'ship') + '" d="M' + f1(a[0]) + ' ' + f1(a[1]) + 'L' + f1(b[0]) + ' ' + f1(b[1]) + '" stroke-width="' + f1((kind === 'walk' ? 2.4 : 2.8) * k) + '" stroke-dasharray="0 ' + f1((kind === 'walk' ? 5 : 7) * k) + '"/>');
         if (kind !== 'walk' && WIC[kind]) g.push(img(WIC[kind], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 22 * k));
       }
     }
+    // lifts: a ring where you ride up or down (the ride itself goes straight up, so it has no line on the map)
+    lifts.forEach(function (q) { g.push('<circle class="tw-lift" cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="' + f1(4.5 * k) + '" stroke-width="' + f1(2.2 * k) + '"><title>Lift</title></circle>'); });
     // flight points: yellow where you board, green where you land or change
     var sEnd = xy[xy.length - 1];
     boards.forEach(function (bd) { if (sEnd && Math.hypot(bd[0][0] - sEnd[0], bd[0][1] - sEnd[1]) < 14 * k) return; g.push(img(bd[1] ? TWI.fp_cur : TWI.fp, bd[0], 16 * k)); });
@@ -2598,7 +2618,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   // ---- rows: steps in order, plus travel legs and flight paths picked up on the way
   // the inn your hearthstone is set at (the game's name for it, from your game files): only when one inn has that name
-  var INNS = null;
+  var INNS = null, RIDES = null;   // (RIDES: data/rides.json, boat and zeppelin paths for the trip map)
   function myInn() {
     if (!INNS || !snap || !snap.hearth) return null;
     var h = String(snap.hearth).toLowerCase().replace(/\u2019/g, "'").trim().replace(/^the /, ''), m = INNS.filter(function (x) { return x.k.indexOf(h) >= 0; });
@@ -2723,7 +2743,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       chaps.push(ch); st = null;
     }
     function newStop(loc) {
-      st = { ch: ch, num: ch.stops.length + 1, loc: loc, rows: [], notes: notes, gi: stops.length };
+      // (num: one numbering through the whole route, board 19 Dec; pn: the place in its part, for the part's progress bar)
+      st = { ch: ch, num: stops.length + 1, pn: ch.stops.length + 1, loc: loc, rows: [], notes: notes, gi: stops.length };
       notes = []; ch.stops.push(st); ch.items.push({ k: 'stop', st: st }); stops.push(st);
       return st;
     }
@@ -4601,7 +4622,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (!st) { $('nbody').innerHTML = '<div class="muted">Route finished. Ding 60!</div>'; $('nwhere').innerHTML = ''; return; }
     var c = st.ch, rdy = {};
     duns.forEach(function (d) { if (d.ready === st && !d.done) (rdy[st.gi] = rdy[st.gi] || []).push(d); });
-    $('nwhere').innerHTML = esc(c.name) + ' <span class="pbar" title="' + st.num + ' of ' + c.stops.length + ' places in this part"><i style="width:' + Math.round(100 * st.num / c.stops.length) + '%"></i></span> ' + st.num + ' / ' + c.stops.length;
+    $('nwhere').innerHTML = esc(c.name) + ' <span class="pbar" title="' + st.pn + ' of ' + c.stops.length + ' places in this part"><i style="width:' + Math.round(100 * st.pn / c.stops.length) + '%"></i></span> ' + st.pn + ' / ' + c.stops.length;
     var k = c.items.findIndex(function (it) { return it.st === st; }), then = [], lastUm = st.loc ? st.loc.um : null;
     if (st === hereStop && pick && skipStop) {   // catch-up: the stops worth it here, then back to where you left off
       catchNext().forEach(function (x) {
@@ -4770,7 +4791,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var ri = r - (k.state === 'here' ? .5 : .3); g.appendChild(el('image', { href: WIC.skull, x: -ri, y: -ri, width: 2 * ri, height: 2 * ri, preserveAspectRatio: 'xMidYMid slice' }));
       } else if (k.state !== 'done') {
         var t = el('text', { x: 0, y: 0.05 }); t.textContent = k.rep.num;
-        if (k.state === 'later') t.setAttribute('class', 'sm');
+        var tc = (k.state === 'later' ? 'sm' : '') + (String(k.rep.num).length > 2 ? ' d3' : '');   // (3-digit numbers: one numbering through the route)
+        if (tc) t.setAttribute('class', tc.trim());
         g.appendChild(t);
         var more = k.st.filter(function (s) { return !stopDone(s); }).length - 1;
         if (more > 0) { var b = el('text', { class: 'badge', x: (k.state === 'here' ? 3.3 : r) + 0.9, y: -r + 0.1 }); b.textContent = '+' + more; g.appendChild(b); }
@@ -5424,6 +5446,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       MINI = a[3]; for (var mk in MINI.t) MINIS[mk] = new Set(MINI.t[mk]);
       a[1].zones.forEach(function (z) { if (AREA2UM[z[7]] == null) AREA2UM[z[7]] = z[0]; UMZ[z[0]] = z; });
       fillPick();
+      fetch(BASE + 'rides.json').then(function (r) { return r.json(); }).then(function (j) { RIDES = j; }).catch(function () {});
       fetch(BASE + 'inns.json').then(function (r) { return r.json(); }).then(function (j) { INNS = j; if (R && hereStop && snap && snap.hearth) render(); }).catch(function () {});
       fetch(BASE + 'quests-all.json').then(function (r) { return r.json(); }).then(function (j) {
         QA = j;
