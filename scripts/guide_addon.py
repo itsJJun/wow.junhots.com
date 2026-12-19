@@ -740,6 +740,28 @@ def export_mobs():
             rows.append('{%s,"%s",%s}' % (lua(name), ic, ','.join('%d,%s' % (i, ('%g' % round(p, 1)) if p else '0') for i, p in top)))
         if rows: b.append('[%d]={%s},\n' % (q, ','.join(rows))); nq += 1
     b.append('}\n')
+    # (0.3.141, the Target button: a mob's name, for /targetexact. Every mob QMOB names, from Questie's Forever data)
+    used = set()
+    for q in mobs:
+        for name, ic, ids, kind in mobs[q]:
+            used.update(i for i, p in sorted(ids.items(), key=lambda kv: (-(kv[1] or 0), kv[0]))[:60])
+    b.append('-- [npc id] = its name (the Target button)\nns.MOBN = {\n')
+    NN = qdb['Npc'] if qdb else {}
+    for i in sorted(used):
+        n = (NN.get(str(i)) or {}).get('1')
+        if isinstance(n, str) and n: b.append('[%d]=%s,\n' % (i, lua(n)))
+    b.append('}\n')
+    # (0.3.141, the rare alert: the same list Junhots Map marks, the website's rares page data (Questie's Forever ranks:
+    # 4 rare, 2 rare elite). [npc id] = { name, lowest level, highest level, rank, { item ids it drops } }
+    rp = os.path.join(PUB, 'rares', 'data', 'rares.json')
+    b.append('-- [npc id] = { name, level from, level to, rank (4 rare, 2 rare elite), { items it drops } }\nns.RARE = {\n')
+    if os.path.exists(rp):
+        seen = set()
+        for r in json.load(open(rp, encoding='utf-8'))['r']:
+            if r[0] in seen: continue
+            seen.add(r[0])
+            b.append('[%d]={%s,%d,%d,%d,{%s}},\n' % (r[0], lua(r[1]), r[2], r[3], r[4], ','.join(str(int(x)) for x in (r[8] or []))))
+    b.append('}\n')
     return ''.join(b), nq, nm
 
 
@@ -814,7 +836,7 @@ def export_givers():
 
 # (file, tables) packed after they're written (Pack.lua): only tables nothing goes through whole (no pairs/next/#).
 # (Data_Gear.lua's GI: in export_gear, so check_guide_gear.py's --fix writes it packed too; Items.lua: in main)
-PACKED = [('Data_Mobs.lua', ['QMOB']), ('Data_Givers.lua', ['QGIVE', 'QOBJ', 'QSTARTI']),
+PACKED = [('Data_Mobs.lua', ['QMOB', 'MOBN', 'RARE']), ('Data_Givers.lua', ['QGIVE', 'QOBJ', 'QSTARTI']),
           ('Data_Quests.lua', ['QTEXT', 'QREP']), ('Data_L60.lua', ['L60']), ('Data_Names.lua', ['Q', 'HOW', 'WALK'])]
 
 
