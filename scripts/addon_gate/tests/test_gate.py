@@ -651,6 +651,12 @@ def together_cases(root):
         ('tg_low_version', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
          'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and (tonumber(P.version) or 0) >= 4 and P.Go then P.Go() end end)\n',
          P.format(ver=3), True, 'needs JunhotsTgPartner.version'),
+        # (Travel Nearby.lua 21 Dec: "api" was the partner in one function and a plain list in the next; not a break)
+        ('tg_alias_scope', 'local function A()\n\tlocal api = JunhotsTgPartner\n\tif api and api.Go then api.Go() end\nend\n'
+         'local function Fn() return { ver = 1 }, 2 end\n'
+         'local function B()\n\tlocal api, D = Fn()\n\treturn api.ver\nend\n'
+         'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\nf:SetScript("OnEvent", function() A(); B() end)\n',
+         P.format(ver=3), True, None),
         ('tg_clean_pair', TG_WIN.format(n='JunhotsTgClean') +
          'b:SetText("Go")\nb:SetShown(JunhotsTgPartner ~= nil)\n'
          'b:SetScript("OnClick", function() local P = JunhotsTgPartner; if P and type(P.Go) == "function" then P.Go() end end)\n'
@@ -689,6 +695,91 @@ def together_cases(root):
     return bad
 
 
+# the Guide's step on the Map (board 21 Dec, Jun's example: "the map auto shows the next step on guide")
+STOP_GUIDE = """local ROUTE = { { q = 4007, wx = -100, wy = -4700 }, { q = 4021, wx = 200, wy = -4900 } }
+local ver = 1
+local function Step() for _, s in ipairs(ROUTE) do if not C_QuestLog.IsQuestFlaggedCompleted(s.q) then return s end end end
+JunhotsGuide = { QuestPins = function()
+  local out, h = { ver = ver }, Step()
+  for _, s in ipairs(ROUTE) do
+    local m, v = C_Map.GetMapPosFromWorldPos(1, CreateVector2D(s.wx, s.wy), 1411)
+    local x, y = v:GetXY()
+    out[#out + 1] = { kind = "hand", q = s.q, c = 1, wx = s.wx, wy = s.wy, mapID = m, x = x, y = y, here = (s == h) or nil }
+  end
+  return out
+end }
+local function Tell() local s = Step(); if s and JunhotsTravel then JunhotsTravel.SetGoal(1, s.wx, s.wy, "Quest " .. s.q) end end
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("QUEST_TURNED_IN")
+f:SetScript("OnEvent", function() ver = ver + 1; Tell() end)
+"""
+STOP_TRAVEL = """local goal
+JunhotsTravel = {
+  SetGoal = function(map, x, y, name) goal = { map = map, x = x, y = y, name = name } end,
+  Goal = function() return goal and { map = goal.map, x = goal.x, y = goal.y, name = goal.name } end,
+  Plan = function() return goal and { legs = { { k = "walk", path = { { x = 0, y = 0 }, { x = goal.x, y = goal.y } } } } } end,
+}
+local line
+C_Timer.NewTicker(0.2, function()
+  if not goal then return end
+  line = line or WorldMapFrame:GetCanvas():CreateTexture(nil, "OVERLAY")
+  line:SetSize(4, 4); line:Show()
+end)
+"""
+STOP_MAP = """local marks, cache, cver = {}, nil, nil
+local function Pins()
+  {read}
+end
+local function Draw()
+  for _, f in ipairs(marks) do f:Hide() end
+  local c = WorldMapFrame:GetCanvas()
+  local W, H = c:GetWidth(), c:GetHeight()
+  local n = 0
+  for _, p in ipairs(Pins()) do
+    if p.here and p.mapID == WorldMapFrame:GetMapID() then
+      n = n + 1
+      local f = marks[n] or CreateFrame("Frame", nil, c)
+      marks[n] = f
+      f.jkind, f.jx, f.jy = "qhere", p.x * W, p.y * H
+      f:Show()
+    end
+  end
+end
+C_Timer.NewTicker(0.2, function() pcall(Draw) end)
+"""
+STOP_READ = {
+    'ok': 'local G = JunhotsGuide; if not (G and G.QuestPins) then return {} end; return G.QuestPins()',
+    'none': 'return {}',
+    'stuck': 'if not cache then cache = JunhotsGuide and JunhotsGuide.QuestPins() or nil end; return cache or {}',
+    'alone_error': 'return JunhotsGuide.QuestPins()',
+}
+
+
+def stop_cases(root):
+    """together.py --stop-on-map on a tiny Guide, Map and Travel: the step's mark is there, on its spot, and moves on."""
+    cases = [
+        # (name, Map's read of the Guide, want in errors or None)
+        ('tg_stop_ok', 'ok', None),
+        ('tg_stop_no_mark', 'none', 'no green "you are here" mark'),
+        ('tg_stop_stuck', 'stuck', "from the guide's step"),
+        ('tg_stop_alone_error', 'alone_error', 'caught by the addon itself'),
+    ]
+    bad = 0
+    tool = os.path.join(os.path.dirname(HERE), 'together.py')
+    for name, read, want in cases:
+        sd = os.path.join(root, name)
+        os.makedirs(sd)
+        make(sd, 'JunhotsGuide', {'Core.lua': STOP_GUIDE})
+        make(sd, 'JunhotsTravel', {'Core.lua': STOP_TRAVEL})
+        make(sd, 'JunhotsMap', {'Core.lua': STOP_MAP.replace('{read}', STOP_READ[read])})
+        p = subprocess.run([sys.executable, tool, '--stop-on-map', sd], capture_output=True, text=True)
+        out = p.stdout
+        ok = (p.returncode == 0 and 'moved with it' in out) if want is None else (p.returncode == 1 and want.lower() in out.lower())
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{out}{p.stderr[-2000:]}'))
+        bad += not ok
+    return bad
+
+
 def main():
     bad = 0
     with tempfile.TemporaryDirectory() as root:
@@ -718,7 +809,8 @@ def main():
         bad += mutrun_cases(root)
         bad += bindheader_cases(root)
         bad += together_cases(root)
-    n = len(CASES) + 4 + 7 + 2 + 8
+        bad += stop_cases(root)
+    n = len(CASES) + 4 + 8 + 2 + 8 + 4
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

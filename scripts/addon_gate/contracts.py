@@ -98,8 +98,10 @@ def uses_in(caller, folder, adds, svs):
             aliases = {}   # alias -> (global, last line it may be used on)
             for i, ln in enumerate(lines, 1):
                 # an alias ends where its function ends: at the next line that starts a top-level function or end
+                # (an alias made inside a function (an indented line) ends with it: at the next line that starts
+                # with end, function or local function at the left edge; a file-level one lasts to the end of the file)
                 if re.match(r'(function|local\s+function|end\b)', ln):
-                    aliases = {k: v for k, v in aliases.items() if v[1] > i}
+                    aliases = {k: v for k, v in aliases.items() if not v[2] and v[1] > i}
                 for m in glob.finditer(ln):
                     g = m.group(1) + m.group(2)
                     prov = owner_of(g, adds, svs)
@@ -110,15 +112,21 @@ def uses_in(caller, folder, adds, svs):
                     al = re.search(r'local\s+([A-Za-z_]\w*)\s*=\s*$', ln[:m.start()]) or \
                         re.search(r'local\s+([A-Za-z_]\w*)\s*,\s*[A-Za-z_]\w*\s*=\s*$', ln[:m.start()])
                     if al and not mem and re.match(r'\s*\)?\s*($|;|or\b)', rest):
-                        aliases[al.group(1)] = (g, i + 150)
+                        inner = ln[:1].isspace()
+                        aliases[al.group(1)] = (g, i + 150 if inner else 10 ** 9, inner)
                     uses.append(dict(caller=caller, provider=prov, glob=g, member=mem.group(1) if mem else None,
                                      file=rel, line=i, code=raw[i - 1].strip()[:200]))
                 # an alias given anything else is no longer the partner (local t = _G.JunhotsTravel ... t = tex)
                 for a in list(aliases):
+                    redecl = re.search(r'\blocal\s+(?:[\w\s,]*,\s*)?' + re.escape(a) + r'\s*[,=]', ln) and not re.search(
+                        r'\blocal\s+' + re.escape(a) + r'\s*=\s*(?:rawget\(\s*)?(_G\s*\.\s*)?' + re.escape(aliases[a][0]) + r'\b', ln)
+                    if redecl:
+                        del aliases[a]
+                        continue
                     if re.search(r'(?<![\w.:])' + re.escape(a) + r'\s*=[^=]', ln) and not re.search(
                             r'(?<![\w.:])' + re.escape(a) + r'\s*=\s*(_G\s*\.\s*)?' + re.escape(aliases[a][0]) + r'\b', ln):
                         del aliases[a]
-                for a, (g, _) in list(aliases.items()):
+                for a, (g, _, _) in list(aliases.items()):
                     for m in re.finditer(r'(?<![\w.:])' + re.escape(a) + r'\s*[.:]\s*([A-Za-z_]\w*)', ln):
                         uses.append(dict(caller=caller, provider=owner_of(g, adds, svs), glob=g, member=m.group(1),
                                          file=rel, line=i, code=raw[i - 1].strip()[:200], alias=a))

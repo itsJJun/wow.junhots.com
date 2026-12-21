@@ -86,7 +86,34 @@ local GAME, fakes = ...
 -- chat lines, so a press that only says something still counts as doing something
 GAME.chat = {}
 local G = GAME.G
+-- (the game's map types: the Map compares a map's type with these, and a stub never equals 3)
+if type(rawget(G, "Enum")) ~= "table" or GAME.IsStub(rawget(G, "Enum")) then rawset(G, "Enum", setmetatable({}, { __index = function(t, k) local s = GAME.Stub("Enum." .. k); rawset(t, k, s); return s end })) end
+rawset(G.Enum, "UIMapType", { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 })
 G.DEFAULT_CHAT_FRAME.AddMessage = function(_, t) GAME.chat[#GAME.chat + 1] = tostring(t) end
+-- (the minimap's zoom: a number in the game; Travel compares it)
+GAME.mmZoom = 0
+G.Minimap.GetZoom = function() return GAME.mmZoom end
+G.Minimap.SetZoom = function(_, z) GAME.mmZoom = tonumber(z) or 0 end
+G.Minimap.GetZoomLevels = function() return 6 end
+-- errors our addons catch themselves (pcall, then "something went wrong" in chat): a Lua mistake in our own code
+-- that the gate never saw as an error (Map's ns.Safe, Travel's guarded redraws)
+GAME.caught = {}
+local function caught(ok, ...)
+  if not ok then
+    local e = tostring((...))
+    if e:find("AddOns/Junhots") and e:find(":%d+: attempt to ") then GAME.caught[#GAME.caught + 1] = e end
+  end
+  return ok, ...
+end
+local rawpcall, rawxpcall = G.pcall, G.xpcall
+G.pcall = function(f, ...) return caught(rawpcall(f, ...)) end
+G.xpcall = function(f, h, ...)
+  local seen
+  local function h2(e) seen = e; return h(e) end
+  local r = { rawxpcall(f, h2, ...) }
+  if not r[1] and seen then caught(false, seen) end
+  return unpack(r, 1, table.maxn(r))
+end
 local oldPrint = G.print
 G.print = function(...) local t = {}; for i = 1, select("#", ...) do t[i] = tostring(select(i, ...)) end; GAME.chat[#GAME.chat + 1] = table.concat(t, " ") end
 -- an older partner: the global is there, shaped as an older build had it
@@ -188,7 +215,7 @@ end
 '''
 
 
-def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=()):
+def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=(), pre=None):
     """The stand-in with these addon folders loaded in the game's order, logged in. fakes: [(glob, shape, members)]
     made before any file loads (an older partner). wrap: {glob: provider} recorded across addons."""
     import loadtest as LT, clicks, anchors, saveddata
@@ -208,6 +235,8 @@ def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=()):
         LT.set_player(lua, game, player, rep)
     for glob, shape, mem in fakes:
         game.Fake(glob, shape, lua.table_from(mem or {}))
+    if pre:
+        lua.execute(pre, game)
     load_chunk = lua.eval('''function(game, src, chunkname, addon, ns)
       local f, err = loadstring(src, "@" .. chunkname)
       if not f then return false, err end
@@ -254,6 +283,17 @@ def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=()):
     game.Timers(5)
     rewrap()
     return lua, game, names
+
+
+def caught_of(game, since=0):
+    """[first line] Lua mistakes in our own code that our addon caught itself (pcall): once each."""
+    import loadtest as LT
+    out = []
+    for i in range(since + 1, len(game.caught) + 1):
+        k = LT.first_line(str(game.caught[i]))
+        if k not in out:
+            out.append(k)
+    return out
 
 
 def errors_of(game, name=None, since=0, first=False):
@@ -481,6 +521,10 @@ def full(set_dir, rep, res, only=None, svs=(), player=None):
         sides = sorted(set(re.findall(r'/AddOns/([^/]+)/', err)))
         if involved(*sides):
             rep.err(f'together ({what}): {k}' + (f'  [crosses {" and ".join(sides)}]' if len(sides) > 1 else ''))
+    for k in caught_of(game):
+        sides = sorted(set(re.findall(r'AddOns/([^/:]+)/', k)))
+        if involved(*sides):
+            rep.err(f'together (caught by the addon itself, so the player only sees "something went wrong"): {k}')
     # 2. every member a caller uses is there in the partner
     surface = {}
     for g in wrap:
@@ -697,6 +741,265 @@ CHECKS = [
 ]
 
 
+# ---------------------------------------------------------------- the Guide's step on the Map (board 21 Dec)
+# Jun's own example of "together": the map shows the next step of the guide by itself. Three set-ups:
+#   Guide + Map + Travel: the Map's green "you are here" glow (qhere) on the step's spot, Travel's path ends there;
+#                         after the step is done both follow the next step.
+#   Guide + Map:          the glow is there without Travel, and follows too.
+#   Map alone:            no glow, no Lua error.
+# (The stand-in's map positions all sit on the player's spot; here every map spot is worked out from yards on a
+# straight scale round the player, so a step somewhere else is somewhere else on the map too.)
+STOP_PRE = r"""
+local GAME = ...
+local G = GAME.G
+local V = G.CreateVector2D
+local function xy(v) if v and v.GetXY then return v:GetXY() end; return v and v.x, v and v.y end
+G.C_Map.GetMapPosFromWorldPos = function(c, v, id)
+  local sp, wx, wy = GAME.spot, xy(v)
+  if not (wx and wy) then return nil end
+  return id or sp.map, V(sp.x - (wy - sp.wy) / 3850, sp.y - (wx - sp.wx) / 2570)
+end
+do local c = G.WorldMapFrame:GetCanvas(); if not ((c:GetWidth() or 0) > 0) then c:SetSize(998, 640) end end
+G.C_Map.GetWorldPosFromMapPos = function(id, p)
+  local sp, x, y = GAME.spot, xy(p)
+  if not (x and y) then return nil end
+  return sp.inst, V(sp.wx - (y - sp.y) * 2570, sp.wy - (x - sp.x) * 3850)
+end
+"""
+STOP_LOOK = r"""function(GAME, G)
+  local out = { pins = {} }
+  local g = rawget(G, "JunhotsGuide")
+  if type(g) == "table" and type(g.QuestPins) == "function" then
+    local ok, pins = pcall(g.QuestPins)
+    if ok and type(pins) == "table" then
+      for _, p in ipairs(pins) do
+        if p.here and p.mapID and p.x and p.y and not out.here then
+          out.here = { q = p.q, kind = tostring(p.kind), map = p.mapID, x = p.x, y = p.y, wx = p.wx, wy = p.wy }
+        end
+        if p.wx and p.wy and p.q then out.pins[#out.pins + 1] = { q = p.q, kind = tostring(p.kind), wx = p.wx, wy = p.wy } end
+      end
+    end
+  end
+  local T = rawget(G, "JunhotsTravel")
+  if type(T) == "table" and type(T.Goal) == "function" then
+    local ok, goal = pcall(T.Goal)
+    if ok and type(goal) == "table" then out.goal = { x = goal.x, y = goal.y, name = tostring(goal.name) } end
+    local ok2, plan = pcall(T.Plan or function() end)
+    local l = ok2 and type(plan) == "table" and plan.legs and plan.legs[#plan.legs]
+    local e = l and l.path and l.path[#l.path]
+    if e then out.pathEnd = { x = e.x, y = e.y } end
+  end
+  local wm = G.WorldMapFrame
+  local function under(f) local x = f; while type(x) == "table" and x.__kind do if x == wm then return true end; x = x.__parent end; return false end
+  out.marks, out.travel = {}, 0
+  for _, f in ipairs(GAME.Frames()) do
+    if GAME.Visible(f) then
+      if f.jkind == "qhere" and f.jx and f.jy then out.marks[#out.marks + 1] = { x = f.jx, y = f.jy } end
+      -- (the path: lines and dots on Travel's map layer; its place pins are buttons, with their own art)
+      if f.__addon == "JunhotsTravel" and (f.__kind == "Texture" or f.__kind == "Line") and not (f.__parent and f.__parent.__kind == "Button")
+        and under(f) then out.travel = out.travel + 1 end
+    end
+  end
+  local c = wm:GetCanvas()
+  out.W, out.H = c:GetWidth(), c:GetHeight()
+  return out
+end"""
+STOP_DO = r"""function(GAME, G, q)
+  local Q = G.C_QuestLog
+  local function up(f, name) local i = 1; while true do local n, v = debug.getupvalue(f, i); if not n then return nil end; if n == name then return v end; i = i + 1 end end
+  local LOG, DONE, isDone = up(Q.GetInfo, "LOG"), up(Q.GetAllCompletedQuestIDs, "DONE"), up(Q.IsQuestFlaggedCompleted, "isDone")
+  if not (LOG and DONE and isDone) then return "no quest log in the stand-in" end
+  local at
+  for i, r in ipairs(LOG) do if r.id == q then at = i end end
+  if at then
+    table.remove(LOG, at); DONE[#DONE + 1] = q; isDone[q] = true
+    GAME.Fire("QUEST_TURNED_IN", q, 100, 0); GAME.Fire("QUEST_REMOVED", q)
+  else
+    LOG[#LOG + 1] = { id = q, title = "Quest " .. q, level = GAME.level, ready = true }
+    GAME.Fire("QUEST_ACCEPTED", q)
+  end
+  GAME.Fire("QUEST_LOG_UPDATE")
+  GAME.Timers(6)
+end"""
+STOP_SETUPS = [('JunhotsGuide', 'JunhotsMap', 'JunhotsTravel'), ('JunhotsGuide', 'JunhotsMap'), ('JunhotsMap',)]
+
+
+def _stop_show(lua, game, mapID):
+    lua.eval('function(wm, m) wm.GetMapID = function() return m end; wm:Show() end')(game.G.WorldMapFrame, mapID)
+    game.Timers(3)
+
+
+def _stop_look(lua, game):
+    t = lua.eval(STOP_LOOK)(game, game.G)
+    py = lambda v: {str(k): py(x) for k, x in v.items()} if lupa_table(v) else v
+    return py(t)
+
+
+def lupa_table(v):
+    return type(v).__name__ == '_LuaTable'
+
+
+def _stop_mark(o, here):
+    """The Map's glow nearest the step's spot: (distance in map pixels, mark) or (None, None)."""
+    if not (here and o.get('marks') and o.get('W')):
+        return None, None
+    W, H = o['W'], o['H']
+    best = None
+    for m in o['marks'].values():
+        d = ((m['x'] - here['x'] * W) ** 2 + (m['y'] - here['y'] * H) ** 2) ** 0.5
+        if best is None or d < best[0]:
+            best = (d, m)
+    return best
+
+
+def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
+    """The three set-ups above. Errors name the addon that has to change; a step the stand-in can't reach is a note."""
+    adds = {n: d for n, d in CT.addons_in(set_dir).items() if is_ours(n)}
+    say = lambda s: f'together (map shows the guide\'s step, {s})'
+    stepped = None   # the step the first set-up found (the same character must have it in the next)
+    for setup in STOP_SETUPS:
+        if not set(setup) <= set(adds):
+            continue
+        if only is not None and only not in setup:
+            continue
+        name = ' + '.join(n.replace('Junhots', '') for n in setup) + (' alone' if len(setup) == 1 else '')
+        lua, game, names = boot([adds[n] for n in setup], svs=svs, player=player, rep=rep, pre=STOP_PRE)
+        game.Timers(3)
+        since = 0
+        if setup == ('JunhotsMap',):
+            _stop_show(lua, game, lua.eval('function(G) return G.C_Map.GetBestMapForUnit("player") end')(game.G))
+            o = _stop_look(lua, game)
+            if o['marks']:
+                rep.err(say(name) + ': the Map draws a "you are here" step mark with no Guide loaded')
+            errs = errors_of(game) + [('caught by the addon itself', k, k) for k in caught_of(game)]
+            for what, k, _ in errs:
+                rep.err(say(name) + f': Lua error ({what}): {k}')
+            if not o['marks'] and not errs:
+                rep.note(say(name) + ': no step mark, no error')
+            continue
+        o = _stop_look(lua, game)
+        here = o.get('here')
+        if not here:
+            g = o.get('goal')
+            near = [p for p in o.get('pins', {}).values() if g and p.get('wx') is not None
+                    and ((p['wx'] - g['x']) ** 2 + (p['wy'] - g['y']) ** 2) ** 0.5 <= 5]
+            if near:   # the step has a quest pin, and the Guide did not say it is the step
+                p = near[0]
+                rep.err(say(name) + f': the Guide\'s step (Travel goal "{g["name"]}") has a quest pin (quest {p["q"]}, '
+                        f'{p["kind"]}), but QuestPins does not mark it here = true: the Map cannot show it. Fix in JunhotsGuide')
+            elif g:
+                rep.warn(say(name) + f': the Guide\'s step (Travel goal "{g["name"]}") is not a quest pin, so the Map has '
+                         'nothing to mark for it (a gap: only Travel shows it)')
+            elif stepped:
+                rep.err(say(name) + f': with Travel there the Guide marked its step (quest {stepped["q"]}); without it, '
+                        'no QuestPins pin is marked here = true. Fix in JunhotsGuide: the step must not need Travel')
+            else:
+                rep.note(say(name) + ': the Guide has no step with a map spot for this character in the stand-in; not checked'
+                         + ('' if player else ' (give --player for a real character)'))
+            continue
+        stepped = stepped or here
+        travel = 'JunhotsTravel' in setup
+        moved = False
+        for turn in range(5):   # the step now, then the next ones it moves to
+            _stop_show(lua, game, here['map'])
+            o = _stop_look(lua, game)
+            here = o.get('here') or here
+            spot = f"quest {here['q']} ({here['kind']}) on map {here['map']} at {here['x']:.3f},{here['y']:.3f}"
+            when = 'the step now' if turn == 0 else 'after the step before was done'
+            d, m = _stop_mark(o, here)
+            if d is None:
+                rep.err(say(name) + f': no green "you are here" mark on the world map for the Guide\'s step ({spot}, '
+                        f'{when}). Fix in JunhotsMap: its quest layer draws the glow at every QuestPins pin with here = true')
+                break
+            if d > max(4, 0.01 * o['W']):
+                rep.err(say(name) + f': the step mark is at {m["x"]:.0f},{m["y"]:.0f} on the map, {d:.0f} px from the '
+                        f'Guide\'s step ({spot}, {when}). Fix in JunhotsMap: place the glow at the pin\'s x, y')
+                break
+            if travel:
+                g, e = o.get('goal'), o.get('pathEnd')
+                far = lambda a: ((a['x'] - here['wx']) ** 2 + (a['y'] - here['wy']) ** 2) ** 0.5
+                if not g:
+                    rep.err(say(name) + f': Travel has no goal for the Guide\'s step ({spot}, {when}). Fix in JunhotsGuide '
+                            '(it calls JunhotsTravel.SetGoal with the step) or JunhotsTravel (SetGoal keeps it)')
+                    break
+                if far(g) > 5:
+                    rep.err(say(name) + f': Travel\'s goal "{g["name"]}" is {far(g):.0f} yd from the Guide\'s step ({spot}, '
+                            f'{when}). Fix in JunhotsGuide: send the step\'s own spot')
+                    break
+                if not e or far(e) > 5:
+                    rep.err(say(name) + f': Travel\'s path does not end at the Guide\'s step ({spot}, {when}). Fix in JunhotsTravel')
+                    break
+                if not o['travel']:
+                    rep.err(say(name) + f': Travel draws nothing on the world map for the path to the step ({spot}, {when}). '
+                            'Fix in JunhotsTravel: its map layer')
+                    break
+            if turn and (here['wx'], here['wy']) != first:
+                moved = True
+                break
+            if turn == 0:
+                first, spot0 = (here['wx'], here['wy']), spot
+            r = lua.eval(STOP_DO)(game, game.G, here['q'])
+            if r:
+                rep.note(say(name) + f': {r}; only the step now was checked')
+                moved = None
+                break
+            nxt = _stop_look(lua, game).get('here')
+            if not nxt:
+                rep.note(say(name) + ': the Guide has no next step with a map spot in the stand-in; only the step now was checked')
+                moved = None
+                break
+            here = nxt
+        else:
+            rep.warn(say(name) + ': the Guide\'s step stayed on the same spot after doing 4 steps; the mark could not be seen move')
+            moved = None
+        for what, k, _ in errors_of(game) + [('caught by the addon itself', k, k) for k in caught_of(game)]:
+            rep.err(say(name) + f': Lua error ({what}): {k}')
+        if moved:
+            rep.note(say(name) + ': the mark' + (' and Travel\'s path are' if travel else ' is') + f' on the Guide\'s step ({spot0}) '
+                     f'and moved with it to the next one ({spot})')
+
+
+# one change per part of "the map shows the guide's step": the stop check must fail on each
+STOP_MUTATIONS = [
+    ('JunhotsGuide', 'QuestPins marks the step (here = true)', r'p\.here = true', 'p.here = nil'),
+    ('JunhotsMap', 'draws the glow at each here pin', r'for _, p in ipairs\(HereOn\(mapID\)\) do(?=\s*\n\s*if not IsHidden\(p\.q\) then\s*\n\s*local f = ns\.Get\("qhere")', 'for _, p in ipairs({}) do'),
+    ('JunhotsMap', 'puts the glow on the pin\'s spot', r'ns\.Place\(f, p\.x, p\.y\)(?=\s*\n\s*end\s*\n\s*end\s*\n\s*end\s*\nns\.DrawQuestsZone)', 'ns.Place(f, p.y, p.x)'),
+    ('JunhotsMap', 'reads the Guide again when its pins change', r'if list\.ver ~= nil and list\.ver == guideVer then return byMap end', 'if guideVer then return byMap end'),
+    ('JunhotsMap', 'no Guide: no glow and no error', r'(?<=local function HereOn\(mapID\)\n\tif not Guide\(\) then return )\{\}', 'JunhotsGuide.QuestPins()'),
+    ('JunhotsTravel', 'keeps the goal it is given', r'SetGoal = function\(map, x, y, name, opts\)', 'SetGoal = function(map, x, y, name, opts) do return end'),
+    ('JunhotsTravel', 'draws the path on the world map', r'if not \(plan and S\.goal and view\) then return none\(\) end', 'if true then return none() end'),
+]
+
+
+def stop_mutations(set_dir, test):
+    """mutrun changes for STOP_MUTATIONS, found in the set's own files. Returns (changes, the ones with no place)."""
+    adds = CT.addons_in(set_dir)
+    out, none = [], []
+    for prov, what, pat, rep_ in STOP_MUTATIONS:
+        hit = None
+        for p in CT.lua_files(adds[prov]) if prov in adds else []:
+            src = FP.read(p)
+            ms = list(re.finditer(pat, src))
+            if len(ms) == 1:
+                m = ms[0]
+                a = src.rfind('\n', 0, m.start()) + 1
+                b = src.find('\n', m.end())
+                for _ in range(4):   # (a line that is there twice: with the lines after it)
+                    line = src[a: b if b >= 0 else len(src)]
+                    if src.count(line) == 1 or b < 0:
+                        break
+                    b = src.find('\n', b + 1)
+                if src.count(line) == 1:
+                    hit = (p, line, line[:m.start() - a] + rep_ + line[m.end() - a:])
+                    break
+        if not hit:
+            none.append(f'{prov}: {what}')
+            continue
+        out.append({'file': os.path.relpath(hit[0], set_dir), 'old': hit[1], 'new': hit[2], 'test': test,
+                    'contract': f'{prov}: {what} (map shows the guide\'s step)'})
+    return out, none
+
+
 # ---------------------------------------------------------------- provider side (no set needed)
 def provider_side(addon_dir, rep, res, surface_now):
     """This addon's globals against what the other addons (as contracts.json last saw them) call on them."""
@@ -775,6 +1078,7 @@ def check(addon_dir, rep, set_dir=None, svs=(), player=None):
                     os.symlink(os.path.abspath(d), os.path.join(tmp, n))
             os.symlink(os.path.abspath(addon_dir), os.path.join(tmp, name))
             full(tmp, rep, res, only=name, svs=svs, player=player)
+            stop_on_map(tmp, rep, only=name, svs=svs, player=player)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -810,6 +1114,7 @@ def main():
     ap.add_argument('--known', help='JSON list of "Caller>glob.member" breaks already sent to their owners')
     ap.add_argument('--mutations', help='set DIR: write one mutrun change per contract (to --out)')
     ap.add_argument('--out')
+    ap.add_argument('--stop-on-map', help='set DIR: the Guide\'s step on the Map (Guide+Map+Travel, Guide+Map, Map alone)')
     ap.add_argument('--sv', action='append', default=[])
     ap.add_argument('--player')
     a = ap.parse_args()
@@ -825,9 +1130,17 @@ def main():
               + f' ({", ".join(locs[:2])})')
         print(f'contracts: {len(bad)} broken' + (f' (besides {len(known)} known)' if known else ''))
         return 1 if bad else 0
+    if a.stop_on_map:
+        r = Report('stop on map')
+        stop_on_map(a.stop_on_map, r, svs=a.sv, player=a.player)
+        print(r.text())
+        return 1 if r.errors else 0
     if a.mutations:
         test = f'python3 {os.path.abspath(__file__)} --contracts . ' + (f'--known {os.path.abspath(a.known)}' if a.known else '')
         muts, none = mutations(a.mutations, test.strip())
+        st = f'python3 {os.path.abspath(__file__)} --stop-on-map . ' + (f'--player {os.path.abspath(a.player)}' if a.player else '')
+        m2, n2 = stop_mutations(a.mutations, st.strip())
+        muts, none = muts + m2, none + n2
         json.dump(muts, open(a.out, 'w'), indent=1)
         print(f'{len(muts)} changes, one per contract, written to {a.out}' + (f'; no place found for {", ".join(none)}' if none else ''))
         return 0

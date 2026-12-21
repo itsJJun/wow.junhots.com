@@ -1,13 +1,13 @@
 {
 "addons": {
-"GearSnapshot": "1.17",
-"JunhotsAuctionLog": "0.2",
-"JunhotsGear": "0.2.50",
+"GearSnapshot": "1.18",
+"JunhotsAuctionLog": "0.3",
+"JunhotsGear": "0.2.51",
 "JunhotsGuide": "0.3.153",
-"JunhotsMap": "0.2.62",
+"JunhotsMap": "0.2.64",
 "JunhotsMarket": "0.9.122",
-"JunhotsPets": "0.2.23",
-"JunhotsRecipes": "0.2.14",
+"JunhotsPets": "0.2.24",
+"JunhotsRecipes": "0.2.15",
 "JunhotsTravel": "1.12.70"
 },
 "saved": [
@@ -538,7 +538,7 @@
 "caller": "JunhotsGear",
 "file": "JunhotsGear/CraftPage.lua",
 "glob": "JunhotsMarketAPI",
-"line": 58,
+"line": 60,
 "member": null,
 "provider": "JunhotsMarket"
 },
@@ -546,7 +546,7 @@
 "caller": "JunhotsGear",
 "file": "JunhotsGear/CraftPage.lua",
 "glob": "JunhotsMarketAPI",
-"line": 58,
+"line": 60,
 "member": "Price",
 "provider": "JunhotsMarket"
 },
@@ -554,7 +554,7 @@
 "caller": "JunhotsGear",
 "file": "JunhotsGear/CraftPage.lua",
 "glob": "JunhotsMarketAPI",
-"line": 59,
+"line": 61,
 "member": "Price",
 "provider": "JunhotsMarket"
 },
@@ -562,7 +562,7 @@
 "caller": "JunhotsGear",
 "file": "JunhotsGear/CraftPage.lua",
 "glob": "JunhotsTravel",
-"line": 655,
+"line": 713,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -570,7 +570,7 @@
 "caller": "JunhotsGear",
 "file": "JunhotsGear/CraftPage.lua",
 "glob": "JunhotsTravel",
-"line": 655,
+"line": 713,
 "member": "SetMapGoal",
 "provider": "JunhotsTravel"
 },
@@ -578,7 +578,7 @@
 "caller": "JunhotsGear",
 "file": "JunhotsGear/CraftPage.lua",
 "glob": "JunhotsTravel",
-"line": 656,
+"line": 714,
 "member": "SetMapGoal",
 "provider": "JunhotsTravel"
 },
@@ -758,7 +758,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsGearAPI",
-"line": 457,
+"line": 507,
 "member": null,
 "provider": "JunhotsGear"
 },
@@ -767,7 +767,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsGearAPI",
-"line": 458,
+"line": 508,
 "member": "v",
 "min": 1,
 "provider": "JunhotsGear"
@@ -777,7 +777,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsGearAPI",
-"line": 458,
+"line": 508,
 "member": "NextUpgrades",
 "provider": "JunhotsGear"
 },
@@ -786,7 +786,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsGearAPI",
-"line": 460,
+"line": 510,
 "member": "Stamp",
 "provider": "JunhotsGear"
 },
@@ -795,7 +795,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsGearAPI",
-"line": 460,
+"line": 510,
 "member": "Stamp",
 "provider": "JunhotsGear"
 },
@@ -804,7 +804,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsGearAPI",
-"line": 464,
+"line": 514,
 "member": "NextUpgrades",
 "provider": "JunhotsGear"
 },
@@ -812,7 +812,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsGearAPI",
-"line": 512,
+"line": 562,
 "member": null,
 "provider": "JunhotsGear"
 },
@@ -821,7 +821,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsGearAPI",
-"line": 513,
+"line": 563,
 "member": "Open",
 "provider": "JunhotsGear"
 },
@@ -830,7 +830,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsGearAPI",
-"line": 513,
+"line": 563,
 "member": "Open",
 "provider": "JunhotsGear"
 },
@@ -838,7 +838,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 1992,
+"line": 2042,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -846,7 +846,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 1992,
+"line": 2042,
 "member": "RouteAsync",
 "provider": "JunhotsTravel"
 },
@@ -854,7 +854,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 2682,
+"line": 2732,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -862,7 +862,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 2682,
+"line": 2732,
 "member": "RouteAsync",
 "provider": "JunhotsTravel"
 },
@@ -870,7 +870,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravelCharDB",
-"line": 3070,
+"line": 3134,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -878,7 +878,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravelCharDB",
-"line": 3070,
+"line": 3134,
 "member": "known",
 "provider": "JunhotsTravel"
 },
@@ -886,7 +886,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravelCharDB",
-"line": 3070,
+"line": 3134,
 "member": "known",
 "provider": "JunhotsTravel"
 },
@@ -894,7 +894,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 3159,
+"line": 3223,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -902,7 +902,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 3159,
+"line": 3223,
 "member": "SetGoal",
 "provider": "JunhotsTravel"
 },
@@ -910,7 +910,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 3168,
+"line": 3232,
 "member": "SetGoal",
 "provider": "JunhotsTravel"
 },
@@ -918,7 +918,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 3177,
+"line": 3241,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -926,56 +926,8 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 3177,
+"line": 3241,
 "member": "SetGoal",
-"provider": "JunhotsTravel"
-},
-{
-"caller": "JunhotsGuide",
-"file": "JunhotsGuide/Core.lua",
-"glob": "JunhotsTravel",
-"line": 3180,
-"member": "SetGoal",
-"provider": "JunhotsTravel"
-},
-{
-"caller": "JunhotsGuide",
-"file": "JunhotsGuide/Core.lua",
-"glob": "JunhotsTravel",
-"line": 3201,
-"member": null,
-"provider": "JunhotsTravel"
-},
-{
-"caller": "JunhotsGuide",
-"file": "JunhotsGuide/Core.lua",
-"glob": "JunhotsTravel",
-"line": 3201,
-"member": "SetGoal",
-"provider": "JunhotsTravel"
-},
-{
-"caller": "JunhotsGuide",
-"file": "JunhotsGuide/Core.lua",
-"glob": "JunhotsTravel",
-"line": 3220,
-"member": "Hunt",
-"provider": "JunhotsTravel"
-},
-{
-"caller": "JunhotsGuide",
-"file": "JunhotsGuide/Core.lua",
-"glob": "JunhotsTravel",
-"line": 3234,
-"member": "Goal",
-"provider": "JunhotsTravel"
-},
-{
-"caller": "JunhotsGuide",
-"file": "JunhotsGuide/Core.lua",
-"glob": "JunhotsTravel",
-"line": 3234,
-"member": "Goal",
 "provider": "JunhotsTravel"
 },
 {
@@ -983,22 +935,6 @@
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
 "line": 3244,
-"member": "Hunt",
-"provider": "JunhotsTravel"
-},
-{
-"caller": "JunhotsGuide",
-"file": "JunhotsGuide/Core.lua",
-"glob": "JunhotsTravel",
-"line": 3247,
-"member": "Hunt",
-"provider": "JunhotsTravel"
-},
-{
-"caller": "JunhotsGuide",
-"file": "JunhotsGuide/Core.lua",
-"glob": "JunhotsTravel",
-"line": 3249,
 "member": "SetGoal",
 "provider": "JunhotsTravel"
 },
@@ -1006,7 +942,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 3262,
+"line": 3265,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1014,7 +950,71 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 3262,
+"line": 3265,
+"member": "SetGoal",
+"provider": "JunhotsTravel"
+},
+{
+"caller": "JunhotsGuide",
+"file": "JunhotsGuide/Core.lua",
+"glob": "JunhotsTravel",
+"line": 3284,
+"member": "Hunt",
+"provider": "JunhotsTravel"
+},
+{
+"caller": "JunhotsGuide",
+"file": "JunhotsGuide/Core.lua",
+"glob": "JunhotsTravel",
+"line": 3298,
+"member": "Goal",
+"provider": "JunhotsTravel"
+},
+{
+"caller": "JunhotsGuide",
+"file": "JunhotsGuide/Core.lua",
+"glob": "JunhotsTravel",
+"line": 3298,
+"member": "Goal",
+"provider": "JunhotsTravel"
+},
+{
+"caller": "JunhotsGuide",
+"file": "JunhotsGuide/Core.lua",
+"glob": "JunhotsTravel",
+"line": 3308,
+"member": "Hunt",
+"provider": "JunhotsTravel"
+},
+{
+"caller": "JunhotsGuide",
+"file": "JunhotsGuide/Core.lua",
+"glob": "JunhotsTravel",
+"line": 3311,
+"member": "Hunt",
+"provider": "JunhotsTravel"
+},
+{
+"caller": "JunhotsGuide",
+"file": "JunhotsGuide/Core.lua",
+"glob": "JunhotsTravel",
+"line": 3313,
+"member": "SetGoal",
+"provider": "JunhotsTravel"
+},
+{
+"caller": "JunhotsGuide",
+"file": "JunhotsGuide/Core.lua",
+"glob": "JunhotsTravel",
+"line": 3326,
+"member": null,
+"provider": "JunhotsTravel"
+},
+{
+"caller": "JunhotsGuide",
+"file": "JunhotsGuide/Core.lua",
+"glob": "JunhotsTravel",
+"line": 3326,
 "member": "RouteAsync",
 "provider": "JunhotsTravel"
 },
@@ -1022,7 +1022,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 3428,
+"line": 3492,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1030,7 +1030,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/Core.lua",
 "glob": "JunhotsTravel",
-"line": 3428,
+"line": 3492,
 "member": "SetGoal",
 "provider": "JunhotsTravel"
 },
@@ -1130,7 +1130,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/UI.lua",
 "glob": "JunhotsTravel",
-"line": 456,
+"line": 518,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1138,7 +1138,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/UI.lua",
 "glob": "JunhotsTravel",
-"line": 653,
+"line": 716,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1146,7 +1146,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/UI.lua",
 "glob": "JunhotsTravel",
-"line": 656,
+"line": 719,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1154,7 +1154,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/UI.lua",
 "glob": "JunhotsTravel",
-"line": 666,
+"line": 729,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1162,7 +1162,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/UI.lua",
 "glob": "JunhotsTravel",
-"line": 691,
+"line": 754,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1170,7 +1170,7 @@
 "caller": "JunhotsGuide",
 "file": "JunhotsGuide/UI.lua",
 "glob": "JunhotsTravel",
-"line": 942,
+"line": 1005,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1895,7 +1895,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Bar.lua",
 "glob": "JunhotsTravelShared",
-"line": 1087,
+"line": 1268,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1903,7 +1903,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Bar.lua",
 "glob": "JunhotsTravelShared",
-"line": 1087,
+"line": 1268,
 "member": "IsVisible",
 "provider": "JunhotsTravel"
 },
@@ -1911,7 +1911,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Bar.lua",
 "glob": "JunhotsTravelShared",
-"line": 1087,
+"line": 1268,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1919,7 +1919,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Bar.lua",
 "glob": "JunhotsTravel",
-"line": 1275,
+"line": 1457,
 "member": null,
 "provider": "JunhotsTravel"
 },
@@ -1928,7 +1928,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Bar.lua",
 "glob": "JunhotsTravel",
-"line": 1279,
+"line": 1461,
 "member": "Goal",
 "provider": "JunhotsTravel"
 },
@@ -1937,7 +1937,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Bar.lua",
 "glob": "JunhotsTravel",
-"line": 1279,
+"line": 1461,
 "member": "Goal",
 "provider": "JunhotsTravel"
 },
@@ -1946,7 +1946,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Bar.lua",
 "glob": "JunhotsTravel",
-"line": 1281,
+"line": 1463,
 "member": "Plan",
 "provider": "JunhotsTravel"
 },
@@ -1955,7 +1955,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Bar.lua",
 "glob": "JunhotsTravel",
-"line": 1281,
+"line": 1463,
 "member": "Plan",
 "provider": "JunhotsTravel"
 },
@@ -1989,7 +1989,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 194,
+"line": 214,
 "member": null,
 "provider": "JunhotsGear"
 },
@@ -1998,7 +1998,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 195,
+"line": 215,
 "member": "BossLoot",
 "provider": "JunhotsGear"
 },
@@ -2006,7 +2006,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 200,
+"line": 220,
 "member": null,
 "provider": "JunhotsGear"
 },
@@ -2015,7 +2015,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 201,
+"line": 221,
 "member": "Open",
 "provider": "JunhotsGear"
 },
@@ -2024,7 +2024,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 201,
+"line": 221,
 "member": "OpenOverMap",
 "provider": "JunhotsGear"
 },
@@ -2032,7 +2032,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 204,
+"line": 224,
 "member": null,
 "provider": "JunhotsGear"
 },
@@ -2041,7 +2041,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 206,
+"line": 226,
 "member": "Open",
 "provider": "JunhotsGear"
 },
@@ -2049,7 +2049,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 212,
+"line": 232,
 "member": null,
 "provider": "JunhotsGear"
 },
@@ -2058,7 +2058,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 219,
+"line": 239,
 "member": "BossLoot",
 "provider": "JunhotsGear"
 },
@@ -2066,7 +2066,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 376,
+"line": 396,
 "member": null,
 "provider": "JunhotsGear"
 },
@@ -2075,7 +2075,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 380,
+"line": 400,
 "member": "BossUpgrades",
 "provider": "JunhotsGear"
 },
@@ -2084,7 +2084,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 383,
+"line": 403,
 "member": "BossUpgrades",
 "provider": "JunhotsGear"
 },
@@ -2093,7 +2093,7 @@
 "caller": "JunhotsMap",
 "file": "JunhotsMap/Dungeon.lua",
 "glob": "JunhotsGearAPI",
-"line": 410,
+"line": 430,
 "member": "BossLoot",
 "provider": "JunhotsGear"
 },
@@ -2818,15 +2818,6 @@
 "provider": "JunhotsMarket"
 },
 {
-"alias": "api",
-"caller": "JunhotsTravel",
-"file": "JunhotsTravel/Nearby.lua",
-"glob": "JunhotsMarketAPI",
-"line": 116,
-"member": "ver",
-"provider": "JunhotsMarket"
-},
-{
 "caller": "JunhotsTravel",
 "file": "JunhotsTravel/List.lua",
 "glob": "JunhotsMap",
@@ -2892,14 +2883,14 @@
 }
 ],
 "versions": {
-"GearSnapshot": "1.17",
-"JunhotsAuctionLog": "0.2",
-"JunhotsGear": "0.2.50",
+"GearSnapshot": "1.18",
+"JunhotsAuctionLog": "0.3",
+"JunhotsGear": "0.2.51",
 "JunhotsGuide": "0.3.153",
-"JunhotsMap": "0.2.62",
+"JunhotsMap": "0.2.64",
 "JunhotsMarket": "0.9.122",
-"JunhotsPets": "0.2.23",
-"JunhotsRecipes": "0.2.14",
+"JunhotsPets": "0.2.24",
+"JunhotsRecipes": "0.2.15",
 "JunhotsTravel": "1.12.70"
 }
 }
