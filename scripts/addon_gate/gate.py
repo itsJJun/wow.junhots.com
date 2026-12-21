@@ -649,6 +649,8 @@ def main():
     ap.add_argument('--with', dest='others', action='append', default=[],
                     help='another addon folder to load first in the stand-in (e.g. JunhotsTravel for the Guide: '
                          'their cross-calls run in the in-world test too)')
+    ap.add_argument('--set', help='a folder with the newest build of every Junhots addon (one folder each): the together '
+                                  'test loads them all with this one (board 21 Dec; without it: alone and older only)')
     ap.add_argument('--json', help='write the result here')
     a = ap.parse_args()
     tmp = tempfile.mkdtemp()
@@ -674,6 +676,9 @@ def main():
             import loadtest
             loadtest.run(d, rep, svs=a.sv, budget_ms=a.budget_ms, others=a.others, player=a.player)
             loadtest.memory_check(d, rep, svs=a.sv, player=a.player)
+            # together and alone (board 21 Dec): no partner, older partners, and with --set every partner at once
+            import together
+            together.check(d, rep, set_dir=a.set, svs=a.sv, player=a.player)
         check_log(d, fp, rep, a.log)
         print(rep.text())
         if a.json:

@@ -596,6 +596,73 @@ def mutrun_cases(root):
         bad += not ok
     return bad
 
+# ---- together and alone (board 21 Dec): two tiny addons, a caller and its partner, gated with --set
+TG_WIN = ('local f = CreateFrame("Frame", "{n}Win", UIParent); f:SetSize(40, 20); f:SetPoint("BOTTOMRIGHT", -2, 2)\n'
+          'local b = CreateFrame("Button", "{n}Go", f); b:SetSize(36, 16); b:SetPoint("CENTER")\n')
+TG_PARTNER = ('JunhotsTgPartner = {{ version = {ver}, Go = function() return true end, Stop = function() return true end }}\n')
+
+
+def together_cases(root):
+    """Each break of a contract between two of our addons, and the clean pair. The caller is gated with --set (its
+    partner beside it), except the alone cases (no partner anywhere)."""
+    P = TG_PARTNER
+    cases = [
+        # (name, caller code, partner code, -, want in errors or None)
+        ('tg_dead_button', TG_WIN.format(n='JunhotsTgDead') +
+         'b:SetText("Walk there")\nb:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() end end)\n',
+         P.format(ver=3), False, 'dead button'),
+        ('tg_names_partner', TG_WIN.format(n='JunhotsTgNames') +
+         'b:SetText("Open in jj TgPartner")\nb:SetScript("OnClick", function() if JunhotsTgPartner then JunhotsTgPartner.Go() else print("x") end end)\n',
+         P.format(ver=3), False, 'names JunhotsTgPartner'),
+        ('tg_older_bare', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() if JunhotsTgPartner then JunhotsTgPartner.Go() end end)\n',
+         P.format(ver=3), True, 'older partner: with an older JunhotsTgPartner whose JunhotsTgPartner has none'),
+        ('tg_older_short', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and P.Go then P.Go(); P.Stop() end end)\n',
+         P.format(ver=3), True, 'from before JunhotsTgPartner.Stop'),
+        ('tg_missing_member', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and P.Walk then P.Walk() end end)\n',
+         P.format(ver=3), True, 'has no Walk'),
+        ('tg_low_version', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and (tonumber(P.version) or 0) >= 4 and P.Go then P.Go() end end)\n',
+         P.format(ver=3), True, 'needs JunhotsTgPartner.version'),
+        ('tg_clean_pair', TG_WIN.format(n='JunhotsTgClean') +
+         'b:SetText("Go")\nb:SetShown(JunhotsTgPartner ~= nil)\n'
+         'b:SetScript("OnClick", function() local P = JunhotsTgPartner; if P and type(P.Go) == "function" then P.Go() end end)\n'
+         'local f2 = CreateFrame("Frame")\nf2:RegisterEvent("PLAYER_LOGIN")\n'
+         'f2:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and (tonumber(P.version) or 0) >= 3 and type(P.Go) == "function" then P.Go() end end)\n',
+         P.format(ver=3), True, None),
+    ]
+    bad = 0
+    for name, caller, partner, with_set, want in cases:
+        sd = os.path.join(root, name)
+        os.makedirs(sd)
+        cname = 'JunhotsTg' + ''.join(w.title() for w in name.split('_')[1:])
+        d = make(sd, cname, {'Core.lua': caller})
+        make(sd, 'JunhotsTgPartner', {'Core.lua': partner})   # (alone runs anyway: the set says who the partners are)
+        out = os.path.join(root, name + '.json')
+        cmd = [sys.executable, GATE, d, '--json', out, '--set', sd]
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        try:
+            r = json.load(open(out))
+        except Exception:
+            print(f'FAIL {name}: gate crashed\n{p.stdout}\n{p.stderr}')
+            bad += 1
+            continue
+        errs = '\n'.join(r['errors'])
+        ok = (r['pass'] and p.returncode == 0) if want is None else (not r['pass'] and want.lower() in errs.lower())
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{p.stdout}'))
+        bad += not ok
+    # the shared mutation runner on a contract: the partner's Go renamed must fail the contracts check
+    sd = os.path.join(root, 'tg_clean_pair')
+    test = f'{sys.executable} {os.path.join(os.path.dirname(HERE), "together.py")} --contracts .'
+    p = subprocess.run([sys.executable, os.path.join(os.path.dirname(HERE), 'mutrun.py'), '--root', sd, '--test', test,
+                        'JunhotsTgPartner/Core.lua', 'Go = function', 'Went = function'], capture_output=True, text=True)
+    ok = p.returncode == 0 and 'CAUGHT' in p.stdout
+    print(('ok  ' if ok else 'FAIL') + ' tg_mutrun_contract' + ('' if ok else f'\n{p.stdout}{p.stderr}'))
+    bad += not ok
+    return bad
+
 
 def main():
     bad = 0
@@ -625,7 +692,8 @@ def main():
         bad += extract_cases()
         bad += mutrun_cases(root)
         bad += bindheader_cases(root)
-    n = len(CASES) + 4 + 7 + 2
+        bad += together_cases(root)
+    n = len(CASES) + 4 + 7 + 2 + 8
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
