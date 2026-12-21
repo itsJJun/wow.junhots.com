@@ -141,6 +141,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-btn { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line2); background: var(--panel);
   color: var(--ink); font: 600 12.5px var(--body); text-decoration: none; cursor: pointer; white-space: nowrap; }
 .ws-btn:hover { background: var(--hover); }
+.ws-acts .ws-btn { border-radius: 6px; }
 .ws-btn svg { width: 14px; height: 14px; flex: none; }
 .ws-head .wf-toggle.inline { position: static; box-shadow: none; }
 .ws-head .wf-toggle.inline span { display: none; }
@@ -240,7 +241,7 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-steps .ws-card:first-child::before { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 /* ---- Home "All tools": cards by group (5 Dec, idea #2 rich look). Ring medallion icon, faded zone art per group, one true fact. ---- */
 .ws-tgrp { padding: 12px 0 4px; }
-.ws-tgrp h3 { margin: 0 0 8px; font: 600 11px/1 var(--body); letter-spacing: .28em; text-transform: uppercase; color: var(--gold) !important; display: flex; align-items: center; gap: 12px; }
+.ws-tgrp h3 { margin: 0 0 8px; font: 500 14px/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted) !important; display: flex; align-items: center; gap: 12px; }
 .ws-tgrp h3::after { content: ""; flex: 1; max-width: 1000px; height: 1px; background: linear-gradient(90deg, var(--gold-line), transparent 70%); }
 .ws-tcs { display: grid; grid-template-columns: repeat(auto-fit, minmax(228px, 1fr)); gap: 10px; }   /* auto-fit: a group's cards fill its row, no half-empty rows (board review 5 Dec) */
 .ws-tc { position: relative; display: flex; align-items: center; gap: 10px; min-height: 78px; padding: 10px 14px 10px 9px; border-radius: 7px; overflow: hidden; isolation: isolate;
@@ -452,7 +453,6 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
 /* the map banner stays dark in the light theme too */
 .ws-top:not(.has-char) { color-scheme: dark; --ink: #ece6d8; --muted: #a8a090; --panel: #1f1d1a; --raised: #2a2723; --line: #3d382f; --line2: #4d463a; color: var(--ink); background: #121110; }
 .ws-top > :not(.ws-top-bg) { position: relative; }
-.ws-eb { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .ws-top h1.ws-h { margin: 6px 0 8px; font-size: 46px !important; line-height: 1.05; max-width: 680px; color: #f3ead2 !important; }
 .ws-lead { margin: 0; max-width: 560px; font-size: 16px; color: color-mix(in srgb, var(--ink) 85%, var(--muted)); }
 .ws-top .ws-pick { margin-top: 20px; }
@@ -505,7 +505,6 @@ html.ws-site [data-wf-fold="closed"]:not(.wf-sec) > :not(:first-child) { display
 html.ws-site .ws-wait [data-ws-later], html.ws-site .ws-wait [data-ws-later] ~ * { display: none !important; }
 html.ws-site body > .ws-wait { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }   /* (the footer waits below the screen too) */
 @media (max-width: 899px) { html.ws-site body > .ws-wait { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
-html.ws-site .optsw.dsw.on { border-color: var(--line2) !important; }
 html.ws-site .optsw.dsw.on input { background: var(--accent) !important; }
 /* Level route: your picks sit on the page, the stop you are on is the one raised block */
 html.ws-site section#you.card { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0 0 12px; }
@@ -549,7 +548,7 @@ html.ws-site[data-theme="light"] { --hl-bronze: #8e6427; }
 html.ws-site :is(button.on, .chip[aria-pressed="true"], .seg button.on, .lmode button.on, .tab.on, .btn[aria-pressed="true"], .prof[aria-pressed="true"], .seg3 button[aria-pressed="true"], .toggle button[aria-pressed="true"]) { background: color-mix(in srgb, var(--hl-bronze) 18%, var(--raised)) !important; color: var(--ink) !important; border-color: var(--hl-bronze) !important; box-shadow: none !important; }
 html.ws-site :is(.wrap, .ws-main) a:not([class]) { color: var(--ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hl-bronze) 70%, transparent); text-underline-offset: 3px; }
 html.ws-site :is(.wrap, .ws-main) a:not([class]):hover { color: var(--accent); }
-html.ws-site :is(span.wf-stale, .ws-eb, details.how summary, label.load, .ws-utabs label span) { color: var(--muted) !important; }
+html.ws-site :is(span.wf-stale, details.how summary, label.load, .ws-utabs label span) { color: var(--muted) !important; }
 html.ws-site .cp { border: 0 !important; padding: 2px 0 !important; color: var(--muted) !important; text-decoration: underline dotted; text-underline-offset: 3px; }
 html.ws-site .cp:hover { color: var(--accent) !important; background: none !important; }
 html.ws-site .tile.main { border-color: var(--line2); }

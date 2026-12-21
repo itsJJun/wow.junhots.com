@@ -545,7 +545,7 @@ def build_home(updates):
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
             '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn</span></div>'
-            '<div class="ws-top-main"><div class="ws-eb">Free tools for WoW Forever</div>'
+            '<div class="ws-top-main">'
             '<h1 class="ws-h">Know what to do next, from level 1 to 60</h1>'
             '<p class="ws-lead">Quest route, gear upgrades, professions and gold, for your class. Saved in your browser.</p>'
             '<div class="ws-pick" hidden></div></div></section>\n'

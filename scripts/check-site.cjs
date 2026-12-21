@@ -326,6 +326,31 @@ print(json.dumps([
       : ok('brand', '/', files.length + ' pages and scripts say jjWoW and "jj X", none says the old names');
   }
 
+  // ---- lookfix: the designer's four look fixes Jun approved 21 Dec (#7 #12 #14 #15) must not come back undone ----
+  // #12 header buttons square-ish (6 px, not a 99 px pill); #15 no eyebrow over the home title and the tool group labels
+  // in sentence case; #7 route stop numbers are plain numbers (no circle, no fill); #14 the Dungeons / Far-off switches
+  // have no pill wrapper and the route form labels sit in a 52 px column on phones.
+  {
+    console.log('lookfix: header buttons, home group labels, stop numbers, route form');
+    const css = fs.readFileSync(path.join(ROOT, 'assets/site.css'), 'utf8');
+    const route = fs.readFileSync(path.join(ROOT, 'level-route/index.html'), 'utf8');
+    const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const rules = (txt, sel) => { const out = []; const re = /([^{}]+)\{([^{}]*)\}/g; let m;
+      while ((m = re.exec(txt))) if (m[1].split(',').some(x => sel.test(x.trim()))) out.push(m[1].trim() + ' { ' + m[2].trim() + ' }'); return out; };
+    const bad = [];
+    if (!rules(css, /^\.ws-acts \.ws-btn$/).some(r => /border-radius:\s*6px/.test(r))) bad.push('#12 .ws-acts .ws-btn lost its 6 px corners (pill is back)');
+    const h3 = rules(css, /\.ws-tgrp h3$/);
+    if (!h3.length || h3.some(r => /uppercase|letter-spacing:\s*\.[1-9]/.test(r))) bad.push('#15 .ws-tgrp h3 is uppercase or tracked again');
+    if (/class="ws-eb"/.test(home)) bad.push('#15 the eyebrow (.ws-eb) is back over the home title');
+    const nums = rules(route, /(^|\s)\.stop[^\s]*(\s.*)?\s\.n$|^\.then li \.n$/);
+    const circ = nums.filter(r => /border-radius|background:\s*(?!none)|border:\s*\d/.test(r));
+    if (circ.length) bad.push('#7 stop numbers have a circle again: ' + circ[0].slice(0, 90));
+    if (rules(route, /^\.optsw$/).some(r => /border:|border-radius/.test(r))) bad.push('#14 the Dungeons / Far-off switch has a pill wrapper again');
+    if (!/grid-template-columns:\s*52px 1fr/.test(route)) bad.push('#14 route form labels lost the 52 px column on phones');
+    bad.length ? fail('lookfix', bad[0].startsWith('#7') || bad[0].startsWith('#14') ? '/level-route/' : '/', bad.join('; '))
+      : ok('lookfix', '/', 'header buttons 6 px, plain group labels, no eyebrow, plain stop numbers, no switch pills');
+  }
+
   // ---- aibots: AI crawlers kept off the site (Jun 16 Dec, "the way Wowhead does", as long as nothing breaks) ----
   // robots.txt names every bot in src/aibots.js; on the Worker's own routes (quest/item/recipe/census pages, /api) it
   // answers them 403, while search engines, link previews, browsers, test browsers and our own jobs still get everything.
