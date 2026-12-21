@@ -5,7 +5,7 @@
      /recipe/<id>/<slug>   one recipe: what it makes, cost to craft at today's prices, profit, how to learn it, your skill
      /recipe/              every recipe: profession bar, filters, cost and profit columns at today's prices
    Data: /item/data/ and /recipe/data/ (scripts/db_pages.py). Prices: site.js wsRaw/wsHist (Blizzard's hourly data for
-   your auction house) and /assets/trend.js. Your game files (Gear Snapshot) add your gear, bags, recipes and skill. */
+   your auction house) and /assets/trend.js. Your game files (jj Snapshot) add your gear, bags, recipes and skill. */
 (function () {
   'use strict';
   var root = document.getElementById('dbp'), DUNGEONS = /^\/dungeons\//.test(location.pathname); if (!root && !DUNGEONS) return;
@@ -61,7 +61,7 @@
   var LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
   function shard(id) { var n = id % 100; return '/' + KIND + '/data/' + KIND[0] + (n < 10 ? '0' : '') + n + '.json'; }
 
-  // ------------------------------------------------------------------ your game files (Gear Snapshot)
+  // ------------------------------------------------------------------ your game files (jj Snapshot)
   var GAME = null;
   function parseLua(src) {
     var i = 0, n = src.length;

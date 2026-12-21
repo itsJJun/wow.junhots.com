@@ -2,7 +2,7 @@
    /quest/data/q<id % 100>.json (scripts/quest_pages.py: the Level route's own data) and draws the quest:
    world map with numbered places, one card per step with its own map (zoom down to the game's minimap, drag, wheel),
    pins and spawn dots copy a /way or the coordinates (click or right-click, tap on phones), step card and world pin
-   light up together, rewards in the game's tooltip look, chain, the game's quest text. Your game files (Gear Snapshot)
+   light up together, rewards in the game's tooltip look, chain, the game's quest text. Your game files (jj Snapshot)
    add what's done and how far you are. /quest/ alone is the Find page. */
 (function () {
   var MP = '/level-route/data/maps/', QD = '/quest/data/', AR = 2 / 3, TS = 533.3333333, ZOOMS = [0, 1, 2, 4, 8], RW = 668 / 560;
@@ -507,7 +507,7 @@
     var MENU = document.querySelector('.hq-menu'); if (!MENU) return;
     var d = p.dataset, xy = d.x + ', ' + d.y, way = '/way ' + d.zn + ' ' + d.x + ' ' + d.y + ' ' + d.t;
     MENU.innerHTML = '<b>' + esc(d.t) + '</b><small>' + esc(d.zn) + ' ' + xy + '</small>' +
-      '<button type="button" role="menuitem" title="For TomTom or Junhots Travel" data-copy="' + esc(way) + '">Copy /way<code>' + esc(way) + '</code></button>' +
+      '<button type="button" role="menuitem" title="For TomTom or jj Travel" data-copy="' + esc(way) + '">Copy /way<code>' + esc(way) + '</code></button>' +
       '<button type="button" role="menuitem" data-copy="' + esc(xy) + '">Copy coordinates<code>' + esc(xy) + '</code></button>';
     MENU.hidden = false;
     var r = p.getBoundingClientRect(), mw = MENU.offsetWidth, mh = MENU.offsetHeight, left = cl(r.left + r.width / 2 - mw / 2, 8, innerWidth - mw - 8), top = r.bottom + 8;
@@ -535,7 +535,7 @@
   }
   document.addEventListener('mouseover', function (e) { if (drag) return; var el = e.target.closest && e.target.closest('.hq [data-n]'); hot(el ? el.dataset.n : null); });
 
-  // ------------------------------------------------------------------ your game files (Gear Snapshot): done, in your log, progress
+  // ------------------------------------------------------------------ your game files (jj Snapshot): done, in your log, progress
   function parseLua(src) {
     var i = 0, n = src.length;
     function ws() { for (;;) { while (i < n && /\s/.test(src[i])) i++; if (src[i] === '-' && src[i + 1] === '-') { while (i < n && src[i] !== '\n') i++; } else return; } }
@@ -823,7 +823,7 @@
         (my ? '<b class="me" style="left:' + pos(my) + '">You ' + my + '</b>' : '') + '</span><span class="rg">Level</span></div>' + rowsH + '</div>';
     }
     // Your quests (12 Dec, board pick after the Wowhead Forever study; their Quest Unstuck needs their desktop app to upload
-    // your character): every quest chain set against your own Gear Snapshot file, read here in the browser. Chains come from
+    // your character): every quest chain set against your own jj Snapshot file, read here in the browser. Chains come from
     // scripts/quest_mine.py (whole stories, the game's own "needs" links). A chain falls in one group:
     //   go     you started it (a quest done or in your log) and can go on now: what to do next and where
     //   ready  not started, its first quest is open to you, near your level (5 below to 3 above)
@@ -908,7 +908,7 @@
       var box = document.getElementById('hqList');
       if (!GAME) {
         box.innerHTML = '<div class="hq-m0"><p><b>Load your game files</b> and this page sorts every quest chain for your character: the ones you started, the ones you can start now, the ones waiting on a level or another quest, and the ones you left behind.</p>' +
-          '<p class="hq-q">It reads the Gear Snapshot file in your WoW folder, here in your browser. Nothing is uploaded.</p>' +
+          '<p class="hq-q">It reads the jj Snapshot file in your WoW folder, here in your browser. Nothing is uploaded.</p>' +
           '<button type="button" class="hq-more" data-loadfiles>Load game files</button></div>';
         return;
       }

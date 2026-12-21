@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-21",
+    "kind": "new",
+    "title": "The site is now jjWoW, the addons are jj Guide, jj Map and friends",
+    "text": "New name, same tools and same address. The addons follow in their next updates (jj Guide, jj Travel, jj Map, jj Market, jj Gear, jj Pets, jj Recipes), and Gear Snapshot is now jj Snapshot 1.18. Your saved settings, pins and history stay as they are.",
+    "link": "/setup/",
+    "linkText": "See the addons"
+  },
+  {
     "date": "2026-12-19",
     "kind": "fix",
     "title": "Class guide talent trees on the game's art",
