@@ -67,11 +67,11 @@ a { color: var(--accent); }
 .tab.on { background: color-mix(in srgb, var(--hl-bronze, #b8894d) 22%, var(--raised)); border-color: var(--hl-bronze, #b8894d); color: var(--ink); font-weight: 600; opacity: 1; }
 /* (its level, tick and 'ready' keep their own light colours: no dark text on bronze, Jun 3 Dec) */
 .chead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
-/* section heads: fold arrow on the title line at the right, the summary on its own line under the title */
+/* section heads: fold arrow on the title line at the right; on phones the summary goes on its own line under the title */
 #routeSec .chead h2, #dunSec h2 { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
 #routeSec .chead h2 { flex: 1 1 auto; margin-right: 8px; }
 #routeSec .chead h2 .wf-fold, #dunSec h2 .wf-fold { order: 9; margin-left: auto; align-self: center; }
-#routeSec .chead h2 .muted, #dunSec h2 .muted { order: 10; flex-basis: 100%; margin-top: 2px; }
+@media (max-width: 600px) { #routeSec .chead h2 .muted, #dunSec h2 .muted { order: 10; flex-basis: 100%; margin-top: 2px; } }
 /* map + list */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; align-items: start; }
 @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
