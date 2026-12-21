@@ -10,16 +10,18 @@
 //            level and which clearly pays at the route's own pace (route 'pace', seconds per XP at each level: the XP
 //            is worth at least twice a generous straight-line time) was timed on the whole route ("slower: ..."), or
 //            is left out for a rule; never only an estimate ("not worth the time") or nothing.
+//   faction  a quest this faction can never take (route-factionblock.cjs: the other faction's quest, or its pre-quests
+//            are; 19 Dec) is left out with that reason, never one that hides it ("needs X first, which the route leaves out").
 //   PIN      quests that must be on a route (Jun's cases).
 //   node scripts/check-route-left.cjs [route ids, comma separated]       env: V=1 lists every problem
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), FB = require('./route-factionblock.cjs');
 const D = path.join(__dirname, '../public/level-route/data'), T = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/route-takeable.json')));
 const QA = JSON.parse(fs.readFileSync(path.join(D, 'quests-all.json'))).q;
 const PIN = { 'durotar-Orc-Warlock': [4285, 4287, 4288] };   // J.D. Collie's pylons, Un'Goro (Jun 6 Dec)
 const ONLY = process.argv[2] ? new Set(process.argv[2].split(',')) : null;
 const BAD = /not yet scored|worth it on pace/i;
 // reasons that are a rule or a measurement, not an estimate
-const SURE = /^(slower:|objective about \d+ min plus travel; the route reaches 60|not for this character|replaced by|same kind of reward|not in the game|not on the route|leads only to|its part inside a dungeon|only one of these|a battleground|the other faction|no-faction quest|giver or hand-in place unknown|objective place unknown|needs |quest log full there|kill objective, no known place|objective missing from quest data|the route is never near)/;
+const SURE = /^(slower:|objective about \d+ min plus travel; the route reaches 60|not for this character|replaced by|same kind of reward|not in the game|not on the route|leads only to|its part inside a dungeon|only one of these|a battleground|the other faction|not for this faction|no-faction quest|giver or hand-in place unknown|objective place unknown|needs |quest log full there|kill objective, no known place|objective missing from quest data|the route is never near)/;
 const xpf = d => d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d === 8 ? 0.4 : d === 9 ? 0.2 : 0.1;
 const P = p => p && p[2] && p[2][0] != null ? p[2] : null, dist = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
 let bad = 0, nf = 0, out = [];
@@ -35,7 +37,8 @@ for (const f of fs.readdirSync(path.join(D, 'routes')).sort()) {
   for (const q of tk) {
     const x = QA[q]; if (!x) continue;                                     // not in the quest data: nothing to take
     if (on.has(q) || (x[3] && x[3] !== fac) || (x[21] & 31)) continue;
-    const why = L[q];
+    const why = L[q], fb = FB.blocked(fac).get(q);
+    if (fb && !(typeof why === 'string' && /other faction|this faction can't|not for this/.test(why))) { probs.push(['faction', q, fb + ', but the reason says "' + why + '"']); continue; }
     if (!why || typeof why !== 'string' || BAD.test(why)) { probs.push(['reason', q, why ? 'placeholder reason "' + why + '"' : 'neither on the route nor a reason']); continue; }
     if (SURE.test(why) || !R.pace) continue;
     // pays: straight-line detour from the nearest route lines at its level (x1.3, walking 7 yd/s, 9.8 from level 40)

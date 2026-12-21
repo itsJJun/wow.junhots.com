@@ -261,6 +261,27 @@ html.ws-site:not([data-theme="light"]) .cg-mile { padding: 1px 4px; }
 html.ws-site:not([data-theme="light"]) :is(.cg-band.cur, .cg-st.cur, .cg-r.cur, .cg-tr.next, .cg-mini.on, .cg-race.on) { background: #2b2318; box-shadow: inset 0 0 0 1px var(--gold); }
 .cg-st { border-left-width: 1px; }
 html.ws-site:not([data-theme="light"]) .cg-tree { background: #231e19; }
+/* each tree on its own art from the game's talent window (public/assets/talent-bg), dark in both themes like the game */
+.cg-tree.art, html.ws-site:not([data-theme="light"]) .cg-tree.art {
+  --good: #5bbf86; --wowgold: #f2c94c; --gold: #e0a54c;
+  background: linear-gradient(180deg, rgba(10, 8, 6, .3), rgba(10, 8, 6, .58)), var(--art) center / cover no-repeat, #15110d; background-clip: padding-box; color: #f3ead9; }
+.cg-tree.art .cg-th { background: rgba(8, 6, 4, .62); border-bottom-color: rgba(0, 0, 0, .6); text-shadow: 0 1px 2px #000; }
+.cg-th > span:first-child { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cg-th img { width: 20px; height: 20px; border-radius: 3px; box-shadow: 0 0 0 1px #000; flex: none; }
+.cg-tree.art .cg-tile:not(.on) img { filter: grayscale(1) brightness(.55); box-shadow: 0 0 0 1px rgba(0, 0, 0, .7); }
+.cg-tree.art .cg-tile .rk { box-shadow: 0 0 0 1px rgba(243, 234, 217, .18); }
+.cg-tree.art .cg-tile:not(.on) .rk { color: #b9ad98; }
+/* prerequisite arrows: grey, gold once the talent above is full; tiles sit over the line's start */
+.cg-grid { position: relative; }
+.cg-tile { z-index: 1; }
+.cg-ar { position: relative; align-self: stretch; justify-self: stretch; pointer-events: none; --ac: #6f6556; }
+.cg-ar.on { --ac: var(--wowgold); }
+.cg-ar::before, .cg-ar::after { content: ''; position: absolute; }
+.cg-ar.v::before { left: calc(50% - 2px); width: 4px; top: 18px; bottom: 52px; background: var(--ac); box-shadow: 0 0 0 1px rgba(0, 0, 0, .65); }
+.cg-ar.v::after { left: calc(50% - 6px); bottom: 45px; border: 6px solid transparent; border-top: 7px solid var(--ac); border-bottom: 0; }
+.cg-ar.h { --w: calc((100% - (var(--k) - 1) * 4px) / var(--k)); }
+.cg-ar.h::before { top: 16.5px; height: 4px; left: calc(var(--w) / 2); right: calc(var(--w) / 2 + 26px); background: var(--ac); box-shadow: 0 0 0 1px rgba(0, 0, 0, .65); }
+.cg-ar.h::after { top: 12.5px; right: calc(var(--w) / 2 + 19.5px); border: 6px solid transparent; border-left: 7px solid var(--ac); border-right: 0; }
 /* chosen controls are bronze with ink text, as everywhere on the site; game buttons are cut stone (4px), not pills */
 .cg-tabs button, .cg-seg, .cg-fac, .cg-step, .cg-copy { border-radius: 4px; }
 .cg-tabs button[aria-selected="true"], .cg-seg button[aria-pressed="true"], .cg-fac button[aria-pressed="true"], .cg-copy {

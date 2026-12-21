@@ -464,6 +464,9 @@ def check_static(d, fp, rep, others):
                     else:
                         rep.warn(f'{at}: calls the old global {old}() unguarded; newer clients moved it to {new}. Use '
                                  f'"({new.split(".")[0]} and {new}) or {old}" or guard it')
+    # 2c. (21 Dec) jjWoW rename: no player-visible "Junhots X" left (rename.py)
+    import rename as RN
+    RN.check(d, fp, srcs, rep)
     # 3a. (6 Dec, Travel 1.12.53 banners never showed) globals Forever has only with cvar loadDeprecationFallbacks
     deprecated = load_deprecated()
     for rel, s in sorted(srcs.items()):

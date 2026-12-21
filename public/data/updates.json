@@ -1,6 +1,77 @@
 [
   {
     "date": "2026-12-19",
+    "kind": "fix",
+    "title": "Class guide talent trees on the game's art",
+    "text": "Each talent tree in the class guides, the Warlock guide too, now sits on its own picture from the game's talent window, with its spec icon and arrows that turn gold once the talent above is full.",
+    "link": "/hunter-guide/#talents",
+    "linkText": "See the Hunter trees"
+  },
+  {
+    "date": "2026-12-19",
+    "kind": "new",
+    "title": "Paladin leveling guide: what to do at every level",
+    "text": "Set your level and it shows your Retribution talent point, what to train, your best two-handed weapon, your seals and blessings to keep up and how to fight. Same layout as the Hunter guide, built from Forever's own game files.",
+    "image": "/assets/updates/2026-12-19-paladin-guide.webp",
+    "link": "/paladin-guide/",
+    "linkText": "Open the Paladin guide"
+  },
+  {
+    "date": "2026-12-19",
+    "kind": "new",
+    "title": "Druid leveling guide: what to do at every level",
+    "text": "Set your level and it shows your Feral talent point, what to train, your best two-handed weapon, your forms to keep up and how to fight. Same layout as the Hunter guide, built from Forever's own game files.",
+    "image": "/assets/updates/2026-12-19-druid-guide.webp",
+    "link": "/druid-guide/",
+    "linkText": "Open the Druid guide"
+  },
+  {
+    "date": "2026-12-19",
+    "kind": "new",
+    "title": "Warrior leveling guide: what to do at every level",
+    "text": "Set your level and it shows your Protection talent point, what to train, your best one-handed weapon, your shout and stance to keep up and how to fight. Same layout as the Hunter guide, built from Forever's own game files.",
+    "image": "/assets/updates/2026-12-19-warrior-guide.webp",
+    "link": "/warrior-guide/",
+    "linkText": "Open the Warrior guide"
+  },
+  {
+    "date": "2026-12-19",
+    "kind": "new",
+    "title": "Mage leveling guide: what to do at every level",
+    "text": "Set your level and it shows your Frost talent point, what to train, your best staff, your armor spell to keep up and how to fight. Same layout as the Hunter guide, built from Forever's own game files.",
+    "image": "/assets/updates/2026-12-19-mage-guide.webp",
+    "link": "/mage-guide/",
+    "linkText": "Open the Mage guide"
+  },
+  {
+    "date": "2026-12-19",
+    "kind": "new",
+    "title": "Rogue leveling guide: what to do at every level",
+    "text": "Set your level and it shows your Combat talent point, what to train, your best main-hand weapon and how to fight. Same layout as the Hunter guide, built from Forever's own game files.",
+    "image": "/assets/updates/2026-12-19-rogue-guide.webp",
+    "link": "/rogue-guide/",
+    "linkText": "Open the Rogue guide"
+  },
+  {
+    "date": "2026-12-19",
+    "kind": "new",
+    "title": "Shaman leveling guide: what to do at every level",
+    "text": "Set your level and it shows your Enhancement talent point, what to train, your best two-handed weapon, your weapon spell and shield to keep up and how to fight. Same layout as the Hunter guide, built from Forever's own game files.",
+    "image": "/assets/updates/2026-12-19-shaman-guide.webp",
+    "link": "/shaman-guide/",
+    "linkText": "Open the Shaman guide"
+  },
+  {
+    "date": "2026-12-19",
+    "kind": "new",
+    "title": "Priest leveling guide: what to do at every level",
+    "text": "Set your level and it shows your Shadow talent point, what to train, your best wand, your buffs to keep up and how to fight. Same layout as the Hunter guide, built from Forever's own game files.",
+    "image": "/assets/updates/2026-12-19-priest-guide.webp",
+    "link": "/priest-guide/",
+    "linkText": "Open the Priest guide"
+  },
+  {
+    "date": "2026-12-19",
     "kind": "new",
     "title": "Hunter leveling guide: what to do at every level",
     "text": "A new guide for the most played class on WoW Forever. Set your level and it shows your talent point, what to train and what it costs, your best ranged weapon and the next one, your pet's best Bite and Claw and which beast teaches them, and how to fight one enemy, two, or a dungeon pack. Talents, trainer spells, racials and weapons come from Forever's own game files; where guides disagree, it says so.",

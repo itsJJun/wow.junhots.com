@@ -25,6 +25,71 @@ T = {'accept': 'a', 'turnin': 't', 'do': 'd', 'section': 's', 'hearth': 'h', 'bi
 LINES_RNG = 64   # route lines per bucket of the packed Data_Lines.lua (0.3.138)
 
 
+def page_stops(ids):
+    """The level route page's stops for each route (scripts/guide_page_stops.cjs, the page itself in chromium, a few
+    minutes for every route): {route id: [[stop number, [route step index, ...]], ...]}. Kept by a hash of everything the
+    page groups from (GUIDE_STOPS_CACHE, default ~/.cache/junhots-guide), so a rebuild on the same data is quick."""
+    h = hashlib.sha1()
+    # (the page, the scripts it loads, its data, the harness, the route ids and the browser that ran it: review 0.3.153)
+    for f in [os.path.join(REPO, x) for x in ('public/level-route/index.html', 'scripts/check-level-route.cjs', 'scripts/guide_page_stops.cjs')] + \
+            sorted(glob.glob(os.path.join(REPO, 'public/assets/*.js'))) + \
+            sorted(glob.glob(os.path.join(REPO, 'public/level-route/data/**/*.json'), recursive=True)):
+        h.update(f.replace(REPO, '').encode()); h.update(open(f, 'rb').read())
+    h.update(','.join(ids).encode())
+    try:
+        pw = subprocess.run(['node', '-e', 'process.stdout.write(require("playwright/package.json").version)'], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        pw = ''
+    h.update(('playwright ' + pw).encode())
+    cd = os.environ.get('GUIDE_STOPS_CACHE') or os.path.expanduser('~/.cache/junhots-guide')
+    cf = os.path.join(cd, 'page-stops-%s.json' % h.hexdigest()[:16])
+    if os.path.exists(cf):
+        return json.load(open(cf))['routes']
+    try:
+        r = subprocess.run(['node', os.path.join(REPO, 'scripts', 'guide_page_stops.cjs')], env=dict(os.environ, REPO=REPO, ROUTES=','.join(ids)),
+                           capture_output=True, text=True, timeout=3600)
+    except OSError as e:
+        sys.exit('guide_page_stops.cjs could not start (node and playwright are needed to bake the page\'s stop numbers): %s' % e)
+    except subprocess.TimeoutExpired:
+        sys.exit('guide_page_stops.cjs ran over an hour (a hung browser?): the page\'s stop numbers were not baked')
+    if r.returncode:
+        sys.exit('guide_page_stops.cjs failed (the page\'s stop numbers are baked into every build): ' + r.stderr[-2000:])
+    out = json.loads(r.stdout)
+    missing = [i for i in ids if not out['routes'].get(i)]
+    if missing:
+        sys.exit('the page gave no stops for ' + ', '.join(missing[:5]))
+    os.makedirs(cd, exist_ok=True)
+    json.dump(out, open(cf, 'w'))
+    return out['routes']
+
+
+def stops_code(sts, steps):
+    """A route's page stops as the Guide reads them (Core.lua PageNums): for each stop with route lines, in step order,
+    the gap from the last stop's first line to its own (one base-36 digit; "~" + 2 digits, "^" + 4 for longer), after "!"
+    + a digit when stop numbers are skipped (a stop of flight master rows only, which the Guide has no line for). Then
+    "|" and, the same way, the lines in no page stop that the Guide shows as lines: a flight path the page's travel plan
+    takes where the route first passes it (a row of its own), a teleport the page shows as a note."""
+    starts = sorted((min(ii), num) for num, ii in sts if ii)
+    b36 = lambda v, w: ''.join('0123456789abcdefghijklmnopqrstuvwxyz'[(v // 36 ** k) % 36] for k in range(w - 1, -1, -1))
+    out, k, num = [], 0, 0
+    for i, n in starts:
+        assert n > num, 'page stops out of order'
+        skip, gap = n - num - 1, i - k
+        # (Core PageNums reads one "!" digit per stop: more than 35 skipped numbers in a row would make it drop the page's
+        # stops for the whole route, so the build stops instead. Never seen: at most 1 today. Review 0.3.153 P3)
+        assert skip <= 35, 'more than 35 page stop numbers skipped in a row before stop %d' % n
+        if skip: out.append('!' + b36(skip, 1))
+        out.append(b36(gap, 1) if gap < 36 else ('~' + b36(gap, 2) if gap < 1296 else '^' + b36(gap, 4)))
+        k, num = i, n
+    inp = {i for _, ii in sts for i in ii}
+    gaps, k = [], 0
+    for i, x in enumerate(steps):
+        if x['t'] in ('fp', 'note') and i not in inp and i > starts[0][0]:
+            g = i - k
+            gaps.append(b36(g, 1) if g < 36 else ('~' + b36(g, 2) if g < 1296 else '^' + b36(g, 4))); k = i
+    return ''.join(out) + ('|' + ''.join(gaps) if gaps else '')
+
+
 def lua(v):
     if v is None: return 'nil'
     if v is True: return 'true'
@@ -48,27 +113,41 @@ def pack_hash(k):
     return h
 
 
-def pack_lua(name, entries, nb=64, rng=0):
+QSIDE = {}   # (quest id -> 'A' or 'H': an Alliance-only or Horde-only quest, from the QA build; 0.3.147 side buckets)
+# (only when the addon's Pack.lua reads side buckets: an older Pack.lua would never find those entries)
+def pack_sides_ok():
+    try: return 'function ns.PackDropSide' in open(os.path.join(ADDON, 'Pack.lua'), encoding='utf-8').read()
+    except OSError: return False
+
+
+def pack_lua(name, entries, nb=64, rng=0, side=None):
     """[(key, value's Lua text)] -> the ns.Pack(...) call that makes ns[name]. rng > 0: a key's bucket is key // rng (runs
-    of numbers stay together: a route's lines); else key % nb, or pack_hash(key) % nb for text keys."""
+    of numbers stay together: a route's lines); else key % nb, or pack_hash(key) % nb for text keys.
+    side (0.3.147, number keys): {key: 'A' or 'H'}: those entries go in side buckets, which the Guide lets go at login
+    for the other side (Pack.lua ns.PackDropSide)."""
     tk = {isinstance(k, str) for k, _ in entries}
     if len(tk) != 1: sys.exit('pack %s: keys must be all numbers or all text' % name)
     tk = tk.pop()
     if rng: nb = max(k for k, _ in entries) // rng + 1
-    bk = [[] for _ in range(nb)]
+    if side and tk: sys.exit('pack %s: side buckets need number keys' % name)
+    bks = {g: [[] for _ in range(nb)] for g in ('', 'A', 'H')} if side else {'': [[] for _ in range(nb)]}
     for k, v in entries:
         ks = k if tk else str(k)
         if not tk and (not isinstance(k, int) or k < 0): sys.exit('pack %s: key %r is not a whole number' % (name, k))
         if any(c in ks for c in '\t\n\r') or any(c in v for c in '\n\r'): sys.exit('pack %s: key %r has a tab or line break' % (name, k))
-        bk[pack_hash(k) % nb if tk else (k // rng if rng else k % nb)].append('\n%s\t%s' % (ks, v))
-    out = []
-    for b in bk:
-        t = ''.join(b)
-        if not t: out.append('""'); continue
-        lv = 1   # (never level 0: Lua 5.1 refuses "[[" inside [[...]], reviewer 0.3.138)
-        while (t + ']' + '=' * lv + ']').find(']' + '=' * lv + ']') != len(t): lv += 1
-        out.append('[%s[\n%s]%s]' % ('=' * lv, t, '=' * lv))
-    return 'ns.Pack(%s, %d, %d, {\n%s,\n}%s)\n' % (lua(name), nb, rng, ',\n'.join(out), ', true' if tk else '')
+        bks[(side or {}).get(k, '')][pack_hash(k) % nb if tk else (k // rng if rng else k % nb)].append('\n%s\t%s' % (ks, v))
+    def arr(bk):
+        out = []
+        for b in bk:
+            t = ''.join(b)
+            if not t: out.append('""'); continue
+            lv = 1   # (never level 0: Lua 5.1 refuses "[[" inside [[...]], reviewer 0.3.138)
+            while (t + ']' + '=' * lv + ']').find(']' + '=' * lv + ']') != len(t): lv += 1
+            out.append('[%s[\n%s]%s]' % ('=' * lv, t, '=' * lv))
+        return '{\n%s,\n}' % ',\n'.join(out)
+    if side:
+        return 'ns.Pack(%s, %d, %d, %s, nil, { A = %s, H = %s })\n' % (lua(name), nb, rng, arr(bks['']), arr(bks['A']), arr(bks['H']))
+    return 'ns.Pack(%s, %d, %d, %s%s)\n' % (lua(name), nb, rng, arr(bks['']), ', true' if tk else '')
 
 
 def lua_unquote(s):
@@ -105,7 +184,7 @@ def pack_block(text, name, nb=64):
         k = m.group(1)
         k = int(k) if k.isdigit() else lua_unquote(k) if k.startswith('"') else k
         entries.append((k, ' '.join(x.strip() for x in m.group(2).split('\n')).strip()))
-    return text[:i] + pack_lua(name, entries, nb) + text[j + 1:].lstrip('\n')
+    return text[:i] + pack_lua(name, entries, nb, side=QSIDE if name in SIDED and pack_sides_ok() else None) + text[j + 1:].lstrip('\n')
 
 
 LOOT_AR = 668 / 1002
@@ -250,6 +329,10 @@ def export(data_dir):
         # against it, so the guide's yardstick is the page's (route-parity logSide: crow-fly travel made it differ)
         for rid, pc in json.load(open(fp)).items():
             PACE[rid] = ','.join('%d:%d' % (L + 1, round(v * 10000)) for L, v in enumerate(pc) if v > 0)
+    # the page's own stops and their numbers (one numbering through the whole route, route page PR 392): which page stop
+    # each line is in, so the Guide groups and numbers its stops as the page (Guide 0.3.153, board 21 Dec: "Stop 728"
+    # must be the same stop on both)
+    STOPS = {rid: (stops_code(sts, HS[rid]['steps']), len(sts)) for rid, sts in page_stops(sorted(routes)).items()}
     # a line in a zone the map gives no world spot for (Blackrock Mountain, 10074: Overmaster Pyron, Jun 2 Dec: no arrow):
     # the arrow goes to the zone's way in, the world spot the route gives that zone's other lines (its entrance). Done
     # after the lines are numbered, so a plan's line numbers stay the same.
@@ -265,11 +348,17 @@ def export(data_dir):
     # (0.3.138: packed, 64 lines a bucket, so a route's runs of lines sit together; Core's Decode reads only its route's)
     out['Data_Lines.lua'] = hdr + '-- the route lines, all routes: [n] = {type, quest, zone, x, y, map, world x, world y, extra}\n' + pack_lua('LINES', [(k + 1, lua(rec)) for k, rec in enumerate(lines)], rng=LINES_RNG)
 
+    LINKWORDS = {'in', 'at', 'and', 'or', 'of', 'the', 'to', 'on', 'near', 'by', 'for', 'from', 'with', 'into', 'inside', 'outside', 'a', 'an'}
     def placeOf(m, who):
         if not who: return None
         pm = re.search(re.escape(who) + r"(?:,[^,]*,)? (?:in|at) ((?:[A-Z][\w'-]*|of|the)(?: (?:[A-Z][\w'-]*|of|the))*)", m[5] or '')
         if not pm: return None
         pl = re.sub(r'(?: of| the)+$', '', pm.group(1)); pl = pl[0].upper() + pl[1:]
+        # ("Nazgrel in Thrall's chamber in Orgrimmar": the place is "Thrall's chamber", never a bare "Thrall's")
+        if pl.endswith("'s") and pl == pm.group(1):
+            nx = re.match(r" ([a-z][\w-]*)", (m[5] or '')[pm.end(1):])
+            if nx and nx.group(1) not in LINKWORDS: pl += ' ' + nx.group(1)   # ("Thrall's in the Valley": never "Thrall's in". Reviewer 0.3.151)
+            else: return None   # (a cut possessive names no place: the stop takes its person instead)
         return None if pl in ('The', 'Of') or pl in ZNAMES else pl
     b = [hdr, '-- quest: name, level, giver, hand-in, giver\'s place, objective names, hand-in\'s place\nns.Q = {\n']
     for q in sorted(usedQ):
@@ -418,7 +507,21 @@ def export(data_dir):
             qrec[int(q)] = rec
         # (0.3.138: packed, read a quest the first time it's asked for; the few places that went through every quest
         # use the lists qa_lists makes here instead)
-        b.append(pack_lua('QA', [(q, lua(r)) for q, r in sorted(qrec.items())]))
+        # (0.3.147: a quest for one side only goes in that side's buckets: the other side's are let go at login. Its
+        # side letter alone has been wrong before (3 Dec: the first giver's faction, for a quest both sides get), so a
+        # quest moves only when its race mask is there too and lists only that side's races, Skyborne included
+        # (Forever's one-side masks carry it: 2^32 Alliance, 2^33 Horde); a letter its races contradict stops the build)
+        A_RACES, H_RACES = 1 | 4 | 8 | 64 | 2 ** 32, 2 | 16 | 32 | 128 | 2 ** 33
+        bad = []
+        for q, r in qrec.items():
+            f = r[3] if len(r) > 3 else None
+            rm = r[25] if len(r) > 25 and isinstance(r[25], int) and r[25] > 0 else 0
+            if f not in ('A', 'H') or not rm: continue
+            own, other = (A_RACES, H_RACES) if f == 'A' else (H_RACES, A_RACES)
+            if rm & other and not rm & own: bad.append((q, f, rm))
+            elif rm & own and not rm & other: QSIDE[q] = f
+        if bad: sys.exit('side letter vs race mask: %d quests disagree, e.g. %s' % (len(bad), bad[:5]))
+        b.append(pack_lua('QA', [(q, lua(r)) for q, r in sorted(qrec.items())], side=QSIDE if pack_sides_ok() else None))
         b.append(qa_lists(qrec))
         # breadcrumbs (Questie's Forever database: breadcrumbForQuestId and the target's breadcrumbs list): a quest
         # that only sends you to another one. The game takes it away once you have that one in your log or done, but
@@ -487,8 +590,19 @@ def export(data_dir):
     out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
         ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n' + \
         'ns.LEFTWHY = %s\n' % lua([w for w, _ in sorted(WHY.items(), key=lambda x: x[1])]) + \
-        'ns.PACE = {\n' + ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(PACE.items())) + '}\n'   # (its own table: inside each route it broke the zip's packing, +160 KB)
+        'ns.PACE = {\n' + ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(PACE.items())) + '}\n' + \
+        stops_lua(STOPS)   # (their own tables too: in each route +430 KB zipped; a route and its -opt twin share one)
     return out, built, {rid: v['v'] for rid, v in sorted(routes.items())}, len(lines)
+
+
+def stops_lua(STOPS):
+    """ns.STOPS = the page's stops of each route, each different one once; ns.STOPOF[route] = {its index, its count}."""
+    codes, of = [], {}
+    for rid, (c, n) in sorted(STOPS.items()):
+        if c not in codes: codes.append(c)
+        of[rid] = [codes.index(c) + 1, n]
+    return 'ns.STOPS = {\n' + ''.join('%s,\n' % lua(c) for c in codes) + '}\nns.STOPOF = {\n' + \
+        ''.join('[%s]={%d,%d},\n' % (lua(rid), a, b) for rid, (a, b) in sorted(of.items())) + '}\n'
 
 
 def zone_fit(qa):
@@ -740,6 +854,28 @@ def export_mobs():
             rows.append('{%s,"%s",%s}' % (lua(name), ic, ','.join('%d,%s' % (i, ('%g' % round(p, 1)) if p else '0') for i, p in top)))
         if rows: b.append('[%d]={%s},\n' % (q, ','.join(rows))); nq += 1
     b.append('}\n')
+    # (0.3.141, the Target button: a mob's name, for /targetexact. Every mob QMOB names, from Questie's Forever data)
+    used = set()
+    for q in mobs:
+        for name, ic, ids, kind in mobs[q]:
+            used.update(i for i, p in sorted(ids.items(), key=lambda kv: (-(kv[1] or 0), kv[0]))[:60])
+    b.append('-- [npc id] = its name (the Target button)\nns.MOBN = {\n')
+    NN = qdb['Npc'] if qdb else {}
+    for i in sorted(used):
+        n = (NN.get(str(i)) or {}).get('1')
+        if isinstance(n, str) and n: b.append('[%d]=%s,\n' % (i, lua(n)))
+    b.append('}\n')
+    # (0.3.141, the rare alert: the same list Junhots Map marks, the website's rares page data (Questie's Forever ranks:
+    # 4 rare, 2 rare elite). [npc id] = { name, lowest level, highest level, rank, { item ids it drops } }
+    rp = os.path.join(PUB, 'rares', 'data', 'rares.json')
+    b.append('-- [npc id] = { name, level from, level to, rank (4 rare, 2 rare elite), { items it drops } }\nns.RARE = {\n')
+    if os.path.exists(rp):
+        seen = set()
+        for r in json.load(open(rp, encoding='utf-8'))['r']:
+            if r[0] in seen: continue
+            seen.add(r[0])
+            b.append('[%d]={%s,%d,%d,%d,{%s}},\n' % (r[0], lua(r[1]), r[2], r[3], r[4], ','.join(str(int(x)) for x in (r[8] or []))))
+    b.append('}\n')
     return ''.join(b), nq, nm
 
 
@@ -814,7 +950,8 @@ def export_givers():
 
 # (file, tables) packed after they're written (Pack.lua): only tables nothing goes through whole (no pairs/next/#).
 # (Data_Gear.lua's GI: in export_gear, so check_guide_gear.py's --fix writes it packed too; Items.lua: in main)
-PACKED = [('Data_Mobs.lua', ['QMOB']), ('Data_Givers.lua', ['QGIVE', 'QOBJ', 'QSTARTI']),
+SIDED = ('QTEXT', 'QREP')   # (keyed by quest: the other side's are let go at login, as QA's; 0.3.147)
+PACKED = [('Data_Mobs.lua', ['QMOB', 'MOBN', 'RARE']), ('Data_Givers.lua', ['QGIVE', 'QOBJ', 'QSTARTI']),
           ('Data_Quests.lua', ['QTEXT', 'QREP']), ('Data_L60.lua', ['L60']), ('Data_Names.lua', ['Q', 'HOW', 'WALK'])]
 
 

@@ -1,0 +1,6 @@
+{"_": "Quests the quest data gives one faction (race mask) though every NPC that starts them is friendly only to the other faction (QuestieDB Npc friendlyToFaction, 19 Dec). Nobody of that faction can take them: left out, never on a route. Check in game and move to quest-faction-fix.json once seen.",
+ "q": {
+  "92846": {"not": "A", "why": "its giver Orgrul is friendly only to the Horde, though the quest data says Alliance"},
+  "99199": {"not": "A", "why": "its giver Oura Stormspinner is friendly only to the Horde, though the quest data says Alliance"},
+  "99200": {"not": "A", "why": "its giver Oura Stormspinner is friendly only to the Horde, though the quest data says Alliance"}
+ }}
