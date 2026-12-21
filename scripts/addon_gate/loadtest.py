@@ -311,15 +311,20 @@ function M:GetCanvas() if not self.__canvas then self.__canvas = NewWidget("Fram
 function M:GetNormalizedCursorPosition() return 0.5, 0.5 end
 function M:GetCanvasScale() return 1 end
 function M:IsDragging() return false end
-function M:GetDrawLayer() return "ARTWORK", 0 end
+function M:GetDrawLayer() return self.__layer or "ARTWORK", 0 end
 function M:GetBlendMode() return "BLEND" end
 function M:GetFontObject() return nil end
 function M:GetSpacing() return 0 end
 function M:GetJustifyH() return "CENTER" end
 function M:GetNumRegions() return 0 end
 function M:GetDebugName() return self.__name or "?" end
-local function child(kind) return function(self, name) return NewWidget(kind, name, self) end end
+local function child(kind) return function(self, name, layer)
+  local w = NewWidget(kind, name, self)
+  if type(layer) == "string" then w.__layer = layer end   -- (its draw layer: a HIGHLIGHT picture shows only on hover)
+  return w
+end end
 M.CreateTexture = child("Texture"); M.CreateFontString = child("FontString"); M.CreateMaskTexture = child("MaskTexture")
+function M.SetDrawLayer(self, l) if type(l) == "string" then self.__layer = l end end
 M.CreateLine = child("Line"); M.CreateAnimationGroup = child("AnimationGroup"); M.CreateAnimation = child("Animation")
 -- one level only: its own keys are no-op methods, so a walk like "while f.Parent do f = f.Parent end" still ends
 local partMT = { __index = function(_, k) if type(k) == "string" and k:sub(1, 2) == "__" then return nil end; return function() return nil end end,

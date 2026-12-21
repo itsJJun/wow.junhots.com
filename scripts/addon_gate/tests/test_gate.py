@@ -30,6 +30,10 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    game buttons left uncovered take clicks nobody can see; _covered: fully covered passes
   invisible_button a shown button at alpha 0 that still takes the mouse
   old_kit          an addon bundling a JunhotsKit older than kit_minor.json (fixes like K.Glint would be missing)
+  title_art        21 Dec: Junhots Map 0.2.61 search box, pin and gear on the map's title bar (and its size grip) at the
+                   window's level + 20, under the game's frame art (level 500): never seen; _corner: the grip; _ok: raised
+                   over the window's NineSlice and TitleContainer; _middle_ok: off the art; _strip_ok: a drag strip
+                   with nothing to see
   anchor_mix       5 Dec: Junhots Gear 0.2.5 slot view divider pinned TOPLEFT + RIGHT drew through the panel, rows
                    overlapped and caught clicks; _slant: two top anchors at different heights; _ok: two corners;
                    _code: the same in code the test game never runs (JunhotsKit K.Glint: TOP + BOTTOM + a tweened LEFT)
@@ -147,6 +151,15 @@ f:SetScript("OnEvent", function()
   Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "{name}"))
 end)
 '''
+TITLEBTN = '''
+local b = CreateFrame("Button", nil, WorldMapFrame)
+b:SetSize(20, 20)
+b:SetPoint("{point}", WorldMapFrame, "{point}", {x}, {y})
+b:SetFrameLevel({level})
+b:SetScript("OnClick", function() end)
+local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetAtlas("questlog-icon-setting")
+'''
+
 CASES = {
     # Guide 0.3.152 (Jun's FrameXML.log 21 Dec): the header named on both bindings
     'bind_header_twice': ({'Core.lua': 'BINDING_HEADER_BIND_HEADER_TWICE = "Two"\n',
@@ -412,6 +425,30 @@ local function place(bar)
 end
 place(nil)
 '''}, None),
+    # Map 0.2.61 (Jun 21 Dec "do we have a way to toggle the options?"): its search box, pin and gear sat on the map's
+    # title bar at the window's level + 20, under the game's own frame art (NineSlice, level 500): never seen
+    'title_art_hidden': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 20', y='-2', x='-80', point='TOPRIGHT')},
+                         "hidden under the game's window art"),
+    # the same in the window's bottom-right corner (the map's size grip)
+    'title_art_corner': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 30', y='4', x='-4', point='BOTTOMRIGHT')},
+                         "bottom-right corner"),
+    # the fix Map 0.2.62 uses: over the window's NineSlice and TitleContainer
+    'title_art_ok': ({'Core.lua': TITLEBTN.format(level='math.max(WorldMapFrame.BorderFrame.NineSlice:GetFrameLevel(), WorldMapFrame.BorderFrame.TitleContainer:GetFrameLevel()) + 2',
+                                                  y='-2', x='-80', point='TOPRIGHT')}, None),
+    # (a drag strip over the title bar with nothing to see (Map's window mover) hides nothing)
+    'title_art_strip_ok': ({'Core.lua': 'local m = CreateFrame("Frame", nil, WorldMapFrame); m:SetSize(400, 20)\n'
+                            'm:SetPoint("TOPLEFT", WorldMapFrame, "TOPLEFT", 60, -2); m:EnableMouse(true)\n'
+                            'm:SetScript("OnMouseDown", function() end)'}, None),
+    # (review 0.2.62: a frame of ours elsewhere on screen, in a lower layer, that the map's title bar covers: it is under
+    # the window as a whole, which is fine)
+    'title_art_hud_ok': ({'Core.lua': 'local b = CreateFrame("Button", nil, UIParent); b:SetSize(20, 20); b:SetFrameStrata("LOW")\n'
+                          'b:SetPoint("TOPRIGHT", WorldMapFrame, "TOPRIGHT", -80, -2); b:SetScript("OnClick", function() end)\n'
+                          'local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetAtlas("questlog-icon-setting")'}, None),
+    # (review 0.2.62: a control whose only picture shows on hover (the HIGHLIGHT layer) has nothing to see)
+    'title_art_hover_ok': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 20', y='-2', x='-80', point='TOPRIGHT')
+                            .replace('b:CreateTexture(nil, "ARTWORK")', 'b:CreateTexture(nil, "HIGHLIGHT")')}, None),
+    # (off the art: in the window's middle, at its own level, nothing hides it)
+    'title_art_middle_ok': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 20', y='-300', x='-400', point='TOPRIGHT')}, None),
     'window_tall': ({'Core.lua': SIZEWIN.format(note='', size='420, 802', body='')}, '802 tall'),
     'window_wide_tab': ({'Core.lua': SIZEWIN.format(note='', size='986, 478', body='local t = CreateFrame("Button", nil, w); t:SetSize(44, 48); t:SetPoint("TOPLEFT", w, "TOPRIGHT", -3, -60)')},
                         '1027 wide (reaching out: window_wide_tab/Core.lua:4)'),
