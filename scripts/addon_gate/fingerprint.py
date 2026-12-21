@@ -183,6 +183,12 @@ def scan_addon(addon_dir, big_data_kb=400):
                 note(fp['tooltip'], f'{m.group(1)}:{m.group(2)}', where)
             for m in re.finditer(r'LibStub\s*[:.]\s*NewLibrary\s*\(\s*"([^"]+)"', ln):
                 fp['libs'].append(m.group(1))
+    # Bindings.xml is loaded by the game without a .toc line: its bindings and headers (a header two addons name clashes)
+    bx = os.path.join(addon_dir, 'Bindings.xml')
+    if os.path.exists(bx):
+        src = read(bx)
+        fp['bindings'] += re.findall(r'<Binding\s+[^>]*name\s*=\s*"([^"]+)"', src)
+        fp['bindheaders'] = {h: ['Bindings.xml'] for h in re.findall(r'<Binding\b[^>]*\bheader\s*=\s*"([^"]+)"', src)}
     fp['libs'] = sorted(set(fp['libs']))
     fp['bindings'] = sorted(set(fp['bindings']))
     return fp

@@ -508,6 +508,22 @@ def check_static(d, fp, rep, others):
         rep.err(f'the .toc lists {m}, which is not in the addon (the game shows "Error loading" and skips it)')
     if fp['unparsed']:
         rep.warn('LuaJIT could not read ' + ', '.join(fp['unparsed'][:5]) + ' (syntax error?)')
+    # Bindings.xml (Guide 0.3.152, Jun's FrameXML.log 21 Dec: "Binding header JUNHOTSGUIDE was attempted to be loaded
+    # more than once"): a header is named once, on the first binding of its group; the ones after it fall under it.
+    # A header another addon of ours names clashes the same way. Keys are the player's: no default key.
+    bx = os.path.join(d, 'Bindings.xml')
+    if os.path.exists(bx):
+        xml = FP.read(bx)
+        heads = re.findall(r'<Binding\b[^>]*\bheader="([^"]+)"', xml)
+        for h in sorted({h for h in heads if heads.count(h) > 1}):
+            rep.err(f'Bindings.xml names the binding header {h} {heads.count(h)} times (the game logs "attempted to be '
+                    f'loaded more than once"): name it on the first binding only')
+        for h in sorted(set(heads)):
+            clash = owners('bindheaders', h)
+            if clash:
+                rep.err(f'binding header {h} is also named by {", ".join(clash)}')
+        for m in re.finditer(r'<Binding\b[^>]*\bdefault="([^"]*)"', xml):
+            rep.err(f'Bindings.xml sets a default key ({m.group(1)}): keys are the player\'s to set')
 
     # 5. overlaps
     QUESTUI = {'QUEST_DETAIL', 'QUEST_PROGRESS', 'QUEST_COMPLETE', 'QUEST_GREETING', 'QUEST_FINISHED', 'GOSSIP_SHOW',

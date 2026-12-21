@@ -148,6 +148,17 @@ f:SetScript("OnEvent", function()
 end)
 '''
 CASES = {
+    # Guide 0.3.152 (Jun's FrameXML.log 21 Dec): the header named on both bindings
+    'bind_header_twice': ({'Core.lua': 'BINDING_HEADER_BIND_HEADER_TWICE = "Two"\n',
+                           '_bindings': '<Bindings>\n<Binding name="CLICK BindA:LeftButton" header="BIND_HEADER_TWICE"></Binding>\n'
+                                        '<Binding name="CLICK BindB:LeftButton" header="BIND_HEADER_TWICE"></Binding>\n</Bindings>\n'},
+                          'names the binding header BIND_HEADER_TWICE 2 times'),
+    'bind_header_once': ({'Core.lua': 'BINDING_HEADER_BIND_HEADER_ONCE = "One"\n',
+                          '_bindings': '<Bindings>\n<Binding name="CLICK BindC:LeftButton" header="BIND_HEADER_ONCE"></Binding>\n'
+                                       '<Binding name="CLICK BindD:LeftButton"></Binding>\n</Bindings>\n'}, None),
+    'bind_default_key': ({'Core.lua': 'BINDING_HEADER_BIND_DEFAULT_KEY = "Key"\n',
+                          '_bindings': '<Bindings>\n<Binding name="CLICK BindE:LeftButton" header="BIND_DEFAULT_KEY" default="F7"></Binding>\n</Bindings>\n'},
+                         'sets a default key (F7)'),
     'opt_wipes_data': ({'Core.lua': OPTS.format(name='opt_wipes_data', store='db["pins"]', wipe='"scale"',
                                                  wtarget='db.settings')}, 'turning the option "Show pins" off and on (opt_wipes_data/Core.lua:14) removed opt_wipes_dataDB.pins'),
     'reset_wipes_data': ({'Core.lua': OPTS.format(name='reset_wipes_data', store='db.settings.pins', wipe='"scale", "trackerPos"',
@@ -426,6 +437,9 @@ def make(root, name, files):
     names = [k for k in files if not k.startswith('_')] + ([files['_toc_extra']] if '_toc_extra' in files else [])
     with open(os.path.join(d, name + '.toc'), 'w') as f:
         f.write(TOC.format(name=name, files='\n'.join(names)))
+    if '_bindings' in files:   # (Bindings.xml: the game loads it without a .toc line)
+        with open(os.path.join(d, 'Bindings.xml'), 'w') as f:
+            f.write(files['_bindings'])
     for k, v in files.items():
         if not k.startswith('_'):
             os.makedirs(os.path.dirname(os.path.join(d, k)), exist_ok=True)
@@ -482,6 +496,27 @@ Table = {
                           ('deprecated_list_indented', {'IsSpellKnown', 'IsPlayerSpell', 'getglobal', 'GetActionTexture'} <= listed,
                            'the list lacks indented definitions')):
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' {why}'))
+        bad += not ok
+    return bad
+
+
+def bindheader_cases(root):
+    """21 Dec (Guide 0.3.152, Jun's FrameXML.log): a binding header another addon of ours already names clashes in game
+    as one named twice does. The addon under test names GATEHEAD; our other addon (--ours) names it too, or another."""
+    bad = 0
+    for name, theirs, want in (('bind_header_clash', 'GATEHEAD', True), ('bind_header_other', 'GATEOTHER', False)):
+        area = os.path.join(root, name)
+        d = make(os.path.join(area, 'mine'), 'GateHead', {'Core.lua': 'BINDING_HEADER_GATEHEAD = "Gate"\n',
+             '_bindings': '<Bindings>\n<Binding name="CLICK GateHeadA:LeftButton" header="GATEHEAD"></Binding>\n</Bindings>\n'})
+        make(os.path.join(area, 'ours'), 'GateTheirs', {'Core.lua': 'local y = 2\n',
+             '_bindings': '<Bindings>\n<Binding name="CLICK GateTheirsA:LeftButton" header="' + theirs + '"></Binding>\n</Bindings>\n'})
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--ours', os.path.join(area, 'ours'), '--json', out],
+                       capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any('binding header GATEHEAD is also named by GateTheirs' in e for e in r['errors'])
+        ok = got == want and (r['pass'] != want)
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' errors: {r["errors"]}'))
         bad += not ok
     return bad
 
@@ -552,7 +587,8 @@ def main():
         bad += stale_cases(root)
         bad += extract_cases()
         bad += mutrun_cases(root)
-    n = len(CASES) + 4 + 7
+        bad += bindheader_cases(root)
+    n = len(CASES) + 4 + 7 + 2
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
