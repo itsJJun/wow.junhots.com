@@ -129,7 +129,12 @@ def check_picks(W, tmp):
     if site.returncode != 0 or addon.returncode != 0:
         fails.append('picks: the site page or jj Gear could not be run (above)'); return
     places = json.load(open(os.path.join(PUB, 'item/data/g.json')))['p']
-    stats, ex = compare(json.load(open(so)), json.load(open(ao)), places)
+    got = json.load(open(so))
+    # a slot the sim never tried is filled by score, never left empty: rogues and warriors have a bow, gun or thrown weapon (22 Dec)
+    none = [k for k, rows in got.items() if k.split(':')[0] in ('ROGUE', 'WARRIOR') and int(k.split(':')[3]) >= 20 and k.split(':')[4] == str(DEFAULT_SRC)
+            and not any(NAME[r['name']] == 'ranged' and r['id'] for r in rows)]
+    if none: fails.append('picks: no ranged weapon for %d rogue and warrior lists, e.g. %s' % (len(none), none[:3]))
+    stats, ex = compare(got, json.load(open(ao)), places)
     bad = stats['different item'] + stats['different score'] + stats['different source'] + stats['no list in jj Gear']
     print('picks: %d cases, %d slots: %d differ (%s)' % (len(cases), stats['slots'], bad,
           ', '.join('%s %d' % (k, v) for k, v in sorted(stats.items()) if k != 'slots') or 'none'))

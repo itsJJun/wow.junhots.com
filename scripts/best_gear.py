@@ -21,6 +21,8 @@ Rules both sides follow (db.js pick, jj Gear Best.lua ns.ShownRow):
   - the pick for a slot is best.json's where that list has one and the item is open to you (your class can wear it at
     that level, a way to get it that your filters allow, your side, class and race); otherwise the highest score among
     the items open to you (Gear upgrades' score), ties to the lower level, then the lower item id
+  - a 0 in the list for any slot but the hands = the sim never tried that slot (ranged for rogues, warriors and relic
+    classes, trinkets before 20): the highest score there too (22 Dec, jj Gear 0.2.62)
   - with no best.json list (tanks, healers, Survival melee: their sims don't judge leveling speed): the score picks
     every slot, weapons by the setup whose hands score most
   - the way named is the easiest open one: lowest level, then quest, boss, any monster, vendor, crafted, rare, world drop
