@@ -435,6 +435,13 @@ def run_hands(lua_src):
     check('a later bag change reads none of them again', (get('READS'), get('hands()')), (0, WANT))
     ex('DATA = false; fire("BAG_UPDATE_DELAYED"); wait()')
     check('stats the game has not loaded: the saved ones stay', get('hands()'), WANT)
+    # reviewer 22 Dec: the link carries your level and spec, so after a level-up the saved one was looked for in vain
+    ex('KEEP = {}; for i, l in pairs(BAGS) do KEEP[i] = l; BAGS[i] = l:gsub(":60:1490:", ":61:266:") end; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('... after a level-up and with another spec too', get('hands()'), WANT)
+    ex('for i, l in pairs(KEEP) do BAGS[i] = l end')
+    ex('DATA = true; BAGS[1] = BAGS[1]:gsub("12761", "12999"); fire("BAG_UPDATE_DELAYED"); wait()')
+    check('another roll of the same weapon is another item', get('hands()'), WANT.replace('12761', '12999'))
+    ex('BAGS[1] = KEEP[1]; fire("BAG_UPDATE_DELAYED"); wait(); DATA = false')
     ex('BAGS[8] = L(901, ROLL .. "321", "Orb of the Eagle"); fire("BAG_UPDATE_DELAYED"); wait()')
     check('a new one the game has not loaded is not saved with no stats', get('hands()'), WANT)
     ex('DATA = true; fire("BAG_UPDATE_DELAYED"); wait()')
