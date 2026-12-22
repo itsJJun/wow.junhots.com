@@ -72,10 +72,12 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    name that did not exist) as a catch: every mutation of three releases read CAUGHT with no test run.
                    mutrun.py refuses a missing or failing test, a test that can't run after the change, a change not
                    in the file once or changing nothing; it counts a real catch, names a miss, always puts the line back
+  picture_odd      22 Dec: jj Map's stairs marks (way_up.tga, way_down.tga) are 32 x 20: a side that is no power of two,
+                   which old clients draw as solid green (a warning: not seen on Forever); _blp: the same; _ok: 32 x 64
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
                    a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
-import json, os, re, subprocess, sys, tempfile, zipfile
+import json, os, re, struct, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
@@ -607,6 +609,28 @@ def stale_cases(root):
     return bad
 
 
+def picture_cases(root):
+    """22 Dec: jj Map's stairs marks on the dungeon maps are 32 x 20; old clients draw such a picture as solid green."""
+    bad = 0
+    for name, file, w, h, want in (('picture_odd', 'way_up.tga', 32, 20, True), ('picture_odd_blp', 'mark.blp', 48, 64, True),
+                                   ('picture_ok', 'way_up.tga', 32, 64, False)):
+        d = make(root, name, {'Core.lua': 'local x = 1\n'})
+        os.makedirs(os.path.join(d, 'media'))
+        with open(os.path.join(d, 'media', file), 'wb') as f:
+            if file.endswith('.tga'):
+                f.write(bytes([0, 0, 2]) + bytes(9) + struct.pack('<HHBB', w, h, 32, 8) + bytes(w * h * 4))
+            else:
+                f.write(b'BLP2' + struct.pack('<IBBBBII', 1, 2, 8, 7, 0, w, h) + bytes(1024))
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any(f'media/{file} ({w} x {h})' in x for x in r['warnings'])
+        ok = got == want and r['pass']
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]} errors: {r["errors"]}'))
+        bad += not ok
+    return bad
+
+
 def accent_cases(root):
     """22 Dec (Jun picked the final jjWoW logo): every jjWoW toc Title colours "jj" with the one logo accent
     (rename.ACCENT). A warning while the addons catch up; the old gold accent or no colour warns, the accent is quiet."""
@@ -1097,8 +1121,9 @@ def main():
         bad += together_cases(root)
         bad += stop_cases(root)
         bad += accent_cases(root)
+        bad += picture_cases(root)
         bad += kit_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 3 + 5
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 3 + 5 + 3
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
