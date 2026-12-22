@@ -287,13 +287,46 @@ html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(
 .ws-up h3 { margin: 1px 0 3px; font-size: 15px; }
 .ws-up p { margin: 0; color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
 .ws-up a { color: var(--accent); }
-/* home: the two latest updates as picture cards, big enough to read (board review 5 Dec: the thumbnail was too small) */
-.ws-latest .ws-ups { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; gap: 14px; }
-.ws-latest .ws-up { grid-template-columns: 1fr; gap: 10px; padding: 10px 10px 14px; }
-.ws-latest .ws-up > img { width: 100%; height: auto; aspect-ratio: 2 / 1; object-position: top center; }
-.ws-latest .ws-up > div { padding: 0 4px; }
-.ws-latest .ws-up .ws-upic { display: none; }
-@media (max-width: 760px) { .ws-latest .ws-ups { grid-template-columns: 1fr; } }
+/* Home's Patch notes (22 Dec): the newest day of Blizzard's hotfix post, then the days before it (src/notes.js draws it).
+   Sized by its own width, so it works full width and in half a page. */
+.ws-pn { container: ws-pn / inline-size; }
+.ws-pnb { display: grid; gap: 18px 44px; align-items: start; font-size: 14.5px; }
+.ws-pn a:not(.ws-pngo), .ws-pn a:not(.ws-pngo) * { text-decoration: none !important; }
+.ws-pn a { color: inherit; }
+.ws-pn .n { margin-left: auto; white-space: nowrap; color: var(--muted); font: 400 13px/1.4 var(--body); font-variant-numeric: tabular-nums; }
+.ws-pn .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ws-pn img { border-radius: 4px; display: block; }
+.ws-pnme { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--gold-line); border-radius: 6px; background: var(--panel); }
+.ws-pnme[hidden] { display: none; }
+.ws-pnme b { color: var(--gold); font-weight: 600; }
+.ws-pnt { min-width: 0; }
+.ws-pn h3 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 6px; font: 400 14px/1.4 var(--body); color: var(--muted); }
+.ws-pnt h3 time { font: 400 24px/1.2 var(--head); color: var(--ink); }
+.ws-pnt dl { margin: 0; }
+.ws-pnt dl > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 14px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ws-pnt dt { color: var(--muted); }
+.ws-pnt dd { margin: 0; text-wrap: pretty; }
+.ws-pnc { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.ws-pnc > span { display: inline-flex; align-items: center; gap: 7px; }
+.ws-pn a.ws-pngo { display: inline-block; margin-top: 8px; }
+.ws-pn a.ws-pngo:hover, .ws-pno a:hover time, .ws-pnme:hover span:not(.n) { color: var(--gold); }
+.ws-pno ul { list-style: none; margin: 0; padding: 0; }
+.ws-pno a { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.ws-pno time { flex: 0 0 52px; font-variant-numeric: tabular-nums; }
+.ws-pnw { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; min-width: 0; color: color-mix(in srgb, var(--ink) 80%, var(--muted)); }
+.ws-pni { display: inline-flex; gap: 5px; }
+.ws-pni .me img { box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--gold); }
+@container ws-pn (min-width: 860px) {
+  .ws-pnb { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ws-pnme { grid-column: 1 / -1; }
+  .ws-pno h3 { min-height: 29px; align-items: end; }
+}
+@container ws-pn (max-width: 460px) {
+  .ws-pnt dl > div { grid-template-columns: 1fr; gap: 2px; }
+  .ws-pn a.ws-pngo { padding: 10px 0; margin-top: 0; }
+  .ws-pno a { flex-wrap: wrap; gap: 4px 12px; }
+  .ws-pnw { order: 3; flex: 0 0 100%; }
+}
 .ws-utabs { max-width: 880px; position: relative; }
 .ws-utabs > input { position: absolute; opacity: 0; pointer-events: none; }
 .ws-utabs > label { display: inline-flex; align-items: center; gap: 7px; margin: 0 4px 14px 0; padding: 6px 14px; border-radius: 999px; cursor: pointer;
