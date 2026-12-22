@@ -204,6 +204,15 @@ async function settled(pg, quiet = 1500, ms = 15000) {
     });
   }), [quiet, ms]).catch(() => {});
 }
+// Dungeons: pick a race (and class) and wait until the page is drawn for it. It draws once that character's route file is
+// here, so a fixed 300 ms read the old faction's quests on a slow line (22 Dec, live: Upper Blackrock Spire's Alliance chain
+// for an Orc, then a redraw under the next click)
+async function pickChar(pg, race, cls) {
+  if (race) await pg.selectOption('#race', race);
+  if (cls) await pg.selectOption('#cls', cls);
+  const at = () => pg.evaluate(() => { const v = i => document.getElementById(i).value; return (document.getElementById('rt').dataset.id || '').endsWith('-' + v('race') + '-' + v('cls')); });
+  if (!await until(pg, at, 15000)) throw new Error('Dungeons: not drawn for ' + [race, cls].filter(Boolean).join(' ') + ' after 15 s');
+}
 async function until(pg, fn, ms = 6000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await pg.waitForTimeout(150); } return false; }
 
 function pages() {
@@ -1329,7 +1338,7 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/', `filter kept after a reload (${kept}); Intellect or Spirit ${any2}, both ${all2}; Clear shows all ${cleared}`) : fail('dungeon', '/dungeons/', JSON.stringify({ kept, nWant, any2, both, all2, cleared, url: pg.url() }));
     // what your class can use: a Warlock sees no leather, mail, shields, axes or maces in Ragefire Chasm
     await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
-    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(200); await pg.selectOption('#cls', 'Warlock').catch(() => {}); await pg.waitForTimeout(300);
+    await pickChar(pg, 'Orc', 'Warlock');
     if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfw="use"]');
     const wl = await seen(), bad = wl.filter(id => { const f = D.f[id]; return !f || (f[0] === 4 && f[1] >= 2 && f[1] <= 6 && f[2] !== 16) || (f[0] === 2 && ![7, 10, 15, 19].includes(f[1])); });
     const lab = await pg.evaluate(() => (document.querySelector('#lf [data-lfw="use"]') || {}).textContent);
@@ -1417,7 +1426,7 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'Hidden Enemies: 5 steps, "part 1 of 5" ... "part 3 of 5", this quest') : fail('dungeon', '/dungeons/#ragefire-chasm', 'chain: ' + JSON.stringify(he).slice(0, 600));
     // a long chain shows the steps around this quest and "Show all"
     await pg.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
-    await pg.selectOption('#race', 'Human').catch(() => {}); await pg.waitForTimeout(300);
+    await pickChar(pg, 'Human');
     const jb = await chainOf('Jail Break'), shown = jb ? jb.rows.filter(r => r.shown).map(r => r.d) : [];
     jb && jb.all && shown.join() === '10,11,12,13,14a' && jb.rows.length === 20 && jb.btn === 'Show all 19 steps' && /step 12 of 19/.test(jb.h) ? ok('dungeon', '/dungeons/#blackrock-depths', 'Jail Break!: "' + jb.h + '", shows steps ' + shown.join(', ') + ', then "' + jb.btn + '" (one count everywhere)')
       : fail('dungeon', '/dungeons/#blackrock-depths', 'long chain: ' + JSON.stringify(jb).slice(0, 400));
@@ -1437,24 +1446,38 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/#blackrock-depths', `${sweep.n} chains: header total = button total, every step has a place line ("${sweep.note}")`) : fail('dungeon', '/dungeons/#blackrock-depths', 'chain sweep: ' + JSON.stringify(sweep));
     // the Horde Onyxia chain is whole (The Test of Skulls has quest pages since 6 Dec): no gap, and the next step is the chain's first
     await pg.goto(BASE + 'dungeons/#upper-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
-    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    await pickChar(pg, 'Orc');
     const bl = await chainOf('Blood of the Black Dragon'), urd = await pg.evaluate(() => document.getElementById('ready').textContent);
     const blT = bl ? bl.rows.filter(r => /^The Test of Skulls/.test(r.t)) : [];
     bl && !bl.gaps.length && blT.length === 4 && blT.every(r => /^\/quest\/658[2-5]\//.test(r.href)) && /^Warlord's Command/.test(bl.rows[0].t) && /next for you/.test(bl.rows[0].t) && !/Ascension/.test(urd)
       ? ok('dungeon', '/dungeons/#upper-blackrock-spire', `Blood of the Black Dragon Champion: whole chain (${bl.btn}), The Test of Skulls ×4 linked, next for you = Warlord's Command, Ascension not in Pick up first`)
       : fail('dungeon', '/dungeons/#upper-blackrock-spire', 'start gap: ' + JSON.stringify([bl, urd]).slice(0, 600));
     await pg.goto(BASE + 'dungeons/#lower-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
-    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    await pickChar(pg, 'Orc');
     const wc = await chainOf("Warlord's Command");
     if (wc && wc.all) await pg.click('#quests .qrow.open .qc-all');
     const wg = await pg.evaluate(() => { const g = document.querySelector('#quests .qrow.open .qc li.qc-gap'); return g && g.offsetParent !== null ? [g.querySelector('.qc-t').textContent, g.querySelector('a').getAttribute('href'), g.previousElementSibling.textContent] : null; });
     !wg && wc && wc.btn === 'Show all ' + ((qrec(4903) || {}).ch || []).length + ' steps'
       ? ok('dungeon', '/dungeons/#lower-blackrock-spire', "Warlord's Command: the whole chain, " + wc.btn + ', no gap line') : fail('dungeon', '/dungeons/#lower-blackrock-spire', 'Onyxia gap line: ' + JSON.stringify([wg, wc && wc.btn]));
+    // two picks in a row, the first one's route file slower: the last pick stays (22 Dec: the late file put its route on top)
+    {
+      let late = 0;
+      await pg.route(/\/routes\/[^/]*-Human-[^/]*\.json/, async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue().catch(() => {}); });
+      const shot = () => pg.evaluate(() => [document.getElementById('rt').dataset.id, document.getElementById('dhead').innerHTML, document.getElementById('bosses').innerHTML, document.getElementById('quests').innerHTML]);
+      const slow = pg.waitForResponse(r => /-Human-/.test(r.url()), { timeout: 20000 }).then(r => r.finished()).then(() => { late = 1; });
+      await pg.selectOption('#race', 'Human'); await pickChar(pg, 'Orc');
+      await pg.evaluate(() => { window.__draws = 0; new MutationObserver(() => window.__draws++).observe(document.getElementById('quests'), { childList: true }); });
+      const early = !late, s0 = await shot(); await slow; await pg.waitForTimeout(500);
+      const s1 = await shot(), draws = await pg.evaluate(() => window.__draws);
+      early && /-Orc-/.test(s1[0]) && s0.join() === s1.join() && !draws ? ok('dungeon', '/dungeons/', 'Human then Orc, the Human route file 1.5 s late: the page stays the Orc\'s')
+        : fail('dungeon', '/dungeons/', 'a late route file of an earlier pick was drawn on top: ' + JSON.stringify({ early, id: s1[0], draws, same: s0.map((x, i) => x === s1[i]) }));
+      await pg.unroute(/\/routes\/[^/]*-Human-[^/]*\.json/);
+    }
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
-    await ph.selectOption('#race', 'Human').catch(() => {}); await ph.waitForTimeout(300);   // Jail Break! is an Alliance quest
+    await pickChar(ph, 'Human');   // Jail Break! is an Alliance quest
     const tg = await ph.evaluate(() => { const q = [...document.querySelectorAll('#quests .qrow')].find(x => /Jail Break/.test(x.querySelector('.qn').textContent)); if (!q) return null; q.querySelector('.qh').click();
       const t = [...q.querySelectorAll('.tg')].filter(e => e.offsetParent !== null), p = q.querySelector('.qb p');
       return { tags: t.map(e => e.textContent), below: t.every(e => e.getBoundingClientRect().bottom <= p.getBoundingClientRect().top + 1), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
@@ -1589,7 +1612,7 @@ print(json.dumps([
     await pg.locator('#ts button[data-d="stratholme-undead"]').first().click();
     await until(pg, () => pg.evaluate(() => /Stratholme: Undead/.test(document.title)), 6000);
     const b = await read();
-    await pg.selectOption('#cls', 'Mage'); await pg.waitForTimeout(800);
+    await pickChar(pg, '', 'Mage');
     const mg = await pg.evaluate(() => document.getElementById('tsSum').textContent);
     op === 'Jandice Barov' && /3 of 8 drop here/.test(b.sum) && (b.rows.find(r => r.n === 'Dreadmist Leggings') || {}).here && /^Magister's Regalia \(Mage\)/.test(mg)
       ? ok('dungeon', '/dungeons/#stratholme-undead', 'Tier 0: Jandice Barov opens her boss row; "Stratholme: Undead" goes there (3 of 8 here); Mage shows Magister\'s Regalia')
@@ -1599,7 +1622,7 @@ print(json.dumps([
     // phone: every place it drops stays on screen, one per line
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'dungeons/#scholomance', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
-    await ph.selectOption('#race', 'Orc').catch(() => {}); await ph.waitForTimeout(200); await ph.selectOption('#cls', 'Warlock').catch(() => {}); await ph.waitForTimeout(600);
+    await pickChar(ph, 'Orc', 'Warlock');
     // and the counts sit on their own line under the set's name; the heading's 0 is a digit, not the display font's O-like zero
     const pw = await ph.evaluate(() => { const s = [...document.querySelectorAll('#ts .src')], n = document.querySelector('#tsSum .tsn'), z = document.querySelector('#tsSec h2 .num'), r = document.createRange();
       r.selectNodeContents(document.getElementById('tsSum').lastChild); const cnt = r.getBoundingClientRect();
