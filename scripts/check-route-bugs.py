@@ -190,7 +190,7 @@ def a_start_area_first():
         sp = st.get(rid[:-4] if rid.endswith('-opt') else rid)
         if not sp:
             continue
-        far = lambda w: math.hypot(w[1] - sp[1], w[2] - sp[2]) if w[0] == sp[0] else float('inf')
+        far = lambda w: math.hypot(w[1] - sp[1], w[2] - sp[2]) if w[0] == sp[0] else 1e9   # (another continent: 1e9)
         ws = [(i, s) for i, s in enumerate(r['steps']) if s.get('w')]
         if ws and far(ws[0][1]['w']) > 600:
             bad.append('%s: first line %d (%s %s) is %s yd from the start spot' % (rid, ws[0][0] + 1, ws[0][1].get('t'), ws[0][1].get('q') or '', round(far(ws[0][1]['w']))))
