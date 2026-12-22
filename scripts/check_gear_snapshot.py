@@ -168,6 +168,27 @@ function GetSpellDescription(id) READS = READS + 1; if id == 11660 then return "
 ev("LEARNED_SPELL_IN_SKILL_LINE")''')
         t4 = get('(function() local t = db("tips"); local e = type(t) == "table" and rawget(t, 11660); return type(e) == "table" and e.d or "" end)()') or ''
         check('a newly learned spell refreshes the saved tooltips (%s reads, "%s")' % (get('READS'), t4), '640 to 670' in t4)
+    # (1.19) 21 Dec, Jun: "follow the transmog" on Home's 3D character. Each slot's look is saved when it differs from the
+    # worn item (C_Transmog.GetSlotVisualInfo), a hidden slot says so, and a game without transmog keeps the last look.
+    if vt >= (1, 19):
+        ex('''Enum = { TransmogType = { Appearance = 0 }, TransmogModification = { Main = 0 } }
+LOOKS = { [3] = { baseSourceID = 9850, baseVisualID = 1, appliedSourceID = 77001, appliedVisualID = 4501, isHideVisual = false },
+          [5] = { baseSourceID = 2053, baseVisualID = 2, appliedSourceID = 2053, appliedVisualID = 2, isHideVisual = false },
+          [1] = { baseSourceID = 1428, baseVisualID = 3, appliedSourceID = 77344, appliedVisualID = 29124, isHideVisual = true } }
+C_Transmog = { GetSlotVisualInfo = function(loc) assert(loc.type == 0 and loc.modification == 0); return LOOKS[loc.slotID] end }
+C_TransmogCollection = { IsAppearanceHiddenVisual = function(id) return id == 77344 end,
+  GetSourceInfo = function(id) if id == 77001 then return { itemID = 16669, itemModID = 0 } end end }
+ev("PLAYER_LOGOUT")''')
+        look = lambda k: get('(function() local t = db("look"); local e = type(t) == "table" and rawget(t, %d); return type(e) == "table" and (tostring(rawget(e, "s")) .. "/" .. tostring(rawget(e, "v")) .. "/" .. tostring(rawget(e, "i")) .. "/" .. tostring(rawget(e, "h"))) or "none" end)()' % k)
+        check('a transmogged slot saves its look (got %s)' % look(3), look(3) == '77001/4501/16669/nil')
+        check('a slot showing its own item saves no look (got %s)' % look(5), look(5) == 'none')
+        check('a hidden slot is saved as hidden (got %s)' % look(1), look(1) == '77344/29124/nil/1')
+        ex('C_Transmog = nil; ev("PLAYER_LOGOUT")')
+        check('a save while the game answers no transmog keeps the last look (got %s)' % look(3), look(3) == '77001/4501/16669/nil')
+        ex('C_Transmog = { GetSlotVisualInfo = function() error("blocked") end }; ev("PLAYER_LOGOUT")')
+        check('a broken transmog answer keeps the last look, never an error (got %s)' % look(3), look(3) == '77001/4501/16669/nil')
+        ex('C_Transmog = { GetSlotVisualInfo = function(loc) return LOOKS[loc.slotID] end }; SAVED = db("time"); ev("TRANSMOGRIFY_SUCCESS")')
+        check('a new transmog saves again without a gear change (got %s)' % look(3), look(3) == '77001/4501/16669/nil' and get('db("time")') > get('SAVED'))
     return fails
 
 

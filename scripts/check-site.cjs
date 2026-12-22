@@ -3325,6 +3325,27 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- transmog: Home's 3D character wears the transmog jj Snapshot 1.19 saves (21 Dec, Jun: "follow the transmog") ----
+  console.log('transmog: Home character draws your transmog');
+  {
+    const TM = path.join(TMP, 'tm', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TM));
+    // Soldier's Wristguards worn, shown as Felheart Bracers (ItemAppearance 68122, a look only the transmog export has: lp/ pack)
+    fs.writeFileSync(TM, gearText(Math.floor(Date.now() / 1000) - 300).replace('["level"] = 40,', '["level"] = 60,\n["raceId"] = 2,')
+      .replace('GearSnapshotDB = {\n', 'GearSnapshotDB = {\n["look"] = {\n[9] = {\n["s"] = 163073,\n["v"] = 68122,\n},\n},\n'));
+    const pg = await newPage(), got = [];
+    pg.on('response', r => { if (/\/assets\/char\/(looks\.json|lp\/\d+\.bin)$/.test(r.url())) got.push(r.status() + ' ' + r.url().replace(/^.*\/assets\/char\//, '')); });
+    await pg.goto(BASE, { waitUntil: 'load' });
+    await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TM); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape');
+    await until(pg, async () => got.some(g => /lp\//.test(g)), 15000);
+    const lead = await pg.evaluate(() => (document.querySelector('.ws-top.has-char .ws-lead') || {}).textContent || '');
+    const okNet = got.some(g => /^200 looks\.json/.test(g)) && got.some(g => /^200 lp\//.test(g)) && !got.some(g => !/^200 /.test(g));
+    okNet && /transmog from your game files/.test(lead) ? ok('transmog', '/', `transmog look drawn from its pack (${got.join(', ')}); "${lead}"`) :
+      fail('transmog', '/', 'transmog not drawn: ' + JSON.stringify({ got, lead }));
+    pg.errs.length ? fail('transmog', '/', pg.errs.join(' | ')) : ok('transmog', '/', 'no script errors');
+    await pg.context().close();
+  }
+
   // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----
   console.log('looks: item tooltips, open cards, Who\'s levelling tiles');
   {

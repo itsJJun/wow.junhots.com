@@ -1,6 +1,8 @@
 /* WFChar3D: the Gear page's 3D character, drawn from Forever's own game files (export_site.py builds the data).
    var c = WFChar3D.mount(canvas, '/assets/char/');
    c.set({ race: 2, sex: 0, gear: [{ item: 8348 }, { item: 812, slot: 'main' }, ...] })   // wear these (slot 'off' for off-hand)
+   A gear entry may carry look: <ItemAppearance id> (its transmog, drawn from looks.json, falling back to the item) or
+   hide: true (a hidden slot).
    Body by race and sex, the game's idle animation, armor painted on the body, helm/shoulders/weapons/shield on their
    attachment points (weapons put away like the game's character panel). Drag to turn. No WebGL2 -> mount returns null. */
 (function () {
@@ -87,7 +89,7 @@
     var U = {}; ['mvp', 'nm', 'bm', 'tex', 'cut', 'add'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
     var loc = { p: gl.getAttribLocation(pr, 'p'), n: gl.getAttribLocation(pr, 'n'), uv: gl.getAttribLocation(pr, 'uv') };
     var st = { yaw: 0.25, dead: false, t0: performance.now(), want: null, busy: false, dirty: true },
-      body = null, look = null, gtex = new Map(), idx = null, comp = document.createElement('canvas');
+      body = null, look = null, gtex = new Map(), idx = null, lidx = null, comp = document.createElement('canvas');
     function texture(src) {
       var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
       gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t;
@@ -112,8 +114,14 @@
         })).then(function () { return B; });
       });
     }
-    function loadModel(fid) {
-      return cache['m' + fid] || (cache['m' + fid] = pack(base + 'm/' + fid + '.bin').then(function (meta) {
+    // transmog looks the Gear page never needed sit in lp/<n>.bin packs (dm.p, pack_looks.py); every other file is loose
+    function part(dm, key) {
+      if (dm.p == null) return Promise.resolve(null);
+      return pack(base + 'lp/' + dm.p + '.bin').then(function (pk) { return pk.f[key] === undefined ? null : pk.part(pk.f[key]); }, function () { return null; });
+    }
+    function packTex(dm, fid) { return part(dm, 't' + fid).then(function (ab) { return ab ? bitmap(ab) : image(base + 't/' + fid + '.webp'); }); }
+    function loadModel(fid, dm) {
+      return cache['m' + fid] || (cache['m' + fid] = part(dm || {}, 'm' + fid).then(function (ab) { return ab ? unpack(ab) : pack(base + 'm/' + fid + '.bin'); }).then(function (meta) {
         var ms = mesh(meta.part(0), 0, meta.nv, meta.ni, meta.q), M = vao(ms.P, ms.N, ms.T, ms.I, false);
         M.draws = meta.draws; M.fixed = {};
         return Promise.all(meta.draws.map(function (d) {
@@ -123,15 +131,23 @@
         })).then(function () { return M; });
       }));
     }
-    function itemTex(fid) { if (!gtex.has(fid)) gtex.set(fid, image(base + 't/' + fid + '.webp').then(texture, function () { return null; })); return gtex.get(fid); }
+    function itemTex(fid, dm) { if (!gtex.has(fid)) gtex.set(fid, packTex(dm || {}, fid).then(texture, function () { return null; })); return gtex.get(fid); }
     // what the character wears -> geosets on, painted body texture, cloak texture, models on attachment points
     function dress(B, want) {
       var sx = want.sex, rs = B.rs;
-      return (idx || (idx = get(base + 'items.json', 'json'))).then(function (index) {
-        return Promise.all((want.gear || []).map(function (g) {
-          var e = index[g.item]; if (e === undefined) return null;
+      var gear = want.gear || [], tm = gear.some(function (g) { return g.look; });
+      return Promise.all([idx || (idx = get(base + 'items.json', 'json')),
+        tm ? (lidx || (lidx = get(base + 'looks.json', 'json').catch(function () { return {}; }))) : {}]).then(function (r) {
+        var index = r[0], looks = r[1];
+        function wear(g, e) {
+          if (e === undefined || e === null) return Promise.resolve(null);
           var did = Array.isArray(e) ? e[0] : e, sheath = Array.isArray(e) ? e[1] : 0;
           return get(base + 'd/' + (did % 64) + '.json', 'json').then(function (sh) { var dm = sh[did]; return dm ? { g: g, dm: dm, sheath: sheath } : null; }, function () { return null; });
+        }
+        // a transmog look (ItemAppearance id from jj Snapshot 1.19) first, then the worn item; a hidden slot shows nothing
+        return Promise.all(gear.map(function (g) {
+          if (g.hide) return null;
+          return wear(g, g.look ? looks[g.look] : undefined).then(function (w) { return w || wear(g, g.item ? index[g.item] : undefined); });
         }));
       }).then(function (worn) {
         worn = worn.filter(Boolean).sort(function (a, b) { return PAINT.indexOf(a.dm.inv) - PAINT.indexOf(b.dm.inv); });
@@ -144,7 +160,7 @@
             if (B.ids.has(want)) on.add(want); else if (g === 15 && B.ids.has(1502)) on.add(1502);
           });
           if (dm.hide && dm.hide[rs]) dm.hide[rs].forEach(function (g) { hide.add(g); });
-          if (dm.cape && (dm.cape[sx] || dm.cape[0])) cape = itemTex(dm.cape[sx] || dm.cape[0]);
+          if (dm.cape && (dm.cape[sx] || dm.cape[0])) cape = itemTex(dm.cape[sx] || dm.cape[0], dm);
           (dm.m || []).forEach(function (m, k) {
             var fid = typeof m.f === 'object' ? m.f[rs] : m.f, at = null;
             if (!fid) return;
@@ -153,14 +169,14 @@
             else if (SHEATH[w.sheath]) at = SHEATH[w.sheath][w.g.slot === 'off' || dm.inv === 22 || dm.inv === 23 || (dm.inv === 15 || dm.inv === 26) ? 1 : 0];
             if (at === null || !meta.att[at]) return;
             var ti = m.t[sx] || m.t[0];
-            jobs.push(Promise.all([loadModel(fid), ti ? itemTex(ti) : null]).then(function (r) { parts.push({ M: r[0], tex: r[1], at: at }); }, function () { }));
+            jobs.push(Promise.all([loadModel(fid, dm), ti ? itemTex(ti, dm) : null]).then(function (r) { parts.push({ M: r[0], tex: r[1], at: at }); }, function () { }));
           });
         });
         hide.forEach(function (g) { group(g); });
         if (cape === null) group(15);
         // body texture: the bare skin, then each armor piece's section pictures (game order)
         var bi = B.img.t1, secs = meta.secs, paint = [];
-        worn.forEach(function (w) { (w.dm.sec || []).forEach(function (s) { var f = s[1 + sx] || s[2 - sx]; if (secs[s[0]] && f) paint.push([s[0], image(base + 't/' + f + '.webp').catch(function () { return null; })]); }); });
+        worn.forEach(function (w) { (w.dm.sec || []).forEach(function (s) { var f = s[1 + sx] || s[2 - sx]; if (secs[s[0]] && f) paint.push([s[0], packTex(w.dm, f).catch(function () { return null; })]); }); });
         return Promise.all([Promise.all(paint.map(function (p) { return p[1]; })), cape, Promise.all(jobs)]).then(function (r) {
           var t1 = null;
           if (bi) {

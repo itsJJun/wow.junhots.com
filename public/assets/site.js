@@ -1005,11 +1005,14 @@
   function snapLook(t) {
     var m = /GearSnapshotDB\s*=\s*\{/.exec(t); if (!m) return null;
     var db; try { db = luaTable(t, m.index); } catch (e) { return null; }
-    var gear = [], g = db.gear || {};
-    Object.keys(g).forEach(function (k) { var e = g[k], id = e && +e.id; if (!id || !C3_SLOT.hasOwnProperty(k)) return; var it = { item: id }; if (C3_SLOT[k]) it.slot = C3_SLOT[k]; gear.push(it); });
+    var gear = [], g = db.gear || {}, lk = db.look || {}, tm = 0;
+    // (21 Dec, jj Snapshot 1.19) a slot's transmog (look.v = ItemAppearance id) or hidden slot (look.h) wins over the worn item
+    var dress = function (it, k) { var L = lk[k]; if (!L) return it; if (+L.h) { it.hide = true; tm++; } else if (+L.v) { it.look = +L.v; tm++; } return it; };
+    Object.keys(g).forEach(function (k) { var e = g[k], id = e && +e.id; if (!id || !C3_SLOT.hasOwnProperty(k)) return; var it = { item: id }; if (C3_SLOT[k]) it.slot = C3_SLOT[k]; gear.push(dress(it, k)); });
+    [4, 19].forEach(function (k) { var L = lk[k]; if (L && +L.v && !+L.h) gear.push(dress({ item: 0 }, k)); });   // shirt, tabard: only a transmog (the file has no worn ones)
     var tabs = C3_TABS[db['class']] || [], spec = typeof db.spec === 'string' ? db.spec : '', best = 0;
     if (!spec && db.talents) Object.keys(db.talents).forEach(function (k) { var pts = +(db.talents[k] && db.talents[k].points) || 0; if (pts > best && tabs[+k - 1]) { best = pts; spec = tabs[+k - 1]; } });
-    return { top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, spec: spec, time: db.time }, gear: gear };
+    return { top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, spec: spec, time: db.time, tm: tm }, gear: gear };
   }
   // My character (wf-char, which Home's next steps, Rares, Class spells and the census read) follows your jj Snapshot file:
   // each newly loaded file sets its level and class (8 Dec, Jun at level 60: Home still said "Warlock 35, Level 35 to 60"
@@ -1051,7 +1054,8 @@
         var when = +v.time ? new Date(v.time * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
         $('.ws-eb', top).textContent = 'Your character';
         $('.ws-h', top).textContent = (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls;
-        $('.ws-lead', top).textContent = [spn, when && 'gear from your game files, ' + when].filter(Boolean).join(' · ');
+        $('.ws-lead', top).textContent = [spn, when && (v.tm ? 'transmog' : 'gear') + ' from your game files, ' + when].filter(Boolean).join(' · ');
+        $('canvas', box).setAttribute('aria-label', 'Your character wearing your ' + (v.tm ? 'transmog' : 'gear') + '. Drag to turn.');
         box.hidden = false; top.classList.add('has-char');
         var st = $('.ws-start'); if (st) $('.ws-top-main', top).appendChild(st);
       };
