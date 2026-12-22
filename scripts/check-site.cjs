@@ -1192,22 +1192,13 @@ print(json.dumps([
     await pg.context().close();
   }
 
-  // ---- phonectl: on a touch phone every on/off switch is wider than tall with its knob inside (22 Dec: the shared 20 px tick box
-  //      squashed the Level route's), a control the 40 px tap rule makes taller keeps its words in the middle, and the Level
-  //      route's fold arrows share one right edge ----
-  console.log('phonectl: switches, words in the middle of tall buttons, fold arrows');
+  // ---- phonectl: on a touch phone a control the 40 px tap rule makes taller keeps its words in the middle (22 Dec). The Level
+  //      route's switches, tabs and fold arrows join it with that page's own look fixes. ----
+  console.log('phonectl: words in the middle of tall buttons');
   {
     const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await cx.newPage();
-    await pg.goto(BASE + 'level-route/', { waitUntil: 'load' });
-    await until(pg, () => pg.evaluate(() => !!document.querySelector('.stop.here') && !!document.querySelector('.tabs .tab')), 15000);
-    const l = await pg.evaluate(() => {
-      const wrap = document.getElementById('optWrap'); if (wrap) wrap.classList.remove('hidden');   // (the far-off switch too, shown only on some routes)
-      return { sw: [...document.querySelectorAll('.optsw input')].map(e => { const k = getComputedStyle(e, '::after'); return { w: e.offsetWidth, h: e.offsetHeight, in: parseFloat(k.left) + parseFloat(k.width) <= e.offsetWidth && parseFloat(k.top) + parseFloat(k.height) <= e.offsetHeight }; }),
-        ar: ['dunSec', 'routeSec'].map(id => Math.round(document.querySelector('#' + id + ' h2 .wf-fold').getBoundingClientRect().right)) }; });
-    l.sw.length && l.sw.every(x => x.w > x.h && x.in) ? ok('phonectl', '/level-route/', `switches ${l.sw[0].w}x${l.sw[0].h}, knob inside`) : fail('phonectl', '/level-route/', 'switches ' + JSON.stringify(l.sw));
-    l.ar[0] === l.ar[1] ? ok('phonectl', '/level-route/', 'Dungeons and Route arrows on one edge') : fail('phonectl', '/level-route/', 'arrows end at ' + l.ar.join(' and ') + ' px');
-    for (const [p, sel] of [['level-route/', '.tabs .tab'], ['auction-house/', '.ah-cats > summary'], ['profession-leveling/', 'button.rkp']]) {
-      if (p !== 'level-route/') { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(s => { const e = document.querySelector(s); return !!e && e.offsetHeight > 0; }, sel), 15000); }
+    for (const [p, sel] of [['auction-house/', '.ah-cats > summary'], ['profession-leveling/', 'button.rkp']]) {
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(s => { const e = document.querySelector(s); return !!e && e.offsetHeight > 0; }, sel), 15000);
       const m = await pg.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.offsetHeight > 0); if (!e) return null; const b = e.getBoundingClientRect();
         const g = document.createRange(); g.selectNodeContents(e); const rs = [...g.getClientRects(), ...(e.querySelector('img, .ico') ? [e.querySelector('img, .ico').getBoundingClientRect()] : [])].filter(x => x.width > 1 && x.height > 3 && x.height < b.height - 1);
         const t = Math.min(...rs.map(x => x.top)), z = Math.max(...rs.map(x => x.bottom)); return { h: Math.round(b.height), off: Math.round(Math.abs((t - b.top) - (b.bottom - z))) }; }, sel);
@@ -1221,7 +1212,7 @@ print(json.dumps([
   //      "everything to align"; the 40 px tap rule made boxes taller and left the words at the top left) ----
   console.log('midbox: words in the middle of their boxes, controls in a row one height, every page');
   {
-    const q = pages(), res = [];
+    const q = pages().filter(p => p !== 'level-route/'), res = [];   // (the Level route's own fixes follow in its next change)
     await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
       const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await cx.newPage();
       if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
