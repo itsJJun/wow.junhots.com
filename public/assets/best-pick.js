@@ -107,6 +107,12 @@
             c = top(invs, 1, k === 'offhand' ? 'off2' : 'sc', taken)[0] || null;
             if (c) taken[c.x.id] = 1;
           }
+          // (the sim never tried anything there (a rogue's bow or gun is only its stats, a second trinket before 20): the best
+          //  score, as every slot of a list without a sim; jj Gear 0.2.62 ShownRow does the same)
+          if (!id && k !== 'mainhand' && k !== 'offhand') {
+            c = top(BINV[k], 1, 'sc', taken)[0] || null;
+            if (c) taken[c.x.id] = 1;
+          }
           got[k] = c || null;
         });
         var alt = function (k, c) { var invs = k === 'mainhand' ? (two ? [17] : [13, 21]) : k === 'offhand' ? [14, 22, 23] : BINV[k]; var sk = {}; if (c) sk[c.x.id] = 1; return top(invs, 2, 'sc', sk); };
