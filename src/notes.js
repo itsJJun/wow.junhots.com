@@ -28,7 +28,8 @@ const text = s => s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => {
   return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m;
 }).replace(/\s+/g, ' ');
 const WORDS = 14;
-const start = s => { const w = s.trim().split(' '); return w.length > WORDS ? w.slice(0, WORDS).join(' ').replace(/[,;:.]$/, '') + '…' : w.join(' '); };
+// "Fixed an issue where X" -> "Fixed: X": the words that matter fit on the line. Every other sentence stays as Blizzard wrote it
+const start = s => { const w = s.trim().replace(/^Fixed an? (?:issue|bug) where /, 'Fixed: ').split(' '); return w.length > WORDS ? w.slice(0, WORDS).join(' ').replace(/[,;:.]$/, '') + '…' : w.join(' '); };
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 // The post's page -> [{d, n, s, u}], newest first. Throws when it does not look like the hotfix post.
@@ -148,7 +149,7 @@ const short = d => +d.slice(8) + ' ' + mon(d).slice(0, 3);
 const n1 = n => n + ' change' + (n === 1 ? '' : 's');
 const link = (u, d) => esc(u + (d ? '#:~:text=' + encodeURIComponent(mon(d) + ' ' + +d.slice(8) + ', ' + d.slice(0, 4)) : ''));   // the browser scrolls to that day
 const out = ' target="_blank" rel="noopener"';
-const NICK = [[/^Dungeons/, 'Dungeons'], [/^Enemies/, 'Enemies'], [/^Player versus/, 'PvP'], [/^Items/, 'Items'], [/Interface$/, 'Interface'], [/Fishing/, 'Fishing'], [/^Legacy/, 'Legacy'], [/^Races/, 'Races']];
+const NICK = [[/^Dungeons/, 'Dungeons'], [/^Enemies/, 'Enemies'], [/^Player versus/, 'PvP'], [/^Items/, 'Items'], [/Interface$/, 'Interface'], [/Fishing/, 'Fishing'], [/^Legacy/, 'Legacy'], [/^Races/, 'Races'], [/^Customer/, 'Support']];
 const nick = a => (NICK.find(n => n[0].test(a)) || [0, a])[1];
 const row = (attr, cls, name, d, u, line) => '<a class="ws-pnr"' + attr + ' href="' + link(u, d) + '"' + out + ' title="' + esc(line) + '">'
   + '<span class="ic">' + (cls ? '<img src="/assets/icons/classicon_' + cls.toLowerCase() + '.webp" alt="" width="28" height="28" loading="lazy">' : '') + '</span>'
