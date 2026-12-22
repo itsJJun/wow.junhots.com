@@ -526,6 +526,15 @@ html.ws-site .ws-wait [data-ws-later], html.ws-site .ws-wait [data-ws-later] ~ *
 /* the page waits for today's auction prices: say so, but only when they take a moment */
 html.ws-site .ws-wait-ah.ws-wait::after { content: "Getting today's prices"; color: var(--muted); font-size: 14px; animation: ws-late .3s .5s both; }
 @keyframes ws-late { from { opacity: 0; } to { opacity: 1; } }
+/* today's prices can't be reached (site.js "Today's prices"): one quiet line under the page's title */
+html.ws-site.ws-px-off .ws-wait-ah.ws-wait::after { content: none; }
+html.ws-site.ws-px-off .ws-load { display: none !important; }
+html.ws-site .ws-nopx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; color: var(--ink); font-size: 14px; }
+html.ws-site .ws-nopx button { font: inherit; font-size: 13px; font-weight: 600; min-width: 92px; min-height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink); cursor: pointer; }
+html.ws-site .ws-nopx button:hover { border-color: var(--accent); }
+html.ws-site .ws-nopx button:disabled { color: var(--muted); cursor: default; border-color: var(--line2); }
+@media (pointer: coarse) { html.ws-site .ws-nopx button { min-height: 40px; } }
+@media (max-width: 899px) { html.ws-site .ws-nopx { flex-wrap: nowrap; justify-content: space-between; } html.ws-site .ws-nopx button { flex: none; } }
 html.ws-site body > .ws-wait { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }   /* (the footer waits below the screen too) */
 @media (max-width: 899px) { html.ws-site body > .ws-wait { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
 html.ws-site .optsw.dsw.on input { background: var(--accent) !important; }
