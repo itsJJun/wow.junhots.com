@@ -8,7 +8,7 @@
      pts     the usual price of each day (up to 14), then now: the trend line
      spd     sold per day: our own count after 3 full days, else tsmSpd (TSM region data) when given; spdSrc 'ours' / 'tsm'
      supply  days until what is listed now would sell out at that rate
-   WSTREND.chg(ch, label) -> '▲ +5%' / '▼ -1%' html;  WSTREND.spark(pts) -> small svg line;  WSTREND.days(supply) -> '4 days'
+   WSTREND.chg(ch, label, buy) -> '▲ +5%' / '▼ −1%' html;  WSTREND.spark(pts) -> small svg line;  WSTREND.days(supply) -> '4 days'
    WSTREND.speed(t) -> {k: 'fast'|'ok'|'slow', label: 'Fast'|'OK'|'Slow'} or null: how fast it sells (see SPEED below) */
 (function () {
   if (window.WSTREND) return;
@@ -34,10 +34,12 @@
       supply: spd > 0 ? listed / spd : null
     };
   }
-  function chg(ch, label) {
+  // colour = good or bad for YOU: buying (buy = true) cheaper than usual is green and dearer amber, selling the other way round
+  // (board, 22 Dec: "-16%" stood red beside a green "Buy now"). Under 3% either way is grey.
+  function chg(ch, label, buy) {
     if (ch === null || ch === undefined || !isFinite(ch)) return '<span class="wst-ch">–</span>';
     var r = Math.round(ch), up = r > 0, dn = r < 0;
-    return '<span class="wst-ch' + (up ? ' up' : dn ? ' dn' : '') + '">' + (up ? '▲ +' : dn ? '▼ ' : '') + (Math.abs(r) > 999 ? (up ? '999+' : '-999') : r) + '%' +
+    return '<span class="wst-ch' + (Math.abs(r) < 3 ? '' : up !== !!buy ? ' gd' : ' bd') + '">' + (up ? '▲ +' : dn ? '▼ −' : '') + (Math.abs(r) > 999 ? '999' + (up ? '+' : '') : Math.abs(r)) + '%' +
       (label ? ' <small>' + label + '</small>' : '') + '</span>';
   }
   // SPEED: Fast = everything listed sells within 2 days and 5+ sell a day; Slow = takes over 7 days, or under 1 sells a day; else OK
@@ -63,7 +65,7 @@
     return x < 1 ? 'under 1 day' : n === 1 ? '1 day' : n < 999 ? n + ' days' : '999+ days';
   }
   var css = '.wst-ch{font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap;color:var(--muted)}' +
-    '.wst-ch.up{color:var(--good)}.wst-ch.dn{color:var(--bad)}' +
+    '.wst-ch.gd{color:#7fd36a}.wst-ch.bd{color:#e8a35c}html[data-theme="light"] .wst-ch.gd{color:#237431}html[data-theme="light"] .wst-ch.bd{color:#9c4a14}' +
     '.wst-sp{display:inline-block;vertical-align:middle;overflow:visible}.wst-sp path{fill:none;stroke:var(--muted);stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}' +
     '.wst-sp circle{fill:var(--accent)}.wst-sp.none{width:64px;height:18px}.wst-ch small{font-size:11px;color:var(--muted)}' +
     '.wst-spd{font-weight:600}.wst-spd.fast{color:var(--good)}.wst-spd.slow{color:var(--bad)}';

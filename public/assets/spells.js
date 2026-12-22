@@ -105,7 +105,7 @@
       var a = parseFloat(r[6][f]), b = parseFloat(r[5][f]);
       if (f === 0 && a && b && /mana|rage|energy|health/i.test(r[5][f])) return r[5][f].replace(/^[\d.]+\s*/, '').toLowerCase() + ' cost ' + (b > a ? '+' : '−') + Math.abs(b - a);
       if (f === 1) return 'cast ' + (r[6][f] || 'none').replace(/ cast$/, '') + ' → ' + (r[5][f] || 'none').replace(/ cast$/, '');
-      if (f === 2) return 'cooldown ' + (r[6][f] || 'none') + ' → ' + (r[5][f] || 'none');
+      if (f === 2) return 'cooldown ' + (r[6][f] || 'none').replace(/ cooldown$/, '') + ' → ' + (r[5][f] || 'none').replace(/ cooldown$/, '');
     }
     var seg = function (t) { var o = []; String(t || '').replace(/\u0001([^\u0002]*)\u0002/g, function (m, x) { o.push(x); }); return o; };
     var num = function (l) { return l.every(function (x) { return /^\d+(\.\d+)?%?\.?$/.test(x.trim()); }); };

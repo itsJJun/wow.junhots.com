@@ -40,7 +40,7 @@
 .tc-tag.s, .tc-tag.w { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line2); }
 .tc-why { font-size: 12px; color: var(--muted); align-self: center; }
 .tip > p mark { color: #9fe39a; background: #5fd16a1f; border-radius: 2px; padding: 0 2px; }
-.tc-cl { flex-basis: 100%; margin-top: 4px; padding: 6px 8px; border-radius: 4px; background: #00000040; box-shadow: inset 2px 0 0 #5a4a36; }
+.tc-cl { flex-basis: 100%; margin-top: 6px; }
 .tc-cl b { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
 .tc-cl p { margin: 2px 0 0; color: var(--muted); }
 .tip .tc-cl p mark { color: var(--ink); font-weight: 600; background: none; padding: 0; }
@@ -51,4 +51,4 @@ html.ws-site[data-theme="light"] .tc-now mark { color: #1a7f0e; background: #1a7
 html.ws-site[data-theme="light"] .tc-btn[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, #8e6427 16%, var(--panel)); box-shadow: inset 0 -2px 0 #8e6427; border-color: #8e6427; }
 html.ws-site[data-theme="light"] { --tc-chg: #9a6a12; --tc-new: #1f6fb2; --tc-gone: #a2493a; }
 html.ws-site[data-theme="light"] .tip > p mark { color: #1a7f0e; background: #1a7f0e14; }
-html.ws-site[data-theme="light"] .tc-cl { background: #0000000a; box-shadow: inset 2px 0 0 #c8b597; }
+

@@ -249,7 +249,7 @@
     if (st.p > pages) st.p = pages;
     var rows = all.slice((st.p - 1) * PER, st.p * PER);
     var head = '<thead><tr>' + th('name', 'Item', 'w-n') + (gear ? th('lv', 'Level', 'w-lv', 'The level you need to use it') : '') + th('price', 'Price', 'w-p', 'The cheapest buyout for one, right now') +
-      th('vs', 'vs usual', 'w-v', 'Right now against its usual price (the middle of the last 7 days\' typical prices)') +
+      th('vs', 'vs usual', 'w-v', 'Right now against its usual price (the middle of the last 7 days\' typical prices). Green: cheaper than usual, good to buy. Amber: dearer than usual, good to sell') +
       th('listed', 'Listed', 'w-l', 'How many are listed right now') + '<th class="w-sp" title="Its typical price each day, for the last 14 days, then now">14 days</th></tr></thead>';
     var body = rows.map(function (x) {
       var sel = x.id === st.i;
