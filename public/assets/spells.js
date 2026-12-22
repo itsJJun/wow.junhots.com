@@ -157,8 +157,8 @@
     var lvs = Object.keys(groups).map(Number).sort(function (a, b) { return a - b; });
     var n = IDX[S.c] || [D.s.length, 0, 0], nC = D.s.filter(function (s) { return s[3] === 'c'; }).length, nN = D.s.filter(function (s) { return s[3] === 'n'; }).length;
     var nowCost = 0; if (lv) D.s.forEach(function (s) { s[4].forEach(function (r) { if (r[1] <= lv && r[2]) nowCost += r[2]; }); });
-    var html = '<div class="cs-head"><span class="cs-crest">' + ic('classicon_' + S.c.toLowerCase()) + '</span><div><h1>' + esc(c[1]) + ' spells</h1>' +
-      '<p class="cs-meta">' + n[0] + ' trainer spells on WoW Forever · <b>' + nC + '</b> changed from Classic · <b>' + nN + '</b> new</p></div></div>' +
+    var html = '<header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic('classicon_' + S.c.toLowerCase()) + '</span><div><h1>' + esc(c[1]) + ' spells</h1>' +
+      '<p class="ws-pl">' + n[0] + ' trainer spells on WoW Forever · <b>' + nC + '</b> changed from Classic · <b>' + nN + '</b> new</p></div></header>' +
       '<div class="cs-cls" role="tablist" aria-label="Class">' + CL.map(function (x) {
         return '<button type="button" role="tab" data-c="' + x[0] + '" aria-selected="' + (x[0] === S.c) + '" style="--cc:' + x[2] + '" title="' + x[1] + '">' + ic('classicon_' + x[0].toLowerCase()) + '<span>' + x[1] + '</span></button>';
       }).join('') + '</div>' +

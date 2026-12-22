@@ -19,7 +19,7 @@ HUNTER = {
     # header: the small icon on the class crest, one more tag (icon, label, value), the tab icons
     'hero': {'crest': 'ability_hunter_beasttaming', 'tag': ['ability_hunter_animalhandler', 'Big button', 'Summon Hawk from 25'],
              'tabs': {'rotation': 'ability_hunter_quickshot', 'gear': 'inv_weapon_bow_08'},
-             'sub': 'What to do at every level on WoW Forever: your talent point, what to train, your best ranged weapon, your pet and how to fight.'},
+             'sub': 'What to do at every level: your talent point, best ranged weapon, pet and how to fight.'},
     # 31/20/0 leveling build: lootguard's Forever 1.60.1 leveling build (13 Dec), the same as wowforever.be's 31/20/0 (7 Dec)
     # and Mobalytics' Sanctum guide. Levels where the guides disagree are marked with 'differ'. Every step is checked
     # against Forever's talent tree (points per tree, the talent above it) by the builder.
@@ -123,7 +123,7 @@ PALADIN = {
     'spec': {'key': 'retribution', 'name': 'Retribution', 'split': '12/8/31', 'tree': 2, 'icon': 'spell_holy_auraoflight'},
     'hero': {'crest': 'spell_holy_sealofmight', 'tag': ['ability_warrior_innerrage', 'Big button', 'Seal of Command from 23'],
              'tabs': {'rotation': 'spell_holy_righteousfury', 'gear': 'inv_hammer_04'},
-             'sub': 'What to do at every level on WoW Forever: your talent point, what to train, your best two-handed weapon, what to keep up and how to fight.'},
+             'sub': 'What to do at every level: your talent point, best two-handed weapon and how to fight.'},
     # 12/8/31 leveling build: the order most Forever paladins plan on Talents Forever (bracket data, 5 Nov, build changes to
     # 12 Dec), with the same milestones as lootguard's 12/8/31 (1.60.1, 13 Dec). Timesaver (4 Dec, checked 16 Dec) ends on
     # the same split in another order: the levels where it differs are marked. Checked against Forever's tree by the builder.
@@ -229,7 +229,7 @@ DRUID = {
              'by': 'the 9/32/10 Feral build most Forever druids plan on Talents Forever'},
     'hero': {'crest': 'ability_druid_catform', 'tag': ['ability_druid_rake', 'Big change', 'Cat Form at 20'],
              'tabs': {'rotation': 'ability_druid_rake', 'gear': 'inv_staff_08'},
-             'sub': 'What to do at every level on WoW Forever: your talent point, what to train, your best two-handed weapon, what to keep up and how to fight.'},
+             'sub': 'What to do at every level: your talent point, best two-handed weapon and how to fight.'},
     # 9/32/10 Feral leveling build: the order most Forever druids plan on Talents Forever (bracket data, 5 Nov; build changes
     # to 4 Dec). Timesaver (18 Dec) also levels Feral, with 7/34/10 in another order: the levels where it differs are marked.
     # (lootguard has no Forever druid guide.) Checked against Forever's tree by the builder.
@@ -326,7 +326,7 @@ WARRIOR = {
              'by': "Timesaver's 10/10/31 Protection build (Timesaver and lootguard both level as Protection)"},
     'hero': {'crest': 'ability_warrior_defensivestance', 'tag': ['ability_warrior_devastate', 'Heal', 'Victory Rush from 20'],
              'tabs': {'rotation': 'ability_warrior_revenge', 'gear': 'inv_sword_04'},
-             'sub': 'What to do at every level on WoW Forever: your talent point, what to train, your best one-handed weapon, what to keep up and how to fight.'},
+             'sub': 'What to do at every level: your talent point, best one-handed weapon and how to fight.'},
     # Protection, one-hander and shield: the solo leveling spec on Forever by Timesaver (updated 4 Dec, checked 18 Dec) and
     # lootguard (16 Dec), and the most planned warrior leveling order on Talents Forever (5 Nov). The order is Timesaver's
     # 10/10/31, the only one that gives a point for every level to 60; levels where Talents Forever or lootguard differ are
@@ -429,7 +429,7 @@ MAGE = {
              'by': "lootguard's 18/0/33 Frost leveling build (Timesaver levels as 18/0/33 Frost too)"},
     'hero': {'crest': 'spell_frost_frostbolt02', 'tag': ['spell_frost_frostblast', 'Big button', 'Ice Lance from 21'],
              'tabs': {'rotation': 'spell_frost_frostbolt02', 'gear': 'inv_staff_08'},
-             'sub': 'What to do at every level on WoW Forever: your talent point, what to train, your best staff, what to keep up and how to fight.'},
+             'sub': 'What to do at every level: your talent point, best staff and how to fight.'},
     # 18/0/33 Frost leveling build: lootguard's Forever 1.60.1 leveling build (15 Dec), its milestone levels kept (Improved
     # Frostbolt 10-14, Ice Lance 21, Ice Block 30, Cold Snap 33, Winter's Chill 37-41, Ice Barrier 42, Arcane Blast 57,
     # Arcane Meditation 58-60); the points between follow Talents Forever's Frost order where the build allows.
@@ -529,7 +529,7 @@ ROGUE = {
              'by': "Timesaver's 16/35/0 Combat build (lootguard and Talents Forever level Combat too, as 15/36/0)"},
     'hero': {'crest': 'ability_stealth', 'tag': ['ability_warrior_punishingblow', 'Big button', 'Blade Flurry from 32'],
              'tabs': {'rotation': 'spell_shadow_ritualofsacrifice', 'gear': 'inv_sword_04'},
-             'sub': 'What to do at every level on WoW Forever: your talent point, what to train, your best main-hand weapon, what to keep up and how to fight.'},
+             'sub': 'What to do at every level: your talent point, best main-hand weapon and how to fight.'},
     # 16/35/0 Combat leveling build: Timesaver's per-level order (verified 18 Dec, 1.60.1), the only source with a full
     # order. lootguard (13 Dec) and Talents Forever level Combat as 15/36/0 with other milestone levels: marked 'differ'.
     # Checked against Forever's tree by the builder.
@@ -628,7 +628,7 @@ SHAMAN = {
              'by': 'the 12/34/5 Enhancement build lootguard and Talents Forever both use (Timesaver levels Enhancement as 18/25/8)'},
     'hero': {'crest': 'ability_shaman_stormstrike', 'tag': ['spell_nature_cyclone', 'Big change', 'Windfury from 30'],
              'tabs': {'rotation': 'ability_shaman_stormstrike', 'gear': 'inv_hammer_04'},
-             'sub': 'What to do at every level on WoW Forever: your talent point, what to train, your best two-handed weapon, what to keep up and how to fight.'},
+             'sub': 'What to do at every level: your talent point, best two-handed weapon and how to fight.'},
     # 12/34/5 Enhancement: the order most Forever shamans plan on Talents Forever (5 Nov), the same build as lootguard's
     # Enhancement guide (13 Dec, "Raid & Leveling"), with lootguard's Rage of the Farseer at 41. Timesaver (18 Dec) levels
     # 18/25/8 with no Maelstrom Weapon: the levels where it differs are marked. Checked against Forever's tree by the builder.
@@ -724,7 +724,7 @@ PRIEST = {
              'by': "Timesaver's 17/0/34 Shadow build, opening with Wand Specialization and Spirit Tap like lootguard (Timesaver itself levels Discipline to 39, then resets to Shadow)"},
     'hero': {'crest': 'spell_shadow_shadowform', 'tag': ['spell_shadow_shadowform', 'Big change', 'Shadowform at 42'],
              'tabs': {'rotation': 'spell_shadow_shadowwordpain', 'gear': 'inv_wand_01'},
-             'sub': 'What to do at every level on WoW Forever: your talent point, what to train, your best wand, what to keep up and how to fight.'},
+             'sub': 'What to do at every level: your talent point, best wand and how to fight.'},
     # 17/0/34 Shadow: Timesaver's Shadow build (verified 18 Dec) with its Shadow points in Timesaver's order, opened with
     # Wand Specialization 10-11 and Spirit Tap 12-16, the start both lootguard's Shadow leveling build (13 Dec) and
     # Timesaver's own Discipline leveling build use. Shadowform lands at 42 (Timesaver 40, lootguard 43): marked 'differ'.
