@@ -100,16 +100,16 @@
     }).join('');
     var keep = root.querySelector('.gm-mv');
     root.innerHTML =
-      '<div class="gm-head"><span class="gm-crest">' + ic(S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') + '</span><div><h1>Gathering map</h1>' +
-      '<p class="gm-meta">' + nf(D.total) + ' herb and ore spots from the game\'s own data, on its real ground</p></div>' +
-      '<div class="gm-tabs" role="tablist">' + [['herb', 'Herbalism', 'trade_herbalism'], ['ore', 'Mining', 'trade_mining']].map(function (t) {
+      '<header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic(S.p === 'herb' ? 'trade_herbalism' : 'trade_mining') + '</span><div><h1>Gathering map</h1>' +
+      '<p class="ws-pl">' + nf(D.total) + ' herb and ore spots from the game\'s own data, on its real ground</p></div></header>' +
+      '<div class="ws-prow"><div class="gm-tabs" role="tablist">' + [['herb', 'Herbalism', 'trade_herbalism'], ['ore', 'Mining', 'trade_mining']].map(function (t) {
         return '<button type="button" role="tab" aria-selected="' + (S.p === t[0]) + '" data-p="' + t[0] + '">' + ic(t[2]) + t[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="gm-body"><aside class="gm-side' + (Object.keys(PRICE).length ? ' has-pr' : '') + '"><div class="gm-you">' + who + '</div>' +
       '<div class="gm-lh" aria-hidden="true"><span>' + (S.p === 'herb' ? 'Herb' : 'Ore') + '</span><span title="Skill needed">Skill</span>' + (S.z ? '<span title="Spots in this zone">Here</span>' : '<span title="Spots on both continents">All</span>') + '<span title="Cheapest on your auction house now">' + (Object.keys(PRICE).length ? 'AH' : '') + '</span></div>' +
       '<ul class="gm-list" aria-label="' + (S.p === 'herb' ? 'Herbs' : 'Ores') + '">' + rows + '</ul>' +
       (bySkill() ? '<p class="gm-key">Dots and skills in the game\'s colours: <i style="--k:' + TCOL.or + '"></i>always a point <i style="--k:' + TCOL.ye + '"></i>usually <i style="--k:' + TCOL.gr + '"></i>sometimes <i style="--k:' + TCOL.gy + '"></i>none</p>' : '') + '</aside>' +
       '<div class="gm-main"><div class="gm-zl">' + (S.z ? '<button type="button" class="gm-back" data-z="0" title="Show both continents">&larr; Both continents</button><b>' + esc(z[0]) + '</b>'
-        : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') + '<span>' + nf(tot) + ' ' + (S.p === 'herb' ? 'herb' : 'ore') + ' spots' + (S.z ? '' : ' · click a zone to open it') + '</span></div>' +
+        : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') + '<span>' + nf(tot) + ' ' + (S.p === 'herb' ? 'herb' : 'ore') + ' spots' + (S.z ? '' : ' · click a zone') + '</span></div>' +
       '<figure class="gm-map' + (S.z ? '' : ' world') + '" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="gm-mv"></div>' +
       MB.lookSwitch() +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +

@@ -155,7 +155,7 @@
 
   // ---- drawing
   root.innerHTML =
-    '<div class="ah-head"><span class="ah-crest">' + ic('inv_misc_coin_02', 'ah-ci') + '</span><div><h1>Auction house</h1><p class="ah-lead"></p></div></div>' +
+    '<header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic('inv_misc_coin_02', 'ah-ci') + '</span><div><h1>Auction house</h1><p class="ws-pl ah-lead"></p></div></header>' +
     '<div class="ah-bar0">' +
       '<div class="ah-seg" role="tablist" aria-label="Region" data-g="rg"><button type="button" data-v="us">US</button><button type="button" data-v="eu">EU</button></div>' +
       '<div class="ah-seg" role="tablist" aria-label="Realm type" data-g="rl">' + REALMS.map(function (r) { return '<button type="button" data-v="' + r[0] + '" title="' + esc(r[3]) + '">' + r[1] + '</button>'; }).join('') + '</div>' +
@@ -182,7 +182,7 @@
     if (LOADING) { sub.innerHTML = '<b>' + esc(houseName(p)) + '</b> · loading the prices…'; return; }
     if (FAILED) { sub.innerHTML = '<b>' + esc(houseName(p)) + '</b>'; return; }
     var t = new Date(RAW.asOf * 1000), hm = t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    sub.innerHTML = '<b>' + nf(ROWS.length) + '</b> items listed on the <b>' + esc(houseName(p)) + '</b> · prices from <b title="' + esc(t.toLocaleString()) + '">' + esc(hm) + '</b>, new every hour';
+    sub.innerHTML = '<b>' + nf(ROWS.length) + '</b> items on the <b>' + esc(houseName(p)) + '</b> · prices from <b title="' + esc(t.toLocaleString()) + '">' + esc(hm) + '</b>, new every hour';
   }
 
   function drawTree() {

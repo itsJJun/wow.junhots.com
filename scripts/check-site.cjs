@@ -1239,6 +1239,92 @@ print(json.dumps([
     off.length ? off.forEach(r => fail('midbox', '/' + r[0], r[1].slice(0, 4).join('; '))) : ok('midbox', 'all', res.length + ' pages: words in the middle, rows one height, switches full width');
   }
 
+  // ---- frame: one page frame (22 Dec, Jun: "everything to align and organized"; design-lead/line-up-1222/SPEC.md): on every
+  //      page the icon, title, line and first row sit on the same spot, on a phone the logo too, and nothing scrolls sideways.
+  //      lineup: scripts/align.cjs finds nothing that is off by a little (edges, gaps, heights, icon and text not level). ----
+  console.log('frame + lineup: every page starts on the same spot, and what is in it lines up');
+  {
+    const align = require('./align.cjs'), q = [], res = [];
+    // (the Level route has the same spots with its own parts, .wf-head; what is in its page joins the lineup part with its own look set)
+    for (const w of [1440, 390, 1100, 820]) for (const p of [...pages().filter(p => p), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329']) q.push([p, w]);
+    await Promise.all([0, 1, 2, 3, 4].map(async () => { while (q.length) { const [p, w] = q.shift(), ph = w < 900;   // (820 px: a tablet, the top bar; 1100 px: a small laptop, the side panel beside a narrow page)
+      const cx = await browser.newContext({ viewport: { width: w, height: ph ? 844 : 1000 }, isMobile: w < 600, hasTouch: ph }), pg = await cx.newPage();
+      if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-ph, .wf-head > .ws-h1c')), 15000); await settled(pg);
+      const m = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), lr = document.querySelector('.wf-head > .ws-h1c'), h = lr ? lr.parentElement : document.querySelector('.ws-ph'); if (!h) return null;
+        const t = h.querySelector('h1'), i = h.querySelector('.ws-crest, .hd-sq'), l = h.querySelector('.ws-pl, .wf-lead'), lh = parseFloat(getComputedStyle(t).lineHeight), g = document.createRange(); g.selectNodeContents(lr ? t.lastChild : t);
+        const hb = lr ? Math.max(R(l).bottom, R(i).bottom, R(h).top + (innerWidth < 900 ? 0 : 58)) : R(h).bottom;
+        let n = lr ? h.querySelector('.wf-start') : h.nextElementSibling; while (n && !(n.offsetParent && R(n).height > 1)) n = n.nextElementSibling;
+        const lg = document.querySelector('.ws-head .ws-wm'), gr = lg && R(lg);
+        return { ti: [g.getBoundingClientRect().left, R(t).top, parseFloat(getComputedStyle(t).fontSize)], ic: [R(i).left, R(i).top, R(i).width], ln: [R(l).left + parseFloat(getComputedStyle(l).paddingLeft), Math.round((R(l).top - R(t).top) / lh)],
+          gap: n ? R(n).top - hb : 0, fy: n ? R(n).top : 0, fx: n ? R(n).left : R(h).left, cut: l.scrollWidth > l.clientWidth + 1 || l.scrollHeight > l.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1,
+          lines: Math.round(R(l).height / 20), holes: (() => {   // empty stretches: everything drawn between the head and the footer, as rows of pixels
+            const I = [], root = document.querySelector('main') || document.querySelector('.wrap'), put = r => { if (r.width > 1 && r.height > 0) I.push([r.top, r.bottom]); }, end = document.querySelector('.ws-foot');
+            const w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+            while (w.nextNode()) { const n = w.currentNode; if (n.nodeType === 3) { if (n.textContent.trim() && n.parentElement.checkVisibility()) { g.selectNodeContents(n); [...g.getClientRects()].forEach(put); } continue; }
+              if (!n.checkVisibility() || /^(SCRIPT|STYLE)$/.test(n.tagName)) continue; const s = getComputedStyle(n);
+              if (/^(IMG|CANVAS|svg|INPUT|SELECT|BUTTON|IFRAME|TEXTAREA)$/.test(n.tagName) || !/, 0\)$|^transparent$/.test(s.backgroundColor) || s.backgroundImage !== 'none' || parseFloat(s.borderLeftWidth)) put(R(n)); else { if (parseFloat(s.borderBottomWidth)) put({ width: 9, height: 1, top: R(n).bottom - 1, bottom: R(n).bottom }); if (parseFloat(s.borderTopWidth)) put({ width: 9, height: 1, top: R(n).top, bottom: R(n).top + 1 }); } }
+            if (end && root.getBoundingClientRect().height > parseFloat(getComputedStyle(root).minHeight || 0) + 1) I.push([R(end).top, R(end).top + 1]);   // (a short page's footer stands at the bottom of the screen)
+            I.sort((a, b) => a[0] - b[0]); const out = []; let y = hb;
+            for (const [a, b] of I) { if (a - y > 48) out.push(Math.round(a - y) + ' px at y ' + Math.round(y)); y = Math.max(y, b); }
+            return out; })(),
+          caps: [...document.querySelectorAll('main *, .wrap *')].filter(e => !e.childElementCount && e.offsetParent && e.textContent.trim().length > 1 && getComputedStyle(e).textTransform === 'uppercase').map(e => e.textContent.trim().slice(0, 20)).slice(0, 3),
+          // a row of buttons that wraps: every row starts at the same left, and none wraps with over half the page free beside it (board, 22 Dec)
+          wraps: (() => { const root = document.querySelector('main') || document.querySelector('.wrap'), W = R(h), out = [], T = [...root.querySelectorAll('*')].filter(e => (!e.childElementCount || /^(BUTTON|SELECT|IMG|svg|CANVAS)$/.test(e.tagName)) && e.checkVisibility()).map(R).filter(r => r.width > 4 && r.height > 4);
+            for (const p of new Set([...root.querySelectorAll('button')].map(b => b.parentElement))) { const B = [...p.children].filter(e => e.tagName === 'BUTTON' && e.checkVisibility()).map(R).filter(r => r.height < 60); const ps = getComputedStyle(p), f1 = [...p.children].find(e => e.checkVisibility()); if (B.length < 4 || p.closest('.gm-map') || !/flex/.test(ps.display) || ps.flexWrap === 'nowrap' || f1.tagName !== 'BUTTON') continue;
+              const rows = []; B.forEach(r => { const l = rows[rows.length - 1]; l && Math.abs(l.t - r.top) < 6 ? (l.r = Math.max(l.r, r.right)) : rows.push({ t: r.top, b: r.bottom, l: r.left, r: r.right }); }); if (rows.length < 2) continue;
+              const n = p.className.split(' ')[0] || p.id || p.tagName; if (rows.some(x => Math.abs(x.l - rows[0].l) > 1)) out.push(n + ' rows start at ' + rows.map(x => Math.round(x.l)));
+              if (rows.slice(0, -1).some(x => Math.min(W.right, ...T.filter(r => r.left >= x.r - 1 && r.top < x.b && r.bottom > x.t).map(r => r.left)) - x.r > W.width / 2)) out.push(n + ' wraps with half the page free'); } return out.slice(0, 3); })(),
+          // names in tiles, tabs and lists are whole (Jun's board, 22 Dec: 'Journeyman', 'Alchemy' and trainer names were cut at in-between widths)
+          names: [...document.querySelectorAll('.pnm, .rks b, .gm-nm, .wm-chip span, .wc-st b, .wc-bn, .hd-bpn, .hd-bmore, .hd-bsl, .gm-zl b, .hq-seg > button, .hd-cats > button, .ws-utabs > label')].filter(e => { if (!e.checkVisibility()) return false; g.selectNodeContents(e); const k = g.getBoundingClientRect(), a = e.parentElement.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || (a.width > 0 && k.right > a.right + 1); }).map(e => e.textContent.trim().slice(0, 24)).slice(0, 3),
+          // fields and buttons side by side are one height (a switch counts as one, at its own height)
+          rows: (() => { const C = [...new Set([...document.querySelectorAll('main :is(button, select, input), .wrap :is(button, select, input)')].filter(e => !/^(checkbox|radio|range|file|hidden|color)$/.test(e.type) && e.checkVisibility()).map(e => e.closest('.cg-step, .hq-seg, [class*="-seg"], .seg, .gm-tabs, .cs-cls, .cg-fac, .stepper, .ws-utabs') || e))].filter(e => !e.querySelector(':scope > img:only-child') && !e.matches('.gs')).map(e => ({ e, r: R(e) })).filter(x => x.r.height >= 24 && x.r.height < 60 && x.r.width > 24), out = [];
+            for (let i = 1; i < C.length; i++) { const a = C[i - 1], z = C[i]; if (Math.min(a.r.bottom, z.r.bottom) - Math.max(a.r.top, z.r.top) > 16 && Math.abs(a.r.height - z.r.height) > 2.5 && z.r.left - a.r.right >= 0 && z.r.left - a.r.right < 100) out.push([a, z].map(x => (x.e.id || x.e.className || x.e.tagName).split(' ')[0] + ' ' + Math.round(x.r.height)).join(' beside ')); } return out.slice(0, 3); })(),
+          foot: (f => { if (!f) return null; const r = document.createRange(); r.selectNodeContents(f); return r.getBoundingClientRect().left; })(document.querySelector('.ws-foot span')), logo: gr && gr.width ? [gr.left, gr.top + gr.height / 2] : null, over: document.documentElement.scrollWidth > innerWidth + 1 }; });
+      const bad = [], near = (a, b) => Math.abs(a - b) <= 1;
+      if (!m) bad.push('no page head (.ws-ph)');
+      else { const X = ph ? { t: [74, 154, 26], i: [16, 154, 44], x: 16, g: 20 } : { t: [330, 42, 32], i: [260, 44, 54], x: 260, g: 24 };
+        if (!m.ti.every((v, k) => near(v, X.t[k]))) bad.push('title at ' + m.ti.map(Math.round) + ', not ' + X.t); if (!m.ic.every((v, k) => near(v, X.i[k]))) bad.push('icon at ' + m.ic.map(Math.round) + ', not ' + X.i);
+        if (!near(m.ln[0], X.t[0])) bad.push('line at x ' + Math.round(m.ln[0])); if (m.cut) bad.push('the title or its line is cut'); if (m.lines > (ph ? 2 : 1)) bad.push('line takes ' + m.lines + ' lines');
+        if (m.fy && !near(m.gap, X.g)) bad.push('first row ' + Math.round(m.gap) + ' px under the head, not ' + X.g); if (m.fy && !ph && !near(m.fy, 124)) bad.push('first row at ' + Math.round(m.fy) + ', not 124'); if (!near(m.fx, X.x)) bad.push('first row at x ' + Math.round(m.fx));
+        if (m.foot !== null && !near(m.foot, X.x)) bad.push('footer at x ' + Math.round(m.foot)); if (m.holes.length) bad.push('empty: ' + m.holes.slice(0, 3).join(', ')); if (m.caps.length) bad.push('small capitals: ' + m.caps.join(', '));
+        if (ph && !(m.logo && near(m.logo[0], 16) && near(m.logo[1], 38))) bad.push('logo at ' + m.logo); if (m.over) bad.push('scrolls sideways'); if (m.wraps.length) bad.push(m.wraps.join(', ')); if (m.names.length) bad.push('cut: ' + m.names.join(', ')); if (!ph && m.rows.length) bad.push('one row, two heights: ' + m.rows.join(', ')); }
+      const al = p === 'level-route/' ? [] : await align.audit(pg, await pg.evaluate(() => document.querySelector('main') ? 'main' : '.wrap'));
+      res.push([p, w, bad, al.map(o => `[${o.k}] ${o.p} y=${o.y} ${o.m}`)]);
+      await cx.close(); } }));
+    for (const [k, name, good] of [[2, 'frame', 'icon, title, line and first row on the same spot'], [3, 'lineup', 'nothing off by a little']]) {
+      const off = res.filter(r => r[k].length);
+      off.length ? off.forEach(r => fail(name, '/' + r[0] + ' @' + r[1], r[k].slice(0, 4).join('; '))) : ok(name, 'all', res.length / 4 + ' pages at 1440, 1100, 820 and 390 px: ' + good); }
+  }
+
+  // ---- paleink: every page in the light theme, desktop and phone: no words under 3:1 on what they stand on (22 Dec, designer: "Common" was
+  //      white on white, the picked class pale tan). Not read: words on pictures (maps, the gear window, seal tags). ----
+  console.log('paleink: light theme, no pale words on any page');
+  {
+    const q = [], off = []; for (const w of [1440, 390]) for (const p of [...pages(), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329']) q.push([p, w]); const n = q.length;
+    const probe = () => {
+    const P = c => { const m = (c.match(/[\d.]+%?/g) || []).map(x => parseFloat(x)); if (/^color\(srgb/.test(c)) return [m[0]*255, m[1]*255, m[2]*255, m[3] === undefined ? 1 : m[3]]; return [m[0], m[1], m[2], m[3] === undefined ? 1 : m[3]]; };
+    const over = (a, b) => [0,1,2].map(i => a[i]*a[3] + b[i]*(1-a[3])).concat(1);
+    const L = c => { const v = c.slice(0,3).map(x => { x /= 255; return x <= .03928 ? x/12.92 : ((x+.055)/1.055)**2.4; }); return .2126*v[0]+.7152*v[1]+.0722*v[2]; };
+    const bgOf = e => { const st = []; for (let a = e; a; a = a.parentElement) { const s = getComputedStyle(a); if (a.matches('.gm-map, .mapbox, canvas, .gp, .hq-world, .hl-tag, .ws-it')) return null; const im = s.backgroundImage; if (/url\(/.test(im) && a !== document.body && !a.matches('main, .wrap, html')) return null;
+    if (/gradient/.test(im) && !/url\(/.test(im)) { const g = im.match(/(rgba?\([^)]*\)|color\(srgb [^)]*\))/g); if (g) st.push(g.map(P).reduce((x, y) => x[3] < .05 ? y : y[3] < .05 ? x : x)); }
+    const c = P(s.backgroundColor); if (c[3] > 0) { st.push(c); if (c[3] > .98) break; } } let b = [245, 240, 230, 1]; const last = st[st.length-1]; if (last && last[3] > .98) b = last; for (let i = st.length - 1; i >= 0; i--) b = over(st[i], b); return b; };
+    const out = {}, root = document.querySelector('main') || document.querySelector('.wrap');
+    for (const e of root.querySelectorAll('*')) { if (!e.checkVisibility() || e.closest('svg, .coin')) continue; const t = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim()).map(n => n.data.trim()).join(' '); if (!t || t.length < 2) continue;
+    const s = getComputedStyle(e); if (parseFloat(s.fontSize) < 6) continue; let op = 1; for (let a = e; a; a = a.parentElement) op *= +getComputedStyle(a).opacity; if (op < .75) continue; const b = bgOf(e); if (!b) continue; const c = over(P(s.color), b), r = (Math.max(L(c), L(b)) + .05) / (Math.min(L(c), L(b)) + .05);
+    if (r < 3) { const k = (e.className && typeof e.className === 'string' ? e.className.split(' ').slice(0,2).join('.') : e.tagName) + '|' + (e.parentElement.className || e.parentElement.tagName).toString().split(' ')[0]; (out[k] = out[k] || [t.slice(0, 18), r.toFixed(2), s.color, 0])[3]++; } }
+    return out; };
+    await Promise.all([0, 1, 2, 3, 4].map(async () => { while (q.length) { const [p, w] = q.shift();
+      const cx = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: w < 600, hasTouch: w < 600 }), pg = await cx.newPage();
+      await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
+      if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await settled(pg);
+      const r = await pg.evaluate(probe), k = Object.keys(r), th = await pg.evaluate(() => document.documentElement.dataset.theme);
+      if (th !== 'light') off.push('/' + p + ': not in the light theme'); if (k.length) off.push('/' + p + ' @' + w + ': ' + k.slice(0, 4).map(x => x + ' "' + r[x][0] + '" ' + r[x][1]).join(', '));
+      await cx.close(); } }));
+    off.length ? off.forEach(x => fail('paleink', x.split(' ')[0].replace(/:$/, ''), x)) : ok('paleink', 'all', n / 2 + ' pages at 1440 and 390 px: every word 3:1 or better');
+  }
+
   // ---- stepring: Tab onto a class guide's level number draws the focus ring round the whole minus/number/plus control (22 Dec) ----
   {
     const pg = await newPage();
@@ -1726,7 +1812,7 @@ print(json.dumps([
   console.log('spells: Class spells');
   {
     const pg = await newPage();
-    const st = () => pg.evaluate(() => ({ h1: (document.querySelector('.cs-head h1') || {}).textContent, rows: document.querySelectorAll('.cs-sp').length,
+    const st = () => pg.evaluate(() => ({ h1: (document.querySelector('.ws-ph h1') || {}).textContent, rows: document.querySelectorAll('.cs-sp').length,
       lv: document.querySelectorAll('.cs-lv').length, tags: [...document.querySelectorAll('.cs-sp .cs-tag')].map(t => t.textContent),
       open: [...document.querySelectorAll('.cs-sp.open')].map(o => ({ n: o.querySelector('.cs-nm b').textContent, tx: (o.querySelector('.cs-tx') || {}).textContent || '',
         cl: (o.querySelector('.cs-cl p') || {}).textContent || '', marks: o.querySelectorAll('.cs-tx mark').length, rk: o.querySelectorAll('.cs-rks button').length })),
@@ -1869,9 +1955,9 @@ print(json.dumps([
     !w ? ok('spells', '/class-spells/ (phone)', 'fits a 390px phone') : fail('spells', '/class-spells/ (phone)', 'wider than the phone');
     // the last class you picked opens next time (board review 5 Dec), and the class is always in the address
     await ph.goto(BASE + 'class-spells/?c=warlock', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
-    await ph.click('.cs-cls [data-c="MAGE"]'); await until(ph, async () => /Mage spells/.test(await ph.textContent('.cs-head h1')), 8000);
+    await ph.click('.cs-cls [data-c="MAGE"]'); await until(ph, async () => /Mage spells/.test(await ph.textContent('.ws-ph h1')), 8000);
     await ph.goto(BASE + 'class-spells/', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('.cs-sp')).length > 0, 10000);
-    const rem = await ph.evaluate(() => ({ h1: document.querySelector('.cs-head h1').textContent, url: location.search }));
+    const rem = await ph.evaluate(() => ({ h1: document.querySelector('.ws-ph h1').textContent, url: location.search }));
     rem.h1 === 'Mage spells' && /c=mage/.test(rem.url) ? ok('spells', '/class-spells/', 'opens on the last class picked, class in the address') : fail('spells', '/class-spells/', JSON.stringify(rem));
     // macros (5 Dec, idea #12): every class has some, each fits the game's 255 characters and names its spells
     {
@@ -1898,7 +1984,7 @@ print(json.dumps([
 
   // ---- lighttext: the own pages drawn for the dark look stay readable in the light theme (5 Dec: Gathering map words were cream on cream) ----
   console.log('lighttext: own pages in the light theme');
-  for (const [p, sel] of [['gathering-map/?z=1411', ['.gm-head h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.cs-head h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.wh-head h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.wc .hq-head h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ah-head h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.rr-head h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']], ['hunter-pets/?l=34&fam=2', ['.rr-head h1', '.hp-abh b', '.hp-rt', '.hp-f[aria-pressed="true"]', '.hp-tb b']], ['world-map/?z=1454', ['.gm-head h1', '.gm-row .gm-nm', '.wm-zl b', '.wm-g', '.wm-chip span']]]) {
+  for (const [p, sel] of [['gathering-map/?z=1411', ['.ws-ph h1', '.gm-row .gm-nm', '.gm-zn', '.gm-zl b']], ['class-spells/?c=warlock', ['.ws-ph h1', '.cs-nm b', '.cs-lv h2 span']], ['census/', ['.ws-ph h1', '.wh-nm', '.wh-pc', '.wh-grid td:not(.no)']], ['waylaid-crates/', ['.ws-ph h1', '.wc-t td.cr .hd-il span', '.wc-hh b', '.wc-bn']], ['auction-house/', ['.ws-ph h1', '.ah-cat span', '.ah-seg button[aria-selected="true"]', '.ah-empty b']], ['rares/?z=1411', ['.ws-ph h1', '.rr-r .rr-tx b', '.rr-zl b', '.rr-seg button[aria-pressed="true"]']], ['hunter-pets/?l=34&fam=2', ['.ws-ph h1', '.hp-abh b', '.hp-rt', '.hp-f[aria-pressed="true"]', '.hp-tb b']], ['world-map/?z=1454', ['.ws-ph h1', '.gm-row .gm-nm', '.wm-zl b', '.wm-g', '.wm-chip span']]]) {
     const pg = await newPage();
     await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
     await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
@@ -1938,6 +2024,23 @@ print(json.dumps([
       const sh = await pg.evaluate(() => window.__sh), cls = sh.reduce((a, b) => a + b[0], 0);
       cls < 0.1 ? ok('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3)) : fail('jumps', '/' + p, dev + ': layout shift ' + cls.toFixed(3) + ' (0.1 at most): ' + sh.filter(x => x[0] > 0.01).map(x => x[0].toFixed(3) + ' ' + x[1]).join('; ').slice(0, 300));
       await ctx.close();
+    }
+    // Profession leveling and Gear upgrades (22 Dec): the page's own prices are weeks old, so a first visit showed Nov 15 numbers and
+    // moved every one of them seconds later. Now nothing is drawn before today's prices are read; without them it draws with its own
+    {
+      const B = '#' + Math.floor(Date.now() / 1000 - 600) + ',113,1200\n' + Array.from({ length: 1200 }, (_, i) => 'i,' + (2300 + i) + ',' + (100 + i) + ',90,90').join('\n') + '\n';
+      await Promise.all(['profession-leveling/', 'gear-upgrades/'].flatMap(p => [2000, 0].map(async late => {
+        const pg = await newPage(); let at = 0;
+        await pg.route(/\/api\//, async r => { if (!/\/api\/bliz\?/.test(r.request().url())) return r.fulfill({ status: 404, body: '' }); await new Promise(f => setTimeout(f, late || 300)); at = at || Date.now(); return r.fulfill(late ? { status: 200, contentType: 'text/plain', body: B } : { status: 503, body: '' }); });
+        await pg.addInitScript(() => { const t = setInterval(() => { const m = document.querySelector('main'); if (m && document.readyState !== 'loading' && !m.classList.contains('ws-wait')) { window.__drawn = Date.now(); clearInterval(t); } }, 20); });
+        await pg.goto(BASE + p, { waitUntil: 'load' });
+        await until(pg, () => pg.evaluate(() => window.__drawn), 14000);
+        const r = await pg.evaluate(() => ({ drawn: window.__drawn || 0, old: /Nov 15|15 Nov|days old/.test((document.getElementById('srcWhen') || document.getElementById('notes') || document.body).textContent) }));
+        r.drawn >= at && at && (late ? !(p[0] === 'p' && r.old) : r.drawn - at < 6000) && !pg.errs.filter(e => !/503|404/.test(e)).length
+          ? ok('jumps', '/' + p, late ? 'prices 2 s late: nothing is drawn with the built-in old ones first' : 'no prices: it draws with its own after ' + (r.drawn - at) + ' ms')
+          : fail('jumps', '/' + p, 'first prices: ' + JSON.stringify({ late, at, after: r.drawn - at, old: r.old, errs: pg.errs.slice(0, 2) }));
+        await pg.context().close();
+      })));
     }
     // Flips and deals: its prices come last (live: about 5 s on a phone) and change the answer, the deals and the craft cards near the top.
     // The lists stay out of view until those prices are in (or failed), so nothing jumps (6 Dec: 0.17 on a slow load)
@@ -2048,7 +2151,7 @@ print(json.dumps([
   console.log('who: Who plays');
   {
     const pg = await newPage();
-    const st = () => pg.evaluate(() => ({ h1: (document.querySelector('.wh-head h1') || {}).textContent, sub: (document.querySelector('.wh-sub') || {}).textContent || '',
+    const st = () => pg.evaluate(() => ({ h1: (document.querySelector('.ws-ph h1') || {}).textContent, sub: (document.querySelector('.ws-pl') || {}).textContent || '',
       cls: document.querySelectorAll('.wh-two .wh-sec:first-child .wh-row').length, races: [...document.querySelectorAll('.wh-two .wh-sec:last-child .wh-nm')].map(e => e.firstChild.textContent),
       bars: document.querySelectorAll('.wh-chart g[data-l]').length, grid: document.querySelectorAll('.wh-grid tr').length, you: (document.querySelector('.wh-you') || {}).textContent || '',
       me: [...document.querySelectorAll('.wh-row.me .wh-nm')].map(e => e.firstChild.textContent), cell: !!document.querySelector('.wh-grid td.me'),
@@ -2096,7 +2199,7 @@ print(json.dumps([
     const pg = await newPage();
     await pg.route(/\/api\/blizh\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: blizh(new URL(r.request().url()).searchParams.get('h').split('-')[1]) }));
     await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bliz(new URL(r.request().url()).searchParams.get('h').split('-')[1]) }));
-    const st = () => pg.evaluate(() => ({ lead: (document.querySelector('.ah-lead') || {}).textContent || '', h1: (document.querySelector('.ah-head h1') || {}).textContent,
+    const st = () => pg.evaluate(() => ({ lead: (document.querySelector('.ah-lead') || {}).textContent || '', h1: (document.querySelector('.ws-ph h1') || {}).textContent,
       ids: [...document.querySelectorAll('.ah-t tbody tr[data-id]')].map(t => t.dataset.id), skel: !!document.querySelector('.ah-t .ah-skel'),
       vs: Object.fromEntries([...document.querySelectorAll('.ah-t tbody tr[data-id]')].map(t => [t.dataset.id, (t.querySelector('.ah-vs') || {}).textContent || ''])),
       price: [...document.querySelectorAll('.ah-t tbody tr[data-id] .w-p')].map(e => e.textContent), cats: [...document.querySelectorAll('.ah-cat span:last-of-type')].map(e => e.textContent),
@@ -2104,7 +2207,7 @@ print(json.dumps([
       ro: (document.querySelector('.ah-pan .ah-ro') || {}).textContent || '', ptx: (document.querySelector('.ah-pan') || {}).textContent || '', go: (document.querySelector('.ah-pan .ah-go') || {}).getAttribute?.('href') || '' }));
     await pg.goto(BASE + 'auction-house/', { waitUntil: 'load' }); await until(pg, async () => { const x = await st(); return x.ids.length > 0 && !x.skel; }, 10000);
     let s = await st();
-    s.h1 === 'Auction house' && s.ids.length === IT.length && /^7 items listed on the Horde auction house \(PvP\)/.test(s.lead) && s.vs['2447'] === '−23%' && s.vs['2589'] === 'usual'
+    s.h1 === 'Auction house' && s.ids.length === IT.length && /^7 items on the Horde auction house \(PvP\)/.test(s.lead) && s.vs['2447'] === '−23%' && s.vs['2589'] === 'usual'
       ? ok('ah', '/auction-house/', `${s.ids.length} items, Peacebloom ${s.vs['2447']} vs usual, most traded first: ${s.ids.slice(0, 3).join(', ')}`) : fail('ah', '/auction-house/', JSON.stringify(s).slice(0, 400));
     s.ids[0] === '2447' && s.ids[1] === '765' ? ok('ah', '/auction-house/', 'most listings first') : fail('ah', '/auction-house/', 'order ' + s.ids.join(','));
     // categories: Trade goods, then Herbs
@@ -2782,7 +2885,7 @@ print(json.dumps([
         const h1 = document.querySelector('h1'), im = document.querySelector('.ws-crest img'), art = document.querySelector('.ws-headart');
         const b = h1 && h1.getBoundingClientRect(), top = b && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         return { crest: !!im && im.complete && im.naturalWidth > 0, own: /-guide\/|demon-trainer|class-spells|census|auction-house/.test(location.pathname), art: !!art && getComputedStyle(art).zIndex === '-1',
-          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wf-head, .top, .wrap, main'),
+          artOk: !!art && /art-[a-z]+\.webp/.test(art.style.getPropertyValue('--art')), above: !!top && !!top.closest('h1, header, .wrap, main'),
           // the art is the biggest thing on a phone's first screen on most pages (LCP), and CSS finds it late: the page preloads it (speed, 6 Dec)
           pre: !art || [...document.querySelectorAll('link[rel=preload][as=image]')].some(l => l.getAttribute('fetchpriority') === 'high' && art.style.getPropertyValue('--art').includes(l.getAttribute('href'))) };
       });
@@ -3334,7 +3437,7 @@ print(json.dumps([
       await pg.click('#hqFlt [data-v=""]'); await until(pg, async () => await count() > 15000, 15000);
       await pg.click('#hqFlt [data-v="best"]'); await until(pg, async () => (await brows()).length > 10, 10000);
       /\/item\/\?v=best/.test(pg.url()) ? ok('items', '/item/?v=best', 'All items and Best gear switch both ways') : fail('items', '/item/?v=best', 'view switch ended at ' + pg.url());
-      const xl = await pg.evaluate(() => !!document.querySelector('.hq-meta a[href="/gear-upgrades/"]')), gu = await pg.evaluate(() => fetch('/gear-upgrades/').then(r => r.text()).then(t => t.includes('href="/item/?v=best"')));
+      const xl = await pg.evaluate(() => !!document.querySelector('.ws-pl a[href="/gear-upgrades/"]')), gu = await pg.evaluate(() => fetch('/gear-upgrades/').then(r => r.text()).then(t => t.includes('href="/item/?v=best"')));
       xl && gu ? ok('items', '/item/?v=best', 'Best gear by level and Gear upgrades link to each other') : fail('items', '/item/?v=best', `cross-links: best page ${xl}, gear upgrades ${gu}`);
       // one score for both pages (board 5 Dec): Gear upgrades and the Items pages share /assets/gear-score.js, and score the
       // same items the same, here a staff (stats + weapon DPS) for a Human Holy Priest (racial spirit) and an Arms Warrior
@@ -4115,8 +4218,8 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         if (w) { try { const c = JSON.parse(w[1]); worker.en = !!(c.alliance && c.aclasses && c.horde && c.classes); } catch (e) { worker.en = false; } b = b.replace(w[0], ''); }
         r.fulfill({ response: res, body: b }); });
       await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' });
-      await until(pg, () => pg.evaluate(() => !!(window.MKT && document.getElementById('src').textContent)), 10000);
-      const mt = await pg.evaluate(() => ({ src: document.getElementById('src').textContent, h2: document.getElementById('wlFac').textContent, tot: MKT.total }));
+      await until(pg, () => pg.evaluate(() => !!(window.MKT && document.getElementById('src').title)), 10000);
+      const mt = await pg.evaluate(() => ({ src: document.getElementById('src').title, h2: document.getElementById('wlFac').textContent, tot: MKT.total }));
       const wantTot = (fac === 'Alliance' ? al : null);
       const mOk = mt.src.includes('Census of ' + fac) && mt.h2.startsWith(fac) && (fac === 'Horde' ? !/Alliance/.test(mt.src) : mt.tot === wantTot.reduce((a, b) => a + b, 0));
       mOk ? ok('alliance', '/mat-timing/', `${fac} visitor: "${mt.src.slice(0, 46)}…", ${mt.tot.toLocaleString('en-US')} characters`) : fail('alliance', '/mat-timing/', fac + ': ' + JSON.stringify(mt));

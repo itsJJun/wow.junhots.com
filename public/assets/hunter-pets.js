@@ -59,10 +59,10 @@
 
   // ---------------------------------------------------------------- head, family chips
   function head() {
-    var nb = D.b.length, nt = D.b.filter(function (b) { return b[8].length; }).length;
-    return '<div class="rr-head"><span class="rr-crest"><img src="/assets/icons/ability_hunter_pet_bear.webp" alt="" width="30" height="30"></span><div><h1>Hunter pets</h1>' +
-      '<p class="rr-meta">' + nb + ' tameable beasts on WoW Forever, ' + nt + ' of them teach an ability. What your pet can learn at your level, and who teaches it.</p></div>' +
-      '<div class="rr-seg" role="group" aria-label="Show">' + [['ranks', 'Next ranks'], ['beasts', 'Where to tame'], ['changes', 'Forever changes']].map(function (t) {
+    var nb = D.b.length;
+    return '<header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/ability_hunter_pet_bear.webp" alt="" width="30" height="30"></span><div><h1>Hunter pets</h1>' +
+      '<p class="ws-pl">' + nb + ' tameable beasts: what your pet can learn now, and which beast teaches it</p></div></header>' +
+      '<div class="ws-prow"><div class="rr-seg" role="group" aria-label="Show">' + [['ranks', 'Next ranks'], ['beasts', 'Where to tame'], ['changes', 'Forever changes']].map(function (t) {
         return '<button type="button" aria-pressed="' + (S.v === t[0]) + '" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></div>';
   }
   function bar() {

@@ -47,7 +47,7 @@
           : u ? '<em class="rr-up" title="' + (u.wi ? 'With your ' + esc(u.wi) + ': gear score the two add over the two-hander you hold' : 'Gear score it adds over what you wear in that slot (the same score as Gear upgrades)') + '">▲ ' + u.t + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
     }).join('') + '</ul>'
       : '<span class="rr-lsm">' + r[8].slice(0, 3).map(function (i) { var it = D.i[i]; return ic(it[2], 'rr-sic', it[1]); }).join('') +
-        '<span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? '<em>and ' + (r[8].length - 1) + ' more</em>' : '') +
+        '<span class="rr-ln"><span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? ' <em>and ' + (r[8].length - 1) + ' more</em>' : '') + '</span>' +
         (r[8].some(function (i) { return UPS[i] && !UPS[i].own && UPS[i].t[0] === '+'; }) ? '<b class="rr-upm" title="Drops an upgrade for you">▲ upgrade</b>'
           : r[8].some(function (i) { return UPS[i] && !UPS[i].own; }) ? '<b class="rr-upm" title="Drops something for a slot you have empty">▲ empty slot</b>' : '') + '</span>';
   }
@@ -80,9 +80,9 @@
     }).join('');
     var nNew = D.r.filter(function (r) { return r[5]; }).length;
     root.innerHTML =
-      '<div class="rr-head"><span class="rr-crest"><img src="/assets/icons/ability_hunter_snipershot.webp" alt="" width="30" height="30"></span><div><h1>Rares</h1>' +
-      '<p class="rr-meta">' + D.r.length + ' rare monsters, ' + nNew + ' of them new in WoW Forever: where each one can be, and what it drops</p></div>' +
-      '<div class="rr-seg" role="group" aria-label="Show">' + [['', 'All'], ['elite', 'Rare elite'], ['new', 'New in Forever']].map(function (t) {
+      '<header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/ability_hunter_snipershot.webp" alt="" width="30" height="30"></span><div><h1>Rares</h1>' +
+      '<p class="ws-pl">' + D.r.length + ' rare monsters, ' + nNew + ' new in WoW Forever: where each one can be and what it drops</p></div></header>' +
+      '<div class="ws-prow"><div class="rr-seg" role="group" aria-label="Show">' + [['', 'All'], ['elite', 'Rare elite'], ['new', 'New in Forever']].map(function (t) {
         return '<button type="button" aria-pressed="' + (S.f === t[0]) + '" data-f="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></div>' +
       '<div class="rr-body"><aside class="rr-side">' +
       '<label class="rr-zsel"><span>Zone</span><select aria-label="Zone">' + opts + '</select></label>' +
