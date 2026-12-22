@@ -162,7 +162,7 @@ b:SetScript("OnClick", function() end)
 local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetAtlas("questlog-icon-setting")
 '''
 
-JJ_TOC = '## Title: |cffe0a54cjj|r Rename\n## Category: jjWoW'
+JJ_TOC = '## Title: |cff4fa8e2jj|r Rename\n## Category: jjWoW'
 CASES = {
     # Guide 0.3.152 (Jun's FrameXML.log 21 Dec): the header named on both bindings
     'bind_header_twice': ({'Core.lua': 'BINDING_HEADER_BIND_HEADER_TWICE = "Two"\n',
@@ -568,6 +568,26 @@ def stale_cases(root):
     return bad
 
 
+def accent_cases(root):
+    """22 Dec (Jun picked the final jjWoW logo): every jjWoW toc Title colours "jj" with the one logo accent
+    (rename.ACCENT). A warning while the addons catch up; the old gold accent or no colour warns, the accent is quiet."""
+    sys.path.insert(0, os.path.dirname(HERE))
+    import rename
+    bad = 0
+    for name, title, want in (('JunhotsAccentNew', f'|cff{rename.ACCENT}jj|r Accent', False),
+                              ('JunhotsAccentOld', '|cffe0a54cjj|r Accent', True),
+                              ('JunhotsAccentBare', 'jj Accent', True)):
+        d = make(root, name, {'_toc_head': f'## Title: {title}\n## Category: jjWoW', 'Core.lua': 'local x = 1\n'})
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any('the jjWoW accent is |cff' + rename.ACCENT in w for w in r['warnings'])
+        ok = got == want and r['pass']
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]} errors: {r["errors"]}'))
+        bad += not ok
+    return bad
+
+
 def extract_cases():
     """6 Dec: the first deprecated list missed 74 names (IsSpellKnown, getglobal, ...) defined as indented
     `function X(` lines inside the cvar-guarded do blocks. The extractor takes both forms, and the shipped list has them."""
@@ -857,7 +877,8 @@ def main():
         bad += bindheader_cases(root)
         bad += together_cases(root)
         bad += stop_cases(root)
-    n = len(CASES) + 4 + 8 + 2 + 8 + 5
+        bad += accent_cases(root)
+    n = len(CASES) + 4 + 8 + 2 + 8 + 5 + 3
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

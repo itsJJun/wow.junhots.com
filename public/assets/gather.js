@@ -1,6 +1,6 @@
 // Gathering map (5 Dec, idea #1 from the wowf.io study): every herb and ore spot on WoW Forever, zone by zone.
 // The zone's own map, and the game's minimap pictures (real terrain) fading in as you zoom in. Dots coloured per herb;
-// with your Gear Snapshot file each herb's skill is coloured like the game (orange / yellow / green / grey) and the
+// with your jj Snapshot file each herb's skill is coloured like the game (orange / yellow / green / grey) and the
 // list starts with what still gives you points. Prices: the site's hourly auction house prices for your realm.
 // Data: /gathering-map/data/nodes.json (scripts/gather_map.py). Zone pictures: the Level route's maps/ and maps/t/.
 // Opens on both continents (Jun, 5 Dec: "should it not show both continents"): every spot of what you picked across
@@ -293,7 +293,7 @@
   });
   addEventListener('resize', function () { draw(); });
 
-  // ---------------------------------------------------------------- your game file (Gear Snapshot: skills) and today's prices
+  // ---------------------------------------------------------------- your game file (jj Snapshot: skills) and today's prices
   function parseLua(src) {
     var i = 0, n = src.length;
     function ws() { for (;;) { while (i < n && /\s/.test(src[i])) i++; if (src[i] === '-' && src[i + 1] === '-') { while (i < n && src[i] !== '\n') i++; } else return; } }

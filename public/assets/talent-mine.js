@@ -1,4 +1,4 @@
-// Talent planner: "Your build" opens the talents your game file saved (idea 38, 5 Dec). Gear Snapshot 1.15+ saves each
+// Talent planner: "Your build" opens the talents your game file saved (idea 38, 5 Dec). jj Snapshot 1.15+ saves each
 // talent's rank: by its spell id on WoW Forever (/data/talent-spells.json turns ids into the planner's names), by name
 // on older clients. Older files only have points per tree: the button says what to update instead.
 (function () {
@@ -32,12 +32,12 @@
     btn.hidden = !mine;
     if (!mine) return;
     btn.classList.toggle('dim', !!mine.old);
-    btn.title = mine.old ? 'Your game file has points per tree, not each talent. Get Gear Snapshot 1.15 or newer, /reload in game, then load your files again.'
+    btn.title = mine.old ? 'Your game file has points per tree, not each talent. Get jj Snapshot 1.15 or newer, /reload in game, then load your files again.'
       : 'Open the ' + mine.total + ' talent points your game file saved (' + mine.name + ', level ' + mine.level + ')';
   }
   btn.addEventListener('click', function () {
     if (!mine) return;
-    if (mine.old) { if (msg) msg.textContent = 'Needs Gear Snapshot 1.15 or newer: /reload in game, then load your files again.'; return; }
+    if (mine.old) { if (msg) msg.textContent = 'Needs jj Snapshot 1.15 or newer: /reload in game, then load your files again.'; return; }
     location.hash = mine.hash;   // the planner opens any build in the address, dropping what its trees don't allow
     setTimeout(function () {   // after the planner's own hashchange: say if any saved point didn't fit its trees
       var m = /·\s*([\d\/]+)/.exec((document.getElementById('left') || {}).textContent || ''), shown = m ? m[1].split('/').reduce(function (a, b) { return a + (+b || 0); }, 0) : mine.total;
