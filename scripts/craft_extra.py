@@ -17,7 +17,7 @@ import glob, json, os, subprocess, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 sys.path.insert(0, os.path.join(REPO, 'scripts'))
-import db_cdb
+import db_cdb, recipe_skill, recipe_source
 
 PL = os.path.join(SRC, 'profession-leveling')
 TF = os.path.join(SRC, 'tailoring-finder')
@@ -68,6 +68,11 @@ def main():
     vlim = sorted((i for i in data['items'] if V.get(i) and not any(mc == 0 for _, mc in V[i])), key=int)
     for i in vlim: data['items'][i].pop('v', None)
     data['vlim'] = vlim
+    # where you learn each one: the recipe page's answer (scripts/recipe_source.py)
+    print('leveling: %d sources from the recipe pages' % len(recipe_source.fix_leveling(data, recipe_pages())))
+    # the skill each recipe needs: the item's own number (scripts/recipe_skill.py), before the Craft finder copies it
+    fixed = recipe_skill.fix_leveling(data)
+    print('leveling: %d skill numbers from the recipe items' % len(fixed))
     json.dump(data, open(os.path.join(PL, 'data.json'), 'w'), separators=(',', ':'))
     print('leveling: %d crafts added%s; %d items sold only in limited stock' % (len(added), (': ' + ', '.join(added)) if added else '', len(vlim)))
 
@@ -102,6 +107,7 @@ def main():
     for r in fd['recipes']:
         if r['id'] in cd: r['cd'] = cd[r['id']]
         else: r.pop('cd', None)
+    recipe_skill.fix_finder(fd, {r['id']: r for p in data['profs'].values() for r in p['recipes']})
     ids = set(fd['names']) | set(fd['vendor'])
     fl = sorted((i for i in ids if V.get(i) and not any(mc == 0 for _, mc in V[i])), key=int)
     for i in fl: fd['vendor'].pop(i, None)

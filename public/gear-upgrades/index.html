@@ -1441,7 +1441,7 @@ const KNOWN = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = KNOWN;
 </script>
-<script id="gdb" type="application/octet-stream" data-src="/data/gear-a1a6d0d0326127.bin"></script>
+<script id="gdb" type="application/octet-stream" data-src="/data/gear-22301735233673.bin"></script>
 <script src="/data/gear-upgrades-ICONS-39c9f4c0a033ff.js"></script>
 <script>const DOLLART = {"empty":{"head":"/assets/i/6f68fd49a5e618.webp","neck":"/assets/i/ff3af4a6af8543.webp","shoulder":"/assets/i/043990f37b9ee1.webp","back":"/assets/i/92aaf4dc63f154.webp","chest":"/assets/i/92aaf4dc63f154.webp","shirt":"/assets/i/15acd94edae47a.webp","tabard":"/assets/i/8d248f3a9a148a.webp","wrist":"/assets/i/f51e0a1717c717.webp","hands":"/assets/i/84e8964949fd4b.webp","waist":"/assets/i/429f85a7029e4c.webp","legs":"/assets/i/df13f377cd5eb3.webp","feet":"/assets/i/521e1002cb5050.webp","finger":"/assets/i/622201e4166751.webp","trinket":"/assets/i/e0ed135b545743.webp","mainhand":"/assets/i/359a0e73b609d2.webp","offhand":"/assets/i/6d1aedb3e645c9.webp","ranged":"/assets/i/5d2fd05684632f.webp","relic":"/assets/i/16ddc7af019c9f.webp"},"bg":{"mage":"/assets/i/2173e5566759be.webp","paladin":"/assets/i/82ae9b88222ebd.webp","priest":"/assets/i/ca7a8953a54d30.webp","rogue":"/assets/i/c7b8248bc3d065.webp","shaman":"/assets/i/6c005564927008.webp","warlock":"/assets/i/dc4befec461816.webp","warrior":"/assets/i/89c6d258c8155c.webp","druid":"/assets/i/493d351be4e29c.webp","hunter":"/assets/i/13c3195886277d.webp"},"arrow":"/assets/i/b1795596fd7e8d.webp"};</script>
 <script src="/assets/char/char3d.js"></script>
@@ -1452,10 +1452,12 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
 (async function () {
   const $ = id => document.getElementById(id);
   // an Auctionator file handed to this page can arrive before the item data has loaded: keep it for its suffix prices
+  // (the site's hourly prices come in as "Blizzard (Horde site scan).lua": until 22 Dec only names with "Auctionator" were read,
+  // so "of the Bear" gear kept its prices of 25 Nov)
   let AHFILE = null, readAhSfx = null;
   document.addEventListener("change", e => {
     const el = e.target; if (!el || el.id !== "file" || !el.files) return;
-    Array.prototype.forEach.call(el.files, f => { if (/auctionator/i.test(f.name)) { AHFILE = f; if (readAhSfx) readAhSfx(f); } });
+    Array.prototype.forEach.call(el.files, f => { if (!/gearsnapshot|tradeskillmaster/i.test(f.name)) { AHFILE = f; if (readAhSfx) readAhSfx(f); } });
   }, true);
   async function unpack(bin) {
     const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -1572,11 +1574,18 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     return TYP[q + '|' + Math.floor(l / 5)] || 0;
   }
   const troll = (x, a) => { if (!a || a[1] > 2 || a[0] < 50000) return false; const t = typical(x.q, x.l); return t > 0 && a[0] > 8 * t; };
+  const MI0 = {}; for (const id in MI) MI0[id] = MI[id].p;   // the built-in material prices (15 Nov) the leveling routes were worked out with
   function applyAH(rec) {
     if (!rec || !rec.p || (AHREC && AHREC.at === rec.at)) return false;
     const PR = rec.p; TYP = null;
-    for (const id in DB.ah) { const q = PR[id]; if (q) DB.ah[id] = [q[0], q[1]]; }
-    for (const sp in DB.crafts) { const c = DB.crafts[sp]; if (c.pid && PR[c.pid]) { c.patah = PR[c.pid][0]; c.patq = PR[c.pid][1]; } }
+    // a whole scan is the whole truth: gear not in it isn't for sale now, gear new in it is (the built-in list is from 15 Nov)
+    if (Object.keys(PR).length > 2000) {
+      DB.ah = {}; DB.items.forEach(x => { const q = PR[x.i]; if (q && q[0]) DB.ah[x.i] = [q[0], q[1]]; });
+      for (const sp in DB.crafts) { const c = DB.crafts[sp], q = c.pid && PR[c.pid]; if (c.pid) { c.patah = q ? q[0] : 0; c.patq = q ? q[1] : 0; } }
+    } else {
+      for (const id in DB.ah) { const q = PR[id]; if (q) DB.ah[id] = [q[0], q[1]]; }
+      for (const sp in DB.crafts) { const c = DB.crafts[sp]; if (c.pid && PR[c.pid]) { c.patah = PR[c.pid][0]; c.patq = PR[c.pid][1]; } }
+    }
     for (const id in MI) if (PR[id]) MI[id].p = PR[id][0];
     if (DB.mats) for (const sp in DB.mats) { const m = DB.mats[sp]; let t = 0; m[1].forEach(r => { if (r[3] === "ah" && PR[r[0]]) r[2] = PR[r[0]][0]; t += r[1] * r[2]; }); m[0] = Math.round(t); }
     M.scan = rec.scan; AHREC = rec; return true;
@@ -1671,7 +1680,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const items = {}; for (const id in r.g) { const x = DBI[id]; if (x) for (const sn in r.g[id]) items[x.n + " " + sn] = { p: r.g[id][sn][0], n: r.g[id][sn][1], t: r.scan }; }
     return { items, full: Object.keys(items).length ? r.scan : 0 };
   }
-  readAhSfx = f => { if (window.WFAH) f.arrayBuffer().then(ab => {
+  let sfxRead = null;   // the scan's suffix prices are being read: nothing is drawn before they are in
+  readAhSfx = f => { if (window.WFAH) sfxRead = f.arrayBuffer().then(ab => {
     const r = WFAH.parse(new Uint8Array(ab), { sfx: 1 }); if (!r.g || f !== AHFILE) return;
     AHSFX = ahSfx(r); if (window.__gearUpgrades) { POOL = null; optCache.clear(); render(); }
   }).catch(() => {}); };
@@ -1857,6 +1867,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   }
 
   // ---------- leveling cost (precomputed with the Profession Leveling Planner's optimizer) ----------
+  const LVPAT = { 12059: 10301, 12084: 10320, 18420: 14484, 18444: 14498, 18449: 14504 };   // patterns of those routes that only the auction house has (the others: vendors)
   function levelInfo(prof, from, to) {
     const T = DB.lv && DB.lv[prof]; if (!T || from >= to) return { cost: 0, crafts: 0, segs: [], unl: [] };
     const k = T.targets.indexOf(to); if (k < 0) return null;
@@ -1864,7 +1875,11 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const v = T.rows[fi] && T.rows[fi][k];
     if (!v) return { cost: 0, crafts: 0, segs: [], unl: [] };
     let crafts = 0; v[1].forEach(s => { if (s[2]) crafts += s[3]; });
-    return { cost: v[0], crafts, segs: v[1], unl: v[2], missing: !!v[3] };
+    // the route and its cost were worked out with the built-in prices: today's cost goes up and down with its materials
+    let was = 0, now = 0;
+    v[1].forEach(s => ((DB.recs[s[2]] || {}).r || []).forEach(r => { was += s[3] * r[1] * (MI0[r[0]] || 0); now += s[3] * r[1] * ((MI[r[0]] || {}).p || MI0[r[0]] || 0); }));
+    const unl = (v[2] || []).map(u => { const q = AHREC && LVPAT[u[0]] && AHREC.p[LVPAT[u[0]]]; return q && q[0] ? [u[0], q[0]] : u; }), sum = a => a.reduce((t, u) => t + u[1], 0);
+    return { cost: Math.round(Math.max(0, v[0] - sum(v[2] || [])) * (was > 0 ? now / was : 1) + sum(unl)), crafts, segs: v[1], unl, missing: !!v[3] };
   }
   function favorValue() { const b = MI["4305"]; return b && b.p ? b.p * 10 / 20 : 300; } // 10 Bolt of Silk Cloth fill a Journeyman Fabrics crate = 20 favor
   const vendorOf = prof => { const v = DB.vend && DB.vend[prof] && DB.vend[prof][P.side]; return v ? v[0] + (v[1] ? ' (' + v[1] + ')' : '') : "your faction's Waylaid Supplies vendor"; };
@@ -1883,6 +1898,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
         if (sfx && sfx.p) cost = sfx.p;
         else { cost = null; unpriced = true; } // price unknown, or none listed (sfx.full): shown, never planned
       }
+      if (kind === "vendor" && !s.p) { cost = null; unpriced = true; }   // what the vendor asks isn't known (Jang's fishing gear said "0c")
       out.push({ c, kind, s, cost, unpriced, none: !!(sfx && sfx.full && !sfx.p), sfx, lev: 0, pat: 0, mat: 0, fav: 0 });
     }
     return out;
@@ -2752,9 +2768,9 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       '<b>Picking an option:</b> each spending style is a price you\'d pay per upgrade point (Thrifty 10s, Balanced 40s, Craft upgrades 1g). Per slot the page takes the option where points × that price minus its cost is biggest' + (tailor() ? ', for every Tailoring goal, then picks the goal that comes out best' : '') + '. Best in slot takes the largest upgrade whatever it costs. Free quest and dungeon gear comes first; a paid item has to beat it by enough to be worth the price.',
       '<b>Trinkets</b> count by their stats, like the addon does. Use and proc effects (a trinket you click, or one that fires on hit) are not scored, so judge those yourself.',
       '<b>Not counted:</b> enchants, set bonuses, and the time to farm.',
-      '<b>Prices</b> are from the auction house scan the page was built with (date at the top). A \u201cdays old\u201d tag means they may have moved since; check the auction house before you buy.'
+      '<b>Prices</b> are your auction house\u2019s, read every hour, or your own scan\u2019s when you load one (date at the top). A \u201cdays old\u201d tag means they may have moved since; check the auction house before you buy.'
     ].map(x => '<li>' + x + '</li>').join("");
-    $("foot").textContent = "Data: " + (M.weights ? "own leveling sims (MythicSim Forever engine, MIT), " + (M.items ? "own item list (Forever game files via wago.tools, Blizzard API, ForeverDungeonJournal, QuestieDB)" : "Forever Leveling BiS " + M.addon + " items") : "Forever Leveling BiS " + M.addon) + ", an Auctionator scan, wowtbc.gg recipe data, wow-professions.com (Merchant's Favor).";
+    $("foot").textContent = "Data: " + (M.weights ? "own leveling sims (MythicSim Forever engine, MIT), " + (M.items ? "own item list (Forever game files via wago.tools, Blizzard API, ForeverDungeonJournal, QuestieDB)" : "Forever Leveling BiS " + M.addon + " items") : "Forever Leveling BiS " + M.addon) + ", Blizzard's hourly auction house data, wowtbc.gg recipe data, wow-professions.com (Merchant's Favor).";
   }
   // ---------- gear loader: GearSnapshot.lua (SavedVariables written by the jj Snapshot addon) ----------
   function parseLua(src) {
@@ -2927,8 +2943,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   if (window.WFAH) WFAH.on((rec, err, name) => {
     const m = $("msg"); if (!m) return;
     if (err) { freeAh(); m.className = "msg err"; m.textContent = "Couldn't read " + (name || "that file") + ": " + err.message; return; }
-    const was = holdAh; holdAh = false;
-    if (applyAH(rec) || was) { for (const k in byId) delete byId[k]; changed(); }
+    Promise.resolve(sfxRead).then(() => { const was = holdAh; holdAh = false; if (applyAH(rec) || was) { for (const k in byId) delete byId[k]; changed(); } });
     if (name && rec && !/site scan/i.test(name)) { m.className = "msg"; m.textContent = "Loaded " + Object.keys(rec.p).length.toLocaleString() + " prices from " + name + ". Prices updated."; }
   });
   $("file").addEventListener("change", e => { setTimeout(() => { e.target.value = ""; }, 0); });
@@ -2944,7 +2959,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   let holdAh = true;
   const freeAh = () => { if (holdAh) { holdAh = false; render(); } };
   setTimeout(freeAh, AHREC && Date.now() / 1000 - AHREC.scan < 86400 ? 2500 : 8000);
-  const askAh = () => Promise.resolve(window.wsAhFed).then(got => { if (!got || (AHREC && AHREC.at >= performance.timeOrigin)) freeAh(); });   // (or they were read before this ran)
+  const askAh = () => Promise.resolve(window.wsAhFed).then(got => { if (!got || (AHREC && AHREC.at >= performance.timeOrigin)) Promise.resolve(sfxRead).then(freeAh); });   // (or they were read before this ran)
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);   // (its data may arrive after the page is ready)
   let forced = false;
   function changed() { fixProfile(); setSlotNames(); POOL = null; optCache.clear(); for (const k in wCache) delete wCache[k]; forced = false; save(); renderChar(); renderSrc(); renderNotes(); render(); }

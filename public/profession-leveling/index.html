@@ -256,6 +256,7 @@ tr.covered td { opacity: .62; }
 .srcb.ah { color: var(--accent); } .srcb.vendor { color: var(--silver); } .srcb.est { color: var(--warn); } .srcb.you { color: var(--good); } .srcb.craft { color: var(--good); }
 
 /* calculator */
+.abt { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; white-space: nowrap; }
 .calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 11px; align-items: stretch; }
 .calc > div { align-content: start; }
 @media (max-width: 760px) { .calc { grid-template-columns: 1fr; } }
@@ -1251,7 +1252,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 </section>
 
 
-<footer>Recipe skill levels and reagents: wowtbc.gg WoW Forever profession database (Tailoring and Enchanting 12 Nov, the others 20 Nov 2026). Mining, Herbalism, Skinning and Fishing: WoW Forever guides (wow-professions.com, warcraft.wiki.gg, wowforeverguides.com). Vendor sell prices: Wowhead's WoW Forever tooltips. Auction and vendor buy prices: an Auctionator scan (built in, or your own file).</footer>
+<footer>Recipe skill levels and reagents: wowtbc.gg WoW Forever profession database (Tailoring and Enchanting 12 Nov, the others 20 Nov 2026). Mining, Herbalism, Skinning and Fishing: WoW Forever guides (wow-professions.com, warcraft.wiki.gg, wowforeverguides.com). Vendor sell prices: Wowhead's WoW Forever tooltips. Auction house prices: Blizzard's hourly auction house data, or your own Auctionator scan.</footer>
 </main>
 
 <script>
@@ -1291,8 +1292,9 @@ const MKT = (function () {
     if (!rec || !rec.p || !rec.scan) return 0;
     const dd = new Date(rec.scan * 1000).toISOString().slice(0, 10); let n = 0;
     for (const id in D.mats) {
+      // days over a week before this scan are old news (the page's own are from November): not a price, a trend or a table row
+      const h = D.mats[id].h = (D.mats[id].h || []).filter(x => (new Date(dd) - new Date(x[0])) / 864e5 <= 7), l = h[h.length - 1];
       const q = rec.p[id]; if (!q || !q[0]) continue;
-      const h = D.mats[id].h || (D.mats[id].h = []), l = h[h.length - 1];
       if (l && l[0] === dd) { h[h.length - 1] = [dd, q[0], q[1] || 0]; n++; }
       else if (!l || l[0] < dd) { h.push([dd, q[0], q[1] || 0]); n++; }
     }
@@ -1639,7 +1641,7 @@ const ENGINE = (function () {
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-bc0dfc5385ac70.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-a0017e87d5d835.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
 </script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>
@@ -2494,21 +2496,27 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   const laterOne = x => { const a = patAH(x.r);
     return esc(x.r.how.pat) + ' (at ' + x.at + ': ' + (patLocked(x.r) && ahOk(a) ? coin(a.c) + ' on the auction house' : coin(x.r.buy) + ' from ' + vendList(x.r.how.v) + (ahOk(a) ? ', ' + coin(a.c) + ' on the auction house' : '')) + ')'; };
   const laterHtml = list => list.length ? '<p class="later"><b>Buy now for later:</b> ' + list.map(laterOne).join('; ') + '.</p>' : '';
-  function learnText(r, pl) {
-    if (r.src === "trainer") return "Learn from your " + PROFS[S.prof].label + " trainer at skill " + r.l + ".";
-    const h = r.how || {};
-    if (S.known.includes(r.id)) return "You marked this " + PROFS[S.prof].pat + " as already known.";
+  // where you learn it: what the recipe's own page says (how, scripts/recipe_source.py)
+  function sourceText(r) {
+    const h = r.how || {}, W = PROFS[S.prof].label, pat = h.pat ? "<b>" + esc(h.pat) + "</b>" : "", rep = h.rep ? ", needs " + esc(h.rep) : "";
+    if (r.src === "trainer") return "Learn from your " + W + " trainer" + (r.le ? ", skill <span class=\"abt\" title=\"The game doesn't list the trainer's skill. By " + r.l + " you can learn it.\">about " + r.l + "</span>." : " at skill " + r.l + ".");
     const a = patAH(r), P = "Buy <b>" + esc(h.pat) + "</b> ", NO = " Not on the auction house right now.";
     if (h.ah) return ahOk(a) ? P + ahTxt(a) + "." : P + "on the auction house (last seen for about " + coin(r.buy) + ")." + NO;
     if (r.buy) { const ven = vendList(h.v) + (h.rep ? " (" + esc(h.rep) + ")" : "");
       if (!ahOk(a)) return P + "for " + coin(r.buy) + " from " + ven + "." + (a ? NO : "");
       if (patLocked(r)) return P + ahTxt(a) + ". Only " + ven + " sells it for " + coin(r.buy) + ".";
       return a.c < r.buy ? P + ahTxt(a) + ", or for " + coin(r.buy) + " from " + ven + "." : P + "for " + coin(r.buy) + " from " + ven + ", or " + ahTxt(a) + "."; }
-    if (h.qr) return "Quest reward: <b>" + esc(h.pat) + "</b> from " + h.qr.map(esc).join(" or ") + ".";
-    if (h.u) return (h.pat ? "<b>" + esc(h.pat) + "</b>: where to get it" : "Where to learn it") + " isn't known yet.";
-    if (h.qr) return "Quest reward: <b>" + esc(h.pat) + "</b> from " + h.qr.map(esc).join(" or ") + ".";
-    if (h.u) return "Where to learn it isn't known yet.";
-    return "Drop or quest: " + esc(h.pat || "unknown") + (h.rep ? " (" + esc(h.rep) + ")" : "") + ".";
+    if (h.sp) return "Learn from a " + W + " trainer for " + esc(h.sp) + "s.";
+    if (h.np) return "Taught by " + h.np.map(n => npc(n[0]) + (n[1] ? " (" + esc(n[1]) + ")" : "")).join(" or ") + (h.nd ? ", " + esc(h.nd) : "") + ".";
+    if (h.v) return pat + " from " + vendList(h.v) + (h.vb ? " for " + coin(h.vb) : "") + rep + ".";
+    if (h.qr) return "Quest reward: " + (pat ? pat + " from " : "") + h.qr.map(esc).join(" or ") + rep + ".";
+    if (h.dr) return pat + " drops from " + esc(h.dr) + rep + ".";
+    if (h.dr === "") return pat + " is a world drop" + rep + ".";
+    if (h.fo) return pat + " is found in " + esc(h.fo) + rep + ".";
+    return (pat ? pat + rep + ": where to get it" : "Where to learn it") + " isn't known yet.";
+  }
+  function learnText(r) {
+    return r.src !== "trainer" && S.known.includes(r.id) ? "You marked this " + PROFS[S.prof].pat + " as already known." : sourceText(r);
   }
 
   let deLeft = null;
@@ -2622,7 +2630,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
         return '<span class="mat">' + icon(itemIcon(id), "sm") + '<span class="num">' + fmtN(q) + '×</span> ' + esc(itemName(id)) + (via ? via : each !== null ? ' <span class="muted">' + coin(each) + ' each</span>' : '') + '</span>';
       }).join("");
       const notes = [];
-      notes.push(learnText(r, pl));
+      notes.push(learnText(r));
       if (sg.free) notes.push('<b>Free points:</b> later steps need these ' + esc(itemName(x.bolt)) + ' anyway, so make them now while the recipe still gives skill. Their materials are counted in the steps that use them.');
       if (r.tools) notes.push("Needs a <b>" + r.tools.map(esc).join(", ") + "</b> in your bags.");
       if (S.prof === "enchanting" && !/^Enchant /.test(r.n)) notes.push("No macro for crafted items: use <b>Create All</b> in the Enchanting window.");
@@ -2907,7 +2915,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const x = m.recs.find(z => z.r.id === r.id);
     const cost = x ? x.cost : m.matCost(r);
     $("cout").innerHTML =
-      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? "Trainer recipe" : esc((r.how || {}).pat || "Pattern")) + (r.how && r.how.u && r.l <= 1 ? '' : ' · learn at ' + r.l) + (r.cd ? ' · once every ' + Math.round(r.cd / 86400) + ' days' : '') + '</span></div></div>' +
+      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? sourceText(r) : (r.how && r.how.u && r.l <= 1 ? '' : 'Skill ' + r.l + '. ') + sourceText(r)) + (r.cd ? ' Once every ' + Math.round(r.cd / 86400) + ' days.' : '') + '</span></div></div>' +
       '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="big">' + Math.round(p * 100) + '%</span><span class="zone ' + col + '">' + names[col] + '</span>' +
       (p > 0 ? '<span class="small muted">about <b class="num" style="color:var(--ink)">' + (1 / p).toFixed(1) + '</b> crafts per point' + (cost !== null ? ', ' + coin(cost / p) + ' per point' : "") + '</span>' : "") + '</div>' +
       '<div class="chart" aria-hidden="true">' + bars + '</div><div class="dlab"><span style="left:0">' + lo + '</span><span style="left:100%">' + hi + '</span></div>' +
@@ -2960,8 +2968,19 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);   // (its data may arrive after the page is ready)
   let pending = null, synTimer = null;
   const off = (el, v) => { el.classList.toggle("wf-off", v); el.hidden = v; };   // hidden: the Jump to bar skips it
+  const usual7 = id => { const u = ((HIST && HIST.items[id]) || []).filter(d => d[0] < HIST.today && d[2]).slice(-7).map(d => d[2]).sort((a, b) => a - b); return u.length >= 3 ? u[u.length >> 1] : null; };
+  // the timing tags (Buy now / Wait) go by today's prices too, the same as on Mat timing: price now against the middle of the
+  // last 7 days' usual prices. Their hover text still quoted scans of 9-15 Nov (22 Dec)
+  function tagsNow() {
+    if (typeof MKT === "undefined" || !MKT.refresh || !market || !market.prices) return;
+    const p = {}; for (const id in MKT.data.mats) { const q = market.prices[id]; if (q) p[id] = [q[0], q[1]]; }
+    MKT.refresh({ scan: market.scan, p });
+    MKT.live(id => { const q = market.prices[id], u = usual7(id); return q && q[0] && u ? (q[0] / u - 1) * 100 : null; });
+  }
+  let tagK = "";
   function render() {
     if (holdAh) return;
+    const tk = (market ? market.scan : 0) + "|" + !!HIST; if (tk !== tagK) { tagK = tk; tagsNow(); }
     document.querySelector("main").classList.add("busy");
     clearTimeout(pending);
     pending = setTimeout(() => {

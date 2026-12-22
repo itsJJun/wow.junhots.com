@@ -185,7 +185,7 @@
         INDEX = Object.keys(d.i).map(function (k) { var v = d.i[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), q: v[1], ic: v[2], il: v[3], rl: v[4], c: v[5], s: v[6], inv: v[7], sb: v[8], sl: v[9], st: v[10] || 0, dg: (v[11] || []).map(function (n) { return d.dg[n]; }) }; });
         INDEX.sub = d.sub; INDEX.cls = d.cls; INDEX.dg = (d.dg || []).slice().sort();
       } else {
-        INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [], dc: v[12] || [] }; });
+        INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [], dc: v[12] || [], le: v[13] }; });
         INDEX.rx = buildRx(d);
       }
       return INDEX;
@@ -200,7 +200,7 @@
   }
   function findBox(ph) { return '<label class="hq-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" placeholder="' + (ph || (KIND === 'item' ? 'Find any item' : 'Find any recipe')) + '" autocomplete="off" aria-label="' + (KIND === 'item' ? 'Find any item' : 'Find any recipe') + '"><span class="hq-res" hidden></span></label>'; }
   function resRow(x) {
-    var meta = KIND === 'item' ? (x.il ? 'Item level ' + x.il : '') : (PROF[x.p] || '') + ' ' + x.sk;
+    var meta = KIND === 'item' ? (x.il ? 'Item level ' + x.il : '') : (PROF[x.p] || '') + (x.le ? ' about ' : ' ') + x.sk;
     return '<a href="/' + KIND + '/' + x.id + '/' + x.sl + '" class="hd-rr">' + ic(x.ic, 'hd-ic s', x.q) + '<b class="q' + x.q + 't">' + esc(x.n) + '</b><i>' + esc(meta) + '</i></a>';
   }
   function wireFind() {
@@ -476,7 +476,7 @@
   function qmany(r) { return r.many > 1 ? '<i class="hd-many" title="' + r.many + ' quest givers have this quest">' + r.many + ' givers</i>' : ''; }
   function sources(x) {
     var s = x.src || {}, out = [];
-    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, function (r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + esc(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + r[3] + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; })));
+    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, function (r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + esc(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; })));
     if (s.b) out.push(box('Dungeon boss', '', rowsOf(s.b, function (r) { return '<img class="hd-pi" src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="">' + (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt"><a href="/dungeons/">' + esc(r[0]) + '</a></span>'; })));
     if (s.q) { var sq = sortFac(oneQ(s.q), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
@@ -499,7 +499,7 @@
   function uses(x) {
     var u = x.use || {}, out = [];
     if (x.in) out.push(box('Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + pct(r[4], 1); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' shown</p>' : ''));   // (a box's own page, 12 Dec sweep)
-    if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + ' ' + u.t[3] + '</span></div>', '', 'hd-wide'));
+    if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + (u.t[5] ? ' about ' : ' ') + u.t[3] + '</span></div>', '', 'hd-wide'));
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
     if (u.q) { var uq = sortFac(oneQ(u.q), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (u.r) {
@@ -507,7 +507,7 @@
       var tabs = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; });
       var grid = tabs.map(function (p) {
         return '<div class="hd-rg"><div class="hd-rgh">' + pic(p) + '<b>' + esc(PROF[p] || p) + '</b><i>' + by[p].length + '</i></div><div class="hd-icons">' + by[p].sort(function (a, b) { return a[3] - b[3]; }).map(function (r) {
-          return '<a class="hd-ri" href="' + rurl(r[0], r[4]) + '">' + ic(r[6], 'hd-ic m') + (r[5] > 1 ? '<em>' + r[5] + '</em>' : '') + '<span class="hd-ritip"><b>' + esc(r[1]) + '</b><i>' + esc(PROF[r[2]] || '') + ' ' + r[3] + ' · needs ' + r[5] + '</i></span></a>';
+          return '<a class="hd-ri" href="' + rurl(r[0], r[4]) + '">' + ic(r[6], 'hd-ic m') + (r[5] > 1 ? '<em>' + r[5] + '</em>' : '') + '<span class="hd-ritip"><b>' + esc(r[1]) + '</b><i>' + esc(PROF[r[2]] || '') + (r[7] ? ' about ' : ' ') + r[3] + ' · needs ' + r[5] + '</i></span></a>';
         }).join('') + '</div></div>';
       }).join('');
       out.push(box('Used to make', u.rn > 1 ? u.rn : '', '<div class="hd-rgs">' + grid + '</div>', u.rn > u.r.length ? '<p class="hd-foot">' + u.r.length + ' of ' + u.rn + ' shown</p>' : '', 'hd-wide'));
@@ -580,27 +580,31 @@
   // ------------------------------------------------------------------ recipe page
   var SKC = ['or', 'ye', 'gr', 'gy'];
   // no colour data: the game files give one number for every colour (or none), so show the number, not a made-up bar (board 5 Dec)
+  // a skill no source names (le, scripts/recipe_skill.py): "about 175", and the hover says why
+  function about(n, est, trainer) { return est ? '<span class="hd-ab" title="The game doesn\'t list the ' + (trainer ? 'trainer\'s skill. By ' + n + ' you can learn it.' : 'skill you learn it at. By ' + n + ' you can make it.') + '">about ' + n + '</span>' : String(n); }
+  // who teaches it: any trainer of the profession, or the one for its kind of engineer (h.sp, scripts/recipe_source.py)
+  function anyTrainer(r) { var k = (r.how || {}).sp, p = esc(PROF[r.p] || ''); return k ? p + ' trainer for ' + esc(k) + 's' : 'Any ' + p + ' trainer'; }
   function noSkillColours(r) { var k = r.sk || []; return !k.length || (k[0] === k[1] && k[1] === k[2]); }
   function skillBar(r, mine) {
-    if (noSkillColours(r)) return '<p class="hd-sk1">' + (r.l > 1 ? r.l : r.sk[0] || 1) + ' <i title="Forever\'s files have no skill-up colours for this recipe">· no skill-up colours known</i></p>';
+    if (noSkillColours(r)) return '<p class="hd-sk1">' + (r.le ? about(r.l, 1, (r.how || {}).t === 'trainer').replace('>about', '>About') : r.l > 1 ? r.l : r.sk[0] || 1) + ' <i title="Forever\'s files have no skill-up colours for this recipe">· no skill-up colours known</i></p>';
     var l = r.l || 1, y = r.sk[0] || l, g = r.sk[1] || y, gy = r.sk[2] || g, pad = Math.max(5, Math.round((gy - l) * 0.2));
     var lo = Math.max(0, l - pad), top = gy + pad;   // the bar shows this recipe's own range, a little either side
     var p = function (v) { return (cl(v - lo, 0, top - lo) / (top - lo) * 100).toFixed(2) + '%'; };
     var seg = function (a, b, c) { return b > a ? '<i class="' + c + '" style="left:' + p(a) + ';width:' + ((Math.min(b, top) - Math.max(a, lo)) / (top - lo) * 100).toFixed(2) + '%"></i>' : ''; };
     var me = mine != null ? '<b class="hd-me' + (mine > top ? ' past' : mine < lo ? ' before' : '') + '" style="left:' + p(mine) + '" title="Your skill ' + mine + '"></b>' : '';
-    return '<div class="hd-skb" role="img" aria-label="Skill: orange from ' + l + ', yellow from ' + y + ', green from ' + g + ', grey from ' + gy + '">' + seg(l, y, 'or') + seg(y, g, 'ye') + seg(g, gy, 'gr') + seg(gy, top, 'gy') + me + '</div>' +
+    return '<div class="hd-skb" role="img" aria-label="Skill: ' + (r.le ? '' : 'orange from ' + l + ', ') + 'yellow from ' + y + ', green from ' + g + ', grey from ' + gy + '">' + seg(l, y, 'or') + seg(y, g, 'ye') + seg(g, gy, 'gr') + seg(gy, top, 'gy') + me + '</div>' +
       '<div class="hd-skn">' + (function () {
         var L = [[l, 'or', 'Orange: a skill point every craft'], [y, 'ye', 'Yellow: a skill point most crafts'], [g, 'gr', 'Green: a skill point now and then'], [gy, 'gy', 'Grey: no more skill points']];
         var at = L.map(function (v) { return parseFloat(p(v[0])); }), gap = 12;   // labels at least 12% apart, kept inside the bar
-        for (var i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + gap);
+        for (var i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + (r.le && i === 1 ? 0 : gap));   // (an estimated skill has no orange of its own)
         at[at.length - 1] = Math.min(at[at.length - 1], 90);
         for (var j = at.length - 2; j >= 0; j--) at[j] = Math.min(at[j], at[j + 1] - gap);
-        return L.map(function (v, i) { return '<span class="' + v[1] + '" style="left:' + Math.max(0, at[i]).toFixed(1) + '%" title="' + v[2] + '">' + v[0] + '</span>'; }).join('');
+        return L.map(function (v, i) { return r.le && !i ? '' : '<span class="' + v[1] + '" style="left:' + Math.max(0, at[i]).toFixed(1) + '%" title="' + v[2] + '">' + v[0] + '</span>'; }).join('');
       })() + '</div>';
   }
   function skillWord(r, s) {
     if (s == null) return '';
-    if (s < r.l) return '<span class="hd-sw no">Your skill ' + s + ': you need ' + r.l + '</span>';
+    if (s < r.l) return '<span class="hd-sw no">Your skill ' + s + ': you need ' + (r.le ? 'about ' : '') + r.l + '</span>';
     if (noSkillColours(r)) return '<span class="hd-sw">Your skill ' + s + ': you can learn it</span>';
     var c = s < (r.sk[0] || r.l) ? ['or', 'orange: a skill point every craft'] : s < (r.sk[1] || 0) ? ['ye', 'yellow: a skill point most crafts'] : s < (r.sk[2] || 0) ? ['gr', 'green: a skill point now and then'] : ['gy', 'grey: no more skill points'];
     return '<span class="hd-sw ' + c[0] + '">Your skill ' + s + ': ' + c[1] + '</span>';
@@ -653,7 +657,7 @@
       return out;
     }
     if (h.t === 'trainer') {
-      out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
+      out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>' + anyTrainer(r) + (h.rq ? ', from skill ' + h.rq : r.le ? ', skill ' + about(r.l, 1, 1) : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
         (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
       return out;
     }
@@ -681,7 +685,7 @@
     if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
     else if (h.t === 'quest') txt = 'Reward from the quest ' + esc(h.q[0][1]);
     else if (h.t === 'npc') txt = 'Talk to ' + esc(h.n[0][1]) + (h.n[0][4] ? ' in ' + esc(h.n[0][4]) : '') + (h.need ? ' after ' + needText(h.need) : '');
-    else if (h.t === 'trainer') txt = 'Any ' + esc(PROF[r.p] || '') + ' trainer' + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
+    else if (h.t === 'trainer') txt = anyTrainer(r) + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
     else if (h.it) {
       var bits = [];
       if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '')); }
@@ -700,7 +704,7 @@
     return l.length ? l[0] : null;
   }
   function recipePage(r) {
-    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
+    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + about(r.l, r.le, (r.how || {}).t === 'trainer'), r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
     var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };
@@ -779,18 +783,18 @@
   // the exact numbers are on hover, and the line above the list says what the colours mean
   function skCell(x, mine) {
     var b = x.dc, pts = [x.sk], cut = x.sk;
-    if (!b || b.length < 3 || Math.max(b[0], b[1], b[2]) <= x.sk) return '<td class="num">' + x.sk + '</td>';   // no colour data
+    if (!b || b.length < 3 || Math.max(b[0], b[1], b[2]) <= x.sk) return '<td class="num">' + about(x.sk, x.le, x.hb & 1) + '</td>';   // no colour data
     b.forEach(function (n) { cut = Math.max(cut, n); pts.push(cut); });
     var seg = [];   // [from, colour index, to or 0]
     pts.forEach(function (n, i) { if (i === 3 || n < pts[i + 1]) seg.push([n, i, i < 3 ? pts[i + 1] - 1 : 0]); });
     var S = pts[3] - x.sk, G = Math.max(4, Math.round(S * 0.22)), at = -2;
     if (mine > 0) { at = mine < x.sk ? -1 : 0; seg.forEach(function (g, k) { if (mine >= g[0]) at = k; }); }
-    var tip = 'Learn at ' + x.sk + ' · ' + seg.map(function (g) {
+    var tip = (x.le ? 'The game doesn\'t list the skill to learn it. By ' + x.sk + ' you can' : 'Learn at ' + x.sk) + ' · ' + seg.map(function (g) {
       return ['orange', 'yellow', 'green', 'grey'][g[1]] + ' ' + (g[2] ? (g[0] === g[2] ? g[0] : g[0] + '–' + g[2]) : g[0] + '+') + ': ' + DKW[g[1]];
     }).join(', ') + (at === -2 ? '' : ' · you: ' + mine + (at < 0 ? ', too low to learn' : ''));
     var bar = seg.map(function (g) { return '<i class="b' + g[1] + '" style="flex-grow:' + (g[2] ? g[2] + 1 - g[0] : G) + '"></i>'; }).join('');
     if (at >= 0) bar += '<em style="left:' + (100 * Math.min(mine - x.sk + 0.5, S + G - 0.5) / (S + G)).toFixed(1) + '%"></em>';
-    return '<td class="num sk"><span class="dk" title="' + tip + '"><span class="dkn' + (at === -2 ? '' : ' qc-' + (at < 0 ? 'red' : DKC[seg[at][1]])) + '">' + x.sk + '</span><span class="dkb">' + bar + '</span></span></td>';
+    return '<td class="num sk"><span class="dk" title="' + tip + '"><span class="dkn' + (at === -2 ? '' : ' qc-' + (at < 0 ? 'red' : DKC[seg[at][1]])) + '">' + (x.le ? 'about ' : '') + x.sk + '</span><span class="dkb">' + bar + '</span></span></td>';
   }
   function dkKey(you) {
     return '<span class="dkey" title="The Skill bar: how likely each craft is to raise your skill, as the trainer colours it. Point at a bar for its numbers.">Skill-up chance per craft: ' +
@@ -1032,7 +1036,7 @@
     root.innerHTML = '<div class="hq hq-findpage hd hd-list hd-best hq-loading"><header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic('inv_chest_plate16', 'hd-cimg') + '</span><div><h1>Best gear by level</h1>' +
       '<div class="ws-pl">The best piece for every slot, at any level. <a class="hd-xl" href="/gear-upgrades/">Or start from your gear</a></div></div></header>' +
       '<div class="hq-flt" id="hqFlt"></div><div class="hd-bsrc" id="hdBsrc"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
-    var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, hl = '', touched = false, allSrc = false;
+    var P = new URLSearchParams(location.search), W = null, G = null, PRI = null, WORN = null, VW = null, hl = '', touched = false, allSrc = false;
     var B = { cl: (P.get('cl') || '').toUpperCase(), sp: P.get('sp') || '', lv: +P.get('lv') || 0, fa: P.get('fa') || '', src: P.has('src') ? +P.get('src') : 55 };
     function save() {
       var o = new URLSearchParams({ v: 'best' }), me = mySpec(W.W) || {};
@@ -1066,8 +1070,9 @@
     }
     // the list: the sim-checked picks (best.json) where this spec has them, each kept while it's open to you, else the best
     // score among what is (jj Gear's Best gear does the same: ns.ShownRow). Shared with Gear upgrades: /assets/best-pick.js
-    function pick() { return WSBEST.pick({ B: B, W: W, G: G, BT: BT, IBY: IBY, GAME: GAME }); }
+    function pick() { return WSBEST.pick({ B: B, W: W, G: G, BT: BT, IBY: IBY, GAME: GAME, has: function (id) { var o = GAME && GAME.cls === B.cl && own(id); return o === 'w' || o === 'b'; } }); }
     function own(id) { if (!GAME) return ''; for (var k in GAME.gear) if (GAME.gear[k] && +GAME.gear[k].id === id) return 'w'; return GAME.have[id] ? 'b' : GAME.alts[id] ? 'a' : ''; }
+    var BESTW = TICK + '<span class="hd-yd">The best</span><span class="hd-yp">You wear the best</span>';   // (a phone has no "You wear" heading)
     var OWN = { w: 'You wear it', b: 'In your bags', a: 'On another character' };
     // owned upgrades you can use (another character's soulbound item isn't yours): id -> { w, alt, who } | null, checked once
     var OWNC = {};
@@ -1104,8 +1109,10 @@
         if (!showYou) return;
         var ws = r.g.map(function (g) { return wornSc[g]; }).filter(Boolean).sort(function (a, b) { return b.sc - a.sc; });
         if (r.name === 'Two-hand') { var m = wornSc[16], o = wornSc[17]; r.you = m ? { w: m.w, sc: m.sc + (o ? o.sc : 0), plus: o && o.w } : null; }
-        else r.you = r.pair != null ? ws[r.pair] || null : ws[0] || null;
+        else if (r.pair != null) r.you = null;   // (below: the two rows together)
+        else r.you = ws[0] || null;
       });
+      if (showYou) WSBEST.two(rows, wornSc);
       // you hold a two-hander and the list picks a pair: the two together against it, the gain on the main hand's row (one
       // number for the two), each row says it goes with the other (board 22 Dec: it read "Best" and "Empty")
       var mR = rows.filter(function (r) { return r.name === 'Main hand' && r.c; })[0], oR = rows.filter(function (r) { return r.name === 'Off hand' && r.c; })[0];
@@ -1113,10 +1120,18 @@
         mR.sum = mR.c.sc + (oR.off && oR.c.off != null ? oR.c.off : oR.c.sc); mR.you = oR.you = wornSc[16]; oR.sum = mR.sum;
         mR.mate = oR.c.x; oR.mate = mR.c.x;
       }
+      // (each pick's number is WSGEAR.compare's, as on its own page and in jj Gear: set bonuses, a weapon for either hand)
+      var cx = showYou && VW && { L: myLv() || B.lv, race: me.race, w: function (lv) { return WSGEAR.weights(W.W, B.cl, B.sp, lv); }, worn: WORN, sets: VW.sets, cls: B.cl, spec: B.sp, bags: GAME.bagI,
+        wear: function (it, L) { return WSGEAR.wearLevel(it, L, vWho({ cid: cid, race: me.race }), VW); } };
+      var kinds = cx && WSGEAR.pairKinds(B.cl, B.sp, B.lv);
+      if (cx && B.lv >= (myLv() || 0)) rows = WSBEST.keep(rows, wornSc, IBY, { dual: !!(kinds && kinds[13]),
+        cmp: function (c) { return WSGEAR.compare(vItem(Object.assign({}, c.x, { st: c.e[0], w: [c.e[1], c.e[2]], cm: c.e[3] }), VW), cx); },
+        set: function (ids) { return WSGEAR.setWorth(ids, cx.L, cx); },
+        S: function (w, hand) { return score(W, me, w.st, w.dps, w.sp, w.inv, hand); } });   // (levels behind you: what was best then)
       var hasPr = !!PRI;
       if (showYou) ownCheck(rows.map(function (r) { return r.c && r.c.x.id; }).filter(Boolean));
       var body = rows.map(function (r) {
-        var c = r.c, pk = c ? placeOf(c) : null;
+        var c = r.c, pk = c && c.s ? placeOf(c) : ['', '', ''];
         if (!c) return '<tr class="none"><td class="sl">' + r.name + '</td><td class="nm" colspan="' + (showYou ? 5 : 4) + '"><span class="hq-q">Nothing yet at this level</span></td></tr>';
         var o = own(c.x.id), pv = nowPrice(PRI, c.x.id), sc = r.off && c.off != null ? c.off : c.sc;
         var you = '';
@@ -1125,25 +1140,27 @@
             : '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
           else {
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
-            var lab = upLabel(r.sum || sc, r.you.sc);
-            var ow = lab && o !== 'w' && OWNC[c.x.id];
-            if (r.mate && lab && !(ow && OWNC[r.mate.id])) {
+            var lab = r.you.sc > 0 ? upLabel(r.sum || sc, r.you.sc) : (r.sum || sc) > 0 ? 'big upgrade' : '';   // (worn, but worth nothing to you: jj Gear's words)
+            var ow = lab && o !== 'w' && OWNC[c.x.id], mine = r.you.w.id === c.x.id || !!(r.you.plus && r.you.plus.id === c.x.id);
+            if (r.keep !== undefined) you = '<span class="hd-yok" title="You wear ' + wn + (r.keep ? ': better for you than the list\'s pick, ' + esc(r.keep.x.n) + (r.pct ? ' (' + r.pct + '% as good)' : '') : '') + '">' + BESTW + '</span>';
+            else if (r.mate && lab && !(ow && OWNC[r.mate.id])) {
               var goes = '<small class="hd-yn hd-ywith">' + (r === mR ? 'with the off hand' : 'with the main hand') + '</small>';
               you = r === mR ? '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="With ' + esc(r.mate.n) + ': score ' + WSGEAR.scorePair(r.sum, r.you.sc) + ' for ' + wn + ', what you wear">' +
                 (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') + '<b class="up">' + lab + '</b></a>' + goes : goes;
             } else if (ow) you = '<span class="hd-yw hd-yown" title="An upgrade you already have: ' + esc(ow.w) + ' (score ' + WSGEAR.scorePair(r.sum || sc, r.you.sc) + ' for ' + wn + ')"><b class="up">▲ ' + esc(r.mate && ow.w === 'in your bags' && OWNC[r.mate.id].w === ow.w ? 'equip both' : WSGEAR.ownedLabel(ow)) + '</b></span>';
-            else if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 1% of it') + '">' + TICK + 'Best</span>';
+            else if (mine || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (mine ? '' : ': as good as this pick, or within 1% of it') + '">' + (mine ? BESTW : TICK + '<span class="hd-yd">As good</span><span class="hd-yp">Yours is as good</span>') + '</span>';
             else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + WSGEAR.scorePair(sc, r.you.sc) + ' for ' + wn + ', what you wear">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
               '<b class="up">' + lab + '</b></a>';
           }
         }
+        if (you.indexOf(BESTW) > 0) o = '';   // (one tick for one fact: the last column says it in words)
         var alts = r.alt && r.alt.length ? '<span class="hd-balt"><i>or</i>' + r.alt.map(function (a) {
-          return tip('<a href="' + iurl(a.x.id, a.x.sl) + '" aria-label="' + esc(a.x.n) + '">' + ic(a.x.ic, 'hd-ic xs', a.x.q) + '</a>', '<span class="q' + a.x.q + 't hd-btn">' + esc(a.x.n) + '</span><small>Level ' + a.lv + ' · ' + Math.round((r.off && a.off != null ? a.off : a.sc) / sc * 100) + '% as good</small>');
+          return tip('<a href="' + iurl(a.x.id, a.x.sl) + '" aria-label="' + esc(a.x.n) + '">' + ic(a.x.ic, 'hd-ic xs', a.x.q) + '</a>', '<span class="q' + a.x.q + 't hd-btn">' + esc(a.x.n) + '</span><small>Level ' + a.lv + ' · ' + (a.pct != null ? a.pct : Math.round((r.off && a.off != null ? a.off : a.sc) / sc * 100)) + '% as good' + (a.both ? ', main hand and off hand together' : '') + (a.pick ? ' · the list\'s pick' : '') + '</small>');
         }).join('') + '</span>' : '';
         return '<tr data-pl="' + esc(pk[0]) + '"' + (hl && hl !== pk[0] ? ' class="dim"' : hl ? ' class="hl"' : '') + '><td class="sl">' + r.name + '</td>' +
           '<td class="nm"><span class="hd-bnm"><a class="hd-la q' + c.x.q + 't" href="' + iurl(c.x.id, c.x.sl) + '">' + ic(c.x.ic, 'hd-ic s', c.x.q) + '<span>' + esc(c.x.n) + '</span></a>' +
             (o ? '<span class="hd-own ' + o + '" title="' + OWN[o] + '">' + TICK + '</span>' : '') + alts + '</span></td>' +
-          '<td class="num lv">' + (c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + srcHtml(c) + '</span></td>' +
+          '<td class="num lv">' + (r.keep !== undefined ? c.x.rl > 1 ? c.x.rl : '' : c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + (c.s ? srcHtml(c) : '<i>' + (own(c.x.id) === 'b' ? OWN.b : OWN.w) + '</i>') + '</span></td>' +
           (showYou ? '<td class="you">' + you + '</td>' : '') + (hasPr ? '<td class="num pr">' + (pv ? coin(pv) : '<span class="hd-nop" title="Not on the auction house now (most dungeon and quest gear is soulbound)">—</span>') + '</td>' : '') + '</tr>';
       }).join('');
       var who = specName(B.sp) + ' ' + CNAME[cid] + ', level ' + B.lv + ', ' + FAC[B.fa];
@@ -1152,7 +1169,7 @@
         '<table class="hd-bt"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th title="Score gain over what you wear, the same score as Gear upgrades">You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
       // Gear by source: the places that give the most of these pieces
       var pl = {};
-      rows.forEach(function (r) { if (!r.c) return; var k = placeOf(r.c); (pl[k[0]] = pl[k[0]] || { k: k, l: [] }).l.push(r.c); });
+      rows.forEach(function (r) { if (!r.c || !r.c.s || r.keep !== undefined) return; var k = placeOf(r.c); (pl[k[0]] = pl[k[0]] || { k: k, l: [] }).l.push(r.c); });
       var pls = Object.keys(pl).map(function (k) { return pl[k]; }).sort(function (a, b) { return b.l.length - a.l.length || a.k[1].localeCompare(b.k[1]); });
       var more = pls.length - 4, shownP = allSrc || more <= 1 ? pls : pls.slice(0, 4);
       if (hl && !shownP.some(function (p) { return p.k[0] === hl; })) shownP = pls;
@@ -1192,8 +1209,8 @@
     }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () {   // your game files arrived: your class, spec, level and faction (unless you already picked)
       if (VIEW !== my || !G) return;
-      wornData().then(function (w) {
-        if (VIEW !== my) return; WORN = w;
+      upData().then(function (r) {
+        if (VIEW !== my) return; VW = r[0]; WORN = r[0] && r[1];
         if (!touched) { if (!P.has('cl')) B.cl = B.sp = ''; if (!P.has('lv')) B.lv = 0; if (!P.has('fa')) B.fa = ''; fill(); }
         controls(); draw();
       });

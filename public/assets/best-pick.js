@@ -46,10 +46,10 @@
       return false;
     }
     var KBIT = { q: 1, d: 2, t: 2, c: 4, b: 8, r: 32, v: 16 }, KORD = { q: 0, d: 1, t: 2, v: 3, c: 4, r: 5, b: 6 };   // (r: a world rare's own loot, its own Rares chip)
-    function getAt(x, e, cid, side) {   // the easiest place to get it: [level, source] (lowest level, then KORD)
+    function getAt(x, e, cid, side, all) {   // the easiest place to get it: [level, source] (lowest level, then KORD)
       var best = null;
       e[4].forEach(function (s) {
-        if (!(B.src & KBIT[s[0]]) || (s[2] && s[2] !== side) || (s[3] && !(s[3] & CMASK[cid]))) return;
+        if ((!all && !(B.src & KBIT[s[0]])) || (s[2] && s[2] !== side) || (s[3] && !(s[3] & CMASK[cid]))) return;
         if (s[0] === 'q' && s[7] && !raceBit(s[7])) return;   // a quest only some races can take
         if (s[0] === 'c' && s[6] && GAME && GAME.cls === B.cl && !(+GAME.skills[s[4]] > 0)) return;   // made-by-you gear: only your own professions
         var lv = Math.max(x.rl || 0, s[1]);
@@ -166,11 +166,145 @@
 
     var rows = pick();
     rows.slots = slotsOf(rows);
+    // where an item you wear comes from, whatever the From chips say: [level, source] or null
+    rows.from = function (id) { var x = IBY[id], e = G.i[id]; return x && e ? getAt(x, e, CLS[B.cl], B.fa === 'A' ? 1 : 2, true) : null; };
     return rows;
   };
   // the 17 picks in jj Gear's slot order (Best.lua B.slots: head ... ranged), from the rows
   var BSL17 = ['head', 'neck', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet', 'finger1', 'finger2', 'trinket1', 'trinket2', 'mainhand', 'offhand', 'ranged'];
   WSBEST.SLOTS = BSL17;
+  // the two ring (trinket) rows against the two you wear. A pick you wear stands against itself; else a pick takes the weaker
+  // one's place, and your stronger one keeps the other row when it beats the other pick (jj Gear: ns.KeepTwo)
+  WSBEST.two = function (rows, wornSc) {
+    ['Finger', 'Trinket'].forEach(function (name) {
+      var two = rows.filter(function (r) { return r.name === name; }), a = two[0], b = two[1];
+      if (!a) return;
+      var ws = a.g.map(function (g) { return wornSc[g]; }).filter(Boolean).sort(function (x, y) { return y.sc - x.sc; });
+      var is = function (r, w) { return !!(r && r.c && w && r.c.x.id === w.w.id); }, sc = function (r) { return r && r.c ? r.c.sc : 0; };
+      var beats = function (r, w) { return sc(r) > w.sc * LOSS + 1e-9; };
+      if (b && sc(b) > sc(a)) { a = two[1]; b = two[0]; }
+      var top = ws[0] || null, low = ws[1] || null;
+      if (!b) { a.you = is(a, top) ? top : is(a, low) ? low : low || null; return; }
+      if (!top) { a.you = b.you = null; return; }
+      var worn = is(a, top) || is(a, low) ? a : is(b, top) || is(b, low) ? b : null;
+      if (worn && worn === b && low && is(b, low) && beats(a, low) && !beats(b, top)) { a.you = low; b.you = top; }
+      else if (worn) { var o = worn === a ? b : a; worn.you = is(worn, top) ? top : low; o.you = is(worn, top) ? low : top; }
+      else if (!low) { if (beats(b, top)) { a.you = top; b.you = null; } else { a.you = null; b.you = top; } }
+      else if (!beats(a, low) || beats(b, top)) { a.you = top; b.you = low; }
+      else { a.you = low; b.you = top; }   // (the pick replaces the weaker one, the stronger one stays)
+    });
+  };
+  // the rows once you know what is worn: where that beats the pick by 1% or more (jj Gear's rule), the row is your own
+  // item and the pick is its first other choice, keep = the pick (Best.lua ns.Keeps, board 22 Dec: a row never names an
+  // item you should not get). Each row's you = { w: worn item, sc, plus: the off hand beside it } (db.js draw)
+  // o: cmp(c) -> WSGEAR.compare of a pick against what you wear (the item page's number: set bonuses, either hand),
+  //    S(worn item, hand) -> its score, set(ids) -> what their set bonuses are worth, dual: your spec fights with two weapons at your level
+  var LOSS = 1 - (GR.MIN_GAIN || 0.01);
+  WSBEST.keep = function (rows, wornSc, IBY, o) {
+    var out = [], hand = /^(Main hand|Off hand|Two-hand)$/, shot = /^(Ranged|Relic)$/, done = false;
+    var down = function (p) { return p != null && p <= -GR.UP_PCT + GR.EPS; }, gain = function (a, b) { return b > 0 ? (a - b) / b * 100 : null; };
+    var isWorn = function (id) { return Object.keys(wornSc).some(function (k) { return wornSc[k].w.id === id; }); };
+    var own = function (w, sc) {
+      var x = IBY[w.id] || { id: w.id, sl: w.sl, q: 1, ic: 'inv_misc_questionmark', inv: w.inv }, at = rows.from && rows.from(w.id);
+      return { x: w.n && w.n !== x.n ? Object.assign({}, x, { n: w.n }) : x, lv: at ? at[0] : x.rl || 0, s: at ? at[1] : null, sc: sc };
+    };
+    // your own item's row: r the pick's row (null: the list has none), e = { w, sc }, p: how much worse the pick is, in %
+    var mine = function (r, name, g, e, p, alts) {
+      var c = r && r.c, pct = p == null ? 0 : Math.round(100 + p);
+      var alt = (c ? [Object.assign({}, c, { pct: pct, pick: 1 })] : []).concat(alts || (r && r.alt) || []).slice(0, 2);
+      return Object.assign({}, r || {}, { name: name, g: g, c: own(e.w, e.sc), keep: c || null, pct: pct, off: false, sum: 0, mate: null, alt: alt, you: { w: e.w, sc: e.sc } });
+    };
+    // a pick's row: the number the item's own page and jj Gear say, against what comes off
+    var shown = function (r) {
+      var on = r.c && Object.keys(wornSc).filter(function (k) { return wornSc[k].w.id === r.c.x.id; })[0];
+      if (on) return Object.assign({}, r, { sum: 0, you: { w: wornSc[on].w, sc: wornSc[on].sc } });   // (you wear it, in whichever hand)
+      var q = r.c && o.cmp(r.c);
+      if (!q) return r;
+      if (q.empty || !q.was.length) return Object.assign({}, r, { you: null });
+      return Object.assign({}, r, { sum: q.new, you: { w: q.was[0], sc: q.old, plus: q.was[1] } });
+    };
+    // the two hands: what you'd hold once you have the picks worth getting (Best.lua ns.KeepHands: the same steps)
+    function hands() {
+      var mR = null, oR = null, M = wornSc[16] || null, O = wornSc[17] || null;
+      rows.forEach(function (r) { if (r.name === 'Off hand') oR = r; else if (hand.test(r.name)) mR = r; });
+      var a = mR && mR.c, b = oR && oR.c, S = o.S, p, q;
+      var list = [mR, oR].filter(Boolean);
+      if (!M && !O) return list.map(shown);
+      if (M && M.w.inv === 17) {
+        if (mR && mR.mate) p = gain(mR.sum, M.sc);
+        else { q = a && !isWorn(a.x.id) && o.cmp(a); p = q && !q.empty ? q.pct : null; }
+        if (a && !down(p)) return mR.mate ? list : list.map(shown);
+        var both = [a, b].filter(Boolean).map(function (x) { return Object.assign({}, x, { pct: Math.round(100 + (p || 0)), pick: 1, both: a && b ? 1 : 0 }); });
+        var two = mine(mR, 'Two-hand', [16, 17], M, p, []);
+        two.alt = (b ? both : both.concat((mR && mR.alt) || [])).slice(0, 2); two.keep = a || b || null;
+        return [two];
+      }
+      var id = function (x) { return x ? x.x.id : 0; }, A = id(a), B = id(b);
+      if (a && a.x.inv === 17) {
+        q = M && !isWorn(A) && o.cmp(a);
+        if (!q || q.empty || !down(q.pct)) return list.map(shown);
+        return [mine(mR, 'Main hand', [16], M, q.pct)].concat(O ? [mine(null, 'Off hand', [17], O, null)] : []);
+      }
+      // every pair that you hold and the picks can make, the best of them: { id, c (the pick) or w (you hold it), s: [main, off] }
+      var dual = o.dual || (O && O.w.c === 2);
+      var E = function (w, m, f) { return { id: w.w.id, inv: w.w.inv, w: w.w, s: [m, f] }; };
+      var Me = M && E(M, M.sc, S(M.w, 'off')), Oe = O && E(O, S(O.w, 'main'), O.sc);
+      var pickE = function (c) { return !c ? null : Me && Me.id === c.x.id ? Me : Oe && Oe.id === c.x.id ? Oe : { id: c.x.id, inv: c.x.inv, c: c, s: [c.sc, c.off2 != null ? c.off2 : c.sc] }; };
+      var ae = pickE(a), be = pickE(b), twice = a && b && A === B;
+      if (twice) be = Oe && Oe.id === B && Oe !== ae ? Oe : { id: B, inv: b.x.inv, c: b, s: [b.sc, b.off2 != null ? b.off2 : b.sc] };   // (two copies of one weapon)
+      // (a pick its own page calls worse than yours never goes in)
+      var bad = {}, loses = function (x) { if (!x || isWorn(x.x.id)) return null; var v = o.cmp(x); return v && !v.empty && down(v.pct) ? v.pct : null; };
+      if (a) bad[A] = loses(a);
+      if (b && bad[B] == null) bad[B] = loses(b);
+      var rest = Object.keys(wornSc).filter(function (k) { return +k !== 16 && +k !== 17; }).map(function (k) { return wornSc[k].w.id; });
+      var top = null, bm = null, bo = null;
+      var tryIt = function (m, f) {
+        if (!m && !f || m && f && (m === f || m.id === f.id && !(twice || m === Me && f === Oe))) return;
+        if (m && !m.w && bad[m.id] != null || f && !f.w && bad[f.id] != null) return;
+        if (f && f.inv === 13 && f !== Oe && f !== be && !dual) return;
+        var t = (m ? m.s[0] : 0) + (f ? f.s[1] : 0);
+        // (the list's two stand as the list has them; which hand each does more in is no reason to leave one out)
+        if (m && m === ae && f && f === be && !ae.w && !be.w && ae.inv === 13 && be.inv === 13 && dual) t = Math.max(t, be.s[0] + ae.s[1]);
+        t += o.set(rest.concat(m ? m.id : [], f ? f.id : []));
+        // (only what you hold already: both of them, and the other way round when that is worth a step)
+        if ((!m || m.w) && (!f || f.w)) {
+          if (Me && Oe && !(m && f)) return;
+          if (m && m === Oe || f && f === Me) t = t / 1.01;
+        }
+        if (top == null || t > top + 1e-6) { top = t; bm = m; bo = f; }
+      };
+      var offs = function (m) { if (be) tryIt(m, be); tryIt(m, Oe); if (ae && ae.inv === 13) tryIt(m, ae); if (Me && Me.inv === 13) tryIt(m, Me); tryIt(m, null); };
+      if (ae) offs(ae);
+      if (Me) offs(Me);
+      if (be && be.inv === 13 && be !== Me) { tryIt(be, Oe); if (Me && Me.inv === 13) tryIt(be, Me); }
+      offs(null);
+      // each hand's row: the pick, yours in its place, or the list's other pick (it stands beside yours)
+      var side = function (r, name, g, h, e) {
+        var c = r && r.c;
+        if (!e || c && e.id === c.x.id) return r && shown(r);
+        if (e.w) { p = c ? bad[c.x.id] != null ? bad[c.x.id] : gain((h ? be : ae).s[h], e.s[h]) : null; return mine(r, name, [g], { w: e.w, sc: e.s[h] }, down(p) ? p : null); }
+        var alt = (c && !isWorn(c.x.id) ? [Object.assign({}, c, { pct: 100 })] : []).concat(((r && r.alt) || []).filter(function (x) { return x.x.id !== e.id; }));
+        var k = e.s[h] > 0 && c ? (h ? be : ae).s[h] / e.s[h] : 1;
+        return shown(Object.assign({}, r || {}, { name: name, g: [g], c: Object.assign({}, e.c, { sc: e.s[h] }), off: false, mate: null,
+          alt: alt.map(function (x) { return Object.assign({}, x, { pct: Math.round(x.pct * k) }); }).slice(0, 2) }));
+      };
+      return [side(mR, 'Main hand', 16, 0, bm), side(oR, 'Off hand', 17, 1, bo)].filter(Boolean);
+    }
+    var put = function () { if (!done) { done = true; out = out.concat(hands()); } };
+    rows.forEach(function (r) {
+      if (hand.test(r.name)) { put(); return; }
+      if (shot.test(r.name)) put();
+      var y = r.you, c = r.c, n = r;
+      if (r.pair == null) { n = shown(r); if (n.you) y = n.you; }   // (a ring or a trinket: WSBEST.two said which of yours it is against)
+      var sc = c ? n.sum || c.sc : 0;
+      if (!r.you || (c && (!n.you || !(y.sc > 0) || isWorn(c.x.id) && c.x.id === r.you.w.id || sc > y.sc * LOSS + 1e-9))) { out.push(n); return; }
+      out.push(mine(r, r.name, r.g, { w: r.you.w, sc: r.you.sc }, c ? gain(sc, y.sc) : null));
+    });
+    put();
+    if (wornSc[18] && !rows.some(function (r) { return shot.test(r.name); })) out.push(mine(null, wornSc[18].w.inv === 28 ? 'Relic' : 'Ranged', [18], wornSc[18], null));
+    out.from = rows.from; out.slots = rows.slots;
+    return out;
+  };
   function slotsOf(rows) {
     var out = {};
     rows.forEach(function (r) {

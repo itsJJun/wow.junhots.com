@@ -609,6 +609,43 @@ def stale_cases(root):
     return bad
 
 
+def second_player_cases(root):
+    """saves/<Addon>.player.lua (jj Guide 0.3.160, 22 Dec: the kept step moved back while the quest log read empty; the
+    usual stand-in's log holds no quest of a route, so nothing showed). A small addon in jj Guide's folder name keeps
+    a step that hangs on quest 1486 being in the log, and only at level 12, the second character's."""
+    code = '''LgDB = LgDB or {}%s
+local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("QUEST_LOG_UPDATE"); f:RegisterEvent("PLAYER_LOGOUT")
+f:SetScript("OnEvent", function()
+  if UnitLevel("player") ~= 12 then return end
+  local n = C_QuestLog.GetNumQuestLogEntries()
+  %s
+end)'''
+    step = 'LgDB.step = C_QuestLog.IsOnQuest(1486) and "a865" or "a1486"'
+    lost = 'LgDB.step = C_QuestLog.IsOnQuest(1486) and "a865" or nil'
+    bad = 0
+    for name, why, body, err, warn in (
+            ('player2_step_back', '', step, None, 'turn wrong (not empty) when the game is silent: LgDB.step (step: a865 -> a1486)'),
+            ('player2_step_lost', '', lost, 'saved data is lost', None),
+            ('player2_step_kept', '', 'if n > 0 then ' + step + ' end', None, ''),
+            ('player2_wrong_meant', '   -- gate-allow-wrong: LgDB.step written new at every save', step, None, ''),
+            ('player2_lost_not_meant', '   -- gate-allow-wrong: LgDB.step written new at every save', lost, 'saved data is lost', None)):
+        os.makedirs(os.path.join(root, name))
+        d = make(os.path.join(root, name), 'JunhotsGuide', {'_toc_head': LG_SV, 'Core.lua': code % (why, body)})
+        out = os.path.join(root, name + '.json')
+        p = subprocess.run([sys.executable, GATE, d, '--json', out], capture_output=True, text=True)
+        r = json.load(open(out)) if os.path.exists(out) else {'errors': ['gate crashed ' + p.stderr[-500:]], 'warnings': []}
+        e, w = '\n'.join(r['errors']), '\n'.join(x for x in r['warnings'] if 'saved' in x)
+        ok = (err.lower() in e.lower() if err else not e) and (warn is None or (warn.lower() in w.lower() if warn else not w))
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f'\n  errors: {e}\n  warnings: {w}'))
+        bad += not ok
+    # a gate that dies says where it was, and is no pass
+    p = subprocess.run([sys.executable, '-c', 'import os, signal, sys; sys.path.insert(0, sys.argv[1]); import gate; os.kill(os.getpid(), signal.SIGSEGV)',
+                        os.path.dirname(GATE)], capture_output=True, text=True)
+    ok = p.returncode != 0 and 'Segmentation fault' in p.stderr and 'most recent call first' in p.stderr
+    print(('ok  ' if ok else 'FAIL') + ' crash_says_where' + ('' if ok else f' {p.returncode} {p.stderr[-500:]}'))
+    return bad + (not ok)
+
+
 def picture_cases(root):
     """22 Dec: jj Map's stairs marks on the dungeon maps are 32 x 20; old clients draw such a picture as solid green."""
     bad = 0
@@ -1122,8 +1159,9 @@ def main():
         bad += stop_cases(root)
         bad += accent_cases(root)
         bad += picture_cases(root)
+        bad += second_player_cases(root)
         bad += kit_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 3 + 5 + 3
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 3 + 5 + 3 + 6
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

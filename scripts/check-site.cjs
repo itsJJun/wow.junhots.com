@@ -38,6 +38,8 @@
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   mylevel  your Gear Snapshot file sets My character's level and class: Home's next steps and every tool follow a level 60 file (8 Dec)
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
+//   oldprice every auction house price is today's: with a feed where all things cost 77s 77c nothing else is shown (22 Dec: Enchants'
+//            formulas, Craft finder's recipes and sale speed, "of the Bear" gear stood still for a month); live: the prices are under a day old
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
@@ -1375,6 +1377,8 @@ print(json.dumps([
         for (const k of col.querySelectorAll('.card')) { const kr = k.getBoundingClientRect(), nm = k.querySelector('.nm').textContent;
           for (const e of k.querySelectorAll('.nm, .el, .ell, .ell *')) { if (!e.checkVisibility() || e.matches('.u')) continue; const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (((s.overflowX !== 'visible' || e.matches('.meter')) && e.scrollWidth > e.clientWidth + 1) || r.right > kr.right - 4) { bad.push(nm + ': ' + e.textContent.trim().slice(0, 40)); break; } }
           const a = k.querySelector('.facts .chip').getBoundingClientRect(), b = k.querySelector('.facts .ell').getBoundingClientRect(); if (b.top < a.bottom && b.height < 25 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) > 1.5) bad.push(nm + ': skill and formula not level'); }
+        const R1 = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().right; };   // one right edge: "I have it", "New in Forever", "Copy macro"
+        for (const k of col.querySelectorAll('.card')) { const x = [...k.querySelectorAll('label, .chip.new, button')].filter(e => e.checkVisibility()).map(R1); if (Math.max(...x) - Math.min(...x) > 1) bad.push(k.querySelector('.nm').textContent + ': right edges ' + x.map(Math.round)); }
         if (![...col.querySelectorAll('.meter')].every(m => /% ?of requests/.test(m.textContent))) bad.push('a percent without "of requests"');
         return { n: L.length, bad }; });
       c.n > 20 && !c.bad.length ? ok('edges', '/enchants/ @' + w, c.n + ' cards: no name, price or seller cut') : fail('edges', '/enchants/ @' + w, c.n + ' cards, cut: ' + c.bad.slice(0, 4).join(' | ')); }
@@ -2274,6 +2278,70 @@ print(json.dumps([
       // 6 Dec on the build machine: 5.5 s before, 1.3 s after; 3.5 s leaves room for a slow runner and still catches the old cost
       all < 3500 ? ok('profspeed', '/' + p, `every profession's route with patterns in ${all} ms (${per.join(', ')})`)
         : fail('profspeed', '/' + p, `route math took ${all} ms, over 3.5 s (${per.join(', ')}): something made the planner slow again`);
+    }
+  }
+
+  // ---- recipeskill: the skill a recipe needs is the one its own item asks for, on every page (22 Dec: Guardian Cloak said 125, its
+  // pattern asks for 160, and Smelt Thorium said skill 1). The numbers: scripts/data/pattern_skill.csv, the game's item table.
+  // Wrong ones: python3 scripts/recipe_skill.py puts them right everywhere; the rule is explained there ----
+  console.log('recipeskill: a recipe needs the skill its item asks for, on every page');
+  {
+    const rd = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')), dir = (d, re) => fs.readdirSync(path.join(ROOT, d)).filter(f => re.test(f)).map(f => d + '/' + f);
+    const item = {}, of = {};
+    fs.readFileSync(path.join(__dirname, 'data/pattern_skill.csv'), 'utf8').trim().split('\n').slice(1).forEach(l => { const f = l.split(','); item[f[0]] = [f[1], +f[3]]; if (!/^"?Deprecated| OLD"?$/.test(f[4])) (of[f[1]] = of[f[1]] || []).push(+f[3]); });
+    const say = (name, where, n, bad) => n > 0 && !bad.length ? ok('recipeskill', where, `${name}: ${n} recipes, all right`) : fail('recipeskill', where, `${name}: ${bad.length} of ${n} wrong, such as ${bad.slice(0, 4).join('; ')}`);
+    // recipe pages: from an item = the item's number; from a trainer or anywhere else, never "skill 1" for what a beginner can't make
+    const page = {}; let bad = [], n = 0, one = [], smelt = 0;
+    dir('recipe/data', /^r\d\d\.json$/).forEach(f => Object.assign(page, rd(f)));
+    for (const [id, x] of Object.entries(page)) {
+      const h = x.how || {}, it = h.it && item[h.it[0]];
+      if (it && it[0] === id) { n++; if (it[1] !== x.l) bad.push(`${x.n} says ${x.l}, its item asks for ${it[1]}`); }
+      if (x.p === 'mining') smelt++;
+      if (x.l <= 1 && h.t !== 'start' && (x.p === 'mining' || (x.sk || [0])[0] > 60)) one.push(x.n);
+    }
+    const two = Object.entries(page).filter(([i, x]) => x.how && x.how.rq && x.how.rq !== x.l && !(of[i] || []).includes(x.l));
+    say('one number on a page (its trainer line too)', '/recipe/', Object.keys(page).length, two.map(([, x]) => `${x.n}: skill ${x.l}, trainer from ${x.how.rq}`));
+    say('learned from an item', '/recipe/', n > 1500 ? n : 0, bad); say('nothing hard at skill 1 (smelting too)', '/recipe/', smelt > 10 ? smelt : 0, one);
+    // a number no source names is the skill the game's colours turn yellow at: every page says "about" with it (le), and only with those
+    const guess = x => x.l > 1 && (x.sk || [])[0] === x.l && !of[x.id] && (x.how || {}).t !== 'start' && !(x.how || {}).rq && !((x.how || {}).need || []).some(k => k[0] === 's');
+    const about = Object.values(page).filter(x => x.le), noted = new Set(about.map(x => +x.id));
+    say('an estimated skill says so', '/recipe/', about.length, about.filter(x => !guess(x)).map(x => x.n + ' is no estimate').concat(Object.values(page).filter(x => x.p === 'mining' && guess(x) && !x.le).map(x => x.n + ' lacks it')));
+    const le = [];
+    // everything else says what the recipe page says
+    const same = (name, where, rows) => { const b = rows.filter(r => page[r[0]] && page[r[0]].l !== r[2]).map(r => `${r[1]} says ${r[2]}, its page ${page[r[0]].l}`); say(name, where, rows.length, b); };
+    same('the Recipes list', '/recipe/', Object.entries(rd('recipe/data/index.json').r).map(([i, v]) => (le.push([+i, v[0] + ' in the list', !!v[13]]), [i, v[0], v[2]])));
+    const it = []; dir('item/data', /^i\d\d\.json$/).forEach(f => Object.values(rd(f)).forEach(x => [].concat((x.src || {}).c || [], (x.use || {}).r || [], (x.use || {}).t ? [x.use.t] : []).forEach(c => (le.push([c[0], c[1] + ' on ' + x.n, (c.length > 7 ? c[7] : c.length < 7 && c[5]) === 1]), it.push([c[0], x.n + ' (' + c[1] + ')', c[3]])))));
+    same('item pages, "Made with" and "Used in"', '/item/', it);
+    const js = (pg, re) => { const m = fs.readFileSync(path.join(ROOT, pg, 'index.html'), 'utf8').match(re), t = m ? fs.readFileSync(path.join(ROOT, m[1]), 'utf8') : '{}'; return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); };
+    const L = js('profession-leveling', /src="\/(data\/profession-leveling-DATA-[0-9a-f]+\.js)"/), F = js('tailoring-finder', /src="\/(data\/tailoring-finder-BUILTIN-[0-9a-f]+\.js)"/), lev = [];
+    for (const [p, q] of Object.entries(L.profs || {})) for (const r of q.recipes) {
+      // (Goblin Rocket Boots and a few more: a trainer and an item both teach them. Here a pattern is a pattern)
+      const pid = item[(r.how || {}).pid], k = r.src === 'recipe' && (pid && +pid[0] === r.id ? pid[1] : of[r.id] && Math.min(...of[r.id])); lev.push([r.id, `${r.n} (${p})`, r.l, k]); if (page[r.id]) le.push([r.id, r.n + ' on Profession leveling', !!r.le]);
+    }
+    say('Profession leveling', '/profession-leveling/', lev.length, lev.filter(r => r[3] ? r[3] !== r[2] : page[r[0]] && page[r[0]].l !== r[2]).map(r => `${r[1]} says ${r[2]}`));
+    say('"about" on every page that shows an estimate', '/item/', le.length, le.filter(r => r[2] !== noted.has(r[0])).map(r => r[1]));
+    same('Craft finder', '/tailoring-finder/', (F.recipes || []).filter(r => r.sp && r.l).map(r => [r.sp, r.n, r.l]));
+    const bin = fs.readFileSync(path.join(ROOT, 'gear-upgrades/index.html'), 'utf8').match(/data\/gear-[0-9a-f]+\.bin/)[0], G = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(ROOT, bin)))), gc = [], sk = {};
+    G.items.forEach(x => x.src.forEach(c => { if (c.t === 'c') { gc.push([c.sp, x.n, c.sk]); (sk[x.i] = sk[x.i] || []).push(c.sk); } }));
+    same('Gear upgrades', '/gear-upgrades/', gc);
+    const tip = []; Object.entries(rd('data/items.json').i).forEach(([i, v]) => (Array.isArray(v[8]) ? v[8] : []).forEach(c => { if (c[0] === 'c' && sk[i]) tip.push([i, v[0], c[2]]); }));
+    say('item tooltips', '/data/items.json', tip.length, tip.filter(r => !sk[r[0]].includes(r[2])).map(r => `${r[1]} says ${r[2]}`));
+    const best = []; Object.entries(rd('item/data/g.json').i).forEach(([i, v]) => v[4].forEach(w => { if (w[0] === 'c' && sk[i]) best.push([i, w[5]]); }));
+    say('Best gear by level', '/item/?v=best', best.length, best.filter(r => !sk[r[0]].includes(r[1])).map(r => `item ${r[0]} says ${r[1]}`));
+    // where you learn it: Profession leveling and the Craft finder say what the recipe page says (22 Dec: "isn't known yet" for five
+    // potions their pages called a trainer's). Wrong ones: python3 scripts/recipe_source.py
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_source.py'), '--check'], { encoding: 'utf8' });
+      const few = String(g.stdout || g.stderr).trim().split('\n'), lost = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => (r.how || {}).u && page[r.id] && (page[r.id].how || {}).t === 'trainer').map(r => r.n);
+      g.status === 0 && !lost.length ? ok('recipeskill', '/profession-leveling/', 'where to learn: the same answer as the recipe page, Craft finder too') : fail('recipeskill', '/profession-leveling/', `where to learn: ${few[few.length - 1]}, such as ${few[0]}${lost.length ? '; no source: ' + lost.slice(0, 4).join(', ') : ''}`); }
+    // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
+    const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
+    if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
+    else {
+      const E = new Function(eng[0] + '\nreturn ENGINE;')(), al = L.profs.alchemy, pot = al.recipes.filter(r => /^(Lesser |Greater |Superior )?Discolored Healing Potion$/.test(r.n));
+      const res = E.make(L, 'alchemy', { price: id => ({ c: pot.some(r => r.r.some(a => a[0] === +id)) ? 1 : 5000, src: 'ah' }), sell: true, de: false, deFactor: 1, patterns: true, profit: false, perCraft: 0, ownedRods: new Set(), known: new Set(al.recipes.map(r => r.id)), banned: new Set(), deFull: new Set() }).plan(1, 300).res;
+      const early = res.steps.filter(s => s.x && (pot.includes(s.x.r) ? s.x.r.s[0] : page[s.x.r.id].l) > s.s)   // (the game turns these yellow at the skill you learn them)
+       .map(s => `${s.x.r.n} at ${s.s}`);
+      res.steps.length > 50 && !early.length ? ok('recipeskill', '/profession-leveling/#alchemy', 'cheap potions, all recipes known: nothing is crafted before its skill') : fail('recipeskill', '/profession-leveling/#alchemy', `${res.steps.length} steps, crafted too early: ${early.slice(0, 4).join(', ')}`);
     }
   }
 
@@ -4483,6 +4551,78 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     }
   }
 
+  // ---- oldprice: a price shown is today's (22 Dec, Jun: fix the whole kind of bug). In a made-up feed EVERY item costs 77s 77c, so any
+  // other auction house price on a page comes from somewhere older: Fiery Weapon's formula said 41g (it was 50s), Pattern: Mooncloth Bag
+  // 99g (3g), "of the Bear" gear and TSM's sold per day stood still for a month. Things left out of the feed are not for sale now. ----
+  console.log('oldprice: every auction house price on a page is today\'s');
+  {
+    const m11 = [0, 8].some(b => new Date(Date.now() - b * 864e5).getUTCMonth() === 10);   // (in November its days are fine)
+    const P1 = 7777, now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400);
+    const IX = JSON.parse(fs.readFileSync(path.join(ROOT, 'item', 'data', 'index.json'), 'utf8')).i, html = p => fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8');
+    const gdb = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(ROOT, /id="gdb"[^>]*data-src="\/([^"]+)"/.exec(html('gear-upgrades'))[1]))).toString());
+    const idOf = n => +Object.keys(IX).find(k => IX[k][0] === n), gone = new Set([idOf('Birchwood Maul'), idOf('Pattern: Mooncloth Bag')]);
+    const ids = [...new Set(Object.keys(IX).map(Number).concat(gdb.items.map(x => x.i)))].filter(i => !gone.has(i)), sfxOf = ['the Bear', 'the Boar', 'the Monkey', 'the Eagle', 'the Owl', 'the Whale', 'the Tiger', 'the Wolf', 'the Falcon', 'the Gorilla', 'Strength', 'Stamina', 'Agility'];
+    const bz = '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'i,' + i + ',' + P1 + ',50,9').join('\n') + '\n' + gdb.items.filter(x => !gone.has(x.i)).flatMap(x => sfxOf.map(s => 's,' + x.i + ',' + s + ',' + P1 + ',3')).join('\n') + '\n';
+    const mats = [2589, 2592, 4306, 4338, 14047, 10940, 11083, 2770, 2840, 14155, 4500];
+    const bh = '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'h,' + i + ',' + [6, 5, 4, 3, 2, 1, 0].map(b => (day - b) + ':' + P1 + ':' + P1 + ':50:::12.5' + (b ? '' : ':' + P1 + ':' + P1 + ':432:' + P1)).join(';')).join('\n') + '\n';
+    const old = JSON.stringify({ at: 1795632601733, full: 1795632028, items: Object.fromEntries(gdb.items.flatMap(x => sfxOf.slice(0, 5).map(s => [x.n + ' of ' + s, { p: 11111, n: 2, t: 1795632028 }]))) });
+    const open = async (p, prep) => {
+      const pg = await newPage(); if (prep) await pg.addInitScript(prep);
+      await pg.route(/\/api\/(bliz|blizh|sfx)(\?|$)/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: /blizh/.test(r.request().url()) ? bh : /sfx/.test(r.request().url()) ? old : bz }));
+      await pg.goto(BASE + p, { waitUntil: 'load' });
+      // the made-up feed is big (every item): on a busy machine a page may draw without it after its 8 s, so wait until it has read it
+      if (p !== 'sell-spare-mats/') await until(pg, () => pg.evaluate(() => !!(JSON.parse(localStorage.getItem('ws.site') || 'null') || {}).scan), 40000);
+      if (/^(tail|prof)/.test(p)) await until(pg, () => pg.evaluate(() => { const e = document.querySelector('#srcInfo, #srcWhen') || {}; return !document.querySelector('.ws-wait') && !/Nov/.test((e.title || '') + ' ' + (e.textContent || '')) && !/Nov/.test(MKT.mat('2770').why); }), 40000);
+      return pg;
+    };
+    const tags = {}, tagsOf = async (p, pg) => { tags[p] = await pg.evaluate(() => Object.fromEntries(Object.keys(MKT.data.mats).filter(i => !MKT.data.mats[i].of).map(i => [MKT.data.mats[i].n, MKT.mat(i).label + (/\bNov\b/.test(MKT.mat(i).why) ? ' (Nov)' : '')]))); };
+    const said = (p, good, r, what) => good ? ok('oldprice', '/' + p, what) : fail('oldprice', '/' + p, JSON.stringify(r).slice(0, 600));
+    await Promise.all([
+      (async () => {   // the plan's auction house rows, random-suffix gear too; gear not for sale now is not offered
+        const p = 'gear-upgrades/', pg = await open(p); await until(pg, () => pg.evaluate(() => !document.querySelector('.ws-wait') && document.querySelectorAll('#toplist .trow').length > 5 && !/1g\s*11s/.test(document.querySelector('#toplist').innerText)), 40000); await pg.waitForTimeout(800);
+        const r = await pg.evaluate(() => { const R = [...document.querySelectorAll('#toplist .trow')].map(e => e.innerText.replace(/\s+/g, ' ')), A = R.filter(t => /Auction house/.test(t)); return { n: A.length, sfx: A.filter(t => / of the /.test(t)).length, bad: A.filter(t => !/ 77s( 77c)?( |$)/.test(t)), gone: R.filter(t => /Birchwood Maul/.test(t)) }; });
+        said(p, r.n >= 3 && r.sfx >= 1 && !r.bad.length && !r.gone.length, r, `${r.n} rows to buy, ${r.sfx} of them "of the …" gear: all at today's price; an item not for sale now is not offered`); await pg.context().close();
+      })(),
+      (async () => {   // the recipes you still need, and how fast crafts sell
+        const p = 'tailoring-finder/', pg = await open(p, () => { try { localStorage.setItem('tailor-finder-v1', JSON.stringify({ prof: 'tailoring', affordOnly: false, hideLoss: false })); } catch (e) {} });
+        await until(pg, () => pg.evaluate(() => !document.querySelector('.ws-wait') && document.querySelectorAll('tbody tr[data-id]').length > 5), 15000); await pg.fill('#q', 'bag'); await pg.waitForTimeout(700);
+        await pg.click('tbody tr[data-id]'); await pg.waitForTimeout(300);
+        const r = await pg.evaluate(() => { const G = [...document.querySelectorAll('.rget')].map(e => e.innerText.replace(/\s+/g, ' ')), A = G.filter(t => /Auction house \d/.test(t)); return { n: A.length, bad: A.filter(t => !/Auction house 77s 77c, 50 listed/.test(t)), none: G.filter(t => /none on the auction house now/.test(t)).length, spd: (document.querySelector('.stats') || {}).innerText || '', src: document.querySelector('#srcInfo').title + (document.querySelector('main footer').textContent.match(/20\d\d-\d\d/) || ['']).join() }; });
+        said(p, r.n >= 3 && !r.bad.length && r.none === 1 && /13|12\.5/.test(r.spd) && /43%/.test(r.spd) && !/Nov|20\d\d-/.test(r.src), r, `${r.n} recipes to buy at today's price, the one not for sale says so; sold per day and share sold are TSM's of the day`); await tagsOf(p, pg); await pg.context().close();
+      })(),
+      (async () => {
+        const p = 'enchants/', pg = await open(p); await until(pg, () => pg.evaluate(() => typeof AHREC !== 'undefined' && !!AHREC), 15000); await pg.waitForTimeout(500);
+        const r = await pg.evaluate(P1 => ({ n: D.ench.filter(e => e.f.ah).length, bad: D.ench.filter(e => e.f.ah && e.f.ah !== P1).map(e => e.n), mats: D.ench.flatMap(e => e.mats).filter(m => m[3] && m[3] !== P1).map(m => m[1]) }), P1);
+        said(p, r.n > 40 && !r.bad.length && !r.mats.length, r, `${r.n} formulas and every material at today's price`); await pg.context().close();
+      })(),
+      (async () => {
+        const p = 'mat-timing/', pg = await open(p); await until(pg, () => pg.evaluate(() => /77/.test((document.querySelector('#grid .pr') || {}).innerText || '') && !!document.querySelector('#grid .tr24')), 15000);
+        const r = await pg.evaluate(() => { const C = [...document.querySelectorAll('#grid .mc')]; return { n: C.length, bad: C.filter(c => !/77s\s*77c/.test((c.querySelector('.pr') || {}).innerText || '')).map(c => c.querySelector('.nm').innerText), rows: C[0].querySelectorAll('tbody tr').length, old: C.filter(c => /Nov/.test(c.querySelector('.det').textContent)).length }; });
+        said(p, r.n > 30 && !r.bad.length && r.rows === 5 && (m11 || !r.old), r, `${r.n} materials at today's price; their tables show the last 5 days, none from November`); await tagsOf(p, pg); await pg.context().close();
+      })(),
+      (async () => {   // amounts Profession leveling worked out on an earlier visit follow today's prices
+        const p = 'sell-spare-mats/', pg = await open(p, () => { try { localStorage.setItem('wf-sell-mats', JSON.stringify({ at: Date.now() - 9e8, src: 'x', hasHave: true, route: [], rows: [{ id: '4306', n: 'Silk Cloth', ic: '', h: 20, nd: 0, spare: 20, vs: 150, ah: 900, where: 'ah', each: 900, tot: 18000 }] })); } catch (e) {} });
+        const good = await until(pg, () => pg.evaluate(() => /73s\s*88c each/.test(document.querySelector('#ahGrid').innerText)), 15000);
+        said(p, good, await pg.evaluate(() => document.querySelector('#ahGrid').innerText), 'amounts from an earlier visit follow today\'s prices'); await tagsOf(p, pg); await pg.context().close();
+      })(),
+      (async () => {
+        const p = 'profession-leveling/', pg = await open(p); await until(pg, () => pg.evaluate(() => !document.querySelector('.ws-wait')), 20000); await pg.waitForTimeout(500);
+        const r = await pg.evaluate(() => { const T = document.querySelector('main').innerText.replace((document.querySelector('main footer') || {}).innerText || '\0', '').replace(/\s+/g, ' '), A = T.match(/on the auction house for (about )?[\dgsc ,]+/g) || []; return { A: A.filter(x => !/for 77s 77c/.test(x)), n: A.length, nov: (T.match(/.{30}\b(Nov \d+|\d+ Nov).{10}/) || [])[0] }; });
+        said(p, !r.A.length && !r.nov, r, `recipes to buy at today's price (${r.n}), no November date`); await tagsOf(p, pg); await pg.context().close();
+      })()
+    ]);
+    { // one material, one tag: Copper Ore said "Wait" on Mat timing and "Buy now" on Craft finder and Profession leveling, which never read today's prices for it
+      const M = tags['mat-timing/'] || {}, off = Object.keys(tags).flatMap(p => Object.keys(tags[p]).filter(n => tags[p][n] !== M[n] || (!m11 && /Nov/.test(tags[p][n]))).map(n => p + ' ' + n + ': ' + tags[p][n] + ', Mat timing ' + M[n]));
+      said('mat-timing/', Object.keys(tags).length === 4 && !off.length, { pages: Object.keys(tags), off: off.slice(0, 8) }, `${Object.keys(M).length} materials say the same (Buy now / Wait) on Mat timing, Craft finder, Profession leveling and Sell spare mats`);
+    }
+    // the live site itself: its prices are under a day old, and the page says today's or yesterday's date
+    if (process.env.BASE) {
+      const age = async (u, m) => { const t = await (await fetch(BASE + u)).text(); return (Date.now() / 1000 - +(/^#(\d+)/.exec(t) || [0, 0])[1]) / 3600; };
+      const a = await age('api/bliz?h=us-113'), b = await age('api/blizh?h=us-113');
+      a < 24 && b < 24 ? ok('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h`) : fail('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h: the price job has stopped`);
+    }
+  }
+
   // ---- talents: the build order (4 Dec, after wowf.io): each point's level, in click order, kept in the link ----
   console.log('talents: build order with a level for each point');
   {
@@ -4926,6 +5066,43 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const g = await pg.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].map(r => { const q = s => r.querySelector(s).getBoundingClientRect(), n = q('td.nm .hd-la span'), l = q('td.lv'), b = q('td.src'); return [Math.round(b.top - n.bottom), Math.abs(n.top + n.height / 2 - l.top - l.height / 2)]; }));
       await pg.setViewportSize({ width: 1440, height: 900 });
       g.length > 10 && new Set(g.map(x => x[0])).size === 1 && g.every(x => x[1] <= 1.5) ? ok('hands', '/item/?v=best', `phone: ${g.length} rows, ${g[0][0]} px from name to source in each, level on the name's line`) : fail('hands', '/item/?v=best', 'phone rows, [name to source, level off by]: ' + JSON.stringify(g));
+    }
+    // the item's name is never cut, at any width, with game files and without (board 22 Dec: on a tablet it read "Barb..."); and
+    // no list of items or recipes runs off the page beside the menu (Recipes did at 900 px: cost and profit were out of sight)
+    {
+      const W = [390, 768, 820, 900, 1001, 1100, 1180, 1280, 1440], cut = [], sums = {};
+      const look = async (pg, what, sel) => { for (const w of W) { await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(250);
+        const r = await pg.evaluate(sel => { const n = [...document.querySelectorAll(sel)].filter(e => e.offsetWidth); return { n: n.length, cut: n.filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').map(e => e.textContent.slice(0, 24)), wide: document.documentElement.scrollWidth > innerWidth }; }, sel);
+        sums[what] = Math.min(sums[what] || 99, r.n); if (r.cut.length || r.wide) cut.push([what, w, r.wide ? 'the page scrolls sideways' : '', ...r.cut.slice(0, 3)]); } };
+      await look(pg, 'Best gear, game files', '#hqList .hd-bt .hd-la span');
+      const nf = await newPage();
+      for (const q of ['cl=warrior&sp=fury&lv=30&fa=H', 'cl=hunter&sp=marksmanship&lv=44&fa=A', 'cl=priest&sp=shadow&lv=60&fa=H']) { await nf.goto(BASE + 'item/?v=best&' + q, { waitUntil: 'load' }); await until(nf, () => nf.evaluate(() => document.querySelectorAll('#hqList .hd-bt .hd-la span').length > 10), 8000); await look(nf, 'Best gear, ' + q, '#hqList .hd-bt .hd-la span'); }
+      for (const u of ['item/', 'recipe/']) { await nf.goto(BASE + u, { waitUntil: 'load' }); await until(nf, () => nf.evaluate(() => document.querySelectorAll('#hqList td.nm a').length > 10), 8000); await look(nf, '/' + u, '#hqList td.nm a span'); }
+      await nf.context().close(); await pg.setViewportSize({ width: 1440, height: 900 });
+      !cut.length && Object.values(sums).every(n => n > 10) ? ok('hands', '/item/?v=best', `every item name whole at ${W.join(', ')} px, no list off the page (${Object.keys(sums).join('; ')})`) : fail('hands', '/item/?v=best', 'names cut or lists off the page: ' + JSON.stringify(cut.slice(0, 8)) + ' ' + JSON.stringify(sums));
+    }
+    // what you wear beats the pick (board 22 Dec: a row never names an item you should not get): the row is your own item with
+    // one tick, "The best", the pick is the first of its other choices and says so; a two-hander that beats the pair is one row,
+    // a pair that beats a two-hander keeps its two rows; a level behind you shows what was best then
+    {
+      const AM = [12109, 'Azure Moon Amice'], BOM = [17045, 'Blood of the Martyr'], WS = [20556, 'Wildstaff'], GF = [281587, 'Greatflank Flayer'], CIC = [279908, 'Crystal-Infused Cleaver'], TR = [273800, "Thomas's Ring"];
+      const list = () => pg.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].map(r => { const q = s => r.querySelector(s), t = q('td.you [title]'), a = q('.hd-balt a'); return { slot: q('td.sl').textContent, name: (q('.hd-la span') || {}).textContent || '', you: q('td.you') ? q('td.you').innerText.trim() : '', ticks: r.querySelectorAll('.hq-tick').length, pick: ((/better for you than the list's pick, (.*) \(\d+% as good\)/.exec(t ? t.title : '') || [])[1]) || '', alt: a ? a.getAttribute('aria-label') : '', said: a ? (q('.hd-balt .hq-card small') || {}).textContent : '', lv: +(q('td.lv') || {}).textContent || 0 }; }));
+      for (const [what, f, want, gone] of [['a two-hander, a ring and shoulders', file('k1', 'WARLOCK', 'demonology', { 3: AM, 11: BOM, 16: WS }), [['Shoulder', AM], ['Finger', BOM], ['Two-hand', WS]], /^(Main|Off) hand$/], ['two weapons and a ring', file('k2', 'WARRIOR', 'fury', { 16: GF, 17: CIC, 12: TR }), [['Main hand', GF], ['Off hand', CIC], ['Finger', TR]], /^Two-hand$/]]) {
+        await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, f); let l = [];
+        const good = ([slot, it]) => { const r = l.find(x => x.slot === slot && x.name === it[1]); return r && r.ticks === 1 && r.you === 'The best' && r.lv <= 30 && r.pick && (r.alt === r.pick && /% as good.* · the list's pick$/.test(r.said)); };
+        await until(pg, async () => { l = await list(); return want.every(good); }, 8000);
+        const bad = want.filter(w => !good(w)).map(w => w[1][1]), other = l.filter(x => gone.test(x.slot)).map(x => x.slot), twice = l.map(x => x.name).filter((n, i, a) => a.indexOf(n) !== i);
+        !bad.length && !other.length && !twice.length ? ok('hands', '/item/?v=best', `yours beats the pick, ${what}: ${want.map(w => w[1][1]).join(', ')} in the row, the pick first among its choices`) : fail('hands', '/item/?v=best', `yours beats the pick, ${what}: ` + JSON.stringify({ bad, other, twice, rows: l.filter(x => want.some(w => w[0] === x.slot)) }));
+      }
+      // (an item you wear that is worth nothing to you: "big upgrade", never "fills an empty slot", and it fits the table)
+      await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, file('k3', 'WARRIOR', 'fury', { 11: [270081, 'Purified Ring'], 12: TR })); let big = '';
+      await until(pg, async () => { big = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.you')].map(e => { const w = Math.max(...[...e.querySelectorAll('*')].map(x => x.getBoundingClientRect().right)) - e.closest('table').getBoundingClientRect().right; return e.textContent.trim() + (w > 1 ? ' (too wide)' : ''); }).filter(t => /big|fills|wide/.test(t)).join(', ')); return big; }, 8000);
+      big === 'big upgrade' ? ok('hands', '/item/?v=best', 'over a ring worth nothing to you: "big upgrade"') : fail('hands', '/item/?v=best', 'over a ring worth nothing to you: "' + big + '"');
+      const mid = await pg.evaluate(() => { const at = e => { const g = document.createRange(); g.selectNodeContents(e); const b = e.tagName === 'IMG' ? e.getBoundingClientRect() : g.getBoundingClientRect(); return (b.top + b.bottom) / 2; }; return [...document.querySelectorAll('#hqList .hd-bt tbody tr')].flatMap(r => [...r.querySelectorAll('td.sl, td.lv:not(:empty), .hd-bs > :first-child, td.you > :only-child, .hd-balt img')].map(e => [r.cells[0].textContent, e.className || e.tagName, +(at(e) - at(r.querySelector('.hd-la span'))).toFixed(1)])).filter(x => Math.abs(x[2]) > 1.2); });
+      mid.length ? fail('hands', '/item/?v=best', 'not level with the item name (px): ' + JSON.stringify(mid.slice(0, 6))) : ok('hands', '/item/?v=best', 'slot, level, source, choices and "You wear" stand level with the item name in every row');
+      await pg.evaluate(() => { const r = document.querySelector('[data-lv]'); r.value = 20; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }); let b = [];
+      await until(pg, async () => { b = await list(); return b.length && !b.some(x => x.pick); }, 6000);
+      b.length && !b.some(x => x.pick || x.name === TR[1]) ? ok('hands', '/item/?v=best', 'a level behind you shows what was best then') : fail('hands', '/item/?v=best', 'level 20 of a level 30: ' + JSON.stringify(b.filter(x => x.pick || x.name === TR[1])));
     }
     // Dungeons, Rares: a one-hander is marked only when its partner is in your bags, and the hover names it
     const dun = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Pronged Reaver/.test(l.textContent)).map(l => (l.querySelector('.tg.wu') || {}).title || '')[0]);
