@@ -580,6 +580,31 @@
       return { day: h[i][0], spd: h[i][6], sr: h[i][9] === null || h[i][9] === undefined ? null : h[i][9] / 1000, avg: h[i][10] || null };
     return null;
   };
+  // What a craft or flip really brings (22 Dec, board): its usual price, never one lone listing above it.
+  // wsUsual(hist, id) -> the middle of the last 7 full days' usual prices (3+ days needed) or null
+  window.wsUsual = function (hist, id) {
+    var u = ((hist && hist.items[String(id)]) || []).filter(function (d) { return d[0] < hist.today && d[2]; }).slice(-7).map(function (d) { return d[2]; }).sort(function (a, b) { return a - b; });
+    return u.length >= 3 ? u[u.length >> 1] : null;
+  };
+  // wsGone(hist, id) -> our own count of the last 7 full days: {days: how many were counted, n: gone before their time ran out,
+  // last: the newest three}. It runs about 4 times TradeSkillMaster's (sellers take things down too), so it only ever says "some may have sold"
+  window.wsGone = function (hist, id) {
+    var h = ((hist && hist.items[String(id)]) || []).filter(function (d) { return d[0] < hist.today && d[0] >= hist.today - 7 && d[4] !== null && d[4] !== undefined; });
+    return { days: h.length, n: h.reduce(function (a, d) { return a + d[4]; }, 0), last: h.slice(-3).map(function (d) { return [d[0], d[4]]; }) };
+  };
+  // wsHasTsm(hist): did TradeSkillMaster's numbers come at all? wsSells(hist, id) -> true: recorded sales, false: none,
+  // or hardly any (Craft finder's Stuck: under 1 in 2 days, or under 15% of its listings), null: not known (no history read, or it came without TradeSkillMaster's numbers)
+  window.wsHasTsm = function (hist) {
+    if (!hist) return false;
+    if (hist.tsmIn === undefined) hist.tsmIn = Object.keys(hist.items).some(function (k) { return !!window.wsTsm(hist, k); });
+    return hist.tsmIn;
+  };
+  window.wsSells = function (hist, id) {
+    if (!window.wsHasTsm(hist)) return null;
+    var o = window.wsSales(hist, id), t = window.wsTsm(hist, id);
+    if (o && o.days >= 3) t = o;
+    return !!t && t.spd >= 0.5 && !(t.sr !== null && t.sr < 0.15);
+  };
   window.wsSales = function (hist, id) {
     var h = hist && hist.items[String(id)]; if (!hist) return null;
     if (!OWN_SALES) return { days: 0 };

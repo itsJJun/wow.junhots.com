@@ -50,7 +50,7 @@ button, select { font: 600 12px var(--body); }
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 4px; border-radius: 74px; border: 1px solid currentColor; white-space: nowrap; }
 .mv { display:inline-block; font-size:11px; font-weight:700; padding:2px 5px; border-radius:4px; white-space:nowrap; }
-.mv.sell { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); } .mv.slow { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); } .mv.stuck { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); } .mv.new, .mv.none { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
+.mv.sell { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); } .mv.slow { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); } .mv.stuck { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); } .mv.new, .mv.none, .mv.few, .mv.zero { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
 .mvbox { margin: 0 0 7px; padding: 6px 7px; border: 1px solid var(--line); border-radius: 8px; }
 .stats { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(142px, 100%), 1fr)); gap: 6px 11px; margin: 6px 0 2px; }
 .stats .l { font-size:11px; color: var(--muted); } .stats .v { font-weight:600; font-size:13px; } .stats .s { font-size:11px; color: var(--muted); }
@@ -306,6 +306,9 @@ input, select, textarea { color-scheme: inherit; }
 @media (prefers-reduced-motion: reduce) { .wf-peek { animation: none; } }
 .wf-peek { position: relative; z-index: 20; border-color: var(--line2) !important; box-shadow: 0 12px 28px color-mix(in srgb, var(--shade) 35%, transparent) !important; }
 
+/* All recipes, best profit first: a quiet line opens the crafts that may not sell */
+tr.grp > td { padding: 16px 0 7px !important; border-bottom: 1px solid var(--line); }
+tr.grp b { display: inline-block; font-size: 14px; color: var(--ink); margin-right: 10px; } tr.grp span { font-size: 12px; color: var(--muted); }
 /* best crafts: rank, name and profit; the explanation lines open on click */
 .pick:not(.wf-open):not(.wf-peek) .line { display: none; }
 .pick { align-self: start; }
@@ -1400,8 +1403,9 @@ const MKT = (function () {
       if (!m) missing.push(names[id] || id); else cost += m.cost * q;
       parts.push({ id, q, m });
     });
-    const ah = ahPrice(r.id);
-    const net = ah !== null ? Math.floor(ah * (1 - cut)) : null;
+    // the profit counts from what it usually sells for, not from a lone listing above that (22 Dec, board); your own typed price stands
+    const ah = ahPrice(r.id), us = S.ovr[r.id] === undefined ? usualOf(r.id) : null, sell = ah !== null && us ? Math.min(ah, us) : ah;
+    const net = sell !== null ? Math.floor(sell * (1 - cut)) : null;
     const known = !missing.length;
     const each = known ? (c > 1 ? cost / c : Math.ceil(cost)) : 0;
     const pAH = known && net !== null ? net - dep - each : null;
@@ -1409,15 +1413,15 @@ const MKT = (function () {
     let best = null, bestWay = null;
     if (pAH !== null && (pV === null || pAH >= pV)) { best = pAH; bestWay = "AH"; }
     else if (pV !== null) { best = pV; bestWay = "Vendor"; }
-    return { r, c, cost: known ? each : null, missing, parts, ah, net, pAH, pV, best, bestWay, listed: listed(r.id), mv: moving(r.id), depEach: dep, depCraft: depC, tries: tries(r.id) };
+    return { r, c, cost: known ? each : null, missing, parts, ah, sell, net, pAH, pV, best, bestWay, listed: listed(r.id), mv: moving(r.id), depEach: dep, depCraft: depC, tries: tries(r.id) };
   }
 
   const TSM = BUILTIN.tsm || {};
   // TSM's own numbers of the day come with the hourly data (site.js wsTsm); the ones built into the page are from 22 Nov
   function tsmOf(id) {
     const n = OURS && window.wsTsm ? wsTsm(OURS, id) : null, t = TSM[id] || [];
-    if (n && !(n.sr === null && !(t[0] > 0))) return n.spd > 0 || n.sr > 0 ? { sr: n.sr !== null ? n.sr : t[0], spd: n.spd, avg: n.avg } : null;
-    return !OURS && (t[0] > 0 || t[1] > 0) ? { sr: t[0], spd: t[1], avg: null } : null;
+    if (n) return n.spd > 0 || n.sr > 0 ? { sr: n.sr !== null ? n.sr : t[0] > 0 ? t[0] : null, spd: n.spd, avg: n.avg } : null;   // (sr null: how many sell per day is known, the share of listings isn't)
+    return !(OURS && window.wsHasTsm && wsHasTsm(OURS)) && (t[0] > 0 || t[1] > 0) ? { sr: t[0], spd: t[1], avg: null } : null;
   }
   // Sales on your own auction house, from Blizzard's hourly data (site.js wsHist / wsSales: listings gone while they
   // still had 2+ hours left count as sold), once 3 full days are counted. TSM until then.
@@ -1450,21 +1454,26 @@ const MKT = (function () {
   // We compare the latest full scan with earlier ones, scaled by how much the whole AH grew (mk), because
   // listings everywhere have been climbing since launch. Must match buildTrend() in refresh.py.
   const TSM_AT = BUILTIN.tsmAt || null;
-  const MV = { sell: ["Selling", 3], slow: ["Slow", 2], new: ["New", 1], none: ["No data", 0], stuck: ["Stuck", -1] };
+  const MV = { sell: ["Selling", 3], slow: ["Slow", 2], new: ["New", 1], few: ["Unsure", 0.5], none: ["No data", 0], zero: ["No sales", 0], stuck: ["Stuck", -1] };
   function dayName(d) { const dt = new Date(2020, 0, 1 + d); return dt.toLocaleDateString(undefined, { day: "numeric", month: "short" }); }
   const pct = r => Math.round(Math.abs(r - 1) * 100) + "%";
   function moving(id) {
     const loc = movingLocal(id), t = saleOf(id);
-    if (!t && OURS && loc.k === "none") return { k: "none", why: "TSM has recorded no sales of it in the last days, so there is nothing to judge by." };
+    // nobody recorded a sale: our own count of the week is all there is, and it can include listings taken down (site.js wsGone)
+    if (!t && OURS && window.wsHasTsm && wsHasTsm(OURS)) {
+      const g = window.wsGone(OURS, id), L = g.last, n = L.map(d => fmtN(d[1])), w = L.length > 1 ? dayName(L[0][0]) + " to " + dayName(L[L.length - 1][0]) : L.length ? dayName(L[0][0]) : "";
+      if (g.n > 0) return { k: "few", gone: g, local: loc, why: "TSM recorded no sales of it. On your auction house " + (n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0]) + " went before their time ran out (" + w + "), but sellers may have taken some of those down. It may not sell." };
+      return { k: "zero", gone: g, local: loc, why: g.days ? "No sales seen in the last " + (g.days > 1 ? g.days + " days" : "day") + ", on your auction house or by TSM. It may not sell." : "No sales seen, by TSM or on your auction house. It may not sell." };
+    }
     if (!t) return Object.assign({}, loc, { why: loc.why + (oursOf(4306) ? " No sales seen on your auction house lately." : TSM_AT ? " TSM has no sales recorded for this yet." : "") });
     const order = ["stuck", "slow", "sell"];
-    let i = t.sr >= 0.4 && t.spd >= 2 ? 2 : (t.sr < 0.15 || t.spd < 0.5) ? 0 : 1;
+    let i = t.sr >= 0.4 && t.spd >= 2 ? 2 : (t.sr !== null && t.sr < 0.15 || t.spd < 0.5) ? 0 : 1;
     const ql = listed(id), days = t.spd > 0 ? ql / t.spd : Infinity;
     const notes = [];
     if (i > 0 && days > 10) { i--; notes.push("Your AH already has " + fmtN(ql) + " listed, about " + (days === Infinity ? "many" : Math.round(days)) + " days of sales, so that's a long line."); }
     if (i > 0 && loc.k === "stuck") { i--; notes.push("Your own scans show it piling up lately."); }
     const per = t.sr > 0 ? Math.round(1 / t.sr * 10) / 10 : null;
-    const why = (t.src === "bliz" ? "Your auction house, last " + t.days + " days: " : "TSM: ") + Math.round(t.sr * 100) + "% of listings sell" + (per && per > 1.05 ? " (about 1 in " + per + ")" : "") + ", and about " + (t.spd >= 10 ? Math.round(t.spd) : t.spd.toFixed(1)) + " sell per day" + (t.src === "bliz" ? "." : " on a typical Forever AH.") + (notes.length ? " " + notes.join(" ") : "");
+    const why = (t.src === "bliz" ? "Your auction house, last " + t.days + " days: " : "TSM: ") + (t.sr === null ? "about " : Math.round(t.sr * 100) + "% of listings sell" + (per && per > 1.05 ? " (about 1 in " + per + ")" : "") + ", and about ") + (t.spd >= 10 ? Math.round(t.spd) : t.spd.toFixed(1)) + " sell per day" + (t.src === "bliz" ? "." : " on a typical Forever AH.") + (notes.length ? " " + notes.join(" ") : "");
     return { k: order[i], tsm: t, days, why, local: loc };
   }
   function movingLocal(id) {
@@ -1495,12 +1504,14 @@ const MKT = (function () {
     const why = "Listed went from " + fmtN(prev[1]) + " (" + dayName(prev[0]) + ") to " + fmtN(ql) + " (" + dayName(lastPt[0]) + ") while the whole AH grew " + (g >= 1 ? g.toFixed(1) + "×" : "smaller") + ": " + supply + ". Meanwhile " + price + "." + (crowded ? " With " + fmtN(ql) + " up for sale, yours will wait in a long line." : "");
     return { k, rel, pr, why };
   }
+  // A craft is only "best" when its sales are known (22 Dec, board): no recorded sale, or Stuck, and it may not sell at all
+  const known = x => !!x.mv.tsm && x.mv.k !== "stuck";
+  const risky = x => (S.sort === "ah" ? x.pAH > 0 : x.bestWay === "AH" && x.best > 0) && !known(x);
   const mvPill = mv => '<span class="mv ' + mv.k + '" title="' + esc(mv.why) + '">' + MV[mv.k][0] + '</span>';
   const bbbUrl = r => "https://bootybaybroker.com/forever/item/" + r.id + "/" + r.n.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   // its usual price here: the middle of the last 7 days' usual prices (3+ days needed), as on the item pages
   function usualOf(id) {
-    const u = ((OURS && OURS.items[String(id)]) || []).filter(d => d[0] < OURS.today && d[2]).slice(-7).map(d => d[2]).sort((a, b) => a - b);
-    return u.length >= 3 ? u[u.length >> 1] : null;
+    return OURS && window.wsUsual ? wsUsual(OURS, id) : null;
   }
   const spdTxt = n => n >= 10 ? fmtN(Math.round(n)) : n.toFixed(1).replace(/\.0$/, "");
   function waitTxt(h) {
@@ -1515,10 +1526,12 @@ const MKT = (function () {
     const st = (l, v, s, c) => out.push('<div><div class="l">' + l + '</div><div class="v' + (c ? " " + c : "") + '">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>');
     if (t) {
       st("Sold per day", spdTxt(t.spd), t.src === "bliz" ? "on your auction house, last " + t.days + " days" : "on a typical Forever AH");
-      st("Listings that sell", Math.round(t.sr * 100) + "%", t.sr > 0 && t.sr < 0.95 ? "about 1 in " + (Math.round(10 / t.sr) / 10) : "");
+      if (t.sr !== null) st("Listings that sell", Math.round(t.sr * 100) + "%", t.sr > 0 && t.sr < 0.95 ? "about 1 in " + (Math.round(10 / t.sr) / 10) : "");
       st("Time to sell, if yours is cheapest", waitTxt(t.spd > 0 ? 24 / t.spd : Infinity), "when it sells");
       if (ql > 0) st("Line ahead of you", waitTxt(t.spd > 0 ? 24 * ql / t.spd : Infinity), fmtN(ql) + " already listed on your AH");
     }
+    const g = x.mv.gone;
+    if (!t && g && g.n > 0) st("Gone per day", "About " + spdTxt(g.n / g.days), "sold or taken down by the seller");
     if (us) {
       st("Usual price", coin(us), "on your auction house, last 7 days");
       const p = scanPrice(x.r.id), ch = p ? p / us - 1 : null;
@@ -1530,7 +1543,7 @@ const MKT = (function () {
   // your auction house day by day (Blizzard's hourly data): usual price, most listed, sold
   function ourRows(id) {
     const h = OURS && OURS.items[String(id)]; if (!h || !h.length) return "";
-    return '<table><thead><tr><th>Day (your AH)</th><th class="num">Usual price</th><th class="num">Listed</th><th class="num">Sold</th></tr></thead><tbody>' +
+    return '<table><thead><tr><th>Day (your AH)</th><th class="num">Usual price</th><th class="num" title="The most that were listed at one time that day">Most listed</th><th class="num" title="Gone before their time ran out: sold, or taken down by the seller">Gone</th></tr></thead><tbody>' +
       h.slice().reverse().map(d => '<tr><td>' + dayName(d[0]) + (d[0] === OURS.today ? ' (so far)' : '') + '</td><td class="num">' + (d[2] ? coin(d[2]) : '<span class="dim">—</span>') + '</td><td class="num">' + fmtN(d[3]) + '</td><td class="num">' + (d[4] === null ? '<span class="dim">—</span>' : fmtN(d[4])) + '</td></tr>').join("") + '</tbody></table>';
   }
   function moveHtml(x) {
@@ -1599,7 +1612,10 @@ const MKT = (function () {
     if (S.affordOnly && mon !== null) rows = rows.filter(x => { const pl = planFor(x.r, 1); return !pl.ok || pl.spend <= mon; });
     const key = { best: x => x.best, ah: x => x.pAH, vendor: x => x.pV, cost: x => x.cost, name: x => x.r.n, move: x => MV[x.mv.k][1] * 1e9 + (x.best || 0) }[S.sort] || (x => x.best);
     const sign = S.dir === "asc" ? 1 : -1;
+    // best profit first: crafts known to sell, then the ones that may not, then the money losers
+    const grp = S.dir === "desc" && (S.sort === "best" || S.sort === "ah") ? x => risky(x) ? 1 : key(x) === null ? 3 : key(x) < 0 ? 2 : 0 : () => 0;
     rows.sort((a, b) => {
+      const ga = grp(a), gb = grp(b); if (ga !== gb) return ga - gb;
       const ka = key(a), kb = key(b);
       if (ka === null && kb === null) return 0; if (ka === null) return 1; if (kb === null) return -1;
       return typeof ka === "string" ? sign * ka.localeCompare(kb) : sign * (ka - kb);
@@ -1608,12 +1624,12 @@ const MKT = (function () {
   }
 
   function renderPicks(rows) {
-    const top = rows.filter(x => x.best !== null && x.best > 0 && !PARTS.has(x.r.id) && !(x.bestWay === "AH" && x.mv.k === "stuck")).sort((a, b) => b.best - a.best).slice(0, 3);
-    if (!top.length) { const stuck = rows.some(x => x.best > 0 && x.bestWay === "AH" && x.mv.k === "stuck"); $("picks").innerHTML = '<div class="card muted">' + (stuck ? "No profit that sells soon. The profitable ones below are Stuck (too many listed)." : "Nothing in this filter makes a profit at these prices. Try more " + PROFS[S.prof].tl.toLowerCase() + " types, or load newer prices.") + '</div>'; return; }
+    const top = rows.filter(x => x.best !== null && x.best > 0 && !PARTS.has(x.r.id) && (x.bestWay !== "AH" || known(x))).sort((a, b) => b.best - a.best).slice(0, 3);
+    if (!top.length) { $("picks").innerHTML = '<div class="card muted">' + (rows.some(x => x.best > 0 && x.bestWay === "AH") ? "No profit from crafts that are known to sell. The ones below may not sell: no sales seen, or too many listed." : "Nothing in this filter makes a profit at these prices. Try more " + PROFS[S.prof].tl.toLowerCase() + " types, or load newer prices.") + '</div>'; return; }
     $("picks").innerHTML = top.map((x, i) => {
-      const how = x.bestWay === "AH" ? (x.depEach ? "After the cut and " + coin(x.depEach) + (x.tries > 1.05 ? " of deposits (about " + x.tries.toFixed(1) + " listings per sale)" : " deposit") + ". " : "") + "Sell on the AH at " + coin(x.ah).replace(/class="coin"/, 'class="coin"') : "Sell to a vendor for " + coin(x.r.s);
+      const how = x.bestWay === "AH" ? (x.depEach ? "After the cut and " + coin(x.depEach) + (x.tries > 1.05 ? " of deposits (about " + x.tries.toFixed(1) + " listings per sale)" : " deposit") + ". " : "") + (x.sell < x.ah ? "Counted at its usual price, " + coin(x.sell) + " (listed at " + coin(x.ah) + " now)" : "Sell on the AH at " + coin(x.ah)) : "Sell to a vendor for " + coin(x.r.s);
       const warn = x.bestWay !== "AH" ? "" : x.listed > 300 ? '<span class="line"><span class="pill warn">crowded</span> ' + fmtN(x.listed) + ' already listed, so sales may be slow.</span>' : x.listed <= 2 ? '<span class="line"><span class="pill warn">thin market</span> Only ' + x.listed + ' listed. One seller set this price, so it may sell slowly or the price may drop.</span>' : "";
-      return '<div class="pick">' + (i ? '' : '<span class="hl-tag hl-corner">Best profit</span>') + '<span class="rank">#' + (i + 1) + (PROFS[S.prof].tl === "Skill" ? "" : ' \u00b7 ' + x.r.t) + skillTag(x.r) + '</span><span class="name">' + ricon(x.r.id) + '<span data-item="' + x.r.id + '" tabindex="0">' + esc(x.r.n) + '</span>' + (MKT.data.crafts[x.r.id] ? ' ' + MKT.crowdPill(MKT.data.crafts[x.r.id]) : '') + '</span><span class="big">' + coin(x.best, true) + ' <span class="muted small">each</span></span>' + (x.c > 1 ? '<span class="line muted small">Makes ' + x.c + ' per craft: ' + coin(x.best * x.c, true) + ' a craft.</span>' : '') +
+      return '<div class="pick">' + (i ? '' : '<span class="hl-tag hl-corner">Best profit</span>') + '<span class="rank">#' + (i + 1) + (PROFS[S.prof].tl === "Skill" ? "" : ' \u00b7 ' + x.r.t) + skillTag(x.r) + cdTag(x.r) + '</span><span class="name">' + ricon(x.r.id) + '<span data-item="' + x.r.id + '" tabindex="0">' + esc(x.r.n) + '</span>' + (MKT.data.crafts[x.r.id] ? ' ' + MKT.crowdPill(MKT.data.crafts[x.r.id]) : '') + '</span><span class="big">' + coin(x.best, true) + ' <span class="muted small">each</span></span>' + (x.c > 1 ? '<span class="line muted small">Makes ' + x.c + ' per craft: ' + coin(x.best * x.c, true) + ' a craft.</span>' : '') +
         '<span class="line">' + how + '. Materials cost ' + coin(x.cost) + '.</span>' +
         (x.bestWay === "AH" ? '<span class="line">' + mvPill(x.mv) + ' ' + esc(x.mv.why) + '</span>' : '') + '<span class="line">Other way: ' + (x.bestWay === "AH" ? "vendor " + coin(x.pV, true) : (x.pAH !== null ? "AH " + coin(x.pAH, true) : "no AH price")) + '</span>' + warn + '</div>';
     }).join("");
@@ -1630,7 +1646,7 @@ const MKT = (function () {
         (has[0] ? '<span>' + cell(ah, m && m.src === "AH") + '</span>' : '') + (has[1] ? '<span>' + cell(vb, m && m.src === "Vendor") + '</span>' : '') + (has[2] ? '<span>' + (craft ? cell(craft.cost, m.src === "Craft") + ' <span class="dim">(' + craft.from.map(([a, b]) => b + " " + esc(names[a])).join(", ") + (craft.c > 1 ? " makes " + craft.c : "") + ')</span>' : '<span class="dim">\u2014</span>') + '</span>' : '') + '</div>';
     }).join("");
     return (x.c > 1 ? '<p class="small muted" style="margin:0 0 6px">One craft makes <b>' + x.c + '</b>. Amounts below are for one craft.</p>' : '') + '<div class="mats" style="--n:' + cols + '"><div class="mat head"><span>Material (each)</span>' + ["AH", "Vendor", "Craft yourself"].filter((t, i) => has[i]).map(t => '<span>' + t + '</span>').join("") + '</div>' + rowsHtml + '</div>' +
-      '<p class="small muted" style="margin-top:8px">Total materials ' + (x.c > 1 ? coin(x.cost * x.c) + ' a craft, ' + coin(x.cost) + ' each' : coin(x.cost)) + '. Vendor pays ' + coin(x.r.s) + (x.c > 1 ? ' each' : '') + '. ' + (x.ah !== null ? 'AH cheapest ' + coin(x.ah) + ', you keep ' + coin(x.net) + ' after the cut' + (x.depEach ? ', minus ' + coin(x.depEach) + (x.tries > 1.05 ? ' in deposits (it takes about ' + x.tries.toFixed(1) + ' listings per sale).' : ' deposit.') : '. Deposit comes back on sale.') : 'No AH listings in your scan.') + '</p>';
+      '<p class="small muted" style="margin-top:8px">Total materials ' + (x.c > 1 ? coin(x.cost * x.c) + ' a craft, ' + coin(x.cost) + ' each' : coin(x.cost)) + '. Vendor pays ' + coin(x.r.s) + (x.c > 1 ? ' each' : '') + '. ' + (x.ah !== null ? 'AH cheapest ' + coin(x.ah) + (x.sell < x.ah ? ', usually ' + coin(x.sell) + '. At the usual price you keep ' : ', you keep ') + coin(x.net) + ' after the cut' + (x.depEach ? ', minus ' + coin(x.depEach) + (x.tries > 1.05 ? ' in deposits (it takes about ' + x.tries.toFixed(1) + ' listings per sale).' : ' deposit.') : '. Deposit comes back on sale.') : 'No AH listings in your scan.') + '</p>';
   }
 
   function moneyC() {
@@ -1777,7 +1793,7 @@ const MKT = (function () {
     } else lh += '<p class="muted small">Every material here comes from a vendor, so there\u2019s no AH price to watch.</p>';
     const loseBelow = Math.ceil((x.cost + dep) / (1 - cut)), vendBelow = Math.ceil((r.s + dep) / (1 - cut));
     lh += '<div class="alarmrow"><span>AH sale loses money below <b>' + coin(loseBelow) + '</b></span>' + (r.s > x.cost ? '<span>Vendor pays more if the AH price is below <b>' + coin(vendBelow) + '</b></span>' : '') +
-      (x.ah !== null ? '<span>Now: ' + coin(x.ah) + ' ' + (x.ah < loseBelow ? '<span class="pill bad">AH loses money</span>' : (r.s > x.cost && x.ah < vendBelow) ? '<span class="pill warn">vendor pays more</span>' : '<span class="pill good">list on AH</span>') + '</span>' : '') + '</div>';
+      (x.ah !== null ? '<span>' + (x.sell < x.ah ? 'Usual price: ' : 'Now: ') + coin(x.sell) + ' ' + (x.sell < loseBelow ? '<span class="pill bad">AH loses money</span>' : (r.s > x.cost && x.sell < vendBelow) ? '<span class="pill warn">vendor pays more</span>' : !known(x) ? '<span class="pill warn">may not sell</span>' : '<span class="pill good">list on AH</span>') + '</span>' : '') + '</div>';
     const ids = [r.id].concat(planIds(r)).filter((v, i, a) => a.indexOf(v) === i && (scanPrice(v) !== null || vendorBuy(v) === null || S.ovr[v] !== undefined));
     let eh = '<h3>Your prices</h3><p class="muted small" style="margin-bottom:6px">Seen a different price in game? Type it here (silver and copper). Press Enter to update. Loading a new scan clears these.</p><div class="edit">' +
       ids.map(id => {
@@ -1807,19 +1823,21 @@ const MKT = (function () {
 
   function renderRows(rows) {
     if (!rows.length) { $("rows").innerHTML = '<tr><td colspan="7" class="empty">' + (S.q.trim() ? "Nothing in " + esc(profName()) + " matches \u201c" + esc(S.q.trim()) + "\u201d. Try part of the name, or another profession." : S.knownOnly ? (S.known.size ? "None of yours here. Turn on more " + PROFS[S.prof].tl.toLowerCase() + " types." : "None ticked yet. Load your game files, or tick \u201cI have it\u201d.") : "Pick at least one " + PROFS[S.prof].tl.toLowerCase() + " type.") + '</td></tr>'; return; }
-    $("rows").innerHTML = rows.map(x => {
-      const id = x.r.id, open = S.open.has(id);
+    const cut = S.dir === "desc" && (S.sort === "best" || S.sort === "ah"), at = cut ? rows.findIndex(risky) : -1, end = at < 0 ? -1 : rows.findIndex((x, i) => i > at && !risky(x));
+    const head = (t, w) => '<tr class="grp"><td colspan="7"><b>' + t + '</b><span>' + w + '</span></td></tr>';
+    $("rows").innerHTML = rows.map((x, i) => {
+      const id = x.r.id, open = S.open.has(id), gh = i === at ? head("May not sell", "No sales seen lately, or far more listed than sell. The profit is only there if one does.") : i === end ? head("No profit", "They lose money or have no price at today\u2019s prices.") : "";
       const way = x.bestWay === null ? '<span class="pill mute">missing price</span>' : x.best < 0 ? '<span class="pill bad">loses money</span>' : '<span class="best">' + (x.bestWay === "AH" ? GI("ah") + "Auction house" : GI("vendor") + "Vendor") + '</span>';
-      return '<tr class="rec ' + cls(x.best) + '" data-id="' + id + '" aria-expanded="' + open + '">' +
+      return gh + '<tr class="rec ' + (risky(x) ? "none" : cls(x.best)) + '" data-id="' + id + '" aria-expanded="' + open + '">' +
         '<td style="width:44px"><button class="star" type="button" data-star="' + id + '" aria-pressed="' + S.known.has(id) + '" aria-label="I have the ' + esc(x.r.n) + ' recipe" title="Tick if you already know this recipe"><span class="bx">\u2713</span>' + (S.known.has(id) ? "have" : "") + '</button></td>' +
         '<td><div class="rname">' + ricon(id) + '<span data-item="' + id + '" data-card-pass>' + esc(x.r.n) + '</span>' + (MKT.data.crafts[x.r.id] ? ' ' + MKT.crowdPill(MKT.data.crafts[x.r.id]) : '') + '</div><div class="rmeta">' + x.r.r.map(([a, q]) => q + " " + esc(names[a])).join(", ") + (x.c > 1 ? " \u00b7 makes " + x.c : "") + skillTag(x.r) + cdTag(x.r) + '</div>' + (S.known.has(id) ? '' : getHtml(x.r)) + '</td>' +
         '<td class="ctr">' + (x.cost !== null ? mgrid([['', acoin(x.cost), 'tot']]) : '<span class="pill bad">no price: ' + esc(x.missing.join(", ")) + '</span>') + '</td>' +
         // Jun, 25 Nov: money cells are small label | amount tables so the numbers line up (silver under silver)
         '<td class="ctr">' + mgrid([['', acoin(x.pV, true), 'tot ' + sgn(x.pV)], ['pays', acoin(x.r.s)]]) + '</td>' +
-        '<td class="ctr">' + (x.ah === null ? '<span class="dim">\u2014</span><div class="rmeta">not listed</div>' : mgrid([['', acoin(x.pAH, true), 'tot ' + sgn(x.pAH)], ['sells', acoin(x.ah)],
+        '<td class="ctr">' + (x.ah === null ? '<span class="dim">\u2014</span><div class="rmeta">not listed</div>' : mgrid([['', acoin(x.pAH, true), 'tot ' + (x.pAH > 0 && !known(x) ? '' : sgn(x.pAH))], x.sell < x.ah ? ['usually', acoin(x.sell), '', 'Listed at ' + cTxt(x.ah) + ' now, above its usual price. The profit counts from the usual price, the middle of the last 7 days.'] : ['sells', acoin(x.ah)],
           // deposits are already in the profit; hover tells why
           x.depEach > 0 ? ['deposits', acoin(x.depEach), '', cTxt(depList(x.r)) + ' deposit per listing, back when it sells. About ' + x.tries.toFixed(1) + ' listings per sale, so the unsold ones cost this. Already taken out of the profit.'] : null])) + '</td>' +
-        '<td class="ctr">' + mvPill(x.mv) + (x.mv.tsm || x.listed ? '<div class="rmeta nw">' + (x.mv.tsm ? spdTxt(x.mv.tsm.spd) + ' sold/day' : '') + (x.mv.tsm && x.listed ? ' \u00b7 ' : '') + (x.listed ? '<span class="' + (x.listed > 300 ? 'lb' : x.listed > 50 ? 'lw' : '') + '">' + fmtN(x.listed) + ' listed</span>' : '') + '</div>' : '') + '</td>' +
+        '<td class="ctr">' + mvPill(x.mv) + (x.mv.tsm || x.listed ? '<div class="rmeta nw">' + (x.mv.tsm ? spdTxt(x.mv.tsm.spd) + ' sold/day' : '') + (x.mv.tsm && x.listed ? ' \u00b7 ' : '') + (x.listed ? '<span class="' + (x.listed > 300 ? 'lb' : x.listed > 50 ? 'lw' : '') + '">' + fmtN(x.listed) + ' listed now</span>' : '') + '</div>' : '') + '</td>' +
         '<td>' + way + '</td></tr>' +
         (open ? '<tr class="detail"><td></td><td colspan="6">' + moveHtml(x) + matDetail(x) + extraHtml(x) + '<div data-plan="' + id + '"></div></td></tr>' : "");
     }).join("");

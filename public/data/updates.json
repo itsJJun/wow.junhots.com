@@ -2,6 +2,14 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "“Best crafts” are crafts that sell",
+    "text": "Craft finder's top three now only hold crafts with recorded sales. The rest stand under “May not sell”, so one hopeful listing no longer wins. Profit counts from the usual price when today's only listing is higher, here and on every recipe page.",
+    "link": "/tailoring-finder/",
+    "linkText": "Open Craft finder"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Craft finder and shopping lists fit your phone",
     "text": "On a phone, every recipe in Craft finder is now a short card with its cost, what it sells for and the best way to sell it, and an opened recipe fits the screen. Profession leveling's shopping list shows the price and Buy now or Wait beside each material. Quest pages have a wide map on every step, with all facts lined up under the name.",
     "link": "/tailoring-finder/",

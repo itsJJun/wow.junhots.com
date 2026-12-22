@@ -40,6 +40,8 @@
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   oldprice every auction house price is today's: with a feed where all things cost 77s 77c nothing else is shown (22 Dec: Enchants'
 //            formulas, Craft finder's recipes and sale speed, "of the Bear" gear stood still for a month); live: the prices are under a day old
+//   soldbest a craft is only "best" when its sales are known, and its profit counts from the usual price, not one lone listing above it:
+//            Craft finder, recipe pages and the Recipes list; the opened recipe says one thing about its sales (22 Dec, board)
 //   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
@@ -4552,6 +4554,56 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const age = async (u, m) => { const t = await (await fetch(BASE + u)).text(); return (Date.now() / 1000 - +(/^#(\d+)/.exec(t) || [0, 0])[1]) / 3600; };
       const a = await age('api/bliz?h=us-113'), b = await age('api/blizh?h=us-113');
       a < 24 && b < 24 ? ok('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h`) : fail('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h: the price job has stopped`);
+    }
+  }
+
+  // ---- soldbest: no craft is praised on one lone listing (22 Dec, board: Demonheart Spaulders stood first with +415g, "No data, 1 listed").
+  // A made-up feed: one craft at 900g that TradeSkillMaster never saw sold (our own count: 2 to 4 gone a day), one at 800g nobody ever saw
+  // go, one that hardly sells, and one that sells 5 a day at 10g while its only listing now asks 50g. ----
+  console.log('soldbest: a best craft is known to sell, at its usual price');
+  {
+    const G = 10000, now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), UN = 273942, STUCK = 14342, GOOD = 277035;
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r, rec = i => Object.keys(RI).find(k => RI[k][8] === i), nm = i => RI[rec(i)][0];
+    const zero = RI[Object.keys(RI).find(k => RI[k][0] === 'Manaflare Boots')][8];
+    const ids = [...new Set(Object.values(RI).flatMap(v => [v[8]].concat((v[10] || []).map(a => a[0]))))].filter(i => i > 0), sp = { [UN]: 900 * G, [zero]: 800 * G, [STUCK]: 60 * G, [GOOD]: 50 * G };
+    const bz = '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'i,' + i + ',' + (sp[i] || 500) + ',' + (sp[i] ? '2,2' : '50,9')).join('\n') + '\n';
+    const row = (i, b) => { const u = i === GOOD ? 10 * G : sp[i] || 500, t = i === UN ? 0 : i === STUCK ? 0.1 : 5;
+      return (day - b) + ':' + u + ':' + u + ':8:' + (b ? i === UN ? 2 + b % 3 : i === STUCK ? 1 : 5 : 0) + ':1:' + t + (b ? '' : ':' + u + ':' + u + ':' + (i === UN ? '' : i === STUCK ? 90 : 430) + ':' + u); };
+    const hr = ids.filter(i => i !== zero).map(i => 'h,' + i + ',' + [6, 5, 4, 3, 2, 1, 0].map(b => row(i, b)).join(';')), bh = '#' + now + ',113,' + hr.length + '\n' + hr.join('\n') + '\n';
+    const open = async p => {
+      const pg = await newPage(); await pg.addInitScript(() => { try { localStorage.setItem('tailor-finder-v1', JSON.stringify({ prof: 'tailoring' })); } catch (e) {} });
+      await pg.route(/\/api\/(bliz|blizh|sfx)(\?|$)/, r => { const u = r.request().url(); return r.fulfill({ status: 200, contentType: 'text/plain', body: /blizh/.test(u) ? bh : /sfx/.test(u) ? '{}' : bz }); });
+      await pg.route(/\/api\/blizhs\//, r => { const n = +/(\d+)$/.exec(new URL(r.request().url()).pathname)[1]; return r.fulfill({ status: 200, contentType: 'text/plain', body: '#' + now + ',113,1\n' + hr.filter(l => +l.split(',')[1] % 100 === n).join('\n') + '\n' }); });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); return pg;
+    };
+    const said = (p, good, r, what) => good ? ok('soldbest', '/' + p, what) : fail('soldbest', '/' + p, JSON.stringify(r).slice(0, 700));
+    const txt = `(e => e ? e.innerText.replace(/\\s+/g, ' ').trim() : '')`;
+    {
+      const p = 'tailoring-finder/', pg = await open(p);
+      await until(pg, () => pg.evaluate(id => !document.querySelector('.ws-wait') && !!(JSON.parse(localStorage.getItem('ws.site') || 'null') || {}).scan && !!document.querySelector('#rows tr[data-id="' + id + '"]') && !!document.querySelector('#rows tr.grp'), GOOD), 40000); await pg.waitForTimeout(600);
+      const r = await pg.evaluate(([UN, zero, STUCK, GOOD, f]) => {
+        const T = eval(f), R = [...document.querySelectorAll('#rows > tr')], at = id => R.findIndex(e => e.dataset.id === String(id)), g = R.findIndex(e => e.classList.contains('grp') && /May not sell/.test(e.innerText));
+        const cell = id => T(document.querySelector('#rows tr[data-id="' + id + '"]')); (document.querySelector('#rows tr[data-id="' + UN + '"]') || document.body).click();
+        return { picks: [...document.querySelectorAll('#picks .pick')].map(e => [T(e.querySelector('.name')), T(e.querySelector('.big'))]), g, at: [UN, zero, STUCK].map(at), good: at(GOOD), row: cell(GOOD), un: cell(UN), zero: cell(zero), box: T(document.querySelector('#rows .mvbox')), limits: T(document.querySelector('#rows .alarmrow')) };
+      }, [UN, zero, STUCK, GOOD, txt]);
+      const bad = [];
+      if (!r.picks.length || r.picks[0][0] !== nm(GOOD)) bad.push('first best craft'); if (r.picks.some(x => [UN, zero, STUCK].some(i => x[0] === nm(i)))) bad.push('a craft with no known sales is "best"');
+      if (!/^\+9g/.test(r.picks[0] && r.picks[0][1].replace(/ /g, '')) || !/usually 10g/.test(r.row.replace(/ (?=g)/g, ''))) bad.push('profit not from the usual price');
+      if (r.g < 0 || r.good > r.g || r.at.some(i => i < r.g)) bad.push('May not sell group'); if (!/Unsure/.test(r.un) || !/No sales/.test(r.zero)) bad.push('tags');
+      if (/nothing to judge by/.test(r.box) || !/TSM recorded no sales/.test(r.box) || !/Most listed Gone/.test(r.box) || !/2 listed now/.test(r.un)) bad.push('the opened recipe'); if (!/may not sell/.test(r.limits)) bad.push('list on AH praised');
+      said(p, !bad.length, { bad, r }, `best is ${nm(GOOD)} at its usual price; ${nm(UN)}, ${nm(zero)} and ${nm(STUCK)} stand under "May not sell"; the opened recipe says one thing`);
+      pg.errs.length ? fail('soldbest', '/' + p, pg.errs.join(' | ')) : ok('soldbest', '/' + p, 'no script errors'); await pg.context().close();
+    }
+    for (const [i, may] of [[UN, true], [GOOD, false]]) {
+      const p = 'recipe/' + rec(i) + '/' + RI[rec(i)][7], pg = await open(p); await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdCost .hd-profit')), 20000);
+      const r = await pg.evaluate(f => ({ c: document.querySelector('#hdCost .hd-profit').className, t: eval(f)(document.querySelector('#hdCost')) }), txt);
+      said(p, may ? /\bmay\b/.test(r.c) && /may not sell/.test(r.t) : /\bup\b/.test(r.c) && /usual price, 10/.test(r.t) && !/may not sell/.test(r.t), r, may ? 'its profit says it may not sell' : 'its profit counts from the usual price'); await pg.context().close();
+    }
+    {
+      const p = 'recipe/', pg = await open(p + '?p=tailoring'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList [data-s="pf"]')), 20000);
+      await pg.click('#hqList [data-s="pf"]'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList td.pf.may')), 20000);
+      const r = await pg.evaluate(() => { const R = [...document.querySelectorAll('#hqList tbody tr')].map(e => [e.querySelector('.hd-la span').firstChild.textContent, e.querySelector('.pf').className.replace('num pf ', '')]); return { first: R.slice(0, 5), may: R.filter(x => x[1] === 'may').map(x => x[0]), up: R.findIndex(x => x[1] === 'may') > R.map(x => x[1]).lastIndexOf('up') }; });
+      said(p, r.first[0] && r.first[0][0] === nm(GOOD) && r.up && [UN, zero, STUCK].every(i => r.may.includes(nm(i))), r, 'highest profit first starts with a craft that sells; the unsure ones are grey and stand after them'); await pg.context().close();
     }
   }
 
