@@ -49,12 +49,13 @@ def a_live_matches_main():
     a deploy), as a pull request is not live yet."""
     if not os.environ.get('LIVE'):
         return None
-    import urllib.request, hashlib, re
-    want = open(os.path.join(ROOT, 'public/level-route/index.html'), 'rb').read()
+    import urllib.request, hashlib
+    from live_html import as_merged
+    want = as_merged(open(os.path.join(ROOT, 'public/level-route/index.html'), 'rb').read())
     import time
     for _ in range(int(os.environ.get('LIVE_TRIES', '20'))):   # (a deploy takes a minute or two after the merge)
         got = urllib.request.urlopen(urllib.request.Request('https://wow.junhots.com/level-route/?v=%d' % time.time(), headers={'User-Agent': 'Mozilla/5.0 (route-live-check)'}), timeout=30).read()
-        got = re.sub(rb'<script[^>]*static\.cloudflareinsights\.com[^>]*></script>\n?', b'', got)   # (Cloudflare's own analytics tag)
+        got = as_merged(got)   # (without what Cloudflare adds)
         if hashlib.sha1(want).digest() == hashlib.sha1(got).digest():
             return []
         time.sleep(30)

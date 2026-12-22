@@ -41,6 +41,7 @@ jobs:
       - run: pip install lupa
       - name: Vendor prices, profession routes, Gear Snapshot zip
         run: |
+          python3 scripts/live_html.py
           node scripts/check-vendor-prices.cjs
           node scripts/check-routes.cjs
           python3 scripts/check_gear_snapshot.py
