@@ -198,7 +198,7 @@
         INDEX = Object.keys(d.i).map(function (k) { var v = d.i[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), q: v[1], ic: v[2], il: v[3], rl: v[4], c: v[5], s: v[6], inv: v[7], sb: v[8], sl: v[9], st: v[10] || 0, dg: (v[11] || []).map(function (n) { return d.dg[n]; }) }; });
         INDEX.sub = d.sub; INDEX.cls = d.cls; INDEX.dg = (d.dg || []).slice().sort();
       } else {
-        INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [], dc: v[12] || [] }; });
+        INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [], dc: v[12] || [], le: v[13] }; });
         INDEX.rx = buildRx(d);
       }
       return INDEX;
@@ -213,7 +213,7 @@
   }
   function findBox(ph) { return '<label class="hq-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" placeholder="' + (ph || (KIND === 'item' ? 'Find any item' : 'Find any recipe')) + '" autocomplete="off" aria-label="' + (KIND === 'item' ? 'Find any item' : 'Find any recipe') + '"><span class="hq-res" hidden></span></label>'; }
   function resRow(x) {
-    var meta = KIND === 'item' ? (x.il ? 'Item level ' + x.il : '') : (PROF[x.p] || '') + ' ' + x.sk;
+    var meta = KIND === 'item' ? (x.il ? 'Item level ' + x.il : '') : (PROF[x.p] || '') + (x.le ? ' about ' : ' ') + x.sk;
     return '<a href="/' + KIND + '/' + x.id + '/' + x.sl + '" class="hd-rr">' + ic(x.ic, 'hd-ic s', x.q) + '<b class="q' + x.q + 't">' + esc(x.n) + '</b><i>' + esc(meta) + '</i></a>';
   }
   function wireFind() {
@@ -490,7 +490,7 @@
   function qmany(r) { return r.many > 1 ? '<i class="hd-many" title="' + r.many + ' quest givers have this quest">' + r.many + ' givers</i>' : ''; }
   function sources(x) {
     var s = x.src || {}, out = [];
-    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, function (r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + esc(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + r[3] + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; })));
+    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, function (r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + esc(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; })));
     if (s.b) out.push(box('Dungeon boss', '', rowsOf(s.b, function (r) { return '<img class="hd-pi" src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="">' + (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt"><a href="/dungeons/">' + esc(r[0]) + '</a></span>'; })));
     if (s.q) { var sq = sortFac(oneQ(s.q), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
@@ -513,7 +513,7 @@
   function uses(x) {
     var u = x.use || {}, out = [];
     if (x.in) out.push(box('Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + pct(r[4], 1); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' shown</p>' : ''));   // (a box's own page, 12 Dec sweep)
-    if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + ' ' + u.t[3] + '</span></div>', '', 'hd-wide'));
+    if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + (u.t[5] ? ' about ' : ' ') + u.t[3] + '</span></div>', '', 'hd-wide'));
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
     if (u.q) { var uq = sortFac(oneQ(u.q), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (u.r) {
@@ -521,7 +521,7 @@
       var tabs = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; });
       var grid = tabs.map(function (p) {
         return '<div class="hd-rg"><div class="hd-rgh">' + pic(p) + '<b>' + esc(PROF[p] || p) + '</b><i>' + by[p].length + '</i></div><div class="hd-icons">' + by[p].sort(function (a, b) { return a[3] - b[3]; }).map(function (r) {
-          return '<a class="hd-ri" href="' + rurl(r[0], r[4]) + '">' + ic(r[6], 'hd-ic m') + (r[5] > 1 ? '<em>' + r[5] + '</em>' : '') + '<span class="hd-ritip"><b>' + esc(r[1]) + '</b><i>' + esc(PROF[r[2]] || '') + ' ' + r[3] + ' · needs ' + r[5] + '</i></span></a>';
+          return '<a class="hd-ri" href="' + rurl(r[0], r[4]) + '">' + ic(r[6], 'hd-ic m') + (r[5] > 1 ? '<em>' + r[5] + '</em>' : '') + '<span class="hd-ritip"><b>' + esc(r[1]) + '</b><i>' + esc(PROF[r[2]] || '') + (r[7] ? ' about ' : ' ') + r[3] + ' · needs ' + r[5] + '</i></span></a>';
         }).join('') + '</div></div>';
       }).join('');
       out.push(box('Used to make', u.rn > 1 ? u.rn : '', '<div class="hd-rgs">' + grid + '</div>', u.rn > u.r.length ? '<p class="hd-foot">' + u.r.length + ' of ' + u.rn + ' shown</p>' : '', 'hd-wide'));
@@ -594,27 +594,29 @@
   // ------------------------------------------------------------------ recipe page
   var SKC = ['or', 'ye', 'gr', 'gy'];
   // no colour data: the game files give one number for every colour (or none), so show the number, not a made-up bar (board 5 Dec)
+  // a skill no source names (le, scripts/recipe_skill.py): "about 175", and the hover says why
+  function about(n, est, trainer) { return est ? '<span class="hd-ab" title="The game doesn\'t list the ' + (trainer ? 'trainer\'s skill. By ' + n + ' you can learn it.' : 'skill you learn it at. By ' + n + ' you can make it.') + '">about ' + n + '</span>' : String(n); }
   function noSkillColours(r) { var k = r.sk || []; return !k.length || (k[0] === k[1] && k[1] === k[2]); }
   function skillBar(r, mine) {
-    if (noSkillColours(r)) return '<p class="hd-sk1">' + (r.l > 1 ? r.l : r.sk[0] || 1) + ' <i title="Forever\'s files have no skill-up colours for this recipe">· no skill-up colours known</i></p>';
+    if (noSkillColours(r)) return '<p class="hd-sk1">' + (r.le ? about(r.l, 1, (r.how || {}).t === 'trainer').replace('>about', '>About') : r.l > 1 ? r.l : r.sk[0] || 1) + ' <i title="Forever\'s files have no skill-up colours for this recipe">· no skill-up colours known</i></p>';
     var l = r.l || 1, y = r.sk[0] || l, g = r.sk[1] || y, gy = r.sk[2] || g, pad = Math.max(5, Math.round((gy - l) * 0.2));
     var lo = Math.max(0, l - pad), top = gy + pad;   // the bar shows this recipe's own range, a little either side
     var p = function (v) { return (cl(v - lo, 0, top - lo) / (top - lo) * 100).toFixed(2) + '%'; };
     var seg = function (a, b, c) { return b > a ? '<i class="' + c + '" style="left:' + p(a) + ';width:' + ((Math.min(b, top) - Math.max(a, lo)) / (top - lo) * 100).toFixed(2) + '%"></i>' : ''; };
     var me = mine != null ? '<b class="hd-me' + (mine > top ? ' past' : mine < lo ? ' before' : '') + '" style="left:' + p(mine) + '" title="Your skill ' + mine + '"></b>' : '';
-    return '<div class="hd-skb" role="img" aria-label="Skill: orange from ' + l + ', yellow from ' + y + ', green from ' + g + ', grey from ' + gy + '">' + seg(l, y, 'or') + seg(y, g, 'ye') + seg(g, gy, 'gr') + seg(gy, top, 'gy') + me + '</div>' +
+    return '<div class="hd-skb" role="img" aria-label="Skill: ' + (r.le ? '' : 'orange from ' + l + ', ') + 'yellow from ' + y + ', green from ' + g + ', grey from ' + gy + '">' + seg(l, y, 'or') + seg(y, g, 'ye') + seg(g, gy, 'gr') + seg(gy, top, 'gy') + me + '</div>' +
       '<div class="hd-skn">' + (function () {
         var L = [[l, 'or', 'Orange: a skill point every craft'], [y, 'ye', 'Yellow: a skill point most crafts'], [g, 'gr', 'Green: a skill point now and then'], [gy, 'gy', 'Grey: no more skill points']];
         var at = L.map(function (v) { return parseFloat(p(v[0])); }), gap = 12;   // labels at least 12% apart, kept inside the bar
-        for (var i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + gap);
+        for (var i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + (r.le && i === 1 ? 0 : gap));   // (an estimated skill has no orange of its own)
         at[at.length - 1] = Math.min(at[at.length - 1], 90);
         for (var j = at.length - 2; j >= 0; j--) at[j] = Math.min(at[j], at[j + 1] - gap);
-        return L.map(function (v, i) { return '<span class="' + v[1] + '" style="left:' + Math.max(0, at[i]).toFixed(1) + '%" title="' + v[2] + '">' + v[0] + '</span>'; }).join('');
+        return L.map(function (v, i) { return r.le && !i ? '' : '<span class="' + v[1] + '" style="left:' + Math.max(0, at[i]).toFixed(1) + '%" title="' + v[2] + '">' + v[0] + '</span>'; }).join('');
       })() + '</div>';
   }
   function skillWord(r, s) {
     if (s == null) return '';
-    if (s < r.l) return '<span class="hd-sw no">Your skill ' + s + ': you need ' + r.l + '</span>';
+    if (s < r.l) return '<span class="hd-sw no">Your skill ' + s + ': you need ' + (r.le ? 'about ' : '') + r.l + '</span>';
     if (noSkillColours(r)) return '<span class="hd-sw">Your skill ' + s + ': you can learn it</span>';
     var c = s < (r.sk[0] || r.l) ? ['or', 'orange: a skill point every craft'] : s < (r.sk[1] || 0) ? ['ye', 'yellow: a skill point most crafts'] : s < (r.sk[2] || 0) ? ['gr', 'green: a skill point now and then'] : ['gy', 'grey: no more skill points'];
     return '<span class="hd-sw ' + c[0] + '">Your skill ' + s + ': ' + c[1] + '</span>';
@@ -669,7 +671,7 @@
       return out;
     }
     if (h.t === 'trainer') {
-      out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
+      out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.le ? ', skill ' + about(r.l, 1, 1) : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
         (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
       return out;
     }
@@ -716,7 +718,7 @@
     return l.length ? l[0] : null;
   }
   function recipePage(r) {
-    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + r.l, r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
+    var meta = [pic(r.p) + esc(PROF[r.p] || ''), r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + about(r.l, r.le, (r.how || {}).t === 'trainer'), r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
     var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };
@@ -795,18 +797,18 @@
   // the exact numbers are on hover, and the line above the list says what the colours mean
   function skCell(x, mine) {
     var b = x.dc, pts = [x.sk], cut = x.sk;
-    if (!b || b.length < 3 || Math.max(b[0], b[1], b[2]) <= x.sk) return '<td class="num">' + x.sk + '</td>';   // no colour data
+    if (!b || b.length < 3 || Math.max(b[0], b[1], b[2]) <= x.sk) return '<td class="num">' + about(x.sk, x.le, x.hb & 1) + '</td>';   // no colour data
     b.forEach(function (n) { cut = Math.max(cut, n); pts.push(cut); });
     var seg = [];   // [from, colour index, to or 0]
     pts.forEach(function (n, i) { if (i === 3 || n < pts[i + 1]) seg.push([n, i, i < 3 ? pts[i + 1] - 1 : 0]); });
     var S = pts[3] - x.sk, G = Math.max(4, Math.round(S * 0.22)), at = -2;
     if (mine > 0) { at = mine < x.sk ? -1 : 0; seg.forEach(function (g, k) { if (mine >= g[0]) at = k; }); }
-    var tip = 'Learn at ' + x.sk + ' · ' + seg.map(function (g) {
+    var tip = (x.le ? 'The game doesn\'t list the skill to learn it. By ' + x.sk + ' you can' : 'Learn at ' + x.sk) + ' · ' + seg.map(function (g) {
       return ['orange', 'yellow', 'green', 'grey'][g[1]] + ' ' + (g[2] ? (g[0] === g[2] ? g[0] : g[0] + '–' + g[2]) : g[0] + '+') + ': ' + DKW[g[1]];
     }).join(', ') + (at === -2 ? '' : ' · you: ' + mine + (at < 0 ? ', too low to learn' : ''));
     var bar = seg.map(function (g) { return '<i class="b' + g[1] + '" style="flex-grow:' + (g[2] ? g[2] + 1 - g[0] : G) + '"></i>'; }).join('');
     if (at >= 0) bar += '<em style="left:' + (100 * Math.min(mine - x.sk + 0.5, S + G - 0.5) / (S + G)).toFixed(1) + '%"></em>';
-    return '<td class="num sk"><span class="dk" title="' + tip + '"><span class="dkn' + (at === -2 ? '' : ' qc-' + (at < 0 ? 'red' : DKC[seg[at][1]])) + '">' + x.sk + '</span><span class="dkb">' + bar + '</span></span></td>';
+    return '<td class="num sk"><span class="dk" title="' + tip + '"><span class="dkn' + (at === -2 ? '' : ' qc-' + (at < 0 ? 'red' : DKC[seg[at][1]])) + '">' + (x.le ? 'about ' : '') + x.sk + '</span><span class="dkb">' + bar + '</span></span></td>';
   }
   function dkKey(you) {
     return '<span class="dkey" title="The Skill bar: how likely each craft is to raise your skill, as the trainer colours it. Point at a bar for its numbers.">Skill-up chance per craft: ' +

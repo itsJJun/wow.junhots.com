@@ -2284,6 +2284,65 @@ print(json.dumps([
     }
   }
 
+  // ---- recipeskill: the skill a recipe needs is the one its own item asks for, on every page (22 Dec: Guardian Cloak said 125, its
+  // pattern asks for 160, and Smelt Thorium said skill 1). The numbers: scripts/data/pattern_skill.csv, the game's item table.
+  // Wrong ones: python3 scripts/recipe_skill.py puts them right everywhere; the rule is explained there ----
+  console.log('recipeskill: a recipe needs the skill its item asks for, on every page');
+  {
+    const rd = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')), dir = (d, re) => fs.readdirSync(path.join(ROOT, d)).filter(f => re.test(f)).map(f => d + '/' + f);
+    const item = {}, of = {};
+    fs.readFileSync(path.join(__dirname, 'data/pattern_skill.csv'), 'utf8').trim().split('\n').slice(1).forEach(l => { const f = l.split(','); item[f[0]] = [f[1], +f[3]]; if (!/^"?Deprecated| OLD"?$/.test(f[4])) (of[f[1]] = of[f[1]] || []).push(+f[3]); });
+    const say = (name, where, n, bad) => n > 0 && !bad.length ? ok('recipeskill', where, `${name}: ${n} recipes, all right`) : fail('recipeskill', where, `${name}: ${bad.length} of ${n} wrong, such as ${bad.slice(0, 4).join('; ')}`);
+    // recipe pages: from an item = the item's number; from a trainer or anywhere else, never "skill 1" for what a beginner can't make
+    const page = {}; let bad = [], n = 0, one = [], smelt = 0;
+    dir('recipe/data', /^r\d\d\.json$/).forEach(f => Object.assign(page, rd(f)));
+    for (const [id, x] of Object.entries(page)) {
+      const h = x.how || {}, it = h.it && item[h.it[0]];
+      if (it && it[0] === id) { n++; if (it[1] !== x.l) bad.push(`${x.n} says ${x.l}, its item asks for ${it[1]}`); }
+      if (x.p === 'mining') smelt++;
+      if (x.l <= 1 && h.t !== 'start' && (x.p === 'mining' || (x.sk || [0])[0] > 60)) one.push(x.n);
+    }
+    const two = Object.entries(page).filter(([i, x]) => x.how && x.how.rq && x.how.rq !== x.l && !(of[i] || []).includes(x.l));
+    say('one number on a page (its trainer line too)', '/recipe/', Object.keys(page).length, two.map(([, x]) => `${x.n}: skill ${x.l}, trainer from ${x.how.rq}`));
+    say('learned from an item', '/recipe/', n > 1500 ? n : 0, bad); say('nothing hard at skill 1 (smelting too)', '/recipe/', smelt > 10 ? smelt : 0, one);
+    // a number no source names is the skill the game's colours turn yellow at: every page says "about" with it (le), and only with those
+    const guess = x => x.l > 1 && (x.sk || [])[0] === x.l && !of[x.id] && (x.how || {}).t !== 'start' && !(x.how || {}).rq && !((x.how || {}).need || []).some(k => k[0] === 's');
+    const about = Object.values(page).filter(x => x.le), noted = new Set(about.map(x => +x.id));
+    say('an estimated skill says so', '/recipe/', about.length, about.filter(x => !guess(x)).map(x => x.n + ' is no estimate').concat(Object.values(page).filter(x => x.p === 'mining' && guess(x) && !x.le).map(x => x.n + ' lacks it')));
+    const le = [];
+    // everything else says what the recipe page says
+    const same = (name, where, rows) => { const b = rows.filter(r => page[r[0]] && page[r[0]].l !== r[2]).map(r => `${r[1]} says ${r[2]}, its page ${page[r[0]].l}`); say(name, where, rows.length, b); };
+    same('the Recipes list', '/recipe/', Object.entries(rd('recipe/data/index.json').r).map(([i, v]) => (le.push([+i, v[0] + ' in the list', !!v[13]]), [i, v[0], v[2]])));
+    const it = []; dir('item/data', /^i\d\d\.json$/).forEach(f => Object.values(rd(f)).forEach(x => [].concat((x.src || {}).c || [], (x.use || {}).r || [], (x.use || {}).t ? [x.use.t] : []).forEach(c => (le.push([c[0], c[1] + ' on ' + x.n, (c.length > 7 ? c[7] : c.length < 7 && c[5]) === 1]), it.push([c[0], x.n + ' (' + c[1] + ')', c[3]])))));
+    same('item pages, "Made with" and "Used in"', '/item/', it);
+    const js = (pg, re) => { const m = fs.readFileSync(path.join(ROOT, pg, 'index.html'), 'utf8').match(re), t = m ? fs.readFileSync(path.join(ROOT, m[1]), 'utf8') : '{}'; return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); };
+    const L = js('profession-leveling', /src="\/(data\/profession-leveling-DATA-[0-9a-f]+\.js)"/), F = js('tailoring-finder', /src="\/(data\/tailoring-finder-BUILTIN-[0-9a-f]+\.js)"/), lev = [];
+    for (const [p, q] of Object.entries(L.profs || {})) for (const r of q.recipes) {
+      // (Goblin Rocket Boots and a few more: a trainer and an item both teach them. Here a pattern is a pattern)
+      const pid = item[(r.how || {}).pid], k = r.src === 'recipe' && (pid && +pid[0] === r.id ? pid[1] : of[r.id] && Math.min(...of[r.id])); lev.push([r.id, `${r.n} (${p})`, r.l, k]); if (page[r.id]) le.push([r.id, r.n + ' on Profession leveling', !!r.le]);
+    }
+    say('Profession leveling', '/profession-leveling/', lev.length, lev.filter(r => r[3] ? r[3] !== r[2] : page[r[0]] && page[r[0]].l !== r[2]).map(r => `${r[1]} says ${r[2]}`));
+    say('"about" on every page that shows an estimate', '/item/', le.length, le.filter(r => r[2] !== noted.has(r[0])).map(r => r[1]));
+    same('Craft finder', '/tailoring-finder/', (F.recipes || []).filter(r => r.sp && r.l).map(r => [r.sp, r.n, r.l]));
+    const bin = fs.readFileSync(path.join(ROOT, 'gear-upgrades/index.html'), 'utf8').match(/data\/gear-[0-9a-f]+\.bin/)[0], G = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(ROOT, bin)))), gc = [], sk = {};
+    G.items.forEach(x => x.src.forEach(c => { if (c.t === 'c') { gc.push([c.sp, x.n, c.sk]); (sk[x.i] = sk[x.i] || []).push(c.sk); } }));
+    same('Gear upgrades', '/gear-upgrades/', gc);
+    const tip = []; Object.entries(rd('data/items.json').i).forEach(([i, v]) => (Array.isArray(v[8]) ? v[8] : []).forEach(c => { if (c[0] === 'c' && sk[i]) tip.push([i, v[0], c[2]]); }));
+    say('item tooltips', '/data/items.json', tip.length, tip.filter(r => !sk[r[0]].includes(r[2])).map(r => `${r[1]} says ${r[2]}`));
+    const best = []; Object.entries(rd('item/data/g.json').i).forEach(([i, v]) => v[4].forEach(w => { if (w[0] === 'c' && sk[i]) best.push([i, w[5]]); }));
+    say('Best gear by level', '/item/?v=best', best.length, best.filter(r => !sk[r[0]].includes(r[1])).map(r => `item ${r[0]} says ${r[1]}`));
+    // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
+    const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
+    if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
+    else {
+      const E = new Function(eng[0] + '\nreturn ENGINE;')(), al = L.profs.alchemy, pot = al.recipes.filter(r => /^(Lesser |Greater |Superior )?Discolored Healing Potion$/.test(r.n));
+      const res = E.make(L, 'alchemy', { price: id => ({ c: pot.some(r => r.r.some(a => a[0] === +id)) ? 1 : 5000, src: 'ah' }), sell: true, de: false, deFactor: 1, patterns: true, profit: false, perCraft: 0, ownedRods: new Set(), known: new Set(al.recipes.map(r => r.id)), banned: new Set(), deFull: new Set() }).plan(1, 300).res;
+      const early = res.steps.filter(s => s.x && (pot.includes(s.x.r) ? s.x.r.s[0] : page[s.x.r.id].l) > s.s)   // (the game turns these yellow at the skill you learn them)
+       .map(s => `${s.x.r.n} at ${s.s}`);
+      res.steps.length > 50 && !early.length ? ok('recipeskill', '/profession-leveling/#alchemy', 'cheap potions, all recipes known: nothing is crafted before its skill') : fail('recipeskill', '/profession-leveling/#alchemy', `${res.steps.length} steps, crafted too early: ${early.slice(0, 4).join(', ')}`);
+    }
+  }
+
   // ---- profkeep: Profession leveling shows the route first and keeps it for the next visit (site speed, 6 Dec). A kept route must be
   // exactly what the planner works out (same steps, shopping list, money and cards), and "Cheapest to level" fills in after the route ----
   console.log('profkeep: the route kept between visits is the same route');
