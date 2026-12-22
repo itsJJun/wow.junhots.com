@@ -775,6 +775,7 @@ STOP_LOOK = r"""function(GAME, G)
     local ok, pins = pcall(g.QuestPins)
     if ok and type(pins) == "table" then
       for _, p in ipairs(pins) do
+        if p.here and not out.hereAny then out.hereAny = { q = p.q, kind = tostring(p.kind) } end
         if p.here and p.mapID and p.x and p.y and not out.here then
           out.here = { q = p.q, kind = tostring(p.kind), map = p.mapID, x = p.x, y = p.y, wx = p.wx, wy = p.wy }
         end
@@ -881,6 +882,12 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
             continue
         o = _stop_look(lua, game)
         here = o.get('here')
+        if not here and o.get('hereAny'):
+            h = o['hereAny']
+            rep.note(say(name) + f': the Guide\'s step (quest {h["q"]}, {h["kind"]}) is marked here, but too far from where '
+                     'the stand-in character stands to have a spot on its map; not checked' + ('' if player else ' (give --player)'))
+            stepped = stepped or {'q': h['q']}
+            continue
         if not here:
             g = o.get('goal')
             near = [p for p in o.get('pins', {}).values() if g and p.get('wx') is not None

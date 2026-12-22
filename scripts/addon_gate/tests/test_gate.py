@@ -736,6 +736,7 @@ JunhotsGuide = { QuestPins = function()
   for _, s in ipairs(ROUTE) do
     local m, v = C_Map.GetMapPosFromWorldPos(1, CreateVector2D(s.wx, s.wy), 1411)
     local x, y = v:GetXY()
+    if x < 0 or x > 1 or y < 0 or y > 1 then m, x, y = nil, nil, nil end   -- (off this map: no spot, as the Guide does)
     out[#out + 1] = { kind = "hand", q = s.q, c = 1, wx = s.wx, wy = s.wy, mapID = m, x = x, y = y, here = (s == h) or nil }
   end
   return out
@@ -795,18 +796,27 @@ def stop_cases(root):
         ('tg_stop_no_mark', 'none', 'no green "you are here" mark'),
         ('tg_stop_stuck', 'stuck', "from the guide's step"),
         ('tg_stop_alone_error', 'alone_error', 'caught by the addon itself'),
+        # (Travel 1.12.71's gate run 22 Dec: the step was across the sea, so it had no map spot; another quest of the
+        # same giver was blamed for not being marked. A step with no spot is not checked, never a Guide error)
+        ('tg_stop_far', 'ok', 'far'),
     ]
     bad = 0
     tool = os.path.join(os.path.dirname(HERE), 'together.py')
     for name, read, want in cases:
         sd = os.path.join(root, name)
         os.makedirs(sd)
-        make(sd, 'JunhotsGuide', {'Core.lua': STOP_GUIDE})
+        guide = STOP_GUIDE
+        if want == 'far':   # the step far off, and a second quest of the same giver right there
+            guide = guide.replace('{ q = 4007, wx = -100, wy = -4700 }', '{ q = 4007, wx = -14411, wy = 428 }, { q = 4028, wx = -14411, wy = 428 }')
+        make(sd, 'JunhotsGuide', {'Core.lua': guide})
         make(sd, 'JunhotsTravel', {'Core.lua': STOP_TRAVEL})
         make(sd, 'JunhotsMap', {'Core.lua': STOP_MAP.replace('{read}', STOP_READ[read])})
         p = subprocess.run([sys.executable, tool, '--stop-on-map', sd], capture_output=True, text=True)
         out = p.stdout
-        ok = (p.returncode == 0 and 'moved with it' in out) if want is None else (p.returncode == 1 and want.lower() in out.lower())
+        if want == 'far':
+            ok = p.returncode == 0 and 'too far from where' in out
+        else:
+            ok = (p.returncode == 0 and 'moved with it' in out) if want is None else (p.returncode == 1 and want.lower() in out.lower())
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{out}{p.stderr[-2000:]}'))
         bad += not ok
     return bad
@@ -842,7 +852,7 @@ def main():
         bad += bindheader_cases(root)
         bad += together_cases(root)
         bad += stop_cases(root)
-    n = len(CASES) + 4 + 8 + 2 + 8 + 4
+    n = len(CASES) + 4 + 8 + 2 + 8 + 5
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
