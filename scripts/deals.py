@@ -69,16 +69,17 @@ def middle(v):
         if c * 2 >= T: return u
 
 def keep(state, snap, log, hist_text, mine_text, bb_text):
-    """one hourly run. state: {'open': [[day, 'home'|'bb', item, cost of one, [[price, units] sold since]], ...], 'done': {day: {'home': [made, of], 'bb': [...]}}, 'day': last picked}"""
+    """one hourly run. state: {'open': [[day, 'home'|'bb', item, cost of one, [[price, units] sold since], hours followed], ...], 'done': {day: {'home': [made, of], 'bb': [...]}}, 'day': last picked}"""
     today = (snap - 1577836800) // 86400; s = state.setdefault('deals', {'open': [], 'done': {}, 'day': 0}); r = rule()
     rows = {}
     for _, i, n, u, how in log or []:
         if how in ('sold', 'part'): rows.setdefault(str(i), []).append([u, n])
     for o in s['open']:   # from the next day on, so the cheap ones themselves being bought don't count
-        if o[0] < today <= o[0] + WAIT: o[4] += rows.get(o[2], [])
+        if o[0] < today <= o[0] + WAIT and log: o[4] += rows.get(o[2], []); o[5] += 1
     left = []
     for o in s['open']:
         if today - o[0] < WAIT + 1: left.append(o); continue
+        if o[5] < WAIT * 16: continue   # too many hours missed (the job or Blizzard was down): says nothing
         e = s['done'].setdefault(o[0], {'home': [0, 0], 'bb': [0, 0]})[o[1]]; e[1] += 1; e[0] += bool(o[4]) and middle(o[4]) * r['CUT'] > o[3]
     s['open'] = left
     for d in [d for d in s['done'] if d <= today - KEEP - WAIT]: del s['done'][d]
@@ -86,7 +87,7 @@ def keep(state, snap, log, hist_text, mine_text, bb_text):
         H, M, B, known, sold = read_hist(hist_text), read_prices(mine_text), read_prices(bb_text) if bb_text else None, names(), vendors()
         for k, frm in (('home', None), ('bb', B)):
             if k == 'bb' and not B: continue
-            s['open'] += [[today, k, i, cost / n, []] for i, n, cost, _ in picks(H, M, frm, 'H', known, sold)]
+            s['open'] += [[today, k, i, cost / n, [], 0] for i, n, cost, _ in picks(H, M, frm, 'H', known, sold)]
         s['day'] = today
     return s
 
