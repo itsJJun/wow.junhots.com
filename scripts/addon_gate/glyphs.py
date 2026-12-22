@@ -521,6 +521,7 @@ def lua_strings(src):
 PATTERN = re.compile(r'\(\.-\)|\(%[ds]\+?\)|%[sd][*+]|^\^')
 TIP_LINE = re.compile(r':AddLine\(|:AddDoubleLine\(|Tooltip\w*:SetText\(|\btt:SetText\(')
 CHAT_LINE = re.compile(r'(?<![\w.:])print\(|:AddMessage\(')
+TR_CALL = re.compile(r'(?<![\w.:])(?:ns\.)?(?:tr|trn|L|T)\s*\(?\s*$|(?<![\w.:])(?:ns\.)?trn\s*\([^()]*,\s*$')
 PATTERN_CALLS = re.compile(r'(?:gsub|g?match|find|gmatch|strfind|strmatch)$')
 
 
@@ -606,6 +607,10 @@ def code_strings(addon_dir):
                 continue   # (what gsub/match/find look for: read, never shown)
             guarded = only is None and (bool(GUARD.search(row)) or guarded_block(lines, ln - 1))
             where = 'tooltip' if TIP_LINE.search(row) else 'chat' if CHAT_LINE.search(row) else 'any'
+            # (an English line handed to the addon's translate call: in another language the translation is shown,
+            # and that is checked from the translation file and the live run; Market's tr also swaps "·" on ruRU)
+            if TR_CALL.search(row[:col]):
+                where += '+tr'
             out.append((rel, ln, visible_text(t), only, guarded, where))
     return out
 
@@ -645,6 +650,10 @@ def check(addon_dir, rep, svs=(), player=None, with_dirs=(), full=False):
         for rel, ln, t, only, guarded, where in strings:
             if guarded or (only and only != L):
                 continue
+            if where.endswith('+tr'):
+                if L != 'enUS':
+                    continue
+                where = where[:-3]
             if scripts_of(t) - MINE[ALPHABET[L]]:
                 continue   # (a word in another language's letters: shown only there)
             # (a tooltip line is in the tooltip's font, a chat line in the chat font, whatever the addon's own fonts)

@@ -505,6 +505,12 @@ place(nil)
     # words of other languages for reading the game's own text (gsub patterns, Korean coin words): never shown
     'glyph_other_words': ({'Core.lua': 'local function Coins(t) return (t:gsub("\\234\\179\\168\\235\\147\\156", "g")) end\n'
                            'local W = { "\\234\\179\\168\\235\\147\\156" }\nlocal x = Coins("1g")\n'}, None),
+    # Market 0.9.123+: its translate call swaps "·" for "•" on ruRU, so the English line given to it is not what shows
+    'glyph_translated_line': ({'Core.lua': 'local LOC = GetLocale()\n'
+                               'local function tr(s) if LOC == "ruRU" then return (s:gsub("\\194\\183", "\\226\\128\\162")) end return s end\n'
+                               'local b = CreateFrame("Button", "GlyphTrBtn", UIParent)\nb:SetSize(20, 20)\n'
+                               'b:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_RIGHT")\n'
+                               '  GameTooltip:AddLine(tr"Left  \\194\\183  Right")\n  GameTooltip:Show() end)\n'}, None),
     # a translation file: only its own language, in that language's font
     'glyph_locale_file': ({'Core.lua': 'GlyphLocaleT = {}\n',
                            'Locales/ruRU.lua': 'if GetLocale() ~= "ruRU" then return end\n'
