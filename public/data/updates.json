@@ -2,6 +2,14 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "Recipe skill numbers match the game",
+    "text": "Smelt Thorium said skill 1, it is 250. Guardian Cloak said 125, the game lets you learn it at 160. Recipe and item pages now show one number each, the one the game asks for, and Profession leveling no longer plans a potion before you can make it.",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Every auction house price is today's",
     "text": "Some prices had stood still since November. Craft finder now reads what a recipe costs and how fast a craft sells every day: Pattern: Mooncloth Bag said 99 gold, it is 4. Gear upgrades prices “of the Bear” gear from today's auction house, and no longer offers what nobody is selling. Buy now and Wait say the same on every page.",
     "link": "/tailoring-finder/",
@@ -42,14 +50,14 @@
     "linkText": "See the route"
   },
   {
-  "date": "2026-12-22",
-  "kind": "fix",
-  "title": "Light theme: map keys and small marks show",
-  "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, formula prices are now today's auction house prices, and a card shows the whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut, on a tablet two in a row.",
-  "link": "/enchants/",
-  "linkText": "See Enchants"
- },
- {
+    "date": "2026-12-22",
+    "kind": "fix",
+    "title": "Light theme: map keys and small marks show",
+    "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, formula prices are now today's auction house prices, and a card shows the whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut, on a tablet two in a row.",
+    "link": "/enchants/",
+    "linkText": "See Enchants"
+  },
+  {
     "date": "2026-12-22",
     "kind": "fix",
     "title": "Long lists and small cards read easier",
