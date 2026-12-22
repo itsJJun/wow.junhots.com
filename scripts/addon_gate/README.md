@@ -40,6 +40,7 @@ Exit code 0 = pass. It checks, against Jun's other enabled addons (`thirdparty.j
 | Map's wide view | jj Map 0.2.70, 22 Dec: the first scroll opens the Map's own view over the game's page; the stops of jj Guide 0.3.157 and the route line of jj Travel 1.12.71 stayed on the page under it. `--stop-on-map` now opens it by a scroll in and out: the step must be marked there (the Map's glow or the Guide's number), and Travel's way must end there. An older partner beside the new Map fails: ship the partner first |
 | Calls that come later | `member_since.json`: a shared call and the version that brings it. With an older partner in the set its absence is a note; from that version on it is an error |
 | Counted stopwatch | in the together, map and logout checks `debugprofilestop` goes on 0.01 ms each time it is read, not by real time: on a busy machine Travel planned fewer trips in the same pretended seconds and answers changed from run to run |
+| Picture size (warning) | jj Map, 22 Dec: a .tga or .blp with a side that is no power of two (32 x 20). Modders' forums say the game draws it solid green; not seen on Forever, and free to avoid |
 | Files | the .toc lists a file the zip does not have |
 
 For the addons that work together, load the partner first and use the real character:

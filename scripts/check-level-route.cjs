@@ -148,7 +148,9 @@ const HOOK = `
           // had only the Auberdine flight path left)
           // (... and on a trip back, a stop before where you left off: CI 22 Dec, Troll Shaman 14, Border Crossings ticked at
           // the Sepulcher flight master moved where you left off on to The Sepulcher, the flight path line stayed behind)
-          var fpLeft = function (g, A) { var x = ST(g); return A.indexOf(g) < 0 && hereStop && x.gi < (pick && skipStop ? Math.max(hereStop.gi, skipStop.gi) : hereStop.gi) && x.rows.every(function (r) { return isDone(r) || r.k === 'fp' || r.k === 'step' && (r.s.t === 'fp' || r.s.t !== 'note' && stepsOf(r).every(rdOff)); }); };
+          // (... and a trainer line left behind like the flight path: CI 22 Dec, Skyborne Rogue 14, Seek out SI: 7 handed in at
+          // Stormwind, only Goldshire's rogue trainer left behind it)
+          var fpLeft = function (g, A) { var x = ST(g); return A.indexOf(g) < 0 && hereStop && x.gi < (pick && skipStop ? Math.max(hereStop.gi, skipStop.gi) : hereStop.gi) && x.rows.every(function (r) { return isDone(r) || r.k === 'fp' || r.k === 'step' && (r.s.t === 'fp' || r.s.t === 'train' || r.s.t !== 'note' && stepsOf(r).every(rdOff)); }); };
           var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)) && !fpLeft(g, A) && (pick && skipStop || hfB.indexOf(g) < 0); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
           var n = Math.min(inB.length, exp.length), bad = null;
           for (var k = 0; k < n && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';

@@ -45,7 +45,7 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
     if (hz) { w.h = 1; hz = false; }
     if (!pv || w.h || pv.map !== w.map || Math.hypot(pv.x - w.x, pv.y - w.y) > 30) stops.push(w);
     else pv.lv = w.lv; }   // (the level you leave a stop at: a hand-in on the way comes after its last line; CI 6 Dec, SkyborneH Rogue 58->59)
-  return stops; };
+  stops.h0 = h0; return stops; };
   var stops = mkStops();
   if (stops.length < 2) return { n: 0, bad: [] };
   var kn = new Set(known ? Array.from(known) : []); (RouteTravel.START_FP[R.race] || []).forEach(function (y) { kn.add(y); }); tpKn(kn);
@@ -56,14 +56,17 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
     // you stand near a ready hand-in the route never goes near: handed in from where you are, then on to the route's next
     // stop, when that pays (Jun 6 Dec in Swamp of Sorrows: The Burning Beast ready, Bloodmage Lynnore just south in the
     // Blasted Lands; "its little different zone but its close")
-    var F = stops[0], o2 = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls }, rt2 = function (a, b) { var r = T.route(a, b, o2); return r ? r.secs : 1e9; };
+    // (a dungeon you go to next counts as the next stop, at its door: CI 22 Dec, Orc Shaman 35, Martek the Exiled was timed
+    // on to Ratchet, two stops past City of Dalaran)
+    var F = stops[0]; for (var nf = stops.h0; nf < rows.length; nf++) { var rf = rows[nf]; if (rf.k !== 'step' || !rf.s.w || rf.i >= R.n0 || isDone(rf)) continue; if (rf.s.in) F = { map: rf.s.w[0], x: rf.s.w[1], y: rf.s.w[2], lv: Math.floor(rf.s.lv || L), i: rf.i }; break; }
+    var o2 = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls }, rt2 = function (a, b) { var r = T.route(a, b, o2); return r ? r.secs : 1e9; };
     var hc = (pin || []).map(function (p) { return { q: p.q, Y: p.Y, pin: 1 }; }), gen = [];
     Object.keys(QA.q).forEach(function (k) { var q = +k, x = QA.q[q];
       if (onR[q] || doneQ.has(q) || logQ.has(q) || x[21] & 31 || !forMe(q) || (x[2] || 0) > L || (x[1] || 0) <= greyAt(L + 2) || (x[1] || 0) > L || !x[17]) return;
       var E = P(x[18]); if (E) gen.push({ q: q, Y: { map: E.map, x: E.x + 300, y: E.y, z: x[9] }, lv: x[1] }); });
     gen.sort(function (a, b) { return Math.abs(a.lv - L) - Math.abs(b.lv - L) || a.q - b.q; }); hc = hc.concat(gen.slice(0, nc));
     var badH = [], nH = 0;
-    hc.forEach(function (c) { var x = QA.q[c.q], E = P(x[18]); if (!E) return;
+    hc.forEach(function (c) { var x = QA.q[c.q], E = P(x[18]); if (!E || c.pin && doneQ.has(c.q)) return;   // (a pinned quest the route itself has handed in by here: Orc Warlock's The Burning Beast, 22 Dec)
       var d = rt2(c.Y, E) + 10 + rt2(E, F) - rt2(c.Y, F), xp = Math.round(x[17] * xpf(L - x[1]));
       if (!c.pin && (!(d < 1e8) || xp / Math.max(60, d) < pay * lvPace(L))) return;   // (a pinned case is checked either way)
       nH++; setUp([{ q: c.q, ready: true }], c.Y); var g = LOGST[c.q] || {};
