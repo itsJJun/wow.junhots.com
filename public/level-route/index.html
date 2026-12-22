@@ -2347,6 +2347,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     logQ.forEach(function (v, q) {
       if (REPWHY[q] && REPWHY[q].log && !doneQ.has(q)) { LOGST[q] = { st: 'rep' }; return; }   // (handed in to someone who won't talk to you yet: repHide)
       var x = QA && QA.q[q], bh = x && (behind(q) || LOGKEEP[q]); if (!x || doneQ.has(q) || inR[q] && !bh || (x[3] && x[3] !== R.fac[0])) return;
+      if (inR[q] && tinAt[q] != null && ticks[tinAt[q] + ':turnin']) return;   // (its hand-in on the route is ticked: handed in, not behind you; CI 22 Dec, Dwarf Rogue 22, Making Do ticked at Auberdine came back as a hand-in from your log and split the next stop)
       if (bh) LOGKEEP[q] = 1;
       if (off.indexOf(q) >= 0) { LOGST[q] = { st: 'off' }; return; }
       var rd = v.ready || !!ticks['q' + q + ':do'];   // (its objective line ticked Done: as if ready)

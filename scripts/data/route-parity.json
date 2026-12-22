@@ -143,8 +143,8 @@
    "why": "\"Leave out\""
   },
   "page:addLogSteps": {
-   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test).. Same-NPC follow-up only when this hand-in is its last open pre-quest: ported (Live.lua LastPre, last_pre_test). 5 Dec (route #210), ported 0.3.85: a quest's own pre-quests don't count in the zone-ahead guard only while the game has you in that zone (Live.lua ZoneAhead wentOn, GetRealZoneText; fel_zone_test); a line from your log keeps the stop it was put at while that stop is still ahead (Live.lua Keep: pick-up place 'a', ready hand-in 'ar', side trip 's', objective again 'd'), worked out fresh on newer game files (XP, level, log), the addon's LOGAT/keepK (tick_keep_test on the route thread's CI states, level-route/cases/ci-states-5dec.json). 13 Dec, ported 0.3.118: a route quest in your log whose route hand-in is behind you (not on the trip back) goes ahead like a quest the route doesn't have (Live.lua Behind: objective at the zone visit, the route's own objective spot or lines, hand-in after; a letter's hand-in), and a quest grey at the nearest stop of a visit goes to the visit's first stop (Live.lua First), checked against the page on the route CI states without a trip back (live_behind_test, data/live-behind-page.json from page_live.cjs). Not yet: a behind quest not on any visit ahead gets no side trip (one each asked Travel for routes, seconds at login; comes with the logSide port) 13 Dec (PR 345 trip sweep), ported 0.3.125: where you go on after a trip back is a line added from your log (a stop of only those): from the route line after it as drawn (Live.lua fromN, the plan's route line count keep.n). In the Guide those lines come after all the route's in the plan, so every route hand-in in your log came again ahead as behind you: 14 of page_trip.cjs's 886 states, 8 to 45 extra lines each, 0 now (log_from_test, data/log_from_states.json; 0.3.124 fails 4 of 4).",
-   "fp": "14904c37a936",
+   "addon": "Live.lua ns.LiveLines: log quests the route does not have, objective at the next stop in its zone (nearest), hand-in after it, grey check, same-NPC follow-up (accept, do, hand-in within 300 yd of the route ahead). an objective line ahead in your zone, reached only after the route leaves it, moved up: ported 0.3.47 (Live.lua ZoneAhead). Page 4 Dec: the move is worked out from the route ahead, not from where you stand (first visit of that zone from where you go on; only for a quest you got before the route's own pickup); guide asked to match. Narrower move (page 4 Dec PM: no move when a line between leaving the zone and the route's own pickup is done, nor when that pickup is in the objective's zone): ported 0.3.61. A route quest whose objective lines are all behind you, hand-in ahead: they come again ahead (Live.lua Again, nearest stop in their zone up to the hand-in, else the stop before it): ported 0.3.63 (again_test).. Same-NPC follow-up only when this hand-in is its last open pre-quest: ported (Live.lua LastPre, last_pre_test). 5 Dec (route #210), ported 0.3.85: a quest's own pre-quests don't count in the zone-ahead guard only while the game has you in that zone (Live.lua ZoneAhead wentOn, GetRealZoneText; fel_zone_test); a line from your log keeps the stop it was put at while that stop is still ahead (Live.lua Keep: pick-up place 'a', ready hand-in 'ar', side trip 's', objective again 'd'), worked out fresh on newer game files (XP, level, log), the addon's LOGAT/keepK (tick_keep_test on the route thread's CI states, level-route/cases/ci-states-5dec.json). 13 Dec, ported 0.3.118: a route quest in your log whose route hand-in is behind you (not on the trip back) goes ahead like a quest the route doesn't have (Live.lua Behind: objective at the zone visit, the route's own objective spot or lines, hand-in after; a letter's hand-in), and a quest grey at the nearest stop of a visit goes to the visit's first stop (Live.lua First), checked against the page on the route CI states without a trip back (live_behind_test, data/live-behind-page.json from page_live.cjs). Not yet: a behind quest not on any visit ahead gets no side trip (one each asked Travel for routes, seconds at login; comes with the logSide port) 13 Dec (PR 345 trip sweep), ported 0.3.125: where you go on after a trip back is a line added from your log (a stop of only those): from the route line after it as drawn (Live.lua fromN, the plan's route line count keep.n). In the Guide those lines come after all the route's in the plan, so every route hand-in in your log came again ahead as behind you: 14 of page_trip.cjs's 886 states, 8 to 45 extra lines each, 0 now (log_from_test, data/log_from_states.json; 0.3.124 fails 4 of 4). 22 Dec: a quest in your log whose hand-in line on the route is ticked gets no line from your log (it is handed in, not behind you; Dwarf Rogue 22, Making Do). The guide needs nothing: a hand-in in the game takes the quest out of your log.",
+   "fp": "b91cb0207995",
    "status": "todo",
    "test": "live_log_test, live_behind_test, log_from_test",
    "why": "Also (6 Dec, Undead Paladin 26 at Blackfathom Deeps, Vorsha the Lasher): an objective from your log moved ahead never lands between the last line you did and where you are (behind you); then right before its hand-in. Not yet (5 Dec, Volcanic Activity): when the route's next visit to the hand-in's zone comes only once the quest is grey there, the side trip (logSide, stops on the way) is tried first; if it doesn't pay the quest is 'grey' (abandon). Side-trip answers are keyed by quest + 'r' when ready (a ready quest is asked again), answers saved before 5 Dec are dropped (lr.plan sv 2), and answers made during one file load are made again on the next pass (PMSN) Not yet (6 Dec): a side trip's objective line ticked Done stays drawn (shown done) unless your game files say the quest is ready, so it can be unticked (Troll Mage 14). Not yet (6 Dec): an objective is not moved up to its zone's first visit when that visit's last line is done in your game files and the route's own pickup comes right after it (Undead Priest 24, Steelsnap). 12 Dec: a log quest left out for standing (REPWHY.log) gets no lines, its log row says who takes it at Neutral (LOGST st 'rep') = Guide 0.3.109 RepWait. 12 Dec: with hereFirst stops leading the trip, log lines go on from the trip's own first stop (else lines between count as behind; onway 'here')."
@@ -231,78 +231,78 @@
    "addon": "Core.lua ns.TripGPS: away from the spot your game files had you, the trip back re-orders from where you stand by these rules (nearby first, the zone you are in first, each part in its order, a stop once what it needs is done, a held dungeon after its pick-ups outside, 40-quest log), then the page's dunFix (pick-only, 0.3.74), never with more breaks than the page's order by its trip check; only when less travel (orderSecs). farCut is not redone in game: the page's cut reaches the guide in the plan. Step box GPS mark when the order differs. Tests: gps_test.py, dun_gps_test.py. 13 Dec: the page's Not-yet cases below are about rebuilding the trip's stops on a tick; the Guide takes the trip's stops from your plan and only re-orders them, so a tick never adds a stop (trip_tick_test on Jun's save and plan: 42 ticks, 0 added). 13 Dec, 0.3.122: the re-order rules checked against the page (page_trip.cjs: the route CI's progress states on all 56 routes, standing at another trip stop, 1,255 cases): the nearest-first pick is the page's in 827. Fixed on the way: the re-order waited for nothing at login (ran with an empty quest log); a dungeon line of a quest the trip picks up before it now counts (Core TripGPS Open: the page's oLeft/can see it); a dungeon stop is in the zone outside (ns.ZONEOF, the route file's z). The 428 others timed with the page's own travel seconds (T.route via orderSecs; table in 'sweep'): 0.3.123 dropped the two rules that cost time (kept the order while its next stop was near you, +62 s a time; kept the page's order up to 800 yd from where the plan was made, +14 s: now 200 yd). Kept on purpose, each saving time on average: the Guide takes the trip's stops from your plan (the page rebuilds them from where you stand, and leaves its here stop out of the pick), and leaves out a dungeon quest you never took that the trip doesn't pick up 14 Dec: the page's new zoneFirst (the Guide's TripNext rule, nearest stop in your zone you can do now first) is one call at the end, after hereFirst; nothing else changed (fingerprint edited in place).",
    "fp": "c920d87fd69f",
    "status": "todo",
-   "why": "Also (6 Dec, Orc Shaman 60, A Taste of Flame): the trip back is drawn at level 60 too (only quests in your log weigh then), so a hand-in ahead never lacks its objective. Also (6 Dec, Night Elf Priest 52 at Gadgetzan, catchNext): objectives from your log drawn right before the stop you go back to, for quests handed in there, are the last stops of the trip back. going back Not yet (6 Dec, every-quest route data): a quest picked up in a part you said yes to makes its other part a yes only while the trip back to its pickup part is shown (or at a file load), so a Done that finishes that part never starts a new trip (Troll Warlock 30, Torek's Assault); a quest in your log whose hand-in is still ahead, brought along only by its pickup ticked on the trip back, keeps only the lines the trip shown had (Skyborne Alliance Rogue 46, Summoning the Princess); a hand-in behind you still comes along (follow check, Troll Rogue 38).",
-   "test": "gps_test, dun_gps_test, trip_tick_test, trip_order_test",
    "sweep": {
-    "what": "13 Dec, page_trip.cjs on all 56 routes (route data before PR 345): standing at another stop of the trip back, 1,255 cases; the Guide's nearest-first pick is the page's in 827 (0.3.122) and 980 (0.3.123). For the 428 that differed: the Guide's first stop then the page's own best order from there (the Guide looks again at each stop), minus the page's order, in the page's own travel seconds (orderSecs: legs that differ, T.route). Plus = the Guide's pick is slower. Average per case, and how many cases were slower / faster.",
     "rows": [
      {
-      "rule": "kept the order while its next stop was near you (Near: same zone or 1500 yd)",
-      "count": 194,
-      "secs_0_3_122": 61.8,
-      "worse_0_3_122": 50,
       "better_0_3_122": 12,
+      "better_0_3_123": 34,
+      "count": 194,
+      "rule": "kept the order while its next stop was near you (Near: same zone or 1500 yd)",
+      "secs_0_3_122": 61.8,
       "secs_0_3_123": -14.1,
-      "worse_0_3_123": 18,
-      "better_0_3_123": 34
+      "worse_0_3_122": 50,
+      "worse_0_3_123": 18
      },
      {
-      "rule": "kept the page's order near where the plan was made (800 yd; 0.3.123: 200 yd)",
+      "better_0_3_122": 4,
+      "better_0_3_123": 4,
       "count": 114,
+      "rule": "kept the page's order near where the plan was made (800 yd; 0.3.123: 200 yd)",
       "secs_0_3_122": 14.2,
-      "worse_0_3_122": 17,
-      "better_0_3_122": 4,
       "secs_0_3_123": -0.4,
-      "worse_0_3_123": 8,
-      "better_0_3_123": 4
+      "worse_0_3_122": 17,
+      "worse_0_3_123": 8
      },
      {
-      "rule": "Guide weighs stops the page's pick leaves out (its here stop, stops it rebuilt away, the Guide's added objective stops)",
-      "count": 63,
-      "secs_0_3_122": -10.4,
-      "worse_0_3_122": 2,
       "better_0_3_122": 2,
+      "better_0_3_123": 2,
+      "count": 63,
+      "rule": "Guide weighs stops the page's pick leaves out (its here stop, stops it rebuilt away, the Guide's added objective stops)",
+      "secs_0_3_122": -10.4,
       "secs_0_3_123": -10.4,
-      "worse_0_3_123": 2,
-      "better_0_3_123": 2
+      "worse_0_3_122": 2,
+      "worse_0_3_123": 2
      },
      {
-      "rule": "page stop the Guide's trip leaves out (a dungeon quest never taken, a stop the page rebuilt in), same order otherwise",
-      "count": 37,
-      "secs_0_3_122": -30.1,
-      "worse_0_3_122": 4,
       "better_0_3_122": 7,
+      "better_0_3_123": 7,
+      "count": 37,
+      "rule": "page stop the Guide's trip leaves out (a dungeon quest never taken, a stop the page rebuilt in), same order otherwise",
+      "secs_0_3_122": -30.1,
       "secs_0_3_123": -30.1,
-      "worse_0_3_123": 4,
-      "better_0_3_123": 7
+      "worse_0_3_122": 4,
+      "worse_0_3_123": 4
      },
      {
-      "rule": "page stop the Guide's trip leaves out, and the order differs",
-      "count": 19,
-      "secs_0_3_122": -69.3,
-      "worse_0_3_122": 0,
       "better_0_3_122": 4,
+      "better_0_3_123": 4,
+      "count": 19,
+      "rule": "page stop the Guide's trip leaves out, and the order differs",
+      "secs_0_3_122": -69.3,
       "secs_0_3_123": -69.3,
-      "worse_0_3_123": 0,
-      "better_0_3_123": 4
+      "worse_0_3_122": 0,
+      "worse_0_3_123": 0
      },
      {
-      "rule": "Guide had no new look to take (nothing changed since its last)",
-      "count": 1,
-      "secs_0_3_122": 0.0,
-      "worse_0_3_122": 0,
       "better_0_3_122": 0,
+      "better_0_3_123": 0,
+      "count": 1,
+      "rule": "Guide had no new look to take (nothing changed since its last)",
+      "secs_0_3_122": 0.0,
       "secs_0_3_123": 0.0,
-      "worse_0_3_123": 0,
-      "better_0_3_123": 0
+      "worse_0_3_122": 0,
+      "worse_0_3_123": 0
      }
     ],
     "total": {
      "count": 428,
      "secs_0_3_122": 24.6,
      "secs_0_3_123": -13.7
-    }
-   }
+    },
+    "what": "13 Dec, page_trip.cjs on all 56 routes (route data before PR 345): standing at another stop of the trip back, 1,255 cases; the Guide's nearest-first pick is the page's in 827 (0.3.122) and 980 (0.3.123). For the 428 that differed: the Guide's first stop then the page's own best order from there (the Guide looks again at each stop), minus the page's order, in the page's own travel seconds (orderSecs: legs that differ, T.route). Plus = the Guide's pick is slower. Average per case, and how many cases were slower / faster."
+   },
+   "test": "gps_test, dun_gps_test, trip_tick_test, trip_order_test",
+   "why": "Also (6 Dec, Orc Shaman 60, A Taste of Flame): the trip back is drawn at level 60 too (only quests in your log weigh then), so a hand-in ahead never lacks its objective. Also (6 Dec, Night Elf Priest 52 at Gadgetzan, catchNext): objectives from your log drawn right before the stop you go back to, for quests handed in there, are the last stops of the trip back. going back Not yet (6 Dec, every-quest route data): a quest picked up in a part you said yes to makes its other part a yes only while the trip back to its pickup part is shown (or at a file load), so a Done that finishes that part never starts a new trip (Troll Warlock 30, Torek's Assault); a quest in your log whose hand-in is still ahead, brought along only by its pickup ticked on the trip back, keeps only the lines the trip shown had (Skyborne Alliance Rogue 46, Summoning the Princess); a hand-in behind you still comes along (follow check, Troll Rogue 38)."
   },
   "page:catchUpDone": {
    "status": "paste",
@@ -620,7 +620,7 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list. 13 Dec: hand-in tags talk first (talkTo) / after <dungeon stop> (dunAfter), the not-finished tag only without them",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list. 13 Dec: hand-in tags talk first (talkTo) / after <dungeon stop> (dunAfter), the not-finished tag only without them",
    "fp": "6cbef723f6c5",
    "status": "live",
    "test": "notes_test, window_test"
@@ -755,7 +755,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"
@@ -1236,29 +1236,29 @@
    "status": "page",
    "why": "the page map"
   },
+  "page:zfKey": {
+   "status": "page",
+   "why": "the key zoneFirst keeps its choice by (a stop's first route line)"
+  },
   "page:zn": {
    "status": "page",
    "why": "drawing the page"
   },
-  "page:zoomAt": {
-   "status": "page",
-   "why": "the page map"
-  },
   "page:zoneFirst": {
-   "status": "live",
    "addon": "Core.lua TripNext (0.3.122+): the trip back's first stop is the nearest of its stops in the zone you are in whose next line you can do now (CanNow; the stop you stand at, or the plan's stop, stays). The page takes it too (14 Dec, board), and only when it is less travel than the order it had (orderSecs); a dungeon stop keeps its place (dunFix). It is tried nearest first and never takes a stop that breaks a trip rule the order kept (tripSim). Timed on the route CI's progress states (page_zone_first.cjs, route data of PR 369, 56 routes, 2,178 trip states at the stop you go on from and at the trip's 2nd and halfway stops): 393 changed, 364 less travel, 0 more; -20.0 s a trip state on average (-111 s where it changed), no route slower. The Guide keeps its rule without the travel check (in game it can't price every leg; the 14 Dec sweep timed its pick at -11.6 s a trip against the page's old order). The choice holds until newer game files say where you are (kept per file and place, as the nearby-first order's lr.nearf): a tick never moves another stop first (route CI order check, 'tick changed another stop', Human Hunter at Auberdine). The Guide works its trip order out again only when your log or place changes (TripGPS gpsKey), not on a tick. The kept choice is per game files with your log in them (two uploads with the same time and done count but another log are two states: route CI 15 Dec, Orc Rogue 54 skippart), and is used again only while it still breaks no trip rule (tripSim).",
    "fp": "9a9a499735dd",
+   "status": "live",
    "test": "trip_order_test"
   },
   "page:zoneFirst0": {
-   "status": "live",
    "addon": "Core.lua TripNext: zoneFirst's rule itself (the nearest stop in your zone whose next line you can do now goes first); the page adds a travel check (orderSecs) and a trip rule check (tripSim).",
    "fp": "006db96c1022",
+   "status": "live",
    "test": "trip_order_test"
   },
-  "page:zfKey": {
+  "page:zoomAt": {
    "status": "page",
-   "why": "the key zoneFirst keeps its choice by (a stop's first route line)"
+   "why": "the page map"
   }
  },
  "line_keys": {
