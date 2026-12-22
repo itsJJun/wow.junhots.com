@@ -51,6 +51,8 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    "function X(" inside the cvar-guarded do blocks: the extractor reads both forms
   rounded_roll     6 Dec: Junhots Market 0.9.75 price ticker rounded its own place every frame: at 90+ fps it stood
                    still, then lurched ("this part freezes and lags a lot"); _ok: exact place kept, only the drawn one rounded
+  JunhotsRename*   21 Dec jjWoW rename: a shown "Junhots X" string or a .toc Title/Category left over fails once the
+                   addon carries "## Category: jjWoW" (_Later: a warning before that; _Ok: frame names, paths, keys stay)
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
@@ -123,7 +125,24 @@ f:SetScript("OnEvent", function()
   Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "{name}"))
 end)
 '''
+JJ_TOC = '## Title: |cffe0a54cjj|r Rename\n## Category: jjWoW'
 CASES = {
+    'JunhotsRenameShown': ({'_toc_head': JJ_TOC, 'Core.lua': '''
+local f = CreateFrame("Frame", "JunhotsRenameShownFrame")   -- Junhots Rename in a comment is fine
+local function Say(msg) print("|cffe0a54cJunhots Rename:|r " .. msg) end
+JunhotsRenameShownSay = Say
+'''}, 'shows "Junhots Rename"'),
+    'JunhotsRenameToc': ({'_toc_head': '## Title: Junhots Rename\n## Category: jjWoW', 'Core.lua': 'local x = 1\n'},
+                         '## Title "Junhots Rename"'),
+    'JunhotsRenameOk': ({'_toc_head': JJ_TOC, 'Core.lua': '''
+local f = CreateFrame("Frame", "JunhotsRenameOkFrame")
+local icon = "Interface\\\\AddOns\\\\JunhotsRenameOk\\\\media\\\\icon"
+local travel = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("JunhotsTravel")
+local function Say(msg) print("|cffe0a54cjj Rename:|r " .. msg .. (travel and " (jj Travel shows the way)" or "")) end
+JunhotsRenameOkSay = Say
+'''}, None),
+    'JunhotsRenameLater': ({'Core.lua': 'local function Say(m) print("Junhots Rename: " .. m) end\nJunhotsRenameLaterSay = Say\n'},
+                           None),   # not renamed yet: warnings only until the addon ships its rename
     'opt_wipes_data': ({'Core.lua': OPTS.format(name='opt_wipes_data', store='db["pins"]', wipe='"scale"',
                                                  wtarget='db.settings')}, 'turning the option "Show pins" off and on (opt_wipes_data/Core.lua:14) removed opt_wipes_dataDB.pins'),
     'reset_wipes_data': ({'Core.lua': OPTS.format(name='reset_wipes_data', store='db.settings.pins', wipe='"scale", "trackerPos"',
@@ -379,7 +398,13 @@ def make(root, name, files):
     os.makedirs(d)
     names = [k for k in files if not k.startswith('_')] + ([files['_toc_extra']] if '_toc_extra' in files else [])
     with open(os.path.join(d, name + '.toc'), 'w') as f:
-        f.write(TOC.format(name=name, files='\n'.join(names)))
+        toc = TOC.format(name=name, files='\n'.join(names))
+        if '_toc_head' in files:   # "## Title: ...\n## Category: ..." lines replace the template's own
+            for ln in files['_toc_head'].split('\n'):
+                key = ln.split(':', 1)[0]
+                toc = '\n'.join(x for x in toc.split('\n') if not x.startswith(key + ':')) if key.startswith('##') else toc
+            toc = files['_toc_head'] + '\n' + toc
+        f.write(toc)
     for k, v in files.items():
         if not k.startswith('_'):
             os.makedirs(os.path.dirname(os.path.join(d, k)), exist_ok=True)
