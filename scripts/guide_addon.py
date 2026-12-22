@@ -253,6 +253,8 @@ def export(data_dir):
     """Route files -> {file name: Lua text}, data version, {route id: route version}."""
     meta = json.load(open(os.path.join(data_dir, 'route-meta.json')))
     Q, NPC, ZN = meta['quests'], meta['npcs'], meta['zones']
+    # (0.3.160: the window's header said "10074" at Overmaster Pyron, on every route: a zone the page data had no name for)
+    if any(not v or str(v).isdigit() for v in ZN.values()): sys.exit('guide_addon: route-meta.json has a zone without a name: %s' % sorted(k for k, v in ZN.items() if not v or str(v).isdigit()))
     ZNAMES = set(ZN.values()) | set('The ' + z for z in ZN.values())
     lines, lindex, routes, usedQ, usedN = [], {}, {}, set(), set()
     ZOF, ZSEEN = {}, set()   # a dungeon line's map (its pin) -> the zone the route file gives it (the page's zone checks use that)

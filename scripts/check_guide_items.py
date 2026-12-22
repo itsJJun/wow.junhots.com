@@ -53,7 +53,7 @@ def main():
     files = {n.split('/', 1)[1]: z.read(n).decode('utf-8') for n in z.namelist() if n.endswith('.lua')}
     L = lupa.LuaRuntime(unpack_returned_tuples=True)
     L.execute(MOCK)
-    ns = L.eval('{ state = { log = {}, steps = {} }, MEDIA = {}, IsDone = function() return false end }')
+    ns = L.eval('{ state = { log = {}, steps = {} }, MEDIA = {}, IsDone = function() return false end, MyZone = function() return GetRealZoneText() end }')   # (MyZone: Core.lua, 0.3.160; on an English game the zone's own name)
     load = L.eval('function(src, name, ns) local f = assert(loadstring(src, name)); f("JunhotsGuide", ns) end')
     # (0.3.138: the data tables are packed, Pack.lua reads them; older downloads had Data_Lines_N.lua, plain)
     for n in ['Pack.lua'] + sorted(f for f in files if f != 'Pack.lua'):
