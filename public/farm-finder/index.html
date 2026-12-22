@@ -736,7 +736,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function worth(id) {
     if (CACHE[id]) return CACHE[id];
     const it = itemOf(id), vend = it[3] || 0, bop = it[5] & 1;
-    const tsm = MK && MK.region && D.tsm[MK.region] && (!window.wsPxState || wsPxState() === 'none') ? D.tsm[MK.region][id] : null;
+    // TradeSkillMaster's sold per day of the day (site.js wsTsm); the page's own numbers are from November, so only without any prices
+    const day = MK && MK.hist && window.wsTsm ? wsTsm(MK.hist, id) : null, tsm = day ? day.spd : MK && MK.region && D.tsm[MK.region] && (!window.wsPxState || wsPxState() === 'none') ? D.tsm[MK.region][id] : null;
     const t = MK && MK.raw && window.WSTREND ? WSTREND.of(MK.raw, MK.hist, id, tsm) : null;
     // the lower of now and its usual price: one overpriced listing (often the only one of a rare recipe) must not count
     let price = t ? (t.now && t.usual ? Math.min(t.now, t.usual) : t.now || t.usual) : null, thin = '';

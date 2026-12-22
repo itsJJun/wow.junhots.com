@@ -2231,7 +2231,7 @@ print(json.dumps([
       await ctx.close();
     }
     // Profession leveling and Gear upgrades (22 Dec): the page's own prices are weeks old, so a first visit showed Nov 15 numbers and
-    // moved every one of them seconds later. Now nothing is drawn before today's prices are read; without them it draws with its own
+    // moved every one of them seconds later. Now nothing is drawn before today's prices are read; while they can't be reached it draws nothing old (slowprices)
     {
       const B = '#' + Math.floor(Date.now() / 1000 - 600) + ',113,1200\n' + Array.from({ length: 1200 }, (_, i) => 'i,' + (2300 + i) + ',' + (100 + i) + ',90,90').join('\n') + '\n';
       await Promise.all(['profession-leveling/', 'gear-upgrades/'].flatMap(p => [2000, 0].map(async late => {
@@ -2239,10 +2239,10 @@ print(json.dumps([
         await pg.route(/\/api\//, async r => { if (!/\/api\/bliz\?/.test(r.request().url())) return r.fulfill({ status: 404, body: '' }); await new Promise(f => setTimeout(f, late || 300)); at = at || Date.now(); return r.fulfill(late ? { status: 200, contentType: 'text/plain', body: B } : { status: 503, body: '' }); });
         await pg.addInitScript(() => { const t = setInterval(() => { const m = document.querySelector('main'); if (m && document.readyState !== 'loading' && !m.classList.contains('ws-wait')) { window.__drawn = Date.now(); clearInterval(t); } }, 20); });
         await pg.goto(BASE + p, { waitUntil: 'load' });
-        await until(pg, () => pg.evaluate(() => window.__drawn), 14000);
+        if (late) await until(pg, () => pg.evaluate(() => window.__drawn), 14000); else await pg.waitForTimeout(9000);
         const r = await pg.evaluate(() => ({ drawn: window.__drawn || 0, old: /Nov 15|15 Nov|days old/.test((document.getElementById('srcWhen') || document.getElementById('notes') || document.body).textContent) }));
-        r.drawn >= at && at && (late ? !(p[0] === 'p' && r.old) : r.drawn - at < 6000) && !pg.errs.filter(e => !/503|404/.test(e)).length
-          ? ok('jumps', '/' + p, late ? 'prices 2 s late: nothing is drawn with the built-in old ones first' : 'no prices: it draws with its own after ' + (r.drawn - at) + ' ms')
+        at && (late ? r.drawn >= at && !(p[0] === 'p' && r.old) : !r.drawn) && !pg.errs.filter(e => !/503|404/.test(e)).length
+          ? ok('jumps', '/' + p, late ? 'prices 2 s late: nothing is drawn with the built-in old ones first' : 'no prices: nothing is drawn with the built-in old ones')
           : fail('jumps', '/' + p, 'first prices: ' + JSON.stringify({ late, at, after: r.drawn - at, old: r.old, errs: pg.errs.slice(0, 2) }));
         await pg.context().close();
       })));
