@@ -252,10 +252,30 @@ tr.covered td { opacity: .62; }
 .mat .sub { display: inline-flex; gap: 4px; align-items: center; color: var(--ink); background: var(--panel2); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 5px 1px 1px; }
 #shop .betip { margin-left: 6px; }
 #shop .spare, #shop .pmk, #shop .pok { white-space: nowrap; }
+/* phones: the shopping list keeps its four counts in one line; where to buy, price each, Buy now / Wait and the cost stand in a second
+   line under the name, so nothing runs past the edge. The other tables wrap their heads (22 Dec) */
+@media (max-width: 700px) {
+  #shopH { display: flex; align-items: baseline; white-space: nowrap; } #shopH > .wf-fold { order: 1; align-self: center; } #shopH > .shopsum { order: 2; } #shopH .wd { display: none; }
+  .tblwrap th { white-space: normal; overflow-wrap: anywhere; vertical-align: bottom; } #shop .srcb { white-space: nowrap; }
+  #shop, #shop :is(thead, tbody, tfoot) { display: block; }
+  #shop :is(thead, tbody) tr { display: grid; grid-template-columns: 66px minmax(0, 1fr) 52px 56px 62px; gap: 4px 8px; padding: 7px 0; align-items: center; border-bottom: 1px solid var(--line); }
+  #shop :is(th, tbody td) { display: block; padding: 0; border: 0; min-width: 0; } #shop th:nth-child(n+5), #shop tbody td[colspan] { display: none; }
+  #shop tbody tr:has(+ tr.partrow) { border-bottom-color: transparent; padding-bottom: 0; }
+  #shop :is(th, td):nth-child(1) { grid-column: 1 / 3; } #shop tbody tr > td:nth-child(-n+4) { grid-row: 1; }
+  #shop .betip { display: block; margin: 2px 0 0; }
+  #shop tbody td:is(:nth-child(5), :nth-child(7), :nth-child(8)) { align-self: start; padding-top: 10px; } #shop tbody td:nth-child(5) { grid-area: 2 / 1; } #shop tbody td:nth-child(6) { grid-area: 2 / 2; display: grid; grid-template-columns: 52px auto; justify-content: start; align-items: center; gap: 1px 5px; text-align: left; white-space: nowrap; } #shop tbody td:nth-child(6)::after { content: "c each"; grid-area: 1 / 2; font-size: 11px; color: var(--muted); }
+  #shop tbody td:nth-child(7) { grid-area: 2 / 4 / 3 / 6; } #shop tbody td:nth-child(8) { grid-area: 2 / 3; text-align: right; }
+  #shop .peach { display: block; grid-area: 2 / 1 / 3 / 3; font-size: 11px; color: var(--muted); }
+  #shop .price-in { width: 100%; } #shop td:nth-child(6) .price-in { width: 52px; }
+  #shop tfoot tr { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); } #shop tfoot td { display: block; padding: 0; border: 0; text-align: left; } #shop tfoot td:nth-child(3) { display: none; }
+  #shop tfoot td:nth-child(2) { flex: none; text-align: right; }
+}
+.peach { display: none; }
 .srcb { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
 .srcb.ah { color: var(--accent); } .srcb.vendor { color: var(--silver); } .srcb.est { color: var(--warn); } .srcb.you { color: var(--good); } .srcb.craft { color: var(--good); }
 
 /* calculator */
+.abt { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; white-space: nowrap; }
 .calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 11px; align-items: stretch; }
 .calc > div { align-content: start; }
 @media (max-width: 760px) { .calc { grid-template-columns: 1fr; } }
@@ -1640,7 +1660,7 @@ const ENGINE = (function () {
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-49cdb995703ed8.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-dee2227565abe9.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
 </script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>
@@ -1832,6 +1852,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     if (s.reachWith !== null && s.reachWith !== s.reachWithout && !s.missing) txt += ", budget gets you to " + s.reachWithout + " not " + s.reachWith;
     return '<span class="pill ' + cls + '" title="' + tip + '">' + txt + '</span>';
   }
+  const sayC = c => [[10000, "g"], [100, "s"], [1, "c"]].map(([d, k]) => { const n = Math.floor(c / d); c %= d; return n ? n + k : ""; }).filter(Boolean).join(" ");
   const coinTxt = c => { c = Math.round(c); const g = Math.floor(c / 10000), s = Math.floor(c % 10000 / 100), cc = c % 100; return g ? g + "g" + (s ? " " + s + "s" : "") : s ? s + "s" + (cc && s < 10 ? " " + cc + "c" : "") : cc + "c"; };
   function queueSkips(ids) {
     skipQueue = ids.slice(); clearTimeout(skipTimer);
@@ -2368,6 +2389,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // "free" in green, else the gold
   const costTxt = c => c.net < 0.5 ? '<span class="free">free</span>' : coin(c.net);
   const ZC = ["#d9b35b", "#8fb3d9", "#c79bd9", "#7fc9a0", "#d99a7f", "#b0b8c4"];
+  let fitRibbon = null; if (window.ResizeObserver) new ResizeObserver(() => { if (fitRibbon) fitRibbon(); }).observe($("ribbon"));
   function renderRibbon(v) {
     const pl = { from: v.from, to: v.goal, segs: v.segs.concat(v.rest) };
     const from = pl.from, to = pl.to, span = to - from;
@@ -2384,9 +2406,13 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     if (v.budget && v.to < v.goal) h += '<div class="overbudget" style="left:' + pct(v.to) + '%"><b>Budget ends</b></div>';
     $("ribbon").innerHTML = h;
     const ticks = new Set([from, to]); pl.segs.forEach(sg => ticks.add(sg.from)); if (v.budget) ticks.add(v.to);
-    let last = -99; let a = "";
-    [...ticks].sort((x, y) => x - y).forEach(t => { const p = pct(t); if (p - last < 4.5 && t !== to) return; if (t === to && p - last < 4.5) return; a += '<span style="left:' + p + '%">' + t + '</span>'; last = p; });
-    $("axis").innerHTML = a;
+    // numbers keep 30 px between them (a phone has room for fewer), the last one ends on the bar's edge
+    const ts = [...ticks].sort((x, y) => x - y), axis = () => { const gap = Math.max(4.5, 3000 / ($("ribbon").clientWidth || 700)); let last = -99, a = "";
+      ts.forEach(t => { const p = pct(t); if (t !== to && (p - last < gap || 100 - p < gap * 1.35)) return; a += '<span style="left:' + p + '%' + (t === to ? ';transform:translateX(-100%)' : '') + '">' + t + '</span>'; last = p; });
+      $("axis").innerHTML = a;
+      // a block shows its cost whole or not at all, never half a price (its step below and its hover text have it); same for its picture
+      $("ribbon").querySelectorAll(".seg").forEach(el => { const w = el.clientWidth; if (!w) return; const c = el.querySelector(".sc"), i = el.querySelector("img"); if (c) { c.hidden = false; c.hidden = c.offsetWidth > w - 2; } if (i) i.hidden = w < 24; }); };
+    axis(); fitRibbon = axis;
     $("ribbon").querySelectorAll(".seg").forEach(el => {
       const go = () => { const t = document.getElementById("step-" + el.dataset.i); if (!t) return; const d = t.closest("details"); if (d) d.open = true; t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1400); };
       el.onclick = go; el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
@@ -2495,21 +2521,27 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   const laterOne = x => { const a = patAH(x.r);
     return esc(x.r.how.pat) + ' (at ' + x.at + ': ' + (patLocked(x.r) && ahOk(a) ? coin(a.c) + ' on the auction house' : coin(x.r.buy) + ' from ' + vendList(x.r.how.v) + (ahOk(a) ? ', ' + coin(a.c) + ' on the auction house' : '')) + ')'; };
   const laterHtml = list => list.length ? '<p class="later"><b>Buy now for later:</b> ' + list.map(laterOne).join('; ') + '.</p>' : '';
-  function learnText(r, pl) {
-    if (r.src === "trainer") return "Learn from your " + PROFS[S.prof].label + " trainer " + (r.le ? "by" : "at") + " skill " + (r.le ? "about " : "") + r.l + ".";
-    const h = r.how || {};
-    if (S.known.includes(r.id)) return "You marked this " + PROFS[S.prof].pat + " as already known.";
+  // where you learn it: what the recipe's own page says (how, scripts/recipe_source.py)
+  function sourceText(r) {
+    const h = r.how || {}, W = PROFS[S.prof].label, pat = h.pat ? "<b>" + esc(h.pat) + "</b>" : "", rep = h.rep ? ", needs " + esc(h.rep) : "";
+    if (r.src === "trainer") return "Learn from your " + W + " trainer" + (r.le ? ", skill <span class=\"abt\" title=\"The game doesn't list the trainer's skill. By " + r.l + " you can learn it.\">about " + r.l + "</span>." : " at skill " + r.l + ".");
     const a = patAH(r), P = "Buy <b>" + esc(h.pat) + "</b> ", NO = " Not on the auction house right now.";
     if (h.ah) return ahOk(a) ? P + ahTxt(a) + "." : P + "on the auction house (last seen for about " + coin(r.buy) + ")." + NO;
     if (r.buy) { const ven = vendList(h.v) + (h.rep ? " (" + esc(h.rep) + ")" : "");
       if (!ahOk(a)) return P + "for " + coin(r.buy) + " from " + ven + "." + (a ? NO : "");
       if (patLocked(r)) return P + ahTxt(a) + ". Only " + ven + " sells it for " + coin(r.buy) + ".";
       return a.c < r.buy ? P + ahTxt(a) + ", or for " + coin(r.buy) + " from " + ven + "." : P + "for " + coin(r.buy) + " from " + ven + ", or " + ahTxt(a) + "."; }
-    if (h.qr) return "Quest reward: <b>" + esc(h.pat) + "</b> from " + h.qr.map(esc).join(" or ") + ".";
-    if (h.u) return (h.pat ? "<b>" + esc(h.pat) + "</b>: where to get it" : "Where to learn it") + " isn't known yet.";
-    if (h.qr) return "Quest reward: <b>" + esc(h.pat) + "</b> from " + h.qr.map(esc).join(" or ") + ".";
-    if (h.u) return "Where to learn it isn't known yet.";
-    return "Drop or quest: " + esc(h.pat || "unknown") + (h.rep ? " (" + esc(h.rep) + ")" : "") + ".";
+    if (h.sp) return "Learn from a " + W + " trainer for " + esc(h.sp) + "s.";
+    if (h.np) return "Taught by " + h.np.map(n => npc(n[0]) + (n[1] ? " (" + esc(n[1]) + ")" : "")).join(" or ") + (h.nd ? ", " + esc(h.nd) : "") + ".";
+    if (h.v) return pat + " from " + vendList(h.v) + (h.vb ? " for " + coin(h.vb) : "") + rep + ".";
+    if (h.qr) return "Quest reward: " + (pat ? pat + " from " : "") + h.qr.map(esc).join(" or ") + rep + ".";
+    if (h.dr) return pat + " drops from " + esc(h.dr) + rep + ".";
+    if (h.dr === "") return pat + " is a world drop" + rep + ".";
+    if (h.fo) return pat + " is found in " + esc(h.fo) + rep + ".";
+    return (pat ? pat + rep + ": where to get it" : "Where to learn it") + " isn't known yet.";
+  }
+  function learnText(r) {
+    return r.src !== "trainer" && S.known.includes(r.id) ? "You marked this " + PROFS[S.prof].pat + " as already known." : sourceText(r);
   }
 
   let deLeft = null;
@@ -2623,7 +2655,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
         return '<span class="mat">' + icon(itemIcon(id), "sm") + '<span class="num">' + fmtN(q) + '×</span> ' + esc(itemName(id)) + (via ? via : each !== null ? ' <span class="muted">' + coin(each) + ' each</span>' : '') + '</span>';
       }).join("");
       const notes = [];
-      notes.push(learnText(r, pl));
+      notes.push(learnText(r));
       if (sg.free) notes.push('<b>Free points:</b> later steps need these ' + esc(itemName(x.bolt)) + ' anyway, so make them now while the recipe still gives skill. Their materials are counted in the steps that use them.');
       if (r.tools) notes.push("Needs a <b>" + r.tools.map(esc).join(", ") + "</b> in your bags.");
       if (S.prof === "enchanting" && !/^Enchant /.test(r.n)) notes.push("No macro for crafted items: use <b>Create All</b> in the Enchanting window.");
@@ -2807,11 +2839,11 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       h += '<tr' + (buy === 0 ? ' class="covered"' : '') + '><td>' + (NOPAGE[id] ? '<span class="matl">' : '<a class="matl" href="/item/' + id + '">') + icon(itemIcon(id), "sm") + esc(itemName(id)) + (NOPAGE[id] ? '</span>' : '</a>') + '' + (buy > 0 ? limitTip(pl.m, id) : '') + '</td><td class="r num">' + fmtN(Math.ceil(n.q - 0.05)) + '</td>' +
         '<td class="r"><input class="price-in have-in' + (S.have[id] > 0 ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (S.have[id] > 0 ? S.have[id] : "") + '" placeholder="0" aria-label="How many ' + esc(itemName(id)) + ' you have"' + (S.useHave ? "" : " disabled") + '></td><td class="r num">' + (buy ? fmtN(buy) + (spare > 0 && buy >= spare ? '<div class="muted spare" title="Extra for bad luck: with it, the whole list is enough 9 times out of 10">+' + fmtN(spare) + ' spare</div>' : '') : '<span class="muted">none</span>') + '</td>' +
         '<td>' + (u ? '<span class="srcb ' + u.src + '">' + ({ ah: GI('ah') + "AH", vendor: GI('vendor') + "Vendor", est: "est", you: "You", craft: "Craft" }[u.src]) + '</span>' : "") + '</td>' +
-        '<td class="r"><input class="price-in' + (S.over[id] !== undefined ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (u ? Math.round(u.c) : "") + '" aria-label="Price of ' + esc(itemName(id)) + ' in copper"></td><td class="r">' + coin(c) + allTxt + '</td><td>' + (u && u.src === 'vendor' ? '' : MKT.pill(id)) + '</td></tr>' + (boltsOf[id] || []).map(boltRow).join('');
+        '<td class="r"><input class="price-in' + (S.over[id] !== undefined ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (u ? Math.round(u.c) : "") + '" aria-label="Price of ' + esc(itemName(id)) + ' in copper">' + (u && u.c >= 100 ? '<span class="peach">' + sayC(Math.round(u.c)) + '</span>' : '') + '</td><td class="r">' + coin(c) + allTxt + '</td><td>' + (u && u.src === 'vendor' ? '' : MKT.pill(id)) + '</td></tr>' + (boltsOf[id] || []).map(boltRow).join('');
     });
     const t = total(pl);
     const nBuy = rows.filter(({ b }) => b.buy > 0).length;
-    $("shopSum").innerHTML = '· ' + nBuy + ' of ' + rows.length + ' materials to buy, <b>' + coin(tot + pl.unlocks.reduce((a, u) => a + u.cost, 0)) + '</b>' + (ownTot > 0.5 ? ', ' + coin(ownTot) + ' already in your bags' : '');
+    $("shopSum").innerHTML = '· ' + nBuy + ' of ' + rows.length + ' materials<span class="wd"> to buy</span>, <b>' + coin(tot + pl.unlocks.reduce((a, u) => a + u.cost, 0)) + '</b>' + (ownTot > 0.5 ? '<span class="wd">, ' + coin(ownTot) + ' already in your bags</span>' : '');
     h += '</tbody><tfoot>' + (ownTot > 0.5 ? '<tr><td colspan="6" class="r muted">Covered by what you have</td><td class="r">' + coin(ownTot) + '</td><td></td></tr>' : '') + '<tr><td colspan="6" class="r"><b>Materials to buy</b></td><td class="r">' + coin(tot) + '</td><td></td></tr>';
     pl.unlocks.forEach(u => { h += '<tr><td colspan="6" class="r">' + (u.rod ? "Craft " + esc(u.rod) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase()) + ": " + esc(u.rec.n)) + '</td><td class="r">' + coin(u.cost) + '</td><td></td></tr>'; });
     h += '</tfoot>';
@@ -2908,7 +2940,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const x = m.recs.find(z => z.r.id === r.id);
     const cost = x ? x.cost : m.matCost(r);
     $("cout").innerHTML =
-      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? "Trainer recipe" : esc((r.how || {}).pat || "Pattern")) + (r.how && r.how.u && r.l <= 1 ? '' : ' · learn at ' + (r.le ? '<span class="abt" title="The game doesn\'t list the trainer\'s skill. By ' + r.l + ' you can learn it.">about ' + r.l + '</span>' : r.l)) + (r.cd ? ' · once every ' + Math.round(r.cd / 86400) + ' days' : '') + '</span></div></div>' +
+      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? sourceText(r) : (r.how && r.how.u && r.l <= 1 ? '' : 'Skill ' + r.l + '. ') + sourceText(r)) + (r.cd ? ' Once every ' + Math.round(r.cd / 86400) + ' days.' : '') + '</span></div></div>' +
       '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="big">' + Math.round(p * 100) + '%</span><span class="zone ' + col + '">' + names[col] + '</span>' +
       (p > 0 ? '<span class="small muted">about <b class="num" style="color:var(--ink)">' + (1 / p).toFixed(1) + '</b> crafts per point' + (cost !== null ? ', ' + coin(cost / p) + ' per point' : "") + '</span>' : "") + '</div>' +
       '<div class="chart" aria-hidden="true">' + bars + '</div><div class="dlab"><span style="left:0">' + lo + '</span><span style="left:100%">' + hi + '</span></div>' +
@@ -2952,12 +2984,11 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // page jumps (site speed, 6 Dec): the cards and the route wait out of view until the first draw (main.ws-wait, site.css), which
   // takes "ws-wait" off with "busy"
   // prices first (22 Dec): the page's built-in scan is weeks old, so nothing is drawn with it while today's prices are on their way
-  // (site.js wsAhFed). It draws once they are read, or with the built-in ones when none come: after 8 s, 2.5 s when the
-  // prices kept from your last visit are under a day old.
+  // (site.js wsAhFed). It draws once they are read, or, while they can't be reached, with the ones kept from your last
+  // visit when those are under a day old.
   let holdAh = true;
   const freeAh = () => { if (holdAh) { holdAh = false; render(); } };
-  setTimeout(freeAh, market && Date.now() / 1000 - market.scan < 86400 ? 2500 : 8000);
-  const askAh = () => Promise.resolve(window.wsAhFed).then(got => { if (!got) freeAh(); });
+  const askAh = () => window.wsAhReady ? wsAhReady(freeAh, () => market ? market.scan : 0) : freeAh();
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);   // (its data may arrive after the page is ready)
   let pending = null, synTimer = null;
   const off = (el, v) => { el.classList.toggle("wf-off", v); el.hidden = v; };   // hidden: the Jump to bar skips it
@@ -3238,7 +3269,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const ts = findBytes(buf, '["TimeOfLastBrowseScan"] = ');
     if (ts >= 0) { const mm = asciiSlice(buf, ts, ts + 60).match(/= (\d+)/); if (mm) scan = parseInt(mm[1], 10); }
     // keep only items this page uses, so the browser can remember them
-    const keep = {}; Object.keys(DATA.items).concat(PATIDS).forEach(id => { if (prices[id]) keep[id] = prices[id]; });
+    const keep = {}; Object.keys(DATA.items).concat(PATIDS, typeof MKT !== "undefined" ? Object.keys(MKT.data.mats) : []).forEach(id => { if (prices[id]) keep[id] = prices[id]; });
     // daily prices (Auctionator: low/high of the day's scans; jj Snapshot: the day's lowest), for the price trend
     const hist = {}, d0 = Math.floor((scan - 1577836800) / 86400);
     Object.keys(DATA.items).forEach(id => { const e = bestDb[id]; if (!e || typeof e !== "object") return;
@@ -3262,7 +3293,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       try { const r = parseAuctionator(new Uint8Array(rd.result)), nd = /site scan/i.test(f.name) ? 0 : addAhist(r.hist); delete r.hist;   // the site scan is our own data
         if (market && r.scan < market.scan && !/site scan/i.test(market.name || "")) { save(); holdAh = false; render(); showMsg("Added " + nd + " days of price history from " + f.name + ". Prices stay from your newer scan.", true); return; }
         market = r; market.name = f.name; cache = {}; save(); holdAh = false; render(); if (!/site scan/i.test(f.name)) showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
-      catch (err) { freeAh(); showMsg("Couldn't read that file: " + err.message, false); }
+      catch (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } showMsg("Couldn't read that file: " + err.message, false); }
     };
     rd.readAsArrayBuffer(f);
   }

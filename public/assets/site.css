@@ -526,6 +526,15 @@ html.ws-site .ws-wait [data-ws-later], html.ws-site .ws-wait [data-ws-later] ~ *
 /* the page waits for today's auction prices: say so, but only when they take a moment */
 html.ws-site .ws-wait-ah.ws-wait::after { content: "Getting today's prices"; color: var(--muted); font-size: 14px; animation: ws-late .3s .5s both; }
 @keyframes ws-late { from { opacity: 0; } to { opacity: 1; } }
+/* today's prices can't be reached (site.js "Today's prices"): one quiet line under the page's title */
+html.ws-site.ws-px-off .ws-wait-ah.ws-wait::after { content: none; }
+html.ws-site.ws-px-off .ws-load { display: none !important; }
+html.ws-site .ws-nopx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; color: var(--ink); font-size: 14px; }
+html.ws-site .ws-nopx button { font: inherit; font-size: 13px; font-weight: 600; min-width: 92px; min-height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink); cursor: pointer; }
+html.ws-site .ws-nopx button:hover { border-color: var(--accent); }
+html.ws-site .ws-nopx button:disabled { color: var(--muted); cursor: default; border-color: var(--line2); }
+@media (pointer: coarse) { html.ws-site .ws-nopx button { min-height: 40px; } }
+@media (max-width: 899px) { html.ws-site .ws-nopx { flex-wrap: nowrap; justify-content: space-between; } html.ws-site .ws-nopx button { flex: none; } }
 html.ws-site body > .ws-wait { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }   /* (the footer waits below the screen too) */
 @media (max-width: 899px) { html.ws-site body > .ws-wait { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
 html.ws-site .optsw.dsw.on input { background: var(--accent) !important; }
@@ -628,7 +637,7 @@ html.ws-site main.wrap:has(> section.gp) .tiles { gap: 0; }
 html.ws-site main.wrap:has(> section.gp) div.tile { border: 0 !important; border-image: none !important; border-radius: 0; background: none !important; padding: 2px 18px; border-left: 1px solid var(--line) !important; }
 html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-left: 0 !important; padding-left: 0; }
 @media (max-width: 760px) { html.ws-site main.wrap:has(> section.gp) div.tile { border-left: 0 !important; padding: 6px 0; border-top: 1px solid var(--line) !important; } html.ws-site main.wrap:has(> section.gp) div.tile:first-child { border-top: 0 !important; } }
-html.ws-site .sitem .shead .right .small { white-space: nowrap; }
+@media (min-width: 701px) { html.ws-site .sitem .shead .right .small { white-space: nowrap; } }
 /* board review 5 Dec: the jump bar is a full-width solid bar with a shadow, not a floating strip over the cards,
    and anything scrolled to (Your plan, a slot) stops below it */
 html.ws-site .minibar { left: var(--ws-sw); right: 0; transform: translateY(-110%); max-width: none; justify-content: center; border-radius: 0; border-width: 0 0 1px !important;
@@ -644,7 +653,11 @@ html.ws-site:not(.ws-gotop) .wf-top { display: none !important; }
 html.ws-site .stop .hd .n { white-space: nowrap; overflow-wrap: normal; }
 html.ws-site:has(#minibar.show) .wf-top { display: none !important; }   /* one Top button, not two */
 /* every row two lines high: "plan" and "best" become small marks (their words stay in the hover), and the line never wraps */
-html.ws-site .trow .sub { display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* too long for its card: the source is cut first, then the slot; "From level 37" and the marks always stay (designer 22 Dec) */
+html.ws-site .trow .sub { display: flex !important; flex-wrap: nowrap; gap: 0; white-space: nowrap; overflow: hidden; }
+html.ws-site .trow .sub > * { flex: none; } html.ws-site .trow .sub > .slw { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 1px; }
+html.ws-site .trow .sub > .srw { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+html.ws-site .trow .sub > .srw.gone { display: none; }   /* (no room for all of it: its icon says the source; fitSrc on the page) */
 html.ws-site .trow .sub .tg { font-size: 0 !important; padding: 0 !important; width: 13px; height: 13px; line-height: 13px !important; display: inline-block !important; text-align: center; vertical-align: -2px; margin-left: 4px; border-radius: 50%; }
 html.ws-site .trow .sub .tg::before { font-size: 10px; font-weight: 700; line-height: 13px; content: "★"; color: #ffd98a; }
 html.ws-site .trow .sub .tg.plan::before { content: "✓"; color: var(--good); }
