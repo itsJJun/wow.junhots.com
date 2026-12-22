@@ -2921,7 +2921,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const m = $("msg"); if (!m) return;
     if (err) { m.className = "msg err"; m.textContent = "Couldn't read " + (name || "that file") + ": " + err.message; return; }
     if (applyAH(rec)) { for (const k in byId) delete byId[k]; changed(); }
-    if (name && rec) { m.className = "msg"; m.textContent = "Loaded " + Object.keys(rec.p).length.toLocaleString() + " prices from " + name + ". Prices updated."; }
+    if (name && rec && !/site scan/i.test(name)) { m.className = "msg"; m.textContent = "Loaded " + Object.keys(rec.p).length.toLocaleString() + " prices from " + name + ". Prices updated."; }
   });
   $("file").addEventListener("change", e => { setTimeout(() => { e.target.value = ""; }, 0); });
   const gb = $("gearbar");

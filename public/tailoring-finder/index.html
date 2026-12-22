@@ -1945,7 +1945,7 @@ const MKT = (function () {
     rd.onload = () => {
       try {
         market = parseAuctionator(new Uint8Array(rd.result)); market.name = f.name; S.ovr = {}; save(); render();
-        showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Rankings updated.", true);
+        if (!/site scan/i.test(f.name)) showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Rankings updated.", true);
       } catch (err) { showMsg("Couldn't read that file: " + err.message, false); }
     };
     rd.readAsArrayBuffer(f);

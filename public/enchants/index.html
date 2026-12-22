@@ -1293,7 +1293,7 @@ if (window.WFAH) WFAH.on((rec, err, name) => {
   const m = $('#msg');
   if (err) { m.textContent = "Couldn't read " + (name || 'that file') + ': ' + err.message; return; }
   if (applyAH(rec)) { renderAge(); all(); }
-  if (name && rec) m.textContent = 'Loaded ' + Object.keys(rec.p).length.toLocaleString() + ' prices from ' + name + '. Material costs updated.';
+  if (name && rec && !/site scan/i.test(name)) m.textContent = 'Loaded ' + Object.keys(rec.p).length.toLocaleString() + ' prices from ' + name + '. Material costs updated.';
 });
 </script>
 
