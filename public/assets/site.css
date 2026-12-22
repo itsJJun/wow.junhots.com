@@ -316,12 +316,12 @@ html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(
 }
 .ws-utabs { max-width: 880px; position: relative; }
 .ws-utabs > input { position: absolute; opacity: 0; pointer-events: none; }
-.ws-utabs > label { display: inline-flex; align-items: center; gap: 7px; margin: 0 4px 14px 0; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+.ws-utabs > label { display: inline-flex; align-items: center; gap: 7px; margin: 0 4px 14px 0; padding: 6px 14px; border-radius: 6px; cursor: pointer;
   font-weight: 600; font-size: 14px; color: var(--muted); border: 1px solid var(--line); background: var(--panel); }
-.ws-utabs > label span { font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--raised); color: var(--muted); }
+.ws-utabs > label span { font-size: 12px; font-weight: 600; color: var(--muted); }
 .ws-utabs > label:hover { color: var(--ink); border-color: var(--line2); }
-.ws-utabs > input:checked + label { color: var(--ink); border-color: var(--gold-line, var(--accent)); box-shadow: inset 0 0 0 1px var(--gold-line, var(--accent)); }
-.ws-utabs > input:checked + label span { background: color-mix(in srgb, var(--gold, var(--accent)) 22%, transparent); color: var(--gold, var(--accent)); }
+.ws-utabs > input:checked + label { color: #ffe3a8; border-color: #6b4f2c; background: linear-gradient(180deg, #3a2a17, #241a10); }
+html.ws-site[data-theme="light"] .ws-utabs > input:checked + label { color: var(--ink); border-color: #8e6427; background: color-mix(in srgb, #8e6427 16%, var(--panel)); }
 .ws-utabs > input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ws-ut-fix, #ws-ut-fix:checked ~ .ws-ut-new { display: none; }
 #ws-ut-fix:checked ~ .ws-ut-fix { display: grid; }
@@ -659,13 +659,26 @@ html.ws-site h1.ws-h1c { display: flex; align-items: center; gap: 12px; }
   -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, #000 10%, transparent), linear-gradient(90deg, transparent 22%, #000 62%, #000 86%, transparent); mask-composite: intersect; }
 html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6) sepia(.2); }
 @media (max-width: 900px) { .ws-headart { left: 0; height: 170px; } .ws-crest { width: 44px; height: 44px; background-size: 37px, 44px; } .ws-crest img { width: 25px; height: 25px; } }
+/* a switch's words sit in the middle of their part, at any width */
+html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs, .cg-seg, .hq-seg) > button { display: inline-flex; align-items: center; justify-content: center; text-align: center; }
 /* Phone taps (12 Dec, board's 390 px check): every control is at least 40 px to tap. Buttons, selects, text boxes and
    switch labels grow to 40 px; small icon buttons stay square; links in list rows keep their look and get a taller
    invisible tap area. Phones only. */
 @media (max-width: 600px) {
   html.ws-site :is(button, select, summary, [role=button], input:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=color])) { min-height: 40px; }
-  html.ws-site input:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=color], [type=range]) { box-sizing: border-box; }   /* 40 px with its padding, like the select beside it (22 Dec: the Level box was 52) */
+  /* the 40 px count the padding too, and what is inside stays in the middle (22 Dec: a switch's words sat top left in a 50 px box) */
+  html.ws-site :is(button, select, summary, [role=button], input:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=color], [type=range])) { box-sizing: border-box; }
+  html.ws-site :is(button, summary, [role=button], label) { align-content: center; }
+  /* a word link that is a button: the underline stays under the words, the tap area round it is unseen */
+  html.ws-site button:is(.wh-load, .cs-load, .gm-load, .hd-load):not([hidden]) { position: relative; min-height: 0; min-width: 0; }
+  html.ws-site :is(.wh-load, .cs-load, .gm-load, .hd-load)::after { content: ""; position: absolute; inset: calc((100% - 40px) / 2) 0; }
+  /* switches run the full width of the page in equal parts */
+  html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { flex: 1 1 100%; width: 100%; margin-inline: 0; box-sizing: border-box; }
+  html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) > button { flex: 1 1 0; padding-inline: 4px; white-space: nowrap; }
+  html.ws-site .rr-seg > button { font-size: 13px; }
   html.ws-site :is(button, [role=button]) { min-width: 40px; }
+  html.ws-site .cs-cls button { min-width: 0; }   /* nine classes in nine equal parts, none cut at the edge */
+  html.ws-site #classes { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* nine classes, three rows of three */
   html.ws-site :is(.ws-brand, .ws-btn, .ws-fbtn, .ws-get) { min-height: 40px; }
   html.ws-site .ws-cta { padding-block: 10px; }
   html.ws-site .hd-pb { box-sizing: border-box; }
@@ -707,7 +720,7 @@ html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6
    Hearthlight buttons and boxes, tree titles in the heading font with the points in gold. Rules only, no new markup. */
 html.ws-site #classes { gap: 6px; }
 html.ws-site #classes .chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 13px 0 4px; font-size: 13.5px; font-weight: 600; color: #a0947f;
-  background: #100d0a; border: 0; border-radius: 99px; box-shadow: inset 0 0 0 1px #3a3027; transition: color .12s cubic-bezier(.4,0,.2,1), box-shadow .12s cubic-bezier(.4,0,.2,1), background-color .12s cubic-bezier(.4,0,.2,1); }
+  background: #100d0a; border: 0; border-radius: 6px !important; box-shadow: inset 0 0 0 1px #3a3027; transition: color .12s cubic-bezier(.4,0,.2,1), box-shadow .12s cubic-bezier(.4,0,.2,1), background-color .12s cubic-bezier(.4,0,.2,1); }
 html.ws-site #classes .chip::before { content: ""; width: 28px; height: 28px; flex: none; border-radius: 50%; background: #1a1510 center / cover no-repeat; box-shadow: 0 0 0 1px #000; }
 html.ws-site #classes .chip[data-c="WARRIOR"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_warrior.jpg); } html.ws-site #classes .chip[data-c="PALADIN"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_paladin.jpg); } html.ws-site #classes .chip[data-c="HUNTER"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_hunter.jpg); } html.ws-site #classes .chip[data-c="ROGUE"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_rogue.jpg); } html.ws-site #classes .chip[data-c="PRIEST"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_priest.jpg); } html.ws-site #classes .chip[data-c="SHAMAN"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_shaman.jpg); } html.ws-site #classes .chip[data-c="MAGE"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_mage.jpg); } html.ws-site #classes .chip[data-c="WARLOCK"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_warlock.jpg); } html.ws-site #classes .chip[data-c="DRUID"]::before { background-image: url(https://wow.zamimg.com/images/wow/icons/medium/classicon_druid.jpg); }
 html.ws-site #classes .chip:hover { color: #ece2cc; box-shadow: inset 0 0 0 1px #5a4a36; }
