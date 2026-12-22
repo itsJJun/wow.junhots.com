@@ -3006,7 +3006,29 @@ print(json.dumps([
         xp: [...document.querySelectorAll('.stop li')].filter(l => l.offsetParent && l.querySelector('.xp') && mid(l.querySelector('.xp'))).map(l => Math.abs(mid(l.querySelector('.xp')) - mid(l.querySelector(':scope > span')))) }; });
     c.sw.length && c.sw.every(x => x.w > x.h && x.in) && c.ar[0] === c.ar[1] ? ok('routelook', '/level-route/', `switches ${c.sw[0].w}x${c.sw[0].h}, knob inside; fold arrows on one edge`) : fail('routelook', '/level-route/', 'switches and arrows: ' + JSON.stringify([c.sw, c.ar]));
     c.xp.length && Math.max(...c.xp) < 2 ? ok('routelook', '/level-route/', `the XP stands level with the words on ${c.xp.length} steps`) : fail('routelook', '/level-route/', 'XP off by ' + Math.max(0, ...c.xp).toFixed(1) + ' px on ' + c.xp.length + ' steps');
+    // a new visitor on every part: a stop's number on one line, one left edge for the titles, a line in every stop, nothing
+    // called done (designer, 22 Dec: "Stops 23-24 done" on a fresh Orc Warrior were two quests that start from a random drop)
+    await pg.evaluate(() => { localStorage.setItem('lr.race', 'Orc'); localStorage.setItem('lr.cls', 'Warrior'); }); await pg.reload({ waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.stop.here') && document.querySelectorAll('[data-band]').length > 5), 15000);
+    const f = await pg.evaluate(() => { const o = { stops: 0, drop: 0, run: [], empty: [], tall: [], edge: 0 };
+      for (let b = 0; b < document.querySelectorAll('[data-band]').length; b++) { document.querySelectorAll('[data-band]')[b].click();
+        for (let t = 0; t < document.querySelectorAll('#tabs [data-ch]').length; t++) { document.querySelectorAll('#tabs [data-ch]')[t].click(); const x = new Set(), sd = document.getElementById('side');
+          sd.querySelectorAll('.run').forEach(e => o.run.push(e.textContent));
+          sd.querySelectorAll('.stop').forEach(e => { const n = e.querySelector('.n'); o.stops++; if (e.classList.contains('rdoff')) o.drop++; x.add(Math.round(e.querySelector('.hd b').getBoundingClientRect().left));
+            if (!e.querySelector('ul li')) o.empty.push(n.textContent); if (n.offsetHeight > 24 || n.scrollWidth > n.clientWidth) o.tall.push(n.textContent); });
+          if (x.size > 1) o.edge++; } }
+      return o; });
+    f.stops > 500 && f.drop && !f.run.length && !f.empty.length && !f.tall.length && !f.edge ? ok('routelook', '/level-route/', `new visitor, ${f.stops} stops: every number on one line, titles on one edge, none called done (${f.drop} wait for a drop)`) : fail('routelook', '/level-route/', 'new visitor: ' + JSON.stringify(f).slice(0, 400));
     await cx.close();
+    // the map's own buttons, zone list and zone name never lie on each other (1100 px: "+" was under the zone list)
+    for (const w of [1440, 1100, 980, 820]) {
+      const c2 = await browser.newContext({ viewport: { width: w, height: 850 } }), p2 = await c2.newPage(); await p2.goto(BASE + 'level-route/', { waitUntil: 'load' });
+      await until(p2, () => p2.evaluate(() => !!document.querySelector('#mapbox .zbar') && !!document.querySelector('.stop.here')), 15000);
+      const hit = await p2.evaluate(() => { const r = [...document.querySelectorAll('#mapbox .ztitle, #mapbox .zsel, #mapbox .zbar button')].map(e => [e.className || e.textContent, e.getBoundingClientRect()]).filter(e => e[1].width), m = document.querySelector('#mapbox .map').getBoundingClientRect(), o = [];
+        r.forEach((a, i) => { if (a[1].left < m.left || a[1].right > m.right) o.push(a[0] + ' off the map'); r.slice(i + 1).forEach(b => { if (a[1].left < b[1].right - .5 && b[1].left < a[1].right - .5 && a[1].top < b[1].bottom - .5 && b[1].top < a[1].bottom - .5) o.push(a[0] + ' on ' + b[0]); }); }); return o; });
+      hit.length ? fail('routelook', '/level-route/', w + ' px, map: ' + hit.join(', ')) : ok('routelook', '/level-route/', w + ' px: map buttons, zone list and zone name clear of each other');
+      await c2.close();
+    }
   }
 
   // ---- seaspots: quest people off the zone map stand at their real spot, the Guide's (board 13 Dec: Sebastian Jurgens' oil rig) ----
