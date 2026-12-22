@@ -40,3 +40,7 @@
 # link-preview pictures and the site icon may be shown by other apps
 /favicon.svg
   ! Cross-Origin-Resource-Policy
+/favicon.ico
+  ! Cross-Origin-Resource-Policy
+/apple-touch-icon.png
+  ! Cross-Origin-Resource-Policy
