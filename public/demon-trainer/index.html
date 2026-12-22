@@ -59,7 +59,7 @@ header.hero { display: flex; gap: 10px; align-items: center; padding-top: 16px; 
 
 .list { display: grid; gap: 5px; }
 .row { display: grid; grid-template-columns: auto 1fr auto; gap: 9px; align-items: center; background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 6px 7px; }
-.row.now { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
+.row.now { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 8%, var(--raised)) !important; }
 .row.done { opacity: .55; }
 .row.done .name { text-decoration: line-through; }
 .row .name { font-weight: 700; }

@@ -34,8 +34,8 @@
 .rr-empty { padding: 14px 10px; font-size: 13.5px; color: var(--gquiet); }
 .rr-r { border-radius: 4px; transition: background-color .12s var(--ease); }
 .rr-r:hover { background: var(--ghov); }
-.rr-r.on { background: linear-gradient(90deg, #3a2a17cc, #1a1510); box-shadow: inset 2px 0 0 var(--silver); }
-.rr-r.el.on { box-shadow: inset 2px 0 0 var(--gold); }
+.rr-r.on { background: #3a2a1799; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--silver) 55%, transparent); }
+.rr-r.el.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent); }
 .rr-rb { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; padding: 7px 8px 7px 6px; }
 .rr-rb:focus-visible { outline: 2px solid #e8c170; outline-offset: -2px; border-radius: 4px; }
 .rr-no { width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: #1a1510;
@@ -135,7 +135,7 @@ html.ws-site[data-theme="light"] .rr { --gink: var(--ink); --gbody: color-mix(in
 html.ws-site[data-theme="light"] .rr-head h1 { color: var(--ink) !important; text-shadow: none; }
 html.ws-site[data-theme="light"] .rr-zl b { color: #6b4a12; text-shadow: none; }
 html.ws-site[data-theme="light"] .rr-seg button[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, #8e6427 16%, var(--panel)); box-shadow: inset 0 0 0 1px #8e6427; }
-html.ws-site[data-theme="light"] .rr-r.on { background: linear-gradient(90deg, color-mix(in srgb, #8e6427 16%, transparent), transparent); }
+html.ws-site[data-theme="light"] .rr-r.on { background: color-mix(in srgb, #8e6427 10%, transparent); }
 html.ws-site[data-theme="light"] .rr-zsel option, html.ws-site[data-theme="light"] .rr-zsel optgroup { background: var(--panel); }
 html.ws-site[data-theme="light"] .rr-new { color: #6b3fb5; background: #6b3fb51a; }
 html.ws-site[data-theme="light"] .rr .q1t { color: var(--ink); } html.ws-site[data-theme="light"] .rr .q2t { color: #138a00; } html.ws-site[data-theme="light"] .rr .q3t { color: #1f5fbf; }

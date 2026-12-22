@@ -1344,6 +1344,7 @@ const MKT = (function () {
       steady: 'The number of players farming it is about the same next week.'
     }[k];
     if (pn) why = pn;
+    else if (k === 'buy' && vs !== null && vs >= 10) why = 'Rising soon. It is ' + Math.round(vs) + '% over its usual price already, and the crowd is leaving its levels, so fewer people farm it and it is likely to go up further. Buy what you need before that.';
     const ev = sc ? ' Your scans: ' + silver(sc.a[1]) + ' (' + day(sc.a[0]) + ') → ' + silver(sc.b[1]) + ' (' + day(sc.b[0]) + ')' + (sc.a[2] && sc.b[2] ? ', listed ' + sc.a[2].toLocaleString() + ' → ' + sc.b[2].toLocaleString() : '') + '.' : '';
     return cache[id] = { k, label: LBL[k], why: why + ' ' + where + ev, band: b, m, sc };
   }

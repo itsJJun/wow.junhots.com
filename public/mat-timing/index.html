@@ -45,7 +45,7 @@ html.ws-site #tiles div.tile:first-child { border-left: 0 !important; }
 .mc { background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; display: grid; grid-template-columns: 28px 1fr auto; gap: 1px 8px; align-items: center; }
 .mc img { width: 28px; height: 28px; border-radius: 5px; box-shadow: 0 0 0 1px var(--line2); grid-row: span 2; }
 .mc .nm { font-weight: 600; font-size: 13px; }
-.mc .meta { font-size: 11.5px; color: var(--muted); }
+.mc .meta { font-size: 11.5px; line-height: 17px; min-height: 34px; color: var(--muted); }
 .mc .rt { text-align: right; grid-row: span 2; display: grid; gap: 2px; justify-items: end; }
 .mc .pr { font: 600 12px var(--mono); color: var(--ink); }
 .mc .det { grid-column: 1 / -1; font-size: 13px; line-height: 1.55; color: color-mix(in srgb, var(--ink) 86%, var(--muted)); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -61,7 +61,7 @@ html.ws-site #tiles div.tile:first-child { border-left: 0 !important; }
 .how p { margin: 0 0 6px; font-size: 13px; }
 .how ul { margin: 0 0 6px; padding-left: 18px; font-size: 13px; }
 footer { font-size: 12px; color: var(--muted); }
-.tr24 { display: inline-flex; gap: 4px; align-items: center; margin-left: 6px; vertical-align: middle; }
+.tr24 { display: flex; height: 17px; gap: 6px; align-items: center; } .tr24 .rs { font-weight: 600; color: var(--ink); white-space: nowrap; }
 </style>
 <!--wf-theme-->
 <style id="wf-theme">
@@ -165,8 +165,8 @@ header .wf-start, .hero .wf-start { margin-top: 8px; }
 }
 
 @media (max-width: 700px) {
-  #chart { overflow-x: auto; scrollbar-width: thin; }
-  #chart svg { width: 620px !important; max-width: none; }
+  .legend .ph { display: inline !important; }
+  .ws-h2row + .chips { margin-top: 10px; }
 }
 
 [hidden] { display: none !important; }
@@ -698,7 +698,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <h2 data-wf-name="Who's levelling">Who's levelling <span class="muted" style="font-weight:500" id="wlFac">Horde, PvP realms</span></h2>
   <div class="tiles" id="tiles"></div>
   <div id="chart"></div>
-  <div class="legend"><span><i style="background:var(--accent)"></i>Characters per level now</span><span><i style="background:transparent;border:1.5px dashed var(--muted)"></i>Dashed outline: how levels were spread <span id="firstDay"></span></span><span>Bands on top: the levels where each cloth drops</span></div>
+  <div class="legend"><span><i style="background:var(--accent)"></i>Characters per level<span id="crowdDay"></span></span><span><i style="background:transparent;border:1.5px dashed var(--muted)"></i>Dashed outline: how levels were spread <span id="firstDay"></span></span><span>Bands on top: the levels where each cloth drops<span class="ph" style="display:none"> (green: buy now, blue: wait, grey: no signal)</span></span></div>
 </section>
 
 <section class="card">
@@ -801,6 +801,7 @@ const MKT = (function () {
       steady: 'The number of players farming it is about the same next week.'
     }[k];
     if (pn) why = pn;
+    else if (k === 'buy' && vs !== null && vs >= 10) why = 'Rising soon. It is ' + Math.round(vs) + '% over its usual price already, and the crowd is leaving its levels, so fewer people farm it and it is likely to go up further. Buy what you need before that.';
     const ev = sc ? ' Your scans: ' + silver(sc.a[1]) + ' (' + day(sc.a[0]) + ') → ' + silver(sc.b[1]) + ' (' + day(sc.b[0]) + ')' + (sc.a[2] && sc.b[2] ? ', listed ' + sc.a[2].toLocaleString() + ' → ' + sc.b[2].toLocaleString() : '') + '.' : '';
     return cache[id] = { k, label: LBL[k], why: why + ' ' + where + ev, band: b, m, sc };
   }
@@ -850,12 +851,13 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   const top = (lo, hi) => MKT.pct(MKT.band(lo, hi).now);
   if (MKT.faction !== 'Horde') $('wlFac').textContent = MKT.faction + ', PvP realms';
   $('src').innerHTML = ' · census ' + MKT.when;
+  $('crowdDay').textContent = ', ' + MKT.when.replace(' ', '\u00a0');   // (the census day, never "now": 22 Dec, coordinator)
   { const e = document.createElement('i'); e.innerHTML = window.wfStale ? wfStale(MKT.data.snapshot, 3, 'This census is') : ''; $('src').title = 'Census of ' + MKT.faction + ' PvP characters, ' + MKT.when + ', ' + tot.toLocaleString() + ' characters.' + e.textContent; }
   // (8 Dec board review) every band from 10 up, so the shares add up to 100%; one middle number (the median, with the
   // average's move under it); level 60 gets its own tile instead of hiding in "50+".
   const k60 = H[59] >= 1000 ? Math.round(H[59] / 1000) + 'k' : String(H[59]);
   $('tiles').innerHTML = [
-    ['Median level', median(H), tr.length > 1 ? 'average ' + (moved >= 0 ? '+' : '') + moved.toFixed(1) + ' since ' + day(tdays[0]) : ''],
+    ['Median level', median(H), tr.length > 1 ? 'average ' + (moved >= 0 ? '+' : '') + moved.toFixed(1) + ' since ' + day(tdays[0]).replace(' ', '\u00a0') : ''],
     ['Levels 10–19', top(10, 19)], ['20–29', top(20, 29)], ['30–39', top(30, 39)], ['40–49', top(40, 49)], ['50–59', top(50, 59)],
     ['At 60', k60, top(60, 60) + ' of all']
   ].map(([k, v, d], i) => '<div class="tile' + (i === 0 ? ' main' : '') + '"><span class="k">' + k + '</span><span class="v">' + v + '</span>' + (d ? '<span class="d' + (i ? ' m' : '') + '">' + d + '</span>' : '') + '</div>').join('');
@@ -864,10 +866,12 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   // ---- chart: characters per level, the first trend day's shape (scaled to today's total), cloth bands on top
   // (drawn again once Blizzard's prices are in: the cloth bands carry each cloth's Buy now / Wait)
   function drawChart() {
-    // (8 Dec, Jun: the cloth bands looked unfinished and level 60 dwarfed every other bar.) Two calm lanes of pill bands over the
+    // (8 Dec, Jun: the cloth bands looked unfinished and level 60 dwarfed every other bar.) Two calm lanes of bands over the
     // chart, each starting with its status dot; the chart's scale follows levels 10-59, so the level 60 bar is cut with a break
     // mark and its own count.
-    const W = 900, Ht = 268, L = 34, R = 8, T = 78, B = 22, n = 51, bw = (W - L - R) / n;
+    // On a phone the drawing is as wide as the page (22 Dec, board: it stopped at level 35): all levels fit, a number every 10 levels,
+    // and a band names its cloth, its colour says buy or wait.
+    const ph = innerWidth <= 700, W = ph ? Math.max(300, $('chart').clientWidth || 358) : 900, Ht = ph ? 230 : 268, L = ph ? 27 : 34, R = ph ? 2 : 8, T = ph ? 70 : 78, B = 22, n = 51, bw = (W - L - R) / n;
     const first = tr.length ? tr[0] : null, ft = first ? first.reduce((a, b) => a + b, 0) : 1;
     const ghost = first ? first.map(x => x / ft * tot) : null;
     const mx = Math.max(...H.slice(9, 59), ...(ghost ? ghost.slice(9, 59) : [0])) * 1.12;
@@ -882,13 +886,13 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
       s += '<g class="band"><title>' + nm + ' Cloth drops at levels ' + lo + '–' + hi + (st ? ': ' + st.label : '') + '</title>' +
         '<line x1="' + a + '" x2="' + a + '" y1="' + (yy + 22) + '" y2="' + (Ht - B) + '" stroke="' + col + '" stroke-opacity=".28" stroke-dasharray="1 3"/>' +
         '<line x1="' + b + '" x2="' + b + '" y1="' + (yy + 22) + '" y2="' + (Ht - B) + '" stroke="' + col + '" stroke-opacity=".28" stroke-dasharray="1 3"/>' +
-        '<rect x="' + a + '" y="' + yy + '" width="' + (b - a) + '" height="22" rx="11" fill="' + col + '" fill-opacity=".14" stroke="' + col + '" stroke-opacity=".55"/>' +
-        '<circle cx="' + (a + 12) + '" cy="' + (yy + 11) + '" r="4" fill="' + col + '"/>' +
-        '<text class="bl" x="' + (a + 22) + '" y="' + (yy + 15) + '"><tspan class="bn">' + nm + '</tspan><tspan fill="' + col + '" dx="6">' + (st ? st.label : '') + '</tspan></text></g>';
+        '<rect x="' + a + '" y="' + yy + '" width="' + (b - a) + '" height="22" rx="3" fill="' + col + '" fill-opacity=".14" stroke="' + col + '" stroke-opacity=".55"/>' +
+        '<circle cx="' + (a + (ph ? W < 335 ? 6 : 9 : 12)) + '" cy="' + (yy + 11) + '" r="' + (ph ? 3 : 4) + '" fill="' + col + '"/>' +
+        '<text class="bl"' + (ph ? ' style="font-size:' + (W < 335 ? 10 : 11.5) + 'px"' : '') + ' x="' + (a + (ph ? W < 335 ? 11 : 16 : 22)) + '" y="' + (yy + 15) + '"><tspan class="bn">' + nm + '</tspan>' + (ph ? '' : '<tspan fill="' + col + '" dx="6">' + (st ? st.label : '') + '</tspan>') + '</text></g>';
     });
     for (let l = 10; l <= 60; l++) {
       const v = H[l - 1], yy = y(v), cut = v > mx;
-      s += '<rect x="' + (x(l) + 1) + '" y="' + yy + '" width="' + (bw - 2) + '" height="' + (Ht - B - yy) + '" rx="1.5" fill="var(--accent)" opacity=".85"><title>Level ' + l + ': ' + v.toLocaleString() + ' (' + (v / tot * 100).toFixed(1) + '%)</title></rect>';
+      s += '<rect x="' + (x(l) + (ph ? .5 : 1)) + '" y="' + yy + '" width="' + (bw - (ph ? 1 : 2)) + '" height="' + (Ht - B - yy) + '" rx="' + (ph ? .8 : 1.5) + '" fill="var(--accent)" opacity=".85"><title>Level ' + l + ': ' + v.toLocaleString() + ' (' + (v / tot * 100).toFixed(1) + '%)</title></rect>';
       if (cut) {   // the level 60 crowd: a break in the bar and its own number
         const bx = x(l) + 1, by = T + 14;
         s += '<path d="M' + (bx - 2) + ' ' + (by + 3) + 'L' + (bx + bw) + ' ' + (by - 3) + 'M' + (bx - 2) + ' ' + (by + 8) + 'L' + (bx + bw) + ' ' + (by + 2) + '" stroke="var(--panel)" stroke-width="3"/>' +
@@ -900,10 +904,11 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
       for (let l = 10; l <= 59; l++) { const yy = y(ghost[l - 1]); p += (p ? 'L' : 'M') + x(l) + ' ' + yy + 'L' + x(l + 1) + ' ' + yy; }
       s += '<path d="' + p + '" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="3 2"/>';
     }
-    for (let l = 10; l <= 60; l += 5) s += '<text class="ax" x="' + (x(l) + bw / 2) + '" y="' + (Ht - 6) + '" text-anchor="middle">' + l + '</text>';
+    for (let l = 10; l <= 60; l += ph ? 10 : 5) s += '<text class="ax" x="' + (x(l) + bw / 2) + '" y="' + (Ht - 6) + '" text-anchor="' + (ph && l === 60 ? 'end' : 'middle') + '"' + (ph && l === 60 ? ' dx="' + (bw / 2 + 1) + '"' : '') + '>' + l + '</text>';
     $('chart').innerHTML = s + '</svg>';
   }
   drawChart();
+  { let was = innerWidth; addEventListener('resize', () => { if ((innerWidth <= 700 || was <= 700) && innerWidth !== was) { was = innerWidth; drawChart(); } }); }
 
   // ---- material cards
   const KINDS = [['all', 'All'], ['cloth', 'Cloth'], ['leather', 'Leather'], ['ench', 'Enchanting'], ['ore', 'Ore']];
@@ -931,7 +936,7 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   const loadTr = () => { if (!window.wsRaw || !window.wsHist || !window.WSTREND || !window.wsHouse) return; const hs = wsHouse.get(); Promise.all([wsRaw(hs), wsHist(hs)]).then(r => { if (r[0]) { TR = { raw: r[0], hist: r[1] }; MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.vs !== null ? t.vs : null; }); drawChart(); render(); } }).catch(() => {}); };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadTr); else setTimeout(loadTr, 0);
   addEventListener('ws-house', loadTr);
-  function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual') + ' ' : '') + WSTREND.spark(t.pts, 44, 14) + '</span>' : ''; }
+  function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual', true) + ' ' : '') + (t.vs >= 10 && MKT.mat(id).k === 'buy' ? '<b class="rs">rising soon</b>' : WSTREND.spark(t.pts, 44, 14)) + '</span>' : ''; }
   function card(id) {
     const s = MKT.mat(id), m = D.mats[id], h = (m.h || []).filter(r => r[1] > 1), last = h[h.length - 1];
     const bar = (lbl, v, cls) => '<span' + (cls ? ' title="The last few days\' pace carried on: a direction, not a forecast"' : '') + '>' + lbl + '</span><span class="b' + (cls ? ' ' + cls : '') + '"><span style="width:' + Math.min(100, v * 100 / 0.6) + '%"></span></span><span>' + MKT.pct(v) + '</span>';

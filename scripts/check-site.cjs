@@ -1347,10 +1347,34 @@ print(json.dumps([
     await cx.close();
   }));
 
+  // ---- picked: a picked row keeps its tint and a thin border, never a bright bar at its left edge, and the theme button in the side
+  //      panel is no pill (22 Dec, designer's rule for every addon and the site). Reads the style rules, so rows only seen after a click count ----
+  console.log('picked: no bright bar on picked rows, no pill in the side panel');
+  {
+    const bad = [], seen = new Set(), pg = await newPage(); await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+    let n = 0;
+    for (const p of ['', 'farm-finder', 'gear-upgrades', 'demon-trainer', 'gathering-map', 'rares', 'census', 'waylaid-crates', 'quest/783', 'item/2589', 'hunter-pets', 'dungeons', 'talent-planner', 'class-spells', 'auction-house', 'warlock-guide']) {
+      await pg.goto(BASE + p + (p && !/\//.test(p) ? '/' : ''), { waitUntil: 'load' });
+      const r = await pg.evaluate(() => { const o = [], walk = L => { for (const x of L) { if (x.cssRules && !x.selectorText) { walk(x.cssRules); continue; } if (!x.selectorText || !/\.(on|cur|me|now|hl|pick|sel|hp-cur)(?![\w-])|\[aria-(current|selected|pressed)/.test(x.selectorText)) continue;
+          const s = x.style, bar = s.boxShadow.split(/,(?![^(]*\))/).some(q => { const l = (q.replace(/(rgba?|color|color-mix|var|hsla?)\(.*\)/g, '').match(/-?[\d.]+(px)?(?=\s|$)/g) || []).map(parseFloat); return /inset/.test(q) && l[0] >= 2 && !l[1]; });
+          o.push([x.selectorText, bar || (parseFloat(s.borderLeftWidth) >= 2 && !(parseFloat(s.borderRightWidth) >= 2))]); } };
+        for (const s of document.styleSheets) { try { walk(s.cssRules); } catch (e) {} }
+        const b = document.querySelector('.ws-side .wf-toggle'), i = document.querySelector('.ws-ind'); return { o, pill: b && parseFloat(getComputedStyle(b).borderTopLeftRadius) >= b.offsetHeight / 2 - 2, tick: i && i.offsetWidth < 20, oval: [...document.querySelectorAll('.hq-disc')].filter(e => /^\d$/.test(e.textContent.trim()) && e.offsetWidth > e.offsetHeight + 2).length }; });
+      n += r.o.length; r.o.filter(x => x[1]).forEach(x => { if (!seen.has(x[0])) { seen.add(x[0]); bad.push('/' + p + ' ' + x[0]); } });
+      if (r.pill) bad.push('/' + p + ' theme button is a pill'); if (r.tick) bad.push('/' + p + ' side panel: bright bar'); if (r.oval) bad.push('/' + p + ' ' + r.oval + ' step numbers stretched to ovals');
+    }
+    await pg.context().close();
+    n > 40 && !bad.length ? ok('picked', '16 pages', n + ' style rules for picked rows, none draws a bar') : fail('picked', '16 pages', n + ' rules; ' + bad.slice(0, 12).join(' | '));
+  }
+
   // ---- paleink: every page in the light theme, desktop and phone: no words under 3:1 on what they stand on (22 Dec, designer: "Common" was
-  //      white on white, the picked class pale tan). Not read: words on pictures (maps, the gear window, seal tags). ----
+  //      white on white, the picked class pale tan). Not read: words on pictures (maps, the gear window, seal tags).
+  //      No bright bar at the left edge of any card, row or note either (22 Dec, designer) ----
   console.log('paleink: light theme, no pale words on any page');
   {
+    const leftBar = () => [...new Set([...document.querySelectorAll('body *')].filter(e => { const c = getComputedStyle(e), L = parseFloat(c.borderLeftWidth), R = parseFloat(c.borderRightWidth);
+      if (e.offsetHeight > 8 && e.offsetWidth > 12 && L >= 2 && R < L && c.borderImageSource === 'none' && c.borderLeftStyle !== 'dashed' && !/, 0\)$|transparent/.test(c.borderLeftColor)) return true;
+      return /inset/.test(c.boxShadow) && c.boxShadow.split(/,(?![^(]*\))/).some(q => { const l = (q.replace(/(rgba?|color)\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(parseFloat); return /inset/.test(q) && l[0] >= 2 && !l[1]; }); }).map(e => e.tagName.toLowerCase() + '.' + String(e.className.baseVal === undefined ? e.className : e.className.baseVal).split(' ').slice(0, 2).join('.')))];
     const q = [], off = []; for (const w of [1440, 390]) for (const p of [...pages(), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329']) q.push([p, w]); const n = q.length;
     const probe = () => {
     const P = c => { const m = (c.match(/[\d.]+%?/g) || []).map(x => parseFloat(x)); if (/^color\(srgb/.test(c)) return [m[0]*255, m[1]*255, m[2]*255, m[3] === undefined ? 1 : m[3]]; return [m[0], m[1], m[2], m[3] === undefined ? 1 : m[3]]; };
@@ -1370,6 +1394,7 @@ print(json.dumps([
       if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
       await pg.goto(BASE + p, { waitUntil: 'load' }); await settled(pg);
       const r = await pg.evaluate(probe), k = Object.keys(r), th = await pg.evaluate(() => document.documentElement.dataset.theme);
+      const bars = await pg.evaluate(leftBar); if (bars.length && p !== 'level-route/') off.push('/' + p + ' @' + w + ' left bar: ' + bars.slice(0, 4).join(', '));   // (Level route: with its own next change)
       if (th !== 'light') off.push('/' + p + ': not in the light theme'); if (k.length) off.push('/' + p + ' @' + w + ': ' + k.slice(0, 4).map(x => x + ' "' + r[x][0] + '" ' + r[x][1]).join(', '));
       await cx.close(); } }));
     off.length ? off.forEach(x => fail('paleink', x.split(' ')[0].replace(/:$/, ''), x)) : ok('paleink', 'all', n / 2 + ' pages at 1440 and 390 px: every word 3:1 or better');
@@ -4218,6 +4243,31 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     }
     pg.errs.length ? fail('matsig', '/mat-timing/', pg.errs.join(' | ')) : ok('matsig', '/mat-timing/', 'no script errors');
     await pg.context().close();
+    // colours for a buyer (22 Dec, board): cheaper than usual green, dearer amber, the real minus sign; selling the other way round.
+    // "Buy now" on a dear material says it is rising. The cloth bands are tags with small corners, and a phone shows levels 10 to 60.
+    for (const mob of [false, true]) {
+      const c = await browser.newContext(mob ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } }), g = await c.newPage(), errs = [];
+      g.on('pageerror', e => errs.push(e.message));
+      await g.goto(BASE + 'mat-timing/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('#chart .bl') && typeof WSTREND !== 'undefined'), 8000);
+      const q = await g.evaluate(() => {
+        const box = document.createElement('div'); document.querySelector('main, body').append(box);
+        const col = h => { box.innerHTML = h; const e = box.querySelector('.wst-ch'); return [getComputedStyle(e).color, e.textContent.trim()]; };
+        const v = { buyLess: col(WSTREND.chg(-16, 'vs usual', true)), buyMore: col(WSTREND.chg(21, 'vs usual', true)), sellMore: col(WSTREND.chg(21, 'vs usual')), sellLess: col(WSTREND.chg(-16, 'vs usual')), calm: col(WSTREND.chg(1, 'vs usual', true)) };
+        box.remove();
+        MKT.live(() => 21);
+        const dear = Object.keys(MKT.data.mats).filter(id => !MKT.data.mats[id].of).map(id => MKT.mat(id)).filter(m => m.k === 'buy').map(m => m.why); MKT.live(() => null);
+        const ch = document.querySelector('#chart').getBoundingClientRect(), T = [...document.querySelectorAll('#chart text')], R = T.map(e => e.getBoundingClientRect());
+        const hit = []; T.forEach((e, i) => { for (let j = i + 1; j < T.length; j++) { const a = R[i], b = R[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 3 && b.top < a.bottom - 3) hit.push(e.textContent + '/' + T[j].textContent); } });
+        return { v, dear, dated: document.querySelector('.legend').textContent.includes('Characters per level, ' + MKT.when.replace(' ', '\u00a0')), rx: Math.max(...[...document.querySelectorAll('#chart rect')].map(r => +r.getAttribute('rx') || 0)), sixty: T.some(e => e.textContent === '60'),
+          out: T.filter((e, i) => R[i].right > ch.right + 1 || R[i].left < ch.left - 1).map(e => e.textContent), hit, scroll: document.querySelector('#chart').scrollWidth - document.querySelector('#chart').clientWidth };
+      });
+      const v = q.v, at = '/mat-timing/ @' + (mob ? 390 : 1280);
+      const good = v.buyLess[0] === v.sellMore[0] && v.buyMore[0] === v.sellLess[0] && v.buyLess[0] !== v.buyMore[0] && v.calm[0] !== v.buyLess[0] && v.calm[0] !== v.buyMore[0] && v.buyLess[1].includes('−16%') && v.buyMore[1].includes('+21%');
+      good && q.dated && (q.dear.length || process.env.BASE) && q.dear.every(w => /^Rising soon\. It is 21% over/.test(w)) && q.rx <= 4 && q.sixty && !q.out.length && !q.hit.length && q.scroll <= 1 && !errs.length
+        ? ok('matsig', at, `cheaper is green for a buyer, dearer amber; ${q.dear.length} dear "Buy now" say they are rising; bands are tags; levels 10 to 60 in view`)
+        : fail('matsig', at, JSON.stringify({ q, errs }));
+      await c.close();
+    }
   }
 
   // ---- talents: the build order (4 Dec, after wowf.io): each point's level, in click order, kept in the link ----
