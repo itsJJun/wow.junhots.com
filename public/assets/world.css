@@ -82,6 +82,9 @@ a.wm-q:hover { color: #f4dc9a; text-decoration: underline; text-underline-offset
 .wm-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .wm-k { width: 18px; height: 0; border-top: 2px solid var(--c); }
 .wm-k.dash { border-top-style: dashed; border-top-width: 2.5px; }
+/* light page: each line lies on a bit of the map's own sea, so the white boat dashes show */
+html.ws-site[data-theme="light"] .wm-k { width: 30px; height: 14px; border: 0; border-radius: 3px; background: linear-gradient(var(--c), var(--c)) center / 22px 2px no-repeat #14323d; }
+html.ws-site[data-theme="light"] .wm-k.dash { background: repeating-linear-gradient(90deg, var(--c) 0 6px, transparent 6px 8px) center / 22px 2.5px no-repeat #14323d; }
 @media (max-width: 900px) {
   .wm-side { position: static; max-height: none; overflow: visible; }
   .wm-zl { flex-wrap: wrap; }
