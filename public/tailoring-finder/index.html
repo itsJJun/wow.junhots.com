@@ -2047,10 +2047,11 @@ const MKT = (function () {
 
   const PATH = "World of Warcraft\\_forever_\\WTF\\Account\\<account>\\SavedVariables\\Auctionator.lua";
   function loadFile(f) {
+    const fromSite = !!window.wsFeeding;
     const rd = new FileReader();
     rd.onload = () => {
       try {
-        market = parseAuctionator(new Uint8Array(rd.result)); market.name = f.name; S.ovr = {}; save(); ahIn = true; if (holdAh) go(); else render();
+        market = parseAuctionator(new Uint8Array(rd.result)); market.name = f.name; S.ovr = {}; save(); ahIn = true; if (!fromSite) histLate = true; if (holdAh) go(); else render();   // (your own file is not kept waiting for the site)
         if (!/site scan/i.test(f.name)) showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Rankings updated.", true);
       } catch (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(ahNow); else ahNow(); } showMsg("Couldn't read that file: " + err.message, false); }
     };

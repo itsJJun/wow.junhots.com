@@ -806,7 +806,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     f.arrayBuffer().then(ab => {
       const r = parse(new Uint8Array(ab));
       if (r.scan < P.scan && P.name !== 'built in') return;   // keep the newer scan
-      P = { p: r.p, scan: r.scan, name: f.name }; $('msg').textContent = ''; ahDone = true; render();
+      P = { p: r.p, scan: r.scan, name: f.name }; $('msg').textContent = ''; ahDone = true; render(); if (!mkDone) mkLate();
     }).catch(err => { if (!ahDone) { if (window.wsFeedSite) wsFeedSite(ahOwn); else ahOwn(); } $('msg').textContent = 'Could not read ' + f.name + ': ' + err.message; }).finally(() => { reading--; unwait(); });
   });
 
