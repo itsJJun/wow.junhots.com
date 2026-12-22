@@ -56,15 +56,13 @@
     var tabs = [['now', 'My level', 'classicon_' + D.cls.toLowerCase()], ['rotation', 'Rotation', D.hero.tabs.rotation], ['talents', 'Talents', 'ability_marksmanship'],
       ['pets', 'Pets', 'ability_hunter_beasttaming'], ['gear', 'Gear', D.hero.tabs.gear], ['dungeons', 'Dungeons', 'inv_misc_key_14'],
       ['macros', 'Macros', 'inv_misc_note_02'], ['race', 'Race & tips', 'inv_misc_groupneedmore']].filter(function (t) { return t[0] !== 'pets' || D.pets; });
-    root.innerHTML = '<header class="cg-hero"><div class="cg-crest">' + img('classicon_' + D.cls.toLowerCase(), '', D.name) +
-        '<img class="mini ic" src="' + ICON + D.hero.crest + '.jpg" alt=""></div><div><h1>' + esc(D.name) + ' leveling guide</h1>' +
-        '<p class="cg-sub">' + esc(D.hero.sub) + '</p>' +
-        '<ol class="cg-start"><li>Set your level below</li><li>Follow the cards for that level</li><li>Come back each time you level up</li></ol>' +
-        '<div class="cg-tags"><span class="cg-tag">' + '<img src="' + ICON + D.spec.icon + '.jpg" alt="">' + esc(D.spec.name) + ' <em>' + esc(D.spec.split) + '</em></span>' +
+    root.innerHTML = '<header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/classicon_' + D.cls.toLowerCase() + '.webp" alt="" width="30" height="30"></span>' +
+        '<div><h1>' + esc(D.name) + ' leveling guide</h1><p class="ws-pl">' + esc(D.hero.sub) + '</p></div></header>' +
+      '<div class="ws-prow"><ol class="cg-start"><li>Set your level below</li><li>Follow the cards for that level</li><li>Come back each time you level up</li></ol>' +
+        '<span class="cg-fac" role="group" aria-label="Your faction"><button type="button" data-fac="H" aria-pressed="' + (FAC === 'H') + '"><i class="H"></i>Horde</button><button type="button" data-fac="A" aria-pressed="' + (FAC === 'A') + '"><i class="A"></i>Alliance</button></span></div>' +
+      '<div class="cg-tags"><span class="cg-tag">' + '<img src="' + ICON + D.spec.icon + '.jpg" alt="">' + esc(D.spec.name) + ' <em>' + esc(D.spec.split) + '</em></span>' +
         '<span class="cg-tag"><img src="' + ICON + best[1] + '.jpg" alt="">Best stat <em>' + esc(best[0]) + '</em></span>' +
-        '<span class="cg-tag"><img src="' + ICON + D.hero.tag[0] + '.jpg" alt="">' + esc(D.hero.tag[1]) + ' <em>' + esc(D.hero.tag[2]) + '</em></span>' +
-        '<span class="cg-fac" role="group" aria-label="Your faction"><button type="button" data-fac="H" aria-pressed="' + (FAC === 'H') + '"><i class="H"></i>Horde</button><button type="button" data-fac="A" aria-pressed="' + (FAC === 'A') + '"><i class="A"></i>Alliance</button></span>' +
-        '</div></div></header>' +
+        '<span class="cg-tag"><img src="' + ICON + D.hero.tag[0] + '.jpg" alt="">' + esc(D.hero.tag[1]) + ' <em>' + esc(D.hero.tag[2]) + '</em></span></div>' +
       '<div class="cg-bar"><div class="cg-row"><label for="cgLv" id="cgLvLab">My level</label><div class="cg-step"><button type="button" data-d="-1" aria-label="Level down">−</button>' +
         '<input id="cgLv" type="number" min="1" max="60" value="' + L + '" inputmode="numeric"><button type="button" data-d="1" aria-label="Level up">+</button></div>' +
         '<input type="range" min="1" max="60" value="' + L + '" aria-labelledby="cgLvLab" id="cgRange"></div>' +

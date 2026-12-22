@@ -130,8 +130,8 @@
     var races = D.races.map(function (r, i) { return { k: i, r: r, ic: raceIc(r), name: r[0], sub: r[0] === 'Skyborne' ? r[2].replace(' Skyborne', '') : '', c: FAC[r[1]], v: t.race[i] }; })
       .filter(function (x) { return facOk(x.r); }).sort(function (a, b) { return b.v - a.v; });
     root.innerHTML =
-      '<div class="wh-head"><span class="wh-crest">' + ic('inv_misc_groupneedmore', 'wh-ci') + '</span><div><h1>Who plays WoW Forever</h1>' +
-      '<p class="wh-sub"><b>' + n(t.all) + '</b> characters level 10 and up · counted ' + fmtDay(D.snapshot) + '</p></div></div>' +
+      '<header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic('inv_misc_groupneedmore', 'wh-ci') + '</span><div><h1>Who plays WoW Forever</h1>' +
+      '<p class="ws-pl"><b>' + n(t.all) + '</b> characters level 10 and up · counted ' + fmtDay(D.snapshot) + '</p></div></header>' +
       '<div class="wh-bar0">' + seg('r', [['all', 'All realms'], ['pve', 'PvE'], ['pvp', 'PvP']], S.r) + seg('f', [['', 'Both'], ['horde', 'Horde'], ['alliance', 'Alliance']], S.f) + you(t) + '</div>' +
       '<section class="wh-sec wh-fac"><div class="wh-fb" title="Horde ' + n(fh) + ' · Alliance ' + n(fa) + '">' +
         '<span class="h" style="flex:' + fh + '"><b>Horde</b> ' + pc(fh, ft) + '</span><span class="a" style="flex:' + fa + '">' + pc(fa, ft) + ' <b>Alliance</b></span></div></section>' +

@@ -1,6 +1,6 @@
 /* World map (5 Dec, Wowhead idea #5): on top of gather.css (same map frame, list rows, zoom buttons and hover card) */
 .wm-side { gap: 6px; max-height: calc(100vh - 24px); overflow: auto; scrollbar-width: thin; scrollbar-color: #3a3027 transparent; padding-right: 2px; }
-.wm-g { margin: 8px 2px 0; font: 600 10.5px/1.2 var(--body, Inter, sans-serif); letter-spacing: .08em; text-transform: uppercase; color: var(--gfaint); }
+.wm-g { margin: 8px 0 0; font: 600 12.5px/1.3 var(--body, Inter, sans-serif); color: var(--gquiet); }
 .wm-list { max-height: none; }
 .wm-list .gm-row { grid-template-columns: minmax(0, 1fr) 44px; }
 /* faction: one row of three */
@@ -13,6 +13,7 @@
 .wm-fac button:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
 /* class and profession trainers: icon chips, lit with their colour when on */
 .wm-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; padding: 4px; border-radius: 6px; background: var(--gfield); box-shadow: inset 0 0 0 1px var(--grule); }
+.wm-chips.p { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }   /* Blacksmithing and Leatherworking whole */
 .wm-chip { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 6px 3px 3px; border-radius: 4px; font-size: 12.5px; color: var(--gbody);
   transition: color .12s var(--ease), background-color .12s var(--ease), box-shadow .12s var(--ease); }
 .wm-chip .gm-ic { width: 20px; height: 20px; filter: saturate(.45) brightness(.8); transition: filter .12s var(--ease); }
@@ -29,6 +30,7 @@
 .wm-more b { color: #e8c170 !important; }
 /* the map fills the height beside the filters (board review 5 Dec); on a phone a square */
 .wm-map { aspect-ratio: 5 / 4; max-height: calc(100vh - 150px); min-height: 420px; }   /* both continents fill the width, a band of sea above and below */
+@media (max-width: 1180px) { .wm-map { width: 100%; } }   /* (its least height made it wider than the page beside the list) */
 @media (max-width: 900px) { .wm-map { height: auto; min-height: 0; max-height: none; aspect-ratio: 1 / 1; } }
 
 /* above the map: zone name, then Copy link at the far end */

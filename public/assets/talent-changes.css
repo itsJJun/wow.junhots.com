@@ -24,7 +24,7 @@
 /* dropped Classic talents under each tree */
 .tc-gone { display: none; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(243, 234, 217, .14); font-size: 12px; color: #e9dcc6; }
 .tc-on .tc-gone { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.tc-gone > b { flex-basis: 100%; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #e0a090; text-shadow: 0 1px 2px #000; }
+.tc-gone > b { flex-basis: 100%; font-size: 12px; font-weight: 700; color: #e0a090; text-shadow: 0 1px 2px #000; }
 .tc-g { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 2px; border-radius: 5px; background: rgba(12, 9, 6, .55); box-shadow: inset 0 0 0 1px rgba(243, 234, 217, .12); color: rgba(243, 234, 217, .66); cursor: help; }
 .tc-g img { border-radius: 3px; filter: grayscale(1); opacity: .7; }
 .tc-g:hover, .tc-g:focus-visible { outline: none; box-shadow: inset 0 0 0 1px #e0a090; color: #f3ead9; }

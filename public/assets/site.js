@@ -122,6 +122,7 @@
   function feed(k, rec) {
     var ts = targetsHere(k);
     if (!ts.length) return false;
+    if (k.key === 'ah') ahGiven = true;
     ts.forEach(function (t) {
       var input = $(t[0]), dt = new DataTransfer();
       dt.items.add(new File([rec.data], rec.name, { type: 'text/plain', lastModified: rec.mod || rec.at }));
@@ -576,7 +577,8 @@
     var none = Promise.resolve(null);
     var up = main ? fetch('/api/ah/meta').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }) : none;
     var fah = main ? fetch('/api/fah').then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { return t && fahFile(t); }).catch(function () { return null; }) : none;
-    var bliz = fetch('/api/bliz?h=' + hs).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { return t && blizFile(t, houseKey(hs)); }).catch(function () { return null; });
+    var pre = window.wsPre && wsPre.h === hs ? wsPre.p : null; window.wsPre = null;   // asked for in the page's head (Profession leveling, Gear upgrades)
+    var bliz = (pre || fetch('/api/bliz?h=' + hs).then(function (r) { return r.ok ? r.text() : null; })).then(function (t) { return t && blizFile(t, houseKey(hs)); }).catch(function () { return null; });
     return Promise.all([up, fah, bliz, houseList()]).then(function (r) {
       var m = r[0] && r[0].at ? r[0] : null, upT = m ? (m.scan || Math.floor(m.at / 1000)) : 0;
       if (r[2] && r[2].ladder) { LADDER = r[2].ladder; try { dispatchEvent(new Event('ws-ladder')); } catch (e) {} }
@@ -639,12 +641,13 @@
   window.wsHouse = { get: house, fromScan: houseFromScan };   // (tests)
   // window.wsAhFed: settles once the first auction prices this page gets from the site are handed over (or none come), so a page
   // can show its price lists once instead of drawing them twice (page jumps, site speed 6 Dec)
-  var ahFed; window.wsAhFed = new Promise(function (r) { ahFed = r; });
+  // (true = prices were handed over and the page is reading them)
+  var ahFed, ahGiven = false; window.wsAhFed = new Promise(function (r) { ahFed = r; });
   function autoFeed() {
     var m = meta(), ahHere = false;
     KINDS.forEach(function (k) {
       var info = m[k.key];
-      if (k.key === 'ah' && targetsHere(k).length) { ahHere = true; Promise.resolve(feedAh()).then(ahFed, ahFed); return; }
+      if (k.key === 'ah' && targetsHere(k).length) { ahHere = true; var fedNow = function () { ahFed(ahGiven); }; Promise.resolve(feedAh()).then(fedNow, fedNow); return; }
       if (!info || !targetsHere(k).length) return;
       var always = k.always || (k.alwaysOn || []).some(function (sel) { return $(sel); });
       if (!always && +ls.get(fedKey(k.key)) >= info.at) return;   // this page already has this file
@@ -942,7 +945,7 @@
     var fac = houseFac((c && c.d) || {}, house());
     if (ALLIANCE.indexOf(+myChar().race) < 0 || meta().ah || fac !== 'H') return;   // Horde, their own scan, or an Alliance house picked
     if (!targetsHere(KINDS[0]).length && !/^\/sell-spare-mats\//.test(PAGE)) return;   // no auction prices on this page
-    var lead = $('.wf-lead') || $('.wf-head') || $('h1'); if (!lead) return;
+    var ph = $('.ws-ph'), lead = (ph && ph.nextElementSibling) || $('.wf-lead') || $('h1'); if (!lead) return;   // under the first row, so the title never moves
     var p = document.createElement('p');
     p.className = 'ws-fnote';
     p.innerHTML = 'These are <b>Horde</b> auction prices. <a href="#" data-ws-open-files>Pick your auction house</a> or load your own scan.';
