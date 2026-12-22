@@ -6,6 +6,7 @@
   'use strict';
   var RANGED_INV = { 15: 1, 25: 1, 26: 1 };
   var G = {
+    CID: { WARRIOR: 1, PALADIN: 2, HUNTER: 3, ROGUE: 4, PRIEST: 5, SHAMAN: 7, MAGE: 8, WARLOCK: 9, DRUID: 11 },
     DUAL_WIELD_LEVEL: { 1: 20, 3: 20, 4: 10 }, TRAIN_LEVEL: 10, ARMOR_UP: 40, SHIELD_USERS: { 1: 1, 2: 1, 7: 1 },
     TWO_HAND_SUBS: [1, 5, 6, 8, 10], RANGED_INV: RANGED_INV, RELIC_OWNER: { 7: 2, 8: 11, 9: 7 }, RANGED_SUBCLASSES: { 3: { 2: 1, 3: 1, 18: 1 } },
     DUNGEON_SIDE: { 16919: 1, 717: 1, 2437: 2 },   // Hall of Thanes, the Stockade: Alliance; Ragefire Chasm: Horde
@@ -150,10 +151,12 @@
     back: 'back', finger: 'ring', trinket: 'trinket', ranged: 'ranged slot', twohand: 'weapon', onehand: 'weapon', mainhand: 'main hand', offhand: 'off hand' };
   G.WHERE = INVW;
   // what the set bonuses change when x goes on in place of `was` (jj Gear ns.SetMove): { score (null: none scored), moves } or null
-  function setMove(x, was, lvl, ctx) {
+  // mv: { add: { id: true }, drop: { id: true } }, as if already done (the other hand of a pair)
+  function setMove(x, was, lvl, ctx, mv) {
     var S = G.sets(ctx.sets); if (!S || !x) return null;
     var before = {}, worn = ctx.worn || {};
     for (var s = 1; s <= 18; s++) if (worn[s] && worn[s].id) before[worn[s].id] = true;
+    if (mv) { Object.keys(mv.drop || {}).forEach(function (i) { delete before[i]; }); Object.keys(mv.add || {}).forEach(function (i) { before[i] = true; }); }
     var after = {}; for (var id in before) after[id] = true;
     was.forEach(function (w) {
       if (!w || !w.id) return;
@@ -187,6 +190,41 @@
   G.setMove = setMove;
   // x: { id, inv, c, st, dps, speed, r (required level), u (unique) }; ctx: { L (your level), w(level) -> weights, race,
   //   wear(x, L) -> the first level you can wear it or null, worn: { slot 1-18: item like x }, sets (sets.json) }
+  // One hand against two (board 22 Dec): a one-hander or an off-hand item is weighed against the two-hander you hold
+  // together with the best partner in your bags (ctx.bags, G.handBag), as jj Gear does, never alone when one is there:
+  // with = that partner; alone = a one-hander weighed by itself, nothing in your bags to go with it; other = the piece in
+  // your bags counted with the one you hold, against a two-hander (between the two clicks of a swap).
+  G.pairKinds = function (cls, spec, L) {   // the off-hand kinds your spec pairs with a one-hander, or null (jj Gear ns.PairKinds)
+    var out = null, dw = G.DUAL_WIELD_LEVEL[G.CID[cls]];
+    ((G.SPEC_SETUPS[cls] || {})[spec] || ['twohand', 'held']).forEach(function (k) {
+      if (k === 'twohand' || (k === 'dualwield' && !(dw && L >= dw))) return;
+      out = out || {}; for (var v in G.SETUP_OFF[k]) out[v] = 1;
+    });
+    return out;
+  };
+  function partner(x, hand, lvl, ctx, kinds) {
+    var got = [], w = ctx.w(lvl), skipped = false;
+    (ctx.bags || []).forEach(function (p) {
+      if (!(hand === 'off' ? kinds[p.inv] : p.inv === 13 || p.inv === 21) || (p.r || 0) > lvl || ctx.wear(p, lvl) !== lvl) return;
+      var s = G.score(w, p, hand, ctx.race);
+      if (s > 0) got.push({ s: s, p: p });
+    });
+    got.sort(function (a, b) { return b.s - a.s || a.p.id - b.p.id; });
+    for (var i = 0; i < got.length; i++) {   // (one copy of x itself left out, and every copy of a unique one)
+      var p = got[i].p, n = p.cnt || 1;
+      if (p.id === x.id) { if (x.u) continue; if (!skipped) { skipped = true; if (n < 2) continue; } }
+      return got[i];
+    }
+    return null;
+  }
+  // the set bonuses x and then its partner complete or break, in place of what comes off
+  function pairMove(x, p, was, lvl, ctx) {
+    var a = setMove(x, was, lvl, ctx), mv = { add: {}, drop: {} };
+    mv.add[x.id] = true; was.forEach(function (w) { if (w && w.id) mv.drop[w.id] = true; });
+    var b = setMove(p, [], lvl, ctx, mv);
+    if (!a || !b) return a || b;
+    return { score: a.score == null && b.score == null ? null : (a.score || 0) + (b.score || 0), moves: a.moves.concat(b.moves) };
+  }
   // -> { new, old, pct (null when yours scores nothing), empty, slot, level (null: now), lvl, spirit, was, set } or null
   //    (null: no verdict: you can never wear it, a unique one you wear, an off-hand item while you hold a two-hander)
   G.compare = function (x, ctx) {
@@ -196,7 +234,7 @@
     var wl = ctx.wear(x, L); if (wl == null) return null;
     var lvl = Math.max(L, x.r || 0, wl), w = ctx.w(lvl), worn = ctx.worn || {};
     var S = function (it, hand) { return it ? G.score(w, it, hand || 'main', ctx.race) : 0; };
-    var nw = 0, old = 0, empty = false, was = [];
+    var nw = 0, old = 0, empty = false, was = [], mate = null, alone = false, other = null, mv = null;
     if (where === 'finger' || where === 'trinket') {
       var a = worn[where === 'finger' ? 11 : 13], b = worn[where === 'finger' ? 12 : 14];
       if (x.u && ((a && a.id === x.id) || (b && b.id === x.id))) return null;   // unique: you wear it already
@@ -209,29 +247,47 @@
         old = mh2 ? S(mh, 'main') : S(mh, 'main') + S(oh, 'off');
         was = [mh, !mh2 ? oh : null];
         empty = !mh && !oh;
+        var k0 = !mh2 && !mh !== !oh && G.pairKinds(ctx.cls, ctx.spec, lvl);
+        var h0 = k0 && partner(x, mh ? 'off' : 'main', lvl, ctx, k0);
+        if (h0) { old += h0.s; other = h0.p; was = mh ? [mh, other] : [other, oh]; }
       } else if (where === 'onehand' || where === 'mainhand') {
         nw = S(x, 'main'); old = S(mh, 'main'); was = [mh]; empty = !mh;
-        // a one-hander may serve better in the off hand (two weapons)
-        if (where === 'onehand' && !mh2 && oh && oh.c === 2) {
+        var kinds = G.pairKinds(ctx.cls, ctx.spec, lvl);
+        if (mh2 && kinds) {
+          var po = partner(x, 'off', lvl, ctx, kinds), sum = po ? nw + po.s : null;
+          if (where === 'onehand' && kinds[13]) {   // (two weapons: it may be the off-hand one of the two)
+            var pm = partner(x, 'main', lvl, ctx, kinds), s2 = pm ? pm.s + S(x, 'off') : null;
+            if (pm && s2 > (sum == null ? nw : sum) + EPS) { sum = s2; po = pm; where = 'offhand'; }
+          }
+          if (po) { nw = sum; mate = po.p; } else alone = true;
+        }
+        // a one-hander may serve better in the off hand (two weapons): one is there now, or the hand is empty (or holds a
+        // shield) and your spec fights with two
+        if (where === 'onehand' && !mh2 && ((oh && oh.c === 2) || (mh && kinds && kinds[13]))) {
           var n2 = S(x, 'off'), o2 = S(oh, 'off');
           if (n2 - o2 > nw - old + EPS) { nw = n2; old = o2; where = 'offhand'; was = [oh]; empty = !oh; }
         }
       } else if (where === 'offhand') {
-        if (mh2) return null;   // you hold a two-hander: an off-hand item alone says nothing
-        nw = S(x, 'off'); old = S(oh, 'off'); was = [oh]; empty = !oh;
+        if (mh2) {   // you hold a two-hander: an off-hand item alone says nothing, with a one-hander in your bags the two do
+          var k2 = G.pairKinds(ctx.cls, ctx.spec, lvl), m2 = k2 && k2[x.inv] ? partner(x, 'main', lvl, ctx, k2) : null;
+          if (!m2) return null;
+          nw = S(x, 'off') + m2.s; old = S(mh, 'main'); was = [mh]; mate = m2.p;
+        } else { nw = S(x, 'off'); old = S(oh, 'off'); was = [oh]; empty = !oh; }
       } else {
         var wo = worn[WSLOT[where]];
         nw = S(x); old = S(wo); was = [wo]; empty = !wo;
       }
     }
     was = was.filter(Boolean);
-    var mv = setMove(x, was, lvl, ctx);
+    if (mate) mv = pairMove(x, mate, was, lvl, ctx);
+    else { var add = {}; if (other) add[other.id] = true; mv = setMove(x, was, lvl, ctx, other ? { add: add } : null); }
     if (mv && mv.score != null) nw += mv.score;
     var pct = old > 0 ? (nw - old) / old * 100 : null;
     var spiOf = function (it) { return it && it.st && it.st.spi ? it.st.spi * (w.spi || 0) * ((G.RACIAL[G.raceId(ctx.race)] || {}).spi || 1) : 0; };
-    var spi = spiOf(x); was.forEach(function (it) { spi -= spiOf(it); });
+    var spi = spiOf(x) + spiOf(mate); was.forEach(function (it) { spi -= spiOf(it); });
     return { new: nw, old: old, pct: pct, empty: empty && nw > 0, slot: NAMES[where] || where, level: lvl > L ? lvl : null, lvl: lvl,
-      spirit: nw > old && spi > 0 && spi >= 0.5 * (nw - old) - EPS, was: was, set: mv };
+      spirit: nw > old && spi > 0 && spi >= 0.5 * (nw - old) - EPS, was: was, set: mv,
+      with: mate, alone: alone, other: other };
   };
   // the verdict, the same words jj Gear's tooltip uses: 'up' | 'same' | 'down' | '' (no verdict)
   G.isUp = function (c) { return !!c && (c.empty || (c.pct != null ? c.pct >= G.UP_PCT - EPS : c.new > c.old)); };
@@ -249,6 +305,42 @@
   };
   // What you already have, from your jj Snapshot file: your bags, bank and mail first, then your other characters
   // (board, 5 Dec: an upgrade you already own says where it is, "equip it", and isn't counted as one to go and get).
+  // the one-handers and off-hand items in your bags, for ctx.bags: [{ id, inv, c, s, st, dps, speed, r, u, cnt (how many) }].
+  // item(id) -> an item as G.compare takes it (or null). A random-suffix one is scored on its own rolled stats, which jj
+  // Snapshot 1.22 saves (bags.chars[me].hands: { { id, name, stats, dps }, ... }); older files only have its number.
+  var HANDINV = { 13: 1, 14: 1, 21: 1, 22: 1, 23: 1 };
+  G.bagIds = function (db) {
+    var chars = (db && db.bags && db.bags.chars) || {}, me = db ? db.name + '-' + (db.realm || '') : '', c = null;
+    Object.keys(chars).forEach(function (k) { if ((chars[k].name === db.name && (!db.realm || chars[k].realm === db.realm)) || k === me) c = c || chars[k]; });
+    return { ids: (c && c.bags) || {}, hands: Object.keys((c && c.hands) || {}).map(function (k) { return c.hands[k]; }).filter(function (h) { return h && h.id; }) };
+  };
+  G.handBag = function (B, item) {
+    var out = [], rolled = {};
+    (B && B.hands || []).forEach(function (h) {
+      var x = item(+h.id); if (!x || !HANDINV[x.inv]) return;
+      rolled[h.id] = (rolled[h.id] || 0) + 1;
+      out.push(Object.assign({}, x, { nm: h.name || x.nm, st: h.stats || {}, dps: x.dps != null ? x.dps : h.dps, cnt: 1 }));
+    });
+    Object.keys(B && B.ids || {}).forEach(function (id) {
+      var n = (+B.ids[id] || 0) - (rolled[id] || 0), x = n > 0 ? item(+id) : null;
+      if (x && HANDINV[x.inv]) out.push(Object.assign({}, x, { cnt: n }));
+    });
+    return out;
+  };
+  // the same from the item pages' files (hands: gx.json's h, so only the files of those few bag items are read), and only
+  // when a pair can matter: you hold a two-hander, or one hand is empty. item(x): a row of those files as G.compare takes it
+  G.bagItems = function (B, hands, worn, item) {
+    var mh = worn && worn[16], oh = worn && worn[17], H = {}, sh = {};
+    if (!B || !(mh ? mh.inv === 17 || !oh : oh)) return Promise.resolve([]);
+    (hands || []).forEach(function (id) { H[id] = 1; });
+    Object.keys(B.ids).concat(B.hands.map(function (h) { return h.id; })).forEach(function (id) { if (H[id]) sh[id % 100] = 1; });
+    return Promise.all(Object.keys(sh).map(function (n) {
+      return fetch('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
+    })).then(function (ds) {
+      var all = {}; ds.forEach(function (d) { for (var k in d) if (H[k]) all[k] = d[k]; });
+      return G.handBag(B, function (id) { return all[id] ? item(all[id]) : null; });
+    });
+  };
   // id -> { w: 'in your bags' | 'in your bank' | 'in your mail' | 'on Name', alt: 1 on another character }
   G.ownedWhere = function (db) {
     var H = {}, chars = (db && db.bags && db.bags.chars) || {}, me = db ? db.name + '-' + (db.realm || '') : '';

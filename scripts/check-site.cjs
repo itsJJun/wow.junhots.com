@@ -52,6 +52,8 @@
 //            teaches, level and faction in the address, linked in every page's menu, fits a phone
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
+//   hands    one hand against two (22 Dec): a one-hander and an off-hand item are weighed together against a two-hander, with
+//            the partner in your bags named; the same words and gain on Items, Best gear by level, Dungeons, Rares, Gear upgrades
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
@@ -1343,7 +1345,7 @@ print(json.dumps([
     await pg.addInitScript(() => { window.__verd = []; new MutationObserver(() => document.querySelectorAll('.hd-up .hd-verdict').forEach(v => { if (window.__verd[window.__verd.length - 1] !== v.textContent) window.__verd.push(v.textContent); })).observe(document, { childList: true, subtree: true, characterData: true }); });
     await pg.goto(BASE + 'item/15926', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Goes beside|slot|better/i.test((document.querySelector('.hd-up .hd-verdict') || {}).textContent || '')), 10000); await pg.waitForTimeout(1500);
     const oh = await pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || ''), seen = await pg.evaluate(() => window.__verd || []);
-    /^Goes beside a one-hander\. You use a two-hander, Defias Mage Staff\.$/.test(oh) && seen.every(v => !/empty slot/.test(v)) ? ok('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh) : fail('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh + ' (shown on the way: ' + seen.join(' / ') + ')');
+    /^Goes beside a one-hander\. You hold a two-hander, Defias Mage Staff\.$/.test(oh) && seen.every(v => !/empty slot/.test(v)) ? ok('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh) : fail('dungeon', '/item/15926', 'off-hand vs a staff: ' + oh + ' (shown on the way: ' + seen.join(' / ') + ')');
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : ok('dungeon', '/dungeons/', 'no script errors');
     await pg.context().close();
   }
@@ -4295,6 +4297,92 @@ print(json.dumps([
       if (ratio < 3) { n++; if (n <= 3) fail('bronze', '/' + p, `${what} text ${fg} on ${bg} (contrast ${ratio.toFixed(1)})`); }
     }
     if (!n) ok('bronze', '/' + p);
+    await pg.context().close();
+  }
+
+  // ---- hands: one hand against two (board 22 Dec): a red "-24%" stood on the one-hander Best gear itself recommends, because
+  // its off hand wasn't counted. A one-hander and an off-hand item are weighed together against the two-hander you hold,
+  // with the partner in your bags named; without one the words say "On its own". Same rule as jj Gear (ns.Compare) ----
+  {
+    console.log('hands: a pair of weapons against a two-hander, the same on every page');
+    const SOUL = [249393, 'Soulstaff'], DAG = [273053, 'Tendonscraper Dagger'], GAZE = [273027, "Raptor's Gaze"], CLAY = [2877, 'Combatant Claymore'], REAV = [6692, 'Pronged Reaver'], FIST = [7687, "Ironspine's Fist"], SWI = [6691, 'Swinetusk Shank'];
+    const file = (n, cls, spec, gear, own, rolled) => {
+      const f = OWNF('h' + n); let t = `GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 30,\n["class"] = "${cls}",\n["race"] = "${cls === 'PALADIN' ? 'Human' : 'Orc'}",\n["spec"] = "${spec}",\n["time"] = 1795400000,\n["gear"] = {\n` +
+        Object.entries(gear).map(([k, v]) => `[${k}] = {\n["id"] = ${v[0]},\n["name"] = "${v[1]}",\n},\n`).join('') + `},\n}\n`;
+      if (own) t = withBags(t, own.map(x => x[0]));
+      if (rolled) t = t.replace(/\["bags"\] = \{\n(?=\[\d)/, '["hands"] = {\n{\n["id"] = ' + rolled[0] + ',\n["name"] = "' + rolled[1] + '",\n["stats"] = {\n["int"] = 30,\n["sta"] = 30,\n},\n},\n},\n["bags"] = {\n');
+      fs.writeFileSync(f, t); return f;
+    };
+    const load = async (pg, f) => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
+    const verd = pg => pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || '');
+    const NONE = file('none', 'WARLOCK', 'demonology', { 16: SOUL }), BOTH = file('both', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE]), HALF = file('half', 'WARLOCK', 'demonology', { 16: DAG }, [GAZE, SOUL]),
+      DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]);
+    const cases = [
+      ['no partner in the bags', NONE, DAG, /^On its own: worse than Soulstaff \(-\d+\.\d+\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Soulstaff\.$/],
+      ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: \+\d+\.\d better than Soulstaff$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: \+\d+\.\d better than Soulstaff$/],
+      ['one hand swapped already', HALF, GAZE, /^▲Fills an empty slot$/], ['one hand swapped already', HALF, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(-\d+\.\d+\)$/],
+      ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(-\d+\.\d+\)$/],
+      ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(-\d+\.\d+\)$/],
+      ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: \+\d+\.\d better than Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: \+\d+\.\d better than Combatant Claymore$/],
+      ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(-\d+\.\d+\)$/]];
+    const pg = await newPage(); let last = null;
+    for (const [what, f, it, re] of cases) {
+      await pg.goto(BASE + 'item/' + it[0], { waitUntil: 'load' });
+      if (f !== last) { await load(pg, f); last = f; }
+      await until(pg, async () => re.test((await verd(pg)).trim()), 8000); const v = (await verd(pg)).trim();
+      const own = await pg.evaluate(() => (document.querySelector('.hd-ownup') || {}).textContent || ''), both = f === BOTH || f === DUAL;
+      re.test(v) && both === /Both are in your bags\. Equip both\./.test(own) ? ok('hands', '/item/' + it[0], what + ': ' + v + (own ? ' / ' + own : '')) : fail('hands', '/item/' + it[0], what + ', ' + it[1] + ': "' + v + '" / "' + own + '"');
+    }
+    // a rolled partner counts with its own stats once the game file has them (["hands"]): here +30 Intellect and Stamina
+    {
+      const plain = +(/\+(\d+\.\d)/.exec(await (async () => { await pg.goto(BASE + 'item/' + DAG[0], { waitUntil: 'load' }); await load(pg, BOTH); await until(pg, async () => /With your/.test(await verd(pg)), 8000); return verd(pg); })()) || [])[1];
+      await load(pg, file('roll', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE], [GAZE[0], "Raptor's Gaze of the Test"])); await until(pg, async () => /of the Test/.test(await verd(pg)), 8000);
+      const v = await verd(pg), roll = +(/With your Raptor's Gaze of the Test: \+(\d+\.\d) better/.exec(v) || [])[1];
+      plain > 0 && roll > 0 && roll !== plain ? ok('hands', '/item/' + DAG[0], `a rolled off hand is weighed on its own stats (+${roll}, the plain one +${plain})`) : fail('hands', '/item/' + DAG[0], `rolled off hand: "${v}", plain +${plain}`);
+    }
+    // Best gear by level: the pair's one number on the main hand's row, "with the off hand" under it, nothing about an empty
+    // off hand; one hand swapped already: each row on its own again; the words fit the column
+    const rows = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('#hqList tr')].map(r => [r.querySelector('td.sl'), r.querySelector('td.you')]).filter(x => x[0] && /^(Main|Off) hand$/i.test(x[0].textContent)).map(([s, y]) => {
+      const t = y.closest('table').getBoundingClientRect(); let wide = false; y.querySelectorAll('*').forEach(e => { if (e.getBoundingClientRect().right > t.right + 1) wide = true; }); return [s.textContent.toLowerCase(), y.textContent.replace(/\s+/g, ' ').trim() + (wide ? ' (too wide)' : '')]; })));
+    for (const [what, f, m, o] of [['holding a staff', NONE, /^\+\d+\.\d ?with the off hand$/, /^with the main hand$/], ['one hand swapped already', HALF, /^\+\d+\.\d$/, /^▲ equip it$/], ['two weapons for a Warrior with a two-hander', DUAL, /^\+\d+\.\d ?with the off hand$/, /^with the main hand$/], ['holding a staff, both picks in the bags', file('b2', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI, GAZE]), /^▲ equip both$/, /^▲ equip both$/]]) {
+      await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, f); let r = {};
+      await until(pg, async () => { r = await rows(); return m.test(r['main hand'] || '') && o.test(r['off hand'] || ''); }, 8000);
+      m.test(r['main hand'] || '') && o.test(r['off hand'] || '') ? ok('hands', '/item/?v=best', `${what}: main hand "${r['main hand']}", off hand "${r['off hand']}"`) : fail('hands', '/item/?v=best', what + ': ' + JSON.stringify(r));
+    }
+    // on a phone every row has the same spacing, its level on the name's line (designer 22 Dec: rows without other picks were
+    // 10 px taller, and the others' level sat 5 px high)
+    {
+      await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(500);
+      const g = await pg.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].map(r => { const q = s => r.querySelector(s).getBoundingClientRect(), n = q('td.nm .hd-la span'), l = q('td.lv'), b = q('td.src'); return [Math.round(b.top - n.bottom), Math.abs(n.top + n.height / 2 - l.top - l.height / 2)]; }));
+      await pg.setViewportSize({ width: 1440, height: 900 });
+      g.length > 10 && new Set(g.map(x => x[0])).size === 1 && g.every(x => x[1] <= 1.5) ? ok('hands', '/item/?v=best', `phone: ${g.length} rows, ${g[0][0]} px from name to source in each, level on the name's line`) : fail('hands', '/item/?v=best', 'phone rows, [name to source, level off by]: ' + JSON.stringify(g));
+    }
+    // Dungeons, Rares: a one-hander is marked only when its partner is in your bags, and the hover names it
+    const dun = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Pronged Reaver/.test(l.textContent)).map(l => (l.querySelector('.tg.wu') || {}).title || '')[0]);
+    const other = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Corpsemaker/.test(l.textContent) && l.querySelector('.tg.wu')).length);
+    for (const [what, f, re] of [['no second weapon', file('d0', 'WARRIOR', 'fury', { 16: CLAY }), /^$/], ['a second weapon in the bags', file('d1', 'WARRIOR', 'fury', { 16: CLAY }, [FIST]), /^With your Ironspine's Fist: score 34\d\.\d+ against 33\d\.\d+ for Combatant Claymore, what you wear now \(\+\d+\.\d\)/]]) {
+      await pg.goto(BASE + 'dungeons/#razorfen-kraul', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => await other() > 0 && re.test(await dun()), 10000); await settled(pg);
+      const n = await other(), t = await dun(); n > 0 && re.test(t) ? ok('hands', '/dungeons/#razorfen-kraul', `Pronged Reaver, ${what}: "${t}"`) : fail('hands', '/dungeons/#razorfen-kraul', `Pronged Reaver, ${what}: "${t}", Corpsemaker marked: ${n}`);
+    }
+    // half on: the hover names both, the one you wear and the one in your bags (it read "for undefined and Swinetusk Shank")
+    const corp = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Corpsemaker/.test(l.textContent)).map(l => (l.querySelector('.tg.wu') || {}).title || '')[0] || '');
+    for (const [what, f, re] of [['off hand on, main hand in the bags', file('c1', 'WARRIOR', 'fury', { 17: SWI }, [DAG]), /for Tendonscraper Dagger and Swinetusk Shank, /], ['main hand on, off hand in the bags', file('c2', 'WARRIOR', 'fury', { 16: SWI }, [FIST]), /for Swinetusk Shank and Ironspine's Fist, /]]) {
+      await pg.goto(BASE + 'dungeons/#razorfen-kraul', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => re.test(await corp()), 10000); await settled(pg);
+      const t = await corp(); re.test(t) ? ok('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`) : fail('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`);
+    }
+    const rare = () => pg.evaluate(() => { const l = [...document.querySelectorAll('.rr-r.on .rr-loot a')].find(a => /Kobold Firestarter/.test(a.textContent)), u = l && l.closest('li, .rr-loot > *').querySelector('.rr-up'); return [document.querySelectorAll('.rr-upm').length, l ? (u ? u.textContent + ' | ' + u.title : '') : 'no such loot']; });
+    for (const [what, f, re] of [['no one-hander', NONE, /^$/], ['a one-hander in the bags', file('r1', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI]), /^▲ \+\d+\.\d \| With your Swinetusk Shank: gear score the two add over the two-hander you hold$/]]) {
+      await pg.goto(BASE + 'rares/?z=1441&r=14427', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => { const r = await rare(); return r[0] > 0 && re.test(r[1]); }, 10000);
+      const r = await rare(); r[0] > 0 && re.test(r[1]) ? ok('hands', '/rares/?r=14427', `Kobold Firestarter, ${what}: "${r[1]}"`) : fail('hands', '/rares/?r=14427', `Kobold Firestarter, ${what}: ${JSON.stringify(r)}`);
+    }
+    // Gear upgrades: the two are one card against the two-hander, the same gain as the item page
+    {
+      await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await load(pg, BOTH);
+      const card = () => pg.evaluate(() => (/Tendonscraper Dagger \+ Raptor's Gaze.*?\+(\d+\.\d)free/.exec(((document.querySelector('#slot-twohand') || {}).innerText || '').replace(/\s+/g, ' ').replace(/ free/g, 'free')) || [])[1]);
+      await until(pg, async () => (await card()) === '6.5', 10000); const c = await card();
+      c === '6.5' ? ok('hands', '/gear-upgrades/', "Tendonscraper Dagger + Raptor's Gaze: one card, +6.5 over Soulstaff, as on the item page") : fail('hands', '/gear-upgrades/', 'pair card gain: ' + c);
+    }
+    pg.errs.length ? fail('hands', '/item/', pg.errs.join(' | ')) : ok('hands', '/item/', 'no script errors');
     await pg.context().close();
   }
 
