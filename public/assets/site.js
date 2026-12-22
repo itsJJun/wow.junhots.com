@@ -958,6 +958,10 @@
     var sec = $('.ws-start'); if (!sec) return;
     var c = myChar(), cls = (CLASSES.filter(function (x) { return x[0] === c.cls; })[0] || [])[1], lvl = +c.level || 0;
     var pick = $('.ws-pick'), cards = sec.querySelectorAll('.ws-steps .ws-card');
+    // a picked class is the title, like your own character's; without one the page says what it is for
+    var top = $('.ws-top'), hd = $('.ws-h', top), ld = $('.ws-lead', top), own = top.classList.contains('has-char');
+    if (!top.t0) top.t0 = [hd.textContent, ld.textContent];
+    if (!own) { hd.textContent = cls && lvl ? 'Level ' + lvl + ' ' + cls : top.t0[0]; ld.textContent = cls && lvl ? 'Your quests, gear and gold.' : top.t0[1]; }
     if (!cls || !lvl) {   // ask once: class + level (saved to My character, which every tool reads)
       pick.hidden = false;
       pick.innerHTML = '<label>Your class <select data-c><option value="">Pick</option>' + CLASSES.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === c.cls ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') +
@@ -972,11 +976,11 @@
     }
     pick.hidden = true;
     if (!$('.ws-top.has-char') && !meta().snap) scene(c.cls, c.spec);   // no game file yet: the class you picked sets the scene
-    var steps = [['/gear-upgrades/', 'Gear for your level ' + lvl + ' ' + cls, 'Upgrades for you, and where to get them']];
+    var steps = [['/gear-upgrades/', 'Gear for your level ' + lvl + ' ' + cls, 'Upgrades, and where to get them']];
     if (lvl < 60) {   // still leveling: the quest route comes first ("Continue" once a stop on it is ticked)
       var went = false;
       try { for (var i = 0; i < localStorage.length && !went; i++) { var k = localStorage.key(i); if (/^lr\.ticks\./.test(k) && /:/.test(localStorage.getItem(k) || '')) went = true; } } catch (e) {}
-      steps.unshift(went ? ['/level-route/', 'Continue your route', 'Pick up at your next stop'] : ['/level-route/', 'Level ' + lvl + ' to 60', 'Every quest in order, with flights and dungeons']);
+      steps.unshift(went ? ['/level-route/', 'Continue your route', 'Pick up at your next stop'] : ['/level-route/', 'Level ' + lvl + ' to 60', 'Every quest in order, with flights']);
     }
     if (!Object.keys(meta()).length && !ls.get('ws.dir')) steps.push(['/setup/', 'Set up once', 'Your own gear, bags and prices']);
     var known = {}; try { known = (JSON.parse(ls.get('wf-known') || '{}') || {}).profs || {}; } catch (e) {}
@@ -985,9 +989,10 @@
     var sm = {}; try { sm = JSON.parse(ls.get('wf-sell-mats') || '{}') || {}; } catch (e) {}
     var rows = (sm.hasHave && sm.rows) || [], tot = rows.reduce(function (a, r) { return a + (r.tot || 0); }, 0);
     steps.push(rows.length && tot >= 100 ? ['/sell-spare-mats/', 'Sell ' + rows.length + ' spare material' + (rows.length > 1 ? 's' : ''), 'About ' + gold(tot) + ' you no longer need'] :
-      ['/vendor-flips/', 'Make some gold', 'Buy cheap on the auction house, sell to a vendor for more']);
-    $('h2', sec).innerHTML = 'Your next steps <button type="button" class="ws-chg" title="Change class or level">' + esc(cls) + ' ' + lvl + '</button>';
-    $('.ws-chg', sec).onclick = function () { var x = myChar(); delete x.level; ls.set('wf-char', JSON.stringify(x)); startHere(); $('[data-l]', sec).value = lvl; };
+      ['/vendor-flips/', 'Make some gold', 'Buy cheap, sell to a vendor']);
+    $('h2', sec).textContent = 'Your next steps';
+    if (!own) ld.insertAdjacentHTML('beforeend', ' <button type="button" class="ws-chg" title="Change class or level">Change</button>');
+    if (!own) $('.ws-chg', top).onclick = function () { var x = myChar(); delete x.level; ls.set('wf-char', JSON.stringify(x)); startHere(); var l = $('[data-l]', pick); l.value = lvl; l.focus(); };
     steps.slice(0, 3).forEach(function (st, i) {
       var a = cards[i]; if (!a) return;
       var ic = st[0] === '/setup/' ? '/assets/icons/inv_misc_bag_10.webp' : ($('.ws-tc[href="' + st[0] + '"] img') || {}).src || '';
@@ -1150,22 +1155,26 @@
     var top = $('.ws-top'), m = meta().snap, sig = m ? String(m.mod || m.at) : '';
     if (!top || !window.TextDecoder || !sig || sig === homeSig) return;
     homeSig = sig;
-    var put = function (T) {
-      $('.ws-h', top).textContent = T.h; $('.ws-lead', top).textContent = T.lead; scene(T.k[0], T.k[1]);
+    var put = function (T) { $('.ws-h', top).textContent = T.h; $('.ws-lead', top).textContent = T.lead; scene(T.k[0], T.k[1]); hold(); };
+    var hold = function () {
       $('.ws-top-char', top).hidden = false; top.classList.add('has-char');
       var st = $('.ws-start'); if (st && st.parentNode !== $('.ws-top-main', top)) $('.ws-top-main', top).appendChild(st);
     };
-    // the same file as last time: its title, scene and room for the character are there from the first moment, so nothing jumps
-    try { var T0 = JSON.parse(ls.get('ws.top') || 'null'); if (T0 && T0.sig === sig) put(T0); } catch (e) {}
+    var drop = function () {   // nothing to show after all: back to the plain top
+      $('.ws-top-char', top).hidden = true; top.classList.remove('has-char'); ls.set('ws.top', '');
+      var st = $('.ws-start', top); if (st) top.after(st); startHere();
+    };
+    // the title and scene of last time, and room for the character, are there from the first moment, so nothing jumps
+    var T0 = null; try { T0 = JSON.parse(ls.get('ws.top') || 'null'); } catch (e) {} if (T0 && T0.k) put(T0); else hold();
     getRec('snap').then(function (rec) {
-      if (!rec || !rec.data) return;
+      if (!rec || !rec.data) return drop();
       var me = snapLook(new TextDecoder('utf-8').decode(rec.data)); if (me) { NOWBAGS = me.bags; drawNow(); }
-      if (!me || !me.gear.length) { if (me) scene(me.top['class'], me.top.spec); return; }
+      if (!me || !me.gear.length) { drop(); if (me) scene(me.top['class'], me.top.spec); return; }
       var v = me.top, race = +v.raceId === 96 ? 95 : +v.raceId, cls = (CLASSES.filter(function (x) { return x[0] === v['class']; })[0] || [])[1];
-      if (!C3_RACE[race] || !cls) return;
+      if (!C3_RACE[race] || !cls) return drop();
       var s = document.createElement('script'); s.src = '/assets/char/char3d.js';
       var go = function () {
-        var box = $('.ws-top-char', top), c = top.c3 || (top.c3 = window.WFChar3D && WFChar3D.mount($('canvas', box), '/assets/char/')); if (!c) return;
+        var box = $('.ws-top-char', top), c = top.c3 || (top.c3 = window.WFChar3D && WFChar3D.mount($('canvas', box), '/assets/char/')); if (!c) return drop();
         var gs = {}; try { gs = JSON.parse(ls.get('crafted-upgrades-v1') || '{}') || {}; } catch (e) {}
         c.set({ race: race, sex: v.sex ? (v.sex === 3 ? 1 : 0) : (+gs.sex || 0), gear: me.gear });   // (jj Snapshot 1.20) the body type from your save
         var sp = String(v.spec || ''), spn = ({ beastmastery: 'Beast Mastery', survivalmelee: 'Survival', bear: 'Bear' })[sp] || sp.charAt(0).toUpperCase() + sp.slice(1);
@@ -1181,10 +1190,10 @@
         var when = +v.time ? new Date(v.time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
         var T = { sig: sig, k: [v['class'], sp], h: (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls,
           lead: [spn, when && (v.tm ? 'your transmog, ' : 'gear from your game files, ') + when].filter(Boolean).join(' · ') };
-        $('canvas', box).setAttribute('aria-label', 'Your character wearing your ' + (v.tm ? 'transmog' : 'gear') + '. Drag to turn, click for an emote.');
+        $('canvas', box).setAttribute('aria-label', 'Your character wearing your ' + (v.tm ? 'transmog' : 'gear') + '. Drag to turn, click or tap for an emote.');
         put(T); ls.set('ws.top', JSON.stringify(T));
       };
-      if (window.WFChar3D) go(); else { s.onload = go; document.head.appendChild(s); }
+      if (window.WFChar3D) go(); else { s.onload = go; s.onerror = drop; document.head.appendChild(s); }
     });
   }
 

@@ -469,15 +469,15 @@ def own_page(path, title, desc, body, active_top=None, og=None, noindex=False):
 HINT = {'crafted': 'Better gear for your level', 'talents': 'Plan your talents', 'route': 'Every quest in order', 'dungeons': 'Bosses, drops and quests',
         'leveling': 'Cheapest way to 300', 'enchants': 'Which enchants to learn', 'macros': 'For enchanting others',
         'tailoring': 'Crafts that make gold', 'timing': 'Buy now or wait', 'sell': 'Sell, vendor or keep', 'flips': 'Buy cheap, sell for more',
-        'farm': 'Best gold per kill', 'warlock': 'Demonology guide', 'demons': 'Demon books to buy'}
+        'farm': 'Best gold per kill', 'warlock': 'Demonology', 'demons': 'Demon books to buy'}
 
 
 def build_home(updates):
     first = CATS[0]['tools'][0] if CATS else None
     steps = [
-        (path_of('crafted') if 'crafted' in TOOL else '/', 'Find gear upgrades', 'Better gear for your class, and where to get it'),
-        ('/setup/', 'Set up once', 'Three addons, then load your game files'),
-        (path_of('route') if 'route' in TOOL else '/', 'Level 1 to 60', 'Every quest in order, with flights and dungeons'),
+        (path_of('crafted') if 'crafted' in TOOL else '/', 'Find gear upgrades', 'Better gear, and where to get it'),
+        ('/setup/', 'Set up once', 'Three addons and your game files'),
+        (path_of('route') if 'route' in TOOL else '/', 'Level 1 to 60', 'Every quest in order, with flights'),
     ]
     step_ic = {'gear': icon_url(TOOL['crafted']['icon']) if 'crafted' in TOOL else '', 'setup': icon_url('inv_misc_bag_10'),
                'route': icon_url(TOOL['route']['icon']) if 'route' in TOOL else ''}
@@ -498,7 +498,7 @@ def build_home(updates):
     FACT = {'crafted': 'Uses your own gear', 'talents': "Forever's own trees", 'route': 'Flights and dungeons too', 'dungeons': num(nd, 'dungeons'),
             'leveling': 'Uses AH prices', 'enchants': 'What players ask for', 'macros': 'Ready to paste', 'tailoring': 'Every profession',
             'timing': 'Prices every 3 hours', 'sell': 'Uses your bags', 'flips': 'Booty Bay and vendors', 'farm': 'At your level',
-            'warlock': 'Demonology, 1 to 60', 'demons': 'Which books, and when'}
+            'warlock': 'Level 1 to 60', 'demons': 'Which and when'}
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
     EXTRA = {'route': [('/quest/', '/assets/ui/hl-quest.png', 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
                        ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True),
@@ -507,14 +507,14 @@ def build_home(updates):
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
-             'demons': [('/hunter-guide/', icon_url('classicon_hunter'), 'Hunter leveling', 'Beast Mastery, 1 to 60', 'Your level, step by step', 'Hunter leveling guide: your talent point, trainer, best ranged weapon, pet skills and how to fight at every level.', True),
-                        ('/paladin-guide/', icon_url('classicon_paladin'), 'Paladin leveling', 'Retribution, 1 to 60', 'Your level, step by step', 'Paladin leveling guide: your talent point, trainer, best two-handed weapon, seals and how to fight at every level.', True),
-                        ('/druid-guide/', icon_url('classicon_druid'), 'Druid leveling', 'Feral, 1 to 60', 'Your level, step by step', 'Druid leveling guide: your talent point, trainer, best two-handed weapon, forms and how to fight at every level.', True),
-                        ('/warrior-guide/', icon_url('classicon_warrior'), 'Warrior leveling', 'Protection, 1 to 60', 'Your level, step by step', 'Warrior leveling guide: your talent point, trainer, best one-handed weapon, shouts and how to fight at every level.', True),
-                        ('/mage-guide/', icon_url('classicon_mage'), 'Mage leveling', 'Frost, 1 to 60', 'Your level, step by step', 'Mage leveling guide: your talent point, trainer, best staff, armor spells and how to fight at every level.', True),
-                        ('/rogue-guide/', icon_url('classicon_rogue'), 'Rogue leveling', 'Combat, 1 to 60', 'Your level, step by step', 'Rogue leveling guide: your talent point, trainer, best main-hand weapon and how to fight at every level.', True),
-                        ('/shaman-guide/', icon_url('classicon_shaman'), 'Shaman leveling', 'Enhancement, 1 to 60', 'Your level, step by step', 'Shaman leveling guide: your talent point, trainer, best two-handed weapon, weapon spells and how to fight at every level.', True),
-                        ('/priest-guide/', icon_url('classicon_priest'), 'Priest leveling', 'Shadow, 1 to 60', 'Your level, step by step', 'Priest leveling guide: your talent point, trainer, best wand, buffs and how to fight at every level.', True),
+             'demons': [('/hunter-guide/', icon_url('classicon_hunter'), 'Hunter leveling', 'Beast Mastery', 'Level 1 to 60', 'Hunter leveling guide: your talent point, trainer, best ranged weapon, pet skills and how to fight at every level.', True),
+                        ('/paladin-guide/', icon_url('classicon_paladin'), 'Paladin leveling', 'Retribution', 'Level 1 to 60', 'Paladin leveling guide: your talent point, trainer, best two-handed weapon, seals and how to fight at every level.', True),
+                        ('/druid-guide/', icon_url('classicon_druid'), 'Druid leveling', 'Feral', 'Level 1 to 60', 'Druid leveling guide: your talent point, trainer, best two-handed weapon, forms and how to fight at every level.', True),
+                        ('/warrior-guide/', icon_url('classicon_warrior'), 'Warrior leveling', 'Protection', 'Level 1 to 60', 'Warrior leveling guide: your talent point, trainer, best one-handed weapon, shouts and how to fight at every level.', True),
+                        ('/mage-guide/', icon_url('classicon_mage'), 'Mage leveling', 'Frost', 'Level 1 to 60', 'Mage leveling guide: your talent point, trainer, best staff, armor spells and how to fight at every level.', True),
+                        ('/rogue-guide/', icon_url('classicon_rogue'), 'Rogue leveling', 'Combat', 'Level 1 to 60', 'Rogue leveling guide: your talent point, trainer, best main-hand weapon and how to fight at every level.', True),
+                        ('/shaman-guide/', icon_url('classicon_shaman'), 'Shaman leveling', 'Enhancement', 'Level 1 to 60', 'Shaman leveling guide: your talent point, trainer, best two-handed weapon, weapon spells and how to fight at every level.', True),
+                        ('/priest-guide/', icon_url('classicon_priest'), 'Priest leveling', 'Shadow', 'Level 1 to 60', 'Priest leveling guide: your talent point, trainer, best wand, buffs and how to fight at every level.', True),
                         ('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/hunter-pets/', icon_url('ability_hunter_pet_bear'), 'Hunter pets', 'Next rank, who teaches it', num(_count('hunter-pets/data/pets.json', 'b'), 'beasts'), 'Every tameable beast on WoW Forever: what your pet can learn at your level, and which beast teaches it.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
@@ -544,23 +544,25 @@ def build_home(updates):
             n += 1
             rows.append(card(href, ic, label, hint, fact, short, (k * 37 + 11) % 100, n > 8, new))   # each card shows a different part of the art
         # never one card left alone in a row, every card on the page's grid (designer 22 Dec): six are three a row; the class guides
-        # are ten leveling cards, five a row, then the three other pages, three a row
+        # are ten cards, five a row, then the three other class pages under their own heading, three a row
         cut = 10 if len(rows) == 13 else len(rows)
-        tcs = ''.join('<div class="ws-tcs%s">%s</div>' % (' c5' if len(r) == 10 else ' c3' if len(r) in (3, 6) else '', ''.join(r)) for r in (rows[:cut], rows[cut:]) if r)
-        cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3>%s</div>' % (c['id'], esc(c['label']), tcs))
+        for r, h in ((rows[:cut], c['label']), (rows[cut:], 'Class facts')):
+            if r:
+                cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3><div class="ws-tcs%s">%s</div></div>' % (
+                    c['id'], esc(h), ' c5' if len(r) == 10 else ' c6' if len(r) == 6 else ' c3' if len(r) == 3 else '', ''.join(r)))
     secs = ['<section class="ws-sec ws-tools"><h2>All tools</h2>%s</section>' % ''.join(cols)]
     latest = notes_section()
     # what the auction house does right now: filled by site.js homeNow from /api/blizm; taken away without it
     now = '<section class="ws-sec ws-now"><div class="ws-pnh"><h2>Prices on the move</h2></div><div class="ws-nrows"></div></section>'
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
-            '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn, click for an emote</span></div>'
+            '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn, <span class="hv">click</span><span class="tp">tap</span> for an emote</span></div>'
             '<div class="ws-top-main">'
             '<h1 class="ws-h">Know what to do next, from level 1 to 60</h1>'
             '<p class="ws-lead">Quest route, gear upgrades, professions and gold, for your class. Saved in your browser.</p>'
             '<div class="ws-pick" hidden></div></div></section>\n'
             '<section class="ws-sec ws-start"><h2>Start here</h2><div class="ws-steps">%s</div></section>\n' % step_html +
-            '<div class="ws-band">' + latest + now + '</div>\n' + '\n'.join(secs))
+            '<div class="ws-bandw"><div class="ws-band">' + latest + now + '</div></div>\n' + '\n'.join(secs))
     desc = 'Free WoW Forever tools: gear upgrades for every class, a 1-60 quest route, cheapest profession leveling, gold making and class guides.'
     open(os.path.join(PUB, 'index.html'), 'w', encoding='utf-8').write(
         own_page('/', 'WoW Forever tools · jjWoW', desc, body, active_top='home'))

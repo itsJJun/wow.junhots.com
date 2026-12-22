@@ -3492,15 +3492,15 @@ print(json.dumps([
     await pg.goto(BASE, { waitUntil: 'load' });
     await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARLOCK', level: 35 })));
     await pg.reload({ waitUntil: 'load' });
-    const st = () => pg.evaluate(() => ({ h: ((document.querySelector('.ws-start h2') || {}).textContent || '').trim(), cards: [...document.querySelectorAll('.ws-start .ws-steps .ws-card b')].map(b => b.textContent),
+    const st = () => pg.evaluate(() => ({ h: ((document.querySelector('.ws-top .ws-h') || {}).textContent || '').trim()   /* the class and level are the title (22 Dec) */, cards: [...document.querySelectorAll('.ws-start .ws-steps .ws-card b')].map(b => b.textContent),
       top: document.querySelector('.ws-top.has-char .ws-h') ? document.querySelector('.ws-top .ws-h').textContent.trim() : '', c: JSON.parse(localStorage.getItem('wf-char') || '{}') }));
     const before = await st();
     const load = async f => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
       await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
     await load(L60);
-    await until(pg, async () => / 60$/.test((await st()).h));
+    await until(pg, async () => /^Level 60 /.test((await st()).h));
     let a = await st();
-    /Warlock 35/.test(before.h) && /Warlock 60$/.test(a.h) && a.c.level === 60 && !a.cards.some(t => /to 60|Continue your route/.test(t)) && /Gear for your level 60/.test(a.cards.join('|')) && (!a.top || /Level 60/.test(a.top))
+    before.h === 'Level 35 Warlock' && /^Level 60 (\w+ )?Warlock$/.test(a.h) && a.c.level === 60 && !a.cards.some(t => /to 60|Continue your route/.test(t)) && /Gear for your level 60/.test(a.cards.join('|')) && (!a.top || /Level 60/.test(a.top))
       ? ok('mylevel', '/', `level 60 file: "${before.h}" became "${a.h}" (${a.cards.join(' | ')})`) : fail('mylevel', '/', 'after a level 60 file: ' + JSON.stringify({ before: before.h, a }));
     // the same page on another tool reads the new level (Rares reads My character)
     const pr = await (await pg.context().newPage());
@@ -3603,7 +3603,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     let pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(500);
     await until(pg, async () => (await rows(pg)).hid) && !(await pg.$('.ws-scene')) ? ok('alive', '/', 'no prices: the section stays away; a new visitor sees the map') : fail('alive', '/', 'new visitor: ' + JSON.stringify(await rows(pg)));
     await pg.context().close();
-    for (const [w, h] of [[1905, 1000], [1440, 900], [390, 844]]) {
+    for (const [w, h] of [[1905, 1000], [1440, 900], [1280, 900], [1001, 900], [390, 844]]) {
       pg = await open(w, h); await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => localStorage.setItem('wf-char', '{"level":30,"cls":"PALADIN"}')); await pg.reload({ waitUntil: 'load' });
       await until(pg, async () => (await rows(pg)).r.length === 6 && !!(await pg.$('.ws-scene.in')), 8000);
       const s = await rows(pg), a = await pg.evaluate(() => {
@@ -3611,12 +3611,18 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const last = T.map(t => { const c = [...t.children], y = c[c.length - 1].getBoundingClientRect().top; return c.filter(e => e.getBoundingClientRect().top === y).length; });
         return { scene: q('.ws-scene-art').style.backgroundImage, motes: document.querySelectorAll('.ws-motes i').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
           left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], three: [L(T[1].children[1]), L(document.querySelectorAll('.ws-start .ws-card')[1]) + 12], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
-          names: [L(q('.ws-pnr:not([hidden]) b')) - L(q('.ws-pn')), L(q('.ws-nr b')) - L(q('.ws-now'))] }; });
-      const same = v => v.every(x => Math.abs(x - v[0]) <= 1), big = w > 1000;
+          beside: L(q('.ws-now')) > L(q('.ws-pn')) + 9, heads: ['.ws-pn', '.ws-now'].map(x => Math.round(q(x + ' .ws-pnh').getBoundingClientRect().height)), rows: T.map(t => { const y = {}; for (const e of t.children) { const k = Math.round(e.getBoundingClientRect().top); y[k] = (y[k] || 0) + 1; } return new Set(Object.values(y)).size; }),
+          cut: [...document.querySelectorAll('.ws-tc b, .ws-tc small, .ws-tc em, .ws-pnr b')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), title: q('.ws-h').textContent, chg: !!q('.ws-lead .ws-chg') }; });
+      const same = v => v.every(x => Math.abs(x - v[0]) <= 1);
       s.h === 'Prices on the move' && !s.old && s.r.join('|') === 'Test 5 +60%|Test 1 −40%|Test 7 +30%|Test 2 +25%|Test 8 −15%|Test 3 +12%' && /paladin-retribution/.test(a.scene) && a.motes <= 14 && !a.wide
         ? ok('alive', '/', `${w}px: picked class's scene, the six that moved most (${s.r.join(', ')})`) : fail('alive', '/', `${w}px: ${JSON.stringify({ s, a })}`);
-      same([a.top, ...a.left]) && same(a.right) && (!big || (same(a.two) && same(a.three) && same(a.ends) && same(a.names) && a.last.every(n => n > 1)))
-        ? ok('alive', '/', `${w}px: title, columns and cards share their edges, no card alone in a row`) : fail('alive', '/', `${w}px, not aligned: ${JSON.stringify(a)}`);
+      // beside each other: both lists start and end together, on the cards' lines; ten cards are five a row only where the words fit
+      same([a.top, ...a.left]) && same(a.right) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
+        ? ok('alive', '/', `${w}px: title, columns and cards share their edges, both headings one height, full rows, no cut words`) : fail('alive', '/', `${w}px, not aligned: ${JSON.stringify(a)}`);
+      if (w === 1280) {
+        await pg.click('.ws-lead .ws-chg'); const b = await pg.evaluate(() => [document.querySelector('.ws-h').textContent, (document.querySelector('.ws-pick:not([hidden]) [data-l]') || {}).value, !!document.querySelector('.ws-chg')]);
+        a.title === 'Level 30 Paladin' && a.chg && /^Know what to do next/.test(b[0]) && b[1] === '30' && !b[2] ? ok('alive', '/', 'a picked class is the title; Change opens the picker again') : fail('alive', '/', 'picked class: ' + JSON.stringify([a.title, a.chg, b]));
+      }
       await pg.context().close();
     }
     // calm prices say so; old prices are marked
@@ -3647,6 +3653,10 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-top-char.on')), 15000); await pg.waitForTimeout(1500); p = await at(); const cls = await pg.evaluate(() => window.__cls);
     p.hint === 0 && top0 === 'Level 60 Orc Warlock' && cls < 0.02 && !net.includes('b/2-1.emote.bin') ? ok('alive', '/', `next view: your title at once, layout shift ${cls.toFixed(3)}, no second wave, no hint`)
       : fail('alive', '/', 'next view: ' + JSON.stringify({ hint: p.hint, top0, cls, net }));
+    // reduced motion: nothing on the page moves by itself, with the character standing there
+    await pg.emulateMedia({ reducedMotion: 'reduce' }); await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-top-char.on')), 15000); await pg.waitForTimeout(1500);
+    const s1 = await pg.screenshot(); await pg.waitForTimeout(2500); const s2 = await pg.screenshot();
+    s1.equals(s2) ? ok('alive', '/', 'reduced motion: the page and the character stand still') : fail('alive', '/', 'reduced motion: something still moves');
     pg.errs.length || pg.missing.length ? fail('alive', '/', pg.errs.concat(pg.missing).join(' | ')) : ok('alive', '/', 'no script errors, no missing files');
     await pg.context().close();
   }
