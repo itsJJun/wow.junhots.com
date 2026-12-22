@@ -41,7 +41,7 @@ section { margin-top: 16px; }
 /* the price and who sells it are never cut: they take the next line whole */
 #next .card > .el.facts { flex-wrap: wrap; gap: 2px 12px; } #next .facts > .ell { overflow: visible; white-space: normal; }
 #next .el > .chip { min-height: 0; } @media (max-width: 899px) { #next .card > .nm { white-space: normal; line-height: 1.25; } }
-#next .meter > b { min-width: 40px; font-variant-numeric: tabular-nums; }
+#next .meter > b { min-width: 38px; font-variant-numeric: tabular-nums; } #next .meter > b + .muted { margin-left: -4px; } #next .meter > .tr { flex: none; width: 60px; } @media (max-width: 420px) { #next .meter > .tr { width: 44px; } }
 .card > .fx { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rank { font: 600 12px var(--mono); color: var(--muted); min-width: 20px; padding-top: 6px; }
 .meter { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
@@ -166,6 +166,24 @@ input, select, textarea { color-scheme: inherit; }
 tbody tr:not(.wf-open):not(.wf-peek) td.wh { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
 tbody tr:not(.wf-open):not(.wf-peek) .fx2 { display: none; }
 .card { align-self: start; }
+/* phones: every formula is a short card like "What to get next" above: name, skill and requests, formula, mats; nothing cut at the edge */
+@media (max-width: 700px) {
+  .tablebox:has(#rows) { border: 0; background: none; border-radius: 0; box-shadow: none; padding: 0; }
+  .tablebox:has(#rows) :is(table, thead, tbody) { display: block; } #rows { display: grid !important; gap: 6px; }
+  .tablebox:has(#rows) thead tr { display: flex; justify-content: space-between; gap: 4px 8px; padding: 0; } .tablebox:has(#rows) thead tr::before { content: 'Sort'; font-size: 12px; color: var(--muted); padding: 6px 0; } .tablebox:has(#rows) thead { position: sticky; top: 0; z-index: 2; background: var(--bg); } .tablebox.tablebox.tablebox:has(#rows)::after { background: linear-gradient(to top, var(--bg), transparent); } .tablebox:has(#rows) thead th { position: static; background: none; color: var(--ink); padding: 6px 0; border: 0; white-space: nowrap; font-size: 12px; } .tablebox:has(#rows) thead th:is([data-s=src], :last-child) { display: none; }
+  #rows tr:not(.grp) { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; padding: 9px 11px 9px 49px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  #rows tr:not(.grp) > td { display: block; padding: 0; border: 0; background: none; text-align: left; min-width: 0; max-width: none; white-space: normal; overflow: visible; font-size: 12.5px; }
+  #rows tr.grp { display: block; } #rows tr.grp > td { display: block; border: 0; }
+  #rows td.en { order: 1; flex: 0 0 100%; font-size: 13.5px !important; } #rows td.en > .ic { position: absolute; left: 10px; top: 10px; width: 30px; height: 30px; margin: 0; }
+  #rows .chip { min-height: 0; }
+  #rows td.sk { order: 2; } #rows td.sk::before { content: 'Skill '; color: var(--muted); }
+  #rows td.rq { order: 3; flex: 1; font-weight: 600; } #rows td.rq::after { content: ' of requests'; font-weight: 400; color: var(--muted); } #rows td.rq:has(> .muted) { visibility: hidden; }
+  #rows td.fc { order: 4; flex: 0 0 100%; } #rows td.fc::before { content: 'Formula: '; color: var(--muted); }
+  #rows td.wh { order: 5; flex: 0 0 100%; color: var(--muted); } #rows tr.k-trainer:not(.wf-open) > td.wh { display: none; }
+  #rows td.mt { order: 6; flex: 1; } #rows td.mt::before { content: 'Mats: '; color: var(--muted); } #rows tr:not(.wf-open) td.mt > .mats { display: none; } #rows tr.wf-open td.mt { flex: 0 0 100%; }
+  #rows td.hm { order: 7; margin: -6px 0 -6px auto; display: flex !important; align-items: center; gap: 0 8px; }
+  #rows td.hm:has(> input)::before { content: 'I have it'; order: 1; color: var(--muted); } #rows td.hm > .mac { order: 2; margin-left: 6px; }
+}
 /* revealed class split fills the rest of the share line; the bar has a fixed width so nothing moves */
 .meter .tr { flex: 0 0 110px; } .meter .who { flex: 1 1 0; min-width: 0; contain: inline-size; -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); flex-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -748,7 +766,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </div>
 
   <section>
-    <div class="shead"><h2>What to get next</h2><span class="muted small" title="Share = of all enchant requests from Horde players. Tick &quot;I have it&quot; or load your recipes to drop one.">% = share of requests</span></div>
+    <div class="shead"><h2>What to get next</h2><span class="muted small" title="Which enchant each class wants at each level, times how many Horde players there are and what they can pay">Share of requests is our estimate from the classes and levels of Horde players. Tick "I have it" to drop one.</span></div>
     <div class="cols3" id="next"></div>
   </section>
 
@@ -1161,9 +1179,11 @@ function sellerTag(e, html) {
   const p = e.f.where.split(', '), at = n => { const i = p.findIndex(x => x.split(' / ').map(y => y.trim()).includes(n)); return i >= 0 && p[i + 1] ? n + ' (' + p[i + 1] + ')' : n; };
   return npcTag(n[0], html, 'Sells ' + e.f.item + (n.length > 1 ? '. Also sold by ' + n.slice(1).map(at).join(', ') : ''));
 }
+const pctTxt = r => r.pct < .05 ? '&lt;0.1%' : r.pct.toFixed(1) + '%';   // never "0.0% of requests"
 function srcText(e) {
   const f = e.f;
   if (f.kind === 'trainer') return trainerText(e);
+  if (f.kind === 'drop' && !f.ah) return f.where.replace(/: buy on the AH$/, '');   // (none on the auction house today: the price column says so)
   return f.where + (f.kind === 'favor' && f.rep ? ' · ' + f.rep : '');
 }
 function skillChip(e) {
@@ -1185,7 +1205,7 @@ function card(e, r, i) {
   return `<div class="card${have ? ' have' : ''}">${i === 1 && e.learn <= S.skill ? '<span class="hl-tag learn hl-corner">Learn first</span>' : ''}
     <span class="rank">${i}</span><img class="ic lg" src="${ICONS[SLOT[e.cat][1]]}" alt=""><span class="nm" title="${esc(e.n)}">${esc(e.n)}</span>
       ${known(e) ? '<span class="kn-chip havebox" title="From your recipe file">Known</span>' : `<label class="havebox"><input type="checkbox" data-have="${e.id}" ${have ? 'checked' : ''}>I have it</label>`}
-    <div class="el meter"><b>${r.pct.toFixed(1)}%</b><span class="tr"><i style="width:${Math.min(100, r.pct * 8)}%"></i></span>${e.new ? '<span class="chip new">New in Forever</span>' : ''}</div>
+    <div class="el meter"><b>${pctTxt(r)}</b><span class="muted">of requests</span><span class="tr"><i style="width:${Math.min(100, r.pct * 8)}%"></i></span>${e.new ? '<span class="chip new">New in Forever</span>' : ''}</div>
     <div class="el facts">${skillChip(e)}${ENG.hard(e) ? '<span class="chip hard">Hard to get</span>' : ''}<span class="ell"><span class="muted">Formula:</span> ${sellerTag(e, fc.html)}</span></div>
     <div class="el facts"><span class="ell"><span class="muted">Mats:</span> ${money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
     <div class="el whol">${whoHtml(r)}</div>
@@ -1239,19 +1259,19 @@ function row(e) {
   {
     const r = R[e.id], have = isHave(e);
     const mats = e.mats.map(m => `${m[2]}x ${esc(m[1])}`).join(', ');
-    return `<tr class="${have ? 'have' : ''}"><td class="num">${e.learn <= S.skill ? `<span style="color:var(--good)">${e.learn}</span>` : e.learn}</td>
+    return `<tr class="${have ? 'have ' : ''}k-${e.f.kind}"><td class="num sk">${e.learn <= S.skill ? `<span style="color:var(--good)">${e.learn}</span>` : e.learn}</td>
       <td class="en"><img class="ic" src="${ICONS[SLOT[e.cat][1]]}" alt=""> <b>${esc(e.n)}</b> ${e.new ? '<span class="chip new">New</span>' : ''}${ENG.hard(e) ? ' <span class="chip hard">Hard</span>' : ''}<div class="mats fx2" title="${esc(e.txt)}">${esc(fx(e))}</div></td>
-      <td class="wh">${srcHtml(e)}</td><td>${fcost(e).html}</td>
+      <td class="wh">${srcHtml(e)}</td><td class="fc">${fcost(e).html}</td>
       <td class="num mt" title="${esc(mats)}">${money(e.cost)}${e.est ? '<span class="muted">*</span>' : ''}<div class="mats">${esc(mats)}</div></td>
-      <td class="num">${r ? r.pct.toFixed(1) + '%' : '<span class="muted">·</span>'}</td>
-      <td>${known(e) ? '<span class="kn-chip" title="From your recipe file">Known</span>' : `<input type="checkbox" data-have="${e.id}" ${have ? 'checked' : ''}>`}${MACRO.slotOf(e.full) ? ` <button class="mac" data-mac="${e.id}" title="Copy trade-window macro">Macro</button>` : ''}</td></tr>`;
+      <td class="num rq">${r ? pctTxt(r) : '<span class="muted">·</span>'}</td>
+      <td class="hm">${known(e) ? '<span class="kn-chip" title="From your recipe file">Known</span>' : `<input type="checkbox" data-have="${e.id}" ${have ? 'checked' : ''}>`}${MACRO.slotOf(e.full) ? ` <button class="mac" data-mac="${e.id}" title="Copy trade-window macro">Macro</button>` : ''}</td></tr>`;
   }
 }
 function renderPop() {
   const tot = D.classes.reduce((s, c) => s + c.n, 0);
   $('#pop').innerHTML = D.classes.slice().sort((a, b) => b.n - a.n).map(c => `<div><img class="ic" src="${CLS_IC(c.name)}" alt="">${c.name}<span class="tr"><i style="width:${(100 * c.n / tot) * 6}%"></i></span><b>${(100 * c.n / tot).toFixed(1)}%</b></div>`).join('');
   const L = D.levels, sum = (a, b) => L.slice(a - 1, b).reduce((s, x) => s + x, 0), all = sum(1, 60);
-  $('#popnote').textContent = `${tot.toLocaleString()} ${D.fac || 'Horde'} characters sampled · levels: ` + [[10, 19], [20, 29], [30, 39], [40, 49], [50, 60]].map(([a, b]) => `${a}-${b} ${Math.round(100 * sum(a, b) / all)}%`).join(', ');
+  $('#popnote').textContent = `${tot.toLocaleString()} ${D.fac || 'Horde'} characters counted ${new Date(D.census + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · levels: ` + [[10, 19], [20, 29], [30, 39], [40, 49], [50, 60]].map(([a, b]) => `${a}-${b} ${Math.round(100 * sum(a, b) / all)}%`).join(', ');
 }
 function seg(id, key) {
   const el = $(id);
