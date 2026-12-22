@@ -246,26 +246,35 @@
         meta.draws.forEach(function (d) { if (!on0.has(d.geoset)) return; for (var i = d.start; i < d.start + d.count; i++) { var v = body.idx[i] * 3; for (var k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], S.P[v + k]); bb[3 + k] = Math.max(bb[3 + k], S.P[v + k]); } } });
         body.pbox = bb;
       }
-      // worn models (shoulders, helm, weapons) can stick out past the body: fit them too (21 Dec, transmog: Felheart horns
-      // were cut off). Plain gear keeps the old framing: room of 16% of the body above the head, 10% under the feet.
+      // worn models can stick out past the body (21 Dec, transmog: Felheart horns were cut off). The camera fits the body with
+      // its helm and shoulders (room of 16% of the body above the head, 10% under the feet, as for plain gear); weapons don't
+      // shrink the character (22 Dec, designer: Jun's Soul Harvester drove the fit and the body filled half the card). A weapon
+      // may grow the view until the body is 70% of the card, reaching to 3% under the top edge; longer, its tip crops.
       if (!look.box) {
-        var u = body.pbox.slice();
+        var u = body.pbox.slice(), wt = -1e9;
         look.parts.forEach(function (p) {
-          var m = partM(p, G), q = p.M.bb; if (!q || q[0] > q[3]) return;
+          var m = partM(p, G), q = p.M.bb, arm = p.at === 11 || p.at === 5 || p.at === 6; if (!q || q[0] > q[3]) return;
           for (var n = 0; n < 8; n++) {
             var x = q[n & 1 ? 3 : 0], y = q[n & 2 ? 4 : 1], z = q[n & 4 ? 5 : 2];
-            for (var i = 0; i < 3; i++) { var t = m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]; u[i] = Math.min(u[i], t); u[3 + i] = Math.max(u[3 + i], t); }
+            for (var i = 0; i < 3; i++) {
+              var t = m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i];
+              if (arm) { u[i] = Math.min(u[i], t); u[3 + i] = Math.max(u[3 + i], t); } else if (i === 2) wt = Math.max(wt, t);
+            }
           }
         });
-        look.box = u;
+        look.box = u; look.wtop = wt;
       }
-      var b = body.pbox, u = look.box, H = b[5] - b[2], top = Math.max(b[5] + H * 0.16, u[5] + H * 0.04), bot = b[2] - H * 0.10;
+      var b = body.pbox, u = look.box, H = b[5] - b[2], bot = b[2] - H * 0.10, top = Math.max(b[5] + H * 0.16, u[5] + H * 0.04);
+      if (look.wtop > top) top = Math.max(top, Math.min(bot + H / 0.70, bot + (look.wtop - bot) / 0.97));
       var hgt = top - bot, cz = (top + bot) / 2, fov = 0.5, a = w / h;
       var wide = Math.max(b[4] - b[1], Math.min(u[4] - u[1], u[3] - u[0]));
       var dist = Math.max(hgt / 2 / Math.tan(fov / 2), wide * 0.75 / a / Math.tan(fov / 2)) * 1.02;
-      // a model nearer the camera than the body's middle looks bigger: keep its top in view at any turn
+      // a helm or shoulder nearer the camera than the body's middle looks bigger: keep its top in view at any turn
       var r = Math.max(Math.abs(u[0]), Math.abs(u[3]), Math.abs(u[1]), Math.abs(u[4]));
       if (u[5] > b[5]) dist = Math.max(dist, r + (u[5] + H * 0.04 - cz) / Math.tan(fov / 2));
+      // where the feet and the body's middle land on screen, for the page's ground shadow and glow (site.css --fy, --by)
+      var tf = Math.tan(fov / 2), fy = Math.round((0.5 - (b[2] - cz) / (dist * tf) / 2) * 1000) / 10, by = Math.round((0.5 - ((b[2] + b[5]) / 2 - cz) / (dist * tf) / 2) * 1000) / 10;
+      if (fy !== st.fy || by !== st.by) { st.fy = fy; st.by = by; cv.style.setProperty('--fy', fy + '%'); cv.style.setProperty('--by', by + '%'); }
       var c = Math.cos(st.yaw), s = Math.sin(st.yaw);
       gl.useProgram(pr); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.tex, 0);
       gl.uniformMatrix4fv(U.mvp, false, mul(persp(fov, a, 0.1, 100), [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, -cz, -dist, 1]));
