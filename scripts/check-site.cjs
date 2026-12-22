@@ -2981,6 +2981,32 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- routelook: designer, 22 Dec: the route map has no "+N" text, two stops on one spot show a second pin behind; "You are
+  //      here" is words; the list's small lines are 12 px or more; every on/off switch is wider than tall with its knob inside (the shared 20 px tick
+  //      box squashed them), the fold arrows share one right edge, and a step's XP stands level with its words ----
+  console.log('routelook: map pins, small lines');
+  {
+    const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await cx.newPage();
+    await pg.goto(BASE + 'level-route/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.stop.here') && !!document.querySelector('.pin')), 15000);
+    const l = await pg.evaluate(() => {
+      return {
+        plus: [...document.querySelectorAll('.pin text')].map(e => e.textContent).filter(t => /^\+/.test(t)), two: document.querySelectorAll('.pin.later circle.two').length, bigTwo: document.querySelectorAll('.pin:not(.later) circle.two').length,
+        here: document.querySelector('.stop.here .herebadge').textContent, hbg: getComputedStyle(document.querySelector('.stop.here .herebadge')).backgroundColor,
+        small: [...document.querySelectorAll('.stop .where, .stop li small, .stop li.npch')].map(e => parseFloat(getComputedStyle(e).fontSize)).filter(v => v < 12).length }; });
+    !l.plus.length && l.two && !l.bigTwo ? ok('routelook', '/level-route/', `no "+N" on the map, ${l.two} pins with a second one behind`) : fail('routelook', '/level-route/', 'map: ' + JSON.stringify([l.plus, l.two, l.bigTwo]));
+    l.here === 'You are here' && /rgba\(0, 0, 0, 0\)|transparent/.test(l.hbg) && !l.small ? ok('routelook', '/level-route/', '"You are here" in words, small lines 12 px or more') : fail('routelook', '/level-route/', JSON.stringify([l.here, l.hbg, l.small]));
+    const c = await pg.evaluate(() => {
+      const wrap = document.getElementById('optWrap'); if (wrap) wrap.classList.remove('hidden');   // (the far-off switch too, shown only on some routes)
+      const mid = e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getClientRects()[0]; return b ? (b.top + b.bottom) / 2 : null; };
+      return { sw: [...document.querySelectorAll('.optsw input')].map(e => { const k = getComputedStyle(e, '::after'); return { w: e.offsetWidth, h: e.offsetHeight, in: parseFloat(k.left) + parseFloat(k.width) <= e.offsetWidth && parseFloat(k.top) + parseFloat(k.height) <= e.offsetHeight }; }),
+        ar: ['dunSec', 'routeSec'].map(id => Math.round(document.querySelector('#' + id + ' h2 .wf-fold').getBoundingClientRect().right)),
+        xp: [...document.querySelectorAll('.stop li')].filter(l => l.offsetParent && l.querySelector('.xp') && mid(l.querySelector('.xp'))).map(l => Math.abs(mid(l.querySelector('.xp')) - mid(l.querySelector(':scope > span')))) }; });
+    c.sw.length && c.sw.every(x => x.w > x.h && x.in) && c.ar[0] === c.ar[1] ? ok('routelook', '/level-route/', `switches ${c.sw[0].w}x${c.sw[0].h}, knob inside; fold arrows on one edge`) : fail('routelook', '/level-route/', 'switches and arrows: ' + JSON.stringify([c.sw, c.ar]));
+    c.xp.length && Math.max(...c.xp) < 2 ? ok('routelook', '/level-route/', `the XP stands level with the words on ${c.xp.length} steps`) : fail('routelook', '/level-route/', 'XP off by ' + Math.max(0, ...c.xp).toFixed(1) + ' px on ' + c.xp.length + ' steps');
+    await cx.close();
+  }
+
   // ---- seaspots: quest people off the zone map stand at their real spot, the Guide's (board 13 Dec: Sebastian Jurgens' oil rig) ----
   console.log('seaspots: NPC cards, quest pages and the world map agree with the Guide on people off the zone map');
   {
