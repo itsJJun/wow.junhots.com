@@ -516,6 +516,17 @@ def older(addon_dir, rep, res, svs=(), player=None, set_dir=None):
 
 # ---------------------------------------------------------------- together
 # live checks for named contracts: (caller, glob.member, what must hold) run after the full-set login and presses
+def login_order(dirs, rep, wrap, known, involved, svs=(), player=None):
+    """The same login with the addons hearing each event the other way round. The game promises no order between
+    addons, so one that calls a partner at login must cope with a partner that has not logged in yet."""
+    _, game, _ = boot(dirs, svs=svs, player=player, wrap=wrap, rep=rep, pre='local GAME = ...; GAME.lastFirst = true')
+    for what, k, err in errors_of(game):
+        whose = re.match(r'([^/]+)/', k)   # (only the addon whose own line breaks: its owner has the fix)
+        if k not in known and whose and involved(whose.group(1)):
+            rep.warn(f'login order ({what}): {k}  [only when the addons log in the other way round: the partner calls it '
+                     f'before this addon\'s own PLAYER_LOGIN. Make your saved tables at ADDON_LOADED, or answer nil until then]')
+
+
 def full(set_dir, rep, res, only=None, svs=(), player=None):
     """All addons of set_dir at once. only: report only what involves this addon (gate.py's view)."""
     dirs = [d for d in CT.addons_in(set_dir).values() if is_ours(os.path.basename(d))]
@@ -537,6 +548,7 @@ def full(set_dir, rep, res, only=None, svs=(), player=None):
         if involved(*sides):
             rep.err(f'together (caught by the addon itself, so the player only sees "something went wrong"): {k}')
     # 2. every member a caller uses is there in the partner
+    login_order(dirs, rep, wrap, {k for _, k, _ in errors_of(game)}, involved, svs, player)
     surface = {}
     for g in wrap:
         s = game.Surface(g)
@@ -758,8 +770,11 @@ CHECKS = [
 #                         after the step is done both follow the next step.
 #   Guide + Map:          the glow is there without Travel, and follows too.
 #   Map alone:            no glow, no Lua error.
+#   A step that is no quest (buy from a vendor, board 22 Dec): no glow, but the Guide's own numbered pin on its spot,
+#                         with and without Travel.
 # (The stand-in's map positions all sit on the player's spot; here every map spot is worked out from yards on a
-# straight scale round the player, so a step somewhere else is somewhere else on the map too.)
+# straight scale round the player, Winterspring's 7100 x 4733 yd, so a step somewhere else is somewhere else on the
+# map too.)
 STOP_PRE = r"""
 local GAME = ...
 local G = GAME.G
@@ -768,13 +783,13 @@ local function xy(v) if v and v.GetXY then return v:GetXY() end; return v and v.
 G.C_Map.GetMapPosFromWorldPos = function(c, v, id)
   local sp, wx, wy = GAME.spot, xy(v)
   if not (wx and wy) then return nil end
-  return id or sp.map, V(sp.x - (wy - sp.wy) / 3850, sp.y - (wx - sp.wx) / 2570)
+  return id or sp.map, V(sp.x - (wy - sp.wy) / 7100, sp.y - (wx - sp.wx) / 4733)
 end
 do local c = G.WorldMapFrame:GetCanvas(); if not ((c:GetWidth() or 0) > 0) then c:SetSize(998, 640) end end
 G.C_Map.GetWorldPosFromMapPos = function(id, p)
   local sp, x, y = GAME.spot, xy(p)
   if not (x and y) then return nil end
-  return sp.inst, V(sp.wx - (y - sp.y) * 2570, sp.wy - (x - sp.x) * 3850)
+  return sp.inst, V(sp.wx - (y - sp.y) * 4733, sp.wy - (x - sp.x) * 7100)
 end
 """
 STOP_LOOK = r"""function(GAME, G)
@@ -804,9 +819,16 @@ STOP_LOOK = r"""function(GAME, G)
   local wm = G.WorldMapFrame
   local function under(f) local x = f; while type(x) == "table" and x.__kind do if x == wm then return true end; x = x.__parent end; return false end
   out.marks, out.travel = {}, 0
+  local nowW   -- the Guide's numbered pins on the world map (buttons that carry their stop): the stop you are at is the widest
   for _, f in ipairs(GAME.Frames()) do
     if GAME.Visible(f) then
       if f.jkind == "qhere" and f.jx and f.jy then out.marks[#out.marks + 1] = { x = f.jx, y = f.jy } end
+      local st = f.__addon == "JunhotsGuide" and f.__kind == "Button" and rawget(f, "st")
+      if type(st) == "table" and type(st.place) == "table" and st.place.wx and under(f) and (not nowW or f:GetWidth() > nowW) then
+        local pt = (f.__pts or {}).CENTER
+        nowW = f:GetWidth()
+        out.num = { wx = st.place.wx, wy = st.place.wy, x = pt and tonumber(pt[3]) or -1, y = pt and -(tonumber(pt[4]) or 1) or -1 }
+      end
       -- (the path: lines and dots on Travel's map layer; its place pins are buttons, with their own art)
       if f.__addon == "JunhotsTravel" and (f.__kind == "Texture" or f.__kind == "Line") and not (f.__parent and f.__parent.__kind == "Button")
         and under(f) then out.travel = out.travel + 1 end
@@ -864,10 +886,35 @@ def _stop_mark(o, here):
     return best
 
 
+def _stop_number(lua, game, say, rep, step):
+    """A step with no quest pin: the Guide's own numbered pin must sit on it. step: {'name', 'x', 'y'} in world yards,
+    as Travel's goal gave it."""
+    _stop_show(lua, game, lua.eval('function(G) return G.C_Map.GetBestMapForUnit("player") end')(game.G))
+    o = _stop_look(lua, game)
+    num = o.get('num')
+    at = lua.eval('function(G, x, y) local _, v = G.C_Map.GetMapPosFromWorldPos(1, G.CreateVector2D(x, y)); return v:GetXY() end')(
+        game.G, step['x'], step['y'])
+    if not (0 <= at[0] <= 1 and 0 <= at[1] <= 1):
+        rep.note(say + f': the Guide\'s step "{step["name"]}" is no quest and off the map the stand-in character stands on; not checked')
+        return
+    if not num:
+        rep.err(say + f': the Guide\'s step "{step["name"]}" is no quest, so it has no glow, and the Guide draws no numbered pin '
+                'for it on the world map either: the map does not show where to go. Fix in JunhotsGuide (its map layer), or in '
+                'JunhotsMap if that hides the pin')
+        return
+    off = ((num['x'] - at[0] * o['W']) ** 2 + (num['y'] - at[1] * o['H']) ** 2) ** 0.5
+    if off > max(4, 0.01 * o['W']):
+        rep.err(say + f': the Guide\'s numbered pin is {off:.0f} px from its step "{step["name"]}" on the world map. '
+                'Fix in JunhotsGuide: its map layer')
+        return
+    rep.note(say + f': the step "{step["name"]}" is no quest: no glow, and the Guide\'s numbered pin is on its spot')
+
+
 def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
     """The three set-ups above. Errors name the addon that has to change; a step the stand-in can't reach is a note."""
     adds = {n: d for n, d in CT.addons_in(set_dir).items() if is_ours(n)}
     say = lambda s: f'together (map shows the guide\'s step, {s})'
+    plain = None     # the step the first set-up found when it is no quest (where Travel's goal is)
     stepped = None   # the step the first set-up found (the same character must have it in the next)
     for setup in STOP_SETUPS:
         if not set(setup) <= set(adds):
@@ -906,8 +953,10 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
                 rep.err(say(name) + f': the Guide\'s step (Travel goal "{g["name"]}") has a quest pin (quest {p["q"]}, '
                         f'{p["kind"]}), but QuestPins does not mark it here = true: the Map cannot show it. Fix in JunhotsGuide')
             elif g:
-                rep.warn(say(name) + f': the Guide\'s step (Travel goal "{g["name"]}") is not a quest pin, so the Map has '
-                         'nothing to mark for it (a gap: only Travel shows it)')
+                plain = g
+                _stop_number(lua, game, say(name), rep, g)
+            elif plain:   # (the same character: with Travel there the step was no quest)
+                _stop_number(lua, game, say(name), rep, plain)
             elif stepped:
                 rep.err(say(name) + f': with Travel there the Guide marked its step (quest {stepped["q"]}); without it, '
                         'no QuestPins pin is marked here = true. Fix in JunhotsGuide: the step must not need Travel')
