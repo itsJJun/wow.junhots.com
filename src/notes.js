@@ -155,8 +155,7 @@ const NICK = [[/^Dungeons/, 'Dungeons'], [/^Enemies/, 'Enemies'], [/^Player vers
 const nick = a => (NICK.find(n => n[0].test(a)) || [0, a])[1];
 // the words past the first 76 letters are left out on phones, so two lines never end in half a word
 const words = s => { if (s.length <= 76) return esc(s); const i = s.slice(0, s.lastIndexOf(' ', 76)).replace(/[,;:]$/, '').length; return esc(s.slice(0, i)) + '<span class="far">' + esc(s.slice(i)) + '</span>'; };
-const row = (attr, cls, name, d, u, line) => '<a class="ws-pnr"' + attr + ' href="' + link(u, d) + '"' + out + ' title="' + esc(line) + '">'
-  + '<span class="ic">' + (cls ? '<img src="/assets/icons/classicon_' + cls.toLowerCase() + '.webp" alt="" width="28" height="28" loading="lazy">' : '') + '</span>'
+const row = (attr, name, d, u, line) => '<a class="ws-pnr"' + attr + ' href="' + link(u, d) + '"' + out + ' title="' + esc(line) + '">'
   + '<span class="nm"><b>' + esc(name) + '</b> <time datetime="' + d + '">' + short(d) + '</time></span><span class="tx">' + words(line) + '</span></a>';
 
 export function renderNotes(v) {
@@ -170,7 +169,7 @@ export function renderNotes(v) {
   for (const a of other) { if (a[3][0]) first.push(['', nick(a[0]), by(a[3][0])]); more.push(...a[3].slice(1).map(l => ['', nick(a[0]), by(l)])); }
   const rows = first.concat(more).slice(0, ROWS + 2);
   return '<div class="ws-pnh"><h2>Blizzard patch notes</h2><span data-read="' + v.read + '">newest ' + short(top.d) + ', ' + n1(top.n) + '</span><a href="' + link(top.u) + '"' + out + '>All on Blizzard’s site</a></div>'
-    + Object.entries(v.cls).map(([c, [d, , u, line]]) => row(' data-me="' + c + '" hidden', c, c, d, u, line)).join('')
-    + rows.map((x, i) => row((x[0] ? ' data-c="' + x[0] + '"' : '') + (i >= ROWS ? ' hidden' : ''), x[0], x[1], top.d, top.u, x[2])).join('')
+    + Object.entries(v.cls).map(([c, [d, , u, line]]) => row(' data-me="' + c + '" hidden', c, d, u, line)).join('')
+    + rows.map((x, i) => row((x[0] ? ' data-c="' + x[0] + '"' : '') + (i >= ROWS ? ' hidden' : ''), x[1], top.d, top.u, x[2])).join('')
     + (rest.length ? '<div class="ws-pne"><span>Earlier</span>' + rest.slice(0, 3).map(x => '<a href="' + link(x.u, x.d) + '"' + out + '>' + short(x.d) + ', ' + n1(x.n) + '</a>').join('') + '</div>' : '');
 }
