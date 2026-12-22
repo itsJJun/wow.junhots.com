@@ -563,18 +563,28 @@ def build_home(updates):
     latest = notes_section()
     # what the auction house does right now: filled by site.js homeNow from /api/blizm; taken away without it
     now = '<section class="ws-sec ws-now"><div class="ws-pnh"><h2>Prices on the move</h2></div><div class="ws-nrows"></div></section>'
-    # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
-    body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
+    # top: the nine classes' scenes take turns for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
+    body = ('<section class="ws-top has-scene"><div class="ws-scene in" aria-hidden="true"></div>'   # (site.js scene() paints it)
             '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn, <span class="hv">click</span><span class="tp">tap</span> for an emote</span></div>'
             '<div class="ws-top-main">'
             '<h1 class="ws-h">Know what to do next, from level 1 to 60</h1>'
-            '<p class="ws-lead">Quest route, gear upgrades, professions and gold, for your class. Saved in your browser.</p>'
+            '<p class="ws-lead">Quest route, gear upgrades, professions and gold, for your class.</p>'
             '<div class="ws-pick" hidden></div></div></section>\n'
             '<section class="ws-sec ws-start"><h2>Start here</h2><div class="ws-steps">%s</div></section>\n' % step_html +
+            HOME_FIRST +
             '<div class="ws-bandw"><div class="ws-band">' + latest + now + '</div></div>\n' + '\n'.join(secs))
     desc = 'Free WoW Forever tools: gear upgrades for every class, a 1-60 quest route, cheapest profession leveling, gold making and class guides.'
     open(os.path.join(PUB, 'index.html'), 'w', encoding='utf-8').write(
         own_page('/', 'WoW Forever tools · jjWoW', desc, body, active_top='home'))
+
+
+# Home, before its first paint: the title and place of last time (site.js homeTop and startHere do the rest), so nothing on the page jumps
+HOME_FIRST = """<script>try { (function (L, q) { var t = q('.ws-top'), h = q('.ws-h'), d = q('.ws-lead'), J = function (k) { return JSON.parse(L.getItem(k) || '{}') || {}; }, o = J('ws.top'), c = J('wf-char');
+t.t0 = [h.textContent, d.textContent];
+if (J('ws.files').snap) { t.classList.add('has-char'); q('.ws-top-char').hidden = false; q('.ws-top-main').appendChild(q('.ws-start')); if (o.k) { h.textContent = o.h; d.textContent = o.lead; } }
+else if (c.cls && +c.level) { t.classList.add('set'); h.textContent = 'Level ' + +c.level + ' ' + c.cls.charAt(0) + c.cls.slice(1).toLowerCase(); d.textContent = 'Your quests, gear and gold.'; }
+})(localStorage, function (s) { return document.querySelector(s); }); } catch (e) {}</script>
+"""
 
 
 def notes_section():
