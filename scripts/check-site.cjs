@@ -629,11 +629,11 @@ print(json.dumps([
     } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
     await pg.context().close();
   }
-  // the 14 days of AH history (~900 KB a house) only on pages that draw them (6 Dec): recipe, item list, Best gear and
-  // Waylaid Crates use the hourly prices alone; an item page's price chart asks for the history
+  // the 14 days of AH history (~900 KB a house) only on pages that use them (6 Dec): the item list, Best gear and Waylaid
+  // Crates use the hourly prices alone; an item page's price chart asks for the history, and since 22 Dec recipes (profit from the usual price)
   {
     const bad = [];
-    for (const [p, want] of [['recipe/2385', false], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
+    for (const [p, want] of [['recipe/2385', true], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
       const pg = await newPage(), got = { raw: 0, hist: 0 };
       pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizhs?[?/]/.test(u)) got.hist++; });
       await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
@@ -4584,11 +4584,12 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const r = await pg.evaluate(([UN, zero, STUCK, GOOD, f]) => {
         const T = eval(f), R = [...document.querySelectorAll('#rows > tr')], at = id => R.findIndex(e => e.dataset.id === String(id)), g = R.findIndex(e => e.classList.contains('grp') && /May not sell/.test(e.innerText));
         const cell = id => T(document.querySelector('#rows tr[data-id="' + id + '"]')); (document.querySelector('#rows tr[data-id="' + UN + '"]') || document.body).click();
-        return { picks: [...document.querySelectorAll('#picks .pick')].map(e => [T(e.querySelector('.name')), T(e.querySelector('.big'))]), g, at: [UN, zero, STUCK].map(at), good: at(GOOD), row: cell(GOOD), un: cell(UN), zero: cell(zero), box: T(document.querySelector('#rows .mvbox')), limits: T(document.querySelector('#rows .alarmrow')) };
+        return { picks: [...document.querySelectorAll('#picks .pick')].map(e => [T(e.querySelector('.name')), T(e.querySelector('.big')), T(e.querySelector('.cs')), (e.querySelector('.cs [title]') || {}).title || '', e.querySelector('.cs') ? e.querySelector('.cs').getClientRects().length && e.offsetHeight : 0]), g, at: [UN, zero, STUCK].map(at), good: at(GOOD), row: cell(GOOD), un: cell(UN), zero: cell(zero), box: T(document.querySelector('#rows .mvbox')), limits: T(document.querySelector('#rows .alarmrow')) };
       }, [UN, zero, STUCK, GOOD, txt]);
       const bad = [];
       if (!r.picks.length || r.picks[0][0] !== nm(GOOD)) bad.push('first best craft'); if (r.picks.some(x => [UN, zero, STUCK].some(i => x[0] === nm(i)))) bad.push('a craft with no known sales is "best"');
       if (!/^\+9g/.test(r.picks[0] && r.picks[0][1].replace(/ /g, '')) || !/usually 10g/.test(r.row.replace(/ (?=g)/g, ''))) bad.push('profit not from the usual price');
+      if (!/^Costs .*about 5 sold a day$/.test(r.picks[0] && r.picks[0][2]) || !/whole region/.test(r.picks[0][3]) || r.picks.some(x => !/^Costs \d/.test(x[2])) || new Set(r.picks.map(x => x[4])).size > 1) bad.push('cost and sold a day on every card');
       if (r.g < 0 || r.good > r.g || r.at.some(i => i < r.g)) bad.push('May not sell group'); if (!/Unsure/.test(r.un) || !/No sales/.test(r.zero)) bad.push('tags');
       if (/nothing to judge by/.test(r.box) || !/TSM recorded no sales/.test(r.box) || !/Most listed Gone/.test(r.box) || !/2 listed now/.test(r.un)) bad.push('the opened recipe'); if (!/may not sell/.test(r.limits)) bad.push('list on AH praised');
       said(p, !bad.length, { bad, r }, `best is ${nm(GOOD)} at its usual price; ${nm(UN)}, ${nm(zero)} and ${nm(STUCK)} stand under "May not sell"; the opened recipe says one thing`);
