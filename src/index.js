@@ -15,6 +15,7 @@
 //   bliz:h:<region>      and 14 days of history: bundles posted by the GitHub job scripts/blizzard_prices.py (src/bliz.js)
 //   bliz:s:<region>      the same history in 100 shards per house (item id % 100), read one at a time by /api/blizhs
 //   bliz:latest          (old) the first version's prices for US house 113 only, until the bundles arrive
+//   notes, notes:try     Home's Patch notes: which days, areas and classes Blizzard's hotfix post lists (src/notes.js)
 //   fah:<house>:<slot>   hourly prices from Forever AH (Blizzard's auction data), one slot of the market table each (src/fah.js)
 // Secrets (set in the Cloudflare dashboard, never in the repo): ADMIN_PASSWORD, TURNSTILE_SECRET.
 // Variable: TURNSTILE_SITEKEY (public, shown to the browser).
@@ -26,6 +27,7 @@ import { dbPage } from './dbpage.js';
 import { refreshFah, fahPrices } from './fah.js';
 import { storeBundle, section, shard, houses, parseHouse, kickPriceJob } from './bliz.js';
 import { kickOwnWeights } from './ownweights.js';
+import { notesAnswer, refreshNotes } from './notes.js';
 import { travelCode } from './travelreport.js';
 
 const MAX_AH = 8 * 1024 * 1024;
@@ -225,6 +227,11 @@ const worker = {
         if (!t) return json({ none: true }, 404, { 'cache-control': 'no-store' });
         return new Response(t, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=900' } });
       }
+      // Home's Patch notes: the newest days in Blizzard's hotfix post (src/notes.js)
+      if (p === '/api/notes' && request.method === 'GET') {
+        const v = await notesAnswer(env, ctx);
+        return v ? json(v, 200, { 'cache-control': 'public, max-age=900' }) : json({ none: true }, 404);
+      }
       if (p === '/api/health') return json({ ok: true });
       if (p === '/api/config') return json({ turnstile: env.TURNSTILE_SITEKEY || '' }, 200, { 'cache-control': 'public, max-age=300' });
       // the newest Auctionator scan uploaded on /admin/; pages use it when the visitor has not loaded their own
@@ -294,13 +301,16 @@ const worker = {
       return json({ error: 'Something went wrong on the server.' }, 500);
     }
   },
-  // cron (wrangler.jsonc triggers): every 3 hours the level census, every 5 minutes one slot of Forever AH prices,
+  // cron (wrangler.jsonc triggers): every 3 hours the level census and Blizzard's patch notes, every 5 minutes one slot of Forever AH prices,
   // and a check that the hourly Blizzard price job still runs (kickPriceJob)
   async scheduled(event, env, ctx) {
     if (event.cron === FAH_CRON) ctx.waitUntil(refreshFah(env, event.scheduledTime).then(r => console.log('fah', r)));
     if (event.cron === FAH_CRON) ctx.waitUntil(kickOwnWeights(env, event.scheduledTime).then(r => console.log('own weights job', r), e => console.error('own weights job', e)));
     if (event.cron === FAH_CRON) ctx.waitUntil(kickPriceJob(env, event.scheduledTime).then(r => console.log('price job', r), e => console.error('price job', e)));
-    else ctx.waitUntil(refreshCensus(env));
+    else {
+      ctx.waitUntil(refreshCensus(env));
+      ctx.waitUntil(refreshNotes(env).then(r => console.log('patch notes', r), e => console.error('patch notes', e)));
+    }
   },
 };
 export default worker;

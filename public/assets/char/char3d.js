@@ -258,12 +258,29 @@
       return B[k] || (B[k] = pack(base + 'b/' + B.rs + '.' + kind + '.bin').then(function (P) { return moves(P, B.meta.bones); }));
     }
     // clips played one after another (the dance has parts), each blending into the next
-    function start(list) { LV.now = { list: list, i: 0, t: performance.now(), rs: body.rs }; }
+    function start(list) { LV.now = { list: list, i: 0, t: performance.now(), rs: body.rs, fit: reach(list) }; }
+    // how far these moves reach (joints that carry skin, 16 looks per clip): the camera steps back for a jump or wide arms, so
+    // nothing leaves the picture. -> [top, and per joint and look its x, y] ; read in frame()
+    function reach(list) {
+      var B = body.meta.bones, S = body.S, T = new Float32Array(S.G.length), xy = [], top = -1e9;
+      if (!body.used) { var u = {}; for (var i = 0; i < S.BI.length; i++) if (S.BW[i]) u[S.BI[i]] = 1; body.used = Object.keys(u).map(Number); }
+      list.forEach(function (c) {
+        for (var n = 0; n < 16; n++) {
+          pose(B, 0, T, [{ c: c.bones, t: c.d * (n + 0.5) / 16, w: 1 }]);
+          body.used.forEach(function (b) {
+            var o = b * 12, v = B[b].v, p = [0, 1, 2].map(function (k) { return T[o + k] * v[0] + T[o + 3 + k] * v[1] + T[o + 6 + k] * v[2] + T[o + 9 + k]; });
+            xy.push(p[0], p[1]); top = Math.max(top, p[2]);
+          });
+        }
+      });
+      return { top: top, xy: xy };
+    }
     function play(name) {
       if (!LV || !body) return Promise.resolve(false);
       return files('emote').then(function (mv) {
         var l = mv.clips.filter(function (c) { return c.n === name; }); if (!l.length) return false;
-        start(l); return true;
+        start(l); if (name === 'wave') LV.next = 1;   // hello was said: the first click is the next one
+        return true;
       }).catch(function () { return false; });
     }
     function emote() {
@@ -383,6 +400,18 @@
       // a helm or shoulder nearer the camera than the body's middle looks bigger: keep its top in view at any turn
       var r = Math.max(Math.abs(u[0]), Math.abs(u[3]), Math.abs(u[1]), Math.abs(u[4]));
       if (u[5] > b[5]) dist = Math.max(dist, r + (u[5] + H * 0.04 - cz) / Math.tan(fov / 2));
+      // a move that reaches out of the picture: step back while it plays, the feet stay where they are
+      if (LV) {
+        var F = LV.now && LV.now.fit, need = dist, tz = Math.tan(fov / 2), K = (b[2] - cz) / (dist * tz), pad = H * 0.09;
+        if (F) {
+          var cy0 = Math.cos(st.yaw), sy0 = Math.sin(st.yaw), far = 0;
+          for (var q0 = 0; q0 < F.xy.length; q0 += 2) { var X = cy0 * F.xy[q0 + 1] + sy0 * F.xy[q0], Z = cy0 * F.xy[q0] - sy0 * F.xy[q0 + 1]; far = Math.max(far, (Math.abs(X) + pad) / (tz * a) + Z); }
+          need = Math.max(dist, far, (F.top + pad * 1.6 - b[2]) / (tz * (1 - K)) + H * 0.15);
+        }
+        var zk = calm.matches ? 1 : 1 - Math.exp(-Math.min(100, now - (LV.zt || now)) / 110); LV.zt = now;
+        LV.zoom = (LV.zoom || 1) + (Math.min(1.55, need / dist) - (LV.zoom || 1)) * zk;
+        dist *= LV.zoom; cz = b[2] - K * dist * tz;
+      }
       // where the feet and the body's middle land on screen, for the page's ground shadow and glow (site.css --fy, --by)
       var tf = Math.tan(fov / 2), fy = Math.round((0.5 - (b[2] - cz) / (dist * tf) / 2) * 1000) / 10, by = Math.round((0.5 - ((b[2] + b[5]) / 2 - cz) / (dist * tf) / 2) * 1000) / 10;
       if (fy !== st.fy || by !== st.by) { st.fy = fy; st.by = by; cv.style.setProperty('--fy', fy + '%'); cv.style.setProperty('--by', by + '%'); }

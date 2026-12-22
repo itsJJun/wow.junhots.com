@@ -858,6 +858,7 @@
     drawDots();
     siteStatus().then(function () { drawDots(); });
     try { downNote(); } catch (e) {}
+    patchNotes();
     ownerNudge();
     addEventListener('storage', function (e) { if (e.key === 'wf-char' || e.key === 'ws.files') { factionNote(); startHere(); } });
     // phones: the tabs scroll sideways, so bring the current one into view
@@ -953,6 +954,7 @@
     ['SHAMAN', 'Shaman'], ['MAGE', 'Mage'], ['WARLOCK', 'Warlock'], ['DRUID', 'Druid']];
   var gold = function (c) { c = Math.round(c || 0); var g = Math.floor(c / 10000), s2 = Math.floor(c / 100) % 100; return g ? g + 'g' + (s2 ? ' ' + s2 + 's' : '') : s2 + 's'; };
   function startHere() {
+    patchMark();
     var sec = $('.ws-start'); if (!sec) return;
     var c = myChar(), cls = (CLASSES.filter(function (x) { return x[0] === c.cls; })[0] || [])[1], lvl = +c.level || 0;
     var pick = $('.ws-pick'), cards = sec.querySelectorAll('.ws-steps .ws-card');
@@ -1054,7 +1056,7 @@
     var by = function (a, b) { return b.k - a.k; }, far = rows.filter(function (x) { return Math.abs(x.v) >= 10; }).sort(by), calm = far.length < 3;
     var mine = far.filter(function (x) { return x.bag; }).slice(0, 2);   // up to two you carry come first
     var pick = calm ? rows.slice(0, 6) : mine.concat(far.filter(function (x) { return mine.indexOf(x) < 0; })).slice(0, 6);
-    $('h2', sec).innerHTML = (calm ? 'Prices are calm today' : 'Prices on the move') + '<small class="ws-nage"></small><a class="ws-nall" href="/auction-house/">Auction house</a>';
+    $('.ws-pnh', sec).innerHTML = '<h2>' + (calm ? 'Prices are calm today' : 'Prices on the move') + '</h2><span class="ws-nage"></span><a href="/auction-house/">Auction house</a>';
     $('.ws-nrows', sec).innerHTML = pick.map(function (x) {
       var r = x.r, p = Math.round(Math.abs(x.v)), k = p < 3 ? 'eq' : x.v < 0 ? 'dn' : 'up';   // (signs and colours as on the Auction house page)
       return '<a class="ws-nr" href="/item/' + r[0] + '" data-item="' + r[0] + '"><img src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(r[3]) + '.jpg" alt="" width="28" height="28" loading="lazy">' +
@@ -1120,6 +1122,25 @@
       startHere(); try { dispatchEvent(new Event('ws-char')); } catch (e) {}
     }).catch(function () {});
   }
+  // Home's Patch notes: newer days from the Worker (it reads Blizzard's hotfix post every 3 hours, src/notes.js), your own class on top
+  function patchMark() {
+    var sec = $('.ws-pn'); if (!sec) return;
+    var c = String(myChar().cls || '').toUpperCase(), n = (CLASSES.filter(function (x) { return x[0] === c; })[0] || [])[1];
+    var me = n && sec.querySelector('[data-me="' + n + '"]'), left = me ? 4 : 5, day = (sec.querySelector('.ws-pnr:not([data-me]) time') || {}).dateTime;
+    [].forEach.call(sec.querySelectorAll('.ws-pnr'), function (e) {
+      if (e.dataset.me) { e.hidden = e !== me; return; }
+      // your class changed on the newest day: its row is on top already
+      e.hidden = left <= 0 || (!!me && e.dataset.c === n && me.querySelector('time').dateTime === day); if (!e.hidden) left--;
+    });
+  }
+  function patchNotes() {
+    var sec = $('.ws-pn'); if (!sec) return;
+    patchMark();
+    fetch('/api/notes').then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+      if (!v || !v.html || v.sig === sec.dataset.sig || v.sig.slice(0, 10) < sec.dataset.sig.slice(0, 10)) return;
+      sec.innerHTML = v.html; sec.dataset.sig = v.sig; patchMark();
+    }).catch(function () {});
+  }
   var homeSig = null;
   function homeTop() {
     var top = $('.ws-top'), m = meta().snap, sig = m ? String(m.mod || m.at) : '';
@@ -1140,12 +1161,12 @@
         var sc = scene(v['class'], sp);
         c.live({ rim: sc && sc[2] });
         // hello, once a visit
-        var cv = $('canvas', box), hi = null; try { hi = sessionStorage.getItem('ws.hi'); } catch (e) {}
+        var cv = $('canvas', box), hi = null; cv.onready = function () { box.classList.add('on'); }; if (c.ready()) cv.onready();   // fades in once it is drawn try { hi = sessionStorage.getItem('ws.hi'); } catch (e) {}
         if (!hi) (function wave(n) { if (c.ready()) setTimeout(function () { c.play('wave').then(function (ok) { if (ok) try { sessionStorage.setItem('ws.hi', '1'); } catch (e) {} }); }, 700); else if (n) setTimeout(wave, 250, n - 1); })(60);
         if (ls.get('ws.emote')) box.classList.add('did');
         cv.onemote = function () { box.classList.add('did'); ls.set('ws.emote', '1'); };   // you know now: the hint goes, also next time
         var rn = ({ Scourge: 'Undead' })[v.race] || String(v.race || '').replace(/([a-z])([A-Z])/g, '$1 $2');
-        var when = +v.time ? new Date(v.time * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+        var when = +v.time ? new Date(v.time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
         $('.ws-h', top).textContent = (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls;
         $('.ws-lead', top).textContent = [spn, when && (v.tm ? 'your transmog, ' : 'gear from your game files, ') + when].filter(Boolean).join(' · ');
         $('canvas', box).setAttribute('aria-label', 'Your character wearing your ' + (v.tm ? 'transmog' : 'gear') + '. Drag to turn, click for an emote.');

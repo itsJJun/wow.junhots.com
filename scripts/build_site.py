@@ -10,7 +10,7 @@ and blurbs, hub/theme.py for the shared look). This script turns them into websi
   - @view-transition at the very top of every page, speculation rules (prerender on hover), canonical + og tags;
   - Inter / JetBrains Mono served from /assets/fonts instead of Google Fonts;
   - claude.ai artifact links swapped for site paths;
-  - home page, /updates/ (from public/data/updates.json), 404, sitemap.xml, robots.txt.
+  - home page (Patch notes from public/data/notes.json), /updates/ (from public/data/updates.json), 404, sitemap.xml, robots.txt.
 Re-run it after any tool changes, then commit public/ in a branch and open a PR.
 """
 import datetime, html, importlib.util, io, json, os, re, shutil, sys
@@ -542,15 +542,15 @@ def build_home(updates):
         for k, (href, ic, label, hint, fact, short, new) in enumerate(items):
             n += 1
             rows.append(card(href, ic, label, hint, fact, short, (k * 37 + 11) % 100, n > 8, new))   # each card shows a different part of the art
-        # six cards: three a row, not five and one left alone (designer 22 Dec)
-        cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3><div class="ws-tcs%s">%s</div></div>' % (c['id'], esc(c['label']), ' c3' if len(rows) == 6 else '', ''.join(rows)))
+        # never one card left alone in a row, every card on the page's grid (designer 22 Dec): six are three a row; the class guides
+        # are ten leveling cards, five a row, then the three other pages, three a row
+        cut = 10 if len(rows) == 13 else len(rows)
+        tcs = ''.join('<div class="ws-tcs%s">%s</div>' % (' c5' if len(r) == 10 else ' c3' if len(r) in (3, 6) else '', ''.join(r)) for r in (rows[:cut], rows[cut:]) if r)
+        cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3>%s</div>' % (c['id'], esc(c['label']), tcs))
     secs = ['<section class="ws-sec ws-tools"><h2>All tools</h2>%s</section>' % ''.join(cols)]
-    latest = ''
-    if updates:
-        latest = ('<section class="ws-sec ws-latest"><h2>Latest updates</h2><div class="ws-ups">%s</div>'
-                  '<a href="/updates/" style="color:var(--muted);font-size:13px">All updates</a></section>' % ''.join(update_html(u, True) for u in [x for x in updates if x.get('kind') != 'fix'][:2]))
+    latest = notes_section()
     # what the auction house does right now: filled by site.js homeNow from /api/blizm; stays hidden without it
-    now = '<section class="ws-sec ws-now" hidden><h2>Prices on the move</h2><div class="ws-nrows"></div></section>'
+    now = '<section class="ws-sec ws-now" hidden><div class="ws-pnh"><h2>Prices on the move</h2></div><div class="ws-nrows"></div></section>'
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
             '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn, click for an emote</span></div>'
@@ -563,6 +563,13 @@ def build_home(updates):
     desc = 'Free WoW Forever tools: gear upgrades for every class, a 1-60 quest route, cheapest profession leveling, gold making and class guides.'
     open(os.path.join(PUB, 'index.html'), 'w', encoding='utf-8').write(
         own_page('/', 'WoW Forever tools · jjWoW', desc, body, active_top='home'))
+
+
+def notes_section():
+    """Home's Patch notes (Jun, 22 Dec: Blizzard's official notes instead of our own updates; those stay on /updates/).
+    The page carries the copy in public/data/notes.json (scripts/notes_snapshot.mjs); site.js patchNotes swaps in newer days from /api/notes."""
+    n = json.load(open(os.path.join(PUB, 'data/notes.json'), encoding='utf-8'))
+    return '<section class="ws-sec ws-pn" data-sig="%s">%s</section>' % (esc(n['sig']), n['html'])
 
 
 def update_html(u, lazy):

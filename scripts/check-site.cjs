@@ -33,6 +33,8 @@
 //            address, skill colours from your file
 //   profinfo Profession leveling's rank strip, Classic training cost, your trainer on a city map, level warnings, pairs with (5 Dec)
 //   updates  the Updates list stays newest first (5 Dec)
+//   notes    Home's Blizzard patch notes (22 Dec, instead of our own updates): days, areas, classes and counts read right from a
+//            hotfix post, newer days swapped in, your class first, every row opens its day on Blizzard's site, fits a phone
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   mylevel  your Gear Snapshot file sets My character's level and class: Home's next steps and every tool follow a level 60 file (8 Dec)
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
@@ -2070,6 +2072,53 @@ print(json.dumps([
     bad < 0 ? ok('updates', '/updates/', `${u.length} entries, newest first`) : fail('updates', '/updates/', `"${u[bad].title}" (${u[bad].date}) sits below an older entry`);
   }
 
+  // ---- notes: Home's Blizzard patch notes (Jun 22 Dec: Blizzard's official notes instead of our own updates) ----
+  console.log('notes: Blizzard patch notes on Home');
+  {
+    const N = await import(path.join(__dirname, '..', 'src', 'notes.js')), U = 'https://worldofwarcraft.blizzard.com/en-us/news/24315281';
+    // a made-up post in the shape Blizzard's has: a developers' note is no change, a change with sub-points is one,
+    // a bold name with a list is a name (bosses inside a raid too), <> and & are shown as text
+    const li = (t, kids) => `<li>${t}${kids ? '\n<ul>' + kids.join('\n') + '</ul>\n' : ''}</li>`, B = t => `<strong>${t}</strong>`;
+    const day = d => `<hr />\n<p><strong><span style="color: #daa520;">${d}</span></strong></p>`, area = (n, items) => `<p><strong>${n}</strong></p>\n<ul>${items.join('\n')}</ul>`;
+    const post = (...parts) => `<html><h1>WoW: Forever Hotfixes</h1><article><div class="detail"><p>Test list.</p><h2><strong>Hotfixes</strong></h2>${parts.join('\n')}</article></html>`;
+    const D2 = [day('January 2, 2027'), area('Classes', [li(B('Mage'), [li('Test one.'), li('Test two, a change so long that only its first fourteen words are shown on Home here.', [li('<em>Developers’ notes: test.</em>')])]), li(B('Warlock'), [li(B('Affliction'), [li('Test.')])])]),
+      area('Dungeons and Raids', [li(B('Test &amp; <em>Hold</em>'), [li('Test.'), li(B('Boss One'), [li('Test.'), li('Test.')])])]), area('Items', [li('Test item.', [li('First place'), li('Second place')])])];
+    const D1 = [day('December 31, 2026'), area('Classes', [li(B('Hunter'), [li('Fixed a bug where Test.')])]), area('Quests', [li('Test.')])];
+    const bad = [], days = N.parsePost(post(...D2, ...D1), U), eq = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(`${what}: ${JSON.stringify(a)}, not ${JSON.stringify(b)}`); };
+    eq('days', days.map(x => [x.d, x.n]), [['2027-01-02', 7], ['2026-12-31', 2]]);
+    eq('newest', days[0].s, [['Classes', 3, [['Mage', 2, 'Test one.'], ['Warlock', 1, 'Test.']], [['Mage', 'Test one.'], ['Mage', 'Test two, a change so long that only its first fourteen words are shown…'], ['Warlock', 'Test.']]],
+      ['Dungeons and Raids', 3, [['Test & Hold', 3, 'Test.']], [['Test & Hold', 'Test.'], ['Test & Hold', 'Test.'], ['Test & Hold', 'Test.']]], ['Items', 1, [], [['', 'Test item.']]]]);
+    for (const [w, h] of [['an empty page', '<html></html>'], ['a post with no days', post('<p>Test</p>')], ['days out of order', post(...D1, ...D2)]]) { let t = false; try { N.parsePost(h, U); } catch (e) { t = true; } if (!t) bad.push(w + ' was taken as good'); }
+    // a new post that starts over keeps the days of the old one, and a class keeps its last change
+    const v = N.makeNotes(N.parsePost(post(...D2), U + '9'), N.makeNotes(N.parsePost(post(...D1), U), null));
+    eq('new post', [v.days.map(x => x.d), v.cls.Hunter[0], v.cls.Warlock[0]], [['2027-01-02', '2026-12-31'], '2026-12-31', '2027-01-02']);
+    eq('news list', N.findPost('<a href="/news/30/hotfixes-january-2-2027"><a href="/news/20/wow-forever-hotfixes-january-2-2027"><a href="/news/40/wow-forever-raids-now-live"><a href="/en-us/news/10/wow-forever-hotfixes-december-1-2026">'), 'https://worldofwarcraft.blizzard.com/en-us/news/20');
+    bad.length ? fail('notes', 'src/notes.js', bad.join(' | ')) : ok('notes', 'src/notes.js', 'days, areas, names and counts right; a page that looks wrong is refused; a new post keeps the days before it');
+    const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), kept = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'notes.json'), 'utf8'));
+    !/ws-latest|Latest updates/.test(home) && home.includes(kept.html) && kept.html === N.renderNotes(kept.notes) ? ok('notes', '/', 'built with the newest saved notes, no website updates on Home')
+      : fail('notes', '/', 'Home does not carry public/data/notes.json as src/notes.js draws it (run scripts/notes_snapshot.mjs, then build_site.py), or our own updates are back');
+    for (const [w, h] of [[1440, 900], [390, 844]]) {
+      const pg = await newPage(); await pg.setViewportSize({ width: w, height: h });
+      await pg.route('**/api/notes', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ sig: N.sigOf(v), html: N.renderNotes(v) }) }));
+      await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => { localStorage.setItem('wf-char', '{"level":60,"cls":"WARLOCK"}'); }); await pg.reload({ waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => /newest 2 Jan/.test((document.querySelector('.ws-pnh') || {}).textContent)), 8000);
+      const see = () => pg.evaluate(() => { const box = document.querySelector('.ws-pn'), q = x => [...box.querySelectorAll(x)], on = e => e.getClientRects().length > 0;
+        return { head: q('.ws-pnh span')[0].textContent, rows: q('.ws-pnr').filter(on).map(e => e.querySelector('.nm').textContent.trim() + ': ' + e.querySelector('.tx').textContent), old: q('.ws-pne a').map(e => e.textContent).join(),
+          links: q('a').map(a => a.href), out: q('a').every(a => a.target === '_blank'), tall: Math.max(...q('.ws-pnr').filter(on).map(e => e.offsetHeight)),
+          wide: document.documentElement.scrollWidth > innerWidth + 1 || q('*').some(e => e.getBoundingClientRect().right > box.getBoundingClientRect().right + 1), pics: q('img').filter(on).every(i => !i.complete || i.naturalWidth) }; });
+      const s = await see();
+      const rest = ['Dungeons 2 Jan: Test & Hold: Test.', 'Items 2 Jan: Test item.', 'Mage 2 Jan: Test one.'];
+      const right = s.head === 'newest 2 Jan, 7 changes' && s.rows[0] === 'Warlock 2 Jan: Test.' && s.rows.length === 5 && s.rows.filter(t => /^Warlock/.test(t)).length === 1 && rest.every(t => s.rows.includes(t)) && s.old === '31 Dec, 2 changes'
+        && s.out && s.pics && !s.wide && s.tall <= (w > 600 ? 42 : 90) && s.links.every(l => /^https:\/\/worldofwarcraft\.blizzard\.com\/en-us\/news\/\d+(#:~:text=(January|December)%20\d+%2C%20202\d)?$/.test(l)) && !pg.errs.length;
+      // another class: its last change comes first even from an older day, with the newest day under it; no class: the newest day only
+      await pg.evaluate(() => { localStorage.setItem('wf-char', '{"level":60,"cls":"HUNTER"}'); dispatchEvent(new StorageEvent('storage', { key: 'wf-char' })); }); const hu = await see();
+      await pg.evaluate(() => { localStorage.setItem('wf-char', '{}'); dispatchEvent(new StorageEvent('storage', { key: 'wf-char' })); }); const no = await see();
+      const cls = hu.rows[0] === 'Hunter 31 Dec: Fixed: Test.' && hu.rows.length === 5 && hu.rows[1] === 'Mage 2 Jan: Test one.' && no.rows.length === 5 && no.rows[0] === 'Mage 2 Jan: Test one.' && no.rows[1] === 'Warlock 2 Jan: Test.';
+      right && cls ? ok('notes', '/', `${w}px: newer days swapped in, your class first, every row opens its day on Blizzard's site`) : fail('notes', '/', `${w}px: ${JSON.stringify(s).slice(0, 700)} | hunter ${JSON.stringify(hu.rows)} | no class ${JSON.stringify(no.rows)} ${pg.errs.join(' | ')}`);
+      await pg.context().close();
+    }
+  }
+
   // ---- home: the All tools cards (5 Dec, idea #2): every tool in the side menu has a card, with its fact, nothing cut off ----
   console.log('home: All tools cards');
   for (const [w, h] of [[1920, 1000], [1366, 800], [390, 844]]) {
@@ -3447,6 +3496,84 @@ print(json.dumps([
     }
     bad.length ? fail('transmog', '/', 'model pictures not where the draws point: ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ` (+${bad.length - 5})` : '')) :
       ok('transmog', '/', `every model's own pictures sit where its draws point (${nm} models)`);
+  }
+
+  // ---- alive: Home's living top and its "now" band (22 Dec, Jun: "make the main home page more alive", "everything to align") ----
+  console.log('alive: Home: scene, character moves, prices on the move, one grid');
+  {
+    // every body has its moves, every spec its scene
+    const CH = path.join(ROOT, 'assets', 'char'), body = fs.readdirSync(path.join(CH, 'b')).filter(f => /^\d+-\d\.json$/.test(f)).map(f => f.slice(0, -5)), gone = [];
+    for (const b of body) for (const k of ['idle', 'emote']) if (!fs.existsSync(path.join(CH, 'b', `${b}.${k}.bin`))) gone.push(`${b}.${k}.bin`);
+    const SP = fs.readFileSync(path.join(ROOT, 'assets', 'site.js'), 'utf8').match(/var SCENE = \{[\s\S]*?\};/)[0].match(/'[a-z]+-[a-z]+'(?=: \[)/g).map(x => x.slice(1, -1));
+    for (const s of SP) if (!fs.existsSync(path.join(CH, 'scene', s + '.webp'))) gone.push(s + '.webp');
+    !gone.length && body.length === 18 && SP.length === 28 ? ok('alive', '/', '18 bodies have their moves, 28 specs their scene') : fail('alive', '/', `${body.length} bodies, ${SP.length} scenes, missing ${gone.join(', ')}`);
+    // the hourly price job's materials list: only what trades, usual = the middle of the last 7 days, most coin first
+    const py = JSON.parse(require('child_process').execFileSync('python3', ['-c', `
+import sys, json; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B
+snap = 1796526303; day = B.day_of(snap)
+H = lambda *p: {day - len(p) + i: [v, v, 1, None, 0, None] for i, v in enumerate(p)}
+names = {1: ('Test Cloth', 1, 'x'), 2: ('Test Bar', 1, 'x'), 3: ('Test Rare', 1, 'x'), 4: ('Test New', 1, 'x')}
+items = {1: [80, 500, 9], 2: [900, 40, 5], 3: [50, 2, 1], 4: [50, 90, 9]}
+hist = {1: H(100, 100, 90, 110, 100, 300), 2: H(500, 500, 500, 500, 500), 3: H(1, 1, 1, 1, 1, 1), 4: H(5, 5)}
+print(B.mats_text(snap, items, hist, {1: [900], 2: [60], 3: [900], 4: [900]}, names))
+`]).toString());
+    const got = JSON.stringify(py.i);
+    got === JSON.stringify([[1, 'Test Cloth', 1, 'x', 80, 100, 500, 900, [100, 100, 90, 110, 100, 300, 80]], [2, 'Test Bar', 1, 'x', 900, 500, 40, 60, [500, 500, 500, 500, 500, 900]]])
+      ? ok('alive', 'blizzard_prices.py', 'materials: what trades, with its usual price and 14 day line') : fail('alive', 'blizzard_prices.py', got);
+
+    const mats = (age, f) => JSON.stringify({ asOf: Math.floor(Date.now() / 1000) - age, i: Array.from({ length: 12 }, (_, i) => { const now = Math.round(1000 * (1 + f(i) / 100)); return [2589 + i, 'Test ' + i, 1, 'inv_fabric_linen_01', now, 1000, 90, 200, [1000, 990, 1010, 1000, 1000, 1000, now]]; }) });
+    const feed = { v: mats(600, i => [5, -40, 25, 12, -11, 60, 2, 30, -15, 11, 3, 1][i]) };
+    const open = async (w, h) => { const pg = await newPage(); await pg.setViewportSize({ width: w, height: h });
+      await pg.route('**/api/blizm*', r => r.fulfill({ contentType: 'application/json', body: feed.v })); return pg; };
+    const rows = pg => pg.evaluate(() => ({ hid: (document.querySelector('.ws-now') || { hidden: true }).hidden, h: (document.querySelector('.ws-now h2') || {}).textContent, old: !!document.querySelector('.ws-nage.old'),
+      r: [...document.querySelectorAll('.ws-nr')].map(e => e.querySelector('b').textContent + ' ' + e.querySelector('.ws-nvs').textContent + (e.querySelector('small') ? ' ' + e.querySelector('small').textContent : '')) }));
+
+    // no feed: no empty section. A new visitor has the map, no scene and no made-up character; a picked class brings its scene
+    let pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(500);
+    (await rows(pg)).hid && !(await pg.$('.ws-scene')) ? ok('alive', '/', 'no prices: the section stays away; a new visitor sees the map') : fail('alive', '/', 'new visitor: ' + JSON.stringify(await rows(pg)));
+    await pg.context().close();
+    for (const [w, h] of [[1905, 1000], [1440, 900], [390, 844]]) {
+      pg = await open(w, h); await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => localStorage.setItem('wf-char', '{"level":30,"cls":"PALADIN"}')); await pg.reload({ waitUntil: 'load' });
+      await until(pg, async () => (await rows(pg)).r.length === 6 && !!(await pg.$('.ws-scene.in')), 8000);
+      const s = await rows(pg), a = await pg.evaluate(() => {
+        const q = x => document.querySelector(x), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), B = e => Math.round(e.getBoundingClientRect().bottom), T = [...document.querySelectorAll('.ws-tcs')];
+        const last = T.map(t => { const c = [...t.children], y = c[c.length - 1].getBoundingClientRect().top; return c.filter(e => e.getBoundingClientRect().top === y).length; });
+        return { scene: q('.ws-scene-art').style.backgroundImage, motes: document.querySelectorAll('.ws-motes i').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
+          left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
+          names: [L(q('.ws-pnr:not([hidden]) b')) - L(q('.ws-pn')), L(q('.ws-nr b')) - L(q('.ws-now'))] }; });
+      const same = v => v.every(x => Math.abs(x - v[0]) <= 1), big = w > 1000;
+      s.h === 'Prices on the move' && !s.old && s.r.join('|') === 'Test 5 +60%|Test 1 −40%|Test 7 +30%|Test 2 +25%|Test 8 −15%|Test 3 +12%' && /paladin-retribution/.test(a.scene) && a.motes <= 14 && !a.wide
+        ? ok('alive', '/', `${w}px: picked class's scene, the six that moved most (${s.r.join(', ')})`) : fail('alive', '/', `${w}px: ${JSON.stringify({ s, a })}`);
+      same([a.top, ...a.left]) && same(a.right) && (!big || (same(a.two) && same(a.ends) && same(a.names) && a.last.every(n => n > 1)))
+        ? ok('alive', '/', `${w}px: title, columns and cards share their edges, no card alone in a row`) : fail('alive', '/', `${w}px, not aligned: ${JSON.stringify(a)}`);
+      await pg.context().close();
+    }
+    // calm prices say so; old prices are marked
+    feed.v = mats(4 * 3600, i => i % 4); pg = await open(1440, 900); await pg.goto(BASE, { waitUntil: 'load' }); await until(pg, async () => (await rows(pg)).r.length === 6);
+    const calm = await rows(pg);
+    calm.h === 'Prices are calm today' && calm.old && calm.r.length === 6 ? ok('alive', '/', 'calm prices say so, prices of 4 hours ago are marked old') : fail('alive', '/', JSON.stringify(calm));
+    await pg.context().close();
+
+    // your own character: stands in the scene, waves once a visit, a click plays the next move and the hint goes, a drag doesn't; your bags come first
+    const AL = path.join(TMP, 'alive', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(AL));
+    fs.writeFileSync(AL, gearText(Math.floor(Date.now() / 1000) - 300).replace('["level"] = 40,', '["level"] = 60,\n["raceId"] = 2,\n["sex"] = 3,\n["spec"] = "destruction",\n["bags"] = {\n["chars"] = {\n["k"] = {\n["name"] = "Testchar",\n["bags"] = {\n[2593] = 14,\n},\n["bank"] = {\n[2593] = 6,\n},\n},\n},\n},'));
+    feed.v = mats(600, i => [5, -40, 25, 12, -11, 60, 2, 30, -15, 11, 3, 1][i]);
+    pg = await open(1905, 1000); const net = []; pg.on('request', r => { const m = /\/assets\/char\/(b\/[\w.-]+\.bin|scene\/.+)$/.exec(r.url()); if (m) net.push(m[1]); });
+    await pg.goto(BASE, { waitUntil: 'load' }); await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), AL); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape');
+    const hi = await until(pg, () => pg.evaluate(() => sessionStorage.getItem('ws.hi') === '1'), 20000);
+    const at = () => pg.evaluate(() => { const c = document.querySelector('.ws-top-char canvas').getBoundingClientRect(), L = x => Math.round(document.querySelector(x).getBoundingClientRect().left), card = document.querySelector('.ws-tcs.c3').children[1];
+      return { x: c.left + c.width / 2, y: c.top + c.height * .6, hint: +getComputedStyle(document.querySelector('.ws-tag')).opacity, h: L('.ws-h'), card: Math.round(card.getBoundingClientRect().left), first: (document.querySelector('.ws-nr') || {}).textContent }; });
+    let p = await at(); const hint0 = p.hint;
+    await pg.mouse.move(p.x, p.y); await pg.mouse.down(); await pg.mouse.move(p.x + 60, p.y, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(400); const hint1 = (await at()).hint;
+    await pg.mouse.click(p.x, p.y); await until(pg, async () => (await at()).hint === 0, 5000); p = await at();
+    hi && hint0 === 1 && hint1 === 1 && p.hint === 0 && net.includes('b/2-1.emote.bin') && net.includes('scene/warlock-destruction.webp')
+      ? ok('alive', '/', 'your character stands in its spec\'s scene, waves once, a click plays a move, a drag only turns') : fail('alive', '/', JSON.stringify({ hi, hint0, hint1, p, net }));
+    /^Test 4you have 20/.test(p.first || '') && Math.abs(p.h - p.card) <= 1 ? ok('alive', '/', 'what is in your bags comes first; the title starts on the cards\' line') : fail('alive', '/', JSON.stringify(p));
+    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-top.has-char'))); p = await at();
+    p.hint === 0 ? ok('alive', '/', 'the hint stays away once you know') : fail('alive', '/', 'the hint is back after a reload');
+    pg.errs.length || pg.missing.length ? fail('alive', '/', pg.errs.concat(pg.missing).join(' | ')) : ok('alive', '/', 'no script errors, no missing files');
+    await pg.context().close();
   }
 
   // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----
