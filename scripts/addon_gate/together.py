@@ -86,6 +86,13 @@ local GAME, fakes = ...
 -- chat lines, so a press that only says something still counts as doing something
 GAME.chat = {}
 local G = GAME.G
+-- the addons' own stopwatch counts how often it is read, not real time: Travel plans its trips in slices of a few ms, so
+-- on a busy machine fewer were done in the same pretended seconds, and the answers changed from run to run (22 Dec)
+do
+  local ms = 0
+  G.debugprofilestop = function() ms = ms + 0.01; return ms end
+  G.GetTimePreciseSec = function() ms = ms + 0.01; return ms / 1000 end
+end
 -- (the game's map types: the Map compares a map's type with these, and a stub never equals 3)
 if type(rawget(G, "Enum")) ~= "table" or GAME.IsStub(rawget(G, "Enum")) then rawset(G, "Enum", setmetatable({}, { __index = function(t, k) local s = GAME.Stub("Enum." .. k); rawset(t, k, s); return s end })) end
 rawset(G.Enum, "UIMapType", { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 })
@@ -333,7 +340,13 @@ def walk_and_press(lua, game, names):
     """The world walk, then each addon's slash commands and buttons (as a player would, one addon after another)."""
     import loadtest as LT
     import clicks
+    # (Travel's goal as it was before any button: one of them is "stop the trip", and the check at the end read an empty
+    # goal as a break, 22 Dec)
+    goal = lua.eval('function(GAME, G) local T = rawget(G, "JunhotsTravel"); if type(T) == "table" and type(T.Goal) == "function" '
+                    'then local ok, g = pcall(T.Goal); if ok and g then GAME.goalSeen = g end end end')
+    goal(game, game.G)
     LT.world(lua, game)
+    goal(game, game.G)
     for n in names:
         game.Explore(n)
     # each game window open in turn, every addon's buttons on it pressed (the map's bar, the merchant's buttons...)
@@ -564,6 +577,10 @@ def full(set_dir, rep, res, only=None, svs=(), player=None):
     for (c, g, m), locs in sorted(missing.items()):
         if involved(c):   # (the partner's own gate says so only when it took a member away: provider_side)
             p = provider_of(res, g)
+            if not_yet(g, m, ver.get(p, '')):
+                rep.note(f'together: {c} uses {g}.{m}, which {p} has from {SINCE[g + "." + m]} on; this set has {p} '
+                         f'{ver.get(p, "")}, so that part waits for it')
+                continue
             rep.err(f'together: {c} uses {g}.{m} ({", ".join(locs[:3])}), but {p} {ver.get(p, "")} has no {m}: '
                     f'that feature never works. Rename it to what {p} has, or ask {p}\'s owner to add it')
     # 3. calls across addons: how many, and which contracts never ran
@@ -601,6 +618,21 @@ def missing_members(lua, game, names, res, surface=None):
     return missing
 
 
+def _since():
+    p = os.environ.get('JUNHOTS_MEMBER_SINCE') or os.path.join(HERE, 'member_since.json')
+    return json.load(open(p))['since'] if os.path.exists(p) else {}
+
+
+SINCE = _since()
+
+
+def not_yet(glob, member, ver):
+    """The partner in this set is older than the version that brings the member (member_since.json)."""
+    nums = lambda v: [int(x) for x in re.findall(r'\d+', str(v))]
+    want = SINCE.get(f'{glob}.{member}')
+    return bool(want and nums(ver) and nums(ver) < nums(want))
+
+
 def contracts_check(set_dir, known=()):
     """Load and log in the whole set (no walk): every member a caller uses must be in its partner. Returns the
     breaks not in `known` ("Caller>glob.member")."""
@@ -609,7 +641,8 @@ def contracts_check(set_dir, known=()):
     lua, game, names = boot(dirs)
     miss = missing_members(lua, game, names, res)
     miss.update(low_versions(lua, game, names, res))
-    return {k: v for k, v in miss.items() if f'{k[0]}>{k[1]}.{k[2]}' not in set(known)}
+    late = lambda g, m: not_yet(g, m, str(game.meta[provider_of(res, g)].Version)) if provider_of(res, g) in names else False
+    return {k: v for k, v in miss.items() if f'{k[0]}>{k[1]}.{k[2]}' not in set(known) and not late(k[1], k[2])}
 
 
 def low_versions(lua, game, names, res):
@@ -748,6 +781,7 @@ def _chk_guide_goal(lua, game, names, rep, calls):
     sg = sum(calls.get('JunhotsTravel.' + m, {}).get('JunhotsGuide', 0) for m in ('SetGoal', 'RouteAsync'))
     goal = lua.eval('function(T) if type(T) == "table" and type(T.Goal) == "function" then local ok, g = pcall(T.Goal); '
                     'if ok then return g end end end')(game.G.JunhotsTravel)
+    goal = goal if goal is not None else game.goalSeen
     if not sg:
         rep.note('together: the Guide never asked Travel for its step in the stand-in run (no route step reached)')
     elif goal is None:
@@ -790,6 +824,39 @@ G.C_Map.GetWorldPosFromMapPos = function(id, p)
   local sp, x, y = GAME.spot, xy(p)
   if not (x and y) then return nil end
   return sp.inst, V(sp.wx - (y - sp.y) * 4733, sp.wy - (x - sp.x) * 7100)
+end
+do   -- the map under them, for jj Map's wide view (0.2.70): Kalimdor (1414) and the Eastern Kingdoms (1415) as the game has them, in world yards: left, right, top, bottom
+  local C = { [1414] = { 17066.6, -19733.2, 12799.9, -11733.3, 1 }, [1415] = { 18171.97, -22569.21, 11176.34, -15973.34, 0 } }
+  local V = G.CreateVector2D
+  local zp, zw = G.C_Map.GetMapPosFromWorldPos, G.C_Map.GetWorldPosFromMapPos
+  local function xy(v) if v and v.GetXY then return v:GetXY() end; return v and v.x, v and v.y end
+  G.C_Map.GetMapPosFromWorldPos = function(c, v, id)
+    local k = C[id]
+    if not k then return zp(c, v, id) end
+    if c ~= k[5] then return nil end
+    local wx, wy = xy(v); return id, V((k[1] - wy) / (k[1] - k[2]), (k[3] - wx) / (k[3] - k[4]))
+  end
+  G.C_Map.GetWorldPosFromMapPos = function(id, p)
+    local k = C[id]
+    if not k then return zw(id, p) end
+    local x, y = xy(p); return k[5], V(k[3] - y * (k[3] - k[4]), k[1] - x * (k[1] - k[2]))
+  end
+  local cont = function() return GAME.spot.inst == 0 and 1415 or 1414 end
+  G.C_Map.GetMapInfo = function(id)
+    if C[id] then return { mapID = id, name = id == 1414 and "Kalimdor" or "Eastern Kingdoms", mapType = 2, parentMapID = 947 } end
+    if id == 947 then return { mapID = 947, name = "Azeroth", mapType = 1, parentMapID = 946 } end
+    return { mapID = id, name = "Map " .. tostring(id), mapType = 3, parentMapID = id == GAME.spot.map and cont() or 0 }
+  end
+  G.C_Map.GetMapRectOnMap = function(id, on)
+    if id == on then return 0, 1, 0, 1 end
+    local k = C[on]
+    if not k or id ~= GAME.spot.map or on ~= cont() then return nil end
+    local _, a = zw(id, V(0, 0)); local _, b = zw(id, V(1, 1))
+    local ax, ay = xy(a); local bx, by = xy(b)
+    return (k[1] - ay) / (k[1] - k[2]), (k[1] - by) / (k[1] - k[2]), (k[3] - ax) / (k[3] - k[4]), (k[3] - bx) / (k[3] - k[4])
+  end
+  G.C_Map.GetMapArtLayers = function() return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256, minScale = 1, maxScale = 3, additionalZoomSteps = 1 } } end
+  G.C_Map.GetMapArtLayerTextures = function() return {} end
 end
 """
 STOP_LOOK = r"""function(GAME, G)
@@ -886,6 +953,69 @@ def _stop_mark(o, here):
     return best
 
 
+WIDE_OPEN = r"""function(GAME, G, delta)
+  -- one notch of the wheel over the map, as the game sends it: jj Map's hook opens its wide view
+  local sc = G.WorldMapFrame.ScrollContainer
+  local f = sc:GetScript("OnMouseWheel")
+  if f then GAME.current = "Blizzard"; GAME.Run("OnMouseWheel", f, sc, delta) end
+  GAME.Timers(3)
+  local M = rawget(G, "JunhotsMap")
+  local ok, w = pcall(function() return M.WideView() end)
+  return ok and type(w) == "table" and type(w.frame) == "table" or false
+end"""
+WIDE_LOOK = r"""function(GAME, G, wx, wy)
+  local w = G.JunhotsMap.WideView()
+  local h = w.frame
+  local inst = GAME.spot.inst
+  local _, v = G.C_Map.GetMapPosFromWorldPos(inst, G.CreateVector2D(wx, wy), w.map)
+  local x, y = v:GetXY()
+  local l, b, r, t = GAME.Rect(h)
+  local X, Y = l + x * (r - l), t - y * (t - b)   -- where the step is on screen
+  local function under(f) while type(f) == "table" and f.__kind do if f == h then return true end; f = f.__parent end; return false end
+  local out = {}
+  local function near(k, f)
+    local fl, fb, fr, ft = GAME.Rect(f)
+    if not fl then return end
+    local d = math.sqrt(((fl + fr) / 2 - X) ^ 2 + ((fb + ft) / 2 - Y) ^ 2)
+    if not out[k] or d < out[k] then out[k] = d end
+  end
+  for _, f in ipairs(GAME.Frames()) do
+    if f.__shown and GAME.Visible(f) and under(f) then
+      if f.jkind == "qhere" then near("mark", f)
+      elseif f.__addon == "JunhotsGuide" and f.__kind == "Button" and type(rawget(f, "st")) == "table" then near("mark", f)
+      elseif f.__addon == "JunhotsTravel" and (f.__kind == "Texture" or f.__kind == "Line") and not (f.__parent and f.__parent.__kind == "Button") then near("line", f) end
+    end
+  end
+  return out.mark, out.line
+end"""
+
+
+def _stop_wide(lua, game, say, rep, step, travel):
+    """jj Map's wide view (0.2.70) lies over the game's map page from the first scroll or drag: the Guide's step and
+    Travel's way must be drawn on it too, on the step's spot. step: {'x', 'y'} in world yards."""
+    if lua.eval('function(G) local M = rawget(G, "JunhotsMap"); return not (type(M) == "table" and type(M.WideView) == "function") end')(game.G):
+        return   # (a Map with no wide view to draw on)
+    look, opened = lua.eval(WIDE_LOOK), lua.eval(WIDE_OPEN)
+    for delta, how in ((1, 'in'), (-1, 'out')):
+        if not opened(game, game.G, delta):
+            rep.note(say + ': the Map\'s wide view did not open on a scroll in the stand-in; not checked')
+            return
+        mark, line = look(game, game.G, step['x'], step['y'])
+        for d, what, who in ((mark, 'neither the Map\'s glow nor the Guide\'s numbered pin is', 'JunhotsGuide'),) + (
+                ((line, 'Travel draws nothing', 'JunhotsTravel'),) if travel else ()):
+            if d is None:
+                rep.err(say + f': on the Map\'s wide view (a scroll {how}) {what} there for the step: it stays on the page '
+                        f'under it and vanishes. Fix in {who}: while JunhotsMap.WideView() answers, draw on its frame. '
+                        f'An older {who} beside this Map: ship {who} first')
+            elif d > 12:
+                rep.err(say + f': on the Map\'s wide view (a scroll {how}) the nearest mark of {who} is {d:.0f} px from the '
+                        f'step. Fix in {who}: place it at x, y of WideView().map on its frame')
+        lua.eval('function(G, GAME) G.WorldMapFrame:Hide(); GAME.Timers(1); G.WorldMapFrame:Show(); GAME.Timers(2) end')(game.G, game)
+    if not [e for e in rep.errors if say in e]:
+        rep.note(say + ': on the Map\'s wide view too, scrolled in and out: the step is marked'
+                 + (' and Travel\'s way ends there' if travel else ''))
+
+
 def _stop_number(lua, game, say, rep, step):
     """A step with no quest pin: the Guide's own numbered pin must sit on it. step: {'name', 'x', 'y'} in world yards,
     as Travel's goal gave it."""
@@ -955,8 +1085,10 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
             elif g:
                 plain = g
                 _stop_number(lua, game, say(name), rep, g)
+                _stop_wide(lua, game, say(name), rep, g, 'JunhotsTravel' in setup)
             elif plain:   # (the same character: with Travel there the step was no quest)
                 _stop_number(lua, game, say(name), rep, plain)
+                _stop_wide(lua, game, say(name), rep, plain, 'JunhotsTravel' in setup)
             elif stepped:
                 rep.err(say(name) + f': with Travel there the Guide marked its step (quest {stepped["q"]}); without it, '
                         'no QuestPins pin is marked here = true. Fix in JunhotsGuide: the step must not need Travel')
@@ -1019,6 +1151,8 @@ def stop_on_map(set_dir, rep, only=None, svs=(), player=None):
         else:
             rep.warn(say(name) + ': the Guide\'s step stayed on the same spot after doing 4 steps; the mark could not be seen move')
             moved = None
+        if o.get('here'):
+            _stop_wide(lua, game, say(name), rep, {'x': here['wx'], 'y': here['wy']}, travel)
         for what, k, _ in errors_of(game) + [('caught by the addon itself', k, k) for k in caught_of(game)]:
             rep.err(say(name) + f': Lua error ({what}): {k}')
         if moved:

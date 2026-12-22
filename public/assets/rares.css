@@ -1,7 +1,7 @@
 /* Rares (5 Dec): numbered pins on the zone map, a list with the same numbers. Hearthlight look, like the Gathering map. */
 .rr { --gink:#ece2cc; --gbody:#c4b8a1; --gquiet:#a0947f; --gfaint:#7a7060; --gbronze:#b8894d; --grule:#3a3027; --ghov:#1a1510; --gfield:#0d0b09;
   --silver:#d5dbe3; --gold:#f0c060; --ease: cubic-bezier(.4,0,.2,1);
-  max-width: 1240px; display: grid; gap: 16px; color: var(--gbody); font-variant-numeric: tabular-nums; }
+  max-width: 1240px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; color: var(--gbody); font-variant-numeric: tabular-nums; }
 .rr b { color: var(--gink); font-weight: 600; }
 .rr .q0t { color: #9d9d9d; } .rr .q1t { color: #f2efe8; } .rr .q2t { color: #1eff00; } .rr .q3t { color: #3d94ff; } .rr .q4t { color: #c27cf2; } .rr .q5t { color: #ff8000; }
 /* head */
@@ -20,7 +20,7 @@
 /* body: list | map */
 .rr-body { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 18px; align-items: start; }
 .rr-side { display: grid; gap: 8px; position: sticky; top: 12px; min-width: 0; }
-.rr-zsel { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--gfaint); }
+.rr-zsel { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: var(--gfaint); }
 .rr-zsel select, .rr-q { box-sizing: border-box; width: 100%; min-width: 0; font: 500 14px/1.2 Inter, system-ui, sans-serif; color: var(--gink); background: var(--gfield); border: 0; border-radius: 5px;
   padding: 8px 10px; box-shadow: inset 0 0 0 1px var(--grule); outline: none; transition: box-shadow .12s var(--ease); letter-spacing: 0; text-transform: none; }
 .rr-zsel select { cursor: pointer; }
@@ -46,10 +46,10 @@
 .rr-tx b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rr-tx small { font-size: 12.5px; color: var(--gquiet); }
 .rr-k { color: var(--silver); } .rr-r.el .rr-k { color: var(--gold); }
-.rr-new { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #d9c4ff; background: #b48cf024; vertical-align: 1px; }
+.rr-new { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 12px; font-weight: 700; color: #d9c4ff; background: #b48cf024; vertical-align: 1px; }
 .rr-lsm { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 3px; font-size: 12.5px; }
-.rr-lsm > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 3px; }
-.rr-lsm em { font-style: normal; color: var(--gfaint); flex: none; }
+.rr-lsm > .rr-ln { min-width: 0; margin-left: 3px; line-height: 17px; }   /* (a long name takes a second line, so "and 1 more" always follows it) */
+.rr-lsm em { font-style: normal; color: var(--gfaint); white-space: nowrap; }
 .rr-sic { width: 18px; height: 18px; border-radius: 3px; flex: none; box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--qc, #3a3027); margin-right: 2px; }
 .rr-sic.q2, .rr-lic.q2 { --qc: #1c8f0b; } .rr-sic.q3, .rr-lic.q3 { --qc: #2463b8; } .rr-sic.q4, .rr-lic.q4 { --qc: #7d3fb0; } .rr-sic.q5, .rr-lic.q5 { --qc: #b35c00; }
 .rr-more { padding: 0 10px 10px 40px; display: grid; gap: 8px; }

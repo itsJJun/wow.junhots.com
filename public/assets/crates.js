@@ -12,8 +12,8 @@
     var esc = A.esc, coin = A.coin, ic = A.ic, root = A.root;
     var P = new URLSearchParams(location.search), D = null, PRI = null, RX = null, open = '';
     var B = { ty: P.has('ty') ? +P.get('ty') : -1, t: P.has('t') ? +P.get('t') : -1, f: P.get('f') || '', mine: P.get('mine') === '1' };
-    root.innerHTML = '<div class="hq hd wc hq-loading"><header class="hq-head"><span class="hd-crest q2">' + ic('inv_crate_05', 'hd-cimg') + '</span><div><h1>Waylaid Crates</h1>' +
-      '<div class="hq-meta"><span>Fill a crate with any one bundle and hand it in for Merchant\'s Favor. What every bundle costs you today, and what you already have.</span></div></div></header>' +
+    root.innerHTML = '<div class="hq hd wc hq-loading"><header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic('inv_crate_05', 'hd-cimg') + '</span><div><h1>Waylaid Crates</h1>' +
+      '<div class="ws-pl">Fill a crate with one bundle for Merchant\'s Favor. What each one costs you today.</div></div></header>' +
       '<div id="wcLoop" class="wc-loop"></div><div id="wcHub" class="wc-hubs"></div><div class="hq-flt" id="wcFlt"></div><div id="wcBest" class="wc-best"></div>' +
       '<div class="hq-tbl" id="wcList"></div><p class="hq-q hq-wait">Loading the crates…</p>' +
       '<p class="hq-srcs"><a href="/about/" title="Crates and bundles: the game\'s own files (each crate\'s Stock Crate spell). Hand-in NPCs and the Supply Officers\' wares: QuestieDB (Forever). Shipping Label reward: Blizzard\'s Forever quest data. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';

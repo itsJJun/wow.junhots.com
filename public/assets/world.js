@@ -17,7 +17,7 @@
   var D = null;
 
   // the travel layers come first: they are what the map is for (Jun); colours stay the same everywhere
-  var TRAVEL = [['fm', 'Flight masters', 'ability_mount_wyvern_01', '#ffd23f'], ['fp', 'Flight routes', 'inv_misc_map_01', '#e8c170'],
+  var TRAVEL = [['fm', 'Flight masters', 'ability_mount_wyvern_01', '#ffd23f'], ['fp', 'Flight routes', 'inv_misc_map08', '#e8c170'],
     ['boat', 'Boats', 'inv_misc_anchor', '#f2efe4'], ['zeppelin', 'Zeppelins', 'inv_misc_balloon_01', '#ff9f1c'], ['tram', 'Deeprun Tram', 'inv_gizmo_01', '#d6b27a']];
   var COL = { dun: '#b48cf0', quest: '#ffd100', rare: '#ff5a5f', inn: '#f4a259', bank: '#80ed99', ah: '#e9c46a', stable: '#a3c4bc', vendor: '#c9b38f' };
   var CCOL = { warrior: '#c79c6e', paladin: '#f58cba', hunter: '#abd473', rogue: '#fff569', priest: '#ffffff', shaman: '#0070de', mage: '#69ccf0', warlock: '#9482c9', druid: '#ff7d0a' };
@@ -76,15 +76,15 @@
       return '<button type="button" role="radio" aria-checked="' + (S.f === f[0]) + '" data-f="' + (f[0] || 'all') + '"' + (f[0] ? ' style="--fc:' + FCOL[f[0]] + '"' : '') + '>' + f[1] + '</button>'; }).join('') + '</div>' +
       '<h3 class="wm-g">Travel</h3><ul class="gm-list wm-list">' + TRAVEL.map(function (t) { return row(t[0], t[1], t[2], count(t[0]), t[0] === 'fp' ? 'Every flight route between two flight masters' : null); }).join('') + '</ul>' +
       ['Places', 'Services'].map(function (g) { return '<h3 class="wm-g">' + g + '</h3><ul class="gm-list wm-list">' + (groups[g] || []).map(function (l) { return row(l[0], l[1], l[3], count(l[0])); }).join('') + '</ul>'; }).join('') +
-      ['Class trainers', 'Profession trainers'].map(function (g) { return '<h3 class="wm-g">' + g + '</h3><div class="wm-chips">' + (groups[g] || []).map(function (l) { return chip(l[0], l[1], l[3]); }).join('') + '</div>'; }).join('') +
+      ['Class trainers', 'Profession trainers'].map(function (g) { return '<h3 class="wm-g">' + g + '</h3><div class="wm-chips' + (g[0] === 'P' ? ' p' : '') + '">' + (groups[g] || []).map(function (l) { return chip(l[0], l[1], l[3]); }).join('') + '</div>'; }).join('') +
       '<a class="wm-more" href="/gathering-map/">' + ic('trade_herbalism') + '<span>Herbs and ore are on the <b>Gathering map</b></span></a>';
     var z = S.z ? D.z[S.z] : null, keep = root.querySelector('.gm-mv');   // the map itself stays (made again it flashed: Jun 5 Dec)
     root.innerHTML =
-      '<div class="gm-head"><span class="gm-crest">' + ic('inv_misc_map_01') + '</span><div><h1>World map</h1>' +
-      '<p class="gm-meta">Tick what to show · your faction only if you like · the address keeps it, so you can send the link</p></div></div>' +
+      '<header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic('inv_misc_map08') + '</span><div><h1>World map</h1>' +
+      '<p class="ws-pl">Tick what to show. The address keeps your picks, so you can send the link.</p></div></header>' +
       '<div class="gm-body"><aside class="gm-side wm-side">' + side + '</aside>' +
       '<div class="gm-main"><div class="gm-zl wm-zl">' + (S.z ? '<button type="button" class="gm-back" data-z="0" title="Show both continents">&larr; Both continents</button><b>' + esc(z[0]) + '</b>' : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') +
-      '<span>' + (S.z ? '' : 'click a zone to open it') + '</span><button type="button" class="wm-copy" data-copy title="Copy a link to this map, with what you ticked">Copy link</button></div>' +
+      '<span>' + (S.z ? '' : 'click a zone') + '</span><button type="button" class="wm-copy" data-copy title="Copy a link to this map, with what you ticked">Copy link</button></div>' +
       '<figure class="gm-map wm-map' + (S.z ? '' : ' world') + '" tabindex="0" aria-label="Map of ' + esc(z ? z[0] : 'both continents') + '"><div class="gm-mv"></div>' +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
       MB.lookSwitch() + '<div class="gm-tip wm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move · point at a line or a flight master · click a pin to keep its card</p></figure>' +
@@ -249,7 +249,7 @@
     return dx || dy ? [-dy, dx] : null;   // show() puts the card on the side away from this
   }
   function lineCard(g) {
-    if (g.dataset.fp != null) { var e = D.F.e[+g.dataset.fp]; return '<span class="gm-tl">' + ic('inv_misc_map_01') + '<span><b>' + esc(D.F.n[e[0]][3].split(',')[0]) + ' &harr; ' + esc(D.F.n[e[1]][3].split(',')[0]) + '</b><em>Flight route</em></span></span>'; }
+    if (g.dataset.fp != null) { var e = D.F.e[+g.dataset.fp]; return '<span class="gm-tl">' + ic('inv_misc_map08') + '<span><b>' + esc(D.F.n[e[0]][3].split(',')[0]) + ' &harr; ' + esc(D.F.n[e[1]][3].split(',')[0]) + '</b><em>Flight route</em></span></span>'; }
     var t = D.T[+g.dataset.t];
     return '<span class="gm-tl">' + ic(TRAVEL.filter(function (x) { return x[0] === t[0]; })[0][2]) + '<span><b>' + t[2].map(function (s) { return esc(s[3]); }).join(' &harr; ') + '</b><em>' +
       ({ boat: 'Boat', zeppelin: 'Zeppelin', tram: 'Deeprun Tram' })[t[0]] + ' · ' + ({ A: 'Alliance', H: 'Horde', N: 'Both factions' })[t[1]] + '</em></span></span>';

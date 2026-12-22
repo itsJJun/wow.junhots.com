@@ -165,6 +165,29 @@ MIN_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 SIDE_JS = "<script>try { if (localStorage.getItem('ws.side') === 'mini') document.documentElement.classList.add('ws-mini'); if (localStorage.getItem('ws.owner')) document.documentElement.classList.add('ws-owner'); } catch (e) {}</script>"
 
 
+def group_pages(c):
+    """Every page of one menu group, in menu order: [key, address, name, icon]. The side panel and the phone's second tab
+    row are both made from it, so a page is in both or in neither (22 Dec: only the older tools had the second row)."""
+    out = [(i, path_of(i), TOOL[i]['label'], tool_icon(i)) for i in c['tools']]
+    if 'tailoring' in c['tools']:   # the auction house comes first of the gold tools
+        out.insert(0, ('ah', '/auction-house/', 'Auction house', icon_url('inv_misc_coin_02')))
+    if 'route' in c['tools']:
+        out += [('quest', '/quest/', 'Quests', '/assets/ui/hl-quest.png'), ('item', '/item/', 'Items', '/assets/icons/inv_misc_bag_10.webp'),
+                ('rares', '/rares/', 'Rares', icon_url('ability_hunter_snipershot')), ('world', '/world-map/', 'World map', icon_url('inv_misc_map08'))]
+    if 'leveling' in c['tools']:
+        out += [('recipe', '/recipe/', 'Recipes', '/assets/icons/inv_misc_book_06.webp'), ('gather', '/gathering-map/', 'Gathering map', icon_url('trade_herbalism')),
+                ('crates', '/waylaid-crates/', 'Waylaid Crates', icon_url('inv_crate_05'))]
+    if 'demons' in c['tools']:   # the class guides (scripts/class_guides.py) after the Warlock's own
+        out += [(cg + '-guide', '/%s-guide/' % cg, cn + ' leveling', icon_url(ci)) for cg, cn, ci in CLASS_GUIDES]
+        out += [('spells', '/class-spells/', 'Class spells', icon_url('inv_misc_book_11')), ('pets', '/hunter-pets/', 'Hunter pets', icon_url('ability_hunter_pet_bear')),
+                ('who', '/census/', 'Who plays', icon_url('inv_misc_groupneedmore'))]
+    return out
+
+
+SITE_PAGES = [('setup', '/setup/', 'Set up once', icon_url('inv_misc_wrench_01')), ('updates', '/updates/', 'Updates', icon_url('inv_misc_pocketwatch_01')),
+              ('about', '/about/', 'Data sources', icon_url('inv_misc_book_09'))]
+
+
 def header(active_cat=None, active_tool=None, active_top=None):
     """Computers: the Hub's left side panel (every tool one click away, game files always shown).
     Phones (under 900px): a top bar with section tabs and the section's tools, since a hidden menu costs a tap."""
@@ -173,44 +196,12 @@ def header(active_cat=None, active_tool=None, active_top=None):
     cur_attr = lambda on: ' aria-current="page"' if on else ''
     # ---- side panel
     items = ['<a href="/"%s title="Home">%s<span>Home</span>%s</a>' % (cur_attr(cur == 'home'), HOME_ICON, ind(cur == 'home', 'ws-ind'))]
+    here = lambda k: k == active_tool if k in TOOL else k == cur
     for c in CATS:
         items.append('<div class="ws-glabel">%s</div>' % esc(c['label']))
-        if 'tailoring' in c['tools']:   # auction house (5 Dec): first of the gold tools
-            items.append('<a href="/auction-house/"%s title="Auction house"><img src="%s" alt="" width="20" height="20"><span>Auction house</span>%s</a>' % (
-                cur_attr(cur == 'ah'), icon_url('inv_misc_coin_02'), ind(cur == 'ah', 'ws-ind')))
-        for i in c['tools']:
-            on = i == active_tool
+        for k, href, label, icon in group_pages(c):
             items.append('<a href="%s"%s title="%s"><img src="%s" alt="" width="20" height="20"><span>%s</span>%s</a>' % (
-                path_of(i), cur_attr(on), esc(TOOL[i]['label']), tool_icon(i), esc(TOOL[i]['label']), ind(on, 'ws-ind')))
-        if 'route' in c['tools']:   # quest pages (3 Dec): with the leveling tools
-            items.append('<a href="/quest/"%s title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span>%s</a>' % (
-                cur_attr(cur == 'quest'), ind(cur == 'quest', 'ws-ind')))
-            items.append('<a href="/item/"%s title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span>%s</a>' % (
-                cur_attr(cur == 'item'), ind(cur == 'item', 'ws-ind')))   # item pages (5 Dec)
-            items.append('<a href="/rares/"%s title="Rares"><img src="%s" alt="" width="20" height="20"><span>Rares</span>%s</a>' % (
-                cur_attr(cur == 'rares'), icon_url('ability_hunter_snipershot'), ind(cur == 'rares', 'ws-ind')))   # rares (5 Dec)
-            items.append('<a href="/world-map/"%s title="World map"><img src="%s" alt="" width="20" height="20"><span>World map</span>%s</a>' % (
-                cur_attr(cur == 'world'), icon_url('inv_misc_map_01'), ind(cur == 'world', 'ws-ind')))   # world map (5 Dec, Wowhead idea #5)
-        if 'leveling' in c['tools']:   # recipe pages (5 Dec): with the profession tools
-            items.append('<a href="/recipe/"%s title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span>%s</a>' % (
-                cur_attr(cur == 'recipe'), ind(cur == 'recipe', 'ws-ind')))
-        if 'leveling' in c['tools']:   # gathering map (5 Dec): with the profession tools
-            items.append('<a href="/gathering-map/"%s title="Gathering map"><img src="%s" alt="" width="20" height="20"><span>Gathering map</span>%s</a>' % (
-                cur_attr(cur == 'gather'), icon_url('trade_herbalism'), ind(cur == 'gather', 'ws-ind')))
-        if 'leveling' in c['tools']:   # Waylaid Crates (5 Dec, wowf.io idea #10): with the profession tools
-            items.append('<a href="/waylaid-crates/"%s title="Waylaid Crates"><img src="%s" alt="" width="20" height="20"><span>Waylaid Crates</span>%s</a>' % (
-                cur_attr(cur == 'crates'), icon_url('inv_crate_05'), ind(cur == 'crates', 'ws-ind')))
-        if 'demons' in c['tools']:   # class leveling guides made by scripts/class_guides.py (16 Dec): after the Warlock guide
-            for cg, cn, ci in CLASS_GUIDES:
-                items.append('<a href="/%s-guide/"%s title="%s leveling"><img src="%s" alt="" width="20" height="20"><span>%s leveling</span>%s</a>' % (
-                    cg, cur_attr(cur == cg + '-guide'), cn, icon_url(ci), cn, ind(cur == cg + '-guide', 'ws-ind')))
-        if 'demons' in c['tools']:   # class spells (5 Dec): with the class guides
-            items.append('<a href="/class-spells/"%s title="Class spells"><img src="%s" alt="" width="20" height="20"><span>Class spells</span>%s</a>' % (
-                cur_attr(cur == 'spells'), icon_url('inv_misc_book_11'), ind(cur == 'spells', 'ws-ind')))
-            items.append('<a href="/hunter-pets/"%s title="Hunter pets"><img src="%s" alt="" width="20" height="20"><span>Hunter pets</span>%s</a>' % (
-                cur_attr(cur == 'pets'), icon_url('ability_hunter_pet_bear'), ind(cur == 'pets', 'ws-ind')))   # hunter pets (12 Dec, Wowhead gap list)
-            items.append('<a href="/census/"%s title="Who plays"><img src="%s" alt="" width="20" height="20"><span>Who plays</span>%s</a>' % (
-                cur_attr(cur == 'who'), icon_url('inv_misc_groupneedmore'), ind(cur == 'who', 'ws-ind')))
+                href, cur_attr(here(k)), esc(label), icon, esc(label), ind(here(k), 'ws-ind')))
     items.append('<div class="ws-glabel">Site</div>')
     items.append('<a href="/setup/"%s title="Set up once">%s<span>Set up once</span>%s</a>' % (cur_attr(cur == 'setup'), SETUP_ICON, ind(cur == 'setup', 'ws-ind')))
     items.append('<a href="/updates/"%s title="Updates">%s<span>Updates</span>%s</a>' % (cur_attr(cur == 'updates'), UPD_ICON, ind(cur == 'updates', 'ws-ind')))
@@ -225,15 +216,17 @@ def header(active_cat=None, active_tool=None, active_top=None):
             '<div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div>'
             '<div class="ws-srow"><a href="%s" title="Jun\'s Heroes of the Storm site">HotS site ↗</a>' % HOTS +
             '<button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>\n')
-    # ---- phone top bar
-    tabs = [('home', '/', 'Home')] + [(c['id'], path_of(c['tools'][0]), NAV_LABEL.get(c['id'], c['label'])) for c in CATS] + [('updates', '/updates/', 'Updates')]
-    links = ''.join('<a href="%s"%s>%s%s</a>' % (h, cur_attr(k == cur), esc(lbl), ind(k == cur, 'ws-tab')) for k, h, lbl in tabs)
+    # ---- phone top bar: the groups, then every page of the group you are in
+    group = next(((c['id'], c['label'], group_pages(c)) for c in CATS if any(here(p[0]) for p in group_pages(c))), None)
+    if not group and any(cur == p[0] for p in SITE_PAGES): group = ('updates', 'Site', SITE_PAGES)
+    on_tab = group[0] if group else cur
+    tabs = [('home', '/', 'Home')] + [(c['id'], group_pages(c)[0][1], NAV_LABEL.get(c['id'], c['label'])) for c in CATS] + [('updates', '/updates/', 'Updates')]
+    links = ''.join('<a href="%s"%s>%s%s</a>' % (h, cur_attr(k == on_tab), esc(lbl), ind(k == on_tab, 'ws-tab')) for k, h, lbl in tabs)
     sub = ''
-    if active_cat and len(active_cat['tools']) > 1:
-        sub = ('<div class="ws-sub" role="navigation" aria-label="%s"><div>' % esc(active_cat['label']) +
-               ''.join('<a href="%s"%s><img src="%s" alt="" width="18" height="18">%s</a>' % (
-                   path_of(i), cur_attr(i == active_tool), tool_icon(i), esc(TOOL[i]['label']))
-                   for i in active_cat['tools']) + '</div></div>')
+    if group:
+        sub = ('<div class="ws-sub" role="navigation" aria-label="%s"><div>' % esc(group[1]) +
+               ''.join('<a href="%s"%s><img src="%s" alt="" width="18" height="18">%s</a>' % (href, cur_attr(here(k)), icon, esc(label))
+                       for k, href, label, icon in group[2]) + '</div></div>')
     head = ('<div class="ws-head" role="banner"><div class="ws-bar">'
             '<a class="ws-brand" href="/" aria-label="%s home">%s%s</a>' % (SITE_NAME, MARK, WORDMARK) +
             '<div class="ws-tabs" role="navigation" aria-label="Sections">%s</div>' % links +
@@ -390,21 +383,15 @@ def strip_built_head(s):
 
 
 def page_crest(s, tid):
-    """Rich look (5 Dec, idea #2): the tool's icon in the gold ring before its title, and its group's faded zone map
-    behind the top of the page (the same art as its home card group). Runs on the built page, so it is safe to run twice."""
+    """The group's faded zone map
+    behind the top of the page (the same art as its home card group). Safe to run twice."""
     cat = CAT_OF.get(tid)
     if 'class="ws-crest"' in s: return add_art(s, cat)
     i = s.find('<h1', s.find('id="wsPop"'))
     if i < 0: return s
-    j = s.index('>', i) + 1
-    h1 = s[i:j]
-    if tid in OWN_HEAD_ART: return add_art(s, cat)   # these pages already show their own portraits by the title
-    h1 = re.sub(r'class="([^"]*)"', r'class="\1 ws-h1c"', h1) if 'class="' in h1 else h1[:-1] + ' class="ws-h1c">'
-    s = s[:i] + h1 + '<span class="ws-crest" aria-hidden="true"><img src="%s" alt="" width="30" height="30"></span>' % tool_icon(tid) + s[j:]
-    return add_art(s, cat)
-
-
-OWN_HEAD_ART = ('demons', 'warlock')
+    # (22 Dec, one page frame) a tool page brings the head itself, as page_head() writes it: medallion, title, line, then the
+    # first row. A source from before that would put its title somewhere else, so it stops here instead of going out.
+    raise SystemExit('%s: its source still has the old head. Start it with page_head(icon, title, line): see public/%s/index.html' % (tid, tid))
 
 
 def add_art(s, cat):
@@ -453,6 +440,28 @@ def build_tool(t):
         shutil.copytree(os.path.join(SRC, DATA_DIRS[t['id']]), dst)
 
 
+def page_head(icon, title, line):
+    """The one page head (22 Dec, designer's ruling line-up-1222/SPEC.md): medallion, title, one quiet line. Placed by
+    .ws-ph in site.css; no page sets its own title size, padding or width."""
+    return ('<header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="%s" alt="" width="30" height="30"></span>'
+            '<div><h1>%s</h1><p class="ws-pl">%s</p></div></header>' % (icon, title, line))
+
+
+def refresh_chrome():
+    """Put today's side panel, phone bar and second tab row in every built page, without building the tools again
+    (their sources outside the repo are older than public/): python3 scripts/build_site.py chrome"""
+    key_of = {p[1]: p[0] for c in CATS for p in group_pages(c)}
+    key_of.update({p[1]: p[0] for p in SITE_PAGES}); key_of['/'] = 'home'
+    for d in [''] + sorted(os.listdir(PUB)):
+        fp = os.path.join(PUB, d, 'index.html')
+        if not os.path.exists(fp): continue
+        s = open(fp, encoding='utf-8', newline='').read()
+        i = s.index('<aside class="ws-side"'); e = 'id="wsPop" role="dialog" aria-label="Game files" hidden></div>\n'; j = s.index(e, i) + len(e)
+        k = key_of.get('/%s/' % d if d else '/')
+        new = s[:i] + (header(CAT_OF[k], k) if k in TOOL else header(active_top=k)) + s[j:]
+        if new != s: open(fp, 'w', encoding='utf-8', newline='').write(new); print('  header:', '/' + d)
+
+
 # ---------------------------------------------------------------- own pages
 def own_page(path, title, desc, body, active_top=None, og=None, noindex=False):
     block = site_assets(strip_google_fonts(theme.theme_block('site')))
@@ -469,15 +478,15 @@ def own_page(path, title, desc, body, active_top=None, og=None, noindex=False):
 HINT = {'crafted': 'Better gear for your level', 'talents': 'Plan your talents', 'route': 'Every quest in order', 'dungeons': 'Bosses, drops and quests',
         'leveling': 'Cheapest way to 300', 'enchants': 'Which enchants to learn', 'macros': 'For enchanting others',
         'tailoring': 'Crafts that make gold', 'timing': 'Buy now or wait', 'sell': 'Sell, vendor or keep', 'flips': 'Buy cheap, sell for more',
-        'farm': 'Best gold per kill', 'warlock': 'Demonology guide', 'demons': 'Demon books to buy'}
+        'farm': 'Best gold per kill', 'warlock': 'Demonology', 'demons': 'Demon books to buy'}
 
 
 def build_home(updates):
     first = CATS[0]['tools'][0] if CATS else None
     steps = [
-        (path_of('crafted') if 'crafted' in TOOL else '/', 'Find gear upgrades', 'Better gear for your class, and where to get it'),
-        ('/setup/', 'Set up once', 'Three addons, then load your files: your own gear, bags and prices'),
-        (path_of('route') if 'route' in TOOL else '/', 'Level 1 to 60', 'Every quest in order, with flights and dungeons'),
+        (path_of('crafted') if 'crafted' in TOOL else '/', 'Find gear upgrades', 'Better gear, and where to get it'),
+        ('/setup/', 'Set up once', 'Three addons and your game files'),
+        (path_of('route') if 'route' in TOOL else '/', 'Level 1 to 60', 'Every quest in order, with flights'),
     ]
     step_ic = {'gear': icon_url(TOOL['crafted']['icon']) if 'crafted' in TOOL else '', 'setup': icon_url('inv_misc_bag_10'),
                'route': icon_url(TOOL['route']['icon']) if 'route' in TOOL else ''}
@@ -498,23 +507,23 @@ def build_home(updates):
     FACT = {'crafted': 'Uses your own gear', 'talents': "Forever's own trees", 'route': 'Flights and dungeons too', 'dungeons': num(nd, 'dungeons'),
             'leveling': 'Uses AH prices', 'enchants': 'What players ask for', 'macros': 'Ready to paste', 'tailoring': 'Every profession',
             'timing': 'Prices every 3 hours', 'sell': 'Uses your bags', 'flips': 'Booty Bay and vendors', 'farm': 'At your level',
-            'warlock': 'Demonology, 1 to 60', 'demons': 'Which books, and when'}
+            'warlock': 'Level 1 to 60', 'demons': 'Which and when'}
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
-    EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
+    EXTRA = {'route': [('/quest/', '/assets/ui/hl-quest.png', 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
                        ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True),
                        ('/rares/', icon_url('ability_hunter_snipershot'), 'Rares', 'Spots and own loot', num(_count('rares/data/rares.json', 'r'), 'rares'), 'Every rare monster on WoW Forever: every spot it can be at, and its own loot.', True),
-                       ('/world-map/', icon_url('inv_misc_map_01'), 'World map', 'Flights, boats, trainers', num(_count('world-map/data/world.json', 'F', lambda f: len(f['e'])), 'flight routes'), 'One map of both continents: flight routes, boats and zeppelins, dungeons, trainers, innkeepers and more, your faction only.', True)],
+                       ('/world-map/', icon_url('inv_misc_map08'), 'World map', 'Flights, boats, trainers', num(_count('world-map/data/world.json', 'F', lambda f: len(f['e'])), 'flight routes'), 'One map of both continents: flight routes, boats and zeppelins, dungeons, trainers, innkeepers and more, your faction only.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
-             'demons': [('/hunter-guide/', icon_url('classicon_hunter'), 'Hunter leveling', 'Beast Mastery, 1 to 60', 'Your level, step by step', 'Hunter leveling guide: your talent point, trainer, best ranged weapon, pet skills and how to fight at every level.', True),
-                        ('/paladin-guide/', icon_url('classicon_paladin'), 'Paladin leveling', 'Retribution, 1 to 60', 'Your level, step by step', 'Paladin leveling guide: your talent point, trainer, best two-handed weapon, seals and how to fight at every level.', True),
-                        ('/druid-guide/', icon_url('classicon_druid'), 'Druid leveling', 'Feral, 1 to 60', 'Your level, step by step', 'Druid leveling guide: your talent point, trainer, best two-handed weapon, forms and how to fight at every level.', True),
-                        ('/warrior-guide/', icon_url('classicon_warrior'), 'Warrior leveling', 'Protection, 1 to 60', 'Your level, step by step', 'Warrior leveling guide: your talent point, trainer, best one-handed weapon, shouts and how to fight at every level.', True),
-                        ('/mage-guide/', icon_url('classicon_mage'), 'Mage leveling', 'Frost, 1 to 60', 'Your level, step by step', 'Mage leveling guide: your talent point, trainer, best staff, armor spells and how to fight at every level.', True),
-                        ('/rogue-guide/', icon_url('classicon_rogue'), 'Rogue leveling', 'Combat, 1 to 60', 'Your level, step by step', 'Rogue leveling guide: your talent point, trainer, best main-hand weapon and how to fight at every level.', True),
-                        ('/shaman-guide/', icon_url('classicon_shaman'), 'Shaman leveling', 'Enhancement, 1 to 60', 'Your level, step by step', 'Shaman leveling guide: your talent point, trainer, best two-handed weapon, weapon spells and how to fight at every level.', True),
-                        ('/priest-guide/', icon_url('classicon_priest'), 'Priest leveling', 'Shadow, 1 to 60', 'Your level, step by step', 'Priest leveling guide: your talent point, trainer, best wand, buffs and how to fight at every level.', True),
+             'demons': [('/hunter-guide/', icon_url('classicon_hunter'), 'Hunter leveling', 'Beast Mastery', 'Level 1 to 60', 'Hunter leveling guide: your talent point, trainer, best ranged weapon, pet skills and how to fight at every level.', True),
+                        ('/paladin-guide/', icon_url('classicon_paladin'), 'Paladin leveling', 'Retribution', 'Level 1 to 60', 'Paladin leveling guide: your talent point, trainer, best two-handed weapon, seals and how to fight at every level.', True),
+                        ('/druid-guide/', icon_url('classicon_druid'), 'Druid leveling', 'Feral', 'Level 1 to 60', 'Druid leveling guide: your talent point, trainer, best two-handed weapon, forms and how to fight at every level.', True),
+                        ('/warrior-guide/', icon_url('classicon_warrior'), 'Warrior leveling', 'Protection', 'Level 1 to 60', 'Warrior leveling guide: your talent point, trainer, best one-handed weapon, shouts and how to fight at every level.', True),
+                        ('/mage-guide/', icon_url('classicon_mage'), 'Mage leveling', 'Frost', 'Level 1 to 60', 'Mage leveling guide: your talent point, trainer, best staff, armor spells and how to fight at every level.', True),
+                        ('/rogue-guide/', icon_url('classicon_rogue'), 'Rogue leveling', 'Combat', 'Level 1 to 60', 'Rogue leveling guide: your talent point, trainer, best main-hand weapon and how to fight at every level.', True),
+                        ('/shaman-guide/', icon_url('classicon_shaman'), 'Shaman leveling', 'Enhancement', 'Level 1 to 60', 'Shaman leveling guide: your talent point, trainer, best two-handed weapon, weapon spells and how to fight at every level.', True),
+                        ('/priest-guide/', icon_url('classicon_priest'), 'Priest leveling', 'Shadow', 'Level 1 to 60', 'Priest leveling guide: your talent point, trainer, best wand, buffs and how to fight at every level.', True),
                         ('/class-spells/', icon_url('inv_misc_book_11'), 'Class spells', 'Forever vs Classic', num(nsp, 'spells'), 'Every class spell on WoW Forever: what each rank does, the trainer cost, what changed from Classic.', True),
                         ('/hunter-pets/', icon_url('ability_hunter_pet_bear'), 'Hunter pets', 'Next rank, who teaches it', num(_count('hunter-pets/data/pets.json', 'b'), 'beasts'), 'Every tameable beast on WoW Forever: what your pet can learn at your level, and which beast teaches it.', True),
                         ('/census/', icon_url('inv_misc_groupneedmore'), 'Who plays', 'Classes, races and levels', '{:.1f} million characters'.format(nwho / 1e6) if nwho else '', 'Who plays WoW Forever: every class, race and level, both factions, from the daily census.', True)]}
@@ -528,7 +537,7 @@ def build_home(updates):
         '<span class="tx"><b>%s</b><small>%s</small>%s</span>%s</a>' % (
             ' is-new' if new else '', href, esc(short), ax, ic, ' loading="lazy"' if lazy else '', esc(label), esc(hint),
             '<em>%s</em>' % esc(fact) if fact else '', '<span class="new">New</span>' if new else ''))
-    cols, n = [], 0
+    cols, n, order = [], 0, header(active_top='home')
     for c in CATS:
         items = []
         for i in c['tools']:
@@ -538,23 +547,31 @@ def build_home(updates):
             items.append((path_of(i), tool_icon(i), t['label'], HINT.get(i, ''), FACT.get(i, ''), t.get('short') or '', False))
             for (href, ic, label, hint, fact, short, new) in EXTRA.get(i, []):
                 items.append((href, ic, label, hint, fact, short, is_new(new)))
+        items.sort(key=lambda it: order.index('<a href="%s"' % it[0]) if '<a href="%s"' % it[0] in order else 1e9)   # the side panel's order
         rows = []
         for k, (href, ic, label, hint, fact, short, new) in enumerate(items):
             n += 1
             rows.append(card(href, ic, label, hint, fact, short, (k * 37 + 11) % 100, n > 8, new))   # each card shows a different part of the art
-        cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3><div class="ws-tcs">%s</div></div>' % (c['id'], esc(c['label']), ''.join(rows)))
+        # never one card left alone in a row, every card on the page's grid (designer 22 Dec): six are three a row; the class guides
+        # are ten cards, five a row, then the three other class pages under their own heading, three a row
+        cut = 10 if len(rows) == 13 else len(rows)
+        for r, h in ((rows[:cut], c['label']), (rows[cut:], 'Class facts')):
+            if r:
+                cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3><div class="ws-tcs%s">%s</div></div>' % (
+                    c['id'], esc(h), ' c5' if len(r) == 10 else ' c6' if len(r) == 6 else ' c3' if len(r) == 3 else '', ''.join(r)))
     secs = ['<section class="ws-sec ws-tools"><h2>All tools</h2>%s</section>' % ''.join(cols)]
     latest = notes_section()
+    # what the auction house does right now: filled by site.js homeNow from /api/blizm; taken away without it
+    now = '<section class="ws-sec ws-now"><div class="ws-pnh"><h2>Prices on the move</h2></div><div class="ws-nrows"></div></section>'
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
-            '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn</span></div>'
+            '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn, <span class="hv">click</span><span class="tp">tap</span> for an emote</span></div>'
             '<div class="ws-top-main">'
             '<h1 class="ws-h">Know what to do next, from level 1 to 60</h1>'
             '<p class="ws-lead">Quest route, gear upgrades, professions and gold, for your class. Saved in your browser.</p>'
             '<div class="ws-pick" hidden></div></div></section>\n'
             '<section class="ws-sec ws-start"><h2>Start here</h2><div class="ws-steps">%s</div></section>\n' % step_html +
-            '\n'.join(secs) + latest +
-            '')
+            '<div class="ws-bandw"><div class="ws-band">' + latest + now + '</div></div>\n' + '\n'.join(secs))
     desc = 'Free WoW Forever tools: gear upgrades for every class, a 1-60 quest route, cheapest profession leveling, gold making and class guides.'
     open(os.path.join(PUB, 'index.html'), 'w', encoding='utf-8').write(
         own_page('/', 'WoW Forever tools · jjWoW', desc, body, active_top='home'))
@@ -594,7 +611,7 @@ def build_updates(updates):
     for u in fixes:
         if not days or days[-1][0] != u['date']: days.append((u['date'], []))
         days[-1][1].append(u)
-    body = ('<div class="ws-hero"><h1>Updates</h1><p>What changed on the site, newest first.</p></div>'
+    body = (page_head(icon_url('inv_misc_pocketwatch_01'), 'Updates', 'What changed on the site, newest first.') +
             '<div class="ws-utabs"><input type="radio" name="ws-ut" id="ws-ut-new" checked><label for="ws-ut-new">New features <span>%d</span></label>'
             '<input type="radio" name="ws-ut" id="ws-ut-fix"><label for="ws-ut-fix">Fixes and tweaks <span>%d</span></label>'
             '<div class="ws-ups ws-ut-new">%s</div><div class="ws-fixes ws-ut-fix">%s</div></div>'
@@ -629,14 +646,14 @@ CREDITS = [
 def build_about():
     rows = ''.join('<li><b>%s</b>%s<br><span>%s</span></li>' % (
         ('<a href="%s" rel="noopener" target="_blank">%s</a>' % (u, esc(n))) if u else esc(n), '', esc(w)) for n, u, w in CREDITS)
-    body = ('<div class="ws-hero"><h1>Data sources</h1><p>Where the numbers on this site come from. Thank you to everyone who makes this data.</p></div>'
+    body = (page_head(icon_url('inv_misc_book_09'), 'Data sources', 'Where the numbers on this site come from. Thank you to everyone who makes this data.') +
             '<div class="ws-prose"><ul class="ws-credits">%s</ul>'
             '<h2>How fresh is it?</h2><p>Each tool shows the date of its own data at the top. Built-in auction prices are from the Horde auction house on the PvP realm. '
             'Load your own scan (jj Snapshot or Auctionator, button in the side panel) and Gear upgrades, Enchants, Mat timing, Profession leveling, the Craft finder and Sell spare mats all use it.</p>'
             '<h2>Your files</h2><p>Game files you load stay in your browser (saved on this device so you do not have to load them again). They are never uploaded.</p></div>' % rows)
     os.makedirs(os.path.join(PUB, 'about'), exist_ok=True)
     open(os.path.join(PUB, 'about/index.html'), 'w', encoding='utf-8').write(
-        own_page('/about/', 'Data sources · WoW Forever · jjWoW', 'Where the data behind jjWoW comes from.', body))
+        own_page('/about/', 'Data sources · WoW Forever · jjWoW', 'Where the data behind jjWoW comes from.', body, active_top='about'))
 
 
 ADMIN_JS = r"""
@@ -748,7 +765,7 @@ def build_setup():
         return '<a class="ws-get" href="%s" rel="noopener" target="_blank">CurseForge</a>' % u
     rows = ''.join('<li><div><b>%s</b> <span class="ws-need">%s</span><br>%s</div>%s</li>' % (
         esc(n), esc('For: ' + need), esc(what), act(u)) for n, u, what, need in SETUP_ADDONS)
-    body = ('<div class="ws-hero"><h1>Set up once</h1><p>Optional, about 10 minutes: the tools then use your own character, bags and prices.</p></div>'
+    body = (page_head(icon_url('inv_misc_wrench_01'), 'Set up once', 'Optional, about 10 minutes: the tools then use your own character, bags and prices.') +
             '<div class="ws-prose ws-setup">'
             '<p class="ws-phone-note">This part is done on your gaming PC, not on a phone.</p>'
             '<h2>1. Install the addons</h2>'
@@ -768,7 +785,7 @@ def build_setup():
 
 
 def build_admin():
-    body = ('<div class="ws-hero"><h1>Admin</h1><p>Read reports. Only for the site owner.</p></div>'
+    body = (page_head(icon_url('inv_misc_wrench_01'), 'Admin', 'Read reports. Only for the site owner.') +
             '<form class="own-lock" id="ownLock"><label>Password <input id="ownPw" type="password" autocomplete="current-password" required></label>'
             '<button type="submit">Unlock</button><span id="ownPwMsg" role="status"></span></form>'
             '<div id="ownBody" class="ws-prose" hidden>'
@@ -926,8 +943,7 @@ def build_ah():
 
 
 def build_404():
-    body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
-            '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
+    body = page_head('/assets/icons/inv_misc_map08.webp', 'Page not found', 'That page does not exist (any more). <a href="/">Go to all tools</a>.')
     open(os.path.join(PUB, '404.html'), 'w', encoding='utf-8').write(
         own_page('/404', 'Page not found · jjWoW', 'Page not found.', body, noindex=True))
 
@@ -1058,4 +1074,4 @@ def check_routes():
         sys.exit('Route check FAILED: fix the planner before opening a pull request.')
 
 if __name__ == '__main__':
-    main()
+    refresh_chrome() if sys.argv[1:] == ['chrome'] else main()

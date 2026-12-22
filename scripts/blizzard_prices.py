@@ -344,6 +344,37 @@ def fingerprint(snap, per_house):
     return '\n'.join(lines) + '\n'
 
 
+MATS = 60           # Home's "right now" list: the most traded materials of a house (kind m)
+
+
+def item_names():
+    """{id: (name, quality, icon)} of trade goods (class 7), from the site's own item index"""
+    try:
+        d = json.load(open(os.path.join(HERE, '..', 'public', 'item', 'data', 'index.json')))['i']
+        return {int(k): (v[0], v[1], v[2]) for k, v in d.items() if v[5] == 7}
+    except Exception as e:
+        print('item names not read:', str(e)[:200]); return {}
+
+
+def mats_text(snap, items, hist, sold, names):
+    """a house's most traded materials now, for Home (src/index.js /api/blizm), as JSON:
+    {asOf, i: [[id, name, quality, icon, cheapest now, usual (middle of the last 7 days' usual prices), units listed, sold a day
+    in the region (TSM), [the usual price of each of the last 14 days, then now]], ...]}, most coin traded first.
+    Only what really trades: 3+ listings now, 50+ sold a day in the region, prices on 5+ earlier days."""
+    today, out = day_of(snap), []
+    for iid, (name, q, icon) in names.items():
+        e, t = items.get(iid), (sold.get(iid) or [0])[0]
+        if not e or e[2] < 3 or t < 50:
+            continue
+        past = [x[1] for d, x in sorted(hist.get(iid, {}).items()) if d < today and x[1]]
+        if len(past) < 5:
+            continue
+        usual = sorted(past[-7:])[len(past[-7:]) // 2]
+        out.append((t * usual, [iid, name, q, icon, e[0], usual, e[1], round(t), past[-13:] + [e[0]]]))
+    out.sort(key=lambda x: (-x[0], x[1][0]))
+    return json.dumps({'asOf': snap, 'i': [r for _, r in out[:MATS]]}, separators=(',', ':'))
+
+
 def bundle(region, kind, snap, sections, meta, extra=None):
     """sections: [(key, text)] -> bytes: a JSON line with byte offsets, then gzip sections"""
     blobs = [(k, gzip.compress(t.encode(), 9, mtime=0)) for k, t in sections]
@@ -444,6 +475,11 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         sb = shard_bundle(region, snap, [(h, shard_texts(snap, h, text)) for h, text in h_secs])
     except Exception as e:   # never stops the job: the full history is what pages fall back to
         sb = None; print(region, 'shards skipped:', str(e)[:200])
+    try:
+        names = item_names()
+        mb = bundle(region, 'm', snap, [(h, mats_text(snap, per_house[h], state['hist'][h], tsm.get(max(tsm)) if tsm else {}, names)) for h in per_house], {}) if names else None
+    except Exception as e:   # an extra too: without it Home leaves its price list out
+        mb = None; print(region, 'materials skipped:', str(e)[:200])
     print(region, 'TSM days', sorted(tsm), '| items today', len(tsm.get(today) or {}))
     print(region, 'snapshot', snap, '| gap', gap, '| prices', len(pb), 'bytes | history', len(hb), 'bytes | shards', len(sb) if sb else 0, 'bytes')
     if out_dir:
@@ -451,11 +487,13 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         open(os.path.join(out_dir, region + '-p.bin'), 'wb').write(pb)
         open(os.path.join(out_dir, region + '-h.bin'), 'wb').write(hb)
         if sb: open(os.path.join(out_dir, region + '-s.bin'), 'wb').write(sb)
+        if mb: open(os.path.join(out_dir, region + '-m.bin'), 'wb').write(mb)
         if region == LIFE_HOUSE[0] and (time.gmtime(snap).tm_hour == 12 or os.environ.get('LIFE_DUMP') == '1'):
             life_dump(state, os.path.join(out_dir, 'life-%s-%d.csv.gz' % LIFE_HOUSE))
     if send:
         post(region, 'p', pb); post(region, 'h', hb)
         if sb: post(region, 's', sb, must=False)
+        if mb: post(region, 'm', mb, must=False)
     state['asOf'] = snap
     os.makedirs(state_dir, exist_ok=True)
     open(path + '.tmp', 'wb').write(gzip.compress(pickle.dumps(state, 4), 3))

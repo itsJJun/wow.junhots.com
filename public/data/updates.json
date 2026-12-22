@@ -2,6 +2,15 @@
   {
     "date": "2026-12-22",
     "kind": "new",
+    "title": "Your character comes alive on Home",
+    "text": "Your character now stands in your spec's own scene from the game, waves hello and plays an emote when you click. Beside the patch notes, Home shows which materials cost less or more than usual on your auction house right now.",
+    "image": "/assets/updates/2026-12-22-home.webp",
+    "link": "/",
+    "linkText": "See Home"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "new",
     "title": "Blizzard's patch notes on Home",
     "text": "Home now shows what Blizzard changed in WoW Forever, with the last change to your class on top. Each line opens that day in Blizzard's own notes.",
     "link": "/",
@@ -23,6 +32,14 @@
     "text": "The logo is jjWoW with a blue quest \"!\" for the o, and the same \"!\" is the tab icon. Route stops show plain numbers instead of circles, the route form fits a phone better, the header buttons are less round and the home page's tool groups have calmer names.",
     "link": "/level-route/",
     "linkText": "See the route"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
+    "title": "Every page starts in the same place",
+    "text": "The icon, title and first row sit on the same spot on every page, on a computer and on a phone. Cards side by side have the same height, labels line up in one column and the big empty gaps are gone. Profession leveling and Gear upgrades wait a moment for today's prices, so the numbers no longer change under you.",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling"
   },
   {
     "date": "2026-12-22",

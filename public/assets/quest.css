@@ -1,5 +1,5 @@
 
-.hq { --hink:#ece2cc; --hbody:#c4b8a1; --hquiet:#a0947f; --hfaint:#7a7060; --hgold:#ffd100; --hbronze:#b8894d; --hrule:#3a3027; --hdun:#b48cf0; --hfield:#0d0b09; --hhov:#1a1510; --hrow:#ffffff07;
+.hq { --hink:#ece2cc; --hbody:#c4b8a1; --hquiet:#a0947f; --hfaint:#7a7060; --hgold:#ffd100; --hbronze:#b8894d; --hrule:#3a3027; --hdun:#b48cf0; --hfield:#0d0b09; --hhov:#1a1510; --hrow:#ffffff07; --rg: 14px;
   max-width: 1080px; display: grid; gap: 14px; color: var(--hbody); font-variant-numeric: tabular-nums; }
 .hq a { color: inherit; }
 .hq b { color: var(--hink); font-weight: 600; }
