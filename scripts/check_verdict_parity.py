@@ -283,19 +283,19 @@ def check_pages(src):
             if sorted(g['after']) != sorted([keep, g['got']]):
                 bad.append('%s: "I got this" ring %d with rings %s worn: the page wears %s, should be %s' % (who, g['got'], g['r'], g['after'], sorted([keep, g['got']])))
         # the panel's words (designer 22 Dec): "About the same as X" with no bracket, its exact gain in the hover;
-        # "Worse than X (-0.7)" keeps its bracket
+        # "Worse than X (−0.7)" keeps its bracket
         for v, p in (s.get('panel') or {}).items():
             if not p: bad.append('%s: the item page panel did not show (%s)' % (who, v)); continue
             n_panel[v] += 1
             if v == 'same' and not (p['text'].startswith('About the same as ') and '(' not in p['text'] and
-                                    re.search(r': (the same score|(under 1% better does not count|within 1% is about the same) · [+-]\d+\.\d+( \([+-]?\d+\.\d%\))?)$', p['title'])):
+                                    re.search(r': (the same score|(under 1% better does not count|within 1% is about the same) · [+−]\d+\.\d+( \([+−]?\d+\.\d%\))?)$', p['title'])):
                 bad.append('%s: item %d, about the same: %r, hover %r' % (who, p['id'], p['text'], p['title']))
             if v == 'same':
                 m = re.match(r'Score (\d+\.(\d+)) against (\d+\.(\d+))', p['title'])
-                gm = re.search(r' · [+-]\d+\.(\d+)', p['title'])
+                gm = re.search(r' · [+−]\d+\.(\d+)', p['title'])
                 if not m or len(m.group(2)) != len(m.group(4)) or (gm and len(gm.group(1)) == 2 and len(m.group(2)) != 2):
                     bad.append('%s: item %d, about the same: the scores in the hover need the gap\'s decimals: %r' % (who, p['id'], p['title']))
-            if v == 'down' and not (p['text'].startswith(('Worse than ', 'On its own: worse than ')) and re.fullmatch(r'\(-(\d+\.\d|0\.0\d)\)', p['bracket']) and p['bracket'] != '(-0.00)'):
+            if v == 'down' and not (p['text'].startswith(('Worse than ', 'On its own: worse than ')) and re.fullmatch(r'\(−(\d+\.\d|0\.0\d)\)', p['bracket']) and p['bracket'] != '(−0.00)'):
                 bad.append('%s: item %d, worse: %r' % (who, p['id'], p['text']))
         for i, id_ in enumerate(cs['items']):
             sv = s['item']['v'].get(str(id_)); a = [v for k, v in sorted(it[i + 1].items())]; n_it += 1

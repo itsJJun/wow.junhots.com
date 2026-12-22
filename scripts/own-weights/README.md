@@ -13,4 +13,7 @@ Gear upgrades scores items with stat weights from these sims, not an addon's. En
 - Typical gear per level (`kit.py`): 3rd best quest/dungeon item per slot, picked with `selector_weights.json` (Forever Leveling BiS v1.3.0, MIT), frozen so the sims don't feed on their own output.
 - Game data: `data/ExpectedStat.csv`, `data/PlayerExpectedStat.csv` (Forever client db2 via wago.tools); talents layout `layouts.json` (engine).
 
-Run: `MSE_ENGINE=/path/to/engine ./run.sh` (about 15 minutes on 4 cores) -> `own_weights.json` + new `public/data/gear-<hash>.bin`. `build_site.py` also applies `own_weights.json` when it builds the page. Daily: `.github/workflows/own-weights.yml` re-runs when the engine changes and opens a PR.
+Run: `MSE_ENGINE=/path/to/engine ./run.sh` (about 15 minutes on 4 cores) -> `own_weights.json` + new `public/data/gear-<hash>.bin`. `build_site.py` also applies `own_weights.json` when it builds the page. Daily: `.github/workflows/own-weights.yml` re-runs when the engine changes.
+
+## Taking new weights
+The site and jj Gear name the same picks, and jj Gear only gets new weights with a release. So the daily job never changes the site: it keeps the new weights on the branch `own-weights/update` (own_weights.json alone) and opens the issue "Stat weights: ready for the next jj Gear release", which says whose picks change (`picks_changed.py`) and whether they look sane (`sane.py`). The next jj Gear release runs `scripts/own-weights/take.sh`: the site's data, the jj Gear download and the jj Guide download change in one PR. The job closes the issue and deletes the branch once main has the weights.

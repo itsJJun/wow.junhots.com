@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Is a new own_weights.json safe to merge by itself? (the daily job merges its own PR when this and the site check pass)
+"""Does a new own_weights.json look safe to take? (the daily job says so in its issue; take.sh stops when it does not)
 
   python3 scripts/own-weights/sane.py OLD.json NEW.json
 
