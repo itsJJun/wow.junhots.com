@@ -2099,7 +2099,8 @@ print(json.dumps([
       : fail('notes', '/', 'Home does not carry public/data/notes.json as src/notes.js draws it (run scripts/notes_snapshot.mjs, then build_site.py), or our own updates are back');
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       const pg = await newPage(); await pg.setViewportSize({ width: w, height: h });
-      await pg.route('**/api/notes', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ sig: N.sigOf(v), html: N.renderNotes(v) }) }));
+      let read = v.read;
+      await pg.route('**/api/notes', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ sig: N.sigOf(v), read, html: N.renderNotes({ ...v, read }) }) }));
       await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => { localStorage.setItem('wf-char', '{"level":60,"cls":"WARLOCK"}'); }); await pg.reload({ waitUntil: 'load' });
       await until(pg, () => pg.evaluate(() => /newest 2 Jan/.test((document.querySelector('.ws-pnh') || {}).textContent)), 8000);
       const see = () => pg.evaluate(() => { const box = document.querySelector('.ws-pn'), q = x => [...box.querySelectorAll(x)], on = e => e.getClientRects().length > 0;
@@ -2114,6 +2115,14 @@ print(json.dumps([
       await pg.evaluate(() => { localStorage.setItem('wf-char', '{"level":60,"cls":"HUNTER"}'); dispatchEvent(new StorageEvent('storage', { key: 'wf-char' })); }); const hu = await see();
       await pg.evaluate(() => { localStorage.setItem('wf-char', '{}'); dispatchEvent(new StorageEvent('storage', { key: 'wf-char' })); }); const no = await see();
       const cls = hu.rows[0] === 'Hunter 31 Dec: Fixed: Test.' && hu.rows.length === 5 && hu.rows[1] === 'Mage 2 Jan: Test one.' && no.rows.length === 5 && no.rows[0] === 'Mage 2 Jan: Test one.' && no.rows[1] === 'Warlock 2 Jan: Test.';
+      // everything lines up: every name at one edge, every text at one, "Earlier" in the name column; a text cut on a phone ends at a word
+      const line = await pg.evaluate(() => { const L = q => [...new Set([...document.querySelectorAll('.ws-pn ' + q)].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().left)))];
+        return { nm: L('.nm'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
+      const lined = line.nm.length === 1 && line.tx.length === 1 && line.e[0] === line.nm[0] && (w < 600 || line.a === line.tx[0]) && !line.cut;
+      // not read for days: Home says when it was
+      read = '2026-01-05'; await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /last read 5 Jan$/.test(document.querySelector('.ws-pnh span').textContent)), 5000);
+      const stale = (await see()).head;
+      if (!lined || !/last read 5 Jan$/.test(stale)) fail('notes', '/', `${w}px: ${JSON.stringify(line)} | ${stale}`);
       right && cls ? ok('notes', '/', `${w}px: newer days swapped in, your class first, every row opens its day on Blizzard's site`) : fail('notes', '/', `${w}px: ${JSON.stringify(s).slice(0, 700)} | hunter ${JSON.stringify(hu.rows)} | no class ${JSON.stringify(no.rows)} ${pg.errs.join(' | ')}`);
       await pg.context().close();
     }
