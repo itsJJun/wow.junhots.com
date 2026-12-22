@@ -116,7 +116,7 @@ def fix_world(d):
 
 def main():
     taxi = None
-    tp = os.path.join(os.environ.get('LR_DATA', '/mnt/project-files/level-route/data'), 'travel.json')
+    tp = os.path.join(os.environ.get('LR_DATA', os.path.join(REPO, 'public/level-route/data')), 'travel.json')
     if os.path.exists(tp): taxi = json.load(open(tp))['taxi']
     else: print('no travel.json: nearest flight points left as they are')
     p = os.path.join(PUB, 'data/npcs.json'); d = json.load(open(p)); k = fix_npcs(d)

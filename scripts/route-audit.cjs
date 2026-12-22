@@ -29,7 +29,8 @@
 //   [either/or choice (check, kept)]  of two either/or starts into the same next quest, the route takes the one away
 //                  from the next quest's giver though the other is given right there
 //   [reputation (check, kept)]  needs a standing above Neutral with a faction
-//   [breadcrumb late (check, kept)]  a lead-in quest picked up after the quest it leads to (the game may not offer it)
+//   [breadcrumb late]  a lead-in quest picked up after the quest it leads to (the page counts it done then and hides it;
+//                      22 Dec: was kept, 8 routes had one, now 0 and a failure)
 //   Data: scripts/data/quest-extra.json (game fields quests-all.json leaves out), quest-faction-fix.json (found in game), quest-faction-data.json (giver friendly only to the other faction)
 //   [class quest]  a quest for this class (and race) up to level 58 that is on no line of the route and has no reason in
 //                  its 'left' list (Jun 3 Dec: "class quest": always on, never dropped for XP per hour alone)
@@ -78,7 +79,7 @@ function audit(R) {
       (e.x || []).forEach(o => { if (firstAcc[o] != null && firstAcc[o] < i) bad('either/or', i, s.q, 'you took ' + name(o) + ' (' + o + ') at line ' + firstAcc[o] + ', which closes this one'); });
       if (e.mx && L > e.mx) bad('max level', i, s.q, 'the game offers it up to level ' + e.mx + ', you are ' + L);
       if (e.rep && e.rep[1] > 0) bad('reputation (check, kept)', i, s.q, 'needs ' + STAND(e.rep[1]) + ' with ' + (REPN[e.rep[0]] || 'faction ' + e.rep[0]));
-      if (e.b && firstAcc[e.b] != null && firstAcc[e.b] < i) bad('breadcrumb late (check, kept)', i, s.q, 'leads to ' + name(e.b) + ', picked up at line ' + firstAcc[e.b]);
+      if (e.b && firstAcc[e.b] != null && firstAcc[e.b] < i) bad('breadcrumb late', i, s.q, 'leads to ' + name(e.b) + ', picked up at line ' + firstAcc[e.b]);
       (e.x || []).forEach(o => { const y = QA[o] || [], nx = QA[x[12]] || [];
         if (x[12] && y[12] === x[12] && nx[19] && y[19] && near(y[19][2], nx[19][2], 5) && s.w && !near(s.w, nx[19][2], 5))
           bad('either/or choice (check, kept)', i, s.q, name(o) + ' (' + o + ') is given by ' + nx[4] + ', where ' + name(x[12]) + ' starts'); });
