@@ -2704,13 +2704,14 @@ print(json.dumps([
   }
   {
     const pg = await newPage();
-    await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=15&fa=H', { waitUntil: 'load' });
+    // (level 25: Best gear follows the sim-checked list since the jj Gear parity work, and Frost's list at 15 has no rare's piece)
+    await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=25&fa=H', { waitUntil: 'load' });
     const got = await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList tbody tr a[href^="/rares/?z="]')), 15000);
     const r = await pg.evaluate(() => { const a = document.querySelector('#hqList tbody tr a[href^="/rares/?z="]');
       return a ? { tag: a.previousElementSibling.textContent, row: a.closest('tr').textContent.replace(/\s+/g, ' ').trim().slice(0, 120), href: a.getAttribute('href') } : null; });
     got && r && r.tag === 'Rare'
-      ? ok('gearrares', '/item/?v=best', 'Frost Mage 15 Horde: a pick from a rare, linked to its spot on the Rares page (' + r.row.slice(0, 70) + ')')
-      : fail('gearrares', '/item/?v=best', 'no rare pick for Frost Mage 15: ' + JSON.stringify(r));
+      ? ok('gearrares', '/item/?v=best', 'Frost Mage 25 Horde: a pick from a rare, linked to its spot on the Rares page (' + r.row.slice(0, 70) + ')')
+      : fail('gearrares', '/item/?v=best', 'no rare pick for Frost Mage 25: ' + JSON.stringify(r));
     if (got) {
       await pg.click('#hqList tbody tr a[href^="/rares/?z="]');
       const on = await until(pg, () => pg.evaluate(() => /^\/rares\//.test(location.pathname) && !!document.querySelector('.rr-q')), 15000);
@@ -3089,8 +3090,8 @@ print(json.dumps([
       } else fail('items', '/item/?v=best', `wrist "you wear" is not a +score: ${wrist && wrist.you}`);
       const yw = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.you')].map(t => t.textContent.trim()));
       const chips = await pg.evaluate(() => document.querySelectorAll('#hdBsrc .hd-bp').length), more = await txt('#hdBsrc [data-more]');
-      yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
-        : fail('items', '/item/?v=best', `you wear ${yw.slice(0, 6)}, ${chips} source chips`);
+      yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 && (!more || /^and \d+ more$/.test(more)) ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
+        : fail('items', '/item/?v=best', `you wear ${yw.slice(0, 6)}, ${chips} source chips, "${more}" (a count reads "and N more", never "+N")`);
       // the best wrist piece in your bags: Best gear says "▲ equip it", and its item page says where it is (board, 5 Dec)
       if (wrist) {
         const f = OWNF('b'); fs.writeFileSync(f, withBags(gearText(1795000100), [wrist.id]));
