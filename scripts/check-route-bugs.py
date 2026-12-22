@@ -6,7 +6,7 @@ when a saved case file is gone, or when a data assertion fails. Gaps (a bug whos
 "todo": listed every run, and a failure with STRICT=1.
   python3 scripts/check-route-bugs.py
 """
-import json, glob, os, sys
+import json, glob, math, os, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 D = os.path.join(ROOT, 'public/level-route/data')
 REG = json.load(open(os.path.join(ROOT, 'scripts/data/route-bugs.json')))
@@ -177,8 +177,35 @@ def a_dungeon_door_right():
     return bad[:20] + (['... %d more' % (len(bad) - 20)] if len(bad) > 20 else [])
 
 
+def a_start_area_first():
+    """Free first line (19 Dec, Guide new-player pass): the clock gave a route's first line for free, so Dwarf and Gnome
+    routes began with a trainer in Goldshire at level 4 and Human routes ran to Dun Morogh at 4.5. Every route with a
+    known start spot (scripts/data/route-starts.json: its start area quest giver) begins within 600 yd of it, and no line
+    below level 6 is more than 2500 yd from it, except a class gear quest's lines (cf, kept by Jun's keep-gear rule: Vile
+    Familiars for Tauren Hunter and Shaman: the planner finds no quest with the same reward slots for them in Mulgore)
+    and lines within 800 yd of them."""
+    st = json.load(open(os.path.join(ROOT, 'scripts/data/route-starts.json')))['spots']
+    bad = []
+    for rid, r in routes(False):
+        sp = st.get(rid[:-4] if rid.endswith('-opt') else rid)
+        if not sp:
+            continue
+        far = lambda w: math.hypot(w[1] - sp[1], w[2] - sp[2]) if w[0] == sp[0] else float('inf')
+        ws = [(i, s) for i, s in enumerate(r['steps']) if s.get('w')]
+        if ws and far(ws[0][1]['w']) > 600:
+            bad.append('%s: first line %d (%s %s) is %s yd from the start spot' % (rid, ws[0][0] + 1, ws[0][1].get('t'), ws[0][1].get('q') or '', round(far(ws[0][1]['w']))))
+        gear = [s['w'] for i, s in ws if s.get('cf') and (s.get('lv') or 0) < 6 and far(s['w']) > 2500]
+        by_gear = lambda w: any(g[0] == w[0] and math.hypot(g[1] - w[1], g[2] - w[2]) <= 800 for g in gear)
+        for i, s in ws:
+            if (s.get('lv') or 0) < 6 and far(s['w']) > 2500 and not by_gear(s['w']):
+                bad.append('%s line %d (%s %s, level %s) is %s yd from the start spot' % (rid, i + 1, s.get('t'), s.get('q') or '', s.get('lv'), round(far(s['w']))))
+                break
+    return bad
+
+
 ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
-          'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right}
+          'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right,
+          'start-area-first': a_start_area_first}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:
