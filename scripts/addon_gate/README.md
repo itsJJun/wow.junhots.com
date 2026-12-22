@@ -13,6 +13,8 @@ pip install lupa            # once; also: apt-get install -y luajit (for the glo
 python3 scripts/addon_gate/gate.py path/to/MyAddon.zip --json gate-result.json
 ```
 
+Before a release, also give it the newest build of every other Junhots addon (one folder each, e.g. unzipped into one folder): `--set path/to/newest-set`. That adds the together test and the "older partner, one member short" runs (about 30 s more). CI has no set: it runs alone and older only.
+
 Exit code 0 = pass. It checks, against Jun's other enabled addons (`thirdparty.json`) and our own:
 
 | Check | Error when |
@@ -31,6 +33,8 @@ Exit code 0 = pass. It checks, against Jun's other enabled addons (`thirdparty.j
 | Old globals (cvar only) | the code uses one of the 223 globals WoW Forever defines only when the cvar `loadDeprecationFallbacks` is on (off by default; `deprecated_globals.txt`): with it off the call is nil, so the feature silently does nothing, guarded or not (Travel 1.12.52 banners via `RaidNotice_AddMessage` never showed). Allowed only as the fallback after the current call: `(ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink`, `elseif RaidNotice_AddMessage then`. The stand-in treats these names as missing too (C_SpellBook.IsSpellKnown is the current call). Rebuild the list with `deprecated_extract.py` (top-level and indented definitions) |
 | Saved data | options and resets must never wipe saved data (Map 0.2.10: a setting key was also the pins table; Guide 0.3.98: "Reset to defaults" listed the tracker's saved spot). In the stand-in the player moves every window of the addon, then every check box, choice and right-click menu option is turned and turned back and every reset button pressed ("Are you sure?" accepted); the saved tables are counted around each press and any table that goes or shrinks fails, naming the control (saveddata.py). Settings tables (opt/setting/config/pref/default in the name) and plain values at the top level may change. Saved window spots are data. Meant: `-- gate-allow-wipe: <table> <why>`. Run with `--sv` to guard real saved data |
 | Stale source (warning) | gating a source folder when a newer build of the same addon sits next to it (another .toc or a zip up to 3 folders under the area folder, the parent of `src/`): Map's `src/` stayed 0.2.4 with the old kit after 0.2.8 shipped from `work/`. Gate the newest build and copy it back into the source folder |
+| Font glyphs | board 21 Dec (Market: the ruRU Friz has no "·"): `glyphs.py`. Every letter and sign shown must be in the font that draws it, in enUS, ruRU, koKR, zhCN, zhTW and each other language the addon has lines for. The game's own font map (each font object's file per alphabet, STANDARD_TEXT_FONT per language, from Blizzard_Fonts_Shared) and each game font's characters are in `glyphs.json` (never the fonts). Live: the addon runs in the stand-in in each language and every SetText, button text, tooltip and chat line is checked against its font file (bundled fonts read from the addon); a SetFont to a file nobody has fails too. Code: each string past ASCII must fit the tooltip font (tooltip lines), the chat font (print), or one of the addon's fonts; a translation file only for its language; gsub/match patterns, other languages' words and lines that pick by language are left out. Rebuild: `glyphs.py --fetch DIR` then `glyphs.py --build DIR DIR/game` |
+| Together and alone | board 21 Dec: every Junhots addon works with no partner, with an older partner, and with all of them. `contracts.py` finds each place one addon reads another's global (API tables, saved variables, frames; local aliases too; contracts.json keeps them). In the stand-in (`together.py`): **alone** (no other Junhots addon; its slash commands, then its buttons with each game window open: a button whose label or hover names a missing partner, or that reads one and changes nothing while its hover offers a click, fails), **older** (each partner global bare, then answering nothing (a warning), then with `--set` the real partner one member short, for every member it uses), **together** (`--set DIR`: all addons at once; a member a caller uses that the partner lacks, a version it needs that the partner is below (`(tonumber(M.version) or 0) >= 5`), any Lua error, also one our addon caught itself and only told the player "something went wrong" about, Gear's Shop reaching Market's Buy list, and **the Guide's step on the Map**: with Guide + Map + Travel the Map's green step glow sits on the Guide's step and Travel's path ends there, and both follow when the step is done; with Guide + Map the glow is there and follows without Travel; with the Map alone no glow and no error. Real character: `--player`; alone run: `together.py --stop-on-map SET --player FILE`), and on the partner's own gate a member other addons call that this build dropped. List: /mnt/project-files/addon-gate/CONTRACTS.md |
 | Files | the .toc lists a file the zip does not have |
 
 For the addons that work together, load the partner first and use the real character:
@@ -75,6 +79,17 @@ Jun's rule: "every fix we do, find every related situation so it never happens a
 
 `python3 scripts/addon_gate/tests/test_gate.py` must stay all-pass (CI: `.github/workflows/addon-gate.yml`).
 
+Every regression test is mutation-checked: break the line the fix touched and the test must fail. Run those checks
+with `mutrun.py`, never a runner of your own that counts any error as a catch (19 Dec: a test name that did not
+exist made python exit with "can't open file", the runner read that as "caught", and three Gear releases' checks
+were never run). It refuses a test that does not pass on the unchanged code, a test that cannot run after the change,
+and a change that is not in the file exactly once; it always puts the line back.
+
+```
+python3 scripts/addon_gate/mutrun.py --root path/to/addon-dev --test "python3 tests/x_test.py" src/X/File.lua "old" "new"
+python3 scripts/addon_gate/mutrun.py --root path/to/addon-dev --list muts.json   # [{"file", "old", "new", "test"}]
+```
+
 ## Refreshing thirdparty.json
 
 `thirdparty.json` holds names only (globals, frames, slash commands, events, hooks), never third-party code. Refresh
@@ -94,6 +109,9 @@ Disenchantry, and our 9 addons.
 - `anchors.py` — the anchor-mix check (stand-in run + code scan) and the addon explorer (slash commands, buttons)
 - `saveddata.py` — options and resets must not wipe saved data (windows moved, every option/menu choice turned and back, resets pressed; saved tables counted around each press)
 - `clicks.py` — the blocked-clicks check: game windows with their buttons, and rules A/B/C
+- `glyphs.py`, `glyphs.json`: the font glyph check and the game's font map.
+- `contracts.py`, `together.py`, `contracts.json` — the together and alone test; `together.py --refresh <set>` after a contract changes, `--mutations <set> --out m.json` then `mutrun.py --list m.json` (one partner member renamed per contract: 47 of 47 caught on 21 Dec)
+- `mutrun.py` — the mutation check for addon tests (refuses missing or failing tests; `mutrun_*` cases in test_gate.py)
 - `loadtest.py` — the stand-in game (lupa LuaJIT); also runs alone: `loadtest.py <addon> --with <other addon>`
 - `memory_budget.json` — each addon's memory line (board 15 Dec, Guide 0.3.138): `loadtest.memory_check` loads the addon alone and fails the gate when it holds more than its line after its files or after login
 - `known_missing.json` — game APIs proven missing on WoW Forever

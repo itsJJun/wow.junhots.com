@@ -30,6 +30,10 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    game buttons left uncovered take clicks nobody can see; _covered: fully covered passes
   invisible_button a shown button at alpha 0 that still takes the mouse
   old_kit          an addon bundling a JunhotsKit older than kit_minor.json (fixes like K.Glint would be missing)
+  title_art        21 Dec: Junhots Map 0.2.61 search box, pin and gear on the map's title bar (and its size grip) at the
+                   window's level + 20, under the game's frame art (level 500): never seen; _corner: the grip; _ok: raised
+                   over the window's NineSlice and TitleContainer; _middle_ok: off the art; _strip_ok: a drag strip
+                   with nothing to see
   anchor_mix       5 Dec: Junhots Gear 0.2.5 slot view divider pinned TOPLEFT + RIGHT drew through the panel, rows
                    overlapped and caught clicks; _slant: two top anchors at different heights; _ok: two corners;
                    _code: the same in code the test game never runs (JunhotsKit K.Glint: TOP + BOTTOM + a tweened LEFT)
@@ -55,6 +59,19 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    addon carries "## Category: jjWoW" (_Later: a warning before that; _Ok: frame names, paths, keys stay)
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
+  plus_count       19 Dec (board, Gear 0.2.28): counts written "+3 more" / "+" .. n .. " later" read like stat
+                   bonuses: "and 3 more", "3 later"; plus_count_fmt: "+%d quests"; plus_count_ok: gains stay
+                   ("+" .. pct .. "%", "+" .. money(c) .. "|r", "+250 xp", "and " .. n .. " more")
+  window_tall      19 Dec (board, Gear 0.2.44 settings 802 tall): with no UI scale set the game's screen is 768 units
+                   tall on every monitor (1024 wide at 4:3), so the window's bottom is cut; _wide_tab: side tabs hanging
+                   past a 986 wide window (Gear Best gear, 1027); _child_tall: a part below the window counts; _scaled:
+                   SetScale counts; _faded_ok: a part at alpha 0 (a glow faded out) is not seen; _scroll_ok: a
+                   tall list inside a scroll frame; _full_ok: stretched over the screen; _fits_ok: "-- gate: fits
+                   <why>" where it is made
+  mutrun_*         19 Dec (board, Gear 0.2.46-0.2.48): the mutation runner counted python's "can't open file" (a test
+                   name that did not exist) as a catch: every mutation of three releases read CAUGHT with no test run.
+                   mutrun.py refuses a missing or failing test, a test that can't run after the change, a change not
+                   in the file once or changing nothing; it counts a real catch, names a miss, always puts the line back
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
                    a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
@@ -94,6 +111,17 @@ local d = w:CreateTexture(nil, "ARTWORK"); d:SetHeight(1)
 SLASH_GATEPANEL1 = "/gatepanel"
 SlashCmdList.GATEPANEL = function() w:SetShown(not w:IsShown()) end
 '''
+# a window opened by its slash command (body = what is in it; size = the window's own size)
+SIZEWIN = '''
+{note}local w = CreateFrame("Frame", "GateSizeWindow", UIParent)
+w:SetSize({size}); w:SetPoint("CENTER"); w:Hide()
+{body}
+SLASH_GATESIZE1 = "/gatesize"
+SlashCmdList.GATESIZE = function() w:SetShown(not w:IsShown()) end
+'''
+SCROLLBODY = ('local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate"); sf:SetPoint("TOPLEFT", 8, -30); sf:SetPoint("BOTTOMRIGHT", -28, 8)\n'
+              'local c = CreateFrame("Frame", nil, w); c:SetSize(380, 3000); c:SetPoint("TOPLEFT"); sf:SetScrollChild(c)\n'
+              'for i = 1, 60 do local r = CreateFrame("Button", nil, c); r:SetSize(360, 40); r:SetPoint("TOPLEFT", 0, -(i - 1) * 50) end')
 INVISIBLE = '''
 local b = CreateFrame("Button", "GateInvisibleButton", UIParent)
 b:SetPoint("CENTER"); b:SetSize(200, 200); b:SetAlpha(0)
@@ -125,8 +153,28 @@ f:SetScript("OnEvent", function()
   Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "{name}"))
 end)
 '''
+TITLEBTN = '''
+local b = CreateFrame("Button", nil, WorldMapFrame)
+b:SetSize(20, 20)
+b:SetPoint("{point}", WorldMapFrame, "{point}", {x}, {y})
+b:SetFrameLevel({level})
+b:SetScript("OnClick", function() end)
+local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetAtlas("questlog-icon-setting")
+'''
+
 JJ_TOC = '## Title: |cff4fa8e2jj|r Rename\n## Category: jjWoW'
 CASES = {
+    # Guide 0.3.152 (Jun's FrameXML.log 21 Dec): the header named on both bindings
+    'bind_header_twice': ({'Core.lua': 'BINDING_HEADER_BIND_HEADER_TWICE = "Two"\n',
+                           '_bindings': '<Bindings>\n<Binding name="CLICK BindA:LeftButton" header="BIND_HEADER_TWICE"></Binding>\n'
+                                        '<Binding name="CLICK BindB:LeftButton" header="BIND_HEADER_TWICE"></Binding>\n</Bindings>\n'},
+                          'names the binding header BIND_HEADER_TWICE 2 times'),
+    'bind_header_once': ({'Core.lua': 'BINDING_HEADER_BIND_HEADER_ONCE = "One"\n',
+                          '_bindings': '<Bindings>\n<Binding name="CLICK BindC:LeftButton" header="BIND_HEADER_ONCE"></Binding>\n'
+                                       '<Binding name="CLICK BindD:LeftButton"></Binding>\n</Bindings>\n'}, None),
+    'bind_default_key': ({'Core.lua': 'BINDING_HEADER_BIND_DEFAULT_KEY = "Key"\n',
+                          '_bindings': '<Bindings>\n<Binding name="CLICK BindE:LeftButton" header="BIND_DEFAULT_KEY" default="F7"></Binding>\n</Bindings>\n'},
+                         'sets a default key (F7)'),
     'JunhotsRenameShown': ({'_toc_head': JJ_TOC, 'Core.lua': '''
 local f = CreateFrame("Frame", "JunhotsRenameShownFrame")   -- Junhots Rename in a comment is fine
 local function Say(msg) print("|cffe0a54cJunhots Rename:|r " .. msg) end
@@ -324,6 +372,19 @@ end)'''}, 'Kargath: one timer run ran over'),
     'sync_route': ({'Core.lua': '''
 local R = JunhotsTravel and JunhotsTravel.Route
 local function Trip(a, b) if R then return R(a.c, a.wx, a.wy, b.c, b.wx, b.wy) end end'''}, 'JunhotsTravel.Route'),
+    'plus_count': ({'Core.lua': 'local function M(n) return "  +" .. n .. " more (Shift)" end\nlocal function L(m) return "+" .. #m.later .. " later" end'}, '"+N"'),
+    'plus_count_fmt': ({'Core.lua': 'local function Q(n) return ("+%d quests"):format(n) end'}, '"+N"'),
+    # (board 19 Dec: Market 0.9.106's "+ 13 more" got past: a space after the plus)
+    'plus_count_space_lit': ({'Core.lua': 'local function M() return "+ 13 more" end'}, '"+N"'),
+    'plus_count_space_fmt': ({'Core.lua': 'local tr = function(s) return s end\nlocal function M(n) return (tr"+ %d more"):format(n) end'}, '"+N"'),
+    'plus_count_space_cat': ({'Core.lua': 'local function L(n) return "+ " .. n .. " later" end'}, '"+N"'),
+    'plus_count_space_tostring': ({'Core.lua': 'local function L(n) return "+  " .. tostring(n) .. " more" end'}, '"+N"'),
+    'plus_count_space_ok': ({'Core.lua': 'local function X(x) return "+ " .. x .. " xp" end\nlocal function G(p) return ("+ %d%%"):format(p) end\n'
+                             'local function S(a, b) return a .. " + " .. b end\nlocal function R() return "+ 250 xp" end'}, None),
+    'plus_count_ok': ({'Core.lua': 'local function money(c) return c .. "c" end\n'
+                       'local function G(p) return "+" .. p .. "%" end\nlocal function C(c) return "+" .. money(c) .. "|r" end\n'
+                       'local function X(x) return "+" .. x .. " xp" end\nlocal function A(n) return "and " .. n .. " more" end\n'
+                       '-- "+3 more" in a comment is fine\nlocal function P(p) return ("+%d%%"):format(p) end'}, None),
     'dash_text': ({'Core.lua': '-- levels 1–5 (a comment is fine)\nlocal function L(a, b) return a .. "–" .. b end'}, 'dash'),
     'dash_escaped': ({'Core.lua': 'local function L(a, b) return a .. "\\226\\128\\147" .. b end'}, 'dash'),
     'reloadui': ({'Core.lua': 'SLASH_RLX1 = "/rlx"\nSlashCmdList.RLX = function() ReloadUI() end'}, 'ReloadUI'),
@@ -383,6 +444,39 @@ local function place(bar)
 end
 place(nil)
 '''}, None),
+    # Map 0.2.61 (Jun 21 Dec "do we have a way to toggle the options?"): its search box, pin and gear sat on the map's
+    # title bar at the window's level + 20, under the game's own frame art (NineSlice, level 500): never seen
+    'title_art_hidden': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 20', y='-2', x='-80', point='TOPRIGHT')},
+                         "hidden under the game's window art"),
+    # the same in the window's bottom-right corner (the map's size grip)
+    'title_art_corner': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 30', y='4', x='-4', point='BOTTOMRIGHT')},
+                         "bottom-right corner"),
+    # the fix Map 0.2.62 uses: over the window's NineSlice and TitleContainer
+    'title_art_ok': ({'Core.lua': TITLEBTN.format(level='math.max(WorldMapFrame.BorderFrame.NineSlice:GetFrameLevel(), WorldMapFrame.BorderFrame.TitleContainer:GetFrameLevel()) + 2',
+                                                  y='-2', x='-80', point='TOPRIGHT')}, None),
+    # (a drag strip over the title bar with nothing to see (Map's window mover) hides nothing)
+    'title_art_strip_ok': ({'Core.lua': 'local m = CreateFrame("Frame", nil, WorldMapFrame); m:SetSize(400, 20)\n'
+                            'm:SetPoint("TOPLEFT", WorldMapFrame, "TOPLEFT", 60, -2); m:EnableMouse(true)\n'
+                            'm:SetScript("OnMouseDown", function() end)'}, None),
+    # (review 0.2.62: a frame of ours elsewhere on screen, in a lower layer, that the map's title bar covers: it is under
+    # the window as a whole, which is fine)
+    'title_art_hud_ok': ({'Core.lua': 'local b = CreateFrame("Button", nil, UIParent); b:SetSize(20, 20); b:SetFrameStrata("LOW")\n'
+                          'b:SetPoint("TOPRIGHT", WorldMapFrame, "TOPRIGHT", -80, -2); b:SetScript("OnClick", function() end)\n'
+                          'local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetAtlas("questlog-icon-setting")'}, None),
+    # (review 0.2.62: a control whose only picture shows on hover (the HIGHLIGHT layer) has nothing to see)
+    'title_art_hover_ok': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 20', y='-2', x='-80', point='TOPRIGHT')
+                            .replace('b:CreateTexture(nil, "ARTWORK")', 'b:CreateTexture(nil, "HIGHLIGHT")')}, None),
+    # (off the art: in the window's middle, at its own level, nothing hides it)
+    'title_art_middle_ok': ({'Core.lua': TITLEBTN.format(level='WorldMapFrame:GetFrameLevel() + 20', y='-300', x='-400', point='TOPRIGHT')}, None),
+    'window_tall': ({'Core.lua': SIZEWIN.format(note='', size='420, 802', body='')}, '802 tall'),
+    'window_wide_tab': ({'Core.lua': SIZEWIN.format(note='', size='986, 478', body='local t = CreateFrame("Button", nil, w); t:SetSize(44, 48); t:SetPoint("TOPLEFT", w, "TOPRIGHT", -3, -60)')},
+                        '1027 wide (reaching out: window_wide_tab/Core.lua:4)'),
+    'window_child_tall': ({'Core.lua': SIZEWIN.format(note='', size='420, 600', body='local l = CreateFrame("Frame", nil, w); l:SetSize(400, 300); l:SetPoint("TOP", w, "BOTTOM", 0, 0)')}, '900 tall'),
+    'window_scaled': ({'Core.lua': SIZEWIN.format(note='', size='420, 700', body='w:SetScale(1.2)')}, '840 tall'),
+    'window_scroll_ok': ({'Core.lua': SIZEWIN.format(note='', size='420, 600', body=SCROLLBODY)}, None),
+    'window_full_ok': ({'Core.lua': SIZEWIN.format(note='', size='420, 600', body='w:ClearAllPoints(); w:SetAllPoints(UIParent)')}, None),
+    'window_faded_ok': ({'Core.lua': SIZEWIN.format(note='', size='420, 600', body='local g = CreateFrame("Frame", nil, w); g:SetSize(420, 1400); g:SetPoint("CENTER"); g:SetAlpha(0)')}, None),
+    'window_fits_ok': ({'Core.lua': SIZEWIN.format(note='-- gate: fits it sets its height from UIParent:GetHeight() when shown\n', size='420, 802', body='')}, None),
     'anchor_ok': ({'Core.lua': PANEL.format(line='d:SetPoint("TOPLEFT", w, "TOPLEFT", 10, -40); d:SetPoint("TOPRIGHT", w, "TOPRIGHT", -10, -40)')}, None),
     # Jun's exact case can never be allowed away: the page still fails with an allow line for the whole window
     'spellbook_tabs_allowed': ({'Core.lua': '-- gate-allow-cover: PlayerSpellsFrame our page covers the whole book\n'
@@ -390,6 +484,43 @@ place(nil)
     # an allow line needs a reason
     'cover_no_reason': ({'Core.lua': SPELLPAGE.replace('our page shows the spells to learn in place of the book\'s pages', 'x')
                          .format(anchor='6, -77', hook=HIDE_ON_TAB)}, "spellbook's Pages (its contents) is under"),
+    # font glyphs (board 21 Dec; Market 0.9.12x: the ruRU Friz has no "·", so "12 · 3" read "12  3" there)
+    'glyph_dot_ruRU': ({'Core.lua': 'local f = CreateFrame("Frame", "GlyphDotWin", UIParent)\n'
+                        'local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")\nt:SetText("Left  \\194\\183  Right")\n'},
+                       'glyphs (ruRU): "\u00b7" (MIDDLE DOT, U+00B7) is not in FRIZQT___CYR.TTF'),
+    'glyph_dot_by_language': ({'Core.lua': 'local DOT = GetLocale() == "ruRU" and "\\226\\128\\162" or "\\194\\183"\n'
+                               'local f = CreateFrame("Frame", "GlyphLangWin", UIParent)\n'
+                               'local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")\nt:SetText("Left " .. DOT .. " Right")\n'}, None),
+    # Pets 0.2.24: a check mark in a tooltip line; no game tooltip font has it, English included
+    'glyph_tooltip_check': ({'Core.lua': 'local b = CreateFrame("Button", "GlyphTipBtn", UIParent)\nb:SetSize(20, 20)\n'
+                             'b:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_RIGHT")\n'
+                             '  GameTooltip:AddLine("Learned  \\226\\156\\147")\n  GameTooltip:Show() end)\n'},
+                            'glyphs (enUS): "\u2713" (CHECK MARK, U+2713) is not in'),
+    'glyph_no_font_file': ({'Core.lua': 'local f = CreateFrame("Frame", "GlyphNoFont", UIParent)\nlocal t = f:CreateFontString(nil, "OVERLAY")\n'
+                            't:SetFont("Interface\\\\AddOns\\\\GlyphNoFontFile\\\\media\\\\Nope.ttf", 12, "")\nt:SetText("Caf\\195\\169")\n'},
+                           'a font file the game does not have'),
+    # a sign in code the stand-in never shows: in none of the fonts the addon draws with
+    'glyph_code_only': ({'Core.lua': 'local MARK = "\\226\\134\\146"\nlocal function Later(fs) fs:SetText("Next " .. MARK) end\n'},
+                        'glyphs (enUS): "\u2192"'),
+    # words of other languages for reading the game's own text (gsub patterns, Korean coin words): never shown
+    'glyph_other_words': ({'Core.lua': 'local function Coins(t) return (t:gsub("\\234\\179\\168\\235\\147\\156", "g")) end\n'
+                           'local W = { "\\234\\179\\168\\235\\147\\156" }\nlocal x = Coins("1g")\n'}, None),
+    # Market 0.9.123+: its translate call swaps "·" for "•" on ruRU, so the English line given to it is not what shows
+    'glyph_translated_line': ({'Core.lua': 'local LOC = GetLocale()\n'
+                               'local function tr(s) if LOC == "ruRU" then return (s:gsub("\\194\\183", "\\226\\128\\162")) end return s end\n'
+                               'local b = CreateFrame("Button", "GlyphTrBtn", UIParent)\nb:SetSize(20, 20)\n'
+                               'b:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_RIGHT")\n'
+                               '  GameTooltip:AddLine(tr"Left  \\194\\183  Right")\n  GameTooltip:Show() end)\n'}, None),
+    # a translation file: only its own language, in that language's font
+    'glyph_locale_file': ({'Core.lua': 'GlyphLocaleT = {}\n',
+                           'Locales/ruRU.lua': 'if GetLocale() ~= "ruRU" then return end\n'
+                           'GlyphLocaleT.done = "\\208\\147\\208\\190\\209\\130\\208\\190\\208\\178\\208\\190 \\226\\134\\146"\n'},
+                          'glyphs (ruRU): "\u2192"'),
+    # 22 Dec (Market 0.9.127 zh Locales): the English key of T["..."] = "..." is looked up, never drawn; its value is
+    'glyph_locale_key': ({'Core.lua': 'GlyphKeyT = {}\n',
+                          'Locales/zhCN.lua': 'if GetLocale() ~= "zhCN" then return end\nlocal T = GlyphKeyT\n'
+                          'T["Next \\226\\128\\186"] = "\\228\\184\\139\\228\\184\\128\\230\\173\\165 >"\n'
+                          'T [ "Back \\226\\128\\185" ]="< \\232\\191\\148\\229\\155\\158"\n'}, None),
 }
 
 
@@ -405,6 +536,9 @@ def make(root, name, files):
                 toc = '\n'.join(x for x in toc.split('\n') if not x.startswith(key + ':')) if key.startswith('##') else toc
             toc = files['_toc_head'] + '\n' + toc
         f.write(toc)
+    if '_bindings' in files:   # (Bindings.xml: the game loads it without a .toc line)
+        with open(os.path.join(d, 'Bindings.xml'), 'w') as f:
+            f.write(files['_bindings'])
     for k, v in files.items():
         if not k.startswith('_'):
             os.makedirs(os.path.dirname(os.path.join(d, k)), exist_ok=True)
@@ -531,6 +665,248 @@ Table = {
     return bad
 
 
+def bindheader_cases(root):
+    """21 Dec (Guide 0.3.152, Jun's FrameXML.log): a binding header another addon of ours already names clashes in game
+    as one named twice does. The addon under test names GATEHEAD; our other addon (--ours) names it too, or another."""
+    bad = 0
+    for name, theirs, want in (('bind_header_clash', 'GATEHEAD', True), ('bind_header_other', 'GATEOTHER', False)):
+        area = os.path.join(root, name)
+        d = make(os.path.join(area, 'mine'), 'GateHead', {'Core.lua': 'BINDING_HEADER_GATEHEAD = "Gate"\n',
+             '_bindings': '<Bindings>\n<Binding name="CLICK GateHeadA:LeftButton" header="GATEHEAD"></Binding>\n</Bindings>\n'})
+        make(os.path.join(area, 'ours'), 'GateTheirs', {'Core.lua': 'local y = 2\n',
+             '_bindings': '<Bindings>\n<Binding name="CLICK GateTheirsA:LeftButton" header="' + theirs + '"></Binding>\n</Bindings>\n'})
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--ours', os.path.join(area, 'ours'), '--json', out],
+                       capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any('binding header GATEHEAD is also named by GateTheirs' in e for e in r['errors'])
+        ok = got == want and (r['pass'] != want)
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' errors: {r["errors"]}'))
+        bad += not ok
+    return bad
+
+
+def mutrun_cases(root):
+    """19 Dec (board, Gear 0.2.46-0.2.48): the mutation runner was given a test name that did not exist; python's
+    "can't open file" exit counted as a catch, so every mutation of three releases read CAUGHT with no test run.
+    mutrun.py must refuse a missing or failing test, count a real catch, name a miss, and always put the line back."""
+    d = os.path.join(root, 'mutrun')
+    os.makedirs(os.path.join(d, 'tests'))
+    lua = 'local function gain(a, b) return a - b end\n-- a note no test reads\nreturn gain\n'
+    open(os.path.join(d, 'Core.lua'), 'w').write(lua)
+    open(os.path.join(d, 'tests', 'core_test.py'), 'w').write(
+        "import sys\ns = open('Core.lua').read()\nok = 'return a - b' in s\nprint('ALL PASS' if ok else 'FAIL gain')\nsys.exit(0 if ok else 1)\n")
+    open(os.path.join(d, 'tests', 'broken_test.py'), 'w').write("print('FAIL always')\nraise SystemExit(1)\n")
+    open(os.path.join(d, 'tests', 'needs_test.py'), 'w').write(
+        "import os, sys\nif 'a + b' in open('Core.lua').read(): os.execvp(sys.executable, [sys.executable, 'tests/gone.py'])\n")
+    runner = os.path.join(os.path.dirname(HERE), 'mutrun.py')
+
+    def mut(test, old, new):
+        p = subprocess.run([sys.executable, runner, '--root', d, '--test', test, 'Core.lua', old, new],
+                           capture_output=True, text=True)
+        return p.returncode, p.stdout + p.stderr
+
+    py = sys.executable
+    bad = 0
+    for name, test, old, new, code, word in (
+            ('mutrun_missing_test', py + ' tests/core_test_test.py', 'a - b', 'a + b', 2, 'REFUSED'),   # the bug
+            ('mutrun_failing_test', py + ' tests/broken_test.py', 'a - b', 'a + b', 2, 'REFUSED'),
+            ('mutrun_not_run_after', py + ' tests/needs_test.py', 'a - b', 'a + b', 2, 'REFUSED'),
+            ('mutrun_not_once', py + ' tests/core_test.py', 'a', 'b', 2, 'REFUSED'),
+            ('mutrun_no_change', py + ' tests/core_test.py', 'a - b', 'a - b', 2, 'REFUSED'),
+            ('mutrun_caught', py + ' tests/core_test.py', 'a - b', 'a + b', 0, 'CAUGHT'),
+            ('mutrun_missed', py + ' tests/core_test.py', 'a note no test reads', 'a changed note', 1, 'MISSED')):
+        got, out = mut(test, old, new)
+        restored = open(os.path.join(d, 'Core.lua')).read() == lua
+        ok = got == code and word in out and (word == 'REFUSED' or 'REFUSED' not in out) and \
+            (word != 'REFUSED' or 'CAUGHT' not in out) and restored
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' exit {got} (want {code}, {word}), restored {restored}\n{out}'))
+        bad += not ok
+    return bad
+
+# ---- together and alone (board 21 Dec): two tiny addons, a caller and its partner, gated with --set
+TG_WIN = ('local f = CreateFrame("Frame", "{n}Win", UIParent); f:SetSize(40, 20); f:SetPoint("BOTTOMRIGHT", -2, 2)\n'
+          'local b = CreateFrame("Button", "{n}Go", f); b:SetSize(36, 16); b:SetPoint("CENTER")\n')
+TG_PARTNER = ('JunhotsTgPartner = {{ version = {ver}, Go = function() return true end, Stop = function() return true end }}\n')
+
+
+def together_cases(root):
+    """Each break of a contract between two of our addons, and the clean pair. The caller is gated with --set (its
+    partner beside it), except the alone cases (no partner anywhere)."""
+    P = TG_PARTNER
+    cases = [
+        # (name, caller code, partner code, -, want in errors or None)
+        ('tg_dead_button', TG_WIN.format(n='JunhotsTgDead') +
+         'b:SetText("Walk there")\nb:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() end end)\n',
+         P.format(ver=3), False, 'dead button'),
+        ('tg_names_partner', TG_WIN.format(n='JunhotsTgNames') +
+         'b:SetText("Open in jj TgPartner")\nb:SetScript("OnClick", function() if JunhotsTgPartner then JunhotsTgPartner.Go() else print("x") end end)\n',
+         P.format(ver=3), False, 'names JunhotsTgPartner'),
+        ('tg_older_bare', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() if JunhotsTgPartner then JunhotsTgPartner.Go() end end)\n',
+         P.format(ver=3), True, 'older partner: with an older JunhotsTgPartner whose JunhotsTgPartner has none'),
+        ('tg_older_short', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and P.Go then P.Go(); P.Stop() end end)\n',
+         P.format(ver=3), True, 'from before JunhotsTgPartner.Stop'),
+        ('tg_missing_member', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and P.Walk then P.Walk() end end)\n',
+         P.format(ver=3), True, 'has no Walk'),
+        ('tg_low_version', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and (tonumber(P.version) or 0) >= 4 and P.Go then P.Go() end end)\n',
+         P.format(ver=3), True, 'needs JunhotsTgPartner.version'),
+        # (Travel Nearby.lua 21 Dec: "api" was the partner in one function and a plain list in the next; not a break)
+        ('tg_alias_scope', 'local function A()\n\tlocal api = JunhotsTgPartner\n\tif api and api.Go then api.Go() end\nend\n'
+         'local function Fn() return { ver = 1 }, 2 end\n'
+         'local function B()\n\tlocal api, D = Fn()\n\treturn api.ver\nend\n'
+         'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\nf:SetScript("OnEvent", function() A(); B() end)\n',
+         P.format(ver=3), True, None),
+        # (jj Map 0.2.68 22 Dec: with no Travel, a press puts the game's own map pin there; the stand-in's pin was a
+        # no-op, so the working button read as dead. The same for every other thing the game shows for a press)
+        ('tg_alone_waypoint', TG_WIN.format(n='JunhotsTgPin') + 'b:SetText("Show on map")\n'
+         'b:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() '
+         'else C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(1411, 0.5, 0.4)) end end)\n',
+         P.format(ver=3), False, None),
+        ('tg_alone_notice', TG_WIN.format(n='JunhotsTgNote') + 'b:SetText("Walk there")\n'
+         'b:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() '
+         'else UIErrorsFrame:AddMessage("Walking needs another addon", 1, 0.1, 0.1) end end)\n',
+         P.format(ver=3), False, None),
+        ('tg_alone_track', TG_WIN.format(n='JunhotsTgTrack') + 'b:SetText("Track it")\n'
+         'b:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() '
+         'else C_QuestLog.AddQuestWatch(840); C_SuperTrack.SetSuperTrackedQuestID(840) end end)\n',
+         P.format(ver=3), False, None),
+        ('tg_clean_pair', TG_WIN.format(n='JunhotsTgClean') +
+         'b:SetText("Go")\nb:SetShown(JunhotsTgPartner ~= nil)\n'
+         'b:SetScript("OnClick", function() local P = JunhotsTgPartner; if P and type(P.Go) == "function" then P.Go() end end)\n'
+         'local f2 = CreateFrame("Frame")\nf2:RegisterEvent("PLAYER_LOGIN")\n'
+         'f2:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and (tonumber(P.version) or 0) >= 3 and type(P.Go) == "function" then P.Go() end end)\n',
+         P.format(ver=3), True, None),
+    ]
+    bad = 0
+    for name, caller, partner, with_set, want in cases:
+        sd = os.path.join(root, name)
+        os.makedirs(sd)
+        cname = 'JunhotsTg' + ''.join(w.title() for w in name.split('_')[1:])
+        d = make(sd, cname, {'Core.lua': caller})
+        make(sd, 'JunhotsTgPartner', {'Core.lua': partner})   # (alone runs anyway: the set says who the partners are)
+        out = os.path.join(root, name + '.json')
+        cmd = [sys.executable, GATE, d, '--json', out, '--set', sd]
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        try:
+            r = json.load(open(out))
+        except Exception:
+            print(f'FAIL {name}: gate crashed\n{p.stdout}\n{p.stderr}')
+            bad += 1
+            continue
+        errs = '\n'.join(r['errors'])
+        ok = (r['pass'] and p.returncode == 0) if want is None else (not r['pass'] and want.lower() in errs.lower())
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{p.stdout}'))
+        bad += not ok
+    # the shared mutation runner on a contract: the partner's Go renamed must fail the contracts check
+    sd = os.path.join(root, 'tg_clean_pair')
+    test = f'{sys.executable} {os.path.join(os.path.dirname(HERE), "together.py")} --contracts .'
+    p = subprocess.run([sys.executable, os.path.join(os.path.dirname(HERE), 'mutrun.py'), '--root', sd, '--test', test,
+                        'JunhotsTgPartner/Core.lua', 'Go = function', 'Went = function'], capture_output=True, text=True)
+    ok = p.returncode == 0 and 'CAUGHT' in p.stdout
+    print(('ok  ' if ok else 'FAIL') + ' tg_mutrun_contract' + ('' if ok else f'\n{p.stdout}{p.stderr}'))
+    bad += not ok
+    return bad
+
+
+# the Guide's step on the Map (board 21 Dec, Jun's example: "the map auto shows the next step on guide")
+STOP_GUIDE = """local ROUTE = { { q = 4007, wx = -100, wy = -4700 }, { q = 4021, wx = 200, wy = -4900 } }
+local ver = 1
+local function Step() for _, s in ipairs(ROUTE) do if not C_QuestLog.IsQuestFlaggedCompleted(s.q) then return s end end end
+JunhotsGuide = { QuestPins = function()
+  local out, h = { ver = ver }, Step()
+  for _, s in ipairs(ROUTE) do
+    local m, v = C_Map.GetMapPosFromWorldPos(1, CreateVector2D(s.wx, s.wy), 1411)
+    local x, y = v:GetXY()
+    if x < 0 or x > 1 or y < 0 or y > 1 then m, x, y = nil, nil, nil end   -- (off this map: no spot, as the Guide does)
+    out[#out + 1] = { kind = "hand", q = s.q, c = 1, wx = s.wx, wy = s.wy, mapID = m, x = x, y = y, here = (s == h) or nil }
+  end
+  return out
+end }
+local function Tell() local s = Step(); if s and JunhotsTravel then JunhotsTravel.SetGoal(1, s.wx, s.wy, "Quest " .. s.q) end end
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("QUEST_TURNED_IN")
+f:SetScript("OnEvent", function() ver = ver + 1; Tell() end)
+"""
+STOP_TRAVEL = """local goal
+JunhotsTravel = {
+  SetGoal = function(map, x, y, name) goal = { map = map, x = x, y = y, name = name } end,
+  Goal = function() return goal and { map = goal.map, x = goal.x, y = goal.y, name = goal.name } end,
+  Plan = function() return goal and { legs = { { k = "walk", path = { { x = 0, y = 0 }, { x = goal.x, y = goal.y } } } } } end,
+}
+local line
+C_Timer.NewTicker(0.2, function()
+  if not goal then return end
+  line = line or WorldMapFrame:GetCanvas():CreateTexture(nil, "OVERLAY")
+  line:SetSize(4, 4); line:Show()
+end)
+"""
+STOP_MAP = """local marks, cache, cver = {}, nil, nil
+local function Pins()
+  {read}
+end
+local function Draw()
+  for _, f in ipairs(marks) do f:Hide() end
+  local c = WorldMapFrame:GetCanvas()
+  local W, H = c:GetWidth(), c:GetHeight()
+  local n = 0
+  for _, p in ipairs(Pins()) do
+    if p.here and p.mapID == WorldMapFrame:GetMapID() then
+      n = n + 1
+      local f = marks[n] or CreateFrame("Frame", nil, c)
+      marks[n] = f
+      f.jkind, f.jx, f.jy = "qhere", p.x * W, p.y * H
+      f:Show()
+    end
+  end
+end
+C_Timer.NewTicker(0.2, function() pcall(Draw) end)
+"""
+STOP_READ = {
+    'ok': 'local G = JunhotsGuide; if not (G and G.QuestPins) then return {} end; return G.QuestPins()',
+    'none': 'return {}',
+    'stuck': 'if not cache then cache = JunhotsGuide and JunhotsGuide.QuestPins() or nil end; return cache or {}',
+    'alone_error': 'return JunhotsGuide.QuestPins()',
+}
+
+
+def stop_cases(root):
+    """together.py --stop-on-map on a tiny Guide, Map and Travel: the step's mark is there, on its spot, and moves on."""
+    cases = [
+        # (name, Map's read of the Guide, want in errors or None)
+        ('tg_stop_ok', 'ok', None),
+        ('tg_stop_no_mark', 'none', 'no green "you are here" mark'),
+        ('tg_stop_stuck', 'stuck', "from the guide's step"),
+        ('tg_stop_alone_error', 'alone_error', 'caught by the addon itself'),
+        # (Travel 1.12.71's gate run 22 Dec: the step was across the sea, so it had no map spot; another quest of the
+        # same giver was blamed for not being marked. A step with no spot is not checked, never a Guide error)
+        ('tg_stop_far', 'ok', 'far'),
+    ]
+    bad = 0
+    tool = os.path.join(os.path.dirname(HERE), 'together.py')
+    for name, read, want in cases:
+        sd = os.path.join(root, name)
+        os.makedirs(sd)
+        guide = STOP_GUIDE
+        if want == 'far':   # the step far off, and a second quest of the same giver right there
+            guide = guide.replace('{ q = 4007, wx = -100, wy = -4700 }', '{ q = 4007, wx = -14411, wy = 428 }, { q = 4028, wx = -14411, wy = 428 }')
+        make(sd, 'JunhotsGuide', {'Core.lua': guide})
+        make(sd, 'JunhotsTravel', {'Core.lua': STOP_TRAVEL})
+        make(sd, 'JunhotsMap', {'Core.lua': STOP_MAP.replace('{read}', STOP_READ[read])})
+        p = subprocess.run([sys.executable, tool, '--stop-on-map', sd], capture_output=True, text=True)
+        out = p.stdout
+        if want == 'far':
+            ok = p.returncode == 0 and 'too far from where' in out
+        else:
+            ok = (p.returncode == 0 and 'moved with it' in out) if want is None else (p.returncode == 1 and want.lower() in out.lower())
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{out}{p.stderr[-2000:]}'))
+        bad += not ok
+    return bad
+
+
 def main():
     bad = 0
     with tempfile.TemporaryDirectory() as root:
@@ -557,9 +933,13 @@ def main():
                 bad += 1
         bad += stale_cases(root)
         bad += extract_cases()
+        bad += mutrun_cases(root)
+        bad += bindheader_cases(root)
+        bad += together_cases(root)
+        bad += stop_cases(root)
         bad += accent_cases(root)
         bad += kit_cases(root)
-    n = len(CASES) + 4 + 3 + 5
+    n = len(CASES) + 4 + 11 + 2 + 8 + 5 + 3 + 5
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

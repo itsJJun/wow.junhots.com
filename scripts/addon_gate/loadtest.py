@@ -84,6 +84,14 @@ local function NewWidget(kind, name, parent)
     local src = i.source or ""
     if src:find("/AddOns/", 1, true) then w.__at = src:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0); break end
   end
+  if w.__at and w.__at:find("/Libs/", 1, true) then   -- made by a shared library (JunhotsKit K.Window): the addon's own line that asked
+    for lv = 3, 12 do
+      local i = debug.getinfo(lv, "Sl")
+      if not i then break end
+      local src = i.source or ""
+      if src:find("/AddOns/", 1, true) and not src:find("/Libs/", 1, true) then w.__by = src:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0); break end
+    end
+  end
   if parent and type(parent) == "table" and rawget(parent, "__children") then table.insert(parent.__children, w) end
   frames[#frames + 1] = w
   local c = GAME.count[GAME.current]; if not c then c = {}; GAME.count[GAME.current] = c end
@@ -102,6 +110,18 @@ function M:SetParent(p) self.__parent = p end
 function M:Show() self.__shown = true; local f = self.__scripts.OnShow; if f then GAME.Run("OnShow", f, self) end end
 function M:Hide() self.__shown = false; local f = self.__scripts.OnHide; if f then GAME.Run("OnHide", f, self) end end
 function M:SetShown(v) if v then self:Show() else self:Hide() end end
+-- the game makes the scroll child a child of the scroll frame (what it clips: the window-size check skips what is inside)
+function M:SetScrollChild(c)
+  if type(c) == "table" and rawget(c, "__kind") and c.__parent ~= self then
+    local old = c.__parent
+    if type(old) == "table" and rawget(old, "__children") then
+      for i, x in ipairs(old.__children) do if x == c then table.remove(old.__children, i); break end end
+    end
+    c.__parent = self; table.insert(self.__children, c)
+  end
+  self.__scrollChild = c
+end
+function M:GetScrollChild() return self.__scrollChild end
 function M:SetClipsChildren(v) self.__clips = v and true or false end
 function M:DoesClipChildren() return self.__clips == true end
 function M:IsShown() return self.__shown end
@@ -291,15 +311,20 @@ function M:GetCanvas() if not self.__canvas then self.__canvas = NewWidget("Fram
 function M:GetNormalizedCursorPosition() return 0.5, 0.5 end
 function M:GetCanvasScale() return 1 end
 function M:IsDragging() return false end
-function M:GetDrawLayer() return "ARTWORK", 0 end
+function M:GetDrawLayer() return self.__layer or "ARTWORK", 0 end
 function M:GetBlendMode() return "BLEND" end
 function M:GetFontObject() return nil end
 function M:GetSpacing() return 0 end
 function M:GetJustifyH() return "CENTER" end
 function M:GetNumRegions() return 0 end
 function M:GetDebugName() return self.__name or "?" end
-local function child(kind) return function(self, name) return NewWidget(kind, name, self) end end
+local function child(kind) return function(self, name, layer)
+  local w = NewWidget(kind, name, self)
+  if type(layer) == "string" then w.__layer = layer end   -- (its draw layer: a HIGHLIGHT picture shows only on hover)
+  return w
+end end
 M.CreateTexture = child("Texture"); M.CreateFontString = child("FontString"); M.CreateMaskTexture = child("MaskTexture")
+function M.SetDrawLayer(self, l) if type(l) == "string" then self.__layer = l end end
 M.CreateLine = child("Line"); M.CreateAnimationGroup = child("AnimationGroup"); M.CreateAnimation = child("Animation")
 -- one level only: its own keys are no-op methods, so a walk like "while f.Parent do f = f.Parent end" still ends
 local partMT = { __index = function(_, k) if type(k) == "string" and k:sub(1, 2) == "__" then return nil end; return function() return nil end end,
@@ -511,8 +536,9 @@ G.C_Map = {
   GetMapInfo = function(id) return { mapID = id, name = "Map " .. tostring(id), mapType = 3, parentMapID = 1415 } end,
   GetWorldPosFromMapPos = function(id, p) return GAME.spot.inst, vec(GAME.spot.wx, GAME.spot.wy) end,
   GetMapPosFromWorldPos = function(c, v, id) return id or GAME.spot.map, vec(GAME.spot.x, GAME.spot.y) end,
-  GetUserWaypoint = function() return nil end, HasUserWaypoint = function() return false end,
-  SetUserWaypoint = function() end, ClearUserWaypoint = function() end,
+  -- (the game's own map pin: it shows on the map and the minimap, so a press that sets it changed what you see)
+  GetUserWaypoint = function() return GAME.waypoint end, HasUserWaypoint = function() return GAME.waypoint ~= nil end,
+  SetUserWaypoint = function(p) GAME.waypoint = p end, ClearUserWaypoint = function() GAME.waypoint = nil end,
   GetMapChildrenInfo = function() return {} end, GetMapGroupID = function() return nil end,
   GetMapRectOnMap = function() return 0, 1, 0, 1 end, GetAreaInfo = function() return "Area" end,
   CanSetUserWaypointOnMap = function() return true end,
@@ -592,7 +618,27 @@ G.GetBindingText = function(k) return k end
 G.SaveBindings = function() end
 G.C_Reputation = { GetNumFactions = function() return 0 end, GetFactionDataByIndex = function() return nil end, GetFactionDataByID = function() return nil end }
 G.GetNumFactions = function() return 0 end
-G.C_SuperTrack = { SetSuperTrackedUserWaypoint = function() end, IsSuperTrackingUserWaypoint = function() return false end }
+-- what a press can change that a player sees with no frame of the addon's (Map 0.2.68 22 Dec: the game's own map pin
+-- above): a red line at the top of the screen, the quest tracker, the tracked-quest arrow, the world map's zone.
+-- together.py's GAME.Look() counts GAME.seen, so a press that only changes one of these is not a dead button.
+GAME.seen = { notices = 0, watch = {}, superQ = 0, superWp = false, mapID = nil }
+local SN = GAME.seen
+G.C_SuperTrack = {
+  SetSuperTrackedUserWaypoint = function(on) SN.superWp = on and true or false end,
+  IsSuperTrackingUserWaypoint = function() return SN.superWp end,
+  SetSuperTrackedQuestID = function(q) SN.superQ = tonumber(q) or 0 end,
+  GetSuperTrackedQuestID = function() return SN.superQ end,
+}
+G.UIErrorsFrame = NewWidget("MessageFrame", "UIErrorsFrame")
+G.UIErrorsFrame.AddMessage = function() SN.notices = SN.notices + 1 end
+G.UIErrorsFrame.AddExternalErrorMessage = function() SN.notices = SN.notices + 1 end
+G.UIErrorsFrame.Clear = function() end
+G.C_QuestLog.AddQuestWatch = function(q) SN.watch[tonumber(q) or q] = true; return true end
+G.C_QuestLog.RemoveQuestWatch = function(q) SN.watch[tonumber(q) or q] = nil; return true end
+G.C_QuestLog.GetQuestWatchType = function(q) return SN.watch[tonumber(q) or q] and 0 or nil end
+G.C_QuestLog.GetNumQuestWatches = function() local n = 0; for _ in pairs(SN.watch) do n = n + 1 end; return n end
+G.WorldMapFrame.SetMapID = function(_, id) SN.mapID = id end
+G.WorldMapFrame.GetMapID = function() return SN.mapID or 1411 end
 G.C_TooltipInfo = {}
 G.TooltipDataProcessor = { AddTooltipPostCall = function() end, AddLinePostCall = function() end }
 G.Enum = setmetatable({ TooltipDataType = { Item = 0, Spell = 1, Unit = 2 }, ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4 } },
@@ -800,7 +846,7 @@ def run(addon_dir, rep, svs=(), budget_ms=None, others=(), char=None, player=Non
     world(lua, game)
     srcs = [FP.read(os.path.join(r, f)) for r, _, fs in os.walk(addon_dir) for f in fs if f.lower().endswith('.lua')]
     clicks.run(lua, game, name, rep, srcs)
-    anchors.run(lua, game, name, rep)
+    anchors.run(lua, game, name, rep, addon_dir)
     saveddata.run(lua, game, name, rep, svnames, srcs)
     # errors
     stub_gap = re.compile(r"attempt to (perform arithmetic|compare|concatenate|index).*(table|stub)|stub:")

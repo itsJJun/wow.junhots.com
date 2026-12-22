@@ -13,6 +13,8 @@ It checks, against the third-party addons Jun has installed (thirdparty.json, fr
   3. Load test: every file of the addon runs in a stand-in game (loadtest.py, LuaJIT): no Lua error while loading or in
                 ADDON_LOADED / PLAYER_LOGIN / PLAYER_ENTERING_WORLD, every handler under the time budget (Jun 5 Dec:
                 Junhots Guide's login ran past the game's script time limit and every addon stopped working).
+                Each window it opens (slash commands, its buttons) must fit 1024 x 768 at UI scale 1 or scroll inside
+                itself (anchors.py; board 19 Dec: Gear's settings were 802 tall, the game's screen is 768).
   4. Game log:  with --log, any Lua error from this addon in Jun's Logs/General.log since its files were installed.
   5. Overlaps:  what it shares with DialogueUI, OpenMap and the rest (quest-window events, map hooks, tooltip hooks):
                 not errors, but the list the reviewer pass (REVIEW.md) must look at.
@@ -296,6 +298,29 @@ def deprecated_uses(src, deprecated):
     return out
 
 
+PLUS_CAT = re.compile(r'\+\s*["\']\s*\.\.\s*(?P<expr>(?:(?!\.\.).)+?)\s*\.\.\s*["\'](?P<next>.?)')
+PLUS_FMT = re.compile(r'\+\s*%[0-9.]*[ds](?!%)\s+(?!xp\b|exp\b|rep\b|reputation\b|skill\b|stamina\b)[A-Za-z]')
+PLUS_LIT = re.compile(r'\+\s*\d+\s+(?:more|later|others?|items?|quests?|bosses|upgrades?)\b')
+PLUS_NAME = re.compile(r'\(?\s*(?:[\w.]*\.)?(more|left|rest|later|count|extra|others|n|hidden|num)\b')
+PLUS_WORD = re.compile(r'\s+(?!xp\b|exp\b|rep\b|reputation\b|skill\b|stamina\b)[A-Za-z]')
+
+
+def plus_count(ln):
+    """A count written as "+N" on screen ("+3 more", "+" .. n .. " later", "+%d quests"; with spaces too: "+ 13 more",
+    "+ %d more", "+ " .. n .. " more": board 19 Dec, Market 0.9.106), or None. A gain stays: a
+    percent ("+" .. p .. "%"), money ("+" .. money(x) .. "|r") or an amount with a unit ("+250 xp")."""
+    for m in PLUS_CAT.finditer(ln):
+        e = m.group('expr').strip()
+        if m.group('next') == '%':
+            continue
+        if '#' in e or PLUS_NAME.match(e) or PLUS_WORD.match(ln[m.start('next'):m.start('next') + 14]):
+            return m.group(0)[:40]
+    for s in re.finditer(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'', ln):
+        if PLUS_FMT.search(s.group(0)) or PLUS_LIT.search(s.group(0)):
+            return s.group(0)[:40]
+    return None
+
+
 def check_static(d, fp, rep, others):
     name = fp['addon']
     allow_globals = set(SHARED)
@@ -410,6 +435,11 @@ def check_static(d, fp, rep, others):
                     rep.err(f'{at}: puts an en/em dash on screen ({mm.group(0)[:40]}); the game\'s font draws it as a dot '
                             f'("1\u20135" reads "1\u00b75"): use a plain "-"')
                     break
+            # (board 19 Dec, Gear 0.2.28: "+3 more", "+2 later" read like a stat bonus; Jun's rule: a count says
+            # "and 3 more" / "3 later". "+12%", "+250 xp" and "+1g" are gains and stay.)
+            pc = plus_count(ln)
+            if pc:
+                rep.err(f'{at}: writes a count as "+N" ({pc}); it reads like a stat bonus: say "and N more" or "N later"')
             if re.search(r'\bCombatLogGetCurrentEventInfo\s*\(', ln):
                 rep.err(f'{at}: reads the combat log (refused on Forever)')
             for p in PROTECTED:
@@ -491,6 +521,22 @@ def check_static(d, fp, rep, others):
         rep.err(f'the .toc lists {m}, which is not in the addon (the game shows "Error loading" and skips it)')
     if fp['unparsed']:
         rep.warn('LuaJIT could not read ' + ', '.join(fp['unparsed'][:5]) + ' (syntax error?)')
+    # Bindings.xml (Guide 0.3.152, Jun's FrameXML.log 21 Dec: "Binding header JUNHOTSGUIDE was attempted to be loaded
+    # more than once"): a header is named once, on the first binding of its group; the ones after it fall under it.
+    # A header another addon of ours names clashes the same way. Keys are the player's: no default key.
+    bx = os.path.join(d, 'Bindings.xml')
+    if os.path.exists(bx):
+        xml = FP.read(bx)
+        heads = re.findall(r'<Binding\b[^>]*\bheader="([^"]+)"', xml)
+        for h in sorted({h for h in heads if heads.count(h) > 1}):
+            rep.err(f'Bindings.xml names the binding header {h} {heads.count(h)} times (the game logs "attempted to be '
+                    f'loaded more than once"): name it on the first binding only')
+        for h in sorted(set(heads)):
+            clash = owners('bindheaders', h)
+            if clash:
+                rep.err(f'binding header {h} is also named by {", ".join(clash)}')
+        for m in re.finditer(r'<Binding\b[^>]*\bdefault="([^"]*)"', xml):
+            rep.err(f'Bindings.xml sets a default key ({m.group(1)}): keys are the player\'s to set')
 
     # 5. overlaps
     QUESTUI = {'QUEST_DETAIL', 'QUEST_PROGRESS', 'QUEST_COMPLETE', 'QUEST_GREETING', 'QUEST_FINISHED', 'GOSSIP_SHOW',
@@ -616,6 +662,8 @@ def main():
     ap.add_argument('--with', dest='others', action='append', default=[],
                     help='another addon folder to load first in the stand-in (e.g. JunhotsTravel for the Guide: '
                          'their cross-calls run in the in-world test too)')
+    ap.add_argument('--set', help='a folder with the newest build of every Junhots addon (one folder each): the together '
+                                  'test loads them all with this one (board 21 Dec; without it: alone and older only)')
     ap.add_argument('--json', help='write the result here')
     a = ap.parse_args()
     tmp = tempfile.mkdtemp()
@@ -641,6 +689,12 @@ def main():
             import loadtest
             loadtest.run(d, rep, svs=a.sv, budget_ms=a.budget_ms, others=a.others, player=a.player)
             loadtest.memory_check(d, rep, svs=a.sv, player=a.player)
+            # together and alone (board 21 Dec): no partner, older partners, and with --set every partner at once
+            import together
+            together.check(d, rep, set_dir=a.set, svs=a.sv, player=a.player)
+            # font glyphs (board 21 Dec): every character shown is in its font, in every game language
+            import glyphs
+            glyphs.check(d, rep, svs=a.sv, player=a.player)
         check_log(d, fp, rep, a.log)
         print(rep.text())
         if a.json:

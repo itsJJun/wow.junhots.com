@@ -14,11 +14,17 @@ from Forever's UI files and Jun's screenshots, in UI units at scale 1). For each
      C. invisible click-catchers: a shown frame of ours at alpha 0 that still takes the mouse, and a game window we made
         invisible (alpha 0) whose buttons are not covered by a frame of ours, so they still take clicks unseen
         (Pets at the demon trainer, Market at the auction house: both cover the game's window on purpose);
+     D. controls of ours under the window's own frame art: the game's windows (PortraitFrameTemplate) draw their
+        frame art at frame level 500 (NineSlice) and their title at 510, in the window's strata, over everything at
+        the window's own level. A button of ours on the title bar or in a bottom corner at the window's level + n
+        takes clicks but nobody sees it (Map 0.2.61, Jun 21 Dec "do we have a way to toggle the options?": its search
+        box, pin and options gear on the map's title bar and its size grip were never seen). The stand-in windows
+        have a NineSlice (500) and TitleContainer (510) as the game's do, so code can read their levels;
   4. clicks each of the game window's own tabs and checks
      B. our frame still lies over the window's content afterwards: the tab "does nothing" for the player
         (the spellbook tabs, 5 Dec).
 
-An addon that covers a game button on purpose (rule A only; B and C can never be allowed) says so, with the reason,
+An addon that covers a game button on purpose (rule A only; B, C and D can never be allowed) says so, with the reason,
 anywhere in its files:
     -- gate-allow-cover: PlayerSpellsFrame.Pages our "Spells to learn" page replaces the book's pages
 The id is a prefix: "PlayerSpellsFrame" allows every button of the window.
@@ -89,7 +95,11 @@ WINDOWS = [
                    ('SecondaryProfession3', 'content', (430, -330, 190, 220), 'BookPage.SecondaryProfession3')],
          content=(10, -60, 620, 520), events=(), close=()),
     dict(name='WorldMapFrame', label='world map', at=(460, -140), size=(1002, 668), level=10,
-         controls=[('CloseButton', 'button', (974, -2, 24, 24)), ('MaximizeButton', 'button', (948, -2, 24, 24)),
+         # (its map area: addons that dress the map (Junhots Map's title bar and coordinates) build on it)
+         # (and its border frame, which holds the window's frame art and title bar, as the game's map has it)
+         keys={'ScrollContainer': (2, -25, 998, 640), 'BorderFrame': (0, 0, 1002, 668)}, art_on='BorderFrame',
+         controls=[('CloseButton', 'button', (974, -2, 24, 24), 'BorderFrame.CloseButton'),
+                   ('MaximizeButton', 'button', (948, -2, 24, 24), 'BorderFrame.MaximizeMinimizeFrame'),
                    ('Canvas', 'content', (2, -25, 998, 640))],
          content=(2, -25, 998, 640), events=(), close=()),
 ]
@@ -132,6 +142,24 @@ function GAME.BlizzWindow(spec)
     return t
   end
   for i = 1, #spec.keys do local k = spec.keys[i]; local f = path(k[1]); f:ClearAllPoints(); f:SetPoint("TOPLEFT", w, "TOPLEFT", k[2], k[3]); f:SetSize(k[4], k[5]); if k[6] then f.__shown = false end end
+  -- (its frame art and title, as PortraitFrameTemplate sets them: NineSlice frameLevel 500, TitleContainer 510, both
+  -- over anything at the window's own level; no mouse; on the window, or its border frame (the world map). The
+  -- art's solid parts: the title bar band and the bottom corners, x and y down from the window's TOPLEFT)
+  local on = (spec.art_on and spec.art_on ~= "") and path(spec.art_on) or w
+  local art = GAME.NewWidget("Frame", nil, on); art.__at = nil; art.__addon = "Blizzard"; art.__mouse = false
+  art:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0); art:SetSize(spec.w, spec.h); art.__levelSet, art.__level = true, 500
+  on.NineSlice = art
+  local tc = GAME.NewWidget("Frame", nil, on); tc.__at = nil; tc.__addon = "Blizzard"; tc.__mouse = false
+  tc:SetPoint("TOPLEFT", w, "TOPLEFT", 60, -2); tc:SetSize(math.max(spec.w - 120, 20), 20); tc.__levelSet, tc.__level = true, 510
+  on.TitleContainer = tc
+  w.__artFrame = art
+  w.__art = { { 0, 0, spec.w, 24, "title bar" }, { 0, spec.h - 20, 20, 20, "bottom-left corner" }, { spec.w - 20, spec.h - 20, 20, 20, "bottom-right corner" } }
+  -- (the world map's canvas, the frame its map is drawn on and add-ons draw their marks on)
+  if spec.name == "WorldMapFrame" and rawget(w, "ScrollContainer") then
+    local cv = GAME.NewWidget("Frame", nil, w.ScrollContainer); cv.__at = nil; cv.__addon = "Blizzard"
+    cv:SetPoint("TOPLEFT", w.ScrollContainer, "TOPLEFT", 0, 0); cv:SetSize(998, 640)
+    w.GetCanvas = function() return cv end
+  end
   w.__controls = {}
   for i = 1, #spec.controls do
     local c = spec.controls[i]
@@ -275,6 +303,38 @@ function GAME.ClickCheck(win, name, hits, step)
   for _, f in ipairs(mine) do
     if GAME.Alpha(f) <= 0.05 and onScreen(f) and not insideShown(f) then hits[#hits + 1] = { "C", "", where(f), step, "" } end
   end
+  -- D. a control of ours whose middle is on the window's solid frame art, drawn under it. One with nothing to see
+  -- (no picture or words of its own: a drag strip over the title bar) hides nothing
+  local wl, _, _, wt = GAME.Rect(win)
+  local art = win.__artFrame
+  if wl and art and win.__art and not hidden then
+    local pic = {}
+    for _, r in ipairs(GAME.Frames()) do
+      -- (a picture that shows only on hover (the HIGHLIGHT layer) is not one to see)
+      if (r.__kind == "Texture" or r.__kind == "FontString") and r.__shown ~= false and (r.__alpha or 1) > 0.05 and r.__layer ~= "HIGHLIGHT" and type(r.__parent) == "table" then pic[r.__parent] = true end
+    end
+    -- (only ours on this window (in it, or in the art's own layer): a frame elsewhere on screen that a window covers is
+    -- under the window as a whole, which is fine)
+    local function onWin(f)
+      if GAME.Strata(f) == GAME.Strata(art) then return true end
+      local x, n = f.__parent, 0
+      while type(x) == "table" and n < 30 do
+        if x == win then return true end
+        x, n = x.__parent, n + 1
+      end
+      return false
+    end
+    for _, f in ipairs(mine) do
+      if pic[f] and GAME.Alpha(f) > 0.05 and onScreen(f) and onWin(f) and not above(f, art) then
+        local l, b, r, t = hitRect(f)
+        local x, y = (l + r) / 2, (b + t) / 2
+        for _, a in ipairs(win.__art) do
+          local al, at = wl + a[1], wt - a[2]
+          if x >= al and x <= al + a[3] and y <= at and y >= at - a[4] then hits[#hits + 1] = { "D", a[5], where(f), step, "" }; break end
+        end
+      end
+    end
+  end
 end
 -- a frame of ours over the window's content (half of it or more), or nil
 function GAME.Covering(win, name)
@@ -324,7 +384,8 @@ def build(lua, game):
         game.BlizzWindow(lua.table_from({'name': w['name'], 'x': w['at'][0], 'y': w['at'][1], 'w': w['size'][0],
                                          'h': w['size'][1], 'level': w['level'], 'keys': lua.table_from(keys),
                                          'controls': lua.table_from(ctrls), 'cx': cx, 'cy': cy, 'cw': cw, 'ch': ch,
-                                         'close': lua.table_from(list(w['close'])), 'closer': w.get('closer', '')}))
+                                         'close': lua.table_from(list(w['close'])), 'closer': w.get('closer', ''),
+                                         'art_on': w.get('art_on', '')}))
 
 
 # the reason is required: an allow line without one (or with a one-word placeholder) does not count
@@ -392,13 +453,13 @@ def run(lua, game, name, rep, srcs):
             kind, cid, site, step, ckind = (h[i] for i in range(1, 6))
             key = (kind, cid, site)
             # B (a game tab that seems dead, Jun's spellbook case) and C can't be allowed: only A covers can
-            if key in found or (kind == 'A' and ok(cid)):
+            if key in found or (kind == 'A' and ok(cid)):   # (B, C and D can't be allowed)
                 continue
             found[key] = (w, step, ckind)
     game.current = saved
     for (kind, cid, site), (w, step, ckind) in found.items():
         whose = w['label'] + ("'" if w['label'].endswith('s') else "'s")
-        what = f"the {whose} {cid.split('.', 1)[1]}" if cid else ''
+        what = f"the {whose} {cid.split('.', 1)[1]}" if cid and '.' in cid else ''
         if kind == 'A':
             rep.err(f'blocked clicks: {what} ({"its contents" if ckind == "content" else ckind}) is under a mouse frame of ours '
                     f'({site}, {step}): the player can\'t click it. Move it, EnableMouse(false), or say why in the addon: '
@@ -410,6 +471,11 @@ def run(lua, game, name, rep, srcs):
         elif kind == 'C':
             rep.err(f'invisible click-catcher: {site} is shown at alpha 0 but still takes the mouse ({w["label"]} {step}): '
                     f'hide it or EnableMouse(false) while it is invisible')
+        elif kind == 'D':
+            rep.err(f'hidden under the game\'s window art: {site} sits on the {w["label"]}\'s {cid} ({step}) at a frame '
+                    f'level under the window\'s own frame art (level 500 in its strata): it takes clicks but the player '
+                    f'never sees it (Map 0.2.61: its search box, pin and gear on the map\'s title bar). Set its level over '
+                    f'the window\'s NineSlice and TitleContainer (+2), or move it off the art; this cannot be allowed')
         elif kind == 'C2':
             rep.err(f'invisible click-catcher: we made the {w["label"]} invisible (alpha 0) but its {cid.split(".", 1)[1]} '
                     f'still takes clicks and nothing of ours covers it ({step}): cover it, move the window off screen, or '

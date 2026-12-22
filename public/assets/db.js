@@ -951,6 +951,8 @@
   // the most of those pieces. Data: /item/data/g.json (scripts/db_pages.py).
   var VIEW = 0, GP = null, IBY = null;
   function gearData() { return GP || (GP = fetch('/item/data/g.json').then(function (r) { return r.json(); })); }
+  var BP = null, BT = null;   // the sim-checked picks (scripts/best_gear.py: the same file jj Gear's Best gear is built from)
+  function bestData() { return BP || (BP = fetch('/item/data/best.json').then(function (r) { return r.json(); })); }
   var GR = window.WSGEAR || {}, DW_LV = GR.DUAL_WIELD_LEVEL, SHIELDS = GR.SHIELD_USERS, RELIC = GR.RELIC_OWNER, HUNT_RG = (GR.RANGED_SUBCLASSES || {})[3], SETUPS = GR.SPEC_SETUPS;   // shared with Gear upgrades
   var SKL = { 202: 'Engineering', 164: 'Blacksmithing', 165: 'Leatherworking', 197: 'Tailoring', 171: 'Alchemy', 333: 'Enchanting' };
   var SPECN = { beastmastery: 'Beast Mastery', survivalmelee: 'Survival melee', bear: 'Bear tank' };
@@ -998,14 +1000,21 @@
         (lvMine && lvMine !== B.lv ? '<button type="button" class="hq-mylv" data-mylv>Your level ' + lvMine + '</button>' : '') +
         '<span class="hd-bfrom"><span class="hd-srcl hd-from">From</span>' + BSRC.map(function (s) { return '<button type="button" class="hq-chip' + (B.src & s[0] ? ' on' : '') + '" data-src="' + s[0] + '" aria-pressed="' + !!(B.src & s[0]) + '">' + s[1] + '</button>'; }).join('') + '</span></div>';
     }
-    // can this class wear it at this level? (Gear upgrades' equipOK: armor type, mail and plate from 40, weapon skills, shields, relics)
+    // can this class wear it at this level? (Gear upgrades' equipOK: armor type, mail and plate from 40, weapon skills, shields, relics,
+    // a profession the item needs, a race it is only for: the same rules as jj Gear's Best gear, scripts/best_gear.py)
+    function raceBit(m) { var r = me0().race; return !m || (r > 0 && Math.floor(m / Math.pow(2, r - 1)) % 2 === 1); }
+    function me0() { return { race: GAME && GAME.cls === B.cl ? WSGEAR.raceId(GAME.race) : 0 }; }
     function wears(x, e, cid, L) {
       if (e[3] && !(e[3] & CMASK[cid])) return false;
-      if (e[5] && !(GAME && +GAME.skills[SKL[e[5][0]]] >= e[5][1])) return false;
+      if (e[5] && !(GAME && +GAME.skills[SKL[e[5][0]]] > 0)) return false;   // (worn only with a profession: yours at any rank, it still grows; jj Gear's EquipOK grow)
+      if (e[6] && !raceBit(e[6])) return false;
       if (x.c === 2) {
-        var wp = W.wprof[cid]; if (wp && wp.indexOf(x.s) < 0) return false;
+        if (x.s !== 14 && (x.s === 20 || (W.wprof[cid] || []).indexOf(x.s) < 0)) return false;   // (a fishing pole is no weapon: jj Gear's canUseWeapon)
         if (x.inv === 22 && !(DW_LV[cid] && L >= DW_LV[cid])) return false;
-        return !(cid === 3 && RANGED_INV[x.inv] && !HUNT_RG[x.s]);
+        if (cid === 3 && RANGED_INV[x.inv] && !HUNT_RG[x.s]) return false;
+        // a weapon your race doesn't start with waits for its trainer (level 10, or the weapon's own trainer level)
+        var r = me0().race, st = x.s !== 14 && r && W.startw && W.startw[r] && W.startw[r][cid];
+        return !st || st.indexOf(x.s) >= 0 || L >= Math.max(GR.TRAIN_LEVEL || 10, (W.wtrain || {})[x.s] || 0);
       }
       if (x.inv === 16 || x.s <= 0) return true;
       if (x.s === 6) return !!SHIELDS[cid];
@@ -1014,32 +1023,78 @@
       return false;
     }
     var KBIT = { q: 1, d: 2, t: 2, c: 4, b: 8, r: 32, v: 16 }, KORD = { q: 0, d: 1, t: 2, v: 3, c: 4, r: 5, b: 6 };   // (r: a world rare's own loot, its own Rares chip)
-    function getAt(x, e, cid, side) {   // the easiest place to get it: [level, source]
+    function getAt(x, e, cid, side) {   // the easiest place to get it: [level, source] (lowest level, then KORD)
       var best = null;
       e[4].forEach(function (s) {
         if (!(B.src & KBIT[s[0]]) || (s[2] && s[2] !== side) || (s[3] && !(s[3] & CMASK[cid]))) return;
+        if (s[0] === 'q' && s[7] && !raceBit(s[7])) return;   // a quest only some races can take
         if (s[0] === 'c' && s[6] && GAME && GAME.cls === B.cl && !(+GAME.skills[s[4]] > 0)) return;   // made-by-you gear: only your own professions
         var lv = Math.max(x.rl || 0, s[1]);
         if (!best || lv < best[0] || (lv === best[0] && KORD[s[0]] < KORD[best[1][0]])) best = [lv, s];
       });
       return best;
     }
+    // the list: the sim-checked picks (best.json) where this spec has them, each kept while it's open to you, else the best
+    // score among what is; with no sim list, the best score in every slot (jj Gear's Best gear does the same: ns.ShownRow)
+    var BSL = ['head', 'neck', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet', 'finger1', 'finger2', 'trinket1', 'trinket2', 'mainhand', 'offhand', 'ranged'];
+    var BINV = { head: [1], neck: [2], shoulder: [3], back: [16], chest: [5, 20], wrist: [9], hands: [10], waist: [6], legs: [7], feet: [8], finger1: [11], finger2: [11], trinket1: [12], trinket2: [12], ranged: [15, 25, 26, 28] };
+    function tableRow(L) {   // 17 ids for level L (inside the list's levels), or null
+      var t = BT && BT.T[B.cl + ':' + B.sp + ':' + (B.fa === 'A' ? 1 : 2)]; if (!t) return null;
+      L = Math.max(t.f, Math.min(t.t, L));
+      var row = t.r[t.f].slice();
+      for (var lv = t.f + 1; lv <= L; lv++) { var d = t.r[lv]; if (d) for (var k in d) row[k - 1] = d[k]; }
+      return row;
+    }
+    // a score both sides round the same way before comparing (Lua and JavaScript add the stats in another order)
+    var rs = function (v) { return Math.round(v * 1e6); };
     function pick() {
       var cid = CLS[B.cl], L = B.lv, side = B.fa === 'A' ? 1 : 2, me = { cls: B.cl, spec: B.sp, lv: L, race: GAME && GAME.cls === B.cl ? GAME.race : 0 };
-      var by = {};   // inventory type -> candidates, best first
+      var by = {}, cand = {};   // inventory type -> candidates; id -> candidate
       Object.keys(G.i).forEach(function (id) {
         var x = IBY[id], e = G.i[id]; if (!x || !wears(x, e, cid, L)) return;
         var at = getAt(x, e, cid, side); if (!at || at[0] > L) return;
         var c = { x: x, e: e, lv: at[0], s: at[1] };
         c.sc = score(W, me, e[0], e[1], e[2], x.inv, 'main');
         if (x.inv === 13 || x.inv === 22) c.off = score(W, me, e[0], e[1], e[2], x.inv, 'off');
-        (by[x.inv] = by[x.inv] || []).push(c);
+        c.off2 = c.off != null ? c.off : c.sc;   // (in the off hand: a weapon's off-hand score, a shield's or held item's own)
+        (by[x.inv] = by[x.inv] || []).push(c); cand[x.id] = c;
       });
-      var top = function (invs, n, key) {
+      var top = function (invs, n, key, skip) {
         var l = []; invs.forEach(function (v) { l = l.concat(by[v] || []); });
-        key = key || 'sc'; return l.filter(function (c) { return c[key] > 0; }).sort(function (a, b) { return b[key] - a[key] || a.lv - b.lv; }).slice(0, n);
+        key = key || 'sc';
+        return l.filter(function (c) { return c[key] > 0 && !(skip && skip[c.x.id]); })
+          .sort(function (a, b) { return rs(b[key]) - rs(a[key]) || a.lv - b.lv || a.x.id - b.x.id; }).slice(0, n);
       };
-      var rows = [];
+      var rows = [], tr = tableRow(L);
+      if (tr) {
+        var got = {}, taken = {};
+        tr.forEach(function (id) { if (id) taken[id] = 1; });
+        var mh0 = tr[14] && IBY[tr[14]], two = !!(mh0 && mh0.inv === 17);
+        BSL.forEach(function (k, i) {
+          var id = tr[i], c = id && cand[id];
+          if (id && !c) {   // the list's pick isn't open to you: the best of what is, in the same weapon setup
+            var invs = k === 'mainhand' ? (two ? [17] : [13, 21]) : k === 'offhand' ? (DW_LV[cid] && L >= DW_LV[cid] ? [14, 22, 23, 13] : [14, 22, 23]) : BINV[k];
+            c = top(invs, 1, k === 'offhand' ? 'off2' : 'sc', taken)[0] || null;
+            if (c) taken[c.x.id] = 1;
+          }
+          got[k] = c || null;
+        });
+        var alt = function (k, c) { var invs = k === 'mainhand' ? (two ? [17] : [13, 21]) : k === 'offhand' ? [14, 22, 23] : BINV[k]; var sk = {}; if (c) sk[c.x.id] = 1; return top(invs, 2, 'sc', sk); };
+        BSLOT.forEach(function (s) {
+          var k = s[0].toLowerCase();
+          if (s[2].length > 1) {
+            rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: got[k + '1'], alt: alt(k + '1', got[k + '1']), pair: 0 });
+            rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: got[k + '2'], alt: [], pair: 1 });
+          } else rows.push({ name: s[0], g: s[2], c: got[k], alt: alt(k, got[k]) });
+        });
+        if (two && got.mainhand) rows.push({ name: 'Two-hand', g: [16, 17], c: got.mainhand, alt: alt('mainhand', got.mainhand) });
+        else {   // (an off-hand item with no weapon open to you yet stays: jj Gear lists it too)
+          if (got.mainhand) rows.push({ name: 'Main hand', g: [16], c: got.mainhand, alt: alt('mainhand', got.mainhand) });
+          if (got.offhand) rows.push({ name: 'Off hand', g: [17], c: got.offhand, alt: [], off: got.offhand.x.c === 2 });
+        }
+        if (got.ranged) rows.push({ name: got.ranged.x.inv === 28 ? 'Relic' : 'Ranged', g: [18], c: got.ranged, alt: alt('ranged', got.ranged) });
+        return rows;
+      }
       BSLOT.forEach(function (s) {
         var t = top(s[1], (s[2].length > 1 ? 2 : 1) + 2);
         if (s[2].length > 1) {
@@ -1058,13 +1113,14 @@
         else {
           var mh = top([13, 21], 3), offInv = k === 'dualwield' ? [13, 22] : k === 'shield' ? [14] : k === 'held' ? [14, 23] : [];
           if (!mh[0]) return;
-          var oh = offInv.length ? top(offInv, 4, offInv[0] === 13 ? 'off' : 'sc').filter(function (c) { return c.x.id !== mh[0].x.id; }) : [];
+          var sk = {}; sk[mh[0].x.id] = 1;
+          var oh = offInv.length ? top(offInv, 3, offInv[0] === 13 ? 'off' : 'sc', sk) : [];
           if (offInv.length && !oh[0]) return;
           var osc = oh[0] ? (oh[0].off != null && k === 'dualwield' ? oh[0].off : oh[0].sc) : 0;
           r = { k: k, sc: mh[0].sc + osc, rows: [{ name: 'Main hand', g: [16], c: mh[0], alt: mh.slice(1, 3) }] };
           if (oh[0]) r.rows.push({ name: 'Off hand', g: [17], c: oh[0], alt: oh.slice(1, 3), off: k === 'dualwield' });
         }
-        if (r && (!bestSet || r.sc > bestSet.sc)) bestSet = r;
+        if (r && (!bestSet || rs(r.sc) > rs(bestSet.sc))) bestSet = r;
       });
       if (bestSet) rows = rows.concat(bestSet.rows);
       var rg = top([15, 25, 26, 28], 3);
@@ -1140,7 +1196,8 @@
           (showYou ? '<td class="you">' + you + '</td>' : '') + (hasPr ? '<td class="num pr">' + (pv ? coin(pv) : '<span class="hd-nop" title="Not on the auction house now (most dungeon and quest gear is soulbound)">—</span>') + '</td>' : '') + '</tr>';
       }).join('');
       var who = specName(B.sp) + ' ' + CNAME[cid] + ', level ' + B.lv + ', ' + FAC[B.fa];
-      box.innerHTML = '<div class="hq-cnt"><b>' + esc(who) + '</b>' + (GAME && GAME.cls === B.cl ? '<i> · ticks and "you wear" from your game files</i>' : GAME ? '' : '<i> · <button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to tick what you own</i>') + '</div>' +
+      var est = BT && BT.est && BT.est[B.cl + ':' + B.sp];   // (healers and tanks: their picks are estimates until real fights are measured; jj Gear says the same)
+      box.innerHTML = '<div class="hq-cnt"><b>' + esc(who) + '</b>' + (est ? '<i class="hd-est" title="These picks are estimates until we measure real fights."> · estimated for ' + esc(est) + '</i>' : '') + (GAME && GAME.cls === B.cl ? '<i> · ticks and "you wear" from your game files</i>' : GAME ? '' : '<i> · <button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to tick what you own</i>') + '</div>' +
         '<table class="hd-bt"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th title="Score gain over what you wear, the same score as Gear upgrades">You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
       // Gear by source: the places that give the most of these pieces
       var pl = {};
@@ -1151,7 +1208,7 @@
       document.getElementById('hdBsrc').innerHTML = '<span class="hd-bsl" title="Where these pieces come from. Click a place to light up its pieces.">Gear by source</span>' + shownP.map(function (p) {
         return '<button type="button" class="hd-bp' + (hl === p.k[0] ? ' sel' : '') + '" data-pl="' + esc(p.k[0]) + '" aria-pressed="' + (hl === p.k[0]) + '" title="' + esc(p.k[1]) + ': ' + p.l.map(function (c) { return esc(c.x.n); }).join(', ') + '">' +
           '<span class="hd-bk ' + p.k[2] + '"></span><span class="hd-bpn">' + esc(p.k[1]) + '</span><span class="hd-bpi">' + p.l.map(function (c) { return ic(c.x.ic, 'hd-ic xs', c.x.q); }).join('') + '</span></button>';
-      }).join('') + (more > 1 ? '<button type="button" class="hq-reset hd-bmore" data-more aria-expanded="' + (shownP === pls) + '">' + (shownP === pls ? 'Fewer' : '+' + more + ' more') + '</button>' : '');
+      }).join('') + (more > 1 ? '<button type="button" class="hq-reset hd-bmore" data-more aria-expanded="' + (shownP === pls) + '">' + (shownP === pls ? 'Fewer' : 'and ' + more + ' more') + '</button>' : '');
     }
     var flt = document.getElementById('hqFlt');
     flt.addEventListener('click', function (e) {
@@ -1174,9 +1231,9 @@
       if (e.target.closest('[data-more]')) { allSrc = !allSrc; draw(); return; }
       var b = e.target.closest('[data-pl]'); if (!b) return; hl = hl === b.dataset.pl ? '' : b.dataset.pl; draw();
     });
-    Promise.all([loadIndex(), weights(), gearData()]).then(function (r) {
+    Promise.all([loadIndex(), weights(), gearData(), bestData()]).then(function (r) {
       if (VIEW !== my) return;
-      W = r[1]; G = r[2];
+      W = r[1]; G = r[2]; BT = r[3];
       if (!IBY) { IBY = {}; INDEX.forEach(function (x) { IBY[x.id] = x; }); }
       loaded(); fill(); controls(); draw();
       if (GAME) again();   // (the game files came before the item data)
