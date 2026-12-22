@@ -564,7 +564,7 @@ def notes_section():
     """Home's Patch notes (Jun, 22 Dec: Blizzard's official notes instead of our own updates; those stay on /updates/).
     The page carries the copy in public/data/notes.json (scripts/notes_snapshot.mjs); site.js patchNotes swaps in newer days from /api/notes."""
     n = json.load(open(os.path.join(PUB, 'data/notes.json'), encoding='utf-8'))
-    return '<section class="ws-sec ws-pn" data-sig="%s"><h2>Blizzard patch notes</h2><div class="ws-pnb">%s</div></section>' % (esc(n['sig']), n['html'])
+    return '<section class="ws-sec ws-pn" data-sig="%s">%s</section>' % (esc(n['sig']), n['html'])
 
 
 def update_html(u, lazy):
