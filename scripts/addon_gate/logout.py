@@ -17,11 +17,16 @@ And the other way round, a real "now empty" must be saved: the player takes gear
 abandons quests. All but one of each: the old values must go also when the game is silent at the logout after it. Then
 the last one too: what left the save before must leave it now ("keep the old when it reads empty" is not a fix).
 
+A state the usual stand-in is never in (jj Guide keeps the step you are on only below level 60, and its made-up log holds
+no quest of a route): saves/<Addon>.player.lua is a second character, and everything runs once more as them.
+
 Meant: "-- gate-allow-silent: <saved path or its end> <why, two words or more>" anywhere in the addon's Lua.
+"-- gate-allow-wrong: <the same>": the value may be off for a moment (written new at every save), but never lost.
 CLI: logout.py ADDON_DIR [--sv FILE]... [--player FILE] [--verbose]
 """
 
-import argparse, json, os, pickle, re, sys, tempfile, time
+import argparse, faulthandler, json, os, pickle, re, sys, tempfile, time
+faulthandler.enable()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -291,6 +296,7 @@ SAY = {'gear': 'what you wear', 'bags': 'your bags', 'money': 'your gold', 'xp':
        'items': 'item names', 'friends': 'your friends list', 'all': 'anything about you'}
 REMOVABLE = ['gear', 'prof', 'bags', 'quests', 'money']
 ALLOW = re.compile(r'--\s*gate-allow-silent:\s*(\S+)\s+(\S+\s+\S+.*)')
+ALLOW_WRONG = re.compile(r'--\s*gate-allow-wrong:\s*(\S+)\s+(\S+\s+\S+.*)')   # (may turn wrong, may never be lost)
 EMPTY = {'0', '', '{}', 'false'}
 SKIP = re.compile(r'\.(debug|dbg|tmp)(?=[.\[]|$)', re.I)      # a developer's dump, not the player's data
 STAMP = re.compile(r'(?<!\d)1[78]\d{8}(?!\d)')              # a time inside a string: when it was noted, not what
@@ -403,7 +409,11 @@ def run(addon_dir, svs=(), player=None, with_dirs=(), kinds=KINDS):
     if player:
         class Quiet:
             def note(self, *_): pass
-            warn = err = note
+            err = note
+
+            def warn(self, w):   # (a made-up player that can't be read must not turn into the usual one without a word)
+                if os.path.dirname(os.path.abspath(player)) == os.path.join(HERE, 'saves'):
+                    raise ValueError(w)
         rep = Quiet()
 
     day0 = 0      # the clock starts after the newest time in the given saves: an addon never writes back in time
@@ -554,6 +564,20 @@ def run(addon_dir, svs=(), player=None, with_dirs=(), kinds=KINDS):
     return {'n': len(saved), 'rows': rows, 'stale': stale, 'bad': bad, 'before': before, 'errs': {str(k): (r[-1] if ok(r) else [str(r)]) for k, r in list(early.items()) + list(late.items())}}
 
 
+def run_all(addon_dir, svs=(), player=None, with_dirs=()):
+    """run(), and once more as the character in saves/<Addon>.player.lua where there is one: a state of the player that
+    the usual stand-in, and a real player's file, may never be in (jj Guide's kept step: only below level 60)."""
+    r = run(addon_dir, svs, player, with_dirs)
+    two = os.path.join(HERE, 'saves', os.path.basename(os.path.normpath(addon_dir)) + '.player.lua')
+    if r and os.path.exists(two):
+        x = run(addon_dir, (), two, with_dirs)
+        r['n'] = max(r['n'], x['n'])
+        r['rows'] += x['rows']; r['stale'] += x['stale']; r['bad'] += x['bad']
+        for k, e in x['errs'].items():
+            r['errs'][k] = r['errs'].get(k, []) + e
+    return r
+
+
 WHEN = {'login': 'a login', 'reload': 'a /reload', 'screen': 'a loading screen'}
 
 
@@ -581,7 +605,7 @@ def check(addon_dir, rep, svs=(), player=None, with_dirs=()):
     the next login does not save. Warnings: lost when only one kind of answer is missing, lost only if you leave within
     those seconds, and saved values that turn wrong instead of empty."""
     try:
-        r = run(addon_dir, svs, player, with_dirs)
+        r = run_all(addon_dir, svs, player, with_dirs)
     except Exception as e:   # noqa
         rep.err(f'saved data at logout: the check could not run ({type(e).__name__}: {str(e)[:200]})')
         return
@@ -592,16 +616,17 @@ def check(addon_dir, rep, svs=(), player=None, with_dirs=()):
     src = '\n'.join(open(os.path.join(b, f), encoding='utf-8', errors='replace').read()
                     for b, _, fs in os.walk(addon_dir) for f in fs if f.endswith('.lua'))
     allowed = [(m.group(1), m.group(2)) for m in ALLOW.finditer(src)]
+    allow_wrong = [(m.group(1), m.group(2)) for m in ALLOW_WRONG.finditer(src)]
     plain = lambda p: re.sub(r'\.Tester-Stand-in(?=[.\[]|$)', '.<you>', made_of(p))
 
-    def meant(name, items=()):
+    def meant(name, items=(), wrong=False):
         n = name[:-2] if name.endswith('.*') else name
-        for a, _ in allowed:
+        for a, _ in allowed + (allow_wrong if wrong else []):
             a = a[:-2] if a.endswith('.*') else a
             if n == a or n.endswith('.' + a) or (items and all(plain(i[1]).endswith('.' + a) or plain(i[1]) == a for i in items)):
                 return True
         return False
-    single, hard, soft, quit_, wrongs = {}, {}, {}, {}, {}
+    single, hard, soft, quit_, wrongs, brief = {}, {}, {}, {}, {}, {}
     for scene, k, m, ws in r['rows']:
         base = scene.replace('-quit', '')
         for it in ws:
@@ -609,7 +634,7 @@ def check(addon_dir, rep, svs=(), player=None, with_dirs=()):
             if k and k != 'all' and loss:
                 single.setdefault(it[1], set()).add(k)
             if scene.endswith('-quit'):
-                quit_.setdefault(it[1], (it, base)) if loss else None
+                (quit_ if loss else brief).setdefault(it[1], (it, base))
             elif not loss:
                 wrongs.setdefault(it[1], (it, base))
             elif k in ('all', ''):
@@ -640,10 +665,14 @@ def check(addon_dir, rep, svs=(), player=None, with_dirs=()):
     if q:
         rep.warn('saved data is lost if the player leaves within 3 s of a login or loading screen while the game is silent: '
                  + ', '.join(f'{n} ({len(i)})' for n, i in sorted(q.items())[:6]) + (f' and {len(q) - 6} more' if len(q) > 6 else ''))
-    w = {n: i for n, i in grouped([v[0] for v in wrongs.values()]).items() if not meant(n, i)}
+    w = {n: i for n, i in grouped([v[0] for v in wrongs.values()]).items() if not meant(n, i, True)}
     if w:
         rep.warn('saved values turn wrong (not empty) when the game is silent: '
                  + '; '.join(f'{n} ({example(i[0])})' for n, i in sorted(w.items())[:4]) + (f' and {len(w) - 4} more' if len(w) > 4 else ''))
+    b = {n: i for n, i in grouped([v[0] for p, v in brief.items() if p not in hard and p not in soft and p not in wrongs]).items() if not meant(n, i, True)}
+    if b:
+        rep.warn('saved values are wrong (not empty) if the player leaves within 3 s of a login or loading screen while the game is silent: '
+                 + '; '.join(f'{n} ({example(i[0])})' for n, i in sorted(b.items())[:4]) + (f' and {len(b) - 4} more' if len(b) > 4 else ''))
     # the other way round: what the player really got rid of
     WHAT = {'gear': 'gear taken off', 'prof': 'a dropped profession', 'bags': 'items gone from the bags', 'quests': 'quests that left the log', 'money': 'gold spent'}
     for how, k, ps, healed in r['stale']:
@@ -661,7 +690,7 @@ def check(addon_dir, rep, svs=(), player=None, with_dirs=()):
                 rep.warn(txt.replace('never leaves', 'leaves') + ' only at the next login')
     rep.note(f'saved data at logout, login, /reload and loading screens: {r["n"]} saved values looked at'
              + (' (so few that a pass proves little)' if r["n"] < 10 else '')
-             + (f'; meant: {", ".join(a for a, _ in allowed)}' if allowed else ''))
+             + (f'; meant: {", ".join(a for a, _ in allowed + allow_wrong)}' if allowed + allow_wrong else ''))
 
 
 if __name__ == '__main__':
@@ -670,7 +699,7 @@ if __name__ == '__main__':
     ap.add_argument('--verbose', action='store_true')
     a = ap.parse_args()
     t0 = time.time()
-    r = run(a.addon, a.sv, a.player)
+    r = run_all(a.addon, a.sv, a.player)
     if not r:
         print('no saved variables'); sys.exit(0)
     print(os.path.basename(a.addon.rstrip('/')), 'saved values', r['n'], 'bad', r['bad'][:4], f'{time.time() - t0:.1f}s')

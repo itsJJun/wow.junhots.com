@@ -22,7 +22,8 @@ It checks, against the third-party addons Jun has installed (thirdparty.json, fr
 Exit code 0 = pass. A line can say it is fine on purpose: "-- gate: ok <why>" on that line or the one above; a global
 the addon means to own: "-- gate-allow-global: Name <why>" anywhere in its files.
 """
-import hashlib, json, os, re, shutil, struct, sys, tempfile, time, zipfile
+import faulthandler, hashlib, json, os, re, shutil, struct, sys, tempfile, time, zipfile
+faulthandler.enable()   # (22 Dec: one run in some 190 died with a bare "Segmentation fault"; the next one says where it was)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
