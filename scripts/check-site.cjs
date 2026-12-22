@@ -1300,7 +1300,8 @@ print(json.dumps([
   // ---- farmpick: Farm finder's numbers are ones you can really get (22 Dec, coordinator: a level 8 monster was the best pick at
   //      4g 76s a kill, from one Small Pumpkin listed at 5g): what only a few sellers list counts at the price of all realms, or
   //      at the vendor's when none is known, and a monster that stands in one place is never the pick, and listed with Rares only. A
-  //      monster whose gold is mostly drops under 5% isn't the pick either (it stays in the table with the drop's chance) ----
+  //      monster whose gold is mostly drops under 5% comes after the steady ones and says so. The line above the table always names
+  //      the table's first row, with Rares on too (22 Dec, board: "two different bests and no reason") ----
   console.log('farmpick: no wish prices, no monster you wait for');
   {
     const now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'farm-finder/data/mobs.json'), 'utf8'));
@@ -1311,16 +1312,21 @@ print(json.dumps([
       await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,4', 'i,2589,20,25000,400', 'i,4656,50100,1,1', 'i,2592,60,9000,200', 'i,16252,4000000,20,20'].join('\n') }));
       await pg.route(/\/api\/blizhs?[?/]/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,3', hist(2589, 25000, 20, 24), hist(4656, 1, 50100, reg), hist(2592, 9000, 60, 70), hist(16252, 20, 4000000, 4000000)].join('\n') }));
       await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Prices:/.test(document.getElementById('src').textContent)), 15000);
-      const ans = await pg.textContent('#answer'), [first, one1] = await pg.evaluate(() => [document.querySelector('#rows tr.mob').innerText.replace(/\s+/g, ' '), document.querySelector('#answer').getBoundingClientRect().height < 30]);
+      const look = () => pg.evaluate(() => { const R = [...document.querySelectorAll('#rows tr.mob')], b = document.querySelector('#answer b'); return { ans: document.getElementById('answer').textContent.trim(), pick: b && b.textContent, first: R[0] && R[0].querySelector('.mn').textContent, pk: R[0] && R[0].querySelector('td.pk .coin').textContent.replace(/\s+/g, ' '), line: document.getElementById('answer').getBoundingClientRect().height < 30, luck: R.slice(0, 20).filter(e => e.querySelector('.luck')).length }; });
+      const a0 = await look();
+      await pg.fill('#q', 'Scarlet Spellbinder'); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length === 1), 4000);
+      const note = await pg.evaluate(() => { const e = document.querySelector('#rows .luck'); return e ? e.textContent + ': ' + e.title : ''; });
       await pg.fill('#q', 'Ruklar'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows .empty')), 4000); const off = await pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length);
       await pg.click('#chips [data-c="rare"]'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows tr.mob')), 4000);
       const tag = await pg.evaluate(() => (document.querySelector('#rows tr.mob .tag') || {}).textContent || ''); await pg.click('#rows tr.mob');
       const how = await pg.evaluate(() => [...document.querySelectorAll('tr.det .yt tbody tr')].filter(t => /Small Pumpkin/.test(t.textContent)).map(t => t.cells[1].innerText.replace(/\s+/g, ' '))[0] || '');
-      await pg.context().close(); return { ans, first, one1, off, tag, how };
+      await pg.fill('#q', ''); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length > 20), 4000); const a1 = await look();
+      await pg.context().close(); return { a0, a1, note, off, tag, how };
     };
     const [a, b] = await Promise.all([run(14), run(0)]);
-    many && one && one[5] === 1 && !/Ruklar/.test(a.ans + b.ans) && /^Scarlet Spellbinder.*Crusader 0\.75%/.test(a.first) && !/Spellbinder/.test(a.ans) && a.one1 && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
-      ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; first in the table "${a.first.slice(0, 19)}", the pick "${a.ans.trim()}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 600));
+    const same = o => !!o.pick && o.pick === o.first && o.ans.replace(/\s+/g, ' ').includes(o.pk);
+    many && one && one[5] === 1 && [a, b].every(x => same(x.a0) && same(x.a1) && /^Best steady gold at level /.test(x.a0.ans) && /^Most gold at level .*rares included/.test(x.a1.ans) && !x.a0.luck && !/Ruklar|Spellbinder/.test(x.a0.ans)) && /^mostly one rare drop: .*Crusader.*0\.75%, about 1 in 133 kills/.test(a.note) && a.a0.line && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
+      ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; "${a.a0.ans}" is the first row, and with Rares "${a.a1.ans}"; Scarlet Spellbinder says "${a.note.split(':')[0]}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 900));
   }
 
   // ---- edges: names on the World map stay inside it, the two Updates tabs share the width, "Load my recipes" and "Copy file path"

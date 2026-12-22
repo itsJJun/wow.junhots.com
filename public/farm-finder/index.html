@@ -69,7 +69,7 @@ tr.det > td { background: var(--raised); padding: 4px 10px 12px !important; }
 .tag.rec { color: var(--good); border-color: var(--good); }
 .sub.flood { color: var(--bad); font-weight: 600; }
 .coinic { background: radial-gradient(circle at 40% 35%, #ffe9a3, var(--wowgold) 55%, #8a6a12); border-radius: 50%; box-shadow: none; }
-td.pk .sub { font-size: 11.5px; }
+td.pk .sub { font-size: 11.5px; } td.pk .coin > .u:last-child { margin-right: 0; }
 .how ul { margin: 0; padding-left: 18px; font-size: 13px; }
 footer { font-size: 12px; color: var(--muted); }
 @media (max-width: 900px) {
@@ -799,11 +799,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (S.a === undefined) { S.a = L ? Math.max(1, L - 5) : 1; S.b = L ? Math.min(63, L + 2) : 60; }
   }
   function chips() {
-    const C = [['skin', 'I skin'], ['elite', 'Elites'], ['dun', 'Dungeons'], ['rare', 'Rares', 'Rares, and monsters that stand in one place only: you wait for each kill']];
+    const C = [['skin', 'I skin'], ['elite', 'Elites'], ['dun', 'Dungeons'], ['rare', 'Rares', 'Adds rares and monsters that stand in one place only, and puts the most gold first, rare drops included']];
     $('chips').innerHTML = C.map(c => '<button class="chip' + (S[c[0]] ? ' on' : '') + '" data-c="' + c[0] + '" aria-pressed="' + !!S[c[0]] + '"' + (c[2] ? ' title="' + c[2] + '"' : '') + '>' + c[1] + '</button>').join('');
   }
   // stands in one place only (quest leaders and named ones): you wait minutes for each kill, so it is not one to farm. Shown with Rares.
   const single = m => m[5] === 1 && classicOf(m) && !(D.z[m[4]] || [])[2];
+  // gold you can't count on: more than half of it comes from drops under 5%. Returns the best of them, and whether it does that alone.
+  const luck = m => { let sum = 0, top = null; m._y.forEach(y => { if (!y.coin && y.ch < 5) { sum += y.pk; if (!top || y.pk > top.pk) top = y; } }); return sum > m._pk / 2 ? { y: top, one: top.pk > m._pk / 2 } : null; };
+  const steady = m => !single(m) && m[6] !== 2 && m[6] !== 4 && !m._luck;
   function matches(m) {
     const z = D.z[m[4]] || ['', 0, 0];
     if (!classicOf(m)) { const R = recOf(m); if (!R || R.n < MINF) return false; }
@@ -829,12 +832,16 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     return (RANK[m[6]] ? '<span class="tag' + (m[6] !== 4 ? ' el' : '') + '">' + RANK[m[6]] + '</span>' : '') + (z[2] ? '<span class="tag">dungeon</span>' : '') + (single(m) ? '<span class="tag" title="It stands in one place only: you wait for it after each kill">one spot</span>' : '') +
       (R && R.n ? '<span class="tag rec" title="Corpses you looted (jj Snapshot)">' + fmtN(R.n) + ' loots</span>' : '');
   }
+  function luckNote(m) {
+    if (!m._luck) return '';
+    const y = m._luck.y; return '<span class="sub luck" title="' + esc(y.it[0]) + ': ' + pct(y.ch) + ', about 1 in ' + fmtN(Math.round(100 / y.ch)) + ' kills. Without it you get far less.">mostly ' + (m._luck.one ? 'one rare drop' : 'rare drops') + '</span>';
+  }
   function row(m) {
     const pk = perKill(m), z = D.z[m[4]] || ['?'], top = m._y.filter(y => !y.coin && y.pk > 0 && (y.ch >= 1 || y.pk > pk / 4)).slice(0, 3), sp = pace(m), ph = perHour(m);
     return '<tr class="mob' + (open === m[0] ? ' open' : '') + '" data-m="' + m[0] + '" tabindex="0" aria-expanded="' + (open === m[0]) + '">' +
       '<td><span class="mn">' + esc(m[1]) + '</span>' + tags(m) + '<span class="sub zn">' + (window.WSLV ? WSLV.span(m[3], 'Level ' + lvl(m)) : 'Level ' + lvl(m)) + ' · ' + esc(z[0]) + '</span></td>' +
       '<td class="tcol"><div class="tops">' + top.map(y => '<span>' + icon(y.it) + '<span class="q' + y.it[1] + '">' + esc(y.it[0]) + '</span>' + (y.ch < 5 && y.pk > pk / 4 ? '<span class="od" title="A rare drop makes much of this monster\'s gold: count on it over hundreds of kills">' + pct(y.ch) + '</span>' : '') + '</span>').join('') + '</div></td>' +
-      '<td class="r pk">' + coin(pk) + (sp ? '<span class="sub" title="At your pace: a kill every ' + Math.round(sp) + ' seconds">' + coin(ph) + ' an hour</span>' : '') + '</td></tr>' + (open === m[0] ? detail(m) : '');
+      '<td class="r pk">' + coin(pk) + (sp ? '<span class="sub" title="At your pace: a kill every ' + Math.round(sp) + ' seconds">' + coin(ph) + ' an hour</span>' : '') + luckNote(m) + '</td></tr>' + (open === m[0] ? detail(m) : '');
   }
   function mapSvg(m) {
     const sp = SPOTS && SPOTS[m[0]], z = D.z[m[4]];
@@ -890,17 +897,17 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('lvA').value = S.a; $('lvB').value = S.b; $('q').value = S.q || ''; chips();
     const list = D.m.filter(matches);
     list.forEach(perKill);
-    list.sort((a, b) => b._pk - a._pk);
+    list.forEach(m => { m._luck = luck(m); });
+    // gold you can count on first; with Rares on, the most gold first. The line above always names the first row.
+    list.sort((a, b) => (S.rare ? 0 : steady(b) - steady(a)) || b._pk - a._pk);
     const n = Math.min(shown, list.length);
     $('rows').innerHTML = list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
     $('moreBtn').hidden = list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
-    $('sum').textContent = list.length ? list.length + ' · best first' : '';
-    // the pick pays every hour: you can kill it again and again, and its gold isn't mostly drops you may never see (under 5%)
-    const luck = m => m._y.reduce((n, y) => n + (!y.coin && y.ch < 5 ? y.pk : 0), 0) > m._pk / 2;
-    const top = list.find(m => !single(m) && m[6] !== 2 && m[6] !== 4 && !luck(m)) || list[0], ans = $('answer');
+    $('sum').textContent = list.length ? list.length + (S.rare ? ' · most gold first' : ' · steady gold first') : '';
+    const top = list[0], ans = $('answer');
     if (!MK) ans.innerHTML = '<span>Loading prices…</span>';
     else if (MK.none || !MK.raw) ans.innerHTML = '<span>Hourly prices are not available right now, so only vendor prices are counted.</span>';
-    else ans.innerHTML = '<span>' + (top ? 'Best at level ' + S.a + '-' + S.b + ': <b>' + esc(top[1]) + '</b> in ' + esc((D.z[top[4]] || [''])[0]) + ', ' + coin(top._pk) + ' per kill.' : 'No monsters match.') + '</span>';
+    else ans.innerHTML = '<span>' + (top ? (S.q ? 'Best for "' + esc(S.q) + '"' : steady(top) && !S.rare ? 'Best steady gold' : 'Most gold') + ' at level ' + S.a + '-' + S.b + (S.rare ? ', rares included' : '') + ': <b>' + esc(top[1]) + '</b> in ' + esc((D.z[top[4]] || [''])[0]) + ', ' + coin(top._pk) + ' per kill.' : 'No monsters match.') + '</span>';
     ans.className = 'wf-answer' + (top && MK && MK.raw ? ' good' : '');
     const t = MK && MK.raw ? new Date(MK.raw.asOf * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
     $('src').textContent = (MK && MK.raw ? 'Prices: ' + (MK.label || 'your auction house') + ', ' + t + '. ' : '') + (LOOT ? '' : 'Drop chances: Classic data, Forever may differ.');
