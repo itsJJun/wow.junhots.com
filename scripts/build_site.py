@@ -57,16 +57,22 @@ path_of = lambda tid: '/%s/' % SLUG[tid]
 esc = html.escape
 TODAY = datetime.date.today()
 
-# Own crest (4 Dec, daily idea 28): a bronze shield with a gold J and a small hearthstone gem. One file (also the tab
-# icon), so pages share it from the cache and a later change of the logo doesn't touch every page.
-CREST = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs>'
-         '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d396"/><stop offset=".5" stop-color="#dc9d48"/>'
-         '<stop offset="1" stop-color="#97652a"/></linearGradient>'
-         '<radialGradient id="f" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#3d2a15"/><stop offset="1" stop-color="#1c140a"/></radialGradient></defs>'
-         '<path d="M12 1.5 20.6 4.3v6.9c0 5.3-3.6 9.1-8.6 11.3-5-2.2-8.6-6-8.6-11.3V4.3z" fill="url(#g)"/>'
-         '<path d="M12 3.3 18.9 5.6v5.6c0 4.3-2.8 7.5-6.9 9.5-4.1-2-6.9-5.2-6.9-9.5V5.6z" fill="url(#f)"/>'
-         '<path d="M10.3 7.8h4.7M14.2 7.8v5.5a2.8 2.8 0 0 1-5.3 1.25" fill="none" stroke="url(#g)" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>'
-         '<path d="M12 17.5l1.05 1.05L12 19.6l-1.05-1.05z" fill="#e8b15e"/></svg>\n')
+# jjWoW logo (Jun picked it 22 Dec 00:27 UTC; designer files in design-lead/jj-mark/final): "jjWoW" where the o is a small
+# quest-"!" disc. jj and the disc take the accent from the one CSS token --jj (site.css), so a colour switch is one line;
+# the W's are currentColor (the theme's ink). The "!" is cut out of the disc (evenodd), so the page shows through, no ids.
+# Letters are Inter ExtraBold outlines from the designer's build.py.
+_J = 'M115 1118V-42C115 -117 82 -153 -17 -153H-59V-418H12C287 -418 464 -323 464 -48V1118ZM290 1249C389 1249 471 1324 471 1417C471 1510 389 1585 290 1585C191 1585 109 1510 109 1417C109 1324 191 1249 290 1249Z'
+_W = ('M445 0H846L1020 688C1048 801 1065 923 1083 1047C1102 921 1121 798 1149 688L1323 0H1723L2121 1490H1730L1583 831C1553 693 1529 525 1506 367'
+      'C1480 525 1454 693 1421 831L1264 1490H905L747 831C714 691 688 522 662 363C638 522 614 691 585 831L438 1490H47Z')
+DISC = 'M.6 12a11.4 11.4 0 1 0 22.8 0a11.4 11.4 0 1 0-22.8 0zM10.5 4.6h3l-.65 9.8h-1.7zM10.25 18.4a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0z'
+WORDMARK = ('<svg class="ws-wm" viewBox="-90 -10 6671 2191" aria-hidden="true"><g transform="translate(0 1638.4) scale(1 -1)">'
+            '<g fill="var(--jj)"><path d="%s"/><path transform="translate(508.3 0)" d="%s"/></g>'
+            '<g fill="currentColor"><path transform="translate(1016.6 0)" d="%s"/><path transform="translate(4393 0)" d="%s"/></g>'
+            '<path fill="var(--jj)" fill-rule="evenodd" transform="translate(3788.8 614.4) scale(53.8947 -53.8947) translate(-12 -12)" d="%s"/>'
+            '</g></svg>') % (_J, _J, _W, _W, DISC)
+# the disc alone: tab icon, and the menu's mark when it is folded small (keep ACCENT in step with --jj in site.css)
+ACCENT = '#4fa8e2'
+ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="%s" fill-rule="evenodd" d="%s"/></svg>\n' % (ACCENT, DISC)
 MARK = '<img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28">'
 FILES_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
               '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg>')
@@ -209,7 +215,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
     items.append('<a href="/setup/"%s title="Set up once">%s<span>Set up once</span>%s</a>' % (cur_attr(cur == 'setup'), SETUP_ICON, ind(cur == 'setup', 'ws-ind')))
     items.append('<a href="/updates/"%s title="Updates">%s<span>Updates</span>%s</a>' % (cur_attr(cur == 'updates'), UPD_ICON, ind(cur == 'updates', 'ws-ind')))
     side = ('<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand">'
-            '<a class="ws-brand" href="/" aria-label="%s home">%s<span class="t"><b>jjWoW</b><small>WoW Forever tools</small></span></a>' % (SITE_NAME, MARK) +
+            '<a class="ws-brand" href="/" aria-label="%s home">%s<span class="t">%s<small>WoW Forever tools</small></span></a>' % (SITE_NAME, MARK, WORDMARK) +
             '<button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller">%s</button></div>' % MIN_ICON +
             SEARCH_SIDE +
             '<div class="ws-snav" role="navigation" aria-label="Tools">%s</div>' % ''.join(items) +
@@ -229,7 +235,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
                    path_of(i), cur_attr(i == active_tool), tool_icon(i), esc(TOOL[i]['label']))
                    for i in active_cat['tools']) + '</div></div>')
     head = ('<div class="ws-head" role="banner"><div class="ws-bar">'
-            '<a class="ws-brand" href="/" aria-label="%s home">%s<b>jjWoW</b></a>' % (SITE_NAME, MARK) +
+            '<a class="ws-brand" href="/" aria-label="%s home">%s%s</a>' % (SITE_NAME, MARK, WORDMARK) +
             '<div class="ws-tabs" role="navigation" aria-label="Sections">%s</div>' % links +
             '<div class="ws-acts">' + SEARCH_TOP +
             '<button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files">%s'
@@ -545,7 +551,7 @@ def build_home(updates):
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
             '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn</span></div>'
-            '<div class="ws-top-main"><div class="ws-eb">Free tools for WoW Forever</div>'
+            '<div class="ws-top-main">'
             '<h1 class="ws-h">Know what to do next, from level 1 to 60</h1>'
             '<p class="ws-lead">Quest route, gear upgrades, professions and gold, for your class. Saved in your browser.</p>'
             '<div class="ws-pick" hidden></div></div></section>\n'
@@ -941,7 +947,7 @@ def build_seo(updates):
     open(os.path.join(PUB, 'sitemap.xml'), 'w').write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s</urlset>\n' % urls)
     open(os.path.join(PUB, 'robots.txt'), 'w').write(robots_txt())
-    open(os.path.join(PUB, 'favicon.svg'), 'w').write(CREST)
+    open(os.path.join(PUB, 'favicon.svg'), 'w').write(ICON)
 
 
 def robots_txt():
