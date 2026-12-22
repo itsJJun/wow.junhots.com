@@ -2704,13 +2704,14 @@ print(json.dumps([
   }
   {
     const pg = await newPage();
-    await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=15&fa=H', { waitUntil: 'load' });
+    // (level 25: Best gear follows the sim-checked list since the jj Gear parity work, and Frost's list at 15 has no rare's piece)
+    await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=25&fa=H', { waitUntil: 'load' });
     const got = await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList tbody tr a[href^="/rares/?z="]')), 15000);
     const r = await pg.evaluate(() => { const a = document.querySelector('#hqList tbody tr a[href^="/rares/?z="]');
       return a ? { tag: a.previousElementSibling.textContent, row: a.closest('tr').textContent.replace(/\s+/g, ' ').trim().slice(0, 120), href: a.getAttribute('href') } : null; });
     got && r && r.tag === 'Rare'
-      ? ok('gearrares', '/item/?v=best', 'Frost Mage 15 Horde: a pick from a rare, linked to its spot on the Rares page (' + r.row.slice(0, 70) + ')')
-      : fail('gearrares', '/item/?v=best', 'no rare pick for Frost Mage 15: ' + JSON.stringify(r));
+      ? ok('gearrares', '/item/?v=best', 'Frost Mage 25 Horde: a pick from a rare, linked to its spot on the Rares page (' + r.row.slice(0, 70) + ')')
+      : fail('gearrares', '/item/?v=best', 'no rare pick for Frost Mage 25: ' + JSON.stringify(r));
     if (got) {
       await pg.click('#hqList tbody tr a[href^="/rares/?z="]');
       const on = await until(pg, () => pg.evaluate(() => /^\/rares\//.test(location.pathname) && !!document.querySelector('.rr-q')), 15000);
