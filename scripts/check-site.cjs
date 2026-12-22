@@ -1186,13 +1186,13 @@ print(json.dumps([
   // ---- phoneinputs: on a phone a box to type in is as tall as the buttons and selects beside it (22 Dec, designer: Home's
   //      Level box was 52 px beside a 40 px class box, the padding was added to the height; the lists' level boxes too) ----
   console.log('phoneinputs: level boxes as tall as the controls beside them');
-  for (const [p, sel] of [['', '.ws-pick input'], ['quest/', '.hq-lvr input'], ['item/', '.hq-lvr input'], ['recipe/', '.hq-lvr input']]) {
+  for (const [p, sel, want] of [['', '.ws-pgo :is(input, .ws-fbtn)', 44], ['quest/', '.hq-lvr input'], ['item/', '.hq-lvr input'], ['recipe/', '.hq-lvr input']]) {
     const pg = await newPage();
     await pg.setViewportSize({ width: 390, height: 844 });
     await pg.goto(BASE + p, { waitUntil: 'load' });
     await until(pg, () => pg.evaluate(s => { const e = document.querySelector(s); return !!e && e.offsetHeight > 0; }, sel), 10000);
     const hs = await pg.evaluate(s => [...document.querySelectorAll(s)].map(e => Math.round(e.getBoundingClientRect().height)), sel);
-    hs.length && hs.every(h => h === 40) ? ok('phoneinputs', '/' + p, 'level box 40px tall') : fail('phoneinputs', '/' + p, 'level boxes ' + JSON.stringify(hs) + ' px tall, want 40');
+    hs.length && hs.every(h => h === (want || 40)) ? ok('phoneinputs', '/' + p, `level box ${want || 40}px tall`) : fail('phoneinputs', '/' + p, 'level boxes ' + JSON.stringify(hs) + ' px tall, want ' + (want || 40));
     await pg.context().close();
   }
 
@@ -2417,17 +2417,6 @@ print(json.dumps([
     });
     s.n >= 16 && !s.missing.length && !s.dup.length && !s.noFact.length && !s.cut.length && s.art && !pg.missing.length
       ? ok('home', '/', `${w}px: ${s.n} tool cards, each with its fact, nothing cut off`) : fail('home', '/', `${w}px: ${JSON.stringify(s).slice(0, 300)} missing files ${pg.missing.slice(0, 3)}`);
-    await pg.context().close();
-  }
-  // the home map drifts slowly (Jun 5 Dec "more alive"), the headline stays inside the banner, and reduced motion stops it
-  for (const rm of ['no-preference', 'reduce']) {
-    const pg = await newPage(); await pg.emulateMedia({ reducedMotion: rm }); await pg.setViewportSize({ width: 1366, height: 800 });
-    await pg.goto(BASE, { waitUntil: 'load' });
-    const a = await pg.evaluate(() => { const bg = document.querySelector('.ws-top-bg'), top = document.querySelector('.ws-top'), h = document.querySelector('.ws-top h1').getBoundingClientRect(), t = top.getBoundingClientRect();
-      return { anim: getComputedStyle(bg).animationName, inside: h.left >= t.left && h.right <= t.right && h.bottom <= t.bottom, clip: getComputedStyle(top).overflow }; });
-    (rm === 'reduce' ? a.anim === 'none' : a.anim === 'ws-drift' && a.clip === 'hidden') && a.inside
-      ? ok('home', '/', rm === 'reduce' ? 'reduced motion: the map stays still' : 'the map drifts slowly inside its banner')
-      : fail('home', '/', `${rm}: ${JSON.stringify(a)}`);
     await pg.context().close();
   }
 
@@ -3822,10 +3811,41 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const rows = pg => pg.evaluate(() => ({ hid: (document.querySelector('.ws-now') || { hidden: true }).hidden, h: (document.querySelector('.ws-now h2') || {}).textContent, old: !!document.querySelector('.ws-nage.old'),
       r: [...document.querySelectorAll('.ws-nr')].map(e => e.querySelector('b').textContent + ' ' + e.querySelector('.ws-nvs').textContent + (e.querySelector('small') ? ' ' + e.querySelector('small').textContent : '')) }));
 
-    // no feed: no empty section. A new visitor has the map, no scene and no made-up character; a picked class brings its scene
+    // no feed: no empty section, and no made-up character for a new visitor
     let pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(500);
-    await until(pg, async () => (await rows(pg)).hid) && !(await pg.$('.ws-scene')) ? ok('alive', '/', 'no prices: the section stays away; a new visitor sees the map') : fail('alive', '/', 'new visitor: ' + JSON.stringify(await rows(pg)));
+    await until(pg, async () => (await rows(pg)).hid) && !(await pg.$('.ws-top.has-char')) ? ok('alive', '/', 'no prices: the section stays away; a new visitor gets no made-up character') : fail('alive', '/', 'new visitor: ' + JSON.stringify(await rows(pg)));
     await pg.context().close();
+    // a new visitor's top: the nine classes take turns, one round, 8 seconds each; pointing previews, a click picks, the button changes the words in place
+    { const top = p => p.evaluate(() => { const q = x => document.querySelector(x), y = x => Math.round(q(x).getBoundingClientRect().top), all = x => [...document.querySelectorAll(x)].map(e => e.dataset.c), sc = q('.ws-scene:not(.out) .ws-scene-art');
+        return { lit: all('.ws-pcs .lit').join(), on: all('.ws-pcs .on').join(), art: sc ? (sc.style.backgroundImage.match(/scene\/([a-z]+)-/) || [])[1].toUpperCase() : '', word: (q('.ws-pcn') || {}).textContent, gold: !!q('.ws-pgo .main'), act: document.activeElement.matches('[data-l]'), h: y('.ws-h'), start: y('.ws-start'), title: q('.ws-h').textContent, picker: !q('.ws-pick').hidden, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }; });
+      const art = async (p, c) => { await until(p, async () => (await top(p)).art === c, 4000); return top(p); };   // (its picture has to arrive)
+      const nv = async (w, h, o) => { const p = await newPage(); await p.setViewportSize({ width: w, height: h }); if (o && o.calm) await p.emulateMedia({ reducedMotion: 'reduce' }); await p.clock.install(); await p.goto(BASE, { waitUntil: 'load' });
+        if (o && o.char) { await p.evaluate(c => localStorage.setItem('wf-char', c), o.char); await p.reload({ waitUntil: 'load' }); } await until(p, async () => !!(await top(p)).art, 8000); return p; };
+      for (const [w, h] of [[1440, 900], [390, 844]]) {
+        pg = await nv(w, h); const a = [await top(pg)]; for (let i = 0; i < 10; i++) { await pg.clock.runFor(8100); a.push(await art(pg, (await top(pg)).lit)); }
+        const seen = new Set(a.map(x => x.lit)), tidy = a.every(x => x.lit && x.lit === x.art && !x.on && !x.gold && x.wide <= 0 && x.word === 'Pick your class');
+        const same = () => a.slice(1).filter((x, i) => x.lit === a[i].lit).length;
+        seen.size === 9 && tidy && same() === 2 ? ok('alive', '/', `${w}px: a new visitor sees the nine classes take turns once, each icon lit with its scene`) : fail('alive', '/', `${w}px, the round: ` + JSON.stringify([seen.size, tidy, same(), a[0], a[10]]));
+        await pg.context().close();
+        pg = await nv(w, h); const f = await top(pg), c = f.lit === 'MAGE' ? 'DRUID' : 'MAGE', nm = c[0] + c.slice(1).toLowerCase(), b = `[data-c="${c}"]`; let p1 = null, p2 = null;
+        if (w > 640) { await pg.hover(b); p1 = await art(pg, c); await pg.mouse.move(5, 5); p2 = await top(pg); }
+        await pg.click(b); await pg.mouse.move(5, 5); const p3 = await art(pg, c); await pg.clock.runFor(30000); const p4 = await top(pg);
+        await pg.fill('[data-l]', '24'); await pg.click('[data-go]'); await pg.clock.runFor(1000); const p5 = await top(pg);
+        const okp = (!p1 || (p1.lit === c && p1.art === c && p1.word === nm && !p1.on && !p1.gold && p2.word === 'Pick your class' && !p2.on)) && p3.on === c && p3.art === c && p3.word === nm && p3.gold && p3.act && p4.art === c && p4.on === c
+          && p5.title === `Level 24 ${nm}` && !p5.picker && p5.art === c && p5.h === f.h && p5.start === f.start;
+        okp ? ok('alive', '/', `${w}px: ${p1 ? 'pointing shows a class, ' : ''}a click picks it and ends the round, the button changes the title in place`) : fail('alive', '/', `${w}px, picking ${c}: ` + JSON.stringify({ f, p1, p2, p3, p4, p5 }));
+        await pg.context().close();
+      }
+      // the keyboard: arrows move, Enter picks, Enter in the Level box is the button
+      pg = await nv(1440, 900); await pg.focus('[data-c="WARRIOR"]'); await pg.keyboard.press('ArrowRight'); await pg.keyboard.press('ArrowRight'); const k1 = await art(pg, 'HUNTER');
+      await pg.keyboard.press('Enter'); const k2 = await top(pg); await pg.keyboard.type('31'); await pg.keyboard.press('Enter'); await pg.clock.runFor(500); const k3 = await top(pg); await pg.context().close();
+      k1.word === 'Hunter' && k1.art === 'HUNTER' && !k1.on && k2.on === 'HUNTER' && k2.act && k3.title === 'Level 31 Hunter' ? ok('alive', '/', 'the class picker works from the keyboard') : fail('alive', '/', 'keyboard: ' + JSON.stringify([k1, k2, k3]));
+      // reduced motion: one scene, it changes only with a pick. Someone who picked before never sees the round
+      pg = await nv(1440, 900, { calm: true }); const r1 = await top(pg); await pg.clock.runFor(20000); const r2 = await top(pg), rc = r1.art === 'MAGE' ? 'DRUID' : 'MAGE'; await pg.hover(`[data-c="${rc}"]`); await pg.waitForTimeout(400); const r3 = await top(pg);
+      await pg.click(`[data-c="${rc}"]`); const r4 = await art(pg, rc); await pg.clock.runFor(1500); const rn = await pg.evaluate(() => document.querySelectorAll('.ws-scene').length); await pg.context().close();
+      r1.art && r2.art === r1.art && r3.art === r1.art && r4.art === rc && rn === 1 ? ok('alive', '/', 'reduced motion: one scene, it changes only with a pick') : fail('alive', '/', 'reduced motion: ' + JSON.stringify([r1, r2, r3, r4, rn]));
+      pg = await nv(1440, 900, { char: '{"level":30,"cls":"ROGUE"}' }); const o1 = await top(pg); await pg.clock.runFor(20000); const o2 = await top(pg); await pg.context().close();
+      o1.art === 'ROGUE' && o2.art === 'ROGUE' && !o1.picker && !o2.picker ? ok('alive', '/', 'a class picked before keeps its own scene') : fail('alive', '/', 'picked before: ' + JSON.stringify([o1, o2])); }
     for (const [w, h] of [[1905, 1000], [1440, 900], [1280, 900], [1001, 900], [390, 844]]) {
       pg = await open(w, h); await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => localStorage.setItem('wf-char', '{"level":30,"cls":"PALADIN"}')); await pg.reload({ waitUntil: 'load' });
       await until(pg, async () => (await rows(pg)).r.length === 6 && !!(await pg.$('.ws-scene.in')), 8000);
@@ -3860,6 +3880,13 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     feed.v = mats(4 * 3600, i => i % 4); pg = await open(1440, 900); await pg.goto(BASE, { waitUntil: 'load' }); await until(pg, async () => (await rows(pg)).r.length === 6);
     const calm = await rows(pg);
     calm.h === 'Prices are calm today' && calm.old && calm.r.length === 6 ? ok('alive', '/', 'calm prices say so, prices of 4 hours ago are marked old') : fail('alive', '/', JSON.stringify(calm));
+    await pg.context().close();
+
+    // a price row's hover is the game's own tooltip, as on every item link (22 Dec: "No details", with the price run into the name)
+    feed.v = mats(600, i => 45 - i * 3);
+    pg = await open(1440, 900); await pg.goto(BASE, { waitUntil: 'load' }); await until(pg, async () => (await rows(pg)).r.length === 6); await pg.hover('.ws-nr[href="/item/2592"]');
+    const tip = () => pg.evaluate(() => (document.querySelector('.ws-it') || {}).innerText || '');
+    await until(pg, async () => /^Wool Cloth\n[\s\S]*Sell Price/.test(await tip()), 6000) ? ok('alive', '/', 'a price row shows the game\'s own item tooltip') : fail('alive', '/', 'price row hover: ' + JSON.stringify(await tip()));
     await pg.context().close();
 
     // your own character: stands in the scene, waves once a visit, a click plays the next move and the hint goes, a drag doesn't; your bags come first

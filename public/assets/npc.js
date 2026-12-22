@@ -304,7 +304,7 @@
       e.preventDefault(); if (Date.now() - wheelAt < 220 || !e.deltaY) return; wheelAt = Date.now();
       zoomMap(m, e.deltaY < 0 ? 1 : -1);
     }, { passive: false });
-    var lid = isLink(el), isItem = !!lid || el.hasAttribute('data-item'), key = lid ? String(lid) : el.getAttribute(isItem ? 'data-item' : 'data-npc'), label = el.textContent.trim() || key;
+    var lid = isLink(el), isItem = !!lid || el.hasAttribute('data-item'), key = lid ? String(lid) : el.getAttribute(isItem ? 'data-item' : 'data-npc'), label = el.getAttribute('data-nm') || el.textContent.trim() || key;   // (data-nm: a row that holds more than the name)
     var note = el.getAttribute(isItem ? 'data-item-note' : 'data-npc-note'), html = lid ? gameTipHtml.bind(null, lid) : isItem ? itemHtml : cardHtml;
     if (isItem) card.classList.add('ws-it');
     card.innerHTML = lid ? html(label) : html(key, label, note);
