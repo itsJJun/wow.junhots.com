@@ -508,7 +508,7 @@ print(json.dumps([
       writeSaves(i); await clearToast(pg);
       if (!await openMenu(pg)) { fail('reload', '/' + p, i === 1 ? 'the Load game files menu did not open' : `round ${i}: the menu did not open again after it was closed`); break; }
       try { await choose(pg, pg.locator('#wsPop label:has([data-ws-dir])'), WTF); } catch (e) { fail('reload', '/' + p, `round ${i}: the folder picker did not open`); break; }
-      const loaded = await until(pg, async () => /Loaded/.test(await toastText(pg)) && (await meta(pg)).snap && (await meta(pg)).snap.mod !== last);
+      const loaded = await until(pg, async () => / loaded/.test(await toastText(pg)) && (await meta(pg)).snap && (await meta(pg)).snap.mod !== last);
       if (!loaded) { fail('reload', '/' + p, `round ${i}: nothing loaded (toast: "${await toastText(pg)}")`); break; }
       last = (await meta(pg)).snap.mod; good++;
     }
@@ -527,7 +527,7 @@ print(json.dumps([
     // the menu closes and opens again (redrawn) before the visitor picks the folder
     const b = pg.locator('[data-ws-files]:visible').first(); await b.click(); await pg.waitForTimeout(150); await b.click(); await pg.waitForTimeout(150);
     await ch.setFiles(WTF);
-    (await until(pg, async () => /Loaded/.test(await toastText(pg)))) ? ok('reload', '/' + p, 'pick after the menu was redrawn') : fail('reload', '/' + p, 'a pick made while the menu was redrawn loaded nothing');
+    (await until(pg, async () => / loaded/.test(await toastText(pg)))) ? ok('reload', '/' + p, 'pick after the menu was redrawn') : fail('reload', '/' + p, 'a pick made while the menu was redrawn loaded nothing');
     await pg.context().close();
   }
 
@@ -543,6 +543,8 @@ print(json.dumps([
       await pg.evaluate(() => { const d = document.querySelector('#wsPop details.ws-single'); if (d) d.open = true; });
       try { await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE); } catch (e) { fail('reload', '/' + p, `single file round ${i}: no picker`); break; }
       if (await until(pg, async () => /Your character/.test(await toastText(pg)))) good++; else { fail('reload', '/' + p, `single file round ${i}: nothing loaded`); break; }
+      // the note's dot says it worked: no tick beside it, and no file name (board 22 Dec)
+      const note = await toastText(pg); if (!/^Your character is loaded[.,]/.test(note) || /[✓✗]|\.lua/.test(note)) { fail('reload', '/' + p, 'the note after loading: "' + note + '"'); break; }
     }
     if (good === 2) ok('reload', '/' + p, 'single-file Load x2, same file');
     await pg.context().close();
@@ -594,7 +596,7 @@ print(json.dumps([
         const r = pg.locator('#wsPop [data-ws-refresh]');
         if (!await r.count()) { fail('reload', '/' + p, 'linked folder: no Refresh button'); break; }
         await r.click();
-        if (!await until(pg, async () => /Refreshed/.test(await toastText(pg)) && ((await meta(pg)).snap || {}).size !== last)) { fail('reload', '/' + p, `linked folder Refresh round ${i}: nothing new loaded (toast: "${await toastText(pg)}")`); break; }
+        if (!await until(pg, async () => / loaded/.test(await toastText(pg)) && ((await meta(pg)).snap || {}).size !== last)) { fail('reload', '/' + p, `linked folder Refresh round ${i}: nothing new loaded (toast: "${await toastText(pg)}")`); break; }
         last = (await meta(pg)).snap.size; good++;
       }
     } catch (e) { fail('reload', '/' + p, 'linked folder: ' + e.message.slice(0, 120)); }
@@ -686,7 +688,7 @@ print(json.dumps([
       await openMenu(pg);
       await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
       await choose(pg, pg.locator(`#wsPop label:has([data-ws-kind="${kind}"])`), f);
-      await until(pg, async () => /Loaded/.test(await toastText(pg)));
+      await until(pg, async () => / loaded/.test(await toastText(pg)));
       await pg.keyboard.press('Escape');
       await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-fstat a.ws-upd')), 3000);
       const tag = await pg.evaluate(() => { const a = document.querySelector('.ws-fstat a.ws-upd'); return a ? a.getAttribute('href') : ''; });
@@ -707,7 +709,7 @@ print(json.dumps([
         await openMenu(pg);
         await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
         await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f);
-        await until(pg, async () => /Loaded/.test(await toastText(pg)));
+        await until(pg, async () => / loaded/.test(await toastText(pg)));
         await pg.keyboard.press('Escape');
       };
       const side = () => pg.evaluate(() => { const a = document.querySelector('.ws-fstat a.ws-upd'), h = document.querySelector('.ws-fstat .ws-updh');
@@ -741,7 +743,7 @@ print(json.dumps([
         await openMenu(pg);
         await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
         await choose(pg, pg.locator(`#wsPop label:has([data-ws-kind="${kind}"])`), f);
-        await until(pg, async () => /Loaded/.test(await toastText(pg)));
+        await until(pg, async () => / loaded/.test(await toastText(pg)));
         await pg.keyboard.press('Escape'); await pg.waitForTimeout(300);
       }
       await pg.waitForTimeout(400);
@@ -908,7 +910,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     const done = await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('#hqList tr')].some(r => /A Threat Within/.test(r.textContent) && r.querySelector('.hq-done'))), 5000);
     const who = await pg.evaluate(() => (document.querySelector('.hq-cnt') || {}).textContent || '');
@@ -972,7 +974,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), MF);
-    await until(pg, async () => /Loaded|saved/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-ms').length > 0), 10000);
     const card = (g, name) => pg.evaluate(([g, name]) => { const s = document.querySelector(`.hq-ms[data-g="${g}"]`); if (!s) return null;
@@ -1038,7 +1040,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), GATHER);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => /150/.test((await st()).you), 6000); s = await st();
     const good = s.on.every(n => ['or', 'ye', 'gr'].includes(s.sk[n]));
@@ -1598,7 +1600,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => (await st()).shown, 6000); s = await st();
     const t = Object.entries(s.tags), tagOf = n => (t.find(([k]) => k.includes(n)) || [, ''])[1];
@@ -1778,7 +1780,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, () => pg.evaluate(() => !document.getElementById('ready').hidden), 6000);
     const rd = await pg.evaluate(() => { const r = document.getElementById('ready'), m = r.querySelector('.pkm'); return r.textContent + (m ? ' [' + m.title + ']' : ''); });   // "and 3 more" names the rest on hover
@@ -1936,7 +1938,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TIER0);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('#bosses .tg.wu').length > 0), 10000).catch(() => {});
     const w = await boss('Instructor Malicia');
@@ -1967,7 +1969,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TIER0);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await pg.evaluate(() => { location.hash = '#scholomance'; });
     await until(pg, () => pg.evaluate(() => !document.getElementById('tsSec').hidden && /Scholomance/.test(document.title)), 8000);
@@ -2066,7 +2068,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
     s.h1 === 'Warlock spells' && /Level 15/.test(s.you) ? ok('spells', '/class-spells/', 'game file: Warlock, level 15') : fail('spells', '/class-spells/', `game file: ${s.h1}, "${s.you}"`);
@@ -2075,7 +2077,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALF);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => /Level 40/.test((await st()).you), 6000);
     const mt = await pg.evaluate(() => { const c = [...document.querySelectorAll('.cs-mc')], f = c.find(x => /Fast demon swap/.test(x.querySelector('b').textContent));
@@ -2087,7 +2089,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALX);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => !!(await pg.$('.cs-mc .cs-tag.t.have')), 8000);
     const mx = await pg.evaluate(() => { const f = [...document.querySelectorAll('.cs-mc')].find(x => /Fast demon swap/.test(x.querySelector('b').textContent)), t = f && f.querySelector('.cs-tag.t');
@@ -2108,7 +2110,7 @@ print(json.dumps([
       await openMenu(pg);
       await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
       await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TALY);
-      await until(pg, async () => /Loaded/.test(await toastText(pg)));
+      await until(pg, async () => / loaded/.test(await toastText(pg)));
       await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
       await pg.click('#mine'); await pg.waitForTimeout(600);
       const yb2 = await pg.evaluate(() => document.getElementById('msg').textContent);
@@ -2138,7 +2140,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SPF);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => /^436 to 458/.test((await pw()).pow), 6000); spw = await pw();
     /^436 to 458with your gear's 289 Shadow damage \(\+86% of it\), before talents and buffs$/.test(spw.pow) ? ok('spells', '/class-spells/?s=shadow-bolt', 'your gear: "' + spw.pow.replace('458', '458 ') + '"') : fail('spells', '/class-spells/?s=shadow-bolt', 'with a file: ' + JSON.stringify(spw));
@@ -2146,7 +2148,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SPT);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => /In your game, with your gear and talents/.test((await pw()).pow), 6000); spw = await pw();
     const em = await pg.evaluate(() => [...document.querySelectorAll('.cs-sp.open .cs-pow.you em')].map(e => e.textContent).join(','));
@@ -2445,7 +2447,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), DUNQ);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
     /Level 15/.test(s.you) && /Orc Warlocks/.test(s.you) && s.me.includes('Warlock') && s.me.includes('Orc') && s.cell
@@ -2718,23 +2720,24 @@ print(json.dumps([
     await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
     await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), UPF);
-    await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
+    await until(pg, async () => / loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
     await until(pg, async () => (await pg.$$('.rr-upm')).length > 0, 8000);
     const up = await pg.evaluate(() => [...document.querySelectorAll('.rr-r')].filter(li => li.querySelector('.rr-upm')).map(li => li.querySelector('.rr-tx b').textContent).sort().join(','));
     await pg.click('.rr-r:has(.rr-tx b:text-is("Shal\'ma")) .rr-rb'); await pg.waitForTimeout(200);
     const tag = await pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || '');
     // and every page's upgrade label (WSGEAR.upgradeLabel): a real gain, an empty slot, and jj Gear's line (board 22 Dec):
-    // 1% better is an upgrade (+0.1 over 10), under 1% is about the same (+0.09), a loss is nothing
+    // 1% better is an upgrade, under 1% is about the same (+0.09 over 10), a loss is nothing; twice as good is a "big upgrade"; all in
+    // percent, as jj Gear says it (designer 22 Dec)
     // and a score gap as the item page's "Worse than X (−0.04)" writes it (reviewer 22 Dec: never "(0.0)")
-    const lab = await pg.evaluate(() => [WSGEAR.upgradeLabel(12, 10), WSGEAR.upgradeLabel(3, 0), WSGEAR.upgradeLabel(10.1, 10), WSGEAR.upgradeLabel(10.09, 10), WSGEAR.upgradeLabel(9, 10),
+    const lab = await pg.evaluate(() => [WSGEAR.upgradeLabel(12, 10), WSGEAR.upgradeLabel(3, 0), WSGEAR.upgradeLabel(10.1, 10), WSGEAR.upgradeLabel(10.09, 10), WSGEAR.upgradeLabel(9, 10), WSGEAR.upgradeLabel(20, 10), WSGEAR.fmtLoss(-24.4),
       WSGEAR.fmtGap(-0.7), WSGEAR.fmtGap(-0.04), WSGEAR.fmtGap(0.05), WSGEAR.fmtGap(-0.095), WSGEAR.scorePair(7.94, 7.98), WSGEAR.scorePair(11, 9.9)]);
-    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+2.0|fills an empty slot|+0.1|||−0.7|−0.04|+0.05|−0.1|7.94 against 7.98|11.0 against 9.9'
-      ? ok('rares', '/rares/', `game file (Warlock 12): ${up.split(',').length} rares drop something for you ("${tag}"); labels: +2.0, empty slot, +0.1 at 1% marked, +0.09 not`) : fail('rares', '/rares/', JSON.stringify({ up, tag, lab }));
+    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+20%|fills an empty slot|+1%|||big upgrade|−24%|−0.7|−0.04|+0.05|−0.1|7.94 against 7.98|11.0 against 9.9'
+      ? ok('rares', '/rares/', `game file (Warlock 12): ${up.split(',').length} rares drop something for you ("${tag}"); labels: +20%, empty slot, +1% marked, +0.9% not`) : fail('rares', '/rares/', JSON.stringify({ up, tag, lab }));
     // an upgrade you already own says where it is and doesn't mark its rare (board, 5 Dec); another character's soulbound item isn't yours
     {
       await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
       await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), UPF2);
-      await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
+      await until(pg, async () => / loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
       const marks = () => pg.evaluate(() => [...document.querySelectorAll('.rr-r')].filter(li => li.querySelector('.rr-upm')).map(li => li.querySelector('.rr-tx b').textContent).sort().join(','));
       await until(pg, async () => await marks() === 'Dustwind Eggtender', 8000);
       const up2 = await marks(), tagOf = async n => { if (!await pg.$(`.rr-r.on:has(.rr-tx b:text-is("${n}"))`)) { await pg.click(`.rr-r:has(.rr-tx b:text-is("${n}")) .rr-rb`); await pg.waitForTimeout(200); } return pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || ''); };
@@ -3205,6 +3208,63 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- percent: every gain on Gear upgrades reads as jj Gear says it ("+34%", "big upgrade", "empty slot": designer 22 Dec), the item's
+  // own page says the same number, "later" is light parchment and "now" green; and no words run out of their card or off a phone
+  // ("over Encarmine Boots" was cut at the screen's edge, 22 Dec; "Assassination" broke in the middle of the word) ----
+  {
+    console.log('percent: gains in percent, the same on every page, nothing cut on a phone');
+    const f = OWNF('pct'), worn = { 1: 275028, 2: 281302, 3: 7712, 5: 5739, 7: 9624, 8: 10700, 10: 270089, 11: 279845, 12: 277208, 13: 272062, 15: 4326, 16: 11856, 17: 7749, 18: 275052 };
+    fs.writeFileSync(f, 'GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 34,\n["class"] = "ROGUE",\n["race"] = "Orc",\n["spec"] = "assassination",\n["time"] = 1795400000,\n["gear"] = {\n' + Object.entries(worn).map(([k, v]) => `[${k}] = {\n["id"] = ${v},\n},\n`).join('') + '},\n}\n');
+    const pg = await newPage(); await pg.setViewportSize({ width: 1440, height: 900 });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(800); await pg.setInputFiles('#gearfile', f);
+    await until(pg, () => pg.evaluate(() => /Orc Bone Bow/.test((document.getElementById('steps') || document.querySelector('.steps') || {}).textContent || '') && document.querySelectorAll('.sitem .gain').length > 5), 10000);
+    const g = await pg.evaluate(() => { const probe = c => { const e = document.createElement('i'); e.style.color = c; document.querySelector('main').append(e); const v = getComputedStyle(e).color; e.remove(); return v; }, now = probe('var(--good)'), later = probe('var(--ink)');
+      return [...document.querySelectorAll('.trow, .sitem')].map(c => { const n = c.querySelector('.gain'), i = c.querySelector('[data-item]'), lv = /From level/.test((c.querySelector('.wn') || {}).textContent || ''); return n && [i ? i.dataset.item : '', n.textContent, lv, getComputedStyle(n).color === (lv ? later : now)]; }).filter(Boolean); });
+    const wrong = g.filter(x => !/^(\+\d+%|big upgrade|empty slot)$/.test(x[1])), tint = g.filter(x => !x[3]), doll = await pg.evaluate(() => [...document.querySelectorAll('.gic .un')].map(e => e.textContent).filter(t => !/^(\+\d+%|big)$/.test(t)));
+    g.length > 12 && g.some(x => /%/.test(x[1])) && g.some(x => x[1] === 'big upgrade') && g.some(x => x[2]) && !wrong.length && !tint.length && !doll.length
+      ? ok('percent', '/gear-upgrades/', `${g.length} gains in percent, green now, parchment later`) : fail('percent', '/gear-upgrades/', JSON.stringify({ n: g.length, wrong: wrong.slice(0, 4), tint: tint.slice(0, 4), doll }));
+    const pages = [...new Map(g.filter(x => /^\d+$/.test(x[0])).map(x => [x[0], x[1]]))], some = pages.filter(x => /%/.test(x[1])).slice(0, 3).concat(pages.filter(x => x[1] === 'big upgrade').slice(0, 1), pages.filter(x => x[1] === 'empty slot').slice(0, 1)), off = [];
+    let saved = 0;
+    for (const [id, t] of some) {
+      await pg.goto(BASE + 'item/' + id, { waitUntil: 'load' });
+      if (!saved) { saved = 1; await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => / loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape'); }
+      const said = () => pg.evaluate(() => ((document.querySelector('.hd-up .hd-verdict') || {}).textContent || '').trim());
+      const want = v => /%/.test(t) ? v.startsWith('▲' + t + ' better than ') : t === 'empty slot' ? /^▲Fills an empty slot/.test(v) : /^▲Big upgrade over /.test(v);
+      await until(pg, async () => want(await said()), 8000); const v = await said(); if (!want(v)) off.push([id, t, v]);
+    }
+    some.length === 5 && !off.length ? ok('percent', '/item/', `${some.length} items say the same on their own page: ${some.map(x => x[1]).join(', ')}`) : fail('percent', '/item/', 'Gear upgrades and the item page differ: ' + JSON.stringify([some.length, off]));
+    const cut = [];
+    for (const w of [360, 390, 430, 600, 820, 1440]) {
+      await pg.setViewportSize({ width: w, height: 900 }); await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => document.querySelectorAll('.sitem .gain').length > 5), 10000); await pg.waitForTimeout(300);
+      const r = await pg.evaluate(() => { const o = [];
+        for (const c of document.querySelectorAll('.sitem, .trow, #specPick .chip')) { const R = c.getBoundingClientRect(); if (!R.width) continue;
+          for (const e of c.matches('.chip') ? [c] : c.querySelectorAll('.gain, .small, .nm')) { const q = document.createRange(); q.selectNodeContents(e); const b = q.getBoundingClientRect(), own = getComputedStyle(e).textOverflow === 'ellipsis' ? e.getBoundingClientRect().right : 1e9; if (b.width && (Math.min(b.right, own) > R.right - 1 || b.left < R.left || (e === c && b.height > 28))) o.push(e.textContent.trim().slice(0, 40)); } }
+        // (a card's level is never the word that is cut, designer 22 Dec: the source goes first, then the slot)
+        for (const e of document.querySelectorAll('.trow .sub > .wn, .trow .sub > .tg')) if (e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1) o.push('cut: ' + e.textContent);
+        for (const e of document.querySelectorAll('.trow .sub > .srw')) if (e.offsetWidth && e.scrollWidth > e.clientWidth + 1) o.push('half a source word: ' + e.textContent);
+        // (a pair of weapons: each name whole on its own line, and a card names only the ones you don't wear: board 22 Dec)
+        const wear = [...document.querySelectorAll('.gs[data-k="twohand"] .pn')].map(e => e.textContent), two = [...document.querySelectorAll('.trow .pn')];
+        if (wear.length !== 2 || !two.length) o.push('no pair of weapons to look at');
+        for (const e of [...document.querySelectorAll('.gs[data-k="twohand"] .pn'), ...two]) if (e.offsetWidth && e.scrollWidth > e.clientWidth + 1) o.push('half a weapon name: ' + e.textContent);
+        for (const e of two) if (wear.includes(e.textContent)) o.push('you wear it already: ' + e.textContent);
+        return [document.documentElement.scrollWidth > innerWidth ? 'the page scrolls sideways' : '', ...o].filter(Boolean); });
+      if (r.length) cut.push([w, r.length, ...r.slice(0, 3)]);
+    }
+    !cut.length ? ok('percent', '/gear-upgrades/', 'every gain and name inside its card at 360 to 1440 px, spec names in one piece') : fail('percent', '/gear-upgrades/', 'words run out of their card: ' + JSON.stringify(cut));
+    // (Best gear's "Gear by source": every item's picture inside its place's box, "Excavation Site: Wetlands" lost half of one on a phone)
+    const half = [];
+    for (const w of [360, 390, 820, 1440]) {
+      await pg.setViewportSize({ width: w, height: 900 }); await pg.goto(BASE + 'item/?v=best&cl=warrior&sp=fury&lv=30&fa=H', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hd-bp').length > 2), 10000);
+      if (await pg.evaluate(() => { const b = document.querySelector('.hd-bmore'); if (b && innerWidth < 1180) b.click(); return !!b; })) await pg.waitForTimeout(200);
+      half.push(...await pg.evaluate(() => [...document.querySelectorAll('.hd-bp')].filter(b => { const R = b.getBoundingClientRect(); return R.width && innerWidth < 1180 && (R.right > innerWidth || [...b.querySelectorAll('.hd-bpi > *')].some(i => i.getBoundingClientRect().right > R.right)); }).map(b => innerWidth + ': ' + b.textContent)));
+    }
+    !half.length ? ok('percent', '/item/?v=best', 'Gear by source: every picture inside its box, phone and tablet') : fail('percent', '/item/?v=best', 'cut at the edge: ' + half.slice(0, 4).join(', '));
+    pg.errs.length ? fail('percent', '/gear-upgrades/', pg.errs.join(' | ')) : 0;
+    await pg.context().close();
+  }
+
   // ---- vendors: reputation and gold vendor gear is a source (5 Dec, Junhots Gear replacing Forever Leveling BiS, which lists it) ----
   console.log('vendors: vendor gear on Gear upgrades and Best gear by level');
   for (const [race, side] of [[2, 'Horde'], [1, 'Alliance']]) {
@@ -3508,7 +3568,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), SINGLE);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => (await rows()).some(x => x.done), 5000); r = await rows();
     r.length === 7 && r[0].done && r[0].step === '' && r[1] && r[1].next ? ok('chain', '/quest/783', 'game file: done quest ticked, the next one says Next for you') : fail('chain', '/quest/783', 'with the game file: ' + JSON.stringify(r.slice(0, 3)));
@@ -3664,13 +3724,13 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), GEAR);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     const known = await until(pg, async () => /You know this recipe/.test(await txt('#hdKnown')), 6000), skw = await txt('#hdSkill');
     cost === 2 && known && /Your skill 300: grey/.test(skw) && await pg.evaluate(() => !!document.querySelector('.hd-me'))
       ? ok('items', '/recipe/2385', 'Brown Linen Vest: 2 reagents, known recipe ticked, your skill on the bar') : fail('items', '/recipe/2385', `reagents ${cost}, known ${known}, skill "${skw}"`);
     await pg.goto(BASE + 'item/4045', { waitUntil: 'load' });
-    const up = await until(pg, async () => /better than Soldier's Wristguards/i.test(await txt('#hdUp')), 8000);
+    const up = await until(pg, async () => /(better than|big upgrade over) Soldier's Wristguards/i.test(await txt('#hdUp')), 8000);
     up ? ok('items', '/item/4045', 'Upgrade for you: better than the worn wrist item') : fail('items', '/item/4045', 'upgrade panel says "' + await txt('#hdUp') + '"');
     await pg.goto(BASE + 'item/6550', { waitUntil: 'load' });
     const mail = await until(pg, async () => /can't wear Mail/.test(await txt('#hdUp')), 8000);
@@ -3692,25 +3752,25 @@ print(json.dumps([
       /Warlock, level 40, Horde/.test(who) && r.length >= 16 && r.every(x => x.lv <= 40) && armorOk(r, 1) && wrist && /Soldier's Wristguards/.test(wrist.yt)
         ? ok('items', '/item/?v=best', `${who}: ${r.length} slots, all cloth and level 40 or lower, wrist set against Soldier's Wristguards (${wrist.you})`)
         : fail('items', '/item/?v=best', `"${who}" ${r.length} rows, levels ${r.map(x => x.lv)}, wrist ${JSON.stringify(wrist)}`);
-      // the item page prints the same upgrade as Best gear for the same item and file (board, 5 Dec: "+11.1" everywhere)
-      if (wrist && /^\+\d+\.\d$/.test(wrist.you.trim())) {
+      // the item page prints the same upgrade as Best gear for the same item and file (board, 5 Dec; in percent from 22 Dec)
+      if (wrist && /^(\+\d+%|big upgrade)$/.test(wrist.you.trim())) {
         const p3 = await pg.context().newPage();
         await p3.goto(BASE + 'item/' + wrist.id, { waitUntil: 'load' });
         await until(p3, () => p3.evaluate(() => !!document.querySelector('#hdUp .hd-upl')), 8000);
         const lab = await p3.evaluate(() => (document.querySelector('#hdUp .hd-upl') || {}).textContent || '');
-        lab === wrist.you.trim() ? ok('items', '/item/' + wrist.id, `item page and Best gear print the same upgrade (${lab})`) : fail('items', '/item/' + wrist.id, `item page "${lab}", Best gear "${wrist.you.trim()}"`);
+        lab.toLowerCase() === wrist.you.trim() ? ok('items', '/item/' + wrist.id, `item page and Best gear print the same upgrade (${lab})`) : fail('items', '/item/' + wrist.id, `item page "${lab}", Best gear "${wrist.you.trim()}"`);
         await p3.close();
-      } else fail('items', '/item/?v=best', `wrist "you wear" is not a +score: ${wrist && wrist.you}`);
+      } else fail('items', '/item/?v=best', `wrist "you wear" is not a gain in percent: ${wrist && wrist.you}`);
       const yw = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.you')].map(t => t.textContent.trim()));
       const chips = await pg.evaluate(() => document.querySelectorAll('#hdBsrc .hd-bp').length), more = await txt('#hdBsrc [data-more]');
-      yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 && (!more || /^and \d+ more$/.test(more)) ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
+      yw.every(t => /^(Best|empty slot|big upgrade|\+\d+%)$/.test(t)) && chips <= 5 && (!more || /^and \d+ more$/.test(more)) ? ok('items', '/item/?v=best', `"you wear" shows only Best, +percent or empty slot (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
         : fail('items', '/item/?v=best', `you wear ${yw.slice(0, 6)}, ${chips} source chips, "${more}" (a count reads "and N more", never "+N")`);
       // the best wrist piece in your bags: Best gear says "▲ equip it", and its item page says where it is (board, 5 Dec)
       if (wrist) {
         const f = OWNF('b'); fs.writeFileSync(f, withBags(gearText(1795000100), [wrist.id]));
         await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
         await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f);
-        await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
+        await until(pg, async () => / loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape');
         const wy = async () => ((await brows()).find(x => x.slot === 'Wrist') || {}).you || '';
         await until(pg, async () => /equip it/.test(await wy()), 8000);
         const wv = (await wy()).trim(), p3 = await pg.context().newPage();
@@ -3862,7 +3922,7 @@ print(json.dumps([
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
     await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), CRATES);
-    await until(pg, async () => /Loaded/.test(await toastText(pg)));
+    await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     await until(pg, async () => (await st()).mine, 6000); s = await st();
     const tin2 = s.ore.find(t => t.n === 'Tin Ore') || {}, cu = s.ore.find(t => t.n === 'Copper Ore') || {};
@@ -5205,18 +5265,18 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       if (rolled) t = t.replace(/\["bags"\] = \{\n(?=\[\d)/, '["hands"] = {\n{\n["id"] = ' + rolled[0] + ',\n["name"] = "' + rolled[1] + '",\n["stats"] = {\n["int"] = 30,\n["sta"] = 30,\n},\n},\n},\n["bags"] = {\n');
       fs.writeFileSync(f, t); return f;
     };
-    const load = async (pg, f) => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
+    const load = async (pg, f) => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => / loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
     const verd = pg => pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || '');
     const NONE = file('none', 'WARLOCK', 'demonology', { 16: SOUL }), BOTH = file('both', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE]), HALF = file('half', 'WARLOCK', 'demonology', { 16: DAG }, [GAZE, SOUL]),
       DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]);
     const cases = [
-      ['no partner in the bags', NONE, DAG, /^On its own: worse than Soulstaff \(−\d+\.\d+\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Soulstaff\.$/],
-      ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: \+\d+\.\d better than Soulstaff$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: \+\d+\.\d better than Soulstaff$/],
-      ['one hand swapped already', HALF, GAZE, /^▲Fills an empty slot$/], ['one hand swapped already', HALF, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+\.\d+\)$/],
-      ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+\.\d+\)$/],
-      ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+\.\d+\)$/],
-      ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: \+\d+\.\d better than Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: \+\d+\.\d better than Combatant Claymore$/],
-      ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+\.\d+\)$/]];
+      ['no partner in the bags', NONE, DAG, /^On its own: worse than Soulstaff \(−\d+%\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Soulstaff\.$/],
+      ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: (\+\d+% better than|big upgrade over) Soulstaff$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: (\+\d+% better than|big upgrade over) Soulstaff$/],
+      ['one hand swapped already', HALF, GAZE, /^▲Fills an empty slot$/], ['one hand swapped already', HALF, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
+      ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
+      ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+%\)$/],
+      ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: (\+\d+% better than|big upgrade over) Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: (\+\d+% better than|big upgrade over) Combatant Claymore$/],
+      ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+%\)$/]];
     const pg = await newPage(); let last = null, pairGain = 0;
     for (const [what, f, it, re] of cases) {
       await pg.goto(BASE + 'item/' + it[0], { waitUntil: 'load' });
@@ -5227,16 +5287,16 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     }
     // a rolled partner counts with its own stats once the game file has them (["hands"]): here +30 Intellect and Stamina
     {
-      const plain = pairGain = +(/\+(\d+\.\d)/.exec(await (async () => { await pg.goto(BASE + 'item/' + DAG[0], { waitUntil: 'load' }); await load(pg, BOTH); await until(pg, async () => /With your/.test(await verd(pg)), 8000); return verd(pg); })()) || [])[1];
+      const plain = pairGain = +(/\+(\d+)%/.exec(await (async () => { await pg.goto(BASE + 'item/' + DAG[0], { waitUntil: 'load' }); await load(pg, BOTH); await until(pg, async () => /With your/.test(await verd(pg)), 8000); return verd(pg); })()) || [])[1];
       await load(pg, file('roll', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE], [GAZE[0], "Raptor's Gaze of the Test"])); await until(pg, async () => /of the Test/.test(await verd(pg)), 8000);
-      const v = await verd(pg), roll = +(/With your Raptor's Gaze of the Test: \+(\d+\.\d) better/.exec(v) || [])[1];
-      plain > 0 && roll > 0 && roll !== plain ? ok('hands', '/item/' + DAG[0], `a rolled off hand is weighed on its own stats (+${roll}, the plain one +${plain})`) : fail('hands', '/item/' + DAG[0], `rolled off hand: "${v}", plain +${plain}`);
+      const v = await verd(pg), roll = +(/With your Raptor's Gaze of the Test: \+(\d+)% better/.exec(v) || [])[1];
+      plain > 0 && roll > 0 && roll !== plain ? ok('hands', '/item/' + DAG[0], `a rolled off hand is weighed on its own stats (+${roll}%, the plain one +${plain}%)`) : fail('hands', '/item/' + DAG[0], `rolled off hand: "${v}", plain +${plain}`);
     }
     // Best gear by level: the pair's one number on the main hand's row, "with the off hand" under it, nothing about an empty
     // off hand; one hand swapped already: each row on its own again; the words fit the column
     const rows = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('#hqList tr')].map(r => [r.querySelector('td.sl'), r.querySelector('td.you')]).filter(x => x[0] && /^(Main|Off) hand$/i.test(x[0].textContent)).map(([s, y]) => {
       const t = y.closest('table').getBoundingClientRect(); let wide = false; y.querySelectorAll('*').forEach(e => { if (e.getBoundingClientRect().right > t.right + 1) wide = true; }); return [s.textContent.toLowerCase(), y.textContent.replace(/\s+/g, ' ').trim() + (wide ? ' (too wide)' : '')]; })));
-    for (const [what, f, m, o] of [['holding a staff', NONE, /^\+\d+\.\d ?with the off hand$/, /^with the main hand$/], ['one hand swapped already', HALF, /^\+\d+\.\d$/, /^▲ equip it$/], ['two weapons for a Warrior with a two-hander', DUAL, /^\+\d+\.\d ?with the off hand$/, /^with the main hand$/], ['holding a staff, both picks in the bags', file('b2', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI, GAZE]), /^▲ equip both$/, /^▲ equip both$/]]) {
+    for (const [what, f, m, o] of [['holding a staff', NONE, /^(\+\d+%|big upgrade) ?with the off hand$/, /^with the main hand$/], ['one hand swapped already', HALF, /^(\+\d+%|big upgrade)$/, /^▲ equip it$/], ['two weapons for a Warrior with a two-hander', DUAL, /^(\+\d+%|big upgrade) ?with the off hand$/, /^with the main hand$/], ['holding a staff, both picks in the bags', file('b2', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI, GAZE]), /^▲ equip both$/, /^▲ equip both$/]]) {
       await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, f); let r = {};
       await until(pg, async () => { r = await rows(); return m.test(r['main hand'] || '') && o.test(r['off hand'] || ''); }, 8000);
       m.test(r['main hand'] || '') && o.test(r['off hand'] || '') ? ok('hands', '/item/?v=best', `${what}: main hand "${r['main hand']}", off hand "${r['off hand']}"`) : fail('hands', '/item/?v=best', what + ': ' + JSON.stringify(r));
@@ -5289,7 +5349,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     // Dungeons, Rares: a one-hander is marked only when its partner is in your bags, and the hover names it
     const dun = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Pronged Reaver/.test(l.textContent)).map(l => (l.querySelector('.tg.wu') || {}).title || '')[0]);
     const other = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Corpsemaker/.test(l.textContent) && l.querySelector('.tg.wu')).length);
-    for (const [what, f, re] of [['no second weapon', file('d0', 'WARRIOR', 'fury', { 16: CLAY }), /^$/], ['a second weapon in the bags', file('d1', 'WARRIOR', 'fury', { 16: CLAY }, [FIST]), /^With your Ironspine's Fist: score \d+\.\d+ against \d+\.\d+ for Combatant Claymore, what you wear now \(\+\d+\.\d\)/]]) {
+    for (const [what, f, re] of [['no second weapon', file('d0', 'WARRIOR', 'fury', { 16: CLAY }), /^$/], ['a second weapon in the bags', file('d1', 'WARRIOR', 'fury', { 16: CLAY }, [FIST]), /^With your Ironspine's Fist: score \d+\.\d+ against \d+\.\d+ for Combatant Claymore, what you wear now \((\+\d+%|big upgrade)\)/]]) {
       await pg.goto(BASE + 'dungeons/#razorfen-kraul', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => await other() > 0 && re.test(await dun()), 10000); await settled(pg);
       const n = await other(), t = await dun(); n > 0 && re.test(t) ? ok('hands', '/dungeons/#razorfen-kraul', `Pronged Reaver, ${what}: "${t}"`) : fail('hands', '/dungeons/#razorfen-kraul', `Pronged Reaver, ${what}: "${t}", Corpsemaker marked: ${n}`);
     }
@@ -5300,16 +5360,16 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const t = await corp(); re.test(t) ? ok('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`) : fail('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`);
     }
     const rare = () => pg.evaluate(() => { const l = [...document.querySelectorAll('.rr-r.on .rr-loot a')].find(a => /Kobold Firestarter/.test(a.textContent)), u = l && l.closest('li, .rr-loot > *').querySelector('.rr-up'); return [document.querySelectorAll('.rr-upm').length, l ? (u ? u.textContent + ' | ' + u.title : '') : 'no such loot']; });
-    for (const [what, f, re] of [['no one-hander', NONE, /^$/], ['a one-hander in the bags', file('r1', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI]), /^▲ \+\d+\.\d \| With your Swinetusk Shank: gear score the two add over the two-hander you hold$/]]) {
+    for (const [what, f, re] of [['no one-hander', NONE, /^$/], ['a one-hander in the bags', file('r1', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI]), /^▲ (\+\d+%|big upgrade) \| With your Swinetusk Shank: how much better the two are than the two-hander you hold$/]]) {
       await pg.goto(BASE + 'rares/?z=1441&r=14427', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => { const r = await rare(); return r[0] > 0 && re.test(r[1]); }, 10000);
       const r = await rare(); r[0] > 0 && re.test(r[1]) ? ok('hands', '/rares/?r=14427', `Kobold Firestarter, ${what}: "${r[1]}"`) : fail('hands', '/rares/?r=14427', `Kobold Firestarter, ${what}: ${JSON.stringify(r)}`);
     }
     // Gear upgrades: the two are one card against the two-hander, the same gain as the item page
     {
       await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await load(pg, BOTH);
-      const card = () => pg.evaluate(() => (/Tendonscraper Dagger \+ Raptor's Gaze.*?\+(\d+\.\d)free/.exec(((document.querySelector('#slot-twohand') || {}).innerText || '').replace(/\s+/g, ' ').replace(/ free/g, 'free')) || [])[1]);
-      await until(pg, async () => (await card()) === pairGain.toFixed(1), 10000); const c = await card();   // (the item page's number, so new scoring numbers change both)
-      pairGain > 0 && c === pairGain.toFixed(1) ? ok('hands', '/gear-upgrades/', `Tendonscraper Dagger + Raptor's Gaze: one card, +${c} over Soulstaff, as on the item page`) : fail('hands', '/gear-upgrades/', `pair card gain: ${c}, item page +${pairGain}`);
+      const card = () => pg.evaluate(() => (/Tendonscraper Dagger \+ Raptor's Gaze.*?\+(\d+)%free/.exec(((document.querySelector('#slot-twohand') || {}).innerText || '').replace(/\s+/g, ' ').replace(/ free/g, 'free')) || [])[1]);
+      await until(pg, async () => (await card()) === String(pairGain), 10000); const c = await card();   // (the item page's number, so new scoring numbers change both)
+      pairGain > 0 && c === String(pairGain) ? ok('hands', '/gear-upgrades/', `Tendonscraper Dagger + Raptor's Gaze: one card, +${c}% over Soulstaff, as on the item page`) : fail('hands', '/gear-upgrades/', `pair card gain: ${c}, item page +${pairGain}`);
     }
     pg.errs.length ? fail('hands', '/item/', pg.errs.join(' | ')) : ok('hands', '/item/', 'no script errors');
     await pg.context().close();

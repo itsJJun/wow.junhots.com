@@ -55,11 +55,13 @@
     }
     return s;
   };
-  // how every page prints an upgrade (Gear upgrades, Best gear by level, item pages, Rares): the gear score it adds over what
-  // you wear, "+11.1"; "fills an empty slot" when you wear nothing there; '' when it's not an upgrade: under 1% more than
+  // how every page prints an upgrade (Gear upgrades, Best gear by level, item pages, Rares): how much better it is than what
+  // you wear, "+34%", as jj Gear says it in game ("big upgrade" from twice as good: designer 22 Dec); "fills an empty slot" when you wear nothing there; '' when it's not an upgrade: under 1% more than
   // what you wear (jj Gear's rule, G.UP_PCT below: board 22 Dec, one verdict on the site and in game)
   G.MIN_GAIN = 0.01;
-  G.fmtGain = function (g) { return '+' + (g >= 0.095 ? (Math.round(g * 10) / 10).toFixed(1) : g.toFixed(2)); };
+  G.BIG = 100;
+  G.fmtGain = function (pct) { return pct == null || Math.round(pct) >= G.BIG ? 'big upgrade' : '+' + Math.round(pct) + '%'; };
+  G.fmtLoss = function (pct) { return '−' + Math.min(100, Math.round(Math.abs(pct))) + '%'; };
   // a score gap either way, as a gain is written: "-0.7", "-0.04", "+0.05" (never a bare "0.0" for a real gap)
   // two scores side by side, as many decimals as their gap needs (designer 22 Dec: "7.94 against 7.98", not "7.9 against 8.0")
   G.scorePair = function (a, b) { var n = Math.abs(a - b) < 0.095 ? 2 : 1; return a.toFixed(n) + ' against ' + b.toFixed(n); };
@@ -68,7 +70,7 @@
     mine = mine || 0; worn = worn || 0;
     if (worn <= 0) return mine > 0 ? 'fills an empty slot' : '';
     var gain = mine - worn; if (gain < worn * G.MIN_GAIN - 1e-9) return '';
-    return G.fmtGain(gain);
+    return G.fmtGain(gain / worn * 100);
   };
   // ---------------------------------------------------------------- who can wear what (jj Gear Score.lua EquipOK, WearLevel)
   // who = { cid (class id), race, faction ('Alliance'|'Horde'), wskills ({ [weapon subclass]: true } trained, or null),
@@ -308,11 +310,11 @@
     if (c.pct == null) return '';
     return c.pct <= -G.UP_PCT + EPS ? 'down' : 'same';
   };
-  // the gain as every page prints it: "+11.1" (score points), "fills an empty slot", '' when it is no upgrade
+  // the gain as every page prints it: "+34%", "big upgrade", "fills an empty slot", '' when it is no upgrade
   G.gainLabel = function (c) {
     if (!G.isUp(c)) return '';
     if (c.empty) return 'fills an empty slot';
-    return G.fmtGain(c.new - c.old);
+    return G.fmtGain(c.pct);
   };
   // What you already have, from your jj Snapshot file: your bags, bank and mail first, then your other characters
   // (board, 5 Dec: an upgrade you already own says where it is, "equip it", and isn't counted as one to go and get).

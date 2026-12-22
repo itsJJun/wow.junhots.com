@@ -46,22 +46,22 @@
   var KINDS = [
     // always: hand it over on every visit (the tools keep prices and bags only until the page closes);
     // GearSnapshot only once per new file, since Gear upgrades saves your gear and you may have edited it since
-    { key: 'ah', label: 'AH prices', file: 'Auctionator.lua', match: /auctionator|(gear|jj) snapshot scan/i, pre: 'full scan at the auction house (jj Snapshot or Auctionator), then /reload', always: true,
+    { key: 'ah', label: 'AH prices', say: 'auction prices', file: 'Auctionator.lua', match: /auctionator|(gear|jj) snapshot scan/i, pre: 'full scan at the auction house (jj Snapshot or Auctionator), then /reload', always: true,
       targets: [['#file', '#msg']] },
-    { key: 'snap', label: 'Your character', file: 'GearSnapshot.lua', match: /gearsnapshot/i, pre: 'open your profession windows and bank, then /reload',
+    { key: 'snap', label: 'Your character', say: 'character', file: 'GearSnapshot.lua', match: /gearsnapshot/i, pre: 'open your profession windows and bank, then /reload',
       targets: [['#gearfile', '#gearmsg'], ['#knownFile', '.kn-msg'], ['#snapFile', '#msg'], ['#bagFile', '#haveInfo']],
       // pages that don't keep it themselves (Level 1-60 route, Craft finder) get it on every visit, like the other files
       alwaysOn: ['#snapFile', '#bagFile'] },
-    { key: 'tsm', label: 'Bags (TSM, backup)', backup: true, file: 'TradeSkillMaster.lua', match: /tradeskillmaster/i, pre: 'open your bank, then /reload', always: true,
+    { key: 'tsm', label: 'Bags (TSM, backup)', say: 'bags', backup: true, file: 'TradeSkillMaster.lua', match: /tradeskillmaster/i, pre: 'open your bank, then /reload', always: true,
       targets: [['#bagFile', '#haveInfo']] },
     // Level 1-60 route: quests done (Questie, account-wide) and known flights (Shortest Path Forever, per character)
-    { key: 'quests', label: 'Quests done (Questie, backup)', backup: true, file: 'Questie.lua', match: /^questie\.lua/i, pre: '/reload', always: true, noCopy: true,
+    { key: 'quests', label: 'Quests done (Questie, backup)', say: 'finished quests', backup: true, file: 'Questie.lua', match: /^questie\.lua/i, pre: '/reload', always: true, noCopy: true,
       targets: [['#questieFile', '#msg']] },
-    { key: 'flights', label: 'Flights (Shortest Path, backup)', backup: true, file: 'ShortestPathForever.lua', match: /^shortestpathforever\.lua/i, pre: 'open a flight map, then /reload', always: true, noCopy: true,
+    { key: 'flights', label: 'Flights (Shortest Path, backup)', say: 'flight paths', backup: true, file: 'ShortestPathForever.lua', match: /^shortestpathforever\.lua/i, pre: 'open a flight map, then /reload', always: true, noCopy: true,
       targets: [['#spfFile', '#msg']] },
     // jj Guide (in-game level route addon, per character): where it is in game, and if its route is older.
     // quiet: in the menu only once loaded. #guideFile is added to the Level 1-60 route page below (guidePage)
-    { key: 'guide', label: 'jj Guide', quiet: true, file: 'JunhotsGuide.lua', match: /^junhotsguide\.lua/i, pre: '/reload', always: true, noCopy: true,
+    { key: 'guide', label: 'jj Guide', say: 'place in jj Guide', quiet: true, file: 'JunhotsGuide.lua', match: /^junhotsguide\.lua/i, pre: '/reload', always: true, noCopy: true,
       targets: [['#guideFile', '#gStat']] }
   ];
   var BY_INPUT = { file: 'ah', gearfile: 'snap', knownFile: 'snap', bagFile: 'tsm', questieFile: 'quests', spfFile: 'flights', guideFile: 'guide' };
@@ -330,7 +330,7 @@
     KINDS.forEach(function (k) {
       var f = best[k.key]; if (!f) return;
       if (quiet && m[k.key] && f.lastModified === m[k.key].mod && f.size === m[k.key].size) return;   // same file as last time
-      jobs.push(save(f, k.key).then(function (rec) { if (rec) { got.push(k.label); if (!quiet) feed(k, rec); } }));
+      jobs.push(save(f, k.key).then(function (rec) { if (rec) { got.push(k.say); if (!quiet) feed(k, rec); } }));
     });
     return Promise.all(jobs).then(function () { return got; });
   }
@@ -357,7 +357,7 @@
         if (!Object.keys(best).length) { toast('No WoW save files in “' + esc(h.name) + '”. Pick <b>_forever_</b> or the <b>WTF</b> folder in it.', true); return; }
         dirRec = { key: 'dir', handle: h, name: h.name, ok: true };
         return putRec(dirRec).then(function () { ls.set('ws.dir', h.name); return takeFiles(best, false); })
-          .then(function (got) { toast('✓ Linked “' + esc(h.name) + '”: ' + esc(got.join(', ')) + '.'); drawPop(); });
+          .then(function (got) { toast('Folder “' + esc(h.name) + '” linked. ' + loadedTxt(got)); drawPop(); });
       });
     }, function () {});
   }
@@ -377,7 +377,7 @@
     syncFolder(false).then(function (got) {
       var b = $('.ws-ask'); if (b) b.remove();
       if (got === null) toast('Could not open your WoW folder. Pick it again.', true);
-      else toast(got.length ? '✓ Refreshed: ' + esc(got.join(', ')) + '.' : 'No newer files. In game, type /reload first.');
+      else toast(got.length ? loadedTxt(got) : 'No newer files. In game, type /reload first.');
       drawPop();
     });
   }
@@ -394,7 +394,7 @@
     });
     var best = pickBest(found);
     if (!Object.keys(best).length) { toast('No WoW save files there. Pick the <b>WTF</b> folder inside _forever_.', true); return; }
-    takeFiles(best, false).then(function (got) { toast('✓ Loaded: ' + esc(got.join(', ')) + '.'); drawPop(); }, loadFailed);
+    takeFiles(best, false).then(function (got) { toast(loadedTxt(got)); drawPop(); }, loadFailed);
   }
   function loadFailed(e) {
     if (window.console) console.error('Load game files', e);
@@ -965,6 +965,13 @@
     if (!files.length) return;
     if (inp.hasAttribute('data-ws-dir')) pickedFolder(files); else loadPicked(files, inp.dataset.wsKind);
   }
+  // the note after loading: what is loaded, not the file's name; the note's own dot says it worked, so no tick
+  // (board 22 Dec). "Your character is loaded." / "Your character and auction prices are loaded."
+  function loadedTxt(says) {
+    var a = says.filter(function (x, i) { return says.indexOf(x) === i; }), last = a[a.length - 1];
+    if (!a.length) return 'Nothing new to load.';
+    return 'Your ' + esc(a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + last : last) + (a.length > 1 || /s$/.test(last) ? ' are' : ' is') + ' loaded.';
+  }
   var toastT;
   function toast(msg, err) {
     var t = $('#wsToast');
@@ -973,17 +980,18 @@
     clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 6000);
   }
   function loadPicked(files, fallback) {
-    var done = [];
+    var says = [], here = true, bad = [];
     return Array.prototype.reduce.call(files, function (p, f) {
       return p.then(function () {
         return save(f, fallback).then(function (rec) {
-          if (!rec) { done.push('✗ ' + esc(f.name) + ': not a file this site reads'); return; }
+          if (!rec) { bad.push(f.name); return; }
           var k = kindOf(rec.name, rec.key), used = feed(k, rec);
-          done.push('✓ ' + esc(k.label) + ' from ' + esc(rec.name) + (used ? ', used on this page' : ', saved for the tools that use it'));
+          says.push(k.say); if (!used) here = false;
         });
       });
     }, Promise.resolve()).then(function () {
-      toast(done.join('<br>'), done.some(function (s) { return s[0] === '✗'; }));
+      toast((says.length ? (here ? loadedTxt(says) : loadedTxt(says).replace(/\.$/, ', for the pages that use ' + (/ are loaded/.test(loadedTxt(says)) ? 'them.' : 'it.'))) + (bad.length ? '<br>' : '') : '') +
+        bad.map(function (n) { return esc(n) + ' is not a file this site reads.'; }).join('<br>'), bad.length > 0);
       drawPop();
     }, loadFailed);
   }

@@ -434,7 +434,7 @@
     var lab = J.lab, mine0 = ownedHere(x);
     var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : J.mate && mine0.w === 'in your bags' ? '<span>Both are in your bags. Equip both.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
     if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' + pre +
-      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? cap('Better than ') + name : 'Fills an empty slot') + later + '</p>' + got +
+      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : lab === 'big upgrade' && vs.e ? '<b class="hd-upl">' + cap('Big upgrade') + '</b> over ' + name : vs.e ? cap('Better than ') + name : 'Fills an empty slot') + later + '</p>' + got +
       '<p class="hd-sc">Score ' + WSGEAR.scorePair(mine, vs.sc) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
     // (jj Gear's words: "About the same as your X" within 1% either way, "Worse than your X" from 1% under)
     var tip = 'Score ' + WSGEAR.scorePair(mine, vs.sc) + (mine > vs.sc ? ': under 1% better does not count' : '');
@@ -445,7 +445,7 @@
         ' · ' + gap + (vs.sc > 0 ? ' (' + (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d / vs.sc * 100).toFixed(1) + '%)' : ''));
       return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no" title="' + tip + '">' + pre + cap('About the same as ') + name + later + '</p></div>';
     }
-    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + pre + cap(J.v === 'down' ? 'Worse than ' : 'Not better than ') + name + later + (d ? ' <i title="' + tip + '">(' + gap + ')</i>' : '') + '</p></div>';
+    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + pre + cap(J.v === 'down' ? 'Worse than ' : 'Not better than ') + name + later + (J.v === 'down' && vs.sc > 0 ? ' <i title="' + tip + '">(' + WSGEAR.fmtLoss(d / vs.sc * 100) + ')</i>' : d ? ' <i title="' + tip + '">(' + gap + ')</i>' : '') + '</p></div>';
   }
 
   // ------------------------------------------------------------------ item page
@@ -1160,7 +1160,7 @@
         var you = '';
         if (showYou) {
           if (!r.you) you = o !== 'w' && OWNC[c.x.id] ? '<span class="hd-yw hd-yown" title="Your slot is empty, and you already have this: ' + esc(OWNC[c.x.id].w) + '"><b class="up">▲ ' + esc(WSGEAR.ownedLabel(OWNC[c.x.id])) + '</b></span>'
-            : '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
+            : '<span class="hd-yn" title="Nothing in this slot in your game file">empty slot</span>';
           else {
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
             var lab = r.you.sc > 0 ? upLabel(r.sum || sc, r.you.sc) : (r.sum || sc) > 0 ? 'big upgrade' : '';   // (worn, but worth nothing to you: jj Gear's words)
@@ -1189,7 +1189,7 @@
       var who = specName(B.sp) + ' ' + CNAME[cid] + ', level ' + B.lv + ', ' + FAC[B.fa];
       var est = BT && BT.est && BT.est[B.cl + ':' + B.sp];   // (healers and tanks: their picks are estimates until real fights are measured; jj Gear says the same)
       box.innerHTML = '<div class="hq-cnt"><b>' + esc(who) + '</b>' + (est ? '<i class="hd-est" title="These picks are estimates until we measure real fights."> · estimated for ' + esc(est) + '</i>' : '') + (GAME && GAME.cls === B.cl ? '<i> · ticks and "you wear" from your game files</i>' : GAME ? '' : '<i> · <button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to tick what you own</i>') + '</div>' +
-        '<table class="hd-bt"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th title="Score gain over what you wear, the same score as Gear upgrades">You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
+        '<table class="hd-bt"><colgroup><col class="c-sl"><col><col class="c-lv"><col class="c-src">' + (showYou ? '<col class="c-you">' : '') + (hasPr ? '<col class="c-pr">' : '') + '</colgroup><thead><tr><th>Slot</th><th>Best item</th><th class="num">Level</th><th>Where</th>' + (showYou ? '<th title="How much better it is than what you wear, the same number as Gear upgrades and jj Gear in game">You wear</th>' : '') + (hasPr ? '<th class="num">Price now</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
       // Gear by source: the places that give the most of these pieces
       var pl = {};
       rows.forEach(function (r) { if (!r.c || !r.c.s || r.keep !== undefined) return; var k = placeOf(r.c); (pl[k[0]] = pl[k[0]] || { k: k, l: [] }).l.push(r.c); });
@@ -1351,7 +1351,7 @@
           ids.forEach(function (id) {
             var x = all[id]; if (!x || !SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return;
             var J = judge(x, W, WORN, me);
-            if (J.lab) out[id] = { lab: J.lab, wi: J.mate ? J.mate.nm : '', by: J.vs.e ? J.vs.e.n + (J.vs.plus ? ' and ' + J.vs.plus.n : '') : '', mine: J.mine, vsc: J.vsc, rl: (J.c && J.c.level) || x.rl || 0 };   // (rl: the level it is scored at, when you can wear it)
+            if (J.lab) out[id] = { lab: J.lab, wi: J.mate ? J.mate.nm : '', by: J.vs.e ? J.vs.e.n + (J.vs.plus ? ' and ' + J.vs.plus.n : '') : '', mine: J.mine, vsc: J.vsc, emp: !J.vs.e || J.lab === 'fills an empty slot', rl: (J.c && J.c.level) || x.rl || 0 };   // (rl: the level it is scored at, when you can wear it)
           });
           return { me: me, ups: out };
         });
