@@ -97,6 +97,7 @@
       if (!fac) fac = /^(orc|undead|scourge|tauren|troll)$/i.test(db.race || '') ? 'Horde' : /^(human|dwarf|night ?elf|gnome)$/i.test(db.race || '') ? 'Alliance' : '';
       var g = { name: db.name, cls: String(db['class'] || '').toUpperCase(), race: db.race || '', level: +db.level || 0, fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null,
                 gear: db.gear || {}, spec: db.spec, recipes: db.recipes || {}, skills: db.skills || {}, have: {}, alts: {},
+                wskills: db.wskills ? Object.keys(db.wskills).reduce(function (o, k) { o[k] = true; return o; }, {}) : null,
                 own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {} };
       var me = db.name + '-' + (db.realm || '');
       var chars = (db.bags && db.bags.chars) || {};
@@ -278,13 +279,9 @@
   var WPN = { 13: 1, 21: 1, 17: 1, 14: 1, 22: 1, 23: 1 };
   var SLOTS = { 1: [1], 2: [2], 3: [3], 5: [5], 20: [5], 6: [6], 7: [7], 8: [8], 9: [9], 10: [10], 11: [11, 12], 12: [13, 14], 16: [15], 13: [16], 17: [16], 21: [16], 22: [17], 14: [17], 23: [17], 15: [18], 25: [18], 26: [18], 28: [18] };
   // the same score as Gear upgrades (/assets/gear-score.js): stats x weights for the level, weapon DPS and speed, racial bonus
-  // how every page prints an upgrade: the score gained, "+11.1" (board, 5 Dec); WSGEAR.upgradeLabel when gear-score.js has it
-  // '' = not an upgrade (gain under 2% of what you wear, or 0.05), "fills an empty slot" when you wear nothing scored there
-  function upLabel(mine, worn) {
-    var G = window.WSGEAR; if (G && G.upgradeLabel) return G.upgradeLabel(mine, worn);
-    if (worn <= 0) return mine > 0.05 ? 'fills an empty slot' : '';
-    return mine - worn <= Math.max(0.05, 0.02 * worn) ? '' : '+' + (Math.round((mine - worn) * 10) / 10).toFixed(1);
-  }
+  // how every page prints an upgrade: the score gained, "+11.1" (board, 5 Dec); '' = not an upgrade (under 1% more than what
+  // you wear: jj Gear's rule), "fills an empty slot" when you wear nothing scored there (WSGEAR.upgradeLabel)
+  function upLabel(mine, worn) { return WSGEAR.upgradeLabel(mine, worn); }
   function score(W, me, st, dps, speed, inv, hand) {
     return WSGEAR.score(WSGEAR.weights(W.W, me.cls, me.spec, me.lv), { st: st, dps: dps, speed: speed, inv: inv }, hand, me.race);
   }
@@ -293,6 +290,16 @@
       var x = d[id]; return weights().then(function (W) { return x && x.st ? WSGEAR.score(WSGEAR.weights(W.W, cls, spec, level), { st: x.st, dps: x.w && x.w[0], speed: x.w && x.w[1], inv: x.inv }, 'main', race) : null; });
     });
   };
+  // what an upgrade verdict needs beside the stat weights (w.json): unique items, the profession or race an item needs
+  // (gx.json, scripts/best_gear.py) and the item sets (sets.json, the same file jj Gear's Sets.lua is built from)
+  var VP = null;
+  function verdictData() {
+    var get = function (u) { return fetch(u).then(function (r) { return r.json(); }).catch(function () { return null; }); };
+    return VP || (VP = Promise.all([weights(), get('/item/data/gx.json'), get('/item/data/sets.json')]).then(function (r) {
+      if (!r[0]) return null;
+      var W = Object.create(r[0]); W.gx = (r[1] && r[1].i) || {}; W.sets = r[2] || null; return W;
+    }));
+  }
   // what you wear, scored from our own item data (the same as Gear upgrades); the file's own stats only when a random
   // suffix renamed the item or we don't have it
   function wornData() {
@@ -308,39 +315,74 @@
       Object.keys(GAME.gear).forEach(function (k) {
         var e = GAME.gear[k]; if (!e || !e.id) return;
         var d = all[e.id], same = d && d.st && (!e.name || d.n === e.name);
-        out[k] = { id: +e.id, n: e.name || (d && d.n) || 'Item ' + e.id, sl: d ? d.sl : slugify(e.name || ''), st: same ? d.st : e.stats || {}, dps: same ? d.w && d.w[0] : e.dps, sp: same ? d.w && d.w[1] : null, inv: d ? d.inv : 0 };
+        out[k] = { id: +e.id, n: e.name || (d && d.n) || 'Item ' + e.id, sl: d ? d.sl : slugify(e.name || ''), st: same ? d.st : e.stats || {}, dps: same ? d.w && d.w[0] : e.dps, sp: same ? d.w && d.w[1] : null, inv: d ? d.inv : 0, c: d ? d.c : 0 };
+        out[k].speed = out[k].sp;
       });
       return out;
     }));
   }
-  // the verdict for one item against what you wear (Items pages and Dungeons use the same): {no: why} | {nost} | {wear} | {lab, mine, vsc, vs}
+  var SKL0 = { 202: 'Engineering', 164: 'Blacksmithing', 165: 'Leatherworking', 197: 'Tailoring', 171: 'Alchemy', 333: 'Enchanting' };
+  // an item as the shared verdict (WSGEAR.compare) and jj Gear's Data.lua have it
+  function vItem(x, W) {
+    var g = (W.gx || {})[x.id] || [0, 0, 0, 0];
+    return { id: x.id, inv: x.inv, v: x.inv, c: x.c, s: x.s, st: x.st || {}, dps: x.w && x.w[0], speed: x.w && x.w[1], r: x.rl || 0, cm: x.cm, u: g[0], rs: g[1] ? [g[1], g[2]] : null, rm: g[3] || 0 };
+  }
+  function vWho(me) {
+    return { cid: me.cid, race: me.race, faction: GAME ? (GAME.fac === 'A' ? 'Alliance' : GAME.fac === 'H' ? 'Horde' : '') : '', wskills: GAME && GAME.wskills || null,
+      skill: function (line) { return GAME ? +GAME.skills[SKL0[line]] || 0 : 0; } };
+  }
+  // why you can never wear it, in jj Gear's words (Score.lua ns.WhyNot)
+  function whyNot(x, xi, me) {
+    var cn = CNAME[me.cid] + 's';
+    if (xi.rm && !WSGEAR.raceAllowed(xi.rm, vWho(me))) return 'Not for your race.';
+    if (xi.rs) { var have = vWho(me).skill(xi.rs[0]); return 'Needs ' + (SKL0[xi.rs[0]] || 'a profession') + ' ' + xi.rs[1] + (have > 0 ? ' (you have ' + have + ')' : '') + '.'; }
+    if (x.c === 2 && x.inv === 22 && !WSGEAR.DUAL_WIELD_LEVEL[me.cid]) return cn + ' can\'t hold a weapon in the off hand.';
+    if (x.c === 2 && WSGEAR.RANGED_SUBCLASSES[me.cid] && { 15: 1, 25: 1, 26: 1 }[x.inv]) return 'Not for your ranged slot.';
+    return cn + ' can\'t use this.';
+  }
+  // the verdict for one item against what you wear (Items pages and Dungeons use the same; jj Gear's tooltip says the same:
+  // the shared WSGEAR.compare and WSGEAR.verdict, board 22 Dec): {no: why} | {nost} | {wear} | {two} | {c, v, lab, mine, vsc, vs}
   function judge(x, W, WORN, me) {
     if (x.cm && !(x.cm & CMASK[me.cid])) return { no: 'Only for ' + esc(x.cmn || 'other classes') + '.' };
     if (x.c === 4 && x.s >= 1 && x.s <= 4 && x.inv !== 16) {
       var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return { no: CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.' };
     }
     if (x.c === 2 && W.wprof[me.cid] && W.wprof[me.cid].indexOf(x.s) < 0) return { no: CNAME[me.cid] + 's can\'t use ' + esc(x.ty) + '.' };
-    var GRu = window.WSGEAR || {};   // shields and relics: the same rules as Gear upgrades (a thread saw a Warlock offered a shield, 5 Dec)
-    if (x.c === 4 && x.s === 6 && GRu.SHIELD_USERS && !GRu.SHIELD_USERS[me.cid]) return { no: CNAME[me.cid] + 's can\'t use shields.' };
-    if (x.c === 4 && GRu.RELIC_OWNER && GRu.RELIC_OWNER[x.s] && GRu.RELIC_OWNER[x.s] !== me.cid) return { no: 'Only for ' + CNAME[GRu.RELIC_OWNER[x.s]] + 's.' };
+    var G = WSGEAR;
+    if (x.c === 4 && x.s === 6 && !G.SHIELD_USERS[me.cid]) return { no: CNAME[me.cid] + 's can\'t use shields.' };
+    if (x.c === 4 && G.RELIC_OWNER[x.s] && G.RELIC_OWNER[x.s] !== me.cid) return { no: 'Only for ' + CNAME[G.RELIC_OWNER[x.s]] + 's.' };
+    var xi = vItem(x, W), who = vWho(me), wear = function (it, L) { return G.wearLevel(it, L, who, W); };
+    var wl = wear(xi, me.lv);
+    if (wl == null) return { no: esc(whyNot(x, xi, me)) };
     if (!x.st) return { nost: 1 };
-    var mine = score(W, me, x.st, x.w && x.w[0], x.w && x.w[1], x.inv, x.inv === 22 || x.inv === 14 || x.inv === 23 ? 'off' : 'main');
+    var lvl = Math.max(me.lv, xi.r, wl), offh = x.inv === 22 || x.inv === 14 || x.inv === 23;
+    var mine = G.score(G.weights(W.W, me.cls, me.spec, lvl), xi, offh ? 'off' : 'main', me.race);
     if (!WORN) return { mine: mine };
-    if (WPN[x.inv]) {   // weapons count as one slot, as on Gear upgrades: a two-hander, or both hands together (board, 5 Dec)
-      var mh = WORN[16], oh = WORN[17], two = !!(mh && mh.inv === 17), offh = x.inv === 14 || x.inv === 22 || x.inv === 23;
-      if ((mh && mh.id === x.id) || (oh && oh.id === x.id)) return { wear: 1, mine: mine };
-      var sM = mh ? score(W, me, mh.st, mh.dps, mh.sp, mh.inv || 13, 'main') : 0, sO = oh && !two ? score(W, me, oh.st, oh.dps, oh.sp, oh.inv || 22, 'off') : 0;
-      var now = sM + sO, rep = x.inv === 17 ? null : offh ? oh : mh;
-      if (offh && two) return { two: 1, mine: mine, vsc: now, vs: { e: mh, s: 16, sc: now } };
-      var pair = x.inv === 17 ? mine : offh ? sM + mine : mine + sO;
-      var vs = x.inv === 17 ? { e: mh || oh, plus: mh && oh && !two ? oh : null, s: 16, sc: now } : { e: rep, s: offh ? 17 : 16, sc: now };
-      return { lab: rep || x.inv === 17 && now ? upLabel(pair, now) : upLabel(mine, 0), mine: pair, vsc: now, vs: vs };
-    }
-    var slots = SLOTS[x.inv], worn = slots.map(function (s) { var e = WORN[s]; return e ? { e: e, s: s, sc: score(W, me, e.st, e.dps, e.sp, e.inv || x.inv, s === 17 ? 'off' : 'main') } : { s: s, sc: 0 }; });
-    var vs = worn.sort(function (a, b) { return a.sc - b.sc; })[0];
-    if (vs.e && vs.e.id === x.id) return { wear: 1, mine: mine };
-    return { lab: upLabel(mine, vs.sc), mine: mine, vsc: vs.sc, vs: vs };
+    for (var k in WORN) if (WORN[k] && WORN[k].id === x.id) return { wear: 1, mine: mine };
+    var c = G.compare(xi, { L: me.lv, race: me.race, w: function (lv) { return G.weights(W.W, me.cls, me.spec, lv); }, wear: wear, worn: WORN, sets: W.sets });
+    if (!c) return offh && WORN[16] && WORN[16].inv === 17 ? { two: 1, mine: mine, vs: { e: WORN[16], s: 16 } } : { wear: 1, mine: mine };
+    var e = c.was[0] || null, plus = c.was[1] || null;
+    return { c: c, v: G.verdict(c), lab: G.gainLabel(c), mine: c.new, vsc: c.old, vs: { e: e, plus: plus, s: 0, sc: c.old } };
   }
+  // (site check, scripts/check_verdict_parity.py --pages: the verdict this page gives an item, against your game file)
+  window.wsVerdictOf = function (ids) {
+    return new Promise(function (ok) { game(ok); setTimeout(ok, 4000); }).then(function () {
+      var sh = {}; ids.forEach(function (i) { sh[i % 100] = 1; });
+      return Promise.all([verdictData(), wornData()].concat(Object.keys(sh).map(function (n) {
+        return fetch('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
+      }))).then(function (r) {
+        var W = r[0], WORN = r[1], all = {}, me = W && mySpec(W.W || {}); if (!me || !WORN) return null;
+        r.slice(2).forEach(function (d) { for (var k in d) all[k] = d[k]; });
+        var out = {};
+        ids.forEach(function (id) {
+          var x = all[id]; if (!x) { out[id] = ['missing']; return; }
+          var J = judge(x, W, WORN, me);
+          out[id] = J.no ? ['none'] : J.wear ? ['wear'] : J.two ? ['none'] : J.c ? [J.v || 'none', J.c.new, J.c.old, J.c.level || 0] : ['none'];
+        });
+        return { me: me, v: out };
+      });
+    });
+  };
   // an item you already have, on this character or (when it doesn't bind on pickup) on another one: { w, alt, who }
   function ownedHere(x) {
     var o = GAME && GAME.own && GAME.own[x.id];
@@ -357,7 +399,7 @@
     var J = judge(x, W, GAME ? WORN : null, me);
     if (J.no) return no(J.no);
     if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
-    var later = x.rl > me.lv && GAME ? ' <span class="hd-lv">at level ' + x.rl + '</span>' : '';
+    var later = J.c && J.c.level ? ' <span class="hd-lv">at level ' + J.c.level + '</span>' : '';
     if (!GAME) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q"><button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to see if it beats what you wear.</p></div>';
     if (J.two) return no('Goes beside a one-hander. You use a two-hander, <a href="' + iurl(J.vs.e.id, J.vs.e.sl) + '">' + esc(J.vs.e.n) + '</a>.');
     if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
@@ -367,8 +409,17 @@
     var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
     if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' +
       (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' + got +
-      '<p class="hd-sc">Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
-    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">Not better than ' + name + ' <i title="Score ' + mine.toFixed(1) + ' against ' + vs.sc.toFixed(1) + (mine > vs.sc ? ': under 2% better does not count' : '') + '">(' + (mine >= vs.sc ? '+' : '') + (Math.round((mine - vs.sc) * 10) / 10).toFixed(1) + ')</i></p></div>';
+      '<p class="hd-sc">Score ' + WSGEAR.scorePair(mine, vs.sc) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
+    // (jj Gear's words: "About the same as your X" within 1% either way, "Worse than your X" from 1% under)
+    var tip = 'Score ' + WSGEAR.scorePair(mine, vs.sc) + (mine > vs.sc ? ': under 1% better does not count' : '');
+    // a score gap as the site writes a gain: signed, 2 decimals under 0.095 (never a bare "0.0" for a real gap)
+    var d = mine - vs.sc, gap = WSGEAR.fmtGap(d);
+    if (J.v === 'same') {   // (designer 22 Dec: no "(+0.0)" beside "about the same"; the exact gain is in the hover)
+      tip = 'Score ' + WSGEAR.scorePair(mine, vs.sc) + ': ' + (d === 0 ? 'the same score' : (d > 0 ? 'under 1% better does not count' : 'within 1% is about the same') +
+        ' · ' + gap + (vs.sc > 0 ? ' (' + (d > 0 ? '+' : '') + (d / vs.sc * 100).toFixed(1) + '%)' : ''));
+      return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no" title="' + tip + '">About the same as ' + name + later + '</p></div>';
+    }
+    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + (J.v === 'down' ? 'Worse than ' : 'Not better than ') + name + later + (d ? ' <i title="' + tip + '">(' + gap + ')</i>' : '') + '</p></div>';
   }
 
   // ------------------------------------------------------------------ item page
@@ -479,7 +530,7 @@
     });
     // only the latest answer draws (5 Dec: an answer started before your game file loaded came back last and said "Fills an empty slot"
     // next to the staff you wear)
-    var upN = 0, up = function () { var n = ++upN; Promise.all([weights(), wornData()]).then(function (r) { if (r[0] && n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
+    var upN = 0, up = function () { var n = ++upN; Promise.all([verdictData(), wornData()]).then(function (r) { if (r[0] && n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
     up(); have(x);
     var refresh = function () { up(); have(x); };
     game(refresh); addEventListener('ws-files', function () { game(refresh); });
@@ -1000,133 +1051,9 @@
         (lvMine && lvMine !== B.lv ? '<button type="button" class="hq-mylv" data-mylv>Your level ' + lvMine + '</button>' : '') +
         '<span class="hd-bfrom"><span class="hd-srcl hd-from">From</span>' + BSRC.map(function (s) { return '<button type="button" class="hq-chip' + (B.src & s[0] ? ' on' : '') + '" data-src="' + s[0] + '" aria-pressed="' + !!(B.src & s[0]) + '">' + s[1] + '</button>'; }).join('') + '</span></div>';
     }
-    // can this class wear it at this level? (Gear upgrades' equipOK: armor type, mail and plate from 40, weapon skills, shields, relics,
-    // a profession the item needs, a race it is only for: the same rules as jj Gear's Best gear, scripts/best_gear.py)
-    function raceBit(m) { var r = me0().race; return !m || (r > 0 && Math.floor(m / Math.pow(2, r - 1)) % 2 === 1); }
-    function me0() { return { race: GAME && GAME.cls === B.cl ? WSGEAR.raceId(GAME.race) : 0 }; }
-    function wears(x, e, cid, L) {
-      if (e[3] && !(e[3] & CMASK[cid])) return false;
-      if (e[5] && !(GAME && +GAME.skills[SKL[e[5][0]]] > 0)) return false;   // (worn only with a profession: yours at any rank, it still grows; jj Gear's EquipOK grow)
-      if (e[6] && !raceBit(e[6])) return false;
-      if (x.c === 2) {
-        if (x.s !== 14 && (x.s === 20 || (W.wprof[cid] || []).indexOf(x.s) < 0)) return false;   // (a fishing pole is no weapon: jj Gear's canUseWeapon)
-        if (x.inv === 22 && !(DW_LV[cid] && L >= DW_LV[cid])) return false;
-        if (cid === 3 && RANGED_INV[x.inv] && !HUNT_RG[x.s]) return false;
-        // a weapon your race doesn't start with waits for its trainer (level 10, or the weapon's own trainer level)
-        var r = me0().race, st = x.s !== 14 && r && W.startw && W.startw[r] && W.startw[r][cid];
-        return !st || st.indexOf(x.s) >= 0 || L >= Math.max(GR.TRAIN_LEVEL || 10, (W.wtrain || {})[x.s] || 0);
-      }
-      if (x.inv === 16 || x.s <= 0) return true;
-      if (x.s === 6) return !!SHIELDS[cid];
-      if (RELIC[x.s]) return RELIC[x.s] === cid;
-      if (x.s >= 1 && x.s <= 4) { var m = +W.aprof[cid] || 1; if (m >= 3 && L < 40) m--; return x.s <= m; }
-      return false;
-    }
-    var KBIT = { q: 1, d: 2, t: 2, c: 4, b: 8, r: 32, v: 16 }, KORD = { q: 0, d: 1, t: 2, v: 3, c: 4, r: 5, b: 6 };   // (r: a world rare's own loot, its own Rares chip)
-    function getAt(x, e, cid, side) {   // the easiest place to get it: [level, source] (lowest level, then KORD)
-      var best = null;
-      e[4].forEach(function (s) {
-        if (!(B.src & KBIT[s[0]]) || (s[2] && s[2] !== side) || (s[3] && !(s[3] & CMASK[cid]))) return;
-        if (s[0] === 'q' && s[7] && !raceBit(s[7])) return;   // a quest only some races can take
-        if (s[0] === 'c' && s[6] && GAME && GAME.cls === B.cl && !(+GAME.skills[s[4]] > 0)) return;   // made-by-you gear: only your own professions
-        var lv = Math.max(x.rl || 0, s[1]);
-        if (!best || lv < best[0] || (lv === best[0] && KORD[s[0]] < KORD[best[1][0]])) best = [lv, s];
-      });
-      return best;
-    }
     // the list: the sim-checked picks (best.json) where this spec has them, each kept while it's open to you, else the best
-    // score among what is; with no sim list, the best score in every slot (jj Gear's Best gear does the same: ns.ShownRow)
-    var BSL = ['head', 'neck', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet', 'finger1', 'finger2', 'trinket1', 'trinket2', 'mainhand', 'offhand', 'ranged'];
-    var BINV = { head: [1], neck: [2], shoulder: [3], back: [16], chest: [5, 20], wrist: [9], hands: [10], waist: [6], legs: [7], feet: [8], finger1: [11], finger2: [11], trinket1: [12], trinket2: [12], ranged: [15, 25, 26, 28] };
-    function tableRow(L) {   // 17 ids for level L (inside the list's levels), or null
-      var t = BT && BT.T[B.cl + ':' + B.sp + ':' + (B.fa === 'A' ? 1 : 2)]; if (!t) return null;
-      L = Math.max(t.f, Math.min(t.t, L));
-      var row = t.r[t.f].slice();
-      for (var lv = t.f + 1; lv <= L; lv++) { var d = t.r[lv]; if (d) for (var k in d) row[k - 1] = d[k]; }
-      return row;
-    }
-    // a score both sides round the same way before comparing (Lua and JavaScript add the stats in another order)
-    var rs = function (v) { return Math.round(v * 1e6); };
-    function pick() {
-      var cid = CLS[B.cl], L = B.lv, side = B.fa === 'A' ? 1 : 2, me = { cls: B.cl, spec: B.sp, lv: L, race: GAME && GAME.cls === B.cl ? GAME.race : 0 };
-      var by = {}, cand = {};   // inventory type -> candidates; id -> candidate
-      Object.keys(G.i).forEach(function (id) {
-        var x = IBY[id], e = G.i[id]; if (!x || !wears(x, e, cid, L)) return;
-        var at = getAt(x, e, cid, side); if (!at || at[0] > L) return;
-        var c = { x: x, e: e, lv: at[0], s: at[1] };
-        c.sc = score(W, me, e[0], e[1], e[2], x.inv, 'main');
-        if (x.inv === 13 || x.inv === 22) c.off = score(W, me, e[0], e[1], e[2], x.inv, 'off');
-        c.off2 = c.off != null ? c.off : c.sc;   // (in the off hand: a weapon's off-hand score, a shield's or held item's own)
-        (by[x.inv] = by[x.inv] || []).push(c); cand[x.id] = c;
-      });
-      var top = function (invs, n, key, skip) {
-        var l = []; invs.forEach(function (v) { l = l.concat(by[v] || []); });
-        key = key || 'sc';
-        return l.filter(function (c) { return c[key] > 0 && !(skip && skip[c.x.id]); })
-          .sort(function (a, b) { return rs(b[key]) - rs(a[key]) || a.lv - b.lv || a.x.id - b.x.id; }).slice(0, n);
-      };
-      var rows = [], tr = tableRow(L);
-      if (tr) {
-        var got = {}, taken = {};
-        tr.forEach(function (id) { if (id) taken[id] = 1; });
-        var mh0 = tr[14] && IBY[tr[14]], two = !!(mh0 && mh0.inv === 17);
-        BSL.forEach(function (k, i) {
-          var id = tr[i], c = id && cand[id];
-          if (id && !c) {   // the list's pick isn't open to you: the best of what is, in the same weapon setup
-            var invs = k === 'mainhand' ? (two ? [17] : [13, 21]) : k === 'offhand' ? (DW_LV[cid] && L >= DW_LV[cid] ? [14, 22, 23, 13] : [14, 22, 23]) : BINV[k];
-            c = top(invs, 1, k === 'offhand' ? 'off2' : 'sc', taken)[0] || null;
-            if (c) taken[c.x.id] = 1;
-          }
-          got[k] = c || null;
-        });
-        var alt = function (k, c) { var invs = k === 'mainhand' ? (two ? [17] : [13, 21]) : k === 'offhand' ? [14, 22, 23] : BINV[k]; var sk = {}; if (c) sk[c.x.id] = 1; return top(invs, 2, 'sc', sk); };
-        BSLOT.forEach(function (s) {
-          var k = s[0].toLowerCase();
-          if (s[2].length > 1) {
-            rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: got[k + '1'], alt: alt(k + '1', got[k + '1']), pair: 0 });
-            rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: got[k + '2'], alt: [], pair: 1 });
-          } else rows.push({ name: s[0], g: s[2], c: got[k], alt: alt(k, got[k]) });
-        });
-        if (two && got.mainhand) rows.push({ name: 'Two-hand', g: [16, 17], c: got.mainhand, alt: alt('mainhand', got.mainhand) });
-        else {   // (an off-hand item with no weapon open to you yet stays: jj Gear lists it too)
-          if (got.mainhand) rows.push({ name: 'Main hand', g: [16], c: got.mainhand, alt: alt('mainhand', got.mainhand) });
-          if (got.offhand) rows.push({ name: 'Off hand', g: [17], c: got.offhand, alt: [], off: got.offhand.x.c === 2 });
-        }
-        if (got.ranged) rows.push({ name: got.ranged.x.inv === 28 ? 'Relic' : 'Ranged', g: [18], c: got.ranged, alt: alt('ranged', got.ranged) });
-        return rows;
-      }
-      BSLOT.forEach(function (s) {
-        var t = top(s[1], (s[2].length > 1 ? 2 : 1) + 2);
-        if (s[2].length > 1) {
-          rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: t[0], alt: t.slice(2, 4), pair: 0 });
-          rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: t[1], alt: [], pair: 1 });
-        } else rows.push({ name: s[0], g: s[2], c: t[0], alt: t.slice(1, 3) });
-      });
-      // weapons: every setup the spec uses (two-hander, two weapons, one-hander + shield or off-hand item), keep the best
-      var list = (SETUPS[B.cl] || {})[B.sp] || ['twohand', 'held'];
-      list = list.filter(function (k) { return k === 'dualwield' ? DW_LV[cid] && L >= DW_LV[cid] : k === 'shield' ? !!SHIELDS[cid] : true; });
-      if (!list.some(function (k) { return k !== 'twohand'; })) list.push('onehand');
-      var bestSet = null;
-      list.forEach(function (k) {
-        var r;
-        if (k === 'twohand') { var t2 = top([17], 3); r = t2[0] ? { k: k, sc: t2[0].sc, rows: [{ name: 'Two-hand', g: [16, 17], c: t2[0], alt: t2.slice(1) }] } : null; }
-        else {
-          var mh = top([13, 21], 3), offInv = k === 'dualwield' ? [13, 22] : k === 'shield' ? [14] : k === 'held' ? [14, 23] : [];
-          if (!mh[0]) return;
-          var sk = {}; sk[mh[0].x.id] = 1;
-          var oh = offInv.length ? top(offInv, 3, offInv[0] === 13 ? 'off' : 'sc', sk) : [];
-          if (offInv.length && !oh[0]) return;
-          var osc = oh[0] ? (oh[0].off != null && k === 'dualwield' ? oh[0].off : oh[0].sc) : 0;
-          r = { k: k, sc: mh[0].sc + osc, rows: [{ name: 'Main hand', g: [16], c: mh[0], alt: mh.slice(1, 3) }] };
-          if (oh[0]) r.rows.push({ name: 'Off hand', g: [17], c: oh[0], alt: oh.slice(1, 3), off: k === 'dualwield' });
-        }
-        if (r && (!bestSet || rs(r.sc) > rs(bestSet.sc))) bestSet = r;
-      });
-      if (bestSet) rows = rows.concat(bestSet.rows);
-      var rg = top([15, 25, 26, 28], 3);
-      if (rg[0]) rows.push({ name: rg[0].x.inv === 28 ? 'Relic' : 'Ranged', g: [18], c: rg[0], alt: rg.slice(1) });
-      return rows;
-    }
+    // score among what is (jj Gear's Best gear does the same: ns.ShownRow). Shared with Gear upgrades: /assets/best-pick.js
+    function pick() { return WSBEST.pick({ B: B, W: W, G: G, BT: BT, IBY: IBY, GAME: GAME }); }
     function own(id) { if (!GAME) return ''; for (var k in GAME.gear) if (GAME.gear[k] && +GAME.gear[k].id === id) return 'w'; return GAME.have[id] ? 'b' : GAME.alts[id] ? 'a' : ''; }
     var OWN = { w: 'You wear it', b: 'In your bags', a: 'On another character' };
     // owned upgrades you can use (another character's soulbound item isn't yours): id -> { w, alt, who } | null, checked once
@@ -1180,9 +1107,9 @@
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
             var lab = upLabel(sc, r.you.sc);
             var ow = lab && o !== 'w' && OWNC[c.x.id];
-            if (ow) you = '<span class="hd-yw hd-yown" title="An upgrade you already have: ' + esc(ow.w) + ' (score ' + sc.toFixed(1) + ' against ' + r.you.sc.toFixed(1) + ' for ' + wn + ')"><b class="up">▲ ' + esc(WSGEAR.ownedLabel(ow)) + '</b></span>';
-            else if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 2% of it') + '">' + TICK + 'Best</span>';
-            else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + sc.toFixed(1) + ' against ' + r.you.sc.toFixed(1) + ' for ' + wn + ', what you wear">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
+            if (ow) you = '<span class="hd-yw hd-yown" title="An upgrade you already have: ' + esc(ow.w) + ' (score ' + WSGEAR.scorePair(sc, r.you.sc) + ' for ' + wn + ')"><b class="up">▲ ' + esc(WSGEAR.ownedLabel(ow)) + '</b></span>';
+            else if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 1% of it') + '">' + TICK + 'Best</span>';
+            else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + WSGEAR.scorePair(sc, r.you.sc) + ' for ' + wn + ', what you wear">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
               '<b class="up">' + lab + '</b></a>';
           }
         }
@@ -1305,7 +1232,7 @@
         var pe = el.querySelector('.hp-price'); if (!pe || n !== HPN || !P) return;
         pe.innerHTML = nowPrice(P, x.id) ? pricePanel(x, P) : '<p class="hp-np">No auction price yet</p>';
       });
-      Promise.all([weights(), wornData()]).then(function (r) { var ue = el.querySelector('.hp-up'); if (r[0] && ue && n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1]); });
+      Promise.all([verdictData(), wornData()]).then(function (r) { var ue = el.querySelector('.hp-up'); if (r[0] && ue && n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1]); });
       var he = el.querySelector('.hp-have');
       if (GAME && he) { var k = GAME.have[x.id] || 0, a = GAME.alts[x.id] || 0; if (k || a) he.innerHTML = '<p class="hd-have">' + TICK + (k ? 'You have <b>' + nf(k) + '</b>' : 'Your other characters have <b>' + nf(a) + '</b>') + '</p>'; }
     }).catch(function () { if (n === HPN) el.innerHTML = '<p class="hp-wait">Could not load this item. Check your connection.</p>'; });
@@ -1351,7 +1278,7 @@
       return new Promise(function (ok) { game(ok); setTimeout(ok, 4000); }).then(function () {
         if (!GAME) return null;
         var sh = {}; ids.forEach(function (i) { sh[i % 100] = 1; });
-        return Promise.all([weights(), wornData()].concat(Object.keys(sh).map(function (n) {
+        return Promise.all([verdictData(), wornData()].concat(Object.keys(sh).map(function (n) {
           return fetch('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
         }))).then(function (r) {
           var W = r[0], WORN = r[1] || {}, all = {}, me = W && mySpec(W.W || {}), out = {};
@@ -1360,7 +1287,7 @@
           ids.forEach(function (id) {
             var x = all[id]; if (!x || !SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return;
             var J = judge(x, W, WORN, me);
-            if (J.lab) out[id] = { lab: J.lab, by: J.vs.e ? J.vs.e.n + (J.vs.plus ? ' and ' + J.vs.plus.n : '') : '', mine: J.mine, vsc: J.vsc, rl: x.rl || 0 };
+            if (J.lab) out[id] = { lab: J.lab, by: J.vs.e ? J.vs.e.n + (J.vs.plus ? ' and ' + J.vs.plus.n : '') : '', mine: J.mine, vsc: J.vsc, rl: (J.c && J.c.level) || x.rl || 0 };   // (rl: the level it is scored at, when you can wear it)
           });
           return { me: me, ups: out };
         });
