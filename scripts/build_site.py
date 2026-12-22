@@ -582,7 +582,7 @@ def build_home(updates):
 HOME_FIRST = """<script>try { (function (L, q) { var t = q('.ws-top'), h = q('.ws-h'), d = q('.ws-lead'), J = function (k) { return JSON.parse(L.getItem(k) || '{}') || {}; }, o = J('ws.top'), c = J('wf-char');
 t.t0 = [h.textContent, d.textContent];
 if (J('ws.files').snap) { t.classList.add('has-char'); q('.ws-top-char').hidden = false; q('.ws-top-main').appendChild(q('.ws-start')); if (o.k) { h.textContent = o.h; d.textContent = o.lead; } }
-else if (c.cls && +c.level) { h.textContent = 'Level ' + +c.level + ' ' + c.cls.charAt(0) + c.cls.slice(1).toLowerCase(); d.textContent = 'Your quests, gear and gold.'; }
+else if (c.cls && +c.level) { t.classList.add('set'); h.textContent = 'Level ' + +c.level + ' ' + c.cls.charAt(0) + c.cls.slice(1).toLowerCase(); d.textContent = 'Your quests, gear and gold.'; }
 })(localStorage, function (s) { return document.querySelector(s); }); } catch (e) {}</script>
 """
 

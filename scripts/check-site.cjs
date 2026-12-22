@@ -3836,6 +3836,17 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         okp ? ok('alive', '/', `${w}px: ${p1 ? 'pointing shows a class, ' : ''}a click picks it and ends the round, the button changes the title in place`) : fail('alive', '/', `${w}px, picking ${c}: ` + JSON.stringify({ f, p1, p2, p3, p4, p5 }));
         await pg.context().close();
       }
+      // on a phone no title runs across a face (22 Dec, Paladin). FACE: where the faces are in each class's picture, as parts of its width and height
+      { const FACE = { WARRIOR: [.83, .1, .9, .25], PALADIN: [.84, .14, .905, .3], HUNTER: [.84, .065, .99, .41], ROGUE: [.85, .05, .935, .31], PRIEST: [.9, .09, .94, .17], SHAMAN: [.78, .09, .845, .245], MAGE: [.895, .05, .965, .28], WARLOCK: [.9, .11, .98, .27], DRUID: [.83, .22, .92, .42] }, hit = [];
+        for (const w of [320, 390, 430, 641, 768]) { pg = await nv(w, 844);
+          for (const c of Object.keys(FACE)) { await pg.click(`[data-c="${c}"]`); await art(pg, c); const o = await pg.evaluate(f => { const a = document.querySelector('.ws-scene:not(.out) .ws-scene-art').getBoundingClientRect(), W = Math.max(a.width, a.height * 1612 / 774), H = W * 774 / 1612, k = innerWidth > 640 ? 1 : a.height / H, x = a.right - W * k, r = document.createRange(); r.selectNodeContents(document.querySelector('.ws-h'));
+              const F = [x + f[0] * W * k, a.top + f[1] * H * k, x + f[2] * W * k, a.top + f[3] * H * k]; return [...r.getClientRects()].some(t => t.right > F[0] && t.left < F[2] && t.bottom - 6 > F[1] && t.top + 6 < F[3]); }, FACE[c]); if (o) hit.push(c + ' ' + w); }
+          await pg.context().close(); }
+        !hit.length ? ok('alive', '/', 'no title runs across a face, nine classes from 320 to 768px') : fail('alive', '/', 'title across a face: ' + hit.join(', ')); }
+      // coming back with a class picked: no empty room where the picker was
+      for (const [w, h] of [[1440, 900], [768, 900], [390, 844]]) { pg = await nv(w, h, { char: '{"level":24,"cls":"PALADIN"}' }); const g = await pg.evaluate(() => Math.round(document.querySelector('.ws-start h2').getBoundingClientRect().top - document.querySelector('.ws-lead').getBoundingClientRect().bottom));
+        await pg.click('.ws-chg'); const fits = await pg.evaluate(() => document.querySelector('.ws-start').getBoundingClientRect().top - document.querySelector('.ws-pgo').getBoundingClientRect().bottom); await pg.context().close();
+        g > 10 && g < 90 && fits > 10 ? ok('alive', '/', `${w}px: back with a class picked, the steps start ${g}px under the title; Change makes room again`) : fail('alive', '/', `${w}px: ${g}px between the title and the steps, ${fits}px under the picker`); }
       // the keyboard: arrows move, Enter picks, Enter in the Level box is the button
       pg = await nv(1440, 900); await pg.focus('[data-c="WARRIOR"]'); await pg.keyboard.press('ArrowRight'); await pg.keyboard.press('ArrowRight'); const k1 = await art(pg, 'HUNTER');
       await pg.keyboard.press('Enter'); const k2 = await top(pg); await pg.keyboard.type('31'); await pg.keyboard.press('Enter'); await pg.clock.runFor(500); const k3 = await top(pg); await pg.context().close();

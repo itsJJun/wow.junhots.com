@@ -870,11 +870,16 @@ html.ws-site .ws-top .ws-pcs button[role="radio"][data-c] { background: none !im
 .ws-pgo { display: flex; align-items: center; gap: 16px; } .ws-pgo label { display: flex; align-items: center; gap: 10px; }
 .ws-pgo input, .ws-pgo .ws-fbtn { height: 36px; box-sizing: border-box; border-radius: 7px; } .ws-pgo .ws-fbtn { padding: 0 16px; font-weight: 600; }
 .ws-pgo .ws-fbtn:not(.main) { background: rgba(13,11,9,.45); border-color: var(--gold-line); } .ws-pgo .ws-fbtn.main { background: #e0a54c; border-color: #e0a54c; color: #1c1406; }   /* the same on the light page: the scene is dark on both */
+.ws-top.set:not(.has-char) { height: 196px; }   /* back with a class picked: only the title, so no room for the picker */
 @media (max-width: 1000px) {   /* the words stand on the art: a soft shade under them */
+  .ws-top.has-scene:not(.has-char) h1.ws-h { max-width: 420px; }   /* (two lines, clear of the figure) */
   .ws-top.has-scene:not(.has-char) .ws-top-main::before { content: ""; position: absolute; z-index: -1; inset: -34px 0 -10px 50%; width: calc(100vw - var(--ws-sw)); transform: translateX(-50%); background: linear-gradient(180deg, transparent, rgba(0,0,0,.6) 40px, rgba(0,0,0,.6) calc(100% - 50px), transparent); }
 }
 @media (max-width: 640px) {
-  .ws-top.has-scene:not(.has-char) { height: 360px; padding-top: 52px; }
+  .ws-top.has-scene:not(.has-char) { height: 392px; padding-top: 84px; } .ws-top.set.has-scene:not(.has-char) { height: 164px; }
+  /* the picture is a band over the words: every face stands above the title, whatever the class (--up: how far its picture moves up) */
+  .ws-top.has-scene:not(.has-char) .ws-scene-art { top: calc(-14px - var(--up, 0px)); bottom: auto; height: 330px; background-size: auto 100%; -webkit-mask-image: linear-gradient(180deg, #000 calc(106px + var(--up, 0px)), rgba(0,0,0,.3) calc(160px + var(--up, 0px)), transparent 96%); mask-image: linear-gradient(180deg, #000 calc(106px + var(--up, 0px)), rgba(0,0,0,.3) calc(160px + var(--up, 0px)), transparent 96%); }
+  .ws-scene[data-k="hunter-beastmastery"] { --up: 14px; } .ws-scene[data-k="druid-feral"] { --up: 28px; }
   .ws-pcs { gap: 0; margin: 6px -2px 14px; } html.ws-site .ws-pcs button { flex: 1 1 0; width: auto; min-width: 0; height: 44px; display: grid; place-items: center; } .ws-pcs img { width: min(36px, 100% - 4px); }
   .ws-top .ws-pick { margin-top: 20px; } .ws-pgo { justify-content: space-between; } html.ws-site .ws-pgo :is(input, .ws-fbtn) { height: 44px; }
 }

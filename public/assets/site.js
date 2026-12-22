@@ -1006,7 +1006,7 @@
     if (!top.t0) top.t0 = [hd.textContent, ld.textContent];
     if (!own) { hd.textContent = cls && lvl ? 'Level ' + lvl + ' ' + cls : top.t0[0]; ld.textContent = cls && lvl ? 'Your quests, gear and gold.' : top.t0[1]; }
     if (!cls || !lvl) {   // ask once: class + level (saved to My character, which every tool reads)
-      pick.hidden = false;
+      pick.hidden = false; top.classList.remove('set');   // (set: picked on an earlier visit, a shorter top; right after the pick the page stays still)
       pick.innerHTML = '<div class="ws-pcn" id="wsPcn">Pick your class</div><div class="ws-pcs" role="radiogroup" aria-labelledby="wsPcn">' + CLASSES.map(function (x) {
         return '<button type="button" role="radio" data-c="' + x[0] + '" aria-label="' + x[1] + '"><img src="/assets/icons/classicon_' + x[0].toLowerCase() + '.webp" alt="" width="44" height="44"></button>'; }).join('') +
         '</div><div class="ws-pgo"><label>Level <input data-l type="number" min="1" max="60" inputmode="numeric" value="' + (lvl || '') + '"></label><button type="button" class="ws-fbtn" data-go title="Saved in your browser">Show my steps</button></div>';
@@ -1074,7 +1074,7 @@
     im.onload = function () {
       if (top.dataset.scene !== k) return;
       var old = $('.ws-scene:not(.out)', top), el = document.createElement('div'), m = '';
-      el.className = 'ws-scene'; el.setAttribute('aria-hidden', 'true');
+      el.className = 'ws-scene'; el.dataset.k = k; el.setAttribute('aria-hidden', 'true');
       // 14 at most: nine around the character (behind it), five by the art's figure at the right; none where the words are
       for (var i = 0; i < 14; i++) {
         var x = i < 9 ? (top.classList.contains('has-char') ? 3 : 42) + i * 3.7 + Math.random() * 2 : 77 + (i - 9) * 4.6 + Math.random() * 2, d = 8 + Math.random() * 6;
