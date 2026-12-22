@@ -129,7 +129,7 @@
       '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text, QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: straight lines from our travel data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
       '</div><div class="hq-menu" role="menu" hidden></div><div class="hq-toast" role="status" hidden></div>';
     root.innerHTML = h;
-    document.title = q.n + ' · Quest · WoW Forever';
+    document.title = q.n + ' · Quest · WoW Forever · jjWoW';
     wireFind(); drawWorld();
     document.querySelectorAll('[data-chall]').forEach(function (b) { b.addEventListener('click', function () {
       var l = document.getElementById('hqChain'), c = l.classList.toggle('clip'), all = document.querySelector('.hq-call');

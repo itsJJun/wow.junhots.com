@@ -798,7 +798,7 @@ def build_quest():
             '<link rel="stylesheet" href="/assets/quest.css">\n<script src="/assets/quest.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'quest'), exist_ok=True)
     open(os.path.join(PUB, 'quest/index.html'), 'w').write(
-        own_page('/quest/', 'Quests · WoW Forever', 'Every quest on WoW Forever: where to go, each step on a map, drops, rewards and the chain.',
+        own_page('/quest/', 'Quests · WoW Forever · jjWoW', 'Every quest on WoW Forever: where to go, each step on a map, drops, rewards and the chain.',
                  body, active_top='quest', og='/assets/og/quests.jpg'))
 
 
@@ -807,8 +807,8 @@ def build_db():
     (src/dbpage.js), /item/<id>/<slug> and /recipe/<id>/<slug>. Drawn by /assets/db.js from /item/data/ and /recipe/data/
     (scripts/db_pages.py, run by hand when the game data changes: it reads project files the CI doesn't have)."""
     for kind, title, desc, og in (
-            ('item', 'Items · WoW Forever', 'Every item on WoW Forever: where it drops, who sells it, what it is for, and its auction price today.', '/assets/og/items.jpg'),
-            ('recipe', 'Recipes · WoW Forever', 'Every recipe on WoW Forever: cost to craft and profit at today\'s auction prices, and how to learn it.', '/assets/og/recipes.jpg')):
+            ('item', 'Items · WoW Forever · jjWoW', 'Every item on WoW Forever: where it drops, who sells it, what it is for, and its auction price today.', '/assets/og/items.jpg'),
+            ('recipe', 'Recipes · WoW Forever · jjWoW', 'Every recipe on WoW Forever: cost to craft and profit at today\'s auction prices, and how to learn it.', '/assets/og/recipes.jpg')):
         body = ('<div id="dbp" class="hq-root"><div class="hq"><p class="hq-q">Loading…</p></div></div>\n'
                 '<link rel="stylesheet" href="/assets/quest.css">\n<link rel="stylesheet" href="/assets/db.css">\n'
                 '<script src="/assets/trend.js" defer></script>\n<script src="/assets/gear-score.js" defer></script>\n' + ('<script src="/assets/best-pick.js" defer></script>\n' if kind == 'item' else '') + '<script src="/assets/db.js" defer></script>')
@@ -823,7 +823,7 @@ def build_gather():
             '<link rel="stylesheet" href="/assets/gather.css">\n<script src="/assets/mapbase.js" defer></script>\n<script src="/assets/gather.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'gathering-map'), exist_ok=True)
     open(os.path.join(PUB, 'gathering-map/index.html'), 'w').write(
-        own_page('/gathering-map/', 'Gathering map · WoW Forever', 'Every herb and ore spot on WoW Forever, zone by zone: coloured by your skill, '
+        own_page('/gathering-map/', 'Gathering map · WoW Forever · jjWoW', 'Every herb and ore spot on WoW Forever, zone by zone: coloured by your skill, '
                  'today\'s auction price, the best zones for you, and the real ground when you zoom in.', body, active_top='gather'))
 
 
@@ -838,7 +838,7 @@ def build_crates():
             '<script src="/assets/trend.js" defer></script>\n<script src="/assets/crates.js" defer></script>\n<script src="/assets/db.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'waylaid-crates'), exist_ok=True)
     open(os.path.join(PUB, 'waylaid-crates/index.html'), 'w').write(own_page(
-        '/waylaid-crates/', 'Waylaid Crates · WoW Forever', 'Every Waylaid Crate on WoW Forever: the bundles each one takes, what they cost you at '
+        '/waylaid-crates/', 'Waylaid Crates · WoW Forever · jjWoW', 'Every Waylaid Crate on WoW Forever: the bundles each one takes, what they cost you at '
         'today\'s auction prices, the cheapest one to fill, and where to hand it in for Merchant\'s Favor.', body, active_top='crates'))
 
 
@@ -848,7 +848,7 @@ def build_spells():
     body = ('<div id="cs" class="cs"><p class="cs-meta">Loading the spells…</p></div>\n'
             '<link rel="stylesheet" href="/assets/spells.css">\n<script src="/assets/spells.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'class-spells'), exist_ok=True)
-    page = own_page('/class-spells/', 'Class spells · WoW Forever', 'Every class spell on WoW Forever: what each rank does, what the trainer charges, '
+    page = own_page('/class-spells/', 'Class spells · WoW Forever · jjWoW', 'Every class spell on WoW Forever: what each rank does, what the trainer charges, '
                     'and what changed from Classic.', body, active_top='spells')
     # the class icon in its ring is drawn by the title (spells.js); the faded zone art of its home card group goes behind
     open(os.path.join(PUB, 'class-spells/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
@@ -860,7 +860,7 @@ def build_who():
     body = ('<div id="who" class="wh"><p class="wh-meta">Loading the census…</p></div>\n'
             '<link rel="stylesheet" href="/assets/who.css">\n<script src="/assets/who.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'census'), exist_ok=True)
-    page = own_page('/census/', 'Who plays WoW Forever · census', 'Who plays WoW Forever: how many characters of each class and race, '
+    page = own_page('/census/', 'Who plays WoW Forever · census · jjWoW', 'Who plays WoW Forever: how many characters of each class and race, '
                     'Horde against Alliance, and how they spread over the levels. Refreshed daily.', body, active_top='who')
     open(os.path.join(PUB, 'census/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
 
@@ -871,7 +871,7 @@ def build_rares():
     body = ('<div id="rr" class="rr"><p class="rr-meta">Loading the rares…</p></div>\n'
             '<link rel="stylesheet" href="/assets/rares.css">\n<script src="/assets/gear-score.js" defer></script>\n<script src="/assets/rares.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'rares'), exist_ok=True)
-    page = own_page('/rares/', 'Rares · WoW Forever', 'Every rare and rare elite on WoW Forever, zone by zone: every spot each one can be at, '
+    page = own_page('/rares/', 'Rares · WoW Forever · jjWoW', 'Every rare and rare elite on WoW Forever, zone by zone: every spot each one can be at, '
                     'its level, and the loot only it drops. The new Forever rares too.', body, active_top='rares')
     open(os.path.join(PUB, 'rares/index.html'), 'w').write(add_art(page, CAT_OF.get('route')))
 
@@ -889,7 +889,7 @@ def build_class_guides():
         body = ('<div id="cg" class="cg" data-src="/%s-guide/data/guide.json"><p class="cg-meta">Loading the %s guide…</p></div>\n' % (cg, cn) +
                 '<link rel="preload" href="/%s-guide/data/guide.json" as="fetch" crossorigin>\n' % cg +
                 '<link rel="stylesheet" href="/assets/class-guide.css">\n<script src="/assets/class-guide.js" defer></script>')
-        page = own_page('/%s-guide/' % cg, '%s leveling guide · WoW Forever' % cn, 'WoW Forever %s leveling guide: your talent point at every level, '
+        page = own_page('/%s-guide/' % cg, '%s leveling guide · WoW Forever · jjWoW' % cn, 'WoW Forever %s leveling guide: your talent point at every level, '
                         'what to train, your best weapon, %s, racials and how to fight, from the game\'s own files.' % (cn, 'your pet' if cg == 'hunter' else 'what to keep up'), body, active_top=cg + '-guide')
         open(os.path.join(PUB, cg + '-guide/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
 
@@ -901,7 +901,7 @@ def build_hunter_pets():
     body = ('<div id="hp" class="rr hp"><p class="rr-meta">Loading the hunter pets…</p></div>\n'
             '<link rel="stylesheet" href="/assets/rares.css">\n<link rel="stylesheet" href="/assets/hunter-pets.css">\n<script src="/assets/hunter-pets.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'hunter-pets'), exist_ok=True)
-    page = own_page('/hunter-pets/', 'Hunter pets · WoW Forever', 'Every tameable beast on WoW Forever: what your pet can learn at your level, '
+    page = own_page('/hunter-pets/', 'Hunter pets · WoW Forever · jjWoW', 'Every tameable beast on WoW Forever: what your pet can learn at your level, '
                     'which beast teaches each rank and where to tame it, and what Forever changed from Classic.', body, active_top='pets')
     open(os.path.join(PUB, 'hunter-pets/index.html'), 'w').write(add_art(page, CAT_OF.get('demons')))
 
@@ -914,7 +914,7 @@ def build_world():
     body = ('<div id="wm" class="gm wm"><p class="gm-meta">Loading the map…</p></div>\n'
             '<link rel="stylesheet" href="/assets/gather.css">\n<link rel="stylesheet" href="/assets/world.css">\n<script src="/assets/mapbase.js" defer></script>\n<script src="/assets/world.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'world-map'), exist_ok=True)
-    page = own_page('/world-map/', 'World map · WoW Forever', 'One map of WoW Forever: every flight route, boat, zeppelin and the tram, dungeons, '
+    page = own_page('/world-map/', 'World map · WoW Forever · jjWoW', 'One map of WoW Forever: every flight route, boat, zeppelin and the tram, dungeons, '
                     'quest givers, rares, innkeepers, bankers and every trainer. Your faction only, and a link that keeps what you picked.', body, active_top='world')
     open(os.path.join(PUB, 'world-map/index.html'), 'w').write(add_art(page, CAT_OF.get('route')))
 
@@ -926,7 +926,7 @@ def build_ah():
     body = ('<div id="ah" class="ah"><p class="ah-lead">Loading the auction house…</p></div>\n'
             '<link rel="stylesheet" href="/assets/ah.css">\n<script src="/assets/trend.js" defer></script>\n<script src="/assets/ah.js" defer></script>')
     os.makedirs(os.path.join(PUB, 'auction-house'), exist_ok=True)
-    page = own_page('/auction-house/', 'Auction house prices · WoW Forever', 'Everything on the WoW Forever auction house right now, every realm type and '
+    page = own_page('/auction-house/', 'Auction house prices · WoW Forever · jjWoW', 'Everything on the WoW Forever auction house right now, every realm type and '
                     'faction: the cheapest price, its usual price, a 14 day line and the cheapest listings. New prices every hour.', body, active_top='ah')
     open(os.path.join(PUB, 'auction-house/index.html'), 'w').write(add_art(page, CAT_OF.get('tailoring')))
 

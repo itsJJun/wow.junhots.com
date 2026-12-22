@@ -1,5 +1,5 @@
 /* Auction house (/auction-house/, 5 Dec): everything listed on one auction house, in the game's categories. Hearthlight look, like Who plays. */
-.ah { --gink:#ece2cc; --gbody:#c4b8a1; --gquiet:#a0947f; --gfaint:#7a7060; --grule:#3a3027; --ghov:#1a1510; --gfield:#0d0b09; --gpan:#14110d;
+.ah { --gink:#ece2cc; --gbody:#c4b8a1; --gquiet:#a0947f; --gfaint:#8f8471; --grule:#3a3027; --ghov:#1a1510; --gfield:#0d0b09; --gpan:#14110d;
   --ease: cubic-bezier(.4,0,.2,1); --dn:#7fd36a; --up:#e8a35c; --lo:#6fa8e8;
   display: grid; gap: 14px; color: var(--gbody); font-variant-numeric: tabular-nums; }
 .ah b { color: var(--gink); font-weight: 600; }
@@ -26,7 +26,7 @@
 .ah-seg button[data-v="A"][aria-selected="true"] { color: #b9d6ff; box-shadow: inset 0 0 0 1px #2c4f7a, inset 0 -2px 0 #3f7fc8, 0 1px 0 #000; }
 .ah-seg button[data-v="N"][aria-selected="true"] { color: #c8eab0; box-shadow: inset 0 0 0 1px #3d5a2a, inset 0 -2px 0 #6f9f45, 0 1px 0 #000; }
 .ah-seg button:focus-visible, .ah button:focus-visible, .ah input:focus-visible, .ah select:focus-visible, .ah-t tr:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
-.ah-hint { font-size: 12.5px; color: var(--gfaint); }
+.ah-hint { font-size: 12.5px; color: #a89c86; }
 /* three columns: categories, list, item */
 .ah-body { display: grid; grid-template-columns: 200px minmax(0, 1fr) 304px; gap: 18px; align-items: start; }
 .ah-left { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow: auto; scrollbar-width: thin; }
@@ -47,7 +47,8 @@
 .ah-cat em, .ah-sub em { margin-left: auto; font: 500 11.5px Inter, system-ui, sans-serif; font-style: normal; color: var(--gfaint); }
 .ah-cat:hover, .ah-sub:hover { color: var(--gink); background: var(--ghov); }
 .ah-cat:active, .ah-sub:active { transform: translateY(1px); }
-.ah-cat.on, .ah-sub.on { color: #ffe3a8; background: linear-gradient(90deg, #3a2a17, #241a1000); box-shadow: inset 2px 0 0 #e8c170; }
+/* picked = the site's bronze tint (site.css button.on), never a side bar (designer, 22 Dec); its count a step brighter on the tint */
+.ah-cat.on em, .ah-sub.on em { color: var(--gbody); }
 .ah-cat.open { color: var(--gink); }
 .ah-cico { width: 22px; height: 22px; border-radius: 4px; flex: none; box-shadow: 0 0 0 1px #000, 0 0 0 2px #3a3027; }
 .ah-cico.all { background: radial-gradient(circle at 50% 40%, #f4dc9a, #b8894d 55%, #5c3f1c); }
@@ -92,7 +93,7 @@
 .ah-t td { padding: 5px 10px; text-align: right; border-top: 1px solid #ffffff07; white-space: nowrap; }
 .ah-t tbody tr { cursor: pointer; transition: background-color .12s var(--ease); }
 .ah-t tbody tr:hover { background: var(--ghov); }
-.ah-t tbody tr.cur, .ah-t tbody tr.sel { background: linear-gradient(90deg, #3a2a1766, #241a1022); box-shadow: inset 2px 0 0 #e8c170; }
+.ah-t tbody tr.cur, .ah-t tbody tr.sel { background: #e0a54c2b; }
 .ah-t td.w-n { width: 100%; white-space: normal; padding-left: 8px; }
 .ah-it { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .ah-nm { font-weight: 600; line-height: 1.25; }
@@ -197,15 +198,15 @@
 }
 /* light theme */
 html.ws-site[data-theme="light"] .ah { --gink: var(--ink); --gbody: color-mix(in srgb, var(--ink) 82%, var(--muted)); --gquiet: var(--muted); --gfaint: var(--muted);
-  --grule: var(--line); --ghov: var(--raised); --gfield: var(--panel); --gpan: var(--panel); --dn: #2d8a3e; --up: #b4561a; --lo: #2f74c0; }
+  --grule: var(--line); --ghov: var(--raised); --gfield: var(--panel); --gpan: var(--panel); --dn: #1b6028; --up: #94430f; --lo: #2f74c0; }
 html.ws-site[data-theme="light"] .ah-head h1 { color: var(--ink) !important; text-shadow: none; }
-html.ws-site[data-theme="light"] .ah .q1t { color: var(--ink); } html.ws-site[data-theme="light"] .ah .q2t { color: #138a00; } html.ws-site[data-theme="light"] .ah .q3t { color: #1f5fbf; }
+html.ws-site[data-theme="light"] .ah .q1t { color: var(--ink); } html.ws-site[data-theme="light"] .ah .q2t { color: #0f6e00; } html.ws-site[data-theme="light"] .ah .q3t { color: #1f5fbf; }
 html.ws-site[data-theme="light"] .ah .q4t { color: #7b2fb5; } html.ws-site[data-theme="light"] .ah .q5t { color: #b35a00; } html.ws-site[data-theme="light"] .ah .q0t { color: #6e6e6e; }
 html.ws-site[data-theme="light"] .ah .ah-tt .q1t { color: #fff; } html.ws-site[data-theme="light"] .ah .ah-tt .q2t { color: #1eff00; } html.ws-site[data-theme="light"] .ah .ah-tt .q3t { color: #3d94ff; }
 html.ws-site[data-theme="light"] .ah .ah-tt .q4t { color: #c27cf2; } html.ws-site[data-theme="light"] .ah .ah-tt .q0t { color: #9d9d9d; }
-html.ws-site[data-theme="light"] .ah-seg button[aria-selected="true"], html.ws-site[data-theme="light"] .ah-cat.on, html.ws-site[data-theme="light"] .ah-sub.on {
+html.ws-site[data-theme="light"] .ah-seg button[aria-selected="true"] {
   color: var(--ink); background: color-mix(in srgb, #8e6427 16%, var(--panel)); box-shadow: inset 0 0 0 1px #8e6427; }
-html.ws-site[data-theme="light"] .ah-cat.on, html.ws-site[data-theme="light"] .ah-sub.on { box-shadow: inset 2px 0 0 #8e6427; }
+html.ws-site[data-theme="light"] .ah-hint { color: var(--muted); } html.ws-site[data-theme="light"] .ah-cnow { color: #8e6427; }
 html.ws-site[data-theme="light"] .ah-seg button[data-v="H"][aria-selected="true"] { color: #8a2a21; box-shadow: inset 0 0 0 1px #c0473b, inset 0 -2px 0 #c0473b; }
 html.ws-site[data-theme="light"] .ah-seg button[data-v="A"][aria-selected="true"] { color: #234f86; box-shadow: inset 0 0 0 1px #3f7fc8, inset 0 -2px 0 #3f7fc8; }
 html.ws-site[data-theme="light"] .ah-seg button[data-v="N"][aria-selected="true"] { color: #3d5a1f; box-shadow: inset 0 0 0 1px #6f9f45, inset 0 -2px 0 #6f9f45; }
@@ -213,7 +214,7 @@ html.ws-site[data-theme="light"] .ah-chip.on { color: #1f6b2c; background: #2d8a
 html.ws-site[data-theme="light"] .ah-t th { background: var(--raised); color: var(--muted); }
 html.ws-site[data-theme="light"] .ah-t th.on { color: #8e6427; }
 html.ws-site[data-theme="light"] .ah-t td { border-top-color: var(--line); }
-html.ws-site[data-theme="light"] .ah-t tbody tr.cur, html.ws-site[data-theme="light"] .ah-t tbody tr.sel { background: linear-gradient(90deg, #8e64271c, transparent); box-shadow: inset 2px 0 0 #8e6427; }
+html.ws-site[data-theme="light"] .ah-t tbody tr.cur, html.ws-site[data-theme="light"] .ah-t tbody tr.sel { background: color-mix(in srgb, #8e6427 16%, var(--panel)); }
 html.ws-site[data-theme="light"] .ah-vs.dn { background: #2d8a3e14; } html.ws-site[data-theme="light"] .ah-vs.up { background: #b4561a12; }
 html.ws-site[data-theme="light"] .ah-sp path { stroke: #9a8d77; } html.ws-site[data-theme="light"] .ah-sp circle { fill: #8e6427; }
 html.ws-site[data-theme="light"] .ah-sp.dn path { stroke: #2d8a3e; } html.ws-site[data-theme="light"] .ah-sp.dn circle { fill: #2d8a3e; }

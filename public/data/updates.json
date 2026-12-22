@@ -34,6 +34,14 @@
     "linkText": "See the route"
   },
   {
+    "date": "2026-12-22",
+    "kind": "fix",
+    "title": "Auction house and Home easier to read",
+    "text": "On the Auction house page the small text is brighter and the item you picked is tinted across its whole row. On Home the three starting steps line up. On phones the Level boxes are the same height as the boxes beside them.",
+    "link": "/auction-house/",
+    "linkText": "Open the Auction house"
+  },
+  {
     "date": "2026-12-21",
     "kind": "new",
     "title": "The site is now jjWoW, the addons are jj Guide, jj Map and friends",
