@@ -40,6 +40,7 @@
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   oldprice every auction house price is today's: with a feed where all things cost 77s 77c nothing else is shown (22 Dec: Enchants'
 //            formulas, Craft finder's recipes and sale speed, "of the Bear" gear stood still for a month); live: the prices are under a day old
+//   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
@@ -4552,6 +4553,65 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const a = await age('api/bliz?h=us-113'), b = await age('api/blizh?h=us-113');
       a < 24 && b < 24 ? ok('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h`) : fail('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h: the price job has stopped`);
     }
+  }
+
+  // ---- phonefit: what opens on a phone fits the phone, and quest, item and recipe pages line up (22 Dec, designer's list line-up-1222/NEXT.md
+  // and the coordinator: Craft finder's opened recipe was cut at the right edge, its cost showed only the gold; a recipe's auction house price
+  // lost its coins; "Where to find" stuck out over the edge; a quest step's facts were squeezed into half the width) ----
+  console.log('phonefit: opened rows fit a phone; quest, item and recipe pages line up');
+  {
+    const said = (p, bad, what) => bad.length ? fail('phonefit', '/' + p, bad.slice(0, 5).join(' | ')) : ok('phonefit', '/' + p, what);
+    const at = async (p, w, prep) => { const c = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: w < 900, hasTouch: w < 900 }); if (prep) await c.addInitScript(prep); const pg = await c.newPage(); await pg.goto(BASE + p, { waitUntil: 'load' }); return pg; };
+    // nothing with words, no box and no table passes the page's 16 px side padding (frames may draw 2 px outside); rows to swipe are left out
+    const past = pg => pg.evaluate(() => { const W = document.documentElement.clientWidth, o = [];
+      for (const e of document.querySelectorAll('main *, body > .wrap *')) {
+        const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.width >= W - 1) continue;
+        if (e.closest('svg, .ws-tabs, .ws-head, nav, .hq-world, .hq-map, .ws-npc-map, .ws-npc-pic, .hq-card, [hidden], [aria-hidden=true]') || getComputedStyle(e).visibility === 'hidden') continue;
+        if (r.right > W - 13.5) o.push(e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + ' ends at ' + Math.round(r.right) + ' of ' + W + ' "' + (e.innerText || '').slice(0, 24).replace(/\s+/g, ' ') + '"'); }
+      for (const e of document.querySelectorAll('.tbl-wrap, .tblwrap')) if (e.scrollWidth > e.clientWidth + 1) o.push('a table ' + e.scrollWidth + ' px wide in ' + e.clientWidth);
+      return o; });
+    const cutCoins = pg => pg.evaluate(() => [...document.querySelectorAll('main .coin, body > .wrap .coin')].filter(e => { const r = e.getBoundingClientRect(); if (!r.width) return false; let q = e.parentElement; while (q && q !== document.body) { if (getComputedStyle(q).overflowX !== 'visible' && r.right > q.getBoundingClientRect().right + 1) return true; q = q.parentElement; } return false; }).map(e => 'coins cut: ' + e.closest('tr, li, div').innerText.slice(0, 40).replace(/\s+/g, ' ')));
+    await Promise.all([
+      ...[390, 820, 1100].map(async w => {   // Craft finder: the list, then a recipe opened
+        const p = 'tailoring-finder/', pg = await at(p, w, () => { try { localStorage.setItem('tailor-finder-v1', JSON.stringify({ prof: 'tailoring', affordOnly: false, hideLoss: false })); } catch (e) {} });
+        await pg.waitForFunction(() => !document.querySelector('.ws-wait') && document.querySelectorAll('#rows tr[data-id]').length > 3, null, { timeout: 25000 }).catch(() => 0); await pg.waitForTimeout(800);
+        await pg.locator('#rows tr[data-id] .rmeta').nth(1).click(); await pg.waitForTimeout(900);
+        const n = await pg.locator('#rows tr.detail').count(), bad = (n ? [] : ['no recipe opened']).concat(await past(pg), await cutCoins(pg));
+        if (w === 390) { const f = await pg.evaluate(() => { const s = document.querySelector('#rows svg.mini'); if (!s) return null; const v = s.getBoundingClientRect(), t = [...s.querySelectorAll('text')].filter(e => { const r = e.getBoundingClientRect(); return r.left < v.left - 1 || r.right > v.right + 1; }).map(e => e.textContent); return { px: v.width / s.viewBox.baseVal.width * 11, t }; });
+          if (f && f.px < 9.5) bad.push('the chart\'s words are ' + f.px.toFixed(1) + ' px'); if (f && f.t.length) bad.push('the chart cuts "' + f.t[0] + '"'); }
+        said(p, bad, `an opened recipe fits at ${w} px`); await pg.context().close();
+      }),
+      (async () => {   // Profession leveling's shopping list: cost and Buy now / Wait are on the screen
+        const p = 'profession-leveling/', pg = await at(p, 390); await pg.waitForFunction(() => document.querySelectorAll('#shop tbody tr').length > 3, null, { timeout: 40000 }).catch(() => 0);
+        await pg.evaluate(() => { if (!document.querySelector('#shop').offsetHeight) document.querySelector('#shopH').click(); }); await pg.waitForTimeout(900);
+        const n = await pg.evaluate(() => [...document.querySelectorAll('#shop tbody tr:not(.partrow) td:nth-child(7)')].filter(e => e.offsetWidth && e.getBoundingClientRect().right <= innerWidth - 14).length);
+        said(p, (n > 3 ? [] : ['the cost of a material is not on the screen (' + n + ' rows)']).concat(await past(pg), await cutCoins(pg)), 'the shopping list fits at 390 px, ' + n + ' costs in view'); await pg.context().close();
+      })(),
+      ...['quest/6569', 'quest/8767', 'recipe/7751', 'item/16309', 'item/2589'].map(async p => {
+        const pg = await at(p, 390); await pg.waitForSelector('.hq-s, .hd-box', { timeout: 20000 }).catch(() => 0); await pg.waitForTimeout(3500); const bad = (await past(pg)).concat(await cutCoins(pg));
+        bad.push(...await pg.evaluate(() => { const o = [], b = e => e.getBoundingClientRect(), W = innerWidth;
+          document.querySelectorAll('.hq-s').forEach(s => { const m = s.querySelector('.hq-map'), h = s.querySelector('h3'), u = s.querySelector('ul'); if (m && (b(m).width < W - 34 || b(m).bottom > b(h).top)) o.push('a step\'s map is not on top at full width'); if (u && u.children.length && b(u).width < W * .7) o.push('a step\'s facts are only ' + Math.round(b(u).width) + ' px wide'); });
+          document.querySelectorAll('.hq-pin').forEach(i => { const c = getComputedStyle(i), d = b(i); if (Math.abs(d.width - d.height) > 1 || (d.height > 30 && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || (c.backgroundImage !== 'none' && !/^2\dpx/.test(c.backgroundSize))))) o.push('a map pin is drawn ' + d.width + ' x ' + d.height + ' px'); });
+          const m = document.querySelector('.ws-npc-inl'), l = document.querySelector('.hd-vend .hd-rows'); if (m && l && (Math.abs(b(m).left - b(l).left) > 1 || Math.abs(b(m).right - b(l).right) > 1)) o.push('the "Where to find" frame is not on the list\'s edges');
+          return o; }));
+        const mo = pg.locator('.hq-mo').first(); if (p === 'quest/6569') { if (!await mo.count()) bad.push('no "and 3 more"'); else { await mo.tap(); await pg.waitForTimeout(400); const r = await pg.evaluate(() => { const c = document.querySelector('.hq-mo').parentNode.querySelector('.hq-card').getBoundingClientRect(); return [c.width, c.left, c.right, innerWidth]; }); if (!(r[0] > 50 && r[1] >= 0 && r[2] <= r[3])) bad.push('"and 3 more" opens at ' + r.map(Math.round).join(', ')); } }
+        said(p, bad, 'everything inside the side padding at 390 px'); await pg.context().close();
+      }),
+      ...['quest/6569', 'quest/8767', 'recipe/7751', 'item/16309', 'item/2589'].map(async p => {   // desktop: shared edges
+        const pg = await at(p, 1440); await pg.waitForSelector('.hq-s, .hd-box', { timeout: 20000 }).catch(() => 0); await pg.waitForTimeout(2500);
+        const bad = await pg.evaluate(() => { const o = [], b = e => e.getBoundingClientRect(), $ = q => document.querySelector(q), near = (x, y, t) => Math.abs(x - y) <= t;
+          if (/\s\+\d+\b(?! ?(Stamina|Intellect|Spirit|Strength|Agility|\w))/.test([...document.querySelectorAll('.hq-st p')].map(e => e.innerText).join(' '))) o.push('a "+N" count');
+          const w = $('.hq-world'), a = $('.hq-ans'); if (w && a && !w.classList.contains('empty') && !near(b(w).top, b(a).top, 6)) o.push('the words start ' + Math.round(b(a).top - b(w).top) + ' px under the map\'s top');
+          document.querySelectorAll('.hq-s').forEach(s => { const h = s.querySelector('h3'), u = s.querySelector('ul'); if (u && u.children.length && !near(b(h).left, b(u).left, 1)) o.push('facts start ' + Math.round(b(u).left - b(h).left) + ' px off the name'); });
+          const rw = document.querySelectorAll('.hq-rw'); if (rw.length === 1 && !near(b(rw[0]).width, 272, 1)) o.push('one reward is ' + b(rw[0]).width + ' px wide, not 272');
+          document.querySelectorAll('.hd-grid').forEach(g => { const k = [...g.children]; if (k.length === 1 && !k[0].matches('.hd-wide, .hd-pair') && b(k[0]).width < b(g).width * .6) o.push('one list takes ' + Math.round(b(k[0]).width / b(g).width * 100) + '% of the row');
+            if (k.length > 1) { const row = k.filter(e => near(b(e).top, b(k[0]).top, 2) && !e.matches('.hd-wide, .hd-pair')); if (row.length > 1 && row.some(e => !near(b(e).width, b(row[0]).width, 1))) o.push('columns of unequal width'); } });
+          const hs = [...document.querySelectorAll('.hd-box h3')].filter(e => b(e).width).map(e => getComputedStyle(e).fontSize); if (new Set(hs).size > 1) o.push('second heads in ' + [...new Set(hs)].join(' and '));
+          if ([...document.querySelectorAll('.hd-vend .hd-foot')].some(e => /Costs/.test(e.innerText))) o.push('the vendors\' price stands under the list'); const c = $('.hd-hr'); if (c && !near(b(c).right, b(c.parentNode).right, 1)) o.push('the price is not at the right end of its head');
+          return o; });
+        said(p, bad, 'heads, facts and lists share their edges at 1440 px'); await pg.context().close();
+      }),
+    ]);
   }
 
   // ---- talents: the build order (4 Dec, after wowf.io): each point's level, in click order, kept in the link ----

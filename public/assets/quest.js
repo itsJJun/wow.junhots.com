@@ -202,7 +202,7 @@
       var title = o.k === 'i' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + hv(esc(o.n), card) : o.k === 'k' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + (srcs[0] ? who(Object.assign({}, srcs[0], { n: o.n })) : esc(o.n)) : (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var sub = '';
       if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
-      else if (o.k === 'i' && srcs.length) sub = (srcs.every(function (s) { return s.o; }) ? 'from ' : srcs.every(function (s) { return s.v; }) ? 'sold by ' : 'from ') + srcs.map(who).join(', ') + ((o.src || []).length > 3 ? ' +' + (o.src.length - 3) : '');
+      else if (o.k === 'i' && srcs.length) sub = (srcs.every(function (s) { return s.o; }) ? 'from ' : srcs.every(function (s) { return s.v; }) ? 'sold by ' : 'from ') + srcs.map(who).join(', ') + ((o.src || []).length > 3 ? ' ' + hv('and ' + (o.src.length - 3) + ' more', '<span class="hq-cl">' + o.src.slice(3, 23).map(function (s) { return esc(s.n) + (s.lv ? ' <small>' + esc(s.lv) + '</small>' : ''); }).join(', ') + (o.src.length > 23 ? ' and ' + (o.src.length - 23) + ' more' : '') + '</span>', 'hq-mo') : '');
       else if (o.k === 'i' && o.gv) sub = 'You get it when you take the quest';
       else if (o.k === 'i' && (o.fq || o.inn || o.mk || o.bu)) sub = [o.fq ? 'Reward from ' + o.fq.map(qlink).join(', ') : '', o.inn ? 'Inside ' + o.inn.map(esc).join(', ') : '',
         o.mk ? 'Made with ' + o.mk.map(esc).join(', ') : '', o.bu ? (o.mk ? 'or buy it' : 'Buy it at the auction house') : ''].filter(Boolean).join(o.mk && o.bu ? ', ' : ' · ');
@@ -375,18 +375,40 @@
   // place names never cover another pin or name (two nearby zones on a continent map read as one blur, 5 Dec):
   // try the other side, else leave the name off (the pin's hover card still has it)
   function declutter(wi) {
-    var ps = [].slice.call(wi.querySelectorAll('.hq-wp')), boxes = [];
+    var ps = [].slice.call(wi.querySelectorAll('.hq-wp')), boxes = [], img = wi.querySelector('img'), wr = wi.getBoundingClientRect();
     ps.forEach(function (el) { var d = el.querySelector('.hq-disc'); if (d) boxes.push(d.getBoundingClientRect()); });
     var hit = function (r) { return boxes.some(function (b) { return r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom - 1 && r.bottom > b.top + 1; }); };
+    var fr = WF.getBoundingClientRect(), out = function (r) { return r.left < fr.left + 2 || r.right > fr.right - 2; };
     ps.forEach(function (el) {
       var em = el.querySelector('em'); if (!em || !em.offsetWidth) return;
-      for (var k = 0; k < 2; k++) {
-        var r = em.getBoundingClientRect();
-        if (!hit(r)) { boxes.push(r); return; }
-        el.classList.toggle('l');
-      }
-      em.hidden = true;
+      var best = null, l0 = el.classList.contains('l');
+      [l0, !l0].forEach(function (l) {
+        el.classList.toggle('l', l);
+        var r = em.getBoundingClientRect(); if (hit(r)) return;
+        var c = ink(img, r, wr) + (out(r) ? 1e3 : 0) + (l === l0 ? 0 : 1.5);   // (a near tie keeps the side the map's shape gave)
+        if (!best || c < best.c) best = { l: l, c: c, r: r };
+      });
+      if (best) { el.classList.toggle('l', best.l); boxes.push(best.r); } else em.hidden = true;
     });
+  }
+  // how much is drawn on the map under a box (the land's own letters are the busiest part): mean step from pixel to pixel
+  var INK = {};
+  function ink(img, r, wr) {
+    if (!img || !wr.width) return 0;
+    var src = img.getAttribute('src'), p = INK[src];
+    if (!p) {
+      if (!img.complete || !img.naturalWidth) { if (!img._ink) { img._ink = 1; img.addEventListener('load', function () { if (img.isConnected) drawWorld(); }); } return 0; }
+      try {
+        var cv = document.createElement('canvas'); cv.width = 1002; cv.height = 668;
+        var cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, 1002, 668);
+        p = INK[src] = cx.getImageData(0, 0, 1002, 668).data;
+      } catch (e) { p = INK[src] = []; }
+    }
+    if (!p.length) return 0;
+    var k = 1002 / wr.width, ky = 668 / wr.height, x0 = Math.max(0, (r.left - wr.left) * k | 0), x1 = Math.min(1000, (r.right - wr.left) * k | 0), y0 = Math.max(0, (r.top - wr.top) * ky | 0), y1 = Math.min(666, (r.bottom - wr.top) * ky | 0), t = 0, n = 0;
+    var g = function (x, y) { var i = (y * 1002 + x) * 4; return p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11; };
+    for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) { var q = g(x, y); t += Math.abs(q - g(x + 1, y)) + Math.abs(q - g(x, y + 1)); n++; }
+    return n ? t / n : 0;
   }
   function zoomWorld(d, fx, fy) {
     var li = cl(WS.li + d, 0, WL.length - 1); if (li === WS.li) return;
@@ -405,7 +427,7 @@
   function pinAttrs(t, z, x, y) { return ' data-t="' + esc(t) + '" data-zn="' + esc(z) + '" data-x="' + x + '" data-y="' + y + '" tabindex="0" role="button" aria-label="' + esc(t) + ': copy map spot"'; }
   function drawMap(el) {
     if (!MINI) return;
-    var a = el.dataset, zi = +a.zi, mv = el.querySelector('.hq-mv'), h = '', marks = '', w = el.clientWidth || 220;
+    var a = el.dataset, zi = +a.zi, mv = el.querySelector('.hq-mv'), h = '', marks = '', w = el.clientWidth || 220, ar = el.clientHeight ? el.clientHeight / w : AR;   // (on a phone the map is a wide strip, not 3:2)
     var um = +a.um, u = +a.u, v = +a.v, b = MINI.um[um], dots = a.dots ? JSON.parse(a.dots) : [];
     if (!b) { mv.innerHTML = '<img class="hq-flat" src="' + MP + um + '.webp" alt="">'; return; }
     var cn = CONT[b[0]], lv = ZOOMS[zi], vb;
@@ -413,7 +435,7 @@
     var pinI = function (l, t) { return a.pin ? '<i class="hq-pin ' + a.pin + '" style="left:' + f2(l) + '%;top:' + f2(t) + '%"' + pinAttrs(a.way, a.zn, f1(u), f1(v)) + '></i>' : ''; };
     if (lv === 0 && cn) {
       var p0 = toCont(cn, toWorld(b, 0, 0)), p1 = toCont(cn, toWorld(b, 100, 100)), pm = toCont(cn, toWorld(b, u, v));
-      var cx = (p0[0] + p1[0]) / 2, cy = (p0[1] + p1[1]) / 2, ww = Math.min(1002, Math.max(600, (p1[0] - p0[0]) * 4)), hh = ww * AR;
+      var cx = (p0[0] + p1[0]) / 2, cy = (p0[1] + p1[1]) / 2, ww = Math.min(1002, Math.max(600, (p1[0] - p0[0]) * 4)), hh = ww * ar;
       var x0 = cl(cx - ww / 2, 0, 1002 - ww), y0 = cl(cy - hh / 2, 0, 668 - hh), r = [p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]].map(f2), k = ww / w;
       vb = [x0, y0, ww, hh];
       h = '<image href="' + MP + cn[0] + '.webp" x="0" y="0" width="1002" height="668"/>' +
@@ -423,7 +445,7 @@
       marks = pinI((pm[0] - x0) / ww * 100, (pm[1] - y0) / hh * 100);
     } else {
       if (lv === 0) { a.zi = zi = 1; lv = 1; }
-      var off = offMap(u, v), pu = cl(u, 0, 100), pv = cl(v, 0, 100), W = 100 / lv, H = W * AR, c = el._c || [pu, pv * AR];
+      var off = offMap(u, v), pu = cl(u, 0, 100), pv = cl(v, 0, 100), W = 100 / lv, H = W * ar, c = el._c || [pu, pv * AR];
       vb = [cl(c[0] - W / 2, 0, 100 - W), cl(c[1] - H / 2, 0, 100 * AR - H), W, H];
       el._c = [vb[0] + W / 2, vb[1] + H / 2];
       h = '<image href="' + MP + um + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
@@ -454,12 +476,14 @@
     var deg = Math.atan2((v - pv) * AR, u - pu) * 180 / Math.PI;
     return pinI(l, t) + '<i class="hq-off" style="left:' + f2(l) + '%;top:' + f2(t) + '%;transform:rotate(' + f2(deg) + 'deg)" title="Out at sea, ' + nf(yd) + ' yd past the map edge"></i>';
   }
+  var WIDE = innerWidth > 760;
+  addEventListener('resize', function () { var w = innerWidth > 760; if (w === WIDE) return; WIDE = w; document.querySelectorAll('.hq-map').forEach(drawMap); drawWorld(); });
   function setBtns(el, zi, lo, hi) { var bs = el.querySelectorAll('.hq-zb button'); if (bs.length) { bs[0].disabled = zi <= lo; bs[1].disabled = zi >= hi; } }
   function zoomEl(el, d, fx, fy) {
     if (el === WF) return zoomWorld(d, fx, fy);
     var a = el.dataset, zi = cl(+a.zi + d, 0, 4); if (zi === +a.zi) return;
     if (el._vb && fx != null && ZOOMS[zi] > 0 && ZOOMS[+a.zi] > 0) {
-      var vb = el._vb, ax = vb[0] + fx / 100 * vb[2], ay = vb[1] + fy / 100 * vb[3], W = 100 / ZOOMS[zi], H = W * AR;
+      var vb = el._vb, ax = vb[0] + fx / 100 * vb[2], ay = vb[1] + fy / 100 * vb[3], W = 100 / ZOOMS[zi], H = W * vb[3] / vb[2];
       el._c = [ax + (50 - fx) / 100 * W, ay + (50 - fy) / 100 * H];
     }
     a.zi = zi; drawMap(el);

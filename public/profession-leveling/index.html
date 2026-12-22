@@ -252,6 +252,22 @@ tr.covered td { opacity: .62; }
 .mat .sub { display: inline-flex; gap: 4px; align-items: center; color: var(--ink); background: var(--panel2); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 5px 1px 1px; }
 #shop .betip { margin-left: 6px; }
 #shop .spare, #shop .pmk, #shop .pok { white-space: nowrap; }
+/* phones: the shopping list keeps its four counts in one line; where to buy, price each, Buy now / Wait and the cost stand in a second
+   line under the name, so nothing runs past the edge. The other tables wrap their heads (22 Dec) */
+@media (max-width: 700px) {
+  .tblwrap th { white-space: normal; overflow-wrap: anywhere; vertical-align: bottom; } #shop .srcb { white-space: nowrap; }
+  #shop, #shop :is(thead, tbody, tfoot) { display: block; }
+  #shop :is(thead, tbody) tr { display: grid; grid-template-columns: 66px minmax(0, 1fr) 52px 56px 62px; gap: 4px 8px; padding: 7px 0; align-items: center; border-bottom: 1px solid var(--line); }
+  #shop :is(th, tbody td) { display: block; padding: 0; border: 0; min-width: 0; } #shop th:nth-child(n+5), #shop tbody td[colspan] { display: none; }
+  #shop tbody tr:has(+ tr.partrow) { border-bottom-color: transparent; padding-bottom: 0; }
+  #shop :is(th, td):nth-child(1) { grid-column: 1 / 3; } #shop tbody tr > td:nth-child(-n+4) { grid-row: 1; }
+  #shop .betip { display: block; margin: 2px 0 0; }
+  #shop tbody td:nth-child(5) { grid-area: 2 / 1; } #shop tbody td:nth-child(6) { grid-area: 2 / 2; text-align: left; white-space: nowrap; } #shop tbody td:nth-child(6)::after { content: " c each"; font-size: 11px; color: var(--muted); }
+  #shop tbody td:nth-child(7) { grid-area: 2 / 4 / 3 / 6; } #shop tbody td:nth-child(8) { grid-area: 2 / 3; text-align: right; }
+  #shop .price-in { width: 100%; } #shop td:nth-child(6) .price-in { width: 52px; }
+  #shop tfoot tr { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); } #shop tfoot td { display: block; padding: 0; border: 0; text-align: left; } #shop tfoot td:nth-child(3) { display: none; }
+  #shop tfoot td:nth-child(2) { flex: none; text-align: right; }
+}
 .srcb { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
 .srcb.ah { color: var(--accent); } .srcb.vendor { color: var(--silver); } .srcb.est { color: var(--warn); } .srcb.you { color: var(--good); } .srcb.craft { color: var(--good); }
 
@@ -2368,6 +2384,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // "free" in green, else the gold
   const costTxt = c => c.net < 0.5 ? '<span class="free">free</span>' : coin(c.net);
   const ZC = ["#d9b35b", "#8fb3d9", "#c79bd9", "#7fc9a0", "#d99a7f", "#b0b8c4"];
+  let fitRibbon = null; if (window.ResizeObserver) new ResizeObserver(() => { if (fitRibbon) fitRibbon(); }).observe($("ribbon"));
   function renderRibbon(v) {
     const pl = { from: v.from, to: v.goal, segs: v.segs.concat(v.rest) };
     const from = pl.from, to = pl.to, span = to - from;
@@ -2384,9 +2401,13 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     if (v.budget && v.to < v.goal) h += '<div class="overbudget" style="left:' + pct(v.to) + '%"><b>Budget ends</b></div>';
     $("ribbon").innerHTML = h;
     const ticks = new Set([from, to]); pl.segs.forEach(sg => ticks.add(sg.from)); if (v.budget) ticks.add(v.to);
-    let last = -99; let a = "";
-    [...ticks].sort((x, y) => x - y).forEach(t => { const p = pct(t); if (p - last < 4.5 && t !== to) return; if (t === to && p - last < 4.5) return; a += '<span style="left:' + p + '%">' + t + '</span>'; last = p; });
-    $("axis").innerHTML = a;
+    // numbers keep 30 px between them (a phone has room for fewer), the last one ends on the bar's edge
+    const ts = [...ticks].sort((x, y) => x - y), axis = () => { const gap = Math.max(4.5, 3000 / ($("ribbon").clientWidth || 700)); let last = -99, a = "";
+      ts.forEach(t => { const p = pct(t); if (t !== to && (p - last < gap || 100 - p < gap * 1.35)) return; a += '<span style="left:' + p + '%' + (t === to ? ';transform:translateX(-100%)' : '') + '">' + t + '</span>'; last = p; });
+      $("axis").innerHTML = a;
+      // a block shows its cost whole or not at all, never half a price (its step below and its hover text have it); same for its picture
+      $("ribbon").querySelectorAll(".seg").forEach(el => { const w = el.clientWidth; if (!w) return; const c = el.querySelector(".sc"), i = el.querySelector("img"); if (c) { c.hidden = false; c.hidden = c.offsetWidth > w - 2; } if (i) i.hidden = w < 24; }); };
+    axis(); fitRibbon = axis;
     $("ribbon").querySelectorAll(".seg").forEach(el => {
       const go = () => { const t = document.getElementById("step-" + el.dataset.i); if (!t) return; const d = t.closest("details"); if (d) d.open = true; t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); t.classList.add("flash"); setTimeout(() => t.classList.remove("flash"), 1400); };
       el.onclick = go; el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };

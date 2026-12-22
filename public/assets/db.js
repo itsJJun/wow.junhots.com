@@ -436,9 +436,10 @@
   }
 
   // ------------------------------------------------------------------ item page
-  function box(title, count, body, more, cls) {
-    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
+  function box(title, count, body, more, cls, right) {
+    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
   }
+  function costs(v) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1); }   // the vendors' price, at the right end of their head
   function npcName(r) { return r[6] ? '<span class="hd-np" data-npc="' + r[0] + '" tabindex="0">' + esc(r[1]) + '</span>' : '<span class="hd-np0">' + esc(r[1]) + '</span>'; }
   function pct(v, classic) {
     if (v == null) return '<span class="hd-pc none">—</span>';
@@ -483,7 +484,7 @@
       var vl = sortFac(s.v, 5);
       out.push(box('Sold by vendors', s.vn > 1 ? s.vn : '', rowsOf(vl, function (r) {
         return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
-      }), x.buy ? '<p class="hd-foot">Costs ' + coin(x.buy, 1) + ' (less with reputation)</p>' : '', 'hd-vend'));
+      }), '', 'hd-vend', x.buy ? costs(x.buy) : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
@@ -659,7 +660,7 @@
     }
     if (h.it) {
       out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), h.buy ? '<p class="hd-foot">Costs ' + coin(h.buy, 1) + ' (less with reputation)</p>' : '', 'hd-vend'));
+      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), '', 'hd-vend', h.buy ? costs(h.buy) : ''));
       if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
@@ -741,7 +742,7 @@
       var P = res[0];
       document.getElementById('hdCost').innerHTML = costPanel(r, P, res[1]);
       var pp = document.getElementById('hdPat');
-      if (pp && r.how && r.how.it && !r.how.bop) { var v = nowPrice(P, r.how.it[0]); pp.innerHTML = v ? 'on the auction house ' + coin(v) : ''; }
+      if (pp && r.how && r.how.it && !r.how.bop) { var v = nowPrice(P, r.how.it[0]); pp.innerHTML = v ? '<span class="hd-ahl">on the auction house</span><span class="hd-ahs" title="On the auction house">AH</span> ' + coin(v) : ''; }
     });
     var you = function () {
       if (!GAME) return;

@@ -2,6 +2,14 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "Craft finder and shopping lists fit your phone",
+    "text": "On a phone, every recipe in Craft finder is now a short card with its cost, what it sells for and the best way to sell it, and an opened recipe fits the screen. Profession leveling's shopping list shows the price and Buy now or Wait beside each material. Quest pages have a wide map on every step, with all facts lined up under the name.",
+    "link": "/tailoring-finder/",
+    "linkText": "Open Craft finder"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Every auction house price is today's",
     "text": "Some prices had stood still since November. Craft finder now reads what a recipe costs and how fast a craft sells every day: Pattern: Mooncloth Bag said 99 gold, it is 4. Gear upgrades prices “of the Bear” gear from today's auction house, and no longer offers what nobody is selling. Buy now and Wait say the same on every page.",
     "link": "/tailoring-finder/",

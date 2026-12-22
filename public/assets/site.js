@@ -1382,3 +1382,16 @@
     })).then(function () { toast('Updated with the game files you just loaded.'); });
   });
 })();
+
+// a hover card on a quest, item or recipe page never runs past the screen's edge (22 Dec): slide it left (or right) just enough
+(function () {
+  function fit(e) {
+    var h = e.target.closest && e.target.closest('.hq-hv'), c = h && h.querySelector('.hq-card'); if (!c) return;
+    requestAnimationFrame(function () {
+      c.style.marginLeft = ''; var r = c.getBoundingClientRect(), W = document.documentElement.clientWidth, d = 0; if (!r.width) return;
+      if (r.right > W - 8) d = W - 8 - r.right; if (r.left + d < 8) d = 8 - r.left;
+      if (d) c.style.marginLeft = Math.round(d) + 'px';
+    });
+  }
+  document.addEventListener('mouseover', fit); document.addEventListener('focusin', fit); document.addEventListener('click', fit);
+})();

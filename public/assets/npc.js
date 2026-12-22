@@ -193,7 +193,7 @@
     '@keyframes wsNpcSea{50%{transform:translateX(3px)}}' +
     '@media (prefers-reduced-motion:reduce){.ws-npc-off:before,.ws-npc-off:after{animation:none}}' +
     '.ws-npc-note{padding:8px 12px;border-top:1px solid var(--line,#3a3733);color:var(--muted,#a49e95)}' +
-    '@media (max-width:520px){.ws-npc{left:8px!important;right:8px;bottom:8px;top:auto!important;width:auto}}';
+    '@media (max-width:520px){.ws-npc:not(.ws-npc-inl){left:8px!important;right:8px;bottom:8px;top:auto!important;width:auto}}';
   document.head.appendChild(css);
 
   function findNpc(key) {
