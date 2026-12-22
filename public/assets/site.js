@@ -732,7 +732,7 @@
       d.innerHTML = KINDS.map(function (k) { return '<i class="' + (m[k.key] ? 'on' : '') + '"></i>'; }).join('');
     });
     document.querySelectorAll('[data-ws-files]').forEach(function (b) { b.title = n + ' of ' + KINDS.length + ' game files loaded'; });
-    if (document.readyState !== 'loading') { syncChar(); factionNote(); startHere(); homeTop(); needFrame(); }   // all depend on which files are loaded
+    if (document.readyState !== 'loading') { syncChar(); factionNote(); startHere(); homeTop(); homeNow(); needFrame(); }   // all depend on which files are loaded
     // side panel: one line per file. Backups (TSM, Questie, Shortest Path) only when jj Snapshot is not loaded.
     // AH prices: the age of the prices the pages use: Blizzard's hourly prices for your auction house, or your own scan
     // when it is newer (same rule as feedAh).
@@ -958,6 +958,10 @@
     var sec = $('.ws-start'); if (!sec) return;
     var c = myChar(), cls = (CLASSES.filter(function (x) { return x[0] === c.cls; })[0] || [])[1], lvl = +c.level || 0;
     var pick = $('.ws-pick'), cards = sec.querySelectorAll('.ws-steps .ws-card');
+    // a picked class is the title, like your own character's; without one the page says what it is for
+    var top = $('.ws-top'), hd = $('.ws-h', top), ld = $('.ws-lead', top), own = top.classList.contains('has-char');
+    if (!top.t0) top.t0 = [hd.textContent, ld.textContent];
+    if (!own) { hd.textContent = cls && lvl ? 'Level ' + lvl + ' ' + cls : top.t0[0]; ld.textContent = cls && lvl ? 'Your quests, gear and gold.' : top.t0[1]; }
     if (!cls || !lvl) {   // ask once: class + level (saved to My character, which every tool reads)
       pick.hidden = false;
       pick.innerHTML = '<label>Your class <select data-c><option value="">Pick</option>' + CLASSES.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === c.cls ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') +
@@ -971,28 +975,114 @@
       return;
     }
     pick.hidden = true;
-    var steps = [['/gear-upgrades/', 'Gear for your level ' + lvl + ' ' + cls, 'Upgrades you can wear now, and where to get them']];
+    if (!$('.ws-top.has-char') && !meta().snap) scene(c.cls, c.spec);   // no game file yet: the class you picked sets the scene
+    var steps = [['/gear-upgrades/', 'Gear for your level ' + lvl + ' ' + cls, 'Upgrades, and where to get them']];
     if (lvl < 60) {   // still leveling: the quest route comes first ("Continue" once a stop on it is ticked)
       var went = false;
       try { for (var i = 0; i < localStorage.length && !went; i++) { var k = localStorage.key(i); if (/^lr\.ticks\./.test(k) && /:/.test(localStorage.getItem(k) || '')) went = true; } } catch (e) {}
-      steps.unshift(went ? ['/level-route/', 'Continue your route', 'Pick up at your next stop'] : ['/level-route/', 'Level ' + lvl + ' to 60', 'Every quest in order, with flights and dungeons']);
+      steps.unshift(went ? ['/level-route/', 'Continue your route', 'Pick up at your next stop'] : ['/level-route/', 'Level ' + lvl + ' to 60', 'Every quest in order, with flights']);
     }
-    if (!Object.keys(meta()).length && !ls.get('ws.dir')) steps.push(['/setup/', 'Set up once', 'Load your game files: your own gear, bags and prices']);
+    if (!Object.keys(meta()).length && !ls.get('ws.dir')) steps.push(['/setup/', 'Set up once', 'Your own gear, bags and prices']);
     var known = {}; try { known = (JSON.parse(ls.get('wf-known') || '{}') || {}).profs || {}; } catch (e) {}
     var prof = Object.keys(known).filter(function (k) { return !/first aid|cooking|fishing/i.test(k) && known[k].rank < known[k].max; })[0];
     steps.push(prof ? ['/profession-leveling/', 'Level ' + prof + ' from ' + known[prof].rank, 'Cheapest way, step by step'] : ['/profession-leveling/', 'Level your professions', 'Cheapest way, step by step']);
     var sm = {}; try { sm = JSON.parse(ls.get('wf-sell-mats') || '{}') || {}; } catch (e) {}
     var rows = (sm.hasHave && sm.rows) || [], tot = rows.reduce(function (a, r) { return a + (r.tot || 0); }, 0);
     steps.push(rows.length && tot >= 100 ? ['/sell-spare-mats/', 'Sell ' + rows.length + ' spare material' + (rows.length > 1 ? 's' : ''), 'About ' + gold(tot) + ' you no longer need'] :
-      ['/vendor-flips/', 'Make some gold', 'Buy cheap on the auction house, sell to a vendor for more']);
-    $('h2', sec).innerHTML = 'Your next steps <button type="button" class="ws-chg" title="Change class or level">' + esc(cls) + ' ' + lvl + '</button>';
-    $('.ws-chg', sec).onclick = function () { var x = myChar(); delete x.level; ls.set('wf-char', JSON.stringify(x)); startHere(); $('[data-l]', sec).value = lvl; };
+      ['/vendor-flips/', 'Make some gold', 'Buy cheap, sell to a vendor']);
+    $('h2', sec).textContent = 'Your next steps';
+    if (!own) ld.insertAdjacentHTML('beforeend', ' <button type="button" class="ws-chg" title="Change class or level">Change</button>');
+    if (!own) $('.ws-chg', top).onclick = function () { var x = myChar(); delete x.level; ls.set('wf-char', JSON.stringify(x)); startHere(); var l = $('[data-l]', pick); l.value = lvl; l.focus(); };
     steps.slice(0, 3).forEach(function (st, i) {
       var a = cards[i]; if (!a) return;
       var ic = st[0] === '/setup/' ? '/assets/icons/inv_misc_bag_10.webp' : ($('.ws-tc[href="' + st[0] + '"] img') || {}).src || '';
       a.href = st[0]; a.innerHTML = '<img src="' + esc(ic) + '" alt="" width="36" height="36"><span><b>' + esc(st[1]) + '</b><span>' + esc(st[2]) + '</span></span>';
     });
   }
+
+  // ---- Home: the class scene behind the top (22 Dec, Jun: "more alive"): the talent window art of Forever's own files
+  // (/assets/char/scene/), a few slow particles that fit the spec, and the light it throws on the character's edge ----
+  var SCENE = { 'druid-balance': ['mote', '#9fb4ff', [.22, .21, .62]], 'druid-bear': ['ember', '#ffb27a', [.62, .29, .19]], 'druid-feral': ['mote', '#f0a0d8', [.62, .31, .51]], 'druid-restoration': ['leaf', '#a8d45a', [.5, .62, .16]],
+    'hunter-beastmastery': ['mote', '#8cc4ff', [.13, .32, .62]], 'hunter-marksmanship': ['leaf', '#cdbf5a', [.62, .51, .17]], 'hunter-survival': ['ember', '#ff9d6a', [.62, .31, .21]],
+    'mage-arcane': ['mote', '#c0a4ff', [.35, .26, .62]], 'mage-fire': ['ember', '#ffa04a', [.62, .3, .12]], 'mage-frost': ['snow', '#dcecff', [.2, .35, .62]],
+    'paladin-holy': ['mote', '#ffd98a', [.62, .43, .14]], 'paladin-protection': ['ember', '#ffb27a', [.62, .31, .18]], 'paladin-retribution': ['mote', '#ffd98a', [.62, .48, .26]],
+    'priest-discipline': ['mote', '#bfe6ff', [.14, .46, .62]], 'priest-holy': ['mote', '#ffe2a0', [.62, .49, .25]], 'priest-shadow': ['ember', '#c58cff', [.5, .23, .5]],
+    'rogue-assassination': ['leaf', '#a8d45a', [.62, .36, .15]], 'rogue-combat': ['mote', '#a5dcc0', [.42, .62, .47]], 'rogue-subtlety': ['ember', '#c58cff', [.62, .27, .39]],
+    'shaman-elemental': ['ember', '#ff9d6a', [.43, .43, .62]], 'shaman-enhancement': ['mote', '#a9b8ff', [.22, .26, .62]], 'shaman-restoration': ['mote', '#9fe4ff', [.27, .53, .62]],
+    'warlock-affliction': ['ember', '#b890ff', [.3, .26, .62]], 'warlock-demonology': ['ember', '#a6e04a', [.62, .21, .04]], 'warlock-destruction': ['ember', '#ff9040', [.62, .28, .09]],
+    'warrior-arms': ['snow', '#cfe2e6', [.31, .57, .62]], 'warrior-fury': ['ember', '#ff8a6a', [.62, .3, .25]], 'warrior-protection': ['ember', '#ffab6a', [.62, .27, .1]] };
+  // a class picked by hand has no spec yet: the one its leveling guide on this site plays
+  var LEVEL_SPEC = { WARRIOR: 'protection', PALADIN: 'retribution', HUNTER: 'beastmastery', ROGUE: 'combat', PRIEST: 'shadow', SHAMAN: 'enhancement', MAGE: 'frost', WARLOCK: 'demonology', DRUID: 'feral' };
+  function scene(cls, spec) {
+    var top = $('.ws-top'), c = String(cls || '').toLowerCase(), k;
+    if (!top || !c) return null;
+    k = c + '-' + (spec === 'survivalmelee' ? 'survival' : spec || LEVEL_SPEC[cls]); if (!SCENE[k]) k = c + '-' + LEVEL_SPEC[cls];
+    var S = SCENE[k]; if (!S || top.dataset.scene === k) return S || null;
+    top.dataset.scene = k;
+    var im = new Image(), url = '/assets/char/scene/' + k + '.webp';
+    im.onload = function () {
+      if (top.dataset.scene !== k) return;
+      var old = $('.ws-scene', top), el = document.createElement('div'), m = '';
+      el.className = 'ws-scene'; el.setAttribute('aria-hidden', 'true');
+      // 14 at most: nine around the character (behind it), five by the art's figure at the right; none where the words are
+      for (var i = 0; i < 14; i++) {
+        var x = i < 9 ? 3 + i * 3.7 + Math.random() * 2 : 77 + (i - 9) * 4.6 + Math.random() * 2, d = 8 + Math.random() * 6;
+        m += '<i style="left:' + x.toFixed(1) + '%;top:' + (S[0] === 'snow' || S[0] === 'leaf' ? 4 + Math.random() * 40 : 45 + Math.random() * 42).toFixed(1) + '%;--s:' + (i % 3 ? 2 : 3) + 'px;--dx:' + (Math.random() * 50 - 25).toFixed(0) + 'px;animation-duration:' + d.toFixed(1) + 's;animation-delay:-' + (Math.random() * d).toFixed(1) + 's"></i>';
+      }
+      el.innerHTML = '<div class="ws-scene-art" style="background-image:url(' + url + ')"></div><div class="ws-motes ' + S[0] + '" style="--mc:' + S[1] + '">' + m + '</div>';
+      top.insertBefore(el, top.firstChild); top.classList.add('has-scene');
+      el.getBoundingClientRect(); el.classList.add('in');
+      if (old) { old.classList.remove('in'); setTimeout(function () { old.remove(); }, 900); }
+      if (window.IntersectionObserver) new IntersectionObserver(function (es) { el.classList.toggle('off', !es[es.length - 1].isIntersecting); }).observe(el);
+    };
+    im.src = url; return S;
+  }
+
+  // ---- Home: on the auction house now (22 Dec): six of the 60 most traded materials (/api/blizm, the hourly price job):
+  // what is in your bags first (your jj Snapshot file), then what moved most against its usual price ----
+  var NOWD = null, NOWBAGS = {}, nowT = 0;
+  function nowCoin(c) {
+    var g = Math.floor(c / 10000), s = Math.floor(c / 100) % 100, k = c % 100;
+    return '<span class="coin">' + (g ? '<span class="g">' + g.toLocaleString('en-US') + '<span class="u">g</span></span>' : '') + (s && g < 100 ? '<span class="s">' + s + '<span class="u">s</span></span>' : '') + (k && !g ? '<span class="c">' + k + '<span class="u">c</span></span>' : '') + '</span>';
+  }
+  function nowLine(p, cls) {
+    var w = 88, h = 22, lo = Math.min.apply(null, p), hi = Math.max.apply(null, p), n = p.length;
+    var X = function (i) { return (2 + i * (w - 6) / (n - 1)).toFixed(1); }, Y = function (v) { return (hi > lo ? h - 3 - (v - lo) / (hi - lo) * (h - 6) : h / 2).toFixed(1); };
+    return '<svg class="ws-nsp ' + cls + '" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><path d="' + p.map(function (v, i) { return (i ? 'L' : 'M') + X(i) + ' ' + Y(v); }).join('') + '"/><circle cx="' + X(n - 1) + '" cy="' + Y(p[n - 1]) + '" r="2.4"/></svg>';
+  }
+  function nowAge() {
+    var el = $('.ws-now .ws-nage'); if (!el || !NOWD) return;
+    var d = new Date(NOWD.asOf * 1000), old = Date.now() - d > 3 * 3600e3;
+    el.textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (old ? ', no newer prices yet' : ', new every hour'); el.classList.toggle('old', old);
+  }
+  function drawNow() {
+    var sec = $('.ws-now'); if (!sec || !NOWD || !NOWD.i || NOWD.i.length < 6) return;
+    var rows = NOWD.i.map(function (r, i) { var v = (r[4] - r[5]) / r[5] * 100; return { r: r, v: v, bag: NOWBAGS[r[0]] || 0, k: Math.min(Math.abs(v), 50) * (1 - i / 90) }; });
+    var by = function (a, b) { return b.k - a.k; }, far = rows.filter(function (x) { return Math.abs(x.v) >= 10; }).sort(by), calm = far.length < 3;
+    var mine = far.filter(function (x) { return x.bag; }).slice(0, 2);   // up to two you carry come first
+    var pick = calm ? rows.slice(0, 6) : mine.concat(far.filter(function (x) { return mine.indexOf(x) < 0; })).slice(0, 6);
+    $('.ws-pnh', sec).innerHTML = '<h2>' + (calm ? 'Prices are calm today' : 'Prices on the move') + '</h2><span class="ws-nage"></span><a href="/auction-house/">Auction house</a>';
+    $('.ws-nrows', sec).innerHTML = pick.map(function (x) {
+      var r = x.r, p = Math.round(Math.abs(x.v)), k = p < 3 ? 'eq' : x.v < 0 ? 'dn' : 'up';   // (signs and colours as on the Auction house page)
+      return '<a class="ws-nr" href="/item/' + r[0] + '" data-item="' + r[0] + '"><img src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(r[3]) + '.jpg" alt="" width="28" height="28" loading="lazy">' +
+        '<span class="nm"><b>' + esc(r[1]) + '</b>' + (x.bag ? '<small>you have ' + x.bag.toLocaleString('en-US') + '</small>' : '') + '</span>' +
+        '<span class="pr">' + nowCoin(r[4]) + '</span><span class="ws-nvs ' + k + '" title="' + (k === 'eq' ? 'About its usual price: ' : p + '% ' + (x.v < 0 ? 'below' : 'above') + ' its usual price: ') + esc(gold(r[5])) + '">' + (k === 'eq' ? 'usual' : (x.v < 0 ? '−' : '+') + p + '%') + '</span>' + nowLine(r[8], k) + '</a>';
+    }).join('');
+    sec.hidden = false; nowAge();
+  }
+  function homeNow() {
+    if (!$('.ws-now') || !window.fetch) return;
+    nowT = Date.now();
+    fetch('/api/blizm?h=' + house()).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (d && d.i && !(NOWD && NOWD.asOf === d.asOf)) { NOWD = d; drawNow(); }
+      if (!NOWD || !$('.ws-nr')) $('.ws-now').hidden = true;   // no prices: the patch notes take the whole width
+    }).catch(function () { if (!NOWD) $('.ws-now').hidden = true; });
+  }
+  // the page left open: the age counts on, and the next hour's prices come in by themselves
+  if ($('.ws-now')) setInterval(function () {
+    if (document.hidden) return; nowAge();
+    if (NOWD && Date.now() / 1000 - NOWD.asOf > 3900 && Date.now() - nowT > 600000) homeNow();
+  }, 60000);
 
   // ---- Home top: your own character in 3D (the Gear page's renderer), once your jj Snapshot file is loaded ----
   var C3_SLOT = { 1: 0, 3: 0, 15: 0, 5: 0, 9: 0, 10: 0, 6: 0, 7: 0, 8: 0, 16: 'main', 17: 'off', 18: 'ranged' };
@@ -1014,7 +1104,10 @@
     [4, 19].forEach(function (k) { var L = lk[k]; if (L && +L.v && !+L.h) gear.push(dress({ item: 0 }, k)); });   // shirt, tabard: only a transmog (the file has no worn ones)
     var tabs = C3_TABS[db['class']] || [], spec = typeof db.spec === 'string' ? db.spec : '', best = 0;
     if (!spec && db.talents) Object.keys(db.talents).forEach(function (k) { var pts = +(db.talents[k] && db.talents[k].points) || 0; if (pts > best && tabs[+k - 1]) { best = pts; spec = tabs[+k - 1]; } });
-    return { top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, sex: +db.sex || 0, spec: spec, time: db.time, tm: tm }, gear: gear };
+    // what this character carries (bags and bank), for Home's auction house rows
+    var bags = {}, chars = (db.bags && db.bags.chars) || {}, own = Object.keys(chars).filter(function (k) { return chars[k] && chars[k].name === db.name; })[0];
+    if (own) ['bags', 'bank'].forEach(function (b) { var B = chars[own][b] || {}; Object.keys(B).forEach(function (id) { if (+B[id] > 0) bags[id] = (bags[id] || 0) + +B[id]; }); });
+    return { bags: bags, top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, sex: +db.sex || 0, spec: spec, time: db.time, tm: tm }, gear: gear };
   }
   // My character (wf-char, which Home's next steps, Rares, Class spells and the census read) follows your jj Snapshot file:
   // each newly loaded file sets its level and class (8 Dec, Jun at level 60: Home still said "Warlock 35, Level 35 to 60"
@@ -1062,27 +1155,45 @@
     var top = $('.ws-top'), m = meta().snap, sig = m ? String(m.mod || m.at) : '';
     if (!top || !window.TextDecoder || !sig || sig === homeSig) return;
     homeSig = sig;
+    var put = function (T) { $('.ws-h', top).textContent = T.h; $('.ws-lead', top).textContent = T.lead; scene(T.k[0], T.k[1]); hold(); };
+    var hold = function () {
+      $('.ws-top-char', top).hidden = false; top.classList.add('has-char');
+      var st = $('.ws-start'); if (st && st.parentNode !== $('.ws-top-main', top)) $('.ws-top-main', top).appendChild(st);
+    };
+    var drop = function () {   // nothing to show after all: back to the plain top
+      $('.ws-top-char', top).hidden = true; top.classList.remove('has-char'); ls.set('ws.top', '');
+      var st = $('.ws-start', top); if (st) top.after(st); startHere();
+    };
+    // the title and scene of last time, and room for the character, are there from the first moment, so nothing jumps
+    var T0 = null; try { T0 = JSON.parse(ls.get('ws.top') || 'null'); } catch (e) {} if (T0 && T0.k) put(T0); else hold();
     getRec('snap').then(function (rec) {
-      if (!rec || !rec.data) return;
-      var me = snapLook(new TextDecoder('utf-8').decode(rec.data)); if (!me || !me.gear.length) return;
+      if (!rec || !rec.data) return drop();
+      var me = snapLook(new TextDecoder('utf-8').decode(rec.data)); if (me) { NOWBAGS = me.bags; drawNow(); }
+      if (!me || !me.gear.length) { drop(); if (me) scene(me.top['class'], me.top.spec); return; }
       var v = me.top, race = +v.raceId === 96 ? 95 : +v.raceId, cls = (CLASSES.filter(function (x) { return x[0] === v['class']; })[0] || [])[1];
-      if (!C3_RACE[race] || !cls) return;
+      if (!C3_RACE[race] || !cls) return drop();
       var s = document.createElement('script'); s.src = '/assets/char/char3d.js';
       var go = function () {
-        var box = $('.ws-top-char', top), c = top.c3 || (top.c3 = window.WFChar3D && WFChar3D.mount($('canvas', box), '/assets/char/')); if (!c) return;
+        var box = $('.ws-top-char', top), c = top.c3 || (top.c3 = window.WFChar3D && WFChar3D.mount($('canvas', box), '/assets/char/')); if (!c) return drop();
         var gs = {}; try { gs = JSON.parse(ls.get('crafted-upgrades-v1') || '{}') || {}; } catch (e) {}
         c.set({ race: race, sex: v.sex ? (v.sex === 3 ? 1 : 0) : (+gs.sex || 0), gear: me.gear });   // (jj Snapshot 1.20) the body type from your save
         var sp = String(v.spec || ''), spn = ({ beastmastery: 'Beast Mastery', survivalmelee: 'Survival', bear: 'Bear' })[sp] || sp.charAt(0).toUpperCase() + sp.slice(1);
-        if (sp) box.style.backgroundImage = 'url(/assets/char/bg/' + v['class'].toLowerCase() + '-' + sp + '.webp)';
+        var sc = scene(v['class'], sp);
+        c.live({ rim: sc && sc[2] });
+        // hello, once a visit
+        var cv = $('canvas', box), hi = null; cv.onready = function () { box.classList.add('on'); }; if (c.ready()) cv.onready();   // (fades in once it is drawn)
+        try { hi = sessionStorage.getItem('ws.hi'); } catch (e) {}
+        if (!hi) (function wave(n) { if (c.ready()) setTimeout(function () { c.play('wave').then(function (ok) { if (ok) try { sessionStorage.setItem('ws.hi', '1'); } catch (e) {} }); }, 700); else if (n) setTimeout(wave, 250, n - 1); })(60);
+        if (ls.get('ws.emote')) box.classList.add('did');
+        cv.onemote = function () { box.classList.add('did'); ls.set('ws.emote', '1'); };   // you know now: the hint goes, also next time
         var rn = ({ Scourge: 'Undead' })[v.race] || String(v.race || '').replace(/([a-z])([A-Z])/g, '$1 $2');
-        var when = +v.time ? new Date(v.time * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
-        $('.ws-h', top).textContent = (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls;
-        $('.ws-lead', top).textContent = [spn, when && (v.tm ? 'your transmog, ' : 'gear from your game files, ') + when].filter(Boolean).join(' · ');
-        $('canvas', box).setAttribute('aria-label', 'Your character wearing your ' + (v.tm ? 'transmog' : 'gear') + '. Drag to turn.');
-        box.hidden = false; top.classList.add('has-char');
-        var st = $('.ws-start'); if (st) $('.ws-top-main', top).appendChild(st);
+        var when = +v.time ? new Date(v.time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+        var T = { sig: sig, k: [v['class'], sp], h: (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls,
+          lead: [spn, when && (v.tm ? 'your transmog, ' : 'gear from your game files, ') + when].filter(Boolean).join(' · ') };
+        $('canvas', box).setAttribute('aria-label', 'Your character wearing your ' + (v.tm ? 'transmog' : 'gear') + '. Drag to turn, click or tap for an emote.');
+        put(T); ls.set('ws.top', JSON.stringify(T));
       };
-      if (window.WFChar3D) go(); else { s.onload = go; document.head.appendChild(s); }
+      if (window.WFChar3D) go(); else { s.onload = go; s.onerror = drop; document.head.appendChild(s); }
     });
   }
 
@@ -1172,11 +1283,11 @@
     };
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
-        if (!e.isIntersecting) return; io.unobserve(e.target); e.target.classList.add('in');
+        if (!e.isIntersecting) return; io.unobserve(e.target); e.target.classList.add('ws-rv');
         [].forEach.call(e.target.querySelectorAll('.ws-tc em'), count);
       });
-    }, { rootMargin: '0px 0px -8% 0px' });
-    els.forEach(function (el) { el.classList.add('ws-rv'); io.observe(el); });
+    });
+    els.forEach(function (el) { io.observe(el); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reveal); else reveal();
 

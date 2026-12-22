@@ -3537,15 +3537,15 @@ print(json.dumps([
     await pg.goto(BASE, { waitUntil: 'load' });
     await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARLOCK', level: 35 })));
     await pg.reload({ waitUntil: 'load' });
-    const st = () => pg.evaluate(() => ({ h: ((document.querySelector('.ws-start h2') || {}).textContent || '').trim(), cards: [...document.querySelectorAll('.ws-start .ws-steps .ws-card b')].map(b => b.textContent),
+    const st = () => pg.evaluate(() => ({ h: ((document.querySelector('.ws-top .ws-h') || {}).textContent || '').trim()   /* the class and level are the title (22 Dec) */, cards: [...document.querySelectorAll('.ws-start .ws-steps .ws-card b')].map(b => b.textContent),
       top: document.querySelector('.ws-top.has-char .ws-h') ? document.querySelector('.ws-top .ws-h').textContent.trim() : '', c: JSON.parse(localStorage.getItem('wf-char') || '{}') }));
     const before = await st();
     const load = async f => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
       await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
     await load(L60);
-    await until(pg, async () => / 60$/.test((await st()).h));
+    await until(pg, async () => /^Level 60 /.test((await st()).h));
     let a = await st();
-    /Warlock 35/.test(before.h) && /Warlock 60$/.test(a.h) && a.c.level === 60 && !a.cards.some(t => /to 60|Continue your route/.test(t)) && /Gear for your level 60/.test(a.cards.join('|')) && (!a.top || /Level 60/.test(a.top))
+    before.h === 'Level 35 Warlock' && /^Level 60 (\w+ )?Warlock$/.test(a.h) && a.c.level === 60 && !a.cards.some(t => /to 60|Continue your route/.test(t)) && /Gear for your level 60/.test(a.cards.join('|')) && (!a.top || /Level 60/.test(a.top))
       ? ok('mylevel', '/', `level 60 file: "${before.h}" became "${a.h}" (${a.cards.join(' | ')})`) : fail('mylevel', '/', 'after a level 60 file: ' + JSON.stringify({ before: before.h, a }));
     // the same page on another tool reads the new level (Rares reads My character)
     const pr = await (await pg.context().newPage());
@@ -3601,6 +3601,117 @@ print(json.dumps([
     }
     bad.length ? fail('transmog', '/', 'model pictures not where the draws point: ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ` (+${bad.length - 5})` : '')) :
       ok('transmog', '/', `every model's own pictures sit where its draws point (${nm} models)`);
+  }
+
+  // ---- alive: Home's living top and its "now" band (22 Dec, Jun: "make the main home page more alive", "everything to align") ----
+  console.log('alive: Home: scene, character moves, prices on the move, one grid');
+  {
+    // every body has its moves, every spec its scene
+    const CH = path.join(ROOT, 'assets', 'char'), body = fs.readdirSync(path.join(CH, 'b')).filter(f => /^\d+-\d\.json$/.test(f)).map(f => f.slice(0, -5)), gone = [];
+    for (const b of body) for (const k of ['idle', 'emote']) if (!fs.existsSync(path.join(CH, 'b', `${b}.${k}.bin`))) gone.push(`${b}.${k}.bin`);
+    const SP = fs.readFileSync(path.join(ROOT, 'assets', 'site.js'), 'utf8').match(/var SCENE = \{[\s\S]*?\};/)[0].match(/'[a-z]+-[a-z]+'(?=: \[)/g).map(x => x.slice(1, -1));
+    for (const s of SP) if (!fs.existsSync(path.join(CH, 'scene', s + '.webp'))) gone.push(s + '.webp');
+    !gone.length && body.length === 18 && SP.length === 28 ? ok('alive', '/', '18 bodies have their moves, 28 specs their scene') : fail('alive', '/', `${body.length} bodies, ${SP.length} scenes, missing ${gone.join(', ')}`);
+    // the hourly price job's materials list: only what trades, usual = the middle of the last 7 days, most coin first
+    const py = JSON.parse(require('child_process').execFileSync('python3', ['-c', `
+import sys, json; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B
+snap = 1796526303; day = B.day_of(snap)
+H = lambda *p: {day - len(p) + i: [v, v, 1, None, 0, None] for i, v in enumerate(p)}
+names = {1: ('Test Cloth', 1, 'x'), 2: ('Test Bar', 1, 'x'), 3: ('Test Rare', 1, 'x'), 4: ('Test New', 1, 'x')}
+items = {1: [80, 500, 9], 2: [900, 40, 5], 3: [50, 2, 1], 4: [50, 90, 9]}
+hist = {1: H(100, 100, 90, 110, 100, 300), 2: H(500, 500, 500, 500, 500), 3: H(1, 1, 1, 1, 1, 1), 4: H(5, 5)}
+print(B.mats_text(snap, items, hist, {1: [900], 2: [60], 3: [900], 4: [900]}, names))
+`]).toString());
+    const got = JSON.stringify(py.i);
+    got === JSON.stringify([[1, 'Test Cloth', 1, 'x', 80, 100, 500, 900, [100, 100, 90, 110, 100, 300, 80]], [2, 'Test Bar', 1, 'x', 900, 500, 40, 60, [500, 500, 500, 500, 500, 900]]])
+      ? ok('alive', 'blizzard_prices.py', 'materials: what trades, with its usual price and 14 day line') : fail('alive', 'blizzard_prices.py', got);
+
+    // the Worker stores that list and serves one house's part
+    { const os = require('os'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'mats-')), kv = {};
+      require('child_process').execFileSync('python3', ['-c', `import sys; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B
+open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303, [(113, '{"t":113}' + ' ' * 3000), (114, '{"t":114}')], {}))`]);
+      fs.copyFileSync(path.join(__dirname, '..', 'src', 'bliz.js'), path.join(d, 'bliz.mjs')); const W = await import(require('url').pathToFileURL(path.join(d, 'bliz.mjs')).href), b = fs.readFileSync(path.join(d, 'm.bin'));
+      const env = { WOW: { getWithMetadata: async k => kv[k] || { value: null, metadata: null }, put: async (k, value, o) => { kv[k] = { value, metadata: o.metadata }; } } };
+      const st = await W.storeBundle({ arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }, env, new URL('https://x/api/admin/bliz?r=us&k=m'));
+      const r = await W.section(env, 'm', 'us', '114'), t = r && require('zlib').gunzipSync(Buffer.from(await r.arrayBuffer())).toString(), none = await W.section(env, 'm', 'us', '999');
+      st.status === 200 && t === '{"t":114}' && none === null ? ok('alive', '/api/blizm', 'the Worker keeps the list and serves your house\'s part') : fail('alive', '/api/blizm', JSON.stringify({ st: st.status, t, none }));
+      fs.rmSync(d, { recursive: true, force: true }); }
+
+    const mats = (age, f) => JSON.stringify({ asOf: Math.floor(Date.now() / 1000) - age, i: Array.from({ length: 12 }, (_, i) => { const now = Math.round(1000 * (1 + f(i) / 100)); return [2589 + i, 'Test ' + i, 1, 'inv_fabric_linen_01', now, 1000, 90, 200, [1000, 990, 1010, 1000, 1000, 1000, now]]; }) });
+    const feed = { v: mats(600, i => [5, -40, 25, 12, -11, 60, 2, 30, -15, 11, 3, 1][i]) };
+    const open = async (w, h) => { const pg = await newPage(); await pg.setViewportSize({ width: w, height: h });
+      await pg.route('**/api/blizm*', r => r.fulfill({ contentType: 'application/json', body: feed.v })); return pg; };
+    const rows = pg => pg.evaluate(() => ({ hid: (document.querySelector('.ws-now') || { hidden: true }).hidden, h: (document.querySelector('.ws-now h2') || {}).textContent, old: !!document.querySelector('.ws-nage.old'),
+      r: [...document.querySelectorAll('.ws-nr')].map(e => e.querySelector('b').textContent + ' ' + e.querySelector('.ws-nvs').textContent + (e.querySelector('small') ? ' ' + e.querySelector('small').textContent : '')) }));
+
+    // no feed: no empty section. A new visitor has the map, no scene and no made-up character; a picked class brings its scene
+    let pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(500);
+    await until(pg, async () => (await rows(pg)).hid) && !(await pg.$('.ws-scene')) ? ok('alive', '/', 'no prices: the section stays away; a new visitor sees the map') : fail('alive', '/', 'new visitor: ' + JSON.stringify(await rows(pg)));
+    await pg.context().close();
+    for (const [w, h] of [[1905, 1000], [1440, 900], [1280, 900], [1001, 900], [390, 844]]) {
+      pg = await open(w, h); await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => localStorage.setItem('wf-char', '{"level":30,"cls":"PALADIN"}')); await pg.reload({ waitUntil: 'load' });
+      await until(pg, async () => (await rows(pg)).r.length === 6 && !!(await pg.$('.ws-scene.in')), 8000);
+      const s = await rows(pg), a = await pg.evaluate(() => {
+        const q = x => document.querySelector(x), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), B = e => Math.round(e.getBoundingClientRect().bottom), T = [...document.querySelectorAll('.ws-tcs')];
+        const last = T.map(t => { const c = [...t.children], y = c[c.length - 1].getBoundingClientRect().top; return c.filter(e => e.getBoundingClientRect().top === y).length; });
+        return { scene: q('.ws-scene-art').style.backgroundImage, motes: document.querySelectorAll('.ws-motes i').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
+          left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], three: [L(T[1].children[1]), L(document.querySelectorAll('.ws-start .ws-card')[1]) + 12], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
+          beside: L(q('.ws-now')) > L(q('.ws-pn')) + 9, heads: ['.ws-pn', '.ws-now'].map(x => Math.round(q(x + ' .ws-pnh').getBoundingClientRect().height)), rows: T.map(t => { const y = {}; for (const e of t.children) { const k = Math.round(e.getBoundingClientRect().top); y[k] = (y[k] || 0) + 1; } return new Set(Object.values(y)).size; }),
+          cut: [...document.querySelectorAll('.ws-tc b, .ws-tc small, .ws-tc em, .ws-pnr b')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), title: q('.ws-h').textContent, chg: !!q('.ws-lead .ws-chg') }; });
+      const same = v => v.every(x => Math.abs(x - v[0]) <= 1);
+      s.h === 'Prices on the move' && !s.old && s.r.join('|') === 'Test 5 +60%|Test 1 −40%|Test 7 +30%|Test 2 +25%|Test 8 −15%|Test 3 +12%' && /paladin-retribution/.test(a.scene) && a.motes <= 14 && !a.wide
+        ? ok('alive', '/', `${w}px: picked class's scene, the six that moved most (${s.r.join(', ')})`) : fail('alive', '/', `${w}px: ${JSON.stringify({ s, a })}`);
+      // beside each other: both lists start and end together, on the cards' lines; ten cards are five a row only where the words fit
+      same([a.top, ...a.left]) && same(a.right) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
+        ? ok('alive', '/', `${w}px: title, columns and cards share their edges, both headings one height, full rows, no cut words`) : fail('alive', '/', `${w}px, not aligned: ${JSON.stringify(a)}`);
+      if (w === 1280) {
+        await pg.click('.ws-lead .ws-chg'); const b = await pg.evaluate(() => [document.querySelector('.ws-h').textContent, (document.querySelector('.ws-pick:not([hidden]) [data-l]') || {}).value, !!document.querySelector('.ws-chg')]);
+        a.title === 'Level 30 Paladin' && a.chg && /^Know what to do next/.test(b[0]) && b[1] === '30' && !b[2] ? ok('alive', '/', 'a picked class is the title; Change opens the picker again') : fail('alive', '/', 'picked class: ' + JSON.stringify([a.title, a.chg, b]));
+      }
+      await pg.context().close();
+    }
+    // the cards are never blank (22 Dec: they waited for a scroll at nothing): untouched below the fold, printed, after a jump to the end, with reduced motion, without the site's script
+    { const dim = p => p.evaluate(() => [...document.querySelectorAll('.ws-tgrp, .ws-tc')].filter(e => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x); if (+c.opacity < 1 || c.visibility !== 'visible' || c.display === 'none') return true; } return false; }).length), n = {};
+      pg = await open(1280, 800); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(400); n.first = await dim(pg);
+      await pg.emulateMedia({ media: 'print' }); n.print = await dim(pg); await pg.emulateMedia({ media: 'screen' });
+      await pg.evaluate(() => scrollTo(0, 1e6)); await pg.waitForTimeout(900); n.jump = await dim(pg); n.cards = await pg.evaluate(() => document.querySelectorAll('.ws-tc').length);
+      await pg.emulateMedia({ reducedMotion: 'reduce' }); await pg.reload({ waitUntil: 'load' }); n.calm = await dim(pg);
+      await pg.route('**/assets/site.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' })); await pg.reload({ waitUntil: 'load' }); n.noscript = await dim(pg); await pg.context().close();
+      n.cards > 30 && !(n.first + n.print + n.jump + n.calm + n.noscript) ? ok('alive', '/', `all ${n.cards} tool cards show without a scroll, printed, after a jump to the end, with reduced motion and without the script`) : fail('alive', '/', 'blank tool cards: ' + JSON.stringify(n)); }
+    // calm prices say so; old prices are marked
+    feed.v = mats(4 * 3600, i => i % 4); pg = await open(1440, 900); await pg.goto(BASE, { waitUntil: 'load' }); await until(pg, async () => (await rows(pg)).r.length === 6);
+    const calm = await rows(pg);
+    calm.h === 'Prices are calm today' && calm.old && calm.r.length === 6 ? ok('alive', '/', 'calm prices say so, prices of 4 hours ago are marked old') : fail('alive', '/', JSON.stringify(calm));
+    await pg.context().close();
+
+    // your own character: stands in the scene, waves once a visit, a click plays the next move and the hint goes, a drag doesn't; your bags come first
+    const AL = path.join(TMP, 'alive', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(AL));
+    fs.writeFileSync(AL, gearText(Math.floor(Date.now() / 1000) - 300).replace('["level"] = 40,', '["level"] = 60,\n["raceId"] = 2,\n["sex"] = 3,\n["spec"] = "destruction",\n["bags"] = {\n["chars"] = {\n["k"] = {\n["name"] = "Testchar",\n["bags"] = {\n[2593] = 14,\n},\n["bank"] = {\n[2593] = 6,\n},\n},\n},\n},'));
+    feed.v = mats(600, i => [5, -40, 25, 12, -11, 60, 2, 30, -15, 11, 3, 1][i]);
+    pg = await open(1905, 1000); const net = []; pg.on('request', r => { const m = /\/assets\/char\/(b\/[\w.-]+\.bin|scene\/.+)$/.exec(r.url()); if (m) net.push(m[1]); });
+    await pg.goto(BASE, { waitUntil: 'load' }); await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), AL); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape');
+    const hi = await until(pg, () => pg.evaluate(() => sessionStorage.getItem('ws.hi') === '1'), 20000);
+    const at = () => pg.evaluate(() => { const c = document.querySelector('.ws-top-char canvas').getBoundingClientRect(), L = x => Math.round(document.querySelector(x).getBoundingClientRect().left), card = document.querySelector('.ws-tcs.c3').children[1];
+      return { x: c.left + c.width / 2, y: c.top + c.height * .6, hint: +getComputedStyle(document.querySelector('.ws-tag')).opacity, h: L('.ws-h'), card: Math.round(card.getBoundingClientRect().left), first: (document.querySelector('.ws-nr') || {}).textContent }; });
+    let p = await at(); const hint0 = p.hint;
+    await pg.mouse.move(p.x, p.y); await pg.mouse.down(); await pg.mouse.move(p.x + 60, p.y, { steps: 4 }); await pg.mouse.up(); await pg.waitForTimeout(400); const hint1 = (await at()).hint;
+    await pg.mouse.click(p.x, p.y); await until(pg, async () => (await at()).hint === 0, 5000); p = await at();
+    hi && hint0 === 1 && hint1 === 1 && p.hint === 0 && net.includes('b/2-1.emote.bin') && net.includes('scene/warlock-destruction.webp')
+      ? ok('alive', '/', 'your character stands in its spec\'s scene, waves once, a click plays a move, a drag only turns') : fail('alive', '/', JSON.stringify({ hi, hint0, hint1, p, net }));
+    /^Test 4you have 20/.test(p.first || '') && Math.abs(p.h - p.card) <= 1 ? ok('alive', '/', 'what is in your bags comes first; the title starts on the cards\' line') : fail('alive', '/', JSON.stringify(p));
+    // the next page view: title and scene are there at once (from the last visit, even before the file is read), nothing jumps, no second wave
+    net.length = 0; await pg.addInitScript(() => { window.__cls = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); });
+    await pg.reload({ waitUntil: 'load' }); const top0 = await pg.evaluate(() => (document.querySelector('.ws-top.has-char .ws-h') || {}).textContent);
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-top-char.on')), 15000); await pg.waitForTimeout(1500); p = await at(); const cls = await pg.evaluate(() => window.__cls);
+    p.hint === 0 && top0 === 'Level 60 Orc Warlock' && cls < 0.02 && !net.includes('b/2-1.emote.bin') ? ok('alive', '/', `next view: your title at once, layout shift ${cls.toFixed(3)}, no second wave, no hint`)
+      : fail('alive', '/', 'next view: ' + JSON.stringify({ hint: p.hint, top0, cls, net }));
+    // reduced motion: nothing on the page moves by itself, with the character standing there
+    await pg.emulateMedia({ reducedMotion: 'reduce' }); await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-top-char.on')), 15000); await pg.waitForTimeout(1500);
+    const s1 = await pg.screenshot(); await pg.waitForTimeout(2500); const s2 = await pg.screenshot();
+    s1.equals(s2) ? ok('alive', '/', 'reduced motion: the page and the character stand still') : fail('alive', '/', 'reduced motion: something still moves');
+    pg.errs.length || pg.missing.length ? fail('alive', '/', pg.errs.concat(pg.missing).join(' | ')) : ok('alive', '/', 'no script errors, no missing files');
+    await pg.context().close();
   }
 
   // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----

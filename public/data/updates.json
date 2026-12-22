@@ -2,6 +2,15 @@
   {
     "date": "2026-12-22",
     "kind": "new",
+    "title": "Your character comes alive on Home",
+    "text": "Your character now stands in your spec's own scene from the game, waves hello and plays an emote when you click. Beside the patch notes, Home shows which materials cost less or more than usual on your auction house right now.",
+    "image": "/assets/updates/2026-12-22-home.webp",
+    "link": "/",
+    "linkText": "See Home"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "new",
     "title": "Blizzard's patch notes on Home",
     "text": "Home now shows what Blizzard changed in WoW Forever, with the last change to your class on top. Each line opens that day in Blizzard's own notes.",
     "link": "/",

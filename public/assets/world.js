@@ -80,7 +80,7 @@
       '<a class="wm-more" href="/gathering-map/">' + ic('trade_herbalism') + '<span>Herbs and ore are on the <b>Gathering map</b></span></a>';
     var z = S.z ? D.z[S.z] : null, keep = root.querySelector('.gm-mv');   // the map itself stays (made again it flashed: Jun 5 Dec)
     root.innerHTML =
-      '<div class="gm-head"><span class="gm-crest">' + ic('inv_misc_map_01') + '</span><div><h1>World map</h1>' +
+      '<div class="gm-head"><span class="gm-crest">' + ic('inv_misc_map08') + '</span><div><h1>World map</h1>' +
       '<p class="gm-meta">Tick what to show · your faction only if you like · the address keeps it, so you can send the link</p></div></div>' +
       '<div class="gm-body"><aside class="gm-side wm-side">' + side + '</aside>' +
       '<div class="gm-main"><div class="gm-zl wm-zl">' + (S.z ? '<button type="button" class="gm-back" data-z="0" title="Show both continents">&larr; Both continents</button><b>' + esc(z[0]) + '</b>' : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') +

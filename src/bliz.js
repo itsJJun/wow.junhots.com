@@ -8,7 +8,7 @@
 // stays as it was; pages fall back to it when a shard is missing or older (site.js wsHist).
 
 const REGIONS = ['us', 'eu'];
-const KINDS = ['p', 'h'];
+const KINDS = ['p', 'h', 'm'];
 const MAX = 24 * 1024 * 1024;
 const HEAD = 900;
 
