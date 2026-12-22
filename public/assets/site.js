@@ -858,6 +858,7 @@
     drawDots();
     siteStatus().then(function () { drawDots(); });
     try { downNote(); } catch (e) {}
+    patchNotes();
     ownerNudge();
     addEventListener('storage', function (e) { if (e.key === 'wf-char' || e.key === 'ws.files') { factionNote(); startHere(); } });
     // phones: the tabs scroll sideways, so bring the current one into view
@@ -953,6 +954,7 @@
     ['SHAMAN', 'Shaman'], ['MAGE', 'Mage'], ['WARLOCK', 'Warlock'], ['DRUID', 'Druid']];
   var gold = function (c) { c = Math.round(c || 0); var g = Math.floor(c / 10000), s2 = Math.floor(c / 100) % 100; return g ? g + 'g' + (s2 ? ' ' + s2 + 's' : '') : s2 + 's'; };
   function startHere() {
+    patchMark();
     var sec = $('.ws-start'); if (!sec) return;
     var c = myChar(), cls = (CLASSES.filter(function (x) { return x[0] === c.cls; })[0] || [])[1], lvl = +c.level || 0;
     var pick = $('.ws-pick'), cards = sec.querySelectorAll('.ws-steps .ws-card');
@@ -1031,6 +1033,28 @@
       if (!ch) return;
       c.at = Date.now(); ls.set('wf-char', JSON.stringify(c));
       startHere(); try { dispatchEvent(new Event('ws-char')); } catch (e) {}
+    }).catch(function () {});
+  }
+  // Home's Patch notes: newer days from the Worker (it reads Blizzard's hotfix post every 3 hours, src/notes.js), your own class on top
+  function patchMark() {
+    var sec = $('.ws-pn'); if (!sec) return;
+    var c = String(myChar().cls || '').toUpperCase(), n = (CLASSES.filter(function (x) { return x[0] === c; })[0] || [])[1];
+    // Blizzard's page not read for over 3 days: say so, never an old list that looks new
+    var h = sec.querySelector('[data-read]'), rd = h && Date.parse(h.dataset.read + 'T12:00:00');
+    if (rd && Date.now() - rd > 3 * 864e5 && !/last read/.test(h.textContent)) h.textContent += ', last read ' + new Date(rd).getDate() + ' ' + new Date(rd).toLocaleDateString('en-US', { month: 'short' });
+    var me = n && sec.querySelector('[data-me="' + n + '"]'), left = me ? 4 : 5, day = (sec.querySelector('.ws-pnr:not([data-me]) time') || {}).dateTime;
+    [].forEach.call(sec.querySelectorAll('.ws-pnr'), function (e) {
+      if (e.dataset.me) { e.hidden = e !== me; return; }
+      // your class changed on the newest day: its row is on top already
+      e.hidden = left <= 0 || (!!me && e.dataset.c === n && me.querySelector('time').dateTime === day); if (!e.hidden) left--;
+    });
+  }
+  function patchNotes() {
+    var sec = $('.ws-pn'); if (!sec) return;
+    patchMark();
+    fetch('/api/notes').then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+      if (!v || !v.html || (v.sig === sec.dataset.sig && v.read === ($('[data-read]', sec) || { dataset: {} }).dataset.read) || v.sig.slice(0, 10) < sec.dataset.sig.slice(0, 10)) return;
+      sec.innerHTML = v.html; sec.dataset.sig = v.sig; patchMark();
     }).catch(function () {});
   }
   var homeSig = null;

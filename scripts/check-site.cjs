@@ -33,6 +33,8 @@
 //            address, skill colours from your file
 //   profinfo Profession leveling's rank strip, Classic training cost, your trainer on a city map, level warnings, pairs with (5 Dec)
 //   updates  the Updates list stays newest first (5 Dec)
+//   notes    Home's Blizzard patch notes (22 Dec, instead of our own updates): days, areas, classes and counts read right from a
+//            hotfix post, newer days swapped in, your class first, every row opens its day on Blizzard's site, fits a phone
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   mylevel  your Gear Snapshot file sets My character's level and class: Home's next steps and every tool follow a level 60 file (8 Dec)
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
@@ -2119,6 +2121,62 @@ print(json.dumps([
     const u = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'updates.json'), 'utf8'));
     const bad = u.findIndex((x, i) => i && x.date > u[i - 1].date);
     bad < 0 ? ok('updates', '/updates/', `${u.length} entries, newest first`) : fail('updates', '/updates/', `"${u[bad].title}" (${u[bad].date}) sits below an older entry`);
+  }
+
+  // ---- notes: Home's Blizzard patch notes (Jun 22 Dec: Blizzard's official notes instead of our own updates) ----
+  console.log('notes: Blizzard patch notes on Home');
+  {
+    const N = await import(path.join(__dirname, '..', 'src', 'notes.js')), U = 'https://worldofwarcraft.blizzard.com/en-us/news/24315281';
+    // a made-up post in the shape Blizzard's has: a developers' note is no change, a change with sub-points is one,
+    // a bold name with a list is a name (bosses inside a raid too), <> and & are shown as text
+    const li = (t, kids) => `<li>${t}${kids ? '\n<ul>' + kids.join('\n') + '</ul>\n' : ''}</li>`, B = t => `<strong>${t}</strong>`;
+    const day = d => `<hr />\n<p><strong><span style="color: #daa520;">${d}</span></strong></p>`, area = (n, items) => `<p><strong>${n}</strong></p>\n<ul>${items.join('\n')}</ul>`;
+    const post = (...parts) => `<html><h1>WoW: Forever Hotfixes</h1><article><div class="detail"><p>Test list.</p><h2><strong>Hotfixes</strong></h2>${parts.join('\n')}</article></html>`;
+    const D2 = [day('January 2, 2027'), area('Classes', [li(B('Mage'), [li('Test one.'), li('Test two, a change so long that only its first fourteen words are shown on Home here.', [li('<em>Developers’ notes: test.</em>')])]), li(B('Warlock'), [li(B('Affliction'), [li('Test.')])])]),
+      area('Dungeons and Raids', [li(B('Test &amp; <em>Hold</em>'), [li('Test.'), li(B('Boss One'), [li('Test.'), li('Test.')])])]), area('Items', [li('Test item.', [li('First place'), li('Second place')])])];
+    const D1 = [day('December 31, 2026'), area('Classes', [li(B('Hunter'), [li('Fixed a bug where Test.')])]), area('Quests', [li('Test.')])];
+    const bad = [], days = N.parsePost(post(...D2, ...D1), U), eq = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(`${what}: ${JSON.stringify(a)}, not ${JSON.stringify(b)}`); };
+    eq('days', days.map(x => [x.d, x.n]), [['2027-01-02', 7], ['2026-12-31', 2]]);
+    eq('newest', days[0].s, [['Classes', 3, [['Mage', 2, 'Test one.'], ['Warlock', 1, 'Test.']], [['Mage', 'Test one.'], ['Mage', 'Test two, a change so long that only its first fourteen words are shown…'], ['Warlock', 'Test.']]],
+      ['Dungeons and Raids', 3, [['Test & Hold', 3, 'Test.']], [['Test & Hold', 'Test.'], ['Test & Hold', 'Test.'], ['Test & Hold', 'Test.']]], ['Items', 1, [], [['', 'Test item.']]]]);
+    for (const [w, h] of [['an empty page', '<html></html>'], ['a post with no days', post('<p>Test</p>')], ['days out of order', post(...D1, ...D2)]]) { let t = false; try { N.parsePost(h, U); } catch (e) { t = true; } if (!t) bad.push(w + ' was taken as good'); }
+    // a new post that starts over keeps the days of the old one, and a class keeps its last change
+    const v = N.makeNotes(N.parsePost(post(...D2), U + '9'), N.makeNotes(N.parsePost(post(...D1), U), null));
+    eq('new post', [v.days.map(x => x.d), v.cls.Hunter[0], v.cls.Warlock[0]], [['2027-01-02', '2026-12-31'], '2026-12-31', '2027-01-02']);
+    eq('news list', N.findPost('<a href="/news/30/hotfixes-january-2-2027"><a href="/news/20/wow-forever-hotfixes-january-2-2027"><a href="/news/40/wow-forever-raids-now-live"><a href="/en-us/news/10/wow-forever-hotfixes-december-1-2026">'), 'https://worldofwarcraft.blizzard.com/en-us/news/20');
+    bad.length ? fail('notes', 'src/notes.js', bad.join(' | ')) : ok('notes', 'src/notes.js', 'days, areas, names and counts right; a page that looks wrong is refused; a new post keeps the days before it');
+    const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), kept = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'notes.json'), 'utf8'));
+    !/ws-latest|Latest updates/.test(home) && home.includes(kept.html) && kept.html === N.renderNotes(kept.notes) ? ok('notes', '/', 'built with the newest saved notes, no website updates on Home')
+      : fail('notes', '/', 'Home does not carry public/data/notes.json as src/notes.js draws it (run scripts/notes_snapshot.mjs, then build_site.py), or our own updates are back');
+    for (const [w, h] of [[1440, 900], [390, 844]]) {
+      const pg = await newPage(); await pg.setViewportSize({ width: w, height: h });
+      let read = v.read;
+      await pg.route('**/api/notes', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ sig: N.sigOf(v), read, html: N.renderNotes({ ...v, read }) }) }));
+      await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => { localStorage.setItem('wf-char', '{"level":60,"cls":"WARLOCK"}'); }); await pg.reload({ waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => /newest 2 Jan/.test((document.querySelector('.ws-pnh') || {}).textContent)), 8000);
+      const see = () => pg.evaluate(() => { const box = document.querySelector('.ws-pn'), q = x => [...box.querySelectorAll(x)], on = e => e.getClientRects().length > 0;
+        return { head: q('.ws-pnh span')[0].textContent, rows: q('.ws-pnr').filter(on).map(e => e.querySelector('.nm').textContent.trim() + ': ' + e.querySelector('.tx').textContent), old: q('.ws-pne a').map(e => e.textContent).join(),
+          links: q('a').map(a => a.href), out: q('a').every(a => a.target === '_blank'), tall: Math.max(...q('.ws-pnr').filter(on).map(e => e.offsetHeight)),
+          wide: document.documentElement.scrollWidth > innerWidth + 1 || q('*').some(e => e.getBoundingClientRect().right > box.getBoundingClientRect().right + 1), pics: q('img').filter(on).every(i => !i.complete || i.naturalWidth) }; });
+      const s = await see();
+      const rest = ['Dungeons 2 Jan: Test & Hold: Test.', 'Items 2 Jan: Test item.', 'Mage 2 Jan: Test one.'];
+      const right = s.head === 'newest 2 Jan, 7 changes' && s.rows[0] === 'Warlock 2 Jan: Test.' && s.rows.length === 5 && s.rows.filter(t => /^Warlock/.test(t)).length === 1 && rest.every(t => s.rows.includes(t)) && s.old === '31 Dec, 2 changes'
+        && s.out && s.pics && !s.wide && s.tall <= (w > 600 ? 42 : 90) && s.links.every(l => /^https:\/\/worldofwarcraft\.blizzard\.com\/en-us\/news\/\d+(#:~:text=(January|December)%20\d+%2C%20202\d)?$/.test(l)) && !pg.errs.length;
+      // another class: its last change comes first even from an older day, with the newest day under it; no class: the newest day only
+      await pg.evaluate(() => { localStorage.setItem('wf-char', '{"level":60,"cls":"HUNTER"}'); dispatchEvent(new StorageEvent('storage', { key: 'wf-char' })); }); const hu = await see();
+      await pg.evaluate(() => { localStorage.setItem('wf-char', '{}'); dispatchEvent(new StorageEvent('storage', { key: 'wf-char' })); }); const no = await see();
+      const cls = hu.rows[0] === 'Hunter 31 Dec: Fixed: Test.' && hu.rows.length === 5 && hu.rows[1] === 'Mage 2 Jan: Test one.' && no.rows.length === 5 && no.rows[0] === 'Mage 2 Jan: Test one.' && no.rows[1] === 'Warlock 2 Jan: Test.';
+      // everything lines up: every name at one edge, every date at one (desktop), every text at one, "Earlier" in the name column; a text cut on a phone ends at a word
+      const line = await pg.evaluate(() => { const L = q => [...new Set([...document.querySelectorAll('.ws-pn ' + q)].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().left)))];
+        return { nm: L('.nm'), h: L('.ws-pnh h2'), day: L('.nm time'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
+      const lined = line.nm.length === 1 && line.tx.length === 1 && (w < 600 || line.day.length === 1) && line.e[0] === line.nm[0] && line.h[0] === line.nm[0] && (w < 600 || line.a === line.tx[0]) && !line.cut;
+      // not read for days: Home says when it was
+      read = '2026-01-05'; await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /last read 5 Jan$/.test(document.querySelector('.ws-pnh span').textContent)), 5000);
+      const stale = (await see()).head;
+      if (!lined || !/last read 5 Jan$/.test(stale)) fail('notes', '/', `${w}px: ${JSON.stringify(line)} | ${stale}`);
+      right && cls ? ok('notes', '/', `${w}px: newer days swapped in, your class first, every row opens its day on Blizzard's site`) : fail('notes', '/', `${w}px: ${JSON.stringify(s).slice(0, 700)} | hunter ${JSON.stringify(hu.rows)} | no class ${JSON.stringify(no.rows)} ${pg.errs.join(' | ')}`);
+      await pg.context().close();
+    }
   }
 
   // ---- home: the All tools cards (5 Dec, idea #2): every tool in the side menu has a card, with its fact, nothing cut off ----
