@@ -179,7 +179,7 @@
       g.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-v') === cur ? 'true' : 'false'); b.setAttribute('role', 'tab'); });
     });
     var sub = $('.ah-lead');
-    if (LOADING) { sub.innerHTML = '<b>' + esc(houseName(p)) + '</b> · loading the prices…'; return; }
+    if (LOADING) { sub.innerHTML = '<b>' + esc(houseName(p)) + '</b> <span class="ws-load">· loading the prices…</span>'; return; }
     if (FAILED) { sub.innerHTML = '<b>' + esc(houseName(p)) + '</b>'; return; }
     var t = new Date(RAW.asOf * 1000), hm = t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     sub.innerHTML = '<b>' + nf(ROWS.length) + '</b> items on the <b>' + esc(houseName(p)) + '</b> · prices from <b title="' + esc(t.toLocaleString()) + '">' + esc(hm) + '</b>, new every hour';
@@ -237,7 +237,7 @@
         '<span>to</span><input type="number" min="1" max="60" inputmode="numeric" data-lv="1" value="' + (lr ? lr[1] : '') + '" placeholder="60" aria-label="To level"></label>' +
       (armor ? '<label class="ah-sl">Slot <select data-sl><option value="0">Any</option>' + ARMOR_SLOTS.map(function (s) { return '<option value="' + s[0] + '"' + (st.sl === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></label>' : '') + '</div>';
     if (LOADING) {
-      mid.innerHTML = bar + '<div class="ah-cap"><span class="ah-count">&nbsp;</span></div><div class="ah-tw"><table class="ah-t"><tbody>' +
+      mid.innerHTML = bar + '<div class="ah-cap"><span class="ah-count">&nbsp;</span></div><div class="ah-tw ws-load"><table class="ah-t"><tbody>' +
         new Array(12).join('<tr class="sk"><td class="w-n"><span class="ah-skel ic"></span><span class="ah-skel"></span></td><td><span class="ah-skel s"></span></td><td><span class="ah-skel s"></span></td><td><span class="ah-skel s"></span></td><td class="w-sp"></td></tr>') + '</tbody></table></div>';
       return;
     }

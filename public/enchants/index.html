@@ -8,6 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Enchants · WoW Forever · jjWoW</title>
 <style>
+.ws-nopx { margin-bottom: 14px !important; }
 * { box-sizing: border-box; }
 body { margin: 0; font-size: 14px; line-height: 1.45; }
 .wrap { max-width: 1240px; margin: 0 auto; padding: 14px 16px 40px; }
@@ -754,7 +755,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <link rel="preload" as="image" href="/assets/home/art-professions.webp" fetchpriority="high">
 <div class="ws-headart" style="--art:url(/assets/home/art-professions.webp)" aria-hidden="true"></div>
 
-<div class="wrap">
+<div class="wrap ws-wait ws-wait-ah">
   <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="30" height="30"></span><div><h1>Enchants to learn</h1><p class="ws-pl wf-lead">The enchants Horde players ask for most<span id="dataAge"></span></p></div></header>
 
 <div class="ws-prow"><ol class="wf-start"><li>Set your Enchanting skill</li><li>Learn the top picks you can</li><li>Tick “I have it” on the ones you know</li></ol><span class="ws-pend"><span id="msg" class="small"></span><label class="btn" for="file" title="Auctionator.lua: material prices from your own auction house scan, for your realm and faction">Load AH prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple hidden></span></div>
@@ -767,7 +768,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <label title="Formulas that need Exalted/Revered reputation, or drops nobody is selling: few enchanters have them, so customers can't ask for them"><input type="checkbox" id="hardOn"> Count hard-to-get formulas</label>
   </div>
 
-  <section>
+  <section data-ws-later>
     <div class="shead"><h2>What to get next</h2><span class="muted small" title="Which enchant each class wants at each level, times how many Horde players there are and what they can pay">Share of requests is our estimate from the classes and levels of Horde players. Tick "I have it" to drop one.</span></div>
     <div class="cols3" id="next"></div>
   </section>
@@ -1113,6 +1114,10 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
 const $ = s => document.querySelector(s);
 // Your own Auctionator scan (WFAH, shared by every page) re-prices the materials.
 let AHREC = null;
+// prices first (22 Dec): the prices built into the page are from 15 Nov, so nothing is drawn with them while today's are on their way
+// or can't be reached (site.js wsAhReady)
+let holdAh = true;
+const freeAh = () => { if (!holdAh) return; holdAh = false; document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); renderAge(); all(); };
 function applyAH(rec) {
   if (!rec || !rec.p || (AHREC && AHREC.at === rec.at)) return false;
   for (const e of D.ench) { let t = 0; e.mats.forEach(m => { const q = rec.p[m[0]]; if (q) m[3] = q[0]; t += m[2] * m[3]; }); e.cost = Math.round(t); }
@@ -1216,12 +1221,14 @@ function card(e, r, i) {
     <div class="small muted">${srcHtml(e)}</div></div>`;
 }
 function renderNext() {
+  if (holdAh) return;
   const list = Object.values(R).map(r => [byId[r.id], r]).filter(([e]) => !isHave(e)).sort((a, b) => b[1].d - a[1].d);
   const now = list.filter(([e]) => e.learn <= S.skill), soon = list.filter(([e]) => e.learn > S.skill && e.learn <= S.skill + 75), later = list.filter(([e]) => e.learn > S.skill + 75);
   const col = (t, sub, l) => `<div><div class="colh"><h3>${t}</h3><span class="muted small">${sub}</span></div><div class="list">${l.slice(0, 6).map(([e, r], i) => card(e, r, i + 1)).join('') || '<div class="muted small">Nothing left here.</div>'}</div></div>`;
   $('#next').innerHTML = col('Learn now', `skill ${S.skill} or less`, now) + col('Next up', `skill ${S.skill + 1} to ${Math.min(300, S.skill + 75)}`, soon) + col('Later', `skill ${S.skill + 76}+`, later);
 }
 function renderBis() {
+  if (holdAh) return;
   const c = D.classes.find(x => x.key === $('#bisClass').value) || D.classes[0];
   const sp = c.specs.find(x => x.id === $('#bisSpec').value) || c.specs[0];
   const L = Math.max(10, Math.min(60, +$('#bisLvl').value || 30));
@@ -1238,6 +1245,7 @@ const CATS = [['enchants', 'All enchants'], ['weapon', 'Weapon'], ['twohand', '2
   ['back', 'Cloak'], ['shield', 'Shield'], ['offhand', 'Off-hand'], ['neck', 'Necklace'], ['wand', 'Wands'], ['oil', 'Oils'], ['rod', 'Rods'], ['other', 'Other crafts'], ['all', 'Everything']];
 const ENCH_CATS = new Set(['weapon', 'twohand', 'wrist', 'chest', 'feet', 'hands', 'back', 'shield', 'offhand', 'neck']);
 function renderTable() {
+  if (holdAh) return;
   $('#cats').innerHTML = CATS.map(([k, t]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${t}</button>`).join('');
   const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
   const base = D.ench.filter(e => S.cat === 'all' || (S.cat === 'enchants' ? ENCH_CATS.has(e.cat) : e.cat === S.cat))
@@ -1290,8 +1298,8 @@ function renderAge() {
   const dd = s => new Date(s + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const pr = AHREC ? new Date(AHREC.scan * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : dd(D.scan);
   const plain = h => { const e = document.createElement('i'); e.innerHTML = h; return e.textContent; };
-  $('#dataAge').innerHTML = ' · census ' + dd(D.census) + ' · prices ' + pr;   // where both come from, and a warning when they are old, on hover
-  $('#dataAge').title = (D.fac || 'Horde') + ' player census (PvP realms).' + (window.wfStale ? plain(wfStale(D.census, 3, 'This census is')) : '')
+  $('#dataAge').innerHTML = ' · census ' + dd(D.census) + (holdAh ? '' : ' · prices ' + pr);   // where both come from, and a warning when they are old, on hover
+  $('#dataAge').title = holdAh ? '' : (D.fac || 'Horde') + ' player census (PvP realms).' + (window.wfStale ? plain(wfStale(D.census, 3, 'This census is')) : '')
     + ' Material prices: ' + (AHREC ? plain(esc(WFAH.label(AHREC))) + '.' + (window.wfStale ? plain(wfStale(AHREC.scan, 7, 'These prices are')) : '') : 'auction house.' + (window.wfStale ? plain(wfStale(D.scan, 14, 'These prices are')) : ''));
 }
 renderAge();
@@ -1327,10 +1335,12 @@ KNOWN.syncSkill('Enchanting', 'enchants', r => { S.skill = r; $('#skill').value 
 seg('#who', 'who'); seg('#spend', 'spend'); initBis(); renderPop(); all();
 if (window.WFAH) WFAH.on((rec, err, name) => {
   const m = $('#msg');
-  if (err) { m.textContent = "Couldn't read " + (name || 'that file') + ': ' + err.message; return; }
-  if (applyAH(rec)) { renderAge(); all(); }
+  if (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } m.textContent = "Couldn't read " + (name || 'that file') + ': ' + err.message; return; }
+  const news = applyAH(rec); if (holdAh) freeAh(); else if (news) { renderAge(); all(); }
   if (name && rec && !/site scan/i.test(name)) m.textContent = 'Loaded ' + Object.keys(rec.p).length.toLocaleString() + ' prices from ' + name + '. Material costs updated.';
 });
+const askAh = () => window.wsAhReady ? wsAhReady(freeAh, () => AHREC ? AHREC.scan : 0) : freeAh();
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', askAh); else setTimeout(askAh, 0);   // (site.js runs after this script)
 </script>
 
 <div class="ws-foot" role="contentinfo"><div><span>jjWoW is made by junhots for the WoW Forever realm.</span><a href="/updates/">Updates</a><a href="/about/">Data sources</a><button type="button" data-ws-feedback>Report a problem</button><a href="https://junhots.com">Heroes of the Storm site</a><span class="ws-social"><a href="https://www.twitch.tv/junhots_" rel="me noopener" target="_blank">Twitch</a><a href="https://www.youtube.com/@junhots" rel="me noopener" target="_blank">YouTube</a><a href="https://x.com/junhots_" rel="me noopener" target="_blank">Twitter</a></span><span class="ws-legal">Fan-made and free. Not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and its game icons are trademarks and property of Blizzard Entertainment, Inc. Files you load stay in your browser and are never uploaded.</span><a class="ws-login" href="/admin/" rel="nofollow">Log in</a></div></div>

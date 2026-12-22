@@ -40,7 +40,9 @@
   };
   // page jumps (site speed, 6 Dec): a tool page keeps part of itself out of view (class ws-wait) until its first draw; if that draw
   // never comes (its data failed to load), show the page anyway after 15 s
-  setTimeout(function () { document.querySelectorAll('.ws-wait').forEach(function (e) { e.classList.remove('ws-wait'); }); }, 15000);
+  // (a page that waits for today's prices, ws-wait-ah, goes on waiting for those: see "Today's prices" below)
+  var unwait = function (sel) { document.querySelectorAll(sel).forEach(function (e) { e.classList.remove('ws-wait'); }); };
+  setTimeout(function () { unwait('.ws-wait:not(.ws-wait-ah)'); }, 15000);
   var KINDS = [
     // always: hand it over on every visit (the tools keep prices and bags only until the page closes);
     // GearSnapshot only once per new file, since Gear upgrades saves your gear and you may have edited it since
@@ -497,8 +499,69 @@
       if (f[0] === 'i' && f.length >= 4 && +f[2] > 0) { a[D] = +f[3]; h[D] = +f[2]; db[f[1]] = { m: +f[2], a: a, h: h, l: {} }; n++; }
       else if (f[0] === 's' && f.length >= 5 && +f[3] > 0) { a[D] = +f[4]; h[D] = +f[3]; db['gr:' + f[1] + ':of ' + f[2]] = { m: +f[3], a: a, h: h, l: {} }; }
     }
-    return n >= 1000 && n >= 0.9 * +head[2] ? { asOf: asOf, text: luaAuctionator(db, key || 'PvP Horde', asOf), ladder: lad } : null;
+    return n ? { asOf: asOf, text: luaAuctionator(db, key || 'PvP Horde', asOf), ladder: lad } : null;
   }
+  // Today's prices (/api/bliz): asked for once a page and shared by everything on it. The scans built into the pages are weeks old, so
+  // nothing on a page falls back to them (22 Dec, board: on slow internet Craft finder ranked with November's prices after 8 s):
+  // prices(house).p stays open until today's are in. When they can't be had, or take over 20 s, the page says so under its title with
+  // a Try again button; an answer that comes later fills the page in by itself, and the site asks again every now and then.
+  // st: 'wait', 'in', 'off' (can't be reached), 'none' (a copy of the site on your own computer has no prices: pages use their own)
+  var PX = {}, pxEye = null, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), PX_WAIT = 20000;
+  function whole(t) {   // a cut answer is no answer
+    var head = /^#\d+,\d+(?:,(\d+))?/.exec(t || ''), n = head ? (t.match(/\ni,/g) || []).length : 0;
+    return n > 0 && n >= 0.9 * +(head[1] || 0);
+  }
+  function prices(hs) {
+    var x = PX[hs]; if (x) return x;
+    x = PX[hs] = { hs: hs, st: 'wait', fails: 0 };
+    x.p = new Promise(function (r) { x.give = r; });
+    x.offP = new Promise(function (r) { x.gone = r; });   // settles the first time they can't be reached
+    var pre = window.wsPre && wsPre.h === hs ? wsPre.p : null; window.wsPre = null;   // asked for in the page's head (Profession leveling, Gear upgrades)
+    setTimeout(function () { if (x.st === 'wait') pxSet(x, 'off'); }, PX_WAIT);
+    pxAsk(x, pre);
+    return x;
+  }
+  function pxAsk(x, pre) {
+    clearTimeout(x.t); x.asked = Date.now();
+    var ask = function () { return fetch('/api/bliz?h=' + x.hs).then(function (r) { if (r.ok) return r.text(); if (LOCAL && r.status === 404) return null; throw 0; }); };
+    (pre ? pre.then(function (t) { return t || ask(); }, ask) : ask()).then(function (t) {
+      if (x.st === 'in' || x.st === 'none') return;
+      if (t === null) { pxSet(x, 'none'); x.give(null); return; }
+      if (!whole(t)) throw 0;
+      clearTimeout(x.t); pxSet(x, 'in'); x.give(t);
+    }).catch(function () {
+      if (x.st === 'in' || x.st === 'none' || x.dead) return;
+      pxSet(x, 'off'); clearTimeout(x.t);
+      x.t = setTimeout(function () { pxAsk(x); }, Math.min(300, 15 * Math.pow(2, x.fails++)) * 1000);   // 15 s, 30 s, 1 min … 5 min
+    });
+  }
+  function pxOff() { return Object.keys(PX).filter(function (k) { return PX[k].st === 'off'; }).map(function (k) { return PX[k]; }); }
+  function pxSet(x, st) {
+    x.st = st; if (st === 'off') x.gone();
+    pxDraw(); drawDots();
+  }
+  function pxAgain() {   // the button, and when your internet comes back
+    pxOff().forEach(function (x) { x.fails = 0; pxAsk(x); });
+    var b = $('.ws-nopx button'); if (b) { b.disabled = true; b.textContent = 'Trying…'; setTimeout(function () { b.disabled = false; b.textContent = 'Try again'; }, 4000); }
+  }
+  function pxDraw() {
+    if (/^\/level-route\//.test(location.pathname)) return;   // (prices are a side note there)
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pxDraw, { once: true }); return; }
+    var off = pxOff().length > 0, el = $('.ws-nopx'), head = $('.ws-ph');
+    document.documentElement.classList.toggle('ws-px-off', off);
+    if (!off) { if (el) el.remove(); if (pxEye) { pxEye.disconnect(); pxEye = null; } return; }
+    if (!pxEye) { pxEye = new MutationObserver(function () { if (!$('.ws-nopx')) pxDraw(); }); pxEye.observe(document.body, { childList: true, subtree: true }); }   // (item and recipe pages draw their title again)
+    if (!head || (el && el.previousElementSibling === head)) return;
+    if (!el) {
+      el = document.createElement('div'); el.className = 'ws-nopx'; el.setAttribute('role', 'status');
+      el.innerHTML = '<span>Today\'s prices can\'t be reached right now.</span><button type="button">Try again</button>';
+      $('button', el).addEventListener('click', pxAgain);
+    }
+    head.after(el);
+  }
+  addEventListener('online', pxAgain);
+  // another auction house picked: the old one's prices don't matter any more
+  addEventListener('ws-house', function () { Object.keys(PX).forEach(function (k) { if (PX[k].st === 'wait' || PX[k].st === 'off') { PX[k].dead = true; clearTimeout(PX[k].t); PX[k].st = 'dead'; delete PX[k]; delete RAWP[k]; } }); pxDraw(); }, true);
   // What buying n of an item costs right now, cheapest listings first (Blizzard's hourly data for your auction house):
   // wsBuy(id, n) -> {cost, got, first, last} (got < n when fewer are listed), or null when not known
   var LADDER = null;
@@ -525,8 +588,18 @@
     }
     return { asOf: +head[1], today: today, items: items };
   }
+  // (tried three times: null = not to be had now, and the next one who asks tries again)
   function fullHist(hs) {
-    return HISTP[hs] || (HISTP[hs] = fetch('/api/blizh?h=' + hs).then(function (r) { return r.ok ? r.text() : ''; }).then(parseHist).catch(function () { return null; }));
+    if (HISTP[hs]) return HISTP[hs];
+    var ask = function (n) {
+      return fetch('/api/blizh?h=' + hs).then(function (r) { if (r.ok) return r.text(); if (LOCAL && r.status === 404) return null; throw 0; }).then(function (t) {
+        var h = t === null ? null : parseHist(t); if (t !== null && !h) throw 0; return h;
+      }).catch(function () {
+        if (n < 2) return new Promise(function (r) { setTimeout(r, n ? 15000 : 4000); }).then(function () { return ask(n + 1); });
+        delete HISTP[hs]; return null;
+      });
+    };
+    return (HISTP[hs] = ask(0));
   }
   function shardText(hs, n) {
     var k = hs + '/' + n;
@@ -545,13 +618,14 @@
     }).catch(function () { return fullHist(hs); });
   };
   // Any auction house's hourly prices: wsRaw(h) -> Promise {asOf, items: {id: [cheapest, units, listings]},
-  // ladder: {id: [[price, units], ...]}, sfx: {id: 1 (has random suffixes)}} or null
+  // ladder: {id: [[price, units], ...]}, sfx: {id: 1 (has random suffixes)}}. It stays open until they are in ("Today's prices" above);
+  // null = there are none at all (a copy of the site on your own computer)
   var RAWP = {};
   window.wsRaw = function (hs) {
     hs = hs || house();
     if (RAWP[hs]) return RAWP[hs];
-    return (RAWP[hs] = fetch('/api/bliz?h=' + hs).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
-      var L = t.split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
+    return (RAWP[hs] = prices(hs).p.then(function (t) {
+      var L = (t || '').split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
       var items = {}, ladder = {}, sfx = {};
       for (var i = 1; i < L.length; i++) {
         var f = L[i].split(',');
@@ -584,6 +658,31 @@
       return { day: h[i][0], spd: h[i][6], sr: h[i][9] === null || h[i][9] === undefined ? null : h[i][9] / 1000, avg: h[i][10] || null };
     return null;
   };
+  // What a craft or flip really brings (22 Dec, board): its usual price, never one lone listing above it.
+  // wsUsual(hist, id) -> the middle of the last 7 full days' usual prices (3+ days needed) or null
+  window.wsUsual = function (hist, id) {
+    var u = ((hist && hist.items[String(id)]) || []).filter(function (d) { return d[0] < hist.today && d[2]; }).slice(-7).map(function (d) { return d[2]; }).sort(function (a, b) { return a - b; });
+    return u.length >= 3 ? u[u.length >> 1] : null;
+  };
+  // wsGone(hist, id) -> our own count of the last 7 full days: {days: how many were counted, n: gone before their time ran out,
+  // last: the newest three}. It runs about 4 times TradeSkillMaster's (sellers take things down too), so it only ever says "some may have sold"
+  window.wsGone = function (hist, id) {
+    var h = ((hist && hist.items[String(id)]) || []).filter(function (d) { return d[0] < hist.today && d[0] >= hist.today - 7 && d[4] !== null && d[4] !== undefined; });
+    return { days: h.length, n: h.reduce(function (a, d) { return a + d[4]; }, 0), last: h.slice(-3).map(function (d) { return [d[0], d[4]]; }) };
+  };
+  // wsHasTsm(hist): did TradeSkillMaster's numbers come at all? wsSells(hist, id) -> true: recorded sales, false: none,
+  // or hardly any (Craft finder's Stuck: under 1 in 2 days, or under 15% of its listings), null: not known (no history read, or it came without TradeSkillMaster's numbers)
+  window.wsHasTsm = function (hist) {
+    if (!hist) return false;
+    if (hist.tsmIn === undefined) hist.tsmIn = Object.keys(hist.items).some(function (k) { return !!window.wsTsm(hist, k); });
+    return hist.tsmIn;
+  };
+  window.wsSells = function (hist, id) {
+    if (!window.wsHasTsm(hist)) return null;
+    var o = window.wsSales(hist, id), t = window.wsTsm(hist, id);
+    if (o && o.days >= 3) t = o;
+    return !!t && t.spd >= 0.5 && !(t.sr !== null && t.sr < 0.15);
+  };
   window.wsSales = function (hist, id) {
     var h = hist && hist.items[String(id)]; if (!hist) return null;
     if (!OWN_SALES) return { days: 0 };
@@ -596,15 +695,16 @@
     us.sort(function (a, b) { return a - b; });
     return { days: nDays, since: first, spd: nDays ? sold / nDays : 0, sr: sold + out > 0 ? sold / (sold + out) : 0, usual: us.length ? us[us.length >> 1] : null };
   };
+  // what is only needed beside today's prices must not hold them up: 2.5 s after those are in, the page goes on without it
+  function soon(p, x, or) { return Promise.race([p, x.p.then(function () { return new Promise(function (r) { setTimeout(function () { r(or); }, 2500); }); })]); }
   function siteScan() {
     if (!window.fetch) return Promise.resolve(null);
     var built = +(($('meta[name="ws-prices"]') || {}).content || 0), hs = house(), main = hs === 'us-113';
     var none = Promise.resolve(null);
     var up = main ? fetch('/api/ah/meta').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }) : none;
     var fah = main ? fetch('/api/fah').then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { return t && fahFile(t); }).catch(function () { return null; }) : none;
-    var pre = window.wsPre && wsPre.h === hs ? wsPre.p : null; window.wsPre = null;   // asked for in the page's head (Profession leveling, Gear upgrades)
-    var bliz = (pre || fetch('/api/bliz?h=' + hs).then(function (r) { return r.ok ? r.text() : null; })).then(function (t) { return t && blizFile(t, houseKey(hs)); }).catch(function () { return null; });
-    return Promise.all([up, fah, bliz, houseList()]).then(function (r) {
+    var x = prices(hs), bliz = x.p.then(function (t) { return t && blizFile(t, houseKey(hs)); }).catch(function () { return null; });
+    return Promise.all([soon(up, x, null), soon(fah, x, null), bliz, soon(houseList(), x, {})]).then(function (r) {
       var m = r[0] && r[0].at ? r[0] : null, upT = m ? (m.scan || Math.floor(m.at / 1000)) : 0;
       if (r[2] && r[2].ladder) { LADDER = r[2].ladder; try { dispatchEvent(new Event('ws-ladder')); } catch (e) {} }
       var fac = houseFac(r[3], hs) || 'H', name = houseLabel(r[3], hs);
@@ -617,20 +717,24 @@
       if (!m || (m.scan && built && m.scan < built)) { ls.set('ws.site', ''); return null; }   // the pages' own prices are newer
       ls.set('ws.site', JSON.stringify(m)); drawDots();
       return fetch('/api/ah').then(function (r) { return r.ok ? r.arrayBuffer() : null; })
-        .then(function (buf) { return buf && { key: 'ah', name: SITE_SCAN, at: m.at, data: buf }; });
+        .then(function (buf) { return buf && { key: 'ah', name: SITE_SCAN, at: m.at, data: buf }; })
+        .catch(function () { return f && { key: 'ah', name: f.name, at: f.x.asOf * 1000, data: new TextEncoder().encode(f.x.text).buffer }; });
     }).catch(function () { return null; });
   }
   // AH prices for this page: your own scan, or the site's prices for your auction house when you have none. Once the
   // site knows your auction house (found from your scan, or picked), Blizzard's hourly data for it wins over a scan
-  // of yours that is over an hour older.
+  // of yours that is over an hour older. While the site's can't be reached your own scan is used; theirs follow when they come.
   function feedAh() {
     var k = KINDS[0], info = meta().ah;
     if (!info) return siteScan().then(function (rec) { if (rec && !meta().ah) feed(k, rec); });
-    var own = getRec('ah');
-    if (!ls.get('ws.houseBy')) { siteScan(); return own.then(function (rec) { if (rec) feed(k, rec); }); }   // siteScan: the cheapest listings (wsBuy)
-    return Promise.all([own, siteScan()]).then(function (r) {
-      var mine = r[0], site = r[1], t = mine ? (mine.mod || mine.at) : 0;
-      if (site && /^blizzard/i.test(site.name) && site.at > t + 3600e3) feed(k, site); else if (mine) feed(k, mine);
+    var own = getRec('ah'), fromSite = function () { return siteScan().then(function (rec) { if (rec) feed(k, rec); }); };
+    if (!ls.get('ws.houseBy')) return own.then(function (rec) { if (!rec) return fromSite(); siteScan(); feed(k, rec); });   // siteScan: the cheapest listings (wsBuy)
+    return own.then(function (mine) {
+      if (!mine) return fromSite();
+      var t = mine.mod || mine.at, fed = false, use = function (rec) { fed = true; feed(k, rec); };
+      return Promise.race([
+        siteScan().then(function (site) { if (site && /^blizzard/i.test(site.name) && site.at > t + 3600e3) use(site); else if (!fed) use(mine); }),
+        prices(house()).offP.then(function () { if (!fed) use(mine); })]);
     });
   }
   // Which auction house a scan you load comes from: its prices against the cheapest price of ~300 common items in
@@ -666,8 +770,31 @@
   window.wsHouse = { get: house, fromScan: houseFromScan };   // (tests)
   // window.wsAhFed: settles once the first auction prices this page gets from the site are handed over (or none come), so a page
   // can show its price lists once instead of drawing them twice (page jumps, site speed 6 Dec)
-  // (true = prices were handed over and the page is reading them)
+  // (true = prices were handed over and the page is reading them; false = there are none, only on a copy of the site on your own
+  // computer; it stays open while today's prices are on their way or can't be reached)
   var ahFed, ahGiven = false; window.wsAhFed = new Promise(function (r) { ahFed = r; });
+  // wsAhReady(draw, scan): draw() once a page may draw with the prices it holds without a new file: there are none to come, or today's
+  // can't be reached and the ones it kept from your last visit are under a day old (scan() = when those were taken, 0 = it keeps none)
+  window.wsAhReady = function (draw, scan) {
+    window.wsAhFed.then(function (got) { if (!got) draw(); });
+    prices(house()).offP.then(function () { if (scan && scan() > Date.now() / 1000 - 86400) draw(); });
+  };
+  // the file handed over could not be read: today's prices from the site instead (once), draw() when there are none
+  var again = false;
+  window.wsFeedSite = function (draw) {
+    if (again) return; again = true;
+    siteScan().then(function (rec) { if (rec) feed(KINDS[0], rec); else if (draw) draw(); });
+  };
+  // wsDays(house, draw): the days behind today's prices, which must not hold those up. draw(hist) when they are there within 1.5 s of
+  // the prices; else draw(undefined) = still loading, and draw(hist) once they come (null = they can't be had)
+  window.wsDays = function (hs, draw) {
+    hs = hs || house(); var there = false;
+    window.wsHist(hs).then(function (h) { there = true; draw(h || null); });
+    Promise.race([prices(hs).p, prices(hs).offP]).then(function () { setTimeout(function () { if (!there) draw(undefined); }, 1500); });
+  };
+  window.wsPxState = function (hs) { var x = PX[hs || house()]; return x ? x.st : 'wait'; };   // 'wait', 'in', 'off', 'none'
+  // prices are in but the page never drew (a script failed): show it anyway
+  window.wsAhFed.then(function () { setTimeout(function () { unwait('.ws-wait'); }, 15000); });
   function autoFeed() {
     var m = meta(), ahHere = false;
     KINDS.forEach(function (k) {
@@ -765,7 +892,7 @@
     // AH prices: the age of the prices the pages use: Blizzard's hourly prices for your auction house, or your own scan
     // when it is newer (same rule as feedAh).
     var saved = function (i) { return i.mod || i.at; }, shown = KINDS.filter(function (k) { return k.quiet ? !!m[k.key] : !k.backup || (m[k.key] && !m.snap); });
-    var sm = siteMeta(), own = m.ah, bt = Math.max(houseT(), sm && sm.house === house() && sm.scan ? sm.scan * 1000 : 0), site = bt && (!own || (ls.get('ws.houseBy') && bt > saved(own) + 3600e3)), late = bt && Date.now() - bt > 3 * 3600e3;
+    var gone = PX[house()] && PX[house()].st === 'off', sm = siteMeta(), own = m.ah, bt = gone ? 0 : Math.max(houseT(), sm && sm.house === house() && sm.scan ? sm.scan * 1000 : 0), site = bt && (!own || (ls.get('ws.houseBy') && bt > saved(own) + 3600e3)), late = bt && Date.now() - bt > 3 * 3600e3;
     var newest = Math.max.apply(null, shown.map(function (k) { return m[k.key] && !(k.key === 'ah' && site) ? saved(m[k.key]) : 0; }));
     var age = function (ms) { return new Date(ms).toDateString() === new Date().toDateString() ? new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : short(ms); };
     document.querySelectorAll('.ws-fstat').forEach(function (el) {
@@ -777,9 +904,9 @@
         var off = old && !ah && ADDONS[k.key];
         var tip = ah && site ? 'Hourly prices for your auction house, updated ' + when(bt) + (late ? '. No new prices for 3+ hours.' : '. Nothing to load.')
           : off ? 'The game saved your other addons on ' + when(newest) + ' but ' + ADDONS[k.key].name + ' last on ' + when(t) + ': it is probably turned off. On the character screen open AddOns, tick ' + ADDONS[k.key].name + ', log in or /reload, then load your game files again.'
-          : old ? k.file + ' is older than your other files. In game /reload, then load it again.' : i ? k.file + ', saved ' + when(t) : k.file + ': not loaded';
+          : old ? k.file + ' is older than your other files. In game /reload, then load it again.' : i ? k.file + ', saved ' + when(t) : ah && gone ? 'Today\'s prices can\'t be reached right now' : k.file + ': not loaded';
         return '<div class="' + (t ? 'ok' : '') + (old ? ' old' : '') + '" title="' + esc(tip) + '"><i></i><span>' + esc(k.label) + '</span><em>' +
-          (t ? esc(age(t)) : 'not loaded') + '</em></div>' + (off ? '<small class="ws-updh ws-off" title="' + esc(tip) + '">' + esc(ADDONS[k.key].name) + ' looks turned off: tick it in AddOns, then /reload</small>' : updateTag(k.key, i));
+          (t ? esc(age(t)) : ah && gone ? 'not reached' : 'not loaded') + '</em></div>' + (off ? '<small class="ws-updh ws-off" title="' + esc(tip) + '">' + esc(ADDONS[k.key].name) + ' looks turned off: tick it in AddOns, then /reload</small>' : updateTag(k.key, i));
       }).join('');
     });
   }
@@ -1393,4 +1520,17 @@
       return k.key === 'ah' ? feedAh() : getRec(k.key).then(function (rec) { if (rec) feed(k, rec); });
     })).then(function () { toast('Updated with the game files you just loaded.'); });
   });
+})();
+
+// a hover card on a quest, item or recipe page never runs past the screen's edge (22 Dec): slide it left (or right) just enough
+(function () {
+  function fit(e) {
+    var h = e.target.closest && e.target.closest('.hq-hv'), c = h && h.querySelector('.hq-card'); if (!c) return;
+    requestAnimationFrame(function () {
+      c.style.marginLeft = ''; var r = c.getBoundingClientRect(), W = document.documentElement.clientWidth, d = 0; if (!r.width) return;
+      if (r.right > W - 8) d = W - 8 - r.right; if (r.left + d < 8) d = 8 - r.left;
+      if (d) c.style.marginLeft = Math.round(d) + 'px';
+    });
+  }
+  document.addEventListener('mouseover', fit); document.addEventListener('focusin', fit); document.addEventListener('click', fit);
 })();
