@@ -2318,10 +2318,10 @@ print(json.dumps([
     const tag = await pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || '');
     // and every page's upgrade label (WSGEAR.upgradeLabel): a real gain, an empty slot, and jj Gear's line (board 22 Dec):
     // 1% better is an upgrade (+0.1 over 10), under 1% is about the same (+0.09), a loss is nothing
-    // and a score gap as the item page's "Worse than X (-0.04)" writes it (reviewer 22 Dec: never "(0.0)")
+    // and a score gap as the item page's "Worse than X (−0.04)" writes it (reviewer 22 Dec: never "(0.0)")
     const lab = await pg.evaluate(() => [WSGEAR.upgradeLabel(12, 10), WSGEAR.upgradeLabel(3, 0), WSGEAR.upgradeLabel(10.1, 10), WSGEAR.upgradeLabel(10.09, 10), WSGEAR.upgradeLabel(9, 10),
       WSGEAR.fmtGap(-0.7), WSGEAR.fmtGap(-0.04), WSGEAR.fmtGap(0.05), WSGEAR.fmtGap(-0.095), WSGEAR.scorePair(7.94, 7.98), WSGEAR.scorePair(11, 9.9)]);
-    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+2.0|fills an empty slot|+0.1|||-0.7|-0.04|+0.05|-0.1|7.94 against 7.98|11.0 against 9.9'
+    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+2.0|fills an empty slot|+0.1|||−0.7|−0.04|+0.05|−0.1|7.94 against 7.98|11.0 against 9.9'
       ? ok('rares', '/rares/', `game file (Warlock 12): ${up.split(',').length} rares drop something for you ("${tag}"); labels: +2.0, empty slot, +0.1 at 1% marked, +0.09 not`) : fail('rares', '/rares/', JSON.stringify({ up, tag, lab }));
     // an upgrade you already own says where it is and doesn't mark its rare (board, 5 Dec); another character's soulbound item isn't yours
     {
@@ -4318,13 +4318,13 @@ print(json.dumps([
     const NONE = file('none', 'WARLOCK', 'demonology', { 16: SOUL }), BOTH = file('both', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE]), HALF = file('half', 'WARLOCK', 'demonology', { 16: DAG }, [GAZE, SOUL]),
       DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]);
     const cases = [
-      ['no partner in the bags', NONE, DAG, /^On its own: worse than Soulstaff \(-\d+\.\d+\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Soulstaff\.$/],
+      ['no partner in the bags', NONE, DAG, /^On its own: worse than Soulstaff \(−\d+\.\d+\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Soulstaff\.$/],
       ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: \+\d+\.\d better than Soulstaff$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: \+\d+\.\d better than Soulstaff$/],
-      ['one hand swapped already', HALF, GAZE, /^▲Fills an empty slot$/], ['one hand swapped already', HALF, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(-\d+\.\d+\)$/],
-      ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(-\d+\.\d+\)$/],
-      ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(-\d+\.\d+\)$/],
+      ['one hand swapped already', HALF, GAZE, /^▲Fills an empty slot$/], ['one hand swapped already', HALF, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+\.\d+\)$/],
+      ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+\.\d+\)$/],
+      ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+\.\d+\)$/],
       ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: \+\d+\.\d better than Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: \+\d+\.\d better than Combatant Claymore$/],
-      ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(-\d+\.\d+\)$/]];
+      ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+\.\d+\)$/]];
     const pg = await newPage(); let last = null;
     for (const [what, f, it, re] of cases) {
       await pg.goto(BASE + 'item/' + it[0], { waitUntil: 'load' });

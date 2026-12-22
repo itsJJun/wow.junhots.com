@@ -394,6 +394,60 @@ def run_empty(lua_src):
     return fails
 
 
+# (1.22) 22 Dec: a one-hander or off-hand item with rolled stats ("of the Eagle") in your bags is weighed beside your other
+# hand on the website, on its own numbers: bags.chars[me].hands = { { id, link, name, stats, dps }, ... }. On Forever the
+# suffix is a bonus number in the link (real links from a save of 22 Dec), not the old suffix field.
+HANDS = r"""
+BAGS = {}
+NUM_BAG_SLOTS = 4; READS = 0; DATA = true
+local LOC = { [900] = "INVTYPE_WEAPON", [901] = "INVTYPE_HOLDABLE", [902] = "INVTYPE_CHEST", [903] = "INVTYPE_2HWEAPON", [904] = "INVTYPE_WEAPON" }
+C_Container = { GetContainerNumSlots = function(b) if SILENT then return 0 end return b == 0 and 16 or 0 end,
+  GetContainerItemInfo = function(b, s) local l = not SILENT and b == 0 and BAGS[s]; if l then return { itemID = tonumber(l:match("item:(%d+)")), stackCount = 1, hyperlink = l } end end }
+C_Item.GetItemInfoInstant = function(id) return id, "", "", LOC[id], 1, 2, 7 end
+C_Item.GetItemStats = function(l) READS = READS + 1; if SILENT or not DATA then return {} end
+  return { ITEM_MOD_INTELLECT_SHORT = tonumber((l:match(":1:(%d+)"))) or 1, ITEM_MOD_CRIT_RATING_SHORT = 14, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = l:find("item:900") and 20.5 or nil } end
+function L(id, tail, name) return "|cff1eff00|Hitem:" .. id .. tail .. "|h[" .. name .. "]|h|r" end
+ROLL = "::::::::60:1490:::1:"   -- (then the bonus number)
+function hands() local c = GearSnapshotBags.chars["Jun-"]; local o = {}
+  for _, h in ipairs(c.hands or {}) do o[#o + 1] = h.id .. "=" .. tostring(h.name) .. "/" .. tostring(h.stats.int) .. "/" .. ("%g"):format(h.stats.critPct or -1) .. "/" .. tostring(h.dps) end
+  return c.hands and table.concat(o, ", ") or "none" end
+"""
+
+
+def run_hands(lua_src):
+    fails = []
+    # (the addon looks these up as it loads, so they come first)
+    L = lupa.LuaRuntime(unpack_returned_tuples=True)
+    L.execute(WOW); L.execute(ALIVE); L.execute(HANDS); L.execute(lua_src)
+    ex, get = L.execute, L.eval
+
+    def check(what, got, want):
+        if got != want: fails.append('%s (got %s, want %s)' % (what, got, want))
+    ex('GearSnapshotBags = nil; BAGS = { L(900, "::::::::60:1490::11:::::::", "Plain Dagger") }; login()')
+    check('a fixed item is not saved again with its stats', get('hands()'), 'none')
+    ex('BAGS = { L(900, ROLL .. "12761", "Dagger of the Eagle"), L(901, ROLL .. "500", "Orb of the Owl"), L(902, ROLL .. "12761", "Robe of the Eagle"), '
+       'L(903, ROLL .. "12761", "Staff of the Eagle"), L(900, ROLL .. "77", "Dagger of the Whale"), L(904, ":0:0:0:0:0:614:9:60", "Sword of the Bear"), L(900, "::::::::60:1490::1::1:28:5243:::::", "Plain Dagger") }; '
+       'READS = 0; fire("BAG_UPDATE_DELAYED"); wait()')
+    WANT = '900=Dagger of the Eagle/12761/1/20.5, 901=Orb of the Owl/500/1/nil, 900=Dagger of the Whale/77/1/20.5, 904=Sword of the Bear/1/1/nil'
+    check('rolled one-handers and off-hand items are saved with their own stats, nothing else is', get('hands()'), WANT)
+    check('each is read once', get('READS'), 4)
+    ex('READS = 0; fire("BAG_UPDATE_DELAYED"); wait(); fire("BAG_UPDATE_DELAYED"); wait()')
+    check('a later bag change reads none of them again', (get('READS'), get('hands()')), (0, WANT))
+    ex('DATA = false; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('stats the game has not loaded: the saved ones stay', get('hands()'), WANT)
+    ex('BAGS[8] = L(901, ROLL .. "321", "Orb of the Eagle"); fire("BAG_UPDATE_DELAYED"); wait()')
+    check('a new one the game has not loaded is not saved with no stats', get('hands()'), WANT)
+    ex('DATA = true; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('... and is saved once the game knows it', get('hands()'), WANT + ', 901=Orb of the Eagle/321/1/nil')
+    ex('SILENT = true; fire("PLAYER_LOGOUT"); wait()')
+    check('a silent logout keeps them', get('hands()'), WANT + ', 901=Orb of the Eagle/321/1/nil')
+    ex('SILENT = false; BAGS = { L(901, ROLL .. "500", "Orb of the Owl") }; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('sold ones leave', get('hands()'), '901=Orb of the Owl/500/1/nil')
+    ex('BAGS = { L(902, ROLL .. "1", "Robe of the Owl") }; fire("BAG_UPDATE_DELAYED"); wait()')
+    check('none left: the list goes', get('hands()'), 'none')
+    return fails
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'public', 'downloads', 'GearSnapshot.zip')
     z = zipfile.ZipFile(path)
@@ -406,6 +460,7 @@ def main():
     src = z.read(lua).decode('utf-8', errors='replace')
     fails = run(src, ver)
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 21): fails += run_empty(src)
+    if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 22): fails += run_hands(src)
     if fails:
         print('Gear Snapshot %s release test FAILED (with Forever\'s answers: blank realm name):' % ver)
         for f in fails: print('  - ' + f)

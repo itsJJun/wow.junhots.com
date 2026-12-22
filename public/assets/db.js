@@ -429,7 +429,7 @@
     var d = mine - vs.sc, gap = WSGEAR.fmtGap(d);
     if (J.v === 'same') {   // (designer 22 Dec: no "(+0.0)" beside "about the same"; the exact gain is in the hover)
       tip = 'Score ' + WSGEAR.scorePair(mine, vs.sc) + ': ' + (d === 0 ? 'the same score' : (d > 0 ? 'under 1% better does not count' : 'within 1% is about the same') +
-        ' · ' + gap + (vs.sc > 0 ? ' (' + (d > 0 ? '+' : '') + (d / vs.sc * 100).toFixed(1) + '%)' : ''));
+        ' · ' + gap + (vs.sc > 0 ? ' (' + (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d / vs.sc * 100).toFixed(1) + '%)' : ''));
       return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no" title="' + tip + '">' + pre + cap('About the same as ') + name + later + '</p></div>';
     }
     return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + pre + cap(J.v === 'down' ? 'Worse than ' : 'Not better than ') + name + later + (d ? ' <i title="' + tip + '">(' + gap + ')</i>' : '') + '</p></div>';

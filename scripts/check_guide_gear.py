@@ -2,8 +2,8 @@
 """The Junhots Guide download scores quest rewards with the same stat weights as the Gear upgrades page (gear thread,
 5 Dec: guide 0.3.75 shipped with the 5 Dec weights after #206/#208 changed the page's, so the guide's picks no longer
 matched the site's). Fails when the zip's Data_Gear.lua isn't what scripts/guide_addon.py makes from the page's data
-now. --fix writes the page's Data_Gear.lua into the zip itself (no addon source needed), so the daily own-weights job
-keeps the guide in step with the site on its own (board, 5 Dec).
+now. --fix writes the page's Data_Gear.lua into the zip itself (no addon source needed), so taking new weights
+(scripts/own-weights/take.sh) keeps the guide in step with the site.
   python3 scripts/check_guide_gear.py [--fix]"""
 import io, os, sys, zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
