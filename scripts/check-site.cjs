@@ -4368,7 +4368,7 @@ print(json.dumps([
       ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(−\d+\.\d+\)$/],
       ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: \+\d+\.\d better than Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: \+\d+\.\d better than Combatant Claymore$/],
       ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(−\d+\.\d+\)$/]];
-    const pg = await newPage(); let last = null;
+    const pg = await newPage(); let last = null, pairGain = 0;
     for (const [what, f, it, re] of cases) {
       await pg.goto(BASE + 'item/' + it[0], { waitUntil: 'load' });
       if (f !== last) { await load(pg, f); last = f; }
@@ -4378,7 +4378,7 @@ print(json.dumps([
     }
     // a rolled partner counts with its own stats once the game file has them (["hands"]): here +30 Intellect and Stamina
     {
-      const plain = +(/\+(\d+\.\d)/.exec(await (async () => { await pg.goto(BASE + 'item/' + DAG[0], { waitUntil: 'load' }); await load(pg, BOTH); await until(pg, async () => /With your/.test(await verd(pg)), 8000); return verd(pg); })()) || [])[1];
+      const plain = pairGain = +(/\+(\d+\.\d)/.exec(await (async () => { await pg.goto(BASE + 'item/' + DAG[0], { waitUntil: 'load' }); await load(pg, BOTH); await until(pg, async () => /With your/.test(await verd(pg)), 8000); return verd(pg); })()) || [])[1];
       await load(pg, file('roll', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE], [GAZE[0], "Raptor's Gaze of the Test"])); await until(pg, async () => /of the Test/.test(await verd(pg)), 8000);
       const v = await verd(pg), roll = +(/With your Raptor's Gaze of the Test: \+(\d+\.\d) better/.exec(v) || [])[1];
       plain > 0 && roll > 0 && roll !== plain ? ok('hands', '/item/' + DAG[0], `a rolled off hand is weighed on its own stats (+${roll}, the plain one +${plain})`) : fail('hands', '/item/' + DAG[0], `rolled off hand: "${v}", plain +${plain}`);
@@ -4403,7 +4403,7 @@ print(json.dumps([
     // Dungeons, Rares: a one-hander is marked only when its partner is in your bags, and the hover names it
     const dun = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Pronged Reaver/.test(l.textContent)).map(l => (l.querySelector('.tg.wu') || {}).title || '')[0]);
     const other = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Corpsemaker/.test(l.textContent) && l.querySelector('.tg.wu')).length);
-    for (const [what, f, re] of [['no second weapon', file('d0', 'WARRIOR', 'fury', { 16: CLAY }), /^$/], ['a second weapon in the bags', file('d1', 'WARRIOR', 'fury', { 16: CLAY }, [FIST]), /^With your Ironspine's Fist: score 34\d\.\d+ against 33\d\.\d+ for Combatant Claymore, what you wear now \(\+\d+\.\d\)/]]) {
+    for (const [what, f, re] of [['no second weapon', file('d0', 'WARRIOR', 'fury', { 16: CLAY }), /^$/], ['a second weapon in the bags', file('d1', 'WARRIOR', 'fury', { 16: CLAY }, [FIST]), /^With your Ironspine's Fist: score \d+\.\d+ against \d+\.\d+ for Combatant Claymore, what you wear now \(\+\d+\.\d\)/]]) {
       await pg.goto(BASE + 'dungeons/#razorfen-kraul', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => await other() > 0 && re.test(await dun()), 10000); await settled(pg);
       const n = await other(), t = await dun(); n > 0 && re.test(t) ? ok('hands', '/dungeons/#razorfen-kraul', `Pronged Reaver, ${what}: "${t}"`) : fail('hands', '/dungeons/#razorfen-kraul', `Pronged Reaver, ${what}: "${t}", Corpsemaker marked: ${n}`);
     }
@@ -4422,8 +4422,8 @@ print(json.dumps([
     {
       await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await load(pg, BOTH);
       const card = () => pg.evaluate(() => (/Tendonscraper Dagger \+ Raptor's Gaze.*?\+(\d+\.\d)free/.exec(((document.querySelector('#slot-twohand') || {}).innerText || '').replace(/\s+/g, ' ').replace(/ free/g, 'free')) || [])[1]);
-      await until(pg, async () => (await card()) === '6.5', 10000); const c = await card();
-      c === '6.5' ? ok('hands', '/gear-upgrades/', "Tendonscraper Dagger + Raptor's Gaze: one card, +6.5 over Soulstaff, as on the item page") : fail('hands', '/gear-upgrades/', 'pair card gain: ' + c);
+      await until(pg, async () => (await card()) === pairGain.toFixed(1), 10000); const c = await card();   // (the item page's number, so new scoring numbers change both)
+      pairGain > 0 && c === pairGain.toFixed(1) ? ok('hands', '/gear-upgrades/', `Tendonscraper Dagger + Raptor's Gaze: one card, +${c} over Soulstaff, as on the item page`) : fail('hands', '/gear-upgrades/', `pair card gain: ${c}, item page +${pairGain}`);
     }
     pg.errs.length ? fail('hands', '/item/', pg.errs.join(' | ')) : ok('hands', '/item/', 'no script errors');
     await pg.context().close();
