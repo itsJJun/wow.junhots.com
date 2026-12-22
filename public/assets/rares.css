@@ -101,7 +101,7 @@ html.ws-site[data-theme="light"] .rr-up, html.ws-site[data-theme="light"] .rr-ls
 .rr-zbtn button:active:not(:disabled) { transform: scale(.94); }
 .rr-zbtn button:disabled { opacity: .35; cursor: default; }
 .rr-zbtn button:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
-.rr-hint { position: absolute; right: 10px; bottom: 10px; margin: 0; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; color: #d9cdb5; background: #0d0a07c7; box-shadow: 0 0 0 1px #00000080; pointer-events: none; }
+.rr-hint { position: absolute; right: 10px; bottom: 10px; margin: 0; padding: 3px 9px; border-radius: 6px; font-size: 11.5px; color: #d9cdb5; background: #0d0a07c7; box-shadow: 0 0 0 1px #00000080; pointer-events: none; }
 .rr-tip { position: absolute; z-index: 3; pointer-events: none; display: grid; gap: 2px; padding: 7px 11px; border-radius: 4px; max-width: 300px;
   background: #0d0a07; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6b4f2c, 0 6px 16px #000a; }
 .rr-tip b { font-size: 14px; color: #ece2cc; } .rr-tip em { font-style: normal; font-size: 12.5px; color: #c4b8a1; } .rr-tip small { font-size: 12px; color: #a0947f; }
@@ -118,7 +118,7 @@ html.ws-site[data-theme="light"] .rr-up, html.ws-site[data-theme="light"] .rr-ls
 .rr-key span { display: inline-flex; align-items: center; gap: 6px; }
 .rr-kp { width: 11px; height: 11px; border-radius: 99px; background: var(--silver); box-shadow: 0 0 0 1px #000; }
 .rr-kp.el { background: var(--gold); } .rr-kp.lo { background: #8a8378; }
-.rr-kc { display: inline-grid; place-items: center; height: 17px; padding: 0 7px; border-radius: 99px; font: 800 10px/1 Inter, system-ui, sans-serif; font-style: normal;
+.rr-kc { display: inline-grid; place-items: center; height: 17px; padding: 0 6px; border-radius: 3px; font: 800 10px/1 Inter, system-ui, sans-serif; font-style: normal;
   color: #f4e6c4; background: #1d150d; box-shadow: inset 0 0 0 1.5px #e6d3a8, 0 0 0 1px #000; }
 .rr-r.lo:not(.on) .rr-tx { opacity: .55; }
 @media (max-width: 900px) {

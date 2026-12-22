@@ -33,6 +33,7 @@
 .wc-hl { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13.5px; color: var(--hbody); }
 .wc-hl li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .wc-hl li:last-child { flex-wrap: nowrap; align-items: baseline; } .wc-hl li:last-child > .hd-bk { flex: none; }
 .wc-hl .hd-bk { min-width: 52px; text-align: center; }
+@media (max-width: 600px) { .wc-hl li, .wc-hl li:last-child { display: block; position: relative; padding-left: 62px; line-height: 21px; } .wc-hl li > .hd-bk { position: absolute; left: 0; top: 1px; } .wc-hl li > .wc-npc { white-space: nowrap; } }   /* a second name starts under the first, not under the label */
 .wc-npc { cursor: help; border-bottom: 1px dotted color-mix(in srgb, var(--hquiet) 60%, transparent); outline: none; }
 .wc-npc i { font-style: normal; color: var(--hquiet); }
 .wc-npc:hover b, .wc-npc:focus b { color: #f4dc9a; }

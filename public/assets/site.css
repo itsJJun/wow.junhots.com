@@ -197,7 +197,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
   border: 1px solid var(--line2); border-radius: 6px; padding: 9px 14px; font: 13px/1.45 var(--body); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
 .ws-toast::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 9px; vertical-align: 1px; background: var(--good); } .ws-toast.err::before { background: var(--bad); }
 .ws-toast[hidden] { display: none; }
-.ws-nudge { position: fixed; right: 14px; bottom: 14px; z-index: 80; display: flex; align-items: center; gap: 4px; padding: 5px 6px 5px 12px; border-radius: 99px;
+.ws-nudge { position: fixed; right: 14px; bottom: 14px; z-index: 80; display: flex; align-items: center; gap: 4px; padding: 5px 6px 5px 12px; border-radius: 6px;
   background: var(--panel); border: 1px solid color-mix(in srgb, var(--warn, #e0a54c) 55%, var(--line)); box-shadow: 0 6px 20px rgba(0,0,0,.25); font: 600 13px/1.4 var(--body); }
 .ws-ask { right: auto; left: calc(var(--ws-sw, 0px) + 14px); }
 .ws-nudge a { color: var(--warn, #e0a54c); text-decoration: none; }
@@ -491,7 +491,7 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
 .ws-top-char canvas { background: radial-gradient(ellipse 21% 3.2% at 50% var(--fy, 92%), rgba(0,0,0,.45), rgba(0,0,0,0)),
   radial-gradient(ellipse 40% 47% at 50% var(--by, 52%), rgba(0,0,0,.25), rgba(0,0,0,0)); }   /* char3d.js sets where the feet and middle are */
 .ws-tag { position: absolute; left: 12px; bottom: 10px; font: 600 12px var(--body); color: #e9dcb8; background: rgba(10,9,8,.7);
-  padding: 4px 9px; border-radius: 999px; box-shadow: inset 0 0 0 1px #5b4b26; pointer-events: none; }
+  padding: 4px 9px; border-radius: 3px; box-shadow: inset 0 0 0 1px #5b4b26; pointer-events: none; }
 
 /* next steps: an open numbered list with icons (no boxes); three across under the map, one column beside your character */
 .ws-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 18px; counter-reset: s; }
@@ -635,6 +635,13 @@ html.ws-site .minibar { left: var(--ws-sw); right: 0; transform: translateY(-110
   background: var(--panel) !important; backdrop-filter: none; box-shadow: 0 8px 18px rgba(0, 0, 0, .45); }
 html.ws-site .minibar.show { transform: none; }
 html.ws-site:has(#minibar) :is([id], h2, h3) { scroll-margin-top: 64px; }
+/* the Top button is a solid strip at the bottom edge while you scroll back up: rows end above it, it never stands on part of a row (22 Dec, board + coordinator) */
+html.ws-site .wf-top { left: var(--ws-sw); right: 0; bottom: 0; height: 36px; padding: 0; justify-content: center; border: 0; border-top: 1px solid var(--line2); border-radius: 0; background: var(--bg); box-shadow: none; }
+html.ws-site .wf-top:hover { background: var(--raised); } html.ws-site .wf-top:focus-visible { outline-offset: -3px; }
+@media (max-width: 899px) { html.ws-site .wf-top { left: 0; height: 44px; } }
+html.ws-site:not(.ws-gotop) .wf-top { display: none !important; }
+/* a step's number stays on one line on a phone ("11" broke into 1 over 1) */
+html.ws-site .stop .hd .n { white-space: nowrap; overflow-wrap: normal; }
 html.ws-site:has(#minibar.show) .wf-top { display: none !important; }   /* one Top button, not two */
 /* every row two lines high: "plan" and "best" become small marks (their words stay in the hover), and the line never wraps */
 html.ws-site .trow .sub { display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1091,7 +1098,35 @@ html.ws-site[data-theme="light"] .hd-qc.q4t { color: #7b2fb0; }
 html.ws-site .wf-stale-line { border-left: 0; padding-left: 0; color: var(--muted); }
 html.ws-site .wf-stale-line::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; background: var(--warn); }
 html.ws-site #waytip { border-left: 1px solid var(--line2); } html.ws-site .stop.isopt { box-shadow: none; }   /* Level route: its map tip and its side trips (their own line names the trip in its colour) */
+/* Level route: a dungeon stop's two notes stand on the steps' own columns (icon under the ticks, words under the words); they stood
+   at the stop's edge, under its number (22 Dec, "everything lines up") */
+html.ws-site .stop :is(.dglk, .bgear) { position: relative; margin-left: 40px; padding-left: 21px; }
+html.ws-site .stop :is(.dglk, .bgear) .wi-skull { position: absolute; left: -1px; top: 1px; width: 16px; height: 16px; margin: 0; }
+html.ws-site .stop li .tag.dq { margin-left: 0; } html.ws-site .stop li :has(+ .tag.dq)::after { content: " "; white-space: normal; }   /* the dungeon's name, when it takes its own line, starts under the quest */
+html.ws-site .leg { padding-right: 6px; }   /* minutes end where the XP ends */
 html.ws-site #wf-path { border-left: 1px solid var(--line2); border-radius: 6px; }
 html.ws-site :is(.step, .trow, .bline, .fb, .cg-st, .mini) { border-left-width: 1px !important; border-left-color: var(--line) !important; }
 html.ws-site .note { border-left: 0; padding-left: 0; background: none; border-radius: 0; }
 html.ws-site #tiles .tile .d { white-space: normal; line-height: 1.35; }   /* (the "average since" line ran over the next box at in-between widths) */
+
+/* ---- Long lists (22 Dec, designer's list-edge rule, as in the jj addons): a list longer than its box never ends in a row cut in half. The
+   last 28 px fade where more is hidden, the same at the top once you scroll; no fade at a real start or end. A veil in the
+   box's own colour, over the rows; clicks go through it. Browsers without scroll-driven animations keep the plain list. ---- */
+@keyframes ws-edge-in { from { opacity: 0; } to { opacity: 1; } }
+@supports (animation-timeline: scroll()) {
+  html.ws-site :is(.rr-list, .gm-list)::before, html.ws-site :is(.rr-list, .gm-list)::after { content: ""; position: sticky; z-index: 3; height: 28px; pointer-events: none; opacity: 0;
+    background: linear-gradient(to bottom, var(--gfield), transparent); animation: ws-edge-in linear both; animation-timeline: scroll(); }
+  html.ws-site :is(.rr-list, .gm-list)::before { top: -4px; margin: 0 0 -29px; animation-range: 0px 28px; }
+  html.ws-site :is(.rr-list, .gm-list)::after { bottom: -4px; margin: -29px 0 0; transform: scaleY(-1); animation-direction: reverse; animation-range: calc(100% - 28px) 100%; }
+}
+
+/* ---- Phone rows (22 Dec, "everything lines up"): the three steps one under the other on every page, two even columns of craft kinds, the
+   Your situation boxes in one row of three ---- */
+@media (max-width: 600px) {
+  html.ws-site .wrap .wf-start { flex-direction: column; align-items: flex-start; }
+  html.ws-site .bar:has(> #profs) { display: block; } html.ws-site #profs.chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.ws-site .settings:has(> .field > #skill) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html.ws-site .settings:has(> .field > #skill) > .field { min-width: 0; } html.ws-site .settings:has(> .field > #skill) > .field:has(> select) { grid-column: 1 / -1; }
+  html.ws-site .settings:has(> .field > #skill) :is(.field > input, .gin, .gin > input, .field > select) { box-sizing: border-box; width: 100%; }
+  html.ws-site .settings:has(> .field > #skill) > .hint { order: 9; grid-column: 1 / -1; }
+}

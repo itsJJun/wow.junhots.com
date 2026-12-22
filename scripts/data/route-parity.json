@@ -942,10 +942,10 @@
    "why": "reading game files on the page (the addon reads the game itself)"
   },
   "page:readyHere": {
-   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in. 13 Dec: a stop ahead shows the onWay copies (rhFu follow-ups); a far one is not offered when an onWay copy in the next 3 stops hands it in",
+   "addon": "Core.lua ReadyNear + OffRoute (route quests, and quests off the route from ns.QA, Data_Quests.lua; in a capital, anywhere in the city; on the way when it pays); a far one only up to 2,500 yd, and not when the plan's stop or one of the 3 after it hands it in. 13 Dec: a stop ahead shows the onWay copies (rhFu follow-ups); a far one is not offered when an onWay copy in the next 3 stops hands it in. 22 Dec, 0.3.159: a route hand-in already behind you is offered like one off the route, in any zone (The Burning Beast near Stonard)",
    "fp": "c0f40e1bfd54",
    "status": "live",
-   "test": "off_route_test, pull_far_test, ready_here_test"
+   "test": "off_route_test, pull_far_test, ready_here_test, side_here_test"
   },
   "page:remember": {
    "status": "page",

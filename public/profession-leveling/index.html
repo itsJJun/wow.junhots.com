@@ -154,11 +154,12 @@ button, select, input { font: 600 12px var(--body); }
 .facts .scost b { font-size: 13px; }
 .facts .per { color: var(--muted); } .facts .per b { color: var(--ink); font-size: 13px; } .facts .per .free { color: var(--good); }
 .ctr { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--body); white-space: nowrap; vertical-align: middle; }
-.ctr.up { color: var(--bad); } .ctr.dn { color: var(--good); } .ctr.flat { color: var(--muted); } .ctr small { font-weight: 500; font-size: 11px; color: var(--muted); }
+:root { --dearer: #e8a35c; } :root[data-theme="light"] { --dearer: #9c4a14; }   /* buying: dearer is amber, cheaper green, the same on every page */
+.ctr.up { color: var(--dearer); } .ctr.dn { color: var(--good); } .ctr.flat { color: var(--muted); } .ctr small { font-weight: 500; font-size: 11px; color: var(--muted); }
 .ctr svg { overflow: visible; } .ctr svg path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; } .ctr svg circle { fill: currentColor; }
 .tile .trd { display: block; margin-top: 2px; } .tile .trd .ctr { flex-wrap: wrap; row-gap: 3px; } .tile .trd svg { display: none; }
 .tile .fc { display: block; font-size: 12px; color: var(--muted); margin-top: auto; } .tile .fc .sig { display: block; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
-.tile.trt .ctr { font-size: 17px; } .tile.trt .ctr small { display: block; width: 100%; font-size: 12px; } .tile .fc b.up { color: var(--bad); } .tile .fc b.dn { color: var(--good); } .seg .ca { font-size: 10px; margin-left: 2px; } .ca.up { color: var(--bad); } .ca.dn { color: var(--good); } .facts .scost .free { color: var(--good); }
+#tiles > .tile { align-content: start; } #tiles > .tile .v, .tile.trt .ctr { line-height: 27px; min-height: 27px; } .tile.trt .ctr { font-size: 17px; row-gap: 0 !important; } .tile.trt .ctr small { line-height: 16px; } .settings > .tog > input { margin-left: 0; } .tile.trt .ctr small { display: block; width: 100%; font-size: 12px; } .tile .fc b.up { color: var(--dearer); } .tile .fc b.dn { color: var(--good); } .seg .ca { font-size: 10px; margin-left: 2px; } .ca.up { color: var(--dearer); } .ca.dn { color: var(--good); } .facts .scost .free { color: var(--good); }
 .seg:hover, .seg:focus-visible { filter: brightness(1.3); }
 .axis { position: relative; height: 18px; font: 600 11px var(--mono); color: var(--muted); }
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
@@ -1058,7 +1059,7 @@ const KNOWN = (() => {
   // Short line for next to a skill box: where the number came from.
   function skillNote(profName, cur) {
     const p = prof(profName);
-    if (!p || !+p.rank) return 'Typed in. Load GearSnapshot.lua to fill it from the game.';
+    if (!p || !+p.rank) return 'Typed in. Load your jj Snapshot file to fill it from the game.';
     const t = +p.t || +(get().t) || 0, d = t ? new Date(t * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
     return +cur === +p.rank ? 'From the game' + (d ? ', ' + d : '') + (p.max ? ' (cap ' + p.max + ')' : '') + '.'
       : 'The game file says ' + p.rank + (d ? ' (' + d + ')' : '') + '; you changed it here.';
@@ -1171,8 +1172,6 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
         <option value="both">My 2 professions, for the most points</option>
       </select></label>
     <span class="hint" id="budgetHint" style="max-width:440px" title="The plan buys one step's materials at a time and sells that step's crafts before the next, so it never needs more gold at once than this.">Empty = no limit.</span>
-  </div>
-  <div class="settings">
     <label class="field"><span>My skill now</span><input id="skill" type="number" min="1" max="300"></label>
     <label class="field"><span>Goal</span><input id="goal" type="number" min="2" max="300"></label>
     <label class="field"><span>Time cost per craft</span>
@@ -2151,7 +2150,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       PRIMARY.map(k => '<option value="' + k + '"' + (S.mine[i] === k ? ' selected' : '') + (S.mine[1 - i] === k ? ' disabled' : '') + '>' + LABEL(k) + '</option>').join('') + '</select>';
     const others = PRIMARY.filter(k => !S.mine.includes(k) && (S.mine.length >= 2 || !PROFS[k] || isMax(k)));
     $("profs").innerHTML =
-      '<div class="pgrp"><span class="ptl">My 2 professions</span><div class="ptiles mine">' + pick(0) + pick(1) + '<span class="ptl hint">' + (S.mine.length ? '' : 'Or load GearSnapshot.lua: it knows them.') + '</span>' +
+      '<div class="pgrp"><span class="ptl">My 2 professions</span><div class="ptiles mine">' + pick(0) + pick(1) + '<span class="ptl hint">' + (S.mine.length ? '' : 'Or load your jj Snapshot file: it knows them.') + '</span>' +
         S.mine.map(card).join('') + '</div></div>' +
       '<div class="pgrp"><span class="ptl">Everyone can learn</span><div class="ptiles">' + SECONDARY.map(card).join('') + '</div></div>' +
       rankHtml(ranks) + '<div class="pother"><span class="ptl">Other professions</span><div class="ptiles">' + others.map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + (RK[k] && RK[k].tr ? '<span class="ca ' + (RK[k].tr.ch > 0 ? 'up" title="Pricier than ' + RK[k].tr.days + ' days ago">▲' : 'dn" title="Cheaper than ' + RK[k].tr.days + ' days ago">▼') + '</span>' : '') + '</button>').join('') + '</div></div>';
@@ -2181,7 +2180,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     $("patLab").textContent = PROFS[p].pat + "s";
     $("rodBox").querySelectorAll("input").forEach(c => c.onchange = () => { const r = c.dataset.rod; S.rods = S.rods.filter(x => x !== r); if (c.checked) S.rods.push(r); save(); render(); });
     const nextRank = ranksOf(p).find(r => S.skill[p] <= r.at && r.at < S.goal[p]);
-    let hint = typeof KNOWN !== "undefined" && KNOWN.prof(PROFS[p].label) ? "Your " + PROFS[p].label + " skill: " + esc(KNOWN.skillNote(PROFS[p].label, S.skill[p])) : "Type your skill, or load GearSnapshot.lua (jj Snapshot addon) to fill it from the game.";
+    let hint = typeof KNOWN !== "undefined" && KNOWN.prof(PROFS[p].label) ? "Your " + PROFS[p].label + " skill: " + esc(KNOWN.skillNote(PROFS[p].label, S.skill[p])) : "Type your skill, or load your jj Snapshot file to fill it from the game.";
     if (nextRank && S.skill[p] >= nextRank.at) hint = "<b>Train " + nextRank.name + " " + PROFS[p].label + " now</b>: you are at " + S.skill[p] + " and can't pass " + nextRank.prev + " without it. " + hint;
     $("skillHint").innerHTML = hint;
   }
@@ -3041,7 +3040,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     $("fishAns").innerHTML = '<p class="wf-answer good" style="margin:0 0 8px"><span>' + (s >= 300 ? G.title + ' is maxed.' :
       stuck ? '<b>Get ' + stuck.t.nm + ' ' + G.title + ' now</b>: you can\'t pass ' + stuck.t.prev + ' without it.' :
       'At <b>' + s + '</b>: ' + G.what + ' in the <b>' + cur.from + ' → ' + cur.to + '</b> zones.' + (nextT ? ' Next: ' + nextT.t.nm + ' (from ' + nextT.t.at + ', before ' + nextT.t.prev + ').' : '')) + '</span></p>';
-    $("fskillHint").textContent = typeof KNOWN !== "undefined" && skillFromFile(k) ? "From your jj Snapshot file." : "Type your skill, or load GearSnapshot.lua.";
+    $("fskillHint").textContent = typeof KNOWN !== "undefined" && skillFromFile(k) ? "From your jj Snapshot file." : "Type your skill, or load your jj Snapshot file.";
     const line = (a, v) => v ? '<span class="fl"><b>' + a + ':</b> ' + v + '</span>' : '';
     $("fish").innerHTML = G.bands.map(r => {
       const now = r === cur && s < 300;

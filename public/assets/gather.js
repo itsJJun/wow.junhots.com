@@ -120,10 +120,11 @@
     draw(); save();
   }
   var POP = false, lastSig = '';
+  function boxAR() { var m = root.querySelector('.gm-mv'); return !S.z && m && m.clientWidth ? m.clientHeight / m.clientWidth : AR; }   // both continents: a band of sea above and below
   function view() {
-    var W = 100 / V.s, H = W * AR;
+    var W = 100 / V.s, H = W * boxAR();
     if (S.z) MB.zonePan(V);   // a zone: drag past its edge too (Jun 5 Dec)
-    else { V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = cl(V.cy, H / 2, 100 * AR - H / 2); }
+    else { V.cx = cl(V.cx, W / 2, 100 - W / 2); V.cy = H >= 100 * AR ? 50 * AR : cl(V.cy, H / 2, 100 * AR - H / 2); }
     return [V.cx - W / 2, V.cy - H / 2, W, H];
   }
   var WSIG = '';
@@ -199,7 +200,7 @@
     var s2 = cl(V.s * f, S.z ? MB.ZMIN : 1, MB.maxZoom(S.z)); if (s2 === V.s) return;
     fx = fx == null ? .5 : fx; fy = fy == null ? .5 : fy;
     var ax = vb[0] + fx * vb[2], ay = vb[1] + fy * vb[3];
-    V.s = s2; var W = 100 / s2, H = W * AR;
+    V.s = s2; var W = 100 / s2, H = W * boxAR();
     V.cx = ax - (fx - .5) * W; V.cy = ay - (fy - .5) * H; draw();
   }
 
