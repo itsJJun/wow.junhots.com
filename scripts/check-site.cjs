@@ -191,6 +191,19 @@ async function choose(pg, locator, files) {
   try { await locator.click(); } catch (e) { w.catch(() => {}); throw e; }
   const ch = await w; await ch.setFiles(files);
 }
+// a page that redraws when the site's auction prices land (window.wsAhFed, site.js) has had that redraw: wait for it, then
+// until nothing is drawn again for `quiet` ms (22 Dec, live: Profession leveling draws again ~0.4 s and ~1.7 s after the prices)
+async function settled(pg, quiet = 1500, ms = 15000) {
+  await pg.evaluate(([q, t]) => new Promise(done => {
+    const end = Date.now() + t; let last = Date.now();
+    const mo = new MutationObserver(ms => { if (ms.some(m => m.addedNodes.length)) last = Date.now(); });
+    const fin = () => { mo.disconnect(); done(); };
+    Promise.race([window.wsAhFed || null, new Promise(r => setTimeout(r, t))]).then(() => {
+      last = Date.now(); mo.observe(document.body, { childList: true, subtree: true });
+      const iv = setInterval(() => { if (Date.now() - last >= q || Date.now() > end) { clearInterval(iv); fin(); } }, 100);
+    });
+  }), [quiet, ms]).catch(() => {});
+}
 async function until(pg, fn, ms = 6000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await pg.waitForTimeout(150); } return false; }
 
 function pages() {
@@ -3715,7 +3728,9 @@ print(json.dumps([
 
   // ---- alliance: an Alliance visitor gets the Alliance census (16 Dec, board: "Alliance census and enchant demand"). The Worker
   //      adds `alliance` to the pages' MKT_DATA and alliance + aclasses to Enchants' WF_CENSUS (src/census.js); here both are
-  //      put in by hand: a Human's Mat timing and Enchants count and name the Alliance, an Orc's stay Horde ----
+  //      put in by hand: a Human's Mat timing and Enchants count and name the Alliance, an Orc's stay Horde. On a real site
+  //      (BASE) the Worker has already put today's census in, and a page keeps the last one it reads (a second "alliance" key,
+  //      a later WF_CENSUS script), so the check swaps the Worker's out for its own and asserts the Worker's were there ----
   console.log('alliance: Alliance census on Mat timing and Enchants');
   {
     const al = Array.from({ length: 60 }, (_, i) => (i < 20 ? 3000 : 500)), hd = Array.from({ length: 60 }, () => 1000);
@@ -3724,7 +3739,15 @@ print(json.dumps([
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage();
       await ctx.addInitScript(([r, al, hd, a, h]) => { localStorage.setItem('wf-char', JSON.stringify({ level: 30, race: r, cls: 'MAGE' }));
         window.WF_CENSUS = { snapshot: '2099-01-01', horde: hd, classes: h, alliance: al, aclasses: a }; }, [race, al, hd, cls(50000), cls(40000)]);
-      await ctx.route(/\/mat-timing\/$/, async r => { const res = await r.fetch(); const b = (await res.text()).replace(/("horde":\[[\d,]*\],)/, '$1"alliance":' + JSON.stringify(al) + ','); r.fulfill({ response: res, body: b }); });
+      const worker = {};   // what the Worker put in the page, on a real site
+      await ctx.route(/\/mat-timing\/$/, async r => { const res = await r.fetch(); let b = await res.text();
+        const w = /const MKT_DATA = \{"snapshot":"[^"]*","horde":\[[\d,]*\],("alliance":\[[\d,]*\],)?/.exec(b); worker.mt = !!(w && w[1]);
+        if (w && w[1]) b = b.replace(w[1], '');
+        b = b.replace(/("horde":\[[\d,]*\],)/, '$1"alliance":' + JSON.stringify(al) + ','); r.fulfill({ response: res, body: b }); });
+      await ctx.route(/\/enchants\/$/, async r => { const res = await r.fetch(); let b = await res.text();
+        const w = /<script>window\.WF_CENSUS=(\{[^<]*\})<\/script>/.exec(b);
+        if (w) { try { const c = JSON.parse(w[1]); worker.en = !!(c.alliance && c.aclasses && c.horde && c.classes); } catch (e) { worker.en = false; } b = b.replace(w[0], ''); }
+        r.fulfill({ response: res, body: b }); });
       await pg.goto(BASE + 'mat-timing/', { waitUntil: 'load' });
       await until(pg, () => pg.evaluate(() => !!(window.MKT && document.getElementById('src').textContent)), 10000);
       const mt = await pg.evaluate(() => ({ src: document.getElementById('src').textContent, h2: document.getElementById('wlFac').textContent, tot: MKT.total }));
@@ -3736,6 +3759,10 @@ print(json.dumps([
       const en = await pg.evaluate(() => ({ lead: document.querySelector('.wf-lead').textContent, pop: document.getElementById('popnote').textContent, h2: [...document.querySelectorAll('.shead h2')].map(h => h.textContent).join('|') }));
       const eOk = en.lead.includes('enchants ' + fac + ' players') && en.pop.includes(fac + ' characters') && en.h2.includes(fac + ' players on PvP realms') && (fac === 'Alliance' ? en.pop.startsWith('450,000') : en.pop.startsWith('360,000'));
       eOk ? ok('alliance', '/enchants/', `${fac} visitor: "${en.pop.slice(0, 40)}…", lead and headings say ${fac}`) : fail('alliance', '/enchants/', fac + ': ' + JSON.stringify(en));
+      if (process.env.BASE && fac === 'Alliance') {   // the Worker's own census has the Alliance in it on both pages
+        worker.mt && worker.en ? ok('alliance', BASE, 'the Worker puts the Alliance census in Mat timing (MKT_DATA) and Enchants (WF_CENSUS)')
+          : fail('alliance', BASE, 'the Worker\'s census has no Alliance part: ' + JSON.stringify(worker));
+      }
       await ctx.close();
     }
   }
@@ -3750,6 +3777,7 @@ print(json.dumps([
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length > 5), 12000);
     const n = await pg.evaluate(() => document.querySelectorAll('a.matl[href^="/item/"]').length);
     await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);   // npc.js (deferred) listens for the hover
+    await settled(pg);
     const a = pg.locator('a.matl:visible').first(); await a.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); let b;   // a scroll closes the card
     const nm = await a.textContent();
     // a late scroll or redraw closes a card already open, and the card only opens when the pointer comes onto the name
@@ -3769,13 +3797,20 @@ print(json.dumps([
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('.card .facts [data-npc]').length > 0), 12000);
     const cnt = await pg.evaluate(() => [document.querySelectorAll('.card .facts [data-npc]').length, document.querySelectorAll('td.wh [data-npc]').length]);
     await until(pg, () => pg.evaluate(() => !!window.WSNPC), 8000);
-    const s = pg.locator('.card .facts [data-npc]').first(); await s.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600); b = await s.boundingBox();
-    await pg.mouse.move(b.x + 5, b.y + b.height / 2); await pg.mouse.move(b.x + 8, b.y + b.height / 2);
-    await until(pg, () => pg.evaluate(() => /Sells /.test((document.querySelector('.ws-npc') || {}).innerText || '')), 8000);
-    const card = await pg.evaluate(() => { const c = document.querySelector('.ws-npc'); return c ? c.innerText : ''; });
+    await settled(pg);
+    // (22 Dec) live, the cards are drawn again when Blizzard's hourly prices land (~1.5 s after the first draw, the header
+    // grows a line): a box read from the first draw was null. Read the box fresh and come back onto the name until the card shows.
+    const s = pg.locator('.card .facts [data-npc]').first(); await s.scrollIntoViewIfNeeded(); await pg.waitForTimeout(600);
+    let card = '', k2 = 0, why2 = '';
+    await until(pg, async () => {
+      if (k2++ % 4 === 0) { b = await s.boundingBox(); if (b) { await pg.mouse.move(2, 2); await pg.mouse.move(b.x + 5, b.y + b.height / 2); await pg.mouse.move(b.x + 8, b.y + b.height / 2); } else why2 = 'seller name has no box'; }
+      const t = await pg.evaluate(() => (document.querySelector('.ws-npc') || {}).innerText || '');
+      if (/Sells /.test(t)) card = t;
+      return !!card;
+    }, 12000);
     cnt[0] > 0 && cnt[1] > 20 && /Sells Formula/.test(card) && /Map spot/.test(card)
       ? ok('matcards', '/enchants/', `${cnt[0]} card prices + ${cnt[1]} table names with the NPC card ("${card.split('\n')[0]}", sells it, map)`)
-      : fail('matcards', '/enchants/', `npc tags ${cnt}, card "${card.slice(0, 120)}"`);
+      : fail('matcards', '/enchants/', `npc tags ${cnt}, card "${card.slice(0, 120)}"${why2 ? ' (' + why2 + ')' : ''}`);
     await ctx.close();
   }
 
