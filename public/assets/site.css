@@ -679,7 +679,7 @@ html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6
   html.ws-site #hqList :is(.hq-qa, .hd-la) { display: flex; align-items: center; min-height: 40px; }
   html.ws-site #hqList :is(.hq-qa, .hd-la):has(+ *) { margin-bottom: -10px; }   /* class tags under a name sit as close as before */
   html.ws-site .wc-wares { row-gap: 0; } html.ws-site .wc-ware { min-height: 40px; }
-  html.ws-site :is(.hq-cn, .hd-ql, .ws-latest > a[href="/updates/"]) { padding-block: 10px; margin-block: -10px; }
+  html.ws-site :is(.hq-cn, .hd-ql) { padding-block: 10px; margin-block: -10px; }
   html.ws-site .wf-addon { display: inline-block; padding-block: 13px; margin-block: -13px; }
   html.ws-site .ws-utabs > label { min-height: 40px; box-sizing: border-box; }
   /* tick boxes in a row (route stops, enchant table): a 40 px box to tap, drawn the size it was */
