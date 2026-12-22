@@ -45,7 +45,7 @@
   "date": "2026-12-22",
   "kind": "fix",
   "title": "Light theme: map keys and small marks show",
-  "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, a card shows the formula's whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut.",
+  "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, formula prices are now today's auction house prices, and a card shows the whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut, on a tablet two in a row.",
   "link": "/enchants/",
   "linkText": "See Enchants"
  },
