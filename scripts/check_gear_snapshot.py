@@ -21,7 +21,9 @@ except ImportError:
 # Forever's answers. Anything the test doesn't set answers like a missing API (a callable, indexable nothing).
 WOW = r'''
 local stub; stub = setmetatable({}, {__index = function() return stub end, __call = function() return nil end})
-setmetatable(_G, {__index = function() return stub end})
+-- the saved files and other addons' globals really answer nil (22 Dec: a stub "done" list never ended)
+local mine = { GearSnapshotDB = true, GearSnapshotBags = true, INFO = true, JunhotsGearAPI = true, ForeverLevelingBiSDB = true }
+setmetatable(_G, {__index = function(_, k) if not mine[k] then return stub end end})
 timers = {}
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end,
             NewTimer = function(_, fn) timers[#timers + 1] = fn; return { Cancel = function() end } end,
@@ -241,6 +243,157 @@ ev("PLAYER_EQUIPMENT_CHANGED"); for i = 1, 6 do runTimers() end''')
     return fails
 
 
+# (1.21) 22 Dec, board: "a real 'now empty' never saves" (last gear piece taken off, last profession dropped), and its other
+# side: the game answering nothing (a login, a loading screen, a logout) must never empty the file. One fresh game per case.
+ALIVE = r"""
+CLOCK = 100; function GetTime() return CLOCK end
+SILENT = false; MONEY = 5000; PROFS = { [197] = { 300, 300 }, [333] = { 120, 150 } }; QUESTS = { 501, 502 }; XP = { 10, 900 }
+INFO = { "Belt", 3, 40, "INVTYPE_WAIST" }
+function GetInventoryItemID(_, s) return not SILENT and GEAR[s] or nil end
+function GetInventoryItemLink(_, s) return not SILENT and GEAR[s] and ("|cff1eff00|Hitem:" .. GEAR[s] .. "|h[Item " .. GEAR[s] .. "]|h|r") or nil end
+function GetMoney() if SILENT then return 0 end return MONEY end
+function UnitXP() return SILENT and 0 or XP[1] end function UnitXPMax() return SILENT and 0 or XP[2] end
+C_SkillInfo = { GetSkillLineInfoByID = function(l) local p = not SILENT and PROFS[l]; if p then return { rank = p[1], maxRank = p[2] } end
+  return { rank = 0, maxRank = 0 } end }
+C_QuestLog = { GetNumQuestLogEntries = function() local n = SILENT and 0 or #QUESTS; return n, n end,
+  GetInfo = function(i) return { title = "Quest " .. QUESTS[i], level = 10, isHeader = false, questID = QUESTS[i] } end,
+  GetAllCompletedQuestIDs = function() return SILENT and {} or { 11, 12 } end, IsComplete = function() return false end, GetQuestObjectives = function() return {} end }
+C_Item = { GetItemInfo = function(l) if SILENT or not INFO then return nil end return INFO[1], l, INFO[2], 50, INFO[3], "Armor", "Cloth", 1, INFO[4] end }
+function fire(name, ...) NOW = NOW + 60; handler(nil, name, ...) end              -- the event alone
+function wait(s) CLOCK = CLOCK + (s or 5); for i = 1, 8 do runTimers() end end   -- the timers it started
+function login() fire("PLAYER_ENTERING_WORLD"); wait(20) end
+function n(k) local t = db(k); if type(t) ~= "table" then return -1 end local c = 0; for _ in pairs(t) do c = c + 1 end return c end
+function sub(k, f) local t = db(k); local v = type(t) == "table" and rawget(t, f) or nil; return v end
+function bagmoney() local b = GearSnapshotBags; local c = b and b.chars and b.chars["Jun-"]; return c and c.money end
+function isdone(id) local q = db("quests"); for _, d in ipairs(q and q.done or {}) do if d == id then return true end end return false end
+function logn() local q = db("quests"); local l = type(q) == "table" and rawget(q, "log") or nil; return type(l) == "table" and #l or -1 end
+NAME = "Jun"; LEVEL = 52; GEAR = { [6] = 10001, [18] = 10002 }
+BOOKS = { Tailoring = { rank = 300, max = 300, t = 1, n = 1, known = { [2385] = "Brown Linen Vest" } },
+          Enchanting = { rank = 120, max = 150, t = 1, n = 1, known = { [7418] = "Enchant Bracer - Minor Health" } } }
+GearSnapshotDB = nil
+"""
+
+
+def run_empty(lua_src):
+    fails = []
+
+    def game():
+        L = lupa.LuaRuntime(unpack_returned_tuples=True)
+        L.execute(WOW); L.execute(ALIVE); L.execute(lua_src)
+        L.execute('login(); GearSnapshotDB.recipes = BOOKS; GearSnapshotBags = { chars = { ["Jun-"] = { name = "Jun", money = 5000, bags = {} } } }')
+        return L.execute, L.eval
+
+    def check(what, got, want):
+        if got != want: fails.append('%s (got %s, want %s)' % (what, got, want))
+
+    ex, get = game()
+    check('Forever\'s professions are saved by their English names', (get('sub("skills","Tailoring")'), get('sub("skills","Enchanting")'), get('n("skills")')), (300, 120, 2))
+    check('the first login saves gear, copper and quests', (get('n("gear")'), get('db("money")'), get('logn()'), get('db("bare")')), (2, 5000, 2, None))
+
+    # ---- a silent game keeps everything
+    ALL = '(n("gear") .. "/" .. n("skills") .. "/" .. n("recipes") .. "/" .. tostring(db("money")) .. "/" .. logn() .. "/" .. tostring(db("xpMax")) .. "/" .. tostring(db("bare")) .. "/" .. n("recipesOld"))'
+    FULL = '2/2/2/5000/2/900/nil/-1'
+    for what, lua in (
+        ('a logout', 'SILENT = true; fire("PLAYER_LOGOUT"); wait()'),
+        ('a logout right after a gear, money, skill and quest change', 'fire("PLAYER_EQUIPMENT_CHANGED"); wait(); CLOCK = CLOCK + 60; SILENT = true; '
+            'fire("PLAYER_EQUIPMENT_CHANGED"); fire("PLAYER_MONEY"); fire("SKILL_LINES_CHANGED"); fire("QUEST_REMOVED"); fire("PLAYER_LOGOUT"); wait()'),
+        ('a loading screen', 'SILENT = true; login()'),
+        ('a loading screen that sends the skill events', 'SILENT = true; fire("PLAYER_ENTERING_WORLD"); CLOCK = CLOCK + 2; fire("SKILL_LINES_CHANGED"); wait(1); fire("SKILL_LINES_CHANGED"); wait()'),
+        ('a loading screen right after a gear, money and quest change', 'fire("PLAYER_EQUIPMENT_CHANGED"); fire("PLAYER_MONEY"); fire("QUEST_REMOVED"); SILENT = true; fire("PLAYER_ENTERING_WORLD"); fire("SKILL_LINES_CHANGED"); wait(5); fire("PLAYER_LEVEL_UP"); wait()'),
+        ('an XP event while silent', 'SILENT = true; LEVEL = 0; fire("PLAYER_XP_UPDATE"); wait()'),
+        ('a save while only your gear answers', 'MONEY = 0; XP = { 0, 0 }; PROFS = {}; fire("PLAYER_EQUIPMENT_CHANGED"); wait()'),
+        ('one silent moment after a gear change', 'SILENT = true; fire("PLAYER_EQUIPMENT_CHANGED"); SILENT = false; wait()'),
+        ('one silent moment after a skill change', 'CLOCK = CLOCK + 60; PROFSWAS = PROFS; PROFS = {}; fire("SKILL_LINES_CHANGED"); PROFS = PROFSWAS; wait()'),
+    ):
+        ex, get = game(); ex(lua)
+        check(what + ' keeps gear/skills/recipes/copper/quests/XP', get(ALL), FULL)
+        check(what + ' keeps the level', get('db("level")'), 52)
+    # a login on a silent game with a file from last time (nothing told yet this session), even with change events
+    ex, get = game()
+    ex('OLD = GearSnapshotDB'); ex(lua_src)
+    ex('GearSnapshotDB = OLD; SILENT = true; fire("PLAYER_ENTERING_WORLD"); wait(30); fire("PLAYER_EQUIPMENT_CHANGED"); fire("PLAYER_MONEY"); fire("SKILL_LINES_CHANGED"); fire("QUEST_REMOVED"); wait()')
+    check('a silent login keeps the file from last time', get(ALL), FULL)
+    # a first session that ends before the first read: a silent logout writes no half character
+    ex, get = game(); ex(lua_src); ex('GearSnapshotDB = nil; SILENT = true; fire("PLAYER_ENTERING_WORLD"); fire("PLAYER_LOGOUT")')
+    check('a first login that ends at once saves no gearless character', get('n("gear")'), -1)
+    # the item's details not loaded yet: the same item keeps them, another item doesn't inherit them
+    ex, get = game(); ex('INFO = nil; fire("PLAYER_EQUIPMENT_CHANGED"); wait()')
+    check('the same item keeps its name, quality and slot while its details load', get('(function() local e = sub("gear", 6); return e.name .. "/" .. tostring(e.q) .. "/" .. tostring(e.rl) .. "/" .. tostring(e.loc) end)()'), 'Item 10001/3/40/INVTYPE_WAIST')
+    ex('GEAR[6] = 10009; fire("PLAYER_EQUIPMENT_CHANGED"); wait()')
+    check('a new item never gets the old one\'s quality', get('tostring(sub("gear", 6).id) .. "/" .. tostring(sub("gear", 6).q)'), '10009/nil')
+
+    # ---- a real "now empty" is saved
+    ex, get = game(); ex('GEAR = { [18] = 10002 }; fire("PLAYER_EQUIPMENT_CHANGED"); wait()')
+    check('one piece off: the other stays, not marked bare', (get('n("gear")'), get('db("bare")')), (1, None))
+    ex('GEAR = {}; fire("PLAYER_EQUIPMENT_CHANGED"); wait()')
+    check('the last piece off saves no gear, marked bare', (get('n("gear")'), get('db("bare")'), get('db("name")')), (0, True, 'Jun'))
+    ex('SILENT = true; fire("PLAYER_LOGOUT"); wait()')
+    check('still bare after the logout', (get('n("gear")'), get('db("bare")')), (0, True))
+    ex('OLD = GearSnapshotDB'); ex(lua_src); ex('GearSnapshotDB = OLD; SILENT = false; login()')
+    check('still bare after the next login', (get('n("gear")'), get('db("bare")')), (0, True))
+    ex('GEAR = { [6] = 10001 }; fire("PLAYER_EQUIPMENT_CHANGED"); wait()')
+    check('gear back on: saved, no longer bare', (get('n("gear")'), get('db("bare")')), (1, None))
+
+    ex, get = game(); ex('PROFS = { [333] = { 121, 150 } }; CLOCK = CLOCK + 60; fire("SKILL_LINES_CHANGED"); wait()')
+    check('one of two professions dropped: its skill and recipes leave, the other stays', (get('sub("skills","Tailoring")'), get('sub("skills","Enchanting")'), get('sub("recipes","Tailoring")'), get('sub("recipes","Enchanting") ~= nil')), (None, 121, None, True))
+    check('the dropped recipe book is set aside', get('sub("recipesOld","Tailoring") and sub("recipesOld","Tailoring").rank'), 300)
+    ex('PROFS = {}; fire("SKILL_LINES_CHANGED"); wait()')
+    check('the last profession dropped saves no skills and no recipes', (get('n("skills")'), get('n("recipes")'), get('n("recipesOld")')), (0, 0, 2))
+    ex('SILENT = true; fire("PLAYER_LOGOUT"); wait()')
+    check('and stays so after the logout', (get('n("skills")'), get('n("recipes")'), get('n("recipesOld")')), (0, 0, 2))
+    # learned again from 1: starts empty; the same rank again (it was only a missing answer): the book comes back
+    ex, get = game(); ex('PROFS = { [333] = { 120, 150 } }; CLOCK = CLOCK + 60; fire("SKILL_LINES_CHANGED"); wait(); PROFS[197] = { 1, 75 }; fire("SKILL_LINES_CHANGED"); wait()')
+    check('a profession learned again from 1 starts with no recipes', (get('sub("skills","Tailoring")'), get('sub("recipes","Tailoring")')), (1, None))
+    ex('PROFS[197] = { 300, 300 }; fire("SKILL_LINES_CHANGED"); wait()')
+    check('at its old skill again the recipe book comes back', (get('sub("recipes","Tailoring") ~= nil'), get('sub("recipesOld","Tailoring")')), (True, None))
+    # Smelting is Mining's window; a book that isn't a profession's (Poisons) is never set aside
+    ex, get = game()
+    ex('PROFS = { [186] = { 200, 225 }, [197] = { 300, 300 } }; GearSnapshotDB.recipes = { Smelting = { rank = 200, known = {} }, Poisons = { rank = 100, known = {} }, Tailoring = BOOKS.Tailoring }; CLOCK = CLOCK + 60; fire("SKILL_LINES_CHANGED"); wait()')
+    check('Smelting stays while you have Mining', get('sub("recipes","Smelting") ~= nil'), True)
+    ex('PROFS[186] = nil; fire("SKILL_LINES_CHANGED"); wait()')
+    check('Smelting leaves with Mining, Poisons stays', (get('sub("recipes","Smelting")'), get('sub("recipes","Poisons") ~= nil'), get('sub("recipes","Tailoring") ~= nil')), (None, True, True))
+    # a skill event inside the first 10 s is the login's own, not a change: a missing profession then keeps its recipes
+    ex, get = game(); ex('fire("PLAYER_ENTERING_WORLD"); CLOCK = CLOCK + 5; PROFS = { [333] = { 120, 150 } }; fire("SKILL_LINES_CHANGED"); wait()')
+    check('a half answer 5 s after a loading screen keeps the recipes', get('n("recipes")'), 2)
+
+    ex, get = game(); ex('MONEY = 0; fire("PLAYER_MONEY"); wait()')
+    check('spent to the last copper saves 0 with nothing else happening (character, bag list)', (get('db("money")'), get('bagmoney()')), (0, 0))
+    ex('fire("PLAYER_LOGOUT"); wait()')
+    check('and 0 stays after a /reload', (get('db("money")'), get('bagmoney()')), (0, 0))
+    ex, get = game(); ex('MONEY = 70; fire("PLAYER_MONEY"); wait(); SILENT = true; fire("PLAYER_LOGOUT"); wait()')
+    check('new coins are saved before a silent logout', (get('db("money")'), get('bagmoney()')), (70, 70))
+    ex, get = game(); ex('fire("PLAYER_MONEY"); SILENT = true; fire("PLAYER_LOGOUT"); wait()')
+    check('copper changing right at a silent logout keeps the last amount', (get('db("money")'), get('bagmoney()')), (5000, 5000))
+    ex, get = game(); ex('MONEY = 0; fire("PLAYER_MONEY"); fire("PLAYER_EQUIPMENT_CHANGED"); wait()')
+    check('0 copper is saved with a gear change too', get('db("money")'), 0)
+    ex, get = game(); ex('QUESTS = {}; fire("QUEST_REMOVED", 501); wait()')
+    check('the last quest dropped saves an empty log', get('logn()'), 0)
+    ex, get = game(); ex('QUESTS = {}; fire("QUEST_TURNED_IN", 501, 100, 100); wait()')
+    check('the last quest handed in saves an empty log', get('logn()'), 0)
+    # review 22 Dec: a loading screen within a second of the hand-in
+    ex, get = game(); ex('QUESTS = { 501 }; fire("QUEST_LOG_UPDATE"); wait(); QUESTS = {}; fire("QUEST_TURNED_IN", 501, 100, 100); fire("PLAYER_ENTERING_WORLD"); wait(20)')
+    check('the last quest handed in just before a loading screen leaves the log', get('logn()'), 0)
+    ex, get = game(); ex('fire("QUEST_TURNED_IN", 501, 100, 100); fire("QUEST_REMOVED", 501); SILENT = true; fire("PLAYER_LOGOUT"); wait()')
+    check('a hand-in right before a logout: out of the log and in the done list', (get('logn()'), get('isdone(501)'), get('isdone(11)')), (1, True, True))
+    ex, get = game(); ex('fire("QUEST_REMOVED", 501); SILENT = true; fire("PLAYER_LOGOUT"); wait()')
+    check('a dropped quest is not marked done', get('isdone(501)'), False)
+    ex, get = game(); ex('SILENT = true; fire("QUEST_REMOVED", 501); fire("PLAYER_LOGOUT"); wait()')
+    check('one of two quests dropped right before a logout: the other stays', (get('logn()'), get('db("quests").log[1].id'), get('db("quests").inLog')), (1, 502, 1))
+    # review 22 Dec: a half answer must not erase the new recipe book of a profession learned again
+    ex, get = game()
+    ex('PROFS = { [333] = { 120, 150 } }; CLOCK = CLOCK + 60; fire("SKILL_LINES_CHANGED"); wait(); PROFS[197] = { 5, 75 }; fire("SKILL_LINES_CHANGED"); wait(); GearSnapshotDB.recipes.Tailoring = { rank = 5, known = { [2963] = "Bolt" } }; PROFS[197] = nil; login()')
+    check('a half answer after a loading screen keeps the new recipe book', get('sub("recipes","Tailoring") and sub("recipes","Tailoring").rank'), 5)
+    # review 22 Dec: a level with no XP bar (60) must not keep the last level's XP
+    ex, get = game(); ex('LEVEL = 60; XP = { 0, 0 }; fire("PLAYER_XP_UPDATE"); wait()')
+    check('reaching a level with no XP bar drops the old XP (XP event)', (get('db("level")'), get('db("xpMax")')), (60, 0))
+    ex, get = game(); ex('LEVEL = 60; XP = { 0, 0 }; fire("PLAYER_LEVEL_UP"); wait()')
+    check('reaching a level with no XP bar drops the old XP (level up)', (get('db("level")'), get('db("xpMax")')), (60, 0))
+    # /gearsnap by hand right after your last piece came off
+    ex, get = game(); ex('GEAR = {}; fire("PLAYER_EQUIPMENT_CHANGED"); print = function() end; SlashCmdList.GEARSNAPSHOT("")')
+    check('/gearsnap while wearing nothing saves it at once', (get('n("gear")'), get('db("bare")')), (0, True))
+    return fails
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'public', 'downloads', 'GearSnapshot.zip')
     z = zipfile.ZipFile(path)
@@ -250,7 +403,9 @@ def main():
     if toc:
         for line in io.TextIOWrapper(z.open(toc), encoding='utf-8', errors='replace'):
             if line.startswith('## Version:'): ver = line.split(':', 1)[1].strip()
-    fails = run(z.read(lua).decode('utf-8', errors='replace'), ver)
+    src = z.read(lua).decode('utf-8', errors='replace')
+    fails = run(src, ver)
+    if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 21): fails += run_empty(src)
     if fails:
         print('Gear Snapshot %s release test FAILED (with Forever\'s answers: blank realm name):' % ver)
         for f in fails: print('  - ' + f)
