@@ -705,7 +705,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <footer>Vendor prices: WoW Forever game data (wago.tools). Recipes: Profession leveling. Prices: Blizzard's hourly auction house data, or your Auctionator scan.</footer>
 </div>
-<script src="/data/vendor-flips-DATA-391e6ee390be28.js"></script>
+<script src="/data/vendor-flips-DATA-c10bb44bbc0f3f.js"></script>
 <script src="/data/vendor-flips-ICONS-c8cff53dccfcda.js"></script>
 <script>
 (function () {
@@ -819,14 +819,17 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (v) return { c: v, w: 'vendor', q: Infinity };
     return null;
   }
+  // fifty or more for well under what a vendor pays: someone would have bought them all, so Blizzard changed the vendor's price and ours is old
+  // (22 Dec: Bottled Screams at 50s with "vendor 2g 50s"; scripts/vendor_changes.py puts those right). Never shown as a flip.
+  const oldPay = (id, v) => { const p = P.p[id]; return !!p && p[1] >= 50 && p[0] < v * 0.6; };
   function flips() {
     const buy = [], craft = [];
     Object.keys(P.p).forEach(id => {
-      const it = I[id]; if (!it || !it[1]) return;
+      const it = I[id]; if (!it || !it[1] || oldPay(id, it[1])) return;
       const m = P.p[id][0]; if (m < it[1]) buy.push({ id, it, m, q: P.p[id][1], gain: it[1] - m });
     });
     (DATA.recipes || []).forEach(r => {
-      const [prof, name, lvl, reag, out, cnt, how, pat] = r, it = I[out]; if (!it || !it[1]) return;
+      const [prof, name, lvl, reag, out, cnt, how, pat] = r, it = I[out]; if (!it || !it[1] || oldPay(out, it[1])) return;
       let cost = 0, crafts = Infinity; const parts = [];
       for (const [id, n] of reag) {
         const b = best(id); if (!b) return;

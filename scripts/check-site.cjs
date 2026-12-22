@@ -2337,6 +2337,9 @@ print(json.dumps([
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_source.py'), '--check'], { encoding: 'utf8' });
       const few = String(g.stdout || g.stderr).trim().split('\n'), lost = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => (r.how || {}).u && page[r.id] && (page[r.id].how || {}).t === 'trainer').map(r => r.n);
       g.status === 0 && !lost.length ? ok('recipeskill', '/profession-leveling/', 'where to learn: the same answer as the recipe page, Craft finder too') : fail('recipeskill', '/profession-leveling/', `where to learn: ${few[few.length - 1]}, such as ${few[0]}${lost.length ? '; no source: ' + lost.slice(0, 4).join(', ') : ''}`); }
+    // what a vendor pays: Blizzard changes it (22 Dec: Flips said to buy Bottled Screams at 50s for a vendor's 2g 50s, which had become 50s). Old ones: python3 scripts/vendor_changes.py
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_changes.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/vendor-flips/', 'what vendors pay: every page has the price since Blizzard\'s last change') : fail('recipeskill', '/vendor-flips/', `${few[few.length - 1]}, such as ${few[0]}`); }
     // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
     const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
     if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
