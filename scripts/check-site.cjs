@@ -2083,7 +2083,7 @@ print(json.dumps([
     const post = (...parts) => `<html><h1>WoW: Forever Hotfixes</h1><article><div class="detail"><p>Test list.</p><h2><strong>Hotfixes</strong></h2>${parts.join('\n')}</article></html>`;
     const D2 = [day('January 2, 2027'), area('Classes', [li(B('Mage'), [li('Test one.'), li('Test two, a change so long that only its first fourteen words are shown on Home here.', [li('<em>Developers’ notes: test.</em>')])]), li(B('Warlock'), [li(B('Affliction'), [li('Test.')])])]),
       area('Dungeons and Raids', [li(B('Test &amp; <em>Hold</em>'), [li('Test.'), li(B('Boss One'), [li('Test.'), li('Test.')])])]), area('Items', [li('Test item.', [li('First place'), li('Second place')])])];
-    const D1 = [day('December 31, 2026'), area('Classes', [li(B('Hunter'), [li('Test.')])]), area('Quests', [li('Test.')])];
+    const D1 = [day('December 31, 2026'), area('Classes', [li(B('Hunter'), [li('Fixed a bug where Test.')])]), area('Quests', [li('Test.')])];
     const bad = [], days = N.parsePost(post(...D2, ...D1), U), eq = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(`${what}: ${JSON.stringify(a)}, not ${JSON.stringify(b)}`); };
     eq('days', days.map(x => [x.d, x.n]), [['2027-01-02', 7], ['2026-12-31', 2]]);
     eq('newest', days[0].s, [['Classes', 3, [['Mage', 2, 'Test one.'], ['Warlock', 1, 'Test.']], [['Mage', 'Test one.'], ['Mage', 'Test two, a change so long that only its first fourteen words are shown…'], ['Warlock', 'Test.']]],
@@ -2113,7 +2113,7 @@ print(json.dumps([
       // another class: its last change comes first even from an older day, with the newest day under it; no class: the newest day only
       await pg.evaluate(() => { localStorage.setItem('wf-char', '{"level":60,"cls":"HUNTER"}'); dispatchEvent(new StorageEvent('storage', { key: 'wf-char' })); }); const hu = await see();
       await pg.evaluate(() => { localStorage.setItem('wf-char', '{}'); dispatchEvent(new StorageEvent('storage', { key: 'wf-char' })); }); const no = await see();
-      const cls = hu.rows[0] === 'Hunter 31 Dec: Test.' && hu.rows.length === 5 && hu.rows[1] === 'Mage 2 Jan: Test one.' && no.rows.length === 5 && no.rows[0] === 'Mage 2 Jan: Test one.' && no.rows[1] === 'Warlock 2 Jan: Test.';
+      const cls = hu.rows[0] === 'Hunter 31 Dec: Fixed: Test.' && hu.rows.length === 5 && hu.rows[1] === 'Mage 2 Jan: Test one.' && no.rows.length === 5 && no.rows[0] === 'Mage 2 Jan: Test one.' && no.rows[1] === 'Warlock 2 Jan: Test.';
       right && cls ? ok('notes', '/', `${w}px: newer days swapped in, your class first, every row opens its day on Blizzard's site`) : fail('notes', '/', `${w}px: ${JSON.stringify(s).slice(0, 700)} | hunter ${JSON.stringify(hu.rows)} | no class ${JSON.stringify(no.rows)} ${pg.errs.join(' | ')}`);
       await pg.context().close();
     }
