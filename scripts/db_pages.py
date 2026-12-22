@@ -31,7 +31,7 @@ SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 OWN = os.path.join(SRC, 'own-items')
 EXTRA = os.path.join(REPO, 'scripts/data/db2')   # small db2 tables own-items lacks (ItemClass, ItemSubClass, SpellDuration, SpellAuraOptions)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import db_cdb
+import db_cdb, recipe_skill
 
 rows = lambda f: csv.DictReader(open(f, encoding='utf-8'))
 # ("High Test": High Test Eternium Fishing Line is a real Stranglethorn fishing prize)
@@ -360,16 +360,12 @@ def main():
                 if cand in RECIPES: TEACH[i] = cand
     TAUGHT_BY = collections.defaultdict(list)
     for pid, sp in TEACH.items(): TAUGHT_BY[sp].append(pid)
-    # the game files say skill 1 for recipes learned from an item (Mooncloth): the skill you need is the item's own
-    # (Profession leveling data may now carry these too: craft_extra.py copies them back from our own recipe pages)
+    # Forever's own files win; Classic's number goes in the hover when it differs (new crafts only, as before)
     for sp in RECIPES:
         if sp not in ADDED and not RECIPES[sp].get('new'): continue
-        rk = [int((raw(pid) or {}).get('RequiredSkillRank') or 0) for pid in TAUGHT_BY.get(sp, [])]
-        if RECIPES[sp]['l'] <= 1 or (sp not in ADDED and rk and max(rk) == RECIPES[sp]['l']):
-            if rk and max(rk) > 1:
-                RECIPES[sp]['l'] = max(rk)   # Forever's own files win; Classic's number goes in the hover when it differs
-                crk = [int(CD['IRS'].get(str(pid)) or 0) for pid in TAUGHT_BY.get(sp, [])]
-                if crk and max(crk) and max(crk) != max(rk): RECIPES[sp]['lc'] = max(crk)
+        rk = recipe_skill.item_skill(sp)
+        crk = [int(CD['IRS'].get(str(pid)) or 0) for pid in TAUGHT_BY.get(sp, [])]
+        if rk and crk and max(crk) and max(crk) != rk: RECIPES[sp]['lc'] = max(crk)
     # trainer prices (Classic data): a trainer's spell teaches the recipe (game files: effect 36 "learn spell")
     SKILLN = {int(r['ID']): r['DisplayName_lang'] for r in rows(os.path.join(OWN, 'SkillLine.csv'))}
     TEACHES = lambda t: ST.teach_all.get(int(t)) or ([CD['LRN'][str(t)]] if str(t) in CD['LRN'] else [int(t)])   # Forever's files first, then Classic's learn spells
@@ -381,6 +377,16 @@ def main():
     for t, l in CD['T'].items():
         for learned in TEACHES(t):
             for npc, cost, rs, rv, rl in l: TRAIN[learned].append([npc, cost, rv, rl])
+    # the skill a recipe needs (scripts/recipe_skill.py): the item's own number when an item teaches it. unsaid: ours is the
+    # game file's 1 that means "not said here" (smelting, and the crafts added from the game files)
+    for sp, r in RECIPES.items():
+        how = {'t': 'item'}
+        if any(int(a.get('AcquireMethod') or 0) == 1 for a in SLA.get(sp, [])): how['t'] = 'start'
+        elif str(sp) in WTP or (sp in TRAIN and (r.get('src') == 'trainer' or not TAUGHT_BY.get(sp))): how['t'] = 'trainer'
+        elif TAUGHT_BY.get(sp): how['it'] = [TAUGHT_BY[sp][0]]
+        if TRAIN.get(sp): how['rq'] = max(c[2] for c in TRAIN[sp])
+        unsaid = sp in ADDED or r['p'] == 'mining' or (bool(r.get('new')) and r.get('src') == 'recipe')
+        r['l'] = recipe_skill.page_skill(sp, {'l': r.get('l', 1), 'sk': r.get('s'), 'how': how}, unsaid)
     print('  %d recipes, %d recipe items' % (len(RECIPES), len(TEACH)))
 
     # ---- tooltip
@@ -650,6 +656,8 @@ def main():
                 if pi.get('bd') == 1: x['how']['bop'] = 1
                 keep.add(pid)
             if how.get('rep'): x['how']['rep'] = how['rep']
+        if recipe_skill.second_number(sp, x): del x['how']['rq']
+        recipe_skill.flag(x, recipe_skill.estimated(sp, x, r.get('src') == 'trainer'))
         recs[sp] = x
         hb = {'trainer': 1}.get(x['how']['t'], 0) | (2 if x['how'].get('v') else 0) | (4 if x['how'].get('d') or x['how'].get('b') else 0) | (8 if x['how'].get('q') else 0)
         rindex[sp] = [x['n'], x['p'], x['l'], (x.get('it') or [0, '', 1, x['ic']])[3] or x['ic'], (x.get('it') or [0, '', r.get('q') and QUAL.get(r['q'], 1) or 1])[2], hb, x['cat'], x['sl'], (x.get('it') or [0])[0], (x.get('it') or [0, 0, 0, 0, 1])[4], [[a[0], a[4], a[5]] for a in x['r']]]

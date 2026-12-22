@@ -19,7 +19,7 @@ export function itemDesc(x) {
   return bits.join(' ').slice(0, 300);
 }
 export function recipeDesc(r) {
-  const bits = [(PROF[r.p] || 'Profession') + ' recipe, skill ' + r.l + '.'];
+  const bits = [(PROF[r.p] || 'Profession') + ' recipe, skill ' + (r.le ? 'about ' : '') + r.l + '.'];
   if (r.r && r.r.length) bits.push('Needs ' + r.r.map(x => x[4] + ' ' + x[1]).join(', ') + '.');
   bits.push('Cost to craft at today\'s prices, profit, and how to learn it.');
   return bits.join(' ').slice(0, 300);
