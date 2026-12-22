@@ -343,12 +343,17 @@ def check_static(d, fp, rep, others):
     # game the newest copy wins, so an old one only shows when it is the only Junhots addon, but it must never ship)
     kit = load_json(os.path.join(HERE, 'kit_minor.json'), {})
     need = int(kit.get('minor') or 0)
-    canon = kit.get('canonical')
+    canon = os.environ.get('JUNHOTS_KIT_CANONICAL') or kit.get('canonical')
+    canon_src, canon_minor = None, None
     if canon and os.path.exists(canon):   # on a machine with the project files: the newest kit sets the bar
-        m = re.search(r'local MINOR\s*=\s*(\d+)', FP.read(canon))
-        if m and int(m.group(1)) > need:
-            rep.warn(f'kit_minor.json says JunhotsKit MINOR {need}, the canonical kit is {m.group(1)}: raise kit_minor.json')
-            need = int(m.group(1))
+        canon_src = FP.read(canon)
+        m = re.search(r'local MINOR\s*=\s*(\d+)', canon_src)
+        canon_minor = int(m.group(1)) if m else None
+        if canon_minor is not None and canon_minor != need:
+            rep.warn(f'kit_minor.json says JunhotsKit MINOR {need}, the canonical kit is {canon_minor}: '
+                     f'{"raise" if canon_minor > need else "correct"} kit_minor.json to {canon_minor} (they must match)')
+            need = max(need, canon_minor)
+    norm = lambda t: t.replace('\r\n', '\n').strip()
     for rel, s in sorted(srcs.items()):
         if rel.replace('\\', '/').endswith('JunhotsKit/JunhotsKit.lua'):
             m = re.search(r'local MINOR\s*=\s*(\d+)', s)
@@ -356,6 +361,11 @@ def check_static(d, fp, rep, others):
             if have < need:
                 rep.err(f'{rel}: bundles JunhotsKit MINOR {have}, the current kit is MINOR {need}: copy the current kit '
                         f'(design-language/core/JunhotsKit) into the addon before shipping')
+            elif canon_src is not None and have == canon_minor and norm(s) != norm(canon_src):
+                # (in game the copies with the same MINOR are all one kit: the first loaded wins, so an edited copy
+                # changes the other addons' look depending on load order)
+                rep.warn(f'{rel}: says JunhotsKit MINOR {have} but differs from the canonical kit with that number: copy '
+                         f'design-language/core/JunhotsKit again (never edit a bundled copy; raise MINOR in the canonical kit)')
 
     # 2. layout: anchors that set a size nobody meant (also checked at run time in the stand-in, anchors.py)
     import anchors as AN

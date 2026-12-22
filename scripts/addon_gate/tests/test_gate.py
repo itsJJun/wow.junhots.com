@@ -58,7 +58,7 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
                    a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
-import json, os, subprocess, sys, tempfile, zipfile
+import json, os, re, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
@@ -125,7 +125,7 @@ f:SetScript("OnEvent", function()
   Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "{name}"))
 end)
 '''
-JJ_TOC = '## Title: |cffe0a54cjj|r Rename\n## Category: jjWoW'
+JJ_TOC = '## Title: |cff4fa8e2jj|r Rename\n## Category: jjWoW'
 CASES = {
     'JunhotsRenameShown': ({'_toc_head': JJ_TOC, 'Core.lua': '''
 local f = CreateFrame("Frame", "JunhotsRenameShownFrame")   -- Junhots Rename in a comment is fine
@@ -434,6 +434,72 @@ def stale_cases(root):
     return bad
 
 
+def accent_cases(root):
+    """22 Dec (Jun picked the final jjWoW logo): every jjWoW toc Title colours "jj" with the one logo accent
+    (rename.ACCENT). A warning while the addons catch up; the old gold accent or no colour warns, the accent is quiet."""
+    sys.path.insert(0, os.path.dirname(HERE))
+    import rename
+    bad = 0
+    for name, title, want in (('JunhotsAccentNew', f'|cff{rename.ACCENT}jj|r Accent', False),
+                              ('JunhotsAccentOld', '|cffe0a54cjj|r Accent', True),
+                              ('JunhotsAccentBare', 'jj Accent', True)):
+        d = make(root, name, {'_toc_head': f'## Title: {title}\n## Category: jjWoW', 'Core.lua': 'local x = 1\n'})
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any('the jjWoW accent is |cff' + rename.ACCENT in w for w in r['warnings'])
+        ok = got == want and r['pass']
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]} errors: {r["errors"]}'))
+        bad += not ok
+    return bad
+
+
+def kit_cases(root):
+    """22 Dec (board: kit 18 was canonical while kit_minor.json still said 16): the bar must equal the canonical kit's
+    MINOR, and a bundled copy with the canonical number must be the canonical text (in game copies with one number are
+    one kit: an edited copy changes every addon's look by load order). JUNHOTS_KIT_CANONICAL stands in for the project files."""
+    sys.path.insert(0, os.path.dirname(HERE))
+    bad = 0
+    bar = json.load(open(os.path.join(os.path.dirname(HERE), 'kit_minor.json')))
+    canon = bar.get('canonical')
+    if canon and os.path.exists(canon):
+        m = re.search(r'local MINOR\s*=\s*(\d+)', open(canon, encoding='utf-8', errors='replace').read())
+        ok = bool(m) and int(m.group(1)) == bar['minor']
+        print(('ok  ' if ok else 'FAIL') + ' kit_bar_matches' + ('' if ok else
+              f' kit_minor.json says {bar["minor"]}, the canonical kit is {m and m.group(1)}: set kit_minor.json to it'))
+        bad += not ok
+        # the jj logo colour lives in the kit (K.JJ, MINOR 18); rename.py's fallback for CI must be the same colour
+        import rename
+        m = re.search(r'K\.JJ\s*=\s*"([0-9a-fA-F]{6})"', open(canon, encoding='utf-8', errors='replace').read())
+        ok = bool(m) and m.group(1).lower() == rename.ACCENT_FALLBACK == rename.ACCENT
+        print(('ok  ' if ok else 'FAIL') + ' kit_accent_matches' + ('' if ok else
+              f' the kit\'s K.JJ is {m and m.group(1)}, rename.py ACCENT_FALLBACK is {rename.ACCENT_FALLBACK}: set it to K.JJ'))
+        bad += not ok
+    else:
+        print('ok   kit_bar_matches (skipped: no project files here)')
+        print('ok   kit_accent_matches (skipped: no project files here)')
+    kit = 'local MINOR = {n}\nlocal K = {{}}\nK.minor = MINOR\n'
+    fake = os.path.join(root, 'canon_kit.lua')
+    env = dict(os.environ)
+    env['JUNHOTS_KIT_CANONICAL'] = fake
+    for name, cn, have, extra, warn, err in (
+            ('kit_same_copy', bar['minor'], bar['minor'], '', None, None),
+            ('kit_edited_copy', bar['minor'], bar['minor'], 'K.Mine = 1\n', 'differs from the canonical kit', None),
+            ('kit_bar_behind', bar['minor'] + 1, bar['minor'], '', f'raise kit_minor.json to {bar["minor"] + 1}',
+             f'bundles JunhotsKit MINOR {bar["minor"]}, the current kit is MINOR {bar["minor"] + 1}')):
+        open(fake, 'w').write(kit.format(n=cn))
+        d = make(root, name, {'Core.lua': 'local x = 1\n', 'Libs/JunhotsKit/JunhotsKit.lua': kit.format(n=have) + extra})
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True, env=env)
+        r = json.load(open(out))
+        ws, es = '\n'.join(r['warnings']), '\n'.join(r['errors'])
+        ok = (((warn or 'JunhotsKit') in ws) == bool(warn) and ((err or 'JunhotsKit') in es) == bool(err)
+              and r['pass'] == (err is None))
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]} errors: {r["errors"]}'))
+        bad += not ok
+    return bad
+
+
 def extract_cases():
     """6 Dec: the first deprecated list missed 74 names (IsSpellKnown, getglobal, ...) defined as indented
     `function X(` lines inside the cvar-guarded do blocks. The extractor takes both forms, and the shipped list has them."""
@@ -491,7 +557,9 @@ def main():
                 bad += 1
         bad += stale_cases(root)
         bad += extract_cases()
-    n = len(CASES) + 4
+        bad += accent_cases(root)
+        bad += kit_cases(root)
+    n = len(CASES) + 4 + 3 + 5
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
