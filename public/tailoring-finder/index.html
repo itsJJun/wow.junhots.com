@@ -52,9 +52,11 @@ button, select { font: 600 12px var(--body); }
 .mv { display:inline-block; font-size:11px; font-weight:700; padding:2px 5px; border-radius:4px; white-space:nowrap; }
 .mv.sell { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); } .mv.slow { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); } .mv.stuck { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); } .mv.new, .mv.none, .mv.load, .mv.few, .mv.zero { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
 .mvbox { margin: 0 0 7px; padding: 6px 7px; border: 1px solid var(--line); border-radius: 8px; }
-.stats { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(142px, 100%), 1fr)); gap: 6px 11px; margin: 6px 0 2px; }
+.stats { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr)); gap: 0 11px; margin: 6px 0 -4px; }
+/* (label, number and note share their lines across a row, also where a label takes two) */
+.stats > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-content: start; padding-bottom: 6px; } .stats .l { align-self: end; } @media (min-width: 560px) and (max-width: 900px) { .stats { grid-template-columns: repeat(3, 1fr); } }
 .stats .l { font-size:11px; color: var(--muted); } .stats .v { font-weight:600; font-size:13px; } .stats .s { font-size:11px; color: var(--muted); }
-.stats .up { color: var(--good); } .stats .down { color: var(--bad); }
+.stats .ns { color: var(--muted); } .stats .up { color: var(--good); } .stats .down { color: var(--bad); }
 .mvbox table { width:auto; margin-top:4px; font-size:11px; } .mvbox td, .mvbox th { padding: 2px 9px 2px 0; border: 0; }
 .pill.good { color: var(--good); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); } .pill.mute { color: var(--muted); }
 .src { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
@@ -1075,6 +1077,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   <p class="muted small"><span id="haveInfo"></span> Click a recipe to plan a batch and see what to buy.</p>
 </section>
 
+<div class="ws-sk"><p class="ws-sk-t"><b>Best crafts right now</b> <span role="status">Getting today's prices</span></p><div class="ws-sk-g c3" aria-hidden="true"><i></i><i></i><i></i></div></div>
 <section style="display:grid;gap:10px" data-ws-later>
   <h2>Best crafts right now</h2>
   <div class="picks" id="picks"></div>
@@ -1421,7 +1424,7 @@ const MKT = (function () {
   // TSM's own numbers of the day come with the hourly data (site.js wsTsm); the ones built into the page are from 22 Nov
   function tsmOf(id) {
     const n = OURS && window.wsTsm ? wsTsm(OURS, id) : null, t = TSM[id] || [];
-    if (n) return n.spd > 0 || n.sr > 0 ? { sr: n.sr !== null ? n.sr : t[0] > 0 ? t[0] : null, spd: n.spd, avg: n.avg } : null;   // (sr null: how many sell per day is known, the share of listings isn't)
+    if (n) return n.spd > 0 || n.sr > 0 ? { sr: n.sr !== null ? n.sr : t[0] > 0 ? t[0] : null, spd: n.spd, own: n.own, avg: n.avg } : null;   // (sr null: how many sell per day is known, the share of listings isn't)
     return builtTsm() && (t[0] > 0 || t[1] > 0) ? { sr: t[0], spd: t[1], avg: null } : null;
   }
   // the numbers built into the page only count where there are no prices to be had at all (a copy of the site on your own computer)
@@ -1479,7 +1482,7 @@ const MKT = (function () {
     if (i > 0 && days > 10) { i--; notes.push("Your AH already has " + fmtN(ql) + " listed, about " + (days === Infinity ? "many" : Math.round(days)) + " days of sales, so that's a long line."); }
     if (i > 0 && loc.k === "stuck") { i--; notes.push("Your own scans show it piling up lately."); }
     const per = t.sr > 0 ? Math.round(1 / t.sr * 10) / 10 : null;
-    const why = (t.src === "bliz" ? "Your auction house, last " + t.days + " days: " : "TSM: ") + (t.sr === null ? "about " : Math.round(t.sr * 100) + "% of listings sell" + (per && per > 1.05 ? " (about 1 in " + per + ")" : "") + ", and about ") + (t.spd >= 10 ? Math.round(t.spd) : t.spd.toFixed(1)) + " sell per day" + (t.src === "bliz" ? "." : " on a typical Forever AH.") + (notes.length ? " " + notes.join(" ") : "");
+    const why = (t.src === "bliz" ? "Your auction house, last " + t.days + " days: " : t.own && t.sr === null ? "" : "TSM: ") + (t.sr === null ? "" : Math.round(t.sr * 100) + "% of listings sell" + (per && per > 1.05 ? " (about 1 in " + per + ")" : "") + (t.own ? ". " : ", and ")) + (t.own ? "On your auction house about " + spdTxt(t.spd) + (t.spd > 1 ? " sell a day." : " sells a day.") : "about " + spdTxt(t.spd) + " sell per day" + (t.src === "bliz" ? "." : " on a typical Forever AH.")) + (notes.length ? " " + notes.join(" ") : "");
     return { k: order[i], tsm: t, days, why, local: loc };
   }
   function movingLocal(id) {
@@ -1522,22 +1525,19 @@ const MKT = (function () {
   const spdTxt = n => n >= 10 ? fmtN(Math.round(n)) : n.toFixed(1).replace(/\.0$/, "");
   // a sold number in words, and where it was counted: TradeSkillMaster's is "sold on average per Auction House per day in your Region" (its DBRegionSoldPerDay), not this one's (22 Dec, board)
   const soldTxt = n => n >= 0.75 ? "about " + (n >= 10 ? fmtN(Math.round(n)) : Math.round(n)) + " sold a day" : n > 0 ? "about 1 sold every " + Math.max(2, Math.round(1 / n)) + " days" : "a few sold lately";
-  const SPDW = t => t.src === "bliz" ? "On your auction house, last " + t.days + " days." : "TradeSkillMaster's average for one auction house in your region. Yours can sell more or less.";
-  function waitTxt(h) {
-    if (!isFinite(h)) return "No sales seen";
-    if (h < 1) return "Under 1 h";
-    if (h < 36) return "About " + Math.round(h) + " h";
-    const d = h / 24; return "About " + (d < 10 ? d.toFixed(1).replace(/\.0$/, "") : fmtN(Math.round(d))) + " days";
-  }
+  const SPDW = t => t.src === "bliz" ? "On your auction house, last " + t.days + " days." : t.own ? "Our own count on your auction house in the last two weeks. We show the lower of it and TradeSkillMaster's average for one auction house." : "TradeSkillMaster's average for one auction house in your region. We show it when our own count here is not lower.";
+  // weapons and armor, and single things, among the crafts (scripts/craft_class.py writes them); all else stacks
+  const KIND = (() => { const o = {}, C = /*craft-class*/{"g":"1rw 2 1 4 1 1 1 1 1 2 1 1 1 6z 1 1 2 3 1 1 1 1 1 2 1 1 1 2 75 1 2 1 1 1 1 1 1 1 3 7 1 1 1 1 1 1 gn 2 1 1 1 6 1 1 1 1 1 2 1 1 1 1 1 6b 38 1 1 3 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 al 2 3 1 1 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 2 17 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 7 1 i 6 1 3 1 6 2 2 2 8 3 1 1m 1 u4 1 1 5h r 4 a 1 1 1 4u 1 3 1 1 1 1 1 22 4u 5 j 1 1 1 1 1 k 1 2e y 1 29 1 1 6p l 1 2 1h 1 8 1 6e 1 j 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2b i n 2f 1 3 1 1 1 1 1 1r 1 3 6 1 e 1 1 2 1 8 1 3 1 37 bb 1 1 1 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 1 1 1 1 1 1 7 1 1 1 1 1 1 1 2 5v 1 1 9 2 2 2 1 1 2 2 1 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 3l 1 1 1 1 i lq 61 hk 1 2 1 1 1 3 1 1 1 1 7 1 1 1 2 1 1 1 1 1 1 1 1 1 1 1 1 1 2 1 1 1 1 2 1 1 1 1 4 1 1 1 1 a5 2 24 1 1 1 1 1 2 2 2 8 o 1 2 v 1 a 1 1l 1z 4 1 3 1 1 1 fk 1 1 8r 1 1 1 1 5n cg 1 41 1 2 1 1 4 1 1 1 1 1 1 2 2 1 1 1 1 1 51 1 1 1 1 4 1 1 4 1 3 3 1 1 3 3 1 1 3f 5 3 1 1 1 1 1 4 1 1 1 6 2 2 1 1 1 1 4 jh 9t 1 1 2 3 1 1 1 1 1 1 1 1 4r 1 1 1 1j 1 2 1 2 1 1 3 1 g 2 2 2 2 1 1 1 1 1 1 1 1 2 6 1 1 or 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 1 1 1 1 1 1 16 3 id 5d 4 5 3 1 1 d ql 1 2 1 1 4 1 o 1 1 1 4x e7 h 2 cd 1y p j 3f 2 1 1 4 21 i 2 2 1 1 1 24 1b 3 1 1 8l 2n 1 3 1 1 1 1 1 4 1 1 1 2h 1 7 1 5 1 1 1 1 1 1 1 1 e8 1 1 1 1 1 1 1 1 1 1 1 1 1 8f 1 14 74 1 2c 2o 1 1 1 1 1 1k 1 1 a 1 1 o g3 3g 7c i1 3 1 1 1 1 55 1 1 7f 2 1 3 2 1 1 1 1 1 1 3 1 1 2d 1 1 1 1 1 8qk 2 3sc6 3jc 1 1hd 2k7 kz3 11n 2g 2 3 44 7 1 1 1 1 1 1 17 1 1 a 1 1 1 si 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1e3 1 1 1 1 1 1 1 1 1 1 1 4 1 1 1 1 1 1 1 1 1 1 1 1 4 1 1 1 1 1 1 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 zj 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 4 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 4 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 4 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 4 2 555 4 4 9 1 1 3 4 1 a2n 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 ez uy 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 pb 1 1 1 cj 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 h5 17q 1 1 1 1 1 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1 1 3 sp 1 1 2 1 1 1 3tu 1 1 1 1 1 1","o":"39q 2 1 4 4c iw ix 1 1 1 qb 2kq 1 gh 1x 2kl 31 1 1f4 2b0 2 1rn 1r 1 1 5z 1 1 1 1 1 7 1 1 3 1 1 1 1 b 1 1 1 1 2 3b 2 1 1 1 1 em 2 1 2 1 d8 4y6w 3 8i 1q 18 1i 6 55d b 2 703 613 178"}/*end*/; for (const k in C) { let n = 0; for (const g of C[k].split(" ")) o[n += parseInt(g, 36)] = k; } return o; })();
   // BootyBayBroker-style numbers, built from TSM (recorded sales) + your AH's TSM market value.
   function statsHtml(x) {
     const t = x.mv.tsm, us = usualOf(x.r.id), ql = x.listed || 0, out = [];
     const st = (l, v, s, c) => out.push('<div><div class="l">' + l + '</div><div class="v' + (c ? " " + c : "") + '">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>');
     if (t) {
-      st("Sold per day", spdTxt(t.spd), t.src === "bliz" ? "on your auction house, last " + t.days + " days" : "on a typical Forever AH");
+      st("Sold per day", '<span title="' + esc(SPDW(t)) + '">' + spdTxt(t.spd) + '</span>', t.src === "bliz" ? "on your auction house, last " + t.days + " days" : t.own ? "on your auction house" : "on a typical Forever AH");
       if (t.sr !== null) st("Listings that sell", Math.round(t.sr * 100) + "%", t.sr > 0 && t.sr < 0.95 ? "about 1 in " + (Math.round(10 / t.sr) / 10) : "");
-      st("Time to sell, if yours is cheapest", waitTxt(t.spd > 0 ? 24 / t.spd : Infinity), "when it sells");
-      if (ql > 0) st("Line ahead of you", waitTxt(t.spd > 0 ? 24 * ql / t.spd : Infinity), fmtN(ql) + " already listed on your AH");
+      const w = window.wsSellTime ? wsSellTime(t.spd > 0 ? 24 / t.spd : Infinity, us && x.sell ? x.sell / us : null, KIND[x.r.id]) : "Not sure";
+      st("Time to sell", w.replace("<", "&lt;"), w === "Not sure" ? "may take over a week" : "<span title=\"" + esc("If you ask " + cTxt(x.sell) + ". Tested on 4.7 million sales of 9 to 22 December.") + "\">if yours is cheapest, right 4 times in 5</span>", w === "Not sure" ? "ns" : "");
+      if (ql > 0) st("Line ahead of you", fmtN(ql) + " listed", "on your auction house");   // (no hours: nobody tested that clock, 22 Dec, designer)
     }
     const g = x.mv.gone;
     if (!t && g && g.n > 0) st("Gone per day", "About " + spdTxt(g.n / g.days), "sold or taken down by the seller");

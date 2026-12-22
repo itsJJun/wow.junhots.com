@@ -35,13 +35,14 @@ a { color: var(--accent); }
 .sc .det { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); display: grid; gap: 2px; }
 .sc .det b { color: var(--ink); font-weight: 600; }
 .sc:not(.wf-open):not(.wf-peek) .det { display: none; }
+.sc.dl .nm { grid-column: 2 / -1; } .sc.dl .rt { grid-row: 2; grid-column: 3; gap: 0; } .sc.dl .rt > span { line-height: 17px; } .sc.dl .meta { grid-row: 2; grid-column: 2; }   /* a deal: its name whole, then two lines left and right */
 .plus { color: var(--good); font-weight: 700; font-size: 13px; }
 .coin { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12.5px; }
 .coin .g { color: var(--wowgold); } .coin .s { color: var(--silver); } .coin .c { color: var(--copper); }
 .coin .u { font-size: .75em; font-weight: 500; margin-left: 1px; }
 .plus .coin { font-size: 13px; }
 .empty { font-size: 13px; color: var(--muted); }
-.more { font: inherit; font-size: 12.5px; color: var(--accent); background: none; border: 0; padding: 4px 0 0; cursor: pointer; text-decoration: underline; }
+.say { margin: -4px 0 10px; font-size: 13px; color: var(--muted); max-width: 100ch; text-wrap: pretty; }
 .how p, .how ul { margin: 0 0 6px; font-size: 13px; }
 .how ul { padding-left: 18px; }
 #file { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -647,11 +648,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <!--/wf-theme-->
 <meta name="ws-prices" content="1795427094">
 <link rel="canonical" href="https://wow.junhots.com/vendor-flips/">
-<meta name="description" content="Auction house deals under the usual price, Booty Bay flips, items under their vendor price, and recipes that sell to a vendor for more than their materials.">
+<meta name="description" content="Items on the auction house for less than a vendor pays, and recipes that sell to a vendor for more than their materials, and deals far under their usual price.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="jjWoW">
 <meta property="og:title" content="Flips and deals · WoW Forever · jjWoW">
-<meta property="og:description" content="Auction house deals under the usual price, Booty Bay flips, items under their vendor price, and recipes that sell to a vendor for more than their materials.">
+<meta property="og:description" content="Items on the auction house for less than a vendor pays, and recipes that sell to a vendor for more than their materials, and deals far under their usual price.">
 <meta property="og:url" content="https://wow.junhots.com/vendor-flips/">
 <meta property="og:image" content="https://wow.junhots.com/assets/og/default.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -672,24 +673,15 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="ws-headart" style="--art:url(/assets/home/art-gold.webp)" aria-hidden="true"></div>
 
 <div class="wrap ws-wait ws-wait-ah">
-<header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="30" height="30"></span><div><h1>Flips and deals</h1><p class="ws-pl wf-lead">Cheap buys to resell: on your auction house, at Booty Bay, or to a vendor.</p></div></header>
+<header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="30" height="30"></span><div><h1>Flips and deals</h1><p class="ws-pl wf-lead">Buy or craft it cheap, sell it for more: to a vendor or on the auction house.</p></div></header>
 
 <ol class="wf-start"><li>Auctionator full scan</li><li>/reload, then load your game files</li><li>Buy, then sell to any vendor</li></ol>
 
+<div class="ws-sk"><p class="ws-sk-t"><span role="status">Getting today's prices</span></p><div class="ws-sk-g c2" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <section class="card" id="topSec" data-ws-later>
   <p class="wf-answer" id="answer"></p>
   <div class="status srcrow"><span id="src"></span><label class="load" for="file">Load Auctionator.lua</label><input id="file" type="file" accept=".lua,.bak,text/plain"><label class="small"><input type="checkbox" id="tiny"> Show flips under 1s</label></div>
   <div class="status" id="msg" role="status"></div>
-</section>
-
-<section class="card" id="dealSec">
-  <h2 data-wf-name="Deals" title="At least 25% under the usual price, for items that sell. Resell at the usual price.">Deals <span class="muted" id="dealSum"></span></h2>
-  <div class="grid" id="dealGrid"><span class="empty ws-load">Loading hourly prices…</span></div>
-</section>
-
-<section class="card" id="bbSec">
-  <h2 data-wf-name="Booty Bay flips" title="Buy at Booty Bay, sell on your own auction house, or the other way round. The 5% and 15% cuts are counted.">Booty Bay flips <span class="muted" id="bbSum"></span></h2>
-  <div class="grid" id="bbGrid"><span class="empty ws-load">Loading hourly prices…</span></div>
 </section>
 
 <section class="card" id="craftSec">
@@ -701,6 +693,18 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <section class="card" id="buySec">
   <h2 data-wf-name="Buy and sell" title="On the auction house for less than a vendor pays.">Buy and sell <span class="muted" id="buySum"></span></h2>
   <div class="grid" id="buyGrid"></div>
+</section>
+
+<section class="card" id="dealSec">
+  <h2 data-wf-name="Deals" title="Listed for 40% or more under the usual price. Only things that sell at least once a day.">Deals <span class="muted" id="dealSum"></span></h2>
+  <p class="say">Far under the usual price right now. Not a sure gain: <span id="odds" title="Tested on real sales of 13 to 20 December">about 8 in 10 like these made gold within 3 days</span>.</p>
+  <div class="grid" id="dealGrid"><span class="empty ws-load">Loading hourly prices…</span></div>
+</section>
+
+<section class="card" id="bbSec">
+  <h2 data-wf-name="From Booty Bay" title="Buy in Booty Bay, sell on your own auction house.">From Booty Bay <span class="muted" id="bbSum"></span></h2>
+  <p class="say">Buy there, sell at home. You carry it back yourself, the other faction shops there too, and it may be gone when you arrive.</p>
+  <div class="grid" id="bbGrid"><span class="empty ws-load">Loading hourly prices…</span></div>
 </section>
 
 <footer>Vendor prices: WoW Forever game data (wago.tools). Recipes: Profession leveling. Prices: Blizzard's hourly auction house data, or your Auctionator scan.</footer>
@@ -806,7 +810,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     f.arrayBuffer().then(ab => {
       const r = parse(new Uint8Array(ab));
       if (r.scan < P.scan && P.name !== 'built in') return;   // keep the newer scan
-      P = { p: r.p, scan: r.scan, name: f.name }; $('msg').textContent = ''; ahDone = true; render(); if (!mkDone) mkLate();
+      P = { p: r.p, scan: r.scan, name: f.name }; $('msg').textContent = ''; ahDone = true; render();
     }).catch(err => { if (!ahDone) { if (window.wsFeedSite) wsFeedSite(ahOwn); else ahOwn(); } $('msg').textContent = 'Could not read ' + f.name + ': ' + err.message; }).finally(() => { reading--; unwait(); });
   });
 
@@ -863,112 +867,108 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       '<span class="meta"><span>' + esc(pn) + ' ' + f.lvl + ' · ' + (HOW_ICON[f.how] ? GI(HOW_ICON[f.how]) : '') + esc(f.how === 'Trainer' ? 'trainer' : 'recipe: ' + f.how.toLowerCase()) + '</span><span>Mats ' + coin(f.cost) + '</span></span>' +
       '<div class="det">' + det.join('') + '</div></div>';
   }
-  // ---- deals and Booty Bay flips: Blizzard's hourly prices for your auction house and its neutral one (site.js) ----
-  const CUT = 0.95, NCUT = 0.85, CHEAP = 0.75, SHOW = 24;
-  let MK = null, MNEW = null; const more = {};
+  // ---- deals and Booty Bay buys: Blizzard's hourly prices for your auction house and its neutral one (site.js) ----
+  // The rule is the board's (22 Dec): show it only when at least 7 in 10 made gold in a test on real sales. Tested on 13-20 Dec, buying the
+  // 12 this list would have shown each day and selling at the middle price really paid in the next 3 days, 5% cut counted: 84 of 96 made
+  // gold (from Booty Bay 96 of 96), and as many pieces as it says did sell at a gain. Looser rules (25% under) made 7 in 10. Test again
+  // (tools/deals-test in the project's files) before you change a number here. The price job (scripts/deals.py) reads this line, keeps score
+  // every day on US 113 and sends it with the history: the words follow it once there is a week, and under 7 in 10 the lists hide by themselves.
+  const CUT = 0.95, CHEAP = 0.6, LOWEST = 0.7, STEADY = 0.85, SELLS = 1, LISTED = 3, SHOW = 12, EACH = 100, OLD = 3 * 3600;
+  let MK = null, MNEW = null, NM = null, VS = null;   // NM: every item's name and icon, VS: what vendors sell (scripts/vendor_sold.py)
   const stepsOf = (raw, id) => raw.ladder[id] || [[raw.items[id][0], raw.items[id][1]]];
-  function usualOf(hist, id) {   // middle "usual" price of the days before today, when there are 3+
-    const d = hist && hist.items[id]; if (!d) return null;
-    const u = d.filter(x => x[0] < hist.today && x[2]).map(x => x[2]).sort((a, b) => a - b);
-    return u.length >= 3 ? u[u.length >> 1] : null;
+  // An item with a price to trust: {U: usual, max: what to pay at most, spd: sold a day}, or null. Usual is the middle of the last 7 full days
+  // (3 or more of them, 3 or more listed); the price must also be under every one of those days, and yesterday's not already falling.
+  // Nor when a vendor of your side sells it for less than its usual price: anyone can fetch it there.
+  function trust(hist, id, side) {
+    const d = (hist.items[id] || []).filter(x => x[0] < hist.today && x[0] >= hist.today - 7 && x[2]); if (d.length < 3) return null;
+    const u = d.map(x => x[2]).sort((a, b) => a - b), U = u[u.length >> 1];
+    const v = VS[id]; if (v && v[1].includes(side) && v[0] < U) return null;
+    if (d[d.length - 1][2] < STEADY * U || d.reduce((n, x) => n + (x[3] || 0), 0) < LISTED * d.length) return null;
+    const t = wsTsm(hist, id); if (!t || t.spd < SELLS || !wsSells(hist, id)) return null;   // the lower of TradeSkillMaster's average and our own count
+    return { U, max: Math.min(U * CHEAP, u[0] * LOWEST), spd: t.spd };
   }
-  function spdOf(hist, id) { const x = hist && window.wsSales ? wsSales(hist, id) : null; return x && x.days >= 3 ? x.spd : null; }
   function take(st, max, capUnits) {   // buy the listings priced up to max (cheapest first)
     let units = 0, cost = 0, last = 0;
     for (const [p, q] of st) { if (p > max || units >= capUnits) break; const n = Math.min(q, capUnits - units); units += n; cost += p * n; last = p; }
     return { units, cost, last };
   }
-  // Only items with 3+ days of history that sell: resell at the usual price, at most 7 days of sales
-  function deals() {
-    const raw = MK && MK.raw[MK.mine], hist = MK && MK.hist[MK.mine], out = [];
-    if (!raw || !hist) return out;
-    Object.keys(raw.items).forEach(id => {
-      const it = I[id], R = usualOf(hist, id), spd = spdOf(hist, id); if (!it || raw.sfx[id] || !R || !spd) return;
-      const b = take(stepsOf(raw, id), R * CHEAP, Math.ceil(spd * 7)), gain = R * CUT * b.units - b.cost;
-      if (b.units && gain > 0) out.push({ id, it, ...b, gain, R, spd });
+  // from: the prices to buy at. Sold again on your own auction house: no more than half of what sells there in a day.
+  function dealsFrom(from) {
+    const A = MK.raw[MK.mine], hist = MK.hist, out = [], away = from !== A, side = wsSide(MK.mine);
+    if (!A || !from || !hist || Date.now() / 1000 - from.asOf > OLD) return out;
+    Object.keys(from.items).forEach(id => {
+      const x = NM[id], it = x && [x[0], 0, x[1], x[2]]; if (!it || A.sfx[id] || from.sfx[id]) return;
+      const t = trust(hist, id, side); if (!t) return;
+      const R = away && A.items[id] ? Math.min(t.U, A.items[id][0]) : t.U;   // from Booty Bay: never more than the cheapest one at home
+      const b = take(stepsOf(from, id), Math.min(t.max, R * CHEAP), Math.ceil(t.spd / 2)), gain = Math.floor(R * CUT * b.units - b.cost);
+      if (b.units && gain >= EACH * b.units) out.push({ id, it, ...b, gain, R, spd: t.spd, away });
     });
-    return out.sort((a, b) => b.gain - a.gain);
+    return out.sort((a, b) => b.gain - a.gain).slice(0, SHOW);
   }
-  function bbFlips() {
-    const A = MK && MK.raw[MK.mine], N = MK && MK.raw[MK.neutral], out = [];
-    if (!A || !N) return out;
-    [[N, A, CUT, 1], [A, N, NCUT, 0]].forEach(([B, Sl, cut, toMine]) => {
-      const hist = MK.hist[Sl.house]; if (!hist) return;
-      Object.keys(B.items).forEach(id => {
-        const it = I[id], us = usualOf(hist, id), spd = spdOf(hist, id);
-        if (!it || B.sfx[id] || Sl.sfx[id] || !us || !spd) return;
-        const R = Sl.items[id] ? Math.min(Sl.items[id][0], us) : us;   // sell at today's cheapest, or the usual price if lower
-        const b = take(stepsOf(B, id), R * cut * 0.9, Math.ceil(spd * 7)), gain = R * cut * b.units - b.cost;
-        if (b.units && gain > 0) out.push({ id, it, ...b, gain, R, toMine, spd });
-      });
-    });
-    return out.sort((a, b) => b.gain - a.gain);
-  }
-  function readyOn(hist) {   // when 3 full days of sales are counted, or null when they are
-    const x = hist && window.wsSales ? wsSales(hist, '0') : null; if (x && x.days >= 3) return null;
-    const day = (x && x.since !== undefined ? x.since : hist ? hist.today : Math.floor((Date.now() / 1000 - 1577836800) / 86400)) + 4;
-    return new Date((day * 86400 + 1577836800) * 1000).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' });
-  }
-  const sellLine = (spd, where) => '<span>Sells about ' + fmtN(Math.max(1, spd)) + ' a day ' + where + '. Counted up to 7 days of sales.</span>';
-  const each = (n, c) => n > 1 ? fmtN(n) + ' at ' + coin(c / n) + ' each' : '1 at ' + coin(c);
+  // any item can be a deal, so names and icons come from the item pages' list (as on Auction house)
+  const dealIcon = it => ICONS[it[3]] ? icon(it) : '<img class="ic" alt="" loading="lazy" src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(it[3] || 'inv_misc_questionmark') + '.jpg">';
   function dealCard(f) {
-    return '<div class="sc">' + icon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.it[0]) + '">' + esc(f.it[0]) + '</span>' +
-      '<span class="rt"><span class="plus">+' + coin(f.gain) + '</span></span>' +
-      '<span class="meta">Buy ' + each(f.units, f.cost) + ' · usual ' + coin(f.R) + '</span>' +
-      '<div class="det"><span>Buy ' + fmtN(f.units) + ' (up to ' + coin(f.last) + ' each): ' + coin(f.cost) + '</span>' +
-      '<span>Sell at ' + coin(f.R) + ' each, the usual price (5% cut counted)</span>' +
-      sellLine(f.spd, 'here') + '</div></div>';
+    const under = Math.floor((1 - f.cost / f.units / f.R) * 100);
+    return '<div class="sc dl">' + dealIcon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.it[0]) + '">' + esc(f.it[0]) + '</span>' +
+      '<span class="rt"><span class="plus">' + under + '% under</span><span class="each may">may gain ' + coin(f.gain) + '</span></span>' +
+      '<span class="meta"><span>' + (f.units > 1 ? fmtN(f.units) + ' for ' : 'costs ') + coin(f.cost) + '</span><span>usual price ' + coin(f.R * f.units) + '</span></span>' +
+      '<div class="det"><span>Buy ' + fmtN(f.units) + (f.away ? ' in Booty Bay' : '') + (f.units > 1 ? ', up to ' + coin(f.last) + ' each. The usual price is ' + coin(f.R) + ' each' : '') + '</span>' +
+      '<span>The gain is what is left when it sells at the usual price, after the 5% cut.</span>' +
+      '<span>About ' + fmtN(Math.max(1, Math.round(f.spd))) + ' sell a day on your auction house.</span></div></div>';
   }
-  function bbCard(f) {
-    const here = 'your auction house', bb = 'Booty Bay';
-    return '<div class="sc">' + icon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.it[0]) + '">' + esc(f.it[0]) + '</span>' +
-      '<span class="rt"><span class="plus">+' + coin(f.gain) + '</span></span>' +
-      '<span class="meta">' + (f.toMine ? 'Booty Bay → here' : 'Here → Booty Bay') + ' · buy ' + coin(f.cost / f.units) + ', sell ' + coin(f.R) + '</span>' +
-      '<div class="det"><span>Buy ' + fmtN(f.units) + ' on ' + (f.toMine ? bb : here) + ' (up to ' + coin(f.last) + ' each): ' + coin(f.cost) + '</span>' +
-      '<span>Sell on ' + (f.toMine ? here : bb) + ' at ' + coin(f.R) + ' each (' + (f.toMine ? '5' : '15') + '% cut counted)</span>' +
-      sellLine(f.spd, 'there') + '</div></div>';
-  }
-  function list(el, arr, card, key, none) {
-    const n = more[key] ? arr.length : Math.min(arr.length, SHOW);
-    $(el).innerHTML = (arr.slice(0, n).map(card).join('') || '<span class="empty">' + none + '</span>') +
-      (arr.length > n ? '<button class="more" data-more="' + key + '">Show all ' + arr.length + '</button>' : '');
-  }
-  // page jumps (site speed, 6 Dec): the best-now answer, Deals and Booty Bay flips sit above Craft and sell, and their prices come last
-  // (about 5 s on a phone): Blizzard's hourly data, and the site's latest auction prices (site.js wsAhFed), which change the answer and
-  // the craft cards. The lists show together once both are in, so nothing jumps down; the page's own prices of 20 Nov
-  // never stand in for today's (22 Dec, site.js wsAhReady). Sales that take longer, and Booty Bay's prices, fill in by themselves.
-  let mkDone = false, ahDone = false, drawn = false;   // reading (declared with P): a price file being read
-  const unwait = () => { if (drawn && mkDone && ahDone && !reading) document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); };
-  const ahOwn = () => { ahDone = true; render(); }, mkLate = () => setTimeout(() => { if (!mkDone) { mkDone = true; render(); } }, 1500);
-  addEventListener('DOMContentLoaded', () => { if (!window.wsAhReady) { mkDone = true; ahOwn(); return; } wsAhReady(ahOwn); wsAhFed.then(mkLate); });
+  const fill = (el, arr, none) => { $(el).innerHTML = arr.map(dealCard).join('') || '<span class="empty">' + none + '</span>'; };
+  // page jumps (site speed, 6 Dec): the site's latest auction prices (site.js wsAhFed) change the answer and the craft cards, so the lists
+  // wait for them and show once; the page's own prices of 20 Nov never stand in for today's (22 Dec, site.js wsAhReady).
+  // Deals and From Booty Bay come last on the page: they fill in by themselves, move nothing, and load once you scroll near them.
+  let ahDone = false, drawn = false;   // reading (declared with P): a price file being read
+  const unwait = () => { if (drawn && ahDone && !reading) document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); };
+  const ahOwn = () => { ahDone = true; render(); };
+  addEventListener('DOMContentLoaded', () => { if (!window.wsAhReady) { ahOwn(); return; } wsAhReady(ahOwn); });
+  // undefined = still loading, null = not to be had
+  let near = false;
   function loadMarket() {
-    const pr = window.wsPair && wsPair(); if (!pr) { mkDone = true; render(); return; }
-    const M = MNEW = { mine: pr.mine, neutral: pr.neutral, raw: {}, hist: {}, label: '' }; let left = 5, shown = false;
-    const up = () => { if (M !== MNEW) return; MK = M; mkDone = shown = true; render(); };
-    const got = put => v => { put(v); if (!--left || shown) up(); };
-    [pr.mine, pr.neutral].forEach(h => { wsRaw(h).then(got(v => { M.raw[h] = v; })); wsHist(h).then(got(v => { M.hist[h] = v; })); });
-    wsHouseLabel(pr.mine).then(got(v => { M.label = v; }));
-    wsRaw(pr.mine).then(() => setTimeout(() => { if (!shown) up(); }, 1500));
+    if (!near) return;
+    const pr = window.wsPair && wsPair(), M = MNEW = { mine: pr && pr.mine, neutral: pr && pr.neutral, raw: {}, hist: undefined };
+    const up = () => { if (M === MNEW) { MK = M; renderDeals(); } }; up();
+    if (!pr) { M.raw[M.mine] = M.raw[M.neutral] = M.hist = null; up(); return; }
+    [pr.mine, pr.neutral].forEach(h => wsRaw(h).then(v => { M.raw[h] = v; up(); }));
+    Promise.all([wsHist(pr.mine), NM || fetch('/item/data/index.json').then(r => r.json()).then(d => { NM = d.i; }), VS || fetch('/data/vendor-sold.json').then(r => r.json()).then(d => { VS = d; })]).then(v => { M.hist = v[0]; }, () => { M.hist = null; }).then(up);
   }
-  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadMarket); else setTimeout(loadMarket, 0);
+  function watchDeals() {   // once the lists above stand (before that everything is near)
+    const go = () => { near = true; loadMarket(); };
+    if (watchDeals.on) return; watchDeals.on = 1;
+    if (!window.IntersectionObserver) { go(); return; }
+    new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); go(); } }, { rootMargin: '300px' }).observe($('dealSec'));
+  }
   addEventListener('ws-house', loadMarket);
+  setInterval(() => { if (MK && !document.hidden) renderDeals(); }, 60000);   // "35 min old" stays true
+
+  // how old Blizzard's prices are: a deal can be gone within the hour
+  const old = raw => { const m = Math.max(0, Math.round(Date.now() / 60000 - raw.asOf / 60)); return m < 90 ? 'prices ' + m + ' min old' : 'prices ' + Math.round(m / 60) + ' h old'; };
+  // the score the price job keeps (site.js wsHist .deals: {home: [made gold, of], bb: [...]}, the last 14 days): words from a week of it on
+  function score() {
+    const d = MK.hist && MK.hist.deals; if (!d) return;
+    ['home', 'bb'].forEach(k => {
+      const [made, of] = d[k] || [0, 0], bad = of >= SHOW * 7 && made < of * 0.7; $(k === 'home' ? 'dealSec' : 'bbSec').hidden = bad;
+      if (k === 'home' && !bad && of >= SHOW * 7) { $('odds').textContent = 'about ' + Math.min(9, Math.floor(made / of * 10)) + ' in 10 like these made gold within 3 days'; $('odds').title = made + ' of ' + of + ' in the last two weeks'; }
+    });
+  }
+  function renderDeals() {
+    score();
+    const A = MK.raw[MK.mine], N = MK.raw[MK.neutral];
+    [['deal', A], ['bb', N]].forEach(([k, raw]) => {
+      const wait = raw === undefined || A === undefined || MK.hist === undefined, off = !wait && (!raw || !A || !MK.hist);
+      const L = wait || off ? [] : dealsFrom(raw), stale = raw && Date.now() / 1000 - raw.asOf > OLD;
+      fill(k + 'Grid', L, wait ? '<span class="ws-load">Loading hourly prices…</span>' : off ? 'Hourly prices can\'t be reached right now.' :
+        stale ? 'The prices are too old to call anything a deal. New ones come every hour.' : 'Nothing far enough under its usual price right now.');
+      $(k + 'Sum').textContent = raw && !wait && !off ? old(raw) : '';
+    });
+  }
 
   function render() {
     if (!ahDone) return;
     drawn = true; unwait();   // page jumps: the lists show with their data (above)
     const tiny = !!S.tiny, F = flips(), keep = f => tiny || f.gain >= MIN;
-    if (MK) {
-      const D = deals().filter(keep), B = bbFlips().filter(keep), raw = MK.raw[MK.mine];
-      const t = raw ? new Date(raw.asOf * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
-      const r1 = readyOn(MK.hist[MK.mine]), r2 = readyOn(MK.hist[MK.neutral]) || r1;
-      const real = window.wsPxState && wsPxState() !== 'none', LOADH = '<span class="ws-load">Loading hourly prices…</span>', LOADD = 'Loading the last days\' sales…', NOD = 'The last days\' sales can\'t be reached right now.';
-      const wait = r => 'Starts ' + r + ', after 3 full days of sales are counted.';
-      list('dealGrid', D, dealCard, 'deal', raw === undefined ? LOADH : !raw ? 'Hourly prices are not available right now.' : MK.hist[MK.mine] === undefined ? LOADD : !MK.hist[MK.mine] && real ? NOD : r1 ? wait(r1) : 'No deals' + (tiny ? '' : ' over 1s') + ' right now.');
-      list('bbGrid', B, bbCard, 'bb', MK.raw[MK.neutral] === undefined ? LOADH : !MK.raw[MK.neutral] ? 'Hourly prices are not available right now.' : MK.hist[MK.neutral] === undefined || MK.hist[MK.mine] === undefined ? LOADD : !MK.hist[MK.mine] && real ? NOD : r2 ? wait(r2) : 'No Booty Bay flips' + (tiny ? '' : ' over 1s') + ' right now.');
-      $('dealSum').textContent = (D.length ? D.length + (D.length === 1 ? ' item · ' : ' items · ') : '') + MK.label + (t ? ', ' + t : '');
-      $('bbSum').textContent = B.length ? B.length + (B.length === 1 ? ' item' : ' items') : '';
-      F.deal = D; F.bb = B;
-    }
     $('tiny').checked = tiny;
     const d = new Date(P.scan * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     $('src').innerHTML = 'Prices: ' + (P.name === 'built in' || /site scan/i.test(P.name) ? 'Horde auction house, ' : 'your scan, ') + esc(d) + (window.wfStale ? wfStale(P.scan, 2, 'This scan is') : '');
@@ -982,14 +982,13 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('buyGrid').innerHTML = buy.map(buyCard).join('') || '<span class="empty">No items under vendor price' + (tiny ? '' : ' by 1s or more') + ' in this scan.</span>';
     $('craftSum').textContent = craft.length ? craft.length + (craft.length === 1 ? ' recipe' : ' recipes') : '';
     $('buySum').textContent = buy.length ? buy.length + (buy.length === 1 ? ' item' : ' items') : '';
-    const top = [...F.craft.map(f => ({ n: f.name, g: f.gain, k: 'craft' })), ...F.buy.map(f => ({ n: f.it[0], g: f.gain, k: 'buy' })),
-      ...(F.deal || []).map(f => ({ n: f.it[0], g: f.gain, k: 'deal', t: 1 })), ...(F.bb || []).map(f => ({ n: f.it[0], g: f.gain, k: 'Booty Bay flip', t: 1 }))].sort((a, b) => b.g - a.g)[0];
+    const top = [...F.craft.map(f => ({ n: f.name, g: f.gain, k: 'craft' })), ...F.buy.map(f => ({ n: f.it[0], g: f.gain, k: 'buy' }))].sort((a, b) => b.g - a.g)[0];
     const ans = $('answer');
     ans.className = 'wf-answer' + (top && top.g >= MIN ? ' good' : '');
-    ans.innerHTML = '<span>' + (top ? '<span class="hl-tag">Best now</span> <b>' + esc(top.n) + '</b>, +' + coin(top.g) + (top.t ? '' : ' each') + ' (' + top.k + ').' : 'No flips in this scan.') + '</span>';
+    ans.innerHTML = '<span>' + (top ? '<span class="hl-tag">Best now</span> <b>' + esc(top.n) + '</b>, +' + coin(top.g) + ' each' + ' (' + top.k + ').' : 'No flips in this scan.') + '</span>';
+    requestAnimationFrame(watchDeals);
   }
   document.addEventListener('click', e => {
-    const m = e.target.closest('[data-more]'); if (m) { more[m.dataset.more] = 1; render(); return; }
     const c = e.target.closest('.chip'); if (!c) return;
     S.prof = c.dataset.p; save(); render();
   });

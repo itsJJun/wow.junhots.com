@@ -577,12 +577,14 @@
   var HISTP = {}, SHARDP = {}, SHARD_MAX = 8;
   function parseHist(t) {
     var L = (t || '').split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
-    var items = {}, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
+    var items = {}, deals = null, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
     for (var i = 1; i < L.length; i++) {
-      var f = L[i].split(','); if (f[0] !== 'h') continue;
+      var f = L[i].split(',');
+      if (f[0] === 'd') { deals = deals || {}; deals[f[1]] = [+f[2], +f[3]]; }   // how the deals of Flips and deals did (scripts/deals.py)
+      if (f[0] !== 'h') continue;
       items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8]), num(x[9]), num(x[10])]; });
     }
-    return { asOf: +head[1], today: today, items: items };
+    return { asOf: +head[1], today: today, items: items, deals: deals };
   }
   // (tried three times: null = not to be had now, and the next one who asks tries again)
   function fullHist(hs) {
@@ -642,17 +644,38 @@
     }
     return NEUTRAL[id] ? { mine: x[0] + '-' + id, neutral: x[0] + '-' + NEUTRAL[id] } : null;
   };
+  window.wsSide = function (h) { return FAC[String(h).split('-')[1]] || 'H'; };   // 'A', 'H' or 'N' (Booty Bay)
   window.wsHouseLabel = function (h, long) { return houseList().then(function (l) { return houseLabel(l, h, long); }); };
   // Our own sold count is off until it matches TSM (27 Nov: even without cancelled listings it ran 4-6x TSM on house
   // 113). Off = days 0, so every page keeps using TSM region data. Turn on once checked (scripts/blizzard_prices.py Sold).
   var OWN_SALES = false;
   // TradeSkillMaster's numbers of the latest day (region wide, 3 days old at most) from the same history: wsTsm(hist, id) ->
-  // {spd (sold per day), sr (share of listings that sell, null = not sent), avg (average sale price)} or null
+  // {spd (sold per day), sr (share of listings that sell, null = not sent), avg (average sale price), own: fewer go here than TSM's average} or null
+  // Sold per day is the lower of TSM's average house and our own count here (22 Dec, Market thread: 4.7 million sales, 8 houses; at quiet houses
+  // "at least half of that sold" was true 36 to 62% of the time with TSM's number alone, 77 to 84% with the lower one). Our count can't tell a
+  // sale from a listing taken down, so it is the most that can have sold. None gone at all = 0.05. Off: LOWER_SOLD = false.
+  var LOWER_SOLD = true;
+  function goneRate(hist, h) {   // gone per day over the full days we have (the first counted day started part way), null with under 3 of them
+    if (hist.first === undefined) { var f = Infinity; for (var k in hist.items) hist.items[k].forEach(function (d) { if (d[4] !== null && d[4] !== undefined && d[0] < f) f = d[0]; }); hist.first = f; }
+    var n = hist.first === Infinity ? 0 : hist.today - hist.first - 1; if (n < 3) return null;
+    var s = 0; h.forEach(function (d) { if (d[0] > hist.first && d[0] < hist.today) s += d[4] || 0; });
+    return s > 0 ? s / n : 0.05;
+  }
   window.wsTsm = function (hist, id) {
     var h = hist && hist.items[String(id)]; if (!h) return null;
     for (var i = h.length - 1; i >= 0 && hist.today - h[i][0] <= 3; i--) if (h[i][6] !== null && h[i][6] !== undefined)
-      return { day: h[i][0], spd: h[i][6], sr: h[i][9] === null || h[i][9] === undefined ? null : h[i][9] / 1000, avg: h[i][10] || null };
+      { var t = h[i][6], g = LOWER_SOLD && t > 0 ? goneRate(hist, h) : null, own = g !== null && g < t; return { day: h[i][0], spd: own ? g : t, own: own, sr: h[i][9] === null || h[i][9] === undefined ? null : h[i][9] / 1000, avg: h[i][10] || null }; }
     return null;
+  };
+  // How long until yours sells, in words that were right about 4 times in 5 (22 Dec, Market thread; jj Market says the same):
+  // wsSellTime(hours by the sold per day, price asked / usual price (null = unknown), kind: 'g' weapons and armor, 'o' bags, recipes,
+  // odds and ends, else things that stack) -> "< 1 h" … "< 7 days", or "Not sure" (4 in 10 of those were still there after a week)
+  window.wsSellTime = function (h, r, kind) {
+    r = r > 0 ? r : 1.2;
+    var T = { g: [[16, 1, '< 1 day'], [16, 1.2, '< 5 days'], [48, 1, '< 7 days']], o: [[16, 1, '< 5 days'], [48, 1, '< 7 days'], [3, 1.2, '< 7 days']] }[kind] ||
+      [[1, 1.2, '< 1 h'], [3, 1.6, '< 1 day'], [16, 1, '< 1 day'], [16, 1.2, '< 5 days']];
+    for (var i = 0; i < T.length; i++) if (h < T[i][0] && r <= T[i][1] + 1e-9) return T[i][2];
+    return 'Not sure';
   };
   // What a craft or flip really brings (22 Dec, board): its usual price, never one lone listing above it.
   // wsUsual(hist, id) -> the middle of the last 7 full days' usual prices (3+ days needed) or null
@@ -683,7 +706,7 @@
     var h = hist && hist.items[String(id)]; if (!hist) return null;
     if (!OWN_SALES) return { days: 0 };
     // full days with sales counted; the first such day of the whole house started part way, so it is left out
-    var first = hist.first; if (first === undefined) { first = Infinity; for (var k in hist.items) hist.items[k].forEach(function (d) { if (d[4] !== null && d[0] < first) first = d[0]; }); hist.first = first; }
+    goneRate(hist, []); var first = hist.first;
     if (first === Infinity) return { days: 0 };
     var full = (h || []).filter(function (d) { return d[0] > first && d[0] < hist.today && d[4] !== null; });
     var nDays = Math.max(0, hist.today - first - 1), sold = 0, out = 0, us = [];

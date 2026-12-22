@@ -1,6 +1,30 @@
 [
   {
     "date": "2026-12-22",
+    "kind": "new",
+    "title": "Deals that were tested first",
+    "text": "Flips and deals now lists what stands 40% or more under its usual price right now, on your auction house and in Booty Bay, with what it costs and may gain. We tried the rule on real sales of 13 to 20 December first: 84 of its 96 deals made gold. From now on it keeps score every day, and hides by itself if that gets worse.",
+    "link": "/vendor-flips/",
+    "linkText": "Open Flips and deals"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
+    "title": "“Time to sell” you can count on",
+    "text": "Craft finder's times are now tested on 4.7 million real sales, and each one was right about 4 times in 5. When we can't tell, it says “Not sure”. “Sold a day” takes the lower of two counts, so quiet auction houses no longer look busy. jj Market will say the same in game.",
+    "link": "/tailoring-finder/",
+    "linkText": "Open Craft finder"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
+    "title": "Pages keep their shape while prices load",
+    "text": "On a slow connection the Gold and Professions pages show where the cards will be, instead of an empty page. Mat timing always shows how many players are at each level, and adds Buy now or Wait when the prices are in.",
+    "link": "/mat-timing/",
+    "linkText": "Open Mat timing"
+  },
+  {
+    "date": "2026-12-22",
     "kind": "fix",
     "title": "Vendor prices follow Blizzard's changes",
     "text": "Blizzard changed what vendors pay for some items this month. Bottled Screams and five more reagents went from 2g 50s to 50s, and Felblood Soul Bag from 8g to 50s. Every page now has the new price, and Flips and deals no longer calls them a flip.",
@@ -114,14 +138,14 @@
     "linkText": "See Best gear by level"
   },
   {
-  "date": "2026-12-22",
-  "kind": "fix",
-  "title": "Light theme: map keys and small marks show",
-  "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, formula prices are now today's auction house prices, and a card shows the whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut, on a tablet two in a row.",
-  "link": "/enchants/",
-  "linkText": "See Enchants"
- },
- {
+    "date": "2026-12-22",
+    "kind": "fix",
+    "title": "Light theme: map keys and small marks show",
+    "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, formula prices are now today's auction house prices, and a card shows the whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut, on a tablet two in a row.",
+    "link": "/enchants/",
+    "linkText": "See Enchants"
+  },
+  {
     "date": "2026-12-22",
     "kind": "fix",
     "title": "Long lists and small cards read easier",
