@@ -1353,12 +1353,16 @@ const KNOWN = (() => {
   function fromText(text) {
     const db = parseLua(text);
     const rec = db && db.recipes;
-    if (!rec || !Object.keys(rec).length) throw new Error('no recipes in this file yet. Update the jj Snapshot addon to 1.2, open each profession window once, then /reload');
+    if ((!rec || !Object.keys(rec).length) && !db.recipesOld) throw new Error('no recipes in this file yet. Update the jj Snapshot addon to 1.2, open each profession window once, then /reload');
     const out = { char: db.name || '', t: db.time || 0, profs: {}, skills: db.skills || {} };   // skills: every skill line, e.g. Fishing (no profession window)
-    for (const [prof, p] of Object.entries(rec)) {
+    for (const [prof, p] of Object.entries(rec || {})) {
       const ids = [], names = [];
       for (const [k, v] of Object.entries(p.known || {})) { if (/^\d+$/.test(k)) ids.push(+k); if (typeof v === 'string') names.push(v.toLowerCase()); }
       out.profs[prof] = { rank: p.rank, max: p.max, t: p.t, ids, names };
+    }
+    // (jj Snapshot 1.21) professions you dropped: their recipe books are set aside, so this page stops marking them as yours
+    for (const [prof, p] of Object.entries(db.recipesOld || {})) if (!(db.skills || {})[prof === 'Smelting' ? 'Mining' : prof]) {
+      (out.old = out.old || {})[prof] = { ids: Object.keys(p.known || {}).filter(k => /^\d+$/.test(k)).map(Number), names: Object.values(p.known || {}).filter(v => typeof v === 'string').map(v => v.toLowerCase()) };
     }
     try { localStorage.setItem(KEY, JSON.stringify(out)); } catch (e) {}
     cache = out; sets = {};
@@ -1374,6 +1378,10 @@ const KNOWN = (() => {
     const p = prof(profName); if (!p) return false;
     const s = sets[profName] || (sets[profName] = { ids: new Set(p.ids), names: new Set(p.names) });
     return s.ids.has(+id) || (!!name && s.names.has(String(name).toLowerCase()));
+  }
+  function dropped(profName, id, name) {   // a recipe of a profession you dropped (no id: did you drop it?)
+    const g = get(), o = g && g.old && g.old[profName]; if (!o || prof(profName)) return false;
+    return id === undefined || o.ids.includes(+id) || (!!name && o.names.includes(String(name).toLowerCase()));
   }
   function summary() {
     const g = get(); if (!g) return '';
@@ -1422,7 +1430,7 @@ const KNOWN = (() => {
     'border:1px solid var(--line2);background:var(--raised);color:var(--ink);cursor:pointer}.kn-btn:hover{border-color:var(--accent)}.kn-msg{color:var(--muted);font-size:12px}' +
     '.kn-chip{display:inline-block;font-size:11px;padding:0 6px;border-radius:99px;border:1px solid color-mix(in srgb,var(--good) 50%,var(--line));color:var(--good);white-space:nowrap}';
   try { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } catch (e) {}
-  return { fromText, get, prof, has, summary, widget, syncSkill, skillNote, PATH, parseLua };
+  return { fromText, get, prof, has, dropped, summary, widget, syncSkill, skillNote, PATH, parseLua };
 })();
 if (typeof module !== 'undefined') module.exports = KNOWN;
 </script>
@@ -2866,7 +2874,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     try {
       const vars = parseLua(text), db0 = vars.GearSnapshotDB;
       // a save made during a loading screen or logout: no gear, no talents, blank realm. Keep what we had.
-      if (db0 && db0.gear && !Object.keys(db0.gear).length && (db0.realm === "" || !db0.talents)) {
+      // (jj Snapshot 1.21 marks a character really wearing nothing: db.bare)
+      if (db0 && db0.gear && !Object.keys(db0.gear).length && !db0.bare && (db0.realm === "" || !db0.talents)) {
         gearMsg('This file was saved while the game was still loading, so it has no gear. Type <code>/reload</code> in game, then load it again.' + (S.gear && S.gear.count ? ' Still using your gear from <b>' + esc(S.gear.date) + '</b>.' : ''), true);
         return;
       }
@@ -2879,6 +2888,11 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       if (g.cls) { S.cls = g.cls; if (g.race) S.race = g.race; if (g.spec) S.spec = g.spec; else if (S.cls !== g.cls) S.spec = null; }
       if (g.level) S.level = g.level;
       Object.assign(S.skill, g.skills);
+      // (jj Snapshot 1.21) a profession you dropped (recipesOld): its skill and recipes stop counting
+      for (const name in (db0.recipesOld || {})) {
+        const k = PROFKEY[name], r = db0.recipesOld[name];
+        if (k && !g.skills[k]) { S.skill[k] = 0; for (const id in (r && r.known || {})) if (!g.knownSp[id]) delete S.known[id]; }
+      }
       S.prof = g.profs || {};
       Object.keys(g.knownSp).forEach(k => S.known[k] = 1);
       syncFromKnown();

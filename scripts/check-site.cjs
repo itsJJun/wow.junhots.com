@@ -107,6 +107,14 @@ fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1
 // Gear Snapshot 1.16: the spec comes from our own Junhots Gear (a bear druid picked with /jgear spec), not Forever Leveling BiS (drop plan step 6)
 const GSPEC = path.join(TMP, 'gspec', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GSPEC));
 fs.writeFileSync(GSPEC, gearText(Math.floor(Date.now() / 1000) - 600).replace('["class"] = "WARLOCK",\n["race"] = "Orc",', '["class"] = "DRUID",\n["race"] = "Tauren",\n["addon"] = "1.16",\n["spec"] = "bear",\n["specFrom"] = "gear-you",'));
+// jj Snapshot 1.21 (22 Dec): the last gear piece taken off (["bare"]); Tailoring dropped, its recipe book set aside
+// (["recipesOld"]); and NOPROF: the last profession dropped too, so no skills and no recipes at all.
+const S121 = (n, edit) => { const f = path.join(TMP, 's121-' + n, 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(f)); fs.writeFileSync(f, edit(gearText(1795300000))); return f; };
+const TBOOK = /\["Tailoring"\] = \{[\s\S]*?\n\},\n\},\n/, EBOOK = /\["Enchanting"\] = \{[\s\S]*?\n\},\n\},\n/;
+// (the realm is always blank on Forever)
+const BARE = S121('bare', t => t.replace('["realm"] = "Forever"', '["realm"] = ""').replace(/\["gear"\] = \{[\s\S]*?\n\},\n\},\n/, '["gear"] = {\n},\n["bare"] = true,\n'));
+const DROPPED = S121('dropped', t => t.replace('["Tailoring"] = 300,\n', '').replace(TBOOK, '').replace('["recipes"] = {', '["recipesOld"] = {\n' + TBOOK.exec(t)[0] + '},\n["recipes"] = {'));
+const NOPROF = S121('noprof', t => t.replace('["Tailoring"] = 300,\n["Enchanting"] = 120,\n', '').replace('["recipes"] = {', '["recipesOld"] = {').replace(/\}\n$/, '["recipes"] = {\n},\n}\n'));
 fs.writeFileSync(SINGLE, snapText(1795000000));
 // Dungeons Tier 0: a level 58 Warlock wearing Dreadmist Mask, Bracers and Belt, the Robe in the bags; an alt's bank has
 // Dreadmist Wraps (binds when equipped: counts) and Dreadmist Mantle (binds on pickup: an alt can't pass it over, so it doesn't)
@@ -3629,6 +3637,76 @@ print(json.dumps([
     }
     !bad.length ? ok('fixed', '/' + p, `"All at once" = the BUY lines added up, on ${n} professions (15 Nov)`) : fail('fixed', '/' + p, bad.join('; '));
   }
+  {
+    // 22 Dec: the addon's version was only found in files with Windows line ends (the game writes no tab in front since 12.x),
+    // so a file from a Mac always read as "older version: get the new one"
+    const src = fs.readFileSync(path.join(ROOT, 'assets/site.js'), 'utf8'), fn = /function addonVer\(data\) \{[\s\S]*?\n  \}/.exec(src);
+    const ver = fn ? new Function(fn[0] + '; return addonVer;')() : () => 'no addonVer in site.js', enc = t => new TextEncoder().encode(t);
+    const got = ['GearSnapshotDB = {\n["addon"] = "1.21",\n}', 'GearSnapshotDB = {\r\n["addon"] = "1.21",\r\n}', 'GearSnapshotDB = {\n\t["addon"] = "1.21",\n}', 'X = {\n\t["site"] = {\n\t\t["addon"] = "1.21",\n\t},\n}'].map(t => ver(enc(t)));
+    got.every(v => v === '1.21') ? ok('fixed', '/assets/site.js', 'the addon version is read with and without a tab, Mac and Windows line ends') : fail('fixed', '/assets/site.js', 'addon version read as ' + JSON.stringify(got));
+  }
+  // 22 Dec, jj Snapshot 1.21: taking off your last piece and dropping a profession are saved now, so the site must follow:
+  // a really bare character shows no gear (a loading-screen save still keeps it, above), a dropped profession's skill and recipes go
+  await Promise.all([
+    (async () => {
+      const p = 'gear-upgrades/', pg = await newPage();
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const st = () => pg.evaluate(() => ({ worn: /Soldier's Wristguards/.test((document.querySelector('#slot-wrist .worn') || {}).textContent || ''), msg: ((document.querySelector('#gearmsg') || {}).textContent || '').slice(0, 90),
+        tail: +(JSON.parse(localStorage.getItem('wf-char') || '{}').tailoring || 0), ench: +(JSON.parse(localStorage.getItem('wf-char') || '{}').enchanting || 0) }));
+      const load = async (f, worn, tail, ench) => {
+        await pg.setInputFiles('#gearfile', f);
+        const good = x => x.worn === worn && x.tail === tail && x.ench === ench && !/still loading/.test(x.msg);
+        await until(pg, async () => good(await st()), 8000); const x = await st(); return good(x) ? '' : JSON.stringify(x);
+      };
+      for (const [f, worn, tail, ench, what] of [[GEAR, true, 300, 120, 'a normal save shows its wrist item, Tailoring 300 and Enchanting 120'], [BARE, false, 300, 120, 'your last piece taken off empties the wrist, professions stay'],
+        [DROPPED, true, 0, 120, 'dropped Tailoring no longer counts, Enchanting stays'], [NOPROF, true, 0, 0, 'no professions left reads as none'], [GEAR, true, 300, 120, 'learned again: both professions are back']]) {
+        const bad = await load(f, worn, tail, ench);
+        bad ? fail('fixed', '/' + p, 'jj Snapshot 1.21: ' + what + ': got ' + bad) : ok('fixed', '/' + p, 'jj Snapshot 1.21: ' + what);
+      }
+      pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+      await pg.context().close();
+    })(),
+    (async () => {
+      const p = 'profession-leveling/', pg = await newPage();
+      await pg.goto(BASE + p + '#tailoring', { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const t = () => pg.evaluate(() => ((document.querySelector('#profs') || {}).innerText || '').replace(/\s+/g, ' '));
+      const msg = () => pg.evaluate(() => (document.querySelector('.kn-msg') || {}).textContent || '');
+      await pg.setInputFiles('#knownFile', GEAR); await until(pg, async () => /Tailoring 300/.test(await t()), 8000);
+      const a = await t();
+      await pg.setInputFiles('#knownFile', DROPPED); await until(pg, async () => !/Tailoring 300/.test(await t()), 8000);
+      const b = await t(), bm = await msg();
+      await pg.setInputFiles('#knownFile', NOPROF); await until(pg, async () => !/Enchanting/.test(await msg()), 4000);
+      const nm = await msg();
+      /Tailoring 300/.test(a) && !/Tailoring 300/.test(b) && /120 → 300/.test(b) && /Enchanting/.test(bm) && !/Tailoring/.test(bm) && !/Could not read|Enchanting/.test(nm)
+        ? ok('fixed', '/' + p, 'jj Snapshot 1.21: dropped Tailoring starts over, a save with no professions still loads') : fail('fixed', '/' + p, 'dropped Tailoring: ' + JSON.stringify({ a: a.slice(0, 120), b: b.slice(0, 120), bm, nm }));
+      pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+      await pg.context().close();
+    })(),
+    (async () => {
+      const p = 'tailoring-finder/', pg = await newPage();
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const known = () => pg.evaluate(() => (JSON.parse(localStorage.getItem('tailor-finder-v1') || '{}').known || []).length);
+      await pg.setInputFiles('#knownFile', GEAR); await until(pg, async () => await known() > 0, 8000);
+      const a = await known();
+      await pg.setInputFiles('#knownFile', DROPPED); await until(pg, async () => await known() < a, 8000);
+      const b = await known();
+      a > 0 && b === a - 1 ? ok('fixed', '/' + p, `jj Snapshot 1.21: a dropped profession's recipe loses its star (${a} -> ${b})`) : fail('fixed', '/' + p, `dropped Tailoring: starred ${a} -> ${b}`);
+      pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+      await pg.context().close();
+    })(),
+    ...['enchants/', 'enchant-macros/'].map(async p => {   // (the review found Enchant macros throwing on such a save)
+      const pg = await newPage();
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const msg = () => pg.evaluate(() => (document.querySelector('.kn-msg') || {}).textContent || ''), seen = [];
+      for (const [f, want] of [[GEAR, /^Known: .*Tailoring 1.*Enchanting 1|^Known: .*Enchanting 1.*Tailoring 1/], [DROPPED, /^Known: Enchanting 1[^,]*$/], [NOPROF, /^Marks recipes/], [GEAR, /^Known: .*Tailoring 1/]]) {
+        await pg.setInputFiles('#knownFile', f); await until(pg, async () => want.test(await msg()), 6000);
+        const m = await msg(); if (!want.test(m)) seen.push(path.basename(path.dirname(f)) + ': ' + m.slice(0, 120));
+      }
+      seen.length ? fail('fixed', '/' + p, 'jj Snapshot 1.21: ' + seen.join(' | ')) : ok('fixed', '/' + p, 'jj Snapshot 1.21: reads a save with a dropped profession, and one with none left');
+      pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+      await pg.context().close();
+    }),
+  ]);
   {
     // 21 Nov: Felblood Soul Bag missing when searching "bag" (the finder had only part of Tailoring)
     const p = 'tailoring-finder/', pg = await newPage();

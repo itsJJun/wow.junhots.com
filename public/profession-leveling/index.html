@@ -1004,12 +1004,16 @@ const KNOWN = (() => {
   function fromText(text) {
     const db = parseLua(text);
     const rec = db && db.recipes;
-    if (!rec || !Object.keys(rec).length) throw new Error('no recipes in this file yet. Update the jj Snapshot addon to 1.2, open each profession window once, then /reload');
+    if ((!rec || !Object.keys(rec).length) && !db.recipesOld) throw new Error('no recipes in this file yet. Update the jj Snapshot addon to 1.2, open each profession window once, then /reload');
     const out = { char: db.name || '', t: db.time || 0, profs: {}, skills: db.skills || {} };   // skills: every skill line, e.g. Fishing (no profession window)
-    for (const [prof, p] of Object.entries(rec)) {
+    for (const [prof, p] of Object.entries(rec || {})) {
       const ids = [], names = [];
       for (const [k, v] of Object.entries(p.known || {})) { if (/^\d+$/.test(k)) ids.push(+k); if (typeof v === 'string') names.push(v.toLowerCase()); }
       out.profs[prof] = { rank: p.rank, max: p.max, t: p.t, ids, names };
+    }
+    // (jj Snapshot 1.21) professions you dropped: their recipe books are set aside, so this page stops marking them as yours
+    for (const [prof, p] of Object.entries(db.recipesOld || {})) if (!(db.skills || {})[prof === 'Smelting' ? 'Mining' : prof]) {
+      (out.old = out.old || {})[prof] = { ids: Object.keys(p.known || {}).filter(k => /^\d+$/.test(k)).map(Number), names: Object.values(p.known || {}).filter(v => typeof v === 'string').map(v => v.toLowerCase()) };
     }
     try { localStorage.setItem(KEY, JSON.stringify(out)); } catch (e) {}
     cache = out; sets = {};
@@ -1025,6 +1029,10 @@ const KNOWN = (() => {
     const p = prof(profName); if (!p) return false;
     const s = sets[profName] || (sets[profName] = { ids: new Set(p.ids), names: new Set(p.names) });
     return s.ids.has(+id) || (!!name && s.names.has(String(name).toLowerCase()));
+  }
+  function dropped(profName, id, name) {   // a recipe of a profession you dropped (no id: did you drop it?)
+    const g = get(), o = g && g.old && g.old[profName]; if (!o || prof(profName)) return false;
+    return id === undefined || o.ids.includes(+id) || (!!name && o.names.includes(String(name).toLowerCase()));
   }
   function summary() {
     const g = get(); if (!g) return '';
@@ -1073,7 +1081,7 @@ const KNOWN = (() => {
     'border:1px solid var(--line2);background:var(--raised);color:var(--ink);cursor:pointer}.kn-btn:hover{border-color:var(--accent)}.kn-msg{color:var(--muted);font-size:12px}' +
     '.kn-chip{display:inline-block;font-size:11px;padding:0 6px;border-radius:99px;border:1px solid color-mix(in srgb,var(--good) 50%,var(--line));color:var(--good);white-space:nowrap}';
   try { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } catch (e) {}
-  return { fromText, get, prof, has, summary, widget, syncSkill, skillNote, PATH, parseLua };
+  return { fromText, get, prof, has, dropped, summary, widget, syncSkill, skillNote, PATH, parseLua };
 })();
 if (typeof module !== 'undefined') module.exports = KNOWN;
 </script>
@@ -3257,6 +3265,10 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     }
     const g = KNOWN.get(), fk = "wf-skill-applied:leveling:skills";
     if (g && g.skills && +(g.t || 0) > +(localStorage.getItem(fk) || 0)) {
+      // a profession you dropped starts over: skill 1, its recipes no longer yours
+      for (const k of Object.keys(lab)) if (DATA.profs[k] && KNOWN.dropped(lab[k])) {
+        S.skill[k] = 1; const gone = new Set(DATA.profs[k].recipes.filter(r => KNOWN.dropped(lab[k], r.id, r.n)).map(r => r.id)); S.known = S.known.filter(id => !gone.has(id));
+      }
       Object.keys(GLAB).forEach(k => { const v = skillFromFile(k); if (v) S.skill[k] = Math.min(300, v); });
       // your 2 professions: the primary professions in the file's skill list
       const m = PRIMARY.filter(k => +g.skills[LABEL(k)] > 0 || (g.profs && g.profs[LABEL(k)]));
