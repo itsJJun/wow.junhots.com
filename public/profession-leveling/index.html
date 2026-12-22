@@ -255,6 +255,7 @@ tr.covered td { opacity: .62; }
 /* phones: the shopping list keeps its four counts in one line; where to buy, price each, Buy now / Wait and the cost stand in a second
    line under the name, so nothing runs past the edge. The other tables wrap their heads (22 Dec) */
 @media (max-width: 700px) {
+  #shopH { display: flex; align-items: baseline; white-space: nowrap; } #shopH > .wf-fold { order: 1; align-self: center; } #shopH > .shopsum { order: 2; } #shopH .wd { display: none; }
   .tblwrap th { white-space: normal; overflow-wrap: anywhere; vertical-align: bottom; } #shop .srcb { white-space: nowrap; }
   #shop, #shop :is(thead, tbody, tfoot) { display: block; }
   #shop :is(thead, tbody) tr { display: grid; grid-template-columns: 66px minmax(0, 1fr) 52px 56px 62px; gap: 4px 8px; padding: 7px 0; align-items: center; border-bottom: 1px solid var(--line); }
@@ -262,12 +263,14 @@ tr.covered td { opacity: .62; }
   #shop tbody tr:has(+ tr.partrow) { border-bottom-color: transparent; padding-bottom: 0; }
   #shop :is(th, td):nth-child(1) { grid-column: 1 / 3; } #shop tbody tr > td:nth-child(-n+4) { grid-row: 1; }
   #shop .betip { display: block; margin: 2px 0 0; }
-  #shop tbody td:nth-child(5) { grid-area: 2 / 1; } #shop tbody td:nth-child(6) { grid-area: 2 / 2; text-align: left; white-space: nowrap; } #shop tbody td:nth-child(6)::after { content: " c each"; font-size: 11px; color: var(--muted); }
+  #shop tbody td:is(:nth-child(5), :nth-child(7), :nth-child(8)) { align-self: start; padding-top: 10px; } #shop tbody td:nth-child(5) { grid-area: 2 / 1; } #shop tbody td:nth-child(6) { grid-area: 2 / 2; display: grid; grid-template-columns: 52px auto; justify-content: start; align-items: center; gap: 1px 5px; text-align: left; white-space: nowrap; } #shop tbody td:nth-child(6)::after { content: "c each"; grid-area: 1 / 2; font-size: 11px; color: var(--muted); }
   #shop tbody td:nth-child(7) { grid-area: 2 / 4 / 3 / 6; } #shop tbody td:nth-child(8) { grid-area: 2 / 3; text-align: right; }
+  #shop .peach { display: block; grid-area: 2 / 1 / 3 / 3; font-size: 11px; color: var(--muted); }
   #shop .price-in { width: 100%; } #shop td:nth-child(6) .price-in { width: 52px; }
   #shop tfoot tr { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); } #shop tfoot td { display: block; padding: 0; border: 0; text-align: left; } #shop tfoot td:nth-child(3) { display: none; }
   #shop tfoot td:nth-child(2) { flex: none; text-align: right; }
 }
+.peach { display: none; }
 .srcb { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
 .srcb.ah { color: var(--accent); } .srcb.vendor { color: var(--silver); } .srcb.est { color: var(--warn); } .srcb.you { color: var(--good); } .srcb.craft { color: var(--good); }
 
@@ -1848,6 +1851,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     if (s.reachWith !== null && s.reachWith !== s.reachWithout && !s.missing) txt += ", budget gets you to " + s.reachWithout + " not " + s.reachWith;
     return '<span class="pill ' + cls + '" title="' + tip + '">' + txt + '</span>';
   }
+  const sayC = c => [[10000, "g"], [100, "s"], [1, "c"]].map(([d, k]) => { const n = Math.floor(c / d); c %= d; return n ? n + k : ""; }).filter(Boolean).join(" ");
   const coinTxt = c => { c = Math.round(c); const g = Math.floor(c / 10000), s = Math.floor(c % 10000 / 100), cc = c % 100; return g ? g + "g" + (s ? " " + s + "s" : "") : s ? s + "s" + (cc && s < 10 ? " " + cc + "c" : "") : cc + "c"; };
   function queueSkips(ids) {
     skipQueue = ids.slice(); clearTimeout(skipTimer);
@@ -2828,11 +2832,11 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       h += '<tr' + (buy === 0 ? ' class="covered"' : '') + '><td>' + (NOPAGE[id] ? '<span class="matl">' : '<a class="matl" href="/item/' + id + '">') + icon(itemIcon(id), "sm") + esc(itemName(id)) + (NOPAGE[id] ? '</span>' : '</a>') + '' + (buy > 0 ? limitTip(pl.m, id) : '') + '</td><td class="r num">' + fmtN(Math.ceil(n.q - 0.05)) + '</td>' +
         '<td class="r"><input class="price-in have-in' + (S.have[id] > 0 ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (S.have[id] > 0 ? S.have[id] : "") + '" placeholder="0" aria-label="How many ' + esc(itemName(id)) + ' you have"' + (S.useHave ? "" : " disabled") + '></td><td class="r num">' + (buy ? fmtN(buy) + (spare > 0 && buy >= spare ? '<div class="muted spare" title="Extra for bad luck: with it, the whole list is enough 9 times out of 10">+' + fmtN(spare) + ' spare</div>' : '') : '<span class="muted">none</span>') + '</td>' +
         '<td>' + (u ? '<span class="srcb ' + u.src + '">' + ({ ah: GI('ah') + "AH", vendor: GI('vendor') + "Vendor", est: "est", you: "You", craft: "Craft" }[u.src]) + '</span>' : "") + '</td>' +
-        '<td class="r"><input class="price-in' + (S.over[id] !== undefined ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (u ? Math.round(u.c) : "") + '" aria-label="Price of ' + esc(itemName(id)) + ' in copper"></td><td class="r">' + coin(c) + allTxt + '</td><td>' + (u && u.src === 'vendor' ? '' : MKT.pill(id)) + '</td></tr>' + (boltsOf[id] || []).map(boltRow).join('');
+        '<td class="r"><input class="price-in' + (S.over[id] !== undefined ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (u ? Math.round(u.c) : "") + '" aria-label="Price of ' + esc(itemName(id)) + ' in copper">' + (u && u.c >= 100 ? '<span class="peach">' + sayC(Math.round(u.c)) + '</span>' : '') + '</td><td class="r">' + coin(c) + allTxt + '</td><td>' + (u && u.src === 'vendor' ? '' : MKT.pill(id)) + '</td></tr>' + (boltsOf[id] || []).map(boltRow).join('');
     });
     const t = total(pl);
     const nBuy = rows.filter(({ b }) => b.buy > 0).length;
-    $("shopSum").innerHTML = '· ' + nBuy + ' of ' + rows.length + ' materials to buy, <b>' + coin(tot + pl.unlocks.reduce((a, u) => a + u.cost, 0)) + '</b>' + (ownTot > 0.5 ? ', ' + coin(ownTot) + ' already in your bags' : '');
+    $("shopSum").innerHTML = '· ' + nBuy + ' of ' + rows.length + ' materials<span class="wd"> to buy</span>, <b>' + coin(tot + pl.unlocks.reduce((a, u) => a + u.cost, 0)) + '</b>' + (ownTot > 0.5 ? '<span class="wd">, ' + coin(ownTot) + ' already in your bags</span>' : '');
     h += '</tbody><tfoot>' + (ownTot > 0.5 ? '<tr><td colspan="6" class="r muted">Covered by what you have</td><td class="r">' + coin(ownTot) + '</td><td></td></tr>' : '') + '<tr><td colspan="6" class="r"><b>Materials to buy</b></td><td class="r">' + coin(tot) + '</td><td></td></tr>';
     pl.unlocks.forEach(u => { h += '<tr><td colspan="6" class="r">' + (u.rod ? "Craft " + esc(u.rod) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase()) + ": " + esc(u.rec.n)) + '</td><td class="r">' + coin(u.cost) + '</td><td></td></tr>'; });
     h += '</tfoot>';
@@ -3259,7 +3263,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const ts = findBytes(buf, '["TimeOfLastBrowseScan"] = ');
     if (ts >= 0) { const mm = asciiSlice(buf, ts, ts + 60).match(/= (\d+)/); if (mm) scan = parseInt(mm[1], 10); }
     // keep only items this page uses, so the browser can remember them
-    const keep = {}; Object.keys(DATA.items).concat(PATIDS).forEach(id => { if (prices[id]) keep[id] = prices[id]; });
+    const keep = {}; Object.keys(DATA.items).concat(PATIDS, typeof MKT !== "undefined" ? Object.keys(MKT.data.mats) : []).forEach(id => { if (prices[id]) keep[id] = prices[id]; });
     // daily prices (Auctionator: low/high of the day's scans; jj Snapshot: the day's lowest), for the price trend
     const hist = {}, d0 = Math.floor((scan - 1577836800) / 86400);
     Object.keys(DATA.items).forEach(id => { const e = bestDb[id]; if (!e || typeof e !== "object") return;

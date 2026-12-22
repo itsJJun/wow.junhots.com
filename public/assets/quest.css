@@ -3,7 +3,7 @@
   max-width: 1080px; display: grid; gap: 14px; color: var(--hbody); font-variant-numeric: tabular-nums; }
 .hq a { color: inherit; }
 .hq b { color: var(--hink); font-weight: 600; }
-.hq-q { color: var(--hquiet); } .hq-num { font-variant-numeric: tabular-nums; }
+.hq-q { color: var(--hquiet); } .hq-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hq-crumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--hquiet); }
 .hq-crumb a { text-decoration: none; } .hq-crumb a:hover { color: var(--hink); }
 .hq-find { margin-left: auto; display: flex; align-items: center; gap: 6px; width: 300px; padding: 6px 10px; border: 1px solid var(--hrule); border-radius: 3px; background: var(--hfield); }

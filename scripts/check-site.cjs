@@ -4579,13 +4579,19 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const n = await pg.locator('#rows tr.detail').count(), bad = (n ? [] : ['no recipe opened']).concat(await past(pg), await cutCoins(pg));
         if (w === 390) { const f = await pg.evaluate(() => { const s = document.querySelector('#rows svg.mini'); if (!s) return null; const v = s.getBoundingClientRect(), t = [...s.querySelectorAll('text')].filter(e => { const r = e.getBoundingClientRect(); return r.left < v.left - 1 || r.right > v.right + 1; }).map(e => e.textContent); return { px: v.width / s.viewBox.baseVal.width * 11, t }; });
           if (f && f.px < 9.5) bad.push('the chart\'s words are ' + f.px.toFixed(1) + ' px'); if (f && f.t.length) bad.push('the chart cuts "' + f.t[0] + '"'); }
+        bad.push(...await pg.evaluate(() => { const o = [], lines = e => { const R = document.createRange(); R.selectNodeContents(e); return [...R.getClientRects()].filter(x => x.width); };
+          if (innerWidth < 900) for (const tr of [...document.querySelectorAll('#rows tr[data-id]')].slice(0, 40)) { const k = tr.querySelector('.star').getBoundingClientRect(); if (lines(tr.children[1]).some(x => x.right > k.left && x.left < k.right && x.bottom > k.top && x.top < k.bottom)) { o.push('the tick box lies on the words of ' + tr.querySelector('.rname').innerText); break; } }
+          const e = [...document.querySelectorAll('.erow input')].find(i => i.scrollWidth > i.clientWidth + 1); if (e) o.push('a price box cuts its number ' + e.value);
+          const m = document.querySelector('#rows .mats'), h = m && [...m.querySelectorAll('.mat')].map(x => [...x.children].slice(1).map(c => c.innerText.trim())); if (h) h[0].forEach((t, i) => { if (h.slice(1).every(x => /^—?$/.test(x[i]))) o.push('the column "' + t + '" is empty'); });
+          return o; }));
         said(p, bad, `an opened recipe fits at ${w} px`); await pg.context().close();
       }),
       (async () => {   // Profession leveling's shopping list: cost and Buy now / Wait are on the screen
         const p = 'profession-leveling/', pg = await at(p, 390); await pg.waitForFunction(() => document.querySelectorAll('#shop tbody tr').length > 3, null, { timeout: 40000 }).catch(() => 0);
         await pg.evaluate(() => { if (!document.querySelector('#shop').offsetHeight) document.querySelector('#shopH').click(); }); await pg.waitForTimeout(900);
         const n = await pg.evaluate(() => [...document.querySelectorAll('#shop tbody tr:not(.partrow) td:nth-child(7)')].filter(e => e.offsetWidth && e.getBoundingClientRect().right <= innerWidth - 14).length);
-        said(p, (n > 3 ? [] : ['the cost of a material is not on the screen (' + n + ' rows)']).concat(await past(pg), await cutCoins(pg)), 'the shopping list fits at 390 px, ' + n + ' costs in view'); await pg.context().close();
+        const one = await pg.evaluate(() => { const h = document.querySelector('#shopH'), R = document.createRange(); R.selectNodeContents(h); const t = [...R.getClientRects()].filter(x => x.width).map(x => x.top); return Math.max(...t) - Math.min(...t); });
+        said(p, (one < 20 ? [] : ['its title breaks over two lines']).concat(n > 3 ? [] : ['the cost of a material is not on the screen (' + n + ' rows)']).concat(await past(pg), await cutCoins(pg)), 'the shopping list fits at 390 px, ' + n + ' costs in view, the title on one line'); await pg.context().close();
       })(),
       ...['quest/6569', 'quest/8767', 'recipe/7751', 'item/16309', 'item/2589'].map(async p => {
         const pg = await at(p, 390); await pg.waitForSelector('.hq-s, .hd-box', { timeout: 20000 }).catch(() => 0); await pg.waitForTimeout(3500); const bad = (await past(pg)).concat(await cutCoins(pg));
@@ -4600,6 +4606,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       ...['quest/6569', 'quest/8767', 'recipe/7751', 'item/16309', 'item/2589'].map(async p => {   // desktop: shared edges
         const pg = await at(p, 1440); await pg.waitForSelector('.hq-s, .hd-box', { timeout: 20000 }).catch(() => 0); await pg.waitForTimeout(2500);
         const bad = await pg.evaluate(() => { const o = [], b = e => e.getBoundingClientRect(), $ = q => document.querySelector(q), near = (x, y, t) => Math.abs(x - y) <= t;
+          for (const e of document.querySelectorAll('.hq-num')) if (e.getClientRects().length > 1) o.push('the map spot ' + e.textContent + ' breaks over two lines');
           if (/\s\+\d+\b(?! ?(Stamina|Intellect|Spirit|Strength|Agility|\w))/.test([...document.querySelectorAll('.hq-st p')].map(e => e.innerText).join(' '))) o.push('a "+N" count');
           const w = $('.hq-world'), a = $('.hq-ans'); if (w && a && !w.classList.contains('empty') && !near(b(w).top, b(a).top, 6)) o.push('the words start ' + Math.round(b(a).top - b(w).top) + ' px under the map\'s top');
           document.querySelectorAll('.hq-s').forEach(s => { const h = s.querySelector('h3'), u = s.querySelector('ul'); if (u && u.children.length && !near(b(h).left, b(u).left, 1)) o.push('facts start ' + Math.round(b(u).left - b(h).left) + ' px off the name'); });
