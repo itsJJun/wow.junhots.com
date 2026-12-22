@@ -3,6 +3,7 @@
   "since": {
     "JunhotsMap.WideView": "0.2.70",
     "JunhotsTravel.MapClick": "1.12.72",
-    "JunhotsTravel.GoTo": "1.12.72"
+    "JunhotsTravel.GoTo": "1.12.72",
+    "JunhotsRecipes.SkillFor": "0.2.21"
   }
 }
