@@ -4239,6 +4239,14 @@ print(json.dumps([
       await until(pg, async () => { r = await rows(); return m.test(r['main hand'] || '') && o.test(r['off hand'] || ''); }, 8000);
       m.test(r['main hand'] || '') && o.test(r['off hand'] || '') ? ok('hands', '/item/?v=best', `${what}: main hand "${r['main hand']}", off hand "${r['off hand']}"`) : fail('hands', '/item/?v=best', what + ': ' + JSON.stringify(r));
     }
+    // on a phone every row has the same spacing, its level on the name's line (designer 22 Dec: rows without other picks were
+    // 10 px taller, and the others' level sat 5 px high)
+    {
+      await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(500);
+      const g = await pg.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].map(r => { const q = s => r.querySelector(s).getBoundingClientRect(), n = q('td.nm .hd-la span'), l = q('td.lv'), b = q('td.src'); return [Math.round(b.top - n.bottom), Math.abs(n.top + n.height / 2 - l.top - l.height / 2)]; }));
+      await pg.setViewportSize({ width: 1440, height: 900 });
+      g.length > 10 && new Set(g.map(x => x[0])).size === 1 && g.every(x => x[1] <= 1.5) ? ok('hands', '/item/?v=best', `phone: ${g.length} rows, ${g[0][0]} px from name to source in each, level on the name's line`) : fail('hands', '/item/?v=best', 'phone rows, [name to source, level off by]: ' + JSON.stringify(g));
+    }
     // Dungeons, Rares: a one-hander is marked only when its partner is in your bags, and the hover names it
     const dun = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Pronged Reaver/.test(l.textContent)).map(l => (l.querySelector('.tg.wu') || {}).title || '')[0]);
     const other = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Corpsemaker/.test(l.textContent) && l.querySelector('.tg.wu')).length);

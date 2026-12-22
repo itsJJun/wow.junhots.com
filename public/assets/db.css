@@ -299,7 +299,7 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
   .hd-best .hd-bt, .hd-best .hd-bt tbody { display: block; } .hd-best .hd-bt thead, .hd-best .hd-bt colgroup, .hd-best .hd-bt td.pr { display: none; }
   .hd-best .hd-bt tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sl you" "nm lv" "src src"; gap: 3px 10px; padding: 9px 2px; border-bottom: 1px solid color-mix(in srgb, var(--hrule) 60%, transparent); }
   .hd-best .hd-bt td { display: block; padding: 0; border: 0; width: auto; max-width: none; background: none !important; }
-  .hd-best .hd-bt td.sl { grid-area: sl; } .hd-best .hd-bt td.nm { grid-area: nm; } .hd-best .hd-bt td.lv { grid-area: lv; align-self: center; } .hd-best .hd-bt td.lv::before { content: "Level "; color: var(--hquiet); font-size: 12px; }
+  .hd-best .hd-bt td.sl { grid-area: sl; } .hd-best .hd-bt td.nm { grid-area: nm; } html.ws-site #hqList .hd-bt td.nm .hd-la { margin-block: -5px; }   /* (the 40px tap height, level with "Level 30", with or without other picks) */ .hd-best .hd-bt td.lv { grid-area: lv; align-self: center; } .hd-best .hd-bt td.lv::before { content: "Level "; color: var(--hquiet); font-size: 12px; }
   .hd-best .hd-bt td.src { grid-area: src; } .hd-best .hd-bt td.you { grid-area: you; text-align: right; }
 }
 .hd-best .hq-tbl th { padding: 6px 8px; } .hd-best .hq-tbl td.src { max-width: 340px; }

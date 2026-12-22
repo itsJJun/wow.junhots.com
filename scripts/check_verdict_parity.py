@@ -295,7 +295,7 @@ def check_pages(src):
                 gm = re.search(r' · [+-]\d+\.(\d+)', p['title'])
                 if not m or len(m.group(2)) != len(m.group(4)) or (gm and len(gm.group(1)) == 2 and len(m.group(2)) != 2):
                     bad.append('%s: item %d, about the same: the scores in the hover need the gap\'s decimals: %r' % (who, p['id'], p['title']))
-            if v == 'down' and not (p['text'].startswith('Worse than ') and re.fullmatch(r'\(-(\d+\.\d|0\.0\d)\)', p['bracket']) and p['bracket'] != '(-0.00)'):
+            if v == 'down' and not (p['text'].startswith(('Worse than ', 'On its own: worse than ')) and re.fullmatch(r'\(-(\d+\.\d|0\.0\d)\)', p['bracket']) and p['bracket'] != '(-0.00)'):
                 bad.append('%s: item %d, worse: %r' % (who, p['id'], p['text']))
         for i, id_ in enumerate(cs['items']):
             sv = s['item']['v'].get(str(id_)); a = [v for k, v in sorted(it[i + 1].items())]; n_it += 1
