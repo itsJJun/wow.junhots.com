@@ -19,7 +19,7 @@ concurrency:
 jobs:
   site:
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # the page checks alone take ~19 min (19 Dec: a run passed them and was cut off at 20 in the next step)
+    timeout-minutes: 45   # (22 Dec: the Chromium download alone took 23 min once) the page checks alone take ~19 min (19 Dec: a run passed them and was cut off at 20 in the next step)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

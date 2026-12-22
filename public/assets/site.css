@@ -1098,6 +1098,10 @@ html.ws-site[data-theme="light"] .hd-qc.q4t { color: #7b2fb0; }
 html.ws-site .wf-stale-line { border-left: 0; padding-left: 0; color: var(--muted); }
 html.ws-site .wf-stale-line::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; background: var(--warn); }
 html.ws-site #waytip { border-left: 1px solid var(--line2); } html.ws-site .stop.isopt { box-shadow: none; }   /* Level route: its map tip and its side trips (their own line names the trip in its colour) */
+/* Level route: a dungeon stop's two notes stand on the steps' own columns (icon under the ticks, words under the words); they stood
+   at the stop's edge, under its number (22 Dec, "everything lines up") */
+html.ws-site .stop :is(.dglk, .bgear) { position: relative; margin-left: 40px; padding-left: 21px; }
+html.ws-site .stop :is(.dglk, .bgear) .wi-skull { position: absolute; left: -1px; top: 1px; width: 16px; height: 16px; margin: 0; }
 html.ws-site .stop li .tag.dq { margin-left: 0; } html.ws-site .stop li :has(+ .tag.dq)::after { content: " "; white-space: normal; }   /* the dungeon's name, when it takes its own line, starts under the quest */
 html.ws-site .leg { padding-right: 6px; }   /* minutes end where the XP ends */
 html.ws-site #wf-path { border-left: 1px solid var(--line2); border-radius: 6px; }

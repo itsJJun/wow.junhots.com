@@ -1217,7 +1217,7 @@ print(json.dumps([
   //      "everything to align"; the 40 px tap rule made boxes taller and left the words at the top left) ----
   console.log('midbox: words in the middle of their boxes, controls in a row one height, every page');
   {
-    const q = pages().filter(p => p !== 'level-route/'), res = [];   // (the Level route's own fixes come with its next change)
+    const q = pages(), res = [];
     await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
       const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await cx.newPage();
       if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
@@ -1290,7 +1290,7 @@ print(json.dumps([
         if (m.fy && !near(m.gap, X.g)) bad.push('first row ' + Math.round(m.gap) + ' px under the head, not ' + X.g); if (m.fy && !ph && !near(m.fy, 124)) bad.push('first row at ' + Math.round(m.fy) + ', not 124'); if (!near(m.fx, X.x)) bad.push('first row at x ' + Math.round(m.fx));
         if (m.foot !== null && !near(m.foot, X.x)) bad.push('footer at x ' + Math.round(m.foot)); if (m.holes.length) bad.push('empty: ' + m.holes.slice(0, 3).join(', ')); if (m.caps.length) bad.push('small capitals: ' + m.caps.join(', '));
         if (ph && !(m.logo && near(m.logo[0], 16) && near(m.logo[1], 38))) bad.push('logo at ' + m.logo); if (m.over) bad.push('scrolls sideways'); if (m.wraps.length) bad.push(m.wraps.join(', ')); if (m.names.length) bad.push('cut: ' + m.names.join(', ')); if (!ph && m.rows.length) bad.push('one row, two heights: ' + m.rows.join(', ')); }
-      const al = p === 'level-route/' ? [] : await align.audit(pg, await pg.evaluate(() => document.querySelector('main') ? 'main' : '.wrap'));
+      const al = await align.audit(pg, await pg.evaluate(() => document.querySelector('main') ? 'main' : '.wrap'));
       res.push([p, w, bad, al.map(o => `[${o.k}] ${o.p} y=${o.y} ${o.m}`)]);
       await cx.close(); } }));
     for (const [k, name, good] of [[2, 'frame', 'icon, title, line and first row on the same spot'], [3, 'lineup', 'nothing off by a little']]) {
@@ -1342,6 +1342,12 @@ print(json.dumps([
     await pg.goto(BASE + 'enchant-macros/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.kn-btn').length > 1), 15000);
     const k = await pg.evaluate(() => [...document.querySelectorAll('.kn .kn-btn')].map(e => { const r = e.getBoundingClientRect(); return getComputedStyle(e).fontSize + ' ' + Math.round(r.height); }));
     new Set(k).size === 1 ? ok('edges', '/enchant-macros/ @' + w, 'the two file buttons: ' + k[0]) : fail('edges', '/enchant-macros/ @' + w, 'file buttons: ' + k.join(' | '));
+    // Level route: a dungeon stop's notes stand on the steps' columns, minutes end where the XP ends (a stop as the page writes it, put in its list)
+    if (w !== 820) { await pg.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('.side .stop')].some(e => e.offsetHeight)), 30000);
+      const s = await pg.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div class="stop isdun"><div class="hd"><span class="n">90</span><b>Cave</b></div><p class="dglk"><a href="#"><i class="wi wi-skull"></i>Map</a></p><p class="bgear"><i class="wi wi-skull"></i> Upgrades</p><ul><li><input type="checkbox"><span><i class="wi wi-do"></i>Do <b>It</b></span><span class="xp">5 xp</span></li></ul></div><div class="leg"><i class="wi wi-walk bare"></i><span>Run</span><span class="mn">1 min</span></div>';
+        const at = [...document.querySelectorAll('.side .stop')].find(e => e.offsetHeight); at.before(d); const x = (q, side) => { const n = d.querySelector(q), k = document.createRange(); k.selectNodeContents(n.lastChild.nodeType === 3 ? n.lastChild : n); return k.getBoundingClientRect()[side]; }, bx = q => d.querySelector(q).getBoundingClientRect();
+        const r = { words: [x('.dglk a', 'left'), x('.bgear', 'left')].map(v => v - bx('li > span').left), xp: bx('.mn').right - bx('.xp').right }; d.remove(); return r; });
+      s.words.every(v => Math.abs(v) <= 1.5 || (v > 0 && v < 5)) && Math.abs(s.xp) <= 1 ? ok('edges', '/level-route/ @' + w, 'dungeon notes on the steps\' columns, minutes under the XP') : fail('edges', '/level-route/ @' + w, JSON.stringify(s)); }
     // a long list fades where more is hidden and never at its real start or end (designer's list-edge rule)
     if (w === 1100) { await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => { const l = document.querySelector('.gm-list'); return !!l && l.scrollHeight > l.clientHeight + 100; }), 15000);
       const e = []; for (const y of [0, 200, 1e6]) { await pg.evaluate(y => { document.querySelector('.gm-list').scrollTop = y; }, y); await pg.waitForTimeout(250);
@@ -1423,8 +1429,8 @@ print(json.dumps([
       if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
       await pg.goto(BASE + p, { waitUntil: 'load' }); await settled(pg);
       const r = await pg.evaluate(probe), k = Object.keys(r), th = await pg.evaluate(() => document.documentElement.dataset.theme);
-      const bars = await pg.evaluate(leftBar); if (bars.length && p !== 'level-route/') off.push('/' + p + ' @' + w + ' left bar: ' + bars.slice(0, 4).join(', '));
-      const pl = await pg.evaluate(pills); if (pl.length && p !== 'level-route/') off.push('/' + p + ' @' + w + ' pill: ' + pl.slice(0, 4).join(', '));
+      const bars = await pg.evaluate(leftBar); if (bars.length) off.push('/' + p + ' @' + w + ' left bar: ' + bars.slice(0, 4).join(', '));
+      const pl = await pg.evaluate(pills); if (pl.length) off.push('/' + p + ' @' + w + ' pill: ' + pl.slice(0, 4).join(', '));
       if (th !== 'light') off.push('/' + p + ': not in the light theme'); if (k.length) off.push('/' + p + ' @' + w + ': ' + k.slice(0, 4).map(x => x + ' "' + r[x][0] + '" ' + r[x][1]).join(', '));
       await cx.close(); } }));
     off.length ? off.forEach(x => fail('paleink', x.split(' ')[0].replace(/:$/, ''), x)) : ok('paleink', 'all', n / 2 + ' pages at 1440 and 390 px: every word 3:1 or better');
