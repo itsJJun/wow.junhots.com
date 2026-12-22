@@ -157,7 +157,7 @@
     draw();
   });
 
-  // ---- your game file (Gear Snapshot): class, race, level
+  // ---- your game file (jj Snapshot): class, race, level
   function parseLua(src) {
     var i = 0, len = src.length;
     function ws() { for (;;) { while (i < len && /\s/.test(src[i])) i++; if (src[i] === '-' && src[i + 1] === '-') { while (i < len && src[i] !== '\n') i++; } else return; } }
