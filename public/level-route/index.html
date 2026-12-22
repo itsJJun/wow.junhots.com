@@ -2246,8 +2246,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // Quests in your log the route doesn't take: put on the route the next time it is in the quest's zone, then at the
   // turn-in, if they still give XP there. "Leave out" (lr.logoff) keeps one off.
   var ORDER = null, LOGST = {}, LOGKEEP = {}, OWX = {}, LOGAT = {};   // (OWX: route step -> quests from your log to get there too)
+  var LOGRUN = false;   // this draw has put the lines from your log ahead already
   var logOff = function () { return (ls.get('lr.logoff') || '').split(',').filter(Boolean).map(Number); };
   function addLogSteps() {
+    LOGRUN = true;
     var hh = pick && skipStop && cuHT != null && rows[cuHT] ? cuHT : here;
     // (stops from later on the route put first while you are in their zone, hereFirst: lines from your log go on from the
     // trip's own first stop, as without them; else everything between would count as behind you, CI onway 'here')
@@ -3494,7 +3496,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // a quest in your log that isn't finished, its hand-in still ahead and its objectives only behind you: they go on the
     // trip, else the route ahead sends you to that hand-in unfinished (CI 22 Dec, Undead Paladin 58, A Matter of Time in the
     // Western Plaguelands: its part no longer made a trip of its own, the trip went to other parts only)
-    { var hA = hereStop.rows[0].n, tiA = {}, doA = {}, doB = {};
+    // (only once the lines from your log are put ahead, addLogSteps, and it got none there: before that every such quest looks
+    // the same, and all of them landed on the trip back in place of their line ahead, CI 22 Dec, Orc Shaman 38)
+    if (LOGRUN) { var hA = hereStop.rows[0].n, tiA = {}, doA = {}, doB = {};
       rows.forEach(function (r) { if (r.k !== 'step' || isDone(r)) return; stepsOf(r).forEach(function (s) { if (!s.q || !logQ.has(s.q) || logQ.get(s.q).ready || doneQ.has(s.q) || TT[s.q] || rdOff(s) || hidden(s)) return;
         if (r.n >= hA) { if (s.t === 'turnin') tiA[s.q] = 1; else if (s.t === 'do') doA[s.q] = 1; } else if (s.t === 'do' && !inLogDone(s)) (doB[s.q] = doB[s.q] || []).push(r); }); });
       Object.keys(tiA).forEach(function (q) { if (!doA[q]) (doB[q] || []).forEach(function (r) { var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0 && skip.indexOf(st.ch.name) < 0) best.sts.push(st); }); }); }
@@ -3813,6 +3817,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (!R) return;
     upMine = myUps();
     if (R.n0) R.steps.length = R.n0;
+    LOGRUN = false;
     tinTicks(); rdTicks(); LKST = {}; LOGKEEP = {}; setLock({}); WORTH = {}; WTRIP = {}; WLATER = {}; ORDER = null; PMN.w = {}; PMN.s = {}; applyHide();
     var pass = function () { build(); group(); dungeons(); findHere(); };
     pass();
