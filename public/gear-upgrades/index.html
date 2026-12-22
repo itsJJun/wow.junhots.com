@@ -165,7 +165,7 @@ ul.notes b { color: var(--ink); }
 .gp .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 .gp .legend > span { display: inline-flex; align-items: center; gap: 4px; }
 .gp .legend img { width: 12px; height: 13px; }
-.gp .legend b { font-weight: 700; text-shadow: 0 0 2px #000, 0 0 2px #000; } .gp .legend b.g { color: var(--good); } .gp .legend b.a { color: var(--warn); }
+.gp .legend b { font-weight: 700; text-shadow: 0 0 2px #000, 0 0 2px #000; } .gp .legend b.g { color: var(--good); } .gp .legend b.a { color: #e6dcc8; }
 .gp .legend i { display: none; }
 .gp-grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 290px) minmax(220px, 1fr) minmax(0, 290px); gap: 0 14px; }
 .gcol { display: grid; grid-auto-rows: 47px; gap: 3px; align-content: start; }
@@ -186,12 +186,13 @@ ul.notes b { color: var(--ink); }
 .gic .ua { position: absolute; left: 3px; top: 3px; width: 15px; height: 17px; z-index: 1; filter: drop-shadow(0 0 1px #000); }
 .gic .un { position: absolute; right: 4px; bottom: 4px; z-index: 1; font: 700 12px/1 var(--body); color: #3fff3f; letter-spacing: -.01em;
   text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000; font-variant-numeric: tabular-nums; }
-.gic .un.later { color: #ffb93c; }
+.gic .un.later { color: #e6dcc8; }
 .gs .dt { display: grid; min-width: 0; line-height: 1.22; }
 .gcol.right .gs .dt { justify-items: end; }
 .gs .dt .sl { font-size: 11.5px; color: var(--muted); }
 .gs .dt .nm { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 1px #000; max-width: 100%; }
 .gs .dt .nm.none { color: var(--muted); font-weight: 500; }
+.nm .pn { display: block; overflow: hidden; text-overflow: ellipsis; }
 .gs .dt .sc { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gs .dt .sc .lv { color: var(--warn); }
 /* middle: the class background from the game's character sheet, the score ring on top */
@@ -397,7 +398,10 @@ ul.notes b { color: var(--ink); }
   .charbar .row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px !important; } .charbar .clsrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .charbar .cls { justify-content: flex-start; min-width: 0; }
   .charbar .row:nth-child(2) { grid-template-columns: 48px minmax(0, 1fr); align-items: center; } .charbar .row > .field { display: contents; } .charbar .row > .field > :is(select, input) { width: 100%; box-sizing: border-box; }
-  .charbar #specPick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .charbar #specPick .chip { padding-inline: 4px; }
+/* Spec: its word above and the same three columns as the class buttons, so "Assassination" fits in one word; four specs: two by two */
+  .charbar .row:nth-child(2) > .lbl, .charbar #specPick { grid-column: 1 / -1; }
+  .charbar #specPick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .charbar #specPick .chip { padding-inline: 2px; }
+  .charbar #specPick:has(.chip:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .trow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 10px; padding: 9px 12px; }
 .trow.k-quest { border-left-color: var(--yellow); } .trow.k-drop { border-left-color: var(--q4); } .trow.k-rare { border-left-color: var(--silver); } .trow.k-buy { border-left-color: var(--q3); } .trow.k-craft { border-left-color: var(--good); } .trow.k-have { border-left-color: var(--silver); } .trow.k-vendor { border-left-color: var(--q2); }
@@ -545,6 +549,7 @@ input, select, textarea { color-scheme: inherit; }
 .toplist > :not(.trow) { grid-column: 1 / -1; }
 /* slim upgrade cards: name, slot + source, gain and price; where-to-get and "I got this" open on click */
 .toplist { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); align-items: start; gap: 6px; }
+.toplist:not(:has(.trow[aria-expanded="true"])) { align-items: stretch; }   /* (one height a row, a pair of weapons names two; an open one stands alone) */
 .trow { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 10px; align-items: center; background: var(--raised); border: 1px solid var(--line) !important; padding: 6px 10px; cursor: pointer; }
 .trow:hover { background: var(--hover); border-color: var(--line2) !important; }
 .trow.wf-open { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)) !important; }
@@ -561,6 +566,8 @@ input, select, textarea { color-scheme: inherit; }
 .trow .tg.plan, #topSub .tg.plan { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
 .trow .rt { display: grid; justify-items: end; gap: 0; text-align: right; }
 .trow .gain { font: 600 14px var(--mono); color: var(--good); }
+/* green = now, light parchment = later (the same two colours as jj Gear) */
+.gain.later, .trow .gain.later { color: var(--ink); }
 .trow .cost { font-size: 12px; white-space: nowrap; } .trow .cost.free { color: var(--muted); }
 .trow .more { display: none; grid-column: 1 / -1; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .trow:is(.wf-open, .wf-peek) .more { display: grid; }
@@ -578,6 +585,15 @@ input, select, textarea { color-scheme: inherit; }
 .step > :not(.sitem) { grid-column: 1 / -1; }
 .sitem { display: grid; gap: 4px; align-content: start; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 .sitem .shead { flex-wrap: nowrap; }
+/* phone: the gain at the card's right edge, "over your item" on its own line under the name (it ran off the screen, 22 Dec) */
+@media (max-width: 700px) {
+  .sitem .shead { flex-wrap: wrap; row-gap: 2px; }
+  .sitem .shead .t { flex: 1 1 0; }
+  .sitem .shead .right { display: contents; }
+  .sitem .shead .right .gain { margin-left: auto; text-align: right; }
+  .sitem .shead .right .small { flex: 0 0 100%; box-sizing: border-box; padding-left: 44px; white-space: normal; text-align: left; }
+  .sitem .shead > span:first-child:not(.ico) ~ .right .small { padding-left: 82px; }
+}
 .gearbar { border-style: solid; background: var(--raised); }
 
 /* ---- design v2 ---- */
@@ -1250,7 +1266,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div class="gp-port" id="dollP"></div>
   <h2 id="dollH" class="gp-title">Your gear</h2>
   <div class="gp-head"><span class="gp-who" id="dollW"></span>
-    <span class="legend"><span><img alt="" src="/assets/i/b1795596fd7e8d.webp"><b class="g">+N</b> upgrade now</span><span><b class="a">+N</b> later</span><span><i></i>no mark: nothing better yet</span></span></div>
+    <span class="legend"><span><img alt="" src="/assets/i/b1795596fd7e8d.webp"><b class="g">+12%</b> better now</span><span><b class="a">+12%</b> later</span><span><i></i>no mark: nothing better yet</span></span></div>
   <div class="gp-grid">
     <div class="gcol left" id="dollL"></div>
     <div class="gp-mid" id="dollM"><canvas class="gp-3d" id="doll3d" role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas>
@@ -1543,6 +1559,10 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   const SKILL_LINE = { 164: "Blacksmithing", 165: "Leatherworking", 197: "Tailoring", 202: "Engineering", 333: "Enchanting", 171: "Alchemy", 755: "Jewelcrafting", 186: "Mining", 182: "Herbalism", 393: "Skinning" };
   const profRank = name => PROFKEY[name] ? (+S.skill[PROFKEY[name]] || 0) : (+S.prof[name] || 0);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // a pair of weapons by name: each on its own line, never cut in the middle; newOf: the ones you don't wear yet
+  const namesOf = (c, l) => l ? l.map(x => '<span class="pn">' + esc(x.n) + '</span>').join("") : esc(c.n);
+  const idNum = x => String(x.id).replace(/^\D+/, "").split("s")[0];
+  const newOf = c => { if (!c.pair) return null; const w = S.gear && S.gear.worn && S.gear.worn.twohand, on = w ? (w.pair || [w]).filter(Boolean).map(idNum) : [], l = c.pair.filter(Boolean), n = l.filter(x => { const k = on.indexOf(idNum(x)); if (k >= 0) on.splice(k, 1); return k < 0; }); return n.length ? n : l; };
   const iconC = (c, cls) => c && c.pair ? '<span style="display:inline-flex;gap:2px">' + c.pair.filter(Boolean).map(x => icon(x.ic, cls === "lg" ? "" : "sm", x.q)).join("") + '</span>' : icon(c && c.ic, cls, c && c.q);
   const icon = (ic, cls, q) => ICONS[ic] ? '<img class="ico ' + (cls || "") + (q ? " q" + q : "") + '" alt="" src="' + ICONS[ic] + '">' : '<span class="ico ' + (cls || "") + (q ? " q" + q : "") + '"></span>';
   function coin(c) {
@@ -1555,7 +1575,6 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (!g && (cc || !s)) p.push('<span class="c">' + cc + '</span><span class="u c">c</span>');
     return '<span class="coin">' + p.join(' ') + '</span>';
   }
-  const fmt1 = x => (x >= 0 ? "+" : "") + x.toFixed(1);
   const MI = DB.mitems || {};
   const itemName = id => (MI[id] || {}).n || ("Item " + id);
   const itemIcon = id => (MI[id] || {}).i;
@@ -2046,6 +2065,11 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   }
   // what it gains over what you wear: its score gain when it is an upgrade (jj Gear's rule: empty slot, or 1% or more), else 0
   function gainOf(c) { const v = verdictOf(c); return WSGEAR.isUp(v) ? v.new - v.old : 0; }
+  // one item's gain as every page and jj Gear say it: "+34%", "big upgrade", "empty slot" (designer 22 Dec). The score
+  // stays for sums and for the order (what adds the most to all your gear comes first: a weapon's +34% is worth more than a
+  // cloak twice as good); percents of different slots don't add up.
+  function gainTxt(c) { const v = verdictOf(c); return v && v.empty ? "empty slot" : WSGEAR.gainLabel(v); }
+  function gainCls(c) { return obtainLv(c) > +S.level ? ' later' : ''; }
   // Spirit wins it (5 Dec): for a class without mana, Spirit is health back between fights, which players may not expect to
   // count. Same rule as jj Gear's tooltip line: the item's Spirit gives at least half of what it gains over yours.
   const NO_MANA = { WARRIOR: 1, ROGUE: 1 };
@@ -2236,7 +2260,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       '<div class="tile main"><span class="k">Plan total</span><span class="v">' + coin(b.spend) + '</span><span class="d">' + n + ' upgrade' + (n === 1 ? "" : "s") + freeTxt(b) + (b.target ? ', Tailoring to ' + b.target : '') + '.' + (money !== null ? ' You have ' + coin(money) + '.' : '') + '</span></div>' +
       '<div class="tile"><span class="k">Gear score gained</span><span class="v gain">+' + b.gain.toFixed(1) + '</span><span class="d">+' + now.toFixed(1) + ' of it you can get right now</span></div>' +
       (tailor() && b.target ? '<div class="tile"><span class="k">Tailoring crafts</span><span class="v num">' + (b.li ? Math.ceil(b.li.crafts) : 0) + '</span><span class="d">' + (b.target ? 'to go ' + S.skill.tailoring + ' → ' + b.target + ', ' + (b.li.est || lvWin(b.li) ? '' : 'costs ') + lvCoin(b.li) : 'none, you already have the skill') + '</span></div>' : '') +
-      '<div class="tile"><span class="k">Biggest upgrade</span><span class="v" style="font-size:17px">' + (biggest ? '<span class="q' + biggest.o.c.q + '">' + esc(biggest.o.c.n) + '</span>' : '—') + '</span><span class="d">' + (biggest ? fmt1(biggest.g) + ' ' + SLOTNAME[biggest.o.c.slot].toLowerCase() : '') + '</span></div>';
+      '<div class="tile"><span class="k">Biggest upgrade</span><span class="v" style="font-size:17px">' + (biggest ? '<span class="q' + biggest.o.c.q + '">' + esc(biggest.o.c.n) + '</span>' : '—') + '</span><span class="d">' + (biggest ? (verdictOf(biggest.o.c).empty ? 'for your empty ' + SLOTNAME[biggest.o.c.slot].toLowerCase() + ' slot' : gainTxt(biggest.o.c) + ', ' + SLOTNAME[biggest.o.c.slot].toLowerCase()) : '') + '</span></div>';
   }
   function matsHtml(spell, qty) {
     const m = DB.mats && DB.mats[spell]; if (!m) return "";
@@ -2292,7 +2316,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       return best;
     };
     // A stand-in pick (until the planned item opens up, or the free one), set apart under a dashed line.
-    const altBox = (label, x) => '<div class="alt"><div class="ah"><span class="k">' + label + '</span><span class="gain">' + fmt1(x.g) + '</span><span class="muted">' + (isFree(x.o) ? 'free' : coin(x.cost)) + '</span></div>' +
+    const altBox = (label, x) => '<div class="alt"><div class="ah"><span class="k">' + label + '</span><span class="gain' + gainCls(x.o.c) + '">' + gainTxt(x.o.c) + '</span><span class="muted">' + (isFree(x.o) ? 'free' : coin(x.cost)) + '</span></div>' +
       (x.o.kind === "pair" ? optHow(x.o) : '<div class="srcs">' + srcRow(x.o, x.o.c) + '</div>') + '</div>';
     const altLine = p => {
       let h = '', xid = null;
@@ -2309,7 +2333,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       const c = p.o.c;
       const fin = p.interim && b.picks[c.slot];
       return '<div class="shead">' + iconC(c, "lg") + '<div class="t"><span class="k">' + SLOTNAME[c.slot] + ' ' + whenTag(c, p.o) + (fin ? (obtainLv(fin.o.c) > L ? ' · wear it until level ' + obtainLv(fin.o.c) : ' · wear it until you craft ' + esc(fin.o.c.n)) : '') + '</span><span class="nm q' + c.q + '"' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span></div>' +
-        '<div class="right"><span class="gain big">' + fmt1(p.g) + '</span>' + (wornFor(c.slot).q ? '<span class="small muted">over ' + esc(wornFor(c.slot).n) + '</span>' : '<span class="small muted">empty slot</span>') + '</div></div>';
+        '<div class="right"><span class="gain big' + gainCls(c) + '">' + gainTxt(c) + '</span>' + (wornFor(c.slot).q ? '<span class="small muted">over ' + esc(wornFor(c.slot).n) + '</span>' : '') + '</div></div>';
     };
     const buyFacts = p => vsHtml(p.o.c) + '<div class="facts"><span>Cheapest listing <b>' + coin(p.o.cost) + '</b></span>' + (p.o.s || p.o.c.pair || p.o.c.suf ? optHow(p.o) : '<span><b>' + (p.o.c.ahq || "?") + '</b> listed in the scan</span><span>Made by ' + p.o.c.prof + ' ' + p.o.c.sk + ' (other players craft it)</span>') + '</div>';
     if (frees.length) {
@@ -2332,7 +2356,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       const o = p.o, c = o.c; if (o.need <= o.cur && c.rl <= L) return "";
       let best = null;
       slotCands(c.slot).forEach(x => { if (x.pair || obtainLv(x) > L || x.id === c.id) return; const bo = options(x).find(y => y.kind === "buy" && !y.unpriced && y.cost <= 6000); if (!bo) return; const g = gainOf(x); if (g > 0.5 && (!best || g > best.g)) best = { x, g, cost: bo.cost }; });
-      return best ? '<p class="small muted">Until then: <b class="q' + best.x.q + '">' + esc(best.x.n) + '</b> is ' + fmt1(best.g) + ' for ' + coin(best.cost) + ' on the auction house.</p>' : "";
+      return best ? '<p class="small muted">Until then: <b class="q' + best.x.q + '">' + esc(best.x.n) + '</b> is ' + gainTxt(best.x).replace(/^big|^empty/, m => m === 'big' ? 'a big' : 'something for an empty') + ' for ' + coin(best.cost) + ' on the auction house.</p>' : "";
     };
     const craftStep = p => {
       n++; crafted.add(p);
@@ -2385,14 +2409,14 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       // crafted by you in this plan (the same item bought or looted does not count as a Tailoring upgrade)
       const ids = k => { const x = p.picks[k]; return !x ? [] : x.o.kind === "pair" ? x.o.parts.filter(y => y.kind === "craft").map(y => y.c.id) : x.o.kind === "craft" ? [x.o.c.id] : []; };
       const lv = obtainLv(u.c), w = wornFor(u.c.slot);
-      const over = w && w.q ? ' over your ' + esc(w.n) : ' (slot is empty)';
+      const over = w && w.q ? ' over your ' + esc(w.n) : '';
       if (ids(u.c.slot).includes(u.c.id) || ids(u.c.slot + ":now").includes(u.c.id)) {
         // the plan without Tailoring already gets this same item another way: crafting saves gold, it adds no score
         const bp = base.picks[u.c.slot], same = bp && bp.o.c.id === u.c.id;
         const when = lv > L ? 'Upgrade from level ' + lv : 'Upgrade now';
         if (same) return { k: "no", t: 'Same item as the ' + (isFree(bp.o) ? (SRCW[bp.o.kind] || 'free one') + ', so crafting adds no score' : 'auction house one (' + coin(bp.o.cost) + '): crafting it only saves gold, no extra score') };
-        if (bp && bp.g > 0.05) return { k: lv > L ? "later" : "now", t: when + ': ' + fmt1(u.g - bp.g) + ' over ' + esc(bp.o.c.n) + ' (' + (bp.o.kind === "craft" ? 'Tailoring ' + bp.o.c.sk : SRCW[bp.o.kind] || 'other') + '), the item you would wear otherwise' };
-        return { k: lv > L ? "later" : "now", t: when + ': ' + fmt1(u.g) + over };
+        if (bp && bp.g > 0.05) return { k: lv > L ? "later" : "now", t: when + ': ' + (n => WSGEAR.fmtGain((verdictOf(u.c).new - n) / n * 100))(verdictOf(bp.o.c).new) + ' over ' + esc(bp.o.c.n) + ' (' + (bp.o.kind === "craft" ? 'Tailoring ' + bp.o.c.sk : SRCW[bp.o.kind] || 'other') + '), the item you would wear otherwise' };
+        return { k: lv > L ? "later" : "now", t: when + ': ' + (verdictOf(u.c).empty ? 'your slot is empty' : gainTxt(u.c) + over) };
       }
       const co = options(u.c).find(o => o.kind === "craft");
       if (!co || co.unpriced) return { k: "no", t: 'Not counted: its materials have no price in the scan' };
@@ -2400,7 +2424,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       if (!pk) return { k: "no", t: 'Not worth it: costs more than it adds' };
       if (pk.o.c.id === u.c.id) return { k: "no", t: 'No need to craft it: ' + (isFree(pk.o) ? 'you get the same item from a ' + (SRCW[pk.o.kind] || 'free source') : 'buying it on the auction house (' + coin(pk.o.cost) + ') is cheaper') + (obtainLv(u.c) > L ? ', from level ' + obtainLv(u.c) : '') };
       const how = pk.o.kind === "craft" ? 'Tailoring ' + pk.o.c.sk : pk.o.kind === "pair" ? 'weapon pair' : SRCW[pk.o.kind] || pk.o.kind;
-      const other = esc(pk.o.c.n) + ' (' + how + ', ' + fmt1(pk.g) + ')';
+      const other = esc(pk.o.c.n) + ' (' + how + ', ' + gainTxt(pk.o.c) + ')';
       if (pk.g >= u.g - 0.05) return { k: "no", t: other + ' is better' };
       return { k: "no", t: 'Skipped: only a little better than ' + other + ', which you can wear ' + (obtainLv(pk.o.c) <= L ? 'now' : 'sooner') };
     };
@@ -2488,7 +2512,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
         const cost = optCost(o), vs = o.own ? '' : vsHtml(c), ko = [o].concat(x.alts).find(y => y.kind === "craft");
         const orBuy = !vs && isFree(o) && x.alts.find(a => a.kind === "buy" && !a.unpriced && a.cost);
         h += '<div class="opt' + (isPick ? " best" : "") + (x.xtra ? " xtra" : "") + '" data-cid="' + c.id + '" data-card-beside>' + iconC(c, "") + '<div><div class="nm q' + c.q + '"><span' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span></div><div class="small muted">' + (o.own && obtainLv(c) <= L ? '' : whenTag(c, o)) + ' ' + (c.setup ? SETUP_NAME[c.setup] : '') + '</div>' + statsHtml(c, w) + '</div>' +
-          '<div class="rt"><span class="gain">' + fmt1(x.g) + '</span>' + (vs && !isFree(o) ? '' : '<span class="small">' + (o.own ? '<span class="muted" title="You already have it: ' + esc(o.own.w) + '">' + esc(WSGEAR.ownedLabel(o.own)) + '</span>' : isFree(o) ? '<span class="muted">free</span>' + (orBuy ? ' <span class="muted">or</span> ' + coin(orBuy.cost) : '') : cost === null ? '<span class="muted">' + (o.kind === "craft" ? "you craft" : o.none ? "none listed" : "price ?") + '</span>' : coin(cost)) + (o.fav ? ' <span class="muted">+' + GI('favor') + o.fav + ' favor</span>' : '') + '</span>') + '</div>' + vs +
+          '<div class="rt"><span class="gain' + gainCls(c) + '">' + gainTxt(c) + '</span>' + (vs && !isFree(o) ? '' : '<span class="small">' + (o.own ? '<span class="muted" title="You already have it: ' + esc(o.own.w) + '">' + esc(WSGEAR.ownedLabel(o.own)) + '</span>' : isFree(o) ? '<span class="muted">free</span>' + (orBuy ? ' <span class="muted">or</span> ' + coin(orBuy.cost) : '') : cost === null ? '<span class="muted">' + (o.kind === "craft" ? "you craft" : o.none ? "none listed" : "price ?") + '</span>' : coin(cost)) + (o.fav ? ' <span class="muted">+' + GI('favor') + o.fav + ' favor</span>' : '') + '</span>') + '</div>' + vs +
           '<div class="how">' + optHow(o) + x.alts.map(optHow).join('') + (ko && (ko.lev || lvWin(ko.li)) && !vs ? '<span>Leveling to ' + c.sk + ': <b>' + lvCoin(ko.li) + '</b></span>' : '') + (ko && !ko.ok ? '<span class="pill bad">pattern not on the AH right now</span>' : '') + '</div>' +
           '<div class="acts"><button class="btn tiny" type="button" data-got="' + c.id + '">' + (o.own ? 'I equipped it' : 'I got this') + '</button>' + (ko && ko.prof && !S.known[c.spell] && ko.patHow !== "trainer" ? '<button class="btn tiny" type="button" data-known="' + c.spell + '">I know the pattern</button>' : (ko && ko.prof && S.known[c.spell] ? '<button class="btn tiny" type="button" data-unknown="' + c.spell + '">forget pattern</button>' : '')) + '</div></div>';
       });
@@ -2511,6 +2535,12 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   const CATS = [["all", "Everything"], ["quest", "Quests"], ["drop", "Dungeons"], ["rare", "Rares"], ["vendor", "Vendors"], ["buy", "Auction house"], ["craft", "Crafting"]];
   const CAT_ICON = { quest: "quest", drop: "skull", rare: "rare", vendor: "vendor", buy: "ah", craft: "profession" };
   const catOf = o => o.kind === "pair" ? (o.parts.every(p => p.kind === "quest" || p.kind === "have") ? "quest" : o.parts.some(p => p.kind === "drop") ? "drop" : o.parts.some(p => p.kind === "rare") ? "rare" : o.parts.some(p => p.kind === "craft") ? "craft" : o.parts.some(p => p.kind === "vendor") && !o.parts.some(p => p.kind === "buy") ? "vendor" : "buy") : o.kind === "have" ? (o.own ? "have" : "quest") : o.kind;
+  // a card's source word shows whole or not at all, never "Dun..." (its icon says it too; designer 22 Dec)
+  function fitSrc() {
+    const l = [...$("toplist").querySelectorAll(".srw")];
+    l.forEach(e => e.classList.remove("gone"));
+    l.filter(e => e.scrollWidth > e.clientWidth + 1).forEach(e => e.classList.add("gone"));   // (read all, then write: one layout)
+  }
   function renderTop(P2) {
     const rows = [];
     for (const [slot] of SLOTS) {
@@ -2541,7 +2571,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const laterList = pickTop(list.filter(r => obtainLv(r.o.c) > L), 6);
     const best = {}; rows.forEach(r => { if (!best[r.slot] || r.g > best[r.slot]) best[r.slot] = r.g; });
     const anySpi = nowList.concat(+S.ahead ? laterList : []).some(r => spiritLed(r.o.c));
-    $("topSub").innerHTML = 'Biggest first · green = score gain · <span class="tg plan" title="In your plan below">plan</span> <span class="tg" title="Biggest upgrade for that slot">best</span>' + (anySpi ? ' <span class="tg spi" title="' + esc(SPIRIT_NOTE) + '">Spirit</span>' : '');
+    $("topSub").innerHTML = 'What helps most first · green = how much better than what you wear · <span class="tg plan" title="In your plan below">plan</span> <span class="tg" title="Biggest upgrade for that slot">best</span>' + (anySpi ? ' <span class="tg spi" title="' + esc(SPIRIT_NOTE) + '">Spirit</span>' : '');
     const SRC = { quest: "Quest", drop: "Dungeon", rare: "Rare monster", vendor: "Vendor", buy: "Auction house", craft: "Craft", have: "In your bags" };
     const rowHtml = r => {
       const o = r.o, c = o.c, pick = P2.best.picks[r.slot];
@@ -2549,15 +2579,16 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       const total = o.kind === "craft" ? (o.unpriced ? null : o.pat + o.mat + (o.lev || 0)) : o.cost;
       const cost = o.own ? '<span class="cost free" title="You already have it: ' + esc(o.own.w) + '">' + esc(WSGEAR.ownedLabel(o.own)) + '</span>' : isFree(o) ? '<span class="cost free">free</span>' : '<span class="cost">' + (total === null ? '<span class="muted">' + (o.kind === "craft" ? "you craft" : "price ?") + '</span>' : coin(total)) + (o.fav ? ' <span class="muted">+' + GI('favor') + o.fav + ' favor</span>' : '') + '</span>';
       const tags = (isPick ? '<span class="tg plan" title="Part of your plan below">plan</span>' : '') + (r.g >= best[r.slot] - 0.05 ? '<span class="tg" title="Biggest upgrade for this slot">best</span>' : '') + (spiritLed(c) ? '<span class="tg spi" title="' + esc(SPIRIT_NOTE) + '">Spirit</span>' : '');
-      return '<div class="trow k-' + r.cat + '" data-more tabindex="0" aria-expanded="false">' + iconC(c, "") +
-        '<div class="tm"><span class="nm q' + c.q + '"' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span><span class="sub">' + (r.cat === "craft" && c.prof ? PI(c.prof) : CAT_ICON[r.cat] ? GI(CAT_ICON[r.cat]) : '<i class="dot"></i>') + SLOTNAME[r.slot] + ' · ' + (SRC[r.cat] || r.cat) + (o.own && obtainLv(c) <= +S.level ? '' : whenTag(c, o)) + tags + '</span></div>' +
-        '<div class="rt"><span class="gain">' + fmt1(r.g) + '</span>' + cost + '</div>' +
+      return '<div class="trow k-' + r.cat + '" data-more tabindex="0" aria-expanded="false">' + iconC(c.pair && newOf(c).length === 1 ? newOf(c)[0] : c, "") +
+        '<div class="tm"><span class="nm q' + c.q + '"' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + namesOf(c, newOf(c)) + '</span><span class="sub">' + (r.cat === "craft" && c.prof ? PI(c.prof) : CAT_ICON[r.cat] ? GI(CAT_ICON[r.cat]) : '<i class="dot"></i>') + '<span class="slw">' + SLOTNAME[r.slot] + '</span><span class="srw">· ' + (SRC[r.cat] || r.cat) + '</span>' + (o.own && obtainLv(c) <= +S.level ? '' : whenTag(c, o).replace(/^<span class="wn now">.*$/, '')) + tags + '</span></div>' +
+        '<div class="rt"><span class="gain' + gainCls(c) + '">' + gainTxt(c) + '</span>' + cost + '</div>' +
         '<div class="more">' + (spiritLed(c) ? '<div class="spn">' + esc(SPIRIT_NOTE) + '</div>' : '') + (o.own ? '' : vsHtml(c)) + '<div class="how">' + (o.own ? '' : optHow(o)) + (o.kind === "craft" && !o.unpriced ? '<span>Pattern + materials <b>' + coin(o.pat + o.mat) + '</b></span>' + (o.lev || lvWin(o.li) ? '<span>Leveling to ' + c.sk + ': <b>' + lvCoin(o.li) + '</b></span>' : '') : '') + '</div>' +
         '<div class="acts"><button class="btn tiny" type="button" data-got="' + c.id + '">' + (o.own ? 'I equipped it' : 'I got this') + '</button><span class="small muted">replaces ' + esc(wornFor(r.slot).n) + '</span></div></div></div>';
     };
     const sub = t => '<h3 style="font-size:14px;color:var(--muted);margin-top:4px">' + t + '</h3>';
     $("toplist").innerHTML = sub('You can get these now (level ' + L + ')') + (nowList.length ? nowList.map(rowHtml).join("") : '<p class="none">Nothing in this group beats your gear at level ' + L + '.</p>') +
       (+S.ahead ? sub('Coming up in the next ' + S.ahead + ' levels') + (laterList.length ? laterList.map(rowHtml).join("") : '<p class="none">Nothing more within ' + S.ahead + ' levels.</p>') : '');
+    fitSrc(); if (!fitSrc.on && window.ResizeObserver) { let w0 = 0; fitSrc.on = new ResizeObserver(() => { const w = $("toplist").clientWidth; if (w !== w0) { w0 = w; fitSrc(); } }); fitSrc.on.observe($("toplist")); }
     $("toplist").querySelectorAll("[data-got]").forEach(bt => bt.onclick = () => gotIt(bt.dataset.got));
   }
   // ---------- character panel ----------
@@ -2676,6 +2707,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     DOLL_B.find(x => x[0] === "ranged")[1] = SLOTNAME.ranged;
     const emptyPic = key => { const k = key === "ranged" && SLOTNAME.ranged === "Relic" ? "relic" : EMPTY_ART[key] || key; return DOLLART.empty[k] ? '<img alt="" src="' + DOLLART.empty[k] + '">' : ''; };
     const frame = (it, key) => '<span class="gfr' + (it ? ' q' + it.q : ' none') + '">' + (it ? (ICONS[it.ic] ? '<img alt="" src="' + ICONS[it.ic] + '">' : emptyPic(key)) : emptyPic(key)) + '</span>';
+    // (on the icon: the percent, "big" for a big upgrade; an empty slot shows the arrow alone, its name says Empty)
+    const badgeTxt = (x, cls) => { const t = gainTxt(x.o.c); return t === "empty slot" ? "" : '<b class="un' + cls + '">' + (t === "big upgrade" ? "big" : t) + '</b>'; };
     const tile = ([key, label, look]) => {
       if (look) return '<div class="gs look" aria-hidden="true"><span class="gic">' + frame(null, key) + '</span><span class="dt"><span class="sl">' + label + '</span></span></div>';
       const slot = pairOf(key);
@@ -2686,13 +2719,13 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       info[key] = { slot, label, w, b, sc };
       const has = w && w.id;
       // the game's green bag arrow + the gain, on the icon like a stack count; amber gain = later (level under the name)
-      const badge = b.now ? '<img class="ua" alt="" src="' + DOLLART.arrow + '"><b class="un">+' + b.now.g.toFixed(1) + '</b>' : b.later ? '<b class="un later">+' + b.later.g.toFixed(1) + '</b>' : '';
+      const badge = b.now ? '<img class="ua" alt="" src="' + DOLLART.arrow + '">' + badgeTxt(b.now, '') + '' : b.later ? badgeTxt(b.later, ' later') : '';
       const pair = has && w.pair ? w.pair.filter(Boolean) : null;
       const icons = pair && pair.length > 1 ? pair.map(x => frame(x, key)).join("") : frame(has ? (pair ? pair[0] : w) : null, key);
       const sub = (has ? sc.toFixed(1) + ' pts' : '') + (!b.now && b.later ? '<span class="lv">' + (has ? ' · ' : '') + 'better at ' + obtainLv(b.later.o.c) + '</span>' : '');
-      return '<button class="gs" type="button" data-k="' + key + '" aria-label="' + esc(label + ': ' + (has ? w.n : 'empty') + (b.now ? ', upgrade +' + b.now.g.toFixed(1) + ' now' : b.later ? ', +' + b.later.g.toFixed(1) + ' at level ' + obtainLv(b.later.o.c) : '')) + '">' +
+      return '<button class="gs" type="button" data-k="' + key + '" aria-label="' + esc(label + ': ' + (has ? w.n : 'empty') + (b.now ? ', upgrade now: ' + gainTxt(b.now.o.c) : b.later ? ', ' + gainTxt(b.later.o.c) + ' at level ' + obtainLv(b.later.o.c) : '')) + '">' +
         '<span class="gic">' + icons + badge + '</span>' +
-        '<span class="dt"><span class="sl">' + label + '</span><span class="nm ' + (has ? 'q' + w.q : 'none') + '">' + esc(has ? w.n : 'Empty') + '</span><span class="sc">' + sub + '</span></span></button>';
+        '<span class="dt"><span class="sl">' + label + '</span><span class="nm ' + (has ? 'q' + w.q : 'none') + '">' + (has ? namesOf(w, pair) : 'Empty') + '</span><span class="sc">' + sub + '</span></span></button>';
     };
     $("dollL").innerHTML = DOLL_L.map(tile).join("");
     $("dollR").innerHTML = DOLL_R.map(tile).join("");
@@ -2718,7 +2751,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const optSec = (x, worn, slot) => {
       const c = x.o.c;
       return '<div class="up-sec" tabindex="0" data-slot="' + slot + '" data-cid="' + c.id + '"><div class="tl">' + whenTag(c, x.o) + '</div>' +
-        itemHead(c, '<span class="tg">' + fmt1(x.g) + '</span>') + statsHtml(c, worn) + '</div>' +
+        itemHead(c, '<span class="tg">' + gainTxt(c) + '</span>') + statsHtml(c, worn) + '</div>' +
         '<div class="th">' + optHow(x.o) + '<span>Cost <b>' + (isFree(x.o) ? 'free' : coin(x.cost)) + '</b></span></div>' +
         '<div class="tacts"><span class="go">Click to go to it →</span><button class="btn tiny" type="button" data-got="' + c.id + '">I got this</button></div></div>';
     };
@@ -2775,7 +2808,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const keys = DOLL_L.concat(DOLL_R, DOLL_B).filter(x => !x[2]);
     $("minibar").innerHTML = '<span class="pct" title="Your gear vs the best you can get now">' + pct + '%</span><span class="sep"></span>' + keys.map(([k, label]) => {
       const d = info[k], w = d.w, has = w && w.id;
-      const t = label + ': ' + (has ? w.n : 'empty') + (d.b.now ? ' · upgrade ' + fmt1(d.b.now.g) + ' now' : d.b.later ? ' · +' + d.b.later.g.toFixed(1) + ' at level ' + obtainLv(d.b.later.o.c) : '');
+      const t = label + ': ' + (has ? w.n : 'empty') + (d.b.now ? ' · ' + gainTxt(d.b.now.o.c) + ' now' : d.b.later ? ' · ' + gainTxt(d.b.later.o.c) + ' at level ' + obtainLv(d.b.later.o.c) : '');
       return '<button class="mb' + (has ? ' q' + w.q : '') + '" type="button" data-k="' + k + '" aria-label="' + esc(t) + '">' + (has && ICONS[w.ic] ? '<img alt="" src="' + ICONS[w.ic] + '">' : '') + (d.b.now ? '<i class="now"></i>' : d.b.later ? '<i class="later"></i>' : '') + '</button>';
     }).join("") + '<span class="sep"></span><button class="topb" type="button" id="toTop">↑ Top</button>';
     $("minibar").querySelectorAll(".mb").forEach(b => {

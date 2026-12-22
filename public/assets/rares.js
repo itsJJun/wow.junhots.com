@@ -44,11 +44,11 @@
       var it = D.i[i], u = UPS[i];
       return '<li><a class="rr-la" href="/item/' + i + '/' + esc(it[3]) + '">' + ic(it[2], 'rr-lic', it[1]) + '<span class="q' + it[1] + 't">' + esc(it[0]) + '</span>' +
         (u && u.own ? '<em class="rr-up" title="An upgrade you already have: ' + esc(u.where) + '">▲ ' + esc(u.own) + (u.lv ? ' at level ' + u.lv : '') + '</em>'
-          : u ? '<em class="rr-up" title="' + (u.wi ? 'With your ' + esc(u.wi) + ': gear score the two add over the two-hander you hold' : 'Gear score it adds over what you wear in that slot (the same score as Gear upgrades)') + '">▲ ' + u.t + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
+          : u ? '<em class="rr-up" title="' + (u.wi ? 'With your ' + esc(u.wi) + ': how much better the two are than the two-hander you hold' : u.emp ? 'You wear nothing in this slot now' : 'How much better it is than what you wear in that slot (the same number as Gear upgrades)') + '">▲ ' + u.t + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
     }).join('') + '</ul>'
       : '<span class="rr-lsm">' + r[8].slice(0, 3).map(function (i) { var it = D.i[i]; return ic(it[2], 'rr-sic', it[1]); }).join('') +
         '<span class="rr-ln"><span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? ' <em>and ' + (r[8].length - 1) + ' more</em>' : '') + '</span>' +
-        (r[8].some(function (i) { return UPS[i] && !UPS[i].own && UPS[i].t[0] === '+'; }) ? '<b class="rr-upm" title="Drops an upgrade for you">▲ upgrade</b>'
+        (r[8].some(function (i) { return UPS[i] && !UPS[i].own && !UPS[i].emp; }) ? '<b class="rr-upm" title="Drops an upgrade for you">▲ upgrade</b>'
           : r[8].some(function (i) { return UPS[i] && !UPS[i].own; }) ? '<b class="rr-upm" title="Drops something for a slot you have empty">▲ empty slot</b>' : '') + '</span>';
   }
 
@@ -360,7 +360,7 @@
           var x = D.i[id][5]; if (!x || !SLOTS[x[3]]) return;
           for (var k in worn) if (worn[k].id === +id) return;   // (you wear it)
           var c = G.compare(it(id, { inv: x[3], c: x[4], s: x[5], st: x[0], dps: x[1], speed: x[2], r: x[7] || 0, cm: x[6] }), ctx), t = G.gainLabel(c);
-          if (t) UPS[id] = { t: t, lv: c.level || 0, wi: c.with ? c.with.nm : '' };
+          if (t) UPS[id] = { t: t, emp: c.empty, lv: c.level || 0, wi: c.with ? c.with.nm : '' };
         });
         return own(G);
       });
