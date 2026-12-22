@@ -820,6 +820,19 @@ def together_cases(root):
          'b:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() '
          'else C_QuestLog.AddQuestWatch(840); C_SuperTrack.SetSuperTrackedQuestID(840) end end)\n',
          P.format(ver=3), False, None),
+        # (Travel 1.12.72 22 Dec: it asks for JunhotsMap.WideView, which comes with Map 0.2.70; a set with the older Map is
+        # not a break, one with the new Map that lacks it is. member_since.json)
+        ('tg_later_member', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and type(P.Later) == "function" then P.Later() end end)\n',
+         P.format(ver=3), True, 'note:waits for it'),
+        ('tg_later_member_due', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and type(P.Later) == "function" then P.Later() end end)\n',
+         P.format(ver=3), True, 'has no Later'),
+        # (the addons' stopwatch is counted, not real time: 0.01 ms each time it is read)
+        ('tg_counted_clock', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local t = debugprofilestop(); for i = 1, 3e6 do end; '
+         'if JunhotsTgPartner and debugprofilestop() - t > 0.0101 then error("real clock") end; local P = JunhotsTgPartner; if P and type(P.Go) == "function" then P.Go() end end)\n',
+         P.format(ver=3), True, 'nowarn:real clock'),
         # (jj Gear 0.2.58 22 Dec: the Guide asks it at login; on a character with no save yet Gear's table was only made
         # at its own login. The stand-in called addons in a random order, so the gate said so once in four runs. Now
         # the order is fixed, and the login is played the other way round too. "Rev" so it loads after its partner)
@@ -847,7 +860,12 @@ def together_cases(root):
             d = pd
         out = os.path.join(root, name + '.json')
         cmd = [sys.executable, GATE, d, '--json', out, '--set', sd]
-        p = subprocess.run(cmd, capture_output=True, text=True)
+        env = dict(os.environ)
+        if name.startswith('tg_later_'):   # (the partner here is version 1)
+            env['JUNHOTS_MEMBER_SINCE'] = os.path.join(root, name + '-since.json')
+            with open(env['JUNHOTS_MEMBER_SINCE'], 'w') as f:
+                json.dump({'since': {'JunhotsTgPartner.Later': '1' if name.endswith('_due') else '1.2'}}, f)
+        p = subprocess.run(cmd, capture_output=True, text=True, env=env)
         try:
             r = json.load(open(out))
         except Exception:
@@ -858,6 +876,8 @@ def together_cases(root):
         if want and want.split(':')[0] in ('warn', 'nowarn'):
             kind, text = want.split(':', 1)
             ok = r['pass'] and (text in warns) == (kind == 'warn')
+        elif want and want.startswith('note:'):
+            ok = r['pass'] and want[5:] in p.stdout
         else:
             ok = (r['pass'] and p.returncode == 0) if want is None else (not r['pass'] and want.lower() in errs.lower())
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{p.stdout}'))
@@ -954,6 +974,31 @@ STOP_READ = {
 }
 
 
+STOP_WIDE = """
+local wide = CreateFrame("Frame", nil, WorldMapFrame)
+wide:SetPoint("TOPLEFT", WorldMapFrame.ScrollContainer, "TOPLEFT", -500, 300); wide:SetSize(4008, 2672); wide:Hide()
+WorldMapFrame.ScrollContainer:HookScript("OnMouseWheel", function() wide:Show() end)
+WorldMapFrame:HookScript("OnHide", function() wide:Hide() end)
+JunhotsMap = { WideView = function() if wide:IsVisible() then return { frame = wide, map = 1414, scale = 1, level = 9 } end end }
+"""
+# (what the two do on it: a mark each on the step, at x, y of the wide view's map; {off} shifts it)
+STOP_ON_WIDE = """
+do
+  local f
+  C_Timer.NewTicker(0.2, function()
+    local w = JunhotsMap and JunhotsMap.WideView and JunhotsMap.WideView()
+    if not w then if f then f:Hide() end return end
+    f = f or {make}
+    f.st = {{ g = 1, place = {{ wx = -100, wy = -4700 }} }}
+    local _, v = C_Map.GetMapPosFromWorldPos(1, CreateVector2D(-100, -4700), w.map)
+    local x, y = v:GetXY()
+    f:SetSize(22, 22); f:ClearAllPoints(); f:SetPoint("CENTER", w.frame, "TOPLEFT", x * w.frame:GetWidth() + {off}, -y * w.frame:GetHeight()); f:Show()
+  end)
+end
+"""
+WIDE_PIN, WIDE_LINE = 'CreateFrame("Button", nil, w.frame)', 'w.frame:CreateTexture(nil, "OVERLAY")'
+
+
 def stop_cases(root):
     """together.py --stop-on-map on a tiny Guide, Map and Travel: the step's mark is there, on its spot, and moves on."""
     cases = [
@@ -970,6 +1015,12 @@ def stop_cases(root):
         ('tg_stop_vendor_off_spot', 'ok', 'vendor:pin:SetPoint("CENTER", c, "TOPLEFT", 40, -40)'),
         # (the Guide makes its pin inside the map's OnShow, right after the Map's code ran: still the Guide's)
         ('tg_stop_vendor_onshow', 'ok', 'vendor:'),
+        # (jj Map 0.2.70 22 Dec: the first scroll opens a view over the page the Guide and an older Travel draw on: every
+        # stop and the route line vanished with Guide 0.3.157)
+        ('tg_stop_wide_ok', 'ok', 'wide:0:0:'),
+        ('tg_stop_wide_no_pin', 'ok', 'wide:-:0:nor the Guide\'s numbered pin is there'),
+        ('tg_stop_wide_no_line', 'ok', 'wide:0:-:Travel draws nothing there'),
+        ('tg_stop_wide_off_spot', 'ok', 'wide:60:0:nearest mark of JunhotsGuide is 60 px'),
         # (only without Travel: the pin must not need it)
         ('tg_stop_vendor_needs_travel', 'ok', 'vendor:pin:SetShown(JunhotsTravel ~= nil)'),
     ]
@@ -986,13 +1037,23 @@ def stop_cases(root):
             guide = STOP_VENDOR.replace('{then}', brk)
             if name.endswith('_onshow'):
                 guide = guide.replace('C_Timer.NewTicker(0.2, function()', 'WorldMapFrame:HookScript("OnShow", function()')
+        travel, tmap = STOP_TRAVEL, STOP_MAP.replace('{read}', STOP_READ[read])
+        wide = want.split(':', 3)[1:] if want and want.startswith('wide:') else None
+        if wide:
+            guide, tmap = STOP_VENDOR.replace('{then}', ''), tmap + STOP_WIDE
+            if wide[0] != '-':
+                guide += STOP_ON_WIDE.format(make=WIDE_PIN, off=wide[0])
+            if wide[1] != '-':
+                travel += STOP_ON_WIDE.format(make=WIDE_LINE, off=wide[1])
         make(sd, 'JunhotsGuide', {'Core.lua': guide})
-        make(sd, 'JunhotsTravel', {'Core.lua': STOP_TRAVEL})
-        make(sd, 'JunhotsMap', {'Core.lua': STOP_MAP.replace('{read}', STOP_READ[read])})
+        make(sd, 'JunhotsTravel', {'Core.lua': travel})
+        make(sd, 'JunhotsMap', {'Core.lua': tmap})
         p = subprocess.run([sys.executable, tool, '--stop-on-map', sd], capture_output=True, text=True)
         out = p.stdout
         if want == 'far':
             ok = p.returncode == 0 and 'too far from where' in out
+        elif wide:
+            ok = (p.returncode == 1 and wide[2] in out) if wide[2] else (p.returncode == 0 and out.count('wide view too, scrolled in and out') == 2)
         elif brk == '':
             ok = p.returncode == 0 and out.count('numbered pin is on its spot') == 2
         elif brk:
@@ -1037,7 +1098,7 @@ def main():
         bad += stop_cases(root)
         bad += accent_cases(root)
         bad += kit_cases(root)
-    n = len(CASES) + 4 + 13 + 2 + 8 + 10 + 3 + 5
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 3 + 5
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
