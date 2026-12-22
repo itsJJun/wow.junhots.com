@@ -1054,7 +1054,7 @@
         var when = +v.time ? new Date(v.time * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
         $('.ws-eb', top).textContent = 'Your character';
         $('.ws-h', top).textContent = (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls;
-        $('.ws-lead', top).textContent = [spn, when && (v.tm ? 'transmog' : 'gear') + ' from your game files, ' + when].filter(Boolean).join(' · ');
+        $('.ws-lead', top).textContent = [spn, when && (v.tm ? 'your transmog, ' : 'gear from your game files, ') + when].filter(Boolean).join(' · ');
         $('canvas', box).setAttribute('aria-label', 'Your character wearing your ' + (v.tm ? 'transmog' : 'gear') + '. Drag to turn.');
         box.hidden = false; top.classList.add('has-char');
         var st = $('.ws-start'); if (st) $('.ws-top-main', top).appendChild(st);

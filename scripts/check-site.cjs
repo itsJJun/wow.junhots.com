@@ -3340,7 +3340,7 @@ print(json.dumps([
     await until(pg, async () => got.some(g => /lp\//.test(g)), 15000);
     const lead = await pg.evaluate(() => (document.querySelector('.ws-top.has-char .ws-lead') || {}).textContent || '');
     const okNet = got.some(g => /^200 looks\.json/.test(g)) && got.some(g => /^200 lp\//.test(g)) && !got.some(g => !/^200 /.test(g));
-    okNet && /transmog from your game files/.test(lead) ? ok('transmog', '/', `transmog look drawn from its pack (${got.join(', ')}); "${lead}"`) :
+    okNet && /your transmog, /.test(lead) && !/from your game files/.test(lead) ? ok('transmog', '/', `transmog look drawn from its pack (${got.join(', ')}); "${lead}"`) :
       fail('transmog', '/', 'transmog not drawn: ' + JSON.stringify({ got, lead }));
     pg.errs.length ? fail('transmog', '/', pg.errs.join(' | ')) : ok('transmog', '/', 'no script errors');
     await pg.context().close();

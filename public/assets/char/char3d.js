@@ -124,6 +124,8 @@
       return cache['m' + fid] || (cache['m' + fid] = part(dm || {}, 'm' + fid).then(function (ab) { return ab ? unpack(ab) : pack(base + 'm/' + fid + '.bin'); }).then(function (meta) {
         var ms = mesh(meta.part(0), 0, meta.nv, meta.ni, meta.q), M = vao(ms.P, ms.N, ms.T, ms.I, false);
         M.draws = meta.draws; M.fixed = {};
+        M.bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];   // its own box, so the camera can fit big shoulders, horns and weapons
+        for (var i = 0; i < ms.P.length; i += 3) for (var k = 0; k < 3; k++) { M.bb[k] = Math.min(M.bb[k], ms.P[i + k]); M.bb[3 + k] = Math.max(M.bb[3 + k], ms.P[i + k]); }
         return Promise.all(meta.draws.map(function (d) {
           if (d.tex === 'i' || M.fixed[d.tex]) return null;
           M.fixed[d.tex] = true;
@@ -216,6 +218,12 @@
         gl.drawElements(gl.TRIANGLES, d.count, M.it, d.start * M.isz);
       });
     }
+    // a worn model's matrix: its attachment point on the posed body
+    function partM(p, G) {
+      var A = body.meta.att[p.at], o = A[0] * 12, m = ID4.slice();
+      for (var i = 0; i < 3; i++) { m[i] = G[o + i]; m[4 + i] = G[o + 3 + i]; m[8 + i] = G[o + 6 + i]; m[12 + i] = G[o + i] * A[1] + G[o + 3 + i] * A[2] + G[o + 6 + i] * A[3] + G[o + 9 + i]; }
+      return m;
+    }
     function frame(now) {
       if (st.dead) return;
       requestAnimationFrame(frame);
@@ -236,8 +244,26 @@
         meta.draws.forEach(function (d) { if (!on0.has(d.geoset)) return; for (var i = d.start; i < d.start + d.count; i++) { var v = body.idx[i] * 3; for (var k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], S.P[v + k]); bb[3 + k] = Math.max(bb[3 + k], S.P[v + k]); } } });
         body.pbox = bb;
       }
-      var b = body.pbox, hgt = (b[5] - b[2]) * 1.26, cz = b[2] + (b[5] - b[2]) * 0.53, fov = 0.5, a = w / h;
-      var dist = Math.max(hgt / 2 / Math.tan(fov / 2), (b[4] - b[1]) * 0.75 / a / Math.tan(fov / 2)) * 1.02;
+      // worn models (shoulders, helm, weapons) can stick out past the body: fit them too (21 Dec, transmog: Felheart horns
+      // were cut off). Plain gear keeps the old framing: room of 16% of the body above the head, 10% under the feet.
+      if (!look.box) {
+        var u = body.pbox.slice();
+        look.parts.forEach(function (p) {
+          var m = partM(p, G), q = p.M.bb; if (!q || q[0] > q[3]) return;
+          for (var n = 0; n < 8; n++) {
+            var x = q[n & 1 ? 3 : 0], y = q[n & 2 ? 4 : 1], z = q[n & 4 ? 5 : 2];
+            for (var i = 0; i < 3; i++) { var t = m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]; u[i] = Math.min(u[i], t); u[3 + i] = Math.max(u[3 + i], t); }
+          }
+        });
+        look.box = u;
+      }
+      var b = body.pbox, u = look.box, H = b[5] - b[2], top = Math.max(b[5] + H * 0.16, u[5] + H * 0.04), bot = b[2] - H * 0.10;
+      var hgt = top - bot, cz = (top + bot) / 2, fov = 0.5, a = w / h;
+      var wide = Math.max(b[4] - b[1], Math.min(u[4] - u[1], u[3] - u[0]));
+      var dist = Math.max(hgt / 2 / Math.tan(fov / 2), wide * 0.75 / a / Math.tan(fov / 2)) * 1.02;
+      // a model nearer the camera than the body's middle looks bigger: keep its top in view at any turn
+      var r = Math.max(Math.abs(u[0]), Math.abs(u[3]), Math.abs(u[1]), Math.abs(u[4]));
+      if (u[5] > b[5]) dist = Math.max(dist, r + (u[5] + H * 0.04 - cz) / Math.tan(fov / 2));
       var c = Math.cos(st.yaw), s = Math.sin(st.yaw);
       gl.useProgram(pr); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.tex, 0);
       gl.uniformMatrix4fv(U.mvp, false, mul(persp(fov, a, 0.1, 100), [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, -cz, -dist, 1]));
@@ -247,9 +273,7 @@
         if (pass) { gl.enable(gl.BLEND); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); }
         gl.uniformMatrix4fv(U.bm, false, ID4); draw(body.M, meta.draws, bt, pass);
         look.parts.forEach(function (p) {
-          var A = meta.att[p.at], o = A[0] * 12, m = ID4.slice();
-          for (var i = 0; i < 3; i++) { m[i] = G[o + i]; m[4 + i] = G[o + 3 + i]; m[8 + i] = G[o + 6 + i]; m[12 + i] = G[o + i] * A[1] + G[o + 3 + i] * A[2] + G[o + 6 + i] * A[3] + G[o + 9 + i]; }
-          gl.uniformMatrix4fv(U.bm, false, m);
+          gl.uniformMatrix4fv(U.bm, false, partM(p, G));
           draw(p.M, p.M.draws, function (d) { return d.tex === 'i' ? p.tex : p.M.fixed[d.tex]; }, pass);
         });
       });
