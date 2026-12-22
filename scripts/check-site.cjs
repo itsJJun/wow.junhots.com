@@ -42,6 +42,7 @@
 //            formulas, Craft finder's recipes and sale speed, "of the Bear" gear stood still for a month); live: the prices are under a day old
 //   soldbest a craft is only "best" when its sales are known, and its profit counts from the usual price, not one lone listing above it:
 //            Craft finder, recipe pages and the Recipes list; the opened recipe says one thing about its sales (22 Dec, board)
+//   slowprices  prices held back 15 s, or failing once: no November price or ranking on 13 pages, the page says so and fills in (22 Dec, board)
 //   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
@@ -4664,6 +4665,69 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       await pg.click('#hqList [data-s="pf"]'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList td.pf.may')), 20000);
       const r = await pg.evaluate(() => { const R = [...document.querySelectorAll('#hqList tbody tr')].map(e => [e.querySelector('.hd-la span').firstChild.textContent, e.querySelector('.pf').className.replace('num pf ', '')]); return { first: R.slice(0, 5), may: R.filter(x => x[1] === 'may').map(x => x[0]), up: R.findIndex(x => x[1] === 'may') > R.map(x => x[1]).lastIndexOf('up') }; });
       said(p, r.first[0] && r.first[0][0] === nm(GOOD) && r.up && [UN, zero, STUCK].every(i => r.may.includes(nm(i))), r, 'highest profit first starts with a craft that sells; the unsure ones are grey and stand after them'); await pg.context().close();
+    }
+  }
+
+  // ---- slowprices: on slow internet a page waits for today's prices (22 Dec, board: Craft finder gave up after 8 s and ranked with the
+  // prices of 23 Nov, "Mooncloth first"). The answer is held back 15 s, or fails once: no page may show a price, a ranking or a November
+  // date meanwhile; it says when prices can't be reached, and fills in by itself or with Try again. Only the days behind the prices late:
+  // prices show, a craft's sales are "Loading", never "May not sell". (With no price server at all, a plain copy of the site, pages keep their own.) ----
+  console.log('slowprices: slow or failed prices never bring old ones back');
+  {
+    const P1 = 7777, now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400);
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
+    const ids = [...new Set(Object.values(RI).flatMap(v => [v[8]].concat((v[10] || []).map(a => a[0]))))].filter(i => i > 0);
+    const bz = '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'i,' + i + ',' + P1 + ',50,9').join('\n') + '\n';
+    const hr = ids.map(i => 'h,' + i + ',' + [6, 5, 4, 3, 2, 1, 0].map(b => (day - b) + ':' + P1 + ':' + P1 + ':50:::12.5' + (b ? '' : ':' + P1 + ':' + P1 + ':432:' + P1)).join(';')), bh = '#' + now + ',113,' + hr.length + '\n' + hr.join('\n') + '\n';
+    const ALLP = ['tailoring-finder/', 'gear-upgrades/', 'profession-leveling/', 'mat-timing/', 'enchants/', 'vendor-flips/', 'farm-finder/', 'sell-spare-mats/', 'auction-house/', 'item/2589', 'recipe/2385', 'recipe/', 'gathering-map/'];
+    const TOOL = p => ALLP.indexOf(p) < 8, NOTE = 'Today\'s prices can\'t be reached right now.';
+    // open(page, how): how.p / how.h (prices / the days behind them) = 'hold' until free(), or 'fail' until free()
+    const open = async (p, how) => {
+      const pg = await newPage(); let free; const freed = new Promise(r => { free = r; }); let isFree = false; freed.then(() => { isFree = true; });
+      await pg.addInitScript(() => { try { localStorage.setItem('wf-sell-mats', JSON.stringify({ at: Date.now() - 9e8, src: 'x', hasHave: true, route: [], rows: [{ id: '4306', n: 'Silk Cloth', ic: '', h: 20, nd: 0, spare: 20, vs: 150, ah: 900, where: 'ah', each: 900, tot: 18000 }] })); localStorage.setItem('tailor-finder-v1', JSON.stringify({ prof: 'tailoring', affordOnly: false, hideLoss: false })); } catch (e) {} });
+      await pg.route(/\/api\/(bliz|blizh|blizhs|fah|ah|sfx)(\/|\?|$)/, async r => {
+        const u = new URL(r.request().url()).pathname; if (/^\/api\/(fah|ah|sfx|bliz\/)/.test(u)) return r.fulfill({ status: 404, body: '' });
+        const m = u === '/api/bliz' ? how.p : how.h;
+        if (m === 'fail' && !isFree) return r.fulfill({ status: 503, body: 'busy' });
+        if (m === 'hold') await freed;
+        const n = (/^\/api\/blizhs\/[^/]+\/(\d+)$/.exec(u) || [])[1];
+        return r.fulfill({ status: 200, contentType: 'text/plain', body: u === '/api/bliz' ? bz : n !== undefined ? '#' + now + ',113,1\n' + hr.filter(l => +l.split(',')[1] % 100 === +n).join('\n') + '\n' : bh }).catch(() => {});
+      });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); return { pg, free: () => free() };
+    };
+    // what stands on the page: coins (a tool page has none before its prices), 77s 77c, November (the census has its own date), the notice
+    const see = pg => pg.evaluate(() => {
+      const m = document.querySelector('main:not(.ws-shell), .wrap, .ah, .gm') || document.body, t = m.innerText.replace(/\s+/g, ' ');
+      const nov = t.replace(/(census|since|on|per level,|characters,) (Nov \d+|\d+ Nov)/g, '').replace(/\d+ Nov, the others/g, '').match(/.{0,24}\b(Nov \d+|\d+ Nov)\b.{0,12}/), b = document.querySelector('.ws-nopx');
+      return { coins: [...m.querySelectorAll('.coin')].filter(e => e.getClientRects().length && !e.closest('[data-npc]')).length, p77: (t.match(/77s ?77c/g) || []).length, nov: nov && nov[0], note: b && b.innerText.replace(/\s+/g, ' '), words: t.slice(0, 200) };
+    });
+    const m11 = [0, 8].some(b => new Date(Date.now() - b * 864e5).getUTCMonth() === 10);
+    const bare = (p, r) => (TOOL(p) && r.coins ? [r.coins + ' prices stand on the page'] : []).concat(!m11 && r.nov ? ['"' + r.nov + '"'] : [], r.p77 ? ['prices before they came'] : []);
+    const filled = (p, pg) => until(pg, () => pg.evaluate(tool => { const m = document.querySelector('main:not(.ws-shell), .wrap, .ah, .gm') || document.body; return !document.querySelector('.ws-wait, .ws-nopx') && (tool ? [...m.querySelectorAll('.coin')].some(e => e.getClientRects().length) : /77\s*s?\s*77/.test(m.innerText)); }, TOOL(p)), 40000);
+    const said = (p, bad, pg, what) => { bad = bad.concat(pg.errs || []); return bad.length ? fail('slowprices', '/' + p, bad.join(' | ').slice(0, 500)) : ok('slowprices', '/' + p, what); };
+    const four = async (L, f) => { const q = L.slice(); await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) await f(q.shift()); })); };
+    await four(ALLP, async p => {   // held back 15 s
+      const { pg, free } = await open(p, { p: 'hold', h: 'hold' }), bad = [];
+      for (const s of [3, 9, 15]) { await pg.waitForTimeout(s === 3 ? 3000 : 6000); const r = await see(pg), b = bare(p, r); if (b.length) { bad.push('after ' + s + ' s: ' + b.join(', ')); break; } if (r.note) { bad.push('gave up after ' + s + ' s'); break; } }
+      free(); if (!await filled(p, pg)) bad.push('did not fill in when the prices came: ' + (await see(pg)).words);
+      said(p, bad, pg, 'held back 15 s: no old price meanwhile, then today\'s'); await pg.context().close();
+    });
+    await four(ALLP, async p => {   // fails once
+      const { pg, free } = await open(p, { p: 'fail', h: 'fail' }), bad = [];
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-nopx')), 15000); await pg.waitForTimeout(900);
+      const r = await see(pg); if (!r.note || !r.note.startsWith(NOTE) || !/Try again/.test(r.note)) bad.push('does not say that prices can\'t be reached: ' + r.note);
+      bad.push(...bare(p, r)); free(); await pg.click('.ws-nopx button').catch(() => bad.push('no Try again'));
+      if (!await filled(p, pg)) bad.push('Try again did not fill it in: ' + (await see(pg)).words);
+      said(p, bad, pg, 'fails once: says so, no old price, Try again brings today\'s'); await pg.context().close();
+    });
+    {   // only the days behind the prices are late
+      const p = 'tailoring-finder/', { pg, free } = await open(p, { h: 'hold' }), bad = [];
+      if (!await until(pg, () => pg.evaluate(() => !document.querySelector('.ws-wait') && document.querySelectorAll('#rows tr[data-id]').length > 5), 15000)) bad.push('waits for more than the prices');
+      const look = () => pg.evaluate(() => ({ tags: [...new Set([...document.querySelectorAll('#rows .mv')].map(e => e.innerText))], grp: [...document.querySelectorAll('#rows tr.grp')].map(e => e.innerText).join(' '), picks: document.querySelectorAll('#picks .pick').length, said: document.querySelector('#picks').innerText, prof: !!document.querySelector('#rows .coin') }));
+      const a = await look(); if (a.tags.join() !== 'Loading' || /May not sell/.test(a.grp) || a.picks || !/Loading/.test(a.said) || !a.prof) bad.push(JSON.stringify(a));
+      free(); await until(pg, () => pg.evaluate(() => !/Loading/.test(document.querySelector('#rows').innerText + document.querySelector('#picks').innerText)), 20000);
+      const b = await look(); if (b.tags.includes('Loading') || /Loading/.test(b.said)) bad.push('still ' + JSON.stringify(b));
+      said(p, bad, pg, 'sales late: today\'s prices show, sales say Loading, and fill in'); await pg.context().close();
     }
   }
 
