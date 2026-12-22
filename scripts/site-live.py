@@ -7,7 +7,9 @@ scripts/check-site.cjs against the live site.
 
 Run: python3 scripts/site-live.py [<base commit>]   (default HEAD^; LIVE_BASE=<url> to check another site)
 """
-import hashlib, os, re, subprocess, sys, time, urllib.request
+import hashlib, os, subprocess, sys, time, urllib.request
+
+from live_html import as_merged   # without what Cloudflare and our Worker add to a page
 
 SITE = os.environ.get('LIVE_BASE', 'https://wow.junhots.com/').rstrip('/') + '/'
 WAIT, EVERY, MOST = int(os.environ.get('LIVE_WAIT', 45 * 60)), 30, 12
@@ -17,12 +19,8 @@ def git(*a):
     return subprocess.run(['git', *a], capture_output=True, text=True, check=True).stdout
 
 
-# Cloudflare Web Analytics adds its beacon to HTML it serves to browsers: not part of what we merged
-BEACON = re.compile(rb'<script[^>]*static\.cloudflareinsights\.com[^>]*></script>\n?')
-
-
 def same(body):
-    return hashlib.sha256(BEACON.sub(b'', body)).hexdigest()
+    return hashlib.sha256(as_merged(body)).hexdigest()
 
 
 def url(path):   # public/x/index.html -> /x/   public/a/b.js -> /a/b.js
