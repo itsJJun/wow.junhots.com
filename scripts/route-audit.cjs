@@ -16,7 +16,8 @@
 //   [too high]     picked up below the level the game asks for
 //   [grey]         picked up when it is already grey (next to no XP); a dungeon quest only says so (kept on purpose)
 //   [order]        done or handed in before it is picked up, or handed in before its objective line
-//   [log full]     more than 40 quests in your log at once (the game's limit on WoW Forever)
+//   [log full]     more than 40 quests in your log at once (the game's limit on WoW Forever); a quest that hangs on a
+//                  random drop you will most likely not have (s.rd, under 50%) is not counted
 //   [no place]     a pickup or hand-in line with no place to go, or a quest the game data doesn't have
 //   [come back]    a pickup or hand-in the route could do on an earlier visit to the same NPC, and that later visit
 //                  is a trip of its own (nothing else to do there). Jun 3 Dec: sent back to Jes'rimon in Orgrimmar
@@ -91,7 +92,7 @@ function audit(R) {
       const all = x[10] || [], one = x[11] || [], by = p => tin[p] != null && tin[p] < i;
       all.filter(p => !by(p)).forEach(p => bad('pre-quest', i, s.q, 'needs ' + name(p) + ' (' + p + ') first' + (tin[p] != null ? ': handed in later, line ' + tin[p] : ': not on the route')));
       if (one.length && !one.some(by)) bad('pre-quest', i, s.q, 'needs one of ' + one.map(p => name(p) + ' (' + p + ')').join(', ') + ' first');
-      log.add(s.q); if (log.size > logPeak) { logPeak = log.size; logAt = i; }
+      if (!(s.rd && s.rd[1] > 0 && s.rd[1] < 50)) log.add(s.q); if (log.size > logPeak) { logPeak = log.size; logAt = i; }
     }
     if (s.t === 'do' && (firstAcc[s.q] == null || firstAcc[s.q] > i) && !s.rd) bad('order', i, s.q, 'objective before the pickup');
     if (s.t === 'turnin') {

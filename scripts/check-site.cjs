@@ -1358,7 +1358,7 @@ print(json.dumps([
       !cut.length ? ok('edges', '/gathering-map/ @' + w, 'every herb name whole beside its price') : fail('edges', '/gathering-map/ @' + w, 'cut: ' + cut.join(', ')); }
     if (w === 1100) for (const [p, s] of [['enchants/', '.tablebox'], ['level-route/', '#side'], ['world-map/', '.wm-side']]) { await pg.goto(BASE + p, { waitUntil: 'load' });
       await until(pg, () => pg.evaluate(s => { const l = document.querySelector(s); return !!l && l.scrollHeight > l.clientHeight + 60; }, s), 30000); const e = [];
-      for (const y of [0, 1e6]) { await pg.evaluate(([s, y]) => { document.querySelector(s).scrollTop = y; }, [s, y]); await pg.waitForTimeout(250); e.push(await pg.evaluate(s => Math.round(+getComputedStyle(document.querySelector(s), '::after').opacity), s)); }
+      for (const [y, want] of [[0, 1], [1e6, 0]]) { let got; await until(pg, async () => (got = await pg.evaluate(([s, y]) => { const l = document.querySelector(s); l.scrollTop = y; return Math.round(+getComputedStyle(l, '::after').opacity); }, [s, y])) === want, 4000); e.push(got); }
       e.join() === '1,0' ? ok('edges', '/' + p + ' @' + w, 'its long list fades at the end where more is hidden') : fail('edges', '/' + p + ' @' + w, 'end fade at start, end: ' + e.join()); }
     // both continents: nothing of the map's own buttons stands on a continent's name
     for (const p of ['gathering-map/', 'world-map/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => { const t = document.querySelector('.gm-map .gm-cn'); return !!t && t.getBoundingClientRect().width > 20; }), 20000); await pg.waitForTimeout(500);

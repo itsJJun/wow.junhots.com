@@ -178,6 +178,30 @@ def a_dungeon_door_right():
     return bad[:20] + (['... %d more' % (len(bad) - 20)] if len(bad) > 20 else [])
 
 
+def a_inside_part():
+    """A quest with a part that is only found inside a dungeon has a line on that dungeon's visit, after its pickup and
+    before its hand-in. Until 22 Dec every route handed Blueleaf Tubers in with only its three parts from Ratchet, and
+    Warlocks handed The Orb of Soran'ruk in without Shadowfang Keep. scripts/data/quest-inside.json: what is inside."""
+    IN, bad = json.load(open(os.path.join(ROOT, 'scripts/data/quest-inside.json')))['q'], []
+    for rid, r in routes(False):
+        acc, tin, ins = {}, {}, {}
+        for i, s in enumerate(r['steps']):
+            q = str(s.get('q'))
+            if q not in IN:
+                continue
+            if s['t'] == 'accept':
+                acc.setdefault(q, i)
+            elif s['t'] == 'turnin':
+                tin[q] = i
+            elif s['t'] == 'do' and s.get('in'):
+                ins.setdefault(q, []).append((i, s.get('dun')))
+        for q, t in tin.items():
+            for d in IN[q]:
+                if not any(acc.get(q, -1) < i < t and n in d.split('|') for i, n in ins.get(q, [])):
+                    bad.append('%s: quest %s is handed in with no line inside %s' % (rid, q, d.replace('|', ' or ')))
+    return bad
+
+
 def a_dungeon_item_pickup():
     """A quest that starts from an item found in a dungeon can only be picked up on that dungeon's visit: next to the
     visit's own lines, and after them when a boss drops it (The Unsent Letter, 373: Edwin VanCleef). On 22 Dec most Alliance
@@ -232,7 +256,7 @@ def a_start_area_first():
 
 ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
           'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right,
-          'start-area-first': a_start_area_first, 'dungeon-item-pickup': a_dungeon_item_pickup}
+          'start-area-first': a_start_area_first, 'dungeon-item-pickup': a_dungeon_item_pickup, 'inside-part': a_inside_part}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:

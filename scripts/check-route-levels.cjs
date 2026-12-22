@@ -6,7 +6,8 @@
 //           times quests by the line's level: routes ran 2 to 6 levels ahead of the real one until this check)
 // XP counted: each hand-in's quest XP (less when the quest is far below you) and the monsters its objective makes you
 // kill (scripts/data/quest-kills.json), never more of them than fit in its objective time at 42 s each. No other kills,
-// no rested XP: a real player is at this level or above it. Those two (42 s, the kill XP formula) are assumptions until
+// no rested XP. A quest that hangs on a random monster drop (s.rd, scripts/route-dropflag.cjs) counts times its chance, as the page
+// and the Guide do: a real player is at this level or above it. Those two (42 s, the kill XP formula) are assumptions until
 // they are checked against recorded play; the XP per level is the game's own table (LevelExperience, 1.60.1.71309).
 //   node scripts/check-route-levels.cjs [route ids, comma separated]      env: V=1 lists every problem, DIR=<routes dir>
 const fs = require('fs'), path = require('path');
@@ -20,10 +21,10 @@ const xpf = d => d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d === 8 ? 0.4 : d 
 function levels(R) {   // level at each line, before it is done; at: after it
   let lvl = 1, xp = 0; const lv = () => lvl >= 60 ? 60 : lvl + xp / XPL[lvl], did = new Set(), killed = new Set(), out = [];
   const add = v => { xp += v; while (lvl < 60 && xp >= XPL[lvl]) { xp -= XPL[lvl]; lvl++; } };
-  R.steps.forEach((s, i) => { const o = out[i] = { int: lvl, before: lv() }, x = QA[s.q];
+  R.steps.forEach((s, i) => { const o = out[i] = { int: lvl, before: lv() }, x = QA[s.q], c = s.rd && s.rd[1] > 0 ? s.rd[1] / 100 : 1;
     if (s.q && (s.t === 'do' || s.t === 'turnin')) { const K = KQ[s.q];
-      if (K && !killed.has(s.q) && (s.t === 'do' || !did.has(s.q))) { killed.add(s.q); const n = K.reduce((a, k) => a + k[2], 0), f = n ? Math.min(1, ((x && x[20]) || 0) / KILLS / n) : 0; add(Math.round(K.reduce((a, k) => a + k[2] * f * mobxp(lvl, k[0], k[1]), 0))); }
-      if (s.t === 'do') did.add(s.q); else if (x) add(Math.round((x[17] || 0) * xpf(lvl - (x[1] > 0 ? x[1] : lvl)))); }
+      if (K && !killed.has(s.q) && (s.t === 'do' || !did.has(s.q))) { killed.add(s.q); const n = K.reduce((a, k) => a + k[2], 0), f = n ? Math.min(1, ((x && x[20]) || 0) / KILLS / n) : 0; add(Math.round(c * K.reduce((a, k) => a + k[2] * f * mobxp(lvl, k[0], k[1]), 0))); }
+      if (s.t === 'do') did.add(s.q); else if (x) add(Math.round(c * (x[17] || 0) * xpf(lvl - (x[1] > 0 ? x[1] : lvl)))); }
     o.after = lv(); });
   return out; }
 function check(R) {
