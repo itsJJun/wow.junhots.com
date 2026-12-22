@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-22",
+    "kind": "new",
+    "title": "Your character on Home now wears your transmog",
+    "text": "With jj Snapshot 1.20, the 3D character on Home shows what you look like in game: your transmog, hidden slots and your character's body. Weapons with their own artwork now show too.",
+    "image": "/assets/updates/2026-12-22-transmog.webp",
+    "link": "/setup/",
+    "linkText": "Get jj Snapshot 1.20"
+  },
+  {
     "date": "2026-12-21",
     "kind": "new",
     "title": "The site is now jjWoW, the addons are jj Guide, jj Map and friends",
