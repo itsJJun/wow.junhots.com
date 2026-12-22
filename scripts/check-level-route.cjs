@@ -109,7 +109,7 @@ const HOOK = `
         var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; }), bad = null;
         for (var k = 0; k < Math.min(inB.length, exp.length) && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
         if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
-        if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });
+        if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0 || s.rd && qs.indexOf(s.rd[0]) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });   // (or of the drop quest ticked: its next quests show once you have it; CI 22 Dec, Night Elf Hunter 14, The Collector -> Manhunt)
         if (!bad) bad = objFirst(A);
         if (bad) out.push([lab, bad, 'before: ' + B.slice(0, 12).map(nm).join(' / ') + ' || after: ' + A.slice(0, 12).map(nm).join(' / ')]);
         B = A;
@@ -146,12 +146,14 @@ const HOOK = `
           // with the quest line that held it, like a finished stop; it is compared as usual while it stays. CI 14 Dec,
           // Human Hunter 14: the hand-in of WANTED: Jai'vhanel at Auberdine counts its pickup done, and stop 1 Auberdine
           // had only the Auberdine flight path left)
-          var fpLeft = function (g, A) { var x = ST(g); return A.indexOf(g) < 0 && hereStop && x.gi < hereStop.gi && x.rows.every(function (r) { return isDone(r) || r.k === 'fp' || r.k === 'step' && (r.s.t === 'fp' || r.s.t !== 'note' && stepsOf(r).every(rdOff)); }); };
+          // (... and on a trip back, a stop before where you left off: CI 22 Dec, Troll Shaman 14, Border Crossings ticked at
+          // the Sepulcher flight master moved where you left off on to The Sepulcher, the flight path line stayed behind)
+          var fpLeft = function (g, A) { var x = ST(g); return A.indexOf(g) < 0 && hereStop && x.gi < (pick && skipStop ? Math.max(hereStop.gi, skipStop.gi) : hereStop.gi) && x.rows.every(function (r) { return isDone(r) || r.k === 'fp' || r.k === 'step' && (r.s.t === 'fp' || r.s.t !== 'note' && stepsOf(r).every(rdOff)); }); };
           var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)) && !fpLeft(g, A) && (pick && skipStop || hfB.indexOf(g) < 0); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
           var n = Math.min(inB.length, exp.length), bad = null;
           for (var k = 0; k < n && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
           if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
-          if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });
+          if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0 || s.rd && qs.indexOf(s.rd[0]) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });   // (or of the drop quest ticked: its next quests show once you have it; CI 22 Dec, Night Elf Hunter 14, The Collector -> Manhunt)
           if (bad) out.push([nm(g0), lab, bad, 'before: ' + B.slice(0, 8).map(nm).join(' / ') + ' || after: ' + A.slice(0, 8).map(nm).join(' / ')]);
           restore();
           var B2 = list(); if (!bad && (B2.length !== B.length || B2.some(function (x, k) { return x !== B[k]; }))) out.push([nm(g0), lab, 'untick did not bring the list back']);
