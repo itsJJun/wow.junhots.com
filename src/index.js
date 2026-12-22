@@ -256,6 +256,11 @@ const worker = {
         }
         return json({ error: 'No prices yet.' }, 404);
       }
+      // Home's "right now" list: a house's most traded materials with their price now, usual price and 14 day line (JSON, ~3 KB)
+      if (p === '/api/blizm' && request.method === 'GET') {
+        const hs = parseHouse(url.searchParams.get('h') || 'us-113');
+        return (hs && await section(env, 'm', hs[0], hs[1])) || json({ error: 'No prices yet.' }, 404, { 'cache-control': 'public, max-age=60' });
+      }
       // one shard of a house's history: /api/blizhs/us-113/42 = items with id % 100 = 42 (the shard in the path, 6 Dec)
       if (p.startsWith('/api/blizhs/') && request.method === 'GET') {
         const m = /^\/api\/blizhs\/((?:us|eu)-\d{3})\/(\d{1,2})$/.exec(p), hs = m && parseHouse(m[1]);

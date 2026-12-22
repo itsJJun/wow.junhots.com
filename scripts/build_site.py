@@ -542,22 +542,24 @@ def build_home(updates):
         for k, (href, ic, label, hint, fact, short, new) in enumerate(items):
             n += 1
             rows.append(card(href, ic, label, hint, fact, short, (k * 37 + 11) % 100, n > 8, new))   # each card shows a different part of the art
-        cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3><div class="ws-tcs">%s</div></div>' % (c['id'], esc(c['label']), ''.join(rows)))
+        # six cards: three a row, not five and one left alone (designer 22 Dec)
+        cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3><div class="ws-tcs%s">%s</div></div>' % (c['id'], esc(c['label']), ' c3' if len(rows) == 6 else '', ''.join(rows)))
     secs = ['<section class="ws-sec ws-tools"><h2>All tools</h2>%s</section>' % ''.join(cols)]
     latest = ''
     if updates:
         latest = ('<section class="ws-sec ws-latest"><h2>Latest updates</h2><div class="ws-ups">%s</div>'
                   '<a href="/updates/" style="color:var(--muted);font-size:13px">All updates</a></section>' % ''.join(update_html(u, True) for u in [x for x in updates if x.get('kind') != 'fix'][:2]))
+    # what the auction house does right now: filled by site.js homeNow from /api/blizm; stays hidden without it
+    now = '<section class="ws-sec ws-now" hidden><h2>Prices on the move</h2><div class="ws-nrows"></div></section>'
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
-            '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn</span></div>'
+            '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn, click for an emote</span></div>'
             '<div class="ws-top-main">'
             '<h1 class="ws-h">Know what to do next, from level 1 to 60</h1>'
             '<p class="ws-lead">Quest route, gear upgrades, professions and gold, for your class. Saved in your browser.</p>'
             '<div class="ws-pick" hidden></div></div></section>\n'
             '<section class="ws-sec ws-start"><h2>Start here</h2><div class="ws-steps">%s</div></section>\n' % step_html +
-            '\n'.join(secs) + latest +
-            '')
+            '<div class="ws-band">' + latest + now + '</div>\n' + '\n'.join(secs))
     desc = 'Free WoW Forever tools: gear upgrades for every class, a 1-60 quest route, cheapest profession leveling, gold making and class guides.'
     open(os.path.join(PUB, 'index.html'), 'w', encoding='utf-8').write(
         own_page('/', 'WoW Forever tools · jjWoW', desc, body, active_top='home'))
