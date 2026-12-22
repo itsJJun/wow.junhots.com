@@ -1197,6 +1197,49 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- phonectl: on a touch phone a control the 40 px tap rule makes taller keeps its words in the middle (22 Dec). The Level
+  //      route's switches, tabs and fold arrows join it with that page's own look fixes. ----
+  console.log('phonectl: words in the middle of tall buttons');
+  {
+    const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await cx.newPage();
+    for (const [p, sel] of [['auction-house/', '.ah-cats > summary'], ['profession-leveling/', 'button.rkp']]) {
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(s => { const e = document.querySelector(s); return !!e && e.offsetHeight > 0; }, sel), 15000);
+      const m = await pg.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.offsetHeight > 0); if (!e) return null; const b = e.getBoundingClientRect();
+        const g = document.createRange(); g.selectNodeContents(e); const rs = [...g.getClientRects(), ...(e.querySelector('img, .ico') ? [e.querySelector('img, .ico').getBoundingClientRect()] : [])].filter(x => x.width > 1 && x.height > 3 && x.height < b.height - 1);
+        const t = Math.min(...rs.map(x => x.top)), z = Math.max(...rs.map(x => x.bottom)); return { h: Math.round(b.height), off: Math.round(Math.abs((t - b.top) - (b.bottom - z))) }; }, sel);
+      m && m.h <= 44 && m.off <= 4 ? ok('phonectl', '/' + p, `${sel} ${m.h}px, content in the middle`) : fail('phonectl', '/' + p, sel + ' ' + JSON.stringify(m));
+    }
+    await cx.close();
+  }
+
+  // ---- midbox: on a phone, every page: what is in a button, summary, switch or label sits in the middle of its box (2 px), a
+  //      switch's parts are equal and run the width of the page, and controls side by side have one height (22 Dec, Jun:
+  //      "everything to align"; the 40 px tap rule made boxes taller and left the words at the top left) ----
+  console.log('midbox: words in the middle of their boxes, controls in a row one height, every page');
+  {
+    const q = pages().filter(p => p !== 'level-route/'), res = [];   // (the Level route's own fixes follow in its next change)
+    await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
+      const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await cx.newPage();
+      if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await settled(pg);
+      res.push([p, await pg.evaluate(() => {
+        const bad = new Set(), n = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : e.classList[0] ? '.' + e.classList[0] : '') + ' "' + e.textContent.trim().slice(0, 20) + '"';
+        const ink = e => { let t = 1e9, m = -1e9, l = 1e9, r = -1e9; const add = k => { if (k.width < 2 || k.height < 4) return; t = Math.min(t, k.top); m = Math.max(m, k.bottom); l = Math.min(l, k.left); r = Math.max(r, k.right); };
+          const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let x; (x = w.nextNode());) { const c = getComputedStyle(x.parentElement); if (!x.data.trim() || c.visibility === 'hidden' || c.position === 'absolute') continue; const g = document.createRange(); g.selectNodeContents(x); [...g.getClientRects()].forEach(add); }
+          e.querySelectorAll('img, svg, i, input').forEach(x => { if (getComputedStyle(x).position !== 'absolute') add(x.getBoundingClientRect()); }); return m < 0 ? null : { t, m, l, r }; };
+        document.querySelectorAll('button, [role=button], .btn, summary, .ws-utabs > label').forEach(e => { if (!e.offsetParent) return; const b = e.getBoundingClientRect(); if (b.height < 30 || b.height > 60) return;
+          const k = ink(e); if (!k) return; const v = ((k.t - b.top) - (b.bottom - k.m)) / 2; if (Math.abs(v) > 2) bad.add(n(e) + ' ' + v.toFixed(1) + ' px off the middle');
+          if (/-(seg|tabs)\b/.test(e.parentElement.className) && !e.querySelector('img, .gm-ic')) { const h = ((k.l - b.left) - (b.right - k.r)) / 2; if (Math.abs(h) > 2) bad.add(n(e) + ' ' + h.toFixed(1) + ' px off centre'); } });
+        document.querySelectorAll('.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs').forEach(s => { if (!s.offsetParent) return; const w = [...s.children].map(x => x.getBoundingClientRect().width), r = s.getBoundingClientRect(), pr = document.querySelector('main').getBoundingClientRect();
+          if (Math.max(...w) - Math.min(...w) > 1.5) bad.add('switch parts ' + w.map(Math.round).join('/')); if (r.width < 330) bad.add('switch only ' + Math.round(r.width) + ' px wide'); if (s.scrollWidth > s.clientWidth + 1) bad.add('switch runs over'); });
+        const C = [...document.querySelectorAll('button, select, summary, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden])')].filter(e => e.offsetParent && !e.closest('.minibar, #toTop')).map(e => ({ e, r: e.getBoundingClientRect() })).filter(x => x.r.height >= 30 && x.r.height < 70 && x.r.width > 24);
+        for (let i = 1; i < C.length; i++) { const a = C[i - 1], z = C[i]; if (a.e.id === 'toTop' || z.e.classList.contains('topb')) continue; const ov = Math.min(a.r.bottom, z.r.bottom) - Math.max(a.r.top, z.r.top); if (ov > 20 && (Math.abs(a.r.height - z.r.height) > 1.5)) bad.add(n(a.e) + ' ' + Math.round(a.r.height) + ' beside ' + n(z.e) + ' ' + Math.round(z.r.height) + ' px'); }
+        return [...bad]; })]);
+      await cx.close(); } }));
+    const off = res.filter(r => r[1].length);
+    off.length ? off.forEach(r => fail('midbox', '/' + r[0], r[1].slice(0, 4).join('; '))) : ok('midbox', 'all', res.length + ' pages: words in the middle, rows one height, switches full width');
+  }
+
   // ---- stepring: Tab onto a class guide's level number draws the focus ring round the whole minus/number/plus control (22 Dec) ----
   {
     const pg = await newPage();

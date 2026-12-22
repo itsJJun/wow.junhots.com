@@ -45,7 +45,7 @@
 .gm-sk.or { color: #ff9a3d; background: #ff8c2a1f; } .gm-sk.ye { color: #ffd23f; background: #ffd23f1a; }
 .gm-sk.gr { color: #5fd16a; background: #40c0501a; } .gm-sk.gy { color: #8f8a80; background: #ffffff0a; }
 .gm-sk.no { color: #e05a4f; background: #e05a4f14; } .gm-sk.new { color: #b48cf0; background: #b48cf01a; font-size: 11px; }
-.gm-n { text-align: right; font-size: 13px; color: var(--gquiet); }
+.gm-n { text-align: right; white-space: nowrap; font-size: 13px; color: var(--gquiet); }
 .gm-pr { min-width: 0; text-align: right; font-size: 12.5px; white-space: nowrap; color: var(--gink); }
 .gm-key { margin: 0; font-size: 12px; color: var(--gquiet); display: flex; gap: 4px 6px; align-items: center; flex-wrap: wrap; line-height: 1.5; }
 .gm-key i { width: 9px; height: 9px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 1px #000a; margin-left: 4px; }

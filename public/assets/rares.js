@@ -47,7 +47,7 @@
           : u ? '<em class="rr-up" title="' + (u.wi ? 'With your ' + esc(u.wi) + ': gear score the two add over the two-hander you hold' : 'Gear score it adds over what you wear in that slot (the same score as Gear upgrades)') + '">▲ ' + u.t + (u.lv ? ' at level ' + u.lv : '') + '</em>' : '') + '</a></li>';
     }).join('') + '</ul>'
       : '<span class="rr-lsm">' + r[8].slice(0, 3).map(function (i) { var it = D.i[i]; return ic(it[2], 'rr-sic', it[1]); }).join('') +
-        '<span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? '<em>+' + (r[8].length - 1) + '</em>' : '') +
+        '<span class="q' + D.i[r[8][0]][1] + 't">' + esc(D.i[r[8][0]][0]) + '</span>' + (r[8].length > 1 ? '<em>and ' + (r[8].length - 1) + ' more</em>' : '') +
         (r[8].some(function (i) { return UPS[i] && !UPS[i].own && UPS[i].t[0] === '+'; }) ? '<b class="rr-upm" title="Drops an upgrade for you">▲ upgrade</b>'
           : r[8].some(function (i) { return UPS[i] && !UPS[i].own; }) ? '<b class="rr-upm" title="Drops something for a slot you have empty">▲ empty slot</b>' : '') + '</span>';
   }
