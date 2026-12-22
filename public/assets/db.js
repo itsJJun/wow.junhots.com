@@ -98,7 +98,7 @@
       var g = { name: db.name, cls: String(db['class'] || '').toUpperCase(), race: db.race || '', level: +db.level || 0, fac: /alliance/i.test(fac) ? 'A' : /horde/i.test(fac) ? 'H' : null,
                 gear: db.gear || {}, spec: db.spec, recipes: db.recipes || {}, skills: db.skills || {}, have: {}, alts: {},
                 wskills: db.wskills ? Object.keys(db.wskills).reduce(function (o, k) { o[k] = true; return o; }, {}) : null,
-                own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {} };
+                own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {}, bagB: window.WSGEAR && WSGEAR.bagIds ? WSGEAR.bagIds(db) : null };
       var me = db.name + '-' + (db.realm || '');
       var chars = (db.bags && db.bags.chars) || {};
       Object.keys(chars).forEach(function (k) {
@@ -297,7 +297,7 @@
     var get = function (u) { return fetch(u).then(function (r) { return r.json(); }).catch(function () { return null; }); };
     return VP || (VP = Promise.all([weights(), get('/item/data/gx.json'), get('/item/data/sets.json')]).then(function (r) {
       if (!r[0]) return null;
-      var W = Object.create(r[0]); W.gx = (r[1] && r[1].i) || {}; W.sets = r[2] || null; return W;
+      var W = Object.create(r[0]); W.gx = (r[1] && r[1].i) || {}; W.hands = (r[1] && r[1].h) || []; W.sets = r[2] || null; return W;
     }));
   }
   // what you wear, scored from our own item data (the same as Gear upgrades); the file's own stats only when a random
@@ -327,6 +327,12 @@
     var g = (W.gx || {})[x.id] || [0, 0, 0, 0];
     return { id: x.id, inv: x.inv, v: x.inv, c: x.c, s: x.s, st: x.st || {}, dps: x.w && x.w[0], speed: x.w && x.w[1], r: x.rl || 0, cm: x.cm, u: g[0], rs: g[1] ? [g[1], g[2]] : null, rm: g[3] || 0 };
   }
+  // the one-handers and off-hand items in your bags (a pair is weighed as one against a two-hander: G.compare's ctx.bags)
+  function bagData(W, WORN) {
+    if (!GAME || !WORN || !W) return Promise.resolve([]);
+    return GAME.bagP || (GAME.bagP = WSGEAR.bagItems(GAME.bagB, W.hands, WORN, function (x) { return Object.assign(vItem(x, W), { nm: x.n, sl: x.sl }); }).then(function (l) { GAME.bagI = l; return l; }));
+  }
+  function upData() { return Promise.all([verdictData(), wornData()]).then(function (r) { return bagData(r[0], r[1]).then(function () { return r; }); }); }
   function vWho(me) {
     return { cid: me.cid, race: me.race, faction: GAME ? (GAME.fac === 'A' ? 'Alliance' : GAME.fac === 'H' ? 'Horde' : '') : '', wskills: GAME && GAME.wskills || null,
       skill: function (line) { return GAME ? +GAME.skills[SKL0[line]] || 0 : 0; } };
@@ -359,10 +365,10 @@
     var mine = G.score(G.weights(W.W, me.cls, me.spec, lvl), xi, offh ? 'off' : 'main', me.race);
     if (!WORN) return { mine: mine };
     for (var k in WORN) if (WORN[k] && WORN[k].id === x.id) return { wear: 1, mine: mine };
-    var c = G.compare(xi, { L: me.lv, race: me.race, w: function (lv) { return G.weights(W.W, me.cls, me.spec, lv); }, wear: wear, worn: WORN, sets: W.sets });
+    var c = G.compare(xi, { L: me.lv, race: me.race, w: function (lv) { return G.weights(W.W, me.cls, me.spec, lv); }, wear: wear, worn: WORN, sets: W.sets, cls: me.cls, spec: me.spec, bags: GAME && GAME.bagI });
     if (!c) return offh && WORN[16] && WORN[16].inv === 17 ? { two: 1, mine: mine, vs: { e: WORN[16], s: 16 } } : { wear: 1, mine: mine };
     var e = c.was[0] || null, plus = c.was[1] || null;
-    return { c: c, v: G.verdict(c), lab: G.gainLabel(c), mine: c.new, vsc: c.old, vs: { e: e, plus: plus, s: 0, sc: c.old } };
+    return { c: c, v: G.verdict(c), lab: G.gainLabel(c), mine: c.new, vsc: c.old, mate: c.with, alone: c.alone, vs: { e: e, plus: plus, s: 0, sc: c.old } };
   }
   // (site check, scripts/check_verdict_parity.py --pages: the verdict this page gives an item, against your game file)
   window.wsVerdictOf = function (ids) {
@@ -371,6 +377,8 @@
       return Promise.all([verdictData(), wornData()].concat(Object.keys(sh).map(function (n) {
         return fetch('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
       }))).then(function (r) {
+        return bagData(r[0], r[1]).then(function () { return r; });
+      }).then(function (r) {
         var W = r[0], WORN = r[1], all = {}, me = W && mySpec(W.W || {}); if (!me || !WORN) return null;
         r.slice(2).forEach(function (d) { for (var k in d) all[k] = d[k]; });
         var out = {};
@@ -401,14 +409,18 @@
     if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
     var later = J.c && J.c.level ? ' <span class="hd-lv">at level ' + J.c.level + '</span>' : '';
     if (!GAME) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q"><button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to see if it beats what you wear.</p></div>';
-    if (J.two) return no('Goes beside a one-hander. You use a two-hander, <a href="' + iurl(J.vs.e.id, J.vs.e.sl) + '">' + esc(J.vs.e.n) + '</a>.');
+    if (J.two) return no('<span>Goes beside a one-hander. You hold a two-hander, <a href="' + iurl(J.vs.e.id, J.vs.e.sl) + '">' + esc(J.vs.e.n) + '</a>.</span>');
     if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
     var vs = J.vs, mine = J.mine;
-    var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
+    var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n || vs.plus.nm) : '') : 'an empty slot';
+    // one hand against your two-hander: what the verdict hangs on comes first (the partner in your bags, or none: jj
+    // Gear's words, designer 22 Dec)
+    var pre = J.mate ? '<span>With your <a href="' + iurl(J.mate.id, J.mate.sl) + '">' + esc(J.mate.nm) + '</a>:</span> ' : J.alone && !J.lab && J.v === 'down' ? 'On its own: ' : '';
+    var cap = function (t) { return pre ? t.charAt(0).toLowerCase() + t.slice(1) : t; };
     var lab = J.lab, mine0 = ownedHere(x);
-    var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
-    if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' +
-      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? 'Better than ' + name : 'Fills an empty slot') + later + '</p>' + got +
+    var got = mine0 ? '<p class="hd-have hd-ownup">' + TICK + (mine0.alt ? '<span><b>' + esc(mine0.who) + '</b> has one. Get it from ' + esc(mine0.who) + '.</span>' : J.mate && mine0.w === 'in your bags' ? '<span>Both are in your bags. Equip both.</span>' : '<span>You have one ' + esc(mine0.w) + '. ' + esc(window.WSGEAR.ownedLabel(mine0).replace(/^./, function (c) { return c.toUpperCase(); })) + '.</span>') + '</p>' : '';
+    if (lab) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes"><span class="hd-arrow">▲</span>' + pre +
+      (/^\+/.test(lab) ? '<b class="hd-upl">' + lab + '</b> better than ' + name : vs.e ? cap('Better than ') + name : 'Fills an empty slot') + later + '</p>' + got +
       '<p class="hd-sc">Score ' + WSGEAR.scorePair(mine, vs.sc) + ' · <a href="/gear-upgrades/">all your upgrades</a></p></div>';
     // (jj Gear's words: "About the same as your X" within 1% either way, "Worse than your X" from 1% under)
     var tip = 'Score ' + WSGEAR.scorePair(mine, vs.sc) + (mine > vs.sc ? ': under 1% better does not count' : '');
@@ -417,9 +429,9 @@
     if (J.v === 'same') {   // (designer 22 Dec: no "(+0.0)" beside "about the same"; the exact gain is in the hover)
       tip = 'Score ' + WSGEAR.scorePair(mine, vs.sc) + ': ' + (d === 0 ? 'the same score' : (d > 0 ? 'under 1% better does not count' : 'within 1% is about the same') +
         ' · ' + gap + (vs.sc > 0 ? ' (' + (d > 0 ? '+' : '') + (d / vs.sc * 100).toFixed(1) + '%)' : ''));
-      return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no" title="' + tip + '">About the same as ' + name + later + '</p></div>';
+      return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no" title="' + tip + '">' + pre + cap('About the same as ') + name + later + '</p></div>';
     }
-    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + (J.v === 'down' ? 'Worse than ' : 'Not better than ') + name + later + (d ? ' <i title="' + tip + '">(' + gap + ')</i>' : '') + '</p></div>';
+    return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict no">' + pre + cap(J.v === 'down' ? 'Worse than ' : 'Not better than ') + name + later + (d ? ' <i title="' + tip + '">(' + gap + ')</i>' : '') + '</p></div>';
   }
 
   // ------------------------------------------------------------------ item page
@@ -530,7 +542,7 @@
     });
     // only the latest answer draws (5 Dec: an answer started before your game file loaded came back last and said "Fills an empty slot"
     // next to the staff you wear)
-    var upN = 0, up = function () { var n = ++upN; Promise.all([verdictData(), wornData()]).then(function (r) { if (r[0] && n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
+    var upN = 0, up = function () { var n = ++upN; upData().then(function (r) { if (r[0] && n === upN) document.getElementById('hdUp').innerHTML = upgradePanel(x, r[0], r[1]); }); };
     up(); have(x);
     var refresh = function () { up(); have(x); };
     game(refresh); addEventListener('ws-files', function () { game(refresh); });
@@ -1093,6 +1105,13 @@
         if (r.name === 'Two-hand') { var m = wornSc[16], o = wornSc[17]; r.you = m ? { w: m.w, sc: m.sc + (o ? o.sc : 0), plus: o && o.w } : null; }
         else r.you = r.pair != null ? ws[r.pair] || null : ws[0] || null;
       });
+      // you hold a two-hander and the list picks a pair: the two together against it, the gain on the main hand's row (one
+      // number for the two), each row says it goes with the other (board 22 Dec: it read "Best" and "Empty")
+      var mR = rows.filter(function (r) { return r.name === 'Main hand' && r.c; })[0], oR = rows.filter(function (r) { return r.name === 'Off hand' && r.c; })[0];
+      if (showYou && mR && oR && WORN[16] && WORN[16].inv === 17 && wornSc[16]) {
+        mR.sum = mR.c.sc + (oR.off && oR.c.off != null ? oR.c.off : oR.c.sc); mR.you = oR.you = wornSc[16]; oR.sum = mR.sum;
+        mR.mate = oR.c.x; oR.mate = mR.c.x;
+      }
       var hasPr = !!PRI;
       if (showYou) ownCheck(rows.map(function (r) { return r.c && r.c.x.id; }).filter(Boolean));
       var body = rows.map(function (r) {
@@ -1105,9 +1124,13 @@
             : '<span class="hd-yn" title="Nothing in this slot in your game file">Empty</span>';
           else {
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
-            var lab = upLabel(sc, r.you.sc);
+            var lab = upLabel(r.sum || sc, r.you.sc);
             var ow = lab && o !== 'w' && OWNC[c.x.id];
-            if (ow) you = '<span class="hd-yw hd-yown" title="An upgrade you already have: ' + esc(ow.w) + ' (score ' + WSGEAR.scorePair(sc, r.you.sc) + ' for ' + wn + ')"><b class="up">▲ ' + esc(WSGEAR.ownedLabel(ow)) + '</b></span>';
+            if (r.mate && lab && !(ow && OWNC[r.mate.id])) {
+              var goes = '<small class="hd-yn hd-ywith">' + (r === mR ? 'with the off hand' : 'with the main hand') + '</small>';
+              you = r === mR ? '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="With ' + esc(r.mate.n) + ': score ' + WSGEAR.scorePair(r.sum, r.you.sc) + ' for ' + wn + ', what you wear">' +
+                (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') + '<b class="up">' + lab + '</b></a>' + goes : goes;
+            } else if (ow) you = '<span class="hd-yw hd-yown" title="An upgrade you already have: ' + esc(ow.w) + ' (score ' + WSGEAR.scorePair(r.sum || sc, r.you.sc) + ' for ' + wn + ')"><b class="up">▲ ' + esc(r.mate && ow.w === 'in your bags' && OWNC[r.mate.id].w === ow.w ? 'equip both' : WSGEAR.ownedLabel(ow)) + '</b></span>';
             else if (r.you.w.id === c.x.id || (r.you.plus && r.you.plus.id === c.x.id) || !lab) you = '<span class="hd-yok" title="You wear ' + wn + (r.you.w.id === c.x.id ? '' : ': as good as this pick, or within 1% of it') + '">' + TICK + 'Best</span>';
             else you = '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="Score ' + WSGEAR.scorePair(sc, r.you.sc) + ' for ' + wn + ', what you wear">' + (IBY[r.you.w.id] ? ic(IBY[r.you.w.id].ic, 'hd-ic xs', IBY[r.you.w.id].q) : '') +
               '<b class="up">' + lab + '</b></a>';
@@ -1232,7 +1255,7 @@
         var pe = el.querySelector('.hp-price'); if (!pe || n !== HPN || !P) return;
         pe.innerHTML = nowPrice(P, x.id) ? pricePanel(x, P) : '<p class="hp-np">No auction price yet</p>';
       });
-      Promise.all([verdictData(), wornData()]).then(function (r) { var ue = el.querySelector('.hp-up'); if (r[0] && ue && n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1]); });
+      upData().then(function (r) { var ue = el.querySelector('.hp-up'); if (r[0] && ue && n === HPN) ue.innerHTML = upgradePanel(x, r[0], r[1]); });
       var he = el.querySelector('.hp-have');
       if (GAME && he) { var k = GAME.have[x.id] || 0, a = GAME.alts[x.id] || 0; if (k || a) he.innerHTML = '<p class="hd-have">' + TICK + (k ? 'You have <b>' + nf(k) + '</b>' : 'Your other characters have <b>' + nf(a) + '</b>') + '</p>'; }
     }).catch(function () { if (n === HPN) el.innerHTML = '<p class="hp-wait">Could not load this item. Check your connection.</p>'; });
@@ -1280,14 +1303,14 @@
         var sh = {}; ids.forEach(function (i) { sh[i % 100] = 1; });
         return Promise.all([verdictData(), wornData()].concat(Object.keys(sh).map(function (n) {
           return fetch('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').then(function (r) { return r.json(); }).catch(function () { return {}; });
-        }))).then(function (r) {
+        }))).then(function (r) { return bagData(r[0], r[1]).then(function () { return r; }); }).then(function (r) {
           var W = r[0], WORN = r[1] || {}, all = {}, me = W && mySpec(W.W || {}), out = {};
           if (!me) return null;
           r.slice(2).forEach(function (d) { for (var k in d) all[k] = d[k]; });
           ids.forEach(function (id) {
             var x = all[id]; if (!x || !SLOTS[x.inv] || !(x.c === 2 || x.c === 4)) return;
             var J = judge(x, W, WORN, me);
-            if (J.lab) out[id] = { lab: J.lab, by: J.vs.e ? J.vs.e.n + (J.vs.plus ? ' and ' + J.vs.plus.n : '') : '', mine: J.mine, vsc: J.vsc, rl: (J.c && J.c.level) || x.rl || 0 };   // (rl: the level it is scored at, when you can wear it)
+            if (J.lab) out[id] = { lab: J.lab, wi: J.mate ? J.mate.nm : '', by: J.vs.e ? J.vs.e.n + (J.vs.plus ? ' and ' + J.vs.plus.n : '') : '', mine: J.mine, vsc: J.vsc, rl: (J.c && J.c.level) || x.rl || 0 };   // (rl: the level it is scored at, when you can wear it)
           });
           return { me: me, ups: out };
         });

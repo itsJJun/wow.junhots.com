@@ -6,7 +6,8 @@ the class uses, some empty slots, some set pieces), every item of a sample is ju
            Dungeons and Gear upgrades use (scripts/verdict_parity/site_verdict.cjs, node)
   jj Gear: ns.Compare and ns.Verdict (Gear.lua), what its tooltips, bag arrows and pages use (Lua 5.1, lupa)
 Same verdict (upgrade, about the same, worse, none), same scores (the item's, what you wear, the set bonus it moves),
-same "from level N", same Spirit note. Fails on any difference and names it. Fix it where it comes from, never here.
+same "from level N", same Spirit note, the same partner from the bags for a one-hander
+or an off-hand item against a two-hander. Fails on any difference and names it. Fix it where it comes from, never here.
 Then (--pages) the real pages in Chromium for made-up characters loaded through the site menu: Gear upgrades' "% of best
 now" against jj Gear's own (Mine.lua ns.MyGear: what you wear against Best gear's list), every single item Gear upgrades
 lists (judged from the level you can get it, as jj Gear's pages do), and an item page's verdict for a sample of items.
@@ -79,6 +80,12 @@ def worn_for(rnd, cls, L):
                 if sl: w[sl[0]] = i; n += 1
     return {s: i for s, i in w.items() if i}
 
+def bags_for(rnd, cls, L):   # one-handers and off-hand items in the bags (0.2.59: what a two-hander is held against)
+    cid = CID[cls]; pool = [x['i'] for v in (13, 14, 21, 22, 23) for x in by_inv[v] if fits(x, cid, L)]
+    n = rnd.choice((0, 1, 2, 3, 5)); out = [rnd.choice(pool) for _ in range(n)] if pool else []
+    if out and rnd.random() < 0.3: out.append(out[0])   # two of one item
+    return out
+
 def cases():
     out, k = [], 0
     for cls, specs in DB['W'].items():
@@ -89,11 +96,14 @@ def cases():
                 worn = worn_for(rnd, cls, L)
                 pool = [x['i'] for x in items if x['r'] <= L + 10]
                 pick = sorted(rnd.sample(pool, min(PER, len(pool))))
+                bags = bags_for(random.Random('bags %s %s %d' % (cls, spec, L)), cls, L)
+                for s in bags + [i for v in (13, 14, 17, 21, 22, 23) for i in rnd.sample([x['i'] for x in by_inv[v] if fits(x, CID[cls], L)][:400], min(25, len([x for x in by_inv[v] if fits(x, CID[cls], L)][:400])))]:
+                    if s not in pick: pick.append(s)   # (the hands: what the pair rule is about)
                 for s in worn.values():   # what it wears, and what goes with it, are always judged too
                     if s not in pick: pick.append(s)
                 for sid, s in SETS.items():
                     if any(i in worn.values() for i in s[1]): pick += [i for i in s[1] if i in BYID and i not in pick]
-                out.append({'cls': cls, 'spec': spec, 'level': L, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde', 'worn': worn, 'items': pick})
+                out.append({'cls': cls, 'spec': spec, 'level': L, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde', 'worn': worn, 'bags': bags, 'items': pick})
     return out
 
 LUA_MOCK = r'''
@@ -113,7 +123,9 @@ GetTalentInfo = function() return nil end
 WORN = {}
 GetInventoryItemLink = function(u, s) local id = WORN[s]; return id and ("|cffffffff|Hitem:" .. id .. "::::::::|h[x]|h|r") or nil end
 GetInventoryItemID = function(u, s) return WORN[s] end
-C_Container = { GetContainerNumSlots = function() return 0 end, GetContainerItemID = function() end, GetContainerItemLink = function() end }
+BAG = {}
+C_Container = { GetContainerNumSlots = function(b) return b == 0 and #BAG or 0 end, GetContainerItemID = function(b, s) return b == 0 and BAG[s] or nil end,
+  GetContainerItemLink = function(b, s) local id = b == 0 and BAG[s]; return id and ("|cffffffff|Hitem:" .. id .. "::::::::|h[x]|h|r") or nil end }
 InCombatLockdown = function() return false end
 GetFactionInfoByID = function() end
 C_QuestLog = { IsQuestFlaggedCompleted = function() return false end }
@@ -128,6 +140,8 @@ RUN = r'''function(ns, cs, NO_MANA)
   P.cls, P.classId, P.spec, P.level, P.race, P.faction = cs.cls, cs.cid, cs.spec, cs.level, cs.race, cs.faction
   ns.ResetWeights()
   wipe(WORN); for s, id in pairs(cs.worn) do WORN[tonumber(s)] = id end
+  wipe(BAG); for i = 1, cs.bags and #cs.bags or 0 do BAG[i] = cs.bags[i] end
+  fire("BAG_UPDATE_DELAYED")
   local worn = {}; for _, id in pairs(WORN) do worn[id] = true end
   local out = {}
   for i = 1, #cs.items do
@@ -146,6 +160,7 @@ RUN = r'''function(ns, cs, NO_MANA)
         r[7] = (NO_MANA[P.cls] and c.spirit) and true or false
         r[8] = c.set and c.set.score or 0
         r[9] = c.slot
+        r[10], r[11], r[12] = c.with and c.with.x.id or 0, c.alone and true or false, c.other and c.other.x.id or 0
       end
       out[i] = r
     end
@@ -170,7 +185,7 @@ def addon_env(src, best=False):
     return L, ns
 
 def addon_rows(src, CS):
-    L, ns = addon_env(src)
+    L, ns = addon_env(src, True)
     run = L.eval(RUN)
     nm = L.table_from({'WARRIOR': True, 'ROGUE': True})
     res = []
@@ -178,6 +193,7 @@ def addon_rows(src, CS):
         t = dict(cs); t['cid'] = CID[cs['cls']]
         t['worn'] = L.table_from({int(s): i for s, i in cs['worn'].items()})
         t['items'] = L.table_from(cs['items'])
+        t['bags'] = L.table_from(cs.get('bags') or [])
         got = run(ns, L.table_from(t), nm)
         rows = []
         for i in range(1, len(cs['items']) + 1):
@@ -332,6 +348,7 @@ def main():
         print('data: jj Gear\'s Sets.lua is this checkout\'s sets.json')
         addon = addon_rows(src, CS)
     n, bad, why = 0, 0, collections.Counter()
+    pairs = collections.Counter({'with a partner': 0, 'alone': 0, 'a two-hander against a pair half on': 0})   # (one hand against two)
     shown = 0
     stage = [collections.Counter() for _ in range(14)]
     stage_n = [0, 0]
@@ -354,6 +371,8 @@ def main():
                 if bool(s[6]) != bool(a[6]): diff.append('spirit')
                 if not near(s[7], a[7]): diff.append('set')
                 if s[8] != a[8]: diff.append('slot')
+                if s[9] != a[9] or bool(s[10]) != bool(a[10]) or s[11] != a[11]: diff.append('pair')
+                pairs['with a partner'] += bool(a[9]); pairs['alone'] += bool(a[10]); pairs['a two-hander against a pair half on'] += bool(a[11])
             if diff:
                 bad += 1; why.update(diff)
                 if shown < 12: shown += 1; print('  differs (%s): %s %s level %d, wears %s, item %d: site %s, jj Gear %s' % (','.join(diff), cs['cls'], cs['spec'], cs['level'], cs['worn'], id_, s[:9] if not BEFORE else s[:9], a))
@@ -367,6 +386,8 @@ def main():
                     for k in range(7):
                         if vals[k] != want: stage[p * 7 + k]['x'] += 1
     print('verdict parity: %d items judged for %d characters, %d differ%s' % (n, len(CS), bad, (' (' + ', '.join('%s %d' % kv for kv in why.most_common()) + ')') if bad else ''))
+    print('  one hand against two: ' + ', '.join('%d %s' % (v, k) for k, v in pairs.items()))
+    if not all(pairs.values()): print('FAIL a kind of pair was never judged'); bad += 1
     if BEFORE:
         names = ['the old rules', '1 threshold', '2 scoring level', '3 who can use it', '4 weapons', '5 rings and trinkets', '6 set bonuses']
         for p, page in enumerate(['item pages (Upgrade for you?, Dungeons)', 'Gear upgrades (not counting one-handers, listed in pairs)']):

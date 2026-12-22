@@ -1948,7 +1948,14 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     }
     return out;
   }
-  const vCtx = (L, worn) => ({ L, race: P.race, w: wAt, wear: (x, l) => WSGEAR.wearLevel(x, l, WHO(), DB), worn, sets: SETS });
+  // the one-handers and off-hand items in your bags: a two-hander is weighed against the pair you are half-way into, a
+  // hand of it with its partner (G.compare's ctx.bags, as in jj Gear)
+  let BAGG = null, BAGH = [];
+  function bagHands() {
+    if (S.gear !== BAGG) { BAGG = S.gear; BAGH = S.gear && S.gear.hb && WSGEAR.handBag ? WSGEAR.handBag(S.gear.hb, id => DBI[id] ? vIt(basic(DBI[id])) : null) : []; }
+    return BAGH;
+  }
+  const vCtx = (L, worn) => ({ L, race: P.race, w: wAt, wear: (x, l) => WSGEAR.wearLevel(x, l, WHO(), DB), worn, sets: SETS, cls: P.cls, spec: P.spec, bags: bagHands() });
   // a weapon pair (main hand + off hand) against both hands you wear, scored and judged by the same rule
   function pairCompare(c, L, worn) {
     const [a, b] = c.pair.map(vIt), lvl = Math.max(L, obtainLv(c));
@@ -2799,6 +2806,12 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   const INVSLOT = { 1: "head", 2: "neck", 3: "shoulder", 5: "chest", 6: "waist", 7: "legs", 8: "feet", 9: "wrist", 10: "hands", 11: "finger1", 12: "finger2", 13: "trinket1", 14: "trinket2", 15: "back", 16: "mainhand", 17: "offhand", 18: "ranged" };
   const RACE_FILE = { Human: 1, Orc: 2, Dwarf: 3, NightElf: 4, Scourge: 5, Undead: 5, Tauren: 6, Gnome: 7, Troll: 8 };
   const WEAPON_INV = { 13: 1, 15: 1, 17: 1, 21: 1, 22: 1, 25: 1, 26: 1 };
+  function handsIn(db) {   // your bags' one-handers and off-hand items only (this page keeps your file in the browser)
+    if (!(window.WSGEAR && WSGEAR.bagIds)) return null;
+    const b = WSGEAR.bagIds(db), hand = { 13: 1, 14: 1, 21: 1, 22: 1, 23: 1 }, ids = {};
+    for (const id in b.ids) if (DBI[id] && hand[DBI[id].v]) ids[id] = b.ids[id];
+    return { ids, hands: b.hands };
+  }
   function gearFromSnap(db, fileAt) {
     if (!db || !db.gear) throw new Error("this file has no GearSnapshotDB gear in it");
     const worn = {};
@@ -2835,7 +2848,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const d = db.time ? new Date(db.time * 1000) : null;
     return { t: d ? +d : 0, fileAt: +fileAt || 0, worn, cls, race, spec, specFrom, className: (CLASSES.find(c => c[1] === cls) || [])[2], wskills: wsk, level: +db.level || null, skills, profs, knownSp, recN, name: db.name || "Your character", money: db.money, bis: db.bis || null,
       date: d ? d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : (db.date || "no date"), count: Object.keys(db.gear).length,
-      own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {}, ownOk: 0,
+      own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {}, ownOk: 0, hb: handsIn(db),
       missing: Object.entries(worn).filter(([k, w]) => w.nostats && !/^trinket|^(mainhand|offhand)$/.test(k)).map(([k, w]) => w.n),
       sfx: db.ah && db.ah.items ? { items: db.ah.items, full: db.ah.full || null, count: Object.keys(db.ah.items).length } : null };
   }

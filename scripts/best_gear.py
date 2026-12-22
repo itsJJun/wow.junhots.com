@@ -182,7 +182,9 @@ def write(GDB=None, pub=PUB):
     # the profession rank it needs, the races it is only for. { id: [unique 0|1, skill line, rank, race mask] }
     gx = {str(x['i']): [x.get('u', 0) and 1, (x.get('rs') or [0, 0])[0], (x.get('rs') or [0, 0])[1], x.get('rm', 0)]
           for x in GDB['items'] if x.get('u') or x.get('rs') or x.get('rm')}
-    open(os.path.join(pub, 'item/data/gx.json'), 'w').write(json.dumps({'v': 1, 'i': gx}, separators=(',', ':')))
+    # h: every one-hander and off-hand item (which of your bag items could go beside another: G.bagItems in gear-score.js)
+    hands = sorted(x['i'] for x in GDB['items'] if x['v'] in (13, 14, 21, 22, 23))
+    open(os.path.join(pub, 'item/data/gx.json'), 'w').write(json.dumps({'v': 1, 'i': gx, 'h': hands}, separators=(',', ':')))
     T = table(GDB)
     bp = os.path.join(pub, 'item/data/best.json')
     open(bp, 'w').write(json.dumps({'v': 1, 'slots': SLOTS, 'est': EST, 'T': T}, separators=(',', ':')))
