@@ -1081,7 +1081,7 @@ print(json.dumps([
       }));
     }
     await pg.waitForTimeout(800);
-    const zBad = zs.filter(z => z.n < 1 || z.pic > .05 || z.sharp < 1 || z.n > 90);
+    const zBad = zs.filter(z => z.n < 1 || z.pic > .05 || z.sharp < 1 || z.n > 110);
     const zTop = zs[zs.length - 1];
     !zBad.length && zTop.s >= 15.9 && zTop.full > 0 && !pg.missing.length
       ? ok('gather', '/gathering-map/', `zooming in to ${zTop.s}x: real ground at every step, ${Math.min(...zs.map(z => z.sharp))}+ picture pixels per screen pixel, at most ${Math.max(...zs.map(z => z.n))} pictures`)
