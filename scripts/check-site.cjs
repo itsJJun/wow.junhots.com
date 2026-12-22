@@ -2093,9 +2093,10 @@ print(json.dumps([
         const low = [];
         for (const q of ['.ah-hint', '.ah-cat em', '.ah-sub.on em', '.ah-cat.on em', '.ah-count span', '.ah-cax > span', '.ah-t .ah-vs', '.ah-t tr.sel .ah-vs', '.ah-t tr.sel .ah-nm'])
           for (const e of [...document.querySelectorAll(q)].slice(0, 8)) { const b = bg(e), a = L(over(P(getComputedStyle(e).color), b)), z = L(b), r = (Math.max(a, z) + .05) / (Math.min(a, z) + .05); if (r < 4.5) low.push(q + ' ' + r.toFixed(1)); }
-        const out = { low: [...new Set(low)] }; if (was) de.dataset.theme = was; else delete de.dataset.theme; return out;
+        const bars = ['.ah-cat.on', '.ah-t tr.sel'].filter(q => { const e = document.querySelector(q); return !e || getComputedStyle(e).boxShadow !== 'none' || P(getComputedStyle(e).backgroundColor)[3] === 0; });   // picked = a bronze tint, no side bar
+        const out = { low: [...new Set(low)], bars }; if (was) de.dataset.theme = was; else delete de.dataset.theme; return out;
       }, th);
-      !lk.low.length ? ok('ah', '/auction-house/ (' + th + ')', 'small text at 4.5:1 or better') : fail('ah', '/auction-house/ (' + th + ')', JSON.stringify(lk));
+      !lk.low.length && !lk.bars.length ? ok('ah', '/auction-house/ (' + th + ')', 'small text at 4.5:1 or better, picked rows tinted with no side bar') : fail('ah', '/auction-house/ (' + th + ')', JSON.stringify(lk));
     }
     // another auction house: the whole site follows it
     await pg.click('.ah-seg[data-g="f"] button[data-v="A"]'); await until(pg, async () => /Alliance/.test((await st()).lead), 5000); s = await st();
