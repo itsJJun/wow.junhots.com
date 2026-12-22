@@ -865,7 +865,7 @@ html[data-theme="light"] .ws-top .ws-scene { height: auto !important; bottom: 0;
 .ws-pcs button { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 7px; }
 .ws-pcs img { display: block; width: 100%; height: auto; border-radius: 7px; opacity: .62; box-shadow: 0 0 0 1px #000; transition: opacity .3s; }
 .ws-pcs .lit img { opacity: 1; box-shadow: 0 0 0 1px #d9cfba; } .ws-pcs .on img { opacity: 1; box-shadow: 0 0 0 2px #e0a54c; }
-html.ws-site .ws-pcs button:is(:hover, :active) { background: none; }
+html.ws-site .ws-top .ws-pcs button[role="radio"][data-c] { background: none !important; }   /* the icon is the button: its ring says picked, no tint behind it */
 .ws-pcs button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .ws-pgo { display: flex; align-items: center; gap: 16px; } .ws-pgo label { display: flex; align-items: center; gap: 10px; }
 .ws-pgo input, .ws-pgo .ws-fbtn { height: 36px; box-sizing: border-box; border-radius: 7px; } .ws-pgo .ws-fbtn { padding: 0 16px; font-weight: 600; }
