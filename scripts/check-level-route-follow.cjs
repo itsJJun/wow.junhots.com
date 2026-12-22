@@ -131,6 +131,10 @@ const srv = http.createServer((q, r) => {
         if (mode === 'skippart') { const c = secs.filter(i => st[i].lv < L - 4); if (c.length) { const k = Math.floor(rnd() * c.length); skipFrom = c[k]; skipTo = secs[secs.indexOf(c[k]) + 1] || st.length; } }
         st.forEach((s, i) => { if (s.q && s.t === 'turnin' && s.lv <= L && !(i >= skipFrom && i < skipTo) && !(mode === 'gaps' && qrnd(QS, s.q, 1) < 0.12)) done.add(s.q); });
         st.forEach(s => { if (s.q && s.t === 'accept' && s.lv <= L && !done.has(s.q) && !(mode === 'droplog' && qrnd(QS, s.q, 2) < 0.4) && !(mode === 'gaps' && qrnd(QS, s.q, 3) < 0.2)) log.add(s.q); });
+        // (a state the game can't have is no test: a done quest's pre-quests are done, one in your log has them done, as in check-level-route-trip.cjs;
+        // 22 Dec, Sky Rogue 14: Crossroads Conscription in the log with Conscript of the Horde not handed in)
+        { const close = q => { const p0 = (META.quests[q] || [])[9] || [[], []]; p0[0].forEach(y => { if (!done.has(y)) { done.add(y); close(y); } }); if (p0[1].length && !p0[1].some(y => done.has(y))) { done.add(p0[1][0]); close(p0[1][0]); } }; [...done].forEach(close);
+          let cut = 1; while (cut) { cut = 0; [...log].forEach(q => { const p0 = (META.quests[q] || [])[9] || [[], []]; if (!p0[0].every(y => done.has(y)) || p0[1].length && !p0[1].some(y => done.has(y))) { log.delete(q); cut = 1; } }); } }
         [...log].forEach(q => { if (done.has(q)) log.delete(q); });
         const ev = (f, a) => p.evaluate(f, a);
         let lvl = L, xp = Math.floor(rnd() * XPL[L] * 0.9);

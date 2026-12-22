@@ -130,7 +130,7 @@ a { color: var(--accent); }
 .wvc .wnx { fill: #f0a83a; stroke: #fff; stroke-width: 1.4; } .wvc .wnxl { fill: #ffd28a; font-weight: 700; font-size: 9px; stroke-width: 2.4px; }
 .wvc .wnar { fill: none; stroke: #f0a83a; stroke-dasharray: 5 3; stroke-linecap: round; } .wvc .wnah { fill: #f0a83a; }
 .ztitle { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); pointer-events: none; padding: 3px 14px; border-radius: 8px; background: rgba(24,21,17,.85); color: #f3ead9; font-weight: 700; font-size: 17px; letter-spacing: .02em; white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 700px) { .ztitle { top: 42px; font-size: 14px; max-width: 70%; } }
+@media (max-width: 700px) { .ztitle { top: 42px; font-size: 14px; max-width: 70%; } .map:has(.zsel) .ztitle { display: none; } }
 .wvc .wmel { fill: #9fd0ff; font-weight: 700; font-size: 9px; stroke-width: 2.4px; }
 @media (max-width: 900px) { .wvc { flex-direction: column; } .wvc svg { width: 100%; height: auto; } .wvm { padding: 6px; } }
 @media (max-width: 640px) { .wloc { display: none; } }
@@ -2886,7 +2886,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var tk = [], lo = 0, hi = R.n0, g = greyAt(L);
     for (var i = 0; i < R.n0; i++) { var s = R.steps[i]; if (s.t === 'turnin' && M.quests[s.q] && vis0(s)) tk.push(i); }
     var med = function (j) { var l = tk.slice(j, j + 10).map(function (k) { return M.quests[R.steps[k].q][1] || 0; }).sort(function (x, y) { return x - y; }); return l.length ? l[l.length >> 1] : 99; };
-    for (var j = 0; j < tk.length; j++) if (med(j) >= g + 2) { lo = tk[j]; break; }
+    // (up to level 5 nothing is grey: the window starts at the first line; Guide thread 22 Dec, a new Human Rogue was put at stop 17)
+    for (var j = 0; g && j < tk.length; j++) if (med(j) >= g + 2) { lo = tk[j]; break; }
     for (j = 0; j < tk.length; j++) if (med(j) > L + 3) { hi = tk[j]; break; }
     return hi > lo ? [lo, hi] : [0, R.n0];
   }
@@ -3525,6 +3526,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var lq = s.q && logQ.get(s.q); if (s.t === 'turnin' && lq && lq.ready && !doneQ.has(s.q) && !TT[s.q]) { n++; return true; } return false; }); });
       if (ok && n) best.sts.push(st);
     });
+    // a line from your log the trip already has at the route's own stop goes there once (CI 22 Dec, trip sweep, Orc Warlock 16:
+    // Ignition's objective and hand-in at Wizzlecrank's Shredder, then both again after it)
+    var onR = {}, opn = function (r) { return r.k === 'step' && !isDone(r) && r.s.t !== 'note'; };
+    best.sts.forEach(function (st) { st.rows.forEach(function (r) { if (opn(r) && r.i < R.n0) stepsOf(r).forEach(function (s) { if (s.q) onR[s.t + s.q] = 1; }); }); });
+    best.sts = best.sts.filter(function (st) { var o = st.rows.filter(opn); return !o.length || !o.every(function (r) { return r.i >= R.n0 && stepsOf(r).every(function (s) { return s.q && onR[s.t + s.q]; }); }); });
     best.sts.sort(function (a, b) { return a.gi - b.gi; });
     // (a trip of kept stops only: named after the parts of its stops as it stands now, so a line ticked and unticked leaves the
     // name as it was: CI 22 Dec, Gnome Warlock 14, The Binding kept for its objective in your log)

@@ -107,9 +107,10 @@ function audit(R) {
     if (cur && near(cur.w, s.w, 30)) { cur.hi = i; return; }
     cur = { w: s.w, lo: i, hi: i }; vis.push(cur); });
   const visOf = i => vis.find(v => v.lo <= i && i <= v.hi);
+  const leadsTo = {}; Object.keys(firstAcc).forEach(l => { const b = (XQ[l] || {}).b; if (b) (leadsTo[b] = leadsTo[b] || []).push(+l); });   // (a pickup waits for its lead-in's: the game closes the lead-in once it is taken; 22 Dec, Mayara Brightwing before Doomrigger's Clasp)
   const ready = (q, i) => { // could this line be done at line i? (pre-quests, level, picked up, objective done)
     const x = QA[q] || [], L = Math.floor(st[i].lv || 1);
-    return { acc: (x[2] || 0) <= L && (x[10] || []).every(p => tin[p] != null && tin[p] <= i) && (!(x[11] || []).length || x[11].some(p => tin[p] != null && tin[p] <= i)),
+    return { acc: (x[2] || 0) <= L && !(leadsTo[q] || []).some(l => firstAcc[l] > i) && (x[10] || []).every(p => tin[p] != null && tin[p] <= i) && (!(x[11] || []).length || x[11].some(p => tin[p] != null && tin[p] <= i)),
              tin: firstAcc[q] != null && firstAcc[q] < i && (lastDo[q] != null ? lastDo[q] < i : talkOnly(q)) };
   };
   // (a pickup is no trip back when the log is full between the two visits: taking it the first time would overflow it,
@@ -126,12 +127,13 @@ function audit(R) {
     // every line: the same NPC (within 5 yd) on an earlier visit, ready by then
     const at = lines.map(i => { const s = st[i]; let hit = null;
       for (const e of vis) { if (e.lo >= v.lo) break;
-        for (let k = e.lo; k <= e.hi; k++) if (st[k].w && near(st[k].w, s.w, 5)) { const r = ready(s.q, e.hi); if (s.t === 'accept' ? r.acc && !logFull(e.hi, i) : r.tin) hit = e; break; } }
+        for (let k = e.lo; k <= e.hi; k++) if (st[k].w && near(st[k].w, s.w, 5)) { const to = st[k].t === 'train' ? k : e.hi, r = ready(s.q, to); if (s.t === 'accept' ? r.acc && !logFull(to, i) : r.tin) hit = { lo: e.lo, hi: to }; break; } }   // (a trainer line in the middle of another stop's lines: right there, not after them)
       return hit; });
     if (at.some(e => !e)) return;
     const a = wAt(v.lo, -1), b = wAt(v.hi, 1);
     const extra = a && b && a[0] === v.w[0] && b[0] === v.w[0] ? hy(a, v.w) + hy(v.w, b) - hy(a, b) : Infinity;
     if (extra < 150) return;   // (right on the way)
+    if (a && a[0] === v.w[0] && hy(a, v.w) < 60) return;   // (a few steps from the line before: one stop, not a trip back; 22 Dec, Morgan's Vigil, three NPCs in 32 yd)
     lines.forEach((i, n) => bad('come back', i, st[i].q, (st[i].t === 'accept' ? 'pick up' : 'hand in') + ' on the visit at line ' + at[n].lo + ' (level ' + Math.floor(st[at[n].lo].lv) + '), not a trip back' + (extra < Infinity ? ' (' + Math.round(extra) + ' yd out of the way)' : ''), at[n].hi));
   });
   // [dungeon ready]: where each dungeon starts (its inside lines, and inside lines without a name at the same door)

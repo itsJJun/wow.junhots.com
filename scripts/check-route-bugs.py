@@ -178,6 +178,32 @@ def a_dungeon_door_right():
     return bad[:20] + (['... %d more' % (len(bad) - 20)] if len(bad) > 20 else [])
 
 
+def a_dungeon_item_pickup():
+    """A quest that starts from an item found in a dungeon can only be picked up on that dungeon's visit: next to the
+    visit's own lines, and after them when a boss drops it (The Unsent Letter, 373: Edwin VanCleef). On 22 Dec most Alliance
+    routes picked The Unsent Letter up, and some handed it in, before The Deadmines."""
+    boss, bad = {373}, []
+    for rid, r in routes(False):
+        st = r['steps']
+        for i, s in enumerate(st):
+            if s.get('t') != 'accept' or s.get('w') or s.get('in') or not s.get('dq'):
+                continue
+            run = [k for k, x in enumerate(st) if x.get('in') and s['dq'] in (x.get('dun'), x.get('dq'))]
+            if not run:
+                continue
+            same = lambda x: x.get('t') not in ('accept', 'do', 'turnin') or x.get('t') == 'accept' and not x.get('w') and x.get('dq') == s['dq']   # (its own kind, and lines that are not a quest's)
+            a = i
+            while a + 1 < len(st) and not st[a + 1].get('in') and same(st[a + 1]):
+                a += 1
+            before = a + 1 == run[0] and s['q'] not in boss
+            b = i
+            while b > 0 and not st[b - 1].get('in') and same(st[b - 1]):
+                b -= 1
+            if not (before or b - 1 == run[-1] or run[0] < i < run[-1]):
+                bad.append('%s line %d: quest %d picked up away from the visit to %s (lines %d-%d)' % (rid, i, s['q'], s['dq'], run[0], run[-1]))
+    return bad
+
+
 def a_start_area_first():
     """Free first line (19 Dec, Guide new-player pass): the clock gave a route's first line for free, so Dwarf and Gnome
     routes began with a trainer in Goldshire at level 4 and Human routes ran to Dun Morogh at 4.5. Every route with a
@@ -206,7 +232,7 @@ def a_start_area_first():
 
 ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
           'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right,
-          'start-area-first': a_start_area_first}
+          'start-area-first': a_start_area_first, 'dungeon-item-pickup': a_dungeon_item_pickup}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:
