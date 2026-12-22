@@ -7,7 +7,8 @@ Fails (or warns until the addon has shipped its rename):
     IsAddOnLoaded("JunhotsTravel")): those stay, so saved data and the links between addons keep working.
   - a .toc whose ## Title or ## Notes still says Junhots, or that has no "## Category: jjWoW".
   - a jjWoW .toc whose ## Title does not colour "jj" with the one logo accent (ACCENT below; Jun picked the final logo
-    22 Dec: 4fa8e2). A warning while the addons catch up (ACCENT_STRICT = False); change ACCENT here only.
+    22 Dec: 4fa8e2). A warning while the addons catch up (ACCENT_STRICT = False). The colour is the kit's K.JJ
+    (design-language/core/JunhotsKit); change it there, and ACCENT_FALLBACK here for CI.
 Strict (errors) once the addon's .toc has "## Category: jjWoW" or it is in rename_done.json; a warning before that.
 Dev-only addons (JunhotsProbe, JunhotsSpots, !JunhotsLagCheck) are skipped. "-- gate: ok <why>" on the line or the
 one above keeps a string on purpose (an LDB key other addons look up by that name).
@@ -18,8 +19,22 @@ import json, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEV_ONLY = {'JunhotsProbe', 'JunhotsSpots', '!JunhotsLagCheck'}
 CATEGORY = 'jjWoW'
-# the jj colour in every toc Title: the jjWoW logo accent (Jun 22 Dec 00:27 UTC; was e0a54c). The one place to change it.
-ACCENT = '4fa8e2'
+# the jj colour in every toc Title: the jjWoW logo accent (Jun 22 Dec 00:27 UTC; was e0a54c), the kit's K.JJ.
+ACCENT_FALLBACK = '4fa8e2'   # (CI has no project files; the regression suite fails if this is not the kit's K.JJ)
+
+
+def kit_accent():
+    """The jj logo colour from the canonical JunhotsKit (K.JJ, MINOR 18+), so it is set in one place for every addon."""
+    try:
+        bar = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kit_minor.json')))
+        canon = os.environ.get('JUNHOTS_KIT_CANONICAL') or bar.get('canonical')
+        m = re.search(r'K\.JJ\s*=\s*"([0-9a-fA-F]{6})"', open(canon, encoding='utf-8', errors='replace').read())
+        return m.group(1).lower() if m else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+ACCENT = kit_accent() or ACCENT_FALLBACK
 ACCENT_STRICT = False   # True once every addon ships it: then a Title in another colour fails
 _STR = re.compile(r'--\[(=*)\[.*?\]\1\]|--[^\n]*|"((?:\\.|[^"\\\n])*)"|\'((?:\\.|[^\'\\\n])*)\'|\[(=*)\[(.*?)\]\4\]', re.S)
 _OLD = re.compile(r'Junhots\s+[A-Z]\w*')

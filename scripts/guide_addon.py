@@ -19,6 +19,7 @@ SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 ADDON = os.path.join(SRC, 'guide-addon/src/JunhotsGuide')
 DATA = os.path.join(PUB, 'level-route/data')
 NAME = 'JunhotsGuide'
+JJ_ACCENT = '4fa8e2'   # the jjWoW accent (Jun's logo, 22 Dec; earlier e0a54c): the toc's "jj" colour
 GEAR_PAGE = os.path.join(PUB, 'gear-upgrades/index.html')   # its data file: the items + our own stat weights the page uses
 SKIP_MEDIA = {'Inter-Regular.ttf'}   # not used by the addon (Medium reads better at game sizes). (Plan.lua ships empty: the website writes it, and sends it again when an update emptied it)
 T = {'accept': 'a', 'turnin': 't', 'do': 'd', 'section': 's', 'hearth': 'h', 'bind': 'b', 'fp': 'f', 'train': 'r', 'note': 'n'}
@@ -1284,6 +1285,11 @@ def main():
             if fn in data: data[fn] = pack_block(data[fn], nm)
     toc = open(os.path.join(ADDON, NAME + '.toc'), encoding='utf-8').read()
     ver = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
+    # (rename thread 22 Dec: the AddOns list's "jj" is in the jjWoW logo's accent, kept in this one place: JJ_ACCENT)
+    kit = open(os.path.join(ADDON, 'Libs', 'JunhotsKit', 'JunhotsKit.lua'), encoding='utf-8').read()
+    jj = re.search(r'^K\.JJ = "(\w{6})"', kit, re.M)   # (the kit's K.JJ when it has one: the one place for every addon)
+    toc, nt = re.subn(r'^## Title:.*$', '## Title: |cff' + (jj.group(1) if jj else JJ_ACCENT) + 'jj|r Guide', toc, count=1, flags=re.M)
+    if nt != 1: sys.exit('the toc has no ## Title line to stamp')
     files = {}
     for root, _, fs in os.walk(ADDON):
         for fn in fs:
