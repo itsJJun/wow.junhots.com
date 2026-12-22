@@ -88,6 +88,29 @@
         return l.filter(function (c) { return c[key] > 0 && !(skip && skip[c.x.id]); })
           .sort(function (a, b) { return rs(b[key]) - rs(a[key]) || a.lv - b.lv || a.x.id - b.x.id; }).slice(0, n);
       };
+      // weapons by score: every setup the spec uses (two-hander, two weapons, one-hander + shield or off-hand item), the best
+      function arms() {
+        var list = (SETUPS[B.cl] || {})[B.sp] || ['twohand', 'held'];
+        list = list.filter(function (k) { return k === 'dualwield' ? DW_LV[cid] && L >= DW_LV[cid] : k === 'shield' ? !!SHIELDS[cid] : true; });
+        if (!list.some(function (k) { return k !== 'twohand'; })) list.push('onehand');
+        var bestSet = null;
+        list.forEach(function (k) {
+          var r;
+          if (k === 'twohand') { var t2 = top([17], 3); r = t2[0] ? { k: k, sc: t2[0].sc, rows: [{ name: 'Two-hand', g: [16, 17], c: t2[0], alt: t2.slice(1) }] } : null; }
+          else {
+            var mh = top([13, 21], 3), offInv = k === 'dualwield' ? [13, 22] : k === 'shield' ? [14] : k === 'held' ? [14, 23] : [];
+            if (!mh[0]) return;
+            var sk = {}; sk[mh[0].x.id] = 1;
+            var oh = offInv.length ? top(offInv, 3, offInv[0] === 13 ? 'off' : 'sc', sk) : [];
+            if (offInv.length && !oh[0]) return;
+            var osc = oh[0] ? (oh[0].off != null && k === 'dualwield' ? oh[0].off : oh[0].sc) : 0;
+            r = { k: k, sc: mh[0].sc + osc, rows: [{ name: 'Main hand', g: [16], c: mh[0], alt: mh.slice(1, 3) }] };
+            if (oh[0]) r.rows.push({ name: 'Off hand', g: [17], c: oh[0], alt: oh.slice(1, 3), off: k === 'dualwield' });
+          }
+          if (r && (!bestSet || rs(r.sc) > rs(bestSet.sc))) bestSet = r;
+        });
+        return bestSet ? bestSet.rows : [];
+      }
       var rows = [], tr = tableRow(L);
       if (tr) {
         var got = {}, taken = {};
@@ -123,7 +146,11 @@
             rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: got[k + '2'], alt: [], pair: 1 });
           } else rows.push({ name: s[0], g: s[2], c: got[k], alt: alt(k, got[k]) });
         });
-        if (two && got.mainhand) rows.push({ name: 'Two-hand', g: [16, 17], c: got.mainhand, alt: alt('mainhand', got.mainhand) });
+        // (a sim that already fights with two weapons before you can learn Dual Wield (warriors and hunters below 20): the two
+        //  hands by score, as a list without a sim; jj Gear 0.2.64 ShownRow does the same)
+        var o0 = tr[15] && IBY[tr[15]];
+        if (o0 && (o0.inv === 13 || o0.inv === 22) && !(DW_LV[cid] && L >= DW_LV[cid])) rows = rows.concat(arms());
+        else if (two && got.mainhand) rows.push({ name: 'Two-hand', g: [16, 17], c: got.mainhand, alt: alt('mainhand', got.mainhand) });
         else {   // (an off-hand item with no weapon open to you yet stays: jj Gear lists it too)
           if (got.mainhand) rows.push({ name: 'Main hand', g: [16], c: got.mainhand, alt: alt('mainhand', got.mainhand) });
           if (got.offhand) rows.push({ name: 'Off hand', g: [17], c: got.offhand, alt: [], off: got.offhand.x.c === 2 });
@@ -138,27 +165,7 @@
           rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: t[1], alt: [], pair: 1 });
         } else rows.push({ name: s[0], g: s[2], c: t[0], alt: t.slice(1, 3) });
       });
-      // weapons: every setup the spec uses (two-hander, two weapons, one-hander + shield or off-hand item), keep the best
-      var list = (SETUPS[B.cl] || {})[B.sp] || ['twohand', 'held'];
-      list = list.filter(function (k) { return k === 'dualwield' ? DW_LV[cid] && L >= DW_LV[cid] : k === 'shield' ? !!SHIELDS[cid] : true; });
-      if (!list.some(function (k) { return k !== 'twohand'; })) list.push('onehand');
-      var bestSet = null;
-      list.forEach(function (k) {
-        var r;
-        if (k === 'twohand') { var t2 = top([17], 3); r = t2[0] ? { k: k, sc: t2[0].sc, rows: [{ name: 'Two-hand', g: [16, 17], c: t2[0], alt: t2.slice(1) }] } : null; }
-        else {
-          var mh = top([13, 21], 3), offInv = k === 'dualwield' ? [13, 22] : k === 'shield' ? [14] : k === 'held' ? [14, 23] : [];
-          if (!mh[0]) return;
-          var sk = {}; sk[mh[0].x.id] = 1;
-          var oh = offInv.length ? top(offInv, 3, offInv[0] === 13 ? 'off' : 'sc', sk) : [];
-          if (offInv.length && !oh[0]) return;
-          var osc = oh[0] ? (oh[0].off != null && k === 'dualwield' ? oh[0].off : oh[0].sc) : 0;
-          r = { k: k, sc: mh[0].sc + osc, rows: [{ name: 'Main hand', g: [16], c: mh[0], alt: mh.slice(1, 3) }] };
-          if (oh[0]) r.rows.push({ name: 'Off hand', g: [17], c: oh[0], alt: oh.slice(1, 3), off: k === 'dualwield' });
-        }
-        if (r && (!bestSet || rs(r.sc) > rs(bestSet.sc))) bestSet = r;
-      });
-      if (bestSet) rows = rows.concat(bestSet.rows);
+      rows = rows.concat(arms());
       var rg = top([15, 25, 26, 28], 3);
       if (rg[0]) rows.push({ name: rg[0].x.inv === 28 ? 'Relic' : 'Ranged', g: [18], c: rg[0], alt: rg.slice(1) });
       return rows;
