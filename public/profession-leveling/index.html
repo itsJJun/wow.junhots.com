@@ -1640,7 +1640,7 @@ const ENGINE = (function () {
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-c441dc2e8ca7f8.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-49cdb995703ed8.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
 </script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>
@@ -2496,7 +2496,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     return esc(x.r.how.pat) + ' (at ' + x.at + ': ' + (patLocked(x.r) && ahOk(a) ? coin(a.c) + ' on the auction house' : coin(x.r.buy) + ' from ' + vendList(x.r.how.v) + (ahOk(a) ? ', ' + coin(a.c) + ' on the auction house' : '')) + ')'; };
   const laterHtml = list => list.length ? '<p class="later"><b>Buy now for later:</b> ' + list.map(laterOne).join('; ') + '.</p>' : '';
   function learnText(r, pl) {
-    if (r.src === "trainer") return "Learn from your " + PROFS[S.prof].label + " trainer at skill " + r.l + ".";
+    if (r.src === "trainer") return "Learn from your " + PROFS[S.prof].label + " trainer " + (r.le ? "by" : "at") + " skill " + (r.le ? "about " : "") + r.l + ".";
     const h = r.how || {};
     if (S.known.includes(r.id)) return "You marked this " + PROFS[S.prof].pat + " as already known.";
     const a = patAH(r), P = "Buy <b>" + esc(h.pat) + "</b> ", NO = " Not on the auction house right now.";
@@ -2908,7 +2908,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const x = m.recs.find(z => z.r.id === r.id);
     const cost = x ? x.cost : m.matCost(r);
     $("cout").innerHTML =
-      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? "Trainer recipe" : esc((r.how || {}).pat || "Pattern")) + (r.how && r.how.u && r.l <= 1 ? '' : ' · learn at ' + r.l) + (r.cd ? ' · once every ' + Math.round(r.cd / 86400) + ' days' : '') + '</span></div></div>' +
+      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? "Trainer recipe" : esc((r.how || {}).pat || "Pattern")) + (r.how && r.how.u && r.l <= 1 ? '' : ' · learn at ' + (r.le ? '<span class="abt" title="The game doesn\'t list the trainer\'s skill. By ' + r.l + ' you can learn it.">about ' + r.l + '</span>' : r.l)) + (r.cd ? ' · once every ' + Math.round(r.cd / 86400) + ' days' : '') + '</span></div></div>' +
       '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="big">' + Math.round(p * 100) + '%</span><span class="zone ' + col + '">' + names[col] + '</span>' +
       (p > 0 ? '<span class="small muted">about <b class="num" style="color:var(--ink)">' + (1 / p).toFixed(1) + '</b> crafts per point' + (cost !== null ? ', ' + coin(cost / p) + ' per point' : "") + '</span>' : "") + '</div>' +
       '<div class="chart" aria-hidden="true">' + bars + '</div><div class="dlab"><span style="left:0">' + lo + '</span><span style="left:100%">' + hi + '</span></div>' +

@@ -15,6 +15,9 @@ The rule (22 Dec: 42 patterns said another skill than the item asks for, and nea
      db_pages.py adds from the game files): the Classic trainer's number (how.rq) when Classic teaches it, else the skill
      at which the game turns it yellow, which is never below the skill you learn it at.
 
+  A number from the skill colours is an estimate, so every page says "about" with it: estimated() below is the one test, and
+  the data files carry its answer (le on a recipe, a last 1 on list rows).
+
 Made here so the makers agree too: db_pages.py (recipe and item pages) calls page_skill(), craft_extra.py (Profession leveling and
 the Craft finder) calls fix_leveling()."""
 import collections, csv, glob, gzip, hashlib, json, os, re, sys
@@ -49,6 +52,30 @@ def page_skill(spell, x, unsaid):
     return x['l']
 
 
+def estimated(spell, x, trainer_known=False):
+    """No source says this skill: no item, no trainer list, no NPC that names it. It is the skill the game's colours turn yellow
+    at, so "by then you can learn it" is true, not "from then". trainer_known: Profession leveling's data has it from a trainer."""
+    h, sk = x.get('how') or {}, x.get('sk') or x.get('s') or []
+    return bool(x['l'] > 1 and sk and sk[0] == x['l'] and not trainer_known and h.get('t') != 'start' and not h.get('rq')
+                and item_skill(spell) is None and not any(k[0] == 's' for k in h.get('need') or []))
+
+
+def flag(x, est):
+    """le on a recipe record. True: it changed."""
+    if bool(x.get('le')) == est: return False
+    if est: x['le'] = 1
+    else: x.pop('le')
+    return True
+
+
+def flag_row(row, at, est):
+    """The same on a list row: a 1 at place `at`, or nothing."""
+    if (len(row) > at and row[at] == 1) == est: return False
+    del row[at:]
+    if est: row.extend([0] * (at - len(row)) + [1])
+    return True
+
+
 def second_number(spell, x):
     """The page names the trainer's skill beside its own (how.rq, Classic's trainer). Forever moved most of those about 25
     down, so 203 pages said two numbers for one thing. It stays only where the page's own number is the recipe item's and
@@ -71,7 +98,8 @@ def fix_leveling(data):
                 k = item_skill(r['id'], (r.get('how') or {}).get('pid'))
                 if k: n = k
                 elif leveling_unsaid(r): n = max((r.get('s') or [1])[0], 1)
-            if n != r['l']: out.append((p, r['n'], r['id'], r['l'], n)); r['l'] = n
+            was = r['l']; r['l'] = n
+            if flag(r, r.get('src') == 'recipe' and bool(r.get('new')) and estimated(r['id'], r)) or n != was: out.append((p, r['n'], r['id'], was, n))
     return out
 
 
@@ -95,19 +123,21 @@ def site(write):
     assert len(lev) == 1, lev
     head, L, tail = js_const(open(lev[0], encoding='utf-8').read())
     known = {r['id']: r for q in L['profs'].values() for r in q['recipes']}
-    skill = {}
+    skill, est = {}, {}
     for f, sh in R.items():
         ch = False
         for k, x in sh.items():
             r = known.get(int(k))
             n = page_skill(int(k), x, r is None or (bool(r.get('new')) and r.get('src') == 'recipe'))
             if n != x['l']: note('recipe page', x['n'], x['l'], n); x['l'] = n; ch = True
-            skill[int(k)] = n
+            skill[int(k)] = n; est[int(k)] = estimated(int(k), x, bool(r and r.get('src') == 'trainer'))
+            if flag(x, est[int(k)]): bad.append('recipe page: %s, skill %s: "about" %s' % (x['n'], n, 'missing' if est[int(k)] else 'is not needed')); ch = True
             if second_number(int(k), x): bad.append('recipe page: %s also says the trainer asks for %s, not %s' % (x['n'], x['how'].pop('rq'), n)); ch = True
         if ch: out[f] = dump(sh)
     ip = os.path.join(PUB, 'recipe/data/index.json'); I = read(ip); ch = False
     for k, v in I['r'].items():
         if v[2] != skill[int(k)]: note('recipe list', v[0], v[2], skill[int(k)]); v[2] = skill[int(k)]; ch = True
+        if flag_row(v, 13, est[int(k)]): bad.append('recipe list: %s: "about"' % v[0]); ch = True
     if ch: out[ip] = dump(I)
     # item pages: "Made with", "Used in" (in skill order) and "Teaches"
     for f in sorted(glob.glob(os.path.join(PUB, 'item/data/i[0-9][0-9].json'))):
@@ -116,6 +146,7 @@ def site(write):
             use = x.get('use') or {}; hit = False
             for c in ((x.get('src') or {}).get('c') or []) + (use.get('r') or []) + ([use['t']] if use.get('t') else []):
                 if c[0] in skill and c[3] != skill[c[0]]: note('item page', x['n'], c[3], skill[c[0]]); c[3] = skill[c[0]]; ch = hit = True
+                if c[0] in est and flag_row(c, 7 if any(c is u for u in use.get('r') or []) else 5, est[c[0]]): bad.append('item page: %s, %s: "about"' % (x['n'], c[1])); ch = True
             if hit and use.get('r'): use['r'].sort(key=lambda r: (r[2], r[3]))
         if ch: out[f] = dump(sh)
     # Profession leveling and the Craft finder
@@ -164,7 +195,9 @@ def fix_finder(F, byid):
     out = []
     for r in F['recipes']:
         k = byid.get(r.get('sp'))
-        if k and 'l' in r and k['src'] == 'recipe' and r['l'] != k['l']: out.append((r['n'], r['l'], k['l'])); r['l'] = k['l']
+        if not k or 'l' not in r or k['src'] != 'recipe': continue
+        was = r['l']; r['l'] = k['l']
+        if flag(r, bool(k.get('le'))) or was != k['l']: out.append((r['n'], was, k['l']))
     return out
 
 

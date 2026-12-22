@@ -657,6 +657,7 @@ def main():
                 keep.add(pid)
             if how.get('rep'): x['how']['rep'] = how['rep']
         if recipe_skill.second_number(sp, x): del x['how']['rq']
+        recipe_skill.flag(x, recipe_skill.estimated(sp, x, r.get('src') == 'trainer'))
         recs[sp] = x
         hb = {'trainer': 1}.get(x['how']['t'], 0) | (2 if x['how'].get('v') else 0) | (4 if x['how'].get('d') or x['how'].get('b') else 0) | (8 if x['how'].get('q') else 0)
         rindex[sp] = [x['n'], x['p'], x['l'], (x.get('it') or [0, '', 1, x['ic']])[3] or x['ic'], (x.get('it') or [0, '', r.get('q') and QUAL.get(r['q'], 1) or 1])[2], hb, x['cat'], x['sl'], (x.get('it') or [0])[0], (x.get('it') or [0, 0, 0, 0, 1])[4], [[a[0], a[4], a[5]] for a in x['r']]]

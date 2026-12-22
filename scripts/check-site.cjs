@@ -2302,18 +2302,24 @@ print(json.dumps([
     const two = Object.entries(page).filter(([i, x]) => x.how && x.how.rq && x.how.rq !== x.l && !(of[i] || []).includes(x.l));
     say('one number on a page (its trainer line too)', '/recipe/', Object.keys(page).length, two.map(([, x]) => `${x.n}: skill ${x.l}, trainer from ${x.how.rq}`));
     say('learned from an item', '/recipe/', n > 1500 ? n : 0, bad); say('nothing hard at skill 1 (smelting too)', '/recipe/', smelt > 10 ? smelt : 0, one);
+    // a number no source names is the skill the game's colours turn yellow at: every page says "about" with it (le), and only with those
+    const guess = x => x.l > 1 && (x.sk || [])[0] === x.l && !of[x.id] && (x.how || {}).t !== 'start' && !(x.how || {}).rq && !((x.how || {}).need || []).some(k => k[0] === 's');
+    const about = Object.values(page).filter(x => x.le), noted = new Set(about.map(x => +x.id));
+    say('an estimated skill says so', '/recipe/', about.length, about.filter(x => !guess(x)).map(x => x.n + ' is no estimate').concat(Object.values(page).filter(x => x.p === 'mining' && guess(x) && !x.le).map(x => x.n + ' lacks it')));
+    const le = [];
     // everything else says what the recipe page says
     const same = (name, where, rows) => { const b = rows.filter(r => page[r[0]] && page[r[0]].l !== r[2]).map(r => `${r[1]} says ${r[2]}, its page ${page[r[0]].l}`); say(name, where, rows.length, b); };
-    same('the Recipes list', '/recipe/', Object.entries(rd('recipe/data/index.json').r).map(([i, v]) => [i, v[0], v[2]]));
-    const it = []; dir('item/data', /^i\d\d\.json$/).forEach(f => Object.values(rd(f)).forEach(x => [].concat((x.src || {}).c || [], (x.use || {}).r || [], (x.use || {}).t ? [x.use.t] : []).forEach(c => it.push([c[0], x.n + ' (' + c[1] + ')', c[3]]))));
+    same('the Recipes list', '/recipe/', Object.entries(rd('recipe/data/index.json').r).map(([i, v]) => (le.push([+i, v[0] + ' in the list', !!v[13]]), [i, v[0], v[2]])));
+    const it = []; dir('item/data', /^i\d\d\.json$/).forEach(f => Object.values(rd(f)).forEach(x => [].concat((x.src || {}).c || [], (x.use || {}).r || [], (x.use || {}).t ? [x.use.t] : []).forEach(c => (le.push([c[0], c[1] + ' on ' + x.n, (c.length > 7 ? c[7] : c.length < 7 && c[5]) === 1]), it.push([c[0], x.n + ' (' + c[1] + ')', c[3]])))));
     same('item pages, "Made with" and "Used in"', '/item/', it);
     const js = (pg, re) => { const m = fs.readFileSync(path.join(ROOT, pg, 'index.html'), 'utf8').match(re), t = m ? fs.readFileSync(path.join(ROOT, m[1]), 'utf8') : '{}'; return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); };
     const L = js('profession-leveling', /src="\/(data\/profession-leveling-DATA-[0-9a-f]+\.js)"/), F = js('tailoring-finder', /src="\/(data\/tailoring-finder-BUILTIN-[0-9a-f]+\.js)"/), lev = [];
     for (const [p, q] of Object.entries(L.profs || {})) for (const r of q.recipes) {
       // (Goblin Rocket Boots and a few more: a trainer and an item both teach them. Here a pattern is a pattern)
-      const pid = item[(r.how || {}).pid], k = r.src === 'recipe' && (pid && +pid[0] === r.id ? pid[1] : of[r.id] && Math.min(...of[r.id])); lev.push([r.id, `${r.n} (${p})`, r.l, k]);
+      const pid = item[(r.how || {}).pid], k = r.src === 'recipe' && (pid && +pid[0] === r.id ? pid[1] : of[r.id] && Math.min(...of[r.id])); lev.push([r.id, `${r.n} (${p})`, r.l, k]); if (page[r.id]) le.push([r.id, r.n + ' on Profession leveling', !!r.le]);
     }
     say('Profession leveling', '/profession-leveling/', lev.length, lev.filter(r => r[3] ? r[3] !== r[2] : page[r[0]] && page[r[0]].l !== r[2]).map(r => `${r[1]} says ${r[2]}`));
+    say('"about" on every page that shows an estimate', '/item/', le.length, le.filter(r => r[2] !== noted.has(r[0])).map(r => r[1]));
     same('Craft finder', '/tailoring-finder/', (F.recipes || []).filter(r => r.sp && r.l).map(r => [r.sp, r.n, r.l]));
     const bin = fs.readFileSync(path.join(ROOT, 'gear-upgrades/index.html'), 'utf8').match(/data\/gear-[0-9a-f]+\.bin/)[0], G = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(ROOT, bin)))), gc = [], sk = {};
     G.items.forEach(x => x.src.forEach(c => { if (c.t === 'c') { gc.push([c.sp, x.n, c.sk]); (sk[x.i] = sk[x.i] || []).push(c.sk); } }));

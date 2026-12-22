@@ -1300,7 +1300,7 @@ const MKT = (function () {
   const canMake = r => { const sk = mySkill(), l = learnOf(r); return sk === null || !l || l <= sk; };
   // a recipe with a cooldown (Mooncloth: once every 4 days): the profit is real, but one at a time
   const cdTag = r => r.cd ? ' \u00b7 <span class="cdtag" title="The game lets you make it only once every ' + Math.round(r.cd / 86400) + ' days, so it can\'t be made in stacks">once every ' + Math.round(r.cd / 86400) + ' days</span>' : '';
-  function skillTag(r) { const sk = mySkill(), l = learnOf(r); if (!l) return ""; if (sk === null) return ' \u00b7 skill ' + l; return l <= sk ? ' \u00b7 <span style="color:var(--good)">skill ' + l + '</span>' : ' \u00b7 <span style="color:var(--warn)">needs ' + l + ' (' + (l - sk) + ' to go)</span>'; }
+  function skillTag(r) { const sk = mySkill(), l = learnOf(r); if (!l) return ""; const ab = r.le ? 'about ' : '', t = r.le ? ' title="The game doesn\'t list the skill to learn it. By ' + l + ' you can make it."' : ''; if (sk === null) return ' \u00b7 <span' + t + '>skill ' + ab + l + '</span>'; return l <= sk ? ' \u00b7 <span' + t + ' style="color:var(--good)">skill ' + ab + l + '</span>' : ' \u00b7 <span' + t + ' style="color:var(--warn)">needs ' + ab + l + ' (' + (l - sk) + ' to go)</span>'; }
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify({ prof: S.prof, tiersBy: S.tiersBy, known: [...S.known], knownOnly: S.knownOnly, hideStuck: S.hideStuck, hideLoss: S.hideLoss, sort: S.sort, dir: S.dir, cut: S.cut, dep: S.dep, relist: S.relist, money: S.money, affordOnly: S.affordOnly, skillOnly: S.skillOnly, inv: S.inv, invAt: S.invAt, invWho: S.invWho, ovr: S.ovr, market: market.fromFile ? market : undefined })); } catch (e) {}
