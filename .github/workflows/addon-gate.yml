@@ -28,8 +28,9 @@ jobs:
         run: python3 scripts/addon_gate/tests/test_gate.py
       - name: Gate every addon zip this PR changes
         run: |
-          base="${{ github.event.pull_request.base.sha }}"
-          if [ -n "$base" ]; then zips=$(git diff --name-only "$base" HEAD -- 'public/downloads/*.zip'); else zips=$(ls public/downloads/*.zip); fi
+          # (HEAD is the PR merged into main as it is now, HEAD^1 that main: a zip main took in since the event is not this
+          # PR's. 22 Dec: PR 423 failed on the jj Gear zip another PR had just merged)
+          if [ -n "${{ github.event.pull_request.number }}" ]; then zips=$(git diff --name-only HEAD^1 HEAD -- 'public/downloads/*.zip'); else zips=$(ls public/downloads/*.zip); fi
           rc=0
           for z in $zips; do [ -f "$z" ] || continue; echo "::group::$z"; python3 scripts/addon_gate/gate.py "$z" || rc=1; echo "::endgroup::"; done
           [ -z "$zips" ] && echo "no addon zip changed"
