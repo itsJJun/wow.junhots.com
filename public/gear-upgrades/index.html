@@ -1182,6 +1182,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <script src="/assets/site.js" defer></script>
 <script src="/assets/npc.js" defer></script>
 <script src="/assets/gear-score.js"></script>
+<script src="/assets/best-pick.js"></script>
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[target=_blank], [data-no-prerender]"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body>
@@ -1352,12 +1353,16 @@ const KNOWN = (() => {
   function fromText(text) {
     const db = parseLua(text);
     const rec = db && db.recipes;
-    if (!rec || !Object.keys(rec).length) throw new Error('no recipes in this file yet. Update the jj Snapshot addon to 1.2, open each profession window once, then /reload');
+    if ((!rec || !Object.keys(rec).length) && !db.recipesOld) throw new Error('no recipes in this file yet. Update the jj Snapshot addon to 1.2, open each profession window once, then /reload');
     const out = { char: db.name || '', t: db.time || 0, profs: {}, skills: db.skills || {} };   // skills: every skill line, e.g. Fishing (no profession window)
-    for (const [prof, p] of Object.entries(rec)) {
+    for (const [prof, p] of Object.entries(rec || {})) {
       const ids = [], names = [];
       for (const [k, v] of Object.entries(p.known || {})) { if (/^\d+$/.test(k)) ids.push(+k); if (typeof v === 'string') names.push(v.toLowerCase()); }
       out.profs[prof] = { rank: p.rank, max: p.max, t: p.t, ids, names };
+    }
+    // (jj Snapshot 1.21) professions you dropped: their recipe books are set aside, so this page stops marking them as yours
+    for (const [prof, p] of Object.entries(db.recipesOld || {})) if (!(db.skills || {})[prof === 'Smelting' ? 'Mining' : prof]) {
+      (out.old = out.old || {})[prof] = { ids: Object.keys(p.known || {}).filter(k => /^\d+$/.test(k)).map(Number), names: Object.values(p.known || {}).filter(v => typeof v === 'string').map(v => v.toLowerCase()) };
     }
     try { localStorage.setItem(KEY, JSON.stringify(out)); } catch (e) {}
     cache = out; sets = {};
@@ -1373,6 +1378,10 @@ const KNOWN = (() => {
     const p = prof(profName); if (!p) return false;
     const s = sets[profName] || (sets[profName] = { ids: new Set(p.ids), names: new Set(p.names) });
     return s.ids.has(+id) || (!!name && s.names.has(String(name).toLowerCase()));
+  }
+  function dropped(profName, id, name) {   // a recipe of a profession you dropped (no id: did you drop it?)
+    const g = get(), o = g && g.old && g.old[profName]; if (!o || prof(profName)) return false;
+    return id === undefined || o.ids.includes(+id) || (!!name && o.names.includes(String(name).toLowerCase()));
   }
   function summary() {
     const g = get(); if (!g) return '';
@@ -1421,7 +1430,7 @@ const KNOWN = (() => {
     'border:1px solid var(--line2);background:var(--raised);color:var(--ink);cursor:pointer}.kn-btn:hover{border-color:var(--accent)}.kn-msg{color:var(--muted);font-size:12px}' +
     '.kn-chip{display:inline-block;font-size:11px;padding:0 6px;border-radius:99px;border:1px solid color-mix(in srgb,var(--good) 50%,var(--line));color:var(--good);white-space:nowrap}';
   try { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } catch (e) {}
-  return { fromText, get, prof, has, summary, widget, syncSkill, skillNote, PATH, parseLua };
+  return { fromText, get, prof, has, dropped, summary, widget, syncSkill, skillNote, PATH, parseLua };
 })();
 if (typeof module !== 'undefined') module.exports = KNOWN;
 </script>
@@ -1461,8 +1470,14 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     return unpack(Uint8Array.from(atob(el.textContent.trim()), ch => ch.charCodeAt(0)));
   }
   let DB;
+  // item sets (jj Gear's Sets.lua is built from the same file): a set bonus an upgrade completes or breaks counts in its verdict
+  const SETSP = fetch("/item/data/sets.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  // Best gear by level's pool and the sim's lists: "% of best now" is jj Gear's own number against that list (/assets/best-pick.js)
+  const json = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+  const BESTP = Promise.all([json("/item/data/g.json"), json("/item/data/best.json")]);
   try { DB = await load($("gdb")); }
   catch (e) { document.querySelector("main").insertAdjacentHTML("afterbegin", '<p class="msg err">' + (e.stale ? 'The item data did not load. Press Ctrl+F5 (Cmd+Shift+R on a Mac) to reload the page.' : 'This browser could not unpack the item data (' + String(e.message).replace(/</g, "&lt;") + '). Try a current Chrome, Edge, Firefox or Safari.') + '</p>'); return; }
+  const SETS = await SETSP, [GPOOL, BTAB] = await BESTP;
   const M = DB.meta;
   const KEY = "crafted-upgrades-v1";
   let store = {};
@@ -1571,36 +1586,13 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const own = SKYBORNE_BIT[P.race]; if (own && Math.floor(mask / own) % 2 === 1) return true;
     const cl = FACTION_RACES[P.faction]; return cl !== undefined && ((mask % 4294967296) & cl) === cl;
   }
-  function canUseWeapon(sub) { return sub === 14 || ((DB.wprof[P.classId] || []).includes(sub) && sub !== 20); }
-  function wields(sub, level) {
-    if (!canUseWeapon(sub)) return false;
-    if (sub === 14 || (P.wskills && P.wskills[sub])) return true;
-    const st = DB.startw[P.race] && DB.startw[P.race][P.classId];
-    if (!st || st.includes(sub)) return true;
-    return level >= Math.max(TRAIN_LEVEL, (DB.wtrain || {})[sub] || 0);
-  }
-  function maxArmor(level) { let m = DB.aprof[P.classId] || 1; if (m >= 3 && level < ARMOR_UP) m--; return m; }
-  function equipOK(x, level) {
-    if (x.cm && !hasBit(x.cm, P.classId)) return false;
-    if (x.rm && !raceAllowed(x.rm)) return false;
-    if (x.rs && profRank(SKILL_LINE[x.rs[0]] || "") < x.rs[1]) return false;
-    if (x.c === 2) {
-      if (x.v === 22 && level < (DUAL_WIELD_LEVEL[P.classId] || 1e9)) return false;
-      const rg = RANGED_SUBCLASSES[P.classId]; if (rg && RANGED_INV[x.v] && !rg[x.s]) return false;
-      return wields(x.s, level);
-    }
-    const sc = x.s;
-    if (x.v === 16 || sc <= 0) return true;
-    if (sc === 6) return !!SHIELD_USERS[P.classId];
-    if (RELIC_OWNER[sc]) return RELIC_OWNER[sc] === P.classId;
-    if (sc >= 1 && sc <= 4) return sc <= maxArmor(level);
-    return false;
-  }
-  function wearLevel(x, L) {
-    const lv = [L, TRAIN_LEVEL, ARMOR_UP, DUAL_WIELD_LEVEL[P.classId] || 0].concat(Object.values(DB.wtrain || {})).filter(v => v >= L).sort((a, b) => a - b);
-    for (const v of lv) if (equipOK(x, v)) return v;
-    return null;
-  }
+  // who can wear what: jj Gear's Score.lua rules, one copy for every page (/assets/gear-score.js, board 22 Dec)
+  const WHO = () => ({ cid: P.classId, race: P.race, faction: P.faction, wskills: P.wskills, skill: line => profRank(SKILL_LINE[line] || "") });
+  const canUseWeapon = sub => WSGEAR.canUseWeapon(sub, WHO(), DB);
+  const wields = (sub, level) => WSGEAR.wields(sub, level, WHO(), DB);
+  const maxArmor = level => WSGEAR.maxArmor(level, WHO(), DB);
+  const equipOK = (x, level) => WSGEAR.equipOK(x, level, WHO(), DB);
+  const wearLevel = (x, L) => WSGEAR.wearLevel(x, L, WHO(), DB);
   function questOpen(s) {
     if (s.sd && s.sd !== 3 && s.sd !== P.side) return false;
     if (s.rc && !hasBit(s.rc, P.classId)) return false;
@@ -1936,20 +1928,62 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     }
     return out;
   }
-  function gainOf(c) {
-    const le = Math.max(+S.level, obtainLv(c));
-    const w = wornFor(c.slot);
-    return score(c, le) - score(w, le);
+  // ---------- the upgrade verdict: the same as jj Gear and the item pages (WSGEAR.compare, board 22 Dec) ----------
+  // an item, or what you wear, as WSGEAR.compare and jj Gear's Data.lua have it
+  const vIt = it => { if (!it || it.pair) return null; const id = +String(it.id).replace(/^h./, "").split("s")[0], x = DBI[id] || {};
+    return { id, inv: it.inv, v: it.inv, c: it.cls != null ? it.cls : x.c, s: it.sub != null ? it.sub : x.s, st: it.st || {}, dps: it.dps, speed: it.speed, r: it.rl || 0, u: it.uniq || x.u ? 1 : 0, cm: x.cm, rm: x.rm, rs: x.rs }; };
+  const SLOTNUM = { head: 1, neck: 2, shoulder: 3, chest: 5, waist: 6, legs: 7, feet: 8, wrist: 9, hands: 10, finger1: 11, finger2: 12, trinket1: 13, trinket2: 14, back: 15, mainhand: 16, offhand: 17, ranged: 18 };
+  // what you wear (game slot -> item), with what you marked "I got this" in its place
+  function wornMap() {
+    const w = myWorn(), out = {};
+    for (const k in SLOTNUM) if (w[k] && w[k].id && !w[k].nostats) out[SLOTNUM[k]] = vIt(w[k]);
+    for (const slot in S.got) {
+      const g = S.got[slot] && getItem(S.got[slot]); if (!g) continue;
+      if (PAIR[slot]) {   // (a ring or trinket you got takes the empty or the weaker one's place, as it would in game)
+        const [a, b] = PAIR[slot].map(k => SLOTNUM[k]), wl = wAt(+S.level), sc = it => WSGEAR.score(wl, it, "main", P.race);
+        out[!out[a] ? a : !out[b] ? b : sc(out[a]) <= sc(out[b]) ? a : b] = vIt(g);
+      }
+      else if (slot === "twohand") { const ps = g.pair || [g]; out[16] = vIt(ps[0]); if (ps[1]) out[17] = vIt(ps[1]); else delete out[17]; }
+      else if (SLOTNUM[slot]) out[SLOTNUM[slot]] = vIt(g);
+    }
+    return out;
   }
+  const vCtx = (L, worn) => ({ L, race: P.race, w: wAt, wear: (x, l) => WSGEAR.wearLevel(x, l, WHO(), DB), worn, sets: SETS });
+  // a weapon pair (main hand + off hand) against both hands you wear, scored and judged by the same rule
+  function pairCompare(c, L, worn) {
+    const [a, b] = c.pair.map(vIt), lvl = Math.max(L, obtainLv(c));
+    const S2 = (it, hand) => it ? WSGEAR.score(wAt(lvl), it, hand, P.race) : 0;
+    const mh = worn[16], oh = worn[17], two = !!(mh && mh.inv === 17);
+    let nw = S2(a, "main") + S2(b, "off");
+    const old = two ? S2(mh, "main") : S2(mh, "main") + S2(oh, "off");
+    // the set bonuses the two complete or break, one hand after the other
+    const m1 = WSGEAR.setMove(a, two ? [mh] : [mh].filter(Boolean), lvl, vCtx(lvl, worn));
+    const w2 = Object.assign({}, worn, { 16: a }); if (two) delete w2[17];
+    const m2 = b ? WSGEAR.setMove(b, two || !oh ? [] : [oh], lvl, vCtx(lvl, w2)) : null;
+    nw += (m1 && m1.score || 0) + (m2 && m2.score || 0);
+    return { new: nw, old, pct: old > 0 ? (nw - old) / old * 100 : null, empty: !mh && !oh && nw > 0, level: lvl > L ? lvl : null, lvl, spirit: false };
+  }
+  let VKEY = "", VGEAR = null, VC = new Map(), VWORN = {};
+  // the verdict for a candidate, scored from the level you can get it (later rows: jj Gear's pages do the same)
+  function verdictOf(c) {
+    // (worked out again when what you wear, your level, character, skills or "I got this" change: the loaded file
+    //  itself counts, two files can share a save time; the weapon pairs outlive a pool rebuild)
+    const key = (POOL ? POOL.key : "") + "|" + JSON.stringify(S.got) + "|" + (SETS ? 1 : 0) + "|" + S.level + "|" + [P.cls, P.spec, P.race, P.faction].join() + "|" + JSON.stringify(S.skill);
+    if (key !== VKEY || S.gear !== VGEAR) { VKEY = key; VGEAR = S.gear; VC = new Map(); VWORN = wornMap(); }
+    if (VC.has(c)) return VC.get(c);
+    const L = Math.max(+S.level, obtainLv(c)), worn = VWORN;
+    const v = c.pair ? pairCompare(c, L, worn) : WSGEAR.compare(vIt(c), vCtx(L, worn));
+    VC.set(c, v); return v;
+  }
+  // what it gains over what you wear: its score gain when it is an upgrade (jj Gear's rule: empty slot, or 1% or more), else 0
+  function gainOf(c) { const v = verdictOf(c); return WSGEAR.isUp(v) ? v.new - v.old : 0; }
   // Spirit wins it (5 Dec): for a class without mana, Spirit is health back between fights, which players may not expect to
   // count. Same rule as jj Gear's tooltip line: the item's Spirit gives at least half of what it gains over yours.
   const NO_MANA = { WARRIOR: 1, ROGUE: 1 };
   const SPIRIT_NOTE = "Spirit: health back between fights (Forever's regen is 1.5x)";
-  const spiScore = (it, L) => it && it.st && it.st.spi ? it.st.spi * (wAt(L).spi || 0) * ((RACIAL[P.race] || {}).spi || 1) : 0;
   function spiritLed(c) {
     if (!NO_MANA[P.cls] || !c || c.pair) return false;
-    const le = Math.max(+S.level, obtainLv(c)), g = gainOf(c), sp = spiScore(c, le) - spiScore(wornFor(c.slot), le);
-    return g > 0 && sp > 0 && sp >= 0.5 * g;
+    const v = verdictOf(c); return WSGEAR.isUp(v) && !!v.spirit;
   }
   function avail(c) { return obtainLv(c) <= +S.level + +S.ahead; }
   // one card per item: the same name and gain is the same item (Precision Bow is both a quest reward and an AH item)
@@ -1967,7 +2001,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       let best = null, free = null; const paid = [];
       for (const c of slotCands(slot)) {
         if (!c || !avail(c) || obtainLv(c) > maxLv || S.got[slot] === c.id) continue;
-        const g = gainOf(c); if (g <= 0.3) continue;
+        const g = gainOf(c); if (g <= 0) continue;
         for (const o of options(c)) {
           if (isFree(o)) { if (!free || g > free.g) free = { o, g, cost: 0, val: 0 }; continue; }
           if (o.kind === "craft") {
@@ -2263,7 +2297,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const cur = +S.skill.tailoring, L = +S.level;
     // Tailoring upgrades you can't craft yet, by the skill they need (an upgrade any source beats is left out by plan()).
     const unl = [];
-    SLOTS.forEach(([s]) => slotCands(s).forEach(c => { if (c.prof === "Tailoring" && c.sk > cur && avail(c) && gainOf(c) > 0.3 && options(c).some(o => o.kind === "craft" && o.ok)) unl.push({ c, g: gainOf(c) }); }));
+    SLOTS.forEach(([s]) => slotCands(s).forEach(c => { if (c.prof === "Tailoring" && c.sk > cur && avail(c) && gainOf(c) > 0 && options(c).some(o => o.kind === "craft" && o.ok)) unl.push({ c, g: gainOf(c) }); }));
     const opens = new Set(unl.map(u => u.c.sk));
     const rows = [null].concat(tailorTargets().filter(t => opens.has(t))).map(t => plan(t, 0));
     const base = rows[0], recT = P2.rec ? P2.rec.target : null;
@@ -2350,7 +2384,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       for (const c of slotCands(slot)) {
         if (!c || !avail(c)) continue;
         if (S.got[slot] === c.id) continue;
-        const g = gainOf(c); if (g <= 0.3) continue;
+        const g = gainOf(c); if (g <= 0) continue;
         options(c).forEach(o => list.push({ o, g }));
       }
       const nowO = o => whenTag(o.c, o).includes('wn now');
@@ -2405,7 +2439,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     for (const [slot] of SLOTS) {
       for (const c of slotCands(slot)) {
         if (!c || !avail(c) || S.got[slot] === c.id) continue;
-        const g = gainOf(c); if (g <= 0.3) continue;
+        const g = gainOf(c); if (g <= 0) continue;
         for (const o of options(c)) { if ((o.kind === "craft" && !o.ok) || o.none) continue; rows.push({ o, g, slot, cat: catOf(o) }); }
       }
     }
@@ -2461,7 +2495,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const L = +S.level; let now = null, later = null;
     for (const c of slotCands(slot)) {
       if (!c || !avail(c) || S.got[slot] === c.id) continue;
-      const g = gainOf(c); if (g <= 0.3) continue;
+      const g = gainOf(c); if (g <= 0) continue;
       for (const o of options(c)) {
         if ((o.kind === "craft" && !o.ok) || o.unpriced) continue;
         const x = { o, g, cost: isFree(o) ? 0 : o.kind === "craft" ? o.pat + o.mat : o.cost };
@@ -2472,55 +2506,38 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (later && now && later.g <= now.g) later = null;
     return { now, later };
   }
-  // Forever Leveling BiS's "% of best" bar (UI.lua UpdateGearPanel, Scoring.lua ns.Rank), so both show the same number:
-  // the worn items' scores over the sum of each slot's best item at your level from any source it lists (quests open
-  // to you, any dungeon of your side, any BoE whether listed on the AH or not, crafts at their level), trinkets included,
-  // the second ring or trinket another copy of the best unless it is unique or quest-only, hands for the spec's default setup.
-  let REF = null;
+  // "% of best now": jj Gear's own number (Mine.lua ns.MyGear, board 22 Dec): what you wear against Best gear by level's
+  // list for your level (the one jj Gear's Best gear window shows: the sim's picks, each kept while it's open to you or
+  // you have it), slot by slot, each at most the pick's score. Rings and trinkets: your better one against the better
+  // pick; weapons: a two-hander against a main hand and off hand counts as one. /assets/best-pick.js, both pages.
+  let REF = null, IBY = null;
+  function refRows(L, side, game, has) {
+    if (!IBY) { IBY = {}; for (const id in GPOOL.i) { const x = DBI[id]; if (x) IBY[id] = { id: x.i, inv: x.v, c: x.c, s: x.s, rl: x.r }; } }
+    return WSBEST.pick({ B: { cl: P.cls, sp: P.spec, lv: L, fa: side === 1 ? "A" : "H", src: 55 }, W: DB, G: GPOOL, BT: BTAB, IBY, GAME: game, has });
+  }
   function addonRef() {
-    const L = +S.level, worn = myWorn();
-    const key = [P.cls, P.spec, P.race, L, JSON.stringify(S.prof), S.skill.tailoring > 0, S.skill.enchanting > 0, S.gear ? S.gear.date : ""].join("|");
+    const L0 = +S.level, worn = wornMap();
+    const key = [P.cls, P.spec, P.race, P.faction, L0, JSON.stringify(S.prof), JSON.stringify(S.skill), S.gear ? S.gear.date : "", JSON.stringify(S.got), Object.keys(worn).map(k => k + ":" + worn[k].id).join()].join("|");   // (what you wear: two files can share a save time)
     if (REF && REF.key === key) return REF;
-    const setup = setups(L)[0], offOK = SETUP_OFF[setup];
-    const grp = { head: [], neck: [], shoulder: [], back: [], chest: [], wrist: [], hands: [], waist: [], legs: [], feet: [], finger: [], trinket: [], ranged: [], main: [], off: [] };
-    const GRP = Object.assign({}, INV_SLOT, { 12: "trinket", 17: null });
-    const open = s => s.t === "q" ? questLevel(s) <= L && questOpen(s) : s.t === "c" ? craftLevel(s.sk) <= L && (!s.bop || hasProf(s.p)) : usable(s);
-    for (const x of DB.items) {
-      if (x.r > L || !x.src.some(open) || !equipOK(x, L)) continue;
-      const c = basic(x);
-      if (x.x) { // random suffix: its best suffix for this spec (Scoring.lua BestSuffix)
-        let b = null;
-        for (const sf of itemSuffixes(x)) { const st = Object.assign({}, c.st); for (const k in sf.st) st[k] = (st[k] || 0) + sf.st[k]; const v = Object.assign({}, c, { st }); if (sf.caster && x.w && x.w[2]) v.dps = x.w[2]; const sc = score(v, L); if (!b || sc > b.sc) b = { sc, v }; }
-        if (!b) continue; Object.assign(c, b.v);
-      }
-      const two = !x.u && x.src.some(s => s.t !== "q"); // ns.TwoCopies
-      const v = x.v;
-      if (v === 17 || v === 13 || v === 21 || v === 22 || v === 14 || v === 23) {
-        if (setup === "twohand" ? v === 17 : (v === 13 || v === 21) && handFits("main", c, L)) { const sc = score(c, L, "main"); if (sc > 0) grp.main.push({ id: x.i, sc, two }); }
-        if (offOK && offOK[v] && handFits("off", c, L)) { const sc = score(c, L, "off"); if (sc > 0) grp.off.push({ id: x.i, sc, two }); }
-        continue;
-      }
-      const g = GRP[v]; if (!g || !grp[g]) continue;
-      const sc = score(c, L); if (sc > 0 || v === 28) grp[g].push({ id: x.i, sc, two });
-    }
-    // your worn items count too (a random suffix you wear may beat the data's)
-    const ws = (k, hand) => { const w = worn[k]; return w && w.id && (w.rl || 0) <= L ? score(w, L, hand) : 0; }; // (what you wear you can wear; saves from older page versions lack the item's type)
-    const addOwn = (g, k, hand) => { const w = worn[k]; if (!w || !w.id) return; const sc = ws(k, hand); if (sc <= 0) return; const e = grp[g].find(e => e.id === w.id); if (e) e.sc = Math.max(e.sc, sc); else grp[g].push({ id: w.id, sc, two: false }); };
-    ["head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "ranged"].forEach(k => addOwn(k, k));
-    addOwn("finger", "finger1"); addOwn("finger", "finger2"); addOwn("trinket", "trinket1"); addOwn("trinket", "trinket2");
-    const mh = worn.mainhand, oh = worn.offhand;
-    if (mh && (setup === "twohand" ? mh.inv === 17 : mh.inv !== 17)) addOwn("main", "mainhand", "main");
-    if (offOK && oh && offOK[oh.inv]) addOwn("off", "offhand", "off");
-    for (const g in grp) grp[g].sort((a, b) => b.sc - a.sc);
-    const pick = (g, n) => { const l = grp[g]; if (n === 2 && l[0] && l[0].two) return l[0].sc; return l[n - 1] ? l[n - 1].sc : 0; };
-    let total = 0, have = 0;
-    ["head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "ranged"].forEach(k => { total += pick(k, 1); have += ws(k); });
-    total += pick("finger", 1) + pick("finger", 2) + pick("trinket", 1) + pick("trinket", 2) + pick("main", 1);
-    have += ws("finger1") + ws("finger2") + ws("trinket1") + ws("trinket2") + ws("mainhand", "main");
-    if (offOK) total += pick("off", 1);
-    if (oh) have += ws("offhand", "off");
-    REF = { key, have, total, setup, top: Object.fromEntries(Object.entries(grp).map(([g, l]) => [g, l.slice(0, 2)])), pct: total > 0 ? Math.min(1, have / total) : null };
+    REF = { key, pct: null };
+    if (!GPOOL || !BTAB || !window.WSBEST) return REF;
+    const side = P.faction === "Alliance" ? 1 : 2, t = BTAB.T[P.cls + ":" + P.spec + ":" + side];
+    const L = t ? Math.max(t.f, Math.min(t.t, L0)) : L0;   // (ns.BestViewLevel: held inside the list's levels)
+    const mine = S.gear && (!S.gear.cls || S.gear.cls === P.cls);
+    const skills = {}; if (mine) { for (const k in S.prof) skills[k] = S.prof[k]; for (const k in PROFKEY) if (S.skill[PROFKEY[k]]) skills[k] = S.skill[PROFKEY[k]]; }
+    const has = {}; for (const s in worn) has[worn[s].id] = 1; if (mine && S.gear.own) for (const id in S.gear.own) if (!S.gear.own[id].alt) has[id] = 1;
+    const rows = refRows(L, side, mine ? { cls: P.cls, race: P.race, skills } : null, id => !!has[id]);
+    const picks = rows.slots.map(c => c ? { id: c.x.id, inv: c.x.inv, st: c.e[0], dps: c.e[1] || undefined, speed: c.e[2] || undefined } : null);
+    const w = wAt(L);
+    REF.pct = WSBEST.myGear(picks, worn, (it, hand) => WSGEAR.score(w, it, hand, P.race));
+    REF.level = L;
     return REF;
+  }
+  // (for the site check: the list's picks you would keep only because you have them, [slot index, id], jj Gear's ShownRow)
+  function keptPicks() {
+    const side = P.faction === "Alliance" ? 1 : 2, t = BTAB && BTAB.T[P.cls + ":" + P.spec + ":" + side]; if (!t) return [];
+    const L = Math.max(t.f, Math.min(t.t, +S.level)), a = refRows(L, side, null, () => false).slots, b = refRows(L, side, null, () => true).slots;
+    return b.map((c, i) => c && (!a[i] || a[i].x.id !== c.x.id) ? [i, c.x.id] : null).filter(Boolean);
   }
   function dollWorn(key) {
     const ps = pairOf(key);
@@ -2604,8 +2621,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     $("dollR").innerHTML = DOLL_R.map(tile).join("");
     $("dollB").innerHTML = DOLL_B.map(tile).join("");
     const anyWorn = Object.keys(info).some(k => info[k].w && info[k].w.id);
-    const ref = addonRef(); // the same % as Forever Leveling BiS's bar
-    const pct = ref.pct != null ? Math.floor(ref.pct * 100) : total + gainNow > 0 ? Math.round(total / (total + gainNow) * 100) : 100;
+    const ref = addonRef(); // jj Gear's own "% of best" (its character panel's bar)
+    const pct = ref.pct != null ? Math.round(ref.pct) : total + gainNow > 0 ? Math.round(total / (total + gainNow) * 100) : 100;
     const pi = ICONS["classicon_" + P.cls.toLowerCase()], cbg = DOLLART.bg[P.cls.toLowerCase()];
     $("dollP").innerHTML = pi ? '<img alt="" src="' + pi + '">' : '';
     $("dollW").innerHTML = '<b>' + esc(S.gear && S.gear.cls === P.cls ? S.gear.name : 'Your character') + '</b> <span class="lvl">Level ' + L + '</span> ' + esc(P.raceName) + ' ' + esc(specLabel(P.spec)) + ' <span style="color:' + (CLASS_HEX[P.cls] || 'inherit') + '">' + esc(P.className) + '</span>';
@@ -2613,7 +2630,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     $("dollM").style.setProperty("--sbg", P.spec ? 'url(/assets/char/bg/' + P.cls.toLowerCase() + '-' + P.spec + '.webp)' : 'none');   // your build's talent tree art
     $("dollO").innerHTML =
       (!anyWorn ? '<div class="ring-empty"><b>No gear loaded.</b> Load it with the jj Snapshot addon, or press “I got this” on items you have.</div>' :
-      '<div class="ring" style="--p:' + pct + '" role="img" title="Worn item scores over each slot&#39;s best at your level from any source, trinkets included" aria-label="Your gear is ' + pct + ' percent of the best you can get at your level"><div><b>' + pct + '%</b><span>of best now</span></div></div>') +
+      '<div class="ring" style="--p:' + pct + '" role="img" title="What you wear against Best gear by level for your level, slot by slot (jj Gear shows the same number)" aria-label="Your gear is ' + pct + ' percent of the best you can get at your level"><div><b>' + pct + '%</b><span>of best now</span></div></div>') +
       '<div class="dstats"><span>Gear score <b>' + total.toFixed(1) + '</b>' + (anyWorn ? '<span class="gpct"> · <b>' + pct + '%</b> of best now</span></span><span class="gbar" role="img" aria-label="Your gear is ' + pct + ' percent of the best you can get at your level"><i style="width:' + pct + '%"></i></span>' : '</span>') + '<span><b style="color:var(--good)">+' + gainNow.toFixed(1) + '</b> from <b>' + nNow + '</b> upgrade' + (nNow === 1 ? '' : 's') + ' now</span>' + (nLater ? '<span><b style="color:var(--warn)">' + nLater + '</b> more in the next ' + S.ahead + ' levels</span>' : '') + '</div>';
     doll3d(null);
     const tip = $("dtip"), doll = $("doll");
@@ -2857,7 +2874,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     try {
       const vars = parseLua(text), db0 = vars.GearSnapshotDB;
       // a save made during a loading screen or logout: no gear, no talents, blank realm. Keep what we had.
-      if (db0 && db0.gear && !Object.keys(db0.gear).length && (db0.realm === "" || !db0.talents)) {
+      // (jj Snapshot 1.21 marks a character really wearing nothing: db.bare)
+      if (db0 && db0.gear && !Object.keys(db0.gear).length && !db0.bare && (db0.realm === "" || !db0.talents)) {
         gearMsg('This file was saved while the game was still loading, so it has no gear. Type <code>/reload</code> in game, then load it again.' + (S.gear && S.gear.count ? ' Still using your gear from <b>' + esc(S.gear.date) + '</b>.' : ''), true);
         return;
       }
@@ -2870,6 +2888,11 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       if (g.cls) { S.cls = g.cls; if (g.race) S.race = g.race; if (g.spec) S.spec = g.spec; else if (S.cls !== g.cls) S.spec = null; }
       if (g.level) S.level = g.level;
       Object.assign(S.skill, g.skills);
+      // (jj Snapshot 1.21) a profession you dropped (recipesOld): its skill and recipes stop counting
+      for (const name in (db0.recipesOld || {})) {
+        const k = PROFKEY[name], r = db0.recipesOld[name];
+        if (k && !g.skills[k]) { S.skill[k] = 0; for (const id in (r && r.known || {})) if (!g.knownSp[id]) delete S.known[id]; }
+      }
       S.prof = g.profs || {};
       Object.keys(g.knownSp).forEach(k => S.known[k] = 1);
       syncFromKnown();
@@ -2906,7 +2929,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
         const parts = c.pair ? c.pair.filter(Boolean) : [c];
         for (const it of parts) for (const src of it.src || []) {
           if (src.t !== "quest") continue;
-          const g = gainOf(c); if (!(g > 0.3)) continue;
+          const g = gainOf(c); if (!(g > 0)) continue;
           if (!q[src.n] || q[src.n][2] < g) q[src.n] = [it.n, SLOTNAME[c.slot] || c.slot, Math.round(g * 10) / 10, obtainLv(c), it.q];
         }
       }
@@ -2946,7 +2969,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     for (const s in pool.slots) (s === "twohand" ? pool.slots[s].filter(c => !c.pair || true).slice(0, 30 + 16 * pool.setups.length) : pool.slots[s].slice(0, n)).forEach(c => (c.pair ? c.pair : [c]).forEach(x => x && x.ic && out.add(x.ic)));
     return [...out];
   }
-  window.__gearUpgrades = { relevant, addonRef,  S, P, DB, score, buildPool, plan, bestPlan, options, getItem }; // for checking in the console
+  window.__gearUpgrades = { relevant, addonRef,  S, P, DB, score, buildPool, plan, bestPlan, options, getItem, verdictOf, gainOf, obtainLv, keptPicks, wornMap }; // for checking in the console
   changed(); showGearState();
 })();
 

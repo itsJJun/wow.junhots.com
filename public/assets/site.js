@@ -687,8 +687,8 @@
   // since: files from before the addon saved its version are older than this one
   var ADDONS = { snap: { name: 'jj Snapshot', info: '/downloads/GearSnapshot.json', zip: '/downloads/GearSnapshot.zip', since: '1.14' },
                  guide: { name: 'jj Guide', info: '/downloads/JunhotsGuide.json', zip: '/downloads/JunhotsGuide.zip' } };
-  function addonVer(data) {   // saved at the top level of the file: ["addon"] = "1.14" (older guide files: in its "site" table)
-    var t = new TextDecoder('latin1').decode(new Uint8Array(data)), m = /^\s\["addon"\] = "(\d[\d.]*)"/m.exec(t) || /^\s\s\["addon"\] = "(\d[\d.]*)"/m.exec(t);
+  function addonVer(data) {   // saved at the top level of the file: ["addon"] = "1.14" (older guide files: in its "site" table); no tab in front since 12.x
+    var t = new TextDecoder('latin1').decode(new Uint8Array(data)), m = /^\s?\["addon"\] = "(\d[\d.]*)"/m.exec(t) || /^\s\s\["addon"\] = "(\d[\d.]*)"/m.exec(t);
     return m ? m[1] : '';
   }
   function cmpVer(a, b) {

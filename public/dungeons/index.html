@@ -1035,10 +1035,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   };
 
   // ---- your route: where each dungeon is on it (the route file), and what the route page saw last (lr.link)
+  var routeReq = 0;   // only the last pick counts: a slower route file of an earlier race or class must not land on top (22 Dec)
   function loadRoute() {
-    var race = $('race').value, cls = $('cls').value, id = startOf(race) + '-' + race + '-' + cls;
-    ls.set('lr.race', race); ls.set('lr.cls', cls);
+    var race = $('race').value, cls = $('cls').value, id = startOf(race) + '-' + race + '-' + cls, req = ++routeReq;
+    ls.set('lr.race', race); ls.set('lr.cls', cls); delete $('rt').dataset.id;   // data-id: the character the page is drawn for
     fetch(ROUTES + 'routes/' + id + '.json').then(function (r) { return r.json(); }).then(function (j) {
+      if (req !== routeReq) return;
       R = j; RT = {};
       j.steps.forEach(function (s) {
         var n = s.dq || (s.in && s.dun);
@@ -1053,8 +1055,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       if (LINK && LINK.id !== id) LINK = null;
       $('rt').innerHTML = '<a href="/level-route/">Your route ›</a>';
       if (!cur) pickStart();
-      draw();
-    }).catch(function () { R = null; RT = {}; BG = {}; if (!cur) pickStart(); draw(); });
+      draw(); $('rt').dataset.id = id;
+    }).catch(function () { if (req !== routeReq) return; R = null; RT = {}; BG = {}; if (!cur) pickStart(); draw(); $('rt').dataset.id = id; });
   }
   var onRoute = function (d) { var t = RT[d.n]; return t && t.lv != null ? t : null; };
   var linkOf = function (d) { return LINK && LINK.d && LINK.d[d.n]; };

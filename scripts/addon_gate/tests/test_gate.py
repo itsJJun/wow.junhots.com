@@ -163,6 +163,24 @@ local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetAtlas("questlo
 '''
 
 JJ_TOC = '## Title: |cff4fa8e2jj|r Rename\n## Category: jjWoW'
+LG_SV = '## SavedVariables: LgDB'
+LG_READ = '''local f = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EQUIPMENT_CHANGED" }) do f:RegisterEvent(e) end
+local function Mine() LgDB = LgDB or {}; LgDB.chars = LgDB.chars or {}; local k = UnitName("player") .. "-" .. GetRealmName()
+  LgDB.chars[k] = LgDB.chars[k] or {}; return LgDB.chars[k] end
+local function Save() local t = {}; for s = 1, 18 do t[s] = GetInventoryItemLink("player", s) end; Mine().links = t end
+'''
+LG_KEEP = '''local f = CreateFrame("Frame"); local playing, played = false, false
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "SKILL_LINES_CHANGED" }) do f:RegisterEvent(e) end
+local function Save()
+  LgDB = LgDB or {}; local c, p = LgDB, {}
+  for _, i in ipairs({ GetProfessions() }) do local n, _, r = GetProfessionInfo(i); if n then p[n] = r; played = true end end
+  if next(p) then c.prof = p return end
+  --EMPTY
+end
+f:SetScript("OnEvent", function(_, e) if e == "PLAYER_LOGIN" then LgDB = LgDB or {}; C_Timer.After(1, Save) elseif e == "PLAYER_LOGOUT" then playing = false else playing = true Save() end end)
+'''
+
 CASES = {
     # Guide 0.3.152 (Jun's FrameXML.log 21 Dec): the header named on both bindings
     'bind_header_twice': ({'Core.lua': 'BINDING_HEADER_BIND_HEADER_TWICE = "Two"\n',
@@ -521,6 +539,27 @@ place(nil)
                           'Locales/zhCN.lua': 'if GetLocale() ~= "zhCN" then return end\nlocal T = GlyphKeyT\n'
                           'T["Next \\226\\128\\186"] = "\\228\\184\\139\\228\\184\\128\\230\\173\\165 >"\n'
                           'T [ "Back \\226\\128\\185" ]="< \\232\\191\\148\\229\\155\\158"\n'}, None),
+    # saved data (board 22 Dec, jj Gear 0.2.55): at a real logout the game does not answer what you wear, your gold ...
+    'logout_gear_lost': (dict(_toc_head=LG_SV, **{'Core.lua': LG_READ + '''
+f:SetScript("OnEvent", function(_, e) if e == "PLAYER_LOGIN" then Mine() C_Timer.After(1, Save) else Save() end end)'''}), 'lost at logout: LgDB.chars.<you>.links.*'),
+    # jj Market 0.9.129 Money.lua: "GetMoney() or 0" noted at logout (Jun's gold log: 3271598, then 0)
+    'logout_gold_zero': (dict(_toc_head=LG_SV, **{'Core.lua': '''LgDB = LgDB or {}
+local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("PLAYER_LOGOUT")
+f:SetScript("OnEvent", function() LgDB.gold = GetMoney() or 0 end)'''}), 'lost at logout: LgDB.gold (1 value, e.g. gold: 3271598 -> 0)'),
+    # kept at logout, but believed at login: the save is empty for the whole session
+    'login_gear_lost': (dict(_toc_head=LG_SV, **{'Core.lua': LG_READ + '''
+f:SetScript("OnEvent", function(_, e) if e == "PLAYER_LOGIN" then Mine() C_Timer.After(1, Save) elseif e == "PLAYER_EQUIPMENT_CHANGED" then Save() end end)'''}),
+                        'silent 3 s after a login or a /reload: LgDB.chars.<you>.links.*'),
+    # the fix that goes too far: what reads empty is never saved, so a profession you dropped stays for ever
+    'logout_never_empty': (dict(_toc_head=LG_SV, **{'Core.lua': LG_KEEP.replace('--EMPTY', '')}), 'a dropped profession never leaves the save'),
+    # right: a silent game never empties the save, a change made while playing does
+    'logout_right': (dict(_toc_head=LG_SV, **{'Core.lua': LG_KEEP.replace('--EMPTY', 'if played and playing then c.prof = p return end')}), None),
+    # right as well (jj Market 0.9.130): "none" is believed only half a minute after login, when the lists are loaded
+    'logout_right_later': (dict(_toc_head=LG_SV, **{'Core.lua': LG_KEEP.replace('--EMPTY', 'if playing and GetTime() - at > 30 then c.prof = p return end')
+                                                   .replace('then LgDB = LgDB or {};', 'then LgDB = LgDB or {}; at = GetTime();').replace('local playing, played = false, false', 'local playing, played, at = false, false, 0')}), None),
+    'logout_meant': (dict(_toc_head=LG_SV, **{'Core.lua': '''LgDB = LgDB or {}   -- gate-allow-silent: LgDB.gold only this session's own number
+local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("PLAYER_LOGOUT")
+f:SetScript("OnEvent", function() LgDB.gold = GetMoney() or 0 end)'''}), None),
 }
 
 

@@ -107,6 +107,14 @@ fs.writeFileSync(GEAR, gearText(1795100000)); fs.writeFileSync(BLANK, gearText(1
 // Gear Snapshot 1.16: the spec comes from our own Junhots Gear (a bear druid picked with /jgear spec), not Forever Leveling BiS (drop plan step 6)
 const GSPEC = path.join(TMP, 'gspec', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(GSPEC));
 fs.writeFileSync(GSPEC, gearText(Math.floor(Date.now() / 1000) - 600).replace('["class"] = "WARLOCK",\n["race"] = "Orc",', '["class"] = "DRUID",\n["race"] = "Tauren",\n["addon"] = "1.16",\n["spec"] = "bear",\n["specFrom"] = "gear-you",'));
+// jj Snapshot 1.21 (22 Dec): the last gear piece taken off (["bare"]); Tailoring dropped, its recipe book set aside
+// (["recipesOld"]); and NOPROF: the last profession dropped too, so no skills and no recipes at all.
+const S121 = (n, edit) => { const f = path.join(TMP, 's121-' + n, 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(f)); fs.writeFileSync(f, edit(gearText(1795300000))); return f; };
+const TBOOK = /\["Tailoring"\] = \{[\s\S]*?\n\},\n\},\n/, EBOOK = /\["Enchanting"\] = \{[\s\S]*?\n\},\n\},\n/;
+// (the realm is always blank on Forever)
+const BARE = S121('bare', t => t.replace('["realm"] = "Forever"', '["realm"] = ""').replace(/\["gear"\] = \{[\s\S]*?\n\},\n\},\n/, '["gear"] = {\n},\n["bare"] = true,\n'));
+const DROPPED = S121('dropped', t => t.replace('["Tailoring"] = 300,\n', '').replace(TBOOK, '').replace('["recipes"] = {', '["recipesOld"] = {\n' + TBOOK.exec(t)[0] + '},\n["recipes"] = {'));
+const NOPROF = S121('noprof', t => t.replace('["Tailoring"] = 300,\n["Enchanting"] = 120,\n', '').replace('["recipes"] = {', '["recipesOld"] = {').replace(/\}\n$/, '["recipes"] = {\n},\n}\n'));
 fs.writeFileSync(SINGLE, snapText(1795000000));
 // Dungeons Tier 0: a level 58 Warlock wearing Dreadmist Mask, Bracers and Belt, the Robe in the bags; an alt's bank has
 // Dreadmist Wraps (binds when equipped: counts) and Dreadmist Mantle (binds on pickup: an alt can't pass it over, so it doesn't)
@@ -203,6 +211,15 @@ async function settled(pg, quiet = 1500, ms = 15000) {
       const iv = setInterval(() => { if (Date.now() - last >= q || Date.now() > end) { clearInterval(iv); fin(); } }, 100);
     });
   }), [quiet, ms]).catch(() => {});
+}
+// Dungeons: pick a race (and class) and wait until the page is drawn for it. It draws once that character's route file is
+// here, so a fixed 300 ms read the old faction's quests on a slow line (22 Dec, live: Upper Blackrock Spire's Alliance chain
+// for an Orc, then a redraw under the next click)
+async function pickChar(pg, race, cls) {
+  if (race) await pg.selectOption('#race', race);
+  if (cls) await pg.selectOption('#cls', cls);
+  const at = () => pg.evaluate(() => { const v = i => document.getElementById(i).value; return (document.getElementById('rt').dataset.id || '').endsWith('-' + v('race') + '-' + v('cls')); });
+  if (!await until(pg, at, 15000)) throw new Error('Dungeons: not drawn for ' + [race, cls].filter(Boolean).join(' ') + ' after 15 s');
 }
 async function until(pg, fn, ms = 6000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await pg.waitForTimeout(150); } return false; }
 
@@ -1329,7 +1346,7 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/', `filter kept after a reload (${kept}); Intellect or Spirit ${any2}, both ${all2}; Clear shows all ${cleared}`) : fail('dungeon', '/dungeons/', JSON.stringify({ kept, nWant, any2, both, all2, cleared, url: pg.url() }));
     // what your class can use: a Warlock sees no leather, mail, shields, axes or maces in Ragefire Chasm
     await pg.goto(BASE + 'dungeons/#ragefire-chasm', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#lf [data-lfo]'), 10000);
-    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(200); await pg.selectOption('#cls', 'Warlock').catch(() => {}); await pg.waitForTimeout(300);
+    await pickChar(pg, 'Orc', 'Warlock');
     if (!await pg.$('#lfPanel')) await pg.click('#lf [data-lfo]'); await pg.click('#lf [data-lfw="use"]');
     const wl = await seen(), bad = wl.filter(id => { const f = D.f[id]; return !f || (f[0] === 4 && f[1] >= 2 && f[1] <= 6 && f[2] !== 16) || (f[0] === 2 && ![7, 10, 15, 19].includes(f[1])); });
     const lab = await pg.evaluate(() => (document.querySelector('#lf [data-lfw="use"]') || {}).textContent);
@@ -1417,7 +1434,7 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/#ragefire-chasm', 'Hidden Enemies: 5 steps, "part 1 of 5" ... "part 3 of 5", this quest') : fail('dungeon', '/dungeons/#ragefire-chasm', 'chain: ' + JSON.stringify(he).slice(0, 600));
     // a long chain shows the steps around this quest and "Show all"
     await pg.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
-    await pg.selectOption('#race', 'Human').catch(() => {}); await pg.waitForTimeout(300);
+    await pickChar(pg, 'Human');
     const jb = await chainOf('Jail Break'), shown = jb ? jb.rows.filter(r => r.shown).map(r => r.d) : [];
     jb && jb.all && shown.join() === '10,11,12,13,14a' && jb.rows.length === 20 && jb.btn === 'Show all 19 steps' && /step 12 of 19/.test(jb.h) ? ok('dungeon', '/dungeons/#blackrock-depths', 'Jail Break!: "' + jb.h + '", shows steps ' + shown.join(', ') + ', then "' + jb.btn + '" (one count everywhere)')
       : fail('dungeon', '/dungeons/#blackrock-depths', 'long chain: ' + JSON.stringify(jb).slice(0, 400));
@@ -1437,24 +1454,38 @@ print(json.dumps([
       ? ok('dungeon', '/dungeons/#blackrock-depths', `${sweep.n} chains: header total = button total, every step has a place line ("${sweep.note}")`) : fail('dungeon', '/dungeons/#blackrock-depths', 'chain sweep: ' + JSON.stringify(sweep));
     // the Horde Onyxia chain is whole (The Test of Skulls has quest pages since 6 Dec): no gap, and the next step is the chain's first
     await pg.goto(BASE + 'dungeons/#upper-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
-    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    await pickChar(pg, 'Orc');
     const bl = await chainOf('Blood of the Black Dragon'), urd = await pg.evaluate(() => document.getElementById('ready').textContent);
     const blT = bl ? bl.rows.filter(r => /^The Test of Skulls/.test(r.t)) : [];
     bl && !bl.gaps.length && blT.length === 4 && blT.every(r => /^\/quest\/658[2-5]\//.test(r.href)) && /^Warlord's Command/.test(bl.rows[0].t) && /next for you/.test(bl.rows[0].t) && !/Ascension/.test(urd)
       ? ok('dungeon', '/dungeons/#upper-blackrock-spire', `Blood of the Black Dragon Champion: whole chain (${bl.btn}), The Test of Skulls ×4 linked, next for you = Warlord's Command, Ascension not in Pick up first`)
       : fail('dungeon', '/dungeons/#upper-blackrock-spire', 'start gap: ' + JSON.stringify([bl, urd]).slice(0, 600));
     await pg.goto(BASE + 'dungeons/#lower-blackrock-spire', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('#quests .qh')).length > 0, 10000);
-    await pg.selectOption('#race', 'Orc').catch(() => {}); await pg.waitForTimeout(300);
+    await pickChar(pg, 'Orc');
     const wc = await chainOf("Warlord's Command");
     if (wc && wc.all) await pg.click('#quests .qrow.open .qc-all');
     const wg = await pg.evaluate(() => { const g = document.querySelector('#quests .qrow.open .qc li.qc-gap'); return g && g.offsetParent !== null ? [g.querySelector('.qc-t').textContent, g.querySelector('a').getAttribute('href'), g.previousElementSibling.textContent] : null; });
     !wg && wc && wc.btn === 'Show all ' + ((qrec(4903) || {}).ch || []).length + ' steps'
       ? ok('dungeon', '/dungeons/#lower-blackrock-spire', "Warlord's Command: the whole chain, " + wc.btn + ', no gap line') : fail('dungeon', '/dungeons/#lower-blackrock-spire', 'Onyxia gap line: ' + JSON.stringify([wg, wc && wc.btn]));
+    // two picks in a row, the first one's route file slower: the last pick stays (22 Dec: the late file put its route on top)
+    {
+      let late = 0;
+      await pg.route(/\/routes\/[^/]*-Human-[^/]*\.json/, async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue().catch(() => {}); });
+      const shot = () => pg.evaluate(() => [document.getElementById('rt').dataset.id, document.getElementById('dhead').innerHTML, document.getElementById('bosses').innerHTML, document.getElementById('quests').innerHTML]);
+      const slow = pg.waitForResponse(r => /-Human-/.test(r.url()), { timeout: 20000 }).then(r => r.finished()).then(() => { late = 1; });
+      await pg.selectOption('#race', 'Human'); await pickChar(pg, 'Orc');
+      await pg.evaluate(() => { window.__draws = 0; new MutationObserver(() => window.__draws++).observe(document.getElementById('quests'), { childList: true }); });
+      const early = !late, s0 = await shot(); await slow; await pg.waitForTimeout(500);
+      const s1 = await shot(), draws = await pg.evaluate(() => window.__draws);
+      early && /-Orc-/.test(s1[0]) && s0.join() === s1.join() && !draws ? ok('dungeon', '/dungeons/', 'Human then Orc, the Human route file 1.5 s late: the page stays the Orc\'s')
+        : fail('dungeon', '/dungeons/', 'a late route file of an earlier pick was drawn on top: ' + JSON.stringify({ early, id: s1[0], draws, same: s0.map((x, i) => x === s1[i]) }));
+      await pg.unroute(/\/routes\/[^/]*-Human-[^/]*\.json/);
+    }
     pg.errs.length ? fail('dungeon', '/dungeons/', pg.errs.join(' | ')) : 0;
     await pg.context().close();
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'dungeons/#blackrock-depths', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
-    await ph.selectOption('#race', 'Human').catch(() => {}); await ph.waitForTimeout(300);   // Jail Break! is an Alliance quest
+    await pickChar(ph, 'Human');   // Jail Break! is an Alliance quest
     const tg = await ph.evaluate(() => { const q = [...document.querySelectorAll('#quests .qrow')].find(x => /Jail Break/.test(x.querySelector('.qn').textContent)); if (!q) return null; q.querySelector('.qh').click();
       const t = [...q.querySelectorAll('.tg')].filter(e => e.offsetParent !== null), p = q.querySelector('.qb p');
       return { tags: t.map(e => e.textContent), below: t.every(e => e.getBoundingClientRect().bottom <= p.getBoundingClientRect().top + 1), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
@@ -1589,7 +1620,7 @@ print(json.dumps([
     await pg.locator('#ts button[data-d="stratholme-undead"]').first().click();
     await until(pg, () => pg.evaluate(() => /Stratholme: Undead/.test(document.title)), 6000);
     const b = await read();
-    await pg.selectOption('#cls', 'Mage'); await pg.waitForTimeout(800);
+    await pickChar(pg, '', 'Mage');
     const mg = await pg.evaluate(() => document.getElementById('tsSum').textContent);
     op === 'Jandice Barov' && /3 of 8 drop here/.test(b.sum) && (b.rows.find(r => r.n === 'Dreadmist Leggings') || {}).here && /^Magister's Regalia \(Mage\)/.test(mg)
       ? ok('dungeon', '/dungeons/#stratholme-undead', 'Tier 0: Jandice Barov opens her boss row; "Stratholme: Undead" goes there (3 of 8 here); Mage shows Magister\'s Regalia')
@@ -1599,7 +1630,7 @@ print(json.dumps([
     // phone: every place it drops stays on screen, one per line
     const ph = await newPage(); await ph.setViewportSize({ width: 390, height: 844 });
     await ph.goto(BASE + 'dungeons/#scholomance', { waitUntil: 'load' }); await until(ph, async () => (await ph.$$('#quests .qh')).length > 0, 10000);
-    await ph.selectOption('#race', 'Orc').catch(() => {}); await ph.waitForTimeout(200); await ph.selectOption('#cls', 'Warlock').catch(() => {}); await ph.waitForTimeout(600);
+    await pickChar(ph, 'Orc', 'Warlock');
     // and the counts sit on their own line under the set's name; the heading's 0 is a digit, not the display font's O-like zero
     const pw = await ph.evaluate(() => { const s = [...document.querySelectorAll('#ts .src')], n = document.querySelector('#tsSum .tsn'), z = document.querySelector('#tsSec h2 .num'), r = document.createRange();
       r.selectNodeContents(document.getElementById('tsSum').lastChild); const cnt = r.getBoundingClientRect();
@@ -2174,10 +2205,13 @@ print(json.dumps([
     const up = await pg.evaluate(() => [...document.querySelectorAll('.rr-r')].filter(li => li.querySelector('.rr-upm')).map(li => li.querySelector('.rr-tx b').textContent).sort().join(','));
     await pg.click('.rr-r:has(.rr-tx b:text-is("Shal\'ma")) .rr-rb'); await pg.waitForTimeout(200);
     const tag = await pg.evaluate(() => (document.querySelector('.rr-r.on .rr-up') || {}).textContent || '');
-    // and every page's upgrade label (WSGEAR.upgradeLabel): a real gain, an empty slot, and a +0.1 that is noise
-    const lab = await pg.evaluate(() => [WSGEAR.upgradeLabel(12, 10), WSGEAR.upgradeLabel(3, 0), WSGEAR.upgradeLabel(10.1, 10), WSGEAR.upgradeLabel(9, 10)]);
-    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+2.0|fills an empty slot||'
-      ? ok('rares', '/rares/', `game file (Warlock 12): ${up.split(',').length} rares drop something for you ("${tag}"); labels: +2.0, empty slot, +0.1 not marked`) : fail('rares', '/rares/', JSON.stringify({ up, tag, lab }));
+    // and every page's upgrade label (WSGEAR.upgradeLabel): a real gain, an empty slot, and jj Gear's line (board 22 Dec):
+    // 1% better is an upgrade (+0.1 over 10), under 1% is about the same (+0.09), a loss is nothing
+    // and a score gap as the item page's "Worse than X (-0.04)" writes it (reviewer 22 Dec: never "(0.0)")
+    const lab = await pg.evaluate(() => [WSGEAR.upgradeLabel(12, 10), WSGEAR.upgradeLabel(3, 0), WSGEAR.upgradeLabel(10.1, 10), WSGEAR.upgradeLabel(10.09, 10), WSGEAR.upgradeLabel(9, 10),
+      WSGEAR.fmtGap(-0.7), WSGEAR.fmtGap(-0.04), WSGEAR.fmtGap(0.05), WSGEAR.fmtGap(-0.095), WSGEAR.scorePair(7.94, 7.98), WSGEAR.scorePair(11, 9.9)]);
+    up === "Dustwind Eggtender,Geolord Mottle,Shal'ma" && tag === '▲ fills an empty slot' && lab.join('|') === '+2.0|fills an empty slot|+0.1|||-0.7|-0.04|+0.05|-0.1|7.94 against 7.98|11.0 against 9.9'
+      ? ok('rares', '/rares/', `game file (Warlock 12): ${up.split(',').length} rares drop something for you ("${tag}"); labels: +2.0, empty slot, +0.1 at 1% marked, +0.09 not`) : fail('rares', '/rares/', JSON.stringify({ up, tag, lab }));
     // an upgrade you already own says where it is and doesn't mark its rare (board, 5 Dec); another character's soulbound item isn't yours
     {
       await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
@@ -3603,6 +3637,76 @@ print(json.dumps([
     }
     !bad.length ? ok('fixed', '/' + p, `"All at once" = the BUY lines added up, on ${n} professions (15 Nov)`) : fail('fixed', '/' + p, bad.join('; '));
   }
+  {
+    // 22 Dec: the addon's version was only found in files with Windows line ends (the game writes no tab in front since 12.x),
+    // so a file from a Mac always read as "older version: get the new one"
+    const src = fs.readFileSync(path.join(ROOT, 'assets/site.js'), 'utf8'), fn = /function addonVer\(data\) \{[\s\S]*?\n  \}/.exec(src);
+    const ver = fn ? new Function(fn[0] + '; return addonVer;')() : () => 'no addonVer in site.js', enc = t => new TextEncoder().encode(t);
+    const got = ['GearSnapshotDB = {\n["addon"] = "1.21",\n}', 'GearSnapshotDB = {\r\n["addon"] = "1.21",\r\n}', 'GearSnapshotDB = {\n\t["addon"] = "1.21",\n}', 'X = {\n\t["site"] = {\n\t\t["addon"] = "1.21",\n\t},\n}'].map(t => ver(enc(t)));
+    got.every(v => v === '1.21') ? ok('fixed', '/assets/site.js', 'the addon version is read with and without a tab, Mac and Windows line ends') : fail('fixed', '/assets/site.js', 'addon version read as ' + JSON.stringify(got));
+  }
+  // 22 Dec, jj Snapshot 1.21: taking off your last piece and dropping a profession are saved now, so the site must follow:
+  // a really bare character shows no gear (a loading-screen save still keeps it, above), a dropped profession's skill and recipes go
+  await Promise.all([
+    (async () => {
+      const p = 'gear-upgrades/', pg = await newPage();
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const st = () => pg.evaluate(() => ({ worn: /Soldier's Wristguards/.test((document.querySelector('#slot-wrist .worn') || {}).textContent || ''), msg: ((document.querySelector('#gearmsg') || {}).textContent || '').slice(0, 90),
+        tail: +(JSON.parse(localStorage.getItem('wf-char') || '{}').tailoring || 0), ench: +(JSON.parse(localStorage.getItem('wf-char') || '{}').enchanting || 0) }));
+      const load = async (f, worn, tail, ench) => {
+        await pg.setInputFiles('#gearfile', f);
+        const good = x => x.worn === worn && x.tail === tail && x.ench === ench && !/still loading/.test(x.msg);
+        await until(pg, async () => good(await st()), 8000); const x = await st(); return good(x) ? '' : JSON.stringify(x);
+      };
+      for (const [f, worn, tail, ench, what] of [[GEAR, true, 300, 120, 'a normal save shows its wrist item, Tailoring 300 and Enchanting 120'], [BARE, false, 300, 120, 'your last piece taken off empties the wrist, professions stay'],
+        [DROPPED, true, 0, 120, 'dropped Tailoring no longer counts, Enchanting stays'], [NOPROF, true, 0, 0, 'no professions left reads as none'], [GEAR, true, 300, 120, 'learned again: both professions are back']]) {
+        const bad = await load(f, worn, tail, ench);
+        bad ? fail('fixed', '/' + p, 'jj Snapshot 1.21: ' + what + ': got ' + bad) : ok('fixed', '/' + p, 'jj Snapshot 1.21: ' + what);
+      }
+      pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+      await pg.context().close();
+    })(),
+    (async () => {
+      const p = 'profession-leveling/', pg = await newPage();
+      await pg.goto(BASE + p + '#tailoring', { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const t = () => pg.evaluate(() => ((document.querySelector('#profs') || {}).innerText || '').replace(/\s+/g, ' '));
+      const msg = () => pg.evaluate(() => (document.querySelector('.kn-msg') || {}).textContent || '');
+      await pg.setInputFiles('#knownFile', GEAR); await until(pg, async () => /Tailoring 300/.test(await t()), 8000);
+      const a = await t();
+      await pg.setInputFiles('#knownFile', DROPPED); await until(pg, async () => !/Tailoring 300/.test(await t()), 8000);
+      const b = await t(), bm = await msg();
+      await pg.setInputFiles('#knownFile', NOPROF); await until(pg, async () => !/Enchanting/.test(await msg()), 4000);
+      const nm = await msg();
+      /Tailoring 300/.test(a) && !/Tailoring 300/.test(b) && /120 → 300/.test(b) && /Enchanting/.test(bm) && !/Tailoring/.test(bm) && !/Could not read|Enchanting/.test(nm)
+        ? ok('fixed', '/' + p, 'jj Snapshot 1.21: dropped Tailoring starts over, a save with no professions still loads') : fail('fixed', '/' + p, 'dropped Tailoring: ' + JSON.stringify({ a: a.slice(0, 120), b: b.slice(0, 120), bm, nm }));
+      pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+      await pg.context().close();
+    })(),
+    (async () => {
+      const p = 'tailoring-finder/', pg = await newPage();
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const known = () => pg.evaluate(() => (JSON.parse(localStorage.getItem('tailor-finder-v1') || '{}').known || []).length);
+      await pg.setInputFiles('#knownFile', GEAR); await until(pg, async () => await known() > 0, 8000);
+      const a = await known();
+      await pg.setInputFiles('#knownFile', DROPPED); await until(pg, async () => await known() < a, 8000);
+      const b = await known();
+      a > 0 && b === a - 1 ? ok('fixed', '/' + p, `jj Snapshot 1.21: a dropped profession's recipe loses its star (${a} -> ${b})`) : fail('fixed', '/' + p, `dropped Tailoring: starred ${a} -> ${b}`);
+      pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+      await pg.context().close();
+    })(),
+    ...['enchants/', 'enchant-macros/'].map(async p => {   // (the review found Enchant macros throwing on such a save)
+      const pg = await newPage();
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      const msg = () => pg.evaluate(() => (document.querySelector('.kn-msg') || {}).textContent || ''), seen = [];
+      for (const [f, want] of [[GEAR, /^Known: .*Tailoring 1.*Enchanting 1|^Known: .*Enchanting 1.*Tailoring 1/], [DROPPED, /^Known: Enchanting 1[^,]*$/], [NOPROF, /^Marks recipes/], [GEAR, /^Known: .*Tailoring 1/]]) {
+        await pg.setInputFiles('#knownFile', f); await until(pg, async () => want.test(await msg()), 6000);
+        const m = await msg(); if (!want.test(m)) seen.push(path.basename(path.dirname(f)) + ': ' + m.slice(0, 120));
+      }
+      seen.length ? fail('fixed', '/' + p, 'jj Snapshot 1.21: ' + seen.join(' | ')) : ok('fixed', '/' + p, 'jj Snapshot 1.21: reads a save with a dropped profession, and one with none left');
+      pg.errs.length ? fail('fixed', '/' + p, pg.errs.join(' | ')) : 0;
+      await pg.context().close();
+    }),
+  ]);
   {
     // 21 Nov: Felblood Soul Bag missing when searching "bag" (the finder had only part of Tailoring)
     const p = 'tailoring-finder/', pg = await newPage();
