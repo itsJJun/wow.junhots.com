@@ -1012,7 +1012,7 @@
     [4, 19].forEach(function (k) { var L = lk[k]; if (L && +L.v && !+L.h) gear.push(dress({ item: 0 }, k)); });   // shirt, tabard: only a transmog (the file has no worn ones)
     var tabs = C3_TABS[db['class']] || [], spec = typeof db.spec === 'string' ? db.spec : '', best = 0;
     if (!spec && db.talents) Object.keys(db.talents).forEach(function (k) { var pts = +(db.talents[k] && db.talents[k].points) || 0; if (pts > best && tabs[+k - 1]) { best = pts; spec = tabs[+k - 1]; } });
-    return { top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, spec: spec, time: db.time, tm: tm }, gear: gear };
+    return { top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, sex: +db.sex || 0, spec: spec, time: db.time, tm: tm }, gear: gear };
   }
   // My character (wf-char, which Home's next steps, Rares, Class spells and the census read) follows your jj Snapshot file:
   // each newly loaded file sets its level and class (8 Dec, Jun at level 60: Home still said "Warlock 35, Level 35 to 60"
@@ -1047,7 +1047,7 @@
       var go = function () {
         var box = $('.ws-top-char', top), c = top.c3 || (top.c3 = window.WFChar3D && WFChar3D.mount($('canvas', box), '/assets/char/')); if (!c) return;
         var gs = {}; try { gs = JSON.parse(ls.get('crafted-upgrades-v1') || '{}') || {}; } catch (e) {}
-        c.set({ race: race, sex: +gs.sex || 0, gear: me.gear });
+        c.set({ race: race, sex: v.sex ? (v.sex === 3 ? 1 : 0) : (+gs.sex || 0), gear: me.gear });   // (jj Snapshot 1.20) the body type from your save
         var sp = String(v.spec || ''), spn = ({ beastmastery: 'Beast Mastery', survivalmelee: 'Survival', bear: 'Bear' })[sp] || sp.charAt(0).toUpperCase() + sp.slice(1);
         if (sp) box.style.backgroundImage = 'url(/assets/char/bg/' + v['class'].toLowerCase() + '-' + sp + '.webp)';
         var rn = ({ Scourge: 'Undead' })[v.race] || String(v.race || '').replace(/([a-z])([A-Z])/g, '$1 $2');

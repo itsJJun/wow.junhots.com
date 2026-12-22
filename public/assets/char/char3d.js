@@ -129,7 +129,9 @@
         return Promise.all(meta.draws.map(function (d) {
           if (d.tex === 'i' || M.fixed[d.tex]) return null;
           M.fixed[d.tex] = true;
-          return bitmap(meta.part(d.tex)).then(function (im) { M.fixed[d.tex] = texture(im); });
+          // part 0 is the mesh; d.tex counts the model's own pictures from 0 (export_site.py), so picture k is part k + 1.
+          // (22 Dec: read as part k, Soul Harvester and 69 other weapons with their own picture never showed.)
+          return bitmap(meta.part(d.tex + 1)).then(function (im) { M.fixed[d.tex] = texture(im); });
         })).then(function () { return M; });
       }));
     }
