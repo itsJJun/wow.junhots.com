@@ -516,6 +516,17 @@ def older(addon_dir, rep, res, svs=(), player=None, set_dir=None):
 
 # ---------------------------------------------------------------- together
 # live checks for named contracts: (caller, glob.member, what must hold) run after the full-set login and presses
+def login_order(dirs, rep, wrap, known, involved, svs=(), player=None):
+    """The same login with the addons hearing each event the other way round. The game promises no order between
+    addons, so one that calls a partner at login must cope with a partner that has not logged in yet."""
+    _, game, _ = boot(dirs, svs=svs, player=player, wrap=wrap, rep=rep, pre='local GAME = ...; GAME.lastFirst = true')
+    for what, k, err in errors_of(game):
+        whose = re.match(r'([^/]+)/', k)   # (only the addon whose own line breaks: its owner has the fix)
+        if k not in known and whose and involved(whose.group(1)):
+            rep.warn(f'login order ({what}): {k}  [only when the addons log in the other way round: the partner calls it '
+                     f'before this addon\'s own PLAYER_LOGIN. Make your saved tables at ADDON_LOADED, or answer nil until then]')
+
+
 def full(set_dir, rep, res, only=None, svs=(), player=None):
     """All addons of set_dir at once. only: report only what involves this addon (gate.py's view)."""
     dirs = [d for d in CT.addons_in(set_dir).values() if is_ours(os.path.basename(d))]
@@ -537,6 +548,7 @@ def full(set_dir, rep, res, only=None, svs=(), player=None):
         if involved(*sides):
             rep.err(f'together (caught by the addon itself, so the player only sees "something went wrong"): {k}')
     # 2. every member a caller uses is there in the partner
+    login_order(dirs, rep, wrap, {k for _, k, _ in errors_of(game)}, involved, svs, player)
     surface = {}
     for g in wrap:
         s = game.Surface(g)

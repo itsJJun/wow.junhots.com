@@ -769,6 +769,13 @@ TG_WIN = ('local f = CreateFrame("Frame", "{n}Win", UIParent); f:SetSize(40, 20)
 TG_PARTNER = ('JunhotsTgPartner = {{ version = {ver}, Go = function() return true end, Stop = function() return true end }}\n')
 
 
+TG_SAVED = """local f = CreateFrame("Frame")
+f:RegisterEvent("{ev}")
+f:SetScript("OnEvent", function() JunhotsTgPartnerDB = JunhotsTgPartnerDB or {{ list = {{}} }} end)
+JunhotsTgPartner = {{ version = 3, List = function() return #JunhotsTgPartnerDB.list end }}
+"""
+
+
 def together_cases(root):
     """Each break of a contract between two of our addons, and the clean pair. The caller is gated with --set (its
     partner beside it), except the alone cases (no partner anywhere)."""
@@ -813,6 +820,15 @@ def together_cases(root):
          'b:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() '
          'else C_QuestLog.AddQuestWatch(840); C_SuperTrack.SetSuperTrackedQuestID(840) end end)\n',
          P.format(ver=3), False, None),
+        # (jj Gear 0.2.58 22 Dec: the Guide asks it at login; on a character with no save yet Gear's table was only made
+        # at its own login. The stand-in called addons in a random order, so the gate said so once in four runs. Now
+        # the order is fixed, and the login is played the other way round too. "Rev" so it loads after its partner)
+        ('tg_rev_login', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and type(P.List) == "function" then P.List() end end)\n',
+         TG_SAVED.format(ev='PLAYER_LOGIN'), True, 'warn:only when the addons log in the other way round'),
+        ('tg_rev_login_ok', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
+         'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and type(P.List) == "function" then P.List() end end)\n',
+         TG_SAVED.format(ev='ADDON_LOADED'), True, 'nowarn:the other way round'),
         ('tg_clean_pair', TG_WIN.format(n='JunhotsTgClean') +
          'b:SetText("Go")\nb:SetShown(JunhotsTgPartner ~= nil)\n'
          'b:SetScript("OnClick", function() local P = JunhotsTgPartner; if P and type(P.Go) == "function" then P.Go() end end)\n'
@@ -826,7 +842,9 @@ def together_cases(root):
         os.makedirs(sd)
         cname = 'JunhotsTg' + ''.join(w.title() for w in name.split('_')[1:])
         d = make(sd, cname, {'Core.lua': caller})
-        make(sd, 'JunhotsTgPartner', {'Core.lua': partner})   # (alone runs anyway: the set says who the partners are)
+        pd = make(sd, 'JunhotsTgPartner', {'Core.lua': partner})   # (alone runs anyway: the set says who the partners are)
+        if name.startswith('tg_rev_'):   # (the partner owns that fault: its own gate says so)
+            d = pd
         out = os.path.join(root, name + '.json')
         cmd = [sys.executable, GATE, d, '--json', out, '--set', sd]
         p = subprocess.run(cmd, capture_output=True, text=True)
@@ -836,8 +854,12 @@ def together_cases(root):
             print(f'FAIL {name}: gate crashed\n{p.stdout}\n{p.stderr}')
             bad += 1
             continue
-        errs = '\n'.join(r['errors'])
-        ok = (r['pass'] and p.returncode == 0) if want is None else (not r['pass'] and want.lower() in errs.lower())
+        errs, warns = '\n'.join(r['errors']), '\n'.join(r['warnings'])
+        if want and want.split(':')[0] in ('warn', 'nowarn'):
+            kind, text = want.split(':', 1)
+            ok = r['pass'] and (text in warns) == (kind == 'warn')
+        else:
+            ok = (r['pass'] and p.returncode == 0) if want is None else (not r['pass'] and want.lower() in errs.lower())
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{p.stdout}'))
         bad += not ok
     # the shared mutation runner on a contract: the partner's Go renamed must fail the contracts check

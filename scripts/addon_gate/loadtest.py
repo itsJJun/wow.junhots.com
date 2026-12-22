@@ -73,6 +73,7 @@ GAME.Stub = Stub
 GAME.IsStub = function(v) return type(v) == "table" and rawget(v, STUB) ~= nil end
 -- ---------- frames ----------
 local frames, byEvent, onUpdate = {}, {}, {}
+local evN = 0   -- who asked for an event first hears it first (never pairs() order: that changes from run to run)
 local widgetMT
 local function NewWidget(kind, name, parent)
   local w = setmetatable({ __kind = kind, __name = name, __parent = parent, __shown = true, __scripts = {}, __events = {},
@@ -93,7 +94,7 @@ local function NewWidget(kind, name, parent)
     end
   end
   if parent and type(parent) == "table" and rawget(parent, "__children") then table.insert(parent.__children, w) end
-  frames[#frames + 1] = w
+  frames[#frames + 1] = w; w.__n = #frames
   local c = GAME.count[GAME.current]; if not c then c = {}; GAME.count[GAME.current] = c end
   local k = (kind == "Texture" or kind == "MaskTexture" or kind == "Line") and "Texture" or (kind == "FontString" and "FontString")
     or (kind == "Font" and "Font") or (kind == "AnimationGroup" and "AnimGroup") or (kind == "Animation" and "Animation") or "Frame"
@@ -130,7 +131,7 @@ function M:SetScript(k, f) self.__scripts[k] = f; if k == "OnUpdate" then onUpda
 function M:GetScript(k) return self.__scripts[k] end
 function M:HookScript(k, f) local o = self.__scripts[k]; self.__scripts[k] = o and function(...) o(...); return f(...) end or f end
 function M:HasScript(k) return true end
-function M:RegisterEvent(e) self.__events[e] = true; byEvent[e] = byEvent[e] or {}; byEvent[e][self] = true; GAME.calls["event:" .. e] = true end
+function M:RegisterEvent(e) self.__events[e] = true; byEvent[e] = byEvent[e] or {}; evN = evN + 1; byEvent[e][self] = byEvent[e][self] or evN; GAME.calls["event:" .. e] = true end
 function M:RegisterUnitEvent(e) return M.RegisterEvent(self, e) end
 function M:UnregisterEvent(e) self.__events[e] = nil; if byEvent[e] then byEvent[e][self] = nil end end
 function M:UnregisterAllEvents() for e in pairs(self.__events) do M.UnregisterEvent(self, e) end end
@@ -376,8 +377,18 @@ end
 function GAME.Fire(e, ...)
   local set = byEvent[e]
   if not set then return end
-  local list = {}
+  local list, first = {}, {}
   for fr in pairs(set) do list[#list + 1] = fr end
+  table.sort(list, function(a, b) return set[a] < set[b] end)
+  if GAME.lastFirst then   -- the addons the other way round, each one's own frames still in their order (together.py)
+    local n = {}
+    for i, fr in ipairs(list) do local a = fr.__addon or "?"; first[a] = first[a] or i; n[fr] = i end
+    table.sort(list, function(a, b)
+      local x, y = first[a.__addon or "?"], first[b.__addon or "?"]
+      if x ~= y then return x > y end
+      return n[a] < n[b]
+    end)
+  end
   for _, fr in ipairs(list) do
     local h = fr.__scripts.OnEvent
     if h then GAME.current = fr.__addon; GAME.Run(e, h, fr, e, ...) end
@@ -401,6 +412,7 @@ function GAME.Timers(seconds)
     end
     local ups = {}
     for fr, f in pairs(onUpdate) do if fr.__shown and fr.__scripts.OnUpdate == f then ups[#ups + 1] = { fr, f } end end
+    table.sort(ups, function(a, b) return a[1].__n < b[1].__n end)
     for _, u in ipairs(ups) do GAME.current = u[1].__addon; GAME.Run("OnUpdate", u[2], u[1], 0.1) end
     local pend = {}
     for _, t in ipairs(timers) do if not t.cancelled then pend[t.addon or "?"] = (pend[t.addon or "?"] or 0) + 1 end end
