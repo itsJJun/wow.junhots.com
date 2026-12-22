@@ -682,6 +682,9 @@ def main():
             # together and alone (board 21 Dec): no partner, older partners, and with --set every partner at once
             import together
             together.check(d, rep, set_dir=a.set, svs=a.sv, player=a.player)
+            # font glyphs (board 21 Dec): every character shown is in its font, in every game language
+            import glyphs
+            glyphs.check(d, rep, svs=a.sv, player=a.player)
         check_log(d, fp, rep, a.log)
         print(rep.text())
         if a.json:

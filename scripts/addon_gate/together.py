@@ -215,7 +215,7 @@ end
 '''
 
 
-def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=(), pre=None):
+def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=(), pre=None, pre_fn=None):
     """The stand-in with these addon folders loaded in the game's order, logged in. fakes: [(glob, shape, members)]
     made before any file loads (an older partner). wrap: {glob: provider} recorded across addons."""
     import loadtest as LT, clicks, anchors, saveddata
@@ -237,6 +237,8 @@ def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=(), pre=
         game.Fake(glob, shape, lua.table_from(mem or {}))
     if pre:
         lua.execute(pre, game)
+    if pre_fn:
+        pre_fn(lua, game)
     load_chunk = lua.eval('''function(game, src, chunkname, addon, ns)
       local f, err = loadstring(src, "@" .. chunkname)
       if not f then return false, err end

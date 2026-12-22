@@ -484,6 +484,32 @@ place(nil)
     # an allow line needs a reason
     'cover_no_reason': ({'Core.lua': SPELLPAGE.replace('our page shows the spells to learn in place of the book\'s pages', 'x')
                          .format(anchor='6, -77', hook=HIDE_ON_TAB)}, "spellbook's Pages (its contents) is under"),
+    # font glyphs (board 21 Dec; Market 0.9.12x: the ruRU Friz has no "·", so "12 · 3" read "12  3" there)
+    'glyph_dot_ruRU': ({'Core.lua': 'local f = CreateFrame("Frame", "GlyphDotWin", UIParent)\n'
+                        'local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")\nt:SetText("Left  \\194\\183  Right")\n'},
+                       'glyphs (ruRU): "\u00b7" (MIDDLE DOT, U+00B7) is not in FRIZQT___CYR.TTF'),
+    'glyph_dot_by_language': ({'Core.lua': 'local DOT = GetLocale() == "ruRU" and "\\226\\128\\162" or "\\194\\183"\n'
+                               'local f = CreateFrame("Frame", "GlyphLangWin", UIParent)\n'
+                               'local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")\nt:SetText("Left " .. DOT .. " Right")\n'}, None),
+    # Pets 0.2.24: a check mark in a tooltip line; no game tooltip font has it, English included
+    'glyph_tooltip_check': ({'Core.lua': 'local b = CreateFrame("Button", "GlyphTipBtn", UIParent)\nb:SetSize(20, 20)\n'
+                             'b:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_RIGHT")\n'
+                             '  GameTooltip:AddLine("Learned  \\226\\156\\147")\n  GameTooltip:Show() end)\n'},
+                            'glyphs (enUS): "\u2713" (CHECK MARK, U+2713) is not in'),
+    'glyph_no_font_file': ({'Core.lua': 'local f = CreateFrame("Frame", "GlyphNoFont", UIParent)\nlocal t = f:CreateFontString(nil, "OVERLAY")\n'
+                            't:SetFont("Interface\\\\AddOns\\\\GlyphNoFontFile\\\\media\\\\Nope.ttf", 12, "")\nt:SetText("Caf\\195\\169")\n'},
+                           'a font file the game does not have'),
+    # a sign in code the stand-in never shows: in none of the fonts the addon draws with
+    'glyph_code_only': ({'Core.lua': 'local MARK = "\\226\\134\\146"\nlocal function Later(fs) fs:SetText("Next " .. MARK) end\n'},
+                        'glyphs (enUS): "\u2192"'),
+    # words of other languages for reading the game's own text (gsub patterns, Korean coin words): never shown
+    'glyph_other_words': ({'Core.lua': 'local function Coins(t) return (t:gsub("\\234\\179\\168\\235\\147\\156", "g")) end\n'
+                           'local W = { "\\234\\179\\168\\235\\147\\156" }\nlocal x = Coins("1g")\n'}, None),
+    # a translation file: only its own language, in that language's font
+    'glyph_locale_file': ({'Core.lua': 'GlyphLocaleT = {}\n',
+                           'Locales/ruRU.lua': 'if GetLocale() ~= "ruRU" then return end\n'
+                           'GlyphLocaleT.done = "\\208\\147\\208\\190\\209\\130\\208\\190\\208\\178\\208\\190 \\226\\134\\146"\n'},
+                          'glyphs (ruRU): "\u2192"'),
 }
 
 
