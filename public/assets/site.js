@@ -31,7 +31,7 @@
   var KINDS = [
     // always: hand it over on every visit (the tools keep prices and bags only until the page closes);
     // GearSnapshot only once per new file, since Gear upgrades saves your gear and you may have edited it since
-    { key: 'ah', label: 'AH prices', file: 'Auctionator.lua', match: /auctionator|gear snapshot scan/i, pre: 'full scan at the auction house (Gear Snapshot or Auctionator), then /reload', always: true,
+    { key: 'ah', label: 'AH prices', file: 'Auctionator.lua', match: /auctionator|(gear|jj) snapshot scan/i, pre: 'full scan at the auction house (jj Snapshot or Auctionator), then /reload', always: true,
       targets: [['#file', '#msg']] },
     { key: 'snap', label: 'Your character', file: 'GearSnapshot.lua', match: /gearsnapshot/i, pre: 'open your profession windows and bank, then /reload',
       targets: [['#gearfile', '#gearmsg'], ['#knownFile', '.kn-msg'], ['#snapFile', '#msg'], ['#bagFile', '#haveInfo']],
@@ -44,9 +44,9 @@
       targets: [['#questieFile', '#msg']] },
     { key: 'flights', label: 'Flights (Shortest Path, backup)', backup: true, file: 'ShortestPathForever.lua', match: /^shortestpathforever\.lua/i, pre: 'open a flight map, then /reload', always: true, noCopy: true,
       targets: [['#spfFile', '#msg']] },
-    // Junhots Guide (in-game level route addon, per character): where it is in game, and if its route is older.
+    // jj Guide (in-game level route addon, per character): where it is in game, and if its route is older.
     // quiet: in the menu only once loaded. #guideFile is added to the Level 1-60 route page below (guidePage)
-    { key: 'guide', label: 'Junhots Guide', quiet: true, file: 'JunhotsGuide.lua', match: /^junhotsguide\.lua/i, pre: '/reload', always: true, noCopy: true,
+    { key: 'guide', label: 'jj Guide', quiet: true, file: 'JunhotsGuide.lua', match: /^junhotsguide\.lua/i, pre: '/reload', always: true, noCopy: true,
       targets: [['#guideFile', '#gStat']] }
   ];
   var BY_INPUT = { file: 'ah', gearfile: 'snap', knownFile: 'snap', bagFile: 'tsm', questieFile: 'quests', spfFile: 'flights', guideFile: 'guide' };
@@ -107,7 +107,7 @@
     if (!k) return Promise.resolve(null);
     // raw bytes, not text: Auctionator.lua holds binary (CBOR) strings that a text round-trip would break
     return file.arrayBuffer().then(function (data) {
-      // Gear Snapshot's account-wide file (bags only) is not the character file the gear and quest pages need
+      // jj Snapshot's account-wide file (bags only) is not the character file the gear and quest pages need
       if (k.key === 'snap' && !/GearSnapshotDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       if (k.key === 'guide' && !/JunhotsGuideCharDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       var rec = { key: k.key, name: file.name, at: Date.now(), mod: file.lastModified || 0, size: data.byteLength, data: data };
@@ -146,7 +146,7 @@
   // Auctionator and TSM keep their data account-wide (Account/<id>/SavedVariables). Each character also gets a tiny
   // Auctionator.lua (Account/<id>/<realm>/<char>/SavedVariables, 38 bytes, written a moment later): never let it win.
   var ACCT = { ah: 1, tsm: 1, quests: 1 };
-  // Gear Snapshot 1.7 also writes an account-wide GearSnapshot.lua (bags of all your characters, which every character's
+  // jj Snapshot 1.7 also writes an account-wide GearSnapshot.lua (bags of all your characters, which every character's
   // own file copies): the character's file is the one to use.
   var CHAR = { snap: 1, guide: 1 };
   function better(k, file, isChar, old) {
@@ -179,7 +179,7 @@
           if (k) jobs.push(f.getFile().then(function (file) {
             var isChar = charPath(path);
             found.push({ k: k, file: file, isChar: isChar });
-            if (k === 'snap' && !isChar) found.push({ k: 'gsah', file: file, isChar: false });   // Gear Snapshot 1.8 prices
+            if (k === 'snap' && !isChar) found.push({ k: 'gsah', file: file, isChar: false });   // jj Snapshot 1.8 prices
           }));
         });
         if (depth < 6) {
@@ -193,7 +193,7 @@
     }
     return walk(dir, 0, [dir.name]).then(function () { return pickBest(found); });
   }
-  // ---- Gear Snapshot 1.8 auction prices (account-wide GearSnapshot.lua, GearSnapshotBags.ah) handed to the pages as
+  // ---- jj Snapshot 1.8 auction prices (account-wide GearSnapshot.lua, GearSnapshotBags.ah) handed to the pages as
   // an Auctionator-style file, so every price page reads them with no Auctionator file. Used when its scan is at least
   // as new as Auctionator's. ----
   function luaTable(text, at) {
@@ -261,7 +261,7 @@
       var bySuf = h.s[id];
       Object.keys(bySuf).forEach(function (suf) { var x = bySuf[suf], a = {}, hh = {}; a[today] = x[2]; hh[today] = x[1]; db['gr:' + id + ':of ' + suf] = { m: x[1], a: a, h: hh, l: {} }; });
     });
-    return luaAuctionator(db, 'Gear Snapshot ' + pick.k, h.t);
+    return luaAuctionator(db, 'jj Snapshot ' + pick.k, h.t);
   }
   // an Auctionator-style save file (CBOR in a Lua string, as Auctionator writes it) that every price page can read
   function luaAuctionator(db, key, t) {
@@ -270,7 +270,7 @@
     return 'AUCTIONATOR_PRICE_DATABASE = {\n["__dbversion"] = 8,\n["' + key + '"] = "' + esc + '",\n}\n' +
       'AUCTIONATOR_SAVEDVARS = {\n["TimeOfLastBrowseScan"] = ' + t + ',\n}\n';
   }
-  // Reading and converting a big Gear Snapshot file takes seconds, so it is done only when it or Auctionator.lua
+  // Reading and converting a big jj Snapshot file takes seconds, so it is done only when it or Auctionator.lua
   // changed since the last time (2 Dec: it ran on every page load and made every page slow for linked folders).
   // ws.gsahSig = both files' time and size, ws.gsahUse = 'gs' when the converted scan won last time.
   function gsAh(best) {
@@ -287,21 +287,21 @@
       return (best.ah ? best.ah.text() : Promise.resolve('')).then(function (at) {
         var mm = /\["TimeOfLastBrowseScan"\] = (\d+)/.exec(at || ''), aucT = mm ? +mm[1] : 0;
         if (best.ah && aucT > pick.h.t + 60) return;   // Auctionator scanned later: keep its file
-        best.ah = new File([gsToAuctionator(pick)], 'Gear Snapshot scan.lua', { type: 'text/plain', lastModified: gs.lastModified });
+        best.ah = new File([gsToAuctionator(pick)], 'jj Snapshot scan.lua', { type: 'text/plain', lastModified: gs.lastModified });
         use = 'gs';
       });
     }).then(function () { ls.set('ws.gsahSig', sig); ls.set('ws.gsahUse', use); })
-      .catch(function (e) { if (window.console) console.warn('Gear Snapshot prices', e); });
+      .catch(function (e) { if (window.console) console.warn('jj Snapshot prices', e); });
   }
-  // prices from it say so ("your Gear Snapshot scan"), not "your Auctionator scan"
+  // prices from it say so ("your jj Snapshot scan"), not "your Auctionator scan"
   addEventListener('DOMContentLoaded', function () {
     var W = window.WFAH; if (!W || !W.label) return;
     var old = W.label;
     W.label = function (rec) {
       if (/^blizzard \(/i.test(rec.name || '')) return window.wsSiteName() + ', hourly from Blizzard, ' + new Date(rec.scan * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
       if (/^forever ah/i.test(rec.name || '')) return 'Horde auction house, hourly from Forever AH, ' + new Date(rec.scan * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-      if (!/^gear snapshot scan/i.test(rec.name || '')) return old(rec);
-      return 'your Gear Snapshot scan, ' + new Date(rec.scan * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      if (!/^(gear|jj) snapshot scan/i.test(rec.name || '')) return old(rec);
+      return 'your jj Snapshot scan, ' + new Date(rec.scan * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     };
   });
   window.wsGsToAuctionator = function (text) { var p = gsPrices(text); return p && gsToAuctionator(p); };   // (tests)
@@ -685,8 +685,8 @@
   }
   // ---- addon update notice (4 Dec): the version that wrote a save file vs the newest download on this site ----
   // since: files from before the addon saved its version are older than this one
-  var ADDONS = { snap: { name: 'Gear Snapshot', info: '/downloads/GearSnapshot.json', zip: '/downloads/GearSnapshot.zip', since: '1.14' },
-                 guide: { name: 'Junhots Guide', info: '/downloads/JunhotsGuide.json', zip: '/downloads/JunhotsGuide.zip' } };
+  var ADDONS = { snap: { name: 'jj Snapshot', info: '/downloads/GearSnapshot.json', zip: '/downloads/GearSnapshot.zip', since: '1.14' },
+                 guide: { name: 'jj Guide', info: '/downloads/JunhotsGuide.json', zip: '/downloads/JunhotsGuide.zip' } };
   function addonVer(data) {   // saved at the top level of the file: ["addon"] = "1.14" (older guide files: in its "site" table)
     var t = new TextDecoder('latin1').decode(new Uint8Array(data)), m = /^\s\["addon"\] = "(\d[\d.]*)"/m.exec(t) || /^\s\s\["addon"\] = "(\d[\d.]*)"/m.exec(t);
     return m ? m[1] : '';
@@ -733,7 +733,7 @@
     });
     document.querySelectorAll('[data-ws-files]').forEach(function (b) { b.title = n + ' of ' + KINDS.length + ' game files loaded'; });
     if (document.readyState !== 'loading') { syncChar(); factionNote(); startHere(); homeTop(); needFrame(); }   // all depend on which files are loaded
-    // side panel: one line per file. Backups (TSM, Questie, Shortest Path) only when Gear Snapshot is not loaded.
+    // side panel: one line per file. Backups (TSM, Questie, Shortest Path) only when jj Snapshot is not loaded.
     // AH prices: the age of the prices the pages use: Blizzard's hourly prices for your auction house, or your own scan
     // when it is newer (same rule as feedAh).
     var saved = function (i) { return i.mod || i.at; }, shown = KINDS.filter(function (k) { return k.quiet ? !!m[k.key] : !k.backup || (m[k.key] && !m.snap); });
@@ -745,7 +745,7 @@
         var i = m[k.key], ah = k.key === 'ah', t = ah && site ? bt : i ? saved(i) : 0;
         var old = ah && site ? late : i && newest - saved(i) > 864e5;
         // one of our addons a day+ behind the other files: the game saved the others since, so it is off in game (16 Dec, Jun:
-        // "Your character" still 6 Dec after loading: Gear Snapshot was unticked in AddOns and /reload never wrote it). Say so in place.
+        // "Your character" still 6 Dec after loading: jj Snapshot was unticked in AddOns and /reload never wrote it). Say so in place.
         var off = old && !ah && ADDONS[k.key];
         var tip = ah && site ? 'Hourly prices for your auction house, updated ' + when(bt) + (late ? '. No new prices for 3+ hours.' : '. Nothing to load.')
           : off ? 'The game saved your other addons on ' + when(newest) + ' but ' + ADDONS[k.key].name + ' last on ' + when(t) + ': it is probably turned off. On the character screen open AddOns, tick ' + ADDONS[k.key].name + ', log in or /reload, then load your game files again.'
@@ -845,7 +845,7 @@
       toast('No new prices from your auction house for 2+ hours: its servers may be down. Prices shown are older.');
     });
   }
-  // Level 1-60 route page: a line for the Junhots Guide addon (assets/guide.js), next to Quests and Flights
+  // Level 1-60 route page: a line for the jj Guide addon (assets/guide.js), next to Quests and Flights
   function guidePage() {
     var q = $('#qStat'); if (!q || $('#guideFile')) return;
     var sp = document.createElement('span'); sp.id = 'gStat'; sp.hidden = true;
@@ -932,7 +932,7 @@
     }
     needFrame();
   }
-  // ---- Alliance players: the site's prices (and census) are Horde's. Race comes from My character / Gear Snapshot ----
+  // ---- Alliance players: the site's prices (and census) are Horde's. Race comes from My character / jj Snapshot ----
   var ALLIANCE = [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37];
   function myChar() { try { return JSON.parse(ls.get('wf-char') || '{}') || {}; } catch (e) { return {}; } }
   function factionNote() {
@@ -992,7 +992,7 @@
     });
   }
 
-  // ---- Home top: your own character in 3D (the Gear page's renderer), once your Gear Snapshot file is loaded ----
+  // ---- Home top: your own character in 3D (the Gear page's renderer), once your jj Snapshot file is loaded ----
   var C3_SLOT = { 1: 0, 3: 0, 15: 0, 5: 0, 9: 0, 10: 0, 6: 0, 7: 0, 8: 0, 16: 'main', 17: 'off', 18: 'ranged' };
   var C3_RACE = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 95: 1 };
   // talent tabs in the game's order, as the file names of /assets/char/bg/<class>-<spec>.webp
@@ -1011,7 +1011,7 @@
     if (!spec && db.talents) Object.keys(db.talents).forEach(function (k) { var pts = +(db.talents[k] && db.talents[k].points) || 0; if (pts > best && tabs[+k - 1]) { best = pts; spec = tabs[+k - 1]; } });
     return { top: { level: db.level, 'class': db['class'], race: db.race, raceId: db.raceId, spec: spec, time: db.time }, gear: gear };
   }
-  // My character (wf-char, which Home's next steps, Rares, Class spells and the census read) follows your Gear Snapshot file:
+  // My character (wf-char, which Home's next steps, Rares, Class spells and the census read) follows your jj Snapshot file:
   // each newly loaded file sets its level and class (8 Dec, Jun at level 60: Home still said "Warlock 35, Level 35 to 60"
   // from the level typed once, next to "Level 60" from the same file). A blank save (loading screen) changes nothing,
   // and a level typed by hand stays until the next file.
@@ -1049,7 +1049,6 @@
         if (sp) box.style.backgroundImage = 'url(/assets/char/bg/' + v['class'].toLowerCase() + '-' + sp + '.webp)';
         var rn = ({ Scourge: 'Undead' })[v.race] || String(v.race || '').replace(/([a-z])([A-Z])/g, '$1 $2');
         var when = +v.time ? new Date(v.time * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
-        $('.ws-eb', top).textContent = 'Your character';
         $('.ws-h', top).textContent = (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls;
         $('.ws-lead', top).textContent = [spn, when && 'gear from your game files, ' + when].filter(Boolean).join(' · ');
         box.hidden = false; top.classList.add('has-char');
@@ -1096,7 +1095,7 @@
       fb = document.createElement('dialog'); fb.className = 'ws-dlg'; fb.setAttribute('aria-labelledby', 'wsFbH');
       fb.innerHTML = '<form><h2 id="wsFbH">Report a problem</h2>' +
         '<p class="ws-dsub">A wrong price, a wrong item, something that does not work? Say what you saw and it gets fixed.</p>' +
-        '<label><div>What is wrong?</div><textarea name="text" rows="5" maxlength="2000" required minlength="5" placeholder="Junhots Travel: paste your /jt report code here"></textarea></label>' +
+        '<label><div>What is wrong?</div><textarea name="text" rows="5" maxlength="2000" required minlength="5" placeholder="jj Travel: paste your /jt report code here"></textarea></label>' +
         '<label><div>How to reach you <span>(optional)</span></div><input name="contact" maxlength="120" autocomplete="off" placeholder="Discord name or email, if you want an answer"></label>' +
         '<div class="ws-ts"></div><p class="ws-dmsg" role="status"></p>' +
         '<div class="ws-dacts"><button type="button" data-close>Cancel</button><button type="submit" class="main">Send</button></div></form>';
@@ -1130,7 +1129,7 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-ws-feedback]')) { e.preventDefault(); openFeedback(); }
   });
-  // wow.junhots.com/feedback (what Junhots Travel's /jt report window says) lands on /?report: open the form
+  // wow.junhots.com/feedback (what jj Travel's /jt report window says) lands on /?report: open the form
   if (/[?&]report\b/.test(location.search)) setTimeout(openFeedback, 0);
 
   // ---- motion (5 Dec, idea #3): home groups and update cards rise in as you scroll to them; numbers in the tool cards count up ----

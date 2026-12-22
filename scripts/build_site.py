@@ -19,7 +19,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public')
 SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 SITE = 'https://wow.junhots.com'
-SITE_NAME = 'junhots WoW tools'
+SITE_NAME = 'jjWoW'
 HOTS = 'https://junhots.com'
 SOCIAL = [('Twitch', 'https://www.twitch.tv/junhots_'), ('YouTube', 'https://www.youtube.com/@junhots'), ('Twitter', 'https://x.com/junhots_')]
 # Cloudflare Web Analytics site token (public, not a secret). Empty = no analytics script.
@@ -57,16 +57,22 @@ path_of = lambda tid: '/%s/' % SLUG[tid]
 esc = html.escape
 TODAY = datetime.date.today()
 
-# Own crest (4 Dec, daily idea 28): a bronze shield with a gold J and a small hearthstone gem. One file (also the tab
-# icon), so pages share it from the cache and a later change of the logo doesn't touch every page.
-CREST = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs>'
-         '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d396"/><stop offset=".5" stop-color="#dc9d48"/>'
-         '<stop offset="1" stop-color="#97652a"/></linearGradient>'
-         '<radialGradient id="f" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#3d2a15"/><stop offset="1" stop-color="#1c140a"/></radialGradient></defs>'
-         '<path d="M12 1.5 20.6 4.3v6.9c0 5.3-3.6 9.1-8.6 11.3-5-2.2-8.6-6-8.6-11.3V4.3z" fill="url(#g)"/>'
-         '<path d="M12 3.3 18.9 5.6v5.6c0 4.3-2.8 7.5-6.9 9.5-4.1-2-6.9-5.2-6.9-9.5V5.6z" fill="url(#f)"/>'
-         '<path d="M10.3 7.8h4.7M14.2 7.8v5.5a2.8 2.8 0 0 1-5.3 1.25" fill="none" stroke="url(#g)" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>'
-         '<path d="M12 17.5l1.05 1.05L12 19.6l-1.05-1.05z" fill="#e8b15e"/></svg>\n')
+# jjWoW logo (Jun picked it 22 Dec 00:27 UTC; designer files in design-lead/jj-mark/final): "jjWoW" where the o is a small
+# quest-"!" disc. jj and the disc take the accent from the one CSS token --jj (site.css), so a colour switch is one line;
+# the W's are currentColor (the theme's ink). The "!" is cut out of the disc (evenodd), so the page shows through, no ids.
+# Letters are Inter ExtraBold outlines from the designer's build.py.
+_J = 'M115 1118V-42C115 -117 82 -153 -17 -153H-59V-418H12C287 -418 464 -323 464 -48V1118ZM290 1249C389 1249 471 1324 471 1417C471 1510 389 1585 290 1585C191 1585 109 1510 109 1417C109 1324 191 1249 290 1249Z'
+_W = ('M445 0H846L1020 688C1048 801 1065 923 1083 1047C1102 921 1121 798 1149 688L1323 0H1723L2121 1490H1730L1583 831C1553 693 1529 525 1506 367'
+      'C1480 525 1454 693 1421 831L1264 1490H905L747 831C714 691 688 522 662 363C638 522 614 691 585 831L438 1490H47Z')
+DISC = 'M.6 12a11.4 11.4 0 1 0 22.8 0a11.4 11.4 0 1 0-22.8 0zM10.5 4.6h3l-.65 9.8h-1.7zM10.25 18.4a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0z'
+WORDMARK = ('<svg class="ws-wm" viewBox="-90 -10 6671 2191" aria-hidden="true"><g transform="translate(0 1638.4) scale(1 -1)">'
+            '<g fill="var(--jj)"><path d="%s"/><path transform="translate(508.3 0)" d="%s"/></g>'
+            '<g fill="currentColor"><path transform="translate(1016.6 0)" d="%s"/><path transform="translate(4393 0)" d="%s"/></g>'
+            '<path fill="var(--jj)" fill-rule="evenodd" transform="translate(3788.8 614.4) scale(53.8947 -53.8947) translate(-12 -12)" d="%s"/>'
+            '</g></svg>') % (_J, _J, _W, _W, DISC)
+# the disc alone: tab icon, and the menu's mark when it is folded small (keep ACCENT in step with --jj in site.css)
+ACCENT = '#4fa8e2'
+ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="%s" fill-rule="evenodd" d="%s"/></svg>\n' % (ACCENT, DISC)
 MARK = '<img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28">'
 FILES_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
               '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg>')
@@ -209,7 +215,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
     items.append('<a href="/setup/"%s title="Set up once">%s<span>Set up once</span>%s</a>' % (cur_attr(cur == 'setup'), SETUP_ICON, ind(cur == 'setup', 'ws-ind')))
     items.append('<a href="/updates/"%s title="Updates">%s<span>Updates</span>%s</a>' % (cur_attr(cur == 'updates'), UPD_ICON, ind(cur == 'updates', 'ws-ind')))
     side = ('<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand">'
-            '<a class="ws-brand" href="/" aria-label="%s home">%s<span class="t"><b>junhots</b><small>WoW Forever tools</small></span></a>' % (SITE_NAME, MARK) +
+            '<a class="ws-brand" href="/" aria-label="%s home">%s<span class="t">%s<small>WoW Forever tools</small></span></a>' % (SITE_NAME, MARK, WORDMARK) +
             '<button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller">%s</button></div>' % MIN_ICON +
             SEARCH_SIDE +
             '<div class="ws-snav" role="navigation" aria-label="Tools">%s</div>' % ''.join(items) +
@@ -229,7 +235,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
                    path_of(i), cur_attr(i == active_tool), tool_icon(i), esc(TOOL[i]['label']))
                    for i in active_cat['tools']) + '</div></div>')
     head = ('<div class="ws-head" role="banner"><div class="ws-bar">'
-            '<a class="ws-brand" href="/" aria-label="%s home">%s<b>junhots</b></a>' % (SITE_NAME, MARK) +
+            '<a class="ws-brand" href="/" aria-label="%s home">%s%s</a>' % (SITE_NAME, MARK, WORDMARK) +
             '<div class="ws-tabs" role="navigation" aria-label="Sections">%s</div>' % links +
             '<div class="ws-acts">' + SEARCH_TOP +
             '<button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files">%s'
@@ -243,7 +249,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
 def footer():
     social = ''.join('<a href="%s" rel="me noopener" target="_blank">%s</a>' % (u, n) for n, u in SOCIAL)
     return ('\n<div class="ws-foot" role="contentinfo"><div>'
-            '<span>Made by junhots for the WoW Forever realm.</span>'
+            '<span>jjWoW is made by junhots for the WoW Forever realm.</span>'
             '<a href="/updates/">Updates</a><a href="/about/">Data sources</a><button type="button" data-ws-feedback>Report a problem</button><a href="%s">Heroes of the Storm site</a>' % HOTS +
             '<span class="ws-social">%s</span>' % social +
             '<span class="ws-legal">Fan-made and free. Not affiliated with or endorsed by Blizzard Entertainment. '
@@ -356,7 +362,7 @@ def strip_google_fonts(s):
 
 def addon_info(name):
     """/downloads/<name>.json = {"addon": version from the zip's .toc}: the side panel says "Update" when a visitor's save
-    file was written by an older version (site.js ADDONS; Junhots Guide's own json comes from guide_addon.py)."""
+    file was written by an older version (site.js ADDONS; jj Guide's own json comes from guide_addon.py)."""
     import zipfile
     z = zipfile.ZipFile(os.path.join(PUB, 'downloads', name + '.zip'))
     toc = z.read('%s/%s.toc' % (name, name)).decode('utf-8', 'replace')
@@ -416,7 +422,7 @@ def build_tool(t):
     path = path_of(t['id'])
     s = open(os.path.join(SRC, t['src']), encoding='utf-8').read()
     s = externalize_consts(externalize_data(externalize_images(site_assets(strip_google_fonts(rewrite_links(s))))), SLUG[t['id']])
-    title = '%s · WoW Forever · junhots' % t['label']
+    title = '%s · WoW Forever · jjWoW' % t['label']
     desc = t.get('blurb') or t.get('short') or ''
     if len(desc) > 200:
         desc = desc[:197].rsplit(' ', 1)[0] + '…'
@@ -545,7 +551,7 @@ def build_home(updates):
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
             '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn</span></div>'
-            '<div class="ws-top-main"><div class="ws-eb">Free tools for WoW Forever</div>'
+            '<div class="ws-top-main">'
             '<h1 class="ws-h">Know what to do next, from level 1 to 60</h1>'
             '<p class="ws-lead">Quest route, gear upgrades, professions and gold, for your class. Saved in your browser.</p>'
             '<div class="ws-pick" hidden></div></div></section>\n'
@@ -554,7 +560,7 @@ def build_home(updates):
             '')
     desc = 'Free WoW Forever tools: gear upgrades for every class, a 1-60 quest route, cheapest profession leveling, gold making and class guides.'
     open(os.path.join(PUB, 'index.html'), 'w', encoding='utf-8').write(
-        own_page('/', 'WoW Forever tools · junhots', desc, body, active_top='home'))
+        own_page('/', 'WoW Forever tools · jjWoW', desc, body, active_top='home'))
 
 
 def update_html(u, lazy):
@@ -591,7 +597,7 @@ def build_updates(updates):
             % (len(feats), len(fixes), ''.join(update_html(u, i > 2) for i, u in enumerate(feats)), ''.join(fix_html(d, us) for d, us in days)))
     os.makedirs(os.path.join(PUB, 'updates'), exist_ok=True)
     open(os.path.join(PUB, 'updates/index.html'), 'w', encoding='utf-8').write(
-        own_page('/updates/', 'Updates · WoW Forever · junhots', 'What changed on junhots WoW tools, newest first.', body, active_top='updates', og='/assets/og/updates.jpg'))
+        own_page('/updates/', 'Updates · WoW Forever · jjWoW', 'What changed on jjWoW, newest first.', body, active_top='updates', og='/assets/og/updates.jpg'))
 
 
 CREDITS = [
@@ -605,7 +611,7 @@ CREDITS = [
     ('TradeSkillMaster public data', 'https://www.tradeskillmaster.com/', 'Horde PvP sale rates and price history in the Craft finder and Sell spare mats.'),
     ('Blizzard Battle.net API', 'https://develop.battle.net/', 'Hourly Horde auction prices, listed counts and random suffix prices, for visitors who have not loaded their own scan. Item stats and quest rewards for Gear upgrades.'),
     ('Forever AH', 'https://forever-ah.com/', 'Backup for the hourly Horde prices (also read from Blizzard\'s Battle.net API).'),
-    ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'In-game auction scans (with Gear Snapshot\'s own scan): the file you load yourself, and the prices for each random suffix.'),
+    ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'In-game auction scans (with jj Snapshot\'s own scan): the file you load yourself, and the prices for each random suffix.'),
     ('Wowhead (WoW Forever)', 'https://www.wowhead.com/forever/', 'Vendor prices, the Warlock guide links and item pages for items this site has no card for yet.'),
     ('Dungeon Journal addon (by Exehn)', None, 'Bosses, drops, dungeon quests and where each boss stands, on Dungeons, Gear upgrades and in the Level 1-60 route.'),
     ('Questie / QuestieDB addon (Forever)', 'https://github.com/Questie/Questie', 'Where each NPC and monster stands and its level, for the NPC cards (hover a name), the Level 1-60 route and the Farm finder, and quest rewards for Gear upgrades (GPL-3.0).'),
@@ -622,11 +628,11 @@ def build_about():
     body = ('<div class="ws-hero"><h1>Data sources</h1><p>Where the numbers on this site come from. Thank you to everyone who makes this data.</p></div>'
             '<div class="ws-prose"><ul class="ws-credits">%s</ul>'
             '<h2>How fresh is it?</h2><p>Each tool shows the date of its own data at the top. Built-in auction prices are from the Horde auction house on the PvP realm. '
-            'Load your own scan (Gear Snapshot or Auctionator, button in the side panel) and Gear upgrades, Enchants, Mat timing, Profession leveling, the Craft finder and Sell spare mats all use it.</p>'
+            'Load your own scan (jj Snapshot or Auctionator, button in the side panel) and Gear upgrades, Enchants, Mat timing, Profession leveling, the Craft finder and Sell spare mats all use it.</p>'
             '<h2>Your files</h2><p>Game files you load stay in your browser (saved on this device so you do not have to load them again). They are never uploaded.</p></div>' % rows)
     os.makedirs(os.path.join(PUB, 'about'), exist_ok=True)
     open(os.path.join(PUB, 'about/index.html'), 'w', encoding='utf-8').write(
-        own_page('/about/', 'Data sources · WoW Forever · junhots', 'Where the data behind junhots WoW Forever tools comes from.', body))
+        own_page('/about/', 'Data sources · WoW Forever · jjWoW', 'Where the data behind jjWoW comes from.', body))
 
 
 ADMIN_JS = r"""
@@ -661,8 +667,8 @@ ADMIN_JS = r"""
   $('ownLock').addEventListener('submit', function (e) {
     e.preventDefault(); try { sessionStorage.setItem(KEY, $('ownPw').value); } catch (x) {} $('ownPw').value = ''; unlock();
   });
-  $('ownFile').addEventListener('change', function () { var f = this.files[0]; this.value = ''; if (f) (/gearsnapshot/i.test(f.name) ? f.text().then(function (t) { var lua = window.wsGsToAuctionator && window.wsGsToAuctionator(t); return lua ? upload(new File([lua], 'Gear Snapshot scan.lua', { lastModified: f.lastModified })) : uploadSfx(t, $('ownMsg'), ''); }) : upload(f)); });
-  // Gear Snapshot saves a price per random suffix (Auctionator keeps one per item): every item you click in the AH,
+  $('ownFile').addEventListener('change', function () { var f = this.files[0]; this.value = ''; if (f) (/gearsnapshot/i.test(f.name) ? f.text().then(function (t) { var lua = window.wsGsToAuctionator && window.wsGsToAuctionator(t); return lua ? upload(new File([lua], 'jj Snapshot scan.lua', { lastModified: f.lastModified })) : uploadSfx(t, $('ownMsg'), ''); }) : upload(f)); });
+  // jj Snapshot saves a price per random suffix (Auctionator keeps one per item): every item you click in the AH,
   // or all of them after a full scan. Pull those entries out of the Lua file: ["Name of Suffix"] = { ["p"] = …, ["t"] = …, ["n"] = … }
   function sfxFromSnap(text) {
     var items = {}, n = 0, re = /\["([^"\]]+ of [^"\]]+)"\] = \{([^{}]*)\}/g, m, num = function (b, k) { var x = b.match(new RegExp('\\["' + k + '"\\] = (\\d+)')); return x ? +x[1] : 0; };
@@ -672,7 +678,7 @@ ADMIN_JS = r"""
   }
   function uploadSfx(text, msg, before) {
     var x = sfxFromSnap(text);
-    if (!x.count) { msg.textContent = before + 'No suffix prices in Gear Snapshot yet (click items in the auction house, then /reload).'; return Promise.resolve(); }
+    if (!x.count) { msg.textContent = before + 'No suffix prices in jj Snapshot yet (click items in the auction house, then /reload).'; return Promise.resolve(); }
     return api('/api/admin/sfx', { method: 'POST', body: JSON.stringify({ items: x.items, full: x.full }), headers: { 'content-type': 'application/json' } }).then(function (j) {
       msg.textContent = before + x.count.toLocaleString() + ' suffix prices sent (' + j.count.toLocaleString() + ' on the site now).';
     }, function (e) { msg.textContent = before + 'Suffix prices not sent: ' + e.message; });
@@ -696,7 +702,7 @@ ADMIN_JS = r"""
       return api('/api/admin/ah', { method: 'POST', body: buf, headers: { 'x-file-name': f.name, 'x-scan': String(rec.scan) } }).then(function () {
         var done = 'Done. ' + rec.items.toLocaleString() + ' prices from ' + when(rec.scan * 1000) + ' are live (visitors see them within 5 minutes). ';
         msg.textContent = done; scanInfo();
-        // then the suffix prices from Gear Snapshot, if the WoW folder has it
+        // then the suffix prices from jj Snapshot, if the WoW folder has it
         var W = window.wsFiles; if (!W) return;
         return W.get('snap').then(function (s) { if (s && s.data) return uploadSfx(new TextDecoder().decode(s.data), msg, done); });
       });
@@ -714,12 +720,12 @@ ADMIN_JS = r"""
 
 SETUP_ADDONS = [
     # (name, link, what for, needed by). One short line each (Jun 3 Dec: no text walls)
-    ('Gear Snapshot', '/downloads/GearSnapshot.zip', 'Your gear, recipes, quests, bags and auction prices. Made for this site.',
+    ('jj Snapshot', '/downloads/GearSnapshot.zip', 'Your gear, recipes, quests, bags and auction prices. Made for this site.',
      'Every tool.'),
-    ('Junhots Guide', '/downloads/JunhotsGuide.zip', 'Optional. The Level 1-60 route in game, one stop at a time.', 'Level 1-60 route.'),
-    ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'Optional. Gear Snapshot already scans prices.',
+    ('jj Guide', '/downloads/JunhotsGuide.zip', 'Optional. The Level 1-60 route in game, one stop at a time.', 'Level 1-60 route.'),
+    ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'Optional. jj Snapshot already scans prices.',
      'Prices.'),
-    ('TradeSkillMaster', 'https://www.curseforge.com/wow/addons/tradeskill-master', 'Optional. Gear Snapshot already saves your bags.',
+    ('TradeSkillMaster', 'https://www.curseforge.com/wow/addons/tradeskill-master', 'Optional. jj Snapshot already saves your bags.',
      'Bags and bank.'),
     ('Forever Leveling BiS', None, 'Optional. A spec you pick here wins over your talents.',
      'Gear upgrades.'),
@@ -746,7 +752,7 @@ def build_setup():
             '<ul class="ws-credits">%s</ul>'
             '<h2>2. Make the game save your files</h2>'
             '<p>WoW writes the files on <code>/reload</code>.</p>'
-            '<ul class="ws-steps"><li><b>Prices:</b> open the auction house, click <b>Gear Snapshot scan</b> (above the window) or Auctionator\'s Full Scan, wait for 100%%, then <code>/reload</code>.</li>'
+            '<ul class="ws-steps"><li><b>Prices:</b> open the auction house, click <b>jj Snapshot scan</b> (above the window) or Auctionator\'s Full Scan, wait for 100%%, then <code>/reload</code>.</li>'
             '<li><b>Gear and recipes:</b> open each profession window once, then <code>/reload</code>.</li>'
             '<li><b>Bags and bank:</b> open your bank and mailbox, then <code>/reload</code>.</li></ul>'
             '<h2>3. Load them on this site</h2>'
@@ -754,7 +760,7 @@ def build_setup():
             '<p><a class="ws-cta" href="#" data-ws-open-files>Load game files</a></p></div>' % rows)
     os.makedirs(os.path.join(PUB, 'setup'), exist_ok=True)
     open(os.path.join(PUB, 'setup/index.html'), 'w', encoding='utf-8').write(
-        own_page('/setup/', 'Set up once · WoW Forever · junhots', 'Which addons to install and how to load your WoW Forever files into the tools.', body, active_top='setup'))
+        own_page('/setup/', 'Set up once · WoW Forever · jjWoW', 'Which addons to install and how to load your WoW Forever files into the tools.', body, active_top='setup'))
 
 
 def build_admin():
@@ -763,7 +769,7 @@ def build_admin():
             '<button type="submit">Unlock</button><span id="ownPwMsg" role="status"></span></form>'
             '<div id="ownBody" class="ws-prose" hidden>'
             '<h2>Auction prices</h2><p><b>No upload needed:</b> prices update hourly from Blizzard for every auction house. An upload is only a backup if that stops.</p><p id="ownScan"></p>'
-            '<p>In game: click Gear Snapshot scan (or Auctionator\'s Full Scan), wait for 100%%, then /reload. Then press Upload latest scan. The newest of the two is sent, with every suffix price.</p>'
+            '<p>In game: click jj Snapshot scan (or Auctionator\'s Full Scan), wait for 100%%, then /reload. Then press Upload latest scan. The newest of the two is sent, with every suffix price.</p>'
             '<p><button type="button" class="own-btn" id="ownLatest">Upload latest scan</button> '
             '<label class="own-btn own-alt">Pick a file<input id="ownFile" type="file" accept=".lua,.bak,text/plain" hidden></label> <span id="ownMsg" role="status"></span></p>'
             '<h2>Reports <span id="ownFbN"></span></h2><ul class="own-fb" id="ownFb"></ul>'
@@ -771,7 +777,7 @@ def build_admin():
             '<script>%s</script>' % ADMIN_JS)
     os.makedirs(os.path.join(PUB, 'admin'), exist_ok=True)
     open(os.path.join(PUB, 'admin/index.html'), 'w', encoding='utf-8').write(
-        own_page('/admin/', 'Admin · junhots WoW tools', 'Site admin.', body, noindex=True))
+        own_page('/admin/', 'Admin · jjWoW', 'Site admin.', body, noindex=True))
 
 
 def build_quest():
@@ -919,7 +925,7 @@ def build_404():
     body = ('<div class="ws-hero ws-404"><h1>Page not found</h1><p>That page does not exist (any more). '
             '<a href="/" style="color:var(--accent)">Go to all tools</a>.</p></div>')
     open(os.path.join(PUB, '404.html'), 'w', encoding='utf-8').write(
-        own_page('/404', 'Page not found · junhots WoW tools', 'Page not found.', body, noindex=True))
+        own_page('/404', 'Page not found · jjWoW', 'Page not found.', body, noindex=True))
 
 
 def build_seo(updates):
@@ -941,7 +947,7 @@ def build_seo(updates):
     open(os.path.join(PUB, 'sitemap.xml'), 'w').write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s</urlset>\n' % urls)
     open(os.path.join(PUB, 'robots.txt'), 'w').write(robots_txt())
-    open(os.path.join(PUB, 'favicon.svg'), 'w').write(CREST)
+    open(os.path.join(PUB, 'favicon.svg'), 'w').write(ICON)
 
 
 def robots_txt():
@@ -969,7 +975,7 @@ def main():
     updates.sort(key=lambda u: u['date'], reverse=True)
     for t in TOOLS:
         build_tool(t)
-    import guide_addon; guide_addon.main()   # Junhots Guide download, made from the level route just copied
+    import guide_addon; guide_addon.main()   # jj Guide download, made from the level route just copied
     build_home(updates)
     build_updates(updates)
     build_about()
@@ -1011,13 +1017,13 @@ def check_updates():
 
 
 def check_gear_snapshot():
-    """The Gear Snapshot zip we hand out must save new gear with Forever's answers (scripts/check_gear_snapshot.py,
+    """The jj Snapshot zip we hand out must save new gear with Forever's answers (scripts/check_gear_snapshot.py,
     30 Nov: 1.12 skipped every save because Forever's realm name is blank)."""
     import subprocess
     r = subprocess.run([sys.executable, os.path.join(REPO, 'scripts', 'check_gear_snapshot.py')], cwd=REPO, capture_output=True, text=True)
     print('\n' + (r.stdout + r.stderr).strip())
     if r.returncode:
-        sys.exit('Gear Snapshot check FAILED: this addon zip would stop saving visitors\' gear. Fix it before opening a pull request.')
+        sys.exit('jj Snapshot check FAILED: this addon zip would stop saving visitors\' gear. Fix it before opening a pull request.')
 
 
 def check_vendor_prices():

@@ -1,5 +1,5 @@
 /* Gear scoring shared by Gear upgrades (/gear-upgrades/) and the Items pages (/item/: "Upgrade for you?", Best gear by
-   level), so both always give the same score (board review 5 Dec). Mirrors the Junhots Gear addon's Scoring.lua:
+   level), so both always give the same score (board review 5 Dec). Mirrors the jj Gear addon's Scoring.lua:
    stats times the stat weights for your class, spec and level bracket, plus weapon DPS and speed, with racial bonuses.
    Also the wear rules both pages use. Load it before the page's own script. */
 (function () {
@@ -64,7 +64,7 @@
     var gain = mine - worn; if (gain <= Math.max(0.05, worn * G.MIN_GAIN)) return '';
     return '+' + (Math.round(gain * 10) / 10).toFixed(1);
   };
-  // What you already have, from your Gear Snapshot file: your bags, bank and mail first, then your other characters
+  // What you already have, from your jj Snapshot file: your bags, bank and mail first, then your other characters
   // (board, 5 Dec: an upgrade you already own says where it is, "equip it", and isn't counted as one to go and get).
   // id -> { w: 'in your bags' | 'in your bank' | 'in your mail' | 'on Name', alt: 1 on another character }
   G.ownedWhere = function (db) {

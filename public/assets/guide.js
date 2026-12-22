@@ -1,4 +1,4 @@
-/* wow.junhots.com level route: what the Junhots Guide addon saved in game (JunhotsGuide.lua, one per character).
+/* wow.junhots.com level route: what the jj Guide addon saved in game (JunhotsGuide.lua, one per character).
    One line under the route: the stop the guide is at, a "show it" link when the guide follows another route,
    and a download link when the addon's copy of the route is older than the site's (/downloads/JunhotsGuide.json).
    site.js adds #guideFile + #gStat to the page and hands the file over like every other game file. */
@@ -44,7 +44,7 @@
         '@media (max-width:700px){#gCopyBtn{position:static;margin:0 0 8px}}';
       document.head.appendChild(st);
       b = document.createElement('button'); b.id = 'gCopyBtn'; b.type = 'button'; b.className = 'btn';
-      b.title = 'For the Junhots Guide addon. Then in game: /jg paste, Ctrl+V';
+      b.title = 'For the jj Guide addon. Then in game: /jg paste, Ctrl+V';
       b.onclick = function () { if (window.wsGuideCopy) window.wsGuideCopy(); };
       var h = sec.querySelector('h2'); sec.insertBefore(b, h ? h.nextSibling : sec.firstChild);
     }
@@ -158,7 +158,7 @@
       done: done.sort(function (a, b) { return a - b; }), Q: Q, NPC: N };
   }
   function planText(p, t, h0) {
-    return '-- Junhots Guide: the plan from wow.junhots.com/level-route/ (made by the page, ' + new Date(t * 1000).toISOString() + ').\n' +
+    return '-- jj Guide: the plan from wow.junhots.com/level-route/ (made by the page, ' + new Date(t * 1000).toISOString() + ').\n' +
       '-- plan ' + (h0 || '') + '\n' +
       '-- The addon follows it after /reload. Delete this file to go back to the addon\'s own route order.\n' +
       'local _, ns = ...\nns.PLAN = ' + lua(Object.assign({ t: t }, p)) + '\n';
@@ -214,7 +214,7 @@
   window.wsGuideCode = function () { return window.lrState ? codeOf(window.lrState()) : null; };   // (tests)
   function copyCode(k, h0) {
     var S = window.lrState && window.lrState();
-    if (!S || !S.snap || !S.hereStop) { toast('Load your character first (Gear Snapshot file), so the page knows where you are.', true); return; }
+    if (!S || !S.snap || !S.hereStop) { toast('Load your character first (jj Snapshot file), so the page knows where you are.', true); return; }
     var c; try { c = codeOf(S); } catch (e) { toast('Could not make the plan code.', true); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(c) : Promise.reject()).then(function () {
       if (k) { var m = sentOf(); m[k] = h0; localStorage.setItem(KEY, JSON.stringify(m)); }
@@ -285,17 +285,17 @@
     busy = true;
     target().then(function (t) {
       // (no folder the page may write to, like WoW in Program Files: a code to paste in game, offered when the plan is new)
-      if (!t) { if (sentOf()[k] !== h0 && !sessionStorage.getItem('ws.guideNo')) bar('New plan · <b>copy it for Junhots Guide</b>', function () { copyCode(k, h0); }); return; }
+      if (!t) { if (sentOf()[k] !== h0 && !sessionStorage.getItem('ws.guideNo')) bar('New plan · <b>copy it for jj Guide</b>', function () { copyCode(k, h0); }); return; }
       // the plan in the addon folder now: the same one, nothing to do (a new addon download has none: send it again)
       return t.dir.getFileHandle('Plan.lua').then(function (fh) { return fh.getFile(); }).then(function (f) { return f.text(); }, function () { return ''; })
         .then(function (cur) { return cur.indexOf('-- plan ' + h0 + '\n') >= 0 ? null : write(t, text, true); }).then(function (ok) {
         if (ok === null) return;
-        if (ok) { var m = sentOf(); m[k] = h0; localStorage.setItem(KEY, JSON.stringify(m)); bar(null); toast('✓ New plan sent to Junhots Guide. In game, type <b>/reload</b>.'); return; }
-        if (!sessionStorage.getItem('ws.guideNo')) bar('Send this plan to Junhots Guide', function () {   // (Chrome asks once per visit, or never with "Allow on every visit")
-          write(t, text, false).then(function (ok2) { if (ok2) { var m = sentOf(); m[k] = h0; localStorage.setItem(KEY, JSON.stringify(m)); toast('✓ Plan sent to Junhots Guide. In game, type <b>/reload</b>.'); } });
+        if (ok) { var m = sentOf(); m[k] = h0; localStorage.setItem(KEY, JSON.stringify(m)); bar(null); toast('✓ New plan sent to jj Guide. In game, type <b>/reload</b>.'); return; }
+        if (!sessionStorage.getItem('ws.guideNo')) bar('Send this plan to jj Guide', function () {   // (Chrome asks once per visit, or never with "Allow on every visit")
+          write(t, text, false).then(function (ok2) { if (ok2) { var m = sentOf(); m[k] = h0; localStorage.setItem(KEY, JSON.stringify(m)); toast('✓ Plan sent to jj Guide. In game, type <b>/reload</b>.'); } });
         });
       });
-    }).catch(function (e) { if (window.console) console.warn('Junhots Guide plan', e); }).then(function () { busy = false; });
+    }).catch(function (e) { if (window.console) console.warn('jj Guide plan', e); }).then(function () { busy = false; });
   }
   // (the page redraws in a few passes: send once it has settled)
   document.addEventListener('lr:here', function () { clearTimeout(pend); pend = setTimeout(function () { startBtn(); send(); }, 1500); });

@@ -19,10 +19,76 @@ SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 ADDON = os.path.join(SRC, 'guide-addon/src/JunhotsGuide')
 DATA = os.path.join(PUB, 'level-route/data')
 NAME = 'JunhotsGuide'
+JJ_ACCENT = '4fa8e2'   # the jjWoW accent (Jun's logo, 22 Dec; earlier e0a54c): the toc's "jj" colour
 GEAR_PAGE = os.path.join(PUB, 'gear-upgrades/index.html')   # its data file: the items + our own stat weights the page uses
 SKIP_MEDIA = {'Inter-Regular.ttf'}   # not used by the addon (Medium reads better at game sizes). (Plan.lua ships empty: the website writes it, and sends it again when an update emptied it)
 T = {'accept': 'a', 'turnin': 't', 'do': 'd', 'section': 's', 'hearth': 'h', 'bind': 'b', 'fp': 'f', 'train': 'r', 'note': 'n'}
 LINES_RNG = 64   # route lines per bucket of the packed Data_Lines.lua (0.3.138)
+
+
+def page_stops(ids):
+    """The level route page's stops for each route (scripts/guide_page_stops.cjs, the page itself in chromium, a few
+    minutes for every route): {route id: [[stop number, [route step index, ...]], ...]}. Kept by a hash of everything the
+    page groups from (GUIDE_STOPS_CACHE, default ~/.cache/junhots-guide), so a rebuild on the same data is quick."""
+    h = hashlib.sha1()
+    # (the page, the scripts it loads, its data, the harness, the route ids and the browser that ran it: review 0.3.153)
+    for f in [os.path.join(REPO, x) for x in ('public/level-route/index.html', 'scripts/check-level-route.cjs', 'scripts/guide_page_stops.cjs')] + \
+            sorted(glob.glob(os.path.join(REPO, 'public/assets/*.js'))) + \
+            sorted(glob.glob(os.path.join(REPO, 'public/level-route/data/**/*.json'), recursive=True)):
+        h.update(f.replace(REPO, '').encode()); h.update(open(f, 'rb').read())
+    h.update(','.join(ids).encode())
+    try:
+        pw = subprocess.run(['node', '-e', 'process.stdout.write(require("playwright/package.json").version)'], capture_output=True, text=True, timeout=60).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        pw = ''
+    h.update(('playwright ' + pw).encode())
+    cd = os.environ.get('GUIDE_STOPS_CACHE') or os.path.expanduser('~/.cache/junhots-guide')
+    cf = os.path.join(cd, 'page-stops-%s.json' % h.hexdigest()[:16])
+    if os.path.exists(cf):
+        return json.load(open(cf))['routes']
+    try:
+        r = subprocess.run(['node', os.path.join(REPO, 'scripts', 'guide_page_stops.cjs')], env=dict(os.environ, REPO=REPO, ROUTES=','.join(ids)),
+                           capture_output=True, text=True, timeout=3600)
+    except OSError as e:
+        sys.exit('guide_page_stops.cjs could not start (node and playwright are needed to bake the page\'s stop numbers): %s' % e)
+    except subprocess.TimeoutExpired:
+        sys.exit('guide_page_stops.cjs ran over an hour (a hung browser?): the page\'s stop numbers were not baked')
+    if r.returncode:
+        sys.exit('guide_page_stops.cjs failed (the page\'s stop numbers are baked into every build): ' + r.stderr[-2000:])
+    out = json.loads(r.stdout)
+    missing = [i for i in ids if not out['routes'].get(i)]
+    if missing:
+        sys.exit('the page gave no stops for ' + ', '.join(missing[:5]))
+    os.makedirs(cd, exist_ok=True)
+    json.dump(out, open(cf, 'w'))
+    return out['routes']
+
+
+def stops_code(sts, steps):
+    """A route's page stops as the Guide reads them (Core.lua PageNums): for each stop with route lines, in step order,
+    the gap from the last stop's first line to its own (one base-36 digit; "~" + 2 digits, "^" + 4 for longer), after "!"
+    + a digit when stop numbers are skipped (a stop of flight master rows only, which the Guide has no line for). Then
+    "|" and, the same way, the lines in no page stop that the Guide shows as lines: a flight path the page's travel plan
+    takes where the route first passes it (a row of its own), a teleport the page shows as a note."""
+    starts = sorted((min(ii), num) for num, ii in sts if ii)
+    b36 = lambda v, w: ''.join('0123456789abcdefghijklmnopqrstuvwxyz'[(v // 36 ** k) % 36] for k in range(w - 1, -1, -1))
+    out, k, num = [], 0, 0
+    for i, n in starts:
+        assert n > num, 'page stops out of order'
+        skip, gap = n - num - 1, i - k
+        # (Core PageNums reads one "!" digit per stop: more than 35 skipped numbers in a row would make it drop the page's
+        # stops for the whole route, so the build stops instead. Never seen: at most 1 today. Review 0.3.153 P3)
+        assert skip <= 35, 'more than 35 page stop numbers skipped in a row before stop %d' % n
+        if skip: out.append('!' + b36(skip, 1))
+        out.append(b36(gap, 1) if gap < 36 else ('~' + b36(gap, 2) if gap < 1296 else '^' + b36(gap, 4)))
+        k, num = i, n
+    inp = {i for _, ii in sts for i in ii}
+    gaps, k = [], 0
+    for i, x in enumerate(steps):
+        if x['t'] in ('fp', 'note') and i not in inp and i > starts[0][0]:
+            g = i - k
+            gaps.append(b36(g, 1) if g < 36 else ('~' + b36(g, 2) if g < 1296 else '^' + b36(g, 4))); k = i
+    return ''.join(out) + ('|' + ''.join(gaps) if gaps else '')
 
 
 def lua(v):
@@ -264,6 +330,10 @@ def export(data_dir):
         # against it, so the guide's yardstick is the page's (route-parity logSide: crow-fly travel made it differ)
         for rid, pc in json.load(open(fp)).items():
             PACE[rid] = ','.join('%d:%d' % (L + 1, round(v * 10000)) for L, v in enumerate(pc) if v > 0)
+    # the page's own stops and their numbers (one numbering through the whole route, route page PR 392): which page stop
+    # each line is in, so the Guide groups and numbers its stops as the page (Guide 0.3.153, board 21 Dec: "Stop 728"
+    # must be the same stop on both)
+    STOPS = {rid: (stops_code(sts, HS[rid]['steps']), len(sts)) for rid, sts in page_stops(sorted(routes)).items()}
     # a line in a zone the map gives no world spot for (Blackrock Mountain, 10074: Overmaster Pyron, Jun 2 Dec: no arrow):
     # the arrow goes to the zone's way in, the world spot the route gives that zone's other lines (its entrance). Done
     # after the lines are numbered, so a plan's line numbers stay the same.
@@ -521,8 +591,19 @@ def export(data_dir):
     out['Data_Routes.lua'] = hdr + 'ns.DATA_VERSION = %s\nns.ROUTES = {\n' % lua(built) + \
         ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(routes.items())) + '}\n' + \
         'ns.LEFTWHY = %s\n' % lua([w for w, _ in sorted(WHY.items(), key=lambda x: x[1])]) + \
-        'ns.PACE = {\n' + ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(PACE.items())) + '}\n'   # (its own table: inside each route it broke the zip's packing, +160 KB)
+        'ns.PACE = {\n' + ''.join('[%s]=%s,\n' % (lua(rid), lua(v)) for rid, v in sorted(PACE.items())) + '}\n' + \
+        stops_lua(STOPS)   # (their own tables too: in each route +430 KB zipped; a route and its -opt twin share one)
     return out, built, {rid: v['v'] for rid, v in sorted(routes.items())}, len(lines)
+
+
+def stops_lua(STOPS):
+    """ns.STOPS = the page's stops of each route, each different one once; ns.STOPOF[route] = {its index, its count}."""
+    codes, of = [], {}
+    for rid, (c, n) in sorted(STOPS.items()):
+        if c not in codes: codes.append(c)
+        of[rid] = [codes.index(c) + 1, n]
+    return 'ns.STOPS = {\n' + ''.join('%s,\n' % lua(c) for c in codes) + '}\nns.STOPOF = {\n' + \
+        ''.join('[%s]={%d,%d},\n' % (lua(rid), a, b) for rid, (a, b) in sorted(of.items())) + '}\n'
 
 
 def zone_fit(qa):
@@ -1204,6 +1285,11 @@ def main():
             if fn in data: data[fn] = pack_block(data[fn], nm)
     toc = open(os.path.join(ADDON, NAME + '.toc'), encoding='utf-8').read()
     ver = re.search(r'^## Version:\s*(\S+)', toc, re.M).group(1)
+    # (rename thread 22 Dec: the AddOns list's "jj" is in the jjWoW logo's accent, kept in this one place: JJ_ACCENT)
+    kit = open(os.path.join(ADDON, 'Libs', 'JunhotsKit', 'JunhotsKit.lua'), encoding='utf-8').read()
+    jj = re.search(r'^K\.JJ = "(\w{6})"', kit, re.M)   # (the kit's K.JJ when it has one: the one place for every addon)
+    toc, nt = re.subn(r'^## Title:.*$', '## Title: |cff' + (jj.group(1) if jj else JJ_ACCENT) + 'jj|r Guide', toc, count=1, flags=re.M)
+    if nt != 1: sys.exit('the toc has no ## Title line to stamp')
     files = {}
     for root, _, fs in os.walk(ADDON):
         for fn in fs:

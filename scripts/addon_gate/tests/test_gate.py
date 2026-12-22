@@ -51,12 +51,14 @@ must stop, plus one clean addon it must pass. Run: python3 scripts/addon_gate/te
                    "function X(" inside the cvar-guarded do blocks: the extractor reads both forms
   rounded_roll     6 Dec: Junhots Market 0.9.75 price ticker rounded its own place every frame: at 90+ fps it stood
                    still, then lurched ("this part freezes and lags a lot"); _ok: exact place kept, only the drawn one rounded
+  JunhotsRename*   21 Dec jjWoW rename: a shown "Junhots X" string or a .toc Title/Category left over fails once the
+                   addon carries "## Category: jjWoW" (_Later: a warning before that; _Ok: frame names, paths, keys stay)
   stale_src        6 Dec: junhots-map/src stayed 0.2.4 (old kit) while work/JunhotsMap-0.2.8.zip had shipped: gating a
                    source folder warns when a build next to it is newer; _ok: an older build next to it says nothing
   dash_text        5 Dec: Junhots Map's zone level "1–5" showed as "1·5" (the game's font has no en/em dash);
                    a dash in a comment is fine; dash_escaped: the same dash written as "\\226\\128\\147"
 """
-import json, os, subprocess, sys, tempfile, zipfile
+import json, os, re, subprocess, sys, tempfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GATE = os.path.join(os.path.dirname(HERE), 'gate.py')
@@ -123,7 +125,24 @@ f:SetScript("OnEvent", function()
   Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "{name}"))
 end)
 '''
+JJ_TOC = '## Title: |cff4fa8e2jj|r Rename\n## Category: jjWoW'
 CASES = {
+    'JunhotsRenameShown': ({'_toc_head': JJ_TOC, 'Core.lua': '''
+local f = CreateFrame("Frame", "JunhotsRenameShownFrame")   -- Junhots Rename in a comment is fine
+local function Say(msg) print("|cffe0a54cJunhots Rename:|r " .. msg) end
+JunhotsRenameShownSay = Say
+'''}, 'shows "Junhots Rename"'),
+    'JunhotsRenameToc': ({'_toc_head': '## Title: Junhots Rename\n## Category: jjWoW', 'Core.lua': 'local x = 1\n'},
+                         '## Title "Junhots Rename"'),
+    'JunhotsRenameOk': ({'_toc_head': JJ_TOC, 'Core.lua': '''
+local f = CreateFrame("Frame", "JunhotsRenameOkFrame")
+local icon = "Interface\\\\AddOns\\\\JunhotsRenameOk\\\\media\\\\icon"
+local travel = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("JunhotsTravel")
+local function Say(msg) print("|cffe0a54cjj Rename:|r " .. msg .. (travel and " (jj Travel shows the way)" or "")) end
+JunhotsRenameOkSay = Say
+'''}, None),
+    'JunhotsRenameLater': ({'Core.lua': 'local function Say(m) print("Junhots Rename: " .. m) end\nJunhotsRenameLaterSay = Say\n'},
+                           None),   # not renamed yet: warnings only until the addon ships its rename
     'opt_wipes_data': ({'Core.lua': OPTS.format(name='opt_wipes_data', store='db["pins"]', wipe='"scale"',
                                                  wtarget='db.settings')}, 'turning the option "Show pins" off and on (opt_wipes_data/Core.lua:14) removed opt_wipes_dataDB.pins'),
     'reset_wipes_data': ({'Core.lua': OPTS.format(name='reset_wipes_data', store='db.settings.pins', wipe='"scale", "trackerPos"',
@@ -379,7 +398,13 @@ def make(root, name, files):
     os.makedirs(d)
     names = [k for k in files if not k.startswith('_')] + ([files['_toc_extra']] if '_toc_extra' in files else [])
     with open(os.path.join(d, name + '.toc'), 'w') as f:
-        f.write(TOC.format(name=name, files='\n'.join(names)))
+        toc = TOC.format(name=name, files='\n'.join(names))
+        if '_toc_head' in files:   # "## Title: ...\n## Category: ..." lines replace the template's own
+            for ln in files['_toc_head'].split('\n'):
+                key = ln.split(':', 1)[0]
+                toc = '\n'.join(x for x in toc.split('\n') if not x.startswith(key + ':')) if key.startswith('##') else toc
+            toc = files['_toc_head'] + '\n' + toc
+        f.write(toc)
     for k, v in files.items():
         if not k.startswith('_'):
             os.makedirs(os.path.dirname(os.path.join(d, k)), exist_ok=True)
@@ -405,6 +430,72 @@ def stale_cases(root):
         got = any('GateStale-next.zip holds 2' in w for w in r['warnings'])
         ok = got == want and r['pass']
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]}'))
+        bad += not ok
+    return bad
+
+
+def accent_cases(root):
+    """22 Dec (Jun picked the final jjWoW logo): every jjWoW toc Title colours "jj" with the one logo accent
+    (rename.ACCENT). A warning while the addons catch up; the old gold accent or no colour warns, the accent is quiet."""
+    sys.path.insert(0, os.path.dirname(HERE))
+    import rename
+    bad = 0
+    for name, title, want in (('JunhotsAccentNew', f'|cff{rename.ACCENT}jj|r Accent', False),
+                              ('JunhotsAccentOld', '|cffe0a54cjj|r Accent', True),
+                              ('JunhotsAccentBare', 'jj Accent', True)):
+        d = make(root, name, {'_toc_head': f'## Title: {title}\n## Category: jjWoW', 'Core.lua': 'local x = 1\n'})
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True)
+        r = json.load(open(out))
+        got = any('the jjWoW accent is |cff' + rename.ACCENT in w for w in r['warnings'])
+        ok = got == want and r['pass']
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]} errors: {r["errors"]}'))
+        bad += not ok
+    return bad
+
+
+def kit_cases(root):
+    """22 Dec (board: kit 18 was canonical while kit_minor.json still said 16): the bar must equal the canonical kit's
+    MINOR, and a bundled copy with the canonical number must be the canonical text (in game copies with one number are
+    one kit: an edited copy changes every addon's look by load order). JUNHOTS_KIT_CANONICAL stands in for the project files."""
+    sys.path.insert(0, os.path.dirname(HERE))
+    bad = 0
+    bar = json.load(open(os.path.join(os.path.dirname(HERE), 'kit_minor.json')))
+    canon = bar.get('canonical')
+    if canon and os.path.exists(canon):
+        m = re.search(r'local MINOR\s*=\s*(\d+)', open(canon, encoding='utf-8', errors='replace').read())
+        ok = bool(m) and int(m.group(1)) == bar['minor']
+        print(('ok  ' if ok else 'FAIL') + ' kit_bar_matches' + ('' if ok else
+              f' kit_minor.json says {bar["minor"]}, the canonical kit is {m and m.group(1)}: set kit_minor.json to it'))
+        bad += not ok
+        # the jj logo colour lives in the kit (K.JJ, MINOR 18); rename.py's fallback for CI must be the same colour
+        import rename
+        m = re.search(r'K\.JJ\s*=\s*"([0-9a-fA-F]{6})"', open(canon, encoding='utf-8', errors='replace').read())
+        ok = bool(m) and m.group(1).lower() == rename.ACCENT_FALLBACK == rename.ACCENT
+        print(('ok  ' if ok else 'FAIL') + ' kit_accent_matches' + ('' if ok else
+              f' the kit\'s K.JJ is {m and m.group(1)}, rename.py ACCENT_FALLBACK is {rename.ACCENT_FALLBACK}: set it to K.JJ'))
+        bad += not ok
+    else:
+        print('ok   kit_bar_matches (skipped: no project files here)')
+        print('ok   kit_accent_matches (skipped: no project files here)')
+    kit = 'local MINOR = {n}\nlocal K = {{}}\nK.minor = MINOR\n'
+    fake = os.path.join(root, 'canon_kit.lua')
+    env = dict(os.environ)
+    env['JUNHOTS_KIT_CANONICAL'] = fake
+    for name, cn, have, extra, warn, err in (
+            ('kit_same_copy', bar['minor'], bar['minor'], '', None, None),
+            ('kit_edited_copy', bar['minor'], bar['minor'], 'K.Mine = 1\n', 'differs from the canonical kit', None),
+            ('kit_bar_behind', bar['minor'] + 1, bar['minor'], '', f'raise kit_minor.json to {bar["minor"] + 1}',
+             f'bundles JunhotsKit MINOR {bar["minor"]}, the current kit is MINOR {bar["minor"] + 1}')):
+        open(fake, 'w').write(kit.format(n=cn))
+        d = make(root, name, {'Core.lua': 'local x = 1\n', 'Libs/JunhotsKit/JunhotsKit.lua': kit.format(n=have) + extra})
+        out = os.path.join(root, name + '.json')
+        subprocess.run([sys.executable, GATE, d, '--no-load', '--json', out], capture_output=True, text=True, env=env)
+        r = json.load(open(out))
+        ws, es = '\n'.join(r['warnings']), '\n'.join(r['errors'])
+        ok = (((warn or 'JunhotsKit') in ws) == bool(warn) and ((err or 'JunhotsKit') in es) == bool(err)
+              and r['pass'] == (err is None))
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' warnings: {r["warnings"]} errors: {r["errors"]}'))
         bad += not ok
     return bad
 
@@ -466,7 +557,9 @@ def main():
                 bad += 1
         bad += stale_cases(root)
         bad += extract_cases()
-    n = len(CASES) + 4
+        bad += accent_cases(root)
+        bad += kit_cases(root)
+    n = len(CASES) + 4 + 3 + 5
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

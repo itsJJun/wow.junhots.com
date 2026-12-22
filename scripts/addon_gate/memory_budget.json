@@ -1,4 +1,4 @@
 {
  "_why": "Each addon's memory line for the gate (loadtest.memory_check: alone in the stand-in, after a full collect, KB). files_kb = its files + saved variables, login_kb = after login + 5 s of timers. About 10% over what it measured when the line was set, so growth shows up; raise a line only with the reason next to it.",
- "JunhotsGuide": {"files_kb": 9500, "login_kb": 15000, "set": "0.3.138, 15 Dec: 8.6 / 13.7 MB with Jun's save (was 17.2 / 21.7 MB on 0.3.137 before the big tables were packed)"}
+ "JunhotsGuide": {"files_kb": 9500, "login_kb": 15000, "set": "0.3.155, 22 Dec: back to 9500 (Board: the gate keeps this line for Jun's old login freeze; 0.3.154 raised it to 9800 for a log of every kill). The kill log is running totals now; kill_xp_test runs this check on Jun's save plus a whole level 1-60 kill log. Was 0.3.138, 15 Dec: 8.6 / 13.7 MB with Jun's save"}
 }

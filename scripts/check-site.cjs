@@ -301,6 +301,65 @@ print(json.dumps([
       : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
   }
 
+  // ---- brand: the site is jjWoW and the addons are "jj X" (Jun 21 Dec: "jjWoW", to match jjPoE2 and jjTrader) ----
+  // The old names must not come back on any page or script: header/footer/title "junhots", "junhots WoW tools",
+  // "Junhots Guide/Gear/Travel/..." and "Gear Snapshot". Old Updates entries keep the names they had then.
+  // "junhots" stays only where it means Jun (footer credit, Twitch/YouTube/X) and in the address wow.junhots.com.
+  {
+    console.log('brand: jjWoW on every page, no old names');
+    const OLD = /<b>junhots<\/b>|junhots WoW (Forever )?tools|· junhots(?=[<"'])|\bJunhots (Guide|Travel|Map|Market|Gear|Pets|Recipes|Snapshot)\b|\bGear Snapshot\b/;
+    const files = [];
+    const walkB = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name);
+      if (e.isDirectory()) walkB(f); else if (/\.(html|js)$/.test(e.name)) files.push(f); } };
+    walkB(ROOT);
+    const bad = [];
+    for (const f of files) {
+      const rel = path.relative(ROOT, f).split(path.sep).join('/');
+      if (rel === 'updates/index.html') continue;   // history: old entries keep their names (chrome checked below)
+      const m = fs.readFileSync(f, 'utf8').match(OLD);
+      if (m) bad.push(rel + ': "' + m[0] + '"');
+    }
+    const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), upd = fs.readFileSync(path.join(ROOT, 'updates/index.html'), 'utf8');
+    const brand = h => /<meta property="og:site_name" content="jjWoW">/.test(h) && /<span class="t"><svg class="ws-wm"[^>]*>.*?<\/svg><small>WoW Forever tools<\/small>/.test(h) && /· jjWoW<\/title>/.test(h) && !/<b>junhots<\/b>|junhots WoW tools/.test(h);
+    // the logo (Jun picked it 22 Dec): one accent token --jj drives the wordmark and must match the tab icon, so a colour
+    // switch is one line in site.css plus ACCENT in build_site.py; no page keeps the old shield crest
+    const css = fs.readFileSync(path.join(ROOT, 'assets/site.css'), 'utf8'), jj = css.match(/--jj:\s*(#[0-9a-f]{6})/gi) || [];
+    const fav = fs.readFileSync(path.join(ROOT, 'favicon.svg'), 'utf8'), acc = jj.length === 1 && jj[0].split(/:\s*/)[1].toLowerCase();
+    if (jj.length !== 1) bad.push('assets/site.css: --jj must be set once (the logo accent), found ' + jj.length);
+    else if (!fav.toLowerCase().includes(acc)) bad.push('favicon.svg: its colour is not the --jj accent ' + acc + ' (change ACCENT in build_site.py too)');
+    for (const f of files) { const t = fs.readFileSync(f, 'utf8');
+      if (/class="ws-brand"/.test(t) && !/class="ws-brand"[^>]*><img class="ws-mark"[^>]*><span class="t"><svg class="ws-wm"/.test(t)) { bad.push(path.relative(ROOT, f) + ': side menu has no jjWoW logo'); break; } }
+    if (/linearGradient|#dc9d48/.test(fav)) bad.push('favicon.svg: still the old shield crest');
+    bad.length ? fail('brand', bad[0].split(':')[0], bad.length + ' file(s) still show an old name, e.g. ' + bad.slice(0, 3).join('; ') + ' (jjWoW, "jj Guide", "jj Snapshot"...)')
+      : !brand(home) || !brand(upd) ? fail('brand', '/', 'home or Updates page lost the jjWoW header, title or link-preview name')
+      : ok('brand', '/', files.length + ' pages and scripts say jjWoW and "jj X", none says the old names');
+  }
+
+  // ---- lookfix: the designer's four look fixes Jun approved 21 Dec (#7 #12 #14 #15) must not come back undone ----
+  // #12 header buttons square-ish (6 px, not a 99 px pill); #15 no eyebrow over the home title and the tool group labels
+  // in sentence case; #7 route stop numbers are plain numbers (no circle, no fill); #14 the Dungeons / Far-off switches
+  // have no pill wrapper and the route form labels sit in a 52 px column on phones.
+  {
+    console.log('lookfix: header buttons, home group labels, stop numbers, route form');
+    const css = fs.readFileSync(path.join(ROOT, 'assets/site.css'), 'utf8');
+    const route = fs.readFileSync(path.join(ROOT, 'level-route/index.html'), 'utf8');
+    const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const rules = (txt, sel) => { const out = []; const re = /([^{}]+)\{([^{}]*)\}/g; let m;
+      while ((m = re.exec(txt))) if (m[1].split(',').some(x => sel.test(x.trim()))) out.push(m[1].trim() + ' { ' + m[2].trim() + ' }'); return out; };
+    const bad = [];
+    if (!rules(css, /^\.ws-acts \.ws-btn$/).some(r => /border-radius:\s*6px/.test(r))) bad.push('#12 .ws-acts .ws-btn lost its 6 px corners (pill is back)');
+    const h3 = rules(css, /\.ws-tgrp h3$/);
+    if (!h3.length || h3.some(r => /uppercase|letter-spacing:\s*\.[1-9]/.test(r))) bad.push('#15 .ws-tgrp h3 is uppercase or tracked again');
+    if (/class="ws-eb"/.test(home)) bad.push('#15 the eyebrow (.ws-eb) is back over the home title');
+    const nums = rules(route, /(^|\s)\.stop[^\s]*(\s.*)?\s\.n$|^\.then li \.n$/);
+    const circ = nums.filter(r => /border-radius|background:\s*(?!none)|border:\s*\d/.test(r));
+    if (circ.length) bad.push('#7 stop numbers have a circle again: ' + circ[0].slice(0, 90));
+    if (rules(route, /^\.optsw$/).some(r => /border:|border-radius/.test(r))) bad.push('#14 the Dungeons / Far-off switch has a pill wrapper again');
+    if (!/grid-template-columns:\s*52px 1fr/.test(route)) bad.push('#14 route form labels lost the 52 px column on phones');
+    bad.length ? fail('lookfix', bad[0].startsWith('#7') || bad[0].startsWith('#14') ? '/level-route/' : '/', bad.join('; '))
+      : ok('lookfix', '/', 'header buttons 6 px, plain group labels, no eyebrow, plain stop numbers, no switch pills');
+  }
+
   // ---- aibots: AI crawlers kept off the site (Jun 16 Dec, "the way Wowhead does", as long as nothing breaks) ----
   // robots.txt names every bot in src/aibots.js; on the Worker's own routes (quest/item/recipe/census pages, /api) it
   // answers them 403, while search engines, link previews, browsers, test browsers and our own jobs still get everything.
@@ -605,7 +664,7 @@ print(json.dumps([
         return { tag: a ? a.textContent : '', hint: h ? h.textContent : '', tip: h ? h.title : '' }; });
       await load('1.14'); await until(pg, async () => !!(await side()).tag, 3000);
       const a1 = await side();
-      a1.tag === `Gear Snapshot ${vers.GearSnapshot}Get` && /^Have it\? \/reload, load again$/.test(a1.hint) && /\/reload or log out/.test(a1.tip)
+      a1.tag === `jj Snapshot ${vers.GearSnapshot}Get` && /^Have it\? \/reload, load again$/.test(a1.hint) && /\/reload or log out/.test(a1.tip)
         ? ok('update', '/gear-upgrades/', `old file: "${a1.tag.replace(/Get$/, ' [Get]')}" + "${a1.hint}"`) : fail('update', '/gear-upgrades/', 'old file tag: ' + JSON.stringify(a1));
       await load(vers.GearSnapshot); await until(pg, async () => !(await side()).tag, 3000);
       const a2 = await side();
@@ -641,7 +700,7 @@ print(json.dumps([
       await pg.context().close(); return r;
     };
     const a = await pane(10);
-    a.old && /Gear Snapshot/.test(a.hint) && /AddOns/.test(a.hint) && /\/reload/.test(a.hint) && /turned off/.test(a.tip) && !a.cut
+    a.old && /jj Snapshot/.test(a.hint) && /AddOns/.test(a.hint) && /\/reload/.test(a.hint) && /turned off/.test(a.tip) && !a.cut
       ? ok('snapoff', '/gear-upgrades/', `Gear Snapshot 10 days behind the Guide file: "${a.hint}"`) : fail('snapoff', '/gear-upgrades/', 'no "looks off" line for a Gear Snapshot file behind the others: ' + JSON.stringify(a));
     const b = await pane(0);
     !b.old && !b.hint ? ok('snapoff', '/gear-upgrades/', 'both files fresh: no "looks off" line') : fail('snapoff', '/gear-upgrades/', '"looks off" shown with fresh files: ' + JSON.stringify(b));
@@ -3371,9 +3430,9 @@ print(json.dumps([
     // (Gear Snapshot 1.16) the spec Junhots Gear saved opens directly with the site's own key, and the page says where it came from
     try {
       await pg.setInputFiles('#gearfile', GSPEC);
-      await until(pg, async () => /Junhots Gear/.test(await pg.evaluate(() => document.getElementById('charNote').textContent)), 6000);
+      await until(pg, async () => /jj Gear/.test(await pg.evaluate(() => document.getElementById('charNote').textContent)), 6000);
       const g = await pg.evaluate(() => ({ spec: (document.querySelector('#specPick [aria-pressed="true"]') || {}).dataset, note: document.getElementById('charNote').textContent }));
-      g.spec && g.spec.s === 'bear' && /spec: your pick in Junhots Gear/.test(g.note) ? ok('fixed', '/' + p, 'Gear Snapshot 1.16: a Bear spec picked in Junhots Gear opens as Bear, "spec: your pick in Junhots Gear"')
+      g.spec && g.spec.s === 'bear' && /spec: your pick in jj Gear/.test(g.note) ? ok('fixed', '/' + p, 'Gear Snapshot 1.16: a Bear spec picked in Junhots Gear opens as Bear, "spec: your pick in Junhots Gear"')
         : fail('fixed', '/' + p, 'Junhots Gear spec: ' + JSON.stringify({ spec: g.spec && g.spec.s, note: g.note.slice(0, 120) }));
       await pg.setInputFiles('#gearfile', GEAR); await until(pg, async () => /Soldier's Wristguards/.test(await worn()));
     } catch (e) { fail('fixed', '/' + p, 'Junhots Gear spec: ' + e.message.slice(0, 120)); }
