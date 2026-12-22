@@ -4922,6 +4922,20 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       await pg.setViewportSize({ width: 1440, height: 900 });
       g.length > 10 && new Set(g.map(x => x[0])).size === 1 && g.every(x => x[1] <= 1.5) ? ok('hands', '/item/?v=best', `phone: ${g.length} rows, ${g[0][0]} px from name to source in each, level on the name's line`) : fail('hands', '/item/?v=best', 'phone rows, [name to source, level off by]: ' + JSON.stringify(g));
     }
+    // the item's name is never cut, at any width, with game files and without (board 22 Dec: on a tablet it read "Barb..."); and
+    // no list of items or recipes runs off the page beside the menu (Recipes did at 900 px: cost and profit were out of sight)
+    {
+      const W = [390, 768, 820, 900, 1001, 1100, 1180, 1280, 1440], cut = [], sums = {};
+      const look = async (pg, what, sel) => { for (const w of W) { await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(250);
+        const r = await pg.evaluate(sel => { const n = [...document.querySelectorAll(sel)].filter(e => e.offsetWidth); return { n: n.length, cut: n.filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').map(e => e.textContent.slice(0, 24)), wide: document.documentElement.scrollWidth > innerWidth }; }, sel);
+        sums[what] = Math.min(sums[what] || 99, r.n); if (r.cut.length || r.wide) cut.push([what, w, r.wide ? 'the page scrolls sideways' : '', ...r.cut.slice(0, 3)]); } };
+      await look(pg, 'Best gear, game files', '#hqList .hd-bt .hd-la span');
+      const nf = await newPage();
+      for (const q of ['cl=warrior&sp=fury&lv=30&fa=H', 'cl=hunter&sp=marksmanship&lv=44&fa=A', 'cl=priest&sp=shadow&lv=60&fa=H']) { await nf.goto(BASE + 'item/?v=best&' + q, { waitUntil: 'load' }); await until(nf, () => nf.evaluate(() => document.querySelectorAll('#hqList .hd-bt .hd-la span').length > 10), 8000); await look(nf, 'Best gear, ' + q, '#hqList .hd-bt .hd-la span'); }
+      for (const u of ['item/', 'recipe/']) { await nf.goto(BASE + u, { waitUntil: 'load' }); await until(nf, () => nf.evaluate(() => document.querySelectorAll('#hqList td.nm a').length > 10), 8000); await look(nf, '/' + u, '#hqList td.nm a span'); }
+      await nf.context().close(); await pg.setViewportSize({ width: 1440, height: 900 });
+      !cut.length && Object.values(sums).every(n => n > 10) ? ok('hands', '/item/?v=best', `every item name whole at ${W.join(', ')} px, no list off the page (${Object.keys(sums).join('; ')})`) : fail('hands', '/item/?v=best', 'names cut or lists off the page: ' + JSON.stringify(cut.slice(0, 8)) + ' ' + JSON.stringify(sums));
+    }
     // what you wear beats the pick (board 22 Dec: a row never names an item you should not get): the row is your own item with
     // one tick, "The best", the pick is the first of its other choices and says so; a two-hander that beats the pair is one row,
     // a pair that beats a two-hander keeps its two rows; a level behind you shows what was best then

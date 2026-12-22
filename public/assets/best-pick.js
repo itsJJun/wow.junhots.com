@@ -273,7 +273,7 @@
         }
         if (top == null || t > top + 1e-6) { top = t; bm = m; bo = f; }
       };
-      var offs = function (m) { tryIt(m, be); tryIt(m, Oe); if (ae && ae.inv === 13) tryIt(m, ae); if (Me && Me.inv === 13) tryIt(m, Me); tryIt(m, null); };
+      var offs = function (m) { if (be) tryIt(m, be); tryIt(m, Oe); if (ae && ae.inv === 13) tryIt(m, ae); if (Me && Me.inv === 13) tryIt(m, Me); tryIt(m, null); };
       if (ae) offs(ae);
       if (Me) offs(Me);
       if (be && be.inv === 13 && be !== Me) { tryIt(be, Oe); if (Me && Me.inv === 13) tryIt(be, Me); }

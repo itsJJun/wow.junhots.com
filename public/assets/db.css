@@ -297,12 +297,25 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 .hd-bfrom { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 @media (max-width: 760px) {
   .hd-bfrom .hd-from { margin-left: 0; padding-left: 0; border: 0; }
-  .hd-blv input { width: 150px; } .hd-balt, .hd-yd { display: none; } .hd-yp { display: inline; }
+  .hd-blv input { width: 150px; }
+  .hd-best #hqList .hd-bt tr { row-gap: 3px; }
+  html.ws-site #hqList .hd-bt td.nm .hd-la { margin-block: -5px; }   /* (the 40px tap height, level with "Level 30", with or without other picks) */
+}
+/* the item's name is never cut: when the list gets narrower (beside the menu on a tablet too, so by its own width) the other
+   picks step aside first, then every slot is a small card, two beside each other where both names fit */
+#hqList { container: hd-list / inline-size; }
+@container hd-list (max-width: 1080px) { .hd-balt { display: none; } }
+@container hd-list (max-width: 720px) { .hq-tbl:has(td.sk) :is(td.ty, th:nth-child(2)) { display: none; } }   /* (Recipes beside the menu: what kind it is steps aside; cost and profit were off the page) */
+@container hd-list (max-width: 960px) {
+  .hd-yd { display: none; } .hd-yp { display: inline; }
   .hd-best .hd-bt, .hd-best .hd-bt tbody { display: block; } .hd-best .hd-bt thead, .hd-best .hd-bt colgroup, .hd-best .hd-bt td.pr { display: none; }
-  .hd-best .hd-bt tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sl you" "nm lv" "src src"; gap: 3px 10px; padding: 9px 2px; border-bottom: 1px solid color-mix(in srgb, var(--hrule) 60%, transparent); }
+  .hd-best .hd-bt tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sl you" "nm lv" "src src"; gap: 5px 10px; padding: 9px 2px; border-bottom: 1px solid color-mix(in srgb, var(--hrule) 60%, transparent); }
   .hd-best .hd-bt td { display: block; padding: 0; border: 0; width: auto; max-width: none; background: none !important; }
-  .hd-best .hd-bt td.sl { grid-area: sl; } .hd-best .hd-bt td.nm { grid-area: nm; } html.ws-site #hqList .hd-bt td.nm .hd-la { margin-block: -5px; }   /* (the 40px tap height, level with "Level 30", with or without other picks) */ .hd-best .hd-bt td.lv { grid-area: lv; align-self: center; } .hd-best .hd-bt td.lv:not(:empty)::before { content: "Level "; color: var(--hquiet); font-size: 12px; }
-  .hd-best .hd-bt td.src { grid-area: src; } .hd-best .hd-bt td.you { grid-area: you; text-align: right; }
+  .hd-best .hd-bt td.sl { grid-area: sl; } .hd-best .hd-bt td.nm { grid-area: nm; } .hd-best .hd-bt td.lv { grid-area: lv; align-self: center; } .hd-best .hd-bt td.lv:not(:empty)::before { content: "Level "; color: var(--hquiet); font-size: 12px; }
+  .hd-best #hqList td.src { grid-area: src; max-width: none; } .hd-best .hd-bt td.you { grid-area: you; text-align: right; }
+}
+@container hd-list (min-width: 700px) and (max-width: 960px) {
+  .hd-best .hd-bt tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
 }
 .hd-best .hq-tbl th { padding: 6px 8px; } .hd-best .hq-tbl td.src { max-width: 340px; }
 .hd-nop { color: var(--hquiet); cursor: help; }
