@@ -22,7 +22,7 @@ It checks, against the third-party addons Jun has installed (thirdparty.json, fr
 Exit code 0 = pass. A line can say it is fine on purpose: "-- gate: ok <why>" on that line or the one above; a global
 the addon means to own: "-- gate-allow-global: Name <why>" anywhere in its files.
 """
-import hashlib, json, os, re, shutil, sys, tempfile, time, zipfile
+import hashlib, json, os, re, shutil, struct, sys, tempfile, time, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -321,6 +321,25 @@ def plus_count(ln):
     return None
 
 
+def odd_pictures(d):
+    """'media/a.tga (32 x 20)' for each .tga / .blp of the addon whose width or height is no power of two."""
+    out = []
+    for root, _, files in os.walk(d):
+        for f in files:
+            tga = f.lower().endswith('.tga')
+            if not tga and not f.lower().endswith('.blp'):
+                continue
+            p = os.path.join(root, f)
+            with open(p, 'rb') as fh:
+                head = fh.read(20)
+            if len(head) < (16 if tga else 20):
+                continue
+            w, h = struct.unpack('<HH', head[12:16]) if tga else struct.unpack('<II', head[12:20])
+            if w < 1 or h < 1 or w & (w - 1) or h & (h - 1):
+                out.append(f'{os.path.relpath(p, d)} ({w} x {h})'.replace('\\', '/'))
+    return sorted(out)
+
+
 def check_static(d, fp, rep, others):
     name = fp['addon']
     allow_globals = set(SHARED)
@@ -537,6 +556,13 @@ def check_static(d, fp, rep, others):
                 rep.err(f'binding header {h} is also named by {", ".join(clash)}')
         for m in re.finditer(r'<Binding\b[^>]*\bdefault="([^"]*)"', xml):
             rep.err(f'Bindings.xml sets a default key ({m.group(1)}): keys are the player\'s to set')
+
+    # 4b. pictures: old game clients draw one whose width or height is no power of two as solid green
+    odd = odd_pictures(d)
+    if odd:
+        rep.warn(f'{len(odd)} picture(s) with a side that is no power of two (16, 32, 64 ...): {", ".join(odd[:6])}'
+                 + (' ...' if len(odd) > 6 else '') + ': the game may draw them solid green. Save them on the next such size '
+                 'with empty space around, and show only the drawn part (SetTexCoord)')
 
     # 5. overlaps
     QUESTUI = {'QUEST_DETAIL', 'QUEST_PROGRESS', 'QUEST_COMPLETE', 'QUEST_GREETING', 'QUEST_FINISHED', 'GOSSIP_SHOW',
