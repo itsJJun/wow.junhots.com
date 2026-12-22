@@ -760,6 +760,20 @@ def together_cases(root):
          'local function B()\n\tlocal api, D = Fn()\n\treturn api.ver\nend\n'
          'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\nf:SetScript("OnEvent", function() A(); B() end)\n',
          P.format(ver=3), True, None),
+        # (jj Map 0.2.68 22 Dec: with no Travel, a press puts the game's own map pin there; the stand-in's pin was a
+        # no-op, so the working button read as dead. The same for every other thing the game shows for a press)
+        ('tg_alone_waypoint', TG_WIN.format(n='JunhotsTgPin') + 'b:SetText("Show on map")\n'
+         'b:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() '
+         'else C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(1411, 0.5, 0.4)) end end)\n',
+         P.format(ver=3), False, None),
+        ('tg_alone_notice', TG_WIN.format(n='JunhotsTgNote') + 'b:SetText("Walk there")\n'
+         'b:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() '
+         'else UIErrorsFrame:AddMessage("Walking needs another addon", 1, 0.1, 0.1) end end)\n',
+         P.format(ver=3), False, None),
+        ('tg_alone_track', TG_WIN.format(n='JunhotsTgTrack') + 'b:SetText("Track it")\n'
+         'b:SetScript("OnClick", function() if JunhotsTgPartner and JunhotsTgPartner.Go then JunhotsTgPartner.Go() '
+         'else C_QuestLog.AddQuestWatch(840); C_SuperTrack.SetSuperTrackedQuestID(840) end end)\n',
+         P.format(ver=3), False, None),
         ('tg_clean_pair', TG_WIN.format(n='JunhotsTgClean') +
          'b:SetText("Go")\nb:SetShown(JunhotsTgPartner ~= nil)\n'
          'b:SetScript("OnClick", function() local P = JunhotsTgPartner; if P and type(P.Go) == "function" then P.Go() end end)\n'
@@ -925,7 +939,7 @@ def main():
         bad += stop_cases(root)
         bad += accent_cases(root)
         bad += kit_cases(root)
-    n = len(CASES) + 4 + 8 + 2 + 8 + 5 + 3 + 5
+    n = len(CASES) + 4 + 11 + 2 + 8 + 5 + 3 + 5
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

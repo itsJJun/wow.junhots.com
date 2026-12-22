@@ -200,7 +200,8 @@ function GAME.Tip(f)
   tip.AddLine, tip.SetText = old, old2
   return table.concat(lines, " | ")
 end
--- everything a press can change that a player would notice: shown frames, their text, ticks, chat, menus, popups
+-- everything a press can change that a player would notice: shown frames, their text, ticks, chat, menus, popups,
+-- the game's map pin, and GAME.seen (red notices, quest watches, the tracked quest or pin, the world map's zone)
 function GAME.Look()
   local n, h = 0, 0
   for _, w in ipairs(GAME.Frames()) do
@@ -210,7 +211,13 @@ function GAME.Look()
       for i = 1, #t, 7 do h = (h * 31 + t:byte(i)) % 2147483647 end
     end
   end
-  return n .. ":" .. h .. ":" .. #GAME.chat .. ":" .. #(GAME.menus or {}) .. ":" .. tostring(GAME.popups and #GAME.popups or 0)
+  local wp = GAME.waypoint
+  local pin = type(wp) == "table" and type(wp.position) == "table" and (tostring(wp.uiMapID) .. "/" .. tostring(wp.position.x) .. "/" .. tostring(wp.position.y)) or ""
+  local SN, w = GAME.seen or { watch = {} }, {}
+  for q in pairs(SN.watch) do w[#w + 1] = tostring(q) end
+  table.sort(w)
+  local seen = tostring(SN.notices) .. "/" .. table.concat(w, ",") .. "/" .. tostring(SN.superQ) .. "/" .. tostring(SN.superWp) .. "/" .. tostring(SN.mapID)
+  return n .. ":" .. h .. ":" .. #GAME.chat .. ":" .. #(GAME.menus or {}) .. ":" .. tostring(GAME.popups and #GAME.popups or 0) .. ":" .. pin .. ":" .. seen
 end
 '''
 

@@ -536,8 +536,9 @@ G.C_Map = {
   GetMapInfo = function(id) return { mapID = id, name = "Map " .. tostring(id), mapType = 3, parentMapID = 1415 } end,
   GetWorldPosFromMapPos = function(id, p) return GAME.spot.inst, vec(GAME.spot.wx, GAME.spot.wy) end,
   GetMapPosFromWorldPos = function(c, v, id) return id or GAME.spot.map, vec(GAME.spot.x, GAME.spot.y) end,
-  GetUserWaypoint = function() return nil end, HasUserWaypoint = function() return false end,
-  SetUserWaypoint = function() end, ClearUserWaypoint = function() end,
+  -- (the game's own map pin: it shows on the map and the minimap, so a press that sets it changed what you see)
+  GetUserWaypoint = function() return GAME.waypoint end, HasUserWaypoint = function() return GAME.waypoint ~= nil end,
+  SetUserWaypoint = function(p) GAME.waypoint = p end, ClearUserWaypoint = function() GAME.waypoint = nil end,
   GetMapChildrenInfo = function() return {} end, GetMapGroupID = function() return nil end,
   GetMapRectOnMap = function() return 0, 1, 0, 1 end, GetAreaInfo = function() return "Area" end,
   CanSetUserWaypointOnMap = function() return true end,
@@ -617,7 +618,27 @@ G.GetBindingText = function(k) return k end
 G.SaveBindings = function() end
 G.C_Reputation = { GetNumFactions = function() return 0 end, GetFactionDataByIndex = function() return nil end, GetFactionDataByID = function() return nil end }
 G.GetNumFactions = function() return 0 end
-G.C_SuperTrack = { SetSuperTrackedUserWaypoint = function() end, IsSuperTrackingUserWaypoint = function() return false end }
+-- what a press can change that a player sees with no frame of the addon's (Map 0.2.68 22 Dec: the game's own map pin
+-- above): a red line at the top of the screen, the quest tracker, the tracked-quest arrow, the world map's zone.
+-- together.py's GAME.Look() counts GAME.seen, so a press that only changes one of these is not a dead button.
+GAME.seen = { notices = 0, watch = {}, superQ = 0, superWp = false, mapID = nil }
+local SN = GAME.seen
+G.C_SuperTrack = {
+  SetSuperTrackedUserWaypoint = function(on) SN.superWp = on and true or false end,
+  IsSuperTrackingUserWaypoint = function() return SN.superWp end,
+  SetSuperTrackedQuestID = function(q) SN.superQ = tonumber(q) or 0 end,
+  GetSuperTrackedQuestID = function() return SN.superQ end,
+}
+G.UIErrorsFrame = NewWidget("MessageFrame", "UIErrorsFrame")
+G.UIErrorsFrame.AddMessage = function() SN.notices = SN.notices + 1 end
+G.UIErrorsFrame.AddExternalErrorMessage = function() SN.notices = SN.notices + 1 end
+G.UIErrorsFrame.Clear = function() end
+G.C_QuestLog.AddQuestWatch = function(q) SN.watch[tonumber(q) or q] = true; return true end
+G.C_QuestLog.RemoveQuestWatch = function(q) SN.watch[tonumber(q) or q] = nil; return true end
+G.C_QuestLog.GetQuestWatchType = function(q) return SN.watch[tonumber(q) or q] and 0 or nil end
+G.C_QuestLog.GetNumQuestWatches = function() local n = 0; for _ in pairs(SN.watch) do n = n + 1 end; return n end
+G.WorldMapFrame.SetMapID = function(_, id) SN.mapID = id end
+G.WorldMapFrame.GetMapID = function() return SN.mapID or 1411 end
 G.C_TooltipInfo = {}
 G.TooltipDataProcessor = { AddTooltipPostCall = function() end, AddLinePostCall = function() end }
 G.Enum = setmetatable({ TooltipDataType = { Item = 0, Spell = 1, Unit = 2 }, ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4 } },
