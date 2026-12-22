@@ -1,0 +1,8 @@
+{
+  "why": "A member of one of our addons that partners may already use before it is out everywhere (Jun gets the addons one after another). With a partner older than this version its absence is a note, not an error; from this version on it must be there. Add a line when a new shared call is agreed (see CONTRACTS.md).",
+  "since": {
+    "JunhotsMap.WideView": "0.2.70",
+    "JunhotsTravel.MapClick": "1.12.72",
+    "JunhotsTravel.GoTo": "1.12.72"
+  }
+}
