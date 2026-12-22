@@ -64,7 +64,7 @@
 .gm-d.dim { opacity: .15; }
 .gm-d:hover, .gm-pie:hover circle { stroke: #fff; }
 .gm-main { gap: 8px 16px; }
-.gm-zl { display: flex; align-items: baseline; gap: 10px; padding: 0 2px; }   /* zone name above the map, never over the map's own text (board review 5 Dec) */
+.gm-zl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 0 2px; }   /* zone name above the map, never over the map's own text (board review 5 Dec) */
 .gm-zl b { font: 400 21px/1.15 var(--head); color: #f4dc9a; text-shadow: 0 1px 0 #000; }
 .gm-zl span { font-size: 12.5px; color: var(--gquiet); } .gm-zl > :is(b, .wm-copy) { white-space: nowrap; }
 .gm-zl b i { font-style: normal; color: var(--gquiet); font-size: 17px; }
@@ -118,7 +118,7 @@
 .gm-zbtn button:active:not(:disabled) { transform: scale(.94); }
 .gm-zbtn button:disabled { opacity: .35; cursor: default; }
 .gm-zbtn button:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
-.gm-hint { position: absolute; z-index: 2; right: 10px; bottom: 10px; margin: 0; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; color: #d9cdb5; background: #0d0a07c7; box-shadow: 0 0 0 1px #00000080; pointer-events: none; }
+.gm-hint { position: absolute; z-index: 2; right: 10px; bottom: 10px; margin: 0; padding: 3px 9px; border-radius: 6px; font-size: 11.5px; color: #d9cdb5; background: #0d0a07c7; box-shadow: 0 0 0 1px #00000080; pointer-events: none; }
 .gm-tip { position: absolute; z-index: 3; pointer-events: none; display: grid; gap: 5px; padding: 7px 10px 6px 7px; border-radius: 4px;
   background: #0d0a07f2; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6b4f2c, 0 6px 16px #000a; white-space: nowrap; }
 .gm-tl { display: flex; gap: 8px; align-items: center; } .gm-tl > span { display: grid; gap: 1px; }
