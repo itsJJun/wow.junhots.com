@@ -86,7 +86,8 @@ const HOOK = `
     // going-back parts: their quests when at least one of them has all hand-ins left 9+ levels below you (the page's old
     // "yes" for it expires and the trip is worked out again, so the other parts of that trip may go too), else null
     oldPart: function (names) { var out = [], L = snap.level, nOld = 0; for (var k = 0; k < names.length; k++) { var c = chaps.find(function (c) { return c.name === names[k]; }); if (!c) return null; var n = 0, lo = 0;
-      c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q) out.push(s.q); if (!isDone(r) && s.t === 'turnin' && s.q && M.quests[s.q] && !doneQ.has(s.q)) { n++; if (L - (M.quests[s.q][1] || 0) >= 9) lo++; } }); });
+      c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q) out.push(s.q); if (!isDone(r) && s.t === 'turnin' && s.q && M.quests[s.q] && !doneQ.has(s.q)) { n++; if (L - (M.quests[s.q][1] || 0) >= 9) lo++; }
+        else if (!isDone(r) && s.t === 'accept' && s.q && M.quests[s.q] && !doneQ.has(s.q) && !logQ.has(s.q) && L - (M.quests[s.q][1] || 0) < 9 && !(typeof rdOff === 'function' && rdOff(s))) n++; }); });   // (a pickup near your level keeps the part's yes, as on the page)
       if (n && lo === n) nOld++; } return nOld ? out : null; },
     // the quests on these parts' lines 9+ levels below you
     lowQ: function (names) { var out = [], L = snap.level; names.forEach(function (nm) { var c = chaps.find(function (c) { return c.name === nm; }); if (c) c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q && M.quests[s.q] && L - (M.quests[s.q][1] || 0) >= 9) out.push(s.q); }); }); }); return out; },

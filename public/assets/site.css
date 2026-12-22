@@ -419,7 +419,7 @@ ul.ws-steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
 .ws-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; font-size: 13.5px; color: var(--muted); }
 .ws-pick[hidden] { display: none; }
 .ws-pick label { display: flex; align-items: center; gap: 7px; }
-.ws-pick select, .ws-pick input { font: 14px var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line2); border-radius: 7px; padding: 5px 8px; }
+.ws-pick input { font: 14px var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line2); border-radius: 7px; padding: 5px 8px; }
 .ws-pick input { width: 64px; }
 .ws-chg { margin: 0 0 0 4px; padding: 0; font: inherit; color: inherit; background: none; border: 0; text-decoration: underline; text-decoration-color: var(--gold-line); text-underline-offset: 3px; cursor: pointer; }
 .ws-chg:hover { text-decoration-color: currentColor; } @media (hover: none) { .ws-chg { padding: 10px 4px; margin: -10px 0; } }
@@ -465,26 +465,18 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
   display: flex; align-items: center; gap: 12px; }
 .ws-main > .ws-sec > h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold-line), transparent); }
 
-/* ---- Home top: map art for new visitors; your character once your game files are loaded (site.js homeTop) ---- */
-.ws-top { position: relative; display: grid; gap: 34px; align-items: center; min-height: 300px; padding: 44px 36px 34px;
-  overflow: hidden; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--gold-line); }
-.ws-top.has-char { box-shadow: none; padding: 8px 0 0; overflow: visible; }
-.ws-top-bg { position: absolute; inset: 0; background: url(/assets/home-map.webp) 70% 40% / cover; filter: saturate(.75) brightness(.55); }
-/* alive (Jun 5 Dec "more alive"): the map drifts slowly, like a camera over the world; the char stage breathes a warm light */
-.ws-top-bg { inset: -4%; transform-origin: 70% 40%; animation: ws-drift 46s ease-in-out infinite alternate; will-change: transform; }
-@keyframes ws-drift { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.07) translate3d(-2.2%, -1.2%, 0); } }
-.ws-top-bg::after { content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(18,17,16,.94) 0%, rgba(18,17,16,.6) 55%, rgba(18,17,16,.15)), linear-gradient(0deg, rgba(18,17,16,.9) 0%, transparent 50%); }
-/* the map banner stays dark in the light theme too */
-.ws-top:not(.has-char) { color-scheme: dark; --ink: #ece6d8; --muted: #a8a090; --panel: #1f1d1a; --raised: #2a2723; --line: #3d382f; --line2: #4d463a; color: var(--ink); background: #121110; }
-.ws-top > :not(.ws-top-bg) { position: relative; }
-.ws-top h1.ws-h { margin: 6px 0 8px; font-size: 46px !important; line-height: 1.05; max-width: 680px; color: #f3ead2 !important; }
+/* ---- Home top: the class scenes for new visitors; your character once your game files are loaded (site.js homeTop) ---- */
+.ws-top { position: relative; display: grid; gap: 34px; align-items: center; min-height: 300px; padding: 44px 36px 34px; }
+.ws-top.has-char { padding: 8px 0 0; }
+/* the scene stays dark in the light theme too */
+.ws-top:not(.has-char) { color-scheme: dark; --ink: #ece6d8; --muted: #a8a090; --panel: #1f1d1a; --raised: #2a2723; --line: #3d382f; --line2: #4d463a; color: var(--ink); }
+.ws-top > * { position: relative; }
+.ws-top h1.ws-h { margin: 6px 0 8px; font-size: 46px !important; line-height: 1.05; max-width: 680px; color: #f3ead2 !important; text-wrap: balance; }
 .ws-lead { margin: 0; max-width: 560px; font-size: 16px; color: color-mix(in srgb, var(--ink) 85%, var(--muted)); }
 .ws-top .ws-pick { margin-top: 20px; }
 .ws-top .ws-start { margin-top: 22px; }
 .ws-top .ws-start > h2 { font: 600 12px var(--body) !important; color: var(--gold) !important; }
 .ws-top.has-char { grid-template-columns: minmax(260px, 380px) 1fr; }
-.ws-top.has-char .ws-top-bg { display: none; }
 .ws-top-char { position: relative; height: 430px; border-radius: 12px; border: 1px solid #6b5a2e; overflow: hidden;
   background: radial-gradient(ellipse at 50% 45%, #2a2620 0%, #141313 70%) center / cover;
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.85), inset 0 0 0 2px rgba(233,205,140,.12), 0 18px 40px -18px rgba(0,0,0,.8); }
@@ -493,7 +485,7 @@ html.ws-site main h1 { font-family: var(--head) !important; font-weight: 400 !im
 .ws-top-char::before { content: ""; position: absolute; inset: -3%; pointer-events: none; background: inherit; background-image: inherit;
   animation: ws-drift2 34s ease-in-out infinite alternate; will-change: transform; }
 @keyframes ws-drift2 { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.08) translate3d(1.5%, -1.5%, 0); } }
-@media (prefers-reduced-motion: reduce) { .ws-top-bg, .ws-top-char::before { animation: none; } }   /* after the rules it stops, so it wins */
+@media (prefers-reduced-motion: reduce) { .ws-top-char::before { animation: none; } }   /* after the rules it stops, so it wins */
 .ws-top-char canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 /* (22 Dec, designer) a green orc on green Felwood lost its edges: a soft dark glow behind the figure and a small ground shadow */
 .ws-top-char canvas { background: radial-gradient(ellipse 21% 3.2% at 50% var(--fy, 92%), rgba(0,0,0,.45), rgba(0,0,0,0)),
@@ -828,8 +820,7 @@ body:has(.ws-top) { overflow-x: clip; --gg: 24px; }   /* --gg: one gap for the w
 .ws-scene-art { position: absolute; top: -18px; bottom: -8px; right: -18px; width: min(100% + 36px, 1850px);   /* (the picture's own dark rim stays outside) */ background: 100% 0 / cover no-repeat; }
 .ws-scene-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 62%, rgba(0,0,0,.5)), radial-gradient(ellipse 34% 62% at 51% 45%, rgba(8,6,4,.72), rgba(8,6,4,.62) 45%, transparent); }
 @media (min-width: 2087px) { .ws-scene-art { -webkit-mask-image: linear-gradient(90deg, transparent, #000 220px); mask-image: linear-gradient(90deg, transparent, #000 220px); } }
-.ws-top.has-scene { background: none; box-shadow: none; overflow: visible; isolation: isolate; }
-.ws-top.has-scene .ws-top-bg { display: none; }
+.ws-top.has-scene { isolation: isolate; }
 .ws-top.has-scene:not(.has-char) { padding-left: 0; padding-right: 0; }
 .ws-top.has-char { grid-template-columns: calc((100% - 2 * var(--gg)) / 3) minmax(0, 1fr); gap: var(--gg); padding: 0; align-items: start; }
 .ws-top.has-char .ws-top-main { padding-top: 62px; }
@@ -855,7 +846,7 @@ body:has(.ws-top) { overflow-x: clip; --gg: 24px; }   /* --gg: one gap for the w
 }
 @media (prefers-reduced-motion: reduce) { .ws-motes { display: none; } .ws-scene, .ws-tag, .ws-top-char canvas { transition: none; } }
 /* the light theme: the scene keeps its dark paint and light words, and ends in a clean edge with a thin bronze line */
-html[data-theme="light"] .ws-top.has-scene:not(.has-char) { color-scheme: dark; --ink: #ece6d8; --muted: #b5ab98; --line2: #4d463a; --panel: #1f1d1a; --raised: #2a2723; color: var(--ink); padding-bottom: 26px; }
+html[data-theme="light"] .ws-top.has-scene:not(.has-char) { background: #0d0b09;   /* (under the scene: the words are light, also before it is painted) */ color-scheme: dark; --ink: #ece6d8; --muted: #b5ab98; --line2: #4d463a; --panel: #1f1d1a; --raised: #2a2723; color: var(--ink); padding-bottom: 26px; }
 @media (min-width: 1001px) { html[data-theme="light"] .ws-top.has-char { color-scheme: dark; --ink: #ece6d8; --muted: #b5ab98; --line2: #4d463a; --panel: #1f1d1a; --raised: #2a2723; color: var(--ink); padding-bottom: 26px; } html[data-theme="light"] .ws-top.has-char h1.ws-h { color: #f3ead2 !important; } }
 html[data-theme="light"] .ws-top .ws-scene { height: auto !important; bottom: 0; background: #0d0b09; border-bottom: 1px solid #b8894d; -webkit-mask-image: none; mask-image: none; }
 
@@ -863,6 +854,36 @@ html[data-theme="light"] .ws-top .ws-scene { height: auto !important; bottom: 0;
   html[data-theme="light"] .ws-top.has-char .ws-scene { height: 396px !important; bottom: auto; } html[data-theme="light"] .ws-top.has-char .ws-top-main { padding-top: 34px; }
 }
 @media (max-width: 899px) { .ws-scene { top: -22px; } }   /* the menu is on top here */
+
+/* a new visitor's top (22 Dec, design-lead/home-alive/NEW-VISITOR.md): the nine classes take turns behind the words, their icons are the picker.
+   The title stands on the same line before and after the pick, and the steps below stay where they are. */
+.ws-top.has-scene:not(.has-char) { height: 378px; min-height: 0; box-sizing: border-box; padding-top: 74px; padding-bottom: 0; align-items: start; }
+.ws-scene.out { z-index: -1; } .ws-scene.out .ws-motes { display: none; }
+.ws-top .ws-pick { display: block; margin: 26px 0 0; } .ws-top .ws-pick[hidden] { display: none; }
+.ws-pcn { font-size: 14px; line-height: 20px; color: var(--muted); } .ws-pcn.on { color: #fff; font-weight: 600; }
+.ws-pcs { display: flex; gap: 8px; margin: 8px 0 16px; }
+.ws-pcs button { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 7px; }
+.ws-pcs img { display: block; width: 100%; height: auto; border-radius: 7px; opacity: .62; box-shadow: 0 0 0 1px #000; transition: opacity .3s; }
+.ws-pcs .lit img { opacity: 1; box-shadow: 0 0 0 1px #d9cfba; } .ws-pcs .on img { opacity: 1; box-shadow: 0 0 0 2px #e0a54c; }
+html.ws-site .ws-top .ws-pcs button[role="radio"][data-c] { background: none !important; }   /* the icon is the button: its ring says picked, no tint behind it */
+.ws-pcs button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.ws-pgo { display: flex; align-items: center; gap: 16px; } .ws-pgo label { display: flex; align-items: center; gap: 10px; }
+.ws-pgo input, .ws-pgo .ws-fbtn { height: 36px; box-sizing: border-box; border-radius: 7px; } .ws-pgo .ws-fbtn { padding: 0 16px; font-weight: 600; }
+.ws-pgo .ws-fbtn:not(.main) { background: rgba(13,11,9,.45); border-color: var(--gold-line); } .ws-pgo .ws-fbtn.main { background: #e0a54c; border-color: #e0a54c; color: #1c1406; }   /* the same on the light page: the scene is dark on both */
+.ws-top.set:not(.has-char) { height: 196px; }   /* back with a class picked: only the title, so no room for the picker */
+@media (max-width: 1000px) {   /* the words stand on the art: a soft shade under them */
+  .ws-top.has-scene:not(.has-char) h1.ws-h { max-width: 420px; }   /* (two lines, clear of the figure) */
+  .ws-top.has-scene:not(.has-char) .ws-top-main::before { content: ""; position: absolute; z-index: -1; inset: -34px 0 -10px 50%; width: calc(100vw - var(--ws-sw)); transform: translateX(-50%); background: linear-gradient(180deg, transparent, rgba(0,0,0,.6) 40px, rgba(0,0,0,.6) calc(100% - 50px), transparent); }
+}
+@media (max-width: 640px) {
+  .ws-top.has-scene:not(.has-char) { height: 392px; padding-top: 84px; } .ws-top.set.has-scene:not(.has-char) { height: 164px; }
+  /* the picture is a band over the words: every face stands above the title, whatever the class (--up: how far its picture moves up) */
+  .ws-top.has-scene:not(.has-char) .ws-scene-art { top: calc(-14px - var(--up, 0px)); bottom: auto; height: 330px; background-size: auto 100%; -webkit-mask-image: linear-gradient(180deg, #000 calc(106px + var(--up, 0px)), rgba(0,0,0,.3) calc(160px + var(--up, 0px)), transparent 96%); mask-image: linear-gradient(180deg, #000 calc(106px + var(--up, 0px)), rgba(0,0,0,.3) calc(160px + var(--up, 0px)), transparent 96%); }
+  .ws-scene[data-k="hunter-beastmastery"] { --up: 14px; } .ws-scene[data-k="druid-feral"] { --up: 28px; }
+  .ws-pcs { gap: 0; margin: 6px -2px 14px; } html.ws-site .ws-pcs button { flex: 1 1 0; width: auto; min-width: 0; height: 44px; display: grid; place-items: center; } .ws-pcs img { width: min(36px, 100% - 4px); }
+  .ws-top .ws-pick { margin-top: 20px; } .ws-pgo { justify-content: space-between; } html.ws-site .ws-pgo :is(input, .ws-fbtn) { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .ws-pcs img { transition: none; } }
 
 /* prices on the move, beside the patch notes: plain rows. By the room there is, not the window (the side panel folds): one column as soon
    as a note no longer fits on one line, and both headings turn into two lines together */

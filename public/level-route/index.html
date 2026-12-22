@@ -29,7 +29,7 @@ a { color: var(--accent); }
   #you .pick > label:not(.optsw):not(.hidden) > select { min-width: 0; }
 }
 .status { font-size: 12.5px; color: var(--muted); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.status b { color: var(--ink); font-weight: 600; }
+.status b { color: var(--ink); font-weight: 600; } .status > span:empty { display: none; }
 .fin { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .load { font: inherit; font-size: 12.5px; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 .qs { position: relative; margin-top: 8px; }
@@ -58,7 +58,7 @@ a { color: var(--accent); }
 .band { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px; align-items: start; margin-top: 4px; }
 .band > span { font-size: 12px; color: var(--muted); padding-top: 4px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.tab { font: inherit; font-size: 12.5px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink); cursor: pointer; display: inline-flex; gap: 5px; align-items: baseline; }
+.tab { font: inherit; font-size: 12.5px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink); cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
 .tab i { font-style: normal; font-size: 11px; color: var(--muted); }
 .tab .ck { color: var(--good); font-size: 11px; }
 .tab .rd { color: var(--good); font-size: 11px; }
@@ -70,8 +70,8 @@ a { color: var(--accent); }
 /* section heads: fold arrow on the title line at the right; on phones the summary goes on its own line under the title */
 #routeSec .chead h2, #dunSec h2 { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
 #routeSec .chead h2 { flex: 1 1 auto; margin-right: 8px; }
-#routeSec .chead h2 .wf-fold, #dunSec h2 .wf-fold { order: 9; margin-left: auto; align-self: center; }
-@media (max-width: 600px) { #routeSec .chead h2 .muted, #dunSec h2 .muted { order: 10; flex-basis: 100%; margin-top: 2px; } }
+#routeSec .chead h2 .wf-fold, #dunSec h2 .wf-fold { order: 9; margin-left: 2px; align-self: center; }
+@media (max-width: 600px) { #routeSec .chead h2 { margin-right: 0; } #routeSec .chead h2 .wf-fold, #dunSec h2 .wf-fold { margin-left: auto; } #routeSec .chead h2 .muted, #dunSec h2 .muted { order: 10; flex-basis: 100%; margin-top: 2px; } }
 /* map + list */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; align-items: start; }
 @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
@@ -172,7 +172,7 @@ a { color: var(--accent); }
 .pin.here.dun rect { fill: #f0a030; }
 .pin.next.dun rect { fill: #1c1814; stroke: #f0a030; stroke-width: .42; }
 .pin .ring { fill: #f0a030; opacity: .22; stroke: none; }
-.pin .badge { font-size: 1.05px; fill: #fff; paint-order: stroke; stroke: #15120e; stroke-width: .25; }
+.pin.later circle.two { opacity: .75; }   /* a second pin behind: two or more stops share the spot, the hover names them */
 .arrow line { stroke: #f0a030; stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
 .arrow polygon { fill: #f0a030; }
 .path { fill: none; stroke: #f0a030; vector-effect: non-scaling-stroke; stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
@@ -191,14 +191,14 @@ a { color: var(--accent); }
 .stop.isdun { border-left-color: #b48cf0; }
 .stop .hd { display: flex; gap: 6px; align-items: baseline; }
 .stop .hd input { margin: 0; accent-color: var(--good); cursor: pointer; }
-.stop .where { font-size: 11.5px; color: var(--muted); margin: 0 0 1px 42px; }
+.stop .where { font-size: 12px; color: var(--muted); margin: 0 0 1px 42px; }
 .stop .n { font-weight: 700; color: var(--accent); min-width: 18px; text-align: right; }
 .stop.done .n { color: var(--muted); }
 .stop .hd b { font-weight: 650; flex: 1; min-width: 0; }
 .st-skip { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 0 9px; line-height: 18px; cursor: pointer; }
 .st-skip:hover { color: var(--ink); border-color: var(--accent); }
 .herebadge + .st-skip { margin-left: 6px; }
-.herebadge { white-space: nowrap; font-size: 11px; font-weight: 700; color: var(--on-accent); background: var(--accent); border-radius: 99px; padding: 0 7px; }
+.herebadge { white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--accent); }
 .cu { margin: 6px 0 8px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 13px; line-height: 1.5; }
 .cu-bk { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
 .cu-bk:hover { text-decoration: underline; }
@@ -209,15 +209,16 @@ a { color: var(--accent); }
 .stop ul { list-style: none; margin: 3px 0 0; padding: 0; display: grid; gap: 1px; }
 .stop ul { margin-left: 22px !important; }
 .stop li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px; font-size: 13px; align-items: start; }
-.stop li input { margin: 2px 0 0; accent-color: var(--good); cursor: pointer; }
+.stop li { --lh: 19.5px; } #nbody .stop li { --lh: 21px; }   /* one line of the step: the tick and the XP stand level with its words */
+.stop li input { margin: calc((var(--lh) - 13px) / 2) 0 0; accent-color: var(--good); cursor: pointer; }
 .stop li.ck > span { text-decoration: line-through; opacity: .55; }
 .stop li.miss input { outline: 1px solid var(--bad); outline-offset: 1px; }
-.stop li.npch { display: block; margin: 5px 0 0; font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+.stop li.npch { display: block; margin: 5px 0 0; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
 .stop li.npch:first-child { margin-top: 1px; }
 .stop li.npch span { border-bottom: 1px dotted transparent; cursor: default; }
 .stop li.npch span[data-npc]:hover { color: var(--ink); border-bottom-color: currentColor; }
-.stop li .xp { font-size: 11px; color: var(--muted); white-space: nowrap; }
-.stop li small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.stop li .xp { line-height: var(--lh); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.stop li small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
 .stop li small.at { color: #6f9cff; }
 [data-way] { cursor: copy; } [data-way]:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
 #waytip { position: fixed; z-index: 60; display: none; max-width: 420px; padding: 8px 11px; border-radius: 8px; background: var(--raised); color: var(--ink); border: 1px solid var(--line2); border-left: 3px solid var(--accent); box-shadow: var(--elev); font: 500 12.5px/1.45 var(--body); line-height: 1.45; }
@@ -254,6 +255,7 @@ a { color: var(--accent); }
 .tag.drop { color: var(--warn); border-style: dashed; border-color: color-mix(in srgb, var(--warn) 60%, var(--line)); }
 .stop li.rdo > span { opacity: .62; }
 .stop.rdoff { opacity: .62; }
+.stop.rdoff li.rdo > span { opacity: 1; }   /* (dimmed once, not twice) */
 .tag.pg { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); font-variant-numeric: tabular-nums; }
 .status.warn { color: var(--warn); }
 .have { color: var(--good); font-size: 12px; white-space: nowrap; }
@@ -348,6 +350,12 @@ a { color: var(--accent); }
 .optsw input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: left .15s; }
 .optsw input:checked { background: var(--opt); }
 .optsw input:checked::after { left: 14px; }
+/* phones: the shared 20 px tick box squashed the switch and its knob fell off (22 Dec): wider than tall, always */
+@media (max-width: 600px), (pointer: coarse) {
+  .optsw input[type="checkbox"] { width: 36px; height: 22px; }
+  .optsw input[type="checkbox"]::after { width: 16px; height: 16px; top: 3px; left: 3px; }
+  .optsw input[type="checkbox"]:checked::after { left: 17px; }
+}
 .optsw .oc { color: var(--muted); font-size: 12px; }
 .optsw.on .oc { color: var(--opt); font-weight: 600; }
 .optsw.dsw input:checked { background: var(--dun); }
@@ -368,7 +376,7 @@ a { color: var(--accent); }
 .stop .bgear .wi { width: 14px; height: 14px; vertical-align: -2px; }
 .leg { display: flex; gap: 7px; align-items: center; font-size: 12.5px; color: var(--ink); padding: 1px 4px 1px 10px; }
 .leg .ar { color: var(--good); }
-.leg .mn { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.leg .mn { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .rdy { background: color-mix(in srgb, var(--good) 11%, transparent); border: 1px solid color-mix(in srgb, var(--good) 55%, var(--line)); border-radius: 6px; padding: 4px 8px; margin-top: 5px; font-size: 12.5px; }
 .rh { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 6px 0 0 20px; padding: 5px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; cursor: pointer; } .rh .wi { width: 15px; height: 15px; } .rh input { margin: 0 2px 0 0; }
 .alsoh { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); } .alsoh b { color: var(--ink); } .alsoh .wi { width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; }
@@ -406,10 +414,10 @@ footer { font-size: 12px; color: var(--muted); }
 @media (max-width: 760px) { #nbody { grid-template-columns: 1fr; } }
 .then { font-size: 12.5px; margin-top: 6px; }
 .then ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
-.then li { display: grid; grid-template-columns: minmax(18px, auto) minmax(0, 1fr) auto; gap: 6px; align-items: baseline; }
-.then li .n { justify-self: end; min-width: 22px; text-align: right; font: 600 15px/1.2 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--muted); }
-.then li b { font-weight: 600; } .then li em { font-style: normal; color: var(--muted); font-size: 11.5px; }
-.then li i { font-style: normal; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.then li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 6px; align-items: baseline; }
+.then li .n { justify-self: end; white-space: nowrap; text-align: right; font: 600 15px/1.2 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--muted); }
+.then li b { font-weight: 600; } .then li em { font-style: normal; color: var(--muted); font-size: 12px; }
+.then li i { font-style: normal; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .then li.lg { color: var(--muted); } .then li.lg span:first-child { color: var(--good); text-align: right; }
 
 /* declutter (22 Nov) */
@@ -427,6 +435,10 @@ footer { font-size: 12px; color: var(--muted); }
 .zsel { position: absolute; left: 8px; top: 8px; font: inherit; font-size: 12.5px; padding: 3px 8px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--shade) 35%, transparent); background: rgba(24,21,17,.85); color: #f3ead9; max-width: 55%; }
 .zbar { gap: 3px; }
 .zbar button { height: 26px; font-size: 11.5px; }
+/* a narrow map (1100 px wide windows): the zone's name goes to the left of the buttons, or is left out where the zone list says it already; narrower still, the buttons take their own row */
+@media (min-width: 701px) { #mapbox { container-type: inline-size; }
+  @container (max-width: 820px) { #mapbox .ztitle { left: 8px; transform: none; font-size: 14px; padding: 2px 10px; max-width: calc(100% - 320px); } #mapbox .map:has(.zsel) .ztitle { display: none; } }
+  @container (max-width: 500px) { #mapbox .ztitle { max-width: calc(100% - 16px); } #mapbox .zsel { max-width: calc(100% - 16px); } #mapbox .zbar { top: 40px; } } }
 /* stops: plain rows, one highlight */
 .side { gap: 0; }
 .side .stop { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 7px 6px 7px 4px; }
@@ -435,19 +447,19 @@ footer { font-size: 12px; color: var(--muted); }
 .side .stop.sel + .stop, .side .stop.here + .stop { border-top-color: transparent; }
 .stop .hd input { display: none; }
 .stop .n { min-width: 22px; display: inline-block; text-align: right; font: 600 15px/1.2 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--muted); }
-.stop .hd .n { width: 22px; padding-right: 6px; box-sizing: border-box; flex: none; }
+.stop .hd .n { width: 34px; padding-right: 6px; box-sizing: border-box; flex: none; white-space: nowrap; }   /* room for 3 digits, so every title starts at one edge; 4 digits (.d4) are drawn smaller in it */
+.stop .hd .n.d4, .then li .n.d4 { font-size: 12.5px; letter-spacing: -.02em; }
 .stop.here .n { color: var(--ink); }
-.stop .where { margin-left: 28px; }
+.stop .where { margin-left: 40px; }
 .side .stop:not(.sel):not(.here) .where { display: none; }
-.stop ul { margin-left: 28px !important; }
+.stop ul { margin-left: 40px !important; }
 .stop li { grid-template-columns: 14px minmax(0, 1fr) auto; gap: 7px; }
 .stop li input { width: 13px; height: 13px; opacity: .75; }
 .ac { font-weight: 600; opacity: .9; }
-.leg { padding: 4px 4px 4px 30px; color: var(--muted); font-size: 12px; }
+.leg { padding: 4px 4px 4px 42px; color: var(--muted); font-size: 12px; }
 .leg .ar { color: var(--muted); }
 .side .run { margin: 4px 0; border-style: solid; border-color: transparent; background: none; padding: 4px 6px; }
 .side .stop.mini { padding: 3px 4px; }
-.side .stop.mini .n { min-width: 22px; }
 .chap { padding-bottom: 4px; }
 .lmode { margin: 4px 0 6px; }
 #nbody .stop, #nbody .stop.sel, #nbody .stop.here { background: none; border: 0; padding: 0; outline: 0; }
@@ -1054,7 +1066,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <script type="speculationrules">{"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[target=_blank], [data-no-prerender]"}}]},"eagerness":"moderate"}]}</script>
 </head>
 <body>
-<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="jjWoW home"><img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28"><span class="t"><svg class="ws-wm" viewBox="-90 -10 6671 2191" aria-hidden="true"><g transform="translate(0 1638.4) scale(1 -1)"><g fill="var(--jj)"><path d="M115 1118V-42C115 -117 82 -153 -17 -153H-59V-418H12C287 -418 464 -323 464 -48V1118ZM290 1249C389 1249 471 1324 471 1417C471 1510 389 1585 290 1585C191 1585 109 1510 109 1417C109 1324 191 1249 290 1249Z"/><path transform="translate(508.3 0)" d="M115 1118V-42C115 -117 82 -153 -17 -153H-59V-418H12C287 -418 464 -323 464 -48V1118ZM290 1249C389 1249 471 1324 471 1417C471 1510 389 1585 290 1585C191 1585 109 1510 109 1417C109 1324 191 1249 290 1249Z"/></g><g fill="currentColor"><path transform="translate(1016.6 0)" d="M445 0H846L1020 688C1048 801 1065 923 1083 1047C1102 921 1121 798 1149 688L1323 0H1723L2121 1490H1730L1583 831C1553 693 1529 525 1506 367C1480 525 1454 693 1421 831L1264 1490H905L747 831C714 691 688 522 662 363C638 522 614 691 585 831L438 1490H47Z"/><path transform="translate(4393 0)" d="M445 0H846L1020 688C1048 801 1065 923 1083 1047C1102 921 1121 798 1149 688L1323 0H1723L2121 1490H1730L1583 831C1553 693 1529 525 1506 367C1480 525 1454 693 1421 831L1264 1490H905L747 831C714 691 688 522 662 363C638 522 614 691 585 831L438 1490H47Z"/></g><path fill="var(--jj)" fill-rule="evenodd" transform="translate(3788.8 614.4) scale(53.8947 -53.8947) translate(-12 -12)" d="M.6 12a11.4 11.4 0 1 0 22.8 0a11.4 11.4 0 1 0-22.8 0zM10.5 4.6h3l-.65 9.8h-1.7zM10.25 18.4a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0z"/></g></svg><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><button type="button" class="ws-find" data-ws-search aria-haspopup="dialog" title="Search the site (press /)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>/</kbd></button><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" aria-current="page" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><a href="/quest/" title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span></a><a href="/item/" title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span></a><a href="/rares/" title="Rares"><img src="/assets/icons/ability_hunter_snipershot.webp" alt="" width="20" height="20"><span>Rares</span></a><a href="/world-map/" title="World map"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>World map</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><a href="/recipe/" title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span></a><a href="/gathering-map/" title="Gathering map"><img src="/assets/icons/trade_herbalism.webp" alt="" width="20" height="20"><span>Gathering map</span></a><a href="/waylaid-crates/" title="Waylaid Crates"><img src="/assets/icons/inv_crate_05.webp" alt="" width="20" height="20"><span>Waylaid Crates</span></a><div class="ws-glabel">Gold</div><a href="/auction-house/" title="Auction house"><img src="/assets/icons/inv_misc_coin_02.webp" alt="" width="20" height="20"><span>Auction house</span></a><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" title="Warlock leveling"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock leveling</span></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><a href="/hunter-guide/" title="Hunter leveling"><img src="/assets/icons/classicon_hunter.webp" alt="" width="20" height="20"><span>Hunter leveling</span></a><a href="/paladin-guide/" title="Paladin leveling"><img src="/assets/icons/classicon_paladin.webp" alt="" width="20" height="20"><span>Paladin leveling</span></a><a href="/druid-guide/" title="Druid leveling"><img src="/assets/icons/classicon_druid.webp" alt="" width="20" height="20"><span>Druid leveling</span></a><a href="/warrior-guide/" title="Warrior leveling"><img src="/assets/icons/classicon_warrior.webp" alt="" width="20" height="20"><span>Warrior leveling</span></a><a href="/mage-guide/" title="Mage leveling"><img src="/assets/icons/classicon_mage.webp" alt="" width="20" height="20"><span>Mage leveling</span></a><a href="/rogue-guide/" title="Rogue leveling"><img src="/assets/icons/classicon_rogue.webp" alt="" width="20" height="20"><span>Rogue leveling</span></a><a href="/shaman-guide/" title="Shaman leveling"><img src="/assets/icons/classicon_shaman.webp" alt="" width="20" height="20"><span>Shaman leveling</span></a><a href="/priest-guide/" title="Priest leveling"><img src="/assets/icons/classicon_priest.webp" alt="" width="20" height="20"><span>Priest leveling</span></a><a href="/class-spells/" title="Class spells"><img src="/assets/icons/inv_misc_book_11.webp" alt="" width="20" height="20"><span>Class spells</span></a><a href="/hunter-pets/" title="Hunter pets"><img src="/assets/icons/ability_hunter_pet_bear.webp" alt="" width="20" height="20"><span>Hunter pets</span></a><a href="/census/" title="Who plays"><img src="/assets/icons/inv_misc_groupneedmore.webp" alt="" width="20" height="20"><span>Who plays</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
+<aside class="ws-side" aria-label="Site menu"><div class="ws-sbrand"><a class="ws-brand" href="/" aria-label="jjWoW home"><img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28"><span class="t"><svg class="ws-wm" viewBox="-90 -10 6671 2191" aria-hidden="true"><g transform="translate(0 1638.4) scale(1 -1)"><g fill="var(--jj)"><path d="M115 1118V-42C115 -117 82 -153 -17 -153H-59V-418H12C287 -418 464 -323 464 -48V1118ZM290 1249C389 1249 471 1324 471 1417C471 1510 389 1585 290 1585C191 1585 109 1510 109 1417C109 1324 191 1249 290 1249Z"/><path transform="translate(508.3 0)" d="M115 1118V-42C115 -117 82 -153 -17 -153H-59V-418H12C287 -418 464 -323 464 -48V1118ZM290 1249C389 1249 471 1324 471 1417C471 1510 389 1585 290 1585C191 1585 109 1510 109 1417C109 1324 191 1249 290 1249Z"/></g><g fill="currentColor"><path transform="translate(1016.6 0)" d="M445 0H846L1020 688C1048 801 1065 923 1083 1047C1102 921 1121 798 1149 688L1323 0H1723L2121 1490H1730L1583 831C1553 693 1529 525 1506 367C1480 525 1454 693 1421 831L1264 1490H905L747 831C714 691 688 522 662 363C638 522 614 691 585 831L438 1490H47Z"/><path transform="translate(4393 0)" d="M445 0H846L1020 688C1048 801 1065 923 1083 1047C1102 921 1121 798 1149 688L1323 0H1723L2121 1490H1730L1583 831C1553 693 1529 525 1506 367C1480 525 1454 693 1421 831L1264 1490H905L747 831C714 691 688 522 662 363C638 522 614 691 585 831L438 1490H47Z"/></g><path fill="var(--jj)" fill-rule="evenodd" transform="translate(3788.8 614.4) scale(53.8947 -53.8947) translate(-12 -12)" d="M.6 12a11.4 11.4 0 1 0 22.8 0a11.4 11.4 0 1 0-22.8 0zM10.5 4.6h3l-.65 9.8h-1.7zM10.25 18.4a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0z"/></g></svg><small>WoW Forever tools</small></span></a><button type="button" class="ws-ico ws-min" title="Make the menu smaller" aria-label="Make the menu smaller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg></button></div><button type="button" class="ws-find" data-ws-search aria-haspopup="dialog" title="Search the site (press /)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>/</kbd></button><div class="ws-snav" role="navigation" aria-label="Tools"><a href="/" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a><div class="ws-glabel">Character</div><a href="/gear-upgrades/" title="Gear upgrades"><img src="/assets/icons/inv_crown_01.webp" alt="" width="20" height="20"><span>Gear upgrades</span></a><a href="/talent-planner/" title="Talent planner"><img src="/assets/icons/ability_marksmanship.webp" alt="" width="20" height="20"><span>Talent planner</span></a><div class="ws-glabel">Leveling</div><a href="/level-route/" aria-current="page" title="Level 1-60 route"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="20" height="20"><span>Level 1-60 route</span><i class="ws-ind" aria-hidden="true"></i></a><a href="/dungeons/" title="Dungeons"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="20" height="20"><span>Dungeons</span></a><a href="/quest/" title="Quests"><img src="/assets/ui/hl-quest.png" alt="" width="20" height="20"><span>Quests</span></a><a href="/item/" title="Items"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Items</span></a><a href="/rares/" title="Rares"><img src="/assets/icons/ability_hunter_snipershot.webp" alt="" width="20" height="20"><span>Rares</span></a><a href="/world-map/" title="World map"><img src="/assets/icons/inv_misc_map08.webp" alt="" width="20" height="20"><span>World map</span></a><div class="ws-glabel">Professions</div><a href="/profession-leveling/" title="Profession leveling"><img src="/assets/icons/trade_engraving.webp" alt="" width="20" height="20"><span>Profession leveling</span></a><a href="/enchants/" title="Enchants"><img src="/assets/icons/inv_enchant_duststrange.webp" alt="" width="20" height="20"><span>Enchants</span></a><a href="/enchant-macros/" title="Enchant macros"><img src="/assets/icons/inv_misc_note_01.webp" alt="" width="20" height="20"><span>Enchant macros</span></a><a href="/recipe/" title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span></a><a href="/gathering-map/" title="Gathering map"><img src="/assets/icons/trade_herbalism.webp" alt="" width="20" height="20"><span>Gathering map</span></a><a href="/waylaid-crates/" title="Waylaid Crates"><img src="/assets/icons/inv_crate_05.webp" alt="" width="20" height="20"><span>Waylaid Crates</span></a><div class="ws-glabel">Gold</div><a href="/auction-house/" title="Auction house"><img src="/assets/icons/inv_misc_coin_02.webp" alt="" width="20" height="20"><span>Auction house</span></a><a href="/tailoring-finder/" title="Craft finder"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="20" height="20"><span>Craft finder</span></a><a href="/mat-timing/" title="Mat timing"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="20" height="20"><span>Mat timing</span></a><a href="/sell-spare-mats/" title="Sell spare mats"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="20" height="20"><span>Sell spare mats</span></a><a href="/vendor-flips/" title="Flips and deals"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="20" height="20"><span>Flips and deals</span></a><a href="/farm-finder/" title="Farm finder"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="20" height="20"><span>Farm finder</span></a><div class="ws-glabel">Class guides</div><a href="/warlock-guide/" title="Warlock leveling"><img src="/assets/icons/classicon_warlock.webp" alt="" width="20" height="20"><span>Warlock leveling</span></a><a href="/demon-trainer/" title="Warlock demons"><img src="/assets/icons/spell_shadow_summonsuccubus.webp" alt="" width="20" height="20"><span>Warlock demons</span></a><a href="/hunter-guide/" title="Hunter leveling"><img src="/assets/icons/classicon_hunter.webp" alt="" width="20" height="20"><span>Hunter leveling</span></a><a href="/paladin-guide/" title="Paladin leveling"><img src="/assets/icons/classicon_paladin.webp" alt="" width="20" height="20"><span>Paladin leveling</span></a><a href="/druid-guide/" title="Druid leveling"><img src="/assets/icons/classicon_druid.webp" alt="" width="20" height="20"><span>Druid leveling</span></a><a href="/warrior-guide/" title="Warrior leveling"><img src="/assets/icons/classicon_warrior.webp" alt="" width="20" height="20"><span>Warrior leveling</span></a><a href="/mage-guide/" title="Mage leveling"><img src="/assets/icons/classicon_mage.webp" alt="" width="20" height="20"><span>Mage leveling</span></a><a href="/rogue-guide/" title="Rogue leveling"><img src="/assets/icons/classicon_rogue.webp" alt="" width="20" height="20"><span>Rogue leveling</span></a><a href="/shaman-guide/" title="Shaman leveling"><img src="/assets/icons/classicon_shaman.webp" alt="" width="20" height="20"><span>Shaman leveling</span></a><a href="/priest-guide/" title="Priest leveling"><img src="/assets/icons/classicon_priest.webp" alt="" width="20" height="20"><span>Priest leveling</span></a><a href="/class-spells/" title="Class spells"><img src="/assets/icons/inv_misc_book_11.webp" alt="" width="20" height="20"><span>Class spells</span></a><a href="/hunter-pets/" title="Hunter pets"><img src="/assets/icons/ability_hunter_pet_bear.webp" alt="" width="20" height="20"><span>Hunter pets</span></a><a href="/census/" title="Who plays"><img src="/assets/icons/inv_misc_groupneedmore.webp" alt="" width="20" height="20"><span>Who plays</span></a><div class="ws-glabel">Site</div><a href="/setup/" title="Set up once"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span>Set up once</span></a><a href="/updates/" title="Updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Updates</span></a></div><div class="ws-sfoot"><div class="ws-fstat" aria-label="Your loaded game files"></div><button type="button" class="ws-pbtn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Load your WoW files: auction prices, gear and recipes, bags and bank, quests done, flights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span>Load game files</span></button><div class="ws-srow"><button type="button" class="ws-rep" data-ws-feedback title="Wrong price, wrong item, something broken?">Report a problem</button></div><div class="ws-srow"><a href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS site ↗</a><button type="button" class="wf-toggle inline" data-wf-toggle></button></div></div></aside>
 <div class="ws-head" role="banner"><div class="ws-bar"><a class="ws-brand" href="/" aria-label="jjWoW home"><img class="ws-mark" src="/favicon.svg" alt="" width="28" height="28"><svg class="ws-wm" viewBox="-90 -10 6671 2191" aria-hidden="true"><g transform="translate(0 1638.4) scale(1 -1)"><g fill="var(--jj)"><path d="M115 1118V-42C115 -117 82 -153 -17 -153H-59V-418H12C287 -418 464 -323 464 -48V1118ZM290 1249C389 1249 471 1324 471 1417C471 1510 389 1585 290 1585C191 1585 109 1510 109 1417C109 1324 191 1249 290 1249Z"/><path transform="translate(508.3 0)" d="M115 1118V-42C115 -117 82 -153 -17 -153H-59V-418H12C287 -418 464 -323 464 -48V1118ZM290 1249C389 1249 471 1324 471 1417C471 1510 389 1585 290 1585C191 1585 109 1510 109 1417C109 1324 191 1249 290 1249Z"/></g><g fill="currentColor"><path transform="translate(1016.6 0)" d="M445 0H846L1020 688C1048 801 1065 923 1083 1047C1102 921 1121 798 1149 688L1323 0H1723L2121 1490H1730L1583 831C1553 693 1529 525 1506 367C1480 525 1454 693 1421 831L1264 1490H905L747 831C714 691 688 522 662 363C638 522 614 691 585 831L438 1490H47Z"/><path transform="translate(4393 0)" d="M445 0H846L1020 688C1048 801 1065 923 1083 1047C1102 921 1121 798 1149 688L1323 0H1723L2121 1490H1730L1583 831C1553 693 1529 525 1506 367C1480 525 1454 693 1421 831L1264 1490H905L747 831C714 691 688 522 662 363C638 522 614 691 585 831L438 1490H47Z"/></g><path fill="var(--jj)" fill-rule="evenodd" transform="translate(3788.8 614.4) scale(53.8947 -53.8947) translate(-12 -12)" d="M.6 12a11.4 11.4 0 1 0 22.8 0a11.4 11.4 0 1 0-22.8 0zM10.5 4.6h3l-.65 9.8h-1.7zM10.25 18.4a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0-3.5 0z"/></g></svg></a><div class="ws-tabs" role="navigation" aria-label="Sections"><a href="/">Home</a><a href="/gear-upgrades/">Gear</a><a href="/level-route/" aria-current="page">Leveling<i class="ws-tab" aria-hidden="true"></i></a><a href="/profession-leveling/">Professions</a><a href="/tailoring-finder/">Gold</a><a href="/warlock-guide/">Classes</a><a href="/updates/">Updates</a></div><div class="ws-acts"><button type="button" class="ws-btn ws-findm" data-ws-search aria-haspopup="dialog" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><button type="button" class="ws-btn" data-ws-files aria-expanded="false" aria-controls="wsPop" title="Game files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 17v-6M9 14l3 3 3-3"/></svg><span class="ws-dots"></span></button><button type="button" class="ws-btn wf-toggle inline" data-wf-toggle></button><a class="ws-btn" href="https://junhots.com" title="Jun's Heroes of the Storm site">HotS</a></div></div><div class="ws-sub" role="navigation" aria-label="Leveling"><div><a href="/level-route/" aria-current="page"><img src="/assets/icons/inv_misc_map_01.webp" alt="" width="18" height="18">Level 1-60 route</a><a href="/dungeons/"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="18" height="18">Dungeons</a></div></div></div>
 <div class="ws-pop" id="wsPop" role="dialog" aria-label="Game files" hidden></div>
 <link rel="preload" as="image" href="/assets/home/art-levelup.webp" fetchpriority="high">
@@ -1078,8 +1090,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <label id="dunWrap" class="optsw dsw" title="Off: no dungeons or dungeon quests. On again: the route works out where you are."><input type="checkbox" id="dunSw"> Dungeons <span class="oc" id="dunCost"></span></label>
   </div>
   <div class="status">
-    <span id="qStat">Quests: <label class="load" for="snapFile">load GearSnapshot.lua</label></span><input id="snapFile" class="fin" type="file" accept=".lua,.bak,text/plain"><input id="questieFile" class="fin" type="file" tabindex="-1" aria-hidden="true" accept=".lua,.bak,text/plain">
-    <span id="fStat">Flights: <label class="load" for="snapFile">load GearSnapshot.lua</label></span><input id="spfFile" class="fin" type="file" tabindex="-1" aria-hidden="true" accept=".lua,.bak,text/plain">
+    <span id="qStat"><label class="load" for="snapFile">Load your game files</label> to tick off the quests and flights you already have</span><input id="snapFile" class="fin" type="file" accept=".lua,.bak,text/plain"><input id="questieFile" class="fin" type="file" tabindex="-1" aria-hidden="true" accept=".lua,.bak,text/plain">
+    <span id="fStat"></span><input id="spfFile" class="fin" type="file" tabindex="-1" aria-hidden="true" accept=".lua,.bak,text/plain">
     <span id="sum"></span>
   </div>
   <div class="status" id="msg" role="status"></div>
@@ -1930,7 +1942,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var ready = 0; logQ.forEach(function (v) { if (v.ready) ready++; });
     $('qStat').innerHTML = 'Quests done: <b>' + doneQ.size + '</b>' + (n ? ' (' + esc(n) + ')' : '') +
       (mine ? ' · in your log: <b>' + logQ.size + '</b>' + (ready ? ', <b>' + ready + '</b> ready to turn in' : '') + (SYNC && SYNC.t ? ' · <span class="syncd" title="Your quest log and where the jj Guide addon is, from your game files">Synced with your game · ' + esc(new Date(SYNC.t * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) + '</span>' : ' <span class="muted">(' + esc(snap.at) + ')</span>') : '') +
-      ' · <label class="load" for="snapFile">' + (mine ? 'reload' : 'load GearSnapshot.lua') + '</label>';
+      ' · <label class="load" for="snapFile">' + (mine ? 'reload' : 'load your game files') + '</label>';
     $('logWarn').innerHTML = mine && snap.folded ? 'Some zones in your quest log are folded, so ' + (snap.n - logQ.size) + ' quests are hidden. Unfold them in the quest log, then /reload.' : '';
     var fp = [snap && snap.at || '', doneQ.size, Array.from(logQ.keys()).sort().join(','), ready, snap && snap.level || 0].join('|'), pm0 = pmOn() ? pmGet() : null, fresh = !pm0 || pm0.fp !== fp;
     if (pm0 && fresh) { pm0.fp = fp; ls.set('lr.plan', JSON.stringify(pm0)); }   // (the same files again: nothing new is asked)
@@ -2234,8 +2246,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   // Quests in your log the route doesn't take: put on the route the next time it is in the quest's zone, then at the
   // turn-in, if they still give XP there. "Leave out" (lr.logoff) keeps one off.
   var ORDER = null, LOGST = {}, LOGKEEP = {}, OWX = {}, LOGAT = {};   // (OWX: route step -> quests from your log to get there too)
+  var LOGRUN = false;   // this draw has put the lines from your log ahead already
   var logOff = function () { return (ls.get('lr.logoff') || '').split(',').filter(Boolean).map(Number); };
   function addLogSteps() {
+    LOGRUN = true;
     var hh = pick && skipStop && cuHT != null && rows[cuHT] ? cuHT : here;
     // (stops from later on the route put first while you are in their zone, hereFirst: lines from your log go on from the
     // trip's own first stop, as without them; else everything between would count as behind you, CI onway 'here')
@@ -2947,12 +2961,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (r.i < R.n0 && r.more) r.more.forEach(function (m) { if (m.i < R.n0 && m.i > base) base = m.i; });   // (hand-ins joined in one line: after the last of them)
       if (b >= fromB && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r)) { here = n; break; }
     }
+    var hereB = here;   // (the last line done is looked for up to here, not up to a line of its stop left behind it below: CI 22 Dec, Undead Warlock 14, Raptor Horns ticked at Ratchet, its flight path not learned, sent where you go on back a stop)
     var ld = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastDone && r.n < here) ld = r; });
     var lst = ld && stops.find(function (st) { return st.rows.indexOf(ld) >= 0; });
     if (lst) { var u = lst.rows.find(function (r) { return r.n < here && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r); }); if (u) here = u.n; }
     // (and the stop of the last line your game files have done: a tick on the stop after it never moves you past its lines
     // still to do. CI order check 4 Dec, Human Priest: ticking Heartwoven at Caitlin Grassman passed the Excavation Site)
-    if (lastG < lastDone) { var ldG = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastG && r.n < here) ldG = r; });
+    if (lastG < lastDone) { var ldG = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastG && r.n < hereB) ldG = r; });
       var lsG = ldG && stops.find(function (st) { return st.rows.indexOf(ldG) >= 0; });
       if (lsG && lsG !== lst) { var uG = lsG.rows.find(function (r) { return r.n < here && (r.k === 'step' && r.s.t !== 'note' && !rdRow(r) || r.k === 'fp') && !isDone(r); }); if (uG) here = uG.n; } }
     // (the place: of the last done line, or of the line before it when it has none, like a quest started from an item)
@@ -2971,9 +2986,12 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // (lines your game files already put behind you come back only where they would from the last line the files have
     // done: a tick next to them never brings them back, as its place reaches a little further; CI 6 Dec, Tauren Shaman 14,
     // Border Crossings ticked at the Sepulcher brought back the inn and the flight master)
-    var lo2 = null; if (ld && lastG < lastDone) { var ldG2 = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastG && r.n < here) ldG2 = r; });
+    var lo2 = null; if (ld && lastG < lastDone) { var ldG2 = null; rows.forEach(function (r) { if (r.k === 'step' && r.i <= lastG && r.n < hereB) ldG2 = r; });
       var uG2 = ldG2 && sameAt(ldG2); lo2 = uG2 ? uG2.n : ldG2 ? ldG2.n : null; }
     var u2 = sameAt(ld, lo2); if (u2 && u2.n < here) here = u2.n;
+    // (a quest line still to do at the place your game files have you keeps you there, in the next stop at that place too: CI
+    // 22 Dec, Orc Shaman 14, the Sepulcher's flight path ticked passed Delivery to Silverpine Forest at Johaan)
+    if (uG2 && uG2.n < here && stepsOf(uG2).some(function (s) { return s.q; })) here = uG2.n;
     // the line right after the last one you pressed Done on, when you went on in the same place without it: it is still
     // where you are (Dwarf Paladin 54: an upload counted older lines done there and skipped Cleansing Felwood)
     if (ld) { var tl = -1, rt = null; for (i = 0; i < lastDone; i++) if (ticks[i + ':' + R.steps[i].t] === 1 && !R.steps[i].rd) tl = i;   // (a drop quest's pickup goes wherever it dropped: not a place)
@@ -3113,7 +3131,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var keepA = function (s) { return s.t === 'do' && s.q && logQ.has(s.q) && aheadT[s.q]; };
     var pmc = pmOn() ? pmGet().c : {}, cut = {};
     vis.forEach(function (v, k) {
-      v.keep = v.sts.some(function (st) { return frozen.indexOf(st) >= 0 || nearYou(st) || st.rows.some(function (r) { return open(r) && (stepsOf(r).some(function (s) { return keepS(s) || keepR(s) || keepA(s); }) || rkeys(r).some(function (x) { return T2H[x] === 2 || ticks[x] === 2; })); }); });
+      // (keepT: kept for what is on it, not only because you stand there: that yes is an answer too, so the visit's other
+      // quests stay once the ready hand-in or class quest that kept it is done. CI 22 Dec: Undead Rogue 54, A Sampling of
+      // Putrescence; Troll Hunter 54, Heroes of Darrowshire; Human Warrior 38, The Saltseer Captain)
+      v.keepT = v.sts.some(function (st) { return frozen.indexOf(st) >= 0 || st.rows.some(function (r) { return open(r) && (stepsOf(r).some(function (s) { return keepS(s) || keepR(s) || keepA(s); }) || rkeys(r).some(function (x) { return T2H[x] === 2 || ticks[x] === 2; })); }); });
+      v.keep = v.keepT || v.sts.some(nearYou);
       var xp = 0, secs = 0, seen = {};
       v.sts.forEach(function (st) { st.rows.forEach(function (r) { if (!open(r)) return; secs += rowSecs(r); stepsOf(r).forEach(function (s) { if (s.q && !seen[s.q]) { seen[s.q] = 1; xp += (txp[s.q] || 0) / (nV[s.q] || 1); } }); }); });
       var pv = vis[k - 1] ? vis[k - 1].sts[vis[k - 1].sts.length - 1] : hereStop, nx = vis[k + 1] ? vis[k + 1].sts[0] : hereStop;
@@ -3127,7 +3149,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // (and by pre-quests: a kept stop's pickup needs the visit that hands in its pre-quest; 5 Dec trip sweep, A Taste of
     // Flame kept for Blackrock Depths while Trinkets... at Thorium Point was cut)
     vis.forEach(function (v, k) { Object.keys(v.q).forEach(function (q) { var p = (M.quests[q] || [])[9]; if (p) p[0].concat(p[1]).forEach(function (x) { if (qv[x] != null) gp[gf(k)] = gf(qv[x]); }); }); });
-    var grp = {}; vis.forEach(function (v, k) { var g = gf(k), G = grp[g] = grp[g] || { vs: [], xp: 0, t: 0, keep: false }; G.vs.push(v); G.xp += v.xp; G.t += v.cost; if (v.keep) G.keep = true; });
+    var grp = {}; vis.forEach(function (v, k) { var g = gf(k), G = grp[g] = grp[g] || { vs: [], xp: 0, t: 0, keep: false }; G.vs.push(v); G.xp += v.xp; G.t += v.cost; if (v.keep) G.keep = true; if (v.keepT) G.keepT = true; });
     var have = ahead; vis.forEach(function (v) { have += v.xp; });
     var GL = Object.keys(grp).map(function (g) { var G = grp[g]; G.rate = G.xp / Math.max(60, G.t);
       // (the answer is kept per quest, not per stop: a stop done or a level up must not flip it; play check 4 Dec)
@@ -3136,7 +3158,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     GL.forEach(function (G) { if (G.keep) G.dec = 1; else if (G.dec === 0) have -= G.xp; });
     GL.filter(function (G) { return G.dec == null; }).sort(function (x, y) { return x.rate - y.rate; }).forEach(function (G) {
       G.dec = G.rate < PACE && have - G.xp >= need * 1.15 ? 0 : 1; if (!G.dec) have -= G.xp; });   // (15% spare: the route ahead is counted at your level now)
-    GL.forEach(function (G) { G.vs.forEach(function (v) { v.dec = G.dec; if (pmOn() && !G.keep) Object.keys(v.q).forEach(function (q) { if (pmc['fq' + q] == null) PMN.c['fq' + q] = G.dec; }); }); });
+    GL.forEach(function (G) { G.vs.forEach(function (v) { v.dec = G.dec; if (pmOn() && (!G.keep || G.keepT)) Object.keys(v.q).forEach(function (q) { if (pmc['fq' + q] == null) PMN.c['fq' + q] = G.dec; }); }); });
     var out = [];
     vis.forEach(function (v) {
       if (v.keep || v.dec) return out.push(v);
@@ -3267,7 +3289,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // a yes given before ends once every quest of that part is 9+ levels below you (a tenth of their XP or less, their
     // monsters none): Jun 1 Dec, level 54 sent back to Riverglades 39-40 by a yes from level 40
     var lowQ = function (q) { return !!M.quests[q] && L - (M.quests[q][1] || 0) >= 9; };   // (a quest 9+ levels below you)
-    var oldC = {}; chaps.forEach(function (c) { var n = 0, lo = 0; c.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q && M.quests[s.q] && !doneQ.has(s.q)) { n++; if (lowQ(s.q)) lo++; } }); }); if (n && lo === n) oldC[c.idx] = 1; });   // (its hand-ins still to do)
+    var oldC = {}; chaps.forEach(function (c) { var n = 0, lo = 0; c.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'turnin' && s.q && M.quests[s.q] && !doneQ.has(s.q)) { n++; if (lowQ(s.q)) lo++; }
+      else if (s.t === 'accept' && s.q && M.quests[s.q] && !doneQ.has(s.q) && !hv.has(s.q) && !lowQ(s.q) && !rdOff(s)) n++; }); }); if (n && lo === n) oldC[c.idx] = 1; });   // (its hand-ins still to do, and pickups near your level whose hand-in is parts later: CI 22 Dec, Human Warrior 38, The Saltseer Captain left the trip with an old yes)
     var pmC = pmOn() ? pmGet().c : {}, pkYes = function (c) { return !!c && !oldC[c.idx] && pmC[c.idx + ':' + c.name] === 1; };   // (a part you said yes to)
     var candC = {}, other = function (s, c) { return s.t !== 'accept' && aCh[s.q] && aCh[s.q] !== c && (!hv.has(s.q) || pkYes(aCh[s.q]) && candC[aCh[s.q].idx]); };   // (a quest you have, picked up in a part you said yes to: its lines go with that part's trip, when there is one)
     // where your game files say you are: stops in that zone (or within 800 yards)
@@ -3395,7 +3418,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // everything before this" hide it for a while, and their Undo brings it back as it was; 4 Dec CI)
     if (!frozen.length && ls.get('lr.trip.' + R.id)) { var tl = []; try { tl = JSON.parse(ls.get('lr.trip.' + R.id)) || []; } catch (e) {}
       if (!tl.some(function (ks) { var st = stFind(ks); return st && !stopDone(st); })) ls.set('lr.trip.' + R.id, ''); }
-    if (!cands.length) { var yc = yesBehind(); if (!yc && !frozen.length) return; cands.push({ c: yc || frozen[0].ch, sts: yc ? [] : frozen.slice(), ups: [], xp: 0, chs: [], dun: null, rank: 2, st: yc ? { gi: 0 } : frozen[0] }); }
+    var onlyF = !cands.length; if (onlyF) { var yc = yesBehind(); if (!yc && !frozen.length) return; cands.push({ c: yc || frozen[0].ch, sts: yc ? [] : frozen.slice(), ups: [], xp: 0, chs: [], dun: null, rank: 2, st: yc ? { gi: 0 } : frozen[0] }); }
     // ONE plan with every part and chain worth it, oldest first (Jun 26 Nov: finishing one part used to open a new
     // detour to the next part, so "Where I am" jumped somewhere the page never showed)
     cands.sort(function (a, b) { return a.st.gi - b.st.gi; });
@@ -3470,6 +3493,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       rows.forEach(function (r) { if (r.n < hN && r.k === 'step' && !isDone(r) && (!t2o || p0I[r.i]) && stepsOf(r).some(function (s) { return s.q === q && (s.t === 'turnin' || s.t === 'do' && !inLogDone(s)); })) {
         var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st); } });
     });
+    // a quest in your log that isn't finished, its hand-in still ahead and its objectives only behind you: they go on the
+    // trip, else the route ahead sends you to that hand-in unfinished (CI 22 Dec, Undead Paladin 58, A Matter of Time in the
+    // Western Plaguelands: its part no longer made a trip of its own, the trip went to other parts only)
+    // (only once the lines from your log are put ahead, addLogSteps, and it got none there: before that every such quest looks
+    // the same, and all of them landed on the trip back in place of their line ahead, CI 22 Dec, Orc Shaman 38)
+    if (LOGRUN) { var hA = hereStop.rows[0].n, tiA = {}, doA = {}, doB = {};
+      rows.forEach(function (r) { if (r.k !== 'step' || isDone(r)) return; stepsOf(r).forEach(function (s) { if (!s.q || !logQ.has(s.q) || logQ.get(s.q).ready || doneQ.has(s.q) || TT[s.q] || rdOff(s) || hidden(s)) return;
+        if (r.n >= hA) { if (s.t === 'turnin') tiA[s.q] = 1; else if (s.t === 'do') doA[s.q] = 1; } else if (s.t === 'do' && !inLogDone(s)) (doB[s.q] = doB[s.q] || []).push(r); }); });
+      Object.keys(tiA).forEach(function (q) { if (!doA[q]) (doB[q] || []).forEach(function (r) { var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; }); if (st && st !== hereStop && best.sts.indexOf(st) < 0 && skip.indexOf(st.ch.name) < 0) best.sts.push(st); }); }); }
     // a stop where you ticked a line on the trip back stays on it until its lines are done: you're there (a WANTED
     // poster's two quests: ticking one quest's kill first used to drop the other quest's lines from the trip)
     stops.forEach(function (st) {
@@ -3494,6 +3526,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (ok && n) best.sts.push(st);
     });
     best.sts.sort(function (a, b) { return a.gi - b.gi; });
+    // (a trip of kept stops only: named after the parts of its stops as it stands now, so a line ticked and unticked leaves the
+    // name as it was: CI 22 Dec, Gnome Warlock 14, The Binding kept for its objective in your log)
+    if (onlyF && !yc && best.sts.length) { best.c = best.sts[0].ch; best.cs = []; best.sts.forEach(function (st) { if (best.cs.indexOf(st.ch.name) < 0) best.cs.push(st.ch.name); }); }
     if (wh && wh.cont != null && wh.wx != null) {
       // the nearest part first from where you are (each part in its own order), each stop only once all it needs is done
       // or in your log
@@ -3782,6 +3817,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (!R) return;
     upMine = myUps();
     if (R.n0) R.steps.length = R.n0;
+    LOGRUN = false;
     tinTicks(); rdTicks(); LKST = {}; LOGKEEP = {}; setLock({}); WORTH = {}; WTRIP = {}; WLATER = {}; ORDER = null; PMN.w = {}; PMN.s = {}; applyHide();
     var pass = function () { build(); group(); dungeons(); findHere(); };
     pass();
@@ -4442,6 +4478,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     return '<div class="alsoh logfull"><b>Quest log ' + have + '/40</b> · drop ' + over + ' before ' + (at === st ? 'the pickups here' : 'stop ' + at.num) +
       (pk.length ? ': ' + pk.map(function (q) { return '<b>' + esc(qn(q)) + '</b>'; }).join(', ') + (pk.length < over ? ', and ' + (over - pk.length) + ' you don\'t need' : '') : '') + '</div>';
   }
+  function d4(n) { return n > 999 ? ' d4' : ''; }   // (a 4-digit stop number: drawn smaller, in the room of three)
+  // a stop ahead with only drop-quest lines you don't have: nothing to do there now, but not done either (designer, 22 Dec:
+  // a new visitor saw "Stops 23-24 done")
+  function dropStop(st) { return stopDone(st) && !st.rows.every(function (r) { return isDone(r); }) && !(hereStop && st.gi < (pick && skipStop ? skipStop : hereStop).gi); }
   function stopHtml(st, c, rdy) {
     var dn0 = stopDone(st) && st !== HELD, dn = dn0 && st.rows.every(function (r) { return isDone(r, 1); }), cls = 'stop';
       if (dn) cls += ' done'; else if (dn0) cls += ' rdoff';   // (only drop-quest lines you don't have)
@@ -4450,8 +4490,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (st.loc && st.loc.dun) cls += ' isdun';
       var ot = optTrip(st); if (ot) cls += ' isopt';
       var where = st.loc && st.loc.x != null && !st.loc.dun ? (st.loc.um !== curZone || c.zones.length > 1 ? umName(st.loc.um) + ' ' : '') + st.loc.x.toFixed(1) + ', ' + st.loc.y.toFixed(1) : st.loc && st.loc.dun ? 'inside' : '';
-    return ('<div class="' + cls + '" id="st' + st.gi + '" data-st="' + st.gi + '"><div class="hd"><input type="checkbox" data-stop="' + st.gi + '"' + (dn ? ' checked' : '') + ' aria-label="stop done"><span class="n">' + st.num + '</span><b' + (st.npc ? ' data-npc="' + esc(st.npc) + '" data-card-pass tabindex="0"' : '') + '>' + esc(st.title) + '</b>' +
-        (st === hereStop ? '<span class="herebadge">you are here</span>' : '') + (!dn && (st === hereStop || pick && goSeq().indexOf(st) >= 0) ? '<button type="button" class="st-skip" data-sskip="' + st.gi + '" title="Skip this stop: its pickups are left out, the rest counts as done">Skip</button>' : '') + '</div><div class="where"' + (st.loc && st.loc.x != null && !st.loc.dun ? wayAttr(st.loc.um, st.loc.x, st.loc.y, st.title) : '') + '>' + esc(where) + (where && st.lv ? ' · ' : '') + (st.lv ? 'level ' + fl(st.lv) : '') + '</div>' + ot +
+    return ('<div class="' + cls + '" id="st' + st.gi + '" data-st="' + st.gi + '"><div class="hd"><input type="checkbox" data-stop="' + st.gi + '"' + (dn ? ' checked' : '') + ' aria-label="stop done"><span class="n' + d4(st.num) + '">' + st.num + '</span><b' + (st.npc ? ' data-npc="' + esc(st.npc) + '" data-card-pass tabindex="0"' : '') + '>' + esc(st.title) + '</b>' +
+        (st === hereStop ? '<span class="herebadge">You are here</span>' : '') + (!dn && (st === hereStop || pick && goSeq().indexOf(st) >= 0) ? '<button type="button" class="st-skip" data-sskip="' + st.gi + '" title="Skip this stop: its pickups are left out, the rest counts as done">Skip</button>' : '') + '</div><div class="where"' + (st.loc && st.loc.x != null && !st.loc.dun ? wayAttr(st.loc.um, st.loc.x, st.loc.y, st.title) : '') + '>' + esc(where) + (where && st.lv ? ' · ' : '') + (st.lv ? 'level ' + fl(st.lv) : '') + '</div>' + ot +
         st.notes.map(function (x) { return '<p class="intro">' + ahNoteHtml(x) + '</p>'; }).join('') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) ? '<p class="dglk"><a href="' + DGURL + '#' + dgSlug(st.loc.dun) + '">' + wi('skull') + 'Map and bosses of ' + esc(st.loc.dun) + ' ›</a></p>' : '') +
         (st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) && bossGear(st.loc.dun) ? '<p class="bgear">' + wi('skull') + ' Upgrades for you: ' + bossGear(st.loc.dun, true) + '</p>' : '') +
@@ -4560,11 +4600,11 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var isSkip = function (st) { return !!(pick && skipStop) && !stopDone(st) && st !== skipStop && (cs ? cs.indexOf(st) < 0 && (skipStop.ch !== c || st.gi < skipStop.gi) : st.gi < skipStop.gi && gs.indexOf(st) < 0); };
     var sh = function (st) {
       var x = stopHtml(st, c, rdy);
-      if (pick && st === skipStop) return x.replace('<span class="n">', '<span class="cu-m">back here</span><span class="n">');
+      if (pick && st === skipStop) return x.replace('<span class="n', '<span class="cu-m">back here</span><span class="n');
       if (stopDone(st)) return x;
       if (isSkip(st)) return x.replace('class="stop', 'class="stop cu-skip');
       if (!cs || cs.indexOf(st) < 0) return x;
-      x = x.replace('class="stop', 'class="stop cu-go').replace('<span class="n">', '<span class="cu-m">go ' + goNum(st) + '</span><span class="n">');
+      x = x.replace('class="stop', 'class="stop cu-go').replace('<span class="n', '<span class="cu-m">go ' + goNum(st) + '</span><span class="n');
       if (st === last) return x + '<div class="cu-last">' + (tn === skipStop ? 'Last stop here. ' : '') + thenHtml(tn) + '</div>';
       var gn = gs[gs.indexOf(st) + 1];   // (the next going-back stop is in another part: say so, so the trip line after this stop reads right)
       return gn && gn.ch !== c ? x + '<div class="cu-last">' + thenHtml(gn) + '</div>' : x;
@@ -4574,7 +4614,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       return '<div class="leg' + (nx && nx.st && optStop(nx.st) ? ' opt' : '') + '"' + tripAttr(r.tr, r.tr.from, r.tr.to, nx && nx.st) + '>' + wi(legIcon(r.tr)) + '<span>' + esc(tx) + '</span><span class="mn">' + mins(r.tr.secs) + '</span></div>';
     };
     var mini = function (st) {
-      return '<div class="stop done mini' + (st === sel ? ' sel' : '') + '" id="st' + st.gi + '" data-st="' + st.gi + '"><div class="hd"><input type="checkbox" data-stop="' + st.gi + '" checked aria-label="stop done"><span class="n">' + st.num + '</span><b>' + esc(st.title) + '</b></div></div>';
+      return '<div class="stop done mini' + (st === sel ? ' sel' : '') + '" id="st' + st.gi + '" data-st="' + st.gi + '"><div class="hd"><input type="checkbox" data-stop="' + st.gi + '" checked aria-label="stop done"><span class="n' + d4(st.num) + '">' + st.num + '</span><b>' + esc(st.title) + '</b></div></div>';
     };
     h.push('<div class="lmode"><button type="button" data-full="0" class="' + (full ? '' : 'on') + '">Short list</button><button type="button" data-full="1" class="' + (full ? 'on' : '') + '">Full list</button></div>');
     // short list: done stops fold into one line, travel between them is hidden
@@ -4599,10 +4639,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (it.k === 'leg' && legOff(ix)) return;
       if (full) { if (it.k === 'leg') h.push(legHtml(it.r)); else { goIn(it.st); h.push(sh(it.st)); } return; }
       if (it.k === 'leg') { if (run.length) legs.push(it.r); else h.push(legHtml(it.r)); return; }
-      if (stopDone(it.st) && !rdy[it.st.gi] && it.st !== sel) { if (legs.length) legs = []; run.push(it.st); return; }
+      if (stopDone(it.st) && !rdy[it.st.gi] && it.st !== sel && !dropStop(it.st)) { if (legs.length) legs = []; run.push(it.st); return; }
       flush();
       goIn(it.st);
-      if (isSkip(it.st) && it.st !== sel) { h.push('<div class="stop mini cu-skip" id="st' + it.st.gi + '" data-st="' + it.st.gi + '"><div class="hd"><span class="n">' + it.st.num + '</span><b>' + esc(it.st.title) + '</b><span class="cu-sk">skip</span></div></div>'); return; }
+      if (isSkip(it.st) && it.st !== sel) { h.push('<div class="stop mini cu-skip" id="st' + it.st.gi + '" data-st="' + it.st.gi + '"><div class="hd"><span class="n' + d4(it.st.num) + '">' + it.st.num + '</span><b>' + esc(it.st.title) + '</b><span class="cu-sk">skip</span></div></div>'); return; }
       h.push(sh(it.st));
     });
     flush();
@@ -4636,18 +4676,18 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (then.length >= 5) return;
         var tr = goLeg(x); if (tr) then.push('<li class="lg"' + tripAttr(tr, tr.from, tr.to, x) + '><span>' + wi(legIcon(tr)) + '</span><span>' + esc(tr.text) + '</span><i>' + mins(tr.secs) + '</i></li>');
         then.push(x === skipStop ? '<li class="lg"><span>→</span><span>Then back to <b>' + esc(x.title) + '</b> · ' + esc(stZone(x) || x.ch.name) + '</span><i></i></li>'
-          : '<li><span class="n">' + x.num + '</span><span><b>' + esc(x.title) + '</b></span><i></i></li>');
+          : '<li><span class="n' + d4(x.num) + '">' + x.num + '</span><span><b>' + esc(x.title) + '</b></span><i></i></li>');
       });
       k = c.items.length;
     }
     for (var j = k + 1; j < c.items.length && then.length < 5; j++) {
       var it = c.items[j];
       if (it.k === 'leg') then.push('<li class="lg"' + tripAttr(it.r.tr, it.r.tr.from, it.r.tr.to, c.items[j + 1] && c.items[j + 1].st) + '><span>' + wi(legIcon(it.r.tr)) + '</span><span>' + esc(it.r.tr.text) + '</span><i>' + mins(it.r.tr.secs) + '</i></li>');
-      else then.push('<li><span class="n">' + it.st.num + '</span><span><b>' + esc(it.st.title) + '</b>' + (it.st.loc && it.st.loc.um != null && !it.st.loc.dun && it.st.loc.um !== lastUm ? ' <em>' + esc(umName((lastUm = it.st.loc.um))) + '</em>' : '') + '</span><i>' + (stopDone(it.st) ? '✓' : '') + '</i></li>');
+      else then.push('<li><span class="n' + d4(it.st.num) + '">' + it.st.num + '</span><span><b>' + esc(it.st.title) + '</b>' + (it.st.loc && it.st.loc.um != null && !it.st.loc.dun && it.st.loc.um !== lastUm ? ' <em>' + esc(umName((lastUm = it.st.loc.um))) + '</em>' : '') + '</span><i>' + (dropStop(it.st) ? 'only if it drops' : stopDone(it.st) ? '✓' : '') + '</i></li>');
     }
     if (then.length < 5 && chaps[c.idx + 1] && !(st === hereStop && pick)) then.push('<li class="lg"><span>→</span><span>Next part: <b>' + esc(chaps[c.idx + 1].name) + '</b></span><i></i></li>');
     var dIn = st.loc && st.loc.dun && duns.some(function (d) { return d.name === st.loc.dun && d.stop === st; }) ? st.loc.dun : null;
-    $('nbody').innerHTML = '<div>' + stopHtml(st, c, rdy).replace('<span class="herebadge">you are here</span>', '').replace(' id="st', ' data-n="st').replace(/<p class="dglk">.*?<\/p>/, '') +
+    $('nbody').innerHTML = '<div>' + stopHtml(st, c, rdy).replace('<span class="herebadge">You are here</span>', '').replace(' id="st', ' data-n="st').replace(/<p class="dglk">.*?<\/p>/, '') +
       (dIn ? '<div id="dgbox" class="dgbox" data-dgn="' + esc(dIn) + '"></div>' : '') + '</div>' +
       '<div class="then"><div class="muted">Coming up</div><ul>' + then.join('') + '</ul></div>';
     if (dIn) dgBox(dIn);
@@ -4790,10 +4830,13 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     cl.sort(function (a, b) { return order[a.state] - order[b.state]; }).forEach(function (k) {
       var r = { here: 2.05, next: 1.75, later: 1.3, done: 0.5 }[k.state];
       var g = el('g', { class: 'pin ' + k.state + (k.dun ? ' dun' : '') + (optStop(k.rep) ? ' opt' : '') + (k.st.indexOf(sel) >= 0 ? ' sel' : ''), 'data-st': k.rep.gi, 'data-x': k.loc.x, 'data-y': k.loc.y * AR });
-      var tl = el('title', {}); tl.textContent = k.st.map(function (s) { return s.num + '. ' + s.title + (stopDone(s) ? ' (done)' : ''); }).join('\n'); g.appendChild(tl);
+      var tl = el('title', {}); tl.textContent = k.st.map(function (s) { return s.num + '. ' + s.title + (dropStop(s) ? ' (only if it drops)' : stopDone(s) ? ' (done)' : ''); }).join('\n'); g.appendChild(tl);
       if (k.state === 'here') g.appendChild(el('circle', { class: 'ring', cx: 0, cy: 0, r: 3.1 }));
       if (k.dun) g.appendChild(el('rect', { x: -r, y: -r, width: 2 * r, height: 2 * r, rx: .5 }));
-      else g.appendChild(el('circle', { cx: 0, cy: 0, r: r }));
+      else {
+        if (k.state === 'later' && k.st.filter(function (s) { return !stopDone(s); }).length > 1) g.appendChild(el('circle', { class: 'two', cx: .55, cy: -.45, r: r }));   // (only the small pins: on the big ones it would cover its neighbours)
+        g.appendChild(el('circle', { cx: 0, cy: 0, r: r }));
+      }
       if (k.dun && k.state !== 'done' && WIC.skull) { // dungeon: the skull icon instead of a number
         var ri = r - (k.state === 'here' ? .5 : .3); g.appendChild(el('image', { href: WIC.skull, x: -ri, y: -ri, width: 2 * ri, height: 2 * ri, preserveAspectRatio: 'xMidYMid slice' }));
       } else if (k.state !== 'done') {
@@ -4801,8 +4844,6 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         var tc = (k.state === 'later' ? 'sm' : '') + (String(k.rep.num).length > 2 ? ' d3' : '');   // (3-digit numbers: one numbering through the route)
         if (tc) t.setAttribute('class', tc.trim());
         g.appendChild(t);
-        var more = k.st.filter(function (s) { return !stopDone(s); }).length - 1;
-        if (more > 0) { var b = el('text', { class: 'badge', x: (k.state === 'here' ? 3.3 : r) + 0.9, y: -r + 0.1 }); b.textContent = '+' + more; g.appendChild(b); }
       }
       svg.appendChild(g);
     });
@@ -5350,18 +5391,21 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     loadRoute(true);
   };
   $('char').onchange = function () { useChar(this.value); };
+  var routeReq = 0;   // only the last pick counts: a slower route file of an earlier race or class must not land on top (22 Dec)
   function loadRoute(carry) {
-    var race = $('race').value, cls = $('cls').value, base = startOf(race) + '-' + race + '-' + cls, id;
+    var race = $('race').value, cls = $('cls').value, base = startOf(race) + '-' + race + '-' + cls, id, req = ++routeReq;
     ls.set('lr.race', race); ls.set('lr.cls', cls);
-    $('side').innerHTML = '<div class="muted">Loading…</div>';
+    $('side').innerHTML = '<div class="muted">Loading…</div>'; delete $('side').dataset.id;   // data-id: the route the page is drawn for
     var get = function (f) { return fetch(BASE + 'routes/' + f + '.json').then(function (r) { return r.json(); }); };
     get(base).then(function (b) {
+      if (req !== routeReq) return null;
       var up = (b.ups || {})[$('spec').value] || null;
       BG = (b.bg || {})[$('spec').value] || {};
       id = optOn ? base + '-opt' : up ? base + up.f : base;
       return (id === base ? Promise.resolve(b) : get(id)).then(function (j) { return [j, up]; });
     }).then(function (a) {
-      var j = a[0], old = carry && R ? { steps: R.steps, ticks: ticks } : null;
+      if (!a || req !== routeReq) return;
+      var j = a[0], old = carry && R && R.base === base ? { steps: R.steps, ticks: ticks } : null;
       UP = a[1]; UPQ = {};
       if (UP) {
         UP.it.forEach(function (x) { UPQ[x[0]] = UPQ[x[0]] ? UPQ[x[0]] + ', ' + x[2] : x[2]; });
@@ -5371,15 +5415,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (optOn && j.opt) j.opt = Object.assign({}, j.opt, { all: Math.max(0, j.opt.all - UP.q.length), s: (j.opt.s || 0) - (UP.s || 0) });
       }
       lootHere(j.steps);
-      j.n0 = j.steps.length; R = j; try { ticks = JSON.parse(ls.get('lr.ticks.' + id) || '{}'); } catch (e) { ticks = {}; }
+      j.n0 = j.steps.length; j.base = base; R = j; try { ticks = JSON.parse(ls.get('lr.ticks.' + id) || '{}'); } catch (e) { ticks = {}; }
       // a new version of this route with lines moved: your ticks move with their lines (prev: scripts/route-remap.cjs)
       var th = stepHash(j.steps), th0 = ls.get('lr.th.' + id);
       if (th0 !== th && j.prev && (th0 || j.prev.h) === j.prev.h && Object.keys(ticks).length) { ticks = moveTicks(ticks, j.prev.rm, +j.prev.h.split('.')[1], j.steps.length); ls.set('lr.ticks.' + id, JSON.stringify(ticks)); }
       ls.set('lr.th.' + id, th);
       if (old) { ticks = {}; carryTicks(old); saveTicks(); undoTicks = null; }   // your progress is the version you were on
       cur = 0; sel = null; curZone = null; jumped = false;
-      render();
-    }).catch(function () { $('side').innerHTML = '<div class="muted">Could not load this route.</div>'; });
+      render(); $('side').dataset.id = id;
+    }).catch(function () { if (req === routeReq) $('side').innerHTML = '<div class="muted">Could not load this route.</div>'; });
   }
   // a quest that starts from an item the monsters of a stop drop goes in that stop (Jun 29 Nov: The Gordunni Scroll
   // had its own stop by other ogres, after the stop that kills ogres, so it read as accept and turn in with nothing between)

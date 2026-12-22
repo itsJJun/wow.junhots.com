@@ -956,9 +956,49 @@
   var CLASSES = [['WARRIOR', 'Warrior'], ['PALADIN', 'Paladin'], ['HUNTER', 'Hunter'], ['ROGUE', 'Rogue'], ['PRIEST', 'Priest'],
     ['SHAMAN', 'Shaman'], ['MAGE', 'Mage'], ['WARLOCK', 'Warlock'], ['DRUID', 'Druid']];
   var gold = function (c) { c = Math.round(c || 0); var g = Math.floor(c / 10000), s2 = Math.floor(c / 100) % 100; return g ? g + 'g' + (s2 ? ' ' + s2 + 's' : '') : s2 + 's'; };
+  // ---- a new visitor's top (22 Dec, design-lead/home-alive/NEW-VISITOR.md): the nine classes take turns, one full round, 8 seconds each;
+  // pointing at an icon shows its scene, a click picks it. still: no scenes from here (your own character has the top) ----
+  var TURN = 0;
+  function turns(pick, still, picked) {
+    var bs = [].slice.call(pick.querySelectorAll('[data-c]')), nm = $('.ws-pcn', pick), n = bs.length, at = Math.floor(Math.random() * n), left = n, s = 0, over = null, view = true,
+      calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var show = function () {
+      var p = picked(), cur = p ? pick.querySelector('[data-c="' + p + '"]') : bs[at], say = over || (p && cur);
+      bs.forEach(function (b) {
+        b.classList.toggle('lit', b === (over || cur)); b.classList.toggle('on', b.dataset.c === p);
+        b.setAttribute('aria-checked', b.dataset.c === p); b.tabIndex = b === (over || cur) ? 0 : -1;
+      });
+      nm.textContent = say ? say.getAttribute('aria-label') : 'Pick your class'; nm.classList.toggle('on', !!say);
+      $('[data-go]', pick).classList.toggle('main', !!p);
+      if (!still) scene((calm ? cur : over || cur).dataset.c, '', over || p ? .4 : .9);
+    };
+    var point = function (b) { if (over === b) return; if (!b && over) { at = bs.indexOf(over); s = 0; } over = b; show(); };
+    bs.forEach(function (b, i) {
+      b.onpointerenter = function (e) { if (e.pointerType === 'mouse') point(b); };
+      b.onfocus = function () { if (b.matches(':focus-visible')) point(b); };
+      b.onpointerleave = b.onblur = function () { if (over === b) point(null); };
+      b.onkeydown = function (e) {
+        var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
+        e.preventDefault(); bs[(i + d + n) % n].focus();
+      };
+    });
+    show();
+    if (still || calm) return show;
+    if (window.IntersectionObserver) new IntersectionObserver(function (es) { view = es[es.length - 1].isIntersecting; }).observe(pick);
+    TURN = setInterval(function () {
+      if (picked()) return clearInterval(TURN);
+      if (document.hidden || !view || over || !$('.ws-scene-art')) return;
+      if (++s === 2 && left > 1) new Image().src = sceneUrl(bs[(at + 1) % n].dataset.c);   // the next picture, once this one is on screen
+      if (s < 8) return;
+      if (!--left) return clearInterval(TURN);
+      s = 0; at = (at + 1) % n; show();
+    }, 1000);
+    return show;
+  }
   function startHere() {
     patchMark();
     var sec = $('.ws-start'); if (!sec) return;
+    clearInterval(TURN);
     var c = myChar(), cls = (CLASSES.filter(function (x) { return x[0] === c.cls; })[0] || [])[1], lvl = +c.level || 0;
     var pick = $('.ws-pick'), cards = sec.querySelectorAll('.ws-steps .ws-card');
     // a picked class is the title, like your own character's; without one the page says what it is for
@@ -966,12 +1006,19 @@
     if (!top.t0) top.t0 = [hd.textContent, ld.textContent];
     if (!own) { hd.textContent = cls && lvl ? 'Level ' + lvl + ' ' + cls : top.t0[0]; ld.textContent = cls && lvl ? 'Your quests, gear and gold.' : top.t0[1]; }
     if (!cls || !lvl) {   // ask once: class + level (saved to My character, which every tool reads)
-      pick.hidden = false;
-      pick.innerHTML = '<label>Your class <select data-c><option value="">Pick</option>' + CLASSES.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === c.cls ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') +
-        '</select></label><label>Level <input data-l type="number" min="1" max="60" inputmode="numeric" value="' + (lvl || '') + '"></label><button type="button" class="ws-fbtn main" data-go>Show my steps</button>';
-      pick.querySelector('[data-go]').onclick = function () {
-        var nc = pick.querySelector('[data-c]').value, nl = Math.max(1, Math.min(60, +pick.querySelector('[data-l]').value || 0));
-        if (!nc || !nl) { pick.querySelector(nc ? '[data-l]' : '[data-c]').focus(); return; }
+      pick.hidden = false; top.classList.remove('set');   // (set: picked on an earlier visit, a shorter top; right after the pick the page stays still)
+      pick.innerHTML = '<div class="ws-pcn" id="wsPcn">Pick your class</div><div class="ws-pcs" role="radiogroup" aria-labelledby="wsPcn">' + CLASSES.map(function (x) {
+        return '<button type="button" role="radio" data-c="' + x[0] + '" aria-label="' + x[1] + '"><img src="/assets/icons/classicon_' + x[0].toLowerCase() + '.webp" alt="" width="44" height="44"></button>'; }).join('') +
+        '</div><div class="ws-pgo"><label>Level <input data-l type="number" min="1" max="60" inputmode="numeric" value="' + (lvl || '') + '"></label><button type="button" class="ws-fbtn" data-go title="Saved in your browser">Show my steps</button></div>';
+      var nc = cls ? c.cls : '', lv = $('[data-l]', pick), go = $('[data-go]', pick), show = turns(pick, own || !!meta().snap, function () { return nc; });
+      pick.onclick = function (e) {
+        var b = e.target.closest('[data-c]'); if (!b) return;
+        nc = b.dataset.c; show(); lv.focus({ preventScroll: true });
+      };
+      lv.onkeydown = function (e) { if (e.key === 'Enter') go.click(); };
+      go.onclick = function () {
+        var nl = Math.max(1, Math.min(60, +lv.value || 0));
+        if (!nc || !+lv.value) { (nc ? lv : $('[data-c][tabindex="0"]', pick)).focus(); return; }
         if (window.WFCHAR) WFCHAR.set({ cls: nc, level: nl }); else { c.cls = nc; c.level = nl; ls.set('wf-char', JSON.stringify(c)); }
         startHere();
       };
@@ -1016,7 +1063,8 @@
     'warrior-arms': ['snow', '#cfe2e6', [.31, .57, .62]], 'warrior-fury': ['ember', '#ff8a6a', [.62, .3, .25]], 'warrior-protection': ['ember', '#ffab6a', [.62, .27, .1]] };
   // a class picked by hand has no spec yet: the one its leveling guide on this site plays
   var LEVEL_SPEC = { WARRIOR: 'protection', PALADIN: 'retribution', HUNTER: 'beastmastery', ROGUE: 'combat', PRIEST: 'shadow', SHAMAN: 'enhancement', MAGE: 'frost', WARLOCK: 'demonology', DRUID: 'feral' };
-  function scene(cls, spec) {
+  function sceneUrl(cls) { return '/assets/char/scene/' + cls.toLowerCase() + '-' + LEVEL_SPEC[cls] + '.webp'; }
+  function scene(cls, spec, fade) {   // fade: seconds
     var top = $('.ws-top'), c = String(cls || '').toLowerCase(), k;
     if (!top || !c) return null;
     k = c + '-' + (spec === 'survivalmelee' ? 'survival' : spec || LEVEL_SPEC[cls]); if (!SCENE[k]) k = c + '-' + LEVEL_SPEC[cls];
@@ -1025,17 +1073,18 @@
     var im = new Image(), url = '/assets/char/scene/' + k + '.webp';
     im.onload = function () {
       if (top.dataset.scene !== k) return;
-      var old = $('.ws-scene', top), el = document.createElement('div'), m = '';
-      el.className = 'ws-scene'; el.setAttribute('aria-hidden', 'true');
+      var old = $('.ws-scene:not(.out)', top), el = document.createElement('div'), m = '';
+      el.className = 'ws-scene'; el.dataset.k = k; el.setAttribute('aria-hidden', 'true');
       // 14 at most: nine around the character (behind it), five by the art's figure at the right; none where the words are
       for (var i = 0; i < 14; i++) {
-        var x = i < 9 ? 3 + i * 3.7 + Math.random() * 2 : 77 + (i - 9) * 4.6 + Math.random() * 2, d = 8 + Math.random() * 6;
+        var x = i < 9 ? (top.classList.contains('has-char') ? 3 : 42) + i * 3.7 + Math.random() * 2 : 77 + (i - 9) * 4.6 + Math.random() * 2, d = 8 + Math.random() * 6;
         m += '<i style="left:' + x.toFixed(1) + '%;top:' + (S[0] === 'snow' || S[0] === 'leaf' ? 4 + Math.random() * 40 : 45 + Math.random() * 42).toFixed(1) + '%;--s:' + (i % 3 ? 2 : 3) + 'px;--dx:' + (Math.random() * 50 - 25).toFixed(0) + 'px;animation-duration:' + d.toFixed(1) + 's;animation-delay:-' + (Math.random() * d).toFixed(1) + 's"></i>';
       }
       el.innerHTML = '<div class="ws-scene-art" style="background-image:url(' + url + ')"></div><div class="ws-motes ' + S[0] + '" style="--mc:' + S[1] + '">' + m + '</div>';
-      top.insertBefore(el, top.firstChild); top.classList.add('has-scene');
+      old ? old.after(el) : top.insertBefore(el, top.firstChild);
+      if (fade) el.style.transitionDuration = fade + 's';
       el.getBoundingClientRect(); el.classList.add('in');
-      if (old) { old.classList.remove('in'); setTimeout(function () { old.remove(); }, 900); }
+      if (old) { old.classList.add('out'); setTimeout(function () { old.remove(); }, (fade || .6) * 1000 + 100); }
       if (window.IntersectionObserver) new IntersectionObserver(function (es) { el.classList.toggle('off', !es[es.length - 1].isIntersecting); }).observe(el);
     };
     im.src = url; return S;
@@ -1067,7 +1116,7 @@
     $('.ws-pnh', sec).innerHTML = '<h2>' + (calm ? 'Prices are calm today' : 'Prices on the move') + '</h2><span class="ws-nage"></span><a href="/auction-house/">Auction house</a>';
     $('.ws-nrows', sec).innerHTML = pick.map(function (x) {
       var r = x.r, p = Math.round(Math.abs(x.v)), k = p < 3 ? 'eq' : x.v < 0 ? 'dn' : 'up';   // (signs and colours as on the Auction house page)
-      return '<a class="ws-nr" href="/item/' + r[0] + '" data-item="' + r[0] + '"><img src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(r[3]) + '.jpg" alt="" width="28" height="28" loading="lazy">' +
+      return '<a class="ws-nr" href="/item/' + r[0] + '" data-nm="' + esc(r[1]) + '"><img src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(r[3]) + '.jpg" alt="" width="28" height="28" loading="lazy">' +
         '<span class="nm"><b>' + esc(r[1]) + '</b>' + (x.bag ? '<small>you have ' + x.bag.toLocaleString('en-US') + '</small>' : '') + '</span>' +
         '<span class="pr">' + nowCoin(r[4]) + '</span><span class="ws-nvs ' + k + '" title="' + (k === 'eq' ? 'About its usual price: ' : p + '% ' + (x.v < 0 ? 'below' : 'above') + ' its usual price: ') + esc(gold(r[5])) + '">' + (k === 'eq' ? 'usual' : (x.v < 0 ? '−' : '+') + p + '%') + '</span>' + nowLine(r[8], k) + '</a>';
     }).join('');
@@ -1158,7 +1207,7 @@
     var top = $('.ws-top'), m = meta().snap, sig = m ? String(m.mod || m.at) : '';
     if (!top || !window.TextDecoder || !sig || sig === homeSig) return;
     homeSig = sig;
-    var put = function (T) { $('.ws-h', top).textContent = T.h; $('.ws-lead', top).textContent = T.lead; scene(T.k[0], T.k[1]); hold(); };
+    var put = function (T) { $('.ws-h', top).textContent = T.h; $('.ws-lead', top).textContent = T.lead; hold(); scene(T.k[0], T.k[1]); };
     var hold = function () {
       $('.ws-top-char', top).hidden = false; top.classList.add('has-char');
       var st = $('.ws-start'); if (st && st.parentNode !== $('.ws-top-main', top)) $('.ws-top-main', top).appendChild(st);
