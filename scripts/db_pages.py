@@ -31,7 +31,7 @@ SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 OWN = os.path.join(SRC, 'own-items')
 EXTRA = os.path.join(REPO, 'scripts/data/db2')   # small db2 tables own-items lacks (ItemClass, ItemSubClass, SpellDuration, SpellAuraOptions)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import db_cdb, recipe_skill
+import db_cdb, recipe_skill, recipe_source
 
 rows = lambda f: csv.DictReader(open(f, encoding='utf-8'))
 # ("High Test": High Test Eternium Fishing Line is a real Stranglethorn fishing prize)
@@ -630,6 +630,7 @@ def main():
             if str(sp) in WTP: x['how']['cost'] = WTP[str(sp)]['copper']; x['how']['cf'] = 1   # Forever's trainer price wins
             elif costs: x['how']['cost'] = costs[0]
             if t: x['how']['rq'] = max(c[2] for c in t)
+            x['how'] = recipe_source.trainer_how(x['how'], str(sp) in WTP, {c[0]: (CD['C'].get(str(c[0])) or ['', '?'])[1] for c in t}, npc_info)
         else:
             pids = TAUGHT_BY.get(sp) or ([how['pid']] if how.get('pid') else [])
             x['how'] = {'t': 'item'}
@@ -656,8 +657,9 @@ def main():
                 if pi.get('bd') == 1: x['how']['bop'] = 1
                 keep.add(pid)
             if how.get('rep'): x['how']['rep'] = how['rep']
+            if x['how'] == {'t': 'item'} and r.get('src') == 'trainer': x['how'] = {'t': 'trainer', 'ev': 'w'}   # only the Forever recipe list says so
         if recipe_skill.second_number(sp, x): del x['how']['rq']
-        recipe_skill.flag(x, recipe_skill.estimated(sp, x, r.get('src') == 'trainer'))
+        recipe_skill.flag(x, recipe_skill.estimated(sp, x, r.get('src') == 'trainer' and not r.get('le')))
         recs[sp] = x
         hb = {'trainer': 1}.get(x['how']['t'], 0) | (2 if x['how'].get('v') else 0) | (4 if x['how'].get('d') or x['how'].get('b') else 0) | (8 if x['how'].get('q') else 0)
         rindex[sp] = [x['n'], x['p'], x['l'], (x.get('it') or [0, '', 1, x['ic']])[3] or x['ic'], (x.get('it') or [0, '', r.get('q') and QUAL.get(r['q'], 1) or 1])[2], hb, x['cat'], x['sl'], (x.get('it') or [0])[0], (x.get('it') or [0, 0, 0, 0, 1])[4], [[a[0], a[4], a[5]] for a in x['r']]]
