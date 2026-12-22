@@ -4207,11 +4207,12 @@ print(json.dumps([
     const load = async (pg, f) => { await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), f); await until(pg, async () => /Loaded/.test(await toastText(pg))); await pg.keyboard.press('Escape'); };
     const verd = pg => pg.evaluate(() => (document.querySelector('.hd-up .hd-verdict') || {}).textContent || '');
     const NONE = file('none', 'WARLOCK', 'demonology', { 16: SOUL }), BOTH = file('both', 'WARLOCK', 'demonology', { 16: SOUL }, [DAG, GAZE]), HALF = file('half', 'WARLOCK', 'demonology', { 16: DAG }, [GAZE, SOUL]),
-      DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]);
+      DUAL = file('dual', 'WARRIOR', 'fury', { 16: CLAY }, [REAV, FIST]), RET = file('ret', 'PALADIN', 'retribution', { 16: CLAY }, [REAV, FIST]), PAIR = file('pair', 'WARLOCK', 'demonology', { 16: DAG, 17: GAZE }, [SOUL]), OFFON = file('offon', 'WARLOCK', 'demonology', { 17: GAZE }, [DAG, SOUL]);
     const cases = [
       ['no partner in the bags', NONE, DAG, /^On its own: worse than Soulstaff \(-\d+\.\d+\)$/], ['no one-hander in the bags', NONE, GAZE, /^Goes beside a one-hander\. You hold a two-hander, Soulstaff\.$/],
       ['both in the bags', BOTH, DAG, /^▲With your Raptor's Gaze: \+\d+\.\d better than Soulstaff$/], ['both in the bags', BOTH, GAZE, /^▲With your Tendonscraper Dagger: \+\d+\.\d better than Soulstaff$/],
       ['one hand swapped already', HALF, GAZE, /^▲Fills an empty slot$/], ['one hand swapped already', HALF, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(-\d+\.\d+\)$/],
+      ['only the off hand on, its main hand in the bags', OFFON, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(-\d+\.\d+\)$/],
       ['the pair worn', PAIR, SOUL, /^Worse than Tendonscraper Dagger and Raptor's Gaze \(-\d+\.\d+\)$/],
       ['two weapons', DUAL, REAV, /^▲With your Ironspine's Fist: \+\d+\.\d better than Combatant Claymore$/], ['two weapons', DUAL, FIST, /^▲With your Pronged Reaver: \+\d+\.\d better than Combatant Claymore$/],
       ['a spec that only fights with a two-hander', RET, REAV, /^Worse than Combatant Claymore \(-\d+\.\d+\)$/]];
@@ -4253,6 +4254,12 @@ print(json.dumps([
     for (const [what, f, re] of [['no second weapon', file('d0', 'WARRIOR', 'fury', { 16: CLAY }), /^$/], ['a second weapon in the bags', file('d1', 'WARRIOR', 'fury', { 16: CLAY }, [FIST]), /^With your Ironspine's Fist: score 34\d\.\d+ against 33\d\.\d+ for Combatant Claymore, what you wear now \(\+\d+\.\d\)/]]) {
       await pg.goto(BASE + 'dungeons/#razorfen-kraul', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => await other() > 0 && re.test(await dun()), 10000); await settled(pg);
       const n = await other(), t = await dun(); n > 0 && re.test(t) ? ok('hands', '/dungeons/#razorfen-kraul', `Pronged Reaver, ${what}: "${t}"`) : fail('hands', '/dungeons/#razorfen-kraul', `Pronged Reaver, ${what}: "${t}", Corpsemaker marked: ${n}`);
+    }
+    // half on: the hover names both, the one you wear and the one in your bags (it read "for undefined and Swinetusk Shank")
+    const corp = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Corpsemaker/.test(l.textContent)).map(l => (l.querySelector('.tg.wu') || {}).title || '')[0] || '');
+    for (const [what, f, re] of [['off hand on, main hand in the bags', file('c1', 'WARRIOR', 'fury', { 17: SWI }, [DAG]), /for Tendonscraper Dagger and Swinetusk Shank, /], ['main hand on, off hand in the bags', file('c2', 'WARRIOR', 'fury', { 16: SWI }, [FIST]), /for Swinetusk Shank and Ironspine's Fist, /]]) {
+      await pg.goto(BASE + 'dungeons/#razorfen-kraul', { waitUntil: 'load' }); await load(pg, f); await until(pg, async () => re.test(await corp()), 10000); await settled(pg);
+      const t = await corp(); re.test(t) ? ok('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`) : fail('hands', '/dungeons/#razorfen-kraul', `Corpsemaker, ${what}: "${t}"`);
     }
     const rare = () => pg.evaluate(() => { const l = [...document.querySelectorAll('.rr-r.on .rr-loot a')].find(a => /Kobold Firestarter/.test(a.textContent)), u = l && l.closest('li, .rr-loot > *').querySelector('.rr-up'); return [document.querySelectorAll('.rr-upm').length, l ? (u ? u.textContent + ' | ' + u.title : '') : 'no such loot']; });
     for (const [what, f, re] of [['no one-hander', NONE, /^$/], ['a one-hander in the bags', file('r1', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI]), /^▲ \+\d+\.\d \| With your Swinetusk Shank: gear score the two add over the two-hander you hold$/]]) {

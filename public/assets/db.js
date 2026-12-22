@@ -367,7 +367,8 @@
     for (var k in WORN) if (WORN[k] && WORN[k].id === x.id) return { wear: 1, mine: mine };
     var c = G.compare(xi, { L: me.lv, race: me.race, w: function (lv) { return G.weights(W.W, me.cls, me.spec, lv); }, wear: wear, worn: WORN, sets: W.sets, cls: me.cls, spec: me.spec, bags: GAME && GAME.bagI });
     if (!c) return offh && WORN[16] && WORN[16].inv === 17 ? { two: 1, mine: mine, vs: { e: WORN[16], s: 16 } } : { wear: 1, mine: mine };
-    var e = c.was[0] || null, plus = c.was[1] || null;
+    // (one from your bags carries its name as nm, one you wear as n: every reader of vs gets n)
+    var named = function (o) { return o ? (o.n ? o : Object.assign({}, o, { n: o.nm })) : null; }, e = named(c.was[0]), plus = named(c.was[1]);
     return { c: c, v: G.verdict(c), lab: G.gainLabel(c), mine: c.new, vsc: c.old, mate: c.with, alone: c.alone, vs: { e: e, plus: plus, s: 0, sc: c.old } };
   }
   // (site check, scripts/check_verdict_parity.py --pages: the verdict this page gives an item, against your game file)
@@ -412,7 +413,7 @@
     if (J.two) return no('<span>Goes beside a one-hander. You hold a two-hander, <a href="' + iurl(J.vs.e.id, J.vs.e.sl) + '">' + esc(J.vs.e.n) + '</a>.</span>');
     if (J.wear) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hd-verdict yes">' + TICK + 'You wear this.</p></div>';
     var vs = J.vs, mine = J.mine;
-    var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n || vs.plus.nm) : '') : 'an empty slot';
+    var name = vs.e ? '<a href="' + iurl(vs.e.id, vs.e.sl) + '">' + esc(vs.e.n) + '</a>' + (vs.plus ? ' and ' + esc(vs.plus.n) : '') : 'an empty slot';
     // one hand against your two-hander: what the verdict hangs on comes first (the partner in your bags, or none: jj
     // Gear's words, designer 22 Dec)
     var pre = J.mate ? '<span>With your <a href="' + iurl(J.mate.id, J.mate.sl) + '">' + esc(J.mate.nm) + '</a>:</span> ' : J.alone && !J.lab && J.v === 'down' ? 'On its own: ' : '';
