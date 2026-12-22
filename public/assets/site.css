@@ -846,7 +846,7 @@ body:has(.ws-top) { overflow-x: clip; --gg: 24px; }   /* --gg: one gap for the w
 }
 @media (prefers-reduced-motion: reduce) { .ws-motes { display: none; } .ws-scene, .ws-tag, .ws-top-char canvas { transition: none; } }
 /* the light theme: the scene keeps its dark paint and light words, and ends in a clean edge with a thin bronze line */
-html[data-theme="light"] .ws-top.has-scene:not(.has-char) { color-scheme: dark; --ink: #ece6d8; --muted: #b5ab98; --line2: #4d463a; --panel: #1f1d1a; --raised: #2a2723; color: var(--ink); padding-bottom: 26px; }
+html[data-theme="light"] .ws-top.has-scene:not(.has-char) { background: #0d0b09;   /* (under the scene: the words are light, also before it is painted) */ color-scheme: dark; --ink: #ece6d8; --muted: #b5ab98; --line2: #4d463a; --panel: #1f1d1a; --raised: #2a2723; color: var(--ink); padding-bottom: 26px; }
 @media (min-width: 1001px) { html[data-theme="light"] .ws-top.has-char { color-scheme: dark; --ink: #ece6d8; --muted: #b5ab98; --line2: #4d463a; --panel: #1f1d1a; --raised: #2a2723; color: var(--ink); padding-bottom: 26px; } html[data-theme="light"] .ws-top.has-char h1.ws-h { color: #f3ead2 !important; } }
 html[data-theme="light"] .ws-top .ws-scene { height: auto !important; bottom: 0; background: #0d0b09; border-bottom: 1px solid #b8894d; -webkit-mask-image: none; mask-image: none; }
 
