@@ -892,6 +892,26 @@ local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("QUEST_TURNED_IN")
 f:SetScript("OnEvent", function() ver = ver + 1; Tell() end)
 """
+# (board 22 Dec: "buy from a vendor" is no quest, so no glow; the Guide's own numbered pin must be on the vendor)
+STOP_VENDOR = """local STOP = { g = 1, place = { c = 1, wx = -100, wy = -4700 } }
+JunhotsGuide = { QuestPins = function() return { ver = 1 } end }
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function()
+  if JunhotsTravel then JunhotsTravel.SetGoal(1, STOP.place.wx, STOP.place.wy, "Buy from Vi'el") end
+end)
+local pin
+C_Timer.NewTicker(0.2, function()
+  if not WorldMapFrame:IsShown() then return end
+  local c = WorldMapFrame:GetCanvas()
+  local _, v = C_Map.GetMapPosFromWorldPos(1, CreateVector2D(STOP.place.wx, STOP.place.wy), WorldMapFrame:GetMapID())
+  local x, y = v:GetXY()
+  pin = pin or CreateFrame("Button", nil, c)
+  pin.st = STOP; pin:SetSize(22, 22); pin:ClearAllPoints()
+  pin:SetPoint("CENTER", c, "TOPLEFT", x * c:GetWidth(), -y * c:GetHeight())
+  {then}
+end)
+"""
 STOP_TRAVEL = """local goal
 JunhotsTravel = {
   SetGoal = function(map, x, y, name) goal = { map = map, x = x, y = y, name = name } end,
@@ -945,6 +965,13 @@ def stop_cases(root):
         # (Travel 1.12.71's gate run 22 Dec: the step was across the sea, so it had no map spot; another quest of the
         # same giver was blamed for not being marked. A step with no spot is not checked, never a Guide error)
         ('tg_stop_far', 'ok', 'far'),
+        ('tg_stop_vendor_ok', 'ok', 'vendor:'),
+        ('tg_stop_vendor_no_pin', 'ok', 'vendor:pin:Hide()'),
+        ('tg_stop_vendor_off_spot', 'ok', 'vendor:pin:SetPoint("CENTER", c, "TOPLEFT", 40, -40)'),
+        # (the Guide makes its pin inside the map's OnShow, right after the Map's code ran: still the Guide's)
+        ('tg_stop_vendor_onshow', 'ok', 'vendor:'),
+        # (only without Travel: the pin must not need it)
+        ('tg_stop_vendor_needs_travel', 'ok', 'vendor:pin:SetShown(JunhotsTravel ~= nil)'),
     ]
     bad = 0
     tool = os.path.join(os.path.dirname(HERE), 'together.py')
@@ -954,6 +981,11 @@ def stop_cases(root):
         guide = STOP_GUIDE
         if want == 'far':   # the step far off, and a second quest of the same giver right there
             guide = guide.replace('{ q = 4007, wx = -100, wy = -4700 }', '{ q = 4007, wx = -14411, wy = 428 }, { q = 4028, wx = -14411, wy = 428 }')
+        brk = want[7:] if want and want.startswith('vendor:') else None
+        if brk is not None:
+            guide = STOP_VENDOR.replace('{then}', brk)
+            if name.endswith('_onshow'):
+                guide = guide.replace('C_Timer.NewTicker(0.2, function()', 'WorldMapFrame:HookScript("OnShow", function()')
         make(sd, 'JunhotsGuide', {'Core.lua': guide})
         make(sd, 'JunhotsTravel', {'Core.lua': STOP_TRAVEL})
         make(sd, 'JunhotsMap', {'Core.lua': STOP_MAP.replace('{read}', STOP_READ[read])})
@@ -961,6 +993,11 @@ def stop_cases(root):
         out = p.stdout
         if want == 'far':
             ok = p.returncode == 0 and 'too far from where' in out
+        elif brk == '':
+            ok = p.returncode == 0 and out.count('numbered pin is on its spot') == 2
+        elif brk:
+            text = 'px from its step' if 'TOPLEFT' in brk else 'draws no numbered pin'
+            ok = p.returncode == 1 and out.count(text) == (1 if 'Travel' in brk else 2)
         else:
             ok = (p.returncode == 0 and 'moved with it' in out) if want is None else (p.returncode == 1 and want.lower() in out.lower())
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{out}{p.stderr[-2000:]}'))
@@ -1000,7 +1037,7 @@ def main():
         bad += stop_cases(root)
         bad += accent_cases(root)
         bad += kit_cases(root)
-    n = len(CASES) + 4 + 11 + 2 + 8 + 5 + 3 + 5
+    n = len(CASES) + 4 + 13 + 2 + 8 + 10 + 3 + 5
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

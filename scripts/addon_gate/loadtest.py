@@ -93,6 +93,10 @@ local function NewWidget(kind, name, parent)
       if src:find("/AddOns/", 1, true) and not src:find("/Libs/", 1, true) then w.__by = src:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0); break end
     end
   end
+  -- whose it is: the addon whose line made it, not the one that happened to be running (the map's OnShow runs every
+  -- addon's hook: the Guide's map pins read as the Map's, 22 Dec). A shared library alone in the trace: the one running
+  local by = w.__by or (w.__at and not w.__at:find("/Libs/", 1, true) and w.__at) or nil
+  if by then w.__addon = by:match("^([^/]+)/") or w.__addon end
   if parent and type(parent) == "table" and rawget(parent, "__children") then table.insert(parent.__children, w) end
   frames[#frames + 1] = w; w.__n = #frames
   local c = GAME.count[GAME.current]; if not c then c = {}; GAME.count[GAME.current] = c end
