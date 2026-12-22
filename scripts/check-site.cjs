@@ -43,6 +43,7 @@
 //   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
 //   gearbar  Gear upgrades: every row the same height, the jump bar is solid and never covers what you scroll to (5 Dec)
+//   phoneinputs  phone level boxes are 40 px like the controls beside them (22 Dec)
 //   bronze   no dark text on a bronze or gold chosen button (3 Dec, Level route part tabs)
 //   who      Who plays (5 Dec): the census by faction, class, race and level, filters in the address, your file marks you
 //   aibots   AI crawlers kept off the site (16 Dec): robots.txt lists src/aibots.js, the Worker answers them 403 on its own
@@ -361,6 +362,14 @@ print(json.dumps([
     else if (!fav.toLowerCase().includes(acc)) bad.push('favicon.svg: its colour is not the --jj accent ' + acc + ' (change ACCENT in build_site.py too)');
     for (const f of files) { const t = fs.readFileSync(f, 'utf8');
       if (/class="ws-brand"/.test(t) && !/class="ws-brand"[^>]*><img class="ws-mark"[^>]*><span class="t"><svg class="ws-wm"/.test(t)) { bad.push(path.relative(ROOT, f) + ': side menu has no jjWoW logo'); break; } }
+    // every page's tab title ends with the site's name (22 Dec: 19 pages said only "· WoW Forever"), the quest, item and recipe pages'
+    // titles too, which the Worker and the page scripts write
+    for (const f of files) { const rel = path.relative(ROOT, f).split(path.sep).join('/'), t = fs.readFileSync(f, 'utf8');
+      const ti = /\.html$/.test(f) && /class="ws-brand"/.test(t) && (t.match(/<title>([^<]*)<\/title>/) || [])[1];
+      if (ti && !/· jjWoW$/.test(ti)) bad.push(rel + ': the tab title "' + ti + '" lacks "· jjWoW"'); }
+    for (const f of ['src/quest.js', 'src/dbpage.js', 'public/assets/quest.js', 'public/assets/db.js']) {
+      const t = fs.readFileSync(path.join(ROOT, '..', f), 'utf8');
+      if (/· WoW Forever'/.test(t) || !/· WoW Forever · jjWoW'/.test(t)) bad.push(f + ': a page title without "· jjWoW"'); }
     if (/linearGradient|#dc9d48/.test(fav)) bad.push('favicon.svg: still the old shield crest');
     bad.length ? fail('brand', bad[0].split(':')[0], bad.length + ' file(s) still show an old name, e.g. ' + bad.slice(0, 3).join('; ') + ' (jjWoW, "jj Guide", "jj Snapshot"...)')
       : !brand(home) || !brand(upd) ? fail('brand', '/', 'home or Updates page lost the jjWoW header, title or link-preview name')
@@ -1169,6 +1178,31 @@ print(json.dumps([
         : fail('gather', '/gathering-map/', 'name contrast: ' + JSON.stringify(lc));
     }
     pg.errs.length ? fail('gather', '/gathering-map/', pg.errs.join(' | ')) : ok('gather', '/gathering-map/', 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- phoneinputs: on a phone a box to type in is as tall as the buttons and selects beside it (22 Dec, designer: Home's
+  //      Level box was 52 px beside a 40 px class box, the padding was added to the height; the lists' level boxes too) ----
+  console.log('phoneinputs: level boxes as tall as the controls beside them');
+  for (const [p, sel] of [['', '.ws-pick input'], ['quest/', '.hq-lvr input'], ['item/', '.hq-lvr input'], ['recipe/', '.hq-lvr input']]) {
+    const pg = await newPage();
+    await pg.setViewportSize({ width: 390, height: 844 });
+    await pg.goto(BASE + p, { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(s => { const e = document.querySelector(s); return !!e && e.offsetHeight > 0; }, sel), 10000);
+    const hs = await pg.evaluate(s => [...document.querySelectorAll(s)].map(e => Math.round(e.getBoundingClientRect().height)), sel);
+    hs.length && hs.every(h => h === 40) ? ok('phoneinputs', '/' + p, 'level box 40px tall') : fail('phoneinputs', '/' + p, 'level boxes ' + JSON.stringify(hs) + ' px tall, want 40');
+    await pg.context().close();
+  }
+
+  // ---- stepring: Tab onto a class guide's level number draws the focus ring round the whole minus/number/plus control (22 Dec) ----
+  {
+    const pg = await newPage();
+    await pg.setViewportSize({ width: 390, height: 844 });
+    await pg.goto(BASE + 'mage-guide/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.getElementById('cgLv')), 10000);
+    await pg.focus('#cgLv');
+    const rg = await pg.evaluate(() => { const o = e => { const s = getComputedStyle(e); return s.outlineStyle + ' ' + s.outlineWidth; }; const i = document.getElementById('cgLv'); return { box: o(i.closest('.cg-step')), num: o(i) }; });
+    rg.box === 'solid 2px' && /^none/.test(rg.num) ? ok('stepring', '/mage-guide/', 'the ring goes round the whole level control') : fail('stepring', '/mage-guide/', JSON.stringify(rg));
     await pg.context().close();
   }
 
@@ -2049,6 +2083,23 @@ print(json.dumps([
     // board review 5 Dec: the vendor price never reads like an AH price, and "region" says which realms
     !/Sell Price|region/.test(s.ptx) && /Vendor pays/.test(s.ptx) && (!/Sold a day/.test(s.ptx) || /all US realms/.test(s.ptx))
       ? ok('ah', '/auction-house/?i=2447', '"Vendor pays", sold a day on "all US realms"') : fail('ah', '/auction-house/?i=2447', s.ptx.slice(0, 300));
+    // designer, 22 Dec: every small text reads at 4.5:1 or better in both themes
+    for (const th of ['dark', 'light']) {
+      await pg.mouse.move(0, 0);
+      const lk = await pg.evaluate(async th => {
+        const de = document.documentElement, was = de.dataset.theme; de.dataset.theme = th; await new Promise(r => setTimeout(r, 300));
+        const P = c => { const m = c.match(/[\d.]+/g).map(Number), k = /^color\(srgb/.test(c) ? 255 : 1; return [m[0] * k, m[1] * k, m[2] * k, m[3] ?? 1]; };
+        const L = c => { const f = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+        const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3]));
+        const bg = e => { const st = []; for (let x = e; x; x = x.parentElement) st.push(P(getComputedStyle(x).backgroundColor)); return st.reverse().reduce((c, x) => over(x, c), th === 'light' ? [244, 242, 237] : [17, 14, 11]); };
+        const low = [];
+        for (const q of ['.ah-hint', '.ah-cat em', '.ah-sub.on em', '.ah-cat.on em', '.ah-count span', '.ah-cax > span', '.ah-t .ah-vs', '.ah-t tr.sel .ah-vs', '.ah-t tr.sel .ah-nm'])
+          for (const e of [...document.querySelectorAll(q)].slice(0, 8)) { const b = bg(e), a = L(over(P(getComputedStyle(e).color), b)), z = L(b), r = (Math.max(a, z) + .05) / (Math.min(a, z) + .05); if (r < 4.5) low.push(q + ' ' + r.toFixed(1)); }
+        const bars = ['.ah-cat.on', '.ah-t tr.sel'].filter(q => { const e = document.querySelector(q); return !e || getComputedStyle(e).boxShadow !== 'none' || P(getComputedStyle(e).backgroundColor)[3] === 0; });   // picked = a bronze tint, no side bar
+        const out = { low: [...new Set(low)], bars }; if (was) de.dataset.theme = was; else delete de.dataset.theme; return out;
+      }, th);
+      !lk.low.length && !lk.bars.length ? ok('ah', '/auction-house/ (' + th + ')', 'small text at 4.5:1 or better, picked rows tinted with no side bar') : fail('ah', '/auction-house/ (' + th + ')', JSON.stringify(lk));
+    }
     // another auction house: the whole site follows it
     await pg.click('.ah-seg[data-g="f"] button[data-v="A"]'); await until(pg, async () => /Alliance/.test((await st()).lead), 5000); s = await st();
     const hs = await pg.evaluate(() => localStorage.getItem('ws.house'));
