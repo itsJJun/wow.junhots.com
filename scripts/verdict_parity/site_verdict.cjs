@@ -20,7 +20,9 @@ const out = [];
 for (const cs of IN.cases) {
   const who = { cid: CID[cs.cls], race: cs.race, faction: cs.faction, wskills: null, skill: () => 0 };
   const worn = {}; for (const s in cs.worn) worn[s] = item(cs.worn[s]);
-  const ctx = { L: cs.level, race: cs.race, w: lv => G.weights(DB.W, cs.cls, cs.spec, lv), wear: (x, L) => G.wearLevel(x, L, who, D), worn, sets: SETS };
+  const ctx = { L: cs.level, race: cs.race, w: lv => G.weights(DB.W, cs.cls, cs.spec, lv), wear: (x, L) => G.wearLevel(x, L, who, D), worn, sets: SETS, cls: cs.cls, spec: cs.spec };
+  const ids = {}; for (const id of cs.bags || []) ids[id] = (ids[id] || 0) + 1;
+  ctx.bags = G.handBag({ ids, hands: [] }, item);
   const wornIds = {}; for (const s in worn) if (worn[s]) wornIds[worn[s].id] = 1;
   const rows = [];
   for (const id of cs.items) {
@@ -28,7 +30,7 @@ for (const cs of IN.cases) {
     if (wornIds[id]) { rows.push(['wear']); continue; }   // (the one you wear: both sides say "you wear this", no verdict)
     const c = G.compare(x, ctx);
     const r = [G.verdict(c) || 'none'];
-    if (c) r.push(c.new, c.old, c.pct, !!c.empty, c.level || 0, NO_MANA[cs.cls] ? !!c.spirit : false, c.set && c.set.score != null ? c.set.score : 0, c.slot);
+    if (c) r.push(c.new, c.old, c.pct, !!c.empty, c.level || 0, NO_MANA[cs.cls] ? !!c.spirit : false, c.set && c.set.score != null ? c.set.score : 0, c.slot, c.with ? c.with.id : 0, !!c.alone, c.other ? c.other.id : 0);
     if (BEFORE) r.push(before(x, cs, who, worn, ctx));
     rows.push(r);
   }
