@@ -115,6 +115,11 @@ jobs:
       - name: Same weights in the guide download
         if: steps.fit.outputs.ok == '1'
         run: python3 scripts/check_guide_gear.py --fix
+      # (and jj Gear's download: its Data.lua and BestData.lua from the same files, so Best gear in game and on the site
+      # keep naming the same picks; the site checks on the PR run the whole parity check, scripts/check_best_parity.py)
+      - name: Same weights in the jj Gear download
+        if: steps.fit.outputs.ok == '1'
+        run: python3 scripts/check_best_parity.py --fix --data-only
       - name: Open a PR
         id: pr
         if: steps.fit.outputs.ok == '1'

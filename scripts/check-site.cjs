@@ -3055,8 +3055,8 @@ print(json.dumps([
       } else fail('items', '/item/?v=best', `wrist "you wear" is not a +score: ${wrist && wrist.you}`);
       const yw = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.you')].map(t => t.textContent.trim()));
       const chips = await pg.evaluate(() => document.querySelectorAll('#hdBsrc .hd-bp').length), more = await txt('#hdBsrc [data-more]');
-      yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
-        : fail('items', '/item/?v=best', `you wear ${yw.slice(0, 6)}, ${chips} source chips`);
+      yw.every(t => /^(Best|Empty|\+\d+\.\d)$/.test(t)) && chips <= 5 && (!more || /^and \d+ more$/.test(more)) ? ok('items', '/item/?v=best', `"you wear" shows only Best, +score or Empty (${[...new Set(yw)].slice(0, 4).join(', ')}); Gear by source ${chips} chips ${more}`)
+        : fail('items', '/item/?v=best', `you wear ${yw.slice(0, 6)}, ${chips} source chips, "${more}" (a count reads "and N more", never "+N")`);
       // the best wrist piece in your bags: Best gear says "▲ equip it", and its item page says where it is (board, 5 Dec)
       if (wrist) {
         const f = OWNF('b'); fs.writeFileSync(f, withBags(gearText(1795000100), [wrist.id]));

@@ -45,6 +45,30 @@ jobs:
           node scripts/check-routes.cjs
           python3 scripts/check_gear_snapshot.py
           python3 scripts/own-weights/check_weights.py
+  # The website and jj Gear give the same best gear (board 22 Dec): the jj Gear download carries this checkout's data,
+  # every class, spec and side has a list, and the site's Best gear by level names the same item, score and source as
+  # jj Gear's Best gear window in every slot (all specs and sides, levels 10-60 step 5, four filter sets).
+  # Fix a difference where it comes from, never in the check (scripts/check_best_parity.py).
+  best-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install lupa
+      - name: Site and jj Gear give the same best gear
+        run: python3 scripts/check_best_parity.py
+      - name: Site and jj Gear give every item the same score
+        run: python3 scripts/check_gear_score_parity.py
   # The same checks on this PR's real Cloudflare preview (Jun turned on Preview URLs 4 Dec), plus the pages only the
   # Worker makes (quest pages). Waits until the preview serves this PR's files; skips with a note if none shows up.
   preview:
