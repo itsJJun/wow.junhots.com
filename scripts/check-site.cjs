@@ -3359,6 +3359,48 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- transmog: Home's 3D character wears the transmog jj Snapshot 1.19 saves (21 Dec, Jun: "follow the transmog") ----
+  console.log('transmog: Home character draws your transmog');
+  {
+    const TM = path.join(TMP, 'tm', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(TM));
+    // Soldier's Wristguards worn, shown as Felheart Bracers (ItemAppearance 68122, a look only the transmog export has: lp/ pack)
+    // (22 Dec, jj Snapshot 1.20) the save's body type (sex 3 = female) picks the body: Jun's character is a woman
+    fs.writeFileSync(TM, gearText(Math.floor(Date.now() / 1000) - 300).replace('["level"] = 40,', '["level"] = 60,\n["raceId"] = 2,\n["sex"] = 3,')
+      .replace('GearSnapshotDB = {\n', 'GearSnapshotDB = {\n["look"] = {\n[9] = {\n["s"] = 163073,\n["v"] = 68122,\n},\n},\n'));
+    const pg = await newPage(), got = [];
+    pg.on('response', r => { if (/\/assets\/char\/(looks\.json|lp\/\d+\.bin|b\/\d+-\d\.json)$/.test(r.url())) got.push(r.status() + ' ' + r.url().replace(/^.*\/assets\/char\//, '')); });
+    await pg.goto(BASE, { waitUntil: 'load' });
+    await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+    await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), TM); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape');
+    await until(pg, async () => got.some(g => /lp\//.test(g)), 15000);
+    const lead = await pg.evaluate(() => (document.querySelector('.ws-top.has-char .ws-lead') || {}).textContent || '');
+    const okNet = got.some(g => /^200 looks\.json/.test(g)) && got.some(g => /^200 lp\//.test(g)) && !got.some(g => !/^200 /.test(g));
+    okNet && /your transmog, /.test(lead) && !/from your game files/.test(lead) ? ok('transmog', '/', `transmog look drawn from its pack (${got.join(', ')}); "${lead}"`) :
+      fail('transmog', '/', 'transmog not drawn: ' + JSON.stringify({ got, lead }));
+    got.some(g => /^200 b\/2-1\.json/.test(g)) && !got.some(g => /b\/2-0\.json/.test(g)) ? ok('transmog', '/', 'the save\'s body type (sex 3) draws the female body') :
+      fail('transmog', '/', 'body type from the save not used: ' + JSON.stringify(got.filter(g => /b\//.test(g))));
+    pg.errs.length ? fail('transmog', '/', pg.errs.join(' | ')) : ok('transmog', '/', 'no script errors');
+    await pg.context().close();
+    // 22 Dec: Jun's Soul Harvester never showed on his back. A worn model's own pictures are parts 1, 2... of its file (part 0 is
+    // the mesh) while its draws count them from 0: every numbered picture must be a picture, in m/ files and in the lp/ packs.
+    const CH = path.join(ROOT, 'assets', 'char'), bad = []; let nm = 0;
+    const head = b => { const n = b.readUInt32LE(0); return { meta: JSON.parse(b.subarray(4, 4 + n).toString('utf8')), at: 4 + n }; };
+    const model = (b, name) => {
+      const { meta, at } = head(b); nm++;
+      for (const d of meta.draws || []) if (typeof d.tex === 'number') {
+        const s = meta.b[d.tex + 1], pic = s && b.subarray(at + s[0], at + s[0] + s[1]);
+        if (!pic || pic.toString('latin1', 0, 4) !== 'RIFF' || pic.toString('latin1', 8, 12) !== 'WEBP') bad.push(name + ' picture ' + d.tex);
+      }
+    };
+    for (const f of fs.readdirSync(path.join(CH, 'm'))) if (f.endsWith('.bin')) model(fs.readFileSync(path.join(CH, 'm', f)), 'm/' + f);
+    for (const f of fs.readdirSync(path.join(CH, 'lp'))) if (f.endsWith('.bin')) {
+      const b = fs.readFileSync(path.join(CH, 'lp', f)), { meta, at } = head(b);
+      for (const [k, i] of Object.entries(meta.f || {})) if (k[0] === 'm') { const s = meta.b[i]; model(b.subarray(at + s[0], at + s[0] + s[1]), 'lp/' + f + ' ' + k); }
+    }
+    bad.length ? fail('transmog', '/', 'model pictures not where the draws point: ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ` (+${bad.length - 5})` : '')) :
+      ok('transmog', '/', `every model's own pictures sit where its draws point (${nm} models)`);
+  }
+
   // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----
   console.log('looks: item tooltips, open cards, Who\'s levelling tiles');
   {

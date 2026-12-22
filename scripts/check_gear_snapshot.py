@@ -168,6 +168,76 @@ function GetSpellDescription(id) READS = READS + 1; if id == 11660 then return "
 ev("LEARNED_SPELL_IN_SKILL_LINE")''')
         t4 = get('(function() local t = db("tips"); local e = type(t) == "table" and rawget(t, 11660); return type(e) == "table" and e.d or "" end)()') or ''
         check('a newly learned spell refreshes the saved tooltips (%s reads, "%s")' % (get('READS'), t4), '640 to 670' in t4)
+    # (1.19) 21 Dec, Jun: "follow the transmog" on Home's 3D character. Each slot's look is saved when it differs from the
+    # worn item (C_Transmog.GetSlotVisualInfo), a hidden slot says so, and a game without transmog keeps the last look.
+    if vt >= (1, 19):
+        ex('''Enum = { TransmogType = { Appearance = 0 }, TransmogModification = { Main = 0 } }
+LOOKS = { [3] = { baseSourceID = 9850, baseVisualID = 1, appliedSourceID = 77001, appliedVisualID = 4501, isHideVisual = false },
+          [5] = { baseSourceID = 2053, baseVisualID = 2, appliedSourceID = 2053, appliedVisualID = 2, isHideVisual = false },
+          [1] = { baseSourceID = 1428, baseVisualID = 3, appliedSourceID = 77344, appliedVisualID = 29124, isHideVisual = true } }
+C_Transmog = { GetSlotVisualInfo = function(loc) assert(loc.type == 0 and loc.modification == 0); return LOOKS[loc.slotID] end }
+C_TransmogCollection = { IsAppearanceHiddenVisual = function(id) return id == 77344 end,
+  GetSourceInfo = function(id) if id == 77001 then return { itemID = 16669, itemModID = 0 } end end }
+ev("PLAYER_LOGOUT")''')
+        look = lambda k: get('(function() local t = db("look"); local e = type(t) == "table" and rawget(t, %d); return type(e) == "table" and (tostring(rawget(e, "s")) .. "/" .. tostring(rawget(e, "v")) .. "/" .. tostring(rawget(e, "i")) .. "/" .. tostring(rawget(e, "h"))) or "none" end)()' % k)
+        check('a transmogged slot saves its look (got %s)' % look(3), look(3) == '77001/4501/16669/nil')
+        check('a slot showing its own item saves no look (got %s)' % look(5), look(5) == 'none')
+        check('a hidden slot is saved as hidden (got %s)' % look(1), look(1) == '77344/29124/nil/1')
+        ex('C_Transmog = nil; ev("PLAYER_LOGOUT")')
+        check('a save while the game answers no transmog keeps the last look (got %s)' % look(3), look(3) == '77001/4501/16669/nil')
+        ex('C_Transmog = { GetSlotVisualInfo = function() error("blocked") end }; ev("PLAYER_LOGOUT")')
+        check('a broken transmog answer keeps the last look, never an error (got %s)' % look(3), look(3) == '77001/4501/16669/nil')
+        ex('C_Transmog = { GetSlotVisualInfo = function(loc) return LOOKS[loc.slotID] end }; SAVED = db("time"); ev("TRANSMOGRIFY_SUCCESS")')
+        check('a new transmog saves again without a gear change (got %s)' % look(3), look(3) == '77001/4501/16669/nil' and get('db("time")') > get('SAVED'))
+    # (1.20) 22 Dec, Jun: his character shows bare in game (his outfit hides every armour slot) but 1.19 saved no look,
+    # because Forever's outfit system doesn't tell the slot API. 1.20 reads the game's own model of you (a hidden
+    # DressUpModel set to "player"): 0 = the slot shows nothing. It also saves the body type (UnitSex).
+    if vt >= (1, 20):
+        ex('''GEAR = { [1] = 20001, [3] = 20003, [5] = 20005, [6] = 20006, [7] = 20007, [8] = 20008, [9] = 20009, [10] = 20010, [16] = 20016, [18] = 20018 }
+BASE = {}; for s, id in pairs(GEAR) do BASE[s] = id + 500000 end
+C_Transmog = { GetSlotVisualInfo = function(loc) local b = BASE[loc.slotID] or 0
+  return { baseSourceID = b, baseVisualID = 1, appliedSourceID = 0, appliedVisualID = 0, isHideVisual = false } end }
+C_TransmogCollection = { IsAppearanceHiddenVisual = function(id) return id == 77344 end,
+  GetSourceInfo = function(id) if id == 77001 then return { visualID = 4501, itemID = 16669, itemModID = 0 } end end }
+function UnitSex() return 3 end
+MODEL_LIST = {}; MODEL_LOADS = true; MODEL_MADE = 0
+local base = CreateFrame
+function CreateFrame(kind, ...)
+  if kind ~= "DressUpModel" then return base(kind, ...) end
+  MODEL_MADE = MODEL_MADE + 1
+  local m = { shown = false }
+  function m:SetSize() end function m:SetPoint() end function m:EnableMouse(on) MODEL_MOUSE = on end
+  function m:Show() self.shown = true end function m:Hide() self.shown = false end function m:ClearModel() end
+  function m:SetScript(w, fn) self[w] = fn end
+  function m:SetUnit(u, blend, native) assert(u == "player"); MODEL_NATIVE = native; if MODEL_LOADS and self.OnModelLoaded then self:OnModelLoaded() end end
+  function m:GetItemTransmogInfoList() local t = {}; for s = 1, 19 do t[s] = { appearanceID = MODEL_LIST[s] or 0, secondaryAppearanceID = 0, illusionID = 0 } end; return t end
+  return m
+end
+-- Jun 22 Dec: every armour slot shows nothing, the staff shows itself
+MODEL_LIST = { [16] = BASE[16] }
+ev("PLAYER_EQUIPMENT_CHANGED"); for i = 1, 6 do runTimers() end''')
+        check('the game\'s model of you is read (lookFrom = %s)' % get('db("lookFrom")'), get('db("lookFrom")') == 'model')
+        check('a worn chest the game shows bare is saved hidden (got %s)' % look(5), look(5) == 'nil/nil/nil/1')
+        check('a worn helm the game shows bare is saved hidden (got %s)' % look(1), look(1) == 'nil/nil/nil/1')
+        check('a weapon showing itself saves no look (got %s)' % look(16), look(16) == 'none')
+        check('an empty slot saves no look (got %s)' % look(17), look(17) == 'none')
+        check('a worn wand the model doesn\'t show is not saved hidden (got %s)' % look(18), look(18) == 'none')
+        check('the model shows your own shape, never a form (native = %s)' % get('MODEL_NATIVE'), get('MODEL_NATIVE') is True)
+        check('the body type is saved (sex = %s)' % get('db("sex")'), get('db("sex")') == 3)
+        check('the hidden model never takes the mouse', get('MODEL_MOUSE') is False)
+        # a transmogged slot through the model
+        ex('MODEL_LIST = { [16] = BASE[16], [3] = 77001, [1] = 77344, [5] = BASE[5] }; ev("TRANSMOGRIFY_SUCCESS"); for i = 1, 6 do runTimers() end')
+        check('a model transmog saves its look (got %s)' % look(3), look(3) == '77001/4501/16669/nil')
+        check('a model hidden-helm look is saved hidden (got %s)' % look(1), look(1) == '77344/nil/nil/1')
+        check('a model slot showing its own item saves no look (got %s)' % look(5), look(5) == 'none')
+        check('the model is made once (made %s)' % get('MODEL_MADE'), get('MODEL_MADE') == 1)
+        # a plain save in between (the slot API still says nothing) keeps the model's look, and doesn't read the model again
+        ex('MODEL_LIST = {}; ev("PLAYER_LEVEL_UP"); for i = 1, 6 do runTimers() end')
+        check('a save keeps the model\'s look until it is read again (got %s)' % look(3), look(3) == '77001/4501/16669/nil')
+        # the model never loads and lists nothing: keep the last look
+        ex('MODEL_LOADS = false; MODEL_LIST = {}; ev("PLAYER_EQUIPMENT_CHANGED"); for i = 1, 12 do runTimers() end')
+        check('a model that never loads keeps the last look (got %s)' % look(3), look(3) == '77001/4501/16669/nil')
+        check('the outfit answers are kept for later (lookInfo saved)', get('type(db("lookInfo")) == "table"'))
     return fails
 
 
