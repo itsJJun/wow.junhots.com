@@ -4,7 +4,10 @@
    A gear entry may carry look: <ItemAppearance id> (its transmog, drawn from looks.json, falling back to the item) or
    hide: true (a hidden slot).
    Body by race and sex, the game's idle animation, armor painted on the body, helm/shoulders/weapons/shield on their
-   attachment points (weapons put away like the game's character panel). Drag to turn. No WebGL2 -> mount returns null. */
+   attachment points (weapons put away like the game's character panel). Drag to turn. No WebGL2 -> mount returns null.
+   c.live({ rim: [r, g, b] })  Home only (22 Dec, Jun: "more alive"): the game's own idle moves every 12 to 20 seconds, the head
+   follows the mouse, a click plays the next emote. c.play('wave') plays one now. b/<race>-<sex>.idle.bin and .emote.bin hold the
+   moves (export_anims.py). With reduced motion only a click moves it. The Gear page doesn't call it and stays as it was. */
 (function () {
   'use strict';
   function key(tr, t, n, out, def) {
@@ -21,20 +24,59 @@
     return out;
   }
   var I3 = [0, 0, 0], I4 = [0, 0, 0, 1], S1 = [1, 1, 1], tq = [0, 0, 0, 0], tt = [0, 0, 0], ts3 = [0, 0, 0], L = new Array(12);
-  function pose(bones, t, G) {   // every bone at time t (ms) -> G, 12 floats each (3x3 by columns, then translation)
+  var uq = [0, 0, 0, 0], ut = [0, 0, 0], us = [0, 0, 0];
+  // every bone at time t (ms) -> G, 12 floats each (3x3 by columns, then translation). more = moves laid over the standing
+  // pose, in order: [{ c: clip bones, t: ms, w: 0..1 }]; look = { b: head bone, yaw, pitch } turns the head
+  function pose(bones, t, G, more, look) {
     for (var b = 0; b < bones.length; b++) {
       var B = bones[b], q = key(B.r, t, 4, tq, I4), tr = key(B.t, t, 3, tt, I3), sc = key(B.s, t, 3, ts3, S1);
+      if (more) for (var m = 0; m < more.length; m++) {
+        var K = more[m].c[b], mt = more[m].t, mw = more[m].w, j, dq = 0;
+        key(K.r, mt, 4, uq, I4); key(K.t, mt, 3, ut, I3); key(K.s, mt, 3, us, S1);
+        for (j = 0; j < 4; j++) dq += q[j] * uq[j];
+        for (j = 0; j < 4; j++) q[j] = q[j] * (1 - mw) + (dq < 0 ? -mw : mw) * uq[j];
+        dq = Math.hypot(q[0], q[1], q[2], q[3]) || 1; for (j = 0; j < 4; j++) q[j] /= dq;
+        for (j = 0; j < 3; j++) { tr[j] += (ut[j] - tr[j]) * mw; sc[j] += (us[j] - sc[j]) * mw; }
+      }
       var x = q[0], y = q[1], z = q[2], w = q[3], v = B.v, i, c;
       L[0] = (1 - 2 * (y * y + z * z)) * sc[0]; L[1] = 2 * (x * y + z * w) * sc[0]; L[2] = 2 * (x * z - y * w) * sc[0];
       L[3] = 2 * (x * y - z * w) * sc[1]; L[4] = (1 - 2 * (x * x + z * z)) * sc[1]; L[5] = 2 * (y * z + x * w) * sc[1];
       L[6] = 2 * (x * z + y * w) * sc[2]; L[7] = 2 * (y * z - x * w) * sc[2]; L[8] = (1 - 2 * (x * x + y * y)) * sc[2];
       for (i = 0; i < 3; i++) L[9 + i] = v[i] + tr[i] - (L[i] * v[0] + L[3 + i] * v[1] + L[6 + i] * v[2]);
       var o = b * 12, p = B.p;
-      if (p < 0) { for (i = 0; i < 12; i++) G[o + i] = L[i]; continue; }
-      var P = p * 12;
-      for (c = 0; c < 4; c++) for (i = 0; i < 3; i++)
-        G[o + c * 3 + i] = G[P + i] * L[c * 3] + G[P + 3 + i] * L[c * 3 + 1] + G[P + 6 + i] * L[c * 3 + 2] + (c === 3 ? G[P + 9 + i] : 0);
+      if (p < 0) for (i = 0; i < 12; i++) G[o + i] = L[i];
+      else {
+        var P = p * 12;
+        for (c = 0; c < 4; c++) for (i = 0; i < 3; i++)
+          G[o + c * 3 + i] = G[P + i] * L[c * 3] + G[P + 3 + i] * L[c * 3 + 1] + G[P + 6 + i] * L[c * 3 + 2] + (c === 3 ? G[P + 9 + i] : 0);
+      }
+      if (look && b === look.b && (look.yaw || look.pitch)) turn(G, o, v, look.yaw, look.pitch);
     }
+  }
+  // turn one posed bone (and so all that hangs on it) about its own joint: yaw left/right, then pitch up/down (the model faces +x, z up)
+  function turn(G, o, v, yaw, pitch) {
+    var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), i;
+    var px = G[o] * v[0] + G[o + 3] * v[1] + G[o + 6] * v[2] + G[o + 9], py = G[o + 1] * v[0] + G[o + 4] * v[1] + G[o + 7] * v[2] + G[o + 10], pz = G[o + 2] * v[0] + G[o + 5] * v[1] + G[o + 8] * v[2] + G[o + 11];
+    G[o + 9] -= px; G[o + 10] -= py; G[o + 11] -= pz;
+    for (i = 0; i < 12; i += 3) {
+      var x = G[o + i] * cp - G[o + i + 2] * sp, z = G[o + i] * sp + G[o + i + 2] * cp, y = G[o + i + 1];
+      G[o + i] = x * cy - y * sy; G[o + i + 1] = x * sy + y * cy; G[o + i + 2] = z;
+    }
+    G[o + 9] += px; G[o + 10] += py; G[o + 11] += pz;
+  }
+  // a moves file (export_anims.py): per clip and bone T, R, S keys -> the same [times, values] tracks the body json has
+  function moves(P, bones) {
+    return { head: P.head, clips: P.clips.map(function (c, k) {
+      var ab = P.part(k), dv = new Int16Array(ab.slice(0, ab.byteLength & ~1)), uv = new Uint16Array(dv.buffer), at = 0, out = [];
+      function tr(n, d) {
+        var cnt = uv[at++]; if (!cnt) return null;
+        var ts = Array.from(uv.subarray(at, at + cnt)), vs = new Float32Array(cnt * n); at += cnt;
+        for (var i = 0; i < cnt * n; i++) vs[i] = dv[at + i] / d; at += cnt * n;
+        return [ts, vs];
+      }
+      for (var b = 0; b < bones.length; b++) out.push({ t: tr(3, 4096), r: tr(4, 32767), s: tr(3, 4096) });
+      return { n: c.n, d: c.d, f: c.f || 1, bones: out };
+    }) };
   }
   function skin(G, S) {
     var P0 = S.P0, N0 = S.N0, BI = S.BI, BW = S.BW, P = S.P, N = S.N;
@@ -50,10 +92,10 @@
   }
   var VS = '#version 300 es\nin vec3 p; in vec3 n; in vec2 uv; uniform mat4 mvp; uniform mat3 nm; uniform mat4 bm; out vec3 vn; out vec2 vuv;\n' +
     'void main(){ vec4 w = bm * vec4(p, 1.0); vec3 m = mat3(bm) * n; gl_Position = mvp * vec4(w.y, w.z, w.x, 1.0); vn = nm * vec3(m.y, m.z, m.x); vuv = uv; }';
-  var FS = '#version 300 es\nprecision mediump float; in vec3 vn; in vec2 vuv; uniform sampler2D tex; uniform float cut; uniform float add; out vec4 o;\n' +
+  var FS = '#version 300 es\nprecision mediump float; in vec3 vn; in vec2 vuv; uniform sampler2D tex; uniform float cut; uniform float add; uniform vec3 rim; uniform float rx; out vec4 o;\n' +
     'void main(){ vec4 c = texture(tex, vuv); if (c.a < cut) discard; if (add > 0.5) { o = c; return; } vec3 N = normalize(vn);\n' +
-    ' float d = max(dot(N, normalize(vec3(0.35, 0.55, 0.75))), 0.0); float r = max(dot(N, normalize(vec3(-0.6, 0.2, -0.5))), 0.0);\n' +
-    ' vec3 l = vec3(0.42) + vec3(0.78) * d + vec3(0.25, 0.27, 0.35) * r; o = vec4(c.rgb * l, cut > 0.0 ? 1.0 : c.a); }';
+    ' float d = max(dot(N, normalize(vec3(0.35, 0.55, 0.75))), 0.0); float r = max(dot(N, normalize(vec3(rx, 0.2, -0.5))), 0.0);\n' +
+    ' vec3 l = vec3(0.42) + vec3(0.78) * d + rim * r; o = vec4(c.rgb * l, cut > 0.0 ? 1.0 : c.a); }';
   var ID4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   // armor is painted in this order (later covers earlier): shirt, legs, boots, chest, robe, wrists, gloves, belt, tabard
   var PAINT = [4, 7, 8, 5, 20, 9, 10, 6, 19];
@@ -86,7 +128,7 @@
     var gl = cv.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false });
     if (!gl) return null;
     var pr = gl.createProgram(); gl.attachShader(pr, sh(gl, gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl, gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
-    var U = {}; ['mvp', 'nm', 'bm', 'tex', 'cut', 'add'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+    var U = {}; ['mvp', 'nm', 'bm', 'tex', 'cut', 'add', 'rim', 'rx'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
     var loc = { p: gl.getAttribLocation(pr, 'p'), n: gl.getAttribLocation(pr, 'n'), uv: gl.getAttribLocation(pr, 'uv') };
     var st = { yaw: 0.25, dead: false, t0: performance.now(), want: null, busy: false, dirty: true },
       body = null, look = null, gtex = new Map(), idx = null, lidx = null, comp = document.createElement('canvas');
@@ -205,10 +247,94 @@
       }).catch(function (e) { if (window.console) console.warn('3D character:', e); st.have = want; })
         .then(function () { st.busy = false; if (cv.onready) cv.onready(); pump(); });
     }
-    var drag = null;
-    cv.addEventListener('pointerdown', function (e) { drag = e.clientX; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', function (e) { if (drag !== null) { st.yaw += (e.clientX - drag) * 0.012; drag = e.clientX; } });
-    cv.addEventListener('pointerup', function () { drag = null; });
+    var drag = null, moved = 0;
+    cv.addEventListener('pointerdown', function (e) { drag = e.clientX; moved = 0; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', function (e) { if (drag !== null) { moved += Math.abs(e.clientX - drag); st.yaw += (e.clientX - drag) * 0.012; drag = e.clientX; } });
+    cv.addEventListener('pointerup', function () { if (drag !== null && moved < 6 && LV) emote(); drag = null; });
+    // ---- the living character (c.live, Home) ----
+    var LV = null, calm = matchMedia('(prefers-reduced-motion: reduce)');
+    function files(kind) {   // the body's idle or emote moves; loaded once, the emotes only when first wanted
+      var B = body, k = 'mv' + kind; if (!B) return Promise.reject(new Error('no body'));
+      return B[k] || (B[k] = pack(base + 'b/' + B.rs + '.' + kind + '.bin').then(function (P) { return moves(P, B.meta.bones); }));
+    }
+    // clips played one after another (the dance has parts), each blending into the next
+    function start(list) { LV.now = { list: list, i: 0, t: performance.now(), rs: body.rs, fit: reach(list) }; }
+    // how far these moves reach (joints that carry skin, 16 looks per clip): the camera steps back for a jump or wide arms, so
+    // nothing leaves the picture. -> [top, and per joint and look its x, y] ; read in frame()
+    function reach(list) {
+      var B = body.meta.bones, S = body.S, T = new Float32Array(S.G.length), xy = [], top = -1e9;
+      if (!body.used) { var u = {}; for (var i = 0; i < S.BI.length; i++) if (S.BW[i]) u[S.BI[i]] = 1; body.used = Object.keys(u).map(Number); }
+      list.forEach(function (c) {
+        for (var n = 0; n < 16; n++) {
+          pose(B, 0, T, [{ c: c.bones, t: c.d * (n + 0.5) / 16, w: 1 }]);
+          body.used.forEach(function (b) {
+            var o = b * 12, v = B[b].v, p = [0, 1, 2].map(function (k) { return T[o + k] * v[0] + T[o + 3 + k] * v[1] + T[o + 6 + k] * v[2] + T[o + 9 + k]; });
+            xy.push(p[0], p[1]); top = Math.max(top, p[2]);
+          });
+        }
+      });
+      return { top: top, xy: xy };
+    }
+    function play(name) {
+      if (!LV || !body) return Promise.resolve(false);
+      return files('emote').then(function (mv) {
+        var l = mv.clips.filter(function (c) { return c.n === name; }); if (!l.length) return false;
+        start(l); if (name === 'wave') LV.next = 1;   // hello was said: the first click is the next one
+        return true;
+      }).catch(function () { return false; });
+    }
+    function emote() {
+      if ((LV.now && LV.now.emote && performance.now() - LV.now.t < 600)) return;
+      files('emote').then(function (mv) {
+        var names = ['wave', 'cheer', 'flex', 'laugh', 'roar', 'salute', 'dance'].filter(function (n) { return mv.clips.some(function (c) { return c.n === n; }); });
+        play(names[LV.next++ % names.length]).then(function (ok) { if (ok) { LV.now.emote = true; if (cv.onemote) cv.onemote(); } });
+      }).catch(function () {});
+    }
+    function live(opt) {
+      if (opt && opt.rim) st.rim = opt.rim;
+      if (LV) return;
+      LV = { now: null, next: 0, idle: performance.now() + 9000, mx: null, my: 0, seen: 0, yaw: 0, pitch: 0, last: 0 };
+      if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', function (e) { LV.mx = e.clientX; LV.my = e.clientY; LV.seen = performance.now(); }, { passive: true });
+    }
+    var ease = function (x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    // what lies over the standing pose right now -> [layers, head turn]
+    function acts(now) {
+      if (!LV || (calm.matches && !LV.now)) return [null, null];
+      var N = LV.now, layers = null, busy = 0;
+      if (N && N.rs !== body.rs) N = LV.now = null;
+      if (N) {
+        var c = N.list[N.i], t = now - N.t;
+        while (N && t >= c.d) {
+          if (N.i + 1 < N.list.length) { N.prev = c; N.i++; N.t += c.d; t -= c.d; c = N.list[N.i]; }
+          else { N = LV.now = null; st.dirty = true; LV.idle = now + 12000 + Math.random() * 8000; }
+        }
+        if (N) {
+          var first = !N.i, last = N.i === N.list.length - 1, w = Math.min(first ? ease(t / 260) : 1, last ? ease((c.d - t) / 320) : 1);
+          layers = []; busy = w;
+          if (N.prev && t < 180) layers.push({ c: N.prev.bones, t: N.prev.d, w: 1 }, { c: c.bones, t: t, w: ease(t / 180) });
+          else layers.push({ c: c.bones, t: t, w: w });
+        }
+      } else if (now > LV.idle) {
+        LV.idle = now + 12000 + Math.random() * 8000;
+        files('idle').then(function (mv) {
+          if (LV.now || !mv.clips.length) return;
+          var l = mv.clips.length > 1 ? mv.clips.filter(function (x) { return x !== LV.was; }) : mv.clips;   // never the same twice in a row
+          var sum = 0, r, i; l.forEach(function (x) { sum += x.f; }); r = Math.random() * sum;
+          for (i = 0; i < l.length - 1 && (r -= l[i].f) > 0; i++);
+          LV.was = l[i]; start([l[i]]);
+        }).catch(function () {});
+      }
+      // the head follows the mouse a little, then looks ahead again after 4 quiet seconds; never during a move
+      var dt = Math.min(100, now - (LV.last || now)) / 1000, ty = 0, tp = 0; LV.last = now;
+      var hb = body.mvidleHead; if (hb === undefined) { hb = body.mvidleHead = -1; files('idle').then(function (B) { return function (mv) { B.mvidleHead = mv.head; }; }(body)).catch(function () {}); }
+      if (LV.mx !== null && now - LV.seen < 4000 && drag === null && !calm.matches) {
+        var r = cv.getBoundingClientRect(), hx = r.left + r.width / 2, hy = r.top + r.height * 0.3;
+        var yaw = Math.atan((LV.mx - hx) / 420) - Math.atan2(Math.sin(st.yaw), Math.cos(st.yaw));
+        ty = Math.abs(yaw) > 1.9 ? 0 : Math.max(-0.6, Math.min(0.6, yaw)); tp = Math.max(-0.22, Math.min(0.22, (hy - LV.my) / 1400));
+      }
+      var k = 1 - Math.exp(-dt * 3.5); LV.yaw += (ty * (1 - busy) - LV.yaw) * k; LV.pitch += (tp * (1 - busy) - LV.pitch) * k;
+      return [layers, hb >= 0 ? { b: hb, yaw: LV.yaw, pitch: LV.pitch } : null];
+    }
     cv.addEventListener('pointercancel', function () { drag = null; });
     function draw(M, draws, texOf, pass) {
       gl.bindVertexArray(M.vao);
@@ -231,12 +357,13 @@
       requestAnimationFrame(frame);
       var w = cv.clientWidth, h = cv.clientHeight;
       if (!w || !h || !body || !look || st.off) return;
-      var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var still = calm.matches && !(LV && LV.now);   // (a clicked emote still plays)
       var dpr = Math.min(2, devicePixelRatio || 1);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       var meta = body.meta, S = body.S, G = S.G;
       if (!still || st.dirty) {
-        pose(meta.bones, still ? 0 : (st.at !== undefined ? st.at : (now - st.t0) % meta.anim), G); skin(G, S); st.dirty = false;
+        var ac = body.pbox ? acts(now) : [null, null];   // (the first frame is the plain pose: the camera is measured on it)
+        pose(meta.bones, still ? 0 : (st.at !== undefined ? st.at : (now - st.t0) % meta.anim), G, ac[0], ac[1]); skin(G, S); st.dirty = false;
         gl.bindBuffer(gl.ARRAY_BUFFER, body.M.buf.p); gl.bufferSubData(gl.ARRAY_BUFFER, 0, S.P); gl.bindBuffer(gl.ARRAY_BUFFER, body.M.buf.n); gl.bufferSubData(gl.ARRAY_BUFFER, 0, S.N);
       }
       gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -251,6 +378,7 @@
       // shrink the character (22 Dec, designer: Jun's Soul Harvester drove the fit and the body filled half the card). A weapon
       // may grow the view until the body is 70% of the card, reaching to 3% under the top edge; longer, its tip crops.
       if (!look.box) {
+        if (LV && LV.now) { pose(meta.bones, 0, G); st.dirty = true; }
         var u = body.pbox.slice(), wt = -1e9;
         look.parts.forEach(function (p) {
           var m = partM(p, G), q = p.M.bb, arm = p.at === 11 || p.at === 5 || p.at === 6; if (!q || q[0] > q[3]) return;
@@ -272,11 +400,23 @@
       // a helm or shoulder nearer the camera than the body's middle looks bigger: keep its top in view at any turn
       var r = Math.max(Math.abs(u[0]), Math.abs(u[3]), Math.abs(u[1]), Math.abs(u[4]));
       if (u[5] > b[5]) dist = Math.max(dist, r + (u[5] + H * 0.04 - cz) / Math.tan(fov / 2));
+      // a move that reaches out of the picture: step back while it plays, the feet stay where they are
+      if (LV) {
+        var F = LV.now && LV.now.fit, need = dist, tz = Math.tan(fov / 2), K = (b[2] - cz) / (dist * tz), pad = H * 0.09;
+        if (F) {
+          var cy0 = Math.cos(st.yaw), sy0 = Math.sin(st.yaw), far = 0;
+          for (var q0 = 0; q0 < F.xy.length; q0 += 2) { var X = cy0 * F.xy[q0 + 1] + sy0 * F.xy[q0], Z = cy0 * F.xy[q0] - sy0 * F.xy[q0 + 1]; far = Math.max(far, (Math.abs(X) + pad) / (tz * a) + Z); }
+          need = Math.max(dist, far, (F.top + pad * 1.6 - b[2]) / (tz * (1 - K)) + H * 0.15);
+        }
+        var zk = calm.matches ? 1 : 1 - Math.exp(-Math.min(100, now - (LV.zt || now)) / 110); LV.zt = now;
+        LV.zoom = (LV.zoom || 1) + (Math.min(1.55, need / dist) - (LV.zoom || 1)) * zk;
+        dist *= LV.zoom; cz = b[2] - K * dist * tz;
+      }
       // where the feet and the body's middle land on screen, for the page's ground shadow and glow (site.css --fy, --by)
       var tf = Math.tan(fov / 2), fy = Math.round((0.5 - (b[2] - cz) / (dist * tf) / 2) * 1000) / 10, by = Math.round((0.5 - ((b[2] + b[5]) / 2 - cz) / (dist * tf) / 2) * 1000) / 10;
       if (fy !== st.fy || by !== st.by) { st.fy = fy; st.by = by; cv.style.setProperty('--fy', fy + '%'); cv.style.setProperty('--by', by + '%'); }
       var c = Math.cos(st.yaw), s = Math.sin(st.yaw);
-      gl.useProgram(pr); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.tex, 0);
+      gl.useProgram(pr); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.tex, 0); gl.uniform3fv(U.rim, st.rim || [0.25, 0.27, 0.35]); gl.uniform1f(U.rx, st.rim ? 0.75 : -0.6);   // Home: lit by the scene's own light, at the right
       gl.uniformMatrix4fv(U.mvp, false, mul(persp(fov, a, 0.1, 100), [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, -cz, -dist, 1]));
       gl.uniformMatrix3fv(U.nm, false, [c, 0, -s, 0, 1, 0, s, 0, c]);
       var on = look.on, bt = function (d) { if (!on.has(d.geoset)) return null; return d.tex === 't1' ? (look.t1 || body.tex.t1) : d.tex === 't2' ? look.t2 : body.tex[d.tex]; };
@@ -296,7 +436,7 @@
     return {
       set: function (want) { st.want = JSON.parse(JSON.stringify(want)); st.dirty = true; pump(); },
       setYaw: function (y) { st.yaw = y; }, setTime: function (ms) { st.at = ms; st.dirty = true; },
-      ready: function () { return !!(look && !st.busy); },
+      ready: function () { return !!(look && !st.busy); }, live: live, play: play,
       destroy: function () { st.dead = true; }
     };
   }
