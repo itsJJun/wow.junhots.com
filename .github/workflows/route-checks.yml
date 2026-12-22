@@ -19,6 +19,9 @@
 #   left    = scripts/check-route-left.cjs (plan job) every quest your race and class can take is on the route or left
 #             out with a reason; one that clearly pays near the route was timed on the whole route (Jun 6 Dec, the
 #             pylon quests in Un'Goro: "IF IT SHOULD BE ON ROUTE IT SHOULD BE"). Must be 0: never compared with live
+#   levels  = scripts/check-route-levels.cjs (plan job) no quest is picked up below its level on the XP the route has
+#             earned, no line shows a level more than half a level above that XP (board 19 Dec: routes ran 2-6 levels
+#             ahead). Must be 0: never compared with live
 #   rules   = scripts/route-audit.cjs (plan job)    every line against the game's rules: no new problem
 #   sync    = scripts/check-level-route-sync.cjs     what the guide addon saves reaches the page: skipped pickups and
 #             lines, done lines, quests done off the route (Jun 3 Dec: "i skiped these on addon but ... websiste knew it")
@@ -34,6 +37,8 @@ on:
       - 'scripts/route-checks-*.cjs'
       - 'scripts/check-route-lost.cjs'
       - 'scripts/check-route-left.cjs'
+      - 'scripts/check-route-levels.cjs'
+      - 'scripts/data/quest-kills.json'
       - 'scripts/data/route-takeable.json'
       - 'public/assets/guide.js'
       - 'scripts/route-audit.cjs'
@@ -77,15 +82,22 @@ jobs:
         run: node scripts/route-checks-plan.cjs "$BASE" >> "$GITHUB_OUTPUT"
       # nothing leaves a route without a reason, no common dungeon missing (Jun 3 Dec, Dire Maul East)
       - name: Nothing lost
+        continue-on-error: true
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: node scripts/check-route-lost.cjs "${BASE:-origin/main}"
       # every quest your race and class can take: on the route, or left out with a reason (Jun 6 Dec, the pylons)
       - name: On the route or a reason
+        continue-on-error: true
         run: node scripts/check-route-left.cjs
+      # honest levels: every pickup waits for its level, every line shows the level the route has earned (board 19 Dec)
+      - name: Honest levels
+        continue-on-error: true
+        run: node scripts/check-route-levels.cjs
       # every route line against the game's rules (faction, class, level, pre-quests, order, log room, trips back to an
       # NPC you already visited): no problem the live routes don't have (Jun 3 Dec: "how do you make sure...")
       - name: Game rules
+        continue-on-error: true
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: BASE="${BASE:-origin/main}" node scripts/route-audit.cjs

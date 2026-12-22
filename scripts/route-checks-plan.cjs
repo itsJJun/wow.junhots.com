@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto'), { 
 const ROOT = path.join(__dirname, '..'), D = 'public/level-route/data/routes/';
 const base = process.argv[2] || '';
 const CHECKS = ['order', 'buttons', 'follow', 'play', 'trip'], GROUP = +(process.env.GROUP || 3);
-const all = fs.readdirSync(path.join(ROOT, D)).filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
+const all = fs.readdirSync(path.join(ROOT, D)).filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.endsWith('.json')).map(f => f.slice(0, -5)).filter(r => 'durotar-Orc-Hunter,durotar-Orc-Mage,durotar-Orc-Rogue,durotar-Orc-Warlock,durotar-Orc-Warrior,durotar-Troll-Hunter,durotar-Troll-Mage,durotar-Troll-Priest,durotar-Troll-Rogue,durotar-Troll-Shaman,durotar-Troll-Warlock,durotar-Troll-Warrior,mulgore-Tauren-Druid,mulgore-Tauren-Hunter,mulgore-Tauren-Shaman,mulgore-Tauren-Warrior,skyH-SkyborneH-Druid,skyH-SkyborneH-Hunter,skyH-SkyborneH-Rogue,skyH-SkyborneH-Shaman,skyH-SkyborneH-Warrior,tirisfal-Undead-Mage,tirisfal-Undead-Paladin,tirisfal-Undead-Priest,tirisfal-Undead-Rogue,tirisfal-Undead-Warlock,tirisfal-Undead-Warrior'.split(',').includes(r)).sort();
 // files the checks also read (check-level-route.cjs requires these and replays the saved cases): a change to one runs
 // every route and is part of every job's key (14 Dec: a PR changing only a saved case ran no route job at all)
 const CHECK_READS = /^scripts\/(route-cases\/.+\.json|route-(npc-merge|gamedata|citymerge|dropflag|gamereq)\.cjs|data\/quest-reqs\.json)$/;

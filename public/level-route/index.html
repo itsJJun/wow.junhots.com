@@ -130,7 +130,7 @@ a { color: var(--accent); }
 .wvc .wnx { fill: #f0a83a; stroke: #fff; stroke-width: 1.4; } .wvc .wnxl { fill: #ffd28a; font-weight: 700; font-size: 9px; stroke-width: 2.4px; }
 .wvc .wnar { fill: none; stroke: #f0a83a; stroke-dasharray: 5 3; stroke-linecap: round; } .wvc .wnah { fill: #f0a83a; }
 .ztitle { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); pointer-events: none; padding: 3px 14px; border-radius: 8px; background: rgba(24,21,17,.85); color: #f3ead9; font-weight: 700; font-size: 17px; letter-spacing: .02em; white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 700px) { .ztitle { top: 42px; font-size: 14px; max-width: 70%; } }
+@media (max-width: 700px) { .ztitle { top: 42px; font-size: 14px; max-width: 70%; } .map:has(.zsel) .ztitle { display: none; } }
 .wvc .wmel { fill: #9fd0ff; font-weight: 700; font-size: 9px; stroke-width: 2.4px; }
 @media (max-width: 900px) { .wvc { flex-direction: column; } .wvc svg { width: 100%; height: auto; } .wvm { padding: 6px; } }
 @media (max-width: 640px) { .wloc { display: none; } }

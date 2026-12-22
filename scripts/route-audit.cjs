@@ -126,7 +126,7 @@ function audit(R) {
     // every line: the same NPC (within 5 yd) on an earlier visit, ready by then
     const at = lines.map(i => { const s = st[i]; let hit = null;
       for (const e of vis) { if (e.lo >= v.lo) break;
-        for (let k = e.lo; k <= e.hi; k++) if (st[k].w && near(st[k].w, s.w, 5)) { const r = ready(s.q, e.hi); if (s.t === 'accept' ? r.acc && !logFull(e.hi, i) : r.tin) hit = e; break; } }
+        for (let k = e.lo; k <= e.hi; k++) if (st[k].w && near(st[k].w, s.w, 5)) { const to = st[k].t === 'train' ? k : e.hi, r = ready(s.q, to); if (s.t === 'accept' ? r.acc && !logFull(to, i) : r.tin) hit = { lo: e.lo, hi: to }; break; } }   // (a trainer line in the middle of another stop's lines: right there, not after them)
       return hit; });
     if (at.some(e => !e)) return;
     const a = wAt(v.lo, -1), b = wAt(v.hi, 1);

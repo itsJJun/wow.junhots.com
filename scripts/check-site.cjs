@@ -3245,6 +3245,9 @@ print(json.dumps([
         plus: [...document.querySelectorAll('.pin text')].map(e => e.textContent).filter(t => /^\+/.test(t)), two: document.querySelectorAll('.pin.later circle.two').length, bigTwo: document.querySelectorAll('.pin:not(.later) circle.two').length,
         here: document.querySelector('.stop.here .herebadge').textContent, hbg: getComputedStyle(document.querySelector('.stop.here .herebadge')).backgroundColor,
         small: [...document.querySelectorAll('.stop .where, .stop li small, .stop li.npch')].map(e => parseFloat(getComputedStyle(e).fontSize)).filter(v => v < 12).length }; });
+    // (no two pins that close on the first map of this route: look on the maps of its other parts)
+    for (let k = 1; !l.two && k < 40; k++) { const m = await pg.evaluate(k => { const t = [...document.querySelectorAll('#tabs [data-ch]')], b = [...document.querySelectorAll('[data-band]')]; if (k < t.length) t[k].click(); else if (k - t.length + 1 < b.length) b[k - t.length + 1].click(); else return null;
+      return { plus: [...document.querySelectorAll('.pin text')].map(e => e.textContent).filter(t => /^\+/.test(t)), two: document.querySelectorAll('.pin.later circle.two').length, bigTwo: document.querySelectorAll('.pin:not(.later) circle.two').length }; }, k); if (!m) break; l.two = m.two; l.bigTwo += m.bigTwo; l.plus.push(...m.plus); }
     !l.plus.length && l.two && !l.bigTwo ? ok('routelook', '/level-route/', `no "+N" on the map, ${l.two} pins with a second one behind`) : fail('routelook', '/level-route/', 'map: ' + JSON.stringify([l.plus, l.two, l.bigTwo]));
     l.here === 'You are here' && /rgba\(0, 0, 0, 0\)|transparent/.test(l.hbg) && !l.small ? ok('routelook', '/level-route/', '"You are here" in words, small lines 12 px or more') : fail('routelook', '/level-route/', JSON.stringify([l.here, l.hbg, l.small]));
     const c = await pg.evaluate(() => {
@@ -3270,11 +3273,13 @@ print(json.dumps([
     f.stops > 500 && f.drop && !f.run.length && !f.empty.length && !f.tall.length && !f.edge ? ok('routelook', '/level-route/', `new visitor, ${f.stops} stops: every number on one line, titles on one edge, none called done (${f.drop} wait for a drop)`) : fail('routelook', '/level-route/', 'new visitor: ' + JSON.stringify(f).slice(0, 400));
     await cx.close();
     // the map's own buttons, zone list and zone name never lie on each other (1100 px: "+" was under the zone list)
-    for (const w of [1440, 1100, 980, 820]) {
+    // (and on a narrow map or a phone the name is left out where the list says it: it lay on pin 26 in Durotar, board 22 Dec)
+    for (const w of [1440, 1100, 980, 820, 390]) {
       const c2 = await browser.newContext({ viewport: { width: w, height: 850 } }), p2 = await c2.newPage(); await p2.goto(BASE + 'level-route/', { waitUntil: 'load' });
       await until(p2, () => p2.evaluate(() => !!document.querySelector('#mapbox .zbar') && !!document.querySelector('.stop.here')), 15000);
       const hit = await p2.evaluate(() => { const r = [...document.querySelectorAll('#mapbox .ztitle, #mapbox .zsel, #mapbox .zbar button')].map(e => [e.className || e.textContent, e.getBoundingClientRect()]).filter(e => e[1].width), m = document.querySelector('#mapbox .map').getBoundingClientRect(), o = [];
-        r.forEach((a, i) => { if (a[1].left < m.left || a[1].right > m.right) o.push(a[0] + ' off the map'); r.slice(i + 1).forEach(b => { if (a[1].left < b[1].right - .5 && b[1].left < a[1].right - .5 && a[1].top < b[1].bottom - .5 && b[1].top < a[1].bottom - .5) o.push(a[0] + ' on ' + b[0]); }); }); return o; });
+        r.forEach((a, i) => { if (a[1].left < m.left || a[1].right > m.right) o.push(a[0] + ' off the map'); r.slice(i + 1).forEach(b => { if (a[1].left < b[1].right - .5 && b[1].left < a[1].right - .5 && a[1].top < b[1].bottom - .5 && b[1].top < a[1].bottom - .5) o.push(a[0] + ' on ' + b[0]); }); });
+        if (m.width < 700 && r.some(e => e[0] === 'zsel') && r.some(e => e[0] === 'ztitle')) o.push('the zone name twice'); return o; });
       hit.length ? fail('routelook', '/level-route/', w + ' px, map: ' + hit.join(', ')) : ok('routelook', '/level-route/', w + ' px: map buttons, zone list and zone name clear of each other');
       await c2.close();
     }
