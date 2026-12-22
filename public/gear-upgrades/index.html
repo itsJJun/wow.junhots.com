@@ -2942,7 +2942,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   // AH prices: the shared store does the reading (any page's loader); this page re-prices everything when it changes
   if (window.WFAH) WFAH.on((rec, err, name) => {
     const m = $("msg"); if (!m) return;
-    if (err) { freeAh(); m.className = "msg err"; m.textContent = "Couldn't read " + (name || "that file") + ": " + err.message; return; }
+    if (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } m.className = "msg err"; m.textContent = "Couldn't read " + (name || "that file") + ": " + err.message; return; }
     Promise.resolve(sfxRead).then(() => { const was = holdAh; holdAh = false; if (applyAH(rec) || was) { for (const k in byId) delete byId[k]; changed(); } });
     if (name && rec && !/site scan/i.test(name)) { m.className = "msg"; m.textContent = "Loaded " + Object.keys(rec.p).length.toLocaleString() + " prices from " + name + ". Prices updated."; }
   });
@@ -2954,12 +2954,12 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   $("gearreset").onclick = () => { S.gear = null; S.got = {}; S.prof = {}; changed(); showGearState(); };
 
   // prices first (22 Dec): the page's built-in scan is weeks old, so nothing is drawn with it while today's prices are on their way
-  // (site.js wsAhFed). It draws once they are read, or with the built-in ones when none come: after 8 s, 2.5 s when the
-  // prices kept from your last visit are under a day old.
+  // (site.js wsAhFed). It draws once they are read, or, while they can't be reached, with the ones kept from your last
+  // visit when those are under a day old.
   let holdAh = true;
   const freeAh = () => { if (holdAh) { holdAh = false; render(); } };
-  setTimeout(freeAh, AHREC && Date.now() / 1000 - AHREC.scan < 86400 ? 2500 : 8000);
-  const askAh = () => Promise.resolve(window.wsAhFed).then(got => { if (!got || (AHREC && AHREC.at >= performance.timeOrigin)) Promise.resolve(sfxRead).then(freeAh); });   // (or they were read before this ran)
+  const freeSfx = () => Promise.resolve(sfxRead).then(freeAh);
+  const askAh = () => { if (!window.wsAhReady) return freeAh(); wsAhReady(freeSfx, () => AHREC ? AHREC.scan : 0); wsAhFed.then(got => { if (got && AHREC && AHREC.at >= performance.timeOrigin) freeSfx(); }); };   // (or they were read before this ran)
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);   // (its data may arrive after the page is ready)
   let forced = false;
   function changed() { fixProfile(); setSlotNames(); POOL = null; optCache.clear(); for (const k in wCache) delete wCache[k]; forced = false; save(); renderChar(); renderSrc(); renderNotes(); render(); }

@@ -656,13 +656,13 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <link rel="preload" as="image" href="/assets/home/art-gold.webp" fetchpriority="high">
 <div class="ws-headart" style="--art:url(/assets/home/art-gold.webp)" aria-hidden="true"></div>
 
-<div class="wrap ws-wait">
+<div class="wrap ws-wait ws-wait-ah">
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="30" height="30"></span><div><h1>Farm finder</h1><p class="ws-pl wf-lead">Monsters worth killing for gold: what they drop, how often, and what it sells for.</p></div></header>
 
 <ol class="wf-start"><li>Set your level</li><li>Open a monster</li><li>Farm it, sell on the auction house</li></ol>
 
 <section class="card" id="topSec">
-  <p class="wf-answer" id="answer">Loading…</p>
+  <p class="wf-answer" id="answer" style="visibility:hidden">&nbsp;</p>
   <div class="bar" data-ws-later>
     <label>Level <input type="number" id="lvA" min="1" max="63"> to <input type="number" id="lvB" min="1" max="63"></label>
     <label>Zone <select id="zone"><option value="">All zones</option></select></label>
@@ -716,7 +716,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function loadMarket() {
     if (!window.wsRaw || !window.wsHist) { MK = { none: 1 }; render(); return; }
     const hs = window.wsHouse ? wsHouse.get() : 'us-113';
+    MK = null; if (D) render();
+    // (nothing is ranked before both are in: an item only counts at its auction price when it is known to sell)
     Promise.all([wsRaw(hs), wsHist(hs), window.wsHouseLabel ? wsHouseLabel(hs) : Promise.resolve('')]).then(r => {
+      if (window.wsHouse && hs !== wsHouse.get()) return;
       MK = { raw: r[0], hist: r[1], label: r[2], house: hs, region: hs.split('-')[0], neutral: /-(116|117|118|121|125)$/.test(hs) };
       CACHE = {}; render();
     }).catch(() => { MK = { none: 1 }; render(); });
@@ -733,7 +736,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function worth(id) {
     if (CACHE[id]) return CACHE[id];
     const it = itemOf(id), vend = it[3] || 0, bop = it[5] & 1;
-    const tsm = MK && MK.region && D.tsm[MK.region] ? D.tsm[MK.region][id] : null;
+    const tsm = MK && MK.region && D.tsm[MK.region] && (!window.wsPxState || wsPxState() === 'none') ? D.tsm[MK.region][id] : null;
     const t = MK && MK.raw && window.WSTREND ? WSTREND.of(MK.raw, MK.hist, id, tsm) : null;
     // the lower of now and its usual price: one overpriced listing (often the only one of a rare recipe) must not count
     let price = t ? (t.now && t.usual ? Math.min(t.now, t.usual) : t.now || t.usual) : null, thin = '';
@@ -892,7 +895,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   }
   function render() {
     if (!D) return;
-    document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait'));   // page jumps (site speed, 6 Dec): the controls and list show at once, with their data
+    // page jumps (site speed, 6 Dec): the list shows with its data, today's prices and what sells (22 Dec: nothing is ranked before those are in)
+    document.querySelector('.wrap').classList.toggle('ws-wait', !MK);
     VER++; defaults();
     $('lvA').value = S.a; $('lvB').value = S.b; $('q').value = S.q || ''; chips();
     const list = D.m.filter(matches);
@@ -901,12 +905,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     // gold you can count on first; with Rares on, the most gold first. The line above always names the first row.
     list.sort((a, b) => (S.rare ? 0 : steady(b) - steady(a)) || b._pk - a._pk);
     const n = Math.min(shown, list.length);
-    $('rows').innerHTML = list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
-    $('moreBtn').hidden = list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
+    $('rows').innerHTML = !MK ? '' : list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
+    $('moreBtn').hidden = !MK || list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
     $('sum').textContent = list.length ? list.length + (S.rare ? ' · most gold first' : ' · steady gold first') : '';
     const top = list[0], ans = $('answer');
-    if (!MK) ans.innerHTML = '<span>Loading prices…</span>';
+    ans.style.visibility = MK ? '' : 'hidden';   // (its line keeps its place)
+    if (!MK) ans.innerHTML = '<span>&nbsp;</span>';
     else if (MK.none || !MK.raw) ans.innerHTML = '<span>Hourly prices are not available right now, so only vendor prices are counted.</span>';
+    else if (!MK.hist) ans.innerHTML = '<span>What sells can\'t be reached right now, so only vendor prices are counted.</span>';
     else ans.innerHTML = '<span>' + (top ? (S.q ? 'Best for "' + esc(S.q) + '"' : steady(top) && !S.rare ? 'Best steady gold' : 'Most gold') + ' at level ' + S.a + '-' + S.b + (S.rare ? ', rares included' : '') + ': <b>' + esc(top[1]) + '</b> in ' + esc((D.z[top[4]] || [''])[0]) + ', ' + coin(top._pk) + ' per kill.' : 'No monsters match.') + '</span>';
     ans.className = 'wf-answer' + (top && MK && MK.raw ? ' good' : '');
     const t = MK && MK.raw ? new Date(MK.raw.asOf * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';

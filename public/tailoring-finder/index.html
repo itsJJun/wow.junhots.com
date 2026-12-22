@@ -50,7 +50,7 @@ button, select { font: 600 12px var(--body); }
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 4px; border-radius: 74px; border: 1px solid currentColor; white-space: nowrap; }
 .mv { display:inline-block; font-size:11px; font-weight:700; padding:2px 5px; border-radius:4px; white-space:nowrap; }
-.mv.sell { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); } .mv.slow { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); } .mv.stuck { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); } .mv.new, .mv.none, .mv.few, .mv.zero { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
+.mv.sell { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); } .mv.slow { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); } .mv.stuck { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); } .mv.new, .mv.none, .mv.load, .mv.few, .mv.zero { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
 .mvbox { margin: 0 0 7px; padding: 6px 7px; border: 1px solid var(--line); border-radius: 8px; }
 .stats { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(142px, 100%), 1fr)); gap: 6px 11px; margin: 6px 0 2px; }
 .stats .l { font-size:11px; color: var(--muted); } .stats .v { font-weight:600; font-size:13px; } .stats .s { font-size:11px; color: var(--muted); }
@@ -1422,18 +1422,22 @@ const MKT = (function () {
   function tsmOf(id) {
     const n = OURS && window.wsTsm ? wsTsm(OURS, id) : null, t = TSM[id] || [];
     if (n) return n.spd > 0 || n.sr > 0 ? { sr: n.sr !== null ? n.sr : t[0] > 0 ? t[0] : null, spd: n.spd, avg: n.avg } : null;   // (sr null: how many sell per day is known, the share of listings isn't)
-    return !(OURS && window.wsHasTsm && wsHasTsm(OURS)) && (t[0] > 0 || t[1] > 0) ? { sr: t[0], spd: t[1], avg: null } : null;
+    return builtTsm() && (t[0] > 0 || t[1] > 0) ? { sr: t[0], spd: t[1], avg: null } : null;
   }
+  // the numbers built into the page only count where there are no prices to be had at all (a copy of the site on your own computer)
+  const builtTsm = () => !(OURS && window.wsHasTsm && wsHasTsm(OURS)) && !(window.wsPxState && wsPxState() !== "none");
+  // are its sales known at all? Until they are, no craft is "best" and none is called "may not sell"
+  const salesIn = () => histIn && (builtTsm() || !!(OURS && window.wsHasTsm && wsHasTsm(OURS)));
   // Sales on your own auction house, from Blizzard's hourly data (site.js wsHist / wsSales: listings gone while they
   // still had 2+ hours left count as sold), once 3 full days are counted. TSM until then.
   let OURS = null;
-  const hookHist = () => { if (window.wsHist) wsHist().then(h => { if (h) OURS = h; }).catch(() => {}).then(() => { const was = holdAh; histIn = true; go(); if (OURS && !was) render(); }); else { histIn = true; go(); } };
+  const hookHist = () => { if (window.wsDays) wsDays(null, h => { if (h) OURS = h; if (h === undefined) histLate = true; else histIn = true; const was = holdAh; go(); if (!was) render(); }); else { histIn = true; go(); } };
   // prices first (22 Dec, like Profession leveling): nothing is ranked with the page's own prices of 22 Nov while today's are on their
-  // way (site.js wsAhFed, wsHist). It draws once both are read, or with its own when none come, after 8 s at most.
-  let tagK = "", holdAh = true, ahIn = false, histIn = false;
-  const freeAh = () => { if (holdAh) { holdAh = false; render(); } }, go = () => { if (ahIn && histIn) freeAh(); };
-  setTimeout(freeAh, 8000);
-  const askAh = () => Promise.resolve(window.wsAhFed).then(got => { if (!got) { ahIn = true; go(); } });
+  // way (site.js wsAhFed, wsDays). It draws once today's are read; the sales behind them fill in when they take longer.
+  let tagK = "", holdAh = true, ahIn = false, histIn = false, histLate = false;
+  const freeAh = () => { if (holdAh) { holdAh = false; render(); } }, go = () => { if (ahIn && (histIn || histLate)) freeAh(); };
+  const ahNow = () => { ahIn = true; go(); };
+  const askAh = () => window.wsAhReady ? wsAhReady(ahNow, () => market.scan) : ahNow();
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", hookHist); else setTimeout(hookHist, 0);   // site.js runs after this page's script
   function oursOf(id) { const x = OURS && window.wsSales(OURS, id); return x && x.days >= 3 ? { sr: x.sr, spd: x.spd, avg: null, src: "bliz", days: x.days } : null; }
@@ -1455,11 +1459,12 @@ const MKT = (function () {
   // We compare the latest full scan with earlier ones, scaled by how much the whole AH grew (mk), because
   // listings everywhere have been climbing since launch. Must match buildTrend() in refresh.py.
   const TSM_AT = BUILTIN.tsmAt || null;
-  const MV = { sell: ["Selling", 3], slow: ["Slow", 2], new: ["New", 1], few: ["Unsure", 0.5], none: ["No data", 0], zero: ["No sales", 0], stuck: ["Stuck", -1] };
+  const MV = { sell: ["Selling", 3], slow: ["Slow", 2], new: ["New", 1], few: ["Unsure", 0.5], none: ["No data", 0], zero: ["No sales", 0], load: ["Loading", 0], stuck: ["Stuck", -1] };
   function dayName(d) { const dt = new Date(2020, 0, 1 + d); return dt.toLocaleDateString(undefined, { day: "numeric", month: "short" }); }
   const pct = r => Math.round(Math.abs(r - 1) * 100) + "%";
   function moving(id) {
     const loc = movingLocal(id), t = saleOf(id);
+    if (!t && !salesIn()) return { k: histIn ? "none" : "load", local: loc, why: histIn ? "Sales numbers can't be reached right now." : "Its sales are still loading." };
     // nobody recorded a sale: our own count of the week is all there is, and it can include listings taken down (site.js wsGone)
     if (!t && OURS && window.wsHasTsm && wsHasTsm(OURS)) {
       const g = window.wsGone(OURS, id), L = g.last, n = L.map(d => fmtN(d[1])), w = L.length > 1 ? dayName(L[0][0]) + " to " + dayName(L[L.length - 1][0]) : L.length ? dayName(L[0][0]) : "";
@@ -1507,7 +1512,7 @@ const MKT = (function () {
   }
   // A craft is only "best" when its sales are known (22 Dec, board): no recorded sale, or Stuck, and it may not sell at all
   const known = x => !!x.mv.tsm && x.mv.k !== "stuck";
-  const risky = x => (S.sort === "ah" ? x.pAH > 0 : x.bestWay === "AH" && x.best > 0) && !known(x);
+  const risky = x => (S.sort === "ah" ? x.pAH > 0 : x.bestWay === "AH" && x.best > 0) && salesIn() && !known(x);
   const mvPill = mv => '<span class="mv ' + mv.k + '" title="' + esc(mv.why) + '">' + MV[mv.k][0] + '</span>';
   const bbbUrl = r => "https://bootybaybroker.com/forever/item/" + r.id + "/" + r.n.toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   // its usual price here: the middle of the last 7 days' usual prices (3+ days needed), as on the item pages
@@ -1570,7 +1575,7 @@ const MKT = (function () {
     const more = "Prices from " + (market.items ? (/site scan/i.test(market.name || "") ? "the latest scan of the " + (window.wsSiteName ? wsSiteName() : "Horde auction house") : "your Auctionator scan") : "the built-in Auctionator scan of the Horde auction house, PvP realm") + ": <b>" + d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + "</b> (" + ago + ")" + (market.realm ? ", ruleset " + esc(market.realm) : "") +
       (market.items ? (hrs > 12 ? ' These prices are old.' : "") : (window.wfStale ? wfStale(market.scan, 7, "These prices are") : "")) +
       (oursOf(4306) ? '. Sale rates: <b>your auction house</b>, from Blizzard\'s hourly data, last ' + oursOf(4306).days + ' days' :
-      '. Sale rates: TradeSkillMaster, <b>' + (OURS && wsTsm(OURS, 4306) ? new Date((wsTsm(OURS, 4306).day * 86400 + 1577836800) * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" }) : TSM_AT ? new Date(TSM_AT.replace(" ", "T") + (/Z|[+-]\d\d:?\d\d$/.test(TSM_AT) ? "" : "Z")).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "not loaded") + '</b>' +
+      '. Sale rates: TradeSkillMaster, <b>' + (OURS && wsTsm(OURS, 4306) ? new Date((wsTsm(OURS, 4306).day * 86400 + 1577836800) * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" }) : TSM_AT && builtTsm() ? new Date(TSM_AT.replace(" ", "T") + (/Z|[+-]\d\d:?\d\d$/.test(TSM_AT) ? "" : "Z")).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "not loaded") + '</b>' +
       (OURS && window.wsSales(OURS, 0).since ? ' (your auction house\'s own sales take over after 3 full days of counting)' : '')) +
       '';
     const e = document.createElement("i"); e.innerHTML = more;   // where prices and sale rates come from: on hover
@@ -1628,6 +1633,7 @@ const MKT = (function () {
   }
 
   function renderPicks(rows) {
+    if (!salesIn()) { $("picks").innerHTML = '<div class="card muted">' + (histIn ? "What sells can't be reached right now, so there is no top three. The prices below are today's." : "Loading what sells…") + '</div>'; return; }
     const top = rows.filter(x => x.best !== null && x.best > 0 && !PARTS.has(x.r.id) && (x.bestWay !== "AH" || known(x))).sort((a, b) => b.best - a.best).slice(0, 3);
     if (!top.length) { $("picks").innerHTML = '<div class="card muted">' + (rows.some(x => x.best > 0 && x.bestWay === "AH") ? "No profit from crafts that are known to sell. The ones below may not sell: no sales seen, or too many listed." : "Nothing in this filter makes a profit at these prices. Try more " + PROFS[S.prof].tl.toLowerCase() + " types, or load newer prices.") + '</div>'; return; }
     $("picks").innerHTML = top.map((x, i) => {
@@ -1797,7 +1803,7 @@ const MKT = (function () {
     } else lh += '<p class="muted small">Every material here comes from a vendor, so there\u2019s no AH price to watch.</p>';
     const loseBelow = Math.ceil((x.cost + dep) / (1 - cut)), vendBelow = Math.ceil((r.s + dep) / (1 - cut));
     lh += '<div class="alarmrow"><span>AH sale loses money below <b>' + coin(loseBelow) + '</b></span>' + (r.s > x.cost ? '<span>Vendor pays more if the AH price is below <b>' + coin(vendBelow) + '</b></span>' : '') +
-      (x.ah !== null ? '<span>' + (x.sell < x.ah ? 'Usual price: ' : 'Now: ') + coin(x.sell) + ' ' + (x.sell < loseBelow ? '<span class="pill bad">AH loses money</span>' : (r.s > x.cost && x.sell < vendBelow) ? '<span class="pill warn">vendor pays more</span>' : !known(x) ? '<span class="pill warn">may not sell</span>' : '<span class="pill good">list on AH</span>') + '</span>' : '') + '</div>';
+      (x.ah !== null ? '<span>' + (x.sell < x.ah ? 'Usual price: ' : 'Now: ') + coin(x.sell) + ' ' + (x.sell < loseBelow ? '<span class="pill bad">AH loses money</span>' : (r.s > x.cost && x.sell < vendBelow) ? '<span class="pill warn">vendor pays more</span>' : salesIn() && !known(x) ? '<span class="pill warn">may not sell</span>' : '<span class="pill good">list on AH</span>') + '</span>' : '') + '</div>';
     const ids = [r.id].concat(planIds(r)).filter((v, i, a) => a.indexOf(v) === i && (scanPrice(v) !== null || vendorBuy(v) === null || S.ovr[v] !== undefined));
     let eh = '<h3>Your prices</h3><p class="muted small" style="margin-bottom:6px">Seen a different price in game? Type it here (silver and copper). Press Enter to update. Loading a new scan clears these.</p><div class="edit">' +
       ids.map(id => {
@@ -2046,7 +2052,7 @@ const MKT = (function () {
       try {
         market = parseAuctionator(new Uint8Array(rd.result)); market.name = f.name; S.ovr = {}; save(); ahIn = true; if (holdAh) go(); else render();
         if (!/site scan/i.test(f.name)) showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Rankings updated.", true);
-      } catch (err) { ahIn = true; go(); showMsg("Couldn't read that file: " + err.message, false); }
+      } catch (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(ahNow); else ahNow(); } showMsg("Couldn't read that file: " + err.message, false); }
     };
     rd.readAsArrayBuffer(f);
   }

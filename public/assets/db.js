@@ -133,6 +133,12 @@
     var k = histIds.join();
     return PRH[k] || (PRH[k] = Promise.all([PR, window.wsHist ? wsHist(null, histIds) : null]).then(function (r) { return r[0] ? { raw: r[0].raw, hist: r[1] } : false; }).catch(function () { return false; }));
   }
+  // draw(P) as soon as today's prices are in; the days behind them, when they take longer, with a second draw
+  function pricesFirst(histIds, draw) {
+    var full = false;
+    prices(histIds).then(function (P) { full = true; draw(P); });
+    if (histIds) prices().then(function (P) { if (P) setTimeout(function () { if (!full) draw(P); }, 1500); });
+  }
   function nowPrice(P, id) { var r = P && P.raw && P.raw.items[String(id)]; return r ? r[0] : null; }
   // what selling one brings: today's cheapest listing, or its usual price when that listing stands above it (one lone listing
   // is no price: 22 Dec, board). -> {c, now, us} or null. sure(): are its sales known? (site.js wsSells; null = can't tell)
@@ -270,8 +276,8 @@
     if (x.bd === 1 || x.bd === 4) return '';   // binds when picked up: never on the auction house (the tooltip says so)
     var id = String(x.id), t = P && window.WSTREND ? WSTREND.of(P.raw, P.hist, id) : null;
     var head = '<span class="hd-k">' + esc(houseName()) + (P && P.raw ? ' <i>· ' + ago(P.raw.asOf) + '</i>' : '') + '</span>';
-    if (P === null) return '<div class="hd-pp">' + head + '<p class="hq-q">Loading prices…</p></div>';
-    if (!P) return '<div class="hd-pp">' + head + '<p class="hd-none">Prices can\'t be reached right now.</p></div>';
+    if (P === null) return '<div class="hd-pp ws-load">' + head + '<p class="hq-q">Loading prices…</p></div>';
+    if (!P) return '<div class="hd-pp">' + head + '<p class="hd-none">Today\'s prices can\'t be reached right now.</p></div>';
     if (!t || (!t.now && !(t.pts && t.pts.length))) return '<div class="hd-pp">' + head + '<p class="hd-none">None listed in the last 14 days.</p></div>';
     var chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
     return '<div class="hd-pp">' + head +
@@ -537,7 +543,7 @@
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever · jjWoW';
     wireFind(); wireMore();
-    prices([x.id]).then(function (P) {
+    pricesFirst([x.id], function (P) {
       var pe = document.getElementById('hdPrice'); if (pe) pe.innerHTML = pricePanel(x, P);
       if (!P || !document.querySelector('[data-rc]')) return;
       recipeIdx().then(function (RX) {   // cost to make it now
@@ -629,8 +635,8 @@
     });
     var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
     // a total of 0 only because nothing has a price is no total (board 5 Dec)
-    if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Load AH prices to see the cost.') + '</p>';
-    else out += '<div class="hd-ctot"><span>' + (known ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '…' : coin(total)) + '</b></div>';
+    if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Today\'s prices can\'t be reached right now.') + '</p>';
+    else out += '<div class="hd-ctot"><span>' + (known || P === null ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '<span class="ws-load">…</span>' : coin(total)) + '</b></div>';
     var n = (r.it && r.it[4]) || 1, ven = r.isell ? r.isell * n : 0, at = r.it && P && !r.ibop ? sellAt(P, r.it[0]) : null, sell = at && at.c, back = sell ? Math.floor(sell * n * 0.95) : 0;
     var made = n > 1 ? ' (' + n + ' made)' : '';
     if (r.ibop) out += '<p class="hd-none">' + esc(r.it[1]) + ' binds when picked up: it can\'t go on the auction house.</p>';
@@ -747,12 +753,12 @@
     }
     document.title = r.n + ' · ' + (PROF[r.p] || '') + ' recipe · WoW Forever · jjWoW';
     wireFind(); wireMore();
-    Promise.all([prices(r.it && !r.ibop ? [r.it[0]] : null), recipeIdx()]).then(function (res) {
-      var P = res[0];
-      document.getElementById('hdCost').innerHTML = costPanel(r, P, res[1]);
+    var RXN = recipeIdx();
+    pricesFirst(r.it && !r.ibop ? [r.it[0]] : null, function (P) { RXN.then(function (RX) {
+      var hc = document.getElementById('hdCost'); if (!hc) return; hc.innerHTML = costPanel(r, P, RX);
       var pp = document.getElementById('hdPat');
       if (pp && r.how && r.how.it && !r.how.bop) { var v = nowPrice(P, r.how.it[0]); pp.innerHTML = v ? '<span class="hd-ahl">on the auction house</span><span class="hd-ahs" title="On the auction house">AH</span> ' + coin(v) : ''; }
-    });
+    }); });
     var you = function () {
       if (!GAME) return;
       var pr = GAME.recipes[PROF[r.p]] || GAME.recipes[PROF[r.p] === 'Mining' ? 'Smelting' : ''] || null, s = GAME.skills[PROF[r.p]];
@@ -1282,7 +1288,7 @@
       if (!x) { el.innerHTML = '<p class="hp-wait">Nothing with the number ' + esc(id) + '.</p>'; return; }
       el.innerHTML = hpCard(x); el.setAttribute('aria-label', x.n); el.scrollTop = 0;
       if (!wasOpen) el.focus({ preventScroll: true });
-      prices([x.id]).then(function (P) {   // (no price: one faint line, never an empty box; prices not reachable: nothing)
+      pricesFirst([x.id], function (P) {   // (no price: one faint line, never an empty box; prices not reachable: nothing)
         var pe = el.querySelector('.hp-price'); if (!pe || n !== HPN || !P) return;
         pe.innerHTML = nowPrice(P, x.id) ? pricePanel(x, P) : '<p class="hp-np">No auction price yet</p>';
       });
