@@ -37,7 +37,7 @@
     "date": "2026-12-22",
     "kind": "fix",
     "title": "Long lists and small cards read easier",
-    "text": "A long list fades at its end instead of stopping in the middle of a row. Flips and deals shows one fact per line, and the Top button keeps off the prices while you read down.",
+    "text": "A long list fades at its end instead of stopping in the middle of a row. Flips and deals shows one fact per line, and the Top button is a slim strip under the rows, so it never covers a price. On the Gathering map every herb and ore name is whole.",
     "link": "/vendor-flips/",
     "linkText": "Open Flips and deals"
   },

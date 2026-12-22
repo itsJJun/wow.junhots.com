@@ -45,7 +45,7 @@ html.ws-site #tiles div.tile:first-child { border-left: 0 !important; }
 .mc { background: var(--raised); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; display: grid; grid-template-columns: 28px 1fr auto; gap: 1px 8px; align-items: center; }
 .mc img { width: 28px; height: 28px; border-radius: 5px; box-shadow: 0 0 0 1px var(--line2); grid-row: span 2; }
 .mc .nm { font-weight: 600; font-size: 13px; }
-.mc .meta { font-size: 11.5px; line-height: 17px; min-height: 34px; color: var(--muted); }
+.mc .meta { font-size: 11.5px; line-height: 17px; min-height: 34px; color: var(--muted); } .mc .meta .mkt { vertical-align: top; }
 .mc .rt { text-align: right; grid-row: span 2; display: grid; gap: 2px; justify-items: end; }
 .mc .pr { font: 600 12px var(--mono); color: var(--ink); }
 .mc .det { grid-column: 1 / -1; font-size: 13px; line-height: 1.55; color: color-mix(in srgb, var(--ink) 86%, var(--muted)); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -936,15 +936,16 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   const loadTr = () => { if (!window.wsRaw || !window.wsHist || !window.WSTREND || !window.wsHouse) return; const hs = wsHouse.get(); Promise.all([wsRaw(hs), wsHist(hs)]).then(r => { if (r[0]) { TR = { raw: r[0], hist: r[1] }; MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.vs !== null ? t.vs : null; }); drawChart(); render(); } }).catch(() => {}); };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadTr); else setTimeout(loadTr, 0);
   addEventListener('ws-house', loadTr);
-  function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual', true) + ' ' : '') + (t.vs >= 10 && MKT.mat(id).k === 'buy' ? '<b class="rs">rising soon</b>' : WSTREND.spark(t.pts, 44, 14)) + '</span>' : ''; }
+  // (a bolt's tag goes by its cloth: a dear bolt beside "Buy now" says to buy the cloth, 22 Dec)
+  function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual', true) + ' ' : '') + (t.vs >= 10 && MKT.mat(id).k === 'buy' ? '<b class="rs">rising soon</b>' : t.vs >= 10 && D.mats[id].of && MKT.mat(id).label === 'Buy now' ? '<b class="rs">buy the cloth</b>' : WSTREND.spark(t.pts, 44, 14)) + '</span>' : ''; }
   function card(id) {
     const s = MKT.mat(id), m = D.mats[id], h = (m.h || []).filter(r => r[1] > 1), last = h[h.length - 1];
     const bar = (lbl, v, cls) => '<span' + (cls ? ' title="The last few days\' pace carried on: a direction, not a forecast"' : '') + '>' + lbl + '</span><span class="b' + (cls ? ' ' + cls : '') + '"><span style="width:' + Math.min(100, v * 100 / 0.6) + '%"></span></span><span>' + MKT.pct(v) + '</span>';
     const rows = (m.h || []).slice(-5).map(r => '<tr><td>' + day(r[0]) + '</td><td>' + (r[1] > 1 ? MKT.silver(r[1]) : '—') + '</td><td>' + (r[2] ? r[2].toLocaleString() : '—') + '</td></tr>').join('');
     return '<div class="mc" data-kind="' + kindOf(m.k) + '">' + (ICONS[id] ? '<img src="' + ICONS[id] + '" alt="">' : '<span></span>') +
-      '<span class="nm">' + esc(m.n) + '</span><span class="rt">' + MKT.pill(id) + (last ? '<span class="pr">' + MKT.dealTag(id) + '<span class="coin">' + MKT.silver(last[1]).replace(/(\d+)([gsc])/g, '<span class="$2">$1</span><span class="u $2">$2</span>') + '</span></span>' : '') + '</span>' +
+      '<span class="nm">' + esc(m.n) + '</span><span class="rt">' + (m.of ? MKT.pill(id).replace('title="', 'title="Goes by the cloth, ' + esc(D.mats[m.of].n) + '. ') : MKT.pill(id)) + (last ? '<span class="pr">' + MKT.dealTag(id) + '<span class="coin">' + MKT.silver(last[1]).replace(/(\d+)([gsc])/g, '<span class="$2">$1</span><span class="u $2">$2</span>') + '</span></span>' : '') + '</span>' +
       '<span class="meta">' + (m.of ? boltLine(m) : 'Drops at levels ' + m.lo + '–' + m.hi + ' · ' + MKT.pct(s.band.now) + ' of ' + MKT.faction + ' there') + trend(id) + '</span>' +
-      '<div class="det">' + esc(s.why) + '<div class="cmp">' + bar('There now', s.band.now) + bar('In a week', s.band.wk, 'wk') + '</div>' +
+      '<div class="det">' + (m.of ? 'Goes by the cloth, ' + esc(D.mats[m.of].n) + '. ' : '') + esc(s.why) + '<div class="cmp">' + bar('There now', s.band.now) + bar('In a week', s.band.wk, 'wk') + '</div>' +
       (rows ? '<table><thead><tr><th>Your scan</th><th>Cheapest</th><th>Listed</th></tr></thead><tbody>' + rows + '</tbody></table>' : '') + '</div></div>';
   }
   function render() {

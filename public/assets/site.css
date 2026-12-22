@@ -643,7 +643,13 @@ html.ws-site .minibar { left: var(--ws-sw); right: 0; transform: translateY(-110
   background: var(--panel) !important; backdrop-filter: none; box-shadow: 0 8px 18px rgba(0, 0, 0, .45); }
 html.ws-site .minibar.show { transform: none; }
 html.ws-site:has(#minibar) :is([id], h2, h3) { scroll-margin-top: 64px; }
-html.ws-site .wf-top { border-radius: 6px; } html.ws-site:not(.ws-gotop) .wf-top { display: none !important; }
+/* the Top button is a solid strip at the bottom edge while you scroll back up: rows end above it, it never stands on part of a row (22 Dec, board + coordinator) */
+html.ws-site .wf-top { left: var(--ws-sw); right: 0; bottom: 0; height: 36px; padding: 0; justify-content: center; border: 0; border-top: 1px solid var(--line2); border-radius: 0; background: var(--bg); box-shadow: none; }
+html.ws-site .wf-top:hover { background: var(--raised); } html.ws-site .wf-top:focus-visible { outline-offset: -3px; }
+@media (max-width: 899px) { html.ws-site .wf-top { left: 0; height: 44px; } }
+html.ws-site:not(.ws-gotop) .wf-top { display: none !important; }
+/* a step's number stays on one line on a phone ("11" broke into 1 over 1) */
+html.ws-site .stop .hd .n { white-space: nowrap; overflow-wrap: normal; }
 html.ws-site:has(#minibar.show) .wf-top { display: none !important; }   /* one Top button, not two */
 /* every row two lines high: "plan" and "best" become small marks (their words stay in the hover), and the line never wraps */
 html.ws-site .trow .sub { display: block !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

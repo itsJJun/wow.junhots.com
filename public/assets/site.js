@@ -8,16 +8,16 @@
   // one opened the menu, the other shut it again, so files loaded once and then never until a refresh (Level route, 4 Dec).
   if (window.__wsSiteJs) return;
   window.__wsSiteJs = 1;
-  // The Top button comes when you scroll back up or reach the end, and goes while you read down a list: it stood on the prices and XP
-  // at the right of the last rows (22 Dec, board)
+  // The Top button comes when you scroll back up and goes while you read down a list: it stood on the prices and XP at the right of the
+  // last rows (22 Dec, board)
   (function () {
     var last = 0, up = false, wait = false, root = document.documentElement;
     addEventListener('scroll', function () {
       if (wait) return; wait = true;
       requestAnimationFrame(function () {
-        wait = false; var y = root.scrollTop, end = y + innerHeight > root.scrollHeight - 40;
+        wait = false; var y = root.scrollTop;
         if (y > last + 8) { up = false; last = y; } else if (y < last - 24) { up = true; last = y; } else if (up ? y < last : y > last) last = y;
-        root.classList.toggle('ws-gotop', up || end);
+        root.classList.toggle('ws-gotop', up);
       });
     }, { passive: true });
   })();

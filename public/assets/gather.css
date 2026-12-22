@@ -20,7 +20,7 @@
 .gm-tabs button[aria-selected="true"] .gm-ic, .gm-tabs button:hover .gm-ic { filter: none; }
 .gm-tabs button:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; }
 /* body: list | map */
-.gm-body { display: grid; grid-template-columns: 322px minmax(0, 1fr); gap: 18px; align-items: start; }
+.gm-body { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 18px; align-items: start; }
 .gm-side { display: grid; gap: 8px; position: sticky; top: 12px; }
 .gm-you { font-size: 13px; color: var(--gquiet); padding: 2px 2px 4px; }
 .gm-you b { color: #ffe3a8; }
@@ -29,8 +29,8 @@
 .gm-load:hover { color: #f4dc9a; }
 .gm-list { list-style: none; margin: 0; padding: 4px; display: grid; gap: 1px; border-radius: 6px; background: var(--gfield); box-shadow: inset 0 0 0 1px var(--grule);
   max-height: min(70vh, 640px); overflow: auto; scrollbar-width: thin; scrollbar-color: #3a3027 transparent; }
-.gm-side { --prw: 0px; } .gm-side.has-pr { --prw: 58px; }
-.gm-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px 34px var(--prw); align-items: center; gap: 5px; padding: 3px 6px 3px 3px; border-radius: 4px;
+.gm-side { --prw: 0px; } .gm-side.has-pr { --prw: 66px; }
+.gm-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px 36px var(--prw); align-items: center; gap: 5px; padding: 3px 6px 3px 3px; border-radius: 4px;
   transition: background-color .12s var(--ease); }
 .gm-row:hover { background: var(--ghov); }
 .gm-row.none { opacity: .45; }
@@ -39,7 +39,7 @@
 .gm-tog:focus-visible { outline: 2px solid #e8c170; outline-offset: 2px; border-radius: 3px; }
 .gm-sw { width: 12px; height: 12px; flex: none; border-radius: 3px; box-shadow: inset 0 0 0 1.5px #5a4a36; transition: background-color .15s var(--ease), box-shadow .15s var(--ease); }
 .gm-row.on .gm-sw { background: var(--c); box-shadow: inset 0 0 0 1.5px #0006, 0 0 8px color-mix(in srgb, var(--c) 60%, transparent); }
-.gm-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--gbody); transition: color .12s var(--ease); }
+.gm-nm { min-width: 0; line-height: 1.3; font-size: 13.5px; color: var(--gbody); transition: color .12s var(--ease); }
 .gm-row.on .gm-nm, .gm-row:hover .gm-nm { color: var(--gink); }
 .gm-sk { justify-self: center; min-width: 30px; text-align: center; font-size: 12px; font-weight: 600; padding: 1px 5px; border-radius: 3px; color: var(--gbody); background: #ffffff0d; }
 .gm-sk.or { color: #ff9a3d; background: #ff8c2a1f; } .gm-sk.ye { color: #ffd23f; background: #ffd23f1a; }
@@ -49,7 +49,7 @@
 .gm-pr { min-width: 0; text-align: right; font-size: 12.5px; white-space: nowrap; color: var(--gink); }
 .gm-key { margin: 0; font-size: 12px; color: var(--gquiet); display: flex; gap: 4px 6px; align-items: center; flex-wrap: wrap; line-height: 1.5; }
 .gm-key i { width: 9px; height: 9px; border-radius: 50%; background: var(--k); box-shadow: 0 0 0 1px #000a; margin-left: 4px; }
-.gm-lh { display: grid; grid-template-columns: minmax(0, 1fr) 36px 34px var(--prw); gap: 5px; padding: 0 10px 0 7px; font-size: 12px; font-weight: 600; color: var(--gfaint); }
+.gm-lh { display: grid; grid-template-columns: minmax(0, 1fr) 36px 36px var(--prw); gap: 5px; padding: 0 10px 0 7px; font-size: 12px; font-weight: 600; color: var(--gfaint); }
 .gm-lh span:nth-child(2) { text-align: center; } .gm-lh span:nth-child(3), .gm-lh span:nth-child(4) { text-align: right; }
 /* the map */
 .gm-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -76,6 +76,7 @@
 .gm-map .gm-mv > svg { background: radial-gradient(ellipse at 50% 40%, #12303b, #0a1f29 45%, #071820 80%); }
 .gm-world .gm-pic, .gm-world .gm-gr, .gm-ter { transition: opacity .35s var(--ease); }
 /* Real ground / Painted map */
+.gm-map.world:not(.wm-map) { aspect-ratio: auto; height: 0; padding-bottom: calc(66.667% + 88px); } @media (max-width: 899px) { .gm-map.world:not(.wm-map) { padding-bottom: calc(66.667% + 108px); } } .gm-map.world .gm-zbtn button:disabled { visibility: hidden; }   /* a band of sea above the land: the switch stood on KALIMDOR (22 Dec) */
 .gm-look { position: absolute; left: 10px; top: 10px; z-index: 2; display: flex; padding: 2px; border-radius: 5px; background: linear-gradient(180deg, #2b2014, #17110b); box-shadow: inset 0 0 0 1px #6b4f2c, 0 2px 6px #0008; }
 .gm-look button { all: unset; cursor: pointer; padding: 4px 10px; border-radius: 3px; font-size: 12px; line-height: 1.3; color: #cdb98f; transition: color .12s var(--ease), background .12s var(--ease); }
 .gm-look button:hover { color: #fff3d0; }
