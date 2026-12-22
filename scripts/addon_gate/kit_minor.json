@@ -1,5 +1,5 @@
 {
-  "minor": 18,
-  "why": "JunhotsKit MINOR 15 (5 Dec): K.Glint anchored by its two left corners (anchor-mix check); 16: board kit update; 18 (22 Dec): K.DOT, K.NEXT, K.BACK and K.Signs, the signs every game font can draw (font-glyph check). Every Junhots addon must bundle at least this. Raise it with each kit release: it must equal the canonical kit's MINOR (design-language/core/JunhotsKit in the project files); the gate warns and the regression suite fails when they differ.",
+  "minor": 19,
+  "why": "JunhotsKit MINOR 15 (5 Dec): K.Glint anchored by its two left corners (anchor-mix check); 16: board kit update; 18 (22 Dec): K.DOT, K.NEXT, K.BACK and K.Signs, the signs every game font can draw (font-glyph check); 19 (22 Dec): K.ListEdge, soft list ends, and SetCalm on primary buttons (jj Market 0.9.133). Every Junhots addon must bundle at least this. Raise it with each kit release: it must equal the canonical kit's MINOR (design-language/core/JunhotsKit in the project files); the gate warns and the regression suite fails when they differ.",
   "canonical": "/mnt/project-files/design-language/core/JunhotsKit/JunhotsKit.lua"
 }
