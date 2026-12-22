@@ -17,7 +17,7 @@ import glob, json, os, subprocess, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 sys.path.insert(0, os.path.join(REPO, 'scripts'))
-import db_cdb, recipe_skill
+import db_cdb, recipe_skill, recipe_source
 
 PL = os.path.join(SRC, 'profession-leveling')
 TF = os.path.join(SRC, 'tailoring-finder')
@@ -68,6 +68,8 @@ def main():
     vlim = sorted((i for i in data['items'] if V.get(i) and not any(mc == 0 for _, mc in V[i])), key=int)
     for i in vlim: data['items'][i].pop('v', None)
     data['vlim'] = vlim
+    # where you learn each one: the recipe page's answer (scripts/recipe_source.py)
+    print('leveling: %d sources from the recipe pages' % len(recipe_source.fix_leveling(data, recipe_pages())))
     # the skill each recipe needs: the item's own number (scripts/recipe_skill.py), before the Craft finder copies it
     fixed = recipe_skill.fix_leveling(data)
     print('leveling: %d skill numbers from the recipe items' % len(fixed))

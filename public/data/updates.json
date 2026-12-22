@@ -2,6 +2,14 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "Every recipe says where you learn it",
+    "text": "Profession leveling and Craft finder now give the same answer as the recipe's own page: which trainer, vendor, quest or drop. The Discolored Healing Potions and Iron to Gold come from the Alchemy trainer, so the Alchemy route can use them. Goblin and Gnomish recipes are only planned if you know them.",
+    "link": "/profession-leveling/#alchemy",
+    "linkText": "Open the Alchemy route"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Recipe skill numbers match the game",
     "text": "Smelt Thorium said skill 1, it is 250. Guardian Cloak said 125, the game lets you learn it at 160. Recipe and item pages now show one number each, the one the game asks for, and Profession leveling no longer plans a potion before you can make it.",
     "link": "/profession-leveling/",
@@ -65,14 +73,14 @@
     "link": "/level-route/",
     "linkText": "See the route"
   },
- {
-  "date": "2026-12-22",
-  "kind": "fix",
-  "title": "Best gear by level shows what you wear when it wins",
-  "text": "With your game files loaded, a slot where your own item beats the best one you could get now shows your item with a tick. The best other choice stays beside it. Set bonuses and pairs of weapons count the same as in jj Gear. On a tablet every item's whole name shows, and Recipes no longer runs off the page.",
-  "link": "/item/?v=best",
-  "linkText": "See Best gear by level"
- },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
+    "title": "Best gear by level shows what you wear when it wins",
+    "text": "With your game files loaded, a slot where your own item beats the best one you could get now shows your item with a tick. The best other choice stays beside it. Set bonuses and pairs of weapons count the same as in jj Gear. On a tablet every item's whole name shows, and Recipes no longer runs off the page.",
+    "link": "/item/?v=best",
+    "linkText": "See Best gear by level"
+  },
   {
   "date": "2026-12-22",
   "kind": "fix",

@@ -99,7 +99,8 @@ def fix_leveling(data):
                 if k: n = k
                 elif leveling_unsaid(r): n = max((r.get('s') or [1])[0], 1)
             was = r['l']; r['l'] = n
-            if flag(r, r.get('src') == 'recipe' and bool(r.get('new')) and estimated(r['id'], r)) or n != was: out.append((p, r['n'], r['id'], was, n))
+            # (a trainer's: its recipe page decides, scripts/recipe_source.py)
+            if (r.get('src') == 'recipe' and flag(r, bool(r.get('new')) and estimated(r['id'], r))) or n != was: out.append((p, r['n'], r['id'], was, n))
     return out
 
 
@@ -130,7 +131,7 @@ def site(write):
             r = known.get(int(k))
             n = page_skill(int(k), x, r is None or (bool(r.get('new')) and r.get('src') == 'recipe'))
             if n != x['l']: note('recipe page', x['n'], x['l'], n); x['l'] = n; ch = True
-            skill[int(k)] = n; est[int(k)] = estimated(int(k), x, bool(r and r.get('src') == 'trainer'))
+            skill[int(k)] = n; est[int(k)] = estimated(int(k), x, bool(r and r.get('src') == 'trainer' and not r.get('le')))
             if flag(x, est[int(k)]): bad.append('recipe page: %s, skill %s: "about" %s' % (x['n'], n, 'missing' if est[int(k)] else 'is not needed')); ch = True
             if second_number(int(k), x): bad.append('recipe page: %s also says the trainer asks for %s, not %s' % (x['n'], x['how'].pop('rq'), n)); ch = True
         if ch: out[f] = dump(sh)
@@ -164,7 +165,7 @@ def site(write):
     fids = {(r['id']): r for r in F['recipes']}
     for i, e in P.items():
         r = fids.get(i); r = r and byid.get(r.get('sp')) or next((made[k] for k in made if k[1] == i), None)
-        if r and e.get('l') and e['l'] != r['l'] and r['src'] == 'recipe': note('Craft finder source', r['n'], e['l'], r['l']); e['l'] = r['l']; ch = True
+        if r and e.get('l') and e['l'] != r['l'] and r['src'] == 'recipe' and not e.get('sp'): note('Craft finder source', r['n'], e['l'], r['l']); e['l'] = r['l']; ch = True
     if ch: out[fp] = page[:a] + dump(P) + page[a + n:]
     # Gear upgrades' items, and what is made from them (Best gear by level, item tooltips)
     gp = os.path.join(PUB, 'gear-upgrades/index.html'); gpage = open(gp, encoding='utf-8').read()
@@ -195,8 +196,8 @@ def fix_finder(F, byid):
     out = []
     for r in F['recipes']:
         k = byid.get(r.get('sp'))
-        if not k or 'l' not in r or k['src'] != 'recipe': continue
-        was = r['l']; r['l'] = k['l']
+        if not k or k['src'] != 'recipe' and not k.get('new') or k['l'] <= 1: continue
+        was = r.get('l'); r['l'] = k['l']
         if flag(r, bool(k.get('le'))) or was != k['l']: out.append((r['n'], was, k['l']))
     return out
 
