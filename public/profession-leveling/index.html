@@ -3238,7 +3238,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     rd.onload = () => {
       try { const r = parseAuctionator(new Uint8Array(rd.result)), nd = /site scan/i.test(f.name) ? 0 : addAhist(r.hist); delete r.hist;   // the site scan is our own data
         if (market && r.scan < market.scan && !/site scan/i.test(market.name || "")) { save(); render(); showMsg("Added " + nd + " days of price history from " + f.name + ". Prices stay from your newer scan.", true); return; }
-        market = r; market.name = f.name; cache = {}; save(); render(); showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
+        market = r; market.name = f.name; cache = {}; save(); render(); if (!/site scan/i.test(f.name)) showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
       catch (err) { showMsg("Couldn't read that file: " + err.message, false); }
     };
     rd.readAsArrayBuffer(f);

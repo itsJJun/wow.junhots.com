@@ -19,6 +19,14 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "Buttons and switches line up on phones",
+    "text": "On a phone, the words sit in the middle of every button and switch, switches run the full width of the page in equal parts, and controls side by side have the same height. The warlock pages no longer touch the edge of the screen. Hunter pets and Rares say \"and 10 more\" instead of \"+10\".",
+    "link": "/auction-house/",
+    "linkText": "Open the Auction house"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Auction house and Home easier to read",
     "text": "On the Auction house page the small text is brighter and the item you picked is tinted across its whole row. On Home the three starting steps line up. On phones the Level boxes are the same height as the boxes beside them.",
     "link": "/auction-house/",
