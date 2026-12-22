@@ -33,6 +33,14 @@
     "link": "/level-route/",
     "linkText": "See the route"
   },
+ {
+  "date": "2026-12-22",
+  "kind": "fix",
+  "title": "Best gear by level shows what you wear when it wins",
+  "text": "With your game files loaded, a slot where your own item beats the best one you could get now shows your item with a tick. The best other choice stays beside it. Set bonuses and pairs of weapons count the same as in jj Gear.",
+  "link": "/item/?v=best",
+  "linkText": "See Best gear by level"
+ },
   {
   "date": "2026-12-22",
   "kind": "fix",
