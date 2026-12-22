@@ -1192,6 +1192,18 @@ print(json.dumps([
     await pg.context().close();
   }
 
+  // ---- stepring: Tab onto a class guide's level number draws the focus ring round the whole minus/number/plus control (22 Dec) ----
+  {
+    const pg = await newPage();
+    await pg.setViewportSize({ width: 390, height: 844 });
+    await pg.goto(BASE + 'mage-guide/', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => !!document.getElementById('cgLv')), 10000);
+    await pg.focus('#cgLv');
+    const rg = await pg.evaluate(() => { const o = e => { const s = getComputedStyle(e); return s.outlineStyle + ' ' + s.outlineWidth; }; const i = document.getElementById('cgLv'); return { box: o(i.closest('.cg-step')), num: o(i) }; });
+    rg.box === 'solid 2px' && /^none/.test(rg.num) ? ok('stepring', '/mage-guide/', 'the ring goes round the whole level control') : fail('stepring', '/mage-guide/', JSON.stringify(rg));
+    await pg.context().close();
+  }
+
   // ---- readfix: easier to read (16 Dec, design review): no text under 11px on tags and badges, search placeholders and the
   //      owner's Log in at 4.5:1 or better, the route's step ticks keep a visible focus ring, and the route's hidden file
   //      inputs are out of the tab order with the quest search named ----
@@ -2069,6 +2081,22 @@ print(json.dumps([
     // board review 5 Dec: the vendor price never reads like an AH price, and "region" says which realms
     !/Sell Price|region/.test(s.ptx) && /Vendor pays/.test(s.ptx) && (!/Sold a day/.test(s.ptx) || /all US realms/.test(s.ptx))
       ? ok('ah', '/auction-house/?i=2447', '"Vendor pays", sold a day on "all US realms"') : fail('ah', '/auction-house/?i=2447', s.ptx.slice(0, 300));
+    // designer, 22 Dec: every small text reads at 4.5:1 or better in both themes
+    for (const th of ['dark', 'light']) {
+      await pg.mouse.move(0, 0);
+      const lk = await pg.evaluate(async th => {
+        const de = document.documentElement, was = de.dataset.theme; de.dataset.theme = th; await new Promise(r => setTimeout(r, 300));
+        const P = c => { const m = c.match(/[\d.]+/g).map(Number), k = /^color\(srgb/.test(c) ? 255 : 1; return [m[0] * k, m[1] * k, m[2] * k, m[3] ?? 1]; };
+        const L = c => { const f = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+        const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3]));
+        const bg = e => { const st = []; for (let x = e; x; x = x.parentElement) st.push(P(getComputedStyle(x).backgroundColor)); return st.reverse().reduce((c, x) => over(x, c), th === 'light' ? [244, 242, 237] : [17, 14, 11]); };
+        const low = [];
+        for (const q of ['.ah-hint', '.ah-cat em', '.ah-sub.on em', '.ah-cat.on em', '.ah-count span', '.ah-cax > span', '.ah-t .ah-vs', '.ah-t tr.sel .ah-vs', '.ah-t tr.sel .ah-nm'])
+          for (const e of [...document.querySelectorAll(q)].slice(0, 8)) { const b = bg(e), a = L(over(P(getComputedStyle(e).color), b)), z = L(b), r = (Math.max(a, z) + .05) / (Math.min(a, z) + .05); if (r < 4.5) low.push(q + ' ' + r.toFixed(1)); }
+        const out = { low: [...new Set(low)] }; if (was) de.dataset.theme = was; else delete de.dataset.theme; return out;
+      }, th);
+      !lk.low.length ? ok('ah', '/auction-house/ (' + th + ')', 'small text at 4.5:1 or better') : fail('ah', '/auction-house/ (' + th + ')', JSON.stringify(lk));
+    }
     // another auction house: the whole site follows it
     await pg.click('.ah-seg[data-g="f"] button[data-v="A"]'); await until(pg, async () => /Alliance/.test((await st()).lead), 5000); s = await st();
     const hs = await pg.evaluate(() => localStorage.getItem('ws.house'));
