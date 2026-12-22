@@ -178,7 +178,7 @@
   .ah-body { grid-template-columns: minmax(0, 1fr); }
   .ah-left { position: static; max-height: none; overflow: visible; }
   .ah-cats { border-radius: 6px; background: var(--gfield); box-shadow: inset 0 0 0 1px var(--grule); padding: 0 6px; }
-  .ah-cats > summary { pointer-events: auto; cursor: pointer; margin: 0; padding: 9px 4px; border: 0; font-size: 15px; }
+  .ah-cats > summary { box-sizing: border-box; align-items: center; pointer-events: auto; cursor: pointer; margin: 0; padding: 9px 4px; border: 0; font-size: 15px; }
   .ah-cats > summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border: solid var(--gquiet); border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-3px); transition: transform .15s var(--ease); }
   .ah-cats[open] > summary::after { transform: rotate(-135deg); }
   .ah-cnow { display: inline; }

@@ -95,7 +95,7 @@
     return '<li class="hp-ab" data-k="' + k + '">' + ic(a[1], 'hp-aic') +
       '<div class="hp-abm"><div class="hp-abh"><b>' + esc(a[0]) + '</b>' + (a[3] ? '<em class="rr-new">New in Forever</em>' : changed ? '<em class="hp-chg" title="See Forever changes">Changed</em>' : '') +
         (S.fam ? '' : '<span class="hp-abf" title="' + esc(fams.map(function (f) { return f[1]; }).join(', ')) + '">' + (fams.length === D.f.length ? 'Every family' :
-          fams.slice(0, 6).map(function (f) { return ic(f[2], 'hp-mfi'); }).join('') + (fams.length > 6 ? '<span>+' + (fams.length - 6) + '</span>' : '')) + '</span>') + '</div>' +
+          fams.slice(0, 6).map(function (f) { return ic(f[2], 'hp-mfi'); }).join('') + (fams.length > 6 ? '<span>and ' + (fams.length - 6) + ' more</span>' : '')) + '</span>') + '</div>' +
         '<div class="hp-lad" role="group" aria-label="' + esc(a[0]) + ' ranks by pet level">' + rk.map(function (x, i) {
           return '<button type="button" class="hp-rk' + (x[1] <= L() ? ' ok' : '') + (i === bi ? ' best' : '') + '" data-i="' + i + '" aria-pressed="' + (i === si) + '" title="' +
             (rankName(k, i) ? rankName(k, i) + ', ' : '') + 'pet level ' + x[1] + (i === bi ? ': the best for your level' : x[1] > L() ? ': above your level' : '') + '">' + (x[1] || 1) + '</button>';
