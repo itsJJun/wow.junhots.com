@@ -39,7 +39,7 @@ export async function dbPage(request, env, kind) {
   const want = K.dir + id + '/' + x.sl;
   if (p !== want) return Response.redirect(url.origin + want + url.search, 301);
   const page = await env.ASSETS.fetch(new Request(new URL(K.dir, url)));
-  const title = x.n + ' · ' + (kind === 'recipe' ? (PROF[x.p] || '') + ' recipe' : 'Item') + ' · WoW Forever';
+  const title = x.n + ' · ' + (kind === 'recipe' ? (PROF[x.p] || '') + ' recipe' : 'Item') + ' · WoW Forever · jjWoW';
   const desc = kind === 'recipe' ? recipeDesc(x) : itemDesc(x), full = url.origin + want;
   let h = await page.text();
   h = h.replace(/<title>[^<]*<\/title>/, '<title>' + esc(title) + '</title>')

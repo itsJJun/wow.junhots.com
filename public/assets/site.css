@@ -644,6 +644,7 @@ html.ws-site[data-theme="light"] .ws-headart { opacity: .22; filter: saturate(.6
    invisible tap area. Phones only. */
 @media (max-width: 600px) {
   html.ws-site :is(button, select, summary, [role=button], input:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=color])) { min-height: 40px; }
+  html.ws-site input:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=color], [type=range]) { box-sizing: border-box; }   /* 40 px with its padding, like the select beside it (22 Dec: the Level box was 52) */
   html.ws-site :is(button, [role=button]) { min-width: 40px; }
   html.ws-site :is(.ws-brand, .ws-btn, .ws-fbtn, .ws-get) { min-height: 40px; }
   html.ws-site .ws-cta { padding-block: 10px; }
