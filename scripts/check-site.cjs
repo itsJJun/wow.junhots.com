@@ -50,6 +50,7 @@
 //            routes; plain pages never run the Worker (16 Dec outage: free plan cap); browsers, search engines, jobs get in
 //   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, no trainer rank of a talent you lack, Keep up card, city teleports and race spells per faction, pet ranks a beast
 //            teaches, level and faction in the address, linked in every page's menu, fits a phone
+//   lastpick the Level route page shows the last race and class you picked, however slow the earlier one's file is (22 Dec)
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
 // Synthetic save files only (the repo is public): nothing of a real player's is used.
@@ -1247,6 +1248,36 @@ print(json.dumps([
     const gt = await pg.evaluate(() => [...document.querySelectorAll('.trow .tg, #topSub .tg, .wn, .sr .role')].map(e => parseFloat(getComputedStyle(e).fontSize)).filter(v => v > 0));
     gt.every(v => v >= 11) ? ok('readfix', '/gear-upgrades/', `${gt.length} tags at 11px or more`) : fail('readfix', '/gear-upgrades/', 'tags under 11px: ' + gt.filter(v => v < 11).length);
     if (pg.errs.length) fail('readfix', '/', 'page errors: ' + pg.errs.join(' | '));
+    await pg.context().close();
+  }
+
+  // ---- lastpick: the Level route page shows the last race and class you picked (22 Dec): a slower route file of an earlier
+  //      pick never lands on top, and a switch flipped while a new race loads takes no ticks over from the old race ----
+  console.log('lastpick: Level route, two quick picks');
+  {
+    const pg = await newPage();
+    const at = () => pg.evaluate(() => document.getElementById('side').dataset.id || '');
+    const cls = 'Warrior', slow = async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue().catch(() => {}); };
+    await pg.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#nextCard'), 15000);
+    await pg.selectOption('#race', 'Orc'); await until(pg, async () => /-Orc-/.test(await at()), 15000);
+    await pg.selectOption('#cls', cls); await until(pg, async () => (await at()).startsWith('durotar-Orc-' + cls), 15000);
+    await pg.route(/\/routes\/[^/]*-Human-[^/]*\.json/, slow);
+    let late = 0; const done = pg.waitForResponse(r => /-Human-/.test(r.url()), { timeout: 20000 }).then(r => r.finished()).then(() => { late = 1; }).catch(() => {});
+    await pg.selectOption('#race', 'Human'); await pg.selectOption('#race', 'Orc');
+    await until(pg, async () => /-Orc-/.test(await at()), 15000);
+    const early = !late, a0 = await pg.evaluate(() => [document.getElementById('side').dataset.id, document.getElementById('side').innerHTML]);
+    await done; await pg.waitForTimeout(700);
+    const a1 = await pg.evaluate(() => [document.getElementById('side').dataset.id, document.getElementById('side').innerHTML, document.getElementById('race').value]);
+    early && late && a0[0] === 'durotar-Orc-' + cls && a1[0] === a0[0] && a1[1] === a0[1] && a1[2] === 'Orc' ? ok('lastpick', '/level-route/', 'Human then Orc at once, Human file later: the page stays on ' + a1[0])
+      : fail('lastpick', '/level-route/', 'two quick picks: ' + JSON.stringify([early, late, a0[0], a1[0], a1[2], a0[1] === a1[1]]));
+    // Orc with a ticked line, then Human and the Optional quests switch before Human is here: Human keeps its own ticks
+    await pg.evaluate(id => localStorage.setItem('lr.ticks.' + id, '{"q999999:turnin":1}'), a1[0]);
+    await pg.reload({ waitUntil: 'load' }); await until(pg, async () => /-Orc-/.test(await at()), 15000);
+    await pg.evaluate(() => { const r = document.getElementById('race'), o = document.getElementById('optSw'); r.value = 'Human'; r.onchange(); o.checked = !o.checked; o.onchange(); });
+    const came = await until(pg, async () => /-Human-/.test(await at()), 20000);
+    const t = await pg.evaluate(() => Object.keys(localStorage).filter(k => /^lr\.ticks\..*-Human-/.test(k) && /999999/.test(localStorage.getItem(k))));
+    came && !t.length ? ok('lastpick', '/level-route/', 'a switch flipped while Human loads: no Orc ticks on Human') : fail('lastpick', '/level-route/', 'ticks of another race: ' + JSON.stringify([came, t]));
+    if (pg.errs.length) fail('lastpick', '/level-route/', 'page errors: ' + pg.errs.join(' | '));
     await pg.context().close();
   }
 
