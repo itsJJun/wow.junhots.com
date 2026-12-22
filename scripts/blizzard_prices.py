@@ -49,14 +49,15 @@ Prices section (text, one line each):
                                                   only for items with more than one price
 History section:
   #<snapshot unix time>,<house>,<items>
-  h,<item id>,<day>:<lowest>:<usual>:<most listed>:<sold>:<ran out>:<tsm sold>[:<tsm market>:<tsm historical>];...
+  h,<item id>,<day>:<lowest>:<usual>:<most listed>:<sold>:<ran out>:<tsm sold>[:<tsm market>:<tsm historical>[:<tsm sale rate>:<tsm average sale>]];...
           day = days since 1 Jan 2020 (UTC), like
           Auctionator; the last day is today so far. usual = median of the day's hourly lowest prices; sold = units
           sold that day; ran out = units whose listing ended with under 2 hours left (most expired; a few were bought
           in their last hour). Sold and ran out are empty when not known.
           tsm sold = TradeSkillMaster's region sold per day as published that day (real sales, from TSM users' scans;
           empty before 28 Nov 2026 or when TSM had no row); tsm market / historical (its ~2-week and ~2-month value,
-          copper) only on today's entry. TSM's public file updates once a day (about 08:30 UTC), read once per UTC day.
+          copper) only on today's entry, and from 22 Dec its sale rate (thousandths of the listings that sell) and
+          average sale price (Craft finder: the ones in the page were a month old). TSM's public file updates once a day (about 08:30 UTC), read once per UTC day.
 Fingerprint section ("fp"):
   #<snapshot unix time>,fp,<items>
   ids,<item id>,<item id>...
@@ -243,13 +244,15 @@ TSM_URL = 'https://public-data.tradeskillmaster.com/forever/%s/region/items.csv'
 
 
 def tsm_day(region):
-    """TSM's public region file: {item: (sold per day, market value, historical)}, or None when it can't be read."""
+    """TSM's public region file: {item: (sold per day, market value, historical, sale rate in thousandths, average sale price)},
+    or None when it can't be read."""
     try:
         r = urllib.request.urlopen(urllib.request.Request(TSM_URL % region, headers={'User-Agent': 'wow-site-price-job'}), timeout=60)
         out = {}
         for row in csv.DictReader(io.TextIOWrapper(r, 'utf-8')):
             try:
-                out[int(row['itemId'])] = (float(row['soldPerDay'] or 0), int(float(row['marketValue'] or 0)), int(float(row['historical'] or 0)))
+                out[int(row['itemId'])] = (float(row['soldPerDay'] or 0), int(float(row['marketValue'] or 0)), int(float(row['historical'] or 0)),
+                                          round(float(row.get('saleRate') or 0) * 1000), int(float(row.get('avgSalePrice') or 0)))
             except (ValueError, KeyError):
                 pass
         return out or None
@@ -284,7 +287,7 @@ def update_history(hist, today, items, sold):
 
 
 def history_text(snap, house, hist, tsm=None):
-    """tsm: {day: {item: (sold per day, market, historical)}} (region-wide, the same for every house)"""
+    """tsm: {day: {item: (sold per day, market, historical, sale rate, average sale)}} (region-wide, the same for every house)"""
     lines = ['#%d,%d,%d' % (snap, house, len(hist))]
     tsm = tsm or {}
     today = max(tsm) if tsm else None
@@ -293,7 +296,7 @@ def history_text(snap, house, hist, tsm=None):
         t = tsm.get(d, {}).get(iid)
         if not t:
             return ''
-        return ':%s' % (('%.1f' % t[0]).rstrip('0').rstrip('.')) + (':%d:%d' % (t[1], t[2]) if d == today else '')
+        return ':%s' % (('%.1f' % t[0]).rstrip('0').rstrip('.')) + (':%d:%d' % (t[1], t[2]) + (':%d:%d' % (t[3], t[4]) if len(t) > 4 else '') if d == today else '')
     for iid in sorted(hist):
         days = hist[iid]
         lines.append('h,%d,%s' % (iid, ';'.join('%d:%s:%s:%d:%s:%s' % (d, e(x[0]), e(x[1]), x[2], e(x[3]), e(x[5] if len(x) > 5 else None)) + tsm_part(iid, d)

@@ -708,7 +708,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 </section>
 
 
-<footer>Level census: classicplus.io (the source behind realmsforever.com's level chart), Horde characters on PvP realms, updated daily. Prices and listed counts: Auctionator scans.</footer>
+<footer>Level census: classicplus.io (the source behind realmsforever.com's level chart), Horde characters on PvP realms, updated daily. Prices and listed counts: Blizzard's hourly auction house data, or your Auctionator scan.</footer>
 </div>
 
 <script src="/assets/trend.js"></script>
@@ -749,8 +749,9 @@ const MKT = (function () {
     if (!rec || !rec.p || !rec.scan) return 0;
     const dd = new Date(rec.scan * 1000).toISOString().slice(0, 10); let n = 0;
     for (const id in D.mats) {
+      // days over a week before this scan are old news (the page's own are from November): not a price, a trend or a table row
+      const h = D.mats[id].h = (D.mats[id].h || []).filter(x => (new Date(dd) - new Date(x[0])) / 864e5 <= 7), l = h[h.length - 1];
       const q = rec.p[id]; if (!q || !q[0]) continue;
-      const h = D.mats[id].h || (D.mats[id].h = []), l = h[h.length - 1];
       if (l && l[0] === dd) { h[h.length - 1] = [dd, q[0], q[1] || 0]; n++; }
       else if (!l || l[0] < dd) { h.push([dd, q[0], q[1] || 0]); n++; }
     }
@@ -941,12 +942,14 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   function card(id) {
     const s = MKT.mat(id), m = D.mats[id], h = (m.h || []).filter(r => r[1] > 1), last = h[h.length - 1];
     const bar = (lbl, v, cls) => '<span' + (cls ? ' title="The last few days\' pace carried on: a direction, not a forecast"' : '') + '>' + lbl + '</span><span class="b' + (cls ? ' ' + cls : '') + '"><span style="width:' + Math.min(100, v * 100 / 0.6) + '%"></span></span><span>' + MKT.pct(v) + '</span>';
-    const rows = (m.h || []).slice(-5).map(r => '<tr><td>' + day(r[0]) + '</td><td>' + (r[1] > 1 ? MKT.silver(r[1]) : '—') + '</td><td>' + (r[2] ? r[2].toLocaleString() : '—') + '</td></tr>').join('');
+    // the last 5 days on your auction house (hourly data), else the days in your own scans
+    const hd = TR && TR.hist && TR.hist.items[id] || [], live = hd.length > 1;
+    const rows = live ? hd.slice(-5).map(d => '<tr><td>' + day(new Date((d[0] * 86400 + 1577836800) * 1000).toISOString().slice(0, 10)) + '</td><td>' + (d[2] ? MKT.silver(d[2]) : '—') + '</td><td>' + (d[3] ? d[3].toLocaleString() : '—') + '</td></tr>').join('') : (m.h || []).slice(-5).map(r => '<tr><td>' + day(r[0]) + '</td><td>' + (r[1] > 1 ? MKT.silver(r[1]) : '—') + '</td><td>' + (r[2] ? r[2].toLocaleString() : '—') + '</td></tr>').join('');
     return '<div class="mc" data-kind="' + kindOf(m.k) + '">' + (ICONS[id] ? '<img src="' + ICONS[id] + '" alt="">' : '<span></span>') +
       '<span class="nm">' + esc(m.n) + '</span><span class="rt">' + (m.of ? MKT.pill(id).replace('title="', 'title="Goes by the cloth, ' + esc(D.mats[m.of].n) + '. ') : MKT.pill(id)) + (last ? '<span class="pr">' + MKT.dealTag(id) + '<span class="coin">' + MKT.silver(last[1]).replace(/(\d+)([gsc])/g, '<span class="$2">$1</span><span class="u $2">$2</span>') + '</span></span>' : '') + '</span>' +
       '<span class="meta">' + (m.of ? boltLine(m) : 'Drops at levels ' + m.lo + '–' + m.hi + ' · ' + MKT.pct(s.band.now) + ' of ' + MKT.faction + ' there') + trend(id) + '</span>' +
       '<div class="det">' + (m.of ? 'Goes by the cloth, ' + esc(D.mats[m.of].n) + '. ' : '') + esc(s.why) + '<div class="cmp">' + bar('There now', s.band.now) + bar('In a week', s.band.wk, 'wk') + '</div>' +
-      (rows ? '<table><thead><tr><th>Your scan</th><th>Cheapest</th><th>Listed</th></tr></thead><tbody>' + rows + '</tbody></table>' : '') + '</div></div>';
+      (rows ? '<table><thead><tr>' + (live ? '<th>Day</th><th>Usual price</th><th>Most listed</th>' : '<th>Your scan</th><th>Cheapest</th><th>Listed</th>') + '</tr></thead><tbody>' + rows + '</tbody></table>' : '') + '</div></div>';
   }
   function render() {
     $('chips').innerHTML = KINDS.map(([k, l]) => '<button type="button" data-k="' + k + '" class="' + (F === k ? 'on' : '') + '">' + l + '</button>').join('') +
