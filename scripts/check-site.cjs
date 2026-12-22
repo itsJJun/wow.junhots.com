@@ -3572,6 +3572,17 @@ print(B.mats_text(snap, items, hist, {1: [900], 2: [60], 3: [900], 4: [900]}, na
     got === JSON.stringify([[1, 'Test Cloth', 1, 'x', 80, 100, 500, 900, [100, 100, 90, 110, 100, 300, 80]], [2, 'Test Bar', 1, 'x', 900, 500, 40, 60, [500, 500, 500, 500, 500, 900]]])
       ? ok('alive', 'blizzard_prices.py', 'materials: what trades, with its usual price and 14 day line') : fail('alive', 'blizzard_prices.py', got);
 
+    // the Worker stores that list and serves one house's part
+    { const os = require('os'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'mats-')), kv = {};
+      require('child_process').execFileSync('python3', ['-c', `import sys; sys.path.insert(0, ${JSON.stringify(__dirname)}); import blizzard_prices as B
+open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303, [(113, '{"t":113}' + ' ' * 3000), (114, '{"t":114}')], {}))`]);
+      fs.copyFileSync(path.join(__dirname, '..', 'src', 'bliz.js'), path.join(d, 'bliz.mjs')); const W = await import(require('url').pathToFileURL(path.join(d, 'bliz.mjs')).href), b = fs.readFileSync(path.join(d, 'm.bin'));
+      const env = { WOW: { getWithMetadata: async k => kv[k] || { value: null, metadata: null }, put: async (k, value, o) => { kv[k] = { value, metadata: o.metadata }; } } };
+      const st = await W.storeBundle({ arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }, env, new URL('https://x/api/admin/bliz?r=us&k=m'));
+      const r = await W.section(env, 'm', 'us', '114'), t = r && require('zlib').gunzipSync(Buffer.from(await r.arrayBuffer())).toString(), none = await W.section(env, 'm', 'us', '999');
+      st.status === 200 && t === '{"t":114}' && none === null ? ok('alive', '/api/blizm', 'the Worker keeps the list and serves your house\'s part') : fail('alive', '/api/blizm', JSON.stringify({ st: st.status, t, none }));
+      fs.rmSync(d, { recursive: true, force: true }); }
+
     const mats = (age, f) => JSON.stringify({ asOf: Math.floor(Date.now() / 1000) - age, i: Array.from({ length: 12 }, (_, i) => { const now = Math.round(1000 * (1 + f(i) / 100)); return [2589 + i, 'Test ' + i, 1, 'inv_fabric_linen_01', now, 1000, 90, 200, [1000, 990, 1010, 1000, 1000, 1000, now]]; }) });
     const feed = { v: mats(600, i => [5, -40, 25, 12, -11, 60, 2, 30, -15, 11, 3, 1][i]) };
     const open = async (w, h) => { const pg = await newPage(); await pg.setViewportSize({ width: w, height: h });
@@ -3581,7 +3592,7 @@ print(B.mats_text(snap, items, hist, {1: [900], 2: [60], 3: [900], 4: [900]}, na
 
     // no feed: no empty section. A new visitor has the map, no scene and no made-up character; a picked class brings its scene
     let pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(500);
-    (await rows(pg)).hid && !(await pg.$('.ws-scene')) ? ok('alive', '/', 'no prices: the section stays away; a new visitor sees the map') : fail('alive', '/', 'new visitor: ' + JSON.stringify(await rows(pg)));
+    await until(pg, async () => (await rows(pg)).hid) && !(await pg.$('.ws-scene')) ? ok('alive', '/', 'no prices: the section stays away; a new visitor sees the map') : fail('alive', '/', 'new visitor: ' + JSON.stringify(await rows(pg)));
     await pg.context().close();
     for (const [w, h] of [[1905, 1000], [1440, 900], [390, 844]]) {
       pg = await open(w, h); await pg.goto(BASE, { waitUntil: 'load' }); await pg.evaluate(() => localStorage.setItem('wf-char', '{"level":30,"cls":"PALADIN"}')); await pg.reload({ waitUntil: 'load' });
@@ -3590,12 +3601,12 @@ print(B.mats_text(snap, items, hist, {1: [900], 2: [60], 3: [900], 4: [900]}, na
         const q = x => document.querySelector(x), L = e => Math.round(e.getBoundingClientRect().left), R = e => Math.round(e.getBoundingClientRect().right), B = e => Math.round(e.getBoundingClientRect().bottom), T = [...document.querySelectorAll('.ws-tcs')];
         const last = T.map(t => { const c = [...t.children], y = c[c.length - 1].getBoundingClientRect().top; return c.filter(e => e.getBoundingClientRect().top === y).length; });
         return { scene: q('.ws-scene-art').style.backgroundImage, motes: document.querySelectorAll('.ws-motes i').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
-          left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
+          left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], three: [L(T[1].children[1]), L(document.querySelectorAll('.ws-start .ws-card')[1]) + 12], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
           names: [L(q('.ws-pnr:not([hidden]) b')) - L(q('.ws-pn')), L(q('.ws-nr b')) - L(q('.ws-now'))] }; });
       const same = v => v.every(x => Math.abs(x - v[0]) <= 1), big = w > 1000;
       s.h === 'Prices on the move' && !s.old && s.r.join('|') === 'Test 5 +60%|Test 1 −40%|Test 7 +30%|Test 2 +25%|Test 8 −15%|Test 3 +12%' && /paladin-retribution/.test(a.scene) && a.motes <= 14 && !a.wide
         ? ok('alive', '/', `${w}px: picked class's scene, the six that moved most (${s.r.join(', ')})`) : fail('alive', '/', `${w}px: ${JSON.stringify({ s, a })}`);
-      same([a.top, ...a.left]) && same(a.right) && (!big || (same(a.two) && same(a.ends) && same(a.names) && a.last.every(n => n > 1)))
+      same([a.top, ...a.left]) && same(a.right) && (!big || (same(a.two) && same(a.three) && same(a.ends) && same(a.names) && a.last.every(n => n > 1)))
         ? ok('alive', '/', `${w}px: title, columns and cards share their edges, no card alone in a row`) : fail('alive', '/', `${w}px, not aligned: ${JSON.stringify(a)}`);
       await pg.context().close();
     }
@@ -3621,8 +3632,12 @@ print(B.mats_text(snap, items, hist, {1: [900], 2: [60], 3: [900], 4: [900]}, na
     hi && hint0 === 1 && hint1 === 1 && p.hint === 0 && net.includes('b/2-1.emote.bin') && net.includes('scene/warlock-destruction.webp')
       ? ok('alive', '/', 'your character stands in its spec\'s scene, waves once, a click plays a move, a drag only turns') : fail('alive', '/', JSON.stringify({ hi, hint0, hint1, p, net }));
     /^Test 4you have 20/.test(p.first || '') && Math.abs(p.h - p.card) <= 1 ? ok('alive', '/', 'what is in your bags comes first; the title starts on the cards\' line') : fail('alive', '/', JSON.stringify(p));
-    await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-top.has-char'))); p = await at();
-    p.hint === 0 ? ok('alive', '/', 'the hint stays away once you know') : fail('alive', '/', 'the hint is back after a reload');
+    // the next page view: title and scene are there at once (from the last visit, even before the file is read), nothing jumps, no second wave
+    net.length = 0; await pg.addInitScript(() => { window.__cls = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); });
+    await pg.reload({ waitUntil: 'load' }); const top0 = await pg.evaluate(() => (document.querySelector('.ws-top.has-char .ws-h') || {}).textContent);
+    await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-top-char.on')), 15000); await pg.waitForTimeout(1500); p = await at(); const cls = await pg.evaluate(() => window.__cls);
+    p.hint === 0 && top0 === 'Level 60 Orc Warlock' && cls < 0.02 && !net.includes('b/2-1.emote.bin') ? ok('alive', '/', `next view: your title at once, layout shift ${cls.toFixed(3)}, no second wave, no hint`)
+      : fail('alive', '/', 'next view: ' + JSON.stringify({ hint: p.hint, top0, cls, net }));
     pg.errs.length || pg.missing.length ? fail('alive', '/', pg.errs.concat(pg.missing).join(' | ')) : ok('alive', '/', 'no script errors, no missing files');
     await pg.context().close();
   }

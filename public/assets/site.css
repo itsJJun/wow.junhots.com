@@ -872,6 +872,7 @@ html.ws-site[data-theme="light"] .ws-nsp.dn path { stroke: #2d8a3e; } html.ws-si
 .ws-nrows { min-height: 252px; }   /* room for the six rows while they load */
 /* one heading style on Home (designer 22 Dec): the line under it, right across */
 .ws-main > .ws-start > h2, .ws-main > .ws-tools > h2 { padding-bottom: 8px; border-bottom: 1px solid var(--gold-line); }
+.ws-main > .ws-start .ws-steps { column-gap: var(--gg); }
 .ws-main > .ws-start > h2::after, .ws-main > .ws-tools > h2::after { content: none; }
 
 /* tool cards answer the mouse: the map art brightens and drifts a little (no lift, no glow) */
