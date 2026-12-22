@@ -596,6 +596,8 @@
   // no colour data: the game files give one number for every colour (or none), so show the number, not a made-up bar (board 5 Dec)
   // a skill no source names (le, scripts/recipe_skill.py): "about 175", and the hover says why
   function about(n, est, trainer) { return est ? '<span class="hd-ab" title="The game doesn\'t list the ' + (trainer ? 'trainer\'s skill. By ' + n + ' you can learn it.' : 'skill you learn it at. By ' + n + ' you can make it.') + '">about ' + n + '</span>' : String(n); }
+  // who teaches it: any trainer of the profession, or the one for its kind of engineer (h.sp, scripts/recipe_source.py)
+  function anyTrainer(r) { var k = (r.how || {}).sp, p = esc(PROF[r.p] || ''); return k ? p + ' trainer for ' + esc(k) + 's' : 'Any ' + p + ' trainer'; }
   function noSkillColours(r) { var k = r.sk || []; return !k.length || (k[0] === k[1] && k[1] === k[2]); }
   function skillBar(r, mine) {
     if (noSkillColours(r)) return '<p class="hd-sk1">' + (r.le ? about(r.l, 1, (r.how || {}).t === 'trainer').replace('>about', '>About') : r.l > 1 ? r.l : r.sk[0] || 1) + ' <i title="Forever\'s files have no skill-up colours for this recipe">· no skill-up colours known</i></p>';
@@ -671,7 +673,7 @@
       return out;
     }
     if (h.t === 'trainer') {
-      out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>Any ' + esc(PROF[r.p]) + ' trainer' + (h.rq ? ', from skill ' + h.rq : r.le ? ', skill ' + about(r.l, 1, 1) : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
+      out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>' + anyTrainer(r) + (h.rq ? ', from skill ' + h.rq : r.le ? ', skill ' + about(r.l, 1, 1) : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
         (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/?p=' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
       return out;
     }
@@ -699,7 +701,7 @@
     if (h.t === 'start') txt = 'Comes with Apprentice ' + esc(PROF[r.p] || '');
     else if (h.t === 'quest') txt = 'Reward from the quest ' + esc(h.q[0][1]);
     else if (h.t === 'npc') txt = 'Talk to ' + esc(h.n[0][1]) + (h.n[0][4] ? ' in ' + esc(h.n[0][4]) : '') + (h.need ? ' after ' + needText(h.need) : '');
-    else if (h.t === 'trainer') txt = 'Any ' + esc(PROF[r.p] || '') + ' trainer' + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
+    else if (h.t === 'trainer') txt = anyTrainer(r) + (h.cost != null ? ', ' + coin(h.cost, 1) + (h.cf ? '' : ' <i class="hd-clw">Classic price</i>') : '');
     else if (h.it) {
       var bits = [];
       if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '')); }

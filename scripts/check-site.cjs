@@ -2332,6 +2332,11 @@ print(json.dumps([
     say('item tooltips', '/data/items.json', tip.length, tip.filter(r => !sk[r[0]].includes(r[2])).map(r => `${r[1]} says ${r[2]}`));
     const best = []; Object.entries(rd('item/data/g.json').i).forEach(([i, v]) => v[4].forEach(w => { if (w[0] === 'c' && sk[i]) best.push([i, w[5]]); }));
     say('Best gear by level', '/item/?v=best', best.length, best.filter(r => !sk[r[0]].includes(r[1])).map(r => `item ${r[0]} says ${r[1]}`));
+    // where you learn it: Profession leveling and the Craft finder say what the recipe page says (22 Dec: "isn't known yet" for five
+    // potions their pages called a trainer's). Wrong ones: python3 scripts/recipe_source.py
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_source.py'), '--check'], { encoding: 'utf8' });
+      const few = String(g.stdout || g.stderr).trim().split('\n'), lost = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => (r.how || {}).u && page[r.id] && (page[r.id].how || {}).t === 'trainer').map(r => r.n);
+      g.status === 0 && !lost.length ? ok('recipeskill', '/profession-leveling/', 'where to learn: the same answer as the recipe page, Craft finder too') : fail('recipeskill', '/profession-leveling/', `where to learn: ${few[few.length - 1]}, such as ${few[0]}${lost.length ? '; no source: ' + lost.slice(0, 4).join(', ') : ''}`); }
     // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
     const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
     if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
