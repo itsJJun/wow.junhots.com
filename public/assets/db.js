@@ -527,7 +527,7 @@
       (use.length ? '<h2 class="hd-h2" id="hd-use">What it\'s for</h2><div class="hd-grid">' + use.join('') + '</div>' : '') +
       '<p class="hq-srcs"><a href="/about/" title="Item data: the game\'s own files and Blizzard\'s Forever item data. Who drops or sells it: QuestieDB (Forever) and the Forever Dungeon Journal. Drop chances marked C, vendor stock and trainer prices: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
-    document.title = x.n + ' · Item · WoW Forever';
+    document.title = x.n + ' · Item · WoW Forever · jjWoW';
     wireFind(); wireMore();
     prices([x.id]).then(function (P) {
       var pe = document.getElementById('hdPrice'); if (pe) pe.innerHTML = pricePanel(x, P);
@@ -735,7 +735,7 @@
         pick(first);
       }
     }
-    document.title = r.n + ' · ' + (PROF[r.p] || '') + ' recipe · WoW Forever';
+    document.title = r.n + ' · ' + (PROF[r.p] || '') + ' recipe · WoW Forever · jjWoW';
     wireFind(); wireMore();
     Promise.all([prices(), recipeIdx()]).then(function (res) {
       var P = res[0];

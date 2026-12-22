@@ -29,7 +29,7 @@ export async function questPage(request, env) {
   const want = '/quest/' + id + '/' + q.sl;
   if (p !== want) return Response.redirect(url.origin + want + url.search, 301);
   const page = await env.ASSETS.fetch(new Request(new URL('/quest/', url)));
-  const title = q.n + ' · Quest · WoW Forever', desc = questDesc(q), full = url.origin + want;
+  const title = q.n + ' · Quest · WoW Forever · jjWoW', desc = questDesc(q), full = url.origin + want;
   let h = await page.text();
   h = h.replace(/<title>[^<]*<\/title>/, '<title>' + esc(title) + '</title>')
     .replace(/(<link rel="canonical" href=")[^"]*/, '$1' + esc(full))
