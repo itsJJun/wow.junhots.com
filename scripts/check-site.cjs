@@ -3625,6 +3625,14 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       }
       await pg.context().close();
     }
+    // the cards are never blank (22 Dec: they waited for a scroll at nothing): untouched below the fold, printed, after a jump to the end, with reduced motion, without the site's script
+    { const dim = p => p.evaluate(() => [...document.querySelectorAll('.ws-tgrp, .ws-tc')].filter(e => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x); if (+c.opacity < 1 || c.visibility !== 'visible' || c.display === 'none') return true; } return false; }).length), n = {};
+      pg = await open(1280, 800); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(400); n.first = await dim(pg);
+      await pg.emulateMedia({ media: 'print' }); n.print = await dim(pg); await pg.emulateMedia({ media: 'screen' });
+      await pg.evaluate(() => scrollTo(0, 1e6)); await pg.waitForTimeout(900); n.jump = await dim(pg); n.cards = await pg.evaluate(() => document.querySelectorAll('.ws-tc').length);
+      await pg.emulateMedia({ reducedMotion: 'reduce' }); await pg.reload({ waitUntil: 'load' }); n.calm = await dim(pg);
+      await pg.route('**/assets/site.js*', r => r.fulfill({ contentType: 'text/javascript', body: '' })); await pg.reload({ waitUntil: 'load' }); n.noscript = await dim(pg); await pg.context().close();
+      n.cards > 30 && !(n.first + n.print + n.jump + n.calm + n.noscript) ? ok('alive', '/', `all ${n.cards} tool cards show without a scroll, printed, after a jump to the end, with reduced motion and without the script`) : fail('alive', '/', 'blank tool cards: ' + JSON.stringify(n)); }
     // calm prices say so; old prices are marked
     feed.v = mats(4 * 3600, i => i % 4); pg = await open(1440, 900); await pg.goto(BASE, { waitUntil: 'load' }); await until(pg, async () => (await rows(pg)).r.length === 6);
     const calm = await rows(pg);

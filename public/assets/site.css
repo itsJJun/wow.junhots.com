@@ -273,10 +273,11 @@ html.ws-owner .ws-foot .ws-login { display: inline; }
 html.ws-site[data-theme="light"] .ws-tc em { color: var(--hl-bronze); }
 html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(--hl-bronze), 0 6px 16px rgba(60,40,10,.16); }
 @media (max-width: 640px) { .ws-tcs { grid-template-columns: 1fr; gap: 8px; } .ws-tc { min-height: 66px; } }
-/* motion (5 Dec, idea #3): sections rise in as you scroll to them (site.js adds ws-rv only below the fold, so nothing on screen blinks) */
-.ws-rv { opacity: 0; transform: translateY(10px); transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1); }
-.ws-rv.in { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .ws-tc, .ws-tc .cr, .ws-card, .ws-rv { transition: none; } .ws-tc:hover, .ws-card:hover { transform: none; } .ws-rv { opacity: 1; transform: none; } .ws-tc .new { animation: none; } }
+/* motion (5 Dec, idea #3): sections rise in as you scroll to them. They are never hidden: site.js only plays this once on a section
+   that comes into view, so a fast jump, a print or a stopped script can't leave them blank (22 Dec) */
+.ws-rv { animation: ws-rise-in .5s cubic-bezier(.2,.7,.3,1); } @keyframes ws-rise-in { from { opacity: .25; transform: translateY(10px); } }
+@media print { .ws-rv { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ws-tc, .ws-tc .cr, .ws-card { transition: none; } .ws-tc:hover, .ws-card:hover { transform: none; } .ws-rv { animation: none; } .ws-tc .new { animation: none; } }
 .ws-ups { display: grid; gap: 10px; max-width: 880px; }
 .ws-up { display: grid; grid-template-columns: 168px 1fr; gap: 14px; align-items: start; padding: 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
 .ws-up img { width: 168px; height: 94px; object-fit: cover; object-position: top left; border-radius: 7px; border: 1px solid var(--line); background: var(--raised); }

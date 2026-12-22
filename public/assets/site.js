@@ -1283,11 +1283,11 @@
     };
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
-        if (!e.isIntersecting) return; io.unobserve(e.target); e.target.classList.add('in');
+        if (!e.isIntersecting) return; io.unobserve(e.target); e.target.classList.add('ws-rv');
         [].forEach.call(e.target.querySelectorAll('.ws-tc em'), count);
       });
-    }, { rootMargin: '0px 0px -8% 0px' });
-    els.forEach(function (el) { el.classList.add('ws-rv'); io.observe(el); });
+    });
+    els.forEach(function (el) { io.observe(el); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reveal); else reveal();
 
