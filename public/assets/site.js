@@ -60,9 +60,12 @@
     // jj Guide (in-game level route addon, per character): where it is in game, and if its route is older.
     // quiet: in the menu only once loaded. #guideFile is added to the Level 1-60 route page below (guidePage)
     { key: 'guide', label: 'jj Guide', quiet: true, file: 'JunhotsGuide.lua', match: /^junhotsguide\.lua/i, pre: '/reload', always: true, noCopy: true,
-      targets: [['#guideFile', '#gStat']] }
+      targets: [['#guideFile', '#gStat']] },
+    // jj Recipes (per character): what your own trainers asked for each recipe. Profession leveling counts those instead of the listed fees
+    { key: 'recipes', label: 'jj Recipes', quiet: true, file: 'JunhotsRecipes.lua', match: /^junhotsrecipes\.lua/i, pre: 'open a profession trainer, then /reload', always: true, noCopy: true,
+      targets: [['#feeFile', '#haveInfo']] }
   ];
-  var BY_INPUT = { file: 'ah', gearfile: 'snap', knownFile: 'snap', bagFile: 'tsm', questieFile: 'quests', spfFile: 'flights', guideFile: 'guide' };
+  var BY_INPUT = { file: 'ah', gearfile: 'snap', knownFile: 'snap', bagFile: 'tsm', questieFile: 'quests', spfFile: 'flights', guideFile: 'guide', feeFile: 'recipes' };
   var PAGE = location.pathname;
   var feeding = false;
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -123,6 +126,7 @@
       // jj Snapshot's account-wide file (bags only) is not the character file the gear and quest pages need
       if (k.key === 'snap' && !/GearSnapshotDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       if (k.key === 'guide' && !/JunhotsGuideCharDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
+      if (k.key === 'recipes' && !/JunhotsRecipesDB\s*=/.test(new TextDecoder('latin1').decode(new Uint8Array(data, 0, Math.min(data.byteLength, 4096))))) return null;
       var rec = { key: k.key, name: file.name, at: Date.now(), mod: file.lastModified || 0, size: data.byteLength, data: data };
       var mt = { name: rec.name, at: rec.at, mod: rec.mod, size: rec.size }; if (ADDONS[k.key]) mt.ver = addonVer(data);
       // 'ws-files': pages that read a stored file themselves (Quests, quest pages) redraw now, not after a refresh
@@ -153,7 +157,7 @@
   // re-read the newest save files by themselves (or after one click when the browser asks again).
   // Other browsers: pick the WTF folder each time (input webkitdirectory). Only the three save files are read. ----
   var FSA = typeof window.showDirectoryPicker === 'function';
-  var NAMES = { 'auctionator.lua': 'ah', 'tradeskillmaster.lua': 'tsm', 'gearsnapshot.lua': 'snap', 'questie.lua': 'quests', 'shortestpathforever.lua': 'flights', 'junhotsguide.lua': 'guide' };
+  var NAMES = { 'auctionator.lua': 'ah', 'tradeskillmaster.lua': 'tsm', 'gearsnapshot.lua': 'snap', 'questie.lua': 'quests', 'shortestpathforever.lua': 'flights', 'junhotsguide.lua': 'guide', 'junhotsrecipes.lua': 'recipes' };
   var SKIP = /^(interface|data|cache|logs|errors|screenshots|fonts|utils|_retail_|_classic_|_classic_era_|_ptr_|_beta_)$/i;
   var dirRec = null;
   function getDir() { return dirRec ? Promise.resolve(dirRec) : getRec('dir').then(function (r) { dirRec = r || null; return dirRec; }, function () { return null; }); }
@@ -162,7 +166,7 @@
   var ACCT = { ah: 1, tsm: 1, quests: 1 };
   // jj Snapshot 1.7 also writes an account-wide GearSnapshot.lua (bags of all your characters, which every character's
   // own file copies): the character's file is the one to use.
-  var CHAR = { snap: 1, guide: 1 };
+  var CHAR = { snap: 1, guide: 1, recipes: 1 };
   function better(k, file, isChar, old) {
     if (!old) return true;
     if (ACCT[k] && old.isChar !== isChar) return !isChar;

@@ -8,6 +8,8 @@
 // 2. Short detour: a run of one recipe that the recipe just before or after it could do for at most 10% more
 //    (3% for runs over 5 points). Jun, 25 Nov: one point of Jungle Stew (12s 95c to buy) between Rockscale Cod and
 //    Spider Sausage (3s 74c), a near tie after vendor sales.
+// 3. Lesson left out by mistake (22 Dec, the planner counts what the trainer charges): a trainer's recipe the route doesn't use
+//    would save more than its fee. In 1 and 2 such a recipe is not a choice, like a pattern the route doesn't buy.
 // Exits 1 on any problem.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 
@@ -44,10 +46,11 @@ for (const prof of Object.keys(DATA.profs)) {
     const m = ENGINE.make(DATA, prof, opts), pl = m.plan(from, 300), st = pl.res.steps;
     const unl = new Set(pl.unlocks.map(u => u.key)), name = prof + ' from ' + from + (allKnown ? ' (all known)' : '');
     routes++;
-    const costAt = (x, s) => {   // expected cost of one point with x at s, or null if x can't be used there
+    const costAt = (x, s, paid) => {   // expected cost of one point with x at s, or null if x can't be used there (paid: as if its lesson was paid)
       const r = x.r;
       if (s < r.l || s >= r.s[2]) return null;
       if (r.src === 'recipe' && r.buy && !known.has(r.id) && !unl.has('p' + r.id)) return null;
+      if (x.fee && !unl.has('p' + r.id) && !paid) return null;
       if ((r.tools || []).some(t => !opts.ownedRods.has(t) && !unl.has('t' + t))) return null;
       const p = ENGINE.chance(r, s); if (p <= 0) return null;
       let net = x.cost - x.cred; if (net < 0) net = 0;
@@ -66,6 +69,12 @@ for (const prof of Object.keys(DATA.profs)) {
         best += Math.min(min, st[i].e);
       }
       if (cost > best * (1 + TOL) + 1) bad.push(`${name}: ${st[R.i].s}-${st[R.j].s + 1} ${R.x.r.n} costs ${Math.round(cost)}c, ${who} would be ${Math.round(best)}c`);
+    });
+    // 3. no lesson left out that pays for itself
+    m.recs.forEach(x => {
+      if (!x.fee || unl.has('p' + x.r.id)) return;
+      let save = 0; st.forEach(z => { const c = z.none ? null : costAt(x, z.s, true); if (c !== null && c < z.e) save += z.e - c; });
+      if (save > x.fee * (1 + TOL) + 100) bad.push(`${name}: left out ${x.r.n}, its lesson costs ${x.fee}c and would save ${Math.round(save)}c`);
     });
     // 2. no short detours
     runs.forEach((R, k) => {

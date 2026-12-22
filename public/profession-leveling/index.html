@@ -1203,6 +1203,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
   <div class="havebar">
     <label class="btn" for="bagFile" title="GearSnapshot.lua (jj Snapshot, all your characters) or TradeSkillMaster.lua">Load my bags &amp; bank</label>
     <input id="bagFile" type="file" accept=".lua,.bak,text/plain" hidden>
+    <input id="feeFile" type="file" accept=".lua,.bak,text/plain" hidden>
     <label class="tog"><input type="checkbox" id="useHave"> Use materials I have</label>
     <button class="btn tiny" id="clearHave" type="button">Clear</button>
     <span class="hint" id="haveInfo"></span>
@@ -1381,7 +1382,7 @@ const MKT = (function () {
 })();
 
 </script>
-<script>
+<script id="plEngine">
 // Leveling optimizer: cheapest expected cost per skill point, with bolt credits, rods, vendor patterns.
 const ENGINE = (function () {
   // Disenchant results on Forever: [maxIlvl, armor rows, weapon rows], row = [mat, chance, min, max].
@@ -1462,7 +1463,7 @@ const ENGINE = (function () {
       const r = x.r;
       x.pk = r.src === "recipe" && r.buy && !(opts.known && opts.known.has(r.id)) ? "p" + r.id : null;
       // a trainer's recipe costs its fee once (tp, 22 Dec). All are open from the start; "-p" + id in the unlocks = left out, too dear for its points
-      x.fee = r.src === "trainer" && !(opts.known && opts.known.has(r.id)) ? r.tp || 0 : 0; x.nk = x.fee ? "-p" + r.id : null;
+      x.fee = r.src === "trainer" && !(opts.known && opts.known.has(r.id)) ? (opts.fee ? opts.fee(r) : r.tp) || 0 : 0; x.nk = x.fee ? "-p" + r.id : null;
       x.tk = (r.tools || []).filter(t => !(opts.ownedRods && opts.ownedRods.has(t))).map(t => ["t" + t, rodLearn[t]]);
     });
     function usable(x, s, unlocked) {
@@ -1737,9 +1738,11 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   const S = Object.assign({
     prof: "tailoring", skill: {}, goal: {},
     perCraft: "20", deFactor: "1", sell: true, patterns: true, profit: false,
-    rods: ["Runed Copper Rod"], known: [], banned: [], over: {}, budget: "", budgetMode: "this", have: {}, useHave: true, haveSrc: null, bought: {}
+    rods: ["Runed Copper Rod"], known: [], banned: [], over: {}, budget: "", budgetMode: "this", have: {}, useHave: true, haveSrc: null, bought: {}, fees: {}
   }, store);
   delete S.market;
+  // opened inside another page of this site to answer "what does this leveling cost?" (see "the same cost for other pages")
+  const ASKED = /[?&]costs\b/.test(location.search) && !!window.frameElement;
   S.sell = true; S.profit = false;   // crafted items always count the best of keep / vendor / disenchant, never cheaper than free (Jun, 27 Nov)
   ALL.forEach(k => { if (!(+S.skill[k] >= 1)) S.skill[k] = 1; if (!(+S.goal[k] > S.skill[k])) S.goal[k] = 300; });
   if (!ALL.includes(S.prof)) S.prof = "tailoring";
@@ -1753,6 +1756,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     ALL.forEach(k => { if (CH[k] >= 1) { S.skill[k] = Math.min(300, CH[k]); if (S.goal[k] <= S.skill[k]) S.goal[k] = Math.min(300, S.skill[k] + 1); } }); }
   let market = store.market && store.market.scan >= DATA.scan ? store.market : null; // uploaded prices (ignored once the built-in scan is newer) {prices:{id:[m,qty,lo]}, vendor, scan, items}
   function save() {
+    if (ASKED) return;   // another page only asks for a cost: nothing of yours changes
     try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, S, { market: market || undefined }))); } catch (e) {}
     if (window.WFCHAR) { const p = {}; ALL.forEach(k => { if (+S.skill[k] > 1) p[k] = +S.skill[k]; }); WFCHAR.set(p); }
   }
@@ -1795,6 +1799,9 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     return b;
   }
 
+  // what a trainer asks for a recipe: the price your own trainer showed you (jj Recipes saves it when you open the trainer), else the
+  // listed one. old = that one is Classic's, Forever's is not known yet
+  function feeOf(r) { const own = S.fees && S.fees[r.id]; return own !== undefined && own !== null ? { c: +own, own: true } : { c: r.tp || 0, old: !!r.tc }; }
   // ---------- planning ----------
   let cache = {};
   // Tailoring greens you disenchant give dust/essence/shards; the ones your Enchanting route needs save you buying them,
@@ -1808,10 +1815,10 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   function optsFor(prof, bans) {
     return {
       price, sell: S.sell, de: canDE(prof), deFactor: 1, patterns: S.patterns, profit: S.profit, perCraft: +S.perCraft,
-      ownedRods: new Set(S.rods.concat(DATA.profs[prof].vtools || [])), known: new Set(S.known), banned: new Set(bans), deFull: new Set(deFullFor(prof)), patCost
+      ownedRods: new Set(S.rods.concat(DATA.profs[prof].vtools || [])), known: new Set(S.known), banned: new Set(bans), deFull: new Set(deFullFor(prof)), patCost, fee: r => feeOf(r).c
     };
   }
-  const planKey = prof => JSON.stringify([prof, S.skill[prof], S.goal[prof], S.perCraft, canDE(prof), S.sell, S.patterns, S.profit, S.rods, S.known, S.banned, S.over, market ? market.scan : 0, market && market.pats, myFac(), deFullFor(prof)]);
+  const planKey = prof => JSON.stringify([prof, S.skill[prof], S.goal[prof], S.perCraft, canDE(prof), S.sell, S.patterns, S.profit, S.rods, S.known, S.banned, S.over, S.fees, market ? market.scan : 0, market && market.pats, myFac(), deFullFor(prof)]);
   const planned = prof => !!cache[prof] && cache[prof].key === planKey(prof);
   function planFor(prof) {
     const key = planKey(prof);
@@ -1839,16 +1846,20 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   }
   function kept(key, m, from, to) {
     const k = keptStore().p[key]; if (!k || k.f !== from || k.t !== to) return null;
+    const pl = unpack(k, m, from, to); if (pl) window.__plKept = (window.__plKept || 0) + 1;
+    return pl;
+  }
+  function unpack(k, m, from, to) {
     const byId = new Map(m.recs.map(x => [x.r.id, x])), P = m.P, rods = P.rods || {};
     const steps = [];
     for (const a of k.st) { if (a.length === 1) { steps.push({ s: a[0], none: true }); continue; } const x = byId.get(a[1]); if (!x) return null; steps.push({ s: a[0], x, p: a[2], e: a[3], net: a[4], free: !!a[5] }); }
     const unlocks = [];
     for (const [key2, cost] of k.u) { const rod = key2[0] === "t" ? key2.slice(1) : null, rec = rod ? P.recipes.find(z => z.id === rods[rod]) : P.recipes.find(z => "p" + z.id === key2); if (!rec) return null; unlocks.push({ key: key2, cost, rec, rod }); }
-    window.__plKept = (window.__plKept || 0) + 1;
     return { from, to, res: { steps, total: k.tot, missing: k.mis, credits: k.cr }, unlocks, unit: m.unit, matCost: m.matCost, credit: m.credit };
   }
   let keepTimer = null;
   function keep(key, pl) {
+    if (ASKED) return;
     const o = keptStore(), r = pl.res;
     delete o.p[key];   // newest last; keep the 16 newest
     o.p[key] = { f: pl.from, t: pl.to, tot: r.total, mis: r.missing, cr: r.credits, u: pl.unlocks.map(u => [u.key, u.cost]),
@@ -1856,6 +1867,40 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const ks = Object.keys(o.p); ks.slice(0, Math.max(0, ks.length - 16)).forEach(k => delete o.p[k]);
     clearTimeout(keepTimer); keepTimer = setTimeout(() => { try { localStorage.setItem(KEPT, JSON.stringify(o)); } catch (e) { try { localStorage.removeItem(KEPT); } catch (e2) {} } }, 500);
   }
+  // ---------- the same cost for other pages ----------
+  // Gear upgrades says what it costs to level up to a craft. It opens this page unseen (?costs, in a frame) and asks here, so its
+  // numbers are this page's own: your prices, your recipes, your settings, the same planner (22 Dec: its table was from 26 Nov).
+  // The planner runs in a worker, so the page you look at stays smooth. stops = skills the answer is cut at
+  let askW = null, askN = 0; const askQ = [], askD = {};
+  function askPlan(prof, from, to) {
+    const was = [S.skill[prof], S.goal[prof]]; S.skill[prof] = from; S.goal[prof] = to;
+    let o, m, pl; try { o = optsFor(prof, S.banned); m = ENGINE.make(DATA, prof, o); pl = kept(planKey(prof), m, from, to); } finally { [S.skill[prof], S.goal[prof]] = was; }
+    if (pl) return Promise.resolve([pl, m]);
+    if (!askW) {
+      const run = () => { onmessage = e => { const a = e.data, q = a.o, D = { profs: { [a.prof]: a.P } }, set = k => { q[k] = new Set(q[k]); };
+        ["ownedRods", "known", "banned", "deFull"].forEach(set);
+        q.price = (id, sell) => (sell ? a.sell : a.buy)[id] || null; q.patCost = r => a.pat[r.id]; q.fee = r => a.fee[r.id];
+        const pl = ENGINE.make(D, a.prof, q).plan(a.from, a.to), r = pl.res;
+        postMessage({ n: a.n, k: { f: pl.from, t: pl.to, tot: r.total, mis: r.missing, cr: r.credits, u: pl.unlocks.map(u => [u.key, u.cost]), st: r.steps.map(st => st.none ? [st.s] : [st.s, st.x.r.id, st.p, st.e, st.net, st.free ? 1 : 0]) } }); }; };
+      askW = new Worker(URL.createObjectURL(new Blob([$("plEngine").textContent + ";(" + run + ")()"], { type: "text/javascript" })));
+      askW.onmessage = e => { const d = askD[e.data.n]; delete askD[e.data.n]; d && d(e.data.k); };
+    }
+    const P = DATA.profs[prof], buy = {}, sell = {}, pat = {}, fee = {}, q = Object.assign({}, o, { price: 0, patCost: 0, fee: 0 });
+    for (const id in DATA.items) { buy[id] = price(id); sell[id] = price(id, true); }
+    P.recipes.forEach(r => { pat[r.id] = patCost(r); fee[r.id] = feeOf(r).c; });
+    ["ownedRods", "known", "banned", "deFull"].forEach(k => { q[k] = [...q[k]]; });
+    return new Promise(ok => { askD[++askN] = k => ok([unpack(k, m, from, to), m]); askW.postMessage({ n: askN, prof, P, from, to, o: q, buy, sell, pat, fee }); });
+  }
+  function askCost(prof, from, to, stops) {
+    return askPlan(prof, from, to).then(([pl, m]) => {
+      pl.m = m; pl.segs = decorate(ENGINE.segments(pl.res.steps, stops), m);
+      const tt = total(pl), first = u => { const st = pl.res.steps.find(z => !z.none && (u.rod ? (z.x.r.tools || []).includes(u.rod) : z.x.r.id === u.rec.id)); return st ? st.s : from; };
+      return { cost: tt.net, crafts: tt.crafts, missing: tt.missing.length > 0,
+        segs: pl.segs.map(sg => sg.none ? [sg.from, sg.to] : [sg.from, sg.to, sg.x.r.id, sg.crafts, sg.matOut - sg.back, sg.x.r.n, ICONS[sg.x.r.ic] || ""]),
+        unl: pl.unlocks.map(u => [u.rec.id, u.cost, first(u), u.rec.n, u.rec.src === "trainer" ? "trainer" : u.rod ? "rod" : "pattern"]) };
+    });
+  }
+  window.plCost = (prof, from, to, stops) => new Promise((ok, no) => { const go = () => askCost(prof, from, to, stops || []).then(ok, no); holdAh ? askQ.push(go) : go(); });
   // ---------- what skipping a pattern costs ----------
   // compares the full route with and without one pattern; cached per settings, computed one at a time after each render
   let skipCache = {}, skipQueue = [], skipTimer = null;
@@ -2188,10 +2233,10 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     if (rows.length < 2) return "";
     return '<div class="prank"><span class="ptl">Cheapest to level</span><div class="ptiles">' + rows.map((r, i) => {
       const up = r.tr && r.tr.ch > 0, when = r.o.k === "up" ? "now" : r.o.k === "dn" ? "wait" : "";
-      const tip = LABEL(r.k) + " " + S.skill[r.k] + " → " + S.goal[r.k] + ": " + coinTxt(Math.max(0, r.net)) + " after money back" + (r.tt.back > 0.5 ? " (spend " + coinTxt(r.tt.upfront) + ", sell the crafts for " + coinTxt(r.tt.back) + ")" : "") +
+      const tip = LABEL(r.k) + " " + S.skill[r.k] + " → " + S.goal[r.k] + ": " + (r.net < -50 ? "earns " : "") + coinTxt(Math.abs(r.net < -50 ? r.net : Math.max(0, r.net))) + " after money back" + (r.tt.back > 0.5 ? " (spend " + coinTxt(r.tt.upfront) + ", sell the crafts for " + coinTxt(r.tt.back) + ")" : "") +
         (r.tr ? ". " + (up ? "Pricier" : "Cheaper") + " than " + r.tr.days + " days ago: " + (up ? "+" : "") + Math.round(r.tr.ch) + "%" : "") +
         (when === "now" ? ". Next week likely pricier: level it now." : when === "wait" ? ". Next week likely cheaper: it can wait." : "");
-      return '<button class="pchip' + (i ? '' : ' best') + '" type="button" data-p="' + r.k + '" aria-pressed="' + (S.prof === r.k) + '" title="' + esc(tip) + '">' + icon(PICON(r.k)) + '<span class="pnm">' + LABEL(r.k) + '</span>' + (i ? '' : '<span class="hl-tag">Cheapest</span>') + rankBits(r) + '<b>' + (r.net < 0.5 ? 'free' : coin(r.net)) + '</b></button>';
+      return '<button class="pchip' + (i ? '' : ' best') + '" type="button" data-p="' + r.k + '" aria-pressed="' + (S.prof === r.k) + '" title="' + esc(tip) + '">' + icon(PICON(r.k)) + '<span class="pnm">' + LABEL(r.k) + '</span>' + (i ? '' : '<span class="hl-tag">Cheapest</span>') + rankBits(r) + '<b>' + (r.net < -50 ? 'earns ' + coin(-r.net) : r.net < 0.5 ? 'free' : coin(r.net)) + '</b></button>';
     }).join('') + '</div></div>';
   }
   function renderProfs() {
@@ -2268,9 +2313,12 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     $("bline").innerHTML = h;
   }
 
+  // what the total says about lessons; a Classic price in it is named, since one of those can decide a plan (First Aid's Runecloth Bandage)
+  function feeNote(pl) { const fee = pl.unlocks.filter(u => u.rec && !u.rod && u.rec.src === 'trainer'), old = fee.filter(u => feeOf(u.rec).old).reduce((a, u) => a + u.cost, 0);
+    return !fee.length ? '' : old ? ', includes ' + coin(old) + ' of lessons at <span class="abt" title="' + FEE_T + '">Classic\'s price</span>' : ', trainer fees included'; }
   function renderTiles(pl) {
     const t = total(pl);
-    let h = (pl.budget ? (pl.budget.spent < -0.5 ? '<div class="tile main"><span class="k">Budget used: none</span><span class="v">' + coin(-pl.budget.spent) + ' gained</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ': vendor sales pay back more than the materials you still buy</span></div>' : '<div class="tile main"><span class="k">Budget used</span><span class="v">' + coin(pl.budget.spent) + '</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ', expected, after vendor sales. BUY lines add a safety margin you keep</span></div>') : '<div class="tile main"><span class="k">Real cost</span><span class="v">' + coin(t.net) + '</span><span class="d">' + 'after money back' + (pl.unlocks.some(u => u.rec && !u.rod && u.rec.src === 'trainer') ? ', trainer fees included' : '') + (t.owned > 0 ? ', ' + coin(t.owned) + ' from your bags' : '') + '</span></div>') +
+    let h = (pl.budget ? (pl.budget.spent < -0.5 ? '<div class="tile main"><span class="k">Budget used: none</span><span class="v">' + coin(-pl.budget.spent) + ' gained</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ': vendor sales pay back more than the materials you still buy</span></div>' : '<div class="tile main"><span class="k">Budget used</span><span class="v">' + coin(pl.budget.spent) + '</span><span class="d">skill ' + pl.from + ' → ' + pl.to + ', expected, after vendor sales. BUY lines add a safety margin you keep</span></div>') : '<div class="tile main"><span class="k">Real cost</span><span class="v">' + coin(t.net) + '</span><span class="d">' + 'after money back' + feeNote(pl) + (t.owned > 0 ? ', ' + coin(t.owned) + ' from your bags' : '') + '</span></div>') +
       '<div class="tile trt"><span class="k">Price trend</span>' + (() => { let tot = null; pl.segs.forEach(sg => { const p = !sg.none && stepPts(sg); if (!p) return; tot = tot ? tot.map((v, i) => v + p[i]) : p.slice(); });
         const tr = tot && trendOf(tot.map(v => v - t.owned + (t.unlock - pl.segs.reduce((a, sg) => a + ((stepCost.get(sg) || {}).u || 0), 0)))); return tr ? '<span class="trd">' + trendHtml(tr, 110) + '</span>' : '<span class="d">Not enough price days yet</span>'; })() +
         (() => { const o = outlook(pl); return '<span class="fc">Next week: ' + (o.k === "none" ? '<b>not enough data yet</b>' : '<b class="' + o.k + '">' + (o.k === "up" ? "likely pricier" : o.k === "dn" ? "likely cheaper" : "about the same") + '</b> <span class="gl sig" title="' + esc(o.title) + '">' + (o.mixed ? 'signs disagree' : o.agree + ' of ' + o.n + ' signs agree') + '</span>') + '</span>'; })() + '</div>' +
@@ -2559,10 +2607,11 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     return esc(x.r.how.pat) + ' (at ' + x.at + ': ' + (patLocked(x.r) && ahOk(a) ? coin(a.c) + ' on the auction house' : coin(x.r.buy) + ' from ' + vendList(x.r.how.v) + (ahOk(a) ? ', ' + coin(a.c) + ' on the auction house' : '')) + ')'; };
   const laterHtml = list => list.length ? '<p class="later"><b>Buy now for later:</b> ' + list.map(laterOne).join('; ') + '.</p>' : '';
   // where you learn it: what the recipe's own page says (how, scripts/recipe_source.py)
-  const classicFee = r => r.tc ? ' <span class="abt" title="' + CLASSIC_T + '">(Classic price)</span>' : "";
+  const FEE_T = "The trainer's price in Classic. Forever's is not known yet.";
+  const classicFee = r => feeOf(r).own ? ' <span class="muted">(your trainer\'s price)</span>' : r.tc ? ' <span class="abt" title="' + FEE_T + '">(Classic price)</span>' : "";
   function sourceText(r) {
     const h = r.how || {}, W = PROFS[S.prof].label, pat = h.pat ? "<b>" + esc(h.pat) + "</b>" : "", rep = h.rep ? ", needs " + esc(h.rep) : "";
-    if (r.src === "trainer") return "Learn from your " + W + " trainer" + (r.le ? ", skill <span class=\"abt\" title=\"The game doesn't list the trainer's skill. By " + r.l + " you can learn it.\">about " + r.l + "</span>" : " at skill " + r.l) + (r.tp ? " for " + coin(r.tp) + classicFee(r) : "") + ".";
+    if (r.src === "trainer") return "Learn from your " + W + " trainer" + (r.le ? ", skill <span class=\"abt\" title=\"The game doesn't list the trainer's skill. By " + r.l + " you can learn it.\">about " + r.l + "</span>" : " at skill " + r.l) + (feeOf(r).c ? " for " + coin(feeOf(r).c) + classicFee(r) : "") + ".";
     const a = patAH(r), P = "Buy <b>" + esc(h.pat) + "</b> ", NO = " Not on the auction house right now.";
     if (h.ah) return ahOk(a) ? P + ahTxt(a) + "." : P + "on the auction house (last seen for about " + coin(r.buy) + ")." + NO;
     if (r.buy) { const ven = vendList(h.v) + (h.rep ? " (" + esc(h.rep) + ")" : "");
@@ -2618,7 +2667,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const covered = rows.filter(x => x.have > 0);
     const chips = toBuy.map(x => '<span class="mat">' + icon(itemIcon(x.id), "sm") + '<span class="num">' + fmtN(x.buy) + '×</span> ' + esc(itemName(x.id)) +
       (x.u && x.u.src === "vendor" ? ' <span class="srcb vendor">' + GI('vendor') + 'Vendor</span>' : ' ' + MKT.pill(x.id)) + (m ? limitTip(m, x.id, makes) : '') + (x.have > 0 ? ' <span class="have">+' + fmtN(x.have) + ' in bags</span>' : '') + '</span>').join("");
-    const pats = us.map(u => !u.rod && u.rec.src === 'trainer' ? '<span class="mat" title="The trainer teaches it once: ' + coinTxt(u.cost) + (u.rec.tc ? '. ' + CLASSIC_T : '') + '">Learn it <span class="srcb vendor">' + GI('trainer') + coinTxt(u.cost) + '</span>' + (u.rec.tc ? ' <span class="muted">Classic price</span>' : '') + '</span>' : '<span class="mat" title="' + (u.rod ? 'Make this rod once before the step: ' + coinTxt(u.cost) + ' in materials' : 'Buy this ' + PROFS[S.prof].pat + ' once' + (patFromAH(u.rec) ? ' on the auction house' : '') + ': ' + coinTxt(u.cost)) + '">' + (u.rod ? esc(u.rod) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase())) + ' <span class="srcb ' + (!u.rod && patFromAH(u.rec) ? 'ah">AH ' : 'vendor">') + coinTxt(u.cost) + '</span>' + (!u.rod && u.rec && !S.known.includes(u.rec.id) ? '<span class="skipb" data-skip="' + u.rec.id + '"></span>' : '') + '</span>').join("");
+    const pats = us.map(u => !u.rod && u.rec.src === 'trainer' ? '<span class="mat" title="The trainer teaches it once: ' + coinTxt(u.cost) + '">Learn it <span class="srcb vendor">' + GI('trainer') + coinTxt(u.cost) + '</span>' + (feeOf(u.rec).old ? ' <span class="muted abt" title="' + FEE_T + '">Classic price</span>' : '') + '</span>' : '<span class="mat" title="' + (u.rod ? 'Make this rod once before the step: ' + coinTxt(u.cost) + ' in materials' : 'Buy this ' + PROFS[S.prof].pat + ' once' + (patFromAH(u.rec) ? ' on the auction house' : '') + ': ' + coinTxt(u.cost)) + '">' + (u.rod ? esc(u.rod) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase())) + ' <span class="srcb ' + (!u.rod && patFromAH(u.rec) ? 'ah">AH ' : 'vendor">') + coinTxt(u.cost) + '</span>' + (!u.rod && u.rec && !S.known.includes(u.rec.id) ? '<span class="skipb" data-skip="' + u.rec.id + '"></span>' : '') + '</span>').join("");
     return '<div class="buyrow' + (done ? ' done' : '') + '"><span class="lbl">Buy</span>' + pats +
       (toBuy.length ? chips : us.length ? '' : '<span class="none">Nothing to buy</span>') +
       (rows.some(x => x.early) ? '<span class="have">Made earlier: ' + rows.filter(x => x.early).map(x => fmtN(x.early) + '× ' + esc(itemName(x.id))).join(', ') + '</span>' : '') +
@@ -3045,6 +3094,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   let tagK = "";
   function render() {
     if (holdAh) return;
+    if (ASKED) { askQ.splice(0).forEach(f => f()); return; }
     const tk = (market ? market.scan : 0) + "|" + !!HIST; if (tk !== tagK) { tagK = tk; tagsNow(); }
     document.querySelector("main").classList.add("busy");
     clearTimeout(pending);
@@ -3215,7 +3265,19 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     };
     rd.readAsArrayBuffer(f);
   }
-  $("bagFile").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; if (f) loadBags(f); e.target.value = ""; });
+  $("bagFile").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; if (f) { loadBags(f); if (/gearsnapshot/i.test(f.name)) takeFees(f, "trainPrice", "snap"); } e.target.value = ""; });
+  // what your own trainers asked: saved while a trainer window is open, by jj Recipes (JunhotsRecipesDB.price) and jj Snapshot 1.23
+  // (GearSnapshotDB.trainPrice), both { [spell] = copper }
+  function takeFees(f, key, from) {
+    f.text().then(t => {
+      const m = new RegExp('\\["' + key + '"\\]\\s*=\\s*\\{([^}]*)\\}').exec(t), fees = {}; if (!m && from === "snap") return;   // an older jj Snapshot
+      if (m) m[1].replace(/\[(\d+)\]\s*=\s*(\d+)/g, (_, id, c) => { fees[id] = +c; return ""; });
+      S.feesBy = Object.assign({}, S.feesBy, { [from]: fees });
+      const all = Object.assign({}, S.feesBy.snap, S.feesBy.recipes);
+      if (JSON.stringify(all) === JSON.stringify(S.fees || {})) return; S.fees = all; save(); render();
+    }).catch(() => {});
+  }
+  $("feeFile").addEventListener("change", e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) takeFees(f, "price", "recipes"); });
   $("useHave").onchange = () => { S.useHave = $("useHave").checked; save(); render(); };
   $("clearHave").onclick = () => { S.have = {}; S.haveSrc = null; S.haveAt = null; save(); render(); };
   if ($("copyTsm")) $("copyTsm").onclick = () => {
@@ -3375,6 +3437,9 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   if (typeof KNOWN !== "undefined") KNOWN.widget($("knownRec"), () => { applyKnown(); render(); });
   applyKnown();
   if (ALL.includes(location.hash.slice(1))) S.prof = location.hash.slice(1);
+  // Gear upgrades links here with its own from and to (?go=75-165), so both pages show the same route
+  const goTo = /[?&]go=(\d+)-(\d+)/.exec(location.search);
+  if (goTo && PROFS[S.prof] && +goTo[1] >= 1 && +goTo[1] < +goTo[2] && +goTo[2] <= 300) { S.skill[S.prof] = +goTo[1]; S.goal[S.prof] = +goTo[2]; history.replaceState(history.state, "", location.pathname + location.hash); }
   render();
 })();
 </script>

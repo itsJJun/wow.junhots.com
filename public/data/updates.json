@@ -2,6 +2,14 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "One leveling cost on every page",
+    "text": "Gear upgrades said what a craft's skill costs from its own table, made in November. It now asks Profession leveling, so both pages show the same number: today's prices, your recipes and your trainer's fees. A link opens the full route from your skill.",
+    "link": "/gear-upgrades/",
+    "linkText": "Open Gear upgrades"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Routes count what the trainer charges",
     "text": "Profession leveling left out the price of each lesson, and in First Aid the lessons cost more than the cloth. Each step now shows it, the real cost includes it, and the planner skips a lesson that costs more than it saves. In our test, First Aid from 1 to 300 went from 40 gold to 16, lessons included. Where only Classic's price is known, the step says so.",
     "link": "/profession-leveling/#firstaid",
