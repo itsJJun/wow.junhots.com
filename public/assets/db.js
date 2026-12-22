@@ -1122,6 +1122,7 @@
       var kinds = cx && WSGEAR.pairKinds(B.cl, B.sp, B.lv);
       if (cx && B.lv >= (myLv() || 0)) rows = WSBEST.keep(rows, wornSc, IBY, { dual: !!(kinds && kinds[13]),
         cmp: function (c) { return WSGEAR.compare(vItem(Object.assign({}, c.x, { st: c.e[0], w: [c.e[1], c.e[2]], cm: c.e[3] }), VW), cx); },
+        set: function (ids) { return WSGEAR.setWorth(ids, cx.L, cx); },
         S: function (w, hand) { return score(W, me, w.st, w.dps, w.sp, w.inv, hand); } });   // (levels behind you: what was best then)
       var hasPr = !!PRI;
       if (showYou) ownCheck(rows.map(function (r) { return r.c && r.c.x.id; }).filter(Boolean));
@@ -1137,7 +1138,7 @@
             var wn = esc(r.you.w.n) + (r.you.plus ? ' and ' + esc(r.you.plus.n) : '');
             var lab = r.you.sc > 0 ? upLabel(r.sum || sc, r.you.sc) : (r.sum || sc) > 0 ? 'big upgrade' : '';   // (worn, but worth nothing to you: jj Gear's words)
             var ow = lab && o !== 'w' && OWNC[c.x.id], mine = r.you.w.id === c.x.id || !!(r.you.plus && r.you.plus.id === c.x.id);
-            if (r.keep !== undefined) you = '<span class="hd-yok" title="You wear ' + wn + (r.keep ? ': better for you than the list\'s pick, ' + esc(r.keep.x.n) + ' (' + r.pct + '% as good)' : '') + '">' + BESTW + '</span>';
+            if (r.keep !== undefined) you = '<span class="hd-yok" title="You wear ' + wn + (r.keep ? ': better for you than the list\'s pick, ' + esc(r.keep.x.n) + (r.pct ? ' (' + r.pct + '% as good)' : '') : '') + '">' + BESTW + '</span>';
             else if (r.mate && lab && !(ow && OWNC[r.mate.id])) {
               var goes = '<small class="hd-yn hd-ywith">' + (r === mR ? 'with the off hand' : 'with the main hand') + '</small>';
               you = r === mR ? '<a class="hd-yw" href="' + iurl(r.you.w.id, r.you.w.sl) + '" title="With ' + esc(r.mate.n) + ': score ' + WSGEAR.scorePair(r.sum, r.you.sc) + ' for ' + wn + ', what you wear">' +

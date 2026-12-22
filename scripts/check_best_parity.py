@@ -138,6 +138,7 @@ def worn_cases(W, quick):
                         i = rnd.choice(h); g = rnd.choice([16, 17] if 17 in worn and items[worn[17]]['c'] == 2 else [16])
                         if items.get(worn.get(16), {}).get('inv') == 17: worn.pop(17, None)
                         if i not in worn.values(): worn[g] = i
+                        if worn.get(17) == i and rnd.random() < 0.3: worn.pop(16, None)   # (the list's weapon in the off hand, the main hand empty)
                         if 16 in worn and items[worn[16]]['inv'] == 17: worn.pop(17, None)
                     out.append([c, s, side, L, rnd.choice([4, 16, 32, 1]) if rnd.random() < 0.25 else DEFAULT_SRC, '', worn] + ([turn] if turn else []))
     return out

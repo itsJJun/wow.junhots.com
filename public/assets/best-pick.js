@@ -198,7 +198,7 @@
   // item and the pick is its first other choice, keep = the pick (Best.lua ns.Keeps, board 22 Dec: a row never names an
   // item you should not get). Each row's you = { w: worn item, sc, plus: the off hand beside it } (db.js draw)
   // o: cmp(c) -> WSGEAR.compare of a pick against what you wear (the item page's number: set bonuses, either hand),
-  //    S(worn item, hand) -> its score, dual: your spec fights with two weapons at your level
+  //    S(worn item, hand) -> its score, set(ids) -> what their set bonuses are worth, dual: your spec fights with two weapons at your level
   var LOSS = 1 - (GR.MIN_GAIN || 0.01);
   WSBEST.keep = function (rows, wornSc, IBY, o) {
     var out = [], hand = /^(Main hand|Off hand|Two-hand)$/, shot = /^(Ranged|Relic)$/, done = false;
@@ -227,7 +227,7 @@
     function hands() {
       var mR = null, oR = null, M = wornSc[16] || null, O = wornSc[17] || null;
       rows.forEach(function (r) { if (r.name === 'Off hand') oR = r; else if (hand.test(r.name)) mR = r; });
-      var a = mR && mR.c, b = oR && oR.c, S = o.S, p, q, c;
+      var a = mR && mR.c, b = oR && oR.c, S = o.S, p, q;
       var list = [mR, oR].filter(Boolean);
       if (!M && !O) return list.map(shown);
       if (M && M.w.inv === 17) {
@@ -239,54 +239,56 @@
         two.alt = (b ? both : both.concat((mR && mR.alt) || [])).slice(0, 2); two.keep = a || b || null;
         return [two];
       }
-      var id = function (x) { return x ? x.x.id : 0; }, A = id(a), B = id(b), Mi = M ? M.w.id : -1, Oi = O ? O.w.id : -1;
+      var id = function (x) { return x ? x.x.id : 0; }, A = id(a), B = id(b);
       if (a && a.x.inv === 17) {
         q = M && !isWorn(A) && o.cmp(a);
         if (!q || q.empty || !down(q.pct)) return list.map(shown);
         return [mine(mR, 'Main hand', [16], M, q.pct)].concat(O ? [mine(null, 'Off hand', [17], O, null)] : []);
       }
-      var am = a ? a.sc : 0, ao = a ? (a.off2 != null ? a.off2 : a.sc) : 0, bo = b ? (b.off2 != null ? b.off2 : b.sc) : 0;
-      var moves = !!(M && M.w.inv === 13 && (o.dual || (O && O.w.c === 2))), Mo = moves ? S(M.w, 'off') : 0;
-      // (you hold the list's main-hand pick in your off hand: the two change hands, unless they do less that way round)
-      var turn = moves && O && A === Oi && !down(gain(am + Mo, M.sc + O.sc));
-      var yours = false; p = null;
-      if (M && A !== Mi && !turn) {
-        if (!a) yours = !(B === Mi && !O);
-        else if (O && A === Oi) { p = gain(am, M.sc); yours = down(p); }
-        else {
-          c = o.cmp(a);
-          if (c && !c.empty && down(c.pct)) { yours = true; p = c.pct; }
-          else if (c && !(c.was[0] && c.was[0].id === Mi)) {
-            q = gain(am, M.sc);
-            if (down(q)) {
-              if (B !== Mi && (!moves || (b && ao <= bo + 1e-9))) { yours = true; p = q; }
-              else if (moves && down(gain(am + bo, M.sc + ao))) {
-                // (the two you'd hold: yours stays in the main hand, the list's main-hand pick goes beside it)
-                var side = shown(Object.assign({}, oR || { alt: [] }, { name: 'Off hand', g: [17], c: Object.assign({}, a, { sc: ao }), off: false, mate: null }));
-                side.alt = (b && B !== Mi ? [Object.assign({}, b, { pct: 100 })] : []).concat((side.alt || []).filter(function (x) { return x.x.id !== A; }))
-                  .map(function (x) { return Object.assign({}, x, { pct: Math.round(x.pct * bo / ao) }); }).slice(0, 2);
-                return [mine(mR, 'Main hand', [16], M, q), side];
-              }
-            }
-          }
+      // every pair that you hold and the picks can make, the best of them: { id, c (the pick) or w (you hold it), s: [main, off] }
+      var dual = o.dual || (O && O.w.c === 2);
+      var E = function (w, m, f) { return { id: w.w.id, inv: w.w.inv, w: w.w, s: [m, f] }; };
+      var Me = M && E(M, M.sc, S(M.w, 'off')), Oe = O && E(O, S(O.w, 'main'), O.sc);
+      var pickE = function (c) { return !c ? null : Me && Me.id === c.x.id ? Me : Oe && Oe.id === c.x.id ? Oe : { id: c.x.id, inv: c.x.inv, c: c, s: [c.sc, c.off2 != null ? c.off2 : c.sc] }; };
+      var ae = pickE(a), be = pickE(b), twice = a && b && A === B;
+      if (twice) be = Oe && Oe.id === B && Oe !== ae ? Oe : { id: B, inv: b.x.inv, c: b, s: [b.sc, b.off2 != null ? b.off2 : b.sc] };   // (two copies of one weapon)
+      // (a pick its own page calls worse than yours never goes in)
+      var bad = {}, loses = function (x) { if (!x || isWorn(x.x.id)) return null; var v = o.cmp(x); return v && !v.empty && down(v.pct) ? v.pct : null; };
+      if (a) bad[A] = loses(a);
+      if (b && bad[B] == null) bad[B] = loses(b);
+      var rest = Object.keys(wornSc).filter(function (k) { return +k !== 16 && +k !== 17; }).map(function (k) { return wornSc[k].w.id; });
+      var top = null, bm = null, bo = null;
+      var tryIt = function (m, f) {
+        if (!m && !f || m && f && (m === f || m.id === f.id && !(twice || m === Me && f === Oe))) return;
+        if (m && !m.w && bad[m.id] != null || f && !f.w && bad[f.id] != null) return;
+        if (f && f.inv === 13 && f !== Oe && f !== be && !dual) return;
+        var t = (m ? m.s[0] : 0) + (f ? f.s[1] : 0);
+        // (the list's two stand as the list has them; which hand each does more in is no reason to leave one out)
+        if (m && m === ae && f && f === be && !ae.w && !be.w && ae.inv === 13 && be.inv === 13 && dual) t = Math.max(t, be.s[0] + ae.s[1]);
+        t += o.set(rest.concat(m ? m.id : [], f ? f.id : []));
+        // (only what you hold already: both of them, and the other way round when that is worth a step)
+        if ((!m || m.w) && (!f || f.w)) {
+          if (Me && Oe && !(m && f)) return;
+          if (m && m === Oe || f && f === Me) t = t / 1.01;
         }
-      }
-      var res = [yours ? mine(mR, 'Main hand', [16], M, p) : mR && shown(mR)];
-      var w = O;
-      if (!yours && M && A !== Mi) {
-        if (O && A === Oi) w = turn ? { w: M.w, sc: Mo } : null;
-        else if (moves && (!O || Mo > O.sc + 1e-9)) w = { w: M.w, sc: Mo };
-      }
-      var take = false; q = null;
-      if (w && B !== w.w.id) {
-        if (b) {
-          if (!isWorn(B)) { c = o.cmp(b); q = c && !c.empty && down(c.pct) ? c.pct : null; }
-          if (q == null) { q = gain(bo, w.sc); if (!down(q)) q = null; }
-        }
-        take = !b || q != null || (yours && B === Mi);
-      }
-      res.push(take ? mine(oR, 'Off hand', [17], w, q) : oR && shown(oR));
-      return res.filter(Boolean);
+        if (top == null || t > top + 1e-6) { top = t; bm = m; bo = f; }
+      };
+      var offs = function (m) { tryIt(m, be); tryIt(m, Oe); if (ae && ae.inv === 13) tryIt(m, ae); if (Me && Me.inv === 13) tryIt(m, Me); tryIt(m, null); };
+      if (ae) offs(ae);
+      if (Me) offs(Me);
+      if (be && be.inv === 13 && be !== Me) { tryIt(be, Oe); if (Me && Me.inv === 13) tryIt(be, Me); }
+      offs(null);
+      // each hand's row: the pick, yours in its place, or the list's other pick (it stands beside yours)
+      var side = function (r, name, g, h, e) {
+        var c = r && r.c;
+        if (!e || c && e.id === c.x.id) return r && shown(r);
+        if (e.w) { p = c ? bad[c.x.id] != null ? bad[c.x.id] : gain((h ? be : ae).s[h], e.s[h]) : null; return mine(r, name, [g], { w: e.w, sc: e.s[h] }, down(p) ? p : null); }
+        var alt = (c && !isWorn(c.x.id) ? [Object.assign({}, c, { pct: 100 })] : []).concat(((r && r.alt) || []).filter(function (x) { return x.x.id !== e.id; }));
+        var k = e.s[h] > 0 && c ? (h ? be : ae).s[h] / e.s[h] : 1;
+        return shown(Object.assign({}, r || {}, { name: name, g: [g], c: Object.assign({}, e.c, { sc: e.s[h] }), off: false, mate: null,
+          alt: alt.map(function (x) { return Object.assign({}, x, { pct: Math.round(x.pct * k) }); }).slice(0, 2) }));
+      };
+      return [side(mR, 'Main hand', 16, 0, bm), side(oR, 'Off hand', 17, 1, bo)].filter(Boolean);
     }
     var put = function () { if (!done) { done = true; out = out.concat(hands()); } };
     rows.forEach(function (r) {
