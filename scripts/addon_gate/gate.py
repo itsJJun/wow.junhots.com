@@ -695,6 +695,9 @@ def main():
             # font glyphs (board 21 Dec): every character shown is in its font, in every game language
             import glyphs
             glyphs.check(d, rep, svs=a.sv, player=a.player)
+            # saved data (board 22 Dec): kept when the game does not answer at logout or in the first seconds
+            import logout
+            logout.check(d, rep, svs=a.sv, player=a.player)
         check_log(d, fp, rep, a.log)
         print(rep.text())
         if a.json:
