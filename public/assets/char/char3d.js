@@ -1,6 +1,8 @@
 /* WFChar3D: the Gear page's 3D character, drawn from Forever's own game files (export_site.py builds the data).
    var c = WFChar3D.mount(canvas, '/assets/char/');
    c.set({ race: 2, sex: 0, gear: [{ item: 8348 }, { item: 812, slot: 'main' }, ...] })   // wear these (slot 'off' for off-hand)
+   A gear entry may carry look: <ItemAppearance id> (its transmog, drawn from looks.json, falling back to the item) or
+   hide: true (a hidden slot).
    Body by race and sex, the game's idle animation, armor painted on the body, helm/shoulders/weapons/shield on their
    attachment points (weapons put away like the game's character panel). Drag to turn. No WebGL2 -> mount returns null. */
 (function () {
@@ -87,7 +89,7 @@
     var U = {}; ['mvp', 'nm', 'bm', 'tex', 'cut', 'add'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
     var loc = { p: gl.getAttribLocation(pr, 'p'), n: gl.getAttribLocation(pr, 'n'), uv: gl.getAttribLocation(pr, 'uv') };
     var st = { yaw: 0.25, dead: false, t0: performance.now(), want: null, busy: false, dirty: true },
-      body = null, look = null, gtex = new Map(), idx = null, comp = document.createElement('canvas');
+      body = null, look = null, gtex = new Map(), idx = null, lidx = null, comp = document.createElement('canvas');
     function texture(src) {
       var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
       gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t;
@@ -112,26 +114,44 @@
         })).then(function () { return B; });
       });
     }
-    function loadModel(fid) {
-      return cache['m' + fid] || (cache['m' + fid] = pack(base + 'm/' + fid + '.bin').then(function (meta) {
+    // transmog looks the Gear page never needed sit in lp/<n>.bin packs (dm.p, pack_looks.py); every other file is loose
+    function part(dm, key) {
+      if (dm.p == null) return Promise.resolve(null);
+      return pack(base + 'lp/' + dm.p + '.bin').then(function (pk) { return pk.f[key] === undefined ? null : pk.part(pk.f[key]); }, function () { return null; });
+    }
+    function packTex(dm, fid) { return part(dm, 't' + fid).then(function (ab) { return ab ? bitmap(ab) : image(base + 't/' + fid + '.webp'); }); }
+    function loadModel(fid, dm) {
+      return cache['m' + fid] || (cache['m' + fid] = part(dm || {}, 'm' + fid).then(function (ab) { return ab ? unpack(ab) : pack(base + 'm/' + fid + '.bin'); }).then(function (meta) {
         var ms = mesh(meta.part(0), 0, meta.nv, meta.ni, meta.q), M = vao(ms.P, ms.N, ms.T, ms.I, false);
         M.draws = meta.draws; M.fixed = {};
+        M.bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];   // its own box, so the camera can fit big shoulders, horns and weapons
+        for (var i = 0; i < ms.P.length; i += 3) for (var k = 0; k < 3; k++) { M.bb[k] = Math.min(M.bb[k], ms.P[i + k]); M.bb[3 + k] = Math.max(M.bb[3 + k], ms.P[i + k]); }
         return Promise.all(meta.draws.map(function (d) {
           if (d.tex === 'i' || M.fixed[d.tex]) return null;
           M.fixed[d.tex] = true;
-          return bitmap(meta.part(d.tex)).then(function (im) { M.fixed[d.tex] = texture(im); });
+          // part 0 is the mesh; d.tex counts the model's own pictures from 0 (export_site.py), so picture k is part k + 1.
+          // (22 Dec: read as part k, Soul Harvester and 69 other weapons with their own picture never showed.)
+          return bitmap(meta.part(d.tex + 1)).then(function (im) { M.fixed[d.tex] = texture(im); });
         })).then(function () { return M; });
       }));
     }
-    function itemTex(fid) { if (!gtex.has(fid)) gtex.set(fid, image(base + 't/' + fid + '.webp').then(texture, function () { return null; })); return gtex.get(fid); }
+    function itemTex(fid, dm) { if (!gtex.has(fid)) gtex.set(fid, packTex(dm || {}, fid).then(texture, function () { return null; })); return gtex.get(fid); }
     // what the character wears -> geosets on, painted body texture, cloak texture, models on attachment points
     function dress(B, want) {
       var sx = want.sex, rs = B.rs;
-      return (idx || (idx = get(base + 'items.json', 'json'))).then(function (index) {
-        return Promise.all((want.gear || []).map(function (g) {
-          var e = index[g.item]; if (e === undefined) return null;
+      var gear = want.gear || [], tm = gear.some(function (g) { return g.look; });
+      return Promise.all([idx || (idx = get(base + 'items.json', 'json')),
+        tm ? (lidx || (lidx = get(base + 'looks.json', 'json').catch(function () { return {}; }))) : {}]).then(function (r) {
+        var index = r[0], looks = r[1];
+        function wear(g, e) {
+          if (e === undefined || e === null) return Promise.resolve(null);
           var did = Array.isArray(e) ? e[0] : e, sheath = Array.isArray(e) ? e[1] : 0;
           return get(base + 'd/' + (did % 64) + '.json', 'json').then(function (sh) { var dm = sh[did]; return dm ? { g: g, dm: dm, sheath: sheath } : null; }, function () { return null; });
+        }
+        // a transmog look (ItemAppearance id from jj Snapshot 1.19) first, then the worn item; a hidden slot shows nothing
+        return Promise.all(gear.map(function (g) {
+          if (g.hide) return null;
+          return wear(g, g.look ? looks[g.look] : undefined).then(function (w) { return w || wear(g, g.item ? index[g.item] : undefined); });
         }));
       }).then(function (worn) {
         worn = worn.filter(Boolean).sort(function (a, b) { return PAINT.indexOf(a.dm.inv) - PAINT.indexOf(b.dm.inv); });
@@ -144,7 +164,7 @@
             if (B.ids.has(want)) on.add(want); else if (g === 15 && B.ids.has(1502)) on.add(1502);
           });
           if (dm.hide && dm.hide[rs]) dm.hide[rs].forEach(function (g) { hide.add(g); });
-          if (dm.cape && (dm.cape[sx] || dm.cape[0])) cape = itemTex(dm.cape[sx] || dm.cape[0]);
+          if (dm.cape && (dm.cape[sx] || dm.cape[0])) cape = itemTex(dm.cape[sx] || dm.cape[0], dm);
           (dm.m || []).forEach(function (m, k) {
             var fid = typeof m.f === 'object' ? m.f[rs] : m.f, at = null;
             if (!fid) return;
@@ -153,14 +173,14 @@
             else if (SHEATH[w.sheath]) at = SHEATH[w.sheath][w.g.slot === 'off' || dm.inv === 22 || dm.inv === 23 || (dm.inv === 15 || dm.inv === 26) ? 1 : 0];
             if (at === null || !meta.att[at]) return;
             var ti = m.t[sx] || m.t[0];
-            jobs.push(Promise.all([loadModel(fid), ti ? itemTex(ti) : null]).then(function (r) { parts.push({ M: r[0], tex: r[1], at: at }); }, function () { }));
+            jobs.push(Promise.all([loadModel(fid, dm), ti ? itemTex(ti, dm) : null]).then(function (r) { parts.push({ M: r[0], tex: r[1], at: at }); }, function () { }));
           });
         });
         hide.forEach(function (g) { group(g); });
         if (cape === null) group(15);
         // body texture: the bare skin, then each armor piece's section pictures (game order)
         var bi = B.img.t1, secs = meta.secs, paint = [];
-        worn.forEach(function (w) { (w.dm.sec || []).forEach(function (s) { var f = s[1 + sx] || s[2 - sx]; if (secs[s[0]] && f) paint.push([s[0], image(base + 't/' + f + '.webp').catch(function () { return null; })]); }); });
+        worn.forEach(function (w) { (w.dm.sec || []).forEach(function (s) { var f = s[1 + sx] || s[2 - sx]; if (secs[s[0]] && f) paint.push([s[0], packTex(w.dm, f).catch(function () { return null; })]); }); });
         return Promise.all([Promise.all(paint.map(function (p) { return p[1]; })), cape, Promise.all(jobs)]).then(function (r) {
           var t1 = null;
           if (bi) {
@@ -200,6 +220,12 @@
         gl.drawElements(gl.TRIANGLES, d.count, M.it, d.start * M.isz);
       });
     }
+    // a worn model's matrix: its attachment point on the posed body
+    function partM(p, G) {
+      var A = body.meta.att[p.at], o = A[0] * 12, m = ID4.slice();
+      for (var i = 0; i < 3; i++) { m[i] = G[o + i]; m[4 + i] = G[o + 3 + i]; m[8 + i] = G[o + 6 + i]; m[12 + i] = G[o + i] * A[1] + G[o + 3 + i] * A[2] + G[o + 6 + i] * A[3] + G[o + 9 + i]; }
+      return m;
+    }
     function frame(now) {
       if (st.dead) return;
       requestAnimationFrame(frame);
@@ -220,8 +246,35 @@
         meta.draws.forEach(function (d) { if (!on0.has(d.geoset)) return; for (var i = d.start; i < d.start + d.count; i++) { var v = body.idx[i] * 3; for (var k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], S.P[v + k]); bb[3 + k] = Math.max(bb[3 + k], S.P[v + k]); } } });
         body.pbox = bb;
       }
-      var b = body.pbox, hgt = (b[5] - b[2]) * 1.26, cz = b[2] + (b[5] - b[2]) * 0.53, fov = 0.5, a = w / h;
-      var dist = Math.max(hgt / 2 / Math.tan(fov / 2), (b[4] - b[1]) * 0.75 / a / Math.tan(fov / 2)) * 1.02;
+      // worn models can stick out past the body (21 Dec, transmog: Felheart horns were cut off). The camera fits the body with
+      // its helm and shoulders (room of 16% of the body above the head, 10% under the feet, as for plain gear); weapons don't
+      // shrink the character (22 Dec, designer: Jun's Soul Harvester drove the fit and the body filled half the card). A weapon
+      // may grow the view until the body is 70% of the card, reaching to 3% under the top edge; longer, its tip crops.
+      if (!look.box) {
+        var u = body.pbox.slice(), wt = -1e9;
+        look.parts.forEach(function (p) {
+          var m = partM(p, G), q = p.M.bb, arm = p.at === 11 || p.at === 5 || p.at === 6; if (!q || q[0] > q[3]) return;
+          for (var n = 0; n < 8; n++) {
+            var x = q[n & 1 ? 3 : 0], y = q[n & 2 ? 4 : 1], z = q[n & 4 ? 5 : 2];
+            for (var i = 0; i < 3; i++) {
+              var t = m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i];
+              if (arm) { u[i] = Math.min(u[i], t); u[3 + i] = Math.max(u[3 + i], t); } else if (i === 2) wt = Math.max(wt, t);
+            }
+          }
+        });
+        look.box = u; look.wtop = wt;
+      }
+      var b = body.pbox, u = look.box, H = b[5] - b[2], bot = b[2] - H * 0.10, top = Math.max(b[5] + H * 0.16, u[5] + H * 0.04);
+      if (look.wtop > top) top = Math.max(top, Math.min(bot + H / 0.70, bot + (look.wtop - bot) / 0.97));
+      var hgt = top - bot, cz = (top + bot) / 2, fov = 0.5, a = w / h;
+      var wide = Math.max(b[4] - b[1], Math.min(u[4] - u[1], u[3] - u[0]));
+      var dist = Math.max(hgt / 2 / Math.tan(fov / 2), wide * 0.75 / a / Math.tan(fov / 2)) * 1.02;
+      // a helm or shoulder nearer the camera than the body's middle looks bigger: keep its top in view at any turn
+      var r = Math.max(Math.abs(u[0]), Math.abs(u[3]), Math.abs(u[1]), Math.abs(u[4]));
+      if (u[5] > b[5]) dist = Math.max(dist, r + (u[5] + H * 0.04 - cz) / Math.tan(fov / 2));
+      // where the feet and the body's middle land on screen, for the page's ground shadow and glow (site.css --fy, --by)
+      var tf = Math.tan(fov / 2), fy = Math.round((0.5 - (b[2] - cz) / (dist * tf) / 2) * 1000) / 10, by = Math.round((0.5 - ((b[2] + b[5]) / 2 - cz) / (dist * tf) / 2) * 1000) / 10;
+      if (fy !== st.fy || by !== st.by) { st.fy = fy; st.by = by; cv.style.setProperty('--fy', fy + '%'); cv.style.setProperty('--by', by + '%'); }
       var c = Math.cos(st.yaw), s = Math.sin(st.yaw);
       gl.useProgram(pr); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.tex, 0);
       gl.uniformMatrix4fv(U.mvp, false, mul(persp(fov, a, 0.1, 100), [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, -cz, -dist, 1]));
@@ -231,9 +284,7 @@
         if (pass) { gl.enable(gl.BLEND); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); }
         gl.uniformMatrix4fv(U.bm, false, ID4); draw(body.M, meta.draws, bt, pass);
         look.parts.forEach(function (p) {
-          var A = meta.att[p.at], o = A[0] * 12, m = ID4.slice();
-          for (var i = 0; i < 3; i++) { m[i] = G[o + i]; m[4 + i] = G[o + 3 + i]; m[8 + i] = G[o + 6 + i]; m[12 + i] = G[o + i] * A[1] + G[o + 3 + i] * A[2] + G[o + 6 + i] * A[3] + G[o + 9 + i]; }
-          gl.uniformMatrix4fv(U.bm, false, m);
+          gl.uniformMatrix4fv(U.bm, false, partM(p, G));
           draw(p.M, p.M.draws, function (d) { return d.tex === 'i' ? p.tex : p.M.fixed[d.tex]; }, pass);
         });
       });
