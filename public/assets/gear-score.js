@@ -188,6 +188,17 @@
     return { score: any ? total : null, moves: moves };
   }
   G.setMove = setMove;
+  // what the set bonuses of these items (ids) are worth together (jj Gear ns.SetWorth)
+  G.setWorth = function (ids, lvl, ctx) {
+    var S = G.sets(ctx.sets), t = 0, n = {}, have = {}; if (!S) return 0;
+    ids.forEach(function (i) { have[i] = 1; });
+    Object.keys(have).forEach(function (i) { var sid = S.setOf[i]; if (sid != null) n[sid] = 0; });
+    Object.keys(n).forEach(function (sid) {
+      S.ids(sid).forEach(function (i) { if (have[i]) n[sid]++; });
+      S.bonus[sid].forEach(function (bn) { if (bn.n <= n[sid] && bn.scored) t += G.score(ctx.w(lvl), { st: bn.st }, 'main', ctx.race); });
+    });
+    return t;
+  };
   // x: { id, inv, c, st, dps, speed, r (required level), u (unique) }; ctx: { L (your level), w(level) -> weights, race,
   //   wear(x, L) -> the first level you can wear it or null, worn: { slot 1-18: item like x }, sets (sets.json) }
   // One hand against two (board 22 Dec): a one-hander or an off-hand item is weighed against the two-hander you hold
