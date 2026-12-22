@@ -1149,3 +1149,21 @@ html.ws-site #tiles .tile .d { white-space: normal; line-height: 1.35; }   /* (t
   html.ws-site .settings:has(> .field > #skill) :is(.field > input, .gin, .gin > input, .field > select) { box-sizing: border-box; width: 100%; }
   html.ws-site .settings:has(> .field > #skill) > .hint { order: 9; grid-column: 1 / -1; }
 }
+
+/* phones: the Stat and Slot filters on Enchants and Enchant macros are one row each that you swipe, not ten ragged rows
+   before the list (22 Dec). The row fades at its end while more is hidden there, like the long lists. */
+@media (max-width: 700px) {
+  :is(.find > .cats, .frow > .filters):is(#stats, #cats) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; min-width: 0; flex: 1; --edge: var(--bg); }
+  .find > .cats:is(#stats, #cats) { --edge: var(--panel); }
+  :is(.find > .cats, .frow > .filters):is(#stats, #cats)::-webkit-scrollbar { display: none; }
+  :is(.find > .cats, .frow > .filters):is(#stats, #cats) > button { flex: none; white-space: nowrap; }
+  .find > :is(#stats, #cats), .find > .lab:has(+ :is(#stats, #cats)) { align-self: center; }
+  .frow:has(> :is(#stats, #cats)) { flex-wrap: nowrap; align-items: center; } .frow:has(> :is(#stats, #cats)) > .lab { padding-top: 0; }
+  .frow:has(> :is(#stats, #cats)) > .lab { flex: none; width: 40px; }
+  @supports (animation-timeline: scroll()) {
+    :is(.find > .cats, .frow > .filters):is(#stats, #cats)::before, :is(.find > .cats, .frow > .filters):is(#stats, #cats)::after { content: ''; position: sticky; z-index: 1; flex: none; width: 28px; align-self: stretch; pointer-events: none; opacity: 0;
+      background: linear-gradient(to right, var(--edge), transparent); animation: ws-edge-in linear both; animation-timeline: scroll(nearest inline); }
+    :is(.find > .cats, .frow > .filters):is(#stats, #cats)::before { left: 0; margin-right: -34px; animation-range: 0px 28px; }
+    :is(.find > .cats, .frow > .filters):is(#stats, #cats)::after { right: 0; margin-left: -34px; transform: scaleX(-1); animation-direction: reverse; animation-range: calc(100% - 28px) 100%; }
+  }
+}
