@@ -4589,7 +4589,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const bad = [];
       if (!r.picks.length || r.picks[0][0] !== nm(GOOD)) bad.push('first best craft'); if (r.picks.some(x => [UN, zero, STUCK].some(i => x[0] === nm(i)))) bad.push('a craft with no known sales is "best"');
       if (!/^\+9g/.test(r.picks[0] && r.picks[0][1].replace(/ /g, '')) || !/usually 10g/.test(r.row.replace(/ (?=g)/g, ''))) bad.push('profit not from the usual price');
-      if (!/^Costs .*about 5 sold a day$/.test(r.picks[0] && r.picks[0][2]) || !/whole region/.test(r.picks[0][3]) || r.picks.some(x => !/^Costs \d/.test(x[2])) || new Set(r.picks.map(x => x[4])).size > 1) bad.push('cost and sold a day on every card');
+      if (!/^Costs .*about 5 sold a day$/.test(r.picks[0] && r.picks[0][2]) || !/average for one auction house in your region/.test(r.picks[0][3]) || r.picks.some(x => !/^Costs \d/.test(x[2])) || new Set(r.picks.map(x => x[4])).size > 1) bad.push('cost and sold a day on every card');
       if (r.g < 0 || r.good > r.g || r.at.some(i => i < r.g)) bad.push('May not sell group'); if (!/Unsure/.test(r.un) || !/No sales/.test(r.zero)) bad.push('tags');
       if (/nothing to judge by/.test(r.box) || !/TSM recorded no sales/.test(r.box) || !/Most listed Gone/.test(r.box) || !/2 listed now/.test(r.un)) bad.push('the opened recipe'); if (!/may not sell/.test(r.limits)) bad.push('list on AH praised');
       said(p, !bad.length, { bad, r }, `best is ${nm(GOOD)} at its usual price; ${nm(UN)}, ${nm(zero)} and ${nm(STUCK)} stand under "May not sell"; the opened recipe says one thing`);

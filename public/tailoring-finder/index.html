@@ -1515,9 +1515,9 @@ const MKT = (function () {
     return OURS && window.wsUsual ? wsUsual(OURS, id) : null;
   }
   const spdTxt = n => n >= 10 ? fmtN(Math.round(n)) : n.toFixed(1).replace(/\.0$/, "");
-  // a sold number in words, and where it was counted: TradeSkillMaster's is the whole region's, not this auction house's (22 Dec, board)
+  // a sold number in words, and where it was counted: TradeSkillMaster's is "sold on average per Auction House per day in your Region" (its DBRegionSoldPerDay), not this one's (22 Dec, board)
   const soldTxt = n => n >= 0.75 ? "about " + (n >= 10 ? fmtN(Math.round(n)) : Math.round(n)) + " sold a day" : n > 0 ? "about 1 sold every " + Math.max(2, Math.round(1 / n)) + " days" : "a few sold lately";
-  const SPDW = t => t.src === "bliz" ? "On your auction house, last " + t.days + " days." : "TradeSkillMaster's count over the whole region: what sells on a typical Forever auction house, not on yours alone.";
+  const SPDW = t => t.src === "bliz" ? "On your auction house, last " + t.days + " days." : "TradeSkillMaster's average for one auction house in your region. Yours can sell more or less.";
   function waitTxt(h) {
     if (!isFinite(h)) return "No sales seen";
     if (h < 1) return "Under 1 h";
