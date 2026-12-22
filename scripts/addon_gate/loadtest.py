@@ -411,9 +411,10 @@ end
 local G = {}
 GAME.G = G
 G.GetTime = function() return now end
-G.GetServerTime = function() return 1796480000 + math.floor(now) end
-G.time = function(t) if t then return os.time(t) end return 1796480000 + math.floor(now) end
-G.date = os.date
+GAME.day = 0   -- (logout.py: a later session's clock starts later)
+G.GetServerTime = function() return 1796480000 + GAME.day + math.floor(now) end
+G.time = function(t) if t then return os.time(t) end return 1796480000 + GAME.day + math.floor(now) end
+G.date = function(f, t) return os.date(f, t or G.time()) end
 G.debugprofilestop = function() return clock() * 1000 end
 G.debugprofilestart = function() end
 G.GetTimePreciseSec = function() return clock() end

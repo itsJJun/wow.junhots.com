@@ -222,7 +222,7 @@ end
 '''
 
 
-def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=(), pre=None, pre_fn=None):
+def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=(), pre=None, pre_fn=None, login=True):
     """The stand-in with these addon folders loaded in the game's order, logged in. fakes: [(glob, shape, members)]
     made before any file loads (an older partner). wrap: {glob: provider} recorded across addons."""
     import loadtest as LT, clicks, anchors, saveddata
@@ -281,6 +281,8 @@ def boot(dirs, fakes=(), svs=(), player=None, wrap=None, rep=None, drop=(), pre=
         for g, prov in (wrap or {}).items():
             game.Wrap(g, prov)
     rewrap()
+    if not login:   # (logout.py logs in itself, once per scenario)
+        return lua, game, names
     for an in names:
         game.Fire('ADDON_LOADED', an)
     game.loggedIn = True
