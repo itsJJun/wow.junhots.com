@@ -1053,7 +1053,7 @@ const KNOWN = (() => {
   // Short line for next to a skill box: where the number came from.
   function skillNote(profName, cur) {
     const p = prof(profName);
-    if (!p || !+p.rank) return 'Typed in. Load GearSnapshot.lua to fill it from the game.';
+    if (!p || !+p.rank) return 'Typed in. Load your jj Snapshot file to fill it from the game.';
     const t = +p.t || +(get().t) || 0, d = t ? new Date(t * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
     return +cur === +p.rank ? 'From the game' + (d ? ', ' + d : '') + (p.max ? ' (cap ' + p.max + ')' : '') + '.'
       : 'The game file says ' + p.rank + (d ? ' (' + d + ')' : '') + '; you changed it here.';

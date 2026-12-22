@@ -36,6 +36,14 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "Long lists and small cards read easier",
+    "text": "A long list fades at its end instead of stopping in the middle of a row. Flips and deals shows one fact per line, and the Top button is a slim strip under the rows, so it never covers a price. On the Gathering map every herb and ore name is whole.",
+    "link": "/vendor-flips/",
+    "linkText": "Open Flips and deals"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Mat timing: green means cheaper for you",
     "text": "A price below usual is now green and one above usual is amber, the same as on Home and in the auction house. A material that says Buy now while it costs more than usual tells you why: it is rising soon. On a phone the chart shows every level from 10 to 60.",
     "link": "/mat-timing/",

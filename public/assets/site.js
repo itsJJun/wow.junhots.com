@@ -8,6 +8,19 @@
   // one opened the menu, the other shut it again, so files loaded once and then never until a refresh (Level route, 4 Dec).
   if (window.__wsSiteJs) return;
   window.__wsSiteJs = 1;
+  // The Top button comes when you scroll back up and goes while you read down a list: it stood on the prices and XP at the right of the
+  // last rows (22 Dec, board)
+  (function () {
+    var last = 0, up = false, wait = false, root = document.documentElement;
+    addEventListener('scroll', function () {
+      if (wait) return; wait = true;
+      requestAnimationFrame(function () {
+        wait = false; var y = root.scrollTop;
+        if (y > last + 8) { up = false; last = y; } else if (y < last - 24) { up = true; last = y; } else if (up ? y < last : y > last) last = y;
+        root.classList.toggle('ws-gotop', up);
+      });
+    }, { passive: true });
+  })();
   // Levels in the game's colours for you (16 Dec, Jun: "hard to tell apart at a glance"). The game's own rule for quests
   // and monsters alike: red 5+ above you, orange 3-4 above, yellow within 2, green down to its grey level, grey below that.
   // me(): your level from My character (a loaded game file sets it). col() is '' without a level, so pages stay neutral.

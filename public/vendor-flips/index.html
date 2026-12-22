@@ -28,7 +28,8 @@ a { color: var(--accent); }
 .sc .ic { width: 28px; height: 28px; border-radius: 5px; box-shadow: 0 0 0 1px var(--line2); grid-row: span 2; background: var(--sunken); }
 .sc .nm { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc .nm.q2 { color: var(--q2); } .sc .nm.q3 { color: var(--q3); } .sc .nm.q4 { color: var(--q4); }
-.sc .meta { font-size: 11.5px; color: var(--muted); min-width: 0; }
+.sc .meta { font-size: 11.5px; line-height: 17px; color: var(--muted); min-width: 0; }
+.sc .meta > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one fact a line, the same in every card (22 Dec) */
 .sc .rt { text-align: right; grid-row: span 2; display: grid; gap: 1px; justify-items: end; }
 .sc .rt .each { font-size: 11px; color: var(--muted); }
 .sc .det { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); display: grid; gap: 2px; }
@@ -842,7 +843,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function buyCard(f) {
     return '<div class="sc">' + icon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.it[0]) + '">' + esc(f.it[0]) + '</span>' +
       '<span class="rt"><span class="plus">+' + coin(f.gain) + '</span></span>' +
-      '<span class="meta">Buy ' + coin(f.m) + ' · vendor ' + coin(f.it[1]) + ' · ' + fmtN(f.q) + ' listed</span>' +
+      '<span class="meta"><span>Buy ' + coin(f.m) + ' · vendor ' + coin(f.it[1]) + '</span><span>' + fmtN(f.q) + ' listed</span></span>' +
       '<div class="det"><span>Only the cheapest one is sure to cost ' + coin(f.m) + '.</span></div></div>';
   }
   // The game's own icons (site.css .wf-i, /assets/ui/): profession icons, and where the recipe comes from
@@ -856,7 +857,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     det.push('<span>Recipe: ' + esc(f.how === 'Trainer' ? 'trainer' : (f.pat || 'pattern') + ' (' + f.how.toLowerCase() + ')') + '</span>');
     return '<div class="sc">' + icon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
       '<span class="rt"><span class="plus">+' + coin(f.gain) + '</span></span>' +
-      '<span class="meta">' + esc(pn) + ' ' + f.lvl + ' · ' + (HOW_ICON[f.how] ? GI(HOW_ICON[f.how]) : '') + esc(f.how === 'Trainer' ? 'trainer' : 'recipe: ' + f.how.toLowerCase()) + ' · mats ' + coin(f.cost) + '</span>' +
+      '<span class="meta"><span>' + esc(pn) + ' ' + f.lvl + ' · ' + (HOW_ICON[f.how] ? GI(HOW_ICON[f.how]) : '') + esc(f.how === 'Trainer' ? 'trainer' : 'recipe: ' + f.how.toLowerCase()) + '</span><span>Mats ' + coin(f.cost) + '</span></span>' +
       '<div class="det">' + det.join('') + '</div></div>';
   }
   // ---- deals and Booty Bay flips: Blizzard's hourly prices for your auction house and its neutral one (site.js) ----

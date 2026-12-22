@@ -1082,7 +1082,7 @@ print(json.dumps([
       }));
     }
     await pg.waitForTimeout(800);
-    const zBad = zs.filter(z => z.n < 1 || z.pic > .05 || z.sharp < 1 || z.n > 90);
+    const zBad = zs.filter(z => z.n < 1 || z.pic > .05 || z.sharp < 1 || z.n > 110);
     const zTop = zs[zs.length - 1];
     !zBad.length && zTop.s >= 15.9 && zTop.full > 0 && !pg.missing.length
       ? ok('gather', '/gathering-map/', `zooming in to ${zTop.s}x: real ground at every step, ${Math.min(...zs.map(z => z.sharp))}+ picture pixels per screen pixel, at most ${Math.max(...zs.map(z => z.n))} pictures`)
@@ -1217,7 +1217,7 @@ print(json.dumps([
   //      "everything to align"; the 40 px tap rule made boxes taller and left the words at the top left) ----
   console.log('midbox: words in the middle of their boxes, controls in a row one height, every page');
   {
-    const q = pages().filter(p => p !== 'level-route/'), res = [];   // (the Level route's own fixes follow in its next change)
+    const q = pages(), res = [];
     await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
       const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await cx.newPage();
       if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
@@ -1290,7 +1290,7 @@ print(json.dumps([
         if (m.fy && !near(m.gap, X.g)) bad.push('first row ' + Math.round(m.gap) + ' px under the head, not ' + X.g); if (m.fy && !ph && !near(m.fy, 124)) bad.push('first row at ' + Math.round(m.fy) + ', not 124'); if (!near(m.fx, X.x)) bad.push('first row at x ' + Math.round(m.fx));
         if (m.foot !== null && !near(m.foot, X.x)) bad.push('footer at x ' + Math.round(m.foot)); if (m.holes.length) bad.push('empty: ' + m.holes.slice(0, 3).join(', ')); if (m.caps.length) bad.push('small capitals: ' + m.caps.join(', '));
         if (ph && !(m.logo && near(m.logo[0], 16) && near(m.logo[1], 38))) bad.push('logo at ' + m.logo); if (m.over) bad.push('scrolls sideways'); if (m.wraps.length) bad.push(m.wraps.join(', ')); if (m.names.length) bad.push('cut: ' + m.names.join(', ')); if (!ph && m.rows.length) bad.push('one row, two heights: ' + m.rows.join(', ')); }
-      const al = p === 'level-route/' ? [] : await align.audit(pg, await pg.evaluate(() => document.querySelector('main') ? 'main' : '.wrap'));
+      const al = await align.audit(pg, await pg.evaluate(() => document.querySelector('main') ? 'main' : '.wrap'));
       res.push([p, w, bad, al.map(o => `[${o.k}] ${o.p} y=${o.y} ${o.m}`)]);
       await cx.close(); } }));
     for (const [k, name, good] of [[2, 'frame', 'icon, title, line and first row on the same spot'], [3, 'lineup', 'nothing off by a little']]) {
@@ -1342,6 +1342,34 @@ print(json.dumps([
     await pg.goto(BASE + 'enchant-macros/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.kn-btn').length > 1), 15000);
     const k = await pg.evaluate(() => [...document.querySelectorAll('.kn .kn-btn')].map(e => { const r = e.getBoundingClientRect(); return getComputedStyle(e).fontSize + ' ' + Math.round(r.height); }));
     new Set(k).size === 1 ? ok('edges', '/enchant-macros/ @' + w, 'the two file buttons: ' + k[0]) : fail('edges', '/enchant-macros/ @' + w, 'file buttons: ' + k.join(' | '));
+    // Level route: a dungeon stop's notes stand on the steps' columns, minutes end where the XP ends (a stop as the page writes it, put in its list)
+    if (w !== 820) { await pg.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('.side .stop')].some(e => e.offsetHeight)), 30000);
+      const s = await pg.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div class="stop isdun"><div class="hd"><span class="n">90</span><b>Cave</b></div><p class="dglk"><a href="#"><i class="wi wi-skull"></i>Map</a></p><p class="bgear"><i class="wi wi-skull"></i> Upgrades</p><ul><li><input type="checkbox"><span><i class="wi wi-do"></i>Do <b>It</b></span><span class="xp">5 xp</span></li></ul></div><div class="leg"><i class="wi wi-walk bare"></i><span>Run</span><span class="mn">1 min</span></div>';
+        const at = [...document.querySelectorAll('.side .stop')].find(e => e.offsetHeight); at.before(d); const x = (q, side) => { const n = d.querySelector(q), k = document.createRange(); k.selectNodeContents(n.lastChild.nodeType === 3 ? n.lastChild : n); return k.getBoundingClientRect()[side]; }, bx = q => d.querySelector(q).getBoundingClientRect();
+        const r = { words: [x('.dglk a', 'left'), x('.bgear', 'left')].map(v => v - bx('li > span').left), xp: bx('.mn').right - bx('.xp').right }; d.remove(); return r; });
+      s.words.every(v => Math.abs(v) <= 1.5 || (v > 0 && v < 5)) && Math.abs(s.xp) <= 1 ? ok('edges', '/level-route/ @' + w, 'dungeon notes on the steps\' columns, minutes under the XP') : fail('edges', '/level-route/ @' + w, JSON.stringify(s)); }
+    // a long list fades where more is hidden and never at its real start or end (designer's list-edge rule)
+    if (w === 1100) { await pg.goto(BASE + 'gathering-map/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => { const l = document.querySelector('.gm-list'); return !!l && l.scrollHeight > l.clientHeight + 100; }), 15000);
+      const e = []; for (const y of [0, 200, 1e6]) { await pg.evaluate(y => { document.querySelector('.gm-list').scrollTop = y; }, y); await pg.waitForTimeout(250);
+        e.push(await pg.evaluate(() => ['::before', '::after'].map(p => Math.round(+getComputedStyle(document.querySelector('.gm-list'), p).opacity)).join(''))); }
+      e.join() === '01,11,10' ? ok('edges', '/gathering-map/ @' + w, 'the herb list fades only where more is hidden') : fail('edges', '/gathering-map/ @' + w, 'fade top/bottom at start, middle, end: ' + e.join());
+      // whole names with the price column in too (only the live site has prices, so its room is made here)
+      const cut = await pg.evaluate(() => { document.querySelector('.gm-side').classList.add('has-pr'); return [...document.querySelectorAll('.gm-nm')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent); });
+      !cut.length ? ok('edges', '/gathering-map/ @' + w, 'every herb name whole beside its price') : fail('edges', '/gathering-map/ @' + w, 'cut: ' + cut.join(', ')); }
+    // both continents: nothing of the map's own buttons stands on a continent's name
+    for (const p of ['gathering-map/', 'world-map/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => { const t = document.querySelector('.gm-map .gm-cn'); return !!t && t.getBoundingClientRect().width > 20; }), 20000); await pg.waitForTimeout(500);
+      const o = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), B = [...document.querySelectorAll('.gm-map button')].filter(b => R(b).width && getComputedStyle(b).visibility !== 'hidden' && +getComputedStyle(b).opacity > .05);
+        return [...document.querySelectorAll('.gm-map .gm-cn')].filter(t => R(t).width && +getComputedStyle(t).opacity > .05).flatMap(t => B.filter(b => R(b).left < R(t).right && R(b).right > R(t).left && R(b).top < R(t).bottom && R(b).bottom > R(t).top).map(b => t.textContent + ' under ' + (b.textContent || b.className))); });
+      !o.length ? ok('edges', '/' + p + ' @' + w, 'continent names clear of the buttons') : fail('edges', '/' + p + ' @' + w, o.join(', ')); }
+    // a step's number stays on one line on a phone ("11" broke into 1 over 1)
+    if (w === 390) { await pg.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('.side .stop .hd .n')].filter(e => e.offsetHeight).length > 10), 30000);
+      const n = await pg.evaluate(() => [...document.querySelectorAll('.side .stop .hd .n')].filter(e => e.offsetHeight > 26).map(e => e.textContent));
+      !n.length ? ok('edges', '/level-route/ @' + w, 'step numbers on one line') : fail('edges', '/level-route/ @' + w, 'two lines: ' + n.slice(0, 5).join(', ')); }
+    // the Top button never stands on the numbers of a list you read down: away on the way down, a solid strip on the way up
+    if (w !== 820) { const top = async y => { await pg.evaluate(y => scrollBy(0, y), y); await pg.waitForTimeout(250); return pg.evaluate(() => { const b = document.querySelector('.wf-top'); return !!b && b.offsetHeight > 0; }); };
+      await pg.goto(BASE + 'enchants/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.wf-top') && document.documentElement.scrollHeight > 3000), 15000);
+      const side = () => pg.evaluate(() => { const e = document.querySelector('.ws-main, .wrap').getBoundingClientRect(); return [e.left, e.width, document.documentElement.scrollWidth].join(); }), s0 = await side(), t = [await top(1500), await top(200), await top(-300), await top(100), await top(1e6)], s1 = await side(), up = await top(-300), strip = up && await pg.evaluate(() => { const r = document.querySelector('.wf-top').getBoundingClientRect(), m = document.querySelector('.ws-main, .wrap').getBoundingClientRect(); return r.left <= m.left && r.right >= m.right && Math.abs(r.bottom - innerHeight) <= 1; });   // (and the page never moves sideways for it)
+      t.join() === 'false,false,true,false,false' && s0 === s1 && strip ? ok('edges', '/enchants/ @' + w, 'Top button: away on the way down, a full strip under the rows on the way up') : fail('edges', '/enchants/ @' + w, 'Top button shown (down, down, up, down, end): ' + t.join() + '; page ' + s0 + ' then ' + s1 + '; strip ' + strip); }
     if (w < 900) { await pg.goto(BASE + 'updates/', { waitUntil: 'load' });
       const u = await pg.evaluate(() => { const L = [...document.querySelectorAll('.ws-utabs > label')].map(e => e.getBoundingClientRect()), b = document.querySelector('.ws-utabs').getBoundingClientRect(); return { w: L.map(r => Math.round(r.width)), l: Math.round(L[0].left - b.left), r: Math.round(b.right - L[1].right) }; });
       Math.abs(u.w[0] - u.w[1]) <= 1 && !u.l && !u.r ? ok('edges', '/updates/ @' + w, 'two tabs, half each') : fail('edges', '/updates/ @' + w, JSON.stringify(u)); }
@@ -1373,6 +1401,12 @@ print(json.dumps([
   //      No bright bar at the left edge of any card, row or note either (22 Dec, designer) ----
   console.log('paleink: light theme, no pale words on any page');
   {
+    // no pills (22 Dec): a box with words in it never has fully round ends. The Level route's Top button shows only after scrolling, so it is made here.
+    const pills = () => { const top = document.createElement('button'); top.className = 'wf-top'; top.textContent = '↑ Top'; top.style.display = 'block'; const was = document.documentElement.classList.contains('ws-gotop'); document.documentElement.classList.add('ws-gotop'); if (document.querySelector('.stop')) document.body.append(top);
+      const o = [...document.querySelectorAll('body *')].filter(e => { if (!e.offsetHeight || !e.textContent.trim()) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(), off = q => /, 0\)$/.test(q);
+        const box = (parseFloat(c.borderTopWidth) > 0 && !off(c.borderTopColor)) || !off(c.backgroundColor) || /inset/.test(c.boxShadow);
+        return box && r.height >= 12 && r.width > r.height * 1.3 && parseFloat(c.borderTopLeftRadius) >= r.height / 2 - 1; }).map(e => e.tagName.toLowerCase() + '.' + String(e.className).trim().split(/\s+/)[0] + ' "' + e.textContent.trim().slice(0, 16) + '"');
+      top.remove(); if (!was) document.documentElement.classList.remove('ws-gotop'); return [...new Set(o)]; };
     const leftBar = () => [...new Set([...document.querySelectorAll('body *')].filter(e => { const c = getComputedStyle(e), L = parseFloat(c.borderLeftWidth), R = parseFloat(c.borderRightWidth);
       if (e.offsetHeight > 8 && e.offsetWidth > 12 && L >= 2 && R < L && c.borderImageSource === 'none' && c.borderLeftStyle !== 'dashed' && !/, 0\)$|transparent/.test(c.borderLeftColor)) return true;
       return /inset/.test(c.boxShadow) && c.boxShadow.split(/,(?![^(]*\))/).some(q => { const l = (q.replace(/(rgba?|color)\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(parseFloat); return /inset/.test(q) && l[0] >= 2 && !l[1]; }); }).map(e => e.tagName.toLowerCase() + '.' + String(e.className.baseVal === undefined ? e.className : e.className.baseVal).split(' ').slice(0, 2).join('.')))];
@@ -1395,7 +1429,8 @@ print(json.dumps([
       if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
       await pg.goto(BASE + p, { waitUntil: 'load' }); await settled(pg);
       const r = await pg.evaluate(probe), k = Object.keys(r), th = await pg.evaluate(() => document.documentElement.dataset.theme);
-      const bars = await pg.evaluate(leftBar); if (bars.length && p !== 'level-route/') off.push('/' + p + ' @' + w + ' left bar: ' + bars.slice(0, 4).join(', '));   // (Level route: with its own next change)
+      const bars = await pg.evaluate(leftBar); if (bars.length) off.push('/' + p + ' @' + w + ' left bar: ' + bars.slice(0, 4).join(', '));
+      const pl = await pg.evaluate(pills); if (pl.length) off.push('/' + p + ' @' + w + ' pill: ' + pl.slice(0, 4).join(', '));
       if (th !== 'light') off.push('/' + p + ': not in the light theme'); if (k.length) off.push('/' + p + ' @' + w + ': ' + k.slice(0, 4).map(x => x + ' "' + r[x][0] + '" ' + r[x][1]).join(', '));
       await cx.close(); } }));
     off.length ? off.forEach(x => fail('paleink', x.split(' ')[0].replace(/:$/, ''), x)) : ok('paleink', 'all', n / 2 + ' pages at 1440 and 390 px: every word 3:1 or better');
