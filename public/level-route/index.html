@@ -3416,7 +3416,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // everything before this" hide it for a while, and their Undo brings it back as it was; 4 Dec CI)
     if (!frozen.length && ls.get('lr.trip.' + R.id)) { var tl = []; try { tl = JSON.parse(ls.get('lr.trip.' + R.id)) || []; } catch (e) {}
       if (!tl.some(function (ks) { var st = stFind(ks); return st && !stopDone(st); })) ls.set('lr.trip.' + R.id, ''); }
-    if (!cands.length) { var yc = yesBehind(); if (!yc && !frozen.length) return; cands.push({ c: yc || frozen[0].ch, sts: yc ? [] : frozen.slice(), ups: [], xp: 0, chs: [], dun: null, rank: 2, st: yc ? { gi: 0 } : frozen[0] }); }
+    var onlyF = !cands.length; if (onlyF) { var yc = yesBehind(); if (!yc && !frozen.length) return; cands.push({ c: yc || frozen[0].ch, sts: yc ? [] : frozen.slice(), ups: [], xp: 0, chs: [], dun: null, rank: 2, st: yc ? { gi: 0 } : frozen[0] }); }
     // ONE plan with every part and chain worth it, oldest first (Jun 26 Nov: finishing one part used to open a new
     // detour to the next part, so "Where I am" jumped somewhere the page never showed)
     cands.sort(function (a, b) { return a.st.gi - b.st.gi; });
@@ -3522,6 +3522,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (ok && n) best.sts.push(st);
     });
     best.sts.sort(function (a, b) { return a.gi - b.gi; });
+    // (a trip of kept stops only: named after the parts of its stops as it stands now, so a line ticked and unticked leaves the
+    // name as it was: CI 22 Dec, Gnome Warlock 14, The Binding kept for its objective in your log)
+    if (onlyF && !yc && best.sts.length) { best.c = best.sts[0].ch; best.cs = []; best.sts.forEach(function (st) { if (best.cs.indexOf(st.ch.name) < 0) best.cs.push(st.ch.name); }); }
     if (wh && wh.cont != null && wh.wx != null) {
       // the nearest part first from where you are (each part in its own order), each stop only once all it needs is done
       // or in your log
