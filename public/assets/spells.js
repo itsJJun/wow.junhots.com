@@ -1,7 +1,7 @@
 // Class spells (5 Dec, idea #13 from the wowf.io study): every trainer spell of every class on WoW Forever, the tooltip
 // text from the game files, the usual trainer cost, and what changed from Classic (changed words marked).
 // Two views: new spells by the level you get them, or every rank (what to train at each level, with the total).
-// Your Gear Snapshot file picks your class and level. Data: /class-spells/data/<class>.json (scripts/class_spells.py).
+// Your jj Snapshot file picks your class and level. Data: /class-spells/data/<class>.json (scripts/class_spells.py).
 (function () {
   'use strict';
   var root = document.getElementById('cs'); if (!root) return;
@@ -74,13 +74,13 @@
   // (Jun, 5 Dec, level 57: Shadow Bolt Rank 8 says 567-596 in game = (188-210 + 0.857 x his gear's 289 Shadow damage) x his talents)
   var SCHOOL = { 2: ['hol', 'Holy'], 4: ['fir', 'Fire'], 8: ['nat', 'Nature'], 16: ['fro', 'Frost'], 32: ['sha', 'Shadow'], 64: ['arc', 'Arcane'] };
   function spLine(r) {
-    // Gear Snapshot 1.15+: your own tooltip for this rank, as the game shows it (gear, talents and buffs in it)
+    // jj Snapshot 1.15+: your own tooltip for this rank, as the game shows it (gear, talents and buffs in it)
     var tp = GAME && GAME.cls === S.c && GAME.tips && GAME.tips[r[0]];
     if (tp && tp.d) {
       var base = r[5][1] || '', bms = /sec cast/.test(base) ? Math.round(parseFloat(base) * 1000) : /instant/i.test(base) ? 0 : null;
       var cast = tp.c != null && tp.c !== bms ? (tp.c ? +(tp.c / 1000).toFixed(2) + ' sec cast' : 'Instant') : '';   // only when yours differs
       var extra = [tp.m && tp.m + ' Mana' !== r[5][0] ? tp.m + ' Mana' : '', cast].filter(Boolean).join(' · ');
-      return '<div class="cs-pow you" title="Your tooltip in the game (from your Gear Snapshot file): your gear, talents and buffs are in these numbers">' +
+      return '<div class="cs-pow you" title="Your tooltip in the game (from your jj Snapshot file): your gear, talents and buffs are in these numbers">' +
         '<b>In your game, with your gear and talents</b><span>' + String(tp.d).split(/(\d[\d,.]*\d|\d)/).map(function (x, k) { return k % 2 ? '<em>' + esc(x) + '</em>' : esc(x); }).join('') + (extra ? ' <i>' + esc(extra) + '</i>' : '') + '</span></div>';
     }
     var p = r[11]; if (!p) return '';
@@ -198,7 +198,7 @@
     return '<p class="cs-mhow">Copy one, then in the game type <kbd>/macro</kbd>, make a new macro and paste it in.' + (lv ? '' : ' Load your game files to see which ones you can use yet.') + '</p>' +
       '<div class="cs-mac">' + list.map(function (m) {
         var later = lv && m[2] > lv, i = all.indexOf(m), tal = m[7] || [], tn = TREES[S.c] || [];
-        // a talent macro: the chip names the talent. Gear Snapshot 1.15+ saves each talent, so the chip says if you have it (idea 38, 5 Dec);
+        // a talent macro: the chip names the talent. jj Snapshot 1.15+ saves each talent, so the chip says if you have it (idea 38, 5 Dec);
         // older files only have points per tree, which only tell when you can't have it yet
         var mine = GAME && GAME.cls === S.c, ex = mine && GAME.tal, pts = mine && GAME.pts;
         var miss = ex ? tal.filter(function (t) { return !(ex[t[0]] > 0); }) : pts ? tal.filter(function (t) { return (pts[t[1]] || 0) < t[2] + 1; }) : [];
@@ -294,8 +294,8 @@
       var sp = {};   // spell power on your gear, by stat (splpwr all, spldmg damage, splheal healing, shasplpwr Shadow...)
       if (db.gear) Object.keys(db.gear).forEach(function (k) { var st = db.gear[k] && db.gear[k].stats; if (st) Object.keys(st).forEach(function (n) { if (/spl(pwr|dmg|heal)$/.test(n)) sp[n] = (sp[n] || 0) + (+st[n] || 0); }); });
       GAME = { cls: String(db.class).toUpperCase(), level: +db.level || 0, pts: Object.keys(pts).length ? pts : null, sp: Object.keys(sp).length ? sp : null,
-        tips: db.tips && typeof db.tips === 'object' ? db.tips : null };   // (Gear Snapshot 1.15) your spells as their tooltips show them
-      // (Gear Snapshot 1.15) each talent's rank: by spell id on WoW Forever (/data/talent-spells.json names them), by name on other clients
+        tips: db.tips && typeof db.tips === 'object' ? db.tips : null };   // (jj Snapshot 1.15) your spells as their tooltips show them
+      // (jj Snapshot 1.15) each talent's rank: by spell id on WoW Forever (/data/talent-spells.json names them), by name on other clients
       var tt = db.talents ? Object.keys(db.talents).map(function (k) { return db.talents[k] && db.talents[k].t; }).filter(function (t) { return t && typeof t === 'object'; }) : [];
       if (tt.length) { var G0 = GAME; talNames().then(function (N) { if (GAME !== G0) return; var ex = {};
         tt.forEach(function (t) { Object.keys(t).forEach(function (k) { var nm = /^\d+$/.test(k) ? N[k] : k; if (nm) ex[nm] = Math.max(ex[nm] || 0, +t[k] || 0); }); });
