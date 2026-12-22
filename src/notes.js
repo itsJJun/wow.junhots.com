@@ -9,8 +9,8 @@
 //
 // The cron in wrangler.jsonc checks every 3 hours; a visit to /api/notes also starts a check when the last one is over an
 // hour old. KV key `notes`: {days: [{d, u, n, s: [[area, changes, [[name, changes, line]], [[name, line], ...3]]]}],
-// cls: {Warlock: [day, changes, u, line]}} (newest
-// first, 5 days); `notes:try` = time of the last check. Anything that looks off is thrown away and the last good one stays.
+// cls: {Warlock: [day, changes, u, line]}, read: day} (newest
+// first, 5 days; read = the last day Blizzard's page was read, shown on Home when that is over 3 days ago); `notes:try` = time of the last check. Anything that looks off is thrown away and the last good one stays.
 // public/data/notes.json is the copy the page is built with (scripts/notes_snapshot.mjs), drawn by the same renderNotes().
 
 const SITE = 'https://worldofwarcraft.blizzard.com/en-us/news';
@@ -105,7 +105,7 @@ export function makeNotes(days, old) {
     const o = old && old.cls && old.cls[c];
     if (o && (!cls[c] || o[0] > cls[c][0]) && !have.has(o[0])) cls[c] = o;
   }
-  return { days: all.slice(0, KEEP_DAYS), cls };
+  return { days: all.slice(0, KEEP_DAYS), cls, read: new Date().toISOString().slice(0, 10) };
 }
 
 async function page(url) {
@@ -136,10 +136,12 @@ export async function refreshNotes(env) {
 
 // /api/notes: {sig, html} for Home (site.js patchNotes), or null when nothing is stored yet
 export async function notesAnswer(env, ctx) {
+  if (!env.WOW) return answer(await fetchNotes(null));   // a PR's preview address has no storage: read Blizzard's page there and then
   const [v, t] = await Promise.all([env.WOW.get('notes', { type: 'json', cacheTtl: 300 }), env.WOW.get('notes:try', { cacheTtl: 60 })]);
   if (Date.now() - (+t || 0) > RETRY_MS) ctx.waitUntil(refreshNotes(env).catch(e => console.error(e)));
-  return v && v.days && v.days.length ? { sig: sigOf(v), html: renderNotes(v) } : null;
+  return v && v.days && v.days.length ? answer(v) : null;
 }
+const answer = v => ({ sig: sigOf(v), read: v.read, html: renderNotes(v) });
 
 // ---- drawing (one renderer for the page's built-in copy and for /api/notes). Shape: design-lead/home-alive/layout.jpg
 export const sigOf = v => v.days.map(x => x.d + ':' + x.n).join(' ');
@@ -151,9 +153,11 @@ const link = (u, d) => esc(u + (d ? '#:~:text=' + encodeURIComponent(mon(d) + ' 
 const out = ' target="_blank" rel="noopener"';
 const NICK = [[/^Dungeons/, 'Dungeons'], [/^Enemies/, 'Enemies'], [/^Player versus/, 'PvP'], [/^Items/, 'Items'], [/Interface$/, 'Interface'], [/Fishing/, 'Fishing'], [/^Legacy/, 'Legacy'], [/^Races/, 'Races'], [/^Customer/, 'Support']];
 const nick = a => (NICK.find(n => n[0].test(a)) || [0, a])[1];
+// the words past the first 76 letters are left out on phones, so two lines never end in half a word
+const words = s => { if (s.length <= 76) return esc(s); const i = s.slice(0, s.lastIndexOf(' ', 76)).replace(/[,;:]$/, '').length; return esc(s.slice(0, i)) + '<span class="far">' + esc(s.slice(i)) + '</span>'; };
 const row = (attr, cls, name, d, u, line) => '<a class="ws-pnr"' + attr + ' href="' + link(u, d) + '"' + out + ' title="' + esc(line) + '">'
   + '<span class="ic">' + (cls ? '<img src="/assets/icons/classicon_' + cls.toLowerCase() + '.webp" alt="" width="28" height="28" loading="lazy">' : '') + '</span>'
-  + '<span class="nm"><b>' + esc(name) + '</b> <time datetime="' + d + '">' + short(d) + '</time></span><span class="tx">' + esc(line) + '</span></a>';
+  + '<span class="nm"><b>' + esc(name) + '</b> <time datetime="' + d + '">' + short(d) + '</time></span><span class="tx">' + words(line) + '</span></a>';
 
 export function renderNotes(v) {
   const [top, ...rest] = v.days, first = [], more = [];
@@ -165,7 +169,7 @@ export function renderNotes(v) {
   const other = top.s.filter(a => !isC(a) || !cl.length).sort((a, b) => /^Dungeons/.test(b[0]) - /^Dungeons/.test(a[0]));
   for (const a of other) { if (a[3][0]) first.push(['', nick(a[0]), by(a[3][0])]); more.push(...a[3].slice(1).map(l => ['', nick(a[0]), by(l)])); }
   const rows = first.concat(more).slice(0, ROWS + 2);
-  return '<div class="ws-pnh"><h2>Blizzard patch notes</h2><span>newest ' + short(top.d) + ', ' + n1(top.n) + '</span><a href="' + link(top.u) + '"' + out + '>All on Blizzard’s site</a></div>'
+  return '<div class="ws-pnh"><h2>Blizzard patch notes</h2><span data-read="' + v.read + '">newest ' + short(top.d) + ', ' + n1(top.n) + '</span><a href="' + link(top.u) + '"' + out + '>All on Blizzard’s site</a></div>'
     + Object.entries(v.cls).map(([c, [d, , u, line]]) => row(' data-me="' + c + '" hidden', c, c, d, u, line)).join('')
     + rows.map((x, i) => row((x[0] ? ' data-c="' + x[0] + '"' : '') + (i >= ROWS ? ' hidden' : ''), x[0], x[1], top.d, top.u, x[2])).join('')
     + (rest.length ? '<div class="ws-pne"><span>Earlier</span>' + rest.slice(0, 3).map(x => '<a href="' + link(x.u, x.d) + '"' + out + '>' + short(x.d) + ', ' + n1(x.n) + '</a>').join('') + '</div>' : '');

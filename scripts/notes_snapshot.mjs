@@ -10,5 +10,5 @@ const N = await import(path.join(repo, 'src/notes.js'));
 const out = path.join(repo, 'public/data/notes.json');
 const old = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')).notes : null;
 const v = process.argv[2] ? N.makeNotes(N.parsePost(fs.readFileSync(process.argv[2], 'utf8'), 'https://worldofwarcraft.blizzard.com/en-us/news/24315281', 99), null) : await N.fetchNotes(old);
-fs.writeFileSync(out, JSON.stringify({ sig: N.sigOf(v), html: N.renderNotes(v), notes: v }, null, 1) + '\n');
+fs.writeFileSync(out, JSON.stringify({ sig: N.sigOf(v), read: v.read, html: N.renderNotes(v), notes: v }, null, 1) + '\n');
 console.log('patch notes', v.days[0].d, v.days[0].n, 'changes;', fs.statSync(out).size, 'bytes');
