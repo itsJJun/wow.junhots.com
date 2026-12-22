@@ -1297,10 +1297,84 @@ print(json.dumps([
       off.length ? off.forEach(r => fail(name, '/' + r[0] + ' @' + r[1], r[k].slice(0, 4).join('; '))) : ok(name, 'all', res.length / 4 + ' pages at 1440, 1100, 820 and 390 px: ' + good); }
   }
 
+  // ---- farmpick: Farm finder's numbers are ones you can really get (22 Dec, coordinator: a level 8 monster was the best pick at
+  //      4g 76s a kill, from one Small Pumpkin listed at 5g): what only a few sellers list counts at the price of all realms, or
+  //      at the vendor's when none is known, and a monster that stands in one place is never the pick, and listed with Rares only. A
+  //      monster whose gold is mostly drops under 5% comes after the steady ones and says so. The line above the table always names
+  //      the table's first row, with Rares on too (22 Dec, board: "two different bests and no reason") ----
+  console.log('farmpick: no wish prices, no monster you wait for');
+  {
+    const now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'farm-finder/data/mobs.json'), 'utf8'));
+    const open = D.m.filter(m => !(m[9] & 4) && !D.z[m[4]][2] && m[6] === 0), many = open.find(m => m[5] > 9 && m[7].some(d => d[0] === 2589)), one = open.find(m => m[1] === 'Ruklar the Trapper');
+    const hist = (id, up, p, reg) => 'h,' + id + ',' + [5, 4, 3, 2, 1, 0].map(k => [day - k, p, p, up, 0, 0, 5].concat(k || !reg ? [] : [reg, reg]).join(':')).join(';');
+    const run = async reg => {
+      const pg = await newPage();
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,4', 'i,2589,20,25000,400', 'i,4656,50100,1,1', 'i,2592,60,9000,200', 'i,16252,4000000,20,20'].join('\n') }));
+      await pg.route(/\/api\/blizhs?[?/]/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,3', hist(2589, 25000, 20, 24), hist(4656, 1, 50100, reg), hist(2592, 9000, 60, 70), hist(16252, 20, 4000000, 4000000)].join('\n') }));
+      await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Prices:/.test(document.getElementById('src').textContent)), 15000);
+      const look = () => pg.evaluate(() => { const R = [...document.querySelectorAll('#rows tr.mob')], b = document.querySelector('#answer b'); return { ans: document.getElementById('answer').textContent.trim(), pick: b && b.textContent, first: R[0] && R[0].querySelector('.mn').textContent, pk: R[0] && R[0].querySelector('td.pk .coin').textContent.replace(/\s+/g, ' '), line: document.getElementById('answer').getBoundingClientRect().height < 30, luck: R.slice(0, 20).filter(e => e.querySelector('.luck')).length }; });
+      const a0 = await look();
+      await pg.fill('#q', 'Scarlet Spellbinder'); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length === 1), 4000);
+      const note = await pg.evaluate(() => { const e = document.querySelector('#rows .luck'); return e ? e.textContent + ': ' + e.title : ''; });
+      await pg.fill('#q', 'Ruklar'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows .empty')), 4000); const off = await pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length);
+      await pg.click('#chips [data-c="rare"]'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows tr.mob')), 4000);
+      const tag = await pg.evaluate(() => (document.querySelector('#rows tr.mob .tag') || {}).textContent || ''); await pg.click('#rows tr.mob');
+      const how = await pg.evaluate(() => [...document.querySelectorAll('tr.det .yt tbody tr')].filter(t => /Small Pumpkin/.test(t.textContent)).map(t => t.cells[1].innerText.replace(/\s+/g, ' '))[0] || '');
+      await pg.fill('#q', ''); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length > 20), 4000); const a1 = await look();
+      await pg.context().close(); return { a0, a1, note, off, tag, how };
+    };
+    const [a, b] = await Promise.all([run(14), run(0)]);
+    const same = o => !!o.pick && o.pick === o.first && o.ans.replace(/\s+/g, ' ').includes(o.pk);
+    many && one && one[5] === 1 && [a, b].every(x => same(x.a0) && same(x.a1) && /^Best steady gold at level /.test(x.a0.ans) && /^Most gold at level .*rares included/.test(x.a1.ans) && !x.a0.luck && !/Ruklar|Spellbinder/.test(x.a0.ans)) && /^mostly one rare drop: .*Crusader.*0\.75%, about 1 in 133 kills/.test(a.note) && a.a0.line && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
+      ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; "${a.a0.ans}" is the first row, and with Rares "${a.a1.ans}"; Scarlet Spellbinder says "${a.note.split(':')[0]}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 900));
+  }
+
+  // ---- edges: names on the World map stay inside it, the two Updates tabs share the width, "Load my recipes" and "Copy file path"
+  //      have one text size, and "For" stands over its two full-width buttons (22 Dec, designer's look) ----
+  console.log('edges: map names inside the map, tabs and switches full width');
+  await Promise.all([1100, 820, 390].map(async w => {
+    const cx = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: w < 600, hasTouch: w < 900 }), pg = await cx.newPage();
+    if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+    await pg.goto(BASE + 'world-map/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.wm-port').length > 1), 15000);
+    const m = await pg.evaluate(() => { const f = document.querySelector('figure.gm-map').getBoundingClientRect(), t = [...document.querySelectorAll('.wm-port')]; return { n: t.length, out: t.filter(e => { const r = e.getBoundingClientRect(); return r.right > f.right + 1 || r.left < f.left - 1; }).map(e => e.textContent) }; });
+    m.n && !m.out.length ? ok('edges', '/world-map/ @' + w, m.n + ' dock names inside the map') : fail('edges', '/world-map/ @' + w, 'over the edge: ' + m.out.join(', '));
+    await pg.goto(BASE + 'enchant-macros/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.kn-btn').length > 1), 15000);
+    const k = await pg.evaluate(() => [...document.querySelectorAll('.kn .kn-btn')].map(e => { const r = e.getBoundingClientRect(); return getComputedStyle(e).fontSize + ' ' + Math.round(r.height); }));
+    new Set(k).size === 1 ? ok('edges', '/enchant-macros/ @' + w, 'the two file buttons: ' + k[0]) : fail('edges', '/enchant-macros/ @' + w, 'file buttons: ' + k.join(' | '));
+    if (w < 900) { await pg.goto(BASE + 'updates/', { waitUntil: 'load' });
+      const u = await pg.evaluate(() => { const L = [...document.querySelectorAll('.ws-utabs > label')].map(e => e.getBoundingClientRect()), b = document.querySelector('.ws-utabs').getBoundingClientRect(); return { w: L.map(r => Math.round(r.width)), l: Math.round(L[0].left - b.left), r: Math.round(b.right - L[1].right) }; });
+      Math.abs(u.w[0] - u.w[1]) <= 1 && !u.l && !u.r ? ok('edges', '/updates/ @' + w, 'two tabs, half each') : fail('edges', '/updates/ @' + w, JSON.stringify(u)); }
+    await cx.close();
+  }));
+
+  // ---- picked: a picked row keeps its tint and a thin border, never a bright bar at its left edge, and the theme button in the side
+  //      panel is no pill (22 Dec, designer's rule for every addon and the site). Reads the style rules, so rows only seen after a click count ----
+  console.log('picked: no bright bar on picked rows, no pill in the side panel');
+  {
+    const bad = [], seen = new Set(), pg = await newPage(); await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+    let n = 0;
+    for (const p of ['', 'farm-finder', 'gear-upgrades', 'demon-trainer', 'gathering-map', 'rares', 'census', 'waylaid-crates', 'quest/783', 'item/2589', 'hunter-pets', 'dungeons', 'talent-planner', 'class-spells', 'auction-house', 'warlock-guide']) {
+      await pg.goto(BASE + p + (p && !/\//.test(p) ? '/' : ''), { waitUntil: 'load' });
+      const r = await pg.evaluate(() => { const o = [], walk = L => { for (const x of L) { if (x.cssRules && !x.selectorText) { walk(x.cssRules); continue; } if (!x.selectorText || !/\.(on|cur|me|now|hl|pick|sel|hp-cur)(?![\w-])|\[aria-(current|selected|pressed)/.test(x.selectorText)) continue;
+          const s = x.style, bar = s.boxShadow.split(/,(?![^(]*\))/).some(q => { const l = (q.replace(/(rgba?|color|color-mix|var|hsla?)\(.*\)/g, '').match(/-?[\d.]+(px)?(?=\s|$)/g) || []).map(parseFloat); return /inset/.test(q) && l[0] >= 2 && !l[1]; });
+          o.push([x.selectorText, bar || (parseFloat(s.borderLeftWidth) >= 2 && !(parseFloat(s.borderRightWidth) >= 2))]); } };
+        for (const s of document.styleSheets) { try { walk(s.cssRules); } catch (e) {} }
+        const b = document.querySelector('.ws-side .wf-toggle'), i = document.querySelector('.ws-ind'); return { o, pill: b && parseFloat(getComputedStyle(b).borderTopLeftRadius) >= b.offsetHeight / 2 - 2, tick: i && i.offsetWidth < 20, oval: [...document.querySelectorAll('.hq-disc')].filter(e => /^\d$/.test(e.textContent.trim()) && e.offsetWidth > e.offsetHeight + 2).length }; });
+      n += r.o.length; r.o.filter(x => x[1]).forEach(x => { if (!seen.has(x[0])) { seen.add(x[0]); bad.push('/' + p + ' ' + x[0]); } });
+      if (r.pill) bad.push('/' + p + ' theme button is a pill'); if (r.tick) bad.push('/' + p + ' side panel: bright bar'); if (r.oval) bad.push('/' + p + ' ' + r.oval + ' step numbers stretched to ovals');
+    }
+    await pg.context().close();
+    n > 40 && !bad.length ? ok('picked', '16 pages', n + ' style rules for picked rows, none draws a bar') : fail('picked', '16 pages', n + ' rules; ' + bad.slice(0, 12).join(' | '));
+  }
+
   // ---- paleink: every page in the light theme, desktop and phone: no words under 3:1 on what they stand on (22 Dec, designer: "Common" was
-  //      white on white, the picked class pale tan). Not read: words on pictures (maps, the gear window, seal tags). ----
+  //      white on white, the picked class pale tan). Not read: words on pictures (maps, the gear window, seal tags).
+  //      No bright bar at the left edge of any card, row or note either (22 Dec, designer) ----
   console.log('paleink: light theme, no pale words on any page');
   {
+    const leftBar = () => [...new Set([...document.querySelectorAll('body *')].filter(e => { const c = getComputedStyle(e), L = parseFloat(c.borderLeftWidth), R = parseFloat(c.borderRightWidth);
+      if (e.offsetHeight > 8 && e.offsetWidth > 12 && L >= 2 && R < L && c.borderImageSource === 'none' && c.borderLeftStyle !== 'dashed' && !/, 0\)$|transparent/.test(c.borderLeftColor)) return true;
+      return /inset/.test(c.boxShadow) && c.boxShadow.split(/,(?![^(]*\))/).some(q => { const l = (q.replace(/(rgba?|color)\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(parseFloat); return /inset/.test(q) && l[0] >= 2 && !l[1]; }); }).map(e => e.tagName.toLowerCase() + '.' + String(e.className.baseVal === undefined ? e.className : e.className.baseVal).split(' ').slice(0, 2).join('.')))];
     const q = [], off = []; for (const w of [1440, 390]) for (const p of [...pages(), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329']) q.push([p, w]); const n = q.length;
     const probe = () => {
     const P = c => { const m = (c.match(/[\d.]+%?/g) || []).map(x => parseFloat(x)); if (/^color\(srgb/.test(c)) return [m[0]*255, m[1]*255, m[2]*255, m[3] === undefined ? 1 : m[3]]; return [m[0], m[1], m[2], m[3] === undefined ? 1 : m[3]]; };
@@ -1320,6 +1394,7 @@ print(json.dumps([
       if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
       await pg.goto(BASE + p, { waitUntil: 'load' }); await settled(pg);
       const r = await pg.evaluate(probe), k = Object.keys(r), th = await pg.evaluate(() => document.documentElement.dataset.theme);
+      const bars = await pg.evaluate(leftBar); if (bars.length && p !== 'level-route/') off.push('/' + p + ' @' + w + ' left bar: ' + bars.slice(0, 4).join(', '));   // (Level route: with its own next change)
       if (th !== 'light') off.push('/' + p + ': not in the light theme'); if (k.length) off.push('/' + p + ' @' + w + ': ' + k.slice(0, 4).map(x => x + ' "' + r[x][0] + '" ' + r[x][1]).join(', '));
       await cx.close(); } }));
     off.length ? off.forEach(x => fail('paleink', x.split(' ')[0].replace(/:$/, ''), x)) : ok('paleink', 'all', n / 2 + ' pages at 1440 and 390 px: every word 3:1 or better');
@@ -4168,6 +4243,31 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     }
     pg.errs.length ? fail('matsig', '/mat-timing/', pg.errs.join(' | ')) : ok('matsig', '/mat-timing/', 'no script errors');
     await pg.context().close();
+    // colours for a buyer (22 Dec, board): cheaper than usual green, dearer amber, the real minus sign; selling the other way round.
+    // "Buy now" on a dear material says it is rising. The cloth bands are tags with small corners, and a phone shows levels 10 to 60.
+    for (const mob of [false, true]) {
+      const c = await browser.newContext(mob ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } }), g = await c.newPage(), errs = [];
+      g.on('pageerror', e => errs.push(e.message));
+      await g.goto(BASE + 'mat-timing/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('#chart .bl') && typeof WSTREND !== 'undefined'), 8000);
+      const q = await g.evaluate(() => {
+        const box = document.createElement('div'); document.querySelector('main, body').append(box);
+        const col = h => { box.innerHTML = h; const e = box.querySelector('.wst-ch'); return [getComputedStyle(e).color, e.textContent.trim()]; };
+        const v = { buyLess: col(WSTREND.chg(-16, 'vs usual', true)), buyMore: col(WSTREND.chg(21, 'vs usual', true)), sellMore: col(WSTREND.chg(21, 'vs usual')), sellLess: col(WSTREND.chg(-16, 'vs usual')), calm: col(WSTREND.chg(1, 'vs usual', true)) };
+        box.remove();
+        MKT.live(() => 21);
+        const dear = Object.keys(MKT.data.mats).filter(id => !MKT.data.mats[id].of).map(id => MKT.mat(id)).filter(m => m.k === 'buy').map(m => m.why); MKT.live(() => null);
+        const ch = document.querySelector('#chart').getBoundingClientRect(), T = [...document.querySelectorAll('#chart text')], R = T.map(e => e.getBoundingClientRect());
+        const hit = []; T.forEach((e, i) => { for (let j = i + 1; j < T.length; j++) { const a = R[i], b = R[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 3 && b.top < a.bottom - 3) hit.push(e.textContent + '/' + T[j].textContent); } });
+        return { v, dear, dated: document.querySelector('.legend').textContent.includes('Characters per level, ' + MKT.when.replace(' ', '\u00a0')), rx: Math.max(...[...document.querySelectorAll('#chart rect')].map(r => +r.getAttribute('rx') || 0)), sixty: T.some(e => e.textContent === '60'),
+          out: T.filter((e, i) => R[i].right > ch.right + 1 || R[i].left < ch.left - 1).map(e => e.textContent), hit, scroll: document.querySelector('#chart').scrollWidth - document.querySelector('#chart').clientWidth };
+      });
+      const v = q.v, at = '/mat-timing/ @' + (mob ? 390 : 1280);
+      const good = v.buyLess[0] === v.sellMore[0] && v.buyMore[0] === v.sellLess[0] && v.buyLess[0] !== v.buyMore[0] && v.calm[0] !== v.buyLess[0] && v.calm[0] !== v.buyMore[0] && v.buyLess[1].includes('−16%') && v.buyMore[1].includes('+21%');
+      good && q.dated && (q.dear.length || process.env.BASE) && q.dear.every(w => /^Rising soon\. It is 21% over/.test(w)) && q.rx <= 4 && q.sixty && !q.out.length && !q.hit.length && q.scroll <= 1 && !errs.length
+        ? ok('matsig', at, `cheaper is green for a buyer, dearer amber; ${q.dear.length} dear "Buy now" say they are rising; bands are tags; levels 10 to 60 in view`)
+        : fail('matsig', at, JSON.stringify({ q, errs }));
+      await c.close();
+    }
   }
 
   // ---- talents: the build order (4 Dec, after wowf.io): each point's level, in click order, kept in the link ----

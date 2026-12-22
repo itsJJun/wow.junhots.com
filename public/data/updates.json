@@ -36,8 +36,24 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "Mat timing: green means cheaper for you",
+    "text": "A price below usual is now green and one above usual is amber, the same as on Home and in the auction house. A material that says Buy now while it costs more than usual tells you why: it is rising soon. On a phone the chart shows every level from 10 to 60.",
+    "link": "/mat-timing/",
+    "linkText": "Open Mat timing"
+  },
+  {
+    "date": "2026-12-22",
+    "title": "Farm finder: gold you can really get",
+    "text": "One odd listing no longer makes a monster look rich: a drop only a few sellers list counts at its price on all realms. The list starts with monsters that pay every hour, and the line above it names the first one. Those that live off one rare drop come after and say so. Monsters that stand in one place only show with Rares.",
+    "link": "/farm-finder/",
+    "linkText": "Open Farm finder",
+    "kind": "fix"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Every page starts in the same place",
-    "text": "The icon, title and first row sit on the same spot on every page, on a computer and on a phone. Cards side by side have the same height, labels line up in one column and the big empty gaps are gone. Profession leveling and Gear upgrades wait a moment for today's prices, so the numbers no longer change under you.",
+    "text": "The icon, title and first row sit on the same spot on every page, on a computer and on a phone. Cards side by side have the same height, labels line up in one column and the big empty gaps are gone. Profession leveling and Gear upgrades wait a moment for today's prices, so the numbers no longer change under you. The row you picked has a thin frame, the same on every page.",
     "link": "/profession-leveling/",
     "linkText": "Open Profession leveling"
   },

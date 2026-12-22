@@ -151,7 +151,8 @@
       if (zin || to) g += '<g class="wm-p" data-p="' + ref + '" style="--c:' + col + '"><circle cx="' + f2(xy[0]) + '" cy="' + f2(xy[1]) + '" r="' + f2(R) + '" fill="#0d0a07" stroke="' + ring + '" stroke-width="' + f2(R * .22) + '"/>' +
         '<image href="' + ICON + iconName + '.jpg" x="' + f2(xy[0] - R * .7) + '" y="' + f2(xy[1] - R * .7) + '" width="' + f2(R * 1.4) + '" height="' + f2(R * 1.4) + '" clip-path="circle(50%)"/></g>';
       else g += '<circle class="wm-p wm-dot" data-p="' + ref + '" cx="' + f2(xy[0]) + '" cy="' + f2(xy[1]) + '" r="' + f2(R) + '" fill="' + ring + '" stroke-width="' + f2(R * .35) + '"/>';
-      if (to) g += '<text class="wm-port wm-off" x="' + f2(xy[0] + R * 1.5) + '" y="' + f2(xy[1]) + '" font-size="' + f2(12 * vb[2] / w) + '" stroke-width="' + f2(3.5 * vb[2] / w) + '">' + esc(to) + '</text>';
+      // a name that would run over the map's right edge stands at the left of its dock
+      if (to) { var lf = xy[0] + R * 1.5 + to.length * 6.6 * vb[2] / w > vb[0] + vb[2]; g += '<text class="wm-port wm-off"' + (lf ? ' text-anchor="end"' : '') + ' x="' + f2(xy[0] + R * (lf ? -1.5 : 1.5)) + '" y="' + f2(xy[1]) + '" font-size="' + f2(12 * vb[2] / w) + '" stroke-width="' + f2(3.5 * vb[2] / w) + '">' + esc(to) + '</text>'; }
       R = R0; n++;
     };
     // big layers first so the few (flight masters, dungeons) sit on top
@@ -239,7 +240,7 @@
     else { var e = D.F.e[+a[1]]; if (!e) return ''; st = [e[0], e[1]].map(function (j) { var n = D.F.n[j]; return [at(n[0], n[1], n[2]), n[3].split(',')[0]]; }); }
     st = st.filter(function (x) { return x[0]; });
     return st.map(function (x, i) {
-      var o = st.length > 1 ? st[i ? i - 1 : 1][0] : x[0], right = o[0] <= x[0][0];   // the name on the far side from the line
+      var o = st.length > 1 ? st[i ? i - 1 : 1][0] : x[0], right = o[0] <= x[0][0] && x[0][0] + (10 + x[1].length * 7.2) * k < vb[0] + vb[2];   // the name on the far side from the line
       return '<text class="wm-port" x="' + f2(x[0][0] + (right ? 10 : -10) * k) + '" y="' + f2(x[0][1]) + '" font-size="' + f2(13 * k) + '" stroke-width="' + f2(3.5 * k) + '" text-anchor="' + (right ? 'start' : 'end') + '">' + esc(x[1]) + '</text>';
     }).join('');
   }

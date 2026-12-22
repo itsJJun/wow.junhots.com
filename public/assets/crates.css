@@ -73,7 +73,7 @@ a.wc-ware:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .wc-t td.cr .hd-il span { display: grid; line-height: 1.2; }
 .wc-t td.cr .hd-il i { font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--hquiet); }
 .wc-t tr.hl td { background: color-mix(in srgb, #e8c170 10%, transparent); }
-.wc-t tr.hl td:first-child { box-shadow: inset 3px 0 #e8c170; }
+.wc-t tr.hl { outline: 1px solid color-mix(in srgb, #e8c170 55%, transparent); outline-offset: -1px; }
 .wc-bs { display: flex; flex-wrap: wrap; gap: 6px; }
 .wc-b { cursor: pointer; }
 .wc-b > .hq-hn { display: flex; align-items: center; gap: 8px; width: 168px; box-sizing: border-box; padding: 5px 8px 5px 5px; border-radius: 5px; text-decoration: none; color: inherit;
