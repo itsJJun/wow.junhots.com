@@ -2342,6 +2342,20 @@ print(json.dumps([
       const early = res.steps.filter(s => s.x && (pot.includes(s.x.r) ? s.x.r.s[0] : page[s.x.r.id].l) > s.s)   // (the game turns these yellow at the skill you learn them)
        .map(s => `${s.x.r.n} at ${s.s}`);
       res.steps.length > 50 && !early.length ? ok('recipeskill', '/profession-leveling/#alchemy', 'cheap potions, all recipes known: nothing is crafted before its skill') : fail('recipeskill', '/profession-leveling/#alchemy', `${res.steps.length} steps, crafted too early: ${early.slice(0, 4).join(', ')}`);
+      // the trainer's fee counts (22 Dec: First Aid said 3g and left out 38g of lessons): the route's own list holds every lesson once, a
+      // known recipe is free, and the route is never dearer than the one you get without looking at the fees
+      const free = JSON.parse(JSON.stringify(L)); for (const p in free.profs) for (const r of free.profs[p].recipes || []) delete r.tp;
+      const bad = []; let n = 0;
+      for (const p in L.profs) { const P = L.profs[p]; if (!P.recipes || !P.parts) continue;
+        const fee = new Map(P.recipes.filter(r => r.src === 'trainer').map(r => [r.id, r.tp || 0]));
+        for (const seed of [1, 3]) { const go = (D, known) => E.make(D, p, { price: id => ({ c: (id * 7919 * seed + seed * 31) % 5000 + 20, src: 'ah' }), sell: true, de: false, deFactor: 1, patterns: true, profit: false, perCraft: 0, ownedRods: new Set(), known: new Set(known), banned: new Set(), deFull: new Set() }).plan(1, 300);
+          const used = pl => [...new Set(pl.res.steps.filter(s => s.x).map(s => s.x.r.id))].filter(id => fee.get(id)), lessons = pl => pl.unlocks.filter(u => !u.rod && u.rec.src === 'trainer');
+          const cost = pl => pl.res.total + pl.unlocks.filter(u => !lessons(pl).includes(u)).reduce((a, u) => a + u.cost, 0) + used(pl).reduce((a, id) => a + fee.get(id), 0);
+          const a = go(L, []), b = go(free, []); n++;
+          if (lessons(a).map(u => u.rec.id + ':' + u.cost).sort().join() !== used(a).map(id => id + ':' + fee.get(id)).sort().join()) bad.push(`${p}: ${lessons(a).length} lessons listed, ${used(a).length} used`);
+          if (cost(a) > cost(b) + 1) bad.push(`${p}: ${Math.round(cost(a))}c with fees looked at, ${Math.round(cost(b))}c without`);
+          if (lessons(go(L, P.recipes.map(r => r.id))).length) bad.push(`${p}: a known recipe is paid for`); } }
+      n > 10 && !bad.length ? ok('recipeskill', '/profession-leveling/', `trainer fees: counted once in ${n} routes, never dearer than without them`) : fail('recipeskill', '/profession-leveling/', `trainer fees: ${bad.length} wrong, such as ${bad.slice(0, 3).join('; ')}`);
     }
   }
 

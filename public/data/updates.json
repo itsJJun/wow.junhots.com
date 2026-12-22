@@ -2,6 +2,14 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "Routes count what the trainer charges",
+    "text": "Profession leveling left out the price of each lesson, and in First Aid the lessons cost more than the cloth. Each step now shows it, the real cost includes it, and the planner skips a lesson that costs more than it saves. In our test, First Aid from 1 to 300 went from 40 gold to 16, lessons included. Where only Classic's price is known, the step says so.",
+    "link": "/profession-leveling/#firstaid",
+    "linkText": "Open the First Aid route"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Every recipe says where you learn it",
     "text": "Profession leveling and Craft finder now give the same answer as the recipe's own page: which trainer, vendor, quest or drop. The Discolored Healing Potions and Iron to Gold come from the Alchemy trainer, so the Alchemy route can use them. Goblin and Gnomish recipes are only planned if you know them.",
     "link": "/profession-leveling/#alchemy",
