@@ -2319,8 +2319,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
           for (var k5 = k6; k5 < tk; k5++) { var s5 = R.steps[ord[k5]]; if (s5.z !== s2.z || !s5.a || s5.a[1] == null || hidden(s5) || s5.t === 'section' || s5.t === 'note') continue;
             var d5 = Math.hypot(s5.a[1] - s2.a[1], (s5.a[2] - s2.a[2]) * AR); if (d5 < bd - 0.5) { bd = d5; bk = k5; } }
           if (bk >= 0) k2 = endStop(bk);
-          var sf = R.steps[ord[fromL]];   // (the kill spot you just did is nearer: do it there, before going on; Gnome Mage 46: Water Pouches by Caliph Scorpidsting)
-          if (fromL < fromN && sf && sf.t === 'do' && sf.z === s2.z && sf.a && sf.a[1] != null && Math.hypot(sf.a[1] - s2.a[1], (sf.a[2] - s2.a[2]) * AR) < bd - 0.5) { k2 = fromL; sfK = 1; }
+          var sf = R.steps[ord[fromL]];   // (the kill spot you just did is nearer: do it there, before going on; Gnome Mage 46: Water Pouches by Caliph Scorpidsting; not on a trip back: there the last line you did is behind where you go on, so the line was drawn behind you, CI 22 Dec trip sweep, Night Elf Warrior 39, Indiscriminate Purge)
+          if (fromL < fromN && !(pick && skipStop) && sf && sf.t === 'do' && sf.z === s2.z && sf.a && sf.a[1] != null && Math.hypot(sf.a[1] - s2.a[1], (sf.a[2] - s2.a[2]) * AR) < bd - 0.5) { k2 = fromL; sfK = 1; }
         }
         // where it was drawn last time stays while that place is still ahead of the last line you did (Troll Mage 14: Done
         // on Kolkar Leaders at Regthar, the stop it was drawn after, moved Altered Beings on past Echeyakee)
@@ -2347,6 +2347,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     logQ.forEach(function (v, q) {
       if (REPWHY[q] && REPWHY[q].log && !doneQ.has(q)) { LOGST[q] = { st: 'rep' }; return; }   // (handed in to someone who won't talk to you yet: repHide)
       var x = QA && QA.q[q], bh = x && (behind(q) || LOGKEEP[q]); if (!x || doneQ.has(q) || inR[q] && !bh || (x[3] && x[3] !== R.fac[0])) return;
+      if (inR[q] && tinAt[q] != null && ticks[tinAt[q] + ':turnin']) return;   // (its hand-in on the route is ticked: handed in, not behind you; CI 22 Dec, Dwarf Rogue 22, Making Do ticked at Auberdine came back as a hand-in from your log and split the next stop)
       if (bh) LOGKEEP[q] = 1;
       if (off.indexOf(q) >= 0) { LOGST[q] = { st: 'off' }; return; }
       var rd = v.ready || !!ticks['q' + q + ':do'];   // (its objective line ticked Done: as if ready)

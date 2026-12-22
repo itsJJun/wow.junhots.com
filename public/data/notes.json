@@ -1,0 +1,647 @@
+{
+ "sig": "2026-12-18:10 2026-12-17:23 2026-12-16:190 2026-12-15:49 2026-12-14:8",
+ "read": "2026-12-22",
+ "html": "<div class=\"ws-pnh\"><h2>Blizzard patch notes</h2><span data-read=\"2026-12-22\">newest 18 Dec, 10 changes</span><a href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281\" target=\"_blank\" rel=\"noopener\">All on Blizzard’s site</a></div><a class=\"ws-pnr\" data-me=\"Druid\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%207%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Natural Reaction Dodge bonus increased to 2/4/6/8/10% (was 1/2/3/4/5%).\"><span class=\"nm\"><b>Druid</b> <time datetime=\"2026-12-07\">7 Dec</time></span><span class=\"tx\">Natural Reaction Dodge bonus increased to 2/4/6/8/10% (was 1/2/3/4/5%).</span></a><a class=\"ws-pnr\" data-me=\"Hunter\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2010%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Fixed: Explosive Trap was not hitting consistently on targets.\"><span class=\"nm\"><b>Hunter</b> <time datetime=\"2026-12-10\">10 Dec</time></span><span class=\"tx\">Fixed: Explosive Trap was not hitting consistently on targets.</span></a><a class=\"ws-pnr\" data-me=\"Mage\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2017%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Arcane Wrath now correctly benefits from the Gnome racial Eureka! and the Arcane Subtlety…\"><span class=\"nm\"><b>Mage</b> <time datetime=\"2026-12-17\">17 Dec</time></span><span class=\"tx\">Arcane Wrath now correctly benefits from the Gnome racial Eureka! and the<span class=\"far\"> Arcane Subtlety…</span></span></a><a class=\"ws-pnr\" data-me=\"Paladin\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2015%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Holy Shock base healing before spell power increased by 100%.\"><span class=\"nm\"><b>Paladin</b> <time datetime=\"2026-12-15\">15 Dec</time></span><span class=\"tx\">Holy Shock base healing before spell power increased by 100%.</span></a><a class=\"ws-pnr\" data-me=\"Priest\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2015%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Soul Warding: The Mana discount to Power Word: Shield from this talent has been…\"><span class=\"nm\"><b>Priest</b> <time datetime=\"2026-12-15\">15 Dec</time></span><span class=\"tx\">Soul Warding: The Mana discount to Power Word: Shield from this talent has<span class=\"far\"> been…</span></span></a><a class=\"ws-pnr\" data-me=\"Rogue\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%207%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Eviscerate damage increased by 11%.\"><span class=\"nm\"><b>Rogue</b> <time datetime=\"2026-12-07\">7 Dec</time></span><span class=\"tx\">Eviscerate damage increased by 11%.</span></a><a class=\"ws-pnr\" data-me=\"Shaman\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2015%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Riptide cooldown reduced to 8 seconds (was 12). Benefit from spell power increased to…\"><span class=\"nm\"><b>Shaman</b> <time datetime=\"2026-12-15\">15 Dec</time></span><span class=\"tx\">Riptide cooldown reduced to 8 seconds (was 12). Benefit from spell power<span class=\"far\"> increased to…</span></span></a><a class=\"ws-pnr\" data-me=\"Warlock\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2017%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Fixed: Rain of Fire&#39;s channel was benefitting from Haste.\"><span class=\"nm\"><b>Warlock</b> <time datetime=\"2026-12-17\">17 Dec</time></span><span class=\"tx\">Fixed: Rain of Fire&#39;s channel was benefitting from Haste.</span></a><a class=\"ws-pnr\" data-me=\"Warrior\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2018%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Fixed: Iron Will was failing to grant reduction to fears and stuns.\"><span class=\"nm\"><b>Warrior</b> <time datetime=\"2026-12-18\">18 Dec</time></span><span class=\"tx\">Fixed: Iron Will was failing to grant reduction to fears and stuns.</span></a><a class=\"ws-pnr\" data-c=\"Warrior\" href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2018%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Fixed: Iron Will was failing to grant reduction to fears and stuns.\"><span class=\"nm\"><b>Warrior</b> <time datetime=\"2026-12-18\">18 Dec</time></span><span class=\"tx\">Fixed: Iron Will was failing to grant reduction to fears and stuns.</span></a><a class=\"ws-pnr\" href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2018%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Blackmaw Hold: The quest Item required for the quest &#34;The Reliquary of Tyr&#34; can now be…\"><span class=\"nm\"><b>Dungeons</b> <time datetime=\"2026-12-18\">18 Dec</time></span><span class=\"tx\">Blackmaw Hold: The quest Item required for the quest &#34;The Reliquary of Tyr&#34;<span class=\"far\"> can now be…</span></span></a><a class=\"ws-pnr\" href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2018%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Camping buffs are no longer lost when a player receives a similar buff.\"><span class=\"nm\"><b>Camping</b> <time datetime=\"2026-12-18\">18 Dec</time></span><span class=\"tx\">Camping buffs are no longer lost when a player receives a similar buff.</span></a><a class=\"ws-pnr\" href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2018%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"The goblins of Powderfuse Port have fixed their Winter Wonderform, begrudgingly allowing people to…\"><span class=\"nm\"><b>Holidays</b> <time datetime=\"2026-12-18\">18 Dec</time></span><span class=\"tx\">The goblins of Powderfuse Port have fixed their Winter Wonderform<span class=\"far\">, begrudgingly allowing people to…</span></span></a><a class=\"ws-pnr\" href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2018%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Fixed a bug preventing some creature-specific Attack Power set bonuses from correctly affecting Ranged…\"><span class=\"nm\"><b>Items</b> <time datetime=\"2026-12-18\">18 Dec</time></span><span class=\"tx\">Fixed a bug preventing some creature-specific Attack Power set bonuses from<span class=\"far\"> correctly affecting Ranged…</span></span></a><a class=\"ws-pnr\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2018%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Added an option to various NPCs to allow paladins and warlocks who are missing…\"><span class=\"nm\"><b>Mounts</b> <time datetime=\"2026-12-18\">18 Dec</time></span><span class=\"tx\">Added an option to various NPCs to allow paladins and warlocks who are<span class=\"far\"> missing…</span></span></a><a class=\"ws-pnr\" hidden href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2018%2C%202026\" target=\"_blank\" rel=\"noopener\" title=\"Gadgetzan: Player spells should no longer behave erratically while in Gadgetzan.\"><span class=\"nm\"><b>Dungeons</b> <time datetime=\"2026-12-18\">18 Dec</time></span><span class=\"tx\">Gadgetzan: Player spells should no longer behave erratically while in<span class=\"far\"> Gadgetzan.</span></span></a><div class=\"ws-pne\"><span>Earlier</span><a href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2017%2C%202026\" target=\"_blank\" rel=\"noopener\">17 Dec, 23 changes</a><a href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2016%2C%202026\" target=\"_blank\" rel=\"noopener\">16 Dec, 190 changes</a><a href=\"https://worldofwarcraft.blizzard.com/en-us/news/24315281#:~:text=December%2015%2C%202026\" target=\"_blank\" rel=\"noopener\">15 Dec, 49 changes</a></div>",
+ "notes": {
+  "days": [
+   {
+    "d": "2026-12-18",
+    "u": "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "n": 10,
+    "s": [
+     [
+      "Camping",
+      1,
+      [],
+      [
+       [
+        "",
+        "Camping buffs are no longer lost when a player receives a similar buff."
+       ]
+      ]
+     ],
+     [
+      "Classes",
+      1,
+      [
+       [
+        "Warrior",
+        1,
+        "Fixed: Iron Will was failing to grant reduction to fears and stuns."
+       ]
+      ],
+      [
+       [
+        "Warrior",
+        "Fixed: Iron Will was failing to grant reduction to fears and stuns."
+       ]
+      ]
+     ],
+     [
+      "Dungeons and Raids",
+      5,
+      [
+       [
+        "Blackmaw Hold",
+        1,
+        "The quest Item required for the quest \"The Reliquary of Tyr\" can now be…"
+       ],
+       [
+        "Gadgetzan",
+        1,
+        "Player spells should no longer behave erratically while in Gadgetzan."
+       ],
+       [
+        "Maraudon",
+        1,
+        "Shadowshard Fragments now drop for all members of a group."
+       ],
+       [
+        "The Barrow Deeps",
+        2,
+        "Players should no longer become stuck in combat while inside the Seat of the…"
+       ]
+      ],
+      [
+       [
+        "Blackmaw Hold",
+        "The quest Item required for the quest \"The Reliquary of Tyr\" can now be…"
+       ],
+       [
+        "Gadgetzan",
+        "Player spells should no longer behave erratically while in Gadgetzan."
+       ],
+       [
+        "Maraudon",
+        "Shadowshard Fragments now drop for all members of a group."
+       ]
+      ]
+     ],
+     [
+      "Holidays",
+      1,
+      [],
+      [
+       [
+        "",
+        "The goblins of Powderfuse Port have fixed their Winter Wonderform, begrudgingly allowing people to…"
+       ]
+      ]
+     ],
+     [
+      "Items",
+      1,
+      [],
+      [
+       [
+        "",
+        "Fixed a bug preventing some creature-specific Attack Power set bonuses from correctly affecting Ranged…"
+       ]
+      ]
+     ],
+     [
+      "Mounts",
+      1,
+      [],
+      [
+       [
+        "",
+        "Added an option to various NPCs to allow paladins and warlocks who are missing…"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "d": "2026-12-17",
+    "u": "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "n": 23,
+    "s": [
+     [
+      "Camping",
+      1,
+      [],
+      [
+       [
+        "",
+        "Fixed: Leader of the Pack and Moonkin Aura were stacking with the Camp Chair…"
+       ]
+      ]
+     ],
+     [
+      "Classes",
+      3,
+      [
+       [
+        "Mage",
+        2,
+        "Arcane Wrath now correctly benefits from the Gnome racial Eureka! and the Arcane Subtlety…"
+       ],
+       [
+        "Warlock",
+        1,
+        "Fixed: Rain of Fire's channel was benefitting from Haste."
+       ]
+      ],
+      [
+       [
+        "Mage",
+        "Arcane Wrath now correctly benefits from the Gnome racial Eureka! and the Arcane Subtlety…"
+       ],
+       [
+        "Mage",
+        "Counterspell now correctly benefits from the Arcane Subtlety talent."
+       ],
+       [
+        "Warlock",
+        "Fixed: Rain of Fire's channel was benefitting from Haste."
+       ]
+      ]
+     ],
+     [
+      "Dungeons and Raids",
+      6,
+      [
+       [
+        "The Barrow Deeps",
+        2,
+        "Players who die inside the Barrow Deeps raid instance may now speak with a…"
+       ],
+       [
+        "Hyjal Summit",
+        4,
+        "Healing Ala'ro will now begin the encounter."
+       ]
+      ],
+      [
+       [
+        "The Barrow Deeps",
+        "Players who die inside the Barrow Deeps raid instance may now speak with a…"
+       ],
+       [
+        "The Barrow Deeps",
+        "Fixed a bug that prevented Conquerer of the Deeps credit from being granted to…"
+       ],
+       [
+        "Hyjal Summit",
+        "Healing Ala'ro will now begin the encounter."
+       ]
+      ]
+     ],
+     [
+      "Holidays",
+      3,
+      [
+       [
+        "The Feast of Winter’s Veil",
+        3,
+        "Red Winter Hat and Green Winter Hat are now Cosmetic (was Cloth), enabling all…"
+       ]
+      ],
+      [
+       [
+        "The Feast of Winter’s Veil",
+        "Red Winter Hat and Green Winter Hat are now Cosmetic (was Cloth), enabling all…"
+       ],
+       [
+        "The Feast of Winter’s Veil",
+        "Winter Revelers should no longer mysteriously transform into un-festive humans when slain."
+       ],
+       [
+        "The Feast of Winter’s Veil",
+        "Dead Winter Revelers no longer spread holiday cheer when kissed under the mistletoe."
+       ]
+      ]
+     ],
+     [
+      "Items",
+      1,
+      [],
+      [
+       [
+        "",
+        "Fixed: Darkmoon Card: Heroism was gaining its bonus chance to activate in Cities and…"
+       ]
+      ]
+     ],
+     [
+      "Mounts",
+      2,
+      [],
+      [
+       [
+        "",
+        "Venomhide Ravasaur no longer requires Raptor Riding, matching the Winterspring Frostsaber."
+       ],
+       [
+        "",
+        "Venomhide Ravasaur now has a cast time of 3 seconds, matching other mounts."
+       ]
+      ]
+     ],
+     [
+      "Professions",
+      6,
+      [
+       [
+        "Reagents",
+        3,
+        "The average number of herbs harvested per node has been increased by 100%. This…"
+       ],
+       [
+        "Cooking",
+        1,
+        "The following recipes now sell for 5 silver and are no longer Bind-on-Pickup: Soaring…"
+       ],
+       [
+        "Enchanting",
+        1,
+        "Formula: Enchant Bracer - Agility is no longer Bind-on-Pickup."
+       ],
+       [
+        "Tailoring",
+        1,
+        "Pattern: Pants of Conviction now correctly requires the quest \"Friendly Advice\" to be completed…"
+       ]
+      ],
+      [
+       [
+        "Reagents",
+        "The average number of herbs harvested per node has been increased by 100%. This…"
+       ],
+       [
+        "Reagents",
+        "High-level herbs (Gromsblood, Golden Sansam, Dreamfoil, Mountain Silversage, Plaguebloom, Icecap, Black Lotus, Demonsage, and…"
+       ],
+       [
+        "Reagents",
+        "All enemies that drop food, mana potions, and healing potions now drop mana potions…"
+       ]
+      ]
+     ],
+     [
+      "Quests",
+      1,
+      [],
+      [
+       [
+        "",
+        "Archmage Xylem no longer offers to start the quest \"Craftmsan's Writ: Potion of Demonslaying\"…"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "d": "2026-12-16",
+    "u": "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "n": 190,
+    "s": [
+     [
+      "Classes",
+      1,
+      [
+       [
+        "Warrior",
+        1,
+        "Fixed an issue with the Fury Warrior Enrage talent not granting the correct damage…"
+       ]
+      ],
+      [
+       [
+        "Warrior",
+        "Fixed an issue with the Fury Warrior Enrage talent not granting the correct damage…"
+       ]
+      ]
+     ],
+     [
+      "Dungeons and Raids",
+      186,
+      [
+       [
+        "The Barrow Deeps",
+        56,
+        "All non-encounter enemies’ health reduced by 15% and melee damage reduced by 10%."
+       ],
+       [
+        "Hyjal Summit",
+        130,
+        "All non-encounter enemies’ health reduced by 15% and melee damage reduced by 10%."
+       ]
+      ],
+      [
+       [
+        "The Barrow Deeps",
+        "All non-encounter enemies’ health reduced by 15% and melee damage reduced by 10%."
+       ],
+       [
+        "The Barrow Deeps",
+        "Crystal Revenants are now immune to crowd control."
+       ],
+       [
+        "The Barrow Deeps",
+        "Crystal Revenants’ spell impacts should now be scaled much smaller."
+       ]
+      ]
+     ],
+     [
+      "Items",
+      2,
+      [],
+      [
+       [
+        "",
+        "Snowballs no longer trigger other effects, except holiday cheer."
+       ],
+       [
+        "",
+        "Hyjal Berries can now drop from Hyjal Bears and local Deadwood Furbolgs."
+       ]
+      ]
+     ],
+     [
+      "Quests",
+      1,
+      [],
+      [
+       [
+        "",
+        "Western Plaguelands - Fixed a variety of issues with the quest \"In Dreams\"."
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "d": "2026-12-15",
+    "u": "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "n": 49,
+    "s": [
+     [
+      "Classes",
+      23,
+      [
+       [
+        "Paladin",
+        7,
+        "Holy Shock base healing before spell power increased by 100%."
+       ],
+       [
+        "Priest",
+        4,
+        "Soul Warding: The Mana discount to Power Word: Shield from this talent has been…"
+       ],
+       [
+        "Shaman",
+        6,
+        "Riptide cooldown reduced to 8 seconds (was 12). Benefit from spell power increased to…"
+       ],
+       [
+        "Warrior",
+        6,
+        "Spearing Strike now generates 15 Rage (was a cost of 15 Rage)."
+       ]
+      ],
+      [
+       [
+        "Paladin",
+        "Holy Shock base healing before spell power increased by 100%."
+       ],
+       [
+        "Paladin",
+        "Oath of Light bonus to Holy Shock increased by 74%."
+       ],
+       [
+        "Paladin",
+        "Bonus to Flash of Light increased by 100%."
+       ]
+      ]
+     ],
+     [
+      "Dungeons and Raids",
+      23,
+      [
+       [
+        "Shaper’s Terrace",
+        1,
+        "Snowtalon, Cinder, Bolt, and Vitrix in the Shaper's Terrace dungeon now drop Tarnished Undermine…"
+       ],
+       [
+        "The Barrow Deeps",
+        11,
+        "All non-encounter enemies’ health reduced by 15%."
+       ],
+       [
+        "Hyjal Summit",
+        11,
+        "All non-encounter enemies health reduced by 15%."
+       ]
+      ],
+      [
+       [
+        "Shaper’s Terrace",
+        "Snowtalon, Cinder, Bolt, and Vitrix in the Shaper's Terrace dungeon now drop Tarnished Undermine…"
+       ],
+       [
+        "The Barrow Deeps",
+        "All non-encounter enemies’ health reduced by 15%."
+       ],
+       [
+        "The Barrow Deeps",
+        "Increased the minimum range of the Deathvenom Crawler's Poison Charge spell to 8 yards."
+       ]
+      ]
+     ],
+     [
+      "Enemies",
+      1,
+      [],
+      [
+       [
+        "",
+        "Silverpine Forest - Enemies in Beren's Peril now respawn more slowly."
+       ]
+      ]
+     ],
+     [
+      "Items",
+      1,
+      [],
+      [
+       [
+        "",
+        "Fixed a bug that prevented Rock Sentinel Slicer, Matron's Call, and Spirit of Eskhandar's…"
+       ]
+      ]
+     ],
+     [
+      "Quests",
+      1,
+      [],
+      [
+       [
+        "",
+        "The Hyjal Summit raid quest \"The Wild King Must Die\" now has a quest…"
+       ]
+      ]
+     ]
+    ]
+   },
+   {
+    "d": "2026-12-14",
+    "u": "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "n": 8,
+    "s": [
+     [
+      "Classes",
+      1,
+      [
+       [
+        "Mage",
+        1,
+        "Winter's Chill's chance to apply with Frostbolt is based on the cast time of…"
+       ]
+      ],
+      [
+       [
+        "Mage",
+        "Winter's Chill's chance to apply with Frostbolt is based on the cast time of…"
+       ]
+      ]
+     ],
+     [
+      "Dungeons and Raids",
+      2,
+      [
+       [
+        "The Barrow Deeps",
+        1,
+        "Fixed an issue that prevented spells from being cast while both Power Overwhelming and…"
+       ],
+       [
+        "Hyjal Summit",
+        1,
+        "Significantly reduced the melee power of the Underdusk Frenzies."
+       ]
+      ],
+      [
+       [
+        "The Barrow Deeps",
+        "Fixed an issue that prevented spells from being cast while both Power Overwhelming and…"
+       ],
+       [
+        "Hyjal Summit",
+        "Significantly reduced the melee power of the Underdusk Frenzies."
+       ]
+      ]
+     ],
+     [
+      "Items",
+      1,
+      [],
+      [
+       [
+        "",
+        "Most gear rewards from raid encounters in Barrow Deeps, Hyjal Summit, and Onyxia’s Lair…"
+       ]
+      ]
+     ],
+     [
+      "NPCs",
+      2,
+      [],
+      [
+       [
+        "",
+        "Argent Dawn Quartermaster Miranda Breechlock no longer prompts garbled dialog from Horde players requesting…"
+       ],
+       [
+        "",
+        "Mount Hyjal - Additional guards have been deployed to the flight point at the…"
+       ]
+      ]
+     ],
+     [
+      "Quests",
+      1,
+      [],
+      [
+       [
+        "",
+        "Stormwind - Players interacting with Lady Katrana Prestor and Highlord Bolvar Fordragon on “The…"
+       ]
+      ]
+     ],
+     [
+      "Spells",
+      1,
+      [],
+      [
+       [
+        "",
+        "Resolved an issue that allowed Power Overwhelming to be brought outside of raid instances."
+       ]
+      ]
+     ]
+    ]
+   }
+  ],
+  "cls": {
+   "Druid": [
+    "2026-12-07",
+    7,
+    "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "Natural Reaction Dodge bonus increased to 2/4/6/8/10% (was 1/2/3/4/5%)."
+   ],
+   "Hunter": [
+    "2026-12-10",
+    4,
+    "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "Fixed: Explosive Trap was not hitting consistently on targets."
+   ],
+   "Mage": [
+    "2026-12-17",
+    2,
+    "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "Arcane Wrath now correctly benefits from the Gnome racial Eureka! and the Arcane Subtlety…"
+   ],
+   "Paladin": [
+    "2026-12-15",
+    7,
+    "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "Holy Shock base healing before spell power increased by 100%."
+   ],
+   "Priest": [
+    "2026-12-15",
+    4,
+    "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "Soul Warding: The Mana discount to Power Word: Shield from this talent has been…"
+   ],
+   "Rogue": [
+    "2026-12-07",
+    11,
+    "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "Eviscerate damage increased by 11%."
+   ],
+   "Shaman": [
+    "2026-12-15",
+    6,
+    "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "Riptide cooldown reduced to 8 seconds (was 12). Benefit from spell power increased to…"
+   ],
+   "Warlock": [
+    "2026-12-17",
+    1,
+    "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "Fixed: Rain of Fire's channel was benefitting from Haste."
+   ],
+   "Warrior": [
+    "2026-12-18",
+    1,
+    "https://worldofwarcraft.blizzard.com/en-us/news/24315281",
+    "Fixed: Iron Will was failing to grant reduction to fears and stuns."
+   ]
+  },
+  "read": "2026-12-22"
+ }
+}
