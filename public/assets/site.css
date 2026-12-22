@@ -868,15 +868,22 @@ html.ws-site[data-theme="light"] .ws-nvs.dn { color: #237431; } html.ws-site[dat
 html.ws-site[data-theme="light"] .ws-nsp.dn path { stroke: #2d8a3e; } html.ws-site[data-theme="light"] .ws-nsp.dn circle { fill: #2d8a3e; } html.ws-site[data-theme="light"] .ws-nsp.up path { stroke: #b4561a; } html.ws-site[data-theme="light"] .ws-nsp.up circle { fill: #b4561a; }
 @media (max-width: 480px) { .ws-nr { grid-template-columns: 28px minmax(0, 1fr) auto 44px; gap: 0 10px; } .ws-nr .ws-nsp { display: none; } }
 
+.ws-nrows { min-height: 252px; }   /* room for the six rows while they load */
+/* one heading style on Home (designer 22 Dec): the line under it, right across */
+.ws-main > .ws-start > h2, .ws-main > .ws-tools > h2 { padding-bottom: 8px; border-bottom: 1px solid var(--gold-line); }
+.ws-main > .ws-start > h2::after, .ws-main > .ws-tools > h2::after { content: none; }
+.ws-main > .ws-start .ws-card { align-items: start; } .ws-main > .ws-start .ws-card::before { margin-top: 5px; }   /* three across: titles on one line */
+
 /* tool cards answer the mouse: the map art brightens and drifts a little (no lift, no glow) */
 .ws-tc { background: var(--panel); transition: box-shadow .2s cubic-bezier(.4,0,.2,1); }
 .ws-tc::before { inset: 0 -10px 0 0; background: var(--art) var(--ax) 45% / 300% auto no-repeat; opacity: .3; -webkit-mask-image: linear-gradient(90deg, transparent 34%, #000); mask-image: linear-gradient(90deg, transparent 34%, #000); transition: opacity .4s, transform .4s cubic-bezier(.2,.7,.3,1); }
 .ws-tc:hover { transform: none; box-shadow: inset 0 0 0 1px var(--hl-bronze); }
 .ws-tc:hover::before, .ws-tc:focus-visible::before { opacity: .5; transform: translateX(-8px); }
 .ws-tc:hover .cr { filter: none; }
+.ws-tc em { color: var(--muted) !important; transition: color .2s; } .ws-tc:hover em, .ws-tc:focus-visible em { color: var(--gold) !important; } html.ws-site[data-theme="light"] .ws-tc:hover em { color: var(--hl-bronze) !important; }   /* step 1 is the one gold thing in view */
 html.ws-site[data-theme="light"] .ws-tc:hover { box-shadow: inset 0 0 0 1px var(--hl-bronze); }
-@media (min-width: 641px) { .ws-tcs { gap: 12px var(--gg, 10px); } }
-.ws-tcs + .ws-tcs { margin-top: 12px; } @media (max-width: 640px) { .ws-tcs + .ws-tcs { margin-top: 8px; } }
+@media (min-width: 641px) { .ws-tcs { gap: var(--gg, 10px); } }
+.ws-tcs + .ws-tcs { margin-top: var(--gg, 10px); } @media (max-width: 640px) { .ws-tcs + .ws-tcs { margin-top: 8px; } }
 @media (min-width: 1001px) { .ws-tcs.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1400px) { .ws-tcs.c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .ws-tc::before { transition: none; } .ws-tc:hover::before, .ws-tc:focus-visible::before { transform: none; } }

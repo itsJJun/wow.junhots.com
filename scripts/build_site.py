@@ -190,7 +190,7 @@ def header(active_cat=None, active_tool=None, active_top=None):
             items.append('<a href="/rares/"%s title="Rares"><img src="%s" alt="" width="20" height="20"><span>Rares</span>%s</a>' % (
                 cur_attr(cur == 'rares'), icon_url('ability_hunter_snipershot'), ind(cur == 'rares', 'ws-ind')))   # rares (5 Dec)
             items.append('<a href="/world-map/"%s title="World map"><img src="%s" alt="" width="20" height="20"><span>World map</span>%s</a>' % (
-                cur_attr(cur == 'world'), icon_url('inv_misc_map_01'), ind(cur == 'world', 'ws-ind')))   # world map (5 Dec, Wowhead idea #5)
+                cur_attr(cur == 'world'), icon_url('inv_misc_map08'), ind(cur == 'world', 'ws-ind')))   # world map (5 Dec, Wowhead idea #5)
         if 'leveling' in c['tools']:   # recipe pages (5 Dec): with the profession tools
             items.append('<a href="/recipe/"%s title="Recipes"><img src="/assets/icons/inv_misc_book_06.webp" alt="" width="20" height="20"><span>Recipes</span>%s</a>' % (
                 cur_attr(cur == 'recipe'), ind(cur == 'recipe', 'ws-ind')))
@@ -476,7 +476,7 @@ def build_home(updates):
     first = CATS[0]['tools'][0] if CATS else None
     steps = [
         (path_of('crafted') if 'crafted' in TOOL else '/', 'Find gear upgrades', 'Better gear for your class, and where to get it'),
-        ('/setup/', 'Set up once', 'Three addons, then load your files: your own gear, bags and prices'),
+        ('/setup/', 'Set up once', 'Three addons, then load your game files'),
         (path_of('route') if 'route' in TOOL else '/', 'Level 1 to 60', 'Every quest in order, with flights and dungeons'),
     ]
     step_ic = {'gear': icon_url(TOOL['crafted']['icon']) if 'crafted' in TOOL else '', 'setup': icon_url('inv_misc_bag_10'),
@@ -500,10 +500,10 @@ def build_home(updates):
             'timing': 'Prices every 3 hours', 'sell': 'Uses your bags', 'flips': 'Booty Bay and vendors', 'farm': 'At your level',
             'warlock': 'Demonology, 1 to 60', 'demons': 'Which books, and when'}
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
-    EXTRA = {'route': [('/quest/', icon_url('inv_misc_book_09'), 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
+    EXTRA = {'route': [('/quest/', '/assets/ui/hl-quest.png', 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),
                        ('/item/', '/assets/icons/inv_misc_bag_10.webp', 'Items', 'Where it drops, its price', num(_count('item/data/index.json', 'i', lambda d: sum(1 for v in d.values() if v[8])), 'items'), 'Every item: where it drops, who sells it, its price today.', True),
                        ('/rares/', icon_url('ability_hunter_snipershot'), 'Rares', 'Spots and own loot', num(_count('rares/data/rares.json', 'r'), 'rares'), 'Every rare monster on WoW Forever: every spot it can be at, and its own loot.', True),
-                       ('/world-map/', icon_url('inv_misc_map_01'), 'World map', 'Flights, boats, trainers', num(_count('world-map/data/world.json', 'F', lambda f: len(f['e'])), 'flight routes'), 'One map of both continents: flight routes, boats and zeppelins, dungeons, trainers, innkeepers and more, your faction only.', True)],
+                       ('/world-map/', icon_url('inv_misc_map08'), 'World map', 'Flights, boats, trainers', num(_count('world-map/data/world.json', 'F', lambda f: len(f['e'])), 'flight routes'), 'One map of both continents: flight routes, boats and zeppelins, dungeons, trainers, innkeepers and more, your faction only.', True)],
              'leveling': [('/recipe/', '/assets/icons/inv_misc_book_06.webp', 'Recipes', 'Cost to craft, profit', num(_count('recipe/data/index.json', 'r'), 'recipes'), 'Every recipe: cost to craft and profit at today\'s prices.', True),
                           ('/gathering-map/', icon_url('trade_herbalism'), 'Gathering map', 'Herbs and ore, your skill', num(ngs, 'spots'), 'Every herb and ore spot, coloured by your skill.', True),
                           ('/waylaid-crates/', icon_url('inv_crate_05'), 'Waylaid Crates', 'Cheapest bundle to fill', num(_count('waylaid-crates/data/crates.json', 'crates'), 'crates'), 'Every Waylaid Crate: what each bundle costs today, the cheapest, what you already have.', True)],
@@ -528,7 +528,7 @@ def build_home(updates):
         '<span class="tx"><b>%s</b><small>%s</small>%s</span>%s</a>' % (
             ' is-new' if new else '', href, esc(short), ax, ic, ' loading="lazy"' if lazy else '', esc(label), esc(hint),
             '<em>%s</em>' % esc(fact) if fact else '', '<span class="new">New</span>' if new else ''))
-    cols, n = [], 0
+    cols, n, order = [], 0, header(active_top='home')
     for c in CATS:
         items = []
         for i in c['tools']:
@@ -538,6 +538,7 @@ def build_home(updates):
             items.append((path_of(i), tool_icon(i), t['label'], HINT.get(i, ''), FACT.get(i, ''), t.get('short') or '', False))
             for (href, ic, label, hint, fact, short, new) in EXTRA.get(i, []):
                 items.append((href, ic, label, hint, fact, short, is_new(new)))
+        items.sort(key=lambda it: order.index('<a href="%s"' % it[0]) if '<a href="%s"' % it[0] in order else 1e9)   # the side panel's order
         rows = []
         for k, (href, ic, label, hint, fact, short, new) in enumerate(items):
             n += 1
@@ -549,8 +550,8 @@ def build_home(updates):
         cols.append('<div class="ws-tgrp" style="--art:url(/assets/home/art-%s.webp)"><h3>%s</h3>%s</div>' % (c['id'], esc(c['label']), tcs))
     secs = ['<section class="ws-sec ws-tools"><h2>All tools</h2>%s</section>' % ''.join(cols)]
     latest = notes_section()
-    # what the auction house does right now: filled by site.js homeNow from /api/blizm; stays hidden without it
-    now = '<section class="ws-sec ws-now" hidden><div class="ws-pnh"><h2>Prices on the move</h2></div><div class="ws-nrows"></div></section>'
+    # what the auction house does right now: filled by site.js homeNow from /api/blizm; taken away without it
+    now = '<section class="ws-sec ws-now"><div class="ws-pnh"><h2>Prices on the move</h2></div><div class="ws-nrows"></div></section>'
     # top: Kalimdor map art for new visitors; your own character in 3D once your game files are loaded (site.js homeTop)
     body = ('<section class="ws-top"><div class="ws-top-bg" aria-hidden="true"></div>'
             '<div class="ws-top-char" hidden><canvas role="img" aria-label="Your character wearing your gear. Drag to turn."></canvas><span class="ws-tag">Drag to turn, click for an emote</span></div>'

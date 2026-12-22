@@ -972,13 +972,13 @@
     }
     pick.hidden = true;
     if (!$('.ws-top.has-char') && !meta().snap) scene(c.cls, c.spec);   // no game file yet: the class you picked sets the scene
-    var steps = [['/gear-upgrades/', 'Gear for your level ' + lvl + ' ' + cls, 'Upgrades you can wear now, and where to get them']];
+    var steps = [['/gear-upgrades/', 'Gear for your level ' + lvl + ' ' + cls, 'Upgrades for you, and where to get them']];
     if (lvl < 60) {   // still leveling: the quest route comes first ("Continue" once a stop on it is ticked)
       var went = false;
       try { for (var i = 0; i < localStorage.length && !went; i++) { var k = localStorage.key(i); if (/^lr\.ticks\./.test(k) && /:/.test(localStorage.getItem(k) || '')) went = true; } } catch (e) {}
       steps.unshift(went ? ['/level-route/', 'Continue your route', 'Pick up at your next stop'] : ['/level-route/', 'Level ' + lvl + ' to 60', 'Every quest in order, with flights and dungeons']);
     }
-    if (!Object.keys(meta()).length && !ls.get('ws.dir')) steps.push(['/setup/', 'Set up once', 'Load your game files: your own gear, bags and prices']);
+    if (!Object.keys(meta()).length && !ls.get('ws.dir')) steps.push(['/setup/', 'Set up once', 'Your own gear, bags and prices']);
     var known = {}; try { known = (JSON.parse(ls.get('wf-known') || '{}') || {}).profs || {}; } catch (e) {}
     var prof = Object.keys(known).filter(function (k) { return !/first aid|cooking|fishing/i.test(k) && known[k].rank < known[k].max; })[0];
     steps.push(prof ? ['/profession-leveling/', 'Level ' + prof + ' from ' + known[prof].rank, 'Cheapest way, step by step'] : ['/profession-leveling/', 'Level your professions', 'Cheapest way, step by step']);
@@ -1061,7 +1061,7 @@
       var r = x.r, p = Math.round(Math.abs(x.v)), k = p < 3 ? 'eq' : x.v < 0 ? 'dn' : 'up';   // (signs and colours as on the Auction house page)
       return '<a class="ws-nr" href="/item/' + r[0] + '" data-item="' + r[0] + '"><img src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(r[3]) + '.jpg" alt="" width="28" height="28" loading="lazy">' +
         '<span class="nm"><b>' + esc(r[1]) + '</b>' + (x.bag ? '<small>you have ' + x.bag.toLocaleString('en-US') + '</small>' : '') + '</span>' +
-        '<span class="pr">' + nowCoin(r[4]) + '</span><span class="ws-nvs ' + k + '" title="' + (k === 'eq' ? 'About its usual price: ' : p + '% ' + (x.v < 0 ? 'cheaper' : 'dearer') + ' than usual: ') + esc(gold(r[5])) + '">' + (k === 'eq' ? 'usual' : (x.v < 0 ? '−' : '+') + p + '%') + '</span>' + nowLine(r[8], k) + '</a>';
+        '<span class="pr">' + nowCoin(r[4]) + '</span><span class="ws-nvs ' + k + '" title="' + (k === 'eq' ? 'About its usual price: ' : p + '% ' + (x.v < 0 ? 'below' : 'above') + ' its usual price: ') + esc(gold(r[5])) + '">' + (k === 'eq' ? 'usual' : (x.v < 0 ? '−' : '+') + p + '%') + '</span>' + nowLine(r[8], k) + '</a>';
     }).join('');
     sec.hidden = false; nowAge();
   }
@@ -1069,8 +1069,9 @@
     if (!$('.ws-now') || !window.fetch) return;
     nowT = Date.now();
     fetch('/api/blizm?h=' + house()).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (!d || !d.i || (NOWD && NOWD.asOf === d.asOf)) return; NOWD = d; drawNow();
-    }).catch(function () {});
+      if (d && d.i && !(NOWD && NOWD.asOf === d.asOf)) { NOWD = d; drawNow(); }
+      if (!NOWD || !$('.ws-nr')) $('.ws-now').hidden = true;   // no prices: the patch notes take the whole width
+    }).catch(function () { if (!NOWD) $('.ws-now').hidden = true; });
   }
   // the page left open: the age counts on, and the next hour's prices come in by themselves
   if ($('.ws-now')) setInterval(function () {
@@ -1146,6 +1147,13 @@
     var top = $('.ws-top'), m = meta().snap, sig = m ? String(m.mod || m.at) : '';
     if (!top || !window.TextDecoder || !sig || sig === homeSig) return;
     homeSig = sig;
+    var put = function (T) {
+      $('.ws-h', top).textContent = T.h; $('.ws-lead', top).textContent = T.lead; scene(T.k[0], T.k[1]);
+      $('.ws-top-char', top).hidden = false; top.classList.add('has-char');
+      var st = $('.ws-start'); if (st && st.parentNode !== $('.ws-top-main', top)) $('.ws-top-main', top).appendChild(st);
+    };
+    // the same file as last time: its title, scene and room for the character are there from the first moment, so nothing jumps
+    try { var T0 = JSON.parse(ls.get('ws.top') || 'null'); if (T0 && T0.sig === sig) put(T0); } catch (e) {}
     getRec('snap').then(function (rec) {
       if (!rec || !rec.data) return;
       var me = snapLook(new TextDecoder('utf-8').decode(rec.data)); if (me) { NOWBAGS = me.bags; drawNow(); }
@@ -1161,17 +1169,17 @@
         var sc = scene(v['class'], sp);
         c.live({ rim: sc && sc[2] });
         // hello, once a visit
-        var cv = $('canvas', box), hi = null; cv.onready = function () { box.classList.add('on'); }; if (c.ready()) cv.onready();   // fades in once it is drawn try { hi = sessionStorage.getItem('ws.hi'); } catch (e) {}
+        var cv = $('canvas', box), hi = null; cv.onready = function () { box.classList.add('on'); }; if (c.ready()) cv.onready();   // (fades in once it is drawn)
+        try { hi = sessionStorage.getItem('ws.hi'); } catch (e) {}
         if (!hi) (function wave(n) { if (c.ready()) setTimeout(function () { c.play('wave').then(function (ok) { if (ok) try { sessionStorage.setItem('ws.hi', '1'); } catch (e) {} }); }, 700); else if (n) setTimeout(wave, 250, n - 1); })(60);
         if (ls.get('ws.emote')) box.classList.add('did');
         cv.onemote = function () { box.classList.add('did'); ls.set('ws.emote', '1'); };   // you know now: the hint goes, also next time
         var rn = ({ Scourge: 'Undead' })[v.race] || String(v.race || '').replace(/([a-z])([A-Z])/g, '$1 $2');
         var when = +v.time ? new Date(v.time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
-        $('.ws-h', top).textContent = (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls;
-        $('.ws-lead', top).textContent = [spn, when && (v.tm ? 'your transmog, ' : 'gear from your game files, ') + when].filter(Boolean).join(' · ');
+        var T = { sig: sig, k: [v['class'], sp], h: (+v.level ? 'Level ' + v.level + ' ' : '') + (rn ? rn + ' ' : '') + cls,
+          lead: [spn, when && (v.tm ? 'your transmog, ' : 'gear from your game files, ') + when].filter(Boolean).join(' · ') };
         $('canvas', box).setAttribute('aria-label', 'Your character wearing your ' + (v.tm ? 'transmog' : 'gear') + '. Drag to turn, click for an emote.');
-        box.hidden = false; top.classList.add('has-char');
-        var st = $('.ws-start'); if (st) $('.ws-top-main', top).appendChild(st);
+        put(T); ls.set('ws.top', JSON.stringify(T));
       };
       if (window.WFChar3D) go(); else { s.onload = go; document.head.appendChild(s); }
     });
