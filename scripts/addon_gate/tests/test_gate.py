@@ -516,6 +516,11 @@ place(nil)
                            'Locales/ruRU.lua': 'if GetLocale() ~= "ruRU" then return end\n'
                            'GlyphLocaleT.done = "\\208\\147\\208\\190\\209\\130\\208\\190\\208\\178\\208\\190 \\226\\134\\146"\n'},
                           'glyphs (ruRU): "\u2192"'),
+    # 22 Dec (Market 0.9.127 zh Locales): the English key of T["..."] = "..." is looked up, never drawn; its value is
+    'glyph_locale_key': ({'Core.lua': 'GlyphKeyT = {}\n',
+                          'Locales/zhCN.lua': 'if GetLocale() ~= "zhCN" then return end\nlocal T = GlyphKeyT\n'
+                          'T["Next \\226\\128\\186"] = "\\228\\184\\139\\228\\184\\128\\230\\173\\165 >"\n'
+                          'T [ "Back \\226\\128\\185" ]="< \\232\\191\\148\\229\\155\\158"\n'}, None),
 }
 
 

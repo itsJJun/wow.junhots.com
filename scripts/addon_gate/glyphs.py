@@ -578,6 +578,19 @@ def scripts_of(t):
 
 
 
+LITERAL = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'')
+
+
+def table_key(src, at):
+    """True when the string at offset at is the key being set in T["..."] = ... (Market 0.9.127 zh Locales: the
+    English key holds ">", the Chinese value is what shows). A key that is only read (print(L["..."])) is not skipped:
+    a locale table that falls back to its key draws it."""
+    if not re.search(r'\[\s*$', src[max(0, at - 40): at]):
+        return False
+    m = LITERAL.match(src, at)
+    return bool(m and re.match(r'\s*\]\s*=(?!=)', src[m.end(): m.end() + 40]))
+
+
 def code_strings(addon_dir):
     """{(file, line): text} strings with a character past ASCII; the language a file is for (or None), and whether
     the line picks by language."""
@@ -605,6 +618,8 @@ def code_strings(addon_dir):
             col = at - (src.rfind('\n', 0, at) + 1)
             if in_pattern_call(row[:col]):
                 continue   # (what gsub/match/find look for: read, never shown)
+            if table_key(src, at):
+                continue   # (the key of T["..."] = ...: a translation's English key is looked up, never drawn)
             guarded = only is None and (bool(GUARD.search(row)) or guarded_block(lines, ln - 1))
             where = 'tooltip' if TIP_LINE.search(row) else 'chat' if CHAT_LINE.search(row) else 'any'
             # (an English line handed to the addon's translate call: in another language the translation is shown,
