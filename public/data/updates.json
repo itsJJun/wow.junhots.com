@@ -2,6 +2,15 @@
   {
     "date": "2026-12-22",
     "kind": "new",
+    "title": "Your character on Home now wears your transmog",
+    "text": "With jj Snapshot 1.20, the 3D character on Home shows what you look like in game: your transmog, hidden slots and your character's body. Weapons with their own artwork now show too.",
+    "image": "/assets/updates/2026-12-22-transmog.webp",
+    "link": "/setup/",
+    "linkText": "Get jj Snapshot 1.20"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "new",
     "title": "A new jjWoW logo, and plainer route numbers",
     "text": "The logo is jjWoW with a blue quest \"!\" for the o, and the same \"!\" is the tab icon. Route stops show plain numbers instead of circles, the route form fits a phone better, the header buttons are less round and the home page's tool groups have calmer names.",
     "link": "/level-route/",
