@@ -320,7 +320,16 @@ print(json.dumps([
       if (m) bad.push(rel + ': "' + m[0] + '"');
     }
     const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), upd = fs.readFileSync(path.join(ROOT, 'updates/index.html'), 'utf8');
-    const brand = h => /<meta property="og:site_name" content="jjWoW">/.test(h) && /<b>jjWoW<\/b><small>WoW Forever tools<\/small>/.test(h) && /· jjWoW<\/title>/.test(h) && !/<b>junhots<\/b>|junhots WoW tools/.test(h);
+    const brand = h => /<meta property="og:site_name" content="jjWoW">/.test(h) && /<span class="t"><svg class="ws-wm"[^>]*>.*?<\/svg><small>WoW Forever tools<\/small>/.test(h) && /· jjWoW<\/title>/.test(h) && !/<b>junhots<\/b>|junhots WoW tools/.test(h);
+    // the logo (Jun picked it 22 Dec): one accent token --jj drives the wordmark and must match the tab icon, so a colour
+    // switch is one line in site.css plus ACCENT in build_site.py; no page keeps the old shield crest
+    const css = fs.readFileSync(path.join(ROOT, 'assets/site.css'), 'utf8'), jj = css.match(/--jj:\s*(#[0-9a-f]{6})/gi) || [];
+    const fav = fs.readFileSync(path.join(ROOT, 'favicon.svg'), 'utf8'), acc = jj.length === 1 && jj[0].split(/:\s*/)[1].toLowerCase();
+    if (jj.length !== 1) bad.push('assets/site.css: --jj must be set once (the logo accent), found ' + jj.length);
+    else if (!fav.toLowerCase().includes(acc)) bad.push('favicon.svg: its colour is not the --jj accent ' + acc + ' (change ACCENT in build_site.py too)');
+    for (const f of files) { const t = fs.readFileSync(f, 'utf8');
+      if (/class="ws-brand"/.test(t) && !/class="ws-brand"[^>]*><img class="ws-mark"[^>]*><span class="t"><svg class="ws-wm"/.test(t)) { bad.push(path.relative(ROOT, f) + ': side menu has no jjWoW logo'); break; } }
+    if (/linearGradient|#dc9d48/.test(fav)) bad.push('favicon.svg: still the old shield crest');
     bad.length ? fail('brand', bad[0].split(':')[0], bad.length + ' file(s) still show an old name, e.g. ' + bad.slice(0, 3).join('; ') + ' (jjWoW, "jj Guide", "jj Snapshot"...)')
       : !brand(home) || !brand(upd) ? fail('brand', '/', 'home or Updates page lost the jjWoW header, title or link-preview name')
       : ok('brand', '/', files.length + ' pages and scripts say jjWoW and "jj X", none says the old names');
