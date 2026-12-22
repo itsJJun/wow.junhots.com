@@ -35,6 +35,14 @@
   },
   {
     "date": "2026-12-22",
+    "title": "Farm finder: gold you can really get",
+    "text": "One odd listing no longer makes a monster look rich: a drop only a few sellers list counts at its price on all realms. Monsters that stand in one place only now show with Rares, and a rare drop that makes most of the gold is named.",
+    "link": "/farm-finder/",
+    "linkText": "Open Farm finder",
+    "kind": "fix"
+  },
+  {
+    "date": "2026-12-22",
     "kind": "fix",
     "title": "Every page starts in the same place",
     "text": "The icon, title and first row sit on the same spot on every page, on a computer and on a phone. Cards side by side have the same height, labels line up in one column and the big empty gaps are gone. Profession leveling and Gear upgrades wait a moment for today's prices, so the numbers no longer change under you.",

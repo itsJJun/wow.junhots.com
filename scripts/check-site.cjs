@@ -1297,6 +1297,50 @@ print(json.dumps([
       off.length ? off.forEach(r => fail(name, '/' + r[0] + ' @' + r[1], r[k].slice(0, 4).join('; '))) : ok(name, 'all', res.length / 4 + ' pages at 1440, 1100, 820 and 390 px: ' + good); }
   }
 
+  // ---- farmpick: Farm finder's numbers are ones you can really get (22 Dec, coordinator: a level 8 monster was the best pick at
+  //      4g 76s a kill, from one Small Pumpkin listed at 5g): what only a few sellers list counts at the price of all realms, or
+  //      at the vendor's when none is known, and a monster that stands in one place is never the pick, and listed with Rares only. A
+  //      monster whose gold is mostly drops under 5% isn't the pick either (it stays in the table with the drop's chance) ----
+  console.log('farmpick: no wish prices, no monster you wait for');
+  {
+    const now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'farm-finder/data/mobs.json'), 'utf8'));
+    const open = D.m.filter(m => !(m[9] & 4) && !D.z[m[4]][2] && m[6] === 0), many = open.find(m => m[5] > 9 && m[7].some(d => d[0] === 2589)), one = open.find(m => m[1] === 'Ruklar the Trapper');
+    const hist = (id, up, p, reg) => 'h,' + id + ',' + [5, 4, 3, 2, 1, 0].map(k => [day - k, p, p, up, 0, 0, 5].concat(k || !reg ? [] : [reg, reg]).join(':')).join(';');
+    const run = async reg => {
+      const pg = await newPage();
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,4', 'i,2589,20,25000,400', 'i,4656,50100,1,1', 'i,2592,60,9000,200', 'i,16252,4000000,20,20'].join('\n') }));
+      await pg.route(/\/api\/blizhs?[?/]/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,3', hist(2589, 25000, 20, 24), hist(4656, 1, 50100, reg), hist(2592, 9000, 60, 70), hist(16252, 20, 4000000, 4000000)].join('\n') }));
+      await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Prices:/.test(document.getElementById('src').textContent)), 15000);
+      const ans = await pg.textContent('#answer'), [first, one1] = await pg.evaluate(() => [document.querySelector('#rows tr.mob').innerText.replace(/\s+/g, ' '), document.querySelector('#answer').getBoundingClientRect().height < 30]);
+      await pg.fill('#q', 'Ruklar'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows .empty')), 4000); const off = await pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length);
+      await pg.click('#chips [data-c="rare"]'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows tr.mob')), 4000);
+      const tag = await pg.evaluate(() => (document.querySelector('#rows tr.mob .tag') || {}).textContent || ''); await pg.click('#rows tr.mob');
+      const how = await pg.evaluate(() => [...document.querySelectorAll('tr.det .yt tbody tr')].filter(t => /Small Pumpkin/.test(t.textContent)).map(t => t.cells[1].innerText.replace(/\s+/g, ' '))[0] || '');
+      await pg.context().close(); return { ans, first, one1, off, tag, how };
+    };
+    const [a, b] = await Promise.all([run(14), run(0)]);
+    many && one && one[5] === 1 && !/Ruklar/.test(a.ans + b.ans) && /^Scarlet Spellbinder.*Crusader 0\.75%/.test(a.first) && !/Spellbinder/.test(a.ans) && a.one1 && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
+      ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; first in the table "${a.first.slice(0, 19)}", the pick "${a.ans.trim()}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 600));
+  }
+
+  // ---- edges: names on the World map stay inside it, the two Updates tabs share the width, "Load my recipes" and "Copy file path"
+  //      have one text size, and "For" stands over its two full-width buttons (22 Dec, designer's look) ----
+  console.log('edges: map names inside the map, tabs and switches full width');
+  await Promise.all([1100, 820, 390].map(async w => {
+    const cx = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: w < 600, hasTouch: w < 900 }), pg = await cx.newPage();
+    if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+    await pg.goto(BASE + 'world-map/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.wm-port').length > 1), 15000);
+    const m = await pg.evaluate(() => { const f = document.querySelector('figure.gm-map').getBoundingClientRect(), t = [...document.querySelectorAll('.wm-port')]; return { n: t.length, out: t.filter(e => { const r = e.getBoundingClientRect(); return r.right > f.right + 1 || r.left < f.left - 1; }).map(e => e.textContent) }; });
+    m.n && !m.out.length ? ok('edges', '/world-map/ @' + w, m.n + ' dock names inside the map') : fail('edges', '/world-map/ @' + w, 'over the edge: ' + m.out.join(', '));
+    await pg.goto(BASE + 'enchant-macros/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.kn-btn').length > 1), 15000);
+    const k = await pg.evaluate(() => [...document.querySelectorAll('.kn .kn-btn')].map(e => { const r = e.getBoundingClientRect(); return getComputedStyle(e).fontSize + ' ' + Math.round(r.height); }));
+    new Set(k).size === 1 ? ok('edges', '/enchant-macros/ @' + w, 'the two file buttons: ' + k[0]) : fail('edges', '/enchant-macros/ @' + w, 'file buttons: ' + k.join(' | '));
+    if (w < 900) { await pg.goto(BASE + 'updates/', { waitUntil: 'load' });
+      const u = await pg.evaluate(() => { const L = [...document.querySelectorAll('.ws-utabs > label')].map(e => e.getBoundingClientRect()), b = document.querySelector('.ws-utabs').getBoundingClientRect(); return { w: L.map(r => Math.round(r.width)), l: Math.round(L[0].left - b.left), r: Math.round(b.right - L[1].right) }; });
+      Math.abs(u.w[0] - u.w[1]) <= 1 && !u.l && !u.r ? ok('edges', '/updates/ @' + w, 'two tabs, half each') : fail('edges', '/updates/ @' + w, JSON.stringify(u)); }
+    await cx.close();
+  }));
+
   // ---- paleink: every page in the light theme, desktop and phone: no words under 3:1 on what they stand on (22 Dec, designer: "Common" was
   //      white on white, the picked class pale tan). Not read: words on pictures (maps, the gear window, seal tags). ----
   console.log('paleink: light theme, no pale words on any page');

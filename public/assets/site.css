@@ -1053,3 +1053,15 @@ html.ws-site[data-theme="light"] :is(.trow, #topSub) .tg.spi, html.ws-site[data-
 html.ws-site[data-theme="light"] .wm-more b { color: #7a4f08 !important; }
 html.ws-site[data-theme="light"] .cg-panel { background: none; padding-top: 6px; }   /* (the level bar above already ends in a line) */
 html.ws-site[data-theme="light"] .hq-rule { height: 1px; margin: 8px 0; opacity: 1; background: var(--line); }
+
+/* ---- designer's next round (22 Dec): buttons side by side share one text size; tabs and switches fill a phone's width ---- */
+html.ws-site .kn .kn-btn { box-sizing: border-box; display: inline-flex; align-items: center; min-height: 28px; font-size: 12.5px; }
+@media (min-width: 900px) { html.ws-site .settings:has(> .kn) > .tog { min-height: 28px; } }   /* (a tick beside them stands on the same line) */
+@media (max-width: 899px) {
+  .ws-utabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; } .ws-utabs > :not(input, label) { grid-column: 1 / -1; min-width: 0; }
+  html.ws-site .ws-utabs > label { justify-content: center; margin-right: 0; }
+}
+@media (max-width: 640px) {
+  html.ws-site .bar > label:has(> #mode) { grid-template-columns: minmax(0, 1fr); gap: 4px; } html.ws-site #mode { width: 100%; } html.ws-site #mode button { flex: 1 1 auto; padding-inline: 6px; }
+}
+html.ws-site[data-theme="light"] .hd-qc.q4t { color: #7b2fb0; }

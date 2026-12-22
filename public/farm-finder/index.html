@@ -27,6 +27,8 @@ a { color: var(--accent); }
 @media (max-width: 640px) { #topSec > .bar > label:has(> #zone) { display: flex; align-items: center; gap: 8px; width: 100%; } #topSec > .bar #zone { flex: 1 1 auto; min-width: 0; } #topSec .chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; } #topSec .chips > * { justify-content: center; padding-inline: 4px; } #topSec > .bar > #q { width: 100%; } }
 .chip { font: inherit; font-size: 12.5px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink); cursor: pointer; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (min-width: 900px) { #answer { max-width: none; } }
+.tops .od { margin-left: 5px; font-size: 12px; color: var(--muted); }
 .coin { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
 .coin .g { color: var(--wowgold); } .coin .s { color: var(--silver); } .coin .c { color: var(--copper); }
 .coin .u { font-size: .75em; font-weight: 500; margin-left: 1px; }
@@ -720,6 +722,13 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     }).catch(() => { MK = { none: 1 }; render(); });
   }
   let CACHE = {};
+  // how many of it are up on a usual day (the middle of each day's most listed, 14 days), and what it goes for on all realms together
+  const THIN = 10, histOf = id => MK && MK.hist && MK.hist.items && MK.hist.items[id] || [];
+  function usualUp(id) {
+    const d = histOf(id).map(x => x[3]).filter(x => x > 0).sort((a, b) => a - b), r = MK && MK.raw && MK.raw.items[id];
+    return d.length ? d[d.length >> 1] : r ? r[1] : 0;
+  }
+  function regionPrice(id) { const d = histOf(id), l = d[d.length - 1]; return l && (l[8] && l[7] ? Math.min(l[7], l[8]) : l[8] || l[7]) || null; }
   // what one item is worth to you: {each, how: 'ah'|'vendor', t: trend info}
   function worth(id) {
     if (CACHE[id]) return CACHE[id];
@@ -727,10 +736,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const tsm = MK && MK.region && D.tsm[MK.region] ? D.tsm[MK.region][id] : null;
     const t = MK && MK.raw && window.WSTREND ? WSTREND.of(MK.raw, MK.hist, id, tsm) : null;
     // the lower of now and its usual price: one overpriced listing (often the only one of a rare recipe) must not count
-    const price = t ? (t.now && t.usual ? Math.min(t.now, t.usual) : t.now || t.usual) : null, cut = MK && MK.neutral ? 0.85 : 0.95;
+    let price = t ? (t.now && t.usual ? Math.min(t.now, t.usual) : t.now || t.usual) : null, thin = '';
+    // a price only a few sellers ever ask is a wish, not a market (22 Dec: one Small Pumpkin at 5g made a level 8 monster the best pick):
+    // with under 10 of it up on a usual day the price of all realms together counts when it is lower, and with none known, only the vendor
+    if (price && usualUp(id) < THIN) { const reg = regionPrice(id); if (!reg) { price = null; thin = 'none'; } else if (reg < price) { price = reg; thin = 'region'; } }
+    const cut = MK && MK.neutral ? 0.85 : 0.95;
     // only items that really sell count at their auction price (our own sales count, or TSM's until we have 3 days)
     const sells = !!(t && t.spd > 0), net = !bop && price && sells ? Math.floor(price * cut) : 0;
-    const r = net > vend ? { each: net, how: 'ah', t, listed: !!(t && t.now), usual: !!(t && t.usual && (!t.now || t.usual < t.now)) } : { each: vend, how: 'vendor', t, bop, nosale: !bop && !!price && !sells };
+    const r = net > vend ? { each: net, how: 'ah', t, listed: !!(t && t.now), thin, usual: !!(t && t.usual && (!t.now || t.usual < t.now)) } : { each: vend, how: 'vendor', t, bop, thin, nosale: !bop && !!price && !sells };
     return (CACHE[id] = r);
   }
   const fac = () => myFac() || (MK && MK.label && /alliance/i.test(MK.label) ? 'A' : 'H');
@@ -786,9 +799,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (S.a === undefined) { S.a = L ? Math.max(1, L - 5) : 1; S.b = L ? Math.min(63, L + 2) : 60; }
   }
   function chips() {
-    const C = [['skin', 'I skin'], ['elite', 'Elites'], ['dun', 'Dungeons'], ['rare', 'Rares']];
-    $('chips').innerHTML = C.map(c => '<button class="chip' + (S[c[0]] ? ' on' : '') + '" data-c="' + c[0] + '" aria-pressed="' + !!S[c[0]] + '">' + c[1] + '</button>').join('');
+    const C = [['skin', 'I skin'], ['elite', 'Elites'], ['dun', 'Dungeons'], ['rare', 'Rares', 'Rares, and monsters that stand in one place only: you wait for each kill']];
+    $('chips').innerHTML = C.map(c => '<button class="chip' + (S[c[0]] ? ' on' : '') + '" data-c="' + c[0] + '" aria-pressed="' + !!S[c[0]] + '"' + (c[2] ? ' title="' + c[2] + '"' : '') + '>' + c[1] + '</button>').join('');
   }
+  // stands in one place only (quest leaders and named ones): you wait minutes for each kill, so it is not one to farm. Shown with Rares.
+  const single = m => m[5] === 1 && classicOf(m) && !(D.z[m[4]] || [])[2];
   function matches(m) {
     const z = D.z[m[4]] || ['', 0, 0];
     if (!classicOf(m)) { const R = recOf(m); if (!R || R.n < MINF) return false; }
@@ -796,7 +811,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (S.zone && String(m[4]) !== S.zone) return false;
     const r = m[6];
     if ((r === 1 || r === 3) && !S.elite && !z[2]) return false;
-    if ((r === 2 || r === 4) && !S.rare) return false;
+    if ((r === 2 || r === 4 || single(m)) && !S.rare) return false;
     if (z[2] && !S.dun) return false;
     if (S.q) {
       const q = S.q.toLowerCase();
@@ -811,14 +826,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   function tags(m) {
     const z = D.z[m[4]] || [];
     const R = recOf(m);
-    return (RANK[m[6]] ? '<span class="tag' + (m[6] !== 4 ? ' el' : '') + '">' + RANK[m[6]] + '</span>' : '') + (z[2] ? '<span class="tag">dungeon</span>' : '') +
+    return (RANK[m[6]] ? '<span class="tag' + (m[6] !== 4 ? ' el' : '') + '">' + RANK[m[6]] + '</span>' : '') + (z[2] ? '<span class="tag">dungeon</span>' : '') + (single(m) ? '<span class="tag" title="It stands in one place only: you wait for it after each kill">one spot</span>' : '') +
       (R && R.n ? '<span class="tag rec" title="Corpses you looted (jj Snapshot)">' + fmtN(R.n) + ' loots</span>' : '');
   }
   function row(m) {
-    const pk = perKill(m), z = D.z[m[4]] || ['?'], top = m._y.filter(y => !y.coin && y.pk > 0 && y.ch >= 1).slice(0, 3), sp = pace(m), ph = perHour(m);
+    const pk = perKill(m), z = D.z[m[4]] || ['?'], top = m._y.filter(y => !y.coin && y.pk > 0 && (y.ch >= 1 || y.pk > pk / 4)).slice(0, 3), sp = pace(m), ph = perHour(m);
     return '<tr class="mob' + (open === m[0] ? ' open' : '') + '" data-m="' + m[0] + '" tabindex="0" aria-expanded="' + (open === m[0]) + '">' +
       '<td><span class="mn">' + esc(m[1]) + '</span>' + tags(m) + '<span class="sub zn">' + (window.WSLV ? WSLV.span(m[3], 'Level ' + lvl(m)) : 'Level ' + lvl(m)) + ' · ' + esc(z[0]) + '</span></td>' +
-      '<td class="tcol"><div class="tops">' + top.map(y => '<span>' + icon(y.it) + '<span class="q' + y.it[1] + '">' + esc(y.it[0]) + '</span></span>').join('') + '</div></td>' +
+      '<td class="tcol"><div class="tops">' + top.map(y => '<span>' + icon(y.it) + '<span class="q' + y.it[1] + '">' + esc(y.it[0]) + '</span>' + (y.ch < 5 && y.pk > pk / 4 ? '<span class="od" title="A rare drop makes much of this monster\'s gold: count on it over hundreds of kills">' + pct(y.ch) + '</span>' : '') + '</span>').join('') + '</div></td>' +
       '<td class="r pk">' + coin(pk) + (sp ? '<span class="sub" title="At your pace: a kill every ' + Math.round(sp) + ' seconds">' + coin(ph) + ' an hour</span>' : '') + '</td></tr>' + (open === m[0] ? detail(m) : '');
   }
   function mapSvg(m) {
@@ -837,7 +852,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       if (y.coin) return '<tr><td><div class="yi"><span class="ic big coinic"></span><div><span class="nm">Coin</span><span class="sub">average of ' + fmtN(y.n) + ' loots</span></div></div></td>' +
         '<td></td><td>' + coin(y.pk) + '</td><td class="hc" colspan="3"></td></tr>';
       const t = y.w.t, sold = t && t.spd ? fmtN(t.spd) + ' sold a day' + (t.spdSrc === 'tsm' ? ' (TSM)' : '') : '', spd = WSTREND.speed(t), fl = kph && floods(y, kph);
-      const how = y.w.how === 'vendor' ? (y.w.bop ? 'vendor, can\'t trade' : y.w.nosale ? (y.w.each ? 'vendor, no AH sales' : 'no AH sales') : 'vendor') : !y.w.listed ? 'none listed now' : y.w.usual ? 'usual price' : '';
+      const how = y.w.how === 'vendor' ? (y.w.bop ? 'vendor, can\'t trade' : y.w.thin ? (y.w.each ? 'vendor, too few on the AH' : 'too few on the AH') : y.w.nosale ? (y.w.each ? 'vendor, no AH sales' : 'no AH sales') : 'vendor') : y.w.thin ? 'price on all realms' : !y.w.listed ? 'none listed now' : y.w.usual ? 'usual price' : '';
       return '<tr><td><div class="yi">' + icon(y.it, 1) + '<div><span class="nm q' + y.it[1] + '">' + esc(y.it[0]) + '</span>' +
         '<span class="sub">' + pct(y.ch) + (y.skin ? ' skinning' : ' drop') + (y.hi > 1 ? ' · ' + y.lo + (y.hi > y.lo ? ' to ' + y.hi : '') + ' each' : '') +
         (y.n ? ' · <span title="How many you got from your ' + fmtN(y.n) + (y.skin ? ' skinned corpses' : ' loots') + '">yours ' + fmtN(y.cnt) + ' in ' + fmtN(y.n) + '</span>' : '') + '</span></div></div></td>' +
@@ -877,10 +892,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     list.forEach(perKill);
     list.sort((a, b) => b._pk - a._pk);
     const n = Math.min(shown, list.length);
-    $('rows').innerHTML = list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites or Dungeons.</td></tr>';
+    $('rows').innerHTML = list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
     $('moreBtn').hidden = list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
     $('sum').textContent = list.length ? list.length + ' · best first' : '';
-    const top = list[0], ans = $('answer');
+    // the pick pays every hour: you can kill it again and again, and its gold isn't mostly drops you may never see (under 5%)
+    const luck = m => m._y.reduce((n, y) => n + (!y.coin && y.ch < 5 ? y.pk : 0), 0) > m._pk / 2;
+    const top = list.find(m => !single(m) && m[6] !== 2 && m[6] !== 4 && !luck(m)) || list[0], ans = $('answer');
     if (!MK) ans.innerHTML = '<span>Loading prices…</span>';
     else if (MK.none || !MK.raw) ans.innerHTML = '<span>Hourly prices are not available right now, so only vendor prices are counted.</span>';
     else ans.innerHTML = '<span>' + (top ? 'Best at level ' + S.a + '-' + S.b + ': <b>' + esc(top[1]) + '</b> in ' + esc((D.z[top[4]] || [''])[0]) + ', ' + coin(top._pk) + ' per kill.' : 'No monsters match.') + '</span>';
