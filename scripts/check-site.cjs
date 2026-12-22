@@ -1356,6 +1356,10 @@ print(json.dumps([
       // whole names with the price column in too (only the live site has prices, so its room is made here)
       const cut = await pg.evaluate(() => { document.querySelector('.gm-side').classList.add('has-pr'); return [...document.querySelectorAll('.gm-nm')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent); });
       !cut.length ? ok('edges', '/gathering-map/ @' + w, 'every herb name whole beside its price') : fail('edges', '/gathering-map/ @' + w, 'cut: ' + cut.join(', ')); }
+    if (w === 1100) for (const [p, s] of [['enchants/', '.tablebox'], ['level-route/', '#side'], ['world-map/', '.wm-side']]) { await pg.goto(BASE + p, { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(s => { const l = document.querySelector(s); return !!l && l.scrollHeight > l.clientHeight + 60; }, s), 30000); const e = [];
+      for (const y of [0, 1e6]) { await pg.evaluate(([s, y]) => { document.querySelector(s).scrollTop = y; }, [s, y]); await pg.waitForTimeout(250); e.push(await pg.evaluate(s => Math.round(+getComputedStyle(document.querySelector(s), '::after').opacity), s)); }
+      e.join() === '1,0' ? ok('edges', '/' + p + ' @' + w, 'its long list fades at the end where more is hidden') : fail('edges', '/' + p + ' @' + w, 'end fade at start, end: ' + e.join()); }
     // both continents: nothing of the map's own buttons stands on a continent's name
     for (const p of ['gathering-map/', 'world-map/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => { const t = document.querySelector('.gm-map .gm-cn'); return !!t && t.getBoundingClientRect().width > 20; }), 20000); await pg.waitForTimeout(500);
       const o = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), B = [...document.querySelectorAll('.gm-map button')].filter(b => R(b).width && getComputedStyle(b).visibility !== 'hidden' && +getComputedStyle(b).opacity > .05);
