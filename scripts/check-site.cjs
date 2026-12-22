@@ -1369,6 +1369,20 @@ print(json.dumps([
     if (w === 390) { await pg.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('.side .stop .hd .n')].filter(e => e.offsetHeight).length > 10), 30000);
       const n = await pg.evaluate(() => [...document.querySelectorAll('.side .stop .hd .n')].filter(e => e.offsetHeight > 26).map(e => e.textContent));
       !n.length ? ok('edges', '/level-route/ @' + w, 'step numbers on one line') : fail('edges', '/level-route/ @' + w, 'two lines: ' + n.slice(0, 5).join(', ')); }
+    // Enchants: every enchant drawn as a card, no name, price or seller cut, the skill level with the formula beside it (22 Dec, board: "Merchant's Favor (amoun...")
+    { await pg.goto(BASE + 'enchants/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#next .card').length > 6), 15000); await settled(pg);
+      const c = await pg.evaluate(() => { const L = Object.values(R).map(r => [byId[r.id], r]), col = document.querySelector('#next .list'), bad = []; col.innerHTML = L.map(([e, r], i) => card(e, r, i + 1)).join('');
+        for (const k of col.querySelectorAll('.card')) { const kr = k.getBoundingClientRect(), nm = k.querySelector('.nm').textContent;
+          for (const e of k.querySelectorAll('.nm, .el, .ell, .ell *')) { if (!e.checkVisibility() || e.matches('.u')) continue; const s = getComputedStyle(e), r = e.getBoundingClientRect(); if ((s.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || r.right > kr.right - 4) { bad.push(nm + ': ' + e.textContent.trim().slice(0, 40)); break; } }
+          const a = k.querySelector('.facts .chip').getBoundingClientRect(), b = k.querySelector('.facts .ell').getBoundingClientRect(); if (b.top < a.bottom && b.height < 25 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) > 1.5) bad.push(nm + ': skill and formula not level'); }
+        return { n: L.length, bad }; });
+      c.n > 20 && !c.bad.length ? ok('edges', '/enchants/ @' + w, c.n + ' cards: no name, price or seller cut') : fail('edges', '/enchants/ @' + w, c.n + ' cards, cut: ' + c.bad.slice(0, 4).join(' | ')); }
+    // the key under the World map in the light theme: every line shows on its bit of sea (the white boat dashes were white on white)
+    { await pg.evaluate(() => localStorage.setItem('wf-theme', 'light')); await pg.goto(BASE + 'world-map/?l=fm,fp,boat,zeppelin,tram', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.wm-k').length > 3), 15000);
+      const k = await pg.evaluate(() => { const L = s => { const x = document.createElement('i'); x.style.color = s; document.body.append(x); const v = getComputedStyle(x).color.match(/[\d.]+/g).slice(0, 3).map(n => { n /= 255; return n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); x.remove(); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, cr = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+        return [...document.querySelectorAll('.wm-k')].map(e => [e.parentElement.textContent.trim(), cr(L(getComputedStyle(e).getPropertyValue('--c')), getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)' ? L('#f3f1ec') : L(getComputedStyle(e).backgroundColor))]); });
+      await pg.evaluate(() => localStorage.removeItem('wf-theme'));
+      k.length > 4 && k.every(x => x[1] >= 2) ? ok('edges', '/world-map/ @' + w, k.length + ' lines in the key show in the light theme') : fail('edges', '/world-map/ @' + w, 'key lines too pale: ' + k.filter(x => x[1] < 2).map(x => x[0] + ' ' + x[1].toFixed(2)).join(', ') + ' of ' + k.length); }
     // the Top button never stands on the numbers of a list you read down: away on the way down, a solid strip on the way up
     if (w !== 820) { const top = async y => { await pg.evaluate(y => scrollBy(0, y), y); await pg.waitForTimeout(250); return pg.evaluate(() => { const b = document.querySelector('.wf-top'); return !!b && b.offsetHeight > 0; }); };
       await pg.goto(BASE + 'enchants/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.wf-top') && document.documentElement.scrollHeight > 3000), 15000);
@@ -1427,6 +1441,15 @@ print(json.dumps([
     const s = getComputedStyle(e); if (parseFloat(s.fontSize) < 6) continue; let op = 1; for (let a = e; a; a = a.parentElement) op *= +getComputedStyle(a).opacity; if (op < .75) continue; const b = bgOf(e); if (!b) continue; const c = over(P(s.color), b), r = (Math.max(L(c), L(b)) + .05) / (Math.min(L(c), L(b)) + .05);
     if (r < 3) { const k = (e.className && typeof e.className === 'string' ? e.className.split(' ').slice(0,2).join('.') : e.tagName) + '|' + (e.parentElement.className || e.parentElement.tagName).toString().split(' ')[0]; (out[k] = out[k] || [t.slice(0, 18), r.toFixed(2), s.color, 0])[3]++; } }
     return out; };
+    // small marks with no words (dots, bars, key boxes, lines): their strongest colour is 1.6:1 or better on what they stand on
+    const marks = () => { const P = s => { const m = (s || '').match(/[\d.]+/g); if (!m || !/^(rgb|color)/.test(s)) return null; const v = m.map(Number), a = v[3] === undefined ? 1 : v[3]; return /^color/.test(s) ? [v[0] * 255, v[1] * 255, v[2] * 255, a] : [v[0], v[1], v[2], a]; };
+      const mix = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])), L = c => { const f = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; }, cr = (a, b) => { a = L(a); b = L(b); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
+      const bgOf = e => { const st = []; for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x), k = P(c.backgroundColor); if (/url\(/.test(c.backgroundImage)) return null; const m = c.backgroundImage.match(/(rgba?|color)\([^)]*\)/); if (m) st.push(P(m[0])); if (k && k[3] > 0) st.push(k); if (k && k[3] >= 1) break; } let b = [255, 255, 255]; for (const k of st.reverse()) if (k) b = mix(k, b); return b; };
+      const seen = {}; for (const e of (document.querySelector('main') || document.querySelector('.wrap')).querySelectorAll('*')) { const r = e.getBoundingClientRect(), c = getComputedStyle(e);
+        if (r.width < 1 || r.height < 1 || r.width > 44 || r.height > 44 || c.visibility === 'hidden' || !+c.opacity || (e.textContent || '').trim() || c.backgroundImage !== 'none' || e.closest('svg, .gm-map, figure, canvas') || /^(IMG|OPTION|INPUT|BR|SCRIPT|STYLE|CANVAS|TD|TH)$/.test(e.tagName)) continue;
+        const bg = bgOf(e.parentElement); if (!bg) continue; const ink = [c.backgroundColor, ...['Top', 'Bottom', 'Left', 'Right'].filter(s => parseFloat(c['border' + s + 'Width']) > 0).map(s => c['border' + s + 'Color']), ...(c.boxShadow.match(/(rgba?|color)\([^)]*\)/g) || [])].map(P).filter(k => k && k[3] > .05).map(k => cr(mix(k, bg), bg));
+        if (ink.length && Math.max(...ink) < 1.6) seen[e.tagName.toLowerCase() + '.' + e.className + ' in ' + (e.parentElement.className || e.parentElement.tagName)] = Math.max(...ink).toFixed(2) + ' "' + (e.closest('span, button, a, li, p, div').textContent || '').trim().slice(0, 18) + '"'; }
+      return Object.entries(seen).map(x => x.join(' ')); };
     await Promise.all([0, 1, 2, 3, 4].map(async () => { while (q.length) { const [p, w] = q.shift();
       const cx = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: w < 600, hasTouch: w < 600 }), pg = await cx.newPage();
       await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
@@ -1434,6 +1457,7 @@ print(json.dumps([
       await pg.goto(BASE + p, { waitUntil: 'load' }); await settled(pg);
       const r = await pg.evaluate(probe), k = Object.keys(r), th = await pg.evaluate(() => document.documentElement.dataset.theme);
       const bars = await pg.evaluate(leftBar); if (bars.length) off.push('/' + p + ' @' + w + ' left bar: ' + bars.slice(0, 4).join(', '));
+      const mk = await pg.evaluate(marks); if (mk.length) off.push('/' + p + ' @' + w + ' mark too pale: ' + mk.slice(0, 4).join(', '));
       const pl = await pg.evaluate(pills); if (pl.length) off.push('/' + p + ' @' + w + ' pill: ' + pl.slice(0, 4).join(', '));
       if (th !== 'light') off.push('/' + p + ': not in the light theme'); if (k.length) off.push('/' + p + ' @' + w + ': ' + k.slice(0, 4).map(x => x + ' "' + r[x][0] + '" ' + r[x][1]).join(', '));
       await cx.close(); } }));

@@ -34,6 +34,14 @@
     "linkText": "See the route"
   },
   {
+  "date": "2026-12-22",
+  "kind": "fix",
+  "title": "Light theme: map keys and small marks show",
+  "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, a card shows the formula's whole price and who sells it.",
+  "link": "/enchants/",
+  "linkText": "See Enchants"
+ },
+ {
     "date": "2026-12-22",
     "kind": "fix",
     "title": "Long lists and small cards read easier",

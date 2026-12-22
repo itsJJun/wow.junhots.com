@@ -183,7 +183,7 @@ html.ws-site[data-theme="light"] .hq-tbl td.hw .hb8 { color: #6a45a8; }
 .dkey span { display: inline-flex; align-items: center; gap: 5px; } .dkey i { width: 14px; height: 6px; border-radius: 3px; }
 .dkey em { position: relative; top: auto; bottom: auto; height: 12px; margin: 0; }
 html.ws-site[data-theme="light"] .dkb .b0, html.ws-site[data-theme="light"] .dkey .b0 { background: #e0702a; }
-html.ws-site[data-theme="light"] .dkb .b1, html.ws-site[data-theme="light"] .dkey .b1 { background: #e6c200; }
+html.ws-site[data-theme="light"] .dkb .b1, html.ws-site[data-theme="light"] .dkey .b1 { background: #c79a00; }
 html.ws-site[data-theme="light"] .dkb .b2, html.ws-site[data-theme="light"] .dkey .b2 { background: #3fae3f; }
 html.ws-site[data-theme="light"] .dkb .b3, html.ws-site[data-theme="light"] .dkey .b3 { background: #a3a3a3; }
 .hw-ph { display: none; }
