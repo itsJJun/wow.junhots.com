@@ -483,6 +483,7 @@ def run(addon_dir, svs=(), player=None, with_dirs=(), kinds=KINDS):
 
     def removed(ks, keep, quiet):
         def f():
+            game.Timers(60)      # (you have played a while: a change now is yours, not the game still filling its lists)
             game.Remove(lua.table_from({k: True for k in ks}), keep)
             if quiet:
                 silence('all', quiet)
@@ -542,7 +543,7 @@ def run(addon_dir, svs=(), player=None, with_dirs=(), kinds=KINDS):
             open(p, 'w', encoding='utf-8', errors='surrogateescape').write(text)
             lua2, game2, ns2, sn2 = boot([p], 6)
             lua2.eval('function(g, k, n) local f = g.Fire; g.Fire = function() end; local t = g.Timers; g.Timers = function() end; g.Remove({ [k] = true }, n); g.Fire = f; g.Timers = t end')(game2, kind, keep)
-            game2.Login(ns2, False); game2.Timers(10); game2.Logout()
+            game2.Login(ns2, False); game2.Timers(60); game2.Logout()
             now = flat(game2.Flat(sn2))
             return [q for q, v in paths if now.get(q) == v]
         return f
@@ -659,6 +660,7 @@ def check(addon_dir, rep, svs=(), player=None, with_dirs=()):
             else:
                 rep.warn(txt.replace('never leaves', 'leaves') + ' only at the next login')
     rep.note(f'saved data at logout, login, /reload and loading screens: {r["n"]} saved values looked at'
+             + (' (so few that a pass proves little)' if r["n"] < 10 else '')
              + (f'; meant: {", ".join(a for a, _ in allowed)}' if allowed else ''))
 
 

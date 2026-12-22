@@ -554,6 +554,9 @@ f:SetScript("OnEvent", function(_, e) if e == "PLAYER_LOGIN" then Mine() C_Timer
     'logout_never_empty': (dict(_toc_head=LG_SV, **{'Core.lua': LG_KEEP.replace('--EMPTY', '')}), 'a dropped profession never leaves the save'),
     # right: a silent game never empties the save, a change made while playing does
     'logout_right': (dict(_toc_head=LG_SV, **{'Core.lua': LG_KEEP.replace('--EMPTY', 'if played and playing then c.prof = p return end')}), None),
+    # right as well (jj Market 0.9.130): "none" is believed only half a minute after login, when the lists are loaded
+    'logout_right_later': (dict(_toc_head=LG_SV, **{'Core.lua': LG_KEEP.replace('--EMPTY', 'if playing and GetTime() - at > 30 then c.prof = p return end')
+                                                   .replace('then LgDB = LgDB or {};', 'then LgDB = LgDB or {}; at = GetTime();').replace('local playing, played = false, false', 'local playing, played, at = false, false, 0')}), None),
     'logout_meant': (dict(_toc_head=LG_SV, **{'Core.lua': '''LgDB = LgDB or {}   -- gate-allow-silent: LgDB.gold only this session's own number
 local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_LOGIN"); f:RegisterEvent("PLAYER_LOGOUT")
 f:SetScript("OnEvent", function() LgDB.gold = GetMoney() or 0 end)'''}), None),
