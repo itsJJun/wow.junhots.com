@@ -2,6 +2,14 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "No second weapon before you can use two",
+    "text": "Best gear by level no longer gives warriors and hunters below level 20 a weapon for the off hand. Dual Wield comes at 20, so they get the best two-hander, or one weapon and a shield. jj Gear 0.2.64 shows the same picks in game.",
+    "link": "/item/?v=best",
+    "linkText": "See Best gear by level"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Upgrades say how much better, in percent",
     "text": "Gear upgrades, item pages, Best gear by level, Dungeons and Rares now say “+34%” or “big upgrade” over what you wear, the same number jj Gear shows in game. Green is better now, light is for a later level. On a phone, nothing on Gear upgrades runs off the screen any more.",
     "link": "/gear-upgrades/",

@@ -3172,10 +3172,24 @@ print(json.dumps([
         // (a card's level is never the word that is cut, designer 22 Dec: the source goes first, then the slot)
         for (const e of document.querySelectorAll('.trow .sub > .wn, .trow .sub > .tg')) if (e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1) o.push('cut: ' + e.textContent);
         for (const e of document.querySelectorAll('.trow .sub > .srw')) if (e.offsetWidth && e.scrollWidth > e.clientWidth + 1) o.push('half a source word: ' + e.textContent);
+        // (a pair of weapons: each name whole on its own line, and a card names only the ones you don't wear: board 22 Dec)
+        const wear = [...document.querySelectorAll('.gs[data-k="twohand"] .pn')].map(e => e.textContent), two = [...document.querySelectorAll('.trow .pn')];
+        if (wear.length !== 2 || !two.length) o.push('no pair of weapons to look at');
+        for (const e of [...document.querySelectorAll('.gs[data-k="twohand"] .pn'), ...two]) if (e.offsetWidth && e.scrollWidth > e.clientWidth + 1) o.push('half a weapon name: ' + e.textContent);
+        for (const e of two) if (wear.includes(e.textContent)) o.push('you wear it already: ' + e.textContent);
         return [document.documentElement.scrollWidth > innerWidth ? 'the page scrolls sideways' : '', ...o].filter(Boolean); });
       if (r.length) cut.push([w, r.length, ...r.slice(0, 3)]);
     }
     !cut.length ? ok('percent', '/gear-upgrades/', 'every gain and name inside its card at 360 to 1440 px, spec names in one piece') : fail('percent', '/gear-upgrades/', 'words run out of their card: ' + JSON.stringify(cut));
+    // (Best gear's "Gear by source": every item's picture inside its place's box, "Excavation Site: Wetlands" lost half of one on a phone)
+    const half = [];
+    for (const w of [360, 390, 820, 1440]) {
+      await pg.setViewportSize({ width: w, height: 900 }); await pg.goto(BASE + 'item/?v=best&cl=warrior&sp=fury&lv=30&fa=H', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hd-bp').length > 2), 10000);
+      if (await pg.evaluate(() => { const b = document.querySelector('.hd-bmore'); if (b && innerWidth < 1180) b.click(); return !!b; })) await pg.waitForTimeout(200);
+      half.push(...await pg.evaluate(() => [...document.querySelectorAll('.hd-bp')].filter(b => { const R = b.getBoundingClientRect(); return R.width && innerWidth < 1180 && (R.right > innerWidth || [...b.querySelectorAll('.hd-bpi > *')].some(i => i.getBoundingClientRect().right > R.right)); }).map(b => innerWidth + ': ' + b.textContent)));
+    }
+    !half.length ? ok('percent', '/item/?v=best', 'Gear by source: every picture inside its box, phone and tablet') : fail('percent', '/item/?v=best', 'cut at the edge: ' + half.slice(0, 4).join(', '));
     pg.errs.length ? fail('percent', '/gear-upgrades/', pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
