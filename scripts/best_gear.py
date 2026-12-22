@@ -178,6 +178,11 @@ def write(GDB=None, pub=PUB):
     os.makedirs(os.path.join(pub, 'item/data'), exist_ok=True)
     gp = os.path.join(pub, 'item/data/g.json')
     open(gp, 'w').write(json.dumps({'v': 2, 'p': places, 'i': gi}, ensure_ascii=False, separators=(',', ':')))
+    # what the item pages' upgrade verdict needs beside the item files (the same facts jj Gear's Data.lua has): unique,
+    # the profession rank it needs, the races it is only for. { id: [unique 0|1, skill line, rank, race mask] }
+    gx = {str(x['i']): [x.get('u', 0) and 1, (x.get('rs') or [0, 0])[0], (x.get('rs') or [0, 0])[1], x.get('rm', 0)]
+          for x in GDB['items'] if x.get('u') or x.get('rs') or x.get('rm')}
+    open(os.path.join(pub, 'item/data/gx.json'), 'w').write(json.dumps({'v': 1, 'i': gx}, separators=(',', ':')))
     T = table(GDB)
     bp = os.path.join(pub, 'item/data/best.json')
     open(bp, 'w').write(json.dumps({'v': 1, 'slots': SLOTS, 'est': EST, 'T': T}, separators=(',', ':')))
