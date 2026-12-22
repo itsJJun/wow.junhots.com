@@ -14,7 +14,7 @@ lists (judged from the level you can get it, as jj Gear's pages do), and an item
   python3 scripts/check_verdict_parity.py [--quick] [--addon DIR] [--before] [--pages]
   --before: also re-run the rules the site used before 22 Dec, one root cause fixed at a time (the board's counts)
   --pages:  also the page check (node + playwright)"""
-import gzip, json, os, random, re, subprocess, sys, tempfile, zipfile, collections
+import gzip, json, math, os, random, re, subprocess, sys, tempfile, zipfile, collections
 import lupa.lua51 as lupa
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -283,7 +283,7 @@ def check_pages(src):
             if sorted(g['after']) != sorted([keep, g['got']]):
                 bad.append('%s: "I got this" ring %d with rings %s worn: the page wears %s, should be %s' % (who, g['got'], g['r'], g['after'], sorted([keep, g['got']])))
         # the panel's words (designer 22 Dec): "About the same as X" with no bracket, its exact gain in the hover;
-        # "Worse than X (−0.7)" keeps its bracket
+        # "Worse than X (−24%)" says how much worse, jj Gear's own number (22 Dec: every gain and loss in percent)
         for v, p in (s.get('panel') or {}).items():
             if not p: bad.append('%s: the item page panel did not show (%s)' % (who, v)); continue
             n_panel[v] += 1
@@ -295,8 +295,12 @@ def check_pages(src):
                 gm = re.search(r' · [+−]\d+\.(\d+)', p['title'])
                 if not m or len(m.group(2)) != len(m.group(4)) or (gm and len(gm.group(1)) == 2 and len(m.group(2)) != 2):
                     bad.append('%s: item %d, about the same: the scores in the hover need the gap\'s decimals: %r' % (who, p['id'], p['title']))
-            if v == 'down' and not (p['text'].startswith(('Worse than ', 'On its own: worse than ')) and re.fullmatch(r'\(−(\d+\.\d|0\.0\d)\)', p['bracket']) and p['bracket'] != '(−0.00)'):
-                bad.append('%s: item %d, worse: %r' % (who, p['id'], p['text']))
+            if v == 'down':
+                k = [n for n, i_ in enumerate(cs['items']) if i_ == p['id']]; a = [x for _, x in sorted(it[k[0] + 1].items())] if k else None
+                pct = min(100, math.floor((a[2] - a[1]) / a[2] * 100 + 0.5)) if a and a[2] else None
+                got = re.fullmatch(r'\(−(\d+)%\)', p['bracket'])
+                if not p['text'].startswith(('Worse than ', 'On its own: worse than ')) or not got or pct is None or abs(int(got.group(1)) - pct) > (0 if abs((a[2] - a[1]) / a[2] * 100 % 1 - 0.5) > 0.01 else 1):
+                    bad.append('%s: item %d, worse: %r, jj Gear -%s%%' % (who, p['id'], p['text'], pct))
         for i, id_ in enumerate(cs['items']):
             sv = s['item']['v'].get(str(id_)); a = [v for k, v in sorted(it[i + 1].items())]; n_it += 1
             if sv[0] == 'missing': n_miss += 1; continue   # (not in the item pages' data: counted below)

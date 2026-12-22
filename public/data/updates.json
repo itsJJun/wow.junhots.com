@@ -18,6 +18,22 @@
   {
     "date": "2026-12-22",
     "kind": "fix",
+    "title": "No second weapon before you can use two",
+    "text": "Best gear by level no longer gives warriors and hunters below level 20 a weapon for the off hand. Dual Wield comes at 20, so they get the best two-hander, or one weapon and a shield. jj Gear 0.2.64 shows the same picks in game.",
+    "link": "/item/?v=best",
+    "linkText": "See Best gear by level"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
+    "title": "Upgrades say how much better, in percent",
+    "text": "Gear upgrades, item pages, Best gear by level, Dungeons and Rares now say “+34%” or “big upgrade” over what you wear, the same number jj Gear shows in game. Green is better now, light is for a later level. On a phone, nothing on Gear upgrades runs off the screen any more.",
+    "link": "/gear-upgrades/",
+    "linkText": "Open Gear upgrades"
+  },
+  {
+    "date": "2026-12-22",
+    "kind": "fix",
     "title": "Every auction house price is today's",
     "text": "Some prices had stood still since November. Craft finder now reads what a recipe costs and how fast a craft sells every day: Pattern: Mooncloth Bag said 99 gold, it is 4. Gear upgrades prices “of the Bear” gear from today's auction house, and no longer offers what nobody is selling. Buy now and Wait say the same on every page.",
     "link": "/tailoring-finder/",
@@ -66,14 +82,14 @@
     "linkText": "See Best gear by level"
   },
   {
-    "date": "2026-12-22",
-    "kind": "fix",
-    "title": "Light theme: map keys and small marks show",
-    "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, formula prices are now today's auction house prices, and a card shows the whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut, on a tablet two in a row.",
-    "link": "/enchants/",
-    "linkText": "See Enchants"
-  },
-  {
+  "date": "2026-12-22",
+  "kind": "fix",
+  "title": "Light theme: map keys and small marks show",
+  "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, formula prices are now today's auction house prices, and a card shows the whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut, on a tablet two in a row.",
+  "link": "/enchants/",
+  "linkText": "See Enchants"
+ },
+ {
     "date": "2026-12-22",
     "kind": "fix",
     "title": "Long lists and small cards read easier",

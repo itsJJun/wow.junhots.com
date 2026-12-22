@@ -220,6 +220,11 @@ def check_picks(W, tmp):
     none = [k for k, rows in got.items() if not ':worn' in k and k.split(':')[0] in ('ROGUE', 'WARRIOR') and int(k.split(':')[3]) >= 20 and k.split(':')[4] == str(DEFAULT_SRC)
             and not any(NAME[r['name']] == 'ranged' and r['id'] for r in rows)]
     if none: fails.append('picks: no ranged weapon for %d rogue and warrior lists, e.g. %s' % (len(none), none[:3]))
+    # nobody gets a weapon for the off hand before Dual Wield (rogues 10, warriors and hunters 20: gear-score.js DUAL_WIELD_LEVEL)
+    dw, inv = {'ROGUE': 10, 'WARRIOR': 20, 'HUNTER': 20}, {int(i): x[7] for i, x in json.load(open(os.path.join(PUB, 'item/data/index.json')))['i'].items()}
+    early = [(k, r['id']) for k, rows in got.items() if not ':worn' in k and int(k.split(':')[3]) < dw.get(k.split(':')[0], 99)
+             for r in rows if r['name'] == 'Off hand' and inv.get(r['id']) in (13, 22)]
+    if early: fails.append('picks: a weapon in the off hand before Dual Wield in %d lists, e.g. %s' % (len(early), early[:3]))
     ag = json.load(open(ao))
     diff, n, kept = compare_worn(got, ag)
     print('your own gear: %d outfits, %d slots, %d of them yours (%s): %d differ' % (len(own), n, sum(kept.values()), ', '.join('%s %d' % x for x in sorted(kept.items()) if x[1]), len(diff)))
