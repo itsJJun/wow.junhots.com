@@ -23,6 +23,8 @@ fix from the 5 Dec re-compare with Forever Leveling BiS 1.12.1 and GearQuest 1.4
    so none fires in the energy gap below Backstab's cost; the leveling rotations stay without it.
 10. The daily job checks engine.patch still fits the newest engine before building (12 Dec: it stopped fitting and every
     run failed for 5 days); when it doesn't, it opens an issue and skips the sims. engine.patch keeps both our changes.
+11. The daily job keeps new weights on the branch own-weights/update for the next jj Gear release (22 Dec): it never changes
+    the site by itself, or the site and jj Gear name different picks until the addon's next release.
 """
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -131,12 +133,19 @@ wf = open(os.path.join(HERE, '..', '..', '.github', 'workflows', 'own-weights.ym
 steps = re.findall(r'^      - (?:name: (.+)|uses: )', wf, re.M)
 ok('Does our engine patch still fit?' in steps and steps.index('Does our engine patch still fit?') < steps.index('Build engine'),
    'own-weights.yml: "Does our engine patch still fit?" must run before "Build engine"')
-for name in ('Build engine', 'Run the sims', 'Same weights in the guide download', 'Open a PR'):
+for name in ('Build engine', 'Run the sims', 'Whose picks change?', 'Keep them for the next release'):
     m = re.search(r'- name: %s\n(?:        id: .+\n)?        if: (.+)' % re.escape(name), wf)
     ok(m and "steps.fit.outputs.ok == '1'" in m.group(1), 'own-weights.yml: "%s" must only run when the patch fits' % name)
 pt = open(os.path.join(HERE, 'engine.patch')).read()
 ok(re.findall(r'^\+\+\+ b/(\S+)', pt, re.M) == ['src/prepare/character.rs', 'src/prepare/items.rs'] and 'MSE_SPEED_OVERRIDE' in pt
    and 'index != 4' in pt and 'index != 5' in pt, 'engine.patch: must keep both changes (bonus hit/crit/dodge/parry %%, MSE_SPEED_OVERRIDE)')
+
+# 11. new weights wait for the jj Gear release, which takes them for the site and the addon together (take.sh)
+ok('gh pr create' not in wf and 'gh pr merge' not in wf, 'own-weights.yml: must not open or merge a PR, a jj Gear release takes the weights')
+ok(set(re.findall(r'git push (.+)', wf)) == {'origin --delete own-weights/update', '-f origin own-weights/update'},
+   'own-weights.yml: may push only the branch own-weights/update')
+ok(re.findall(r'git add (\S+)', wf) == ['"$f"'] and 'f=scripts/own-weights/own_weights.json' in wf,
+   'own-weights.yml: keeps the weights file alone (the release builds the rest)')
 
 for b in bad: print('FAIL', b)
 print('stat weight checks: %d failed' % len(bad))

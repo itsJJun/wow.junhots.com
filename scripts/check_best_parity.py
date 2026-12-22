@@ -6,7 +6,7 @@ same score and the same source. Fails on any difference, and names it.
   1. Data: the jj Gear download (public/downloads/JunhotsGear.zip) carries the data this checkout makes: Data.lua from
      the Gear upgrades page's gear file (scripts/jjgear/build_gear.py), BestData.lua from public/item/data/g.json and
      best.json (scripts/jjgear/build_best.py; both written by scripts/best_gear.py). --fix writes them into the zip, as
-     the daily weights job does after new weights land (so the download never scores with yesterday's weights).
+     scripts/own-weights/take.sh does when a release takes new weights (so the download never scores with yesterday's weights).
   2. Lists: every class, spec and side has a list on both sides, and every list the sim hasn't picked says it's an
      estimate (best.json "est": the site's list header, jj Gear's line under the class name).
   3. Picks: every class, spec and side at levels 5-60 step 5 with the default From chips, and three other filter sets
@@ -14,7 +14,7 @@ same score and the same source. Fails on any difference, and names it.
      (scripts/best_parity/addon_best.py).
 Fix a difference where it comes from (the data or the scoring on one side), never here.
   python3 scripts/check_best_parity.py [--fix] [--data-only] [--quick] [--addon DIR]   (node + playwright, python lupa)
-  --data-only: steps 1 and 2 (the daily weights job: --fix --data-only; the site checks on its PR run all three)
+  --data-only: steps 1 and 2 (take.sh: --fix --data-only; the site checks run all three)
   --addon DIR: an addon folder (JunhotsGear) in place of the download: jj Gear's own test suite runs it on its source."""
 import collections, io, json, os, subprocess, sys, tempfile, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))

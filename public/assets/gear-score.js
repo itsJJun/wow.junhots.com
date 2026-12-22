@@ -63,7 +63,7 @@
   // a score gap either way, as a gain is written: "-0.7", "-0.04", "+0.05" (never a bare "0.0" for a real gap)
   // two scores side by side, as many decimals as their gap needs (designer 22 Dec: "7.94 against 7.98", not "7.9 against 8.0")
   G.scorePair = function (a, b) { var n = Math.abs(a - b) < 0.095 ? 2 : 1; return a.toFixed(n) + ' against ' + b.toFixed(n); };
-  G.fmtGap = function (d) { var a = Math.abs(d); return (d < 0 ? '-' : '+') + (a >= 0.095 ? (Math.round(a * 10) / 10).toFixed(1) : a.toFixed(2)); };
+  G.fmtGap = function (d) { var a = Math.abs(d); return (d < 0 ? '−' : '+') + (a >= 0.095 ? (Math.round(a * 10) / 10).toFixed(1) : a.toFixed(2)); };
   G.upgradeLabel = function (mine, worn) {
     mine = mine || 0; worn = worn || 0;
     if (worn <= 0) return mine > 0 ? 'fills an empty slot' : '';

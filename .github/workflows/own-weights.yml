@@ -1,12 +1,11 @@
 # Daily re-check of our own leveling stat weights (scripts/own-weights). Pulls the newest MythicSim Forever engine; if
-# it changed since the last run (new commit = new game data or fixes), re-runs every sim and opens a PR with the new
-# Gear upgrades data. Same engine = nothing to do (a minute). The job merges its own PR once the required "site" check
-# passes and scripts/own-weights/sane.py finds the new weights sane (4 Dec: PR #77 sat a week because a PR opened by
-# the job's token never starts the site check, and main moved on until it conflicted).
+# it changed since the last run (new commit = new game data or fixes), re-runs every sim and keeps the new weights on
+# the branch own-weights/update, with an issue that says they are ready for the next jj Gear release and whose picks
+# they change. It never changes the site by itself (22 Dec): the site and jj Gear name the same picks, and jj Gear only
+# gets new weights with a release, so that release takes them for both (scripts/own-weights/take.sh).
 # Also warns (a GitHub issue, closed again by itself) when the game got a new build and the engine has had no update for
 # 4 days, since then our weights may miss a patch (scripts/own-weights/staleness.py).
 # Started daily by GitHub's schedule and, as a backstop, by the Worker's cron (src/ownweights.js, like the price job).
-# Needs repo Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
 name: Own stat weights
 on:
   schedule:
@@ -19,9 +18,7 @@ on:
         default: false
 permissions:
   contents: write
-  pull-requests: write
   issues: write
-  actions: write
 concurrency:
   group: own-weights
   cancel-in-progress: false
@@ -30,24 +27,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      # OWN_WEIGHTS_TOKEN (optional repo secret, Jun's fine-grained token: this repo, Contents + Pull requests write): the
-      # job pushes and opens its PR as Jun, so the PR's checks run like any other PR. With the job's own token GitHub
-      # holds those runs for a person to approve ("action_required"), and the merge is refused with 'Required status
-      # check "site" is expected' (12 Dec: PR #244 sat a week like that). Without the secret the job still works, but
-      # its PR waits for Jun to press "Approve workflows to run".
       - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.OWN_WEIGHTS_TOKEN || github.token }}
+      # A release took them (main has the same engine run as the branch): the issue and the branch are done.
+      - name: Waiting weights released?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          at() { python3 -c "import json,sys; print(json.load(sys.stdin)['meta']['commit'])"; }
+          git fetch -q origin own-weights/update 2>/dev/null || { echo "nothing waiting"; exit 0; }
+          b=$(git show FETCH_HEAD:scripts/own-weights/own_weights.json | at)
+          m=$(at < scripts/own-weights/own_weights.json)
+          [ "$b" = "$m" ] || { echo "waiting: engine $b (the site has $m)"; exit 0; }
+          git push origin --delete own-weights/update
+          t="Stat weights: ready for the next jj Gear release"
+          n=$(gh issue list --state open --json number,title -q ".[] | select(.title == \"$t\") | .number" | head -n 1)
+          [ -z "$n" ] || gh issue close "$n" --comment "Released: the site and jj Gear have them (engine $m)."
       - name: Newest engine
         id: eng
         run: |
           git clone --depth 1 https://github.com/sage3648/mythicsim-forever-engine.git "$RUNNER_TEMP/mse"
           sha=$(git -C "$RUNNER_TEMP/mse" rev-parse HEAD)
           last=$(python3 -c "import json; print(json.load(open('scripts/own-weights/own_weights.json'))['meta']['commit'])")
-          # the job's own open update PR counts too, so a second run that day doesn't redo the same sims
+          # weights that wait for a release count too, so a second run that day doesn't redo the same sims
           pr=$(git fetch -q origin own-weights/update 2>/dev/null && git show FETCH_HEAD:scripts/own-weights/own_weights.json \
             | python3 -c "import json,sys; print(json.load(sys.stdin)['meta']['commit'])" || true)
-          echo "engine $sha, last run ${last}, open update PR ${pr:-none}"
+          echo "engine $sha, last run ${last}, waiting ${pr:-none}"
           [[ -n "$pr" && "$sha" == "$pr"* ]] && last="$pr"
           echo "MSE_ENGINE=$RUNNER_TEMP/mse" >> "$GITHUB_ENV"
           if [[ "$sha" == "$last"* && "${{ inputs.force }}" != "true" ]]; then echo "same=1" >> "$GITHUB_OUTPUT"; else echo "same=0" >> "$GITHUB_OUTPUT"; fi
@@ -110,58 +114,31 @@ jobs:
       - name: Run the sims
         if: steps.fit.outputs.ok == '1'
         run: scripts/own-weights/run.sh
-      # (the Junhots Guide download scores quest rewards with these weights too: write them into its zip in the same PR,
-      # so the guide never lags the site. Board 5 Dec; scripts/check_guide_gear.py guards it in Junhots Guide checks)
-      - name: Same weights in the guide download
+      - name: Whose picks change?
         if: steps.fit.outputs.ok == '1'
-        run: python3 scripts/check_guide_gear.py --fix
-      # (and jj Gear's download: its Data.lua and BestData.lua from the same files, so Best gear in game and on the site
-      # keep naming the same picks; the site checks on the PR run the whole parity check, scripts/check_best_parity.py)
-      - name: Same weights in the jj Gear download
-        if: steps.fit.outputs.ok == '1'
-        run: python3 scripts/check_best_parity.py --fix --data-only
-      - name: Open a PR
-        id: pr
+        run: |
+          pip install -q lupa
+          python3 scripts/own-weights/picks_changed.py | tee "$RUNNER_TEMP/picks.txt"
+      - name: Keep them for the next release
         if: steps.fit.outputs.ok == '1'
         env:
-          GH_TOKEN: ${{ secrets.OWN_WEIGHTS_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- public scripts/own-weights/own_weights.json; then echo "weights unchanged"; exit 0; fi
-          b=own-weights/update
+          f=scripts/own-weights/own_weights.json
+          git show "HEAD:$f" > "$RUNNER_TEMP/old.json"
+          if python3 -c "import json,sys; a,b=(json.load(open(x))['W'] for x in sys.argv[1:]); sys.exit(a!=b)" "$RUNNER_TEMP/old.json" "$f"; then same=1; else same=0; fi
+          sane="They look sane (scripts/own-weights/sane.py)."
+          python3 scripts/own-weights/sane.py "$RUNNER_TEMP/old.json" "$f" > "$RUNNER_TEMP/sane.txt" || sane="**Look before using them:** $(cat "$RUNNER_TEMP/sane.txt")"
+          e=$(git -C "$MSE_ENGINE" rev-parse --short HEAD)
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$b"
-          git add public/data public/gear-upgrades/index.html public/item/data/w.json scripts/own-weights/own_weights.json public/downloads/JunhotsGuide.zip
-          git commit -q -m "Gear upgrades: re-run own stat weights (engine $(git -C "$MSE_ENGINE" rev-parse --short HEAD))"
-          sane=0; git show HEAD~1:scripts/own-weights/own_weights.json > "$RUNNER_TEMP/old.json" \
-            && python3 scripts/own-weights/sane.py "$RUNNER_TEMP/old.json" scripts/own-weights/own_weights.json && sane=1
-          echo "sane=$sane" >> "$GITHUB_OUTPUT"
-          git push -f origin "$b"
-          gh pr view "$b" --json state -q .state 2>/dev/null | grep -q OPEN || gh pr create --base main --head "$b" \
-            --title "Gear upgrades: new stat weights (sim engine update)" \
-            --body "The MythicSim Forever engine changed, so the daily job re-ran our leveling stat weights for all specs. It merges itself once the site check passes and the weights look sane (scripts/own-weights/sane.py). Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-      # A push by the job's own token starts no other workflow, so start the required site check on the branch by hand
-      # (workflow_dispatch is the one event that token may start), wait for it, then merge if it and sane.py passed.
-      - name: Site check, then merge
-        if: steps.pr.outputs.sane == '1'
-        env:
-          GH_TOKEN: ${{ secrets.OWN_WEIGHTS_TOKEN || github.token }}
-        run: |
-          b=own-weights/update
-          sha=$(git rev-parse HEAD)
-          gh workflow run site-checks.yml --ref "$b"
-          id=""
-          for i in $(seq 1 30); do
-            sleep 10
-            id=$(gh run list --workflow site-checks.yml --branch "$b" --event workflow_dispatch --limit 5 \
-              --json databaseId,headSha -q ".[] | select(.headSha == \"$sha\") | .databaseId" | head -n 1)
-            [ -n "$id" ] && break
-          done
-          [ -n "$id" ] || { echo "site check did not start"; exit 1; }
-          gh run watch "$id" --exit-status --interval 30
-          n=$(gh pr view "$b" --json number -q .number)
-          if gh api -X PUT "repos/${{ github.repository }}/pulls/$n/merge" -f merge_method=squash -f sha="$sha"; then
-            git push origin --delete "$b"; exit 0
-          fi
-          # Refused (no OWN_WEIGHTS_TOKEN: GitHub holds the PR's own checks for a person). Say so plainly, once.
-          t="Stat weights: new weights wait for your OK"
-          gh issue list --state open --json title -q ".[].title" | grep -qxF "$t" || gh issue create --title "$t" --body "The daily job made new stat weights (PR #$n): sane.py and the site check passed, but GitHub won't let the job merge its own PR until a person presses **Approve workflows to run** on it. Press it, and merge once the checks are green. To stop this for good, add the repo secret OWN_WEIGHTS_TOKEN (see .github/workflows/own-weights.yml)."
+          git checkout -q -B own-weights/update
+          git add "$f"          # (the weights alone: the files made from them are built by the release, so nothing to conflict)
+          git commit -q -m "Own stat weights for the next jj Gear release (engine $e)"
+          git push -f origin own-weights/update
+          # (same weights from a newer engine: kept on the branch so tomorrow doesn't redo the sims, no issue)
+          [ "$same" = 1 ] && { echo "weights unchanged"; exit 0; }
+          t="Stat weights: ready for the next jj Gear release"
+          printf '%s\n\n%s\n\n%s\n' "New stat weights (engine $e) wait on the branch own-weights/update. $sane The next jj Gear release takes them for the site and the addon together: scripts/own-weights/take.sh. Nothing for Jun to do; this issue closes itself after that release." \
+            "$(cat "$RUNNER_TEMP/picks.txt")" "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" > "$RUNNER_TEMP/body.md"
+          n=$(gh issue list --state open --json number,title -q ".[] | select(.title == \"$t\") | .number" | head -n 1)
+          if [ -n "$n" ]; then gh issue edit "$n" --body-file "$RUNNER_TEMP/body.md"; else gh issue create --title "$t" --body-file "$RUNNER_TEMP/body.md"; fi
