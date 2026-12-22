@@ -1251,7 +1251,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 </section>
 
 
-<footer>Recipe skill levels and reagents: wowtbc.gg WoW Forever profession database (Tailoring and Enchanting 12 Nov, the others 20 Nov 2026). Mining, Herbalism, Skinning and Fishing: WoW Forever guides (wow-professions.com, warcraft.wiki.gg, wowforeverguides.com). Vendor sell prices: Wowhead's WoW Forever tooltips. Auction and vendor buy prices: an Auctionator scan (built in, or your own file).</footer>
+<footer>Recipe skill levels and reagents: wowtbc.gg WoW Forever profession database (Tailoring and Enchanting 12 Nov, the others 20 Nov 2026). Mining, Herbalism, Skinning and Fishing: WoW Forever guides (wow-professions.com, warcraft.wiki.gg, wowforeverguides.com). Vendor sell prices: Wowhead's WoW Forever tooltips. Auction house prices: Blizzard's hourly auction house data, or your own Auctionator scan.</footer>
 </main>
 
 <script>
@@ -1291,8 +1291,9 @@ const MKT = (function () {
     if (!rec || !rec.p || !rec.scan) return 0;
     const dd = new Date(rec.scan * 1000).toISOString().slice(0, 10); let n = 0;
     for (const id in D.mats) {
+      // days over a week before this scan are old news (the page's own are from November): not a price, a trend or a table row
+      const h = D.mats[id].h = (D.mats[id].h || []).filter(x => (new Date(dd) - new Date(x[0])) / 864e5 <= 7), l = h[h.length - 1];
       const q = rec.p[id]; if (!q || !q[0]) continue;
-      const h = D.mats[id].h || (D.mats[id].h = []), l = h[h.length - 1];
       if (l && l[0] === dd) { h[h.length - 1] = [dd, q[0], q[1] || 0]; n++; }
       else if (!l || l[0] < dd) { h.push([dd, q[0], q[1] || 0]); n++; }
     }
@@ -2960,8 +2961,19 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);   // (its data may arrive after the page is ready)
   let pending = null, synTimer = null;
   const off = (el, v) => { el.classList.toggle("wf-off", v); el.hidden = v; };   // hidden: the Jump to bar skips it
+  const usual7 = id => { const u = ((HIST && HIST.items[id]) || []).filter(d => d[0] < HIST.today && d[2]).slice(-7).map(d => d[2]).sort((a, b) => a - b); return u.length >= 3 ? u[u.length >> 1] : null; };
+  // the timing tags (Buy now / Wait) go by today's prices too, the same as on Mat timing: price now against the middle of the
+  // last 7 days' usual prices. Their hover text still quoted scans of 9-15 Nov (22 Dec)
+  function tagsNow() {
+    if (typeof MKT === "undefined" || !MKT.refresh || !market || !market.prices) return;
+    const p = {}; for (const id in MKT.data.mats) { const q = market.prices[id]; if (q) p[id] = [q[0], q[1]]; }
+    MKT.refresh({ scan: market.scan, p });
+    MKT.live(id => { const q = market.prices[id], u = usual7(id); return q && q[0] && u ? (q[0] / u - 1) * 100 : null; });
+  }
+  let tagK = "";
   function render() {
     if (holdAh) return;
+    const tk = (market ? market.scan : 0) + "|" + !!HIST; if (tk !== tagK) { tagK = tk; tagsNow(); }
     document.querySelector("main").classList.add("busy");
     clearTimeout(pending);
     pending = setTimeout(() => {

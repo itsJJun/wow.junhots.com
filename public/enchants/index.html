@@ -41,7 +41,7 @@ section { margin-top: 16px; }
 /* the price and who sells it are never cut: they take the next line whole */
 #next .card > .el.facts:has(> .chip) { display: block; white-space: normal; line-height: 20px; } #next .facts > .chip { margin-right: 12px; } #next .facts > .chip ~ .ell { overflow: visible; white-space: normal; }
 #next .el > .chip { min-height: 0; } @media (max-width: 899px) { #next .card > .nm { white-space: normal; line-height: 1.25; } }
-#next .meter > b { min-width: 38px; font-variant-numeric: tabular-nums; } #next .meter > b + .muted { margin-left: -4px; } #next .meter > .tr { flex: none; width: 60px; } @media (max-width: 420px) { #next .meter > .tr { width: 44px; } }
+#next .meter > b { min-width: 38px; font-variant-numeric: tabular-nums; } #next .meter > b + .muted { margin-left: -4px; } #next .meter > .tr { flex: 0 1 60px; min-width: 12px; } @media (max-width: 420px) { #next .meter > .tr { flex-basis: 44px; } } #next .meter > .chip { flex: none; }   /* the bar gives way, so "New in Forever" ends where "I have it" and "Copy macro" do */
 .card > .fx { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rank { font: 600 12px var(--mono); color: var(--muted); min-width: 20px; padding-top: 6px; }
 .meter { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }

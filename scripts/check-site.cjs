@@ -38,6 +38,8 @@
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   mylevel  your Gear Snapshot file sets My character's level and class: Home's next steps and every tool follow a level 60 file (8 Dec)
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
+//   oldprice every auction house price is today's: with a feed where all things cost 77s 77c nothing else is shown (22 Dec: Enchants'
+//            formulas, Craft finder's recipes and sale speed, "of the Bear" gear stood still for a month); live: the prices are under a day old
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
@@ -1375,6 +1377,8 @@ print(json.dumps([
         for (const k of col.querySelectorAll('.card')) { const kr = k.getBoundingClientRect(), nm = k.querySelector('.nm').textContent;
           for (const e of k.querySelectorAll('.nm, .el, .ell, .ell *')) { if (!e.checkVisibility() || e.matches('.u')) continue; const s = getComputedStyle(e), r = e.getBoundingClientRect(); if (((s.overflowX !== 'visible' || e.matches('.meter')) && e.scrollWidth > e.clientWidth + 1) || r.right > kr.right - 4) { bad.push(nm + ': ' + e.textContent.trim().slice(0, 40)); break; } }
           const a = k.querySelector('.facts .chip').getBoundingClientRect(), b = k.querySelector('.facts .ell').getBoundingClientRect(); if (b.top < a.bottom && b.height < 25 && Math.abs(a.top + a.height / 2 - b.top - b.height / 2) > 1.5) bad.push(nm + ': skill and formula not level'); }
+        const R1 = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().right; };   // one right edge: "I have it", "New in Forever", "Copy macro"
+        for (const k of col.querySelectorAll('.card')) { const x = [...k.querySelectorAll('label, .chip.new, button')].filter(e => e.checkVisibility()).map(R1); if (Math.max(...x) - Math.min(...x) > 1) bad.push(k.querySelector('.nm').textContent + ': right edges ' + x.map(Math.round)); }
         if (![...col.querySelectorAll('.meter')].every(m => /% ?of requests/.test(m.textContent))) bad.push('a percent without "of requests"');
         return { n: L.length, bad }; });
       c.n > 20 && !c.bad.length ? ok('edges', '/enchants/ @' + w, c.n + ' cards: no name, price or seller cut') : fail('edges', '/enchants/ @' + w, c.n + ' cards, cut: ' + c.bad.slice(0, 4).join(' | ')); }
@@ -4475,6 +4479,78 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         ? ok('matsig', at, `cheaper is green for a buyer, dearer amber; ${q.dear.length} dear "Buy now" say they are rising; bands are tags; levels 10 to 60 in view`)
         : fail('matsig', at, JSON.stringify({ q, errs }));
       await c.close();
+    }
+  }
+
+  // ---- oldprice: a price shown is today's (22 Dec, Jun: fix the whole kind of bug). In a made-up feed EVERY item costs 77s 77c, so any
+  // other auction house price on a page comes from somewhere older: Fiery Weapon's formula said 41g (it was 50s), Pattern: Mooncloth Bag
+  // 99g (3g), "of the Bear" gear and TSM's sold per day stood still for a month. Things left out of the feed are not for sale now. ----
+  console.log('oldprice: every auction house price on a page is today\'s');
+  {
+    const m11 = [0, 8].some(b => new Date(Date.now() - b * 864e5).getUTCMonth() === 10);   // (in November its days are fine)
+    const P1 = 7777, now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400);
+    const IX = JSON.parse(fs.readFileSync(path.join(ROOT, 'item', 'data', 'index.json'), 'utf8')).i, html = p => fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8');
+    const gdb = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(ROOT, /id="gdb"[^>]*data-src="\/([^"]+)"/.exec(html('gear-upgrades'))[1]))).toString());
+    const idOf = n => +Object.keys(IX).find(k => IX[k][0] === n), gone = new Set([idOf('Birchwood Maul'), idOf('Pattern: Mooncloth Bag')]);
+    const ids = [...new Set(Object.keys(IX).map(Number).concat(gdb.items.map(x => x.i)))].filter(i => !gone.has(i)), sfxOf = ['the Bear', 'the Boar', 'the Monkey', 'the Eagle', 'the Owl', 'the Whale', 'the Tiger', 'the Wolf', 'the Falcon', 'the Gorilla', 'Strength', 'Stamina', 'Agility'];
+    const bz = '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'i,' + i + ',' + P1 + ',50,9').join('\n') + '\n' + gdb.items.filter(x => !gone.has(x.i)).flatMap(x => sfxOf.map(s => 's,' + x.i + ',' + s + ',' + P1 + ',3')).join('\n') + '\n';
+    const mats = [2589, 2592, 4306, 4338, 14047, 10940, 11083, 2770, 2840, 14155, 4500];
+    const bh = '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'h,' + i + ',' + [6, 5, 4, 3, 2, 1, 0].map(b => (day - b) + ':' + P1 + ':' + P1 + ':50:::12.5' + (b ? '' : ':' + P1 + ':' + P1 + ':432:' + P1)).join(';')).join('\n') + '\n';
+    const old = JSON.stringify({ at: 1795632601733, full: 1795632028, items: Object.fromEntries(gdb.items.flatMap(x => sfxOf.slice(0, 5).map(s => [x.n + ' of ' + s, { p: 11111, n: 2, t: 1795632028 }]))) });
+    const open = async (p, prep) => {
+      const pg = await newPage(); if (prep) await pg.addInitScript(prep);
+      await pg.route(/\/api\/(bliz|blizh|sfx)(\?|$)/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: /blizh/.test(r.request().url()) ? bh : /sfx/.test(r.request().url()) ? old : bz }));
+      await pg.goto(BASE + p, { waitUntil: 'load' });
+      // the made-up feed is big (every item): on a busy machine a page may draw without it after its 8 s, so wait until it has read it
+      if (p !== 'sell-spare-mats/') await until(pg, () => pg.evaluate(() => !!(JSON.parse(localStorage.getItem('ws.site') || 'null') || {}).scan), 40000);
+      if (/^(tail|prof)/.test(p)) await until(pg, () => pg.evaluate(() => { const e = document.querySelector('#srcInfo, #srcWhen') || {}; return !document.querySelector('.ws-wait') && !/Nov/.test((e.title || '') + ' ' + (e.textContent || '')) && !/Nov/.test(MKT.mat('2770').why); }), 40000);
+      return pg;
+    };
+    const tags = {}, tagsOf = async (p, pg) => { tags[p] = await pg.evaluate(() => Object.fromEntries(Object.keys(MKT.data.mats).filter(i => !MKT.data.mats[i].of).map(i => [MKT.data.mats[i].n, MKT.mat(i).label + (/\bNov\b/.test(MKT.mat(i).why) ? ' (Nov)' : '')]))); };
+    const said = (p, good, r, what) => good ? ok('oldprice', '/' + p, what) : fail('oldprice', '/' + p, JSON.stringify(r).slice(0, 600));
+    await Promise.all([
+      (async () => {   // the plan's auction house rows, random-suffix gear too; gear not for sale now is not offered
+        const p = 'gear-upgrades/', pg = await open(p); await until(pg, () => pg.evaluate(() => !document.querySelector('.ws-wait') && document.querySelectorAll('#toplist .trow').length > 5 && !/1g\s*11s/.test(document.querySelector('#toplist').innerText)), 40000); await pg.waitForTimeout(800);
+        const r = await pg.evaluate(() => { const R = [...document.querySelectorAll('#toplist .trow')].map(e => e.innerText.replace(/\s+/g, ' ')), A = R.filter(t => /Auction house/.test(t)); return { n: A.length, sfx: A.filter(t => / of the /.test(t)).length, bad: A.filter(t => !/ 77s( 77c)?( |$)/.test(t)), gone: R.filter(t => /Birchwood Maul/.test(t)) }; });
+        said(p, r.n >= 3 && r.sfx >= 1 && !r.bad.length && !r.gone.length, r, `${r.n} rows to buy, ${r.sfx} of them "of the …" gear: all at today's price; an item not for sale now is not offered`); await pg.context().close();
+      })(),
+      (async () => {   // the recipes you still need, and how fast crafts sell
+        const p = 'tailoring-finder/', pg = await open(p, () => { try { localStorage.setItem('tailor-finder-v1', JSON.stringify({ prof: 'tailoring', affordOnly: false, hideLoss: false })); } catch (e) {} });
+        await until(pg, () => pg.evaluate(() => !document.querySelector('.ws-wait') && document.querySelectorAll('tbody tr[data-id]').length > 5), 15000); await pg.fill('#q', 'bag'); await pg.waitForTimeout(700);
+        await pg.click('tbody tr[data-id]'); await pg.waitForTimeout(300);
+        const r = await pg.evaluate(() => { const G = [...document.querySelectorAll('.rget')].map(e => e.innerText.replace(/\s+/g, ' ')), A = G.filter(t => /Auction house \d/.test(t)); return { n: A.length, bad: A.filter(t => !/Auction house 77s 77c, 50 listed/.test(t)), none: G.filter(t => /none on the auction house now/.test(t)).length, spd: (document.querySelector('.stats') || {}).innerText || '', src: document.querySelector('#srcInfo').title + (document.querySelector('main footer').textContent.match(/20\d\d-\d\d/) || ['']).join() }; });
+        said(p, r.n >= 3 && !r.bad.length && r.none === 1 && /13|12\.5/.test(r.spd) && /43%/.test(r.spd) && !/Nov|20\d\d-/.test(r.src), r, `${r.n} recipes to buy at today's price, the one not for sale says so; sold per day and share sold are TSM's of the day`); await tagsOf(p, pg); await pg.context().close();
+      })(),
+      (async () => {
+        const p = 'enchants/', pg = await open(p); await until(pg, () => pg.evaluate(() => typeof AHREC !== 'undefined' && !!AHREC), 15000); await pg.waitForTimeout(500);
+        const r = await pg.evaluate(P1 => ({ n: D.ench.filter(e => e.f.ah).length, bad: D.ench.filter(e => e.f.ah && e.f.ah !== P1).map(e => e.n), mats: D.ench.flatMap(e => e.mats).filter(m => m[3] && m[3] !== P1).map(m => m[1]) }), P1);
+        said(p, r.n > 40 && !r.bad.length && !r.mats.length, r, `${r.n} formulas and every material at today's price`); await pg.context().close();
+      })(),
+      (async () => {
+        const p = 'mat-timing/', pg = await open(p); await until(pg, () => pg.evaluate(() => /77/.test((document.querySelector('#grid .pr') || {}).innerText || '') && !!document.querySelector('#grid .tr24')), 15000);
+        const r = await pg.evaluate(() => { const C = [...document.querySelectorAll('#grid .mc')]; return { n: C.length, bad: C.filter(c => !/77s\s*77c/.test((c.querySelector('.pr') || {}).innerText || '')).map(c => c.querySelector('.nm').innerText), rows: C[0].querySelectorAll('tbody tr').length, old: C.filter(c => /Nov/.test(c.querySelector('.det').textContent)).length }; });
+        said(p, r.n > 30 && !r.bad.length && r.rows === 5 && (m11 || !r.old), r, `${r.n} materials at today's price; their tables show the last 5 days, none from November`); await tagsOf(p, pg); await pg.context().close();
+      })(),
+      (async () => {   // amounts Profession leveling worked out on an earlier visit follow today's prices
+        const p = 'sell-spare-mats/', pg = await open(p, () => { try { localStorage.setItem('wf-sell-mats', JSON.stringify({ at: Date.now() - 9e8, src: 'x', hasHave: true, route: [], rows: [{ id: '4306', n: 'Silk Cloth', ic: '', h: 20, nd: 0, spare: 20, vs: 150, ah: 900, where: 'ah', each: 900, tot: 18000 }] })); } catch (e) {} });
+        const good = await until(pg, () => pg.evaluate(() => /73s\s*88c each/.test(document.querySelector('#ahGrid').innerText)), 15000);
+        said(p, good, await pg.evaluate(() => document.querySelector('#ahGrid').innerText), 'amounts from an earlier visit follow today\'s prices'); await tagsOf(p, pg); await pg.context().close();
+      })(),
+      (async () => {
+        const p = 'profession-leveling/', pg = await open(p); await until(pg, () => pg.evaluate(() => !document.querySelector('.ws-wait')), 20000); await pg.waitForTimeout(500);
+        const r = await pg.evaluate(() => { const T = document.querySelector('main').innerText.replace((document.querySelector('main footer') || {}).innerText || '\0', '').replace(/\s+/g, ' '), A = T.match(/on the auction house for (about )?[\dgsc ,]+/g) || []; return { A: A.filter(x => !/for 77s 77c/.test(x)), n: A.length, nov: (T.match(/.{30}\b(Nov \d+|\d+ Nov).{10}/) || [])[0] }; });
+        said(p, !r.A.length && !r.nov, r, `recipes to buy at today's price (${r.n}), no November date`); await tagsOf(p, pg); await pg.context().close();
+      })()
+    ]);
+    { // one material, one tag: Copper Ore said "Wait" on Mat timing and "Buy now" on Craft finder and Profession leveling, which never read today's prices for it
+      const M = tags['mat-timing/'] || {}, off = Object.keys(tags).flatMap(p => Object.keys(tags[p]).filter(n => tags[p][n] !== M[n] || (!m11 && /Nov/.test(tags[p][n]))).map(n => p + ' ' + n + ': ' + tags[p][n] + ', Mat timing ' + M[n]));
+      said('mat-timing/', Object.keys(tags).length === 4 && !off.length, { pages: Object.keys(tags), off: off.slice(0, 8) }, `${Object.keys(M).length} materials say the same (Buy now / Wait) on Mat timing, Craft finder, Profession leveling and Sell spare mats`);
+    }
+    // the live site itself: its prices are under a day old, and the page says today's or yesterday's date
+    if (process.env.BASE) {
+      const age = async (u, m) => { const t = await (await fetch(BASE + u)).text(); return (Date.now() / 1000 - +(/^#(\d+)/.exec(t) || [0, 0])[1]) / 3600; };
+      const a = await age('api/bliz?h=us-113'), b = await age('api/blizh?h=us-113');
+      a < 24 && b < 24 ? ok('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h`) : fail('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h: the price job has stopped`);
     }
   }
 

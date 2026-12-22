@@ -517,7 +517,7 @@
     var items = {}, today = Math.floor((+head[1] - 1577836800) / 86400), num = function (v) { return v === '' || v === undefined ? null : +v; };
     for (var i = 1; i < L.length; i++) {
       var f = L[i].split(','); if (f[0] !== 'h') continue;
-      items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8])]; });
+      items[f[1]] = f[2].split(';').map(function (d) { var x = d.split(':'); return [+x[0], num(x[1]), num(x[2]), +x[3] || 0, num(x[4]), num(x[5]), num(x[6]), num(x[7]), num(x[8]), num(x[9]), num(x[10])]; });
     }
     return { asOf: +head[1], today: today, items: items };
   }
@@ -572,6 +572,14 @@
   // Our own sold count is off until it matches TSM (27 Nov: even without cancelled listings it ran 4-6x TSM on house
   // 113). Off = days 0, so every page keeps using TSM region data. Turn on once checked (scripts/blizzard_prices.py Sold).
   var OWN_SALES = false;
+  // TradeSkillMaster's numbers of the latest day (region wide, 3 days old at most) from the same history: wsTsm(hist, id) ->
+  // {spd (sold per day), sr (share of listings that sell, null = not sent), avg (average sale price)} or null
+  window.wsTsm = function (hist, id) {
+    var h = hist && hist.items[String(id)]; if (!h) return null;
+    for (var i = h.length - 1; i >= 0 && hist.today - h[i][0] <= 3; i--) if (h[i][6] !== null && h[i][6] !== undefined)
+      return { day: h[i][0], spd: h[i][6], sr: h[i][9] === null || h[i][9] === undefined ? null : h[i][9] / 1000, avg: h[i][10] || null };
+    return null;
+  };
   window.wsSales = function (hist, id) {
     var h = hist && hist.items[String(id)]; if (!hist) return null;
     if (!OWN_SALES) return { days: 0 };
