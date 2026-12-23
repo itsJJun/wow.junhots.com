@@ -484,3 +484,7 @@ html.ws-site[data-theme="light"] .hq-mw em.rd { color: #1a7f0e; }
   .hq-rws:has(> :nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }
 .hq-noz { font-style: normal; color: var(--hquiet); }
+
+html.ws-site .hq .hq-meta .hq-t1 { white-space: nowrap; }
+/* side, class and "Group quest" may need a third line on a phone: never "Group..." (23 Dec) */
+@media (max-width: 899px) { html.ws-site .hq .ws-ph .ws-pl.hq-meta { -webkit-line-clamp: 4; } }

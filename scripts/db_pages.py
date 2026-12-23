@@ -731,6 +731,7 @@ def main():
     open(os.path.join(PUB, 'item/data/w.json'), 'w').write(json.dumps({'W': GDB['W'], 'aprof': GDB['aprof'], 'wprof': GDB['wprof'], 'startw': GDB['startw'], 'wtrain': GDB['wtrain']}, separators=(',', ':')))
     import made_source; made_source.main(True)   # camping things, Craftsman's Writs, Waylaid Crates, what a mage conjures
     import source_tidy; source_tidy.main(True)   # monsters and chests without a place or with a stand-in level
+    import tip_marks; tip_marks.main(True)       # colour marks and money icons in tooltips (23 Dec)
     import season_items; season_items.items(True)   # Season of Discovery's runes: nobody can get them on Forever
     # Best gear by level (5 Dec, wowf.io idea 11): g.json + best.json, shared with jj Gear (scripts/best_gear.py)
     import best_gear

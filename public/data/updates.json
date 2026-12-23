@@ -2,6 +2,38 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Quests that send you into a dungeon say which one",
+    "text": "446 quests have a step inside a dungeon or raid that their page never named: Just Compensation said \"All in Orgrimmar\", but its belt and gauntlets drop in Stratholme. Now the step names the dungeon and shows its door on the map, with the nearest flight.",
+    "link": "/quest/8944/",
+    "linkText": "Just Compensation"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quest maps on a phone",
+    "text": "A step could hide under the map's zoom buttons, or be cut at its edge, on about 1 quest in 20. Now every step shows, and the line under a quest's name is never cut short. Steps at the same place share one mark, such as 2·3.",
+    "link": "/quest/8944/",
+    "linkText": "Just Compensation"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Kill totals count shared monsters once",
+    "text": "When two items of a quest drop from the same monsters you collect them together. The kill total added them up: Revenge of Gann said about 45 kills, it is about 15. Corrected on 121 quests.",
+    "link": "/quest/846/",
+    "linkText": "Revenge of Gann"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Clean item tooltips",
+    "text": "106 item tooltips showed the game's own marks, such as \"|cnEPIC_PURPLE_COLOR:\" in front of a name, or a second sell price in raw letters. Now they read like in the game.",
+    "link": "/item/227376/",
+    "linkText": "Eruption's Boots, Legs, and Shoulders Set"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Quest texts speak to your character",
     "text": "508 quest texts had a gap in them, such as \"you are a {class}\". Now your own class and race stand there, or \"hero\" and \"friend\" while the site doesn't know your character.",
     "link": "/quest/54/",

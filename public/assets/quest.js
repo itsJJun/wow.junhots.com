@@ -69,6 +69,25 @@
   // ------------------------------------------------------------------ steps
   function obPts(o) { return (o.sp || []).filter(function (s) { return s[0] && s[1] && s[1].length; }); }
   function inDun(o) { return (o.sp || []).length && !obPts(o).length; }
+  // all kills of a quest. Steps with the same monsters fill up together: the longest one counts (23 Dec: five scarabs from the same beetles were "about 1023
+  // kills"). Where two steps share only some of them, the rest is extra; steps that share none add up (board's rule). No total when a step doesn't say how many
+  function killTotal(q) {
+    var l = [], r = { n: 0, est: false, elite: false }, part = false;
+    q.o.forEach(function (o) {
+      var kk = o.k === 'k' && !o.nk, x = o.k === 'i' ? kills(o) : null, n = kk ? o.c : x ? x.n : 0, src = (o.src || []).filter(function (s) { return !s.o; });
+      if (kk && !o.c) part = true;
+      if (!n) return;
+      if (x) r.est = true;
+      if (kk ? src.some(function (s) { return s.e; }) : x.e) r.elite = true;
+      l.push({ n: n, ids: src.map(function (s) { return s.id || s.n; }) });
+    });
+    l.sort(function (a, b) { return b.n - a.n; });
+    if (!part) l.forEach(function (t, i) {
+      var f = 0; l.slice(0, i).forEach(function (u) { var c = t.ids.filter(function (m) { return u.ids.indexOf(m) >= 0; }).length; f = Math.max(f, c / Math.min(t.ids.length, u.ids.length) || 0); });
+      r.n += Math.round(t.n * (1 - f));
+    });
+    return r;
+  }
   function kills(o) {   // about how many kills for an item drop: count / (chance x average count), of the first monster the step names
     var s = (o.src || []).filter(function (x) { return !x.o && x.p; })[0];
     if (!s || !o.c) return null;
@@ -91,21 +110,21 @@
     if (s) { var a = place(s, true); a.n = same ? '1·' + (q.o.length + 2) : '1'; a.same = same; st.push(a); }
     q.o.forEach(function (o, i) {
       var p = obPts(o), x = { kind: 'ob', o: o, n: String(i + 2) };
-      if (p.length) {
+      if (p.length && !o.dg) {
         var z = p[0]; x.zone = (MINI_NAME[z[0]] || ''); x.zi = 0;
         x.map = { um: z[0], u: o.ctr ? o.ctr[1] : z[1][0], v: o.ctr ? o.ctr[2] : z[1][1], zi: z[1].length > 4 ? 1 : 2, zn: x.zone, dots: z[1], dk: dotKind(o), way: o.n };
         if (z[1].length <= 4) { x.map.pin = 'obj'; x.map.u = z[1][0]; x.map.v = z[1][1]; delete x.map.dots; }
         x.pin = z[2] || o.pin; x.fly = o.fly;
-      } else if (inDun(o) && dn) {
-        x.dun = 1; x.zone = dn.n;
-        if (dn.ent) { x.map = { um: dn.ent[0], u: dn.ent[1], v: dn.ent[2], zi: 2, zn: dn.ez || '', pin: 'door', way: dn.n + ' entrance' }; x.pin = dn.pin; x.fly = dn.fly; }
+      } else if (o.dg || inDun(o) && dn) {   // (o.dg: in another dungeon or raid than the quest's own, scripts/quest_inside.py)
+        var dg = o.dg || dn, else_ = o.dg && !(dn && dn.n === o.dg.n); x.ins = dg; x.zone = else_ ? dg.n.replace(/:.*/, '').replace(/^(Lower|Upper) (?=Blackrock)/, '') : dn.n; if (!else_) x.dun = 1;
+        if (dg.ent) { x.map = { um: dg.ent[0], u: dg.ent[1], v: dg.ent[2], zi: 2, zn: dg.ez || '', pin: 'door', way: dg.n + ' entrance' }; x.pin = dg.pin; x.fly = dg.fly; }
       }
       st.push(x);
     });
     if (t && !same) { var e = place(t, false); e.n = String(q.o.length + 2); st.push(e); }
     if (!q.o.length && st.length === 2 && st[1].n === '3') st[1].n = '2';
     if (same && !q.o.length) st[0].n = '1';
-    st.forEach(function (x) { if (x.dun) x.cls = 'dun'; });
+    st.forEach(function (x) { if (x.dun || x.ins) x.cls = 'dun'; });
     return st;
   }
   var MINI_NAME = {};
@@ -129,7 +148,7 @@
     var h = '<div class="hq">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/quest/">Quests</a>' + (dn ? ' / <a class="hq-cr" href="/dungeons/#' + esc(dn.s) + '">' + esc(dn.n) + '</a>' : (STEPS[0] && STEPS[0].zone ? ' / <span>' + esc(STEPS[0].zone) + '</span>' : '')) + '</div>' +
       '<header class="ws-ph hq-head hq-one"><span class="ws-crest" aria-hidden="true"><img class="flat" src="/assets/ui/hl-quest.png" alt=""></span><div><h1>' + esc(q.n) + '</h1>' +
-      '<p class="hq-meta ws-pl">' + tags.join(' <i>·</i> ') + '</p></div>' +
+      '<p class="hq-meta ws-pl">' + tags.map(function (t) { return t.length < 60 || t.charAt(0) === '<' ? '<span class="hq-t1">' + t + '</span>' : t; }).join(' <i>·</i> ') + '</p></div>' +
       '<span class="hq-acts"><button type="button" class="hq-share" data-copy="' + esc(location.origin + qurl(q.id, q.n)) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Copy link</button>' + findBox() + '</span></header>' +
       '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' + tips() +
       '<div class="hq-rule"></div><div class="hq-steps">' + STEPS.map(stepHtml).join('') + '</div><div class="hq-rule"></div>' +
@@ -157,19 +176,14 @@
     } else if (!obs.length) ans = st.length > 1 && st[1].w ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : 'Just a talk';
     else if (!zones.length) ans = 'We don’t know where yet';   // (no place on any step: it said "0 zones")
     else if (bgs.length) ans = 'In ' + zones.map(esc).join(' and ');
-    else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + ' zones';
+    else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + (st.some(function (x) { return x.o && x.o.dg; }) ? ' places' : ' zones');
     h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p>' +
       // (36 quests, the Hinterlands and Feralas Missions. Board, 23 Dec, twice: they stay listed, because only Questie's data says this; Blizzard's own file holds them with text, XP and rewards)
       (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + '<dl class="hq-dl">';
-    var k = 0, est = false, elite = false, part = false;   // part: a kill with no known number, so there is no total to show
-    q.o.forEach(function (o) {
-      if (o.k === 'k' && !o.c && !o.nk) part = true;
-      if (o.k === 'k' && o.c && !o.nk) { k += o.c; if ((o.src || []).some(function (x) { return x.e; })) elite = true; }
-      if (o.k === 'i') { var x = kills(o); if (x) { k += x.n; est = true; if (x.e) elite = true; } }
-    });
+    var kl = killTotal(q), k = kl.n, est = kl.est, elite = kl.elite;
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
     if (q.rn) h += '<dt>You need</dt><dd>' + q.rn.map(standing).join('<br>') + '</dd>';
-    if (k && !part) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + k + '</dd>';
+    if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + nf(k) + '</dd>';
     if (zones.length > 1 && bgs.length < 2) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
     var items = q.rg ? q.rg.length : 0, got = [];
     if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items')); if (q.rc) got.push('pick 1 of ' + q.rc.length);
@@ -226,7 +240,7 @@
       var srcs = (o.src || []).slice(0, 3), name = (o.c && o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var card = '<span class="hq-ch">' + ic(o.ic) + '<span><b class="w">' + esc(o.n) + '</b><small>' + (o.qi ? 'Quest item' : o.k === 'i' ? 'Item' : '') + '</small></span></span>' +
         (srcs.length ? '<span class="hq-cl">' + (o.k === 'i' ? 'From ' : '') + srcs.map(function (s) { return esc(s.n); }).join(', ') + '</span>' : '');
-      var icon = o.k === 'i' ? ic(o.ic) : o.k === 'k' && !(o.nk && !(o.src[0] || {}).d) ? por((o.src[0] || {}).d) : '<span class="hq-ic sym">' + (o.k === 'e' ? '◎' : '✦') + '</span>';
+      var icon = o.k === 'i' ? ic(o.ic) : o.k === 'k' && !(o.nk && (!(o.src[0] || {}).d || o.dg)) ? por((o.src[0] || {}).d) : '<span class="hq-ic sym">' + (o.k === 'e' ? '◎' : '✦') + '</span>';
       var title = o.k === 'i' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + hv(esc(o.n), card) : o.k === 'k' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + (srcs[0] ? who(Object.assign({}, srcs[0], { n: o.n })) : esc(o.n)) : (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var sub = '';
       if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
@@ -244,7 +258,7 @@
       }
       else if (o.k === 'k' && srcs[0] && srcs[0].lv) sub = 'Level ' + esc(srcs[0].lv);
       else if (o.k === 'o') sub = 'Use it';
-      if (x.dun) sub = (sub ? sub.replace(/\.$/, '') + ' · ' : '') + 'inside ' + esc(Q.dn.n);
+      if (x.ins) sub = (sub ? sub.replace(/\.$/, '') + ' · ' : '') + (/Basin|Gulch|Valley$/.test(x.ins.n) ? 'in ' : 'inside ') + [x.ins.n].concat(x.ins.m || []).map(esc).join(', ').replace(/, ([^,]*)$/, ' or $1');
       top = icon + '<div><h3>' + title + '</h3><p>' + sub + '</p></div>';
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       var kk = kills(o);
@@ -254,7 +268,7 @@
       if (kk && kk.qo) w.push(warn('Drops only while on the quest'));
       if (w.length) facts.push(w.join(' '));
       var zs = obPts(o);
-      if (zs.length > 1) facts.push('<span class="hq-zs">' + zs.slice(0, 4).map(function (z, i) { return '<button type="button" data-zone="' + x.n + ':' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(zoneName(z[0])) + (z[1].length > 2 || !(o.src || []).every(function (s) { return s.v; }) ? ' <i>' + z[1].length / 2 + '</i>' : '') + '</button>'; }).join('') + '</span>');
+      if (zs.length > 1 && !x.ins) facts.push('<span class="hq-zs">' + zs.slice(0, 4).map(function (z, i) { return '<button type="button" data-zone="' + x.n + ':' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(zoneName(z[0])) + (z[1].length > 2 || !(o.src || []).every(function (s) { return s.v; }) ? ' <i>' + z[1].length / 2 + '</i>' : '') + '</button>'; }).join('') + '</span>');
     } else {
       var wv = x.w, isItem = wv.k === 'i';
       var nm = isItem ? hv(esc(wv.n), '<span class="hq-ch">' + ic(wv.ic) + '<span><b class="w">' + esc(wv.n) + '</b><small>Starts the quest</small></span></span>' + (wv.src && wv.src.length ? '<span class="hq-cl">From ' + esc(wv.src.join(', ')) + '</span>' : '')) : wv.h ? who({ n: wv.n, id: wv.id, h: 1 }) : esc(wv.n);
@@ -368,6 +382,16 @@
       var m = x.map || {};
       return { n: x.n, c: x.cls || '', lab: x.zone || '', w: [x.pin[0], x.pin[1]], k: x.pin[2], cp: [x.pin[3], x.pin[4]], zu: m.um ? [m.um, m.u, m.v] : null, t: m.way || x.zone, z: m.zn || '', x: m.u, y: m.v };
     });
+    // steps at one and the same place are one mark, "2·3" as "1·4" already is, three in a row "2–4" (designer, 23 Dec: side by side they looked like two places)
+    PINS = PINS.reduce(function (l, p) {
+      var same = l.filter(function (o) { return o.w[0] === p.w[0] && o.w[1] === p.w[1] && o.x === p.x && o.y === p.y; })[0];
+      if (same) same.ns = same.ns.concat(p.n.split('·')); else l.push(Object.assign(p, { ns: p.n.split('·') }));
+      return l;
+    }, []);
+    PINS.forEach(function (p) {
+      var a = p.ns.map(Number).sort(function (x, y) { return x - y; }), run = a.length > 2 && a[a.length - 1] - a[0] === a.length - 1;
+      if (p.ns.join('·') !== p.n) { p.m = p.ns.concat(p.n).join(' '); p.n = run ? a[0] + '–' + a[a.length - 1] : a.join('·'); }
+    });
     var seen = {};
     PINS.forEach(function (p) { if (seen[p.lab]) p.lab = ''; else seen[p.lab] = 1; p.side = p.w[0] > 70 ? 'l' : 'r'; });
     var n = { 0: 0, 1: 0 }; PINS.forEach(function (p) { n[p.k]++; });
@@ -395,25 +419,30 @@
     var s = WS.s, Hh = s * 100 * RW, L = cl(50 - WS.cx * s, 100 - 100 * s, 0), T = cl(50 - WS.cy * s * RW, 100 - Hh, 0), v = view(WS.li);
     WS.cx = (50 - L) / s; WS.cy = (50 - T) / (s * RW);
     var src = MP + (v === 'w' ? 947 : v === 'c' ? CONT[WS.cont][0] : ZUM) + '.webp', pts = [], prev = null;
-    var trip = PINS.slice(); if (STEPS[0] && STEPS[0].same && PINS[0] && PINS[0].n === STEPS[0].n) trip.push(PINS[0]);
+    var trip = PINS.slice(); if (STEPS[0] && STEPS[0].same && PINS[0] && PINS[0].ns.indexOf('1') >= 0) trip.push(PINS[0]);
     trip.forEach(function (p) { var b = wpos(p); if (prev && b && (b[0] !== prev[0] || b[1] !== prev[1])) pts.push('<polyline points="' + prev.join(',') + ' ' + b.join(',') + '"/>'); prev = b; });
     var h = '<img src="' + src + '" alt="Map" draggable="false"><svg viewBox="0 0 100 100" preserveAspectRatio="none">' + pts.join('') + '</svg>';
     var used = [], co = [], fw = WF.clientWidth, fh = WF.clientHeight;
     // a pin is 21px tall and 33px wide (41px with two digits): pins closer than that sit side by side, never on top of each other
     var px = fw ? 100 / (fw * s) : 0, dh = fh ? 23 / (fh * Hh / 10000) : 3 / s;
+    // the zoom buttons lie over the map's corner: a pin under them moves out to the left (23 Dec: step 3 at Stratholme could not be seen on a phone)
+    var zb = fw && WF.querySelector('.hq-zb').getBoundingClientRect(), fr = zb && WF.getBoundingClientRect(), wall = null;
+    if (zb && zb.width) wall = [((zb.left + zb.right) / 2 - fr.left - WF.clientLeft - L / 100 * fw) * px, ((zb.top + zb.bottom) / 2 - fr.top - WF.clientTop - T / 100 * fh) / (fh * Hh / 10000), (zb.width + 6) * px, (zb.height / 2 + 14) / (fh * Hh / 10000)];
+    if (wall) used.push(wall);
     PINS.forEach(function (p) {
       var q = wpos(p); if (!q) return;
-      var o = q; q = q.slice(); q[2] = px ? (String(p.n).length > 1 ? 43 : 35) * px : 3.2 / s; var k = 0;   // (two steps at one spot: side by side, not one under the other)
-      var near = function () { return used.filter(function (u) { return Math.abs(u[0] - q[0]) < (u[2] + q[2]) / 2 - 1e-6 && Math.abs(u[1] - q[1]) < dh; })[0]; }, u0;
+      var o = q; q = q.slice(); q[2] = px ? (String(p.n).length > 1 ? 28 + 5 * String(p.n).length : 35) * px : 3.2 / s; var k = 0;   // (two steps at one spot: side by side, not one under the other)
+      var near = function () { return used.filter(function (u) { return Math.abs(u[0] - q[0]) < (u[2] + q[2]) / 2 - 1e-6 && Math.abs(u[1] - q[1]) < (u[3] || dh); })[0]; }, u0;
       // move it just clear of the pin it touches, on its own side (west stays west), so it never lands far from its spot
-      var dir = 0; while ((u0 = near()) && k++ < 8) { dir = dir || (q[0] < u0[0] ? -1 : 1); q[0] = u0[0] + dir * (u0[2] + q[2]) / 2; }
+      if (px) { var l0 = -L / 100 * fw * px, r0 = l0 + fw * px, hf = q[2] / 2; if (q[0] > l0 && q[0] < r0) q[0] = cl(q[0], l0 + hf, r0 - hf); }   // (a pin at the map's edge stays whole)
+      var dir = 0; while ((u0 = near()) && k++ < 12) { dir = u0 === wall ? -1 : dir || (q[0] < u0[0] ? -1 : 1); q[0] = u0[0] + dir * (u0[2] + q[2]) / 2; }
       used.push(q);
       // a pin moved aside keeps a small dot at its true spot, with a thin line to it (board, 5 Dec)
       if (Math.abs(q[0] - o[0]) > 0.01) {
         co.push('<line class="hq-co" x1="' + f2(o[0]) + '" y1="' + f2(o[1]) + '" x2="' + f2(q[0]) + '" y2="' + f2(q[1]) + '"/>');
-        h += '<i class="hq-wd" data-n="' + p.n + '" style="left:' + f2(o[0]) + '%;top:' + f2(o[1]) + '%"></i>';
+        h += '<i class="hq-wd" data-n="' + p.n + '"' + (p.m ? ' data-m="' + p.m + '"' : '') + ' style="left:' + f2(o[0]) + '%;top:' + f2(o[1]) + '%"></i>';
       }
-      h += '<span class="hq-wp ' + p.c + ' ' + p.side + '" data-n="' + p.n + '" style="left:' + q[0] + '%;top:' + q[1] + '%"' + (p.x != null ? pinAttrs(p.t, p.z, f1(p.x), f1(p.y)) : '') + '>' +
+      h += '<span class="hq-wp ' + p.c + ' ' + p.side + '" data-n="' + p.n + '"' + (p.m ? ' data-m="' + p.m + '"' : '') + ' style="left:' + q[0] + '%;top:' + q[1] + '%"' + (p.x != null ? pinAttrs(p.t, p.z, f1(p.x), f1(p.y)) : '') + '>' +
         disc(p.n, p.c) + (p.lab && v !== 'z' ? '<em>' + esc(p.lab) + '</em>' : '') + '</span>';
     });
     h = h.replace('</svg>', co.join('') + '</svg>');
@@ -610,9 +639,9 @@
     if (n === hotN && !force) return; hotN = n;
     document.querySelectorAll('.hq .hot').forEach(function (x) { x.classList.remove('hot'); });
     var hq = document.querySelector('.hq'); if (hq) hq.classList.toggle('hq-hot', !!n);
-    if (n) document.querySelectorAll('.hq [data-n="' + n + '"]').forEach(function (x) { x.classList.add('hot'); });
+    if (n) document.querySelectorAll(n.split(' ').map(function (i) { return '.hq [data-n="' + i + '"], .hq [data-m~="' + i + '"]'; }).join(', ')).forEach(function (x) { x.classList.add('hot'); });   // (a mark for several steps: "2 3")
   }
-  document.addEventListener('mouseover', function (e) { if (drag) return; var el = e.target.closest && e.target.closest('.hq [data-n]'); hot(el ? el.dataset.n : null); });
+  document.addEventListener('mouseover', function (e) { if (drag) return; var el = e.target.closest && e.target.closest('.hq [data-n]'); hot(el ? el.dataset.m || el.dataset.n : null); });
 
   // ------------------------------------------------------------------ your game files (jj Snapshot): done, in your log, progress
   function parseLua(src) {
