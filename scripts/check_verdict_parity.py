@@ -362,6 +362,11 @@ def main():
                           ('gx.json has another list (run scripts/best_gear.py)', json.load(open(os.path.join(PUB, 'item', 'data', 'gx.json'))).get('e')),
                           ('jj Gear\'s Data.lua has another list (make it with scripts/jjgear/build_gear.py)', [int(i) for i in re.findall(r'\[(\d+)\]', dl.group(1))] if dl else None)):
             if got != fx: print('FAIL data: effects no score counts: ' + what); sys.exit(1)
+        # Season of Discovery's rune items are still in the game's files, not in WoW Forever: none in the gear file (Libram of Justice: 23 Dec)
+        page = open(os.path.join(PUB, 'gear-upgrades', 'index.html'), encoding='utf-8').read()
+        db = json.loads(gzip.decompress(open(os.path.join(PUB, 'data', re.search(r'data-src="/data/(gear-[0-9a-f]+\.bin)"', page).group(1)), 'rb').read()))
+        old = effect_items.season() & {x['i'] for x in db['items']}
+        if old: print('FAIL data: season items in the gear file (scripts/gear_rows.py with "drop"): %s' % sorted(old)[:8]); sys.exit(1)
         addon = addon_rows(src, CS)
     n, bad, why, opened = 0, 0, collections.Counter(), 0
     pairs = collections.Counter({'with a partner': 0, 'alone': 0, 'a two-hander against a pair half on': 0})   # (one hand against two)

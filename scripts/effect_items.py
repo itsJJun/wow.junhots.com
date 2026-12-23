@@ -18,11 +18,17 @@ def effect(line):
     return lo.startswith('use:') or lo.startswith('chance on hit:') or (lo.startswith('equip:') and bool(PCT.search(lo) or any(w in lo for w in WORDS)))
 
 
+def season():
+    """Season of Discovery's rune items: still in the game's files, not in WoW Forever (the website's list)."""
+    f = os.path.join(REPO, 'scripts/data/season-items.json')
+    return set(json.load(open(f))) if os.path.exists(f) else set()
+
+
 def ids():
-    out = []
+    out = []; gone = season()
     for f in sorted(glob.glob(os.path.join(REPO, 'public/item/data/i[0-9]*.json'))):
         for x in json.load(open(f, encoding='utf-8')).values():
-            if x.get('c') not in (2, 4) or not x.get('inv') or x['inv'] in (4, 18, 19, 24, 27): continue
+            if x['id'] in gone or x.get('c') not in (2, 4) or not x.get('inv') or x['inv'] in (4, 18, 19, 24, 27): continue
             # (nofx: the page leaves the effect's line out, a number in it can't be filled in: Hand of Justice; a relic is
             #  its effect and nothing else)
             lines = [t[0] for t in x.get('tt') or []]
