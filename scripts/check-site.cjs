@@ -4,6 +4,7 @@
 //   node scripts/check-site.cjs            serves public/ itself and checks it
 //   BASE=https://wow.junhots.com/ node scripts/check-site.cjs   checks a running site instead
 // Checks (each one is a bug Jun hit):
+//   address  the site's address is set once, in site.json: jobs, the Worker's route and every built page agree (23 Dec)
 //   errors   every page opens with no script errors and no missing file (pictures in its styles too)
 //   reload   "Load game files" works again and again without refreshing the page (3 Dec, 4 Dec x2):
 //            on EVERY page with the menu: close it, reopen it with the button, Pick WTF folder (3 times, newer files each
@@ -354,6 +355,30 @@ print(json.dumps([
     const want = JSON.stringify([['sold'], ['cheaper'], ['sold'], ['relist'], ['part'], ['out']]);
     JSON.stringify(JSON.parse(got)) === want ? ok('sold', 'price job sold_units', 'other "of the X" copies never hide a sale; same copy = cheaper / relist; part; out')
       : fail('sold', 'price job sold_units', got + ' (want ' + want + ')');
+  }
+
+  // ---- address: the site's address is set once, in site.json (23 Dec), so a move to another address is a small change ----
+  // Scripts and jobs read it there; the Worker's route and every address in the built pages must be the same one.
+  {
+    console.log('address: set once, in site.json');
+    const REPO = path.join(ROOT, '..'), read = f => fs.readFileSync(path.join(REPO, f), 'utf8'), bad = [];
+    const site = JSON.parse(read('site.json')).url, host = new URL(site).host;
+    if (site !== 'https://' + host) bad.push('site.json: want https://<host> and nothing after it, got ' + site);
+    if (!read('wrangler.jsonc').includes('{ "pattern": "' + host + '", "custom_domain": true }')) bad.push('wrangler.jsonc: no route for ' + host);
+    // code and jobs: no address of ours typed in (whole-line comments may name it)
+    const walkA = d => fs.readdirSync(path.join(REPO, d), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walkA(d + '/' + e.name) : /\.(js|cjs|mjs|py|yml)$/.test(e.name) ? [d + '/' + e.name] : []);
+    const typed = new RegExp('https?://' + host.replace(/\./g, '\\.') + '(?![\\w.-])');
+    for (const f of [...walkA('src'), ...walkA('scripts'), ...walkA('.github/workflows')])
+      read(f).split('\n').forEach((l, i) => { if (typed.test(l) && !/^\s*(#|\/\/|\*)/.test(l)) bad.push(f + ':' + (i + 1) + ': the address is typed in, read site.json instead'); });
+    // the built pages: canonical and link preview addresses, the page list, robots.txt
+    let n = 0;
+    const own = (f, got) => { n++; if (got !== site && !got.startsWith(site + '/')) bad.push(f + ': ' + got + ' is not on ' + site); };
+    const pages = fs.readdirSync(ROOT, { withFileTypes: true }).filter(e => e.isDirectory() && fs.existsSync(path.join(ROOT, e.name, 'index.html'))).map(e => e.name + '/index.html').concat('index.html');
+    for (const f of pages) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/<link rel="canonical" href="([^"]*)"|<meta property="og:(?:url|image)" content="([^"]*)"/g)) own('public/' + f, m[1] || m[2]);
+    for (const m of read('public/sitemap.xml').matchAll(/<loc>([^<]*)</g)) own('public/sitemap.xml', m[1]);
+    const sm = /^Sitemap: (.*)$/m.exec(read('public/robots.txt')); own('public/robots.txt', sm ? sm[1] : '(no Sitemap line)');
+    if (n < 1000) bad.push('only ' + n + ' addresses found in the pages and the page list');
+    bad.length ? fail('address', 'whole site', bad.length + ' wrong: ' + bad.slice(0, 8).join('; ')) : ok('address', 'whole site', n + ' addresses in the pages, all on ' + site);
   }
 
   // ---- brand: the site is jjWoW and the addons are "jj X" (Jun 21 Dec: "jjWoW", to match jjPoE2 and jjTrader) ----

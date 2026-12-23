@@ -75,9 +75,10 @@ from array import array
 from concurrent.futures import ThreadPoolExecutor
 
 import deals   # keeps score of the deals on /vendor-flips/
+from site_url import SITE as SITE_URL   # site.json
 
 RULESET = 1
-SITE = 'https://wow.junhots.com/api/admin/bliz'
+SITE = SITE_URL + '/api/admin/bliz'
 HERE = os.path.dirname(os.path.abspath(__file__))
 DAYS = 14
 LAST_DAYS = 30      # the last price of an item nobody lists any more is kept this long (jj Market says it with its age)

@@ -18,7 +18,8 @@ import datetime, html, importlib.util, io, json, os, re, shutil, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public')
 SRC = os.environ.get('WF_SRC', '/mnt/project-files')
-SITE = 'https://wow.junhots.com'
+with open(os.path.join(REPO, 'site.json'), encoding='utf-8') as _f:   # the site's address, set in one place
+    SITE = json.load(_f)['url'].rstrip('/')
 SITE_NAME = 'jjWoW'
 HOTS = 'https://junhots.com'
 SOCIAL = [('Twitch', 'https://www.twitch.tv/junhots_'), ('YouTube', 'https://www.youtube.com/@junhots'), ('Twitter', 'https://x.com/junhots_')]

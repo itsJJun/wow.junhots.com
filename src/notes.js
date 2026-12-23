@@ -128,7 +128,8 @@ export async function refreshNotes(env) {
   await env.WOW.put('notes:try', String(Date.now()), { expirationTtl: 7200 });
   const had = await env.WOW.get('notes', 'json');
   // nothing stored yet: start from the page's built-in copy, which knows when each class last changed further back
-  const old = had || await env.ASSETS.fetch(new Request('https://wow.junhots.com/data/notes.json')).then(r => r.json()).then(j => j.notes).catch(() => null);
+  // (ASSETS only looks at the path, so the host is a stand-in and does not follow the site's address)
+  const old = had || await env.ASSETS.fetch(new Request('https://assets.local/data/notes.json')).then(r => r.json()).then(j => j.notes).catch(() => null);
   const v = await fetchNotes(old), s = JSON.stringify(v);
   if (s !== JSON.stringify(had)) await env.WOW.put('notes', s);
   return v.days[0].d;

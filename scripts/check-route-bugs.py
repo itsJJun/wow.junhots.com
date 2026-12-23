@@ -51,10 +51,11 @@ def a_live_matches_main():
         return None
     import urllib.request, hashlib
     from live_html import as_merged
+    from site_url import SITE   # site.json
     want = as_merged(open(os.path.join(ROOT, 'public/level-route/index.html'), 'rb').read())
     import time
     for _ in range(int(os.environ.get('LIVE_TRIES', '20'))):   # (a deploy takes a minute or two after the merge)
-        got = urllib.request.urlopen(urllib.request.Request('https://wow.junhots.com/level-route/?v=%d' % time.time(), headers={'User-Agent': 'Mozilla/5.0 (route-live-check)'}), timeout=30).read()
+        got = urllib.request.urlopen(urllib.request.Request('%s/level-route/?v=%d' % (SITE, time.time()), headers={'User-Agent': 'Mozilla/5.0 (route-live-check)'}), timeout=30).read()
         got = as_merged(got)   # (without what Cloudflare adds)
         if hashlib.sha1(want).digest() == hashlib.sha1(got).digest():
             return []
