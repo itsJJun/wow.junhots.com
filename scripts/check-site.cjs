@@ -4255,12 +4255,12 @@ print(json.dumps([
   // ---- share: what a link shows when it is shared (23 Dec: 36 days old screenshots, one of an empty page, and words about how the pages worked in November) ----
   console.log('share: every page has its own link picture, 1200 by 630, and words that fit');
   { const { CARDS } = require('./og.cjs'), jpg = f => { const b = fs.readFileSync(f); for (let i = 2; i < b.length;) { const m = b[i + 1], n = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return b.readUInt16BE(i + 7) + 'x' + b.readUInt16BE(i + 5); i += 2 + n; } return ''; };
-    const none = ['about', 'admin', 'level-route'];   // (site pages: the logo; the route's page is changed by its own pull requests)
+    const none = ['about', 'admin'];   // (site pages: the logo)
     const pages = fs.readdirSync(ROOT).filter(d => fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];
     for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', im = g(/property="og:image" content="https:\/\/wow\.junhots\.com([^"?]*)/), ds = g(/name="description" content="([^"]*)/);
       if (!im || !fs.existsSync(path.join(ROOT, im)) || jpg(path.join(ROOT, im)) !== '1200x630' || fs.statSync(path.join(ROOT, im)).size > 3e5) bad.push(d + ': no picture, not 1200 by 630, or over 300 KB (WhatsApp drops it) ' + im);
       else if (!none.includes(d) && (im !== `/assets/og/${d}.jpg` || !CARDS[d])) bad.push(d + ': shows ' + im + ' (add it to scripts/og.cjs)');
-      if (d !== 'level-route' && (ds.length < 10 || /…|Auctionator|Horde players/.test(ds) || ds !== g(/property="og:description" content="([^"]*)/))) bad.push(d + ': words "' + ds.slice(0, 90) + '"'); }
+      if (ds.length < 10 || /…|Auctionator|Horde players/.test(ds) || ds !== g(/property="og:description" content="([^"]*)/)) bad.push(d + ': words "' + ds.slice(0, 90) + '"'); }
     bad.length ? bad.forEach(b => fail('share', '/' + b.split(':')[0] + '/', b)) : ok('share', '/', pages.length + ' pages'); }
 
   // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----

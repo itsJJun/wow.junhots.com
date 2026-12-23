@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Level route: less running back for quests you skipped",
+    "text": "When quests behind you are still open, the page now compares whole trips and takes the shorter one. Each stop on that trip says Catch-up 1, 2, 3, in the order you go. The parts of a route show as equal tiles, and Coming up lists only stops where you still have something to do. If a new version of your route drops early quests, one line tells you which.",
+    "link": "/level-route/",
+    "linkText": "See your route"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "new",
     "title": "Level route: every quest at the level you really are",
     "text": "The level on each stop is now the one your quests and kills really give you, so you never reach a quest giver too early. All 56 routes were worked out again and are about 14 hours shorter to level 60 on average, by our reckoning; XP per kill and time per kill are still estimates until we measure them. Quest parts found only inside a dungeon now have their step on that visit. Download jj Guide again to get the new routes in game.",

@@ -10,6 +10,8 @@
 //   - a hand-in on the trip keeps its objective stop: a quest your game files say isn't finished has an objective
 //     line of it on the trip before its hand-in (Jun 5 Dec in Moonglade, A Reliquary of Purity: its Silithus stop was
 //     cut and the hand-in said "do it first"; "i really need to not have this issue")
+//   - the page knows two orders for the trip (nearest stop first, or the route's own) and must keep the one with less travel
+//     (more than a minute more is a break; 23 Dec, Orc Warlock 52 at Dalaran: 77 minutes)
 //   mode oldsave: a Junhots Guide save made on older line numbers (every line done up to here, shifted a few lines)
 //   is synced on top of the game file, then every rule again
 //   - a dungeon only once you have its pickups on the trip, wherever they are (that you can take by then)
@@ -43,6 +45,15 @@ const HOOK = `
     },
     dump: function () { if (!pick || !skipStop) return ''; var L = [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; });
       var sim = tripSim(L); return 'simbad ' + sim.bad + '\\n' + L.map(function (st, k) { return (k + 1) + ' ' + st.title + (stDun(st) ? ' [' + stDun(st) + ']' : '') + ' ' + sim.lines[k].map(function (s) { return s.t[0] + s.q; }).join(','); }).join('\\n'); },
+    // the whole trip's travel as drawn (from where you stand, stop by stop, to where you left off) in the order the page kept,
+    // and in the other order; when one order leaves stops out, the two orders of the same stops
+    orders: function () {
+      if (!pick || !skipStop || !NEARF || !snap || !snap.where || snap.where.wx == null) return null;
+      var C = function () { return NEARF ? NEARF.kept ? NEARF.near : NEARF.route : null; }, W = function () { var q = [hereStop].concat(catchNext()).filter(function (x, i, l) { return x && x !== skipStop && l.indexOf(x) === i; }); return { c: C(), n: q.length, t: orderSecs(q, [], snap.where, skipStop)[0] }; };
+      var a = W(); if (Math.abs(NEARF.near - NEARF.route) <= 60) return [a.t, a.t];
+      var k = 'lr.nearf.' + R.id, m0 = ls.get(k), m = JSON.parse(m0), n = Object.keys(m.m).pop(); m.m[n] = !NEARF.kept; ls.set(k, JSON.stringify(m)); render();
+      var b = pick && skipStop ? W() : a; ls.set(k, m0); render(); if (b.c == null) return [a.t, a.t];
+      return a.n === b.n ? [a.t, Math.min(a.t, b.t)] : [a.t, a.t + Math.min(0, b.c - a.c)]; },
     // the rules, on the trip back as the page draws it
     rules: function () {
       var L0 = pick && skipStop ? [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }) : [];   // (no trip back: the route ahead is still checked)
@@ -114,7 +125,7 @@ const srv = http.createServer((q, r) => {
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const PORT = srv.address().port;
   const b = await chromium.launch();
   const ids = fs.readdirSync(D + 'routes').filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && FILT.split(',').some(x => f.includes(x))).map(f => f.replace('.json', ''));
-  let nPos = 0, nTrip = 0, nStops = 0, bad = [], errs = []; const t0 = Date.now();
+  let nPos = 0, nTrip = 0, nStops = 0, nOrd = 0, nSlow = 0, secs0 = 0, bad = [], errs = []; const t0 = Date.now();
   const worker = async (list) => {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } });
     await ctx.route('**/level-route/', async rt => { let s = fs.readFileSync(process.env.PAGE || path.join(PUB, 'level-route', 'index.html'), 'utf8');   // (from disk: a fetch through the test server could reset under load, CI 5 Dec)
@@ -148,6 +159,9 @@ const srv = http.createServer((q, r) => {
         await p.evaluate(([d, l, L, a, o]) => window.__lrT.set(d, l, L, a, o), [[...done], [...log], lvl, where, old]); nPos++;
         const r = await p.evaluate(() => window.__lrT.rules());
         if (r.n) { nTrip++; nStops += r.n; }
+        const od = r.n ? await p.evaluate(() => window.__lrT.orders()) : null;
+        if (od) { nOrd++; secs0 += od[0]; if (od[1] < od[0] - 60) { nSlow++; r.bad.push(['the slower order of the trip kept', Math.round(od[0] / 60) + ' min of travel, the other order ' + Math.round(od[1] / 60)]); } }
+        if (process.env.TRIPLOG && od) fs.appendFileSync(process.env.TRIPLOG, [id, i, mode, r.n, Math.round(od[0]), Math.round(od[1])].join(' ') + '\n');
         if (process.env.DUMP && r.bad.length) console.log('\n' + id + ' ' + i + ' ' + mode + '\n' + await p.evaluate(() => window.__lrT.dump()));
         r.bad.forEach(x => bad.push([id, 'step ' + i + ' lv ' + lvl, mode + (mode === 'elsewhere' ? ' (at step ' + where + ')' : ''), x[0], x[1]]));
       }
@@ -157,6 +171,7 @@ const srv = http.createServer((q, r) => {
   };
   const per = Math.ceil(ids.length / W); await Promise.all(Array.from({ length: W }, (_, k) => worker(ids.slice(k * per, (k + 1) * per))));
   console.log('\nroutes ' + ids.length + ' places ' + nPos + ' with a trip back ' + nTrip + ' trip stops checked ' + nStops + ' in ' + Math.round((Date.now() - t0) / 1000) + ' s');
+  console.log('trips with two orders to choose from ' + nOrd + ', travel ' + (secs0 / 3600).toFixed(1) + ' h, slower one kept ' + nSlow);
   const kinds = {}; bad.forEach(x => { kinds[x[3]] = (kinds[x[3]] || 0) + 1; });
   console.log('BREAKS ' + bad.length + ' ' + JSON.stringify(kinds));
   bad.slice(0, +(process.env.SHOW || 40)).forEach(x => console.log('  ' + x.join(' | ')));
