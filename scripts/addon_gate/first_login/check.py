@@ -28,10 +28,26 @@ def ours(name):
 
 
 def judge(log):
-    """[(kind, who and what)] of one scene's log."""
-    out, box, btn, chat = [], {}, {}, []
+    """[(kind, who and what)] of one scene's log. What changes at one moment is put in place first and compared then: a
+    window and the button beside it move together, and the log names them in any order."""
+    out, box, btn, chat, moved = [], {}, {}, [], set()
+
+    def compare():
+        for name in moved & set(box):
+            r = box[name]
+            for o, b in box.items():
+                w = min(r[0] + r[2], b[0] + b[2]) - max(r[0], b[0])
+                h = min(r[1] + r[3], b[1] + b[3]) - max(r[1], b[1])
+                if o != name and w > 14 and h > 6 and (ours(o) or ours(name)):   # (14: the empty margin round our windows)
+                    out.append(('over', ' '.join(sorted((o, name)))))
+        moved.clear()
+
+    now = None
     for e in log:
         k, t = e['kind'], e['text']
+        if e['t'] != now:
+            compare()
+            now = e['t']
         m = re.match(r'(\S+) \[(UIParent|minimap)\] (-?\d+),(-?\d+) (\d+)x(\d+)', t)
         if k == 'chat':
             chat.append((e['who'], t))
@@ -48,12 +64,9 @@ def judge(log):
             # (the game's own big windows cover what they cover; a layer over the whole screen is no window)
             if name in ('WorldMapFrame', 'MerchantFrame') or r[2] * r[3] > 0.6 * SCREEN:
                 continue
-            for o, b in box.items():
-                w = min(r[0] + r[2], b[0] + b[2]) - max(r[0], b[0])
-                h = min(r[1] + r[3], b[1] + b[3]) - max(r[1], b[1])
-                if o != name and w > 14 and h > 6 and (ours(o) or ours(name)):   # (14: the empty margin round our windows)
-                    out.append(('over', ' '.join(sorted((o, name)))))
             box[name] = r
+            moved.add(name)
+    compare()
     names = sorted(btn)
     for i, a in enumerate(names):
         for b in names[i + 1:]:   # (where they end up: some move two seconds after login)
@@ -106,7 +119,7 @@ def known_faults(set_dir, path=None):
         p = [x.strip() for x in ln.split('#')[0].split('|')]
         if p == ['']:
             continue
-        if len(p) != 3 or not (num(p[2]) or p[2] in ('?', 'stays')):   # (? = no version set yet, stays = agreed as it is)
+        if len(p) != 3 or not (num(p[2]) or p[2] in ('?', 'stays') or p[2].startswith('stays on ')):   # (? = no version set yet, stays = agreed as it is, stays on X, Y = on these screens only: busy/check.py)
             bad.append(ln.strip())
             continue
         known[p[0]] = (p[1], p[2])
@@ -122,7 +135,7 @@ def gate(rep, set_dir, name):
         rep.warn(f'first login: {KNOWN}: "{ln}" needs its addon and version')
     found = {}
     for s, k, t in play(set_dir):
-        if k == 'broken' or re.search(r'(?<![A-Za-z])' + re.escape(name), t):
+        if k == 'broken' or re.search(r'(?<![A-Za-z])' + re.escape(name), t) or known.get(t, ('',))[0] == name:   # (or it has to fix it)
             found.setdefault((k, t), []).append(s)
     for (k, t), scenes in sorted(found.items()):
         text = f'first login ({", ".join(scenes)}): {t}' + (f' {WORDS[k]}' if k in ('over', 'one spot') else '' if k in ('chat', 'broken', 'LUA') else f' ({k} by itself)')

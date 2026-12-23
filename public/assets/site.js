@@ -525,6 +525,14 @@
   ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (n) {
     addEventListener(n, function h(e) { if (n === 'scroll' && document.documentElement.scrollTop < 8) return; touched = true; removeEventListener(n, h, true); }, { capture: true, passive: true });
   });
+  // A list with nothing in it says why and offers the way back (23 Dec). o: q = what was typed, n = how many match it without the filters,
+  // one / many = "item" / "items", like = "named like", show = drop the filters but keep the search, all = clear everything
+  window.wsNone = function (el, o) {
+    var q = (o.q || '').trim(), n = q ? o.n || 0 : 0, b = function (t) { return ' <button type="button" class="ws-lk">' + t + '</button>'; }, Q = ' ' + (o.like || 'named like') + ' “' + esc(q) + '”.';
+    el.classList.add('ws-none'); el.setAttribute('role', 'status');
+    el.innerHTML = n ? 'Your filters hide ' + n.toLocaleString('en-US') + ' ' + (n === 1 ? o.one : o.many) + Q + b(n === 1 ? 'Show it' : 'Show them') : q ? 'No ' + o.one + Q + b('Show everything') : 'Nothing matches these filters.' + b('Show everything');
+    el.lastChild.onclick = n ? o.show : o.all;
+  };
   window.wsNoPx = function (draw, calm) { pxPart = draw; pxCalm = !!calm; var x = prices(house()); if (x.st === 'off' || (x.st === 'wait' && x.slow)) pxShow(x); };
   function whole(t) {   // a cut answer is no answer
     var head = /^#\d+,\d+(?:,(\d+))?/.exec(t || ''), n = head ? (t.match(/\ni,/g) || []).length : 0;
@@ -900,6 +908,56 @@
     });
     if (!ahHere) ahFed();
   }
+
+  // Phones and tablets (board, 23 Dec: "the answer comes before the settings"): what you pick first stays, the other settings fold into one line, "Filters",
+  // that says what is on. In the page: <button class="ws-fb" data-none="words when nothing is on"><b>Filters</b><span></span></button>; all that follows it in the same box folds (.ws-stay doesn't; in a list's filter box, the rows under it too).
+  // data-say on a setting = its words ({v} = its value or label): a box or button speaks while it is on, a select or number away from data-def (or
+  // its first value), a group of buttons names the lit ones unless that is the first or data-def (data-say-first: the first too; data-say-all: unless all are lit). Wider screens show it all.
+  // "How it works" (.ws-how) opens the page's steps the same way.
+  function lit(b) { return b.getAttribute('aria-pressed') === 'true' || b.classList.contains('on') || b.classList.contains('has'); }
+  function words(el) {
+    if (el.closest('[hidden]') || (el.dataset.sayIf && !($(el.dataset.sayIf) || {}).value)) return '';
+    var t = el.dataset.say || '{v}', v = '';
+    if (el.type === 'checkbox') return el.checked ? t : '';
+    if (el.tagName === 'BUTTON') return lit(el) ? t.replace('{v}', el.textContent.trim()) : '';
+    if (el.tagName === 'SELECT') { if (el.selectedIndex < 0 || el.value === (el.dataset.def || (el.options[0] || {}).value)) return ''; v = el.options[el.selectedIndex].text; }
+    else if (el.tagName === 'INPUT') { if (!el.value || el.value === el.dataset.def) return ''; v = el.value; }
+    else {
+      var bs = [].slice.call(el.querySelectorAll('button')), on = bs.filter(lit), name = function (b) { var c = b.cloneNode(true); [].forEach.call(c.querySelectorAll('.n, small, i'), function (x) { x.remove(); }); return c.textContent.trim(); };
+      if (!on.length || ('sayAll' in el.dataset ? on.length === bs.length : on[0] === bs[0] && !('sayFirst' in el.dataset))) return '';
+      if (on[0].dataset.v && on[0].dataset.v === el.dataset.def) return '';
+      v = on.map(name).join(', ');
+    }
+    return t.replace('{v}', /^\{v\}/.test(t) || !/^[A-Z][a-z]/.test(v) ? v : v.charAt(0).toLowerCase() + v.slice(1));
+  }
+  function foldLine() {
+    var h = $('.ws-how'), b = $('.ws-fb'); if (h) h.setAttribute('aria-expanded', document.documentElement.classList.contains('ws-how-on')); if (!b) return;
+    var l = [].slice.call((b.closest('.hq-flt') || b.parentNode).querySelectorAll('[data-say]')).filter(function (el) { return b.compareDocumentPosition(el) & 4; }).map(words).filter(Boolean), t = l.join(' · ') || b.dataset.none || '', s = b.querySelector('span');
+    if (s.textContent !== t) s.textContent = t;
+    b.setAttribute('aria-expanded', document.documentElement.classList.contains('ws-fold-on'));
+  }
+  (function () {
+    // what you opened is open again on your next visit to that page
+    var foldKey = function (c) { return c + ':' + location.pathname.split('/')[1]; };
+    ['ws-fold-on', 'ws-how-on'].forEach(function (c) { if (ls.get(foldKey(c)) === '1') document.documentElement.classList.add(c); });
+    var foldQ = 0, foldAsk = function () { if (!foldQ) foldQ = requestAnimationFrame(function () { foldQ = 0; foldLine(); }); };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.ws-fb, .ws-how'); if (!b) return;
+      var c = b.classList.contains('ws-fb') ? 'ws-fold-on' : 'ws-how-on', on = document.documentElement.classList.toggle(c);
+      b.setAttribute('aria-expanded', on); ls.set(foldKey(c), on ? '1' : '0');
+    });
+    // the Level route's race, class, spec and start: one line once the site knows your character, open before that (its first step)
+    var routeYou = function () {
+      var pk = /^\/level-route\//.test(location.pathname) && $('#you > .pick'), st = pk && $('.wf-head > .wf-start'); if (!pk || $('.ws-fb', pk)) return;
+      ['race', 'cls', 'spec'].forEach(function (i) { var e = $('#' + i); if (e) { e.dataset.say = ''; e.dataset.def = '-'; } });
+      pk.insertAdjacentHTML('afterbegin', '<button type="button" class="ws-fb"><b>You</b><span></span></button>');
+      if (st) st.insertAdjacentHTML('beforebegin', '<button type="button" class="ws-how" aria-expanded="false">How it works</button>');
+      var c = window.WFCHAR ? WFCHAR.get() : {}; if (!c.cls && !ls.get(foldKey('ws-fold-on'))) document.documentElement.classList.add('ws-fold-on');
+      var sb = $('#startBtn'), nb = $('#nbody'); if (sb && nb && matchMedia('(max-width: 899px)').matches) nb.after(sb);   // (three buttons broke into two rows before the first task)
+    };
+    var foldGo = function () { routeYou(); foldLine(); ['input', 'change', 'click'].forEach(function (t) { document.addEventListener(t, foldAsk); }); new MutationObserver(foldAsk).observe($('.ws-main') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', foldGo); else foldGo();
+  })();
 
   // Load again after /reload in game: browsers send no change event when the file picked is the same one as last time,
   // so a second load did nothing until the page was refreshed (Jun, 3 Dec). Clear a file input as its picker opens.
@@ -1658,4 +1716,32 @@
     });
   }
   document.addEventListener('mouseover', fit); document.addEventListener('focusin', fit); document.addEventListener('click', fit);
+})();
+// "Back" lands where you were (23 Dec). The lists are drawn after the page has loaded, so the browser put you back near the top.
+// Kept for this tab only: the link you followed and how high it stood, else the scroll. The Level route has its own.
+(function () {
+  if (location.pathname.indexOf('/level-route') === 0) return;
+  var K = function () { return 'ws-back:' + location.pathname + location.search + location.hash; }, link = null, more = 0;
+  var same = function (h) { return [].filter.call(document.querySelectorAll('a[href]'), function (a) { return a.getAttribute('href') === h; }); };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]'); if (e.target.closest && e.target.closest('.hq-more[data-more]')) more++;
+    if (a && !a.closest('nav, .ws-side')) { var h = a.getAttribute('href'); link = { h: h, i: same(h).indexOf(a), t: Math.round(a.getBoundingClientRect().top) }; }
+  }, true);
+  addEventListener('pagehide', function () {
+    try { if (scrollY > 40) sessionStorage.setItem(K(), JSON.stringify({ y: Math.round(scrollY), l: link, m: more })); else sessionStorage.removeItem(K()); } catch (e) {}
+  });
+  addEventListener('pageshow', function (e) { if (e.persisted) link = null; });
+  var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}, was = null;
+  if (nav.type !== 'back_forward') return;
+  try { was = JSON.parse(sessionStorage.getItem(K())); } catch (e) {} if (!was) return;
+  var t0 = Date.now(), at = 0, off = false, stop = function () { off = true; };
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (n) { addEventListener(n, stop, { once: true, passive: true }); });
+  (function go() {
+    var now = Date.now(); if (off || now - t0 > 9000 || (at && now - at > 2500)) return;
+    var l = was.l, a = l && l.t > -50 && l.t < innerHeight + 50 && same(l.h)[l.i], d;
+    if (more < was.m) { var b = document.querySelector('.hq-more[data-more]'); if (b) b.click(); }
+    if (a && a.getClientRects().length) { d = Math.round(a.getBoundingClientRect().top) - l.t; if (d) scrollBy({ top: d, behavior: 'instant' }); if (!at) at = now; }
+    else if ((!l || now - t0 > 5000) && document.documentElement.scrollHeight >= was.y + innerHeight) { if (Math.abs(scrollY - was.y) > 1) scrollTo({ top: was.y, behavior: 'instant' }); if (!at) at = now; }
+    setTimeout(go, at ? 120 : 60);
+  })();
 })();

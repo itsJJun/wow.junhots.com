@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""All jj addons together in the busy moments (board 23 Dec; built by the jj Pets thread): check.py SET_DIR
+"""All jj addons together in the busy moments (board 23 Dec; built by the jj Pets thread): check.py SET_DIR [walk ...]
 
-play.py opens 26 moments (moments.py: auction house, trainers, vendor, mailbox, bags, character, spellbook, talents,
-professions, world map, a dungeon fight) on six screens side by side: 16:9 and 4:3 at UI scale 100%, 65% and 115%.
-Fails when a jj window lies over another window or a piece of the game's screen, stands off the screen, cuts its words, or
-two addons say the same words at once; judge.py says what counts and what does not.
+play.py plays five walks, each on six screens (16:9 and 4:3 at UI scale 100%, 65% and 115%):
+  busy             level 20: auction house, trainers, vendor, mailbox, bags, character, spellbook, talents, professions,
+                   world map, a dungeon fight (26 moments)
+  orc, human       the first ten minutes of a new character: quest, loot, death, level, reward, trainer, vendor
+  warrior, priest  the second evening of a level 60 with every quest done
+Fails when a jj window lies over another window or a piece of the game's screen, stands off the screen, cuts its words, two
+addons say the same words at once, or (new character, level 60) the addons send the player two ways; judge.py says what counts.
 
 Faults their owner knows of stand in a file kept by hand, not in the repo (KNOWN; JUNHOTS_BUSY_KNOWN names another), as in
-first_login/check.py:   kind A B | addon folder | version it must be gone in   (? = no version set yet, stays = agreed as it is)
+first_login/check.py:   kind A B | addon folder | version it must be gone in
+(? = no version set yet, stays = agreed as it is, stays on 4:3, 1080p at 115% = agreed on these screens, a fault on the others)
 
-gate.py runs it with --set (the build under test in place of the set's own) and reports what involves that addon."""
+gate.py runs it with --set (the build under test in place of the set's own) and reports what involves that addon: the busy
+walk always, the other four when it is jj Guide, jj Travel or jj Gear (GUIDES), the ones that lead the player."""
 import json, os, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE)); sys.dont_write_bytecode = True
@@ -20,39 +26,47 @@ from first_login.check import known_faults
 KNOWN = os.environ.get('JUNHOTS_BUSY_KNOWN') or '/mnt/project-files/addon-gate/tools/busy/known.txt'
 SCREENS = {'1365x768': '1080p/1440p', '2100x1181': '1080p at 65%', '1187x668': '1080p at 115%',
            '1024x768': '4:3', '1575x1181': '4:3 at 65%', '890x668': '4:3 at 115%'}
-WORDS = {'over': 'one lies over the other', 'off': 'stands off the screen', 'cut': 'words do not fit', 'twice': 'both say the same words at once'}
+WALKS = ('busy', 'orc', 'human', 'warrior', 'priest')
+GUIDES = ('JunhotsGuide', 'JunhotsTravel', 'JunhotsGear')
+WORDS = {'over': 'one lies over the other', 'off': 'stands off the screen', 'cut': 'words do not fit', 'twice': 'both say the same words at once',
+         'lost': 'is gone while the Guide sends you somewhere'}
 
 
 class Played:
     """found: {fault as known.txt names it: {screen: [(moment, details)]}}, broken: [texts], errors: [(addon, error)],
     moments: how many, clean: how many of them add no fault to what is there all the time."""
 
-    def __init__(self, set_dir):
+    def __init__(self, set_dir, walks=WALKS):
         self.found, self.broken, self.errors, names, dirty = {}, [], [], set(), set()
-        tmp, run = tempfile.mkdtemp(prefix='busy-'), []
-        env = {k: v for k, v in os.environ.items() if k not in ('SHOT', 'MOMENT')}
+        tmp = tempfile.mkdtemp(prefix='busy-')   # (TMPDIR of the runs too: what the evening before saved goes with it)
+        env = {k: v for k, v in os.environ.items() if k not in ('SHOT', 'MOMENT', 'YESTERDAY')}
+
+        def play(job):
+            walk, size = job
+            out = os.path.join(tmp, f'{walk}-{size}.json')
+            p = subprocess.run([sys.executable, os.path.join(HERE, 'play.py'), os.path.abspath(set_dir), size, out],
+                               env=dict(env, WALK=walk, TMPDIR=tmp), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if p.returncode or not os.path.exists(out):
+                return walk, size, None, p.stdout
+            with open(out) as f:
+                return walk, size, json.load(f), ''
         try:
-            for size in SCREENS:
-                out = os.path.join(tmp, size + '.json')
-                run.append((size, out, subprocess.Popen(
-                    [sys.executable, os.path.join(HERE, 'play.py'), os.path.abspath(set_dir), size, out], env=env,
-                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)))
-            for size, out, p in run:
-                txt = p.communicate()[0]
-                if p.returncode or not os.path.exists(out):
-                    self.broken.append(f'{SCREENS[size]}: did not play to the end: {txt[-600:]}')
-                    continue
-                with open(out) as f:
-                    d = json.load(f)
-                names |= {m['name'] for m in d['moments']}
-                self.errors += [tuple(e) for e in d['errors'] if tuple(e) not in self.errors]
-                faults = judge.faults(d)
-                always = {(k, n) for moment, k, n, _ in faults if moment.startswith('0 ')}
-                dirty |= {moment for moment, k, n, _ in faults if (k, n) not in always}
-                for moment, k, n, text in faults:
-                    self.found.setdefault(judge.key(k, n), {}).setdefault(SCREENS[size], []).append((moment, text))
+            with ThreadPoolExecutor(6) as pool:
+                played = list(pool.map(play, [(w, s) for w in walks for s in SCREENS]))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+        for walk, size, d, txt in played:
+            if d is None:
+                self.broken.append(f'{walk}, {SCREENS[size]}: did not play to the end: {txt[-600:]}')
+                continue
+            tag = '' if walk == 'busy' else walk + ' '
+            names |= {tag + m['name'] for m in d['moments']}
+            self.errors += [tuple(e) for e in d['errors'] if tuple(e) not in self.errors]
+            faults = judge.faults(d)
+            always = {(k, n) for moment, k, n, _ in faults if moment.startswith('0 ')}
+            dirty |= {tag + moment for moment, k, n, _ in faults if (k, n) not in always}
+            for moment, k, n, text in faults:
+                self.found.setdefault(judge.key(k, n), {}).setdefault(SCREENS[size], []).append((tag + moment, text))
         self.moments, self.clean = len(names), len(names - dirty)
 
 
@@ -61,54 +75,80 @@ def where(by_screen):
     return ['%s: %s' % (s, '; '.join(list(dict.fromkeys('%s (%s)' % x for x in at))[:3])[:200]) for s, at in by_screen.items()]
 
 
-def gate(rep, set_dir, name):
-    """gate.py's view: what involves the addon under test."""
+def screens(v):
+    """the screens "stays on ..." names, None = no such limit"""
+    return [x.strip() for x in v[len('stays on '):].split(',')] if v.startswith('stays on ') else None
+
+
+def parts(found, known):
+    """[(fault, {screen: moments}, known?)]: one agreed on some screens only is two, if it is on others too"""
+    out = []
+    for key, at in sorted(found.items()):
+        only = screens(known[key][1]) if key in known else None
+        if only is None:
+            out.append((key, at, key in known))
+            continue
+        for yes in (True, False):
+            some = {s: x for s, x in at.items() if (s in only) == yes}
+            if some:
+                out.append((key, some, yes))
+    return out
+
+
+def wrong_screens(known):
+    return [f'{k} | {" | ".join(v)}' for k, v in known.items() if set(screens(v[1]) or ()) - set(SCREENS.values())]
+
+
+def gate(rep, set_dir, name, walks=None):
+    """gate.py's view: what involves the addon under test, by name or as the one who has to fix it."""
+    walks = walks or (WALKS if name in GUIDES else WALKS[:1])
     known, late, bad = known_faults(set_dir, KNOWN)
-    for ln in bad:
-        rep.warn(f'busy moments: {KNOWN}: "{ln}" needs its addon and version')
+    for ln in bad + wrong_screens(known):
+        rep.warn(f'busy moments: {KNOWN}: "{ln}" needs its addon and version (or its screens)')
     mine = re.compile(r'(?<![A-Za-z])' + re.escape(name))
-    d = Played(set_dir)
+    d = Played(set_dir, walks)
     for t in d.broken:
         rep.err('busy moments: ' + t)
     for who, e in d.errors:
         if mine.search(who + ' ' + e):
             rep.err(f'busy moments: LUA {who} {e[:240]}')
-    for key, at in sorted(d.found.items()):
-        if not mine.search(key):
+    for key, at, ok in parts(d.found, known):
+        if not mine.search(key) and known.get(key, ('',))[0] != name:
             continue
         kind, _, who = key.partition(' ')
-        text = f'busy moments: {who}: {WORDS[kind]} [{key}]; ' + ' / '.join(where(at)[:2])
-        if key in known and key not in late:
+        text = f'busy moments: {who}: ' + (WORDS[kind] + ' ' if kind in WORDS else '') + f'[{key}]; ' + ' / '.join(where(at)[:2])
+        if ok and key not in late:
             rep.note(text + '; known, ' + due(known[key]))
         else:
-            rep.err(text + (f'; it was to be gone by {" ".join(known[key])}' if key in known else ''))
-    rep.note(f'busy moments: {d.moments} played on {len(SCREENS)} screens with all addons of the set')
+            rep.err(text + (f'; it was to be gone by {" ".join(known[key])}' if ok else f'; agreed only {known[key][1][6:]}' if key in known else ''))
+    rep.note(f'busy moments: {d.moments} played ({", ".join(walks)}) on {len(SCREENS)} screens with all addons of the set')
 
 
 def due(who):
-    return {'stays': 'agreed as it is', '?': f'{who[0]} has no version set for it yet'}.get(who[1], 'gone by ' + ' '.join(who))
+    return {'?': f'{who[0]} has no version set for it yet'}.get(who[1]) or ('agreed as it is' + who[1][5:] if who[1].startswith('stays') else 'gone by ' + ' '.join(who))
 
 
 def main():
-    set_dir = sys.argv[1]
+    set_dir, walks = sys.argv[1], sys.argv[2:] or WALKS
     known, late, wrong = known_faults(set_dir, KNOWN)
+    wrong += wrong_screens(known)
     if wrong:
-        print(f'FAIL {KNOWN}: "{wrong[0]}" needs its addon and version')
+        print(f'FAIL {KNOWN}: "{wrong[0]}" needs its addon and version (or its screens)')
         return 1
-    d = Played(set_dir)
+    d = Played(set_dir, walks)
     bad = len(d.broken) + len(d.errors)
     for t in d.broken:
         print('FAIL', t)
     for e in d.errors:
         print('FAIL LUA', *e)
-    for key, at in sorted(d.found.items()):
-        ok = key in known and key not in late
+    for key, at, ok in parts(d.found, known):
+        ok = ok and key not in late
         bad += not ok
         print('%-5s %s%s' % ('known' if ok else 'FAIL', key, '' if key not in known else '   (%s%s)' % (
-            due(known[key]), '' if ok else ', and that version is in the set')))
+            due(known[key]), '' if ok else ', and that version is in the set' if key in late else ', not on these screens')))
         for ln in where(at):
             print('        ' + ln)
-    if not d.broken:
+    if not d.broken and set(walks) == set(WALKS):
         for key in sorted(set(known) - set(d.found)):   # (one that is not due yet may only be gone in the stand-in)
             if key in late:
                 bad += 1

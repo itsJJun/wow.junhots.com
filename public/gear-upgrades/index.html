@@ -355,7 +355,7 @@ ul.notes b { color: var(--ink); }
 .tip .go { font: 700 11px var(--body); color: var(--accent); }
 .opt.flash { animation: flash 1.6s ease-out; }
 .minibar { position: fixed; top: 0; left: 50%; transform: translate(-50%, -110%); z-index: 30; display: flex; align-items: center; gap: 4px; padding: 5px 8px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(6px); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-top: 0; border-radius: 0 0 12px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.5); transition: transform .2s; max-width: calc(100vw - 12px); overflow-x: auto; }
-.minibar.show { transform: translate(-50%, 0); }
+.minibar.show { transform: translate(-50%, 0); } .minibar:not(.show) { visibility: hidden; transition: transform .2s, visibility 0s .2s; }   /* off the screen = not a stop for the Tab key */
 .minibar .mb { all: unset; position: relative; width: 28px; height: 28px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--muted) 60%, transparent); cursor: pointer; flex: none; background: var(--sunken); }
 .minibar .mb img { width: 100%; height: 100%; border-radius: 4px; display: block; }
 .minibar .mb.q2 { border-color: var(--q2); } .minibar .mb.q3 { border-color: var(--q3); } .minibar .mb.q4 { border-color: var(--q4); }
@@ -1221,7 +1221,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_crown_01.webp" alt="" width="30" height="30"></span><div><h1>Gear upgrades</h1><p class="ws-pl wf-lead">Gear that beats what you wear now, and the cheapest way to get it.</p></div></header>
 
-<div class="ws-prow"><ol class="wf-start"><li>Pick your class, spec and level</li><li>Load your gear, or start from empty slots</li><li>Follow your plan</li></ol><a class="ws-pend" href="/item/?v=best">Best gear by level</a></div>
+<div class="ws-prow"><button type="button" class="ws-how" aria-expanded="false">How it works</button><ol class="wf-start"><li>Pick your class, spec and level</li><li>Load your gear, or start from empty slots</li><li>Follow your plan</li></ol><a class="ws-pend" href="/item/?v=best">Best gear by level</a></div>
 
 <div class="ws-sk"><p class="ws-sk-t"><span role="status">Getting today's prices</span></p><div class="ws-sk-g c1" aria-hidden="true"><i></i><i></i></div></div>
 <section class="card charbar" aria-label="Your character" data-ws-later>
@@ -1301,7 +1301,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </div>
   <div class="gearbar" id="gearbar">
     <label class="btn" for="gearfile">Load my gear</label><input id="gearfile" type="file" accept=".lua,text/plain">
-    <label class="btn" for="file" title="Auctionator.lua: prices from your own auction house scan, for your realm and faction">Load AH prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple><span class="msg" id="msg"></span>
+    <label class="ws-own" for="file" title="Auctionator.lua: prices from your own auction house scan, for your realm and faction">Load my own prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple><span class="msg" id="msg"></span>
     <span class="msg" id="gearmsg"></span>
     <button class="btn tiny" id="gearreset" type="button" hidden>Clear loaded gear</button>
     <a class="hint" href="/setup/" title="jj Snapshot addon, then /reload in game, then Load my gear. Suffix prices: Auctionator full scan.">How to get your file</a>

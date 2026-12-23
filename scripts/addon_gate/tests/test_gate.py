@@ -184,6 +184,15 @@ f:SetScript("OnEvent", function(_, e) if e == "PLAYER_LOGIN" then LgDB = LgDB or
 '''
 
 CASES = {
+    # 23 Dec: the stand-in had no regions and gave pictures as children, so jj Guide could not see another window's words
+    'frame_parts': ({'Core.lua': '''
+local f = CreateFrame("Frame", nil, UIParent); f:SetSize(50, 20); f:SetPoint("CENTER")
+local t, s, k, a = f:CreateTexture(), f:CreateFontString(nil, "OVERLAY", "GameFontNormal"), CreateFrame("Button", nil, f), f:CreateAnimationGroup()
+s:SetText("Words")
+local r1, r2, r3 = f:GetRegions()
+assert(r1 == t and r2 == s and r3 == nil and f:GetNumRegions() == 2, "regions")
+assert(f:GetChildren() == k and select("#", f:GetChildren()) == 1 and f:GetNumChildren() == 1, "children")
+'''}, None),
     # Guide 0.3.152 (Jun's FrameXML.log 21 Dec): the header named on both bindings
     'bind_header_twice': ({'Core.lua': 'BINDING_HEADER_BIND_HEADER_TWICE = "Two"\n',
                            '_bindings': '<Bindings>\n<Binding name="CLICK BindA:LeftButton" header="BIND_HEADER_TWICE"></Binding>\n'
@@ -1177,7 +1186,14 @@ def first_login_cases(root):
         ('fl_known_due', FL_WIN.format(n='JunhotsFlA', x=160), FL_WIN.format(n='JunhotsFlB', x=310), 'JunhotsFlAWin JunhotsFlBWin | JunhotsFlB | 1',
          'it was to be gone by JunhotsFlB 1'),
     ]
-    bad = 0
+    # a window and the button beside it move at one moment: no overlap in whatever order the log names them (23 Dec: jj Guide)
+    sys.path.insert(0, os.path.dirname(HERE))
+    from first_login.check import judge
+    at = lambda t, kind, name, x: {'t': t, 'who': 'x', 'kind': kind, 'text': f'Junhots{name} [UIParent] {x},100 40x40: '}
+    start, step = [at(0, 'appears', 'Win', 100), at(0, 'appears', 'Btn', 60)], [at(5, 'moves', 'Win', 80), at(5, 'moves', 'Btn', 40)]
+    ok = judge(start + step) == judge(start + step[::-1]) == [] and judge(start + step[:1]) == [('over', 'JunhotsBtn JunhotsWin')]
+    print(('ok  ' if ok else 'FAIL') + ' fl_move_together')
+    bad = int(not ok)
     for name, a, b, known, want in cases:
         sd = os.path.join(root, name)
         os.makedirs(sd)
@@ -1213,6 +1229,9 @@ def busy_cases(root):
     trainer = lambda x: at('JunhotsBmA', 'TRAINER_SHOW', f'f:SetPoint("TOPLEFT", ClassTrainerFrame, "TOPRIGHT", {x}, 0)\n' + words('Costs: 3')
                            + 'f:RegisterEvent("TRAINER_CLOSED"); f:SetScript("OnEvent", f.Hide)')
     over = 'over ClassTrainerFrame JunhotsBmAWin'
+    sys.path.insert(0, os.path.dirname(HERE))
+    from busy import judge as BJ
+    from busy.check import SCREENS
     # (name, the addon under test, its partner, known faults, want in errors or None)
     cases = [
         ('bm_over', trainer(-60), '', '', '[' + over + ']'),
@@ -1220,6 +1239,10 @@ def busy_cases(root):
         ('bm_known', trainer(-60), '', over + ' | JunhotsBmA | 1.1\n', None),
         ('bm_known_open', trainer(-60), '', over + ' | JunhotsBmA | ?\n', None),
         ('bm_known_due', trainer(-60), '', over + ' | JunhotsBmA | 1\n', 'it was to be gone by JunhotsBmA 1'),
+        ('bm_faded', trainer(-60).replace('f:RegisterEvent', 'f:SetAlpha(0.05); f:RegisterEvent'), '', '', None),   # (faded to nothing = not there)
+        # agreed on some screens only (23 Dec: a new place's name over jj Guide where the screen has no other free spot)
+        ('bm_stays_on', trainer(-60), '', over + ' | JunhotsBmA | stays on ' + ', '.join(SCREENS.values()) + '\n', None),
+        ('bm_stays_on_other', trainer(-60), '', over + ' | JunhotsBmA | stays on 4:3, 4:3 at 115%\n', 'agreed only on 4:3, 4:3 at 115%'),
         ('bm_off', at('JunhotsBmA', 'PLAYER_LOGIN', 'f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Hello'))
          .replace('SetSize(200, 100)', 'SetSize(100, 60)'), '', '', '[off JunhotsBmAWin]'),
         ('bm_clamped', at('JunhotsBmA', 'PLAYER_LOGIN', 'f:SetClampedToScreen(true); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Hello'))
@@ -1229,19 +1252,29 @@ def busy_cases(root):
         ('bm_twice', at('JunhotsBmA', 'PLAYER_LOGIN', free + words('Kolkar Leaders')),
          at('JunhotsBmB', 'PLAYER_LOGIN', free.replace('160', '370') + words('Kolkar Leaders')), '', '[twice JunhotsBmA JunhotsBmB]'),
         ('bm_error', 'local e = CreateFrame("Frame"); e:RegisterEvent("MAIL_SHOW"); e:SetScript("OnEvent", function() if GetNumGuildMembersNo.x then end end)\n', '', '', 'busy moments: LUA MAIL_SHOW JunhotsBmA'),
+        # the first ten minutes: a window that comes up at your death must go when you live again
+        ('bm_stays', at('JunhotsBmA', 'PLAYER_DEAD', free.replace('160, -120', '20, -5') + words('Way to body')), '', '', '[stays JunhotsBmAWin]', 'orc'),
+        ('bm_goes', at('JunhotsBmA', 'PLAYER_DEAD', free.replace('160, -120', '20, -5') + words('Way to body') + 'f:RegisterEvent("PLAYER_UNGHOST"); f:SetScript("OnEvent", f.Hide)'), '', '', None, 'orc'),
+        # a fault that names another addon only, but this one has to fix it
+        ('bm_owner', '', trainer(-60).replace('BmA', 'BmB'), over.replace('BmA', 'BmB') + ' | JunhotsBmA | 1\n', 'it was to be gone by JunhotsBmA 1'),
+        # the evening at 60 starts with what the evening before saved
+        ('bm_evening', 'local e = CreateFrame("Frame"); e:RegisterEvent("PLAYER_LOGIN"); e:SetScript("OnEvent", function()\n'
+         'if not JunhotsBmADB then JunhotsBmADB = { seen = true } return end\n'
+         'local f = CreateFrame("Frame", "JunhotsBmAWin", UIParent); f:SetSize(100, 60); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Welcome back') + ' end)\n',
+         '', '', '[off JunhotsBmAWin]', 'warrior'),
     ]
     bad = 0
-    for name, a, b, known, want in cases:
+    for name, a, b, known, want, *walk in cases:
         sd = os.path.join(root, name)
         os.makedirs(sd)
-        make(sd, 'JunhotsBmA', {'Core.lua': a})
+        make(sd, 'JunhotsBmA', {'Core.lua': a, '_toc_head': '## SavedVariables: JunhotsBmADB'})
         make(sd, 'JunhotsBmB', {'Core.lua': b})
         kf = os.path.join(root, name + '-known.txt')
         with open(kf, 'w') as f:
             f.write(known)
         # (its own view alone: gate.py --set hands it the same folder and a report)
         p = subprocess.run([sys.executable, '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); from gate import Report; from busy import check\n'
-                            'r = Report("JunhotsBmA"); check.gate(r, sys.argv[2], "JunhotsBmA"); print(json.dumps(r.errors))', os.path.dirname(GATE), sd],
+                            'r = Report("JunhotsBmA"); check.gate(r, sys.argv[2], "JunhotsBmA", sys.argv[3:]); print(json.dumps(r.errors))', os.path.dirname(GATE), sd] + walk,
                            capture_output=True, text=True, env=dict(os.environ, JUNHOTS_BUSY_KNOWN=kf))
         try:
             errs = json.loads(p.stdout)
@@ -1250,6 +1283,41 @@ def busy_cases(root):
         ok = not errs if want is None else any(want in e for e in errs) and len(errs) == 1
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n' + '\n'.join(errs)))
         bad += not ok
+    # what jj Guide and jj Travel's arrow say together (board 23 Dec): the Guide's title is meant, a count or a whole line said
+    # twice is not; and with a way to go there is an arrow (it stayed away at the trainer)
+    def pair(guide, arrow, addons=('JunhotsGuide', 'JunhotsTravel')):
+        box = lambda n, o, l, t: {'name': n, 'owner': o, 'kind': 'jj', 'l': l, 'b': 300, 'r': l + 200, 't': 400, 'strata': 1, 'words': t}
+        boxes = [box('JunhotsGuideFrame', 'JunhotsGuide', 100, guide)] + ([box('JunhotsTravelArrow', 'JunhotsTravel', 500, arrow)] if arrow else [])
+        return [(k, t) for _, k, _, t in BJ.faults({'screen': [1365, 768], 'addons': addons, 'moments': [{'name': '0 standing', 'boxes': boxes, 'said': []}]})]
+    g = 'Durotar | 1-10 | 2 | Vile Familiars | %d yd | Vile Familiar Head | 0/6 | Report to Sen\'jin Village'
+    for name, got, want in [
+            ('bm_title', pair(g % 120, '39 | Vile Familiars'), []),
+            ('bm_count', pair(g % 120, '39 | Get Vile Familiar Head 0/6 | Vile Familiars'), [('twice', 'Vile Familiar Head 0/6')]),
+            ('bm_line', pair(g % 120, "39 | Report to Sen'jin Village"), [('twice', "Report to Sen'jin Village")]),
+            ('bm_lost', pair(g % 120, ''), [('lost', 'the Guide says 120 yd, no arrow')]),
+            ('bm_lost_near', pair(g % 20, ''), []),
+            ('bm_lost_alone', pair(g % 120, '', ('JunhotsGuide',)), [])]:
+        print(('ok  ' if got == want else 'FAIL') + f' {name}' + ('' if got == want else f' {got}'))
+        bad += got != want
+    # all five walks for the addons that lead the player, one for the others
+    sys.path.insert(0, os.path.dirname(HERE))
+    from busy import check as BC
+    from gate import Report
+    asked, real = [], BC.Played
+
+    class Quiet:
+        found, broken, errors, moments = {}, [], [], 0
+
+        def __init__(self, set_dir, walks): asked.append(tuple(walks))
+    BC.Played = Quiet
+    try:
+        for n in ('JunhotsGuide', 'JunhotsTweaks'):
+            BC.gate(Report(n), root, n)
+    finally:
+        BC.Played = real
+    ok = asked == [('busy', 'orc', 'human', 'warrior', 'priest'), ('busy',)]
+    print(('ok  ' if ok else 'FAIL') + ' bm_walks' + ('' if ok else f' {asked}'))
+    bad += not ok
     # and gate.py really runs it
     p = subprocess.run([sys.executable, GATE, os.path.join(root, 'bm_over', 'JunhotsBmA'), '--set', os.path.join(root, 'bm_over')], capture_output=True, text=True,
                        env=dict(os.environ, JUNHOTS_BUSY_KNOWN=os.path.join(root, 'bm_over-known.txt')))
@@ -1294,7 +1362,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 9 + 12
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 26
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

@@ -52,6 +52,57 @@ G.StaticPopup_Show = function(n) add("question window", n) end
 G.HelpTip = { Show = function(_, _, i) add("help tip", type(i) == "table" and i.text or "?"); return true end, Hide = function() end, HideAll = function() end, IsShowing = function() return false end }
 G.ActionStatus_DisplayMessage = function(t) add("big notice", t) end
 '''
+WATCH = r'''
+return function(GAME)
+  local G = GAME.G
+  local chat = 0
+  local on = {}
+  local function own(w)   -- its words and pictures, a few levels deep
+    local out, pics, seen = {}, 0, 0
+    local function go(f, d)
+      if d > 9 or seen > 900 or not f.__shown or (f.__alpha or 1) < 0.05 then return end
+      seen = seen + 1
+      if f.__kind == "FontString" and tostring(f.__text or "") ~= "" then out[#out + 1] = tostring(f.__text) end
+      if (f.__kind == "Texture") and f.__layer ~= "HIGHLIGHT" then pics = pics + 1 end
+      for _, c in ipairs(f.__children) do go(c, d + 1) end
+    end
+    go(w, 0)
+    return out, pics
+  end
+  GAME.Scan = function()
+    while chat < #GAME.chat do chat = chat + 1; GAME.add("chat", GAME.chat[chat], GAME.chatWho and GAME.chatWho[chat]) end
+    local now = {}
+    for _, w in ipairs(GAME.Frames()) do
+      local p = w.__parent
+      local k = w.__kind
+      if (k == "Frame" or k == "Button" or k == "ScrollFrame" or k == "CheckButton" or k == "GameTooltip" or k == "StatusBar") and (p or w.__pts and next(w.__pts)) and w.__addon and w.__addon ~= "?" and w.__shown and (w.__alpha or 1) > 0.05 then
+        local root = not p or p == G.UIParent or p == G.Minimap or p == G.MinimapCluster or p == G.WorldFrame or (type(p) == "table" and rawget(p, "__addon") ~= w.__addon and rawget(p, "__shown"))
+        if root and (not p or type(p) ~= "table" or not p.IsVisible or p:IsVisible()) then
+          local words, pics = own(w)
+          if #words > 0 or pics > 0 then
+            local l, b, r, t = GAME.Rect(w)
+            if l and (r - l) > 6 and (t - b) > 6 or p == G.Minimap or #words > 0 then
+              now[w] = { words = table.concat(words, " | "), l = l, b = b, r = r, t = t, where = (p == G.Minimap or p == G.MinimapCluster) and "minimap" or p and p.__name or "none", name = w.__name or w.__by or w.__at }
+            end
+          end
+        end
+      end
+    end
+    for w, i in pairs(now) do
+      local o = on[w]
+      if o and i.l and o.l and w.__kind ~= "GameTooltip" and i.where == "UIParent" and math.abs(i.l - o.l) + math.abs(i.b - o.b) > 6 then
+        GAME.add("moves", ("%s [%s] %d,%d %dx%d: %s"):format(tostring(i.name), i.where, i.l, i.b, i.r - i.l, i.t - i.b, i.words), w.__addon) end
+      if not o or o.words ~= i.words then
+        local kind = i.where == "minimap" and "minimap button" or w.__kind == "GameTooltip" and "tooltip" or o and "changes" or "appears"
+        GAME.add(kind, ("%s [%s] %s: %s"):format(tostring(i.name), i.where, i.l and ("%d,%d %dx%d"):format(i.l, i.b, i.r - i.l, i.t - i.b) or "?", i.words), w.__addon)
+      end
+    end
+    for w, i in pairs(on) do if not now[w] then GAME.add("goes", tostring(i.name), w.__addon) end end
+    on = now
+  end
+  GAME.Play = function(s) for i = 1, s * 5 do GAME.Timers(0.2); GAME.Scan() end end
+end
+'''
 NPC = '''GAME.npc = "%s"; if not GAME.npcOn then GAME.npcOn = true; local ug, un, ue = G.UnitGUID, G.UnitName, G.UnitExists
 local function it(u) return GAME.npc and (u == "npc" or u == "target" or u == "questnpc") end
 G.UnitGUID = function(u) if it(u) then return "Creature-0-1-1-1-" .. GAME.npcId .. "-0000000001" end return ug(u) end
@@ -69,14 +120,14 @@ def swap(old, new):
 class Stage:
     """game, lua, names (load order), fire(event, ...), do(lua code)."""
 
-    def __init__(self, dirs, who, w=1365, h=768, extra='', painter=None):   # painter: 'words' or 'pictures' (paint.py)
+    def __init__(self, dirs, who, w=1365, h=768, extra='', painter=None, svs=()):   # painter: 'words' or 'pictures' (paint.py); svs: saved files to load
         for x, y in (('return 0, 0, 1920, 1080', f'return 0, 0, {w}, {h}'), ('return 1920 end', f'return {w} end'),
                      ('return 1080 end', f'return {h} end'), ('= 1920, 1080', f'= {w}, {h}')):
             swap(x, y)
         if painter:   # real letter widths, and what a picture needs
             PT.patch(LT)
         pre = PRE.replace('SCREENW, SCREENH', f'{w}, {h}') + WHO[who] + extra
-        self.lua, self.game, self.names = TG.boot(dirs, pre=pre, login=False, pre_fn=(lambda l, g: PT.hooks(l, pictures=painter == 'pictures')) if painter else None)
+        self.lua, self.game, self.names = TG.boot(dirs, pre=pre, login=False, svs=svs, pre_fn=(lambda l, g: PT.hooks(l, pictures=painter == 'pictures')) if painter else None)
         # who said it: the chat list keeps only words
         self.lua.eval('''function(GAME) local G = GAME.G; GAME.chatWho = {}; local a, p = G.DEFAULT_CHAT_FRAME.AddMessage, G.print
   G.DEFAULT_CHAT_FRAME.AddMessage = function(s, t, ...) GAME.chatWho[#GAME.chat + 1] = GAME.current; return a(s, t, ...) end
@@ -87,13 +138,18 @@ class Stage:
     def do(self, src):
         self.ex(self.game, src)
 
+    def watch(self):   # game.Scan() writes down what appears, moves, goes and is said (game.log); game.Play(s) scans every tick
+        self.lua.eval('function(GAME, src) local f = assert(loadstring(src))(); f(GAME) end')(self.game, WATCH)
+
     def near(self, name, npc):   # an NPC stands there and is the target
         self.do(NPC % (name, npc))
         self.fire('PLAYER_TARGET_CHANGED')
 
     def quests(self, rows, done=()):   # rows: (id, title, level, [(text, have, need), ...])
-        self.do('GAME.SetPlayer({ %s }, { %s }, GAME.level)' % (', '.join(str(d) for d in done), ', '.join('{ id = %d, title = "%s", level = %d, obj = { %s } }' % (q, t, lv,
-            ', '.join('{ text = "%s: %d/%d", type = "monster", have = %d, need = %d }' % (x, h, n, h, n) for x, h, n in ob)) for q, t, lv, ob in rows)))
+        yes = lambda v: 'true' if v else 'false'
+        self.do('GAME.SetPlayer({ %s }, { %s }, GAME.level)' % (', '.join(str(d) for d in done), ', '.join(
+            '{ id = %d, title = "%s", level = %d, ready = %s, obj = { %s } }' % (q, t, lv, yes(all(h >= n for _, h, n in ob)), ', '.join(
+                '{ text = "%s: %d/%d", type = "monster", have = %d, need = %d, done = %s }' % (x, h, n, h, n, yes(h >= n)) for x, h, n in ob)) for q, t, lv, ob in rows)))
 
     def level20(self):   # a character in play: the Horde quests of Durotar and the Barrens up to level 15 done, five in the log
         q = json.load(open(os.path.join(REPO, 'public/level-route/data/quests-all.json')))['q']

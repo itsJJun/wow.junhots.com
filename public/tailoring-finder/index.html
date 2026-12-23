@@ -1004,7 +1004,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
 
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="30" height="30"></span><div><h1>Craft finder</h1><p class="ws-pl wf-lead">Which crafts make a profit right now<span id="srcInfo"></span></p></div></header>
 
-<div class="ws-prow"><ol class="wf-start"><li>Pick your profession</li><li>Pick a craft from “Best crafts right now”</li><li>Click it to plan a batch</li></ol><span class="ws-pend"><label class="btn" id="refreshBtn" for="file" title="Pick your newest Auctionator.lua: the path is copied for you. Ctrl+click TradeSkillMaster.lua as well to fill in the materials you have">Load my own prices</label>
+<div class="ws-prow"><button type="button" class="ws-how" aria-expanded="false">How it works</button><ol class="wf-start"><li>Pick your profession</li><li>Pick a craft from “Best crafts right now”</li><li>Click it to plan a batch</li></ol><span class="ws-pend"><label class="ws-own" id="refreshBtn" for="file" title="Pick your newest Auctionator.lua: the path is copied for you. Ctrl+click TradeSkillMaster.lua as well to fill in the materials you have">Load my own prices</label>
     <input id="file" type="file" accept=".lua,.bak,text/plain" multiple hidden>
     <input id="bagFile" type="file" accept=".lua,.bak,text/plain" hidden></span></div>
 <div class="msg" id="msg" role="status"></div>
@@ -1020,18 +1020,19 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   <div class="fgrid">
     <span class="fl" id="profLab">Profession</span>
     <div class="fc" role="group" aria-labelledby="profLab"><span class="group" id="profs"></span></div>
+    <button type="button" class="ws-fb" aria-expanded="false" data-none="everything shown"><b>Filters</b><span></span></button>
     <span class="fl" id="tierLab">Cloth</span>
-    <div class="fc"><span class="group" id="tiers"></span><span class="muted small" id="tierNote"></span></div>
+    <div class="fc"><span class="group" id="tiers" data-say data-say-all></span><span class="muted small" id="tierNote"></span></div>
     <span class="fl" id="patLab">Recipes</span>
     <div class="fc" role="group" aria-labelledby="patLab">
-      <span class="seg"><button class="chip" id="patAll" type="button" aria-pressed="true">All</button><button class="chip" id="knownOnly" type="button" aria-pressed="false">I have</button></span>
+      <span class="seg"><button class="chip" id="patAll" type="button" aria-pressed="true">All</button><button class="chip" id="knownOnly" data-say="recipes I have" type="button" aria-pressed="false">I have</button></span>
       <span class="muted small" id="patNote"></span>
     </div>
     <span class="fl">Show</span>
     <div class="fc">
-      <button class="chip" id="hideLoss" type="button" aria-pressed="true">Hide money losers</button>
-      <button class="chip" id="hideStuck" type="button" aria-pressed="false">Hide stuck</button>
-      <button class="chip" id="skillOnly" type="button" aria-pressed="false" hidden>Only my skill</button>
+      <button class="chip" id="hideLoss" data-say="money losers hidden" type="button" aria-pressed="true">Hide money losers</button>
+      <button class="chip" id="hideStuck" data-say="stuck hidden" type="button" aria-pressed="false">Hide stuck</button>
+      <button class="chip" id="skillOnly" data-say="my skill" type="button" aria-pressed="false" hidden>Only my skill</button>
       <span class="muted small" id="skillInfo"></span>
     </div>
     <span class="fl" id="moneyLab">My gold</span>
@@ -1039,11 +1040,11 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       <span class="mbox"><input id="mG" type="number" min="0" aria-label="Gold"><i class="g">g</i></span>
       <span class="mbox"><input id="mS" type="number" min="0" max="99" aria-label="Silver"><i class="s">s</i></span>
       <span class="mbox"><input id="mC" type="number" min="0" max="99" aria-label="Copper"><i class="c">c</i></span>
-      <button class="chip" id="affordOnly" type="button" aria-pressed="true">Only what I can afford</button>
+      <button class="chip" id="affordOnly" data-say="what I can afford" data-say-if="#mG" type="button" aria-pressed="true">Only what I can afford</button>
     </div>
     <label class="fl" for="sort">Sort by</label>
     <div class="fc">
-      <select id="sort">
+      <select id="sort" data-say="by {v}">
         <option value="best">Best profit</option>
         <option value="ah">AH profit</option>
         <option value="vendor">Vendor profit</option>
@@ -1643,10 +1644,20 @@ const MKT = (function () {
     return rows;
   }
 
+  // a search that finds nothing here: what your filters hide, or the professions that have it (23 Dec)
+  function noHit() {
+    const q = S.q.trim(), l = q.toLowerCase(), hit = r => r.n.toLowerCase().includes(l) || r.r.some(([a]) => (names[a] || "").toLowerCase().includes(l)), n = recipes.filter(hit).length;
+    const by = n ? [] : PKEYS.map(k => [k, ALL.filter(r => r.p === k && hit(r)).length]).filter(x => x[1]);
+    if (!n && !by.length) return false;
+    $("rows").innerHTML = '<tr><td colspan="7" class="empty ws-none" role="status">' + (n ? 'Your filters hide ' + n + (n === 1 ? ' recipe that matches' : ' recipes that match') + ' \u201c' + esc(q) + '\u201d. <button type="button" class="ws-lk">' + (n === 1 ? 'Show it' : 'Show them') + '</button>'
+      : 'Nothing in ' + esc(profName()) + ' matches \u201c' + esc(q) + '\u201d. Look in ' + by.map(x => '<button type="button" class="ws-lk" data-k="' + x[0] + '">' + esc(PN(x[0])) + ' (' + x[1] + ')</button>').join(' ')) + '</td></tr>';
+    $("rows").querySelectorAll("button").forEach(b => b.onclick = () => { if (b.dataset.k) return pickProf(b.dataset.k); S.knownOnly = S.skillOnly = S.hideStuck = S.affordOnly = false; save(); render(); renderSearchState(); });
+    return true;
+  }
   function renderPicks(rows) {
     if (!salesIn()) { $("picks").innerHTML = '<div class="card muted">' + (histIn ? "What sells can't be reached right now, so there is no top three. The prices below are today's." : "Loading what sells…") + '</div>'; return; }
     const top = rows.filter(x => x.best !== null && x.best > 0 && !PARTS.has(x.r.id) && (x.bestWay !== "AH" || known(x))).sort((a, b) => b.best - a.best).slice(0, 3);
-    if (!top.length) { $("picks").innerHTML = '<div class="card muted">' + (rows.some(x => x.best > 0 && x.bestWay === "AH") ? "No profit from crafts that are known to sell. The ones below may not sell: no sales seen, or too many listed." : "Nothing in this filter makes a profit at these prices. Try more " + PROFS[S.prof].tl.toLowerCase() + " types, or load newer prices.") + '</div>'; return; }
+    if (!top.length) { $("picks").innerHTML = '<div class="card muted">' + (rows.some(x => x.best > 0 && x.bestWay === "AH") ? "No profit from crafts that are known to sell. The ones below may not sell: no sales seen, or too many listed." : S.q.trim() ? (rows.length ? "Nothing that matches \u201c" + esc(S.q.trim()) + "\u201d makes a profit at these prices." : "Nothing here matches \u201c" + esc(S.q.trim()) + "\u201d.") : "Nothing in this filter makes a profit at these prices. Try more " + PROFS[S.prof].tl.toLowerCase() + " types, or load newer prices.") + '</div>'; return; }
     $("picks").innerHTML = top.map((x, i) => {
       const how = x.bestWay === "AH" ? (x.depEach ? "After the cut and " + coin(x.depEach) + (x.tries > 1.05 ? " of deposits (about " + x.tries.toFixed(1) + " listings per sale)" : " deposit") + ". " : "") + (x.sell < x.ah ? "Counted at its usual price, " + coin(x.sell) + " (listed at " + coin(x.ah) + " now)" : "Sell on the AH at " + coin(x.ah)) : "Sell to a vendor for " + coin(x.r.s);
       const warn = x.bestWay !== "AH" ? "" : x.listed > 300 ? '<span class="line"><span class="pill warn">crowded</span> ' + fmtN(x.listed) + ' already listed, so sales may be slow.</span>' : x.listed <= 2 ? '<span class="line"><span class="pill warn">thin market</span> Only ' + x.listed + ' listed. One seller set this price, so it may sell slowly or the price may drop.</span>' : "";
@@ -1853,6 +1864,7 @@ const MKT = (function () {
     $("rows").querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id = b.dataset.star; S.known.has(id) ? S.known.delete(id) : S.known.add(id); save(); render(); });
   }
   function renderRows(rows) {
+    if (!rows.length && S.q.trim() && noHit()) return;
     if (!rows.length) { $("rows").innerHTML = '<tr><td colspan="7" class="empty">' + (S.q.trim() ? "Nothing in " + esc(profName()) + " matches \u201c" + esc(S.q.trim()) + "\u201d. Try part of the name, or another profession." : S.knownOnly ? (S.known.size ? "None of yours here. Turn on more " + PROFS[S.prof].tl.toLowerCase() + " types." : "None ticked yet. Load your game files, or tick \u201cI have it\u201d.") : "Pick at least one " + PROFS[S.prof].tl.toLowerCase() + " type.") + '</td></tr>'; return; }
     const cut = S.dir === "desc" && (S.sort === "best" || S.sort === "ah"), at = cut ? rows.findIndex(risky) : -1, end = at < 0 ? -1 : rows.findIndex((x, i) => i > at && !risky(x));
     const head = (t, w) => '<tr class="grp"><td colspan="7"><b>' + t + '</b><span>' + w + '</span></td></tr>';

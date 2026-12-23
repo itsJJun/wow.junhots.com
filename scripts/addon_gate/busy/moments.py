@@ -1,8 +1,9 @@
-"""The moments, in order. run() gets play.py's do (Lua), F (an event), near (an NPC there), play (seconds) and look (write it down)."""
+"""The busy moments of a level 20, in order. run() gets the Stage, play (seconds), look (write it down) and the walk's name."""
 IT = {'ah': 21, 'merchant': 5, 'mail': 17, 'trainer': 7}
 
 
-def run(do, F, near, play, look):
+def run(s, play, look, walk):
+    do, F, near = s.do, s.fire, s.near
     def away(): do('GAME.npc = nil; for k in pairs(GAME.AT) do GAME.AT[k] = nil end'); F('PLAYER_TARGET_CHANGED')
     def bags(on, one=False):
         do('G.CloseAllBags(); GAME.oneBag = %s' % ('true' if one else 'false'))

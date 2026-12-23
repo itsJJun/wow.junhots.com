@@ -87,7 +87,7 @@
       '<div class="rr-body"><aside class="rr-side">' +
       '<label class="rr-zsel"><span>Zone</span><select aria-label="Zone">' + opts + '</select></label>' +
       '<input class="rr-q" type="search" placeholder="Find a rare or its loot, any zone" aria-label="Find a rare or its loot" value="' + esc(S.q) + '">' +
-      (found ? '<p class="rr-cap">' + (found.length ? found.length + ' found' : 'Nothing found') + '</p><ul class="rr-list">' + found.slice(0, 60).map(function (r) { return row(r, true); }).join('') + '</ul>'
+      (found ? '<p class="rr-cap">' + (found.length ? found.length + ' found' : 'No rare or loot named like “' + esc(S.q.trim()) + '”.') + '</p><ul class="rr-list">' + found.slice(0, 60).map(function (r) { return row(r, true); }).join('') + '</ul>'
         : '<ul class="rr-list">' + (list.length ? list.map(function (r) { return row(r); }).join('') : '<li class="rr-empty">None here' + (S.f ? ' with this filter' : '') + '.</li>') + '</ul>') +
       '</aside><div class="rr-main"><div class="rr-zl"><b>' + esc(z[0]) + '</b><span>' + list.length + (list.length === 1 ? ' rare' : ' rares') + ' · levels ' + z[2] + '–' + z[3] + '</span></div>' +
       '<figure class="rr-map' + (hasMap(S.z) ? '' : ' grid') + '" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="rr-mv"></div>' +

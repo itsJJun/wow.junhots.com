@@ -16,63 +16,12 @@ RIVALS = {'busy': (), 'twenty': ('Questie', 'TomTom'), 'rival': ('Guidelime',)}.
 if SCENE in ('busy', 'rival'): SCENE = 'twenty'
 OTHERS = os.path.join(HERE, 'others')
 dirs += [os.path.join(OTHERS, n) for n in RIVALS]
-WATCH = r'''
-return function(GAME)
-  local G = GAME.G
-  local chat = 0
-  local on = {}
-  local function own(w)   -- its words and pictures, a few levels deep
-    local out, pics, seen = {}, 0, 0
-    local function go(f, d)
-      if d > 9 or seen > 900 or not f.__shown or (f.__alpha or 1) < 0.05 then return end
-      seen = seen + 1
-      if f.__kind == "FontString" and tostring(f.__text or "") ~= "" then out[#out + 1] = tostring(f.__text) end
-      if (f.__kind == "Texture") and f.__layer ~= "HIGHLIGHT" then pics = pics + 1 end
-      for _, c in ipairs(f.__children) do go(c, d + 1) end
-    end
-    go(w, 0)
-    return out, pics
-  end
-  GAME.Scan = function()
-    while chat < #GAME.chat do chat = chat + 1; GAME.add("chat", GAME.chat[chat], GAME.chatWho and GAME.chatWho[chat]) end
-    local now = {}
-    for _, w in ipairs(GAME.Frames()) do
-      local p = w.__parent
-      local k = w.__kind
-      if (k == "Frame" or k == "Button" or k == "ScrollFrame" or k == "CheckButton" or k == "GameTooltip" or k == "StatusBar") and (p or w.__pts and next(w.__pts)) and w.__addon and w.__addon ~= "?" and w.__shown and (w.__alpha or 1) > 0.05 then
-        local root = not p or p == G.UIParent or p == G.Minimap or p == G.MinimapCluster or p == G.WorldFrame or (type(p) == "table" and rawget(p, "__addon") ~= w.__addon and rawget(p, "__shown"))
-        if root and (not p or type(p) ~= "table" or not p.IsVisible or p:IsVisible()) then
-          local words, pics = own(w)
-          if #words > 0 or pics > 0 then
-            local l, b, r, t = GAME.Rect(w)
-            if l and (r - l) > 6 and (t - b) > 6 or p == G.Minimap or #words > 0 then
-              now[w] = { words = table.concat(words, " | "), l = l, b = b, r = r, t = t, where = (p == G.Minimap or p == G.MinimapCluster) and "minimap" or p and p.__name or "none", name = w.__name or w.__by or w.__at }
-            end
-          end
-        end
-      end
-    end
-    for w, i in pairs(now) do
-      local o = on[w]
-      if o and i.l and o.l and w.__kind ~= "GameTooltip" and i.where == "UIParent" and math.abs(i.l - o.l) + math.abs(i.b - o.b) > 6 then
-        GAME.add("moves", ("%s [%s] %d,%d %dx%d: %s"):format(tostring(i.name), i.where, i.l, i.b, i.r - i.l, i.t - i.b, i.words), w.__addon) end
-      if not o or o.words ~= i.words then
-        local kind = i.where == "minimap" and "minimap button" or w.__kind == "GameTooltip" and "tooltip" or o and "changes" or "appears"
-        GAME.add(kind, ("%s [%s] %s: %s"):format(tostring(i.name), i.where, i.l and ("%d,%d %dx%d"):format(i.l, i.b, i.r - i.l, i.t - i.b) or "?", i.words), w.__addon)
-      end
-    end
-    for w, i in pairs(on) do if not now[w] then GAME.add("goes", tostring(i.name), w.__addon) end end
-    on = now
-  end
-  GAME.Play = function(s) for i = 1, s * 5 do GAME.Timers(0.2); GAME.Scan() end end
-end
-'''
 SHOT = os.environ.get('SHOT')   # a folder: paints the screen at a few moments (paint.py; needs the project's picture files)
 S = ST.Stage(dirs, SCENE, painter='pictures' if SHOT else None)
 lua, game, F, do, talk, log = S.lua, S.game, S.fire, S.do, S.near, S.quests
 def shot(n):
     if SHOT: ST.PT.shot(game, os.path.join(SHOT, n + '.png'), sets=SET, bg=os.environ.get('BG') if n[0] in '12' else None)
-lua.eval('function(GAME, src) local f = assert(loadstring(src))(); f(GAME) end')(game, WATCH)
+S.watch()
 def go(x, y, wx, wy, s=6):   # walks there in s seconds
     do('GAME.from = { GAME.spot.x, GAME.spot.y, GAME.spot.wx, GAME.spot.wy }')
     for i in range(1, s * 2 + 1):

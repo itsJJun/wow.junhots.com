@@ -10,6 +10,44 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Nothing found? The list says why, and Back keeps your place",
+    "text": "Search Items, Quests or Recipes with filters on and the list tells you when your filters hide what you typed, with one click to show it. Craft finder says which other profession has it, and Farm finder counts what your level and zone leave out. Going back from an item to the list now lands on the row you left. A wrong address suggests the page you probably meant.",
+    "link": "/item/",
+    "linkText": "Open Items"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Phones and tablets: easier to read and tap",
+    "text": "On a tablet every button, box and link is now big enough to tap, as on phones. In the class guides the level bar that stays at the top is solid and a third shorter on phones. Recipes on a phone shows where you learn each one in its own column, so names have more room. The World map uses short names on a phone. Profit on Recipes can be read in the light theme, and the Tab key always shows where you are.",
+    "link": "/recipe/",
+    "linkText": "Open Recipes"
+  },
+  {
+    "date": "2026-12-23",
+    "title": "Phones: the answer comes before the settings",
+    "text": "Open a page on your phone and the first screen already shows what you came for: the best crafts, the cheapest crate, your next stop on the route. The settings fold into one \"Filters\" line that says what is on, and the steps wait behind \"How it works\". Enchants can now count Horde or Alliance customers.",
+    "link": "/tailoring-finder/",
+    "linkText": "Open Craft finder"
+  },
+  {
+    "date": "2026-12-23",
+    "title": "Items opens with what is traded most now",
+    "text": "With nothing picked, Items lists what sells most a day, with its price now. Pick weapons, armor, a level or a stat and the highest item level comes first, as before. Click a column to sort by it.",
+    "link": "/item/",
+    "linkText": "Open Items"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Every link leads where it says",
+    "text": "The dungeon links in the class guides gave \"not found\". They open their dungeon now. A recipe's \"Trainers and ranks\" opens Profession leveling on that recipe's profession, and Profession leveling fits the smallest phones.",
+    "link": "/druid-guide/",
+    "linkText": "Open a class guide"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "The site no longer guesses your side",
     "text": "Opening Dungeons, Gear upgrades or the Level route made other pages take you for a Horde player. Now only a race you pick, or your game file, counts. High Order Skyborne are Alliance everywhere, Who plays names the two Skyborne races right, an Alliance quest names an Alliance flight point, and Priests see their own race's spells.",
     "link": "/dungeons/",
@@ -27,7 +65,7 @@
     "date": "2026-12-23",
     "kind": "fix",
     "title": "No prices? The rest of the page still works",
-    "text": "When today's prices can't be reached or take long, Enchants, Craft finder, Gear upgrades, Profession leveling and Farm finder now show everything that needs no price. When the prices come, the page tells you, and nothing moves until you press \"Show them\". Talent planner and Recipes also fit small laptops now.",
+    "text": "When today's prices can't be reached or take long, Enchants, Craft finder, Gear upgrades, Profession leveling, Farm finder and Items now show everything that needs no price. When the prices come, the page tells you, and nothing moves until you press \"Show them\". Talent planner and Recipes also fit small laptops now.",
     "link": "/enchants/",
     "linkText": "Open Enchants"
   },

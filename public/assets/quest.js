@@ -792,7 +792,11 @@
       };
       var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (list.length === 1 ? 'quest' : 'quests') +
         (((e.fac && F.fac == null) || (e.c && F.c == null)) ? '<i title="From your game files or the class you picked on Home"> · for your ' + [F.fac == null && e.fac ? FAC[e.fac] : '', F.c == null && e.c ? e.c : 'character'].filter(Boolean).join(' ') + '</i>' : '') + '</div>';
-      if (!list.length) { box.innerHTML = head + '<p class="hq-none">No quest matches these filters.</p>'; return; }
+      if (!list.length) {   // why, and the way back (23 Dec)
+        box.innerHTML = head + '<p class="hq-none"></p>';
+        var tq = F.q.trim().toLowerCase(), go = function (q) { return function () { F = { q: q, fac: q ? '' : null, lo: 0, hi: 0, k: 0, z: '', c: q ? '' : null, hide: false, s: 'lv', d: 1, v: F.v }; shown = 100; controls(); draw(); var f1 = document.querySelector('#hqFlt .hq-find input'); if (f1 && !matchMedia('(pointer: coarse)').matches) f1.focus(); }; };
+        wsNone(box.lastChild, { q: F.q, n: tq ? INDEX.filter(function (x) { return x.l.indexOf(tq) >= 0; }).length : 0, one: 'quest', many: 'quests', show: go(F.q), all: go('') }); return;
+      }
       box.innerHTML = head + '<table><thead><tr>' + (GAME ? '<th class="st"><span class="vh">Status</span></th>' : '') + th('n', 'Quest') + th('w', 'Zone') + th('lv', 'Level', 'num') + th('rl', 'Req', 'num rq') + th('xp', 'XP', 'num xp') + '</tr></thead><tbody>' +
         list.slice(0, shown).map(function (x) {
           return '<tr' + (GAME && GAME.done.has(x.id) ? ' class="dn"' : '') + '>' + st(x) + '<td class="nm"><a class="hq-qa" href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' + tags(x) + '</td>' +
