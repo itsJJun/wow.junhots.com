@@ -69,7 +69,7 @@ PROFS = ('Alchemy', 'Blacksmithing', 'Enchanting', 'Engineering', 'Leatherworkin
 def cdb():
     src = os.path.join(SRC, 'farm-finder/src/cdb.sql.gz')
     st = os.stat(src)
-    key = 'v3-%d-%d' % (st.st_size, int(st.st_mtime))
+    key = 'v4-%d-%d' % (st.st_size, int(st.st_mtime))
     if os.path.exists(CACHE):
         try:
             c = json.load(open(CACHE))
@@ -113,6 +113,7 @@ def cdb():
     G = {}
     gloot = collections.defaultdict(list)
     for e, n, ty, d1 in table('gameobject_template', ['entry', 'name', 'type', 'data1']):
+        if re.match(r'(Solid |Heavy )?(Fel Iron|Adamantite|Felsteel)( Bound)? Chest$', n): continue   # Outland's chests: not in this world
         G[e] = n
         if ty in (3, 25) and d1: gloot[d1].append(e)
     # drops of quest items and of items that start a quest (keeps the cache small): item -> [[npc, chance %, avg count, quest only 1/0]], objects the same
@@ -594,6 +595,9 @@ def main():
     # A Bubbling Cauldron are not in Blizzard's Forever data, so their links were 404s)
     for r in recs.values():
         for k in ('pa', 'po', 'nx', 'pv'): r[k] = [p for p in r.get(k) or [] if p[0] in recs]
+    import quest_sides   # Blizzard's side, and the right one of a giver's places (23 Dec)
+    for q in quest_sides.fix(recs, BS, QN, QO, TR, NPCS):
+        r = recs[q]; index[q] = index_row(r, r['dn']['n'] if r.get('dn') else (r['s'].get('z') or index[q][2]))
     import quest_chain; quest_chain.add_chains(recs)   # numbered chain on each page (Jun 4 Dec)
     import quest_tips; quest_tips.add_tips(recs)       # "Good to know" tips (5 Dec)
     import npc_sea_spots; npc_sea_spots.fix_quests(recs, TR['taxi'])   # people off the zone map: real spot (13 Dec)

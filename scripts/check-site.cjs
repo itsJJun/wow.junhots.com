@@ -881,6 +881,16 @@ print(json.dumps([
     {
       const Q = {};
       for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
+      {   // 23 Dec: two Horde quests said "Alliance only", and Horde Shamans were sent to Dun Morogh (scripts/quest_sides.py)
+        const bad = [], pins = JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map/data/world.json'), 'utf8')).L.find(l => l[0] === 'quest')[4];
+        for (const [id, f, z] of [[1518, 'H', 'Durotar'], [1521, 'H', 'Mulgore'], [94468, 'A', 'Loch Modan'], [8870, 'A', 'Ironforge'], [8828, 'H', 'Durotar'], [99199, 'H', 'Mulgore'], [79362, 'A', '']]) {
+          const q = Q[id] || {}, st = q.s || {};
+          if (q.f !== f || (z && st.z !== z)) bad.push(`${id} ${q.n}: ${q.f} in ${st.z}, not ${f} in ${z}`);
+        }
+        if (pins.some(p => p[0] === 1426 && /\|1518\//.test(p[4]))) bad.push('the world map shows the Horde Call of Earth in Dun Morogh');
+        if (!pins.some(p => /\|6585\//.test(p[4]))) bad.push('the world map misses The Test of Skulls: run python3 scripts/world_map.py quests');
+        bad.length ? fail('quests', '/quest/', bad.join('; ')) : ok('quests', '/quest/', 'a quest names its side, and its giver stands where your side goes');
+      }
       const want = { 6582: 'The Test of Skulls, Scryer', 6585: 'The Test of Skulls, Axtroz', 9051: 'Toxic Test', 5528: 'The Gordok Taste Test', 1149: 'Test of Faith', 1653: 'The Test of Righteousness' };
       const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([i, n]) => n);
       const ony = (Q[6602] || {}).ch || [], story = ['185', '186', '1152'].filter(i => !(Q[i] || {}).d);
@@ -2112,6 +2122,12 @@ print(json.dumps([
     await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
     s.h1 === 'Warlock spells' && /Level 15/.test(s.you) ? ok('spells', '/class-spells/', 'game file: Warlock, level 15') : fail('spells', '/class-spells/', `game file: ${s.h1}, "${s.you}"`);
     // macros: a talent macro shows a Talent chip; a level 40 file with 0 points in Demonology greys out Fast demon swap (Fel Domination), not the others
+    // a spell no trainer sells says where it comes from (23 Dec: 133 empty costs), and the open spell links it
+    { let empty = 0, unk = 0, n = 0; for (const c of ['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid']) { await pg.goto(BASE + 'class-spells/?c=' + c + '&v=ranks', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+        const r = await pg.evaluate(() => [...document.querySelectorAll('.cs-co')].map(e => e.textContent.trim())); n += r.length; empty += r.filter(x => !x).length; unk += r.filter(x => x === 'Unknown').length; }
+      const line = async (c, s) => { await pg.goto(BASE + 'class-spells/?c=' + c + '&s=' + s, { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-from')).length > 0, 6000); return pg.evaluate(() => { const e = document.querySelector('.cs-from'); return e ? e.textContent + ' ' + [...e.querySelectorAll('a')].map(a => a.getAttribute('href')).join(' ') : ''; }); };
+      const q = await line('warrior', 'defensive-stance'), b = await line('warlock', 'immolate'), tl = await line('hunter', 'strider-kick');
+      !empty && unk <= 26 && /\/quest\/1498\//.test(q) && /\/item\/21282\//.test(b) && /talent/.test(tl) ? ok('spells', '/class-spells/?v=ranks', `${n} ranks: a cost, or talent, quest or book (${unk} not known)`) : fail('spells', '/class-spells/', JSON.stringify({ empty, unk, q, b, tl })); }
     await pg.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-mc')).length > 0, 10000);
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
@@ -3819,6 +3835,22 @@ print(json.dumps([
         : fail('items', 'scripts/data/dropped-items.json', 'a real item is left out: ' + JSON.stringify({ bad: bad.slice(0, 8), fishingLine: !!I71[19971] }));
     }
     const pg = await newPage(), txt = sel => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, sel);
+    {   // 23 Dec: "Found in 3" stood over two rows, and the two side dots changed places from row to row
+      const bad = [];
+      for (const p of ['item/14047/runecloth/', 'item/2776/gold-ore/', 'item/2589/linen-cloth/']) {
+        await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hd-box').length > 1), 10000);
+        bad.push(...(await pg.evaluate(() => {
+          const o = []; let dots = '';
+          for (const b of document.querySelectorAll('.hd-box')) {
+            const h = b.querySelector('h3'), n = +((h.querySelector(':scope > span:not(.hd-hr)') || {}).textContent || '').replace(/,/g, ''), li = b.querySelectorAll('.hd-rows > li').length;
+            if (n && li && n !== li && !/listed|highest chances/.test(b.textContent + (/^Dropped by/.test(h.textContent) ? (document.querySelector('.hd-intro') || {}).textContent : ''))) o.push(h.textContent.trim() + ' over ' + li + ' rows');
+            for (const d of b.querySelectorAll('.hd-fds')) if (d.children.length === 2) { const k = [...d.children].map(x => x.className + getComputedStyle(x).backgroundColor).join(); if (dots && k !== dots) o.push('the side dots change places in "' + h.textContent.trim() + '"'); dots = k; }
+          }
+          return document.querySelector('.hd-box .hd-rows') ? o : ['no lists on the page'];
+        })).map(x => p + ': ' + x));
+      }
+      bad.length ? fail('items', '/item/14047/', bad.join('; ')) : ok('items', '/item/14047/', 'the number over a list is its rows, and Horde stands before Alliance in every row');
+    }
     const count = () => pg.evaluate(() => { const b = [...document.querySelectorAll('.hq-cnt b')].find(b => /^[\d,.\s]+$/.test(b.textContent)); return b ? +b.textContent.replace(/\D/g, '') : 0; });
     // an item page: tooltip, sources and uses, the address gets its name
     await pg.goto(BASE + 'item/4306', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-tt'), 10000);
@@ -4199,6 +4231,10 @@ print(json.dumps([
     for (const [q, want] of [['enchanting', '/profession-leveling/#enchanting'], ['price', '/auction-house/'], ['ubrs', '/dungeons/#upper-blackrock-spire'], ['dm', '/dungeons/#the-deadmines'], ['addon', '/setup/']]) {
       await pg.fill('.ws-search input', q); await until(pg, async () => (await first()) === want, 6000); const f = await first();
       f === want ? ok('search', '/gear-upgrades/', `"${q}" finds ${want}`) : fail('search', '/gear-upgrades/', `top result for "${q}": ${f}, not ${want}`); }
+    // Outland's chests are not in this world (23 Dec: Fel Iron Chest on 429 items' pages), and a quest links the item page that knows the source
+    { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
+      const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_item_source.py'), '--check'], { encoding: 'utf8' });
+      bad.length || g.status ? fail('search', '/item/data/', 'Outland chests: ' + bad.slice(0, 4).join(', ') + ' · ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/data/', 'no chests from Outland; ' + g.stdout.trim()); }
     { const bad = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/index.json'), 'utf8')).q).filter(([, v]) => /^\d+$/.test(v[2]));
       bad.length ? fail('search', '/quest/', 'quests with a number for a zone: ' + bad.slice(0, 5).map(b => b[1][0] + ' ' + b[1][2]).join(', ')) : ok('search', '/quest/', 'every quest zone has a name'); }
     await pg.keyboard.press('Escape'); await until(pg, async () => !await shown(), 3000);
