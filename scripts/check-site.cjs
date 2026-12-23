@@ -4981,6 +4981,32 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await pg.context().close();
   }
 
+  // ---- links: every link on every page leads somewhere (23 Dec: all dungeon links of the class guides gave "not found", and a recipe's
+  // "Trainers and ranks" opened Profession leveling on another profession) ----
+  console.log('links: every link leads to its page, dungeon and profession');
+  {
+    const G = ['druid', 'hunter', 'mage', 'paladin', 'priest', 'rogue', 'shaman', 'warlock', 'warrior'].map(c => c + '-guide/'), P = G.concat(['', 'about/', 'auction-house/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/2589', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'quest/783', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'setup/', 'tailoring-finder/', 'talent-planner/', 'updates/', 'vendor-flips/', 'waylaid-crates/', 'world-map/']), q = P.slice(), L = new Map(), bad = [];
+    await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
+      const pg = await newPage({ viewport: { width: 1440, height: 900 } }); await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2000);
+      const take = async () => { for (const h of await pg.evaluate(() => [...document.querySelectorAll('a[href]')].filter(a => a.origin === location.origin).map(a => a.pathname + a.search + a.hash))) if (!L.has(h)) L.set(h, p); };
+      await take();
+      if (/-guide/.test(p)) { await pg.evaluate(() => { const b = [...document.querySelectorAll('main button')].find(e => e.textContent.trim() === 'Alliance'); if (b) b.click(); }); await pg.waitForTimeout(300); await take(); }
+      await pg.context().close(); } }));
+    // of the thousands of item, recipe and quest links eight each are opened: `errors` and the page checks hold their numbers against the data
+    const paths = new Map(), n = {}; for (const [h, p] of L) { const u = h.split(/[?#]/)[0], k = (/^\/(item|recipe|quest)\/\d/.exec(u) || [])[1]; if (paths.has(u) || (k && (n[k] = (n[k] || 0) + 1) > 8)) continue; paths.set(u, p); }
+    const all = [...paths]; await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (all.length) { const [u, p] = all.shift(), r = await fetch(BASE.replace(/\/$/, '') + u).catch(() => null); if (r) await r.arrayBuffer(); if (!r || r.status !== 200) bad.push(u + ' on /' + p + ' gives ' + (r ? r.status : 'no answer')); } }));
+    const pg = await newPage({ viewport: { width: 1440, height: 900 } }), ds = [...L.keys()].filter(h => h.startsWith('/dungeons/#'));
+    await pg.goto(BASE + 'dungeons/#maraudon', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('#dsel option')), 10000);
+    const has = await pg.evaluate(() => [document.querySelector('#dsel').value, [...document.querySelectorAll('#dsel option')].map(o => o.value)]);
+    if (has[0] !== 'maraudon') bad.push('/dungeons/#maraudon opens ' + has[0]); if (ds.length < 30) bad.push('only ' + ds.length + ' dungeon links found');
+    for (const h of ds) if (!has[1].includes(h.split('#')[1])) bad.push(h + ' on /' + L.get(h) + ': no such dungeon');
+    const pr = [...L.keys()].filter(h => /^\/profession-leveling\/./.test(h) && L.get(h) === 'recipe/2385')[0] || '';
+    await pg.goto(BASE + 'about/'); await pg.goto(BASE + pr.slice(1), { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+    const on = await pg.evaluate(() => [...document.querySelectorAll('main .on, main [aria-pressed=true]')].map(e => e.textContent.trim()).join(' | ')); if (!pr || !/Tailoring/.test(on)) bad.push('a tailoring recipe\'s "Trainers and ranks" (' + pr + ') opens: ' + on.slice(0, 80));
+    await pg.context().close();
+    bad.length ? fail('links', 'all', bad.length + ': ' + bad.slice(0, 8).join('; ')) : ok('links', 'all', L.size + ' links on ' + P.length + ' pages, ' + ds.length + ' dungeons');
+  }
+
   // ---- narrow: beside the open side menu on a small laptop or a tablet on its side nothing passes the edge (23 Dec, board: Talent planner
   // 41 px too wide at 900; Recipes lost its profit at 1024) ----
   console.log('narrow: every page fits at 900, 960 and 1024 px, beside the open menu, and on the smallest phone (320 px)');

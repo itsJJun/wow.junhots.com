@@ -172,7 +172,7 @@
   function dunFor(l) { return D.dungeons.filter(function (d) { return (!d[6] || d[6] === FAC) && l >= d[2] && l <= d[3]; }); }
   function cardDungeons() {
     var d = dunFor(L), first = D.dungeons.filter(function (x) { return !x[6] || x[6] === FAC; })[0];
-    return '<div class="cg-card cg-wide" style="--c:var(--accent)"><span class="k">Dungeons for you</span>' + (d.length ? '<div class="cg-chips">' + d.map(function (x) { return '<a href="/dungeons/' + x[1] + '/">' + img(x[4], 's') + esc(x[0]) + ' <em>' + x[2] + '–' + x[3] + '</em></a>'; }).join('') + '</div>'
+    return '<div class="cg-card cg-wide" style="--c:var(--accent)"><span class="k">Dungeons for you</span>' + (d.length ? '<div class="cg-chips">' + d.map(function (x) { return '<a href="/dungeons/#' + x[1] + '">' + img(x[4], 's') + esc(x[0]) + ' <em>' + x[2] + '–' + x[3] + '</em></a>'; }).join('') + '</div>'
       : '<h3>None yet</h3><p class="mut">Your first is ' + esc(first[0]) + ' at ' + first[2] + ', ' + esc(first[5]) + '.</p>') + '</div>';
   }
   function bandAt(l) { return D.bands.filter(function (b) { return l >= b.from && l <= b.to; })[0]; }
@@ -311,7 +311,7 @@
     el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_misc_key_14', '') + 'Dungeons by level</h2><a class="mut" href="/dungeons/">Bosses, drops and quests →</a></div><div class="cg-dtl">' +
       D.dungeons.filter(function (d) { return !d[6] || d[6] === FAC; }).map(function (d) {
         var now = L >= d[2] && L <= d[3];
-        return '<a class="cg-dr' + (now ? ' now' : d[3] < L ? ' past' : '') + '" href="/dungeons/' + d[1] + '/"><b>' + img(d[4], 's') + esc(d[0]) + '</b><span class="cg-trk"><span class="seg" style="left:' + x(d[2]) + ';width:' + ((d[3] - d[2] + 1) / SPAN * 100).toFixed(2) + '%"></span>' + me + '</span><span class="rng">' + d[2] + '–' + d[3] + '</span></a>';
+        return '<a class="cg-dr' + (now ? ' now' : d[3] < L ? ' past' : '') + '" href="/dungeons/#' + d[1] + '"><b>' + img(d[4], 's') + esc(d[0]) + '</b><span class="cg-trk"><span class="seg" style="left:' + x(d[2]) + ';width:' + ((d[3] - d[2] + 1) / SPAN * 100).toFixed(2) + '%"></span>' + me + '</span><span class="rng">' + d[2] + '–' + d[3] + '</span></a>';
       }).join('') + '</div>';
   }
 
