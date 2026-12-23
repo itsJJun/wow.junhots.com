@@ -5392,6 +5392,10 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const r = await pg.evaluate(() => ({ page: document.documentElement.scrollWidth, vw: innerWidth, priced: [...document.querySelectorAll('#hqList td.pr')].filter(t => t.textContent.trim()).length }));
     r.priced && r.page <= 391 ? ok('recfit', '/recipe/?p=tailoring', `${r.priced} rows priced, page ${r.page} px wide on a 390 px phone (a phone browser widens innerWidth to the page, so the 390 is fixed)`)
       : fail('recfit', '/recipe/?p=tailoring', 'Recipes list wider than the phone with prices: ' + JSON.stringify(r));
+    // where you learn it: one column of marks beside the skill, touching neither the name nor the skill (23 Dec: they hung behind names of every length)
+    const m = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), x = new Set(), bad = []; let n = 0; document.querySelectorAll('#hqList tbody tr').forEach(t => { const h = t.querySelector('.hw-ph'); if (!h) return; n++; x.add(Math.round(R(h).left)); const k = h.parentElement.querySelector('.dk, .hd-ab'), nm = t.querySelector('td.nm a span');
+      if ((k && R(h).right > R(k).left + 1) || R(nm).right > R(h).left || t.querySelector('td.nm .wf-i')) bad.push(nm.textContent); }); return { n, x: [...x], bad: bad.slice(0, 4) }; });
+    m.n > 50 && m.x.length === 1 && !m.bad.length ? ok('recfit', '/recipe/?p=tailoring', m.n + ' rows, where you learn it in one column') : fail('recfit', '/recipe/?p=tailoring', 'where you learn it: ' + JSON.stringify(m));
     await ctx.close();
   }
 
