@@ -31,5 +31,18 @@ Hunters' brackets in `tuned.json` have no `behind` and `other` yet (23 December:
 
 `own_weights.py` puts the tuned brackets back after every run of the probes, so the daily job never throws them away. Tuning takes hours: do it again after a big engine change or a new batch of items (`OW_OUT=out python3 tune.py && python3 hands.py first CLASS:spec && python3 learn.py CLASS:spec && python3 hands.py last CLASS:spec && python3 tuned.py`). Tanks and healers have no kills to count: never tuned, and shown as estimates.
 
+## What an effect is worth
+A proc, a chance on hit and a Use line are on 795 items, and no stat weight says what they add. `effects.py` measures it: for each damage spec and weight bracket the set the weights pick goes through the leveling sim twice, once with the item and once with its twin, the same item without the effect (`twins.py` puts the twins into a second copy of the engine). The difference in leveling speed, over what one point of score adds there, is the effect's worth in points. Three runs of dice each; 0 when it is not clearly more than their noise. `extra.py` measures Expertise and Health per 5 sec. the same way.
+
+`effects_in.py` writes `effects.json` and puts it into `own_weights.json`: each bracket gets `fx` = {item: points}, for the off hand `fo`, and the two stats. `own_weights.py` puts them back after every run of the probes. gear-score.js `G.score` and jj Gear's `ns.Score` add them to the item's score; an item with an effect and no number says "effect not counted" (the engine doesn't know the effect, or the spec heals or tanks).
+
+How often a chance on hit goes off is counted from public logs for some weapons; the engine gives all others the same 1.08 a minute. `effects.py --assumed` lists whose worth rests on that number (`guess` in `effects.json`): Compare calls it an estimate.
+
+    python3 twins.py <engine copy>          # then build it: <engine copy>/target/release/examples/serve
+    OW_SERVE=<that serve> OW_OUT=out python3 effects.py CLASS:spec ...      # about 40 minutes a spec
+    OW_OUT=out python3 extra.py
+    OW_SERVE=<a third build with CHANCE_ON_HIT_PPM near 0> OW_OUT=out python3 effects.py --assumed
+    OW_OUT=out python3 effects_in.py && python3 apply.py
+
 ## Taking new weights
 The site and jj Gear name the same picks, and jj Gear only gets new weights with a release. So the daily job never changes the site: it keeps the new weights on the branch `own-weights/update` (own_weights.json alone) and opens the issue "Stat weights: ready for the next jj Gear release", which says whose picks change (`picks_changed.py`) and whether they look sane (`sane.py`). The next jj Gear release runs `scripts/own-weights/take.sh`: the site's data, the jj Gear download and the jj Guide download change in one PR. The job closes the issue and deletes the branch once main has the weights.

@@ -333,7 +333,7 @@
     var sh = {}; Object.keys(YOU.gear).forEach(function (k) { var e = YOU.gear[k]; if (e && e.id) sh[e.id % 100] = 1; });
     var opt = function (u) { return json(u).catch(function () { return null; }); };
     Promise.all([json('/item/data/w.json'), opt('/item/data/gx.json'), opt('/item/data/sets.json')].concat(Object.keys(sh).map(function (n) { return json('/item/data/i' + (n < 10 ? '0' : '') + n + '.json').catch(function () { return {}; }); }))).then(function (r) {
-      var W = r[0], GX = (r[1] && r[1].i) || {}, all = {}; r.slice(3).forEach(function (d) { for (var k in d) all[k] = d[k]; });
+      var W = r[0], GX = (r[1] && r[1].i) || {}, all = {}; G.setEffects(r[1] && r[1].e); r.slice(3).forEach(function (d) { for (var k in d) all[k] = d[k]; });
       if (!W.W[YOU.cls]) return;
       // your spec: the file's spec, else the talent tree with the most points (as the item pages do)
       var specs = Object.keys(W.W[YOU.cls]), sp = specs[0], nm = function (t) { return String(t).toLowerCase().replace(/[^a-z]/g, ''); };

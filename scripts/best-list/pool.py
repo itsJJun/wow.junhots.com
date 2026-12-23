@@ -37,6 +37,7 @@ def bracket(sw, L):
     return sw['b'][-1][1]
 def score(it, w, hand='main'):   # the site's page.js score() shape
     s = sum(v * w.get(k, 0) for k, v in (it.get('st') or {}).items())
+    if hand != 'off' or it['v'] not in RANGED_V: s += (w.get('fo' if hand == 'off' else 'fx') or {}).get(str(it['i']), 0)   # (its effect: effects.py)
     if it.get('w'):
         dps, spd = it['w'][:2]; ranged = it['v'] in RANGED_V
         if hand == 'off':

@@ -9,7 +9,7 @@ Data.lua:
   JunhotsGearData = { meta = "...", W = { CLASS = { spec = { {maxLevel, {stat = weight}}, ... } } },
     I = { [id] = "q:inv:class:sub:ilvl:req:classMask:raceMask:suffixTree:dps:speed:casterDps:unique:skillLine:skillRank|stat=v,stat=v" },
     suf = { [id] = { "of the Eagle", { int = 6666 }, caster } }, trees = { [id] = { ids } }, bud = { [ilvl] = { [q] = { 5 } } },
-    wprof, aprof, startw, wtrain }
+    fx = { [id] = 1 } (a Use line, a chance on hit, a proc: only counted where W has a worth for it, fx and fo), fxg = { [id] = 1 } (that worth is a guess), wprof, aprof, startw, wtrain }
 """
 import glob, gzip, json, os, re, subprocess, sys
 
@@ -55,6 +55,11 @@ for x in d['items']:
     st = ','.join('%s=%s' % (k, num(v)) for k, v in sorted((x.get('st') or {}).items()))
     rows.append('[%d]="%s|%s"' % (x['i'], head, st))
 L.append('I = {' + ',\n'.join(rows) + '},')
+# (the items with an effect no score counts: scripts/effect_items.py)
+L.append('fx = {%s},' % ','.join('[%d]=1' % i for i in json.load(open(os.path.join(REPO, 'scripts/data/effect_items.json')))))
+# (whose worth, W's fx and fo, rests on a guess of how often it goes off: scripts/own-weights/effects.py --assumed)
+ef = os.path.join(REPO, 'scripts/own-weights/effects.json')
+L.append('fxg = {%s},' % ','.join('[%d]=1' % i for i in (json.load(open(ef)).get('guess') or [])) if os.path.exists(ef) else 'fxg = {},')
 L.append('suf = %s,' % lua({int(k): [v[0], v[1]] + ([True] if len(v) > 2 and v[2] else []) for k, v in d['suf'].items()}))
 L.append('trees = %s,' % lua({int(k): v for k, v in d['trees'].items()}))
 L.append('bud = %s,' % lua({int(k): {int(q): b for q, b in v.items()} for k, v in d['bud'].items()}))

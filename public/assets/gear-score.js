@@ -33,6 +33,7 @@
     for (var i = 0; i < sw.b.length; i++) if (level <= sw.b[i][0]) return sw.b[i][1];
     return sw.b[sw.b.length - 1][1];
   };
+  G.HAIR = 0.0001;
   G.statScore = function (st, w, race) {
     var m = G.RACIAL[G.raceId(race)], s = 0;
     for (var k in st || {}) s += st[k] * (w[k] || 0) * (m && m[k] || 1);
@@ -44,7 +45,10 @@
     return (it.speed - ref) * 10 * wt;
   }
   function wpn(it, dw, w, key) { return Math.max(0, it.dps * dw + speedScore(it, w, key)); }
-  // one item's score: it = { st, dps, speed, inv }; hand 'off' for the off-hand slot
+  // what an item's effect is worth to this spec (a proc, a chance on hit, a Use), measured in the sim with and without it
+  // (scripts/own-weights/effects.py: fx, in the off hand fo); null where nothing was measured. jj Gear: Score.lua fxWorth
+  G.fxWorth = function (it, w, hand) { var t = it && w && (hand === 'off' ? w.fo : w.fx), v = t && t[it.id]; return v == null ? null : v; };
+  // one item's score: it = { id, st, dps, speed, inv }; hand 'off' for the off-hand slot
   G.score = function (w, it, hand, race) {
     if (!it) return 0;
     var s = G.statScore(it.st, w, race);
@@ -53,6 +57,9 @@
       if (hand === 'off') { if (!ranged) s += wpn(it, w.ohDps != null ? w.ohDps : 0.5 * (w.dps || 0), w, 'ohSpeed'); }
       else s += wpn(it, ranged ? (w.rangedDps || 0) : (w.dps || 0), w, ranged ? 'rangedSpeed' : 'speed');
     }
+    if (hand !== 'off' || !RANGED_INV[it.inv]) s += G.fxWorth(it, w, hand) || 0;
+    // nothing on it counts for you: its armor still does, by a hair, so it beats an empty slot and less armor, and any stat beats it
+    if (Math.abs(s) < 1e-9 && it.st && it.st.armor > 0) s = it.st.armor * G.HAIR;   // (stats that cancel out leave 5e-17)
     return s;
   };
   // how every page prints an upgrade (Gear upgrades, Best gear by level, item pages, Rares): how much better it is than what
@@ -64,7 +71,7 @@
   G.fmtLoss = function (pct) { return '−' + Math.min(100, Math.round(Math.abs(pct))) + '%'; };
   // a score gap either way, as a gain is written: "-0.7", "-0.04", "+0.05" (never a bare "0.0" for a real gap)
   // two scores side by side, as many decimals as their gap needs (designer 22 Dec: "7.94 against 7.98", not "7.9 against 8.0")
-  G.scorePair = function (a, b) { var n = Math.abs(a - b) < 0.095 ? 2 : 1; return a.toFixed(n) + ' against ' + b.toFixed(n); };
+  G.scorePair = function (a, b) { var n = Math.max(a, b) < 0.05 ? 4 : Math.abs(a - b) < 0.095 ? 2 : 1; return a.toFixed(n) + ' against ' + b.toFixed(n); };
   G.fmtGap = function (d) { var a = Math.abs(d); return (d < 0 ? '−' : '+') + (a >= 0.095 ? (Math.round(a * 10) / 10).toFixed(1) : a.toFixed(2)); };
   G.upgradeLabel = function (mine, worn) {
     mine = mine || 0; worn = worn || 0;
@@ -238,6 +245,23 @@
     if (!a || !b) return a || b;
     return { score: a.score == null && b.score == null ? null : (a.score || 0) + (b.score || 0), moves: a.moves.concat(b.moves) };
   }
+  // An effect no score counts (a Use line, a chance on hit, a proc: gx.json "e", scripts/effect_items.py). Its item is worth
+  // more than its number, by nobody knows how much, so no verdict stands on a number that leaves it out: one that looks
+  // worse, or one that would take such a trinket or relic off (those are their effect). A weapon or armor with one still
+  // says what beats it, by its stats. jj Gear: Gear.lua effects(). -> [whose effect: 'new' | 'old' | 'both' | null, open]
+  var FX = {};
+  G.setEffects = function (ids) { FX = {}; (ids || []).forEach(function (i) { FX[i] = 1; }); };
+  // (w: the weights in force; an effect they have a worth for is counted)
+  G.hasEffect = function (it, w) { return !!(it && (it.fx || FX[it.id]) && G.fxWorth(it, w) == null && G.fxWorth(it, w, 'off') == null); };
+  G.whole = function (it) { return it.inv === 12 || it.inv === 28; };
+  G.effects = function (n, was, pct, nw, old, empty, whole, w) {
+    var o = was.some(function (it) { return G.hasEffect(it, w); }), open;
+    if (n && nw <= 0 && !whole) n = false;   // (armor or a weapon none of whose stats count for you: no use to you)
+    if (empty || !(n || o)) return [null, false];
+    if (pct != null) open = (n && pct <= -1 + 1e-9) || (o && whole && pct >= 1 - 1e-9);
+    else open = (n && nw <= old) || (o && whole);
+    return [n && o ? 'both' : n ? 'new' : 'old', !!open];
+  };
   // -> { new, old, pct (null when yours scores nothing), empty, slot, level (null: now), lvl, spirit, was, set } or null
   //    (null: no verdict: you can never wear it, a unique one you wear, an off-hand item while you hold a two-hander)
   G.compare = function (x, ctx) {
@@ -252,7 +276,12 @@
       var a = worn[where === 'finger' ? 11 : 13], b = worn[where === 'finger' ? 12 : 14];
       if (x.u && ((a && a.id === x.id) || (b && b.id === x.id))) return null;   // unique: you wear it already
       nw = S(x);
-      if (!a || !b) empty = true; else { old = Math.min(S(a), S(b)); was = [S(a) <= S(b) + EPS ? a : b]; }
+      if (!a || !b) empty = true;
+      else {
+        var lo = S(a) <= S(b) + EPS ? a : b;
+        if (G.whole(x) && G.hasEffect(a, w) !== G.hasEffect(b, w)) lo = G.hasEffect(a, w) ? b : a;   // (the one whose number is all of it)
+        old = S(lo); was = [lo];
+      }
     } else {
       var mh = worn[16], oh = worn[17], mh2 = !!(mh && mh.inv === 17);
       if (where === 'twohand') {
@@ -298,8 +327,11 @@
     var pct = old > 0 ? (nw - old) / old * 100 : null;
     var spiOf = function (it) { return it && it.st && it.st.spi ? it.st.spi * (w.spi || 0) * ((G.RACIAL[G.raceId(ctx.race)] || {}).spi || 1) : 0; };
     var spi = spiOf(x) + spiOf(mate); was.forEach(function (it) { spi -= spiOf(it); });
-    return { new: nw, old: old, pct: pct, empty: empty && nw > 0, slot: NAMES[where] || where, level: lvl > L ? lvl : null, lvl: lvl,
-      spirit: nw > old && spi > 0 && spi >= 0.5 * (nw - old) - EPS, was: was, set: mv,
+    // (an open verdict: pct 0, so nothing calls it better or worse; real is what the scores alone say)
+    var fx = G.effects(G.hasEffect(x, w) || G.hasEffect(mate, w), was, pct, nw, old, empty && nw > 0, G.whole(x), w), real = pct;
+    if (fx[1]) pct = 0;
+    return { fx: fx[0], maybe: fx[1], real: real, new: nw, old: old, pct: pct, empty: empty && nw > 0, slot: NAMES[where] || where, level: lvl > L ? lvl : null, lvl: lvl,
+      spirit: !fx[1] && nw > old && spi > 0 && spi >= 0.5 * (nw - old) - EPS, was: was, set: mv,
       with: mate, alone: alone, other: other };
   };
   // the verdict, the same words jj Gear's tooltip uses: 'up' | 'same' | 'down' | '' (no verdict)
@@ -307,6 +339,7 @@
   G.verdict = function (c) {
     if (!c) return '';
     if (G.isUp(c)) return 'up';
+    if (c.maybe) return 'unsure';   // ("effect not counted")
     if (c.pct == null) return '';
     return c.pct <= -G.UP_PCT + EPS ? 'down' : 'same';
   };

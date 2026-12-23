@@ -831,7 +831,9 @@ def export_gear(db):
     for cls, specs in sorted(db['W'].items()):
         b.append('%s={' % cls)
         for sp, v in sorted(specs.items()):
-            b.append('%s={%s},' % (sp, ','.join('{%d,%s}' % (u, lua({k: round(x, 4) for k, x in sorted(w.items())})) for u, w in v['b'])))
+            # (fx, fo: what an item's effect adds to its score, in the main and the off hand: scripts/own-weights/effects.py)
+            wl = lambda w: '{' + ','.join('%s=%s' % (k, '{%s}' % ','.join('[%s]=%s' % (i, lua(n)) for i, n in x.items()) if isinstance(x, dict) else lua(round(x, 4))) for k, x in sorted(w.items())) + '}'
+            b.append('%s={%s},' % (sp, ','.join('{%d,%s}' % (u, wl(w)) for u, w in v['b'])))
         b.append('},\n')
     b.append('}\nns.GSPEC = %s\n' % lua(TAB_SPECS))
     b.append('ns.GARMOR = {%s}\n' % ','.join('[%s]=%d' % (k, v) for k, v in sorted(db['aprof'].items(), key=lambda kv: int(kv[0]))))

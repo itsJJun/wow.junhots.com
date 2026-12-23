@@ -214,8 +214,8 @@ def road(cls, spec):
             if L <= up: return w
         return bands[-1][1]
     pre = '' if R.get('melee') else 'ranged'
-    def score(w, st, dps, sp):   # /assets/gear-score.js G.score for a main-hand or ranged weapon
-        s = sum(v * w.get(k, 0) for k, v in (st or {}).items())
+    def score(w, st, dps, sp, i):   # /assets/gear-score.js G.score for a main-hand or ranged weapon
+        s = sum(v * w.get(k, 0) for k, v in (st or {}).items()) + (w.get('fx') or {}).get(str(i), 0)
         if dps:
             k = (pre + 'Speed') if pre else 'speed'
             wt, ref = w.get(k, 0), w.get(k + 'Ref', 2.8 if pre else 3.3)
@@ -245,9 +245,9 @@ def road(cls, spec):
         rows, cur, seen = [], None, set()
         for L in range(1, 61):
             w = wts(L)
-            best = max(((score(w, e[0], e[1], e[2]), k, x, e, at) for k, x, e, at in cand if at[0] <= L), default=None, key=lambda t: t[0])
+            best = max(((score(w, e[0], e[1], e[2], k), k, x, e, at) for k, x, e, at in cand if at[0] <= L), default=None, key=lambda t: t[0])
             if not best or best[1] in seen: continue
-            cs = score(w, cur[3][0], cur[3][1], cur[3][2]) if cur else 0
+            cs = score(w, cur[3][0], cur[3][1], cur[3][2], cur[1]) if cur else 0
             if cur and best[0] < cs * 1.05: continue   # under 5% better: not worth a line
             sc, k, x, e, at = best
             s = at[1]

@@ -160,6 +160,7 @@ RUN = r'''function(ns, cs, NO_MANA)
         r[7] = (NO_MANA[P.cls] and c.spirit) and true or false
         r[8] = c.set and c.set.score or 0
         r[9] = c.slot
+        r[13] = (c.fx or '') .. (c.maybe and ' open' or '')
         r[10], r[11], r[12] = c.with and c.with.x.id or 0, c.alone and true or false, c.other and c.other.x.id or 0
       end
       out[i] = r
@@ -250,7 +251,7 @@ def check_pages(src):
         site = json.load(open(os.path.join(tmp, 'out.json')))
     L, ns = addon_env(src, best=True)
     run = L.eval(PAGE_RUN)
-    bad, n_gu, n_it, n_kept, n_panel, n_got = [], 0, 0, 0, {'same': 0, 'down': 0}, 0
+    bad, n_gu, n_it, n_kept, n_panel, n_got = [], 0, 0, 0, {'same': 0, 'down': 0, 'unsure': 0}, 0
     run_score = L.eval('function(ns, cs, id) return ns.Score(ns.Item(id), cs.level) end')
     if len(site) != len(CS): return ['pages: %d characters asked, %d came back' % (len(CS), len(site))]
     n_miss = 0
@@ -295,6 +296,9 @@ def check_pages(src):
                 gm = re.search(r' · [+−]\d+\.(\d+)', p['title'])
                 if not m or len(m.group(2)) != len(m.group(4)) or (gm and len(gm.group(1)) == 2 and len(m.group(2)) != 2):
                     bad.append('%s: item %d, about the same: the scores in the hover need the gap\'s decimals: %r' % (who, p['id'], p['title']))
+            # (an effect no score counts: said, and never better or worse)
+            if v == 'unsure' and (not re.search(r'effect (not|is not) counted|effect counted', p['text'], re.I) or re.search(r'worse|better', p['text'], re.I)):
+                bad.append('%s: item %d, effect not counted: %r' % (who, p['id'], p['text']))
             if v == 'down':
                 k = [n for n, i_ in enumerate(cs['items']) if i_ == p['id']]; a = [x for _, x in sorted(it[k[0] + 1].items())] if k else None
                 pct = min(100, math.floor((a[2] - a[1]) / a[2] * 100 + 0.5)) if a and a[2] else None
@@ -309,9 +313,9 @@ def check_pages(src):
     if not n_got: bad.append('pages: no character had two rings to check "I got this" on')
     if not n_gu or not n_it: bad.append('pages: nothing compared (%d Gear upgrades items, %d item page verdicts)' % (n_gu, n_it))
     if n_miss > 0.02 * (n_it or 1): bad.append('pages: %d of %d items had no item page data (more than 2%%: did the item files load?)' % (n_miss, n_it))
-    if not n_panel['same'] or not n_panel['down']: bad.append('pages: no item page showed an "about the same" and a "worse" verdict (%s)' % n_panel)
+    if not all(n_panel.values()): bad.append('pages: no item page showed an "about the same", a "worse" and an "effect not counted" verdict (%s)' % n_panel)
     if not n_kept: bad.append('pages: no character wore a list pick that is kept only because you have it (nothing checked jj Gear\'s ShownRow rule)')
-    print('verdict pages: %d characters (%d wearing a pick kept only because they have it), %% of best now each, %d Gear upgrades items, %d item page verdicts, %d panels read, %d differ' % (len(CS), n_kept, n_gu, n_it, n_panel['same'] + n_panel['down'], len(bad)))
+    print('verdict pages: %d characters (%d wearing a pick kept only because they have it), %% of best now each, %d Gear upgrades items, %d item page verdicts, %d panels read, %d differ' % (len(CS), n_kept, n_gu, n_it, sum(n_panel.values()), len(bad)))
     for b in bad[:12]: print('  ' + b)
     return bad
 
@@ -350,8 +354,16 @@ def main():
             print('FAIL data: jj Gear\'s Sets.lua is not public/item/data/sets.json (make it with scripts/jjgear/build_sets.py, '
                   'or sets.json from a new Sets.lua)'); sys.exit(1)
         print('data: jj Gear\'s Sets.lua is this checkout\'s sets.json')
+        # the items with an effect no score counts: one list (scripts/effect_items.py) on the item pages, in gx.json and in Data.lua
+        import effect_items
+        fx = json.load(open(os.path.join(HERE, 'data', 'effect_items.json')))
+        dl = re.search(r'\nfx = \{(.*?)\},', open(os.path.join(src, 'Data.lua'), encoding='utf-8').read())
+        for what, got in (('scripts/data/effect_items.json is not what the item pages say (run scripts/effect_items.py)', effect_items.ids()),
+                          ('gx.json has another list (run scripts/best_gear.py)', json.load(open(os.path.join(PUB, 'item', 'data', 'gx.json'))).get('e')),
+                          ('jj Gear\'s Data.lua has another list (make it with scripts/jjgear/build_gear.py)', [int(i) for i in re.findall(r'\[(\d+)\]', dl.group(1))] if dl else None)):
+            if got != fx: print('FAIL data: effects no score counts: ' + what); sys.exit(1)
         addon = addon_rows(src, CS)
-    n, bad, why = 0, 0, collections.Counter()
+    n, bad, why, opened = 0, 0, collections.Counter(), 0
     pairs = collections.Counter({'with a partner': 0, 'alone': 0, 'a two-hander against a pair half on': 0})   # (one hand against two)
     shown = 0
     stage = [collections.Counter() for _ in range(14)]
@@ -376,13 +388,15 @@ def main():
                 if not near(s[7], a[7]): diff.append('set')
                 if s[8] != a[8]: diff.append('slot')
                 if s[9] != a[9] or bool(s[10]) != bool(a[10]) or s[11] != a[11]: diff.append('pair')
+                if s[12] != a[12]: diff.append('effect')
+                opened += av == 'unsure'
                 pairs['with a partner'] += bool(a[9]); pairs['alone'] += bool(a[10]); pairs['a two-hander against a pair half on'] += bool(a[11])
             if diff:
                 bad += 1; why.update(diff)
                 if shown < 12: shown += 1; print('  differs (%s): %s %s level %d, wears %s, item %d: site %s, jj Gear %s' % (','.join(diff), cs['cls'], cs['spec'], cs['level'], cs['worn'], id_, s[:9] if not BEFORE else s[:9], a))
             if BEFORE and len(s) > 1 and isinstance(s[-1], list) or (BEFORE and s[0] == 'wear'):
                 old = s[-1] if s[0] != 'wear' else None
-                want = {'up': 'up', 'same': 'not', 'down': 'not', 'none': 'not' if len(a) > 1 else 'none', 'wear': 'wear'}[av]
+                want = {'up': 'up', 'same': 'not', 'down': 'not', 'unsure': 'not', 'none': 'not' if len(a) > 1 else 'none', 'wear': 'wear'}[av]
                 for p in range(2):
                     vals = old[p * 7:(p + 1) * 7] if old else ['wear'] * 7
                     if vals[0] == 'skip': continue
@@ -391,6 +405,8 @@ def main():
                         if vals[k] != want: stage[p * 7 + k]['x'] += 1
     print('verdict parity: %d items judged for %d characters, %d differ%s' % (n, len(CS), bad, (' (' + ', '.join('%s %d' % kv for kv in why.most_common()) + ')') if bad else ''))
     print('  one hand against two: ' + ', '.join('%d %s' % (v, k) for k, v in pairs.items()))
+    print('  "effect not counted", no verdict: %d' % opened)
+    if not opened: print('FAIL no item was judged "effect not counted"'); bad += 1
     if not all(pairs.values()): print('FAIL a kind of pair was never judged'); bad += 1
     if BEFORE:
         names = ['the old rules', '1 threshold', '2 scoring level', '3 who can use it', '4 weapons', '5 rings and trinkets', '6 set bonuses']

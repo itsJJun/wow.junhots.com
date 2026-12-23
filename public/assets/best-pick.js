@@ -13,8 +13,8 @@
   // slot rows: name, inventory types, gear slot numbers in your game file (for "you wear")
   var BSLOT = [['Head', [1], [1]], ['Neck', [2], [2]], ['Shoulder', [3], [3]], ['Back', [16], [15]], ['Chest', [5, 20], [5]], ['Wrist', [9], [9]], ['Hands', [10], [10]],
     ['Waist', [6], [6]], ['Legs', [7], [7]], ['Feet', [8], [8]], ['Finger', [11], [11, 12]], ['Trinket', [12], [13, 14]]];
-  function score(W, me, st, dps, speed, inv, hand) {
-    return GR.score(GR.weights(W.W, me.cls, me.spec, me.lv), { st: st, dps: dps, speed: speed, inv: inv }, hand, me.race);
+  function score(W, me, st, dps, speed, inv, hand, id) {
+    return GR.score(GR.weights(W.W, me.cls, me.spec, me.lv), { id: id, st: st, dps: dps, speed: speed, inv: inv }, hand, me.race);
   }
   var WSBEST = { BSLOT: BSLOT };
   // o = { B: { cl, sp, lv, fa ('A'|'H'), src (the From chips' bits) }, W (w.json), G (g.json),
@@ -72,8 +72,8 @@
         var at = getAt(x, e, cid, side);
         if (!at || at[0] > L) { if (!(o.has && o.has(+id)) || (x.rl || 0) > L) return; at = [x.rl || 0, null]; }
         var c = { x: x, e: e, lv: at[0], s: at[1] };
-        c.sc = score(W, me, e[0], e[1], e[2], x.inv, 'main');
-        if (x.inv === 13 || x.inv === 22) c.off = score(W, me, e[0], e[1], e[2], x.inv, 'off');
+        c.sc = score(W, me, e[0], e[1], e[2], x.inv, 'main', x.id);
+        if (x.inv === 13 || x.inv === 22) c.off = score(W, me, e[0], e[1], e[2], x.inv, 'off', x.id);
         c.off2 = c.off != null ? c.off : c.sc;   // (in the off hand: a weapon's off-hand score, a shield's or held item's own)
         (by[x.inv] = by[x.inv] || []).push(c); cand[x.id] = c;
       });
@@ -85,13 +85,13 @@
           if (ok && !ok(sf.name)) return;
           var st = Object.assign({}, e[0]), dps = sf.caster && e[10] ? e[10] : e[1];
           for (var k in sf.st) st[k] = (st[k] || 0) + sf.st[k];
-          var v = rs(score(W, me, st, dps, e[2], x.inv, hand));
+          var v = rs(score(W, me, st, dps, e[2], x.inv, hand, x.id));
           if (v > 0 && (!best || v > bs || v === bs && sf.name < best.roll)) { bs = v; best = { roll: sf.name, st: st, dps: dps }; }
         });
         if (!best) return null;
         var c = { x: Object.assign({}, x, { n: x.n + ' ' + best.roll }), e: [best.st, best.dps, e[2], e[3], e[4], e[5], e[6]], lv: at[0], s: at[1], roll: best.roll };
-        c.sc = score(W, me, best.st, best.dps, e[2], x.inv, 'main');
-        if (x.inv === 13 || x.inv === 22) c.off = score(W, me, best.st, best.dps, e[2], x.inv, 'off');
+        c.sc = score(W, me, best.st, best.dps, e[2], x.inv, 'main', x.id);
+        if (x.inv === 13 || x.inv === 22) c.off = score(W, me, best.st, best.dps, e[2], x.inv, 'off', x.id);
         c.off2 = c.off != null ? c.off : c.sc;
         return c;
       }
@@ -148,8 +148,8 @@
           Object.keys(G.i).forEach(function (id) {
             var x = IBY[id], e = G.i[id]; if (!x || cand[id] || !wears(x, e, cid, L)) return;
             var at = getAt(x, e, cid, side, true); if (!at || at[0] > L) return;
-            var c = { x: x, e: e, lv: at[0], s: at[1], sc: score(W, me, e[0], e[1], e[2], x.inv, 'main') };
-            if (x.inv === 13 || x.inv === 22) c.off = score(W, me, e[0], e[1], e[2], x.inv, 'off');
+            var c = { x: x, e: e, lv: at[0], s: at[1], sc: score(W, me, e[0], e[1], e[2], x.inv, 'main', x.id) };
+            if (x.inv === 13 || x.inv === 22) c.off = score(W, me, e[0], e[1], e[2], x.inv, 'off', x.id);
             c.off2 = c.off != null ? c.off : c.sc;
             c.ah = o.listed ? o.listed(+id, '') : 0;
             add('off', x.inv, c); if (c.ah) add('sale', x.inv, c);
@@ -427,6 +427,25 @@
       if (b) r.alone = b;
     });
   }
+  // your set's pieces against the list's own picks for their rows, all of them at once: a row keeps a piece for the set's bonus
+  // and no single pick beats it, but together they can. r.all = { c: [the picks], pct } (Best.lua ns.SetOut: the same sums)
+  function setOut(rows, o) {
+    if (!o.cmp || !o.set || !o.sets) return;
+    var ids = rows.filter(function (r) { return r.c; }).map(function (r) { return r.c.x.id; }), bySet = {};
+    rows.forEach(function (r) {
+      var sid = r.c && r.pair == null && rowOf(r.c.x.inv) && o.worn(r.c.x.id) && o.sets.setOf[r.c.x.id], p = r.keep;
+      if (sid && p && ids.indexOf(p.x.id) < 0) (bySet[sid] = bySet[sid] || []).push(r);
+    });
+    Object.keys(bySet).forEach(function (sid) {
+      var l = bySet[sid]; if (l.length < 2) return;
+      var own = l.map(function (r) { return r.c.x.id; }), none = ids.filter(function (i) { return own.indexOf(i) < 0; }), rest = o.set(none);
+      var sum = function (f) { return l.reduce(function (t, r) { return t + f(r).sc; }, 0); };
+      var old = sum(function (r) { return r.c; }) + o.set(ids) - rest;
+      var now = sum(function (r) { return r.keep; }) + o.set(none.concat(l.map(function (r) { return r.keep.x.id; }))) - rest;
+      var pct = old > 0 ? (now - old) / old * 100 : null;
+      if (pct != null && GR.isUp({ pct: pct })) l.forEach(function (r) { r.all = { c: l.map(function (q) { return q.keep; }), pct: pct }; });
+    });
+  }
   // the last word on "the best" (board 22 Dec): no row may say it while something you could still get is better. Each row's
   //   beside = { c, pct }: a drop from your sources that is better if it rolls right (c.roll), or one from a source you
   //            switched off that is for sale now (c.ah its price); pct against what you wear, null with nothing to weigh it against
@@ -437,6 +456,7 @@
   WSBEST.beside = function (rows, o) {
     if (!rows.maybe) return rows;
     setAlone(rows, o);
+    setOut(rows, o);
     var sc = function (r) { return r.c ? r.off && r.c.off != null ? r.c.off : r.c.sc : 0; }, low = {};
     rows.forEach(function (r, i) { if (r.pair != null && r.c && (low[r.name] == null || sc(r) <= sc(rows[low[r.name]]))) low[r.name] = i; });   // (rings: the weaker row gives way first; an empty one says nothing of best)
     // (the two hands count together: a weapon is better than the row when the hands it makes beat the hands the two rows make)
@@ -515,7 +535,7 @@
   // against the pick's (rings and trinkets: your better one against the better pick; weapons: a two-hander against a main
   // hand plus off hand counts as one), each slot at most the pick's. picks: 17 items ({ inv, st, dps, speed, id }) or null;
   // worn: game slot (1-18) -> item; S(item, hand) -> its score at the list's level. -> 0-100, or null (no list)
-  WSBEST.myGear = function (picks, worn, S) {
+  WSBEST.myGear = function (picks, worn, S, w) {   // (w: the weights in force)
     var NUM = { head: 1, neck: 2, shoulder: 3, back: 15, chest: 5, wrist: 9, hands: 10, waist: 6, legs: 7, feet: 8, finger1: 11, finger2: 12, trinket1: 13, trinket2: 14, mainhand: 16, offhand: 17, ranged: 18 };
     var out = [], at = {};
     BSL17.forEach(function (k, i) {
@@ -536,6 +556,9 @@
     out.forEach(function (e) {
       if (e.joined || !(e.b > 0)) return;
       var pb = e.pairB != null ? e.pairB : e.b;
+      // (an effect no score counts: its number is its stats alone, so the whole set's % leaves it out, as jj Gear's does)
+      var fx = window.WSGEAR && WSGEAR.hasEffect && (WSGEAR.hasEffect(e.x, w) || (e === mh && oh.joined && WSGEAR.hasEffect(oh.x, w)));
+      if (fx && !(e.x && e.x.id === e.best) && Math.min(100, e.w / e.b * 100) < 84.5) return;
       sw += Math.min(e.w, pb); sb += pb;
     });
     return sb > 0 ? sw / sb * 100 : null;

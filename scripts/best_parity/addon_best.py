@@ -92,6 +92,7 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
     if b and b.roll then out[i].roll = { b.roll.id, b.roll.x.sfx or "", b.roll.pct or -1e9, b.roll.mate and b.roll.mate.id or 0, b.roll.second and 1 or 0 } end
     if b and b.more then out[i].more = { b.more.id, b.more.x.sfx or "", b.more.pct or -1e9, b.more.mate and b.more.mate.id or 0, b.more.second and 1 or 0 } end
     if b and b.alone then out[i].alone = { b.alone.id, "", b.alone.pct or -1e9, 0, 0 } end   -- (a set's piece better alone, its bonus counted once: ns.SetAlone)
+    if b and b.all then out[i].all = { b.all.ids[1], table.concat(b.all.ids, " "), b.all.pct, 0, 0 } end   -- (the picks for all your set's rows together: ns.SetOut)
   end
   -- (the check behind the words: no slot says best while something you can get beats it. Every item there is, one by one,
   --  its best roll too, against what the row shows: what beats a row with nothing beside it is named)
