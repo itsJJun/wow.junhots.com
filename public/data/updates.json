@@ -10,6 +10,22 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Rares opens at your level",
+    "text": "The page always opened on The Barrens, so at level 40 every rare in the list was a faded one. With your level known it now opens on the zone with the most rares worth your time, such as Arathi Highlands at 40. A link to a zone still opens that zone.",
+    "link": "/rares/",
+    "linkText": "Open Rares"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quests that take your level say from when",
+    "text": "Some quests have no level of their own, and their page said \"Level -1\" or \"Level 1, needs 12\". It now says \"From level 20\" or \"From level 12\". On a quest's map the zone's name stands at the foot, where the map's own names don't cross it, and long names of items, recipes and quests are whole in a small window.",
+    "link": "/quest/1472/devourer-of-souls",
+    "linkText": "See Devourer of Souls"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Gear upgrades: a plan that adds up",
     "text": "The plan names every upgrade in its total: from quests, dungeons and rares, to buy, to craft. Empty slots show the game's slot picture instead of a blank box, the marks on the cards are explained, and the Tailoring answer names the crafts your plan already has. The total is the sum of the prices on the steps, and what a craft takes stands in rows with its prices under each other. On a phone the price of a step stands at the right, beside its title. Home shows your class's picture also with an older game file, and the Auction house's 14 day chart is no longer cut on a smaller screen.",
     "link": "/gear-upgrades/",

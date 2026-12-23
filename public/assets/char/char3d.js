@@ -434,6 +434,7 @@
         var zk = calm.matches ? 1 : 1 - Math.exp(-Math.min(100, now - (LV.zt || now)) / (zd > zo ? 70 : 140)); LV.zt = now;   // (back quickly, near again slowly)
         LV.zoom = zo + (zd - zo) * zk; dist *= LV.zoom;
         LV.lift = (LV.lift || 0) + (to[1] - K - (LV.lift || 0)) * zk; K += LV.lift;
+        if (LV.now) { var F1 = []; spots(G, F1); dist = Math.max(dist, back(F1, b[2], K, tz, qx, 0.97, st.yaw)[0]); }   // (a quick flip never outruns the camera)
       }
       cz = b[2] - K * dist * tz;
       // where the feet and the body's middle land on screen, for the page's ground shadow and glow (site.css --fy, --by)

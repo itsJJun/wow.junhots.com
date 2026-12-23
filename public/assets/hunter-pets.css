@@ -54,7 +54,7 @@
 .hp-tfi { grid-row: 1 / 3; width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 1px #000; }
 .hp-tb b { font-size: 13px; line-height: 1.2; }
 .hp-tb small { font-size: 11.5px; line-height: 1.2; color: var(--gquiet); }
-.hp-tb.hi { opacity: .55; }
+.hp-tb.hi { opacity: .72; } html[data-theme="light"] .hp-tb.hi { opacity: .84; }
 .hp-tb small i { font-style: normal; color: #e8c170; } .hp-tb.hi small i { color: var(--gquiet); }
 .hp-more { all: unset; cursor: pointer; min-height: 40px; grid-column: 1 / -1; justify-self: start; display: inline-grid; place-items: center; font-size: 12.5px; font-weight: 600; color: #e8c170; border-radius: 4px; }
 .hp-more:hover { text-decoration: underline; text-underline-offset: 2px; } .hp-more:focus-visible { outline: 2px solid #e8c170; outline-offset: 1px; }
