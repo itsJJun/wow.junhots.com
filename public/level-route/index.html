@@ -52,14 +52,25 @@ a { color: var(--accent); }
 .dt th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 2px 8px 4px 0; }
 .dt td { border-top: 1px solid var(--line); padding: 4px 8px 4px 0; vertical-align: middle; }
 .dt td:first-child, .dt td.dsel + td { font-weight: 600; }
-.dt .dsel { width: 26px; padding-right: 6px; } .dt .dsel input { appearance: none; -webkit-appearance: none; display: block; position: relative; box-sizing: border-box; width: 16px; height: 16px; margin: 0; border: 1.5px solid var(--line2); border-radius: 4px; background: var(--panel); cursor: pointer; }
+.dt td { vertical-align: top; padding-top: 6px; padding-bottom: 6px; }
+.dt .dsel { width: 26px; padding-right: 6px; }
+.dt .dsel input { appearance: none; -webkit-appearance: none; display: block; position: relative; box-sizing: border-box; width: 16px; height: 16px; margin: 1px 0 0; border: 1.5px solid var(--line2); border-radius: 4px; background: var(--panel); cursor: pointer; }
 .dt .dsel input:hover { border-color: var(--accent); } .dt .dsel input:checked { background: var(--accent); border-color: var(--accent); }
 .dt .dsel input:checked::before { content: ""; position: absolute; left: 4px; top: 1px; width: 3px; height: 7px; border: solid #1a120a; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.dt .dsel input::after { content: ""; position: absolute; inset: -11px; }   /* (a finger-sized hit area) */
-.dt .dlv { white-space: nowrap; }
-.dt .doff td { color: var(--muted); } .dt .doff td.dsel + td { font-weight: 400; }
+.dt .dsel input::after { content: ""; position: absolute; inset: -15px; }   /* (a finger-sized area to tap) */
+.dt .dlv { text-align: right; padding-right: 28px; font-variant-numeric: tabular-nums; }
+.dt .go { margin: -3px 0; }
+.dt .doff td, .dt .doff .dgl { color: var(--muted); } .dt .doff td.dsel + td { font-weight: 400; }
 .dt .ok { color: var(--good); font-weight: 600; }
-@media (max-width: 700px) { .dt .opt { display: none; } .dt .dlv { white-space: normal; } .dt .go { white-space: normal; text-align: left; display: inline-flex; align-items: center; gap: 6px; } .dt .go > * { flex: none; margin: 0; } .dt .dsel { width: 22px; } .dt td, .dt th { padding-right: 6px; } }
+/* phone: a row in lines (box, name, level; the upgrades; the stop) instead of narrow columns */
+@media (max-width: 700px) {
+  .dt, .dt tbody { display: block; } .dt .opt, .dt tr:first-child { display: none; }
+  .dt tr { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; row-gap: 6px; min-height: 45px; box-sizing: border-box; padding: 12px 0; border-top: 1px solid var(--line); }
+  .dt td, .dt tr:hover td { border: 0; padding: 0; background: none; } .dt td.dsel + td { display: contents; } .dt td.dsel + td > a { justify-self: start; font-weight: 600; }
+  .dt .doff td.dsel + td > a { font-weight: 400; } .dt .bgl { grid-row: 2; grid-column: 2 / -1; margin: 0; }
+  .dt .dlv { grid-row: 1; grid-column: 3; padding: 0 0 0 10px; color: var(--muted); } .dt .dlv:not(:empty)::before { content: "level "; }
+  .dt .drd { grid-row: 3; grid-column: 2 / -1; } .dt .drd:empty { display: none; } .dt .go { margin: 0; } .dt .doff .drd { grid-row: 2; }
+}
 /* chapters */
 .band { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px; align-items: start; margin-top: 4px; }
 .band > span { font-size: 12px; color: var(--muted); padding-top: 4px; }
@@ -2950,9 +2961,8 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       [r.s].concat((r.more || []).map(function (m) { return m.s; })).forEach(function (s) {
         if (s.t === 'accept') acc[s.q] = { r: r, in: s.in };
         if (!s.in || !s.dun) return;
-        var d = by[s.dun] || (by[s.dun] = { name: s.dun, qs: [], all: [], first: r, w: s.w, dr: s.dr, lv: s.lv, xp: 0 });
+        var d = by[s.dun] || (by[s.dun] = { name: s.dun, qs: [], all: [], first: r, w: s.w, dr: s.dr, lv: s.lv, l0: s._lv0 != null ? s._lv0 : s.lv });
         if (s.q && d.all.indexOf(s.q) < 0) d.all.push(s.q);
-        if (s.t === 'turnin') d.xp += s.xp || 0;
         if ((s.t === 'do' || s.t === 'turnin') && acc[s.q] && !acc[s.q].in && d.qs.indexOf(s.q) < 0) d.qs.push(s.q);
       });
     });
@@ -4237,23 +4247,29 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var offs = {};
     if (Object.keys(dunO).length) R.steps.forEach(function (s, i) { if (!s.in && !s.dq || !dunX(s) || i >= R.n0) return;
       var k = dunName(s.dq || s.dun), d = offs[k] || (offs[k] = { name: k, off: 1, at: i, all: [], todo: 0 });
-      if (s.in && !d.run) { d.run = 1; d.at = i; d.lv = s._lv0; var e = s.dr ? { um: s.dr[0] } : worldToZone(s.w); d.where = e ? umName(e.um) : ''; }
+      if (s.in && !d.run) { d.run = 1; d.at = i; d.l0 = s._lv0; var e = s.dr ? { um: s.dr[0] } : worldToZone(s.w); d.where = e ? umName(e.um) : ''; }
       if (s.q && d.all.indexOf(s.q) < 0) { d.all.push(s.q); if (!doneQ.has(s.q)) d.todo++; } });
     offs = Object.keys(offs).map(function (k) { return offs[k]; }).filter(function (d) { return d.run && (d.todo || !d.all.length); });
+    // (its quests and their XP, counted as in the Guide's Settings > Dungeons: every quest that needs the dungeon, the ones you hand in outside too)
+    var cnt = {}; R.steps.forEach(function (s, i) { var k = s.dq || s.in && s.dun; if (!s.q || !k || i >= R.n0) return;
+      (dunX(s) ? [dunName(k)] : dunGone(s) ? [] : [k]).forEach(function (k) { var c = cnt[k] || (cnt[k] = { q: {}, n: 0, xp: 0 });
+        if (!c.q[s.q]) { c.q[s.q] = 1; c.n++; } if (s.t === 'turnin') c.xp += s.xp || 0; }); });
+    duns.concat(offs).forEach(function (d) { var c = cnt[d.name] || {}; d.nq = c.n || 0; d.xp = c.xp || 0; });
     if (!duns.length && !offs.length) { $('dunSec').classList.add('hidden'); return; }
     $('dunSec').classList.remove('hidden');
     var nd = duns.filter(function (d) { return d.done; }).length, left = duns.filter(function (d) { return !d.done; });
-    var Lv = myLevel(), dnx = pick && pick.dun || left.find(function (d) { return d.all.length && (!Lv || (d.lv || 0) >= Lv - 5); }) || left[0];   // the catch-up one, or the first whose quests still give full XP
+    var Lv = myLevel(), dnx = pick && pick.dun || left.find(function (d) { return d.nq && (!Lv || (d.lv || 0) >= Lv - 5); }) || left[0];   // the catch-up one, or the first whose quests still give full XP
     $('dunSum').textContent = left.length + ' to go' + (nd ? ' · ' + nd + ' done' : '') + (offs.length ? ' · ' + offs.length + ' off' : '') + (dnx ? ' · next: ' + dnx.name : '');
-    var qn = function (d) { return d.all.length ? d.all.length + (d.all.length === 1 ? ' quest' : ' quests') : 'No quests, run it for Legacy'; };
+    var qn = function (d) { return d.nq ? d.nq + (d.nq === 1 ? ' quest' : ' quests') + (d.xp ? ', ' + d.xp.toLocaleString() + ' XP' : '') : 'No quests, run it for Legacy'; };
+    var nm = function (d) { return '<a class="dgl" href="' + DGURL + '#' + dgSlug(d.name) + '" title="Map, bosses, drops and quests">' + esc(d.name) + '</a>'; };
     var box = function (d) { var n = dunName(d.name); return '<td class="dsel"><input type="checkbox" data-dun="' + esc(n) + '"' + (d.off ? '' : ' checked') + ' aria-label="' + esc(n) + ' on your route" title="' + esc(d.off ? 'Put ' + n + ' back on your route' : 'Leave ' + n + ' and its quests out') + '"></td>'; };
     var L = left.slice(); offs.forEach(function (d) { var k = L.findIndex(function (x) { return (x.off ? x.at : x.first.i) > d.at; }); L.splice(k < 0 ? L.length : k, 0, d); });
-    $('duns').innerHTML = '<table class="dt"><tr><th class="dsel"></th><th>Dungeon</th><th class="opt">Door</th><th>You will be</th><th class="opt">Quests</th><th>All quests ready at</th></tr>' + L.map(function (d) {
-      if (d.off) return '<tr class="doff">' + box(d) + '<td>' + esc(d.name) + '</td><td class="opt">' + esc(d.where) + '</td><td class="dlv">' + (d.lv ? 'about ' + d.lv.toFixed(1) : '') + '</td><td class="opt">' + (d.all.length ? qn(d) : 'No quests') + '</td><td>Off your route</td></tr>';
+    $('duns').innerHTML = '<table class="dt"><tr><th class="dsel"></th><th>Dungeon</th><th class="opt">Door</th><th class="dlv" title="About the level you will be there">Level</th><th class="opt">Quests</th><th>All quests ready at</th></tr>' + L.map(function (d) {
+      if (d.off) return '<tr class="doff">' + box(d) + '<td>' + nm(d) + '</td><td class="opt">' + esc(d.where) + '</td><td class="dlv">' + (d.l0 ? Math.floor(d.l0) : '') + '</td><td class="opt">' + (d.nq ? qn(d) : 'No quests') + '</td><td class="drd">Off your route</td></tr>';
       var r = d.ready;
       var g = bossGear(d.name);
-      return '<tr>' + box(d) + '<td><a class="dgl" href="' + DGURL + '#' + dgSlug(d.name) + '" title="Map, bosses, drops and quests">' + esc(d.name) + '</a>' + (g ? '<small class="bgl"><span class="muted">Upgrades: </span>' + g + '</small>' : '') + '</td><td class="opt">' + esc(d.where) + '</td><td class="dlv">about ' + (d.lv ? d.lv.toFixed(1) : '?') + '</td><td class="opt">' +
-        qn(d) + (d.xp ? ', ' + d.xp.toLocaleString() + ' XP' : '') + farOf(d.name) + '</td><td>' +
+      return '<tr>' + box(d) + '<td>' + nm(d) + (g ? '<small class="bgl"><span class="muted">Upgrades: </span>' + g + '</small>' : '') + '</td><td class="opt">' + esc(d.where) + '</td><td class="dlv">' + (d.l0 ? Math.floor(d.l0) : '') + '</td><td class="opt">' +
+        qn(d) + farOf(d.name) + '</td><td class="drd">' +
         (d.done ? '<span class="ok">✓ done</span>' : r ? '<button class="go ok" data-go="' + r.gi + '" type="button" title="' + esc(stTip(r)) + '">' + stRef(r) + '&nbsp;→</button>'
           : d.stop ? '<button class="go ok" data-go="' + d.stop.gi + '" type="button" title="Its quests start inside the dungeon (' + esc(d.stop.ch.name) + ')">' + stRef(d.stop) + '&nbsp;→</button>' : '') + '</td></tr>';
     }).join('') + '</table>';
