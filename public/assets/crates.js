@@ -14,7 +14,7 @@
     var B = { ty: P.has('ty') ? +P.get('ty') : -1, t: P.has('t') ? +P.get('t') : -1, f: P.get('f') || '', mine: P.get('mine') === '1' };
     root.innerHTML = '<div class="hq hd wc hq-loading"><header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + ic('inv_crate_05', 'hd-cimg') + '</span><div><h1>Waylaid Crates</h1>' +
       '<div class="ws-pl">Fill a crate with one bundle for Merchant\'s Favor. What each one costs you today.</div></div></header>' +
-      '<p class="wc-go"><a href="#wcLoop">How it works</a><a href="#wcHub">Where to hand in</a></p><div id="wcLoop" class="wc-loop"></div><div id="wcHub" class="wc-hubs"></div><div class="hq-flt" id="wcFlt"></div><div id="wcBest" class="wc-best"></div>' +
+      '<div id="wcLoop" class="wc-loop"></div><div id="wcHub" class="wc-hubs"></div><div class="hq-flt" id="wcFlt"></div><div id="wcBest" class="wc-best"></div>' +
       '<div class="hq-tbl" id="wcList"></div><p class="hq-q hq-wait">Loading the crates…</p>' +
       '<p class="hq-srcs"><a href="/about/" title="Crates and bundles: the game\'s own files (each crate\'s Stock Crate spell). Hand-in NPCs and the Supply Officers\' wares: QuestieDB (Forever). Shipping Label reward: Blizzard\'s Forever quest data. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     // page jumps (site speed, 6 Dec): everything below the title waits behind one "Loading the crates…" line, then shows at once
@@ -58,7 +58,7 @@
         step(ic(it(sealed)[2], 'hd-ic wc-sic', 2), 'Sealed crate', 'same tier', '<b>Sealed crate</b><span>' + esc(it(sealed)[0].replace(/Apprentice /, '')) + ': deliver it to your faction\'s trade representative.</span>'),
         step(ic('inv_tabard_merchant' + (F === 'A' ? 'alliance' : 'horde') + 'c60', 'hd-ic wc-sic', 1), 'Hand it in', esc(intake.n), '<b>' + esc(hub.org) + '</b><span>' + esc(intake.n) + ', ' + esc(intake.title) + ', ' + esc(D.zones[intake.zone] || '') + '.</span>'),
         step(ic(fav.ic, 'hd-ic wc-sic', 2), fav.n, 'spend it there', '<b class="q2t">' + esc(fav.n) + '</b><span>' + esc(fav.d) + '</span>')
-      ].join(arrow) + '</div><p class="wc-fv">How much ' + esc(D.favor.n) + ' each crate gives: not known yet</p>';
+      ].join(arrow) + '</div>';
     }
 
     // ---- your faction's trade hub: who takes the crates, who sells for Merchant's Favor, a map
@@ -124,7 +124,7 @@
         return l.length ? l.reduce(function (a, r) { return r.best.cost < a.best.cost ? r : a; }) : null;
       });
       document.getElementById('wcBest').innerHTML = PRI ? '<div class="wc-bh"><span class="hd-k">Cheapest to fill now</span><span class="wc-ah"><b>' + esc(A.houseName()) + '</b>' + (PRI.raw ? ' · prices from <b title="' + esc(new Date(PRI.raw.asOf * 1000).toLocaleString()) + '">' + hhmm(PRI.raw.asOf) + '</b>, new every hour' : '') + '</span>' +
-        '</div>' + tiers.map(function (r, i) {
+        '<span class="wc-fv">How much ' + esc(D.favor.n) + ' each crate gives: not known yet</span></div>' + tiers.map(function (r, i) {
         if (!r) return '';
         var b = it(r.best.id);
         return '<button type="button" class="wc-bk" data-go="' + r.c.id + '" title="The cheapest ' + D.tiers[i] + ' crate to fill today: click to see it">' + ic(it(r.c.id)[2], 'hd-ic s', r.c.q) +

@@ -40,7 +40,7 @@
   function lvs(lv, t) { return window.WSLV ? WSLV.span(lv, t) : t; }
   function flyLine(f) {
     if (!f) return '';
-    var me = myFac(), i = me === 'A' ? 1 : 0;
+    var me = (Q && Q.f) || myFac(), i = me === 'A' ? 1 : 0;   // an Alliance quest: only the Alliance's flight (23 Dec: "Fly to Flame Crest" in Elwynn Forest)
     if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to <b>' + esc(f[i][0]) + '</b> <i title="Straight line from the flight point">· ' + nf(f[i][1]) + ' yd</i></span>';
     if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to <b>' + esc(f[0][0]) + '</b> <i title="Straight line from the flight point">· ' + nf(f[0][1]) + ' yd</i></span>';
     return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to ' + [0, 1].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b> <i>(' + (j ? 'A' : 'H') + ')</i>'; }).join(' <i>or</i> ') + '</span>';
@@ -808,8 +808,9 @@
     // With a faction picked, the other faction's zones are left out (a few neutral quests don't make Duskwood a Horde zone).
     var CITY = { 'Orgrimmar': 1, 'Stormwind City': 1, 'Ironforge': 1, 'Darnassus': 1, 'Thunder Bluff': 1, 'Undercity': 1, 'Moonglade': 1, 'City of Dalaran': 1 };
     function zoneRanges(fac) {
-      var by = {}, side = {};
+      var by = {}, side = {}, low = {};   // low: quests of level 1 and 2, class quests too. Five or more: characters start there, so the zone begins at 1 (jj Map 0.2.83, same rule)
       INDEX.forEach(function (x) {
+        if (x.lv > 0 && x.lv < 3) low[x.w] = (low[x.w] || 0) + 1;
         if (!x.w || CITY[x.w] || !(x.lv > 0 && x.lv < 60) || x.k & 23) return;
         var s = side[x.w] = side[x.w] || { A: 0, H: 0, N: 0 }; s[x.f || 'N']++;
         if (fac && x.f && x.f !== fac) return;
@@ -818,6 +819,7 @@
       return Object.keys(by).filter(function (w) { return by[w].length >= 8; }).map(function (w) {
         var a = by[w].sort(function (p, q) { return p - q; }), n = a.length, k = Math.ceil(n * 0.75), lo = a[0], hi = a[n - 1], c = [], s = side[w];
         for (var i = 0; i + k <= n; i++) if (a[i + k - 1] - a[i] < hi - lo) { lo = a[i]; hi = a[i + k - 1]; }
+        if (low[w] >= 5) lo = 1;   // characters start here
         a.forEach(function (l) { c[l] = (c[l] || 0) + 1; });
         var all = s.A + s.H + s.N;   // a faction's zone: most of its quests are that faction's, next to none the other's
         return { w: w, n: n, lo: lo, hi: hi, c: c, f: s.A >= all / 2 && s.H <= s.A * 0.1 ? 'A' : s.H >= all / 2 && s.A <= s.H * 0.1 ? 'H' : '' };

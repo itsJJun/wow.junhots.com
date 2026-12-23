@@ -6,7 +6,7 @@
 <script>try { if (localStorage.getItem('ws.side') === 'mini') document.documentElement.classList.add('ws-mini'); if (localStorage.getItem('ws.owner')) document.documentElement.classList.add('ws-owner'); } catch (e) {}</script>
 <meta charset="utf-8">
 <script>/* today's prices are asked for before the page's own data is read (site.js siteScan takes this answer) */
-try { (function () { var L = localStorage, h = L.getItem('ws.house') || ''; if (!/^(us|eu)-\d{3}$/.test(h)) h = /"race":"?(1|3|4|7|11|22|25|29|30|32|34|37)\b/.test(L.getItem('wf-char') || '') ? 'us-110' : 'us-113';
+try { (function () { var L = localStorage, h = L.getItem('ws.house') || ''; if (!/^(us|eu)-\d{3}$/.test(h)) h = /"race":"?(1|3|4|7|11|22|25|29|30|32|34|37|95)\b/.test(L.getItem('wf-char') || '') ? 'us-110' : 'us-113';
   window.wsPre = { h: h, p: fetch('/api/bliz?h=' + h).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }) }; })(); } catch (e) {}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Profession leveling · WoW Forever · jjWoW</title>
@@ -1160,8 +1160,8 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/trade_engraving.webp" alt="" width="30" height="30"></span><div><h1>Profession leveling</h1><p class="ws-pl wf-lead">The cheapest way to level any profession<span id="srcWhen"></span></p></div></header>
 
-<div class="ws-prow"><button type="button" class="ws-how" aria-expanded="false">How it works</button><ol class="wf-start"><li>Pick a profession</li><li>Set your skill and goal</li><li>Follow the steps</li></ol><span class="ws-pend"><span class="info small" id="srcInfo"></span>
-    <label class="ws-own" for="file" title="Pick Auctionator.lua for prices. Ctrl+click TradeSkillMaster.lua as well to update the materials in your bags and bank">Load my own prices and bags</label>
+<div class="ws-prow"><ol class="wf-start"><li>Pick a profession</li><li>Set your skill and goal</li><li>Follow the steps</li></ol><span class="ws-pend"><span class="info small" id="srcInfo"></span>
+    <label class="btn" for="file" title="Pick Auctionator.lua for prices. Ctrl+click TradeSkillMaster.lua as well to update the materials in your bags and bank">Load my prices &amp; bags</label>
     <input id="file" type="file" accept=".lua,.bak,text/plain" multiple hidden></span></div>
 <div class="msg" id="msg" role="status"></div>
 <div id="drop" aria-hidden="true" style="position:fixed;inset:0;z-index:50;display:none;place-items:center;background:color-mix(in srgb, var(--bg) 88%, transparent);border:3px dashed var(--accent);font:700 22px var(--body);color:var(--accent)">Drop Auctionator.lua (prices) or TradeSkillMaster.lua (bags)</div>
@@ -1212,10 +1212,10 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
   <p class="hint" id="skillHint"></p>
 </section>
 
-<div class="bline" id="bline" role="status" data-px></div>
-<div class="tiles" id="tiles" data-px></div>
+<div class="bline" id="bline" role="status"></div>
+<div class="tiles" id="tiles"></div>
 
-<section class="card" id="shopSec" data-px aria-labelledby="shopH" data-wf-fold="closed">
+<section class="card" id="shopSec" aria-labelledby="shopH" data-wf-fold="closed">
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="shopH" data-wf-name="Shopping list">Shopping list <span class="shopsum" id="shopSum"></span></h2>
     <span class="hint"><span id="shopScope"></span>Type your own price in any row and the whole route is recalculated. Clear the box to go back to the scanned price.</span>
@@ -1237,7 +1237,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 
 
 
-<section class="card" aria-labelledby="routeH" data-px>
+<section class="card" aria-labelledby="routeH">
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="routeH">Your route</h2>
     <span class="hint"><span class="ca up">▲</span> pricier <span class="ca dn">▼</span> cheaper · gold line = trainer</span>
@@ -1246,7 +1246,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
   <div class="axis" id="axis"></div>
 </section>
 
-<section aria-labelledby="stepsH" data-px style="display:grid;gap:12px">
+<section aria-labelledby="stepsH" style="display:grid;gap:12px">
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="stepsH">Step by step</h2>
     <span class="hint" title="A safety margin: you run out of materials only about 1 time in 10.">“Buy for” has a margin</span>
@@ -1267,7 +1267,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
   </div>
 </section>
 
-<section class="card" aria-labelledby="synH" data-px>
+<section class="card" aria-labelledby="synH">
   <h2 id="synH">Tailoring feeds Enchanting</h2>
   <div id="syn"></div>
 </section>
@@ -1284,7 +1284,7 @@ const MKT_DATA = {"snapshot":"2026-11-15","horde":[0,0,0,0,0,0,0,0,0,1840,1518,1
 const MKT = (function () {
   // Alliance players get the Alliance level crowd (16 Dec, board: "Alliance census"): the site knows your faction from your game
   // file or the route's race; D.alliance comes with the Worker's daily census (no alliance yet = Horde, as before)
-  const D = MKT_DATA, AL = Array.isArray(D.alliance) && D.alliance.length === 60 && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(),
+  const D = MKT_DATA, AL = Array.isArray(D.alliance) && D.alliance.length === 60 && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37, 95].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome', 'SkyborneA'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(),
     H = AL ? D.alliance : D.horde, FN = AL ? 'Alliance' : 'Horde', T = H.reduce((a, b) => a + b, 0) || 1;
   const sh = (A, lo, hi) => { let s = 0, t = 0; for (let i = 0; i < 60; i++) { t += A[i]; if (i + 1 >= lo && i + 1 <= hi) s += A[i]; } return t ? s / t : 0; };
   // share of Horde players at levels lo..hi now, and in about a week (last days' change, straight line)
@@ -2316,7 +2316,6 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     return (r.tr ? '<span class="ca ' + (up ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + '</span>' : '') + (when ? '<span class="tag ' + when + '">' + (when === "now" ? "level now" : "can wait") + '</span>' : ''); };
   function rankHtml(rows) {
     if (S.mine.length >= 2) return "";
-    if (part()) return '<div class="prank"><span class="ptl">Crafting</span><div class="ptiles">' + CRAFT.filter(k => !isMax(k)).map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + '</button>').join('') + '</div></div>';
     if (!rows) return '<div class="prank" aria-busy="true"><span class="ptl">Cheapest to level</span><div class="ptiles">' + CRAFT.filter(k => !isMax(k)).map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + ' <b class="pwait">…</b></button>').join('') + '</div></div>';
     if (rows.length < 2) return "";
     return '<div class="prank"><span class="ptl">Cheapest to level</span><div class="ptiles">' + rows.map((r, i) => {
@@ -2328,14 +2327,13 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     }).join('') + '</div></div>';
   }
   function renderProfs() {
-    const np = part(), alloc = np ? null : budgetAlloc(), cmp = np ? null : profCompare(alloc), ranks = np ? null : profRank(), RK = {};
+    const alloc = budgetAlloc(), cmp = profCompare(alloc), ranks = profRank(), RK = {};
     (ranks || []).forEach(r => { RK[r.k] = r; });
     const myR = S.mine.map(k => RK[k]).filter(Boolean).sort((a, b) => a.net - b.net), cheapMine = myR.length === 2 && myR[1].net - myR[0].net > 100 ? myR[0].k : null;
     const card = k => {
       let sub;
       if (isMax(k)) sub = '300<span class="pill good">✓ Done</span>';
       else if (isGuide(k)) sub = S.skill[k] + ' → 300 · where to go';
-      else if (np) sub = S.skill[k] + ' → ' + S.goal[k];
       else {
         const pl = planFor(k), tot = total(pl), a = alloc && alloc.res[k];
         sub = a ? S.skill[k] + ' → <b>' + a.reach + '</b> ' + (a.spent < -0.5 ? 'and ' : 'with ') + spendTxt(a.spent) + (a.done ? ' (goal reached)' : ' of your budget') + (cmp && cmp.best === k ? '<span class="pill good" title="Goes further with your gold than your other profession">best for your gold</span>' : '') : S.skill[k] + ' → ' + S.goal[k] + ' · about ' + coin(tot.net);
@@ -2630,7 +2628,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   const FACN = { A: "Alliance", H: "Horde" };
   const myFac = () => { if (window.WSNPC) return WSNPC.fac();
     let c = {}; try { c = JSON.parse(localStorage.getItem("wf-char") || "{}") || {}; } catch (e) {}
-    if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37].includes(+c.race) ? "A" : "H";
+    if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37, 95].includes(+c.race) ? "A" : "H";
     try { return { Human: "A", Dwarf: "A", NightElf: "A", Gnome: "A", Orc: "H", Undead: "H", Tauren: "H", Troll: "H" }[localStorage.getItem("lr.race")] || null; } catch (e) { return null; } };
   const npc = n => '<span data-npc="' + esc(NPCID[n] || n) + '" tabindex="0"' + (NOTE[n] ? ' data-npc-note="' + esc(NOTE[n]) + '"' : '') + '>' + esc(n) + '</span>';
   const facTag = f => ' <span class="muted">(' + FACN[f] + ')</span>';
@@ -2939,12 +2937,11 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   }
   // your own faction's trainer, in your race's home city when there is one there
   const HOME = { 1: "Stormwind City", 2: "Orgrimmar", 3: "Ironforge", 4: "Darnassus", 5: "Undercity", 6: "Thunder Bluff", 7: "Ironforge", 8: "Orgrimmar" };
-  const LRH = { Human: 1, Orc: 2, Dwarf: 3, NightElf: 4, Undead: 5, Tauren: 6, Gnome: 7, Troll: 8 };
   function myTrainer(p, rankName) {
     const me = myFac(); if (!me || !DATA.profs[p]) return null;
     const sec = (DATA.profs[p].sections || []).find(x => x.rank === rankName), L = sec && sec.trainers && sec.trainers[me === "H" ? "horde" : "alliance"];
     if (!L || !L.length) return null;
-    let race = 0; try { race = +(JSON.parse(localStorage.getItem("wf-char") || "{}") || {}).race || LRH[localStorage.getItem("lr.race")] || 0; } catch (e) {}
+    const race = ((window.wsRace && wsRace()) || {}).id || 0;
     return L.find(t => t.location === HOME[race]) || L[0];
   }
   function howNpc(how) { const me = myFac(), t = String(how).replace(/\[\[(.*?)\|\|(.*?)\]\]/g, (m, h, a) => me === "A" ? a : me === "H" ? h : ""), m = /\{([^{}]+)\}/.exec(t); return m ? m[1] : null; }
@@ -3107,7 +3104,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   let calcSel = null;
   function renderCalcList() {
     const q = $("cq").value.trim().toLowerCase();
-    const pl = part() ? { segs: [] } : planFor(S.prof);
+    const pl = planFor(S.prof);
     const inPlan = new Set(pl.segs.filter(s => !s.none).map(s => s.x.r.id));
     const list = DATA.profs[S.prof].recipes.filter(r => !q || r.n.toLowerCase().includes(q)).sort((a, b) => a.l - b.l || a.n.localeCompare(b.n));
     $("crec").innerHTML = list.map(r => '<option value="' + r.id + '">' + (inPlan.has(r.id) ? "★ " : "") + esc(r.n) + "  (" + r.l + "–" + r.s[2] + ")</option>").join("");
@@ -3125,9 +3122,9 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const lo = Math.max(1, r.l), hi = Math.min(330, gr + 5);
     let bars = "";
     for (let k = lo; k <= hi; k++) { const c = ENGINE.chance(r, k), z = ENGINE.color(r, k); bars += '<i class="' + (k === s ? "cur" : "") + '" title="Skill ' + k + ': ' + Math.round(c * 100) + '%" style="height:' + Math.max(2, c * 100) + '%;background:var(--' + (z === "locked" ? "gray" : z) + ')"></i>'; }
-    const m = part() ? null : planFor(S.prof).m;
-    const x = m && m.recs.find(z => z.r.id === r.id);
-    const cost = x ? x.cost : m ? m.matCost(r) : null;
+    const m = planFor(S.prof).m;
+    const x = m.recs.find(z => z.r.id === r.id);
+    const cost = x ? x.cost : m.matCost(r);
     $("cout").innerHTML =
       '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? sourceText(r) : (r.how && r.how.u && r.l <= 1 ? '' : 'Skill ' + r.l + '. ') + sourceText(r)) + (r.cd ? ' Once every ' + Math.round(r.cd / 86400) + ' days.' : '') + '</span></div></div>' +
       '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="big">' + Math.round(p * 100) + '%</span><span class="zone ' + col + '">' + names[col] + '</span>' +
@@ -3176,12 +3173,8 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // (site.js wsAhFed). It draws once they are read, or, while they can't be reached, with the ones kept from your last
   // visit when those are under a day old.
   let holdAh = true;
-  const freeAh = () => { if (window.wsPxFull) wsPxFull(); if (holdAh) { holdAh = false; render(); } };
-  // prices off or slow (23 Dec, board): the professions, their ranks and trainers, where to fish and gather, your situation and the
-  // skill-up calculator need none; the route, what to buy and what it costs wait (data-px)
-  const part = () => !!(window.wsPxPart && wsPxPart());
-  const noPx = st => { if (!holdAh || (st === "off" && market && market.scan > Date.now() / 1000 - 86400)) return false; setTimeout(render, 0); };
-  const askAh = () => { if (!window.wsAhReady) return freeAh(); wsAhReady(freeAh, () => market ? market.scan : 0); if (!ASKED) wsNoPx(noPx); };
+  const freeAh = () => { if (holdAh) { holdAh = false; render(); } };
+  const askAh = () => window.wsAhReady ? wsAhReady(freeAh, () => market ? market.scan : 0) : freeAh();
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);   // (its data may arrive after the page is ready)
   let pending = null, synTimer = null;
   const off = (el, v) => { el.classList.toggle("wf-off", v); el.hidden = v; };   // hidden: the Jump to bar skips it
@@ -3196,7 +3189,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   }
   let tagK = "";
   function render() {
-    if (holdAh && !part()) return;
+    if (holdAh) return;
     if (ASKED) { askQ.splice(0).forEach(f => f()); return; }
     const tk = (market ? market.scan : 0) + "|" + !!HIST; if (tk !== tagK) { tagK = tk; tagsNow(); }
     document.querySelector("main").classList.add("busy");
@@ -3214,10 +3207,6 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
         $("doneAns").innerHTML = '<span><b>' + PROFS[S.prof].label + ' is done.</b> 300 is the max.</span>' + (showSet ? '' : '<button class="btn tiny" type="button" id="notMax">Not 300?</button>');
         if ($("notMax")) $("notMax").onclick = () => { showSet = true; render(); };
         renderProfs(); if (showSet) renderSettings(); document.querySelector("main").classList.remove("busy", "ws-wait"); return;
-      }
-      if (part()) {
-        renderProfs(); renderSettings(); $("csk").value = Math.max(1, Math.min(300, +($("csk").dataset.touched ? $("csk").value : S.skill[S.prof]))); renderCalcList(); renderCalc();
-        document.querySelector("main").classList.remove("busy", "ws-wait"); return;
       }
       const alloc = budgetAlloc();
       const pl = viewFor(S.prof, alloc);
@@ -3502,7 +3491,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     rd.onload = () => {
       try { const r = parseAuctionator(new Uint8Array(rd.result)), nd = /site scan/i.test(f.name) ? 0 : addAhist(r.hist); delete r.hist;   // the site scan is our own data
         if (market && r.scan < market.scan && !/site scan/i.test(market.name || "")) { save(); holdAh = false; render(); showMsg("Added " + nd + " days of price history from " + f.name + ". Prices stay from your newer scan.", true); return; }
-        market = r; market.name = f.name; cache = {}; save(); if (window.wsPxFull) wsPxFull(); holdAh = false; render(); if (!/site scan/i.test(f.name)) showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
+        market = r; market.name = f.name; cache = {}; save(); holdAh = false; render(); if (!/site scan/i.test(f.name)) showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
       catch (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } showMsg("Couldn't read that file: " + err.message, false); }
     };
     rd.readAsArrayBuffer(f);

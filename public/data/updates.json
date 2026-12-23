@@ -1,25 +1,19 @@
 [
   {
     "date": "2026-12-23",
-    "title": "Phones: the answer comes before the settings",
-    "text": "Open a page on your phone and the first screen already shows what you came for: the best crafts, the cheapest crate, your next stop on the route. The settings fold into one \"Filters\" line that says what is on, and the steps wait behind \"How it works\". Enchants can now count Horde or Alliance customers.",
-    "link": "/tailoring-finder/",
-    "linkText": "Open Craft finder"
-  },
-  {
-    "date": "2026-12-23",
-    "title": "Items opens with what is traded most now",
-    "text": "With nothing picked, Items lists what sells most a day, with its price now. Pick weapons, armor, a level or a stat and the highest item level comes first, as before. Click a column to sort by it.",
-    "link": "/item/",
-    "linkText": "Open Items"
+    "kind": "fix",
+    "title": "The site no longer guesses your side",
+    "text": "Opening Dungeons, Gear upgrades or the Level route made other pages take you for a Horde player. Now only a race you pick, or your game file, counts. High Order Skyborne are Alliance everywhere, Who plays names the two Skyborne races right, an Alliance quest names an Alliance flight point, and Priests see their own race's spells.",
+    "link": "/dungeons/",
+    "linkText": "Open Dungeons"
   },
   {
     "date": "2026-12-23",
     "kind": "fix",
-    "title": "No prices? The rest of the page still works",
-    "text": "When today's prices can't be reached or take long, Enchants, Craft finder, Gear upgrades, Profession leveling, Farm finder and Items now show everything that needs no price. When the prices come, the page tells you, and nothing moves until you press \"Show them\". Talent planner and Recipes also fit small laptops now.",
-    "link": "/enchants/",
-    "linkText": "Open Enchants"
+    "title": "Hunter pets and the route list line up",
+    "text": "On Hunter pets the beasts that teach an ability stand in two even columns with their full names. On the Level route a step's second line hangs under its words. On Quests, the seven starting zones begin at level 1. Data sources says where today's prices come from: every auction house in the US and Europe, both sides.",
+    "link": "/hunter-pets/",
+    "linkText": "Open Hunter pets"
   },
   {
     "date": "2026-12-23",

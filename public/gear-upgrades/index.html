@@ -6,7 +6,7 @@
 <script>try { if (localStorage.getItem('ws.side') === 'mini') document.documentElement.classList.add('ws-mini'); if (localStorage.getItem('ws.owner')) document.documentElement.classList.add('ws-owner'); } catch (e) {}</script>
 <meta charset="utf-8">
 <script>/* today's prices are asked for before the page's own data is read (site.js siteScan takes this answer) */
-try { (function () { var L = localStorage, h = L.getItem('ws.house') || ''; if (!/^(us|eu)-\d{3}$/.test(h)) h = /"race":"?(1|3|4|7|11|22|25|29|30|32|34|37)\b/.test(L.getItem('wf-char') || '') ? 'us-110' : 'us-113';
+try { (function () { var L = localStorage, h = L.getItem('ws.house') || ''; if (!/^(us|eu)-\d{3}$/.test(h)) h = /"race":"?(1|3|4|7|11|22|25|29|30|32|34|37|95)\b/.test(L.getItem('wf-char') || '') ? 'us-110' : 'us-113';
   window.wsPre = { h: h, p: fetch('/api/bliz?h=' + h).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }) }; })(); } catch (e) {}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gear upgrades · WoW Forever · jjWoW</title>
@@ -1221,7 +1221,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_crown_01.webp" alt="" width="30" height="30"></span><div><h1>Gear upgrades</h1><p class="ws-pl wf-lead">Gear that beats what you wear now, and the cheapest way to get it.</p></div></header>
 
-<div class="ws-prow"><button type="button" class="ws-how" aria-expanded="false">How it works</button><ol class="wf-start"><li>Pick your class, spec and level</li><li>Load your gear, or start from empty slots</li><li>Follow your plan</li></ol><a class="ws-pend" href="/item/?v=best">Best gear by level</a></div>
+<div class="ws-prow"><ol class="wf-start"><li>Pick your class, spec and level</li><li>Load your gear, or start from empty slots</li><li>Follow your plan</li></ol><a class="ws-pend" href="/item/?v=best">Best gear by level</a></div>
 
 <div class="ws-sk"><p class="ws-sk-t"><span role="status">Getting today's prices</span></p><div class="ws-sk-g c1" aria-hidden="true"><i></i><i></i></div></div>
 <section class="card charbar" aria-label="Your character" data-ws-later>
@@ -1301,7 +1301,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </div>
   <div class="gearbar" id="gearbar">
     <label class="btn" for="gearfile">Load my gear</label><input id="gearfile" type="file" accept=".lua,text/plain">
-    <label class="ws-own" for="file" title="Auctionator.lua: prices from your own auction house scan, for your realm and faction">Load my own prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple><span class="msg" id="msg"></span>
+    <label class="btn" for="file" title="Auctionator.lua: prices from your own auction house scan, for your realm and faction">Load AH prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple><span class="msg" id="msg"></span>
     <span class="msg" id="gearmsg"></span>
     <button class="btn tiny" id="gearreset" type="button" hidden>Clear loaded gear</button>
     <a class="hint" href="/setup/" title="jj Snapshot addon, then /reload in game, then Load my gear. Suffix prices: Auctionator full scan.">How to get your file</a>
@@ -1310,7 +1310,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 </section>
 
 <section class="card" aria-labelledby="topH">
-  <div class="head"><div><h2 id="topH">Best upgrades for you</h2><p class="wf-sub" id="topSub"></p><p class="ws-part muted small">Only gear you don't buy at the auction house or craft, until today's prices are in.</p></div></div>
+  <div class="head"><div><h2 id="topH">Best upgrades for you</h2><p class="wf-sub" id="topSub"></p></div></div>
   <div class="chips" id="srcChips" role="group" aria-label="Where from"></div>
   <div class="toplist" id="toplist"></div>
 </section>
@@ -1322,7 +1322,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div class="steps" id="steps"></div>
 </section>
 
-<section class="card" aria-labelledby="msH" id="msSec" data-px>
+<section class="card" aria-labelledby="msH" id="msSec">
   <h2 id="msH">Should you level Tailoring for gear?</h2>
   <p class="wf-answer" id="msNote"></p>
   <div id="msMore"><button type="button" class="wf-more" id="msToggle" aria-expanded="false"></button>
@@ -1334,7 +1334,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div class="slots" id="slots"></div>
 </section>
 
-<section class="card" aria-labelledby="favH" id="favSec" data-px data-wf-fold="closed">
+<section class="card" aria-labelledby="favH" id="favSec" data-wf-fold="closed">
   <h2 id="favH">Merchant's Favor for vendor patterns</h2>
   <div id="fav"></div>
 </section>
@@ -1527,7 +1527,10 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   if (CH.enchanting != null) S.skill.enchanting = CH.enchanting;
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-    if (window.WFCHAR) WFCHAR.set({ cls: S.cls, spec: S.spec, race: +S.race || null, level: +S.level, tailoring: +S.skill.tailoring, enchanting: +S.skill.enchanting });
+    if (!window.WFCHAR) return;
+    // the Orc Warrior this page opens on is not your character until you pick something or load your file (23 Dec)
+    const me = WFCHAR.get(), first = !S.gear && !me.race && !me.cls && S.cls === "WARRIOR" && S.spec === "arms" && (!+S.race || +S.race === 2) && +S.level === 10;
+    WFCHAR.set(Object.assign(first ? {} : { cls: S.cls, spec: S.spec, race: +S.race || null, level: +S.level }, { tailoring: +S.skill.tailoring || (me.tailoring != null ? 0 : null), enchanting: +S.skill.enchanting || (me.enchanting != null ? 0 : null) }));
   }
 
   // ---------- classes, specs, races (Forever Leveling BiS Player.lua) ----------
@@ -1968,9 +1971,6 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     return out;
   }
   function cheapest(c) { const os = options(c).filter(o => (o.kind !== "craft" || o.ok) && !o.unpriced); os.sort((a, b) => (isFree(b) - isFree(a)) || a.cost - b.cost); return os[0]; }
-  // prices off or slow (23 Dec, board): your gear and what quests, dungeons, rares and vendors give need none. Nothing you would buy
-  // or craft is shown, compared or planned then
-  const part = () => !!(window.wsPxPart && wsPxPart());
   const optCache = new Map();
   function options(c) {
     if (optCache.has(c)) return optCache.get(c);
@@ -1981,8 +1981,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const g = S.gear; if (!g || !g.ownOk || !g.own || (g.cls && g.cls !== P.cls) || c.suf || c.pair) return null;
     const id = String(c.id); return /^\d+$/.test(id) ? g.own[id] || null : null;
   }
-  function computeOptions(c) { const o = allOptions(c); return part() ? o.filter(x => x.kind !== "buy" && x.kind !== "craft") : o; }
-  function allOptions(c) {
+  function computeOptions(c) {
     const ow = ownedOf(c);
     if (ow) return [{ c, kind: "have", own: ow, cost: 0, lev: 0, pat: 0, mat: 0, fav: 0 }];
     if (c.pair) {
@@ -2168,8 +2167,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const newer = !M.items && mine && vn(mine) !== vn(M.addon) && vn(mine).localeCompare(vn(M.addon), undefined, { numeric: true }) > 0;
     $("srcInfo").innerHTML = (newer ? '<span class="wf-stale-line">Your Forever Leveling BiS is <b>v' + esc(vn(mine)) + '</b>, newer than the <b>' + esc(M.addon) + (M.weights ? '</b> item list on this page, so a few new items may be missing.' : '</b> data on this page, so a few scores may differ from the addon until the page is rebuilt.') + '</span><br>' : '') +
       (M.weights ? 'Stat weights: <b>our own leveling sims</b> (' + esc(specLabel(P.spec) + ' ' + P.className) + ', ' + esc(M.weights.date) + ').' + (+S.level >= 60 ? ' <span id="lv60">At level 60 there is no XP, so damage specs are scored on boss fights instead; their Stamina there is an estimate.</span>' : '') + ' Item list: <b>' + (M.items ? 'our own, from the game\'s files</b> (game ' + esc(M.build) + ', ' + esc(M.gen) + ')' : 'from the Forever Leveling BiS addon</b> (' + esc(M.addon) + ', ' + esc(M.gen) + ')') : 'Gear scores: <b>Forever Leveling BiS ' + esc(M.addon) + '</b> (' + esc(specLabel(P.spec) + ' ' + P.className) + ' weights, data ' + esc(M.gen) + ')') + st(M.gen, 30, 'The item data is') +
-      (part() ? '' : '<br>Prices: <b>' + (AHREC ? esc(WFAH.label(AHREC)) : 'Horde auction house scan (PvP realm), ' + d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + '</b>' + st(M.scan, 7, 'These prices are') +
-      (AHREC ? '' : ' <span class="muted">Load your own Auctionator.lua for your realm and faction.</span>'));
+      '<br>Prices: <b>' + (AHREC ? esc(WFAH.label(AHREC)) : 'Horde auction house scan (PvP realm), ' + d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + '</b>' + st(M.scan, 7, 'These prices are') +
+      (AHREC ? '' : ' <span class="muted">Load your own Auctionator.lua for your realm and faction.</span>');
   }
   function renderChar() {
     $("clsPick").innerHTML = CLASSES.map(([id, f, n]) => { const ic = ICONS["classicon_" + f.toLowerCase()]; return '<button type="button" class="cls" data-c="' + f + '" aria-pressed="' + (f === P.cls) + '" title="' + n + '" style="--cc:' + CLASS_COLOR[f] + '">' + (ic ? '<img alt="" src="' + ic + '">' : '') + '<span>' + n + '</span></button>'; }).join("");
@@ -3033,7 +3032,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   if (window.WFAH) WFAH.on((rec, err, name) => {
     const m = $("msg"); if (!m) return;
     if (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } m.className = "msg err"; m.textContent = "Couldn't read " + (name || "that file") + ": " + err.message; return; }
-    Promise.resolve(sfxRead).then(() => { const was = holdAh; unPart(); holdAh = false; if (applyAH(rec) || was) { if (LV.scan !== rec.scan) { LV.scan = rec.scan; lvAgain(); } for (const k in byId) delete byId[k]; changed(); } });
+    Promise.resolve(sfxRead).then(() => { const was = holdAh; holdAh = false; if (applyAH(rec) || was) { if (LV.scan !== rec.scan) { LV.scan = rec.scan; lvAgain(); } for (const k in byId) delete byId[k]; changed(); } });
     if (name && rec && !/site scan/i.test(name)) { m.className = "msg"; m.textContent = "Loaded " + Object.keys(rec.p).length.toLocaleString() + " prices from " + name + ". Prices updated."; }
   });
   $("file").addEventListener("change", e => { setTimeout(() => { e.target.value = ""; }, 0); });
@@ -3047,12 +3046,9 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   // (site.js wsAhFed). It draws once they are read, or, while they can't be reached, with the ones kept from your last
   // visit when those are under a day old.
   let holdAh = true;
-  let ah0 = null;   // (the page's own list, put back when prices are read)
-  const unPart = () => { if (window.wsPxFull) wsPxFull(); if (ah0) { DB.ah = ah0; ah0 = null; TYP = null; POOL = null; } };
-  const noPx = st => { if (!holdAh || (st === "off" && AHREC && AHREC.scan > Date.now() / 1000 - 86400)) return false; setTimeout(() => { if (!ah0) { ah0 = DB.ah; DB.ah = {}; } changed(); }, 0); };
-  const freeAh = () => { unPart(); if (holdAh) { holdAh = false; renderSrc(); render(); } };
+  const freeAh = () => { if (holdAh) { holdAh = false; render(); } };
   const freeSfx = () => Promise.resolve(sfxRead).then(freeAh);
-  const askAh = () => { if (!window.wsAhReady) return freeAh(); wsNoPx(noPx); wsAhReady(freeSfx, () => AHREC ? AHREC.scan : 0); wsAhFed.then(got => { if (got && AHREC && AHREC.at >= performance.timeOrigin) freeSfx(); }); };   // (or they were read before this ran)
+  const askAh = () => { if (!window.wsAhReady) return freeAh(); wsAhReady(freeSfx, () => AHREC ? AHREC.scan : 0); wsAhFed.then(got => { if (got && AHREC && AHREC.at >= performance.timeOrigin) freeSfx(); }); };   // (or they were read before this ran)
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);   // (its data may arrive after the page is ready)
   let forced = false;
   function changed() { fixProfile(); setSlotNames(); POOL = null; optCache.clear(); for (const k in wCache) delete wCache[k]; forced = false; save(); renderChar(); renderSrc(); renderNotes(); render(); }
@@ -3074,7 +3070,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     } catch (e) {}
   }
   function render() {
-    if (holdAh && !part()) return;
+    if (holdAh) return;
     optCache.clear(); LV.want.clear();
     renderSettings();
     buildPool();

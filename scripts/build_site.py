@@ -638,10 +638,10 @@ CREDITS = [
     ('Forever Leveling BiS addon', None, 'Gear rules (ported from its scoring) behind Gear upgrades, and the stat weights for the enchant ranking on Enchants.'),
     ('wago.tools', 'https://wago.tools/', 'Forever\'s own game data tables: item stats, icons, random suffixes and gear rules for Gear upgrades, and the profession art behind recipe titles.'),
     ('wowtbc.gg WoW Forever database', 'https://wowtbc.gg/warcraftforever/', 'Recipes, reagents, skill levels and trainer data for Profession leveling and the Craft finder.'),
-    ('classicplus.io', 'https://classicplus.io/', 'The daily level census of Horde characters that Mat timing and the "level crowd" tags read.'),
-    ('TradeSkillMaster public data', 'https://www.tradeskillmaster.com/', 'Horde PvP sale rates and price history in the Craft finder and Sell spare mats.'),
-    ('Blizzard Battle.net API', 'https://develop.battle.net/', 'Hourly Horde auction prices, listed counts and random suffix prices, for visitors who have not loaded their own scan. Item stats and quest rewards for Gear upgrades.'),
-    ('Forever AH', 'https://forever-ah.com/', 'Backup for the hourly Horde prices (also read from Blizzard\'s Battle.net API).'),
+    ('classicplus.io', 'https://classicplus.io/', 'The daily level census, Horde and Alliance, that Mat timing, Who plays and the "level crowd" tags read.'),
+    ('TradeSkillMaster public data', 'https://www.tradeskillmaster.com/', 'How much of each item sells in a day, and its price history, on every page with auction prices.'),
+    ('Blizzard Battle.net API', 'https://develop.battle.net/', 'Hourly auction prices, listed counts and random suffix prices for every auction house in the US and Europe. Item stats and quest rewards for Gear upgrades.'),
+    ('Forever AH', 'https://forever-ah.com/', 'Backup for the hourly prices of one Horde auction house (also read from Blizzard\'s Battle.net API).'),
     ('Auctionator', 'https://www.curseforge.com/wow/addons/auctionator', 'In-game auction scans (with jj Snapshot\'s own scan): the file you load yourself, and the prices for each random suffix.'),
     ('Wowhead (WoW Forever)', 'https://www.wowhead.com/forever/', 'Vendor prices, the Warlock guide links and item pages for items this site has no card for yet.'),
     ('Dungeon Journal addon (by Exehn)', None, 'Bosses, drops, dungeon quests and where each boss stands, on Dungeons, Gear upgrades and in the Level 1-60 route.'),
@@ -658,7 +658,7 @@ def build_about():
         ('<a href="%s" rel="noopener" target="_blank">%s</a>' % (u, esc(n))) if u else esc(n), '', esc(w)) for n, u, w in CREDITS)
     body = (page_head(icon_url('inv_misc_book_09'), 'Data sources', 'Where the numbers on this site come from. Thank you to everyone who makes this data.') +
             '<div class="ws-prose"><ul class="ws-credits">%s</ul>'
-            '<h2>How fresh is it?</h2><p>Each tool shows the date of its own data at the top. Built-in auction prices are from the Horde auction house on the PvP realm. '
+            '<h2>How fresh is it?</h2><p>Each tool shows the date of its own data at the top. Auction prices are new every hour, for the auction house you pick. '
             'Load your own scan (jj Snapshot or Auctionator, button in the side panel) and Gear upgrades, Enchants, Mat timing, Profession leveling, the Craft finder and Sell spare mats all use it.</p>'
             '<h2>Your files</h2><p>Game files you load stay in your browser (saved on this device so you do not have to load them again). They are never uploaded.</p></div>' % rows)
     os.makedirs(os.path.join(PUB, 'about'), exist_ok=True)

@@ -865,8 +865,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <nav class="hidden" aria-hidden="true"></nav><!-- no theme "Jump to" bar: it would land inside the map grid -->
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="" width="30" height="30"></span><div><h1>Dungeons</h1><p class="ws-pl wf-lead">Maps, bosses, drops and quests for every Forever dungeon.</p></div></header>
 <div class="pick" id="you">
-  <button type="button" class="ws-fb" aria-expanded="false"><b>You</b><span></span></button>
-  <select id="race" aria-label="Race" data-say data-def="-"></select><select id="cls" aria-label="Class" data-say data-def="-"></select><select id="spec" aria-label="Spec" data-say data-def="-"></select>
+  <select id="race" aria-label="Race"></select><select id="cls" aria-label="Class"></select><select id="spec" aria-label="Spec"></select>
   <span class="rt" id="rt"></span>
 </div>
 
@@ -1003,7 +1002,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   // ---- race / class / spec
   function fillPick() {
     var race = ls.get('lr.race'), cls = ls.get('lr.cls'), wc = window.WFCHAR ? WFCHAR.get() : {};
-    if (!race && wc.race) race = ({ 'Night Elf': 'NightElf', NightElf: 'NightElf', Scourge: 'Undead' })[wc.race] || wc.race;
+    if (race === 'Orc' && cls === 'Warrior' && !ls.get('lr.picked')) race = cls = null;   // the page's own first pick, kept by an earlier visit: not yours
+    if (!race && wc.race) race = ({ 'Night Elf': 'NightElf', NightElf: 'NightElf', Scourge: 'Undead', 1: 'Human', 2: 'Orc', 3: 'Dwarf', 4: 'NightElf', 5: 'Undead', 6: 'Tauren', 7: 'Gnome', 8: 'Troll', 95: 'SkyborneA', 96: 'SkyborneH' })[wc.race] || wc.race;
     if (!cls && wc.cls) cls = wc.cls.charAt(0).toUpperCase() + wc.cls.slice(1).toLowerCase();
     if (!RACES[race]) race = 'Orc';
     $('race').innerHTML = Object.keys(RACES).map(function (r) { return '<option value="' + r + '">' + RACES[r] + '</option>'; }).join('');
@@ -1036,7 +1036,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   var routeReq = 0;   // only the last pick counts: a slower route file of an earlier race or class must not land on top (22 Dec)
   function loadRoute() {
     var race = $('race').value, cls = $('cls').value, id = startOf(race) + '-' + race + '-' + cls, req = ++routeReq;
-    ls.set('lr.race', race); ls.set('lr.cls', cls); delete $('rt').dataset.id;   // data-id: the character the page is drawn for
+    if (ls.get('lr.race') || ls.get('lr.cls')) { ls.set('lr.race', race); ls.set('lr.cls', cls); }   // once you picked: the Orc Warrior the page opens on is not kept (23 Dec)
+    delete $('rt').dataset.id;   // data-id: the character the page is drawn for
     fetch(ROUTES + 'routes/' + id + '.json').then(function (r) { return r.json(); }).then(function (j) {
       if (req !== routeReq) return;
       R = j; RT = {};
@@ -1595,7 +1596,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       if (!db) return;
       GAME = { level: +db.level || 0, done: new Set(lst(qs && qs.done).map(Number)), log: {}, worn: new Set(Object.keys(db.gear || {}).map(function (k) { return +(db.gear[k] && db.gear[k].id); })), loot: db.loot && db.loot.m || null, have: haveOf(db) };
       // your race and class from the file: the route marks ("3 upgrades for ...") follow the character the file is for
-      var fr = ({ 'Night Elf': 'NightElf', Scourge: 'Undead' })[db.race] || String(db.race || '').replace(/\s+/g, ''), fc = String(db['class'] || '').toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); });
+      var fr = ({ 95: 'SkyborneA', 96: 'SkyborneH' })[db.raceId] || ({ 'Night Elf': 'NightElf', Scourge: 'Undead' })[db.race] || String(db.race || '').replace(/\s+/g, ''), fc = String(db['class'] || '').toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); });
       if (RACES[fr] && (DB.combos[fr] || []).indexOf(fc) >= 0 && ($('race').value !== fr || $('cls').value !== fc)) {
         $('race').value = fr; ls.set('lr.race', fr); ls.set('lr.cls', fc); fillCls(fc);
       }

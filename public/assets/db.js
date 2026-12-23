@@ -823,8 +823,6 @@
     13: 'One-Hand', 17: 'Two-Hand', 21: 'Main Hand', 22: 'Off Hand', 14: 'Shield', 23: 'Held In Off-hand', 15: 'Ranged', 25: 'Thrown', 26: 'Ranged', 28: 'Relic' };
   // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading…" line until the data is in, then show at once
   function loaded() { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); }
-  // about how many sell a day on one auction house (site.js wsTsm: TradeSkillMaster's average, or our own count when it is lower)
-  function soldTxt(v) { return v == null ? '' : v >= 10 ? nf(Math.round(v)) : v >= 1 ? String(Math.round(v)) : '<span class="hd-nop" title="Less than one a day">< 1</span>'.replace('>< 1<', '>&lt; 1<'); }
   function listPage() {
     var isI = KIND === 'item';
     if (isI && new URLSearchParams(location.search).get('v') === 'best') return bestPage();
@@ -832,10 +830,10 @@
     root.innerHTML = '<div class="hq hq-findpage hd hd-list hq-loading"><header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
       '<div class="ws-pl">' + (isI ? 'Every item on Forever: where to get it, what it\'s for, today\'s price' : 'Every recipe on Forever: cost to craft and profit at today\'s prices, how to learn it') + '</div></div></header>' +
       (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
-    var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false, HIST, SLOW = false, LATE = null;   // HIST: Items' sold a day (undefined = on its way, null = not to be had); SLOW: the list stands without it, by item level; LATE: it came while that list was being read
-    var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, ns: +P.get('ns') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || '', d: P.get('d') === '1' ? 1 : -1 }
+    var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false;
+    var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, ns: +P.get('ns') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || 'il', d: P.get('d') === '1' ? 1 : -1 }
                 : { q: P.get('q') || '', p: P.get('p') || '', hb: +P.get('hb') || 0, cat: P.get('cat') || '', lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, kn: P.get('kn') || '', s: P.get('s') || 'sk', d: P.get('d') === '1' ? -1 : 1 };
-    var DEF = isI ? { s: '', d: -1 } : { s: 'sk', d: 1 };
+    var DEF = isI ? { s: 'il', d: -1 } : { s: 'sk', d: 1 };
     function save() {
       var o = new URLSearchParams();
       Object.keys(F).forEach(function (k) { var v = F[k]; if (k === 'd') { if (v !== DEF.d) o.set('d', '1'); return; } if (k === 's') { if (v !== DEF.s) o.set('s', v); return; } if (v !== '' && v !== 0 && v != null && v !== false) o.set(k, v); });
@@ -850,23 +848,22 @@
     }
     function controls() {
       var h = (isI ? '<div class="hq-frow">' + seg('v', '', [['', 'All items'], ['best', 'Best gear by level']]).replace('class="hq-seg"', 'class="hq-seg hq-view"') + '</div>' : '') + '<div class="hq-frow">' + findBox(isI ? 'Find an item by name' : 'Find a recipe by name').replace('class="hq-find"', 'class="hq-find hd-lf"');
-      h += '<button type="button" class="ws-fb" aria-expanded="false" data-none="'+ (isI ? 'every kind, any level' : 'any skill, every source') + '"><b>Filters</b><span></span></button>';
       if (isI) {
-        h += '<span class="hq-lvr"><span>Needs level</span><input type="number" min="1" max="60" inputmode="numeric" data-lo data-say="level {v} up" value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest level"><i>to</i><input type="number" min="1" max="60" inputmode="numeric" data-hi data-say="up to {v}" value="' + (F.hi || '') + '" placeholder="60" aria-label="Highest level"></span>' +
-          (F.c === 2 || F.c === 4 ? '<label class="hq-sel"><span>Slot</span><select data-inv data-say><option value="0">Any</option>' + Object.keys(SLOTN).filter(function (k) { return F.c === 2 ? [13, 17, 21, 22, 15, 25].indexOf(+k) >= 0 : [13, 17, 21, 15, 25, 26].indexOf(+k) < 0; }).map(function (k) { return '<option value="' + k + '"' + (+k === F.inv ? ' selected' : '') + '>' + SLOTN[k] + '</option>'; }).join('') + '</select></label>' : '') +
-          '<label class="hq-sel"><span>Dungeon</span><select data-dg data-say><option value="">Any</option>' + INDEX.dg.map(function (n) { return '<option value="' + esc(n) + '"' + (n === F.dg ? ' selected' : '') + ' title="' + esc(n) + '">' + esc(dgShort(n)) + '</option>'; }).join('') + '</select></label>' +
-          '<button type="button" class="hd-stf' + (F.st ? ' has' : '') + (stOpen ? ' open' : '') + '" data-stt data-say="{v}" aria-expanded="' + stOpen + '" aria-controls="hdStRow">' + (F.st ? 'Has ' + STATF.filter(function (n, i) { return F.st & (1 << i); }).join(', ') : 'Stats') + '</button>' +
+        h += '<span class="hq-lvr"><span>Needs level</span><input type="number" min="1" max="60" inputmode="numeric" data-lo value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest level"><i>to</i><input type="number" min="1" max="60" inputmode="numeric" data-hi value="' + (F.hi || '') + '" placeholder="60" aria-label="Highest level"></span>' +
+          (F.c === 2 || F.c === 4 ? '<label class="hq-sel"><span>Slot</span><select data-inv><option value="0">Any</option>' + Object.keys(SLOTN).filter(function (k) { return F.c === 2 ? [13, 17, 21, 22, 15, 25].indexOf(+k) >= 0 : [13, 17, 21, 15, 25, 26].indexOf(+k) < 0; }).map(function (k) { return '<option value="' + k + '"' + (+k === F.inv ? ' selected' : '') + '>' + SLOTN[k] + '</option>'; }).join('') + '</select></label>' : '') +
+          '<label class="hq-sel"><span>Dungeon</span><select data-dg><option value="">Any</option>' + INDEX.dg.map(function (n) { return '<option value="' + esc(n) + '"' + (n === F.dg ? ' selected' : '') + ' title="' + esc(n) + '">' + esc(dgShort(n)) + '</option>'; }).join('') + '</select></label>' +
+          '<button type="button" class="hd-stf' + (F.st ? ' has' : '') + (stOpen ? ' open' : '') + '" data-stt aria-expanded="' + stOpen + '" aria-controls="hdStRow">' + (F.st ? 'Has ' + STATF.filter(function (n, i) { return F.st & (1 << i); }).join(', ') : 'Stats') + '</button>' +
           '</div>' + (stOpen ? '<div class="hq-frow hd-strow" id="hdStRow" role="group" aria-label="Has every stat picked"><span class="hd-srcl">Has every stat picked</span>' +
             STATF.map(function (n, i) { return '<button type="button" class="hq-chip' + (F.st & (1 << i) ? ' on' : '') + '" data-st="' + (1 << i) + '" aria-pressed="' + !!(F.st & (1 << i)) + '">' + n + '</button>'; }).join('') + '<button type="button" class="hq-reset" data-stt>Done</button></div>' : '') +
           '<div class="hq-frow">';
-        h += '<span class="hd-cats" data-say>' + '<button type="button" class="hq-chip' + (F.c == null ? ' on' : '') + '" data-c="">All</button>' + ICATS.map(function (c) { return '<button type="button" class="hq-chip' + (F.c === c[0] ? ' on' : '') + '" data-c="' + c[0] + '">' + ic(c[2], 'hd-ic xs') + c[1] + '</button>'; }).join('') + '</span></div>';
-        h += '<div class="hq-frow"><span class="hd-quals" data-say data-say-first>' + [0, 1, 2, 3, 4, 5].map(function (q) { return '<button type="button" class="hq-chip hd-qc q' + q + 't' + (F.qa & (1 << q) ? ' on' : '') + '" data-qa="' + (1 << q) + '" title="' + QN[q] + '">' + QN[q] + '</button>'; }).join('') + '</span>' +
-          '<span class="hd-srcl hd-from">From</span>' + ISRC.map(function (s) { return '<button type="button" class="hq-chip' + (F.sb & s[0] ? ' on' : '') + '" data-say data-sb="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>';
+        h += '<span class="hd-cats">' + '<button type="button" class="hq-chip' + (F.c == null ? ' on' : '') + '" data-c="">All</button>' + ICATS.map(function (c) { return '<button type="button" class="hq-chip' + (F.c === c[0] ? ' on' : '') + '" data-c="' + c[0] + '">' + ic(c[2], 'hd-ic xs') + c[1] + '</button>'; }).join('') + '</span></div>';
+        h += '<div class="hq-frow"><span class="hd-quals">' + [0, 1, 2, 3, 4, 5].map(function (q) { return '<button type="button" class="hq-chip hd-qc q' + q + 't' + (F.qa & (1 << q) ? ' on' : '') + '" data-qa="' + (1 << q) + '" title="' + QN[q] + '">' + QN[q] + '</button>'; }).join('') + '</span>' +
+          '<span class="hd-srcl hd-from">From</span>' + ISRC.map(function (s) { return '<button type="button" class="hq-chip' + (F.sb & s[0] ? ' on' : '') + '" data-sb="' + s[0] + '">' + s[1] + '</button>'; }).join('') + '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>';
       } else {
         var cats = {}; INDEX.forEach(function (x) { if (!F.p || x.p === F.p) cats[x.cat] = 1; });
-        h += '<span class="hq-lvr"><span>Skill</span><input type="number" min="1" max="300" inputmode="numeric" data-lo data-say="skill {v} up" value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest skill"><i>to</i><input type="number" min="1" max="300" inputmode="numeric" data-hi data-say="up to {v}" value="' + (F.hi || '') + '" placeholder="300" aria-label="Highest skill"></span>' +
-          '<label class="hq-sel"><span>Kind</span><select data-cat data-say><option value="">Any</option>' + Object.keys(cats).filter(Boolean).sort().map(function (c) { return '<option' + (c === F.cat ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label></div>' +
-          '<div class="hq-frow"><span class="hd-srcl">Learn from</span>' + RHOW.map(function (s) { return '<button type="button" class="hq-chip' + (F.hb & s[0] ? ' on' : '') + '" data-say data-hb="' + s[0] + '">' + hwIc(s[0]) + s[1] + '</button>'; }).join('') +
+        h += '<span class="hq-lvr"><span>Skill</span><input type="number" min="1" max="300" inputmode="numeric" data-lo value="' + (F.lo || '') + '" placeholder="1" aria-label="Lowest skill"><i>to</i><input type="number" min="1" max="300" inputmode="numeric" data-hi value="' + (F.hi || '') + '" placeholder="300" aria-label="Highest skill"></span>' +
+          '<label class="hq-sel"><span>Kind</span><select data-cat><option value="">Any</option>' + Object.keys(cats).filter(Boolean).sort().map(function (c) { return '<option' + (c === F.cat ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></label></div>' +
+          '<div class="hq-frow"><span class="hd-srcl">Learn from</span>' + RHOW.map(function (s) { return '<button type="button" class="hq-chip' + (F.hb & s[0] ? ' on' : '') + '" data-hb="' + s[0] + '">' + hwIc(s[0]) + s[1] + '</button>'; }).join('') +
           (GAME ? seg('kn', F.kn, [['', 'All'], ['y', 'Known'], ['n', 'Not known']]) : '') + '<button type="button" class="hq-reset" data-reset hidden>Reset</button></div>';
       }
       document.getElementById('hqFlt').innerHTML = h;
@@ -906,16 +903,7 @@
     function known(x) { var pr = GAME && GAME.recipes[PROF[x.p]]; return !!(pr && pr.known && (pr.known[x.id] || pr.known[String(x.id)])); }
     // an item a player can get: a source we know (128 only says it can be sold), or it is on your auction house right now
     function gettable(x) { return !!(x.sb & 127) || nowPrice(PRI, x.id) != null; }
-    // Items with nothing picked opens with what is traded most now (board, 23 Dec); pick anything and the highest item level comes first.
-    // A column head you click wins over both
-    function custom() { return Object.keys(F).some(function (k) { return k !== 's' && k !== 'd' && k !== 'p' && F[k] !== '' && F[k] !== 0 && F[k] != null; }); }
-    function soldOf(x) { var t = HIST && window.wsTsm ? wsTsm(HIST, x.id) : null; return t && t.spd > 0 ? t.spd : null; }
-    function sortKey() { return F.s || (isI ? !custom() && HIST !== null && !SLOW ? 'so' : 'il' : 'sk'); }
-    var topIl = 0;   // the highest item level of anything that drops or a quest gives
-    // only a vendor in the data has it, above every known drop, and never on the auction house: we can't say it is in the game's reach yet, so it stands last
-    function doubtful(x) { return (x.sb & 127) === 8 && x.il > topIl && nowPrice(PRI, x.id) == null && !(HIST && HIST.items[String(x.id)]); }
     function rows() {
-      var S = sortKey(); if (isI && !topIl) INDEX.forEach(function (x) { if (x.sb & 35 && x.il > topIl) topIl = x.il; });
       var t = F.q.trim().toLowerCase();
       var lo = F.lo || 1, hi = F.hi || (isI ? 60 : 300); if (lo > hi) { var sw = lo; lo = hi; hi = sw; }
       var out = INDEX.filter(function (x) {
@@ -938,14 +926,12 @@
         }
         return true;
       });
-      var by = isI ? { n: function (x) { return x.l; }, il: function (x) { return x.il; }, rl: function (x) { return x.rl; }, q: function (x) { return x.q; }, so: function (x) { var v = soldOf(x); return v == null ? (F.d > 0 ? Infinity : -Infinity) : v; }, ty: function (x) { return tyOf(x); }, pr: function (x) { var v = nowPrice(PRI, x.id); return v == null ? (F.d > 0 ? Infinity : -Infinity) : v; } }[S]
+      var by = isI ? { n: function (x) { return x.l; }, il: function (x) { return x.il; }, rl: function (x) { return x.rl; }, q: function (x) { return x.q; }, ty: function (x) { return tyOf(x); }, pr: function (x) { var v = nowPrice(PRI, x.id); return v == null ? (F.d > 0 ? Infinity : -Infinity) : v; } }[F.s]
                    : { n: function (x) { return x.l; }, sk: function (x) { return x.sk; }, p: function (x) { return x.p; }, co: function (x) { var c = rcost(x)[0]; return c == null ? (F.d > 0 ? Infinity : -Infinity) : c; }, pf: function (x) { var c = rcost(x)[1]; return c == null ? (F.d > 0 ? Infinity : -Infinity) : c; } }[F.s];
       by = by || function (x) { return x.l; };
       if (!isI && F.s === 'pf' && F.d < 0) {   // highest profit first: the ones with no sales known stand after every one that sells at a profit
         var byP = by; by = function (x) { var c = rcost(x); return c[2] ? c[1] / 1e12 - 0.5 : byP(x); };
       }
-      if (isI && S === 'il' && F.d < 0) { var byI = by; by = function (x) { return doubtful(x) ? -1 : byI(x); }; }
-      if (isI && S === 'so' && !F.s) { var byS = by; by = function (x) { return x.c === 6 && soldOf(x) != null ? 0 : byS(x); }; }   // arrows and bullets sell by the hundred: nothing else would be in sight
       out.sort(function (a, b) { var p = by(a), q = by(b); return (p < q ? -1 : p > q ? 1 : 0) * F.d || a.n.localeCompare(b.n); });
       return out;
     }
@@ -954,22 +940,20 @@
       return (INDEX.sub || {})[x.c + '.' + x.s] || (INDEX.cls || {})[x.c] || '';
     }
     function draw() {
-      if (LATE && (custom() || F.s)) { HIST = LATE; LATE = null; SLOW = false; }   // you picked something: the list changes anyway
       save();
-      var cus = custom(), S = sortKey(), top = isI && S === 'so' && !cus && F.d < 0;
-      var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !cus;
+      var custom = Object.keys(F).some(function (k) { return k !== 's' && k !== 'd' && k !== 'p' && F[k] !== '' && F[k] !== 0 && F[k] != null; });
+      var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !custom;
       var list = rows(), box = document.getElementById('hqList'); rcClose();
-      var th = function (k, label, cls) { return '<th class="' + (cls || '') + '"' + (k === 'so' ? ' title="About how many sell a day on one auction house: TradeSkillMaster\'s number, or our own count when it is lower"' : '') + ' aria-sort="' + (S === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (S === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
-      var head = '<div class="hq-cnt">' + (top ? '<b' + (F.s ? '' : ' title="By how many sell a day on one auction house. Arrows and bullets stand last here: they sell by the hundred"') + '>Most traded now</b><i> · </i>' : isI && S === 'il' && !cus && F.d < 0 ? '<b>Highest item level</b><i> · </i>' : '') + '<b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') + (F.q.trim() || F.ns ? '' : ' with a known source') : (list.length === 1 ? 'recipe' : 'recipes')) +
-        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? F.q.trim() ? '' : '<button type="button" class="hq-reset hd-nsb" data-ns aria-pressed="' + !!F.ns + '" title="We know no monster, quest, vendor, recipe or chest for them, and none is on your auction house now. They may still be in the game.">' + (F.ns ? 'Hide' : 'Show') + ' items with no known source</button>' + (LATE ? '<button type="button" class="hq-reset hd-nsb" data-late>Show what is traded most now</button>' : '') : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
-      if (top && HIST === undefined) { box.innerHTML = head + '<div class="ws-sk-g rw" aria-hidden="true">' + '<i></i>'.repeat(12) + '</div>'; return; }   // sold a day is on its way: no list that turns over a second later
+      var th = function (k, label, cls) { return '<th class="' + (cls || '') + '" aria-sort="' + (F.s === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (F.s === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
+      var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') + (F.q.trim() || F.ns ? '' : ' you can get') : (list.length === 1 ? 'recipe' : 'recipes')) +
+        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? F.q.trim() ? '' : '<button type="button" class="hq-reset hd-nsb" data-ns aria-pressed="' + !!F.ns + '" title="We know no monster, quest, vendor, recipe or chest for them, and none is on your auction house now. They may still be in the game.">' + (F.ns ? 'Hide' : 'Show') + ' items with no known source</button>' : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
       if (!list.length) { box.innerHTML = head + '<p class="hq-none">Nothing matches these filters.</p>'; return; }
       var mylv = isI ? (GAME && GAME.level) || +siteChar().level || 0 : 0;
       var body = list.slice(0, shown).map(function (x) {
         if (isI) {
           var pv = nowPrice(PRI, x.id);
           return '<tr><td class="nm"><a class="hd-la q' + x.q + 't" href="/item/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span></a>' + (gettable(x) ? '' : '<small class="hd-ns">No known source</small>') + '</td><td class="ty">' + esc(tyOf(x)) + '</td>' +
-            '<td class="num il">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td>' + (HIST ? '<td class="num so">' + soldTxt(soldOf(x)) + '</td>' : '') + '<td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : window.wsPxPart && wsPxPart() ? '<span class="hd-nop" title="Today\'s prices aren\'t in">—</span>' : '') + '</td></tr>';
+            '<td class="num">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
         }
         var rc = rcost(x), kn = GAME && known(x), hw = RHOW.filter(function (h) { return x.hb & h[0]; });
         return '<tr data-r="' + x.id + '"' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) +   // phone: the learn-from icons ride on the name's last line (beside it, they made the column too wide: 16 Dec)
@@ -979,14 +963,13 @@
           '<td class="hw">' + (hw.map(function (h) { return '<span class="hb' + h[0] + '">' + hwIc(h[0]) + h[1] + '</span>'; }).join('') || '<span class="hb0">' + (x.hb & 16 ? 'Reputation' : 'Not known yet') + '</span>') + '</td>' +
           '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[2] ? ' may" title="It may not sell: hardly any sales recorded lately' : rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';
       }).join('');
-      box.innerHTML = head + '<table' + (isI && HIST && !(cus && S !== 'so') ? ' class="by-so"' : '') + '><thead><tr>' + (isI ? th('n', 'Item') + th('ty', 'Type') + th('il', 'Item level', 'num il') + th('rl', 'Needs', 'num rq') + (HIST ? th('so', 'Sold a day', 'num so') : '') + th('pr', 'Price now', 'num')
+      box.innerHTML = head + '<table><thead><tr>' + (isI ? th('n', 'Item') + th('ty', 'Type') + th('il', 'Item level', 'num') + th('rl', 'Needs', 'num') + th('pr', 'Price now', 'num')
         : th('n', 'Recipe') + th('p', F.p ? 'Kind' : 'Profession') + th('sk', 'Skill', 'num') + '<th>Learn from</th>' + th('co', 'Cost now', 'num') + th('pf', 'Profit', 'num')) + '</tr></thead><tbody>' + body + '</tbody></table>' +
         (list.length > shown ? '<button type="button" class="hq-more" data-more>Show ' + nf(Math.min(100, list.length - shown)) + ' more <i>of ' + nf(list.length - shown) + '</i></button>' : '');
     }
     document.getElementById('hqList').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.s) { if (sortKey() === b.dataset.s) { F.s = b.dataset.s; F.d = -F.d; } else { F.s = b.dataset.s; F.d = ['so', 'il', 'rl', 'q', 'pr', 'pf'].indexOf(b.dataset.s) >= 0 ? -1 : 1; } draw(); }
-      else if (b.hasAttribute('data-late')) { HIST = LATE; LATE = null; SLOW = false; shown = 100; draw(); }
+      if (b.dataset.s) { if (F.s === b.dataset.s) F.d = -F.d; else { F.s = b.dataset.s; F.d = ['il', 'rl', 'q', 'pr', 'pf'].indexOf(b.dataset.s) >= 0 ? -1 : 1; } draw(); }
       else if (b.hasAttribute('data-more')) { shown += 100; draw(); }
       else if (b.dataset.ns != null) { F.ns = F.ns ? 0 : 1; shown = 100; draw(); var nb = document.querySelector('#hqList [data-ns]'); if (nb) nb.focus({ preventScroll: true }); }
     });
@@ -994,21 +977,8 @@
       if (!isI && !F.p && !P.has('p') && GAME) { /* (stays on All: the bar shows your professions) */ }
       loaded(); pbar(); controls(); draw();
       var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus();
-      if (isI && window.wsNoPx) wsNoPx(function () { if (VIEW !== my || PRI) return false; SLOW = true; draw(); });   // prices off or slow: the items by level
       prices().then(function (p) {
-        PRI = p; if (VIEW !== my) return; if (!p) { if (isI) { HIST = null; draw(); } return; }
-        if (isI) {   // the days behind the prices: what sells most (a phone on data saver keeps the item levels)
-          if (!window.wsHist || (navigator.connection || {}).saveData) HIST = null;
-          else {   // over 4 s: by item level meanwhile, and that list never turns over under your eyes (23 Dec, board)
-            var t0 = Date.now(), late = setTimeout(function () { if (HIST === undefined && VIEW === my) { SLOW = true; draw(); } }, 4000), got = function (h) {
-              clearTimeout(late); if (VIEW !== my) return;
-              if (h && SLOW && Date.now() - t0 > 4000 && !custom() && !F.s) LATE = h; else { HIST = h || null; SLOW = false; }
-              draw();
-            };
-            wsHist().then(got, function () { got(null); });
-          }
-        }
-        draw();
+        PRI = p; if (!p || VIEW !== my) return; draw();
         // recipes: then the days behind the prices, so a profit counts from the usual price here as on the recipe's own page
         if (!isI && window.wsHist && !(navigator.connection || {}).saveData) wsHist().then(function (h) { if (h && VIEW === my) { PRI = { raw: p.raw, hist: h }; draw(); } }).catch(function () {});
       });

@@ -141,7 +141,7 @@
   function feed(k, rec) {
     var ts = targetsHere(k);
     if (!ts.length) return false;
-    if (k.key === 'ah') { ahGiven = true; if (wsPxPart()) pxFull(); }
+    if (k.key === 'ah') ahGiven = true;
     ts.forEach(function (t) {
       var input = $(t[0]), dt = new DataTransfer();
       dt.items.add(new File([rec.data], rec.name, { type: 'text/plain', lastModified: rec.mod || rec.at }));
@@ -506,21 +506,7 @@
   // prices(house).p stays open until today's are in. When they can't be had, or take over 20 s, the page says so under its title with
   // a Try again button; an answer that comes later fills the page in by itself, and the site asks again every now and then.
   // st: 'wait', 'in', 'off' (can't be reached), 'none' (a copy of the site on your own computer has no prices: pages use their own; wsNoPrices = the site checks, on the live site too)
-  var PX = {}, pxEye = null, pxPart = null, PX_SLOW = 6000, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || !!window.wsNoPrices, PX_WAIT = 20000;
-  // What needs no price must not wait for one (23 Dec, board): a page hands its "without prices" drawing to wsNoPx(draw). It is drawn when the
-  // prices can't be reached, or take over 6 s; html.ws-px-part is on meanwhile and wsPxPart() is true (site.css hides what is marked data-px).
-  // draw() returns false when the page shows prices of its own instead (kept from your last visit). Prices that come later wait behind a
-  // "Show them" button (st 'held'): a list you are reading never moves by itself. Try again, or a tab in the background: they show at once.
-  function pxShow(x) {
-    if (!pxPart || x.part || PX[house()] !== x) return;
-    x.part = true; document.documentElement.classList.add('ws-px-part');
-    if (pxPart(x.st) === false) pxFull(); else pxDraw();
-  }
-  function pxFull() { Object.keys(PX).forEach(function (k) { PX[k].part = false; }); document.documentElement.classList.remove('ws-px-part'); pxDraw(); }
-  function pxGive(x) { clearTimeout(x.t); if (x.part) pxFull(); pxSet(x, 'in'); x.give(x.held); x.held = null; }
-  window.wsPxFull = pxFull;   // a page has prices of its own after all (a file you loaded)
-  window.wsPxPart = function () { return document.documentElement.classList.contains('ws-px-part'); };
-  window.wsNoPx = function (draw) { pxPart = draw; var x = prices(house()); if (x.st === 'off' || (x.st === 'wait' && x.slow)) pxShow(x); };
+  var PX = {}, pxEye = null, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || !!window.wsNoPrices, PX_WAIT = 20000;
   function whole(t) {   // a cut answer is no answer
     var head = /^#\d+,\d+(?:,(\d+))?/.exec(t || ''), n = head ? (t.match(/\ni,/g) || []).length : 0;
     return n > 0 && n >= 0.9 * +(head[1] || 0);
@@ -531,7 +517,6 @@
     x.p = new Promise(function (r) { x.give = r; });
     x.offP = new Promise(function (r) { x.gone = r; });   // settles the first time they can't be reached
     var pre = window.wsPre && wsPre.h === hs ? wsPre.p : null; window.wsPre = null;   // asked for in the page's head (Profession leveling, Gear upgrades)
-    setTimeout(function () { x.slow = true; if (x.st === 'wait') pxShow(x); }, PX_SLOW);
     setTimeout(function () { if (x.st === 'wait') pxSet(x, 'off'); }, PX_WAIT);
     pxAsk(x, pre);
     return x;
@@ -540,52 +525,43 @@
     clearTimeout(x.t); x.asked = Date.now();
     var ask = function () { return fetch('/api/bliz?h=' + x.hs).then(function (r) { if (r.ok) return r.text(); if (LOCAL && r.status === 404) return null; throw 0; }); };
     (pre ? pre.then(function (t) { return t || ask(); }, ask) : ask()).then(function (t) {
-      if (/^(in|none|held)$/.test(x.st) || x.dead) return;
-      if (t === null) { if (x.part) pxFull(); pxSet(x, 'none'); x.give(null); return; }
+      if (x.st === 'in' || x.st === 'none') return;
+      if (t === null) { pxSet(x, 'none'); x.give(null); return; }
       if (!whole(t)) throw 0;
-      x.held = t; clearTimeout(x.t);
-      if (x.part && !x.want && !document.hidden) pxSet(x, 'held'); else pxGive(x);
+      clearTimeout(x.t); pxSet(x, 'in'); x.give(t);
     }).catch(function () {
-      if (/^(in|none|held)$/.test(x.st) || x.dead) return;
-      x.want = false;
+      if (x.st === 'in' || x.st === 'none' || x.dead) return;
       pxSet(x, 'off'); clearTimeout(x.t);
       x.t = setTimeout(function () { pxAsk(x); }, Math.min(300, 15 * Math.pow(2, x.fails++)) * 1000);   // 15 s, 30 s, 1 min … 5 min
     });
   }
   function pxOff() { return Object.keys(PX).filter(function (k) { return PX[k].st === 'off'; }).map(function (k) { return PX[k]; }); }
   function pxSet(x, st) {
-    x.st = st; if (st === 'off') { x.gone(); pxShow(x); }
+    x.st = st; if (st === 'off') x.gone();
     pxDraw(); drawDots();
   }
-  function pxAgain(e) {   // the button, and when your internet comes back
-    var by = e && e.type === 'click', x0 = PX[house()];
-    if (by && x0 && x0.st === 'held') { pxGive(x0); return; }
-    pxOff().forEach(function (x) { x.fails = 0; x.want = by; pxAsk(x); });
-    var b = $('.ws-nopx button'); if (b) { b.disabled = true; b.textContent = 'Trying…'; setTimeout(function () { b.disabled = false; if (b.textContent === 'Trying…') b.textContent = 'Try again'; }, 4000); }
+  function pxAgain() {   // the button, and when your internet comes back
+    pxOff().forEach(function (x) { x.fails = 0; pxAsk(x); });
+    var b = $('.ws-nopx button'); if (b) { b.disabled = true; b.textContent = 'Trying…'; setTimeout(function () { b.disabled = false; b.textContent = 'Try again'; }, 4000); }
   }
   function pxDraw() {
     if (/^\/level-route\//.test(location.pathname)) return;   // (prices are a side note there)
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pxDraw, { once: true }); return; }
-    var off = pxOff().length > 0, x0 = PX[house()] || {}, el = $('.ws-nopx'), head = $('.ws-ph');
-    var say = off ? 'off' : x0.st === 'held' ? 'held' : x0.part ? 'slow' : '';
+    var off = pxOff().length > 0, el = $('.ws-nopx'), head = $('.ws-ph');
     document.documentElement.classList.toggle('ws-px-off', off);
-    if (!say) { if (el) el.remove(); if (pxEye) { pxEye.disconnect(); pxEye = null; } return; }
+    if (!off) { if (el) el.remove(); if (pxEye) { pxEye.disconnect(); pxEye = null; } return; }
     if (!pxEye) { pxEye = new MutationObserver(function () { if (!$('.ws-nopx')) pxDraw(); }); pxEye.observe(document.body, { childList: true, subtree: true }); }   // (item and recipe pages draw their title again)
-    if (!head) return;
+    if (!head || (el && el.previousElementSibling === head)) return;
     if (!el) {
       el = document.createElement('div'); el.className = 'ws-nopx'; el.setAttribute('role', 'status');
-      el.innerHTML = '<span></span><button type="button"></button>';
+      el.innerHTML = '<span>Today\'s prices can\'t be reached right now.</span><button type="button">Try again</button>';
       $('button', el).addEventListener('click', pxAgain);
     }
-    if (el.dataset.say !== say) {
-      var b = $('button', el); el.dataset.say = say; b.hidden = say === 'slow'; b.disabled = false; b.textContent = say === 'held' ? 'Show them' : 'Try again';
-      $('span', el).textContent = say === 'held' ? 'Today\'s prices are in.' : say === 'slow' ? 'Today\'s prices are still on their way.' : 'Today\'s prices can\'t be reached right now.';
-    }
-    if (el.previousElementSibling !== head) head.after(el);
+    head.after(el);
   }
   addEventListener('online', pxAgain);
   // another auction house picked: the old one's prices don't matter any more
-  addEventListener('ws-house', function () { Object.keys(PX).forEach(function (k) { if (/^(wait|off|held)$/.test(PX[k].st)) { PX[k].dead = true; clearTimeout(PX[k].t); PX[k].st = 'dead'; delete PX[k]; delete RAWP[k]; } }); pxFull(); }, true);
+  addEventListener('ws-house', function () { Object.keys(PX).forEach(function (k) { if (PX[k].st === 'wait' || PX[k].st === 'off') { PX[k].dead = true; clearTimeout(PX[k].t); PX[k].st = 'dead'; delete PX[k]; delete RAWP[k]; } }); pxDraw(); }, true);
   // a craft's cooldown in words: 3600 -> "once an hour", 345600 -> "once every 4 days"
   window.wsEvery = function (s) { var d = Math.round(s / 86400), h = Math.round(s / 3600), m = Math.round(s / 60), e = function (n, one, w) { return n === 1 ? one : 'once every ' + n + ' ' + w; }; return s >= 86400 ? e(d, 'once a day', 'days') : s >= 3600 ? e(h, 'once an hour', 'hours') : e(m, 'once a minute', 'minutes'); };
   // ---------- what an amount really costs (23 Dec, board: 20 Runecloth at 1s 33c moved a plan that buys 4,300 from 234g to 86g) ----------
@@ -865,7 +841,7 @@
   // can't be reached and the ones it kept from your last visit are under a day old (scan() = when those were taken, 0 = it keeps none)
   window.wsAhReady = function (draw, scan) {
     window.wsAhFed.then(function (got) { if (!got) draw(); });
-    prices(house()).offP.then(function () { if (scan && scan() > Date.now() / 1000 - 86400) { pxFull(); draw(); } });
+    prices(house()).offP.then(function () { if (scan && scan() > Date.now() / 1000 - 86400) draw(); });
   };
   // the file handed over could not be read: today's prices from the site instead (once), draw() when there are none
   var again = false;
@@ -880,7 +856,7 @@
     window.wsHist(hs).then(function (h) { there = true; draw(h || null); });
     Promise.race([prices(hs).p, prices(hs).offP]).then(function () { setTimeout(function () { if (!there) draw(undefined); }, 1500); });
   };
-  window.wsPxState = function (hs) { var x = PX[hs || house()]; return !x || x.st === 'held' ? 'wait' : x.st; };   // 'wait', 'in', 'off', 'none'
+  window.wsPxState = function (hs) { var x = PX[hs || house()]; return x ? x.st : 'wait'; };   // 'wait', 'in', 'off', 'none'
   // prices are in but the page never drew (a script failed): show it anyway
   window.wsAhFed.then(function () { setTimeout(function () { unwait('.ws-wait'); }, 15000); });
   function autoFeed() {
@@ -895,56 +871,6 @@
     });
     if (!ahHere) ahFed();
   }
-
-  // Phones and tablets (board, 23 Dec: "the answer comes before the settings"): what you pick first stays, the other settings fold into one line, "Filters",
-  // that says what is on. In the page: <button class="ws-fb" data-none="words when nothing is on"><b>Filters</b><span></span></button>; all that follows it in the same box folds (.ws-stay doesn't; in a list's filter box, the rows under it too).
-  // data-say on a setting = its words ({v} = its value or label): a box or button speaks while it is on, a select or number away from data-def (or
-  // its first value), a group of buttons names the lit ones unless that is the first or data-def (data-say-first: the first too; data-say-all: unless all are lit). Wider screens show it all.
-  // "How it works" (.ws-how) opens the page's steps the same way.
-  function lit(b) { return b.getAttribute('aria-pressed') === 'true' || b.classList.contains('on') || b.classList.contains('has'); }
-  function words(el) {
-    if (el.closest('[hidden]') || (el.dataset.sayIf && !($(el.dataset.sayIf) || {}).value)) return '';
-    var t = el.dataset.say || '{v}', v = '';
-    if (el.type === 'checkbox') return el.checked ? t : '';
-    if (el.tagName === 'BUTTON') return lit(el) ? t.replace('{v}', el.textContent.trim()) : '';
-    if (el.tagName === 'SELECT') { if (el.selectedIndex < 0 || el.value === (el.dataset.def || (el.options[0] || {}).value)) return ''; v = el.options[el.selectedIndex].text; }
-    else if (el.tagName === 'INPUT') { if (!el.value || el.value === el.dataset.def) return ''; v = el.value; }
-    else {
-      var bs = [].slice.call(el.querySelectorAll('button')), on = bs.filter(lit), name = function (b) { var c = b.cloneNode(true); [].forEach.call(c.querySelectorAll('.n, small, i'), function (x) { x.remove(); }); return c.textContent.trim(); };
-      if (!on.length || ('sayAll' in el.dataset ? on.length === bs.length : on[0] === bs[0] && !('sayFirst' in el.dataset))) return '';
-      if (on[0].dataset.v && on[0].dataset.v === el.dataset.def) return '';
-      v = on.map(name).join(', ');
-    }
-    return t.replace('{v}', /^\{v\}/.test(t) || !/^[A-Z][a-z]/.test(v) ? v : v.charAt(0).toLowerCase() + v.slice(1));
-  }
-  function foldLine() {
-    var h = $('.ws-how'), b = $('.ws-fb'); if (h) h.setAttribute('aria-expanded', document.documentElement.classList.contains('ws-how-on')); if (!b) return;
-    var l = [].slice.call((b.closest('.hq-flt') || b.parentNode).querySelectorAll('[data-say]')).filter(function (el) { return b.compareDocumentPosition(el) & 4; }).map(words).filter(Boolean), t = l.join(' · ') || b.dataset.none || '', s = b.querySelector('span');
-    if (s.textContent !== t) s.textContent = t;
-    b.setAttribute('aria-expanded', document.documentElement.classList.contains('ws-fold-on'));
-  }
-  (function () {
-    // what you opened is open again on your next visit to that page
-    var foldKey = function (c) { return c + ':' + location.pathname.split('/')[1]; };
-    ['ws-fold-on', 'ws-how-on'].forEach(function (c) { if (ls.get(foldKey(c)) === '1') document.documentElement.classList.add(c); });
-    var foldQ = 0, foldAsk = function () { if (!foldQ) foldQ = requestAnimationFrame(function () { foldQ = 0; foldLine(); }); };
-    document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('.ws-fb, .ws-how'); if (!b) return;
-      var c = b.classList.contains('ws-fb') ? 'ws-fold-on' : 'ws-how-on', on = document.documentElement.classList.toggle(c);
-      b.setAttribute('aria-expanded', on); ls.set(foldKey(c), on ? '1' : '0');
-    });
-    // the Level route's race, class, spec and start: one line once the site knows your character, open before that (its first step)
-    var routeYou = function () {
-      var pk = /^\/level-route\//.test(location.pathname) && $('#you > .pick'), st = pk && $('.wf-head > .wf-start'); if (!pk || $('.ws-fb', pk)) return;
-      ['race', 'cls', 'spec'].forEach(function (i) { var e = $('#' + i); if (e) { e.dataset.say = ''; e.dataset.def = '-'; } });
-      pk.insertAdjacentHTML('afterbegin', '<button type="button" class="ws-fb"><b>You</b><span></span></button>');
-      if (st) st.insertAdjacentHTML('beforebegin', '<button type="button" class="ws-how" aria-expanded="false">How it works</button>');
-      var c = window.WFCHAR ? WFCHAR.get() : {}; if (!c.cls && !ls.get(foldKey('ws-fold-on'))) document.documentElement.classList.add('ws-fold-on');
-      var sb = $('#startBtn'), nb = $('#nbody'); if (sb && nb && matchMedia('(max-width: 899px)').matches) nb.after(sb);   // (three buttons broke into two rows before the first task)
-    };
-    var foldGo = function () { routeYou(); foldLine(); ['input', 'change', 'click'].forEach(function (t) { document.addEventListener(t, foldAsk); }); new MutationObserver(foldAsk).observe($('.ws-main') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] }); };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', foldGo); else foldGo();
-  })();
 
   // Load again after /reload in game: browsers send no change event when the file picked is the same one as last time,
   // so a second load did nothing until the page was refreshed (Jun, 3 Dec). Clear a file input as its picker opens.
@@ -1235,8 +1161,30 @@
     needFrame();
   }
   // ---- Alliance players: the site's prices (and census) are Horde's. Race comes from My character / jj Snapshot ----
-  var ALLIANCE = [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37];
+  var ALLIANCE = [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37, 95];
   function myChar() { try { return JSON.parse(ls.get('wf-char') || '{}') || {}; } catch (e) { return {}; } }
+  // Your race, only when you picked it or a game file said so (23 Dec): Dungeons, Level route and Gear upgrades open on an Orc
+  // Warrior, and that first pick was kept as if it were yours, so every page then took a new visitor for Horde.
+  // -> {id, name, key (the route's name), fac: 'A' | 'H'} or null
+  var RACES = [[1, 'Human'], [2, 'Orc'], [3, 'Dwarf'], [4, 'Night Elf', 'NightElf'], [5, 'Undead'], [6, 'Tauren'], [7, 'Gnome'], [8, 'Troll'],
+    [95, 'High Order Skyborne', 'SkyborneA'], [96, 'Windshaper Skyborne', 'SkyborneH']];
+  window.wsRace = function () {
+    var c = myChar(), v = c.race, lr = ls.get('lr.race');
+    if (!v && lr && (lr !== 'Orc' || ls.get('lr.cls') !== 'Warrior' || ls.get('lr.picked'))) v = lr;
+    if (!v) return null;
+    var k = String(v).toLowerCase().replace(/\s/g, '').replace('scourge', 'undead');
+    var r = RACES.filter(function (x) { return x[0] === +v || x[1].toLowerCase().replace(/\s/g, '') === k || (x[2] || '').toLowerCase() === k; })[0];
+    return r ? { id: r[0], name: r[1], key: r[2] || r[1], fac: ALLIANCE.indexOf(r[0]) >= 0 ? 'A' : 'H' } : +v ? { id: +v, name: '', key: '', fac: ALLIANCE.indexOf(+v) >= 0 ? 'A' : 'H' } : null;
+  };
+  // the first pick Gear upgrades kept for people who never chose it: out, once
+  (function () {
+    var c = myChar(); if (+c.race === 2 && c.cls === 'WARRIOR' && c.spec === 'arms' && +c.level === 10 && !+c.tailoring && !+c.enchanting && !ls.get('ws.charsig')) {
+      ['race', 'cls', 'spec', 'level', 'tailoring', 'enchanting'].forEach(function (k) { delete c[k]; }); ls.set('wf-char', JSON.stringify(c));
+    }
+  })();
+  if (/^\/(level-route|dungeons)\//.test(location.pathname)) document.addEventListener('change', function (e) {
+    if (e.isTrusted !== false && /^(race|cls|char)$/.test(e.target.id || '')) ls.set('lr.picked', '1');
+  }, true);
   function factionNote() {
     var old = $('.ws-fnote'); if (old) old.remove();
     var c = null; try { c = JSON.parse(ls.get('ws.houses') || 'null'); } catch (e) {}
@@ -1465,14 +1413,15 @@
   // and a level typed by hand stays until the next file.
   function syncChar() {
     var m = meta().snap, sig = m ? String(m.mod || m.at) : '';
-    if (!sig || !window.TextDecoder || ls.get('ws.charsig') === sig) return;
+    if (!sig || !window.TextDecoder || (ls.get('ws.charsig') === sig && myChar().race)) return;
     getRec('snap').then(function (rec) {
-      if (!rec || !rec.data || ls.get('ws.charsig') === sig) return;
+      if (!rec || !rec.data) return; var seen = ls.get('ws.charsig') === sig;
       var me = snapLook(new TextDecoder('utf-8').decode(rec.data)); if (!me) return;
       var v = me.top, lv = Math.round(+v.level || 0), cls = String(v['class'] || '').toUpperCase(), c = myChar(), ch = false;
       ls.set('ws.charsig', sig);
-      if (lv >= 1 && lv <= 60 && +c.level !== lv) { c.level = lv; ch = true; }
-      if (CLASSES.some(function (x) { return x[0] === cls; }) && c.cls !== cls) { c.cls = cls; if (c.spec) delete c.spec; ch = true; }
+      if (+v.raceId > 0 && +c.race !== +v.raceId) { c.race = +v.raceId; ch = true; }
+      if (!seen && lv >= 1 && lv <= 60 && +c.level !== lv) { c.level = lv; ch = true; }
+      if (!seen && CLASSES.some(function (x) { return x[0] === cls; }) && c.cls !== cls) { c.cls = cls; if (c.spec) delete c.spec; ch = true; }
       if (!ch) return;
       c.at = Date.now(); ls.set('wf-char', JSON.stringify(c));
       startHere(); try { dispatchEvent(new Event('ws-char')); } catch (e) {}
