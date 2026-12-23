@@ -136,7 +136,8 @@
 .hq-d.mob { fill: #f26150; } .hq-d.herb { fill: #62d96b; } .hq-d:hover { stroke: #fff4dc; stroke-width: 2; }
 .hq-pin { cursor: pointer; z-index: 2; } 
 .hq-zb { position: absolute; top: 5px; right: 5px; z-index: 3; display: flex; flex-direction: column; gap: 1px; opacity: .9; }
-.hq-zb button { all: unset; width: 20px; height: 20px; display: grid; place-items: center; cursor: pointer; font: 500 14px/1 var(--body); color: var(--hink);
+.hq-zb button { all: unset; width: 20px; height: 20px; display: grid; place-items: center; cursor: pointer; font: 500 14px/1 var(--body); color: #ece2cc;   /* on its own dark ground, also in the light theme */
+ 
   background: #0b0b10d9; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #b8894d66; }
 .hq-zb button:first-child { order: 2; border-radius: 0 0 2px 2px; } .hq-zb button:last-child { border-radius: 2px 2px 0 0; }
 .hq-zb button:hover { color: #fff; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #d9b27a; } .hq-zb button[disabled] { opacity: .35; cursor: default; }

@@ -1412,7 +1412,7 @@ const KNOWN = (() => {
   }
   function summary() {
     const g = get(); if (!g) return '';
-    return Object.entries(g.profs).map(([k, p]) => k + ' ' + p.names.length + (p.rank ? ' (skill ' + p.rank + ')' : '')).join(', ');
+    return Object.entries(g.profs).map(([k, p]) => k + ' ' + p.names.length + (p.rank ? ' (skill\u00a0' + p.rank + ')' : '')).join(', ');
   }
   // Profession skill from the same file (recipes[prof].rank, saved when that profession window was opened).
   // syncSkill runs apply(rank) once per newer file for this page, so a skill typed by hand stays until the next file.
@@ -2206,9 +2206,9 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (o.kind === "have") return { pill: '<span class="pill mute">Bags</span>', main: 'You wear or carry it', sub: [] };
     if (o.kind === "quest") return { pill: '<span class="pill quest">' + GI('quest') + 'Quest</span>', main: '<b>' + esc(s.n) + '</b>', sub: [s.z && esc(s.z), lvTxt(s)] };
     if (o.kind === "drop") return { pill: '<span class="pill drop">' + GI('skull') + 'Dungeon</span>', main: s.npc === "Trash" ? 'Trash mobs' : s.npc ? '<b>' + esc(s.npc) + '</b>' : 'Any boss',
-      sub: [esc(s.z || "a dungeon"), s.dl && 'levels ' + s.dl[0] + '–' + s.dl[1], s.pct && Math.round(s.pct) + '% drop'] };
+      sub: [esc(s.z || "a dungeon"), s.dl && 'levels\u00a0' + s.dl[0] + '–' + s.dl[1], s.pct && Math.round(s.pct) + '% drop'] };
     if (o.kind === "rare") return { pill: '<span class="pill rare">' + GI('rare') + 'Rare</span>', main: '<b>' + esc(s.npc) + '</b>',
-      sub: [s.z && esc(s.z), s.rl && s.rl[0] && (s.rl[1] > s.rl[0] ? 'levels ' + s.rl[0] + '–' + s.rl[1] : 'level ' + s.rl[0]) + (s.el ? ' rare elite' : ' rare'),
+      sub: [s.z && esc(s.z), s.rl && s.rl[0] && (s.rl[1] > s.rl[0] ? 'levels\u00a0' + s.rl[0] + '–' + s.rl[1] : 'level\u00a0' + s.rl[0]) + (s.el ? ' rare elite' : ' rare'),
         s.zk && '<a href="/rares/?z=' + encodeURIComponent(s.zk) + '&amp;r=' + s.id + '">on the map</a>'] };
     if (o.kind === "vendor") return { pill: '<span class="pill blue">' + GI('vendor') + 'Vendor</span>', main: '<b>' + esc(s.npc) + '</b>',
       sub: [s.z && esc(s.z), s.rp && 'needs ' + (REP[s.rp[1]] || 'reputation') + ' with ' + esc((DB.fac || {})[s.rp[0]] || 'their faction')] };
@@ -2347,7 +2347,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const optLine = p => {
       const c = p.o.c;
       const fin = p.interim && b.picks[c.slot];
-      return '<div class="shead">' + iconC(c, "lg") + '<div class="t"><span class="k">' + SLOTNAME[c.slot] + ' ' + whenTag(c, p.o) + (fin ? (obtainLv(fin.o.c) > L ? ' · wear it until level ' + obtainLv(fin.o.c) : ' · wear it until you craft ' + esc(fin.o.c.n)) : '') + '</span><span class="nm q' + c.q + '"' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span></div>' +
+      return '<div class="shead">' + iconC(c, "lg") + '<div class="t"><span class="k">' + SLOTNAME[c.slot] + ' ' + whenTag(c, p.o) + (fin ? (obtainLv(fin.o.c) > L ? ' · wear it until level\u00a0' + obtainLv(fin.o.c) : ' · wear it until you craft ' + esc(fin.o.c.n)) : '') + '</span><span class="nm q' + c.q + '"' + ' data-item="' + String(c.id).split('s')[0] + '" data-card-pass' + '>' + esc(c.n) + '</span></div>' +
         '<div class="right"><span class="gain big' + gainCls(c) + '">' + gainTxt(c) + '</span>' + (wornFor(c.slot).q ? '<span class="small muted">over ' + esc(wornFor(c.slot).n) + '</span>' : '') + '</div></div>';
     };
     const buyFacts = p => vsHtml(p.o.c) + '<div class="facts"><span>Cheapest listing <b>' + coin(p.o.cost) + '</b></span>' + (p.o.s || p.o.c.pair || p.o.c.suf ? optHow(p.o) : '<span><b>' + (p.o.c.ahq || "?") + '</b> listed in the scan</span><span>Made by ' + p.o.c.prof + ' ' + p.o.c.sk + ' (other players craft it)</span>') + '</div>';

@@ -1064,7 +1064,7 @@ const KNOWN = (() => {
   }
   function summary() {
     const g = get(); if (!g) return '';
-    return Object.entries(g.profs).map(([k, p]) => k + ' ' + p.names.length + (p.rank ? ' (skill ' + p.rank + ')' : '')).join(', ');
+    return Object.entries(g.profs).map(([k, p]) => k + ' ' + p.names.length + (p.rank ? ' (skill\u00a0' + p.rank + ')' : '')).join(', ');
   }
   // Profession skill from the same file (recipes[prof].rank, saved when that profession window was opened).
   // syncSkill runs apply(rank) once per newer file for this page, so a skill typed by hand stays until the next file.
