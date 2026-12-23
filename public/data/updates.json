@@ -1,6 +1,20 @@
 [
   {
     "date": "2026-12-23",
+    "title": "Phones: the answer comes before the settings",
+    "text": "Open a page on your phone and the first screen already shows what you came for: the best crafts, the cheapest crate, your next stop on the route. The settings fold into one \"Filters\" line that says what is on, and the steps wait behind \"How it works\". Enchants can now count Horde or Alliance customers.",
+    "link": "/tailoring-finder/",
+    "linkText": "Open Craft finder"
+  },
+  {
+    "date": "2026-12-23",
+    "title": "Items opens with what is traded most now",
+    "text": "With nothing picked, Items lists what sells most a day, with its price now. Pick weapons, armor, a level or a stat and the highest item level comes first, as before. Click a column to sort by it.",
+    "link": "/item/",
+    "linkText": "Open Items"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "fix",
     "title": "Trainers and sellers for both sides",
     "text": "Enchants and Demon trainer only knew the Horde's people. Now both sides have all of theirs: every trainer and every seller of a formula, and 6 demon trainers each. Load your game file and you only see your own side.",

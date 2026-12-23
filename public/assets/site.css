@@ -1199,3 +1199,29 @@ html.ws-site #tiles .tile .d { white-space: normal; line-height: 1.35; }   /* (t
     :is(.find > .cats, .frow > .filters):is(#stats, #cats)::after { right: 0; margin-left: -34px; transform: scaleX(-1); animation-direction: reverse; animation-range: calc(100% - 28px) 100%; }
   }
 }
+
+/* ---- Phones and tablets: the answer comes before the settings (board, 23 Dec). What you pick first stays; the rest folds into one line, "Filters", that says
+   what is on; the steps open with "How it works". Your own prices are a quiet link at every width while today's are in ---- */
+.ws-fb, .ws-how { display: none; } html.ws-site .bar:has(> label > #mode) { align-items: stretch; }
+html.ws-site label.ws-own { display: inline-flex; align-items: center; min-height: 0; padding: 0; border: 0; background: none; font: 400 13px/20px var(--body); color: var(--muted) !important; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+html.ws-site .ws-prow > .ws-pend:has(> .ws-own) { width: auto; margin-left: auto; }
+html.ws-site label.ws-own:hover { color: var(--ink) !important; text-decoration-color: currentColor; }
+html.ws-site.ws-px-off label.ws-own { box-sizing: border-box; height: 36px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 6px; background: var(--raised); font-weight: 600; color: var(--ink) !important; text-decoration: none; }
+@media (max-width: 899px) {
+  html.ws-site .ws-fb { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: 400 13px/18px var(--body); text-align: left; cursor: pointer; }
+  html.ws-site .ws-fb > b { font-size: 14px; font-weight: 600; } html.ws-site .ws-fb > span { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  html.ws-site .ws-fb::after { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 3px 0 0; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); } html.ws-site.ws-fold-on .ws-fb::after { margin-top: 4px; transform: rotate(-135deg); }
+  html:not(.ws-fold-on) :is(.ws-fb ~ :not(.ws-stay), .hq-frow:has(> .ws-fb) ~ .hq-frow) { display: none !important; }
+  html.ws-site .ws-how { display: inline-flex; align-items: center; height: 40px; margin: 0; padding: 0; border: 0; background: none; font: 400 13px/20px var(--body); color: var(--muted); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; cursor: pointer; }
+  html:not(.ws-how-on) .ws-prow:has(> .ws-how) .wf-start, html:not(.ws-how-on) .ws-how + .wf-start, html:not(.ws-how-on) .howto { display: none !important; }
+  html.ws-site .ws-prow:has(> .ws-how) { gap: 0 20px; margin-bottom: calc(12px - var(--fg, 0px)); } html.ws-site .ws-prow:has(> .ws-how) > :is(.ws-how, .ws-pend) { margin-block: -8px; } html.ws-site .ws-prow:has(> .ws-how) > .wf-start { order: 5; width: 100%; margin: 12px 0 4px; }
+  html.ws-site .ws-prow > .ws-how ~ .ws-pend { width: auto; margin-left: auto; } html.ws-site label.ws-own { height: 40px; }
+  html.ws-site .ws-prow:has(> .ws-how) + * { margin-top: 0; }
+  html.ws-site .find:has(> .ws-fb) { grid-template-columns: 58px minmax(0, 1fr); gap: 8px 10px; padding: 0; border: 0; background: none; } html.ws-site .find > :is(.ws-fb, .lab:first-child + div) { grid-column: 1 / -1; } html.ws-site .find:has(> .ws-fb) > .lab:first-child { display: none; } html.ws-site .find:has(> .ws-fb) input[type="search"] { box-sizing: border-box; width: 100%; height: 40px; }
+  html.ws-site .fgrid > .ws-fb { grid-column: 1 / -1; margin-top: 4px; } html.ws-site p:has(> #haveInfo:empty) { display: none; }
+  html.ws-site .bar-row:has(> .stepper) { flex-wrap: nowrap; } html.ws-site .bar-row > input[type="range"] { flex: 1 1 0; min-width: 0; width: auto; }
+  /* the Level route: your character on one line, then your next stop; which part of the route and which dungeons come after it */
+  html.ws-site .wrap:has(> #nextCard) { display: flex; flex-direction: column; align-items: stretch; } html.ws-site .wrap:has(> #nextCard) > * { min-width: 0; } html.ws-site .wrap > :is(.wf-head, .ws-ph, .ws-nopx, #you, #startSec, #nextCard):has(~ #split) { order: -1; }
+  html:not(.ws-fold-on) #you > .pick:has(> .ws-fb) { padding: 0 !important; border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; } html:not(.ws-fold-on) #you > .pick:has(> .ws-fb)::before, html:not(.ws-fold-on) #you > .pick:has(> .ws-fb)::after { content: none; }
+  html.ws-site .nbtn .btn { white-space: nowrap; } html.ws-site .nbtn { flex-wrap: wrap; } html.ws-site #nextCard > #startBtn { min-height: 40px; margin: 4px 0 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--muted); font-weight: 400; font-size: 13px; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; } html.ws-site #nextCard > .nhd { position: relative; } html.ws-site #nextCard > .nhd > h2 { padding-right: 22px; } html.ws-site #nwhere .pbar { width: 32px; background: color-mix(in srgb, var(--ink) 34%, transparent); } html.ws-site #nextCard > .nhd .wf-fold { position: absolute; top: 4px; right: 0; margin: 0; } html.ws-site #tabs .tabs .tab { flex-wrap: wrap; justify-content: flex-start; height: auto; text-align: left; } html.ws-site #tabs .tab > i { white-space: nowrap; }
+}

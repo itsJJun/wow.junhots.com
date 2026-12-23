@@ -1002,7 +1002,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
 
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_blacksmith_anvil.webp" alt="" width="30" height="30"></span><div><h1>Craft finder</h1><p class="ws-pl wf-lead">Which crafts make a profit right now<span id="srcInfo"></span></p></div></header>
 
-<div class="ws-prow"><ol class="wf-start"><li>Pick your profession</li><li>Pick a craft from “Best crafts right now”</li><li>Click it to plan a batch</li></ol><span class="ws-pend"><label class="btn" id="refreshBtn" for="file" title="Pick your newest Auctionator.lua: the path is copied for you. Ctrl+click TradeSkillMaster.lua as well to fill in the materials you have">Load my own prices</label>
+<div class="ws-prow"><button type="button" class="ws-how" aria-expanded="false">How it works</button><ol class="wf-start"><li>Pick your profession</li><li>Pick a craft from “Best crafts right now”</li><li>Click it to plan a batch</li></ol><span class="ws-pend"><label class="ws-own" id="refreshBtn" for="file" title="Pick your newest Auctionator.lua: the path is copied for you. Ctrl+click TradeSkillMaster.lua as well to fill in the materials you have">Load my own prices</label>
     <input id="file" type="file" accept=".lua,.bak,text/plain" multiple hidden>
     <input id="bagFile" type="file" accept=".lua,.bak,text/plain" hidden></span></div>
 <div class="msg" id="msg" role="status"></div>
@@ -1018,18 +1018,19 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   <div class="fgrid">
     <span class="fl" id="profLab">Profession</span>
     <div class="fc" role="group" aria-labelledby="profLab"><span class="group" id="profs"></span></div>
+    <button type="button" class="ws-fb" aria-expanded="false" data-none="everything shown"><b>Filters</b><span></span></button>
     <span class="fl" id="tierLab">Cloth</span>
-    <div class="fc"><span class="group" id="tiers"></span><span class="muted small" id="tierNote"></span></div>
+    <div class="fc"><span class="group" id="tiers" data-say data-say-all></span><span class="muted small" id="tierNote"></span></div>
     <span class="fl" id="patLab">Recipes</span>
     <div class="fc" role="group" aria-labelledby="patLab">
-      <span class="seg"><button class="chip" id="patAll" type="button" aria-pressed="true">All</button><button class="chip" id="knownOnly" type="button" aria-pressed="false">I have</button></span>
+      <span class="seg"><button class="chip" id="patAll" type="button" aria-pressed="true">All</button><button class="chip" id="knownOnly" data-say="recipes I have" type="button" aria-pressed="false">I have</button></span>
       <span class="muted small" id="patNote"></span>
     </div>
     <span class="fl">Show</span>
     <div class="fc">
-      <button class="chip" id="hideLoss" type="button" aria-pressed="true">Hide money losers</button>
-      <button class="chip" id="hideStuck" type="button" aria-pressed="false">Hide stuck</button>
-      <button class="chip" id="skillOnly" type="button" aria-pressed="false" hidden>Only my skill</button>
+      <button class="chip" id="hideLoss" data-say="money losers hidden" type="button" aria-pressed="true">Hide money losers</button>
+      <button class="chip" id="hideStuck" data-say="stuck hidden" type="button" aria-pressed="false">Hide stuck</button>
+      <button class="chip" id="skillOnly" data-say="my skill" type="button" aria-pressed="false" hidden>Only my skill</button>
       <span class="muted small" id="skillInfo"></span>
     </div>
     <span class="fl" id="moneyLab">My gold</span>
@@ -1037,11 +1038,11 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       <span class="mbox"><input id="mG" type="number" min="0" aria-label="Gold"><i class="g">g</i></span>
       <span class="mbox"><input id="mS" type="number" min="0" max="99" aria-label="Silver"><i class="s">s</i></span>
       <span class="mbox"><input id="mC" type="number" min="0" max="99" aria-label="Copper"><i class="c">c</i></span>
-      <button class="chip" id="affordOnly" type="button" aria-pressed="true">Only what I can afford</button>
+      <button class="chip" id="affordOnly" data-say="what I can afford" data-say-if="#mG" type="button" aria-pressed="true">Only what I can afford</button>
     </div>
     <label class="fl" for="sort">Sort by</label>
     <div class="fc">
-      <select id="sort">
+      <select id="sort" data-say="by {v}">
         <option value="best">Best profit</option>
         <option value="ah">AH profit</option>
         <option value="vendor">Vendor profit</option>

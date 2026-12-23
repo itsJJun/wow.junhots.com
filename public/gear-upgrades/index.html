@@ -1221,7 +1221,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_crown_01.webp" alt="" width="30" height="30"></span><div><h1>Gear upgrades</h1><p class="ws-pl wf-lead">Gear that beats what you wear now, and the cheapest way to get it.</p></div></header>
 
-<div class="ws-prow"><ol class="wf-start"><li>Pick your class, spec and level</li><li>Load your gear, or start from empty slots</li><li>Follow your plan</li></ol><a class="ws-pend" href="/item/?v=best">Best gear by level</a></div>
+<div class="ws-prow"><button type="button" class="ws-how" aria-expanded="false">How it works</button><ol class="wf-start"><li>Pick your class, spec and level</li><li>Load your gear, or start from empty slots</li><li>Follow your plan</li></ol><a class="ws-pend" href="/item/?v=best">Best gear by level</a></div>
 
 <div class="ws-sk"><p class="ws-sk-t"><span role="status">Getting today's prices</span></p><div class="ws-sk-g c1" aria-hidden="true"><i></i><i></i></div></div>
 <section class="card charbar" aria-label="Your character" data-ws-later>
@@ -1301,7 +1301,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   </div>
   <div class="gearbar" id="gearbar">
     <label class="btn" for="gearfile">Load my gear</label><input id="gearfile" type="file" accept=".lua,text/plain">
-    <label class="btn" for="file" title="Auctionator.lua: prices from your own auction house scan, for your realm and faction">Load AH prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple><span class="msg" id="msg"></span>
+    <label class="ws-own" for="file" title="Auctionator.lua: prices from your own auction house scan, for your realm and faction">Load my own prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple><span class="msg" id="msg"></span>
     <span class="msg" id="gearmsg"></span>
     <button class="btn tiny" id="gearreset" type="button" hidden>Clear loaded gear</button>
     <a class="hint" href="/setup/" title="jj Snapshot addon, then /reload in game, then Load my gear. Suffix prices: Auctionator full scan.">How to get your file</a>

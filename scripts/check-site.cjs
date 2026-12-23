@@ -60,6 +60,7 @@
 //   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, no trainer rank of a talent you lack, Keep up card, city teleports and race spells per faction, pet ranks a beast
 //            teaches, level and faction in the address, linked in every page's menu, fits a phone
 //   sides    every list of trainers and sellers has both sides (Horde, Alliance), or says why not; small places of 23 Dec (names cut, words touching)
+//   answerfirst  phones: the first useful row is on the first screen (700 px), settings fold into one line that says what is on, own prices a quiet link
 //   lastpick the Level route page shows the last race and class you picked, however slow the earlier one's file is (22 Dec)
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
@@ -228,10 +229,13 @@ async function settled(pg, quiet = 1500, ms = 15000) {
     });
   }), [quiet, ms]).catch(() => {});
 }
+// phones and tablets keep the settings in one folded line (check `answerfirst`): open it before a check uses one
+const unfold = pg => pg.evaluate(() => { const b = document.querySelector('.ws-fb'); if (b && b.offsetHeight && !document.documentElement.classList.contains('ws-fold-on')) b.click(); });
 // Dungeons: pick a race (and class) and wait until the page is drawn for it. It draws once that character's route file is
 // here, so a fixed 300 ms read the old faction's quests on a slow line (22 Dec, live: Upper Blackrock Spire's Alliance chain
 // for an Orc, then a redraw under the next click)
 async function pickChar(pg, race, cls) {
+  await unfold(pg);
   if (race) await pg.selectOption('#race', race);
   if (cls) await pg.selectOption('#cls', cls);
   const at = () => pg.evaluate(() => { const v = i => document.getElementById(i).value; return (document.getElementById('rt').dataset.id || '').endsWith('-' + v('race') + '-' + v('cls')); });
@@ -1208,6 +1212,7 @@ print(json.dumps([
     const pg = await newPage();
     await pg.setViewportSize({ width: 390, height: 844 });
     await pg.goto(BASE + p, { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(s => !!document.querySelector(s), sel), 10000); await unfold(pg);
     await until(pg, () => pg.evaluate(s => { const e = document.querySelector(s); return !!e && e.offsetHeight > 0; }, sel), 10000);
     const hs = await pg.evaluate(s => [...document.querySelectorAll(s)].map(e => Math.round(e.getBoundingClientRect().height)), sel);
     hs.length && hs.every(h => h === (want || 40)) ? ok('phoneinputs', '/' + p, `level box ${want || 40}px tall`) : fail('phoneinputs', '/' + p, 'level boxes ' + JSON.stringify(hs) + ' px tall, want ' + (want || 40));
@@ -1398,7 +1403,7 @@ print(json.dumps([
         return { n: L.length, bad }; });
       c.n > 20 && !c.bad.length ? ok('edges', '/enchants/ @' + w, c.n + ' cards: no name, price or seller cut') : fail('edges', '/enchants/ @' + w, c.n + ' cards, cut: ' + c.bad.slice(0, 4).join(' | ')); }
     // phones: the Stat and Slot filters are one row each that you swipe, with a fade while more is hidden (they were ten ragged rows)
-    if (w === 390) for (const p of ['enchants/', 'enchant-macros/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#stats button').length > 8), 15000);
+    if (w === 390) for (const p of ['enchants/', 'enchant-macros/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#stats button').length > 8), 15000); await unfold(pg);
       const read = () => pg.evaluate(() => ['#stats', '#cats'].map(q => { const e = document.querySelector(q); return [new Set([...e.querySelectorAll('button')].map(b => Math.round(b.getBoundingClientRect().top))).size, e.scrollWidth > e.clientWidth + 40, Math.round(+getComputedStyle(e, '::before').opacity), Math.round(+getComputedStyle(e, '::after').opacity)].join(); }).join(' '));
       const a = await until(pg, async () => await read() === '1,true,0,1 1,true,0,1', 5000) || await read(); await pg.evaluate(() => ['#stats', '#cats'].forEach(q => { document.querySelector(q).scrollLeft = 1e5; }));
       const b = await until(pg, async () => await read() === '1,true,1,0 1,true,1,0', 5000) || await read(), wide = await pg.evaluate(() => document.documentElement.scrollWidth);
@@ -1575,7 +1580,7 @@ print(json.dumps([
     const at = () => pg.evaluate(() => document.getElementById('side').dataset.id || '');
     const cls = 'Warrior', slow = async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue().catch(() => {}); };
     await pg.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(pg, async () => !!await pg.$('#nextCard'), 15000);
-    await pg.selectOption('#race', 'Orc'); await until(pg, async () => /-Orc-/.test(await at()), 15000);
+    await unfold(pg); await pg.selectOption('#race', 'Orc'); await until( pg, async () => /-Orc-/.test(await at()), 15000);
     await pg.selectOption('#cls', cls); await until(pg, async () => (await at()).startsWith('durotar-Orc-' + cls), 15000);
     await pg.route(/\/routes\/[^/]*-Human-[^/]*\.json/, slow);
     let late = 0; const done = pg.waitForResponse(r => /-Human-/.test(r.url()), { timeout: 20000 }).then(r => r.finished()).then(() => { late = 1; }).catch(() => {});
@@ -5617,6 +5622,54 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await pg.context().close();
   }
 
+  // ---- answerfirst: phones show the answer before the settings (board, 23 Dec): at most 700 px down to the first useful row on every page, one
+  // "Filters" line (or "You") that opens, closes and says what is on, steps behind "How it works", the same quiet link for your own prices ----
+  console.log('answerfirst: the first useful row is on a phone\'s first screen; settings fold into one line');
+  {
+    const ROW = { '': '.ws-steps .ws-card', 'gear-upgrades/': '#doll', 'talent-planner/': '.tree', 'level-route/': '#nextCard', 'dungeons/': '#map > *, .boss', 'quest/': '#hqList tbody tr', 'item/': '#hqList tbody tr', 'recipe/': '#hqList tbody tr', 'rares/': '.rr-map', 'world-map/': '.gm-world', 'gathering-map/': '.gm-world',
+      'profession-leveling/': '.pchip', 'enchants/': '#next .card', 'enchant-macros/': '#list .m', 'waylaid-crates/': '.wc-bk, #wcList tbody tr', 'auction-house/': '.ah-t tbody tr, .ah-empty', 'tailoring-finder/': '#picks > *, #rows tr', 'mat-timing/': '#tiles', 'sell-spare-mats/': '#status', 'vendor-flips/': '#craftGrid > *', 'farm-finder/': '#rows tr',
+      'warlock-guide/': '.now', 'hunter-guide/': '#cg-now', 'demon-trainer/': '#core > *', 'class-spells/': '.cs-list > *', 'hunter-pets/': '.hp-ab', 'census/': 'main svg:not(.ws-wm)' };
+    const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await pg.addInitScript(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'Warrior', level: 24, race: 2, spec: 'Arms' })));
+    const far = [], top = {}, links = new Set();
+    for (const p in ROW) {
+      await pg.goto(BASE + p, { waitUntil: 'load' }); let y = null;
+      await until(pg, async () => (y = await pg.evaluate(q => { const e = [...document.querySelectorAll(q)].find(x => x.getBoundingClientRect().height > 0); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; }, ROW[p])) !== null, 20000);
+      top[p || 'home'] = y; if (y === null || y > 720) far.push((p || 'home') + ' ' + y);
+      (await pg.evaluate(() => [...document.querySelectorAll('.ws-own')].map(e => e.textContent.trim().replace(/ and bags$/, '')))).forEach(t => links.add(t));
+      const old = await pg.evaluate(() => [...document.querySelectorAll('label[for="file"]')].filter(e => !e.classList.contains('ws-own') && e.offsetHeight).map(e => e.textContent.trim())); if (old.length && p !== 'gear-upgrades/') far.push(p + ' has another button: ' + old[0]);
+    }
+    !far.length ? ok('answerfirst', BASE, Object.keys(ROW).length + ' pages at 390: the first useful row at most ' + Math.max(...Object.values(top)) + ' px down') : fail('answerfirst', BASE, far.join(', '));
+    [...links].join() === 'Load my own prices' ? ok('answerfirst', BASE, 'your own prices: the same words everywhere') : fail('answerfirst', BASE, 'words: ' + [...links].join(', '));
+    // the line opens and closes, and says what is on
+    const T = [['tailoring-finder/', '#hideStuck', /stuck hidden/], ['enchants/', '#spend [data-v="2"]', /a lot/i], ['enchant-macros/', '#stats [data-stat="sta"], #stats button:nth-child(2)', /\w/], ['farm-finder/', '#chips button:nth-child(2)', /elites/i], ['item/', '[data-c="2"]', /Weapons/], ['recipe/', '[data-hb="2"]', /Vendor/], ['dungeons/', '', /Warrior/], ['level-route/', '', /Warrior/]], bad = [];
+    for (const [p, sel, want] of T) {
+      await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-fb span') && document.querySelector('.ws-fb').offsetHeight >= 40 && document.querySelector('.ws-fb span').textContent.length > 2), 15000);
+      const st = () => pg.evaluate(() => { const b = document.querySelector('.ws-fb'), rows = [...document.querySelectorAll('.ws-fb ~ *, .hq-frow:has(> .ws-fb) ~ .hq-frow')].filter(e => e.offsetHeight > 0).length; return { t: b.querySelector('span').textContent, x: b.getAttribute('aria-expanded'), rows }; });
+      const a = await st(); await pg.click('.ws-fb'); const o = await st(); let t = o.t;
+      if (sel) { await pg.evaluate(q => document.querySelector(q).click(), sel); await until(pg, async () => want.test(t = (await st()).t) && t !== a.t, 4000); }
+      await pg.click('.ws-fb'); const c = await st();
+      if (a.rows || !o.rows || c.rows || o.x !== 'true' || c.x !== 'false' || !want.test(t) || (sel && t === a.t)) bad.push(p + ' ' + JSON.stringify([a, o, t, c]));
+    }
+    !bad.length ? ok('answerfirst', BASE, T.length + ' pages: the settings line opens, closes and says what is on') : fail('answerfirst', BASE, bad.slice(0, 3).join(' | ')); await pg.context().close();
+    // what you opened is open on your next visit (the line and the steps), and closed again once you closed it
+    { const pm = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), see = [], cls = () => pm.evaluate(() => ['ws-fold-on', 'ws-how-on'].map(c => +document.documentElement.classList.contains(c)).join('')), go = async () => { await pm.goto(BASE + 'enchants/', { waitUntil: 'load' }); await until(pm, () => pm.evaluate(() => !!document.querySelector('.ws-how') && document.querySelector('.ws-how').offsetHeight > 0), 10000); see.push(await cls()); };
+      await go(); await pm.click('.ws-fb'); await pm.click('.ws-how'); await go(); await pm.click('.ws-fb'); await pm.click('.ws-how'); await go(); await pm.context().close();
+      see.join() === '00,11,00' ? ok('answerfirst', '/enchants/', 'opened Filters and How it works are open on the next visit') : fail('answerfirst', '/enchants/', 'next visit: ' + see.join()); }
+    // Items: with nothing picked, what sells most a day (a made-up feed: bolts 90, a sword 7, arrows 900 stand last); a kind picked = highest item
+    // level, and what only a vendor in our data has above every known drop comes last; a column head sorts by it
+    { const now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), I = JSON.parse(fs.readFileSync(path.join(ROOT, 'item', 'data', 'index.json'), 'utf8')).i, SW = 2024, BO = 2996, AR = 2515, f = { [SW]: 7, [BO]: 90, [AR]: 900 }, ids = Object.keys(f);
+      const bz = '#' + now + ',113,3\n' + ids.map(i => 'i,' + i + ',500,50,9').join('\n') + '\n', hr = ids.map(i => 'h,' + i + ',' + [6, 5, 4, 3, 2, 1, 0].map(b => (day - b) + ':500:500:50:1000:1:' + f[i] + (b ? '' : ':500:500:430:500')).join(';')), bh = '#' + now + ',113,3\n' + hr.join('\n') + '\n';
+      const pi = await newPage(); await pi.route(/\/api\/(bliz|blizh|sfx)(\?|$)/, r => { const u = r.request().url(); return r.fulfill({ status: 200, contentType: 'text/plain', body: /blizh/.test(u) ? bh : /sfx/.test(u) ? '{}' : bz }); }); await pi.addInitScript(() => { Object.defineProperty(window, 'wsNoPrices', { get: () => false, set: () => {} }); });
+      await pi.goto(BASE + 'item/', { waitUntil: 'load' }); const rd = () => pi.evaluate(() => ({ t: document.querySelector('.hq-cnt').textContent, r: [...document.querySelectorAll('#hqList tbody tr')].slice(0, 3).map(r => [r.querySelector('a').getAttribute('href').split('/')[2], (r.querySelector('td.so') || {}).textContent].join(':')), so: (document.querySelector('#hqList th[aria-sort="descending"] button') || {}).textContent }));
+      let a; await until(pi, async () => (a = await rd()).r.length > 1, 15000); const b2 = []; if (!/^Most traded now/.test(a.t) || a.r[0] !== BO + ':90' || a.r[1] !== SW + ':7' || a.r[2] !== AR + ':900') b2.push('opens with ' + JSON.stringify(a));
+      await pi.click('[data-c="4"]'); await pi.waitForTimeout(300); const k = await rd(), top = Math.max(...Object.values(I).filter(v => v[8] & 35).map(v => v[3])); if (/Most traded/.test(k.t) || !/^Item level/.test(k.so) || I[k.r[0].split(':')[0]][3] > top) b2.push('Armor: ' + JSON.stringify(k));
+      await pi.click('[data-c=""]'); await pi.click('#hqList th [data-s="pr"]'); await pi.waitForTimeout(300); const c2 = await rd(); if (!/^Price now/.test(c2.so)) b2.push('Price head: ' + JSON.stringify(c2)); await pi.context().close();
+      !b2.length ? ok('answerfirst', '/item/', 'opens with what sells most a day; a kind picked: highest item level, doubtful ones last; a column head sorts by it') : fail('answerfirst', '/item/', b2.join(' | ')); }
+    // a wide window shows every setting, no line and no "How it works"
+    const wd = await newPage({ viewport: { width: 1440, height: 900 } }), wb = []; for (const p of ['tailoring-finder/', 'enchants/', 'item/', 'dungeons/', 'waylaid-crates/', 'level-route/']) { await wd.goto(BASE + p, { waitUntil: 'load' }); await wd.waitForTimeout(1500); if (await wd.evaluate(() => [...document.querySelectorAll('.ws-fb, .ws-how, .wc-go')].some(e => e.offsetHeight))) wb.push(p); }
+    !wb.length ? ok('answerfirst', BASE, 'at 1440 all settings stay in sight') : fail('answerfirst', BASE, 'folded at 1440: ' + wb.join(', ')); await wd.context().close();
+  }
+
   // ---- sides: every list of trainers and sellers has both sides, or says which side it is for; and the small places of 23 Dec (names cut on
   // the World map, words touching, a list wider than the phone, "Learn from" empty) ----
   console.log('sides: trainers and sellers for Horde and Alliance; the small places of 23 Dec');
@@ -5666,7 +5719,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const pg = await open('item/'), S = () => pg.evaluate(() => ({ n: +document.querySelector('.hq-cnt b').textContent.replace(/\D/g, ''), t: document.querySelector('.hq-cnt').innerText, no: document.querySelectorAll('#hqList .hd-ns').length })); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 50), 15000);
       const I = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data/index.json'), 'utf8')).i, all = Object.keys(I).length, src = Object.values(I).filter(v => v[8] & 127).length, a = await S(); await pg.click('[data-ns]'); const b = await S(); await pg.click('[data-ns]');
       await pg.fill('#hqFlt .hq-find input', 'Warglaive of Azzinoth'); await until(pg, async () => (await S()).n < 5, 5000); const c = await S(), bad = [];
-      if (a.n !== src || a.no || !/items you can get/.test(a.t)) bad.push(`opens with ${a.n} (${src} have a source), ${a.no} without: ${a.t}`); if (b.n !== all || !/Hide items with no known source/.test(b.t)) bad.push(`the switch shows ${b.n} of ${all}`); if (!c.n || c.no !== c.n) bad.push(`search: ${c.n} found, ${c.no} say "No known source"`);
+      if (a.n !== src || a.no || !/items with a known source/.test(a.t)) bad.push(`opens with ${a.n} (${src} have a source), ${a.no} without: ${a.t}`); if (b.n !== all || !/Hide items with no known source/.test(b.t)) bad.push(`the switch shows ${b.n} of ${all}`); if (!c.n || c.no !== c.n) bad.push(`search: ${c.n} found, ${c.no} say "No known source"`);
       say('item/', bad, `${a.n} items with a source, all ${b.n} with the switch; the search finds every one`); await pg.context().close();
     }
     {   // Sell spare mats without bags: its button opens the files panel

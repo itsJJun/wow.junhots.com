@@ -872,6 +872,56 @@
     if (!ahHere) ahFed();
   }
 
+  // Phones and tablets (board, 23 Dec: "the answer comes before the settings"): what you pick first stays, the other settings fold into one line, "Filters",
+  // that says what is on. In the page: <button class="ws-fb" data-none="words when nothing is on"><b>Filters</b><span></span></button>; all that follows it in the same box folds (.ws-stay doesn't; in a list's filter box, the rows under it too).
+  // data-say on a setting = its words ({v} = its value or label): a box or button speaks while it is on, a select or number away from data-def (or
+  // its first value), a group of buttons names the lit ones unless that is the first or data-def (data-say-first: the first too; data-say-all: unless all are lit). Wider screens show it all.
+  // "How it works" (.ws-how) opens the page's steps the same way.
+  function lit(b) { return b.getAttribute('aria-pressed') === 'true' || b.classList.contains('on') || b.classList.contains('has'); }
+  function words(el) {
+    if (el.closest('[hidden]') || (el.dataset.sayIf && !($(el.dataset.sayIf) || {}).value)) return '';
+    var t = el.dataset.say || '{v}', v = '';
+    if (el.type === 'checkbox') return el.checked ? t : '';
+    if (el.tagName === 'BUTTON') return lit(el) ? t.replace('{v}', el.textContent.trim()) : '';
+    if (el.tagName === 'SELECT') { if (el.selectedIndex < 0 || el.value === (el.dataset.def || (el.options[0] || {}).value)) return ''; v = el.options[el.selectedIndex].text; }
+    else if (el.tagName === 'INPUT') { if (!el.value || el.value === el.dataset.def) return ''; v = el.value; }
+    else {
+      var bs = [].slice.call(el.querySelectorAll('button')), on = bs.filter(lit), name = function (b) { var c = b.cloneNode(true); [].forEach.call(c.querySelectorAll('.n, small, i'), function (x) { x.remove(); }); return c.textContent.trim(); };
+      if (!on.length || ('sayAll' in el.dataset ? on.length === bs.length : on[0] === bs[0] && !('sayFirst' in el.dataset))) return '';
+      if (on[0].dataset.v && on[0].dataset.v === el.dataset.def) return '';
+      v = on.map(name).join(', ');
+    }
+    return t.replace('{v}', /^\{v\}/.test(t) || !/^[A-Z][a-z]/.test(v) ? v : v.charAt(0).toLowerCase() + v.slice(1));
+  }
+  function foldLine() {
+    var h = $('.ws-how'), b = $('.ws-fb'); if (h) h.setAttribute('aria-expanded', document.documentElement.classList.contains('ws-how-on')); if (!b) return;
+    var l = [].slice.call((b.closest('.hq-flt') || b.parentNode).querySelectorAll('[data-say]')).filter(function (el) { return b.compareDocumentPosition(el) & 4; }).map(words).filter(Boolean), t = l.join(' · ') || b.dataset.none || '', s = b.querySelector('span');
+    if (s.textContent !== t) s.textContent = t;
+    b.setAttribute('aria-expanded', document.documentElement.classList.contains('ws-fold-on'));
+  }
+  (function () {
+    // what you opened is open again on your next visit to that page
+    var foldKey = function (c) { return c + ':' + location.pathname.split('/')[1]; };
+    ['ws-fold-on', 'ws-how-on'].forEach(function (c) { if (ls.get(foldKey(c)) === '1') document.documentElement.classList.add(c); });
+    var foldQ = 0, foldAsk = function () { if (!foldQ) foldQ = requestAnimationFrame(function () { foldQ = 0; foldLine(); }); };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.ws-fb, .ws-how'); if (!b) return;
+      var c = b.classList.contains('ws-fb') ? 'ws-fold-on' : 'ws-how-on', on = document.documentElement.classList.toggle(c);
+      b.setAttribute('aria-expanded', on); ls.set(foldKey(c), on ? '1' : '0');
+    });
+    // the Level route's race, class, spec and start: one line once the site knows your character, open before that (its first step)
+    var routeYou = function () {
+      var pk = /^\/level-route\//.test(location.pathname) && $('#you > .pick'), st = pk && $('.wf-head > .wf-start'); if (!pk || $('.ws-fb', pk)) return;
+      ['race', 'cls', 'spec'].forEach(function (i) { var e = $('#' + i); if (e) { e.dataset.say = ''; e.dataset.def = '-'; } });
+      pk.insertAdjacentHTML('afterbegin', '<button type="button" class="ws-fb"><b>You</b><span></span></button>');
+      if (st) st.insertAdjacentHTML('beforebegin', '<button type="button" class="ws-how" aria-expanded="false">How it works</button>');
+      var c = window.WFCHAR ? WFCHAR.get() : {}; if (!c.cls && !ls.get(foldKey('ws-fold-on'))) document.documentElement.classList.add('ws-fold-on');
+      var sb = $('#startBtn'), nb = $('#nbody'); if (sb && nb && matchMedia('(max-width: 899px)').matches) nb.after(sb);   // (three buttons broke into two rows before the first task)
+    };
+    var foldGo = function () { routeYou(); foldLine(); ['input', 'change', 'click'].forEach(function (t) { document.addEventListener(t, foldAsk); }); new MutationObserver(foldAsk).observe($('.ws-main') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', foldGo); else foldGo();
+  })();
+
   // Load again after /reload in game: browsers send no change event when the file picked is the same one as last time,
   // so a second load did nothing until the page was refreshed (Jun, 3 Dec). Clear a file input as its picker opens.
   document.addEventListener('click', function (e) {
