@@ -39,8 +39,16 @@ for cls, specs in DB['W'].items():
         for L in LEVELS:
             r = RACES[cls][k % len(RACES[cls])]; k += 1
             cases.append({'cls': cls, 'classId': CLS[cls], 'spec': spec, 'level': L, 'race': r, 'faction': 'Alliance' if r in ALLI else 'Horde'})
-items = DB['items'] if not QUICK else DB['items'][::7]
+# (stats that cancel out: 6 Stamina less, 8 Intellect more, left 5e-17 on the site and 0 in the addon: 23 Dec)
+ZERO = 4462
+if QUICK: cases.append({'cls': 'DRUID', 'classId': 11, 'spec': 'balance', 'level': 55, 'race': 4, 'faction': 'Alliance'})
+items = DB['items'] if not QUICK else [x for n, x in enumerate(DB['items']) if n % 7 == 0 or x['i'] == ZERO]
 ids = [x['i'] for x in items]
+
+# the item pages score with the gear file's own stats (23 Dec: three new quest rewards had none, five epics their old ones)
+import gear_rows
+BEHIND = gear_rows.pages(DB['items'], True)
+if BEHIND: print('FAIL item pages behind the gear file (python3 scripts/gear_rows.py --pages): %s' % BEHIND[:12]); sys.exit(1)
 
 js = '''
 global.window = global;
@@ -56,7 +64,7 @@ for (const cs of IN.cases) {
 ''' + js_rules + js_score + js_sfx + '''
   for (const id of IN.ids) {
     const x = DBI[id];
-    const it = { inv: x.v, st: x.st || {}, dps: x.w ? x.w[0] : undefined, speed: x.w ? x.w[1] : undefined };
+    const it = { id: x.i, inv: x.v, st: x.st || {}, dps: x.w ? x.w[0] : undefined, speed: x.w ? x.w[1] : undefined };
     const row = [wearLevel(x, cs.level), score(it, cs.level, "main"), x.w ? score(it, cs.level, "off") : 0];
     for (const sf of itemSuffixes(x)) { const st = Object.assign({}, it.st); for (const k in sf.st) st[k] = (st[k] || 0) + sf.st[k];
       const v = Object.assign({}, it, { st }); if (sf.caster && x.w && x.w[2]) v.dps = x.w[2]; row.push(sf.name + "=" + score(v, cs.level).toFixed(6)); }

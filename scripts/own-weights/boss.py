@@ -55,3 +55,10 @@ def at(C, L):
     if 'dual' not in C['wsets'] or L >= DUAL_FROM.get(C['cls'], 1): return C
     C.setdefault('typical', {})   # (shared: pool.typical() fills it)
     return dict(C, wsets=[x for x in C['wsets'] if x != 'dual'] or ['1h'])
+
+
+def own_and_pet(p):
+    """(the player's own damage a second, their pets') from the engine's metrics of a player, whose dps has the pets' in it. Until
+    23 Dec 2026 the two were added: a hunter's cat, a warlock's succubus and Dragon's Call's whelp counted twice."""
+    pet = sum((x.get('dps') or {}).get('avg', 0.0) for x in p.get('pets', []))
+    return max(0.0, (p.get('dps') or {}).get('avg', 0.0) - pet), pet
