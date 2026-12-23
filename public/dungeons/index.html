@@ -1652,7 +1652,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     }).catch(function () {});
   }
   addEventListener('ws-files', game);
-  setTimeout(game, 0);
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', game); else setTimeout(game, 0);   // (site.js holds your files and runs after this: at 0 ms it was often not there yet, and the page never looked again)
   // "Scout Riell, Sentinel Hill tower, Westfall": the NPC's name gets the NPC card (picture + map)
   function giver(p) { var i = String(p || '').indexOf(', '), n = i > 0 ? p.slice(0, i) : p; return n ? '<span data-npc="' + esc(n) + '" tabindex="0">' + esc(n) + '</span>' + esc(p.slice(n.length)) : ''; }
   $('quests').addEventListener('click', function (e) {

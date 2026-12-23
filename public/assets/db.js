@@ -48,10 +48,13 @@
   var slugify = function (s) { return String(s).toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item'; };
   var iurl = function (id, sl) { return '/item/' + id + '/' + (sl || ''); };
   var rurl = function (id, sl) { return '/recipe/' + id + '/' + (sl || ''); };
+  // on two lines the count stays right behind the last word, and no line starts with "-" ("Formula: Enchant Bracer -" / "Greater Intellect")
+  function dash(n) { return esc(n).replace(/ - /g, '\u00a0- '); }
+  function nameOf(n, extra) { return '<span>' + dash(n) + (/<em>/.test(extra || '') ? extra.replace(/^ /, '\u00a0') : '') + '</span>' + (/<em>/.test(extra || '') ? '' : extra || ''); }
   function ilink(c, extra) {   // c = [id, name, quality, icon]
     // (an item the game files don't name, e.g. "Item 23567" in Crystal Infused Bandage, has no page: no link to a 404, 12 Dec sweep)
-    if (!c[3] && /^Item \d+$/.test(c[1])) return '<span class="hd-il q' + c[2] + 't">' + ic(c[3], 'hd-ic s', c[2]) + '<span>' + esc(c[1]) + '</span>' + (extra || '') + '</span>';
-    return '<a class="hd-il q' + c[2] + 't" href="' + iurl(c[0], slugify(c[1])) + '">' + ic(c[3], 'hd-ic s', c[2]) + '<span>' + esc(c[1]) + '</span>' + (extra || '') + '</a>';
+    if (!c[3] && /^Item \d+$/.test(c[1])) return '<span class="hd-il q' + c[2] + 't">' + ic(c[3], 'hd-ic s', c[2]) + nameOf(c[1], extra) + '</span>';
+    return '<a class="hd-il q' + c[2] + 't" href="' + iurl(c[0], slugify(c[1])) + '">' + ic(c[3], 'hd-ic s', c[2]) + nameOf(c[1], extra) + '</a>';
   }
   function qlink(q) { return '<a class="hd-ql" href="/quest/' + q[0] + '/' + q[2] + '">' + esc(q[1]) + '</a>'; }
   function fdot(f) { return '<i class="hq-fd ' + (f === 'A' || f === 'H' ? f : '') + '"' + (FAC[f] ? ' title="' + FAC[f] + '"' : '') + '></i>'; }
@@ -557,7 +560,7 @@
   }
   function sources(x) {
     var s = x.src || {}, out = [];
-    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, function (r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + esc(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; })));
+    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, function (r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + dash(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; })));
     if (s.b) { var bd = bosses(s.b, s.d, s.o); if (bd.l.length) out.push(bossBox(bd.l)); if (s.d) { s = Object.assign({}, s, { d: bd.left, dn: (s.dn || s.d.length) - s.d.length + bd.left.length }); if (!bd.left.length) delete s.d; } }
     if (s.q) { var sq = sortFac(oneQ(s.q), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
@@ -598,7 +601,7 @@
   function uses(x) {
     var u = x.use || {}, out = [];
     if (x.in) out.push(box(/^Sealed .* Writ$/.test(x.n) ? 'Open it: one of these' : 'Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + chance(x.in, r); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' listed</p>' : ''));   // (a box's own page, 12 Dec sweep)
-    if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + (u.t[5] ? ' about ' : ' ') + u.t[3] + '</span></div>', '', 'hd-wide'));
+    if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + dash(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + (u.t[5] ? ' about ' : ' ') + u.t[3] + '</span></div>', '', 'hd-wide'));
     if (u.cr) out.push(box('Fill it with one of these', '', rowsOf(u.cr, function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), '<p class="hd-foot"><a href="/waylaid-crates/">The cheapest today, and where to hand it in</a></p>'));   // (a material crate)
     if (u.pt) out.push(box(u.pt.length > 1 ? 'Part of one of these' : 'Part of', '', rowsOf(u.pt, function (r) { return ilink(r); }, 10)));   // (put together by right-clicking: Sulfuras, a Darkmoon deck)
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
@@ -1068,11 +1071,11 @@
       var body = list.slice(0, shown).map(function (x) {
         if (isI) {
           var pv = nowPrice(PRI, x.id);
-          return '<tr><td class="nm"><a class="hd-la q' + x.q + 't" href="/item/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span></a>' + (gettable(x) ? '' : '<small class="hd-ns">No known source</small>') + (SIDE[x.id] ? '<small class="hd-ns">' + SIDE[x.id] + '</small>' : '') + '</td><td class="ty">' + esc(tyOf(x)) + '</td>' +
+          return '<tr><td class="nm"><a class="hd-la q' + x.q + 't" href="/item/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + dash(x.n) + '</span></a>' + (gettable(x) ? '' : '<small class="hd-ns">No known source</small>') + (SIDE[x.id] ? '<small class="hd-ns">' + SIDE[x.id] + '</small>' : '') + '</td><td class="ty">' + esc(tyOf(x)) + '</td>' +
             '<td class="num il">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td>' + (HIST ? '<td class="num so">' + soldTxt(soldOf(x)) + '</td>' : '') + '<td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : window.wsPxPart && wsPxPart() ? '<span class="hd-nop" title="Today\'s prices aren\'t in">—</span>' : '') + '</td></tr>';
         }
         var rc = rcost(x), kn = GAME && known(x), hw = RHOW.filter(function (h) { return x.hb & h[0]; });
-        return '<tr data-r="' + x.id + '"' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span>' +
+        return '<tr data-r="' + x.id + '"' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + dash(x.n) + '</span>' +
           (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a>' + (SIDE[x.id] ? '<small class="hd-ns">' + SIDE[x.id] + '</small>' : '') + '</td>' +
           '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td>' + skCell(x, GAME ? +GAME.skills[PROF[x.p]] || 0 : 0).replace('</td>',   // phone: the learn-from marks stand in one column beside the skill, not behind names of every length (23 Dec)
             hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span></td>' : '</td>') +
@@ -1346,7 +1349,7 @@
           return tip('<a href="' + iurl(a.x.id, a.x.sl) + '" aria-label="' + esc(a.x.n) + '">' + ic(a.x.ic, 'hd-ic xs', a.x.q) + '</a>', '<span class="q' + a.x.q + 't hd-btn">' + esc(a.x.n) + '</span><small>Level ' + a.lv + ' · ' + (a.pct != null ? a.pct : Math.round((r.off && a.off != null ? a.off : a.sc) / sc * 100)) + '% as good' + (a.ah ? ', on the auction house' : '') + (a.both ? ', main hand and off hand together' : '') + (a.pick ? ' · the list\'s pick' : '') + '</small>');
         }).join('') + '</span>' : '';
         return '<tr data-pl="' + esc(pk[0]) + '"' + (hl && hl !== pk[0] ? ' class="dim"' : hl ? ' class="hl"' : '') + '><td class="sl">' + r.name + '</td>' +
-          '<td class="nm"><span class="hd-bnm"><a class="hd-la q' + c.x.q + 't" href="' + iurl(c.x.id, c.x.sl) + '">' + ic(c.x.ic, 'hd-ic s', c.x.q) + '<span>' + esc(c.x.n) + '</span></a>' +
+          '<td class="nm"><span class="hd-bnm"><a class="hd-la q' + c.x.q + 't" href="' + iurl(c.x.id, c.x.sl) + '">' + ic(c.x.ic, 'hd-ic s', c.x.q) + '<span>' + dash(c.x.n) + '</span></a>' +
             (o ? '<span class="hd-own ' + o + '" title="' + OWN[o] + '">' + TICK + '</span>' : '') + alts + '</span>' + (r.beside ? besideHtml(r.beside, r) : '') + '</td>' +
           '<td class="num lv">' + (r.keep !== undefined ? c.x.rl > 1 ? c.x.rl : '' : c.lv || 1) + '</td><td class="src"><span class="hd-bs">' + (c.s ? srcHtml(c) : '<i>' + (own(c.x.id) === 'b' ? OWN.b : OWN.w) + '</i>') + '</span>' + (r.beside ? besidePlace(r.beside.c, c) + besideHtml(r.beside, r) : '') + '</td>' +
           (showYou ? '<td class="you">' + you + '</td>' : '') + (hasPr ? '<td class="num pr">' + (pv ? coin(pv) : '<span class="hd-nop" title="Not on the auction house now (most dungeon and quest gear is soulbound)">—</span>') + '</td>' : '') + '</tr>';

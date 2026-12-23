@@ -3539,6 +3539,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       if (m.length) S.mine = m.slice(0, 2);
       try { localStorage.setItem(fk, String(g.t || 1)); } catch (e) {} ch = true;
     }
+    if (!S.mine.length) { const m = PRIMARY.filter(k => KNOWN.prof(LABEL(k))); if (m.length) { S.mine = m.slice(0, 2); ch = true; } }   // (your file is loaded: don't ask for it)
     if (ch) save(); return ch;
   }
   if (typeof KNOWN !== "undefined") KNOWN.widget($("knownRec"), () => { applyKnown(); render(); });

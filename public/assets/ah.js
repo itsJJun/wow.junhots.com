@@ -347,7 +347,7 @@
       '<a class="ah-go" href="/item/' + x.id + '/' + esc(x.r[9] || slugify(x.n)) + '">Item page: where it drops, who sells it <span aria-hidden="true">→</span></a>';
     shard(+x.id).then(function (d) { if (req !== PANREQ) return; var t = pan.querySelector('.ah-ptt'); if (t) t.innerHTML = tooltip(d[x.id], x); });
   }
-  var narrow = function () { return matchMedia('(max-width: 1179px)').matches; };
+  var narrow = function () { return matchMedia('(max-width: 1279px)').matches; };
 
   // ---- events
   root.addEventListener('click', function (e) {
