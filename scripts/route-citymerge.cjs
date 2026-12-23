@@ -8,9 +8,11 @@
 //   require('./route-citymerge.cjs').find(R, META)           what still fits (for scripts/check-level-route.cjs)
 const fs = require('fs'), path = require('path');
 const CITY = { 1637: 1, 1638: 1, 1497: 1, 1519: 1, 1537: 1, 1657: 1 }, LOG = +(process.env.LOG || 35);
-function maxLog(st) { const has = new Set(); let mx = 0; st.forEach(s => { if (!s.q) return; if (s.t === 'accept') has.add(s.q); else if (s.t === 'turnin') has.delete(s.q); mx = Math.max(mx, has.size); }); return mx; }
+// (a quest that hangs on a drop you get less than half the time is not in most logs: not counted, as in route-audit.cjs)
+function maxLog(st) { const has = new Set(); let mx = 0; st.forEach(s => { if (!s.q || s.rd && s.rd[1] > 0 && s.rd[1] < 50) return; if (s.t === 'accept') has.add(s.q); else if (s.t === 'turnin') has.delete(s.q); mx = Math.max(mx, has.size); }); return mx; }
 function visits(st) {
-  const city = s => s.a && CITY[s.a[0]] ? s.a[0] : null, vis = []; let cur = null;
+  // (a pickup with no spot on a dungeon's visit starts from an item found inside, like The Unsent Letter: no city trip; CI 22 Dec)
+  const city = s => s.a && CITY[s.a[0]] && !(s.t === 'accept' && s.dq && s.a[1] == null) ? s.a[0] : null, vis = []; let cur = null;
   st.forEach((s, i) => { const c = city(s); if (c) { if (cur && cur.c === c && i - cur.e <= 2) cur.e = i; else vis.push(cur = { c, b: i, e: i }); }
     else if (s.a && s.a[1] != null || s.t === 'hearth' || s.t === 'fp') cur = null; });
   return vis;
