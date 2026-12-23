@@ -741,7 +741,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const day = MK && MK.hist && window.wsTsm ? wsTsm(MK.hist, id) : null, tsm = day ? day.spd : MK && MK.region && D.tsm[MK.region] && (!window.wsPxState || wsPxState() === 'none') ? D.tsm[MK.region][id] : null;
     const t = MK && MK.raw && window.WSTREND ? WSTREND.of(MK.raw, MK.hist, id, tsm) : null;
     // the lower of now and its usual price: one overpriced listing (often the only one of a rare recipe) must not count
-    let price = t ? (t.now && t.usual ? Math.min(t.now, t.usual) : t.now || t.usual) : null, thin = '';
+    let price = t ? (t.now && t.usual ? Math.min(window.wsSellsAt ? wsSellsAt(id, t.now, MK.raw) : t.now, t.usual) : t.now || t.usual) : null, thin = '';
     // a price only a few sellers ever ask is a wish, not a market (22 Dec: one Small Pumpkin at 5g made a level 8 monster the best pick):
     // with under 10 of it up on a usual day the price of all realms together counts when it is lower, and with none known, only the vendor
     if (price && usualUp(id) < THIN) { const reg = regionPrice(id); if (!reg) { price = null; thin = 'none'; } else if (reg < price) { price = reg; thin = 'region'; } }

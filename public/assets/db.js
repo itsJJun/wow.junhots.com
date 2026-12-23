@@ -168,13 +168,15 @@
     Object.keys(d.r).forEach(function (k) { var v = d.r[k]; if (v[8] && !v[11]) (by[v[8]] = by[v[8]] || []).push(k); (v[10] || []).forEach(function (a) { if (a[2]) vend[a[0]] = a[2]; }); });
     return (d.__rx = { r: d.r, by: by, vend: vend, p: d.p || {} });
   }
-  function unitCost(id, P, RX, depth) {   // -> {c: copper each, how: 'vendor' | 'AH' | 'make', from: [[id, count, how]]} or null
-    var v = RX && RX.vend[id], ah = nowPrice(P, id), best = null;
+  function unitCost(id, P, RX, depth, n) {   // -> {c: copper each, how: 'vendor' | 'AH' | 'make', from: [[id, count, how]]} or null
+    n = n > 0 ? n : 1;   // how many are bought together: the listings from the cheapest up (site.js wsEach's rule)
+    var v = RX && RX.vend[id], ah = nowPrice(P, id), best = null, cv = ah && window.wsCurve ? wsCurve(id, 0, 0, P.raw) : null;
+    if (cv) ah = wsPay(cv, n) / n;
     if (v) best = { c: v, how: 'vendor' };
     if (ah && (!best || ah < best.c)) best = { c: ah, how: 'AH' };
     if (RX && (depth || 0) < 2 && RX.by[id]) RX.by[id].forEach(function (rid) {
       var rv = RX.r[rid], sum = 0, from = [], ok = true;
-      (rv[10] || []).forEach(function (a) { var u = unitCost(a[0], P, RX, (depth || 0) + 1); if (!u) ok = false; else { sum += u.c * a[1]; from.push([a[0], a[1], u.how]); } });
+      (rv[10] || []).forEach(function (a) { var u = unitCost(a[0], P, RX, (depth || 0) + 1, a[1] * Math.ceil(n / (rv[9] || 1))); if (!u) ok = false; else { sum += u.c * a[1]; from.push([a[0], a[1], u.how]); } });
       var each = sum / (rv[9] || 1);
       if (ok && sum && (!best || each < best.c * 0.98)) best = { c: each, how: 'make', from: from, rid: rid };
     });
@@ -183,7 +185,7 @@
   function recipeCost(rv, P, RX) {   // rv = a recipe index row -> [cost, profit, a profit that may not come: no sales known] (null when not known)
     if (!P) return [null, null];
     var c = 0, ok = true;
-    (rv.r || []).forEach(function (a) { var u = unitCost(a[0], P, RX, 0); if (!u) ok = false; else c += u.c * a[1]; });
+    (rv.r || []).forEach(function (a) { var u = unitCost(a[0], P, RX, 0, a[1]); if (!u) ok = false; else c += u.c * a[1]; });
     if (!ok) return [null, null];
     var sp = rv.it ? sellAt(P, rv.it) : null, pf = sp ? Math.floor(sp.c * rv.cnt * 0.95) - c : null;
     return [c, pf, pf > 0 && sure(P, rv.it) === false];
@@ -628,13 +630,14 @@
     RX = RX || { r: {}, by: {}, vend: {} };
     r.r.forEach(function (a) { if (a[5] && !RX.vend[a[0]]) RX.vend[a[0]] = a[5]; });
     r.r.forEach(function (a) {
-      var u = P ? unitCost(a[0], P, RX, 0) : a[5] ? { c: a[5], how: 'vendor' } : null;
+      var u = P ? unitCost(a[0], P, RX, 0, a[4]) : a[5] ? { c: a[5], how: 'vendor' } : null;
       if (!u) known = false; else total += u.c * a[4];
       var tag = !u ? (P ? '<span class="hd-ctag">none listed</span>' : '<span class="hd-ctag"></span>') :
         u.how === 'make' ? '<a class="hd-ctag mk" href="' + rurl(u.rid, RX.r[u.rid][7]) + '" title="Make it yourself from its own reagents: cheaper than buying it today">make it</a>' :
         '<span class="hd-ctag ' + (u.how === 'AH' ? 'ah' : 'vendor') + '" title="' + (u.how === 'AH' ? 'Cheapest on the auction house now' : 'Sold by vendors at this price') + '">' + u.how + '</span>';
       var alt = '';
-      if (u && u.how === 'make') { var ah = nowPrice(P, a[0]); alt = '<span class="hd-calt">instead of ' + (ah ? coin(ah * a[4]) + ' on the auction house' : 'buying it: none listed') + '</span>'; }
+      if (u && u.how === 'make') { var ah = nowPrice(P, a[0]); if (ah && window.wsCurve) ah = wsPay(wsCurve(a[0], 0, 0, P.raw), a[4]) / a[4];
+        alt = '<span class="hd-calt">instead of ' + (ah ? coin(ah * a[4]) + ' on the auction house' : 'buying it: none listed') + '</span>'; }
       rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none">—</span>') + '</span>' + alt + '</li>';
     });
     var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';

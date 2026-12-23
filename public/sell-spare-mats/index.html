@@ -854,7 +854,7 @@ const MKT = (function () {
     if (!RAWN) { render(); return; }
     TR = { raw: RAWN, hist: DAYS || null, region: hs.split('-')[0] };
     if (typeof MKT !== 'undefined' && MKT.refresh) { const p = {}; for (const id in MKT.data.mats) { const q = RAWN.items[id]; if (q) p[id] = [q[0], q[1]]; } MKT.refresh({ scan: RAWN.asOf, p }); }
-    if (typeof MKT !== 'undefined' && MKT.live) MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.vs !== null ? t.vs : null; });
+    if (typeof MKT !== 'undefined' && MKT.live) MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id, 0, true); return t && t.now && t.vs !== null ? t.vs : null; });
     render();
   };
   const loadTr = () => {
@@ -865,21 +865,21 @@ const MKT = (function () {
   };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadTr); else setTimeout(loadTr, 0);
   addEventListener('ws-house', loadTr);
-  function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual') + ' ' : '') + WSTREND.spark(t.pts, 44, 14) + '</span>' : ''; }
+  function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id, 0, true); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual') + ' ' : '') + WSTREND.spark(t.pts, 44, 14) + '</span>' : ''; }
 
   // How fast it sells on your auction house. Sold per day: our own hourly count after 3 full days, else TSM region data.
-  // Yours waits for what is listed at today's cheapest price (buyers take the cheapest first), then yours sells:
-  // days = (units at the cheapest price + yours) / sold per day. Fast = 2 days or less and 5+ sell a day; Slow = over 7 days or under 1 a day.
+  // Yours waits for what is listed at its price or less (buyers take the cheapest first), then yours sells:
+  // days = (units at that price or less + yours) / sold per day. Fast = 2 days or less and 5+ sell a day; Slow = over 7 days or under 1 a day.
   const depositOf = (vendor, hours, n) => { const v = vendor * 0.025 * hours * n; return v > 0 ? Math.max(1, Math.round(v)) : 0; };   // = Craft finder's cfDeposit
   function speedOf(r) {
     if (!TR || !window.WSTREND || (!TR.hist && !NOSRV())) return null;   // (sales of 21 Nov, built into the page, only on a copy of the site without prices)
     const w = TR.hist ? wsTsm(TR.hist, r.id) : null;   // TSM sold per day: today's with the hourly data, the page's own (21 Nov) only without it
     const ts = TR.hist ? (w ? w.spd : undefined) : SELL_TSM && SELL_TSM[TR.region] ? SELL_TSM[TR.region][r.id] : undefined;
-    const t = WSTREND.of(TR.raw, TR.hist, r.id, ts || 0);
+    const t = WSTREND.of(TR.raw, TR.hist, r.id, ts || 0, true);
     const src = t && t.spdSrc === 'ours' ? 'ours' : 'tsm';
     if (!t || !(t.spd > 0)) return ts !== undefined || (t && t.spdSrc) ? { k: 'slow', none: true, src } : null;
     const lad = TR.raw.ladder && TR.raw.ladder[r.id];
-    const ahead = !t.now ? 0 : lad ? lad.filter(x => x[0] <= t.now).reduce((s, x) => s + x[1], 0) : t.listed;
+    const ahead = !t.now ? 0 : lad ? lad.filter(x => x[0] <= (wsSellsAt(r.id, t.now, TR.raw) || t.now)).reduce((s, x) => s + x[1], 0) : t.listed;
     const days = (ahead + r.spare) / t.spd;
     const d = Math.round(days), k = t.spd < 1 || d > 7 ? 'slow' : d <= 2 && t.spd >= 5 ? 'fast' : 'ok';   // rounded like the shown days
     // more than a day of sales in one go floods it: list about a day's worth, the rest as those sell
@@ -887,17 +887,17 @@ const MKT = (function () {
     return { k, days, spd: t.spd, ahead, src, listNow };
   }
   const spdWhy = s => s.none ? 'No sales seen' + (s.src === 'ours' ? ' on your auction house.' : ' (TSM region data).') :
-    '~' + fmtN(s.spd) + ' sell a day' + (s.src === 'ours' ? ' on your auction house' : ' (TSM region average)') + '. ' + fmtN(s.ahead) + ' listed at the cheapest price sell before yours.';
+    '~' + fmtN(s.spd) + ' sell a day' + (s.src === 'ours' ? ' on your auction house' : ' (TSM region average)') + '. ' + fmtN(s.ahead) + ' listed at your price or less sell before yours.';
   function spdTag(s) {
     if (!s) return '';
     const txt = s.none ? 'No sales' : s.k === 'fast' ? 'Sells fast' : (s.k === 'slow' ? 'Slow ~' : '~') + WSTREND.days(s.days);
     return '<span class="spd ' + s.k + '" title="' + esc((s.k === 'fast' ? 'Fast' : s.k === 'slow' ? 'Slow' : 'OK') + ': ' + spdWhy(s)) + '">' + txt + '</span>';
   }
   // Profession leveling worked these amounts out on your last visit there: with newer auction prices they follow those
-  // (its rule: the cheapest listing less the 5% cut, or a vendor when that pays more)
+  // (its rule: the usual price, or where the market stands now when that is lower (site.js wsSellsAt), less the 5% cut, or a vendor when that pays more)
   function priceNow(r, D) {
     if (!TR || !(TR.raw.asOf * 1000 > D.at) || !(r.ah > 0 || r.where !== 'vendor')) return r;
-    const t = TR.raw.items[r.id], p = t && t[0] > 0 ? t[0] : (WSTREND.of(TR.raw, TR.hist, r.id) || {}).u7 || 0, ah = p * 0.95, vs = r.vs || 0;
+    const t = TR.raw.items[r.id], p = t && t[0] > 0 ? wsSellsAt(r.id, t[0], TR.raw) : (WSTREND.of(TR.raw, TR.hist, r.id) || {}).u7 || 0, ah = p * 0.95, vs = r.vs || 0;
     if (!p) return r;
     const where = ah > Math.max(vs * 1.1, vs + 1) ? 'ah' : vs > 0 ? 'vendor' : 'ah', each = where === 'ah' ? ah : vs;
     return Object.assign({}, r, { ah, where, each, tot: each * r.spare });

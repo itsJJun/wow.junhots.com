@@ -44,6 +44,7 @@
 //            Craft finder, recipe pages and the Recipes list; the opened recipe says one thing about its sales (22 Dec, board)
 //   selltime  "Time to sell" follows the table tested on 4.7 million sales; sold a day is the lower of TSM's average and our own count (22 Dec)
 //   deals     Flips and deals: a deal follows the rule tested on real sales, says cost and possible gain, never on old prices (22 Dec, board)
+//   cheapstack  20 cheap pieces of a material save no more than those 20: leveling plans, trends, Craft finder's batch, Mat timing (23 Dec, board)
 //   slowprices  prices held back 15 s, or failing once: no November price or ranking on 13 pages, the page says so and fills in (22 Dec, board)
 //   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
@@ -2408,7 +2409,7 @@ print(json.dumps([
   {
     const p = 'profession-leveling/', pg = await newPage(), f = path.join(TMP, 'fee', 'JunhotsRecipes.lua'); fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, '\nJunhotsRecipesDB = {\n["price"] = {\n[18629] = 700,\n[18630] = 900,\n[10841] = 500,\n},\n["hidden"] = {\n[3275] = 5,\n},\n}\n');
-    const look = () => pg.evaluate(() => ({ steps: document.getElementById('steps').textContent.replace(/\s+/g, ' '), tile: document.querySelector('#tiles .tile').textContent, fees: JSON.parse(localStorage.getItem('prof-leveling-v1') || '{}').fees || {} }));
+    const look = () => pg.evaluate(() => ({ steps: document.getElementById('steps').textContent.replace(/\s+/g, ' '), tile: (document.querySelector('#tiles .tile') || {}).textContent || 'not drawn', fees: JSON.parse(localStorage.getItem('prof-leveling-v1') || '{}').fees || {} }));
     const drawn = () => until(pg, () => pg.evaluate(() => !!document.querySelector('#steps .step')), 30000);
     await pg.goto(BASE + p + '#firstaid', { waitUntil: 'load' }); await drawn(); const a = await look();
     // jj Snapshot 1.23 saves them too; where both files have a recipe, jj Recipes wins
@@ -2461,6 +2462,57 @@ print(json.dumps([
     chips.length > 5 && !bad.length ? ok('levelcost', '/profession-leveling/', 'Cheapest to level says the Real cost: ' + chips.slice(0, 3).map(x => x.join(' ')).join(', ')) : fail('levelcost', '/profession-leveling/', JSON.stringify({ chips, bad }));
     pg.errs.length ? fail('levelcost', '/gear-upgrades/', 'script errors: ' + pg.errs.join(' | ')) : ok('levelcost', '/gear-upgrades/', 'no script errors');
     await pg.context().close();
+  }
+
+  // ---- cheapstack: what an amount costs is what that many cost (23 Dec, board: 20 Runecloth at 1s 33c, with thousands standing at 4s 78c, took
+  // Tailoring 1 to 300 from 234g to 86g and said "69% cheaper than a week ago, can wait"). 20 cheap pieces of a material save what those 20
+  // save, on every page that counts an amount ----
+  console.log('cheapstack: 20 cheap pieces of anything save no more than those 20');
+  {
+    const html = fs.readFileSync(path.join(ROOT, 'profession-leveling', 'index.html'), 'utf8'), D = new Function(fs.readFileSync(path.join(ROOT, /src="\/(data\/profession-leveling-DATA-[0-9a-f]+\.js)"/.exec(html)[1]), 'utf8') + '; return DATA;')();
+    const now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), P = {};
+    for (const id in D.items) if (D.items[id].a > 0) P[id] = Math.max(3, Math.round(D.items[id].a));
+    const ids = Object.keys(P), cheap = id => Math.max(1, Math.round(P[id] * 0.28));
+    // 5,000 of each at three prices close together (the cheapest 500 or so are known one by one), the same usual price for ten days
+    const bz = low => '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'i,' + i + ',' + (low ? cheap(i) : P[i]) + ',5000,90,' + P[i]).join('\n') + '\n' + ids.map(i => 'l,' + i + ',' + (low ? cheap(i) + 'x20,' : '') + P[i] + 'x120,' + Math.ceil(P[i] * 1.02) + 'x500').join('\n') + '\n';
+    const bh = low => '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'h,' + i + ',' + Array.from({ length: 10 }, (_, k) => k === 9 ? day + ':' + (low ? cheap(i) + ':' + cheap(i) : P[i] + ':' + P[i]) + ':5000:::' : (day - 9 + k) + ':' + P[i] + ':' + P[i] + ':5000:::').join(';')).join('\n') + '\n';
+    const open = async low => { const pg = await newPage();
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bz(low) })); await pg.route(/\/api\/blizh\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bh(low) })); return pg; };
+    // the planner, one material after the other: every one of a route's own materials gets 20 cheap pieces
+    const pg = await open(false); await pg.goto(BASE + 'about/', { waitUntil: 'load' });
+    await pg.evaluate(u => { const f = document.createElement('iframe'); f.src = u; document.body.appendChild(f); }, BASE + 'profession-leveling/?costs');
+    let F = null; await until(pg, async () => { F = pg.frames().find(f => /costs/.test(f.url())); return !!F && await F.evaluate(() => !!(window.plCost && window.wsBook && wsBook())).catch(() => false); }, 30000);
+    for (const [prof, n] of [['tailoring', 9], ['alchemy', 40], ['engineering', 14]]) {
+      const r = await F.evaluate(async ([prof, n]) => {
+        const K = wsBook(), cost = async () => { K.asOf++; return plCost(prof, 1, 300); }, a = await cost(), used = new Set(a.segs.map(g => g[2])), out = [];
+        const mats = [...new Set(DATA.profs[prof].recipes.filter(x => used.has(x.id)).flatMap(x => x.r.map(y => String(y[0]))))].filter(i => K.items[i] && !(DATA.items[i].v <= K.items[i][0])).slice(0, n);
+        for (const id of mats) { const it = K.items[id], l = K.ladder[id], c = Math.max(1, Math.round(it[0] * 0.28));
+          K.items[id] = [c, it[1] + 20]; K.ladder[id] = [[c, 20]].concat(l); const b = await cost(); K.items[id] = it; K.ladder[id] = l;
+          out.push([DATA.items[id].n, Math.round(a.cost - b.cost), 20 * (l[l.length - 1][0] - c)]); }
+        return { cost: Math.round(a.cost), out }; }, [prof, n]);
+      const bad = r.out.filter(x => x[1] > x[2] + r.cost / 1000 || x[1] < -r.cost / 500), some = r.out.filter(x => x[1] > 0).length;
+      r.out.length > 3 && some && !bad.length ? ok('cheapstack', '/profession-leveling/', `${prof} 1 to 300: 20 cheap pieces of each of its ${r.out.length} materials save at most those 20 (${r.out.slice(0, 2).map(x => x[0] + ' ' + x[1] + 'c of ' + x[2] + 'c').join(', ')})`)
+        : fail('cheapstack', '/profession-leveling/', JSON.stringify({ prof, cost: r.cost, n: r.out.length, some, bad: bad.slice(0, 6) }));
+    }
+    pg.errs.length ? fail('cheapstack', '/profession-leveling/', 'script errors: ' + pg.errs.join(' | ')) : 0; await pg.context().close();
+    // 20 cheap pieces of everything at once: no fall of the price on any page, and Craft finder's batch buys the rest at the real price
+    const see = {};
+    for (const low of [false, true]) {
+      const p2 = await open(low), o = see[low] = {};
+      await p2.goto(BASE + 'profession-leveling/#tailoring', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!document.querySelector('#tiles .ctr')), 30000);
+      Object.assign(o, await p2.evaluate(() => ({ trend: document.querySelector('#tiles .ctr').textContent.replace(/\s+/g, ' '), tags: Object.fromEntries([...document.querySelectorAll('#shop tr')].filter(x => x.querySelector('.mkt')).map(x => [x.querySelector('.matl').textContent, x.querySelector('.mkt').textContent])) })));
+      await p2.goto(BASE + 'tailoring-finder/', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => document.querySelectorAll('#rows tr.rec').length > 3), 30000);
+      o.batch = await p2.evaluate(async () => { const el = document.querySelector('#rows tr.rec[data-id="14046"]') || document.querySelector('#rows tr.rec'); const id = el.dataset.id; el.click(); await new Promise(r => setTimeout(r, 400));
+        const q = document.querySelector('[data-plan="' + id + '"] [data-qty]'); q.value = 100; q.dispatchEvent(new Event('input')); const t = document.querySelector('[data-plan="' + id + '"] .planout .sum b').textContent, n = u => +((new RegExp('([\\d,]+)\\s*' + u).exec(t) || [])[1] || '0').replace(/,/g, '');
+        return { id, spend: n('g') * 10000 + n('s') * 100 + n('c'), kinds: document.querySelectorAll('[data-plan="' + id + '"] .buy .src').length }; });
+      await p2.goto(BASE + 'mat-timing/', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!(window.WSTREND && window.wsHist && window.wsRaw)), 20000);
+      o.vs = await p2.evaluate(async () => { const [raw, h] = await Promise.all([wsRaw(), wsHist()]); return { mat: Math.round(WSTREND.of(raw, h, 14047, 0, true).vs), one: Math.round(WSTREND.of(raw, h, 14047).vs), shown: [...document.querySelectorAll('.wst-ch')].filter(x => /[−+]([5-9]|\d\d)/.test(x.textContent)).length }; });
+      p2.errs.length && fail('cheapstack', '/', 'script errors: ' + p2.errs.join(' | ')); await p2.context().close();
+    }
+    const a = see[false], b = see[true], drop = 1 - b.batch.spend / a.batch.spend;
+    /same price/.test(b.trend) && Object.keys(a.tags).length > 2 && Object.keys(a.tags).every(k => !(k in b.tags) || a.tags[k] === b.tags[k]) ? ok('cheapstack', '/profession-leveling/', 'the price trend compares usual with usual: "' + b.trend.trim() + '", and Buy now / Wait stay') : fail('cheapstack', '/profession-leveling/', JSON.stringify([a.trend, b.trend, a.tags, b.tags]));
+    a.batch.spend > 0 && a.batch.id === b.batch.id && drop > 0 && drop < 0.12 ? ok('cheapstack', '/tailoring-finder/', `a batch of 100 costs ${(drop * 100).toFixed(1)}% less with 20 cheap pieces of each material, not 72%`) : fail('cheapstack', '/tailoring-finder/', JSON.stringify([a.batch, b.batch, drop]));
+    Math.abs(b.vs.mat) <= 3 && b.vs.one < -60 && !b.vs.shown ? ok('cheapstack', '/mat-timing/', 'vs usual goes by where the price stands (' + b.vs.mat + '%), not by the cheapest listing (' + b.vs.one + '%)') : fail('cheapstack', '/mat-timing/', JSON.stringify([a.vs, b.vs]));
   }
 
   // ---- profinfo: Profession leveling's ranks, training cost, your trainer on a map, level warnings, pairs with (5 Dec, wowf.io idea 6) ----

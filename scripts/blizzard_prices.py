@@ -43,7 +43,8 @@ An hour is only compared with the hour just before it.
 
 Prices section (text, one line each):
   #<snapshot unix time>,<house>,<items>
-  i,<item id>,<cheapest buyout per unit>,<units listed>,<auctions>
+  i,<item id>,<cheapest buyout per unit>,<units listed>,<auctions>[,<usual>]
+                                                  usual = the middle of its last 7 full days' usual prices (3+ days; 23 Dec)
   s,<item id>,<suffix without "of ">,<cheapest buyout>,<units listed>
   l,<item id>,<price>x<units>,<price>x<units>...   the cheapest listings in order (up to 500 units or 15 prices),
                                                   only for items with more than one price
@@ -154,7 +155,16 @@ def listings(auctions, commodities):
     return out
 
 
-def prices_text(snap, house, cur, suffix_of):
+def usual_of(hist, today):
+    """{item: the middle of its last 7 full days' usual prices} (3+ days needed): the same as the site's wsUsual"""
+    out = {}
+    for iid, days in hist.items():
+        u = sorted([x[1] for d, x in sorted(days.items()) if d < today and x[1]][-7:])
+        if len(u) >= 3: out[iid] = u[len(u) // 2]
+    return out
+
+
+def prices_text(snap, house, cur, suffix_of, usual={}):
     items, sfx, ladder = {}, {}, {}
     for iid, qty, unit, tl, bl in cur.values():
         e = items.get(iid)
@@ -169,7 +179,8 @@ def prices_text(snap, house, cur, suffix_of):
                 else: s[0] = min(s[0], unit); s[1] += qty
                 break
     lines = ['#%d,%d,%d' % (snap, house, len(items))]
-    lines += ['i,%d,%d,%d,%d' % (i, e[0], e[1], e[2]) for i, e in sorted(items.items())]
+    # the usual price behind them: what a page counts for the pieces the listings don't cover (site.js wsCurve, 23 Dec)
+    lines += ['i,%d,%d,%d,%d' % (i, e[0], e[1], e[2]) + (',%d' % usual[i] if usual.get(i) else '') for i, e in sorted(items.items())]
     lines += ['s,%d,%s,%d,%d' % (i, n, e[0], e[1]) for (i, n), e in sorted(sfx.items())]
     for i in sorted(ladder):
         steps = sorted(ladder[i].items())
@@ -477,7 +488,7 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         if d <= today - DAYS: del tsm[d]
     p_secs, h_secs, meta, per_house, lifelog = [], [], {}, {}, []
     for h, t, cur in sorted(got):
-        text, items = prices_text(snap, h, cur, suffix_of)
+        text, items = prices_text(snap, h, cur, suffix_of, usual_of(state['hist'].get(h, {}), today))
         prev = state['prev'].get(h)
         log = [] if (region, h) == LIFE_HOUSE else None
         sold = sold_units(prev, cur, log) if compare and prev else None
