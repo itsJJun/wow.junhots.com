@@ -10,6 +10,38 @@
   {
     "date": "2026-12-23",
     "kind": "new",
+    "title": "1,200 more items say where they come from",
+    "text": "Most green gear, Craftsman's Writs, Waylaid Crates, camping things and fish like Raw Nightfin Snapper said \"We don't know a source\". Now a fish says where it bites, the Fishing you need there, its season and its time of day; green gear says the levels of the monsters that drop it; a crate says what to fill it with; Sulfuras and the Darkmoon decks say what they are put together from. Under \"Dropped by\" and \"Found in\", places are filled in and chests that stand nowhere are gone. Fishing and drops come from Classic data and say so.",
+    "link": "/item/13759/",
+    "linkText": "See Raw Nightfin Snapper"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "The game's newest numbers on every page",
+    "text": "Blizzard's December updates changed 217 recipes, 47 talents, 38 class spells and hundreds of items, and the site still showed November. Recipes, items, the Talent planner, Class spells and the class guides are now on the game's newest build. Quests show the XP, gifts and reputation Blizzard lists. The Talent planner tells you when an update took back points from a build you saved. The site now looks for a new build every day.",
+    "link": "/recipe/",
+    "linkText": "Open Recipes"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Search finds the thing itself first",
+    "text": "Type \"copper\" and Copper Ore and Copper Bar stand above the quests that want them. Words players use work too: \"ubrs\", \"dm\", \"enchanting\", \"price\".",
+    "link": "/item/",
+    "linkText": "Open Items"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Phones: tap to see why",
+    "text": "What the mouse explains on a computer, a tap now explains on a phone or tablet: why a material says Buy now, what the colors of a skill bar mean, where a drop chance comes from. The words stay until the next tap.",
+    "link": "/mat-timing/",
+    "linkText": "Open Mat timing"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "new",
     "title": "Level route: every quest at the level you really are",
     "text": "The level on each stop is now the one your quests and kills really give you, so you never reach a quest giver too early. All 56 routes were worked out again and are about 14 hours shorter to level 60 on average, by our reckoning; XP per kill and time per kill are still estimates until we measure them. Quest parts found only inside a dungeon now have their step on that visit. Download jj Guide again to get the new routes in game.",
     "link": "/level-route/",
