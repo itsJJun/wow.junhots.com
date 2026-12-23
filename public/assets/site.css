@@ -1263,4 +1263,6 @@ html.ws-site[data-theme="light"] .nf .ws-sr b[style] { filter: brightness(.62) s
 /* A tap on something with a hover shows its words (site.js, touch only) */
 .ws-tt { position: absolute; }
 :is(.ws-tt, html.ws-site .wf-tapTip) { z-index: 90; width: max-content; max-width: min(290px, calc(100vw - 16px)); box-sizing: border-box; padding: 6px 8px; font: 400 13.5px/1.4 var(--body); color: #d8ccb2; background: #0b0b10; border: 5px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 5px stretch; box-shadow: 0 10px 26px #000c; border-radius: 0; white-space: pre-line; overflow-wrap: anywhere; }
+/* On touch the tags worth a tap show it (why "Buy now", who a craft sells to): the same dotted line as the site's other explained words. Mat timing's cards open and say it themselves. */
+@media (hover: none) { html.ws-site .mkt[title]:not(.mc *) { text-decoration: underline dotted color-mix(in srgb, currentColor 60%, transparent); text-underline-offset: 3px; } }
 .ws-tt[hidden] { display: none; }
