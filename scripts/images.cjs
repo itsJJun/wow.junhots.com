@@ -1,6 +1,6 @@
 // Make the og (link preview) images and the picture for an /updates/ entry from the running site.
 //   npx wrangler dev            (in another terminal)
-//   node scripts/images.cjs                       -> public/assets/og/<page>.jpg for every page in the sitemap
+//   (the og pictures: scripts/og.cjs)
 //   node scripts/images.cjs update 2026-11-16-launch /gear-upgrades/  -> public/assets/updates/2026-11-16-launch.webp
 // Needs Playwright (npx playwright) and Python Pillow (to write .webp).
 const { chromium } = require('playwright');
