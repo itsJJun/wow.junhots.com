@@ -514,7 +514,7 @@
   }
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
-    if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + ', with a small chance each.');
+    if (s.wd) t.push(worldDrop(s));
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level\u00a0' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || (s.ct || []).some(function (r) { return r[4] != null; });
     if (s.wd && s.wd[3]) t.push('<span class="hd-cln">Which monsters drop it comes from Classic 1.12 data; on Forever it may differ.</span>');
@@ -562,7 +562,7 @@
   }
   function sources(x) {
     var s = x.src || {}, out = [];
-    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, function (r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + dash(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; })));
+    if (s.c) out.push(box('Crafted', '', rowsOf(s.c, craftedRow)));
     if (s.b) { var bd = bosses(s.b, s.d, s.o); if (bd.l.length) out.push(bossBox(bd.l)); if (s.d) { s = Object.assign({}, s, { d: bd.left, dn: (s.dn || s.d.length) - s.d.length + bd.left.length }); if (!bd.left.length) delete s.d; } }
     if (s.q) { var sq = sortFac(oneQ(s.q), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
@@ -596,6 +596,7 @@
     }
     if (s.cj) out.push(box('Conjured by a mage', '', '<ul class="hd-rows"><li><a class="hd-rl" href="/class-spells/?c=mage&amp;s=' + slugify(s.cj[0]) + '">' + esc(s.cj[0]) + '</a><span class="hd-rt">from mage level ' + s.cj[1] + '</span></li></ul>'));
     if (s.pt) out.push(box('Made from', '', rowsOf(s.pt, function (r) { return ilink(r) + (r[4] > 1 ? '<span class="hd-rt">×' + r[4] + '</span>' : ''); }, 8), '<p class="hd-foot">' + (s.pt.length > 1 ? 'Carry ' + (['', '', 'both', 'all three', 'all four', 'all five', 'all six', 'all seven', 'all eight'][s.pt.length] || 'all') + ', then right-click ' + esc(s.pt[0][1]) : s.pt[0][4] > 1 ? 'Carry ' + s.pt[0][4] + ', then right-click one' : 'Right-click it') + '</p>'));
+    if (s.bg) out.push(box('Battleground', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.bg[0]) + '</span><span class="hd-rt">' + ({ f: 'for fighting there', w: 'for winning a battle', l: 'for a battle your side lost' })[s.bg[1]] + '</span></li></ul>', '<p class="hd-foot">From the item\'s own text</p>'));
     if (s.st) out.push(box('New characters start with it', '', s.st === 1 ? '<ul class="hd-rows"><li><span class="hd-np0">Everyone</span></li></ul>' : rowsOf(s.st, function (r) { return '<span class="hd-np0">' + r[0] + '</span><span class="hd-rt">' + (r[1] ? r[1].join(', ') : 'every race') + '</span>'; }, 9)));
     if (s.wc) out.push(box('Comes from', '', '<ul class="hd-rows"><li><span class="hd-np0">A Waylaid Crate</span><span class="hd-rt">read its label and it turns into one of these</span></li></ul>'));
     return out;
@@ -666,6 +667,7 @@
     add(s.mk ? 1 : 0, 'Made with ' + (s.mk || [''])[0], '/assets/ui/profession.png', 'hd-get');
     add(s.pt ? 1 : 0, 'You put it together', '/assets/ui/profession.png', 'hd-get');
     add(s.st ? 1 : 0, 'New characters start with it', '/assets/ui/hl-quest.png', 'hd-get');
+    add(s.bg ? 1 : 0, 'From a battleground', ICON + 'inv_bannerpvp_02.jpg', 'hd-get');
     add(s.cj ? 1 : 0, 'A mage makes it', '/assets/icons/classicon_mage.webp', 'hd-get');
     add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');
@@ -757,6 +759,11 @@
     }
     return out + '</div>';
   }
+  // where the recipe item itself comes from (its own page's data, scripts/recipe_source.py `from_item`)
+  function wdLv(w) { return (w[2] > w[1] + 1 ? 'mostly level ' : 'level ') + (w[1] === w[2] ? w[1] : w[1] + '–' + w[2]); }   // (the levels of nine in ten of them: world_drops.py near())
+  function worldDrop(s) { return '<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, ' + wdLv(s.wd) + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + ', with a small chance each.'; }
+  function noSource(h) { return !(h.v || h.d || h.dn || h.b || h.q || h.o || h.ct || h.c || h.rep); }
+  function craftedRow(r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + dash(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; }
   function learnPanel(r) {
     var h = r.how || {}, out = [];
     if (h.t === 'start') {
@@ -779,11 +786,14 @@
       return out;
     }
     if (h.it) {
-      out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), '', 'hd-vend', h.buy ? costs(h.buy) : ''));
+      out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : '') +
+        (h.wd ? '<p class="hd-foot hd-wd">' + worldDrop(h) + (h.wd[3] ? ' Which monsters: Classic data, on Forever it may differ.' : '') + '</p>' : '') +
+        (noSource(h) ? '<p class="hd-foot">We don\'t know where the recipe item comes from yet.</p>' : ''), '', 'hd-wide'));
+      if (h.c) out.push(box('The recipe item is crafted', '', rowsOf(h.c, craftedRow)));
+      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), shown(h.v, h.vn), 'hd-vend', h.buy ? costs(h.buy) : ''));
       var hb = bosses(h.b, h.d, h.o), hd = hb.left, hn = (h.dn || 0) - (h.d || []).length + hd.length;
       if (hb.l.length) out.push(bossBox(hb.l));
-      if (hd.length) out.push(box('Dropped by', hn > 1 ? hn : '', rowsOf(hd, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4]) + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
+      if (hd.length) out.push(box(h.wd ? 'Drops' : 'Dropped by', !h.wd && hn > 1 ? hn : '', rowsOf(hd, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4]) + (r[7] != null ? pct(r[7], r[8]) : ''); }), h.wd ? '' : shown(hd, hn), 'hd-drop'));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
       if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span>' + at(r[2]) + chance(h.o, r, 3); })));
       if (h.ct) out.push(box('Comes in', '', rowsOf(h.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
@@ -807,12 +817,14 @@
     else if (h.it) {
       var bits = [];
       if (h.v) { var vz = zones(h.v); bits.push(h.v.length === 1 ? 'sold by ' + esc(h.v[0][1]) + (vz[0] ? ' in ' + esc(vz[0]) : '') + (h.buy ? ', ' + coin(h.buy, 1) : '') : 'sold by ' + (h.vn || h.v.length) + ' vendors' + (vz.length ? ' in ' + esc(and(vz.slice(0, 3))) + (vz.length > 3 ? ' and more' : '') : '')); }
-      if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
-      if (h.b && !h.d) bits.push('drops from a boss in ' + esc(h.b[0][0]));   // one drop clause is enough for the short line
+      if (h.wd) bits.push('drops from any of ' + nf(h.wd[0]) + ' monsters, ' + wdLv(h.wd));
+      else if (h.d) { var dz = zones(h.d), dn = h.dn || h.d.length; bits.push('drops from ' + (dn === 1 ? esc(h.d[0][1]) : dn + ' mobs') + (dz.length ? ' in ' + (dz.length > 2 ? esc(dz.slice(0, 2).join(', ')) + ' and more' : esc(and(dz))) : '')); }
+      if (h.b && (h.wd || !h.d)) bits.push('drops from a boss in ' + esc(h.b[0][0]));   // one drop clause is enough for the short line
       if (h.q) bits.push('is a quest reward');
       if (h.o) bits.push('is found in ' + esc(h.o[0][1]));
-      if (h.ct) bits.push('comes in ' + esc(h.ct[0][1]));
-      txt = 'Recipe ' + (bits.length ? bits.join(', or ') : 'item');
+      if (h.ct && !bits.length) bits.push('comes in ' + esc(h.ct[0][1]));
+      if (h.c) bits.push('is made with ' + esc(PROF[h.c[0][2]] || '') + ' ' + h.c[0][3]);
+      txt = bits.length ? 'Recipe ' + bits.join(', or ') : h.rep ? 'Recipe item, needs ' + esc(h.rep) : 'Recipe item, we don\'t know where it comes from yet';
       tag = h.bop ? '<span class="hd-trd bop" title="The recipe item binds when picked up: you have to get it yourself">Binds when picked up</span>' : '<span class="hd-trd" title="You can buy and sell the recipe item on the auction house">Tradeable</span>';
     }
     return txt ? '<div class="hd-learn"><span class="hd-k">Learn it</span><a href="#hd-learn" class="hd-lgo">' + txt + '</a>&#8194;' + tag + '</div>' : '';

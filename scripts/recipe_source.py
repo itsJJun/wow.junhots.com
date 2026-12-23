@@ -44,6 +44,19 @@ def first(rows, name, place):
     return str(r[name]) + (' (%s)' % at if at else '')
 
 
+CITY = ('Orgrimmar', 'Thunder Bluff', 'Undercity', 'Stormwind City', 'Ironforge', 'Darnassus')
+
+
+def both(names, v):
+    """the sellers to name, somebody of each side the recipe page has (23 Dec: six patterns named Alliance vendors only, so the planner
+    told the Horde to buy them on the auction house)"""
+    side = {r[1]: r[5] for r in v}; names = [n for n in names if n in side] or list(side)[:3]
+    for a, b in ('AH', 'HA'):
+        if a in side.values() and all(side[n] == b for n in names):
+            names = names[:2] + [r[1] for r in sorted(v, key=lambda r: CITY.index(r[4]) if r[4] in CITY else 9) if r[5] == a][:2]
+    return names
+
+
 def leveling_how(r, x):
     """Profession leveling's record r, in place, from the recipe page x. True: something changed."""
     before = json.dumps(r, sort_keys=True)
@@ -56,7 +69,9 @@ def leveling_how(r, x):
             r['tp'] = h['cost']   # what the trainer asks for it: the planner counts it
             if not h.get('cf'): r['tc'] = 1   # a Classic price: Forever's is not known, and the page says so
         return json.dumps(r, sort_keys=True) != before
-    if r.get('buy') and not h.get('sp') and t == 'item': return False   # bought: the planner has its price and seller
+    if r.get('buy') and not h.get('sp') and t == 'item':   # bought: the planner has its price and seller
+        if old.get('v') and h.get('v') and not old.get('ah'): old['v'] = both(old['v'], h['v'])
+        return json.dumps(r, sort_keys=True) != before
     if old.get('ah'): return False
     n = {k: v for k, v in old.items() if k not in WHERE}
     if t == 'trainer': n.update(tr=1, sp=h['sp'])
@@ -70,7 +85,7 @@ def leveling_how(r, x):
         if h.get('rep'): n['rep'] = h['rep']
         if h.get('bop'): n['bop'] = 1
         if h.get('v'):
-            n['v'] = list(dict.fromkeys(v[1] for v in h['v']))[:3]
+            n['v'] = both(list(dict.fromkeys(v[1] for v in h['v']))[:3], h['v'])
             if h.get('buy'): n['vb'] = h['buy']
         elif h.get('q'): n['qr'] = list(dict.fromkeys(q[1] for q in h['q']))[:3]
         elif h.get('b'): n['dr'] = '%s (%s)' % (h['b'][0][1], h['b'][0][0]) + (' and others' if max(h.get('dn') or 0, len(h['b'])) > 1 else '')
@@ -85,7 +100,7 @@ def leveling_how(r, x):
 
 
 def finder_source(r, x):
-    """The Craft finder's PATSRC line. Words: k t trainer (sp: only for that kind of engineer), v vendor (v names, z places, b price),
+    """The Craft finder's PATSRC line. Words: k t trainer (sp: only for that kind of engineer), v vendor (v names, z places, f sides, b price),
     n an NPC teaches it, q quest (qs), a monster drop or auction house (b price, q listed), u not known; i recipe item, bop."""
     h, o = x.get('how') or {}, r.get('how') or {}
     e = {'p': (h.get('it') or [0, o.get('pat') or ''])[1], 'l': r['l']}
@@ -103,8 +118,10 @@ def finder_source(r, x):
     if h.get('bop'): e['bop'] = 1
     if o.get('ah'): e.update(k='a', b=r.get('buy'), q=o.get('q', 0))
     if h.get('v') and not o.get('ah'):
-        e.update(k='v', v=(o.get('v') or list(dict.fromkeys(v[1] for v in h['v'])))[:3], b=r.get('buy') or h.get('buy'))
-        z = {v[1]: v[4] for v in h['v']}; e['z'] = [z[n] for n in e['v']]
+        z = {v[1]: v[4] for v in h['v']}   # (a page lists 20 vendors at most: one Profession leveling names may not be among them)
+        e.update(k='v', v=both(o.get('v') or list(z)[:3], h['v'])[:3], b=r.get('buy') or h.get('buy')); e['z'] = [z[n] for n in e['v']]
+        f = {v[1]: v[5] for v in h['v']}; f = [f[n] if f[n] in 'AH' else '' for n in e['v']]
+        if 'A' in f and 'H' in f: e['f'] = f   # the page names your own side's when it knows it
     elif h.get('q'): e.update(k='q', qs=list(dict.fromkeys(q[1] for q in h['q']))[:3])
     elif 'k' not in e: e['k'] = 'a' if h.get('dn') or h.get('d') or h.get('b') else 'u'
     if e['k'] == 'u' and r['l'] <= 1: e.pop('l')
@@ -119,6 +136,19 @@ def bits(h):
     if t == 'quest': return 8
     b = (2 if h.get('v') else 0) | (4 if any(h.get(a) for a in ('d', 'b', 'dn', 'ct', 'o')) else 0) | (8 if h.get('q') else 0)
     return b or (16 if h.get('rep') else 0)
+
+
+FROM = ('v', 'vn', 'd', 'dn', 'wd', 'ow', 'q', 'b', 'o', 'on', 'ct', 'c')
+
+
+def from_item(h, s):
+    """a recipe page says where its recipe item comes from just as that item's own page does (23 Dec: 243 recipes never said their pattern
+    is a world drop, 34 of them named no source at all; the vendors of three were one side's only). True when something changed"""
+    was = json.dumps(h)
+    for k in FROM:
+        if s.get(k): h[k] = json.loads(json.dumps(s[k]))
+        elif k in h: del h[k]
+    return json.dumps(h) != was
 
 
 def fix_index(I, pg):
@@ -142,9 +172,6 @@ def flips_how(r, x):
 def fix_flips(V, pg):
     by = {(x['p'], x['n']): x for x in pg.values()}
     return ['Flips and deals: %s: %s' % (r[1], r[6]) for r in V['recipes'] if (r[0], r[1]) in by and flips_how(r, by[(r[0], r[1])])]
-
-
-CITY = ('Orgrimmar', 'Thunder Bluff', 'Undercity', 'Stormwind City', 'Ironforge', 'Darnassus')
 
 
 def enchant_sellers(e, x):
@@ -184,6 +211,15 @@ def site(write):
     head, L, tail = RS.js_const(open(lev[0], encoding='utf-8').read())
     bad = fix_leveling(L, pg)
     if bad: out[lev[0]] = head + RS.dump(L) + tail
+    # whose side a seller is on, in Profession leveling's page: a name it lacks counted as yours (Archmage Alvareaux, for the Horde)
+    lp = os.path.join(PUB, 'profession-leveling/index.html'); lt = open(lp, encoding='utf-8').read()
+    a = lt.index('const VFAC = ') + 13; W, n = json.JSONDecoder().raw_decode(lt[a:]); add = {}
+    for q in L['profs'].values():
+        for r in q['recipes']:
+            o = (r.get('how') or {}).get('v') or ()
+            for v in ((pg.get(str(r['id'])) or {}).get('how') or {}).get('v') or ():
+                if v[1] in o and v[5] in ('A', 'H') and v[1] not in W: add[v[1]] = v[5]
+    if add: bad += ['Profession leveling: %s sells to one side only: %s' % k for k in sorted(add.items())]; out[lp] = lt[:a] + json.dumps(dict(sorted({**W, **add}.items())), ensure_ascii=False, separators=(',', ':')) + lt[a + n:]
     by = {}
     for q in L['profs'].values():
         for r in q['recipes']: by.setdefault(str(r.get('it')), r)

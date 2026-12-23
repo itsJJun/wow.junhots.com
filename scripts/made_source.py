@@ -11,6 +11,7 @@ src.cj = [spell, mage level]          food and water a mage conjures
 src.ct = [[sealed writ, name, quality, icon, null]]   a Craftsman's Writ comes out of the sealed one of its rank; the sealed one lists them: x.in (chance null: not known)
 src.pt = [[id, name, quality, icon, how many]...]   you put it together: right-click the first one with the others in your bags (Sulfuras, a Darkmoon deck); use.pt = what these become
 src.st = [[class, [race...] or 0 = every race that can be one]...], or 1 = every new character   what a new character starts with (CharacterLoadout)
+src.bg = [battleground, f | w | l]    from fighting there, winning a battle, or losing one: the item's own text ("Medal awarded for fighting in Arathi Basin")
 src.wc = 1                            a material crate: reading the label on a Waylaid Crate turns it into one of these
 use.cr = [[id, name, quality, icon, how many]...]      what to fill it with, one of these (public/waylaid-crates/data/crates.json)"""
 import csv, glob, json, os, re, sys
@@ -53,6 +54,13 @@ def table(src):
     return out
 
 
+def battle(x):
+    t = ' '.join(str(r[0]) for r in x.get('tt') or []); m = re.search(r'"(Medal awarded for fighting|Proof of (?:winning a battle|victory)) in ([^"]+)"', t)
+    if m: return [m[2], 'f' if m[1][0] == 'M' else 'w']
+    m = re.match(r'(.+) Ribbon of Sacrifice$', x['n'])   # ("Second Place"; the quest that takes it: "even when victory is not achieved")
+    return [m[1], 'l'] if m and '"Second Place"' in t else None
+
+
 def main(write):
     ip = os.path.join(PUB, 'item/data/index.json'); idx = json.load(open(ip, encoding='utf-8')); I = idx['i']; made = json.load(open(DATA, encoding='utf-8'))
     card = lambda i, *more: [int(i), *I[str(i)][:3], *more]
@@ -83,13 +91,16 @@ def main(write):
         if i in item: want[i] = ({'wc': 1}, {'cr': l}, None, 16)
     for i, m in made.items():
         if i[0] == '*' and i[1:] in item and not set(item[i[1:]].get('src') or {}) - {'st', 'pt'}: w = want.get(i[1:], ({}, {}, None, 0)); want[i[1:]] = (w[0] | {'st': m}, w[1], w[2], w[3] | 64)
+    for i, x in item.items():
+        b = battle(x)
+        if b and not set(x.get('src') or {}) - {'bg'}: want[i] = ({'bg': b}, {}, None, 64)
     for i, l in into.items(): w = want.get(i, ({}, {}, None, 0)); want[i] = (w[0], w[1] | {'pt': sorted(l, key=lambda c: c[1])}, w[2], w[3])
     bad = []
     for f, d in files.items():
         n = len(bad)
         for i, x in d.items():
             s0, u0 = x.get('src') or {}, x.get('use') or {}; s, u, inside, bit = want.get(i, ({}, {}, None, 0))
-            s1 = {k: v for k, v in s0.items() if k not in ('mk', 'cj', 'wc', 'pt', 'st') and not (k == 'ct' and v[0][0] in SEALED)} | s; u1 = {k: v for k, v in u0.items() if k not in ('cr', 'pt')} | u
+            s1 = {k: v for k, v in s0.items() if k not in ('mk', 'cj', 'wc', 'pt', 'st', 'bg') and not (k == 'ct' and v[0][0] in SEALED)} | s; u1 = {k: v for k, v in u0.items() if k not in ('cr', 'pt')} | u
             if s0 == s1 and u0 == u1 and (inside is None or x.get('in') == inside) and I[i][8] & bit == bit: continue
             bad.append(x['n'])
             for k, v in (('src', s1), ('use', u1)):

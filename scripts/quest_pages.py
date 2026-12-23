@@ -612,6 +612,7 @@ def main():
     import quest_mine; quest_mine.write_mine(recs)      # Your quests: whole chains for the Quests page (12 Dec)
     import quest_from; quest_from.main()               # a quest in a chain needs what the quests before it need (23 Dec)
     import season_items; season_items.quests(True)     # no rune of Season of Discovery as a reward (23 Dec)
+    import quest_starter; quest_starter.main(True)     # the item that starts a quest nobody gives (23 Dec)
     import quest_twins; quest_twins.main()             # quests that share a name: what sets them apart (23 Dec)
     dropped_report('quests', DROPPED)
     print('Quest pages: %d quests, %d data files' % (len(recs), len(shards)))

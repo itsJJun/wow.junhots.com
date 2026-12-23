@@ -83,6 +83,7 @@
         if (dn.ent) { x.map = { um: dn.ent[0], u: dn.ent[1], v: dn.ent[2], zi: 2, zn: dn.ez || '', pin: 'door', way: dn.n + ' entrance' }; x.pin = dn.pin; x.fly = dn.fly; }
       } else if (w.um) {
         x.zone = w.z; x.map = { um: w.um, u: w.x, v: w.y, zi: 2, zn: w.z, pin: give ? 'give' : 'end', way: w.n }; x.pin = w.pin; x.fly = w.fly;
+        if (give && w.sp) { x.map.dots = w.sp; x.map.dk = 'mob'; x.map.zi = 1; delete x.map.pin; }   // (every spot of the monsters that drop it, as on a step to collect)
       } else x.zone = w.z || '';
       return x;
     }
@@ -150,7 +151,8 @@
     if (q.dn) {
       var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
       ans = !obs.length ? 'Inside ' + q.dn.n : !oout ? 'All inside the dungeon' : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
-    } else if (!obs.length) ans = st.length > 1 && st[1].w ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : 'Talk to ' + esc(st[1].w.n)) : 'Just a talk';
+    } else if (!obs.length) ans = st.length > 1 && st[1].w ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : 'Just a talk';
+    else if (!zones.length) { var bg = obs.map(function (x) { return x.o && Array.isArray(x.o.it) ? x.o.it[0] : ''; }).filter(Boolean)[0]; ans = bg ? 'In ' + esc(bg) : 'We don’t know where yet'; }   // (no place on any step: it said "0 zones")
     else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + ' zones';
     h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p><dl class="hq-dl">';
     var k = 0, est = false, elite = false;
@@ -218,6 +220,8 @@
       else if (o.k === 'i' && o.gv) sub = 'You get it when you take the quest';
       else if (o.k === 'i' && (o.fq || o.inn || o.mk || o.bu)) sub = [o.fq ? 'Reward from ' + o.fq.map(qlink).join(', ') : '', o.inn ? 'Inside ' + o.inn.map(esc).join(', ') : '',
         o.mk ? 'Made with ' + o.mk.map(esc).join(', ') : '', o.bu ? (o.mk ? 'or buy it' : 'Buy it at the auction house') : ''].filter(Boolean).join(o.mk && o.bu ? ', ' : ' · ');
+      else if (o.k === 'i' && o.it === 3) sub = esc(Q.ot);   // (nothing drops or sells it: the quest's own words say how you get it)
+      else if (o.k === 'i' && o.it && o.it[1]) sub = ({ f: 'From fighting in ', w: 'From winning in ', l: 'From losing in ' })[o.it[1]] + esc(o.it[0]);
       else if (o.k === 'i' && o.it) sub = '<a href="/item/' + o.id + '">Where to get it</a>' + (o.it === 2 ? ', or buy it at the auction house' : '');   // (scripts/quest_item_source.py)
       else if (o.k === 'i') sub = '<span title="None of our sources (Questie, CMaNGOS, the game files) say where it comes from">Source not in our data</span>';
       else if (o.k === 'k' && srcs[0] && srcs[0].lv) sub = 'Level ' + esc(srcs[0].lv);
@@ -244,9 +248,10 @@
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
       if (x.dun && Q.dn.ent) facts.push('<span class="hq-q">Door: ' + esc(Q.dn.ez || '') + ' <span class="hq-num">' + Math.round(Q.dn.ent[1]) + ', ' + Math.round(Q.dn.ent[2]) + '</span></span>');
-      if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q"' + (wv.dc ? ' title="Drop list from CMaNGOS Classic data: Forever may differ"' : '') + '>Drops from ' + esc(wv.src.join(', ')) + '</span>');
+      if (isItem && wv.src && wv.src.length) facts.push('<span class="hq-q"' + (wv.dc ? ' title="Drop list from CMaNGOS Classic data: Forever may differ"' : '') + '>Drops from ' + (wv.mob ? wv.mob.map(who).join(', ') + (wv.mn ? ' <a href="/item/' + wv.id + '">and ' + wv.mn + ' more</a>' : '') : esc(wv.src.join(', '))) + '</span>');
       else if (isItem && wv.fq) facts.push('<span class="hq-q">Reward from ' + wv.fq.map(qlink).join(', ') + '</span>');
       else if (isItem && wv.inn) facts.push('<span class="hq-q">Inside ' + wv.inn.map(esc).join(', ') + '</span>');
+      else if (isItem && wv.it) facts.push('<a href="/item/' + wv.id + '">Where to get it</a>');
     }
     var fl = flyLine(x.fly); if (fl) facts.push(fl);
     return '<article class="hq-s' + (x.map ? '' : ' nomap') + '" data-n="' + x.n + '">' + disc(x.n, x.cls) + (x.map ? mapHtml(x) : '') +
@@ -325,7 +330,7 @@
     if (!Q.d) return '';
     var nm = GAME && GAME.name ? GAME.name : 'adventurer';
     var t = Q.d.replace(/\{name\}|\$[Nn]/g, nm).replace(/\$[Cc]/g, GAME && GAME.cls ? GAME.cls.toLowerCase() : 'hero').replace(/\$[Rr]/g, GAME && GAME.race ? GAME.race : 'friend').replace(/\$[Gg]([^:;]*):([^;]*);/g, '$1');
-    return '<div><h2 class="hq-h2">Quest text</h2><details class="hq-txt"><summary>' + (Q.s && Q.s.k === 'n' ? 'Read what ' + esc(Q.s.n) + ' says' : 'Read the quest text') + '</summary><div class="hq-par">' +
+    return '<div><h2 class="hq-h2">Quest text</h2><details class="hq-txt"><summary>' + (Q.s && Q.s.k === 'n' && Q.s.n ? 'Read what ' + esc(Q.s.n) + ' says' : 'Read the quest text') + '</summary><div class="hq-par">' +
       t.split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p.trim()) + '</p>'; }).join('') + '</div></details></div>';
   }
 

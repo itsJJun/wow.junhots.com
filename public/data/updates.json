@@ -1,6 +1,46 @@
 [
   {
     "date": "2026-12-23",
+    "title": "Quests that start from an item",
+    "text": "18 quests, most of them new in Forever, said that nobody gives them. The game's own item list names the item that starts each one, so their pages now show it: Partially Digested Collar comes from the Prowlers in Shen'dralas. Every quest an item starts now marks all the spots of the monsters that drop it, and 149 Craftsman's Writs say where the writ comes from.",
+    "link": "/quest/93568/",
+    "linkText": "Partially Digested Collar",
+    "kind": "fix"
+  },
+  {
+    "date": "2026-12-23",
+    "title": "Quest steps and battleground marks say where they come from",
+    "text": "More than 140 quest steps said \"Source not in our data\". Now a Warsong Gulch Mark of Honor says it is from fighting in Warsong Gulch, and other steps show the quest's own words.",
+    "link": "/item/20558/",
+    "linkText": "Warsong Gulch Mark of Honor",
+    "kind": "fix"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Recipe pages say where the recipe drops",
+    "text": "243 recipes come from a plan or pattern that any monster of the right level can drop, and their pages didn't say so; 34 named no place at all. Now the page tells how many monsters drop it and at what level. Item pages also name the levels of nearly all of those monsters: one odd monster made Plans: Radiant Leggings \"level 10–63\", and 38 pages said \"level 41–9999\".",
+    "link": "/recipe/16725/radiant-leggings",
+    "linkText": "Radiant Leggings"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Patterns both sides sell",
+    "text": "Six patterns, such as Red Woolen Bag and Thorium Widget, named only Alliance vendors on Profession leveling and the Craft finder, so the Horde was told to buy them on the auction house. Now each side reads its own vendors.",
+    "link": "/profession-leveling/#tailoring",
+    "linkText": "Tailoring"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Hunter pets on your own side's land, and in dungeons",
+    "text": "The beasts to tame for an ability were sorted by level alone, so a level 11 Night Elf was sent to a boar in Durotar. With your character known, beasts on land you can walk come first. 30 beasts inside dungeons are in too: the best rank of Bite had no teacher, it is the Bloodaxe Worg in Lower Blackrock Spire.",
+    "link": "/hunter-pets/",
+    "linkText": "Hunter pets"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "fix",
     "title": "Home: your character is never cut off",
     "text": "On a big character the tip of a long weapon could end above the page. Now everything your character wears stays in the picture, for every race and window size, also while you turn it and during an emote. An older game file that doesn't say which body you have now says so, with one click to load your files again. Each of Blizzard's patch notes has an icon in front.",

@@ -9,6 +9,7 @@ WoW Forever with its level and spots, what each family can learn, which beast te
     b: [[npc id, name, min level, max level, family id, rank (0 normal, 1 elite, 2 rare elite, 4 rare), uiMap or zone key,
          [x, y, x, y, ...], [[ability key, rank index], ...]], ...]   (rank index into a[key][4])
     z: {zone key: [zone name, continent, min level, max level, has a map 0/1]}
+    d: beasts inside our Dungeons page's dungeons that teach something: rows like b, with the dungeon's key there for a zone and no spots
   Changed words come wrapped in \\u0001 ... \\u0002, as on the Class spells page.
 
 Sources (WF_SRC, default /mnt/project-files):
@@ -30,6 +31,10 @@ import class_spells as CS
 
 SP = os.path.join(SRC, 'website/spells')
 OPEN_NOMAP = {616, 16593}
+# a dungeon's area -> its page (23 Dec: Bite's best rank said "No beast in our data": Bloodaxe Worgs have it). The tracking hounds stand in the Library,
+# both worgs in the lower spire. Zul'Gurub (1977) stays out: the site has no raid
+DUNGEON = {718: 'wailing-caverns', 491: 'razorfen-kraul', 719: 'blackfathom-deeps', 796: 'scarlet-monastery-library', 1337: 'uldaman', 1477: 'sunken-temple',
+           1583: 'lower-blackrock-spire', 1584: 'blackrock-depths', 2100: 'maraudon'}
 # Forever's tooltips reword many Classic lines; only numbers or meaning count as a change (the same rules as talent changes)
 SOFT = set('the your you a an by of to its it is are this that spell spells ability abilities form effect effects value contribution '
            'additional an additional'.split())
@@ -156,7 +161,18 @@ def main():
         A2U.setdefault(z[7], z[0]); UNAME[z[0]] = z[6]; UCONT[z[0]] = z[1]; ULV[z[0]] = (z[8], z[9])
     for a, zz in npcs['z'].items():
         if zz[1]: A2U.setdefault(int(a), zz[1]); UNAME.setdefault(zz[1], zz[0])
-    B, Z, nospawn = [], {}, 0
+    B, Z, I, nospawn = [], {}, [], 0
+
+    def teaches(r):
+        teach = []
+        for s in csd.get(int(r['PetSpellDataId']), []):
+            if s not in ckey: continue
+            k = ckey[s][0]; rk = A[k][4]
+            i = next((j for j, x in enumerate(rk) if x[0] == s), None)
+            if i is None:   # Forever renumbered the rank: the one at the same pet level
+                i = next((j for j, x in enumerate(rk) if x[1] == cb.lvl.get(str(s), -1)), None)
+            if i is not None: teach.append([k, i])
+        return teach
     for r in ct:
         v = Q.get(str(r['Entry']))
         if not isinstance(v, dict) or not v.get('4') or int(v['4']) > 63: nospawn += 1; continue
@@ -169,19 +185,13 @@ def main():
             k = um if um and str(um) in mini else ('a%s' % area if int(area) in OPEN_NOMAP else None)
             pts = [p for p in pts if isinstance(p, list) and len(p) == 2 and p[0] >= 0]
             if k and pts and (best is None or len(pts) > len(best[1])): best = (k, pts, int(area))
+        dn = next((DUNGEON[int(a)] for a in sp if int(a) in DUNGEON), None)
+        if not best and dn and teaches(r): I.append([int(r['Entry']), v['1'], int(v['4']), int(v.get('5') or v['4']), int(r['Family']), int(r['Rank']), dn, [], teaches(r)])
         if not best: nospawn += 1; continue
         um, pts, area = best
         flat = []
         for x, y in pts[:40]: flat += [round(x, 1), round(y, 1)]
-        teach = []
-        for s in csd.get(int(r['PetSpellDataId']), []):
-            if s not in ckey: continue
-            k = ckey[s][0]; rk = A[k][4]
-            i = next((j for j, x in enumerate(rk) if x[0] == s), None)
-            if i is None:   # Forever renumbered the rank: the one at the same pet level
-                i = next((j for j, x in enumerate(rk) if x[1] == cb.lvl.get(str(s), -1)), None)
-            if i is not None: teach.append([k, i])
-        B.append([int(r['Entry']), v['1'], int(v['4']), int(v.get('5') or v['4']), int(r['Family']), int(r['Rank']), um, flat, teach])
+        B.append([int(r['Entry']), v['1'], int(v['4']), int(v.get('5') or v['4']), int(r['Family']), int(r['Rank']), um, flat, teaches(r)])
         if isinstance(um, int): Z[um] = [UNAME.get(um, '?'), UCONT.get(um, 0)] + list(ULV.get(um, (0, 0))) + [1]
         else: Z[um] = [npcs['z'][str(area)][0], 2, 0, 0, 0]
     for k in Z:
@@ -189,7 +199,7 @@ def main():
             ls = [b for b in B if b[6] == k]; Z[k][2] = min(b[2] for b in ls); Z[k][3] = max(b[3] for b in ls)
     B.sort(key=lambda b: (b[2], b[1]))
     os.makedirs(os.path.join(PUB, 'hunter-pets/data'), exist_ok=True)
-    out = {'f': F, 'a': A, 'b': B, 'z': Z, 'g': gone}
+    out = {'f': F, 'a': A, 'b': B, 'z': Z, 'g': gone, 'd': sorted(I, key=lambda b: (b[2], b[1]))}
     json.dump(out, open(os.path.join(PUB, 'hunter-pets/data/pets.json'), 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     print('hunter pets: %d beasts in %d zones, %d families, %d abilities (%d new), %d teach something; %d tameable without a Forever spawn; gone: %s' % (
         len(B), len(Z), len(F), len(A), sum(a[3] for a in A.values()), sum(1 for b in B if b[8]), nospawn, ', '.join(gone)))

@@ -1270,6 +1270,12 @@
     var r = RACES.filter(function (x) { return x[0] === +v || x[1].toLowerCase().replace(/\s/g, '') === k || (x[2] || '').toLowerCase() === k; })[0];
     return r ? { id: r[0], name: r[1], key: r[2] || r[1], fac: ALLIANCE.indexOf(r[0]) >= 0 ? 'A' : 'H' } : +v ? { id: +v, name: '', key: '', fac: ALLIANCE.indexOf(+v) >= 0 ? 'A' : 'H' } : null;
   };
+  // a zone for your character: -1 the other side's own land, 1 on your race's own continent (0 Eastern Kingdoms, 1 Kalimdor), else 0
+  var LANDS = { A: [1429, 1426, 1438, 1439, 1436, 1432], H: [1411, 1412, 1420, 1421, 1413] };
+  window.wsLand = function (zone, cont) {
+    var me = wsRace(); if (!me) return 0;
+    return LANDS[me.fac === 'A' ? 'H' : 'A'].indexOf(+zone) >= 0 ? -1 : cont === ([2, 6, 8, 4].indexOf(me.id) >= 0 ? 1 : [1, 3, 5, 7].indexOf(me.id) >= 0 ? 0 : -1) ? 1 : 0;
+  };
   // the first pick Gear upgrades kept for people who never chose it: out, once
   (function () {
     var c = myChar(); if (+c.race === 2 && c.cls === 'WARRIOR' && c.spec === 'arms' && +c.level === 10 && !+c.tailoring && !+c.enchanting && !ls.get('ws.charsig')) {
