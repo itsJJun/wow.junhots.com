@@ -202,6 +202,75 @@ def a_inside_part():
     return bad
 
 
+def a_dungeon_visit_first():
+    """The class behind The Horn of Xelthos (23 Dec): a quest whose own goal says its work is inside a dungeon is handed in
+    only after a visit there. The goal is the game's text on the route page and in the dungeon journal; plain errands
+    (a goal that only sends you to someone) are not work inside. LATER: known gaps with the reason, also a gap on the live
+    routes; the check fails when one of them is put right and still stands here."""
+    LATER = {93404: 'Rot and Regret: Maraudon comes at level 45 to 48, its pickup at 39, and a Razorfen Downs quest hangs on it: a full route run (next route data)'}
+    # goals that name a dungeon but whose work is in front of it, at its door, or already done
+    OUTSIDE = {721: 'Hammertoe Grez stands in the dig in front of Uldaman', 722: "Hammertoe's Amulet lies in the same dig", 2283: 'the necklace drops in the dig in front of Uldaman',
+               389: 'the warden stands at the door of the Stockade', 2238: 'Onin MacHammar stands outside Gnomeregan', 92432: 'the image stands outside the City of Dalaran', 5281: 'Egan stands outside Stratholme',
+               294: 'the Whelgar dig in the open', 295: 'the Whelgar dig in the open', 296: 'the Whelgar dig in the open', 305: 'the Whelgar dig in the open',
+               6601: 'an errand to Rexxar', 78270: 'the locks are on Venture Co. mobs; the goal text is the next quest\'s'}
+    META = json.load(open(os.path.join(D, 'route-meta.json')))['quests']
+    IN = json.load(open(os.path.join(ROOT, 'scripts/data/quest-inside.json')))['q']
+    goal = {}
+    def walk(o):
+        if isinstance(o, dict):
+            if isinstance(o.get('id'), int) and isinstance(o.get('o'), str):
+                goal[o['id']] = o['o']
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(json.load(open(os.path.join(ROOT, 'public/dungeons/data/dungeons.json'))))
+    names = {}
+    allr = list(routes(False))
+    for rid, r in allr:
+        for s in r['steps']:
+            if s.get('in') and s.get('dun'):
+                n = s['dun'].split(':')[0]
+                names.setdefault('Blackrock Spire' if n.endswith('Blackrock Spire') else n[4:] if n.startswith('The ') else n, set()).add(s['dun'])
+    bad, seen = [], set()
+    for rid, r in allr:
+        st, acc = r['steps'], {}
+        for i, s in enumerate(st):
+            q = s.get('q')
+            if s.get('t') == 'accept':
+                acc.setdefault(q, i)
+            if s.get('t') != 'turnin' or not q or q in OUTSIDE:
+                continue
+            m = META.get(str(q)) or []
+            tx = (m[5] if len(m) > 5 else '') + ' ' + goal.get(q, '')
+            hit = [n for n in names if n in tx]
+            if not hit and str(q) not in IN:
+                continue
+            a = acc.get(q, -1)
+            if s.get('in') or a >= 0 and st[a].get('in') or any(x.get('in') and (not hit or any(x.get('dun') in names[n] for n in hit)) for x in st[a + 1:i]):
+                continue
+            seen.add(q)
+            if q not in LATER:
+                bad.append('%s: quest %s (%s) is handed in without a visit to %s' % (rid, q, m[0] if m else '', ' / '.join(hit) or ' / '.join(IN[str(q)])))
+    return bad + ['quest %s is right on every route now: take it off LATER' % q for q in LATER if q not in seen]
+
+
+def a_far_under_level():
+    """The Horn of Xelthos (level 23) was the first step of two Rogue routes, and three level 22 to 24 beasts of the Barrens
+    were to be killed at level 11 (23 Dec). No quest is handed in more than 11 levels under its own level. TALK: quests with
+    nothing to kill or fetch, whose level says nothing about who can do them."""
+    TALK = {7905: 'The Darkmoon Faire: hand a ticket in', 7810: 'Arena Master: speak with Short John Mithril', 79090: 'Repelling Invaders: hand a mark in'}
+    QA, bad = json.load(open(os.path.join(D, 'quests-all.json')))['q'], []
+    LATER = {93404}   # Rot and Regret, see dungeon-visit-first
+    for rid, r in routes(False):
+        for i, s in enumerate(r['steps']):
+            q = s.get('q')
+            if s.get('t') == 'turnin' and str(q) in QA and q not in TALK and q not in LATER and (QA[str(q)][1] or 0) - (s.get('lv') or 0) > 11:
+                bad.append('%s line %d: %s (level %s) is handed in at level %s' % (rid, i + 1, QA[str(q)][0], QA[str(q)][1], s.get('lv')))
+    return bad
+
+
 def a_dungeon_item_pickup():
     """A quest that starts from an item found in a dungeon can only be picked up on that dungeon's visit: next to the
     visit's own lines, and after them when a boss drops it (The Unsent Letter, 373: Edwin VanCleef). On 22 Dec most Alliance
@@ -256,7 +325,8 @@ def a_start_area_first():
 
 ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
           'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right,
-          'start-area-first': a_start_area_first, 'dungeon-item-pickup': a_dungeon_item_pickup, 'inside-part': a_inside_part}
+          'start-area-first': a_start_area_first, 'dungeon-item-pickup': a_dungeon_item_pickup, 'inside-part': a_inside_part,
+          'dungeon-visit-first': a_dungeon_visit_first, 'far-under-level': a_far_under_level}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:
