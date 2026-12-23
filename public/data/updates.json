@@ -18,8 +18,8 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
-    "title": "269 things from another version of the game are no longer listed",
-    "text": "The game's files still hold the runes of Season of Discovery. WoW Forever has no runes, so they are gone from Items, from the search, from the loot of rares and from the World map, where a Rune Broker stood in five zones. An old link to one still opens and says so.",
+    "title": "368 things from another version of the game are no longer listed",
+    "text": "The game's files still hold Season of Discovery's 269 runes and 99 \"Waylaid Supplies\". WoW Forever has no runes, and has Waylaid Crates instead of the supplies, so they are gone from Items, the search and the loot of rares. The Rune Broker and six Supply Officers left the World map of the capitals. An old link still opens and says so.",
     "link": "/item/",
     "linkText": "See Items"
   },
