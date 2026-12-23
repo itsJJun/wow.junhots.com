@@ -5438,7 +5438,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
 
   // ---- taptip: what a hover explains, a tap explains on a phone, in one card at a time (23 Dec: 40 kinds of explanations no phone could reach) ----
   console.log('taptip: a tap shows what a hover says');
-  for (const [p, s] of [['recipe/', 'td .dk[title]'], ['item/', '.hq-cnt b[title], #hqList th[title]'], ['recipe/2385', '.ye[title]'], ['item/13468', '.hd-pc[title]'], ['mat-timing/', '.mkt[title]'], ['dungeons/', '.pc[title]']]) {
+  for (const [p, s] of [['recipe/', 'td .dk[title]'], ['quest/783', 'main i[title], .hq i[title]'], ['recipe/2385', '.ye[title]'], ['item/13468', '.hd-pc[title]'], ['mat-timing/', '.mkt[title]'], ['dungeons/', '.pc[title]']]) {
     const pg = await newPage({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true }); await pg.goto(BASE + p, { waitUntil: 'load' });
     const has = await until(pg, () => pg.evaluate(s => [...document.querySelectorAll(s)].some(e => e.checkVisibility()), s), 9000); if (!has) { p === 'mat-timing/' ? ok('taptip', '/' + p, 'no prices here, no tag to tap') : fail('taptip', '/' + p, 'nothing to tap: ' + s); await pg.context().close(); continue; }
     await pg.waitForTimeout(400); const e = (await pg.evaluateHandle(s => [...document.querySelectorAll(s)].find(e => e.checkVisibility()), s)).asElement(), u = pg.url(); await e.scrollIntoViewIfNeeded(); await pg.waitForTimeout(200); await e.tap(); await pg.waitForTimeout(300);
