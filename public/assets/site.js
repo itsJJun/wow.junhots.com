@@ -141,7 +141,7 @@
   function feed(k, rec) {
     var ts = targetsHere(k);
     if (!ts.length) return false;
-    if (k.key === 'ah') ahGiven = true;
+    if (k.key === 'ah') { ahGiven = true; if (wsPxPart()) pxFull(); }
     ts.forEach(function (t) {
       var input = $(t[0]), dt = new DataTransfer();
       dt.items.add(new File([rec.data], rec.name, { type: 'text/plain', lastModified: rec.mod || rec.at }));
@@ -506,7 +506,26 @@
   // prices(house).p stays open until today's are in. When they can't be had, or take over 20 s, the page says so under its title with
   // a Try again button; an answer that comes later fills the page in by itself, and the site asks again every now and then.
   // st: 'wait', 'in', 'off' (can't be reached), 'none' (a copy of the site on your own computer has no prices: pages use their own; wsNoPrices = the site checks, on the live site too)
-  var PX = {}, pxEye = null, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || !!window.wsNoPrices, PX_WAIT = 20000;
+  var PX = {}, pxEye = null, pxPart = null, PX_SLOW = 6000, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || !!window.wsNoPrices, PX_WAIT = 20000;
+  // What needs no price must not wait for one (23 Dec, board): a page hands its "without prices" drawing to wsNoPx(draw). It is drawn when the
+  // prices can't be reached, or take over 6 s; html.ws-px-part is on meanwhile and wsPxPart() is true (site.css hides what is marked data-px).
+  // draw() returns false when the page shows prices of its own instead (kept from your last visit). Prices that come later wait behind a
+  // "Show them" button (st 'held'): a list you are reading never moves by itself. Try again, or a tab in the background: they show at once.
+  function pxShow(x) {
+    if (!pxPart || x.part || PX[house()] !== x) return;
+    x.part = true; document.documentElement.classList.add('ws-px-part');
+    if (pxPart(x.st) === false) pxFull(); else pxDraw();
+  }
+  function pxFull() { Object.keys(PX).forEach(function (k) { PX[k].part = false; }); document.documentElement.classList.remove('ws-px-part'); pxDraw(); }
+  function pxGive(x) { clearTimeout(x.t); if (x.part) pxFull(); pxSet(x, 'in'); x.give(x.held); x.held = null; }
+  window.wsPxFull = pxFull;   // a page has prices of its own after all (a file you loaded)
+  window.wsPxPart = function () { return document.documentElement.classList.contains('ws-px-part'); };
+  // calm: this page has no list to disturb until you scroll or press something; till then late prices just come in (board, 23 Dec)
+  var pxCalm = false, touched = false;
+  ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (n) {
+    addEventListener(n, function h(e) { if (n === 'scroll' && document.documentElement.scrollTop < 8) return; touched = true; removeEventListener(n, h, true); }, { capture: true, passive: true });
+  });
+  window.wsNoPx = function (draw, calm) { pxPart = draw; pxCalm = !!calm; var x = prices(house()); if (x.st === 'off' || (x.st === 'wait' && x.slow)) pxShow(x); };
   function whole(t) {   // a cut answer is no answer
     var head = /^#\d+,\d+(?:,(\d+))?/.exec(t || ''), n = head ? (t.match(/\ni,/g) || []).length : 0;
     return n > 0 && n >= 0.9 * +(head[1] || 0);
@@ -517,6 +536,7 @@
     x.p = new Promise(function (r) { x.give = r; });
     x.offP = new Promise(function (r) { x.gone = r; });   // settles the first time they can't be reached
     var pre = window.wsPre && wsPre.h === hs ? wsPre.p : null; window.wsPre = null;   // asked for in the page's head (Profession leveling, Gear upgrades)
+    setTimeout(function () { x.slow = true; if (x.st === 'wait') pxShow(x); }, PX_SLOW);
     setTimeout(function () { if (x.st === 'wait') pxSet(x, 'off'); }, PX_WAIT);
     pxAsk(x, pre);
     return x;
@@ -525,43 +545,52 @@
     clearTimeout(x.t); x.asked = Date.now();
     var ask = function () { return fetch('/api/bliz?h=' + x.hs).then(function (r) { if (r.ok) return r.text(); if (LOCAL && r.status === 404) return null; throw 0; }); };
     (pre ? pre.then(function (t) { return t || ask(); }, ask) : ask()).then(function (t) {
-      if (x.st === 'in' || x.st === 'none') return;
-      if (t === null) { pxSet(x, 'none'); x.give(null); return; }
+      if (/^(in|none|held)$/.test(x.st) || x.dead) return;
+      if (t === null) { if (x.part) pxFull(); pxSet(x, 'none'); x.give(null); return; }
       if (!whole(t)) throw 0;
-      clearTimeout(x.t); pxSet(x, 'in'); x.give(t);
+      x.held = t; clearTimeout(x.t);
+      if (x.part && !x.want && !document.hidden && (touched || !pxCalm)) pxSet(x, 'held'); else pxGive(x);
     }).catch(function () {
-      if (x.st === 'in' || x.st === 'none' || x.dead) return;
+      if (/^(in|none|held)$/.test(x.st) || x.dead) return;
+      x.want = false;
       pxSet(x, 'off'); clearTimeout(x.t);
       x.t = setTimeout(function () { pxAsk(x); }, Math.min(300, 15 * Math.pow(2, x.fails++)) * 1000);   // 15 s, 30 s, 1 min … 5 min
     });
   }
   function pxOff() { return Object.keys(PX).filter(function (k) { return PX[k].st === 'off'; }).map(function (k) { return PX[k]; }); }
   function pxSet(x, st) {
-    x.st = st; if (st === 'off') x.gone();
+    x.st = st; if (st === 'off') { x.gone(); pxShow(x); }
     pxDraw(); drawDots();
   }
-  function pxAgain() {   // the button, and when your internet comes back
-    pxOff().forEach(function (x) { x.fails = 0; pxAsk(x); });
-    var b = $('.ws-nopx button'); if (b) { b.disabled = true; b.textContent = 'Trying…'; setTimeout(function () { b.disabled = false; b.textContent = 'Try again'; }, 4000); }
+  function pxAgain(e) {   // the button, and when your internet comes back
+    var by = e && e.type === 'click', x0 = PX[house()];
+    if (by && x0 && x0.st === 'held') { pxGive(x0); return; }
+    pxOff().forEach(function (x) { x.fails = 0; x.want = by; pxAsk(x); });
+    var b = $('.ws-nopx button'); if (b) { b.disabled = true; b.textContent = 'Trying…'; setTimeout(function () { b.disabled = false; if (b.textContent === 'Trying…') b.textContent = 'Try again'; }, 4000); }
   }
   function pxDraw() {
     if (/^\/level-route\//.test(location.pathname)) return;   // (prices are a side note there)
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', pxDraw, { once: true }); return; }
-    var off = pxOff().length > 0, el = $('.ws-nopx'), head = $('.ws-ph');
+    var off = pxOff().length > 0, x0 = PX[house()] || {}, el = $('.ws-nopx'), head = $('.ws-ph');
+    var say = off ? 'off' : x0.st === 'held' ? 'held' : x0.part ? 'slow' : '';
     document.documentElement.classList.toggle('ws-px-off', off);
-    if (!off) { if (el) el.remove(); if (pxEye) { pxEye.disconnect(); pxEye = null; } return; }
+    if (!say) { if (el) el.remove(); if (pxEye) { pxEye.disconnect(); pxEye = null; } return; }
     if (!pxEye) { pxEye = new MutationObserver(function () { if (!$('.ws-nopx')) pxDraw(); }); pxEye.observe(document.body, { childList: true, subtree: true }); }   // (item and recipe pages draw their title again)
-    if (!head || (el && el.previousElementSibling === head)) return;
+    if (!head) return;
     if (!el) {
       el = document.createElement('div'); el.className = 'ws-nopx'; el.setAttribute('role', 'status');
-      el.innerHTML = '<span>Today\'s prices can\'t be reached right now.</span><button type="button">Try again</button>';
+      el.innerHTML = '<span></span><button type="button"></button>';
       $('button', el).addEventListener('click', pxAgain);
     }
-    head.after(el);
+    if (el.dataset.say !== say) {
+      var b = $('button', el); el.dataset.say = say; b.hidden = say === 'slow'; b.disabled = false; b.textContent = say === 'held' ? 'Show them' : 'Try again';
+      $('span', el).textContent = say === 'held' ? 'Today\'s prices are in.' : say === 'slow' ? 'Today\'s prices are still on their way.' : 'Today\'s prices can\'t be reached right now.';
+    }
+    if (el.previousElementSibling !== head) head.after(el);
   }
   addEventListener('online', pxAgain);
   // another auction house picked: the old one's prices don't matter any more
-  addEventListener('ws-house', function () { Object.keys(PX).forEach(function (k) { if (PX[k].st === 'wait' || PX[k].st === 'off') { PX[k].dead = true; clearTimeout(PX[k].t); PX[k].st = 'dead'; delete PX[k]; delete RAWP[k]; } }); pxDraw(); }, true);
+  addEventListener('ws-house', function () { Object.keys(PX).forEach(function (k) { if (/^(wait|off|held)$/.test(PX[k].st)) { PX[k].dead = true; clearTimeout(PX[k].t); PX[k].st = 'dead'; delete PX[k]; delete RAWP[k]; } }); pxFull(); }, true);
   // a craft's cooldown in words: 3600 -> "once an hour", 345600 -> "once every 4 days"
   window.wsEvery = function (s) { var d = Math.round(s / 86400), h = Math.round(s / 3600), m = Math.round(s / 60), e = function (n, one, w) { return n === 1 ? one : 'once every ' + n + ' ' + w; }; return s >= 86400 ? e(d, 'once a day', 'days') : s >= 3600 ? e(h, 'once an hour', 'hours') : e(m, 'once a minute', 'minutes'); };
   // ---------- what an amount really costs (23 Dec, board: 20 Runecloth at 1s 33c moved a plan that buys 4,300 from 234g to 86g) ----------
@@ -841,7 +870,7 @@
   // can't be reached and the ones it kept from your last visit are under a day old (scan() = when those were taken, 0 = it keeps none)
   window.wsAhReady = function (draw, scan) {
     window.wsAhFed.then(function (got) { if (!got) draw(); });
-    prices(house()).offP.then(function () { if (scan && scan() > Date.now() / 1000 - 86400) draw(); });
+    prices(house()).offP.then(function () { if (scan && scan() > Date.now() / 1000 - 86400) { pxFull(); draw(); } });
   };
   // the file handed over could not be read: today's prices from the site instead (once), draw() when there are none
   var again = false;
@@ -856,7 +885,7 @@
     window.wsHist(hs).then(function (h) { there = true; draw(h || null); });
     Promise.race([prices(hs).p, prices(hs).offP]).then(function () { setTimeout(function () { if (!there) draw(undefined); }, 1500); });
   };
-  window.wsPxState = function (hs) { var x = PX[hs || house()]; return x ? x.st : 'wait'; };   // 'wait', 'in', 'off', 'none'
+  window.wsPxState = function (hs) { var x = PX[hs || house()]; return !x || x.st === 'held' ? 'wait' : x.st; };   // 'wait', 'in', 'off', 'none'
   // prices are in but the page never drew (a script failed): show it anyway
   window.wsAhFed.then(function () { setTimeout(function () { unwait('.ws-wait'); }, 15000); });
   function autoFeed() {
@@ -1185,6 +1214,15 @@
   if (/^\/(level-route|dungeons)\//.test(location.pathname)) document.addEventListener('change', function (e) {
     if (e.isTrusted !== false && /^(race|cls|char)$/.test(e.target.id || '')) ls.set('lr.picked', '1');
   }, true);
+  // a real Orc Warrior finds the right race picked already: opening the race or class list and leaving it as it is counts too (board, 23 Dec)
+  if (/^\/(level-route|dungeons|gear-upgrades)\//.test(location.pathname)) (function () {
+    var open = null, at = function (e) { var t = e.target; return t && t.tagName === 'SELECT' && /^(race|cls)$/.test(t.id) ? t : null; };
+    ['pointerdown', 'keydown'].forEach(function (n) { document.addEventListener(n, function (e) { var t = at(e); if (t && (n !== 'keydown' || /^(Enter| |Arrow(Up|Down))$/.test(e.key))) open = t; }, true); });
+    document.addEventListener('focusout', function (e) {
+      if (!open || at(e) !== open) return; open = null; var r = $('#race'), c = $('#cls'); if (!r || !r.value) return;
+      if (/^\/gear/.test(location.pathname)) { if (window.WFCHAR && !WFCHAR.get().race) WFCHAR.set({ race: +r.value }); } else { ls.set('lr.race', r.value); if (c) ls.set('lr.cls', c.value); ls.set('lr.picked', '1'); }
+    }, true);
+  })();
   function factionNote() {
     var old = $('.ws-fnote'); if (old) old.remove();
     var c = null; try { c = JSON.parse(ls.get('ws.houses') || 'null'); } catch (e) {}

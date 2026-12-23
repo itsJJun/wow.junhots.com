@@ -885,7 +885,7 @@ print(json.dumps([
         : fail('quests', 'quest data', 'test names: ' + JSON.stringify({ lost, onyStart: ony[0] && ony[0][0], story }));
     }
     const pg = await newPage(), rows = () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length);
-    const count = () => pg.evaluate(() => { const b = document.querySelector('.hq-cnt b'); return b ? +b.textContent.replace(/\D/g, '') : 0; });
+    const count = () => pg.evaluate(() => { const b = [...document.querySelectorAll('.hq-cnt b')].find(b => /^[\d,.\s]+$/.test(b.textContent)); return b ? +b.textContent.replace(/\D/g, '') : 0; });
     await pg.goto(BASE + 'quest/?fac=', { waitUntil: 'load' });
     await until(pg, async () => await count() > 3000, 10000);
     const all = await count();
@@ -902,7 +902,7 @@ print(json.dumps([
     // every kind chip works on its own and after others (8 Dec, Jun: Dungeon / Raid / Class did nothing after the first click,
     // each redraw of the filter row added one more listener, so a click was flipped on and back off)
     const kchip = async (k, want) => { await pg.click(`#hqFlt [data-k="${k}"]`); await pg.waitForTimeout(150);
-      return pg.evaluate(() => ({ k: +(new URLSearchParams(location.search).get('k') || 0), on: [...document.querySelectorAll('#hqFlt .hq-kinds .on')].map(b => +b.dataset.k), n: +document.querySelector('.hq-cnt b').textContent.replace(/\D/g, '') })); };
+      return pg.evaluate(() => ({ k: +(new URLSearchParams(location.search).get('k') || 0), on: [...document.querySelectorAll('#hqFlt .hq-kinds .on')].map(b => +b.dataset.k), n: +[...document.querySelectorAll('.hq-cnt b')].find(b => /^[\d,.\s]+$/.test(b.textContent)).textContent.replace(/\D/g, '') })); };
     const kseq = [];
     for (const [k, want] of [[2, 3], [4, 7], [2, 5], [1, 4], [4, 0], [1, 1]]) { const r = await kchip(k, want); kseq.push(r); if (r.k !== want || r.on.reduce((a, b) => a | b, 0) !== want) break; }
     const kbad = kseq.find((r, i) => r.k !== [3, 7, 5, 4, 0, 1][i] || r.on.reduce((a, b) => a | b, 0) !== r.k);
@@ -2245,7 +2245,7 @@ print(json.dumps([
       await ctx.close();
     }
     // Profession leveling and Gear upgrades (22 Dec): the page's own prices are weeks old, so a first visit showed Nov 15 numbers and
-    // moved every one of them seconds later. Now nothing is drawn before today's prices are read; while they can't be reached it draws nothing old (slowprices)
+    // moved every one of them seconds later. Now nothing is drawn before today's prices are read; while they can't be reached it draws only what needs no price (23 Dec, slowprices)
     {
       const B = '#' + Math.floor(Date.now() / 1000 - 600) + ',113,1200\n' + Array.from({ length: 1200 }, (_, i) => 'i,' + (2300 + i) + ',' + (100 + i) + ',90,90').join('\n') + '\n';
       await Promise.all(['profession-leveling/', 'gear-upgrades/'].flatMap(p => [2000, 0].map(async late => {
@@ -2254,10 +2254,11 @@ print(json.dumps([
         await pg.addInitScript(() => { const t = setInterval(() => { const m = document.querySelector('main'); if (m && document.readyState !== 'loading' && !m.classList.contains('ws-wait')) { window.__drawn = Date.now(); clearInterval(t); } }, 20); });
         await pg.goto(BASE + p, { waitUntil: 'load' });
         if (late) await until(pg, () => pg.evaluate(() => window.__drawn), 14000); else await pg.waitForTimeout(9000);
-        const r = await pg.evaluate(() => ({ drawn: window.__drawn || 0, old: /Nov 15|15 Nov|days old/.test((document.getElementById('srcWhen') || document.getElementById('notes') || document.body).textContent) }));
-        at && (late ? r.drawn >= at && !(p[0] === 'p' && r.old) : !r.drawn) && !pg.errs.filter(e => !/503|404/.test(e)).length
-          ? ok('jumps', '/' + p, late ? 'prices 2 s late: nothing is drawn with the built-in old ones first' : 'no prices: nothing is drawn with the built-in old ones')
-          : fail('jumps', '/' + p, 'first prices: ' + JSON.stringify({ late, at, after: r.drawn - at, old: r.old, errs: pg.errs.slice(0, 2) }));
+        const r = await pg.evaluate(() => ({ drawn: window.__drawn || 0, old: /Nov 15|15 Nov|days old/.test((document.getElementById('srcWhen') || document.getElementById('notes') || document.body).textContent),
+          part: document.documentElement.classList.contains('ws-px-part'), px: [...document.querySelectorAll('[data-px], .pchip .coin, #srcInfo')].filter(e => e.getClientRects().length && (!/srcInfo/.test(e.id) || /Prices:/.test(e.textContent))).map(e => e.id || e.className) }));
+        at && (late ? r.drawn >= at && !(p[0] === 'p' && r.old) : r.drawn >= at && r.part && !r.px.length && !(p[0] === 'p' && r.old)) && !pg.errs.filter(e => !/503|404/.test(e)).length
+          ? ok('jumps', '/' + p, late ? 'prices 2 s late: nothing is drawn with the built-in old ones first' : 'no prices: the page shows what needs none, nothing with the built-in old ones')
+          : fail('jumps', '/' + p, 'first prices: ' + JSON.stringify({ late, at, after: r.drawn - at, old: r.old, part: r.part, px: r.px, errs: pg.errs.slice(0, 2) }));
         await pg.context().close();
       })));
     }
@@ -3791,7 +3792,7 @@ print(json.dumps([
         : fail('items', 'scripts/data/dropped-items.json', 'a real item is left out: ' + JSON.stringify({ bad: bad.slice(0, 8), fishingLine: !!I71[19971] }));
     }
     const pg = await newPage(), txt = sel => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, sel);
-    const count = () => pg.evaluate(() => { const b = document.querySelector('.hq-cnt b'); return b ? +b.textContent.replace(/\D/g, '') : 0; });
+    const count = () => pg.evaluate(() => { const b = [...document.querySelectorAll('.hq-cnt b')].find(b => /^[\d,.\s]+$/.test(b.textContent)); return b ? +b.textContent.replace(/\D/g, '') : 0; });
     // an item page: tooltip, sources and uses, the address gets its name
     await pg.goto(BASE + 'item/4306', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-tt'), 10000);
     const tt = await txt('.hd-tt'), h2 = await pg.evaluate(() => [...document.querySelectorAll('.hd-box h3')].map(h => h.firstChild.textContent.trim()));
@@ -4975,9 +4976,25 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await pg.context().close();
   }
 
+  // ---- narrow: beside the open side menu on a small laptop or a tablet on its side nothing passes the edge (23 Dec, board: Talent planner
+  // 41 px too wide at 900; Recipes lost its profit at 1024) ----
+  console.log('narrow: every page fits at 900, 960 and 1024 px, beside the open menu');
+  {
+    const P = ['', 'auction-house/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/?v=best', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'tailoring-finder/', 'talent-planner/', 'vendor-flips/', 'waylaid-crates/', 'world-map/', 'warlock-guide/', 'updates/', 'setup/', 'about/', 'downloads/'], q = P.slice(), bad = [];
+    await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
+      const pg = await newPage({ viewport: { width: 900, height: 900 } }); await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+      for (const w of [900, 960, 1024]) { await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(250);
+        const r = await pg.evaluate(() => { const W = document.documentElement.clientWidth, s = document.documentElement.scrollWidth - W, m = document.querySelector('.ws-side');
+          const cut = [...document.querySelectorAll('#hqList table, #trees .tree .grid, #trees .tree')].filter(e => { const r = e.getBoundingClientRect(), t = e.classList.contains('grid') && e.closest('.tree').getBoundingClientRect(); return r.width && (r.right > W - 8 || (t && r.right > t.right)); }).length; return { s, cut, menu: !!m && m.getBoundingClientRect().width > 150 }; });
+        if (r.s > 0 || r.cut) bad.push('/' + p + ' at ' + w + ': ' + (r.s > 0 ? r.s + ' px too wide' : r.cut + ' parts cut')); }
+      await pg.context().close(); } }));
+    bad.length ? fail('narrow', 'all', bad.join('; ')) : ok('narrow', 'all', P.length + ' pages at 900, 960 and 1024 px');
+  }
+
   // ---- slowprices: on slow internet a page waits for today's prices (22 Dec, board: Craft finder gave up after 8 s and ranked with the
   // prices of 23 Nov, "Mooncloth first"). The answer is held back 15 s, or fails once: no page may show a price, a ranking or a November
-  // date meanwhile; it says when prices can't be reached, and fills in by itself or with Try again. Only the days behind the prices late:
+  // date meanwhile; it says when prices can't be reached, and fills in by itself or with Try again. After 6 s, or once they fail, five pages show all
+  // that needs no price (23 Dec, board: Enchants showed nothing); prices that come then wait for "Show them", so no list moves. Only the days behind the prices late:
   // prices show, a craft's sales are "Loading", never "May not sell". (With no price server at all, a plain copy of the site, pages keep their own.) ----
   console.log('slowprices: slow or failed prices never bring old ones back');
   {   // the shapes stand in as many columns as the cards that take their place (22 Dec, board: two, then three on a wide screen)
@@ -5001,6 +5018,11 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const bz = '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'i,' + i + ',' + P1 + ',50,9').join('\n') + '\n';
     const hr = ids.map(i => 'h,' + i + ',' + [6, 5, 4, 3, 2, 1, 0].map(b => (day - b) + ':' + P1 + ':' + P1 + ':50:::12.5' + (b ? '' : ':' + P1 + ':' + P1 + ':432:' + P1)).join(';')), bh = '#' + now + ',113,' + hr.length + '\n' + hr.join('\n') + '\n';
     const ALLP = ['tailoring-finder/', 'gear-upgrades/', 'profession-leveling/', 'mat-timing/', 'enchants/', 'vendor-flips/', 'farm-finder/', 'sell-spare-mats/', 'auction-house/', 'item/2589', 'recipe/2385', 'recipe/', 'gathering-map/'];
+    // what must stand on these pages without a price, and what may not
+    const PART = { 'tailoring-finder/': ['#rows tr.rec', 100, '#picks .pick, #rows .mg, #rows .mv'], 'gear-upgrades/': ['#topSec .upc, #doll [data-slot], #doll .slot, #doll button', 10, '#msSec, #favSec'], 'profession-leveling/': ['.pchip', 6, '#steps, #shopSec, #ribbon, .pchip .coin'], 'enchants/': ['#rows tr:not(.grp)', 60, '.mt .coin'], 'farm-finder/': ['#rows tr.mob', 30, '.nope'] };
+    const parts = (p, pg) => PART[p] ? pg.evaluate(([all, n, not]) => { const on = q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length).length, a = on(all), b = on(not), sk = on('.ws-sk i, .ws-sk-g i');
+      return (a < n ? ['only ' + a + ' rows without prices'] : []).concat(b ? [b + ' things that need prices'] : [], sk ? [sk + ' soft shapes'] : []); }, PART[p]) : [];
+    const firsts = (p, pg) => PART[p] ? pg.evaluate(q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length).slice(0, 12).map(e => e.innerText.slice(0, 40)).join('|'), PART[p][0]) : '';
     const TOOL = p => ALLP.indexOf(p) < 8, NOTE = 'Today\'s prices can\'t be reached right now.';
     // open(page, how): how.p / how.h (prices / the days behind them) = 'hold' until free(), or 'fail' until free()
     const open = async (p, how) => {
@@ -5019,11 +5041,11 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     // what stands on the page: coins (a tool page has none before its prices), 77s 77c, November (the census has its own date), the notice
     const see = pg => pg.evaluate(() => {
       const m = document.querySelector('main:not(.ws-shell), .wrap, .ah, .gm') || document.body, t = m.innerText.replace(/\s+/g, ' ');
-      const nov = t.replace(/(census|since|on|per level,|characters,) (Nov \d+|\d+ Nov)/g, '').replace(/\d+ Nov, the others/g, '').match(/.{0,24}\b(Nov \d+|\d+ Nov)\b.{0,12}/), b = document.querySelector('.ws-nopx');
+      const nov = t.replace(/(census|since|on|per level,|characters,|counted) (Nov \d+|\d+ Nov)/g, '').replace(/\d+ Nov, the others \d+ Nov 2026/g, '').match(/.{0,24}\b(Nov \d+|\d+ Nov)\b.{0,12}/), b = document.querySelector('.ws-nopx');
       return { coins: [...m.querySelectorAll('.coin')].filter(e => e.getClientRects().length && !e.closest('[data-npc]')).length, p77: (t.match(/77s ?77c/g) || []).length, nov: nov && nov[0], note: b && b.innerText.replace(/\s+/g, ' '), words: t.slice(0, 200) };
     });
     const m11 = [0, 8].some(b => new Date(Date.now() - b * 864e5).getUTCMonth() === 10);
-    const bare = (p, r) => (TOOL(p) && r.coins ? [r.coins + ' prices stand on the page'] : []).concat(!m11 && r.nov ? ['"' + r.nov + '"'] : [], r.p77 ? ['prices before they came'] : []);
+    const bare = (p, r) => (TOOL(p) && !PART[p] && r.coins ? [r.coins + ' prices stand on the page'] : []).concat(!m11 && r.nov ? ['"' + r.nov + '"'] : [], r.p77 ? ['prices before they came'] : []);
     const filled = (p, pg) => until(pg, () => pg.evaluate(tool => { const m = document.querySelector('main:not(.ws-shell), .wrap, .ah, .gm') || document.body; return !document.querySelector('.ws-wait, .ws-nopx') && (tool ? [...m.querySelectorAll('.coin')].some(e => e.getClientRects().length) : /77\s*s?\s*77/.test(m.innerText)); }, TOOL(p)), 40000);
     const said = (p, bad, pg, what) => { bad = bad.concat(pg.errs || []); return bad.length ? fail('slowprices', '/' + p, bad.join(' | ').slice(0, 500)) : ok('slowprices', '/' + p, what); };
     const four = async (L, f) => { const q = L.slice(); await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) await f(q.shift()); })); };
@@ -5033,20 +5055,28 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const on = e => !!e && e.getClientRects().length > 0, o = [], n = [...document.querySelectorAll('.ws-sk i')].filter(on).length, w = document.querySelector('.wrap').innerText;
       if (off ? n : n < 2 || !/Getting today's prices/.test(w)) o.push(n + ' card shapes' + (off ? ' though the prices failed' : ' while it waits'));
       if (/^mat/.test(p) && (document.querySelectorAll('#chart rect').length < 50 || !on(document.querySelector('#chart svg')) || /Buy now\b(?! or)|\bWait\b/.test(document.querySelector('#chart').textContent))) o.push('the player chart is missing, or gives advice without prices');
-      if (/^farm/.test(p) && (/\d/.test(document.getElementById('sum').textContent) || !on(document.getElementById('lvA')))) o.push('monsters counted over an empty list, or no level to set: ' + document.getElementById('sum').textContent);
+      if (/^farm/.test(p) && !off && (/\d/.test(document.getElementById('sum').textContent) || !on(document.getElementById('lvA')))) o.push('monsters counted over an empty list, or no level to set: ' + document.getElementById('sum').textContent);
       if (/^gear/.test(p) && on(document.querySelector('.cb-sum'))) o.push('"Level ?" while it waits');
       return o; }, [p, off]) : [];
-    await four(ALLP, async p => {   // held back 15 s
+    // Gear upgrades and Profession leveling ('!' = the visitor pressed something first): untouched, late prices just come in (board, 23 Dec)
+    const CALM = ['gear-upgrades/', 'profession-leveling/'];
+    await four(ALLP.concat(CALM.map(p => p + '!')), async q => {   // held back 15 s
+      const p = q.replace('!', ''), calm = CALM.includes(q);
       const { pg, free } = await open(p, { p: 'hold', h: 'hold' }), bad = [];
-      for (const s of [3, 9, 15]) { await pg.waitForTimeout(s === 3 ? 3000 : 6000); const r = await see(pg), b = bare(p, r); if (s === 3) b.push(...await shape(p, pg)); if (b.length) { bad.push('after ' + s + ' s: ' + b.join(', ')); break; } if (r.note) { bad.push('gave up after ' + s + ' s'); break; } }
-      free(); if (!await filled(p, pg)) bad.push('did not fill in when the prices came: ' + (await see(pg)).words);
-      said(p, bad, pg, 'held back 15 s: no old price meanwhile, then today\'s'); await pg.context().close();
+      for (const s of [3, 9, 15]) { await pg.waitForTimeout(s === 3 ? 3000 : 6000); const r = await see(pg), b = bare(p, r); if (s === 3) b.push(...await shape(p, pg)); if (b.length) { bad.push('after ' + s + ' s: ' + b.join(', ')); break; } if (PART[p] && s > 6) { if (!/still on their way/.test(r.note || '')) b.push('says ' + r.note); b.push(...await parts(p, pg)); if (b.length) { bad.push('after ' + s + ' s: ' + b.join(', ')); break; } } else if (r.note) { bad.push('gave up after ' + s + ' s'); break; } }
+      if (q !== p) await pg.keyboard.press('Shift');
+      const was = await firsts(p, pg); free();
+      if (PART[p] && !calm) {   // they are in: the list stays where it is until you ask
+        if (!await until(pg, () => pg.evaluate(() => /are in\./.test((document.querySelector('.ws-nopx') || {}).innerText || '')), 15000)) bad.push('does not say that the prices are in');
+        await pg.waitForTimeout(1200); if (await firsts(p, pg) !== was) bad.push('the list moved by itself'); await pg.click('.ws-nopx button').catch(() => bad.push('no Show them'));
+      } if (!await filled(p, pg)) bad.push('did not fill in when the prices came: ' + (await see(pg)).words);
+      said(p, bad, pg, calm ? 'held back 15 s: all that needs no price stands, then the prices come in' : PART[p] ? 'held back 15 s: all that needs no price stands, nothing moves until "Show them"' : 'held back 15 s: no old price meanwhile, then today\'s'); await pg.context().close();
     });
     await four(ALLP, async p => {   // fails once
       const { pg, free } = await open(p, { p: 'fail', h: 'fail' }), bad = [];
       await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-nopx')), 15000); await pg.waitForTimeout(900);
       const r = await see(pg); if (!r.note || !r.note.startsWith(NOTE) || !/Try again/.test(r.note)) bad.push('does not say that prices can\'t be reached: ' + r.note);
-      bad.push(...bare(p, r), ...await shape(p, pg, true)); free(); await pg.click('.ws-nopx button').catch(() => bad.push('no Try again'));
+      bad.push(...bare(p, r), ...await shape(p, pg, true), ...await parts(p, pg)); free(); await pg.click('.ws-nopx button').catch(() => bad.push('no Try again'));
       if (!await filled(p, pg)) bad.push('Try again did not fill it in: ' + (await see(pg)).words);
       said(p, bad, pg, 'fails once: says so, no old price, Try again brings today\'s'); await pg.context().close();
     });
@@ -5663,6 +5693,9 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const fly = await pg.evaluate(() => [...document.querySelectorAll('.hq-fly')].map(x => x.innerText.replace(/\s+/g, ' ')).join()); if (!/Stormwind/.test(fly) || /Flame Crest|\(H\)/.test(fly)) bad.push('an Alliance quest says ' + fly);
       await go('dungeons/', '#race option'); await pg.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true; }); }); await pg.selectOption('#race', 'Troll', { force: true }); await pg.selectOption('#race', 'Human', { force: true }); await go('quest/783', '.hq-fly'); if (await fac() !== 'A') bad.push('picked Human on Dungeons, taken for ' + await fac());
       await go('gear-upgrades/', '#race option'); await pg.selectOption('#race', '4', { force: true }); await go('quest/783', '.hq-fly'); if ((await pg.evaluate(() => (wsRace() || {}).name)) !== 'Night Elf') bad.push('picked Night Elf on Gear upgrades: ' + await pg.evaluate(() => localStorage.getItem('wf-char')));
+      for (const p of ['dungeons/', 'gear-upgrades/']) {   // an Orc Warrior opens the list, finds the right race and leaves it
+        await pg.evaluate(() => localStorage.clear()); await go(p, '#race option'); await pg.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true; }); }); await pg.focus('#race'); await pg.keyboard.press('Tab'); const no = await fac();
+        await pg.focus('#race'); await pg.keyboard.press('Enter'); await pg.keyboard.press('Escape'); await pg.evaluate(() => document.activeElement.blur()); if (no || await fac() !== 'H') bad.push(p + ' the list opened and left on Orc: ' + no + ', then ' + await fac()); }
       for (const [id, f] of [[95, 'A'], [96, 'H'], [5, 'H'], [7, 'A']]) { await pg.evaluate(i => localStorage.setItem('wf-char', JSON.stringify({ race: i })), id); if (await fac() !== f) bad.push('race ' + id + ' is ' + await fac()); }
       say('dungeons/', bad.concat(pg.errs), 'only a race you picked counts as yours; High Order Skyborne are Alliance, Windshaper Skyborne Horde'); await pg.context().close();
       const c = await open('census/'); await until(c, () => c.evaluate(() => /Skyborne/.test(document.body.innerText)), 10000);
@@ -5703,7 +5736,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const e = await pg.evaluate(() => [...document.querySelectorAll('#hqList tbody tr')].filter(t => !t.querySelector('td.hw').innerText.trim()).map(t => t.querySelector('td.nm').innerText)); say('recipe/', e.map(x => x + ': empty'), '"Learn from" is never empty'); await pg.context().close();
     }
     {   // Items: opens with what a player can get; the switch and the search show the rest and say so
-      const pg = await open('item/'), S = () => pg.evaluate(() => ({ n: +document.querySelector('.hq-cnt b').textContent.replace(/\D/g, ''), t: document.querySelector('.hq-cnt').innerText, no: document.querySelectorAll('#hqList .hd-ns').length })); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 50), 15000);
+      const pg = await open('item/'), S = () => pg.evaluate(() => ({ n: +[...document.querySelectorAll('.hq-cnt b')].find(b => /^[\d,.\s]+$/.test(b.textContent)).textContent.replace(/\D/g, ''), t: document.querySelector('.hq-cnt').innerText, no: document.querySelectorAll('#hqList .hd-ns').length })); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 50), 15000);
       const I = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data/index.json'), 'utf8')).i, all = Object.keys(I).length, src = Object.values(I).filter(v => v[8] & 127).length, a = await S(); await pg.click('[data-ns]'); const b = await S(); await pg.click('[data-ns]');
       await pg.fill('#hqFlt .hq-find input', 'Warglaive of Azzinoth'); await until(pg, async () => (await S()).n < 5, 5000); const c = await S(), bad = [];
       if (a.n !== src || a.no || !/items you can get/.test(a.t)) bad.push(`opens with ${a.n} (${src} have a source), ${a.no} without: ${a.t}`); if (b.n !== all || !/Hide items with no known source/.test(b.t)) bad.push(`the switch shows ${b.n} of ${all}`); if (!c.n || c.no !== c.n) bad.push(`search: ${c.n} found, ${c.no} say "No known source"`);
