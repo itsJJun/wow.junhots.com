@@ -30,7 +30,8 @@ def run(s, play, look, walk):
     do('G.PlayerSpellsFrame.SpellBookFrame.__shown = true; G.ShowUIPanel(G.PlayerSpellsFrame); G.PlayerSpellsFrame.SpellBookFrame:Show()'); play(2); look('4b character and spellbook')
     do('G.HideUIPanel(G.CharacterFrame)'); play(1); look('4c spellbook'); do('G.HideUIPanel(G.PlayerSpellsFrame); G.PlayerSpellsFrame.SpellBookFrame:Hide()'); play(1)
     do('GAME.TALENTS(true)'); play(2); look('4e talents'); do('GAME.TALENTS(false)'); play(1)
-    do('G.ShowUIPanel(G.ProfessionsFrame)'); F('TRADE_SKILL_SHOW'); F('TRADE_SKILL_LIST_UPDATE'); play(2); look('4d tailoring window'); do('G.HideUIPanel(G.ProfessionsFrame)'); F('TRADE_SKILL_CLOSE'); play(1)
+    do('G.ShowUIPanel(G.ProfessionsFrame)'); F('TRADE_SKILL_SHOW'); F('TRADE_SKILL_LIST_UPDATE'); play(2); look('4d tailoring window')
+    do('G.ShowUIPanel(G.CharacterFrame)'); play(2); look('4f character and tailoring window'); do('G.HideUIPanel(G.CharacterFrame); G.HideUIPanel(G.ProfessionsFrame)'); F('TRADE_SKILL_CLOSE'); play(1)
     do('G.ShowUIPanel(G.WorldMapFrame)'); play(4); look('5 world map'); do('G.HideUIPanel(G.WorldMapFrame)'); play(2); look('5b world map closed')
     # Wailing Caverns, four others, a fight
     do('GAME.AT.group, GAME.AT.inst = true, true; G.PartyFrame.__shown = true; GAME.spot = { name = "Wailing Caverns", zone = "Wailing Caverns", map = 1413, x = 0.46, y = 0.36, wx = -740, wy = -2215, inst = 43 }')

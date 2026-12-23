@@ -1,6 +1,7 @@
 -- the first ten minutes: what a new character has, and the windows of that time (sizes and places from Forever's files; approx as in blizzard.lua)
 local U, own, IT, BAG, AT, P = G.UIParent, GAME.own, GAME.IT, GAME.BAG, GAME.AT, nil
 local ALLY = select(2, G.UnitClass("player")) == "WARRIOR"
+GAME.BUFFS(2)
 G.UnitFactionGroup = function() if ALLY then return "Alliance", "Alliance" end return "Horde", "Horde" end
 G.GetProfessions = function() end; G.GetProfessionInfo = function() end
 for k in pairs(BAG) do BAG[k] = nil end
