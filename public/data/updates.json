@@ -2,6 +2,14 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Class guides: weapon lists and stats from the newest item scores",
+    "text": "The eight class guides still had an older copy of our item scores. The best weapon for each level and what a stat is worth now come from the same scores as Items and Gear upgrades. Rows below your level are easier to read, and on a phone a weapon's numbers stand under its name.",
+    "link": "/hunter-guide/?l=60#gear",
+    "linkText": "See the Hunter guide"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "City of Dalaran: four bosses on the map",
     "text": "Fel Ancient, Mana Devourer, Arcanic Enigma and Lyn the Ignored are marked on the map, and the city's places have their names from the game's files. Arcanic Enigma is the Mana Elemental that the quest Power Overwhelming asks for, and its row now says so. Two bosses that were missing from Dungeons are there too: Highland Horror in Excavation Site: Wetlands and King Op, a rare gorilla in Shaper's Terrace.",
     "link": "/dungeons/#city-of-dalaran",

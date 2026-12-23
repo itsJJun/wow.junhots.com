@@ -18,7 +18,8 @@ What the page shows and where it comes from:
 Every {Spell} in the written text must be a spell, talent, pet skill or racial of the class, learned by the level it is
 shown at. Anything that breaks a rule stops the build.
 
-Run: python3 scripts/class_guides.py   (needs the project files for the talents and racials; CI does not run it)
+Run: python3 scripts/class_guides.py --gear [--check]   stats and weapon lists only, from the committed gear scores (after every new w.json)
+     python3 scripts/class_guides.py   (needs the project files for the talents and racials; CI does not run it)
 """
 import collections, json, os, re, sys
 
@@ -380,6 +381,24 @@ def build(cls):
     return out
 
 
+def gear(write):   # only what comes from the gear scores: runs alone on the committed files, after every change of item/data/w.json or g.json
+    bad = []
+    for cls in T.CLASSES:
+        p = os.path.join(PUB, '%s-guide' % cls.lower(), 'data', 'guide.json'); d = json.load(open(p)); key = T.CLASSES[cls]['spec']['key']
+        new = json.loads(json.dumps({'road': road(cls, key), 'stats': stats(cls, key)}))
+        old = {k: d[k] for k in new}
+        if new == old: continue
+        for side in new['road']:
+            a, b = [x[2] for x in old['road'].get(side, [])], [x[2] for x in new['road'][side]]
+            if a != b: bad.append('%s %s weapons: + %s, - %s' % (NAME[cls], side, ', '.join(x for x in b if x not in a) or 'none', ', '.join(x for x in a if x not in b) or 'none'))
+        if new['stats'] != old['stats']: bad.append('%s stats: level 60 %s, was %s' % (NAME[cls], new['stats'][-1][1], old['stats'][-1][1]))
+        elif new['road'] != old['road'] and not any(b.startswith(NAME[cls]) for b in bad): bad.append('%s weapon scores' % NAME[cls])
+        d.update(new)
+        if write: json.dump(d, open(p, 'w'), separators=(',', ':'), ensure_ascii=False)
+    print('\n'.join(bad + [('%d parts of the class guides ' % len(bad)) + ('taken from the gear scores again' if write else 'are not what the gear scores say (run class_guides.py --gear)')])); return not bad
+
+
 if __name__ == '__main__':
+    if '--gear' in sys.argv: w = '--check' not in sys.argv; sys.exit(0 if gear(w) or w else 1)
     for c in (sys.argv[1:] or T.CLASSES):
         build(c.upper())

@@ -129,7 +129,7 @@
   }
   function roadAt(l) { var r = (D.road || {})[FAC] || [], c = -1; r.forEach(function (x, i) { if (x[0] <= l) c = i; }); return [r, c]; }
   function wline(x) {   // [lv, id, name, icon, q, kind, where, dps, speed, stats, slug, score]
-    var st = Object.keys(x[9] || {}).filter(function (k) { return SN[k]; }).sort(function (a, b) { return CAST ? /spl/.test(b) - /spl/.test(a) : 0; }).map(function (k) { return (x[9][k] < 0 ? '' : '+') + x[9][k] + (/Pct$/.test(k) ? '% ' : ' ') + SN[k][0]; });
+    var st = Object.keys(x[9] || {}).filter(function (k) { return SN[k]; }).sort(function (a, b) { return CAST ? /spl/.test(b) - /spl/.test(a) : 0; }).map(function (k) { return (x[9][k] < 0 ? '' : '+') + x[9][k] + (/Pct$/.test(k) ? '%\u00a0' : '\u00a0') + SN[k][0].replace(/ /g, '\u00a0'); });   // a stat never breaks in two on a phone
     if (CAST) return st.join(', ');
     return x[7].toFixed(1) + ' DPS, ' + x[8].toFixed(1) + ' speed' + (st.length ? ', ' + st.join(', ') : '');
   }

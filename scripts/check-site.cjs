@@ -3088,6 +3088,9 @@ print(json.dumps([
   //      the pet's best rank is one a beast can teach, the address keeps level and faction, every page links it, fits a phone,
   //      each talent tree on its game art with its prerequisite arrows (19 Dec) ----
   console.log('cguide: class leveling guides');
+  // (23 Dec, Gear thread) the guides keep a copy of the gear scores: new scores went live and the eight guides still said the old ones
+  { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'class_guides.py'), '--gear', '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+    !g.status ? ok('cguide', 'class_guides.py', 'stats and weapon lists are the ones the gear scores give') : fail('cguide', 'class_guides.py', few.slice(-1)[0] + ': ' + few.slice(0, 2).join(' | ')); }
   for (const cls of fs.readdirSync(ROOT).filter(d => /^[a-z]+-guide$/.test(d) && fs.existsSync(path.join(ROOT, d, 'data', 'guide.json')))) {
     const G = JSON.parse(fs.readFileSync(path.join(ROOT, cls, 'data', 'guide.json'), 'utf8')), bad = [], lv = {};
     for (const p of G.plan) for (let l = p[0]; l <= p[1]; l++) { if (lv[l]) bad.push('two talents at ' + l); lv[l] = p[2]; }
@@ -3163,6 +3166,11 @@ print(json.dumps([
     await pg.setViewportSize({ width: 390, height: 844 });
     const wide = [];
     for (const t of ['now', 'rotation', 'talents', 'pets', 'gear', 'dungeons', 'macros', 'race']) { await pg.goto(BASE + `${cls}/?l=60&f=H#${t}`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000); if ((await st()).wide) wide.push(t); }
+    // (23 Dec) rows below your level were too faint to read (45%), and on a phone a weapon's numbers stood under its level, not under its name
+    await pg.goto(BASE + `${cls}/?l=60&f=H#gear`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000);
+    const past = await pg.evaluate(() => { const r = [...document.querySelectorAll('#cg-gear .cg-r')], X = e => Math.round(e.getBoundingClientRect().left);
+      return { n: r.length, faint: [...document.querySelectorAll('.past, .done')].filter(e => +getComputedStyle(e).opacity < .7).length, off: r.filter(e => X(e.querySelector('.x')) !== X(e.querySelector('h3'))).length }; });
+    past.n && !past.faint && !past.off ? ok('cguide', `/${cls}/#gear (phone)`, `${past.n} weapons, the earlier ones easy to read, numbers under the name`) : fail('cguide', `/${cls}/#gear (phone)`, JSON.stringify(past));
     !wide.length ? ok('cguide', `/${cls}/ (phone)`, 'every tab fits a 390px phone') : fail('cguide', `/${cls}/ (phone)`, 'too wide: ' + wide.join(', '));
     await pg.context().close();
   }
