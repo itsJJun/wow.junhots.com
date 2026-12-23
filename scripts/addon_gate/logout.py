@@ -21,7 +21,7 @@ A state the usual stand-in is never in (jj Guide keeps the step you are on only 
 no quest of a route): saves/<Addon>.player.lua is a second character, and everything runs once more as them.
 
 Meant: "-- gate-allow-silent: <saved path or its end> <why, two words or more>" anywhere in the addon's Lua.
-"-- gate-allow-wrong: <the same>": the value may be off for a moment (written new at every save), but never lost.
+A path that ends in .* means everything under it. "-- gate-allow-wrong: <the same>": the value may be off for a moment (written new at every save), but never lost.
 CLI: logout.py ADDON_DIR [--sv FILE]... [--player FILE] [--verbose]
 """
 
@@ -622,7 +622,11 @@ def check(addon_dir, rep, svs=(), player=None, with_dirs=()):
     def meant(name, items=(), wrong=False):
         n = name[:-2] if name.endswith('.*') else name
         for a, _ in allowed + (allow_wrong if wrong else []):
-            a = a[:-2] if a.endswith('.*') else a
+            if a.endswith('.*'):   # (X.* = everything under X, however deep)
+                a = a[:-2]
+                under = re.compile(r'(?:^|\.)' + re.escape(a) + r'(?:[.\[]|$)')
+                if under.search(n) or (items and all(under.search(plain(i[1])) for i in items)):
+                    return True
             if n == a or n.endswith('.' + a) or (items and all(plain(i[1]).endswith('.' + a) or plain(i[1]) == a for i in items)):
                 return True
         return False
