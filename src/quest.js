@@ -8,7 +8,8 @@ const FAC = { H: 'Horde only', A: 'Alliance only' };
 
 export function questDesc(q) {
   const where = q.dn ? q.dn.n : (q.s && q.s.z) || '';
-  const bits = ['Level ' + q.lv + (where ? ', ' + where : '') + (q.f ? ', ' + FAC[q.f] : '') + '.'];
+  const from = q.fr ? q.fr[0] : q.rl || 0;   // "Level -1", "Level 1" of a quest you can take from 20
+  const bits = [(q.lv < from ? 'From level ' + from : 'Level ' + q.lv) + (where ? ', ' + where : '') + (q.f ? ', ' + FAC[q.f] : '') + '.'];
   if (q.ot) bits.push(q.ot.replace(/\s+/g, ' ').trim());
   else if (q.t && q.t.n) bits.push('Talk to ' + q.t.n + (q.t.z ? ' in ' + q.t.z : '') + '.');
   bits.push('Every step on a map, drops and rewards.');
