@@ -111,6 +111,21 @@ def finder_source(r, x):
     return e
 
 
+def flips_how(r, x):
+    """Flips and deals' row [profession, name, skill, reagents, item, count, how, pattern, cooldown]: how = Trainer | Vendor | Quest | Drop | Unknown
+    (23 Dec: 175 patterns that drop said "recipe: quest", 88 a vendor sells said "recipe: drop")"""
+    h = x.get('how') or {}; t = h.get('t')
+    k = 'Trainer' if t in ('trainer', 'start', 'npc') else 'Vendor' if h.get('v') else 'Quest' if h.get('q') else 'Drop' if any(h.get(a) for a in ('d', 'b', 'dn', 'ct', 'o')) else 'Unknown'
+    want = [x['l'], k if not h.get('rep') else k + ', ' + (h['rep'] if isinstance(h['rep'], str) else ' - '.join(map(str, h['rep']))), '' if k == 'Trainer' else (h.get('it') or [0, r[7]])[1]]
+    if [r[2], r[6], r[7]] == want: return False
+    r[2], r[6], r[7] = want; return True
+
+
+def fix_flips(V, pg):
+    by = {(x['p'], x['n']): x for x in pg.values()}
+    return ['Flips and deals: %s: %s' % (r[1], r[6]) for r in V['recipes'] if (r[0], r[1]) in by and flips_how(r, by[(r[0], r[1])])]
+
+
 def pages():
     out = {}
     for f in glob.glob(os.path.join(os.environ.get('RECIPE_DATA', os.path.join(PUB, 'recipe/data')), 'r[0-9][0-9].json')): out.update(RS.read(f))
@@ -148,6 +163,9 @@ def site(write):
         g = x and finder_source(r, x)
         if g and g != e: bad.append('Craft finder: %s: %s, its recipe page: %s' % (r['n'], e, g)); P[i] = g; ch = True
     if ch: out[fp] = page[:a] + RS.dump(P) + page[a + n:]
+    fl = glob.glob(os.path.join(PUB, 'data/vendor-flips-DATA-*.js')); assert len(fl) == 1, fl
+    h3, V, t3 = RS.js_const(open(fl[0], encoding='utf-8').read()); ch = fix_flips(V, pg); bad += ch
+    if ch: out[fl[0]] = h3 + RS.dump(V) + t3
     if write: RS.put(out)
     return bad
 
@@ -158,7 +176,11 @@ def project():
     f = os.path.join(SRC, 'tailoring-finder/data.json'); fd = RS.read(f)
     c2 = RS.fix_finder(fd, {r['id']: r for q in d['profs'].values() for r in q['recipes']})
     if c2: open(f, 'w', encoding='utf-8').write(json.dumps(fd, separators=(',', ':')))
-    print('project: Profession leveling %d, Craft finder %d' % (len(ch), len(c2)))
+    v = os.path.join(SRC, 'vendor-flips/data.json'); c3 = []
+    if os.path.exists(v):
+        vd = RS.read(v); c3 = fix_flips(vd, pages())
+        if c3: open(v, 'w', encoding='utf-8').write(json.dumps(vd, separators=(',', ':')))
+    print('project: Profession leveling %d, Craft finder %d, Flips and deals %d' % (len(ch), len(c2), len(c3)))
 
 
 if __name__ == '__main__':

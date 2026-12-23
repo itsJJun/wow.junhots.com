@@ -1232,7 +1232,7 @@ const MKT = (function () {
 
 </script>
 <script>
-</script><script src="/data/tailoring-finder-BUILTIN-20f0fff2277d82.js"></script><script>
+</script><script src="/data/tailoring-finder-BUILTIN-c1c62a6537b013.js"></script><script>
 (function () {
   const $ = id => document.getElementById(id);
   const KEY = "tailor-finder-v1";
@@ -1347,7 +1347,7 @@ const MKT = (function () {
   const mySkill = () => { const p = typeof KNOWN !== "undefined" && KNOWN.prof(profName()); return p && +p.rank ? +p.rank : null; };
   const canMake = r => { const sk = mySkill(), l = learnOf(r); return sk === null || !l || l <= sk; };
   // a recipe with a cooldown (Mooncloth: once every 4 days): the profit is real, but one at a time
-  const cdTag = r => r.cd ? ' \u00b7 <span class="cdtag" title="The game lets you make it only once every ' + Math.round(r.cd / 86400) + ' days, so it can\'t be made in stacks">once every ' + Math.round(r.cd / 86400) + ' days</span>' : '';
+  const cdTag = r => r.cd ? ' \u00b7 <span class="cdtag" title="The game lets you make it only ' + every(r.cd) + ', so it can\'t be made in stacks">' + every(r.cd) + '</span>' : '', every = s => window.wsEvery ? wsEvery(s) : 'with a cooldown';
   function skillTag(r) { const sk = mySkill(), l = learnOf(r); if (!l) return ""; const ab = r.le ? 'about ' : '', t = r.le ? ' title="The game doesn\'t list the skill to learn it. By ' + l + ' you can make it."' : ''; if (sk === null) return ' \u00b7 <span' + t + '>skill ' + ab + l + '</span>'; return l <= sk ? ' \u00b7 <span' + t + ' style="color:var(--good)">skill ' + ab + l + '</span>' : ' \u00b7 <span' + t + ' style="color:var(--warn)">needs ' + ab + l + ' (' + (l - sk) + ' to go)</span>'; }
 
   function save() {
@@ -1382,28 +1382,32 @@ const MKT = (function () {
   const VLIM = new Set(BUILTIN.vlim || []);
   function vendorBuy(id) { const v = market.vendor[id]; return v === undefined || VLIM.has(id) ? null : v; }
 
+  // what each of n costs on the auction house, bought together: the listings from the cheapest up, then the usual price (site.js wsEach), so
+  // one cheap stack only counts for its own pieces (23 Dec, board). Your own typed price stands
+  function ahEach(id, n) { const p = ahPrice(id); return p === null || S.ovr[id] !== undefined || !window.wsEach ? p : wsEach(id, n, p, !/site scan/i.test(market.name || "")); }
   const memo = {};
-  function matCost(id, depth) {
-    if (memo[id] !== undefined) return memo[id];
+  function matCost(id, depth, n) {   // n: how many are bought together
+    n = n > 0 ? n : 1; const key = id + "|" + n;
+    if (memo[key] !== undefined) return memo[key];
     const opts = [];
-    const ah = ahPrice(id); if (ah !== null) opts.push({ src: "AH", cost: ah });
+    const ah = ahEach(id, n); if (ah !== null) opts.push({ src: "AH", cost: ah });
     const vb = vendorBuy(id); if (vb !== null) opts.push({ src: "Vendor", cost: vb });
     if (PARTS.has(id) && byProduct[id] && (depth || 0) < 2) {
       const r = byProduct[id]; let sum = 0, ok = true;
-      r.r.forEach(([rid, q]) => { const m = matCost(rid, (depth || 0) + 1); if (!m) ok = false; else sum += m.cost * q; });
+      r.r.forEach(([rid, q]) => { const m = matCost(rid, (depth || 0) + 1, q * Math.ceil(n / (r.c || 1))); if (!m) ok = false; else sum += m.cost * q; });
       if (ok) opts.push({ src: "Craft", cost: sum / (r.c || 1), from: r.r, c: r.c || 1 });
     }
-    if (!opts.length) { memo[id] = null; return null; }
+    if (!opts.length) { memo[key] = null; return null; }
     opts.sort((a, b) => a.cost - b.cost);
-    memo[id] = { cost: opts[0].cost, src: opts[0].src, from: opts[0].from, opts };
-    return memo[id];
+    memo[key] = { cost: opts[0].cost, src: opts[0].src, from: opts[0].from, opts };
+    return memo[key];
   }
 
   function evalRecipe(r) {
     const cut = parseFloat(S.cut), c = r.c || 1, depC = depFor(r), dep = depC / c;   // one listing per craft
     let cost = 0; const missing = []; const parts = [];
     r.r.forEach(([id, q]) => {
-      const m = matCost(id);
+      const m = matCost(id, 0, q);
       if (!m) missing.push(names[id] || id); else cost += m.cost * q;
       parts.push({ id, q, m });
     });
@@ -1649,7 +1653,7 @@ const MKT = (function () {
     // only the price columns some material fills
     const has = [x.parts.some(p => ahPrice(p.id) != null), x.parts.some(p => vendorBuy(p.id) != null), x.parts.some(p => p.m && p.m.opts.some(o => o.src === "Craft"))], cols = has.filter(Boolean).length || 1; if (!has.some(Boolean)) has[0] = true;
     const rowsHtml = x.parts.map(({ id, q, m }) => {
-      const ah = ahPrice(id), vb = vendorBuy(id);
+      const ah = ahEach(id, q), vb = vendorBuy(id);
       const craft = m && m.opts.find(o => o.src === "Craft");
       const cell = (val, isSrc) => val === null || val === undefined ? '<span class="dim">\u2014</span>' : (isSrc ? "<b>" + coin(val) + "</b>" : coin(val));
       return '<div class="mat"><span>' + q + " \u00d7 " + esc(names[id] || id) + ' ' + MKT.pill(id) + (m ? ' <span class="src ' + m.src + '">' + (m.src === "Craft" ? "craft it" : m.src) + '</span>' : ' <span class="pill bad">no price</span>') + '</span>' +
@@ -1672,7 +1676,7 @@ const MKT = (function () {
       const own = Math.min(left[id] || 0, qty);
       if (own) { left[id] -= own; used[id] = (used[id] || 0) + own; }
       const rem = qty - own; if (!rem) return;
-      const m = matCost(id);
+      const m = matCost(id, 0, rem);
       if (!m) { ok = false; buy[id] = { qty: (buy[id] ? buy[id].qty : 0) + rem, src: null, unit: null }; return; }
       if (m.src === "Craft" && depth < 2) {
         const pc = byProduct[id].c || 1, k = Math.ceil(rem / pc);
@@ -1682,6 +1686,7 @@ const MKT = (function () {
       buy[id] = { qty: (buy[id] ? buy[id].qty : 0) + rem, src: m.src, unit: m.cost };
     }
     r.r.forEach(([id, q]) => need(id, q * n, 0));
+    for (const id in buy) if (buy[id].src === "AH") buy[id].unit = ahEach(id, buy[id].qty);   // two parts can take the same material
     let spend = 0; Object.values(buy).forEach(b => { if (b.unit !== null) spend += b.qty * b.unit; });
     return { ok, buy, crafts, used, spend: Math.ceil(spend) };
   }
@@ -1745,7 +1750,7 @@ const MKT = (function () {
   function baseQty(r) {
     const out = {};
     r.r.forEach(([id, q]) => {
-      const m = matCost(id);
+      const m = matCost(id, 0, q);
       if (m && m.src === "Craft" && byProduct[id]) byProduct[id].r.forEach(([rid, rq]) => out[rid] = (out[rid] || 0) + rq * q);
       else out[id] = (out[id] || 0) + q;
     });
@@ -1785,9 +1790,9 @@ const MKT = (function () {
     const r = x.r, cut = parseFloat(S.cut), dep = x.depEach;
     const saleAH = x.net !== null ? x.c * x.net - x.depCraft : null, saleV = x.c * r.s;
     const base = baseQty(r);
-    const unit = id => { const m = matCost(id); return m ? m.cost : 0; };
+    const unit = id => { const m = matCost(id, 0, base[id]); return m ? m.cost : 0; };
     const total = Object.entries(base).reduce((t, [id, q]) => t + unit(id) * q, 0);
-    const lims = Object.entries(base).filter(([id]) => { const m = matCost(id); return m && m.src === "AH"; }).map(([id, q]) => {
+    const lims = Object.entries(base).filter(([id, q]) => { const m = matCost(id, 0, q); return m && m.src === "AH"; }).map(([id, q]) => {
       const other = total - unit(id) * q;
       return { id, q, other, now: unit(id), beA: saleAH !== null ? Math.floor((saleAH - other) / q) : null, beV: Math.floor((saleV - other) / q) };
     });
@@ -1881,7 +1886,7 @@ const MKT = (function () {
     if (typeof MKT === "undefined" || !MKT.refresh || !market || !market.prices || !market.fromFile) return;
     const p = {}; for (const id in MKT.data.mats) { const q = market.prices[id]; if (q) p[id] = [q[0], q[1]]; }
     MKT.refresh({ scan: market.scan, p });
-    MKT.live(id => { const q = market.prices[id], u = usualOf(id); return q && q[0] && u ? (q[0] / u - 1) * 100 : null; });
+    MKT.live(id => { const q = market.prices[id], u = usualOf(id); return q && q[0] && u ? ((window.wsLevel && wsLevel(id, null, OURS) || q[0]) / u - 1) * 100 : null; });
   }
   function render() {
     renderFilters(); if (typeof renderSearchState === "function") renderSearchState();

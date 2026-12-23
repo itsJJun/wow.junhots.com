@@ -492,14 +492,14 @@
   // prices, listed counts and a price per random suffix ("gr:<id>:of the Owl", as Auctionator keys them), or null
   function blizFile(text, key) {
     var lines = text.split('\n'), head = /^#(\d+),\d+,(\d+)/.exec(lines[0] || ''); if (!head) return null;
-    var asOf = +head[1], D = String(Math.floor((asOf - 1577836800) / 86400)), db = {}, n = 0, lad = {};
+    var asOf = +head[1], D = String(Math.floor((asOf - 1577836800) / 86400)), db = {}, n = 0, lad = {}, units = {}, usual = {};
     for (var i = 1; i < lines.length; i++) {
       var f = lines[i].split(','), a = {}, h = {};
       if (f[0] === 'l') { lad[f[1]] = f.slice(2).map(function (x) { var y = x.split('x'); return [+y[0], +y[1]]; }); continue; }
-      if (f[0] === 'i' && f.length >= 4 && +f[2] > 0) { a[D] = +f[3]; h[D] = +f[2]; db[f[1]] = { m: +f[2], a: a, h: h, l: {} }; n++; }
+      if (f[0] === 'i' && f.length >= 4 && +f[2] > 0) { units[f[1]] = [+f[2], +f[3]]; if (+f[5] > 0) usual[f[1]] = +f[5]; a[D] = +f[3]; h[D] = +f[2]; db[f[1]] = { m: +f[2], a: a, h: h, l: {} }; n++; }
       else if (f[0] === 's' && f.length >= 5 && +f[3] > 0) { a[D] = +f[4]; h[D] = +f[3]; db['gr:' + f[1] + ':of ' + f[2]] = { m: +f[3], a: a, h: h, l: {} }; }
     }
-    return n ? { asOf: asOf, text: luaAuctionator(db, key || 'PvP Horde', asOf), ladder: lad } : null;
+    return n ? { asOf: asOf, text: luaAuctionator(db, key || 'PvP Horde', asOf), ladder: lad, units: units, usual: usual } : null;
   }
   // Today's prices (/api/bliz): asked for once a page and shared by everything on it. The scans built into the pages are weeks old, so
   // nothing on a page falls back to them (22 Dec, board: on slow internet Craft finder ranked with November's prices after 8 s):
@@ -562,14 +562,55 @@
   addEventListener('online', pxAgain);
   // another auction house picked: the old one's prices don't matter any more
   addEventListener('ws-house', function () { Object.keys(PX).forEach(function (k) { if (PX[k].st === 'wait' || PX[k].st === 'off') { PX[k].dead = true; clearTimeout(PX[k].t); PX[k].st = 'dead'; delete PX[k]; delete RAWP[k]; } }); pxDraw(); }, true);
-  // What buying n of an item costs right now, cheapest listings first (Blizzard's hourly data for your auction house):
-  // wsBuy(id, n) -> {cost, got, first, last} (got < n when fewer are listed), or null when not known
-  var LADDER = null;
-  window.wsBuy = function (id, n) {
-    var l = LADDER && LADDER[String(id)]; if (!l || !(n > 0)) return null;
-    var cost = 0, got = 0;
-    for (var i = 0; i < l.length && got < n; i++) { var q = Math.min(l[i][1], n - got); cost += q * l[i][0]; got += q; }
-    return { cost: cost, got: got, first: l[0][0], last: l[Math.max(0, i - 1)][0] };
+  // a craft's cooldown in words: 3600 -> "once an hour", 345600 -> "once every 4 days"
+  window.wsEvery = function (s) { var d = Math.round(s / 86400), h = Math.round(s / 3600), m = Math.round(s / 60), e = function (n, one, w) { return n === 1 ? one : 'once every ' + n + ' ' + w; }; return s >= 86400 ? e(d, 'once a day', 'days') : s >= 3600 ? e(h, 'once an hour', 'hours') : e(m, 'once a minute', 'minutes'); };
+  // ---------- what an amount really costs (23 Dec, board: 20 Runecloth at 1s 33c moved a plan that buys 4,300 from 234g to 86g) ----------
+  // One cheap stack only counts for its own pieces. Every page that works out what an amount costs asks here.
+  // BOOK = this auction house's prices: {asOf, items: {id: [cheapest, units listed]}, ladder: {id: [[price, units], ...]} (the cheapest 500
+  // or so), usual: {id: the middle of the last 7 full days' usual prices}}; wsRaw gives the same for any house
+  var BOOK = null;
+  window.wsBook = function () { return BOOK; };
+  function listOf(b, id) { return b.ladder[id] || [[b.items[id][0], b.items[id][1]]]; }
+  // the price at the 100th piece from the bottom, or at the middle one when fewer than 200 are listed: where the market stands
+  // when a few pieces lie far below it
+  function depth(l, n) { var k = Math.min(100, Math.ceil(n / 2)); for (var i = 0; i < l.length; i++) { k -= l[i][1]; if (k <= 0) return l[i][0]; } return l[l.length - 1][0]; }
+  // wsCurve(id, low, vendor, book) -> [[price each, how many at it], ...], cheapest first, the last without end: the listings, then the usual
+  // price for what they don't cover (the last listing's when more stand behind it and it is above the usual). Listings at over twice the
+  // usual price are nobody's to buy. low = the page's own cheapest price (your own scan): 20 pieces at it when the site has none there.
+  // vendor = a price a vendor always sells at. .mid = where the market stands: the 100th piece's price (with under 200 listed not below the
+  // usual one), so what is chosen by it doesn't jump with one cheap stack. null = no price at all
+  window.wsCurve = function (id, low, vendor, book) {
+    var b = book || BOOK, it = b && b.items[id], out = [], v = vendor > 0 ? vendor : Infinity;
+    if (it) {
+      var l = listOf(b, id), us = b.usual && b.usual[id] || 0, top = 2 * Math.max(us || depth(l, it[1]), l[0][0], low || 0), got = 0, last = 0;
+      out.mid = Math.max(depth(l, it[1]), it[1] < 200 ? us : 0);
+      for (var i = 0; i < l.length; i++) { got += l[i][1]; if (l[i][0] <= top && !(low && l[i][0] < low)) { out.push([l[i][0], l[i][1]]); last = l[i][0]; } }
+      if (low && !(out.length && out[0][0] <= low)) out.unshift([low, 20]);
+      out.push([us && !(got < it[1] && last === l[l.length - 1][0] && last > us) ? us : last || low, Infinity]);
+    } else if (low) out.push([low, Infinity]);
+    if (v < Infinity) { var mid = Math.min(out.mid || v, v); out = out.filter(function (x) { return x[0] < v; }); out.mid = mid; if (!out.length || out[out.length - 1][1] < Infinity) out.push([v, Infinity]); }
+    return out.length ? out : null;
+  };
+  // wsPay(curve, n) -> what n pieces cost together
+  window.wsPay = function (c, n) { var t = 0; for (var i = 0; i < c.length && n > 0; i++) { var q = Math.min(c[i][1], n); t += q * c[i][0]; n -= q; } return t; };
+  // wsEach(id, n, low, own) -> what each of n pieces costs, bought together. low = the price the page has (own: from your own scan, not the site's)
+  window.wsEach = function (id, n, low, own) {
+    var c = low && window.wsCurve(id, BOOK && BOOK.items[id] && !own ? 0 : low);
+    return c ? window.wsPay(c, n > 0 ? n : 1) / (n > 0 ? n : 1) : low;
+  };
+  // wsLevel(id, book, hist) -> where its price stands today, for "vs usual", trends and what yours will bring: the middle one of today's usual
+  // price, yesterday's, and the price at the 100th piece now. A lone cheap listing moves none of two of them, a real fall moves both
+  window.wsLevel = function (id, book, hist) {
+    var b = book || BOOK, it = b && b.items[id], h = hist && hist.items[id] || [], v = [];
+    var d = it ? depth(listOf(b, id), it[1]) : null; if (d) v.push(d);
+    h.slice(-2).forEach(function (x) { if (x[2] && x[0] >= hist.today - 1) v.push(x[2]); });
+    return v.length === 3 ? v.sort(function (x, y) { return x - y; })[1] : d || v[v.length - 1] || null;
+  };
+  // wsSellsAt(id, low, book) -> what one of yours will bring: its usual price, or where the market stands now when that is lower
+  window.wsSellsAt = function (id, low, book) {
+    var b = book || BOOK, it = b && b.items[id]; if (!it) return low || null;
+    var d = depth(listOf(b, id), it[1]), us = b.usual && b.usual[id];
+    return us ? Math.min(us, d) : d;
   };
   // 14 days of history for your auction house (/api/blizh, the GitHub job): wsHist() -> Promise
   // {asOf, today, items: {id: [[day, lowest, usual, most listed, sold, ran out, TSM sold/day, TSM market, TSM historical], ...]}}
@@ -628,14 +669,14 @@
     if (RAWP[hs]) return RAWP[hs];
     return (RAWP[hs] = prices(hs).p.then(function (t) {
       var L = (t || '').split('\n'), head = /^#(\d+),\d+/.exec(L[0] || ''); if (!head) return null;
-      var items = {}, ladder = {}, sfx = {};
+      var items = {}, ladder = {}, sfx = {}, usual = {};
       for (var i = 1; i < L.length; i++) {
         var f = L[i].split(',');
-        if (f[0] === 'i') items[f[1]] = [+f[2], +f[3], +f[4]];
+        if (f[0] === 'i') { items[f[1]] = [+f[2], +f[3], +f[4]]; if (+f[5] > 0) usual[f[1]] = +f[5]; }
         else if (f[0] === 'l') ladder[f[1]] = f.slice(2).map(function (x) { var y = x.split('x'); return [+y[0], +y[1]]; });
         else if (f[0] === 's') sfx[f[1]] = 1;
       }
-      return { asOf: +head[1], house: hs, items: items, ladder: ladder, sfx: sfx };
+      return { asOf: +head[1], house: hs, items: items, ladder: ladder, sfx: sfx, usual: usual };
     }).catch(function () { return null; }));
   };
   // Your faction's auction house and the neutral one (Booty Bay) of the same realm type: wsPair() -> {mine, neutral}
@@ -729,7 +770,7 @@
     var x = prices(hs), bliz = x.p.then(function (t) { return t && blizFile(t, houseKey(hs)); }).catch(function () { return null; });
     return Promise.all([soon(up, x, null), soon(fah, x, null), bliz, soon(houseList(), x, {})]).then(function (r) {
       var m = r[0] && r[0].at ? r[0] : null, upT = m ? (m.scan || Math.floor(m.at / 1000)) : 0;
-      if (r[2] && r[2].ladder) { LADDER = r[2].ladder; try { dispatchEvent(new Event('ws-ladder')); } catch (e) {} }
+      if (r[2] && r[2].ladder) { BOOK = { asOf: r[2].asOf, items: r[2].units, ladder: r[2].ladder, usual: r[2].usual }; try { dispatchEvent(new Event('ws-ladder')); } catch (e) {} }
       var fac = houseFac(r[3], hs) || 'H', name = houseLabel(r[3], hs);
       // Blizzard's own data first (it also has suffix prices), unless Forever AH is over 2 hours newer
       var f = r[2] && !(r[1] && r[1].asOf > r[2].asOf + 7200) ? { x: r[2], src: 'bliz', name: 'Blizzard (' + FNAME[fac] + ' site scan).lua' } : r[1] ? { x: r[1], src: 'fah', name: FAH_SCAN } : null;
@@ -751,7 +792,7 @@
     var k = KINDS[0], info = meta().ah;
     if (!info) return siteScan().then(function (rec) { if (rec && !meta().ah) feed(k, rec); });
     var own = getRec('ah'), fromSite = function () { return siteScan().then(function (rec) { if (rec) feed(k, rec); }); };
-    if (!ls.get('ws.houseBy')) return own.then(function (rec) { if (!rec) return fromSite(); siteScan(); feed(k, rec); });   // siteScan: the cheapest listings (wsBuy)
+    if (!ls.get('ws.houseBy')) return own.then(function (rec) { if (!rec) return fromSite(); siteScan(); feed(k, rec); });   // siteScan: the cheapest listings (wsCurve)
     return own.then(function (mine) {
       if (!mine) return fromSite();
       var t = mine.mod || mine.at, fed = false, use = function (rec) { fed = true; feed(k, rec); };

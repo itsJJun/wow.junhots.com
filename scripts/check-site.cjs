@@ -44,6 +44,7 @@
 //            Craft finder, recipe pages and the Recipes list; the opened recipe says one thing about its sales (22 Dec, board)
 //   selltime  "Time to sell" follows the table tested on 4.7 million sales; sold a day is the lower of TSM's average and our own count (22 Dec)
 //   deals     Flips and deals: a deal follows the rule tested on real sales, says cost and possible gain, never on old prices (22 Dec, board)
+//   cheapstack  20 cheap pieces of a material save no more than those 20: leveling plans, trends, Craft finder's batch, Mat timing (23 Dec, board)
 //   slowprices  prices held back 15 s, or failing once: no November price or ranking on 13 pages, the page says so and fills in (22 Dec, board)
 //   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
@@ -250,6 +251,8 @@ function pages() {
   let srv = null, BASE = process.env.BASE;
   if (!BASE) { srv = await serve(); BASE = `http://127.0.0.1:${srv.address().port}/`; }
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  // on the live site too, a check that answers /api with 404 means "there are no prices" (site.js: a page of the live site goes on waiting for them)
+  { const make = browser.newContext.bind(browser); browser.newContext = async o => { const c = await make(o); await c.addInitScript(() => { window.wsNoPrices = 1; }); return c; }; }
   const newPage = async o => {   // o: another window, e.g. { viewport: { width: 390, height: 844 } }
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...o });
     const pg = await ctx.newPage();
@@ -257,7 +260,7 @@ function pages() {
     pg.on('pageerror', e => pg.errs.push(e.message.slice(0, 200)));
     // a page's own file that is not there (Level route's upgrade arrow was a 404 for a week, 27 Nov - 4 Dec)
     pg.on('response', r => { const u = r.url(); if (r.status() === 404 && u.startsWith(BASE) && !/\/api\//.test(u)) pg.missing.push(u.slice(BASE.length - 1)); });
-    await pg.addInitScript(() => { window.wsNoPrices = 1; window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
+    await pg.addInitScript(() => { window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
     // the site's own price feeds are not part of these checks
     await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
     return pg;
@@ -2350,6 +2353,9 @@ print(json.dumps([
     // what a vendor asks for ONE: 18 prices were 10% low (read with a reputation discount) and vials, sold by the 5, cost five times too much on recipe pages (22 Dec)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_buy.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/recipe/', 'what vendors ask: the same price for one on every page, no discount in it, and item pages say when it is sold by the 5') : fail('recipeskill', '/recipe/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // a cooldown is the game's own on every page (23 Dec: the Alchemy route said to make Transmute: Iron to Gold 187 times; it works once an hour)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_cd.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), cds = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => r.cd).length;
+      g.status === 0 && cds > 10 ? ok('recipeskill', '/profession-leveling/', `cooldowns: the game's own on every page, and the planner leaves those ${cds} crafts out`) : fail('recipeskill', '/profession-leveling/', `cooldowns: ${few[few.length - 1]}, such as ${few[0]} (${cds} in the planner's data)`); }
     // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
     const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
     if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
@@ -2403,7 +2409,7 @@ print(json.dumps([
   {
     const p = 'profession-leveling/', pg = await newPage(), f = path.join(TMP, 'fee', 'JunhotsRecipes.lua'); fs.mkdirSync(path.dirname(f), { recursive: true });
     fs.writeFileSync(f, '\nJunhotsRecipesDB = {\n["price"] = {\n[18629] = 700,\n[18630] = 900,\n[10841] = 500,\n},\n["hidden"] = {\n[3275] = 5,\n},\n}\n');
-    const look = () => pg.evaluate(() => ({ steps: document.getElementById('steps').textContent.replace(/\s+/g, ' '), tile: document.querySelector('#tiles .tile').textContent, fees: JSON.parse(localStorage.getItem('prof-leveling-v1') || '{}').fees || {} }));
+    const look = () => pg.evaluate(() => ({ steps: document.getElementById('steps').textContent.replace(/\s+/g, ' '), tile: (document.querySelector('#tiles .tile') || {}).textContent || 'not drawn', fees: JSON.parse(localStorage.getItem('prof-leveling-v1') || '{}').fees || {} }));
     const drawn = () => until(pg, () => pg.evaluate(() => !!document.querySelector('#steps .step')), 30000);
     await pg.goto(BASE + p + '#firstaid', { waitUntil: 'load' }); await drawn(); const a = await look();
     // jj Snapshot 1.23 saves them too; where both files have a recipe, jj Recipes wins
@@ -2456,6 +2462,57 @@ print(json.dumps([
     chips.length > 5 && !bad.length ? ok('levelcost', '/profession-leveling/', 'Cheapest to level says the Real cost: ' + chips.slice(0, 3).map(x => x.join(' ')).join(', ')) : fail('levelcost', '/profession-leveling/', JSON.stringify({ chips, bad }));
     pg.errs.length ? fail('levelcost', '/gear-upgrades/', 'script errors: ' + pg.errs.join(' | ')) : ok('levelcost', '/gear-upgrades/', 'no script errors');
     await pg.context().close();
+  }
+
+  // ---- cheapstack: what an amount costs is what that many cost (23 Dec, board: 20 Runecloth at 1s 33c, with thousands standing at 4s 78c, took
+  // Tailoring 1 to 300 from 234g to 86g and said "69% cheaper than a week ago, can wait"). 20 cheap pieces of a material save what those 20
+  // save, on every page that counts an amount ----
+  console.log('cheapstack: 20 cheap pieces of anything save no more than those 20');
+  {
+    const html = fs.readFileSync(path.join(ROOT, 'profession-leveling', 'index.html'), 'utf8'), D = new Function(fs.readFileSync(path.join(ROOT, /src="\/(data\/profession-leveling-DATA-[0-9a-f]+\.js)"/.exec(html)[1]), 'utf8') + '; return DATA;')();
+    const now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), P = {};
+    for (const id in D.items) if (D.items[id].a > 0) P[id] = Math.max(3, Math.round(D.items[id].a));
+    const ids = Object.keys(P), cheap = id => Math.max(1, Math.round(P[id] * 0.28));
+    // 5,000 of each at three prices close together (the cheapest 500 or so are known one by one), the same usual price for ten days
+    const bz = low => '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'i,' + i + ',' + (low ? cheap(i) : P[i]) + ',5000,90,' + P[i]).join('\n') + '\n' + ids.map(i => 'l,' + i + ',' + (low ? cheap(i) + 'x20,' : '') + P[i] + 'x120,' + Math.ceil(P[i] * 1.02) + 'x500').join('\n') + '\n';
+    const bh = low => '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'h,' + i + ',' + Array.from({ length: 10 }, (_, k) => k === 9 ? day + ':' + (low ? cheap(i) + ':' + cheap(i) : P[i] + ':' + P[i]) + ':5000:::' : (day - 9 + k) + ':' + P[i] + ':' + P[i] + ':5000:::').join(';')).join('\n') + '\n';
+    const open = async low => { const pg = await newPage();
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bz(low) })); await pg.route(/\/api\/blizh\?/, r => r.fulfill({ status: 200, contentType: 'text/plain', body: bh(low) })); return pg; };
+    // the planner, one material after the other: every one of a route's own materials gets 20 cheap pieces
+    const pg = await open(false); await pg.goto(BASE + 'about/', { waitUntil: 'load' });
+    await pg.evaluate(u => { const f = document.createElement('iframe'); f.src = u; document.body.appendChild(f); }, BASE + 'profession-leveling/?costs');
+    let F = null; await until(pg, async () => { F = pg.frames().find(f => /costs/.test(f.url())); return !!F && await F.evaluate(() => !!(window.plCost && window.wsBook && wsBook())).catch(() => false); }, 30000);
+    for (const [prof, n] of [['tailoring', 9], ['alchemy', 40], ['engineering', 14]]) {
+      const r = await F.evaluate(async ([prof, n]) => {
+        const K = wsBook(), cost = async () => { K.asOf++; return plCost(prof, 1, 300); }, a = await cost(), used = new Set(a.segs.map(g => g[2])), out = [];
+        const mats = [...new Set(DATA.profs[prof].recipes.filter(x => used.has(x.id)).flatMap(x => x.r.map(y => String(y[0]))))].filter(i => K.items[i] && !(DATA.items[i].v <= K.items[i][0])).slice(0, n);
+        for (const id of mats) { const it = K.items[id], l = K.ladder[id], c = Math.max(1, Math.round(it[0] * 0.28));
+          K.items[id] = [c, it[1] + 20]; K.ladder[id] = [[c, 20]].concat(l); const b = await cost(); K.items[id] = it; K.ladder[id] = l;
+          out.push([DATA.items[id].n, Math.round(a.cost - b.cost), 20 * (l[l.length - 1][0] - c)]); }
+        return { cost: Math.round(a.cost), out }; }, [prof, n]);
+      const bad = r.out.filter(x => x[1] > x[2] + r.cost / 1000 || x[1] < -r.cost / 500), some = r.out.filter(x => x[1] > 0).length;
+      r.out.length > 3 && some && !bad.length ? ok('cheapstack', '/profession-leveling/', `${prof} 1 to 300: 20 cheap pieces of each of its ${r.out.length} materials save at most those 20 (${r.out.slice(0, 2).map(x => x[0] + ' ' + x[1] + 'c of ' + x[2] + 'c').join(', ')})`)
+        : fail('cheapstack', '/profession-leveling/', JSON.stringify({ prof, cost: r.cost, n: r.out.length, some, bad: bad.slice(0, 6) }));
+    }
+    pg.errs.length ? fail('cheapstack', '/profession-leveling/', 'script errors: ' + pg.errs.join(' | ')) : 0; await pg.context().close();
+    // 20 cheap pieces of everything at once: no fall of the price on any page, and Craft finder's batch buys the rest at the real price
+    const see = {};
+    for (const low of [false, true]) {
+      const p2 = await open(low), o = see[low] = {};
+      await p2.goto(BASE + 'profession-leveling/#tailoring', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!document.querySelector('#tiles .ctr')), 30000);
+      Object.assign(o, await p2.evaluate(() => ({ trend: document.querySelector('#tiles .ctr').textContent.replace(/\s+/g, ' '), tags: Object.fromEntries([...document.querySelectorAll('#shop tr')].filter(x => x.querySelector('.mkt')).map(x => [x.querySelector('.matl').textContent, x.querySelector('.mkt').textContent])) })));
+      await p2.goto(BASE + 'tailoring-finder/', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => document.querySelectorAll('#rows tr.rec').length > 3), 30000);
+      o.batch = await p2.evaluate(async () => { const el = document.querySelector('#rows tr.rec[data-id="14046"]') || document.querySelector('#rows tr.rec'); const id = el.dataset.id; el.click(); await new Promise(r => setTimeout(r, 400));
+        const q = document.querySelector('[data-plan="' + id + '"] [data-qty]'); q.value = 100; q.dispatchEvent(new Event('input')); const t = document.querySelector('[data-plan="' + id + '"] .planout .sum b').textContent, n = u => +((new RegExp('([\\d,]+)\\s*' + u).exec(t) || [])[1] || '0').replace(/,/g, '');
+        return { id, spend: n('g') * 10000 + n('s') * 100 + n('c'), kinds: document.querySelectorAll('[data-plan="' + id + '"] .buy .src').length }; });
+      await p2.goto(BASE + 'mat-timing/', { waitUntil: 'load' }); await until(p2, () => p2.evaluate(() => !!(window.WSTREND && window.wsHist && window.wsRaw)), 20000);
+      o.vs = await p2.evaluate(async () => { const [raw, h] = await Promise.all([wsRaw(), wsHist()]); return { mat: Math.round(WSTREND.of(raw, h, 14047, 0, true).vs), one: Math.round(WSTREND.of(raw, h, 14047).vs), shown: [...document.querySelectorAll('.wst-ch')].filter(x => /[−+]([5-9]|\d\d)/.test(x.textContent)).length }; });
+      p2.errs.length && fail('cheapstack', '/', 'script errors: ' + p2.errs.join(' | ')); await p2.context().close();
+    }
+    const a = see[false], b = see[true], drop = 1 - b.batch.spend / a.batch.spend;
+    /same price/.test(b.trend) && Object.keys(a.tags).length > 2 && Object.keys(a.tags).every(k => !(k in b.tags) || a.tags[k] === b.tags[k]) ? ok('cheapstack', '/profession-leveling/', 'the price trend compares usual with usual: "' + b.trend.trim() + '", and Buy now / Wait stay') : fail('cheapstack', '/profession-leveling/', JSON.stringify([a.trend, b.trend, a.tags, b.tags]));
+    a.batch.spend > 0 && a.batch.id === b.batch.id && drop > 0 && drop < 0.12 ? ok('cheapstack', '/tailoring-finder/', `a batch of 100 costs ${(drop * 100).toFixed(1)}% less with 20 cheap pieces of each material, not 72%`) : fail('cheapstack', '/tailoring-finder/', JSON.stringify([a.batch, b.batch, drop]));
+    Math.abs(b.vs.mat) <= 3 && b.vs.one < -60 && !b.vs.shown ? ok('cheapstack', '/mat-timing/', 'vs usual goes by where the price stands (' + b.vs.mat + '%), not by the cheapest listing (' + b.vs.one + '%)') : fail('cheapstack', '/mat-timing/', JSON.stringify([a.vs, b.vs]));
   }
 
   // ---- profinfo: Profession leveling's ranks, training cost, your trainer on a map, level warnings, pairs with (5 Dec, wowf.io idea 6) ----
@@ -3925,7 +3982,7 @@ print(json.dumps([
         : fail('items', '/recipe/16742', 'cost card: ' + c2.slice(0, 300));
       // cooldown crafts are in the data with their cooldown (Mooncloth was missing: board review 5 Dec), and the page says it
       const RXI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
-      const cdMiss = [[18560, 345600, 'Mooncloth'], [17187, 172800, 'Transmute: Arcanite'], [11479, 86400, 'Transmute: Iron to Gold']].filter(([id, t, n]) => !RXI[id] || RXI[id][0] !== n || RXI[id][11] !== t);
+      const cdMiss = [[18560, 345600, 'Mooncloth'], [17187, 172800, 'Transmute: Arcanite'], [11479, 3600, 'Transmute: Iron to Gold']].filter(([id, t, n]) => !RXI[id] || RXI[id][0] !== n || RXI[id][11] !== t);
       await p2.goto(BASE + 'recipe/18560', { waitUntil: 'load' }); await until(p2, async () => /once every/.test(await t2('.hd-cd')), 10000);
       const cdt = await t2('.hd-cd');
       // and no vendor price from a seller who only stocks a few (Vi'el sells 2 Felcloth at a time)
@@ -4501,14 +4558,19 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const cp = el => { let v = 0; el.querySelectorAll('.g,.s,.c').forEach(x => { if (x.classList.contains('u')) return; const k = +x.textContent.replace(/[^\d]/g, ''); v += x.classList.contains('g') ? k * 1e4 : x.classList.contains('s') ? k * 100 : k; }); return v; };
         const rows = [...document.querySelectorAll('#steps .buyrow .btot .coin')];
         const tile = [...document.querySelectorAll('#tiles .tile')].find(t => /Gold to bring/.test(t.textContent)), cs = tile ? tile.querySelectorAll('.d .coin') : [];
-        return { sum: rows.reduce((a, e) => a + cp(e), 0), rows: rows.length, all: cs.length ? cp(cs[cs.length - 1]) : null };
+        const val = k => { const t = [...document.querySelectorAll('#tiles .tile')].find(t => t.querySelector('.k').textContent.trim() === k), e = t && t.querySelector('.v .coin'); return e ? cp(e) : null; };
+        const line = document.querySelector('.tl-answer'), seen = line ? [...line.querySelectorAll('.coin')].map(cp) : [];
+        return { sum: rows.reduce((a, e) => a + cp(e), 0), rows: rows.length, all: cs.length ? cp(cs[cs.length - 1]) : null, says: line ? line.textContent : '', seen, back: val('Money back'), cost: val('Real cost') };
       });
       if (r.all === null || !r.rows) bad.push(prof + ': no Gold to bring or BUY lines');
       else if (Math.abs(r.all - r.sum) > 100 * (r.rows + 1)) bad.push(`${prof}: all at once ${r.all}c, BUY lines ${r.sum}c`);
+      // 23 Dec (board): "have 290g, get 319g back, so it costs 114g" left out what you spend. Spent = back + cost, as shown (copper isn't shown from 10g on)
+      else if (/ back by selling/.test(r.says) && !/you earn/.test(r.says) && (Math.abs(r.seen[0] - r.back - r.cost) >= 100 || r.seen[1] !== r.back || r.seen[2] !== r.cost)) bad.push(`${prof}: the first line does not add up: ${r.seen.join(' ')} (money back ${r.back}, real cost ${r.cost})`);
+      else if (!r.says) bad.push(prof + ': no first line');
       else n++;
       await pg.context().close();
     }
-    !bad.length ? ok('fixed', '/' + p, `"All at once" = the BUY lines added up, on ${n} professions (15 Nov)`) : fail('fixed', '/' + p, bad.join('; '));
+    !bad.length ? ok('fixed', '/' + p, `"All at once" = the BUY lines added up, and the first line adds up too (spent = back + cost), on ${n} professions (15 Nov, 23 Dec)`) : fail('fixed', '/' + p, bad.join('; '));
   }
   {
     // 22 Dec: the addon's version was only found in files with Windows line ends (the game writes no tab in front since 12.x),
@@ -4871,6 +4933,23 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       got === '[["2592", 2, 1000, 1000.0]][["2592", 2, 580, 500]]' ? ok('deals', 'scripts/deals.py', 'picks what the page picks') : fail('deals', 'scripts/deals.py', got);
       if (!process.env.BASE) { const c = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_sold.py'), '--check'], { encoding: 'utf8' }); c.status ? fail('deals', 'scripts/vendor_sold.py', c.stdout + c.stderr) : ok('deals', 'scripts/vendor_sold.py', 'what vendors sell is up to date'); }
     }
+    await pg.context().close();
+  }
+
+  // Craft and sell (23 Dec, board): the lowest price is only for the first few, so a card says how many are worth it before the cheap mats are
+  // gone and the gold in all, cheapest listings first; a cooldown craft says how often; what each mat costs adds up to "Mats"; the most gold in all first.
+  {
+    const pg = await newPage(), now = Math.floor(Date.now() / 1000) - 600;
+    const B = '#' + now + ',113,1\ni,4304,400,142,9\ni,4461,100,1000,9\ni,4234,100,1000,9\ni,3860,1000,50,9\nl,4304,400x28,450x14,600x100\nl,4461,100x100\nl,4234,100x1000\nl,3860,1000x50\n';
+    await pg.route(/\/api\//, r => /\/api\/bliz\?/.test(r.request().url()) ? r.fulfill({ contentType: 'text/plain', body: B }) : r.fulfill({ status: 404, body: '' }));
+    await pg.addInitScript(() => localStorage.setItem('ws.house', 'us-113'));
+    await pg.goto(BASE + 'vendor-flips/', { waitUntil: 'load' }); await pg.waitForSelector('.ws-wait', { state: 'detached', timeout: 20000 }).catch(() => {}); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const T = e => e.textContent.replace(/\s+/g, ' ').trim(), C = {}; document.querySelectorAll('#craftGrid > .sc').forEach(c => { C[T(c.querySelector('.nm'))] = [...c.querySelectorAll('.meta > span')].map(l => T(l.lastElementChild)).concat([...c.querySelectorAll('.det > span')].map(T).slice(0, -1)).join(' | '); }); return { C, first: T(document.querySelector('#craftGrid .nm')), ans: T(document.querySelector('#answer')) }; });
+    const W = { 'Nightscape Pants': /^\+11s 8c \| up to 3, \+26s 24c in all \| 14× Thick Leather 56s \| 4× Silken Thread 20s.* \| Mats 76s · vendor pays 87s 8c \| For 3: 2g 35s in mats, \+26s 24c\. A vendor pays at once/,
+      'Raptor Hide Harness': /^\+18s 96c \| 16 or more, \+3g 3s in all \| .*For 16: 1g 92s in mats/, 'Transmute: Mithril to Truesilver': /^\+2s 50c \| once an hour \|/ };
+    const no = Object.keys(W).filter(k => !W[k].test(r.C[k] || ''));
+    no.length || r.first !== 'Green Leather Armor' || !/Green Leather Armor: craft up to 111 for \+9g 61s in all \(\+8s 66c on the first\)/.test(r.ans) ? fail('deals', '/vendor-flips/', 'craft and sell: ' + JSON.stringify({ no: no.map(k => k + ': ' + r.C[k]), first: r.first, ans: r.ans }))
+      : ok('deals', '/vendor-flips/', 'craft and sell: how many are worth it and the gold in all, cheapest listings first; the most gold in all on top');
     await pg.context().close();
   }
 

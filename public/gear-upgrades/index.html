@@ -1595,6 +1595,11 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   }
   const troll = (x, a) => { if (!a || a[1] > 2 || a[0] < 50000) return false; const t = typical(x.q, x.l); return t > 0 && a[0] > 8 * t; };
   const MI0 = {}; for (const id in MI) MI0[id] = MI[id].p;   // the built-in material prices (15 Nov) the leveling routes were worked out with
+  // each craft's materials at what its own amount costs: the listings from the cheapest up, then the usual price (site.js wsEach)
+  function matCosts(rec) {
+    const PR = rec.p, own = !/site scan/i.test(rec.name || "");
+    if (DB.mats) for (const sp in DB.mats) { const m = DB.mats[sp]; let t = 0; m[1].forEach(r => { if (r[3] === "ah" && PR[r[0]]) r[2] = window.wsEach ? wsEach(r[0], r[1], PR[r[0]][0], own) : PR[r[0]][0]; t += r[1] * r[2]; }); m[0] = Math.round(t); }
+  }
   function applyAH(rec) {
     if (!rec || !rec.p || (AHREC && AHREC.at === rec.at)) return false;
     const PR = rec.p; TYP = null;
@@ -1607,7 +1612,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       for (const sp in DB.crafts) { const c = DB.crafts[sp]; if (c.pid && PR[c.pid]) { c.patah = PR[c.pid][0]; c.patq = PR[c.pid][1]; } }
     }
     for (const id in MI) if (PR[id]) MI[id].p = PR[id][0];
-    if (DB.mats) for (const sp in DB.mats) { const m = DB.mats[sp]; let t = 0; m[1].forEach(r => { if (r[3] === "ah" && PR[r[0]]) r[2] = PR[r[0]][0]; t += r[1] * r[2]; }); m[0] = Math.round(t); }
+    matCosts(rec);
     M.scan = rec.scan; AHREC = rec; return true;
   }
   if (window.WFAH) applyAH(WFAH.get());

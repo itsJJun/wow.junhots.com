@@ -1119,9 +1119,15 @@ let AHREC = null;
 // or can't be reached (site.js wsAhReady)
 let holdAh = true;
 const freeAh = () => { if (!holdAh) return; holdAh = false; document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); renderAge(); all(); };
+// each enchant's materials at what its own amount costs: the listings from the cheapest up, then the usual price (site.js wsEach)
+function matCosts(rec) {
+  const own = !/site scan/i.test(rec.name || '');
+  for (const e of D.ench) { let t = 0; e.mats.forEach(m => { const q = rec.p[m[0]]; if (q) m[3] = window.wsEach ? wsEach(m[0], m[2], q[0], own) : q[0]; t += m[2] * m[3]; }); e.cost = Math.round(t); }
+}
+addEventListener('ws-ladder', () => { if (!AHREC) return; matCosts(AHREC); if (!holdAh) all(); });   // the listings behind the prices arrived
 function applyAH(rec) {
   if (!rec || !rec.p || (AHREC && AHREC.at === rec.at)) return false;
-  for (const e of D.ench) { let t = 0; e.mats.forEach(m => { const q = rec.p[m[0]]; if (q) m[3] = q[0]; t += m[2] * m[3]; }); e.cost = Math.round(t); }
+  matCosts(rec);
   // the formulas too: cheapest one listed now, none listed = none on the AH (their prices stood still from 15 Nov to 22 Dec: Fiery Weapon said 41g, it was 50s)
   if (Object.keys(rec.p).length > 2000) for (const e of D.ench) if (e.f.pid) { const q = rec.p[e.f.pid]; e.f.ah = q && q[0] || null; }
   AHREC = rec; return true;

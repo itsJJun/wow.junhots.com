@@ -1444,9 +1444,20 @@ const ENGINE = (function () {
   function deMats(r) { const rows = deRows(r); return rows ? rows.map(([id, c, lo, hi]) => [id, c, (lo + hi) / 2, lo, hi]) : null; }
   function deSkill(r) { return DE_SKILL.find(x => r.ilvl <= x[0])[1]; }
 
-  function make(DATA, prof, opts) {
-    // opts: price(id)->{c,src} | null ; sell, de, patterns, ownedRods:Set, banned:Set
-    const P = DATA.profs[prof];
+  // the average price of n pieces on a price curve [[price, how many at it], ...] (site.js wsCurve): one cheap stack only counts for its own pieces
+  const FEW = 100;   // how many, for a material whose amount isn't known (yet)
+  function avg(cv, n) { let left = n = n > 0 ? n : FEW, t = 0; for (const [p, q] of cv) { const k = Math.min(q, left); t += k * p; left -= k; if (left <= 0) break; } return t / n; }
+  // the same with the few pieces far under where the market stands (cv.mid) counted at that: what a route is chosen by
+  const calmly = cv => cv.map(([p, q]) => [Math.max(p, cv.mid || 0), q]);
+  function make(DATA, prof, opts, amts, calm) {
+    // opts: price(id)->{c,src,cv} | null ; sell, de, patterns, ownedRods:Set, banned:Set. amts {id: how many the route takes}: each price is the
+    // average of that many (23 Dec, board: 20 cheap Runecloth moved a route that buys 4,300 from 234g to 86g)
+    amts = amts || {};
+    const P = DATA.profs[prof], ask = opts.price, seen = {};
+    opts = Object.assign({}, opts, { price: (id, sell) => {
+      const k = (sell ? "s" : "b") + id; if (seen[k] !== undefined) return seen[k];
+      const u = ask(id, sell); return (seen[k] = u && u.cv ? { c: avg(calm ? calmly(u.cv) : u.cv, amts[id]), src: u.src, cv: u.cv } : u);
+    } });
     const parts = {}; Object.entries(P.parts).forEach(([item, rid]) => parts[item] = P.recipes.find(r => r.id === rid));
     const memo = {};
     function unit(id) { // cheapest price for one unit of a reagent
@@ -1700,7 +1711,52 @@ const ENGINE = (function () {
       return { from, to, res: cur, unlocks: unl.map(k => ({ key: k, cost: unlockCost(k), rec: k[0] === "p" ? P.recipes.find(z => "p" + z.id === k) : P.recipes.find(z => z.id === rods[k.slice(1)]), rod: k[0] === "t" ? k.slice(1) : null }))
         .concat([...taught(cur)].map(x => ({ key: "p" + x.r.id, cost: x.fee, rec: x.r, rod: null }))), unit, matCost, credit };
     }
-    return { plan, unit, matCost, credit, recs, P };
+    // how many of each material a route takes: bought, or (for one it makes itself or doesn't use) what it would take
+    function amounts(steps, unlocks) {
+      const buy = {}, may = {}, pool = {}, add = (o, id, q) => { o[id] = (o[id] || 0) + q; };
+      const walk = (id, q, o, d) => {
+        const pr = parts[id], u = pr && unit(id);
+        if (o === buy && pool[id] > 0) { const t = Math.min(pool[id], q); pool[id] -= t; q -= t; add(may, id, t); if (q <= 0) return; }
+        if (!pr || d > 5) { add(o, id, q); return; }
+        const own = u && u.src === "craft";
+        add(own ? may : o, id, q);
+        pr.r.forEach(([i2, n]) => walk(i2, q * n / (pr.cnt || 1), own ? o : may, d + 1));
+      };
+      steps.forEach(st => { if (!st.none && st.free) add(pool, st.x.bolt, (st.x.r.cnt || 1) / st.p); });
+      steps.forEach(st => { if (!st.none) st.x.r.r.forEach(([id, n]) => walk(String(id), n / st.p, buy, 0)); });
+      (unlocks || []).forEach(u => { if (u.rod) u.rec.r.forEach(([id, n]) => walk(String(id), n, buy, 0)); });   // the rods and tools it makes on the way
+      return Object.assign(may, buy);
+    }
+    // a route worked out with other prices, at these: the same crafts, each step's cost anew
+    function again(k) {
+      const byId = new Map(recs.map(x => [x.r.id, x])), steps = []; let total = 0;
+      for (const st of k.steps) {
+        if (st.none) { steps.push(st); continue; }
+        const x = byId.get(st.x.r.id); if (!x) return null;
+        let net = x.paid;
+        if (st.free) { const u = unit(x.bolt); net = x.cost - (u ? u.c * (x.r.cnt || 1) : 0); if (net < 0) net = opts.profit ? net : 0; net += opts.perCraft || 0; }
+        steps.push({ s: st.s, x, p: st.p, e: net / st.p, net, free: st.free }); total += net / st.p;
+      }
+      return { steps, total, missing: k.missing, credits: k.credits };
+    }
+    return { plan, unit, matCost, credit, recs, P, price: opts.price, amts, amounts, again, unlockCost, first: (from, to) => solve(from, to, new Set()) };
+  }
+  // The cheapest route when each material costs what the route's own amount of it costs. Recipes are chosen at the amounts of a quick first
+  // look, with a few cheap pieces counted at the price behind them, and the route is then priced to the piece at its own amounts. So
+  // 20 cheap pieces never turn a route around: they save what those 20 save (23 Dec, board). -> {m, pl}
+  function best(DATA, prof, opts, from, to) {
+    const m0 = make(DATA, prof, opts, {}, true), m = make(DATA, prof, opts, m0.amounts(m0.first(from, to).steps), true), pl = m.plan(from, to);
+    // (a part can turn out cheaper to buy than to make once its real amount is priced, which changes the amounts: until they stay the same)
+    let own = m.amounts(pl.res.steps, pl.unlocks), m2;
+    for (let i = 0; i < 3; i++) { m2 = make(DATA, prof, opts, own); const a = m2.amounts(pl.res.steps, pl.unlocks); if (Object.keys(a).every(k => Math.abs(a[k] - (own[k] || 0)) <= 0.01 * a[k])) break; own = a; }
+    return settled(m2, pl) || { m, pl };
+  }
+  // a plan's own cost at the prices of m
+  function settled(m, pl) {
+    const res = m.again(pl.res); if (!res) return null;
+    pl.res = res; pl.unlocks.forEach(u => { if (u.rod) u.cost = m.unlockCost("t" + u.rod); });
+    Object.assign(pl, { unit: m.unit, matCost: m.matCost, credit: m.credit });
+    return { m, pl };
   }
   // group per-level steps into segments of same recipe
   function segments(steps, breaks) {
@@ -1713,11 +1769,11 @@ const ENGINE = (function () {
     }
     return out;
   }
-  return { chance, color, deMats, deSkill, make, segments };
+  return { chance, color, deMats, deSkill, make, best, avg, segments };
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-f0384d2aca1998.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-1a0c6bbe1c6301.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
 </script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>
@@ -1811,12 +1867,23 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     if (S.over[id] !== undefined) return { c: S.over[id] * (sell ? 0.95 : 1), src: "you" };
     let a = it.a, lo = it.lo, v = it.v;
     if (market) { const m = market.prices[id]; a = m ? m[0] : undefined; lo = m ? (m[2] || m[0]) : undefined; if (market.vendor[id] && !VLIM.has(id)) v = market.vendor[id]; }
-    if (sell) { const x = lo || a || it.t; return x ? { c: x * 0.95, src: lo || a ? "ah" : "est" } : null; }
-    let b = null;
-    if (v) b = { c: v, src: "vendor" };
-    if (a && (!b || a < b.c)) b = { c: a, src: "ah" };
-    if (!b && it.t) b = { c: it.t, src: "est" };
-    return b;
+    if (sell) { const w = a && window.wsSellsAt ? wsSellsAt(id, lo || a) : lo || a, x = w || it.t; return x ? { c: x * 0.95, src: w ? "ah" : "est" } : null; }
+    const cv = curve(id, a, v);
+    if (cv) return { c: ENGINE.avg(cv), src: cv.v ? "vendor" : "ah", cv };
+    return it.t ? { c: it.t, src: "est" } : null;
+  }
+  // what each next piece costs (site.js wsCurve): the listings from the cheapest up, the usual price behind them, a vendor's price when he sells it.
+  // price() alone says what one of a hundred costs; a route's own m.price() what one of the amount it takes costs
+  let CV = {}, cvK = null;
+  const bookAt = () => { const b = window.wsBook && wsBook(); return b ? b.asOf : 0; };
+  function curve(id, a, v) {
+    const k = (market ? market.scan + (market.name || "") : 0) + "|" + bookAt(); if (k !== cvK) { cvK = k; CV = {}; }
+    if (CV[id] !== undefined) return CV[id];
+    // (your own scan's cheapest price counts for 20 pieces; the site's prices know every listing)
+    const b = window.wsBook && wsBook(), low = b && b.items[id] && market && /site scan/i.test(market.name || "") ? 0 : a;
+    let c = a && window.wsCurve ? wsCurve(id, low, v) : v && !(a < v) ? [[v, Infinity]] : a ? [[a, Infinity]] : null;
+    if (c && v) c.v = c.reduce((n, x) => n + (x[0] < v ? x[1] : 0), 0) < 50;
+    return (CV[id] = c);
   }
 
   // what a trainer asks for a recipe: the price your own trainer showed you (jj Recipes saves it when you open the trainer), else the
@@ -1838,17 +1905,16 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       ownedRods: new Set(S.rods.concat(DATA.profs[prof].vtools || [])), known: new Set(S.known), banned: new Set(bans), deFull: new Set(deFullFor(prof)), patCost, fee: r => feeOf(r).c
     };
   }
-  const planKey = prof => JSON.stringify([prof, S.skill[prof], S.goal[prof], S.perCraft, canDE(prof), S.sell, S.patterns, S.profit, S.rods, S.known, S.banned, S.over, S.fees, market ? market.scan : 0, market && market.pats, myFac(), deFullFor(prof)]);
+  const planKey = prof => JSON.stringify([prof, S.skill[prof], S.goal[prof], S.perCraft, canDE(prof), S.sell, S.patterns, S.profit, S.rods, S.known, S.banned, S.over, S.fees, market ? market.scan : 0, bookAt(), market && market.pats, myFac(), deFullFor(prof)]);
   const planned = prof => !!cache[prof] && cache[prof].key === planKey(prof);
   function planFor(prof) {
     const key = planKey(prof);
     if (cache[prof] && cache[prof].key === key) return cache[prof].plan;
     const opts = optsFor(prof, S.banned);
-    const m = ENGINE.make(DATA, prof, opts);
     const from = Math.max(1, Math.min(299, +S.skill[prof] || 1)), to = Math.max(from + 1, Math.min(300, +S.goal[prof] || 300));
-    let pl = kept(key, m, from, to);
-    if (!pl) { pl = m.plan(from, to); keep(key, pl); }
-    pl.m = m; pl.segs = decorate(ENGINE.segments(pl.res.steps, brkOf(prof)), m);
+    let pl = kept(key, prof, opts, from, to);
+    if (!pl) { const b = ENGINE.best(DATA, prof, opts, from, to); pl = b.pl; pl.m = b.m; keep(key, pl); }
+    const m = pl.m; pl.segs = decorate(ENGINE.segments(pl.res.steps, brkOf(prof)), m);
     cache[prof] = { key, plan: pl };
     return pl;
   }
@@ -1856,7 +1922,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // The planner's answer for each set of settings is kept in this browser, so the next visit shows the route at once. It is only
   // reused for the same settings, the same price data and the same planner code (a hash of it), so the route is exactly what the
   // planner would work out again.
-  const KEPT = "pl-kept", KEPTV = (() => { const src = (document.querySelector('script[src*="profession-leveling-DATA-"]') || {}).src || "", code = ENGINE.make.toString() + ENGINE.segments.toString();
+  const KEPT = "pl-kept", KEPTV = (() => { const src = (document.querySelector('script[src*="profession-leveling-DATA-"]') || {}).src || "", code = ENGINE.make.toString() + ENGINE.best.toString() + ENGINE.segments.toString();
     let h = 0; for (let i = 0; i < code.length; i++) h = (h * 31 + code.charCodeAt(i)) | 0; return src.replace(/^.*\//, "") + ":" + DATA.scan + ":" + h; })();
   let keptAll = null;
   function keptStore() {
@@ -1864,25 +1930,26 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     try { const o = JSON.parse(localStorage.getItem(KEPT) || "null"); keptAll = o && o.v === KEPTV ? o : { v: KEPTV, p: {} }; } catch (e) { keptAll = { v: KEPTV, p: {} }; }
     return keptAll;
   }
-  function kept(key, m, from, to) {
+  function kept(key, prof, opts, from, to) {
     const k = keptStore().p[key]; if (!k || k.f !== from || k.t !== to) return null;
-    const pl = unpack(k, m, from, to); if (pl) window.__plKept = (window.__plKept || 0) + 1;
+    const pl = unpack(k, prof, opts, from, to); if (pl) window.__plKept = (window.__plKept || 0) + 1;
     return pl;
   }
-  function unpack(k, m, from, to) {
-    const byId = new Map(m.recs.map(x => [x.r.id, x])), P = m.P, rods = P.rods || {};
+  // k.am: how many of each material it takes, for the same prices
+  function unpack(k, prof, opts, from, to) {
+    const m = ENGINE.make(DATA, prof, opts, k.am), byId = new Map(m.recs.map(x => [x.r.id, x])), P = m.P, rods = P.rods || {};
     const steps = [];
     for (const a of k.st) { if (a.length === 1) { steps.push({ s: a[0], none: true }); continue; } const x = byId.get(a[1]); if (!x) return null; steps.push({ s: a[0], x, p: a[2], e: a[3], net: a[4], free: !!a[5] }); }
     const unlocks = [];
     for (const [key2, cost] of k.u) { const rod = key2[0] === "t" ? key2.slice(1) : null, rec = rod ? P.recipes.find(z => z.id === rods[rod]) : P.recipes.find(z => "p" + z.id === key2); if (!rec) return null; unlocks.push({ key: key2, cost, rec, rod }); }
-    return { from, to, res: { steps, total: k.tot, missing: k.mis, credits: k.cr }, unlocks, unit: m.unit, matCost: m.matCost, credit: m.credit };
+    return { from, to, res: { steps, total: k.tot, missing: k.mis, credits: k.cr }, unlocks, m, unit: m.unit, matCost: m.matCost, credit: m.credit };
   }
   let keepTimer = null;
   function keep(key, pl) {
     if (ASKED) return;
     const o = keptStore(), r = pl.res;
     delete o.p[key];   // newest last; keep the 16 newest
-    o.p[key] = { f: pl.from, t: pl.to, tot: r.total, mis: r.missing, cr: r.credits, u: pl.unlocks.map(u => [u.key, u.cost]),
+    o.p[key] = { f: pl.from, t: pl.to, am: pl.m.amts, tot: r.total, mis: r.missing, cr: r.credits, u: pl.unlocks.map(u => [u.key, u.cost]),
       st: r.steps.map(st => st.none ? [st.s] : [st.s, st.x.r.id, st.p, st.e, st.net, st.free ? 1 : 0]) };
     const ks = Object.keys(o.p); ks.slice(0, Math.max(0, ks.length - 16)).forEach(k => delete o.p[k]);
     clearTimeout(keepTimer); keepTimer = setTimeout(() => { try { localStorage.setItem(KEPT, JSON.stringify(o)); } catch (e) { try { localStorage.removeItem(KEPT); } catch (e2) {} } }, 500);
@@ -1894,14 +1961,14 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   let askW = null, askN = 0; const askQ = [], askD = {};
   function askPlan(prof, from, to) {
     const was = [S.skill[prof], S.goal[prof]]; S.skill[prof] = from; S.goal[prof] = to;
-    let o, m, pl; try { o = optsFor(prof, S.banned); m = ENGINE.make(DATA, prof, o); pl = kept(planKey(prof), m, from, to); } finally { [S.skill[prof], S.goal[prof]] = was; }
-    if (pl) return Promise.resolve([pl, m]);
+    let o, pl; try { o = optsFor(prof, S.banned); pl = kept(planKey(prof), prof, o, from, to); } finally { [S.skill[prof], S.goal[prof]] = was; }
+    if (pl) return Promise.resolve([pl, pl.m]);
     if (!askW) {
       const run = () => { onmessage = e => { const a = e.data, q = a.o, D = { profs: { [a.prof]: a.P } }, set = k => { q[k] = new Set(q[k]); };
         ["ownedRods", "known", "banned", "deFull"].forEach(set);
         q.price = (id, sell) => (sell ? a.sell : a.buy)[id] || null; q.patCost = r => a.pat[r.id]; q.fee = r => a.fee[r.id];
-        const pl = ENGINE.make(D, a.prof, q).plan(a.from, a.to), r = pl.res;
-        postMessage({ n: a.n, k: { f: pl.from, t: pl.to, tot: r.total, mis: r.missing, cr: r.credits, u: pl.unlocks.map(u => [u.key, u.cost]), st: r.steps.map(st => st.none ? [st.s] : [st.s, st.x.r.id, st.p, st.e, st.net, st.free ? 1 : 0]) } }); }; };
+        const { m, pl } = ENGINE.best(D, a.prof, q, a.from, a.to), r = pl.res;
+        postMessage({ n: a.n, k: { am: m.amts, f: pl.from, t: pl.to, tot: r.total, mis: r.missing, cr: r.credits, u: pl.unlocks.map(u => [u.key, u.cost]), st: r.steps.map(st => st.none ? [st.s] : [st.s, st.x.r.id, st.p, st.e, st.net, st.free ? 1 : 0]) } }); }; };
       askW = new Worker(URL.createObjectURL(new Blob([$("plEngine").textContent + ";(" + run + ")()"], { type: "text/javascript" })));
       askW.onmessage = e => { const d = askD[e.data.n]; delete askD[e.data.n]; d && d(e.data.k); };
     }
@@ -1909,7 +1976,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     for (const id in DATA.items) { buy[id] = price(id); sell[id] = price(id, true); }
     P.recipes.forEach(r => { pat[r.id] = patCost(r); fee[r.id] = feeOf(r).c; });
     ["ownedRods", "known", "banned", "deFull"].forEach(k => { q[k] = [...q[k]]; });
-    return new Promise(ok => { askD[++askN] = k => ok([unpack(k, m, from, to), m]); askW.postMessage({ n: askN, prof, P, from, to, o: q, buy, sell, pat, fee }); });
+    return new Promise(ok => { askD[++askN] = k => { const pl = unpack(k, prof, o, from, to); ok([pl, pl.m]); }; askW.postMessage({ n: askN, prof, P, from, to, o: q, buy, sell, pat, fee }); });
   }
   function askCost(prof, from, to, stops) {
     return askPlan(prof, from, to).then(([pl, m]) => {
@@ -1925,8 +1992,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // compares the full route with and without one pattern; cached per settings, computed one at a time after each render
   let skipCache = {}, skipQueue = [], skipTimer = null;
   function routeWith(prof, bans) {
-    const m = ENGINE.make(DATA, prof, optsFor(prof, bans));
-    const pl = m.plan(planFor(prof).from, planFor(prof).to);
+    const { m, pl } = ENGINE.best(DATA, prof, optsFor(prof, bans), planFor(prof).from, planFor(prof).to);
     pl.m = m; pl.segs = decorate(ENGINE.segments(pl.res.steps, brkOf(prof)), m);
     return pl;
   }
@@ -2034,7 +2100,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     let max, alt, why;
     if (pid === id) { const mu = m.unit(mid); if (!mu || mu.src === "est") return ""; max = Math.floor(mu.c * n / cnt); alt = "make from " + (bolt ? short(mid) : itemName(mid));
       why = n + " " + itemName(mid) + " (" + coinTxt(mu.c) + " each) make " + (cnt > 1 ? cnt + " " : "one ") + itemName(pid) + ". Above " + coinTxt(max) + ", making them is cheaper."; }
-    else { const ah = price(pid); if (!ah || ah.src === "est") return ""; max = Math.floor(ah.c * cnt / n); alt = pn;
+    else { const ah = m.price(pid); if (!ah || ah.src === "est") return ""; max = Math.floor(ah.c * cnt / n); alt = pn;
       why = itemName(pid) + " on the auction house: " + coinTxt(ah.c) + ". One takes " + n + " " + itemName(mid) + ", so above " + coinTxt(max) + " each, buy " + pn + " instead."; }
     return '<span class="pill mute betip" title="' + esc(why) + '">max ' + coin(max) + ' each, else ' + esc(alt) + '</span>';
   }
@@ -2292,7 +2358,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     pl.segs.forEach(sg => { if (sg.none) return; matOut += sg.matOut; back += sg.back; crafts += sg.crafts; });
     pl.unlocks.forEach(u => { unlock += u.cost; });
     let owned = 0;
-    if (S.useHave) { const need = shopping(pl); for (const id in need) { const h = +S.have[id] || 0; if (h > 0) { const u = price(id); if (u) owned += Math.min(h, need[id].q) * u.c; } } }
+    if (S.useHave) { const need = shopping(pl); for (const id in need) { const h = +S.have[id] || 0; if (h > 0) { const u = pl.m.price(id); if (u) owned += Math.min(h, need[id].q) * u.c; } } }
     return { matOut, back, crafts, unlock, owned, net: matOut - back + unlock - owned, upfront: Math.max(0, matOut + unlock - owned), missing: pl.segs.filter(s => s.none) };
   }
 
@@ -2346,13 +2412,17 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       (() => { const G = +S.budget > 0 ? +S.budget * 10000 : 0, r = cashNow, nb = Object.keys(r.batches).length, ns = Object.keys(r.short).length, bg = r.biggest;
         const why = ns ? 'more than your ' + coin(G) + ': marked short on ' + ns + ' step' + (ns > 1 ? 's' : '') + '. ' : nb ? 'with your ' + coin(G) + ', ' + nb + ' step' + (nb > 1 ? 's are' : ' is') + ' split into batches (marked on the step). ' : 'buy one step\'s BUY line at a time, vendor its crafts before the next. ';
         const big = bg && bg.c > 0.5 ? 'Biggest BUY line: ' + coin(bg.c) + ' (skill ' + bg.from + ' → ' + bg.to + ')' + (!nb && bg.c > r.peak + 0.5 ? ', partly paid by earlier vendor sales' : '') + '. ' : '';
-        return '<div class="tile"><span class="k">Gold to bring</span><span class="v">' + coin(r.peak) + '</span><span class="d">' + (ns || nb ? why : 'Buy one step at a time, vendor its crafts. ') + 'All at once: ' + coin(r.all) + '</span></div>'; })() +
+        return '<div class="tile"><span class="k">Gold to bring</span><span class="v">' + coin(r.peak) + '</span><span class="d">' + (ns || nb ? why : 'Buy one step at a time, vendor its crafts. ') + '<span class="abt gl" title="Every BUY line added up. Each has a little extra for bad luck, so it is more than you will really spend.">All at once</span>: ' + coin(r.all) + '</span></div>'; })() +
       '<div class="tile"><span class="k">Money back</span><span class="v">' + coin(t.back) + '</span><span class="d">' + (canDE(S.prof) ? "vendor sales and disenchant value" : "vendor sales") + '</span></div>' +
       '<div class="tile"><span class="k">Crafts</span><span class="v num">' + fmtN(t.crafts) + '</span><span class="d">' + new Set(pl.segs.filter(s => !s.none).map(s => s.x.r.id)).size + ' recipes, ' + (pl.to - pl.from) + ' skill points</span></div>';
     if (t.missing.length) h += '<div class="tile" style="border-color:var(--bad)"><span class="k" style="color:var(--bad)">No recipe found</span><span class="v num">' + t.missing.map(s => s.from + "–" + s.to).join(", ") + '</span><span class="d">turn on patterns, or these need a drop or reputation pattern</span></div>';
-    // one plain answer first (review 16 Nov): how much gold to bring, and what it really costs
-    if (!pl.budget && cashNow && t.net > 0.5) h = '<p class="wf-answer good tl-answer"><span>Have about <b>' + coin(cashNow.peak) + '</b> on hand. ' +
-      (t.back > 0.5 ? 'You get about ' + coin(t.back) + ' back from selling, so the real cost is about <b>' + coin(t.net) + '</b>.' : 'The real cost is about <b>' + coin(t.net) + '</b>.') + '</span></p>' + h;
+    // one plain answer first (review 16 Nov): what you spend, what comes back, what that makes it cost, and the gold to start with. The three
+    // add up as they are shown (23 Dec: "have 290g, get 319g back, so it costs 114g" left out the 434g spent): spent = back + cost, as the tiles say them
+    const seen = v => Math.abs(v) >= 1e5 ? Math.trunc(Math.round(v) / 100) * 100 : Math.round(v), spent = seen(t.net) + seen(t.back);
+    if (!pl.budget && cashNow && spent > 0.5) { const P = cashNow.peak, luck = 'Bring ' + coin(P) + ', a little more for bad luck.';
+      h = '<p class="wf-answer good tl-answer"><span>' + (t.back > 0.5 ?
+        'You spend about <b>' + coin(spent) + '</b> in all and get ' + coin(t.back) + ' back by selling, so ' + (t.net > 0.5 ? 'it really costs about <b>' + coin(t.net) + '</b>. ' : 'you earn about <b>' + coin(-t.net) + '</b>. ') + (P < spent ? 'Start with <b>' + coin(P) + '</b>: what you sell pays for the rest.' : luck) :
+        'It costs about <b>' + coin(t.net) + '</b>. ' + luck) + '</span></p>' + h; }
     $("tiles").innerHTML = h;
   }
 
@@ -2386,12 +2456,15 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     }
     return (dayCache.m[id] = out);
   }
+  // where a price stands today, for trends: its usual price like the days before, never today's cheapest listing (23 Dec, board: 20 cheap
+  // Runecloth said "69% cheaper than a week ago, can wait")
+  const levelOf = (id, u) => u.src === "ah" && window.wsLevel && wsLevel(id, null, HIST) || u.c;
   function matPts(amts) {
     loadHist(); if (!HIST) return null;
     const today = HIST.today, ids = Object.keys(amts).filter(id => amts[id] > 0);
     // start at the oldest day that half the cost has a price for (at most 14 days back)
     let all = 0; const firsts = [];
-    ids.forEach(id => { const u = price(id); if (!u || u.src !== "ah") return; const c = u.c * amts[id], L = dayList(id); all += c; if (L.length) firsts.push([L[0][0], c]); });
+    ids.forEach(id => { const u = price(id); if (!u || u.src !== "ah") return; const c = levelOf(id, u) * amts[id], L = dayList(id); all += c; if (L.length) firsts.push([L[0][0], c]); });
     firsts.sort((a, b) => a[0] - b[0]); let acc = 0, start = today;
     for (const [d, c] of firsts) { acc += c; if (acc >= all * 0.5) { start = d; break; } }
     start = Math.max(start, today - 14);
@@ -2401,7 +2474,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       let c = 0;
       ids.forEach(id => {
         const u = price(id); if (!u) return;
-        let p = u.c;
+        let p = levelOf(id, u);
         if (u.src === "ah" && D < today) { const L = dayList(id); if (L.length) { let b = null; for (const x of L) { if (x[0] <= D) b = x; else break; } p = (b || L[0])[1]; } }
         c += p * amts[id];
       });
@@ -2429,7 +2502,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const lo = Math.min(...tr.pts), hi = Math.max(...tr.pts), X = i => (i * W / (n - 1)).toFixed(1), Y = v => (hi === lo ? H / 2 : 2 + (hi - v) / (hi - lo) * (H - 4)).toFixed(1);
     const svg = '<svg width="' + W + '" height="' + H + '" aria-hidden="true"><path d="' + tr.pts.map((v, i) => (i ? 'L' : 'M') + X(i) + ' ' + Y(v)).join('') + '"/><circle cx="' + X(n - 1) + '" cy="' + Y(tr.pts[n - 1]) + '" r="2.2"/></svg>';
     const when = tr.days >= 7 ? "this week" : "in " + tr.days + " days";
-    return '<span class="ctr ' + k + '" title="This route at each day\'s usual auction house price, after money back' + (S.ahist && Object.keys(S.ahist).length ? ' (older days from your own scans)' : '') + '. ' + (k === "up" ? "Getting dearer" : k === "dn" ? "Getting cheaper" : "About the same") + '.">' + (k === "up" ? "▲ " + r + "% pricier" : k === "dn" ? "▼ " + Math.abs(r) + "% cheaper" : "● same price") + ' <small>' + when.replace("in ", "than ").replace("this week", "than a week ago").replace(/days$/, "days ago") + '</small>' + svg + '</span>';
+    return '<span class="ctr ' + k + '" title="This route at each day\'s usual auction house price, after money back' + (S.ahist && Object.keys(S.ahist).length ? ' (older days from your own scans)' : '') + '. ' + (k === "up" ? "Getting dearer" : k === "dn" ? "Getting cheaper" : "About the same") + '.">' + (k === "up" ? "▲ " + r + "% pricier" : k === "dn" ? "▼ " + Math.abs(r) + "% cheaper" : "● same price") + ' <small>' + (k === "flat" ? "as " : "than ") + when.replace("in ", "").replace("this week", "a week ago").replace(/days$/, "days ago") + '</small>' + svg + '</span>';
   }
   // ---------- next week: four signs, combined (Jun, 28 Nov: "compare what each does well and get the best version") ----------
   // prices   our hourly auction house data: usual price now vs up to 7 days ago. What really happened; keeps going for a while.
@@ -2445,7 +2518,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     if (HIST && HIST.items[id]) {
       const today = HIST.today, D = HIST.items[id].filter(d => d[0] >= (HIST.first || 0));
       const past = dayList(id).filter(d => d[0] >= today - 7);
-      if (past.length >= 2) { const ref = past[0], ch = (u.c - ref[1]) / ref[1]; s.prices = clamp1(ch / 0.15); why.prices = "price " + (ch >= 0 ? "+" : "") + Math.round(ch * 100) + "% in " + (today - ref[0]) + " days"; }
+      if (past.length >= 2) { const ref = past[0], ch = (levelOf(id, u) - ref[1]) / ref[1]; s.prices = clamp1(ch / 0.15); why.prices = "price " + (ch >= 0 ? "+" : "") + Math.round(ch * 100) + "% in " + (today - ref[0]) + " days"; }
       const T = D.filter(d => d[6] > 0).slice(-8), Ls = D.filter(d => d[0] < today && d[3] > 0).slice(-7);
       if (T.length >= 3 && Ls.length >= 2) {
         const dD = Math.log(T[T.length - 1][6] / T[0][6]), dS = Math.log(Ls[Ls.length - 1][3] / Ls[0][3]);
@@ -2462,7 +2535,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const need = shopping(pl, prof), agg = {}, wsum = {}, mats = [];
     let all = 0;
     for (const id in need) {
-      const u = price(id); if (!u || u.src !== "ah") continue;
+      const u = pl.m.price(id); if (!u || u.src !== "ah") continue;
       const c = u.c * need[id].q, g = matSigns(id); if (!g || !(c > 0)) continue;
       all += c; mats.push({ id, c, g });
       for (const k in g.s) { agg[k] = (agg[k] || 0) + g.s[k] * c; wsum[k] = (wsum[k] || 0) + c; }
@@ -2677,11 +2750,11 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       out.set(sg, Object.entries(need).map(([id, q]) => {
         const want = Math.ceil(q - 1e-6), have = Math.max(0, Math.min(own[id] || 0, want)); own[id] = (own[id] || 0) - have;
         const qe = q / k;   // expected amount (the "By skill range" blocks add their own spare)
-        const u = price(id); return { id, want, have, buy: want - have, u, c: u ? u.c * (want - have) : 0, q: qe, v: sg.crafts > 0 ? (qe / sg.crafts) * (qe / sg.crafts) * (sg.var || 0) : 0 };
+        const u = m.price(id); return { id, want, have, buy: want - have, u, c: u ? u.c * (want - have) : 0, q: qe, v: sg.crafts > 0 ? (qe / sg.crafts) * (qe / sg.crafts) * (sg.var || 0) : 0 };
       }).sort((a, b) => b.c - a.c)
         // bolts (and other made parts) from your bags or bank: nothing to buy, but the step says so
-        .concat(Object.entries(mine).map(([id, q]) => { const n = Math.round(q); return { id, want: n, have: n, buy: 0, u: price(id), c: 0, part: true }; }).filter(x => x.have > 0))
-        .concat(Object.entries(early).map(([id, q]) => { const n = Math.round(q); return { id, want: n, have: 0, buy: 0, u: price(id), c: 0, part: true, early: n }; }).filter(x => x.early > 0)));
+        .concat(Object.entries(mine).map(([id, q]) => { const n = Math.round(q); return { id, want: n, have: n, buy: 0, u: m.price(id), c: 0, part: true }; }).filter(x => x.have > 0))
+        .concat(Object.entries(early).map(([id, q]) => { const n = Math.round(q); return { id, want: n, have: 0, buy: 0, u: m.price(id), c: 0, part: true, early: n }; }).filter(x => x.early > 0)));
     });
     return out;
   }
@@ -2929,7 +3002,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     for (const id in bolts) { const fr = bolts[id].from, c0 = (fr.find(([c]) => !bolts[c]) || fr[0])[0]; (boltsOf[c0] || (boltsOf[c0] = [])).push(id); if (!need[c0] && !bolts[c0]) need[c0] = { q: 0, safe: 0 };
       fr.forEach(([c, k]) => { if (need[c] && !bolts[c]) need[c].q += (bolts[id].make - bolts[id].raw) * k; }); }
     // Buy = need + one spare for the whole list (enough 9 times out of 10) - what you have
-    const rows = Object.entries(need).map(([id, n]) => { const u = price(id), hv = S.useHave ? (+S.have[id] || 0) : 0, base = Math.ceil(n.q - 0.05), spare = n.q > 0.05 ? Math.max(0, Math.ceil(n.q + 1.2816 * Math.sqrt(n.v || 0) - 0.05) - base) : 0, buy = Math.max(0, base + spare - hv);
+    const rows = Object.entries(need).map(([id, n]) => { const u = pl.m.price(id), hv = S.useHave ? (+S.have[id] || 0) : 0, base = Math.ceil(n.q - 0.05), spare = n.q > 0.05 ? Math.max(0, Math.ceil(n.q + 1.2816 * Math.sqrt(n.v || 0) - 0.05) - base) : 0, buy = Math.max(0, base + spare - hv);
       return { id, n, u, spare, b: { buy, c: u ? u.c * buy : 0 } }; }).sort((a, b) => b.b.c - a.b.c || (b.u ? b.u.c * b.n.q : 0) - (a.u ? a.u.c * a.n.q : 0));
     // right under the cloth, same columns: "↳ Bolt of Silk Cloth | 114 | [130] | ✓ enough" (or "make 16")
     // the cloth row's spare, turned into bolts: "324 / +72 spare" over "make 81 / +18 spare"
@@ -2946,11 +3019,10 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     rows.forEach(({ id, n, u, b, spare }) => {
       const hv = S.useHave ? (+S.have[id] || 0) : 0, used = Math.min(hv, n.q), buy = b.buy;
       const c = u ? b.c : null; if (c) tot += c; if (u) ownTot += u.c * used;
-      // what buying them all right now costs, cheapest listings first (site.js wsBuy, Blizzard's hourly data)
-      const all = u && u.src === "ah" && buy > 0 && window.wsBuy ? wsBuy(id, buy) : null;
-      const allTxt = !all ? "" : all.got < buy ? '<div class="muted allnow" title="Listed on the auction house right now">only ' + fmtN(all.got) + ' listed</div>'
-        : all.cost > c * 1.05 ? '<div class="muted allnow" title="Buying all ' + fmtN(buy) + ' right now, cheapest listings first. The cheap ones run out.">all now: ' + coin(all.cost) + '</div>' : "";
-      (boltsOf[id] || []).forEach(bid => { const bu = price(bid); if (bu) ownTot += bu.c * bolts[bid].have; });
+      // the cost is what all of them cost, cheapest listings first (price by amount): fewer listed than you need is worth a word
+      const bk = u && u.src === "ah" && buy > 0 && window.wsBook && wsBook(), nl = bk && bk.items[id] ? bk.items[id][1] : Infinity;
+      const allTxt = nl < buy ? '<div class="muted allnow" title="Listed on the auction house right now">only ' + fmtN(nl) + ' listed</div>' : "";
+      (boltsOf[id] || []).forEach(bid => { const bu = pl.m.price(bid); if (bu) ownTot += bu.c * bolts[bid].have; });
       h += '<tr' + (buy === 0 ? ' class="covered"' : '') + '><td>' + (NOPAGE[id] ? '<span class="matl">' : '<a class="matl" href="/item/' + id + '">') + icon(itemIcon(id), "sm") + esc(itemName(id)) + (NOPAGE[id] ? '</span>' : '</a>') + '' + (buy > 0 ? limitTip(pl.m, id, makes) : '') + '</td><td class="r num">' + fmtN(Math.ceil(n.q - 0.05)) + '</td>' +
         '<td class="r"><input class="price-in have-in' + (S.have[id] > 0 ? " set" : "") + '" type="number" min="0" step="1" data-id="' + id + '" value="' + (S.have[id] > 0 ? S.have[id] : "") + '" placeholder="0" aria-label="How many ' + esc(itemName(id)) + ' you have"' + (S.useHave ? "" : " disabled") + '></td><td class="r num">' + (buy ? fmtN(buy) + (spare > 0 && buy >= spare ? '<div class="muted spare" title="Extra for bad luck: with it, the whole list is enough 9 times out of 10">+' + fmtN(spare) + ' spare</div>' : '') : '<span class="muted">none</span>') + '</td>' +
         '<td>' + (u ? '<span class="srcb ' + u.src + '">' + ({ ah: GI('ah') + "AH", vendor: GI('vendor') + "Vendor", est: "est", you: "You", craft: "Craft" }[u.src]) + '</span>' : "") + '</td>' +
@@ -2969,10 +3041,10 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       const g = {}, a = {}; let c = 0;
       pl.segs.forEach(sg => { if (sg.from < lo || sg.from >= hi) return; (stepBuy.get(sg) || []).forEach(x => { if (x.part) return; const s = g[x.id] || (g[x.id] = { q: 0, v: 0, have: 0 }); s.q += x.q || 0; s.v += x.v || 0; s.have += x.have; }); });
       // need in this block + one spare for the block, minus what you have
-      for (const id in g) { const s = g[id], n = Math.max(0, Math.ceil(s.q + 1.2816 * Math.sqrt(s.v) - 0.05) - s.have); if (n > 0) { a[id] = n; const u = price(id); c += u ? u.c * n : 0; } }
+      for (const id in g) { const s = g[id], n = Math.max(0, Math.ceil(s.q + 1.2816 * Math.sqrt(s.v) - 0.05) - s.have); if (n > 0) { a[id] = n; const u = pl.m.price(id); c += u ? u.c * n : 0; } }
       const ids = Object.keys(a); if (!ids.length) return;
       blocks.push('<div class="rg"><div class="rgh"><b>Skill ' + Math.max(lo, pl.from) + '–' + Math.min(hi, pl.to) + '</b><span>' + coin(c) + '</span></div><ul>' +
-        ids.sort((x, y) => a[y] - a[x]).map(id => { const u = price(id); return '<li>' + icon(itemIcon(id), "sm") + '<span>' + fmtN(a[id]) + '× ' + esc(itemName(id)) + '</span>' +
+        ids.sort((x, y) => a[y] - a[x]).map(id => { const u = pl.m.price(id); return '<li>' + icon(itemIcon(id), "sm") + '<span>' + fmtN(a[id]) + '× ' + esc(itemName(id)) + '</span>' +
           (u && u.src === "vendor" ? '<span class="srcb vendor" title="Sold by a supplies vendor: cheaper than the auction house">' + GI('vendor') + 'Vendor</span>' : '') + '</li>'; }).join('') + '</ul></div>');
     });
     $("shopRanges").innerHTML = blocks.length > 1 ? '<h3 class="rgt">By skill range</h3><p class="hint" style="margin:0 0 6px">Buy one block at a time. <span class="srcb vendor" title="Thread, dye, Mote of Magic, vials: the supplies vendor next to the trainer, not the auction house">' + GI('vendor') + 'Vendor</span> = supplies vendor by the trainer.</p><div class="rgs">' + blocks.join('') + '</div>' : '';
@@ -3075,12 +3147,12 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const eNeed = shopping(e, "enchanting");
     Object.entries(eNeed).forEach(([id, n]) => used[id] = n.q);
     const ids = [...new Set([...Object.keys(made), ...Object.keys(used).filter(id => made[id] !== undefined || /Dust|Essence|Shard/.test(itemName(id)))])];
-    ids.sort((a, b) => (used[b] || 0) * ((price(b) || { c: 0 }).c) - (used[a] || 0) * ((price(a) || { c: 0 }).c));
+    ids.sort((a, b) => (used[b] || 0) * ((e.m.price(b) || { c: 0 }).c) - (used[a] || 0) * ((e.m.price(a) || { c: 0 }).c));
     let saved = 0;
-    ids.forEach(id => { const u = price(id); if (u) saved += Math.min(made[id] || 0, used[id] || 0) * u.c; });
+    ids.forEach(id => { const u = e.m.price(id); if (u) saved += Math.min(made[id] || 0, used[id] || 0) * u.c; });
     let h = '<p class="muted small">Disenchant your <b style="color:var(--ink)">' + fmtN(greens) + '</b> Tailoring greens and blues: saves about ' + coin(saved) + ' on Enchanting.</p>';
     h += '<div class="tblwrap"><table><thead><tr><th>Material</th><th class="r">From disenchanting</th><th class="r">Enchanting route needs</th><th class="r">AH price</th></tr></thead><tbody>';
-    ids.filter(id => (made[id] || 0) >= 0.5 || (used[id] || 0) >= 0.5).forEach(id => { const u = price(id); const mm = made[id] || 0, uu = used[id] || 0; h += '<tr><td>' + (NOPAGE[id] ? '<span class="matl">' : '<a class="matl" href="/item/' + id + '">') + icon(itemIcon(id), "sm") + esc(itemName(id)) + (NOPAGE[id] ? '</span>' : '</a>') + '</td><td class="r num">' + (mm ? fmtN(mm) : "—") + '</td><td class="r num" style="color:' + (uu && mm >= uu ? "var(--good)" : "inherit") + '">' + (uu ? fmtN(uu) : "—") + '</td><td class="r">' + coin(u ? u.c : null) + '</td></tr>'; });
+    ids.filter(id => (made[id] || 0) >= 0.5 || (used[id] || 0) >= 0.5).forEach(id => { const u = e.m.price(id); const mm = made[id] || 0, uu = used[id] || 0; h += '<tr><td>' + (NOPAGE[id] ? '<span class="matl">' : '<a class="matl" href="/item/' + id + '">') + icon(itemIcon(id), "sm") + esc(itemName(id)) + (NOPAGE[id] ? '</span>' : '</a>') + '</td><td class="r num">' + (mm ? fmtN(mm) : "—") + '</td><td class="r num" style="color:' + (uu && mm >= uu ? "var(--good)" : "inherit") + '">' + (uu ? fmtN(uu) : "—") + '</td><td class="r">' + coin(u ? u.c : null) + '</td></tr>'; });
     h += '</tbody></table></div><p class="muted small" title="Disenchanting needs Enchanting about 1 for linen and wool greens, 25-75 silk, 100-150 mageweave, 175-225 runecloth. Blues give shards for late steps and Runed rods.">Level Tailoring first, Enchanting close behind.</p>';
     $("syn").innerHTML = h;
   }
@@ -3114,7 +3186,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     if (typeof MKT === "undefined" || !MKT.refresh || !market || !market.prices) return;
     const p = {}; for (const id in MKT.data.mats) { const q = market.prices[id]; if (q) p[id] = [q[0], q[1]]; }
     MKT.refresh({ scan: market.scan, p });
-    MKT.live(id => { const q = market.prices[id], u = usual7(id); return q && q[0] && u ? (q[0] / u - 1) * 100 : null; });
+    MKT.live(id => { const q = market.prices[id], u = usual7(id); return q && q[0] && u ? ((window.wsLevel && wsLevel(id, null, HIST) || q[0]) / u - 1) * 100 : null; });
   }
   let tagK = "";
   function render() {
@@ -3431,7 +3503,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   window.addEventListener("dragenter", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; drop.style.display = "grid"; } });
   window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) drop.style.display = "none"; });
   window.addEventListener("dragover", e => e.preventDefault());
-  window.addEventListener("ws-ladder", () => render());   // the cheapest listings arrived: "all now" costs in the shopping list
+  window.addEventListener("ws-ladder", () => render());   // the listings arrived: what an amount costs
   window.addEventListener("drop", e => { e.preventDefault(); dragDepth = 0; drop.style.display = "none"; [...((e.dataTransfer && e.dataTransfer.files) || [])].forEach(loadAny); });
   if ($("copyPath")) $("copyPath").onclick = () => {
     const done = ok => { $("copyPath").textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => $("copyPath").textContent = "Copy file path", 2000); };

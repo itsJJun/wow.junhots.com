@@ -8,6 +8,37 @@
     "linkText": "See your route"
   },
   {
+    "date": "2026-12-23",
+    "title": "Flips: how many are worth it, and the gold in all",
+    "text": "The lowest price is only for the first few pieces. Each craft on Flips and deals now goes through the listings from the cheapest up and says how many you can make at a gain and what they bring in all. The best one in all comes first. Where to learn each recipe is now the same as on its recipe page.",
+    "link": "/vendor-flips/",
+    "linkText": "Open Flips and deals"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "One cheap stack no longer turns a plan around",
+    "text": "A plan that needs 4,000 Runecloth used to count all of them at the cheapest one's price. Now every page that adds up materials walks up the listings, and counts the usual price of the last 7 days for what they don't cover. So a big plan like Tailoring can read a little lower than it did last night. Price trends and Wait compare usual prices too.",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "What a profession really costs, in one line",
+    "text": "Profession leveling now says what you spend in all, what you get back by selling, what that makes it cost, and the gold to start with. The numbers add up as you read them.",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Alchemy's route no longer waits for a cooldown",
+    "text": "The plan had you make Transmute: Iron to Gold 187 times, but the game allows it once an hour. Those steps are gone. Recipe pages, Craft finder and Flips now show the game's own cooldown for all 15 crafts that have one.",
+    "link": "/profession-leveling/#alchemy",
+    "linkText": "Open the Alchemy route"
+  },
+  {
     "date": "2026-12-22",
     "kind": "new",
     "title": "Deals that were tested first",
