@@ -1290,6 +1290,8 @@ def check(addon_dir, rep, set_dir=None, svs=(), player=None):
             stop_on_map(tmp, rep, only=name, svs=svs, player=player)
             from first_login import check as FL
             FL.gate(rep, tmp, name)
+            from busy import check as BM
+            BM.gate(rep, tmp, name)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
