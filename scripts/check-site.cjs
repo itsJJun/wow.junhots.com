@@ -1559,7 +1559,7 @@ print(json.dumps([
     const leftBar = () => [...new Set([...document.querySelectorAll('body *')].filter(e => { const c = getComputedStyle(e), L = parseFloat(c.borderLeftWidth), R = parseFloat(c.borderRightWidth);
       if (e.offsetHeight > 8 && e.offsetWidth > 12 && L >= 2 && R < L && c.borderImageSource === 'none' && c.borderLeftStyle !== 'dashed' && !/, 0\)$|transparent/.test(c.borderLeftColor)) return true;
       return /inset/.test(c.boxShadow) && c.boxShadow.split(/,(?![^(]*\))/).some(q => { const l = (q.replace(/(rgba?|color)\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(parseFloat); return /inset/.test(q) && l[0] >= 2 && !l[1]; }); }).map(e => e.tagName.toLowerCase() + '.' + String(e.className.baseVal === undefined ? e.className : e.className.baseVal).split(' ').slice(0, 2).join('.')))];
-    const q = [], off = []; for (const w of [1440, 390]) for (const p of [...pages(), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329']) q.push([p, w]); const n = q.length;
+    const q = [], off = []; for (const w of [1440, 390]) for (const p of [...pages(), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329', 'hunter-guide/?l=42&f=H#gear', 'hunter-guide/?l=42&f=H#pets', 'mage-guide/?l=42&f=H#rotation', 'warlock-guide/#gear']) q.push([p, w]); const n = q.length;   // (guide tabs, 23 Dec: "Best now" had no colour of its own)
     const probe = () => {
     const P = c => { const m = (c.match(/[\d.]+%?/g) || []).map(x => parseFloat(x)); if (/^color\(srgb/.test(c)) return [m[0]*255, m[1]*255, m[2]*255, m[3] === undefined ? 1 : m[3]]; return [m[0], m[1], m[2], m[3] === undefined ? 1 : m[3]]; };
     const over = (a, b) => [0,1,2].map(i => a[i]*a[3] + b[i]*(1-a[3])).concat(1);
@@ -1592,7 +1592,7 @@ print(json.dumps([
       const pl = await pg.evaluate(pills); if (pl.length) off.push('/' + p + ' @' + w + ' pill: ' + pl.slice(0, 4).join(', '));
       if (th !== 'light') off.push('/' + p + ': not in the light theme'); if (k.length) off.push('/' + p + ' @' + w + ': ' + k.slice(0, 4).map(x => x + ' "' + r[x][0] + '" ' + r[x][1]).join(', '));
       await cx.close(); } }));
-    off.length ? off.forEach(x => fail('paleink', x.split(' ')[0].replace(/:$/, ''), x)) : ok('paleink', 'all', n / 2 + ' pages at 1440 and 390 px: every word 3:1 or better');
+    off.length ? off.forEach(x => fail('paleink', x.split(' ')[0].replace(/:$/, ''), x)) : ok('paleink', 'all', n / 2 + ' pages and guide tabs at 1440 and 390 px: every word 3:1 or better');
   }
 
   // ---- stepring: Tab onto a class guide's level number draws the focus ring round the whole minus/number/plus control (22 Dec) ----
@@ -3171,6 +3171,13 @@ print(json.dumps([
     const past = await pg.evaluate(() => { const r = [...document.querySelectorAll('#cg-gear .cg-r')], X = e => Math.round(e.getBoundingClientRect().left);
       return { n: r.length, faint: [...document.querySelectorAll('.past, .done')].filter(e => +getComputedStyle(e).opacity < .7).length, off: r.filter(e => X(e.querySelector('.x')) !== X(e.querySelector('h3'))).length }; });
     past.n && !past.faint && !past.off ? ok('cguide', `/${cls}/#gear (phone)`, `${past.n} weapons, the earlier ones easy to read, numbers under the name`) : fail('cguide', `/${cls}/#gear (phone)`, JSON.stringify(past));
+    // (23 Dec) the 51 steps of the level strip stand side by side: on touch each was 40 px wide and lay over the next five; words 10 px from a row's icon
+    const strip = await pg.context().browser().newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }).then(c => c.newPage());
+    await strip.goto(BASE + `${cls}/?l=42&f=H#talents`, { waitUntil: 'load' }); await strip.waitForSelector('.cg-road button', { timeout: 10000 });
+    const sr = await strip.evaluate(() => { const B = [...document.querySelectorAll('.cg-road button')].map(e => e.getBoundingClientRect()), r = document.querySelector('.cg-st');
+      return { n: B.length, over: B.filter((b, i) => i && b.left < B[i - 1].right - .5).length, gap: Math.round(r.querySelector('h3').getBoundingClientRect().left - r.querySelector('img').getBoundingClientRect().right) }; });
+    await strip.context().close();
+    sr.n === 51 && !sr.over && sr.gap >= 9 ? ok('cguide', `/${cls}/#talents (phone)`, '51 level steps side by side, words 10 px from the icon') : fail('cguide', `/${cls}/#talents (phone)`, JSON.stringify(sr));
     !wide.length ? ok('cguide', `/${cls}/ (phone)`, 'every tab fits a 390px phone') : fail('cguide', `/${cls}/ (phone)`, 'too wide: ' + wide.join(', '));
     await pg.context().close();
   }

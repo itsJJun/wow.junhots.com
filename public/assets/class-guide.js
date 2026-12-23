@@ -278,7 +278,7 @@
     var ranks = ['bite', 'claw', 'dash', 'dive'].map(function (k) {
       var a = AB[k]; if (!a) return ''; var cur = petRank(k, L).c;
       return '<div class="cg-tr"><span class="lv">' + img(a[2], 'm') + '</span><div><h3>' + esc(a[1]) + '</h3><div class="cg-chips" style="margin-top:3px">' + a[3].map(function (r, i) {
-        var t = teacher(r); return '<span' + (!t ? ' style="opacity:.4;border-style:dashed"' : i === cur ? ' style="border-color:var(--gold)"' : r[0] > L ? ' style="opacity:.55"' : '') + tipA(a[1] + ' ' + (i + 1), 'Pet level ' + r[0], r[1], t ? 'Tame ' + t[0] + ' (level ' + t[1] + (t[2] > t[1] ? '–' + t[2] : '') + ', ' + t[3] + ')' : 'No beast in our beast list knows this rank.') + '>' + (i + 1) + ' <em>lvl ' + r[0] + '</em></span>';
+        var t = teacher(r); return '<span class="rkn' + (!t ? ' no' : i === cur ? ' cur' : r[0] > L ? ' lat' : '') + '"' + tipA(a[1] + ' ' + (i + 1), 'Pet level ' + r[0], r[1], t ? 'Tame ' + t[0] + ' (level ' + t[1] + (t[2] > t[1] ? '–' + t[2] : '') + ', ' + t[3] + ')' : 'No beast in our beast list knows this rank.') + '>' + (i + 1) + ' <em>lvl ' + r[0] + '</em></span>';
       }).join('') + '</div></div></div>';
     }).join('');
     el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('ability_hunter_beasttaming', '') + 'Your pet</h2><a class="mut" href="/hunter-pets/">Every tameable beast and where it is →</a></div>' +
