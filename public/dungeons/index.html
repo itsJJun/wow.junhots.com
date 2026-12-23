@@ -914,7 +914,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <div id="quests" class="ql2"></div>
 </section>
 
-<footer>Bosses, drops, quests and boss spots: the Dungeon Journal addon (by Exehn). Lower Blackrock Spire's boss spots and the map file list: <a href="https://github.com/openmap-world/openmap" target="_blank" rel="noopener">OpenMap</a> (MIT license). Maps and boss pictures: Blizzard's own dungeon maps and Dungeon Journal portraits, from the game's files. The nine new Forever dungeons have no map in the game: those pictures are the ground itself, seen from above. Upgrades for your spec: the same scoring as the <a href="/level-route/">Level 1-60 route</a> and Gear upgrades.</footer>
+<footer>Bosses, drops, quests and boss spots: the Dungeon Journal addon (by Exehn). Lower Blackrock Spire's boss spots and the map file list: <a href="https://github.com/openmap-world/openmap" target="_blank" rel="noopener">OpenMap</a> (MIT license). Maps and boss pictures: Blizzard's own dungeon maps and Dungeon Journal portraits, from the game's files. The nine new Forever dungeons have no map in the game: those pictures are the ground itself, seen from above, and the four boss spots in City of Dalaran come from <a href="https://github.com/Questie/Questie" target="_blank" rel="noopener">Questie</a> (GPL). Upgrades for your spec: the same scoring as the <a href="/level-route/">Level 1-60 route</a> and Gear upgrades.</footer>
 </div>
 <script>
 /* Dungeon map with numbered boss spots. Shared by the Dungeons page and the Level route (both inline this file).
@@ -929,8 +929,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   };
   window.DGMap = function (el, d, base, opt) {
     opt = opt || {};
-    var nums = DGNum(d), fl = d.fl && d.fl.length ? d.fl : d.ov ? [].concat(d.ov) : [], sel = -1;   // ov: the ground seen from above, no boss spots known
-    var cur = Math.max(0, (d.b.filter(function (b) { return b.p; })[0] || { p: [1] }).p[0] - 1);   // open on the first boss's floor
+    var nums = DGNum(d), fl = d.fl && d.fl.length ? d.fl : d.ov ? [].concat(d.ov) : [], sel = -1;   // ov: the ground seen from above, few boss spots known
+    var cur = d.ov ? 0 : Math.max(0, (d.b.filter(function (b) { return b.p; })[0] || { p: [1] }).p[0] - 1);   // open on the first boss's floor (a new dungeon: where you come in)
     if (!fl.length) { el.innerHTML = ''; return { show: function () {} }; }
     var floorOf = function (i) { var b = d.b[i]; return b && b.p ? b.p[0] - 1 : -1; };
     function draw() {
@@ -1211,7 +1211,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var hasPt = d.b.some(function (b) { return b.pt; });
     var pic = function (b) { return !hasPt ? '' : b.pt ? '<img class="bp" src="/dungeons/boss/' + b.pt + '.webp" alt="" width="64" height="32" loading="lazy">'
       : '<span class="bp" aria-hidden="true"></span>'; };
-    $('bossSum').textContent = d.fl.length ? '' : d.ov ? 'not marked on the map yet' : 'no map yet for this Forever dungeon';
+    $('bossSum').textContent = d.fl.length ? '' : d.ov ? (function (k, n) { return k ? k + ' of ' + n + ' marked on the map' : 'not marked on the map yet'; })(d.b.filter(function (b) { return b.p; }).length, d.b.filter(function (b) { return !b.tr; }).length) : 'no map yet for this Forever dungeon';
     $('bosses').innerHTML = d.b.map(function (b, i) {
       var u = b.l.filter(function (x) { return upIds[x[0]]; }).length; nUp += u;
       var wn = b.l.filter(function (x) { return needOf(x[0]); }).length;

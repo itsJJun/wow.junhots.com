@@ -8,6 +8,9 @@
 - level 9999 is the quest data's word for "not known" (the game shows a skull): no level. Quests too (what to kill or collect).
 - a place for monsters and chests the quest data has none for, from where Classic (CMaNGOS) puts them: the dungeon, or outdoors the zone of the
   nearest place that is known. places.json = {"n": {monster: zone}, "o": {chest: zone}, "x": [chests that stand nowhere]}
+- the nine new Forever dungeons: a monster stands in the one whose own drops it has (two or more that no other dungeon has, or it is one of its
+  bosses): "f" in places.json, made by --dungeons from public/dungeons/data/dungeons.json and the item pages. Checked on 23 Dec: every such monster
+  whose place was known already stood there or in the zone around it. The older dungeons are left alone (their drops are shared too much)
 - a chance of 0 is none: Classic's list of that boss adds up to 100% without it, so "<0.1%" was wrong (Band of Unnatural Forces, Mind Quickening Gem)
 - a monster with no place goes when one with the same name has a place; a Classic chest that stands nowhere goes when anything else is left"""
 import collections, glob, gzip, json, os, re, sys
@@ -69,6 +72,23 @@ def table(sqlgz, ui, qdb):
     return out
 
 
+def new_dungeons():
+    D = json.load(open(os.path.join(PUB, 'dungeons/data/dungeons.json'), encoding='utf-8'))['d']; own, boss = collections.defaultdict(set), {}
+    for d in D:
+        for b in d['b']:
+            for l in b['l']: own[l[0]].add(d['n'])
+            for i in b.get('id') or []: boss[i] = d['n']
+    new = {d['n'] for d in D if d.get('ov')}; mon = collections.defaultdict(collections.Counter); out = {}
+    for f in shards('item'):
+        for k, x in json.load(open(f, encoding='utf-8')).items():
+            for r in (x.get('src') or {}).get('d') or []:
+                o = own.get(int(k), ()); mon[r[0]][next(iter(o)) if len(o) == 1 else ''] += 1
+    for e, c in mon.items():
+        c = [(n, v) for v, n in c.items() if v]; d = boss.get(e) or (c[0][1] if len(c) == 1 and c[0][0] > 1 else '')
+        if d in new: out[e] = d
+    return dict(sorted(out.items()))
+
+
 def tidy(s, P):
     """the rows of one item (src) or recipe (how): True when something changed"""
     was = json.dumps(s)
@@ -78,6 +98,7 @@ def tidy(s, P):
             if r[2] == '9999': r[2] = ''
             if r[7] == 0: r[7] = None
             if not r[4]: r[4] = P['n'].get(str(r[0]), '')
+            if str(r[0]) in P['f']: r[4] = P['f'][str(r[0])]
         there = {r[1] for r in s[k] if r[4]}; left = [r for r in s[k] if r[4] or r[1] not in there]
         if len(left) < len(s[k]): s[n] = max(len(left), s.get(n, len(s[k])) - len(s[k]) + len(left)); s[k] = left
     if s.get('o'):
@@ -114,6 +135,8 @@ def main(write):
                 for r in o.get('src') or []:
                     if r.get('lv') == '9999': r['lv'] = ''; n += 1; bad.append('quest ' + i)
         if n: save(f, d)
+    new = {str(k): v for k, v in new_dungeons().items()}
+    if new != P['f']: bad += ['a monster of a new dungeon: run --dungeons (%s)' % ', '.join(sorted(k for k in new.keys() | P['f'].keys() if new.get(k) != P['f'].get(k))[:5])]
     print('%d pages with a row to tidy%s' % (len(bad), '' if write else ' ' + ', '.join(bad[:8]) if bad else ''))
     return not bad
 
@@ -121,6 +144,9 @@ def main(write):
 if __name__ == '__main__':
     if '--table' in sys.argv:
         a = sys.argv[sys.argv.index('--table') + 1:]; t = table(*a[:3]); json.dump(t, open(DATA, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-        print({k: len(v) for k, v in t.items()})
+        print({k: len(v) for k, v in t.items()}, 'now run --dungeons')
+    elif '--dungeons' in sys.argv:
+        t = json.load(open(DATA, encoding='utf-8')); t['f'] = new_dungeons(); json.dump(t, open(DATA, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        print(collections.Counter(t['f'].values()))
     elif '--check' in sys.argv: sys.exit(0 if main(False) else 1)
     else: main(True)

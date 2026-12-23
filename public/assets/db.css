@@ -231,7 +231,7 @@ html.ws-site[data-theme="light"] .hd-la.q1t, html.ws-site[data-theme="light"] .h
 #hdPrice:empty { display: none; }
 .hd-from { margin-left: 12px; padding-left: 14px; border-left: 1px solid var(--hrule); }
 .hd-mk { flex: none; min-width: 64px; text-align: right; font-size: 12.5px; } .hd-mk:empty { display: none; }
-@media (max-width: 760px) { .hd-drop .hd-lvt { display: none; } }
+@media (max-width: 760px) { .hd-drop .hd-lvt, .hd-boss .hd-lvt, .hd-boss .hd-pc i { display: none; } .hd-boss .hd-rows .hd-pc, .hd-boss .hd-rows .hd-pc.none { min-width: 40px; } .hd-boss .hd-pc:has(> i) { grid-template-columns: minmax(40px, auto); } }
 /* board review 5 Dec: columns never overflow, the game's own tooltip look, plain words for Classic numbers, make it yourself */
 .hd-grid > .hd-box, .hd-box > * { min-width: 0; }
 .hd-rows li { overflow: hidden; }
