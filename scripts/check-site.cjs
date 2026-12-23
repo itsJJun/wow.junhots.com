@@ -4272,6 +4272,19 @@ print(json.dumps([
     pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
+  // ---- dunstart: a first visit to Dungeons opens on a dungeon of your route, for both sides (23 Dec: an Orc saw Hall of Thanes under Ironforge, "Not on your route", no map) ----
+  { const got = {};
+    for (const [race, cls] of [['', ''], ['human', 'mage'], ['troll', 'priest']]) { const pg = await newPage(); if (race) await pg.addInitScript(([race, cls]) => localStorage.setItem('wf-char', JSON.stringify({ race, cls })), [race, cls]);
+      await pg.goto(BASE + 'dungeons/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => (document.getElementById('dans') || {}).textContent), 12000); await pg.waitForTimeout(400);
+      got[race || 'nobody'] = await pg.evaluate(() => (/On your route/.test(document.getElementById('dhead').textContent) ? '' : 'NOT ON ROUTE ') + location.hash); await pg.context().close(); }
+    // on phones every dungeon's name keeps its room beside the icon, also with "On your route at level 12" (one letter a line until 23 Dec)
+    for (const w of [320, 390, 430, 820]) { const pg = await newPage({ viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true }); await pg.goto(BASE + 'dungeons/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => (document.getElementById('dans') || {}).textContent), 12000);
+      const r = await pg.evaluate(async () => { const out = [], s = [...document.querySelectorAll('select')].find(x => x.options.length > 20 && x.offsetWidth); if (!s) return ['no list of dungeons'];
+        for (const o of [...s.options]) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(f => requestAnimationFrame(f)); const n = document.querySelector('.dhead .dname'); if (n.offsetWidth < 180 || n.offsetHeight > 62) out.push(n.textContent + ' ' + n.offsetWidth + 'x' + n.offsetHeight); } return out; });
+      r.push(...await pg.evaluate(() => { const P = [...document.querySelectorAll('.dgm-pin')].map(e => e.getBoundingClientRect()); return P.some((a, i) => P.some((b, j) => j > i && Math.min(a.right, b.right) - Math.max(a.left, b.left) > a.width * .55 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > a.height * .55)) ? ['one boss pin covers another'] : []; }));
+      if (r.length) got[w + ' px'] = 'NOT ROOM: ' + r.slice(0, 4).join(', '); await pg.context().close(); }
+    /NOT|:""/.test(JSON.stringify(got)) ? fail('dunstart', '/dungeons/', JSON.stringify(got)) : ok('dunstart', '/dungeons/', 'opens on your route: ' + JSON.stringify(got)); }
+
   // ---- craftcols: Craft finder's coins stand under each other and the recipes keep room for their names (23 Dec: one row's "no price: Core Leather, Bloodvine" took 67 px from every name) ----
   { const pg = await newPage(); await pg.goto(BASE + 'tailoring-finder/', { waitUntil: 'load' });
     const px = await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows > tr.rec .mg').length > 20), 10000), bad = [];
@@ -4279,6 +4292,8 @@ print(json.dumps([
       bad.push(...await pg.evaluate(w => { const e = {}, out = [], col = [...document.querySelectorAll('#rows > tr.rec')].slice(0, 60);
         col.forEach(r => [2, 3, 4].forEach(i => { const m = r.cells[i] && r.cells[i].querySelector('.mg'); if (m && m.offsetWidth) (e[i] = e[i] || new Set()).add(Math.round(m.getBoundingClientRect().right)); }));
         Object.keys(e).forEach(i => { if (Math.max(...e[i]) - Math.min(...e[i]) > 1) out.push(w + ' px: column ' + i + ' ends at ' + [...e[i]].join(', ')); });
+        document.querySelectorAll('#rows .rfact').forEach(f => { if (/^\s*·/.test(f.textContent) || [...f.querySelectorAll('span')].some(x => x.getClientRects().length > 1)) out.push(w + ' px: "' + f.textContent + '" breaks'); });
+        document.querySelectorAll('#rows > tr.rec').forEach(r => { if (!r.querySelector('img.ricon')) out.push('no icon: ' + r.querySelector('.rname').textContent); });
         if (col[0].cells[1].offsetWidth < 200) out.push(w + ' px: names have ' + col[0].cells[1].offsetWidth + ' px'); return out; }, w)); }
     bad.length ? fail('craftcols', '/tailoring-finder/', bad.join('; ')) : ok('craftcols', '/tailoring-finder/', px ? 'coins stand under each other, names have room' : 'no prices here, nothing to line up'); await pg.context().close(); }
 
