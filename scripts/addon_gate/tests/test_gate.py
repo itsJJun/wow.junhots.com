@@ -1245,19 +1245,29 @@ def busy_cases(root):
         ('bm_twice', at('JunhotsBmA', 'PLAYER_LOGIN', free + words('Kolkar Leaders')),
          at('JunhotsBmB', 'PLAYER_LOGIN', free.replace('160', '370') + words('Kolkar Leaders')), '', '[twice JunhotsBmA JunhotsBmB]'),
         ('bm_error', 'local e = CreateFrame("Frame"); e:RegisterEvent("MAIL_SHOW"); e:SetScript("OnEvent", function() if GetNumGuildMembersNo.x then end end)\n', '', '', 'busy moments: LUA MAIL_SHOW JunhotsBmA'),
+        # the first ten minutes: a window that comes up at your death must go when you live again
+        ('bm_stays', at('JunhotsBmA', 'PLAYER_DEAD', free.replace('160, -120', '20, -5') + words('Way to body')), '', '', '[stays JunhotsBmAWin]', 'orc'),
+        ('bm_goes', at('JunhotsBmA', 'PLAYER_DEAD', free.replace('160, -120', '20, -5') + words('Way to body') + 'f:RegisterEvent("PLAYER_UNGHOST"); f:SetScript("OnEvent", f.Hide)'), '', '', None, 'orc'),
+        # a fault that names another addon only, but this one has to fix it
+        ('bm_owner', '', trainer(-60).replace('BmA', 'BmB'), over.replace('BmA', 'BmB') + ' | JunhotsBmA | 1\n', 'it was to be gone by JunhotsBmA 1'),
+        # the evening at 60 starts with what the evening before saved
+        ('bm_evening', 'local e = CreateFrame("Frame"); e:RegisterEvent("PLAYER_LOGIN"); e:SetScript("OnEvent", function()\n'
+         'if not JunhotsBmADB then JunhotsBmADB = { seen = true } return end\n'
+         'local f = CreateFrame("Frame", "JunhotsBmAWin", UIParent); f:SetSize(100, 60); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Welcome back') + ' end)\n',
+         '', '', '[off JunhotsBmAWin]', 'warrior'),
     ]
     bad = 0
-    for name, a, b, known, want in cases:
+    for name, a, b, known, want, *walk in cases:
         sd = os.path.join(root, name)
         os.makedirs(sd)
-        make(sd, 'JunhotsBmA', {'Core.lua': a})
+        make(sd, 'JunhotsBmA', {'Core.lua': a, '_toc_head': '## SavedVariables: JunhotsBmADB'})
         make(sd, 'JunhotsBmB', {'Core.lua': b})
         kf = os.path.join(root, name + '-known.txt')
         with open(kf, 'w') as f:
             f.write(known)
         # (its own view alone: gate.py --set hands it the same folder and a report)
         p = subprocess.run([sys.executable, '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); from gate import Report; from busy import check\n'
-                            'r = Report("JunhotsBmA"); check.gate(r, sys.argv[2], "JunhotsBmA"); print(json.dumps(r.errors))', os.path.dirname(GATE), sd],
+                            'r = Report("JunhotsBmA"); check.gate(r, sys.argv[2], "JunhotsBmA", sys.argv[3:]); print(json.dumps(r.errors))', os.path.dirname(GATE), sd] + walk,
                            capture_output=True, text=True, env=dict(os.environ, JUNHOTS_BUSY_KNOWN=kf))
         try:
             errs = json.loads(p.stdout)
@@ -1266,6 +1276,25 @@ def busy_cases(root):
         ok = not errs if want is None else any(want in e for e in errs) and len(errs) == 1
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n' + '\n'.join(errs)))
         bad += not ok
+    # all five walks for the addons that lead the player, one for the others
+    sys.path.insert(0, os.path.dirname(HERE))
+    from busy import check as BC
+    from gate import Report
+    asked, real = [], BC.Played
+
+    class Quiet:
+        found, broken, errors, moments = {}, [], [], 0
+
+        def __init__(self, set_dir, walks): asked.append(tuple(walks))
+    BC.Played = Quiet
+    try:
+        for n in ('JunhotsGuide', 'JunhotsTweaks'):
+            BC.gate(Report(n), root, n)
+    finally:
+        BC.Played = real
+    ok = asked == [('busy', 'orc', 'human', 'warrior', 'priest'), ('busy',)]
+    print(('ok  ' if ok else 'FAIL') + ' bm_walks' + ('' if ok else f' {asked}'))
+    bad += not ok
     # and gate.py really runs it
     p = subprocess.run([sys.executable, GATE, os.path.join(root, 'bm_over', 'JunhotsBmA'), '--set', os.path.join(root, 'bm_over')], capture_output=True, text=True,
                        env=dict(os.environ, JUNHOTS_BUSY_KNOWN=os.path.join(root, 'bm_over-known.txt')))
@@ -1310,7 +1339,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 12
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 17
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

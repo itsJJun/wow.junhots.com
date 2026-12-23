@@ -135,7 +135,7 @@ def gate(rep, set_dir, name):
         rep.warn(f'first login: {KNOWN}: "{ln}" needs its addon and version')
     found = {}
     for s, k, t in play(set_dir):
-        if k == 'broken' or re.search(r'(?<![A-Za-z])' + re.escape(name), t):
+        if k == 'broken' or re.search(r'(?<![A-Za-z])' + re.escape(name), t) or known.get(t, ('',))[0] == name:   # (or it has to fix it)
             found.setdefault((k, t), []).append(s)
     for (k, t), scenes in sorted(found.items()):
         text = f'first login ({", ".join(scenes)}): {t}' + (f' {WORDS[k]}' if k in ('over', 'one spot') else '' if k in ('chat', 'broken', 'LUA') else f' ({k} by itself)')

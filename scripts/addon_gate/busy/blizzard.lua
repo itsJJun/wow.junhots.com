@@ -148,9 +148,11 @@ G.GetMerchantItemLink = function(i) return AT.vendor and SELL[i] and link(SELL[i
 G.GetMerchantItemID = function(i) return AT.vendor and SELL[i] or nil end
 G.C_MerchantFrame = { GetItemInfo = function(i) local d = AT.vendor and IT[SELL[i]]; if not d then return nil end; return { name = d[1], texture = 134400, price = d[7] * 4, stackCount = 1, numAvailable = -1, isPurchasable = true, isUsable = true, hasExtendedCost = false } end, GetNumJunkItems = function() return 2 end }
 G.CanMerchantRepair = function() return true end; G.GetRepairAllCost = function() return 1840, true end
+GAME.BAG, GAME.IT = BAG, IT
 -- a trainer: Shadow Bolt 4, Corruption 3 ... (class) or recipes (profession)
 local TR = { class = { { "Immolate", "Rank 3", 348, 20, 1100 }, { "Drain Life", "Rank 2", 689, 22, 1500 }, { "Rain of Fire", "Rank 1", 5740, 20, 2000 }, { "Demon Skin", "Rank 2", 696, 20, 2000 } },
   prof = { { "Heavy Woolen Cloak", "", 3844, 0, 400 }, { "Gray Woolen Shirt", "", 2406, 0, 250 }, { "Double-stitched Woolen Shoulders", "", 3848, 0, 450 } } }
+GAME.TR = TR
 G.GetNumTrainerServices = function() return AT.trainer and #TR[AT.trainer] or 0 end
 G.GetTrainerServiceInfo = function(i) local t = AT.trainer and TR[AT.trainer][i]; if t then return t[1], t[4] <= 20 and "available" or "unavailable", 134400, t[4] end end
 G.GetTrainerServiceCost = function(i) local t = AT.trainer and TR[AT.trainer][i]; return t and t[5] or 0, 0, 0 end
@@ -238,7 +240,8 @@ function GAME.LIST()
 end
 -- for a picture: the game's windows as plain outlines with their name
 local NAME = { AuctionHouseFrame = "Auction house (the game's)", MerchantFrame = "Vendor", ClassTrainerFrame = "Trainer", MailFrame = "Mailbox", CharacterFrame = "Character", PlayerSpellsFrame = "Spellbook or talents", ProfessionsFrame = "Profession", WorldMapFrame = "World map",
-  ContainerFrameCombinedBags = "Bags", MinimapCluster = "Minimap", PlayerFrame = "You", TargetFrame = "Your target", PartyFrame = "Group", ChatFrame1 = "Chat", MainActionBar = "Action bar", MicroMenu = "Menu buttons", BuffFrame = "Buffs", PlayerCastingBarFrame = "Cast bar", ObjectiveTrackerFrame = "Quest list" }
+  ContainerFrameCombinedBags = "Bags", MinimapCluster = "Minimap", PlayerFrame = "You", TargetFrame = "Your target", PartyFrame = "Group", ChatFrame1 = "Chat", MainActionBar = "Action bar", MicroMenu = "Menu buttons", BuffFrame = "Buffs", PlayerCastingBarFrame = "Cast bar", ObjectiveTrackerFrame = "Quest list",
+  ZoneTextFrame = "Name of the place", EventToastManagerFrame = "You've reached level 2", StaticPopup1 = "You died: Release Spirit", LootFrame = "Loot", QuestFrame = "Quest" }
 for i = 1, 5 do NAME["ContainerFrame" .. i] = "Bag " .. i end
 function GAME.OUTLINES(on)
   for n, z in pairs(BZ) do
