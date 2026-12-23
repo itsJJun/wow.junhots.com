@@ -1599,7 +1599,7 @@ const MKT = (function () {
     $("profs").innerHTML = PKEYS.map(k => '<button class="chip prof" type="button" data-prof="' + k + '" aria-pressed="' + (k === S.prof) + '">' + (PROFINFO[k] && PROFINFO[k].i ? '<img alt="" src="' + PROFINFO[k].i + '">' : '') + esc(PN(k)) + '</button>').join("");
     $("profs").querySelectorAll("[data-prof]").forEach(b => b.onclick = () => { if (b.dataset.prof === S.prof) return; pickProf(b.dataset.prof); });
     $("tierLab").textContent = PROFS[S.prof].tl;
-    $("q").placeholder = "Search " + profName() + " recipes or materials, " + PROFS[S.prof].eg;
+    $("q").placeholder = matchMedia("(max-width: 640px)").matches ? "Search recipes or materials" : "Search " + profName() + " recipes or materials, " + PROFS[S.prof].eg;
     const t = $("tiers");
     t.innerHTML = TIERS.map(x => '<button class="chip" type="button" data-tier="' + x + '" aria-pressed="' + S.tiers.includes(x) + '">' + x + '</button>').join("");
     t.querySelectorAll("[data-tier]").forEach(b => b.onclick = () => {

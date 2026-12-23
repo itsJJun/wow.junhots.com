@@ -1355,6 +1355,28 @@ print(json.dumps([
       ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; "${a.a0.ans}" is the first row, and with Rares "${a.a1.ans}"; Scarlet Spellbinder says "${a.note.split(':')[0]}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 900));
   }
 
+  // ---- farmloot: jj Snapshot's record of your loot. Until 1.23 every corpse of a loot window got the whole window's coins, and one opened
+  //      again counted what was left in it as a skinning: an old record's coins and skinnings stay out, its drops stay, and
+  //      the line says what a new jj Snapshot adds. A record of 1.24 (v = 2) counts coins over the corpses they are from (23 Dec) ----
+  console.log('farmloot: no farm richer than it is from an old record');
+  {
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'farm-finder/data/mobs.json'), 'utf8')), m = D.m.find(x => !(x[9] & 4) && !D.z[x[4]][2] && x[6] === 0 && x[5] > 9 && x[8].length && x[7].length), hide = m[8][0][0];
+    const file = v => Buffer.from('GearSnapshotDB = {\n["name"] = "Jun",\n["loot"] = {\n' + (v ? '["v"] = ' + v + ',\n' : '') + '["m"] = {\n[' + m[0] + '] = {\n["n"] = 40,\n["c"] = 40000,\n' + (v ? '["cn"] = 20,\n' : '') + '["i"] = {\n[' + m[7][0][0] + '] = 9,\n},\n["s"] = {\n[' + hide + '] = 900,\n},\n["sn"] = 30,\n},\n},\n["pace"] = {\n[' + m[0] + '] = {\n["t"] = 400,\n["n"] = 40,\n},\n},\n},\n}\n');
+    const pg = await newPage(); await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length > 5), 15000);
+    if (!await pg.evaluate(() => document.querySelector('#chips [data-c="skin"]').classList.contains('on'))) await pg.click('#chips [data-c="skin"]');
+    await pg.fill('#lvA', '1'); await pg.fill('#lvB', '63'); await pg.fill('#q', m[1]); await until(pg, () => pg.evaluate(n => [...document.querySelectorAll('#rows tr.mob')].some(r => +r.dataset.m === n), m[0]), 5000);
+    const see = async v => {
+      const was = await pg.evaluate(() => document.getElementById('lootSrc').innerHTML);
+      await pg.setInputFiles('#snapFile', { name: 'GearSnapshot.lua', mimeType: 'text/plain', buffer: file(v) });
+      await until(pg, () => pg.evaluate(w => document.getElementById('lootSrc').innerHTML !== w, was), 5000);
+      if (!await pg.evaluate(() => !!document.querySelector('tr.det'))) await pg.click('#rows tr.mob[data-m="' + m[0] + '"]');
+      return pg.evaluate(() => ({ line: document.getElementById('lootSrc').textContent, coin: ([...document.querySelectorAll('tr.det .yt tbody tr')].find(r => /^Coin/.test(r.textContent.trim())) || { innerText: '' }).innerText.replace(/\s+/g, ' '), skins: [...document.querySelectorAll('tr.det .yt tbody tr')].filter(r => /skinning/.test(r.textContent)).map(r => r.textContent).join('|'), drops: [...document.querySelectorAll('tr.det .yt tbody tr')].filter(r => /yours 9 in 40/.test(r.textContent)).length }));
+    };
+    const a = await see(0), b = await see(2); await pg.context().close();
+    !a.coin && a.skins && !/yours/.test(a.skins) && a.drops === 1 && /jj Snapshot 1\.24 counts your coins and skinning too\.$/.test(a.line) && /average of 20 loots/.test(b.coin) && /20/.test(b.coin.replace('of 20 loots', '')) && /yours 900 in 30/.test(b.skins) && b.drops === 1 && !/1\.24/.test(b.line)
+      ? ok('farmloot', '/farm-finder/', `${m[1]}: an old record shows its drops, no coins and no skinnings of yours; a new one "${b.coin}"`) : fail('farmloot', '/farm-finder/', JSON.stringify([m[1], a, b]).slice(0, 900));
+  }
+
   // ---- edges: names on the World map stay inside it, the two Updates tabs share the width, "Load my recipes" and "Copy file path"
   //      have one text size, and "For" stands over its two full-width buttons (22 Dec, designer's look) ----
   console.log('edges: map names inside the map, tabs and switches full width');
@@ -5440,6 +5462,35 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     }
     await pg.goto(BASE + 'dungeons/ragefire-chasm/', { waitUntil: 'commit' }); try { await pg.waitForURL(/#ragefire-chasm$/, { timeout: 10000 }); await pg.waitForLoadState('load'); await pg.waitForFunction(() => /Ragefire/.test(document.body.innerText), null, { timeout: 8000 }); } catch (e) {}
     const u = pg.url().replace(/^https?:\/\/[^/]+/, ''); u === '/dungeons/#ragefire-chasm' ? ok('lost', '/dungeons/ragefire-chasm/', 'opens the dungeon') : fail('lost', '/dungeons/ragefire-chasm/', 'ended at ' + u); await pg.context().close(); }
+
+  // ---- taptip: what a hover explains, a tap explains on a phone, in one card at a time (23 Dec: 40 kinds of explanations no phone could reach) ----
+  console.log('taptip: a tap shows what a hover says');
+  for (const [p, s] of [['recipe/', 'td .dk[title]'], ['quest/783', 'main i[title], .hq i[title]'], ['recipe/2385', '.ye[title]'], ['item/13468', '.hd-pc[title]'], ['mat-timing/', '.mkt[title]'], ['dungeons/', '.pc[title]']]) {
+    const pg = await newPage({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true }); await pg.goto(BASE + p, { waitUntil: 'load' });
+    const has = await until(pg, () => pg.evaluate(s => [...document.querySelectorAll(s)].some(e => e.checkVisibility()), s), 9000); if (!has) { p === 'mat-timing/' ? ok('taptip', '/' + p, 'no prices here, no tag to tap') : fail('taptip', '/' + p, 'nothing to tap: ' + s); await pg.context().close(); continue; }
+    await pg.waitForTimeout(400); const e = (await pg.evaluateHandle(s => [...document.querySelectorAll(s)].find(e => e.checkVisibility()), s)).asElement(), u = pg.url(); await e.scrollIntoViewIfNeeded(); await pg.waitForTimeout(200); await e.tap(); await pg.waitForTimeout(300);
+    const r = await pg.evaluate(e => { const l = [...document.querySelectorAll('.ws-tt, .wf-tapTip')].filter(x => x.checkVisibility()), b = l[0] && l[0].getBoundingClientRect(); return { n: l.length, same: !!l[0] && l[0].textContent === e.title.trim(), fit: !!b && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight + 1, w: l[0] && l[0].textContent.slice(0, 50), open: !!(window.WF_MORE && e.closest(WF_MORE) && e.closest(WF_MORE).innerText.replace(/\s+/g, ' ').includes(e.title.replace(/\s+/g, ' ').trim())) }; }, e);
+    // (a card that opened and says the words itself: no tip over it)
+    (r.open ? r.n === 0 && (r.w = 'the card says it, no tip over it') : r.n === 1 && r.same && r.fit) && pg.url() === u ? ok('taptip', '/' + p, r.w) : fail('taptip', '/' + p, JSON.stringify(r)); await pg.context().close();
+  }
+
+  // ---- boxes: what opens over a page fits the screen and speaks to a finger (23 Dec: the files box stood at the phone's left edge, "Esc" to a finger, a WTF folder on a phone) ----
+  console.log('boxes: the files box and the search on a phone and a small window');
+  { const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await pg.goto(BASE + 'about/', { waitUntil: 'load' });
+    await pg.locator('.ws-head [data-ws-files]').tap(); await pg.waitForTimeout(300); await pg.evaluate(() => { document.querySelector('#wsPop details').open = true; });
+    const f = await pg.evaluate(() => { const p = document.querySelector('#wsPop'), r = p.getBoundingClientRect(), k = [...p.children].map(x => x.className); return { l: r.left, rt: innerWidth - r.right, b: innerHeight - r.bottom, first: k[0], pc: /gaming PC/.test(p.textContent), pick: !!p.querySelector('details [data-ws-dir]'), name: document.querySelector('.ws-head [data-ws-files]').getAttribute('aria-label') }; });
+    Math.abs(f.l - f.rt) < 1 && f.l > 7 && f.b >= 0 && f.first === 'ws-house' && f.pc && f.pick && f.name ? ok('boxes', '/about/', 'phone: ' + Math.round(f.l) + ' px at both sides, your auction house first') : fail('boxes', '/about/', JSON.stringify(f));
+    await pg.keyboard.press('Escape'); await pg.locator('.ws-head .ws-findm').tap(); await pg.locator('.ws-search .ws-sx').waitFor({ timeout: 4000 }).catch(() => {});
+    const s = await pg.evaluate(() => { const b = document.querySelector('.ws-search'), x = b && b.querySelector('.ws-sx'), i = b && b.querySelector('input'); return { esc: !!b && /Esc/.test(b.textContent), h: x ? x.getBoundingClientRect().height : 0, w: !!i && i.scrollWidth <= i.clientWidth + 1 }; }); if (s.h) await pg.locator('.ws-search .ws-sx').tap();
+    !s.esc && s.h >= 44 && await pg.evaluate(() => document.querySelector('.ws-search').hidden) ? ok('boxes', '/about/', 'phone: the search closes with a tap on Close') : fail('boxes', '/about/', JSON.stringify(s)); await pg.context().close(); }
+  { const pg = await newPage({ viewport: { width: 1280, height: 700 } }); await pg.goto(BASE + 'about/', { waitUntil: 'load' }); await openMenu(pg);
+    const f = await pg.evaluate(() => { const p = document.querySelector('#wsPop'); p.querySelector('details').open = true; const r = p.getBoundingClientRect(), h = [...p.querySelectorAll('.ws-acts2 > *')].map(x => x.getBoundingClientRect().height); return { t: r.top, b: innerHeight - r.bottom, h: [...new Set(h)], first: p.firstElementChild.className }; });
+    f.t >= 0 && f.b >= 0 && f.h.length === 1 && f.first === 'ws-fold' ? ok('boxes', '/about/', 'a 700 px high window holds the box with all files open') : fail('boxes', '/about/', JSON.stringify(f)); await pg.context().close(); }
+
+  { const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), cut = [];
+    for (const p of ['', 'quest/', 'item/', 'recipe/', 'tailoring-finder/', 'auction-house/', 'enchants/', 'farm-finder/', 'dungeons/', 'rares/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(500);
+      cut.push(...await pg.evaluate(p => { const c = document.createElement('canvas').getContext('2d'); return [...document.querySelectorAll('input[placeholder]')].filter(i => { if (!i.checkVisibility()) return false; const s = getComputedStyle(i); c.font = s.font; return c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }).map(i => '/' + p + ' ' + i.placeholder); }, p)); }
+    cut.length ? fail('boxes', cut[0].split(' ')[0], 'the words in a search box are cut on a phone: ' + cut.join(' · ')) : ok('boxes', '/', 'phone: no search box cuts its words'); await pg.context().close(); }
 
   // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
   console.log('none: a search that finds nothing helps on');

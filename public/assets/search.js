@@ -99,11 +99,12 @@
     if (as[sel].scrollIntoView) as[sel].scrollIntoView({ block: 'nearest' });
   }
   function build() {
+    var touch = matchMedia('(hover: none)').matches;   // (a finger has no Esc key)
     box = document.createElement('div');
     box.className = 'ws-search'; box.hidden = true;
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Search the site');
     box.innerHTML = '<div class="ws-sbox"><label class="ws-sin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-      '<input type="search" placeholder="Search tools, quests, items, recipes, dungeons" autocomplete="off" spellcheck="false" aria-label="Search the site" aria-controls="wsSres"><kbd>Esc</kbd></label>' +
+      '<input type="search" placeholder="' + (matchMedia('(max-width: 640px)').matches ? 'Search the site' : 'Search tools, quests, items, recipes, dungeons') + '" autocomplete="off" spellcheck="false" aria-label="Search the site" aria-controls="wsSres">' + (touch ? '<button type="button" class="ws-sx">Close</button>' : '<kbd>Esc</kbd>') + '</label>' +
       '<div class="ws-sres" id="wsSres" role="listbox"></div></div>';
     document.body.appendChild(box);
     inp = box.querySelector('input'); res = box.querySelector('.ws-sres');
@@ -116,6 +117,7 @@
     });
     res.addEventListener('mousemove', function (e) { var a = e.target.closest('a'); if (!a) return; var as = Array.prototype.indexOf.call(res.querySelectorAll('a'), a); if (as !== sel) mv(as); });
     box.addEventListener('mousedown', function (e) { if (e.target === box) close(); });
+    if (touch) box.querySelector('.ws-sx').addEventListener('click', function () { close(); });
     res.addEventListener('click', function (e) {
       var a = e.target.closest('a'); if (!a) return;
       // the Quests list on its own page: a zone link only changes the address, so open it for real

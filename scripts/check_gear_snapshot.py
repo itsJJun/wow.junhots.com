@@ -492,6 +492,91 @@ def run_trainer(lua_src):
     return fails
 
 
+# a loot window: SLOTS = { { item id or "coin", { guid, count, ... }, [shown], [class] } }; coin's count is copper
+LOOTS = r"""
+U = table.unpack or rawget(_G, "unpack")
+Enum = { LootSlotType = { Item = 1, Money = 2, Currency = 3 } }
+GOLD_AMOUNT, SILVER_AMOUNT, COPPER_AMOUNT = "%d Gold", "%d Silver", "%d Copper"
+strsplit = function(_, s) local o = {}; for x in (s .. "-"):gmatch("(.-)%-") do o[#o + 1] = x end return U(o) end
+issecretvalue = function(v) return v == "SECRET" end
+SLOTS = {}; GROUP = false; TARGET, DEAD = nil, true; SKINNING, PICK = 8613, 921
+IsFishingLoot = function() return false end
+IsInGroup = function() return GROUP end
+UnitGUID = function() return TARGET end
+UnitIsDead = function() return DEAD end
+GetNumLootItems = function() return #SLOTS end
+local function total(s) local n = 0; for k = 2, #s[2], 2 do n = n + (tonumber(s[2][k]) or 0) end return s[3] or n end
+GetLootSourceInfo = function(i) return U(SLOTS[i][2]) end
+GetLootSlotType = function(i) return SLOTS[i][1] == nil and 0 or SLOTS[i][1] == "coin" and 2 or 1 end
+GetLootSlotLink = function(i) local x = SLOTS[i][1]; return type(x) == "number" and "|Hitem:" .. x .. "::|h[x]|h" or nil end
+GetLootSlotInfo = function(i) local n = total(SLOTS[i])
+  if SLOTS[i][1] == "coin" then return 1, math.floor(n / 100) .. " Silver\n" .. (n % 100) .. " Copper", 0 end return 1, "x", n end
+C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 1, id == 999 and 12 or 7, 0 end
+C_Spell = { GetSpellName = function(id) return id == 8613 and "Skinning" or id == 10768 and "Skinning" or id == 921 and "Pick Pocket" or "Fireball" end }
+function A(n, npc) return "Creature-0-1-2-3-" .. (npc or 500) .. "-" .. n end
+function open(s) SLOTS = s; fire("LOOT_READY"); fire("LOOT_OPENED") end
+function loot(s) open(s); fire("LOOT_CLOSED"); CLOCK = CLOCK + 10 end
+function cast(id) fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", id) end
+function rec(npc) local r = GearSnapshotBags.loot.m[npc or 500]; if not r then return "none" end
+  local function t(x) local o = {}; for k, v in pairs(x or {}) do if v ~= 0 then o[#o + 1] = k .. "x" .. v end end table.sort(o); return table.concat(o, " ") end
+  return ("%d of %d: %s | %d: %s | %dc of %d"):format(r.n, r.n, t(r.i), r.sn or 0, t(r.s), r.c, r.cn or -1) end
+"""
+
+
+def run_loot(lua_src):
+    fails = []
+
+    def world(before=''):
+        L = lupa.LuaRuntime(unpack_returned_tuples=True)
+        L.execute(WOW); L.execute(ALIVE); L.execute(LOOTS); L.execute(before); L.execute(lua_src); L.execute('login()')
+        return L
+
+    def check(what, steps, want, npc=500, before=''):
+        L = world(before); L.execute(steps); got = L.eval('rec(%d)' % npc)
+        if got != want: fails.append('%s (got "%s", want "%s")' % (what, got, want))
+    ONE = 'loot({ { "coin", { A(1), 120 } }, { 11, { A(1), 2 } } }) '
+    check('one corpse: its coins and its items', ONE, '1 of 1: 11x2 | 0:  | 120c of 1')
+    check('three corpses in one window: each its own coins, never the window\'s three times',
+          'loot({ { "coin", { A(1), 100, A(2), 150, A(3), 50 } }, { 11, { A(1), 1, A(3), 2 } } })', '3 of 3: 11x3 | 0:  | 300c of 3')
+    check('... the game\'s shares do not add up to what the window says: shared evenly, the sum is the window\'s',
+          'loot({ { "coin", { A(1), 300, A(2), 300, A(3), 300 }, 300 } })', '3 of 3:  | 0:  | 300c of 3')
+    check('... of two kinds of monster and no telling whose: counted for neither', 'loot({ { "coin", { A(1), 300, A(2, 501), 300 }, 300 } })', 'none')
+    check('... of two kinds, and the game says whose', 'loot({ { "coin", { A(1), 100, A(2, 501), 200 } }, { 11, { A(2, 501), 1 } } })', '1 of 1: 11x1 | 0:  | 200c of 1', 501)
+    check('full bags: a corpse opened three times with something left in it is one corpse, no skinning',
+          ONE + 'loot({ { 11, { A(1), 2 } } }) loot({ { 11, { A(1), 1 } } })', '1 of 1: 11x2 | 0:  | 120c of 1')
+    check('a skinned one: the leather apart, once', ONE + 'cast(10768) loot({ { 2318, { A(1), 3 } } })', '1 of 1: 11x2 | 1: 2318x3 | 120c of 1')
+    check('... with leather left in it and opened again', ONE + 'cast(10768) loot({ { 2318, { A(1), 3 } } }) loot({ { 2318, { A(1), 2 } } })', '1 of 1: 11x2 | 1: 2318x3 | 120c of 1')
+    check('... after the same leather was in its loot', 'loot({ { 2318, { A(1), 3 } } }) cast(8613) loot({ { 2318, { A(1), 2 } } })', '1 of 1: 2318x3 | 1: 2318x2 | 0c of 1')
+    check('a corpse first seen by its skinning is somebody else\'s: never counted', 'cast(8613) loot({ { 2318, { A(1), 3 } } }) loot({ { 11, { A(1), 1 } } })', 'none')
+    check('in a group nothing counts (shared coins, rolls), alone again it does',
+          'GROUP = true; ' + ONE + 'GROUP = false; loot({ { 11, { A(1), 2 } } }) loot({ { 12, { A(2), 1 } } })', '1 of 1: 12x1 | 0:  | 0c of 1')
+    check('a pocket picked is no loot, the same monster killed later is', 'TARGET, DEAD = A(1), false; cast(921) loot({ { 11, { A(1), 1 } } }) DEAD = true; ' + ONE, '1 of 1: 11x2 | 0:  | 120c of 1')
+    check('a living target\'s pocket, the cast not seen', 'TARGET, DEAD = A(1), false; loot({ { 11, { A(1), 1 } } }) DEAD = true; ' + ONE, '1 of 1: 11x2 | 0:  | 120c of 1')
+    check('... a pocket picked by mouseover, another monster your target', 'TARGET, DEAD = A(9), false; cast(921) loot({ { 11, { A(1), 1 } } }) DEAD = true; ' + ONE, '1 of 1: 11x2 | 0:  | 120c of 1')
+    check('a skinning cast before the last window closes marks the next window, not this one', 'open({ { 2318, { A(1), 3 } } }); cast(8613); fire("LOOT_CLOSED"); loot({ { 2318, { A(1), 2 } } })', '1 of 1: 2318x3 | 1: 2318x2 | 0c of 1')
+    check('an empty window takes no skinning mark', ONE + 'SLOTS = {}; fire("LOOT_OPENED"); cast(8613) loot({ { 2318, { A(2), 3 } } })', '1 of 1: 11x2 | 0:  | 120c of 1')
+    check('the corpse looted right after a skinning is no skinning', ONE + 'cast(8613) open({ { 2318, { A(1), 3 } } }); fire("LOOT_CLOSED"); loot({ { 11, { A(2), 1 } } })', '2 of 2: 11x3 | 1: 2318x3 | 120c of 2')
+    check('the game says whose a moment later: counted once', 'SLOTS = { { 11, { A(1), 2 } }, { 12, {} } }; fire("LOOT_READY"); SLOTS = { { 11, { A(1), 2 } }, { 12, { A(1), 1 } } }; fire("LOOT_OPENED"); fire("LOOT_CLOSED")', '1 of 1: 11x2 12x1 | 0:  | 0c of 1')
+    check('a name that comes before auto-loot has emptied the window', 'SLOTS = { { nil, { A(1), 2 } }, { 12, { A(1), 1 } } }; fire("LOOT_READY"); SLOTS = { { 11, { A(1), 2 } }, { 12, { A(1), 1 } } }; runTimers(); SLOTS = {}; fire("LOOT_OPENED"); fire("LOOT_CLOSED")', '1 of 1: 11x2 12x1 | 0:  | 0c of 1')
+    L = world(); L.execute(ONE + 'GROUP = true; loot({ { 11, { A(2), 1 } } }) GROUP = false; NOW = NOW - 200; loot({ { 11, { A(3), 1 } } }) loot({ { 11, { A(4), 1 } } })')
+    if L.eval('GearSnapshotBags.loot.pace[500].n') != 1: fails.append('your pace: a gap with an uncounted corpse in it is no gap (counted %s, want 1)' % L.eval('GearSnapshotBags.loot.pace[500].n'))
+    check('a chest is no monster', 'loot({ { 11, { "GameObject-0-1-2-3-500-9", 1 } } })', 'none')
+    check('a monster the game keeps secret is left out, without an error', 'loot({ { 11, { "SECRET", 1 } } })', 'none')
+    check('the first look has no names yet: the second one counts, once', 'SLOTS = { { nil, { A(1), 2 } } }; fire("LOOT_READY"); SLOTS = { { 11, { A(1), 2 } } }; fire("LOOT_OPENED"); fire("LOOT_CLOSED")', '1 of 1: 11x2 | 0:  | 0c of 1')
+    check('... and never any: not counted, now or later', 'SLOTS = { { nil, { A(1), 2 } } }; fire("LOOT_READY"); fire("LOOT_OPENED"); fire("LOOT_CLOSED"); loot({ { 11, { A(1), 2 } } })', 'none')
+    check('a quest\'s item that shows up later is no skinning', ONE + 'loot({ { 999, { A(1), 1 } } })', '1 of 1: 11x2 | 0:  | 120c of 1')
+    old = 'GearSnapshotBags = { loot = { v = 1, m = { [500] = { n = 40, c = 99999, i = { [11] = 25 }, s = { [11] = 60, [2318] = 9 }, sn = 30 } }, pace = { [500] = { t = 90, n = 9 } }, seen = { [A(1)] = NOW } } }'
+    check('an old record: its coins and skinnings start fresh, its items stay', 'loot({ { "coin", { A(2), 70 } }, { 11, { A(2), 1 } } })', '41 of 41: 11x26 | 0:  | 70c of 1', before=old)
+    check('... a corpse counted by the old version is not counted again', ONE, '40 of 40: 11x25 | 0:  | 0c of 0', before=old)
+    L = world(old); L.execute('fire("PLAYER_LOGOUT"); wait()')
+    got = L.eval('(function() local l = db("loot"); return l and (tostring(l.v) .. " " .. l.m[500].c .. " " .. l.pace[500].n) end)()')
+    if got != '2 0 9': fails.append('the save says which record it is (got %s, want 2 0 9)' % got)
+    # a /reload between two looks at one corpse: it stays one
+    L = world(); L.execute(ONE + 'local keep = GearSnapshotBags; BAGS = keep'); L.execute(lua_src); L.execute('GearSnapshotBags = BAGS; loot({ { 11, { A(1), 1 } } })')
+    if L.eval('rec(500)') != '1 of 1: 11x2 | 0:  | 120c of 1': fails.append('a /reload between two looks at a corpse (got %s)' % L.eval('rec(500)'))
+    return fails
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'public', 'downloads', 'GearSnapshot.zip')
     z = zipfile.ZipFile(path)
@@ -506,6 +591,7 @@ def main():
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 21): fails += run_empty(src)
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 22): fails += run_hands(src)
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 23): fails += run_trainer(src)
+    if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 24): fails += run_loot(src)
     if fails:
         print('Gear Snapshot %s release test FAILED (with Forever\'s answers: blank realm name):' % ver)
         for f in fails: print('  - ' + f)
