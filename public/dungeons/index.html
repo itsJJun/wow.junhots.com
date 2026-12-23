@@ -1146,7 +1146,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (l) tags.push('<a class="go" href="/level-route/#dun=' + encodeURIComponent(d.n) + '" title="Opens your route at this dungeon">' + (l[4] ? '✓ Done on your route' : 'Your route: stop ' + l[2] + (l[3] ? ', level ' + l[3] : '') + ' ›') + '</a>');
     else if (r) tags.push('<a class="go" href="/level-route/#dun=' + encodeURIComponent(d.n) + '">On your route at level ' + Math.floor(r.lv) + ' ›</a>');
     $('dhead').innerHTML = '<img class="dico" src="' + icon(d.ic) + '" alt="">' +
-      '<div><div class="dname" role="heading" aria-level="2">' + esc(d.n) + '</div><p class="muted">Level ' + d.lv[0] + '-' + d.lv[1] + ' · ' + esc(d.z) + ' · ' + nb + '\u00a0bosses' + (d.fl.length > 1 ? ' · ' + d.fl.length + ' floors' : '') + '</p></div>' +
+      '<div><div class="dname" role="heading" aria-level="2">' + esc(d.n) + '</div><p class="muted">Level ' + d.lv[0] + '-' + d.lv[1] + ' · ' + esc(d.z) + ' · ' + nb + '\u00a0bosses' + (d.fl.length > 1 ? ' · ' + d.fl.length + '\u00a0floors' : '') + '</p></div>' +
       '<div class="dtags">' + tags.join('') + '</div>' + (d.tx ? '<p class="lead2" style="flex-basis:100%">' + esc(d.tx) + '</p>' : '');
     if ($('backBtn')) $('backBtn').onclick = function () { history.back(); };
     var spec = specLabel($('spec').value) + ' ' + $('cls').value;

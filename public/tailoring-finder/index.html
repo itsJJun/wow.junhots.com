@@ -1336,7 +1336,7 @@ const MKT = (function () {
     if (!p.i || p.bop) return "";
     if (part()) return p.k === "a" ? ". " + GI("ah") + "Maybe on the auction house" : "";
     const now = market.fromFile, q = now ? market.prices[p.i] : p.b && p.k === "a" ? [p.b, p.q] : null;
-    return q && q[0] ? ". " + GI("ah") + "Auction house <b>" + coin(q[0]) + "</b>" + (q[1] ? ", " + fmtN(q[1]) + " listed" : "") : now && p.k === "a" ? ", none on the auction house now" : "";
+    return q && q[0] ? ". " + GI("ah") + "Auction house <b>" + coin(q[0]) + "</b>" + (q[1] ? ", " + fmtN(q[1]) + "\u00a0listed" : "") : now && p.k === "a" ? ", none on the auction house now" : "";
   }
   function getHtml(r) {
     const p = PATSRC[r.id]; if (!p) return "";
@@ -1864,7 +1864,7 @@ const MKT = (function () {
     rows.sort((a, b) => (learnOf(a.r) || 0) - (learnOf(b.r) || 0) || a.r.n.localeCompare(b.r.n));
     $("rows").innerHTML = rows.map(x => { const id = x.r.id, mine = S.known.has(id);
       return '<tr class="rec" data-id="' + id + '"><td style="width:44px"><button class="star" type="button" data-star="' + id + '" aria-pressed="' + mine + '" aria-label="I have the ' + esc(x.r.n) + ' recipe" title="Tick if you already know this recipe"><span class="bx">\u2713</span>' + (mine ? "have" : "") + '</button></td>' +
-        '<td><div class="rname">' + ricon(id) + '<span data-item="' + id + '" data-card-pass>' + esc(x.r.n) + '</span></div><div class="rmeta">' + x.r.r.map(([a, q]) => q + " " + esc(names[a])).join(", ") + (x.c > 1 ? " \u00b7 makes " + x.c : "") + '</div>' + facts(x.r) + (mine ? '' : getHtml(x.r)) + '</td>' +
+        '<td><div class="rname">' + ricon(id) + '<span data-item="' + id + '" data-card-pass>' + esc(x.r.n) + '</span></div><div class="rmeta">' + x.r.r.map(([a, q]) => q + "\u00a0" + esc(names[a])).join(", ") + (x.c > 1 ? " \u00b7 makes " + x.c : "") + '</div>' + facts(x.r) + (mine ? '' : getHtml(x.r)) + '</td>' +
         '<td class="vp">' + (x.r.s > 0 ? coin(x.r.s) : '<span class="dim">\u2014</span>') + '</td></tr>'; }).join("") || '<tr><td colspan="3" class="empty">Nothing matches. Try another word, or fewer filters.</td></tr>';
     $("rows").querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id = b.dataset.star; S.known.has(id) ? S.known.delete(id) : S.known.add(id); save(); render(); });
   }
@@ -1878,7 +1878,7 @@ const MKT = (function () {
       const way = x.bestWay === null ? '<span class="pill mute">missing price</span>' : x.best < 0 ? '<span class="pill bad">loses money</span>' : '<span class="best">' + (x.bestWay === "AH" ? GI("ah") + "Auction house" : GI("vendor") + "Vendor") + '</span>';
       return gh + '<tr class="rec ' + (risky(x) ? "none" : cls(x.best)) + '" data-id="' + id + '" aria-expanded="' + open + '">' +
         '<td style="width:44px"><button class="star" type="button" data-star="' + id + '" aria-pressed="' + S.known.has(id) + '" aria-label="I have the ' + esc(x.r.n) + ' recipe" title="Tick if you already know this recipe"><span class="bx">\u2713</span>' + (S.known.has(id) ? "have" : "") + '</button></td>' +
-        '<td><div class="rname">' + ricon(id) + '<span data-item="' + id + '" data-card-pass>' + esc(x.r.n) + '</span>' + (MKT.data.crafts[x.r.id] ? ' ' + MKT.crowdPill(MKT.data.crafts[x.r.id]) : '') + '</div><div class="rmeta">' + x.r.r.map(([a, q]) => q + " " + esc(names[a])).join(", ") + (x.c > 1 ? " \u00b7 makes " + x.c : "") + '</div>' + facts(x.r) + (S.known.has(id) ? '' : getHtml(x.r)) + '</td>' +
+        '<td><div class="rname">' + ricon(id) + '<span data-item="' + id + '" data-card-pass>' + esc(x.r.n) + '</span>' + (MKT.data.crafts[x.r.id] ? ' ' + MKT.crowdPill(MKT.data.crafts[x.r.id]) : '') + '</div><div class="rmeta">' + x.r.r.map(([a, q]) => q + "\u00a0" + esc(names[a])).join(", ") + (x.c > 1 ? " \u00b7 makes " + x.c : "") + '</div>' + facts(x.r) + (S.known.has(id) ? '' : getHtml(x.r)) + '</td>' +
         '<td class="ctr">' + (x.cost !== null ? mgrid([['', acoin(x.cost), 'tot']]) : '<span class="pill bad">no price: ' + esc(x.missing.join(", ")) + '</span>') + '</td>' +
         // Jun, 25 Nov: money cells are small label | amount tables so the numbers line up (silver under silver)
         '<td class="ctr">' + mgrid([['', acoin(x.pV, true), 'tot ' + sgn(x.pV)], ['pays', acoin(x.r.s)]]) + '</td>' +
