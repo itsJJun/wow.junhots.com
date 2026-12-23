@@ -164,7 +164,7 @@ button, select, input { font: 600 12px var(--body); }
 .axis { position: relative; height: 18px; font: 600 11px var(--mono); color: var(--muted); }
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .rank { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--accent); }
-.rank b { position: absolute; top: 0; left: 4px; font: 700 10px var(--body); color: var(--accent); background: var(--bg); padding: 0 2px; border-radius: 3px; white-space: nowrap; }
+.rank b { position: absolute; top: 5px; left: 4px; font: 700 10px var(--body); color: var(--accent); background: var(--bg); padding: 0 2px; border-radius: 3px; white-space: nowrap; }
 
 /* steps */
 .steps { display: grid; gap: 7px; counter-reset: step; }
@@ -2594,7 +2594,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const ticks = new Set([from, to]); pl.segs.forEach(sg => ticks.add(sg.from)); if (v.budget) ticks.add(v.to);
     // numbers keep 30 px between them (a phone has room for fewer), the last one ends on the bar's edge
     const ts = [...ticks].sort((x, y) => x - y), axis = () => { const gap = Math.max(4.5, 3000 / ($("ribbon").clientWidth || 700)); let last = -99, a = "";
-      ts.forEach(t => { const p = pct(t); if (t !== to && (p - last < gap || 100 - p < gap * 1.35)) return; a += '<span style="left:' + p + '%' + (t === to ? ';transform:translateX(-100%)' : '') + '">' + t + '</span>'; last = p; });
+      ts.forEach(t => { const p = pct(t); if (t !== to && (p - last < gap || 100 - p < gap * 1.35)) return; a += '<span style="left:' + p + '%' + (t === to ? ';transform:translateX(-100%)' : t === from ? ';transform:none' : '') + '">' + t + '</span>'; last = p; });
       $("axis").innerHTML = a;
       // a block shows its cost whole or not at all, never half a price (its step below and its hover text have it); same for its picture
       $("ribbon").querySelectorAll(".seg").forEach(el => { const w = el.clientWidth; if (!w) return; const c = el.querySelector(".sc"), i = el.querySelector("img"); if (c) { c.hidden = false; c.hidden = c.offsetWidth > w - 2; } if (i) i.hidden = w < 24; }); };
@@ -3032,7 +3032,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     });
     const t = total(pl);
     const nBuy = rows.filter(({ b }) => b.buy > 0).length;
-    $("shopSum").innerHTML = '· ' + nBuy + ' of ' + rows.length + ' materials<span class="wd"> to buy</span>, <b>' + coin(tot + pl.unlocks.reduce((a, u) => a + u.cost, 0)) + '</b>' + (ownTot > 0.5 ? '<span class="wd">, ' + coin(ownTot) + ' already in your bags</span>' : '');
+    $("shopSum").innerHTML = '<span class="wd">· </span>' + nBuy + ' of ' + rows.length + ' materials<span class="wd"> to buy</span>, <b>' + coin(tot + pl.unlocks.reduce((a, u) => a + u.cost, 0)) + '</b>' + (ownTot > 0.5 ? '<span class="wd">, ' + coin(ownTot) + ' already in your bags</span>' : '');
     h += '</tbody><tfoot>' + (ownTot > 0.5 ? '<tr><td colspan="6" class="r muted">Covered by what you have</td><td class="r">' + coin(ownTot) + '</td><td></td></tr>' : '') + '<tr><td colspan="6" class="r"><b>Materials to buy</b></td><td class="r">' + coin(tot) + '</td><td></td></tr>';
     pl.unlocks.forEach(u => { h += '<tr><td colspan="6" class="r">' + (u.rod ? "Craft " + esc(u.rod) : u.rec.src === "trainer" ? "Learn from the trainer: " + esc(u.rec.n) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase()) + ": " + esc(u.rec.n)) + '</td><td class="r">' + coin(u.cost) + '</td><td></td></tr>'; });
     h += '</tfoot>';

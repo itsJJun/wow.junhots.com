@@ -1207,11 +1207,12 @@ html.ws-site #tiles .tile .d { white-space: normal; line-height: 1.35; }   /* (t
    Your situation boxes in one row of three ---- */
 @media (max-width: 600px) {
   html.ws-site .wrap .wf-start { flex-direction: column; align-items: flex-start; }
-  html.ws-site .bar:has(> #profs) { display: block; } html.ws-site #profs.chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.ws-site .bar:has(> #profs) { display: block; } html.ws-site #profs.chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } html.ws-site #profs.chips:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, auto); }
   html.ws-site .settings:has(> .field > #skill) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   html.ws-site .settings:has(> .field > #skill) > .field { min-width: 0; } html.ws-site .settings:has(> .field > #skill) > .field:has(> select) { grid-column: 1 / -1; }
   html.ws-site .settings:has(> .field > #skill) :is(.field > input, .gin, .gin > input, .field > select) { box-sizing: border-box; width: 100%; }
-  html.ws-site .settings:has(> .field > #skill) > .hint { order: 9; grid-column: 1 / -1; }
+  html.ws-site .settings:has(> .field > #skill) > .hint { order: 9; grid-column: 1 / -1; } html.ws-site .settings > #budgetHint { display: none; }   /* (the box itself says "any") */
+  html.ws-site #rodBox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px !important; } html.ws-site #rodBox > .hint { grid-column: 1 / -1; }
 }
 
 /* phones: the Stat and Slot filters on Enchants and Enchant macros are one row each that you swipe, not ten ragged rows
