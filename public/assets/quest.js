@@ -161,14 +161,15 @@
     h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p>' +
       // (36 quests, the Hinterlands and Feralas Missions. Board, 23 Dec, twice: they stay listed, because only Questie's data says this; Blizzard's own file holds them with text, XP and rewards)
       (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + '<dl class="hq-dl">';
-    var k = 0, est = false, elite = false;
+    var k = 0, est = false, elite = false, part = false;   // part: a kill with no known number, so there is no total to show
     q.o.forEach(function (o) {
+      if (o.k === 'k' && !o.c && !o.nk) part = true;
       if (o.k === 'k' && o.c && !o.nk) { k += o.c; if ((o.src || []).some(function (x) { return x.e; })) elite = true; }
       if (o.k === 'i') { var x = kills(o); if (x) { k += x.n; est = true; if (x.e) elite = true; } }
     });
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
     if (q.rn) h += '<dt>You need</dt><dd>' + q.rn.map(standing).join('<br>') + '</dd>';
-    if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + k + '</dd>';
+    if (k && !part) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + k + '</dd>';
     if (zones.length > 1 && bgs.length < 2) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
     var items = q.rg ? q.rg.length : 0, got = [];
     if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items')); if (q.rc) got.push('pick 1 of ' + q.rc.length);
@@ -214,7 +215,7 @@
   }
   // a step that is no kill (scripts/quest_words.py): the sentence of the quest that names it, once ("Inspect the riding horses" for four horses)
   function ownWords(o) {
-    var l = (Q.ot || '').split(/(?<=[.!?])\s+(?=[A-Z])/), w = o.n.toLowerCase().split(/[^a-z']+/).filter(function (x) { return x.length > 3; });
+    var l = fill(Q.ot || '').split(/(?<=[.!?])\s+(?=[A-Z])/), w = o.n.toLowerCase().split(/[^a-z']+/).filter(function (x) { return x.length > 3; });
     var hit = l.filter(function (s) { s = s.toLowerCase(); return w.some(function (x) { return s.indexOf(x.slice(0, -1)) >= 0; }); })[0] || l[0] || '';
     if (o.c > 1) hit = l.filter(function (s) { return new RegExp('\\b' + o.c + '\\b').test(s); })[0] || hit;
     var one = Q.o.filter(function (p) { return p.nk && (p === o || (p._w = p._w || '') === hit); })[0] === o; o._w = hit; return one ? esc(hit) : '';
@@ -233,7 +234,7 @@
       else if (o.k === 'i' && o.gv) sub = 'You get it when you take the quest';
       else if (o.k === 'i' && (o.fq || o.inn || o.mk || o.bu)) sub = [o.fq ? 'Reward from ' + o.fq.map(qlink).join(', ') : '', o.inn ? 'Inside ' + o.inn.map(esc).join(', ') : '',
         o.mk ? 'Made with ' + o.mk.map(esc).join(', ') : '', o.bu ? (o.mk ? 'or buy it' : 'Buy it at the auction house') : ''].filter(Boolean).join(o.mk && o.bu ? ', ' : ' · ');
-      else if (o.k === 'i' && o.it === 3) sub = esc(Q.ot);   // (nothing drops or sells it: the quest's own words say how you get it)
+      else if (o.k === 'i' && o.it === 3) sub = esc(fill(Q.ot));   // (nothing drops or sells it: the quest's own words say how you get it)
       else if (o.k === 'i' && o.it && o.it[1]) sub = ({ f: 'From fighting in ', w: 'From winning in ', l: 'From losing in ' })[o.it[1]] + esc(o.it[0]);
       else if (o.k === 'i' && o.it) sub = '<a href="/item/' + o.id + '">Where to get it</a>' + (o.it === 2 ? ', or buy it at the auction house' : '');   // (scripts/quest_item_source.py)
       else if (o.k === 'i') sub = '<span title="None of our sources (Questie, CMaNGOS, the game files) say where it comes from">Source not in our data</span>';
@@ -342,12 +343,19 @@
     if (!Q.w) return '';
     var z = Q.w[0], w = Q.w.slice(1), one = w.length === 1, a = function (r, t) { return '<a href="/quest/' + r[0] + '/' + r[1] + '">' + esc(t) + '</a>'; };
     return '<p class="hq-twins">There are ' + (w.length + 1) + (z ? '' : Q.f ? ' ' + FAC[Q.f] : '') + ' quests with this name' + (z ? ' in ' + esc(z) : '') + '. ' +
-      (one ? (w[0][2] ? 'The other one: ' + a(w[0], w[0][2]) : a(w[0], 'See the other one')) : 'The others: ' + w.map(function (r) { return a(r, r[2] || 'one more'); }).join(' · ')) + '</p>';
+      (one ? (w[0][2] ? 'The other one: ' + a(w[0], w[0][2]) : a(w[0], 'See the other one')) : 'The others: ' + w.map(function (r) { return a(r, (r[2] || 'one more').replace(/\blevel (\d)/g, 'level\u00a0$1')); }).join(' · ')) + '</p>';
+  }
+  // the game puts you into the quest's text: {name}, {class}, {race} (23 Dec: "you are a {class}" stood on 508 quests). With no character: adventurer, hero, friend
+  function fill(t) {
+    var c = siteChar(), r = window.wsRace && wsRace(), cls = String((GAME && GAME.cls) || c.cls || 'hero').toLowerCase(), race = ((r && r.name) || 'friend').replace(/^.* (?=Skyborne)/, '').toLowerCase();
+    var put = function (w) { return function (m, a) { return (a ? a.charAt(0) + (/^[aeiou]/.test(w) ? 'n ' : ' ') : '') + w; }; };
+    return t.replace(/\{name\}|<Name>|\$[Nn]/g, (GAME && GAME.name) || 'adventurer').replace(/(\ban? )?(?:\{class\}|\$[Cc]\b)/gi, put(cls)).replace(/(\ban? )?(?:\{race\}|\$[Rr]\b)/gi, put(race))
+      .replace(/\$[Gg]([^:;]*):([^;]*);/g, '$1').replace(/ oa (?=[A-Z])/g, ' ')
+      .replace(new RegExp('(^|[.!?]["”]?\\s+|\\n\\s*)(adventurer|' + cls + '|' + race + ')\\b', 'g'), function (m, b, w) { return b + w.charAt(0).toUpperCase() + w.slice(1); });   // ("requesting oa Runecloth Bag" on 151 writs: a mark of the game's own that was left in)
   }
   function text() {
     if (!Q.d) return '';
-    var nm = GAME && GAME.name ? GAME.name : 'adventurer';
-    var t = Q.d.replace(/\{name\}|\$[Nn]/g, nm).replace(/\$[Cc]/g, GAME && GAME.cls ? GAME.cls.toLowerCase() : 'hero').replace(/\$[Rr]/g, GAME && GAME.race ? GAME.race : 'friend').replace(/\$[Gg]([^:;]*):([^;]*);/g, '$1');
+    var t = fill(Q.d);
     return '<div><h2 class="hq-h2">Quest text</h2><details class="hq-txt"><summary>' + (Q.s && Q.s.k === 'n' && Q.s.n ? 'Read what ' + esc(Q.s.n) + ' says' : 'Read the quest text') + '</summary><div class="hq-par">' +
       t.split(/\n\s*\n/).map(function (p) { return '<p>' + esc(p.trim()) + '</p>'; }).join('') + '</div></details></div>';
   }

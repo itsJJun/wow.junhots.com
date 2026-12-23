@@ -10,10 +10,11 @@ export function questDesc(q) {
   const where = q.dn ? q.dn.n : (q.s && q.s.z) || '';
   const from = q.fr ? q.fr[0] : q.rl || 0;   // "Level -1", "Level 1" of a quest you can take from 20
   const bits = [(q.lv < from ? 'From level ' + from : 'Level ' + q.lv) + (where ? ', ' + where : '') + (q.f ? ', ' + FAC[q.f] : '') + '.'];
-  if (q.ot) bits.push(q.ot.replace(/\s+/g, ' ').trim());
+  if (q.ot) bits.push(q.ot.replace(/,? ?<Name>/g, '').replace(/\s+/g, ' ').trim());
   else if (q.t && q.t.n) bits.push('Talk to ' + q.t.n + (q.t.z ? ' in ' + q.t.z : '') + '.');
   bits.push('Every step on a map, drops and rewards.');
-  return bits.join(' ').slice(0, 300);
+  const t = bits.join(' ');
+  return t.length > 300 ? t.slice(0, 299).replace(/[\s,;:.]+\S*$/, '') + '…' : t;   // (never in the middle of a word)
 }
 
 export async function questPage(request, env) {

@@ -5,6 +5,9 @@ steps were called "Credit" and "DNT KILL CREDIT"). The quest data has one kind o
   python3 scripts/quest_words.py [--check]          # after quest_pages.py: sets "nk" (no kill) on the step, quest.js then shows the quest's own words
   python3 scripts/quest_words.py --table <qdb.json> # scripts/data/quest-words.json anew: {quest: {step's id: 1, or its plain name}}
 
+How many: Questie leaves the number out on 107 kills ("8 Youths, 6 Protectors and a Matriarch" added up to 14). scripts/data/quest-counts.json {quest: {step's id: number}}
+holds the 55 a person read in the quest's own words; where the words give no number quest.js shows no total.
+
 No kill: the quest's own words have no word for killing, or the name is a mark the game keeps for itself ("Tower One marked").
 The 36 Hinterlands and Feralas Missions (81786-81874) read "This quest is no longer available within the game." in Questie's data only. The board settled it twice
 (23 Dec): they and their papers STAY LISTED, because Blizzard's own file holds all 36 with text, XP and rewards; quest.js says both in one line."""
@@ -14,9 +17,10 @@ DATA = os.path.join(REPO, 'scripts/data/quest-words.json')
 KILL = re.compile(r"\b(kill(s|ed|ing)?|slay(ing)?|slain|defeat\w*|destroy\w*|eliminat\w*|murder|dispatch|execut(e|ed|ing|ion)|slaughter|assassinat\w*|end (the|to)|cull|hunt|battle|fight|purge|vanquish|"
                   r"exterminate|clear|thin|take down|death|dead|lives of|attack|crush|put down|avenge|rid|cleanse|decimation|assault on|remove \d+|impale|subdue|evil clutches|confront|bounty|no longer available)\b", re.I)
 MARK = re.compile(r"\b(DNT|credit)\b|(marked|freed|banished|assaulted|signed|destroyed|planted|placed|escaped|rescued|saved|cleansed)$|^(Accept|Scare|Test|Help) ", re.I)
+COUNT = os.path.join(REPO, 'scripts/data/quest-counts.json')
 NAME = {'92753': 'Extra-Destructive Explosives', '92643': 'The cultist turncoat', '98067': 'Sentinel Owl', '98095': 'Apothecary Vial', '98903': 'Darkspear Islands', '98904': 'Darkspear Islands',
         '98905': 'Darkspear Islands', '98906': 'Darkspear Islands', '98907': 'Darkspear Islands', '98908': 'Darkspear Islands'}
-READ = {('4866', 'Ragged John'), ('92947', 'Hyusaa Quickbreeze'), ('99134', 'Deathguard Linnea')}     # read one by one: the word for killing is about somebody else
+READ = {('4866', 'Ragged John'), ('92947', 'Hyusaa Quickbreeze'), ('99134', 'Deathguard Linnea'), ('92693', 'Aamelia Windfield')}     # read one by one: the word for killing is about somebody else
 read = lambda f: json.load(open(f, encoding='utf-8'))
 files = lambda: sorted(glob.glob(os.path.join(REPO, 'public/quest/data/q[0-9][0-9].json')))
 
@@ -34,7 +38,7 @@ def table(qdb):
 
 
 def main(write):
-    T, bad = read(DATA), []
+    T, C, bad = read(DATA), read(COUNT), []
     for f in files():
         d = read(f); n = len(bad)
         for q, r in d.items():
@@ -44,6 +48,8 @@ def main(write):
                     bad.append(r['n'] + ': ' + o['n']); o.pop('nk', None)
                     if w: o['nk'] = 1
                     if isinstance(w, str): o['n'] = w
+                c = (C.get(q) or {}).get(str(o.get('id'))) if o.get('k') == 'k' else None
+                if c and o.get('c') != c: bad.append(r['n'] + ': %d %s' % (c, o['n'])); o['c'] = c
             if r.get('tp') and q in T and all(o.get('nk') for o in r['o'] if o.get('k') in ('k', 'i')) and any(t['k'] == 'tg' for t in r['tp']):   # "same monsters as": there is nobody to fight
                 bad.append(r['n'] + ': same monsters'); r['tp'] = [t for t in r['tp'] if t['k'] != 'tg']
                 if not r['tp']: del r['tp']

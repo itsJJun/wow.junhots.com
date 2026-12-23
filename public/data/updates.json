@@ -2,6 +2,22 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Quest texts speak to your character",
+    "text": "508 quest texts had a gap in them, such as \"you are a {class}\". Now your own class and race stand there, or \"hero\" and \"friend\" while the site doesn't know your character.",
+    "link": "/quest/54/",
+    "linkText": "Report to Goldshire"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Kill totals and dungeon wings",
+    "text": "The kill total of 52 quests left out the one boss, or was missing: Hippogryph Harassment said 14 kills, it is 15. And where a dungeon has wings, an item's page now says which one its boss is in: Baron Rivendare, Stratholme: Undead.",
+    "link": "/quest/92516/",
+    "linkText": "Hippogryph Harassment"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Quest steps say what to do",
     "text": "In 315 quests a step is no kill: you talk to someone, heal guards, tame a wolf or place a vial. Their pages counted them as kills or gave a level, and a few steps were even called \"Credit\". Now each one shows the quest's own words, such as \"Heal 5 Injured Deathguard with your Holy Light ability\".",
     "link": "/quest/90902/",
