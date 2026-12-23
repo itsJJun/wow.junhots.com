@@ -18,6 +18,14 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Vendors of both sides on item pages",
+    "text": "118 things that many vendors sell, such as a Mining Pick or Red Dye, listed only Alliance vendors. They now show some of each side, in as many zones as fit, with your own side first. A Mining Pick no longer says \"Hunters can't use Miscellaneous\": every class can hold it.",
+    "link": "/item/2901/mining-pick",
+    "linkText": "See Mining Pick"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Rares opens at your level",
     "text": "The page always opened on The Barrens, so at level 40 every rare in the list was a faded one. With your level known it now opens on the zone with the most rares worth your time, such as Arathi Highlands at 40. A link to a zone still opens that zone.",
     "link": "/rares/",

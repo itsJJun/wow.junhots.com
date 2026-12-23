@@ -4632,6 +4632,14 @@ print(json.dumps([
       const n = await g.evaluate(() => wsSiteName()); if (!want.test(n)) bad.push('/' + u + ' names the ' + n + ' for race ' + race + ' ' + h);
     }
     await C(HW, { 'ws.house': '', 'ws.houseBy': '', 'ws.site': '' });
+    // a tool is for every class (Mining Pick: "Hunters can't use Miscellaneous"), a wand still isn't a Warrior's
+    for (const [id, want] of [[2901, /a tool, every class/], [6256, /a tool, every class/], [5069, /can't use Wands/]]) {
+      await g.goto(BASE + 'item/' + id, { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.hd-up'))); const t = await g.evaluate(() => (document.querySelector('.hd-up') || {}).textContent || ''); if (!want.test(t)) bad.push('item ' + id + ' for a Warrior: ' + t);
+    }
+    // a list of vendors too long for the page keeps some of each side (Mining Pick, 138 vendors: all 20 on the page were the Alliance's)
+    { const D = path.join(ROOT, 'item', 'data'), one = []; let n = 0;
+      for (const f of fs.readdirSync(D).filter(f => /^i\d\d\.json$/.test(f))) for (const [id, x] of Object.entries(JSON.parse(fs.readFileSync(path.join(D, f))))) { const s = x.src || {}; if (!s.v || !(s.vn > s.v.length)) continue; n++; if (!['A', 'H'].every(k => s.v.filter(r => r[5] === k).length >= 3)) one.push(x.n); }
+      if (n < 100 || one.length) bad.push(n + ' long vendor lists, one side only: ' + one.slice(0, 5).join(', ')); }
     // Priest spells never asks a Warrior with a file or class picked to load one
     await g.goto(BASE + 'class-spells/?c=priest', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.cs-you')));
     if (await g.evaluate(() => /Load/.test(document.querySelector('.cs-you').textContent))) bad.push('Priest spells asks a Warrior for the game files');
