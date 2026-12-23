@@ -35,6 +35,7 @@ a { color: var(--accent); }
 .sc .det { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); display: grid; gap: 2px; }
 .sc .det b { color: var(--ink); font-weight: 600; }
 .sc:not(.wf-open):not(.wf-peek) .det { display: none; }
+.sc.cr .nm, .sc.cr .meta { grid-column: 2 / -1; } .sc.cr .meta > span { display: flex; justify-content: space-between; gap: 10px; } .sc.cr .meta > span > span { overflow: hidden; text-overflow: ellipsis; } .sc.cr .meta > span > span + span { flex: none; overflow: visible; }   /* two lines: what it is left, what it gives right */
 .sc.dl .nm { grid-column: 2 / -1; } .sc.dl .rt { grid-row: 2; grid-column: 3; gap: 0; } .sc.dl .rt > span { line-height: 17px; } .sc.dl .meta { grid-row: 2; grid-column: 2; }   /* a deal: its name whole, then two lines left and right */
 .plus { color: var(--good); font-weight: 700; font-size: 13px; }
 .coin { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12.5px; }
@@ -713,7 +714,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <footer>Vendor prices: WoW Forever game data (wago.tools). Recipes: Profession leveling. Prices: Blizzard's hourly auction house data, or your Auctionator scan.</footer>
 </div>
-<script src="/data/vendor-flips-DATA-b2ceeebc9a7be5.js"></script>
+<script src="/data/vendor-flips-DATA-1705820b417463.js"></script>
 <script src="/data/vendor-flips-ICONS-c8cff53dccfcda.js"></script>
 <script>
 (function () {
@@ -830,45 +831,74 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   // fifty or more for well under what a vendor pays: someone would have bought them all, so Blizzard changed the vendor's price and ours is old
   // (22 Dec: Bottled Screams at 50s with "vendor 2g 50s"; scripts/vendor_changes.py puts those right). Never shown as a flip.
   const oldPay = (id, v) => { const p = P.p[id]; return !!p && p[1] >= 50 && p[0] < v * 0.6; };
+  // How many are worth it before the cheap ones run out, and the gold in all (23 Dec, board: the lowest price is only for the first few).
+  // Cheapest listings first (site.js wsCurve), a vendor's price caps his things. -> [how many, gold in all, more listed than we can see] or null when
+  // the listings aren't known (your own scan holds only the lowest price)
+  const TOP = 2000;
+  const book = () => window.wsBook && /site scan/i.test(P.name) ? wsBook() : null;
+  function run(reag, pay) {
+    const bk = book(); if (!bk) return null;
+    let short = false;
+    const M = reag.map(([id, q]) => {   // site.js wsCurve: the listings; what it adds past them (more at the usual price) is nothing you can buy now
+      const v = VB[id], c = (wsCurve(id, 0, v) || []).filter(x => x[1] < Infinity), sum = l => l.reduce((a, x) => a + x[1], 0), it = bk.items[id], l = bk.ladder[id], n = sum(c);
+      return { q, n: v ? Infinity : n, more: !!it && !!l && n === sum(l) && n < it[1], c: v ? c.concat([[v, Infinity]]) : c };   // more: others stand behind the cheapest we get
+    });
+    const total = n => {   // the gold in all when you make n, or null when the materials aren't there
+      let c = 0;
+      for (const m of M) { if (m.q * n > m.n) { if (m.more) short = true; return null; } c += wsPay(m.c, m.q * n); }
+      return pay * n - c;
+    };
+    const better = n => { const a = total(n), z = n > 1 ? total(n - 1) : 0; return a !== null && a > z; };
+    let lo = 0, hi = TOP; while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (better(m)) lo = m; else hi = m - 1; }   // each one costs as much as the last or more
+    short = false; better(lo + 1);
+    return [lo, lo ? total(lo) : 0, short || lo === TOP];
+  }
+  const allOf = f => f.all && f.all[0] > 1 ? [f.all[2] ? fmtN(f.all[0]) + ' or more' : 'up to ' + fmtN(f.all[0]), f.all[1]] : null;
+  const allTxt = f => { const a = allOf(f); return a ? a[0] + ', +' + coin(a[1]) + ' in all' : ''; };
+  const worth = f => f.all && f.all[0] ? f.all[1] : f.gain;
+  // what n of an item cost, as on every page (site.js wsCurve); your own scan holds only the lowest price
+  const costOf = (id, n, b) => { const c = b.w !== 'vendor' && book() && wsCurve(id, 0, VB[id]); return c ? Math.round(wsPay(c, n)) : b.c * n; };
   function flips() {
     const buy = [], craft = [];
     Object.keys(P.p).forEach(id => {
       const it = I[id]; if (!it || !it[1] || oldPay(id, it[1])) return;
-      const m = P.p[id][0]; if (m < it[1]) buy.push({ id, it, m, q: P.p[id][1], gain: it[1] - m });
+      const m = P.p[id][0]; if (m < it[1]) buy.push({ id, it, m, q: P.p[id][1], gain: it[1] - m, all: run([[id, 1]], it[1]) });
     });
     (DATA.recipes || []).forEach(r => {
       const [prof, name, lvl, reag, out, cnt, how, pat, cd] = r, it = I[out]; if (!it || !it[1] || oldPay(out, it[1])) return;
       let cost = 0, crafts = Infinity; const parts = [];
       for (const [id, n] of reag) {
         const b = best(id); if (!b) return;
-        cost += b.c * n; crafts = Math.min(crafts, Math.floor(b.q / n)); parts.push({ id, n, b });
+        const c = costOf(id, n, b); cost += c; crafts = Math.min(crafts, Math.floor(b.q / n)); parts.push({ id, n, b, c });
       }
       const gain = it[1] * cnt - cost;
-      if (gain > 0 && crafts > 0) craft.push({ prof, name, lvl, out, cnt, how, pat, cd, it, cost, gain, parts, crafts });
+      if (gain > 0 && crafts > 0) craft.push({ prof, name, lvl, out, cnt, how, pat, cd, it, cost, gain, parts, crafts, all: cd ? null : run(reag, it[1] * cnt) });
     });
-    buy.sort((a, b) => b.gain - a.gain); craft.sort((a, b) => b.gain - a.gain);
+    const most = (a, b) => worth(b) - worth(a) || b.gain - a.gain; buy.sort(most); craft.sort(most);   // the most gold in all first
     return { buy, craft };
   }
   const icon = it => it[3] && ICONS[it[3]] ? '<img class="ic" alt="" loading="lazy" src="' + ICONS[it[3]] + '">' : '<span class="ic"></span>';
   const nameOf = id => I[id] ? I[id][0] : '#' + id;
   function buyCard(f) {
-    return '<div class="sc">' + icon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.it[0]) + '">' + esc(f.it[0]) + '</span>' +
-      '<span class="rt"><span class="plus">+' + coin(f.gain) + '</span></span>' +
-      '<span class="meta"><span>Buy ' + coin(f.m) + ' · vendor ' + coin(f.it[1]) + '</span><span>' + fmtN(f.q) + ' listed</span></span>' +
-      '<div class="det"><span>Only the cheapest one is sure to cost ' + coin(f.m) + '.</span></div></div>';
+    return '<div class="sc cr">' + icon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.it[0]) + '">' + esc(f.it[0]) + '</span>' +
+      '<span class="meta"><span><span>Buy ' + coin(f.m) + ' · vendor ' + coin(f.it[1]) + '</span><span class="plus">+' + coin(f.gain) + '</span></span>' +
+      '<span><span>' + fmtN(f.q) + ' listed</span><span>' + allTxt(f) + '</span></span></span>' +
+      '<div class="det"><span>' + (f.all && f.all[0] > 1 ? 'The cheapest costs ' + coin(f.m) + '. ' + fmtN(f.all[0]) + ' are listed for less than a vendor pays.' : 'Only the cheapest one is sure to cost ' + coin(f.m) + '.') + '</span></div></div>';
   }
   // The game's own icons (site.css .wf-i, /assets/ui/): profession icons, and where the recipe comes from
   const GI = k => '<i class="wf-i wf-i-' + k + '"></i>';
-  const HOW_ICON = { Trainer: 'trainer', Vendor: 'vendor', Quest: 'quest' };
+  const HOW_ICON = { Trainer: 'trainer', Vendor: 'vendor', Quest: 'quest' }, FROM = { Trainer: 'trainer', Vendor: 'recipe: vendor', Quest: 'recipe: quest', Drop: 'recipe: drop' };
   function craftCard(f) {
     const pn = (DATA.profs || {})[f.prof] || f.prof;
-    const det = f.parts.map(x => '<span><b>' + x.n + '×</b> ' + esc(nameOf(x.id)) + ' ' + coin(x.b.c) + (x.b.w === 'vendor' ? ' (vendor)' : '') + '</span>');
+    const det = f.parts.map(x => '<span><b>' + x.n + '×</b> ' + esc(nameOf(x.id)) + ' ' + coin(x.c) + (x.b.w === 'vendor' ? ' (vendor)' : '') + '</span>');
     det.push('<span>Mats ' + coin(f.cost) + ' · vendor pays ' + coin(f.it[1] * f.cnt) + (f.cnt > 1 ? ' for ' + f.cnt : '') + '</span>');
-    if (f.crafts < Infinity) det.push('<span>Mats listed for ' + fmtN(f.crafts) + ' (cheapest price for the first only)</span>');
-    det.push('<span>Recipe: ' + esc(f.how === 'Trainer' ? 'trainer' : (f.pat || 'pattern') + ' (' + f.how.toLowerCase() + ')') + '</span>');
-    return '<div class="sc">' + icon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
-      '<span class="rt"><span class="plus">+' + coin(f.gain) + '</span>' + (f.cd ? '<span class="each" title="The game lets you make it only this often">' + (window.wsEvery ? wsEvery(f.cd) : 'has a cooldown') + '</span>' : '') + '</span>' +
-      '<span class="meta"><span>' + esc(pn) + ' ' + f.lvl + ' · ' + (HOW_ICON[f.how] ? GI(HOW_ICON[f.how]) : '') + esc(f.how === 'Trainer' ? 'trainer' : 'recipe: ' + f.how.toLowerCase()) + '</span><span>Mats ' + coin(f.cost) + '</span></span>' +
+    if (f.all && f.all[0]) det.push('<span>' + (f.all[0] > 1 ? 'For ' + fmtN(f.all[0]) + ': ' + coin(f.it[1] * f.cnt * f.all[0] - f.all[1]) + ' in mats, +' + coin(f.all[1]) + '. A vendor pays at once, so you can start with a few.' : 'Only one: after it the cheap mats are gone.') + '</span>');
+    else if (!f.cd && f.crafts < Infinity) det.push('<span>Mats listed for ' + fmtN(f.crafts) + ' (cheapest price for the first only)</span>');
+    det.push('<span>Recipe: ' + esc(f.how === 'Trainer' ? 'trainer' : (f.pat || 'pattern') + ' (' + (f.how === 'Unknown' ? 'where it comes from isn\'t known yet' : f.how.charAt(0).toLowerCase() + f.how.slice(1)) + ')') + '</span>');
+    const src = f.how.split(',')[0];
+    return '<div class="sc cr">' + icon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
+      '<span class="meta"><span><span>' + esc(pn) + ' ' + f.lvl + ' · ' + (HOW_ICON[src] ? GI(HOW_ICON[src]) : '') + (FROM[src] || 'recipe: not known') + '</span><span class="plus">+' + coin(f.gain) + '</span></span>' +
+      '<span><span>Mats ' + coin(f.cost) + '</span><span>' + (f.cd ? (window.wsEvery ? wsEvery(f.cd) : 'has a cooldown') : allTxt(f)) + '</span></span></span>' +
       '<div class="det">' + det.join('') + '</div></div>';
   }
   // ---- deals and Booty Bay buys: Blizzard's hourly prices for your auction house and its neutral one (site.js) ----
@@ -942,6 +972,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (near) return; near = true; window.requestIdleCallback ? requestIdleCallback(loadMarket, { timeout: 1500 }) : setTimeout(loadMarket, 300);
   }
   addEventListener('ws-house', loadMarket);
+  addEventListener('ws-ladder', () => { if (drawn) render(); });   // the cheapest listings came: how many are worth it
   setInterval(() => { if (MK && !document.hidden) renderDeals(); }, 60000);   // "35 min old" stays true
 
   // how old Blizzard's prices are: a deal can be gone within the hour
@@ -993,10 +1024,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('craftSum').textContent = craft.length ? craft.length + (craft.length === 1 ? ' recipe' : ' recipes') : '';
     count.sure = F.craft.filter(keep).length + buy.length; count.craft = F.craft.filter(keep).length; ways();
     $('buySum').textContent = buy.length ? buy.length + (buy.length === 1 ? ' item' : ' items') : '';
-    const top = [...F.craft.map(f => ({ n: f.name, g: f.gain, k: 'craft' })), ...F.buy.map(f => ({ n: f.it[0], g: f.gain, k: 'buy' }))].sort((a, b) => b.g - a.g)[0];
+    const top = [...F.craft.filter(keep).map(f => ({ n: f.name, g: f.gain, w: worth(f), a: allOf(f), k: 'craft' })), ...F.buy.filter(keep).map(f => ({ n: f.it[0], g: f.gain, w: worth(f), a: allOf(f), k: 'buy' }))].sort((a, b) => b.w - a.w)[0];
     const ans = $('answer');
     ans.className = 'wf-answer' + (top && top.g >= MIN ? ' good' : '');
-    ans.innerHTML = '<span>' + (top ? '<span class="hl-tag">Best now</span> <b>' + esc(top.n) + '</b>, +' + coin(top.g) + ' each' + ' (' + top.k + ').' : 'No flips in this scan.') + '</span>';
+    ans.innerHTML = '<span>' + (top ? '<span class="hl-tag">Best now</span> <b>' + esc(top.n) + '</b>' + (top.a ? ': ' + top.k + ' ' + top.a[0] + ' for +' + coin(top.a[1]) + ' in all (+' + coin(top.g) + ' on the first).' : ', +' + coin(top.g) + ' (' + top.k + ').') : 'No flips in this scan.') + '</span>';
     requestAnimationFrame(watchDeals);
   }
   $('ways').addEventListener('click', e => { const a = e.target.closest('a'), s = a && document.querySelector(a.hash); if (s && s.classList.contains('wf-folded')) s.querySelector('h2').click(); });   // a folded list opens

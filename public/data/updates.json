@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-12-23",
+    "title": "Flips: how many are worth it, and the gold in all",
+    "text": "The lowest price is only for the first few pieces. Each craft on Flips and deals now goes through the listings from the cheapest up and says how many you can make at a gain and what they bring in all. The best one in all comes first. Where to learn each recipe is now the same as on its recipe page.",
+    "link": "/vendor-flips/",
+    "linkText": "Open Flips and deals"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "fix",
     "title": "One cheap stack no longer turns a plan around",
     "text": "A plan that needs 4,000 Runecloth used to count all of them at the cheapest one's price. Now every page that adds up materials walks up the listings, and counts the usual price of the last 7 days for what they don't cover. So a big plan like Tailoring can read a little lower than it did last night. Price trends and Wait compare usual prices too.",
