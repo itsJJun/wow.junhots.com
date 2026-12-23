@@ -68,10 +68,10 @@
   // ------------------------------------------------------------------ steps
   function obPts(o) { return (o.sp || []).filter(function (s) { return s[0] && s[1] && s[1].length; }); }
   function inDun(o) { return (o.sp || []).length && !obPts(o).length; }
-  function kills(o) {   // about how many kills for an item drop: count / (chance x average count), best mob source
-    var s = (o.src || []).filter(function (x) { return !x.o && x.p; }).sort(function (a, b) { return b.p - a.p; })[0];
+  function kills(o) {   // about how many kills for an item drop: count / (chance x average count), of the first monster the step names
+    var s = (o.src || []).filter(function (x) { return !x.o && x.p; })[0];
     if (!s || !o.c) return null;
-    return { n: Math.ceil(o.c / (s.p / 100 * (s.a || 1))), p: s.p, a: s.a || 1, e: (o.src || []).some(function (x) { return x.e; }), qo: s.qo };
+    return { n: Math.ceil(o.c / (s.p / 100 * (s.a || 1))), p: s.p, a: s.a || 1, e: !!s.e, qo: s.qo };
   }
   function buildSteps() {
     var q = Q, st = [], dn = q.dn, s = q.s, t = q.t;
@@ -148,11 +148,14 @@
     var zones = [], dunIn = 0, out = 0;
     st.forEach(function (x) { if (x.dun) dunIn++; else out++; if (x.zone && zones.indexOf(x.zone) < 0) zones.push(x.zone); });
     var ans, obs = st.filter(function (x) { return x.kind === 'ob'; });
+    var bgs = obs.map(function (x) { return x.o && Array.isArray(x.o.it) ? x.o.it[0] : ''; }).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
+    if (bgs.length) zones = [bgs.length > 1 ? bgs.length + ' battlegrounds' : bgs[0]].concat(zones.length > 2 ? [zones.length + ' zones'] : zones);   // (a mark is won in a battleground, handed in elsewhere)
     if (q.dn) {
       var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
       ans = !obs.length ? 'Inside ' + q.dn.n : !oout ? 'All inside the dungeon' : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
     } else if (!obs.length) ans = st.length > 1 && st[1].w ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : 'Just a talk';
-    else if (!zones.length) { var bg = obs.map(function (x) { return x.o && Array.isArray(x.o.it) ? x.o.it[0] : ''; }).filter(Boolean)[0]; ans = bg ? 'In ' + esc(bg) : 'We don’t know where yet'; }   // (no place on any step: it said "0 zones")
+    else if (!zones.length) ans = 'We don’t know where yet';   // (no place on any step: it said "0 zones")
+    else if (bgs.length) ans = 'In ' + zones.map(esc).join(' and ');
     else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + ' zones';
     h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p><dl class="hq-dl">';
     var k = 0, est = false, elite = false;
@@ -163,7 +166,7 @@
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
     if (q.rn) h += '<dt>You need</dt><dd>' + q.rn.map(standing).join('<br>') + '</dd>';
     if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + k + '</dd>';
-    if (zones.length > 1) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
+    if (zones.length > 1 && bgs.length < 2) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
     var items = q.rg ? q.rg.length : 0, got = [];
     if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items')); if (q.rc) got.push('pick 1 of ' + q.rc.length);
     if (got.length) h += '<dt>You get</dt><dd>' + got.join(' · ') + '</dd>';
@@ -216,7 +219,7 @@
       var title = o.k === 'i' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + hv(esc(o.n), card) : o.k === 'k' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + (srcs[0] ? who(Object.assign({}, srcs[0], { n: o.n })) : esc(o.n)) : (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var sub = '';
       if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
-      else if (o.k === 'i' && srcs.length) sub = (srcs.every(function (s) { return s.o; }) ? 'from ' : srcs.every(function (s) { return s.v; }) ? 'sold by ' : 'from ') + srcs.map(who).join(', ') + ((o.src || []).length > 3 ? ' ' + hv('and ' + (o.src.length - 3) + ' more', '<span class="hq-cl">' + o.src.slice(3, 23).map(function (s) { return esc(s.n) + (s.lv ? ' <small>' + esc(s.lv) + '</small>' : ''); }).join(', ') + (o.src.length > 23 ? ' and ' + (o.src.length - 23) + ' more' : '') + '</span>', 'hq-mo') : '');
+      else if (o.k === 'i' && srcs.length) sub = (srcs.every(function (s) { return s.o; }) ? 'from ' : srcs.every(function (s) { return s.v; }) ? 'sold by ' : 'from ') + srcs.map(who).join(', ') + ((o.src || []).length > 3 ? ' ' + hv('and ' + (o.src.length - 3) + ' more', '<span class="hq-cl">' + o.src.slice(3, 23).map(function (s) { return esc(s.n) + (s.lv ? ' <small>' + esc(s.lv) + '</small>' : ''); }).join(', ') + (o.src.length > 23 ? ' and ' + (o.src.length - 23) + ' more' : '') + '</span>', 'hq-mo') : o.vn > srcs.length ? ' and <a href="/item/' + o.id + '">other vendors</a>' : '');
       else if (o.k === 'i' && o.gv) sub = 'You get it when you take the quest';
       else if (o.k === 'i' && (o.fq || o.inn || o.mk || o.bu)) sub = [o.fq ? 'Reward from ' + o.fq.map(qlink).join(', ') : '', o.inn ? 'Inside ' + o.inn.map(esc).join(', ') : '',
         o.mk ? 'Made with ' + o.mk.map(esc).join(', ') : '', o.bu ? (o.mk ? 'or buy it' : 'Buy it at the auction house') : ''].filter(Boolean).join(o.mk && o.bu ? ', ' : ' · ');
@@ -230,20 +233,21 @@
       top = icon + '<div><h3>' + title + '</h3><p>' + sub + '</p></div>';
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       var kk = kills(o);
-      if (kk) facts.push('<span class="hq-q">' + Math.round(kk.p) + '% drop' + (kk.a > 1 ? ', about ' + kk.a + ' each' : '') + ' · about ' + kk.n + ' kills</span>');
-      var w = [], el = (o.src || []).filter(function (s) { return s.e; });
+      if (kk) facts.push('<span class="hq-q">' + Math.round(kk.p) + '% drop' + (kk.a > 1 ? ', about ' + kk.a + ' each' : '') + ' · about ' + kk.n + (kk.n === 1 ? ' kill' : ' kills') + '</span>');
+      var w = [], el = (o.src || []).filter(function (s) { return s.e; }); if (kk && !kk.e) el = [];
       if (el.length) w.push(warn('Elite ' + esc(el.map(function (s) { return s.lv; }).filter(Boolean).sort()[0] || '')));
       if (kk && kk.qo) w.push(warn('Drops only while on the quest'));
       if (w.length) facts.push(w.join(' '));
       var zs = obPts(o);
-      if (zs.length > 1) facts.push('<span class="hq-zs">' + zs.slice(0, 4).map(function (z, i) { return '<button type="button" data-zone="' + x.n + ':' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(zoneName(z[0])) + ' <i>' + z[1].length / 2 + '</i></button>'; }).join('') + '</span>');
+      if (zs.length > 1) facts.push('<span class="hq-zs">' + zs.slice(0, 4).map(function (z, i) { return '<button type="button" data-zone="' + x.n + ':' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(zoneName(z[0])) + (z[1].length > 2 || !(o.src || []).every(function (s) { return s.v; }) ? ' <i>' + z[1].length / 2 + '</i>' : '') + '</button>'; }).join('') + '</span>');
     } else {
       var wv = x.w, isItem = wv.k === 'i';
       var nm = isItem ? hv(esc(wv.n), '<span class="hq-ch">' + ic(wv.ic) + '<span><b class="w">' + esc(wv.n) + '</b><small>Starts the quest</small></span></span>' + (wv.src && wv.src.length ? '<span class="hq-cl">From ' + esc(wv.src.join(', ')) + '</span>' : '')) : wv.h ? who({ n: wv.n, id: wv.id, h: 1 }) : esc(wv.n);
-      if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">Not in our data</span>';
+      if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">We don’t know who ' + (x.kind === 'give' ? 'gives' : 'takes') + ' it yet</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
-      var sb = x.dun ? 'Inside ' + esc(Q.dn.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · <span class="hq-at">' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '');
-      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3><p>' + sb + '</p></div>';
+      else if (wv.qt) nm = '<span title="Named in the quest\'s own text">' + nm + '</span>';
+      var sb = !wv.n ? '' : x.dun ? 'Inside ' + esc(Q.dn.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · <span class="hq-at">' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ',\u00a0' + Math.round(wv.y) + '</span>' : '') + (wv.z ? '</span>' : '');
+      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3>' + (sb ? '<p>' + sb + '</p>' : '') + '</div>';
       if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');

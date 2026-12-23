@@ -1,6 +1,22 @@
 [
   {
     "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quest steps name monsters that fit the quest",
+    "text": "283 quests listed the monsters with the highest drop chance first, however far away or high they were: A New Plague, a level 9 quest in Tirisfal Glades, sent you to level 17 murlocs in Silverpine Forest. Now a step names monsters of the quest's own level and zone, names vendors for what vendors sell, and links to the item's page for what drops everywhere.",
+    "link": "/quest/368/",
+    "linkText": "A New Plague"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Who takes the quest",
+    "text": "55 quests, most of them for battlegrounds, said \"Not in our data\" where they should say who to hand them in to, though the quest's own words name that person. Now the page shows them, with their place on the map: More Resource Crates goes to Deathstalker Mortis at Hammerfall.",
+    "link": "/quest/8124/",
+    "linkText": "More Resource Crates"
+  },
+  {
+    "date": "2026-12-23",
     "title": "Quests that start from an item",
     "text": "18 quests, most of them new in Forever, said that nobody gives them. The game's own item list names the item that starts each one, so their pages now show it: Partially Digested Collar comes from the Prowlers in Shen'dralas. Every quest an item starts now marks all the spots of the monsters that drop it, and 149 Craftsman's Writs say where the writ comes from.",
     "link": "/quest/93568/",
