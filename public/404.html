@@ -483,7 +483,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 addEventListener('DOMContentLoaded', function () {
   var p, t; try { p = decodeURIComponent(location.pathname).split('/').filter(Boolean); } catch (e) { p = []; }
   t = (p[p.length - 1] || '').replace(/\.html?$/, '').replace(/[-_+]+/g, ' ').replace(/^[\d\s]+$/, '').trim();
-  if (!t || !window.WSSEARCH) return;
+  if (!t || !window.WSSEARCH || !WSSEARCH.near) return;
   var show = function () { WSSEARCH.near(t, 8).then(function (h) { if (!h) return; var s = document.getElementById('nf'); s.lastChild.innerHTML = h; s.hidden = false; }); };
   if (p[0] !== 'dungeons') return show();
   fetch('/data/search.json').then(function (r) { return r.json(); }).then(function (j) { if (j.d.some(function (d) { return d[1] === p[1]; })) location.replace('/dungeons/#' + p[1]); else show(); }).catch(show);

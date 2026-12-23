@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-12-23",
+    "title": "Phones: tap to see why",
+    "text": "What the mouse explains on a computer, a tap now explains on a phone or tablet: why a material says Buy now, what the colours of a skill bar mean, where a drop chance comes from. The words stay until the next tap.",
+    "link": "/mat-timing/",
+    "linkText": "Open Mat timing"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "fix",
     "title": "Nothing found? The list says why, and Back keeps your place",
     "text": "Search Items, Quests or Recipes with filters on and the list tells you when your filters hide what you typed, with one click to show it. Craft finder says which other profession has it, and Farm finder counts what your level and zone leave out. Going back from an item to the list now lands on the row you left. A wrong address suggests the page you probably meant.",
