@@ -480,3 +480,4 @@ html.ws-site[data-theme="light"] .hq-mw em.rd { color: #1a7f0e; }
   .hq-s .hq-zb button:last-child { padding: 15px 0 1px 16px; } .hq-s .hq-zb button:first-child { padding: 0 0 16px 16px; }
   .hq-rws:has(> :nth-child(3):last-child) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }
+.hq-noz { font-style: normal; color: var(--hquiet); }

@@ -828,7 +828,7 @@
       box.innerHTML = head + '<table><thead><tr>' + (GAME ? '<th class="st"><span class="vh">Status</span></th>' : '') + th('n', 'Quest') + th('w', 'Zone') + th('lv', 'Level', 'num') + th('rl', 'Req', 'num rq') + th('xp', 'XP', 'num xp') + '</tr></thead><tbody>' +
         lines.slice(0, shown).map(function (o) {
           var x = o.x; return '<tr' + (GAME && GAME.done.has(x.id) ? ' class="dn"' : '') + '>' + st(x) + '<td class="nm"><a class="hq-qa" href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' + tags(x, o.m) + '</td>' +
-            '<td class="zn">' + (x.f ? '<i class="hq-fd ' + x.f + '" title="' + FAC[x.f] + ' only"></i>' : '<i class="hq-fd"></i>') + esc(x.w || '') + '</td>' + lvCell(x) + '</td><td class="num rq">' + x.rl + '</td><td class="num xp">' + (x.xp ? nf(x.xp) : '') + '</td></tr>';
+            '<td class="zn">' + (x.f ? '<i class="hq-fd ' + x.f + '" title="' + FAC[x.f] + ' only"></i>' : '<i class="hq-fd"></i>') + (x.w ? esc(x.w) : '<i class="hq-noz" title="We don\'t know where this one starts">—</i>') + '</td>' + lvCell(x) + '</td><td class="num rq">' + x.rl + '</td><td class="num xp">' + (x.xp ? nf(x.xp) : '') + '</td></tr>';
         }).join('') + '</tbody></table>' +
         (lines.length > shown ? '<button type="button" class="hq-more" data-more>Show ' + nf(sum(lines.slice(shown, shown + 100))) + ' more <i>of ' + nf(sum(lines.slice(shown))) + '</i></button>' : '');
     }

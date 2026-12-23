@@ -1287,3 +1287,5 @@ html.ws-site[data-theme="light"] .nf .ws-sr b[style] { filter: brightness(.62) s
 @media (max-height: 500px) { html.ws-site .wrap > div.bar { position: static; } }
 /* The quiet line of wsRem() (site.js): scores being measured again */
 html.ws-site .ws-rem { margin: 2px 0 10px; color: var(--muted, var(--ws-muted)); font-size: 13px; line-height: 1.45; } html.ws-site .ws-rem[hidden] { display: none; }
+/* Farm finder, Flips: one line between the page's top part and its first section, not two */
+html.ws-site[data-theme="light"] #topSec:has(~ section.card.wf-sec) { border-bottom: 0; }

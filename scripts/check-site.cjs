@@ -2867,6 +2867,12 @@ print(json.dumps([
 
   // ---- rares: Rares (5 Dec, wowf.io idea #14): every rare on the zone map, every spot it can be at, its own loot ----
   console.log('rares: rare monsters on the zone map');
+  {   // (23 Dec) with your level known the page opens where rares are worth it (it was always the Barrens: at 40 every row faded); a zone in the link still wins, no level = the Barrens
+    const bad = [], open = async (l, u) => { const g = await newPage(); await g.addInitScript(l => { if (l) localStorage.setItem('wf-char', JSON.stringify({ level: l, race: 2 })); }, l); await g.goto(BASE + u, { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.rr-r')), 9000);
+      const r = await g.evaluate(() => ({ z: document.querySelector('.rr-zl b').textContent, n: document.querySelectorAll('.rr-r').length, lo: document.querySelectorAll('.rr-r.lo').length })); await g.context().close(); return r; };
+    for (const l of [12, 25, 40, 60]) { const r = await open(l, 'rares/'); if (!r.n || r.lo > r.n / 2) bad.push('level ' + l + ': ' + JSON.stringify(r)); }
+    const a = await open(0, 'rares/'), b = await open(40, 'rares/?z=1411'); if (a.z !== 'The Barrens') bad.push('no level: ' + a.z); if (b.z !== 'Durotar') bad.push('a link to Durotar opened ' + b.z);
+    bad.length ? fail('rares', '/rares/', bad.join(', ')) : ok('rares', '/rares/', 'opens at a zone for your level'); }
   {
     const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'rares', 'data', 'rares.json'), 'utf8')), bad = [];
     for (const r of R.r) {
@@ -5882,6 +5888,13 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
 
   // ---- hometop: Home with a game file its 3D character can't be made from (an older jj Snapshot, no 3D in the browser) shows the class's picture (23 Dec: 250 px of nothing) ----
   console.log('hometop: Home with an older game file, and on a phone');
+  {   // (23 Dec) two lines under each other between the top part and the first section (light theme); "Known" before a name pushed it out of its column; a search mark of its own on Craft finder; a dot with no place beside it
+    const bad = [], pg = await newPage({ viewport: { width: 1280, height: 900 } });
+    for (const u of ['farm-finder/', 'vendor-flips/']) { await pg.goto(BASE + u, { waitUntil: 'load' }); await pg.waitForTimeout(1500); const n = await pg.evaluate(() => { document.documentElement.dataset.theme = 'light'; const t = getComputedStyle(document.querySelector('#topSec')), s = [...document.querySelectorAll('section.card.wf-sec')].find(e => e.checkVisibility()); return (parseFloat(t.borderBottomWidth) > 0) + (s && parseFloat(getComputedStyle(s).borderTopWidth) > 0); }); if (n !== 1) bad.push(u + ' ' + n + ' lines'); }
+    await pg.goto(BASE + 'enchant-macros/', { waitUntil: 'load' }); if (/kn-chip[^`]*class="nm"/.test(await pg.evaluate(() => String(card)))) bad.push('enchant-macros/: "Known" stands before the name');
+    await pg.goto(BASE + 'tailoring-finder/', { waitUntil: 'load' }); if (!await pg.evaluate(() => !!document.querySelector('#q + span svg'))) bad.push('tailoring-finder/: search mark');
+    await pg.goto(BASE + 'quest/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('.hq-tbl td.zn')), 9000); const z = await pg.evaluate(() => [...document.querySelectorAll('.hq-tbl td.zn')].filter(e => !e.textContent.trim()).length); if (z) bad.push('quest/: ' + z + ' rows without a word for the place');
+    await pg.context().close(); bad.length ? fail('hometop', 'lines and names', bad.join(', ')) : ok('hometop', 'lines and names', 'one line, names in one column, one search mark'); }
   { const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), old = path.join(TMP, 'hometop'); fs.mkdirSync(old, { recursive: true });
     fs.writeFileSync(path.join(old, 'GearSnapshot.lua'), 'GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = ' + Math.floor(Date.now() / 1000) + ',\n["gear"] = {\n[9] = {\n["id"] = 6550,\n["name"] = "Soldier\'s Wristguards",\n},\n},\n}\n');
     await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(800); await pg.setInputFiles('#gearfile', path.join(old, 'GearSnapshot.lua')); await pg.waitForTimeout(1500);
