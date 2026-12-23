@@ -222,7 +222,7 @@
     var l = layerOf(k), p = l[4][+a[1]], sub = String(p[4] || ''), link = '';
     if (k === 'quest') {
       var qs = sub.split('; ').map(function (x) {
-        var m = /^(\d+) (.*)\|(\d+)\/(.*)$/.exec(x); if (!m) return '<span class="wm-q">' + esc(x) + '</span>';
+        var m = /^(\d+) (.*)\|(\d+)\/(.*)$/.exec(x); if (!m) return '<span class="wm-q">' + esc(x.replace(/^\+/, 'and ')) + '</span>';
         return '<a class="wm-q" href="/quest/' + m[3] + '/' + esc(m[4]) + '"><i>' + m[1] + '</i>' + esc(m[2]) + '</a>';
       });
       sub = ''; link = '<span class="wm-qs">' + qs.join('') + '</span>';

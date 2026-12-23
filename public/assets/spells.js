@@ -65,7 +65,7 @@
     var lvTxt = (s[4].length > 1 ? '<span>' + esc(rn(r, k)) + '</span>' : '') +
       (r[8] ? '<span class="ch" title="Classic: level ' + r[8] + '">Level ' + r[1] + ' <s>' + r[8] + '</s></span>' : '<span>Level ' + r[1] + '</span>');
     return chips +
-      '<div class="cs-facts">' + lvTxt + facts + (r[2] != null ? '<span class="cs-tr">Trainer ' + coin(r[2]) + '</span>' : '') + '</div>' +
+      '<div class="cs-facts">' + lvTxt + facts + (r[2] != null ? '<span class="cs-tr">Trainer ' + coin(r[2]) + '</span>' : '') + '</div>' + fromLine(r) +
       '<p class="cs-tx" title="As written in WoW Forever\'s own game files (the tooltip text and numbers)">' + (r[3] ? marked(r[3]) : '<i>No tooltip text in the game files.</i>') + '</p>' +
       spLine(r) +
       (r[4] ? '<div class="cs-cl"><b title="From the Classic game files">In Classic</b><p>' + marked(r[4]) + '</p></div>' : r[7] === 'n' && s[3] !== 'n' ? '<div class="cs-cl"><b>In Classic</b><p>This rank is new in WoW Forever.</p></div>' : '');
@@ -132,10 +132,27 @@
     if (add.length >= 3) return 'effect changed';
     return '';   // only the wording changed: nothing worth a word in the row
   }
+  // no trainer sells it (23 Dec, scripts/spell_source.py): the row says talent, quest or book, the open spell links it
+  var FROM = { t: ['Talent', 'You get it with a talent point, no trainer sells it'], q: ['Quest', 'A quest teaches it, no trainer sells it. Open the spell for the quest'], b: ['Book', 'A book teaches it, no trainer sells it. Open the spell for the book'] };
+  function from(x) {
+    var w = FROM[((D.w || {})[x[0]] || [])[0]] || ['Unknown', 'No trainer price in our data yet, and no quest or book we know of teaches it'];
+    return '<span class="cs-free" title="' + w[1] + '">' + w[0] + '</span>';
+  }
+  function fromLine(x) {
+    var w = (D.w || {})[x[0]], h = ''; if (!w || x[2] != null) return '';
+    if (w[0] === 't') h = 'A talent. <a href="/talent-planner/">Talent planner</a>';
+    if (w[0] === 'b') h = 'The book <a href="/item/' + w[1] + '/' + w[3] + '">' + esc(w[2]) + '</a>';
+    if (w[0] === 'q') {   // one side's quests once yours is known; of several with one name (one per race) the list of them
+      var me = window.WSNPC && WSNPC.fac ? WSNPC.fac() : null, l = w[1].filter(function (q) { return !me || !q[1] || q[1] === me; });
+      var names = function (f) { return (l.length ? l : w[1]).filter(function (q) { return q[1] === f; }).map(function (q) { return '<a href="/quest/' + (q[2] ? q[2] + '/' + q[3] : '?q=' + encodeURIComponent(q[0].toLowerCase())) + '">' + esc(q[0]) + '</a>'; }).join(', ').replace(/, (?!.*, )/, ' or '); };
+      h = [['', ''], ['H', 'Horde: '], ['A', 'Alliance: ']].map(function (s) { var x = names(s[0]); return x && s[1] + 'quest ' + x; }).filter(Boolean).join(' · ').replace(/^quest/, 'Quest');
+    }
+    return '<p class="cs-from"><b>How to get it</b> ' + h + '</p>';
+  }
   function coCell(s, r) {   // r = the rank the row stands for, or null for the closed row (rank 1)
     var x = r || s[4][0], cost = x[2];
     return '<span class="cs-co"' + (cost != null ? ' title="What the trainer charges for ' + (r ? 'rank ' + (s[4].indexOf(r) + 1) : 'the first rank') + '"' : '') + '>' +
-      (cost != null ? coin(cost) : x[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : '') + '</span>';
+      (cost != null ? coin(cost) : x[1] <= 1 ? '<span class="cs-free" title="You start with it">Free</span>' : from(x)) + '</span>';
   }
   function row(i, rank) {
     var s = D.s[i], o = !!S.open[i], r = rank != null ? s[4][rank] : null;
@@ -183,7 +200,7 @@
     });
     if (!lvs.length) html += '<p class="cs-none">No spell matches. <button type="button" class="cs-load" data-clear>Show all</button></p>';
     html += '</div><p class="cs-foot">Numbers at the level you learn each rank, without talents or gear. Forever: the game files. Classic: CMaNGOS. ' +
-      'Trainer costs: What\'s Training Forever data (MIT).</p>';
+      'Trainer costs: What\'s Training Forever data (MIT). Which quest or book teaches a spell: Classic\'s data (CMaNGOS).</p>';
     var y = scrollY; root.innerHTML = html; scrollTo(0, y);
   }
   var TREES = { WARRIOR: ['Arms', 'Fury', 'Protection'], PALADIN: ['Holy', 'Protection', 'Retribution'], HUNTER: ['Beast Mastery', 'Marksmanship', 'Survival'],
