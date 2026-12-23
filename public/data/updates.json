@@ -2,8 +2,8 @@
   {
     "date": "2026-12-23",
     "kind": "new",
-    "title": "1,100 more items say where they come from",
-    "text": "Most green gear, Craftsman's Writs, Waylaid Crates, camping things and fish like Raw Nightfin Snapper said \"We don't know a source\". Now a fish says where it bites, the Fishing you need there, its season and its time of day; green gear says the levels of the monsters that drop it; a crate says what to fill it with. Fishing and drops come from Classic data and say so.",
+    "title": "1,200 more items say where they come from",
+    "text": "Most green gear, Craftsman's Writs, Waylaid Crates, camping things and fish like Raw Nightfin Snapper said \"We don't know a source\". Now a fish says where it bites, the Fishing you need there, its season and its time of day; green gear says the levels of the monsters that drop it; a crate says what to fill it with; Sulfuras and the Darkmoon decks say what they are put together from. Under \"Dropped by\" and \"Found in\", places are filled in and chests that stand nowhere are gone. Fishing and drops come from Classic data and say so.",
     "link": "/item/13759/",
     "linkText": "See Raw Nightfin Snapper"
   },
@@ -35,7 +35,7 @@
     "date": "2026-12-23",
     "kind": "new",
     "title": "Level route: every quest at the level you really are",
-    "text": "The level on each stop is now the one your quests and kills really give you, so you never reach a quest giver too early. All 56 routes were worked out again and are about 29 hours shorter to level 60 by our reckoning; XP per kill and time per kill are still estimates until we measure them. Quest parts found only inside a dungeon now have their step on that visit. Download jj Guide again to get the new routes in game.",
+    "text": "The level on each stop is now the one your quests and kills really give you, so you never reach a quest giver too early. All 56 routes were worked out again and are about 14 hours shorter to level 60 on average, by our reckoning; XP per kill and time per kill are still estimates until we measure them. Quest parts found only inside a dungeon now have their step on that visit. Download jj Guide again to get the new routes in game.",
     "link": "/level-route/",
     "linkText": "See your route"
   },
