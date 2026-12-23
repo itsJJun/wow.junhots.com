@@ -109,6 +109,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-sin input::placeholder { color: #968a75; }
 .ws-sin input::-webkit-search-cancel-button { display: none; }
 .ws-sin kbd { color: #a0947f; border-color: #504232; }
+.ws-sx { all: unset; margin: -10px -12px -10px 0; padding: 0 12px; font: 500 14px/44px var(--body); color: #d8ccb2; cursor: pointer; }
 .ws-sres { overflow-y: auto; padding: 4px 6px 8px; scrollbar-width: thin; }
 .ws-sg { font: 600 11.5px var(--body); color: #a0947f; padding: 10px 8px 4px; }
 .ws-sr { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 3px; text-decoration: none; color: #c4b8a1; font-size: 14px; min-width: 0; }
@@ -157,7 +158,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-sub img { width: 18px; height: 18px; border-radius: 4px; margin-right: 7px; }
 
 /* ---- game files menu ---- */
-.ws-pop { position: fixed; width: min(430px, calc(100vw - 24px)); z-index: 80; background: var(--panel); border: 1px solid var(--line2);
+.ws-pop { position: fixed; box-sizing: border-box; width: min(442px, calc(100vw - 24px)); max-height: calc(100dvh - 84px); overflow-y: auto; z-index: 80; background: var(--panel); border: 1px solid var(--line2);
   border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28); padding: 6px; font-size: 13px; }
 .ws-pop[hidden] { display: none; }
 .ws-frow { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px; border-radius: 8px; }
@@ -167,7 +168,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-frow .ws-st { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
 .ws-frow .ws-st.ok { color: var(--good); }
 .ws-frow .ws-acts2 { display: flex; gap: 6px; align-items: start; grid-row: 1 / span 2; grid-column: 2; }
-.ws-fbtn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink);
+.ws-fbtn { display: inline-flex; box-sizing: border-box; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink);
   font: 600 12px var(--body); cursor: pointer; }
 .ws-fbtn.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .ws-fbtn input { display: none; }
@@ -177,7 +178,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-house { padding: 8px 10px 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
 .ws-house label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .ws-house select { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); border-color: var(--line2); max-width: 100%; }
-.ws-house .ws-hint { margin-left: 0; }
+.ws-house .ws-hint { margin-left: 0; } .ws-pop > .ws-house:first-child { border-top: 0; } .ws-house + .ws-fold { border-top: 1px solid var(--line); } .ws-house label { display: grid; } .ws-house select { width: 100%; }
 .ws-fold p { margin: 5px 0 10px; color: var(--muted); font-size: 13px; }
 .ws-fstats { display: grid; gap: 2px; margin: 8px 0 10px; font-size: 12.5px; color: var(--muted); }
 .ws-fstats .ok { color: var(--good); }
@@ -1247,7 +1248,7 @@ html.ws-site.ws-px-off label.ws-own { box-sizing: border-box; height: 36px; padd
 }
 html.ws-site[data-theme="light"] .tag.drop { color: #8a5210; } html.ws-site[data-theme="light"] :is(.stop.rdoff, .stop:not(.rdoff) li.rdo > span) { opacity: .8; }   /* Level route, light: "only if it drops" and its line were 2.3:1 */
 /* Keyboard (23 Dec): "all: unset" took the ring off these too. Every stop of the Tab key shows where you are; check `focus` */
-html.ws-site :is(.wf-fold, .wf-more, .wf-jump button, .hq-share, .hq-srcs button, .hq-zb button, .hq-zs button, .hq-cmore button, .hd-load, .hd-more, .wh-load, .cs-load, .gm-load, .ah-link, .hp-lnk):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+html.ws-site :is(.wf-fold, .wf-more, .wf-jump button, .hq-share, .hq-srcs button, .hq-zb button, .hq-zs button, .hq-cmore button, .hd-load, .hd-more, .wh-load, .cs-load, .gm-load, .ah-link, .hp-lnk, .ws-sx):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 html.ws-site .hq-tbl th button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 4px; }
 html.ws-site .hq-find:focus-within:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* A list with nothing in it: why, and the way back (site.js wsNone) */

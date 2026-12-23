@@ -5447,6 +5447,19 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     (r.open ? r.n === 0 && (r.w = 'the card says it, no tip over it') : r.n === 1 && r.same && r.fit) && pg.url() === u ? ok('taptip', '/' + p, r.w) : fail('taptip', '/' + p, JSON.stringify(r)); await pg.context().close();
   }
 
+  // ---- boxes: what opens over a page fits the screen and speaks to a finger (23 Dec: the files box stood at the phone's left edge, "Esc" to a finger, a WTF folder on a phone) ----
+  console.log('boxes: the files box and the search on a phone and a small window');
+  { const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await pg.goto(BASE + 'about/', { waitUntil: 'load' });
+    await pg.locator('.ws-head [data-ws-files]').tap(); await pg.waitForTimeout(300); await pg.evaluate(() => { document.querySelector('#wsPop details').open = true; });
+    const f = await pg.evaluate(() => { const p = document.querySelector('#wsPop'), r = p.getBoundingClientRect(), k = [...p.children].map(x => x.className); return { l: r.left, rt: innerWidth - r.right, b: innerHeight - r.bottom, first: k[0], pc: /gaming PC/.test(p.textContent), pick: !!p.querySelector('details [data-ws-dir]'), name: document.querySelector('.ws-head [data-ws-files]').getAttribute('aria-label') }; });
+    Math.abs(f.l - f.rt) < 1 && f.l > 7 && f.b >= 0 && f.first === 'ws-house' && f.pc && f.pick && f.name ? ok('boxes', '/about/', 'phone: ' + Math.round(f.l) + ' px at both sides, your auction house first') : fail('boxes', '/about/', JSON.stringify(f));
+    await pg.keyboard.press('Escape'); await pg.locator('.ws-head .ws-findm').tap(); await pg.locator('.ws-search .ws-sx').waitFor({ timeout: 4000 }).catch(() => {});
+    const s = await pg.evaluate(() => { const b = document.querySelector('.ws-search'), x = b && b.querySelector('.ws-sx'), i = b && b.querySelector('input'); return { esc: !!b && /Esc/.test(b.textContent), h: x ? x.getBoundingClientRect().height : 0, w: !!i && i.scrollWidth <= i.clientWidth + 1 }; }); if (s.h) await pg.locator('.ws-search .ws-sx').tap();
+    !s.esc && s.h >= 40 && await pg.evaluate(() => document.querySelector('.ws-search').hidden) ? ok('boxes', '/about/', 'phone: the search closes with a tap on Close') : fail('boxes', '/about/', JSON.stringify(s)); await pg.context().close(); }
+  { const pg = await newPage({ viewport: { width: 1280, height: 700 } }); await pg.goto(BASE + 'about/', { waitUntil: 'load' }); await openMenu(pg);
+    const f = await pg.evaluate(() => { const p = document.querySelector('#wsPop'); p.querySelector('details').open = true; const r = p.getBoundingClientRect(), h = [...p.querySelectorAll('.ws-acts2 > *')].map(x => x.getBoundingClientRect().height); return { t: r.top, b: innerHeight - r.bottom, h: [...new Set(h)], first: p.firstElementChild.className }; });
+    f.t >= 0 && f.b >= 0 && f.h.length === 1 && f.first === 'ws-fold' ? ok('boxes', '/about/', 'a 700 px high window holds the box with all files open') : fail('boxes', '/about/', JSON.stringify(f)); await pg.context().close(); }
+
   // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
   console.log('none: a search that finds nothing helps on');
   for (const [p, q, want, after] of [['item/?c=2&qa=16&hi=5', 'sword', /^Your filters hide [\d,]+ items named like “sword”\. Show them$/, /q=sword$/], ['item/', 'zzqx', /^No item named like “zzqx”\. Show everything$/, /^$/],
