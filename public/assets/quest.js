@@ -115,8 +115,8 @@
     MINI_NAME = q.zn || {};
     STEPS = buildSteps();
     var dn = q.dn, tags = [];
-    var meLv = window.WSLV ? WSLV.me() : 0;
-    tags.push(lvs(q.lv, 'Level ' + q.lv) + (q.rl ? ' <i>· ' + (meLv && q.rl > meLv ? '<span class="qc-red" title="Above your level (' + meLv + ')">needs ' + q.rl + '</span>' : 'needs ' + q.rl) + '</i>' : ''));
+    var meLv = window.WSLV ? WSLV.me() : 0, rl = q.fr ? q.fr[0] : q.rl, why = q.fr ? esc(q.fr[3]) + ', a quest before this one, needs level ' + rl : '';
+    tags.push(lvs(q.lv, 'Level ' + q.lv) + (rl ? ' <i>· ' + (meLv && rl > meLv ? '<span class="qc-red" title="' + (why || 'Above your level (' + meLv + ')') + '">needs ' + rl + '</span>' : why ? '<span title="' + why + '">needs ' + rl + '</span>' : 'needs ' + rl) + '</i>' : ''));
     if (dn) tags.push('<a class="hq-dtag" href="/dungeons/#' + esc(dn.s) + '">' + esc(dn.n) + '</a>');
     else if (q.ty) tags.push('<span class="hq-ttag">' + esc(q.ty) + '</span>');
     tags.push(q.f ? FAC[q.f] + ' only' : 'Horde and Alliance');
@@ -651,7 +651,7 @@
     return INDEX ? Promise.resolve(INDEX) : fetch(QD + 'index.json').then(function (r) { return r.json(); }).then(function (d) {
       INDEX = Object.keys(d.q).map(function (k) {
         var v = d.q[k], x = { id: +k, n: v[0], lv: +v[1], w: v[2] || '', f: v[3], s: v[4], rl: +(v[5] || v[1]), k: v[6] || 0, cm: v[7] || 0, xp: Math.max(0, v[8] || 0), l: v[0].toLowerCase() };
-        x.el = x.lv > 0 ? x.lv : x.rl; return x;
+        x.el = x.lv > 0 ? Math.max(x.lv, x.rl) : x.rl; return x;   // (a level 1 quest at the end of a level 12 chain stands with the level 12 ones, 23 Dec)
       });
       return INDEX;
     });
@@ -801,6 +801,7 @@
       // 16 Dec: the level in the game's quest colour for you (red far above you ... grey), once the site knows your level
       var lvCell = function (x) {
         if (!(x.lv > 0)) return '<td class="num"><span class="hq-any" title="Takes your level">yours</span>';
+        if (x.lv < x.rl) return '<td class="num"><span class="hq-any" title="A level ' + x.lv + ' quest that you can take from level ' + x.rl + '">from ' + x.rl + '</span>';
         if (!plv) return '<td class="num">' + x.lv;
         var c = qcol(x.lv, plv); return '<td class="num qc-' + c + '" title="Level ' + x.lv + ', ' + QCOLN[c] + ' (you are ' + plv + ')">' + x.lv;
       };

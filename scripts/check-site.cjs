@@ -894,6 +894,11 @@ print(json.dumps([
     const bad = []; if (onu.join() !== 'Onu is Meditating2 quests') bad.push('Onu is Meditating: ' + onu.join(', ')); [a, b].forEach(x => { if (x.twice.length) bad.push('twice: ' + x.twice[0]); if (x.here + x.more !== x.all) bad.push(x.here + ' here + ' + x.more + ' more, but ' + x.all + ' quests'); });
     if (!/^There are 2 quests with this name in Darkshore\. The other one: after The Twilight Camp$/.test(w || '')) bad.push('/quest/960/ says ' + w);
     const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_twins.py'), '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop());
+    const g2 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_from.py'), '--check'], { encoding: 'utf8' }); if (g2.status) bad.push((g2.stdout + g2.stderr).trim().split('\n').pop());
+    // a quest at the end of a chain shows and sorts by the level you can take it at (23 Dec: "Onu is Meditating" stood first, as level 1)
+    { await ph.goto(BASE + 'quest/?z=Darkshore', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 20), 8000);
+      const o = await ph.evaluate(() => { const t = [...document.querySelectorAll('#hqList tbody tr')], i = t.findIndex(r => /^Onu is Meditating/.test(r.textContent)), n = r => +r.querySelector('td.num').textContent.replace(/\D/g, ''); return { i, lv: i < 0 ? '' : t[i].querySelector('td.num').textContent, before: i > 0 ? n(t[i - 1]) : -1, after: t[i + 1] ? n(t[i + 1]) : 99 }; });
+      if (o.lv !== 'from 12' || o.before > 12 || o.after < 12) bad.push('Onu is Meditating in Darkshore: ' + JSON.stringify(o)); }
     bad.length ? fail('quests', 'one line per quest', bad.join('; ')) : ok('quests', 'one line per quest', `${b.here} here + ${b.more} more = ${b.all}; the page of one names the other`); await ph.context().close(); }
   {
     // quest names and stories with the word "test" are real quests (5 Dec: The Test of Skulls had no page, so the Horde Onyxia

@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Quests at the end of a chain show the level you can take them",
+    "text": "75 quests need a higher level than they say, because of a quest before them. Onu is Meditating stood first in the Quests list as a level 1 quest; now it says \"from 12\" and stands with the level 12 ones, and its page names the quest that asks for it.",
+    "link": "/quest/?z=Darkshore",
+    "linkText": "See the quests of Darkshore"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "new",
     "title": "Maps of the nine new Forever dungeons",
     "text": "Hall of Thanes, Ruins of Lordaeron, Excavation Site: Wetlands, City of Dalaran, The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and Shaper's Terrace have no map in the game. Dungeons now shows each one from above, made from the game's own files, with the names of its places and, where the files show it, the way in. The bosses are not marked on them yet.",
