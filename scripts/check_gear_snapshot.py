@@ -455,6 +455,39 @@ def run_hands(lua_src):
     return fails
 
 
+# (1.23) 23 Dec: what a trainer asks you, trainPrice[spell id] = copper, for Profession leveling's own prices. Kept from one
+# save to the next, a later visit writes over a price, and a trainer that answers nothing takes nothing away.
+TRAIN = r"""
+SHOP = { { 2550, 10 }, { 3273, 100 }, { 818, 0 }, { nil, 40 } }
+GetNumTrainerServices = function() return SILENT and 0 or #SHOP end
+GetTrainerServiceCost = function(i) return SHOP[i][2] end
+C_TooltipInfo = { GetTrainerService = function(i) return { id = SHOP[i][1] } end }
+function asks() local o = {}; for id, c in pairs(db("trainPrice") or {}) do o[#o + 1] = id .. "=" .. c end table.sort(o); return table.concat(o, " ") end
+"""
+
+
+def run_trainer(lua_src):
+    fails = []
+    L = lupa.LuaRuntime(unpack_returned_tuples=True)
+    L.execute(WOW); L.execute(ALIVE); L.execute(TRAIN); L.execute(lua_src)
+    ex, get = L.execute, L.eval
+
+    def check(what, got, want):
+        if got != want: fails.append('%s (got %s, want %s)' % (what, got, want))
+    ex('login()')
+    check('no trainer seen yet: no prices', get('asks()'), '')
+    check('it listens for the trainer window', get('(function() local n = 0; for _, e in ipairs(REG) do if e == "TRAINER_SHOW" or e == "TRAINER_UPDATE" then n = n + 1 end end return n end)()'), 2)
+    ex('fire("TRAINER_SHOW"); wait()')
+    check('a trainer window saves what each spell costs you', get('asks()'), '2550=10 3273=100')
+    ex('GEAR = { [6] = 10003, [18] = 10002 }; fire("PLAYER_EQUIPMENT_CHANGED"); wait(); fire("PLAYER_LOGOUT"); wait()')
+    check('... kept in the next saves', (get('waist()'), get('asks()')), (10003, '2550=10 3273=100'))
+    ex('SHOP = { { 3273, 90 }, { 7411, 9 } }; fire("TRAINER_UPDATE"); wait()')
+    check('a new price takes the old one\'s place, the others stay', get('asks()'), '2550=10 3273=90 7411=9')
+    ex('SILENT = true; fire("TRAINER_SHOW"); wait()')
+    check('a trainer that answers nothing takes nothing away', get('asks()'), '2550=10 3273=90 7411=9')
+    return fails
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'public', 'downloads', 'GearSnapshot.zip')
     z = zipfile.ZipFile(path)
@@ -468,6 +501,7 @@ def main():
     fails = run(src, ver)
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 21): fails += run_empty(src)
     if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 22): fails += run_hands(src)
+    if tuple(int(x) for x in ver.split('.') if x.isdigit()) >= (1, 23): fails += run_trainer(src)
     if fails:
         print('Gear Snapshot %s release test FAILED (with Forever\'s answers: blank realm name):' % ver)
         for f in fails: print('  - ' + f)
