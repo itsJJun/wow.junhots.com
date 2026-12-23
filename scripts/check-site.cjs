@@ -5855,6 +5855,15 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const clear = x => /, 0\)$/.test(x); return parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && c.borderTopStyle !== 'none' && !clear(c.borderTopColor) || /inset/.test(c.boxShadow) || !clear(c.backgroundColor); }).map(e => (e.className || e.tagName) + ' "' + e.textContent.trim() + '"').slice(0, 2))).map(x => '/' + p + ' ' + x)); }
     bad.length ? fail('tags', bad[0].split(' ')[0], 'boxed words: ' + bad.slice(0, 6).join('; ')) : ok('tags', '/', 'no boxed words on 19 pages'); await pg.context().close(); }
 
+  // ---- hometop: Home with a game file its 3D character can't be made from (an older jj Snapshot, no 3D in the browser) shows the class's picture (23 Dec: 250 px of nothing) ----
+  console.log('hometop: Home with an older game file, and on a phone');
+  { const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), old = path.join(TMP, 'hometop'); fs.mkdirSync(old, { recursive: true });
+    fs.writeFileSync(path.join(old, 'GearSnapshot.lua'), 'GearSnapshotDB = {\n["name"] = "Testchar",\n["realm"] = "Forever",\n["level"] = 40,\n["class"] = "WARLOCK",\n["race"] = "Orc",\n["time"] = ' + Math.floor(Date.now() / 1000) + ',\n["gear"] = {\n[9] = {\n["id"] = 6550,\n["name"] = "Soldier\'s Wristguards",\n},\n},\n}\n');
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.waitForTimeout(800); await pg.setInputFiles('#gearfile', path.join(old, 'GearSnapshot.lua')); await pg.waitForTimeout(1500);
+    await pg.goto(BASE, { waitUntil: 'load' }); const art = await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-top .ws-scene-art') || !!document.querySelector('.ws-top-char.on')), 10000);
+    const wrap = await pg.evaluate(() => { const n = document.querySelector('.ws-nvs'); if (!n) return 0; n.textContent = '+105%'; return n.offsetHeight > 24 || n.scrollWidth > n.clientWidth + 1 ? 1 : 0; });
+    art && !wrap ? ok('hometop', '/', 'your class is behind the title; +105% stays on one line') : fail('hometop', '/', (art ? '' : 'nothing at the top ') + (wrap ? '+105% breaks in two' : '')); await pg.context().close(); }
+
   // ---- columns: in a list whose rows have the same parts, every part shares its left or its right edge with the rows around it (23 Dec: the bars of "Best zones"
   //      and of the drop chances moved with the width of the number behind them). A level or note right behind a name may follow it: .hd-lvt, em ----
   console.log('columns: the parts of a list stand in columns');

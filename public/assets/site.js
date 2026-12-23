@@ -1564,6 +1564,7 @@
     var drop = function () {   // nothing to show after all: back to the plain top
       $('.ws-top-char', top).hidden = true; top.classList.remove('has-char'); ls.set('ws.top', '');
       var st = $('.ws-start', top); if (st) top.after(st); startHere();
+      var c = myChar(); if (c.cls) scene(c.cls, c.spec);   // (an older file, or no 3D here: your class's picture, never an empty top)
     };
     // the title and scene of last time, and room for the character, are there from the first moment, so nothing jumps
     var T0 = null; try { T0 = JSON.parse(ls.get('ws.top') || 'null'); } catch (e) {} if (T0 && T0.k) put(T0); else hold();
