@@ -15,7 +15,7 @@ Faction: 'A', 'H', or 'N' (both). Sources, all already in the repo or the projec
 
 Run: python3 scripts/world_map.py
 """
-import collections, glob, json, os, re
+import collections, glob, json, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public')
@@ -32,6 +32,38 @@ PROFS = [('Alchemy', r'Alchem', 'trade_alchemy'), ('Blacksmithing', r'Blacksmith
          ('Engineering', r'Engineer', 'trade_engineering'), ('Herbalism', r'Herbalis', 'trade_herbalism'), ('Leatherworking', r'Leatherwork', 'trade_leatherworking'),
          ('Mining', r'Mining|Miner\b', 'trade_mining'), ('Skinning', r'Skinn', 'inv_misc_pelt_wolf_01'), ('Tailoring', r'Tailor', 'trade_tailoring'),
          ('Cooking', r'Cook', 'inv_misc_food_15'), ('First Aid', r'First Aid', 'spell_holy_sealofsacrifice'), ('Fishing', r'Fishing|Fisherman', 'trade_fishing')]
+
+
+def quest_pins(ok):
+    """quest givers: one pin per giver and place, the quests it gives there (from the quest pages' data)"""
+    giv = collections.OrderedDict()
+    for f in sorted(glob.glob(os.path.join(PUB, 'quest/data/q[0-9][0-9].json'))):
+        for q in json.load(open(f)).values():
+            s = q.get('s') or {}
+            if s.get('k') != 'n' or not s.get('um') or s.get('x') is None or not ok(s['um']) or q.get('dn'): continue
+            k = (s['um'], s['x'], s['y'], s['n'])
+            g = giv.setdefault(k, [q.get('f') or 'N', []])
+            if g[0] != (q.get('f') or 'N'): g[0] = 'N'
+            g[1].append((q['lv'], q['n'], q['id'], q['sl']))
+    qpts = []
+    for (um, x, y, n), (f, ql) in giv.items():
+        ql.sort()
+        qpts.append([um, round(x, 1), round(y, 1), n, '; '.join('%d %s|%d/%s' % (lv, nm, i, sl) for lv, nm, i, sl in ql[:6]) + ('; +%d more' % (len(ql) - 6) if len(ql) > 6 else ''), f])
+    return qpts
+
+
+def quests_only():
+    """python3 scripts/world_map.py quests: only the quest givers of the world.json that is there (after quest_sides.py)"""
+    p = os.path.join(OUT, 'world.json'); d = json.load(open(p, encoding='utf-8'))
+    new, seen = [], set()
+    for q in quest_pins(lambda um: str(um) in d['z']):
+        k = (q[0], round(q[1]), round(q[2]), q[3])
+        if k not in seen: seen.add(k); new.append(q)
+    lay = next(l for l in d['L'] if l[0] == 'quest')
+    old, lay[4] = lay[4], new
+    import npc_sea_spots; npc_sea_spots.fix_world(d)
+    json.dump(d, open(p, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+    print('Quest givers on the world map: %d, %d changed' % (len(new), sum(q not in old for q in new)))
 
 
 def main():
@@ -107,20 +139,7 @@ def main():
             dpts.append([e['um'], round(e['x'] * 100, 1), round(e['y'] * 100, 1), d['n'], ('Level %d-%d' % (lv[0], lv[1]) if len(lv) == 2 else '') + '|/dungeons/#' + d['s'], 'N'])
     layer('dun', 'Dungeons', 'Places', 'inv_misc_key_06', dpts)
 
-    # quest givers: one pin per giver, the quests it gives
-    giv = collections.OrderedDict()
-    for f in sorted(glob.glob(os.path.join(PUB, 'quest/data/q[0-9][0-9].json'))):
-        for q in json.load(open(f)).values():
-            s = q.get('s') or {}
-            if s.get('k') != 'n' or not s.get('um') or s.get('x') is None or not ok(s['um']) or q.get('dn'): continue
-            k = (s['um'], s['x'], s['y'], s['n'])
-            g = giv.setdefault(k, [q.get('f') or 'N', []])
-            if g[0] != (q.get('f') or 'N'): g[0] = 'N'
-            g[1].append((q['lv'], q['n'], q['id'], q['sl']))
-    qpts = []
-    for (um, x, y, n), (f, ql) in giv.items():
-        ql.sort()
-        qpts.append([um, round(x, 1), round(y, 1), n, '; '.join('%d %s|%d/%s' % (lv, nm, i, sl) for lv, nm, i, sl in ql[:6]) + ('; +%d more' % (len(ql) - 6) if len(ql) > 6 else ''), f])
+    qpts = quest_pins(ok)
     layer('quest', 'Quest givers', 'Places', 'inv_misc_note_01', qpts)
 
     # rares
@@ -166,4 +185,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    quests_only() if 'quests' in sys.argv else main()

@@ -881,6 +881,16 @@ print(json.dumps([
     {
       const Q = {};
       for (let n = 0; n < 100; n++) Object.assign(Q, JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/q' + String(n).padStart(2, '0') + '.json'), 'utf8')));
+      {   // 23 Dec: two Horde quests said "Alliance only", and Horde Shamans were sent to Dun Morogh (scripts/quest_sides.py)
+        const bad = [], pins = JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map/data/world.json'), 'utf8')).L.find(l => l[0] === 'quest')[4];
+        for (const [id, f, z] of [[1518, 'H', 'Durotar'], [1521, 'H', 'Mulgore'], [94468, 'A', 'Loch Modan'], [8870, 'A', 'Ironforge'], [8828, 'H', 'Durotar'], [99199, 'H', 'Mulgore'], [79362, 'A', '']]) {
+          const q = Q[id] || {}, st = q.s || {};
+          if (q.f !== f || (z && st.z !== z)) bad.push(`${id} ${q.n}: ${q.f} in ${st.z}, not ${f} in ${z}`);
+        }
+        if (pins.some(p => p[0] === 1426 && /\|1518\//.test(p[4]))) bad.push('the world map shows the Horde Call of Earth in Dun Morogh');
+        if (!pins.some(p => /\|6585\//.test(p[4]))) bad.push('the world map misses The Test of Skulls: run python3 scripts/world_map.py quests');
+        bad.length ? fail('quests', '/quest/', bad.join('; ')) : ok('quests', '/quest/', 'a quest names its side, and its giver stands where your side goes');
+      }
       const want = { 6582: 'The Test of Skulls, Scryer', 6585: 'The Test of Skulls, Axtroz', 9051: 'Toxic Test', 5528: 'The Gordok Taste Test', 1149: 'Test of Faith', 1653: 'The Test of Righteousness' };
       const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([i, n]) => n);
       const ony = (Q[6602] || {}).ch || [], story = ['185', '186', '1152'].filter(i => !(Q[i] || {}).d);

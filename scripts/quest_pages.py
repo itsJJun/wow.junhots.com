@@ -595,6 +595,9 @@ def main():
     # A Bubbling Cauldron are not in Blizzard's Forever data, so their links were 404s)
     for r in recs.values():
         for k in ('pa', 'po', 'nx', 'pv'): r[k] = [p for p in r.get(k) or [] if p[0] in recs]
+    import quest_sides   # Blizzard's side, and the right one of a giver's places (23 Dec)
+    for q in quest_sides.fix(recs, BS, QN, QO, TR, NPCS):
+        r = recs[q]; index[q] = index_row(r, r['dn']['n'] if r.get('dn') else (r['s'].get('z') or index[q][2]))
     import quest_chain; quest_chain.add_chains(recs)   # numbered chain on each page (Jun 4 Dec)
     import quest_tips; quest_tips.add_tips(recs)       # "Good to know" tips (5 Dec)
     import npc_sea_spots; npc_sea_spots.fix_quests(recs, TR['taxi'])   # people off the zone map: real spot (13 Dec)
