@@ -815,7 +815,7 @@ D.census = '2026-11-13';
 // An Alliance visitor (race from the game file or the route) gets the Alliance census and its words (16 Dec, board:
 // "Alliance census and enchant demand"); without the Worker's Alliance numbers the page stays on Horde, as before.
 (C => { if (!C || !C.classes || !(C.snapshot > D.census)) return;
-  const A = !!(C.alliance && C.aclasses) && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(), cl = A ? C.aclasses : C.classes;
+  const A = !!(C.alliance && C.aclasses) && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37, 95].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome', 'SkyborneA'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(), cl = A ? C.aclasses : C.classes;
   D.classes.forEach(c => { if (cl[c.name]) c.n = cl[c.name]; }); D.levels = (A ? C.alliance : C.horde).slice(0, 60); D.census = C.snapshot;
   if (!A) return;
   D.fac = 'Alliance';

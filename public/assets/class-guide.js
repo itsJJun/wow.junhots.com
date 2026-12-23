@@ -111,7 +111,7 @@
       (nx.length ? '<div class="cg-list"><b>Coming up</b>' + nx.map(function (l) { var q = byLv[l], tt = TAL[q.name]; return '<div>' + img(tt.ic, 's') + 'Lvl ' + l + ': ' + esc(q.name) + ' ' + q.rank + '/' + tt.max + '</div>'; }).join('') + '</div>' :
         '<div class="cg-list"><b>All ' + (L - 9) + ' points spent: ' + split(L).join(' / ') + '</b><div>' + img(D.spec.icon, 's') + 'Your ' + esc(D.spec.name) + ' build is done.</div></div>') + '</div>';
   }
-  function myRace() { var w = window.WFCHAR ? WFCHAR.get() : {}; return String(w.race || '').toLowerCase(); }
+  function myRace() { var r = window.wsRace && wsRace(); return r ? r.name.toLowerCase() : ''; }
   // a city teleport is one faction's; a priest racial spell only its races' (all of them shown, tagged, until your character file says your race)
   function TR(l) { var me = myRace(), r = (D.train[l] || []).filter(function (x) { return (!x[4] || x[4] === FAC) && (!x[5] || !me || x[5].toLowerCase().split(', ').indexOf(me) >= 0); }); return r.length ? r : null; }   // a city teleport is one faction's
   function trainLevels() { return Object.keys(D.train).map(Number).filter(TR).sort(function (a, b) { return a - b; }); }
@@ -330,7 +330,7 @@
 
   // ---------------------------------------------------------------- Race & tips
   function drawRace() {
-    var el = document.getElementById('cg-race'), who = window.WFCHAR ? WFCHAR.get() : {}, mine = String(who.race || '').toLowerCase();
+    var el = document.getElementById('cg-race'), mine = myRace();
     var races = D.races.filter(function (r) { return r[1] === (FAC === 'H' ? 'Horde' : 'Alliance'); });
     el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img('inv_misc_groupneedmore', '') + (FAC === 'H' ? 'Horde' : 'Alliance') + ' ' + esc(D.name) + ' races</h2><span class="mut">Racials from the game files</span></div><div class="cg-cards">' +
       races.map(function (r) {

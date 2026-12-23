@@ -61,7 +61,7 @@ export function makeCensus(meta, lv) {
 //   lv:{all, pve, pvp}: per combo, characters per level (index = level - 1; the census counts level 10 and up),
 //   share:{days, all, pve, pvp}: per class, its share in % per day}
 // Race full names come from the game files (ChrRaces): the two Skyborne races are told apart by faction.
-const SKYBORNE = { Horde: 'High Order Skyborne', Alliance: 'Windshaper Skyborne' };
+const SKYBORNE = { Alliance: 'High Order Skyborne', Horde: 'Windshaper Skyborne' };   // ChrRaces 95 and 96
 export function makeFull(meta, lv) {
   const ds = ['all', 'pve', 'pvp'];
   if (!DAY.test(lv.snapshotDate) || !Array.isArray(meta.combos) || !ds.every(k => lv.datasets[k] && Array.isArray(lv.datasets[k].counts))) throw new Error('census full: unexpected shape');
