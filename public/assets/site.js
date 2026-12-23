@@ -1763,6 +1763,14 @@
     tip.style.left = Math.round(Math.max(8, Math.min(W - b.width - 8, r.left + r.width / 2 - b.width / 2)) + scrollX) + 'px';
     tip.style.top = Math.round((up ? r.top - b.height - 6 : r.bottom + 6) + scrollY) + 'px';
   });
+  // A card that opens at the tap and says the same words itself needs no tip over them (Mat timing's "Buy now").
+  addEventListener('click', function (e) {
+    var c = window.WF_MORE && e.target.closest && e.target.closest(window.WF_MORE); if (!c) return;
+    setTimeout(function () {
+      var w = function (x) { return x.textContent.replace(/\s+/g, ' ').trim(); }, all = w(c);
+      document.querySelectorAll('.wf-tapTip, .ws-tt').forEach(function (n) { if (all.indexOf(w(n)) >= 0) { if (n === tip) hide(); else n.remove(); } });
+    }, 0);
+  }, true);
   addEventListener('scroll', function () { if (from && Math.abs(scrollY - y0) > 60) hide(); }, { passive: true });
   addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
 })();
