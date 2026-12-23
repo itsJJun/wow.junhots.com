@@ -1,0 +1,107 @@
+[
+ {
+  "npc": 8395,
+  "name": "Sanath Lim-yo",
+  "from": [
+   1,
+   3648.0,
+   -4702.7,
+   121.1
+  ],
+  "to": [
+   1,
+   3778.0,
+   -4612.0,
+   228.0
+  ],
+  "needs": {
+   "quest": 3503,
+   "questName": "Meeting with the Master",
+   "level": 45
+  },
+  "secs": 15,
+  "say": "Talk to Sanath Lim-yo (quest Meeting with the Master) to be sent up",
+  "src": "CMaNGOS classic-db quest_template 3503 RewSpellCast 12510 + spell_target_position 12510; Warcraft Wiki Archmage Xylem; Jun in game 2 Dec",
+  "serves": [
+   8379,
+   8399,
+   11705,
+   11707,
+   11708
+  ],
+  "servesNote": "NPCs on Xylem's mountain top, only reached by this teleport (CMaNGOS classic-db spawns above z 200 within 200 yd of the top): Archmage Xylem, Nyrill, Rayan Dawnrisen, Joy Ar'nareth, Coral Moongale"
+ },
+ {
+  "npc": 8399,
+  "name": "Nyrill",
+  "from": [
+   1,
+   3777.1,
+   -4619.2,
+   227.4
+  ],
+  "to": [
+   1,
+   3641.0,
+   -4702.0,
+   121.0
+  ],
+  "needs": {
+   "quest": 3421,
+   "questName": "Return Trip",
+   "level": 45
+  },
+  "secs": 15,
+  "say": "Talk to Nyrill (quest Return Trip) to be sent down",
+  "src": "CMaNGOS classic-db quest_template 3421 RewSpellCast 12521, spell_target_position 12520 (base); Jun's screenshot 2 Dec shows Nyrill offering Return Trip",
+  "serves": [],
+  "servesNote": "the way back down; the base (Sanath Lim-yo) is walkable"
+ },
+ {
+  "npc": null,
+  "object": 176164,
+  "name": "Rune of Mazthoril",
+  "from": [
+   1,
+   5893.0,
+   -4055.0,
+   596.0
+  ],
+  "to": [
+   1,
+   6106.4,
+   -4191.1,
+   849.7
+  ],
+  "needs": null,
+  "secs": 5,
+  "say": "Step on the Rune of Mazthoril: it takes you up to Haleh",
+  "serves": [
+   10929
+  ],
+  "servesNote": "Haleh on the peak of Mazthoril, Winterspring (no way up on foot: the game's terrain)",
+  "src": "CMaNGOS classic-db gameobject 176164 (trap, spell 17159) + spell_target_position 17159"
+ },
+ {
+  "npc": null,
+  "object": 176165,
+  "name": "Rune of Mazthoril",
+  "from": [
+   1,
+   6108.0,
+   -4182.0,
+   852.0
+  ],
+  "to": [
+   1,
+   5904.2,
+   -4045.9,
+   596.4
+  ],
+  "needs": null,
+  "secs": 5,
+  "say": "Step on the Rune of Mazthoril: it takes you back down into the cave",
+  "serves": [],
+  "src": "CMaNGOS classic-db gameobject 176165 (trap, spell 17160) + spell_target_position 17160"
+ }
+]

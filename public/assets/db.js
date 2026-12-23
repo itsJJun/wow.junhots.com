@@ -283,7 +283,7 @@
     if (P === null) return '<div class="hd-pp ws-load">' + head + '<p class="hq-q">Loading prices…</p></div>';
     if (!P) return '<div class="hd-pp">' + head + '<p class="hd-none">Today\'s prices can\'t be reached right now.</p></div>';
     if (!t || (!t.now && !(t.pts && t.pts.length))) return '<div class="hd-pp">' + head + '<p class="hd-none">None listed in the last 14 days.</p></div>';
-    var chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
+    var chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + (t.vs >= 200 ? 'about ' + Math.round(1 + t.vs / 100) + ' times the usual price' : Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual') + '</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
     return '<div class="hd-pp">' + head +
       '<div class="hd-big">' + (t.now ? coin(t.now) + '<small>each, cheapest now</small>' : '<span class="hd-none">None listed right now</span>') + '</div>' +
       '<div class="hd-pmeta">' + chip + (t.listed ? '<span>' + nf(t.listed) + ' listed</span>' : '') + '</div>' + chart(t.pts, !!t.now) + '</div>';
@@ -474,10 +474,11 @@
   function costs(v, n) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1) + (n > 1 ? ' <span title="You buy ' + n + ' at once">for ' + n + '</span>' : ''); }   // the vendors' price, at the right end of their head
   function npcName(r) { return r[6] ? '<span class="hd-np" data-npc="' + r[0] + '" tabindex="0">' + esc(r[1]) + '</span>' : '<span class="hd-np0">' + esc(r[1]) + '</span>'; }
   function pct(v, classic) {
-    if (v == null) return '<span class="hd-pc none">—</span>';
+    if (v == null) return '<span class="hd-pc none" title="Nobody has counted this one yet">—</span>';
     var t = v >= 10 ? Math.round(v) + '%' : v >= 1 ? v.toFixed(1) + '%' : v >= 0.1 ? v.toFixed(2) + '%' : '<0.1%';
-    return '<span class="hd-pc"' + (classic ? ' title="Drop chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
+    return '<span class="hd-pc"' + (classic ? ' title="Chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
   }
+  function chance(l, r, k) { k = k || 4; return l.some(function (y) { return y[k] != null; }) ? pct(r[k], r.length < 9 || r[8]) : ''; }   // (no chance known in the whole list: no column of dashes)
   function lvl(t, e) { return t ? '<span class="hd-lvt">' + (e ? '<b>Elite</b> ' : '') + esc(t) + '</span>' : ''; }
   function rowsOf(list, fn, n) {
     n = n || 6; if (list.length === n + 1) n++;   // (one more row takes no more room than "Show 1 more")
@@ -489,13 +490,33 @@
     var me = myFac(); if (!me) return list;
     return list.slice().sort(function (a, b) { var p = a[fi] && a[fi].indexOf(me) < 0 ? 1 : 0, q = b[fi] && b[fi].indexOf(me) < 0 ? 1 : 0; return p - q; });
   }
+  // Three fish go by the clock too: El's Anglin' tables and Legacy WoW's count by six-hour blocks agree (Classic). Their one chance for the whole day would be wrong most of it: not shown
+  var BY_CLOCK = { 13759: ['midnight to 6 AM', 'none from noon to 6 PM'], 13422: ['midnight to 6 AM', 'hardly any from noon to 6 PM'], 13760: ['noon to 6 PM', 'none from midnight to 6 AM'] };
+  function fished(id, l) {   // rows: [zone, where in it, chance, the Fishing from which nothing gets away, season] (scripts/fish_source.py). 95 less = what it takes to catch anything there
+    var clock = BY_CLOCK[id], sea = l[0][4], right = '', bars = l.some(function (r) { return r[2] !== l[0][2]; });
+    function need(r) { return Math.max(1, r[3] - 95); }
+    var cnt = {}, top = l[0][3]; l.slice(0, 6).forEach(function (r) { cnt[r[3]] = (cnt[r[3]] || 0) + 1; }); l.forEach(function (r) { if (cnt[r[3]] > cnt[top]) top = r[3]; });   // (what most of the rows you see need, said once)
+    var one = l.every(function (r) { return r[3] === top; }), n = Math.max(1, top - 95), md = new Date(), day = (md.getMonth() + 1) * 100 + md.getDate(), cold = day >= 923 || day < 321;
+    if (clock) right = '<span class="hd-fair" title="Players\' counts from Classic: most from ' + clock[0] + ', ' + clock[1] + '. On Forever it may differ">mostly ' + clock[0] + ', server time</span>';
+    else if (sea) right = '<span class="hd-fair" title="' + (sea === 1 ? 'From September 23 to March 20' : 'From March 21 to September 22') + '">' + (sea === 1 ? 'fall and winter only' : 'spring and summer only') + '</span>' + ((sea === 1) === cold ? ', in season now' : '');
+    var say = one ? (n > 1 ? 'Needs Fishing ' + n + '. From ' + top + ' no fish gets away.' : 'From Fishing ' + top + ' no fish gets away. Below that you can still catch it.')
+      : (n > 1 ? 'Needs Fishing ' + n : 'Any Fishing will do') + ' (from ' + top + ' no fish gets away) unless the row says otherwise.';
+    return box('Fished in', l.length > 1 ? l.length : '', '<p class="hd-foot hd-fsay">' + say + '</p>' + rowsOf(l, function (r) {
+      return '<span class="hd-np0">' + esc(r[0]) + '</span><span class="hd-rt">' + esc(r[1]) + '</span>' +
+        (r[3] === top ? '' : '<span class="hd-fs hd-fair" title="' + (need(r) > 1 ? 'You need Fishing ' + need(r) + ' to catch anything here. From ' : 'Any Fishing will do here. From ') + r[3] + ' no fish gets away. Your pole and lure count">' + (need(r) > 1 ? 'needs ' + need(r) : 'any skill') + '</span>') +
+        (clock ? '' : bars ? pct(r[2], 1) : pct(r[2], 1).replace(/<i .*?<\/i>/, ''));
+    }), '', 'hd-fish', right);
+  }
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
-    if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + ', at a small chance' + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + '.');
+    if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + ', with a small chance each.');
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
-    var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || s.ct;
+    var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || (s.ct || []).some(function (r) { return r[4] != null; });
+    if (s.wd && s.wd[3]) t.push('<span class="hd-cln">Which monsters drop it comes from Classic 1.12 data; on Forever it may differ.</span>');
     if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
+    else if (s.f) t.push('<span class="hd-cln">' + (BY_CLOCK[x.id] ? 'Where it bites comes' : 'Catch chances come') + ' from Classic 1.12 data; on Forever ' + (BY_CLOCK[x.id] ? 'it' : 'they') + ' may differ.</span>');
     if ((s.de || []).some(function (r) { return r[7]; })) t.push('<span class="hd-cln">What purple gear gives comes from Classic 1.12 data; on Forever it may differ.</span>');
+    t.sort(function (a, b) { return /^<span class="hd-cln/.test(b) - /^<span class="hd-cln/.test(a); });   // (whose data it is: always the first line under the head)
     return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';
   }
   function oneQ(list) {   // the same quest at several givers (cloth donations: one per capital) shows once
@@ -522,28 +543,39 @@
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
-      body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], r[8]); }, s.wd ? 3 : 6);
+      body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + chance(s.d, r, 7); }, s.wd ? 3 : 6);
       // (why the chances do not fall from row to row, where they don't: the order of scripts/db_pages.py `rank`)
       var why = !s.d.some(function (r, i) { return i && r[7] > s.d[i - 1][7]; }) ? '' :
         (s.d.some(function (r) { return r[3]; }) ? 'Elites count half: they take longer or need a group. ' : '') +
         (s.d.some(function (r) { return r[4] && r[5]; }) ? 'A town\'s own people come after the rest. ' : '') + (s.d.some(function (r) { return !r[4]; }) ? 'Monsters without a known place come last.' : '');
       out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, s.wd || s.ds ? '' : shown(s.d, s.dn), 'hd-drop', '', why.trim()));
     }
-    if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], 1); }), shown(s.sk, s.skn)));
+    if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + chance(s.sk, r, 7); }), shown(s.sk, s.skn)));
     if (s.o) { var seen = {}, all = !s.on || s.on <= s.o.length; s.o = s.o.filter(function (r) { var k = r[1] + '|' + r[2]; if (seen[k]) return false; seen[k] = 1; return true; }); s.on = all ? s.o.length : 0; }   // (the number = the rows; only the best are kept of a long list: no number then)
-    if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + pct(r[3], 1); })));
+    if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + chance(s.o, r, 3); })));
+    if (s.f) out.push(fished(x.id, s.f));
     if (s.de) out.push(box('Disenchanting', '', rowsOf(s.de, function (r) {   // [quality, armor or weapon, item level from, to, chance, least, most, Classic's data]
       return '<span class="hd-np0 q' + r[0] + 't">' + ({ 2: 'Green', 3: 'Blue', 4: 'Purple' })[r[0]] + ' ' + ({ a: 'armor', w: 'weapons' }[r[1]] || 'gear') + '</span><span class="hd-rt">' + (r[6] > 1 ? '×' + (r[5] === r[6] ? r[5] : r[5] + '–' + r[6]) + ' · ' : '') + 'item level ' + (r[3] ? (r[2] > 1 ? r[2] + '–' + r[3] : 'up to ' + r[3]) : r[2] + ' and up') + '</span>' + pct(r[4], r[7]);
     })));
     if (s.dt) out.push(box('Disenchanting', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.dt) + '</span></li></ul>'));
-    if (s.tf) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.tf[0]) + '<span class="hd-rt">' + s.tf[1] + (s.tf[2] > 1 ? ' gives ' : ' give ') + s.tf[2] + '</span></li></ul>'));
-    if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
+    if (s.tf) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.tf[0]) + '<span class="hd-rt">' + (s.tf[3] ? 'with a <a href="' + iurl(s.tf[3][0], s.tf[3][1]) + '">' + esc(s.tf[3][1]) + '</a>, Leatherworking 250' : s.tf[1] + (s.tf[2] > 1 ? ' gives ' : ' give ') + s.tf[2]) + '</span></li></ul>'));
+    if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + chance(s.ct, r); })));
+    if (s.mk) {   // [profession, skill, [thing, how many]..., the quest that sends you to a trainer] (scripts/made_source.py)
+      var mq = s.mk[3].length ? sortFac(oneQ(s.mk[3]), 5)[0] : null;
+      out.push(box('Made from', '', rowsOf(s.mk[2], function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), mq ? '<p class="hd-foot">The quest ' + qlink(mq) + ' sends you to a trainer</p>' : '', '', esc(s.mk[0]) + (s.mk[1] ? ' ' + s.mk[1] : '')));
+    }
+    if (s.cj) out.push(box('Conjured by a mage', '', '<ul class="hd-rows"><li><a class="hd-rl" href="/class-spells/?c=mage&amp;s=' + slugify(s.cj[0]) + '">' + esc(s.cj[0]) + '</a><span class="hd-rt">from mage level ' + s.cj[1] + '</span></li></ul>'));
+    if (s.pt) out.push(box('Made from', '', rowsOf(s.pt, function (r) { return ilink(r) + (r[4] > 1 ? '<span class="hd-rt">×' + r[4] + '</span>' : ''); }, 8), '<p class="hd-foot">' + (s.pt.length > 1 ? 'Carry ' + (['', '', 'both', 'all three', 'all four', 'all five', 'all six', 'all seven', 'all eight'][s.pt.length] || 'all') + ', then right-click ' + esc(s.pt[0][1]) : s.pt[0][4] > 1 ? 'Carry ' + s.pt[0][4] + ', then right-click one' : 'Right-click it') + '</p>'));
+    if (s.st) out.push(box('New characters start with it', '', s.st === 1 ? '<ul class="hd-rows"><li><span class="hd-np0">Everyone</span></li></ul>' : rowsOf(s.st, function (r) { return '<span class="hd-np0">' + r[0] + '</span><span class="hd-rt">' + (r[1] ? r[1].join(', ') : 'every race') + '</span>'; }, 9)));
+    if (s.wc) out.push(box('Comes from', '', '<ul class="hd-rows"><li><span class="hd-np0">A Waylaid Crate</span><span class="hd-rt">read its label and it turns into one of these</span></li></ul>'));
     return out;
   }
   function uses(x) {
     var u = x.use || {}, out = [];
-    if (x.in) out.push(box('Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + pct(r[4], 1); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' listed</p>' : ''));   // (a box's own page, 12 Dec sweep)
+    if (x.in) out.push(box(/^Sealed .* Writ$/.test(x.n) ? 'Open it: one of these' : 'Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + chance(x.in, r); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' listed</p>' : ''));   // (a box's own page, 12 Dec sweep)
     if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + (u.t[5] ? ' about ' : ' ') + u.t[3] + '</span></div>', '', 'hd-wide'));
+    if (u.cr) out.push(box('Fill it with one of these', '', rowsOf(u.cr, function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), '<p class="hd-foot"><a href="/waylaid-crates/">The cheapest today, and where to hand it in</a></p>'));   // (a material crate)
+    if (u.pt) out.push(box(u.pt.length > 1 ? 'Part of one of these' : 'Part of', '', rowsOf(u.pt, function (r) { return ilink(r); }, 10)));   // (put together by right-clicking: Sulfuras, a Darkmoon deck)
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
     if (u.q) { var uq = sortFac(oneQ(u.q), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (u.r) {
@@ -599,6 +631,11 @@
     add(s.c ? s.c.length : 0, s.c && s.c.length > 1 ? 'recipes make it' : 'Crafted', '/assets/ui/profession.png', 'hd-get');
     add(s.wd ? 1 : s.dn || 0, s.wd ? 'World drop' : (s.dn || 0) > 1 ? 'monsters drop it' : 'Drops', '/assets/ui/skull.webp', 'hd-get');
     if (s.v && !(s.vn <= s.v.length && s.v.every(atFaire))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
+    add(s.f ? 1 : 0, 'You can fish it', '/assets/ui/p-fishing.webp', 'hd-get');
+    add(s.mk ? 1 : 0, 'Made with ' + (s.mk || [''])[0], '/assets/ui/profession.png', 'hd-get');
+    add(s.pt ? 1 : 0, 'You put it together', '/assets/ui/profession.png', 'hd-get');
+    add(s.st ? 1 : 0, 'New characters start with it', '/assets/ui/hl-quest.png', 'hd-get');
+    add(s.cj ? 1 : 0, 'A mage makes it', '/assets/icons/classicon_mage.webp', 'hd-get');
     add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');
     add(u.rn || 0, (u.rn || 0) > 1 ? 'recipes use it' : 'A recipe uses it', '/assets/ui/profession.png', 'hd-use');
@@ -668,7 +705,7 @@
       var alt = '';
       if (u && u.how === 'make') { var ah = nowPrice(P, a[0]); if (ah && window.wsCurve) ah = wsPay(wsCurve(a[0], 0, 0, P.raw), a[4]) / a[4];
         alt = '<span class="hd-calt">instead of ' + (ah ? coin(ah * a[4]) + ' on the auction house' : 'buying it: none listed') + '</span>'; }
-      rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none">—</span>') + '</span>' + alt + '</li>';
+      rows += '<li>' + ilink(a, a[4] > 1 ? ' <em>×' + a[4] + '</em>' : '') + tag + '<span class="hd-cc">' + (u ? coin(u.c * a[4]) : '<span class="hd-pc none" title="Nobody has counted this one yet">—</span>') + '</span>' + alt + '</li>';
     });
     var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
     // a total of 0 only because nothing has a price is no total (board 5 Dec)
@@ -716,7 +753,7 @@
       if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
-      if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + pct(r[3], 1); })));
+      if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + chance(h.o, r, 3); })));
       if (h.ct) out.push(box('Comes in', '', rowsOf(h.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
     } else out.push(box('How to learn', '', '<p class="hq-q">We don\'t know where this recipe comes from yet.</p>', '', 'hd-wide'));
     return out;

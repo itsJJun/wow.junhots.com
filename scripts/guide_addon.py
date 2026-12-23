@@ -856,7 +856,7 @@ def export_mobs():
                 ids = {}
                 for x in o.get('src', []):
                     if not x.get('o') and x.get('id'): ids[x['id']] = (x.get('p') or 0) if o['k'] == 'i' else 0
-                objs.append([o['n'], o.get('ic', '') if o['k'] == 'i' else '', ids, o['k']])
+                objs.append([o['n'], o.get('ic', '') if o['k'] == 'i' else '', ids, o['k'], o.get('id')])
             if objs: mobs[int(k)] = objs
     added = 0
     icons = None
@@ -873,27 +873,32 @@ def export_mobs():
                 nm = (c[1] if len(c) > 1 and c[1] else None) or (N.get(str(c[0])) or {}).get('1')
                 if not nm: continue
                 o = find(nm, 'k')
-                if not o: o = [nm, '', {}, 'k']; objs.append(o)
+                if not o: o = [nm, '', {}, 'k', None]; objs.append(o)
                 o[2][c[0]] = 0; added += 1
             for it in ob.get('3') or []:
                 if not (it and it[0]): continue
                 dr = (I.get(str(it[0])) or {}).get('2') or []
                 nm = (I.get(str(it[0])) or {}).get('1')
                 if not nm or not (0 < len(dr) <= 60): continue   # (more: a potion, cloth, a gem anything drops)
-                o = find(nm, 'i')
+                # (the page's item by its number first: its name is the newest game's, Questie's can be an older one, and the
+                # same item came twice, "Corma's Heart" and "Comar's Heart"; 0.3.162)
+                o = next((o for o in objs if o[3] == 'i' and o[4] == it[0]), None) or find(nm, 'i')
                 if not o:   # (an item objective the quest pages don't have: its icon from the item pages, else a bag)
                     if icons is None:
                         icons = {}
                         for g in glob.glob(os.path.join(PUB, 'item', 'data', 'i[0-9]*.json')):
                             for ik, iv in json.load(open(g, encoding='utf-8')).items():
                                 if isinstance(iv, dict) and iv.get('ic'): icons[int(ik)] = iv['ic']
-                    o = [nm, icons.get(it[0], 'inv_misc_bag_08'), {}, 'i']; objs.append(o)
+                    o = [nm, icons.get(it[0], 'inv_misc_bag_08'), {}, 'i', it[0]]; objs.append(o)
                 for n in dr:
                     if n not in o[2]: o[2][n] = 0; added += 1
+    for q, objs in mobs.items():   # (one row an item, whatever it is called)
+        its = [o[4] for o in objs if o[3] == 'i' and o[4]]
+        assert len(its) == len(set(its)), ('an item twice', q, objs)
     nq = nm = 0
     for q in sorted(mobs):
         rows = []
-        for name, ic, ids, kind in mobs[q]:
+        for name, ic, ids, kind, _ in mobs[q]:
             if not ids: continue
             top = sorted(ids.items(), key=lambda kv: (-(kv[1] or 0), kv[0]))[:60]
             nm += len(top)
@@ -903,7 +908,7 @@ def export_mobs():
     # (0.3.141, the Target button: a mob's name, for /targetexact. Every mob QMOB names, from Questie's Forever data)
     used = set()
     for q in mobs:
-        for name, ic, ids, kind in mobs[q]:
+        for name, ic, ids, kind, _ in mobs[q]:
             used.update(i for i, p in sorted(ids.items(), key=lambda kv: (-(kv[1] or 0), kv[0]))[:60])
     b.append('-- [npc id] = its name (the Target button)\nns.MOBN = {\n')
     NN = qdb['Npc'] if qdb else {}
