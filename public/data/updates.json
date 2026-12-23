@@ -17,9 +17,23 @@
   },
   {
     "date": "2026-12-23",
+    "title": "Phones: the answer comes before the settings",
+    "text": "Open a page on your phone and the first screen already shows what you came for: the best crafts, the cheapest crate, your next stop on the route. The settings fold into one \"Filters\" line that says what is on, and the steps wait behind \"How it works\". Enchants can now count Horde or Alliance customers.",
+    "link": "/tailoring-finder/",
+    "linkText": "Open Craft finder"
+  },
+  {
+    "date": "2026-12-23",
+    "title": "Items opens with what is traded most now",
+    "text": "With nothing picked, Items lists what sells most a day, with its price now. Pick weapons, armor, a level or a stat and the highest item level comes first, as before. Click a column to sort by it.",
+    "link": "/item/",
+    "linkText": "Open Items"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "fix",
     "title": "No prices? The rest of the page still works",
-    "text": "When today's prices can't be reached or take long, Enchants, Craft finder, Gear upgrades, Profession leveling and Farm finder now show everything that needs no price. When the prices come, the page tells you, and nothing moves until you press \"Show them\". Talent planner and Recipes also fit small laptops now.",
+    "text": "When today's prices can't be reached or take long, Enchants, Craft finder, Gear upgrades, Profession leveling, Farm finder and Items now show everything that needs no price. When the prices come, the page tells you, and nothing moves until you press \"Show them\". Talent planner and Recipes also fit small laptops now.",
     "link": "/enchants/",
     "linkText": "Open Enchants"
   },
