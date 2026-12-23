@@ -178,7 +178,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-house { padding: 8px 10px 10px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
 .ws-house label { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .ws-house select { font: inherit; font-size: 13px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); border-color: var(--line2); max-width: 100%; }
-.ws-house .ws-hint { margin-left: 0; } .ws-pop > .ws-house:first-child { border-top: 0; } .ws-house + .ws-fold { border-top: 1px solid var(--line); } .ws-house label { display: grid; } .ws-house select { width: 100%; }
+.ws-house .ws-hint { margin-left: 0; } html.ws-site .ws-fold > p:last-child { margin-bottom: 0; } .ws-pop > .ws-house:first-child { border-top: 0; } .ws-house + .ws-fold { border-top: 1px solid var(--line); } .ws-house label { display: grid; } .ws-house select { width: 100%; }
 .ws-fold p { margin: 5px 0 10px; color: var(--muted); font-size: 13px; }
 .ws-fstats { display: grid; gap: 2px; margin: 8px 0 10px; font-size: 12.5px; color: var(--muted); }
 .ws-fstats .ok { color: var(--good); }
@@ -189,7 +189,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
 .ws-hint { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .ws-single { border-top: 1px solid var(--line); }
 .ws-single > summary { cursor: pointer; padding: 8px 10px; color: var(--muted); font-size: 12px; }
-.ws-single > summary:hover { color: var(--ink); }
+.ws-single > summary:hover { color: var(--ink); } .ws-single .ws-hlp { float: right; color: var(--accent); margin: -12px -10px; padding: 12px 10px; }
 .ws-tip { padding: 8px 10px 6px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--line); }
 .ws-tip button { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .ws-tip a { color: var(--accent); }
@@ -1265,5 +1265,10 @@ html.ws-site[data-theme="light"] .nf .ws-sr b[style] { filter: brightness(.62) s
 .ws-tt { position: absolute; }
 :is(.ws-tt, html.ws-site .wf-tapTip) { z-index: 90; width: max-content; max-width: min(290px, calc(100vw - 16px)); box-sizing: border-box; padding: 6px 8px; font: 400 13.5px/1.4 var(--body); color: #d8ccb2; background: #0b0b10; border: 5px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 5px stretch; box-shadow: 0 10px 26px #000c; border-radius: 0; white-space: pre-line; overflow-wrap: anywhere; }
 /* On touch the tags worth a tap show it (why "Buy now", who a craft sells to): the same dotted line as the site's other explained words. Mat timing's cards open and say it themselves. */
-@media (hover: none) { html.ws-site .mkt[title]:not(.mc *) { text-decoration: underline dotted color-mix(in srgb, currentColor 60%, transparent); text-underline-offset: 3px; } }
+@media (hover: none) {
+  html.ws-site :is(.mkt, .mv)[title]:not(.mc *, :has(abbr)) { text-decoration: underline dotted color-mix(in srgb, currentColor 60%, transparent); text-underline-offset: 3px; position: relative; }
+  /* 44 px to tap where a tag stands alone; in a list the whole height of its row, never the next one's */
+  html.ws-site :is(.mkt, .mv)[title]:not(.mc *)::after { content: ''; position: absolute; inset: -4px 0; }
+  html.ws-site main .rname .mkt[title]:not(.mc *)::after { inset: -14px 0; } html.ws-site main .mv[title]:not(.mc *)::after { inset: -18px -8px -6px; }
+}
 .ws-tt[hidden] { display: none; }

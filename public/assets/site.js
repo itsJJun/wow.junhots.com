@@ -1104,7 +1104,7 @@
           return '<option value="' + h + '"' + (h === cur ? ' selected' : '') + '>' + esc(houseLabel(l, h, true)) + '</option>'; }).join('') + '</optgroup>';
       }).join('') || '<option>' + esc(cur) + '</option>';
     });
-    pop.innerHTML = top + '<details class="ws-single"><summary>' + (touch ? 'Load files on this device' : 'Single files') + '</summary>' + (touch ? '<div class="ws-fold">' + pick + '</div>' : '') + KINDS.map(function (k) {
+    pop.innerHTML = top + '<details class="ws-single"><summary>' + (touch ? 'Load files on this device<a class="ws-hlp" href="/setup/">Help</a>' : 'Single files') + '</summary>' + (touch ? '<div class="ws-fold">' + pick + '</div>' : '') + KINDS.map(function (k) {
       var i = m[k.key];
       return '<div class="ws-frow"><div><b>' + esc(k.label) + '</b> <code>' + esc(k.file) + '</code></div>' +
         '<span class="ws-acts2"><label class="ws-fbtn main">Load<input type="file" accept=".lua,.bak,text/plain" multiple data-ws-kind="' + k.key + '"></label>' +
@@ -1112,9 +1112,10 @@
         '<span class="ws-st' + (i ? ' ok' : '') + '">' + (i ? '✓ ' + esc(i.name) + ', ' + esc(when(i.at)) :
           (k.key === 'ah' && site ? 'Using the site\'s prices for the ' + esc(site.name || 'Horde auction house') + ' from ' + esc(when(site.scan ? site.scan * 1000 : site.at)) + '.' : 'Not loaded. In game: ' + esc(k.pre))) + '</span></div>';
     }).join('') +
-      '</details><div class="ws-tip">' + (touch ? '' : 'Files stay in this browser. ') + '<a href="/setup/">Help</a>' +
-      (dname && FSA ? ' · <button type="button" data-ws-unlink>Unlink folder</button>' : '') +
-      (Object.keys(m).length ? ' · <button type="button" data-ws-forget>Forget my files</button>' : '') + '</div>';
+      '</details>';
+    var tail = [touch ? '' : 'Files stay in this browser. <a href="/setup/">Help</a>', dname && FSA ? '<button type="button" data-ws-unlink>Unlink folder</button>' : '',
+      Object.keys(m).length ? '<button type="button" data-ws-forget>Forget my files</button>' : ''].filter(Boolean).join(' · ');
+    if (tail) pop.insertAdjacentHTML('beforeend', '<div class="ws-tip">' + tail + '</div>');
     // each file input listens itself (not the menu): the menu can be redrawn while the file picker is open, and the
     // picked files then arrive on an input that is no longer in the page (Jun 4 Dec: loads worked only after a refresh)
     pop.querySelectorAll('input[type=file]').forEach(function (inp) { inp.addEventListener('change', popFile); });
