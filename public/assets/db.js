@@ -454,9 +454,23 @@
 
   // ------------------------------------------------------------------ item page
   function box(title, count, body, more, cls, right, order) {
-    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (order ? '<span class="hd-ord" title="' + order + '">easiest first</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
+    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (order ? '<span class="hd-ord" title="' + order + '">best first</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
   }
   function shown(list, n) { return n > list.length ? '<p class="hd-foot">' + list.length + ' of ' + nf(n) + ' listed</p>' : ''; }   // a long list keeps its best rows only
+  // The Darkmoon Faire's own people are only there while the fair is, a week at a time (the game's Holidays table, build 1.60.1.71619: 263 Elwynn Forest, 264 Mulgore)
+  var FAIRE = [10445,14822,14823,14827,14828,14829,14832,14833,14841,14844,14845,14846,14847,14849,14860,14864,14865,14866,14868,14869,14871],
+    FAIRE_AT = [['2026-12-07', 'Mulgore'], ['2027-01-04', 'Elwynn Forest'], ['2027-02-08', 'Mulgore'], ['2027-03-08', 'Elwynn Forest'], ['2027-04-05', 'Mulgore'], ['2027-05-03', 'Elwynn Forest'], ['2027-06-07', 'Mulgore'],
+      ['2027-07-05', 'Elwynn Forest'], ['2027-08-09', 'Mulgore'], ['2027-09-06', 'Elwynn Forest'], ['2027-10-04', 'Mulgore'], ['2027-11-08', 'Elwynn Forest'], ['2027-12-06', 'Mulgore'], ['2028-02-07', 'Mulgore']];
+  function atFaire(r) { return FAIRE.indexOf(r[0]) >= 0; }
+  function faire() {   // -> 'In Elwynn Forest from January 4, for a week'
+    var day = function (d) { return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); }, now = Date.now(), w = 7 * 864e5;
+    for (var i = 0; i < FAIRE_AT.length; i++) {
+      var a = new Date(FAIRE_AT[i][0] + 'T04:00:00'), e = new Date(+a + w);
+      if (now < +e) return now >= +a ? 'Now in ' + FAIRE_AT[i][1] + ', until ' + day(e) : 'Only while the fair is there: next in ' + FAIRE_AT[i][1] + ' from ' + day(a) + ', for a week';
+    }
+    return 'Only while the fair is there';
+  }
+  function vplace(r) { return atFaire(r) ? '<span class="hd-fair" title="' + faire() + '">Darkmoon Faire</span>' : esc(r[4]); }
   function costs(v, n) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1) + (n > 1 ? ' <span title="You buy ' + n + ' at once">for ' + n + '</span>' : ''); }   // the vendors' price, at the right end of their head
   function npcName(r) { return r[6] ? '<span class="hd-np" data-npc="' + r[0] + '" tabindex="0">' + esc(r[1]) + '</span>' : '<span class="hd-np0">' + esc(r[1]) + '</span>'; }
   function pct(v, classic) {
@@ -503,7 +517,7 @@
     if (s.v) {
       var vl = sortFac(s.v, 5);
       out.push(box('Sold by vendors', s.vn > 1 ? s.vn : '', rowsOf(vl, function (r) {
-        return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
+        return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
       }), shown(vl, s.vn), 'hd-vend', x.buy ? costs(x.buy, x.bs) : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
@@ -584,7 +598,7 @@
     var add = function (n, label, img, id) { if (n) c.push('<a class="hd-gl" href="#' + id + '"><img src="' + img + '" alt="">' + (n > 1 ? '<b>' + nf(n) + '</b> ' : '') + label + '</a>'); };
     add(s.c ? s.c.length : 0, s.c && s.c.length > 1 ? 'recipes make it' : 'Crafted', '/assets/ui/profession.png', 'hd-get');
     add(s.wd ? 1 : s.dn || 0, s.wd ? 'World drop' : (s.dn || 0) > 1 ? 'monsters drop it' : 'Drops', '/assets/ui/skull.webp', 'hd-get');
-    add(s.vn || (s.v ? 1 : 0), (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
+    if (s.v && !(s.vn <= s.v.length && s.v.every(atFaire))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
     add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');
     add(u.rn || 0, (u.rn || 0) > 1 ? 'recipes use it' : 'A recipe uses it', '/assets/ui/profession.png', 'hd-use');
@@ -698,7 +712,7 @@
     }
     if (h.it) {
       out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), '', 'hd-vend', h.buy ? costs(h.buy) : ''));
+      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), '', 'hd-vend', h.buy ? costs(h.buy) : ''));
       if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));

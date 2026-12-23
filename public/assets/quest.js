@@ -44,8 +44,8 @@
   function flyLine(f) {
     if (!f) return '';
     var me = (Q && Q.f) || myFac(), i = me === 'A' ? 1 : 0;   // an Alliance quest: only the Alliance's flight (23 Dec: "Fly to Flame Crest" in Elwynn Forest)
-    if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to <b>' + esc(f[i][0]) + '</b> <i title="Straight line from the flight point">· ' + nf(f[i][1]) + ' yd</i></span>';
-    if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to <b>' + esc(f[0][0]) + '</b> <i title="Straight line from the flight point">· ' + nf(f[0][1]) + ' yd</i></span>';
+    if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[i][0]) + '</b></span> <i title="Straight line from the flight point">' + nf(f[i][1]) + ' yd</i></span></span>';
+    if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[0][0]) + '</b></span> <i title="Straight line from the flight point">' + nf(f[0][1]) + ' yd</i></span></span>';
     return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to ' + [0, 1].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b> <i>(' + (j ? 'A' : 'H') + ')</i>'; }).join(' <i>or</i> ') + '</span>';
   }
 

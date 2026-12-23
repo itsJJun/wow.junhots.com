@@ -987,6 +987,8 @@ print(json.dumps([
     { await pg.route(/render\.worldofwarcraft\.com/, r => r.abort()); await pg.goto(BASE + 'quest/4142', { waitUntil: 'load' });
       await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-por.sym').length >= 2 && !document.querySelector('img.hq-por')), 10000);
       const rg = await pg.evaluate(() => ({ marks: [...document.querySelectorAll('.hq-s .hq-por')].map(e => { const i = e.querySelector('img'); return i ? i.getAttribute('src').replace(/^.*\/|\.\w+$/g, '') : 'empty'; }), none: document.querySelectorAll('.hq-por.none').length }));
+      const dots = await pg.evaluate(() => [...document.querySelectorAll('.hq-fly')].filter(e => /·/.test(e.textContent)).length);   // "· 150 yd" began a line with its dot: the dot is drawn in the gap, never as text
+      if (dots) fail('quests', '/quest/4142', dots + ' flight lines can start a line with a dot');
       rg.marks.join() === 'hl-quest,hl-turnin' && !rg.none ? ok('quests', '/quest/4142', 'without their pictures the giver\'s ring holds "!" and the other end\'s "?"') : fail('quests', '/quest/4142', 'a ring without a picture: ' + JSON.stringify(rg)); }
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
@@ -3957,6 +3959,7 @@ print(json.dumps([
         const r = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), mid = e => (R(e).top + R(e).bottom) / 2, out = [];
           document.querySelectorAll('.hd-cpt i').forEach(i => { if (Math.abs(R(i).width - R(i).height) > 0.6) out.push('a dot of ' + R(i).width + ' x ' + R(i).height); });
           const o = document.querySelector('.hd-drop .hd-ord'); if (!o || !/^Elites count half/.test(o.title)) out.push('Dropped by does not say its order');
+          const fr = document.querySelector('.hd-vend .hd-fair'); if (!fr || !/Elwynn Forest|Mulgore|while the fair/.test(fr.title) || [...document.querySelectorAll('.hd-gl')].some(a => /vendor/.test(a.textContent))) out.push('Lhara is only there while the Darkmoon Faire is: ' + (fr ? fr.title : 'not said'));
           if (innerWidth > 900) document.querySelectorAll('.hd-rg').forEach(g => { const d = mid(g.querySelector('.hd-rgh b')) - mid(g.querySelector('.hd-ri')); if (Math.abs(d) > 1) out.push(g.querySelector('b').textContent + ' stands ' + d.toFixed(1) + ' px beside its icons'); });
           const n = +(document.querySelector('.hd-rgs').closest('.hd-box').querySelector('h3 span') || {}).textContent, all = [...document.querySelectorAll('.hd-rgh i')].reduce((a, i) => a + +i.textContent, 0), ic = document.querySelectorAll('.hd-rgs .hd-ri').length;
           if (n !== all || n !== ic) out.push(`Used to make ${n}, its professions ${all}, its icons ${ic}`);
@@ -3969,7 +3972,7 @@ print(json.dumps([
       // "25 of 26 listed": a list with only a few more rows is whole
       let few = 0; for (const f of fs.readdirSync(path.join(__dirname, '../public/item/data')).filter(f => /^i\d\d\.json$/.test(f))) for (const x of Object.values(JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data', f), 'utf8')))) { const c = x.src || {}; for (const [k, n] of [['d', 'dn'], ['sk', 'skn'], ['v', 'vn']]) if (c[k] && c[k].length >= 15 && c[n] > c[k].length && c[n] - c[k].length < 6) few++; const u = x.use || {}; if (u.r && u.rn !== u.r.length) few++; }
       if (few) bad.push(few + ' lists leave out only a few rows');
-      bad.length ? fail('items', '/item/4304', bad.slice(0, 6).join('; ')) : ok('items', '/item/4304', 'round chart dot, "easiest first", whole lists, professions beside their first row of icons, chances in one column'); }
+      bad.length ? fail('items', '/item/4304', bad.slice(0, 6).join('; ')) : ok('items', '/item/4304', 'round chart dot, "best first", whole lists, professions beside their first row of icons, chances in one column'); }
     // the Items list: filters in the address, kept after a reload, a name finds the item
     await pg.goto(BASE + 'item/', { waitUntil: 'load' }); await until(pg, async () => await count() > 15000, 15000);
     const all = await count();
