@@ -9,7 +9,8 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), D = 'public/level-route/data/routes/';
 const base = process.argv[2] || '';
-const CHECKS = ['order', 'buttons', 'follow', 'play', 'trip'], GROUP = +(process.env.GROUP || 3);
+// (trip first: the one check that must have no fault at all, so a fault shows in the first half hour, not in the last; 23 Dec)
+const CHECKS = ['trip', 'order', 'buttons', 'follow', 'play'], GROUP = +(process.env.GROUP || 3);
 const all = fs.readdirSync(path.join(ROOT, D)).filter(f => !/-opt\.json$|-u[0-9a-f]{8}\.json$/.test(f) && f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
 // files the checks also read (check-level-route.cjs requires these and replays the saved cases): a change to one runs
 // every route and is part of every job's key (14 Dec: a PR changing only a saved case ran no route job at all)

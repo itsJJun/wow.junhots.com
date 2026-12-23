@@ -2379,7 +2379,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         // (the lines from your log drawn so far count as places the route goes to: CI 23 Dec, Orc Warrior 49, The Ancient
         // Egg still to get put the Hinterlands between two stops, so The Battle for Arathi Basin! at Hammerfall was on the way)
         var exL = {}; add.forEach(function (p) { var e = exL[p.k]; if (p.s.w && (p.s.side || !e || !e.side)) exL[p.k] = { w: p.s.w, side: p.s.side, k0: p.k }; });   // (the last one drawn there)
-        var sd = logSide(q, x, ord, bh && pick && skipStop ? fromN : from, rd, exL);
+        var sd = logSide(q, x, ord, bh && pick && skipStop ? fromN : from, rd, exL, fromN);
         if (sd && sd.k != null) sd.k = keepK('s' + q, sd.k);   // (a tick never moves the side trip: CI 5 Dec, keepK)
         // the answer given before stays (asked again once your game files say it's ready: a new question, Jun 5 Dec
         // Volcanic Activity; a Done tick never asks again, CI 5 Dec: Winds in the Desert's side trip went on a tick)
@@ -2538,7 +2538,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   // a side trip for a log quest the route doesn't finish: from the stop ahead nearest to it (same continent, next
   // 2 levels), do it (unless ready), hand it in, then the follow-up quests off the route while they pay; back to the stop
-  function logSide(q, x, ord, k0, ready, exL) {
+  function logSide(q, x, ord, k0, ready, exL, kN) {
     var P = function (p) { return p && p[2] ? { map: p[2][0], x: p[2][1], y: p[2][2] } : null; };
     var O = ready ? null : P(x[16]), E = P(x[18]); if (!E || (!ready && !O)) return null;
     var hw = (O || E), best = null, lv0 = null;
@@ -2546,8 +2546,14 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // sweep, Gnome Rogue 56, Moontouched Wildkin's stop on the way at 58.1 was past a window counted from 56.0; and a
     // route line's level lags yours: Troll Priest 40 timed The Theramore Docks at level 39, without a mount)
     var myL = myLevel() || 0, hL = myL; for (var kh = here; kh < rows.length; kh++) { var rh = rows[kh]; if (rh.k === 'step' && rh.s.w && !rh.s.in && rh.i < R.n0) { hL = Math.max(myL, rh.s.lv || 0); break; } }
+    // (and from where you go on after a trip back: CI 23 Dec, Human Hunter 32, two lines left behind at 31.7, the stops
+    // ahead from 32.2: the way past Darkshire at 34.0 was a hair past the window)
+    for (var kg = kN; kg != null && kg < ord.length; kg++) { var sg = R.steps[ord[kg]]; if (sg && !hidden(sg) && sg.w && !sg.in) { hL = Math.max(hL, sg.lv || 0); break; } }
+    // (a line your game files say you did is no place the route goes to: CI 23 Dec, Skyborne Rogue 51, Akiris by the Bundle ready,
+    // and Tauren Shaman 49, Sigil of Trollbane: Searing Gorge and the Hinterlands between two stops, done already, hid the way past)
+    var gone = function (s) { return !!s.q && (doneQ.has(s.q) || inLogDone(s)); };
     for (var k = k0; k < ord.length; k++) {
-      var s = R.steps[ord[k]]; if (!s || hidden(s) || !s.w || s.in || s.t === 'fp' && s._have) continue;   // (a flight path you know is no stop: not drawn, CI 14 Dec, Gnome Warlock 30, a known Theramore line split the Barrens-Darnassus flight)
+      var s = R.steps[ord[k]]; if (!s || hidden(s) || !s.w || s.in || gone(s) || s.t === 'fp' && s._have) continue;   // (a flight path you know is no stop: not drawn, CI 14 Dec, Gnome Warlock 30, a known Theramore line split the Barrens-Darnassus flight)
       if (lv0 == null) lv0 = Math.max(s.lv || 1, hL); if ((s.lv || 1) > lv0 + 2) break;   // (next 2 levels from your level: the stop before where you are can be lower, CI 6 Dec, Volcanic Activity)
       if (s.w[0] !== hw.map) continue;
       var d = Math.hypot(s.w[1] - hw.x, s.w[2] - hw.y); if (!best || d < best.d) best = { k: k, d: d, s: s };
@@ -2568,7 +2574,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       for (var kp = k0; kp < ord.length && nT < 80; kp++) {
         if (exL && exN) { exP = exN; exN = null; } if (exL && exL[kp]) exN = exL[kp];
         var sp0 = R.steps[ord[kp]]; if (sp0 && !hidden(sp0) && sp0.t === 'hearth' && pv && !(plan && plan.skip && plan.skip[ord[kp]])) hz = true;   // (not one the trip plan skips: flown then)
-        if (!sp0 || hidden(sp0) || !sp0.w || sp0.in || sp0.t === 'fp' && sp0._have) continue;
+        if (!sp0 || hidden(sp0) || !sp0.w || sp0.in || gone(sp0) || sp0.t === 'fp' && sp0._have) continue;
         if (lvP == null) lvP = Math.max(sp0.lv || 1, hL); if ((sp0.lv || 1) > lvP + 2) break;
         if (!first) first = { k: kp, s: sp0 };
         if (exP && pv && !hz && (exP.w[0] === hw.map || sp0.w[0] === hw.map)) { var lx = Math.max(myL, Math.floor(pv.s.lv || 1)), mx = 'x' + exP.w.join(',') + '>' + ord[kp] + '@' + lx, rx = logSide.m[mx];
