@@ -9,7 +9,7 @@
 23 Dec: Profession leveling's Alchemy route said to make Transmute: Iron to Gold 187 times from 225 to 280. In Forever it works once an hour.
 Only Mooncloth had its cooldown in the planner's data, and the recipe pages said "once a day (Classic)". scripts/data/recipe-cd.json:
 {spell id: [name, seconds]}. The game counts an hour less for the long ones (23 hours = once a day), so those are rounded up to the day."""
-import csv, glob, hashlib, json, os, sys
+import csv, glob, json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from recipe_skill import PUB, SRC, dump, js_const, put, read
 LIST = os.path.join(HERE, 'data/recipe-cd.json')
@@ -59,16 +59,11 @@ def main(write):
         for r in V['recipes']:
             want = [prof[(r[0], r[1])]] if (r[0], r[1]) in prof else []
             if r[8:] != want: r[8:] = want; bad.append('Flips and deals: %s' % r[1])
-    for slug, nm, fn in (('tailoring-finder', 'BUILTIN', finder), ('profession-leveling', 'DATA', leveling)):
+    for slug, nm, fn in (('tailoring-finder', 'BUILTIN', finder), ('profession-leveling', 'DATA', leveling), ('vendor-flips', 'DATA', flips)):
         n = len(bad); f, (h, D, t) = js(slug, nm); fn(D)
         if len(bad) > n: out[f] = h + dump(D) + t
-    n = len(bad); f, (h, V, t) = js('vendor-flips', 'DATA'); flips(V); flip = len(bad) > n
     if write:
         put(out)
-        if flip:   # (its name carries its content, like the others')
-            v = h + dump(V) + t; new = 'vendor-flips-DATA-%s.js' % hashlib.sha1(v.encode()).hexdigest()[:14]; pg = os.path.join(PUB, 'vendor-flips/index.html'); s = open(pg, encoding='utf-8').read()
-            assert s.count(os.path.basename(f)) == 1
-            open(pg, 'w', encoding='utf-8').write(s.replace(os.path.basename(f), new)); os.remove(f); open(os.path.join(PUB, 'data', new), 'w', encoding='utf-8').write(v); print(os.path.basename(f), '->', new)
         for p, fn in (('tailoring-finder/data.json', finder), ('profession-leveling/data.json', leveling), ('vendor-flips/data.json', flips)):   # the page makers' own data, so the next rebuild keeps them
             p = os.path.join(SRC, p)
             if os.path.exists(p):

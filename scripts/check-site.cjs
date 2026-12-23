@@ -4931,6 +4931,23 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await pg.context().close();
   }
 
+  // Craft and sell (23 Dec, board): the lowest price is only for the first few, so a card says how many are worth it before the cheap mats are
+  // gone and the gold in all, cheapest listings first; a cooldown craft says how often; what each mat costs adds up to "Mats"; the most gold in all first.
+  {
+    const pg = await newPage(), now = Math.floor(Date.now() / 1000) - 600;
+    const B = '#' + now + ',113,1\ni,4304,400,142,9\ni,4461,100,1000,9\ni,4234,100,1000,9\ni,3860,1000,50,9\nl,4304,400x28,450x14,600x100\nl,4461,100x100\nl,4234,100x1000\nl,3860,1000x50\n';
+    await pg.route(/\/api\//, r => /\/api\/bliz\?/.test(r.request().url()) ? r.fulfill({ contentType: 'text/plain', body: B }) : r.fulfill({ status: 404, body: '' }));
+    await pg.addInitScript(() => localStorage.setItem('ws.house', 'us-113'));
+    await pg.goto(BASE + 'vendor-flips/', { waitUntil: 'load' }); await pg.waitForSelector('.ws-wait', { state: 'detached', timeout: 20000 }).catch(() => {}); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const T = e => e.textContent.replace(/\s+/g, ' ').trim(), C = {}; document.querySelectorAll('#craftGrid > .sc').forEach(c => { C[T(c.querySelector('.nm'))] = [...c.querySelectorAll('.meta > span')].map(l => T(l.lastElementChild)).concat([...c.querySelectorAll('.det > span')].map(T).slice(0, -1)).join(' | '); }); return { C, first: T(document.querySelector('#craftGrid .nm')), ans: T(document.querySelector('#answer')) }; });
+    const W = { 'Nightscape Pants': /^\+11s 8c \| up to 3, \+26s 24c in all \| 14× Thick Leather 56s \| 4× Silken Thread 20s.* \| Mats 76s · vendor pays 87s 8c \| For 3: 2g 35s in mats, \+26s 24c\. A vendor pays at once/,
+      'Raptor Hide Harness': /^\+18s 96c \| 16 or more, \+3g 3s in all \| .*For 16: 1g 92s in mats/, 'Transmute: Mithril to Truesilver': /^\+2s 50c \| once an hour \|/ };
+    const no = Object.keys(W).filter(k => !W[k].test(r.C[k] || ''));
+    no.length || r.first !== 'Green Leather Armor' || !/Green Leather Armor: craft up to 111 for \+9g 61s in all \(\+8s 66c on the first\)/.test(r.ans) ? fail('deals', '/vendor-flips/', 'craft and sell: ' + JSON.stringify({ no: no.map(k => k + ': ' + r.C[k]), first: r.first, ans: r.ans }))
+      : ok('deals', '/vendor-flips/', 'craft and sell: how many are worth it and the gold in all, cheapest listings first; the most gold in all on top');
+    await pg.context().close();
+  }
+
   // ---- slowprices: on slow internet a page waits for today's prices (22 Dec, board: Craft finder gave up after 8 s and ranked with the
   // prices of 23 Nov, "Mooncloth first"). The answer is held back 15 s, or fails once: no page may show a price, a ranking or a November
   // date meanwhile; it says when prices can't be reached, and fills in by itself or with Try again. Only the days behind the prices late:
