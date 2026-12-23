@@ -1,6 +1,22 @@
 [
   {
     "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Trainers and sellers for both sides",
+    "text": "Enchants and Demon trainer only knew the Horde's people. Now both sides have all of theirs: every trainer and every seller of a formula, and 6 demon trainers each. Load your game file and you only see your own side.",
+    "link": "/enchants/",
+    "linkText": "Open Enchants"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Items opens with what you can get",
+    "text": "3,351 items have no source we know of. They now stay behind \"Show items with no known source\", and the search still finds them. Recipes says where to learn 297 more recipes, and the list fits a phone. Zone names on the World map are no longer cut off.",
+    "link": "/item/",
+    "linkText": "Open Items"
+  },
+  {
+    "date": "2026-12-23",
     "title": "Flips: how many are worth it, and the gold in all",
     "text": "The lowest price is only for the first few pieces. Each craft on Flips and deals now goes through the listings from the cheapest up and says how many you can make at a gain and what they bring in all. The best one in all comes first. Where to learn each recipe is now the same as on its recipe page.",
     "link": "/vendor-flips/",

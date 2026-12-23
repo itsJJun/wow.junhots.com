@@ -1091,7 +1091,7 @@ const KNOWN = (() => {
     el.innerHTML = '<label class="kn-btn">Load my recipes<input id="knownFile" type="file" accept=".lua,.bak,text/plain" hidden></label>' +
       '<button type="button" class="kn-btn kn-copy">Copy file path</button><span class="kn-msg"></span>';
     const msg = el.querySelector('.kn-msg');
-    const show = () => { const s = summary(); msg.textContent = s ? 'Known: ' + s : 'Marks recipes you know (jj Snapshot addon 1.2).'; };
+    const show = () => { const s = summary(); msg.textContent = s ? 'Known: ' + s : 'Marks recipes you know, with the jj Snapshot addon.'; };
     el.querySelector('input').onchange = ev => {
       const f = ev.target.files[0]; if (!f) return;
       f.text().then(t => { try { fromText(t); show(); onChange && onChange(); } catch (e) { msg.textContent = 'Could not read it: ' + e.message; } });
@@ -1773,7 +1773,7 @@ const ENGINE = (function () {
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-1a0c6bbe1c6301.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-d2c0857189635a.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
 </script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>

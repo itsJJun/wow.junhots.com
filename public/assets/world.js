@@ -211,7 +211,7 @@
     if (k === 'fm') {
       var n = D.F.n[+a[1]], to = D.F.e.filter(function (e) { return e[0] === +a[1] || e[1] === +a[1]; }).map(function (e) { return D.F.n[e[0] === +a[1] ? e[1] : e[0]]; }).filter(function (m) { return facOk(m[4]); });
       h = '<span class="gm-tl">' + ic('ability_mount_wyvern_01') + '<span><b>' + esc(n[3]) + '</b><em>Flight master · ' + ({ A: 'Alliance', H: 'Horde', N: 'Both factions' })[n[4]] + '</em></span></span>' +
-        (to.length ? '<span class="wm-to">Flies to ' + to.slice(0, 8).map(function (m) { return esc(m[3].split(',')[0]); }).join(', ') + (to.length > 8 ? ' +' + (to.length - 8) : '') + '</span>' : '');
+        (to.length ? '<span class="wm-to">Flies to ' + to.slice(0, 8).map(function (m) { return esc(m[3].split(',')[0]); }).join(', ') + (to.length > 8 ? ' and ' + (to.length - 8) + ' more' : '') + '</span>' : '');
       return h;
     }
     if (k === 't') {
