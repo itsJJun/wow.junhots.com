@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-22",
+    "kind": "new",
+    "title": "Level route: every quest at the level you really are",
+    "text": "The level on each stop is now the one your quests and kills really give you, so you never reach a quest giver too early. All 56 routes were worked out again and are about 29 hours shorter to level 60 by our reckoning; XP per kill and time per kill are still estimates until we measure them. Quest parts found only inside a dungeon now have their step on that visit. Download jj Guide again to get the new routes in game.",
+    "link": "/level-route/",
+    "linkText": "See your route"
+  },
+  {
+    "date": "2026-12-22",
     "kind": "fix",
     "title": "Every recipe says where you learn it",
     "text": "Profession leveling and Craft finder now give the same answer as the recipe's own page: which trainer, vendor, quest or drop. The Discolored Healing Potions and Iron to Gold come from the Alchemy trainer, so the Alchemy route can use them. Goblin and Gnomish recipes are only planned if you know them.",
@@ -82,14 +90,14 @@
     "linkText": "See Best gear by level"
   },
   {
-  "date": "2026-12-22",
-  "kind": "fix",
-  "title": "Light theme: map keys and small marks show",
-  "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, formula prices are now today's auction house prices, and a card shows the whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut, on a tablet two in a row.",
-  "link": "/enchants/",
-  "linkText": "See Enchants"
- },
- {
+    "date": "2026-12-22",
+    "kind": "fix",
+    "title": "Light theme: map keys and small marks show",
+    "text": "In the light theme, the key under the World map now shows every line, the white boat line too, and the small colour dots and bars on Recipes, Enchants and Waylaid Crates stand out. On Enchants, formula prices are now today's auction house prices, and a card shows the whole price, who sells it and what its percent counts. On a phone, the enchant filters are one row each that you swipe, and every formula is a short card with nothing cut, on a tablet two in a row.",
+    "link": "/enchants/",
+    "linkText": "See Enchants"
+  },
+  {
     "date": "2026-12-22",
     "kind": "fix",
     "title": "Long lists and small cards read easier",
