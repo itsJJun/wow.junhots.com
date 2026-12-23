@@ -6,7 +6,7 @@
 
 (22 Dec: 6 recipes said "where to learn it isn't known yet" while their recipe page named the trainer, and 640 only said "drop or quest".)
 A recipe page's how (scripts/db_pages.py) becomes Profession leveling's:
-  trainer            src "trainer", no how: the planner may use it
+  trainer            src "trainer", tp price (tc 1 = Classic's), no how: the planner may use it
   trainer, only for  src "recipe", how {tr, sp "Goblin Engineer"}: only if you say you know it
     engineers of one kind
   talk to an NPC     how {np [[name, place]], nd what they ask first}
@@ -51,6 +51,10 @@ def leveling_how(r, x):
     t = h.get('t')
     if t in ('trainer', 'start') and not h.get('sp') and not (old.get('ah') and h.get('rq', x['l']) != x['l']):
         r['src'] = 'trainer'; r['l'] = x['l']; r.pop('how', None); r.pop('buy', None); RS.flag(r, bool(x.get('le')))
+        r.pop('tp', None); r.pop('tc', None)
+        if h.get('cost'):
+            r['tp'] = h['cost']   # what the trainer asks for it: the planner counts it
+            if not h.get('cf'): r['tc'] = 1   # a Classic price: Forever's is not known, and the page says so
         return json.dumps(r, sort_keys=True) != before
     if r.get('buy') and not h.get('sp') and t == 'item': return False   # bought: the planner has its price and seller
     if old.get('ah'): return False
@@ -75,7 +79,7 @@ def leveling_how(r, x):
         elif h.get('o'): n['fo'] = first(h['o'], 1, 2)
         elif h.get('ct'): n['fo'] = h['ct'][0][1]
         else: n['u'] = 1
-    r['src'] = 'recipe'; r.pop('buy', None)
+    r['src'] = 'recipe'; r.pop('buy', None); r.pop('tp', None); r.pop('tc', None)
     r['how'] = {k: v for k, v in n.items() if v is not None}
     return json.dumps(r, sort_keys=True) != before
 
