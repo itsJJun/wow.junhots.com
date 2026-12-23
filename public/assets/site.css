@@ -1260,3 +1260,7 @@ html.ws-site .ws-pl .ws-lk { color: var(--ink); font: inherit; }
 .nf { max-width: 640px; margin-top: 26px; } .nf h2 { font: 400 19px var(--head); margin: 0 0 6px; } .nf-l { border-top: 1px solid var(--line); }
 html.ws-site .nf .ws-sr { padding: 9px 8px; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--muted); } html.ws-site .nf .ws-sr:hover { background: var(--raised); } html.ws-site .nf .ws-sr :is(b:not([style]), b:not([style]) mark) { color: var(--ink); } html.ws-site .nf b[style] mark { color: inherit; } html.ws-site .nf .ws-sr i { color: var(--muted); }
 html.ws-site[data-theme="light"] .nf .ws-sr b[style] { filter: brightness(.62) saturate(1.2); }
+/* A tap on something with a hover shows its words (site.js, touch only) */
+.ws-tt { position: absolute; }
+:is(.ws-tt, html.ws-site .wf-tapTip) { z-index: 90; width: max-content; max-width: min(290px, calc(100vw - 16px)); box-sizing: border-box; padding: 6px 8px; font: 400 13.5px/1.4 var(--body); color: #d8ccb2; background: #0b0b10; border: 5px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 5px stretch; box-shadow: 0 10px 26px #000c; border-radius: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.ws-tt[hidden] { display: none; }
