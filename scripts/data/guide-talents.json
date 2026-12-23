@@ -1,0 +1,1691 @@
+{
+"Warrior":{
+"spec":"Protection",
+"steps":[
+[
+105976,
+5,
+10,
+"More blocks with your shield, and Rage on each one. Every guide starts here."
+],
+[
+105969,
+3,
+15,
+"Revenge hits 60% harder."
+],
+[
+105972,
+2,
+18,
+"Thunder Clap costs less Rage."
+],
+[
+105971,
+2,
+20,
+"Rage when you dodge or parry with a shield on."
+],
+[
+105972,
+3,
+22,
+"Finishes it."
+],
+[
+105970,
+1,
+23,
+"30% more health for 20 sec when a fight goes wrong."
+],
+[
+105974,
+1,
+24,
+"Bloodrage gives 50% more Rage."
+],
+[
+105966,
+1,
+25,
+"Charge works in Defensive Stance."
+],
+[
+105974,
+2,
+26,
+"Finishes it."
+],
+[
+105975,
+3,
+27,
+"More Defense: you get hit less."
+],
+[
+105965,
+1,
+30,
+"Stuns the enemy for 5 sec."
+],
+[
+105961,
+3,
+31,
+"Your attacks cost 3 less Rage."
+],
+[
+105975,
+4,
+34,
+"One more point of Defense."
+],
+[
+105962,
+5,
+35,
+"10% more damage with a shield on."
+],
+[
+105959,
+1,
+40,
+"Your big hit: slam them with your shield."
+],
+[
+105956,
+3,
+41,
+"Arms now: Rend bleeds 35% harder."
+],
+[
+105957,
+5,
+44,
+"5% more parry."
+],
+[
+105939,
+5,
+49,
+"Fury now: 5% more crit."
+],
+[
+105955,
+2,
+54,
+"Charge gives 6 more Rage."
+],
+[
+105937,
+5,
+56,
+"Your hits can give an extra Rage."
+]
+],
+"trees":[
+[
+105958,
+105957,
+105956,
+105955,
+105954,
+105952,
+105951,
+105950,
+105949,
+105948,
+105947,
+110524,
+105945,
+105944,
+110858,
+105942,
+105941
+],
+[
+105938,
+105939,
+110857,
+105937,
+105953,
+105935,
+105934,
+105931,
+105933,
+113636,
+105932,
+105978,
+105927,
+113569,
+105926,
+105977,
+105928,
+105930
+],
+[
+105974,
+105976,
+113570,
+105975,
+105969,
+105972,
+105970,
+105971,
+105967,
+110856,
+105968,
+105966,
+105963,
+105964,
+105965,
+105961,
+105962,
+105959
+]
+]
+},
+"Paladin":{
+"spec":"Retribution",
+"steps":[
+[
+105706,
+5,
+10,
+"Your instant spells and strikes cost 10% less mana. Every guide starts here."
+],
+[
+105705,
+2,
+15,
+"Judgement comes back 2 sec sooner."
+],
+[
+105703,
+3,
+17,
+"6% more crit with every attack and spell."
+],
+[
+105701,
+3,
+20,
+"Every Judgement gives back 60% of your seal's mana."
+],
+[
+105696,
+1,
+23,
+"Your big damage seal: swings can deal 70% extra weapon damage as Holy."
+],
+[
+105699,
+2,
+24,
+"You run and ride 15% faster."
+],
+[
+105697,
+3,
+26,
+"6% more damage with a two-hander, and 20% less threat."
+],
+[
+105700,
+1,
+29,
+"Holy Strike hits 20% harder and refreshes your Judgements."
+],
+[
+105693,
+3,
+30,
+"Each crit gives 3% more damage for 30 sec, up to 5 times."
+],
+[
+105694,
+1,
+33,
+"Puts a humanoid to sleep for 6 sec. Damage wakes it."
+],
+[
+105702,
+1,
+34,
+"One point: your hits can weaken the enemy's attack power."
+],
+[
+110882,
+5,
+35,
+"Up to 60% of your Intellect becomes spell damage."
+],
+[
+113630,
+5,
+40,
+"Holy now: 10% more Strength."
+],
+[
+105692,
+1,
+45,
+"Your swings store your seal, up to 3 times. Swap seals to let them all fire."
+],
+[
+105334,
+4,
+46,
+"Your seals and Judgements deal up to 15% more damage."
+],
+[
+105332,
+5,
+50,
+"Protection now: 10% more Intellect."
+],
+[
+105334,
+5,
+55,
+"Finishes it: 15% more seal and Judgement damage."
+],
+[
+105638,
+3,
+56,
+"3% more chance to hit."
+],
+[
+105704,
+2,
+59,
+"Consecration, Exorcism and Hammer of Wrath cost 40% less mana."
+]
+],
+"trees":[
+[
+105335,
+113630,
+105333,
+110871,
+105334,
+105327,
+105325,
+105329,
+105704,
+105324,
+110873,
+105330,
+110872,
+105323,
+113631,
+105321,
+105320
+],
+[
+105332,
+105626,
+105638,
+105637,
+105632,
+105625,
+105633,
+110874,
+105630,
+110878,
+105634,
+105636,
+105639,
+105628,
+105627,
+110879,
+110875
+],
+[
+105707,
+105706,
+105705,
+105703,
+105701,
+105702,
+105331,
+105696,
+105699,
+105698,
+105700,
+105697,
+113629,
+105694,
+105693,
+110882,
+105692
+]
+]
+},
+"Hunter":{
+"spec":"Beast Mastery",
+"steps":[
+[
+104960,
+5,
+10,
+"Aspect of the Hawk can speed up your Auto Shot by 30%. Every guide starts here."
+],
+[
+104975,
+2,
+15,
+"You and your pet deal 2% more damage while it is out."
+],
+[
+104972,
+2,
+17,
+"A dead pet comes back fast and cheap. Prefer moving faster? Take Pathfinding at 20–21 instead."
+],
+[
+104976,
+1,
+19,
+"One point: your pet has 3% more health and armor."
+],
+[
+104970,
+1,
+20,
+"Your pet runs 30% faster, so it reaches the enemy before you lose time. Opens Intimidation later."
+],
+[
+104969,
+4,
+21,
+"Your pet and hawks hit harder: up to 15%."
+],
+[
+104966,
+1,
+25,
+"Your strongest button: a hawk that dives on your target for 18 sec. Two can be out at once."
+],
+[
+104969,
+5,
+26,
+"Finishes it: 15% more pet and hawk damage."
+],
+[
+104967,
+5,
+27,
+"Your pet and hawks crit up to 10% more often."
+],
+[
+104964,
+1,
+32,
+"Your pet stuns the enemy for 3 sec and draws it off you."
+],
+[
+104963,
+2,
+33,
+"Half your mana regeneration keeps going while you fight."
+],
+[
+104962,
+5,
+35,
+"Your pet attacks 30% faster for 8 sec after every crit."
+],
+[
+104961,
+1,
+40,
+"Your pet deals 50% more damage for 18 sec. Use it on tough enemies."
+],
+[
+105011,
+5,
+41,
+"Marksmanship now: +5% crit for every attack."
+],
+[
+105008,
+5,
+46,
+"Your Intellect adds to your attack power."
+],
+[
+110870,
+3,
+51,
+"20% more Serpent Sting damage."
+],
+[
+105005,
+2,
+54,
+"Rapid Fire comes back 2 min sooner."
+],
+[
+105002,
+4,
+56,
+"Your ranged crits hit harder."
+],
+[
+105004,
+1,
+60,
+"More ranged attack power for you and your group."
+]
+],
+"trees":[
+[
+104960,
+104976,
+104975,
+104974,
+104972,
+104973,
+104970,
+104969,
+104968,
+104967,
+104966,
+104965,
+104964,
+104963,
+104962,
+104961
+],
+[
+105013,
+105012,
+105011,
+110870,
+105009,
+105008,
+105005,
+105006,
+105007,
+105004,
+105002,
+0,
+104999,
+105001,
+105000,
+104998,
+104997
+],
+[
+104996,
+104995,
+104994,
+104993,
+104992,
+104990,
+104991,
+104987,
+104986,
+104988,
+110861,
+104989,
+104983,
+104985,
+110860,
+104981,
+110859,
+104984
+]
+]
+},
+"Rogue":{
+"spec":"Combat",
+"steps":[
+[
+105723,
+2,
+10,
+"After a kill, your next Sinister Strike gets 40% more crit chance."
+],
+[
+105741,
+2,
+12,
+"Sinister Strike costs 5 less Energy."
+],
+[
+105708,
+3,
+14,
+"Eviscerate hits 20% harder."
+],
+[
+105738,
+3,
+17,
+"6% more chance to parry."
+],
+[
+105737,
+2,
+20,
+"2% more chance to hit."
+],
+[
+105735,
+1,
+22,
+"After a parry: 150% weapon damage and a 6 sec disarm."
+],
+[
+105737,
+3,
+23,
+"3% more chance to hit."
+],
+[
+105736,
+2,
+24,
+"Sprint and Evasion come back 60% sooner."
+],
+[
+113398,
+1,
+26,
+"1% more chance to dodge."
+],
+[
+108100,
+1,
+27,
+"Eviscerate costs 15 less Energy."
+],
+[
+105730,
+3,
+28,
+"Sinister Strike and Eviscerate hit 15% harder."
+],
+[
+105726,
+1,
+31,
+"Fewer of your attacks are dodged or parried."
+],
+[
+105728,
+1,
+32,
+"Hit a second enemy and attack 20% faster for 15 sec."
+],
+[
+105726,
+2,
+33,
+"Finishes it."
+],
+[
+113635,
+2,
+34,
+"Your off-hand hits 50% harder."
+],
+[
+105727,
+5,
+36,
+"With a sword or axe: a 5% chance of an extra attack."
+],
+[
+105740,
+1,
+41,
+"Shank gives more Energy and comes back sooner."
+],
+[
+105724,
+1,
+42,
+"Twice the Energy for 15 sec."
+],
+[
+105722,
+3,
+43,
+"Assassination now: 3% more crit."
+],
+[
+105739,
+3,
+46,
+"Slice and Dice lasts 45% longer."
+],
+[
+105721,
+2,
+49,
+"Your finishers can give a combo point back."
+],
+[
+105722,
+5,
+51,
+"Finishes it: 5% more crit."
+],
+[
+105716,
+2,
+53,
+"Sinister Strike crits hit harder."
+],
+[
+105721,
+3,
+55,
+"Finishes it."
+],
+[
+105715,
+1,
+56,
+"Your next Sinister Strike or Eviscerate is sure to crit."
+],
+[
+105740,
+5,
+57,
+"Finishes it."
+]
+],
+"trees":[
+[
+105742,
+105723,
+105722,
+105721,
+105717,
+105739,
+105720,
+105718,
+105716,
+105714,
+105715,
+105713,
+113633,
+105712,
+105711,
+105710,
+105709
+],
+[
+105708,
+105741,
+113398,
+105719,
+105738,
+105737,
+105732,
+105736,
+105735,
+105759,
+105733,
+108100,
+105726,
+105730,
+113635,
+105728,
+105727,
+105740,
+105724
+],
+[
+105751,
+105761,
+105760,
+105745,
+105756,
+105749,
+105757,
+105755,
+105743,
+105752,
+105753,
+105754,
+110867,
+105747,
+105746,
+105748,
+105750,
+110866
+]
+]
+},
+"Priest":{
+"spec":"Shadow",
+"steps":[
+[
+105850,
+2,
+10,
+"Your wand hits 25% harder."
+],
+[
+105833,
+5,
+12,
+"After a kill, double Spirit for 15 sec: your mana comes back fast."
+],
+[
+105830,
+2,
+17,
+"Shadow Word: Pain lasts 6 sec longer."
+],
+[
+110851,
+3,
+19,
+"3% more chance to hit with Shadow spells."
+],
+[
+105826,
+1,
+22,
+"A channel that hurts and slows the enemy by 50%."
+],
+[
+105825,
+2,
+23,
+"Each Mind Flay tick hits harder than the last."
+],
+[
+105829,
+2,
+25,
+"Your Shadow spells reach 20% farther."
+],
+[
+105820,
+1,
+27,
+"Your Shadow damage heals your group."
+],
+[
+105821,
+3,
+28,
+"Each Shadow spell makes the next one hit harder."
+],
+[
+105823,
+2,
+31,
+"Mind Blast and Mind Flay add Spirit for you and your group."
+],
+[
+105819,
+2,
+33,
+"Devouring Plague costs half and spreads when the enemy dies."
+],
+[
+105823,
+3,
+35,
+"More Spirit from it."
+],
+[
+105824,
+1,
+36,
+"Stops an enemy casting for 5 sec."
+],
+[
+105818,
+5,
+37,
+"10% more Shadow damage."
+],
+[
+105817,
+1,
+42,
+"10% more Shadow damage, Shadow spells at half the mana."
+],
+[
+105849,
+5,
+43,
+"Discipline now: instant spells hit and heal 5% harder."
+],
+[
+105837,
+3,
+48,
+"6% more Intellect."
+],
+[
+105844,
+1,
+51,
+"Your next spell is free."
+],
+[
+105843,
+3,
+52,
+"Half your mana keeps coming back while you cast."
+],
+[
+105842,
+3,
+55,
+"Instant spells cost 10% less mana."
+],
+[
+105823,
+5,
+58,
+"Finishes it."
+],
+[
+110851,
+4,
+60,
+"4% more chance to hit with Shadow spells."
+]
+],
+"trees":[
+[
+110853,
+105850,
+105849,
+105848,
+110852,
+105837,
+105845,
+105842,
+105844,
+105846,
+105843,
+105841,
+105838,
+105839,
+105834,
+105835,
+105840,
+105836
+],
+[
+105867,
+105866,
+110855,
+105864,
+105863,
+105862,
+105861,
+105860,
+105859,
+105858,
+105857,
+105856,
+105855,
+105854,
+105853,
+105852,
+105851
+],
+[
+110851,
+105832,
+105833,
+105831,
+105830,
+105829,
+105828,
+105826,
+105825,
+105823,
+105820,
+105821,
+105824,
+105819,
+110854,
+105818,
+105817
+]
+]
+},
+"Shaman":{
+"spec":"Enhancement",
+"steps":[
+[
+104753,
+5,
+10,
+"5% more crit with spells and attacks. Every guide starts here."
+],
+[
+104755,
+3,
+15,
+"Attack power equal to your Intellect."
+],
+[
+104756,
+3,
+18,
+"More Intellect, so more attack power too."
+],
+[
+104749,
+1,
+21,
+"Shocks and Lightning Shield cost 45% less mana."
+],
+[
+104750,
+3,
+22,
+"Your weapon spells hit harder."
+],
+[
+104743,
+1,
+25,
+"A full weapon hit; your next shock hits 20% harder."
+],
+[
+104747,
+5,
+26,
+"After a crit, your next 3 swings are 30% faster."
+],
+[
+104742,
+2,
+31,
+"Stormstrike gives mana back and resets when you dodge or parry."
+],
+[
+104744,
+2,
+33,
+"Spell damage from your Intellect."
+],
+[
+104741,
+5,
+35,
+"Your swings make your next Lightning Bolt faster and cheaper."
+],
+[
+104745,
+1,
+40,
+"A chance to parry, and less threat."
+],
+[
+104740,
+1,
+41,
+"30% faster attacks for 25 sec."
+],
+[
+104772,
+5,
+42,
+"Elemental now: Lightning Bolt and Earth Shock hit 5% harder."
+],
+[
+104769,
+3,
+47,
+"Your spell crits give 9% more melee crit."
+],
+[
+104756,
+5,
+50,
+"Finishes it."
+],
+[
+104729,
+5,
+52,
+"Restoration now: cheaper heals and 5% more hit."
+],
+[
+104770,
+3,
+57,
+"Flame Shock and fire totems hit harder."
+],
+[
+104768,
+1,
+60,
+"Now and then your next spell is cheaper."
+]
+],
+"trees":[
+[
+104773,
+104772,
+104769,
+104767,
+104771,
+104770,
+104768,
+104765,
+104764,
+104763,
+104762,
+104761,
+104760,
+104759,
+104766,
+104758
+],
+[
+104757,
+104753,
+104756,
+104754,
+104755,
+104751,
+104750,
+104749,
+104748,
+104746,
+104747,
+104743,
+104752,
+104745,
+104744,
+104742,
+104741,
+104740
+],
+[
+104739,
+104729,
+104734,
+104736,
+104735,
+104737,
+104731,
+104733,
+104732,
+104738,
+104730,
+104728,
+104727,
+104726,
+104725,
+104724
+]
+]
+},
+"Mage":{
+"spec":"Frost",
+"steps":[
+[
+105779,
+5,
+10,
+"Frostbolt casts 0.5 sec faster. Every guide starts here."
+],
+[
+105777,
+5,
+15,
+"Your Frost crits deal double damage."
+],
+[
+105774,
+1,
+20,
+"Your slows can freeze the enemy."
+],
+[
+105767,
+1,
+21,
+"Instant: 4 times the damage on a frozen enemy."
+],
+[
+105774,
+3,
+22,
+"A 15% chance your slows freeze it for 5 sec."
+],
+[
+105778,
+1,
+24,
+"2% more chance to hit with spells."
+],
+[
+105768,
+3,
+25,
+"50% more crit chance on a frozen enemy."
+],
+[
+105778,
+3,
+28,
+"6% more chance to hit with spells."
+],
+[
+105769,
+1,
+30,
+"10 sec safe from everything: your way out of a bad pull."
+],
+[
+105764,
+2,
+31,
+"Your slows can make your next two spells count as frozen."
+],
+[
+105766,
+1,
+33,
+"Resets Frost Nova, Ice Block and your other Frost cooldowns."
+],
+[
+105765,
+3,
+34,
+"Cone of Cold hits 35% harder."
+],
+[
+105763,
+5,
+37,
+"Frostbolt and Ice Lance build up a bigger Cone of Cold."
+],
+[
+105762,
+1,
+42,
+"A shield that also adds 15% Frost damage."
+],
+[
+105813,
+5,
+43,
+"Arcane now: hits push back Arcane Missiles less."
+],
+[
+105810,
+5,
+48,
+"Now and then your next spell is free."
+],
+[
+105809,
+2,
+53,
+"Frostbolt can make your next Arcane Missiles free and fast."
+],
+[
+105812,
+2,
+55,
+"Enemies resist your spells less."
+],
+[
+105806,
+1,
+57,
+"A blast that grows stronger with each cast."
+],
+[
+105803,
+3,
+58,
+"Half your mana keeps coming back while you cast."
+]
+],
+"trees":[
+[
+105815,
+105813,
+105802,
+105812,
+105811,
+105810,
+105809,
+105808,
+105807,
+105806,
+105805,
+105804,
+105803,
+113627,
+105801,
+105800,
+105799,
+105798
+],
+[
+105796,
+105795,
+105794,
+105793,
+105792,
+105789,
+105791,
+105790,
+105797,
+105788,
+105787,
+105786,
+105785,
+105784,
+105783,
+105782,
+105781
+],
+[
+105780,
+105779,
+105778,
+105777,
+105774,
+105775,
+105776,
+105772,
+105771,
+105767,
+105770,
+105769,
+105768,
+105765,
+105766,
+105764,
+105763,
+105762
+]
+]
+},
+"Warlock":{
+"spec":"Demonology",
+"steps":[
+[
+105924,
+1,
+10,
+"One point so Corruption casts faster. The other 4 come at 42."
+],
+[
+105906,
+5,
+11,
+"Your demon deals up to 10% more damage."
+],
+[
+105899,
+2,
+16,
+"Your spell damage heals your demon, and Life Tap gives it mana too."
+],
+[
+105903,
+3,
+18,
+"More health and mana for your demon, and 15% more mana for you."
+],
+[
+105898,
+2,
+21,
+"Summons are 4 sec faster and 40% cheaper, so a dead demon is back quickly."
+],
+[
+105901,
+3,
+23,
+"Stronger Lash of Pain for your Succubus. Prefer the Voidwalker? Take Improved Voidwalker here instead."
+],
+[
+105896,
+3,
+26,
+"Searing Pain brands the target, and your demon's next 6 hits on it deal bonus damage. The heart of the build."
+],
+[
+105895,
+1,
+29,
+"Emergency button: your next summon is almost instant."
+],
+[
+105900,
+1,
+30,
+"Needed to reach Soul Link. Don't press it yet: it uses up your demon. It becomes useful with Demonic Pact at 41."
+],
+[
+105892,
+1,
+31,
+"Your demon takes 30% of the damage you take, and you both deal 3% more. The main reason to play Demonology. Recast it after every summon."
+],
+[
+105893,
+3,
+32,
+"You and your demon gain spell damage equal to your level while it is out (34 at level 34, 50 at 50)."
+],
+[
+105907,
+1,
+35,
+"One point: 3% more Stamina."
+],
+[
+105891,
+5,
+36,
+"A bonus for you and your demon while it is out. With the Succubus: +10% Shadow damage."
+],
+[
+105890,
+1,
+41,
+"Sacrifice one demon for its buff, summon another, and keep both. See the routine under Rotation."
+],
+[
+105924,
+5,
+42,
+"Finishes it: Corruption is now instant, so you can cast it on the move."
+],
+[
+105925,
+5,
+46,
+"+5% hit and 20% less threat. Fewer resists on tougher enemies."
+],
+[
+105917,
+3,
+51,
+"Crits from Corruption, Bane of Agony and Drain Life hit harder."
+],
+[
+105919,
+2,
+54,
+"10% more Bane of Agony damage."
+],
+[
+110876,
+5,
+56,
+"+5% Shadow crit. Or 4 here and 1 in Amplify Curse, like apienw."
+]
+],
+"trees":[
+[
+105921,
+105925,
+105924,
+105923,
+105922,
+105920,
+105919,
+105918,
+105916,
+105917,
+110876,
+105914,
+105913,
+105912,
+105911,
+105910,
+105909
+],
+[
+105905,
+105908,
+105907,
+105906,
+105902,
+105904,
+105903,
+105899,
+105901,
+105900,
+105898,
+105897,
+105895,
+105896,
+105894,
+105892,
+105893,
+105891,
+105890
+],
+[
+105881,
+105889,
+105888,
+105885,
+105887,
+105886,
+105883,
+105884,
+105882,
+105879,
+105880,
+105878,
+105876,
+105877,
+105875,
+105874
+]
+]
+},
+"Druid":{
+"spec":"Feral",
+"steps":[
+[
+104938,
+5,
+10,
+"Claw, Rake, Maul and Swipe cost 5 less Energy or Rage."
+],
+[
+104940,
+3,
+15,
+"Swipe hits 30% harder."
+],
+[
+104943,
+2,
+18,
+"You run 30% faster in Cat Form and dodge 4% more."
+],
+[
+104948,
+2,
+20,
+"Claw, Rake, Shred, Maul and Swipe hit 10% harder."
+],
+[
+104946,
+2,
+22,
+"6% more crit in Bear and Cat Form."
+],
+[
+104944,
+1,
+24,
+"In Bear Form, charge an enemy and stop its spell."
+],
+[
+104947,
+2,
+25,
+"Your crits give extra Rage and Energy."
+],
+[
+104952,
+3,
+27,
+"More attack power in your forms: 150% of your level."
+],
+[
+104949,
+1,
+30,
+"A bear bleed that stacks."
+],
+[
+104951,
+1,
+31,
+"Ferocious Bite stops eating your spare Energy."
+],
+[
+104955,
+1,
+32,
+"More crit for you and your group in your forms."
+],
+[
+104950,
+2,
+33,
+"Your melee crits hit 20% harder."
+],
+[
+104953,
+5,
+35,
+"15% more damage to a bleeding enemy: open with Rake."
+],
+[
+104956,
+1,
+40,
+"A strong bite that also pulls the enemy's attention."
+],
+[
+113563,
+1,
+41,
+"Turn mana into 40 Energy at once."
+],
+[
+104958,
+5,
+42,
+"Restoration now: 10% more Intellect, more Stamina as a bear."
+],
+[
+104922,
+3,
+47,
+"Faster Healing Touch and more damage."
+],
+[
+104924,
+5,
+50,
+"Balance now: 10% more damage and healing over time."
+],
+[
+104922,
+5,
+55,
+"Finishes it."
+],
+[
+104927,
+2,
+57,
+"4% more crit with spells and melee."
+],
+[
+104929,
+2,
+59,
+"4% more chance to hit with spells."
+]
+],
+"trees":[
+[
+104923,
+104924,
+104925,
+104931,
+104927,
+104929,
+104926,
+104928,
+104930,
+104932,
+104933,
+110844,
+104934,
+104935,
+104936,
+104937
+],
+[
+104938,
+104939,
+104943,
+104940,
+104941,
+104942,
+104945,
+104948,
+104944,
+104946,
+104952,
+104949,
+104951,
+104947,
+104955,
+104950,
+104953,
+104954,
+104956,
+113563
+],
+[
+104957,
+104958,
+104922,
+104920,
+104919,
+104917,
+104916,
+104918,
+104915,
+104914,
+104912,
+104921,
+104911,
+104909,
+104913,
+104910
+]
+]
+}
+}

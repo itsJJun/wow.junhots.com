@@ -894,6 +894,11 @@ print(json.dumps([
     const bad = []; if (onu.join() !== 'Onu is Meditating2 quests') bad.push('Onu is Meditating: ' + onu.join(', ')); [a, b].forEach(x => { if (x.twice.length) bad.push('twice: ' + x.twice[0]); if (x.here + x.more !== x.all) bad.push(x.here + ' here + ' + x.more + ' more, but ' + x.all + ' quests'); });
     if (!/^There are 2 quests with this name in Darkshore\. The other one: after The Twilight Camp$/.test(w || '')) bad.push('/quest/960/ says ' + w);
     const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_twins.py'), '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop());
+    const g2 = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_from.py'), '--check'], { encoding: 'utf8' }); if (g2.status) bad.push((g2.stdout + g2.stderr).trim().split('\n').pop());
+    // a quest at the end of a chain shows and sorts by the level you can take it at (23 Dec: "Onu is Meditating" stood first, as level 1)
+    { await ph.goto(BASE + 'quest/?z=Darkshore', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 20), 8000);
+      const o = await ph.evaluate(() => { const t = [...document.querySelectorAll('#hqList tbody tr')], i = t.findIndex(r => /^Onu is Meditating/.test(r.textContent)), n = r => +r.querySelector('td.num').textContent.replace(/\D/g, ''); return { i, lv: i < 0 ? '' : t[i].querySelector('td.num').textContent, before: i > 0 ? n(t[i - 1]) : -1, after: t[i + 1] ? n(t[i + 1]) : 99 }; });
+      if (o.lv !== 'from 12' || o.before > 12 || o.after < 12) bad.push('Onu is Meditating in Darkshore: ' + JSON.stringify(o)); }
     bad.length ? fail('quests', 'one line per quest', bad.join('; ')) : ok('quests', 'one line per quest', `${b.here} here + ${b.more} more = ${b.all}; the page of one names the other`); await ph.context().close(); }
   {
     // quest names and stories with the word "test" are real quests (5 Dec: The Test of Skulls had no page, so the Horde Onyxia
@@ -4272,6 +4277,20 @@ print(json.dumps([
     pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
+  // ---- dunmaps: the nine new Forever dungeons show their ground from above (23 Dec: "no map yet"): the picture is there, names of places keep off each other, and the page says boss spots are not known ----
+  console.log('dunmaps: the new Forever dungeons have a map');
+  { const J = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')).d, N = J.filter(d => !d.fl.length), bad = N.filter(d => !d.ov).map(d => d.n + ': no map'); let names = 0;
+    for (const w of [390, 1280]) { const pg = await newPage(w < 500 ? { viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: w, height: 900 } });
+      for (const d of N.filter(d => d.ov)) { await pg.goto('about:blank'); await pg.goto(BASE + 'dungeons/#' + d.s, { waitUntil: 'load' }); try { await pg.waitForFunction(() => { const i = document.querySelector('.dgm-map img'); if (i) i.scrollIntoView(); return i && i.complete && i.naturalWidth; }, null, { timeout: 8000 }); } catch (e) {}
+        const r = await pg.evaluate(() => { const i = document.querySelector('.dgm-map img'), M = document.querySelector('.dgm-map').getBoundingClientRect(), L = [...document.querySelectorAll('.dgm-pl')], S = [...L.filter(e => e.style.visibility !== 'hidden'), ...document.querySelectorAll('.dgm-in')].map(e => e.getBoundingClientRect()); let hit = 0;
+          S.forEach((a, k) => { if (a.left < M.left || a.right > M.right || a.top < M.top || a.bottom > M.bottom) hit++; S.slice(k + 1).forEach(b => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) hit++; }); });
+          return { nw: i && i.naturalWidth, all: L.length, seen: L.filter(e => e.style.visibility !== 'hidden').length, way: document.querySelectorAll('.dgm-in').length, hit, say: document.getElementById('bossSum').textContent, pins: document.querySelectorAll('.dgm-pin').length }; });
+        const second = await pg.$('.dgm-fl [data-fl="1"]'); if (!!second !== [].concat(d.ov).length > 1) bad.push(d.n + ' @' + w + ': floors');
+        if (second) { await second.click(); const s2 = await pg.waitForFunction(() => { const i = document.querySelector('.dgm-map img'); return i && document.querySelector('.dgm-fl [data-fl="1"].on') && i.naturalWidth === 1002 && !document.querySelector('.dgm-in'); }, null, { timeout: 8000 }).catch(() => 0); if (!s2) bad.push(d.n + ' @' + w + ': second floor'); }
+        names += r.seen; if (r.nw !== 1002 || r.hit || r.all !== ([].concat(d.ov)[0].pl || []).length || r.way !== (d.me || []).filter(e => e[0] === 1).length || r.seen < r.all - (w < 500 ? 1 : 0) || !/not marked on the map yet/.test(r.say) || r.pins) bad.push(d.n + ' @' + w + ' ' + JSON.stringify(r)); }
+      await pg.context().close(); }
+    bad.length || N.length < 9 ? fail('dunmaps', '/dungeons/', N.length + ' dungeons, ' + bad.slice(0, 5).join(' | ')) : ok('dunmaps', '/dungeons/', N.length + ' new dungeons with a map, ' + names + ' names of places clear of each other at 390 and 1280 px'); }
+
   // ---- dunstart: a first visit to Dungeons opens on a dungeon of your route, for both sides (23 Dec: an Orc saw Hall of Thanes under Ironforge, "Not on your route", no map) ----
   { const got = {};
     for (const [race, cls] of [['', ''], ['human', 'mage'], ['troll', 'priest']]) { const pg = await newPage(); if (race) await pg.addInitScript(([race, cls]) => localStorage.setItem('wf-char', JSON.stringify({ race, cls })), [race, cls]);
