@@ -215,7 +215,7 @@
   }
   function findBox(ph) { return '<label class="hq-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" placeholder="' + (ph || (KIND === 'item' ? 'Find any item' : 'Find any recipe')) + '" autocomplete="off" aria-label="' + (KIND === 'item' ? 'Find any item' : 'Find any recipe') + '"><span class="hq-res" hidden></span></label>'; }
   function resRow(x) {
-    var meta = KIND === 'item' ? (x.il ? 'Item level ' + x.il : '') : (PROF[x.p] || '') + (x.le ? ' about ' : ' ') + x.sk;
+    var meta = KIND === 'item' ? (x.il ? 'Item\u00a0level\u00a0' + x.il : '') : (PROF[x.p] || '') + (x.le ? ' about ' : ' ') + x.sk;
     return '<a href="/' + KIND + '/' + x.id + '/' + x.sl + '" class="hd-rr">' + ic(x.ic, 'hd-ic s', x.q) + '<b class="q' + x.q + 't">' + esc(x.n) + '</b><i>' + esc(meta) + '</i></a>';
   }
   function wireFind() {
@@ -530,10 +530,35 @@
   }
   function qdots(r, fi) { return '<span class="hd-fds">' + (r.facs ? r.facs.map(fdot).join('') : fdot(r[fi])) + '</span>'; }
   function qmany(r) { return r.many > 1 ? '<i class="hd-many" title="' + r.many + ' quest givers have this quest">' + r.many + ' givers</i>' : ''; }
+  // a dungeon as a place links its page, by the name that page has (a wing we do not know, "Scarlet Monastery", stays plain)
+  var DUNG = "|Hall of Thanes|Ragefire Chasm|Ruins of Lordaeron|The Deadmines|Wailing Caverns|Shadowfang Keep|Blackfathom Deeps|The Stockade|Excavation Site: Wetlands|City of Dalaran|Gnomeregan|Razorfen Kraul|The Drowned City|Razorfen Downs|Krol'dok Stronghold|Uldaman|Zul'Farrak|Maraudon|Alcaz Prison|Sunken Temple|Blackrock Depths|Blackmaw Hold|Scholomance|Shaper's Terrace|", DUNAS = { "The Temple of Atal'Hakkar": 'Sunken Temple', 'The Hall of Thanes': 'Hall of Thanes' };
+  function dunLink(n) { return '<a href="/dungeons/#' + n.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-') + '">' + esc(n) + '</a>'; }
+  function at(z) { z = DUNAS[z] || z || ''; return '<span class="hd-rt">' + (DUNG.indexOf('|' + z + '|') >= 0 && z ? dunLink(z) : esc(z)) + '</span>'; }
+  // the bosses that drop it, each with the row it has in the drop list (level, chance); what is left of that list is everybody else
+  // (23 Dec: King Op, Snowtalon and Vitrix stood in "Dungeon boss" and again in "Dropped by" next to it: 1,300 items)
+  function bosses(list, drops, found) {   // -> {l: [[dungeon, name, npc, row or null]], left: rows}
+    var used = {}, d = drops || [], l = (list || []).map(function (b) {
+      var part = b[1].split(/ & | \/ | and /), m = d.filter(function (r) { return r[0] === b[2] || (b[2] ? part.length > 1 && part.indexOf(r[1]) >= 0 : r[1] === b[1]); });
+      m.forEach(function (r) { used[r[0]] = 1; }); m.sort(function (a, c) { return (c[7] || 0) - (a[7] || 0); });
+      return b.slice(0, 3).concat([m[0] || null]);
+    }), left = d.filter(function (r) { return !used[r[0]]; }), some = l.some(function (b) { return b[2]; });
+    l = l.filter(function (b) {   // no boss at all: the monsters are listed next to it, the chest is under "Found in", the altar's six stand here one by one
+      return !(b[1] === 'Trash Drops' ? left.length : b[1] === 'Altar Bosses' ? some : !b[2] && /Chest|Cache|Safe/.test(b[1]) && (found || []).length); });
+    if (l.some(function (b) { return b[3] && b[3][7] != null; })) l.sort(function (a, c) { return ((c[3] || [])[7] || 0) - ((a[3] || [])[7] || 0); });
+    return { l: l, left: left };
+  }
+  function bossBox(l) {
+    var any = l.some(function (b) { return b[3] && b[3][7] != null; }), all = l.some(function (b) { return b[1] !== 'Trash Drops'; });
+    return box(all ? 'Dungeon boss' : 'Dungeon', all && l.length > 1 ? l.length : '', rowsOf(l, function (b) {
+      var r = b[3];
+      return '<img class="hd-pi" src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="">' + (b[1] === 'Trash Drops' ? (all ? 'Other monsters' : 'Any monster') : b[2] ? '<span class="hd-np" data-npc="' + b[2] + '" tabindex="0">' + esc(b[1]) + '</span>' : esc(b[1])) + (r ? lvl(r[2], 0) : '') +
+        '<span class="hd-rt">' + dunLink(b[0]) + '</span>' + (any ? pct(r ? r[7] : null, r && r[8]) : '');
+    }), '', 'hd-boss');
+  }
   function sources(x) {
     var s = x.src || {}, out = [];
     if (s.c) out.push(box('Crafted', '', rowsOf(s.c, function (r) { return pic(r[2]) + '<a class="hd-rl" href="' + rurl(r[0], r[4]) + '">' + esc(r[1]) + '</a><span class="hd-rt">' + esc(PROF[r[2]] || '') + ' ' + about(r[3], r[5], 0) + '</span><span class="hd-mk" data-rc="' + r[0] + '"></span>'; })));
-    if (s.b) out.push(box('Dungeon boss', '', rowsOf(s.b, function (r) { return '<img class="hd-pi" src="/assets/icons/inv_misc_bone_humanskull_01.webp" alt="">' + (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt"><a href="/dungeons/">' + esc(r[0]) + '</a></span>'; })));
+    if (s.b) { var bd = bosses(s.b, s.d, s.o); if (bd.l.length) out.push(bossBox(bd.l)); if (s.d) { s = Object.assign({}, s, { d: bd.left, dn: (s.dn || s.d.length) - s.d.length + bd.left.length }); if (!bd.left.length) delete s.d; } }
     if (s.q) { var sq = sortFac(oneQ(s.q), 5); out.push(box('Quest reward', sq.length > 1 ? sq.length : '', rowsOf(sq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] === 'c' ? 'a choice' : 'given') + ' · level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (s.v) {
       var vl = sortFac(s.v, 5);
@@ -543,16 +568,16 @@
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
-      body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + chance(s.d, r, 7); }, s.wd ? 3 : 6);
+      body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4]) + chance(s.d, r, 7); }, s.wd ? 3 : 6);
       // (why the chances do not fall from row to row, where they don't: the order of scripts/db_pages.py `rank`)
       var why = !s.d.some(function (r, i) { return i && r[7] > s.d[i - 1][7]; }) ? '' :
         (s.d.some(function (r) { return r[3]; }) ? 'Elites count half: they take longer or need a group. ' : '') +
         (s.d.some(function (r) { return r[4] && r[5]; }) ? 'A town\'s own people come after the rest. ' : '') + (s.d.some(function (r) { return !r[4]; }) ? 'Monsters without a known place come last.' : '');
       out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, s.wd || s.ds ? '' : shown(s.d, s.dn), 'hd-drop', '', why.trim()));
     }
-    if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + chance(s.sk, r, 7); }), shown(s.sk, s.skn)));
+    if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4]) + chance(s.sk, r, 7); }), shown(s.sk, s.skn)));
     if (s.o) { var seen = {}, all = !s.on || s.on <= s.o.length; s.o = s.o.filter(function (r) { var k = r[1] + '|' + r[2]; if (seen[k]) return false; seen[k] = 1; return true; }); s.on = all ? s.o.length : 0; }   // (the number = the rows; only the best are kept of a long list: no number then)
-    if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + chance(s.o, r, 3); })));
+    if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span>' + at(r[2]) + chance(s.o, r, 3); })));
     if (s.f) out.push(fished(x.id, s.f));
     if (s.de) out.push(box('Disenchanting', '', rowsOf(s.de, function (r) {   // [quality, armor or weapon, item level from, to, chance, least, most, Classic's data]
       return '<span class="hd-np0 q' + r[0] + 't">' + ({ 2: 'Green', 3: 'Blue', 4: 'Purple' })[r[0]] + ' ' + ({ a: 'armor', w: 'weapons' }[r[1]] || 'gear') + '</span><span class="hd-rt">' + (r[6] > 1 ? '×' + (r[5] === r[6] ? r[5] : r[5] + '–' + r[6]) + ' · ' : '') + 'item level ' + (r[3] ? (r[2] > 1 ? r[2] + '–' + r[3] : 'up to ' + r[3]) : r[2] + ' and up') + '</span>' + pct(r[4], r[7]);
@@ -593,14 +618,14 @@
   }
   function itemPage(x) {
     var cn = x.cn && x.ty && x.cn !== x.ty ? esc(x.ty) + ' <i>·</i> ' + esc(x.cn) : esc(x.ty || x.cn || '');
-    var meta = [cn, x.il ? 'Item level ' + x.il : '', x.rl > 1 ? (window.WSLV && WSLV.me() && x.rl > WSLV.me() ? '<span class="qc-red" title="Above your level (' + WSLV.me() + ')">Needs level ' + x.rl + '</span>' : 'Needs level ' + x.rl) : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
+    var meta = [cn, x.il ? 'Item\u00a0level\u00a0' + x.il : '', x.rl > 1 ? (window.WSLV && WSLV.me() && x.rl > WSLV.me() ? '<span class="qc-red" title="Above your level (' + WSLV.me() + ')">Needs\u00a0level\u00a0' + x.rl + '</span>' : 'Needs\u00a0level\u00a0' + x.rl) : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
     var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4;   // (binds when picked up: no price. The verdict on it is the first card at the right on every page: designer 22 Dec)
     var h = '<div class="hq hd">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a></div>' +
       '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + esc(x.n) + '</h1>' +
       '<p class="hq-meta ws-pl">' + meta + '</p></div><span class="hq-acts">' + shareBtn(location.origin + iurl(x.id, x.sl)) + findBox() + '</span></header>' +
       '<div class="hd-top"><div class="hd-tcol">' + tooltip(x) + glance(x) + '<div id="hdHave"></div></div><div class="hd-side"><div id="hdUp"></div>' + (bop ? '' : '<div id="hdPrice">' + pricePanel(x, null) + '</div>') + sideFacts(x) + '</div></div>' +
-      (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q">We don\'t know a source for this item yet.</p>') +
+      (src.length || (x.src || {}).wd ? '<div class="hq-rule"></div><h2 class="hd-h2" id="hd-get">Where to get it</h2>' + getIntro(x) + (src.length ? '<div class="hd-grid">' + src.join('') + '</div>' : '') : '<div class="hq-rule"></div><p class="hq-q' + (x.sod ? ' hd-gone' : '') + '">' + (x.sod === 2 ? 'From Season of Discovery. WoW Forever has <a class="hd-ql" href="/waylaid-crates/">Waylaid Crates</a> instead, so you can\'t get this one.' : x.sod ? 'From Season of Discovery. WoW Forever has no runes, so you can\'t get this one.' : 'We don\'t know a source for this item yet.') + '</p>') +
       (use.length ? '<h2 class="hd-h2" id="hd-use">What it\'s for</h2><div class="hd-grid">' + use.join('') + '</div>' : '') +
       '<p class="hq-srcs"><a href="/about/" title="Item data: the game\'s own files and Blizzard\'s Forever item data. Who drops or sells it: QuestieDB (Forever) and the Forever Dungeon Journal. Drop chances marked C, vendor stock and trainer prices: Classic 1.12 data (CMaNGOS), Forever may differ. Prices: Blizzard\'s hourly auction data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p></div>';
     root.innerHTML = h;
@@ -629,7 +654,8 @@
     var s = x.src || {}, u = x.use || {}, c = [];
     var add = function (n, label, img, id) { if (n) c.push('<a class="hd-gl" href="#' + id + '"><img src="' + img + '" alt="">' + (n > 1 ? '<b>' + nf(n) + '</b> ' : '') + label + '</a>'); };
     add(s.c ? s.c.length : 0, s.c && s.c.length > 1 ? 'recipes make it' : 'Crafted', '/assets/ui/profession.png', 'hd-get');
-    add(s.wd ? 1 : s.dn || 0, s.wd ? 'World drop' : (s.dn || 0) > 1 ? 'monsters drop it' : 'Drops', '/assets/ui/skull.webp', 'hd-get');
+    var bs = bosses(s.b, s.d, s.o), nb = bs.l.filter(function (b) { return b[1] !== 'Trash Drops'; }).length, nm = (s.dn || 0) - (s.d || []).length + bs.left.length, tr = bs.l.length > nb;
+    add(s.wd ? 1 : nm + nb || (tr ? 1 : 0), s.wd ? 'World drop' : nm + nb > 1 ? (nm || tr ? 'monsters drop it' : 'bosses drop it') : nb && !tr ? 'A boss drops it' : 'Drops', '/assets/ui/skull.webp', 'hd-get');
     if (s.v && !(s.vn <= s.v.length && s.v.every(atFaire))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
     add(s.f ? 1 : 0, 'You can fish it', '/assets/ui/p-fishing.webp', 'hd-get');
     add(s.mk ? 1 : 0, 'Made with ' + (s.mk || [''])[0], '/assets/ui/profession.png', 'hd-get');
@@ -750,10 +776,11 @@
     if (h.it) {
       out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
       if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), '', 'hd-vend', h.buy ? costs(h.buy) : ''));
-      if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
-      if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
+      var hb = bosses(h.b, h.d, h.o), hd = hb.left, hn = (h.dn || 0) - (h.d || []).length + hd.length;
+      if (hb.l.length) out.push(bossBox(hb.l));
+      if (hd.length) out.push(box('Dropped by', hn > 1 ? hn : '', rowsOf(hd, function (r) { return npcName(r) + lvl(r[2], r[3]) + at(r[4]) + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
-      if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + chance(h.o, r, 3); })));
+      if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span>' + at(r[2]) + chance(h.o, r, 3); })));
       if (h.ct) out.push(box('Comes in', '', rowsOf(h.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
     } else out.push(box('How to learn', '', '<p class="hq-q">We don\'t know where this recipe comes from yet.</p>', '', 'hd-wide'));
     return out;

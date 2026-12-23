@@ -177,6 +177,7 @@ def main():
 
     os.makedirs(OUT, exist_ok=True)
     out = {'z': {str(k): v for k, v in sorted(zones.items())}, 'L': L, 'T': T, 'F': {'n': Fn, 'e': sorted(E)}}
+    import season_items; season_items.world(out)
     import npc_sea_spots; npc_sea_spots.fix_world(out)   # people off the zone map at their real spot (13 Dec)
     json.dump(out, open(os.path.join(OUT, 'world.json'), 'w'), separators=(',', ':'), ensure_ascii=False)
     print('World map: %d layers, %d pins, %d boat/zeppelin/tram lines, %d flight masters, %d flight routes, %d KB' % (

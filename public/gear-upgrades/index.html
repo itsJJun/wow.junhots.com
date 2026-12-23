@@ -2292,7 +2292,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   function renderPlan(P2) {
     const b = P2.best, picks = Object.values(b.picks);
     const cur = +S.skill.tailoring;
-    $("planSub").innerHTML = (P2.forced ? 'Best gear with Tailoring ' + (b.target || cur) + ' (picked from the table) · <a href="#" id="backRec">back to your spending style</a> · ' : '') + (b.target ? "Tailoring " + cur + " → " + b.target + " · " + picks.length + " upgrades" : picks.length + " upgrades" + (tailor() ? ", no leveling needed" : ""));
+    $("planSub").innerHTML = (P2.forced ? 'Best gear with Tailoring ' + (b.target || cur) + ' (picked from the table) · <a href="#" id="backRec">back to your spending style</a> · ' : '') + (b.target ? "Tailoring " + cur + " → " + b.target + " · " + picks.length + "\u00a0upgrades" : picks.length + "\u00a0upgrades" + (tailor() ? ", no leveling needed" : ""));
     const crafts = picks.filter(p => p.o.kind === "craft" && p.o.prof === "tailoring");
     if (tailor() && (b.target || crafts.length)) {
       const lo = Math.min(cur, ...crafts.map(p => p.o.need)), hi = Math.max(b.target || cur, ...crafts.map(p => p.o.need), cur + 10);
