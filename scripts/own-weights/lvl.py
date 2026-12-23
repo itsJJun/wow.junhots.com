@@ -24,9 +24,11 @@ PSEUDO = {'hitP': 13, 'critP': 15, 'mhitP': 12, 'mcritP': 14}
 # drinks / food (Forever client: ItemEffect -> SpellEffect, per 5 s; usable level)
 # best vendor drink/food usable at each level (Forever client ItemSparse.RequiredLevel; amount per 5 s from the item's spell)
 # Refreshing Spring Water, Ice Cold Milk, Melon Juice, Sweet Nectar, Moonberry Juice, Morning Glory Dew
-DRINK = [(1, 42), (5, 104), (15, 174), (25, 249), (35, 332), (45, 489)]
+# (these are Classic's amounts, times 1.25: Blizzard's hotfix of 1 December 2026, "Mana gained from drinks increased by 25%",
+# "Health granted by bandages, food, and healing potions ... increased by 25%")
+DRINK = [(lv, v * 1.25) for lv, v in ((1, 42), (5, 104), (15, 174), (25, 249), (35, 332), (45, 489))]
 # Tough Hunk of Bread, Freshly Baked Bread, Moist Cornbread, Mulgore Spice Bread, Soft Banana Bread, Homemade Cherry Pie
-FOOD = [(1, 17), (5, 58), (15, 115), (25, 162), (35, 232), (45, 358)]
+FOOD = [(lv, v * 1.25) for lv, v in ((1, 17), (5, 58), (15, 115), (25, 162), (35, 232), (45, 358))]
 rate = lambda tab, L: max([v for lv, v in tab if lv <= L] or [tab[0][1]]) / 5.0
 # Orc warlock: level 1 = classic character creation (approx.), 60 = engine's go-tables base
 L1 = {'str': 23, 'agi': 17, 'sta': 23, 'int': 19, 'spi': 25}
@@ -37,10 +39,14 @@ def base_attrs(L, cls='ClassWarlock', race='RaceOrc'):
     return {k: round(L1[k] + (b60[key[k]] - L1[k]) * f) for k in key}, b60
 
 ITERS = 1000
+SEED = '42'
+def mob_dps(e): return 1.2 * float(e['CreatureAutoAttackDps'])   # "Damage done by all outdoor world enemies increased by 20%" (1 December 2026)
 def sta_health(sta): return sta + 14 * max(0, sta - 20)   # 15 health a point above 20 (Blizzard's hotfix of 1 December 2026, was 10); the first 20 give 1 each
 GAP = 0   # mob level minus player level for the current run
 MIX = {-1: 0.25, 0: 0.5, 1: 0.25}   # typical questing pulls: mostly your level, some a level below/above (assumption)
 
+from boss import own_and_pet
+WORN = {}   # slot -> (item id, its stats): pieces with an effect, worn by their id. Their stats are in `gear` too (the engine adds an item's own)
 def request(L, gear, talents, summon, rotation, dur, bonus=None, iters=None):
     iters = iters or ITERS
     r = copy.deepcopy(TEMPLATE)
@@ -48,7 +54,7 @@ def request(L, gear, talents, summon, rotation, dur, bonus=None, iters=None):
     t = r['encounter']['targets'][0]; M = max(10, min(63, L + GAP)); e = EXP[M]
     t['level'] = M; t['name'] = 'Level %d mob' % M
     st = [0.0] * len(t['stats']); st[30] = float(e['CreatureArmor']); st[32] = float(e['CreatureHealth']); t['stats'] = st
-    t['minBaseDamage'] = float(e['CreatureAutoAttackDps']) * 2.0; t['swingSpeed'] = 2.0
+    t['minBaseDamage'] = mob_dps(e) * 2.0; t['swingSpeed'] = 2.0
     if summon not in TANK_PETS:
         r['raid']['tanks'] = [{'type': 'Player', 'index': 0}]; t['tankIndex'] = 0
     p = r['raid']['parties'][0]['players'][0]
@@ -70,11 +76,15 @@ def request(L, gear, talents, summon, rotation, dur, bonus=None, iters=None):
     p['characterSheet'] = sheet
     bs = [0.0] * 41
     ps = [0.0] * 30
-    for k, v in allg.items():
+    own = dict(allg)
+    for slot, (iid, st) in WORN.items():
+        p['equipment']['items'] += [{} for _ in range(slot + 1 - len(p['equipment']['items']))]; p['equipment']['items'][slot] = {'id': iid}
+        for k, v in st.items(): own[k] = own.get(k, 0) - v
+    for k, v in own.items():
         if k in PSEUDO: ps[PSEUDO[k]] += v
-        else: bs[STAT[k]] += v
+        elif k != 'hp5': bs[STAT[k]] += v   # (hp5: health every 5 seconds, kph adds it itself)
     p['bonusStats'] = {'stats': bs, 'pseudoStats': ps}
-    r['simOptions'] = {'iterations': iters, 'randomSeed': '42'}
+    r['simOptions'] = {'iterations': iters, 'randomSeed': SEED}
     return r
 
 SERVE = None
@@ -84,6 +94,9 @@ def run(r, cmd='sim'):
     if os.environ.get('OW_SERVE') and not os.environ.get('MSE_SPEED_OVERRIDE'):   # (the engine reads the speed override from its own start)
         if SERVE is None: SERVE = subprocess.Popen([os.environ['OW_SERVE']], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         SERVE.stdin.write(cmd + ' ' + json.dumps(r) + '\n'); SERVE.stdin.flush()
+        import select
+        if not select.select([SERVE.stdout], [], [], 90)[0]:   # (a fight the engine never ends: Retribution at a boss with some weapon, 23 Dec)
+            SERVE.kill(); SERVE = None; raise RuntimeError('the engine hangs')
         d = json.loads(SERVE.stdout.readline())
         if 'error' in d: raise RuntimeError(d['error'])
         return d
@@ -95,10 +108,10 @@ def run(r, cmd='sim'):
 def fight(r):
     d = run(r)['result']; it = d['iterationsDone']
     p = d['raidMetrics']['parties'][0]['players'][0]
-    pet = sum((x.get('dps') or {}).get('avg', 0) for x in p.get('pets', []))
+    own, pet = own_and_pet(p)
     mana = sum(x.get('actualGain', 0) for x in p['resources'] if x['type'] == 'ResourceTypeMana') / it
     hp = sum(x.get('actualGain', 0) for x in p['resources'] if x['type'] == 'ResourceTypeHealth') / it
-    return {'dps': p['dps']['avg'], 'pet': pet, 'mana': mana, 'hp': hp}
+    return {'dps': own, 'pet': pet, 'mana': mana, 'hp': hp}
 
 import math
 ADD_CHANCE = 0.10   # share of pulls where a second mob joins (assumption, only used without calibration)
@@ -112,7 +125,7 @@ DOTS = {11712, 11671, 11713, 25311, 172, 980}   # warlock CoA / Corruption ranks
 def fight_full(r):
     d = run(r)['result']; it = d['iterationsDone']; dur = r['encounter']['duration']
     p = d['raidMetrics']['parties'][0]['players'][0]
-    pet = sum((x.get('dps') or {}).get('avg', 0) for x in p.get('pets', []))
+    own, pet = own_and_pet(p)
     res = p['resources']
     mana = sum(x.get('actualGain', 0) for x in res if x['type'] == 'ResourceTypeMana') / it
     hp = sum(x.get('actualGain', 0) for x in res if x['type'] == 'ResourceTypeHealth') / it
@@ -121,7 +134,7 @@ def fight_full(r):
         sid = a['id'].get('spellId')
         if sid in DOTS or (a['id'].get('tag') in (1, 2) and sid is not None and sid in DOTS):
             dot += sum(t.get('damage', 0) for t in a.get('targets', [])) / it
-    return {'dps': p['dps']['avg'], 'pet': pet, 'mana': mana, 'hp': hp, 'dot': dot / dur}
+    return {'dps': own, 'pet': pet, 'mana': mana, 'hp': hp, 'dot': dot / dur}
 
 def p_death(D, have):
     """Chance that damage D kills somebody with this much health (it varies 35% around its size)."""
@@ -186,9 +199,11 @@ def kph1(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, 
     d, fo, c = rate(DRINK, L) + regen, rate(FOOD, L), tap
     hpr = hpregen.hp_regen('WARLOCK', prep['stats']['Spirit'], L)   # warlock health from Spirit out of combat (regen.py)
     fo += hpregen.SIT * hpr                                      # sitting, on top of food
+    hp5 = gear.get('hp5', 0) / 5.0
+    if hp5: hS = max(0.0, hS - hp5); hpr += hp5; fo += hp5
     armor = prep['stats']['Armor']
     red = armor / (armor + 400.0 + 85.0 * (L + GAP))          # classic armor formula vs the mob's level
-    mob = float(e['CreatureAutoAttackDps']) * 0.92 * (1 - red)   # one mob's damage per second on you
+    mob = mob_dps(e) * 0.92 * (1 - red)   # one mob's damage per second on you
     hitters = 1 if summon in TANK_PETS else 2                  # with an add, how many mobs hit you
     add = mob * hitters * 2                                    # two mobs take about twice as long
     set_before = cal is not None

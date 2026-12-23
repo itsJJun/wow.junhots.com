@@ -15,6 +15,7 @@ SPEED = {'speed', 'ohSpeed', 'rangedSpeed'}
 def flat(o, p=''):
     if isinstance(o, dict):
         for k, v in o.items():
+            if k in ('fx', 'fo'): continue   # (what item effects are worth: effects.json, only effects.py changes it)
             yield from flat(v, p + '/' + str(k))
     elif isinstance(o, list):
         for i, v in enumerate(o):
