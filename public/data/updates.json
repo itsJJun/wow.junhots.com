@@ -1,6 +1,28 @@
 [
   {
     "date": "2026-12-23",
+    "title": "Phones: the answer comes before the settings",
+    "text": "Open a page on your phone and the first screen already shows what you came for: the best crafts, the cheapest crate, your next stop on the route. The settings fold into one \"Filters\" line that says what is on, and the steps wait behind \"How it works\". Enchants can now count Horde or Alliance customers.",
+    "link": "/tailoring-finder/",
+    "linkText": "Open Craft finder"
+  },
+  {
+    "date": "2026-12-23",
+    "title": "Items opens with what is traded most now",
+    "text": "With nothing picked, Items lists what sells most a day, with its price now. Pick weapons, armor, a level or a stat and the highest item level comes first, as before. Click a column to sort by it.",
+    "link": "/item/",
+    "linkText": "Open Items"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Every link leads where it says",
+    "text": "The dungeon links in the class guides gave \"not found\". They open their dungeon now. A recipe's \"Trainers and ranks\" opens Profession leveling on that recipe's profession, and Profession leveling fits the smallest phones.",
+    "link": "/druid-guide/",
+    "linkText": "Open a class guide"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "fix",
     "title": "The site no longer guesses your side",
     "text": "Opening Dungeons, Gear upgrades or the Level route made other pages take you for a Horde player. Now only a race you pick, or your game file, counts. High Order Skyborne are Alliance everywhere, Who plays names the two Skyborne races right, an Alliance quest names an Alliance flight point, and Priests see their own race's spells.",
@@ -14,20 +36,6 @@
     "text": "On Hunter pets the beasts that teach an ability stand in two even columns with their full names. On the Level route a step's second line hangs under its words. On Quests, the seven starting zones begin at level 1. Data sources says where today's prices come from: every auction house in the US and Europe, both sides.",
     "link": "/hunter-pets/",
     "linkText": "Open Hunter pets"
-  },
-  {
-    "date": "2026-12-23",
-    "title": "Phones: the answer comes before the settings",
-    "text": "Open a page on your phone and the first screen already shows what you came for: the best crafts, the cheapest crate, your next stop on the route. The settings fold into one \"Filters\" line that says what is on, and the steps wait behind \"How it works\". Enchants can now count Horde or Alliance customers.",
-    "link": "/tailoring-finder/",
-    "linkText": "Open Craft finder"
-  },
-  {
-    "date": "2026-12-23",
-    "title": "Items opens with what is traded most now",
-    "text": "With nothing picked, Items lists what sells most a day, with its price now. Pick weapons, armor, a level or a stat and the highest item level comes first, as before. Click a column to sort by it.",
-    "link": "/item/",
-    "linkText": "Open Items"
   },
   {
     "date": "2026-12-23",
