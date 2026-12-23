@@ -238,6 +238,7 @@ a { color: var(--accent); }
 :root[data-theme="light"] { --opt: #0b7fa6; }
 :root { --dun: #b48cf0; }
 :root[data-theme="light"] { --dun: #7a4fc9; }
+:root[data-theme="light"] { --red: var(--bad); }   /* "elite" was 2.96:1 on the light paper (site check, 23 Dec) */
 .tag.dq { color: var(--dun); border-color: var(--dun); }
 .tag.el { color: var(--red, #e5655a); border-color: color-mix(in srgb, var(--red, #e5655a) 55%, var(--line)); }
 .tag.fd { color: var(--dun); border-style: dashed; border-color: color-mix(in srgb, var(--dun) 60%, var(--line)); }
@@ -2155,7 +2156,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var p = (M.quests[x] || [])[9]; if (!p) return [];
       var bn = function (y) { return bad(y, n); };
       var m = p[0].filter(bn);
-      if (!m.length && p[1].length && p[1].some(function (y) { return inRt[y]; }) && p[1].every(bn)) m = p[1].filter(function (y) { return inRt[y]; }).slice(0, 1);
+      // (one of several quests before it: one the route hands in only after this pickup doesn't open it here; CI 23 Dec, Orc
+      // Hunter 46, March of the Silithid with Zukk'ash Report skipped and Rise of the Silithid 90 stops later)
+      var lt = function (y) { return p[1].length > 1 && n != null && inRt[y] && !doneQ.has(y) && !!tinR[y] && !tinR[y].some(function (k) { return k < n; }); };
+      if (!m.length && p[1].length && p[1].some(function (y) { return inRt[y]; }) && p[1].every(function (y) { return bn(y) || lt(y); })) { m = p[1].filter(function (y) { return inRt[y]; }); m = (m.filter(bn).length ? m.filter(bn) : m).slice(0, 1); }
       m = m.filter(function (y) { return inRt[y] || p[0].indexOf(y) < 0; });   // an all-of pre-quest the route never has: left to the game
       return m;
     };
@@ -2940,7 +2944,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // your game files first; then your ticks, only on from there line by line: a tick never jumps past a line you
     // haven't done (Jun 29 Nov: ticking A New Cloak's Sheen turned Alpha Strike, the stop before it, to "skip")
     var dnBy = function (r, t1) { return [{ i: r.i, s: r.s }].concat(r.more || []).every(function (m) { var tk = function (k) { return t1 && ticks[k] === 1; };
-      return (m.s.q && !early(m.s) && (doneQ.has(m.s.q) || inLogDone(m.s) || TT[m.s.q] || m.s.t === 'do' && tk('q' + m.s.q + ':do'))) || tk(m.i + ':' + m.s.t); }); };
+      return (m.s.q && !early(m.s) && (doneQ.has(m.s.q) || inLogDone(m.s) || t1 && TT[m.s.q] || m.s.t === 'do' && tk('q' + m.s.q + ':do'))) || tk(m.i + ':' + m.s.t); }); };
     var rowG = {}, rowT = {}; rows.forEach(function (r) { if (r.k !== 'step' || r.s.t === 'note') return; var g0 = dnBy(r, 0), t0 = dnBy(r, 1);
       [r.i].concat((r.more || []).map(function (m) { return m.i; })).forEach(function (k) { rowG[k] = g0; rowT[k] = t0; }); });
     for (i = 0; i < end; i++) if (vis0(R.steps[i]) && R.steps[i].t !== 'note' && !laterSpot(i) && (rowG[i] != null ? rowG[i] : qd(i))) lastDone = i;
@@ -3537,7 +3541,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     // name as it was: CI 22 Dec, Gnome Warlock 14, The Binding kept for its objective in your log)
     // (the parts its stops left are in, in route order: CI 23 Dec, Human Warrior 46, a Skip and its undo named Searing Gorge that was on the trip all along)
     if (onlyF && !yc && best.sts.length) best.c = best.sts[0].ch;
-    var csL = best.sts.filter(function (st) { return !stopDone(st); }).sort(function (a, b) { return a.gi - b.gi; }); if (csL.length) { best.cs = []; csL.forEach(function (st) { if (best.cs.indexOf(st.ch.name) < 0) best.cs.push(st.ch.name); }); }
+    var csL = best.sts.filter(function (st) { return !stopDone(st); }).sort(function (a, b) { return a.gi - b.gi; }); best.csS = best.cs; if (csL.length) { best.cs = []; csL.forEach(function (st) { if (best.cs.indexOf(st.ch.name) < 0) best.cs.push(st.ch.name); }); }
     if (wh && wh.cont != null && wh.wx != null) {
       // the nearest part first from where you are (each part in its own order), each stop only once all it needs is done
       // or in your log
@@ -3719,7 +3723,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     var fin = function (fresh) {
       var ans = HFANS && HFANS.k === mk ? HFANS.a : {}, out = [];
       // (by the stop's first route line: its gi moves when a tick takes a stop out before it, Undead Priest 30 Test of Strength)
-      var hk = function (st) { var r = st.rows.find(function (r) { return r.i != null && r.i < R.n0; }); return r ? 'r' + r.i : 'g' + st.gi; };
+      // (a stop made only of lines from your log has none: by quest, kind and place; its gi moved too, and the answer for
+      // Long Walks on the Beach went to Shadowshard Fragments. CI 23 Dec, Undead Warrior 54)
+      var hk = function (st) { var r = st.rows.find(function (r) { return r.i != null && r.i < R.n0; }); if (r) return 'r' + r.i;
+        r = st.rows.find(function (r) { return r.s && r.s.q; }); return r ? 'v' + r.s.q + r.s.t + ':' + (r.s.a || []).join(',') : 'g' + st.gi; };
       var mineSt = function (st) { if (stopDone(st) || seq.indexOf(st) >= 0) return false; var o = openOf(st), n = 0;
         return o.every(function (l) { if (l.t === 'note') return true; var q = l.q; if (!q || !logQ.has(q) || doneQ.has(q)) return false; n++; return l.t === 'do' && !l.s.rd || l.t === 'turnin'; }) && n > 0; };
       stops.forEach(function (st) { if (ans[hk(st)] === 1 && mineSt(st) || ans[hk(st)] == null && fresh.indexOf(st) >= 0) out.push(st); });
@@ -4726,9 +4733,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     st.rows.forEach(function (r) { if (r.k !== 'step') return; [{ i: r.i, s: r.s }].concat(r.more || []).forEach(function (m) {
       if (m.i >= R.n0) return; own[m.i] = 1; lo = Math.min(lo, m.i); hi = Math.max(hi, m.i);
       if (m.s.t === 'turnin' && m.s.q) { tq[m.s.q] = 1; if (m.s.w) at.push(m.s.w); } }); });
-    var v = pick && skipStop && (pick.all || pick.sts).indexOf(st) >= 0 ? 2 : 1;
+    var v = pick && skipStop && (pick.all || pick.sts).indexOf(st) >= 0 ? 2 : 1, pl = pmOn() ? pmGet().l || {} : {};
     for (var i = lo; i <= Math.min(hi + 3, R.n0 - 1); i++) {
       var s = R.steps[i]; if (own[i] || !s || s.t !== 'accept' || !s.q || !s.w || ticks[i + ':accept']) continue;
+      if (LOCK[s.q] && pl[s.q]) continue;   // (left out as not worth the trip: you never saw this pickup, and it ticked put a new stop on the trip back; CI 23 Dec, Dwarf Rogue 14, Cleansing of the Infected)
       var p = (M.quests[s.q] || [])[9]; if (!p || !p[0].concat(p[1]).some(function (x) { return tq[x]; })) continue;
       if (at.some(function (w) { return w[0] === s.w[0] && Math.hypot(w[1] - s.w[1], w[2] - s.w[2]) < 5; })) ticks[i + ':accept'] = v;
     }
@@ -5264,7 +5272,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (lq) { var lo = logOff(), q = +lq.dataset.logq, x = lo.indexOf(q); if (x >= 0) lo.splice(x, 1); else lo.push(q); ls.set('lr.logoff', lo.join(',')); render(); return; }
     var k = e.target.closest('[data-skip], [data-unskip]');
     if (k) {   // skip every part behind you that would be picked, or bring them back
-      if (k.dataset.skip) { var sk = (ls.get('lr.skip') || '').split('|').filter(Boolean); for (var sn = 0; pick && sn < 8; sn++) { sk = sk.concat(pick.cs); ls.set('lr.skip', sk.join('|')); findHere(); if (!pick) render(); } }
+      if (k.dataset.skip) { var sk = (ls.get('lr.skip') || '').split('|').filter(Boolean); for (var sn = 0; pick && sn < 8; sn++) { sk = sk.concat(pick.cs, pick.csS || []); ls.set('lr.skip', sk.join('|')); findHere(); if (!pick) render(); } }
       else ls.set('lr.skip', '');
       jumped = false; sel = null; render(); if (hereStop) goStop(hereStop.gi); return;
     }
