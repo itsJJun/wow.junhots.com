@@ -631,13 +631,18 @@ f:SetScript("OnEvent", function()
 end)'''
     step = 'LgDB.step = C_QuestLog.IsOnQuest(1486) and "a865" or "a1486"'
     lost = 'LgDB.step = C_QuestLog.IsOnQuest(1486) and "a865" or nil'
+    deep = 'LgDB.zones = { ["Tester-Stand-in"] = { { Winterspring = { s = C_QuestLog.IsOnQuest(1486) and "a865" or "a1486", n = 1 } } } }'
     bad = 0
     for name, why, body, err, warn in (
             ('player2_step_back', '', step, None, 'turn wrong (not empty) when the game is silent: LgDB.step (step: a865 -> a1486)'),
             ('player2_step_lost', '', lost, 'saved data is lost', None),
             ('player2_step_kept', '', 'if n > 0 then ' + step + ' end', None, ''),
             ('player2_wrong_meant', '   -- gate-allow-wrong: LgDB.step written new at every save', step, None, ''),
-            ('player2_lost_not_meant', '   -- gate-allow-wrong: LgDB.step written new at every save', lost, 'saved data is lost', None)):
+            ('player2_lost_not_meant', '   -- gate-allow-wrong: LgDB.step written new at every save', lost, 'saved data is lost', None),
+            # X.* = everything under X, however deep (jj Market 0.9.160: zones.<you>[n].Winterspring.s), but only under it, and never a loss
+            ('player2_deep_meant', '   -- gate-allow-wrong: LgDB.zones.* it runs on while you play', deep, None, ''),
+            ('player2_deep_other', '   -- gate-allow-wrong: LgDB.zone.* it runs on while you play', deep, None, 'turn wrong (not empty) when the game is silent: LgDB.zones'),
+            ('player2_deep_lost', '   -- gate-allow-wrong: LgDB.zones.* it runs on while you play', deep.replace('"a1486"', 'nil'), 'saved data is lost', None)):
         os.makedirs(os.path.join(root, name))
         d = make(os.path.join(root, name), 'JunhotsGuide', {'_toc_head': LG_SV, 'Core.lua': code % (why, body)})
         out = os.path.join(root, name + '.json')
@@ -1372,7 +1377,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
