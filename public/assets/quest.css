@@ -302,6 +302,8 @@ a.hq-dtag { text-decoration: none !important; }
   .hq-tbl .rq, .hq-tbl .xp { display: none; }
   .hq-tbl td.nm em { display: inline-block; margin: 2px 6px 0 0; }
   .hq-tbl td.nm a { display: block; }
+  .hq-tbl td.nm em.cl { margin: 1px 8px 0 -1px; }   /* under the name, at its left edge */
+  .hq-tbl td.zn { width: 34%; padding-left: 22px; text-indent: -14px; } .hq-tbl th [data-s="w"] { padding-left: 22px; }   /* a second line starts under the zone's name, not under the dot */
 }
 /* Good to know (quest_tips.py) */
 .hq-tips { display: grid; gap: 4px; }

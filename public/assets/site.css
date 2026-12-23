@@ -725,7 +725,7 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs, .cg-seg, .hq-seg)
   html.ws-site :is(.ws-pnh a, .ws-pne a, a.matl, a.hd-ctag)::after { content: ""; position: absolute; inset: calc((100% - 40px) / 2) 0; }
   html.ws-site #hqList td { padding-block: 1px; vertical-align: middle; }   /* list names fill a 40 px row to tap; the row stays the same height */
   html.ws-site #hqList :is(.hq-qa, .hd-la) { display: flex; align-items: center; min-height: 40px; }
-  html.ws-site #hqList :is(.hq-qa, .hd-la):has(+ *) { margin-bottom: -10px; }   /* class tags under a name sit as close as before */
+  html.ws-site #hqList :is(.hq-qa, .hd-la):has(+ *) { padding: 10px 0; box-sizing: border-box; margin-bottom: -10px; }   /* class tags under a name sit as close as before */
   html.ws-site .wc-wares { row-gap: 0; } html.ws-site .wc-ware { min-height: 40px; }
   html.ws-site :is(.hq-cn, .hd-ql) { padding-block: 10px; margin-block: -10px; }
   html.ws-site .wf-addon { display: inline-block; padding-block: 13px; margin-block: -13px; }

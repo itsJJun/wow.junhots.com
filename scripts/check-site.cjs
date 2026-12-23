@@ -875,6 +875,14 @@ print(json.dumps([
 
   // ---- quests: the Quests page lists every quest, its filters work and stay in the address, your game file marks done ----
   console.log('quests: the Quests list, its filters and your done quests');
+  // on a phone the class names and zones of the list each stand on one line, and a long name keeps its class under it (23 Dec: 8 px in, "Elwynn / Forest" back under its dot)
+  { const ph = await newPage({ viewport: { width: 390, height: 844 } }); await ph.goto(BASE + 'quest/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList td.nm em.cl').length > 9), 8000);
+    const r = await ph.evaluate(() => { const L = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, bad = [], z = new Set();
+      document.querySelectorAll('#hqList tbody tr').forEach(t => { const a = t.querySelector('td.nm a'), c = t.querySelector('td.nm em.cl'), w = t.querySelector('td.zn'); if (!a || !w) return;
+        if (c && Math.abs(L(c).left - L(a).left) > 0.6) bad.push(a.textContent + ': class ' + (L(c).left - L(a).left).toFixed(1) + ' px in'); if (c && L(c).top < L(a).bottom - 4) bad.push(a.textContent + ': class over the name');
+        const g = document.createRange(); g.selectNodeContents(w.lastChild); [...g.getClientRects()].forEach(q => z.add(Math.round(q.left))); });
+      z.add(Math.round(L(document.querySelector('#hqList th [data-s="w"]')).left)); if (z.size > 1) bad.push('zones start at ' + [...z].join(', ')); return bad; });
+    r.length ? fail('quests', '/quest/ phone', r.slice(0, 5).join('; ')) : ok('quests', '/quest/ phone', 'names, classes and zones each on one line'); await ph.context().close(); }
   {
     // quest names and stories with the word "test" are real quests (5 Dec: The Test of Skulls had no page, so the Horde Onyxia
     // attunement split in two; 77 quests such as Tiger Mastery lost their story): the data must keep them
