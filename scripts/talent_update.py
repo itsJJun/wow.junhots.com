@@ -9,7 +9,7 @@
 23 Dec: the planner still had Blizzard's data of 24 November. Since then 47 talents changed: Improved Serpent Sting is gone, Iron Will has 3
 ranks and Improved Starfire 2, Moonfury became Dreamstate. A text is the game's own ($-numbers worked out by class_spells.Book, each rank by its
 curve); on the old build that gives the page's own text for 404 of 468 talents, the rest differ by a minus sign or by spell power.
-A talent that goes keeps its place in shared links (tab "gone": [place]), so old links still open the right build."""
+A talent that goes keeps its place in shared links (tab "gone": [place], "was": [[place, name, id]]), so old links still open the right build."""
 import collections, copy, csv, difflib, glob, hashlib, json, os, re, sys, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import class_spells as CS
@@ -75,7 +75,7 @@ def main(a, b):
                 n += 1
                 if not w:
                     print('%s: %s is gone' % (c['name'], x['n'])); at += sum(1 for g in t.get('gone', []) if g <= at)
-                    t['nodes'].remove(x); t['gone'] = sorted(t.get('gone', []) + [at]); continue
+                    t['nodes'].remove(x); t['gone'] = sorted(t.get('gone', []) + [at]); t['was'] = sorted(t.get('was', []) + [[at, x['n'], x['id']]]); continue
                 print('%s: %s%s%s' % (c['name'], x['n'], ' is now ' + w[1] if w[1] != x['n'] else '', ', %d ranks, not %d' % (w[2], x['max']) if w[2] != x['max'] else ''))
                 x['d'] = [merge(x['d'][min(k, len(x['d']) - 1)], o[3][min(k, len(o[3]) - 1)] if o else '', t2) for k, t2 in enumerate(w[3])]
                 x['n'], x['max'] = w[1], w[2]
