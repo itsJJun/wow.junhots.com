@@ -6,10 +6,12 @@
   WF_OWN=<folder with own-items' tables> python3 scripts/item_changes.py --table <old ItemSparse.csv> <new ItemSparse.csv> <old DBCache.bin> <new DBCache.bin>
                                              # works out the changed ones and writes the list again
                                              # (DBCache.bin = the game's hotfix cache: about 5,800 Forever items are only in it)
+  python3 scripts/item_changes.py --rebuilt <public folder of a worktree where db_pages.py ran on the new tables>
+                                             # takes from there what the items DO now (Use, Equip, Chance on hit), and the items that had no page yet
 
 23 Dec: the pages were made from build 1.60.1.71139 (November). Until 71619 Blizzard changed 300 PvP pieces (item level 65 to 68 and 70, other
-stats), the level of 105 Craftsman's Writs and what binds. scripts/data/item-changes.json: {"build", "i": {item id: {il, rl, bd, q, cm, cmn, tt}}},
-tt = the whole tooltip. A line changes only where the same math gives the page's own line for the old numbers (else it is printed and left).
+stats), the level of 105 Craftsman's Writs and what binds, and all healing got 25% stronger: 66 potions, bandages and such gave the old numbers.
+scripts/data/item-changes.json: {"build", "i": {item id: {il, rl, bd, q, cm, cmn, tt}}}, tt = the whole tooltip. A recipe page shows the text of the thing it makes. A line changes only where the same math gives the page's own line for the old numbers (else it is printed and left).
 db_pages.py calls apply() on a rebuild. Prices: vendor_changes.py and vendor_buy.py."""
 import csv, glob, json, math, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -80,8 +82,32 @@ def table(old, new, hot0, hot1):
         if tt != x['tt']: ch['tt'] = tt
         if ch: L[i] = ch
     build = (re.search(r'(\d{5})', new) or [0, ''])[1]
-    open(LIST, 'w', encoding='utf-8').write('{"build":%s,"i":{\n%s\n}}\n' % (json.dumps(build), ',\n'.join('%s:%s' % (json.dumps(i), dump(L[i])) for i in sorted(L, key=int))))
+    save({'build': build, 'i': L})
     print(len(L), 'items changed;', len(left), 'left as they are:'); print('\n'.join(left[:12]))
+
+
+DOES = re.compile(r'(Use|Equip|Chance on hit|Passive)\b')
+def save(d): open(LIST, 'w', encoding='utf-8').write('{"build":%s,"i":{\n%s\n}}\n' % (json.dumps(d['build']), ',\n'.join('%s:%s' % (json.dumps(i), dump(d['i'][i])) for i in sorted(d['i'], key=int))))
+
+
+def rebuilt(pub):
+    """what the items do and the new items, from a rebuild with the newest tables"""
+    at = lambda p, k, l: os.path.join(p, '%s/data/%s%s.json' % (k, l, '%02d'))
+    L, out, new = read(LIST), {}, []
+    for n in range(100):
+        f = at(PUB, 'item', 'i') % n; a, b = read(f), read(at(pub, 'item', 'i') % n); add = [i for i in b if i not in a]
+        for i, x in a.items():
+            y = b.get(i); now = L['i'].get(i, {}).get('tt') or x['tt']
+            if not y: continue
+            was, does = [t for t in now if DOES.match(t[0])], [t for t in y['tt'] if DOES.match(t[0])]
+            if was == does or len(was) != len(does): continue   # (another number of lines: its stats changed, table() has those)
+            it = iter(does); L['i'].setdefault(i, {})['tt'] = [next(it) if DOES.match(t[0]) else t for t in now]
+        for i in add: a[i] = b[i]; new.append(i)
+        if add: out[f] = dump(a)
+    f = os.path.join(PUB, 'item/data/index.json'); d, e = read(f), read(os.path.join(pub, 'item/data/index.json'))
+    for i in new: d['i'][i] = e['i'][i]
+    d['i'] = {k: d['i'][k] for k in sorted(d['i'], key=int)}; out[f] = dump(d); put(out); save(L)
+    print(len(new), 'new items:', ', '.join(d['i'][i][0] for i in new))
 
 
 def apply(x, w):
@@ -97,11 +123,12 @@ def apply(x, w):
 
 
 def main(write):
-    L = read(LIST)['i']; bad, out = [], {}
+    L = read(LIST)['i']; bad, out, TIP = [], {}, {}
     for f in pages():
         d = read(f); n = len(bad)
         for i in d:
             if i in L and apply(d[i], L[i]): bad.append('item page: %s' % d[i]['n'])
+            TIP[int(i)] = d[i]['tt']
         if len(bad) > n: out[f] = dump(d)
     f = os.path.join(PUB, 'item/data/index.json'); d = read(f); n = len(bad)
     for i, w in L.items():
@@ -113,11 +140,18 @@ def main(write):
         if 'bd' in w: r[8] = r[8] & ~128 | (0 if w['bd'] in (1, 4) else 128)
         if r != was: bad.append('Items list: %s' % r[0])
     if len(bad) > n: out[f] = dump(d)
+    for f in sorted(glob.glob(os.path.join(PUB, 'recipe/data/r[0-9][0-9].json'))):
+        d = read(f); n = len(bad)
+        for r in d.values():
+            t = r.get('tt') and TIP.get((r.get('it') or [0])[0])
+            if t and t != r['tt']: r['tt'] = t; bad.append('recipe page: %s' % r['n'])
+        if len(bad) > n: out[f] = dump(d)
     if write: put(out)
     return bad
 
 
 if __name__ == '__main__':
     if '--table' in sys.argv: k = sys.argv.index('--table'); table(*sys.argv[k + 1:k + 5])
+    if '--rebuilt' in sys.argv: rebuilt(sys.argv[sys.argv.index('--rebuilt') + 1])
     check = '--check' in sys.argv; bad = main(not check); print('\n'.join(b[:200] for b in bad[:20])); print(len(bad), 'items', 'are behind the newest build' if check else 'put right')
     if check: sys.exit(1 if bad else 0)

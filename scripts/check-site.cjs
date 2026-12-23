@@ -2417,6 +2417,11 @@ print(json.dumps([
     // a cooldown is the game's own on every page (23 Dec: the Alchemy route said to make Transmute: Iron to Gold 187 times; it works once an hour)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_cd.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), cds = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => r.cd).length;
       g.status === 0 && cds > 10 ? ok('recipeskill', '/profession-leveling/', `cooldowns: the game's own on every page, and the planner leaves those ${cds} crafts out`) : fail('recipeskill', '/profession-leveling/', `cooldowns: ${few[few.length - 1]}, such as ${few[0]} (${cds} in the planner's data)`); }
+    // items after a Blizzard update (numbers, what binds, what potions heal) and the things quests give or dungeons drop ("Item 219927" on 50 quests,
+    // green drops in blue). Put right: python3 scripts/item_changes.py, python3 scripts/quest_items.py
+    for (const [f, say] of [['item_changes.py', 'item pages have the newest game build\'s numbers'], ['quest_items.py', 'quests and Dungeons name their items as the item pages do']]) {
+      const g = require('child_process').spawnSync('python3', [path.join(__dirname, f), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/item/', say) : fail('recipeskill', '/item/', few.slice(-1)[0] + ': ' + few.slice(0, 3).join('; ').slice(0, 300)); }
     // what a craft needs is the game's own on every page (23 Dec: Blizzard made 217 recipes cheaper in December, every page still counted the old
     // materials: Flask of the Titans said 30 Gromsblood, it takes 20; Smelt Bronze makes 2 bars, not 1). Wrong ones: python3 scripts/recipe_mats.py
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_mats.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');

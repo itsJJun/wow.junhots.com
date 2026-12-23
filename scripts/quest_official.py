@@ -182,6 +182,7 @@ def main():
         quest_mine.write_mine(recs)
     item_pages(recs)
     recipe_pages()
+    import quest_items; print(len(quest_items.main(True)), 'quest items put right')
 
 
 if __name__ == '__main__':

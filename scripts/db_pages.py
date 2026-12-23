@@ -344,6 +344,7 @@ def main():
             if b and b.get('reagents'): r['r'] = [[int(a), int(c)] for a, c in b['reagents']]
             else: del RECIPES[sp]
     # what a recipe needs and how many it makes: the game's newest tables (scripts/recipe_mats.py; Blizzard changes them)
+    import item_changes; CHANGED = json.load(open(item_changes.LIST, encoding='utf-8'))['i']
     MATS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data/recipe-mats.json'), encoding='utf-8'))
     for sp, r in RECIPES.items():
         if str(sp) in MATS['mats']: r['r'] = [list(a) for a in MATS['mats'][str(sp)]]; r['cnt'] = MATS['made'].get(str(sp), 1)
@@ -523,6 +524,7 @@ def main():
         bd = h.get('Bonding') or 0
         if bd: x['bd'] = bd
         x['tt'] = fdj_tip(FTIP[i][3:]) if i in FTIP and i not in API and i not in SPARSE else tooltip(i, h, x)
+        if str(i) in CHANGED: item_changes.apply(x, CHANGED[str(i)])   # Blizzard's updates since the item data was taken (scripts/item_changes.py)
         src, use = {}, {}
         # drops: QuestieDB (Forever) first, Classic chances where the same NPC has one
         cl = collections.defaultdict(dict)
