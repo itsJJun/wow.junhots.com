@@ -13,7 +13,7 @@ Sources (WF_SRC, default /mnt/project-files):
   pet-spells/src/JunhotsPets/Data.lua   usual Forever trainer prices (What's Training Forever data, MIT)
 Numbers are shown at the level you learn the rank, with no gear (spell power adds on top in the game).
 
-Run: python3 scripts/class_spells.py   (needs the project files; CI does not run it)
+Run: python3 scripts/class_spells.py, then python3 scripts/spell_source.py   (where it comes from; both need the project files; CI does not run them)
 """
 import collections, csv, difflib, gzip, json, math, os, re
 

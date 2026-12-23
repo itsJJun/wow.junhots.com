@@ -2112,6 +2112,12 @@ print(json.dumps([
     await until(pg, async () => /Level 15/.test((await st()).you), 6000); s = await st();
     s.h1 === 'Warlock spells' && /Level 15/.test(s.you) ? ok('spells', '/class-spells/', 'game file: Warlock, level 15') : fail('spells', '/class-spells/', `game file: ${s.h1}, "${s.you}"`);
     // macros: a talent macro shows a Talent chip; a level 40 file with 0 points in Demonology greys out Fast demon swap (Fel Domination), not the others
+    // a spell no trainer sells says where it comes from (23 Dec: 133 empty costs), and the open spell links it
+    { let empty = 0, unk = 0, n = 0; for (const c of ['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid']) { await pg.goto(BASE + 'class-spells/?c=' + c + '&v=ranks', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
+        const r = await pg.evaluate(() => [...document.querySelectorAll('.cs-co')].map(e => e.textContent.trim())); n += r.length; empty += r.filter(x => !x).length; unk += r.filter(x => x === 'Unknown').length; }
+      const line = async (c, s) => { await pg.goto(BASE + 'class-spells/?c=' + c + '&s=' + s, { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-from')).length > 0, 6000); return pg.evaluate(() => { const e = document.querySelector('.cs-from'); return e ? e.textContent + ' ' + [...e.querySelectorAll('a')].map(a => a.getAttribute('href')).join(' ') : ''; }); };
+      const q = await line('warrior', 'defensive-stance'), b = await line('warlock', 'immolate'), tl = await line('hunter', 'strider-kick');
+      !empty && unk <= 26 && /\/quest\/1498\//.test(q) && /\/item\/21282\//.test(b) && /talent/.test(tl) ? ok('spells', '/class-spells/?v=ranks', `${n} ranks: a cost, or talent, quest or book (${unk} not known)`) : fail('spells', '/class-spells/', JSON.stringify({ empty, unk, q, b, tl })); }
     await pg.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-mc')).length > 0, 10000);
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
