@@ -30,14 +30,18 @@ const sharedFiles = walk('public/level-route/').concat(fs.readdirSync(path.join(
 const readKey = f => { const b = fs.readFileSync(path.join(ROOT, f)); if (f !== '.github/workflows/route-checks.yml') return b;
   const t = b.toString();
   return Buffer.from(t.replace(/^ *max-parallel: *\d+ *\n/m, '').replace(/^ *# \(at most \d+ route jobs at once[\s\S]*?re-runs nothing\) *\n/m, '')); };
-const h = crypto.createHash('sha256'); sharedFiles.forEach(f => { h.update(f); h.update(readKey(f)); }); const sharedHash = h.digest('hex');
+// (each check's key leaves out the other checks' own scripts, which it never runs: a change to the play check keeps the passes
+// of order, buttons and trip; 23 Dec)
+const OWN = { order: ['check-level-route.cjs'], buttons: ['check-level-route-buttons.cjs'], follow: ['check-level-route-follow.cjs'], play: ['check-level-route-follow.cjs'], trip: ['check-level-route-trip.cjs', 'check-level-route-onway.cjs'] };
+const MINE = new Set([].concat(...Object.values(OWN), 'check-level-route-sync.cjs').map(f => 'scripts/' + f));
+const sharedHash = check => { const h = crypto.createHash('sha256'); sharedFiles.filter(f => (!MINE.has(f) || OWN[check].includes(path.basename(f))) && (check === 'order' || !CHECK_READS.test(f))).forEach(f => { h.update(f); h.update(readKey(f)); }); return h.digest('hex'); };
 const routeHash = r => { const x = crypto.createHash('sha256'); fs.readdirSync(path.join(ROOT, D)).filter(f => f === r + '.json' || f === r + '-opt.json' || (f.startsWith(r + '-u') && /-u[0-9a-f]{8}\.json$/.test(f))).sort().forEach(f => { x.update(f); x.update(fs.readFileSync(path.join(ROOT, D, f))); }); return x.digest('hex'); };
 const fam = r => r.split('-').slice(0, 2).join('-');
 const groups = []; let cur = null;
 for (const r of routes) { if (!cur || fam(cur[0]) !== fam(r) || cur.length >= GROUP) groups.push(cur = []); cur.push(r); }
 const include = [];
 for (const check of CHECKS) for (const g of groups) {
-  const k = crypto.createHash('sha256').update(check + '|' + sharedHash + '|' + g.map(r => r + ':' + routeHash(r)).join('|')).digest('hex').slice(0, 32);
+  const k = crypto.createHash('sha256').update(check + '|' + sharedHash(check) + '|' + g.map(r => r + ':' + routeHash(r)).join('|')).digest('hex').slice(0, 32);
   include.push({ check, routes: g.join(','), name: fam(g[0]) + ' ' + g.map(r => r.split('-').slice(2).join('-')).join(' '), key: k });
 }
 const out = 'matrix=' + JSON.stringify({ include }) + '\nany=' + (include.length ? 1 : 0) + '\n';
