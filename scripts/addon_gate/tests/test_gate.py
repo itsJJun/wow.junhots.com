@@ -1229,6 +1229,9 @@ def busy_cases(root):
     trainer = lambda x: at('JunhotsBmA', 'TRAINER_SHOW', f'f:SetPoint("TOPLEFT", ClassTrainerFrame, "TOPRIGHT", {x}, 0)\n' + words('Costs: 3')
                            + 'f:RegisterEvent("TRAINER_CLOSED"); f:SetScript("OnEvent", f.Hide)')
     over = 'over ClassTrainerFrame JunhotsBmAWin'
+    sys.path.insert(0, os.path.dirname(HERE))
+    from busy import judge as BJ
+    from busy.check import SCREENS
     # (name, the addon under test, its partner, known faults, want in errors or None)
     cases = [
         ('bm_over', trainer(-60), '', '', '[' + over + ']'),
@@ -1236,6 +1239,10 @@ def busy_cases(root):
         ('bm_known', trainer(-60), '', over + ' | JunhotsBmA | 1.1\n', None),
         ('bm_known_open', trainer(-60), '', over + ' | JunhotsBmA | ?\n', None),
         ('bm_known_due', trainer(-60), '', over + ' | JunhotsBmA | 1\n', 'it was to be gone by JunhotsBmA 1'),
+        ('bm_faded', trainer(-60).replace('f:RegisterEvent', 'f:SetAlpha(0.05); f:RegisterEvent'), '', '', None),   # (faded to nothing = not there)
+        # agreed on some screens only (23 Dec: a new place's name over jj Guide where the screen has no other free spot)
+        ('bm_stays_on', trainer(-60), '', over + ' | JunhotsBmA | stays on ' + ', '.join(SCREENS.values()) + '\n', None),
+        ('bm_stays_on_other', trainer(-60), '', over + ' | JunhotsBmA | stays on 4:3, 4:3 at 115%\n', 'agreed only on 4:3, 4:3 at 115%'),
         ('bm_off', at('JunhotsBmA', 'PLAYER_LOGIN', 'f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Hello'))
          .replace('SetSize(200, 100)', 'SetSize(100, 60)'), '', '', '[off JunhotsBmAWin]'),
         ('bm_clamped', at('JunhotsBmA', 'PLAYER_LOGIN', 'f:SetClampedToScreen(true); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Hello'))
@@ -1276,6 +1283,22 @@ def busy_cases(root):
         ok = not errs if want is None else any(want in e for e in errs) and len(errs) == 1
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n' + '\n'.join(errs)))
         bad += not ok
+    # what jj Guide and jj Travel's arrow say together (board 23 Dec): the Guide's title is meant, a count or a whole line said
+    # twice is not; and with a way to go there is an arrow (it stayed away at the trainer)
+    def pair(guide, arrow, addons=('JunhotsGuide', 'JunhotsTravel')):
+        box = lambda n, o, l, t: {'name': n, 'owner': o, 'kind': 'jj', 'l': l, 'b': 300, 'r': l + 200, 't': 400, 'strata': 1, 'words': t}
+        boxes = [box('JunhotsGuideFrame', 'JunhotsGuide', 100, guide)] + ([box('JunhotsTravelArrow', 'JunhotsTravel', 500, arrow)] if arrow else [])
+        return [(k, t) for _, k, _, t in BJ.faults({'screen': [1365, 768], 'addons': addons, 'moments': [{'name': '0 standing', 'boxes': boxes, 'said': []}]})]
+    g = 'Durotar | 1-10 | 2 | Vile Familiars | %d yd | Vile Familiar Head | 0/6 | Report to Sen\'jin Village'
+    for name, got, want in [
+            ('bm_title', pair(g % 120, '39 | Vile Familiars'), []),
+            ('bm_count', pair(g % 120, '39 | Get Vile Familiar Head 0/6 | Vile Familiars'), [('twice', 'Vile Familiar Head 0/6')]),
+            ('bm_line', pair(g % 120, "39 | Report to Sen'jin Village"), [('twice', "Report to Sen'jin Village")]),
+            ('bm_lost', pair(g % 120, ''), [('lost', 'the Guide says 120 yd, no arrow')]),
+            ('bm_lost_near', pair(g % 20, ''), []),
+            ('bm_lost_alone', pair(g % 120, '', ('JunhotsGuide',)), [])]:
+        print(('ok  ' if got == want else 'FAIL') + f' {name}' + ('' if got == want else f' {got}'))
+        bad += got != want
     # all five walks for the addons that lead the player, one for the others
     sys.path.insert(0, os.path.dirname(HERE))
     from busy import check as BC
@@ -1339,7 +1362,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 17
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 26
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

@@ -106,7 +106,7 @@ def main():
     MO.run(s, play, look, walk)
     errors = [[str(a), str(k)] for a, k, _ in ST.TG.errors_of(game)]
     with open(out_file, 'w') as f:
-        json.dump({'walk': walk, 'screen': [w, h], 'moments': moments, 'errors': errors}, f)
+        json.dump({'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
     print(f'{walk} {w}x{h}: {len(moments)} moments, {len(errors)} errors')
     for e in errors[:12]:
         print('  LUA', *e)

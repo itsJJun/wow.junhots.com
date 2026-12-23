@@ -10,7 +10,8 @@ Fails when a jj window lies over another window or a piece of the game's screen,
 addons say the same words at once, or (new character, level 60) the addons send the player two ways; judge.py says what counts.
 
 Faults their owner knows of stand in a file kept by hand, not in the repo (KNOWN; JUNHOTS_BUSY_KNOWN names another), as in
-first_login/check.py:   kind A B | addon folder | version it must be gone in   (? = no version set yet, stays = agreed as it is)
+first_login/check.py:   kind A B | addon folder | version it must be gone in
+(? = no version set yet, stays = agreed as it is, stays on 4:3, 1080p at 115% = agreed on these screens, a fault on the others)
 
 gate.py runs it with --set (the build under test in place of the set's own) and reports what involves that addon: the busy
 walk always, the other four when it is jj Guide, jj Travel or jj Gear (GUIDES), the ones that lead the player."""
@@ -27,7 +28,8 @@ SCREENS = {'1365x768': '1080p/1440p', '2100x1181': '1080p at 65%', '1187x668': '
            '1024x768': '4:3', '1575x1181': '4:3 at 65%', '890x668': '4:3 at 115%'}
 WALKS = ('busy', 'orc', 'human', 'warrior', 'priest')
 GUIDES = ('JunhotsGuide', 'JunhotsTravel', 'JunhotsGear')
-WORDS = {'over': 'one lies over the other', 'off': 'stands off the screen', 'cut': 'words do not fit', 'twice': 'both say the same words at once'}
+WORDS = {'over': 'one lies over the other', 'off': 'stands off the screen', 'cut': 'words do not fit', 'twice': 'both say the same words at once',
+         'lost': 'is gone while the Guide sends you somewhere'}
 
 
 class Played:
@@ -73,12 +75,36 @@ def where(by_screen):
     return ['%s: %s' % (s, '; '.join(list(dict.fromkeys('%s (%s)' % x for x in at))[:3])[:200]) for s, at in by_screen.items()]
 
 
+def screens(v):
+    """the screens "stays on ..." names, None = no such limit"""
+    return [x.strip() for x in v[len('stays on '):].split(',')] if v.startswith('stays on ') else None
+
+
+def parts(found, known):
+    """[(fault, {screen: moments}, known?)]: one agreed on some screens only is two, if it is on others too"""
+    out = []
+    for key, at in sorted(found.items()):
+        only = screens(known[key][1]) if key in known else None
+        if only is None:
+            out.append((key, at, key in known))
+            continue
+        for yes in (True, False):
+            some = {s: x for s, x in at.items() if (s in only) == yes}
+            if some:
+                out.append((key, some, yes))
+    return out
+
+
+def wrong_screens(known):
+    return [f'{k} | {" | ".join(v)}' for k, v in known.items() if set(screens(v[1]) or ()) - set(SCREENS.values())]
+
+
 def gate(rep, set_dir, name, walks=None):
     """gate.py's view: what involves the addon under test, by name or as the one who has to fix it."""
     walks = walks or (WALKS if name in GUIDES else WALKS[:1])
     known, late, bad = known_faults(set_dir, KNOWN)
-    for ln in bad:
-        rep.warn(f'busy moments: {KNOWN}: "{ln}" needs its addon and version')
+    for ln in bad + wrong_screens(known):
+        rep.warn(f'busy moments: {KNOWN}: "{ln}" needs its addon and version (or its screens)')
     mine = re.compile(r'(?<![A-Za-z])' + re.escape(name))
     d = Played(set_dir, walks)
     for t in d.broken:
@@ -86,27 +112,28 @@ def gate(rep, set_dir, name, walks=None):
     for who, e in d.errors:
         if mine.search(who + ' ' + e):
             rep.err(f'busy moments: LUA {who} {e[:240]}')
-    for key, at in sorted(d.found.items()):
+    for key, at, ok in parts(d.found, known):
         if not mine.search(key) and known.get(key, ('',))[0] != name:
             continue
         kind, _, who = key.partition(' ')
         text = f'busy moments: {who}: ' + (WORDS[kind] + ' ' if kind in WORDS else '') + f'[{key}]; ' + ' / '.join(where(at)[:2])
-        if key in known and key not in late:
+        if ok and key not in late:
             rep.note(text + '; known, ' + due(known[key]))
         else:
-            rep.err(text + (f'; it was to be gone by {" ".join(known[key])}' if key in known else ''))
+            rep.err(text + (f'; it was to be gone by {" ".join(known[key])}' if ok else f'; agreed only {known[key][1][6:]}' if key in known else ''))
     rep.note(f'busy moments: {d.moments} played ({", ".join(walks)}) on {len(SCREENS)} screens with all addons of the set')
 
 
 def due(who):
-    return {'stays': 'agreed as it is', '?': f'{who[0]} has no version set for it yet'}.get(who[1], 'gone by ' + ' '.join(who))
+    return {'?': f'{who[0]} has no version set for it yet'}.get(who[1]) or ('agreed as it is' + who[1][5:] if who[1].startswith('stays') else 'gone by ' + ' '.join(who))
 
 
 def main():
     set_dir, walks = sys.argv[1], sys.argv[2:] or WALKS
     known, late, wrong = known_faults(set_dir, KNOWN)
+    wrong += wrong_screens(known)
     if wrong:
-        print(f'FAIL {KNOWN}: "{wrong[0]}" needs its addon and version')
+        print(f'FAIL {KNOWN}: "{wrong[0]}" needs its addon and version (or its screens)')
         return 1
     d = Played(set_dir, walks)
     bad = len(d.broken) + len(d.errors)
@@ -114,11 +141,11 @@ def main():
         print('FAIL', t)
     for e in d.errors:
         print('FAIL LUA', *e)
-    for key, at in sorted(d.found.items()):
-        ok = key in known and key not in late
+    for key, at, ok in parts(d.found, known):
+        ok = ok and key not in late
         bad += not ok
         print('%-5s %s%s' % ('known' if ok else 'FAIL', key, '' if key not in known else '   (%s%s)' % (
-            due(known[key]), '' if ok else ', and that version is in the set')))
+            due(known[key]), '' if ok else ', and that version is in the set' if key in late else ', not on these screens')))
         for ln in where(at):
             print('        ' + ln)
     if not d.broken and set(walks) == set(WALKS):
