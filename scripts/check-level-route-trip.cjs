@@ -49,11 +49,11 @@ const HOOK = `
     // and in the other order; when one order leaves stops out, the two orders of the same stops
     orders: function () {
       if (!pick || !skipStop || !NEARF || !snap || !snap.where || snap.where.wx == null) return null;
-      var C = function () { return NEARF ? NEARF.kept ? NEARF.near : NEARF.route : null; }, W = function () { var q = [hereStop].concat(catchNext()).filter(function (x, i, l) { return x && x !== skipStop && l.indexOf(x) === i; }); return { c: C(), n: q.length, t: orderSecs(q, [], snap.where, skipStop)[0] }; };
+      var C = function () { return NEARF ? NEARF.kept ? NEARF.near : NEARF.route : null; }, W = function () { var q = [hereStop].concat(catchNext()).filter(function (x, i, l) { return x && x !== skipStop && l.indexOf(x) === i; }); return { c: C(), m: NEARF && NEARF.n, n: q.length, t: orderSecs(q, [], snap.where, skipStop)[0] }; };
       var a = W(); if (Math.abs(NEARF.near - NEARF.route) <= 60) return [a.t, a.t];
       var k = 'lr.nearf.' + R.id, m0 = ls.get(k), m = JSON.parse(m0), n = Object.keys(m.m).pop(); m.m[n] = !NEARF.kept; ls.set(k, JSON.stringify(m)); render();
       var b = pick && skipStop ? W() : a; ls.set(k, m0); render(); if (b.c == null) return [a.t, a.t];
-      return a.n === b.n ? [a.t, Math.min(a.t, b.t)] : [a.t, a.t + Math.min(0, b.c - a.c)]; },
+      return a.n === b.n ? [a.t, Math.min(a.t, b.t)] : [a.t, a.t + (a.m === b.m ? Math.min(0, b.c - a.c) : 0)]; },   // (asked about other stops, 84 and 67: no two orders of one trip)
     // the rules, on the trip back as the page draws it
     rules: function () {
       var L0 = pick && skipStop ? [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }) : [];   // (no trip back: the route ahead is still checked)
