@@ -891,6 +891,18 @@ print(json.dumps([
         if (!pins.some(p => /\|6585\//.test(p[4]))) bad.push('the world map misses The Test of Skulls: run python3 scripts/world_map.py quests');
         bad.length ? fail('quests', '/quest/', bad.join('; ')) : ok('quests', '/quest/', 'a quest names its side, and its giver stands where your side goes');
       }
+      {   // 23 Dec: 671 quests of level 60 said 5,227 XP (a stand-in), and 433 lacked rewards Blizzard's data names (scripts/quest_official.py)
+        const bad = [], ids = (q, k) => (q[k] || []).map(x => x[0]), same = Object.values(Q).filter(q => q.xp === 5227).length;
+        if (same) bad.push(same + ' quests say 5,227 XP, a stand-in for "none"');
+        if (Q[8508].xp || Q[608].xp !== 4850) bad.push('XP of Field Duty Papers or The Bloodsail Buccaneers');
+        if (ids(Q[608], 'rc').sort().join() !== '270092,270093,4138' || Q[608].rg) bad.push('The Bloodsail Buccaneers: pick one of three');
+        if (Q[8108].xp !== 6600 || Q[7604].xp !== 6600) bad.push('level 60 quests pay nine times what Blizzard\'s file says: 6,600, not 725');
+        if (!ids(Q[4126], 'rc').includes(12000)) bad.push('Hurley Blackbreath lost Limb Cleaver, which only Questie lists');
+        if (!(Q[1036].rn || []).some(r => r[0] === 'Bloodsail Buccaneers' && r[1] === 3000)) bad.push('Avast Ye, Scallywag needs Friendly');
+        const it = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i92.json'), 'utf8'))[270092];
+        if (!((it.src || {}).q || []).some(e => e[0] === 608)) bad.push('Blackwater Scimitar does not name its quest');
+        bad.length ? fail('quests', '/quest/', bad.join('; ')) : ok('quests', '/quest/', 'XP, rewards and reputation as Blizzard\'s data has them, on the quest and on the item');
+      }
       const want = { 6582: 'The Test of Skulls, Scryer', 6585: 'The Test of Skulls, Axtroz', 9051: 'Toxic Test', 5528: 'The Gordok Taste Test', 1149: 'Test of Faith', 1653: 'The Test of Righteousness' };
       const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([i, n]) => n);
       const ony = (Q[6602] || {}).ch || [], story = ['185', '186', '1152'].filter(i => !(Q[i] || {}).d);
@@ -971,6 +983,13 @@ print(json.dumps([
       return { n: ps.length, hits, west: x('3') < x('1'), dots, lines, labels: ps.map(p => (p.querySelector('em') || {}).textContent || '').join(' | ') };
     });
     !wm.hits && wm.west && wm.dots.join() === '3' && wm.lines === 1 ? ok('quests', '/quest/1527', `overview map: ${wm.n} pins, no pin or name covers another (${wm.labels}); moved pin 3 has its true-spot dot`) : fail('quests', '/quest/1527', 'overview map: ' + JSON.stringify(wm));
+    // nobody's picture (Muigin): the ring holds the step's own mark, never an empty ring (designer 23 Dec)
+    { await pg.route(/render\.worldofwarcraft\.com/, r => r.abort()); await pg.goto(BASE + 'quest/4142', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-por.sym').length >= 2 && !document.querySelector('img.hq-por')), 10000);
+      const rg = await pg.evaluate(() => ({ marks: [...document.querySelectorAll('.hq-s .hq-por')].map(e => { const i = e.querySelector('img'); return i ? i.getAttribute('src').replace(/^.*\/|\.\w+$/g, '') : 'empty'; }), none: document.querySelectorAll('.hq-por.none').length }));
+      const dots = await pg.evaluate(() => [...document.querySelectorAll('.hq-fly')].filter(e => /·/.test(e.textContent)).length);   // "· 150 yd" began a line with its dot: the dot is drawn in the gap, never as text
+      if (dots) fail('quests', '/quest/4142', dots + ' flight lines can start a line with a dot');
+      rg.marks.join() === 'hl-quest,hl-turnin' && !rg.none ? ok('quests', '/quest/4142', 'without their pictures the giver\'s ring holds "!" and the other end\'s "?"') : fail('quests', '/quest/4142', 'a ring without a picture: ' + JSON.stringify(rg)); }
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
   }
@@ -2127,7 +2146,8 @@ print(json.dumps([
         const r = await pg.evaluate(() => [...document.querySelectorAll('.cs-co')].map(e => e.textContent.trim())); n += r.length; empty += r.filter(x => !x).length; unk += r.filter(x => x === 'Unknown').length; }
       const line = async (c, s) => { await pg.goto(BASE + 'class-spells/?c=' + c + '&s=' + s, { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-from')).length > 0, 6000); return pg.evaluate(() => { const e = document.querySelector('.cs-from'); return e ? e.textContent + ' ' + [...e.querySelectorAll('a')].map(a => a.getAttribute('href')).join(' ') : ''; }); };
       const q = await line('warrior', 'defensive-stance'), b = await line('warlock', 'immolate'), tl = await line('hunter', 'strider-kick');
-      !empty && unk <= 26 && /\/quest\/1498\//.test(q) && /\/item\/21282\//.test(b) && /talent/.test(tl) ? ok('spells', '/class-spells/?v=ranks', `${n} ranks: a cost, or talent, quest or book (${unk} not known)`) : fail('spells', '/class-spells/', JSON.stringify({ empty, unk, q, b, tl })); }
+      await line('warlock', 'summon-voidwalker'); const two = await pg.evaluate(() => { const l = [...document.querySelectorAll('.cs-from a')].map(a => Math.round(a.getBoundingClientRect().top)); return l.length === 2 && l[1] > l[0] + 8; });   // one line for each side
+      two && !empty && unk <= 26 && /\/quest\/1498\//.test(q) && /\/item\/21282\//.test(b) && /talent/.test(tl) ? ok('spells', '/class-spells/?v=ranks', `${n} ranks: a cost, or talent, quest or book (${unk} not known)`) : fail('spells', '/class-spells/', JSON.stringify({ empty, unk, q, b, tl, two })); }
     await pg.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-mc')).length > 0, 10000);
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
@@ -2404,6 +2424,16 @@ print(json.dumps([
     // a cooldown is the game's own on every page (23 Dec: the Alchemy route said to make Transmute: Iron to Gold 187 times; it works once an hour)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_cd.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), cds = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => r.cd).length;
       g.status === 0 && cds > 10 ? ok('recipeskill', '/profession-leveling/', `cooldowns: the game's own on every page, and the planner leaves those ${cds} crafts out`) : fail('recipeskill', '/profession-leveling/', `cooldowns: ${few[few.length - 1]}, such as ${few[0]} (${cds} in the planner's data)`); }
+    // items after a Blizzard update (numbers, what binds, what potions heal) and the things quests give or dungeons drop ("Item 219927" on 50 quests,
+    // green drops in blue). Put right: python3 scripts/item_changes.py, python3 scripts/quest_items.py
+    for (const [f, say] of [['item_changes.py', 'item pages have the newest game build\'s numbers'], ['quest_items.py', 'quests and Dungeons name their items as the item pages do']]) {
+      const g = require('child_process').spawnSync('python3', [path.join(__dirname, f), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/item/', say) : fail('recipeskill', '/item/', few.slice(-1)[0] + ': ' + few.slice(0, 3).join('; ').slice(0, 300)); }
+    // what a craft needs is the game's own on every page (23 Dec: Blizzard made 217 recipes cheaper in December, every page still counted the old
+    // materials: Flask of the Titans said 30 Gromsblood, it takes 20; Smelt Bronze makes 2 bars, not 1). Wrong ones: python3 scripts/recipe_mats.py
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_mats.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      const T = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/recipe-mats.json'), 'utf8')), n = Object.keys(T.mats).length, flask = Object.fromEntries(T.mats[17635] || []);
+      g.status === 0 && n > 2100 && flask[8846] === 20 && T.made[2659] === 2 ? ok('recipeskill', '/recipe/', `materials: the game's own numbers on every page, for ${n} recipes`) : fail('recipeskill', '/recipe/', `materials: ${few[few.length - 1]}, such as ${few[0]}`); }
     // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
     const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
     if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
@@ -3926,6 +3956,28 @@ print(json.dumps([
     await pg.setViewportSize({ width: 1440, height: 900 });
     const dup = await pg.evaluate(() => { const n = [...document.querySelectorAll('.hd-box .hd-ql')].map(a => a.textContent); return n.length - new Set(n).size; });
     dup === 0 ? ok('items', '/item/4306', 'the same quest at several givers shows once') : fail('items', '/item/4306', dup + ' repeated quest rows');
+    // five small look fixes (designer 23 Dec): a round dot on the price chart, the order of a drop list said, whole lists, a profession in the middle of its icons
+    { const src = fs.readFileSync(path.join(__dirname, '../public/assets/db.js'), 'utf8'), bad = [];
+      if (/preserveAspectRatio="none"[^;]*<circle/.test(src)) bad.push('a circle inside a stretched drawing');
+      for (const w of [1440, 390]) {
+        await pg.setViewportSize({ width: w, height: 900 }); await pg.goto(BASE + 'item/4304', { waitUntil: 'load' }); await until(pg, () => pg.$('.hd-rgs .hd-ri'), 10000);
+        const r = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), mid = e => (R(e).top + R(e).bottom) / 2, out = [];
+          document.querySelectorAll('.hd-cpt i').forEach(i => { if (Math.abs(R(i).width - R(i).height) > 0.6) out.push('a dot of ' + R(i).width + ' x ' + R(i).height); });
+          const o = document.querySelector('.hd-drop .hd-ord'); if (!o || !/^Elites count half/.test(o.title)) out.push('Dropped by does not say its order');
+          const fr = document.querySelector('.hd-vend .hd-fair'); if (!fr || !/Elwynn Forest|Mulgore|while the fair/.test(fr.title) || [...document.querySelectorAll('.hd-gl')].some(a => /vendor/.test(a.textContent))) out.push('Lhara is only there while the Darkmoon Faire is: ' + (fr ? fr.title : 'not said'));
+          if (innerWidth > 900) document.querySelectorAll('.hd-rg').forEach(g => { const d = mid(g.querySelector('.hd-rgh b')) - mid(g.querySelector('.hd-ri')); if (Math.abs(d) > 1) out.push(g.querySelector('b').textContent + ' stands ' + d.toFixed(1) + ' px beside its icons'); });
+          const n = +(document.querySelector('.hd-rgs').closest('.hd-box').querySelector('h3 span') || {}).textContent, all = [...document.querySelectorAll('.hd-rgh i')].reduce((a, i) => a + +i.textContent, 0), ic = document.querySelectorAll('.hd-rgs .hd-ri').length;
+          if (n !== all || n !== ic) out.push(`Used to make ${n}, its professions ${all}, its icons ${ic}`);
+          const pc = [...document.querySelectorAll('.hd-rows .hd-il ~ .hd-pc')].filter(e => e.offsetWidth).map(e => Math.round(R(e).right)); if (new Set(pc).size > 1) out.push('Comes in: chances not in one column: ' + pc.join());
+          document.querySelectorAll('.hd-ql ~ .hd-rt').forEach(e => { if (e.scrollWidth > e.clientWidth + 1) out.push('cut: ' + e.textContent); });
+          return out; });
+        r.forEach(t => bad.push(w + ' px: ' + t));
+      }
+      await pg.setViewportSize({ width: 1440, height: 900 });
+      // "25 of 26 listed": a list with only a few more rows is whole
+      let few = 0; for (const f of fs.readdirSync(path.join(__dirname, '../public/item/data')).filter(f => /^i\d\d\.json$/.test(f))) for (const x of Object.values(JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data', f), 'utf8')))) { const c = x.src || {}; for (const [k, n] of [['d', 'dn'], ['sk', 'skn'], ['v', 'vn']]) if (c[k] && c[k].length >= 15 && c[n] > c[k].length && c[n] - c[k].length < 6) few++; const u = x.use || {}; if (u.r && u.rn !== u.r.length) few++; }
+      if (few) bad.push(few + ' lists leave out only a few rows');
+      bad.length ? fail('items', '/item/4304', bad.slice(0, 6).join('; ')) : ok('items', '/item/4304', 'round chart dot, "best first", whole lists, professions beside their first row of icons, chances in one column'); }
     // the Items list: filters in the address, kept after a reload, a name finds the item
     await pg.goto(BASE + 'item/', { waitUntil: 'load' }); await until(pg, async () => await count() > 15000, 15000);
     const all = await count();
@@ -4200,11 +4252,15 @@ print(json.dumps([
     pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
-  // ---- share: the words search engines and shared links show (23 Dec: three still told how the pages worked in November) ----
-  console.log('share: the words search engines and shared links show');
-  { const pages = fs.readdirSync(ROOT).filter(d => d !== 'level-route' && fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];   // (the route's page is changed by its own pull requests)
-    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', ds = g(/name="description" content="([^"]*)/);
-      if (ds.length < 10 || /…|Auctionator|Horde players/.test(ds) || ds !== g(/property="og:description" content="([^"]*)/)) bad.push(d + ': words "' + ds.slice(0, 90) + '"'); }
+  // ---- share: what a link shows when it is shared (23 Dec: 36 days old screenshots, one of an empty page, and words about how the pages worked in November) ----
+  console.log('share: every page has its own link picture, 1200 by 630, and words that fit');
+  { const { CARDS } = require('./og.cjs'), jpg = f => { const b = fs.readFileSync(f); for (let i = 2; i < b.length;) { const m = b[i + 1], n = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return b.readUInt16BE(i + 7) + 'x' + b.readUInt16BE(i + 5); i += 2 + n; } return ''; };
+    const none = ['about', 'admin', 'level-route'];   // (site pages: the logo; the route's page is changed by its own pull requests)
+    const pages = fs.readdirSync(ROOT).filter(d => fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];
+    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', im = g(/property="og:image" content="https:\/\/wow\.junhots\.com([^"?]*)/), ds = g(/name="description" content="([^"]*)/);
+      if (!im || !fs.existsSync(path.join(ROOT, im)) || jpg(path.join(ROOT, im)) !== '1200x630' || fs.statSync(path.join(ROOT, im)).size > 3e5) bad.push(d + ': no picture, not 1200 by 630, or over 300 KB (WhatsApp drops it) ' + im);
+      else if (!none.includes(d) && (im !== `/assets/og/${d}.jpg` || !CARDS[d])) bad.push(d + ': shows ' + im + ' (add it to scripts/og.cjs)');
+      if (d !== 'level-route' && (ds.length < 10 || /…|Auctionator|Horde players/.test(ds) || ds !== g(/property="og:description" content="([^"]*)/))) bad.push(d + ': words "' + ds.slice(0, 90) + '"'); }
     bad.length ? bad.forEach(b => fail('share', '/' + b.split(':')[0] + '/', b)) : ok('share', '/', pages.length + ' pages'); }
 
   // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----
@@ -4236,6 +4292,12 @@ print(json.dumps([
     for (const [q, want] of [['enchanting', '/profession-leveling/#enchanting'], ['price', '/auction-house/'], ['ubrs', '/dungeons/#upper-blackrock-spire'], ['dm', '/dungeons/#the-deadmines'], ['addon', '/setup/']]) {
       await pg.fill('.ws-search input', q); await until(pg, async () => (await first()) === want, 6000); const f = await first();
       f === want ? ok('search', '/gear-upgrades/', `"${q}" finds ${want}`) : fail('search', '/gear-upgrades/', `top result for "${q}": ${f}, not ${want}`); }
+    // dusts, essences and shards say what you disenchant for them (23 Dec: 21 of them said "We don't know a source for this item yet")
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'disenchant_source.py'), '--check'], { encoding: 'utf8' }), P = {};
+      for (const [i, want] of [[11175, /Green weapons.*item level 46–50.*75%.*Made from.*Lesser Nether Essence.*3 give 1/], [20725, /Purple gear.*item level 61 and up.*100%/], [274030, /Hyjal Summit or Barrow Deeps.*What it's for/]]) {
+        await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get')), 8000);
+        P[i] = want.test(await pg.evaluate(() => { const t = document.body.textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
+      g.status || Object.values(P).includes(false) ? fail('search', '/item/', 'disenchanting: ' + JSON.stringify(P) + ' ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/', 'dusts, essences and shards: what you disenchant for them, as Profession leveling counts it'); }
     // Outland's chests are not in this world (23 Dec: Fel Iron Chest on 429 items' pages), and a quest links the item page that knows the source
     { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
       const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_item_source.py'), '--check'], { encoding: 'utf8' });
@@ -4259,6 +4321,8 @@ print(json.dumps([
   {
     const pg = await newPage();
     await pg.goto(BASE, { waitUntil: 'load' });
+    { const off = await pg.evaluate(() => [...document.querySelectorAll('.ws-start .ws-steps .ws-card')].map(c => { const m = e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return +(m(c.querySelector('span')) - m(c.querySelector('img'))).toFixed(1); }));
+      off.length === 3 && off.every(d => Math.abs(d) <= 1) ? ok('mylevel', '/', 'Start here: words stand in the middle of their icons') : fail('mylevel', '/', 'Start here: words beside the middle of their icons by ' + off.join(', ') + ' px'); }
     await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARLOCK', level: 35 })));
     await pg.reload({ waitUntil: 'load' });
     const st = () => pg.evaluate(() => ({ h: ((document.querySelector('.ws-top .ws-h') || {}).textContent || '').trim()   /* the class and level are the title (22 Dec) */, cards: [...document.querySelectorAll('.ws-start .ws-steps .ws-card b')].map(b => b.textContent),
@@ -5681,6 +5745,14 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   console.log('tchanges: Classic changes on the Talent planner');
   {
     const p = 'talent-planner/', pg = await newPage(), T = 'tchanges';
+    // the trees are the newest game update's (23 Dec: they were a month old, 47 talents had changed; put right with scripts/talent_update.py), and a
+    // link from before a talent went still opens the right build: its place stays empty (Hunter: Improved Serpent Sting)
+    { await pg.goto(BASE + p + '#hunter-.355350000005-40-0', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!window.wsTalSlots && document.querySelectorAll('#trees .t').length > 40), 8000);
+      const v = await pg.evaluate(async () => { const by = {}, bad = []; DATA.classes.forEach(c => c.tabs.forEach(t => t.nodes.forEach(n => { by[c.id + n.n] = n; if (n.d.length !== n.max || n.d.some(x => !x || /by -\d|\$|\bup to 0\b|\b0% chance/.test(x))) bad.push(n.n); })));
+        const ids = Object.values(await (await fetch('/data/talent-spells.json')).json()), mm = window.wsTalSlots(DATA.classes.find(c => c.id === 'HUNTER').tabs[1]);
+        return { bad, lost: Object.values(by).filter(n => !ids.includes(n.n)).map(n => n.n), iron: by['WARRIORIron Will'].max, star: by['DRUIDImproved Starfire'].max, dream: !!by.DRUIDDreamstate, at: mm.length === 17 && mm[11] === null && mm[12].n === 'Rapid Recuperation', left: document.getElementById('left').textContent, says: document.getElementById('msg').textContent, hash: location.hash }; });
+      !v.bad.length && !v.lost.length && v.iron === 3 && v.star === 2 && v.dream && v.at && v.says === 'A game update took back these points: Improved Serpent Sting 5.' && /^#hunter-\.35535-40-0/.test(v.hash)
+        ? ok(T, '/' + p, 'the newest trees: Iron Will 3 ranks, Improved Starfire 2, Dreamstate; an old link says what it lost: ' + v.says + ' ' + v.left) : fail(T, '/' + p, 'trees: ' + JSON.stringify(v).slice(0, 400)); }
     await pg.goto(BASE + p + '#warlock-0-60-0', { waitUntil: 'load' }); await pg.waitForTimeout(800);
     // the data: every class, every entry a planner talent, counts add up, a "changed" talent shows what changed, no unread game tokens
     const dc = await pg.evaluate(async () => {
@@ -6021,7 +6093,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     }
     {   // Items: opens with what a player can get; the switch and the search show the rest and say so
       const pg = await open('item/'), S = () => pg.evaluate(() => ({ n: +[...document.querySelectorAll('.hq-cnt b')].find(b => /^[\d,.\s]+$/.test(b.textContent)).textContent.replace(/\D/g, ''), t: document.querySelector('.hq-cnt').innerText, no: document.querySelectorAll('#hqList .hd-ns').length })); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 50), 15000);
-      const I = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data/index.json'), 'utf8')).i, all = Object.keys(I).length, src = Object.values(I).filter(v => v[8] & 127).length, a = await S(); await pg.click('[data-ns]'); const b = await S(); await pg.click('[data-ns]');
+      const I = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data/index.json'), 'utf8')).i, all = Object.keys(I).length, src = Object.values(I).filter(v => v[8] & ~128).length, a = await S(); await pg.click('[data-ns]'); const b = await S(); await pg.click('[data-ns]');
       await pg.fill('#hqFlt .hq-find input', 'Warglaive of Azzinoth'); await until(pg, async () => (await S()).n < 5, 5000); const c = await S(), bad = [];
       if (a.n !== src || a.no || !/items with a known source/.test(a.t)) bad.push(`opens with ${a.n} (${src} have a source), ${a.no} without: ${a.t}`); if (b.n !== all || !/Hide items with no known source/.test(b.t)) bad.push(`the switch shows ${b.n} of ${all}`); if (!c.n || c.no !== c.n) bad.push(`search: ${c.n} found, ${c.no} say "No known source"`);
       say('item/', bad, `${a.n} items with a source, all ${b.n} with the switch; the search finds every one`); await pg.context().close();

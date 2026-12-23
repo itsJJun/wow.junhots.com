@@ -145,9 +145,9 @@
     if (w[0] === 'q') {   // one side's quests once yours is known; of several with one name (one per race) the list of them
       var me = window.WSNPC && WSNPC.fac ? WSNPC.fac() : null, l = w[1].filter(function (q) { return !me || !q[1] || q[1] === me; });
       var names = function (f) { return (l.length ? l : w[1]).filter(function (q) { return q[1] === f; }).map(function (q) { return '<a href="/quest/' + (q[2] ? q[2] + '/' + q[3] : '?q=' + encodeURIComponent(q[0].toLowerCase())) + '">' + esc(q[0]) + '</a>'; }).join(', ').replace(/, (?!.*, )/, ' or '); };
-      h = [['', ''], ['H', 'Horde: '], ['A', 'Alliance: ']].map(function (s) { var x = names(s[0]); return x && s[1] + 'quest ' + x; }).filter(Boolean).join(' · ').replace(/^quest/, 'Quest');
+      h = [['', ''], ['H', 'Horde: '], ['A', 'Alliance: ']].map(function (s) { var x = names(s[0]); return x && s[1] + 'quest ' + x; }).filter(Boolean).join('<br>').replace(/^quest/, 'Quest');
     }
-    return '<p class="cs-from"><b>How to get it</b> ' + h + '</p>';
+    return '<p class="cs-from"><b>How to get it</b><span>' + h + '</span></p>';
   }
   function coCell(s, r) {   // r = the rank the row stands for, or null for the closed row (rank 1)
     var x = r || s[4][0], cost = x[2];

@@ -31,7 +31,7 @@ SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 OWN = os.path.join(SRC, 'own-items')
 EXTRA = os.path.join(REPO, 'scripts/data/db2')   # small db2 tables own-items lacks (ItemClass, ItemSubClass, SpellDuration, SpellAuraOptions)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import db_cdb, recipe_skill, recipe_source
+import db_cdb, disenchant_source, recipe_skill, recipe_source
 
 rows = lambda f: csv.DictReader(open(f, encoding='utf-8'))
 # ("High Test": High Test Eternium Fishing Line is a real Stranglethorn fishing prize)
@@ -77,6 +77,11 @@ def dropped_report(rows):
     or DEPRECATED, so a word filter can never quietly drop a real item (5 Dec: "test" took High Test Eternium Fishing Line)."""
     open(os.path.join(REPO, 'scripts/data/dropped-items.json'), 'w').write(
         '{\n"items": [\n' + ',\n'.join(json.dumps(r, ensure_ascii=False) for r in sorted(rows)) + '\n]\n}\n')   # (one per line)
+
+def whole(rows, most):
+    """a long list keeps its best rows; one with only a few more is kept whole (never "25 of 26 listed", 23 Dec)"""
+    return rows if len(rows) <= most + 6 else rows[:most]
+
 
 def slug(s):
     return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower().replace("'", ''))).strip('-') or 'item'
@@ -343,6 +348,11 @@ def main():
             b = by_item.get(r['it'])
             if b and b.get('reagents'): r['r'] = [[int(a), int(c)] for a, c in b['reagents']]
             else: del RECIPES[sp]
+    # what a recipe needs and how many it makes: the game's newest tables (scripts/recipe_mats.py; Blizzard changes them)
+    import item_changes; CHANGED = json.load(open(item_changes.LIST, encoding='utf-8'))['i']
+    MATS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data/recipe-mats.json'), encoding='utf-8'))
+    for sp, r in RECIPES.items():
+        if str(sp) in MATS['mats']: r['r'] = [list(a) for a in MATS['mats'][str(sp)]]; r['cnt'] = MATS['made'].get(str(sp), 1)
     MADE = collections.defaultdict(list)    # item -> recipes that make it
     REAG = collections.defaultdict(list)    # item -> recipes that use it
     TEACH = {}                              # recipe item -> recipe spell
@@ -498,6 +508,7 @@ def main():
     def cardc(i):
         if i not in CARD: CARD[i] = card(i)
         return CARD[i]
+    DESRC = disenchant_source.source(cardc)   # what you disenchant for a dust, an essence, a shard (one table with Profession leveling)
     def rec_link(sp):
         r = RECIPES[sp]
         return [sp, r['n'], r['p'], r.get('l', 1), slug(r['n'])]
@@ -518,6 +529,7 @@ def main():
         bd = h.get('Bonding') or 0
         if bd: x['bd'] = bd
         x['tt'] = fdj_tip(FTIP[i][3:]) if i in FTIP and i not in API and i not in SPARSE else tooltip(i, h, x)
+        if str(i) in CHANGED: item_changes.apply(x, CHANGED[str(i)])   # Blizzard's updates since the item data was taken (scripts/item_changes.py)
         src, use = {}, {}
         # drops: QuestieDB (Forever) first, Classic chances where the same NPC has one
         cl = collections.defaultdict(dict)
@@ -543,11 +555,11 @@ def main():
             elif len(dl) >= 40:   # many monsters: their usual levels (the middle 80%), for a one-line summary
                 lv = sorted(int(r[2].split('-')[-1]) for r in dl if r[2] and r[2].split('-')[-1].isdigit() and not r[5])
                 if len(lv) >= 20: src['ds'] = [lv[len(lv) // 10], lv[len(lv) * 9 // 10]]
-            if dl: src['d'] = dl[:25]
+            if dl: src['d'] = whole(dl, 25)
             src['dn'] = len(npcs)
         sk = [npc_info(int(n)) + [ch] for n, ch in cl['s'].items()]
         sk = sorted((r for r in sk if r[1]), key=rank)
-        if sk: src['sk'] = sk[:15]; src['skn'] = len(sk)
+        if sk: src['sk'] = whole(sk, 15); src['skn'] = len(sk)
         objs = {int(o): None for o in (q.get('3') or [])}
         for who, ch in cl['o'].items(): objs[int(who)] = ch
         ol = sorted(([*obj_info(o), ch] for o, ch in objs.items()), key=lambda r: -(r[3] or 0))
@@ -555,7 +567,7 @@ def main():
         if ol and 'wd' in src:   # a world drop is in chests everywhere too: name only the real chances
             low = [r for r in ol if (r[3] or 0) < 1]
             if len(low) >= 5: ol = [r for r in ol if (r[3] or 0) >= 1]; src['ow'] = len(low)
-        if ol: src['o'] = ol[:15]; src['on'] = len(ol)
+        if ol: src['o'] = whole(ol, 15); src['on'] = len(ol)
         cont = {int(c): None for c in (q.get('4') or [])}
         for who, ch in cl['i'].items(): cont[int(who)] = ch
         ct = [cardc(c) + [ch] for c, ch in cont.items() if cardc(c)]
@@ -565,16 +577,18 @@ def main():
         vl = [npc_info(v) + [mc] for v, mc in vend.items()]
         vl = [r for r in vl if r[1]]
         if vl:
-            src['v'] = sorted(vl, key=lambda r: (r[5] or 'Z', r[1]))[:20]; src['vn'] = len(vl)
+            src['v'] = whole(sorted(vl, key=lambda r: (r[5] or 'Z', r[1])), 20); src['vn'] = len(vl)
             if h.get('BuyPrice'):
                 x['buy'] = h['BuyPrice']   # for the whole stack he sells at once (vials, water: 5)
                 if h.get('VendorStackCount', 1) > 1: x['bs'] = h['VendorStackCount']
-        if i in QREW: src['q'] = QREW[i][:20]
+        if i in QREW: src['q'] = QREW[i]
         if i in MADE: src['c'] = [rec_link(sp) for sp in MADE[i]]
         if i in DLOOT: src['b'] = DLOOT[i][:10]
+        if i in DESRC: src |= DESRC[i]
+        src |= disenchant_source.said(x)
         if src: x['src'] = src
-        if i in REAG: use['r'] = sorted(([*rec_link(sp), c, (cardc(RECIPES[sp].get('it')) or [0, '', 1, RECIPES[sp].get('ic', '')])[3]] for sp, c in REAG[i]), key=lambda r: (r[2], r[3]))[:60]; use['rn'] = len(REAG[i])
-        if i in QNEED: use['q'] = QNEED[i][:20]
+        if i in REAG: use['r'] = sorted(([*rec_link(sp), c, (cardc(RECIPES[sp].get('it')) or [0, '', 1, RECIPES[sp].get('ic', '')])[3]] for sp, c in REAG[i]), key=lambda r: (r[2], r[3])); use['rn'] = len(REAG[i])
+        if i in QNEED: use['q'] = QNEED[i]
         if i in QSTART: use['sq'] = QSTART[i]
         if i in TEACH: use['t'] = rec_link(TEACH[i])
         if use: x['use'] = use
@@ -582,9 +596,9 @@ def main():
         rt = [r for r in QREW.get(i, []) if r[6]]
         if rt: x['rt'] = sorted(rt, key=lambda r: r[6])[0][:3] + [sorted(rt, key=lambda r: r[6])[0][6]]
         items[i] = x
-        # 1 drops (dn alone: a world drop), 2 quest, 4 crafted, 8 vendor, 16 in a box, 32 dungeon boss, 64 chest or node: a source we know. 128: not bound, so it can be sold
+        # 1 drops (dn alone: a world drop), 2 quest, 4 crafted, 8 vendor, 16 in a box, 32 dungeon boss, 64 chest or node: a source we know. 128: not bound, so it can be sold. 256 from disenchanting
         sb = (1 if 'd' in src or 'b' in src or 'sk' in src or src.get('dn') else 0) | (2 if 'q' in src else 0) | (4 if 'c' in src else 0) | (8 if 'v' in src else 0) \
-            | (16 if 'ct' in src else 0) | (32 if 'b' in src else 0) | (64 if 'o' in src else 0) | (128 if bd not in (1, 4) else 0)
+            | (16 if 'ct' in src else 0) | (32 if 'b' in src else 0) | (64 if 'o' in src else 0) | (128 if bd not in (1, 4) else 0) | (256 if 'de' in src or 'dt' in src else 0)
         # Items list filters (5 Dec, after wowf.io's item database): which stats it has (bits, see STATBITS) and the dungeons whose bosses drop it
         stb = sum(1 << n for n, keys in enumerate(STATBITS) if any(x.get('st', {}).get(k) for k in keys))
         dgs = sorted({DGI.setdefault(r[0], len(DGI)) for r in DLOOT.get(i, []) if r[0]})

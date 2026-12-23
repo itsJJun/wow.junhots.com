@@ -264,14 +264,16 @@
     var W = 300, H = 74, lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts); if (hi === lo) { hi *= 1.05; lo *= 0.95; }
     var x = function (i) { return (i / (pts.length - 1) * (W - 8) + 4).toFixed(1); }, y = function (v) { return (H - 6 - (v - lo) / (hi - lo) * (H - 14)).toFixed(1); };
     var line = pts.map(function (v, i) { return (i ? 'L' : 'M') + x(i) + ' ' + y(v); }).join(' ');
+    // (the drawing is stretched to the width: the dots stand over it as page elements, so they stay round, 23 Dec)
+    var px = function (v) { return (v / W * 100).toFixed(2) + '%'; }, py = function (v) { return (y(v) / H * 100).toFixed(2) + '%'; }, w = W / pts.length;
     var dots = pts.map(function (v, i) {
-      return '<g class="hd-cpt"><rect x="' + (+x(i) - W / pts.length / 2).toFixed(1) + '" y="0" width="' + (W / pts.length).toFixed(1) + '" height="' + H + '"/><circle cx="' + x(i) + '" cy="' + y(v) + '" r="3"/>' +
-        '<title>' + (i === pts.length - 1 && now ? 'Now' : (pts.length - 1 - i) + (pts.length - 1 - i === 1 ? ' day ago' : ' days ago')) + ': ' + (v / 10000 >= 1 ? (v / 10000).toFixed(2) + 'g' : (v / 100).toFixed(2) + 's') + '</title></g>';
+      var last = i === pts.length - 1, ago = pts.length - 1 - i, l = Math.max(0, +x(i) - w / 2), e = Math.min(W, +x(i) + w / 2);
+      return '<span class="hd-cpt' + (last ? ' now' : '') + '" style="left:' + px(l) + ';width:' + px(e - l) + '" title="' + (last && now ? 'Now' : ago + (ago === 1 ? ' day ago' : ' days ago')) + ': ' + (v / 10000 >= 1 ? (v / 10000).toFixed(2) + 'g' : (v / 100).toFixed(2) + 's') + '">' +
+        '<i style="left:' + ((+x(i) - l) / (e - l) * 100).toFixed(1) + '%;top:' + py(v) + '"></i></span>';
     }).join('');
-    return '<svg class="hd-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-label="Price over the last ' + (pts.length - 1) + ' days">' +
+    return '<div class="hd-cbox"><svg class="hd-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-label="Price over the last ' + (pts.length - 1) + ' days">' +
       '<defs><linearGradient id="hdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a54c" stop-opacity=".35"/><stop offset="1" stop-color="#e0a54c" stop-opacity="0"/></linearGradient></defs>' +
-      '<path class="hd-ca" d="' + line + ' L' + x(pts.length - 1) + ' ' + H + ' L' + x(0) + ' ' + H + ' Z"/><path class="hd-cl2" d="' + line + '"/>' +
-      '<circle class="hd-cnow" cx="' + x(pts.length - 1) + '" cy="' + y(pts[pts.length - 1]) + '" r="4"/>' + dots + '</svg>' +
+      '<path class="hd-ca" d="' + line + ' L' + x(pts.length - 1) + ' ' + H + ' L' + x(0) + ' ' + H + ' Z"/><path class="hd-cl2" d="' + line + '"/></svg>' + dots + '</div>' +
       '<div class="hd-cax"><span>' + (pts.length - 1) + ' days ago</span><span>low ' + coin(Math.min.apply(null, pts)) + ' · high ' + coin(Math.max.apply(null, pts)) + '</span><span>' + (now ? 'now' : 'today') + '</span></div>';
   }
   function pricePanel(x, P) {
@@ -451,10 +453,24 @@
   }
 
   // ------------------------------------------------------------------ item page
-  function box(title, count, body, more, cls, right) {
-    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
+  function box(title, count, body, more, cls, right, order) {
+    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (order ? '<span class="hd-ord" title="' + order + '">best first</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
   }
   function shown(list, n) { return n > list.length ? '<p class="hd-foot">' + list.length + ' of ' + nf(n) + ' listed</p>' : ''; }   // a long list keeps its best rows only
+  // The Darkmoon Faire's own people are only there while the fair is, a week at a time (the game's Holidays table, build 1.60.1.71619: 263 Elwynn Forest, 264 Mulgore)
+  var FAIRE = [10445,14822,14823,14827,14828,14829,14832,14833,14841,14844,14845,14846,14847,14849,14860,14864,14865,14866,14868,14869,14871],
+    FAIRE_AT = [['2026-12-07', 'Mulgore'], ['2027-01-04', 'Elwynn Forest'], ['2027-02-08', 'Mulgore'], ['2027-03-08', 'Elwynn Forest'], ['2027-04-05', 'Mulgore'], ['2027-05-03', 'Elwynn Forest'], ['2027-06-07', 'Mulgore'],
+      ['2027-07-05', 'Elwynn Forest'], ['2027-08-09', 'Mulgore'], ['2027-09-06', 'Elwynn Forest'], ['2027-10-04', 'Mulgore'], ['2027-11-08', 'Elwynn Forest'], ['2027-12-06', 'Mulgore'], ['2028-02-07', 'Mulgore']];
+  function atFaire(r) { return FAIRE.indexOf(r[0]) >= 0; }
+  function faire() {   // -> 'In Elwynn Forest from January 4, for a week'
+    var day = function (d) { return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); }, now = Date.now(), w = 7 * 864e5;
+    for (var i = 0; i < FAIRE_AT.length; i++) {
+      var a = new Date(FAIRE_AT[i][0] + 'T04:00:00'), e = new Date(+a + w);
+      if (now < +e) return now >= +a ? 'Now in ' + FAIRE_AT[i][1] + ', until ' + day(e) : 'Only while the fair is there: next in ' + FAIRE_AT[i][1] + ' from ' + day(a) + ', for a week';
+    }
+    return 'Only while the fair is there';
+  }
+  function vplace(r) { return atFaire(r) ? '<span class="hd-fair" title="' + faire() + '">Darkmoon Faire</span>' : esc(r[4]); }
   function costs(v, n) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1) + (n > 1 ? ' <span title="You buy ' + n + ' at once">for ' + n + '</span>' : ''); }   // the vendors' price, at the right end of their head
   function npcName(r) { return r[6] ? '<span class="hd-np" data-npc="' + r[0] + '" tabindex="0">' + esc(r[1]) + '</span>' : '<span class="hd-np0">' + esc(r[1]) + '</span>'; }
   function pct(v, classic) {
@@ -464,7 +480,8 @@
   }
   function lvl(t, e) { return t ? '<span class="hd-lvt">' + (e ? '<b>Elite</b> ' : '') + esc(t) + '</span>' : ''; }
   function rowsOf(list, fn, n) {
-    n = n || 6; var h = '<ul class="hd-rows">';
+    n = n || 6; if (list.length === n + 1) n++;   // (one more row takes no more room than "Show 1 more")
+    var h = '<ul class="hd-rows">';
     list.forEach(function (r, i) { h += '<li' + (i >= n ? ' class="hd-x" hidden' : '') + '>' + fn(r) + '</li>'; });
     return h + '</ul>' + (list.length > n ? '<button type="button" class="hd-more" data-more>Show ' + (list.length - n) + ' more</button>' : '');
   }
@@ -478,6 +495,7 @@
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || s.ct;
     if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
+    if ((s.de || []).some(function (r) { return r[7]; })) t.push('<span class="hd-cln">What purple gear gives comes from Classic 1.12 data; on Forever it may differ.</span>');
     return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';
   }
   function oneQ(list) {   // the same quest at several givers (cloth donations: one per capital) shows once
@@ -499,17 +517,26 @@
     if (s.v) {
       var vl = sortFac(s.v, 5);
       out.push(box('Sold by vendors', s.vn > 1 ? s.vn : '', rowsOf(vl, function (r) {
-        return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
+        return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
       }), shown(vl, s.vn), 'hd-vend', x.buy ? costs(x.buy, x.bs) : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
       body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], r[8]); }, s.wd ? 3 : 6);
-      out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, s.wd || s.ds ? '' : shown(s.d, s.dn), 'hd-drop'));
+      // (why the chances do not fall from row to row, where they don't: the order of scripts/db_pages.py `rank`)
+      var why = !s.d.some(function (r, i) { return i && r[7] > s.d[i - 1][7]; }) ? '' :
+        (s.d.some(function (r) { return r[3]; }) ? 'Elites count half: they take longer or need a group. ' : '') +
+        (s.d.some(function (r) { return r[4] && r[5]; }) ? 'A town\'s own people come after the rest. ' : '') + (s.d.some(function (r) { return !r[4]; }) ? 'Monsters without a known place come last.' : '');
+      out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, s.wd || s.ds ? '' : shown(s.d, s.dn), 'hd-drop', '', why.trim()));
     }
     if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], 1); }), shown(s.sk, s.skn)));
     if (s.o) { var seen = {}, all = !s.on || s.on <= s.o.length; s.o = s.o.filter(function (r) { var k = r[1] + '|' + r[2]; if (seen[k]) return false; seen[k] = 1; return true; }); s.on = all ? s.o.length : 0; }   // (the number = the rows; only the best are kept of a long list: no number then)
     if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + pct(r[3], 1); })));
+    if (s.de) out.push(box('Disenchanting', '', rowsOf(s.de, function (r) {   // [quality, armor or weapon, item level from, to, chance, least, most, Classic's data]
+      return '<span class="hd-np0 q' + r[0] + 't">' + ({ 2: 'Green', 3: 'Blue', 4: 'Purple' })[r[0]] + ' ' + ({ a: 'armor', w: 'weapons' }[r[1]] || 'gear') + '</span><span class="hd-rt">' + (r[6] > 1 ? '×' + (r[5] === r[6] ? r[5] : r[5] + '–' + r[6]) + ' · ' : '') + 'item level ' + (r[3] ? (r[2] > 1 ? r[2] + '–' + r[3] : 'up to ' + r[3]) : r[2] + ' and up') + '</span>' + pct(r[4], r[7]);
+    })));
+    if (s.dt) out.push(box('Disenchanting', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.dt) + '</span></li></ul>'));
+    if (s.tf) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.tf[0]) + '<span class="hd-rt">' + s.tf[1] + (s.tf[2] > 1 ? ' gives ' : ' give ') + s.tf[2] + '</span></li></ul>'));
     if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
     return out;
   }
@@ -522,12 +549,13 @@
     if (u.r) {
       var by = {}; u.r.forEach(function (r) { (by[r[2]] = by[r[2]] || []).push(r); });
       var tabs = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; });
+      var few = innerWidth < 900 ? 24 : 48;   // icons of one profession at first (thread is in 276 recipes)
       var grid = tabs.map(function (p) {
-        return '<div class="hd-rg"><div class="hd-rgh">' + pic(p) + '<b>' + esc(PROF[p] || p) + '</b><i>' + by[p].length + '</i></div><div class="hd-icons">' + by[p].sort(function (a, b) { return a[3] - b[3]; }).map(function (r) {
-          return '<a class="hd-ri" href="' + rurl(r[0], r[4]) + '">' + ic(r[6], 'hd-ic m') + (r[5] > 1 ? '<em>' + r[5] + '</em>' : '') + '<span class="hd-ritip"><b>' + esc(r[1]) + '</b><i>' + esc(PROF[r[2]] || '') + (r[7] ? ' about ' : ' ') + r[3] + ' · needs ' + r[5] + '</i></span></a>';
-        }).join('') + '</div></div>';
+        return '<div class="hd-rg"><div class="hd-rgh">' + pic(p) + '<b>' + esc(PROF[p] || p) + '</b><i>' + by[p].length + '</i></div><div><div class="hd-icons">' + by[p].sort(function (a, b) { return a[3] - b[3]; }).map(function (r, i) {
+          return '<a class="hd-ri' + (i >= few ? ' hd-x" hidden' : '"') + ' href="' + rurl(r[0], r[4]) + '">' + ic(r[6], 'hd-ic m') + (r[5] > 1 ? '<em>' + r[5] + '</em>' : '') + '<span class="hd-ritip"><b>' + esc(r[1]) + '</b><i>' + esc(PROF[r[2]] || '') + (r[7] ? ' about ' : ' ') + r[3] + ' · needs ' + r[5] + '</i></span></a>';
+        }).join('') + '</div>' + (by[p].length > few ? '<button type="button" class="hd-more" data-more>Show ' + (by[p].length - few) + ' more</button>' : '') + '</div></div>';
       }).join('');
-      out.push(box('Used to make', u.rn > 1 ? u.rn : '', '<div class="hd-rgs">' + grid + '</div>', u.rn > u.r.length ? '<p class="hd-foot">' + u.r.length + ' of ' + u.rn + ' shown</p>' : '', 'hd-wide'));
+      out.push(box('Used to make', u.rn > 1 ? u.rn : '', '<div class="hd-rgs">' + grid + '</div>', '', 'hd-wide'));
     }
     return out;
   }
@@ -570,7 +598,8 @@
     var add = function (n, label, img, id) { if (n) c.push('<a class="hd-gl" href="#' + id + '"><img src="' + img + '" alt="">' + (n > 1 ? '<b>' + nf(n) + '</b> ' : '') + label + '</a>'); };
     add(s.c ? s.c.length : 0, s.c && s.c.length > 1 ? 'recipes make it' : 'Crafted', '/assets/ui/profession.png', 'hd-get');
     add(s.wd ? 1 : s.dn || 0, s.wd ? 'World drop' : (s.dn || 0) > 1 ? 'monsters drop it' : 'Drops', '/assets/ui/skull.webp', 'hd-get');
-    add(s.vn || (s.v ? 1 : 0), (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
+    if (s.v && !(s.vn <= s.v.length && s.v.every(atFaire))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
+    add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');
     add(u.rn || 0, (u.rn || 0) > 1 ? 'recipes use it' : 'A recipe uses it', '/assets/ui/profession.png', 'hd-use');
     add(u.q ? oneQ(u.q).length : 0, u.q && oneQ(u.q).length > 1 ? 'quests need it' : 'A quest needs it', '/assets/ui/hl-turnin.png', 'hd-use');
@@ -683,7 +712,7 @@
     }
     if (h.it) {
       out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), '', 'hd-vend', h.buy ? costs(h.buy) : ''));
+      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + vplace(r) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), '', 'hd-vend', h.buy ? costs(h.buy) : ''));
       if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
@@ -906,7 +935,7 @@
     var rcClose = isI ? function () {} : rcard(function () { return PRI; });   // the ingredients card (below)
     function known(x) { var pr = GAME && GAME.recipes[PROF[x.p]]; return !!(pr && pr.known && (pr.known[x.id] || pr.known[String(x.id)])); }
     // an item a player can get: a source we know (128 only says it can be sold), or it is on your auction house right now
-    function gettable(x) { return !!(x.sb & 127) || nowPrice(PRI, x.id) != null; }
+    function gettable(x) { return !!(x.sb & 383) || nowPrice(PRI, x.id) != null; }
     // Items with nothing picked opens with what is traded most now (board, 23 Dec); pick anything and the highest item level comes first.
     // A column head you click wins over both
     function custom() { return Object.keys(F).some(function (k) { return k !== 's' && k !== 'd' && k !== 'p' && F[k] !== '' && F[k] !== 0 && F[k] != null; }); }

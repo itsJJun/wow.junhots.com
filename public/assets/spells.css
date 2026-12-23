@@ -87,7 +87,7 @@
 .cs-facts .ch { color: var(--chg); }
 .cs-facts s { color: var(--gfaint); text-decoration-color: #d9734e; margin-left: 2px; }
 .cs-tr { color: var(--gbody); }
-.cs-from { margin: 0; font-size: 13px; color: var(--gbody); } .cs-from b { color: var(--gquiet); font-weight: 600; margin-right: 4px; }
+.cs-from { display: flex; gap: 8px; margin: 0; font-size: 13px; color: var(--gbody); } .cs-from b { flex: none; color: var(--gquiet); font-weight: 600; }
 .cs-tx { margin: 0; font-size: 14px; line-height: 1.55; color: #f1d58f; max-width: 72ch; }
 .cs-tx mark { color: #9fe39a; background: #5fd16a1f; border-radius: 2px; padding: 0 2px; box-shadow: 0 1px 0 #5fd16a66; }
 .cs-cl { display: grid; gap: 2px; padding: 4px 0; max-width: 72ch; }
