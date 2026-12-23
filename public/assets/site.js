@@ -1745,3 +1745,24 @@
     setTimeout(go, at ? 120 : 60);
   })();
 })();
+// A finger can't hover (23 Dec): on a phone or tablet a tap on anything that explains itself in a hover (title="…") shows those words in the
+// game's own card, until the next tap or scroll. Links, buttons and rows that open keep their own tap.
+(function () {
+  var tip = null, tap = 0, from = null, y0 = 0;
+  function hide() { if (tip) tip.hidden = true; from = null; }
+  document.addEventListener('touchend', function () { tap = Date.now(); }, { passive: true, capture: true });
+  document.addEventListener('click', function (e) {
+    if (Date.now() - tap > 800 || !e.target.closest) return;
+    var t = e.target.closest('[title]'), was = from; hide(); if (!t || t === was || e.defaultPrevented) return;
+    var s = t.getAttribute('title').trim();
+    if (!s || s === t.textContent.trim() || t.matches('abbr, .gl, .mkt, .pill, .mv') /* the pages' own tap card */ || t.closest('a, button, input, select, textarea, label, summary, nav, [role=button], .hq-hv') || getComputedStyle(e.target).cursor === 'pointer') return;
+    if (!tip) { tip = document.createElement('div'); tip.className = 'ws-tt'; tip.setAttribute('role', 'status'); document.body.appendChild(tip); }
+    tip.textContent = s; tip.hidden = false; tip.style.left = tip.style.top = '0px'; from = t; y0 = scrollY;
+    var r = t.getBoundingClientRect(), b = tip.getBoundingClientRect(), W = document.documentElement.clientWidth, up = r.bottom + b.height + 14 > innerHeight && r.top > b.height + 14;
+    if (r.height > 90) { r = { left: e.clientX - 20, width: 40, top: e.clientY - 14, bottom: e.clientY + 14 }; up = r.bottom + b.height + 14 > innerHeight; }   // (a tall box: beside the finger)
+    tip.style.left = Math.round(Math.max(8, Math.min(W - b.width - 8, r.left + r.width / 2 - b.width / 2)) + scrollX) + 'px';
+    tip.style.top = Math.round((up ? r.top - b.height - 6 : r.bottom + 6) + scrollY) + 'px';
+  });
+  addEventListener('scroll', function () { if (from && Math.abs(scrollY - y0) > 60) hide(); }, { passive: true });
+  addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+})();

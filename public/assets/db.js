@@ -816,7 +816,7 @@
     return '<td class="num sk"><span class="dk" title="' + tip + '"><span class="dkn' + (at === -2 ? '' : ' qc-' + (at < 0 ? 'red' : DKC[seg[at][1]])) + '">' + (x.le ? 'about ' : '') + x.sk + '</span><span class="dkb">' + bar + '</span></span></td>';
   }
   function dkKey(you) {
-    return '<span class="dkey" title="The Skill bar: how likely each craft is to raise your skill, as the trainer colours it. Point at a bar for its numbers.">Skill-up chance per craft: ' +
+    return '<span class="dkey" title="The Skill bar: how likely each craft is to raise your skill, as the trainer colours it. ' + (matchMedia('(hover: none)').matches ? 'Tap' : 'Point at') + ' a bar for its numbers.">Skill-up chance per craft: ' +
       DKC.map(function (c, i) { return '<span><i class="b' + i + '"></i>' + DKW[i] + '</span>'; }).join('') + (you ? '<span><em></em>your skill</span>' : '') + '</span>';
   }
   var SLOTN = { 1: 'Head', 2: 'Neck', 3: 'Shoulder', 16: 'Back', 5: 'Chest', 9: 'Wrist', 10: 'Hands', 6: 'Waist', 7: 'Legs', 8: 'Feet', 11: 'Finger', 12: 'Trinket',
