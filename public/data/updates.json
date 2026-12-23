@@ -1,5 +1,21 @@
 [
   {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "What a profession really costs, in one line",
+    "text": "Profession leveling now says what you spend in all, what you get back by selling, what that makes it cost, and the gold to start with. The numbers add up as you read them.",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Alchemy's route no longer waits for a cooldown",
+    "text": "The plan had you make Transmute: Iron to Gold 187 times, but the game allows it once an hour. Those steps are gone. Recipe pages, Craft finder and Flips now show the game's own cooldown for all 15 crafts that have one.",
+    "link": "/profession-leveling/#alchemy",
+    "linkText": "Open the Alchemy route"
+  },
+  {
     "date": "2026-12-22",
     "kind": "new",
     "title": "Deals that were tested first",
