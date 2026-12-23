@@ -22,6 +22,17 @@
   }
   var TOOLS = null, DUN = null, QUESTS = null, ZONES = null, box = null, inp = null, res = null, sel = 0, last = null, back = null;
 
+  // what people type for a page or a dungeon that has another name
+  var ALSO = {
+    '/auction-house/': 'ah prices market trading history sold', '/mat-timing/': 'materials when to buy prices ah', '/vendor-flips/': 'vendor deals gold making prices ah', '/tailoring-finder/': 'crafting profit gold making professions what to craft',
+    '/sell-spare-mats/': 'materials selling', '/farm-finder/': 'farming gold making grinding where to farm', '/profession-leveling/': 'professions trainers 1-300', '/enchants/': 'enchanting', '/enchant-macros/': 'enchanting macros',
+    '/recipe/': 'crafting patterns formulas plans schematics professions', '/gathering-map/': 'herbs herbalism mining ore veins skinning fishing nodes', '/waylaid-crates/': 'waylaid supplies reputation',
+    '/gear-upgrades/': 'bis best in slot weapons armor compare', '/talent-planner/': 'talents builds specs trees calculator', '/level-route/': 'leveling guide 1-60 questing', '/dungeons/': 'instances loot bosses', '/item/': 'gear loot weapons armor database',
+    '/world-map/': 'zones cities flight paths', '/demon-trainer/': 'pets grimoires imp voidwalker succubus felhunter', '/hunter-pets/': 'taming beasts', '/class-spells/': 'skills abilities trainers ranks', '/census/': 'players population realms races classes factions horde alliance', '/setup/': 'addons snapshot load files help', '/updates/': 'news patch notes changes'
+  }, SHORT = { 'ragefire-chasm': 'rfc', 'the-deadmines': 'dm vc', 'wailing-caverns': 'wc', 'shadowfang-keep': 'sfk', 'blackfathom-deeps': 'bfd', 'the-stockade': 'stocks', gnomeregan: 'gnomer', 'razorfen-kraul': 'rfk', 'razorfen-downs': 'rfd',
+    'scarlet-monastery-graveyard': 'sm gy', 'scarlet-monastery-library': 'sm lib', 'scarlet-monastery-armory': 'sm arms', 'scarlet-monastery-cathedral': 'sm cath', zulfarrak: 'zf', 'sunken-temple': 'st', 'blackrock-depths': 'brd', 'lower-blackrock-spire': 'lbrs', 'upper-blackrock-spire': 'ubrs',
+    'dire-maul-east': 'dm dme', 'dire-maul-west': 'dm dmw', 'dire-maul-north': 'dm dmn' }, PROFS = [['Alchemy', 'trade_alchemy'], ['Blacksmithing', 'trade_blacksmithing'], ['Enchanting', 'trade_engraving'], ['Engineering', 'trade_engineering'], ['Herbalism', 'trade_herbalism'],
+    ['Leatherworking', 'inv_misc_armorkit_17'], ['Mining', 'trade_mining'], ['Skinning', 'inv_misc_pelt_wolf_01'], ['Tailoring', 'trade_tailoring'], ['First Aid', 'spell_holy_sealofsacrifice'], ['Cooking', 'inv_misc_food_15'], ['Fishing', 'trade_fishing']];
   function tools() {
     if (TOOLS) return TOOLS;
     var seen = {};
@@ -29,13 +40,18 @@
       var img = a.querySelector('img, svg'), t = (a.querySelector('span') || a).textContent.trim();
       return { n: t, l: t.toLowerCase(), h: a.getAttribute('href'), ic: img ? img.outerHTML.replace(/ width="\d+" height="\d+"/, '') : '' };
     }).filter(function (x) { if (!x.n || seen[x.h]) return false; seen[x.h] = 1; return true; });
+    TOOLS.forEach(function (x) { x.k = ALSO[x.h]; });
+    // a profession opens on its own plan
+    PROFS.forEach(function (p) { TOOLS.push({ n: p[0] + ' leveling', l: p[0].toLowerCase() + ' leveling', h: '/profession-leveling/#' + p[0].toLowerCase().replace(' ', ''), typed: 1,
+      ic: '<img src="https://wow.zamimg.com/images/wow/icons/medium/' + p[1] + '.jpg" alt="" style="border-radius:2px">' }); });
+    TOOLS.forEach(function (x, i) { x.o = i; });
     return TOOLS;
   }
   function load() {
     if (QUESTS) return Promise.resolve();
     var j = function (u) { return fetch(u).then(function (r) { return r.json(); }).catch(function () { return null; }); };
     return Promise.all([j('/data/search.json'), j('/quest/data/index.json')]).then(function (r) {
-      DUN = ((r[0] || {}).d || []).map(function (x) { return { n: x[0], l: x[0].toLowerCase(), h: '/dungeons/#' + x[1], lo: x[2], hi: x[3] }; });
+      DUN = ((r[0] || {}).d || []).map(function (x) { return { n: x[0], l: x[0].toLowerCase(), h: '/dungeons/#' + x[1], lo: x[2], hi: x[3], s: SHORT[x[1]] }; });
       var z = {}, q = (r[1] || {}).q || {}, dn = {};
       QUESTS = Object.keys(q).map(function (k) {
         var v = q[k]; if (v[2]) z[v[2]] = (z[v[2]] || 0) + 1;
@@ -45,10 +61,11 @@
       ZONES = Object.keys(z).filter(function (n) { return !dn[n]; }).map(function (n) { return { n: n, l: n.toLowerCase(), h: '/quest/?z=' + encodeURIComponent(n), c: z[n] }; });
     });
   }
-  // best first: whole name, starts with, a word starts with, anywhere
+  // best first: whole name (or a dungeon's short name), starts with the word, starts with it, a word starts with it, anywhere (not for two letters)
   function score(x, t) {
-    var i = x.l.indexOf(t); if (i < 0) return -1;
-    return (x.l === t ? 0 : i === 0 ? 1 : /[\s:'(-]/.test(x.l[i - 1]) ? 2 : 3);
+    var i = x.l.indexOf(t); if (x.s && (' ' + x.s + ' ').indexOf(' ' + t + ' ') >= 0) return 0;
+    if (i < 0) return x.k && t.length > 1 && (' ' + x.k + ' ').indexOf(' ' + t + (t.length < 3 ? ' ' : '')) >= 0 ? 2 : -1;
+    return (x.l === t ? 0 : i === 0 ? (/[a-z]/.test(x.l[t.length] || '') ? 1.1 : 1) : /[\s:'(-]/.test(x.l[i - 1]) ? 2 : t.length < 3 ? -1 : 3);
   }
   function find(list, t, max, tie) {
     if (!list) return [];
@@ -82,12 +99,12 @@
     var t = inp.value.trim().toLowerCase(), html = '', fac = myFac();
     var group = function (label, rows) { if (rows) html += '<div class="ws-sg" role="presentation">' + label + '</div>' + rows; };
     if (!t) {
-      group('Tools', tools().map(function (x) { return row(x, 't', ''); }).join(''));
+      group('Tools', tools().filter(function (x) { return !x.typed; }).map(function (x) { return row(x, 't', ''); }).join(''));
       res.innerHTML = html; mv(0); return;
     }
-    group('Tools', find(tools(), t, 4).map(function (x) { return row(x, 't', t); }).join(''));
-    group('Dungeons', find(DUN, t, 4).map(function (x) { return row(x, 'd', t, 'Level ' + x.lo + '–' + x.hi); }).join(''));
-    group('Zones', find(ZONES, t, 4, function (a, b) { return b.c - a.c; }).map(function (x) { return row(x, 'z', t, nf(x.c) + ' quests'); }).join(''));
+    group('Tools', find(tools(), t, 5, function (a, b) { return a.o - b.o; }).map(function (x) { return row(x, 't', t); }).join(''));
+    group('Dungeons', find(DUN, t, 4, function (a, b) { return a.lo - b.lo; }).map(function (x) { return row(x, 'd', t, 'Level ' + x.lo + '–' + x.hi); }).join(''));
+    group('Zones', find(ZONES, t, 4, function (a, b) { return b.c - a.c; }).map(function (x) { return row(x, 'z', t, nf(x.c) + (x.c === 1 ? ' quest' : ' quests')); }).join(''));
     // quests, items and recipes: the group with the closest name first
     var gs = [], best = function (l) { return l.length ? Math.max(0, score(l[0], t)) : 9; };
     var ql = once(find(QUESTS, t, 60, function (a, b) { return (fac && a.f && a.f !== fac) - (fac && b.f && b.f !== fac) || a.lv - b.lv; })).slice(0, 7);
@@ -97,7 +114,7 @@
       var il = find(ITEMS, t, 5, function (a, b) { return b.tg - a.tg || b.q - a.q; }), rl = find(RECS, t, 4, function (a, b) { return a.sk - b.sk; });
       // (the thing itself before a quest named after it: Runecloth)
       var short = function (l) { return Math.min.apply(null, l.map(function (x) { return x.n.length; }).concat(99)); };
-      gs.push([best(il), il.length && il[0].n.length <= short(ql) ? -1 : 1, 'Items', il.map(function (x) { return row(x, 'i', t, x.il ? 'Item level ' + x.il : ''); }).join('')]);
+      gs.push([best(il), il.length && il[0].n.length <= short(ql) ? -1 : 1, 'Items', il.map(function (x) { return row(x, 'i', t, x.tg ? 'Material' : x.il ? 'Item level ' + x.il : ''); }).join('')]);
       gs.push([best(rl), 2, 'Recipes', rl.map(function (x) { return row(x, 'r', t, esc(PROFN[x.p] || '') + ' ' + x.sk); }).join('')]);
     }
     gs.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).forEach(function (g) { group(g[2], g[3]); });
@@ -135,6 +152,8 @@
       var a = e.target.closest('a'); if (!a) return;
       // the Quests list on its own page: a zone link only changes the address, so open it for real
       if (location.pathname === '/quest/' && /^\/quest\/\?/.test(a.getAttribute('href'))) { e.preventDefault(); location.href = a.href; }
+      // another profession on the leveling page: the same page with another #, which it reads only when it opens
+      if (location.pathname === '/profession-leveling/' && a.pathname === location.pathname && a.hash && a.hash !== location.hash) { e.preventDefault(); location.hash = a.hash; location.reload(); }
       close(true);
     });
   }
