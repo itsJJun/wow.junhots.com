@@ -891,6 +891,17 @@ print(json.dumps([
         if (!pins.some(p => /\|6585\//.test(p[4]))) bad.push('the world map misses The Test of Skulls: run python3 scripts/world_map.py quests');
         bad.length ? fail('quests', '/quest/', bad.join('; ')) : ok('quests', '/quest/', 'a quest names its side, and its giver stands where your side goes');
       }
+      {   // 23 Dec: 671 quests of level 60 said 5,227 XP (a stand-in), and 433 lacked rewards Blizzard's data names (scripts/quest_official.py)
+        const bad = [], ids = (q, k) => (q[k] || []).map(x => x[0]), same = Object.values(Q).filter(q => q.xp === 5227).length;
+        if (same) bad.push(same + ' quests say 5,227 XP, a stand-in for "none"');
+        if (Q[8508].xp || Q[608].xp !== 4850) bad.push('XP of Field Duty Papers or The Bloodsail Buccaneers');
+        if (ids(Q[608], 'rc').sort().join() !== '270092,270093,4138' || Q[608].rg) bad.push('The Bloodsail Buccaneers: pick one of three');
+        if (!ids(Q[4126], 'rc').includes(12000)) bad.push('Hurley Blackbreath lost Limb Cleaver, which only Questie lists');
+        if (!(Q[1036].rn || []).some(r => r[0] === 'Bloodsail Buccaneers' && r[1] === 3000)) bad.push('Avast Ye, Scallywag needs Friendly');
+        const it = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i92.json'), 'utf8'))[270092];
+        if (!((it.src || {}).q || []).some(e => e[0] === 608)) bad.push('Blackwater Scimitar does not name its quest');
+        bad.length ? fail('quests', '/quest/', bad.join('; ')) : ok('quests', '/quest/', 'XP, rewards and reputation as Blizzard\'s data has them, on the quest and on the item');
+      }
       const want = { 6582: 'The Test of Skulls, Scryer', 6585: 'The Test of Skulls, Axtroz', 9051: 'Toxic Test', 5528: 'The Gordok Taste Test', 1149: 'Test of Faith', 1653: 'The Test of Righteousness' };
       const lost = Object.entries(want).filter(([i, n]) => !Q[i] || Q[i].n !== n).map(([i, n]) => n);
       const ony = (Q[6602] || {}).ch || [], story = ['185', '186', '1152'].filter(i => !(Q[i] || {}).d);

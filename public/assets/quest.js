@@ -153,15 +153,21 @@
       if (o.k === 'i') { var x = kills(o); if (x) { k += x.n; est = true; if (x.e) elite = true; } }
     });
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
+    if (q.rn) h += '<dt>You need</dt><dd>' + q.rn.map(standing).join('<br>') + '</dd>';
     if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + k + '</dd>';
     if (zones.length > 1) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
     var items = (q.rc ? 1 : 0) + (q.rg ? q.rg.length : 0), got = [];
     if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items'));
     if (got.length) h += '<dt>You get</dt><dd>' + got.join(' · ') + '</dd>';
+    if (q.rp) h += '<dt>Reputation</dt><dd>' + q.rp.map(function (r) { return esc(r[0]) + ' ' + (r[1] < 0 ? '−' : '+') + nf(Math.abs(r[1])); }).join('<br>') + '</dd>';
     h += '</dl>';
     if (q.rt) h += '<div class="hq-you"><span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span><a class="hq-go" href="/level-route/">Open in route ›</a></div>';
     else h += '<div class="hq-you"><span class="hq-q">Not on our level route</span></div>';
     return h;
+  }
+  function standing(r) {   // [faction, points needed] -> "Honored with X", and how far into it when that is not its start
+    var S = [[42000, 'Exalted', 1000], [21000, 'Revered', 21000], [9000, 'Honored', 12000], [3000, 'Friendly', 6000], [0, 'Neutral', 3000]], v = r[1], s = S.filter(function (x) { return v >= x[0]; })[0];
+    return (s ? s[1] : nf(v) + ' points') + ' with ' + esc(r[0]) + (s && v - s[0] > 1 ? '<br>' + nf(v - s[0]) + ' of ' + nf(s[2]) + ' points' : '');
   }
   // "Good to know" (5 Dec, Jun: "im new to the game, can you find and generate those?"): scripts/quest_tips.py writes q.tp
   // from data we hold; numbers from Classic 1.12 data are underlined and say so when you point at them
