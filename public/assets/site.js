@@ -1037,7 +1037,7 @@
     document.querySelectorAll('.ws-dots').forEach(function (d) {
       d.innerHTML = KINDS.map(function (k) { return '<i class="' + (m[k.key] ? 'on' : '') + '"></i>'; }).join('');
     });
-    document.querySelectorAll('[data-ws-files]').forEach(function (b) { b.title = n + ' of ' + KINDS.length + ' game files loaded'; });
+    document.querySelectorAll('[data-ws-files]').forEach(function (b) { b.title = n + ' of ' + KINDS.length + ' game files loaded'; b.setAttribute('aria-label', 'Load game files'); });
     if (document.readyState !== 'loading') { syncChar(); factionNote(); startHere(); homeTop(); homeNow(); needFrame(); }   // all depend on which files are loaded
     // side panel: one line per file. Backups (TSM, Questie, Shortest Path) only when jj Snapshot is not loaded.
     // AH prices: the age of the prices the pages use: Blizzard's hourly prices for your auction house, or your own scan
@@ -1071,15 +1071,21 @@
     }).join('');
     // "Pick WoW folder" (a linked folder) is gone (24 Nov, Jun): Chrome refuses folders inside Program Files, where most
     // people have WoW. Picking the WTF folder works everywhere. Browsers that already linked a folder keep it.
-    var top = FSA && dname
+    // A phone or tablet can't hold the files (23 Dec): the auction house comes first there, then where to load them; picking files is one tap further.
+    var touch = matchMedia('(hover: none) and (pointer: coarse)').matches, pick = '<label class="ws-fbtn main ws-big">Pick WTF folder<input type="file" webkitdirectory data-ws-dir></label>',
+      stats = Object.keys(m).length ? '<div class="ws-fstats">' + stat + '</div>' : '';
+    var top = touch
+      ? '<div class="ws-fold"><b>Your character and bags</b><p>Your WoW files are on your gaming PC. Load them there: they stay in that browser.</p>' + stats + '</div>'
+      : FSA && dname
       ? '<div class="ws-fold"><b>WoW folder linked</b> <code>' + esc(dname) + '</code><div class="ws-fstats">' + stat + '</div>' +
         '<button type="button" class="ws-fbtn main ws-big" data-ws-refresh>↻ Refresh</button> <span class="ws-hint">after /reload in game</span></div>'
       : '<div class="ws-fold"><b>Load your WoW files</b><p>Pick the <code>WTF</code> folder inside <code>_forever_</code>. Do it again after /reload in game.</p>' +
-        '<label class="ws-fbtn main ws-big">Pick WTF folder<input type="file" webkitdirectory data-ws-dir></label>' + (Object.keys(m).length ? '<div class="ws-fstats">' + stat + '</div>' : '') + '</div>';
+        pick + stats + '</div>';
     var by = ls.get('ws.houseBy');
-    top += '<div class="ws-house"><label><b>Your auction house</b> <select data-ws-house><option>' + esc(house()) + '</option></select></label>' +
-      '<span class="ws-hint">' + (by === 'scan' ? 'Found from your scan.' : by ? 'Picked by you.' : 'Load a scan once and the site finds it.') + ' Prices update hourly from Blizzard.</span>' +
+    var hs = '<div class="ws-house"><label><b>Your auction house</b> <select data-ws-house><option>' + esc(house()) + '</option></select></label>' +
+      '<span class="ws-hint">' + (by === 'scan' ? 'Found from your scan.' : by ? 'Picked by you.' : touch ? 'Pick the one you play on.' : 'Load a scan once and the site finds it.') + ' Prices update hourly from Blizzard.</span>' +
       '<span class="ws-hint" data-ws-status></span></div>';
+    top = touch ? hs + top : top + hs;
     siteStatus().then(function (st) {
       var el = $('[data-ws-status]', pop); if (!el || !st) return;
       var mine = st.down.indexOf(house()) >= 0;
@@ -1098,7 +1104,7 @@
           return '<option value="' + h + '"' + (h === cur ? ' selected' : '') + '>' + esc(houseLabel(l, h, true)) + '</option>'; }).join('') + '</optgroup>';
       }).join('') || '<option>' + esc(cur) + '</option>';
     });
-    pop.innerHTML = top + '<details class="ws-single"><summary>Single files</summary>' + KINDS.map(function (k) {
+    pop.innerHTML = top + '<details class="ws-single"><summary>' + (touch ? 'Load files on this device<a class="ws-hlp" href="/setup/">Help</a>' : 'Single files') + '</summary>' + (touch ? '<div class="ws-fold">' + pick + '</div>' : '') + KINDS.map(function (k) {
       var i = m[k.key];
       return '<div class="ws-frow"><div><b>' + esc(k.label) + '</b> <code>' + esc(k.file) + '</code></div>' +
         '<span class="ws-acts2"><label class="ws-fbtn main">Load<input type="file" accept=".lua,.bak,text/plain" multiple data-ws-kind="' + k.key + '"></label>' +
@@ -1106,10 +1112,10 @@
         '<span class="ws-st' + (i ? ' ok' : '') + '">' + (i ? '✓ ' + esc(i.name) + ', ' + esc(when(i.at)) :
           (k.key === 'ah' && site ? 'Using the site\'s prices for the ' + esc(site.name || 'Horde auction house') + ' from ' + esc(when(site.scan ? site.scan * 1000 : site.at)) + '.' : 'Not loaded. In game: ' + esc(k.pre))) + '</span></div>';
     }).join('') +
-      (matchMedia('(max-width: 899px), (pointer: coarse)').matches ? '<div class="ws-tip ws-ptip"><b>On a phone?</b> These files are on your gaming PC, so load them there. Files are kept per browser.</div>' : '') +
-      '</details><div class="ws-tip">Files stay in this browser. <a href="/setup/">Help</a>' +
-      (dname && FSA ? ' · <button type="button" data-ws-unlink>Unlink folder</button>' : '') +
-      (Object.keys(m).length ? ' · <button type="button" data-ws-forget>Forget my files</button>' : '') + '</div>';
+      '</details>';
+    var tail = [touch ? '' : 'Files stay in this browser. <a href="/setup/">Help</a>', dname && FSA ? '<button type="button" data-ws-unlink>Unlink folder</button>' : '',
+      Object.keys(m).length ? '<button type="button" data-ws-forget>Forget my files</button>' : ''].filter(Boolean).join(' · ');
+    if (tail) pop.insertAdjacentHTML('beforeend', '<div class="ws-tip">' + tail + '</div>');
     // each file input listens itself (not the menu): the menu can be redrawn while the file picker is open, and the
     // picked files then arrive on an input that is no longer in the page (Jun 4 Dec: loads worked only after a refresh)
     pop.querySelectorAll('input[type=file]').forEach(function (inp) { inp.addEventListener('change', popFile); });
@@ -1629,7 +1635,7 @@
       fb = document.createElement('dialog'); fb.className = 'ws-dlg'; fb.setAttribute('aria-labelledby', 'wsFbH');
       fb.innerHTML = '<form><h2 id="wsFbH">Report a problem</h2>' +
         '<p class="ws-dsub">A wrong price, a wrong item, something that does not work? Say what you saw and it gets fixed.</p>' +
-        '<label><div>What is wrong?</div><textarea name="text" rows="5" maxlength="2000" required minlength="5" placeholder="jj Travel: paste your /jt report code here"></textarea></label>' +
+        '<label><div>What is wrong?</div><textarea name="text" rows="5" maxlength="2000" required minlength="5" placeholder="What you saw, and what you expected. From jj Travel: paste your /jt report code."></textarea></label>' +
         '<label><div>How to reach you <span>(optional)</span></div><input name="contact" maxlength="120" autocomplete="off" placeholder="Discord name or email, if you want an answer"></label>' +
         '<div class="ws-ts"></div><p class="ws-dmsg" role="status"></p>' +
         '<div class="ws-dacts"><button type="button" data-close>Cancel</button><button type="submit" class="main">Send</button></div></form>';
