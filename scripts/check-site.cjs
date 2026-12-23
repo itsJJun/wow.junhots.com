@@ -4163,6 +4163,13 @@ print(json.dumps([
     pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
+  // ---- share: the words search engines and shared links show (23 Dec: three still told how the pages worked in November) ----
+  console.log('share: the words search engines and shared links show');
+  { const pages = fs.readdirSync(ROOT).filter(d => d !== 'level-route' && fs.existsSync(path.join(ROOT, d, 'index.html'))), bad = [];   // (the route's page is changed by its own pull requests)
+    for (const d of pages) { const h = fs.readFileSync(path.join(ROOT, d, 'index.html'), 'utf8'), g = r => (h.match(r) || [])[1] || '', ds = g(/name="description" content="([^"]*)/);
+      if (ds.length < 10 || /…|Auctionator|Horde players/.test(ds) || ds !== g(/property="og:description" content="([^"]*)/)) bad.push(d + ': words "' + ds.slice(0, 90) + '"'); }
+    bad.length ? bad.forEach(b => fail('share', '/' + b.split(':')[0] + '/', b)) : ok('share', '/', pages.length + ' pages'); }
+
   // ---- search: the site search on every page ("/", Ctrl+K or the Search button) ----
   console.log('search: one box finds tools, dungeons, zones, quests and items from any page');
   {
