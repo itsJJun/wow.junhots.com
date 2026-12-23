@@ -5399,6 +5399,15 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await ctx.close();
   }
 
+  // ---- stick: the level bar that stays at the top lets nothing show through (23 Dec: on Warlock leveling and Demon trainer the page ran through it) ----
+  console.log('stick: the level bar is solid while you scroll');
+  for (const p of ['warlock-guide/', 'demon-trainer/', 'druid-guide/', 'hunter-guide/']) for (const w of [390, 1440]) {
+    const pg = await newPage({ viewport: { width: w, height: 844 } }); await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500); await pg.evaluate(() => scrollTo(0, 800)); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const b = [...document.querySelectorAll('.cg-bar, .wrap > .bar')].find(e => getComputedStyle(e).position === 'sticky'); if (!b) return { none: 1 }; const c = getComputedStyle(b, '::before'), q = b.getBoundingClientRect();
+      return { top: Math.round(q.top), h: Math.round(q.height), op: +c.opacity, ov: Math.round(parseFloat(c.height) - q.height), bg: /gradient/.test(c.backgroundImage) }; });
+    r.top === 0 && r.op === 1 && r.ov >= 0 && r.bg && r.h <= 130 ? ok('stick', '/' + p + ' @' + w, 'solid, ' + r.h + ' px') : fail('stick', '/' + p + ' @' + w, JSON.stringify(r)); await pg.context().close();
+  }
+
   // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
   // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
   // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.

@@ -267,7 +267,7 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 .hd-blv { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--hquiet); }
 .hd-blv b { font: 600 20px var(--head); color: var(--hgold); min-width: 26px; text-align: center; }
 .hd-blv input { width: 260px; accent-color: #d9b27a; position: relative; }
-.hd-blv input[style]::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: var(--me); width: 2px; border-radius: 1px; background: #e8c170; opacity: .7; pointer-events: none; }
+.hd-blv input[style*="--me"]::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: var(--me); width: 2px; border-radius: 1px; background: #e8c170; opacity: .7; pointer-events: none; }
 .hd-bt { table-layout: fixed; } .hd-bt .c-sl { width: 84px; } .hd-bt .c-lv { width: 50px; } .hd-bt .c-src { width: 38%; } .hd-bt .c-you { width: 116px; } .hd-bt .c-pr { width: 80px; }
 .hd-bt td.src { overflow: hidden; } .hd-bnm { max-width: 100%; } .hd-bnm .hd-la span { min-width: 0; } .hd-bnm .hd-la { min-width: 0; flex: 0 1 auto; } .hd-bnm .hd-la span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hd-bnm > * { flex: none; }
 .hd-best .hq-tbl td.sl { width: 1%; white-space: nowrap; font-size: 12px; color: var(--hquiet); }

@@ -2,8 +2,8 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
-    "title": "Easier to tap on tablets, Recipes easier to read on phones",
-    "text": "On a tablet every button, box and link is now big enough to tap, as on phones. Recipes on a phone shows where you learn each one in its own column beside the skill, so names have more room. The World map uses short names on a phone, so they no longer run into each other.",
+    "title": "Phones and tablets: easier to read and tap",
+    "text": "On a tablet every button, box and link is now big enough to tap, as on phones. In the class guides the level bar that stays at the top is solid and a third shorter on phones. Recipes on a phone shows where you learn each one in its own column, so names have more room. The World map uses short names on a phone.",
     "link": "/recipe/",
     "linkText": "Open Recipes"
   },

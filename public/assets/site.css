@@ -1021,7 +1021,13 @@ html.ws-site input[type="range"] { margin: 0; } .ws-br { flex: 1 0 100%; height:
 html.ws-site :is(.cg-step, .stepper) { box-sizing: border-box; height: 36px; border: 1px solid var(--line2); border-radius: 6px; } html.ws-site :is(.cg-step, .stepper) > :is(button, input) { height: 100%; }
 html.ws-site :is(.cg-tabs, nav.tabs) { gap: 8px; padding: 0 0 2px; } html.ws-site :is(.cg-tabs, nav.tabs) button { box-sizing: border-box; height: 36px; padding: 0 12px 0 7px; gap: 7px; border-radius: 6px; font: 600 13px var(--body); }
 html.ws-site nav.tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--hl-bronze, #a07a3c) 22%, var(--raised)) !important; color: var(--ink) !important; border-color: var(--hl-bronze, #a07a3c); box-shadow: inset 0 0 0 1px var(--hl-bronze, #a07a3c); }
-html.ws-site :is(.cg-bar, .wrap > .bar:has(.stepper)) { padding: 0 0 12px; gap: 12px; } html.ws-site :is(.cg-row, .bar-row) { gap: 12px; }
+/* it stays at the top while you scroll: solid, with a short fade under it, so nothing shows through the level and the tabs (23 Dec) */
+html.ws-site.ws-site :is(.cg-bar, .wrap > .bar:has(.stepper)) { padding: 8px 0 12px; margin-top: -8px; gap: 12px; background: none; backdrop-filter: none; border-bottom: 0; }
+html.ws-site :is(.cg-bar, .wrap > .bar:has(.stepper))::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -14px; background: linear-gradient(var(--bg) calc(100% - 14px), transparent); pointer-events: none; }
+@supports (animation-timeline: scroll()) {   /* (at rest it lies on the page's own picture) */
+  @keyframes ws-solid { from { opacity: 0; } to { opacity: 1; } }
+  html.ws-site :is(.cg-bar, .wrap > .bar:has(.stepper))::before { animation: ws-solid linear both; animation-timeline: scroll(root); animation-range: 40px 130px; }
+} html.ws-site :is(.cg-row, .bar-row) { gap: 12px; }
 html.ws-site .wrap select { background-color: var(--raised); color: var(--ink); border: 1px solid var(--line2); border-radius: 6px; }
 /* a row of controls: 36 px, 8 px in a group, 20 px between groups */
 .ws-prow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-width: 0; }
@@ -1100,7 +1106,7 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { box-sizing: bor
   html.ws-site .hd-bcls { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; width: 100%; } html.ws-site .hd-bcls .hd-bc { box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; } html.ws-site .hd-bcls .hd-bc img { width: 100%; height: 100%; }
   html.ws-site .hd-blv { width: 100%; } html.ws-site .hd-blv input { flex: 1 1 auto; width: auto; }
   html.ws-site .hd-bfrom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; } html.ws-site .hd-bfrom .hd-from { grid-column: 1 / -1; } html.ws-site .hd-bfrom .hq-chip { justify-content: center; padding-inline: 4px; }
-  html.ws-site .hd-bsrc .hd-bsl { flex: 1 0 100%; } html.ws-site .hd-bsrc .hd-bp { flex: 1 1 40%; min-width: 0; }
+  html.ws-site .hd-bsrc .hd-bsl { flex: 1 0 100%; } html.ws-site .hd-bsrc { align-items: stretch; } html.ws-site .hd-bsrc .hd-bp { flex: 1 1 40%; min-width: 0; line-height: 1.25; } html.ws-site .hd-bsrc .hd-bpi { flex: none; flex-wrap: nowrap; margin-left: auto; } html.ws-site .hd-bsrc .hd-bmore { padding-inline: 0; }
   html.ws-site .hd-pbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); } html.ws-site .hd-pbar .hd-pb { justify-content: center; } @media (min-width: 761px) { html.ws-site .hd-pbar .hd-pb:not(.all) { justify-content: flex-start; padding: 5px 4px 5px 6px; gap: 6px; font-size: 13px; } }
 }
 
@@ -1233,7 +1239,7 @@ html.ws-site.ws-px-off label.ws-own { box-sizing: border-box; height: 36px; padd
   html.ws-site .ws-prow:has(> .ws-how) + * { margin-top: 0; }
   html.ws-site .find:has(> .ws-fb) { grid-template-columns: 58px minmax(0, 1fr); gap: 8px 10px; padding: 0; border: 0; background: none; } html.ws-site .find > :is(.ws-fb, .lab:first-child + div) { grid-column: 1 / -1; } html.ws-site .find:has(> .ws-fb) > .lab:first-child { display: none; } html.ws-site .find:has(> .ws-fb) input[type="search"] { box-sizing: border-box; width: 100%; height: 40px; }
   html.ws-site .fgrid > .ws-fb { grid-column: 1 / -1; margin-top: 4px; } html.ws-site p:has(> #haveInfo:empty) { display: none; }
-  html.ws-site .bar-row:has(> .stepper) { flex-wrap: nowrap; } html.ws-site .bar-row > input[type="range"] { flex: 1 1 0; min-width: 0; width: auto; }
+  html.ws-site :is(.bar-row:has(> .stepper), .cg-row) { flex-wrap: nowrap; } html.ws-site :is(.bar-row, .cg-row) > label { white-space: nowrap; } html.ws-site :is(.bar-row, .cg-row) > input[type="range"] { flex: 1 1 0; min-width: 0; width: auto; }
   /* the Level route: your character on one line, then your next stop; which part of the route and which dungeons come after it */
   html.ws-site .wrap:has(> #nextCard) { display: flex; flex-direction: column; align-items: stretch; } html.ws-site .wrap:has(> #nextCard) > * { min-width: 0; } html.ws-site .wrap > :is(.wf-head, .ws-ph, .ws-nopx, #you, #startSec, #nextCard):has(~ #split) { order: -1; }
   html:not(.ws-fold-on) #you > .pick:has(> .ws-fb) { padding: 0 !important; border: 0 !important; border-image: none !important; background: none !important; box-shadow: none !important; } html:not(.ws-fold-on) #you > .pick:has(> .ws-fb)::before, html:not(.ws-fold-on) #you > .pick:has(> .ws-fb)::after { content: none; }
