@@ -475,7 +475,7 @@
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
     if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + ', at a small chance' + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + '.');
-    else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. Below, the best to farm.');
+    else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || s.ct;
     if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
     return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';

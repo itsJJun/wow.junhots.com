@@ -3843,7 +3843,7 @@ print(json.dumps([
           const o = []; let dots = '';
           for (const b of document.querySelectorAll('.hd-box')) {
             const h = b.querySelector('h3'), n = +((h.querySelector(':scope > span:not(.hd-hr)') || {}).textContent || '').replace(/,/g, ''), li = b.querySelectorAll('.hd-rows > li').length;
-            if (n && li && n !== li && !/listed|best to farm/.test(b.textContent + (/^Dropped by/.test(h.textContent) ? (document.querySelector('.hd-intro') || {}).textContent : ''))) o.push(h.textContent.trim() + ' over ' + li + ' rows');
+            if (n && li && n !== li && !/listed|highest chances/.test(b.textContent + (/^Dropped by/.test(h.textContent) ? (document.querySelector('.hd-intro') || {}).textContent : ''))) o.push(h.textContent.trim() + ' over ' + li + ' rows');
             for (const d of b.querySelectorAll('.hd-fds')) if (d.children.length === 2) { const k = [...d.children].map(x => x.className + getComputedStyle(x).backgroundColor).join(); if (dots && k !== dots) o.push('the side dots change places in "' + h.textContent.trim() + '"'); dots = k; }
           }
           return document.querySelector('.hd-box .hd-rows') ? o : ['no lists on the page'];
