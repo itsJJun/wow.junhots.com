@@ -250,8 +250,8 @@ function pages() {
   let srv = null, BASE = process.env.BASE;
   if (!BASE) { srv = await serve(); BASE = `http://127.0.0.1:${srv.address().port}/`; }
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
-  const newPage = async () => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const newPage = async o => {   // o: another window, e.g. { viewport: { width: 390, height: 844 } }
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...o });
     const pg = await ctx.newPage();
     pg.errs = []; pg.missing = [];
     pg.on('pageerror', e => pg.errs.push(e.message.slice(0, 200)));
@@ -4758,10 +4758,10 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   // ---- deals: Flips and deals only calls something a deal by the rule that was tested on real sales (22 Dec, board: 84 of 96 made gold):
   // 40% or more under the usual price, under every one of the last days, sells once a day by the lower count, never on one lone listing, never
   // while the price is falling, never on old prices, never what a vendor of your side sells for less, nor under 1s a piece. It says what it costs and may
-  // gain, and loads only when you scroll to it. The price job's daily score sets the words; under 7 in 10 the list hides. scripts/deals.py picks the same. ----
+  // gain; the line on top leads to it. The price job's daily score sets the words; under 7 in 10 the list hides. scripts/deals.py picks the same. ----
   console.log('deals: a deal is far under its usual price, sells, and is still there');
   for (const [old, score, odds] of [[0, '', 'about 8 in 10'], [5, 'd,home,88,120\nd,bb,30,40\n', 'about 7 in 10'], [0, 'd,home,60,100\nd,bb,99,100\n', null]]) {
-    const pg = await newPage({ viewport: { width: 390, height: 844 } }); let names = 0;
+    const pg = await newPage({ viewport: { width: 390, height: 844 } });
     const now = Math.floor(Date.now() / 1000) - old * 3600, today = Math.floor((now - 1577836800) / 86400), head = '#' + now + ',113,1\n';
     const h = (id, us, listed, own, tsm) => 'h,' + id + ',' + us.map((u, i) => [today - us.length + i, u, u, listed, own, 0, tsm].join(':')).join(';') + ';' + [today, 1, us[0], listed, 0, 0, tsm].join(':');
     const flat = Array(7).fill(1000), IDS = { good: 2592, near: 4306, slow: 4338, lone: 14047, fall: 2589, lowday: 2447, cheap: 765, vendor: 2376, small: 2770 };
@@ -4771,15 +4771,15 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const bz = p => head + Object.entries(p).map(([k, v]) => 'i,' + IDS[k] + ',' + v + ',10,3').join('\n') + '\n';
     await pg.route(/\/api\/bliz\?/, r => r.fulfill({ contentType: 'text/plain', body: /h=us-113/.test(r.request().url()) ? bz(MINE) : bz(AWAY) }));
     await pg.route(/\/api\/blizhs?[/?]/, r => /blizh\?/.test(r.request().url()) ? r.fulfill({ contentType: 'text/plain', body: hist }) : r.fulfill({ status: 404, body: '' }));
-    await pg.route(/\/item\/data\/index\.json/, r => { names++; return r.continue(); });
     await pg.addInitScript(() => localStorage.setItem('ws.house', 'us-113'));
-    await pg.goto(BASE + 'vendor-flips/', { waitUntil: 'load' }); await pg.waitForSelector('.ws-wait', { state: 'detached', timeout: 20000 }).catch(() => {}); await pg.waitForTimeout(600); const early = names && await pg.evaluate(() => document.querySelector('#dealSec').getBoundingClientRect().top > innerHeight + 350);
+    await pg.goto(BASE + 'vendor-flips/', { waitUntil: 'load' }); await pg.waitForSelector('.ws-wait', { state: 'detached', timeout: 20000 }).catch(() => {});
     await pg.evaluate(() => document.querySelector('#dealSec').scrollIntoView());
     await pg.waitForFunction(() => !document.querySelector('#dealGrid .ws-load, #bbGrid .ws-load'), null, { timeout: 20000 }).catch(() => {});
-    const r = await pg.evaluate(() => { const T = s => [...document.querySelectorAll(s)].map(c => ['.nm', '.rt', '.meta'].map(q => c.querySelector(q).textContent).join(' | ').replace(/\s+/g, ' ')); return { deal: T('#dealGrid .sc'), bb: T('#bbGrid .sc'), none: document.querySelector('#dealGrid').textContent, age: document.querySelector('#dealSum').textContent, best: document.querySelector('#answer').textContent, odds: document.querySelector('#odds').textContent, hid: [dealSec.hidden, bbSec.hidden].join(), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    const r = await pg.evaluate(() => { const T = s => [...document.querySelectorAll(s)].map(c => ['.nm', '.rt', '.meta'].map(q => c.querySelector(q).textContent).join(' | ').replace(/\s+/g, ' ')); return { deal: T('#dealGrid .sc'), bb: T('#bbGrid .sc'), none: document.querySelector('#dealGrid').textContent, age: document.querySelector('#dealSum').textContent, best: document.querySelector('#answer').textContent, odds: document.querySelector('#odds').textContent, ways: document.querySelector('#ways').innerText.replace(/\s+/g, ' ').trim(), dead: [...document.querySelectorAll('#ways a')].filter(a => { const s = document.querySelector(a.hash); return !s || s.hidden; }).length, steps: document.querySelector('.wf-start').textContent, hid: [dealSec.hidden, bbSec.hidden].join(), wide: document.documentElement.scrollWidth > innerWidth + 1 }; });
     const good = !odds ? r.hid === 'true,false' : r.hid === 'false,false' && r.odds.startsWith(odds) && (old ? !r.deal.length && !r.bb.length && /too old/.test(r.none) && r.age === 'prices 5 h old'
       : r.deal.join() === 'Wool Cloth | 50% undermay gain 9s | 2 for 10susual price 20s' && r.bb.join() === 'Wool Cloth | 42% undermay gain 3s 70c | 2 for 5s 80cusual price 10s' && /^prices \d+ min old$/.test(r.age) && !/deal/i.test(r.best));
-    good && !early && names && !r.wide ? ok('deals', '/vendor-flips/', !odds ? 'the score is 60 of 100: the list is hidden, From Booty Bay (99 of 100) stays' : old ? 'prices 5 h old: no deals, and it says why; the words follow the score (88 of 120)' : 'one deal of nine, one from Booty Bay; loads when you get there') : fail('deals', '/vendor-flips/', JSON.stringify({ old, score, early, names, ...r }));
+    const line = !odds ? /Bigger, not sure: 1 from Booty Bay$/ : old ? /^Sure: \d+ vendor flips?$/ : /^Sure: \d+ vendor flips? Bigger, not sure: 1 deal · 1 from Booty Bay$/;
+    good && line.test(r.ways) && !r.dead && !/scan|reload/i.test(r.steps) && !r.wide ? ok('deals', '/vendor-flips/', !odds ? 'the score is 60 of 100: the list is hidden, From Booty Bay (99 of 100) stays' : old ? 'prices 5 h old: no deals, and it says why; the words follow the score (88 of 120)' : 'one deal of nine, one from Booty Bay; the line on top counts and links them') : fail('deals', '/vendor-flips/', JSON.stringify({ old, score, ...r }));
     if (!old && odds) {   // the price job's score is about the same deals as the page's
       const d = fs.mkdtempSync(path.join(os.tmpdir(), 'deals-')), f = [hist, bz(MINE), bz(AWAY)].map((t, k) => { const x = path.join(d, k + '.txt'); fs.writeFileSync(x, t); return x; });
       const py = a => require('child_process').spawnSync('python3', [path.join(__dirname, 'deals.py'), '--pick', ...a], { encoding: 'utf8' }).stdout.trim(), got = py(f.slice(0, 2)) + py(f);
@@ -4794,6 +4794,20 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   // date meanwhile; it says when prices can't be reached, and fills in by itself or with Try again. Only the days behind the prices late:
   // prices show, a craft's sales are "Loading", never "May not sell". (With no price server at all, a plain copy of the site, pages keep their own.) ----
   console.log('slowprices: slow or failed prices never bring old ones back');
+  {   // the shapes stand in as many columns as the cards that take their place (22 Dec, board: two, then three on a wide screen)
+    const cols = (g, sel) => g.evaluate(sel => { const E = [...document.querySelectorAll(sel)].filter(e => e.offsetWidth), t = E.length && E[0].getBoundingClientRect().top; return E.filter(e => Math.abs(e.getBoundingClientRect().top - t) < 3).length; }, sel), bad = [];
+    for (const [p, sel] of [['vendor-flips/', '#craftGrid > .sc'], ['mat-timing/', '.grid > .mat, .grid > *'], ['enchants/', '#next > *'], ['tailoring-finder/', '.picks > *']]) for (const w of [1440, 1100, 820]) {
+      const n = [];
+      for (const hold of [true, false]) {
+        const pg = await newPage({ viewport: { width: w, height: 900 } }); if (hold) await pg.route(/\/api\/blizh?(\?|$)/, () => new Promise(() => {}));
+        await pg.goto(BASE + p, { waitUntil: 'load' });
+        if (!hold) await pg.waitForSelector('.ws-wait', { state: 'detached', timeout: 20000 }).catch(() => {});
+        await pg.waitForFunction(q => [...document.querySelectorAll(q)].some(e => e.offsetWidth), hold ? '.ws-sk-g > i' : sel, { timeout: 15000 }).catch(() => {}); n.push(await cols(pg, hold ? '.ws-sk-g > i' : sel)); await pg.context().close();
+      }
+      if (n[0] !== n[1] || !n[0]) bad.push(p + ' @' + w + ': ' + n.join(' shapes across, then '));
+    }
+    bad.length ? fail('slowprices', 'card shapes', bad.join('; ')) : ok('slowprices', 'card shapes', 'as many across as the cards after them, on 4 pages at 3 widths');
+  }
   {
     const P1 = 7777, now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400);
     const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;

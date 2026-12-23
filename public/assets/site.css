@@ -532,14 +532,14 @@ html.ws-site .ws-sk-t { display: flex; align-items: center; flex-wrap: wrap; gap
 html.ws-site .ws-sk-t b { font: 400 19px var(--head); letter-spacing: .005em; color: var(--ink); }
 /* (soft shapes the size of the cards that are coming: an icon, a name, a line) */
 html.ws-site .ws-sk-g { display: grid; gap: 7px; --sk: color-mix(in srgb, var(--ink) 11%, transparent); }
-html.ws-site .ws-sk-g.c2 { grid-template-columns: repeat(2, 1fr); } html.ws-site .ws-sk-g.c3 { grid-template-columns: repeat(3, 1fr); }
+html.ws-site .ws-sk-g.c3 { grid-template-columns: repeat(3, 1fr); } html.ws-site .ws-sk-g.fit { gap: 6px; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
 html.ws-site .ws-sk-g i { height: 68px; border: 1px solid var(--line); border-radius: 3px; background: linear-gradient(var(--sk), var(--sk)) 12px 14px / 30px 30px no-repeat, linear-gradient(var(--sk), var(--sk)) 54px 16px / 42% 10px no-repeat, linear-gradient(var(--sk), var(--sk)) 54px 36px / 28% 8px no-repeat, var(--panel); animation: ws-skb 1.8s ease-in-out infinite; }
 html.ws-site .ws-sk-g.c3:not(.low) i, html.ws-site .ws-sk-g.tall i { height: 122px; background: linear-gradient(var(--sk), var(--sk)) 12px 14px / 30px 30px no-repeat, linear-gradient(var(--sk), var(--sk)) 54px 16px / 42% 10px no-repeat, linear-gradient(var(--sk), var(--sk)) 54px 36px / 28% 8px no-repeat, linear-gradient(var(--sk), var(--sk)) 12px 64px / 60% 14px no-repeat, linear-gradient(var(--sk), var(--sk)) 12px 94px / 46% 8px no-repeat, var(--panel); } html.ws-site .ws-sk-g.low i { height: 40px; background-position: 10px 9px, 42px 15px, 200% 0, 0 0; background-size: 20px 20px, 42% 10px, 0 0, auto; }
 html.ws-site .ws-sk-g.rw { gap: 0; } html.ws-site .ws-sk-g.rw i { height: 51px; border-width: 1px 0 0; border-radius: 0; background-color: transparent; background-position: 6px 13px, 6px 31px, 26% 21px, 0 0; background-size: 15% 10px, 11% 7px, 22% 10px, auto; }
 html.ws-site .ws-sk-g.c1 i { height: 46px; background-position: 14px 13px, 78px 13px, 200% 0, 0 0; background-size: 40px 18px, 60% 18px, 0 0, auto; }
 @keyframes ws-skb { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { html.ws-site .ws-sk-g i { animation: none; } }
-@media (max-width: 820px) { html.ws-site .ws-sk-g:is(.c2, .c3) { grid-template-columns: 1fr; } html.ws-site .ws-sk-g.c3.low { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 820px) { html.ws-site .ws-sk-g.c3 { grid-template-columns: 1fr; } html.ws-site .ws-sk-g.c3.low { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 899px) { html.ws-site .ws-sk-t:has(b) { min-height: 40px; } }
 html.ws-site .ws-wait-ah.ws-wait:not(:has(> .ws-sk))::after { content: "Getting today's prices"; color: var(--muted); font-size: 14px; animation: ws-late .3s .5s both; }
 @keyframes ws-late { from { opacity: 0; } to { opacity: 1; } }

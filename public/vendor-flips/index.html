@@ -42,6 +42,9 @@ a { color: var(--accent); }
 .coin .u { font-size: .75em; font-weight: 500; margin-left: 1px; }
 .plus .coin { font-size: 13px; }
 .empty { font-size: 13px; color: var(--muted); }
+.ways { margin: 4px 0 8px; font-size: 13px; line-height: 20px; color: var(--muted); } .ways > span { display: inline-block; margin-right: 18px; } .ways a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; } .ways a:hover { text-decoration-color: currentColor; } .ways i { font-style: normal; visibility: hidden; }
+@media (pointer: coarse) { .ways a { display: inline-block; padding: 10px 0; margin: -10px 0; } .ways > span { line-height: 34px; } }
+#craftSec, #buySec, #dealSec, #bbSec { scroll-margin-top: 14px; }
 .say { margin: -4px 0 10px; font-size: 13px; color: var(--muted); max-width: 100ch; text-wrap: pretty; }
 .how p, .how ul { margin: 0 0 6px; font-size: 13px; }
 .how ul { padding-left: 18px; }
@@ -675,12 +678,13 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="wrap ws-wait ws-wait-ah">
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_bag_10.webp" alt="" width="30" height="30"></span><div><h1>Flips and deals</h1><p class="ws-pl wf-lead">Buy or craft it cheap, sell it for more: to a vendor or on the auction house.</p></div></header>
 
-<ol class="wf-start"><li>Auctionator full scan</li><li>/reload, then load your game files</li><li>Buy, then sell to any vendor</li></ol>
+<ol class="wf-start"><li>Pick a deal</li><li>Buy it in game</li><li>Sell it to a vendor or on the auction house</li></ol>
 
-<div class="ws-sk"><p class="ws-sk-t"><span role="status">Getting today's prices</span></p><div class="ws-sk-g c2" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<div class="ws-sk"><p class="ws-sk-t"><span role="status">Getting today's prices</span></p><div class="ws-sk-g fit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <section class="card" id="topSec" data-ws-later>
   <p class="wf-answer" id="answer"></p>
-  <div class="status srcrow"><span id="src"></span><label class="load" for="file">Load Auctionator.lua</label><input id="file" type="file" accept=".lua,.bak,text/plain"><label class="small"><input type="checkbox" id="tiny"> Show flips under 1s</label></div>
+  <p class="ways" id="ways" hidden></p>
+  <div class="status srcrow"><span id="src"></span><label class="load" for="file" title="Auctionator.lua: prices from your own auction house scan">Load my own prices</label><input id="file" type="file" accept=".lua,.bak,text/plain"><label class="small"><input type="checkbox" id="tiny"> Show flips under 1s</label></div>
   <div class="status" id="msg" role="status"></div>
 </section>
 
@@ -919,7 +923,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   const fill = (el, arr, none) => { $(el).innerHTML = arr.map(dealCard).join('') || '<span class="empty">' + none + '</span>'; };
   // page jumps (site speed, 6 Dec): the site's latest auction prices (site.js wsAhFed) change the answer and the craft cards, so the lists
   // wait for them and show once; the page's own prices of 20 Nov never stand in for today's (22 Dec, site.js wsAhReady).
-  // Deals and From Booty Bay come last on the page: they fill in by themselves, move nothing, and load once you scroll near them.
+  // Deals and From Booty Bay come last on the page: they load after the lists above, fill in by themselves and move nothing.
   let ahDone = false, drawn = false;   // reading (declared with P): a price file being read
   const unwait = () => { if (drawn && ahDone && !reading) document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); };
   const ahOwn = () => { ahDone = true; render(); };
@@ -934,11 +938,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     [pr.mine, pr.neutral].forEach(h => wsRaw(h).then(v => { M.raw[h] = v; up(); }));
     Promise.all([wsHist(pr.mine), NM || fetch('/item/data/index.json').then(r => r.json()).then(d => { NM = d.i; }), VS || fetch('/data/vendor-sold.json').then(r => r.json()).then(d => { VS = d; })]).then(v => { M.hist = v[0]; }, () => { M.hist = null; }).then(up);
   }
-  function watchDeals() {   // once the lists above stand (before that everything is near)
-    const go = () => { near = true; loadMarket(); };
-    if (watchDeals.on) return; watchDeals.on = 1;
-    if (!window.IntersectionObserver) { go(); return; }
-    new IntersectionObserver((e, o) => { if (e.some(x => x.isIntersecting)) { o.disconnect(); go(); } }, { rootMargin: '300px' }).observe($('dealSec'));
+  function watchDeals() {   // once the lists above stand
+    if (near) return; near = true; window.requestIdleCallback ? requestIdleCallback(loadMarket, { timeout: 1500 }) : setTimeout(loadMarket, 300);
   }
   addEventListener('ws-house', loadMarket);
   setInterval(() => { if (MK && !document.hidden) renderDeals(); }, 60000);   // "35 min old" stays true
@@ -953,6 +954,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       if (k === 'home' && !bad && of >= SHOW * 7) { $('odds').textContent = 'about ' + Math.min(9, Math.floor(made / of * 10)) + ' in 10 like these made gold within 3 days'; $('odds').title = made + ' of ' + of + ' in the last two weeks'; }
     });
   }
+  // one line under Best now: what is sure, and the bigger gains that are not, each a link to its list (22 Dec, board)
+  const count = { sure: 0, deal: null, bb: null };   // null = still loading: its number keeps its place
+  function ways() {
+    const l = (k, to, one, many) => count[k] === 0 ? '' : '<a href="#' + to + '">' + (count[k] === null ? '<i>12</i>' : count[k]) + ' ' + (count[k] === 1 ? one : many) + '</a>';
+    const sure = l('sure', count.craft ? 'craftSec' : 'buySec', 'vendor flip', 'vendor flips'), big = [l('deal', 'dealSec', 'deal', 'deals'), l('bb', 'bbSec', 'from Booty Bay', 'from Booty Bay')].filter(Boolean);
+    $('ways').innerHTML = (sure ? '<span>Sure: ' + sure + '</span> ' : '') + (big.length ? '<span>Bigger, not sure: ' + big.join(' · ') + '</span>' : '');
+    $('ways').hidden = !sure && !big.length;
+  }
   function renderDeals() {
     score();
     const A = MK.raw[MK.mine], N = MK.raw[MK.neutral];
@@ -961,8 +970,9 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       const L = wait || off ? [] : dealsFrom(raw), stale = raw && Date.now() / 1000 - raw.asOf > OLD;
       fill(k + 'Grid', L, wait ? '<span class="ws-load">Loading hourly prices…</span>' : off ? 'Hourly prices can\'t be reached right now.' :
         stale ? 'The prices are too old to call anything a deal. New ones come every hour.' : 'Nothing far enough under its usual price right now.');
-      $(k + 'Sum').textContent = raw && !wait && !off ? old(raw) : '';
+      $(k + 'Sum').textContent = raw && !wait && !off ? old(raw) : ''; count[k] = wait ? null : $(k + 'Sec').hidden ? 0 : L.length;
     });
+    ways();
   }
 
   function render() {
@@ -981,6 +991,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('craftGrid').innerHTML = craft.map(craftCard).join('') || '<span class="empty">No craft flips' + (tiny ? '' : ' over 1s') + ' in this scan.</span>';
     $('buyGrid').innerHTML = buy.map(buyCard).join('') || '<span class="empty">No items under vendor price' + (tiny ? '' : ' by 1s or more') + ' in this scan.</span>';
     $('craftSum').textContent = craft.length ? craft.length + (craft.length === 1 ? ' recipe' : ' recipes') : '';
+    count.sure = F.craft.filter(keep).length + buy.length; count.craft = F.craft.filter(keep).length; ways();
     $('buySum').textContent = buy.length ? buy.length + (buy.length === 1 ? ' item' : ' items') : '';
     const top = [...F.craft.map(f => ({ n: f.name, g: f.gain, k: 'craft' })), ...F.buy.map(f => ({ n: f.it[0], g: f.gain, k: 'buy' }))].sort((a, b) => b.g - a.g)[0];
     const ans = $('answer');
@@ -988,6 +999,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     ans.innerHTML = '<span>' + (top ? '<span class="hl-tag">Best now</span> <b>' + esc(top.n) + '</b>, +' + coin(top.g) + ' each' + ' (' + top.k + ').' : 'No flips in this scan.') + '</span>';
     requestAnimationFrame(watchDeals);
   }
+  $('ways').addEventListener('click', e => { const a = e.target.closest('a'), s = a && document.querySelector(a.hash); if (s && s.classList.contains('wf-folded')) s.querySelector('h2').click(); });   // a folded list opens
   document.addEventListener('click', e => {
     const c = e.target.closest('.chip'); if (!c) return;
     S.prof = c.dataset.p; save(); render();
