@@ -112,7 +112,7 @@ function M:GetObjectType() return self.__kind end
 function M:IsObjectType(t) return self.__kind == t or t == "Frame" or t == "Region" end
 function M:GetParent() return self.__parent end
 function M:SetParent(p) self.__parent = p end
-function M:Show() self.__shown = true; local f = self.__scripts.OnShow; if f then GAME.Run("OnShow", f, self) end end
+function M:Show() self.__shown = true; if self.__lock then self.__seen = true end; local f = self.__scripts.OnShow; if f then GAME.Run("OnShow", f, self) end end
 function M:Hide() self.__shown = false; local f = self.__scripts.OnHide; if f then GAME.Run("OnHide", f, self) end end
 function M:SetShown(v) if v then self:Show() else self:Hide() end end
 -- the game makes the scroll child a child of the scroll frame (what it clips: the window-size check skips what is inside)
@@ -275,6 +275,7 @@ function M:GetEffectiveAlpha() return GAME.Alpha(self) end
 function M:SetText(t) self.__text = t end
 function M:GetText() return self.__text end
 function M:GetStringWidth() return #(tostring(self.__text or "")) * 6 end
+function M:GetUnboundedStringWidth() return M.GetStringWidth(self) end
 function M:GetStringHeight() return 12 end
 -- what a frame draws (regions) and the frames in it (children) are two lists in the game; an animation is in neither
 local REGION = { FontString = 1, Texture = 1, MaskTexture = 1, Line = 1 }
@@ -293,7 +294,6 @@ function M:SetAttribute(k, v) self.__attr[k] = v end
 function M:GetAttribute(k) return self.__attr[k] end
 function M:IsMouseOver() return false end
 function M:IsForbidden() return false end
-function M:IsProtected() return false end
 function M:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
 function M:GetTextColor() return 1, 1, 1, 1 end
 function M:GetVertexColor() return 1, 1, 1, 1 end
@@ -339,6 +339,74 @@ end end
 M.CreateTexture = child("Texture"); M.CreateFontString = child("FontString"); M.CreateMaskTexture = child("MaskTexture")
 function M.SetDrawLayer(self, l) if type(l) == "string" then self.__layer = l end end
 M.CreateLine = child("Line"); M.CreateAnimationGroup = child("AnimationGroup"); M.CreateAnimation = child("Animation")
+-- ---------- a fight: what the game keeps addons from doing to a locked frame ----------
+-- A secure button is locked while you fight, and so is every frame it sits in or is anchored to, all the way up. An addon's
+-- call of one of these then does nothing and the game shows "... has been blocked from an action". The list is Forever's own
+-- (its API papers, build 1.60.1: the calls marked protected), and SetAttribute.
+GAME.blocked, GAME.nblocked = {}, 0
+local LOCKS = "Show Hide SetPoint ClearAllPoints ClearPoint SetAllPoints AdjustPointsOffset SetParent SetWidth SetHeight SetSize SetScale "
+  .. "SetIgnoreParentScale SetFrameLevel SetFrameStrata SetFixedFrameLevel SetFixedFrameStrata Raise Lower SetToplevel SetID SetAttribute "
+  .. "EnableMouse EnableMouseMotion EnableMouseWheel EnableKeyboard SetMouseClickEnabled SetMouseMotionEnabled SetPropagateKeyboardInput "
+  .. "SetPropagateMouseClicks SetPropagateMouseMotion SetPassThroughButtons SetHitRectInsets SetClampedToScreen SetClampRectInsets "
+  .. "SetHyperlinksEnabled StartMoving StartSizing StopMovingOrSizing RegisterForClicks RegisterForMouse Enable Disable SetEnabled "
+  .. "SetHorizontalScroll SetVerticalScroll SetScrollChild"
+local SECURE = { "SecureActionButton", "SecureUnitButton", "SecureHandler", "SecureFrameTemplate", "SecureGroupHeader", "SecureAuraHeader", "ActionBarButtonTemplate" }
+local own = {}   -- the frames locked by themselves
+GAME.secure = own
+function GAME.Lock(w, template)
+  for t in tostring(template or ""):gmatch("[^,%s]+") do
+    for _, s in ipairs(SECURE) do if t:sub(1, #s) == s and not w.__lock then w.__lock = true; own[#own + 1] = w end end
+  end
+end
+-- why a frame is locked now: nil, or the secure frame that locks it
+function GAME.LockedBy(w)
+  local seen
+  local function up(x, by)
+    if type(x) ~= "table" or not rawget(x, "__kind") or x == GAME.G.UIParent or x == GAME.G.WorldFrame or seen[x] then return end
+    seen[x] = by
+    up(x.__parent, by)
+    for _, a in pairs(x.__pts or {}) do
+      local rel = a[1]; if type(rel) == "string" then rel = GAME.G[rel] end
+      if type(rel) == "table" then up(rel, by) end
+    end
+  end
+  seen = {}
+  for _, f in ipairs(own) do up(f, f) end
+  return seen[w]
+end
+local function whose()   -- the addon's line that made the call (a shared library's own line only when there is no other), or nil
+  local lib
+  for lv = 4, 24 do
+    local i = debug.getinfo(lv, "Sl"); if not i then break end
+    local s = i.source or ""
+    if s:find("/AddOns/", 1, true) then
+      s = s:gsub("^@?.-/AddOns/", "") .. ":" .. (i.currentline or 0)
+      if not s:find("/Libs/", 1, true) then return s end
+      lib = lib or s
+    end
+  end
+  return lib
+end
+local function name_of(w) return w.__name or w.__by or w.__at or "?" end
+local function stop(w, call)
+  local at = whose(); if not at then return false end   -- the game's own code may
+  local by = GAME.LockedBy(w); if not by then return false end
+  GAME.nblocked = GAME.nblocked + 1
+  local k = at .. " " .. call
+  if not GAME.blocked[k] then
+    GAME.blocked[k] = { at = at, call = call, frame = name_of(w), by = by ~= w and name_of(by) or nil, event = GAME.firing, n = 0 }
+  end
+  GAME.blocked[k].n = GAME.blocked[k].n + 1
+  return true
+end
+for n in LOCKS:gmatch("%S+") do
+  local f = M[n]
+  M[n] = function(self, ...)
+    if own[1] and GAME.G.InCombatLockdown() == true and stop(self, n) then return end
+    if f then return f(self, ...) end
+  end
+end
+function M:IsProtected() return GAME.LockedBy(self) ~= nil, self.__lock == true end
 -- one level only: its own keys are no-op methods, so a walk like "while f.Parent do f = f.Parent end" still ends
 local partMT = { __index = function(_, k) if type(k) == "string" and k:sub(1, 2) == "__" then return nil end; return function() return nil end end,
   __call = function() return nil end }
@@ -394,9 +462,17 @@ function GAME.Run(what, f, ...)
   if not ok then GAME.errors[#GAME.errors + 1] = { what = what, err = tostring(err) } end
   return ok
 end
+local fire
 function GAME.Fire(e, ...)
+  -- (the lock begins after the last PLAYER_REGEN_DISABLED handler, so they may still tidy up, and ends before PLAYER_REGEN_ENABLED)
+  if e == "PLAYER_REGEN_ENABLED" then GAME.fight, GAME.fighting = nil, nil elseif e == "PLAYER_REGEN_DISABLED" then GAME.fighting = true end
+  local was = GAME.firing; GAME.firing = e
+  if byEvent[e] then fire(e, ...) end
+  GAME.firing = was
+  if e == "PLAYER_REGEN_DISABLED" then GAME.fight = true end
+end
+function fire(e, ...)
   local set = byEvent[e]
-  if not set then return end
   local list, first = {}, {}
   for fr in pairs(set) do list[#list + 1] = fr end
   table.sort(list, function(a, b) return set[a] < set[b] end)
@@ -461,6 +537,7 @@ G.C_Timer = {
 G.CreateFrame = function(kind, name, parent, template)
   local w = NewWidget(kind or "Frame", name, parent)
   if name then G[name] = w end
+  if template then GAME.Lock(w, template) end
   return w
 end
 G.UIParent = NewWidget("Frame", "UIParent"); G.UIParent.__w, G.UIParent.__h = 1920, 1080
@@ -493,7 +570,7 @@ G.hooksecurefunc = function(a, b, c)
   if type(o) == "function" then t[k] = function(...) local r = { o(...) }; f(...); return unpack(r) end end
 end
 G.issecurevariable = function() return true end
-G.InCombatLockdown = function() return false end
+G.InCombatLockdown = function() return GAME.fight == true end
 G.IsLoggedIn = function() return GAME.loggedIn == true end
 G.GetLocale = function() return "enUS" end
 G.GetRealmName = function() return "Stand-in" end
@@ -516,7 +593,7 @@ G.UnitIsDead = function() return false end
 G.UnitIsDeadOrGhost = function() return false end
 G.UnitIsGhost = function() return false end
 G.UnitOnTaxi = function() return false end
-G.UnitAffectingCombat = function() return false end
+G.UnitAffectingCombat = function() return GAME.fighting == true end
 G.UnitXP = function() return 1000 end
 G.UnitXPMax = function() return 50000 end
 G.UnitHealth = function() return 1000 end
@@ -989,14 +1066,19 @@ def set_player(lua, game, path, rep):
              f'{len(list(q["log"].values())) if q["log"] else 0} in the log' + (f', logged in at {w["zone"]}' if w else ''))
 
 
-def world(lua, game):
+def world(lua, game, fight=False):
     """After login: walk the player through real quest hubs and flight masters, firing what a player triggers there,
-    with 3 s of timers/OnUpdate (walking) at each. Runs are tagged with the place for the report."""
+    with 3 s of timers/OnUpdate (walking) at each. Runs are tagged with the place for the report.
+    fight: attacked on arriving, the fight ends only when all of it is done (fight.py)."""
     game.worldBudget = WORLD_BUDGET_MS
     for sp in SPOTS:
         game.Spot(lua.table_from({k: v for k, v in sp.items() if k != 'fm'}))
         game.phase = sp['name']
+        if fight:
+            game.Fire('PLAYER_REGEN_DISABLED')
         for ev in WORLD_EVENTS + (FM_EVENTS if sp.get('fm') else []):
+            if fight and ev[0].startswith('PLAYER_REGEN'):
+                continue
             game.Fire(*ev)
             game.Walk(2)
         for _ in range(6):
@@ -1005,6 +1087,9 @@ def world(lua, game):
             if game.lastAbort:   # one stopped run at a place is enough: don't wait 3 s per tick
                 game.lastAbort = False
                 break
+        if fight:
+            game.Fire('PLAYER_REGEN_ENABLED')
+            game.Timers(1)
     game.phase = None
 
 
