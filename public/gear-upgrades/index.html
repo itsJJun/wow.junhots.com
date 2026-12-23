@@ -1313,7 +1313,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 </section>
 
 <section class="card" aria-labelledby="topH">
-  <div class="head"><div><h2 id="topH">Best upgrades for you</h2><p class="wf-sub" id="topSub"></p><p class="ws-part muted small">Only gear you don't buy at the auction house or craft, until today's prices are in.</p></div></div>
+  <div class="head"><div><h2 id="topH">Best upgrades for you</h2><p class="wf-sub" id="topSub"></p><div id="remNote"></div><p class="ws-part muted small">Only gear you don't buy at the auction house or craft, until today's prices are in.</p></div></div>
   <div class="chips" id="srcChips" role="group" aria-label="Where from"></div>
   <div class="toplist" id="toplist"></div>
 </section>
@@ -2265,6 +2265,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     return t.length ? ': ' + t.join(', ') : '';
   }
   function renderTiles(P2) {
+    $("remNote").dataset.rem = P.cls || ""; if (window.wsRemIn) wsRemIn();
     const b = P2.best; const n = Object.keys(b.picks).length;
     let biggest = null; Object.values(b.picks).forEach(p => { if (!biggest || p.g > biggest.g) biggest = p; });
     let now = 0, nFree = 0; Object.values(b.picks).forEach(p => { if (isFree(p.o)) nFree++; if (obtainLv(p.o.c) <= +S.level && (p.o.kind !== "craft" || p.o.need <= p.o.cur)) now += p.g; });

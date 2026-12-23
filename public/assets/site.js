@@ -1822,3 +1822,20 @@
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
   addEventListener('resize', function () { if (document.documentElement.clientWidth !== wide) soon(); });
 })();
+
+// Scores under review: a pet's damage was counted twice for Hunters and Warlocks (23 Dec). wsRem('HUNTER') = the quiet line for a page that ranks their gear.
+// It is tied to the scores themselves (item/data/w.json, a sum per class): new scores land and the line is gone, nobody has to remember it.
+(function () {
+  var OF = { HUNTER: 1838266823, WARLOCK: 1458915463 }, SAY = 'Hunter and Warlock picks are being measured again and may change.', W = null, want = null;
+  function sum(o) { var s = JSON.stringify(o), v = 5381; for (var i = 0; i < s.length; i++) v = (v * 33 ^ s.charCodeAt(i)) >>> 0; return v; }
+  function show() { [].forEach.call(document.querySelectorAll('.ws-rem'), function (e) { var c = (e.getAttribute('data-cls') || '').toUpperCase(), on = !!(W && OF[c] && W[c] && sum(W[c]) === OF[c]); if (on && !e.firstChild) e.textContent = SAY; e.hidden = !on; }); }
+  window.wsRem = function (cls) {   // the line's place in the page; it fills itself
+    cls = String(cls || '').toUpperCase(); if (!OF[cls]) return '';
+    if (!want) want = fetch('/item/data/w.json').then(function (r) { return r.json(); }).then(function (d) { W = d.W; show(); }).catch(function () { want = null; });
+    var on = !!(W && W[cls] && sum(W[cls]) === OF[cls]);
+    if (!W) want && want.then(show);
+    return '<p class="ws-rem" data-cls="' + cls + '"' + (on ? '>' + SAY : ' hidden>') + '</p>';
+  };
+  window.wsRemIn = function () { [].forEach.call(document.querySelectorAll('[data-rem]'), function (e) { if (e._rem !== e.dataset.rem) { e._rem = e.dataset.rem; e.innerHTML = wsRem(e._rem); } }); };
+  wsRemIn(); document.addEventListener('DOMContentLoaded', wsRemIn);
+})();

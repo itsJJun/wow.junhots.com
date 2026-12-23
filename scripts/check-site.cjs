@@ -3093,6 +3093,15 @@ print(json.dumps([
   //      each talent tree on its game art with its prerequisite arrows (19 Dec) ----
   console.log('cguide: class leveling guides');
   // (23 Dec, Gear thread) the guides keep a copy of the gear scores: new scores went live and the eight guides still said the old ones
+    {   // (23 Dec, board) scores under review: a quiet line for Hunters and Warlocks where their gear is ranked. It hangs on the scores themselves: another w.json and it is gone, no other class ever shows it
+      const w = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/w.json'), 'utf8')), bad = [], sum = o => { const t = JSON.stringify(o); let v = 5381; for (let i = 0; i < t.length; i++) v = (v * 33 ^ t.charCodeAt(i)) >>> 0; return v; };
+      const of = Object.fromEntries([...fs.readFileSync(path.join(ROOT, 'assets/site.js'), 'utf8').match(/OF = \{([^}]*)\}/)[1].matchAll(/(\w+): (\d+)/g)].map(m => [m[1], +m[2]]));
+      for (const old of [1, 0]) { const g = await newPage(); if (!old) await g.route('**/item/data/w.json', r => { const n = JSON.parse(JSON.stringify(w)); for (const c in of) Object.values(n.W[c])[0].b[0][1].sta = 9.87; return r.fulfill({ contentType: 'application/json', body: JSON.stringify(n) }); });
+        for (const [u, c] of [['hunter-guide/?l=40#gear', 'HUNTER'], ['warlock-guide/?l=40#gear', 'WARLOCK'], ['item/?v=best&cl=warlock&lv=40', 'WARLOCK'], ['item/?v=best&cl=mage&lv=40', 'MAGE'], ['mage-guide/?l=40#gear', 'MAGE']]) {
+          const want = !!old && !!of[c] && sum(w.W[c]) === of[c], n = () => g.evaluate(() => [...document.querySelectorAll('.ws-rem')].filter(e => e.checkVisibility()).length); await g.goto('about:blank'); await g.goto(BASE + u, { waitUntil: 'load' });
+          if (want) await until(g, async () => await n() === 1, 8000); else await g.waitForTimeout(2000); if (await n() !== +want) bad.push(u + (old ? '' : ' with new scores') + ': ' + await n() + ' lines, want ' + +want); }
+        await g.context().close(); }
+      bad.length ? fail('cguide', 'measured again', bad.join(', ')) : ok('cguide', 'measured again', 'the line follows the scores'); }
   { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'class_guides.py'), '--gear', '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
     !g.status ? ok('cguide', 'class_guides.py', 'stats and weapon lists are the ones the gear scores give') : fail('cguide', 'class_guides.py', few.slice(-1)[0] + ': ' + few.slice(0, 2).join(' | ')); }
   for (const cls of fs.readdirSync(ROOT).filter(d => /^[a-z]+-guide$/.test(d) && fs.existsSync(path.join(ROOT, d, 'data', 'guide.json')))) {
