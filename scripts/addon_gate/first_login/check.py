@@ -18,6 +18,13 @@ import json, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES = ('orc', 'human', 'busy', 'twenty', 'rival')
+QUESTS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), 'public/level-route/data/quests-all.json')   # (what the characters have done)
+
+
+def no_quests():
+    """A clone with only some folders: say what is missing, not what goes wrong without it."""
+    return '' if os.path.exists(QUESTS) else ('not played: ' + QUESTS + ' is missing, and the characters\' quests come from it. In a clone with only '
+                                              'some folders: git sparse-checkout add public/level-route/data')
 KNOWN = os.environ.get('JUNHOTS_FIRST_LOGIN_KNOWN') or '/mnt/project-files/addon-gate/tools/first-login/known.txt'
 SCREEN = 1365 * 768
 WORDS = {'over': 'lie over each other', 'one spot': 'share one spot on the minimap', 'chat': 'chat'}
@@ -130,6 +137,8 @@ def known_faults(set_dir, path=None):
 
 def gate(rep, set_dir, name):
     """gate.py's view: what involves the addon under test."""
+    if no_quests():
+        return rep.err('first login: ' + no_quests())
     known, late, bad = known_faults(set_dir)
     for ln in bad:
         rep.warn(f'first login: {KNOWN}: "{ln}" needs its addon and version')
@@ -147,6 +156,8 @@ def gate(rep, set_dir, name):
 
 
 def main():
+    if no_quests():
+        sys.exit('FAIL ' + no_quests())
     set_dir, scenes = sys.argv[1], sys.argv[2:] or SCENES
     known, late, wrong = known_faults(set_dir)
     if wrong:

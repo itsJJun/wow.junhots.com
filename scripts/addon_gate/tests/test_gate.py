@@ -652,6 +652,22 @@ end)'''
         ok = (err.lower() in e.lower() if err else not e) and (warn is None or (warn.lower() in w.lower() if warn else not w))
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f'\n  errors: {e}\n  warnings: {w}'))
         bad += not ok
+    # no timer signals while an addon runs (23 Dec: LuaJIT's profiler, started and stopped around every run, crashed about 1 run
+    # in 50 with lupa 2.9): a storm of them does nothing, and the gate still says where the time goes
+    d = make(root, 'GateStorm', {'Core.lua': '''local f = CreateFrame("Frame"); f:RegisterEvent("TAXIMAP_OPENED")
+local function Plan() local t = {}; for i = 1, 400000 do t[#t + 1] = tostring(i) .. "x" end end
+f:SetScript("OnEvent", function() local a = Plan() end)
+for i = 1, 60 do CreateFrame("Frame"):SetScript("OnUpdate", function() end) end'''})   # (many short runs)
+    p = subprocess.run([sys.executable, '-c', '''import os, runpy, signal, sys, time
+signal.signal(signal.SIGPROF, signal.SIG_IGN)
+me, kid = os.getpid(), os.fork()
+if not kid:
+    while os.getppid() == me: os.kill(me, signal.SIGPROF); time.sleep(0.00004)
+    os._exit(0)
+sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")''', GATE, d], capture_output=True, text=True)
+    ok = p.returncode == 1 and 'Time spent in: GateStorm/Core.lua:2 < GateStorm/Core.lua:3' in p.stdout
+    print(('ok  ' if ok else 'FAIL') + ' signal_storm' + ('' if ok else f' {p.returncode} {p.stdout[-900:]} {p.stderr[-500:]}'))
+    bad += not ok
     # a gate that dies says where it was, and is no pass
     p = subprocess.run([sys.executable, '-c', 'import os, signal, sys; sys.path.insert(0, sys.argv[1]); import gate; os.kill(os.getpid(), signal.SIGSEGV)',
                         os.path.dirname(GATE)], capture_output=True, text=True)
@@ -1295,6 +1311,14 @@ def busy_cases(root):
         ok = not errs if want is None else any(want in e for e in errs) and len(errs) == 1
         print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n' + '\n'.join(errs)))
         bad += not ok
+    # a clone without the quest file (jj Map's thread, 23 Dec: 7 to 19 errors that were not the addon's): one plain line, no pass
+    for name in ('first_login', 'busy'):
+        p = subprocess.run([sys.executable, '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); from gate import Report; from first_login import check as F; from busy import check as B\n'
+                            'F.QUESTS = "/nowhere/quests-all.json"; r = Report("JunhotsBmA"); (F if sys.argv[3] == "first_login" else B).gate(r, sys.argv[2], "JunhotsBmA"); print(json.dumps(r.errors))',
+                            os.path.dirname(GATE), os.path.join(root, 'bm_over'), name], capture_output=True, text=True)
+        ok = p.stdout.count('is missing') == 1 and 'git sparse-checkout add public/level-route/data' in p.stdout and len(json.loads(p.stdout)) == 1
+        print(('ok  ' if ok else 'FAIL') + f' no_quest_file_{name}' + ('' if ok else p.stdout + p.stderr))
+        bad += not ok
     # what jj Guide and jj Travel's arrow say together (board 23 Dec): the Guide's title is meant, a count or a whole line said
     # twice is not; and with a way to go there is an arrow (it stayed away at the trainer)
     def pair(guide, arrow, addons=('JunhotsGuide', 'JunhotsTravel'), other='JunhotsTravelArrow', owner='JunhotsTravel'):
@@ -1377,7 +1401,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 1
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
