@@ -564,7 +564,7 @@
       var mq = s.mk[3].length ? sortFac(oneQ(s.mk[3]), 5)[0] : null;
       out.push(box('Made from', '', rowsOf(s.mk[2], function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), mq ? '<p class="hd-foot">The quest ' + qlink(mq) + ' sends you to a trainer</p>' : '', '', esc(s.mk[0]) + (s.mk[1] ? ' ' + s.mk[1] : '')));
     }
-    if (s.cj) out.push(box('Conjured by a mage', '', '<ul class="hd-rows"><li><a class="hd-rl" href="/class-spells/#mage">' + esc(s.cj[0]) + '</a><span class="hd-rt">from mage level ' + s.cj[1] + '</span></li></ul>'));
+    if (s.cj) out.push(box('Conjured by a mage', '', '<ul class="hd-rows"><li><a class="hd-rl" href="/class-spells/?c=mage&amp;s=' + slugify(s.cj[0]) + '">' + esc(s.cj[0]) + '</a><span class="hd-rt">from mage level ' + s.cj[1] + '</span></li></ul>'));
     if (s.wc) out.push(box('Comes from', '', '<ul class="hd-rows"><li><span class="hd-np0">A Waylaid Crate</span><span class="hd-rt">read its label and it turns into one of these</span></li></ul>'));
     return out;
   }
