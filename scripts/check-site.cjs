@@ -1744,7 +1744,7 @@ print(json.dumps([
     // "1 match" / "2 matches" on the boss heads (board), and Ring, Trinket, Off-hand under Slot, not Armour
     const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .tg.lfm')].map(t => t.textContent));
     const grp = await pg.evaluate(() => { const g = {}; let cur = ''; document.querySelectorAll('#lfPanel > *').forEach(e => { if (e.tagName === 'B') cur = e.textContent; else e.querySelectorAll('[data-lft]').forEach(c => { g[c.dataset.lft] = cur; }); }); return g; });
-    const headsOk = heads.length > 0 && heads.every(t => /^1 match$|^([02-9]|\d\d+) matches$/.test(t)), grpOk = grp.cloth === 'Armour' && grp.ring === 'Slot' && grp.trinket === 'Slot' && grp.held === 'Slot';
+    const headsOk = heads.length > 0 && heads.every(t => /^1 match$|^([02-9]|\d\d+) matches$/.test(t)), grpOk = grp.cloth === 'Armor' && grp.ring === 'Slot' && grp.trinket === 'Slot' && grp.held === 'Slot';
     headsOk && grpOk ? ok('dungeon', '/dungeons/', `boss heads say ${heads.join(', ')}; Ring, Trinket, Off-hand under Slot`) : fail('dungeon', '/dungeons/', JSON.stringify({ heads, grp }));
     ids.length === nWant && ids.every(want) && new RegExp('Cloth · Intellect: ' + nWant + ' of ' + nAll + ' items').test(sum) && /[?&]lf=-cloth-8\b/.test(pg.url()) && rwOk
       ? ok('dungeon', '/dungeons/?lf=-cloth-8', `Library, Cloth + Intellect: ${nWant} of ${nAll} drops, the address keeps it, ${rw.filter(r => r[1]).length} of ${rw.length} quest rewards fade`) : fail('dungeon', '/dungeons/', JSON.stringify({ ids, nWant, sum, url: pg.url(), rw }));
@@ -3921,7 +3921,7 @@ print(json.dumps([
     await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     const known = await until(pg, async () => /You know this recipe/.test(await txt('#hdKnown')), 6000), skw = await txt('#hdSkill');
-    cost === 2 && known && /Your skill 300: grey/.test(skw) && await pg.evaluate(() => !!document.querySelector('.hd-me'))
+    cost === 2 && known && /Your skill 300: gray/.test(skw) && await pg.evaluate(() => !!document.querySelector('.hd-me'))
       ? ok('items', '/recipe/2385', 'Brown Linen Vest: 2 reagents, known recipe ticked, your skill on the bar') : fail('items', '/recipe/2385', `reagents ${cost}, known ${known}, skill "${skw}"`);
     await pg.goto(BASE + 'item/4045', { waitUntil: 'load' });
     const up = await until(pg, async () => /(better than|big upgrade over) Soldier's Wristguards/i.test(await txt('#hdUp')), 8000);
@@ -4056,7 +4056,7 @@ print(json.dumps([
           key: (document.querySelector('#hqList .dkey') || {}).textContent || '',
           cols: document.querySelectorAll('#hqList td.sk .dk').length, hw: [...new Set([...document.querySelectorAll('#hqList td.hw span')].map(e => e.className + (e.querySelector('.wf-i') ? '+i' : '')))] };
       });
-      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /grey \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$|^hb0$/.test(c))
+      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /gray \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$|^hb0$/.test(c))
         ? ok('items', '/recipe/', `skill colours on ${sk.cols} rows, yours lit (${sk.tip}); Learn from icons ${sk.hw.join(' ')}`)
         : fail('items', '/recipe/', 'skill colours: ' + JSON.stringify(sk) + ' index rows without colours: ' + noDc.length);
     }
