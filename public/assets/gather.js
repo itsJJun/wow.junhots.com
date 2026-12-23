@@ -109,7 +109,7 @@
       '<ul class="gm-list" aria-label="' + (S.p === 'herb' ? 'Herbs' : 'Ores') + '">' + rows + '</ul>' +
       (bySkill() ? '<p class="gm-key">Dots and skills in the game\'s colours: <i style="--k:' + TCOL.or + '"></i>always a point <i style="--k:' + TCOL.ye + '"></i>usually <i style="--k:' + TCOL.gr + '"></i>sometimes <i style="--k:' + TCOL.gy + '"></i>none</p>' : '') + '</aside>' +
       '<div class="gm-main"><div class="gm-zl">' + (S.z ? '<button type="button" class="gm-back" data-z="0" title="Show both continents">&larr; Both continents</button><b>' + esc(z[0]) + '</b>'
-        : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') + '<span>' + nf(tot) + ' ' + (S.p === 'herb' ? 'herb' : 'ore') + ' spots' + (S.z ? '' : ' · click a zone') + '</span></div>' +
+        : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') + '<span>' + nf(tot) + ' ' + (S.p === 'herb' ? 'herb' : 'ore') + ' spots' + (S.z ? '' : ' · ' + (matchMedia('(pointer: coarse)').matches ? 'tap' : 'click') + ' a zone') + '</span></div>' +
       '<figure class="gm-map' + (S.z ? '' : ' world') + '" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="gm-mv"></div>' +
       MB.lookSwitch() +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +

@@ -200,8 +200,9 @@ html.ws-site[data-theme="light"] .dkb .b3, html.ws-site[data-theme="light"] .dke
   .hd-findwrap { display: none; } .hd-grid { grid-template-columns: minmax(0, 1fr); } .hd-ahl { display: none; } .hd-ahs { display: inline; } .hd-rg { grid-template-columns: 1fr; gap: 6px; } .hd-rgh { padding-top: 0; }
   .hq-tbl td.ty, .hq-tbl th:nth-child(2), .hq-tbl td.hw, .hq-tbl th:nth-child(4) { display: none; }
   .hq-tbl td.num { padding-inline: 4px; } .hq-tbl th.num button { padding-inline: 4px; } .hq-tbl td.num:last-child { padding-right: 8px; } .hq-tbl th.num:last-child button { padding-right: 8px; }   /* four columns fit a phone */
-  .hw-ph { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: -2px; } .hw-ph .wf-i { width: 14px; height: 14px; margin: 0; }
-  .dkb { width: 32px; height: 5px; } .hq-tbl td.sk .dk { flex-direction: column; align-items: flex-end; gap: 5px; } .hq-tbl td.sk .dkn { min-width: 0; } .dkey { display: flex; margin: 6px 0 0; }
+  .hq-tbl td.num:has(> .hw-ph) { position: relative; padding-left: 24px; } .hq-tbl td.num .hd-ab .ab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .hq-tbl td.num .hd-ab::before { content: '~' / ''; } .hq-tbl:has(.hw-ph) td.nm { padding-right: 2px; }
+  .hw-ph { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); display: grid; gap: 3px; } .hw-ph .wf-i { width: 14px; height: 14px; margin: 0; }
+  .dkb { width: 32px; height: 5px; } .hq-tbl td.sk .dk { flex-direction: column; align-items: flex-end; gap: 5px; } .hq-tbl td.sk .dkn { min-width: 0; width: min-content; white-space: normal; line-height: 1.25; } .dkey { display: flex; margin: 6px 0 0; }
   .hd-pbn { display: none; } .hd-pb { padding: 3px; } .hd-pb.all { padding: 3px 10px; }
   .hd-pc { width: 76px; } .hd-pc i { width: 22px; }
 }
@@ -266,7 +267,7 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 .hd-blv { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--hquiet); }
 .hd-blv b { font: 600 20px var(--head); color: var(--hgold); min-width: 26px; text-align: center; }
 .hd-blv input { width: 260px; accent-color: #d9b27a; position: relative; }
-.hd-blv input[style]::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: var(--me); width: 2px; border-radius: 1px; background: #e8c170; opacity: .7; pointer-events: none; }
+.hd-blv input[style*="--me"]::after { content: ""; position: absolute; top: -3px; bottom: -3px; left: var(--me); width: 2px; border-radius: 1px; background: #e8c170; opacity: .7; pointer-events: none; }
 .hd-bt { table-layout: fixed; } .hd-bt .c-sl { width: 84px; } .hd-bt .c-lv { width: 50px; } .hd-bt .c-src { width: 38%; } .hd-bt .c-you { width: 116px; } .hd-bt .c-pr { width: 80px; }
 .hd-bt td.src { overflow: hidden; } .hd-bnm { max-width: 100%; } .hd-bnm .hd-la span { min-width: 0; } .hd-bnm .hd-la { min-width: 0; flex: 0 1 auto; } .hd-bnm .hd-la span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hd-bnm > * { flex: none; }
 .hd-best .hq-tbl td.sl { width: 1%; white-space: nowrap; font-size: 12px; color: var(--hquiet); }
@@ -407,6 +408,7 @@ html.ws-site[data-theme="light"] .hd .hd-il.q4t { color: #7b2fb0; } html.ws-site
 html.ws-site[data-theme="light"] .hd-new { color: #2f7a3a; border-color: #2f7a3a66; }
 /* light theme: paper tones for the divider, the VENDOR tag and the empty skill bar (board 5 Dec) */
 
+html.ws-site[data-theme="light"] .hq-tbl td.pf.up, html.ws-site[data-theme="light"] .hd-ctag.mk { color: #237431; } html.ws-site[data-theme="light"] .hq-tbl td.pf.dn { color: #b0392a; } html.ws-site[data-theme="light"] .hd-lvt b { color: #8a5a1c; }
 html.ws-site[data-theme="light"] .hd-ctag.vendor { color: #8a5a1c; } html.ws-site[data-theme="light"] .hd-ctag.ah { color: #1f5fbf; }
 html.ws-site[data-theme="light"] .hd-skb { background: #e6dfcf; box-shadow: inset 0 0 0 1px #c9bea6; }
 /* phones: a small icon beside the title, the rest under it, so the header stays short */
@@ -415,7 +417,7 @@ html.ws-site[data-theme="light"] .hd-skb { background: #e6dfcf; box-shadow: inse
 }
 
 .hd-sk1 { margin: 4px 0 0; font-size: 14px; color: var(--hink); } .hd-sk1 i { font-style: normal; font-size: 12px; color: var(--hquiet); }
-.hd-ab { white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; } .hd-rows li > .hd-rt:has(.hd-ab) { flex-shrink: 0; } td .hd-ab { text-decoration: none; } .hd-lgo .coin { white-space: nowrap; }
+.hd-ab .ab { font-style: normal; } .hd-ab { white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; } .hd-rows li > .hd-rt:has(.hd-ab) { flex-shrink: 0; } td .hd-ab { text-decoration: none; } .hd-lgo .coin { white-space: nowrap; }
 /* Recipes list: the ingredients card (16 Dec). The site's tooltip frame round the recipe page's own Cost to craft. */
 .hd-rcard { position: fixed; z-index: 9990; width: 360px; max-width: calc(100vw - 16px); display: grid; gap: 8px; padding: 8px 10px 10px; pointer-events: none;
   border: 7px solid transparent; border-image: url(/assets/ui/hl-tip.png) 7 / 7px stretch; background: #0c0b0b; background-clip: border-box;   /* (padding-box let the rows under it show through the frame's clear pixels) */
@@ -442,7 +444,9 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 .hd-ctag::first-letter { text-transform: uppercase; }
 @media (max-width: 380px) { .hq-tbl td.nm { overflow-wrap: anywhere; } }
 @media (max-width: 359px) { .hq-tbl td.num, .hq-tbl th.num button { padding-inline: 2px; } .hq-tbl .hd-la { gap: 5px; } }   /* the smallest phones */
-@media (max-width: 760px) { #hqList .hd-nsb { display: block; margin-left: 0; padding-inline: 0; } .hd-ns { display: block; margin: 0 0 0 29px; } }
+@media (max-width: 899px) { #hqList .hd-nsb { display: block; margin-left: 0; padding-inline: 0; } }
+@media (min-width: 761px) and (max-width: 899px) { .hd-pbar .hd-pb:not(.all) { line-height: 1.3; } .hd-pbar .hd-pb i { display: block; } }   /* a tablet: every count under its name, not only the long ones */
+@media (max-width: 760px) { .hd-ns { display: block; margin: 0 0 0 29px; } }
 
 /* Items: Sold a day beside the price; a narrow list shows one of the two, sold a day while nothing is picked, else the item level (23 Dec) */
 .hq-tbl td.so { color: var(--hink); }

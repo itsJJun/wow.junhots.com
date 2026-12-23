@@ -597,7 +597,7 @@
   var SKC = ['or', 'ye', 'gr', 'gy'];
   // no colour data: the game files give one number for every colour (or none), so show the number, not a made-up bar (board 5 Dec)
   // a skill no source names (le, scripts/recipe_skill.py): "about 175", and the hover says why
-  function about(n, est, trainer) { return est ? '<span class="hd-ab" title="The game doesn\'t list the ' + (trainer ? 'trainer\'s skill. By ' + n + ' you can learn it.' : 'skill you learn it at. By ' + n + ' you can make it.') + '">about ' + n + '</span>' : String(n); }
+  function about(n, est, trainer) { return est ? '<span class="hd-ab" title="The game doesn\'t list the ' + (trainer ? 'trainer\'s skill. By ' + n + ' you can learn it.' : 'skill you learn it at. By ' + n + ' you can make it.') + '"><i class="ab">about </i>' + n + '</span>' : String(n); }
   // who teaches it: any trainer of the profession, or the one for its kind of engineer (h.sp, scripts/recipe_source.py)
   function anyTrainer(r) { var k = (r.how || {}).sp, p = esc(PROF[r.p] || ''); return k ? p + ' trainer for ' + esc(k) + 's' : 'Any ' + p + ' trainer'; }
   function noSkillColours(r) { var k = r.sk || []; return !k.length || (k[0] === k[1] && k[1] === k[2]); }
@@ -963,7 +963,11 @@
       var head = '<div class="hq-cnt">' + (top ? '<b' + (F.s ? '' : ' title="By how many sell a day on one auction house. Arrows and bullets stand last here: they sell by the hundred"') + '>Most traded now</b><i> · </i>' : isI && S === 'il' && !cus && F.d < 0 ? '<b>Highest item level</b><i> · </i>' : '') + '<b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') + (F.q.trim() || F.ns ? '' : ' with a known source') : (list.length === 1 ? 'recipe' : 'recipes')) +
         (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? F.q.trim() ? '' : '<button type="button" class="hq-reset hd-nsb" data-ns aria-pressed="' + !!F.ns + '" title="We know no monster, quest, vendor, recipe or chest for them, and none is on your auction house now. They may still be in the game.">' + (F.ns ? 'Hide' : 'Show') + ' items with no known source</button>' + (LATE ? '<button type="button" class="hq-reset hd-nsb" data-late>Show what is traded most now</button>' : '') : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
       if (top && HIST === undefined) { box.innerHTML = head + '<div class="ws-sk-g rw" aria-hidden="true">' + '<i></i>'.repeat(12) + '</div>'; return; }   // sold a day is on its way: no list that turns over a second later
-      if (!list.length) { box.innerHTML = head + '<p class="hq-none">Nothing matches these filters.</p>'; return; }
+      if (!list.length) {   // why, and the way back (23 Dec)
+        box.innerHTML = head + '<p class="hq-none"></p>';
+        var tq = F.q.trim().toLowerCase(), go = function (q) { return function () { if (F.p) { F.p = ''; pbar(); } document.querySelector('#hqFlt [data-reset]').click(); if (q) { F.q = q; controls(); draw(); } var f1 = document.querySelector('#hqFlt .hq-find input'); if (f1 && !matchMedia('(pointer: coarse)').matches) f1.focus(); }; };
+        wsNone(box.lastChild, { q: F.q, n: tq ? INDEX.filter(function (x) { return x.l.indexOf(tq) >= 0; }).length : 0, one: isI ? 'item' : 'recipe', many: isI ? 'items' : 'recipes', show: go(F.q), all: go('') }); return;
+      }
       var mylv = isI ? (GAME && GAME.level) || +siteChar().level || 0 : 0;
       var body = list.slice(0, shown).map(function (x) {
         if (isI) {
@@ -972,12 +976,12 @@
             '<td class="num il">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td>' + (HIST ? '<td class="num so">' + soldTxt(soldOf(x)) + '</td>' : '') + '<td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : window.wsPxPart && wsPxPart() ? '<span class="hd-nop" title="Today\'s prices aren\'t in">—</span>' : '') + '</td></tr>';
         }
         var rc = rcost(x), kn = GAME && known(x), hw = RHOW.filter(function (h) { return x.hb & h[0]; });
-        return '<tr data-r="' + x.id + '"' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) +   // phone: the learn-from icons ride on the name's last line (beside it, they made the column too wide: 16 Dec)
-          (hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span>' : '') + '</span>' +
+        return '<tr data-r="' + x.id + '"' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span>' +
           (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a></td>' +
-          '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td>' + skCell(x, GAME ? +GAME.skills[PROF[x.p]] || 0 : 0) +
+          '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td>' + skCell(x, GAME ? +GAME.skills[PROF[x.p]] || 0 : 0).replace('</td>',   // phone: the learn-from marks stand in one column beside the skill, not behind names of every length (23 Dec)
+            hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span></td>' : '</td>') +
           '<td class="hw">' + (hw.map(function (h) { return '<span class="hb' + h[0] + '">' + hwIc(h[0]) + h[1] + '</span>'; }).join('') || '<span class="hb0">' + (x.hb & 16 ? 'Reputation' : 'Not known yet') + '</span>') + '</td>' +
-          '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[2] ? ' may" title="It may not sell: hardly any sales recorded lately' : rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';
+          '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[2] ? ' may" title="It may not sell: hardly any sales recorded lately' : Math.abs(rc[1]) < .5 ? '' : rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (Math.abs(rc[1]) < .5 ? '' : rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';
       }).join('');
       box.innerHTML = head + '<table' + (isI && HIST && !(cus && S !== 'so') ? ' class="by-so"' : '') + '><thead><tr>' + (isI ? th('n', 'Item') + th('ty', 'Type') + th('il', 'Item level', 'num il') + th('rl', 'Needs', 'num rq') + (HIST ? th('so', 'Sold a day', 'num so') : '') + th('pr', 'Price now', 'num')
         : th('n', 'Recipe') + th('p', F.p ? 'Kind' : 'Profession') + th('sk', 'Skill', 'num') + '<th>Learn from</th>' + th('co', 'Cost now', 'num') + th('pf', 'Profit', 'num')) + '</tr></thead><tbody>' + body + '</tbody></table>' +

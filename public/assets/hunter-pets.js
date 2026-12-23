@@ -158,7 +158,7 @@
     return '<div class="rr-body"><aside class="rr-side">' +
       '<label class="rr-zsel"><span>Zone</span><select aria-label="Zone">' + opts + '</select></label>' +
       '<input class="rr-q" type="search" placeholder="Find a beast or an ability, any zone" aria-label="Find a beast or an ability" value="' + esc(S.q) + '">' +
-      (found ? '<p class="rr-cap">' + (found.length ? found.length + ' found' : 'Nothing found') + '</p><ul class="rr-list">' + found.slice(0, 80).map(function (b) { return row(b, true); }).join('') + '</ul>'
+      (found ? '<p class="rr-cap">' + (found.length ? found.length + ' found' : 'No beast or ability named like “' + esc(S.q.trim()) + '”.') + '</p><ul class="rr-list">' + found.slice(0, 80).map(function (b) { return row(b, true); }).join('') + '</ul>'
         : '<ul class="rr-list">' + (list.length ? list.map(function (b) { return row(b); }).join('') : '<li class="rr-empty">No ' + (S.fam ? esc(FAM[S.fam][1]).toLowerCase() + ' ' : '') + 'beasts here.</li>') + '</ul>') +
       '</aside><div class="rr-main"><div class="rr-zl"><b>' + esc(z[0]) + '</b><span>' + list.length + (list.length === 1 ? ' beast' : ' beasts') + ' · levels ' + z[2] + '–' + z[3] + '</span></div>' +
       '<figure class="rr-map' + (hasMap(S.z) ? '' : ' grid') + '" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="rr-mv"></div>' +

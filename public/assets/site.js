@@ -525,6 +525,14 @@
   ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (n) {
     addEventListener(n, function h(e) { if (n === 'scroll' && document.documentElement.scrollTop < 8) return; touched = true; removeEventListener(n, h, true); }, { capture: true, passive: true });
   });
+  // A list with nothing in it says why and offers the way back (23 Dec). o: q = what was typed, n = how many match it without the filters,
+  // one / many = "item" / "items", like = "named like", show = drop the filters but keep the search, all = clear everything
+  window.wsNone = function (el, o) {
+    var q = (o.q || '').trim(), n = q ? o.n || 0 : 0, b = function (t) { return ' <button type="button" class="ws-lk">' + t + '</button>'; }, Q = ' ' + (o.like || 'named like') + ' “' + esc(q) + '”.';
+    el.classList.add('ws-none'); el.setAttribute('role', 'status');
+    el.innerHTML = n ? 'Your filters hide ' + n.toLocaleString('en-US') + ' ' + (n === 1 ? o.one : o.many) + Q + b(n === 1 ? 'Show it' : 'Show them') : q ? 'No ' + o.one + Q + b('Show everything') : 'Nothing matches these filters.' + b('Show everything');
+    el.lastChild.onclick = n ? o.show : o.all;
+  };
   window.wsNoPx = function (draw, calm) { pxPart = draw; pxCalm = !!calm; var x = prices(house()); if (x.st === 'off' || (x.st === 'wait' && x.slow)) pxShow(x); };
   function whole(t) {   // a cut answer is no answer
     var head = /^#\d+,\d+(?:,(\d+))?/.exec(t || ''), n = head ? (t.match(/\ni,/g) || []).length : 0;
@@ -1708,4 +1716,32 @@
     });
   }
   document.addEventListener('mouseover', fit); document.addEventListener('focusin', fit); document.addEventListener('click', fit);
+})();
+// "Back" lands where you were (23 Dec). The lists are drawn after the page has loaded, so the browser put you back near the top.
+// Kept for this tab only: the link you followed and how high it stood, else the scroll. The Level route has its own.
+(function () {
+  if (location.pathname.indexOf('/level-route') === 0) return;
+  var K = function () { return 'ws-back:' + location.pathname + location.search + location.hash; }, link = null, more = 0;
+  var same = function (h) { return [].filter.call(document.querySelectorAll('a[href]'), function (a) { return a.getAttribute('href') === h; }); };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]'); if (e.target.closest && e.target.closest('.hq-more[data-more]')) more++;
+    if (a && !a.closest('nav, .ws-side')) { var h = a.getAttribute('href'); link = { h: h, i: same(h).indexOf(a), t: Math.round(a.getBoundingClientRect().top) }; }
+  }, true);
+  addEventListener('pagehide', function () {
+    try { if (scrollY > 40) sessionStorage.setItem(K(), JSON.stringify({ y: Math.round(scrollY), l: link, m: more })); else sessionStorage.removeItem(K()); } catch (e) {}
+  });
+  addEventListener('pageshow', function (e) { if (e.persisted) link = null; });
+  var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}, was = null;
+  if (nav.type !== 'back_forward') return;
+  try { was = JSON.parse(sessionStorage.getItem(K())); } catch (e) {} if (!was) return;
+  var t0 = Date.now(), at = 0, off = false, stop = function () { off = true; };
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (n) { addEventListener(n, stop, { once: true, passive: true }); });
+  (function go() {
+    var now = Date.now(); if (off || now - t0 > 9000 || (at && now - at > 2500)) return;
+    var l = was.l, a = l && l.t > -50 && l.t < innerHeight + 50 && same(l.h)[l.i], d;
+    if (more < was.m) { var b = document.querySelector('.hq-more[data-more]'); if (b) b.click(); }
+    if (a && a.getClientRects().length) { d = Math.round(a.getBoundingClientRect().top) - l.t; if (d) scrollBy({ top: d, behavior: 'instant' }); if (!at) at = now; }
+    else if ((!l || now - t0 > 5000) && document.documentElement.scrollHeight >= was.y + innerHeight) { if (Math.abs(scrollY - was.y) > 1) scrollTo({ top: was.y, behavior: 'instant' }); if (!at) at = now; }
+    setTimeout(go, at ? 120 : 60);
+  })();
 })();

@@ -136,5 +136,22 @@
     box.hidden = true; document.documentElement.style.overflow = back || '';
     if (!nav && last && last.focus) last.focus();
   }
-  window.WSSEARCH = { open: open, close: close };
+  // the page that wasn't found (/404.html, 23 Dec): up to eight pages named like the words of its address, the whole name first, then its longest word
+  function near(text, max) {
+    var t = String(text || '').toLowerCase().trim(); if (!t) return Promise.resolve('');
+    return Promise.all([load(), loadDb()]).then(function () {
+      var tries = [t].concat(t.split(/\s+/).filter(function (w) { return w.length > 3; }).sort(function (a, b) { return b.length - a.length; })), fac = myFac();
+      for (var i = 0; i < tries.length; i++) {
+        var w = tries[i], l = [[tools(), 't'], [DUN, 'd'], [ITEMS, 'i'], [QUESTS, 'q'], [RECS, 'r'], [ZONES, 'z']].reduce(function (o, g, k) {
+          return o.concat(find(g[0], w, max, g[1] === 'q' ? function (a, b) { return (fac && a.f && a.f !== fac) - (fac && b.f && b.f !== fac) || a.lv - b.lv; } : g[1] === 'i' ? function (a, b) { return b.q - a.q; } : null).map(function (x) { return [score(x, w), k, x, g[1]]; })); }, []);
+        // seven quests of one name = one line that opens the list
+        var many = {}; l.forEach(function (r) { if (r[3] === 'q') many[r[2].l] = (many[r[2].l] || 0) + 1; });
+        l = l.filter(function (r) { var n = r[3] === 'q' ? many[r[2].l] : 1; if (n > 1) { many[r[2].l] = 0; r[2] = { n: r[2].n, l: r[2].l, h: '/quest/?q=' + encodeURIComponent(r[2].l), c: n }; } return n; });
+        if (l.length) return l.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).slice(0, max).map(function (r) {
+          var x = r[2], k = r[3]; return row(x, k, w, { t: 'Tool', d: 'Dungeon · level ' + x.lo + '–' + x.hi, i: 'Item' + (x.il ? ' · level ' + x.il : ''), q: x.c ? x.c + ' quests' : 'Quest' + (x.lv ? ' · level ' + x.lv : ''), z: 'Quests of this zone', r: 'Recipe · ' + esc(PROFN[x.p] || '') + ' ' + x.sk }[k]); }).join('');
+      }
+      return '';
+    });
+  }
+  window.WSSEARCH = { open: open, close: close, near: near };
 })();
