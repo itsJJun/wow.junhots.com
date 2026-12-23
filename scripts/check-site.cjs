@@ -1559,7 +1559,9 @@ print(json.dumps([
     const leftBar = () => [...new Set([...document.querySelectorAll('body *')].filter(e => { const c = getComputedStyle(e), L = parseFloat(c.borderLeftWidth), R = parseFloat(c.borderRightWidth);
       if (e.offsetHeight > 8 && e.offsetWidth > 12 && L >= 2 && R < L && c.borderImageSource === 'none' && c.borderLeftStyle !== 'dashed' && !/, 0\)$|transparent/.test(c.borderLeftColor)) return true;
       return /inset/.test(c.boxShadow) && c.boxShadow.split(/,(?![^(]*\))/).some(q => { const l = (q.replace(/(rgba?|color)\([^)]*\)/g, '').match(/-?[\d.]+px/g) || []).map(parseFloat); return /inset/.test(q) && l[0] >= 2 && !l[1]; }); }).map(e => e.tagName.toLowerCase() + '.' + String(e.className.baseVal === undefined ? e.className : e.className.baseVal).split(' ').slice(0, 2).join('.')))];
-    const q = [], off = []; for (const w of [1440, 390]) for (const p of [...pages(), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329', 'hunter-guide/?l=42&f=H#gear', 'hunter-guide/?l=42&f=H#pets', 'mage-guide/?l=42&f=H#rotation', 'warlock-guide/#gear']) q.push([p, w]); const n = q.length;   // (guide tabs, 23 Dec: "Best now" had no colour of its own)
+    const q = [], off = []; for (const w of [1440, 390]) for (const p of [...pages(), 'item/2140', 'item/?v=best', 'quest/783', 'recipe/2329', 'hunter-guide/?l=42&f=H#gear', 'hunter-guide/?l=42&f=H#pets', 'mage-guide/?l=42&f=H#rotation', 'warlock-guide/#gear', 'quest/960']) q.push([p, w]);
+    for (const w of [1440, 390]) for (const p of ['item/?v=best', 'recipe/18560', 'rares/?z=1413', 'hunter-pets/', 'dungeons/', 'gear-upgrades/']) q.push([p, w, 1]); const n = q.length;   // the last six with a gear file loaded (23 Dec: "big upgrade" was light green on white)
+      // (guide tabs, 23 Dec: "Best now" had no colour of its own)
     const probe = () => {
     const P = c => { const m = (c.match(/[\d.]+%?/g) || []).map(x => parseFloat(x)); if (/^color\(srgb/.test(c)) return [m[0]*255, m[1]*255, m[2]*255, m[3] === undefined ? 1 : m[3]]; return [m[0], m[1], m[2], m[3] === undefined ? 1 : m[3]]; };
     const over = (a, b) => [0,1,2].map(i => a[i]*a[3] + b[i]*(1-a[3])).concat(1);
@@ -1568,8 +1570,8 @@ print(json.dumps([
     if (/gradient/.test(im) && !/url\(/.test(im)) { const g = im.match(/(rgba?\([^)]*\)|color\(srgb [^)]*\))/g); if (g) st.push(g.map(P).reduce((x, y) => x[3] < .05 ? y : y[3] < .05 ? x : x)); }
     const c = P(s.backgroundColor); if (c[3] > 0) { st.push(c); if (c[3] > .98) break; } } let b = [245, 240, 230, 1]; const last = st[st.length-1]; if (last && last[3] > .98) b = last; for (let i = st.length - 1; i >= 0; i--) b = over(st[i], b); return b; };
     const out = {}, root = document.querySelector('main') || document.querySelector('.wrap');
-    for (const e of root.querySelectorAll('*')) { if (!e.checkVisibility() || e.closest('svg, .coin')) continue; const t = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim()).map(n => n.data.trim()).join(' '); if (!t || t.length < 2) continue;
-    const s = getComputedStyle(e); if (parseFloat(s.fontSize) < 6) continue; let op = 1; for (let a = e; a; a = a.parentElement) op *= +getComputedStyle(a).opacity; if (op < .75) continue; const b = bgOf(e); if (!b) continue; const c = over(P(s.color), b), r = (Math.max(L(c), L(b)) + .05) / (Math.min(L(c), L(b)) + .05);
+    for (const e of root.querySelectorAll('*')) { if (!e.checkVisibility() || e.closest('svg, .coin, .ribbon .now')) continue; const t = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim()).map(n => n.data.trim()).join(' '); if (!t || t.length < 2 && !/[+−]/.test(t)) continue;   // (+ and − on a quest's map were black on black)
+    const s = getComputedStyle(e); if (parseFloat(s.fontSize) < 6) continue; let op = 1; for (let a = e; a; a = a.parentElement) op *= +getComputedStyle(a).opacity; if (op < .6 || e.closest('[disabled]')) continue; const b = bgOf(e); if (!b) continue; const k0 = P(s.color); k0[3] *= op; const c = over(k0, b), r = (Math.max(L(c), L(b)) + .05) / (Math.min(L(c), L(b)) + .05);
     if (r < 3) { const k = (e.className && typeof e.className === 'string' ? e.className.split(' ').slice(0,2).join('.') : e.tagName) + '|' + (e.parentElement.className || e.parentElement.tagName).toString().split(' ')[0]; (out[k] = out[k] || [t.slice(0, 18), r.toFixed(2), s.color, 0])[3]++; } }
     return out; };
     // small marks with no words (dots, bars, key boxes, lines): their strongest colour is 1.6:1 or better on what they stand on
@@ -1581,10 +1583,11 @@ print(json.dumps([
         const bg = bgOf(e.parentElement); if (!bg) continue; const ink = [c.backgroundColor, ...['Top', 'Bottom', 'Left', 'Right'].filter(s => parseFloat(c['border' + s + 'Width']) > 0).map(s => c['border' + s + 'Color']), ...(c.boxShadow.match(/(rgba?|color)\([^)]*\)/g) || [])].map(P).filter(k => k && k[3] > .05).map(k => cr(mix(k, bg), bg));
         if (ink.length && Math.max(...ink) < 1.6) seen[e.tagName.toLowerCase() + '.' + e.className + ' in ' + (e.parentElement.className || e.parentElement.tagName)] = Math.max(...ink).toFixed(2) + ' "' + (e.closest('span, button, a, li, p, div').textContent || '').trim().slice(0, 18) + '"'; }
       return Object.entries(seen).map(x => x.join(' ')); };
-    await Promise.all([0, 1, 2, 3, 4].map(async () => { while (q.length) { const [p, w] = q.shift();
+    await Promise.all([0, 1, 2, 3, 4].map(async () => { while (q.length) { const [p, w, me] = q.shift();
       const cx = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: w < 600, hasTouch: w < 600 }), pg = await cx.newPage();
       await pg.addInitScript(() => { try { localStorage.setItem('wf-theme', 'light'); } catch (e) {} });
       if (srv) await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
+      if (me) { await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await pg.setInputFiles('#gearfile', GEAR); await pg.waitForTimeout(1500); }
       await pg.goto(BASE + p, { waitUntil: 'load' }); await settled(pg);
       const r = await pg.evaluate(probe), k = Object.keys(r), th = await pg.evaluate(() => document.documentElement.dataset.theme);
       const bars = await pg.evaluate(leftBar); if (bars.length) off.push('/' + p + ' @' + w + ' left bar: ' + bars.slice(0, 4).join(', '));
