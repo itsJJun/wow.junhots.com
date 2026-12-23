@@ -4298,6 +4298,11 @@ print(json.dumps([
         await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get')), 8000);
         P[i] = want.test(await pg.evaluate(() => { const t = document.body.textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
       g.status === 0 && Object.values(P).every(Boolean) ? ok('search', '/item/', 'fish say where, the Fishing it takes, the season and the time of day') : fail('search', '/item/', 'where fish are: ' + (g.stdout || g.stderr).trim().split('\n').pop() + ' ' + JSON.stringify(P)); }
+    // green gear any monster of its level drops says so (23 Dec: 893 of it, most of the green armor on the auction house, had no source)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'world_drops.py'), '--check'], { encoding: 'utf8' });
+      await pg.goto(BASE + 'item/14123/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq.hd .hq-srcs')), 8000);
+      const t = await pg.evaluate(() => (document.querySelector('.hd-intro') || { textContent: '' }).textContent);
+      g.status === 0 && /^World drop: any of \d+ monsters, level \d+–\d+, at a small chance\. Which monsters drop it comes from Classic/.test(t) ? ok('search', '/item/14123/', t.slice(0, 70)) : fail('search', '/item/14123/', 'a world drop: ' + g.stdout.trim().split('\n').pop() + ' ' + t); }
     // writs, crates, camping things and conjured food say where they come from (23 Dec: the most listed things without a source)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'made_source.py'), '--check'], { encoding: 'utf8' }), P = {};
       for (const [i, want] of [[279967, /Made from\s*Fishing 20.*Raw Brilliant Smallfish\s*×1.*Camping 101: Fishing/], [279966, /Made from\s*Fishing 300.*Simple Wood\s*×5/], [264132, /Comes in\s*Sealed Artisan's Writ\s*What it's for\s*Starts a quest/], [248713, /Waylaid Crate.*Fill it with one of these.*Thorium Tube\s*×2/], [8078, /Conjured by a mage\s*Conjure Water\s*from mage level 50/], [262890, /^$/]]) {
