@@ -53,7 +53,11 @@ def check_items(tmp):
     with contextlib.redirect_stdout(io.StringIO()): best_gear.write(GDB, d)
     old = [n for n in ('g', 'roll', 'gx', 'best') if open(os.path.join(d, 'item/data/%s.json' % n)).read() != open(os.path.join(PUB, 'item/data/%s.json' % n)).read()]
     if old: fails.append('data: the picks\' items are older than the item list (public/item/data/%s.json): run python3 scripts/best_gear.py' % '.json, '.join(old))
-    else: print("data: the picks are made from today's item list (%d items)" % len(GDB['items']))
+    # (ranks you hand in for the next: only the last is a pick, two of them stood in the two trinket slots, 23 Dec)
+    ids, name = json.load(open(os.path.join(PUB, 'item/data/g.json')))['i'], {str(g['i']): g['n'] for g in GDB['items']}
+    ranks = sorted(name[i] for i in ids if 'Insignia Rank' in name.get(i, ''))
+    if ranks != ['Frostwolf Insignia Rank 6', 'Stormpike Insignia Rank 6']: fails.append('data: ranks of the Insignia in the picks: %s' % ranks)
+    if not old: print("data: the picks are made from today's item list (%d items)" % len(GDB['items']))
 
 def check_data(tmp):
     files, want = zip_files(), build(tmp)

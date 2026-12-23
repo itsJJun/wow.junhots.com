@@ -34,10 +34,19 @@ def main():
             if not w: continue
             T['W'].setdefault(cls, {}).setdefault(spec, {})[up] = dict(w=w, behind=r['short'], other=rep); n += 1
             if h: T['W'][cls][spec][up]['hands'] = h['loss'] + h['other']
+    for f in sorted(glob.glob(os.path.join(os.environ['OW_OUT'], 'tune_*_*.json'))):   # (tune.py's, where learn.py didn't go)
+        cls, spec = os.path.basename(f)[5:-5].split('_'); lf = f.replace('/tune_', '/learn_'); done = json.load(open(lf)) if os.path.exists(lf) else {}
+        for up, r in json.load(open(f)).items():
+            if up not in done and r.get('w'): T['W'].setdefault(cls, {}).setdefault(spec, {})[up] = {'w': r['w']}; n += 1
+    for f in sorted(glob.glob(os.path.join(os.environ['OW_OUT'], 'rival_*_*.json'))):   # (rival.py: another list was faster there)
+        cls, spec = os.path.basename(f)[6:-5].split('_')
+        for up, r in json.load(open(f)).items():
+            if r['which'] == 'as it was': continue
+            x = T['W'].setdefault(cls, {}).setdefault(spec, {}).setdefault(up, {}); x['w'] = r['w']; x['rival'] = r['at']; n += 1
     T = {'why': 'Weights tuned on whole sets of gear in the leveling sim (tune.py, learn.py; tuned.py wrote this). README "Tuned weights".',
          'date': datetime.date.today().isoformat(), 'commit': own['meta'].get('commit', ''), 'W': T['W']}
     json.dump(T, open(FILE, 'w'), indent=1)
-    own['W'] = OW.hold(OW.tuned(own['W']))
+    own['W'] = OW.effects(OW.hold(OW.tuned(own['W'])))
     own['meta']['tuned'] = T['date']
     json.dump(own, open(os.path.join(WM, 'own_weights.json'), 'w'), indent=1)
     print('%d brackets from this run; tuned.json holds %d' % (n, sum(len(b) for s in T['W'].values() for b in s.values())))

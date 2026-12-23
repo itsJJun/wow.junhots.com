@@ -121,8 +121,10 @@ def item_ways(GDB, g, pl):
 
 
 def scored(g):
-    """In the Best gear pool: fixed stats (a random-suffix item has none until it drops, so no list can pick it)."""
-    return not g.get('x') and bool(g.get('st') or g.get('w'))
+    """In the Best gear pool: fixed stats (a random-suffix item has none until it drops, so no list can pick it), and not a rank
+    you hand in for the next (Stormpike and Frostwolf Insignia: two ranks stood in the two trinket slots, 23 Dec)."""
+    return not g.get('x') and bool(g.get('st') or g.get('w')) and not OLD_RANK.search(g.get('n') or '')
+OLD_RANK = re.compile(r'Insignia Rank [1-5]$')
 
 
 def pool(GDB):

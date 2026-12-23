@@ -135,8 +135,10 @@ def judge(C, L, chosen):
         if slot == 'wand': wand = x['w'][0]; slot = None
         if slot is None:
             for k, v in st.items(): g[k] = g.get(k, 0) + v
-        else: wpn[slot] = (x['i'], st, kind)
-    g = {k: (round(v * 2) / 2 if k in gen.PSEUDO else round(v)) for k, v in g.items() if k in gen.STAT or k in gen.PSEUDO}
+        else:
+            if 'hp5' in st: g['hp5'] = g.get('hp5', 0) + st.pop('hp5')   # (no engine stat: kph1 adds it)
+            wpn[slot] = (x['i'], st, kind)
+    g = {k: (round(v * 2) / 2 if k in gen.PSEUDO else round(v)) for k, v in g.items() if k in gen.STAT or k in gen.PSEUDO or k in gen.OWN}
     g = {k: v for k, v in g.items() if v}
     tal = runner.talents_at(C['talents'], C['main'], L)
     k, _ = gen.kph(C, L, g, wpn, tal, wand=wand if C.get('wand') else 0.0)
