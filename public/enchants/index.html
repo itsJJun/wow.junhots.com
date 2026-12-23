@@ -780,7 +780,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <div class="shead"><h2>Best enchant per slot</h2><span class="muted small">What a class wants at a level (Forever Leveling BiS weights, mats within that level's budget)</span></div>
     <div class="panel">
       <div class="filters" style="margin:0">
-        <select id="bisClass"></select><select id="bisSpec"></select>
+        <select id="bisClass" aria-label="Class"></select><select id="bisSpec" aria-label="Spec"></select>
         <label class="small muted">Level <input type="number" id="bisLvl" min="10" max="60" value="30" style="width:56px"></label>
       </div>
       <div class="bis" id="bisOut"></div>
@@ -1225,7 +1225,7 @@ function card(e, r, i) {
   const fc = fcost(e), have = isHave(e);
   return `<div class="card${have ? ' have' : ''}">${i === 1 && e.learn <= S.skill ? '<span class="hl-tag learn hl-corner">Learn first</span>' : ''}
     <span class="rank">${i}</span><img class="ic lg" src="${ICONS[SLOT[e.cat][1]]}" alt=""><span class="nm" title="${esc(e.n)}">${esc(e.n)}</span>
-      ${known(e) ? '<span class="kn-chip havebox" title="From your recipe file">Known</span>' : `<label class="havebox"><input type="checkbox" data-have="${e.id}" ${have ? 'checked' : ''}>I have it</label>`}
+      ${known(e) ? '<span class="kn-chip havebox" title="From your recipe file">Known</span>' : `<label class="havebox"><input type="checkbox" data-have="${e.id}" aria-label="I have ${e.full}" ${have ? 'checked' : ''}>I have it</label>`}
     <div class="el meter"><b>${pctTxt(r)}</b><span class="muted">of requests</span><span class="tr"><i style="width:${Math.min(100, r.pct * 8)}%"></i></span>${e.new ? '<span class="chip new">New in Forever</span>' : ''}</div>
     <div class="el facts">${skillChip(e)}${ENG.hard(e) ? '<span class="chip hard">Hard to get</span>' : ''}<span class="ell"><span class="muted">Formula:</span> ${sellerTag(e, fc.html)}</span></div>
     <div class="el facts"><span class="ell"><span class="muted">Mats:</span> ${part() ? dash : money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
@@ -1288,7 +1288,7 @@ function row(e) {
       <td class="wh">${srcHtml(e)}</td><td class="fc">${fcost(e).html}</td>
       <td class="num mt" title="${esc(mats)}">${part() ? dash : money(e.cost) + (e.est ? '<span class="muted">*</span>' : '')}<div class="mats">${esc(mats)}</div></td>
       <td class="num rq">${r ? pctTxt(r) : '<span class="muted">·</span>'}</td>
-      <td class="hm">${known(e) ? '<span class="kn-chip" title="From your recipe file">Known</span>' : `<input type="checkbox" data-have="${e.id}" ${have ? 'checked' : ''}>`}${MACRO.slotOf(e.full) ? ` <button class="mac" data-mac="${e.id}" title="Copy trade-window macro">Macro</button>` : ''}</td></tr>`;
+      <td class="hm">${known(e) ? '<span class="kn-chip" title="From your recipe file">Known</span>' : `<input type="checkbox" data-have="${e.id}" aria-label="I have ${e.full}" ${have ? 'checked' : ''}>`}${MACRO.slotOf(e.full) ? ` <button class="mac" data-mac="${e.id}" title="Copy trade-window macro">Macro</button>` : ''}</td></tr>`;
   }
 }
 function renderPop() {
