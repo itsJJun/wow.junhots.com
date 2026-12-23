@@ -953,7 +953,11 @@ def build_ah():
 
 
 def build_404():
-    body = page_head('/assets/icons/inv_misc_map08.webp', 'Page not found', 'That page does not exist (any more). <a href="/">Go to all tools</a>.')
+    body = page_head('/assets/icons/inv_misc_map08.webp', 'Page not found', 'That page does not exist (any more). <button type="button" class="ws-lk" data-ws-search>Search the site</button> or <a href="/">go to all tools</a>.')
+    old = os.path.join(PUB, '404.html')   # "Did you mean" and its script (23 Dec) are kept as they stand in the page
+    if os.path.exists(old):
+        m = re.search(r'<section class="nf".*?</section>.*?</script>.*?</script>', open(old, encoding='utf-8').read(), re.S)
+        body += '\n' + m.group(0) if m else ''
     open(os.path.join(PUB, '404.html'), 'w', encoding='utf-8').write(
         own_page('/404', 'Page not found · jjWoW', 'Page not found.', body, noindex=True))
 

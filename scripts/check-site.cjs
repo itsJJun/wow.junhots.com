@@ -90,7 +90,7 @@ function serve() {
       let f = path.join(ROOT, p);
       if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
       if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
-      if (!fs.existsSync(f)) { rsp.writeHead(404); return rsp.end('not found'); }
+      if (!fs.existsSync(f)) { const pg = !path.extname(p) && !p.startsWith('/api/'); rsp.writeHead(404, pg ? { 'content-type': 'text/html' } : {}); return rsp.end(pg ? fs.readFileSync(path.join(ROOT, '404.html')) : 'not found'); }   // a page: the site's own 404 page, as the Worker does
       rsp.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
       fs.createReadStream(f).pipe(rsp);
     });
@@ -5425,6 +5425,16 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     try { await pg.waitForFunction(v => Math.abs(scrollY - v) < 60, q.y, { timeout: 9000 }); await pg.waitForTimeout(700); } catch (e) {} y = await pg.evaluate(() => Math.round(scrollY));
     Math.abs(y - q.y) < 60 ? ok('back', '/' + p + ' @' + w, 'to ' + q.h.slice(0, 40) + ' and back: ' + q.y + ' px down, as before') : fail('back', '/' + p + ' @' + w, 'left at ' + q.y + ' px, came back at ' + y); await pg.context().close();
   }
+
+  // ---- lost: a wrong address isn't a dead end (23 Dec: "Page not found" and nothing else; old dungeon addresses open the dungeon) ----
+  console.log('lost: the page that was not found helps on');
+  { const pg = await newPage(); const near = () => pg.evaluate(() => { const s = document.getElementById('nf'); return s && !s.hidden ? [...s.querySelectorAll('a')].map(a => a.querySelector('b').textContent + ' > ' + a.getAttribute('href')) : []; });
+    for (const [p, want] of [['item/arcanite-reaper', /^Arcanite Reaper > \/item\/\d+\//], ['craft-finder', /^Craft finder > \/tailoring-finder\/$/], ['quest/the-defias-brotherhood', /^The Defias Brotherhood > \/quest\/\?q=the%20defias%20brotherhood$/]]) {
+      const r = await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, async () => (await near()).length > 0, 10000); const l = await near();
+      r.status() === 404 && l.length && l.length <= 8 && l.some(x => want.test(x)) && want.test(l[0]) ? ok('lost', '/' + p, 'did you mean ' + l.slice(0, 2).join(', ')) : fail('lost', '/' + p, r.status() + ' ' + JSON.stringify(l.slice(0, 4)));
+    }
+    await pg.goto(BASE + 'dungeons/ragefire-chasm/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => location.hash === '#ragefire-chasm' && /Ragefire/.test(document.body.innerText)), 8000);
+    const u = await pg.evaluate(() => location.pathname + location.hash); u === '/dungeons/#ragefire-chasm' ? ok('lost', '/dungeons/ragefire-chasm/', 'opens the dungeon') : fail('lost', '/dungeons/ragefire-chasm/', 'ended at ' + u); await pg.context().close(); }
 
   // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
   console.log('none: a search that finds nothing helps on');
