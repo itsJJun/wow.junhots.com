@@ -3082,9 +3082,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (sd0 && rb0.i < R.n0 || !stepsOf(rb0).every(function (s) { return s.t === 'do' && tq[s.q] && !inLogDone(s); })) break; here = jb; }   // (a route line behind lines you did: it comes again ahead, before the hand-in)
     }
     // (the jj Guide's own place, from the same /reload: you go on from the line it has you on in game, or from the first
-    // one after it you haven't done. 23 Dec, simulated players: the page's guess stood up to 98 stops behind the Guide)
+    // one after it you haven't done; a row can hold several lines, pickups at one person. 23 Dec, simulated players: the page's guess stood up to 98 stops behind the Guide)
     if (SYNC && SYNC.at != null) for (var ga = 0; ga < rows.length; ga++) { var gr = rows[ga];
-      if (gr.i >= SYNC.at && gr.i < R.n0 && (gr.k === 'step' && gr.s.t !== 'note' && !rdRow(gr) || gr.k === 'fp') && !isDone(gr)) { here = ga; break; } }
+      if ((gr.i >= SYNC.at || (gr.more || []).some(function (m) { return m.i === SYNC.at; })) && gr.i < R.n0 && (gr.k === 'step' && gr.s.t !== 'note' && !rdRow(gr) || gr.k === 'fp') && !isDone(gr)) { here = ga; break; } }
     hereStop = null;
     for (var i = 0; i < stops.length && !hereStop; i++) if (stops[i].rows.some(function (r) { return r.n >= here; })) hereStop = stops[i];
     catchUp(L, win);
