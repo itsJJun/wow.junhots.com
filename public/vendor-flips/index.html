@@ -1014,7 +1014,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const tiny = !!S.tiny, F = flips(), keep = f => tiny || f.gain >= MIN;
     $('tiny').checked = tiny;
     const d = new Date(P.scan * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-    $('src').innerHTML = 'Prices: ' + (P.name === 'built in' || /site scan/i.test(P.name) ? 'Horde auction house, ' : 'your scan, ') + esc(d) + (window.wfStale ? wfStale(P.scan, 2, 'This scan is') : '');
+    $('src').innerHTML = 'Prices: ' + (P.name === 'built in' ? 'Horde auction house, ' : /site scan/i.test(P.name) ? esc(window.wsSiteName ? wsSiteName() : 'Horde auction house') + ', ' : 'your scan, ') + esc(d) + (window.wfStale ? wfStale(P.scan, 2, 'This scan is') : '');
     // professions with flips
     const counts = {}; F.craft.filter(keep).forEach(f => { counts[f.prof] = (counts[f.prof] || 0) + 1; });
     if (S.prof && !counts[S.prof]) S.prof = '';

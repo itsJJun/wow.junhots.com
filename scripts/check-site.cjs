@@ -1386,26 +1386,28 @@ print(json.dumps([
   {
     const now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'farm-finder/data/mobs.json'), 'utf8'));
     const open = D.m.filter(m => !(m[9] & 4) && !D.z[m[4]][2] && m[6] === 0), many = open.find(m => m[5] > 9 && m[7].some(d => d[0] === 2589)), one = open.find(m => m[1] === 'Ruklar the Trapper');
-    const hist = (id, up, p, reg) => 'h,' + id + ',' + [5, 4, 3, 2, 1, 0].map(k => [day - k, p, p, up, 0, 0, 5].concat(k || !reg ? [] : [reg, reg]).join(':')).join(';');
+    const hist = (id, up, p, reg, sold = 5) => 'h,' + id + ',' + [5, 4, 3, 2, 1, 0].map(k => [day - k, p, p, up, 0, 0, sold].concat(k || !reg ? [] : [reg, reg]).join(':')).join(';');
     const run = async reg => {
       const pg = await newPage();
-      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,4', 'i,2589,20,25000,400', 'i,4656,50100,1,1', 'i,2592,60,9000,200', 'i,16252,4000000,20,20'].join('\n') }));
-      await pg.route(/\/api\/blizhs?[?/]/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,3', hist(2589, 25000, 20, 24), hist(4656, 1, 50100, reg), hist(2592, 9000, 60, 70), hist(16252, 20, 4000000, 4000000)].join('\n') }));
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,5', 'i,3335,36100,20,20', 'i,2589,20,25000,400', 'i,4656,50100,1,1', 'i,2592,60,9000,200', 'i,16252,4000000,20,20'].join('\n') }));
+      await pg.route(/\/api\/blizhs?[?/]/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,4', hist(3335, 20, 36100, 36100, 1), hist(2589, 25000, 20, 24), hist(4656, 1, 50100, reg), hist(2592, 9000, 60, 70), hist(16252, 20, 4000000, 4000000)].join('\n') }));
       await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Prices:/.test(document.getElementById('src').textContent)), 15000);
       const look = () => pg.evaluate(() => { const R = [...document.querySelectorAll('#rows tr.mob')], b = document.querySelector('#answer b'); return { ans: document.getElementById('answer').textContent.trim(), pick: b && b.textContent, first: R[0] && R[0].querySelector('.mn').textContent, pk: R[0] && R[0].querySelector('td.pk .coin').textContent.replace(/\s+/g, ' '), line: document.getElementById('answer').getBoundingClientRect().height < 30, luck: R.slice(0, 20).filter(e => e.querySelector('.luck')).length }; });
       const a0 = await look();
       await pg.fill('#q', 'Scarlet Spellbinder'); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length === 1), 4000);
       const note = await pg.evaluate(() => { const e = document.querySelector('#rows .luck'); return e ? e.textContent + ': ' + e.title : ''; });
+      await pg.fill('#q', 'Tirisfal Farmhand'); await until(pg, () => pg.evaluate(() => /Farmhand/.test(document.querySelector('#rows tr.mob').textContent)), 4000);
+      const few = await pg.evaluate(() => { const e = document.querySelector('#rows .luck'); return e ? e.textContent + ': ' + e.title : ''; });   // a thing one person a day buys is no steady gold
       await pg.fill('#q', 'Ruklar'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows .empty')), 4000); const off = await pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length);
       await pg.click('#chips [data-c="rare"]'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows tr.mob')), 4000);
       const tag = await pg.evaluate(() => (document.querySelector('#rows tr.mob .tag') || {}).textContent || ''); await pg.click('#rows tr.mob');
       const how = await pg.evaluate(() => [...document.querySelectorAll('tr.det .yt tbody tr')].filter(t => /Small Pumpkin/.test(t.textContent)).map(t => t.cells[1].innerText.replace(/\s+/g, ' '))[0] || '');
       await pg.fill('#q', ''); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length > 20), 4000); const a1 = await look();
-      await pg.context().close(); return { a0, a1, note, off, tag, how };
+      await pg.context().close(); return { a0, a1, note, few, off, tag, how };
     };
     const [a, b] = await Promise.all([run(14), run(0)]);
     const same = o => !!o.pick && o.pick === o.first && o.ans.replace(/\s+/g, ' ').includes(o.pk);
-    many && one && one[5] === 1 && [a, b].every(x => same(x.a0) && same(x.a1) && /^Best steady gold at level /.test(x.a0.ans) && /^Most gold at level .*rares included/.test(x.a1.ans) && !x.a0.luck && !/Ruklar|Spellbinder/.test(x.a0.ans)) && /^mostly one rare drop: .*Crusader.*0\.75%, about 1 in 133 kills/.test(a.note) && a.a0.line && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
+    many && one && one[5] === 1 && [a, b].every(x => same(x.a0) && same(x.a1) && /^Best steady gold at level /.test(x.a0.ans) && /^Most gold at level .*rares included/.test(x.a1.ans) && !x.a0.luck && !/Ruklar|Spellbinder/.test(x.a0.ans)) && /^mostly one rare drop: .*Crusader.*0\.75%, about 1 in 133 kills/.test(a.note) && /^mostly one thing few buy: Farmer's Broom: about [\d.]+ sold a day, you loot about 5 an hour/.test(a.few) && a.a0.line && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
       ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; "${a.a0.ans}" is the first row, and with Rares "${a.a1.ans}"; Scarlet Spellbinder says "${a.note.split(':')[0]}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 900));
   }
 
@@ -2966,7 +2968,7 @@ print(json.dumps([
     !tip.hid && tip.n === ids0.length && own >= 2 && o.n === 0 ? ok('rares', '/rares/?z=1413', `a bubble of ${ids0.length} lists them on hover; a click zooms in (${own} own pins)`) : fail('rares', '/rares/?z=1413', JSON.stringify({ tip, own, o }).slice(0, 300));
     pg.errs.length ? fail('rares', '/rares/', pg.errs.join(' | ')) : ok('rares', '/rares/', 'no script errors');
     // your level (My character 57): Durotar's rares give no XP, so they fade, and the key says why
-    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ level: 57 })));
+    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'MAGE', level: 57 })));
     await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
     const lo = await pg.evaluate(() => ({ rows: document.querySelectorAll('.rr-r').length, lo: document.querySelectorAll('.rr-r.lo').length, pins: document.querySelectorAll('.rr-pin.lo, .rr-cl.lo').length, key: (document.querySelector('.rr-key') || {}).textContent }));
     await pg.goto(BASE + 'rares/?z=1452', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
@@ -4605,6 +4607,59 @@ print(json.dumps([
     a.c.level === 60 && a.c.cls === 'WARLOCK' ? ok('mylevel', '/', 'a blank save keeps level 60') : fail('mylevel', '/', 'blank save changed My character: ' + JSON.stringify(a.c));
     pg.errs.length ? fail('mylevel', '/', pg.errs.join(' | ')) : ok('mylevel', '/', 'no script errors');
     await pg.context().close();
+    // the class guides follow your character: a Human Warrior got the Horde side, and a level looked at once beat your own level for
+    // good; looking ahead on the Warlock guide or the Demon trainer (or a link to level 25) changed My character for every page (23 Dec)
+    const g = await newPage(), bad = [], C = (o, ls) => g.evaluate(([o, ls]) => { localStorage.setItem('wf-char', JSON.stringify(o)); for (const k in ls || {}) localStorage.setItem(k, ls[k]); }, [o, ls]);
+    const HW = { cls: 'WARRIOR', spec: 'arms', race: 1, level: 60 }, lvAt = '#cgLv, #lvlNum, #lv';
+    const at = async u => { await g.goto(BASE + u, { waitUntil: 'load' }); await until(g, () => g.evaluate(q => !!(document.querySelector(q) || {}).value, lvAt)); return g.evaluate(q => (((document.querySelector('[data-fac][aria-pressed="true"]') || {}).textContent || '') + ' ' + document.querySelector(q).value).trim(), lvAt); };
+    const is = async (what, u, want) => { const got = await at(u); if (got !== want) bad.push(what + ': ' + got + ', not ' + want); };
+    await g.goto(BASE + 'about/', { waitUntil: 'load' }); await C(HW, { 'cg.fac': 'H', 'cg.warrior.lv': '20' });
+    await is('Human Warrior 60', 'warrior-guide/', 'Alliance 60');
+    await g.locator('[data-fac="H"]').click(); await g.fill('#cgLv', '30'); await g.press('#cgLv', 'Tab');
+    await is('the side and level picked by hand', 'warrior-guide/', 'Horde 30');
+    await C({ ...HW, level: 58 }); await is('a new level', 'warrior-guide/', 'Horde 58');
+    await C(HW); await is('a link to level 25', 'warlock-guide/?l=25', '25');
+    if (await g.evaluate(() => WFCHAR.get().level) !== 60) bad.push('the Warlock guide changed My character');
+    await C({ cls: 'WARLOCK', race: 2, level: 42 }); await is('Warlock 42', 'warlock-guide/', '42'); await g.locator('#plus').click(); await is('the slider moved to 43', 'warlock-guide/', '43');
+    await is('Warlock 42', 'demon-trainer/', '42'); await g.locator('#up').click(); await is('43 picked', 'demon-trainer/', '43');
+    if (await g.evaluate(() => WFCHAR.get().level) !== 42) bad.push('the Demon trainer changed My character');
+    // Dungeons opens on the one that fits your level best (level 60 got Sunken Temple, 50-60)
+    await g.evaluate(() => localStorage.removeItem('dg.last')); await C(HW); await g.goto(BASE + 'dungeons/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!localStorage.getItem('dg.last')));
+    const dl = await g.evaluate(async () => { const d = (await (await fetch('/dungeons/data/dungeons.json')).json()).d.find(x => x.s === localStorage.getItem('dg.last')); return d && [d.n, d.lv[0], d.lv[1]]; });
+    if (!dl || dl[1] < 55) bad.push('level 60 opens on ' + JSON.stringify(dl));
+    // Rares never opens on the other side's own lands (a level 11 Night Elf got Tirisfal Glades); the census says "top level", not "0.0% are higher"
+    for (const [race, off] of [[4, /Tirisfal|Durotar|Mulgore|Barrens|Silverpine/], [2, /Elwynn|Dun Morogh|Teldrassil|Darkshore|Westfall|Loch Modan/]]) for (const lv of [6, 11, 16]) {
+      await C({ cls: 'HUNTER', race, level: lv }); await g.goto(BASE + 'rares/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.rr-zsel select option:checked')));
+      const z = await g.evaluate(() => document.querySelector('.rr-zsel select option:checked').textContent); if (off.test(z) || (lv === 11 && !(race === 4 ? /^Teldrassil/ : /^Durotar/).test(z)) || (lv === 16 && !(race === 4 ? /^Darkshore/ : /^The Barrens/).test(z))) bad.push((race === 4 ? 'Night Elf ' : 'Orc ') + lv + ' opens on ' + z);
+    }
+    // whose prices: a page that asks for a house itself said "Horde auction house" above Alliance prices (Waylaid Crates, Recipes, Flips)
+    for (const [race, h, want] of [[1, '', /^Alliance auction house/], [2, '', /^Horde auction house/], [1, 'us-116', /^neutral auction house/]]) for (const u of ['waylaid-crates/', 'recipe/16729', 'vendor-flips/']) {
+      await C({ cls: 'WARRIOR', race, level: 60 }, { 'ws.house': h, 'ws.houseBy': h ? 'pick' : '', 'ws.site': '' }); await g.goto(BASE + u, { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!window.wsSiteName));
+      const n = await g.evaluate(() => wsSiteName()); if (!want.test(n)) bad.push('/' + u + ' names the ' + n + ' for race ' + race + ' ' + h);
+    }
+    await C(HW, { 'ws.house': '', 'ws.houseBy': '', 'ws.site': '' });
+    // a tool is for every class (Mining Pick: "Hunters can't use Miscellaneous"), a wand still isn't a Warrior's
+    for (const [id, want] of [[2901, /a tool, every class/], [6256, /a tool, every class/], [5069, /can't use Wands/]]) {
+      await g.goto(BASE + 'item/' + id, { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.hd-up'))); const t = await g.evaluate(() => (document.querySelector('.hd-up') || {}).textContent || ''); if (!want.test(t)) bad.push('item ' + id + ' for a Warrior: ' + t);
+    }
+    // a list of vendors too long for the page keeps some of each side (Mining Pick, 138 vendors: all 20 on the page were the Alliance's)
+    { const D = path.join(ROOT, 'item', 'data'), one = []; let n = 0;
+      for (const f of fs.readdirSync(D).filter(f => /^i\d\d\.json$/.test(f))) for (const [id, x] of Object.entries(JSON.parse(fs.readFileSync(path.join(D, f))))) { const s = x.src || {}; if (!s.v || !(s.vn > s.v.length)) continue; n++; if (!['A', 'H'].every(k => s.v.filter(r => r[5] === k).length >= 3)) one.push(x.n); }
+      if (n < 100 || one.length) bad.push(n + ' long vendor lists, one side only: ' + one.slice(0, 5).join(', ')); }
+    // Priest spells never asks a Warrior with a file or class picked to load one
+    await g.goto(BASE + 'class-spells/?c=priest', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.cs-you')));
+    if (await g.evaluate(() => /Load/.test(document.querySelector('.cs-you').textContent))) bad.push('Priest spells asks a Warrior for the game files');
+    // a mistyped tab in a link opened an empty guide, and a link to another tab of the same guide did nothing
+    await g.goto(BASE + 'warrior-guide/#foo', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('[data-tab]')));
+    const tab = () => g.evaluate(() => (document.querySelector('[data-tab][aria-selected="true"]') || { dataset: {} }).dataset.tab), t1 = await tab(); await g.evaluate(() => { location.hash = 'gear'; }); await until(g, async () => (await tab()) === 'gear', 3000);
+    if (t1 !== 'now' || (await tab()) !== 'gear') bad.push('guide tabs: ' + t1 + ', then ' + (await tab()));
+    // Gear upgrades: two one-handers are one card, whichever hand each is in (pairs come up once prices are in: 'Site is live' sees them)
+    await g.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 15000);
+    const two = await g.evaluate(() => [...document.querySelectorAll('#toplist .trow')].map(e => [...e.querySelectorAll('.nm:first-child .pn')].map(x => x.textContent.trim()).sort().join('+') || e.querySelector('.nm').textContent));
+    if (new Set(two).size !== two.length) bad.push('top cards: ' + two.join(' | '));
+    bad.length ? fail('mylevel', 'class guides', bad.join('; ')) : ok('mylevel', 'class guides', `your side and level, a hand pick stays until you level, My character never changes; level 60 opens ${dl[0]}; one card a weapon pair`);
+    g.errs.length ? fail('mylevel', 'class guides', g.errs.join(' | ')) : 0;
+    await g.context().close();
   }
 
   // ---- transmog: Home's 3D character wears the transmog jj Snapshot 1.19 saves (21 Dec, Jun: "follow the transmog") ----
