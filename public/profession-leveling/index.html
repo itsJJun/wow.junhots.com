@@ -256,6 +256,7 @@ tr.covered td { opacity: .62; }
    line under the name, so nothing runs past the edge. The other tables wrap their heads (22 Dec) */
 @media (max-width: 700px) {
   #shopH { display: flex; align-items: baseline; white-space: nowrap; } #shopH > .wf-fold { order: 1; align-self: center; } #shopH > .shopsum { order: 2; } #shopH .wd { display: none; }
+  @media (max-width: 359px) { #shopH { flex-wrap: wrap; } #shopH > .shopsum { margin-left: 0; } .buyrow .mat { flex-wrap: wrap; } .buyrow .betip { white-space: normal; } }
   .tblwrap th { white-space: normal; overflow-wrap: anywhere; vertical-align: bottom; } #shop .srcb { white-space: nowrap; }
   #shop, #shop :is(thead, tbody, tfoot) { display: block; }
   #shop :is(thead, tbody) tr { display: grid; grid-template-columns: 66px minmax(0, 1fr) 52px 56px 62px; gap: 4px 8px; padding: 7px 0; align-items: center; border-bottom: 1px solid var(--line); }

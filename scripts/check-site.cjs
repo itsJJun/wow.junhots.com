@@ -4983,17 +4983,17 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
 
   // ---- narrow: beside the open side menu on a small laptop or a tablet on its side nothing passes the edge (23 Dec, board: Talent planner
   // 41 px too wide at 900; Recipes lost its profit at 1024) ----
-  console.log('narrow: every page fits at 900, 960 and 1024 px, beside the open menu');
+  console.log('narrow: every page fits at 900, 960 and 1024 px, beside the open menu, and on the smallest phone (320 px)');
   {
     const P = ['', 'auction-house/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/?v=best', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'tailoring-finder/', 'talent-planner/', 'vendor-flips/', 'waylaid-crates/', 'world-map/', 'warlock-guide/', 'updates/', 'setup/', 'about/', 'downloads/'], q = P.slice(), bad = [];
     await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
       const pg = await newPage({ viewport: { width: 900, height: 900 } }); await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
-      for (const w of [900, 960, 1024]) { await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(250);
+      for (const w of [320, 900, 960, 1024]) { await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(250);
         const r = await pg.evaluate(() => { const W = document.documentElement.clientWidth, s = document.documentElement.scrollWidth - W, m = document.querySelector('.ws-side');
           const cut = [...document.querySelectorAll('#hqList table, #trees .tree .grid, #trees .tree')].filter(e => { const r = e.getBoundingClientRect(), t = e.classList.contains('grid') && e.closest('.tree').getBoundingClientRect(); return r.width && (r.right > W - 8 || (t && r.right > t.right)); }).length; return { s, cut, menu: !!m && m.getBoundingClientRect().width > 150 }; });
         if (r.s > 0 || r.cut) bad.push('/' + p + ' at ' + w + ': ' + (r.s > 0 ? r.s + ' px too wide' : r.cut + ' parts cut')); }
       await pg.context().close(); } }));
-    bad.length ? fail('narrow', 'all', bad.join('; ')) : ok('narrow', 'all', P.length + ' pages at 900, 960 and 1024 px');
+    bad.length ? fail('narrow', 'all', bad.join('; ')) : ok('narrow', 'all', P.length + ' pages at 320, 900, 960 and 1024 px');
   }
 
   // ---- slowprices: on slow internet a page waits for today's prices (22 Dec, board: Craft finder gave up after 8 s and ranked with the
