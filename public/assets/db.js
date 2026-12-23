@@ -459,7 +459,7 @@
   function pct(v, classic) {
     if (v == null) return '<span class="hd-pc none">—</span>';
     var t = v >= 10 ? Math.round(v) + '%' : v >= 1 ? v.toFixed(1) + '%' : v >= 0.1 ? v.toFixed(2) + '%' : '<0.1%';
-    return '<span class="hd-pc"' + (classic ? ' title="Drop chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(3, Math.sqrt(v) * 10)).toFixed(0) + '%"></i>' + t + '</span>';
+    return '<span class="hd-pc"' + (classic ? ' title="Drop chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
   }
   function lvl(t, e) { return t ? '<span class="hd-lvt">' + (e ? '<b>Elite</b> ' : '') + esc(t) + '</span>' : ''; }
   function rowsOf(list, fn, n) {
