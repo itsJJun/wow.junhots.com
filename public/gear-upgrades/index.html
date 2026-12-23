@@ -1573,14 +1573,14 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   const newOf = c => { if (!c.pair) return null; const w = S.gear && S.gear.worn && S.gear.worn.twohand, on = w ? (w.pair || [w]).filter(Boolean).map(idNum) : [], l = c.pair.filter(Boolean), n = l.filter(x => { const k = on.indexOf(idNum(x)); if (k >= 0) on.splice(k, 1); return k < 0; }); return n.length ? n : l; };
   const iconC = (c, cls) => c && c.pair ? '<span style="display:inline-flex;gap:2px">' + c.pair.filter(Boolean).map(x => icon(x.ic, cls === "lg" ? "" : "sm", x.q)).join("") + '</span>' : icon(c && c.ic, cls, c && c.q);
   const icon = (ic, cls, q) => ICONS[ic] ? '<img class="ico ' + (cls || "") + (q ? " q" + q : "") + '" alt="" src="' + ICONS[ic] + '">' : '<span class="ico ' + (cls || "") + (q ? " q" + q : "") + '"></span>';
-  function coin(c) {
+  function coin(c, full) {   // (full: its copper too, from 1 gold on)
     if (c === null || c === undefined || isNaN(c)) return '<span class="muted">—</span>';
     const v = Math.round(Math.abs(c));
     const g = Math.floor(v / 10000), s = Math.floor((v % 10000) / 100), cc = v % 100;
     const p = [];
     if (g) p.push('<span class="g">' + g.toLocaleString() + '</span><span class="u g">g</span>');
     if (s || (g && cc && g < 10)) p.push('<span class="s">' + s + '</span><span class="u s">s</span>');
-    if (!g && (cc || !s)) p.push('<span class="c">' + cc + '</span><span class="u c">c</span>');
+    if ((!g || full) && (cc || !s && !g)) p.push('<span class="c">' + cc + '</span><span class="u c">c</span>');
     return '<span class="coin">' + p.join(' ') + '</span>';
   }
   const MI = DB.mitems || {};
@@ -2408,7 +2408,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (b.favNeed) h += '<div class="callout"><span><b>Merchant\'s Favor:</b> this plan needs <b>' + b.favNeed + '</b> favor for vendor patterns' + (b.favShort ? '. You are short <b>' + b.favShort + '</b>, which is about ' + Math.ceil(b.favShort / 20) + ' Journeyman Fabrics crate' + (Math.ceil(b.favShort / 20) > 1 ? "s" : "") + ' (see below).' : ', and you have enough.') + '</span></div>';
     $("steps").innerHTML = h;
     // the total is the sum of the prices shown on the steps (23 Dec, designer: 2g 89s + 1g 13s + 1g 43s under a total of 5g 47s)
-    if (shown > 0 && Math.abs(shown - b.spend) < n * 100 + 100) $("tiles").querySelector(".tile.main .v").innerHTML = coin(shown);
+    if (shown > 0 && Math.abs(shown - b.spend) < n * 100 + 100) $("tiles").querySelector(".tile.main .v").innerHTML = coin(shown, true);   // (a step under 1 gold shows its copper: "3g 14s" and "95c" are not 3g 14s)
     const br = $("backRec"); if (br) br.onclick = e => { e.preventDefault(); forced = false; render(); };
   }
   function renderMilestones(P2) {

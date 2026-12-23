@@ -91,6 +91,9 @@ def picks(pool, w, C):
     if two and '2h' in C['wsets']: sets.append(([(gen.MH, two, '2h')], score(two, w)))
     if mh and 'dual' in C['wsets']:
         oh = best(lambda x: melee(x) and x['v'] in (13, 22) and x['i'] != mh['i'], 'off')
+        # (the best one does its most in the off hand at times, as the whelp of Dragon's Call does: the same two hands as Best.lua's)
+        alt = mh['v'] == 13 and best(lambda x: melee(x) and x['v'] in (13, 21) and x['i'] != mh['i'])
+        if alt and score(alt, w) + score(mh, w, 'off') > score(mh, w) + (score(oh, w, 'off') if oh else 0) + 1e-9: mh, oh = alt, mh
         if oh: sets.append(([(gen.MH, mh, '1h'), (gen.OH, oh, '1h')], score(mh, w) + score(oh, w, 'off')))
     if mh and 'shield' in C['wsets']:
         sh = best(lambda x: x['c'] == 4 and x['s'] == 6)

@@ -14,11 +14,13 @@ SEEN = []; run0 = lvl.run
 def run(r, cmd='sim'):
     d = run0(r, cmd)
     # (a mage at 60 is tried with other spells too, one of them does nothing: the last fight with damage in it)
-    if cmd == 'sim' and r['simOptions']['iterations'] > 1 and d['result']['raidMetrics'].get('dps', {}).get('avg'): SEEN[:] = [(r, d['result'])]
+    # (... or next to nothing: a fight under a tenth of the best one tried isn't the one that counts)
+    avg = d['result']['raidMetrics'].get('dps', {}).get('avg') if cmd == 'sim' and r['simOptions']['iterations'] > 1 else 0
+    if avg and (not SEEN or avg > SEEN[0][2] / 10): SEEN[:] = [(r, d['result'], max(avg, SEEN[0][2] if SEEN else 0))]
     return d
 lvl.run = gen.run = run
 def parts(C):
-    r, d = SEEN[0]; p = d['raidMetrics']['parties'][0]['players'][0]; it = d['iterationsDone'] * r['encounter']['duration']
+    r, d, _ = SEEN[0]; p = d['raidMetrics']['parties'][0]['players'][0]; it = d['iterationsDone'] * r['encounter']['duration']
     dmg = lambda u: sum(z.get('damage', 0) for m in u['actions'] for z in m['targets']) / it
     run_ = lvl.run; lvl.run = gen.run = lambda *a: {'result': d}
     try: f = lvl.fight(r) if C.get('lock') else gen.fight(r)

@@ -45,6 +45,11 @@ if QUICK: cases.append({'cls': 'DRUID', 'classId': 11, 'spec': 'balance', 'level
 items = DB['items'] if not QUICK else [x for n, x in enumerate(DB['items']) if n % 7 == 0 or x['i'] == ZERO]
 ids = [x['i'] for x in items]
 
+# the item pages score with the gear file's own stats (23 Dec: three new quest rewards had none, five epics their old ones)
+import gear_rows
+BEHIND = gear_rows.pages(DB['items'], True)
+if BEHIND: print('FAIL item pages behind the gear file (python3 scripts/gear_rows.py --pages): %s' % BEHIND[:12]); sys.exit(1)
+
 js = '''
 global.window = global;
 require(process.argv[4]);

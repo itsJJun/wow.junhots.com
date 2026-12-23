@@ -125,6 +125,12 @@
             var sk = {}; if (mh[0]) sk[mh[0].x.id] = 1;
             var oh = offInv.length ? top(offInv, 3, offInv[0] === 13 ? 'off' : 'sc', sk) : [];
             if (!mh[0] && !oh[0]) return;   // (one hand alone, where your sources have nothing for the other)
+            // (two weapons, one with an effect that does more in the off hand: the best main hand goes there and the next one in the
+            // main hand, when the two then score more: Felstriker and Dragon's Call. jj Gear: ns.ScoreRow)
+            if (k === 'dualwield' && mh[1] && mh[0].off != null && rs(mh[1].sc + mh[0].off) > rs(mh[0].sc + (oh[0] ? oh[0].off : 0))) {
+              mh = [mh[1], mh[0]].concat(mh.slice(2)); sk = {}; sk[mh[0].x.id] = 1;
+              oh = [mh[1]].concat(top(offInv, 3, 'off', sk).filter(function (c) { return c !== mh[1]; }));
+            }
             var osc = oh[0] ? (oh[0].off != null && k === 'dualwield' ? oh[0].off : oh[0].sc) : 0;
             r = { k: k, sc: (mh[0] ? mh[0].sc : 0) + osc, rows: [{ name: 'Main hand', g: [16], c: mh[0], alt: mh.slice(1, 3) }] };
             if (oh[0]) r.rows.push({ name: 'Off hand', g: [17], c: oh[0], alt: oh.slice(1, 3), off: k === 'dualwield' });
