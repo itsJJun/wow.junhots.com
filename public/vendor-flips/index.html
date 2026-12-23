@@ -46,6 +46,7 @@ a { color: var(--accent); }
 .ways { margin: 4px 0 8px; font-size: 13px; line-height: 20px; color: var(--muted); } .ways > span { display: inline-block; margin-right: 18px; } .ways a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; } .ways a:hover { text-decoration-color: currentColor; } .ways i { font-style: normal; visibility: hidden; }
 @media (pointer: coarse) { .ways a { display: inline-block; padding: 10px 0; margin: -10px 0; } .ways > span { line-height: 34px; } }
 #craftSec, #buySec, #dealSec, #bbSec { scroll-margin-top: 14px; }
+.nobuy { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
 .say { margin: -4px 0 10px; font-size: 13px; color: var(--muted); max-width: 100ch; text-wrap: pretty; }
 .how p, .how ul { margin: 0 0 6px; font-size: 13px; }
 .how ul { padding-left: 18px; }
@@ -693,6 +694,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <h2 data-wf-name="Craft and sell" title="Materials cost less than a vendor pays for what you make.">Craft and sell <span class="muted" id="craftSum"></span></h2>
   <div class="bar"><div class="chips" id="profs"></div></div>
   <div class="grid" id="craftGrid"></div>
+  <p class="nobuy" id="noBuy" hidden></p>
 </section>
 
 <section class="card" id="buySec">
@@ -892,7 +894,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const pn = (DATA.profs || {})[f.prof] || f.prof;
     const det = f.parts.map(x => '<span><b>' + x.n + '×</b> ' + esc(nameOf(x.id)) + ' ' + coin(x.c) + (x.b.w === 'vendor' ? ' (vendor)' : '') + '</span>');
     det.push('<span>Mats ' + coin(f.cost) + ' · vendor pays ' + coin(f.it[1] * f.cnt) + (f.cnt > 1 ? ' for ' + f.cnt : '') + '</span>');
-    if (f.all && f.all[0]) det.push('<span>' + (f.all[0] > 1 ? 'For ' + fmtN(f.all[0]) + ': ' + coin(f.it[1] * f.cnt * f.all[0] - f.all[1]) + ' in mats, +' + coin(f.all[1]) + '. A vendor pays at once, so you can start with a few.' : 'Only one: after it the cheap mats are gone.') + '</span>');
+    if (f.all && f.all[0]) det.push('<span>' + (f.all[0] > 1 ? 'For ' + fmtN(f.all[0]) + ': ' + coin(f.it[1] * f.cnt * f.all[0] - f.all[1]) + ' in mats, +' + coin(f.all[1]) + '.' + (f.all[0] < 10 ? '' : ' A vendor pays at once, so you can start with a few.') : 'Only one: after it the cheap mats are gone.') + '</span>');
     else if (!f.cd && f.crafts < Infinity) det.push('<span>Mats listed for ' + fmtN(f.crafts) + ' (cheapest price for the first only)</span>');
     det.push('<span>Recipe: ' + esc(f.how === 'Trainer' ? 'trainer' : (f.pat || 'pattern') + ' (' + (f.how === 'Unknown' ? 'where it comes from isn\'t known yet' : f.how.charAt(0).toLowerCase() + f.how.slice(1)) + ')') + '</span>');
     const src = f.how.split(',')[0];
@@ -1020,7 +1022,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       Object.keys(DATA.profs || {}).filter(k => counts[k]).map(k => '<button class="chip' + (S.prof === k ? ' on' : '') + '" data-p="' + k + '">' + GI('p-' + k) + esc(DATA.profs[k]) + '<span>' + counts[k] + '</span></button>').join('');
     const craft = F.craft.filter(keep).filter(f => !S.prof || f.prof === S.prof), buy = F.buy.filter(keep);
     $('craftGrid').innerHTML = craft.map(craftCard).join('') || '<span class="empty">No craft flips' + (tiny ? '' : ' over 1s') + ' in this scan.</span>';
-    $('buyGrid').innerHTML = buy.map(buyCard).join('') || '<span class="empty">No items under vendor price' + (tiny ? '' : ' by 1s or more') + ' in this scan.</span>';
+    $('buyGrid').innerHTML = buy.map(buyCard).join('');   // none: one quiet line under Craft and sell, no empty block (23 Dec, board)
+    $('buySec').hidden = !buy.length; $('noBuy').hidden = !!buy.length; $('noBuy').textContent = 'Nothing is listed ' + (tiny ? '' : '1s or more ') + 'under its vendor price.';
     $('craftSum').textContent = craft.length ? craft.length + (craft.length === 1 ? ' recipe' : ' recipes') : '';
     count.sure = F.craft.filter(keep).length + buy.length; count.craft = F.craft.filter(keep).length; ways();
     $('buySum').textContent = buy.length ? buy.length + (buy.length === 1 ? ' item' : ' items') : '';
