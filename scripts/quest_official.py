@@ -2,14 +2,14 @@
 """Quest pages: name, XP, rewards and classes as Blizzard's own Forever data has them (23 Dec).
 - XP: 861 quests showed a stand-in by level (5,227 XP on 671 quests of level 60) because Blizzard's data has none for them. It has
   none because they give none: Classic's data (CMaNGOS) says the same for 623 of the 648 it knows. Then we show none. The few where
-  Classic's data has an XP keep that one.
+  Classic's data has an XP have that one. Level 60 quests pay nine times what the file says: at60().
 - Rewards: what Blizzard lists comes first, as given or as a choice; what only QuestieDB or CMaNGOS has stays, because Blizzard's
   list is not always whole (Hurley Blackbreath's two weapons are missing in it).
 - Reputation ("rp": [[faction, points]]): Blizzard's list, what you lose included; ("rn") the standing it needs.
 - Classes: Blizzard's where we had none. Name: Blizzard's (the address keeps its words).
 quest_pages.py calls fix(); on its own it corrects the files that are there, then the item pages' "Quest reward" lists and what
 the Items page knows of them: python3 scripts/quest_official.py (needs PROJECT_FILES). Run quest_sides.py after it."""
-import collections, glob, gzip, json, os, re, sys
+import collections, csv, glob, gzip, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -35,6 +35,20 @@ def classic(src):
     return out
 
 
+LADDER = list(csv.reader(open(os.path.join(REPO, 'scripts/data/quest-xp.csv'), encoding='utf-8')))[1:]   # the game's QuestXP table (wago.tools), level 50 to 75
+def as_game(v): return round(v / 5) * 5 if v <= 100 else round(v / 10) * 10 if v <= 500 else round(v / 25) * 25 if v <= 1000 else round(v / 50) * 50
+
+
+def at60(xp):
+    """A quest of level 60 pays nine times what Blizzard's file says (23 Dec): 725 there is the game table's 6,600 for level 60, as Classic
+    has it and as Jun got it (A Reliquary of Purity). Below 60 file and game agree. The table's own number where one fits, else xp x 9."""
+    for lv in sorted(LADDER, key=lambda r: abs(int(r[0]) - 60)):
+        for times in (1, 2):   # Forever's dungeon quests pay double
+            for v in lv[1:]:
+                if int(v) and as_game(int(v) * times / 9) == xp: return as_game(int(v) * times)
+    return as_game(xp * 9)
+
+
 def fix(recs, BS, card, cl0):
     """recs {id: page record}; BS Blizzard's quests; card(item id) -> our item card without the count; cl0 classic().
     Returns {id: [what changed]}."""
@@ -48,8 +62,9 @@ def fix(recs, BS, card, cl0):
         if t and t != r['n']: say(q, 'name'); r['n'] = t
         cl = [c['name'] for c in rq.get('classes') or []]
         if cl and not r.get('c'): say(q, 'classes'); r['c'] = cl
-        xp = rw.get('experience') or 0
-        if not xp and r.get('xp') and abs(cl0.get(q, (0,))[0] - r['xp']) <= 5: xp = r['xp']
+        xp, c0 = rw.get('experience') or 0, cl0.get(q, (0,))[0]
+        if xp and (r['lv'] or 0) >= 60 and abs(c0 - xp) > 5: xp = at60(xp)
+        elif not xp and c0: xp = c0
         if xp != (r.get('xp') or 0): say(q, 'xp %s -> %s' % (r.get('xp'), xp)); r['xp'] = xp
         rp = [[x['reward']['name'], x['value']] for x in rw.get('reputations') or [] if x.get('value') and (x.get('reward') or {}).get('name')]
         rn = [[x['faction']['name'], x['min_reputation']] for x in rq.get('reputations') or [] if x.get('min_reputation') is not None and (x.get('faction') or {}).get('name')]

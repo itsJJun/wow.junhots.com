@@ -896,6 +896,7 @@ print(json.dumps([
         if (same) bad.push(same + ' quests say 5,227 XP, a stand-in for "none"');
         if (Q[8508].xp || Q[608].xp !== 4850) bad.push('XP of Field Duty Papers or The Bloodsail Buccaneers');
         if (ids(Q[608], 'rc').sort().join() !== '270092,270093,4138' || Q[608].rg) bad.push('The Bloodsail Buccaneers: pick one of three');
+        if (Q[8108].xp !== 6600 || Q[7604].xp !== 6600) bad.push('level 60 quests pay nine times what Blizzard\'s file says: 6,600, not 725');
         if (!ids(Q[4126], 'rc').includes(12000)) bad.push('Hurley Blackbreath lost Limb Cleaver, which only Questie lists');
         if (!(Q[1036].rn || []).some(r => r[0] === 'Bloodsail Buccaneers' && r[1] === 3000)) bad.push('Avast Ye, Scallywag needs Friendly');
         const it = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/i92.json'), 'utf8'))[270092];
@@ -2138,7 +2139,8 @@ print(json.dumps([
         const r = await pg.evaluate(() => [...document.querySelectorAll('.cs-co')].map(e => e.textContent.trim())); n += r.length; empty += r.filter(x => !x).length; unk += r.filter(x => x === 'Unknown').length; }
       const line = async (c, s) => { await pg.goto(BASE + 'class-spells/?c=' + c + '&s=' + s, { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-from')).length > 0, 6000); return pg.evaluate(() => { const e = document.querySelector('.cs-from'); return e ? e.textContent + ' ' + [...e.querySelectorAll('a')].map(a => a.getAttribute('href')).join(' ') : ''; }); };
       const q = await line('warrior', 'defensive-stance'), b = await line('warlock', 'immolate'), tl = await line('hunter', 'strider-kick');
-      !empty && unk <= 26 && /\/quest\/1498\//.test(q) && /\/item\/21282\//.test(b) && /talent/.test(tl) ? ok('spells', '/class-spells/?v=ranks', `${n} ranks: a cost, or talent, quest or book (${unk} not known)`) : fail('spells', '/class-spells/', JSON.stringify({ empty, unk, q, b, tl })); }
+      await line('warlock', 'summon-voidwalker'); const two = await pg.evaluate(() => { const l = [...document.querySelectorAll('.cs-from a')].map(a => Math.round(a.getBoundingClientRect().top)); return l.length === 2 && l[1] > l[0] + 8; });   // one line for each side
+      two && !empty && unk <= 26 && /\/quest\/1498\//.test(q) && /\/item\/21282\//.test(b) && /talent/.test(tl) ? ok('spells', '/class-spells/?v=ranks', `${n} ranks: a cost, or talent, quest or book (${unk} not known)`) : fail('spells', '/class-spells/', JSON.stringify({ empty, unk, q, b, tl, two })); }
     await pg.goto(BASE + 'class-spells/?c=warlock&v=macros', { waitUntil: 'load' }); await until(pg, async () => (await pg.$$('.cs-mc')).length > 0, 10000);
     await openMenu(pg);
     await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
@@ -4247,6 +4249,12 @@ print(json.dumps([
     for (const [q, want] of [['enchanting', '/profession-leveling/#enchanting'], ['price', '/auction-house/'], ['ubrs', '/dungeons/#upper-blackrock-spire'], ['dm', '/dungeons/#the-deadmines'], ['addon', '/setup/']]) {
       await pg.fill('.ws-search input', q); await until(pg, async () => (await first()) === want, 6000); const f = await first();
       f === want ? ok('search', '/gear-upgrades/', `"${q}" finds ${want}`) : fail('search', '/gear-upgrades/', `top result for "${q}": ${f}, not ${want}`); }
+    // dusts, essences and shards say what you disenchant for them (23 Dec: 21 of them said "We don't know a source for this item yet")
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'disenchant_source.py'), '--check'], { encoding: 'utf8' }), P = {};
+      for (const [i, want] of [[11175, /Green weapons.*item level 46–50.*75%.*Made from.*Lesser Nether Essence.*3 give 1/], [20725, /Purple gear.*item level 61 and up.*100%/], [274030, /Hyjal Summit or Barrow Deeps.*What it's for/]]) {
+        await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get')), 8000);
+        P[i] = want.test(await pg.evaluate(() => { const t = document.body.textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
+      g.status || Object.values(P).includes(false) ? fail('search', '/item/', 'disenchanting: ' + JSON.stringify(P) + ' ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/', 'dusts, essences and shards: what you disenchant for them, as Profession leveling counts it'); }
     // Outland's chests are not in this world (23 Dec: Fel Iron Chest on 429 items' pages), and a quest links the item page that knows the source
     { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
       const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_item_source.py'), '--check'], { encoding: 'utf8' });

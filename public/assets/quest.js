@@ -156,8 +156,8 @@
     if (q.rn) h += '<dt>You need</dt><dd>' + q.rn.map(standing).join('<br>') + '</dd>';
     if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + k + '</dd>';
     if (zones.length > 1) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
-    var items = (q.rc ? 1 : 0) + (q.rg ? q.rg.length : 0), got = [];
-    if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items'));
+    var items = q.rg ? q.rg.length : 0, got = [];
+    if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items')); if (q.rc) got.push('pick 1 of ' + q.rc.length);
     if (got.length) h += '<dt>You get</dt><dd>' + got.join(' · ') + '</dd>';
     if (q.rp) h += '<dt>Reputation</dt><dd>' + q.rp.map(function (r) { return esc(r[0]) + ' ' + (r[1] < 0 ? '−' : '+') + nf(Math.abs(r[1])); }).join('<br>') + '</dd>';
     h += '</dl>';

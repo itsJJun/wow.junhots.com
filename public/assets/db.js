@@ -478,6 +478,7 @@
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || s.ct;
     if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
+    if ((s.de || []).some(function (r) { return r[7]; })) t.push('<span class="hd-cln">What purple gear gives comes from Classic 1.12 data; on Forever it may differ.</span>');
     return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';
   }
   function oneQ(list) {   // the same quest at several givers (cloth donations: one per capital) shows once
@@ -510,6 +511,11 @@
     if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], 1); }), shown(s.sk, s.skn)));
     if (s.o) { var seen = {}, all = !s.on || s.on <= s.o.length; s.o = s.o.filter(function (r) { var k = r[1] + '|' + r[2]; if (seen[k]) return false; seen[k] = 1; return true; }); s.on = all ? s.o.length : 0; }   // (the number = the rows; only the best are kept of a long list: no number then)
     if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + pct(r[3], 1); })));
+    if (s.de) out.push(box('Disenchanting', '', rowsOf(s.de, function (r) {   // [quality, armor or weapon, item level from, to, chance, least, most, Classic's data]
+      return '<span class="hd-np0 q' + r[0] + 't">' + ({ 2: 'Green', 3: 'Blue', 4: 'Purple' })[r[0]] + ' ' + ({ a: 'armor', w: 'weapons' }[r[1]] || 'gear') + '</span><span class="hd-rt">' + (r[6] > 1 ? '×' + (r[5] === r[6] ? r[5] : r[5] + '–' + r[6]) + ' · ' : '') + 'item level ' + (r[3] ? (r[2] > 1 ? r[2] + '–' + r[3] : 'up to ' + r[3]) : r[2] + ' and up') + '</span>' + pct(r[4], r[7]);
+    })));
+    if (s.dt) out.push(box('Disenchanting', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.dt) + '</span></li></ul>'));
+    if (s.tf) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.tf[0]) + '<span class="hd-rt">' + s.tf[1] + (s.tf[2] > 1 ? ' gives ' : ' give ') + s.tf[2] + '</span></li></ul>'));
     if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
     return out;
   }
@@ -571,6 +577,7 @@
     add(s.c ? s.c.length : 0, s.c && s.c.length > 1 ? 'recipes make it' : 'Crafted', '/assets/ui/profession.png', 'hd-get');
     add(s.wd ? 1 : s.dn || 0, s.wd ? 'World drop' : (s.dn || 0) > 1 ? 'monsters drop it' : 'Drops', '/assets/ui/skull.webp', 'hd-get');
     add(s.vn || (s.v ? 1 : 0), (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
+    add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');
     add(u.rn || 0, (u.rn || 0) > 1 ? 'recipes use it' : 'A recipe uses it', '/assets/ui/profession.png', 'hd-use');
     add(u.q ? oneQ(u.q).length : 0, u.q && oneQ(u.q).length > 1 ? 'quests need it' : 'A quest needs it', '/assets/ui/hl-turnin.png', 'hd-use');
@@ -906,7 +913,7 @@
     var rcClose = isI ? function () {} : rcard(function () { return PRI; });   // the ingredients card (below)
     function known(x) { var pr = GAME && GAME.recipes[PROF[x.p]]; return !!(pr && pr.known && (pr.known[x.id] || pr.known[String(x.id)])); }
     // an item a player can get: a source we know (128 only says it can be sold), or it is on your auction house right now
-    function gettable(x) { return !!(x.sb & 127) || nowPrice(PRI, x.id) != null; }
+    function gettable(x) { return !!(x.sb & 383) || nowPrice(PRI, x.id) != null; }
     // Items with nothing picked opens with what is traded most now (board, 23 Dec); pick anything and the highest item level comes first.
     // A column head you click wins over both
     function custom() { return Object.keys(F).some(function (k) { return k !== 's' && k !== 'd' && k !== 'p' && F[k] !== '' && F[k] !== 0 && F[k] != null; }); }

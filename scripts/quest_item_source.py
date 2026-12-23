@@ -15,7 +15,7 @@ def main():
         for q in d.values():
             for o in q.get('o', []):
                 fl = (items.get(str(o.get('id'))) or [0] * 9)[8] if o.get('k') == 'i' and not o.get('src') else 0
-                it = 0 if not fl & 127 or any(o.get(k) for k in ('g', 'gv', 'fq', 'inn', 'mk', 'bu')) else 2 if fl & 128 else 1
+                it = 0 if not fl & 383 or any(o.get(k) for k in ('g', 'gv', 'fq', 'inn', 'mk', 'bu')) else 2 if fl & 128 else 1
                 n += bool(it)
                 if o.get('it', 0) != it:
                     ch = True; old += 1
