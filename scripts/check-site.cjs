@@ -1386,26 +1386,28 @@ print(json.dumps([
   {
     const now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'farm-finder/data/mobs.json'), 'utf8'));
     const open = D.m.filter(m => !(m[9] & 4) && !D.z[m[4]][2] && m[6] === 0), many = open.find(m => m[5] > 9 && m[7].some(d => d[0] === 2589)), one = open.find(m => m[1] === 'Ruklar the Trapper');
-    const hist = (id, up, p, reg) => 'h,' + id + ',' + [5, 4, 3, 2, 1, 0].map(k => [day - k, p, p, up, 0, 0, 5].concat(k || !reg ? [] : [reg, reg]).join(':')).join(';');
+    const hist = (id, up, p, reg, sold = 5) => 'h,' + id + ',' + [5, 4, 3, 2, 1, 0].map(k => [day - k, p, p, up, 0, 0, sold].concat(k || !reg ? [] : [reg, reg]).join(':')).join(';');
     const run = async reg => {
       const pg = await newPage();
-      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,4', 'i,2589,20,25000,400', 'i,4656,50100,1,1', 'i,2592,60,9000,200', 'i,16252,4000000,20,20'].join('\n') }));
-      await pg.route(/\/api\/blizhs?[?/]/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,3', hist(2589, 25000, 20, 24), hist(4656, 1, 50100, reg), hist(2592, 9000, 60, 70), hist(16252, 20, 4000000, 4000000)].join('\n') }));
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,5', 'i,3335,36100,20,20', 'i,2589,20,25000,400', 'i,4656,50100,1,1', 'i,2592,60,9000,200', 'i,16252,4000000,20,20'].join('\n') }));
+      await pg.route(/\/api\/blizhs?[?/]/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,4', hist(3335, 20, 36100, 36100, 1), hist(2589, 25000, 20, 24), hist(4656, 1, 50100, reg), hist(2592, 9000, 60, 70), hist(16252, 20, 4000000, 4000000)].join('\n') }));
       await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Prices:/.test(document.getElementById('src').textContent)), 15000);
       const look = () => pg.evaluate(() => { const R = [...document.querySelectorAll('#rows tr.mob')], b = document.querySelector('#answer b'); return { ans: document.getElementById('answer').textContent.trim(), pick: b && b.textContent, first: R[0] && R[0].querySelector('.mn').textContent, pk: R[0] && R[0].querySelector('td.pk .coin').textContent.replace(/\s+/g, ' '), line: document.getElementById('answer').getBoundingClientRect().height < 30, luck: R.slice(0, 20).filter(e => e.querySelector('.luck')).length }; });
       const a0 = await look();
       await pg.fill('#q', 'Scarlet Spellbinder'); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length === 1), 4000);
       const note = await pg.evaluate(() => { const e = document.querySelector('#rows .luck'); return e ? e.textContent + ': ' + e.title : ''; });
+      await pg.fill('#q', 'Tirisfal Farmhand'); await until(pg, () => pg.evaluate(() => /Farmhand/.test(document.querySelector('#rows tr.mob').textContent)), 4000);
+      const few = await pg.evaluate(() => { const e = document.querySelector('#rows .luck'); return e ? e.textContent + ': ' + e.title : ''; });   // a thing one person a day buys is no steady gold
       await pg.fill('#q', 'Ruklar'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows .empty')), 4000); const off = await pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length);
       await pg.click('#chips [data-c="rare"]'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows tr.mob')), 4000);
       const tag = await pg.evaluate(() => (document.querySelector('#rows tr.mob .tag') || {}).textContent || ''); await pg.click('#rows tr.mob');
       const how = await pg.evaluate(() => [...document.querySelectorAll('tr.det .yt tbody tr')].filter(t => /Small Pumpkin/.test(t.textContent)).map(t => t.cells[1].innerText.replace(/\s+/g, ' '))[0] || '');
       await pg.fill('#q', ''); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length > 20), 4000); const a1 = await look();
-      await pg.context().close(); return { a0, a1, note, off, tag, how };
+      await pg.context().close(); return { a0, a1, note, few, off, tag, how };
     };
     const [a, b] = await Promise.all([run(14), run(0)]);
     const same = o => !!o.pick && o.pick === o.first && o.ans.replace(/\s+/g, ' ').includes(o.pk);
-    many && one && one[5] === 1 && [a, b].every(x => same(x.a0) && same(x.a1) && /^Best steady gold at level /.test(x.a0.ans) && /^Most gold at level .*rares included/.test(x.a1.ans) && !x.a0.luck && !/Ruklar|Spellbinder/.test(x.a0.ans)) && /^mostly one rare drop: .*Crusader.*0\.75%, about 1 in 133 kills/.test(a.note) && a.a0.line && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
+    many && one && one[5] === 1 && [a, b].every(x => same(x.a0) && same(x.a1) && /^Best steady gold at level /.test(x.a0.ans) && /^Most gold at level .*rares included/.test(x.a1.ans) && !x.a0.luck && !/Ruklar|Spellbinder/.test(x.a0.ans)) && /^mostly one rare drop: .*Crusader.*0\.75%, about 1 in 133 kills/.test(a.note) && /^mostly one thing few buy: Farmer's Broom: about [\d.]+ sold a day, you loot about 5 an hour/.test(a.few) && a.a0.line && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
       ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; "${a.a0.ans}" is the first row, and with Rares "${a.a1.ans}"; Scarlet Spellbinder says "${a.note.split(':')[0]}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 900));
   }
 
