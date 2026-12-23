@@ -1228,6 +1228,8 @@ def busy_cases(root):
     free = 'f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, -120)\n'
     trainer = lambda x: at('JunhotsBmA', 'TRAINER_SHOW', f'f:SetPoint("TOPLEFT", ClassTrainerFrame, "TOPRIGHT", {x}, 0)\n' + words('Costs: 3')
                            + 'f:RegisterEvent("TRAINER_CLOSED"); f:SetScript("OnEvent", f.Hide)')
+    side = lambda y: (at('JunhotsBmA', 'TRADE_SKILL_SHOW', f'f:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", 0, {y})\n' + words('To')
+                         + 'f:RegisterEvent("TRADE_SKILL_CLOSE"); f:SetScript("OnEvent", f.Hide)').replace('SetSize(200, 100)', 'SetSize(44, 48)'))
     over = 'over ClassTrainerFrame JunhotsBmAWin'
     sys.path.insert(0, os.path.dirname(HERE))
     from busy import judge as BJ
@@ -1257,6 +1259,11 @@ def busy_cases(root):
         ('bm_goes', at('JunhotsBmA', 'PLAYER_DEAD', free.replace('160, -120', '20, -5') + words('Way to body') + 'f:RegisterEvent("PLAYER_UNGHOST"); f:SetScript("OnEvent", f.Hide)'), '', '', None, 'orc'),
         # a fault that names another addon only, but this one has to fix it
         ('bm_owner', '', trainer(-60).replace('BmA', 'BmB'), over.replace('BmA', 'BmB') + ' | JunhotsBmA | 1\n', 'it was to be gone by JunhotsBmA 1'),
+        # the profession window's tabs hang outside it (jj Market 0.9.150's own tab lay on the first one), and of the buff frame only the buffs show
+        ('bm_side_tab', side(-60), '', '', '[over JunhotsBmAWin ProfessionTabs]'),
+        ('bm_side_tab_under', side(-262), '', '', None),
+        ('bm_buffs', at('JunhotsBmA', 'PLAYER_LOGIN', 'f:SetPoint("TOPRIGHT", BuffFrame, "TOPRIGHT", -100, 0)\n' + words('Hello')), '', '', '[over BuffFrame JunhotsBmAWin]'),
+        ('bm_buffs_empty', at('JunhotsBmA', 'PLAYER_LOGIN', 'f:SetPoint("TOPRIGHT", BuffFrame, "TOPRIGHT", 0, -45)\n' + words('Hello')), '', '', None),
         # the evening at 60 starts with what the evening before saved
         ('bm_evening', 'local e = CreateFrame("Frame"); e:RegisterEvent("PLAYER_LOGIN"); e:SetScript("OnEvent", function()\n'
          'if not JunhotsBmADB then JunhotsBmADB = { seen = true } return end\n'
@@ -1365,7 +1372,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 28
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

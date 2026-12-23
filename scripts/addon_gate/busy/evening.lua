@@ -1,6 +1,7 @@
 -- the evening player: level 60, every quest done, dungeon gear on, professions full, 214 gold (evening.py plays them)
 local U, IT, BAG, AT = G.UIParent, GAME.IT, GAME.BAG, GAME.AT
 local W = GAME.WALK == "warrior"
+GAME.BUFFS(14)
 local CL = W and { "Warrior", "WARRIOR", 1, "Human", "Human", 1, "Alliance", "Ironforge", 1455, 0.21, 0.54 } or { "Priest", "PRIEST", 5, "Undead", "Scourge", 5, "Horde", "Orgrimmar", 1454, 0.54, 0.68 }
 local z = GAME.ZONES[CL[9]]
 GAME.spot = { name = CL[8], zone = CL[8], map = CL[9], x = CL[10], y = CL[11], wx = z[2] * CL[11] + z[3], wy = z[4] * CL[10] + z[5], inst = z[1] }

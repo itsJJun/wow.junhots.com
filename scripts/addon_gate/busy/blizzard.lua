@@ -22,18 +22,28 @@ hud("PlayerFrame", 232, 100, "LOW", false, "BOTTOMRIGHT", U, "BOTTOM", -300, 250
 hud("TargetFrame", 232, 100, "LOW", false, "BOTTOMLEFT", U, "BOTTOM", 300, 250); G.TargetFrame.__shown = false
 hud("PartyFrame", 120, 242, "LOW", false, "TOPLEFT", U, "TOPLEFT", 22, -147); G.PartyFrame.__shown = false
 hud("ChatFrame1", 430, 170, "LOW", false, "BOTTOMLEFT", U, "BOTTOMLEFT", 35, 145)
-hud("MainActionBar", 562, 45, "MEDIUM", true, "BOTTOM", U, "BOTTOM", -200, 6)
-hud("MicroMenu", 330, 40, "MEDIUM", true, "BOTTOM", U, "BOTTOM", 251, 6)
-hud("BuffFrame", 360, 90, "LOW", true, "TOPRIGHT", U, "TOPRIGHT", -255, -10)
+-- the bottom row hangs on the menu buttons (32 x 40, 5 over each other; how many there are is up to the game's rules: 12 here),
+-- twelve action buttons at its left, backpack, five bag places and the key ring at its right (45 high; the ring is 33 wide)
+hud("MicroMenu", 329, 40, "MEDIUM", true, "BOTTOM", U, "BOTTOM", 116.5, 6)
+hud("MainActionBar", 562, 45, "MEDIUM", true, "BOTTOMRIGHT", G.MicroMenu, "BOTTOMLEFT", -4.5, -4)
+hud("BagsBar", 315, 45, "MEDIUM", true, "BOTTOMLEFT", G.MicroMenu, "BOTTOMRIGHT", 7, -4)
+-- the buff frame always has room for 32 buffs, 11 a row (each 30 x 40 with 5 between, and the arrow that folds them), and says
+-- that size to addons; what you see is only the buffs you have, from the right. How many is ours: 2 at level 1, 6 at 20, 14 at 60
+hud("BuffFrame", 400, 135, "LOW", true, "TOPRIGHT", U, "TOPRIGHT", -255, -10)
+do local seen = G.CreateFrame("Frame", nil, G.BuffFrame); seen.__addon = "Blizzard"; seen:SetPoint("TOPRIGHT", G.BuffFrame, "TOPRIGHT", 0, 0); BZ.BuffFrame.f = seen
+  function GAME.BUFFS(n) local rows = math.ceil(n / 11); seen:SetSize(10 + 35 * math.min(n, 11), 45 * rows - 5) end
+  GAME.BUFFS(6) end
 hud("UIErrorsFrame", 512, 60, "HIGH", false, "TOP", U, "TOP", 0, -122); G.UIErrorsFrame.__shown = false
-hud("PlayerCastingBarFrame", 208, 11, "HIGH", true, "BOTTOM", U, "BOTTOM", 0, 230); G.PlayerCastingBarFrame.__shown = false
+-- the cast bar has no place of its own: it stands 23 over the highest action bar (one bar and the experience bar here)
+hud("PlayerCastingBarFrame", 208, 11, "HIGH", true, "BOTTOM", U, "BOTTOM", 0, 90); G.PlayerCastingBarFrame.__shown = false
 local T = hud("ObjectiveTrackerFrame", 260, 330, "LOW", false, "TOPRIGHT", U, "TOPRIGHT", -5, -260)
--- windows: size, area and pushable as in uipanelwindows.lua and each window's own file
+-- windows: size, area and pushable as in uipanelwindows.lua and each window's own file. x = further from the left, extra = the
+-- room it asks for beside its size, fit = made smaller until it fits with that much room around it (checkFit)
 local P = {
-  AuctionHouseFrame = { 800, 538, "doublewide", 0, x = 20 }, MerchantFrame = { 336, 444, "left", 0 }, ClassTrainerFrame = { 338, 424, "left", 0, approx = true },
-  MailFrame = { 338, 424, "left", 0, approx = true }, CharacterFrame = { 631, 484, "left", 3, extra = 82 }, PlayerSpellsFrame = { 577, 640, "left", 0, approx = true },
-  ProfessionsFrame = { 942, 658, "left", 1, approx = true }, ProfessionsBookFrame = { 575, 545, "left", 1 }, WorldMapFrame = { 1035, 534, "left", 0, approx = true, high = true },
-  QuestFrame = { 338, 496, "left", 0, approx = true }, GossipFrame = { 338, 496, "left", 0, approx = true },
+  AuctionHouseFrame = { 800, 538, "doublewide", 0, x = 20 }, MerchantFrame = { 336, 444, "left", 0 }, ClassTrainerFrame = { 338, 424, "left", 0 },
+  MailFrame = { 338, 424, "left", 0 }, CharacterFrame = { 631, 484, "left", 3, extra = 82 }, PlayerSpellsFrame = { 577, 720, "left", 3, fit = { 200, 140 } },
+  ProfessionsFrame = { 673, 594, "left", 1, x = 35, extra = 77, fit = { 20, 20 } }, ProfessionsBookFrame = { 575, 545, "left", 1 }, WorldMapFrame = { 1035, 534, "left", 0, high = true },
+  QuestFrame = { 338, 496, "left", 0 }, GossipFrame = { 338, 496, "left", 0 },
 }
 -- a window that opens comes in front of everything on its layer, with all it holds (Raise, toplevel)
 local raised = 0
@@ -44,27 +54,33 @@ for n, d in pairs(P) do local f = own(n, "panel", d.high and "HIGH" or "MEDIUM",
 G.ProfessionsFrame.__strata, G.PlayerSpellsFrame.__strata = "MEDIUM", "MEDIUM"
 -- parts of those windows the addons hang things on
 local function part(p, key, name, w, h, ...) local f = G.CreateFrame("Button", name, p); f.__addon = "Blizzard"; f:SetSize(w, h); f:SetPoint(...); if key then rawset(p, key, f) end; return f end
-part(G.ClassTrainerFrame, "TrainButton", "ClassTrainerTrainButton", 80, 22, "BOTTOMRIGHT", G.ClassTrainerFrame, "BOTTOMRIGHT", -5, 5)
-part(G.MailFrame, nil, "MailFrameTab1", 70, 32, "TOPLEFT", G.MailFrame, "BOTTOMLEFT", 11, 2); part(G.MailFrame, nil, "MailFrameTab2", 90, 32, "LEFT", G.MailFrameTab1, "RIGHT", -8, 0)
+part(G.ClassTrainerFrame, "TrainButton", "ClassTrainerTrainButton", 80, 22, "BOTTOMRIGHT", G.ClassTrainerFrame, "BOTTOMRIGHT", 0, 0)
+part(G.MailFrame, nil, "MailFrameTab1", 70, 32, "BOTTOMLEFT", G.MailFrame, "BOTTOMLEFT", 14, -30); part(G.MailFrame, nil, "MailFrameTab2", 90, 32, "LEFT", G.MailFrameTab1, "RIGHT", -8, 0)
 local inbox = part(G.MailFrame, nil, "InboxFrame", 338, 424, "TOPLEFT", G.MailFrame, "TOPLEFT", 0, 0)
-part(inbox, "OpenAllMail", "OpenAllMail", 120, 24, "BOTTOM", inbox, "BOTTOM", -21, 14 + 0)
+part(inbox, "OpenAllMail", "OpenAllMail", 120, 24, "CENTER", inbox, "BOTTOM", 0, 26)
 part(G.MerchantFrame, nil, "MerchantFrameTab1", 70, 32, "TOPLEFT", G.MerchantFrame, "BOTTOMLEFT", 11, 2); part(G.MerchantFrame, nil, "MerchantFrameTab2", 70, 32, "LEFT", G.MerchantFrameTab1, "RIGHT", -8, 0)
 G.MerchantFrame.selectedTab, G.MerchantFrame.numTabs = 1, 2
 part(G.CharacterFrame, nil, "PaperDollFrame", 398, 484, "TOPLEFT", G.CharacterFrame, "TOPLEFT", 0, 0)
-part(G.ProfessionsFrame, "CraftingPage", nil, 942, 640, "TOPLEFT", G.ProfessionsFrame, "TOPLEFT", 0, 0)
-local sb = part(G.PlayerSpellsFrame, "SpellBookFrame", nil, 1154, 640, "TOPLEFT", G.PlayerSpellsFrame, "TOPLEFT", 0, 0); sb.__shown = false
+part(G.ProfessionsFrame, "CraftingPage", nil, 673, 594, "TOPLEFT", G.ProfessionsFrame, "TOPLEFT", 0, 0)
+do local f, last = G.ProfessionsFrame, nil; f.rightProfessionTabs = {}   -- its tabs hang outside, down the right side: all professions, then each of yours
+  for i = 1, 4 do
+    local t = last and part(f, "Professions" .. (i - 1) .. "Tab", nil, 44, 48, "TOPLEFT", last, "BOTTOMLEFT", 0, -2) or part(f, "ProfessionsOverviewTab", nil, 44, 48, "TOPLEFT", f, "TOPRIGHT", 0, -60)
+    if last then f.rightProfessionTabs[i - 1] = t end; last = t end
+  local all = part(f, nil, "ProfessionTabs", 44, 4 * 50 - 2, "TOPLEFT", f, "TOPRIGHT", 0, -60); all.__mouse = false; BZ.ProfessionTabs = { f = all, kind = "panel", name = "ProfessionTabs" } end
+local sb = part(G.PlayerSpellsFrame, "SpellBookFrame", nil, 574, 702, "BOTTOMLEFT", G.PlayerSpellsFrame, "BOTTOMLEFT", 0, 4); sb.__shown = false
 -- the panel manager, short: left first, the next to its right when it fits, doublewide takes the left two places
 local open = {}
 local LEFT, TOP, BUFFER = 16, -116, 80
-local function wid(n) return G[n]:GetWidth() + (P[n].extra or 0) end
+local function wid(n) return (G[n]:GetWidth() + (P[n].extra or 0)) * G[n]:GetScale() end
+local function fit(n) local r, f = P[n].fit, G[n]; if r then f:SetScale(math.min(1, U.__w / (f:GetWidth() + (P[n].extra or 0) + r[1]), U.__h / (f:GetHeight() + r[2]))) end end
 local function place()
   local x = LEFT
   for i, n in ipairs(open) do
-    local d, f = P[n], G[n]
-    local y = TOP; local bottom = U.__h + y - f:GetHeight()
+    local d, f = P[n], G[n]; local sc = f:GetScale()
+    local y = TOP; local bottom = U.__h + y - f:GetHeight() * sc
     if bottom < 140 then y = math.min(y + (140 - bottom), -10) end
     f:ClearAllPoints()
-    if d[3] == "center" then f:SetPoint("TOP", U, "TOP", 0, y) else f:SetPoint("TOPLEFT", U, "TOPLEFT", x + (d.x or 0) + (i > 1 and 32 or 0), y) end
+    if d[3] == "center" then f:SetPoint("TOP", U, "TOP", 0, y / sc) else f:SetPoint("TOPLEFT", U, "TOPLEFT", (x + (d.x or 0) + (i > 1 and 32 or 0)) / sc, y / sc) end
     x = x + wid(n) + (d.x or 0) + (i > 1 and 32 or 0)
   end
 end
@@ -72,6 +88,7 @@ GAME.openPanels = open
 function GAME.OPEN(n)
   local d, f = P[n], G[n]
   for _, o in ipairs(open) do if o == n then return end end
+  fit(n)
   if #open > 0 then
     local fits = true
     local total = LEFT + wid(n) + 32; for _, o in ipairs(open) do total = total + wid(o) + (P[o].x or 0) end
@@ -84,7 +101,7 @@ function GAME.OPEN(n)
   table.insert(open, at, n); place(); raise(f); f:Show(); place()
 end
 function GAME.CLOSE(n) for i, o in ipairs(open) do if o == n then table.remove(open, i); break end end; G[n]:Hide(); place() end
-function GAME.TALENTS(on) local d, f = P.PlayerSpellsFrame, G.PlayerSpellsFrame; if on then for i = #open, 1, -1 do G[open[i]]:Hide(); open[i] = nil end; d[3] = "center"; f:SetWidth(math.min(1154, U.__w)); GAME.OPEN("PlayerSpellsFrame") else GAME.CLOSE("PlayerSpellsFrame"); d[3] = "left"; f:SetWidth(577) end end
+function GAME.TALENTS(on) local d, f = P.PlayerSpellsFrame, G.PlayerSpellsFrame; if on then for i = #open, 1, -1 do G[open[i]]:Hide(); open[i] = nil end; d[3] = "center"; f:SetSize(1218, 708); GAME.OPEN("PlayerSpellsFrame") else GAME.CLOSE("PlayerSpellsFrame"); d[3] = "left"; f:SetSize(577, 720) end end
 G.ShowUIPanel = function(f) for n in pairs(P) do if G[n] == f then return GAME.OPEN(n) end end; f:Show() end
 G.HideUIPanel = function(f) for n in pairs(P) do if G[n] == f then return GAME.CLOSE(n) end end; f:Hide() end
 G.GetUIPanel = function(w) local f = open[1] and P[open[1]][3] == "doublewide"
@@ -239,8 +256,8 @@ function GAME.LIST()
   return out
 end
 -- for a picture: the game's windows as plain outlines with their name
-local NAME = { AuctionHouseFrame = "Auction house (the game's)", MerchantFrame = "Vendor", ClassTrainerFrame = "Trainer", MailFrame = "Mailbox", CharacterFrame = "Character", PlayerSpellsFrame = "Spellbook or talents", ProfessionsFrame = "Profession", WorldMapFrame = "World map",
-  ContainerFrameCombinedBags = "Bags", MinimapCluster = "Minimap", PlayerFrame = "You", TargetFrame = "Your target", PartyFrame = "Group", ChatFrame1 = "Chat", MainActionBar = "Action bar", MicroMenu = "Menu buttons", BuffFrame = "Buffs", PlayerCastingBarFrame = "Cast bar", ObjectiveTrackerFrame = "Quest list",
+local NAME = { AuctionHouseFrame = "Auction house (the game's)", MerchantFrame = "Vendor", ClassTrainerFrame = "Trainer", MailFrame = "Mailbox", CharacterFrame = "Character", PlayerSpellsFrame = "Spellbook or talents", ProfessionsFrame = "Profession", ProfessionTabs = "Tabs", WorldMapFrame = "World map",
+  ContainerFrameCombinedBags = "Bags", MinimapCluster = "Minimap", PlayerFrame = "You", TargetFrame = "Your target", PartyFrame = "Group", ChatFrame1 = "Chat", MainActionBar = "Action bar", MicroMenu = "Menu buttons", BagsBar = "Bag buttons", BuffFrame = "Buffs", PlayerCastingBarFrame = "Cast bar", ObjectiveTrackerFrame = "Quest list",
   ZoneTextFrame = "Name of the place", EventToastManagerFrame = "You've reached level 2", StaticPopup1 = "You died: Release Spirit", LootFrame = "Loot", QuestFrame = "Quest" }
 for i = 1, 5 do NAME["ContainerFrame" .. i] = "Bag " .. i end
 function GAME.OUTLINES(on)
@@ -265,6 +282,6 @@ do local w = G.WorldMapFrame   -- its frame, the bar with the zone names, the qu
   local q = part(w, "QuestLog", "QuestMapFrame", 328, 500, "TOPRIGHT", w, "TOPRIGHT", -3, -25); q.__mouse = false end
 for _, f in ipairs({ G.WorldMapFrame.ScrollContainer, G.WorldMapFrame.ScrollContainer.Child }) do f.__addon = "Blizzard" end
 G.INBOXITEMS_TO_DISPLAY = 7; G.C_Container.UseContainerItem = function(b, s) if b == 0 and BAG[s] and AT.vendor then BAG[s] = false;  end end
-G.ProfessionsFrame.CraftingPage.SchematicForm = part(G.ProfessionsFrame.CraftingPage, nil, nil, 640, 553, "TOPLEFT", G.ProfessionsFrame.CraftingPage, "TOPLEFT", 285, -71)
+G.ProfessionsFrame.CraftingPage.SchematicForm = part(G.ProfessionsFrame.CraftingPage, nil, nil, 360, 518, "TOPLEFT", G.ProfessionsFrame.CraftingPage, "TOPLEFT", 311, -72)
 for i = 1, 7 do part(inbox, nil, "MailItem" .. i, 305, 45, "TOPLEFT", inbox, "TOPLEFT", 13, -70 - (i - 1) * 45); part(G["MailItem" .. i], nil, "MailItem" .. i .. "Button", 37, 37, "TOPLEFT", G["MailItem" .. i], "TOPLEFT", 0, 0) end
 for i = 1, 10 do part(G.MerchantFrame, nil, "MerchantItem" .. i, 153, 44, "TOPLEFT", G.MerchantFrame, "TOPLEFT", 11 + ((i - 1) % 2) * 165, -69 - math.floor((i - 1) / 2) * 52); part(G["MerchantItem" .. i], nil, "MerchantItem" .. i .. "ItemButton", 37, 37, "TOPLEFT", G["MerchantItem" .. i], "TOPLEFT", 0, 0) end
