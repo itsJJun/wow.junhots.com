@@ -18,6 +18,10 @@
 //                 once, by name, as "Worth adding back", and a dropped quest on no route is not listed
 //   route update  a route changed after you ticked by hand: every tick stays with its line, and a quest far below you that the new version
 //                 has and you never did is ticked off, not where you go on (23 Dec)
+//   same place    "you go on from here" is the line the addon has you on (site.at, Guide 0.3.161), also when lines before
+//                 it are still open, and moves on with Done on that line; without site.at the page works it out itself
+//   no quest      a trainer, inn, hearth or flight point line the addon saved as done shows as done (it is in no game
+//                 file, so the addon can only save it as ticked there; 23 Dec: the page stood at a trainer 98 stops back)
 //   reputation    Hostile with Timbermaw Hold (site.rep, Jun 4 Dec): its givers' quests are left out, with the reason
 // Exits 1 on any problem or page error.
 const { chromium } = require('playwright');
@@ -46,7 +50,7 @@ function gearFile(c, t, unf) {   // unf: a quest whose objective the file says i
 }
 function guideFile(c, t) {
   const s = { repS: 'Timbermaw Hold=2', repV: 'Timbermaw Hold=-5000', rep: { 'Timbermaw Hold': 2 }, route: c.route, routeV: GJ.routes[c.route], data: GJ.data, addon: '0.3.45', v: 1, t: t, name: 'Testy', level: c.level, lines: c.lines,
-    here: c.here, done: runs(c.gDone), hand: runs(c.gHand), skip: runs(c.gSkip), offQ: runs(c.offQ) };   // (rep first: a table inside site must not cut off the rest, Guide 0.3.68)
+    here: c.here, ...(c.at ? { at: c.at } : {}), done: runs(c.gDone), hand: runs(c.gHand), skip: runs(c.gSkip), offQ: runs(c.offQ) };   // (rep first: a table inside site must not cut off the rest, Guide 0.3.68)
   return 'JunhotsGuideCharDB = {\n["site"] = {\n' + Object.keys(s).map(k => '["' + k + '"] = ' + (k === 'rep' ? '{ ' + Object.keys(s.rep).map(f => '["' + f + '"] = ' + s.rep[f]).join(', ') + ' }' : typeof s[k] === 'number' ? s[k] : JSON.stringify(String(s[k] == null ? '' : s[k])))).join(',\n') + ',\n},\n}\n';
 }
 // a character part way along the route: what is done, in the log, and what the addon saved
@@ -168,6 +172,29 @@ function makeCase(R) {
       nChk += 2; if (lost.length) bad.push(id + ': route update: ' + lost.length + ' ticks lost (' + lost.slice(0, 3).join(', ') + ')');
       if (!X || !got.t[st.findIndex(s => s.q === X && s.t === 'accept') + ':accept'] || lv && lv < 20) bad.push(id + ': route update: at level 40 the page goes back for a quest far below you (' + X + ' ' + ((MQ[X] || [])[0]) + '): ' + got.h.slice(0, 90)); await c2.close(); }
     console.log(id + ': skip pickup ' + (c.QS || '-') + ', skip line ' + (c.iD != null ? c.iD + 1 : '-') + ', done line ' + (c.iT != null ? c.iT + 1 : '-') + ', off-route ' + (c.QO || '-') + ', old done ' + (c.QU || '-') + ', not taken ' + (c.QN || '-'));
+    // same place, no quest: a fresh start (no ticks), the addon's plan some lines further on
+    { const st = R.steps, L0 = c.here - 1, inLog = new Set(c.log), dn = new Set(c.done);
+      const NQ = st.map((s, i) => i).filter(i => i < L0 && ['train', 'hearth', 'bind', 'fp'].includes(st[i].t));
+      const iAt = st.findIndex((s, i) => i > L0 + 30 && s.t === 'accept' && s.q && !dn.has(s.q) && !inLog.has(s.q) && !s.in && !s.dq && !s.rd && s.q !== c.QS && s.q !== c.QO && s.q !== c.QN);
+      const c2 = Object.assign({}, c, { gSkip: [], gHand: [], gDone: [], at: iAt + 1 });
+      for (let i = 0; i < L0; i++) if (!['section', 'note'].includes(st[i].t)) { c2.gDone.push(i + 1); if (!st[i].q) c2.gHand.push(i + 1); }
+      const place = () => p.evaluate(([i, nq]) => window.__lrX(`(function (i, nq) {
+        var idx = function (r) { return r.k === 'step' ? [r.i].concat((r.more || []).map(function (m) { return m.i; })) : [r.i]; };
+        var row = function (i) { return rows.find(function (r) { return r.k === 'step' && idx(r).indexOf(i) >= 0; }); };
+        var on = skipStop || hereStop, rw = row(i), nx = rows.find(function (r) { return r.n >= (rw ? rw.n : 0) && r.k === 'step' && r.i < R.n0 && r.s.t !== 'note' && !isDone(r) && !stepsOf(r).every(rdOff); });
+        return { row: !!rw, ok: !!(on && nx && on.rows.indexOf(nx) >= 0), nq: nq.filter(function (n) { return row(n) && !isDone(row(n)); }), nqN: nq.filter(function (n) { return row(n); }).length, at: SYNC && SYNC.at }; })(${i}, ${JSON.stringify(nq)})`), [iAt, NQ]);
+      const clear = () => p.evaluate(() => { window.__lrX('ticks = {}; saveTicks(); 1'); Object.keys(localStorage).filter(k => /^lr\.(guideT|gskip|plan|hold|skip)/.test(k)).forEach(k => localStorage.removeItem(k)); });
+      await clear();
+      await put('#snapFile', 'GearSnapshot.lua', gearFile(c2, t + 240)); await clear();   // (the addon save from before is read again with every jj Snapshot file)
+      await put('#guideFile', 'JunhotsGuide.lua', guideFile(c2, t + 245));
+      let o = await place(); nChk += 2;
+      if (!o.row || !o.ok) bad.push(id + ': same place: the addon has you on line ' + (iAt + 1) + ', the page goes on from somewhere else');
+      if (o.nq.length || !o.nqN) bad.push(id + ': no quest: ' + o.nq.length + ' of ' + o.nqN + ' trainer, inn, hearth and flight point lines done in the addon, not on the page: ' + o.nq.slice(0, 3).map(i => (i + 1) + ' ' + st[i].t).join(', '));
+      await p.evaluate(i => window.__lrX('ticks[' + i + " + ':accept'] = 1; saveTicks(); render(); 1"), iAt);
+      o = await place(); nChk++; if (!o.ok) bad.push(id + ': same place: Done on line ' + (iAt + 1) + ' did not move the page on to the next one');
+      const c3 = Object.assign({}, c2, { at: null });
+      await put('#snapFile', 'GearSnapshot.lua', gearFile(c3, t + 300)); await put('#guideFile', 'JunhotsGuide.lua', guideFile(c3, t + 305));
+      o = await place(); nChk++; if (o.at != null) bad.push(id + ': same place: an older addon save without a place still moved you'); }
     await ctx.close();
   }
   await b.close(); srv.close();

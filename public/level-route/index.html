@@ -1946,14 +1946,15 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var hand = rng(g.hand), dn = rng(g.done);
       g0.l.forEach(function (k) { if (sl.indexOf(k) < 0 && ticks[k] === 1 && !dn[+k.split(':')[0] + 1]) { delete ticks[k]; nt++; } });   // (skip taken back in the addon)
       sl.forEach(function (k) { if (!ticks[k]) { ticks[k] = 1; nt++; } });
-      Object.keys(dn).forEach(function (ln) { var i = +ln - 1; if (hand[ln] || i < 0 || i >= R.n0) return; var s = R.steps[i];
+      Object.keys(dn).forEach(function (ln) { var i = +ln - 1; if (i < 0 || i >= R.n0) return; var s = R.steps[i];
+        if (hand[ln] && (!s || s.q)) return;   // (a trainer, inn, hearth or flight point is never in your game files: the addon's own tick is how the page knows. 23 Dec, simulated Orc Warlock: the page stood at a trainer 98 stops back)
         if (!s || s.t === 'section' || s.t === 'note' || ticks[i + ':' + s.t]) return;
         if (s.q && !doneQ.has(s.q) && (s.t === 'turnin' || s.t === 'accept' && !logQ.has(s.q) && !snap.folded || s.t === 'do' && logQ.has(s.q) && (s.o ? !inLogDone(s) : objLeft(s.q) || logQ.get(s.q).ready ? doLeft(s) : true))) return;   // (your quest log says otherwise; a quest in your log not finished whose objectives the file doesn't list: not done either)
         if (s.t === 'do' && s.q && !doneQ.has(s.q) && !logQ.has(s.q) && !snap.folded) return;   // (an objective of a quest you haven't taken: not done. Jun 5 Dec in Moonglade, A Reliquary of Purity: an addon save on older line numbers marked its Silithus line done, the trip cut that stop and kept the pickup and hand-in, "do it first")
         ticks[i + ':' + s.t] = 1; nt++; });
       ls.set(gk, String(g.t)); if (nt) saveTicks();
     }
-    SYNC = { t: g.t, n: nt }; applyQuests(); return true;
+    SYNC = { t: g.t, n: nt, at: +g.at >= 1 && +g.at <= R.n0 ? +g.at - 1 : null }; applyQuests(); return true;
   }
   window.lrSync = lrSync;
   function applyQuests() {
@@ -3080,6 +3081,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
         if (rb0.s.t === 'note' || rb0.i >= R.n0 && !stepsOf(rb0).some(function (s) { return tq[s.q]; })) continue;   // (lines done, and lines added from your log for other quests, stay where they are)
         if (sd0 && rb0.i < R.n0 || !stepsOf(rb0).every(function (s) { return s.t === 'do' && tq[s.q] && !inLogDone(s); })) break; here = jb; }   // (a route line behind lines you did: it comes again ahead, before the hand-in)
     }
+    // (the jj Guide's own place, from the same /reload: you go on from the line it has you on in game, or from the first
+    // one after it you haven't done. 23 Dec, simulated players: the page's guess stood up to 98 stops behind the Guide)
+    if (SYNC && SYNC.at != null) for (var ga = 0; ga < rows.length; ga++) { var gr = rows[ga];
+      if (gr.i >= SYNC.at && gr.i < R.n0 && (gr.k === 'step' && gr.s.t !== 'note' && !rdRow(gr) || gr.k === 'fp') && !isDone(gr)) { here = ga; break; } }
     hereStop = null;
     for (var i = 0; i < stops.length && !hereStop; i++) if (stops[i].rows.some(function (r) { return r.n >= here; })) hereStop = stops[i];
     catchUp(L, win);
