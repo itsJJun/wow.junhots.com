@@ -823,6 +823,12 @@ def gear_db():
     return json.loads(gzip.decompress(open(p, 'rb').read())) if p and os.path.exists(p) else None
 
 
+def gear_weights(w):
+    # (fx / fo: {item id: what its own effect is worth}, main and off hand)
+    return '{%s}' % ','.join('%s={%s}' % (k, ','.join('[%d]=%s' % (int(i), lua(round(y, 4))) for i, y in sorted(x.items(), key=lambda t: int(t[0]))))
+                             if isinstance(x, dict) else '%s=%s' % (k, lua(round(x, 4))) for k, x in sorted(w.items()))
+
+
 def export_gear(db):
     """Gear upgrades' data -> Data_Gear.lua: stat weights for every class and spec, and each wearable item's stats,
     so the guide can point at the best quest reward with the same scores as the Gear upgrades page."""
@@ -831,7 +837,7 @@ def export_gear(db):
     for cls, specs in sorted(db['W'].items()):
         b.append('%s={' % cls)
         for sp, v in sorted(specs.items()):
-            b.append('%s={%s},' % (sp, ','.join('{%d,%s}' % (u, lua({k: round(x, 4) for k, x in sorted(w.items())})) for u, w in v['b'])))
+            b.append('%s={%s},' % (sp, ','.join('{%d,%s}' % (u, gear_weights(w)) for u, w in v['b'])))
         b.append('},\n')
     b.append('}\nns.GSPEC = %s\n' % lua(TAB_SPECS))
     b.append('ns.GARMOR = {%s}\n' % ','.join('[%s]=%d' % (k, v) for k, v in sorted(db['aprof'].items(), key=lambda kv: int(kv[0]))))
