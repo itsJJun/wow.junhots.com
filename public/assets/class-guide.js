@@ -47,11 +47,11 @@
 
   // ---------------------------------------------------------------- header + bar
   function shell() {
-    var who = window.WFCHAR ? WFCHAR.get() : {};
-    var saved = +ls.get(KEY + '.lv'), mine = who && (!who.cls || String(who.cls).toUpperCase() === D.cls) ? +who.level : 0;
+    var saved = +ls.get(KEY + '.lv'), mine = myLv();
     var q = new URLSearchParams(location.search), ql = +q.get('l'), qf = q.get('f');   // a shared link (?l=25&f=A) wins over what this browser saved
+    if (mine && +ls.get(KEY + '.me') !== mine) saved = 0;   // you leveled up (or loaded a file) since you last moved the slider: your own level again
     L = Math.min(60, Math.max(1, ql || saved || mine || 10));
-    FAC = (qf === 'H' || qf === 'A' ? qf : '') || ls.get('cg.fac') || facOf(who.race) || 'H';
+    FAC = (qf === 'H' || qf === 'A' ? qf : '') || pickedFac() || myFac() || 'H';
     var best = bestStat(30);
     var tabs = [['now', 'My level', 'classicon_' + D.cls.toLowerCase()], ['rotation', 'Rotation', D.hero.tabs.rotation], ['talents', 'Talents', 'ability_marksmanship'],
       ['pets', 'Pets', 'ability_hunter_beasttaming'], ['gear', 'Gear', D.hero.tabs.gear], ['dungeons', 'Dungeons', 'inv_misc_key_14'],
@@ -73,16 +73,19 @@
     document.getElementById('cgLv').onchange = function () { setL(+this.value || L); };
     document.getElementById('cgRange').oninput = function () { setL(+this.value); };
     root.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { TAB = b.dataset.tab; addr(); tabs.forEach(function (t) { var on = t[0] === TAB; root.querySelector('[data-tab="' + t[0] + '"]').setAttribute('aria-selected', on); document.getElementById('cg-' + t[0]).hidden = !on; }); }; });
-    root.querySelectorAll('[data-fac]').forEach(function (b) { b.onclick = function () { FAC = b.dataset.fac; ls.set('cg.fac', FAC); addr(); root.querySelectorAll('[data-fac]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.fac === FAC); }); draw(); }; });
+    root.querySelectorAll('[data-fac]').forEach(function (b) { b.onclick = function () { FAC = b.dataset.fac; ls.set('cg.fac', FAC); ls.set('cg.facme', myFac()); addr(); root.querySelectorAll('[data-fac]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.fac === FAC); }); draw(); }; });
     tooltip();
   }
   function addr() {   // level, faction and tab stay in the address, so a copied link opens the same view
     var q = new URLSearchParams(location.search); q.set('l', L); q.set('f', FAC);
     history.replaceState(null, '', location.pathname + '?' + q + (TAB && TAB !== 'now' ? '#' + TAB : ''));
   }
-  function facOf(r) { r = String(r || '').toLowerCase(); return /orc|troll|tauren|undead|scourge|windshaper/.test(r) ? 'H' : /human|dwarf|night|gnome|high order/.test(r) ? 'A' : ''; }
+  // your side comes from your character (its race is a number, or the name the Level route keeps); the other side stays picked until your character changes sides
+  function myFac() { var r = window.wsRace && wsRace(); return r ? r.fac : ''; }
+  function pickedFac() { var f = ls.get('cg.fac'), me = myFac(); return f && (!me || ls.get('cg.facme') === me) ? f : ''; }
+  function myLv() { var w = window.WFCHAR ? WFCHAR.get() : {}; return !w.cls || String(w.cls).toUpperCase() === D.cls ? +w.level || 0 : 0; }
   function setL(l) {
-    L = Math.min(60, Math.max(1, Math.round(l) || 1)); ls.set(KEY + '.lv', L); addr();
+    L = Math.min(60, Math.max(1, Math.round(l) || 1)); ls.set(KEY + '.lv', L); ls.set(KEY + '.me', myLv()); addr();
     document.getElementById('cgLv').value = L; document.getElementById('cgRange').value = L; draw();
   }
 
@@ -381,7 +384,13 @@
     planIndex();
     var h = location.hash.slice(1); if (h) TAB = h;
     shell(); foot(); draw();
-    if (window.WFCHAR && WFCHAR.on) WFCHAR.on(function () { var w = WFCHAR.get(); if (+w.level && !ls.get(KEY + '.lv')) setL(+w.level); });
+    var follow = function () {
+      var f = pickedFac() || myFac(), l = myLv();
+      if (f && f !== FAC) { FAC = f; root.querySelectorAll('[data-fac]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.fac === FAC); }); addr(); draw(); }
+      if (l && +ls.get(KEY + '.me') !== l) setL(l);
+    };
+    if (window.WFCHAR && WFCHAR.on) WFCHAR.on(follow);
+    addEventListener('ws-char', follow);   // a file loaded on this page
     // keyboard: left and right arrows step the level, wherever you are on the page (not while typing in a box)
     document.addEventListener('keydown', function (e) {
       if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') || (e.target || {}).isContentEditable) return;

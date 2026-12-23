@@ -1275,6 +1275,8 @@
       ['race', 'cls', 'spec', 'level', 'tailoring', 'enchanting'].forEach(function (k) { delete c[k]; }); ls.set('wf-char', JSON.stringify(c));
     }
   })();
+  // a level without a class was never yours either: the Warlock guide and the Demon trainer wrote the level you looked at (until 23 Dec)
+  (function () { var c = myChar(); if (c.level && !c.cls && !c.race) { delete c.level; ls.set('wf-char', JSON.stringify(c)); } })();
   if (/^\/(level-route|dungeons)\//.test(location.pathname)) document.addEventListener('change', function (e) {
     if (e.isTrusted !== false && /^(race|cls|char)$/.test(e.target.id || '')) ls.set('lr.picked', '1');
   }, true);

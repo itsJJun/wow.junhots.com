@@ -2962,7 +2962,7 @@ print(json.dumps([
     !tip.hid && tip.n === ids0.length && own >= 2 && o.n === 0 ? ok('rares', '/rares/?z=1413', `a bubble of ${ids0.length} lists them on hover; a click zooms in (${own} own pins)`) : fail('rares', '/rares/?z=1413', JSON.stringify({ tip, own, o }).slice(0, 300));
     pg.errs.length ? fail('rares', '/rares/', pg.errs.join(' | ')) : ok('rares', '/rares/', 'no script errors');
     // your level (My character 57): Durotar's rares give no XP, so they fade, and the key says why
-    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ level: 57 })));
+    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'MAGE', level: 57 })));
     await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
     const lo = await pg.evaluate(() => ({ rows: document.querySelectorAll('.rr-r').length, lo: document.querySelectorAll('.rr-r.lo').length, pins: document.querySelectorAll('.rr-pin.lo, .rr-cl.lo').length, key: (document.querySelector('.rr-key') || {}).textContent }));
     await pg.goto(BASE + 'rares/?z=1452', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
@@ -4601,6 +4601,38 @@ print(json.dumps([
     a.c.level === 60 && a.c.cls === 'WARLOCK' ? ok('mylevel', '/', 'a blank save keeps level 60') : fail('mylevel', '/', 'blank save changed My character: ' + JSON.stringify(a.c));
     pg.errs.length ? fail('mylevel', '/', pg.errs.join(' | ')) : ok('mylevel', '/', 'no script errors');
     await pg.context().close();
+    // the class guides follow your character: a Human Warrior got the Horde side, and a level looked at once beat your own level for
+    // good; looking ahead on the Warlock guide or the Demon trainer (or a link to level 25) changed My character for every page (23 Dec)
+    const g = await newPage(), bad = [], C = (o, ls) => g.evaluate(([o, ls]) => { localStorage.setItem('wf-char', JSON.stringify(o)); for (const k in ls || {}) localStorage.setItem(k, ls[k]); }, [o, ls]);
+    const HW = { cls: 'WARRIOR', spec: 'arms', race: 1, level: 60 }, lvAt = '#cgLv, #lvlNum, #lv';
+    const at = async u => { await g.goto(BASE + u, { waitUntil: 'load' }); await until(g, () => g.evaluate(q => !!(document.querySelector(q) || {}).value, lvAt)); return g.evaluate(q => (((document.querySelector('[data-fac][aria-pressed="true"]') || {}).textContent || '') + ' ' + document.querySelector(q).value).trim(), lvAt); };
+    const is = async (what, u, want) => { const got = await at(u); if (got !== want) bad.push(what + ': ' + got + ', not ' + want); };
+    await g.goto(BASE + 'about/', { waitUntil: 'load' }); await C(HW, { 'cg.fac': 'H', 'cg.warrior.lv': '20' });
+    await is('Human Warrior 60', 'warrior-guide/', 'Alliance 60');
+    await g.locator('[data-fac="H"]').click(); await g.fill('#cgLv', '30'); await g.press('#cgLv', 'Tab');
+    await is('the side and level picked by hand', 'warrior-guide/', 'Horde 30');
+    await C({ ...HW, level: 58 }); await is('a new level', 'warrior-guide/', 'Horde 58');
+    await C(HW); await is('a link to level 25', 'warlock-guide/?l=25', '25');
+    if (await g.evaluate(() => WFCHAR.get().level) !== 60) bad.push('the Warlock guide changed My character');
+    await C({ cls: 'WARLOCK', race: 2, level: 42 }); await is('Warlock 42', 'warlock-guide/', '42'); await g.locator('#plus').click(); await is('the slider moved to 43', 'warlock-guide/', '43');
+    await is('Warlock 42', 'demon-trainer/', '42'); await g.locator('#up').click(); await is('43 picked', 'demon-trainer/', '43');
+    if (await g.evaluate(() => WFCHAR.get().level) !== 42) bad.push('the Demon trainer changed My character');
+    // Dungeons opens on the one that fits your level best (level 60 got Sunken Temple, 50-60)
+    await g.evaluate(() => localStorage.removeItem('dg.last')); await C(HW); await g.goto(BASE + 'dungeons/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!localStorage.getItem('dg.last')));
+    const dl = await g.evaluate(async () => { const d = (await (await fetch('/dungeons/data/dungeons.json')).json()).d.find(x => x.s === localStorage.getItem('dg.last')); return d && [d.n, d.lv[0], d.lv[1]]; });
+    if (!dl || dl[1] < 55) bad.push('level 60 opens on ' + JSON.stringify(dl));
+    // Rares never opens on the other side's own lands (a level 11 Night Elf got Tirisfal Glades); the census says "top level", not "0.0% are higher"
+    for (const [race, off] of [[4, /Tirisfal|Durotar|Mulgore|Barrens|Silverpine/], [2, /Elwynn|Dun Morogh|Teldrassil|Darkshore|Westfall|Loch Modan/]]) for (const lv of [6, 11, 16]) {
+      await C({ cls: 'HUNTER', race, level: lv }); await g.goto(BASE + 'rares/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.rr-zsel select option:checked')));
+      const z = await g.evaluate(() => document.querySelector('.rr-zsel select option:checked').textContent); if (off.test(z)) bad.push((race === 4 ? 'Night Elf ' : 'Orc ') + lv + ' opens on ' + z);
+    }
+    // Gear upgrades: two one-handers are one card, whichever hand each is in (pairs come up once prices are in: 'Site is live' sees them)
+    await g.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 15000);
+    const two = await g.evaluate(() => [...document.querySelectorAll('#toplist .trow')].map(e => [...e.querySelectorAll('.nm:first-child .pn')].map(x => x.textContent.trim()).sort().join('+') || e.querySelector('.nm').textContent));
+    if (new Set(two).size !== two.length) bad.push('top cards: ' + two.join(' | '));
+    bad.length ? fail('mylevel', 'class guides', bad.join('; ')) : ok('mylevel', 'class guides', `your side and level, a hand pick stays until you level, My character never changes; level 60 opens ${dl[0]}; one card a weapon pair`);
+    g.errs.length ? fail('mylevel', 'class guides', g.errs.join(' | ')) : 0;
+    await g.context().close();
   }
 
   // ---- transmog: Home's 3D character wears the transmog jj Snapshot 1.19 saves (21 Dec, Jun: "follow the transmog") ----

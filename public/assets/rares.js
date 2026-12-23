@@ -24,10 +24,12 @@
   // the level in the game's colour for you (16 Dec): by its top level, the same one the faded rows go by
   var lvc = function (r) { return window.WSLV && ME ? WSLV.span(r[3], lv(r), ME) : lv(r); };
   // no zone in the link: the one with the most rares for your level (it was always the Barrens, so at 40 every row was a faded one)
-  var AUTO = false;
+  // the other side's own lands are never the pick (23 Dec: a level 11 Night Elf opened on Tirisfal Glades)
+  var AUTO = false, LANDS = { A: [1429, 1426, 1438, 1439, 1436, 1432], H: [1411, 1412, 1420, 1421, 1413] };
   function myZone() {
+    var me = window.wsRace && wsRace(), off = me ? LANDS[me.fac === 'A' ? 'H' : 'A'] : [];
     var b = '1413', n = 0; if (!ME) return b;
-    for (var z in BYZ) { if (!hasMap(z)) continue; var k = BYZ[z].filter(function (r) { return r[3] > grey(ME) && r[2] <= ME + 2; }).length; if (k > n || k === n && z === '1413') { n = k; b = z; } }
+    for (var z in BYZ) { if (!hasMap(z) || off.indexOf(+z) >= 0) continue; var k = BYZ[z].filter(function (r) { return r[3] > grey(ME) && r[2] <= ME + 2; }).length; if (k > n || k === n && z === '1413') { n = k; b = z; } }
     return b;
   }
   var kind = function (r) { return r[4] === 2 ? 'Rare elite' : 'Rare'; };
