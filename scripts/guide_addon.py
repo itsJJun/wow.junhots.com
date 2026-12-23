@@ -718,10 +718,14 @@ def game_reqs(qa):
          'High Order Skyborne': 2 ** 32, 'Windshaper Skyborne': 2 ** 33}
     C = {'Warrior': 1, 'Paladin': 2, 'Hunter': 4, 'Rogue': 8, 'Priest': 16, 'Shaman': 64, 'Mage': 128, 'Warlock': 256, 'Druid': 1024}
     A, H = 1 | 4 | 8 | 64 | 2 ** 32, 2 | 16 | 32 | 128 | 2 ** 33
+    # (the page's quest data keeps no races where Blizzard names none, #499: a paladin's, a dwarf shaman's and a night elf
+    # druid's quests lost their side, 74 in all, and stood in the other side's table too. The older data's races tell it, 0.3.166)
+    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    Q = json.load(open(qp, encoding='utf-8'))['Quest'] if os.path.exists(qp) else {}
     for q, (races, classes) in reqs.items():
         x = qa.get(q)
         if not x: continue
-        m = x[14] or 0
+        m = x[14] or (Q.get(q) or {}).get('6') or 0
         if races: x[14] = sum(R[r] for r in races)
         elif m: x[14] = A if not m & H else H if not m & A else 0
         if classes: x[13] = sum(C[c] for c in classes)
