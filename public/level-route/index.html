@@ -69,7 +69,7 @@ a { color: var(--accent); }
   .dt td, .dt tr:hover td { border: 0; padding: 0; background: none; } .dt td.dsel + td { display: contents; } .dt td.dsel + td > a { justify-self: start; font-weight: 600; }
   .dt .doff td.dsel + td > a { font-weight: 400; } .dt .bgl { grid-row: 2; grid-column: 2 / -1; margin: 0; }
   .dt .dlv { grid-row: 1; grid-column: 3; padding: 0 0 0 10px; color: var(--muted); } .dt .dlv:not(:empty)::before { content: "level "; }
-  .dt .drd { grid-row: 3; grid-column: 2 / -1; } .dt .drd:empty { display: none; } .dt .go { margin: 0; } .dt .doff .drd { grid-row: 2; }
+  .dt .drd { grid-row: 3; grid-column: 2 / -1; } .dt .drd:empty { display: none; } .dt tr:not(.doff) .drd:has(.go)::before { content: "Quests ready at"; color: var(--muted); margin-right: 8px; } .dt .go { margin: 0; } .dt .doff .drd { grid-row: 2; }
 }
 /* chapters */
 .band { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 6px; align-items: start; margin-top: 4px; }
