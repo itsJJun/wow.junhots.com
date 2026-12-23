@@ -5433,8 +5433,8 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const r = await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, async () => (await near()).length > 0, 10000); const l = await near();
       r.status() === 404 && l.length && l.length <= 8 && l.some(x => want.test(x)) && want.test(l[0]) ? ok('lost', '/' + p, 'did you mean ' + l.slice(0, 2).join(', ')) : fail('lost', '/' + p, r.status() + ' ' + JSON.stringify(l.slice(0, 4)));
     }
-    await pg.goto(BASE + 'dungeons/ragefire-chasm/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => location.hash === '#ragefire-chasm' && /Ragefire/.test(document.body.innerText)), 8000);
-    const u = await pg.evaluate(() => location.pathname + location.hash); u === '/dungeons/#ragefire-chasm' ? ok('lost', '/dungeons/ragefire-chasm/', 'opens the dungeon') : fail('lost', '/dungeons/ragefire-chasm/', 'ended at ' + u); await pg.context().close(); }
+    await pg.goto(BASE + 'dungeons/ragefire-chasm/', { waitUntil: 'commit' }); try { await pg.waitForURL(/#ragefire-chasm$/, { timeout: 10000 }); await pg.waitForLoadState('load'); await pg.waitForFunction(() => /Ragefire/.test(document.body.innerText), null, { timeout: 8000 }); } catch (e) {}
+    const u = pg.url().replace(/^https?:\/\/[^/]+/, ''); u === '/dungeons/#ragefire-chasm' ? ok('lost', '/dungeons/ragefire-chasm/', 'opens the dungeon') : fail('lost', '/dungeons/ragefire-chasm/', 'ended at ' + u); await pg.context().close(); }
 
   // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
   console.log('none: a search that finds nothing helps on');
