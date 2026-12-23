@@ -11,6 +11,10 @@ import own_weights as OW
 WM = os.path.dirname(os.path.abspath(__file__)); FILE = os.path.join(WM, 'effects.json')
 # (the tooltip says "chance", the game's files state 100%, and the engine takes them at their word: as unsure as a guess)
 STATED = [18321, 274651, 278229, 274647]
+# Left out, "effect not counted": Force of Will ("when struck, a chance to reduce all damage taken by 51 for 10 sec.", no chance stated). The
+# engine lets it go off on every first hit, once in 30 sec., for +7 to 8% leveling speed from one trinket, and gives a rogue, who is struck as
+# well, nothing at all: no number to pick a trinket by (reviewer 0.2.66)
+OUT = {'11810'}
 
 
 def num(v): return int(v) if v == int(v) else v
@@ -20,6 +24,15 @@ def main():
     out = os.environ['OW_OUT']; R = {}
     for f in sorted(glob.glob(os.path.join(out, 'fx_*.json'))):
         cls, spec = os.path.basename(f)[3:-5].split('_'); R[(cls, spec)] = {up: {h: {i: [min(v[0], v[3])] + v[1:] if len(v) > 3 else v for i, v in x.items()} if h != 'none' else x for h, x in r.items()} for up, r in json.load(open(f)).items()}   # (v[3]: effects.py --cap)
+    for v in R.values():
+        for r in v.values():
+            for h in ('fx', 'fo'): r[h] = {i: x for i, x in r[h].items() if i not in OUT}
+            r['none'] = [i for i in r['none'] if str(i) not in OUT]
+    # (worth nothing to anybody: our rotations never press its Use, Cannonball Runner's cannon, so it was never measured: left out)
+    some = {i for v in R.values() for r in v.values() for h in ('fx', 'fo') for i, x in r[h].items() if x[0] > 0}
+    for v in R.values():
+        for r in v.values():
+            for h in ('fx', 'fo'): r[h] = {i: x for i, x in r[h].items() if i in some}
     known = {i for v in R.values() for r in v.values() for h in ('fx', 'fo') for i in r[h]}
     E = json.load(open(FILE)) if os.path.exists(FILE) else {'W': {}}
     for (cls, spec), v in R.items():
@@ -43,7 +56,7 @@ def main():
             v = {k: round(sum(q.get(k, 0) for q in near) / len(near), 2) for k in x[up]}
             t.setdefault(up, {})['x'] = {k: a for k, a in v.items() if a > 0}
     p = os.path.join(out, 'assumed.json')
-    if os.path.exists(p): E['guess'] = sorted(set(json.load(open(p))) | set(STATED))
+    if os.path.exists(p): E['guess'] = sorted(i for i in set(json.load(open(p))) | set(STATED) if str(i) in known)
     E = {'why': 'What item effects are worth in points of the score, measured in the leveling sim (effects.py). guess = worth that rests on '
                 "the engine's one number for how often an uncounted chance on hit goes off.",
          'date': datetime.date.today().isoformat(), 'guess': E.get('guess', []), 'W': E['W']}

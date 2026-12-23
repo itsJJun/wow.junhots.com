@@ -13,7 +13,8 @@ T, BT = U.T, U.BT; bad = []; n = 0
 SEEN = []; run0 = lvl.run
 def run(r, cmd='sim'):
     d = run0(r, cmd)
-    if cmd == 'sim' and r['simOptions']['iterations'] > 1: SEEN[:] = [(r, d['result'])]
+    # (a mage at 60 is tried with other spells too, one of them does nothing: the last fight with damage in it)
+    if cmd == 'sim' and r['simOptions']['iterations'] > 1 and d['result']['raidMetrics'].get('dps', {}).get('avg'): SEEN[:] = [(r, d['result'])]
     return d
 lvl.run = gen.run = run
 def parts(C):
@@ -36,20 +37,23 @@ for cls, specs in T.W.items():
                 j = next(j for j, (s, i, _) in enumerate(a) if s is None); s, i, q = a[j]; st = dict(i['st'])
                 for key, v in plus.items(): st[key] = st.get(key, 0) + v
                 return BT.judge(C, L, a[:j] + [(s, dict(i, st=st, i=-1), q)] + a[j + 1:], [0])
-            k0 = k(); got, want, pet = parts(C); n += 1
+            SEEN.clear(); k0 = k(); n += 1
+            if not SEEN: bad.append('%s %s L%d: no damage in any fight' % (cls, spec, L)); continue
+            got, want, pet = parts(C)
             if abs(got / want - 1) > 0.04: bad.append('%s %s L%d: a fight counts %.1f damage a second, its parts are %.1f (pets %.1f)' % (cls, spec, L, got, want, pet))
             up = 100 * (k(sta=L) / k0 - 1); down = 100 * (k(sta=-L) / k0 - 1); arm = 100 * (k(armor=10 * L) / k0 - 1); n += 1
             row.append('L%d %+.2f%% %+.2f%% %+.2f%%%s' % (L, up, down, arm, ' pet %.0f%%' % (100 * pet / want) if pet else ''))
             full = -0.001 <= up < 0.02 and down < -0.3   # (a hunter at 20 behind a pet has enough: less hurts, more does nothing)
             if not full and (up < 0.02 or down > -0.02 or (L < 60 and arm < 0.01)): bad.append('%s %s L%d: %d Stamina more %+.2f%%, less %+.2f%%, %d armor %+.2f%%' % (cls, spec, L, L, up, down, 10 * L, arm))
         print('%-8s %-13s %s' % (cls, spec, '  '.join(row)), flush=True)
+# (no rotation presses the cannon's Use: effects_in.py leaves it "not counted"; its sum must still hold the day one does)
 for cls, spec, L, i, slot, kind, who in (('ROGUE', 'combat', 56, 10847, 14, '1h', "Dragon's Call's whelp"), ('WARRIOR', 'fury', 60, 13382, 12, None, "Cannonball Runner's cannon")):
     if only and cls + ':' + spec not in only: continue
     C, pool = U.setup(cls, spec, 1); w = next(w for up, w in T.W[cls][spec]['b'] if L <= up); x = T.OURS_BY_ID[i]
     a = T.picks([y for y in pool if T.usable(y, T.CLASS_ID[cls], L, C['race'])], w, T.classes.at(C, L))
     a = [q for q in a if (q[0] not in (14, 15) if slot == 14 else q[1]['v'] != 12)] + [(slot, x, kind)]
     BT.judge(C, L, a, [0]); got, want, pet = parts(C); n += 1; print("%-22s %s: %.1f damage a second, its parts %.1f, of it %.1f" % (cls + ' ' + spec, who, got, want, pet), flush=True)
-    if abs(got / want - 1) > 0.04 or not pet: bad.append('%s %s L%d with %s: %.1f damage a second, its parts are %.1f (%.1f)' % (cls, spec, L, who, got, want, pet))
+    if abs(got / want - 1) > 0.04 or not (pet or i == 13382): bad.append('%s %s L%d with %s: %.1f damage a second, its parts are %.1f (%.1f)' % (cls, spec, L, who, got, want, pet))
 print('%d checks: %s' % (n, 'every set dies less with more health and armor, every fight is the sum of its parts' if not bad else '%d wrong' % len(bad)))
 for b in bad: print('  BAD', b)
 sys.exit(1 if bad else 0)

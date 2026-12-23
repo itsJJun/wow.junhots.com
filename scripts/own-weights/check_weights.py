@@ -190,6 +190,16 @@ for up, st in W['ROGUE']['combat']['b']:
     ok(st.get('fx', {}).get("19166", 0) <= 5, 'ROGUE combat up to %d: Black Amnesty counts %s (Backstab in one run only?)' % (up, st.get('fx', {}).get("19166")))
 ok(18321 in E['guess'], "effects.json: Energetic Rod says \"chance\" and the game's files state 100%: its worth is an estimate")
 
+# (reviewer 0.2.66: "counted, worth nothing" for all 20 specs = its Use was never pressed; Force of Will: +8% speed for some, nothing for a rogue)
+FXV = {}
+for c in W:
+    for s, v in W[c].items():
+        for up, st in v['b']:
+            for h in ('fx', 'fo'):
+                for i, x in st.get(h, {}).items(): FXV[i] = max(FXV.get(i, 0), x)
+ok(FXV and all(x > 0 for x in FXV.values()), 'item effects counted as nothing for everyone: %s' % [i for i, x in FXV.items() if x <= 0])
+ok('11810' not in FXV and '13382' not in FXV, 'Force of Will or Cannonball Runner has a worth again: see effects_in.py OUT')
+
 # 15. pets count once (23 Dec): the engine's damage a second of a player has the pets' in it, and the sims added the pets' once more:
 #     hunters and warlocks looked faster than they are, and their own damage worth less beside Stamina and mana
 from boss import own_and_pet

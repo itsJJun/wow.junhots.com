@@ -34,6 +34,7 @@
     return sw.b[sw.b.length - 1][1];
   };
   G.HAIR = 0.0001;
+  G.isHair = function (it, s) { return !!(it && it.st && it.st.armor > 0) && s === it.st.armor * G.HAIR; };   // (none of its stats count for you)
   G.statScore = function (st, w, race) {
     var m = G.RACIAL[G.raceId(race)], s = 0;
     for (var k in st || {}) s += st[k] * (w[k] || 0) * (m && m[k] || 1);
@@ -259,7 +260,7 @@
     if (n && nw <= 0 && !whole) n = false;   // (armor or a weapon none of whose stats count for you: no use to you)
     if (empty || !(n || o)) return [null, false];
     if (pct != null) open = (n && pct <= -1 + 1e-9) || (o && whole && pct >= 1 - 1e-9);
-    else open = (n && nw <= old) || (o && whole);
+    else open = (n && nw <= old) || (o && whole && nw > old);   // (nothing against nothing is no question)
     return [n && o ? 'both' : n ? 'new' : 'old', !!open];
   };
   // -> { new, old, pct (null when yours scores nothing), empty, slot, level (null: now), lvl, spirit, was, set } or null
@@ -279,7 +280,12 @@
       if (!a || !b) empty = true;
       else {
         var lo = S(a) <= S(b) + EPS ? a : b;
-        if (G.whole(x) && G.hasEffect(a, w) !== G.hasEffect(b, w)) lo = G.hasEffect(a, w) ? b : a;   // (the one whose number is all of it)
+        // one of yours has an effect no score counts: against the other, whose number is all of it. When it doesn't beat that one, but
+        // does beat this one's stats, it could take its place: "effect not counted", never "29% worse"
+        if (G.whole(x) && G.hasEffect(a, w) !== G.hasEffect(b, w)) {
+          var op = G.hasEffect(a, w) ? a : b, kn = op === a ? b : a; lo = kn;
+          if (S(kn) > 0 && nw > S(op) && (nw - S(kn)) / S(kn) * 100 < G.UP_PCT - EPS) lo = op;
+        }
         old = S(lo); was = [lo];
       }
     } else {
@@ -328,7 +334,7 @@
     var spiOf = function (it) { return it && it.st && it.st.spi ? it.st.spi * (w.spi || 0) * ((G.RACIAL[G.raceId(ctx.race)] || {}).spi || 1) : 0; };
     var spi = spiOf(x) + spiOf(mate); was.forEach(function (it) { spi -= spiOf(it); });
     // (an open verdict: pct 0, so nothing calls it better or worse; real is what the scores alone say)
-    var fx = G.effects(G.hasEffect(x, w) || G.hasEffect(mate, w), was, pct, nw, old, empty && nw > 0, G.whole(x), w), real = pct;
+    var fx = G.effects(G.hasEffect(x, w) || G.hasEffect(mate, w), was, pct, G.isHair(x, nw) ? 0 : nw, old, empty && nw > 0, G.whole(x), w), real = pct;
     if (fx[1]) pct = 0;
     return { fx: fx[0], maybe: fx[1], real: real, new: nw, old: old, pct: pct, empty: empty && nw > 0, slot: NAMES[where] || where, level: lvl > L ? lvl : null, lvl: lvl,
       spirit: !fx[1] && nw > old && spi > 0 && spi >= 0.5 * (nw - old) - EPS, was: was, set: mv,
