@@ -513,7 +513,7 @@
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
     if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + ', with a small chance each.');
-    else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
+    else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level\u00a0' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || (s.ct || []).some(function (r) { return r[4] != null; });
     if (s.wd && s.wd[3]) t.push('<span class="hd-cln">Which monsters drop it comes from Classic 1.12 data; on Forever it may differ.</span>');
     if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
@@ -772,7 +772,7 @@
       return out;
     }
     if (h.t === 'trainer') {
-      out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>' + anyTrainer(r) + (h.rq ? ', from skill ' + h.rq : r.le ? ', skill ' + about(r.l, 1, 1) : r.l > 1 ? ', from skill ' + r.l : '') + '</span>' +
+      out.push(box('From a trainer', '', '<div class="hd-train"><img class="hd-pi" src="/assets/ui/trainer.png" alt=""><span>' + anyTrainer(r) + (h.rq ? ', from skill\u00a0' + h.rq : r.le ? ', skill\u00a0' + about(r.l, 1, 1) : r.l > 1 ? ', from skill\u00a0' + r.l : '') + '</span>' +
         (h.cost != null ? (h.cf ? '<b title="Trainer price on Forever (What\'s Training addon data)">' + coin(h.cost, 1) + '</b>' : '<b title="Trainer price from Classic 1.12 data: on Forever it may differ">' + coin(h.cost, 1) + '<i class="hd-clw">Classic price</i></b>') : '') + '</div><p class="hd-foot"><a href="/profession-leveling/#' + r.p + '">Trainers and ranks on Profession leveling</a></p>', '', 'hd-wide'));
       return out;
     }
@@ -813,7 +813,7 @@
       txt = 'Recipe ' + (bits.length ? bits.join(', or ') : 'item');
       tag = h.bop ? '<span class="hd-trd bop" title="The recipe item binds when picked up: you have to get it yourself">Binds when picked up</span>' : '<span class="hd-trd" title="You can buy and sell the recipe item on the auction house">Tradeable</span>';
     }
-    return txt ? '<div class="hd-learn"><span class="hd-k">Learn it</span><a href="#hd-learn" class="hd-lgo">' + txt + '</a>' + tag + '</div>' : '';
+    return txt ? '<div class="hd-learn"><span class="hd-k">Learn it</span><a href="#hd-learn" class="hd-lgo">' + txt + '</a>&#8194;' + tag + '</div>' : '';
   }
   function npcSpot(h) {   // the first seller or dropper with a map spot: its card goes on the page
     var l = [].concat(h.v || [], h.d || []).filter(function (x) { return x[6]; });
@@ -822,7 +822,7 @@
   // a recipe each side has a version of its own of, and what it makes (game files, SkillLineAbility RaceMasks: the only two of 2,181 kept to one side)
   var SIDE = { 1229504: 'Horde', 279972: 'Horde', 1263425: 'Alliance', 279973: 'Alliance' };
   function recipePage(r) {
-    var meta = [pic(r.p) + esc(PROF[r.p] || ''), SIDE[r.id] ? SIDE[r.id] + ' only' : '', r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill ' + r.l + ' <i class="hd-lc">(Classic ' + r.lc + ')</i></span>' : 'Skill ' + about(r.l, r.le, (r.how || {}).t === 'trainer'), r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
+    var meta = [pic(r.p) + esc(PROF[r.p] || ''), SIDE[r.id] ? SIDE[r.id] + ' only' : '', r.cat ? esc(r.cat) : '', r.lc ? '<span title="From Forever\'s game files (the pattern asks for ' + r.l + '). Classic needed ' + r.lc + '.">Skill\u00a0' + r.l + ' <i class="hd-lc">(Classic\u00a0' + r.lc + ')</i></span>' : 'Skill\u00a0' + about(r.l, r.le, (r.how || {}).t === 'trainer'), r.new ? '<span class="hd-new" title="Added on Forever">New in Forever</span>' : ''].filter(Boolean).join(' <i>·</i> ');
     var made = r.it ? r.it : null, q = made ? made[2] : 1;
     var tt = made ? tooltip({ n: made[1], q: made[2], tt: r.tt || [], sell: r.isell || 0 }) : '<div class="hd-tt"><b class="hd-tn q1t">' + esc(r.n) + '</b>' + (r.txt ? '<div class="hd-tl g">' + esc(r.txt) + '</div>' : '') + '</div>';
     var ART = { alchemy: 1, blacksmithing: 1, cooking: 1, enchanting: 1, engineering: 1, fishing: 1, herbalism: 1, leatherworking: 1, mining: 1, skinning: 1, tailoring: 1 };

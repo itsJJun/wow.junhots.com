@@ -55,7 +55,7 @@
       var z = {}, q = (r[1] || {}).q || {}, dn = {};
       QUESTS = Object.keys(q).map(function (k) {
         var v = q[k]; if (v[2]) z[v[2]] = (z[v[2]] || 0) + 1;
-        return { n: v[0], l: v[0].toLowerCase(), h: '/quest/' + k + '/' + v[4], lv: +v[1] > 0 ? +v[1] : +(v[5] || 0), w: v[2] || '', f: v[3], id: k };
+        return { n: v[0], l: v[0].toLowerCase(), h: '/quest/' + k + '/' + v[4], lv: Math.max(+v[1] || 0, +(v[5] || 0)), w: v[2] || '', f: v[3], id: k };
       });
       DUN.forEach(function (x) { dn[x.n] = 1; });   // (a dungeon is listed as a dungeon, not again as a zone)
       ZONES = Object.keys(z).filter(function (n) { return !dn[n]; }).map(function (n) { return { n: n, l: n.toLowerCase(), h: '/quest/?z=' + encodeURIComponent(n), c: z[n] }; });

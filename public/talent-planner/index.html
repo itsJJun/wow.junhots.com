@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" class="ws-site">
 <head>
-<style>@view-transition { navigation: auto; }</style>
+<style>@view-transition { navigation: auto; }@media (max-width: 640px) { .bar:has(#mine:not([hidden])) > .btn { flex: 1 1 calc(50% - 4px); } }   /* four buttons: two and two, not three and a lone one */
+</style>
 <script>window.wsHash0 = location.hash;</script>
 <script>try { if (localStorage.getItem('ws.side') === 'mini') document.documentElement.classList.add('ws-mini'); if (localStorage.getItem('ws.owner')) document.documentElement.classList.add('ws-owner'); } catch (e) {}</script>
 <meta charset="utf-8">
