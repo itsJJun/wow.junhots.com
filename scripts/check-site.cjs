@@ -2354,6 +2354,20 @@ print(json.dumps([
       const early = res.steps.filter(s => s.x && (pot.includes(s.x.r) ? s.x.r.s[0] : page[s.x.r.id].l) > s.s)   // (the game turns these yellow at the skill you learn them)
        .map(s => `${s.x.r.n} at ${s.s}`);
       res.steps.length > 50 && !early.length ? ok('recipeskill', '/profession-leveling/#alchemy', 'cheap potions, all recipes known: nothing is crafted before its skill') : fail('recipeskill', '/profession-leveling/#alchemy', `${res.steps.length} steps, crafted too early: ${early.slice(0, 4).join(', ')}`);
+      // the trainer's fee counts (22 Dec: First Aid said 3g and left out 38g of lessons): the route's own list holds every lesson once, a
+      // known recipe is free, and the route is never dearer than the one you get without looking at the fees
+      const free = JSON.parse(JSON.stringify(L)); for (const p in free.profs) for (const r of free.profs[p].recipes || []) delete r.tp;
+      const bad = []; let n = 0;
+      for (const p in L.profs) { const P = L.profs[p]; if (!P.recipes || !P.parts) continue;
+        const fee = new Map(P.recipes.filter(r => r.src === 'trainer').map(r => [r.id, r.tp || 0]));
+        for (const seed of [1, 3]) { const go = (D, known) => E.make(D, p, { price: id => ({ c: (id * 7919 * seed + seed * 31) % 5000 + 20, src: 'ah' }), sell: true, de: false, deFactor: 1, patterns: true, profit: false, perCraft: 0, ownedRods: new Set(), known: new Set(known), banned: new Set(), deFull: new Set() }).plan(1, 300);
+          const used = pl => [...new Set(pl.res.steps.filter(s => s.x).map(s => s.x.r.id))].filter(id => fee.get(id)), lessons = pl => pl.unlocks.filter(u => !u.rod && u.rec.src === 'trainer');
+          const cost = pl => pl.res.total + pl.unlocks.filter(u => !lessons(pl).includes(u)).reduce((a, u) => a + u.cost, 0) + used(pl).reduce((a, id) => a + fee.get(id), 0);
+          const a = go(L, []), b = go(free, []); n++;
+          if (lessons(a).map(u => u.rec.id + ':' + u.cost).sort().join() !== used(a).map(id => id + ':' + fee.get(id)).sort().join()) bad.push(`${p}: ${lessons(a).length} lessons listed, ${used(a).length} used`);
+          if (cost(a) > cost(b) + 1) bad.push(`${p}: ${Math.round(cost(a))}c with fees looked at, ${Math.round(cost(b))}c without`);
+          if (lessons(go(L, P.recipes.map(r => r.id))).length) bad.push(`${p}: a known recipe is paid for`); } }
+      n > 10 && !bad.length ? ok('recipeskill', '/profession-leveling/', `trainer fees: counted once in ${n} routes, never dearer than without them`) : fail('recipeskill', '/profession-leveling/', `trainer fees: ${bad.length} wrong, such as ${bad.slice(0, 3).join('; ')}`);
     }
   }
 
@@ -2377,6 +2391,66 @@ print(json.dumps([
         : fail('profkeep', '/' + p + '#' + prof, `settled ${s1}/${s2}, kept routes used ${k1} then ${k2}, different: ${diff.join(', ') || 'none'}`);
     }
     pg.errs.length ? fail('profkeep', '/' + p, 'script errors: ' + pg.errs.join(' | ')) : ok('profkeep', '/' + p, 'no script errors');
+  }
+
+  // ---- ownfee: a price your own trainer showed you (saved by jj Recipes) wins over the listed one, and stays for the next visit (board 22 Dec) ----
+  console.log('ownfee: the price at your own trainer counts');
+  {
+    const p = 'profession-leveling/', pg = await newPage(), f = path.join(TMP, 'fee', 'JunhotsRecipes.lua'); fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, '\nJunhotsRecipesDB = {\n["price"] = {\n[18629] = 700,\n[18630] = 900,\n[10841] = 500,\n},\n["hidden"] = {\n[3275] = 5,\n},\n}\n');
+    const look = () => pg.evaluate(() => ({ steps: document.getElementById('steps').textContent.replace(/\s+/g, ' '), tile: document.querySelector('#tiles .tile').textContent, fees: JSON.parse(localStorage.getItem('prof-leveling-v1') || '{}').fees || {} }));
+    const drawn = () => until(pg, () => pg.evaluate(() => !!document.querySelector('#steps .step')), 30000);
+    await pg.goto(BASE + p + '#firstaid', { waitUntil: 'load' }); await drawn(); const a = await look();
+    // jj Snapshot 1.23 saves them too; where both files have a recipe, jj Recipes wins
+    const g = path.join(TMP, 'fee', 'GearSnapshot.lua'); fs.writeFileSync(g, '\nGearSnapshotDB = {\n["name"] = "Test",\n["trainPrice"] = {\n[18629] = 800,\n},\n}\n');
+    await pg.setInputFiles('#bagFile', g); const snap = await until(pg, async () => /Learn it\s*8s/.test((await look()).steps), 10000);
+    await pg.setInputFiles('#feeFile', f); await until(pg, async () => /Learn it\s*[79]s/.test((await look()).steps), 10000); const b = await look();
+    await pg.reload({ waitUntil: 'load' }); await drawn(); const c = await look();
+    const classic = x => /Classic/.test(x.tile) || /Classic price/.test(x.steps), has = x => /Runecloth Bandage.*?Learn it\s*[79]s/.test(x.steps) && !classic(x);
+    snap && classic(a) && has(b) && has(c) && !('3275' in b.fees) ? ok('ownfee', '/' + p + '#firstaid', 'Classic price first; with your trainer at 7s and 9s that is what the Runecloth steps cost, after a reload too')
+      : fail('ownfee', '/' + p + '#firstaid', JSON.stringify([snap, classic(a), has(b), has(c), b.fees, b.tile, (b.steps.match(/Learn it.{0,40}/g) || []).join(' | ')]));
+    pg.errs.length ? fail('ownfee', '/' + p, 'script errors: ' + pg.errs.join(' | ')) : ok('ownfee', '/' + p, 'no script errors');
+    await pg.context().close();
+  }
+
+  // ---- levelcost: what a profession costs to level is one number: Gear upgrades (crafting picks, the skill table, the plan) and
+  // "Cheapest to level" say what Profession leveling's Real cost says (22 Dec: Gear upgrades had its own table from 26 Nov) ----
+  console.log('levelcost: one leveling cost on every page');
+  {
+    const plain = x => /g/.test(x || '') ? x.replace(/ \d+c$/, '').replace(/ 0s$/, '') : x || '';   // Gear upgrades leaves the copper out from 1g up
+    const pg = await newPage(), set = (id, v) => pg.evaluate(([i, x]) => { const e = document.getElementById(i); e.value = x; e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]);
+    const real = () => pg.evaluate(() => { const t = [...document.querySelectorAll('#tiles .tile')].find(x => /^Real cost/.test(x.textContent.trim())); return t ? t.querySelector('.v').textContent.replace(/\s+/g, ' ').trim() : ''; });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 15000);
+    await pg.evaluate(() => document.querySelector('[data-c="MAGE"]').click()); await set('level', 40); await set('sk-tailoring', 150);
+    const asked = await until(pg, () => pg.evaluate(() => window.__lvAsked > 3), 40000);
+    const g = await pg.evaluate(() => [...document.querySelectorAll('#ms tr[data-t]')].filter(r => +r.dataset.t).map(r => { const m = /([\dgsc, ]+?) of it to level/.exec(r.lastElementChild.querySelector('.small').textContent.replace(/\s+/g, ' ')); return [+r.dataset.t, m ? m[1].trim() : r.lastElementChild.textContent]; }));
+    await pg.evaluate(() => { const r = [...document.querySelectorAll('#ms tr[data-t]')]; r[r.length - 1].click(); });
+    const last = g[g.length - 1] || [0], plan = await until(pg, () => pg.evaluate(c => { const t = document.getElementById('tiles').textContent.replace(/\s+/g, ' '); return t.includes('costs ' + c); }, last[1]), 15000);
+    const link = await pg.evaluate(() => (document.querySelector('.step.lvl a[href*="/profession-leveling/?go="]') || {}).search || '');
+    const pick = g.filter((x, i) => i === 0 || i === (g.length >> 1) || i === g.length - 1), off = [];
+    for (const [t, c] of pick) {
+      await pg.goto(BASE + 'profession-leveling/?go=150-' + t + '#tailoring', { waitUntil: 'load' }); await until(pg, async () => !!(await real()), 30000);
+      const r = await real(); if (plain(r) !== plain(c)) off.push(`${t}: ${c} on Gear upgrades, ${r} on Profession leveling`);
+    }
+    asked && plan && pick.length === 3 && link === '?go=150-' + last[0] && !off.length ? ok('levelcost', '/gear-upgrades/', 'Tailoring 150 to ' + pick.map(x => x.join(': ')).join(', ') + ', the same on Profession leveling')
+      : fail('levelcost', '/gear-upgrades/', JSON.stringify({ asked, plan, link, g, off }));
+    // bags full of cloth: the crafts earn more than they cost, and both pages say how much
+    await pg.evaluate(() => { const o = JSON.parse(localStorage.getItem('prof-leveling-v1') || '{}'); o.have = { 4306: 9000, 4338: 9000, 4305: 900, 4339: 900, 14047: 900 }; o.useHave = true; localStorage.setItem('prof-leveling-v1', JSON.stringify(o)); });
+    await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => window.__lvAsked > 3), 40000);
+    const win = await pg.evaluate(() => { const r = [...document.querySelectorAll('#ms tr[data-t]')].pop(), m = /leveling earns about ([\dgsc, ]+?), about/.exec(r.lastElementChild.textContent.replace(/\s+/g, ' ')); r.click(); return [r.dataset.t, m ? m[1].trim() : r.lastElementChild.textContent, [...document.querySelectorAll('.step.lvl')].filter(e => /Counts are the expected crafts/.test(e.textContent)).length]; });
+    await pg.goto(BASE + 'profession-leveling/?go=150-' + win[0] + '#tailoring', { waitUntil: 'load' }); await until(pg, async () => !!(await real()), 30000);
+    const gain = await real();
+    /^\+/.test(gain) && plain(gain.slice(1)) === plain(win[1]) && win[2] === 1 ? ok('levelcost', '/gear-upgrades/', 'with cloth in your bags the leveling earns ' + win[1] + ' on both pages') : fail('levelcost', '/gear-upgrades/', 'crafts that earn: ' + JSON.stringify([win, gain]));
+    await pg.goto(BASE + 'profession-leveling/#alchemy', { waitUntil: 'load' });
+    await until(pg, () => pg.evaluate(() => document.querySelectorAll('.prank .pchip[title]').length > 5), 60000); await pg.waitForTimeout(3000);
+    const chips = await pg.evaluate(() => [...document.querySelectorAll('.prank .pchip[title]')].map(b => [b.dataset.p, (/: (.+?) after money back/.exec(b.title) || [])[1]])), bad = [];
+    for (const [k, c] of chips.slice(0, 3)) {
+      await pg.evaluate(p => document.querySelector('.prank [data-p="' + p + '"]').click(), k); await pg.waitForTimeout(1200); await until(pg, () => pg.evaluate(() => !document.querySelector('main').classList.contains('busy')), 20000);
+      const r = await real(); if (plain(r) !== plain((c || '').replace('earns ', '+'))) bad.push(`${k}: ${c} in the list, ${r} on the page`);
+    }
+    chips.length > 5 && !bad.length ? ok('levelcost', '/profession-leveling/', 'Cheapest to level says the Real cost: ' + chips.slice(0, 3).map(x => x.join(' ')).join(', ')) : fail('levelcost', '/profession-leveling/', JSON.stringify({ chips, bad }));
+    pg.errs.length ? fail('levelcost', '/gear-upgrades/', 'script errors: ' + pg.errs.join(' | ')) : ok('levelcost', '/gear-upgrades/', 'no script errors');
+    await pg.context().close();
   }
 
   // ---- profinfo: Profession leveling's ranks, training cost, your trainer on a map, level warnings, pairs with (5 Dec, wowf.io idea 6) ----
