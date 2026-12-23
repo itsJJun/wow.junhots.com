@@ -4205,6 +4205,10 @@ print(json.dumps([
     for (const [q, want] of [['enchanting', '/profession-leveling/#enchanting'], ['price', '/auction-house/'], ['ubrs', '/dungeons/#upper-blackrock-spire'], ['dm', '/dungeons/#the-deadmines'], ['addon', '/setup/']]) {
       await pg.fill('.ws-search input', q); await until(pg, async () => (await first()) === want, 6000); const f = await first();
       f === want ? ok('search', '/gear-upgrades/', `"${q}" finds ${want}`) : fail('search', '/gear-upgrades/', `top result for "${q}": ${f}, not ${want}`); }
+    // Outland's chests are not in this world (23 Dec: Fel Iron Chest on 429 items' pages), and a quest links the item page that knows the source
+    { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
+      const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_item_source.py'), '--check'], { encoding: 'utf8' });
+      bad.length || g.status ? fail('search', '/item/data/', 'Outland chests: ' + bad.slice(0, 4).join(', ') + ' · ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/data/', 'no chests from Outland; ' + g.stdout.trim()); }
     { const bad = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/index.json'), 'utf8')).q).filter(([, v]) => /^\d+$/.test(v[2]));
       bad.length ? fail('search', '/quest/', 'quests with a number for a zone: ' + bad.slice(0, 5).map(b => b[1][0] + ' ' + b[1][2]).join(', ')) : ok('search', '/quest/', 'every quest zone has a name'); }
     await pg.keyboard.press('Escape'); await until(pg, async () => !await shown(), 3000);

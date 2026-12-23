@@ -69,7 +69,7 @@ PROFS = ('Alchemy', 'Blacksmithing', 'Enchanting', 'Engineering', 'Leatherworkin
 def cdb():
     src = os.path.join(SRC, 'farm-finder/src/cdb.sql.gz')
     st = os.stat(src)
-    key = 'v3-%d-%d' % (st.st_size, int(st.st_mtime))
+    key = 'v4-%d-%d' % (st.st_size, int(st.st_mtime))
     if os.path.exists(CACHE):
         try:
             c = json.load(open(CACHE))
@@ -113,6 +113,7 @@ def cdb():
     G = {}
     gloot = collections.defaultdict(list)
     for e, n, ty, d1 in table('gameobject_template', ['entry', 'name', 'type', 'data1']):
+        if re.match(r'(Solid |Heavy )?(Fel Iron|Adamantite|Felsteel)( Bound)? Chest$', n): continue   # Outland's chests: not in this world
         G[e] = n
         if ty in (3, 25) and d1: gloot[d1].append(e)
     # drops of quest items and of items that start a quest (keeps the cache small): item -> [[npc, chance %, avg count, quest only 1/0]], objects the same

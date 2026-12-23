@@ -61,7 +61,7 @@ def _group_chances(rows):
 def load():
     src = os.path.join(SRC, 'farm-finder/src/cdb.sql.gz')
     st = os.stat(src)
-    key = 'db6-%d-%d' % (st.st_size, int(st.st_mtime))
+    key = 'db7-%d-%d' % (st.st_size, int(st.st_mtime))
     if os.path.exists(CACHE):
         try:
             c = json.load(open(CACHE))
@@ -77,6 +77,7 @@ def load():
         if vt: vtmp[e] = vt
     G, gloot = {}, collections.defaultdict(list)
     for e, n, ty, d1 in _tables(sql, 'gameobject_template', ['entry', 'name', 'type', 'data1']):
+        if re.match(r'(Solid |Heavy )?(Fel Iron|Adamantite|Felsteel)( Bound)? Chest$', n): continue   # Outland's chests: not in this world (23 Dec: on 429 item pages)
         G[e] = n
         if ty in (3, 25) and d1: gloot[d1].append(e)
     cols = ['entry', 'item', 'ChanceOrQuestChance', 'groupid', 'mincountOrRef', 'maxcount']
