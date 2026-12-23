@@ -40,6 +40,10 @@
 //   matsig   Buy now / Wait also follows the price right now: never "Buy now, at its cheapest" at 10%+ over the usual price (8 Dec)
 //   oldprice every auction house price is today's: with a feed where all things cost 77s 77c nothing else is shown (22 Dec: Enchants'
 //            formulas, Craft finder's recipes and sale speed, "of the Bear" gear stood still for a month); live: the prices are under a day old
+//   soldbest a craft is only "best" when its sales are known, and its profit counts from the usual price, not one lone listing above it:
+//            Craft finder, recipe pages and the Recipes list; the opened recipe says one thing about its sales (22 Dec, board)
+//   slowprices  prices held back 15 s, or failing once: no November price or ranking on 13 pages, the page says so and fills in (22 Dec, board)
+//   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
 //   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
@@ -628,11 +632,11 @@ print(json.dumps([
     } catch (e) { fail('light', '/' + p, 'folder pick: ' + e.message.slice(0, 120)); }
     await pg.context().close();
   }
-  // the 14 days of AH history (~900 KB a house) only on pages that draw them (6 Dec): recipe, item list, Best gear and
-  // Waylaid Crates use the hourly prices alone; an item page's price chart asks for the history
+  // the 14 days of AH history (~900 KB a house) only on pages that use them (6 Dec): the item list, Best gear and Waylaid
+  // Crates use the hourly prices alone; an item page's price chart asks for the history, and since 22 Dec recipes (profit from the usual price)
   {
     const bad = [];
-    for (const [p, want] of [['recipe/2385', false], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
+    for (const [p, want] of [['recipe/2385', true], ['item/', false], ['item/?v=best', false], ['waylaid-crates/', false], ['item/4306', true]]) {
       const pg = await newPage(), got = { raw: 0, hist: 0 };
       pg.on('request', r => { const u = r.url(); if (/\/api\/bliz\?/.test(u)) got.raw++; if (/\/api\/blizhs?[?/]/.test(u)) got.hist++; });
       await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
@@ -2229,7 +2233,7 @@ print(json.dumps([
       await ctx.close();
     }
     // Profession leveling and Gear upgrades (22 Dec): the page's own prices are weeks old, so a first visit showed Nov 15 numbers and
-    // moved every one of them seconds later. Now nothing is drawn before today's prices are read; without them it draws with its own
+    // moved every one of them seconds later. Now nothing is drawn before today's prices are read; while they can't be reached it draws nothing old (slowprices)
     {
       const B = '#' + Math.floor(Date.now() / 1000 - 600) + ',113,1200\n' + Array.from({ length: 1200 }, (_, i) => 'i,' + (2300 + i) + ',' + (100 + i) + ',90,90').join('\n') + '\n';
       await Promise.all(['profession-leveling/', 'gear-upgrades/'].flatMap(p => [2000, 0].map(async late => {
@@ -2237,10 +2241,10 @@ print(json.dumps([
         await pg.route(/\/api\//, async r => { if (!/\/api\/bliz\?/.test(r.request().url())) return r.fulfill({ status: 404, body: '' }); await new Promise(f => setTimeout(f, late || 300)); at = at || Date.now(); return r.fulfill(late ? { status: 200, contentType: 'text/plain', body: B } : { status: 503, body: '' }); });
         await pg.addInitScript(() => { const t = setInterval(() => { const m = document.querySelector('main'); if (m && document.readyState !== 'loading' && !m.classList.contains('ws-wait')) { window.__drawn = Date.now(); clearInterval(t); } }, 20); });
         await pg.goto(BASE + p, { waitUntil: 'load' });
-        await until(pg, () => pg.evaluate(() => window.__drawn), 14000);
+        if (late) await until(pg, () => pg.evaluate(() => window.__drawn), 14000); else await pg.waitForTimeout(9000);
         const r = await pg.evaluate(() => ({ drawn: window.__drawn || 0, old: /Nov 15|15 Nov|days old/.test((document.getElementById('srcWhen') || document.getElementById('notes') || document.body).textContent) }));
-        r.drawn >= at && at && (late ? !(p[0] === 'p' && r.old) : r.drawn - at < 6000) && !pg.errs.filter(e => !/503|404/.test(e)).length
-          ? ok('jumps', '/' + p, late ? 'prices 2 s late: nothing is drawn with the built-in old ones first' : 'no prices: it draws with its own after ' + (r.drawn - at) + ' ms')
+        at && (late ? r.drawn >= at && !(p[0] === 'p' && r.old) : !r.drawn) && !pg.errs.filter(e => !/503|404/.test(e)).length
+          ? ok('jumps', '/' + p, late ? 'prices 2 s late: nothing is drawn with the built-in old ones first' : 'no prices: nothing is drawn with the built-in old ones')
           : fail('jumps', '/' + p, 'first prices: ' + JSON.stringify({ late, at, after: r.drawn - at, old: r.old, errs: pg.errs.slice(0, 2) }));
         await pg.context().close();
       })));
@@ -2335,6 +2339,9 @@ print(json.dumps([
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_source.py'), '--check'], { encoding: 'utf8' });
       const few = String(g.stdout || g.stderr).trim().split('\n'), lost = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => (r.how || {}).u && page[r.id] && (page[r.id].how || {}).t === 'trainer').map(r => r.n);
       g.status === 0 && !lost.length ? ok('recipeskill', '/profession-leveling/', 'where to learn: the same answer as the recipe page, Craft finder too') : fail('recipeskill', '/profession-leveling/', `where to learn: ${few[few.length - 1]}, such as ${few[0]}${lost.length ? '; no source: ' + lost.slice(0, 4).join(', ') : ''}`); }
+    // what a vendor pays: Blizzard changes it (22 Dec: Flips said to buy Bottled Screams at 50s for a vendor's 2g 50s, which had become 50s). Old ones: python3 scripts/vendor_changes.py
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_changes.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/vendor-flips/', 'what vendors pay: every page has the price since Blizzard\'s last change') : fail('recipeskill', '/vendor-flips/', `${few[few.length - 1]}, such as ${few[0]}`); }
     // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
     const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
     if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
@@ -4681,6 +4688,186 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       const a = await age('api/bliz?h=us-113'), b = await age('api/blizh?h=us-113');
       a < 24 && b < 24 ? ok('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h`) : fail('oldprice', '/api/bliz', `the hourly prices are ${a.toFixed(1)} h old, the daily ones ${b.toFixed(1)} h: the price job has stopped`);
     }
+  }
+
+  // ---- soldbest: no craft is praised on one lone listing (22 Dec, board: Demonheart Spaulders stood first with +415g, "No data, 1 listed").
+  // A made-up feed: one craft at 900g that TradeSkillMaster never saw sold (our own count: 2 to 4 gone a day), one at 800g nobody ever saw
+  // go, one that hardly sells, and one that sells 5 a day at 10g while its only listing now asks 50g. ----
+  console.log('soldbest: a best craft is known to sell, at its usual price');
+  {
+    const G = 10000, now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), UN = 273942, STUCK = 14342, GOOD = 277035;
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r, rec = i => Object.keys(RI).find(k => RI[k][8] === i), nm = i => RI[rec(i)][0];
+    const zero = RI[Object.keys(RI).find(k => RI[k][0] === 'Manaflare Boots')][8];
+    const ids = [...new Set(Object.values(RI).flatMap(v => [v[8]].concat((v[10] || []).map(a => a[0]))))].filter(i => i > 0), sp = { [UN]: 900 * G, [zero]: 800 * G, [STUCK]: 60 * G, [GOOD]: 50 * G };
+    const bz = '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'i,' + i + ',' + (sp[i] || 500) + ',' + (sp[i] ? '2,2' : '50,9')).join('\n') + '\n';
+    const row = (i, b) => { const u = i === GOOD ? 10 * G : sp[i] || 500, t = i === UN ? 0 : i === STUCK ? 0.1 : 5;
+      return (day - b) + ':' + u + ':' + u + ':8:' + (b ? i === UN ? 2 + b % 3 : i === STUCK ? 1 : 5 : 0) + ':1:' + t + (b ? '' : ':' + u + ':' + u + ':' + (i === UN ? '' : i === STUCK ? 90 : 430) + ':' + u); };
+    const hr = ids.filter(i => i !== zero).map(i => 'h,' + i + ',' + [6, 5, 4, 3, 2, 1, 0].map(b => row(i, b)).join(';')), bh = '#' + now + ',113,' + hr.length + '\n' + hr.join('\n') + '\n';
+    const open = async p => {
+      const pg = await newPage(); await pg.addInitScript(() => { try { localStorage.setItem('tailor-finder-v1', JSON.stringify({ prof: 'tailoring' })); } catch (e) {} });
+      await pg.route(/\/api\/(bliz|blizh|sfx)(\?|$)/, r => { const u = r.request().url(); return r.fulfill({ status: 200, contentType: 'text/plain', body: /blizh/.test(u) ? bh : /sfx/.test(u) ? '{}' : bz }); });
+      await pg.route(/\/api\/blizhs\//, r => { const n = +/(\d+)$/.exec(new URL(r.request().url()).pathname)[1]; return r.fulfill({ status: 200, contentType: 'text/plain', body: '#' + now + ',113,1\n' + hr.filter(l => +l.split(',')[1] % 100 === n).join('\n') + '\n' }); });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); return pg;
+    };
+    const said = (p, good, r, what) => good ? ok('soldbest', '/' + p, what) : fail('soldbest', '/' + p, JSON.stringify(r).slice(0, 700));
+    const txt = `(e => e ? e.innerText.replace(/\\s+/g, ' ').trim() : '')`;
+    {
+      const p = 'tailoring-finder/', pg = await open(p);
+      await until(pg, () => pg.evaluate(id => !document.querySelector('.ws-wait') && !!(JSON.parse(localStorage.getItem('ws.site') || 'null') || {}).scan && !!document.querySelector('#rows tr[data-id="' + id + '"]') && !!document.querySelector('#rows tr.grp'), GOOD), 40000); await pg.waitForTimeout(600);
+      const r = await pg.evaluate(([UN, zero, STUCK, GOOD, f]) => {
+        const T = eval(f), R = [...document.querySelectorAll('#rows > tr')], at = id => R.findIndex(e => e.dataset.id === String(id)), g = R.findIndex(e => e.classList.contains('grp') && /May not sell/.test(e.innerText));
+        const cell = id => T(document.querySelector('#rows tr[data-id="' + id + '"]')); (document.querySelector('#rows tr[data-id="' + UN + '"]') || document.body).click();
+        return { picks: [...document.querySelectorAll('#picks .pick')].map(e => [T(e.querySelector('.name')), T(e.querySelector('.big')), T(e.querySelector('.cs')), (e.querySelector('.cs [title]') || {}).title || '', e.querySelector('.cs') ? e.querySelector('.cs').getClientRects().length && e.offsetHeight : 0]), g, at: [UN, zero, STUCK].map(at), good: at(GOOD), row: cell(GOOD), un: cell(UN), zero: cell(zero), box: T(document.querySelector('#rows .mvbox')), limits: T(document.querySelector('#rows .alarmrow')) };
+      }, [UN, zero, STUCK, GOOD, txt]);
+      const bad = [];
+      if (!r.picks.length || r.picks[0][0] !== nm(GOOD)) bad.push('first best craft'); if (r.picks.some(x => [UN, zero, STUCK].some(i => x[0] === nm(i)))) bad.push('a craft with no known sales is "best"');
+      if (!/^\+9g/.test(r.picks[0] && r.picks[0][1].replace(/ /g, '')) || !/usually 10g/.test(r.row.replace(/ (?=g)/g, ''))) bad.push('profit not from the usual price');
+      if (!/^Costs .*about 5 sold a day$/.test(r.picks[0] && r.picks[0][2]) || !/average for one auction house in your region/.test(r.picks[0][3]) || r.picks.some(x => !/^Costs \d/.test(x[2])) || new Set(r.picks.map(x => x[4])).size > 1) bad.push('cost and sold a day on every card');
+      if (r.g < 0 || r.good > r.g || r.at.some(i => i < r.g)) bad.push('May not sell group'); if (!/Unsure/.test(r.un) || !/No sales/.test(r.zero)) bad.push('tags');
+      if (/nothing to judge by/.test(r.box) || !/TSM recorded no sales/.test(r.box) || !/Most listed Gone/.test(r.box) || !/2 listed now/.test(r.un)) bad.push('the opened recipe'); if (!/may not sell/.test(r.limits)) bad.push('list on AH praised');
+      said(p, !bad.length, { bad, r }, `best is ${nm(GOOD)} at its usual price; ${nm(UN)}, ${nm(zero)} and ${nm(STUCK)} stand under "May not sell"; the opened recipe says one thing`);
+      pg.errs.length ? fail('soldbest', '/' + p, pg.errs.join(' | ')) : ok('soldbest', '/' + p, 'no script errors'); await pg.context().close();
+    }
+    for (const [i, may] of [[UN, true], [GOOD, false]]) {
+      const p = 'recipe/' + rec(i) + '/' + RI[rec(i)][7], pg = await open(p); await until(pg, () => pg.evaluate(() => !!document.querySelector('#hdCost .hd-profit')), 20000);
+      const r = await pg.evaluate(f => ({ c: document.querySelector('#hdCost .hd-profit').className, t: eval(f)(document.querySelector('#hdCost')) }), txt);
+      said(p, may ? /\bmay\b/.test(r.c) && /may not sell/.test(r.t) : /\bup\b/.test(r.c) && /usual price, 10/.test(r.t) && !/may not sell/.test(r.t), r, may ? 'its profit says it may not sell' : 'its profit counts from the usual price'); await pg.context().close();
+    }
+    {
+      const p = 'recipe/', pg = await open(p + '?p=tailoring'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList [data-s="pf"]')), 20000);
+      await pg.click('#hqList [data-s="pf"]'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList td.pf.may')), 20000);
+      const r = await pg.evaluate(() => { const R = [...document.querySelectorAll('#hqList tbody tr')].map(e => [e.querySelector('.hd-la span').firstChild.textContent, e.querySelector('.pf').className.replace('num pf ', '')]); return { first: R.slice(0, 5), may: R.filter(x => x[1] === 'may').map(x => x[0]), up: R.findIndex(x => x[1] === 'may') > R.map(x => x[1]).lastIndexOf('up') }; });
+      said(p, r.first[0] && r.first[0][0] === nm(GOOD) && r.up && [UN, zero, STUCK].every(i => r.may.includes(nm(i))), r, 'highest profit first starts with a craft that sells; the unsure ones are grey and stand after them'); await pg.context().close();
+    }
+  }
+
+  // ---- slowprices: on slow internet a page waits for today's prices (22 Dec, board: Craft finder gave up after 8 s and ranked with the
+  // prices of 23 Nov, "Mooncloth first"). The answer is held back 15 s, or fails once: no page may show a price, a ranking or a November
+  // date meanwhile; it says when prices can't be reached, and fills in by itself or with Try again. Only the days behind the prices late:
+  // prices show, a craft's sales are "Loading", never "May not sell". (With no price server at all, a plain copy of the site, pages keep their own.) ----
+  console.log('slowprices: slow or failed prices never bring old ones back');
+  {
+    const P1 = 7777, now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400);
+    const RI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
+    const ids = [...new Set(Object.values(RI).flatMap(v => [v[8]].concat((v[10] || []).map(a => a[0]))))].filter(i => i > 0);
+    const bz = '#' + now + ',113,' + ids.length + '\n' + ids.map(i => 'i,' + i + ',' + P1 + ',50,9').join('\n') + '\n';
+    const hr = ids.map(i => 'h,' + i + ',' + [6, 5, 4, 3, 2, 1, 0].map(b => (day - b) + ':' + P1 + ':' + P1 + ':50:::12.5' + (b ? '' : ':' + P1 + ':' + P1 + ':432:' + P1)).join(';')), bh = '#' + now + ',113,' + hr.length + '\n' + hr.join('\n') + '\n';
+    const ALLP = ['tailoring-finder/', 'gear-upgrades/', 'profession-leveling/', 'mat-timing/', 'enchants/', 'vendor-flips/', 'farm-finder/', 'sell-spare-mats/', 'auction-house/', 'item/2589', 'recipe/2385', 'recipe/', 'gathering-map/'];
+    const TOOL = p => ALLP.indexOf(p) < 8, NOTE = 'Today\'s prices can\'t be reached right now.';
+    // open(page, how): how.p / how.h (prices / the days behind them) = 'hold' until free(), or 'fail' until free()
+    const open = async (p, how) => {
+      const pg = await newPage(); let free; const freed = new Promise(r => { free = r; }); let isFree = false; freed.then(() => { isFree = true; });
+      await pg.addInitScript(() => { try { localStorage.setItem('wf-sell-mats', JSON.stringify({ at: Date.now() - 9e8, src: 'x', hasHave: true, route: [], rows: [{ id: '4306', n: 'Silk Cloth', ic: '', h: 20, nd: 0, spare: 20, vs: 150, ah: 900, where: 'ah', each: 900, tot: 18000 }] })); localStorage.setItem('tailor-finder-v1', JSON.stringify({ prof: 'tailoring', affordOnly: false, hideLoss: false })); } catch (e) {} });
+      await pg.route(/\/api\/(bliz|blizh|blizhs|fah|ah|sfx)(\/|\?|$)/, async r => {
+        const u = new URL(r.request().url()).pathname; if (/^\/api\/(fah|ah|sfx|bliz\/)/.test(u)) return r.fulfill({ status: 404, body: '' });
+        const m = u === '/api/bliz' ? how.p : how.h;
+        if (m === 'fail' && !isFree) return r.fulfill({ status: 503, body: 'busy' });
+        if (m === 'hold') await freed;
+        const n = (/^\/api\/blizhs\/[^/]+\/(\d+)$/.exec(u) || [])[1];
+        return r.fulfill({ status: 200, contentType: 'text/plain', body: u === '/api/bliz' ? bz : n !== undefined ? '#' + now + ',113,1\n' + hr.filter(l => +l.split(',')[1] % 100 === +n).join('\n') + '\n' : bh }).catch(() => {});
+      });
+      await pg.goto(BASE + p, { waitUntil: 'load' }); return { pg, free: () => free() };
+    };
+    // what stands on the page: coins (a tool page has none before its prices), 77s 77c, November (the census has its own date), the notice
+    const see = pg => pg.evaluate(() => {
+      const m = document.querySelector('main:not(.ws-shell), .wrap, .ah, .gm') || document.body, t = m.innerText.replace(/\s+/g, ' ');
+      const nov = t.replace(/(census|since|on|per level,|characters,) (Nov \d+|\d+ Nov)/g, '').replace(/\d+ Nov, the others/g, '').match(/.{0,24}\b(Nov \d+|\d+ Nov)\b.{0,12}/), b = document.querySelector('.ws-nopx');
+      return { coins: [...m.querySelectorAll('.coin')].filter(e => e.getClientRects().length && !e.closest('[data-npc]')).length, p77: (t.match(/77s ?77c/g) || []).length, nov: nov && nov[0], note: b && b.innerText.replace(/\s+/g, ' '), words: t.slice(0, 200) };
+    });
+    const m11 = [0, 8].some(b => new Date(Date.now() - b * 864e5).getUTCMonth() === 10);
+    const bare = (p, r) => (TOOL(p) && r.coins ? [r.coins + ' prices stand on the page'] : []).concat(!m11 && r.nov ? ['"' + r.nov + '"'] : [], r.p77 ? ['prices before they came'] : []);
+    const filled = (p, pg) => until(pg, () => pg.evaluate(tool => { const m = document.querySelector('main:not(.ws-shell), .wrap, .ah, .gm') || document.body; return !document.querySelector('.ws-wait, .ws-nopx') && (tool ? [...m.querySelectorAll('.coin')].some(e => e.getClientRects().length) : /77\s*s?\s*77/.test(m.innerText)); }, TOOL(p)), 40000);
+    const said = (p, bad, pg, what) => { bad = bad.concat(pg.errs || []); return bad.length ? fail('slowprices', '/' + p, bad.join(' | ').slice(0, 500)) : ok('slowprices', '/' + p, what); };
+    const four = async (L, f) => { const q = L.slice(); await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) await f(q.shift()); })); };
+    await four(ALLP, async p => {   // held back 15 s
+      const { pg, free } = await open(p, { p: 'hold', h: 'hold' }), bad = [];
+      for (const s of [3, 9, 15]) { await pg.waitForTimeout(s === 3 ? 3000 : 6000); const r = await see(pg), b = bare(p, r); if (b.length) { bad.push('after ' + s + ' s: ' + b.join(', ')); break; } if (r.note) { bad.push('gave up after ' + s + ' s'); break; } }
+      free(); if (!await filled(p, pg)) bad.push('did not fill in when the prices came: ' + (await see(pg)).words);
+      said(p, bad, pg, 'held back 15 s: no old price meanwhile, then today\'s'); await pg.context().close();
+    });
+    await four(ALLP, async p => {   // fails once
+      const { pg, free } = await open(p, { p: 'fail', h: 'fail' }), bad = [];
+      await until(pg, () => pg.evaluate(() => !!document.querySelector('.ws-nopx')), 15000); await pg.waitForTimeout(900);
+      const r = await see(pg); if (!r.note || !r.note.startsWith(NOTE) || !/Try again/.test(r.note)) bad.push('does not say that prices can\'t be reached: ' + r.note);
+      bad.push(...bare(p, r)); free(); await pg.click('.ws-nopx button').catch(() => bad.push('no Try again'));
+      if (!await filled(p, pg)) bad.push('Try again did not fill it in: ' + (await see(pg)).words);
+      said(p, bad, pg, 'fails once: says so, no old price, Try again brings today\'s'); await pg.context().close();
+    });
+    {   // only the days behind the prices are late
+      const p = 'tailoring-finder/', { pg, free } = await open(p, { h: 'hold' }), bad = [];
+      if (!await until(pg, () => pg.evaluate(() => !document.querySelector('.ws-wait') && document.querySelectorAll('#rows tr[data-id]').length > 5), 15000)) bad.push('waits for more than the prices');
+      const look = () => pg.evaluate(() => ({ tags: [...new Set([...document.querySelectorAll('#rows .mv')].map(e => e.innerText))], grp: [...document.querySelectorAll('#rows tr.grp')].map(e => e.innerText).join(' '), picks: document.querySelectorAll('#picks .pick').length, said: document.querySelector('#picks').innerText, prof: !!document.querySelector('#rows .coin') }));
+      const a = await look(); if (a.tags.join() !== 'Loading' || /May not sell/.test(a.grp) || a.picks || !/Loading/.test(a.said) || !a.prof) bad.push(JSON.stringify(a));
+      free(); await until(pg, () => pg.evaluate(() => !/Loading/.test(document.querySelector('#rows').innerText + document.querySelector('#picks').innerText)), 20000);
+      const b = await look(); if (b.tags.includes('Loading') || /Loading/.test(b.said)) bad.push('still ' + JSON.stringify(b));
+      said(p, bad, pg, 'sales late: today\'s prices show, sales say Loading, and fill in'); await pg.context().close();
+    }
+  }
+
+  // ---- phonefit: what opens on a phone fits the phone, and quest, item and recipe pages line up (22 Dec, designer's list line-up-1222/NEXT.md
+  // and the coordinator: Craft finder's opened recipe was cut at the right edge, its cost showed only the gold; a recipe's auction house price
+  // lost its coins; "Where to find" stuck out over the edge; a quest step's facts were squeezed into half the width) ----
+  console.log('phonefit: opened rows fit a phone; quest, item and recipe pages line up');
+  {
+    const said = (p, bad, what) => bad.length ? fail('phonefit', '/' + p, bad.slice(0, 5).join(' | ')) : ok('phonefit', '/' + p, what);
+    const at = async (p, w, prep) => { const c = await browser.newContext({ viewport: { width: w, height: 900 }, isMobile: w < 900, hasTouch: w < 900 }); if (prep) await c.addInitScript(prep); const pg = await c.newPage(); await pg.goto(BASE + p, { waitUntil: 'load' }); return pg; };
+    // nothing with words, no box and no table passes the page's 16 px side padding (frames may draw 2 px outside); rows to swipe are left out
+    const past = pg => pg.evaluate(() => { const W = document.documentElement.clientWidth, o = [];
+      for (const e of document.querySelectorAll('main *, body > .wrap *')) {
+        const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.width >= W - 1) continue;
+        if (e.closest('svg, .ws-tabs, .ws-head, nav, .hq-world, .hq-map, .ws-npc-map, .ws-npc-pic, .hq-card, [hidden], [aria-hidden=true]') || getComputedStyle(e).visibility === 'hidden') continue;
+        if (r.right > W - 13.5) o.push(e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + ' ends at ' + Math.round(r.right) + ' of ' + W + ' "' + (e.innerText || '').slice(0, 24).replace(/\s+/g, ' ') + '"'); }
+      for (const e of document.querySelectorAll('.tbl-wrap, .tblwrap')) if (e.scrollWidth > e.clientWidth + 1) o.push('a table ' + e.scrollWidth + ' px wide in ' + e.clientWidth);
+      return o; });
+    const cutCoins = pg => pg.evaluate(() => [...document.querySelectorAll('main .coin, body > .wrap .coin')].filter(e => { const r = e.getBoundingClientRect(); if (!r.width) return false; let q = e.parentElement; while (q && q !== document.body) { if (getComputedStyle(q).overflowX !== 'visible' && r.right > q.getBoundingClientRect().right + 1) return true; q = q.parentElement; } return false; }).map(e => 'coins cut: ' + e.closest('tr, li, div').innerText.slice(0, 40).replace(/\s+/g, ' ')));
+    await Promise.all([
+      ...[390, 820, 1100].map(async w => {   // Craft finder: the list, then a recipe opened
+        const p = 'tailoring-finder/', pg = await at(p, w, () => { try { localStorage.setItem('tailor-finder-v1', JSON.stringify({ prof: 'tailoring', affordOnly: false, hideLoss: false })); } catch (e) {} });
+        await pg.waitForFunction(() => !document.querySelector('.ws-wait') && document.querySelectorAll('#rows tr[data-id]').length > 3, null, { timeout: 25000 }).catch(() => 0); await pg.waitForTimeout(800);
+        await pg.locator('#rows tr[data-id] .rmeta').nth(1).click(); await pg.waitForTimeout(900);
+        const n = await pg.locator('#rows tr.detail').count(), bad = (n ? [] : ['no recipe opened']).concat(await past(pg), await cutCoins(pg));
+        if (w === 390) { const f = await pg.evaluate(() => { const s = document.querySelector('#rows svg.mini'); if (!s) return null; const v = s.getBoundingClientRect(), t = [...s.querySelectorAll('text')].filter(e => { const r = e.getBoundingClientRect(); return r.left < v.left - 1 || r.right > v.right + 1; }).map(e => e.textContent); return { px: v.width / s.viewBox.baseVal.width * 11, t }; });
+          if (f && f.px < 9.5) bad.push('the chart\'s words are ' + f.px.toFixed(1) + ' px'); if (f && f.t.length) bad.push('the chart cuts "' + f.t[0] + '"'); }
+        bad.push(...await pg.evaluate(() => { const o = [], lines = e => { const R = document.createRange(); R.selectNodeContents(e); return [...R.getClientRects()].filter(x => x.width); };
+          if (innerWidth < 900) for (const tr of [...document.querySelectorAll('#rows tr[data-id]')].slice(0, 40)) { const k = tr.querySelector('.star').getBoundingClientRect(); if (lines(tr.children[1]).some(x => x.right > k.left && x.left < k.right && x.bottom > k.top && x.top < k.bottom)) { o.push('the tick box lies on the words of ' + tr.querySelector('.rname').innerText); break; } }
+          const e = [...document.querySelectorAll('.erow input')].find(i => i.scrollWidth > i.clientWidth + 1); if (e) o.push('a price box cuts its number ' + e.value);
+          const m = document.querySelector('#rows .mats'), h = m && [...m.querySelectorAll('.mat')].map(x => [...x.children].slice(1).map(c => c.innerText.trim())); if (h) h[0].forEach((t, i) => { if (h.slice(1).every(x => /^—?$/.test(x[i]))) o.push('the column "' + t + '" is empty'); });
+          return o; }));
+        said(p, bad, `an opened recipe fits at ${w} px`); await pg.context().close();
+      }),
+      (async () => {   // Profession leveling's shopping list: cost and Buy now / Wait are on the screen
+        const p = 'profession-leveling/', pg = await at(p, 390); await pg.waitForFunction(() => document.querySelectorAll('#shop tbody tr').length > 3, null, { timeout: 40000 }).catch(() => 0);
+        await pg.evaluate(() => { if (!document.querySelector('#shop').offsetHeight) document.querySelector('#shopH').click(); }); await pg.waitForTimeout(900);
+        const n = await pg.evaluate(() => [...document.querySelectorAll('#shop tbody tr:not(.partrow) td:nth-child(7)')].filter(e => e.offsetWidth && e.getBoundingClientRect().right <= innerWidth - 14).length);
+        const one = await pg.evaluate(() => { const h = document.querySelector('#shopH'), R = document.createRange(); R.selectNodeContents(h); const t = [...R.getClientRects()].filter(x => x.width).map(x => x.top); return Math.max(...t) - Math.min(...t); });
+        said(p, (one < 20 ? [] : ['its title breaks over two lines']).concat(n > 3 ? [] : ['the cost of a material is not on the screen (' + n + ' rows)']).concat(await past(pg), await cutCoins(pg)), 'the shopping list fits at 390 px, ' + n + ' costs in view, the title on one line'); await pg.context().close();
+      })(),
+      ...['quest/6569', 'quest/8767', 'recipe/7751', 'item/16309', 'item/2589'].map(async p => {
+        const pg = await at(p, 390); await pg.waitForSelector('.hq-s, .hd-box', { timeout: 20000 }).catch(() => 0); await pg.waitForTimeout(3500); const bad = (await past(pg)).concat(await cutCoins(pg));
+        bad.push(...await pg.evaluate(() => { const o = [], b = e => e.getBoundingClientRect(), W = innerWidth;
+          document.querySelectorAll('.hq-s').forEach(s => { const m = s.querySelector('.hq-map'), h = s.querySelector('h3'), u = s.querySelector('ul'); if (m && (b(m).width < W - 34 || b(m).bottom > b(h).top)) o.push('a step\'s map is not on top at full width'); if (u && u.children.length && b(u).width < W * .7) o.push('a step\'s facts are only ' + Math.round(b(u).width) + ' px wide'); });
+          document.querySelectorAll('.hq-pin').forEach(i => { const c = getComputedStyle(i), d = b(i); if (Math.abs(d.width - d.height) > 1 || (d.height > 30 && (c.backgroundColor !== 'rgba(0, 0, 0, 0)' || (c.backgroundImage !== 'none' && !/^2\dpx/.test(c.backgroundSize))))) o.push('a map pin is drawn ' + d.width + ' x ' + d.height + ' px'); });
+          const m = document.querySelector('.ws-npc-inl'), l = document.querySelector('.hd-vend .hd-rows'); if (m && l && (Math.abs(b(m).left - b(l).left) > 1 || Math.abs(b(m).right - b(l).right) > 1)) o.push('the "Where to find" frame is not on the list\'s edges');
+          return o; }));
+        const mo = pg.locator('.hq-mo').first(); if (p === 'quest/6569') { if (!await mo.count()) bad.push('no "and 3 more"'); else { await mo.tap(); await pg.waitForTimeout(400); const r = await pg.evaluate(() => { const c = document.querySelector('.hq-mo').parentNode.querySelector('.hq-card').getBoundingClientRect(); return [c.width, c.left, c.right, innerWidth]; }); if (!(r[0] > 50 && r[1] >= 0 && r[2] <= r[3])) bad.push('"and 3 more" opens at ' + r.map(Math.round).join(', ')); } }
+        said(p, bad, 'everything inside the side padding at 390 px'); await pg.context().close();
+      }),
+      ...['quest/6569', 'quest/8767', 'recipe/7751', 'item/16309', 'item/2589'].map(async p => {   // desktop: shared edges
+        const pg = await at(p, 1440); await pg.waitForSelector('.hq-s, .hd-box', { timeout: 20000 }).catch(() => 0); await pg.waitForTimeout(2500);
+        const bad = await pg.evaluate(() => { const o = [], b = e => e.getBoundingClientRect(), $ = q => document.querySelector(q), near = (x, y, t) => Math.abs(x - y) <= t;
+          for (const e of document.querySelectorAll('.hq-num')) if (e.getClientRects().length > 1) o.push('the map spot ' + e.textContent + ' breaks over two lines');
+          if (/\s\+\d+\b(?! ?(Stamina|Intellect|Spirit|Strength|Agility|\w))/.test([...document.querySelectorAll('.hq-st p')].map(e => e.innerText).join(' '))) o.push('a "+N" count');
+          const w = $('.hq-world'), a = $('.hq-ans'); if (w && a && !w.classList.contains('empty') && !near(b(w).top, b(a).top, 6)) o.push('the words start ' + Math.round(b(a).top - b(w).top) + ' px under the map\'s top');
+          document.querySelectorAll('.hq-s').forEach(s => { const h = s.querySelector('h3'), u = s.querySelector('ul'); if (u && u.children.length && !near(b(h).left, b(u).left, 1)) o.push('facts start ' + Math.round(b(u).left - b(h).left) + ' px off the name'); });
+          const rw = document.querySelectorAll('.hq-rw'); if (rw.length === 1 && !near(b(rw[0]).width, 272, 1)) o.push('one reward is ' + b(rw[0]).width + ' px wide, not 272');
+          document.querySelectorAll('.hd-grid').forEach(g => { const k = [...g.children]; if (k.length === 1 && !k[0].matches('.hd-wide, .hd-pair') && b(k[0]).width < b(g).width * .6) o.push('one list takes ' + Math.round(b(k[0]).width / b(g).width * 100) + '% of the row');
+            if (k.length > 1) { const row = k.filter(e => near(b(e).top, b(k[0]).top, 2) && !e.matches('.hd-wide, .hd-pair')); if (row.length > 1 && row.some(e => !near(b(e).width, b(row[0]).width, 1))) o.push('columns of unequal width'); } });
+          const hs = [...document.querySelectorAll('.hd-box h3')].filter(e => b(e).width).map(e => getComputedStyle(e).fontSize); if (new Set(hs).size > 1) o.push('second heads in ' + [...new Set(hs)].join(' and '));
+          if ([...document.querySelectorAll('.hd-vend .hd-foot')].some(e => /Costs/.test(e.innerText))) o.push('the vendors\' price stands under the list'); const c = $('.hd-hr'); if (c && !near(b(c).right, b(c.parentNode).right, 1)) o.push('the price is not at the right end of its head');
+          return o; });
+        said(p, bad, 'heads, facts and lists share their edges at 1440 px'); await pg.context().close();
+      }),
+    ]);
   }
 
   // ---- talents: the build order (4 Dec, after wowf.io): each point's level, in click order, kept in the link ----

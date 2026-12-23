@@ -672,10 +672,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <link rel="preload" as="image" href="/assets/home/art-gold.webp" fetchpriority="high">
 <div class="ws-headart" style="--art:url(/assets/home/art-gold.webp)" aria-hidden="true"></div>
 
-<div class="wrap">
+<div class="wrap ws-wait ws-wait-ah">
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_bag_09.webp" alt="" width="30" height="30"></span><div><h1>Sell spare mats</h1><p class="ws-pl wf-lead">Materials your profession plan no longer needs, and the best place to sell each one.</p></div></header>
 
-<section class="card" id="sumSec">
+<section class="card" id="sumSec" data-ws-later>
   <div class="tiles" id="tiles"></div>
   <div class="status" id="status"></div>
 </section>
@@ -839,6 +839,7 @@ const MKT = (function () {
   const T = { wait: [0, "dear", "Sell now", "the price is likely to drop"], dear: [0, "dear", "Sell now", "the price is high now"], steady: [1, "", "Any time", ""], low: [2, "", "Wait", "the price is at its lowest now"], buy: [3, "", "Wait", "the price is likely to rise"] };
   function timing(r) {
     if (r.where !== "ah" || typeof MKT === "undefined" || !MKT.mat) return null;
+    if (TR && DAYS === undefined) return { rank: 1, html: '<span class="any" title="The last days\' prices are still loading">Loading</span>', why: "" };
     const m = MKT.mat(r.id);
     if (!m) return { rank: 1, html: '<span class="any">Any time</span>', why: "" };
     const t = T[m.k] || T.steady;
@@ -846,9 +847,22 @@ const MKT = (function () {
     return { rank: t[0], html, why: m.why || "" };
   }
   // vs usual (last 7 days) + 14-day trend: Blizzard's hourly prices for your auction house (site.js wsRaw / wsHist, /assets/trend.js)
-  let TR = null;
+  let TR = null, RAWN, DAYS;   // DAYS: the last days' prices (undefined = still loading), which decide sell now or wait, and how fast it sells
   // only once there is something to trend: a first visit (no bags) would download about 3 MB it never shows
-  const loadTr = () => { const D = read(); if (!D || !D.hasHave || !(D.rows || []).length) return; if (!window.wsRaw || !window.wsHist || !window.WSTREND || !window.wsHouse) return; const hs = wsHouse.get(); Promise.all([wsRaw(hs), wsHist(hs)]).then(r => { if (r[0]) { TR = { raw: r[0], hist: r[1], region: hs.split('-')[0] }; if (typeof MKT !== 'undefined' && MKT.refresh) { const p = {}; for (const id in MKT.data.mats) { const q = r[0].items[id]; if (q) p[id] = [q[0], q[1]]; } MKT.refresh({ scan: r[0].asOf, p }); } if (typeof MKT !== 'undefined' && MKT.live) MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.vs !== null ? t.vs : null; }); render(); } }).catch(() => {}); };
+  let OFF = false; const NOSRV = () => !!window.wsPxState && wsPxState() === 'none';
+  const useTr = hs => {
+    if (!RAWN) { render(); return; }
+    TR = { raw: RAWN, hist: DAYS || null, region: hs.split('-')[0] };
+    if (typeof MKT !== 'undefined' && MKT.refresh) { const p = {}; for (const id in MKT.data.mats) { const q = RAWN.items[id]; if (q) p[id] = [q[0], q[1]]; } MKT.refresh({ scan: RAWN.asOf, p }); }
+    if (typeof MKT !== 'undefined' && MKT.live) MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.vs !== null ? t.vs : null; });
+    render();
+  };
+  const loadTr = () => {
+    const D = read(); if (!D || !D.hasHave || !(D.rows || []).length || !window.wsDays || !window.WSTREND || !window.wsHouse) { render(); return; }
+    const hs = wsHouse.get(), mine = () => hs === wsHouse.get(); let said = false; RAWN = DAYS = undefined;
+    wsRaw(hs).then(r => { if (mine()) { RAWN = r; if (said) useTr(hs); } });
+    wsDays(hs, h => { if (mine()) { said = true; DAYS = h; OFF = wsPxState(hs) === 'off'; useTr(hs); } });
+  };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadTr); else setTimeout(loadTr, 0);
   addEventListener('ws-house', loadTr);
   function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual') + ' ' : '') + WSTREND.spark(t.pts, 44, 14) + '</span>' : ''; }
@@ -858,7 +872,7 @@ const MKT = (function () {
   // days = (units at the cheapest price + yours) / sold per day. Fast = 2 days or less and 5+ sell a day; Slow = over 7 days or under 1 a day.
   const depositOf = (vendor, hours, n) => { const v = vendor * 0.025 * hours * n; return v > 0 ? Math.max(1, Math.round(v)) : 0; };   // = Craft finder's cfDeposit
   function speedOf(r) {
-    if (!TR || !window.WSTREND) return null;
+    if (!TR || !window.WSTREND || (!TR.hist && !NOSRV())) return null;   // (sales of 21 Nov, built into the page, only on a copy of the site without prices)
     const w = TR.hist ? wsTsm(TR.hist, r.id) : null;   // TSM sold per day: today's with the hourly data, the page's own (21 Nov) only without it
     const ts = TR.hist ? (w ? w.spd : undefined) : SELL_TSM && SELL_TSM[TR.region] ? SELL_TSM[TR.region][r.id] : undefined;
     const t = WSTREND.of(TR.raw, TR.hist, r.id, ts || 0);
@@ -930,15 +944,18 @@ const MKT = (function () {
       '<span class="rt">' + (r.p ? coin(r.p) : '<span class="muted">—</span>') + (r.t ? r.t.html : '') + '</span>' +
       '<span class="meta">Drops at levels ' + r.lo + '–' + r.hi + (r.at ? ' · AH ' + new Date(r.at + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '') + (MKT.dealTag ? ' ' + MKT.dealTag(r.id, true) : '') + trend(r.id) + '</span>' +
       '<div class="det"><span>' + esc(r.t && r.t.why || '') + '</span></div></div>';
-    const nowN = rows.filter(r => r.t && r.t.rank === 0).length;
     $("tiles").innerHTML = ''; $("sumSec").querySelector('.tiles').hidden = true;
     // review 16 Nov: without bags this page only repeated Mat timing, so it asks for the bags instead
-    $("status").innerHTML = '<span class="empty"><b>Load your bags and bank:</b> open your bank in game, /reload, then <b>Load game files</b>. Until then, ' + goTool('timing') + 'Mat timing</a> has ' + nowN + ' materials good to sell now.</span>';
+    $("status").innerHTML = '<span class="empty"><b>Load your bags and bank:</b> open your bank in game, /reload, then <b>Load game files</b>. Until then, ' + goTool('timing') + 'Mat timing</a> shows which materials are good to sell now.</span>';
     $("ahGrid").innerHTML = ''; $("ahSum").innerHTML = ''; $("ahSec").hidden = true;
     $("vGrid").innerHTML = ''; $("vSum").innerHTML = ''; $("vSec") && ($("vSec").hidden = true);
   }
   function render() {
-    const D = read(), rows = ((D && D.rows) || []).map(r => priceNow(r, D)).map(slowToVendor);
+    const D = read();
+    // amounts from your last visit to Profession leveling are old prices: today's first (22 Dec), or while those can't be reached, none over a day old
+    const wait = D && D.hasHave && (D.rows || []).length && !TR && !NOSRV() && !(OFF && D.at > Date.now() - 864e5);
+    document.querySelector('.wrap').classList.toggle('ws-wait', !!wait); if (wait) return;
+    const rows = ((D && D.rows) || []).map(r => priceNow(r, D)).map(slowToVendor);
     if (!D || !D.hasHave) return renderGuide();
     const isSlow = r => { const s = speedOf(r); return s && s.k === 'slow' ? 1 : 0; };
     const ah = rows.filter(r => r.where === "ah").map(r => ({ r, t: timing(r), s: isSlow(r) })).sort((a, b) => (a.t ? a.t.rank : 1) - (b.t ? b.t.rank : 1) || a.s - b.s || b.r.tot - a.r.tot).map(x => x.r);

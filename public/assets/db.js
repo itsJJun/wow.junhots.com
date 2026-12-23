@@ -133,7 +133,20 @@
     var k = histIds.join();
     return PRH[k] || (PRH[k] = Promise.all([PR, window.wsHist ? wsHist(null, histIds) : null]).then(function (r) { return r[0] ? { raw: r[0].raw, hist: r[1] } : false; }).catch(function () { return false; }));
   }
+  // draw(P) as soon as today's prices are in; the days behind them, when they take longer, with a second draw
+  function pricesFirst(histIds, draw) {
+    var full = false;
+    prices(histIds).then(function (P) { full = true; draw(P); });
+    if (histIds) prices().then(function (P) { if (P) setTimeout(function () { if (!full) draw(P); }, 1500); });
+  }
   function nowPrice(P, id) { var r = P && P.raw && P.raw.items[String(id)]; return r ? r[0] : null; }
+  // what selling one brings: today's cheapest listing, or its usual price when that listing stands above it (one lone listing
+  // is no price: 22 Dec, board). -> {c, now, us} or null. sure(): are its sales known? (site.js wsSells; null = can't tell)
+  function sellAt(P, id) {
+    var now = nowPrice(P, id), us = P && P.hist && window.wsUsual ? wsUsual(P.hist, id) : null;
+    return now ? { c: us && us < now ? us : now, now: now, us: us } : null;
+  }
+  function sure(P, id) { return P && P.hist && window.wsSells ? wsSells(P.hist, id) : null; }
   function houseName() { return window.wsSiteName ? wsSiteName() : 'Horde auction house'; }
   function ago(t) {
     var m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
@@ -167,13 +180,13 @@
     });
     return best;
   }
-  function recipeCost(rv, P, RX) {   // rv = a recipe index row -> [cost, profit] (null when not known)
+  function recipeCost(rv, P, RX) {   // rv = a recipe index row -> [cost, profit, a profit that may not come: no sales known] (null when not known)
     if (!P) return [null, null];
     var c = 0, ok = true;
     (rv.r || []).forEach(function (a) { var u = unitCost(a[0], P, RX, 0); if (!u) ok = false; else c += u.c * a[1]; });
     if (!ok) return [null, null];
-    var sp = rv.it ? nowPrice(P, rv.it) : null;
-    return [c, sp ? Math.floor(sp * rv.cnt * 0.95) - c : null];
+    var sp = rv.it ? sellAt(P, rv.it) : null, pf = sp ? Math.floor(sp.c * rv.cnt * 0.95) - c : null;
+    return [c, pf, pf > 0 && sure(P, rv.it) === false];
   }
 
   // ------------------------------------------------------------------ find box (any item / recipe by name)
@@ -263,8 +276,8 @@
     if (x.bd === 1 || x.bd === 4) return '';   // binds when picked up: never on the auction house (the tooltip says so)
     var id = String(x.id), t = P && window.WSTREND ? WSTREND.of(P.raw, P.hist, id) : null;
     var head = '<span class="hd-k">' + esc(houseName()) + (P && P.raw ? ' <i>· ' + ago(P.raw.asOf) + '</i>' : '') + '</span>';
-    if (P === null) return '<div class="hd-pp">' + head + '<p class="hq-q">Loading prices…</p></div>';
-    if (!P) return '<div class="hd-pp">' + head + '<p class="hd-none">Prices can\'t be reached right now.</p></div>';
+    if (P === null) return '<div class="hd-pp ws-load">' + head + '<p class="hq-q">Loading prices…</p></div>';
+    if (!P) return '<div class="hd-pp">' + head + '<p class="hd-none">Today\'s prices can\'t be reached right now.</p></div>';
     if (!t || (!t.now && !(t.pts && t.pts.length))) return '<div class="hd-pp">' + head + '<p class="hd-none">None listed in the last 14 days.</p></div>';
     var chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
     return '<div class="hd-pp">' + head +
@@ -436,9 +449,10 @@
   }
 
   // ------------------------------------------------------------------ item page
-  function box(title, count, body, more, cls) {
-    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
+  function box(title, count, body, more, cls, right) {
+    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
   }
+  function costs(v) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1); }   // the vendors' price, at the right end of their head
   function npcName(r) { return r[6] ? '<span class="hd-np" data-npc="' + r[0] + '" tabindex="0">' + esc(r[1]) + '</span>' : '<span class="hd-np0">' + esc(r[1]) + '</span>'; }
   function pct(v, classic) {
     if (v == null) return '<span class="hd-pc none">—</span>';
@@ -483,7 +497,7 @@
       var vl = sortFac(s.v, 5);
       out.push(box('Sold by vendors', s.vn > 1 ? s.vn : '', rowsOf(vl, function (r) {
         return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>';
-      }), x.buy ? '<p class="hd-foot">Costs ' + coin(x.buy, 1) + ' (less with reputation)</p>' : '', 'hd-vend'));
+      }), '', 'hd-vend', x.buy ? costs(x.buy) : ''));
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
@@ -529,7 +543,7 @@
     root.innerHTML = h;
     document.title = x.n + ' · Item · WoW Forever · jjWoW';
     wireFind(); wireMore();
-    prices([x.id]).then(function (P) {
+    pricesFirst([x.id], function (P) {
       var pe = document.getElementById('hdPrice'); if (pe) pe.innerHTML = pricePanel(x, P);
       if (!P || !document.querySelector('[data-rc]')) return;
       recipeIdx().then(function (RX) {   // cost to make it now
@@ -625,18 +639,20 @@
     });
     var out = '<div class="hd-cost"><span class="hd-k">Cost to craft' + (P ? ' <i>· ' + esc(houseName()) + ', ' + ago(P.raw.asOf) + '</i>' : '') + '</span><ul class="hd-crows">' + rows + '</ul>';
     // a total of 0 only because nothing has a price is no total (board 5 Dec)
-    if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Load AH prices to see the cost.') + '</p>';
-    else out += '<div class="hd-ctot"><span>' + (known ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '…' : coin(total)) + '</b></div>';
-    var n = (r.it && r.it[4]) || 1, ven = r.isell ? r.isell * n : 0, sell = r.it && P && !r.ibop ? nowPrice(P, r.it[0]) : null, back = sell ? Math.floor(sell * n * 0.95) : 0;
+    if (!known && !total && P !== null) out += '<div class="hd-ctot"><span>Total</span><b>—</b></div><p class="hd-none">' + (P ? 'None of these are on the auction house right now.' : 'Today\'s prices can\'t be reached right now.') + '</p>';
+    else out += '<div class="hd-ctot"><span>' + (known || P === null ? 'Total' : 'Total, without the unpriced') + '</span><b>' + (P === null ? '<span class="ws-load">…</span>' : coin(total)) + '</b></div>';
+    var n = (r.it && r.it[4]) || 1, ven = r.isell ? r.isell * n : 0, at = r.it && P && !r.ibop ? sellAt(P, r.it[0]) : null, sell = at && at.c, back = sell ? Math.floor(sell * n * 0.95) : 0;
     var made = n > 1 ? ' (' + n + ' made)' : '';
     if (r.ibop) out += '<p class="hd-none">' + esc(r.it[1]) + ' binds when picked up: it can\'t go on the auction house.</p>';
     else if (r.it && P && !sell) out += '<p class="hd-none">' + esc(r.it[1]) + ' isn\'t listed on the auction house right now.</p>';
-    if (back) out += '<div class="hd-ctot"><span>Auction house' + made + ' <i title="The auction house keeps 5% of the sale">after the 5% cut</i></span><b>' + coin(back) + '</b></div>';
+    if (back) out += '<div class="hd-ctot"><span>Auction house' + made + ' <i title="The auction house keeps 5% of the sale">after the 5% cut</i></span><b>' + coin(back) + '</b></div>' +
+      (sell < at.now ? '<p class="hd-none">Counted at its usual price, ' + coin(sell) + ' each. Listed at ' + coin(at.now) + ' now.</p>' : '');
     if (ven) out += '<div class="hd-ctot"><span>A vendor pays' + made + '</span><b>' + coin(ven) + '</b></div>';
     var best = Math.max(back, ven);   // sell where it pays more
     if (best && known && P !== null) {
-      var pr = best - total;
-      out += '<div class="hd-profit ' + (pr >= 0 ? 'up' : 'dn') + '"><span>' + (pr >= 0 ? 'Profit' : 'Loss') + ' per craft <i>' + (back >= ven ? 'on the auction house' : 'at a vendor') + '</i></span><b>' + coin(Math.abs(pr)) + '</b></div>';
+      var pr = best - total, may = pr > 0 && back >= ven && sure(P, r.it[0]) === false;   // hardly any sales known: said, never praised in green
+      out += '<div class="hd-profit ' + (may ? 'may' : pr >= 0 ? 'up' : 'dn') + '"><span>' + (pr >= 0 ? 'Profit' : 'Loss') + ' per craft <i>' + (back >= ven ? 'on the auction house' : 'at a vendor') + '</i></span><b>' + coin(Math.abs(pr)) + '</b></div>' +
+        (may ? '<p class="hd-none hd-may">It may not sell: hardly any sales recorded lately.</p>' : '');
     }
     return out + '</div>';
   }
@@ -663,7 +679,7 @@
     }
     if (h.it) {
       out.push(box(h.bop ? 'From this recipe item (binds when picked up)' : 'From this recipe item', '', '<div class="hd-teach">' + ilink(h.it) + '<span id="hdPat" class="hd-rt"></span></div>' + (h.rep ? '<p class="hd-foot">Needs ' + esc(h.rep) + ' reputation</p>' : ''), '', 'hd-wide'));
-      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), h.buy ? '<p class="hd-foot">Costs ' + coin(h.buy, 1) + ' (less with reputation)</p>' : '', 'hd-vend'));
+      if (h.v) out.push(box('Sold by vendors', h.vn > 1 ? h.vn : '', rowsOf(sortFac(h.v, 5), function (r) { return fdot(r[5].length === 1 ? r[5] : '') + npcName(r) + '<span class="hd-rt">' + esc(r[4]) + (r[7] ? ' · <b class="hd-lim" title="The vendor has only a few, more come back over time">limited</b>' : '') + '</span>'; }), '', 'hd-vend', h.buy ? costs(h.buy) : ''));
       if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
@@ -741,12 +757,12 @@
     }
     document.title = r.n + ' · ' + (PROF[r.p] || '') + ' recipe · WoW Forever · jjWoW';
     wireFind(); wireMore();
-    Promise.all([prices(), recipeIdx()]).then(function (res) {
-      var P = res[0];
-      document.getElementById('hdCost').innerHTML = costPanel(r, P, res[1]);
+    var RXN = recipeIdx();
+    pricesFirst(r.it && !r.ibop ? [r.it[0]] : null, function (P) { RXN.then(function (RX) {
+      var hc = document.getElementById('hdCost'); if (!hc) return; hc.innerHTML = costPanel(r, P, RX);
       var pp = document.getElementById('hdPat');
-      if (pp && r.how && r.how.it && !r.how.bop) { var v = nowPrice(P, r.how.it[0]); pp.innerHTML = v ? 'on the auction house ' + coin(v) : ''; }
-    });
+      if (pp && r.how && r.how.it && !r.how.bop) { var v = nowPrice(P, r.how.it[0]); pp.innerHTML = v ? '<span class="hd-ahl">on the auction house</span><span class="hd-ahs" title="On the auction house">AH</span> ' + coin(v) : ''; }
+    }); });
     var you = function () {
       if (!GAME) return;
       var pr = GAME.recipes[PROF[r.p]] || GAME.recipes[PROF[r.p] === 'Mining' ? 'Smelting' : ''] || null, s = GAME.skills[PROF[r.p]];
@@ -908,6 +924,9 @@
       var by = isI ? { n: function (x) { return x.l; }, il: function (x) { return x.il; }, rl: function (x) { return x.rl; }, q: function (x) { return x.q; }, ty: function (x) { return tyOf(x); }, pr: function (x) { var v = nowPrice(PRI, x.id); return v == null ? (F.d > 0 ? Infinity : -Infinity) : v; } }[F.s]
                    : { n: function (x) { return x.l; }, sk: function (x) { return x.sk; }, p: function (x) { return x.p; }, co: function (x) { var c = rcost(x)[0]; return c == null ? (F.d > 0 ? Infinity : -Infinity) : c; }, pf: function (x) { var c = rcost(x)[1]; return c == null ? (F.d > 0 ? Infinity : -Infinity) : c; } }[F.s];
       by = by || function (x) { return x.l; };
+      if (!isI && F.s === 'pf' && F.d < 0) {   // highest profit first: the ones with no sales known stand after every one that sells at a profit
+        var byP = by; by = function (x) { var c = rcost(x); return c[2] ? c[1] / 1e12 - 0.5 : byP(x); };
+      }
       out.sort(function (a, b) { var p = by(a), q = by(b); return (p < q ? -1 : p > q ? 1 : 0) * F.d || a.n.localeCompare(b.n); });
       return out;
     }
@@ -937,7 +956,7 @@
           (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a></td>' +
           '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td>' + skCell(x, GAME ? +GAME.skills[PROF[x.p]] || 0 : 0) +
           '<td class="hw">' + hw.map(function (h) { return '<span class="hb' + h[0] + '">' + hwIc(h[0]) + h[1] + '</span>'; }).join('') + '</td>' +
-          '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';
+          '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[2] ? ' may" title="It may not sell: hardly any sales recorded lately' : rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';
       }).join('');
       box.innerHTML = head + '<table><thead><tr>' + (isI ? th('n', 'Item') + th('ty', 'Type') + th('il', 'Item level', 'num') + th('rl', 'Needs', 'num') + th('pr', 'Price now', 'num')
         : th('n', 'Recipe') + th('p', F.p ? 'Kind' : 'Profession') + th('sk', 'Skill', 'num') + '<th>Learn from</th>' + th('co', 'Cost now', 'num') + th('pf', 'Profit', 'num')) + '</tr></thead><tbody>' + body + '</tbody></table>' +
@@ -952,7 +971,11 @@
       if (!isI && !F.p && !P.has('p') && GAME) { /* (stays on All: the bar shows your professions) */ }
       loaded(); pbar(); controls(); draw();
       var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus();
-      prices().then(function (p) { PRI = p; if (p && VIEW === my) draw(); });
+      prices().then(function (p) {
+        PRI = p; if (!p || VIEW !== my) return; draw();
+        // recipes: then the days behind the prices, so a profit counts from the usual price here as on the recipe's own page
+        if (!isI && window.wsHist && !(navigator.connection || {}).saveData) wsHist().then(function (h) { if (h && VIEW === my) { PRI = { raw: p.raw, hist: h }; draw(); } }).catch(function () {});
+      });
     }).catch(function () { loaded(); document.getElementById('hqList').innerHTML = '<p>Could not load the list. Check your connection and reload.</p>'; });
     var again = function () { if (INDEX && VIEW === my) { controls(); draw(); } };
     game(again); addEventListener('ws-files', function () { game(again); });
@@ -1269,7 +1292,7 @@
       if (!x) { el.innerHTML = '<p class="hp-wait">Nothing with the number ' + esc(id) + '.</p>'; return; }
       el.innerHTML = hpCard(x); el.setAttribute('aria-label', x.n); el.scrollTop = 0;
       if (!wasOpen) el.focus({ preventScroll: true });
-      prices([x.id]).then(function (P) {   // (no price: one faint line, never an empty box; prices not reachable: nothing)
+      pricesFirst([x.id], function (P) {   // (no price: one faint line, never an empty box; prices not reachable: nothing)
         var pe = el.querySelector('.hp-price'); if (!pe || n !== HPN || !P) return;
         pe.innerHTML = nowPrice(P, x.id) ? pricePanel(x, P) : '<p class="hp-np">No auction price yet</p>';
       });

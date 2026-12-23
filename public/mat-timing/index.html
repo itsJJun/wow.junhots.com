@@ -691,10 +691,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <link rel="preload" as="image" href="/assets/home/art-gold.webp" fetchpriority="high">
 <div class="ws-headart" style="--art:url(/assets/home/art-gold.webp)" aria-hidden="true"></div>
 
-<div class="wrap">
+<div class="wrap ws-wait ws-wait-ah">
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="30" height="30"></span><div><h1>Mat timing</h1><p class="ws-pl wf-lead">Buy now or wait, by how many players farm a material<span id="src"></span></p></div></header>
 
-<section class="card">
+<section class="card" data-ws-later>
   <h2 data-wf-name="Who's levelling">Who's levelling <span class="muted" style="font-weight:500" id="wlFac">Horde, PvP realms</span></h2>
   <div class="tiles" id="tiles"></div>
   <div id="chart"></div>
@@ -866,7 +866,11 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
 
   // ---- chart: characters per level, the first trend day's shape (scaled to today's total), cloth bands on top
   // (drawn again once Blizzard's prices are in: the cloth bands carry each cloth's Buy now / Wait)
+  // (prices first, 22 Dec: nothing is drawn with the page's own prices of 15 Nov while today's are on their way or can't be reached.
+  // DAYS: the last days' prices, which decide Buy now or Wait; undefined = still loading)
+  let hold = true, RAWN, DAYS;
   function drawChart() {
+    if (hold) return;
     // (8 Dec, Jun: the cloth bands looked unfinished and level 60 dwarfed every other bar.) Two calm lanes of bands over the
     // chart, each starting with its status dot; the chart's scale follows levels 10-59, so the level 60 bar is cut with a break
     // mark and its own count.
@@ -882,7 +886,7 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
     for (let v = 0; v <= mx; v += step) { const yy = y(v); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)" stroke-width="1"' + (v ? ' stroke-dasharray="2 4"' : '') + '/>' + (v ? '<text class="ax" x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>' : ''); }
     const CL = [['Linen', 5, 18, 2589], ['Wool', 15, 28, 2592], ['Silk', 24, 38, 4306], ['Mageweave', 35, 48, 4338], ['Runecloth', 48, 60, 14047]];
     CL.forEach(([nm, lo, hi, id], i) => {
-      const a = x(Math.max(lo, 10)) + 1, b = x(Math.min(hi, 60) + 1) - 1, yy = 10 + (i % 2) * 28, st = MKT.mat(id), k = st ? st.k : 'steady';
+      const a = x(Math.max(lo, 10)) + 1, b = x(Math.min(hi, 60) + 1) - 1, yy = 10 + (i % 2) * 28, st = DAYS === undefined ? null : MKT.mat(id), k = st ? st.k : 'steady';
       const col = { buy: 'var(--good)', low: 'var(--good)', wait: 'var(--q3)', dear: 'var(--q3)', steady: 'var(--muted)' }[k];
       s += '<g class="band"><title>' + nm + ' Cloth drops at levels ' + lo + '–' + hi + (st ? ': ' + st.label : '') + '</title>' +
         '<line x1="' + a + '" x2="' + a + '" y1="' + (yy + 22) + '" y2="' + (Ht - B) + '" stroke="' + col + '" stroke-opacity=".28" stroke-dasharray="1 3"/>' +
@@ -933,8 +937,18 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
     return nm + ' = ' + MKT.silver(cost) + (tag ? ' · ' + tag : '');
   }
   // vs usual (last 7 days) + 14-day trend: Blizzard's hourly prices for your auction house (site.js wsRaw / wsHist, /assets/trend.js)
-  let TR = null;
-  const loadTr = () => { if (!window.wsRaw || !window.wsHist || !window.WSTREND || !window.wsHouse) return; const hs = wsHouse.get(); Promise.all([wsRaw(hs), wsHist(hs)]).then(r => { if (r[0]) { TR = { raw: r[0], hist: r[1] }; MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.vs !== null ? t.vs : null; }); drawChart(); render(); } }).catch(() => {}); };
+  let TR = null, fileIn = false, trIn = false;
+  const draw = () => {
+    if (hold) { if (!fileIn || !trIn) return; hold = false; document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); }
+    drawChart(); render();
+  };
+  const useTr = () => { TR = RAWN ? { raw: RAWN, hist: DAYS || null } : null; if (TR) MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.vs !== null ? t.vs : null; }); draw(); };
+  const loadTr = () => {
+    if (!window.wsDays || !window.WSTREND || !window.wsHouse) { DAYS = null; trIn = true; draw(); return; }
+    const hs = wsHouse.get(), mine = () => hs === wsHouse.get(); RAWN = DAYS = undefined;
+    wsRaw(hs).then(r => { if (mine()) { RAWN = r; if (trIn) useTr(); } });
+    wsDays(hs, h => { if (mine()) { DAYS = h; trIn = true; useTr(); } });
+  };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadTr); else setTimeout(loadTr, 0);
   addEventListener('ws-house', loadTr);
   // (a bolt's tag goes by its cloth: a dear bolt beside "Buy now" says to buy the cloth, 22 Dec)
@@ -946,17 +960,18 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
     const hd = TR && TR.hist && TR.hist.items[id] || [], live = hd.length > 1;
     const rows = live ? hd.slice(-5).map(d => '<tr><td>' + day(new Date((d[0] * 86400 + 1577836800) * 1000).toISOString().slice(0, 10)) + '</td><td>' + (d[2] ? MKT.silver(d[2]) : '—') + '</td><td>' + (d[3] ? d[3].toLocaleString() : '—') + '</td></tr>').join('') : (m.h || []).slice(-5).map(r => '<tr><td>' + day(r[0]) + '</td><td>' + (r[1] > 1 ? MKT.silver(r[1]) : '—') + '</td><td>' + (r[2] ? r[2].toLocaleString() : '—') + '</td></tr>').join('');
     return '<div class="mc" data-kind="' + kindOf(m.k) + '">' + (ICONS[id] ? '<img src="' + ICONS[id] + '" alt="">' : '<span></span>') +
-      '<span class="nm">' + esc(m.n) + '</span><span class="rt">' + (m.of ? MKT.pill(id).replace('title="', 'title="Goes by the cloth, ' + esc(D.mats[m.of].n) + '. ') : MKT.pill(id)) + (last ? '<span class="pr">' + MKT.dealTag(id) + '<span class="coin">' + MKT.silver(last[1]).replace(/(\d+)([gsc])/g, '<span class="$2">$1</span><span class="u $2">$2</span>') + '</span></span>' : '') + '</span>' +
+      '<span class="nm">' + esc(m.n) + '</span><span class="rt">' + (DAYS === undefined ? '<span class="mkt" title="The last days\' prices are still loading">Loading</span>' : m.of ? MKT.pill(id).replace('title="', 'title="Goes by the cloth, ' + esc(D.mats[m.of].n) + '. ') : MKT.pill(id)) + (last ? '<span class="pr">' + MKT.dealTag(id) + '<span class="coin">' + MKT.silver(last[1]).replace(/(\d+)([gsc])/g, '<span class="$2">$1</span><span class="u $2">$2</span>') + '</span></span>' : '') + '</span>' +
       '<span class="meta">' + (m.of ? boltLine(m) : 'Drops at levels ' + m.lo + '–' + m.hi + ' · ' + MKT.pct(s.band.now) + ' of ' + MKT.faction + ' there') + trend(id) + '</span>' +
       '<div class="det">' + (m.of ? 'Goes by the cloth, ' + esc(D.mats[m.of].n) + '. ' : '') + esc(s.why) + '<div class="cmp">' + bar('There now', s.band.now) + bar('In a week', s.band.wk, 'wk') + '</div>' +
       (rows ? '<table><thead><tr>' + (live ? '<th>Day</th><th>Usual price</th><th>Most listed</th>' : '<th>Your scan</th><th>Cheapest</th><th>Listed</th>') + '</tr></thead><tbody>' + rows + '</tbody></table>' : '') + '</div></div>';
   }
   function render() {
+    if (hold) return;
     $('chips').innerHTML = KINDS.map(([k, l]) => '<button type="button" data-k="' + k + '" class="' + (F === k ? 'on' : '') + '">' + l + '</button>').join('') +
       '<span class="key"><span class="mkt low">Buy now</span><span class="mkt wait">Wait</span><span class="mkt">No signal</span><span class="mkt-d">↓↑ vs usual price</span></span>';
     $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { F = b.dataset.k; try { localStorage.setItem('mkt-filter', F); } catch (e) {} render(); });
     const ids = Object.keys(D.mats).filter(id => F === 'all' || kindOf(D.mats[id].k) === F)
-      .sort((a, b) => ORDER[MKT.mat(a).k] - ORDER[MKT.mat(b).k] || D.mats[a].lo - D.mats[b].lo || grp(a) - grp(b) || !!D.mats[a].of - !!D.mats[b].of);
+      .sort((a, b) => (DAYS === undefined ? 0 : ORDER[MKT.mat(a).k] - ORDER[MKT.mat(b).k]) || D.mats[a].lo - D.mats[b].lo || grp(a) - grp(b) || !!D.mats[a].of - !!D.mats[b].of);
     $('grid').innerHTML = ids.map(card).join('');
   }
   render();
@@ -965,8 +980,11 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
       const who = /site scan/i.test(r.name) ? 'The latest scan of the ' + (window.wsSiteName ? wsSiteName() : 'Horde auction house') : 'Your scan';
       return MKT.ahUsed() ? who + ' (' + w + ') is added to the price history below.' : who + ' (' + w + ') is older than the built-in prices (' + day(Object.values(D.mats).reduce((a, m) => { const l = (m.h || []).slice(-1)[0]; return l && l[0] > a ? l[0] : a; }, '')) + '), so those are shown.'; };
     $('msg').textContent = st(WFAH.get());
-    WFAH.on((rec, err) => { if (err) { $('msg').textContent = err; return; } MKT.refresh(rec); $('msg').textContent = st(rec); render(); });
+    WFAH.on((rec, err) => { if (err) { if (hold) { if (window.wsFeedSite) wsFeedSite(own); else own(); } $('msg').textContent = err; return; } MKT.refresh(rec); $('msg').textContent = st(rec); own(); if (hold) setTimeout(() => { trIn = true; draw(); }, 1500); });
   }
+  const own = () => { fileIn = true; draw(); };
+  const askAh = () => window.wsAhReady ? wsAhReady(own, () => { const r = window.WFAH && WFAH.get(); return r ? r.scan : 0; }) : own();
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', askAh); else setTimeout(askAh, 0);
 })();
 </script>
 

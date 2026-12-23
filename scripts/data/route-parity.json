@@ -628,7 +628,7 @@
    "status": "live"
   },
   "page:line": {
-   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished \u00b7 left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list. 13 Dec: hand-in tags talk first (talkTo) / after <dungeon stop> (dunAfter), the not-finished tag only without them",
+   "addon": "UI.lua line rows + ns.LineNotes: ready, not finished · left, also get, only if it drops, ~N kills; elite / from level / spells in the tooltip; class quest, can skip, upgrade tags: Reward.lua and the stop list. 13 Dec: hand-in tags talk first (talkTo) / after <dungeon stop> (dunAfter), the not-finished tag only without them",
    "fp": "6cbef723f6c5",
    "status": "live",
    "test": "notes_test, window_test"
@@ -763,7 +763,7 @@
    "test": "live_log_test"
   },
   "page:nfLeft": {
-   "addon": "UI.lua ns.NotFinished (\"not finished \u00b7 3/8\")",
+   "addon": "UI.lua ns.NotFinished (\"not finished · 3/8\")",
    "fp": "89d757980ea1",
    "status": "live",
    "test": "off_route_test, unfinished_test"
