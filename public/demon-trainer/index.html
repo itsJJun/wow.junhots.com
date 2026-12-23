@@ -37,8 +37,13 @@ header.hero { display: flex; gap: 10px; align-items: center; padding-top: 16px; 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 11px; display: grid; gap: 9px; }
 .ico { width: 34px; height: 34px; border-radius: 6px; border: 1px solid #000; box-shadow: 0 0 0 1px var(--line2); flex: none; }
 .ico.sm { width: 22px; height: 22px; border-radius: 4px; }
-.where { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(206px, 100%), 1fr)); gap: 7px; }
-.where div { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+.where { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px 24px; }
+.where [hidden] { display: none; }
+.where h3 { margin: 0 0 2px; font: 600 13px/20px var(--body); color: var(--muted); }
+.where ul { list-style: none; margin: 0; padding: 0; }
+.where li { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 0 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.where small { display: block; font-size: 12.5px; color: var(--muted); }
+.where .xy { color: var(--muted); font-variant-numeric: tabular-nums; }
 .where b { color: var(--gold); }
 .steps { margin: 0; padding-left: 12px; display: grid; gap: 2px; }
 
@@ -675,20 +680,34 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <div class="stat"><span>Left to 60</span><b id="leftCost"></b></div>
   </div>
 
-  <section class="card" aria-labelledby="h-how">
-    <h2 id="h-how">Where to buy</h2>
-    <p class="hl-one">Buy the book, summon its demon, right-click the book. The ability stays on the pet bar.</p>
-    <div class="where">
-      <div class="muted small">Horde demon trainers (Alliance trainers are not listed yet):</div>
-      <div><i class="wf-i wf-i-trainer"></i><b>Kitha</b>, Razor Hill (54.6, 41.6)</div>
-      <div><i class="wf-i wf-i-trainer"></i><b>Kurgul</b>, Orgrimmar, Cleft of Shadow (47.8, 47.3)</div>
-    </div>
-  </section>
-
   <section class="card" aria-labelledby="h-buy">
     <h2 id="h-buy">Buy these</h2>
     <p class="muted small">Matches your guide's pet plan: Imp until 10, Voidwalker 10 to 19, Succubus or Incubus as your main pet from 20. Tick a book once you have it.</p>
     <div class="list" id="core"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-how">
+    <h2 id="h-how">Where to buy</h2>
+    <p class="hl-one">Buy the book, summon its demon, right-click the book. The ability stays on the pet bar.</p>
+    <!-- both sides (23 Dec): every demon trainer of data/npcs.json, check "sides"; the site knows your side: only yours -->
+    <div class="where" id="where">
+      <div data-side="H"><h3>Horde</h3><ul>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="12776" tabindex="0">Hraug</b><small>Valley of Trials, Durotar</small></span><span class="xy">40.6, 68.4</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="5749" tabindex="0">Kayla Smithe</b><small>Deathknell, Tirisfal Glades</small></span><span class="xy">30.8, 66.4</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="6027" tabindex="0">Kitha</b><small>Razor Hill, Durotar</small></span><span class="xy">54.7, 41.5</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="5750" tabindex="0">Gina Lang</b><small>Brill, Tirisfal Glades</small></span><span class="xy">61.5, 52.6</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="5815" tabindex="0">Kurgul</b><small>Cleft of Shadow, Orgrimmar</small></span><span class="xy">47.5, 46.7</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="5753" tabindex="0">Martha Strain</b><small>Magic Quarter, Undercity</small></span><span class="xy">85.7, 16.1</span></li>
+      </ul></div>
+      <div data-side="A"><h3>Alliance</h3><ul>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="6373" tabindex="0">Dane Winslow</b><small>Northshire Valley, Elwynn Forest</small></span><span class="xy">50.0, 42.7</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="6376" tabindex="0">Wren Darkspring</b><small>Coldridge Valley, Dun Morogh</small></span><span class="xy">28.8, 66.2</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="6374" tabindex="0">Cylina Darkheart</b><small>Goldshire, Elwynn Forest</small></span><span class="xy">44.4, 66.0</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="6328" tabindex="0">Dannie Fizzwizzle</b><small>Kharanos, Dun Morogh</small></span><span class="xy">47.3, 53.7</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="5520" tabindex="0">Spackle Thornberry</b><small>Mage Quarter, Stormwind</small></span><span class="xy">39.5, 84.5</span></li>
+        <li><i class="wf-i wf-i-trainer"></i><span><b data-npc="6382" tabindex="0">Jubahl Corpseseeker</b><small>Forlorn Cavern, Ironforge</small></span><span class="xy">52.7, 6.1</span></li>
+      </ul></div>
+    </div>
   </section>
 
   <section class="card" aria-labelledby="h-opt">
@@ -780,6 +799,8 @@ document.addEventListener('change', e => {
   render();
 });
 render();
+// your side's trainers only, once the site knows it (npc.js: your game file or your route)
+document.addEventListener('DOMContentLoaded', () => { const me = window.WSNPC && WSNPC.fac(); if (me) document.querySelectorAll('#where > [data-side]').forEach(d => { d.hidden = d.dataset.side !== me; }); });
 </script>
 
 <div class="ws-foot" role="contentinfo"><div><span>jjWoW is made by junhots for the WoW Forever realm.</span><a href="/updates/">Updates</a><a href="/about/">Data sources</a><button type="button" data-ws-feedback>Report a problem</button><a href="https://junhots.com">Heroes of the Storm site</a><span class="ws-social"><a href="https://www.twitch.tv/junhots_" rel="me noopener" target="_blank">Twitch</a><a href="https://www.youtube.com/@junhots" rel="me noopener" target="_blank">YouTube</a><a href="https://x.com/junhots_" rel="me noopener" target="_blank">Twitter</a></span><span class="ws-legal">Fan-made and free. Not affiliated with or endorsed by Blizzard Entertainment. World of Warcraft and its game icons are trademarks and property of Blizzard Entertainment, Inc. Files you load stay in your browser and are never uploaded.</span><a class="ws-login" href="/admin/" rel="nofollow">Log in</a></div></div>

@@ -215,7 +215,7 @@ def put(out):
         best_gear.write(G)
     # (pages first: the renamed files then change their page's link)
     for f, text in sorted(out.items(), key=lambda kv: '/data/' in kv[0] and kv[0].endswith('.js')):
-        m = re.fullmatch(r'(.*/)((profession-leveling|tailoring-finder|vendor-flips)-([A-Z]+)-)[0-9a-f]+\.js', f)
+        m = re.fullmatch(r'(.*/)((profession-leveling|tailoring-finder|vendor-flips|enchants)-([A-Z]+)-)[0-9a-f]+\.js', f)
         if not m: open(f, 'w', encoding='utf-8').write(text); continue
         new = m.group(2) + hashlib.sha1(text.encode()).hexdigest()[:14] + '.js'; old = os.path.basename(f)
         pg = os.path.join(PUB, m.group(3), 'index.html')

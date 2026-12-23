@@ -582,7 +582,8 @@ def main():
         rt = [r for r in QREW.get(i, []) if r[6]]
         if rt: x['rt'] = sorted(rt, key=lambda r: r[6])[0][:3] + [sorted(rt, key=lambda r: r[6])[0][6]]
         items[i] = x
-        sb = (1 if 'd' in src or 'b' in src or 'sk' in src else 0) | (2 if 'q' in src else 0) | (4 if 'c' in src else 0) | (8 if 'v' in src else 0) \
+        # 1 drops (dn alone: a world drop), 2 quest, 4 crafted, 8 vendor, 16 in a box, 32 dungeon boss, 64 chest or node: a source we know. 128: not bound, so it can be sold
+        sb = (1 if 'd' in src or 'b' in src or 'sk' in src or src.get('dn') else 0) | (2 if 'q' in src else 0) | (4 if 'c' in src else 0) | (8 if 'v' in src else 0) \
             | (16 if 'ct' in src else 0) | (32 if 'b' in src else 0) | (64 if 'o' in src else 0) | (128 if bd not in (1, 4) else 0)
         # Items list filters (5 Dec, after wowf.io's item database): which stats it has (bits, see STATBITS) and the dungeons whose bosses drop it
         stb = sum(1 << n for n, keys in enumerate(STATBITS) if any(x.get('st', {}).get(k) for k in keys))
@@ -661,7 +662,7 @@ def main():
         if recipe_skill.second_number(sp, x): del x['how']['rq']
         recipe_skill.flag(x, recipe_skill.estimated(sp, x, r.get('src') == 'trainer' and not r.get('le')))
         recs[sp] = x
-        hb = {'trainer': 1}.get(x['how']['t'], 0) | (2 if x['how'].get('v') else 0) | (4 if x['how'].get('d') or x['how'].get('b') else 0) | (8 if x['how'].get('q') else 0)
+        hb = recipe_source.bits(x['how'])
         rindex[sp] = [x['n'], x['p'], x['l'], (x.get('it') or [0, '', 1, x['ic']])[3] or x['ic'], (x.get('it') or [0, '', r.get('q') and QUAL.get(r['q'], 1) or 1])[2], hb, x['cat'], x['sl'], (x.get('it') or [0])[0], (x.get('it') or [0, 0, 0, 0, 1])[4], [[a[0], a[4], a[5]] for a in x['r']]]
         # [11] cooldown seconds (0 = none), [12] the skill colours [yellow, green, grey] (16 Dec: the Recipes list shows the
         # orange-yellow-green-grey strip, and with your game file the colour the recipe is for you, as the trainer shows it)
