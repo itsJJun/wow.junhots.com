@@ -2,6 +2,14 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Home: your character is never cut off",
+    "text": "On a big character the tip of a long weapon could end above the page. Now everything your character wears stays in the picture, for every race and window size, also while you turn it and during an emote. An older game file that doesn't say which body you have now says so, with one click to load your files again. Each of Blizzard's patch notes has an icon in front.",
+    "link": "/",
+    "linkText": "Open Home"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Gear upgrades: a plan that adds up",
     "text": "The plan names every upgrade in its total: from quests, dungeons and rares, to buy, to craft. Empty slots show the game's slot picture instead of a blank box, the marks on the cards are explained, and the Tailoring answer names the crafts your plan already has. The total is the sum of the prices on the steps, and what a craft takes stands in rows with its prices under each other. On a phone the price of a step stands at the right, beside its title. Home shows your class's picture also with an older game file, and the Auction house's 14 day chart is no longer cut on a smaller screen.",
     "link": "/gear-upgrades/",

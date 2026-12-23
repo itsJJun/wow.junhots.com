@@ -153,10 +153,17 @@ const link = (u, d) => esc(u + (d ? '#:~:text=' + encodeURIComponent(mon(d) + ' 
 const out = ' target="_blank" rel="noopener"';
 const NICK = [[/^Dungeons/, 'Dungeons'], [/^Enemies/, 'Enemies'], [/^Player versus/, 'PvP'], [/^Items/, 'Items'], [/Interface$/, 'Interface'], [/Fishing/, 'Fishing'], [/^Legacy/, 'Legacy'], [/^Races/, 'Races'], [/^Customer/, 'Support']];
 const nick = a => (NICK.find(n => n[0].test(a)) || [0, a])[1];
+// a picture in front of every name (23 Dec, Jun: "can we have icon indicator there as well"), the same one as in the menu where
+// the site has a page about it. Class rows have the class icon; an area Blizzard never used before gets the note
+const ICON = [[/^Dungeons/, 'inv_misc_bone_humanskull_01'], [/^Quests/, ''], [/^Items/, 'inv_misc_bag_10'], [/^Professions/, 'trade_engraving'], [/Fishing/, 'trade_fishing'], [/^Enemies|^NPCs/, 'inv_misc_head_murloc_01'],
+  [/^Player versus|^PvP/, 'inv_bannerpvp_01'], [/^Camping/, 'spell_fire_fire'], [/Holiday/, 'inv_holiday_christmas_present_01'], [/^Mounts|^Riding/, 'ability_mount_ridinghorse'], [/^Races/, 'achievement_character_orc_male'],
+  [/Reputation/, 'achievement_reputation_01'], [/^World|^Zones/, 'inv_misc_map08'], [/Interface/, 'inv_misc_gear_01'], [/^Classes/, 'inv_misc_book_11'], [/^Spells/, 'spell_arcane_blast'], [/^Rewards/, 'inv_misc_coin_01'],
+  [/^Legacy/, 'inv_misc_ribbon_01'], [/^Customer/, 'inv_letter_15'], [/./, 'inv_misc_note_01']];
+export const iconOf = a => { const k = CLASSES.includes(a) ? 'classicon_' + a.toLowerCase() : ICON.find(i => i[0].test(a))[1]; return k ? '/assets/icons/' + k + '.webp' : '/assets/ui/hl-quest.png'; };
 // the words past the first 76 letters are left out on phones, so two lines never end in half a word
 const words = s => { if (s.length <= 76) return esc(s); const i = s.slice(0, s.lastIndexOf(' ', 76)).replace(/[,;:]$/, '').length; return esc(s.slice(0, i)) + '<span class="far">' + esc(s.slice(i)) + '</span>'; };
-const row = (attr, name, d, u, line) => '<a class="ws-pnr"' + attr + ' href="' + link(u, d) + '"' + out + ' title="' + esc(line) + '">'
-  + '<span class="nm"><b>' + esc(name) + '</b> <time datetime="' + d + '">' + short(d) + '</time></span><span class="tx">' + words(line) + '</span></a>';
+const row = (attr, area, d, u, line) => '<a class="ws-pnr"' + attr + ' href="' + link(u, d) + '"' + out + ' title="' + esc(line) + '">'
+  + '<img src="' + iconOf(area) + '" alt="" width="28" height="28"><span class="nm"><b>' + esc(nick(area)) + '</b> <time datetime="' + d + '">' + short(d) + '</time></span><span class="tx">' + words(line) + '</span></a>';
 
 export function renderNotes(v) {
   const [top, ...rest] = v.days, first = [], more = [];
@@ -166,7 +173,7 @@ export function renderNotes(v) {
   const cl = top.s.filter(isC).flatMap(a => a[2].filter(n => CLASSES.includes(n[0]))).map(n => [n[0], n[0], n[2]]);
   first.push(...cl.slice(0, 2)); more.push(...cl.slice(2));
   const other = top.s.filter(a => !isC(a) || !cl.length).sort((a, b) => /^Dungeons/.test(b[0]) - /^Dungeons/.test(a[0]));
-  for (const a of other) { if (a[3][0]) first.push(['', nick(a[0]), by(a[3][0])]); more.push(...a[3].slice(1).map(l => ['', nick(a[0]), by(l)])); }
+  for (const a of other) { if (a[3][0]) first.push(['', a[0], by(a[3][0])]); more.push(...a[3].slice(1).map(l => ['', a[0], by(l)])); }
   const rows = first.concat(more).slice(0, ROWS + 2);
   return '<div class="ws-pnh"><h2>Blizzard patch notes</h2><span data-read="' + v.read + '">newest ' + short(top.d) + ', ' + n1(top.n) + '</span><a href="' + link(top.u) + '"' + out + '>All on Blizzard’s site</a></div>'
     + Object.entries(v.cls).map(([c, [d, , u, line]]) => row(' data-me="' + c + '" hidden', c, d, u, line)).join('')
