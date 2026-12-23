@@ -4298,6 +4298,13 @@ print(json.dumps([
         await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get')), 8000);
         P[i] = want.test(await pg.evaluate(() => { const t = document.body.textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
       g.status === 0 && Object.values(P).every(Boolean) ? ok('search', '/item/', 'fish say where, the Fishing it takes, the season and the time of day') : fail('search', '/item/', 'where fish are: ' + (g.stdout || g.stderr).trim().split('\n').pop() + ' ' + JSON.stringify(P)); }
+    // writs, crates, camping things and conjured food say where they come from (23 Dec: the most listed things without a source)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'made_source.py'), '--check'], { encoding: 'utf8' }), P = {};
+      for (const [i, want] of [[279967, /Made from\s*Fishing 20.*Raw Brilliant Smallfish\s*×1.*Camping 101: Fishing/], [279966, /Made from\s*Fishing 300.*Simple Wood\s*×5/], [264132, /Comes in\s*Sealed Artisan's Writ\s*What it's for\s*Starts a quest/], [248713, /Waylaid Crate.*Fill it with one of these.*Thorium Tube\s*×2/], [8078, /Conjured by a mage\s*Conjure Water\s*from mage level 50/], [262890, /^$/]]) {
+        await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get, #hd-use')), 8000);
+        P[i] = want.test(await pg.evaluate(() => { const t = document.querySelector('.hq.hd').textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
+      const open = await pg.evaluate(() => document.querySelectorAll('.hd-rows a[href*="craftsmans-writ"]').length);
+      g.status === 0 && open === 45 && Object.values(P).every(Boolean) ? ok('search', '/item/', 'writs, crates, camping things and conjured food say where they come from') : fail('search', '/item/', 'where made things come from: ' + (g.stdout || g.stderr).trim().split('\n').pop() + ' ' + open + ' ' + JSON.stringify(P)); }
     // dusts, essences and shards say what you disenchant for them (23 Dec: 21 of them said "We don't know a source for this item yet")
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'disenchant_source.py'), '--check'], { encoding: 'utf8' }), P = {};
       for (const [i, want] of [[11175, /Green weapons.*item level 46–50.*75%.*Made from.*Lesser Nether Essence.*3 give 1/], [20725, /Purple gear.*item level 61 and up.*100%/], [274030, /Hyjal Summit or Barrow Deeps.*What it's for/], [15409, /Made from.*Deeprock Salt.*with a Salt Shaker/]]) {

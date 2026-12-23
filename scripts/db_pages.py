@@ -711,6 +711,7 @@ def main():
     profs = {k: [PROF_NAME[k], PROF_ICON[k]] for k in sorted({r['p'] for r in recs.values()})}
     open(os.path.join(PUB, 'recipe/data/index.json'), 'w').write(json.dumps({'v': 1, 'r': rindex, 'p': profs}, ensure_ascii=False, separators=(',', ':')))
     open(os.path.join(PUB, 'item/data/w.json'), 'w').write(json.dumps({'W': GDB['W'], 'aprof': GDB['aprof'], 'wprof': GDB['wprof'], 'startw': GDB['startw'], 'wtrain': GDB['wtrain']}, separators=(',', ':')))
+    import made_source; made_source.main(True)   # camping things, Craftsman's Writs, Waylaid Crates, what a mage conjures
     # Best gear by level (5 Dec, wowf.io idea 11): g.json + best.json, shared with jj Gear (scripts/best_gear.py)
     import best_gear
     best_gear.write(GDB, PUB)
