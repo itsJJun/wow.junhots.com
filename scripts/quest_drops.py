@@ -10,6 +10,8 @@ quest_pages.py lists the highest chance first, whatever the monster's level. Her
   2. skinned, fished, a potion or food, dropped by 40 kinds of monsters (a quest item: rarely) or by none in 100 kills, and none of them near: no list, the step links to "Where to get it"
   3. monsters of the quest's level (up to 3 above it, no town's people; elites on a quest for one last) that drop it at least a sixth as often as the
      best one; those in the zones the quest names, starts or ends in come first, then many before few. None: the step stays as it is.
+A step then names the best thing first (first_things): what lies on the ground before a monster that stands elsewhere, and of monsters with the
+same chance those of the quest's level before higher ones.
 A step whose spots are the Level route's own keeps them. Dungeon, raid and battleground quests stay as they are."""
 import glob, json, math, os, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,14 +108,58 @@ def table(qdb, cache):
     print(why); return dict(sorted(out.items(), key=lambda t: int(t[0])))
 
 
+# read by hand: these stand on the ground and the drop lists don't know it. {quest: {item: step}}, spots from Questie
+BY_HAND = {'410': {'3080': {'src': [{'n': 'Crate of Candles', 'id': 1586, 'o': 1, 'p': 100, 'a': 1.0, 'qo': 1}], 'sp': [[1420, [68.2, 42.0], [73.06, 24.58, 0, 45.59, 20.86]]], 'ctr': [1420, 68.2, 42.0],
+                            'pin': [73.06, 24.58, 0, 45.59, 20.86], 'fly': [['Undercity', 1050], ['Chillwind Camp', 2150]], 'zn': {'1420': 'Tirisfal Glades'}}},   # The Dormant Shade, level 10, sent you to level 42 gorillas in Stranglethorn Vale
+           '4295': {'11325': {'src': [{'n': 'Dark Iron Ale Mug', 'id': 165738, 'o': 1, 'p': 100, 'a': 1.0, 'qo': 0}], 'sp': [[0, [], 1585]]}}}   # Rocknot's Ale: the mugs stand in the Grim Guzzler; an innkeeper of Darkshire was named
+
+# people who hand it to you: friendly to the quest's side, with something to say (Questie's flags), read by hand (23 Dec: "Jaina's Autograph from Lady Jaina Proudmoore, Elite 63")
+GIVES = {6241, 3649, 1496, 251001, 10666, 15609, 15610, 15611, 2670, 3057, 3189, 6929, 11814, 6741, 6746, 12724, 7775, 11317, 4968, 6740, 6826, 5111, 6735}
+
+
+def first_things(r, o, src, I):
+    """The sources of a step, the best thing first (23 Dec: Un'Goro's yellow power crystals "from Mor'vek", level 60, while they lie all over the crater)."""
+    x = (I.get(str(o.get('id'))) or {}).get('src') or {}; ob = [s for s in src if s.get('o') and (s.get('p') or 0) >= 90]; mob = [s for s in src if not s.get('o') and not s.get('v')]
+    best = max([s.get('p') or 0 for s in mob] or [0]); y = I.get(str(o.get('id'))) or {}
+    if y.get('c') == 7 and src and (x.get('sk') or x.get('dn', 0) >= 200) and not any(s.get('v') or (s.get('p') or 0) >= 20 for s in src) and y.get('s') != 9: return []   # (cloth and leather "from Tattered Chest": the link tells who drops it, or who to skin)
+    if y.get('c') == 7 and y.get('s') == 9 and mob and not best and any(s.get('o') and s['n'] == o['n'] for s in src): return sorted(src, key=lambda s: s['n'] != o['n'])
+    if mob and best:
+        if best < .3 and (x.get('c') or x.get('v')) or best < 3 and x.get('vn', 0) >= 2 and all(s in mob for s in src): return []   # (crafted or sold, and as good as never dropped: "0% drop, about 20,000 kills" for four Bolts of Runecloth)
+        box = [a for a in x.get('o') or [] if (a[3] or 0) >= 5 and a[3] >= 3 * best]   # (a chest or a pile that gives it far more often: Scarab Coffers, Jinxed Hoodoo Piles)
+        for c in x.get('ct') or []:
+            if (c[4] or 0) >= 3 * best: box += [a[:3] + [c[4]] for a in ((I.get(str(c[0])) or {}).get('src') or {}).get('o') or [] if (a[3] or 0) >= 90 and c[4] >= 5]
+        have = {s['n'] for s in src if s.get('o')}; new = []
+        for a in box:
+            if a[1] not in have and a[1] not in ('Alterac Granite',): have.add(a[1]); new.append({'n': a[1], 'id': a[0], 'o': 1, 'p': a[3], 'a': 1.0, 'qo': 0})
+        if new: return new + src
+    if ob and mob:
+        ground = {a[2] for a in x.get('o') or [] if (a[3] or 0) >= 90}; stand = {a[0]: a[4] for a in x.get('d') or []}
+        if stand.get(mob[0]['id'], '') not in ground: return [s for s in src if s not in mob or stand.get(s['id']) in ground and not s.get('e')] if stand.get(mob[0]['id']) else [s for s in src if s not in mob]
+    if len(mob) > 1 and not r.get('dn') and (r.get('lv') or 0) >= max(2, r.get('rl') or 0):
+        top = lambda s: int((str(s.get('lv') or '') or '0').split('-')[-1] or 0); over = lambda s: max(0, top(s) - r['lv']); sell = {a[0] for a in x.get('v') or []}; a = [s for s in mob if s.get('p') == mob[0].get('p')]
+        if over(mob[0]) >= 3 and all(map(top, a)) and mob[0]['id'] not in sell:
+            best = sorted(a, key=lambda s: (bool(s.get('e')) and not r.get('e'), over(s)))
+            if over(best[0]) < over(mob[0]): return best + [s for s in src if s not in a]
+    return src
+
+
 def main(write):
     from quest_tips import step_tips
-    P, bad = read(DATA), []
-    for f in shards('quest'):
-        d = read(f); n = len(bad)
+    P, bad = read(DATA), []; I = {i: x for f in shards('item') for i, x in read(f).items()}
+    R = {f: read(f) for f in shards('quest')}; dirty = set()
+    for f, d in R.items():
+        n = len(bad)
         for q, r in d.items():
             for o in r.get('o') or []:
-                w = (P.get(q) or {}).get(str(o.get('id'))) if o.get('k') == 'i' else None
+                if o.get('k') != 'i': continue
+                w = dict(BY_HAND.get(q, {}).get(str(o.get('id'))) or (P.get(q) or {}).get(str(o.get('id'))) or {})
+                w['src'] = first_things(r, o, w.get('src', o.get('src') or []), I)
+                if not w['src'] and o.get('src') and not w.get('sp'): w['sp'] = []
+                y = I.get(str(o.get('id'))) or {}; sell = {a[0] for a in (y.get('src') or {}).get('v') or []} | ({t.get('id') for t in w['src'] if not t.get('o')} if o.get('id') == 3372 else set())   # (100 people sell Leaded Vials, the item keeps 20)
+                if any(not t.get('v') and not t.get('p') and t.get('id') in sell for t in w['src']): w['src'] = [dict(t, v=1) if not t.get('p') and t.get('id') in sell else t for t in w['src']]
+                if any(t.get('id') in GIVES and not t.get('o') and not t.get('p') and not t.get('g') for t in w['src']): w['src'] = [dict(t, g=1) if t.get('id') in GIVES and not t.get('o') else t for t in w['src']]
+                if y.get('c') == 7 and y.get('s') in (7, 9) and w['src'] and w['src'][0].get('o') and w['src'][0]['n'] == o['n'] and not o.get('g'): w['g'] = 'herb' if y['s'] == 9 else 'ore'
+                if w['src'] == (o.get('src') or []) and len(w) == 1: continue
                 if not w or all(o.get(k) == v for k, v in w.items() if k != 'zn'): continue
                 bad.append(r['n'] + ': ' + o['n'])
                 if 'sp' in w:
@@ -125,7 +171,20 @@ def main(write):
                 if sorted(map(json.dumps, old)) != sorted(map(json.dumps, new)):
                     bad.append(r['n'] + ': its tips'); r['tp'] = new
                     if not new: del r['tp']
-        if write and len(bad) > n: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
+        if len(bad) > n: dirty.add(f)
+    # "Same monsters as ...": only while both quests still name one of them (23 Dec: two quests to buy a drink from the same innkeepers)
+    Q = {q: r for d in R.values() for q, r in d.items()}
+    def hunted(r): return {(bool(x.get('o')), x.get('n')) for o in r.get('o') or [] for x in [o] * (o['k'] == 'k') + [t for t in o.get('src') or [] if not t.get('v') and not t.get('g')]}
+    for f, d in R.items():
+        for q, r in d.items():
+            for t in [t for t in r.get('tp') or [] if t['k'] == 'tg']:
+                keep = [p for p in t['q'] if str(p[0]) in Q and hunted(r) & hunted(Q[str(p[0])])]
+                if keep == t['q']: continue
+                bad.append(r['n'] + ': same monsters'); dirty.add(f); t['q'] = keep
+                if not keep: r['tp'].remove(t)
+                if not r['tp']: del r['tp']
+    if write:
+        for f in dirty: json.dump(R[f], open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     return bad
 
 
