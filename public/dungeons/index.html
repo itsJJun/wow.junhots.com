@@ -67,6 +67,7 @@ a { color: var(--accent); }
 .ready .rk i { display: inline-block; width: 8px; height: 8px; margin-right: 7px; vertical-align: 1px; border-radius: 50%; background: var(--muted); }
 .ready .rk.ok i { background: var(--good); box-shadow: 0 0 6px var(--good); } .ready .rk.wait i { background: var(--warn, #e0a84a); }
 .ready .rk b { color: var(--ink); font-weight: 600; }
+html.ws-site .tg.leg { padding: 0; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .ready .pkm { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .ready .pk { flex-basis: 100%; color: var(--muted); font-size: 13px; }
 .ready .pk b { color: var(--ink); font-weight: 500; }
@@ -1122,7 +1123,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     document.title = d.n + ' · Dungeons';
     var nb = d.b.filter(function (b) { return !b.tr && !b.ch; }).length;
     var tags = [];
-    if (d.leg) tags.push('<span class="tg leg" title="Kill ' + esc(d.lb || 'the last boss') + ' for this Legacy challenge">' + esc(d.leg) + '</span>');
+    if (d.leg) tags.push('<span class="tg leg" title="Kill ' + esc(d.lb || 'the last boss') + ' for this Legacy challenge. It is worth 1 Legacy Point once every dungeon on its list is done.">Legacy challenge: ' + esc(d.leg) + '</span>');
     if (fromRoute) tags.push('<button type="button" class="go back" id="backBtn">‹ Back to your route</button>');
     if (l) tags.push('<a class="go" href="/level-route/#dun=' + encodeURIComponent(d.n) + '" title="Opens your route at this dungeon">' + (l[4] ? '✓ Done on your route' : 'Your route: stop ' + l[2] + (l[3] ? ', level ' + l[3] : '') + ' ›') + '</a>');
     else if (r) tags.push('<a class="go" href="/level-route/#dun=' + encodeURIComponent(d.n) + '">On your route at level ' + Math.floor(r.lv) + ' ›</a>');
