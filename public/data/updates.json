@@ -2,6 +2,14 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Gear upgrades: a plan that adds up",
+    "text": "The plan names every upgrade in its total: from quests, dungeons and rares, to buy, to craft. Empty slots show the game's slot picture instead of a blank box, the marks on the cards are explained, and the Tailoring answer names the crafts your plan already has. On a phone the price of a step stands at the right, beside its title.",
+    "link": "/gear-upgrades/",
+    "linkText": "Open Gear upgrades"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "On a phone, names are no longer cut",
     "text": "A name such as \"Bloodspattered Gloves of the Boar\" or \"Formula: Enchant Bracer - Greater Intellect\" lost its last words on Gear upgrades, item and recipe pages; now it takes a second line. So do the places in Best gear by level, such as \"Scarlet Monastery: Cathedral\". Recipes say which of the two Faction Banners is the Horde's and which the Alliance's, and a shared link to the Warlock guide opens at the same level.",
     "link": "/gear-upgrades/",

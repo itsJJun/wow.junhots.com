@@ -1785,7 +1785,7 @@
 // Lines of facts: short paragraphs, list lines and small print; anything else gets class ws-dots. Not on the Level route, which redraws its own steps.
 (function () {
   if (/^\/level-route\//.test(location.pathname)) return;
-  var SEL = '.ws-ph .ws-pl, .ws-dots, .hq-cnt, .hd-k, .srw, .hq-cm, .shead, .wf-fold-head, .meta, .ps, .k, #rows td, p, li, small', wide = 0, at = 0;
+  var SEL = '.ws-ph .ws-pl, .ws-dots, .hq-cnt, .hd-k, .srw, .hq-cm, .shead, .wf-fold-head, .meta, .ps, .k, .sw, .ws-it-src > div > span, #rows td, p, li, small', wide = 0, at = 0;
   function block(el, out) {
     if (el.textContent.indexOf('\u00b7') < 0 || el.textContent.length > 600 || !el.offsetWidth || el.closest('.ws-side, .ws-foot')) return;
     var L = [], D = [], T = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, r = document.createRange();
