@@ -702,7 +702,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 const MKT = (function () {
   // Alliance players get the Alliance level crowd (16 Dec, board: "Alliance census"): the site knows your faction from your game
   // file or the route's race; D.alliance comes with the Worker's daily census (no alliance yet = Horde, as before)
-  const D = MKT_DATA, AL = Array.isArray(D.alliance) && D.alliance.length === 60 && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(),
+  const D = MKT_DATA, AL = Array.isArray(D.alliance) && D.alliance.length === 60 && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37, 95].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome', 'SkyborneA'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(),
     H = AL ? D.alliance : D.horde, FN = AL ? 'Alliance' : 'Horde', T = H.reduce((a, b) => a + b, 0) || 1;
   const sh = (A, lo, hi) => { let s = 0, t = 0; for (let i = 0; i < 60; i++) { t += A[i]; if (i + 1 >= lo && i + 1 <= hi) s += A[i]; } return t ? s / t : 0; };
   // share of Horde players at levels lo..hi now, and in about a week (last days' change, straight line)

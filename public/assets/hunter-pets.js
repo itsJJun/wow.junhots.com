@@ -85,7 +85,7 @@
       // too high: you can't tame it yet; below the rank's pet level: your pet learns it only once it reaches that level (Classic's rule)
       var note = high(b) ? 'too high to tame yet' : b[3] < pl ? 'your pet learns it at ' + pl : '';
       return '<button type="button" class="hp-tb' + (high(b) ? ' hi' : '') + (gold(b) ? ' el' : '') + '" data-b="' + b[0] + '" title="Show it on the map">' + ic(FAM[b[4]][2], 'hp-tfi') +
-        '<b>' + esc(b[1]) + '</b><small>' + lvc(b, lv(b).replace('Level ', '')) + ' · ' + esc(D.z[b[6]][0]) + (tag(b) ? ' · ' + tag(b) : '') + (note ? ' · <i>' + note + '</i>' : '') + '</small></button>';
+        '<b>' + esc(b[1]) + '</b><small>' + lvc(b, lv(b).replace('Level ', '')) + '\u00a0· ' + esc(D.z[b[6]][0]) + (tag(b) ? '\u00a0·\u00a0' + tag(b) : '') + (note ? ' · <i>' + note + '</i>' : '') + '</small></button>';
     }).join('') + (ts.length > show.length ? '<button type="button" class="hp-more" data-more="' + k + ':' + i + '">and ' + (ts.length - show.length) + ' more</button>' : '') + '</div>';
   }
   function abilityRow(k) {
@@ -165,7 +165,7 @@
         '<div class="rr-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
         (hasMap(S.z) ? '' : '<p class="rr-nomap">No map of ' + esc(z[0]) + ' in the game files yet: spots by their map position</p>') +
         '<div class="rr-tip" role="tooltip" hidden></div><p class="rr-hint">' + (S.b ? 'Every spot it can be at · ' : 'Pick a beast to see its spots · ') + 'scroll to zoom</p></figure>' +
-      '<p class="rr-key"><span><i class="rr-kp"></i>Beast</span><span><i class="rr-kp el"></i>Rare or elite</span><span><i class="hp-kt"></i>Teaches an ability</span><span><i class="rr-kc">3 beasts</i>Close together: click to zoom in</span>' +
+      '<p class="rr-key"><span><i class="rr-kp"></i>Beast</span><span><i class="rr-kp el"></i>Rare or elite</span><span><i class="hp-kt"></i>Teaches an ability</span><span><i class="rr-kc">3 beasts</i>Close together: ' + (matchMedia('(hover: none)').matches ? 'tap' : 'click') + ' to zoom in</span>' +
         (list.some(high) ? '<span><i class="rr-kp lo"></i>Faded: above level ' + L() + ', too high to tame</span>' : '') + '</p>' +
       '</div></div>';
   }

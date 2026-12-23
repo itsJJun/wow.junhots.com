@@ -88,7 +88,7 @@
 
   function readout(t) {
     var l = hoverLv || (GAME && GAME.level >= 10 ? GAME.level : 0);
-    if (!l) return 'Half are level <b>' + t.median + '</b> or lower. Point at a bar for its level.';
+    if (!l) return 'Half are level <b>' + t.median + '</b> or lower. ' + (matchMedia('(hover: none)').matches ? 'Tap' : 'Point at') + ' a bar for its level.';
     var v = t.lv[l - 1], above = 0; for (var i = l; i < 60; i++) above += t.lv[i];
     return (GAME && l === GAME.level && !hoverLv ? 'You · ' : '') + 'Level <b>' + l + '</b>: ' + n(v) + ' characters (' + pc(v, t.all) + '), ' + pc(above, t.all) + ' are higher';
   }
@@ -203,7 +203,10 @@
     }).catch(function () {});
   }
 
-  function start(d) { D = d; draw(); game(); addEventListener('ws-files', game); }
+  function start(d) {
+    // the two Skyborne races by the game's own table (ChrRaces 95 and 96): a census kept from before 23 Dec has the names swapped
+    d.races.forEach(function (r) { if (r[0] === 'Skyborne') r[2] = (r[1] === 'Alliance' ? 'High Order' : 'Windshaper') + ' Skyborne'; });
+    D = d; draw(); game(); addEventListener('ws-files', game); }
   fetch('/api/census/full').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { if (!d || !d.lv) throw 0; start(d); })
     .catch(function () {
       return fetch('/census/data.json').then(function (r) { return r.json(); }).then(start);

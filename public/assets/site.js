@@ -1161,8 +1161,30 @@
     needFrame();
   }
   // ---- Alliance players: the site's prices (and census) are Horde's. Race comes from My character / jj Snapshot ----
-  var ALLIANCE = [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37];
+  var ALLIANCE = [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37, 95];
   function myChar() { try { return JSON.parse(ls.get('wf-char') || '{}') || {}; } catch (e) { return {}; } }
+  // Your race, only when you picked it or a game file said so (23 Dec): Dungeons, Level route and Gear upgrades open on an Orc
+  // Warrior, and that first pick was kept as if it were yours, so every page then took a new visitor for Horde.
+  // -> {id, name, key (the route's name), fac: 'A' | 'H'} or null
+  var RACES = [[1, 'Human'], [2, 'Orc'], [3, 'Dwarf'], [4, 'Night Elf', 'NightElf'], [5, 'Undead'], [6, 'Tauren'], [7, 'Gnome'], [8, 'Troll'],
+    [95, 'High Order Skyborne', 'SkyborneA'], [96, 'Windshaper Skyborne', 'SkyborneH']];
+  window.wsRace = function () {
+    var c = myChar(), v = c.race, lr = ls.get('lr.race');
+    if (!v && lr && (lr !== 'Orc' || ls.get('lr.cls') !== 'Warrior' || ls.get('lr.picked'))) v = lr;
+    if (!v) return null;
+    var k = String(v).toLowerCase().replace(/\s/g, '').replace('scourge', 'undead');
+    var r = RACES.filter(function (x) { return x[0] === +v || x[1].toLowerCase().replace(/\s/g, '') === k || (x[2] || '').toLowerCase() === k; })[0];
+    return r ? { id: r[0], name: r[1], key: r[2] || r[1], fac: ALLIANCE.indexOf(r[0]) >= 0 ? 'A' : 'H' } : +v ? { id: +v, name: '', key: '', fac: ALLIANCE.indexOf(+v) >= 0 ? 'A' : 'H' } : null;
+  };
+  // the first pick Gear upgrades kept for people who never chose it: out, once
+  (function () {
+    var c = myChar(); if (+c.race === 2 && c.cls === 'WARRIOR' && c.spec === 'arms' && +c.level === 10 && !+c.tailoring && !+c.enchanting && !ls.get('ws.charsig')) {
+      ['race', 'cls', 'spec', 'level', 'tailoring', 'enchanting'].forEach(function (k) { delete c[k]; }); ls.set('wf-char', JSON.stringify(c));
+    }
+  })();
+  if (/^\/(level-route|dungeons)\//.test(location.pathname)) document.addEventListener('change', function (e) {
+    if (e.isTrusted !== false && /^(race|cls|char)$/.test(e.target.id || '')) ls.set('lr.picked', '1');
+  }, true);
   function factionNote() {
     var old = $('.ws-fnote'); if (old) old.remove();
     var c = null; try { c = JSON.parse(ls.get('ws.houses') || 'null'); } catch (e) {}
@@ -1391,14 +1413,15 @@
   // and a level typed by hand stays until the next file.
   function syncChar() {
     var m = meta().snap, sig = m ? String(m.mod || m.at) : '';
-    if (!sig || !window.TextDecoder || ls.get('ws.charsig') === sig) return;
+    if (!sig || !window.TextDecoder || (ls.get('ws.charsig') === sig && myChar().race)) return;
     getRec('snap').then(function (rec) {
-      if (!rec || !rec.data || ls.get('ws.charsig') === sig) return;
+      if (!rec || !rec.data) return; var seen = ls.get('ws.charsig') === sig;
       var me = snapLook(new TextDecoder('utf-8').decode(rec.data)); if (!me) return;
       var v = me.top, lv = Math.round(+v.level || 0), cls = String(v['class'] || '').toUpperCase(), c = myChar(), ch = false;
       ls.set('ws.charsig', sig);
-      if (lv >= 1 && lv <= 60 && +c.level !== lv) { c.level = lv; ch = true; }
-      if (CLASSES.some(function (x) { return x[0] === cls; }) && c.cls !== cls) { c.cls = cls; if (c.spec) delete c.spec; ch = true; }
+      if (+v.raceId > 0 && +c.race !== +v.raceId) { c.race = +v.raceId; ch = true; }
+      if (!seen && lv >= 1 && lv <= 60 && +c.level !== lv) { c.level = lv; ch = true; }
+      if (!seen && CLASSES.some(function (x) { return x[0] === cls; }) && c.cls !== cls) { c.cls = cls; if (c.spec) delete c.spec; ch = true; }
       if (!ch) return;
       c.at = Date.now(); ls.set('wf-char', JSON.stringify(c));
       startHere(); try { dispatchEvent(new Event('ws-char')); } catch (e) {}

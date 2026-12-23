@@ -933,6 +933,9 @@ print(json.dumps([
     let zs = await zones(); const zr = n => (zs[n] || '').split('–').map(Number);
     const zok = Object.keys(zs).length >= 35 && zr('Durotar')[0] <= 8 && zr('Durotar')[1] <= 14 && zr('Westfall')[0] >= 8 && zr('Westfall')[1] <= 22 && zr('Felwood')[0] >= 48 && !zs['Orgrimmar'];
     zok ? ok('quests', '/quest/?v=zones', `${Object.keys(zs).length} zones, Durotar ${zs['Durotar']}, Westfall ${zs['Westfall']}, Felwood ${zs['Felwood']}`) : fail('quests', '/quest/?v=zones', 'ranges: ' + JSON.stringify(zs).slice(0, 300));
+    // where characters start, a zone begins at 1 (23 Dec: Durotar said 6-12), nowhere else; the numbers are jj Map's
+    const START = { 'Durotar': '1–12', 'Mulgore': '1–10', 'Tirisfal Glades': '1–13', 'Elwynn Forest': '1–10', 'Dun Morogh': '1–10', 'Teldrassil': '1–12', 'Zephras Isle': '1–12' }, offS = Object.keys(zs).filter(z => (zr(z)[0] === 1 || START[z]) && zs[z] !== START[z]).concat(Object.keys(START).filter(z => !zs[z]));
+    !offS.length ? ok('quests', '/quest/?v=zones', 'the seven starting zones begin at level 1, no other zone does') : fail('quests', '/quest/?v=zones', 'starting zones: ' + offS.map(z => z + ' ' + zs[z]).join(', '));
     await pg.click('#hqFlt [data-fac="H"]'); await until(pg, async () => !(await zones())['Elwynn Forest']);
     zs = await zones();
     !zs['Elwynn Forest'] && !zs['Duskwood'] && zs['The Barrens'] && zs['Stranglethorn Vale'] ? ok('quests', '/quest/?v=zones', 'Horde: Alliance zones left out, shared zones kept') : fail('quests', '/quest/?v=zones', 'Horde shows ' + Object.keys(zs).join(', '));
@@ -2946,6 +2949,15 @@ print(json.dumps([
     await pg.click('.hp-ab[data-k="bite"] .hp-tb'); await until(pg, async () => (await st()).on !== ''); s = await st();
     s.on === tname && s.rings > 0 && /[?&]v=beasts/.test(pg.url()) && /[?&]b=\d+/.test(pg.url()) ? ok('pets', '/hunter-pets/', `a teacher opens on the map: ${tname} in ${s.zone}`) : fail('pets', '/hunter-pets/', `teacher ${tname}: ${JSON.stringify(s).slice(0, 200)}`);
     // Spot (level 20) teaches Dash at pet level 30: tameable at 20, and the page says your pet learns it at 30
+    // "Tame to learn it": two equal columns on every card, names whole, "and N more" on the same edge (23 Dec: the boxes were as wide as their names and lined up nowhere)
+    for (const w of [1440, 390]) {
+      await pg.setViewportSize({ width: w, height: 900 }); await pg.goto(BASE + 'hunter-pets/?l=60', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
+      const off = await pg.evaluate(() => { const b = []; let n = 0; document.querySelectorAll('.hp-tl').forEach(l => { const L = l.getBoundingClientRect(), c = [...l.querySelectorAll('.hp-tb')]; n += c.length;
+        c.forEach((x, i) => { const r = x.getBoundingClientRect(), left = i % 2 ? L.right - r.width : L.left; if (Math.abs(r.left - left) > 1 || Math.abs(r.width - (L.width - 5) / 2) > 1 || [...x.querySelectorAll('b, small')].some(y => y.scrollWidth > y.clientWidth + 1)) b.push(x.textContent.slice(0, 40)); });
+        const m = l.querySelector('.hp-more'); if (m && Math.abs(m.getBoundingClientRect().left - L.left) > 1) b.push(m.textContent); }); return { n, b }; });
+      off.n > 8 && !off.b.length ? ok('pets', '/hunter-pets/ @' + w, off.n + ' beasts to tame in two equal columns') : fail('pets', '/hunter-pets/ @' + w, JSON.stringify(off).slice(0, 300));
+    }
+    await pg.setViewportSize({ width: 1440, height: 900 });
     await pg.goto(BASE + 'hunter-pets/?l=20&fam=2', { waitUntil: 'load' }); await until(pg, async () => (await st()).abs > 0, 10000);
     const spot = await pg.evaluate(() => [...document.querySelectorAll('.hp-ab[data-k="dash"] .hp-tb')].map(b => b.textContent).find(t => /^Spot/.test(t)) || '');
     /your pet learns it at 30/.test(spot) ? ok('pets', '/hunter-pets/?l=20', 'Spot teaches Dash: your pet learns it at 30') : fail('pets', '/hunter-pets/?l=20', 'Spot: "' + spot + '"');
@@ -3596,6 +3608,20 @@ print(json.dumps([
       return o; });
     f.stops > 500 && f.drop && !f.run.length && !f.empty.length && !f.tall.length && !f.edge ? ok('routelook', '/level-route/', `new visitor, ${f.stops} stops: every number on one line, titles on one edge, none called done (${f.drop} wait for a drop)`) : fail('routelook', '/level-route/', 'new visitor: ' + JSON.stringify(f).slice(0, 400));
     await cx.close();
+    // a step's second line and small lines hang under its words, and on a phone "Coming up" stands on the stop's own columns (23 Dec)
+    for (const w of [390, 1440]) {
+      const c3 = await browser.newContext({ viewport: { width: w, height: 850 }, isMobile: w < 900, hasTouch: w < 900 }), p3 = await c3.newPage(); await p3.goto(BASE + 'level-route/', { waitUntil: 'load' });
+      await until(p3, () => p3.evaluate(() => !!document.querySelector('#nbody .stop li > input + span') && !!document.querySelector('#nbody .then li')), 15000);
+      const g = await p3.evaluate(() => { const o = { n: 0, two: 0, off: [], col: [], line: 0 };
+        document.querySelectorAll('.stop li > input + span').forEach(s => { if (!s.offsetParent) return; o.n++;
+          const tw = document.createTreeWalker(s, NodeFilter.SHOW_TEXT), ls = []; let t;
+          while ((t = tw.nextNode())) { if (!t.data.trim()) continue; const r = document.createRange(); r.selectNodeContents(t); const sm = t.parentElement.closest('small'); for (const c of r.getClientRects()) { const b = { top: c.top, width: c.width, left: sm && s.contains(sm) ? Math.min(c.left, sm.getBoundingClientRect().left) : c.left }, l = b.width > 0 && ls.find(x => Math.abs(x.y - b.top) < 8); if (l) l.x = Math.min(l.x, b.left); else if (b.width) ls.push({ y: b.top, x: b.left }); } }
+          if (ls.length > 1) { o.two++; if (Math.max(...ls.map(l => l.x)) - Math.min(...ls.map(l => l.x)) > 1.5) o.off.push(s.textContent.slice(0, 40)); } });
+        const x = q => { const e = document.querySelector('#nbody ' + q), r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getBoundingClientRect().left); };
+        o.col = [x('.hd b'), x('.then > .muted'), x('.then li b')]; o.line = parseFloat(getComputedStyle(document.querySelector('.then')).borderLeftWidth); return o; });
+      g.two && !g.off.length && (w > 760 || (new Set(g.col).size === 1 && !g.line)) ? ok('routelook', '/level-route/', `${w} px: ${g.two} of ${g.n} steps have a second line, all under their words`) : fail('routelook', '/level-route/', w + ' px, step lines: ' + JSON.stringify(g).slice(0, 400));
+      await c3.close();
+    }
     // the map's own buttons, zone list and zone name never lie on each other (1100 px: "+" was under the zone list)
     for (const w of [1440, 1100, 980, 820]) {
       const c2 = await browser.newContext({ viewport: { width: w, height: 850 } }), p2 = await c2.newPage(); await p2.goto(BASE + 'level-route/', { waitUntil: 'load' });
@@ -5629,6 +5655,20 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       if (!want.some(k => N[k][2] === 'A') || !want.some(k => N[k][2] === 'H')) bad.push('one side only'); await pg.context().close();
       for (const [r, s] of [[2, 'H'], [1, 'A']]) { const p2 = await open('demon-trainer/', { race: r }); const v = async () => (await p2.evaluate(() => [...document.querySelectorAll('#where > [data-side]')].filter(d => d.offsetHeight).map(d => d.dataset.side).join())); if (!await until(p2, async () => (await v()) === s, 5000)) bad.push('race ' + r + ' sees ' + await v()); await p2.context().close(); }
       say('demon-trainer/', bad, want.length + ' demon trainers, both sides; your side only once the site knows it');
+    }
+    {   // who the visitor is (23 Dec): the Orc Warrior that Dungeons, Level route and Gear upgrades open on is not you, a race you pick is
+      const pg = await open('dungeons/'), bad = [], fac = () => pg.evaluate(() => window.WSNPC && WSNPC.fac()), go = async (p, sel) => { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(s => document.querySelectorAll(s).length > 0, sel), 15000); await pg.waitForTimeout(400); };
+      for (const [p, sel] of [['dungeons/', '#race option'], ['gear-upgrades/', '#race option'], ['level-route/', '.stop']]) { await go(p, sel); await go('quest/783', '.hq-fly'); if (await fac()) bad.push('only opened ' + p + ' and is taken for ' + await fac()); }
+      await pg.evaluate(() => localStorage.setItem('wf-char', '{"cls":"WARRIOR","spec":"arms","race":2,"level":10,"tailoring":0,"enchanting":0,"at":1}')); await go('quest/783', '.hq-fly'); if (await fac()) bad.push('the first pick an earlier visit kept still counts');
+      const fly = await pg.evaluate(() => [...document.querySelectorAll('.hq-fly')].map(x => x.innerText.replace(/\s+/g, ' ')).join()); if (!/Stormwind/.test(fly) || /Flame Crest|\(H\)/.test(fly)) bad.push('an Alliance quest says ' + fly);
+      await go('dungeons/', '#race option'); await pg.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true; }); }); await pg.selectOption('#race', 'Troll', { force: true }); await pg.selectOption('#race', 'Human', { force: true }); await go('quest/783', '.hq-fly'); if (await fac() !== 'A') bad.push('picked Human on Dungeons, taken for ' + await fac());
+      await go('gear-upgrades/', '#race option'); await pg.selectOption('#race', '4', { force: true }); await go('quest/783', '.hq-fly'); if ((await pg.evaluate(() => (wsRace() || {}).name)) !== 'Night Elf') bad.push('picked Night Elf on Gear upgrades: ' + await pg.evaluate(() => localStorage.getItem('wf-char')));
+      for (const [id, f] of [[95, 'A'], [96, 'H'], [5, 'H'], [7, 'A']]) { await pg.evaluate(i => localStorage.setItem('wf-char', JSON.stringify({ race: i })), id); if (await fac() !== f) bad.push('race ' + id + ' is ' + await fac()); }
+      say('dungeons/', bad.concat(pg.errs), 'only a race you picked counts as yours; High Order Skyborne are Alliance, Windshaper Skyborne Horde'); await pg.context().close();
+      const c = await open('census/'); await until(c, () => c.evaluate(() => /Skyborne/.test(document.body.innerText)), 10000);
+      const sk = await c.evaluate(() => [...document.querySelectorAll('.wh-gr')].map(e => [e.closest('th').title, e.className.replace('wh-gr ', '')]).filter(x => /Skyborne/.test(x[0]))); say('census/', sk.length === 2 && sk.every(([n, s]) => /^High Order/.test(n) === (s === 'a')) ? [] : [JSON.stringify(sk)], 'High Order Skyborne with the Alliance, Windshaper with the Horde'); await c.context().close();
+      const pr = await newPage(); await pr.addInitScript(() => localStorage.setItem('wf-char', '{"race":8,"cls":"PRIEST","level":20}')); await pr.goto(BASE + 'priest-guide/', { waitUntil: 'load' }); await until(pr, () => pr.evaluate(() => /Trainer/.test((document.querySelector('.cg-now') || {}).innerText || '')), 10000);
+      const tx = await pr.evaluate(() => document.querySelector('.cg-now').innerText); say('priest-guide/', /Hex of Weakness/.test(tx) && !/Touch of Weakness/.test(tx) ? [] : ['a level 20 Troll Priest does not see Hex of Weakness alone'], 'a Troll Priest sees the Troll spells'); await pr.context().close();
     }
     for (const race of [0, 2, 1]) {   // Enchants to learn: who teaches and sells each formula
       const pg = await open('enchants/', { race }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows td.wh').length > 100), 15000);
