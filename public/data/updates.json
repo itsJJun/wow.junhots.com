@@ -2,6 +2,14 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Farm finder: your own coins and leather, counted right",
+    "text": "jj Snapshot up to 1.23 could count one monster's coins several times when you looted a few at once, and leftovers in a corpse as leather you skinned. Farms could look richer than they are. jj Snapshot 1.24 counts every corpse once, and Farm finder leaves those two numbers of an older file out. The drops you found stay.",
+    "link": "/farm-finder/",
+    "linkText": "Open Farm finder"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Nothing found? The list says why, and Back keeps your place",
     "text": "Search Items, Quests or Recipes with filters on and the list tells you when your filters hide what you typed, with one click to show it. Craft finder says which other profession has it, and Farm finder counts what your level and zone leave out. Going back from an item to the list now lands on the row you left. A wrong address suggests the page you probably meant.",
     "link": "/item/",

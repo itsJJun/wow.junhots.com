@@ -1355,6 +1355,28 @@ print(json.dumps([
       ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; "${a.a0.ans}" is the first row, and with Rares "${a.a1.ans}"; Scarlet Spellbinder says "${a.note.split(':')[0]}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 900));
   }
 
+  // ---- farmloot: jj Snapshot's record of your loot. Until 1.23 every corpse of a loot window got the whole window's coins, and one opened
+  //      again counted what was left in it as a skinning: an old record's coins and skinnings stay out, its drops stay, and
+  //      the line says what a new jj Snapshot adds. A record of 1.24 (v = 2) counts coins over the corpses they are from (23 Dec) ----
+  console.log('farmloot: no farm richer than it is from an old record');
+  {
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'farm-finder/data/mobs.json'), 'utf8')), m = D.m.find(x => !(x[9] & 4) && !D.z[x[4]][2] && x[6] === 0 && x[5] > 9 && x[8].length && x[7].length), hide = m[8][0][0];
+    const file = v => Buffer.from('GearSnapshotDB = {\n["name"] = "Jun",\n["loot"] = {\n' + (v ? '["v"] = ' + v + ',\n' : '') + '["m"] = {\n[' + m[0] + '] = {\n["n"] = 40,\n["c"] = 40000,\n' + (v ? '["cn"] = 20,\n' : '') + '["i"] = {\n[' + m[7][0][0] + '] = 9,\n},\n["s"] = {\n[' + hide + '] = 900,\n},\n["sn"] = 30,\n},\n},\n["pace"] = {\n[' + m[0] + '] = {\n["t"] = 400,\n["n"] = 40,\n},\n},\n},\n}\n');
+    const pg = await newPage(); await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length > 5), 15000);
+    if (!await pg.evaluate(() => document.querySelector('#chips [data-c="skin"]').classList.contains('on'))) await pg.click('#chips [data-c="skin"]');
+    await pg.fill('#lvA', '1'); await pg.fill('#lvB', '63'); await pg.fill('#q', m[1]); await until(pg, () => pg.evaluate(n => [...document.querySelectorAll('#rows tr.mob')].some(r => +r.dataset.m === n), m[0]), 5000);
+    const see = async v => {
+      const was = await pg.evaluate(() => document.getElementById('lootSrc').innerHTML);
+      await pg.setInputFiles('#snapFile', { name: 'GearSnapshot.lua', mimeType: 'text/plain', buffer: file(v) });
+      await until(pg, () => pg.evaluate(w => document.getElementById('lootSrc').innerHTML !== w, was), 5000);
+      if (!await pg.evaluate(() => !!document.querySelector('tr.det'))) await pg.click('#rows tr.mob[data-m="' + m[0] + '"]');
+      return pg.evaluate(() => ({ line: document.getElementById('lootSrc').textContent, coin: ([...document.querySelectorAll('tr.det .yt tbody tr')].find(r => /^Coin/.test(r.textContent.trim())) || { innerText: '' }).innerText.replace(/\s+/g, ' '), skins: [...document.querySelectorAll('tr.det .yt tbody tr')].filter(r => /skinning/.test(r.textContent)).map(r => r.textContent).join('|'), drops: [...document.querySelectorAll('tr.det .yt tbody tr')].filter(r => /yours 9 in 40/.test(r.textContent)).length }));
+    };
+    const a = await see(0), b = await see(2); await pg.context().close();
+    !a.coin && a.skins && !/yours/.test(a.skins) && a.drops === 1 && /jj Snapshot 1\.24 counts your coins and skinning too\.$/.test(a.line) && /average of 20 loots/.test(b.coin) && /20/.test(b.coin.replace('of 20 loots', '')) && /yours 900 in 30/.test(b.skins) && b.drops === 1 && !/1\.24/.test(b.line)
+      ? ok('farmloot', '/farm-finder/', `${m[1]}: an old record shows its drops, no coins and no skinnings of yours; a new one "${b.coin}"`) : fail('farmloot', '/farm-finder/', JSON.stringify([m[1], a, b]).slice(0, 900));
+  }
+
   // ---- edges: names on the World map stay inside it, the two Updates tabs share the width, "Load my recipes" and "Copy file path"
   //      have one text size, and "For" stands over its two full-width buttons (22 Dec, designer's look) ----
   console.log('edges: map names inside the map, tabs and switches full width');
