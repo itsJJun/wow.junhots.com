@@ -119,7 +119,7 @@ def known_faults(set_dir, path=None):
         p = [x.strip() for x in ln.split('#')[0].split('|')]
         if p == ['']:
             continue
-        if len(p) != 3 or not (num(p[2]) or p[2] in ('?', 'stays')):   # (? = no version set yet, stays = agreed as it is)
+        if len(p) != 3 or not (num(p[2]) or p[2] in ('?', 'stays') or p[2].startswith('stays on ')):   # (? = no version set yet, stays = agreed as it is, stays on X, Y = on these screens only: busy/check.py)
             bad.append(ln.strip())
             continue
         known[p[0]] = (p[1], p[2])

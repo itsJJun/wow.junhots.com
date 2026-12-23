@@ -3,7 +3,9 @@
   over      a jj window or box lies over another window or box, or over a piece of the game's screen
   off       more than 2 px off the screen
   cut       words that do not fit their place
-  twice     two addons say the same words at once
+  twice     two addons say the same words at once, or the same count of the same thing ("Vile Familiar Head 0/6"); the Guide's own
+            title under Travel's arrow is meant (board 23 Dec: it ties the two together)
+  lost      the Guide says how far to go (over 40 yd) and Travel's arrow is not on the screen
 What the player opens may cover what is always on the screen (the game's own windows do that too): not a fault, unless the
 covered one shines through on top."""
 import json, re, sys
@@ -19,6 +21,12 @@ def inside(a, b, m=4): a, b = box(a), box(b); return a[0] >= b[0] - m and a[1] >
 def button(b): return 'inimapButton' in b['name'] or b.get('host') in HUDOK
 def key(k, n):   # a fault's name in known.txt: no line numbers, all bags one name
     return k + ' ' + ' '.join(sorted({re.sub(r'^ContainerFrame\w*', 'Bags', re.sub(r'\.lua:\d+', '.lua', x)) for x in n}))
+def words(m, n): return next((clean(b['words']) for b in m['boxes'] if b['name'] == n), '')
+def title(m):   # the Guide's title: what stands after its stop's number
+    i = [x.strip() for x in words(m, 'JunhotsGuideFrame').split(' | ')]
+    return next((b for a, b in zip(i, i[1:]) if a.isdigit()), None)
+def counts(t):   # {"Vile Familiar Head 0/6"}: the name may stand in a place of its own, a verb before it
+    return {re.sub(r'^(Get|Kill|Use|Loot|Collect) ', '', ' '.join(x)) for x in re.findall(r"([A-Za-z][A-Za-z' -]{3,}?)(?: \| |[ :]+)(\d+/\d+)", t)}
 def faults(d):
     W, H = d['screen']; out = []; seen = [b['name'] for m in d['moments'] for b in m['boxes'] if b['kind'] == 'jj' and not b.get('host')]
     always = {n for n in seen if seen.count(n) > len(d['moments']) / 2} | {b['name'] for b in d['moments'][0]['boxes'] if b['kind'] == 'jj' and not b.get('host')}   # what stays on the screen by itself
@@ -58,9 +66,13 @@ def faults(d):
         for b in jj:
             if b.get('host') == 'WorldMapFrame': continue   # (the map's own key names the quests it draws)
             for t in {clean(x) for x in b['words'].split(' | ')}:
+                if b['name'] == 'JunhotsTravelArrow' and t == title(m): continue
                 if len(t) > 11 and re.search('[A-Za-z]{4}', t): said.setdefault(t, set()).add(b['owner'])
+            for t in counts(clean(b['words'])): said.setdefault(t, set()).add(b['owner'])
         for t, o in sorted(said.items()):
             if len(o) > 1: add('twice', *sorted(o), text=t)
+        far = re.search(r'\| (\d+) yd', words(m, 'JunhotsGuideFrame'))
+        if far and int(far[1]) > 40 and 'JunhotsTravel' in d.get('addons', ()) and 'JunhotsTravelArrow' not in at: add('lost', 'JunhotsTravelArrow', text='the Guide says %s yd, no arrow' % far[1])
     if any(m['name'].startswith('4d') for m in d['moments']): out += ten(d)
     if any(m['name'].startswith('8c') for m in d['moments']): out += evening(d)
     return out
