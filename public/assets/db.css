@@ -467,3 +467,13 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 .hd-cost .hd-profit { margin-inline: -10px; }
 .hd-rows .hd-pc.none { min-width: 80px; } @media (max-width: 760px) { .hd-rows .hd-pc.none { min-width: 68px; } }  /* no chance known: the place still ends where the others' places end */
 .hq-q.hd-gone { color: var(--hink); }   /* the only news on the page of an item that is not in WoW Forever */
+/* a phone never cuts a name ("Formula: Enchant Bracer - Greate…"): it takes a second line; a skill or level beside it stays whole */
+@media (max-width: 640px) {
+  :is(.hd-rows, .hd-teach) :is(.hd-np, .hd-np0, .hd-ql, .hd-rl, .hd-il span), :is(.hd-grid, .hd-crows) .hd-il span { white-space: normal; overflow: visible; text-wrap: balance; line-height: 1.3; }
+  .hd-rows li { padding-block: 6px; } .hd-crows li { padding-block: 4px; }
+  .hd-rows .hd-rt { white-space: normal; overflow: visible; text-wrap: balance; line-height: 1.3; }
+  html.ws-site :is(.hd-rows, .hd-teach) :is(.hd-ql, .hd-rl) { padding-block: 12px; margin-block: -12px; }
+  :is(.hd-rows, .hd-teach) :is(.hd-ql, .hd-rl) ~ .hd-rt { white-space: nowrap; flex-shrink: 0; }
+}
+.hd-rows:not(:has(.hd-fds .hq-fd:not([class="hq-fd "]))) .hd-fds { display: none; }   /* no row says a side: no empty place for its dot */
+

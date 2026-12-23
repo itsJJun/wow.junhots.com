@@ -2,8 +2,8 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
-    "title": "Gear upgrades on a phone: whole names, clearer lines",
-    "text": "A name such as \"Bloodspattered Gloves of the Boar\" lost its last word, the one that says which stats it has. \"Hands Auction house\" reads \"Hands · Auction house\" again. Recipes now say which of the two Faction Banners is the Horde's and which the Alliance's, and a shared link to the Warlock guide opens at the same level.",
+    "title": "On a phone, names are no longer cut",
+    "text": "A name such as \"Bloodspattered Gloves of the Boar\" or \"Formula: Enchant Bracer - Greater Intellect\" lost its last words on Gear upgrades, item and recipe pages; now it takes a second line. Recipes say which of the two Faction Banners is the Horde's and which the Alliance's, and a shared link to the Warlock guide opens at the same level.",
     "link": "/gear-upgrades/",
     "linkText": "Open Gear upgrades"
   },
