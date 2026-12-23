@@ -1,22 +1,6 @@
 [
   {
     "date": "2026-12-23",
-    "kind": "new",
-    "title": "Level route: shorter routes for every race and class",
-    "text": "All 56 routes were worked out again with the XP the game lists for each quest. By our own estimate they now take about 94 hours to level 60, 11 hours less than before; the time and XP per kill in it are assumed. Skyborne now start with the quests of their own isle. A dungeon run without quests waits until you have the dungeon's level, and quests that only told you their goal in words now have a step for it. If you are halfway through a route, you keep your place. Download jj Guide again to get the new routes in game.",
-    "link": "/level-route/",
-    "linkText": "See your route"
-  },
-  {
-    "date": "2026-12-23",
-    "kind": "fix",
-    "title": "Level route: less running back for quests you skipped",
-    "text": "When quests behind you are still open, the page now compares whole trips and takes the shorter one. Each stop on that trip says Catch-up 1, 2, 3, in the order you go. The parts of a route show as equal tiles, and Coming up lists only stops where you still have something to do. If a new version of your route drops early quests, one line tells you which.",
-    "link": "/level-route/",
-    "linkText": "See your route"
-  },
-  {
-    "date": "2026-12-23",
     "kind": "fix",
     "title": "Every page follows your own character",
     "text": "Moving the level slider on the Warlock guide or the Demon trainer, or opening a link to one level of it, changed your level on every other page. Now it only changes that page. Class guides open on your own side and go to your new level after you level up, Rares never opens on the other side's lands, Dungeons opens on the one that fits your level best, and Gear upgrades shows the same two weapons once.",
