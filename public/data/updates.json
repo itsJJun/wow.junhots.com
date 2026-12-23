@@ -3,7 +3,7 @@
     "date": "2026-12-23",
     "kind": "fix",
     "title": "Phones and tablets: easier to read and tap",
-    "text": "On a tablet every button, box and link is now big enough to tap, as on phones. In the class guides the level bar that stays at the top is solid and a third shorter on phones. Recipes on a phone shows where you learn each one in its own column, so names have more room. The World map uses short names on a phone.",
+    "text": "On a tablet every button, box and link is now big enough to tap, as on phones. In the class guides the level bar that stays at the top is solid and a third shorter on phones. Recipes on a phone shows where you learn each one in its own column, so names have more room. The World map uses short names on a phone. Profit on Recipes can be read in the light theme, and the Tab key always shows where you are.",
     "link": "/recipe/",
     "linkText": "Open Recipes"
   },

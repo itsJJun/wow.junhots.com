@@ -5412,6 +5412,25 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     r.top === 0 && r.op === 1 && r.ov >= 0 && r.bg && r.h <= 130 ? ok('stick', '/' + p + ' @' + w, 'solid, ' + r.h + ' px') : fail('stick', '/' + p + ' @' + w, JSON.stringify(r)); await pg.context().close();
   }
 
+  // ---- focus: every kind of button, link and field shows a mark when the Tab key reaches it (23 Dec: "all: unset" took it off nine kinds) ----
+  console.log('focus: the keyboard shows where it is, every page');
+  const fcQ = list.concat(['quest/783', 'item/13468', 'recipe/2385']); let fcBad = 0, fcN = 0;
+  await Promise.all([0, 1, 2].map(async () => { while (fcQ.length) { const p = fcQ.shift(), pg = await newPage({ viewport: { width: 1440, height: 900 } });
+    try { await pg.goto(BASE + p, { waitUntil: 'load', timeout: 20000 }); } catch (e) { fcBad++; fail('focus', '/' + p, 'did not load'); await pg.context().close(); continue; }
+    await pg.waitForTimeout(1200); await pg.keyboard.press('Tab');
+    const r = await pg.evaluate(() => { document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '*, *::before, *::after { transition: none !important; animation: none !important; }' }));
+      const look = x => { const s = getComputedStyle(x); return [s.outlineStyle === 'none' || s.outlineWidth === '0px' ? '' : s.outlineWidth + s.outlineColor, s.boxShadow, s.borderColor, s.backgroundColor, s.textDecorationLine, s.color, s.display, s.opacity, s.transform].join('|'); };
+      const cls = e => String(e.className.baseVal ?? e.className).split(' ')[0], seen = new Set(), bad = [];
+      for (const e of document.querySelectorAll('a[href], button, summary, select, input, textarea, [tabindex="0"], [role=button]')) {
+        if (e.disabled || e.tabIndex < 0 || !e.checkVisibility({ visibilityProperty: true }) || e.matches('.on, .cur')) continue;
+        const u = e.parentElement, k = e.tagName + '.' + cls(e) + '<' + cls(u) + '<' + u.tagName; if (seen.has(k)) continue; seen.add(k);
+        const near = [e, u, u.parentElement, u.parentElement && u.parentElement.parentElement, e.nextElementSibling, u.nextElementSibling, ...[...e.children].slice(0, 5)].filter(Boolean);
+        e.focus({ focusVisible: true, preventScroll: true }); if (document.activeElement !== e) continue; const a = near.map(look); e.blur(); const z = near.map(look);
+        if (a.every((v, i) => v === z[i])) bad.push(k + ' "' + (e.textContent || e.ariaLabel || e.placeholder || e.id || '').trim().slice(0, 24) + '"'); }
+      return { n: seen.size, bad }; });
+    fcN += r.n; if (r.bad.length) { fcBad++; fail('focus', '/' + p, 'no mark on: ' + r.bad.slice(0, 5).join(', ')); } await pg.context().close(); } }));
+  if (!fcBad) ok('focus', 'all', fcN + ' kinds of buttons, links and fields: each shows where you are');
+
   // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
   // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
   // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.
