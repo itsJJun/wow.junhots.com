@@ -255,9 +255,9 @@
   // (w: the weights in force; an effect they have a worth for is counted)
   G.hasEffect = function (it, w) { return !!(it && (it.fx || FX[it.id]) && G.fxWorth(it, w) == null && G.fxWorth(it, w, 'off') == null); };
   G.whole = function (it) { return it.inv === 12 || it.inv === 28; };
-  G.effects = function (n, was, pct, nw, old, empty, whole, w) {
+  G.effects = function (n, was, pct, own, nw, old, empty, whole, w) {   // own: the item by itself, no set bonus
     var o = was.some(function (it) { return G.hasEffect(it, w); }), open;
-    if (n && nw <= 0 && !whole) n = false;   // (armor or a weapon none of whose stats count for you: no use to you)
+    if (n && own <= 0 && nw <= 0 && !whole) n = false;   // (armor or a weapon none of whose stats count for you: no use to you)
     if (empty || !(n || o)) return [null, false];
     if (pct != null) open = (n && pct <= -1 + 1e-9) || (o && whole && pct >= 1 - 1e-9);
     else open = (n && nw <= old) || (o && whole && nw > old);   // (nothing against nothing is no question)
@@ -329,14 +329,16 @@
     was = was.filter(Boolean);
     if (mate) mv = pairMove(x, mate, was, lvl, ctx);
     else { var add = {}; if (other) add[other.id] = true; mv = setMove(x, was, lvl, ctx, other ? { add: add } : null); }
+    var own = nw;
     if (mv && mv.score != null) nw += mv.score;
+    var plain = G.isHair(x, own) && nw <= own;   // (nothing on it counts for you but its armor, by a hair)
     var pct = old > 0 ? (nw - old) / old * 100 : null;
     var spiOf = function (it) { return it && it.st && it.st.spi ? it.st.spi * (w.spi || 0) * ((G.RACIAL[G.raceId(ctx.race)] || {}).spi || 1) : 0; };
     var spi = spiOf(x) + spiOf(mate); was.forEach(function (it) { spi -= spiOf(it); });
     // (an open verdict: pct 0, so nothing calls it better or worse; real is what the scores alone say)
-    var fx = G.effects(G.hasEffect(x, w) || G.hasEffect(mate, w), was, pct, G.isHair(x, nw) ? 0 : nw, old, empty && nw > 0, G.whole(x), w), real = pct;
+    var fx = G.effects(G.hasEffect(x, w) || G.hasEffect(mate, w), was, pct, plain ? 0 : own, plain ? 0 : nw, old, empty && nw > 0, G.whole(x), w), real = pct;
     if (fx[1]) pct = 0;
-    return { fx: fx[0], maybe: fx[1], real: real, new: nw, old: old, pct: pct, empty: empty && nw > 0, slot: NAMES[where] || where, level: lvl > L ? lvl : null, lvl: lvl,
+    return { fx: fx[0], maybe: fx[1], real: real, new: nw, own: own, old: old, pct: pct, empty: empty && nw > 0, slot: NAMES[where] || where, level: lvl > L ? lvl : null, lvl: lvl,
       spirit: !fx[1] && nw > old && spi > 0 && spi >= 0.5 * (nw - old) - EPS, was: was, set: mv,
       with: mate, alone: alone, other: other };
   };
