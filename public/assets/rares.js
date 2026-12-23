@@ -94,7 +94,7 @@
         '<div class="rr-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
         (hasMap(S.z) ? '' : '<p class="rr-nomap">No map of ' + esc(z[0]) + ' in the game files yet: spots by their map position</p>') +
         '<div class="rr-tip" role="tooltip" hidden></div><p class="rr-hint">' + (S.r ? 'Every spot it can be at · ' : 'Pick a rare to see its spots · ') + 'scroll to zoom</p></figure>' +
-      '<p class="rr-key"><span><i class="rr-kp"></i>Rare</span><span><i class="rr-kp el"></i>Rare elite</span><span><i class="rr-kc">3 rares</i>Close together: click to zoom in</span>' +
+      '<p class="rr-key"><span><i class="rr-kp"></i>Rare</span><span><i class="rr-kp el"></i>Rare elite</span><span><i class="rr-kc">3 rares</i>Close together: ' + (matchMedia('(hover: none)').matches ? 'tap' : 'click') + ' to zoom in</span>' +
         (list.some(low) ? '<span><i class="rr-kp lo"></i>Faded: no XP for you at level ' + ME + '</span>' : '') + '</p>' +
       '</div></div>';
     draw(); save();

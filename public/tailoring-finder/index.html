@@ -107,6 +107,7 @@ select { background: var(--bg); color: var(--ink); border: 1px solid var(--line)
 
 /* table */
 .tbl-wrap { overflow-x: auto; }
+:is(td, th).vp { text-align: right; white-space: nowrap; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
 th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 5px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th.num, td.num { text-align: right; }
@@ -165,10 +166,11 @@ section.card:has(> .tbl-wrap :is(#rows, #matTbl)) { container: recipes / inline-
   #rows > tr.rec[aria-expanded="true"] { grid-column: 1 / -1; background: var(--panel2); border-color: var(--line2); }
   #rows > tr.rec > td:nth-child(1) { position: absolute; right: 8px; top: 8px; width: auto !important; }
   #rows > tr.rec > td:nth-child(2) { grid-column: 1 / -1; min-width: 0; padding-right: 40px; } #rows > tr.rec .rname { font-size: 13.5px; }   /* the tick box's width stays free on every line */
-  #rows > tr.rec > td:nth-child(n+3) { text-align: left; }
+  #rows > tr.rec > td:nth-child(n+3) { text-align: left; } thead.ws-part.ws-part { display: none !important; }
   #rows > tr.rec > td:nth-child(n+3)::before { display: block; font-size: 11px; color: var(--muted); }
   #rows > tr.rec > td:nth-child(3)::before { content: "Materials"; } #rows > tr.rec > td:nth-child(4)::before { content: "Sell to vendor"; }
   #rows > tr.rec > td:nth-child(5)::before { content: "Sell on AH"; } #rows > tr.rec > td:nth-child(6)::before { content: "Selling?"; } #rows > tr.rec > td:nth-child(7)::before { content: "Best way"; }
+  #rows > tr.rec > td.vp.vp::before { content: "Vendor pays"; }
   #rows > tr.rec > td:nth-child(3) { order: 1; } #rows > tr.rec > td:nth-child(7) { order: 2; } #rows > tr.rec > td:nth-child(4) { order: 3; } #rows > tr.rec > td:nth-child(5) { order: 4; } #rows > tr.rec > td:nth-child(6) { order: 5; grid-column: 1 / -1; }
   #rows > tr.rec > td:nth-child(6) .rmeta { display: inline; margin-left: 8px; }
   #rows .mg .coin :is(.s, .c):not(.u) { min-width: 0; } #rows .mg { min-width: 0; justify-content: start; } #rows .mg .ma.tot { text-align: left; }
@@ -1078,7 +1080,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
 </section>
 
 <div class="ws-sk"><p class="ws-sk-t"><b>Best crafts right now</b> <span role="status">Getting today's prices</span></p><div class="ws-sk-g c3" aria-hidden="true"><i></i><i></i><i></i></div></div>
-<section style="display:grid;gap:10px" data-ws-later>
+<section style="display:grid;gap:10px" data-ws-later data-px>
   <h2>Best crafts right now</h2>
   <div class="picks" id="picks"></div>
 </section>
@@ -1087,7 +1089,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   <h2>All recipes</h2>
   <div class="tbl-wrap">
     <table>
-      <thead><tr>
+      <thead class="ws-part"><tr><th class="haveh">I have it</th><th>Recipe</th><th class="vp">Vendor pays</th></tr></thead>
+      <thead data-px><tr>
         <th class="haveh" title="Tick the recipes you already know">I have it</th><th><button class="sorth" type="button" data-sort="name">Recipe</button></th><th class="ctr"><button class="sorth" type="button" data-sort="cost">Materials</button></th><th class="ctr"><button class="sorth" type="button" data-sort="vendor">Sell to vendor</button></th><th class="ctr"><button class="sorth" type="button" data-sort="ah">Sell on AH</button></th><th class="ctr"><button class="sorth" type="button" data-sort="move" title="Based on how listings and prices changed across your recent full scans">Selling?</button></th><th class="bwy"><button class="sorth" type="button" data-sort="best">Best way</button></th>
       </tr></thead>
       <tbody id="rows"></tbody>
@@ -1095,7 +1098,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   </div>
 </section>
 
-<section class="card">
+<section class="card" data-px>
   <h2>Material prices used</h2>
   <p class="small muted" style="margin:0 0 8px" id="mktNote"></p>
   <div class="tbl-wrap"><table id="matTbl"></table></div>
@@ -1113,7 +1116,7 @@ const MKT_DATA = {"snapshot":"2026-11-15","horde":[0,0,0,0,0,0,0,0,0,1840,1518,1
 const MKT = (function () {
   // Alliance players get the Alliance level crowd (16 Dec, board: "Alliance census"): the site knows your faction from your game
   // file or the route's race; D.alliance comes with the Worker's daily census (no alliance yet = Horde, as before)
-  const D = MKT_DATA, AL = Array.isArray(D.alliance) && D.alliance.length === 60 && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(),
+  const D = MKT_DATA, AL = Array.isArray(D.alliance) && D.alliance.length === 60 && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37, 95].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome', 'SkyborneA'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(),
     H = AL ? D.alliance : D.horde, FN = AL ? 'Alliance' : 'Horde', T = H.reduce((a, b) => a + b, 0) || 1;
   const sh = (A, lo, hi) => { let s = 0, t = 0; for (let i = 0; i < 60; i++) { t += A[i]; if (i + 1 >= lo && i + 1 <= hi) s += A[i]; } return t ? s / t : 0; };
   // share of Horde players at levels lo..hi now, and in about a week (last days' change, straight line)
@@ -1327,6 +1330,7 @@ const MKT = (function () {
   // Pattern: Mooncloth Bag said 99g, it was 3g, and 58 patterns for sale said "none on the auction house")
   function patAH(p) {
     if (!p.i || p.bop) return "";
+    if (part()) return p.k === "a" ? ". " + GI("ah") + "Maybe on the auction house" : "";
     const now = market.fromFile, q = now ? market.prices[p.i] : p.b && p.k === "a" ? [p.b, p.q] : null;
     return q && q[0] ? ". " + GI("ah") + "Auction house <b>" + coin(q[0]) + "</b>" + (q[1] ? ", " + fmtN(q[1]) + " listed" : "") : now && p.k === "a" ? ", none on the auction house now" : "";
   }
@@ -1375,7 +1379,10 @@ const MKT = (function () {
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
 
   // ---------- pricing ----------
-  function scanPrice(id) { const p = market.prices[id]; return p ? p[0] : null; }
+  // prices off or slow (23 Dec, board): the recipes, their materials and what vendors ask and pay need none
+  const part = () => !!(window.wsPxPart && wsPxPart());
+  const noPx = st => { if (!holdAh || (st === "off" && market.scan > Date.now() / 1000 - 86400)) return false; setTimeout(render, 0); };
+  function scanPrice(id) { if (part()) return null; const p = market.prices[id]; return p ? p[0] : null; }
   function ahPrice(id) { return S.ovr[id] !== undefined ? S.ovr[id] : scanPrice(id); }
   function listed(id) { const p = market.prices[id]; return p ? p[1] : 0; }
   // Auctionator remembers every price a vendor showed you, limited stock too (Strange Dust, Kingsblood): those don't count
@@ -1442,9 +1449,9 @@ const MKT = (function () {
   // prices first (22 Dec, like Profession leveling): nothing is ranked with the page's own prices of 22 Nov while today's are on their
   // way (site.js wsAhFed, wsDays). It draws once today's are read; the sales behind them fill in when they take longer.
   let tagK = "", holdAh = true, ahIn = false, histIn = false, histLate = false;
-  const freeAh = () => { if (holdAh) { holdAh = false; render(); } }, go = () => { if (ahIn && (histIn || histLate)) freeAh(); };
+  const freeAh = () => { if (window.wsPxFull) wsPxFull(); if (holdAh) { holdAh = false; render(); } }, go = () => { if (ahIn && (histIn || histLate)) freeAh(); };
   const ahNow = () => { ahIn = true; go(); };
-  const askAh = () => window.wsAhReady ? wsAhReady(ahNow, () => market.scan) : ahNow();
+  const askAh = () => { if (!window.wsAhReady) return ahNow(); wsAhReady(ahNow, () => market.scan); wsNoPx(noPx); };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", hookHist); else setTimeout(hookHist, 0);   // site.js runs after this page's script
   function oursOf(id) { const x = OURS && window.wsSales(OURS, id); return x && x.days >= 3 ? { sr: x.sr, spd: x.spd, avg: null, src: "bliz", days: x.days } : null; }
@@ -1619,7 +1626,7 @@ const MKT = (function () {
     let rows = recipes.filter(r => q ? hit(r) : S.tiers.includes(r.t)).map(evalRecipe);
     if (S.knownOnly) rows = rows.filter(x => S.known.has(x.r.id));
     if (S.skillOnly) rows = rows.filter(x => canMake(x.r));
-    if (S.hideStuck) rows = rows.filter(x => x.mv.k !== "stuck");
+    if (S.hideStuck && !part()) rows = rows.filter(x => x.mv.k !== "stuck");
     if (S.hideLoss && !q) rows = rows.filter(x => !(x.bestWay !== null && x.best < 0));   // a search shows every match
     const mon = moneyC();
     if (S.affordOnly && mon !== null) rows = rows.filter(x => { const pl = planFor(x.r, 1); return !pl.ok || pl.spend <= mon; });
@@ -1836,6 +1843,15 @@ const MKT = (function () {
     root.querySelectorAll(".extra").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
   }
 
+  // without prices: each recipe with its materials, its skill, how to learn it and what a vendor pays, the lowest skill first
+  function renderPlain(rows) {
+    rows.sort((a, b) => (learnOf(a.r) || 0) - (learnOf(b.r) || 0) || a.r.n.localeCompare(b.r.n));
+    $("rows").innerHTML = rows.map(x => { const id = x.r.id, mine = S.known.has(id);
+      return '<tr class="rec" data-id="' + id + '"><td style="width:44px"><button class="star" type="button" data-star="' + id + '" aria-pressed="' + mine + '" aria-label="I have the ' + esc(x.r.n) + ' recipe" title="Tick if you already know this recipe"><span class="bx">\u2713</span>' + (mine ? "have" : "") + '</button></td>' +
+        '<td><div class="rname">' + ricon(id) + '<span data-item="' + id + '" data-card-pass>' + esc(x.r.n) + '</span></div><div class="rmeta">' + x.r.r.map(([a, q]) => q + " " + esc(names[a])).join(", ") + (x.c > 1 ? " \u00b7 makes " + x.c : "") + skillTag(x.r) + cdTag(x.r) + '</div>' + (mine ? '' : getHtml(x.r)) + '</td>' +
+        '<td class="vp">' + (x.r.s > 0 ? coin(x.r.s) : '<span class="dim">\u2014</span>') + '</td></tr>'; }).join("") || '<tr><td colspan="3" class="empty">Nothing matches. Try another word, or fewer filters.</td></tr>';
+    $("rows").querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id = b.dataset.star; S.known.has(id) ? S.known.delete(id) : S.known.add(id); save(); render(); });
+  }
   function renderRows(rows) {
     if (!rows.length) { $("rows").innerHTML = '<tr><td colspan="7" class="empty">' + (S.q.trim() ? "Nothing in " + esc(profName()) + " matches \u201c" + esc(S.q.trim()) + "\u201d. Try part of the name, or another profession." : S.knownOnly ? (S.known.size ? "None of yours here. Turn on more " + PROFS[S.prof].tl.toLowerCase() + " types." : "None ticked yet. Load your game files, or tick \u201cI have it\u201d.") : "Pick at least one " + PROFS[S.prof].tl.toLowerCase() + " type.") + '</td></tr>'; return; }
     const cut = S.dir === "desc" && (S.sort === "best" || S.sort === "ah"), at = cut ? rows.findIndex(risky) : -1, end = at < 0 ? -1 : rows.findIndex((x, i) => i > at && !risky(x));
@@ -1890,10 +1906,11 @@ const MKT = (function () {
   }
   function render() {
     renderFilters(); if (typeof renderSearchState === "function") renderSearchState();
-    if (holdAh) return;
-    renderSource(); document.querySelector("main").classList.remove("ws-wait");
+    if (holdAh && !part()) return;
+    if (!part()) renderSource(); document.querySelector("main").classList.remove("ws-wait");
     const tk = market.scan + "|" + !!OURS; if (tk !== tagK) { tagK = tk; tagsNow(); }
     const rows = list();
+    if (part()) { renderPlain(rows); return; }
     renderPicks(rows); renderRows(rows); renderMats();
     $("mktNote").innerHTML = 'Timing tags: <span class="mkt low">Buy now</span> <span class="mkt wait">Wait</span> <span class="mkt">No signal</span>, from how many players are at the levels where each material drops (a rule of thumb). Hover or tap a tag for the numbers. ' + MKT.note;
   }

@@ -408,9 +408,12 @@ def check_static(d, fp, rep, others):
                         f'(design-language/core/JunhotsKit) into the addon before shipping')
             elif canon_src is not None and have == canon_minor and norm(s) != norm(canon_src):
                 # (in game the copies with the same MINOR are all one kit: the first loaded wins, so an edited copy
-                # changes the other addons' look depending on load order)
-                rep.warn(f'{rel}: says JunhotsKit MINOR {have} but differs from the canonical kit with that number: copy '
+                # changes the other addons' look depending on load order. 23 Dec: two threads each made a kit 20)
+                rep.err(f'{rel}: says JunhotsKit MINOR {have} but differs from the canonical kit with that number: copy '
                          f'design-language/core/JunhotsKit again (never edit a bundled copy; raise MINOR in the canonical kit)')
+            elif canon_src is not None and have > canon_minor:
+                rep.warn(f'{rel}: bundles JunhotsKit MINOR {have}, the canonical kit is still {canon_minor}: copy yours to '
+                         f'design-language/core/JunhotsKit as it ships, so nobody else makes another {have}')
 
     # 2. layout: anchors that set a size nobody meant (also checked at run time in the stand-in, anchors.py)
     import anchors as AN

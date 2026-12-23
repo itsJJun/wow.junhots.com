@@ -406,7 +406,7 @@ html.ws-site[data-theme="light"] .ws-utabs > input:checked + label { color: var(
 .ws-get-dl:hover { background: var(--accent); color: var(--on-accent) !important; }
 .ws-get-dl:hover :is(svg, small) { color: inherit; }
 .ws-get-off { border: 0; background: none; color: var(--muted) !important; font-weight: 500; text-align: center; padding: 0; }
-@media (max-width: 560px) { .ws-setup .ws-credits li { flex-wrap: wrap; gap: 8px; } .ws-setup .ws-credits li > div { flex-basis: 100%; } .ws-get-off { padding: 0; height: auto; } }
+@media (max-width: 560px) { .ws-setup .ws-credits li { flex-wrap: wrap; gap: 8px; } .ws-setup .ws-credits li > div { flex-basis: 100%; } .ws-get-off { min-width: 0; padding: 0; height: auto; } }
 .ws-need { font-size: 12.5px; color: var(--muted); }
 ul.ws-steps { margin: 8px 0 0; padding-left: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .ws-cta { display: inline-block; margin-top: 14px; background: var(--accent); color: var(--on-accent); font-weight: 650; border-radius: 9px; padding: 9px 16px; text-decoration: none; }
@@ -548,6 +548,9 @@ html.ws-site .ws-wait-ah.ws-wait:not(:has(> .ws-sk))::after { content: "Getting 
 /* today's prices can't be reached (site.js "Today's prices"): one quiet line under the page's title */
 html.ws-site.ws-px-off .ws-wait-ah.ws-wait::after { content: none; }
 html.ws-site.ws-px-off .ws-load { display: none !important; }
+/* prices off, or slow: the page stands with everything that needs none (site.js wsNoPx); what does is marked data-px */
+html.ws-site.ws-px-part :is(.ws-sk, [data-px]) { display: none !important; } html.ws-site:not(.ws-px-part) .ws-part { display: none !important; } html.ws-site .ws-nopx:has(button[hidden]) { min-height: 32px; }
+@media (pointer: coarse) { html.ws-site .ws-nopx:has(button[hidden]) { min-height: 40px; } }
 html.ws-site .ws-nopx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; color: var(--ink); font-size: 14px; }
 html.ws-site .ws-nopx button { font: inherit; font-size: 13px; font-weight: 600; min-width: 92px; min-height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line2); background: var(--raised); color: var(--ink); cursor: pointer; }
 html.ws-site .ws-nopx button:hover { border-color: var(--accent); }
@@ -788,6 +791,9 @@ html.ws-site #trees .tree h3 { justify-content: flex-start; gap: 9px; }
 html.ws-site #trees .tree h3 .tl-si { width: 26px; height: 26px; flex: none; border-radius: 4px; box-shadow: 0 0 0 1px #000, 0 0 0 2px color-mix(in srgb, #b8894d 70%, #000); }
 html.ws-site #trees .tree h3 .tl-nm { font: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.ws-site #trees .tree h3 > span { margin-left: auto; }
+/* three trees beside the open side menu on a small laptop or a tablet on its side: the whole tree a little smaller, never past the edge */
+@media (min-width: 900px) and (max-width: 1040px) { html.ws-site:not(.ws-mini) #trees .tree { padding-inline: 6px; } html.ws-site:not(.ws-mini) #trees .tree .grid { zoom: .84; } html.ws-site:not(.ws-mini) #trees .tree h3 { font-size: 18px; gap: 7px; } html.ws-site:not(.ws-mini) #trees .tree h3 .tl-si { width: 22px; height: 22px; } }
+@media (min-width: 900px) and (max-width: 975px) { html.ws-site:not(.ws-mini) #trees .tree .grid { zoom: .74; } html.ws-site:not(.ws-mini) #trees .tree h3 { font-size: 16px; gap: 6px; } }
 html.ws-site #trees .tree h3 { flex-wrap: wrap; } html.ws-site #trees .tree h3 .tc-h { order: 9; flex-basis: 100%; margin: 3px 0 0 35px; }   /* Classic changes counts on their own line, so the tree's name stays whole */
 html.ws-site .tl-rs { position: relative; width: 28px; height: 28px; flex: none; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
   color: #c9b27f; background: #0e0b08b3; box-shadow: inset 0 0 0 1px #6b4f2c; transition: color .12s cubic-bezier(.4,0,.2,1), box-shadow .12s cubic-bezier(.4,0,.2,1); }
@@ -1134,8 +1140,11 @@ html.ws-site #waytip { border-left: 1px solid var(--line2); } html.ws-site .stop
    at the stop's edge, under its number (22 Dec, "everything lines up") */
 html.ws-site .stop :is(.dglk, .bgear) { position: relative; margin-left: 40px; padding-left: 21px; }
 html.ws-site .stop :is(.dglk, .bgear) .wi-skull { position: absolute; left: -1px; top: 1px; width: 16px; height: 16px; margin: 0; }
-html.ws-site .stop li .tag.dq { margin-left: 0; } html.ws-site .stop li :has(+ .tag.dq)::after { content: " "; white-space: normal; }   /* the dungeon's name, when it takes its own line, starts under the quest */
+html.ws-site .stop li .tag { margin-left: 0; } html.ws-site .stop li :has(+ .tag)::after { content: " "; white-space: normal; }   /* the dungeon's name, when it takes its own line, starts under the quest */
 html.ws-site .leg { padding-right: 6px; }   /* minutes end where the XP ends */
+/* Level route: a step's second line and its small lines hang under its words, not under its icon (23 Dec) */
+html.ws-site .stop li > input + span { padding-left: 22px; } html.ws-site .stop li > input + span > .wi:first-child { margin-left: -22px; }
+@media (max-width: 760px) { html.ws-site .then { border-left: 0; padding-left: 0; } html.ws-site .then > .muted { padding-left: 40px; } html.ws-site .then li { grid-template-columns: 34px minmax(0, 1fr) auto; } html.ws-site .then li .n { justify-self: stretch; text-align: center; } }   /* one column: "Coming up" stands on the stop's own columns, no line beside it */
 html.ws-site #wf-path { border-left: 1px solid var(--line2); border-radius: 6px; }
 html.ws-site :is(.step, .trow, .bline, .fb, .cg-st, .mini) { border-left-width: 1px !important; border-left-color: var(--line) !important; }
 html.ws-site .note { border-left: 0; padding-left: 0; background: none; border-radius: 0; }

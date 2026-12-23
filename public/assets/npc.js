@@ -8,13 +8,9 @@
    (the element also does something on click, like opening a route stop). */
 (function () {
   if (window.WSNPC) return;
-  var ALLIANCE = [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37];   // same list as site.js
-  var LR_RACE = { Human: 'A', Dwarf: 'A', NightElf: 'A', Gnome: 'A', Orc: 'H', Undead: 'H', Tauren: 'H', Troll: 'H' };
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function fac() {
-    var c = {}; try { c = JSON.parse(ls('wf-char') || '{}') || {}; } catch (e) {}
-    if (+c.race) return ALLIANCE.indexOf(+c.race) >= 0 ? 'A' : 'H';
-    return LR_RACE[ls('lr.race')] || null;
+    var r = window.wsRace && wsRace(); return r ? r.fac : null;   // site.js
   }
   var data = null, loading = null, MINI = null, MAPS = '/level-route/data/maps/';
   var items = null, iLoading = null;

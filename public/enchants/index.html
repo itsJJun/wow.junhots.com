@@ -771,6 +771,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="ws-sk"><p class="ws-sk-t"><b>What to get next</b> <span role="status">Getting today's prices</span></p><div class="ws-sk-g fit tall" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
   <section data-ws-later>
     <div class="shead"><h2>What to get next</h2><span class="muted small" title="Which enchant each class wants at each level, times how many Horde players there are and what they can pay">Share of requests is our estimate from the classes and levels of Horde players. Tick "I have it" to drop one.</span></div>
+    <p class="ws-part muted small" style="margin:0 0 8px">Today's prices aren't in, so who can pay for which enchant is counted with older ones.</p>
     <div class="cols3" id="next"></div>
   </section>
 
@@ -806,7 +807,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <div class="panel"><div class="pop" id="pop"></div></div>
   </section>
 
-  <p class="wf-credits">Players: classicplus.io census, specs from WoWCensus.io (via wowforeverguides.com). Enchant scores: Forever Leveling BiS stat weights, a leveling model. Prices: your auction house, each hour (or your own scan); until they load, a scan from Nov 15.</p>
+  <p class="wf-credits">Players: classicplus.io census, specs from WoWCensus.io (via wowforeverguides.com). Enchant scores: Forever Leveling BiS stat weights, a leveling model. Prices: your auction house, each hour (or your own scan).</p>
 </div>
 <script>
 </script><script src="/data/enchants-D-6c3900c855a2b5.js"></script><script>
@@ -815,7 +816,7 @@ D.census = '2026-11-13';
 // An Alliance visitor (race from the game file or the route) gets the Alliance census and its words (16 Dec, board:
 // "Alliance census and enchant demand"); without the Worker's Alliance numbers the page stays on Horde, as before.
 (C => { if (!C || !C.classes || !(C.snapshot > D.census)) return;
-  const A = !!(C.alliance && C.aclasses) && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(), cl = A ? C.aclasses : C.classes;
+  const A = !!(C.alliance && C.aclasses) && (() => { try { const c = JSON.parse(localStorage.getItem('wf-char') || '{}') || {}; if (+c.race) return [1, 3, 4, 7, 11, 22, 25, 29, 30, 32, 34, 37, 95].indexOf(+c.race) >= 0; return ['Human', 'Dwarf', 'NightElf', 'Gnome', 'SkyborneA'].indexOf(localStorage.getItem('lr.race')) >= 0; } catch (e) { return false; } })(), cl = A ? C.aclasses : C.classes;
   D.classes.forEach(c => { if (cl[c.name]) c.n = cl[c.name]; }); D.levels = (A ? C.alliance : C.horde).slice(0, 60); D.census = C.snapshot;
   if (!A) return;
   D.fac = 'Alliance';
@@ -1118,7 +1119,11 @@ let AHREC = null;
 // prices first (22 Dec): the prices built into the page are from 15 Nov, so nothing is drawn with them while today's are on their way
 // or can't be reached (site.js wsAhReady)
 let holdAh = true;
-const freeAh = () => { if (!holdAh) return; holdAh = false; document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); renderAge(); all(); };
+const freeAh = () => { if (window.wsPxFull) wsPxFull(); if (!holdAh) return; holdAh = false; document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); renderAge(); all(); };
+// prices off or slow (23 Dec, board): the enchants, who asks for them and what they need show anyway, a dash where a price goes.
+// Requests are counted with the page's older mat prices then (who can pay for what), and the page says so
+const part = () => !!(window.wsPxPart && wsPxPart()), waits = () => holdAh && !part(), dash = '<span class="muted" title="Today\'s prices aren\'t in">—</span>';
+const noPx = st => { if (!holdAh || (st === 'off' && AHREC && AHREC.scan > Date.now() / 1000 - 86400)) return false; setTimeout(() => { document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); all(); }, 0); };
 // each enchant's materials at what its own amount costs: the listings from the cheapest up, then the usual price (site.js wsEach)
 function matCosts(rec) {
   const own = !/site scan/i.test(rec.name || '');
@@ -1159,12 +1164,12 @@ function fx(e) {
 const known = e => KNOWN.has('Enchanting', e.id, e.full);
 const isHave = e => S.have.has(e.id) || known(e);
 function fcost(e) {
-  const f = e.f;
+  const f = part() ? Object.assign({}, e.f, { ah: null }) : e.f;
   if (f.kind === 'trainer') return { html: GI('trainer') + '<span class="muted">Trainer</span>', v: 0 };
   if (f.kind === 'favor') return { html: GI('favor') + (f.favor ? `<span class="fav">${f.favor} Merchant's Favor</span>` : '<span class="fav">Merchant\'s Favor</span> <span class="muted" title="Nobody has confirmed the amount yet">(price unsure)</span>' + (f.ah ? ` · AH ${money(f.ah)}` : '')), v: (f.favor || 200) * 100 };
   if (f.kind === 'vendor') return { html: GI('vendor') + money(f.cost) + (f.ah ? ` <span class="muted">· AH ${money(f.ah)}</span>` : ''), v: f.cost };
   if (f.kind === 'rep') return { html: (f.cost ? money(f.cost) + ' ' : '') + `<span class="muted">${esc(f.rep)}</span>`, v: 1e9 };
-  return { html: f.ah ? GI('ah') + 'AH ' + money(f.ah) : '<span class="muted">not on AH</span>', v: f.ah || 1e9 };
+  return { html: part() && e.f.pid ? GI('ah') + 'AH ' + dash : f.ah ? GI('ah') + 'AH ' + money(f.ah) : '<span class="muted">not on AH</span>', v: f.ah || 1e9 };
 }
 // Who teaches or sells it, for both sides: [npc id, name, place, H | A | AH] (23 Dec: only the Horde's people were here).
 // The site knows your side: only your people. Else both sides, each with its name in front.
@@ -1218,20 +1223,20 @@ function card(e, r, i) {
       ${known(e) ? '<span class="kn-chip havebox" title="From your recipe file">Known</span>' : `<label class="havebox"><input type="checkbox" data-have="${e.id}" ${have ? 'checked' : ''}>I have it</label>`}
     <div class="el meter"><b>${pctTxt(r)}</b><span class="muted">of requests</span><span class="tr"><i style="width:${Math.min(100, r.pct * 8)}%"></i></span>${e.new ? '<span class="chip new">New in Forever</span>' : ''}</div>
     <div class="el facts">${skillChip(e)}${ENG.hard(e) ? '<span class="chip hard">Hard to get</span>' : ''}<span class="ell"><span class="muted">Formula:</span> ${sellerTag(e, fc.html)}</span></div>
-    <div class="el facts"><span class="ell"><span class="muted">Mats:</span> ${money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
+    <div class="el facts"><span class="ell"><span class="muted">Mats:</span> ${part() ? dash : money(e.cost)}</span>${MACRO.slotOf(e.full) ? `<button class="mac" data-mac="${e.id}" title="Copies a macro that enchants the item in the trade window's bottom slot">Copy macro</button>` : ''}</div>
     <div class="el whol">${whoHtml(r)}</div>
     <div class="fx" title="${esc(e.txt)}">${esc(fx(e))}</div>
     <div class="small muted">${srcHtml(e)}</div></div>`;
 }
 function renderNext() {
-  if (holdAh) return;
+  if (waits()) return;
   const list = Object.values(R).map(r => [byId[r.id], r]).filter(([e]) => !isHave(e)).sort((a, b) => b[1].d - a[1].d);
   const now = list.filter(([e]) => e.learn <= S.skill), soon = list.filter(([e]) => e.learn > S.skill && e.learn <= S.skill + 75), later = list.filter(([e]) => e.learn > S.skill + 75);
   const col = (t, sub, l) => `<div><div class="colh"><h3>${t}</h3><span class="muted small">${sub}</span></div><div class="list">${l.slice(0, 6).map(([e, r], i) => card(e, r, i + 1)).join('') || '<div class="muted small">Nothing left here.</div>'}</div></div>`;
   $('#next').innerHTML = col('Learn now', `skill ${S.skill} or less`, now) + col('Next up', `skill ${S.skill + 1} to ${Math.min(300, S.skill + 75)}`, soon) + col('Later', `skill ${S.skill + 76}+`, later);
 }
 function renderBis() {
-  if (holdAh) return;
+  if (waits()) return;
   const c = D.classes.find(x => x.key === $('#bisClass').value) || D.classes[0];
   const sp = c.specs.find(x => x.id === $('#bisSpec').value) || c.specs[0];
   const L = Math.max(10, Math.min(60, +$('#bisLvl').value || 30));
@@ -1248,7 +1253,7 @@ const CATS = [['enchants', 'All enchants'], ['weapon', 'Weapon'], ['twohand', '2
   ['back', 'Cloak'], ['shield', 'Shield'], ['offhand', 'Off-hand'], ['neck', 'Necklace'], ['wand', 'Wands'], ['oil', 'Oils'], ['rod', 'Rods'], ['other', 'Other crafts'], ['all', 'Everything']];
 const ENCH_CATS = new Set(['weapon', 'twohand', 'wrist', 'chest', 'feet', 'hands', 'back', 'shield', 'offhand', 'neck']);
 function renderTable() {
-  if (holdAh) return;
+  if (waits()) return;
   $('#cats').innerHTML = CATS.map(([k, t]) => `<button data-cat="${k}" class="${S.cat === k ? 'on' : ''}">${t}</button>`).join('');
   const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
   const base = D.ench.filter(e => S.cat === 'all' || (S.cat === 'enchants' ? ENCH_CATS.has(e.cat) : e.cat === S.cat))
@@ -1259,7 +1264,7 @@ function renderTable() {
     ESTAT.LIST.filter(([k]) => nStat[k] || S.stat === k).map(([k, t, dot]) => `<button data-stat="${k}" class="${S.stat === k ? 'on' : ''}"><i style="background:${dot}"></i>${t}<span class="n">${nStat[k] || 0}</span></button>`).join('');
   $('#grpStat').checked = S.grp;
   let rows = base.filter(e => S.stat === 'all' || e.stat === S.stat);
-  const key = { learn: e => e.learn, n: e => e.n, src: e => e.f.kind + srcText(e), fcost: e => fcost(e).v, cost: e => e.cost, pct: e => R[e.id] ? R[e.id].pct : -1 }[S.sort];
+  const key = { learn: e => e.learn, n: e => e.n, src: e => e.f.kind + srcText(e), fcost: e => fcost(e).v, cost: e => part() ? 0 : e.cost, pct: e => R[e.id] ? R[e.id].pct : -1 }[S.sort];
   rows.sort((a, b) => { if (S.grp && a.stat !== b.stat) return ESTAT.ORDER[a.stat] - ESTAT.ORDER[b.stat];
     const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : a.learn - b.learn) * S.dir; });
   $('#count').textContent = rows.length + ' formulas';
@@ -1276,7 +1281,7 @@ function row(e) {
     return `<tr class="${have ? 'have ' : ''}k-${e.f.kind}"><td class="num sk">${e.learn <= S.skill ? `<span style="color:var(--good)">${e.learn}</span>` : e.learn}</td>
       <td class="en"><img class="ic" src="${ICONS[SLOT[e.cat][1]]}" alt=""> <b>${esc(e.n)}</b> ${e.new ? '<span class="chip new">New</span>' : ''}${ENG.hard(e) ? ' <span class="chip hard">Hard</span>' : ''}<div class="mats fx2" title="${esc(e.txt)}">${esc(fx(e))}</div></td>
       <td class="wh">${srcHtml(e)}</td><td class="fc">${fcost(e).html}</td>
-      <td class="num mt" title="${esc(mats)}">${money(e.cost)}${e.est ? '<span class="muted">*</span>' : ''}<div class="mats">${esc(mats)}</div></td>
+      <td class="num mt" title="${esc(mats)}">${part() ? dash : money(e.cost) + (e.est ? '<span class="muted">*</span>' : '')}<div class="mats">${esc(mats)}</div></td>
       <td class="num rq">${r ? pctTxt(r) : '<span class="muted">·</span>'}</td>
       <td class="hm">${known(e) ? '<span class="kn-chip" title="From your recipe file">Known</span>' : `<input type="checkbox" data-have="${e.id}" ${have ? 'checked' : ''}>`}${MACRO.slotOf(e.full) ? ` <button class="mac" data-mac="${e.id}" title="Copy trade-window macro">Macro</button>` : ''}</td></tr>`;
   }
@@ -1339,10 +1344,10 @@ seg('#who', 'who'); seg('#spend', 'spend'); initBis(); renderPop(); all();
 if (window.WFAH) WFAH.on((rec, err, name) => {
   const m = $('#msg');
   if (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } m.textContent = "Couldn't read " + (name || 'that file') + ': ' + err.message; return; }
-  const news = applyAH(rec); if (holdAh) freeAh(); else if (news) { renderAge(); all(); }
+  if (window.wsPxFull) wsPxFull(); const news = applyAH(rec); if (holdAh) freeAh(); else if (news) { renderAge(); all(); }
   if (name && rec && !/site scan/i.test(name)) m.textContent = 'Loaded ' + Object.keys(rec.p).length.toLocaleString() + ' prices from ' + name + '. Material costs updated.';
 });
-const askAh = () => window.wsAhReady ? wsAhReady(freeAh, () => AHREC ? AHREC.scan : 0) : freeAh();
+const askAh = () => { if (!window.wsAhReady) return freeAh(); wsAhReady(freeAh, () => AHREC ? AHREC.scan : 0); wsNoPx(noPx); };
 if (document.readyState === 'loading') addEventListener('DOMContentLoaded', askAh); else setTimeout(askAh, 0);   // (site.js runs after this script)
 </script>
 

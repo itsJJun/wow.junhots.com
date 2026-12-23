@@ -718,7 +718,8 @@ def kit_cases(root):
     env['JUNHOTS_KIT_CANONICAL'] = fake
     for name, cn, have, extra, warn, err in (
             ('kit_same_copy', bar['minor'], bar['minor'], '', None, None),
-            ('kit_edited_copy', bar['minor'], bar['minor'], 'K.Mine = 1\n', 'differs from the canonical kit', None),
+            ('kit_edited_copy', bar['minor'], bar['minor'], 'K.Mine = 1\n', None, 'differs from the canonical kit'),   # (23 Dec: two threads each made a kit 20)
+            ('kit_ahead', bar['minor'], bar['minor'] + 1, '', f'so nobody else makes another {bar["minor"] + 1}', None),
             ('kit_bar_behind', bar['minor'] + 1, bar['minor'], '', f'raise kit_minor.json to {bar["minor"] + 1}',
              f'bundles JunhotsKit MINOR {bar["minor"]}, the current kit is MINOR {bar["minor"] + 1}')):
         open(fake, 'w').write(kit.format(n=cn))
@@ -1152,6 +1153,111 @@ def stop_cases(root):
     return bad
 
 
+# All our addons at a first login (board 23 Dec): jj Pets 0.2.32's minimap button came to lie on jj Travel's, and jj
+# Travel's card over the Guide's window. Each addon alone is fine; only the set shows it.
+FL_WIN = ('local f = CreateFrame("Frame", "{n}Win", UIParent); f:SetSize(200, 100); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", {x}, -120)\n'
+          'local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal"); t:SetPoint("CENTER"); t:SetText("{n}")\n')
+FL_BTN = ('local b = CreateFrame("Button", "{n}MinimapButton", Minimap); b:SetSize(31, 31); b:SetPoint("CENTER", Minimap, "CENTER", {x}, 0)\n'
+          'local i = b:CreateTexture(nil, "ARTWORK"); i:SetTexture("Interface\\\\Icons\\\\INV_Misc_Note_01"); i:SetAllPoints(b)\n')
+FL_LOGIN = 'local e = CreateFrame("Frame"); e:RegisterEvent("PLAYER_LOGIN"); e:SetScript("OnEvent", function() {body} end)\n'
+
+
+def first_login_cases(root):
+    say = lambda n, t='hello': FL_LOGIN.format(body=' '.join(f'print("{t} {i}");' for i in range(n)))
+    # (name, addon A = the one under test, its partner B, known faults, want in errors or None)
+    cases = [
+        ('fl_over', FL_WIN.format(n='JunhotsFlA', x=160), FL_WIN.format(n='JunhotsFlB', x=310), '', 'JunhotsFlAWin JunhotsFlBWin lie over each other'),
+        ('fl_beside', FL_WIN.format(n='JunhotsFlA', x=160), FL_WIN.format(n='JunhotsFlB', x=370), '', None),
+        ('fl_buttons', FL_BTN.format(n='JunhotsFlA', x=80), FL_BTN.format(n='JunhotsFlB', x=95), '', 'share one spot on the minimap'),
+        ('fl_buttons_ok', FL_BTN.format(n='JunhotsFlA', x=80), FL_BTN.format(n='JunhotsFlB', x=-80), '', None),
+        ('fl_chat', say(1), say(2), '', '3 lines'),
+        ('fl_chat_ok', say(1), say(1), '', None),
+        ('fl_sound', FL_LOGIN.format(body='PlaySound(850)'), '', '', 'sound by itself'),
+        ('fl_known', FL_WIN.format(n='JunhotsFlA', x=160), FL_WIN.format(n='JunhotsFlB', x=310), 'JunhotsFlAWin JunhotsFlBWin | JunhotsFlB | 1.1', None),
+        ('fl_known_due', FL_WIN.format(n='JunhotsFlA', x=160), FL_WIN.format(n='JunhotsFlB', x=310), 'JunhotsFlAWin JunhotsFlBWin | JunhotsFlB | 1',
+         'it was to be gone by JunhotsFlB 1'),
+    ]
+    bad = 0
+    for name, a, b, known, want in cases:
+        sd = os.path.join(root, name)
+        os.makedirs(sd)
+        d = make(sd, 'JunhotsFlA', {'Core.lua': a})
+        make(sd, 'JunhotsFlB', {'Core.lua': b})
+        kf = os.path.join(root, name + '-known.txt')
+        with open(kf, 'w') as f:
+            f.write('# faults their owner knows of\n' + known + '\n')
+        with open(kf + '.busy', 'w') as f:   # (the busy moments see the same two windows)
+            f.write('over JunhotsFlAWin JunhotsFlBWin | JunhotsFlB | ?\n')
+        out = os.path.join(root, name + '.json')
+        p = subprocess.run([sys.executable, GATE, d, '--json', out, '--set', sd], capture_output=True, text=True,
+                           env=dict(os.environ, JUNHOTS_FIRST_LOGIN_KNOWN=kf, JUNHOTS_BUSY_KNOWN=kf + '.busy'))
+        try:
+            r = json.load(open(out))
+        except Exception:
+            print(f'FAIL {name}: gate crashed\n{p.stdout}\n{p.stderr}')
+            bad += 1
+            continue
+        errs = '\n'.join(r['errors'])
+        ok = r['pass'] if want is None else (not r['pass'] and want in errs)
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{p.stdout}'))
+        bad += not ok
+    return bad
+
+
+def busy_cases(root):
+    """The busy moments (23 Dec): each fault kind once, on small addons beside a partner."""
+    at = lambda n, event, body: (f'local e = CreateFrame("Frame"); e:RegisterEvent("{event}"); e:SetScript("OnEvent", function()\n'
+                                 f'local f = CreateFrame("Frame", "{n}Win", UIParent); f:SetSize(200, 100)\n{body} end)\n')
+    words = lambda t, more='': f'local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal"); t:SetPoint("CENTER"); t:SetText("{t}"); {more}\n'
+    free = 'f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, -120)\n'
+    trainer = lambda x: at('JunhotsBmA', 'TRAINER_SHOW', f'f:SetPoint("TOPLEFT", ClassTrainerFrame, "TOPRIGHT", {x}, 0)\n' + words('Costs: 3')
+                           + 'f:RegisterEvent("TRAINER_CLOSED"); f:SetScript("OnEvent", f.Hide)')
+    over = 'over ClassTrainerFrame JunhotsBmAWin'
+    # (name, the addon under test, its partner, known faults, want in errors or None)
+    cases = [
+        ('bm_over', trainer(-60), '', '', '[' + over + ']'),
+        ('bm_beside', trainer(6), '', '', None),
+        ('bm_known', trainer(-60), '', over + ' | JunhotsBmA | 1.1\n', None),
+        ('bm_known_open', trainer(-60), '', over + ' | JunhotsBmA | ?\n', None),
+        ('bm_known_due', trainer(-60), '', over + ' | JunhotsBmA | 1\n', 'it was to be gone by JunhotsBmA 1'),
+        ('bm_off', at('JunhotsBmA', 'PLAYER_LOGIN', 'f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Hello'))
+         .replace('SetSize(200, 100)', 'SetSize(100, 60)'), '', '', '[off JunhotsBmAWin]'),
+        ('bm_clamped', at('JunhotsBmA', 'PLAYER_LOGIN', 'f:SetClampedToScreen(true); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 160, 90)\n' + words('Hello'))
+         .replace('SetSize(200, 100)', 'SetSize(100, 60)'), '', '', None),
+        ('bm_cut', at('JunhotsBmA', 'PLAYER_LOGIN', free + words('These words are longer than their place', 't:SetWordWrap(false); t:SetWidth(90)')), '', '', '[cut JunhotsBmAWin]'),
+        ('bm_cut_ok', at('JunhotsBmA', 'PLAYER_LOGIN', free + words('Short words', 't:SetWordWrap(false); t:SetWidth(90)')), '', '', None),
+        ('bm_twice', at('JunhotsBmA', 'PLAYER_LOGIN', free + words('Kolkar Leaders')),
+         at('JunhotsBmB', 'PLAYER_LOGIN', free.replace('160', '370') + words('Kolkar Leaders')), '', '[twice JunhotsBmA JunhotsBmB]'),
+        ('bm_error', 'local e = CreateFrame("Frame"); e:RegisterEvent("MAIL_SHOW"); e:SetScript("OnEvent", function() if GetNumGuildMembersNo.x then end end)\n', '', '', 'busy moments: LUA MAIL_SHOW JunhotsBmA'),
+    ]
+    bad = 0
+    for name, a, b, known, want in cases:
+        sd = os.path.join(root, name)
+        os.makedirs(sd)
+        make(sd, 'JunhotsBmA', {'Core.lua': a})
+        make(sd, 'JunhotsBmB', {'Core.lua': b})
+        kf = os.path.join(root, name + '-known.txt')
+        with open(kf, 'w') as f:
+            f.write(known)
+        # (its own view alone: gate.py --set hands it the same folder and a report)
+        p = subprocess.run([sys.executable, '-c', 'import json, sys; sys.path.insert(0, sys.argv[1]); from gate import Report; from busy import check\n'
+                            'r = Report("JunhotsBmA"); check.gate(r, sys.argv[2], "JunhotsBmA"); print(json.dumps(r.errors))', os.path.dirname(GATE), sd],
+                           capture_output=True, text=True, env=dict(os.environ, JUNHOTS_BUSY_KNOWN=kf))
+        try:
+            errs = json.loads(p.stdout)
+        except ValueError:
+            errs = ['crashed: ' + p.stderr]
+        ok = not errs if want is None else any(want in e for e in errs) and len(errs) == 1
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n' + '\n'.join(errs)))
+        bad += not ok
+    # and gate.py really runs it
+    p = subprocess.run([sys.executable, GATE, os.path.join(root, 'bm_over', 'JunhotsBmA'), '--set', os.path.join(root, 'bm_over')], capture_output=True, text=True,
+                       env=dict(os.environ, JUNHOTS_BUSY_KNOWN=os.path.join(root, 'bm_over-known.txt')))
+    ok = p.returncode == 1 and '[' + over + ']' in p.stdout
+    print(('ok  ' if ok else 'FAIL') + ' bm_in_gate' + ('' if ok else '\n' + p.stdout + p.stderr))
+    return bad + (not ok)
+
+
 def main():
     bad = 0
     with tempfile.TemporaryDirectory() as root:
@@ -1186,7 +1292,9 @@ def main():
         bad += picture_cases(root)
         bad += second_player_cases(root)
         bad += kit_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 6
+        bad += first_login_cases(root)
+        bad += busy_cases(root)
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 9 + 12
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

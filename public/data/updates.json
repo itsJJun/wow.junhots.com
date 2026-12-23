@@ -10,6 +10,30 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "The site no longer guesses your side",
+    "text": "Opening Dungeons, Gear upgrades or the Level route made other pages take you for a Horde player. Now only a race you pick, or your game file, counts. High Order Skyborne are Alliance everywhere, Who plays names the two Skyborne races right, an Alliance quest names an Alliance flight point, and Priests see their own race's spells.",
+    "link": "/dungeons/",
+    "linkText": "Open Dungeons"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Hunter pets and the route list line up",
+    "text": "On Hunter pets the beasts that teach an ability stand in two even columns with their full names. On the Level route a step's second line hangs under its words. On Quests, the seven starting zones begin at level 1. Data sources says where today's prices come from: every auction house in the US and Europe, both sides.",
+    "link": "/hunter-pets/",
+    "linkText": "Open Hunter pets"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "No prices? The rest of the page still works",
+    "text": "When today's prices can't be reached or take long, Enchants, Craft finder, Gear upgrades, Profession leveling and Farm finder now show everything that needs no price. When the prices come, the page tells you, and nothing moves until you press \"Show them\". Talent planner and Recipes also fit small laptops now.",
+    "link": "/enchants/",
+    "linkText": "Open Enchants"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Trainers and sellers for both sides",
     "text": "Enchants and Demon trainer only knew the Horde's people. Now both sides have all of theirs: every trainer and every seller of a formula, and 6 demon trainers each. Load your game file and you only see your own side.",
     "link": "/enchants/",
