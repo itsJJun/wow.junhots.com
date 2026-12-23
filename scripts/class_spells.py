@@ -7,7 +7,7 @@ game files write it, and what changed from Classic.
     status: 'n' new in Forever, 'c' changed, '' same. facts: [cost, cast, cooldown, range, duration] as short text.
 
 Sources (WF_SRC, default /mnt/project-files):
-  website/spells/wowf/*.csv   WoW Forever's game files (wago.tools, build 1.60.1.71309): spells, ranks, levels, text, numbers
+  website/spells/wowf/*.csv   WoW Forever's game files (wago.tools, build 1.60.1.71619; older ones in wowf-<build>): spells, ranks, levels, text, numbers
   website/spells/era/*.csv    Classic Era game files (build 1.15.9.70576): the Classic text (its numbers are blank in the client)
   farm-finder/src/cdb.sql.gz  CMaNGOS classic-db spell_template: the Classic numbers
   pet-spells/src/JunhotsPets/Data.lua   usual Forever trainer prices (What's Training Forever data, MIT)

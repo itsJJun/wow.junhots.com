@@ -595,6 +595,9 @@ def main():
     # A Bubbling Cauldron are not in Blizzard's Forever data, so their links were 404s)
     for r in recs.values():
         for k in ('pa', 'po', 'nx', 'pv'): r[k] = [p for p in r.get(k) or [] if p[0] in recs]
+    import quest_official   # name, XP, rewards and classes as Blizzard's Forever data has them (23 Dec)
+    for q in quest_official.fix(recs, BS, item_card, quest_official.classic(SRC)): index[q] = index_row(recs[q], index[q][2])
+    quest_official.names(recs)
     import quest_sides   # Blizzard's side, and the right one of a giver's places (23 Dec)
     for q in quest_sides.fix(recs, BS, QN, QO, TR, NPCS):
         r = recs[q]; index[q] = index_row(r, r['dn']['n'] if r.get('dn') else (r['s'].get('z') or index[q][2]))

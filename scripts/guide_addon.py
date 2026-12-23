@@ -64,6 +64,25 @@ def page_stops(ids):
     return out['routes']
 
 
+# A route's level on each line and the XP of its hand-ins, short: on the honest levels nearly every line has a level of its
+# own, and "line:level" texts put the Guide 0.4 MB over its memory line (0.3.161). One number: a base-36 digit, "~" + 2
+# digits or "^" + 4 for bigger ones. Levels: the change from the line before in hundredths, two places as 0, 2, 4 (up) and
+# 1, 3, 5 (down). XP: the lines gone on since the last hand-in, then its XP in base 36, a comma after each.
+B36 = '0123456789abcdefghijklmnopqrstuvwxyz'
+def b36n(v, w): return ''.join(B36[(v // 36 ** k) % 36] for k in range(w - 1, -1, -1))
+def num_code(v):
+    assert 0 <= v < 36 ** 4, v
+    return b36n(v, 1) if v < 36 else '~' + b36n(v, 2) if v < 1296 else '^' + b36n(v, 4)
+def level_code(lvs):
+    out, last = [], 0
+    for v in lvs: d = v - last; last = v; out.append(num_code(2 * d if d >= 0 else -2 * d - 1))
+    return ''.join(out)
+def xp_code(xps):
+    out, last = [], 0
+    for k, v in enumerate(xps):
+        assert not v or v < 36 ** 4, 'an XP too big for four digits'
+        if v: out.append(num_code(k + 1 - last) + b36n(v, 4).lstrip('0') + ','); last = k + 1
+    return ''.join(out)
 def stops_code(sts, steps):
     """A route's page stops as the Guide reads them (Core.lua PageNums): for each stop with route lines, in step order,
     the gap from the last stop's first line to its own (one base-36 digit; "~" + 2 digits, "^" + 4 for longer), after "!"
@@ -265,6 +284,7 @@ def export(data_dir):
         if not w or w[0] is None: return None
         b = min(((math.hypot(t[1] - w[1], t[2] - w[2]), t[3]) for t in TX if t[0] == w[0]), default=None)
         return b[1].split(',')[0] if b and b[0] < 300 else None
+    INNS = {1: 'Kharanos', 12: 'Goldshire', 14: 'Razor Hill', 85: 'Brill', 141: 'Dolanaar'}   # (map: town)
     for f in sorted(glob.glob(os.path.join(data_dir, 'routes', '*.json'))):
         if re.search(r'-(up|u\d)', os.path.basename(f)): continue
         r = json.load(open(f))
@@ -292,6 +312,8 @@ def export(data_dir):
             if s.get('cost'): ex['cost'] = s['cost']
             if s.get('in'): ex['i'] = 1
             tn = town(s.get('w'))
+            # (an inn with no flight master near it: a hearth set there before the route's line stayed "to do", 0.3.161)
+            if s['t'] == 'bind' and not tn: tn = INNS[a[0]]   # (KeyError: a new inn without a flight master, name it here)
             if tn: ex['tn'] = tn
             rec = [T.get(s['t'], 'n'), s.get('q') or 0, a[0] or 0, a[1], a[2], w[0], w[1], w[2], ex or None]
             key = json.dumps(rec, sort_keys=True)
@@ -302,14 +324,13 @@ def export(data_dir):
                 if s.get(k): usedN.add(s[k])
             ids.append(lindex[key]); lvs.append(int(round(s.get('lv', 0) * 100))); xps.append(s.get('xp') or 0)
         h = h0
-        runs, k = [], 0   # ids as runs "a-b"; lv/xp as "step:value" only where it changes / is set
+        runs, k = [], 0   # ids as runs "a-b"; lv/xp: level_code, xp_code
         while k < len(ids):
             j = k
             while j + 1 < len(ids) and ids[j + 1] == ids[j] + 1: j += 1
             runs.append(str(ids[k]) if j == k else '%d-%d' % (ids[k], ids[j])); k = j + 1
         routes[r['id']] = dict(race=r['race'], cls=r['cls'], fac=r['fac'], start=r['start'], v=h, n=len(ids), ids=','.join(runs),
-                               lv=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(lvs) if k == 0 or v != lvs[k - 1]),
-                               xp=','.join('%d:%d' % (k + 1, v) for k, v in enumerate(xps) if v))
+                               lv=level_code(lvs), xp=xp_code(xps))
         if alt: routes[r['id']]['alt'] = True
         # why the route leaves a quest out (the route's own reasons, short: the addon says it when you carry one)
         lw = []
@@ -474,6 +495,9 @@ def export(data_dir):
             ','.join('[%d]=%d' % (int(q), int(v)) for q, v in sorted(f.get('need', {}).items(), key=lambda kv: int(kv[0]))),
             ','.join('[%d]=%d' % (int(q), int(v)) for q, v in sorted(f.get('gain', {}).items(), key=lambda kv: int(kv[0])))))
     b.append('}\n')
+    # who repairs and who sells arrows or bullets, for the one quiet vendor line (0.3.161, Buy.lua): scripts/guide_vendors.py
+    vp = os.path.join(REPO, 'scripts/data/guide-vendors.json')
+    b.append('-- "continent,x,y,side,repairs,least arrow level,least bullet level;"\nns.VENDORS = %s\n' % lua(''.join(','.join(map(str, v)) + ';' for v in json.load(open(vp)))))
     out['Data_Names.lua'] = ''.join(b)
     # quests that start from a random monster drop: where their monsters stand (data/rdmobs.json, game spawn data) and
     # the quest's minimum level, for the guide's "Monsters here can drop ..." note: {min level, {map, x, y, ...}}
@@ -500,6 +524,7 @@ def export(data_dir):
             fill_spots(qa, qdb0)
             real_spots(qa, qdb0)
         def spot(v): return [None] * 3 if not (v and len(v) > 2 and v[2]) else [v[2][0], int(round(v[2][1])), int(round(v[2][2]))]
+        game_reqs(qa)
         b, qrec = [hdr], {}
         for q in sorted(qa, key=int):
             x = qa[q]
@@ -667,6 +692,24 @@ def real_spots(qa, qdb):
                         n += 1
     return n
 
+
+# who may take a quest: Blizzard's own list (scripts/data/quest-reqs.json, the one the routes go by, route-gamereq.cjs)
+# wins over Questie's. Questie's masks still have the old game's pairs of race and class, so the Guide left the way to
+# Aquatic Form out for a Skyborne Druid and Creature of the Void for a Troll Warlock, both on their routes (0.3.161).
+# No race named there: every race of the side Questie's mask is on.
+def game_reqs(qa):
+    reqs = json.load(open(os.path.join(REPO, 'scripts/data/quest-reqs.json')))['q']
+    R = {'Human': 1, 'Orc': 2, 'Dwarf': 4, 'Night Elf': 8, 'Undead': 16, 'Tauren': 32, 'Gnome': 64, 'Troll': 128,
+         'High Order Skyborne': 2 ** 32, 'Windshaper Skyborne': 2 ** 33}
+    C = {'Warrior': 1, 'Paladin': 2, 'Hunter': 4, 'Rogue': 8, 'Priest': 16, 'Shaman': 64, 'Mage': 128, 'Warlock': 256, 'Druid': 1024}
+    A, H = 1 | 4 | 8 | 64 | 2 ** 32, 2 | 16 | 32 | 128 | 2 ** 33
+    for q, (races, classes) in reqs.items():
+        x = qa.get(q)
+        if not x: continue
+        m = x[14] or 0
+        if races: x[14] = sum(R[r] for r in races)
+        elif m: x[14] = A if not m & H else H if not m & A else 0
+        if classes: x[13] = sum(C[c] for c in classes)
 
 def fill_spots(qa, qdb):
     """A quest whose giver or hand-in has no spot in the quest data (the person's zone has no map there: Nami, Frosty

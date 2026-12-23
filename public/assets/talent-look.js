@@ -31,8 +31,8 @@
     var parts = m[2].split('.'); while (parts.length < c.tabs.length) parts.push('');
     parts[ti] = '';
     var code = parts.join('.').replace(/\.+$/, '') || '0';
-    var from = 0; for (var i = 0; i < ti; i++) from += c.tabs[i].nodes.length;
-    var to = from + c.tabs[ti].nodes.length;
+    var from = 0; for (var i = 0; i < ti; i++) from += window.wsTalSlots(c.tabs[i]).length;
+    var to = from + window.wsTalSlots(c.tabs[ti]).length;
     var o = (m[5] || '').split('').filter(function (ch) { var k = OA.indexOf(ch); return k < from || k >= to; }).join('');
     location.hash = '#' + m[1] + '-' + code + '-' + (m[3] || 60) + '-' + (m[4] || 0) + (o ? '-o' + o : '');
   }

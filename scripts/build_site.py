@@ -130,7 +130,9 @@ def head_tags(title, desc, path, og=None):
     if BUILTIN_SCAN is None:
         BUILTIN_SCAN = builtin_scan()
     url = SITE + path
-    og = og or '/assets/og/default.jpg'
+    # the page's own card (scripts/og.cjs); ?v=2: Discord and others keep a picture for as long as its address stays the same
+    card = '/assets/og/%s.jpg' % path.strip('/').split('/')[0]
+    og = card + '?v=2' if os.path.exists(PUB + card) else '/assets/og/default.jpg'
     desc = DESC.get(path.strip('/'), desc)
     tags = [
         '<meta name="ws-prices" content="%d">' % BUILTIN_SCAN,

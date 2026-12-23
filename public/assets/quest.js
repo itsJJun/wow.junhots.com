@@ -29,7 +29,10 @@
   function disc(n, c) { return '<b class="hq-disc ' + (c || '') + '">' + esc(n) + '</b>'; }
   function hv(label, card, cls) { return '<span class="hq-hv" tabindex="0"><span class="' + (cls || 'hq-it') + '">' + label + '</span><span class="hq-card" role="tooltip">' + card + '</span></span>'; }
   function ic(name, cls) { return name ? '<img class="' + (cls || 'hq-ic') + '" src="' + ICON + esc(name) + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<span class="' + (cls || 'hq-ic') + ' none"></span>'; }
-  function por(d) { return d ? '<img class="hq-por" src="' + NPCPIC + d + '.jpg" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'hq-por none\'}))">' : '<span class="hq-por none"></span>'; }
+  // nobody's picture: the ring holds the step's own mark ("!" gives it, "?" takes it, a skull for a fight), never an empty ring
+  function mark(k) { return '<span class="hq-por sym"><img src="/assets/ui/' + ({ give: 'hl-quest.png', turn: 'hl-turnin.png' }[k] || 'skull.webp') + '" alt=""></span>'; }
+  window.hqMark = function (img) { img.outerHTML = mark(img.dataset.k); };
+  function por(d, k) { return d ? '<img class="hq-por" data-k="' + (k || '') + '" src="' + NPCPIC + d + '.jpg" alt="" loading="lazy" onerror="hqMark(this)">' : mark(k); }
   // a name with a hover card: NPCs the site knows get the site's own card (map, town), other mobs a small card here
   function who(x) {
     if (x.h) return '<span class="hq-hn" data-npc="' + x.id + '" tabindex="0">' + esc(x.n) + '</span>';
@@ -41,8 +44,8 @@
   function flyLine(f) {
     if (!f) return '';
     var me = (Q && Q.f) || myFac(), i = me === 'A' ? 1 : 0;   // an Alliance quest: only the Alliance's flight (23 Dec: "Fly to Flame Crest" in Elwynn Forest)
-    if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to <b>' + esc(f[i][0]) + '</b> <i title="Straight line from the flight point">· ' + nf(f[i][1]) + ' yd</i></span>';
-    if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to <b>' + esc(f[0][0]) + '</b> <i title="Straight line from the flight point">· ' + nf(f[0][1]) + ' yd</i></span>';
+    if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[i][0]) + '</b></span> <i title="Straight line from the flight point">' + nf(f[i][1]) + ' yd</i></span></span>';
+    if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[0][0]) + '</b></span> <i title="Straight line from the flight point">' + nf(f[0][1]) + ' yd</i></span></span>';
     return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to ' + [0, 1].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b> <i>(' + (j ? 'A' : 'H') + ')</i>'; }).join(' <i>or</i> ') + '</span>';
   }
 
@@ -153,15 +156,21 @@
       if (o.k === 'i') { var x = kills(o); if (x) { k += x.n; est = true; if (x.e) elite = true; } }
     });
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
+    if (q.rn) h += '<dt>You need</dt><dd>' + q.rn.map(standing).join('<br>') + '</dd>';
     if (k) h += '<dt>' + (elite ? 'Elite kills' : 'Kills') + '</dt><dd>' + (est ? 'about ' : '') + k + '</dd>';
     if (zones.length > 1) h += '<dt>Places</dt><dd>' + zones.length + '</dd>';
-    var items = (q.rc ? 1 : 0) + (q.rg ? q.rg.length : 0), got = [];
-    if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items'));
+    var items = q.rg ? q.rg.length : 0, got = [];
+    if (q.xp) got.push(nf(q.xp) + ' XP'); if (q.m) got.push(coin(q.m)); if (items) got.push(items + (items === 1 ? ' item' : ' items')); if (q.rc) got.push('pick 1 of ' + q.rc.length);
     if (got.length) h += '<dt>You get</dt><dd>' + got.join(' · ') + '</dd>';
+    if (q.rp) h += '<dt>Reputation</dt><dd>' + q.rp.map(function (r) { return esc(r[0]) + ' ' + (r[1] < 0 ? '−' : '+') + nf(Math.abs(r[1])); }).join('<br>') + '</dd>';
     h += '</dl>';
     if (q.rt) h += '<div class="hq-you"><span><b>On the route</b> at level ' + Math.floor(q.rt[0]) + (q.rt[1] < q.rt[2] ? ' <i title="On ' + q.rt[1] + ' of our ' + q.rt[2] + ' routes">· some routes</i>' : '') + '</span><a class="hq-go" href="/level-route/">Open in route ›</a></div>';
     else h += '<div class="hq-you"><span class="hq-q">Not on our level route</span></div>';
     return h;
+  }
+  function standing(r) {   // [faction, points needed] -> "Honored with X", and how far into it when that is not its start
+    var S = [[42000, 'Exalted', 1000], [21000, 'Revered', 21000], [9000, 'Honored', 12000], [3000, 'Friendly', 6000], [0, 'Neutral', 3000]], v = r[1], s = S.filter(function (x) { return v >= x[0]; })[0];
+    return (s ? s[1] : nf(v) + ' points') + ' with ' + esc(r[0]) + (s && v - s[0] > 1 ? '<br>' + nf(v - s[0]) + ' of ' + nf(s[2]) + ' points' : '');
   }
   // "Good to know" (5 Dec, Jun: "im new to the game, can you find and generate those?"): scripts/quest_tips.py writes q.tp
   // from data we hold; numbers from Classic 1.12 data are underlined and say so when you point at them
@@ -227,7 +236,7 @@
       if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">Not in our data</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
       var sb = x.dun ? 'Inside ' + esc(Q.dn.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · ' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ', ' + Math.round(wv.y) + '</span>' : '');
-      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : wv.d ? por(wv.d) : '<span class="hq-por sym"><img src="/assets/ui/hl-' + (x.kind === 'give' ? 'quest' : 'turnin') + '.png" alt=""></span>') + '<div><h3>' + nm + '</h3><p>' + sb + '</p></div>';
+      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3><p>' + sb + '</p></div>';
       if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');
