@@ -7,7 +7,7 @@ don't know a source for this item yet").
 One table for the site: Profession leveling's (DE_U, DE_R, DE_E in public/profession-leveling/index.html: Forever's brackets, chances
 checked against 330,000 recorded disenchants). Purple gear above item level 50 is not in it (too few seen): Classic's rows, marked so.
 src.de = [[quality, 'a' armor | 'w' weapon | '', item level from, to (0 = and up), chance %, min, max, 1 = Classic's data]...], best chance first
-src.tf = [the other essence [id, name, quality, icon], how many you need, how many you get]
+src.tf = [what it is made from [id, name, quality, icon], how many you need, how many you get, the thing that does it]
 src.dt = where the things come from, when the item's own text says it ("Acquired from disenchanting items from Hyjal Summit or Barrow Deeps")"""
 import glob, json, os, re, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,6 +41,7 @@ def table():
 def source(card):
     """{item: {de, tf}}; card(id) = [id, name, quality, icon]"""
     out = {i: {'de': rows} for i, rows in table().items()}
+    out[15409] = {'tf': [card(8150), 1, 1, card(15846)]}   # Refined Deeprock Salt: the Salt Shaker turns one Deeprock Salt into one (spell 19566)
     for a, b in ESSENCE:
         out[a]['tf'] = [card(b), 1, 3]; out[b]['tf'] = [card(a), 3, 1]
     return out

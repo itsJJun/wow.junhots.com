@@ -31,7 +31,7 @@ SRC = os.environ.get('WF_SRC', '/mnt/project-files')
 OWN = os.path.join(SRC, 'own-items')
 EXTRA = os.path.join(REPO, 'scripts/data/db2')   # small db2 tables own-items lacks (ItemClass, ItemSubClass, SpellDuration, SpellAuraOptions)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import db_cdb, disenchant_source, recipe_skill, recipe_source
+import db_cdb, disenchant_source, fish_source, recipe_skill, recipe_source
 
 rows = lambda f: csv.DictReader(open(f, encoding='utf-8'))
 # ("High Test": High Test Eternium Fishing Line is a real Stranglethorn fishing prize)
@@ -508,6 +508,7 @@ def main():
     def cardc(i):
         if i not in CARD: CARD[i] = card(i)
         return CARD[i]
+    FISH = fish_source.sources()   # where it hangs on the line
     DESRC = disenchant_source.source(cardc)   # what you disenchant for a dust, an essence, a shard (one table with Profession leveling)
     def rec_link(sp):
         r = RECIPES[sp]
@@ -586,6 +587,8 @@ def main():
         if i in DLOOT: src['b'] = DLOOT[i][:10]
         if i in DESRC: src |= DESRC[i]
         src |= disenchant_source.said(x)
+        fish = [r for r in FISH.get(i, []) if r[2] >= 1 or not src]
+        if fish: src['f'] = fish
         if src: x['src'] = src
         if i in REAG: use['r'] = sorted(([*rec_link(sp), c, (cardc(RECIPES[sp].get('it')) or [0, '', 1, RECIPES[sp].get('ic', '')])[3]] for sp, c in REAG[i]), key=lambda r: (r[2], r[3])); use['rn'] = len(REAG[i])
         if i in QNEED: use['q'] = QNEED[i]
@@ -598,7 +601,7 @@ def main():
         items[i] = x
         # 1 drops (dn alone: a world drop), 2 quest, 4 crafted, 8 vendor, 16 in a box, 32 dungeon boss, 64 chest or node: a source we know. 128: not bound, so it can be sold. 256 from disenchanting
         sb = (1 if 'd' in src or 'b' in src or 'sk' in src or src.get('dn') else 0) | (2 if 'q' in src else 0) | (4 if 'c' in src else 0) | (8 if 'v' in src else 0) \
-            | (16 if 'ct' in src else 0) | (32 if 'b' in src else 0) | (64 if 'o' in src else 0) | (128 if bd not in (1, 4) else 0) | (256 if 'de' in src or 'dt' in src else 0)
+            | (16 if 'ct' in src else 0) | (32 if 'b' in src else 0) | (64 if 'o' in src or 'f' in src else 0) | (128 if bd not in (1, 4) else 0) | (256 if 'de' in src or 'dt' in src else 0)
         # Items list filters (5 Dec, after wowf.io's item database): which stats it has (bits, see STATBITS) and the dungeons whose bosses drop it
         stb = sum(1 << n for n, keys in enumerate(STATBITS) if any(x.get('st', {}).get(k) for k in keys))
         dgs = sorted({DGI.setdefault(r[0], len(DGI)) for r in DLOOT.get(i, []) if r[0]})

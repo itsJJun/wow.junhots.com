@@ -476,7 +476,7 @@
   function pct(v, classic) {
     if (v == null) return '<span class="hd-pc none">—</span>';
     var t = v >= 10 ? Math.round(v) + '%' : v >= 1 ? v.toFixed(1) + '%' : v >= 0.1 ? v.toFixed(2) + '%' : '<0.1%';
-    return '<span class="hd-pc"' + (classic ? ' title="Drop chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
+    return '<span class="hd-pc"' + (classic ? ' title="Chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
   }
   function lvl(t, e) { return t ? '<span class="hd-lvt">' + (e ? '<b>Elite</b> ' : '') + esc(t) + '</span>' : ''; }
   function rowsOf(list, fn, n) {
@@ -489,12 +489,29 @@
     var me = myFac(); if (!me) return list;
     return list.slice().sort(function (a, b) { var p = a[fi] && a[fi].indexOf(me) < 0 ? 1 : 0, q = b[fi] && b[fi].indexOf(me) < 0 ? 1 : 0; return p - q; });
   }
+  // Three fish go by the clock too: El's Anglin' tables and Legacy WoW's count by six-hour blocks agree (Classic). Their one chance for the whole day would be wrong most of it: not shown
+  var BY_CLOCK = { 13759: ['midnight to 6 AM', 'none from noon to 6 PM'], 13422: ['midnight to 6 AM', 'hardly any from noon to 6 PM'], 13760: ['noon to 6 PM', 'none from midnight to 6 AM'] };
+  function fished(id, l) {   // rows: [zone, where in it, chance, the Fishing from which nothing gets away, season] (scripts/fish_source.py). 95 less = what it takes to catch anything there
+    var clock = BY_CLOCK[id], sea = l[0][4], right = '', bars = l.some(function (r) { return r[2] !== l[0][2]; });
+    function need(r) { return Math.max(1, r[3] - 95); }
+    var one = l.every(function (r) { return r[3] === l[0][3]; }), n = need(l[0]), md = new Date(), day = (md.getMonth() + 1) * 100 + md.getDate(), cold = day >= 923 || day < 321;
+    if (clock) right = '<span class="hd-fair" title="Players\' counts from Classic: most from ' + clock[0] + ', ' + clock[1] + '. On Forever it may differ">mostly ' + clock[0] + ', server time</span>';
+    else if (sea) right = '<span class="hd-fair" title="' + (sea === 1 ? 'From September 23 to March 20' : 'From March 21 to September 22') + '">' + (sea === 1 ? 'fall and winter only' : 'spring and summer only') + '</span>' + ((sea === 1) === cold ? ', in season now' : '');
+    var say = one ? (n > 1 ? 'Needs Fishing ' + n + '. From ' + l[0][3] + ' no fish gets away.' : 'From Fishing ' + l[0][3] + ' no fish gets away. Below that you can still catch it.')
+      : 'In each row: the Fishing you need there.';
+    return box('Fished in', l.length > 1 ? l.length : '', '<p class="hd-foot hd-fsay">' + say + '</p>' + rowsOf(l, function (r) {
+      return '<span class="hd-np0">' + esc(r[0]) + '</span><span class="hd-rt">' + esc(r[1]) + '</span>' +
+        (one ? '' : '<span class="hd-fs hd-fair" title="' + (need(r) > 1 ? 'You need Fishing ' + need(r) + ' to catch anything here. From ' : 'Any Fishing will do here. From ') + r[3] + ' no fish gets away. Your pole and lure count">' + (need(r) > 1 ? 'needs ' + need(r) : 'any skill') + '</span>') +
+        (clock ? '' : bars ? pct(r[2], 1) : pct(r[2], 1).replace(/<i .*?<\/i>/, ''));
+    }), '', 'hd-fish', right);
+  }
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
     if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + ', at a small chance' + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + '.');
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || s.ct;
     if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
+    else if (s.f) t.push('<span class="hd-cln">' + (BY_CLOCK[x.id] ? 'Where it bites comes' : 'Catch chances come') + ' from Classic 1.12 data; on Forever ' + (BY_CLOCK[x.id] ? 'it' : 'they') + ' may differ.</span>');
     if ((s.de || []).some(function (r) { return r[7]; })) t.push('<span class="hd-cln">What purple gear gives comes from Classic 1.12 data; on Forever it may differ.</span>');
     return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';
   }
@@ -532,11 +549,12 @@
     if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], 1); }), shown(s.sk, s.skn)));
     if (s.o) { var seen = {}, all = !s.on || s.on <= s.o.length; s.o = s.o.filter(function (r) { var k = r[1] + '|' + r[2]; if (seen[k]) return false; seen[k] = 1; return true; }); s.on = all ? s.o.length : 0; }   // (the number = the rows; only the best are kept of a long list: no number then)
     if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + pct(r[3], 1); })));
+    if (s.f) out.push(fished(x.id, s.f));
     if (s.de) out.push(box('Disenchanting', '', rowsOf(s.de, function (r) {   // [quality, armor or weapon, item level from, to, chance, least, most, Classic's data]
       return '<span class="hd-np0 q' + r[0] + 't">' + ({ 2: 'Green', 3: 'Blue', 4: 'Purple' })[r[0]] + ' ' + ({ a: 'armor', w: 'weapons' }[r[1]] || 'gear') + '</span><span class="hd-rt">' + (r[6] > 1 ? '×' + (r[5] === r[6] ? r[5] : r[5] + '–' + r[6]) + ' · ' : '') + 'item level ' + (r[3] ? (r[2] > 1 ? r[2] + '–' + r[3] : 'up to ' + r[3]) : r[2] + ' and up') + '</span>' + pct(r[4], r[7]);
     })));
     if (s.dt) out.push(box('Disenchanting', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.dt) + '</span></li></ul>'));
-    if (s.tf) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.tf[0]) + '<span class="hd-rt">' + s.tf[1] + (s.tf[2] > 1 ? ' gives ' : ' give ') + s.tf[2] + '</span></li></ul>'));
+    if (s.tf) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.tf[0]) + '<span class="hd-rt">' + (s.tf[3] ? 'with a <a href="' + iurl(s.tf[3][0], s.tf[3][1]) + '">' + esc(s.tf[3][1]) + '</a>, Leatherworking 250' : s.tf[1] + (s.tf[2] > 1 ? ' gives ' : ' give ') + s.tf[2]) + '</span></li></ul>'));
     if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
     return out;
   }
@@ -599,6 +617,7 @@
     add(s.c ? s.c.length : 0, s.c && s.c.length > 1 ? 'recipes make it' : 'Crafted', '/assets/ui/profession.png', 'hd-get');
     add(s.wd ? 1 : s.dn || 0, s.wd ? 'World drop' : (s.dn || 0) > 1 ? 'monsters drop it' : 'Drops', '/assets/ui/skull.webp', 'hd-get');
     if (s.v && !(s.vn <= s.v.length && s.v.every(atFaire))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
+    add(s.f ? 1 : 0, 'You can fish it', '/assets/ui/p-fishing.webp', 'hd-get');
     add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');
     add(u.rn || 0, (u.rn || 0) > 1 ? 'recipes use it' : 'A recipe uses it', '/assets/ui/profession.png', 'hd-use');

@@ -4292,9 +4292,15 @@ print(json.dumps([
     for (const [q, want] of [['enchanting', '/profession-leveling/#enchanting'], ['price', '/auction-house/'], ['ubrs', '/dungeons/#upper-blackrock-spire'], ['dm', '/dungeons/#the-deadmines'], ['addon', '/setup/']]) {
       await pg.fill('.ws-search input', q); await until(pg, async () => (await first()) === want, 6000); const f = await first();
       f === want ? ok('search', '/gear-upgrades/', `"${q}" finds ${want}`) : fail('search', '/gear-upgrades/', `top result for "${q}": ${f}, not ${want}`); }
+    // fish say where to fish for them (23 Dec: 13 of them, Raw Nightfin Snapper too, said "We don't know a source for this item yet")
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'fish_source.py'), '--check'], { encoding: 'utf8' }), P = {};
+      for (const [i, want] of [[13759, /Fished in 15\s*mostly midnight to 6 AM, server time.*Azshara\s*needs 205.*Maraudon(?!.*Moonglade).*Stratholme/], [13760, /mostly noon to 6 PM, server time/], [13755, /Catch chances come.*Fished in 5\s*fall and winter only.*Needs Fishing 205\. From 300 no fish gets away.*Azshara\s*10%/], [13889, /Fished in 8.*Needs Fishing 330.*Burning Steppes.*31%/], [6358, /The Barrens\s*any skill\s*15%/]]) {
+        await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get')), 8000);
+        P[i] = want.test(await pg.evaluate(() => { const t = document.body.textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
+      g.status === 0 && Object.values(P).every(Boolean) ? ok('search', '/item/', 'fish say where, the Fishing it takes, the season and the time of day') : fail('search', '/item/', 'where fish are: ' + (g.stdout || g.stderr).trim().split('\n').pop() + ' ' + JSON.stringify(P)); }
     // dusts, essences and shards say what you disenchant for them (23 Dec: 21 of them said "We don't know a source for this item yet")
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'disenchant_source.py'), '--check'], { encoding: 'utf8' }), P = {};
-      for (const [i, want] of [[11175, /Green weapons.*item level 46–50.*75%.*Made from.*Lesser Nether Essence.*3 give 1/], [20725, /Purple gear.*item level 61 and up.*100%/], [274030, /Hyjal Summit or Barrow Deeps.*What it's for/]]) {
+      for (const [i, want] of [[11175, /Green weapons.*item level 46–50.*75%.*Made from.*Lesser Nether Essence.*3 give 1/], [20725, /Purple gear.*item level 61 and up.*100%/], [274030, /Hyjal Summit or Barrow Deeps.*What it's for/], [15409, /Made from.*Deeprock Salt.*with a Salt Shaker/]]) {
         await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get')), 8000);
         P[i] = want.test(await pg.evaluate(() => { const t = document.body.textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
       g.status || Object.values(P).includes(false) ? fail('search', '/item/', 'disenchanting: ' + JSON.stringify(P) + ' ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/', 'dusts, essences and shards: what you disenchant for them, as Profession leveling counts it'); }
