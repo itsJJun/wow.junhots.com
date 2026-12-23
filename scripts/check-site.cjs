@@ -1386,26 +1386,28 @@ print(json.dumps([
   {
     const now = Math.floor(Date.now() / 1000), day = Math.floor((now - 1577836800) / 86400), D = JSON.parse(fs.readFileSync(path.join(ROOT, 'farm-finder/data/mobs.json'), 'utf8'));
     const open = D.m.filter(m => !(m[9] & 4) && !D.z[m[4]][2] && m[6] === 0), many = open.find(m => m[5] > 9 && m[7].some(d => d[0] === 2589)), one = open.find(m => m[1] === 'Ruklar the Trapper');
-    const hist = (id, up, p, reg) => 'h,' + id + ',' + [5, 4, 3, 2, 1, 0].map(k => [day - k, p, p, up, 0, 0, 5].concat(k || !reg ? [] : [reg, reg]).join(':')).join(';');
+    const hist = (id, up, p, reg, sold = 5) => 'h,' + id + ',' + [5, 4, 3, 2, 1, 0].map(k => [day - k, p, p, up, 0, 0, sold].concat(k || !reg ? [] : [reg, reg]).join(':')).join(';');
     const run = async reg => {
       const pg = await newPage();
-      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,4', 'i,2589,20,25000,400', 'i,4656,50100,1,1', 'i,2592,60,9000,200', 'i,16252,4000000,20,20'].join('\n') }));
-      await pg.route(/\/api\/blizhs?[?/]/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,3', hist(2589, 25000, 20, 24), hist(4656, 1, 50100, reg), hist(2592, 9000, 60, 70), hist(16252, 20, 4000000, 4000000)].join('\n') }));
+      await pg.route(/\/api\/bliz\?/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,5', 'i,3335,36100,20,20', 'i,2589,20,25000,400', 'i,4656,50100,1,1', 'i,2592,60,9000,200', 'i,16252,4000000,20,20'].join('\n') }));
+      await pg.route(/\/api\/blizhs?[?/]/, r => r.fulfill({ status: 200, body: ['#' + now + ',113,4', hist(3335, 20, 36100, 36100, 1), hist(2589, 25000, 20, 24), hist(4656, 1, 50100, reg), hist(2592, 9000, 60, 70), hist(16252, 20, 4000000, 4000000)].join('\n') }));
       await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /Prices:/.test(document.getElementById('src').textContent)), 15000);
       const look = () => pg.evaluate(() => { const R = [...document.querySelectorAll('#rows tr.mob')], b = document.querySelector('#answer b'); return { ans: document.getElementById('answer').textContent.trim(), pick: b && b.textContent, first: R[0] && R[0].querySelector('.mn').textContent, pk: R[0] && R[0].querySelector('td.pk .coin').textContent.replace(/\s+/g, ' '), line: document.getElementById('answer').getBoundingClientRect().height < 30, luck: R.slice(0, 20).filter(e => e.querySelector('.luck')).length }; });
       const a0 = await look();
       await pg.fill('#q', 'Scarlet Spellbinder'); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length === 1), 4000);
       const note = await pg.evaluate(() => { const e = document.querySelector('#rows .luck'); return e ? e.textContent + ': ' + e.title : ''; });
+      await pg.fill('#q', 'Tirisfal Farmhand'); await until(pg, () => pg.evaluate(() => /Farmhand/.test(document.querySelector('#rows tr.mob').textContent)), 4000);
+      const few = await pg.evaluate(() => { const e = document.querySelector('#rows .luck'); return e ? e.textContent + ': ' + e.title : ''; });   // a thing one person a day buys is no steady gold
       await pg.fill('#q', 'Ruklar'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows .empty')), 4000); const off = await pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length);
       await pg.click('#chips [data-c="rare"]'); await until(pg, () => pg.evaluate(() => !!document.querySelector('#rows tr.mob')), 4000);
       const tag = await pg.evaluate(() => (document.querySelector('#rows tr.mob .tag') || {}).textContent || ''); await pg.click('#rows tr.mob');
       const how = await pg.evaluate(() => [...document.querySelectorAll('tr.det .yt tbody tr')].filter(t => /Small Pumpkin/.test(t.textContent)).map(t => t.cells[1].innerText.replace(/\s+/g, ' '))[0] || '');
       await pg.fill('#q', ''); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length > 20), 4000); const a1 = await look();
-      await pg.context().close(); return { a0, a1, note, off, tag, how };
+      await pg.context().close(); return { a0, a1, note, few, off, tag, how };
     };
     const [a, b] = await Promise.all([run(14), run(0)]);
     const same = o => !!o.pick && o.pick === o.first && o.ans.replace(/\s+/g, ' ').includes(o.pk);
-    many && one && one[5] === 1 && [a, b].every(x => same(x.a0) && same(x.a1) && /^Best steady gold at level /.test(x.a0.ans) && /^Most gold at level .*rares included/.test(x.a1.ans) && !x.a0.luck && !/Ruklar|Spellbinder/.test(x.a0.ans)) && /^mostly one rare drop: .*Crusader.*0\.75%, about 1 in 133 kills/.test(a.note) && a.a0.line && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
+    many && one && one[5] === 1 && [a, b].every(x => same(x.a0) && same(x.a1) && /^Best steady gold at level /.test(x.a0.ans) && /^Most gold at level .*rares included/.test(x.a1.ans) && !x.a0.luck && !/Ruklar|Spellbinder/.test(x.a0.ans)) && /^mostly one rare drop: .*Crusader.*0\.75%, about 1 in 133 kills/.test(a.note) && /^mostly one thing few buy: Farmer's Broom: about [\d.]+ sold a day, you loot about 5 an hour/.test(a.few) && a.a0.line && !a.off && a.tag === 'one spot' && /^13c? c? ?price on all realms|^13 ?c price on all realms/.test(a.how) && /too few on the AH/.test(b.how)
       ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; "${a.a0.ans}" is the first row, and with Rares "${a.a1.ans}"; Scarlet Spellbinder says "${a.note.split(':')[0]}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 900));
   }
 
@@ -2816,6 +2818,10 @@ print(json.dumps([
     eq('new post', [v.days.map(x => x.d), v.cls.Hunter[0], v.cls.Warlock[0]], [['2027-01-02', '2026-12-31'], '2026-12-31', '2027-01-02']);
     eq('news list', N.findPost('<a href="/news/30/hotfixes-january-2-2027"><a href="/news/20/wow-forever-hotfixes-january-2-2027"><a href="/news/40/wow-forever-raids-now-live"><a href="/en-us/news/10/wow-forever-hotfixes-december-1-2026">'), 'https://worldofwarcraft.blizzard.com/en-us/news/20');
     bad.length ? fail('notes', 'src/notes.js', bad.join(' | ')) : ok('notes', 'src/notes.js', 'days, areas, names and counts right; a page that looks wrong is refused; a new post keeps the days before it');
+    // a picture for every name (23 Dec, Jun: "can we have icon indicator there as well"): all areas Blizzard used so far have their own, a new one gets the note
+    { const A = ['Quests', 'Items', 'Dungeons', 'Dungeons and Raids', 'Professions', 'Enemies and NPCs', 'Player versus Player', 'Races', 'Camping', 'World', 'User Interface', 'Items and Spells', 'Enemies', 'Stranglethorn Fishing Extravaganza', 'Spells', 'Mounts', 'Holidays', 'Riding', 'Rewards', 'Races and Reputations', 'NPCs', 'Legacy System', 'Customer Support'];
+      const all = A.concat(N.CLASSES), none = N.iconOf('Something new'), gone = all.concat('Something new').filter(a => !fs.existsSync(path.join(ROOT, N.iconOf(a)))), plain = all.filter(a => N.iconOf(a) === none);
+      gone.length || plain.length ? fail('notes', 'src/notes.js', `no picture for ${gone.concat(plain).join(', ')}`) : ok('notes', 'src/notes.js', `${all.length} names have their own icon, a new one gets the note`); }
     const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), kept = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'notes.json'), 'utf8'));
     !/ws-latest|Latest updates/.test(home) && home.includes(kept.html) && kept.html === N.renderNotes(kept.notes) ? ok('notes', '/', 'built with the newest saved notes, no website updates on Home')
       : fail('notes', '/', 'Home does not carry public/data/notes.json as src/notes.js draws it (run scripts/notes_snapshot.mjs, then build_site.py), or our own updates are back');
@@ -2839,8 +2845,8 @@ print(json.dumps([
       const cls = hu.rows[0] === 'Hunter 31 Dec: Fixed: Test.' && hu.rows.length === 5 && hu.rows[1] === 'Mage 2 Jan: Test one.' && no.rows.length === 5 && no.rows[0] === 'Mage 2 Jan: Test one.' && no.rows[1] === 'Warlock 2 Jan: Test.';
       // everything lines up: every name at one edge, every date at one (desktop), every text at one, "Earlier" in the name column; a text cut on a phone ends at a word
       const line = await pg.evaluate(() => { const L = q => [...new Set([...document.querySelectorAll('.ws-pn ' + q)].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().left)))];
-        return { nm: L('.nm'), h: L('.ws-pnh h2'), day: L('.nm time'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
-      const lined = line.nm.length === 1 && line.tx.length === 1 && (w < 600 || line.day.length === 1) && line.e[0] === line.nm[0] && line.h[0] === line.nm[0] && (w < 600 || line.a === line.tx[0]) && !line.cut;
+        return { ic: L('.ws-pnr img'), no: [...document.querySelectorAll('.ws-pnr')].filter(e => !e.querySelector('img')).length, nm: L('.nm'), h: L('.ws-pnh h2'), day: L('.nm time'), tx: L('.tx'), e: L('.ws-pne > span'), a: L('.ws-pne a')[0], cut: [...document.querySelectorAll('.ws-pn .tx')].filter(e => e.getClientRects().length && e.scrollHeight > e.clientHeight + 2).length }; });
+      const lined = line.nm.length === 1 && line.tx.length === 1 && (w < 600 || line.day.length === 1) && line.e[0] === line.nm[0] && line.ic.length === 1 && !line.no && line.h[0] === line.ic[0] && line.nm[0] === line.ic[0] + 40 && (w < 600 || line.a === line.tx[0]) && !line.cut;
       // not read for days: Home says when it was
       read = '2026-01-05'; await pg.reload({ waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => /last read 5 Jan$/.test(document.querySelector('.ws-pnh span').textContent)), 5000);
       const stale = (await see()).head;
@@ -2962,7 +2968,7 @@ print(json.dumps([
     !tip.hid && tip.n === ids0.length && own >= 2 && o.n === 0 ? ok('rares', '/rares/?z=1413', `a bubble of ${ids0.length} lists them on hover; a click zooms in (${own} own pins)`) : fail('rares', '/rares/?z=1413', JSON.stringify({ tip, own, o }).slice(0, 300));
     pg.errs.length ? fail('rares', '/rares/', pg.errs.join(' | ')) : ok('rares', '/rares/', 'no script errors');
     // your level (My character 57): Durotar's rares give no XP, so they fade, and the key says why
-    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ level: 57 })));
+    await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'MAGE', level: 57 })));
     await pg.goto(BASE + 'rares/?z=1411', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
     const lo = await pg.evaluate(() => ({ rows: document.querySelectorAll('.rr-r').length, lo: document.querySelectorAll('.rr-r.lo').length, pins: document.querySelectorAll('.rr-pin.lo, .rr-cl.lo').length, key: (document.querySelector('.rr-key') || {}).textContent }));
     await pg.goto(BASE + 'rares/?z=1452', { waitUntil: 'load' }); await until(pg, async () => (await st()).rows > 0, 10000);
@@ -4601,6 +4607,59 @@ print(json.dumps([
     a.c.level === 60 && a.c.cls === 'WARLOCK' ? ok('mylevel', '/', 'a blank save keeps level 60') : fail('mylevel', '/', 'blank save changed My character: ' + JSON.stringify(a.c));
     pg.errs.length ? fail('mylevel', '/', pg.errs.join(' | ')) : ok('mylevel', '/', 'no script errors');
     await pg.context().close();
+    // the class guides follow your character: a Human Warrior got the Horde side, and a level looked at once beat your own level for
+    // good; looking ahead on the Warlock guide or the Demon trainer (or a link to level 25) changed My character for every page (23 Dec)
+    const g = await newPage(), bad = [], C = (o, ls) => g.evaluate(([o, ls]) => { localStorage.setItem('wf-char', JSON.stringify(o)); for (const k in ls || {}) localStorage.setItem(k, ls[k]); }, [o, ls]);
+    const HW = { cls: 'WARRIOR', spec: 'arms', race: 1, level: 60 }, lvAt = '#cgLv, #lvlNum, #lv';
+    const at = async u => { await g.goto(BASE + u, { waitUntil: 'load' }); await until(g, () => g.evaluate(q => !!(document.querySelector(q) || {}).value, lvAt)); return g.evaluate(q => (((document.querySelector('[data-fac][aria-pressed="true"]') || {}).textContent || '') + ' ' + document.querySelector(q).value).trim(), lvAt); };
+    const is = async (what, u, want) => { const got = await at(u); if (got !== want) bad.push(what + ': ' + got + ', not ' + want); };
+    await g.goto(BASE + 'about/', { waitUntil: 'load' }); await C(HW, { 'cg.fac': 'H', 'cg.warrior.lv': '20' });
+    await is('Human Warrior 60', 'warrior-guide/', 'Alliance 60');
+    await g.locator('[data-fac="H"]').click(); await g.fill('#cgLv', '30'); await g.press('#cgLv', 'Tab');
+    await is('the side and level picked by hand', 'warrior-guide/', 'Horde 30');
+    await C({ ...HW, level: 58 }); await is('a new level', 'warrior-guide/', 'Horde 58');
+    await C(HW); await is('a link to level 25', 'warlock-guide/?l=25', '25');
+    if (await g.evaluate(() => WFCHAR.get().level) !== 60) bad.push('the Warlock guide changed My character');
+    await C({ cls: 'WARLOCK', race: 2, level: 42 }); await is('Warlock 42', 'warlock-guide/', '42'); await g.locator('#plus').click(); await is('the slider moved to 43', 'warlock-guide/', '43');
+    await is('Warlock 42', 'demon-trainer/', '42'); await g.locator('#up').click(); await is('43 picked', 'demon-trainer/', '43');
+    if (await g.evaluate(() => WFCHAR.get().level) !== 42) bad.push('the Demon trainer changed My character');
+    // Dungeons opens on the one that fits your level best (level 60 got Sunken Temple, 50-60)
+    await g.evaluate(() => localStorage.removeItem('dg.last')); await C(HW); await g.goto(BASE + 'dungeons/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!localStorage.getItem('dg.last')));
+    const dl = await g.evaluate(async () => { const d = (await (await fetch('/dungeons/data/dungeons.json')).json()).d.find(x => x.s === localStorage.getItem('dg.last')); return d && [d.n, d.lv[0], d.lv[1]]; });
+    if (!dl || dl[1] < 55) bad.push('level 60 opens on ' + JSON.stringify(dl));
+    // Rares never opens on the other side's own lands (a level 11 Night Elf got Tirisfal Glades); the census says "top level", not "0.0% are higher"
+    for (const [race, off] of [[4, /Tirisfal|Durotar|Mulgore|Barrens|Silverpine/], [2, /Elwynn|Dun Morogh|Teldrassil|Darkshore|Westfall|Loch Modan/]]) for (const lv of [6, 11, 16]) {
+      await C({ cls: 'HUNTER', race, level: lv }); await g.goto(BASE + 'rares/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.rr-zsel select option:checked')));
+      const z = await g.evaluate(() => document.querySelector('.rr-zsel select option:checked').textContent); if (off.test(z) || (lv === 11 && !(race === 4 ? /^Teldrassil/ : /^Durotar/).test(z)) || (lv === 16 && !(race === 4 ? /^Darkshore/ : /^The Barrens/).test(z))) bad.push((race === 4 ? 'Night Elf ' : 'Orc ') + lv + ' opens on ' + z);
+    }
+    // whose prices: a page that asks for a house itself said "Horde auction house" above Alliance prices (Waylaid Crates, Recipes, Flips)
+    for (const [race, h, want] of [[1, '', /^Alliance auction house/], [2, '', /^Horde auction house/], [1, 'us-116', /^neutral auction house/]]) for (const u of ['waylaid-crates/', 'recipe/16729', 'vendor-flips/']) {
+      await C({ cls: 'WARRIOR', race, level: 60 }, { 'ws.house': h, 'ws.houseBy': h ? 'pick' : '', 'ws.site': '' }); await g.goto(BASE + u, { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!window.wsSiteName));
+      const n = await g.evaluate(() => wsSiteName()); if (!want.test(n)) bad.push('/' + u + ' names the ' + n + ' for race ' + race + ' ' + h);
+    }
+    await C(HW, { 'ws.house': '', 'ws.houseBy': '', 'ws.site': '' });
+    // a tool is for every class (Mining Pick: "Hunters can't use Miscellaneous"), a wand still isn't a Warrior's
+    for (const [id, want] of [[2901, /a tool, every class/], [6256, /a tool, every class/], [5069, /can't use Wands/]]) {
+      await g.goto(BASE + 'item/' + id, { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.hd-up'))); const t = await g.evaluate(() => (document.querySelector('.hd-up') || {}).textContent || ''); if (!want.test(t)) bad.push('item ' + id + ' for a Warrior: ' + t);
+    }
+    // a list of vendors too long for the page keeps some of each side (Mining Pick, 138 vendors: all 20 on the page were the Alliance's)
+    { const D = path.join(ROOT, 'item', 'data'), one = []; let n = 0;
+      for (const f of fs.readdirSync(D).filter(f => /^i\d\d\.json$/.test(f))) for (const [id, x] of Object.entries(JSON.parse(fs.readFileSync(path.join(D, f))))) { const s = x.src || {}; if (!s.v || !(s.vn > s.v.length)) continue; n++; if (!['A', 'H'].every(k => s.v.filter(r => r[5] === k).length >= 3)) one.push(x.n); }
+      if (n < 100 || one.length) bad.push(n + ' long vendor lists, one side only: ' + one.slice(0, 5).join(', ')); }
+    // Priest spells never asks a Warrior with a file or class picked to load one
+    await g.goto(BASE + 'class-spells/?c=priest', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.cs-you')));
+    if (await g.evaluate(() => /Load/.test(document.querySelector('.cs-you').textContent))) bad.push('Priest spells asks a Warrior for the game files');
+    // a mistyped tab in a link opened an empty guide, and a link to another tab of the same guide did nothing
+    await g.goto(BASE + 'warrior-guide/#foo', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('[data-tab]')));
+    const tab = () => g.evaluate(() => (document.querySelector('[data-tab][aria-selected="true"]') || { dataset: {} }).dataset.tab), t1 = await tab(); await g.evaluate(() => { location.hash = 'gear'; }); await until(g, async () => (await tab()) === 'gear', 3000);
+    if (t1 !== 'now' || (await tab()) !== 'gear') bad.push('guide tabs: ' + t1 + ', then ' + (await tab()));
+    // Gear upgrades: two one-handers are one card, whichever hand each is in (pairs come up once prices are in: 'Site is live' sees them)
+    await g.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 15000);
+    const two = await g.evaluate(() => [...document.querySelectorAll('#toplist .trow')].map(e => [...e.querySelectorAll('.nm:first-child .pn')].map(x => x.textContent.trim()).sort().join('+') || e.querySelector('.nm').textContent));
+    if (new Set(two).size !== two.length) bad.push('top cards: ' + two.join(' | '));
+    bad.length ? fail('mylevel', 'class guides', bad.join('; ')) : ok('mylevel', 'class guides', `your side and level, a hand pick stays until you level, My character never changes; level 60 opens ${dl[0]}; one card a weapon pair`);
+    g.errs.length ? fail('mylevel', 'class guides', g.errs.join(' | ')) : 0;
+    await g.context().close();
   }
 
   // ---- transmog: Home's 3D character wears the transmog jj Snapshot 1.19 saves (21 Dec, Jun: "follow the transmog") ----
@@ -4740,13 +4799,14 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const last = T.map(t => { const c = [...t.children], y = c[c.length - 1].getBoundingClientRect().top; return c.filter(e => e.getBoundingClientRect().top === y).length; });
         return { scene: q('.ws-scene-art').style.backgroundImage, motes: document.querySelectorAll('.ws-motes i').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
           left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], three: [L(T[1].children[1]), L(document.querySelectorAll('.ws-start .ws-card')[1]) + 12], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
+          names: ['.ws-pn', '.ws-now'].map(x => L([...q(x).querySelectorAll('.ws-pnr b, .ws-nr b')].find(e => e.offsetWidth)) - L(q(x))),   // (both lists' names start equally far in, on phones too)
           beside: L(q('.ws-now')) > L(q('.ws-pn')) + 9, heads: ['.ws-pn', '.ws-now'].map(x => Math.round(q(x + ' .ws-pnh').getBoundingClientRect().height)), rows: T.map(t => { const y = {}; for (const e of t.children) { const k = Math.round(e.getBoundingClientRect().top); y[k] = (y[k] || 0) + 1; } return new Set(Object.values(y)).size; }),
           cut: [...document.querySelectorAll('.ws-tc b, .ws-tc small, .ws-tc em, .ws-pnr b')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), title: q('.ws-h').textContent, chg: !!q('.ws-lead .ws-chg') }; });
       const same = v => v.every(x => Math.abs(x - v[0]) <= 1);
       s.h === 'Prices on the move' && !s.old && s.r.join('|') === 'Test 5 +60%|Test 1 −40%|Test 7 +30%|Test 2 +25%|Test 8 −15%|Test 3 +12%' && /paladin-retribution/.test(a.scene) && a.motes <= 14 && !a.wide
         ? ok('alive', '/', `${w}px: picked class's scene, the six that moved most (${s.r.join(', ')})`) : fail('alive', '/', `${w}px: ${JSON.stringify({ s, a })}`);
       // beside each other: both lists start and end together, on the cards' lines; ten cards are five a row only where the words fit
-      same([a.top, ...a.left]) && same(a.right) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
+      same([a.top, ...a.left]) && same(a.right) && same(a.names) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
         ? ok('alive', '/', `${w}px: title, columns and cards share their edges, both headings one height, full rows, no cut words`) : fail('alive', '/', `${w}px, not aligned: ${JSON.stringify(a)}`);
       if (w === 1280) {
         await pg.click('.ws-lead .ws-chg'); const b = await pg.evaluate(() => [document.querySelector('.ws-h').textContent, (document.querySelector('.ws-pick:not([hidden]) [data-l]') || {}).value, !!document.querySelector('.ws-chg')]);
@@ -4803,6 +4863,64 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     s1.equals(s2) ? ok('alive', '/', 'reduced motion: the page and the character stand still') : fail('alive', '/', 'reduced motion: something still moves');
     pg.errs.length || pg.missing.length ? fail('alive', '/', pg.errs.concat(pg.missing).join(' | ')) : ok('alive', '/', 'no script errors, no missing files');
     await pg.context().close();
+
+    // nothing of the character is ever cut off (23 Dec, Jun: "the model kinda cuts off", a male orc's scythe): every body with the
+    // two longest weapons turned all the way round, and through every emote; read from the drawn picture, on a clock of our own
+    {
+      const run = async (rs, item, moves, [w, h, col]) => { const q = await newPage(); await q.setViewportSize({ width: 700, height: 600 });
+        await q.addInitScript(() => { let T = 1000, k = []; performance.now = () => T; window.requestAnimationFrame = f => k.push(f); window.__step = ms => { T += ms; const x = k; k = []; x.forEach(f => f(T)); }; });
+        await q.route('**/blank-c3', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"><script src="/assets/char/char3d.js"></script>' }));
+        await q.goto(BASE + 'blank-c3', { waitUntil: 'load' });
+        const r = await q.evaluate(async ([rs, item, moves, w, h, col]) => {
+          const box = document.createElement('div'), cv = document.createElement('canvas'); box.style.cssText = `width:${col / 2}px;height:${h / 2}px;margin-left:100px`; cv.style.cssText = `display:block;width:${w / 2}px;height:${h / 2}px;margin-left:${(col - w) / 4}px`; box.append(cv); document.body.append(box);
+          const c = window.WFChar3D.mount(cv, '/assets/char/'); if (!c) return { no: 1 };
+          c.set({ race: +rs.split('-')[0], sex: +rs.split('-')[1], gear: [{ item: 9850 }, { item, slot: 'main' }] }); c.live({ head: () => 0.045 });
+          for (let i = 0; i < 400 && !c.ready(); i++) await new Promise(r => setTimeout(r, 25));
+          const t = document.createElement('canvas'), x = t.getContext('2d', { willReadFrequently: true }), out = { cut: {}, col: 0, body: 0 };
+          const look = (tag, side) => { const W = t.width = cv.width, H = t.height = cv.height; x.drawImage(cv, 0, 0); const d = x.getImageData(0, 0, W, H).data; let l = W, r = 0, a = H, b = 0;
+            for (let i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 40) { const X = n % W, Y = (n / W) | 0; if (X < l) l = X; if (X > r) r = X; if (Y < a) a = Y; if (Y > b) b = Y; }
+            if (!l || !a || r >= W - 1 || b >= H - 1 || b < a) out.cut[tag] = (out.cut[tag] || 0) + 1; if (side && (l < (w - col) / 4 - 2 || r > (w + col) / 4 + 2)) out.col++; };
+          __step(16); __step(16); const v = n => parseFloat(cv.style.getPropertyValue(n)); out.body = Math.round(2 * (v('--fy') - v('--by')));
+          for (let i = 0; i < 12; i++) { c.setYaw(i * Math.PI / 6); __step(100); look('turned', true); } c.setYaw(0.25);
+          for (const e of moves) { const p = c.play(e); if (!await p) { out.cut[e + ' did not play'] = 1; continue; } __step(16); for (let i = 0; i < 45; i++) { __step(90); look(e); } }
+          return out;
+        }, [rs, item, moves, w, h, col]).catch(e => ({ err: e.message.slice(0, 80) }));
+        await q.context().close(); return r; };
+      const bodies = fs.readdirSync(path.join(ROOT, 'assets', 'char', 'b')).filter(f => /^\d+-\d\.json$/.test(f)).map(f => f.slice(0, -5)), jobs = [], bad = [], small = [];
+      for (const b of bodies) { jobs.push([b, 20536, [], [597, 522, 397]], [b, 11809, [], [359, 522, 311]]); }   // (a big window, a small one)
+      for (const b of ['2-0', '7-0', '6-0', '4-0']) jobs.push([b, 20536, ['wave', 'cheer', 'flex', 'laugh', 'roar', 'salute', 'dance'], [597, 522, 397]]);
+      jobs.push(['4-1', 20536, ['cheer'], [271, 522, 223]], ['2-0', 11809, ['cheer', 'dance'], [597, 522, 397]], ['2-0', 20536, ['cheer', 'dance'], [390, 350, 390]]);
+      const n = jobs.length;
+      await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) { const j = jobs.shift(), r = await run(...j); if (r.no || r.err || r.col || Object.keys(r.cut).length) bad.push(j[0] + ' with ' + j[1] + ', ' + j[3][0] + 'px: ' + JSON.stringify(r)); else if (r.body < 35) small.push(j[0] + ' ' + r.body + '%'); } }));
+      !bad.length && !small.length ? ok('alive', 'char3d.js', `${n} looks: the longest weapons stay in the picture on all ${bodies.length} bodies, turned all the way round and through every emote`)
+        : fail('alive', 'char3d.js', 'the character is cut off or too small: ' + bad.slice(0, 4).concat(small).join(' | '));
+      // and the picture itself lies on the page: not above its top edge, not under the side panel, and the character clear of the title
+      const M0 = path.join(TMP, 'alive0', 'GearSnapshot.lua'); fs.mkdirSync(path.dirname(M0)); fs.writeFileSync(M0, fs.readFileSync(AL, 'utf8').replace('["sex"] = 3,\n', ''));
+      pg = await open(1905, 1000); await pg.goto(BASE, { waitUntil: 'load' }); await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; });
+      await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), M0); await until(pg, async () => /Loaded|blank|empty/i.test(await toastText(pg))); await pg.keyboard.press('Escape');
+      const off = [];
+      for (const w of [2560, 1905, 1440, 1280, 1001, 1000, 390, 320]) { await pg.setViewportSize({ width: w, height: 900 }); await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForTimeout(200);
+        const g = await pg.evaluate(() => { const R = q => document.querySelector(q).getBoundingClientRect(), c = R('.ws-top-char canvas'), b = R('.ws-top-char'), s = document.querySelector('.ws-side'), side = s && s.getClientRects().length && getComputedStyle(s).visibility !== 'hidden' ? R('.ws-side').right : 0; return { top: c.top, l: c.left - Math.max(0, side), r: innerWidth - c.right, col: b.right - R('.ws-h').left }; });
+        if (g.top < -0.5 || g.l < -0.5 || g.r < -0.5 || (w > 1000 && g.col > 0)) off.push(w + 'px ' + JSON.stringify(g)); }
+      off.length ? fail('alive', '/', 'the character\'s picture is partly off the page: ' + off.join(' | ')) : ok('alive', '/', 'the character\'s picture lies whole on the page, 320 to 2560 px');
+      // a file from before jj Snapshot 1.20 doesn't say which body you have (23 Dec, Jun saw a male orc): the page says so and helps; a newer file takes that away
+      const tag = () => pg.evaluate(() => document.querySelector('.ws-tag').innerText);
+      await until(pg, async () => /^Not how you look/.test(await tag())); const t0 = await tag(); await pg.locator('.ws-tag a').click(); const pop = await pg.evaluate(() => !document.querySelector('#wsPop').hidden);
+      await pg.keyboard.press('Escape'); await openMenu(pg); await pg.locator('#wsPop details.ws-single').evaluate(d => { d.open = true; }); await clearToast(pg); await choose(pg, pg.locator('#wsPop label:has([data-ws-kind="snap"])'), AL);
+      await until(pg, async () => /^Drag to turn/.test(await tag())); const t1 = await tag();
+      /^Not how you look\? Load your game files again$/.test(t0) && pop && /^Drag to turn/.test(t1) ? ok('alive', '/', 'an old file without your body type says so, one click to load again') : fail('alive', '/', 'old file: ' + JSON.stringify({ t0, pop, t1 }));
+      await pg.context().close();
+      // a linked folder with a newer file: the wrong character of the old file is never drawn
+      pg = await newPage(); await pg.goto(BASE, { waitUntil: 'load' }); await pg.waitForTimeout(1000); const drawn = []; pg.on('request', r => { const m = /\/char\/b\/(\d+-\d)\.json/.exec(r.url()); if (m) drawn.push(m[1]); });
+      await pg.evaluate(async ([o, n]) => { const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('WTF', { create: true }); let d = root; for (const x of ['Account', 'TEST', 'Realm', 'Testchar', 'SavedVariables']) d = await d.getDirectoryHandle(x, { create: true });
+        const w = await (await d.getFileHandle('GearSnapshot.lua', { create: true })).createWritable(); await w.write(n); await w.close();
+        await new Promise((res, rej) => { const r = indexedDB.open('ws-files', 1); r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'key' }); r.onsuccess = () => { const u = new TextEncoder().encode(o), t = r.result.transaction('files', 'readwrite'), f = t.objectStore('files');
+          f.put({ key: 'dir', handle: root, name: 'WTF' }); f.put({ key: 'snap', name: 'GearSnapshot.lua', at: 1, mod: 1, size: u.length, data: u.buffer }); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = rej; }; });
+        localStorage.setItem('ws.dir', 'WTF'); localStorage.setItem('ws.files', JSON.stringify({ snap: { name: 'GearSnapshot.lua', at: 1, mod: 1, size: o.length } })); }, [fs.readFileSync(M0, 'utf8'), fs.readFileSync(AL, 'utf8')]);
+      await pg.reload({ waitUntil: 'load' }); await until(pg, async () => drawn.length > 0, 12000); await pg.waitForTimeout(800);
+      drawn.join() === '2-1' ? ok('alive', '/', 'a linked folder with a newer file: only the right character shows') : fail('alive', '/', 'linked folder: bodies drawn ' + (drawn.join() || 'none') + ', not only 2-1');
+      await pg.context().close();
+    }
   }
 
   // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's leveling tiles in one strip (8 Dec, Jun) ----

@@ -2091,7 +2091,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   }
   function avail(c) { return obtainLv(c) <= +S.level + +S.ahead; }
   // one card per item: the same name and gain is the same item (Precision Bow is both a quest reward and an AH item)
-  const cardKey = (c, g) => c.n + "|" + g.toFixed(2);
+  // (and two one-handers are the same pair whichever hand each is in)
+  const cardKey = (c, g) => c.pair ? c.pair.filter(Boolean).map(x => x.n).sort().join(" + ") : c.n + "|" + g.toFixed(2);
   const tailor = () => +S.skill.tailoring > 0;
 
   // ---------- planner: pick a Tailoring target, then per slot the option with the best value ----------

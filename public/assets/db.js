@@ -373,6 +373,7 @@
     if (x.c === 4 && x.s >= 1 && x.s <= 4 && x.inv !== 16) {
       var mx = +(W.aprof[me.cid] || 4); if (x.s > mx) return { no: CNAME[me.cid] + 's can\'t wear ' + ARMOR[x.s] + '.' };
     }
+    if (x.c === 2 && (x.s === 14 || x.s === 20)) return { nost: 1, tool: 1 };   // a Mining Pick or a Fishing Pole asks for no weapon skill (it said "Hunters can't use Miscellaneous")
     if (x.c === 2 && W.wprof[me.cid] && W.wprof[me.cid].indexOf(x.s) < 0) return { no: CNAME[me.cid] + 's can\'t use ' + esc(x.ty) + '.' };
     var G = WSGEAR;
     if (x.c === 4 && x.s === 6 && !G.SHIELD_USERS[me.cid]) return { no: CNAME[me.cid] + 's can\'t use shields.' };
@@ -427,7 +428,7 @@
     if (GAME && !WORN) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Checking what you wear…</p></div>';
     var J = judge(x, W, GAME ? WORN : null, me);
     if (J.no) return no(J.no);
-    if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">Not rated: no stats for this one in our gear data.</p></div>';
+    if (J.nost) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q">' + (J.tool ? 'Not rated: a tool, every class can hold it.' : 'Not rated: no stats for this one in our gear data.') + '</p></div>';
     var later = J.c && J.c.level ? ' <span class="hd-lv">at level ' + J.c.level + '</span>' : '';
     if (!GAME) return '<div class="hd-up">' + head + '<p class="hd-who">' + who + '</p><p class="hq-q"><button type="button" class="hd-load" data-ws-open-files>Load your game files</button> to see if it beats what you wear.</p></div>';
     if (J.two) return no('<span>Goes beside a one-hander. You hold a two-hander, <a href="' + iurl(J.vs.e.id, J.vs.e.sl) + '">' + esc(J.vs.e.n) + '</a>.</span>');
@@ -499,7 +500,8 @@
   }
   function sortFac(list, fi) {   // your faction's people first
     var me = myFac(); if (!me) return list;
-    return list.slice().sort(function (a, b) { var p = a[fi] && a[fi].indexOf(me) < 0 ? 1 : 0, q = b[fi] && b[fi].indexOf(me) < 0 ? 1 : 0; return p - q; });
+    var k = function (r) { var f = r[fi]; return f === me ? 0 : f && f.indexOf(me) < 0 ? 2 : 1; };   // then everybody's, then the other side's
+    return list.slice().sort(function (a, b) { return k(a) - k(b); });
   }
   // Three fish go by the clock too: El's Anglin' tables and Legacy WoW's count by six-hour blocks agree (Classic). Their one chance for the whole day would be wrong most of it: not shown
   var BY_CLOCK = { 13759: ['midnight to 6 AM', 'none from noon to 6 PM'], 13422: ['midnight to 6 AM', 'hardly any from noon to 6 PM'], 13760: ['noon to 6 PM', 'none from midnight to 6 AM'] };

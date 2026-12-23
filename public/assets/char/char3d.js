@@ -166,8 +166,8 @@
       return cache['m' + fid] || (cache['m' + fid] = part(dm || {}, 'm' + fid).then(function (ab) { return ab ? unpack(ab) : pack(base + 'm/' + fid + '.bin'); }).then(function (meta) {
         var ms = mesh(meta.part(0), 0, meta.nv, meta.ni, meta.q), M = vao(ms.P, ms.N, ms.T, ms.I, false);
         M.draws = meta.draws; M.fixed = {};
-        M.bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];   // its own box, so the camera can fit big shoulders, horns and weapons
-        for (var i = 0; i < ms.P.length; i += 3) for (var k = 0; k < 3; k++) { M.bb[k] = Math.min(M.bb[k], ms.P[i + k]); M.bb[3 + k] = Math.max(M.bb[3 + k], ms.P[i + k]); }
+        var used = new Set(); meta.draws.forEach(function (d) { for (var i = d.start; i < d.start + d.count; i++) used.add(ms.I[i]); });
+        M.rim = []; rim(ms.P, Array.from(used)).forEach(function (v) { M.rim.push(ms.P[v * 3], ms.P[v * 3 + 1], ms.P[v * 3 + 2]); });   // its outermost points, so the camera can fit big shoulders, horns and weapons
         return Promise.all(meta.draws.map(function (d) {
           if (d.tex === 'i' || M.fixed[d.tex]) return null;
           M.fixed[d.tex] = true;
@@ -259,21 +259,12 @@
     }
     // clips played one after another (the dance has parts), each blending into the next
     function start(list) { LV.now = { list: list, i: 0, t: performance.now(), rs: body.rs, fit: reach(list) }; }
-    // how far these moves reach (joints that carry skin, 16 looks per clip): the camera steps back for a jump or wide arms, so
-    // nothing leaves the picture. -> [top, and per joint and look its x, y] ; read in frame()
+    // how far these moves reach: the camera steps back for a jump or wide arms, so nothing leaves the picture; read in frame()
     function reach(list) {
-      var B = body.meta.bones, S = body.S, T = new Float32Array(S.G.length), xy = [], top = -1e9;
-      if (!body.used) { var u = {}; for (var i = 0; i < S.BI.length; i++) if (S.BW[i]) u[S.BI[i]] = 1; body.used = Object.keys(u).map(Number); }
-      list.forEach(function (c) {
-        for (var n = 0; n < 16; n++) {
-          pose(B, 0, T, [{ c: c.bones, t: c.d * (n + 0.5) / 16, w: 1 }]);
-          body.used.forEach(function (b) {
-            var o = b * 12, v = B[b].v, p = [0, 1, 2].map(function (k) { return T[o + k] * v[0] + T[o + 3 + k] * v[1] + T[o + 6 + k] * v[2] + T[o + 9 + k]; });
-            xy.push(p[0], p[1]); top = Math.max(top, p[2]);
-          });
-        }
-      });
-      return { top: top, xy: xy };
+      var k = list.map(function (c) { return c.n + c.d; }).join(), F = (look.moves = look.moves || {})[k], T = new Float32Array(body.S.G.length); if (F) return F;
+      F = look.moves[k] = [];
+      list.forEach(function (c) { for (var n = 0, N = Math.min(120, Math.ceil(c.d / 45)); n < N; n++) { pose(body.meta.bones, 0, T, [{ c: c.bones, t: c.d * (n + 0.5) / N, w: 1 }]); spots(T, F); } });
+      F.look = look; return F;
     }
     function play(name) {
       if (!LV || !body) return Promise.resolve(false);
@@ -292,6 +283,7 @@
     }
     function live(opt) {
       if (opt && opt.rim) st.rim = opt.rim;
+      if (opt && opt.head) st.head = opt.head;
       if (LV) return;
       LV = { now: null, next: 0, idle: performance.now() + 9000, mx: null, my: 0, seen: 0, yaw: 0, pitch: 0, last: 0 };
       if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', function (e) { LV.mx = e.clientX; LV.my = e.clientY; LV.seen = performance.now(); }, { passive: true });
@@ -346,6 +338,60 @@
         gl.drawElements(gl.TRIANGLES, d.count, M.it, d.start * M.isz);
       });
     }
+    // ---- the view: nothing that is drawn may leave the picture (23 Dec, Jun: "the model kinda cuts off", a male orc's scythe) ----
+    // the outermost points of a cloud (indices v of P) in 26 directions
+    var DIRS = []; [-1, 0, 1].forEach(function (x) { [-1, 0, 1].forEach(function (y) { [-1, 0, 1].forEach(function (z) { if (x || y || z) { var l = Math.hypot(x, y, z); DIRS.push([x / l, y / l, z / l]); } }); }); });
+    function rim(P, v) {
+      var got = {};
+      DIRS.forEach(function (d) { var at = -1, m = -1e9; for (var i = 0; i < v.length; i++) { var o = v[i] * 3, q = P[o] * d[0] + P[o + 1] * d[1] + P[o + 2] * d[2]; if (q > m) { m = q; at = v[i]; } } if (at >= 0) got[at] = 1; });
+      return Object.keys(got).map(Number);
+    }
+    // the outermost skin points of each joint, for the parts this look shows
+    function skinRim() {
+      var S = body.S, by = {}, seen = new Uint8Array(body.meta.nv), out = [];
+      body.meta.draws.forEach(function (d) {
+        if (!look.on.has(d.geoset)) return;
+        for (var i = d.start; i < d.start + d.count; i++) { var v = body.idx[i]; if (seen[v]) continue; seen[v] = 1; var b = 0; for (var k = 1; k < 4; k++) if (S.BW[v * 4 + k] > S.BW[v * 4 + b]) b = k; b = S.BI[v * 4 + b]; (by[b] = by[b] || []).push(v); }
+      });
+      Object.keys(by).forEach(function (b) { out = out.concat(rim(S.P0, by[b])); });
+      return out;
+    }
+    // where they and everything worn are in pose G -> F gets x (to the front), y (to the side), z (up) per point
+    function spots(G, F) {
+      var S = body.S, V = look.rim || (look.rim = skinRim());
+      V.forEach(function (v) {
+        var x = 0, y = 0, z = 0, a = S.P0[v * 3], b = S.P0[v * 3 + 1], c = S.P0[v * 3 + 2];
+        for (var k = 0; k < 4; k++) { var w = S.BW[v * 4 + k] / 255; if (!w) continue; var o = S.BI[v * 4 + k] * 12; x += w * (G[o] * a + G[o + 3] * b + G[o + 6] * c + G[o + 9]); y += w * (G[o + 1] * a + G[o + 4] * b + G[o + 7] * c + G[o + 10]); z += w * (G[o + 2] * a + G[o + 5] * b + G[o + 8] * c + G[o + 11]); }
+        F.push(x, y, z);
+      });
+      look.parts.forEach(function (p) {
+        var m = partM(p, G), q = p.M.rim;
+        for (var i = 0; i < q.length; i += 3) F.push(m[0] * q[i] + m[4] * q[i + 1] + m[8] * q[i + 2] + m[12], m[1] * q[i] + m[5] * q[i + 1] + m[9] * q[i + 2] + m[13], m[2] * q[i] + m[6] * q[i + 1] + m[10] * q[i + 2] + m[14]);
+      });
+    }
+    // how far back the camera must be so every point stays inside: feet (height z0) at K of the half height, tz = tan(half
+    // angle), qx = the same for the half width, mt = how high of the half height; yaw undefined = however the character is turned
+    function back(F, z0, K, tz, qx, mt, yaw) {
+      var d = 0, low = 0, mb = 0.985, sx = Math.sqrt(1 + 1 / (qx * qx)), any = yaw === undefined, c = any ? 0 : Math.cos(yaw), s = any ? 0 : Math.sin(yaw);
+      for (var i = 0; i < F.length; i += 3) {
+        var x = F[i], y = F[i + 1], r = any ? Math.sqrt(x * x + y * y) : c * x - s * y;   // (how much nearer the camera it comes)
+        d = Math.max(d, any ? r * sx : Math.abs(c * y + s * x) / qx + r, (F[i + 2] - z0 + mt * r * tz) / ((mt - K) * tz)); low = Math.max(low, (z0 - F[i + 2] + mb * r * tz) / ((mb + K) * tz));
+      }
+      return [Math.max(d, low), low > d];
+    }
+    // the nearest such view -> [distance, K]. A very long weapon can reach below the feet: then the feet stand a little higher
+    function view(F, z0, K, tz, qx, mt, least, yaw) {
+      var b = back(F, z0, K, tz, qx, mt, yaw), best = [Math.max(least, b[0]), K];
+      for (var k = K + 0.03; b[1] && best[0] > least && k < -0.3; k += 0.03) { b = back(F, z0, k, tz, qx, mt, yaw); if (b[0] < best[0] * 0.985) best = [Math.max(least, b[0]), k]; }
+      return best;
+    }
+    // the same for a move, for the way the character faces now and a little to both sides (it can be turned meanwhile)
+    function viewMove(F, z0, K, tz, qx, least) {
+      var N = 24, at = Math.floor((st.yaw / (2 * Math.PI) - Math.floor(st.yaw / (2 * Math.PI))) * N), k = [K, qx, least].join(), v = [least, K];
+      if (F.k !== k) { F.k = k; F.v = []; }
+      for (var i = at - 1; i <= at + 2; i++) { var n = (i + N) % N, w = F.v[n] || (F.v[n] = view(F, z0, K, tz, qx, 0.92, least, n / N * 2 * Math.PI)); v = [Math.max(v[0], w[0]), Math.max(v[1], w[1])]; }
+      return v;
+    }
     // a worn model's matrix: its attachment point on the posed body
     function partM(p, G) {
       var A = body.meta.att[p.at], o = A[0] * 12, m = ID4.slice();
@@ -373,47 +419,26 @@
         meta.draws.forEach(function (d) { if (!on0.has(d.geoset)) return; for (var i = d.start; i < d.start + d.count; i++) { var v = body.idx[i] * 3; for (var k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], S.P[v + k]); bb[3 + k] = Math.max(bb[3 + k], S.P[v + k]); } } });
         body.pbox = bb;
       }
-      // worn models can stick out past the body (21 Dec, transmog: Felheart horns were cut off). The camera fits the body with
-      // its helm and shoulders (room of 16% of the body above the head, 10% under the feet, as for plain gear); weapons don't
-      // shrink the character (22 Dec, designer: Jun's Soul Harvester drove the fit and the body filled half the card). A weapon
-      // may grow the view until the body is 70% of the card, reaching to 3% under the top edge; longer, its tip crops.
-      if (!look.box) {
-        if (LV && LV.now) { pose(meta.bones, 0, G); st.dirty = true; }
-        var u = body.pbox.slice(), wt = -1e9;
-        look.parts.forEach(function (p) {
-          var m = partM(p, G), q = p.M.bb, arm = p.at === 11 || p.at === 5 || p.at === 6; if (!q || q[0] > q[3]) return;
-          for (var n = 0; n < 8; n++) {
-            var x = q[n & 1 ? 3 : 0], y = q[n & 2 ? 4 : 1], z = q[n & 4 ? 5 : 2];
-            for (var i = 0; i < 3; i++) {
-              var t = m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i];
-              if (arm) { u[i] = Math.min(u[i], t); u[3 + i] = Math.max(u[3 + i], t); } else if (i === 2) wt = Math.max(wt, t);
-            }
-          }
-        });
-        look.box = u; look.wtop = wt;
-      }
-      var b = body.pbox, u = look.box, H = b[5] - b[2], bot = b[2] - H * 0.10, top = Math.max(b[5] + H * 0.16, u[5] + H * 0.04);
-      if (look.wtop > top) top = Math.max(top, Math.min(bot + H / 0.70, bot + (look.wtop - bot) / 0.97));
-      var hgt = top - bot, cz = (top + bot) / 2, fov = 0.5, a = w / h;
-      var wide = Math.max(b[4] - b[1], Math.min(u[4] - u[1], u[3] - u[0]));
-      var dist = Math.max(hgt / 2 / Math.tan(fov / 2), wide * 0.75 / a / Math.tan(fov / 2)) * 1.02;
-      // a helm or shoulder nearer the camera than the body's middle looks bigger: keep its top in view at any turn
-      var r = Math.max(Math.abs(u[0]), Math.abs(u[3]), Math.abs(u[1]), Math.abs(u[4]));
-      if (u[5] > b[5]) dist = Math.max(dist, r + (u[5] + H * 0.04 - cz) / Math.tan(fov / 2));
-      // a move that reaches out of the picture: step back while it plays, the feet stay where they are
+      // the view fits the body with a little room above the head and under the feet, then steps back until everything worn is in
+      // it too, at any turn (21 Dec: horns were cut off; 23 Dec: a long weapon's tip)
+      if (!look.fit) { var F0 = [], T0 = new Float32Array(G.length); for (var n0 = 0; n0 < 8; n0++) { pose(meta.bones, meta.anim * n0 / 8, T0); spots(T0, F0); } look.fit = F0; }
+      var b = body.pbox, H = b[5] - b[2], bot = b[2] - H * 0.10, top = b[5] + H * (st.head ? st.head() : 0.16);
+      var fov = 0.5, tz = Math.tan(fov / 2), a = w / h, dist = (top - bot) / 2 / tz * 1.02, cz = (top + bot) / 2, K = (b[2] - cz) / (dist * tz);
+      // (Home: standing, it keeps to its own column; a move may use the wider canvas)
+      var qx = tz * a * 0.97, qs = LV ? Math.min(qx, tz * a * cv.parentNode.clientWidth / w) : qx;
+      if (look.vk !== qs + ',' + K) { look.vk = qs + ',' + K; look.view = view(look.fit, b[2], K, tz, qs, 0.95, dist); }
+      dist = look.view[0]; K = look.view[1];
       if (LV) {
-        var F = LV.now && LV.now.fit, need = dist, tz = Math.tan(fov / 2), K = (b[2] - cz) / (dist * tz), pad = H * 0.09;
-        if (F) {
-          var cy0 = Math.cos(st.yaw), sy0 = Math.sin(st.yaw), far = 0;
-          for (var q0 = 0; q0 < F.xy.length; q0 += 2) { var X = cy0 * F.xy[q0 + 1] + sy0 * F.xy[q0], Z = cy0 * F.xy[q0] - sy0 * F.xy[q0 + 1]; far = Math.max(far, (Math.abs(X) + pad) / (tz * a) + Z); }
-          need = Math.max(dist, far, (F.top + pad * 1.6 - b[2]) / (tz * (1 - K)) + H * 0.15);
-        }
-        var zk = calm.matches ? 1 : 1 - Math.exp(-Math.min(100, now - (LV.zt || now)) / 110); LV.zt = now;
-        LV.zoom = (LV.zoom || 1) + (Math.min(1.55, need / dist) - (LV.zoom || 1)) * zk;
-        dist *= LV.zoom; cz = b[2] - K * dist * tz;
+        if (LV.now && LV.now.fit.look !== look) LV.now.fit = reach(LV.now.list);
+        var to = LV.now ? viewMove(LV.now.fit, b[2], K, tz, qx * 0.97, dist) : [dist, K], zd = to[0] / dist, zo = LV.zoom || 1;
+        var zk = calm.matches ? 1 : 1 - Math.exp(-Math.min(100, now - (LV.zt || now)) / (zd > zo ? 70 : 140)); LV.zt = now;   // (back quickly, near again slowly)
+        LV.zoom = zo + (zd - zo) * zk; dist *= LV.zoom;
+        LV.lift = (LV.lift || 0) + (to[1] - K - (LV.lift || 0)) * zk; K += LV.lift;
+        if (LV.now) { var F1 = []; spots(G, F1); dist = Math.max(dist, back(F1, b[2], K, tz, qx, 0.97, st.yaw)[0]); }   // (a quick flip never outruns the camera)
       }
+      cz = b[2] - K * dist * tz;
       // where the feet and the body's middle land on screen, for the page's ground shadow and glow (site.css --fy, --by)
-      var tf = Math.tan(fov / 2), fy = Math.round((0.5 - (b[2] - cz) / (dist * tf) / 2) * 1000) / 10, by = Math.round((0.5 - ((b[2] + b[5]) / 2 - cz) / (dist * tf) / 2) * 1000) / 10;
+      var tf = tz, fy = Math.round((0.5 - (b[2] - cz) / (dist * tf) / 2) * 1000) / 10, by = Math.round((0.5 - ((b[2] + b[5]) / 2 - cz) / (dist * tf) / 2) * 1000) / 10;
       if (fy !== st.fy || by !== st.by) { st.fy = fy; st.by = by; cv.style.setProperty('--fy', fy + '%'); cv.style.setProperty('--by', by + '%'); }
       var c = Math.cos(st.yaw), s = Math.sin(st.yaw);
       gl.useProgram(pr); gl.enable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.tex, 0); gl.uniform3fv(U.rim, st.rim || [0.25, 0.27, 0.35]); gl.uniform1f(U.rx, st.rim ? 0.75 : -0.6);   // Home: lit by the scene's own light, at the right
