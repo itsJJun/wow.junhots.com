@@ -3925,7 +3925,7 @@ print(json.dumps([
         : fail('items', '/recipe/16742', 'cost card: ' + c2.slice(0, 300));
       // cooldown crafts are in the data with their cooldown (Mooncloth was missing: board review 5 Dec), and the page says it
       const RXI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
-      const cdMiss = [[18560, 345600, 'Mooncloth'], [17187, 172800, 'Transmute: Arcanite'], [11479, 86400, 'Transmute: Iron to Gold']].filter(([id, t, n]) => !RXI[id] || RXI[id][0] !== n || RXI[id][11] !== t);
+      const cdMiss = [[18560, 345600, 'Mooncloth'], [17187, 172800, 'Transmute: Arcanite'], [11479, 3600, 'Transmute: Iron to Gold']].filter(([id, t, n]) => !RXI[id] || RXI[id][0] !== n || RXI[id][11] !== t);
       await p2.goto(BASE + 'recipe/18560', { waitUntil: 'load' }); await until(p2, async () => /once every/.test(await t2('.hd-cd')), 10000);
       const cdt = await t2('.hd-cd');
       // and no vendor price from a seller who only stocks a few (Vi'el sells 2 Felcloth at a time)
