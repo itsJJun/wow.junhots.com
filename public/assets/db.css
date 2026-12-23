@@ -96,6 +96,7 @@
 .hd-pc i::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); background: linear-gradient(90deg, #8a6a3a, #e0a54c); }
 .hd-pc.none { color: var(--hfaint); font-weight: 400; }
 .hd-fair { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.hd-fs { flex: none; width: 66px; text-align: right; white-space: nowrap; font-size: 12.5px; color: var(--hquiet); }
 .hd-lim { font-weight: 600; color: #ff9a4d; cursor: help; }
 .hd-more { all: unset; justify-self: start; margin-top: 2px; cursor: pointer; font-size: 12.5px; color: var(--hquiet); text-decoration: underline dotted; text-underline-offset: 3px; }
 .hd-more:hover { color: var(--hink); }
@@ -237,7 +238,7 @@ html.ws-site[data-theme="light"] .hd-la.q1t { color: var(--ink) !important; } ht
 .hd-rows li > * { min-width: 0; }
 .hd-pc { min-width: 74px; flex: none; }
 .hd-intro { margin: -4px 0 2px; font-size: 13.5px; color: var(--hbody); } .hd-intro b { color: var(--hink); }
-.hd-cln { color: var(--hquiet); font-size: 12.5px; }
+.hd-cln { color: var(--hquiet); font-size: 12.5px; } .hd-intro .hd-cln { display: block; }
 .hd-pc[title] { cursor: help; }
 .hd-clw { font: 400 11.5px var(--body); font-style: normal; color: var(--hquiet); margin-left: 6px; }
 .hd-tt { background: linear-gradient(180deg, #0b0f26f2, #060818f5); border: 2px solid; border-color: #9a9a9a #5f5f5f #565656 #8e8e8e; border-image: none; border-radius: 5px;
@@ -457,3 +458,4 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 /* Columns that wandered with their words (23 Dec, check `columns`): a drop chance is the bar plus one width of number, and the profit stands under the other sums. */
 .hd-pc:has(> i) { display: inline-grid; grid-template-columns: 34px minmax(40px, auto); min-width: 0; text-align: right; } @media (max-width: 760px) { .hd-pc:has(> i) { grid-template-columns: 22px minmax(40px, auto); width: auto; } }
 .hd-cost .hd-profit { margin-inline: -10px; }
+.hd-rows .hd-pc.none { min-width: 80px; } @media (max-width: 760px) { .hd-rows .hd-pc.none { min-width: 68px; } }  /* no chance known: the place still ends where the others' places end */

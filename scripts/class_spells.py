@@ -41,9 +41,9 @@ class Book:
         self.name = {r['ID']: r['Name_lang'] for r in rd(d, 'SpellName.csv')}
         self.desc = {r['ID']: (r['NameSubtext_lang'], r['Description_lang'], r['AuraDescription_lang']) for r in rd(d, 'Spell.csv')}
         self.lvl = {r['SpellID']: int(num(r['SpellLevel'])) for r in rd(d, 'SpellLevels.csv') if r.get('DifficultyID', '0') == '0'}
-        # numbers grow with your level from BaseLevel up to MaxLevel (EffectRealPointsPerLevel): shown at the most they reach by 60,
+        # numbers grow with your level from BaseLevel or SpellLevel, the higher one (23 Dec: Conjure Water rank 8 made "140 bottles", not 20), up to MaxLevel (EffectRealPointsPerLevel): shown at the most they reach by 60,
         # like the game's tooltip once you are past it (Classic Shadow Bolt rank 1: 13 to 18 at level 5 and up)
-        self.grow = {r['SpellID']: max(0, min(int(num(r['MaxLevel'])), 60) - int(num(r['BaseLevel']))) for r in rd(d, 'SpellLevels.csv')
+        self.grow = {r['SpellID']: max(0, min(int(num(r['MaxLevel'])), 60) - max(int(num(r['BaseLevel'])), int(num(r['SpellLevel'])))) for r in rd(d, 'SpellLevels.csv')
                      if r.get('DifficultyID', '0') == '0' and int(num(r['MaxLevel'])) > int(num(r['BaseLevel']))}
         self.eff = collections.defaultdict(dict)
         for r in rd(d, 'SpellEffect.csv'):
