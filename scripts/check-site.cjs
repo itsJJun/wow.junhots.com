@@ -4463,6 +4463,7 @@ print(json.dumps([
       await pg.goto(BASE + 'item/211316/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq .hq-q a')), 8000);
       const w = await pg.evaluate(() => { const a = document.querySelector('.hq .hq-q a'); return a ? a.getAttribute('href') + ' ' + a.parentNode.textContent : ''; }), waylaid = w === "/waylaid-crates/ From Season of Discovery. WoW Forever has Waylaid Crates instead, so you can't get this one.";
       if (!waylaid) fail('search', '/item/211316/', 'Waylaid Supplies: ' + w);
+      if (!/Item level\u00a0\d/.test(await pg.evaluate(() => document.querySelector('.hq').textContent))) fail('search', '/item/211316/', 'the item level can stand on another line than its words');
       const officers = JSON.stringify(JSON.parse(fs.readFileSync(path.join(ROOT, 'world-map/data/world.json'), 'utf8')).L).match(/"(Jornah|Rune Broker|Elaine Compton)"/g); if (officers) fail('worldmap', '/world-map/', 'people of Season of Discovery: ' + officers);
       g.status === 0 && good && !seen.length ? ok('search', '/item/221499/', g.stdout.trim()) : fail('search', '/item/221499/', 'runes: ' + (g.stdout + g.stderr).trim().slice(0, 200) + ' ' + seen + ' ' + t.slice(-200)); }
     // a row under "Dropped by" and "Found in" says where, and no stand-in level (23 Dec: "Hukku, Elite 9999" twice; "Alliance Strongbox" without a place on 550 pages)
