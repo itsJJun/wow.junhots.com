@@ -16,7 +16,7 @@
     return (DBP = Promise.all([j('/item/data/index.json'), j('/recipe/data/index.json')]).then(function (r) {
       var it = (r[0] || {}).i || {}, rc = (r[1] || {}).r || {};
       Object.keys((r[1] || {}).p || {}).forEach(function (k) { PROFN[k] = r[1].p[k][0]; });
-      ITEMS = Object.keys(it).filter(function (k) { return it[k][8]; }).map(function (k) { var v = it[k]; return { n: v[0], l: v[0].toLowerCase(), h: '/item/' + k + '/' + v[9], q: v[1], ic: v[2], il: v[3], id: k }; });
+      ITEMS = Object.keys(it).filter(function (k) { return it[k][8]; }).map(function (k) { var v = it[k]; return { n: v[0], l: v[0].toLowerCase(), h: '/item/' + k + '/' + v[9], q: v[1], ic: v[2], il: v[3], id: k, tg: +(v[5] === 7) }; });   // (tg: a material, what a crafter means by "copper" or "linen")
       RECS = Object.keys(rc).map(function (k) { var v = rc[k]; return { n: v[0], l: v[0].toLowerCase(), h: '/recipe/' + k + '/' + v[7], p: v[1], sk: v[2], ic: v[3], q: v[4], id: k }; });
     }));
   }
@@ -57,6 +57,11 @@
     out.sort(function (a, b) { return a[0] - b[0] || (tie ? tie(a[1], b[1]) : 0) || a[1].n.length - b[1].n.length; });
     return out.slice(0, max).map(function (x) { return x[1]; });
   }
+  // three or more quests of one name (parts of a chain, or one per city) are one line that opens the list
+  function once(l) {
+    var n = {}; l.forEach(function (x) { n[x.l] = (n[x.l] || 0) + 1; });
+    return l.filter(function (x) { return n[x.l]; }).map(function (x) { var c = n[x.l]; if (!c) return null; if (c < 3) return x; n[x.l] = 0; return { n: x.n, l: x.l, h: '/quest/?q=' + encodeURIComponent(x.l), c: c }; }).filter(Boolean);
+  }
   function myFac() { return window.WSNPC && WSNPC.fac ? WSNPC.fac() : null; }
   function mark(n, t) {
     var i = n.toLowerCase().indexOf(t); if (!t || i < 0) return esc(n);
@@ -79,12 +84,14 @@
     group('Zones', find(ZONES, t, 4, function (a, b) { return b.c - a.c; }).map(function (x) { return row(x, 'z', t, nf(x.c) + ' quests'); }).join(''));
     // quests, items and recipes: the group with the closest name first
     var gs = [], best = function (l) { return l.length ? Math.max(0, score(l[0], t)) : 9; };
-    var ql = find(QUESTS, t, 7, function (a, b) { return (fac && a.f && a.f !== fac) - (fac && b.f && b.f !== fac) || a.lv - b.lv; });
-    gs.push([best(ql), 0, 'Quests', ql.map(function (x) { return row(x, 'q', t, (x.lv ? 'Level ' + x.lv : '') + (x.w ? ' · ' + esc(x.w) : '') + (x.f ? ' · ' + (x.f === 'A' ? 'Alliance' : 'Horde') : '')); }).join('')]);
+    var ql = once(find(QUESTS, t, 60, function (a, b) { return (fac && a.f && a.f !== fac) - (fac && b.f && b.f !== fac) || a.lv - b.lv; })).slice(0, 7);
+    gs.push([best(ql), 0, 'Quests', ql.map(function (x) { return row(x, 'q', t, x.c ? x.c + ' quests' : (x.lv ? 'Level ' + x.lv : '') + (x.w ? ' · ' + esc(x.w) : '') + (x.f ? ' · ' + (x.f === 'A' ? 'Alliance' : 'Horde') : '')); }).join('')]);
     if (t.length >= 2) {
       if (!ITEMS) loadDb().then(function () { if (box && !box.hidden) draw(); });
-      var il = find(ITEMS, t, 5, function (a, b) { return b.q - a.q; }), rl = find(RECS, t, 4, function (a, b) { return a.sk - b.sk; });
-      gs.push([best(il), 1, 'Items', il.map(function (x) { return row(x, 'i', t, x.il ? 'Item level ' + x.il : ''); }).join('')]);
+      var il = find(ITEMS, t, 5, function (a, b) { return b.tg - a.tg || b.q - a.q; }), rl = find(RECS, t, 4, function (a, b) { return a.sk - b.sk; });
+      // (the thing itself before a quest named after it: Runecloth)
+      var short = function (l) { return Math.min.apply(null, l.map(function (x) { return x.n.length; }).concat(99)); };
+      gs.push([best(il), il.length && il[0].n.length <= short(ql) ? -1 : 1, 'Items', il.map(function (x) { return row(x, 'i', t, x.il ? 'Item level ' + x.il : ''); }).join('')]);
       gs.push([best(rl), 2, 'Recipes', rl.map(function (x) { return row(x, 'r', t, esc(PROFN[x.p] || '') + ' ' + x.sk); }).join('')]);
     }
     gs.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).forEach(function (g) { group(g[2], g[3]); });

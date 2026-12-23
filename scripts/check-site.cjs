@@ -4184,6 +4184,12 @@ print(json.dumps([
     await pg.click('.ws-side [data-ws-search]'); await until(pg, shown, 3000); await pg.fill('.ws-search input', 'arcanite bar');   // items too (5 Dec)
     await until(pg, async () => /^\/item\/12360\//.test(await first()), 10000);
     /^\/item\/12360\//.test(await first()) ? ok('search', '/gear-upgrades/', 'finds the item Arcanite Bar first') : fail('search', '/gear-upgrades/', 'top result for "arcanite bar": ' + await first());
+    // a word for a material finds the material first, not the quests and gear named after it; ten quests of one name are one line (23 Dec: "runecloth" gave six lines of "Additional Runecloth")
+    for (const [q, want] of [['copper', /^\/item\/(2770|2840)\//], ['linen', /^\/item\/2589\//], ['runecl', /^\/item\/14047\//]]) { await pg.fill('.ws-search input', q); await until(pg, async () => want.test(await first()), 6000);
+      const n = await pg.evaluate(() => { const c = {}; document.querySelectorAll('.ws-sres a[href^="/quest/"] b').forEach(b => { c[b.textContent] = (c[b.textContent] || 0) + 1; }); return Math.max(0, ...Object.values(c)); }), f = await first();
+      want.test(f) && n < 3 ? ok('search', '/gear-upgrades/', '"' + q + '" finds the material first') : fail('search', '/gear-upgrades/', `"${q}": first ${f}, ${n} quests of one name`); }
+    { const bad = Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'quest/data/index.json'), 'utf8')).q).filter(([, v]) => /^\d+$/.test(v[2]));
+      bad.length ? fail('search', '/quest/', 'quests with a number for a zone: ' + bad.slice(0, 5).map(b => b[1][0] + ' ' + b[1][2]).join(', ')) : ok('search', '/quest/', 'every quest zone has a name'); }
     await pg.keyboard.press('Escape'); await until(pg, async () => !await shown(), 3000);
     await pg.click('.ws-side [data-ws-search]'); await until(pg, shown, 3000);
     await pg.keyboard.type('love potion');
