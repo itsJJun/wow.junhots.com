@@ -199,6 +199,7 @@ html.ws-site[data-theme="light"] .dkb .b3, html.ws-site[data-theme="light"] .dke
 @media (max-width: 760px) {
   .hd-findwrap { display: none; } .hd-grid { grid-template-columns: minmax(0, 1fr); } .hd-ahl { display: none; } .hd-ahs { display: inline; } .hd-rg { grid-template-columns: 1fr; gap: 6px; } .hd-rgh { padding-top: 0; }
   .hq-tbl td.ty, .hq-tbl th:nth-child(2), .hq-tbl td.hw, .hq-tbl th:nth-child(4) { display: none; }
+  .hq-tbl td.num { padding-inline: 4px; } .hq-tbl th.num button { padding-inline: 4px; } .hq-tbl td.num:last-child { padding-right: 8px; } .hq-tbl th.num:last-child button { padding-right: 8px; }   /* four columns fit a phone */
   .hw-ph { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: -2px; } .hw-ph .wf-i { width: 14px; height: 14px; margin: 0; }
   .dkb { width: 32px; height: 5px; } .hq-tbl td.sk .dk { flex-direction: column; align-items: flex-end; gap: 5px; } .hq-tbl td.sk .dkn { min-width: 0; } .dkey { display: flex; margin: 6px 0 0; }
   .hd-pbn { display: none; } .hd-pb { padding: 3px; } .hd-pb.all { padding: 3px 10px; }
@@ -324,6 +325,8 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
 }
 .hd-best .hq-tbl th { padding: 6px 8px; } .hd-best .hq-tbl td.src { max-width: 340px; }
 .hd-nop { color: var(--hquiet); cursor: help; }
+#hqList .hd-nsb { margin-left: 12px; padding-block: 2px; }
+.hd-ns { margin-left: 10px; font-size: 12px; color: var(--hquiet); white-space: nowrap; }
 .hd-xl { color: var(--hink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 60%, transparent); text-underline-offset: 3px; white-space: nowrap; } .hd-xl:hover { color: var(--hgold); }
 .hd-bsrc { flex-wrap: nowrap; overflow: hidden; } .hd-bsrc:has(.hd-bmore[aria-expanded="true"]) { flex-wrap: wrap; }
 .hd-bmore { flex: none; white-space: nowrap; }
@@ -437,3 +440,5 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 
 /* a small mark reads as a word, not as code */
 .hd-ctag::first-letter { text-transform: uppercase; }
+@media (max-width: 380px) { .hq-tbl td.nm { overflow-wrap: anywhere; } }
+@media (max-width: 760px) { #hqList .hd-nsb { display: block; margin-left: 0; padding-inline: 0; } .hd-ns { display: block; margin: 0 0 0 29px; } }

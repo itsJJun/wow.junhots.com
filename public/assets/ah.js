@@ -336,7 +336,7 @@
     var tr = root.querySelector('.ah-t tr[data-id="' + x.id + '"]'); if (tr) tr.classList.add('cur');
     var spd = sold(x), sfx = RAW.sfx && RAW.sfx[x.id];
     var stats = '<dl class="ah-st"><div><dt>Cheapest now</dt><dd>' + coin(x.price) + '</dd></div>' +
-      '<div><dt title="The middle of the last 7 days\' typical prices">Usual</dt><dd>' + (HIST ? coin(x.usual) + ' ' + vsChip(x.vs, x.usual) : '<span class="ah-skel s"></span>') + '</dd></div>' +
+      '<div><dt title="The middle of the last 7 days\' typical prices">Usual</dt><dd>' + (HIST ? coin(x.usual) + (x.vs !== null && Math.abs(Math.round(x.vs)) < 3 ? '' : ' ' + vsChip(x.vs, x.usual)) : '<span class="ah-skel s"></span>') + '</dd></div>' +
       '<div><dt>Listed</dt><dd>' + nf(x.units) + ' <small>in ' + nf(x.lists) + ' listing' + (x.lists === 1 ? '' : 's') + '</small></dd></div>' +
       (spd !== null ? '<div><dt title="Sold a day on all ' + (HOUSE.indexOf('eu') === 0 ? 'EU' : 'US') + ' realms, from TradeSkillMaster\'s region data">Sold a day</dt><dd>' + (spd >= 10 ? nf(spd) : spd.toFixed(1)) + ' <small>all ' + (HOUSE.indexOf('eu') === 0 ? 'EU' : 'US') + ' realms</small></dd></div>' : '') + '</dl>';
     var req = ++PANREQ;

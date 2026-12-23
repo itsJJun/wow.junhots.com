@@ -342,7 +342,8 @@ html.ws-site[data-theme="light"] .ws-utabs > input:checked + label { color: var(
 }
 @media (max-width: 640px) {   /* (a tablet keeps the small picture beside the words) */
   .ws-up { grid-template-columns: 1fr; }
-  .ws-up img, .ws-upic { width: 100%; height: auto; aspect-ratio: 16 / 7; }
+  .ws-up > img { width: 100%; height: auto; aspect-ratio: 16 / 7; }
+  .ws-up:has(> .ws-upic) { grid-template-columns: 44px 1fr; gap: 12px; } .ws-upic { width: 44px; height: 44px; }   /* no picture: its icon beside the words, not a big empty frame */
 }
 
 /* ---- About / data sources */
@@ -407,7 +408,7 @@ html.ws-site[data-theme="light"] .ws-utabs > input:checked + label { color: var(
 .ws-get-off { border: 0; background: none; color: var(--muted) !important; font-weight: 500; text-align: center; padding: 0; }
 @media (max-width: 560px) { .ws-setup .ws-credits li { flex-wrap: wrap; gap: 8px; } .ws-setup .ws-credits li > div { flex-basis: 100%; } .ws-get-off { padding: 0; height: auto; } }
 .ws-need { font-size: 12.5px; color: var(--muted); }
-ul.ws-steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+ul.ws-steps { margin: 8px 0 0; padding-left: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .ws-cta { display: inline-block; margin-top: 14px; background: var(--accent); color: var(--on-accent); font-weight: 650; border-radius: 9px; padding: 9px 16px; text-decoration: none; }
 .ws-phone-note { display: none; }
 @media (max-width: 899px) { .ws-phone-note { display: block; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line2); border-radius: 6px; margin-bottom: 4px; } }

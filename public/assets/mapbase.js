@@ -97,8 +97,8 @@
       if (inner) g += inner(k) || '';
       var px = OV * CW / 50, bx = k === 1 ? c.ox : c.ox - OV, bw = 50 + OV, vx = k === 1 ? c.x0 : c.x0 - px;
       var pic = '<svg x="' + f2(bx) + '" y="0" width="' + f2(bw) + '" height="' + f2(100 * AR) + '" viewBox="' + f2(vx) + ' ' + CY0 + ' ' + f2(CW + px) + ' ' + CH + '" preserveAspectRatio="none">';
-      var bx0 = box(k);
-      lbl[k] = bx0 + '<g class="gm-lb" filter="url(#gmH' + k + ')" data-k="' + k + '"><text class="gm-cn" x="' + f2(c.x0 + CW * (k === 1 ? .6 : .5)) + '" y="' + f2(CY0 + CH * .045) + '" data-a="1e9">' + c.name + '</text>' + lb + '</g></svg>';
+      var bx0 = box(k);   // (names may reach past their continent's picture into the sea: on a phone "Dustwallow Marsh" was cut there)
+      lbl[k] = bx0.replace('<svg ', '<svg style="overflow:visible" ') + '<g class="gm-lb" filter="url(#gmH' + k + ')" data-k="' + k + '"><text class="gm-cn" x="' + f2(c.x0 + CW * (k === 1 ? .6 : .5)) + '" y="' + f2(CY0 + CH * .045) + '" data-a="1e9">' + c.name + '</text>' + lb + '</g></svg>';
       pics[k] = '<g' + (k === 1 ? ' mask="url(#gmM1)"' : '') + '>' + pic + '<image href="' + MP + c.m + '.webp" x="0" y="0" width="1002" height="668"/></svg></g>';
       grounds[k] = pic + '<g class="gm-gr" data-k="' + k + '"></g></svg>';
       part[k] = bx0 + g + '</svg>';
@@ -150,7 +150,7 @@
       var cn = t.classList.contains('gm-cn');
       t.removeAttribute('transform');
       if (!lines(t, two)) return false;
-      if (cn) t.setAttribute('font-size', f2((w < 600 ? 12 : 15) / k)); else if (sc < 1) t.setAttribute('font-size', f2(px * sc / k)); else t.removeAttribute('font-size');
+      if (cn) t.setAttribute('font-size', f2(15 / k)); else if (sc < 1) t.setAttribute('font-size', f2(px * sc / k)); else t.removeAttribute('font-size');
       t.setAttribute('visibility', 'visible');
       var r = t.getBoundingClientRect(), mg = 4, cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
       if (cx < R.left || cx > R.right || cy < R.top || cy > R.bottom || r.width > R.width - 2 * mg) return false;
@@ -173,7 +173,7 @@
     function run(ord) {   // place every name in this order; returns how many found no spot
       keep = []; later = [];
       ts.slice().sort(ord).forEach(function (t) {
-        var cn = t.classList.contains('gm-cn'), on = cn ? s < 1.6 : all || +t.dataset.a >= big || !!avoid;   // the World map names every zone that fits at 1x too (8 Dec)
+        var cn = t.classList.contains('gm-cn'), on = cn ? s < 1.6 && w >= 600 : all || +t.dataset.a >= big || !!avoid;   // the World map names every zone that fits at 1x too (8 Dec); a phone's title says both continents already, and the names need the room
         if (!on) { lines(t); t.removeAttribute('font-size'); t.removeAttribute('transform'); t.setAttribute('visibility', 'hidden'); return; }
         if (!place(t, 1)) { if (cn || !avoid && !all) t.setAttribute('visibility', 'hidden'); else later.push(t); }
       });
