@@ -90,7 +90,7 @@
     var l = hoverLv || (GAME && GAME.level >= 10 ? GAME.level : 0);
     if (!l) return 'Half are level <b>' + t.median + '</b> or lower. ' + (matchMedia('(hover: none)').matches ? 'Tap' : 'Point at') + ' a bar for its level.';
     var v = t.lv[l - 1], above = 0; for (var i = l; i < 60; i++) above += t.lv[i];
-    return (GAME && l === GAME.level && !hoverLv ? 'You · ' : '') + 'Level <b>' + l + '</b>: ' + n(v) + ' characters (' + pc(v, t.all) + '), ' + pc(above, t.all) + ' are higher';
+    return (GAME && l === GAME.level && !hoverLv ? 'You · ' : '') + 'Level <b>' + l + '</b>: ' + n(v) + ' characters (' + pc(v, t.all) + ')' + (l < 60 ? ', ' + pc(above, t.all) + ' are higher' : ', the top level');
   }
 
   function grid(t) {

@@ -1683,10 +1683,11 @@ function setLevel(v) {
   document.getElementById('lvl').value = L;
   document.getElementById('lvlNum').value = L;
   renderNow(); renderTrees(); renderRoad(); renderMarks(); renderDungeons(); renderWands();
-  try { localStorage.setItem('wl-level', L); } catch (e) {}
+  try { localStorage.setItem('wl-level', L); localStorage.setItem('wl-me', myLv()); } catch (e) {}
   if (levelInAddr) { const q = new URLSearchParams(location.search); q.set('l', L); history.replaceState(history.state, '', location.pathname + '?' + q + location.hash); }   // a copied link opens at the same level (as on the other class guides)
-  if (window.WFCHAR) WFCHAR.set({ level: L });
 }
+// your own level, read and never written: looking ahead (or a link to level 25) made every other page take you for that level (23 Dec)
+function myLv() { const c = window.WFCHAR ? WFCHAR.get() : {}; return !c.cls || String(c.cls).toUpperCase() === 'WARLOCK' ? +c.level || 0 : 0; }
 document.getElementById('lvl').addEventListener('input', e => setLevel(e.target.value));
 document.getElementById('lvlNum').addEventListener('change', e => setLevel(e.target.value));
 document.getElementById('minus').addEventListener('click', () => setLevel(L - 1));
@@ -1728,8 +1729,10 @@ addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
 renderStatic();
 let start = 10;
-try { start = +new URLSearchParams(location.search).get('l') || (window.WFCHAR && WFCHAR.get().level) || +localStorage.getItem('wl-level') || 10; } catch (e) {}
+// a shared link, then where you left the slider, unless you leveled up since: then your own level
+try { const me = myLv(), kept = +localStorage.getItem('wl-level'); start = +new URLSearchParams(location.search).get('l') || (me && +localStorage.getItem('wl-me') !== me ? me : kept || me) || 10; } catch (e) {}
 setLevel(start); levelInAddr = true;
+{ const follow = () => { const me = myLv(); if (me && +localStorage.getItem('wl-me') !== me) setLevel(me); }; addEventListener('ws-char', follow); if (window.WFCHAR) WFCHAR.on(follow); }   // a file loaded here or in another tab
 let startTab = location.hash.slice(1);
 if (!TABS.includes(startTab)) { try { startTab = localStorage.getItem('wl-tab') || 'now'; } catch (e) { startTab = 'now'; } }
 showTab(startTab, false);

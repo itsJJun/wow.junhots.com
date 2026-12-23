@@ -83,6 +83,23 @@ def whole(rows, most):
     return rows if len(rows) <= most + 6 else rows[:most]
 
 
+def both_sides(vl, most):
+    """the vendors of an item, Alliance, Horde, then everybody's, by name; a long list keeps as many of each side (Mining Pick, 138 vendors:
+    the 20 on the page were all the Alliance's, so a Horde player saw none of theirs; 23 Dec)"""
+    vl = sorted(vl, key=lambda r: (r[5] or 'Z', r[1]))
+    if len(vl) <= most + 6: return vl
+    # one zone once before a zone twice: twenty different places help more than three people in Stormwind
+    def pick(rows, n):
+        seen, a, b = set(), [], []
+        for r in rows: (b if r[4] in seen or not r[4] else a).append(r); seen.add(r[4])
+        return (a + b)[:n]
+    A, H, Z = ([r for r in vl if t(r[5] or '')] for t in (lambda f: f == 'A', lambda f: f == 'H', lambda f: f not in ('A', 'H')))
+    z = pick(Z, max(most // 5, most - len(A) - len(H))); half = (most - len(z)) // 2
+    a = pick(A, max(half, most - len(z) - len(H))); h = pick(H, most - len(z) - len(a))
+    keep = {id(r) for r in a + h + z}
+    return [r for r in vl if id(r) in keep]
+
+
 def slug(s):
     return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower().replace("'", ''))).strip('-') or 'item'
 
@@ -579,7 +596,7 @@ def main():
         vl = [npc_info(v) + [mc] for v, mc in vend.items()]
         vl = [r for r in vl if r[1]]
         if vl:
-            src['v'] = whole(sorted(vl, key=lambda r: (r[5] or 'Z', r[1])), 20); src['vn'] = len(vl)
+            src['v'] = both_sides(vl, 20); src['vn'] = len(vl)
             if h.get('BuyPrice'):
                 x['buy'] = h['BuyPrice']   # for the whole stack he sells at once (vials, water: 5)
                 if h.get('VendorStackCount', 1) > 1: x['bs'] = h['VendorStackCount']

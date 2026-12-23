@@ -12,11 +12,13 @@
   bosses): "f" in places.json, made by --dungeons from public/dungeons/data/dungeons.json and the item pages. Checked on 23 Dec: every such monster
   whose place was known already stood there or in the zone around it. The older dungeons are left alone (their drops are shared too much)
 - a chance of 0 is none: Classic's list of that boss adds up to 100% without it, so "<0.1%" was wrong (Band of Unnatural Forces, Mind Quickening Gem)
+- LEVELS: a level range the quest data has wrong (Rabid Longtooth "8-48": Classic has it at 47-48), on every list that shows it
 - a monster with no place goes when one with the same name has a place; a Classic chest that stands nowhere goes when anything else is left"""
 import collections, glob, gzip, json, os, re, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public'); DATA = os.path.join(REPO, 'scripts/data/places.json')
 # summoned or put there by a script (a quest, a lure, a boss that dies), so Classic's table has no spot for them: they are real
+LEVELS = {5288: (47, 48)}   # checked by hand against wowclassicdb.com
 SCRIPTED = {181083, 177681, 181068, 181069, 180346, 179832, 180671, 103574, 35591}
 
 
@@ -96,6 +98,7 @@ def tidy(s, P):
         if not s.get(k): continue
         for r in s[k]:
             if r[2] == '9999': r[2] = ''
+            if r[0] in LEVELS: r[2] = '%d-%d' % LEVELS[r[0]]
             if r[7] == 0: r[7] = None
             if not r[4]: r[4] = P['n'].get(str(r[0]), '')
             if str(r[0]) in P['f']: r[4] = P['f'][str(r[0])]
@@ -135,6 +138,15 @@ def main(write):
                 for r in o.get('src') or []:
                     if r.get('lv') == '9999': r['lv'] = ''; n += 1; bad.append('quest ' + i)
         if n: save(f, d)
+    for f, top, lo in (('farm-finder/data/mobs.json', 'm', 2), ('hunter-pets/data/pets.json', 'b', 2), ('data/npcs-mobs.json', 'n', None)):
+        f = os.path.join(PUB, f); d = json.load(open(f, encoding='utf-8')); n = 0; L = d[top]
+        for r in ([[int(k), v] for k, v in L.items() if int(k) in LEVELS] if lo is None else L):
+            if r[0] not in LEVELS: continue
+            a, b = LEVELS[r[0]]
+            if lo is None:
+                if r[1][5] != '%d-%d' % (a, b): r[1][5] = '%d-%d' % (a, b); n += 1
+            elif r[lo:lo + 2] != [a, b]: r[lo:lo + 2] = [a, b]; n += 1
+        if n: save(f, d); bad.append('level in ' + os.path.basename(f))
     new = {str(k): v for k, v in new_dungeons().items()}
     if new != P['f']: bad += ['a monster of a new dungeon: run --dungeons (%s)' % ', '.join(sorted(k for k in new.keys() | P['f'].keys() if new.get(k) != P['f'].get(k))[:5])]
     print('%d pages with a row to tidy%s' % (len(bad), '' if write else ' ' + ', '.join(bad[:8]) if bad else ''))
