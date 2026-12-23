@@ -3623,7 +3623,7 @@ print(json.dumps([
       return { n: +((document.querySelector('#srcChips [data-cat="rare"] .n') || {}).textContent || 0), rows: rows.length, names: rows.map(t => t.querySelector('.nm').textContent),
         pill: [...document.querySelectorAll('#toplist .pill.rare')].length, icon: !!document.querySelector('#toplist .pill.rare .wf-i-rare'), link: a ? a.getAttribute('href') : '', inBtn: !!(a && a.closest('button')),
         line: (document.querySelector('#toplist .pill.rare') || { parentElement: {} }).parentElement.textContent || '' }; });
-    r.n > 0 && r.rows > 0 && r.pill > 0 && r.icon && /^\/rares\/\?z=\w+&r=\d+$/.test(r.link) && !r.inBtn && r.names.includes("Adept's Gloves") && /level \d+ rare( elite)?/.test(r.line)
+    r.n > 0 && r.rows > 0 && r.pill > 0 && r.icon && /^\/rares\/\?z=\w+&r=\d+$/.test(r.link) && !r.inBtn && r.names.includes("Adept's Gloves") && /level\s\d+ rare( elite)?/.test(r.line)
       ? ok('gearrares', '/gear-upgrades/', `Frost Mage 15: Rares chip ${r.n}, Adept's Gloves among them, Rare tag + "${r.line.replace(/\s+/g, ' ').trim().slice(0, 80)}"`)
       : fail('gearrares', '/gear-upgrades/', 'Frost Mage 15: ' + JSON.stringify({ ...r, names: r.names.slice(0, 6) }));
     await pg.context().close();
