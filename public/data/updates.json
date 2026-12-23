@@ -2,10 +2,10 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
-    "title": "Level route: less running back for quests you skipped",
-    "text": "When quests behind you are still open, the page now compares whole trips and takes the shorter one. Each stop on that trip says Catch-up 1, 2, 3, in the order you go. The parts of a route show as equal tiles, and Coming up lists only stops where you still have something to do. If a new version of your route drops early quests, one line tells you which.",
-    "link": "/level-route/",
-    "linkText": "See your route"
+    "title": "Dungeons, Quests and Craft finder read more easily",
+    "text": "On a phone, the name of a dungeon on your route broke into one letter per line; now it has its room, and boss pins no longer hide each other. Dungeons opens on the first dungeon of your route. The Quests list shows quests that look the same as one line, and a quest's page says what sets the others with its name apart. Craft finder has room for the recipes' names, with gold under gold and silver under silver. Profession leveling opens on a profession that suits your class.",
+    "link": "/dungeons/",
+    "linkText": "Open Dungeons"
   },
   {
     "date": "2026-12-23",

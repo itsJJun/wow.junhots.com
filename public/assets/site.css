@@ -213,6 +213,7 @@ html.ws-site #wf-path { left: calc(var(--ws-sw) + 8px); z-index: 85; }  /* above
    start: a grid page keeps its rows packed at the top. */
 body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 28px); min-height: calc(100svh - 28px); align-content: start; }
 @media (max-width: 899px) { body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh - 127px); min-height: calc(100svh - 127px); } }
+.ws-sep { visibility: hidden; }   /* site.js: a dot where its line breaks */
 .ws-foot { border-top: 1px solid var(--line); margin-top: 22px; font: 13px/1.5 var(--body); color: var(--muted); }
 .ws-foot > div { box-sizing: border-box; max-width: calc(1240px + 2 * var(--fx)); margin: 0 auto; padding: 18px var(--fx) 26px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; }
 .ws-foot a { color: var(--muted); text-decoration: none; }
@@ -221,6 +222,9 @@ body > main.ws-main:has(> script[src]):has(~ .ws-foot) { min-height: calc(100vh 
 html.ws-owner .ws-foot .ws-login { display: inline; }
 .ws-foot .ws-legal { flex-basis: 100%; font-size: 12px; opacity: .85; }
 .ws-foot .ws-social { display: flex; gap: 14px; margin-left: auto; }
+/* one row while it fits, else the site next door starts the second row, with Twitch, YouTube and Twitter at its end (23 Dec: those three alone under the row at 1280 px) */
+@media (min-width: 1200px) and (max-width: 1339px) { .ws-foot > div { column-gap: 15px; } }
+@media (min-width: 1000px) and (max-width: 1274px) { .ws-foot > div::before { content: ""; flex-basis: 100%; order: 1; } .ws-foot a[href="https://junhots.com"], .ws-foot :is(.ws-social, .ws-legal, .ws-login) { order: 2; } }
 
 /* ---- home + updates ---- */
 .ws-main { max-width: 1240px; margin: 0 auto; padding: 34px 16px 10px; display: grid; gap: 30px; font: 14px/1.5 var(--body); color: var(--ink); }
@@ -725,7 +729,10 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs, .cg-seg, .hq-seg)
   html.ws-site :is(.ws-pnh a, .ws-pne a, a.matl, a.hd-ctag)::after { content: ""; position: absolute; inset: calc((100% - 40px) / 2) 0; }
   html.ws-site #hqList td { padding-block: 1px; vertical-align: middle; }   /* list names fill a 40 px row to tap; the row stays the same height */
   html.ws-site #hqList :is(.hq-qa, .hd-la) { display: flex; align-items: center; min-height: 40px; }
-  html.ws-site #hqList :is(.hq-qa, .hd-la):has(+ *) { margin-bottom: -10px; }   /* class tags under a name sit as close as before */
+  html.ws-site #hqList .hq-qa { padding: 10px 0; box-sizing: border-box; }   /* a name on two lines has the free space of a one-line row */
+  html.ws-site #hqList :is(.hq-qa, .hd-la):has(+ *) { padding: 10px 0; box-sizing: border-box; margin-bottom: -10px; }   /* class tags under a name sit as close as before */
+  html.ws-site #hqList td.nm:has(> em) { padding-bottom: 9px; }
+  html.ws-site .dgm-map .dgm-pin { width: 26px; height: 26px; min-width: 0; min-height: 0; line-height: 26px; } html.ws-site .dgm-map .dgm-pin::before { content: ""; position: absolute; inset: -7px; }   /* boss pins: 40 px to tap, drawn small, so two close ones both show their number */
   html.ws-site .wc-wares { row-gap: 0; } html.ws-site .wc-ware { min-height: 40px; }
   html.ws-site :is(.hq-cn, .hd-ql) { padding-block: 10px; margin-block: -10px; }
   html.ws-site .wf-addon { display: inline-block; padding-block: 13px; margin-block: -13px; }
