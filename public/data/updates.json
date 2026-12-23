@@ -18,6 +18,30 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "269 things from another version of the game are no longer listed",
+    "text": "The game's files still hold the runes of Season of Discovery. WoW Forever has no runes, so they are gone from Items, from the search, from the loot of rares and from the World map, where a Rune Broker stood in five zones. An old link to one still opens and says so.",
+    "link": "/item/",
+    "linkText": "See Items"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "“The best” is the best",
+    "text": "Best gear by level, Gear upgrades and jj Gear in the game now pick with one score, made new for every damage class on today's items, by leveling speed and at 60 by boss damage. A slot says the best only when nothing you can get beats it. Hunters' lists were the most wrong and are fixed: attack power on gear now counts for the bow, and a melee weapon for its stats, hardly for its swings. Goggles only an engineer can wear no longer head everyone's list. A drop that can beat the pick with luck stands beside it. Healer and tank picks are still estimates.",
+    "link": "/item/?v=best",
+    "linkText": "Open Best gear"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Item pages answer first",
+    "text": "“Upgrade for you?” is now the first card beside every item, over its auction house price.",
+    "link": "/item/3021",
+    "linkText": "See an item"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Quests at the end of a chain show the level you can take them",
     "text": "75 quests need a higher level than they say, because of a quest before them. Onu is Meditating stood first in the Quests list as a level 1 quest; now it says \"from 12\" and stands with the level 12 ones, and its page names the quest that asks for it.",
     "link": "/quest/?z=Darkshore",
