@@ -1105,6 +1105,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (!d && LINK && LINK.d) d = DB.d.find(function (x) { var l = LINK.d[x.n]; return l && !l[4]; });
     // near your level, else from the start: the first one on your route, so nobody lands on "Not on your route" (23 Dec: an Orc saw Hall of Thanes under Ironforge first)
     var near = level() ? DB.d.filter(function (x) { return level() >= x.lv[0] && level() <= x.lv[1]; }) : []; if (!near.length) near = DB.d;
+    else near.sort(function (a, b) { return Math.abs(a.lv[0] + a.lv[1] - 2 * level()) - Math.abs(b.lv[0] + b.lv[1] - 2 * level()); });   // the best fit first: level 60 opened on Sunken Temple (50-60)
     setDun(d || near.find(onRoute) || near[0], true);
   }
   // the boss opened when a dungeon is picked: the first one with an upgrade for you, else the first numbered boss
@@ -1200,7 +1201,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     var nm = function (id, n, q) { return '<b class="q' + q + '" data-item="' + id + '" tabindex="0">' + esc(n) + '</b>'; };
     var list = function (xs, f) { var t = xs.slice(0, 4).map(f); if (xs.length > 4) t.push(xs.length - 4 + ' more'); return t.length > 1 ? t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] : t[0]; };
     var now = list(l, function (x) { var it = IT[x[0]] || ['Item ' + x[0], 1]; return nm(x[0], it[0], it[1]) + (!x[1].emp ? ' <i class="wu' + (x[1].rl > level() ? ' later' : '') + '">' + esc(x[1].lab) + '</i>' : ' <i class="we' + (x[1].rl > level() ? ' later' : '') + '">(empty slot)</i>'); });
-    var later = ANS.ups.length && ANS.lv ? ' By level ' + ANS.lv + ', ' + list(ANS.ups, function (x) { return nm(x[0], x[1], x[5]); }) + (ANS.ups.length === 1 ? ' still beats' : ' still beat') + ' your route\'s gear.' :
+    var said = l.slice(0, 4).map(function (x) { return +x[0]; }), more = ANS.ups.filter(function (x) { return said.indexOf(+x[0]) < 0; });   // (one name, once)
+    var later = ANS.ups.length && ANS.lv ? !more.length ? '' : ' By level ' + ANS.lv + ', ' + list(more, function (x) { return nm(x[0], x[1], x[5]); }) + (more.length === 1 ? ' still beats' : ' still beat') + ' your route\'s gear.' :
       ANS.lv ? ' By level ' + ANS.lv + ' your route\'s gear is better.' : '';
     a.className = 'wf-answer good';
     a.innerHTML = '<span>Worth a run now: ' + now + '.' + later + '</span>';
