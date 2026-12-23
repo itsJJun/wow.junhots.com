@@ -461,7 +461,9 @@ TRAIN = r"""
 SHOP = { { 2550, 10 }, { 3273, 100 }, { 818, 0 }, { nil, 40 } }
 GetNumTrainerServices = function() return SILENT and 0 or #SHOP end
 GetTrainerServiceCost = function(i) return SHOP[i][2] end
-C_TooltipInfo = { GetTrainerService = function(i) return { id = SHOP[i][1] } end }
+Enum = { TooltipDataType = { Item = 0, Spell = 1 } }; ASKED = 0
+C_TooltipInfo = { GetTrainerService = function(i) ASKED = ASKED + 1; if SHOP[i][1] == "bad" then error("not loaded") end
+  return { id = SHOP[i][1], type = SHOP[i][3] or 1 } end }
 function asks() local o = {}; for id, c in pairs(db("trainPrice") or {}) do o[#o + 1] = id .. "=" .. c end table.sort(o); return table.concat(o, " ") end
 """
 
@@ -483,8 +485,10 @@ def run_trainer(lua_src):
     check('... kept in the next saves', (get('waist()'), get('asks()')), (10003, '2550=10 3273=100'))
     ex('SHOP = { { 3273, 90 }, { 7411, 9 } }; fire("TRAINER_UPDATE"); wait()')
     check('a new price takes the old one\'s place, the others stay', get('asks()'), '2550=10 3273=90 7411=9')
+    ex('SHOP = { { "bad", 5 }, { 10001, 70, 0 }, { 2329, 50 } }; ASKED = 0; for i = 1, 5 do fire("TRAINER_UPDATE") end; wait()')
+    check("a row that fails costs nothing else, an item's id is no spell's, five updates in a row are read once", (get('asks()'), get('ASKED')), ('2329=50 2550=10 3273=90 7411=9', 3))
     ex('SILENT = true; fire("TRAINER_SHOW"); wait()')
-    check('a trainer that answers nothing takes nothing away', get('asks()'), '2550=10 3273=90 7411=9')
+    check('a trainer that answers nothing takes nothing away', get('asks()'), '2329=50 2550=10 3273=90 7411=9')
     return fails
 
 
