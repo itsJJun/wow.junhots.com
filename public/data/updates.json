@@ -18,6 +18,14 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "The number the quest asks for",
+    "text": "Seven quests asked for too few: The Broken Sigil takes 11 fragments, not 5, and Jarl Needs Eyes takes 40 eyes, not 20. Five new ones had no number at all. And 16 quests that said \"Source not in our data\" now say how you get the thing, such as fishing Gaffer Jacks out of the sea.",
+    "link": "/quest/640/",
+    "linkText": "The Broken Sigil"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Quests that send you into a dungeon say which one",
     "text": "446 quests have a step inside a dungeon or raid that their page never named: Just Compensation said \"All in Orgrimmar\", but its belt and gauntlets drop in Stratholme. Now the step names the dungeon and shows its door on the map, with the nearest flight.",
     "link": "/quest/8944/",

@@ -153,8 +153,8 @@ def main(write):
             for o in r.get('o') or []:
                 if o.get('k') != 'i': continue
                 w = dict(BY_HAND.get(q, {}).get(str(o.get('id'))) or (P.get(q) or {}).get(str(o.get('id'))) or {})
-                w['src'] = first_things(r, o, w.get('src', o.get('src') or []), I)
-                if not w['src'] and o.get('src') and not w.get('sp'): w['sp'] = []
+                was = w.get('src', o.get('src') or []); w['src'] = first_things(r, o, was, I)
+                if not w['src'] and was: w = {'src': [], 'sp': []}
                 y = I.get(str(o.get('id'))) or {}; sell = {a[0] for a in (y.get('src') or {}).get('v') or []} | ({t.get('id') for t in w['src'] if not t.get('o')} if o.get('id') == 3372 else set())   # (100 people sell Leaded Vials, the item keeps 20)
                 if any(not t.get('v') and not t.get('p') and t.get('id') in sell for t in w['src']): w['src'] = [dict(t, v=1) if not t.get('p') and t.get('id') in sell else t for t in w['src']]
                 if any(t.get('id') in GIVES and not t.get('o') and not t.get('p') and not t.get('g') for t in w['src']): w['src'] = [dict(t, g=1) if t.get('id') in GIVES and not t.get('o') else t for t in w['src']]

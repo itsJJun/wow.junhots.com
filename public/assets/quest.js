@@ -174,7 +174,7 @@
     if (q.dn) {
       var oin = obs.filter(function (x) { return x.dun; }).length, oout = obs.length - oin;
       ans = !obs.length ? 'Inside ' + q.dn.n : !oout ? 'All inside the dungeon' : !oin ? (st[0].dun ? 'Mostly outside the dungeon' : 'Outside the dungeon') : 'Inside and outside the dungeon';
-    } else if (!obs.length) ans = st.length > 1 && st[1].w ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : 'Just a talk';
+    } else if (!obs.length) ans = st.length > 1 && st[1].w && (st[1].zone || st[1].w.n) ? (st[1].zone && st[1].zone !== st[0].zone ? 'Take it to ' + esc(st[1].zone) : (st[1].w.k === 'o' ? 'Take it to ' : 'Talk to ') + esc(st[1].w.n)) : st.some(function (x) { return x.w && x.w.n; }) ? 'Just a talk' : 'Not much known yet';
     else if (!zones.length) ans = 'We don’t know where yet';   // (no place on any step: it said "0 zones")
     else if (bgs.length) ans = 'In ' + zones.map(esc).join(' and ');
     else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + (st.some(function (x) { return x.o && x.o.dg; }) ? ' places' : ' zones');
@@ -250,6 +250,7 @@
         sub = !rest.length ? up : srcs[0].n === o.n ? up + ', or from ' + rest.map(who).join(', ') : 'from ' + rest.map(who).join(', ') + ', or ' + up;
       }
       else if (o.k === 'i' && srcs.length) sub = (srcs.every(function (s) { return s.o; }) ? 'from ' : srcs.every(function (s) { return s.v; }) ? 'sold by ' : srcs.every(function (s) { return s.g; }) ? 'given by ' : 'from ') + srcs.map(who).join(', ') + ((o.src || []).length > 3 ? ' ' + hv('and ' + (o.src.length - 3) + ' more', '<span class="hq-cl">' + o.src.slice(3, 23).map(function (s) { return esc(s.n) + (s.lv ? ' <small>' + esc(s.lv) + '</small>' : ''); }).join(', ') + (o.src.length > 23 ? ' and ' + (o.src.length - 23) + ' more' : '') + '</span>', 'hq-mo') : o.vn > srcs.length ? ' and <a href="/item/' + o.id + '">other vendors</a>' : '');
+      else if (o.k === 'i' && o.how) sub = esc(o.how);
       else if (o.k === 'i' && o.gv) sub = 'You get it when you take the quest';
       else if (o.k === 'i' && (o.fq || o.inn || o.mk || o.bu)) sub = [o.fq ? 'Reward from ' + o.fq.map(qlink).join(', ') : '', o.inn ? 'Inside ' + o.inn.map(esc).join(', ') : '',
         o.mk ? 'Made with ' + o.mk.map(esc).join(', ') : '', o.bu ? (o.mk ? 'or buy it' : 'Buy it at the auction house') : ''].filter(Boolean).join(o.mk && o.bu ? ', ' : ' · ');
@@ -369,7 +370,7 @@
     var c = siteChar(), r = window.wsRace && wsRace(), cls = String((GAME && GAME.cls) || c.cls || 'hero').toLowerCase(), race = ((r && r.name) || 'friend').replace(/^.* (?=Skyborne)/, '').toLowerCase();
     var put = function (w) { return function (m, a) { return (a ? a.charAt(0) + (/^[aeiou]/.test(w) ? 'n ' : ' ') : '') + w; }; };
     return t.replace(/\{name\}|<Name>|\$[Nn]/g, (GAME && GAME.name) || 'adventurer').replace(/(\ban? )?(?:\{class\}|\$[Cc]\b)/gi, put(cls)).replace(/(\ban? )?(?:\{race\}|\$[Rr]\b)/gi, put(race))
-      .replace(/\$[Gg]([^:;]*):([^;]*);/g, '$1').replace(/ oa (?=[A-Z])/g, ' ')
+      .replace(/\$[Gg]([^:;]*):([^;]*);/g, '$1').replace(/<\w+\/\w+>/g, 'friend').replace(/ oa (?=[A-Z])/g, ' ')
       .replace(new RegExp('(^|[.!?]["”]?\\s+|\\n\\s*)(adventurer|' + cls + '|' + race + ')\\b', 'g'), function (m, b, w) { return b + w.charAt(0).toUpperCase() + w.slice(1); });   // ("requesting oa Runecloth Bag" on 151 writs: a mark of the game's own that was left in)
   }
   function text() {

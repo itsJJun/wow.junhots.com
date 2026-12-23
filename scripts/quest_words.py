@@ -48,8 +48,9 @@ def main(write):
                     bad.append(r['n'] + ': ' + o['n']); o.pop('nk', None)
                     if w: o['nk'] = 1
                     if isinstance(w, str): o['n'] = w
-                c = (C.get(q) or {}).get(str(o.get('id'))) if o.get('k') == 'k' else None
+                c = (C.get(q) or {}).get(str(o.get('id')))
                 if c and o.get('c') != c: bad.append(r['n'] + ': %d %s' % (c, o['n'])); o['c'] = c
+            if (r.get('d') or '').strip() == 'NYI': bad.append(r['n'] + ': no text yet'); r['d'] = ''   # ("not yet implemented")
             if r.get('tp') and q in T and all(o.get('nk') for o in r['o'] if o.get('k') in ('k', 'i')) and any(t['k'] == 'tg' for t in r['tp']):   # "same monsters as": there is nobody to fight
                 bad.append(r['n'] + ': same monsters'); r['tp'] = [t for t in r['tp'] if t['k'] != 'tg']
                 if not r['tp']: del r['tp']
