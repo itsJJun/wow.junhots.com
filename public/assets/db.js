@@ -832,7 +832,7 @@
     root.innerHTML = '<div class="hq hq-findpage hd hd-list hq-loading"><header class="ws-ph"><span class="ws-crest" aria-hidden="true">' + (isI ? ic('inv_misc_bag_10', 'hd-cimg') : ic('inv_scroll_03', 'hd-cimg')) + '</span><div><h1>' + (isI ? 'Items' : 'Recipes') + '</h1>' +
       '<div class="ws-pl">' + (isI ? 'Every item on Forever: where to get it, what it\'s for, today\'s price' : 'Every recipe on Forever: cost to craft and profit at today\'s prices, how to learn it') + '</div></div></header>' +
       (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
-    var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false, HIST;   // HIST: Items' sold a day (undefined = on its way, null = not to be had)
+    var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false, HIST, SLOW = false, LATE = null;   // HIST: Items' sold a day (undefined = on its way, null = not to be had); SLOW: the list stands without it, by item level; LATE: it came while that list was being read
     var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, ns: +P.get('ns') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || '', d: P.get('d') === '1' ? 1 : -1 }
                 : { q: P.get('q') || '', p: P.get('p') || '', hb: +P.get('hb') || 0, cat: P.get('cat') || '', lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, kn: P.get('kn') || '', s: P.get('s') || 'sk', d: P.get('d') === '1' ? -1 : 1 };
     var DEF = isI ? { s: '', d: -1 } : { s: 'sk', d: 1 };
@@ -910,7 +910,7 @@
     // A column head you click wins over both
     function custom() { return Object.keys(F).some(function (k) { return k !== 's' && k !== 'd' && k !== 'p' && F[k] !== '' && F[k] !== 0 && F[k] != null; }); }
     function soldOf(x) { var t = HIST && window.wsTsm ? wsTsm(HIST, x.id) : null; return t && t.spd > 0 ? t.spd : null; }
-    function sortKey() { return F.s || (isI ? !custom() && HIST !== null ? 'so' : 'il' : 'sk'); }
+    function sortKey() { return F.s || (isI ? !custom() && HIST !== null && !SLOW ? 'so' : 'il' : 'sk'); }
     var topIl = 0;   // the highest item level of anything that drops or a quest gives
     // only a vendor in the data has it, above every known drop, and never on the auction house: we can't say it is in the game's reach yet, so it stands last
     function doubtful(x) { return (x.sb & 127) === 8 && x.il > topIl && nowPrice(PRI, x.id) == null && !(HIST && HIST.items[String(x.id)]); }
@@ -954,13 +954,14 @@
       return (INDEX.sub || {})[x.c + '.' + x.s] || (INDEX.cls || {})[x.c] || '';
     }
     function draw() {
+      if (LATE && (custom() || F.s)) { HIST = LATE; LATE = null; SLOW = false; }   // you picked something: the list changes anyway
       save();
       var cus = custom(), S = sortKey(), top = isI && S === 'so' && !cus && F.d < 0;
       var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !cus;
       var list = rows(), box = document.getElementById('hqList'); rcClose();
       var th = function (k, label, cls) { return '<th class="' + (cls || '') + '"' + (k === 'so' ? ' title="About how many sell a day on one auction house: TradeSkillMaster\'s number, or our own count when it is lower"' : '') + ' aria-sort="' + (S === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (S === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
-      var head = '<div class="hq-cnt">' + (top ? '<b' + (F.s ? '' : ' title="By how many sell a day on one auction house. Arrows and bullets stand last here: they sell by the hundred"') + '>Most traded now</b><i> · </i>' : '') + '<b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') + (F.q.trim() || F.ns ? '' : ' with a known source') : (list.length === 1 ? 'recipe' : 'recipes')) +
-        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? F.q.trim() ? '' : '<button type="button" class="hq-reset hd-nsb" data-ns aria-pressed="' + !!F.ns + '" title="We know no monster, quest, vendor, recipe or chest for them, and none is on your auction house now. They may still be in the game.">' + (F.ns ? 'Hide' : 'Show') + ' items with no known source</button>' : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
+      var head = '<div class="hq-cnt">' + (top ? '<b' + (F.s ? '' : ' title="By how many sell a day on one auction house. Arrows and bullets stand last here: they sell by the hundred"') + '>Most traded now</b><i> · </i>' : isI && S === 'il' && !cus && F.d < 0 ? '<b>Highest item level</b><i> · </i>' : '') + '<b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') + (F.q.trim() || F.ns ? '' : ' with a known source') : (list.length === 1 ? 'recipe' : 'recipes')) +
+        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? F.q.trim() ? '' : '<button type="button" class="hq-reset hd-nsb" data-ns aria-pressed="' + !!F.ns + '" title="We know no monster, quest, vendor, recipe or chest for them, and none is on your auction house now. They may still be in the game.">' + (F.ns ? 'Hide' : 'Show') + ' items with no known source</button>' + (LATE ? '<button type="button" class="hq-reset hd-nsb" data-late>Show what is traded most now</button>' : '') : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
       if (top && HIST === undefined) { box.innerHTML = head + '<div class="ws-sk-g rw" aria-hidden="true">' + '<i></i>'.repeat(12) + '</div>'; return; }   // sold a day is on its way: no list that turns over a second later
       if (!list.length) { box.innerHTML = head + '<p class="hq-none">Nothing matches these filters.</p>'; return; }
       var mylv = isI ? (GAME && GAME.level) || +siteChar().level || 0 : 0;
@@ -968,7 +969,7 @@
         if (isI) {
           var pv = nowPrice(PRI, x.id);
           return '<tr><td class="nm"><a class="hd-la q' + x.q + 't" href="/item/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span></a>' + (gettable(x) ? '' : '<small class="hd-ns">No known source</small>') + '</td><td class="ty">' + esc(tyOf(x)) + '</td>' +
-            '<td class="num il">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td>' + (HIST ? '<td class="num so">' + soldTxt(soldOf(x)) + '</td>' : '') + '<td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
+            '<td class="num il">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td>' + (HIST ? '<td class="num so">' + soldTxt(soldOf(x)) + '</td>' : '') + '<td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : window.wsPxPart && wsPxPart() ? '<span class="hd-nop" title="Today\'s prices aren\'t in">—</span>' : '') + '</td></tr>';
         }
         var rc = rcost(x), kn = GAME && known(x), hw = RHOW.filter(function (h) { return x.hb & h[0]; });
         return '<tr data-r="' + x.id + '"' + (kn ? ' class="kn"' : '') + '><td class="nm"><a class="hd-la q' + x.q + 't" href="/recipe/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) +   // phone: the learn-from icons ride on the name's last line (beside it, they made the column too wide: 16 Dec)
@@ -985,6 +986,7 @@
     document.getElementById('hqList').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.s) { if (sortKey() === b.dataset.s) { F.s = b.dataset.s; F.d = -F.d; } else { F.s = b.dataset.s; F.d = ['so', 'il', 'rl', 'q', 'pr', 'pf'].indexOf(b.dataset.s) >= 0 ? -1 : 1; } draw(); }
+      else if (b.hasAttribute('data-late')) { HIST = LATE; LATE = null; SLOW = false; shown = 100; draw(); }
       else if (b.hasAttribute('data-more')) { shown += 100; draw(); }
       else if (b.dataset.ns != null) { F.ns = F.ns ? 0 : 1; shown = 100; draw(); var nb = document.querySelector('#hqList [data-ns]'); if (nb) nb.focus({ preventScroll: true }); }
     });
@@ -992,11 +994,19 @@
       if (!isI && !F.p && !P.has('p') && GAME) { /* (stays on All: the bar shows your professions) */ }
       loaded(); pbar(); controls(); draw();
       var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus();
+      if (isI && window.wsNoPx) wsNoPx(function () { if (VIEW !== my || PRI) return false; SLOW = true; draw(); });   // prices off or slow: the items by level
       prices().then(function (p) {
         PRI = p; if (VIEW !== my) return; if (!p) { if (isI) { HIST = null; draw(); } return; }
         if (isI) {   // the days behind the prices: what sells most (a phone on data saver keeps the item levels)
           if (!window.wsHist || (navigator.connection || {}).saveData) HIST = null;
-          else { var late = setTimeout(function () { if (HIST === undefined && VIEW === my) { HIST = null; draw(); } }, 12000); wsHist().then(function (h) { clearTimeout(late); if (VIEW === my) { HIST = h || null; draw(); } }).catch(function () { clearTimeout(late); if (VIEW === my) { HIST = null; draw(); } }); }
+          else {   // over 4 s: by item level meanwhile, and that list never turns over under your eyes (23 Dec, board)
+            var t0 = Date.now(), late = setTimeout(function () { if (HIST === undefined && VIEW === my) { SLOW = true; draw(); } }, 4000), got = function (h) {
+              clearTimeout(late); if (VIEW !== my) return;
+              if (h && SLOW && Date.now() - t0 > 4000 && !custom() && !F.s) LATE = h; else { HIST = h || null; SLOW = false; }
+              draw();
+            };
+            wsHist().then(got, function () { got(null); });
+          }
         }
         draw();
         // recipes: then the days behind the prices, so a profit counts from the usual price here as on the recipe's own page

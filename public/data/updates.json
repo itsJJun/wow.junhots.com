@@ -16,6 +16,14 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "No prices? The rest of the page still works",
+    "text": "When today's prices can't be reached or take long, Enchants, Craft finder, Gear upgrades, Profession leveling, Farm finder and Items now show everything that needs no price. When the prices come, the page tells you, and nothing moves until you press \"Show them\". Talent planner and Recipes also fit small laptops now.",
+    "link": "/enchants/",
+    "linkText": "Open Enchants"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Trainers and sellers for both sides",
     "text": "Enchants and Demon trainer only knew the Horde's people. Now both sides have all of theirs: every trainer and every seller of a formula, and 6 demon trainers each. Load your game file and you only see your own side.",
     "link": "/enchants/",

@@ -727,6 +727,8 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     }).catch(() => { MK = { none: 1 }; render(); });
   }
   let CACHE = {};
+  // prices off or slow (23 Dec, board): the monsters, their drops and what vendors pay need none
+  const noPx = () => { MK = { none: 1, late: 1 }; CACHE = {}; shown = PAGE; render(); };
   // how many of it are up on a usual day (the middle of each day's most listed, 14 days), and what it goes for on all realms together
   const THIN = 10, histOf = id => MK && MK.hist && MK.hist.items && MK.hist.items[id] || [];
   function usualUp(id) {
@@ -910,11 +912,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const n = Math.min(shown, list.length);
     $('rows').innerHTML = !MK ? '<tr><td colspan="3" class="empty">Getting today\'s prices</td></tr>' : list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
     $('moreBtn').hidden = !MK || list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
-    $('sum').textContent = !MK ? 'waiting for prices' : list.length ? list.length + (S.rare ? ' · most gold first' : ' · steady gold first') : '';
+    $('sum').textContent = !MK ? 'waiting for prices' : list.length ? list.length + (MK.late ? ' · most vendor gold first' : S.rare ? ' · most gold first' : ' · steady gold first') : '';
     const top = list[0], ans = $('answer');
     ans.style.visibility = MK ? '' : 'hidden';   // (its line keeps its place)
     if (!MK) ans.innerHTML = '<span>&nbsp;</span>';
-    else if (MK.none || !MK.raw) ans.innerHTML = '<span>Hourly prices are not available right now, so only vendor prices are counted.</span>';
+    else if (MK.none || !MK.raw) ans.innerHTML = '<span>' + (MK.late ? 'Until today\'s prices are in, only what vendors pay is counted.' : 'Hourly prices are not available right now, so only vendor prices are counted.') + '</span>';
     else if (!MK.hist) ans.innerHTML = '<span>What sells can\'t be reached right now, so only vendor prices are counted.</span>';
     else ans.innerHTML = '<span>' + (top ? (S.q ? 'Best for "' + esc(S.q) + '"' : steady(top) && !S.rare ? 'Best steady gold' : 'Most gold') + ' at level ' + S.a + '-' + S.b + (S.rare ? ', rares included' : '') + ': <b>' + esc(top[1]) + '</b> in ' + esc((D.z[top[4]] || [''])[0]) + ', ' + coin(top._pk) + ' per kill.' : 'No monsters match.') + '</span>';
     ans.className = 'wf-answer' + (top && MK && MK.raw ? ' good' : '');
@@ -979,7 +981,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('zone').innerHTML = '<option value="">All zones</option>' + zs.map(k => '<option value="' + k + '"' + (S.zone === k ? ' selected' : '') + '>' + esc(D.z[k][0]) + '</option>').join('');
     render();
   }).catch(() => { document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); $('rows').innerHTML = '<tr><td colspan="3" class="empty">Could not load the monster list. Reload the page.</td></tr>'; });
-  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadMarket); else setTimeout(loadMarket, 0);
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', () => { loadMarket(); if (window.wsNoPx) wsNoPx(noPx); }); else setTimeout(() => { loadMarket(); if (window.wsNoPx) wsNoPx(noPx); }, 0);
 })();
 </script>
 

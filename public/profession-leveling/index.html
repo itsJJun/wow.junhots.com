@@ -1212,10 +1212,10 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
   <p class="hint" id="skillHint"></p>
 </section>
 
-<div class="bline" id="bline" role="status"></div>
-<div class="tiles" id="tiles"></div>
+<div class="bline" id="bline" role="status" data-px></div>
+<div class="tiles" id="tiles" data-px></div>
 
-<section class="card" id="shopSec" aria-labelledby="shopH" data-wf-fold="closed">
+<section class="card" id="shopSec" data-px aria-labelledby="shopH" data-wf-fold="closed">
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="shopH" data-wf-name="Shopping list">Shopping list <span class="shopsum" id="shopSum"></span></h2>
     <span class="hint"><span id="shopScope"></span>Type your own price in any row and the whole route is recalculated. Clear the box to go back to the scanned price.</span>
@@ -1237,7 +1237,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 
 
 
-<section class="card" aria-labelledby="routeH">
+<section class="card" aria-labelledby="routeH" data-px>
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="routeH">Your route</h2>
     <span class="hint"><span class="ca up">▲</span> pricier <span class="ca dn">▼</span> cheaper · gold line = trainer</span>
@@ -1246,7 +1246,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
   <div class="axis" id="axis"></div>
 </section>
 
-<section aria-labelledby="stepsH" style="display:grid;gap:12px">
+<section aria-labelledby="stepsH" data-px style="display:grid;gap:12px">
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
     <h2 id="stepsH">Step by step</h2>
     <span class="hint" title="A safety margin: you run out of materials only about 1 time in 10.">“Buy for” has a margin</span>
@@ -1267,7 +1267,7 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
   </div>
 </section>
 
-<section class="card" aria-labelledby="synH">
+<section class="card" aria-labelledby="synH" data-px>
   <h2 id="synH">Tailoring feeds Enchanting</h2>
   <div id="syn"></div>
 </section>
@@ -2316,6 +2316,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     return (r.tr ? '<span class="ca ' + (up ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + '</span>' : '') + (when ? '<span class="tag ' + when + '">' + (when === "now" ? "level now" : "can wait") + '</span>' : ''); };
   function rankHtml(rows) {
     if (S.mine.length >= 2) return "";
+    if (part()) return '<div class="prank"><span class="ptl">Crafting</span><div class="ptiles">' + CRAFT.filter(k => !isMax(k)).map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + '</button>').join('') + '</div></div>';
     if (!rows) return '<div class="prank" aria-busy="true"><span class="ptl">Cheapest to level</span><div class="ptiles">' + CRAFT.filter(k => !isMax(k)).map(k => '<button class="pchip" type="button" data-p="' + k + '" aria-pressed="' + (S.prof === k) + '">' + icon(PICON(k)) + LABEL(k) + ' <b class="pwait">…</b></button>').join('') + '</div></div>';
     if (rows.length < 2) return "";
     return '<div class="prank"><span class="ptl">Cheapest to level</span><div class="ptiles">' + rows.map((r, i) => {
@@ -2327,13 +2328,14 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     }).join('') + '</div></div>';
   }
   function renderProfs() {
-    const alloc = budgetAlloc(), cmp = profCompare(alloc), ranks = profRank(), RK = {};
+    const np = part(), alloc = np ? null : budgetAlloc(), cmp = np ? null : profCompare(alloc), ranks = np ? null : profRank(), RK = {};
     (ranks || []).forEach(r => { RK[r.k] = r; });
     const myR = S.mine.map(k => RK[k]).filter(Boolean).sort((a, b) => a.net - b.net), cheapMine = myR.length === 2 && myR[1].net - myR[0].net > 100 ? myR[0].k : null;
     const card = k => {
       let sub;
       if (isMax(k)) sub = '300<span class="pill good">✓ Done</span>';
       else if (isGuide(k)) sub = S.skill[k] + ' → 300 · where to go';
+      else if (np) sub = S.skill[k] + ' → ' + S.goal[k];
       else {
         const pl = planFor(k), tot = total(pl), a = alloc && alloc.res[k];
         sub = a ? S.skill[k] + ' → <b>' + a.reach + '</b> ' + (a.spent < -0.5 ? 'and ' : 'with ') + spendTxt(a.spent) + (a.done ? ' (goal reached)' : ' of your budget') + (cmp && cmp.best === k ? '<span class="pill good" title="Goes further with your gold than your other profession">best for your gold</span>' : '') : S.skill[k] + ' → ' + S.goal[k] + ' · about ' + coin(tot.net);
@@ -3105,7 +3107,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   let calcSel = null;
   function renderCalcList() {
     const q = $("cq").value.trim().toLowerCase();
-    const pl = planFor(S.prof);
+    const pl = part() ? { segs: [] } : planFor(S.prof);
     const inPlan = new Set(pl.segs.filter(s => !s.none).map(s => s.x.r.id));
     const list = DATA.profs[S.prof].recipes.filter(r => !q || r.n.toLowerCase().includes(q)).sort((a, b) => a.l - b.l || a.n.localeCompare(b.n));
     $("crec").innerHTML = list.map(r => '<option value="' + r.id + '">' + (inPlan.has(r.id) ? "★ " : "") + esc(r.n) + "  (" + r.l + "–" + r.s[2] + ")</option>").join("");
@@ -3123,9 +3125,9 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const lo = Math.max(1, r.l), hi = Math.min(330, gr + 5);
     let bars = "";
     for (let k = lo; k <= hi; k++) { const c = ENGINE.chance(r, k), z = ENGINE.color(r, k); bars += '<i class="' + (k === s ? "cur" : "") + '" title="Skill ' + k + ': ' + Math.round(c * 100) + '%" style="height:' + Math.max(2, c * 100) + '%;background:var(--' + (z === "locked" ? "gray" : z) + ')"></i>'; }
-    const m = planFor(S.prof).m;
-    const x = m.recs.find(z => z.r.id === r.id);
-    const cost = x ? x.cost : m.matCost(r);
+    const m = part() ? null : planFor(S.prof).m;
+    const x = m && m.recs.find(z => z.r.id === r.id);
+    const cost = x ? x.cost : m ? m.matCost(r) : null;
     $("cout").innerHTML =
       '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + icon(r.ic) + '<div style="display:grid"><b style="font-size:17px">' + esc(r.n) + '</b><span class="hint">' + (r.src === "trainer" ? sourceText(r) : (r.how && r.how.u && r.l <= 1 ? '' : 'Skill ' + r.l + '. ') + sourceText(r)) + (r.cd ? ' Once every ' + Math.round(r.cd / 86400) + ' days.' : '') + '</span></div></div>' +
       '<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><span class="big">' + Math.round(p * 100) + '%</span><span class="zone ' + col + '">' + names[col] + '</span>' +
@@ -3174,8 +3176,12 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   // (site.js wsAhFed). It draws once they are read, or, while they can't be reached, with the ones kept from your last
   // visit when those are under a day old.
   let holdAh = true;
-  const freeAh = () => { if (holdAh) { holdAh = false; render(); } };
-  const askAh = () => window.wsAhReady ? wsAhReady(freeAh, () => market ? market.scan : 0) : freeAh();
+  const freeAh = () => { if (window.wsPxFull) wsPxFull(); if (holdAh) { holdAh = false; render(); } };
+  // prices off or slow (23 Dec, board): the professions, their ranks and trainers, where to fish and gather, your situation and the
+  // skill-up calculator need none; the route, what to buy and what it costs wait (data-px)
+  const part = () => !!(window.wsPxPart && wsPxPart());
+  const noPx = st => { if (!holdAh || (st === "off" && market && market.scan > Date.now() / 1000 - 86400)) return false; setTimeout(render, 0); };
+  const askAh = () => { if (!window.wsAhReady) return freeAh(); wsAhReady(freeAh, () => market ? market.scan : 0); if (!ASKED) wsNoPx(noPx); };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", askAh); else setTimeout(askAh, 0);   // (its data may arrive after the page is ready)
   let pending = null, synTimer = null;
   const off = (el, v) => { el.classList.toggle("wf-off", v); el.hidden = v; };   // hidden: the Jump to bar skips it
@@ -3190,7 +3196,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   }
   let tagK = "";
   function render() {
-    if (holdAh) return;
+    if (holdAh && !part()) return;
     if (ASKED) { askQ.splice(0).forEach(f => f()); return; }
     const tk = (market ? market.scan : 0) + "|" + !!HIST; if (tk !== tagK) { tagK = tk; tagsNow(); }
     document.querySelector("main").classList.add("busy");
@@ -3208,6 +3214,10 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
         $("doneAns").innerHTML = '<span><b>' + PROFS[S.prof].label + ' is done.</b> 300 is the max.</span>' + (showSet ? '' : '<button class="btn tiny" type="button" id="notMax">Not 300?</button>');
         if ($("notMax")) $("notMax").onclick = () => { showSet = true; render(); };
         renderProfs(); if (showSet) renderSettings(); document.querySelector("main").classList.remove("busy", "ws-wait"); return;
+      }
+      if (part()) {
+        renderProfs(); renderSettings(); $("csk").value = Math.max(1, Math.min(300, +($("csk").dataset.touched ? $("csk").value : S.skill[S.prof]))); renderCalcList(); renderCalc();
+        document.querySelector("main").classList.remove("busy", "ws-wait"); return;
       }
       const alloc = budgetAlloc();
       const pl = viewFor(S.prof, alloc);
@@ -3492,7 +3502,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     rd.onload = () => {
       try { const r = parseAuctionator(new Uint8Array(rd.result)), nd = /site scan/i.test(f.name) ? 0 : addAhist(r.hist); delete r.hist;   // the site scan is our own data
         if (market && r.scan < market.scan && !/site scan/i.test(market.name || "")) { save(); holdAh = false; render(); showMsg("Added " + nd + " days of price history from " + f.name + ". Prices stay from your newer scan.", true); return; }
-        market = r; market.name = f.name; cache = {}; save(); holdAh = false; render(); if (!/site scan/i.test(f.name)) showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
+        market = r; market.name = f.name; cache = {}; save(); if (window.wsPxFull) wsPxFull(); holdAh = false; render(); if (!/site scan/i.test(f.name)) showMsg("Loaded " + fmtN(market.items) + " prices from " + f.name + ". Both routes are recalculated.", true); }
       catch (err) { if (holdAh) { if (window.wsFeedSite) wsFeedSite(freeAh); else freeAh(); } showMsg("Couldn't read that file: " + err.message, false); }
     };
     rd.readAsArrayBuffer(f);

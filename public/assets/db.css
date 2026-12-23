@@ -311,7 +311,7 @@ html.ws-site[data-theme="light"] .hd-tt { color: #fff; }
    picks step aside first, then every slot is a small card, two beside each other where both names fit */
 #hqList { container: hd-list / inline-size; }
 @container hd-list (max-width: 1080px) { .hd-balt { display: none; } }
-@container hd-list (max-width: 720px) { .hq-tbl:has(td.sk) :is(td.ty, th:nth-child(2)) { display: none; } }   /* (Recipes beside the menu: what kind it is steps aside; cost and profit were off the page) */
+@container hd-list (max-width: 790px) { .dkey { display: flex; margin: 6px 0 0; } .hq-tbl:has(td.sk) :is(td.ty, th:nth-child(2)) { display: none; } }   /* (Recipes beside the menu: what kind it is steps aside; cost and profit were off the page) */
 @container hd-list (max-width: 960px) {
   .hd-yd { display: none; } .hd-yp { display: inline; }
   .hd-best .hd-bt, .hd-best .hd-bt tbody { display: block; } .hd-best .hd-bt thead, .hd-best .hd-bt colgroup, .hd-best .hd-bt td.pr { display: none; }
