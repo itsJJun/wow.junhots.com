@@ -5460,6 +5460,11 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const f = await pg.evaluate(() => { const p = document.querySelector('#wsPop'); p.querySelector('details').open = true; const r = p.getBoundingClientRect(), h = [...p.querySelectorAll('.ws-acts2 > *')].map(x => x.getBoundingClientRect().height); return { t: r.top, b: innerHeight - r.bottom, h: [...new Set(h)], first: p.firstElementChild.className }; });
     f.t >= 0 && f.b >= 0 && f.h.length === 1 && f.first === 'ws-fold' ? ok('boxes', '/about/', 'a 700 px high window holds the box with all files open') : fail('boxes', '/about/', JSON.stringify(f)); await pg.context().close(); }
 
+  { const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), cut = [];
+    for (const p of ['', 'quest/', 'item/', 'recipe/', 'tailoring-finder/', 'auction-house/', 'enchants/', 'farm-finder/', 'dungeons/', 'rares/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(500);
+      cut.push(...await pg.evaluate(p => { const c = document.createElement('canvas').getContext('2d'); return [...document.querySelectorAll('input[placeholder]')].filter(i => { if (!i.checkVisibility()) return false; const s = getComputedStyle(i); c.font = s.font; return c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }).map(i => '/' + p + ' ' + i.placeholder); }, p)); }
+    cut.length ? fail('boxes', cut[0].split(' ')[0], 'the words in a search box are cut on a phone: ' + cut.join(' · ')) : ok('boxes', '/', 'phone: no search box cuts its words'); await pg.context().close(); }
+
   // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
   console.log('none: a search that finds nothing helps on');
   for (const [p, q, want, after] of [['item/?c=2&qa=16&hi=5', 'sword', /^Your filters hide [\d,]+ items named like “sword”\. Show them$/, /q=sword$/], ['item/', 'zzqx', /^No item named like “zzqx”\. Show everything$/, /^$/],
