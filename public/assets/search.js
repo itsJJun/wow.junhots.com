@@ -99,11 +99,12 @@
     if (as[sel].scrollIntoView) as[sel].scrollIntoView({ block: 'nearest' });
   }
   function build() {
+    var touch = matchMedia('(hover: none)').matches;   // (a finger has no Esc key)
     box = document.createElement('div');
     box.className = 'ws-search'; box.hidden = true;
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Search the site');
     box.innerHTML = '<div class="ws-sbox"><label class="ws-sin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
-      '<input type="search" placeholder="Search tools, quests, items, recipes, dungeons" autocomplete="off" spellcheck="false" aria-label="Search the site" aria-controls="wsSres"><kbd>Esc</kbd></label>' +
+      '<input type="search" placeholder="' + (matchMedia('(max-width: 640px)').matches ? 'Search the site' : 'Search tools, quests, items, recipes, dungeons') + '" autocomplete="off" spellcheck="false" aria-label="Search the site" aria-controls="wsSres">' + (touch ? '<button type="button" class="ws-sx">Close</button>' : '<kbd>Esc</kbd>') + '</label>' +
       '<div class="ws-sres" id="wsSres" role="listbox"></div></div>';
     document.body.appendChild(box);
     inp = box.querySelector('input'); res = box.querySelector('.ws-sres');
@@ -116,6 +117,7 @@
     });
     res.addEventListener('mousemove', function (e) { var a = e.target.closest('a'); if (!a) return; var as = Array.prototype.indexOf.call(res.querySelectorAll('a'), a); if (as !== sel) mv(as); });
     box.addEventListener('mousedown', function (e) { if (e.target === box) close(); });
+    if (touch) box.querySelector('.ws-sx').addEventListener('click', function () { close(); });
     res.addEventListener('click', function (e) {
       var a = e.target.closest('a'); if (!a) return;
       // the Quests list on its own page: a zone link only changes the address, so open it for real
@@ -136,5 +138,22 @@
     box.hidden = true; document.documentElement.style.overflow = back || '';
     if (!nav && last && last.focus) last.focus();
   }
-  window.WSSEARCH = { open: open, close: close };
+  // the page that wasn't found (/404.html, 23 Dec): up to eight pages named like the words of its address, the whole name first, then its longest word
+  function near(text, max) {
+    var t = String(text || '').toLowerCase().trim(); if (!t) return Promise.resolve('');
+    return Promise.all([load(), loadDb()]).then(function () {
+      var tries = [t].concat(t.split(/\s+/).filter(function (w) { return w.length > 3; }).sort(function (a, b) { return b.length - a.length; })), fac = myFac();
+      for (var i = 0; i < tries.length; i++) {
+        var w = tries[i], l = [[tools(), 't'], [DUN, 'd'], [ITEMS, 'i'], [QUESTS, 'q'], [RECS, 'r'], [ZONES, 'z']].reduce(function (o, g, k) {
+          return o.concat(find(g[0], w, max, g[1] === 'q' ? function (a, b) { return (fac && a.f && a.f !== fac) - (fac && b.f && b.f !== fac) || a.lv - b.lv; } : g[1] === 'i' ? function (a, b) { return b.q - a.q; } : null).map(function (x) { return [score(x, w), k, x, g[1]]; })); }, []);
+        // seven quests of one name = one line that opens the list
+        var many = {}; l.forEach(function (r) { if (r[3] === 'q') many[r[2].l] = (many[r[2].l] || 0) + 1; });
+        l = l.filter(function (r) { var n = r[3] === 'q' ? many[r[2].l] : 1; if (n > 1) { many[r[2].l] = 0; r[2] = { n: r[2].n, l: r[2].l, h: '/quest/?q=' + encodeURIComponent(r[2].l), c: n }; } return n; });
+        if (l.length) return l.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).slice(0, max).map(function (r) {
+          var x = r[2], k = r[3]; return row(x, k, w, { t: 'Tool', d: 'Dungeon · level ' + x.lo + '–' + x.hi, i: 'Item' + (x.il ? ' · level ' + x.il : ''), q: x.c ? x.c + ' quests' : 'Quest' + (x.lv ? ' · level ' + x.lv : ''), z: 'Quests of this zone', r: 'Recipe · ' + esc(PROFN[x.p] || '') + ' ' + x.sk }[k]); }).join('');
+      }
+      return '';
+    });
+  }
+  window.WSSEARCH = { open: open, close: close, near: near };
 })();

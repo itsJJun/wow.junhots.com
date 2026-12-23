@@ -88,7 +88,7 @@
         '<span class="gm-n" title="' + (S.z ? 'Spots in ' + esc(z[0]) : 'Spots on both continents') + '">' + (c ? nf(c) : '–') + '</span>' +
         '<span class="gm-pr" title="Cheapest on your auction house now">' + (pr ? coin(pr) : '') + '</span></li>';
     }).join('');
-    var sk = SKILL[S.p], who = sk != null ? 'Your ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') + ' <b>' + sk + '</b>' : '<button type="button" class="gm-load" data-ws-files>Load your game files</button> to colour skills for you';
+    var sk = SKILL[S.p], who = sk != null ? 'Your ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') + ' <b>' + sk + '</b>' : '<button type="button" class="gm-load" data-ws-files>Load your game files</button> to color skills for you';
     if (sk != null) {   // the next herb or ore your skill opens (from the ranked list: "the next herb to aim for")
       var nx = kindNodes().filter(function (i) { return D.n[i][3] != null && D.n[i][3] > sk; }).sort(function (a, b) { return D.n[a][3] - D.n[b][3]; })[0];
       if (nx != null) who += ' <span class="gm-next">· next: <b>' + esc(D.n[nx][1]) + '</b> at ' + D.n[nx][3] + '</span>';
@@ -107,9 +107,9 @@
       '<div class="gm-body"><aside class="gm-side' + (Object.keys(PRICE).length ? ' has-pr' : '') + '"><div class="gm-you">' + who + '</div>' +
       '<div class="gm-lh" aria-hidden="true"><span>' + (S.p === 'herb' ? 'Herb' : 'Ore') + '</span><span title="Skill needed">Skill</span>' + (S.z ? '<span title="Spots in this zone">Here</span>' : '<span title="Spots on both continents">All</span>') + '<span title="Cheapest on your auction house now">' + (Object.keys(PRICE).length ? 'AH' : '') + '</span></div>' +
       '<ul class="gm-list" aria-label="' + (S.p === 'herb' ? 'Herbs' : 'Ores') + '">' + rows + '</ul>' +
-      (bySkill() ? '<p class="gm-key">Dots and skills in the game\'s colours: <i style="--k:' + TCOL.or + '"></i>always a point <i style="--k:' + TCOL.ye + '"></i>usually <i style="--k:' + TCOL.gr + '"></i>sometimes <i style="--k:' + TCOL.gy + '"></i>none</p>' : '') + '</aside>' +
+      (bySkill() ? '<p class="gm-key">Dots and skills in the game\'s colors: <i style="--k:' + TCOL.or + '"></i>always a point <i style="--k:' + TCOL.ye + '"></i>usually <i style="--k:' + TCOL.gr + '"></i>sometimes <i style="--k:' + TCOL.gy + '"></i>none</p>' : '') + '</aside>' +
       '<div class="gm-main"><div class="gm-zl">' + (S.z ? '<button type="button" class="gm-back" data-z="0" title="Show both continents">&larr; Both continents</button><b>' + esc(z[0]) + '</b>'
-        : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') + '<span>' + nf(tot) + ' ' + (S.p === 'herb' ? 'herb' : 'ore') + ' spots' + (S.z ? '' : ' · click a zone') + '</span></div>' +
+        : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') + '<span>' + nf(tot) + ' ' + (S.p === 'herb' ? 'herb' : 'ore') + ' spots' + (S.z ? '' : ' · ' + (matchMedia('(pointer: coarse)').matches ? 'tap' : 'click') + ' a zone') + '</span></div>' +
       '<figure class="gm-map' + (S.z ? '' : ' world') + '" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="gm-mv"></div>' +
       MB.lookSwitch() +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +

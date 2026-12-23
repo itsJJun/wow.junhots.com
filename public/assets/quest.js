@@ -792,7 +792,11 @@
       };
       var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (list.length === 1 ? 'quest' : 'quests') +
         (((e.fac && F.fac == null) || (e.c && F.c == null)) ? '<i title="From your game files or the class you picked on Home"> · for your ' + [F.fac == null && e.fac ? FAC[e.fac] : '', F.c == null && e.c ? e.c : 'character'].filter(Boolean).join(' ') + '</i>' : '') + '</div>';
-      if (!list.length) { box.innerHTML = head + '<p class="hq-none">No quest matches these filters.</p>'; return; }
+      if (!list.length) {   // why, and the way back (23 Dec)
+        box.innerHTML = head + '<p class="hq-none"></p>';
+        var tq = F.q.trim().toLowerCase(), go = function (q) { return function () { F = { q: q, fac: q ? '' : null, lo: 0, hi: 0, k: 0, z: '', c: q ? '' : null, hide: false, s: 'lv', d: 1, v: F.v }; shown = 100; controls(); draw(); var f1 = document.querySelector('#hqFlt .hq-find input'); if (f1 && !matchMedia('(pointer: coarse)').matches) f1.focus(); }; };
+        wsNone(box.lastChild, { q: F.q, n: tq ? INDEX.filter(function (x) { return x.l.indexOf(tq) >= 0; }).length : 0, one: 'quest', many: 'quests', show: go(F.q), all: go('') }); return;
+      }
       box.innerHTML = head + '<table><thead><tr>' + (GAME ? '<th class="st"><span class="vh">Status</span></th>' : '') + th('n', 'Quest') + th('w', 'Zone') + th('lv', 'Level', 'num') + th('rl', 'Req', 'num rq') + th('xp', 'XP', 'num xp') + '</tr></thead><tbody>' +
         list.slice(0, shown).map(function (x) {
           return '<tr' + (GAME && GAME.done.has(x.id) ? ' class="dn"' : '') + '>' + st(x) + '<td class="nm"><a class="hq-qa" href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' + tags(x) + '</td>' +
@@ -861,7 +865,7 @@
     // the game's quest colours: red 5+ above you, orange 3-4 above, yellow 2 below to 2 above, green down to the grey level, then grey
     function greyLv(p) { return p <= 5 ? 0 : p <= 39 ? p - 5 - Math.floor(p / 10) : p <= 59 ? p - 1 - Math.floor(p / 5) : p - 9; }
     function qcol(q, p) { var d = q - p; return d >= 5 ? 'red' : d >= 3 ? 'ora' : d >= -2 ? 'yel' : q > greyLv(p) ? 'grn' : 'gry'; }
-    var QCOLN = { red: 'red: far above you', ora: 'orange: above you', yel: 'yellow: your level', grn: 'green: easy', gry: 'grey: little XP' };
+    var QCOLN = { red: 'red: far above you', ora: 'orange: above you', yel: 'yellow: your level', grn: 'green: easy', gry: 'gray: little XP' };
     function mineGroups() {
       var by = {}; INDEX.forEach(function (x) { by[x.id] = x; });
       var m = me(), fac = GAME.fac, ci = LCLS.indexOf(m.cls), lv = GAME.level || m.lv || 1, grey = greyLv(lv);
@@ -956,7 +960,7 @@
         sec('go', 'Pick up where you left off', 'Chains you started: what to do next, and where.') +
         sec('ready', 'Ready to start', 'Chains you haven\'t started, open to you now, near your level.') +
         sec('wait', 'Waiting on something', 'The next quest needs a higher level or another quest first.') +
-        sec('left', 'Left behind', 'Chains where everything left is grey for you (level ' + G.grey + ' or lower).') +
+        sec('left', 'Left behind', 'Chains where everything left is gray for you (level ' + G.grey + ' or lower).') +
         (G.go.length + G.ready.length + G.wait.length + G.left.length ? '' : '<p class="hq-none">Every chain open to you is done.</p>');
     }
     document.getElementById('hqList').addEventListener('click', function (e) {

@@ -355,7 +355,7 @@ ul.notes b { color: var(--ink); }
 .tip .go { font: 700 11px var(--body); color: var(--accent); }
 .opt.flash { animation: flash 1.6s ease-out; }
 .minibar { position: fixed; top: 0; left: 50%; transform: translate(-50%, -110%); z-index: 30; display: flex; align-items: center; gap: 4px; padding: 5px 8px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(6px); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-top: 0; border-radius: 0 0 12px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.5); transition: transform .2s; max-width: calc(100vw - 12px); overflow-x: auto; }
-.minibar.show { transform: translate(-50%, 0); }
+.minibar.show { transform: translate(-50%, 0); } .minibar:not(.show) { visibility: hidden; transition: transform .2s, visibility 0s .2s; }   /* off the screen = not a stop for the Tab key */
 .minibar .mb { all: unset; position: relative; width: 28px; height: 28px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--muted) 60%, transparent); cursor: pointer; flex: none; background: var(--sunken); }
 .minibar .mb img { width: 100%; height: 100%; border-radius: 4px; display: block; }
 .minibar .mb.q2 { border-color: var(--q2); } .minibar .mb.q3 { border-color: var(--q3); } .minibar .mb.q4 { border-color: var(--q4); }

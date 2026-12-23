@@ -48,7 +48,7 @@ input, select { font: inherit; font-size: 13px; color: var(--ink); background: v
 .find .cats { margin: 0; } .find .mine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; } .find .mine label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .find input[type=search] { width: min(340px, 100%); }
 .cats button i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
-.cats button .n { margin-left: 4px; opacity: .65; font-size: 11px; }
+.cats button .n { margin-left: 4px; opacity: .8; font-size: 11px; }
 .cats button.on .n { opacity: .8; }
 .grp { margin-bottom: 12px; }
 .grp h3 { display: flex; align-items: center; gap: 7px; font-size: 13.5px; margin: 0 0 5px; }
@@ -699,7 +699,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     <div><b>Your own item / skill-ups</b><ol><li>Wear a cheap item in that slot (a vendor bracer works).</li><li>Open your Enchanting window, then press the macro once per craft. Each one replaces the last enchant, and the macro clicks Yes on the replace popup.</li><li>Wands, rods and oils can't come from a macro: use Create All in the Enchanting window.</li></ol></div>
   </div>
   <div class="find">
-    <span class="lab">Search</span><div><input type="search" id="q" placeholder="Type a stat, slot or name: agility, bracer, fire resistance…"></div>
+    <span class="lab">Search</span><div><input type="search" id="q" placeholder="Stat, slot or name, e.g. agility"></div>
     <button type="button" class="ws-fb" aria-expanded="false" data-none="all stats, all slots"><b>Filters</b><span></span></button>
     <span class="lab">Stat</span><div class="cats" id="stats" data-say></div>
     <span class="lab">Slot</span><div class="cats" id="cats" data-say></div>

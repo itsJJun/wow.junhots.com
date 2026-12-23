@@ -59,7 +59,7 @@
   }
   function row(r, withZone) {
     var on = r[0] === S.r;
-    return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + (low(r) ? ' lo" title="Grey to you: no XP at level ' + ME : '') + '" data-id="' + r[0] + '">' +
+    return '<li class="rr-r' + (on ? ' on' : '') + (r[4] === 2 ? ' el' : '') + (low(r) ? ' lo" title="Gray to you: no XP at level ' + ME : '') + '" data-id="' + r[0] + '">' +
       '<button type="button" class="rr-rb" aria-expanded="' + on + '"><span class="rr-no">' + (withZone ? '' : NUM[r[0]]) + '</span>' +
       '<span class="rr-tx"><b>' + esc(r[1]) + '</b><small>' + lvc(r) + ' · <span class="rr-k">' + kind(r) + '</span>' + (r[5] ? ' <span class="rr-new">New</span>' : '') +
       (withZone ? ' · ' + esc(D.z[r[6]][0]) : '') + '</small>' + (on ? '' : loot(r)) + '</span></button>' +
@@ -87,7 +87,7 @@
       '<div class="rr-body"><aside class="rr-side">' +
       '<label class="rr-zsel"><span>Zone</span><select aria-label="Zone">' + opts + '</select></label>' +
       '<input class="rr-q" type="search" placeholder="Find a rare or its loot, any zone" aria-label="Find a rare or its loot" value="' + esc(S.q) + '">' +
-      (found ? '<p class="rr-cap">' + (found.length ? found.length + ' found' : 'Nothing found') + '</p><ul class="rr-list">' + found.slice(0, 60).map(function (r) { return row(r, true); }).join('') + '</ul>'
+      (found ? '<p class="rr-cap">' + (found.length ? found.length + ' found' : 'No rare or loot named like “' + esc(S.q.trim()) + '”.') + '</p><ul class="rr-list">' + found.slice(0, 60).map(function (r) { return row(r, true); }).join('') + '</ul>'
         : '<ul class="rr-list">' + (list.length ? list.map(function (r) { return row(r); }).join('') : '<li class="rr-empty">None here' + (S.f ? ' with this filter' : '') + '.</li>') + '</ul>') +
       '</aside><div class="rr-main"><div class="rr-zl"><b>' + esc(z[0]) + '</b><span>' + list.length + (list.length === 1 ? ' rare' : ' rares') + ' · levels ' + z[2] + '–' + z[3] + '</span></div>' +
       '<figure class="rr-map' + (hasMap(S.z) ? '' : ' grid') + '" tabindex="0" aria-label="Map of ' + esc(z[0]) + '"><div class="rr-mv"></div>' +
@@ -267,7 +267,7 @@
       var r = byId(+c.dataset.id);
       tp.innerHTML = '<b>' + esc(r[1]) + '</b><em>' + lvc(r) + ' · ' + kind(r) + (r[5] ? ' · New in Forever' : '') + '</em>' + (r[9] ? '<small>' + door(r, 1) + '</small>' : '') + '<small>' + where(r) +
         (r[8].length ? ' · drops ' + esc(D.i[r[8][0]][0]) + (r[8].length > 1 ? ' and ' + (r[8].length - 1) + ' more' : '') : '') + '</small>' +
-        (low(r) ? '<small>Grey to you: no XP at level ' + ME + '</small>' : '');
+        (low(r) ? '<small>Gray to you: no XP at level ' + ME + '</small>' : '');
     }
     tp.hidden = false;
     var tw = tp.offsetWidth, th = tp.offsetHeight, mx = e.clientX - bx.left, my = e.clientY - bx.top;

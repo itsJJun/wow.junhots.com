@@ -47,7 +47,7 @@
 //   cheapstack  20 cheap pieces of a material save no more than those 20: leveling plans, trends, Craft finder's batch, Mat timing (23 Dec, board)
 //   slowprices  prices held back 15 s, or failing once: no November price or ranking on 13 pages, the page says so and fills in (22 Dec, board)
 //   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
-//   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
+//   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's leveling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
@@ -90,7 +90,7 @@ function serve() {
       let f = path.join(ROOT, p);
       if (!f.startsWith(ROOT)) { rsp.writeHead(403); return rsp.end(); }
       if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
-      if (!fs.existsSync(f)) { rsp.writeHead(404); return rsp.end('not found'); }
+      if (!fs.existsSync(f)) { const pg = !path.extname(p) && !p.startsWith('/api/'); rsp.writeHead(404, pg ? { 'content-type': 'text/html' } : {}); return rsp.end(pg ? fs.readFileSync(path.join(ROOT, '404.html')) : 'not found'); }   // a page: the site's own 404 page, as the Worker does
       rsp.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
       fs.createReadStream(f).pipe(rsp);
     });
@@ -1355,6 +1355,28 @@ print(json.dumps([
       ? ok('farmpick', '/farm-finder/', `one pumpkin at 5g counts "${a.how}", with no other price "${b.how}"; Ruklar only with Rares; "${a.a0.ans}" is the first row, and with Rares "${a.a1.ans}"; Scarlet Spellbinder says "${a.note.split(':')[0]}"`) : fail('farmpick', '/farm-finder/', JSON.stringify([a, b]).slice(0, 900));
   }
 
+  // ---- farmloot: jj Snapshot's record of your loot. Until 1.23 every corpse of a loot window got the whole window's coins, and one opened
+  //      again counted what was left in it as a skinning: an old record's coins and skinnings stay out, its drops stay, and
+  //      the line says what a new jj Snapshot adds. A record of 1.24 (v = 2) counts coins over the corpses they are from (23 Dec) ----
+  console.log('farmloot: no farm richer than it is from an old record');
+  {
+    const D = JSON.parse(fs.readFileSync(path.join(ROOT, 'farm-finder/data/mobs.json'), 'utf8')), m = D.m.find(x => !(x[9] & 4) && !D.z[x[4]][2] && x[6] === 0 && x[5] > 9 && x[8].length && x[7].length), hide = m[8][0][0];
+    const file = v => Buffer.from('GearSnapshotDB = {\n["name"] = "Jun",\n["loot"] = {\n' + (v ? '["v"] = ' + v + ',\n' : '') + '["m"] = {\n[' + m[0] + '] = {\n["n"] = 40,\n["c"] = 40000,\n' + (v ? '["cn"] = 20,\n' : '') + '["i"] = {\n[' + m[7][0][0] + '] = 9,\n},\n["s"] = {\n[' + hide + '] = 900,\n},\n["sn"] = 30,\n},\n},\n["pace"] = {\n[' + m[0] + '] = {\n["t"] = 400,\n["n"] = 40,\n},\n},\n},\n}\n');
+    const pg = await newPage(); await pg.goto(BASE + 'farm-finder/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows tr.mob').length > 5), 15000);
+    if (!await pg.evaluate(() => document.querySelector('#chips [data-c="skin"]').classList.contains('on'))) await pg.click('#chips [data-c="skin"]');
+    await pg.fill('#lvA', '1'); await pg.fill('#lvB', '63'); await pg.fill('#q', m[1]); await until(pg, () => pg.evaluate(n => [...document.querySelectorAll('#rows tr.mob')].some(r => +r.dataset.m === n), m[0]), 5000);
+    const see = async v => {
+      const was = await pg.evaluate(() => document.getElementById('lootSrc').innerHTML);
+      await pg.setInputFiles('#snapFile', { name: 'GearSnapshot.lua', mimeType: 'text/plain', buffer: file(v) });
+      await until(pg, () => pg.evaluate(w => document.getElementById('lootSrc').innerHTML !== w, was), 5000);
+      if (!await pg.evaluate(() => !!document.querySelector('tr.det'))) await pg.click('#rows tr.mob[data-m="' + m[0] + '"]');
+      return pg.evaluate(() => ({ line: document.getElementById('lootSrc').textContent, coin: ([...document.querySelectorAll('tr.det .yt tbody tr')].find(r => /^Coin/.test(r.textContent.trim())) || { innerText: '' }).innerText.replace(/\s+/g, ' '), skins: [...document.querySelectorAll('tr.det .yt tbody tr')].filter(r => /skinning/.test(r.textContent)).map(r => r.textContent).join('|'), drops: [...document.querySelectorAll('tr.det .yt tbody tr')].filter(r => /yours 9 in 40/.test(r.textContent)).length }));
+    };
+    const a = await see(0), b = await see(2); await pg.context().close();
+    !a.coin && a.skins && !/yours/.test(a.skins) && a.drops === 1 && /jj Snapshot 1\.24 counts your coins and skinning too\.$/.test(a.line) && /average of 20 loots/.test(b.coin) && /20/.test(b.coin.replace('of 20 loots', '')) && /yours 900 in 30/.test(b.skins) && b.drops === 1 && !/1\.24/.test(b.line)
+      ? ok('farmloot', '/farm-finder/', `${m[1]}: an old record shows its drops, no coins and no skinnings of yours; a new one "${b.coin}"`) : fail('farmloot', '/farm-finder/', JSON.stringify([m[1], a, b]).slice(0, 900));
+  }
+
   // ---- edges: names on the World map stay inside it, the two Updates tabs share the width, "Load my recipes" and "Copy file path"
   //      have one text size, and "For" stands over its two full-width buttons (22 Dec, designer's look) ----
   console.log('edges: map names inside the map, tabs and switches full width');
@@ -1722,7 +1744,7 @@ print(json.dumps([
     // "1 match" / "2 matches" on the boss heads (board), and Ring, Trinket, Off-hand under Slot, not Armour
     const heads = await pg.evaluate(() => [...document.querySelectorAll('.boss .tg.lfm')].map(t => t.textContent));
     const grp = await pg.evaluate(() => { const g = {}; let cur = ''; document.querySelectorAll('#lfPanel > *').forEach(e => { if (e.tagName === 'B') cur = e.textContent; else e.querySelectorAll('[data-lft]').forEach(c => { g[c.dataset.lft] = cur; }); }); return g; });
-    const headsOk = heads.length > 0 && heads.every(t => /^1 match$|^([02-9]|\d\d+) matches$/.test(t)), grpOk = grp.cloth === 'Armour' && grp.ring === 'Slot' && grp.trinket === 'Slot' && grp.held === 'Slot';
+    const headsOk = heads.length > 0 && heads.every(t => /^1 match$|^([02-9]|\d\d+) matches$/.test(t)), grpOk = grp.cloth === 'Armor' && grp.ring === 'Slot' && grp.trinket === 'Slot' && grp.held === 'Slot';
     headsOk && grpOk ? ok('dungeon', '/dungeons/', `boss heads say ${heads.join(', ')}; Ring, Trinket, Off-hand under Slot`) : fail('dungeon', '/dungeons/', JSON.stringify({ heads, grp }));
     ids.length === nWant && ids.every(want) && new RegExp('Cloth · Intellect: ' + nWant + ' of ' + nAll + ' items').test(sum) && /[?&]lf=-cloth-8\b/.test(pg.url()) && rwOk
       ? ok('dungeon', '/dungeons/?lf=-cloth-8', `Library, Cloth + Intellect: ${nWant} of ${nAll} drops, the address keeps it, ${rw.filter(r => r[1]).length} of ${rw.length} quest rewards fade`) : fail('dungeon', '/dungeons/', JSON.stringify({ ids, nWant, sum, url: pg.url(), rw }));
@@ -3835,7 +3857,7 @@ print(json.dumps([
     await until(pg, async () => /Blackrock Depths dungeon/.test(await txt('.hd-mapbox')), 8000);
     { const l = await txt('.hd-learn'), b = await txt('.hd-grid'), m = await txt('.hd-mapbox'), sk = await txt('.hd-skill'), tot = await pg.evaluate(() => [...document.querySelectorAll('.hd-ctot')].map(e => e.textContent).join('|'));
       /Talk to Gloom'rel in Blackrock Depths after the quest The Spectral Chalice, Mining 230/.test(l) && /Taught when you talk to/.test(b) && /Inside the Blackrock Depths dungeon/.test(m)
-        && /230 · no skill-up colours known/.test(sk) && !/230.*230/.test(sk) && !/0\s*c?$/.test(tot.split('|')[0]) && /—/.test(tot)
+        && /230 · no skill-up colors known/.test(sk) && !/230.*230/.test(sk) && !/0\s*c?$/.test(tot.split('|')[0]) && /—/.test(tot)
         ? ok('items', '/recipe/14891', "Smelt Dark Iron: talk to Gloom'rel after the quest and Mining 230, his card, one skill number, no 0c total") : fail('items', '/recipe/14891', [l, m.slice(0, 60), sk, tot].join(' | ')); }
     await pg.goto(BASE + 'recipe/9972', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
     { const l = await txt('.hd-learn'); /Reward from the quest The Mithril Kid/.test(l) && await pg.$('.hd-grid a.hd-ql') ? ok('items', '/recipe/9972', 'Ornate Mithril Breastplate: quest reward, linked') : fail('items', '/recipe/9972', l); }
@@ -3899,7 +3921,7 @@ print(json.dumps([
     await until(pg, async () => / loaded/.test(await toastText(pg)));
     await pg.keyboard.press('Escape');
     const known = await until(pg, async () => /You know this recipe/.test(await txt('#hdKnown')), 6000), skw = await txt('#hdSkill');
-    cost === 2 && known && /Your skill 300: grey/.test(skw) && await pg.evaluate(() => !!document.querySelector('.hd-me'))
+    cost === 2 && known && /Your skill 300: gray/.test(skw) && await pg.evaluate(() => !!document.querySelector('.hd-me'))
       ? ok('items', '/recipe/2385', 'Brown Linen Vest: 2 reagents, known recipe ticked, your skill on the bar') : fail('items', '/recipe/2385', `reagents ${cost}, known ${known}, skill "${skw}"`);
     await pg.goto(BASE + 'item/4045', { waitUntil: 'load' });
     const up = await until(pg, async () => /(better than|big upgrade over) Soldier's Wristguards/i.test(await txt('#hdUp')), 8000);
@@ -4034,7 +4056,7 @@ print(json.dumps([
           key: (document.querySelector('#hqList .dkey') || {}).textContent || '',
           cols: document.querySelectorAll('#hqList td.sk .dk').length, hw: [...new Set([...document.querySelectorAll('#hqList td.hw span')].map(e => e.className + (e.querySelector('.wf-i') ? '+i' : '')))] };
       });
-      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /grey \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$|^hb0$/.test(c))
+      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /gray \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$|^hb0$/.test(c))
         ? ok('items', '/recipe/', `skill colours on ${sk.cols} rows, yours lit (${sk.tip}); Learn from icons ${sk.hw.join(' ')}`)
         : fail('items', '/recipe/', 'skill colours: ' + JSON.stringify(sk) + ' index rows without colours: ' + noDc.length);
     }
@@ -4407,7 +4429,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await pg.context().close();
   }
 
-  // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----
+  // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's leveling tiles in one strip (8 Dec, Jun) ----
   console.log('looks: item tooltips, open cards, Who\'s levelling tiles');
   {
     const pg = await newPage();
@@ -4423,7 +4445,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const cs = await pg.evaluate(() => { const o = document.querySelector('.mc.wf-open'), n = document.querySelector('.mc:not(.wf-open)'); if (!o || !n) return null;
       const a = getComputedStyle(o), b = getComputedStyle(n); return { bi: a.borderImageSource, bg: a.backgroundColor, nbg: b.backgroundColor, bc: a.borderTopColor, nbc: b.borderTopColor }; });
     cs && cs.bi === 'none' && cs.bg !== cs.nbg && cs.bc !== cs.nbc ? ok('looks', '/mat-timing/', 'an open card has its own face and edge') : fail('looks', '/mat-timing/', 'open card blends in: ' + JSON.stringify(cs));
-    // Who's levelling (board review 12 Dec): one strip of 7 on a wide screen, every band from 10 to 60 so the shares add up to 100%
+    // Who's leveling (board review 12 Dec): one strip of 7 on a wide screen, every band from 10 to 60 so the shares add up to 100%
     const tl = await pg.evaluate(() => [...document.querySelectorAll('#tiles .tile')].map((t, i) => ({ top: Math.round(t.getBoundingClientRect().top), k: t.querySelector('.k').textContent, t: (t.querySelector(i === 6 ? '.d' : '.v') || {}).textContent || '' })));
     const pcs = tl.slice(1).map(t => parseFloat(t.t) || 0), sum = Math.round(pcs.reduce((a, b) => a + b, 0));
     tl.length === 7 && new Set(tl.map(t => t.top)).size === 1 && /10.19/.test(tl[1].k) && /60/.test(tl[6].k) && Math.abs(sum - 100) <= 3
@@ -5392,16 +5414,133 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const r = await pg.evaluate(() => ({ page: document.documentElement.scrollWidth, vw: innerWidth, priced: [...document.querySelectorAll('#hqList td.pr')].filter(t => t.textContent.trim()).length }));
     r.priced && r.page <= 391 ? ok('recfit', '/recipe/?p=tailoring', `${r.priced} rows priced, page ${r.page} px wide on a 390 px phone (a phone browser widens innerWidth to the page, so the 390 is fixed)`)
       : fail('recfit', '/recipe/?p=tailoring', 'Recipes list wider than the phone with prices: ' + JSON.stringify(r));
+    // where you learn it: one column of marks beside the skill, touching neither the name nor the skill (23 Dec: they hung behind names of every length)
+    const m = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), x = new Set(), bad = []; let n = 0; document.querySelectorAll('#hqList tbody tr').forEach(t => { const h = t.querySelector('.hw-ph'); if (!h) return; n++; x.add(Math.round(R(h).left)); const ab = h.parentElement.querySelector('.hd-ab'); if (ab && R(ab).height > 24) bad.push('two lines: ' + ab.textContent); const k = h.parentElement.querySelector('.dk, .hd-ab'), nm = t.querySelector('td.nm a span');
+      if ((k && R(h).right > R(k).left + 1) || R(nm).right > R(h).left || t.querySelector('td.nm .wf-i')) bad.push(nm.textContent); }); return { n, x: [...x], bad: bad.slice(0, 4) }; });
+    // the profit's green and red can be read in the light theme too (23 Dec: 1.4:1; the light theme's own check runs without prices)
+    const lc = await pg.evaluate(() => { document.documentElement.dataset.theme = 'light'; const cv = document.createElement('canvas').getContext('2d'), P = s => { cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return cv.getImageData(0, 0, 1, 1).data; }, L = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+      const bg = L(P(getComputedStyle(document.body).backgroundColor)), o = {}; for (const k of ['up', 'dn']) { const e = document.querySelector('#hqList td.pf.' + k) || document.querySelector('#hqList td.pf'); e.classList.remove('up', 'dn', 'may'); e.classList.add(k); const l = L(P(getComputedStyle(e).color)); o[k] = +((Math.max(l, bg) + .05) / (Math.min(l, bg) + .05)).toFixed(2); } return o; });
+    lc.up >= 3 && lc.dn >= 3 ? ok('recfit', '/recipe/?p=tailoring', 'light theme: profit ' + lc.up + ':1, loss ' + lc.dn + ':1') : fail('recfit', '/recipe/?p=tailoring', 'light theme, profit too pale: ' + JSON.stringify(lc));
+    m.n > 50 && m.x.length === 1 && !m.bad.length ? ok('recfit', '/recipe/?p=tailoring', m.n + ' rows, where you learn it in one column') : fail('recfit', '/recipe/?p=tailoring', 'where you learn it: ' + JSON.stringify(m));
     await ctx.close();
   }
+
+  // ---- stick: the level bar that stays at the top lets nothing show through (23 Dec: on Warlock leveling and Demon trainer the page ran through it) ----
+  console.log('stick: the level bar is solid while you scroll');
+  for (const p of ['warlock-guide/', 'demon-trainer/', 'druid-guide/', 'hunter-guide/']) for (const w of [390, 1440]) {
+    const pg = await newPage({ viewport: { width: w, height: 844 } }); await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500); await pg.evaluate(() => scrollTo(0, 800)); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const b = [...document.querySelectorAll('.cg-bar, .wrap > .bar')].find(e => getComputedStyle(e).position === 'sticky'); if (!b) return { none: 1 }; const c = getComputedStyle(b, '::before'), q = b.getBoundingClientRect();
+      return { top: Math.round(q.top), h: Math.round(q.height), op: +c.opacity, ov: Math.round(parseFloat(c.height) - q.height), bg: /gradient/.test(c.backgroundImage) }; });
+    r.top === 0 && r.op === 1 && r.ov >= 0 && r.bg && r.h <= 130 ? ok('stick', '/' + p + ' @' + w, 'solid, ' + r.h + ' px') : fail('stick', '/' + p + ' @' + w, JSON.stringify(r)); await pg.context().close();
+  }
+
+  // ---- back: "Back" from an item lands on the row you left (23 Dec: the lists are drawn after the load, so it dropped you near the top) ----
+  console.log('back: from an item back to the row you left');
+  for (const [p, w, more] of [['item/', 1200, 1], ['quest/', 390, 0], ['recipe/', 1200, 0], ['dungeons/', 390, 0], ['updates/', 1200, 0]]) {
+    const pg = await newPage(w < 500 ? { viewport: { width: w, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: w, height: 800 } }); await pg.goto(BASE + p, { waitUntil: 'load' });
+    try { await pg.waitForFunction(() => document.documentElement.scrollHeight > 2600, null, { timeout: 12000 }); } catch (e) {} if (more) { await pg.evaluate(() => { const b = document.querySelector('.hq-more[data-more]'); if (b) b.click(); }); await pg.waitForTimeout(300); }
+    await pg.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), more ? 5200 : 1300); await pg.waitForTimeout(300);
+    const q = await pg.evaluate(() => { const e = [...document.querySelectorAll('a[href^="/"]')].find(x => { const r = x.getBoundingClientRect(); return r.top > 150 && r.top < 650 && r.width && r.left >= 0 && !x.closest('nav, .ws-side') && x.pathname !== location.pathname; }); if (!e) return null;
+      const o = { h: e.getAttribute('href'), t: Math.round(e.getBoundingClientRect().top), y: Math.round(scrollY) }; document.addEventListener('click', v => { v.preventDefault(); setTimeout(() => { location.href = e.href; }, 60); }, { once: true, capture: true }); addEventListener('click', v => v.stopPropagation(), { capture: false }); e.click(); return o; });
+    if (!q) { fail('back', '/' + p, 'no link in view to follow'); await pg.context().close(); continue; }
+    try { await pg.waitForURL(u => u.pathname !== '/' + p, { timeout: 10000 }); await pg.waitForLoadState('load'); } catch (e) {} await pg.goBack({ waitUntil: 'load' }); let y = -1;
+    try { await pg.waitForFunction(v => Math.abs(scrollY - v) < 60, q.y, { timeout: 9000 }); await pg.waitForTimeout(700); } catch (e) {} y = await pg.evaluate(() => Math.round(scrollY));
+    Math.abs(y - q.y) < 60 ? ok('back', '/' + p + ' @' + w, 'to ' + q.h.slice(0, 40) + ' and back: ' + q.y + ' px down, as before') : fail('back', '/' + p + ' @' + w, 'left at ' + q.y + ' px, came back at ' + y); await pg.context().close();
+  }
+
+  // ---- lost: a wrong address isn't a dead end (23 Dec: "Page not found" and nothing else; old dungeon addresses open the dungeon) ----
+  console.log('lost: the page that was not found helps on');
+  { const pg = await newPage(); const near = () => pg.evaluate(() => { const s = document.getElementById('nf'); return s && !s.hidden ? [...s.querySelectorAll('a')].map(a => a.querySelector('b').textContent + ' > ' + a.getAttribute('href')) : []; });
+    for (const [p, want] of [['item/arcanite-reaper', /^Arcanite Reaper > \/item\/\d+\//], ['craft-finder', /^Craft finder > \/tailoring-finder\/$/], ['quest/the-defias-brotherhood', /^The Defias Brotherhood > \/quest\/\?q=the%20defias%20brotherhood$/]]) {
+      const r = await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, async () => (await near()).length > 0, 10000); const l = await near();
+      r.status() === 404 && l.length && l.length <= 8 && l.some(x => want.test(x)) && want.test(l[0]) ? ok('lost', '/' + p, 'did you mean ' + l.slice(0, 2).join(', ')) : fail('lost', '/' + p, r.status() + ' ' + JSON.stringify(l.slice(0, 4)));
+    }
+    await pg.goto(BASE + 'dungeons/ragefire-chasm/', { waitUntil: 'commit' }); try { await pg.waitForURL(/#ragefire-chasm$/, { timeout: 10000 }); await pg.waitForLoadState('load'); await pg.waitForFunction(() => /Ragefire/.test(document.body.innerText), null, { timeout: 8000 }); } catch (e) {}
+    const u = pg.url().replace(/^https?:\/\/[^/]+/, ''); u === '/dungeons/#ragefire-chasm' ? ok('lost', '/dungeons/ragefire-chasm/', 'opens the dungeon') : fail('lost', '/dungeons/ragefire-chasm/', 'ended at ' + u); await pg.context().close(); }
+
+  // ---- taptip: what a hover explains, a tap explains on a phone, in one card at a time (23 Dec: 40 kinds of explanations no phone could reach) ----
+  console.log('taptip: a tap shows what a hover says');
+  for (const [p, s] of [['recipe/', 'td .dk[title]'], ['quest/783', 'main i[title], .hq i[title]'], ['recipe/2385', '.ye[title]'], ['item/13468', '.hd-pc[title]'], ['mat-timing/', '.mkt[title]'], ['dungeons/', '.pc[title]']]) {
+    const pg = await newPage({ viewport: { width: 390, height: 700 }, isMobile: true, hasTouch: true }); await pg.goto(BASE + p, { waitUntil: 'load' });
+    const has = await until(pg, () => pg.evaluate(s => [...document.querySelectorAll(s)].some(e => e.checkVisibility()), s), 9000); if (!has) { p === 'mat-timing/' ? ok('taptip', '/' + p, 'no prices here, no tag to tap') : fail('taptip', '/' + p, 'nothing to tap: ' + s); await pg.context().close(); continue; }
+    await pg.waitForTimeout(400); const e = (await pg.evaluateHandle(s => [...document.querySelectorAll(s)].find(e => e.checkVisibility()), s)).asElement(), u = pg.url(); await e.scrollIntoViewIfNeeded(); await pg.waitForTimeout(200); await e.tap(); await pg.waitForTimeout(300);
+    const r = await pg.evaluate(e => { const l = [...document.querySelectorAll('.ws-tt, .wf-tapTip')].filter(x => x.checkVisibility()), b = l[0] && l[0].getBoundingClientRect(); return { n: l.length, same: !!l[0] && l[0].textContent === e.title.trim(), fit: !!b && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight + 1, w: l[0] && l[0].textContent.slice(0, 50), open: !!(window.WF_MORE && e.closest(WF_MORE) && e.closest(WF_MORE).innerText.replace(/\s+/g, ' ').includes(e.title.replace(/\s+/g, ' ').trim())) }; }, e);
+    // (a card that opened and says the words itself: no tip over it)
+    (r.open ? r.n === 0 && (r.w = 'the card says it, no tip over it') : r.n === 1 && r.same && r.fit) && pg.url() === u ? ok('taptip', '/' + p, r.w) : fail('taptip', '/' + p, JSON.stringify(r)); await pg.context().close();
+  }
+
+  // ---- boxes: what opens over a page fits the screen and speaks to a finger (23 Dec: the files box stood at the phone's left edge, "Esc" to a finger, a WTF folder on a phone) ----
+  console.log('boxes: the files box and the search on a phone and a small window');
+  { const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await pg.goto(BASE + 'about/', { waitUntil: 'load' });
+    await pg.locator('.ws-head [data-ws-files]').tap(); await pg.waitForTimeout(300); await pg.evaluate(() => { document.querySelector('#wsPop details').open = true; });
+    const f = await pg.evaluate(() => { const p = document.querySelector('#wsPop'), r = p.getBoundingClientRect(), k = [...p.children].map(x => x.className); return { l: r.left, rt: innerWidth - r.right, b: innerHeight - r.bottom, first: k[0], pc: /gaming PC/.test(p.textContent), pick: !!p.querySelector('details [data-ws-dir]'), name: document.querySelector('.ws-head [data-ws-files]').getAttribute('aria-label') }; });
+    Math.abs(f.l - f.rt) < 1 && f.l > 7 && f.b >= 0 && f.first === 'ws-house' && f.pc && f.pick && f.name ? ok('boxes', '/about/', 'phone: ' + Math.round(f.l) + ' px at both sides, your auction house first') : fail('boxes', '/about/', JSON.stringify(f));
+    await pg.keyboard.press('Escape'); await pg.locator('.ws-head .ws-findm').tap(); await pg.locator('.ws-search .ws-sx').waitFor({ timeout: 4000 }).catch(() => {});
+    const s = await pg.evaluate(() => { const b = document.querySelector('.ws-search'), x = b && b.querySelector('.ws-sx'), i = b && b.querySelector('input'); return { esc: !!b && /Esc/.test(b.textContent), h: x ? x.getBoundingClientRect().height : 0, w: !!i && i.scrollWidth <= i.clientWidth + 1 }; }); if (s.h) await pg.locator('.ws-search .ws-sx').tap();
+    !s.esc && s.h >= 44 && await pg.evaluate(() => document.querySelector('.ws-search').hidden) ? ok('boxes', '/about/', 'phone: the search closes with a tap on Close') : fail('boxes', '/about/', JSON.stringify(s)); await pg.context().close(); }
+  { const pg = await newPage({ viewport: { width: 1280, height: 700 } }); await pg.goto(BASE + 'about/', { waitUntil: 'load' }); await openMenu(pg);
+    const f = await pg.evaluate(() => { const p = document.querySelector('#wsPop'); p.querySelector('details').open = true; const r = p.getBoundingClientRect(), h = [...p.querySelectorAll('.ws-acts2 > *')].map(x => x.getBoundingClientRect().height); return { t: r.top, b: innerHeight - r.bottom, h: [...new Set(h)], first: p.firstElementChild.className }; });
+    f.t >= 0 && f.b >= 0 && f.h.length === 1 && f.first === 'ws-fold' ? ok('boxes', '/about/', 'a 700 px high window holds the box with all files open') : fail('boxes', '/about/', JSON.stringify(f)); await pg.context().close(); }
+
+  { const pg = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), cut = [];
+    for (const p of ['', 'quest/', 'item/', 'recipe/', 'tailoring-finder/', 'auction-house/', 'enchants/', 'farm-finder/', 'dungeons/', 'rares/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(500);
+      cut.push(...await pg.evaluate(p => { const c = document.createElement('canvas').getContext('2d'); return [...document.querySelectorAll('input[placeholder]')].filter(i => { if (!i.checkVisibility()) return false; const s = getComputedStyle(i); c.font = s.font; return c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }).map(i => '/' + p + ' ' + i.placeholder); }, p)); }
+    cut.length ? fail('boxes', cut[0].split(' ')[0], 'the words in a search box are cut on a phone: ' + cut.join(' · ')) : ok('boxes', '/', 'phone: no search box cuts its words'); await pg.context().close(); }
+
+  // ---- columns: in a list whose rows have the same parts, every part shares its left or its right edge with the rows around it (23 Dec: the bars of "Best zones"
+  //      and of the drop chances moved with the width of the number behind them). A level or note right behind a name may follow it: .hd-lvt, em ----
+  console.log('columns: the parts of a list stand in columns');
+  for (const w of [390, 1280]) { const pg = await newPage({ viewport: { width: w, height: 900 }, ...(w < 900 ? { isMobile: true, hasTouch: true } : {}) });
+    for (const p of ['item/14047', 'item/13468', 'recipe/2385', 'quest/783', 'gathering-map/', 'rares/', 'census/', 'hunter-pets/', 'waylaid-crates/', 'dungeons/', 'profession-leveling/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      if (p === 'gathering-map/') await pg.evaluate(() => document.querySelectorAll('.gm-zb').forEach((b, i) => { const g = b.querySelector('.gm-zg') || b.appendChild(Object.assign(document.createElement('span'), { className: 'gm-zg' })); g.textContent = ['9g 93s', '117g 26s', '1s'][i % 3]; }));   // (no prices on the test server)
+      const r = await pg.evaluate(() => { const out = [];
+        for (const par of document.querySelectorAll('main *')) { const by = {};
+          for (let e of par.children) { if (!e.checkVisibility()) continue; while (e.children.length === 1 && e.firstElementChild.children.length > 1) e = e.firstElementChild;
+            if (e.children.length < 2 || !/grid|flex/.test(getComputedStyle(e).display)) continue; const s = e.tagName + [...e.children].map(x => x.tagName + '.' + (x.classList[0] || '')) + Math.round(e.getBoundingClientRect().left); (by[s] = by[s] || []).push(e); }
+          for (const L of Object.values(by)) for (let k = 1; L.length > 2 && k < L[0].children.length; k++) { const c = L[0].children[k]; if (c.matches('.hd-lvt, em')) continue;
+            const R = L.map(e => e.children[k].getBoundingClientRect()).filter(r => r.width), sp = f => Math.max(...R.map(f)) - Math.min(...R.map(f)); if (R.length > 2 && sp(r => r.left) > 1.5 && sp(r => r.right) > 1.5) out.push((c.className || c.tagName) + ' "' + c.textContent.trim().slice(0, 20) + '" moves ' + Math.round(Math.min(sp(r => r.left), sp(r => r.right))) + ' px'); } }
+        return out; });
+      r.length ? fail('columns', '/' + p, w + ': ' + r.slice(0, 4).join(' · ')) : ok('columns', '/' + p, w + ' px'); }
+    await pg.context().close(); }
+
+  // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
+  console.log('none: a search that finds nothing helps on');
+  for (const [p, q, want, after] of [['item/?c=2&qa=16&hi=5', 'sword', /^Your filters hide [\d,]+ items named like “sword”\. Show them$/, /q=sword$/], ['item/', 'zzqx', /^No item named like “zzqx”\. Show everything$/, /^$/],
+    ['quest/?lo=60&k=2', 'worg', /^Your filters hide \d+ quests named like “worg”\. Show them$/, /q=worg/], ['recipe/?p=cooking', 'runecloth bag', /^Your filters hide \d+ recipes? named like “runecloth bag”\. Show (them|it)$/, /q=runecloth/],
+    ['tailoring-finder/', 'bomb', /^Nothing in Tailoring matches “bomb”\. Look in Engineering \(\d+\)$/, /p=engineering/]]) {
+    const pg = await newPage({ viewport: { width: 1100, height: 800 } }), sel = p.startsWith('tail') ? '#q' : '#hqFlt .hq-find input', rows = p.startsWith('tail') ? '#rows tr' : '#hqList tbody tr'; await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForSelector(sel);
+    try { await pg.waitForFunction(r => document.querySelector(r) || document.querySelector('.ws-none'), rows, { timeout: 15000 }); } catch (e) {} await pg.fill(sel, q);
+    let t = '', u = '', n = 0; try { await pg.waitForSelector('.ws-none button', { timeout: 8000 }); t = (await pg.textContent('.ws-none')).trim(); await pg.click('.ws-none button'); await pg.waitForTimeout(500); u = await pg.evaluate(() => location.search); n = await pg.locator(rows).count(); } catch (e) {}
+    want.test(t) && after.test(u) && n && !(await pg.locator('.ws-none').count()) ? ok('none', '/' + p, '"' + t + '", then ' + n + ' rows') : fail('none', '/' + p, JSON.stringify([t, u, n])); await pg.context().close();
+  }
+
+  // ---- focus: every kind of button, link and field shows a mark when the Tab key reaches it (23 Dec: "all: unset" took it off nine kinds) ----
+  console.log('focus: the keyboard shows where it is, every page');
+  const fcQ = list.concat(['quest/783', 'item/13468', 'recipe/2385']); let fcBad = 0, fcN = 0;
+  await Promise.all([0, 1, 2].map(async () => { while (fcQ.length) { const p = fcQ.shift(), pg = await newPage({ viewport: { width: 1440, height: 900 } });
+    try { await pg.goto(BASE + p, { waitUntil: 'load', timeout: 20000 }); } catch (e) { fcBad++; fail('focus', '/' + p, 'did not load'); await pg.context().close(); continue; }
+    await pg.waitForTimeout(1200); await pg.keyboard.press('Tab');
+    const r = await pg.evaluate(() => { document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '*, *::before, *::after { transition: none !important; animation: none !important; }' }));
+      const look = x => { const s = getComputedStyle(x); return [s.outlineStyle === 'none' || s.outlineWidth === '0px' ? '' : s.outlineWidth + s.outlineColor, s.boxShadow, s.borderColor, s.backgroundColor, s.textDecorationLine, s.color, s.display, s.opacity, s.transform].join('|'); };
+      const cls = e => String(e.className.baseVal ?? e.className).split(' ')[0], seen = new Set(), bad = [];
+      for (const e of document.querySelectorAll('a[href], button, summary, select, input, textarea, [tabindex="0"], [role=button]')) {
+        if (e.disabled || e.tabIndex < 0 || !e.checkVisibility({ visibilityProperty: true }) || e.matches('.on, .cur')) continue;
+        const u = e.parentElement, k = e.tagName + '.' + cls(e) + '<' + cls(u) + '<' + u.tagName; if (seen.has(k)) continue; seen.add(k);
+        const near = [e, u, u.parentElement, u.parentElement && u.parentElement.parentElement, e.nextElementSibling, u.nextElementSibling, ...[...e.children].slice(0, 5)].filter(Boolean);
+        e.focus({ focusVisible: true, preventScroll: true }); if (document.activeElement !== e) continue; const a = near.map(look); e.blur(); const z = near.map(look);
+        if (a.every((v, i) => v === z[i])) bad.push(k + ' "' + (e.textContent || e.ariaLabel || e.placeholder || e.id || '').trim().slice(0, 24) + '"'); }
+      return { n: seen.size, bad }; });
+    fcN += r.n; if (r.bad.length) { fcBad++; fail('focus', '/' + p, 'no mark on: ' + r.bad.slice(0, 5).join(', ')); } await pg.context().close(); } }));
+  if (!fcBad) ok('focus', 'all', fcN + ' kinds of buttons, links and fields: each shows where you are');
 
   // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
   // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
   // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.
-  console.log('taps: 390 px phone, 40 px taps');
+  console.log('taps: 390 px phone and 820 px tablet, 40 px taps');
   let tapBad = 0;
-  for (const p of list.concat(['quest/166', 'item/19971'])) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+  const tapQ = [390, 820].flatMap(w => list.concat(['quest/166', 'item/19971', 'recipe/2385']).map(p => [p, w]));   // (820: a tablet held upright, 23 Dec)
+  await Promise.all([0, 1, 2].map(async () => { while (tapQ.length) { const [p, w] = tapQ.shift();
+    const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
     try { await pg.goto(BASE + p, { waitUntil: 'load', timeout: 20000 }); } catch (e) { fail('taps', '/' + p, 'did not load'); await ctx.close(); continue; }
     await pg.waitForTimeout(1200);
     const r = await pg.evaluate(() => {
@@ -5424,11 +5563,11 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       }
       return { wide, small: Object.entries(small).slice(0, 5).map(([k, v]) => k + '=' + v) };
     });
-    if (r.wide) { tapBad++; fail('taps', '/' + p, 'wider than a 390 px phone'); }
-    if (r.small.length) { tapBad++; fail('taps', '/' + p, 'taps under 40 px: ' + r.small.join(', ')); }
+    if (r.wide) { tapBad++; fail('taps', '/' + p, 'wider than a ' + w + ' px screen'); }
+    if (r.small.length) { tapBad++; fail('taps', '/' + p + ' @' + w, 'taps under 40 px: ' + r.small.join(', ')); }
     await ctx.close();
-  }
-  if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone with 40 px taps');
+  } }));
+  if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone and an 820 px tablet with 40 px taps');
 
   // ---- tlook: Talent planner polish (12 Dec, wowf.io look check): class icons on the class chips, tree titles in the heading font, 40px taps on a phone ----
   console.log('tlook: talent planner look');

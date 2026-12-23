@@ -84,7 +84,7 @@
       '<p class="ws-pl">Tick what to show. The address keeps your picks, so you can send the link.</p></div></header>' +
       '<div class="gm-body"><aside class="gm-side wm-side">' + side + '</aside>' +
       '<div class="gm-main"><div class="gm-zl wm-zl">' + (S.z ? '<button type="button" class="gm-back" data-z="0" title="Show both continents">&larr; Both continents</button><b>' + esc(z[0]) + '</b>' : '<b>Kalimdor <i>&amp;</i> Eastern Kingdoms</b>') +
-      '<span>' + (S.z ? '' : 'click a zone') + '</span><button type="button" class="wm-copy" data-copy title="Copy a link to this map, with what you ticked">Copy link</button></div>' +
+      '<span>' + (S.z ? '' : (matchMedia('(pointer: coarse)').matches ? 'tap' : 'click') + ' a zone') + '</span><button type="button" class="wm-copy" data-copy title="Copy a link to this map, with what you ticked">Copy link</button></div>' +
       '<figure class="gm-map wm-map' + (S.z ? '' : ' world') + '" tabindex="0" aria-label="Map of ' + esc(z ? z[0] : 'both continents') + '"><div class="gm-mv"></div>' +
       '<div class="gm-zbtn"><button type="button" data-zoom="1" aria-label="Zoom in">+</button><button type="button" data-zoom="-1" aria-label="Zoom out">&minus;</button></div>' +
       MB.lookSwitch() + '<div class="gm-tip wm-tip" role="tooltip" hidden></div><p class="gm-hint">Scroll or + to zoom · drag to move · point at a line or a flight master · click a pin to keep its card</p></figure>' +
@@ -166,7 +166,7 @@
       if (!isOn(t[0]) || !facOk(t[1])) return;
       var off = t[2].some(function (s) { return !CONT[s[0]]; }); if (!S.z && !off) return;
       var away = t[2].filter(function (s) { return !CONT[s[0]]; }).map(function (s) { return s[3]; }).join(', ');
-      t[2].forEach(function (s, j) { var xy = S.z ? inZone(S.z, s[0], s[1], s[2]) : outer(s[0], s[1], s[2]); if (xy && (!S.z || inBox(xy))) put(xy, t[0], 't:' + i + ':' + j, t[1], TRAVEL.filter(function (x) { return x[0] === t[0]; })[0][2], S.z ? '' : ({ boat: 'Boat', zeppelin: 'Zeppelin', tram: 'Tram' })[t[0]] + ' to ' + away); });
+      t[2].forEach(function (s, j) { var xy = S.z ? inZone(S.z, s[0], s[1], s[2]) : outer(s[0], s[1], s[2]); if (xy && (!S.z || inBox(xy))) put(xy, t[0], 't:' + i + ':' + j, t[1], TRAVEL.filter(function (x) { return x[0] === t[0]; })[0][2], S.z ? '' : innerWidth < 600 ? 'To ' + away : ({ boat: 'Boat', zeppelin: 'Zeppelin', tram: 'Tram' })[t[0]] + ' to ' + away); });
     });
     return g;
   }

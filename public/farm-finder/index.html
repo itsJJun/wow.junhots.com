@@ -755,7 +755,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     return (CACHE[id] = r);
   }
   const fac = () => myFac() || (MK && MK.label && /alliance/i.test(MK.label) ? 'A' : 'H');
-  // Your loots (jj Snapshot 1.9): {n corpses, c copper, i {item: count}, s {item: count} second loots (skinning), sn}
+  // Your loots (jj Snapshot 1.9): {n corpses, i {item: count}, c copper, cn the corpses it is from, s {item: count} skinnings, sn}
   const recOf = m => LOOT && LOOT.m[m[0]] || null;
   const classicOf = m => !(m[9] & 4);
   function yields(m) {
@@ -781,7 +781,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     add(m[7], R && R.i, R ? R.n || 0 : 0, 0);
     if (S.skin) add(m[8], R && R.s, R ? R.sn || 0 : 0, 1);
     list.forEach(y => { y.pk = y.exp * y.w.each; });
-    if (R && R.n && R.c) list.push({ coin: 1, exp: 1, pk: R.c / R.n, ch: 100, n: R.n, w: { each: R.c / R.n } });
+    if (R && R.cn && R.c) list.push({ coin: 1, exp: 1, pk: R.c / R.cn, ch: 100, n: R.cn, w: { each: R.c / R.cn } });
     list.sort((a, b) => b.pk - a.pk);
     return list;
   }
@@ -911,6 +911,10 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     list.sort((a, b) => (S.rare ? 0 : steady(b) - steady(a)) || b._pk - a._pk);
     const n = Math.min(shown, list.length);
     $('rows').innerHTML = !MK ? '<tr><td colspan="3" class="empty">Getting today\'s prices</td></tr>' : list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
+    if (MK && !n && S.q) {   // a search that finds nothing: what the level, zone and switches hide (23 Dec)
+      const was = S, all = { a: 1, b: 63, zone: '', elite: 1, dun: 1, rare: 1 }; S = Object.assign({}, S, all); const h = D.m.filter(matches).length; S = was;
+      wsNone($('rows').querySelector('td'), { q: S.q, n: h, one: h ? 'monster' : 'monster or drop', many: 'monsters', like: h ? (h === 1 ? 'that matches' : 'that match') : 'named like', show: () => { Object.assign(S, all); save(); shown = PAGE; render(); }, all: () => { S.q = ''; save(); shown = PAGE; render(); } });
+    }
     $('moreBtn').hidden = !MK || list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
     $('sum').textContent = !MK ? 'waiting for prices' : list.length ? list.length + (MK.late ? ' · most vendor gold first' : S.rare ? ' · most gold first' : ' · steady gold first') : '';
     const top = list[0], ans = $('answer');
@@ -924,7 +928,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('src').textContent = (MK && MK.raw ? 'Prices: ' + (MK.label || 'your auction house') + ', ' + t + '. ' : '') + (LOOT ? '' : 'Drop chances: Classic data, Forever may differ.');
     if (LOOT) {
       const ids = Object.keys(LOOT.m), n = ids.reduce((a, k) => a + (LOOT.m[k].n || 0), 0);
-      $('lootSrc').innerHTML = 'Your loot: <b>' + fmtN(n) + '</b> corpses from ' + fmtN(ids.length) + ' monsters (jj Snapshot). Chances blend in as your loots add up.';
+      $('lootSrc').innerHTML = 'Your loot: <b>' + fmtN(n) + '</b> corpses from ' + fmtN(ids.length) + (ids.length === 1 ? ' monster' : ' monsters') + ' (jj Snapshot). Chances blend in as your loots add up.' + (LOOT.old ? ' <a href="/downloads/GearSnapshot.zip">jj Snapshot 1.24</a> counts your coins and skinning too.' : '');
     } else $('lootSrc').innerHTML = 'Want real Forever drop chances? Install <a href="/downloads/GearSnapshot.zip">jj Snapshot</a>, farm, type /reload, then load your game files.';
   }
 
@@ -947,8 +951,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     const db = /GearSnapshotDB\s*=\s*\{/.exec(text); if (!db) return null;
     const at = text.indexOf('["loot"] = {', db.index); if (at < 0) return null;
     const l = luaTable(text, at + 10), m = l.m || {};
-    Object.keys(m).forEach(k => { const r = m[k]; r.n = +r.n || 0; r.c = +r.c || 0; r.sn = +r.sn || 0; r.i = r.i || {}; r.s = r.s || {}; });
-    return { m, pace: l.pace || {} };
+    Object.keys(m).forEach(k => { const r = m[k]; r.n = +r.n || 0; r.i = r.i || {}; r.c = +r.c || 0; r.cn = +r.cn || 0; r.sn = +r.sn || 0; r.s = r.s || {}; });
+    // Until 1.23 every corpse of a loot window got the whole window's coins, and one opened again counted what was left in it as
+    // a skinning (23 Dec): those two of an old record are left out, Classic's numbers stand in for the leather.
+    if (l.v !== 2) Object.keys(m).forEach(k => { m[k].c = m[k].cn = m[k].sn = 0; m[k].s = {}; });
+    return { m, pace: l.pace || {}, old: l.v !== 2 };
   }
   $('snapFile').addEventListener('change', e => {
     const f = e.target.files && e.target.files[0]; if (!f) return;
