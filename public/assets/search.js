@@ -68,6 +68,12 @@
     return esc(n.slice(0, i)) + '<mark>' + esc(n.slice(i, i + t.length)) + '</mark>' + esc(n.slice(i + t.length));
   }
   var QC = ['#9d9d9d', '#fff', '#1eff00', '#4d9dff', '#c27cf2', '#ff8000'];
+  // level, zone, side; on a phone the quest's name comes first: side, then zone, are left out whole where the line has no room
+  function qmeta(x) {
+    var p = [x.lv ? 'Level ' + x.lv : '', x.w || '', x.f ? (x.f === 'A' ? 'Alliance' : 'Horde') : ''].filter(Boolean), room = innerWidth > 640 ? 1e9 : (innerWidth - 84) / 6.9;
+    while (p.length > 1 && x.n.length + .87 * p.join(' · ').length > room) p.pop();
+    return esc(p.join(' · '));
+  }
   function row(x, kind, t, meta) {
     var ic = kind === 't' ? x.ic : kind === 'i' || kind === 'r' ? '<img src="https://wow.zamimg.com/images/wow/icons/medium/' + esc(x.ic) + '.jpg" alt="" loading="lazy" style="border-radius:2px">' : '<img src="' + ICON[kind] + '" alt="">';
     return '<a class="ws-sr" href="' + esc(x.h) + '"><span class="ws-sri">' + ic + '</span><b' + (kind === 'i' && x.q !== 1 ? ' style="color:' + QC[x.q] + '"' : '') + '>' + mark(x.n, t) + '</b>' + (meta ? '<i>' + meta + '</i>' : '') + '</a>';
@@ -85,7 +91,7 @@
     // quests, items and recipes: the group with the closest name first
     var gs = [], best = function (l) { return l.length ? Math.max(0, score(l[0], t)) : 9; };
     var ql = once(find(QUESTS, t, 60, function (a, b) { return (fac && a.f && a.f !== fac) - (fac && b.f && b.f !== fac) || a.lv - b.lv; })).slice(0, 7);
-    gs.push([best(ql), 0, 'Quests', ql.map(function (x) { return row(x, 'q', t, x.c ? x.c + ' quests' : (x.lv ? 'Level ' + x.lv : '') + (x.w ? ' · ' + esc(x.w) : '') + (x.f ? ' · ' + (x.f === 'A' ? 'Alliance' : 'Horde') : '')); }).join('')]);
+    gs.push([best(ql), 0, 'Quests', ql.map(function (x) { return row(x, 'q', t, x.c ? x.c + ' quests' : qmeta(x)); }).join('')]);
     if (t.length >= 2) {
       if (!ITEMS) loadDb().then(function () { if (box && !box.hidden) draw(); });
       var il = find(ITEMS, t, 5, function (a, b) { return b.tg - a.tg || b.q - a.q; }), rl = find(RECS, t, 4, function (a, b) { return a.sk - b.sk; });
