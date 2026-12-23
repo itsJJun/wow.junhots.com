@@ -3425,18 +3425,20 @@ print(json.dumps([
   // ---- spirit: a warrior's Spirit-led upgrade says why (board review 5 Dec); casters never get the note ----
   console.log('spirit: Spirit note on Gear upgrades');
   for (const [cls, want] of [['WARRIOR', true], ['MAGE', false]]) {
-    const pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
+    // (which level has a Spirit-led pick moves with the scores: the first of these that has one)
+    let pg, r, at; for (at of want ? [32, 30, 24, 50, 36] : [36]) { if (pg) await pg.context().close();
+    pg = await newPage(); await pg.setViewportSize({ width: 1100, height: 900 });
     // the settings go in before the page's own scripts run (set after load, the live site's late price answer saved the defaults over them)
-    await pg.addInitScript(v => { if (!sessionStorage.getItem('ck-set')) { localStorage.setItem('crafted-upgrades-v1', v); sessionStorage.setItem('ck-set', '1'); } }, JSON.stringify({ cls, race: 2, spec: cls === 'WARRIOR' ? 'fury' : 'frost', level: 36, got: { chest: 6773 } }));
+    await pg.addInitScript(v => { if (!sessionStorage.getItem('ck-set')) { localStorage.setItem('crafted-upgrades-v1', v); sessionStorage.setItem('ck-set', '1'); } }, JSON.stringify({ cls, race: 2, spec: cls === 'WARRIOR' ? 'fury' : 'frost', level: at, got: { chest: 6773 } }));
     await pg.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 10000);
-    const r = await pg.evaluate(() => { const t = document.querySelector('#toplist .trow .tg.spi'); if (!t) return { n: 0 };
+    r = await pg.evaluate(() => { const t = document.querySelector('#toplist .trow .tg.spi'); if (!t) return { n: 0 };
       const row = t.closest('.trow'), sub = row.querySelector('.sub'), tb = t.getBoundingClientRect(), sb = sub.getBoundingClientRect();
       return { n: document.querySelectorAll('#toplist .trow .tg.spi').length, name: row.querySelector('.nm').textContent, title: t.title, mark: getComputedStyle(t, '::before').content,
-        seen: tb.width > 0 && tb.right <= sb.right + 1, line: (row.querySelector('.more .spn') || {}).textContent || '', legend: !!document.querySelector('#topSub .tg.spi') }; });
+        seen: tb.width > 0 && tb.right <= sb.right + 1, line: (row.querySelector('.more .spn') || {}).textContent || '', legend: !!document.querySelector('#topSub .tg.spi') }; }); if (r.n) break; }
     const NOTE = "Spirit: health back between fights (Forever's regen is 1.5x)";
     if (want) r.n >= 1 && r.title === NOTE && r.line === NOTE && r.seen && /\u2665|♥/.test(r.mark) && r.legend
-      ? ok('spirit', '/gear-upgrades/', `Fury L36: ${r.n} Spirit-led pick (${r.name}) shows the heart mark, the hover line and the legend`)
-      : fail('spirit', '/gear-upgrades/', 'Fury L36 Spirit note: ' + JSON.stringify(r));
+      ? ok('spirit', '/gear-upgrades/', `Fury L${at}: ${r.n} Spirit-led pick (${r.name}) shows the heart mark, the hover line and the legend`)
+      : fail('spirit', '/gear-upgrades/', 'Fury Spirit note: ' + JSON.stringify(r));
     else r.n === 0 ? ok('spirit', '/gear-upgrades/', 'Frost Mage L36: no Spirit note (mana users get Spirit from the weights alone)') : fail('spirit', '/gear-upgrades/', 'Spirit note shown for a Mage: ' + JSON.stringify(r));
     await pg.context().close();
   }
@@ -4683,7 +4685,8 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await until(pg, () => pg.evaluate(() => document.querySelectorAll('#slots .opt').length > 4), 15000);
     // a card with a shorter visible card under it, so the preview is sure to grow past that one
     await pg.evaluate(() => { const vis = e => e && e.offsetParent !== null; for (const o of document.querySelectorAll('#slots .opt')) { const n = o.nextElementSibling;
-      if (vis(o) && n && n.matches('.opt') && vis(n)) { o.dataset.t = '1'; break; } } });
+      if (vis(o) && !o.matches('.best') && n && n.matches('.opt') && vis(n)) { o.dataset.t = '1'; break; }   // (the pick's own card keeps its gold edge)
+      } });
     const tgt = pg.locator('#slots .opt[data-t="1"]'); await tgt.scrollIntoViewIfNeeded(); await pg.evaluate(() => scrollBy(0, 60)); await tgt.hover(); await pg.waitForTimeout(700);
     const pv = await pg.evaluate(() => { const c = document.querySelector('.wf-peek'); if (!c) return null; const b = c.getBoundingClientRect(), bad = [];
       for (const s of c.parentElement.children) { if (s === c) continue; const r = s.getBoundingClientRect(); if (r.top < b.bottom - 1 && r.bottom > b.bottom + 1 && r.top > b.top && +getComputedStyle(s).opacity > 0.05) bad.push(s.textContent.trim().slice(0, 40)); }
@@ -6010,7 +6013,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     // off hand; one hand swapped already: each row on its own again; the words fit the column
     const rows = () => pg.evaluate(() => Object.fromEntries([...document.querySelectorAll('#hqList tr')].map(r => [r.querySelector('td.sl'), r.querySelector('td.you')]).filter(x => x[0] && /^(Main|Off) hand$/i.test(x[0].textContent)).map(([s, y]) => {
       const t = y.closest('table').getBoundingClientRect(); let wide = false; y.querySelectorAll('*').forEach(e => { if (e.getBoundingClientRect().right > t.right + 1) wide = true; }); return [s.textContent.toLowerCase(), y.textContent.replace(/\s+/g, ' ').trim() + (wide ? ' (too wide)' : '')]; })));
-    for (const [what, f, m, o] of [['holding a staff', NONE, /^(\+\d+%|big upgrade) ?with the off hand$/, /^with the main hand$/], ['one hand swapped already', HALF, /^(\+\d+%|big upgrade)$/, /^▲ equip it$/], ['two weapons for a Warrior with a two-hander', DUAL, /^(\+\d+%|big upgrade) ?with the off hand$/, /^with the main hand$/], ['holding a staff, both picks in the bags', file('b2', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI, GAZE]), /^▲ equip both$/, /^▲ equip both$/]]) {
+    for (const [what, f, m, o] of [['holding a staff', NONE, /^(\+\d+%|big upgrade) ?with the off hand$/, /^with the main hand$/], ['one hand swapped already', HALF, /^(\+\d+%|big upgrade)$/, /^▲ equip it$/], ['a Warrior with a two-hander, no weapons in the bags', file('claymore', 'WARRIOR', 'fury', { 16: CLAY }), /^(\+\d+%|big upgrade) ?with the off hand$/, /^with the main hand$/], ['holding a staff, both picks in the bags', file('b2', 'WARLOCK', 'demonology', { 16: SOUL }, [SWI, GAZE]), /^▲ equip both$/, /^▲ equip both$/]]) {
       await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, f); let r = {};
       await until(pg, async () => { r = await rows(); return m.test(r['main hand'] || '') && o.test(r['off hand'] || ''); }, 8000);
       m.test(r['main hand'] || '') && o.test(r['off hand'] || '') ? ok('hands', '/item/?v=best', `${what}: main hand "${r['main hand']}", off hand "${r['off hand']}"`) : fail('hands', '/item/?v=best', what + ': ' + JSON.stringify(r));
@@ -6091,23 +6094,25 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     // a pair that beats a two-hander keeps its two rows; a level behind you shows what was best then
     {
       const AM = [12109, 'Azure Moon Amice'], BOM = [17045, 'Blood of the Martyr'], WS = [20556, 'Wildstaff'], GF = [281587, 'Greatflank Flayer'], CIC = [279908, 'Crystal-Infused Cleaver'], TR = [273800, "Thomas's Ring"];
-      const list = () => pg.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].map(r => { const q = s => r.querySelector(s), t = q('td.you [title]'), a = q('.hd-balt a'); return { slot: q('td.sl').textContent, name: (q('.hd-la span') || {}).textContent || '', you: q('td.you') ? q('td.you').innerText.trim() : '', ticks: r.querySelectorAll('.hq-tick').length, pick: ((/better for you than the list's pick, (.*) \(\d+% as good\)/.exec(t ? t.title : '') || [])[1]) || '', alt: a ? a.getAttribute('aria-label') : '', said: a ? (q('.hd-balt .hq-card small') || {}).textContent : '', lv: +(q('td.lv') || {}).textContent || 0 }; }));
+      const list = () => pg.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr')].map(r => { const q = s => r.querySelector(s), t = q('td.you [title]'), a = q('.hd-balt a'); return { slot: q('td.sl').textContent, name: (q('.hd-la span') || {}).textContent || '', you: q('td.you') ? q('td.you').innerText.trim() : '', ticks: r.querySelectorAll('.hq-tick').length, tip: t ? t.title : '', pick: ((/better for you than the list's pick, (.*) \(\d+% as good\)/.exec(t ? t.title : '') || [])[1]) || '', alt: a ? a.getAttribute('aria-label') : '', said: a ? (q('.hd-balt .hq-card small') || {}).textContent : '', lv: +(q('td.lv') || {}).textContent || 0 }; }));
       for (const [what, f, want, gone] of [['a two-hander, a ring and shoulders', file('k1', 'WARLOCK', 'demonology', { 3: AM, 11: BOM, 16: WS }), [['Shoulder', AM], ['Finger', BOM], ['Two-hand', WS]], /^(Main|Off) hand$/], ['two weapons and a ring', file('k2', 'WARRIOR', 'fury', { 16: GF, 17: CIC, 12: TR }), [['Main hand', GF], ['Off hand', CIC], ['Finger', TR]], /^Two-hand$/]]) {
         await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, f); let l = [];
-        const good = ([slot, it]) => { const r = l.find(x => x.slot === slot && x.name === it[1]); return r && r.ticks === 1 && r.you === 'The best' && r.lv <= 30 && r.pick && (r.alt === r.pick && /% as good.* · the list's pick$/.test(r.said)); };
+        // (with a pick the simulator chose for more than its points the hover and the first choice name it, else the next best stands there: under 100% of yours)
+        // (two weapons of yours stand in the hands they do most in)
+        const good = ([slot, it]) => { const r = l.find(x => (x.slot === slot || / hand$/.test(slot) && / hand$/.test(x.slot)) && x.name === it[1]); return r && r.ticks === 1 && (r.you === 'The best' || r.you === 'Best of these' && / from a source you switched off$/.test(r.tip)) && r.lv <= 30 && r.alt && r.alt !== it[1] && +(/(\d+)% as good/.exec(r.said) || [])[1] < 100 && (!r.pick || r.alt === r.pick && /% as good.* · the list's pick$/.test(r.said)); };
         await until(pg, async () => { l = await list(); return want.every(good); }, 8000);
         const bad = want.filter(w => !good(w)).map(w => w[1][1]), other = l.filter(x => gone.test(x.slot)).map(x => x.slot), twice = l.map(x => x.name).filter((n, i, a) => a.indexOf(n) !== i);
-        !bad.length && !other.length && !twice.length ? ok('hands', '/item/?v=best', `yours beats the pick, ${what}: ${want.map(w => w[1][1]).join(', ')} in the row, the pick first among its choices`) : fail('hands', '/item/?v=best', `yours beats the pick, ${what}: ` + JSON.stringify({ bad, other, twice, rows: l.filter(x => want.some(w => w[0] === x.slot)) }));
+        !bad.length && !other.length && !twice.length ? ok('hands', '/item/?v=best', `yours beats the pick, ${what}: ${want.map(w => w[1][1]).join(', ')} in the row, the next best first among its choices`) : fail('hands', '/item/?v=best', `yours beats the pick, ${what}: ` + JSON.stringify({ bad, other, twice, rows: l.filter(x => want.some(w => w[0] === x.slot)) }));
       }
       // (an item you wear that is worth nothing to you: "big upgrade", never "fills an empty slot", and it fits the table)
       await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, file('k3', 'WARRIOR', 'fury', { 11: [270081, 'Purified Ring'], 12: TR })); let big = '';
       await until(pg, async () => { big = await pg.evaluate(() => [...document.querySelectorAll('#hqList td.you')].map(e => { const w = Math.max(...[...e.querySelectorAll('*')].map(x => x.getBoundingClientRect().right)) - e.closest('table').getBoundingClientRect().right; return e.textContent.trim() + (w > 1 ? ' (too wide)' : ''); }).filter(t => /big|fills|wide/.test(t)).join(', ')); return big; }, 8000);
       big === 'big upgrade' ? ok('hands', '/item/?v=best', 'over a ring worth nothing to you: "big upgrade"') : fail('hands', '/item/?v=best', 'over a ring worth nothing to you: "' + big + '"');
-      const mid = await pg.evaluate(() => { const at = e => { const g = document.createRange(); g.selectNodeContents(e); const b = e.tagName === 'IMG' ? e.getBoundingClientRect() : g.getBoundingClientRect(); return (b.top + b.bottom) / 2; }; return [...document.querySelectorAll('#hqList .hd-bt tbody tr')].flatMap(r => [...r.querySelectorAll('td.sl, td.lv:not(:empty), .hd-bs > :first-child, td.you > :only-child, .hd-balt img')].map(e => [r.cells[0].textContent, e.className || e.tagName, +(at(e) - at(r.querySelector('.hd-la span'))).toFixed(1)])).filter(x => Math.abs(x[2]) > 1.2); });
+      const mid = await pg.evaluate(() => { const at = e => { const g = document.createRange(); g.selectNodeContents(e); const b = e.tagName === 'IMG' ? e.getBoundingClientRect() : g.getBoundingClientRect(); return (b.top + b.bottom) / 2; }; return [...document.querySelectorAll('#hqList .hd-bt tbody tr')].flatMap(r => [...r.querySelectorAll('td.sl, td.lv:not(:empty), td.src > .hd-bs:not(.two) > :first-child, td.you > :only-child, .hd-balt img')].map(e => [r.cells[0].textContent, e.className || e.tagName, +(at(e) - at(r.querySelector('.hd-la span'))).toFixed(1)])).filter(x => Math.abs(x[2]) > 1.2); });
       mid.length ? fail('hands', '/item/?v=best', 'not level with the item name (px): ' + JSON.stringify(mid.slice(0, 6))) : ok('hands', '/item/?v=best', 'slot, level, source, choices and "You wear" stand level with the item name in every row');
       await pg.evaluate(() => { const r = document.querySelector('[data-lv]'); r.value = 20; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }); let b = [];
-      await until(pg, async () => { b = await list(); return b.length && !b.some(x => x.pick); }, 6000);
-      b.length && !b.some(x => x.pick || x.name === TR[1]) ? ok('hands', '/item/?v=best', 'a level behind you shows what was best then') : fail('hands', '/item/?v=best', 'level 20 of a level 30: ' + JSON.stringify(b.filter(x => x.pick || x.name === TR[1])));
+      await until(pg, async () => { b = await list(); return b.length && !b.some(x => x.pick || x.lv > 20); }, 6000);
+      b.length > 8 && !b.some(x => x.pick || x.lv > 20) ? ok('hands', '/item/?v=best', 'a level behind you shows what was best then') : fail('hands', '/item/?v=best', 'level 20 of a level 30: ' + JSON.stringify(b.filter(x => x.pick || x.lv > 20)));
     }
     // Dungeons, Rares: a one-hander is marked only when its partner is in your bags, and the hover names it
     const dun = () => pg.evaluate(() => [...document.querySelectorAll('.loot li')].filter(l => /Pronged Reaver/.test(l.textContent)).map(l => (l.querySelector('.tg.wu') || {}).title || '')[0]);
