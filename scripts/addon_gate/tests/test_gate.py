@@ -718,7 +718,8 @@ def kit_cases(root):
     env['JUNHOTS_KIT_CANONICAL'] = fake
     for name, cn, have, extra, warn, err in (
             ('kit_same_copy', bar['minor'], bar['minor'], '', None, None),
-            ('kit_edited_copy', bar['minor'], bar['minor'], 'K.Mine = 1\n', 'differs from the canonical kit', None),
+            ('kit_edited_copy', bar['minor'], bar['minor'], 'K.Mine = 1\n', None, 'differs from the canonical kit'),   # (23 Dec: two threads each made a kit 20)
+            ('kit_ahead', bar['minor'], bar['minor'] + 1, '', f'so nobody else makes another {bar["minor"] + 1}', None),
             ('kit_bar_behind', bar['minor'] + 1, bar['minor'], '', f'raise kit_minor.json to {bar["minor"] + 1}',
              f'bundles JunhotsKit MINOR {bar["minor"]}, the current kit is MINOR {bar["minor"] + 1}')):
         open(fake, 'w').write(kit.format(n=cn))
@@ -1293,7 +1294,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 6 + 9 + 12
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 9 + 12
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
