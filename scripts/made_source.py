@@ -6,7 +6,7 @@ things, among the most listed on the auction house, said "We don't know a source
   python3 scripts/made_source.py --table <wowf tables>  # makes scripts/data/made.json anew
 
 All from the game's own files (scripts/data/made.json: SpellEffect, SpellReagents, SpellLevels, SkillLineAbility of the build in it):
-src.mk = [profession, skill, [[id, name, quality, icon, how many]...], [quest that sends you to a teacher [id, name, slug, level, 0, faction]...]]   camping things
+src.mk = [profession, skill, [[id, name, quality, icon, how many]...], [quest that sends you to a trainer [id, name, slug, level, 0, faction]...]]   camping things
 src.cj = [spell, mage level]          food and water a mage conjures
 src.ct = [[sealed writ, name, quality, icon, null]]   a Craftsman's Writ comes out of the sealed one of its rank; the sealed one lists them: x.in (chance null: not known)
 src.wc = 1                            a material crate: reading the label on a Waylaid Crate turns it into one of these

@@ -283,7 +283,7 @@
     if (P === null) return '<div class="hd-pp ws-load">' + head + '<p class="hq-q">Loading prices…</p></div>';
     if (!P) return '<div class="hd-pp">' + head + '<p class="hd-none">Today\'s prices can\'t be reached right now.</p></div>';
     if (!t || (!t.now && !(t.pts && t.pts.length))) return '<div class="hd-pp">' + head + '<p class="hd-none">None listed in the last 14 days.</p></div>';
-    var chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
+    var chip = t.vs != null && Math.abs(t.vs) >= 3 ? '<span class="hd-vs ' + (t.vs < 0 ? 'dn' : 'up') + '" title="Now against its usual price of the last 7 days (' + (t.u7 / 10000).toFixed(2) + 'g)">' + (t.vs < 0 ? '▼ ' : '▲ ') + (t.vs >= 200 ? 'about ' + Math.round(1 + t.vs / 100) + ' times the usual price' : Math.abs(Math.round(t.vs)) + '% ' + (t.vs < 0 ? 'cheaper' : 'dearer') + ' than usual') + '</span>' : (t.u7 ? '<span class="hd-vs">About its usual price</span>' : '');
     return '<div class="hd-pp">' + head +
       '<div class="hd-big">' + (t.now ? coin(t.now) + '<small>each, cheapest now</small>' : '<span class="hd-none">None listed right now</span>') + '</div>' +
       '<div class="hd-pmeta">' + chip + (t.listed ? '<span>' + nf(t.listed) + ' listed</span>' : '') + '</div>' + chart(t.pts, !!t.now) + '</div>';
@@ -495,26 +495,28 @@
   function fished(id, l) {   // rows: [zone, where in it, chance, the Fishing from which nothing gets away, season] (scripts/fish_source.py). 95 less = what it takes to catch anything there
     var clock = BY_CLOCK[id], sea = l[0][4], right = '', bars = l.some(function (r) { return r[2] !== l[0][2]; });
     function need(r) { return Math.max(1, r[3] - 95); }
-    var one = l.every(function (r) { return r[3] === l[0][3]; }), n = need(l[0]), md = new Date(), day = (md.getMonth() + 1) * 100 + md.getDate(), cold = day >= 923 || day < 321;
+    var cnt = {}, top = l[0][3]; l.slice(0, 6).forEach(function (r) { cnt[r[3]] = (cnt[r[3]] || 0) + 1; }); l.forEach(function (r) { if (cnt[r[3]] > cnt[top]) top = r[3]; });   // (what most of the rows you see need, said once)
+    var one = l.every(function (r) { return r[3] === top; }), n = Math.max(1, top - 95), md = new Date(), day = (md.getMonth() + 1) * 100 + md.getDate(), cold = day >= 923 || day < 321;
     if (clock) right = '<span class="hd-fair" title="Players\' counts from Classic: most from ' + clock[0] + ', ' + clock[1] + '. On Forever it may differ">mostly ' + clock[0] + ', server time</span>';
     else if (sea) right = '<span class="hd-fair" title="' + (sea === 1 ? 'From September 23 to March 20' : 'From March 21 to September 22') + '">' + (sea === 1 ? 'fall and winter only' : 'spring and summer only') + '</span>' + ((sea === 1) === cold ? ', in season now' : '');
-    var say = one ? (n > 1 ? 'Needs Fishing ' + n + '. From ' + l[0][3] + ' no fish gets away.' : 'From Fishing ' + l[0][3] + ' no fish gets away. Below that you can still catch it.')
-      : 'In each row: the Fishing you need there.';
+    var say = one ? (n > 1 ? 'Needs Fishing ' + n + '. From ' + top + ' no fish gets away.' : 'From Fishing ' + top + ' no fish gets away. Below that you can still catch it.')
+      : (n > 1 ? 'Needs Fishing ' + n : 'Any Fishing will do') + ' (from ' + top + ' no fish gets away) unless the row says otherwise.';
     return box('Fished in', l.length > 1 ? l.length : '', '<p class="hd-foot hd-fsay">' + say + '</p>' + rowsOf(l, function (r) {
       return '<span class="hd-np0">' + esc(r[0]) + '</span><span class="hd-rt">' + esc(r[1]) + '</span>' +
-        (one ? '' : '<span class="hd-fs hd-fair" title="' + (need(r) > 1 ? 'You need Fishing ' + need(r) + ' to catch anything here. From ' : 'Any Fishing will do here. From ') + r[3] + ' no fish gets away. Your pole and lure count">' + (need(r) > 1 ? 'needs ' + need(r) : 'any skill') + '</span>') +
+        (r[3] === top ? '' : '<span class="hd-fs hd-fair" title="' + (need(r) > 1 ? 'You need Fishing ' + need(r) + ' to catch anything here. From ' : 'Any Fishing will do here. From ') + r[3] + ' no fish gets away. Your pole and lure count">' + (need(r) > 1 ? 'needs ' + need(r) : 'any skill') + '</span>') +
         (clock ? '' : bars ? pct(r[2], 1) : pct(r[2], 1).replace(/<i .*?<\/i>/, ''));
     }), '', 'hd-fish', right);
   }
   function getIntro(x) {   // one line above the columns: what the drop lists mean
     var s = x.src || {}, t = [];
-    if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + ', at a small chance' + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + '.');
+    if (s.wd) t.push('<b>World drop</b>: any of ' + nf(s.wd[0]) + ' monsters, level ' + s.wd[1] + '–' + s.wd[2] + (s.ow ? ', and ' + nf(s.ow) + ' kinds of chest' : '') + ', with a small chance each.');
     else if (s.ds) t.push('Drops from <b>' + nf(s.dn) + '</b> kinds of monster, most level ' + s.ds[0] + '–' + s.ds[1] + '. Below, the highest chances.');
     var cl = (s.d || []).some(function (r) { return r[8]; }) || s.sk || s.o || (s.ct || []).some(function (r) { return r[4] != null; });
     if (s.wd && s.wd[3]) t.push('<span class="hd-cln">Which monsters drop it comes from Classic 1.12 data; on Forever it may differ.</span>');
     if (cl) t.push('<span class="hd-cln">Drop chances come from Classic 1.12 data; on Forever they may differ.</span>');
     else if (s.f) t.push('<span class="hd-cln">' + (BY_CLOCK[x.id] ? 'Where it bites comes' : 'Catch chances come') + ' from Classic 1.12 data; on Forever ' + (BY_CLOCK[x.id] ? 'it' : 'they') + ' may differ.</span>');
     if ((s.de || []).some(function (r) { return r[7]; })) t.push('<span class="hd-cln">What purple gear gives comes from Classic 1.12 data; on Forever it may differ.</span>');
+    t.sort(function (a, b) { return /^<span class="hd-cln/.test(b) - /^<span class="hd-cln/.test(a); });   // (whose data it is: always the first line under the head)
     return t.length ? '<p class="hd-intro">' + t.join(' ') + '</p>' : '';
   }
   function oneQ(list) {   // the same quest at several givers (cloth donations: one per capital) shows once
@@ -558,9 +560,9 @@
     if (s.dt) out.push(box('Disenchanting', '', '<ul class="hd-rows"><li><span class="hd-np0">' + esc(s.dt) + '</span></li></ul>'));
     if (s.tf) out.push(box('Made from', '', '<ul class="hd-rows"><li>' + ilink(s.tf[0]) + '<span class="hd-rt">' + (s.tf[3] ? 'with a <a href="' + iurl(s.tf[3][0], s.tf[3][1]) + '">' + esc(s.tf[3][1]) + '</a>, Leatherworking 250' : s.tf[1] + (s.tf[2] > 1 ? ' gives ' : ' give ') + s.tf[2]) + '</span></li></ul>'));
     if (s.ct) out.push(box('Comes in', '', rowsOf(s.ct, function (r) { return ilink(r) + chance(s.ct, r); })));
-    if (s.mk) {   // [profession, skill, [thing, how many]..., the quest that sends you to a teacher] (scripts/made_source.py)
+    if (s.mk) {   // [profession, skill, [thing, how many]..., the quest that sends you to a trainer] (scripts/made_source.py)
       var mq = s.mk[3].length ? sortFac(oneQ(s.mk[3]), 5)[0] : null;
-      out.push(box('Made from', '', rowsOf(s.mk[2], function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), mq ? '<p class="hd-foot">The quest ' + qlink(mq) + ' sends you to a teacher</p>' : '', '', esc(s.mk[0]) + (s.mk[1] ? ' ' + s.mk[1] : '')));
+      out.push(box('Made from', '', rowsOf(s.mk[2], function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), mq ? '<p class="hd-foot">The quest ' + qlink(mq) + ' sends you to a trainer</p>' : '', '', esc(s.mk[0]) + (s.mk[1] ? ' ' + s.mk[1] : '')));
     }
     if (s.cj) out.push(box('Conjured by a mage', '', '<ul class="hd-rows"><li><a class="hd-rl" href="/class-spells/#mage">' + esc(s.cj[0]) + '</a><span class="hd-rt">from mage level ' + s.cj[1] + '</span></li></ul>'));
     if (s.wc) out.push(box('Comes from', '', '<ul class="hd-rows"><li><span class="hd-np0">A Waylaid Crate</span><span class="hd-rt">read its label and it turns into one of these</span></li></ul>'));

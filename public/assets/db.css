@@ -238,7 +238,7 @@ html.ws-site[data-theme="light"] .hd-la.q1t { color: var(--ink) !important; } ht
 .hd-rows li > * { min-width: 0; }
 .hd-pc { min-width: 74px; flex: none; }
 .hd-intro { margin: -4px 0 2px; font-size: 13.5px; color: var(--hbody); } .hd-intro b { color: var(--hink); }
-.hd-cln { color: var(--hquiet); font-size: 12.5px; }
+.hd-cln { color: var(--hquiet); font-size: 12.5px; } .hd-intro .hd-cln { display: block; }
 .hd-pc[title] { cursor: help; }
 .hd-clw { font: 400 11.5px var(--body); font-style: normal; color: var(--hquiet); margin-left: 6px; }
 .hd-tt { background: linear-gradient(180deg, #0b0f26f2, #060818f5); border: 2px solid; border-color: #9a9a9a #5f5f5f #565656 #8e8e8e; border-image: none; border-radius: 5px;
