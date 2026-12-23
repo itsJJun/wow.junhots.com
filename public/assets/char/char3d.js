@@ -261,8 +261,9 @@
     function start(list) { LV.now = { list: list, i: 0, t: performance.now(), rs: body.rs, fit: reach(list) }; }
     // how far these moves reach: the camera steps back for a jump or wide arms, so nothing leaves the picture; read in frame()
     function reach(list) {
-      var F = [], T = new Float32Array(body.S.G.length);
-      list.forEach(function (c) { for (var n = 0; n < 24; n++) { pose(body.meta.bones, 0, T, [{ c: c.bones, t: c.d * (n + 0.5) / 24, w: 1 }]); spots(T, F); } });
+      var k = list.map(function (c) { return c.n + c.d; }).join(), F = (look.moves = look.moves || {})[k], T = new Float32Array(body.S.G.length); if (F) return F;
+      F = look.moves[k] = [];
+      list.forEach(function (c) { for (var n = 0, N = Math.min(120, Math.ceil(c.d / 45)); n < N; n++) { pose(body.meta.bones, 0, T, [{ c: c.bones, t: c.d * (n + 0.5) / N, w: 1 }]); spots(T, F); } });
       F.look = look; return F;
     }
     function play(name) {
