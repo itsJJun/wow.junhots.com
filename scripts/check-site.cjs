@@ -3712,16 +3712,21 @@ print(json.dumps([
       await p4.addInitScript(() => { localStorage.setItem('lr.race', 'Orc'); localStorage.setItem('lr.cls', 'Warlock'); });
       await p4.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(p4, () => p4.evaluate(() => !!window.__phT && window.__phT.ready() && !!document.querySelector('.stop')), 15000);
       await p4.evaluate(([d, at]) => window.__phT.set(d, 18, at), [done, e]); await until(p4, () => p4.evaluate(() => !!document.querySelector('#nbody .stop .where') && !!document.querySelector('.cu-m')), 15000);
-      const g = await p4.evaluate(() => { const o = { stops: 0, chips: document.querySelectorAll('.cu-m').length, gap: [], ticks: 0, btns: 0, lvl: [], edge: [] }, seen = e => e && e.getClientRects().length;
+      const g = await p4.evaluate(() => { const o = { stops: 0, chips: document.querySelectorAll('.cu-m').length, gap: [], ticks: 0, btns: 0, lvl: [], edge: [], start: [], tap: [], arrow: [] }, seen = e => e && e.getClientRects().length;
         const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects(); };
         document.querySelectorAll('.stop').forEach(s => { const b = s.querySelector('.hd b'), p = s.querySelector('.where'); if (!seen(b) || !seen(p) || !p.textContent.trim()) return; o.stops++;
           const t = [...box(b)].pop(), q = box(p)[0], d = q.top - t.bottom; if (d > 6 || d < -6) o.gap.push(b.textContent.slice(0, 20) + ' ' + d.toFixed(1)); });
         document.querySelectorAll('.stop li > input + span').forEach(s => { if (!seen(s)) return; const tw = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); let t; while ((t = tw.nextNode()) && !t.data.trim()); if (!t) return; o.ticks++; if (s.querySelector('button')) o.btns++;
           const r = document.createRange(); r.selectNodeContents(t); const c = r.getClientRects()[0], i = s.previousElementSibling.getBoundingClientRect(), d = i.top + i.height / 2 - c.top - c.height / 2; if (Math.abs(d) > 2.5) o.lvl.push(s.textContent.trim().slice(0, 24) + ' ' + d.toFixed(1)); });
         const n = document.querySelector('#nextCard .nhd'); o.edge = ['#nlab', '.pbar', '#backBtn'].map(q => n.querySelector(q)).filter(seen).map(e => e.getBoundingClientRect()).filter((r, i, l) => i !== 1 || r.top > l[0].bottom).map(r => Math.round(r.left));   // (the bar can stand beside "Next" too)
+        // "Your start"'s buttons are one stack, both fold arrows and "Skip" end on one edge, and "Skip" and "Leave out" look the same, 44 px to tap (lead designer, 23 Dec)
+        o.start = [...new Set([...document.querySelectorAll('#gCopyBtn, #startSec .ys-go-btn, #startSec .ys-skip, #startSec .ys-then')].filter(seen).map(e => { const r = e.getBoundingClientRect(); return Math.round(r.left) + '-' + Math.round(r.right); }))];
+        o.tap = [...new Set([...document.querySelectorAll('.st-skip, .ys-lt')].filter(seen).map(e => { const c = getComputedStyle(e); return [Math.round(e.offsetHeight), c.fontSize, c.fontWeight, c.borderRadius].join(' '); }))];
+        o.arrow = [...document.querySelectorAll('#startSec .wf-fold path, #nextCard .nhd .wf-fold path')].filter(seen).concat(document.querySelector('#nbody .st-skip')).map(e => Math.round(e.getBoundingClientRect().right));
+       
        
         return o; });
-      g.stops > 1 && g.chips && g.btns && g.edge.length > 1 && !g.gap.length && !g.lvl.length && Math.max(...g.edge) - Math.min(...g.edge) <= 1 ? ok('routelook', '/level-route/', `${w} px touch: name and place together on ${g.stops} stops, ${g.ticks} ticks level with their words, one edge in Next`) : fail('routelook', '/level-route/', w + ' px touch: ' + JSON.stringify(g).slice(0, 500));
+      g.stops > 1 && g.chips && g.btns && g.edge.length > 1 && !g.gap.length && !g.lvl.length && Math.max(...g.edge) - Math.min(...g.edge) <= 1 && g.start.length === 1 && g.tap.length === 1 && parseInt(g.tap[0]) >= 44 && g.arrow.length === 3 && Math.max(...g.arrow) - Math.min(...g.arrow) <= 2 ? ok('routelook', '/level-route/', `${w} px touch: name and place together on ${g.stops} stops, ${g.ticks} ticks level with their words, one edge in Next`) : fail('routelook', '/level-route/', w + ' px touch: ' + JSON.stringify(g).slice(0, 500));
       await c4.close();
     }
     // zone tiles are all one width: the last of ten over the whole row read as something special (board, 23 Dec)
