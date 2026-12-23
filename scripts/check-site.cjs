@@ -3835,6 +3835,22 @@ print(json.dumps([
         : fail('items', 'scripts/data/dropped-items.json', 'a real item is left out: ' + JSON.stringify({ bad: bad.slice(0, 8), fishingLine: !!I71[19971] }));
     }
     const pg = await newPage(), txt = sel => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, sel);
+    {   // 23 Dec: "Found in 3" stood over two rows, and the two side dots changed places from row to row
+      const bad = [];
+      for (const p of ['item/14047/runecloth/', 'item/2776/gold-ore/', 'item/2589/linen-cloth/']) {
+        await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hd-box').length > 1), 10000);
+        bad.push(...(await pg.evaluate(() => {
+          const o = []; let dots = '';
+          for (const b of document.querySelectorAll('.hd-box')) {
+            const h = b.querySelector('h3'), n = +((h.querySelector(':scope > span:not(.hd-hr)') || {}).textContent || '').replace(/,/g, ''), li = b.querySelectorAll('.hd-rows > li').length;
+            if (n && li && n !== li && !/listed|best to farm/.test(b.textContent + (/^Dropped by/.test(h.textContent) ? (document.querySelector('.hd-intro') || {}).textContent : ''))) o.push(h.textContent.trim() + ' over ' + li + ' rows');
+            for (const d of b.querySelectorAll('.hd-fds')) if (d.children.length === 2) { const k = [...d.children].map(x => x.className + getComputedStyle(x).backgroundColor).join(); if (dots && k !== dots) o.push('the side dots change places in "' + h.textContent.trim() + '"'); dots = k; }
+          }
+          return document.querySelector('.hd-box .hd-rows') ? o : ['no lists on the page'];
+        })).map(x => p + ': ' + x));
+      }
+      bad.length ? fail('items', '/item/14047/', bad.join('; ')) : ok('items', '/item/14047/', 'the number over a list is its rows, and Horde stands before Alliance in every row');
+    }
     const count = () => pg.evaluate(() => { const b = [...document.querySelectorAll('.hq-cnt b')].find(b => /^[\d,.\s]+$/.test(b.textContent)); return b ? +b.textContent.replace(/\D/g, '') : 0; });
     // an item page: tooltip, sources and uses, the address gets its name
     await pg.goto(BASE + 'item/4306', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-tt'), 10000);
