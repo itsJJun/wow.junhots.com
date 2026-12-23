@@ -4272,6 +4272,18 @@ print(json.dumps([
     pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
+  // ---- dunmaps: the nine new Forever dungeons show their ground from above (23 Dec: "no map yet"): the picture is there, names of places keep off each other, and the page says boss spots are not known ----
+  console.log('dunmaps: the new Forever dungeons have a map');
+  { const J = JSON.parse(fs.readFileSync(path.join(ROOT, 'dungeons/data/dungeons.json'), 'utf8')).d, N = J.filter(d => !d.fl.length), bad = N.filter(d => !d.ov).map(d => d.n + ': no map'); let names = 0;
+    for (const w of [390, 1280]) { const pg = await newPage(w < 500 ? { viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: w, height: 900 } });
+      for (const d of N.filter(d => d.ov)) { await pg.goto('about:blank'); await pg.goto(BASE + 'dungeons/#' + d.s, { waitUntil: 'load' }); try { await pg.waitForFunction(() => { const i = document.querySelector('.dgm-map img'); if (i) i.scrollIntoView(); return i && i.complete && i.naturalWidth; }, null, { timeout: 8000 }); } catch (e) {}
+        const r = await pg.evaluate(() => { const i = document.querySelector('.dgm-map img'), M = document.querySelector('.dgm-map').getBoundingClientRect(), L = [...document.querySelectorAll('.dgm-pl')], S = L.filter(e => e.style.visibility !== 'hidden').map(e => e.getBoundingClientRect()); let hit = 0;
+          S.forEach((a, k) => { if (a.left < M.left || a.right > M.right || a.top < M.top || a.bottom > M.bottom) hit++; S.slice(k + 1).forEach(b => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) hit++; }); });
+          return { nw: i && i.naturalWidth, all: L.length, seen: S.length, hit, say: document.getElementById('bossSum').textContent, pins: document.querySelectorAll('.dgm-pin').length }; });
+        names += r.seen; if (r.nw !== 1002 || r.hit || r.all !== (d.ov.pl || []).length || r.seen < r.all - (w < 500 ? 1 : 0) || !/not marked on the map yet/.test(r.say) || r.pins) bad.push(d.n + ' @' + w + ' ' + JSON.stringify(r)); }
+      await pg.context().close(); }
+    bad.length || N.length < 9 ? fail('dunmaps', '/dungeons/', N.length + ' dungeons, ' + bad.slice(0, 5).join(' | ')) : ok('dunmaps', '/dungeons/', N.length + ' new dungeons with a map, ' + names + ' names of places clear of each other at 390 and 1280 px'); }
+
   // ---- dunstart: a first visit to Dungeons opens on a dungeon of your route, for both sides (23 Dec: an Orc saw Hall of Thanes under Ironforge, "Not on your route", no map) ----
   { const got = {};
     for (const [race, cls] of [['', ''], ['human', 'mage'], ['troll', 'priest']]) { const pg = await newPage(); if (race) await pg.addInitScript(([race, cls]) => localStorage.setItem('wf-char', JSON.stringify({ race, cls })), [race, cls]);
