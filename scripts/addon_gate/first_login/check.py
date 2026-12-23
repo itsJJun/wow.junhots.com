@@ -10,7 +10,8 @@ exact spots in the game.
 
 Faults their owner knows of stand in a file that is kept by hand, so not in the repo (KNOWN; JUNHOTS_FIRST_LOGIN_KNOWN
 names another), one a line:   what it says | addon folder | version it must be gone in
-From that version on the fault fails, and check.py also fails a line whose fault is gone.
+? instead of a version waits for one, stays means agreed as it is. From its version on the fault fails, and check.py also
+fails a line whose fault is gone.
 
 gate.py runs it with --set (the build under test in place of the set's own) and reports what involves that addon."""
 import json, os, re, shutil, subprocess, sys, tempfile
@@ -105,11 +106,11 @@ def known_faults(set_dir, path=None):
         p = [x.strip() for x in ln.split('#')[0].split('|')]
         if p == ['']:
             continue
-        if len(p) != 3 or not num(p[2]):
+        if len(p) != 3 or not (num(p[2]) or p[2] in ('?', 'stays')):   # (? = no version set yet, stays = agreed as it is)
             bad.append(ln.strip())
             continue
         known[p[0]] = (p[1], p[2])
-        if num(version(set_dir, p[1])) >= num(p[2]):
+        if num(p[2]) and num(version(set_dir, p[1])) >= num(p[2]):
             late.add(p[0])
     return known, late, bad
 
