@@ -5412,6 +5412,20 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     r.top === 0 && r.op === 1 && r.ov >= 0 && r.bg && r.h <= 130 ? ok('stick', '/' + p + ' @' + w, 'solid, ' + r.h + ' px') : fail('stick', '/' + p + ' @' + w, JSON.stringify(r)); await pg.context().close();
   }
 
+  // ---- back: "Back" from an item lands on the row you left (23 Dec: the lists are drawn after the load, so it dropped you near the top) ----
+  console.log('back: from an item back to the row you left');
+  for (const [p, w, more] of [['item/', 1200, 1], ['quest/', 390, 0], ['recipe/', 1200, 0], ['dungeons/', 390, 0], ['updates/', 1200, 0]]) {
+    const pg = await newPage(w < 500 ? { viewport: { width: w, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: w, height: 800 } }); await pg.goto(BASE + p, { waitUntil: 'load' });
+    try { await pg.waitForFunction(() => document.documentElement.scrollHeight > 2600, null, { timeout: 12000 }); } catch (e) {} if (more) { await pg.evaluate(() => { const b = document.querySelector('.hq-more[data-more]'); if (b) b.click(); }); await pg.waitForTimeout(300); }
+    await pg.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), more ? 5200 : 1300); await pg.waitForTimeout(300);
+    const q = await pg.evaluate(() => { const e = [...document.querySelectorAll('a[href^="/"]')].find(x => { const r = x.getBoundingClientRect(); return r.top > 150 && r.top < 650 && r.width && r.left >= 0 && !x.closest('nav, .ws-side') && x.pathname !== location.pathname; }); if (!e) return null;
+      const o = { h: e.getAttribute('href'), t: Math.round(e.getBoundingClientRect().top), y: Math.round(scrollY) }; document.addEventListener('click', v => { v.preventDefault(); setTimeout(() => { location.href = e.href; }, 60); }, { once: true, capture: true }); addEventListener('click', v => v.stopPropagation(), { capture: false }); e.click(); return o; });
+    if (!q) { fail('back', '/' + p, 'no link in view to follow'); await pg.context().close(); continue; }
+    try { await pg.waitForURL(u => u.pathname !== '/' + p, { timeout: 10000 }); await pg.waitForLoadState('load'); } catch (e) {} await pg.goBack({ waitUntil: 'load' }); let y = -1;
+    try { await pg.waitForFunction(v => Math.abs(scrollY - v) < 60, q.y, { timeout: 9000 }); await pg.waitForTimeout(700); } catch (e) {} y = await pg.evaluate(() => Math.round(scrollY));
+    Math.abs(y - q.y) < 60 ? ok('back', '/' + p + ' @' + w, 'to ' + q.h.slice(0, 40) + ' and back: ' + q.y + ' px down, as before') : fail('back', '/' + p + ' @' + w, 'left at ' + q.y + ' px, came back at ' + y); await pg.context().close();
+  }
+
   // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
   console.log('none: a search that finds nothing helps on');
   for (const [p, q, want, after] of [['item/?c=2&qa=16&hi=5', 'sword', /^Your filters hide [\d,]+ items named like “sword”\. Show them$/, /q=sword$/], ['item/', 'zzqx', /^No item named like “zzqx”\. Show everything$/, /^$/],

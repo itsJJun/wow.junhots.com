@@ -1717,3 +1717,31 @@
   }
   document.addEventListener('mouseover', fit); document.addEventListener('focusin', fit); document.addEventListener('click', fit);
 })();
+// "Back" lands where you were (23 Dec). The lists are drawn after the page has loaded, so the browser put you back near the top.
+// Kept for this tab only: the link you followed and how high it stood, else the scroll. The Level route has its own.
+(function () {
+  if (location.pathname.indexOf('/level-route') === 0) return;
+  var K = function () { return 'ws-back:' + location.pathname + location.search + location.hash; }, link = null, more = 0;
+  var same = function (h) { return [].filter.call(document.querySelectorAll('a[href]'), function (a) { return a.getAttribute('href') === h; }); };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]'); if (e.target.closest && e.target.closest('.hq-more[data-more]')) more++;
+    if (a && !a.closest('nav, .ws-side')) { var h = a.getAttribute('href'); link = { h: h, i: same(h).indexOf(a), t: Math.round(a.getBoundingClientRect().top) }; }
+  }, true);
+  addEventListener('pagehide', function () {
+    try { if (scrollY > 40) sessionStorage.setItem(K(), JSON.stringify({ y: Math.round(scrollY), l: link, m: more })); else sessionStorage.removeItem(K()); } catch (e) {}
+  });
+  addEventListener('pageshow', function (e) { if (e.persisted) link = null; });
+  var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}, was = null;
+  if (nav.type !== 'back_forward') return;
+  try { was = JSON.parse(sessionStorage.getItem(K())); } catch (e) {} if (!was) return;
+  var t0 = Date.now(), at = 0, off = false, stop = function () { off = true; };
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (n) { addEventListener(n, stop, { once: true, passive: true }); });
+  (function go() {
+    var now = Date.now(); if (off || now - t0 > 9000 || (at && now - at > 2500)) return;
+    var l = was.l, a = l && l.t > -50 && l.t < innerHeight + 50 && same(l.h)[l.i], d;
+    if (more < was.m) { var b = document.querySelector('.hq-more[data-more]'); if (b) b.click(); }
+    if (a && a.getClientRects().length) { d = Math.round(a.getBoundingClientRect().top) - l.t; if (d) scrollBy({ top: d, behavior: 'instant' }); if (!at) at = now; }
+    else if ((!l || now - t0 > 5000) && document.documentElement.scrollHeight >= was.y + innerHeight) { if (Math.abs(scrollY - was.y) > 1) scrollTo({ top: was.y, behavior: 'instant' }); if (!at) at = now; }
+    setTimeout(go, at ? 120 : 60);
+  })();
+})();
