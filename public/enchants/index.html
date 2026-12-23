@@ -38,7 +38,7 @@ section { margin-top: 16px; }
 #next .card > .rank { min-width: 0; padding: 0; } #next .card > .ic { width: 30px; height: 30px; }
 #next .card > .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #next .card > :is(.el, .fx, .small) { grid-column: 3 / -1; min-width: 0; margin: 0; } #next .card > .el:not(.whol), #next .card:is(.wf-open, .wf-peek) > .whol { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; min-height: 20px; white-space: nowrap; }
-#next .el > :is(.chip, .mac, b) { flex: none; } #next .el > :is(.mac, .chip.new) { margin-left: auto; } #next .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#next .el > :is(.chip, .mac, b) { flex: none; } #next .el > :is(.mac, .chip.new) { margin-left: auto; } #next .ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; } @media (max-width: 359px) { #next .card > .el.meter { flex-wrap: wrap; row-gap: 0; } #next .card > .meter > .chip.new { margin-left: 0; } #next .facts .coin { white-space: nowrap; } }   /* the smallest phones: "New in Forever" goes under it when it no longer fits */
 /* the price and who sells it are never cut: they take the next line whole */
 #next .card > .el.facts:has(> .chip) { display: block; white-space: normal; line-height: 20px; } #next .facts > .chip { margin-right: 12px; } #next .facts > .chip ~ .ell { overflow: visible; white-space: normal; }
 #next .el > .chip { min-height: 0; } @media (max-width: 899px) { #next .card > .nm { white-space: normal; line-height: 1.25; } }
