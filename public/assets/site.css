@@ -1123,10 +1123,9 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { box-sizing: bor
 html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q0t { color: #6d6d6d !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q1t { color: var(--ink) !important; }
 html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q2t { color: #138a00 !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q3t { color: #1f5fbf !important; }
 html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q4t { color: #7b2fb0 !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q5t { color: #b35a00 !important; }
-html.ws-site[data-theme="light"] .hd-bk.q { color: #8a6400; box-shadow: inset 0 0 0 1px #8a640066; } html.ws-site[data-theme="light"] .hd-bk.d { color: #7040b8; box-shadow: inset 0 0 0 1px #7040b866; }
-html.ws-site[data-theme="light"] .hd-bk.c { color: #1f6f8b; box-shadow: inset 0 0 0 1px #1f6f8b66; } html.ws-site[data-theme="light"] .hd-bk.b { color: #a85200; box-shadow: inset 0 0 0 1px #a8520066; }
-html.ws-site[data-theme="light"] .hd-bk.v { color: #3c7a1c; box-shadow: inset 0 0 0 1px #3c7a1c66; }
-html.ws-site[data-theme="light"] .hd-bp .hd-bk { box-shadow: none; }
+html.ws-site[data-theme="light"] .hd-bk.q { color: #8a6400; } html.ws-site[data-theme="light"] .hd-bk.d { color: #7040b8; }
+html.ws-site[data-theme="light"] .hd-bk.c { color: #1f6f8b; } html.ws-site[data-theme="light"] .hd-bk.b { color: #a85200; }
+html.ws-site[data-theme="light"] .hd-bk.v { color: #3c7a1c; }
 html.ws-site[data-theme="light"] .hd-skn .or { color: #b8500f; } html.ws-site[data-theme="light"] .hd-skn .ye { color: #8a6d00; } html.ws-site[data-theme="light"] .hd-skn .gr { color: #2a7f2a; } html.ws-site[data-theme="light"] .hd-skn .gy { color: #6d6d6d; }
 html.ws-site[data-theme="light"] .hd-profit.up { color: #2f6b1c; background: #4f8a3a1f; } html.ws-site[data-theme="light"] .hd-profit.dn { color: #9a2f22; background: #8a3a3a1a; }
 html.ws-site[data-theme="light"] .hd-profit i { opacity: .9; }

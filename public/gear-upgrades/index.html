@@ -296,6 +296,7 @@ ul.notes b { color: var(--ink); }
 /* read at a glance (Jun, 26 Nov): two lines per slot (slot, item); its score is in the hover card */
 .gcol .gs .dt .sc { display: none; }
 .gs .dt .nm { font-size: 13.5px; }
+@media (max-width: 600px) { .gs .dt .nm { font-size: 12.5px; line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } }
 .gp-bottom .gs .dt .sc { display: none; }
 /* score under the character as a slim bar, like the game's XP bar (Jun, 26 Nov: the ring crowded the model) */
 .gpct, .gbar { display: none; }
@@ -467,10 +468,10 @@ body { font-size: 14px; line-height: 1.4; }
 .wn { display: inline-block; font: 600 11px/16px var(--body); padding: 0 7px; border-radius: 99px; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .wn.now { color: var(--good); background: color-mix(in srgb, var(--good) 15%, transparent); }
 .wn.lvl { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
-.vs { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 12px; color: var(--muted); }
-.vs .v { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.vs { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.vs .v { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; }
 .vs .v b { color: var(--ink); font-weight: 600; }
-.vs .v.win { border-color: color-mix(in srgb, var(--good) 55%, var(--line)); background: color-mix(in srgb, var(--good) 10%, transparent); }
+
 .vs .cheap { font-style: normal; font-weight: 600; font-size: 11px; color: var(--good); }
 .slot:not(.all) .opt.xtra { display: none; }
 .slot .allopts { justify-self: start; margin-top: 2px; }

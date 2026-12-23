@@ -4400,6 +4400,10 @@ print(json.dumps([
       const g = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }).then(c => c.newPage()); await g.goto(BASE + u, { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.hd-rows li, .hd-grid .hd-il')), 10000); await g.waitForTimeout(500);
       const cut = await g.evaluate(() => [...document.querySelectorAll('.hd-grid :is(.hd-np, .hd-np0, .hd-ql, .hd-rl, .hd-rt, .hd-il span), .hd-crows .hd-il span')].filter(e => e.checkVisibility() && getComputedStyle(e).overflow !== 'visible' && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim().slice(0, 40)));
       if (cut.length) bad.push('/' + u + ' @390 cut: ' + cut.slice(0, 2).join(', ')); await g.context().close(); }
+    for (const w of [390, 1280]) {   // (23 Dec) Best gear by level: "Scarlet Monastery: Ca…"; a place takes its own line, every name starts in one column, "Boss" is a word and no box
+      const g = await browser.newContext({ viewport: { width: w, height: 844 }, isMobile: w < 900, hasTouch: w < 900 }).then(c => c.newPage()); await g.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => document.querySelectorAll('.hd-bs').length > 5), 10000); await g.waitForTimeout(500);
+      const q = await g.evaluate(() => { const R = [...document.querySelectorAll('.hd-bs')].filter(e => e.checkVisibility()); return { n: R.length, cut: R.filter(r => [r, ...r.children].some(e => getComputedStyle(e).overflow !== 'visible' && e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > r.parentElement.getBoundingClientRect().right + 1)).length, cols: new Set(R.map(r => Math.round(r.children[1].getClientRects()[0].left))).size, box: R.filter(r => getComputedStyle(r.children[0]).boxShadow !== 'none').length }; });
+      if (q.n < 6 || q.cut || q.cols > 1 || q.box) bad.push('item/?v=best @' + w + ' ' + JSON.stringify(q)); await g.context().close(); }
     bad.length ? fail('dots', 'lines', bad.slice(0, 6).join('; ')) : ok('dots', 'lines', 'no line of ' + P.length + ' pages starts or ends with a dot, phone and computer'); }
 
   // ---- craftcols: Craft finder's coins stand under each other and the recipes keep room for their names (23 Dec: one row's "no price: Core Leather, Bloodvine" took 67 px from every name) ----
@@ -4829,6 +4833,10 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     try {
       await pg.setInputFiles('#gearfile', GEAR); await until(pg, async () => /Soldier's Wristguards/.test(await worn()));
       const w1 = await worn();
+      {   // (23 Dec) on a phone the name of what you wear was cut: "Soldier's Wris…"
+        const v = pg.viewportSize(); await pg.setViewportSize({ width: 390, height: 844 }); await pg.waitForTimeout(300);
+        const cut = await pg.evaluate(() => [...document.querySelectorAll('.gs .dt .nm')].filter(e => e.checkVisibility()).map(e => [e.textContent.trim(), e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2])); await pg.setViewportSize(v);
+        cut.length && !cut.some(x => x[1]) ? ok('fixed', '/' + p, 'the name of what you wear is whole on a phone') : fail('fixed', '/' + p, 'names of what you wear on a phone: ' + JSON.stringify(cut.slice(0, 4))); }
       await pg.setInputFiles('#gearfile', BLANK); await pg.waitForTimeout(1200);
       const w2 = await worn(), msg = await pg.evaluate(() => (document.querySelector('#gearmsg') || {}).textContent || '');
       !/Soldier's Wristguards/.test(w1) ? fail('fixed', '/' + p, 'a gear file did not show its wrist item') :
@@ -5831,6 +5839,15 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       cut.push(...await pg.evaluate(p => { const c = document.createElement('canvas').getContext('2d'); return [...document.querySelectorAll('input[placeholder]')].filter(i => { if (!i.checkVisibility()) return false; const s = getComputedStyle(i); c.font = s.font; return c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }).map(i => '/' + p + ' ' + i.placeholder); }, p)); }
     cut.length ? fail('boxes', cut[0].split(' ')[0], 'the words in a search box are cut on a phone: ' + cut.join(' · ')) : ok('boxes', '/', 'phone: no search box cuts its words'); await pg.context().close(); }
 
+  // ---- tags: a word that says what something is stands plain in its colour; a box is for things you press (23 Dec: "Boss", "New", "Make", "AH", "Binds when picked up" in small boxes) ----
+  console.log('tags: no boxed words that are not buttons');
+  { const pg = await newPage({ viewport: { width: 1280, height: 900 } }), bad = [];
+    for (const p of ['gear-upgrades/', 'quest/960/', 'item/', 'item/?v=best', 'item/13468', 'recipe/', 'recipe/18560/', 'enchants/', 'gathering-map/', 'waylaid-crates/', 'auction-house/', 'tailoring-finder/', 'mat-timing/', 'vendor-flips/', 'farm-finder/', 'warlock-guide/', 'hunter-guide/', 'class-spells/', 'hunter-pets/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2200);
+      bad.push(...(await pg.evaluate(() => [...document.querySelectorAll('main :is(span, b, i, em, small)')].filter(e => { if (!e.checkVisibility() || e.closest('button, select, label, summary, a, [role=button], [data-tip-map]') || e.querySelector('img, svg, canvas, button')) return false;
+        const t = e.textContent.trim(), r = e.getBoundingClientRect(), c = getComputedStyle(e); if (!/[a-z]{2}/i.test(t) || t.length > 28 || r.height > 30 || r.height < 10 || r.width > 200 || /^Map spot/.test(t)) return false;
+        const clear = x => /, 0\)$/.test(x); return parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && c.borderTopStyle !== 'none' && !clear(c.borderTopColor) || /inset/.test(c.boxShadow) || !clear(c.backgroundColor); }).map(e => (e.className || e.tagName) + ' "' + e.textContent.trim() + '"').slice(0, 2))).map(x => '/' + p + ' ' + x)); }
+    bad.length ? fail('tags', bad[0].split(' ')[0], 'boxed words: ' + bad.slice(0, 6).join('; ')) : ok('tags', '/', 'no boxed words on 19 pages'); await pg.context().close(); }
+
   // ---- columns: in a list whose rows have the same parts, every part shares its left or its right edge with the rows around it (23 Dec: the bars of "Best zones"
   //      and of the drop chances moved with the width of the number behind them). A level or note right behind a name may follow it: .hd-lvt, em ----
   console.log('columns: the parts of a list stand in columns');
@@ -5845,6 +5862,10 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
             const R = L.map(e => e.children[k].getBoundingClientRect()).filter(r => r.width), sp = f => Math.max(...R.map(f)) - Math.min(...R.map(f)); if (R.length > 2 && sp(r => r.left) > 1.5 && sp(r => r.right) > 1.5) out.push((c.className || c.tagName) + ' "' + c.textContent.trim().slice(0, 20) + '" moves ' + Math.round(Math.min(sp(r => r.left), sp(r => r.right))) + ' px'); } }
         return out; });
       r.length ? fail('columns', '/' + p, w + ': ' + r.slice(0, 4).join(' · ')) : ok('columns', '/' + p, w + ' px'); }
+    // and a column's title starts or ends where the things under it do (23 Dec: "Price" ended 12 px before the prices, room kept for a sort arrow)
+    const title = ()=>{const box=e=>{let L=1e9,R=-1e9;const T=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n;while(n=T.nextNode()){if(!n.data.trim()||!n.parentElement.checkVisibility()||[n.parentElement,n.parentElement.parentElement].some(q=>{const c=getComputedStyle(q);return c.fontSize==='0px'||c.color==='rgba(0, 0, 0, 0)'||c.clipPath!=='none'||c.clip!=='auto'||parseFloat(c.textIndent)}))continue;const g=document.createRange();g.selectNodeContents(n);for(const r of g.getClientRects()){if(r.width<1)continue;L=Math.min(L,r.left);R=Math.max(R,r.right)}}for(const i of e.querySelectorAll('img,svg,.coin,i')){if(!i.checkVisibility()||+getComputedStyle(i).opacity===0)continue;const r=i.getBoundingClientRect();if(r.width>9&&e.tagName==='TD'){L=Math.min(L,r.left);R=Math.max(R,r.right)}}return [L,R]};const o=[];for(const t of document.querySelectorAll('main table')){if(!t.checkVisibility())continue;const H=[...t.querySelectorAll('thead tr:last-child th')];if(!H.length||!H[0].checkVisibility()||t.querySelector('thead').offsetHeight<5)continue;const R=[...t.querySelectorAll('tbody tr')].filter(r=>r.checkVisibility()&&r.children.length===H.length).slice(0,12);if(R.length<2)continue;H.forEach((h,i)=>{const hb=box(h);if(hb[1]<0)return;const c=R.map(r=>box(r.children[i])).filter(x=>x[1]>0);if(c.length<2)return;const dl=Math.min(...c.map(x=>x[0]))-hb[0],dr=Math.max(...c.map(x=>x[1]))-hb[1],mid=(Math.min(...c.map(x=>x[0]))+Math.max(...c.map(x=>x[1]))-hb[0]-hb[1])/2;if(Math.abs(dl)>3&&Math.abs(dr)>3&&Math.abs(mid)>3)o.push(h.textContent.trim().slice(0,20)+' left '+Math.round(dl)+' right '+Math.round(dr))})}return o};
+    for (const p of ['auction-house/', 'quest/', 'recipe/', 'item/', 'item/?v=best', 'waylaid-crates/', 'rares/', 'enchants/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(2500);
+      const r = (await pg.evaluate(title)).filter(x => !/^Fill it with/.test(x)); r.length ? fail('columns', '/' + p, w + ', titles: ' + r.slice(0, 4).join(' · ')) : ok('columns', '/' + p, w + ' px, titles over their columns'); }
     await pg.context().close(); }
 
   // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----

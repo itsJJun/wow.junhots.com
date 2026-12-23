@@ -32,8 +32,8 @@
 .wc-fseg button { display: inline-flex; align-items: center; gap: 6px; }
 .wc-hl { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13.5px; color: var(--hbody); }
 .wc-hl li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; } .wc-hl li:last-child { flex-wrap: nowrap; align-items: baseline; } .wc-hl li:last-child > .hd-bk { flex: none; }
-.wc-hl .hd-bk { min-width: 52px; text-align: center; }
-@media (max-width: 600px) { .wc-hl li, .wc-hl li:last-child { display: block; position: relative; padding-left: 74px; line-height: 21px; } .wc-hl li > .hd-bk { position: absolute; left: 0; top: 1px; } .wc-hl li > .wc-npc { white-space: nowrap; } }   /* a second name starts under the first, not under the label */
+.wc-hl .hd-bk { min-width: 44px; }
+@media (max-width: 600px) { .wc-hl li, .wc-hl li:last-child { display: block; position: relative; padding-left: 52px; line-height: 21px; } .wc-hl li > .hd-bk { position: absolute; left: 0; line-height: inherit; } .wc-hl li > .wc-npc { white-space: nowrap; } }   /* a second name starts under the first, not under the label */
 .wc-npc { cursor: help; border-bottom: 1px dotted color-mix(in srgb, var(--hquiet) 60%, transparent); outline: none; }
 .wc-npc i { font-style: normal; color: var(--hquiet); }
 .wc-npc:hover b, .wc-npc:focus b { color: #f4dc9a; }
@@ -48,7 +48,7 @@ a.wc-ware:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .wc-mine { display: inline-flex; align-items: center; gap: 6px; }
 .wc-mine .hq-tick { width: 14px; height: 14px; }
 .wc-hint { font-size: 12.5px; color: var(--hquiet); }
-.wc-best { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 8px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--hrule) 60%, transparent); }
+.wc-best { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 8px; }
 .wc-best:empty { display: none; }
 .wc-bk { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px 6px 8px; border-radius: 6px !important; background: var(--hfield);
   box-shadow: inset 0 0 0 1px var(--hrule); font-size: 13px; color: var(--hink); transition: box-shadow .15s, transform .2s cubic-bezier(.4,0,.2,1); }
@@ -89,8 +89,8 @@ a.wc-ware:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .wc-bt { display: grid; min-width: 0; gap: 1px; line-height: 1.2; }
 .wc-bn { font-size: 12.5px; line-height: 1.15; color: var(--hink); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .wc-bc { display: flex; align-items: center; gap: 5px; font-size: 12.5px; }
-.wc-mk { font: 600 12px var(--body); font-style: normal; padding: 0 4px; border-radius: 3px; color: #8fd1e8; box-shadow: inset 0 0 0 1px #8fd1e855; }
-.wc-mk.v { color: var(--hquiet); box-shadow: inset 0 0 0 1px var(--hrule); }
+.wc-mk { font: 600 12px var(--body); font-style: normal; color: #8fd1e8; }
+.wc-mk.v { color: var(--hquiet); }
 .wc-hv { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--hquiet); font-variant-numeric: tabular-nums; }
 .wc-hv i { flex: 1; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #7fd36a var(--p), color-mix(in srgb, var(--hrule) 80%, transparent) var(--p)); }
 .wc-b.ready .wc-hv { color: #7fd36a; }
@@ -106,7 +106,7 @@ html.ws-site[data-theme="light"] .wc-mk { color: #1f6f8b; }
 html.ws-site[data-theme="light"] .wc .q1t { color: var(--ink) !important; } html.ws-site[data-theme="light"] .wc .q2t { color: #138a00 !important; }
 html.ws-site[data-theme="light"] .wc .q3t { color: #0b5fc4 !important; } html.ws-site[data-theme="light"] .wc .q4t { color: #8136b8 !important; }
 html.ws-site[data-theme="light"] .wc .hq-card .q1t { color: #fff !important; } html.ws-site[data-theme="light"] .wc .hq-card .q2t { color: #1eff00 !important; }
-html.ws-site[data-theme="light"] .wc-hl .hd-bk.q { color: #8a6400; box-shadow: inset 0 0 0 1px #8a640066; } html.ws-site[data-theme="light"] .wc-hl .hd-bk.c { color: #1f6f8b; box-shadow: inset 0 0 0 1px #1f6f8b66; }
+html.ws-site[data-theme="light"] .wc-hl .hd-bk.q { color: #8a6400; } html.ws-site[data-theme="light"] .wc-hl .hd-bk.c { color: #1f6f8b; }
 html.ws-site[data-theme="light"] .wc-b.ready .wc-hv { color: #2f8a1f; }
 
 /* beside the side panel (900 to 1180 px) and below: the steps in two rows of three, no arrow left at a row's end */

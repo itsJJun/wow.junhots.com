@@ -42,10 +42,10 @@
 .gm-row.on .gm-sw { background: var(--c); box-shadow: inset 0 0 0 1.5px #0006, 0 0 8px color-mix(in srgb, var(--c) 60%, transparent); }
 .gm-nm { min-width: 0; line-height: 1.3; font-size: 13.5px; color: var(--gbody); transition: color .12s var(--ease); }
 .gm-row.on .gm-nm, .gm-row:hover .gm-nm { color: var(--gink); }
-.gm-sk { justify-self: center; min-width: 30px; text-align: center; font-size: 12px; font-weight: 600; padding: 1px 5px; border-radius: 3px; color: var(--gbody); background: #ffffff0d; }
-.gm-sk.or { color: #ff9a3d; background: #ff8c2a1f; } .gm-sk.ye { color: #ffd23f; background: #ffd23f1a; }
-.gm-sk.gr { color: #5fd16a; background: #40c0501a; } .gm-sk.gy { color: #8f8a80; background: #ffffff0a; }
-.gm-sk.no { color: #e05a4f; background: #e05a4f14; } .gm-sk.new { color: #b48cf0; background: #b48cf01a; font-size: 11px; }
+.gm-sk { justify-self: center; min-width: 30px; text-align: center; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--gbody); }
+.gm-sk.or { color: #ff9a3d; } .gm-sk.ye { color: #ffd23f; }
+.gm-sk.gr { color: #5fd16a; } .gm-sk.gy { color: #8f8a80; }
+.gm-sk.no { color: #e05a4f; } .gm-sk.new { color: #b48cf0; }
 .gm-n { text-align: right; white-space: nowrap; font-size: 13px; color: var(--gquiet); }
 .gm-pr { min-width: 0; text-align: right; font-size: 12.5px; white-space: nowrap; color: var(--gink); }
 .gm-key { margin: 0; font-size: 12px; color: var(--gquiet); display: flex; gap: 4px 6px; align-items: center; flex-wrap: wrap; line-height: 1.5; }
@@ -164,7 +164,7 @@ html.ws-site[data-theme="light"] .gm-tabs button[aria-selected="true"] { color: 
 html.ws-site[data-theme="light"] :is(.gm-you b) { color: var(--ink); }
 html.ws-site[data-theme="light"] .gm-load { color: #8e6427; border-bottom-color: #8e642788; }
 html.ws-site[data-theme="light"] .gm-zb.cur { background: color-mix(in srgb, #8e6427 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #8e6427 55%, transparent); }
-html.ws-site[data-theme="light"] .gm-sk { background: #0000000d; }
+
 html.ws-site[data-theme="light"] .gm-sk.or { color: #b35a00; } html.ws-site[data-theme="light"] .gm-sk.ye { color: #8a6d00; }
 html.ws-site[data-theme="light"] .gm-sk.gr { color: #23863a; } html.ws-site[data-theme="light"] .gm-sk.no { color: #b8322a; } html.ws-site[data-theme="light"] .gm-sk.new { color: #6b3fb5; }
 @media (prefers-reduced-motion: reduce) { .gm *, .gm *::before { transition: none !important; animation: none !important; } }
