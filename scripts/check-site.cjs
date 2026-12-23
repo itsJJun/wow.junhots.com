@@ -3699,6 +3699,39 @@ print(json.dumps([
       g.two && !g.off.length && (w > 760 || (new Set(g.col).size === 1 && !g.line)) ? ok('routelook', '/level-route/', `${w} px: ${g.two} of ${g.n} steps have a second line, all under their words`) : fail('routelook', '/level-route/', w + ' px, step lines: ' + JSON.stringify(g).slice(0, 400));
       await c3.close();
     }
+    // on a phone the 40 px buttons don't pull a stop apart: name and place stand together (in Next and in the catch-up list), a tick stands level with
+    // its words, and everything at the head of Next starts on one edge (board, 23 Dec)
+    for (const w of [360, 390]) {
+      const id = 'durotar-Orc-Warlock', st = (await (await fetch(BASE + 'level-route/data/routes/' + id + '.json')).json()).steps, a = st.findIndex(s => s.lv >= 12), e = st.findIndex(s => s.lv >= 18),
+        done = [...new Set(st.slice(0, e).filter((s, i) => s.t === 'turnin' && (i < a || i >= a + 45)).map(s => s.q))];   // (played to level 18, 45 lines jumped over at 12: a catch-up list)
+      const c4 = await browser.newContext({ viewport: { width: w, height: 850 }, isMobile: true, hasTouch: true }), p4 = await c4.newPage();
+      const html = (await (await fetch(BASE + 'level-route/')).text()).split('  function loadSPF(text) {').join(`  window.__phT = { ready: function () { return !!QA && !!R && rows.length > 0; }, set: function (done, level, at) { var s = R.steps[at];
+        logQ = new Map(); snap = { name: 'T', level: level, where: s && s.w ? { cont: s.w[0], wx: s.w[1], wy: s.w[2], zone: zn(s.z), x: 50, y: 50, map: 0, time: 0 } : null, hearth: '', cls: R.cls, done: done, n: 0, folded: false, at: '' };
+        ticks = {}; SYNC = null; saveTicks(); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>'; applyQuests(); } };\n  function loadSPF(text) {`);
+      await c4.route('**/level-route/', rt => rt.fulfill({ status: 200, contentType: 'text/html', body: html }));   // (a character's game file, set by hand)
+      await p4.addInitScript(() => { localStorage.setItem('lr.race', 'Orc'); localStorage.setItem('lr.cls', 'Warlock'); });
+      await p4.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(p4, () => p4.evaluate(() => !!window.__phT && window.__phT.ready() && !!document.querySelector('.stop')), 15000);
+      await p4.evaluate(([d, at]) => window.__phT.set(d, 18, at), [done, e]); await until(p4, () => p4.evaluate(() => !!document.querySelector('#nbody .stop .where') && !!document.querySelector('.cu-m')), 15000);
+      const g = await p4.evaluate(() => { const o = { stops: 0, chips: document.querySelectorAll('.cu-m').length, gap: [], ticks: 0, btns: 0, lvl: [], edge: [] }, seen = e => e && e.getClientRects().length;
+        const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects(); };
+        document.querySelectorAll('.stop').forEach(s => { const b = s.querySelector('.hd b'), p = s.querySelector('.where'); if (!seen(b) || !seen(p) || !p.textContent.trim()) return; o.stops++;
+          const t = [...box(b)].pop(), q = box(p)[0], d = q.top - t.bottom; if (d > 6 || d < -6) o.gap.push(b.textContent.slice(0, 20) + ' ' + d.toFixed(1)); });
+        document.querySelectorAll('.stop li > input + span').forEach(s => { if (!seen(s)) return; const tw = document.createTreeWalker(s, NodeFilter.SHOW_TEXT); let t; while ((t = tw.nextNode()) && !t.data.trim()); if (!t) return; o.ticks++; if (s.querySelector('button')) o.btns++;
+          const r = document.createRange(); r.selectNodeContents(t); const c = r.getClientRects()[0], i = s.previousElementSibling.getBoundingClientRect(), d = i.top + i.height / 2 - c.top - c.height / 2; if (Math.abs(d) > 2.5) o.lvl.push(s.textContent.trim().slice(0, 24) + ' ' + d.toFixed(1)); });
+        const n = document.querySelector('#nextCard .nhd'); o.edge = ['#nlab', '.pbar', '#backBtn'].map(q => n.querySelector(q)).filter(seen).map(e => e.getBoundingClientRect()).filter((r, i, l) => i !== 1 || r.top > l[0].bottom).map(r => Math.round(r.left));   // (the bar can stand beside "Next" too)
+       
+        return o; });
+      g.stops > 1 && g.chips && g.btns && g.edge.length > 1 && !g.gap.length && !g.lvl.length && Math.max(...g.edge) - Math.min(...g.edge) <= 1 ? ok('routelook', '/level-route/', `${w} px touch: name and place together on ${g.stops} stops, ${g.ticks} ticks level with their words, one edge in Next`) : fail('routelook', '/level-route/', w + ' px touch: ' + JSON.stringify(g).slice(0, 500));
+      await c4.close();
+    }
+    // zone tiles are all one width: the last of ten over the whole row read as something special (board, 23 Dec)
+    for (const w of [390, 820, 1100, 1200, 1440]) {
+      const c5 = await browser.newContext({ viewport: { width: w, height: 850 } }), p5 = await c5.newPage(); await p5.addInitScript(() => { localStorage.setItem('lr.race', 'Orc'); localStorage.setItem('lr.cls', 'Warlock'); }); await p5.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(p5, () => p5.evaluate(() => document.querySelectorAll('[data-band]').length > 5), 15000);
+      const g = await p5.evaluate(() => { const o = { n: [], bad: [] }; for (let b = 0; b < document.querySelectorAll('[data-band]').length; b++) { document.querySelectorAll('[data-band]')[b].click();
+        const ws = [...document.querySelectorAll('#tabs .tab')].map(e => Math.round(e.getBoundingClientRect().width)); o.n.push(ws.length); if (ws.length > 1 && Math.max(...ws) - Math.min(...ws) > 1) o.bad.push(ws.join(' ')); } return o; });
+      Math.max(...g.n) > 4 && !g.bad.length ? ok('routelook', '/level-route/', `${w} px: zone tiles one width in every part (${g.n})`) : fail('routelook', '/level-route/', w + ' px, zone tiles: ' + JSON.stringify(g).slice(0, 400));
+      await c5.close();
+    }
     // the map's own buttons, zone list and zone name never lie on each other (1100 px: "+" was under the zone list)
     // (and on a narrow map or a phone the name is left out where the list says it: it lay on pin 26 in Durotar, board 22 Dec)
     for (const w of [1440, 1100, 980, 820, 390]) {
