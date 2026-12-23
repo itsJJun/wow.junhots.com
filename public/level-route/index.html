@@ -2376,7 +2376,10 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       // on-the-way sweep, 5 Dec: The Legend of Stalvan ready at level 37 said grey, the route back in Duskwood at 45)
       var gB = b >= 0 && x[18] && (x[1] || 0) <= greyAt(Math.floor(R.steps[ord[b]].lv || 1));
       if ((b < 0 || !x[18] || gB) && x[18] && x[18][2] && (rd || x[16] && x[16][2])) {   // off the route: a side trip when it pays (chain included)
-        var sd = logSide(q, x, ord, bh && pick && skipStop ? fromN : from, rd);
+        // (the lines from your log drawn so far count as places the route goes to: CI 23 Dec, Orc Warrior 49, The Ancient
+        // Egg still to get put the Hinterlands between two stops, so The Battle for Arathi Basin! at Hammerfall was on the way)
+        var exL = {}; add.forEach(function (p) { var e = exL[p.k]; if (p.s.w && (p.s.side || !e || !e.side)) exL[p.k] = { w: p.s.w, side: p.s.side, k0: p.k }; });   // (the last one drawn there)
+        var sd = logSide(q, x, ord, bh && pick && skipStop ? fromN : from, rd, exL);
         if (sd && sd.k != null) sd.k = keepK('s' + q, sd.k);   // (a tick never moves the side trip: CI 5 Dec, keepK)
         // the answer given before stays (asked again once your game files say it's ready: a new question, Jun 5 Dec
         // Volcanic Activity; a Done tick never asks again, CI 5 Dec: Winds in the Desert's side trip went on a tick)
@@ -2535,7 +2538,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
   }
   // a side trip for a log quest the route doesn't finish: from the stop ahead nearest to it (same continent, next
   // 2 levels), do it (unless ready), hand it in, then the follow-up quests off the route while they pay; back to the stop
-  function logSide(q, x, ord, k0, ready) {
+  function logSide(q, x, ord, k0, ready, exL) {
     var P = function (p) { return p && p[2] ? { map: p[2][0], x: p[2][1], y: p[2][2] } : null; };
     var O = ready ? null : P(x[16]), E = P(x[18]); if (!E || (!ready && !O)) return null;
     var hw = (O || E), best = null, lv0 = null;
@@ -2561,12 +2564,17 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       var kk0 = Array.from(kn).sort().join(','); if (!logSide.m || logSide.m.R !== R || logSide.m.kn !== kk0) logSide.m = { R: R, kn: kk0 };   // (each trip timed once)
       // (a hearth between two stops is no trip to time: hand it in, then hearth from there; CI 6 Dec, Gnome Warlock: the
       // hearth to Darnassus timed as a 29 min flight made a hand-in in the Barrens 'cost -83 s')
-      var hz = false, first = null;
+      var hz = false, first = null, exP = null, exN = null;   // (exP: the last line from your log drawn before this stop, after the stop before)
       for (var kp = k0; kp < ord.length && nT < 80; kp++) {
+        if (exL && exN) { exP = exN; exN = null; } if (exL && exL[kp]) exN = exL[kp];
         var sp0 = R.steps[ord[kp]]; if (sp0 && !hidden(sp0) && sp0.t === 'hearth' && pv && !(plan && plan.skip && plan.skip[ord[kp]])) hz = true;   // (not one the trip plan skips: flown then)
         if (!sp0 || hidden(sp0) || !sp0.w || sp0.in || sp0.t === 'fp' && sp0._have) continue;
         if (lvP == null) lvP = Math.max(sp0.lv || 1, hL); if ((sp0.lv || 1) > lvP + 2) break;
         if (!first) first = { k: kp, s: sp0 };
+        if (exP && pv && !hz && (exP.w[0] === hw.map || sp0.w[0] === hw.map)) { var lx = Math.max(myL, Math.floor(pv.s.lv || 1)), mx = 'x' + exP.w.join(',') + '>' + ord[kp] + '@' + lx, rx = logSide.m[mx];
+          if (rx === undefined) rx = logSide.m[mx] = T.route({ map: exP.w[0], x: exP.w[1], y: exP.w[2] }, { map: sp0.w[0], x: sp0.w[1], y: sp0.w[2] }, { known: kn, fac: R.fac[0], lvl: lx, cls: R.cls }) || null;
+          if (rx) ways.push({ k: exP.k0, s: { w: exP.w, lv: pv.s.lv }, B: { map: sp0.w[0], x: sp0.w[1], y: sp0.w[2] }, base: rx.secs }); }
+        exP = null;
         if (pv && hz) ways.push({ k: pv.k, s: pv.s, B: null, base: 0 });   // (its hand-in, then the hearth from there, whatever map it is on)
         else if (pv && (pv.s.w[0] !== sp0.w[0] || Math.hypot(pv.s.w[1] - sp0.w[1], pv.s.w[2] - sp0.w[2]) > 1000)) {
           nT++; var mk = ord[pv.k] + '>' + ord[kp], rp = logSide.m[mk];
