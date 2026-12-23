@@ -4005,11 +4005,11 @@ print(json.dumps([
     r = await open(783);       // nothing to add: no empty box
     !r.length && !(await pg.$('.hq-tips')) ? ok('tips', '/quest/783', 'no Good to know box when there is nothing to say') : fail('tips', '/quest/783', 'box shown: ' + JSON.stringify(r).slice(0, 200));
     const bad = [];
-    for (const id of [7903, 1116, 553, 1221, 309, 5321]) { r = await open(id); if (!r.length || r.some(x => /NaN|undefined|null|\[object/.test(x.t) || !/^(From |Checked by hand)/.test(x.src))) bad.push(id + ': ' + JSON.stringify(r).slice(0, 160)); }
+    for (const id of [7903, 843, 553, 1221, 309, 5321]) { r = await open(id); if (!r.length || r.some(x => /NaN|undefined|null|\[object/.test(x.t) || !/^(From |Checked by hand)/.test(x.src))) bad.push(id + ': ' + JSON.stringify(r).slice(0, 160)); }
     !bad.length ? ok('tips', '/quest/', 'drop, level, Use and escort lines read cleanly on 6 quests, each says its source on hover') : fail('tips', '/quest/', bad.join(' | '));
-    await pg.setViewportSize({ width: 390, height: 844 }); await open(1116);
+    await pg.setViewportSize({ width: 390, height: 844 }); await open(843);
     const ov = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    ov <= 0 ? ok('tips', '/quest/1116', 'fits a phone') : fail('tips', '/quest/1116', 'page is ' + ov + ' px too wide on a phone');
+    ov <= 0 ? ok('tips', '/quest/843', 'fits a phone') : fail('tips', '/quest/843', 'page is ' + ov + ' px too wide on a phone');
     pg.errs.length ? fail('tips', '/quest/', pg.errs.join(' | ')) : ok('tips', '/quest/', 'no script errors');
     await pg.context().close();
   }
