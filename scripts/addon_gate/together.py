@@ -16,6 +16,8 @@ The contracts (who reads which other addon's global, and which member) come from
            have is a feature that never works); every call across addons is recorded, and a call that errors in
            the partner is named with both sides. Live contract checks (CHECKS below) run on top.
 
+Plus commands.py: one addon opening another with its chat command ("/jmap settings") must be understood there.
+
   python3 scripts/addon_gate/together.py ADDON_DIR [--set DIR]          # what gate.py runs for one addon
   python3 scripts/addon_gate/together.py --all DIR                       # every addon of DIR, all three tests
   python3 scripts/addon_gate/together.py --refresh DIR                   # rewrite contracts.json from DIR
@@ -29,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fingerprint as FP  # noqa: E402
 import contracts as CT  # noqa: E402
+import commands as CMD  # noqa: E402
 
 CONTRACTS = os.path.join(HERE, 'contracts.json')
 # every Junhots addon (a partner when it is not the one under test); dev-only helpers are no one's partner
@@ -1269,6 +1272,11 @@ def check(addon_dir, rep, set_dir=None, svs=(), player=None):
     alone(addon_dir, rep, res, svs, player)
     older(addon_dir, rep, res, svs, player, set_dir)
     provider_side(addon_dir, rep, res, surface_alone(addon_dir, res))
+    # one addon opening another with its chat command
+    folders = {n: d for n, d in (CT.addons_in(set_dir) if set_dir else {}).items() if is_ours(n) and n != name}
+    calls = [c for n, d in folders.items() for c in CMD.in_folder(n, d)] if set_dir else \
+        [c for c in res.get('commands', ()) if c['caller'] != name]
+    CMD.check(rep, calls + CMD.in_folder(name, addon_dir), dict(folders, **{name: addon_dir}), only=name)
     if set_dir:
         # the addon under test in place of the set's copy of it
         import tempfile, shutil
@@ -1298,6 +1306,7 @@ def refresh(set_dir):
     lua, game, _ = boot([])
     res['surface'] = surface
     res['versions'] = ver
+    res['commands'] = [c for n, d in CT.addons_in(set_dir).items() if is_ours(n) for c in CMD.in_folder(n, d)]
     for u in res['uses']:
         u.pop('code', None)
     json.dump(res, open(CONTRACTS, 'w'), indent=0, sort_keys=True)
