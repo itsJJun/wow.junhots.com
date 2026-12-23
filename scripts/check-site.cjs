@@ -293,7 +293,9 @@ snap, out = 1796526303, ${JSON.stringify(tmp)}
 secs = []
 for h in (113, 114):
     hist = {i * 37 + h: {2520 + d: [100 * i + d, (200 * i + d) if d % 3 else None, i % 7, d % 4 or None, 0, None] for d in range(14 if i % 5 else 3)} for i in range(1, 301)}
-    secs.append((h, B.history_text(snap, h, hist)))
+    last = {5: (2495, 700), 6: (2510, 900), 37 + h: (2520, 1)}
+    B.keep_last(last, hist, 2533)   # 5 is 38 days old: gone; 6 stays; 37 + h has a newer price
+    secs.append((h, B.history_text(snap, h, hist, None, last)))
 open(out + '/full.json', 'w').write(json.dumps(dict((str(h), t) for h, t in secs)))
 open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(snap, h, t)) for h, t in secs]))
 `]);
@@ -316,12 +318,13 @@ open(out + '/s.bin', 'wb').write(B.shard_bundle('us', snap, [(h, B.shard_texts(s
         if (!/^#1796526303,\d+,\d+$/.test(L[0]) || +L[0].split(',')[2] !== L.length - 1 || L.slice(1).some(l => +l.split(',')[1] % 100 !== s)) errs.push(h + '/' + s + ' wrong rows');
         rows.push(...L.slice(1));
       }
-      const want = full[h].split('\n').slice(1).filter(Boolean);
+      const all = full[h].split('\n').slice(1).filter(Boolean), want = all.filter(l => l[0] === 'h'), old = all.filter(l => l[0] !== 'h').join('|');
+      if (old !== 'o,6,2510:900') errs.push(h + ': last prices up to 30 days: ' + old.slice(0, 80));
       if (rows.slice().sort().join('\n') !== want.slice().sort().join('\n')) errs.push(h + ': shards != full history (' + rows.length + ' vs ' + want.length + ' rows)');
     }
     const none = await W.shard(env, 'us', '999', 3), off = await W.shard(env, 'us', '113', 100);
     st.status === 200 && st.body.houses === 2 && bad.status === 400 && !none && !off && !errs.length
-      ? ok('shards', 'price job + /api/blizhs', '2 houses × 100 shards, merged = the full history row for row; a cut upload is refused; unknown house or shard 100 = none')
+      ? ok('shards', 'price job + /api/blizhs', '2 houses × 100 shards, merged = the full history row for row; an item gone from it keeps its last price 30 days (one row, only in the full file); a cut upload is refused; unknown house or shard 100 = none')
       : fail('shards', 'price job + /api/blizhs', JSON.stringify({ st, bad: bad.status, none: !!none, off: !!off, errs: errs.slice(0, 5) }));
     fs.rmSync(tmp, { recursive: true, force: true });
   }

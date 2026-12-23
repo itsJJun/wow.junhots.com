@@ -59,6 +59,8 @@ History section:
           copper) only on today's entry, and from 22 Dec its sale rate (thousandths of the listings that sell) and
           average sale price (Craft finder: the ones in the page were a month old). TSM's public file updates once a day (about 08:30 UTC), read once per UTC day.
   d,home|bb,<made gold>,<of>      last lines: how the deals of /vendor-flips/ did in 14 days (scripts/deals.py; not in the shards)
+  o,<item id>,<day>:<usual>      (22 Dec) an item with no price in those 14 days: the last one seen here and its day, up to
+          30 days back. Only in the full file, not in the shards. jj Market's price file reads it ("Last seen 22 days ago").
 Fingerprint section ("fp"):
   #<snapshot unix time>,fp,<items>
   ids,<item id>,<item id>...
@@ -77,6 +79,7 @@ RULESET = 1
 SITE = 'https://wow.junhots.com/api/admin/bliz'
 HERE = os.path.dirname(os.path.abspath(__file__))
 DAYS = 14
+LAST_DAYS = 30      # the last price of an item nobody lists any more is kept this long (jj Market says it with its age)
 SHARDS = 100        # history shards per house (item id % 100)
 SPAD = 32768        # the shard bundle's header line, padded: 101 offsets per house
 SOLD_RULE = 2   # 2 = cancelled listings no longer count (27 Nov 2026); older sold counts are cleared once
@@ -291,8 +294,19 @@ def update_history(hist, today, items, sold):
         if not h: del hist[iid]
 
 
-def history_text(snap, house, hist, tsm=None):
-    """tsm: {day: {item: (sold per day, market, historical, sale rate, average sale)}} (region-wide, the same for every house)"""
+def keep_last(last, hist, today):
+    """last: {item: (day, usual)}, the newest day an item had a price here; it outlives hist (DAYS) up to LAST_DAYS"""
+    for iid, days in hist.items():
+        seen = [d for d, x in days.items() if x[1]]
+        if seen and max(seen) >= last.get(iid, (0,))[0]:
+            last[iid] = (max(seen), days[max(seen)][1])
+    for iid in [i for i, v in last.items() if today - v[0] > LAST_DAYS]:
+        del last[iid]
+
+
+def history_text(snap, house, hist, tsm=None, last=None):
+    """tsm: {day: {item: (sold per day, market, historical, sale rate, average sale)}} (region-wide, the same for every house)
+    last: keep_last's dict; only items without a price in hist get an "o" row"""
     lines = ['#%d,%d,%d' % (snap, house, len(hist))]
     tsm = tsm or {}
     today = max(tsm) if tsm else None
@@ -306,6 +320,9 @@ def history_text(snap, house, hist, tsm=None):
         days = hist[iid]
         lines.append('h,%d,%s' % (iid, ';'.join('%d:%s:%s:%d:%s:%s' % (d, e(x[0]), e(x[1]), x[2], e(x[3]), e(x[5] if len(x) > 5 else None)) + tsm_part(iid, d)
                                                    for d, x in sorted(days.items()))))
+    for iid in sorted(last or {}):
+        if not any(x[1] for x in hist.get(iid, {}).values()):
+            lines.append('o,%d,%d:%d' % (iid, *last[iid]))
     return '\n'.join(lines) + '\n'
 
 
@@ -313,7 +330,7 @@ def shard_texts(snap, house, text):
     """one house's history text -> SHARDS texts, by item id % SHARDS; each is a whole history file of its own
     ("#snap,house,items" then its h rows). Together they hold every row of the full text, once."""
     rows = [[] for _ in range(SHARDS)]
-    lines = [l for l in text.split('\n')[1:] if l]
+    lines = [l for l in text.split('\n')[1:] if l and not l.startswith('o,')]   # old last prices: only in the full file
     for l in lines:
         if not l.startswith('h,'):
             raise ValueError('history row: ' + l[:40])
@@ -466,7 +483,9 @@ def run_region(tok, region, state_dir, out_dir, send, suffix_of):
         sold = sold_units(prev, cur, log) if compare and prev else None
         if log: life_add(state, snap, log); lifelog = log
         update_history(state['hist'].setdefault(h, {}), today, items, sold)
-        p_secs.append((h, text)); h_secs.append((h, history_text(snap, h, state['hist'][h], tsm)))
+        last = state.setdefault('last', {}).setdefault(h, {})
+        keep_last(last, state['hist'][h], today)
+        p_secs.append((h, text)); h_secs.append((h, history_text(snap, h, state['hist'][h], tsm, last)))
         meta[h] = [len(items), fac.get(h, '?'), t]; per_house[h] = items
         state['prev'][h] = {aid: (x if x[4] else x[:4]) for aid, x in cur.items()}   # bonuses kept only where there are some
         print(region, h, fac.get(h), '| listings', len(cur), '| items', len(items), '| sold, ran out',
