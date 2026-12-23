@@ -814,6 +814,9 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   const single = m => m[5] === 1 && classicOf(m) && !(D.z[m[4]] || [])[2];
   // gold you can't count on: more than half of it comes from drops under 5%. Returns the best of them, and whether it does that alone.
   const luck = m => { let sum = 0, top = null; m._y.forEach(y => { if (!y.coin && y.ch < 5) { sum += y.pk; if (!top || y.pk > top.pk) top = y; } }); return sum > m._pk / 2 ? { y: top, one: top.pk > m._pk / 2 } : null; };
+  // nor on one that hardly sells: more than half of it is things you loot more of in an hour (60 kills) than the auction house buys in a day
+  // (23 Dec, designer: a Farmer's Broom at 3g 61s, 1.2 sold a day, made a level 5 monster six times the next one)
+  const slow = m => { let sum = 0, top = null; m._y.forEach(y => { if (floods(y, 60)) { sum += y.pk; if (!top || y.pk > top.pk) top = y; } }); return sum > m._pk / 2 ? { y: top, slow: 1, one: top.pk > m._pk / 2 } : null; };
   const steady = m => !single(m) && m[6] !== 2 && m[6] !== 4 && !m._luck;
   function matches(m) {
     const z = D.z[m[4]] || ['', 0, 0];
@@ -842,7 +845,9 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   }
   function luckNote(m) {
     if (!m._luck) return '';
-    const y = m._luck.y; return '<span class="sub luck" title="' + esc(y.it[0]) + ': ' + pct(y.ch) + ', about 1 in ' + fmtN(Math.round(100 / y.ch)) + ' kills. Without it you get far less.">mostly ' + (m._luck.one ? 'one rare drop' : 'rare drops') + '</span>';
+    const y = m._luck.y;
+    if (m._luck.slow) return '<span class="sub luck" title="' + esc(y.it[0]) + ': about ' + (y.w.t.spd < 10 ? Math.round(y.w.t.spd * 10) / 10 : fmtN(Math.round(y.w.t.spd))) + ' sold a day, you loot about ' + Math.round(y.exp * 60) + ' an hour. Without it you get far less.">mostly ' + (m._luck.one ? 'one thing few buy' : 'things few buy') + '</span>';
+    return '<span class="sub luck" title="' + esc(y.it[0]) + ': ' + pct(y.ch) + ', about 1 in ' + fmtN(Math.round(100 / y.ch)) + ' kills. Without it you get far less.">mostly ' + (m._luck.one ? 'one rare drop' : 'rare drops') + '</span>';
   }
   function row(m) {
     const pk = perKill(m), z = D.z[m[4]] || ['?'], top = m._y.filter(y => !y.coin && y.pk > 0 && (y.ch >= 1 || y.pk > pk / 4)).slice(0, 3), sp = pace(m), ph = perHour(m);
@@ -906,9 +911,11 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('lvA').value = S.a; $('lvB').value = S.b; $('q').value = S.q || ''; chips();
     const list = D.m.filter(matches);
     list.forEach(perKill);
-    list.forEach(m => { m._luck = luck(m); });
+    list.forEach(m => { m._luck = luck(m) || slow(m); });
     // gold you can count on first; with Rares on, the most gold first. The line above always names the first row.
-    list.sort((a, b) => (S.rare ? 0 : steady(b) - steady(a)) || b._pk - a._pk);
+    // your own side first: a Night Elf can't stand in Tirisfal Glades for long (23 Dec, designer and coordinator); a better one over there is named in the line above the table
+    const me = window.wsRace && wsRace(), off = me ? me.fac === 'A' ? [14, 215, 85, 130, 17] : [12, 1, 141, 148, 40, 38] : [], there = m => off.indexOf(m[4]) >= 0;
+    list.sort((a, b) => (S.rare ? 0 : steady(b) - steady(a)) || there(a) - there(b) || b._pk - a._pk);
     const n = Math.min(shown, list.length);
     $('rows').innerHTML = !MK ? '<tr><td colspan="3" class="empty">Getting today\'s prices</td></tr>' : list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
     if (MK && !n && S.q) {   // a search that finds nothing: what the level, zone and switches hide (23 Dec)
@@ -917,12 +924,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     }
     $('moreBtn').hidden = !MK || list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
     $('sum').textContent = !MK ? 'waiting for prices' : list.length ? list.length.toLocaleString() + (MK.late ? ' · most vendor gold first' : S.rare ? ' · most gold first' : ' · steady gold first') : '';
-    const top = list[0], ans = $('answer');
+    const ans = $('answer');
+    const top = list[0], over = top && !there(top) ? list.find(m => there(m) && m._pk > top._pk && (S.rare || steady(m) === steady(top))) : null;
+    const at = m => '<b>' + esc(m[1]) + '</b> in ' + esc((D.z[m[4]] || [''])[0]) + ', ' + coin(m._pk);
     ans.style.visibility = MK ? '' : 'hidden';   // (its line keeps its place)
     if (!MK) ans.innerHTML = '<span>&nbsp;</span>';
     else if (MK.none || !MK.raw) ans.innerHTML = '<span>' + (MK.late ? 'Until today\'s prices are in, only what vendors pay is counted.' : 'Hourly prices are not available right now, so only vendor prices are counted.') + '</span>';
     else if (!MK.hist) ans.innerHTML = '<span>What sells can\'t be reached right now, so only vendor prices are counted.</span>';
-    else ans.innerHTML = '<span>' + (top ? (S.q ? 'Best for "' + esc(S.q) + '"' : steady(top) && !S.rare ? 'Best steady gold' : 'Most gold') + ' at level ' + S.a + '-' + S.b + (S.rare ? ', rares included' : '') + ': <b>' + esc(top[1]) + '</b> in ' + esc((D.z[top[4]] || [''])[0]) + ', ' + coin(top._pk) + ' per kill.' : 'No monsters match.') + '</span>';
+    else ans.innerHTML = '<span>' + (top ? (S.q ? 'Best for "' + esc(S.q) + '"' : steady(top) && !S.rare ? 'Best steady gold' : 'Most gold') + ' at level ' + S.a + '-' + S.b + (S.rare ? ', rares included' : '') + ': ' + at(top) + ' per kill.' + (over ? ' More on ' + (me.fac === 'A' ? 'Horde' : 'Alliance') + ' land: ' + at(over) + '.' : '') : 'No monsters match.') + '</span>';
     ans.className = 'wf-answer' + (top && MK && MK.raw ? ' good' : '');
     const t = MK && MK.raw ? new Date(MK.raw.asOf * 1000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
     $('src').textContent = (MK && MK.raw ? 'Prices: ' + (MK.label || 'your auction house') + ', ' + t + '. ' : '') + (LOOT ? '' : 'Drop chances: Classic data, Forever may differ.');

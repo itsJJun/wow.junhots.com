@@ -474,7 +474,8 @@
     return (FNAME[f] || 'Auction') + ' auction house (' + rule + (x[0] === 'eu' ? ', EU' : '') + ')';
   }
   // what pages call the site's prices: "Horde auction house" (or the one you picked)
-  window.wsSiteName = function () { var s = siteMeta(); return s && s.name ? s.name : 'Horde auction house'; };
+  // (a page that asks for a house's prices itself has no feed to name: an Alliance player read "Horde auction house" above Alliance prices until 23 Dec)
+  window.wsSiteName = function () { var s = siteMeta(), h = house(); return s && s.name && (!s.house || s.house === h) ? s.name : houseLabel({}, h); };
   // /api/fah text ("#asOf,oldest,items in the house" then "id,price,units,auctions" lines) -> Auctionator-style file, or null
   function fahFile(text) {
     var lines = text.split('\n'), head = /^#(\d+),\d+,(\d+)/.exec(lines[0] || ''); if (!head) return null;
@@ -1275,6 +1276,8 @@
       ['race', 'cls', 'spec', 'level', 'tailoring', 'enchanting'].forEach(function (k) { delete c[k]; }); ls.set('wf-char', JSON.stringify(c));
     }
   })();
+  // a level without a class was never yours either: the Warlock guide and the Demon trainer wrote the level you looked at (until 23 Dec)
+  (function () { var c = myChar(); if (c.level && !c.cls && !c.race) { delete c.level; ls.set('wf-char', JSON.stringify(c)); } })();
   if (/^\/(level-route|dungeons)\//.test(location.pathname)) document.addEventListener('change', function (e) {
     if (e.isTrusted !== false && /^(race|cls|char)$/.test(e.target.id || '')) ls.set('lr.picked', '1');
   }, true);

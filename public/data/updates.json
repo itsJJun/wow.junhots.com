@@ -2,6 +2,38 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Every page follows your own character",
+    "text": "Moving the level slider on the Warlock guide or the Demon trainer, or opening a link to one level of it, changed your level on every other page. Now it only changes that page. Class guides open on your own side and go to your new level after you level up, Rares never opens on the other side's lands, Dungeons opens on the one that fits your level best, and Gear upgrades shows the same two weapons once.",
+    "link": "/setup/",
+    "linkText": "Load your character"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Prices name your own auction house",
+    "text": "Waylaid Crates, item and recipe pages and Flips and deals said \"Horde auction house\" above the prices for Alliance players too. The prices were the right ones; the name above them is now right as well.",
+    "link": "/waylaid-crates/",
+    "linkText": "Open Waylaid Crates"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Vendors of both sides on item pages",
+    "text": "118 things that many vendors sell, such as a Mining Pick or Red Dye, listed only Alliance vendors. They now show some of each side, in as many zones as fit, with your own side first. A Mining Pick no longer says \"Hunters can't use Miscellaneous\": every class can hold it.",
+    "link": "/item/2901/mining-pick",
+    "linkText": "See Mining Pick"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Farm finder: gold you can really sell",
+    "text": "The best pick for low levels lived off one Farmer's Broom at 3 gold that hardly anybody buys. A monster whose gold is mostly things few people buy now comes after the steady ones and says so. The monsters on your own side's land come first, and when the other side's land pays more, the line on top says where.",
+    "link": "/farm-finder/",
+    "linkText": "Open Farm finder"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Rares opens at your level",
     "text": "The page always opened on The Barrens, so at level 40 every rare in the list was a faded one. With your level known it now opens on the zone with the most rares worth your time, such as Arathi Highlands at 40. A link to a zone still opens that zone.",
     "link": "/rares/",

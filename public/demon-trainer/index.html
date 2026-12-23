@@ -751,7 +751,9 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('demonPicks.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('demonPicks.' + k, JSON.stringify(v)); } catch {} },
 };
-let level = (window.WFCHAR && WFCHAR.get().level) || store.get('level', 1);
+// your own level, read and never written: trying another level here made every other page take you for that level (23 Dec)
+const myLv = () => { const c = window.WFCHAR ? WFCHAR.get() : {}; return !c.cls || String(c.cls).toUpperCase() === 'WARLOCK' ? +c.level || 0 : 0; };
+let level = myLv() && store.get('me', 0) !== myLv() ? myLv() : store.get('level', myLv() || 1);
 const owned = new Set(store.get('owned', []));
 
 const coin = c => {
@@ -784,7 +786,8 @@ function render() {
   document.getElementById('nowCost').innerHTML = coin(nowItems.reduce((a, it) => a + it.cost, 0));
   document.getElementById('leftCost').innerHTML = coin(CORE.filter(it => !owned.has(it.id)).reduce((a, it) => a + it.cost, 0));
 }
-function setLevel(v) { level = Math.max(1, Math.min(60, Number(v) || 1)); store.set('level', level); if (window.WFCHAR) WFCHAR.set({ level }); render(); }
+function setLevel(v) { level = Math.max(1, Math.min(60, Number(v) || 1)); store.set('level', level); store.set('me', myLv()); render(); }
+{ const follow = () => { if (myLv() && store.get('me', 0) !== myLv()) setLevel(myLv()); }; addEventListener('ws-char', follow); if (window.WFCHAR) WFCHAR.on(follow); }   // a file loaded here or in another tab
 
 document.getElementById('skip').innerHTML = SKIP.map(([n, i]) => `<span><img class="ico sm" src="${ICON[i] || ''}" alt="">${n}</span>`).join('');
 document.querySelectorAll('img[data-icon]').forEach(im => { im.src = ICON[im.dataset.icon] || ''; });
