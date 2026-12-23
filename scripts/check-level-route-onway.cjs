@@ -39,7 +39,7 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
   var hz = false;   // (a hearth between two stops: no trip to time, the hand-in then the hearth)
   // (from where the trip goes on: stops of your zone put first are skipped, as the page's side trips do, addLogSteps hh)
   var h0 = here; if (typeof HFSET !== 'undefined' && HFSET && pick && skipStop) { var hfG = HFSET.split(',').map(Number), st0h = pick.sts.find(function (st) { return hfG.indexOf(st.gi) < 0 && !stopDone(st); }); if (st0h) h0 = st0h.rows[0].n; }
-  for (var n = h0; n < rows.length && stops.length < 400; n++) { var r = rows[n]; if (r.k === 'step' && r.s.t === 'hearth' && stops.length) hz = true; if (r.k !== 'step' || !r.s.w || r.s.in || r.i >= R.n0) continue;
+  for (var n = h0; n < rows.length && stops.length < 400; n++) { var r = rows[n]; if (r.k === 'step' && r.s.t === 'hearth' && stops.length) hz = true; if (r.k !== 'step' || !r.s.w || r.s.in || r.i >= R.n0 || isDone(r)) continue;   // (a line you did is no stop ahead: with one line left open far behind, 'here' is that line and all you did since came after it; CI 23 Dec, Skyborne Warrior 55, Wake Memories)
     if (lv0 == null) lv0 = r.s.lv || L; if ((r.s.lv || L) > lv0 + 2) break;
     var w = { map: r.s.w[0], x: r.s.w[1], y: r.s.w[2], lv: Math.floor(r.s.lv || L), i: r.i }, pv = stops[stops.length - 1];
     if (hz) { w.h = 1; hz = false; }
