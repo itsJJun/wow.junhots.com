@@ -408,6 +408,7 @@ html.ws-site[data-theme="light"] .hd .hd-il.q4t { color: #7b2fb0; } html.ws-site
 html.ws-site[data-theme="light"] .hd-new { color: #2f7a3a; border-color: #2f7a3a66; }
 /* light theme: paper tones for the divider, the VENDOR tag and the empty skill bar (board 5 Dec) */
 
+html.ws-site[data-theme="light"] .hq-tbl td.pf.up, html.ws-site[data-theme="light"] .hd-ctag.mk { color: #237431; } html.ws-site[data-theme="light"] .hq-tbl td.pf.dn { color: #b0392a; } html.ws-site[data-theme="light"] .hd-lvt b { color: #8a5a1c; }
 html.ws-site[data-theme="light"] .hd-ctag.vendor { color: #8a5a1c; } html.ws-site[data-theme="light"] .hd-ctag.ah { color: #1f5fbf; }
 html.ws-site[data-theme="light"] .hd-skb { background: #e6dfcf; box-shadow: inset 0 0 0 1px #c9bea6; }
 /* phones: a small icon beside the title, the rest under it, so the header stays short */
