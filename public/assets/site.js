@@ -1804,7 +1804,10 @@
   function run() {
     at = 0; wide = document.documentElement.clientWidth;
     document.querySelectorAll('.ws-sep').forEach(function (s) { var p = s.parentNode; p.replaceChild(document.createTextNode('\u00b7'), s); p.normalize(); });
-    var out = []; document.querySelectorAll(SEL).forEach(function (e) { block(e, out); });
+    var out = [], done = new Set(); document.querySelectorAll(SEL).forEach(function (e) {
+      // words beside it on the same line count too: "Hands" and "· Auction house" are two parts of one row (Gear upgrades on a phone lost that dot)
+      while (e.parentElement && (/^inline/.test(getComputedStyle(e).display) || /flex/.test(getComputedStyle(e.parentElement).display) && getComputedStyle(e.parentElement).flexDirection === 'row' && e.parentElement.textContent.length < 200)) e = e.parentElement;
+      if (!done.has(e)) { done.add(e); block(e, out); } });
     out = out.filter(function (o, i) { return !out.some(function (q, j) { return j < i && q[0] === o[0] && q[1] === o[1]; }); });   // (a list line and the paragraph in it name the same dot)
     out.sort(function (x, y) { return y[1] - x[1]; });
     out.forEach(function (o) {   // last dot of a text first, so the places of the others stay true

@@ -3194,6 +3194,10 @@ print(json.dumps([
     await until(pg, async () => (await pg.$$('#treeWrap .tree')).length === 3 && (await pg.$$('#e60Trees .tree')).length === 3, 10000);
     const wv = await pg.evaluate(() => ['treeWrap', 'e60Trees'].map(id => [...document.querySelectorAll('#' + id + ' .tree')].map(t => [/talent-bg.warlock[a-z]+[.]webp/.test(getComputedStyle(t).backgroundImage), t.querySelectorAll('.cg-ar').length])));
     const okW = wv.every(v => v.length === 3 && v.every(t => t[0]) && v.reduce((a, t) => a + t[1], 0) === 8);
+    // (23 Dec) a shared link opens at its level, as on the other eight guides: the Warlock's forgot it
+    await pg.goto(BASE + 'warlock-guide/?l=42#talents', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => (document.getElementById('lvlNum') || {}).value === '42'), 6000);
+    const wl = await pg.evaluate(() => { const v = document.getElementById('lvlNum').value; document.getElementById('plus').click(); return [v, location.search + location.hash, ([...document.querySelectorAll('#steps .step')].find(e => e.checkVisibility()) || { className: '' }).className.includes('current')]; });
+    wl[0] === '42' && wl[1] === '?l=43#talents' && wl[2] ? ok('cguide', '/warlock-guide/?l=42', 'opens at 42 with that step first, the address keeps the level') : fail('cguide', '/warlock-guide/?l=42', JSON.stringify(wl));
     okW && !pg.missing.length ? ok('cguide', '/warlock-guide/ (talent art)', 'both tree views on the game art, 8 prerequisite arrows each') : fail('cguide', '/warlock-guide/ (talent art)', JSON.stringify({ wv, missing: pg.missing }));
     await pg.context().close();
   }
@@ -4388,6 +4392,10 @@ print(json.dumps([
     for (const w of [320, 390, 1280]) await Promise.all([0, 1, 2, 3].map(async k => { for (const u of P.filter((x, i) => i % 4 === k)) { const pg = await newPage({ viewport: { width: w, height: 844 }, isMobile: w < 900, hasTouch: w < 900 }); await pg.goto(BASE + u, { waitUntil: 'load' }); let r = {};
       for (let t = 0; t < 4; t++) { await pg.waitForTimeout(t ? 1500 : 2000); r = await pg.evaluate(lone); if (!Object.keys(r).length) break; }
       Object.keys(r).forEach(c => bad.push(w + ' px /' + u + ' ' + c + ': ' + r[c][1])); if (pg.errs && pg.errs.length) bad.push(w + ' px /' + u + ' error: ' + pg.errs[0]); await pg.context().close(); } }));
+    {   // (23 Dec) "Hands Auction house": the dot between two parts of one row was taken for the start of a line; and the last word of a name ("of the Boar") was cut on a phone
+      const g = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }).then(c => c.newPage()); await g.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => document.querySelectorAll('.trow .srw').length > 3), 10000); await g.waitForTimeout(600);
+      const q = await g.evaluate(() => { const R = [...document.querySelectorAll('.trow')].filter(e => e.checkVisibility()); return { n: R.length, gone: R.filter(e => { const a = e.querySelector('.slw'), b = e.querySelector('.srw'); return a && b && b.checkVisibility() && Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 4 && b.querySelector('.ws-sep'); }).length, cut: R.filter(e => { const m = e.querySelector('.nm'); return m.scrollWidth > m.clientWidth + 1; }).length }; });
+      if (!q.n || q.gone || q.cut) bad.push('gear-upgrades @390 ' + JSON.stringify(q)); await g.context().close(); }
     bad.length ? fail('dots', 'lines', bad.slice(0, 6).join('; ')) : ok('dots', 'lines', 'no line of ' + P.length + ' pages starts or ends with a dot, phone and computer'); }
 
   // ---- craftcols: Craft finder's coins stand under each other and the recipes keep room for their names (23 Dec: one row's "no price: Core Leather, Bloodvine" took 67 px from every name) ----
