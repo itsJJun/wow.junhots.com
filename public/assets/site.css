@@ -427,6 +427,7 @@ ul.ws-steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
    Money: the g/s/c letter stays in the page (copy and paste still gives "8s 29c"), the coin is drawn over it. */
 .coin .u { display: inline-block; font-size: inherit; width: .8em; height: .8em; margin: 0 .2em 0 .1em; vertical-align: -.04em;
   color: transparent !important; overflow: hidden; text-indent: 2em; white-space: nowrap; background: center / contain no-repeat; }
+.coin > .u:last-child, .coin > :last-child > .u:last-child { margin-right: 0; }   /* nothing after the last coin: a full stop sits next to it, and prices at the right end line up */
 .coin .u.g, .coin .g .u { background-image: url(/assets/ui/coin-g.png); }
 .coin .u.s, .coin .s .u { background-image: url(/assets/ui/coin-s.png); }
 .coin .u.c, .coin .c .u { background-image: url(/assets/ui/coin-c.png); }

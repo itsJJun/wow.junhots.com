@@ -601,6 +601,7 @@ def main():
         cap = CD['V'].get(str(a))
         return round(x.get('buy', 0) / x.get('bs', 1), 2) if not cap or any(int(mc) == 0 for _, mc in cap) else 0   # for one
     recs, rindex = {}, {}
+    RCD = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data/recipe-cd.json'), encoding='utf-8'))
     for sp, r in RECIPES.items():
         how = r.get('how') or {}
         x = {'id': sp, 'n': r['n'], 'sl': slug(r['n']), 'p': r['p'], 'cat': r.get('cat', ''), 'l': r.get('l', 1), 'sk': r.get('s') or [],
@@ -613,10 +614,7 @@ def main():
             if items.get(r['it'], {}).get('bd') in (1, 4): x['ibop'] = 1
         if r.get('txt'): x['txt'] = r['txt']
         if r.get('lc'): x['lc'] = r['lc']
-        # cooldown: the game's own text first ("only once every 4 days" = Forever), else Classic's spell data
-        m = re.search(r'once every (\d+) (day|hour)', ST.text(sp) or '')
-        if m: x['cd'] = [int(m.group(1)) * (86400 if m.group(2) == 'day' else 3600), 'g']
-        elif CD['SCD'].get(str(sp)): x['cd'] = [CD['SCD'][str(sp)] // 1000, 'c']
+        if str(sp) in RCD: x['cd'] = [RCD[str(sp)][1], 'g']   # the game's own cooldown (scripts/recipe_cd.py)
         if r.get('tools'): x['tools'] = r['tools']
         # "New in Forever" only when Classic has no pattern or trainer for it (craft_extra.py marks every craft it copies back new)
         if r.get('new') and not any(str(pid) in CD['IRS'] for pid in TAUGHT_BY.get(sp, [])) and sp not in CTRAIN: x['new'] = 1

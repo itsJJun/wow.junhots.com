@@ -713,7 +713,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
 <footer>Vendor prices: WoW Forever game data (wago.tools). Recipes: Profession leveling. Prices: Blizzard's hourly auction house data, or your Auctionator scan.</footer>
 </div>
-<script src="/data/vendor-flips-DATA-c10bb44bbc0f3f.js"></script>
+<script src="/data/vendor-flips-DATA-b2ceeebc9a7be5.js"></script>
 <script src="/data/vendor-flips-ICONS-c8cff53dccfcda.js"></script>
 <script>
 (function () {
@@ -837,14 +837,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       const m = P.p[id][0]; if (m < it[1]) buy.push({ id, it, m, q: P.p[id][1], gain: it[1] - m });
     });
     (DATA.recipes || []).forEach(r => {
-      const [prof, name, lvl, reag, out, cnt, how, pat] = r, it = I[out]; if (!it || !it[1] || oldPay(out, it[1])) return;
+      const [prof, name, lvl, reag, out, cnt, how, pat, cd] = r, it = I[out]; if (!it || !it[1] || oldPay(out, it[1])) return;
       let cost = 0, crafts = Infinity; const parts = [];
       for (const [id, n] of reag) {
         const b = best(id); if (!b) return;
         cost += b.c * n; crafts = Math.min(crafts, Math.floor(b.q / n)); parts.push({ id, n, b });
       }
       const gain = it[1] * cnt - cost;
-      if (gain > 0 && crafts > 0) craft.push({ prof, name, lvl, out, cnt, how, pat, it, cost, gain, parts, crafts });
+      if (gain > 0 && crafts > 0) craft.push({ prof, name, lvl, out, cnt, how, pat, cd, it, cost, gain, parts, crafts });
     });
     buy.sort((a, b) => b.gain - a.gain); craft.sort((a, b) => b.gain - a.gain);
     return { buy, craft };
@@ -867,7 +867,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     if (f.crafts < Infinity) det.push('<span>Mats listed for ' + fmtN(f.crafts) + ' (cheapest price for the first only)</span>');
     det.push('<span>Recipe: ' + esc(f.how === 'Trainer' ? 'trainer' : (f.pat || 'pattern') + ' (' + f.how.toLowerCase() + ')') + '</span>');
     return '<div class="sc">' + icon(f.it) + '<span class="nm q' + f.it[2] + '" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
-      '<span class="rt"><span class="plus">+' + coin(f.gain) + '</span></span>' +
+      '<span class="rt"><span class="plus">+' + coin(f.gain) + '</span>' + (f.cd ? '<span class="each" title="The game lets you make it only this often">' + (window.wsEvery ? wsEvery(f.cd) : 'has a cooldown') + '</span>' : '') + '</span>' +
       '<span class="meta"><span>' + esc(pn) + ' ' + f.lvl + ' · ' + (HOW_ICON[f.how] ? GI(HOW_ICON[f.how]) : '') + esc(f.how === 'Trainer' ? 'trainer' : 'recipe: ' + f.how.toLowerCase()) + '</span><span>Mats ' + coin(f.cost) + '</span></span>' +
       '<div class="det">' + det.join('') + '</div></div>';
   }

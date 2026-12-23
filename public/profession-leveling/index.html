@@ -1717,7 +1717,7 @@ const ENGINE = (function () {
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-f0384d2aca1998.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-1a0c6bbe1c6301.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
 </script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>
@@ -2346,13 +2346,17 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       (() => { const G = +S.budget > 0 ? +S.budget * 10000 : 0, r = cashNow, nb = Object.keys(r.batches).length, ns = Object.keys(r.short).length, bg = r.biggest;
         const why = ns ? 'more than your ' + coin(G) + ': marked short on ' + ns + ' step' + (ns > 1 ? 's' : '') + '. ' : nb ? 'with your ' + coin(G) + ', ' + nb + ' step' + (nb > 1 ? 's are' : ' is') + ' split into batches (marked on the step). ' : 'buy one step\'s BUY line at a time, vendor its crafts before the next. ';
         const big = bg && bg.c > 0.5 ? 'Biggest BUY line: ' + coin(bg.c) + ' (skill ' + bg.from + ' → ' + bg.to + ')' + (!nb && bg.c > r.peak + 0.5 ? ', partly paid by earlier vendor sales' : '') + '. ' : '';
-        return '<div class="tile"><span class="k">Gold to bring</span><span class="v">' + coin(r.peak) + '</span><span class="d">' + (ns || nb ? why : 'Buy one step at a time, vendor its crafts. ') + 'All at once: ' + coin(r.all) + '</span></div>'; })() +
+        return '<div class="tile"><span class="k">Gold to bring</span><span class="v">' + coin(r.peak) + '</span><span class="d">' + (ns || nb ? why : 'Buy one step at a time, vendor its crafts. ') + '<span class="abt gl" title="Every BUY line added up. Each has a little extra for bad luck, so it is more than you will really spend.">All at once</span>: ' + coin(r.all) + '</span></div>'; })() +
       '<div class="tile"><span class="k">Money back</span><span class="v">' + coin(t.back) + '</span><span class="d">' + (canDE(S.prof) ? "vendor sales and disenchant value" : "vendor sales") + '</span></div>' +
       '<div class="tile"><span class="k">Crafts</span><span class="v num">' + fmtN(t.crafts) + '</span><span class="d">' + new Set(pl.segs.filter(s => !s.none).map(s => s.x.r.id)).size + ' recipes, ' + (pl.to - pl.from) + ' skill points</span></div>';
     if (t.missing.length) h += '<div class="tile" style="border-color:var(--bad)"><span class="k" style="color:var(--bad)">No recipe found</span><span class="v num">' + t.missing.map(s => s.from + "–" + s.to).join(", ") + '</span><span class="d">turn on patterns, or these need a drop or reputation pattern</span></div>';
-    // one plain answer first (review 16 Nov): how much gold to bring, and what it really costs
-    if (!pl.budget && cashNow && t.net > 0.5) h = '<p class="wf-answer good tl-answer"><span>Have about <b>' + coin(cashNow.peak) + '</b> on hand. ' +
-      (t.back > 0.5 ? 'You get about ' + coin(t.back) + ' back from selling, so the real cost is about <b>' + coin(t.net) + '</b>.' : 'The real cost is about <b>' + coin(t.net) + '</b>.') + '</span></p>' + h;
+    // one plain answer first (review 16 Nov): what you spend, what comes back, what that makes it cost, and the gold to start with. The three
+    // add up as they are shown (23 Dec: "have 290g, get 319g back, so it costs 114g" left out the 434g spent): spent = back + cost, as the tiles say them
+    const seen = v => Math.abs(v) >= 1e5 ? Math.trunc(Math.round(v) / 100) * 100 : Math.round(v), spent = seen(t.net) + seen(t.back);
+    if (!pl.budget && cashNow && spent > 0.5) { const P = cashNow.peak, luck = 'Bring ' + coin(P) + ', a little more for bad luck.';
+      h = '<p class="wf-answer good tl-answer"><span>' + (t.back > 0.5 ?
+        'You spend about <b>' + coin(spent) + '</b> in all and get ' + coin(t.back) + ' back by selling, so ' + (t.net > 0.5 ? 'it really costs about <b>' + coin(t.net) + '</b>. ' : 'you earn about <b>' + coin(-t.net) + '</b>. ') + (P < spent ? 'Start with <b>' + coin(P) + '</b>: what you sell pays for the rest.' : luck) :
+        'It costs about <b>' + coin(t.net) + '</b>. ' + luck) + '</span></p>' + h; }
     $("tiles").innerHTML = h;
   }
 

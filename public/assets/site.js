@@ -562,6 +562,8 @@
   addEventListener('online', pxAgain);
   // another auction house picked: the old one's prices don't matter any more
   addEventListener('ws-house', function () { Object.keys(PX).forEach(function (k) { if (PX[k].st === 'wait' || PX[k].st === 'off') { PX[k].dead = true; clearTimeout(PX[k].t); PX[k].st = 'dead'; delete PX[k]; delete RAWP[k]; } }); pxDraw(); }, true);
+  // a craft's cooldown in words: 3600 -> "once an hour", 345600 -> "once every 4 days"
+  window.wsEvery = function (s) { var d = Math.round(s / 86400), h = Math.round(s / 3600), m = Math.round(s / 60), e = function (n, one, w) { return n === 1 ? one : 'once every ' + n + ' ' + w; }; return s >= 86400 ? e(d, 'once a day', 'days') : s >= 3600 ? e(h, 'once an hour', 'hours') : e(m, 'once a minute', 'minutes'); };
   // What buying n of an item costs right now, cheapest listings first (Blizzard's hourly data for your auction house):
   // wsBuy(id, n) -> {cost, got, first, last} (got < n when fewer are listed), or null when not known
   var LADDER = null;

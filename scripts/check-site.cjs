@@ -250,6 +250,8 @@ function pages() {
   let srv = null, BASE = process.env.BASE;
   if (!BASE) { srv = await serve(); BASE = `http://127.0.0.1:${srv.address().port}/`; }
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  // on the live site too, a check that answers /api with 404 means "there are no prices" (site.js: a page of the live site goes on waiting for them)
+  { const make = browser.newContext.bind(browser); browser.newContext = async o => { const c = await make(o); await c.addInitScript(() => { window.wsNoPrices = 1; }); return c; }; }
   const newPage = async o => {   // o: another window, e.g. { viewport: { width: 390, height: 844 } }
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...o });
     const pg = await ctx.newPage();
@@ -257,7 +259,7 @@ function pages() {
     pg.on('pageerror', e => pg.errs.push(e.message.slice(0, 200)));
     // a page's own file that is not there (Level route's upgrade arrow was a 404 for a week, 27 Nov - 4 Dec)
     pg.on('response', r => { const u = r.url(); if (r.status() === 404 && u.startsWith(BASE) && !/\/api\//.test(u)) pg.missing.push(u.slice(BASE.length - 1)); });
-    await pg.addInitScript(() => { window.wsNoPrices = 1; window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
+    await pg.addInitScript(() => { window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
     // the site's own price feeds are not part of these checks
     await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
     return pg;
@@ -2350,6 +2352,9 @@ print(json.dumps([
     // what a vendor asks for ONE: 18 prices were 10% low (read with a reputation discount) and vials, sold by the 5, cost five times too much on recipe pages (22 Dec)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_buy.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/recipe/', 'what vendors ask: the same price for one on every page, no discount in it, and item pages say when it is sold by the 5') : fail('recipeskill', '/recipe/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // a cooldown is the game's own on every page (23 Dec: the Alchemy route said to make Transmute: Iron to Gold 187 times; it works once an hour)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_cd.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), cds = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => r.cd).length;
+      g.status === 0 && cds > 10 ? ok('recipeskill', '/profession-leveling/', `cooldowns: the game's own on every page, and the planner leaves those ${cds} crafts out`) : fail('recipeskill', '/profession-leveling/', `cooldowns: ${few[few.length - 1]}, such as ${few[0]} (${cds} in the planner's data)`); }
     // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
     const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
     if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
@@ -3920,7 +3925,7 @@ print(json.dumps([
         : fail('items', '/recipe/16742', 'cost card: ' + c2.slice(0, 300));
       // cooldown crafts are in the data with their cooldown (Mooncloth was missing: board review 5 Dec), and the page says it
       const RXI = JSON.parse(fs.readFileSync(path.join(ROOT, 'recipe', 'data', 'index.json'), 'utf8')).r;
-      const cdMiss = [[18560, 345600, 'Mooncloth'], [17187, 172800, 'Transmute: Arcanite'], [11479, 86400, 'Transmute: Iron to Gold']].filter(([id, t, n]) => !RXI[id] || RXI[id][0] !== n || RXI[id][11] !== t);
+      const cdMiss = [[18560, 345600, 'Mooncloth'], [17187, 172800, 'Transmute: Arcanite'], [11479, 3600, 'Transmute: Iron to Gold']].filter(([id, t, n]) => !RXI[id] || RXI[id][0] !== n || RXI[id][11] !== t);
       await p2.goto(BASE + 'recipe/18560', { waitUntil: 'load' }); await until(p2, async () => /once every/.test(await t2('.hd-cd')), 10000);
       const cdt = await t2('.hd-cd');
       // and no vendor price from a seller who only stocks a few (Vi'el sells 2 Felcloth at a time)
@@ -4496,14 +4501,19 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const cp = el => { let v = 0; el.querySelectorAll('.g,.s,.c').forEach(x => { if (x.classList.contains('u')) return; const k = +x.textContent.replace(/[^\d]/g, ''); v += x.classList.contains('g') ? k * 1e4 : x.classList.contains('s') ? k * 100 : k; }); return v; };
         const rows = [...document.querySelectorAll('#steps .buyrow .btot .coin')];
         const tile = [...document.querySelectorAll('#tiles .tile')].find(t => /Gold to bring/.test(t.textContent)), cs = tile ? tile.querySelectorAll('.d .coin') : [];
-        return { sum: rows.reduce((a, e) => a + cp(e), 0), rows: rows.length, all: cs.length ? cp(cs[cs.length - 1]) : null };
+        const val = k => { const t = [...document.querySelectorAll('#tiles .tile')].find(t => t.querySelector('.k').textContent.trim() === k), e = t && t.querySelector('.v .coin'); return e ? cp(e) : null; };
+        const line = document.querySelector('.tl-answer'), seen = line ? [...line.querySelectorAll('.coin')].map(cp) : [];
+        return { sum: rows.reduce((a, e) => a + cp(e), 0), rows: rows.length, all: cs.length ? cp(cs[cs.length - 1]) : null, says: line ? line.textContent : '', seen, back: val('Money back'), cost: val('Real cost') };
       });
       if (r.all === null || !r.rows) bad.push(prof + ': no Gold to bring or BUY lines');
       else if (Math.abs(r.all - r.sum) > 100 * (r.rows + 1)) bad.push(`${prof}: all at once ${r.all}c, BUY lines ${r.sum}c`);
+      // 23 Dec (board): "have 290g, get 319g back, so it costs 114g" left out what you spend. Spent = back + cost, as shown (copper isn't shown from 10g on)
+      else if (/ back by selling/.test(r.says) && !/you earn/.test(r.says) && (Math.abs(r.seen[0] - r.back - r.cost) >= 100 || r.seen[1] !== r.back || r.seen[2] !== r.cost)) bad.push(`${prof}: the first line does not add up: ${r.seen.join(' ')} (money back ${r.back}, real cost ${r.cost})`);
+      else if (!r.says) bad.push(prof + ': no first line');
       else n++;
       await pg.context().close();
     }
-    !bad.length ? ok('fixed', '/' + p, `"All at once" = the BUY lines added up, on ${n} professions (15 Nov)`) : fail('fixed', '/' + p, bad.join('; '));
+    !bad.length ? ok('fixed', '/' + p, `"All at once" = the BUY lines added up, and the first line adds up too (spent = back + cost), on ${n} professions (15 Nov, 23 Dec)`) : fail('fixed', '/' + p, bad.join('; '));
   }
   {
     // 22 Dec: the addon's version was only found in files with Windows line ends (the game writes no tab in front since 12.x),

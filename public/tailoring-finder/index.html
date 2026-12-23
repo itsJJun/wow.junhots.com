@@ -1232,7 +1232,7 @@ const MKT = (function () {
 
 </script>
 <script>
-</script><script src="/data/tailoring-finder-BUILTIN-20f0fff2277d82.js"></script><script>
+</script><script src="/data/tailoring-finder-BUILTIN-c1c62a6537b013.js"></script><script>
 (function () {
   const $ = id => document.getElementById(id);
   const KEY = "tailor-finder-v1";
@@ -1347,7 +1347,7 @@ const MKT = (function () {
   const mySkill = () => { const p = typeof KNOWN !== "undefined" && KNOWN.prof(profName()); return p && +p.rank ? +p.rank : null; };
   const canMake = r => { const sk = mySkill(), l = learnOf(r); return sk === null || !l || l <= sk; };
   // a recipe with a cooldown (Mooncloth: once every 4 days): the profit is real, but one at a time
-  const cdTag = r => r.cd ? ' \u00b7 <span class="cdtag" title="The game lets you make it only once every ' + Math.round(r.cd / 86400) + ' days, so it can\'t be made in stacks">once every ' + Math.round(r.cd / 86400) + ' days</span>' : '';
+  const cdTag = r => r.cd ? ' \u00b7 <span class="cdtag" title="The game lets you make it only ' + every(r.cd) + ', so it can\'t be made in stacks">' + every(r.cd) + '</span>' : '', every = s => window.wsEvery ? wsEvery(s) : 'with a cooldown';
   function skillTag(r) { const sk = mySkill(), l = learnOf(r); if (!l) return ""; const ab = r.le ? 'about ' : '', t = r.le ? ' title="The game doesn\'t list the skill to learn it. By ' + l + ' you can make it."' : ''; if (sk === null) return ' \u00b7 <span' + t + '>skill ' + ab + l + '</span>'; return l <= sk ? ' \u00b7 <span' + t + ' style="color:var(--good)">skill ' + ab + l + '</span>' : ' \u00b7 <span' + t + ' style="color:var(--warn)">needs ' + ab + l + ' (' + (l - sk) + ' to go)</span>'; }
 
   function save() {
