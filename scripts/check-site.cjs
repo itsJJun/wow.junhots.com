@@ -4317,6 +4317,12 @@ print(json.dumps([
         await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get')), 8000);
         P[i] = want.test(await pg.evaluate(() => { const t = document.body.textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
       g.status || Object.values(P).includes(false) ? fail('search', '/item/', 'disenchanting: ' + JSON.stringify(P) + ' ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/', 'dusts, essences and shards: what you disenchant for them, as Profession leveling counts it'); }
+    // a row under "Dropped by" and "Found in" says where, and no stand-in level (23 Dec: "Hukku, Elite 9999" twice; "Alliance Strongbox" without a place on 550 pages)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'source_tidy.py'), '--check'], { encoding: 'utf8' }), P = {};
+      for (const [i, want, no] of [['item/20607', /Dropped by\s*2\s*Hukku.*52.*Atal'Hakkar.*Mijan.*52/, /9999/], ['item/2589', /Found in/, /Alliance Strongbox|Large Solid Chest/], ['quest/81870', /Alondrius/, /9999/]]) {
+        await pg.goto(BASE + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq .hq-srcs, .hq-obj, .hq h1')), 8000); await pg.waitForTimeout(400);
+        const t = await pg.evaluate(() => document.querySelector('.hq').textContent.replace(/\s+/g, ' ')); P[i] = want.test(t) && !no.test(t); }
+      g.status === 0 && Object.values(P).every(Boolean) ? ok('search', '/item/', 'who drops it: a place wherever one is known, no stand-in level, no chest that stands nowhere') : fail('search', '/item/', 'who drops it: ' + (g.stdout + g.stderr).trim().split('\n').pop() + ' ' + JSON.stringify(P)); }
     // Outland's chests are not in this world (23 Dec: Fel Iron Chest on 429 items' pages), and a quest links the item page that knows the source
     { const bad = []; for (const d of ['item', 'recipe', 'quest']) for (const f of fs.readdirSync(path.join(ROOT, d, 'data'))) if (/(Fel Iron|Felsteel|Adamantite Bound) Chest/.test(fs.readFileSync(path.join(ROOT, d, 'data', f), 'utf8'))) bad.push(d + '/' + f);
       const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_item_source.py'), '--check'], { encoding: 'utf8' });
