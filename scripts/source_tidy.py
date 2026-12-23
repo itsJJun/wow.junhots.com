@@ -8,6 +8,7 @@
 - level 9999 is the quest data's word for "not known" (the game shows a skull): no level. Quests too (what to kill or collect).
 - a place for monsters and chests the quest data has none for, from where Classic (CMaNGOS) puts them: the dungeon, or outdoors the zone of the
   nearest place that is known. places.json = {"n": {monster: zone}, "o": {chest: zone}, "x": [chests that stand nowhere]}
+- a chance of 0 is none: Classic's list of that boss adds up to 100% without it, so "<0.1%" was wrong (Band of Unnatural Forces, Mind Quickening Gem)
 - a monster with no place goes when one with the same name has a place; a Classic chest that stands nowhere goes when anything else is left"""
 import collections, glob, gzip, json, os, re, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -75,15 +76,18 @@ def tidy(s, P):
         if not s.get(k): continue
         for r in s[k]:
             if r[2] == '9999': r[2] = ''
+            if r[7] == 0: r[7] = None
             if not r[4]: r[4] = P['n'].get(str(r[0]), '')
         there = {r[1] for r in s[k] if r[4]}; left = [r for r in s[k] if r[4] or r[1] not in there]
         if len(left) < len(s[k]): s[n] = max(len(left), s.get(n, len(s[k])) - len(s[k]) + len(left)); s[k] = left
     if s.get('o'):
         for r in s['o']:
+            if r[1] == 'Fishing Bobber': r[1] = 'Water, while you fish'
+            if r[3] == 0: r[3] = None
             if not r[2]: r[2] = P['o'].get(str(r[0]), '')
         wide = {(r[1], r[3]) for r in s['o'] if r[2] == 'Several zones'}
         left = [r for r in s['o'] if (r[2] or r[0] not in P['x']) and (r[2] == 'Several zones' or (r[1], r[3]) not in wide)]
-        if len(left) < len(s['o']) and (left or any(k in s for k in ('v', 'd', 'q', 'b', 'c', 'ct', 'sk', 'wd'))):
+        if len(left) < len(s['o']) and (left or any(k in s for k in ('v', 'd', 'dn', 'q', 'b', 'c', 'ct', 'sk', 'wd'))):
             on = s.get('on', len(s['o'])) - len(s['o']) + len(left)
             if left: s['o'], s['on'] = left, on
             else: del s['o']; s.pop('on', None)
