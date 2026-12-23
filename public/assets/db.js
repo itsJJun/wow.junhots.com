@@ -200,7 +200,7 @@
     if (IDXP) return IDXP;
     return (IDXP = fetch('/' + KIND + '/data/index.json').then(function (r) { return r.json(); }).then(function (d) {
       if (KIND === 'item') {
-        INDEX = Object.keys(d.i).map(function (k) { var v = d.i[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), q: v[1], ic: v[2], il: v[3], rl: v[4], c: v[5], s: v[6], inv: v[7], sb: v[8], sl: v[9], st: v[10] || 0, dg: (v[11] || []).map(function (n) { return d.dg[n]; }) }; });
+        INDEX = Object.keys(d.i).map(function (k) { var v = d.i[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), q: v[1], ic: v[2], il: v[3], rl: v[4], c: v[5], s: v[6], inv: v[7], sb: v[8], sl: v[9], st: v[10] || 0, dg: (v[11] || []).map(function (n) { return d.dg[n]; }), no: v[12] }; });
         INDEX.sub = d.sub; INDEX.cls = d.cls; INDEX.dg = (d.dg || []).slice().sort();
       } else {
         INDEX = Object.keys(d.r).map(function (k) { var v = d.r[k]; return { id: +k, n: v[0], l: v[0].toLowerCase(), p: v[1], sk: v[2], ic: v[3], q: v[4], hb: v[5], cat: v[6], sl: v[7], it: v[8], cnt: v[9] || 1, r: v[10] || [], dc: v[12] || [], le: v[13] }; });
@@ -1020,6 +1020,7 @@
       var out = INDEX.filter(function (x) {
         if (t && x.l.indexOf(t) < 0 && String(x.id) !== t) return false;
         if (isI) {
+          if (x.no) return false;   // left over from Season of Discovery: "Waylaid Supplies", runes (scripts/season_items.py)
           if (!t && !F.ns && !gettable(x)) return false;   // no known source: only when searched by name, or with the switch (board, 23 Dec)
           if (F.c != null && (F.c === 15 ? [2, 4, 0, 7, 1, 9, 12].indexOf(x.c) >= 0 : x.c !== F.c)) return false;
           if (F.qa && !(F.qa & (1 << x.q))) return false;
