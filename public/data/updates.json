@@ -9,6 +9,14 @@
   },
   {
     "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Dungeons, Quests and Craft finder read more easily",
+    "text": "On a phone, the name of a dungeon on your route broke into one letter per line; now it has its room, and boss pins no longer hide each other. Dungeons opens on the first dungeon of your route. The Quests list shows quests that look the same as one line, and a quest's page says what sets the others with its name apart. Craft finder has room for the recipes' names, with gold under gold and silver under silver. Profession leveling opens on a profession that suits your class.",
+    "link": "/dungeons/",
+    "linkText": "Open Dungeons"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "new",
     "title": "1,200 more items say where they come from",
     "text": "Most green gear, Craftsman's Writs, Waylaid Crates, camping things and fish like Raw Nightfin Snapper said \"We don't know a source\". Now a fish says where it bites, the Fishing you need there, its season and its time of day; green gear says the levels of the monsters that drop it; a crate says what to fill it with; Sulfuras and the Darkmoon decks say what they are put together from. Under \"Dropped by\" and \"Found in\", places are filled in and chests that stand nowhere are gone. Fishing and drops come from Classic data and say so.",

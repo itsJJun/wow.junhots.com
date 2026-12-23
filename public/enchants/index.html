@@ -1287,7 +1287,7 @@ function row(e) {
       <td class="en"><img class="ic" src="${ICONS[SLOT[e.cat][1]]}" alt=""> <b>${esc(e.n)}</b> ${e.new ? '<span class="chip new">New</span>' : ''}${ENG.hard(e) ? ' <span class="chip hard">Hard</span>' : ''}<div class="mats fx2" title="${esc(e.txt)}">${esc(fx(e))}</div></td>
       <td class="wh">${srcHtml(e)}</td><td class="fc">${fcost(e).html}</td>
       <td class="num mt" title="${esc(mats)}">${part() ? dash : money(e.cost) + (e.est ? '<span class="muted">*</span>' : '')}<div class="mats">${esc(mats)}</div></td>
-      <td class="num rq">${r ? pctTxt(r) : '<span class="muted">·</span>'}</td>
+      <td class="num rq">${r ? pctTxt(r) : '<span class="muted">—</span>'}</td>
       <td class="hm">${known(e) ? '<span class="kn-chip" title="From your recipe file">Known</span>' : `<input type="checkbox" data-have="${e.id}" aria-label="I have ${e.full}" ${have ? 'checked' : ''}>`}${MACRO.slotOf(e.full) ? ` <button class="mac" data-mac="${e.id}" title="Copy trade-window macro">Macro</button>` : ''}</td></tr>`;
   }
 }

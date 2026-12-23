@@ -1780,3 +1780,41 @@
   addEventListener('scroll', function () { if (from && Math.abs(scrollY - y0) > 60) hide(); }, { passive: true });
   addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
 })();
+// A dot between two facts never starts or ends a line (23 Dec, designer: "Level 13-18 · Cleft of Shadow, Orgrimmar ·"). Where a line breaks at
+// one, the dot goes out of sight there; the words stay as they are. Looked at again when the page draws or its width changes.
+// Lines of facts: short paragraphs, list lines and small print; anything else gets class ws-dots. Not on the Level route, which redraws its own steps.
+(function () {
+  if (/^\/level-route\//.test(location.pathname)) return;
+  var SEL = '.ws-ph .ws-pl, .ws-dots, .hq-cnt, .hd-k, .srw, .hq-cm, .shead, .wf-fold-head, .meta, .ps, .k, #rows td, p, li, small', wide = 0, at = 0;
+  function block(el, out) {
+    if (el.textContent.indexOf('\u00b7') < 0 || el.textContent.length > 600 || !el.offsetWidth || el.closest('.ws-side, .ws-foot')) return;
+    var L = [], D = [], T = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, r = document.createRange();
+    while ((n = T.nextNode())) {
+      if (!n.data.trim()) continue;
+      for (var i = -1; (i = n.data.indexOf('\u00b7', i + 1)) >= 0;) { r.setStart(n, i); r.setEnd(n, i + 1); var b = r.getBoundingClientRect(); if (b.width) D.push([n, i, b]); }
+      r.selectNodeContents(n); [].push.apply(L, [].slice.call(r.getClientRects()).filter(function (c) { return c.width > 2; }));
+    }
+    [].push.apply(L, [].map.call(el.querySelectorAll('img, svg, button, input'), function (x) { return x.getBoundingClientRect(); }).filter(function (c) { return c.width > 0; }));
+    D.reverse().forEach(function (d) {
+      var b = d[2], before = 0, after = 0;
+      L.forEach(function (c) { if (Math.min(c.bottom, b.bottom) - Math.max(c.top, b.top) > b.height / 2) { if (c.left < b.left - 2) before = 1; if (c.right > b.right + 5) after = 1; } });
+      if (!before !== !after) out.push([d[0], d[1], !before, b.width]);
+    });
+  }
+  function run() {
+    at = 0; wide = document.documentElement.clientWidth;
+    document.querySelectorAll('.ws-sep').forEach(function (s) { var p = s.parentNode; p.replaceChild(document.createTextNode('\u00b7'), s); p.normalize(); });
+    var out = []; document.querySelectorAll(SEL).forEach(function (e) { block(e, out); });
+    out = out.filter(function (o, i) { return !out.some(function (q, j) { return j < i && q[0] === o[0] && q[1] === o[1]; }); });   // (a list line and the paragraph in it name the same dot)
+    out.sort(function (x, y) { return y[1] - x[1]; });
+    out.forEach(function (o) {   // last dot of a text first, so the places of the others stay true
+      var t = o[0].splitText(o[1]), s = document.createElement('span'); t.splitText(1); s.className = 'ws-sep'; s.textContent = '\u00b7'; if (o[2]) s.style.marginRight = -(o[3] + 3.6) + 'px'; t.parentNode.replaceChild(s, t);   // (3.6: the blank after it)
+    });
+    seen.takeRecords();
+  }
+  function soon() { if (!at) at = setTimeout(run, 120); }
+  var seen = new MutationObserver(soon);
+  function go() { seen.observe(document.body, { childList: true, subtree: true, characterData: true }); soon(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon); }
+  if (document.body) go(); else addEventListener('DOMContentLoaded', go);
+  addEventListener('resize', function () { if (document.documentElement.clientWidth !== wide) soon(); });
+})();

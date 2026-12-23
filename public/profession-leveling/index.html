@@ -3543,6 +3543,8 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
   }
   if (typeof KNOWN !== "undefined") KNOWN.widget($("knownRec"), () => { applyKnown(); render(); });
   applyKnown();
+  // nothing picked yet: start with the one that suits the class picked on Home, not always Tailoring (23 Dec: a Warrior opened on cloth)
+  if (!ALL.includes(store.prof)) { const c = window.WFCHAR && String(WFCHAR.get().cls || "").toLowerCase(); S.prof = S.mine[0] || Object.keys(BEST).find(k => PROFS[k] && BEST[k][0].includes(c)) || S.prof; }
   if (ALL.includes(location.hash.slice(1))) S.prof = location.hash.slice(1);
   // Gear upgrades links here with its own from and to (?go=75-165), so both pages show the same route
   const goTo = /[?&]go=(\d+)-(\d+)/.exec(location.search);

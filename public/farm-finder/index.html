@@ -916,7 +916,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       wsNone($('rows').querySelector('td'), { q: S.q, n: h, one: h ? 'monster' : 'monster or drop', many: 'monsters', like: h ? (h === 1 ? 'that matches' : 'that match') : 'named like', show: () => { Object.assign(S, all); save(); shown = PAGE; render(); }, all: () => { S.q = ''; save(); shown = PAGE; render(); } });
     }
     $('moreBtn').hidden = !MK || list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
-    $('sum').textContent = !MK ? 'waiting for prices' : list.length ? list.length + (MK.late ? ' · most vendor gold first' : S.rare ? ' · most gold first' : ' · steady gold first') : '';
+    $('sum').textContent = !MK ? 'waiting for prices' : list.length ? list.length.toLocaleString() + (MK.late ? ' · most vendor gold first' : S.rare ? ' · most gold first' : ' · steady gold first') : '';
     const top = list[0], ans = $('answer');
     ans.style.visibility = MK ? '' : 'hidden';   // (its line keeps its place)
     if (!MK) ans.innerHTML = '<span>&nbsp;</span>';

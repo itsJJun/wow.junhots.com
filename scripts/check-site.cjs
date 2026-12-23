@@ -875,6 +875,26 @@ print(json.dumps([
 
   // ---- quests: the Quests page lists every quest, its filters work and stay in the address, your game file marks done ----
   console.log('quests: the Quests list, its filters and your done quests');
+  // on a phone the class names and zones of the list each stand on one line, and a long name keeps its class under it (23 Dec: 8 px in, "Elwynn / Forest" back under its dot)
+  { const ph = await newPage({ viewport: { width: 390, height: 844 } }); await ph.goto(BASE + 'quest/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList td.nm em.cl').length > 9), 8000);
+    const r = await ph.evaluate(() => { const L = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, bad = [], z = new Set();
+      document.querySelectorAll('#hqList tbody tr').forEach(t => { const a = t.querySelector('td.nm a'), c = t.querySelector('td.nm em.cl'), w = t.querySelector('td.zn'); if (!a || !w) return;
+        if (c && Math.abs(L(c).left - L(a).left) > 0.6) bad.push(a.textContent + ': class ' + (L(c).left - L(a).left).toFixed(1) + ' px in'); if (c && L(c).top < L(a).bottom - 4) bad.push(a.textContent + ': class over the name');
+        const g = document.createRange(); g.selectNodeContents(w.lastChild); [...g.getClientRects()].forEach(q => z.add(Math.round(q.left))); });
+      z.add(Math.round(L(document.querySelector('#hqList th [data-s="w"]')).left)); if (z.size > 1) bad.push('zones start at ' + [...z].join(', ')); const k = [...document.querySelectorAll('#hqList tbody tr')].map(t => t.innerText + (t.querySelector('.hq-fd') || {}).className), tw = k.find((x, i) => k.indexOf(x) < i); if (tw) bad.push('twice: ' + tw); return bad; });
+    r.push(...await ph.evaluate(() => [...document.querySelectorAll('#hqList td.nm a')].map(a => { const g = document.createRange(); g.selectNodeContents(a); const t = g.getBoundingClientRect(), c = a.closest('tr').getBoundingClientRect(); return [a.textContent, t.top - c.top, c.bottom - (a.parentNode.lastElementChild === a ? t.bottom : a.parentNode.lastElementChild.getBoundingClientRect().bottom)]; }).filter(x => x[1] < 8 || x[2] < 8).map(x => x[0] + ': its words ' + Math.min(x[1], x[2]).toFixed(1) + ' px from a line')));
+    r.length ? fail('quests', '/quest/ phone', r.slice(0, 5).join('; ')) : ok('quests', '/quest/ phone', 'names, classes and zones each on one line, two-line names with free space, no line twice'); await ph.context().close(); }
+  // quests that look the same are one line that says how many (23 Dec: "Onu is Meditating" twice), the counts add up, and the quest's page names the others
+  { const ph = await newPage(); await ph.goto(BASE + 'quest/?q=onu', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 1), 8000);
+    const at = () => ph.evaluate(() => { const t = [...document.querySelectorAll('#hqList tbody tr')], n = s => +String(s || 0).replace(/\D/g, ''), k = t.map(r => [...r.cells].map(c => c.textContent + ((c.querySelector('.hq-fd') || {}).className || '')).join('|'));
+      return { all: n(document.querySelector('.hq-cnt b').textContent), here: t.reduce((s, r) => s + n((r.querySelector('em.nq') || {}).textContent || 1), 0), more: n((document.querySelector('.hq-more i') || {}).textContent), twice: k.filter((x, i) => k.indexOf(x) < i) }; });
+    const a = await at(), onu = await ph.evaluate(() => [...document.querySelectorAll('#hqList tbody tr')].filter(r => /^Onu is Meditating/.test(r.querySelector('td.nm').textContent)).map(r => r.querySelector('td.nm').textContent));
+    await ph.goto(BASE + 'quest/?', { waitUntil: 'load' }); await ph.evaluate(() => { try { localStorage.removeItem('wf-quests'); } catch (e) {} }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 90), 8000);
+    const b = await at(); await ph.goto(BASE + 'quest/960/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-twins')), 8000); const w = await ph.evaluate(() => (document.querySelector('.hq-twins') || {}).textContent);
+    const bad = []; if (onu.join() !== 'Onu is Meditating2 quests') bad.push('Onu is Meditating: ' + onu.join(', ')); [a, b].forEach(x => { if (x.twice.length) bad.push('twice: ' + x.twice[0]); if (x.here + x.more !== x.all) bad.push(x.here + ' here + ' + x.more + ' more, but ' + x.all + ' quests'); });
+    if (!/^There are 2 quests with this name in Darkshore\. The other one: after The Twilight Camp$/.test(w || '')) bad.push('/quest/960/ says ' + w);
+    const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_twins.py'), '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop());
+    bad.length ? fail('quests', 'one line per quest', bad.join('; ')) : ok('quests', 'one line per quest', `${b.here} here + ${b.more} more = ${b.all}; the page of one names the other`); await ph.context().close(); }
   {
     // quest names and stories with the word "test" are real quests (5 Dec: The Test of Skulls had no page, so the Horde Onyxia
     // attunement split in two; 77 quests such as Tiger Mastery lost their story): the data must keep them
@@ -4259,6 +4279,46 @@ print(json.dumps([
     pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
+  // ---- dunstart: a first visit to Dungeons opens on a dungeon of your route, for both sides (23 Dec: an Orc saw Hall of Thanes under Ironforge, "Not on your route", no map) ----
+  { const got = {};
+    for (const [race, cls] of [['', ''], ['human', 'mage'], ['troll', 'priest']]) { const pg = await newPage(); if (race) await pg.addInitScript(([race, cls]) => localStorage.setItem('wf-char', JSON.stringify({ race, cls })), [race, cls]);
+      await pg.goto(BASE + 'dungeons/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => (document.getElementById('dans') || {}).textContent), 12000); await pg.waitForTimeout(400);
+      got[race || 'nobody'] = await pg.evaluate(() => (/On your route/.test(document.getElementById('dhead').textContent) ? '' : 'NOT ON ROUTE ') + location.hash); await pg.context().close(); }
+    // on phones every dungeon's name keeps its room beside the icon, also with "On your route at level 12" (one letter a line until 23 Dec)
+    for (const w of [320, 390, 430, 820]) { const pg = await newPage({ viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true }); await pg.goto(BASE + 'dungeons/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => (document.getElementById('dans') || {}).textContent), 12000);
+      const r = await pg.evaluate(async () => { const out = [], s = [...document.querySelectorAll('select')].find(x => x.options.length > 20 && x.offsetWidth); if (!s) return ['no list of dungeons'];
+        for (const o of [...s.options]) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(f => requestAnimationFrame(f)); const n = document.querySelector('.dhead .dname'); if (n.offsetWidth < 180 || n.offsetHeight > 62) out.push(n.textContent + ' ' + n.offsetWidth + 'x' + n.offsetHeight); } return out; });
+      r.push(...await pg.evaluate(() => { const P = [...document.querySelectorAll('.dgm-pin')].map(e => e.getBoundingClientRect()); return P.some((a, i) => P.some((b, j) => j > i && Math.min(a.right, b.right) - Math.max(a.left, b.left) > a.width * .55 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > a.height * .55)) ? ['one boss pin covers another'] : []; }));
+      if (r.length) got[w + ' px'] = 'NOT ROOM: ' + r.slice(0, 4).join(', '); await pg.context().close(); }
+    /NOT|:""/.test(JSON.stringify(got)) ? fail('dunstart', '/dungeons/', JSON.stringify(got)) : ok('dunstart', '/dungeons/', 'opens on your route: ' + JSON.stringify(got)); }
+
+  // ---- dots: a dot between two facts never starts or ends a line, on any page (23 Dec, designer: "Level 13-18 · Cleft of Shadow, Orgrimmar ·"). site.js "ws-sep" hides those ----
+  { const bad = [], P = ['', 'gear-upgrades/', 'dungeons/', 'quest/', 'quest/960/', 'item/', 'item/2589/', 'rares/', 'world-map/', 'profession-leveling/', 'enchants/', 'recipe/', 'recipe/18560/', 'gathering-map/', 'waylaid-crates/', 'auction-house/', 'tailoring-finder/', 'mat-timing/', 'vendor-flips/', 'farm-finder/', 'warlock-guide/', 'hunter-guide/', 'class-spells/', 'hunter-pets/', 'census/', 'setup/'];
+    const lone = ()=>{const o={},T=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;const blk=e=>{while(e&&/^inline/.test(getComputedStyle(e).display)&&getComputedStyle(e).display!=='inline-block'||e&&getComputedStyle(e).display==='contents')e=e.parentElement;while(e&&e.parentElement&&/flex/.test(getComputedStyle(e.parentElement).display))e=e.parentElement;return e}; while(n=T.nextNode()){const s=n.data;let i=-1;while((i=s.indexOf('·',i+1))>=0){if(!n.parentElement.offsetParent&&getComputedStyle(n.parentElement).position!=='fixed')continue;const g=document.createRange();g.setStart(n,i);g.setEnd(n,i+1);const d=g.getBoundingClientRect();if(!d.width||n.parentElement.className==='ws-sep')continue;const B=blk(n.parentElement);if(!B||B.innerText.trim().length<2)continue; const X=document.createTreeWalker(B,NodeFilter.SHOW_TEXT);let m,L=0,R=0,any=0;while(m=X.nextNode()){if(!m.data.trim())continue;const q=document.createRange();q.selectNodeContents(m);for(const z of q.getClientRects()){if(z.width<2)continue;if(Math.min(z.bottom,d.bottom)-Math.max(z.top,d.top)>d.height*.5){if(z.left<d.left-2)L=1;if(z.right>d.right+5)R=1}}} for(const im of B.querySelectorAll('img,svg,button,input')){const z=im.getBoundingClientRect();if(z.width&&Math.min(z.bottom,d.bottom)-Math.max(z.top,d.top)>4){if(z.left<d.left)L=1;if(z.right>d.right)R=1}} if(!L||!R){const k=(B.className||B.tagName)+'';(o[k]=o[k]||[0,(L?'end ':'start ')+B.innerText.replace(/\s+/g,' ').slice(0,110)])[0]++}}}return o};
+    for (const w of [320, 390, 1280]) await Promise.all([0, 1, 2, 3].map(async k => { for (const u of P.filter((x, i) => i % 4 === k)) { const pg = await newPage({ viewport: { width: w, height: 844 }, isMobile: w < 900, hasTouch: w < 900 }); await pg.goto(BASE + u, { waitUntil: 'load' }); let r = {};
+      for (let t = 0; t < 4; t++) { await pg.waitForTimeout(t ? 1500 : 2000); r = await pg.evaluate(lone); if (!Object.keys(r).length) break; }
+      Object.keys(r).forEach(c => bad.push(w + ' px /' + u + ' ' + c + ': ' + r[c][1])); if (pg.errs && pg.errs.length) bad.push(w + ' px /' + u + ' error: ' + pg.errs[0]); await pg.context().close(); } }));
+    bad.length ? fail('dots', 'lines', bad.slice(0, 6).join('; ')) : ok('dots', 'lines', 'no line of ' + P.length + ' pages starts or ends with a dot, phone and computer'); }
+
+  // ---- craftcols: Craft finder's coins stand under each other and the recipes keep room for their names (23 Dec: one row's "no price: Core Leather, Bloodvine" took 67 px from every name) ----
+  { const pg = await newPage(); await pg.goto(BASE + 'tailoring-finder/', { waitUntil: 'load' });
+    const px = await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows > tr.rec .mg').length > 20), 10000), bad = [];
+    for (const w of px ? [1280, 1440] : []) { await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(200);
+      bad.push(...await pg.evaluate(w => { const e = {}, out = [], col = [...document.querySelectorAll('#rows > tr.rec')].slice(0, 60);
+        col.forEach(r => [2, 3, 4].forEach(i => { const m = r.cells[i] && r.cells[i].querySelector('.mg'); if (m && m.offsetWidth) (e[i] = e[i] || new Set()).add(Math.round(m.getBoundingClientRect().right)); }));
+        Object.keys(e).forEach(i => { if (Math.max(...e[i]) - Math.min(...e[i]) > 1) out.push(w + ' px: column ' + i + ' ends at ' + [...e[i]].join(', ')); });
+        document.querySelectorAll('#rows .rfact').forEach(f => { if (/^\s*·/.test(f.textContent) || [...f.querySelectorAll('span')].some(x => x.getClientRects().length > 1)) out.push(w + ' px: "' + f.textContent + '" breaks'); });
+        document.querySelectorAll('#rows > tr.rec').forEach(r => { if (!r.querySelector('img.ricon')) out.push('no icon: ' + r.querySelector('.rname').textContent); });
+        if (col[0].cells[1].offsetWidth < 200) out.push(w + ' px: names have ' + col[0].cells[1].offsetWidth + ' px'); return out; }, w)); }
+    bad.length ? fail('craftcols', '/tailoring-finder/', bad.join('; ')) : ok('craftcols', '/tailoring-finder/', px ? 'coins stand under each other, names have room' : 'no prices here, nothing to line up'); await pg.context().close(); }
+
+  // ---- profstart: Profession leveling opens on the profession that suits your class until you pick one (23 Dec: always Tailoring, also for a Warrior) ----
+  { const got = {};
+    for (const [c, k] of [['warrior', 'blacksmithing'], ['rogue', 'leatherworking'], ['warlock', 'tailoring'], ['', 'tailoring']]) {
+      const pg = await newPage(); await pg.addInitScript(c => { if (c && !localStorage.getItem('wf-char')) localStorage.setItem('wf-char', JSON.stringify({ cls: c, level: 20 })); }, c);
+      await pg.goto(BASE + 'profession-leveling/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('#profs [aria-pressed="true"]')), 8000);
+      got[c || 'none'] = (await pg.evaluate(() => (document.querySelector('#profs [aria-pressed="true"]') || { dataset: {} }).dataset.p)) === k; await pg.context().close(); }
+    Object.values(got).every(Boolean) ? ok('profstart', '/profession-leveling/', 'opens on the profession that suits your class until you pick one') : fail('profstart', '/profession-leveling/', 'opens on another profession: ' + JSON.stringify(got)); }
   // ---- share: what a link shows when it is shared (23 Dec: 36 days old screenshots, one of an empty page, and words about how the pages worked in November) ----
   console.log('share: every page has its own link picture, 1200 by 630, and words that fit');
   { const { CARDS } = require('./og.cjs'), jpg = f => { const b = fs.readFileSync(f); for (let i = 2; i < b.length;) { const m = b[i + 1], n = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return b.readUInt16BE(i + 7) + 'x' + b.readUInt16BE(i + 5); i += 2 + n; } return ''; };
@@ -5196,6 +5256,10 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   // ---- narrow: beside the open side menu on a small laptop or a tablet on its side nothing passes the edge (23 Dec, board: Talent planner
   // 41 px too wide at 900; Recipes lost its profit at 1024) ----
   console.log('narrow: every page fits at 900, 960 and 1024 px, beside the open menu, and on the smallest phone (320 px)');
+  { const p = await newPage(), bad = []; await p.goto(BASE + 'quest/', { waitUntil: 'load' });   // the footer: Twitch, YouTube and Twitter never stand on a row of their own (23 Dec, 1280 px)
+    for (const w of [1024, 1200, 1260, 1280, 1300, 1366, 1440]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(80);
+      const t = await p.evaluate(() => [...document.querySelectorAll('.ws-foot a[href="https://junhots.com"], .ws-foot .ws-social')].map(e => Math.round(e.getBoundingClientRect().top))); if (t.length !== 2 || Math.abs(t[0] - t[1]) > 1) bad.push(w + ' px: ' + t); }
+    bad.length ? fail('narrow', 'footer', bad.join('; ')) : ok('narrow', 'footer', 'its links stand together at 7 widths'); await p.context().close(); }
   {
     const P = ['', 'auction-house/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/?v=best', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'tailoring-finder/', 'talent-planner/', 'vendor-flips/', 'waylaid-crates/', 'world-map/', 'warlock-guide/', 'updates/', 'setup/', 'about/', 'downloads/'], q = P.slice(), bad = [];
     await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();
@@ -5604,6 +5668,8 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const pg = await newPage(w < 500 ? { viewport: { width: w, height: 800 }, isMobile: true, hasTouch: true } : { viewport: { width: w, height: 800 } }); await pg.goto(BASE + p, { waitUntil: 'load' });
     try { await pg.waitForFunction(() => document.documentElement.scrollHeight > 2600, null, { timeout: 12000 }); } catch (e) {} if (more) { await pg.evaluate(() => { const b = document.querySelector('.hq-more[data-more]'); if (b) b.click(); }); await pg.waitForTimeout(300); }
     await pg.evaluate(y => scrollTo({ top: y, behavior: 'instant' }), more ? 5200 : 1300); await pg.waitForTimeout(300);
+    // no link on that screen (Dungeons opens on your route's first dungeon, whose drops carry none): on to the next screen that has one
+    for (let k = 0; k < 6 && !(await pg.evaluate(() => [...document.querySelectorAll('a[href^="/"]')].some(x => { const r = x.getBoundingClientRect(); return r.top > 150 && r.top < 650 && r.width && r.left >= 0 && !x.closest('nav, .ws-side') && x.pathname !== location.pathname; }))); k++) { await pg.evaluate(() => scrollBy({ top: 400, behavior: 'instant' })); await pg.waitForTimeout(200); }
     const q = await pg.evaluate(() => { const e = [...document.querySelectorAll('a[href^="/"]')].find(x => { const r = x.getBoundingClientRect(); return r.top > 150 && r.top < 650 && r.width && r.left >= 0 && !x.closest('nav, .ws-side') && x.pathname !== location.pathname; }); if (!e) return null;
       const o = { h: e.getAttribute('href'), t: Math.round(e.getBoundingClientRect().top), y: Math.round(scrollY) }; document.addEventListener('click', v => { v.preventDefault(); setTimeout(() => { location.href = e.href; }, 60); }, { once: true, capture: true }); addEventListener('click', v => v.stopPropagation(), { capture: false }); e.click(); return o; });
     if (!q) { fail('back', '/' + p, 'no link in view to follow'); await pg.context().close(); continue; }
