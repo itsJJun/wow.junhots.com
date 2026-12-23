@@ -60,6 +60,7 @@ const HOOK = `
     setCase: function (c) {
       logQ = new Map(); c.log.forEach(function (x) { logQ.set(x.id, { ready: x.ready, obj: x.obj, title: '' }); });
       snap = { name: 'T', level: c.level, xp: c.xp || 0, xpMax: c.xpMax || 0, where: c.where, hearth: '', cls: R.cls, done: c.done, n: c.log.length, folded: false, at: '' };
+      if (c.nearFirst != null) ls.set('lr.nearf.' + R.id, JSON.stringify({ m: { [[c.where.cont, Math.round(c.where.wx), Math.round(c.where.wy), 0, c.done.length].join(':')]: c.nearFirst }, o: [] }));   // (the trip's order as this case saw it)
       ticks = {}; ls.set('lr.skip', ''); if (typeof pmClear === 'function') pmClear(); $('char').innerHTML = '<option>T</option>';
       REPS = c.rep ? { s: c.rep, v: null } : null; REPS0 = REPS ? JSON.stringify(REPS) : null; if (typeof HFSET !== 'undefined') { HFSET = ''; HFANS = null; HFNEW = null; } applyQuests();   // (your standings, site.repS)
     },
@@ -235,6 +236,11 @@ const HOOK = `
     // the nearby-first order of the trip back is used only when its travel is no slower than the route's own order
     // (Jun 3 Dec: "wouldnt that not screw up with the travel time?"): [nearby-first secs, route order secs] when not
     nearSlow: function () { return typeof NEARF !== 'undefined' && NEARF && NEARF.kept && NEARF.near > NEARF.route ? [NEARF.near, NEARF.route] : null; },
+    // (... and the other way round: the route's own order kept though nearest first is faster for the whole trip, asked again
+    // with the other answer; 23 Dec, Orc Warlock 52 at Dalaran, 77 minutes)
+    routeSlow: function () { if (typeof NEARF === 'undefined' || !NEARF || !NEARF.k || NEARF.kept || NEARF.near > NEARF.route - 60) return null;
+      var k = 'lr.nearf.' + R.id, a = NEARF.route, m0 = ls.get(k), m = JSON.parse(m0); if (m.m[NEARF.k] !== false) return null; m.m[NEARF.k] = true; ls.set(k, JSON.stringify(m)); render();
+      var b = NEARF ? NEARF.kept ? NEARF.near : NEARF.route : Infinity; ls.set(k, m0); render(); return b < a - 60 ? [a, b] : null; },
     otw: function () {
       if (!pick || !skipStop || typeof onTheWay !== 'function') return null;
       var seq = goSeq().filter(function (x) { return x !== skipStop && !stopDone(x); }), out = [];
@@ -468,6 +474,7 @@ let PORT;
         };
         if (cu) { nDet++; nStops += cu.sts.length; }
         if (cu) (await p.evaluate(() => window.__lrT.otw()) || []).forEach(x => { bad.push([id, L, mode, 'going back: ready hand-in on the way listed later', x[0], x[1] + ' (+' + x[2] + ' s)']); });
+        if (cu) { const rs = await p.evaluate(() => window.__lrT.routeSlow()); if (rs) bad.push([id, L, mode, 'going back: route order kept, nearby-first is faster', 0, Math.round(rs[0]) + ' s / ' + Math.round(rs[1]) + ' s']); }
         if (cu) { const ns = await p.evaluate(() => window.__lrT.nearSlow ? window.__lrT.nearSlow() : null); if (ns) bad.push([id, L, mode, 'going back: nearby-first order slower than the route order', 0, ns[0] + ' s / ' + ns[1] + ' s']); }
         if (cu) (await p.evaluate(() => window.__lrT.goOrder()) || []).forEach(x => bad.push([id, L, mode, 'going back: stops not listed in the order you do them', x[0], x[1] + ' / ' + x[2]]));
         (await p.evaluate(() => window.__lrT.rdBad ? window.__lrT.rdBad() : []) || []).forEach(x => bad.push([id, L, mode, x[0], x[1], '']));

@@ -24,6 +24,9 @@ const PINZ = { 'durotar-Orc-Warlock': [{ z: 490, lv: 56, q: [4502] }] };
 const pinOf = (id, st) => { const o = {}; (PINZ[id] || []).forEach(p => { let k = -1; st.forEach((s, i) => { if (s.z === p.z && s.w && !s.in && (s.t === 'accept' || s.t === 'turnin') && s.lv < p.lv) k = i; }); if (k < 0) throw new Error(id + ': no line in zone ' + p.z + ' for the pinned case'); o[k] = p.q; }); return o; };
 // Jun's own case, always tested: Orc Warlock at 55 in Swamp of Sorrows near Stonard, The Burning Beast ready (6 Dec)
 const PINH = { 'durotar-Orc-Warlock': { 2209: { L: 55, c: [{ q: 81900, Y: { map: 0, x: -10495.7, y: -3248.4, z: 8 } }] } } };
+// The order quests stand in your log changes nothing: a quest that found no trip is looked at again once the others are drawn (the Guide thread,
+// 23 Dec: Troll Mage 46 in the Hinterlands, two quests of Faldir's Cove left behind; whichever stood first in the log was called grey).
+const PINO = { 'durotar-Troll-Mage': { at: 7840, q: [662, 665] } };
 const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
   // (the flight masters you know: the route's own up to here)
   known = new Set(); R.steps.slice(0, at).forEach(function (s) { if (s.t === 'fp' && s.nd) known.add(s.nd); });
@@ -36,6 +39,11 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
     snap = { name: 'T', level: L, where: Y ? { cont: Y.map, wx: Y.x, wy: Y.y, zone: zn(Y.z), x: 50, y: 50, map: 0, time: 0 } : { cont: s0.w[0], wx: s0.w[1], wy: s0.w[2], zone: zn(s0.z), x: 50, y: 50, map: 0, time: 0 }, hearth: '', cls: R.cls, done: done, n: logQ.size, folded: false, at: '' };
     ticks = {}; $('char').innerHTML = '<option>T</option>'; applyQuests(); };
   setUp([]);
+  if (mode === 'order') { var bO = [], nO = 0; pin.forEach(function (q) { doneQ.delete(q); }); var dn = done.filter(function (q) { return pin.indexOf(q) < 0; }); done = dn;
+    [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(function (rd) { var l = pin.map(function (q, i) { return { q: q, ready: !!rd[i % 2] }; });
+      var ask = function (l) { LOGAT.R = null; ls.set('lr.logat', ''); LOGKEEP = {}; setUp(l); return l.map(function (c) { return QA.q[c.q][0] + ' (' + c.q + ') ' + (LOGST[c.q] || {}).st; }).sort().join(', '); }, a = ask(l), b = ask(l.slice().reverse()); nO++;
+      if (a !== b) bO.push('the order of your quest log decides: ' + a + ' or ' + b); });
+    return { n: nO, bad: bO, info: 'order' }; }
   // the stops ahead (as the page draws them, the route's own lines), next 2 levels
   var mkStops = function () { var stops = [], lv0 = null;
   var hz = false;   // (a hearth between two stops: no trip to time, the hand-in then the hearth)
@@ -146,10 +154,11 @@ const srv = http.createServer((q, r) => {
     await p.waitForFunction(() => window.__ow && window.__ow('(function () { return !!(QA && R && rows.length); })', []), null, { timeout: 60000 });
     const at = []; st.forEach((s, i) => { if (s.w && s.q && (s.t === 'accept' || s.t === 'turnin') && s.lv >= 10 && s.lv < 59) at.push(i); });
     const pin = pinOf(id, st), spots = process.env.STEPS ? process.env.STEPS.split(',').map(Number) : at.filter((x, n) => n % STRIDE === SEED % STRIDE);
-    for (const i of [...new Set(spots.concat(Object.keys(pin).map(Number), Object.keys(PINH[id] || {}).map(Number)))].sort((x, y) => x - y)) {
+    for (const i of [...new Set(spots.concat(Object.keys(pin).map(Number), Object.keys(PINH[id] || {}).map(Number), PINO[id] ? st.findIndex(s => s.q === PINO[id].at && s.t === 'accept') : []).filter(i => i >= 0))].sort((x, y) => x - y)) {
       const done = new Set(), log = new Set(); st.slice(0, i).forEach(s => { if (!s.q) return; if (s.t === 'turnin') { done.add(s.q); log.delete(s.q); } else if (s.t === 'accept' && !done.has(s.q)) log.add(s.q); });
-      for (const mode of ['ready', 'todo', 'here']) {
-        const r = await p.evaluate(([c, a]) => window.__ow(c, a), [RUN, [[...done], [...log].slice(0, 25), mode === 'here' && PINH[id] && PINH[id][i] ? PINH[id][i].L : Math.floor(st[i].lv), i, NC, PAY, mode, (mode === 'here' ? (PINH[id] || {})[i] && PINH[id][i].c : pin[i]) || []]]);
+      for (const mode of ['ready', 'todo', 'here', 'order']) {
+        if (mode === 'order' && !(PINO[id] && st[i].q === PINO[id].at && st[i].t === 'accept')) continue;
+        const r = await p.evaluate(([c, a]) => window.__ow(c, a), [RUN, [[...done], [...log].slice(0, 25), mode === 'here' && PINH[id] && PINH[id][i] ? PINH[id][i].L : Math.floor(st[i].lv), i, NC, PAY, mode, (mode === 'here' ? (PINH[id] || {})[i] && PINH[id][i].c : mode === 'order' ? PINO[id].q : pin[i]) || []]]);
         if (process.env.V) console.log(id, i, mode, r.info);
         nPos++; nQ += r.n; r.bad.forEach(x => bad.push(id + ' line ' + i + ' (level ' + Math.floor(st[i].lv) + '): ' + x));
       }

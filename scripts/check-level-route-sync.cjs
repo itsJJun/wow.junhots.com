@@ -120,6 +120,10 @@ function makeCase(R) {
       Object.keys(name).forEach(k => { if (o[k] == null) return; nChk++; if (!o[k]) bad.push(id + when + ': ' + name[k] + (k === 'notTaken' ? ': its lines count as done' : ' not shown on the page')); });
     };
     tell(await look(), '');
+    // (the way to a flight, boat or zeppelin: its own start is named, never a zone, whose boxes overlap: "Run north to Durotar" for Ratchet, 23 Dec)
+    { nChk++; const tx = await p.evaluate(() => window.__lrX(`(function () { var a = R.fac[0] === 'A' ? 6 : 1, b = R.fac[0] === 'A' ? 5 : 2, p = { map: 1, x: -2000, y: -2600 }, d = T.d.docks[b], e = T.d.docks[a], w = Object.keys(T.places).filter(function (k) { var q = T.places[k]; return q.map === e[0] && Math.hypot(q.x - e[1], q.y - e[2]) < 60; })[0], to = { map: 0, x: d[1] - 900, y: d[2], zone: 'There' };
+        return T.describe({ legs: [{ k: 'walk', to: w, secs: 600 }, { k: 'boat', a: a, b: b, secs: 200 }, { k: 'walk', to: null, secs: 90 }] }, p, to) + '|' + T.describe({ legs: [{ k: 'walk', to: null, secs: 90 }] }, p, to); })()`));
+      if (!/^Run \w+, then take the boat (Ratchet to Booty Bay|Theramore to Menethil Harbor), then run \w+\|Run \w+ to There$/.test(tx)) bad.push(id + ': the way to a boat reads "' + tx + '"'); }
     { nChk++; const tile = await p.$('[data-ys="off"]'); if (tile) { await tile.click(); await p.waitForTimeout(300); }
       const L = await p.evaluate(() => { var u = document.querySelector('.ys-list'); return u ? Array.from(u.querySelectorAll('li')).map(li => li.innerHTML) : []; });
       const un = L.filter(h => /<span class="ys-n">[^<]*\bQuest \d+\b/.test(h)), heads = L.filter(h => !/ys-n/.test(h)).map(h => h.replace(/<[^>]+>/g, ''));
@@ -150,10 +154,17 @@ function makeCase(R) {
       const X = (st.slice(0, K).find((s, i) => s.t === 'accept' && MQ[s.q] && MQ[s.q][1] <= 20 && alone(s.q) && st.some((x, j) => j > i && j < K && x.q === s.q && x.t === 'turnin')) || {}).q, tk = {};
       st.slice(0, K).forEach((s, i) => { if (s.t !== 'section' && s.t !== 'note' && s.q !== X) tk[i + ':' + s.t] = 1; });
       const c2 = await b.newContext({ viewport: { width: 1300, height: 900 } }), p2 = await c2.newPage(); p2.on('pageerror', e => errs.push(id + ' update: ' + e.message));
+      await c2.route('**/level-route/', async rt => { let s = fs.readFileSync(process.env.PAGE || path.join(PUB, 'level-route', 'index.html'), 'utf8');   // (from disk: a fetch through the test server could reset under load, CI 5 Dec)
+      if (!s.includes('  function loadSPF(text) {')) throw new Error('hook anchor'); await rt.fulfill({ status: 200, contentType: 'text/html', body: s.replace('  function loadSPF(text) {', HOOK) }); });
       await p2.route(/\/data\/routes\/[^/]+\.json/, r => r.request().url().includes('/' + id + '.json') ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, R, { prev: { h: 'old.' + n, rm: [[0, 0, n]] } })) }) : r.continue());
       await p2.addInitScript(([i, r, k, t, h]) => { localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', k); if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('lr.ticks.' + i, t); localStorage.setItem('lr.th.' + i, h); } }, [id, R.race.replace(/([a-z])([A-Z])/g, '$1 $2'), R.cls, JSON.stringify(tk), 'old.' + n]);
       await p2.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'load' }); await p2.waitForSelector('.stop.here', { timeout: 60000 });
-      const got = await p2.evaluate(i => ({ t: JSON.parse(localStorage.getItem('lr.ticks.' + i) || '{}'), h: ((document.querySelector('.stop.here') || {}).innerText || '').replace(/\s+/g, ' ') }), id), lost = Object.keys(tk).filter(k => !got.t[k]), lv = +(got.h.match(/level (\d+)/) || [])[1] || 0;
+      const got = await p2.evaluate(i => ({ t: JSON.parse(localStorage.getItem('lr.ticks.' + i) || '{}'), h: ((document.querySelector('.stop.here') || {}).innerText || '').replace(/\s+/g, ' '), n: ((document.querySelector('#side .stop.here') || {}).previousElementSibling || {}).innerText || '',
+        u: [...document.querySelectorAll('#nbody .then li .n')].map(e => +e.textContent) }), id), lost = Object.keys(tk).filter(k => !got.t[k]), lv = +(got.h.match(/level (\d+)/) || [])[1] || 0;
+      nChk++; if (!/^The route changed\. \d+ early quests? you no longer need (is|are) ticked off\./.test(got.n)) bad.push(id + ': route update: no note above the stop you are at that quests were ticked off: ' + got.n.slice(0, 60));
+      // ("Coming up" lists stops with something left to do, never one that is done; board 23 Dec)
+      const cd = await p2.evaluate(u => window.__lrX('(function (u) { return u.filter(function (n) { return stops.some(function (t) { return t.num === n && stopDone(t); }); }); })')(u), got.u);
+      nChk++; if (!got.u.length || cd.length) bad.push(id + ': route update: "Coming up" ' + (got.u.length ? 'lists stops that are done: ' + cd.join(', ') : 'lists no stop'));
       nChk += 2; if (lost.length) bad.push(id + ': route update: ' + lost.length + ' ticks lost (' + lost.slice(0, 3).join(', ') + ')');
       if (!X || !got.t[st.findIndex(s => s.q === X && s.t === 'accept') + ':accept'] || lv && lv < 20) bad.push(id + ': route update: at level 40 the page goes back for a quest far below you (' + X + ' ' + ((MQ[X] || [])[0]) + '): ' + got.h.slice(0, 90)); await c2.close(); }
     console.log(id + ': skip pickup ' + (c.QS || '-') + ', skip line ' + (c.iD != null ? c.iD + 1 : '-') + ', done line ' + (c.iT != null ? c.iT + 1 : '-') + ', off-route ' + (c.QO || '-') + ', old done ' + (c.QU || '-') + ', not taken ' + (c.QN || '-'));
