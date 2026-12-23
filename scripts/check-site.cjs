@@ -3194,7 +3194,7 @@ print(json.dumps([
     // (23 Dec) the 51 steps of the level strip stand side by side: on touch each was 40 px wide and lay over the next five; words 10 px from a row's icon
     const strip = await pg.context().browser().newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }).then(c => c.newPage());
     await strip.goto(BASE + `${cls}/?l=42&f=H#talents`, { waitUntil: 'load' }); await strip.waitForSelector('.cg-road button', { timeout: 10000 });
-    const sr = await strip.evaluate(() => { const B = [...document.querySelectorAll('.cg-road button')].map(e => e.getBoundingClientRect()), r = document.querySelector('.cg-st');
+    const sr = await strip.evaluate(() => { const B = [...document.querySelectorAll('.cg-road button')].map(e => e.getBoundingClientRect()), r = [...document.querySelectorAll('.cg-st')].find(e => !e.closest('details:not([open])'));   // a step you can see, not one of the folded earlier ones
       return { n: B.length, over: B.filter((b, i) => i && b.left < B[i - 1].right - .5).length, gap: Math.round(r.querySelector('h3').getBoundingClientRect().left - r.querySelector('img').getBoundingClientRect().right) }; });
     await strip.context().close();
     sr.n === 51 && !sr.over && sr.gap >= 9 ? ok('cguide', `/${cls}/#talents (phone)`, '51 level steps side by side, words 10 px from the icon') : fail('cguide', `/${cls}/#talents (phone)`, JSON.stringify(sr));
@@ -4522,10 +4522,11 @@ print(json.dumps([
       Object.values(P).every(Boolean) ? ok('search', '/item/', 'starting gear, decks and what you put together say so') : fail('search', '/item/', 'put together or started with: ' + JSON.stringify(P)); }
     // Season of Discovery's runes: nobody can get them on Forever, so no vendor, no list, no search; an old link still says why (23 Dec, board)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'season_items.py'), '--check'], { encoding: 'utf8' }), I = JSON.parse(fs.readFileSync(path.join(ROOT, 'item/data/index.json'), 'utf8')).i;
-      await pg.goto(BASE + 'item/221499/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq .hq-q')), 8000);
+      const drawn = () => until(pg, async () => pg.evaluate(() => /From Season of Discovery/.test(document.querySelector('.hq').textContent)), 8000);   // (the page has a line of its own before it is drawn)
+      await pg.goto(BASE + 'item/221499/', { waitUntil: 'load' }); await drawn();
       const t = await pg.evaluate(() => document.querySelector('.hq').textContent.replace(/\s+/g, ' ')), good = /From Season of Discovery\. WoW Forever has no runes, so you can't get this one\./.test(t) && !/Rune Broker|Where to get it/.test(t);
       const seen = Object.keys(I).filter(k => /^(Rune of (the Felguard|Chaos Bolt|Deadly Brew)$|Waylaid Supplies: )/.test(I[k][0]) && I[k][8]);
-      await pg.goto(BASE + 'item/211316/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hq .hq-q a')), 8000);
+      await pg.goto(BASE + 'item/211316/', { waitUntil: 'load' }); await drawn();
       const w = await pg.evaluate(() => { const a = document.querySelector('.hq .hq-q a'); return a ? a.getAttribute('href') + ' ' + a.parentNode.textContent : ''; }), waylaid = w === "/waylaid-crates/ From Season of Discovery. WoW Forever has Waylaid Crates instead, so you can't get this one.";
       if (!waylaid) fail('search', '/item/211316/', 'Waylaid Supplies: ' + w);
       if (!/Item\u00a0level\u00a0\d/.test(await pg.evaluate(() => document.querySelector('.hq').textContent))) fail('search', '/item/211316/', 'the item level can stand on another line than its words');
@@ -6430,7 +6431,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     }
     {   // Items: opens with what a player can get; the switch and the search show the rest and say so
       const pg = await open('item/'), S = () => pg.evaluate(() => ({ n: +[...document.querySelectorAll('.hq-cnt b')].find(b => /^[\d,.\s]+$/.test(b.textContent)).textContent.replace(/\D/g, ''), t: document.querySelector('.hq-cnt').innerText, no: document.querySelectorAll('#hqList .hd-ns').length })); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 50), 15000);
-      const I = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data/index.json'), 'utf8')).i, all = Object.keys(I).length, src = Object.values(I).filter(v => v[8] & ~128).length, a = await S(); await pg.click('[data-ns]'); const b = await S(); await pg.click('[data-ns]');
+      const I = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data/index.json'), 'utf8')).i, all = Object.values(I).filter(v => !v[12]).length, src = Object.values(I).filter(v => v[8] & ~128 && !v[12]).length, a = await S(); await pg.click('[data-ns]'); const b = await S(); await pg.click('[data-ns]');
       await pg.fill('#hqFlt .hq-find input', 'Warglaive of Azzinoth'); await until(pg, async () => (await S()).n < 5, 5000); const c = await S(), bad = [];
       if (a.n !== src || a.no || !/items with a known source/.test(a.t)) bad.push(`opens with ${a.n} (${src} have a source), ${a.no} without: ${a.t}`); if (b.n !== all || !/Hide items with no known source/.test(b.t)) bad.push(`the switch shows ${b.n} of ${all}`); if (!c.n || c.no !== c.n) bad.push(`search: ${c.n} found, ${c.no} say "No known source"`);
       say('item/', bad, `${a.n} items with a source, all ${b.n} with the switch; the search finds every one`); await pg.context().close();
