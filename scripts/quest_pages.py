@@ -614,6 +614,7 @@ def main():
     import season_items; season_items.quests(True)     # no rune of Season of Discovery as a reward (23 Dec)
     import quest_starter; quest_starter.main(True)     # the item that starts a quest nobody gives (23 Dec)
     import quest_drops; quest_drops.main(True)         # a step names monsters of the quest's level and zone (23 Dec)
+    import quest_words; quest_words.main(True)         # steps that are no kill (23 Dec)
     import quest_twins; quest_twins.main()             # quests that share a name: what sets them apart (23 Dec)
     dropped_report('quests', DROPPED)
     print('Quest pages: %d quests, %d data files' % (len(recs), len(shards)))

@@ -107,6 +107,7 @@ def table(qdb, cache):
 
 
 def main(write):
+    from quest_tips import step_tips
     P, bad = read(DATA), []
     for f in shards('quest'):
         d = read(f); n = len(bad)
@@ -119,6 +120,11 @@ def main(write):
                     for k in ('ctr', 'pin', 'fly'): o.pop(k, None)
                     r['zn'] = {**(r.get('zn') or {}), **w.get('zn', {})}
                 o.update({k: v for k, v in w.items() if k != 'zn'})
+            if r.get('o'):   # what the page says about these monsters ("level 12-20, 3 above this quest")
+                old = r.get('tp') or []; new = [t for t in old if t['k'] not in ('hi', 'bd')] + step_tips(r)
+                if sorted(map(json.dumps, old)) != sorted(map(json.dumps, new)):
+                    bad.append(r['n'] + ': its tips'); r['tp'] = new
+                    if not new: del r['tp']
         if write and len(bad) > n: json.dump(d, open(f, 'w', encoding='utf-8'), separators=(',', ':'), ensure_ascii=False)
     return bad
 

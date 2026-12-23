@@ -42,11 +42,12 @@
   }
   // a level in the game's colour for you (site.js WSLV, 16 Dec); plain when the site doesn't know your level
   function lvs(lv, t) { return window.WSLV ? WSLV.span(lv, t) : t; }
+  function yd(n) { return n ? nf(n) + ' yd' : 'close by'; }   // (yards are told in steps of 50: "0 yd", 331 quests)
   function flyLine(f) {
     if (!f) return '';
     var me = (Q && Q.f) || myFac(), i = me === 'A' ? 1 : 0;   // an Alliance quest: only the Alliance's flight (23 Dec: "Fly to Flame Crest" in Elwynn Forest)
-    if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[i][0]) + '</b></span> <i title="Straight line from the flight point">' + nf(f[i][1]) + ' yd</i></span></span>';
-    if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[0][0]) + '</b></span> <i title="Straight line from the flight point">' + nf(f[0][1]) + ' yd</i></span></span>';
+    if (me && f[i]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[i][0]) + '</b></span> <i title="Straight line from the flight point">' + yd(f[i][1]) + '</i></span></span>';
+    if (f[0] && f[1] && f[0][0] === f[1][0]) return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt=""><span class="hq-flyt"><span>Fly to <b>' + esc(f[0][0]) + '</b></span> <i title="Straight line from the flight point">' + yd(f[0][1]) + '</i></span></span>';
     return '<span class="hq-fly"><img src="/assets/ui/flight.png" alt="">Fly to ' + [0, 1].filter(function (j) { return f[j]; }).map(function (j) { return '<b>' + esc(f[j][0]) + '</b> <i>(' + (j ? 'A' : 'H') + ')</i>'; }).join(' <i>or</i> ') + '</span>';
   }
 
@@ -116,7 +117,7 @@
     MINI_NAME = q.zn || {};
     STEPS = buildSteps();
     var dn = q.dn, tags = [];
-    var meLv = window.WSLV ? WSLV.me() : 0, rl = q.fr ? q.fr[0] : q.rl, why = q.fr ? esc(q.fr[3]) + ', a quest before this one, needs level ' + rl : '';
+    var meLv = window.WSLV ? WSLV.me() : 0, rl = q.fr ? q.fr[0] : q.rl > 1 || q.lv < 6 ? q.rl : 0, why = q.fr ? esc(q.fr[3]) + ', a quest before this one, needs level ' + rl : '';
     // (a quest whose own level says less than what you need for it: "Level 1 · needs 12", "Level -1 · needs 20"; the Quests list says "from 12" too)
     if (rl && q.lv < rl) tags.push('<span' + (meLv && rl > meLv ? ' class="qc-red"' : '') + (why || meLv && rl > meLv ? ' title="' + (why || 'Above your level (' + meLv + ')') + '"' : '') + '>From level\u00a0' + rl + '</span>');
     else tags.push(lvs(q.lv, 'Level ' + q.lv) + (rl ? ' <i>· ' + (meLv && rl > meLv ? '<span class="qc-red" title="' + (why || 'Above your level (' + meLv + ')') + '">needs ' + rl + '</span>' : why ? '<span title="' + why + '">needs ' + rl + '</span>' : 'needs ' + rl) + '</i>' : ''));
@@ -157,10 +158,12 @@
     else if (!zones.length) ans = 'We don’t know where yet';   // (no place on any step: it said "0 zones")
     else if (bgs.length) ans = 'In ' + zones.map(esc).join(' and ');
     else ans = zones.length === 1 ? 'All in ' + esc(zones[0]) : zones.length === 2 ? esc(zones[0]) + ' and ' + esc(zones[1]) : zones.length + ' zones';
-    h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p><dl class="hq-dl">';
+    h += '<p class="hq-who" id="hqWho" hidden></p><p class="hq-ans">' + ans + '</p>' +
+      // (36 quests, the Hinterlands and Feralas Missions. Board, 23 Dec, twice: they stay listed, because only Questie's data says this; Blizzard's own file holds them with text, XP and rewards)
+      (/no longer available within the game/.test(q.ot || '') ? '<p class="hq-gone">This quest may no longer be in the game: Blizzard’s data still lists it, another database says it is gone.</p>' : '') + '<dl class="hq-dl">';
     var k = 0, est = false, elite = false;
     q.o.forEach(function (o) {
-      if (o.k === 'k' && o.c) { k += o.c; if ((o.src || []).some(function (x) { return x.e; })) elite = true; }
+      if (o.k === 'k' && o.c && !o.nk) { k += o.c; if ((o.src || []).some(function (x) { return x.e; })) elite = true; }
       if (o.k === 'i') { var x = kills(o); if (x) { k += x.n; est = true; if (x.e) elite = true; } }
     });
     h += '<dt id="hqDoneT" hidden>Done</dt><dd id="hqDoneD" hidden></dd>';
@@ -209,13 +212,20 @@
     if (!tp.length) return '';
     return '<section class="hq-tips"><h2 class="hq-h2">Good to know</h2><ul>' + tp.map(tipHtml).join('') + '</ul></section>';
   }
+  // a step that is no kill (scripts/quest_words.py): the sentence of the quest that names it, once ("Inspect the riding horses" for four horses)
+  function ownWords(o) {
+    var l = (Q.ot || '').split(/(?<=[.!?])\s+(?=[A-Z])/), w = o.n.toLowerCase().split(/[^a-z']+/).filter(function (x) { return x.length > 3; });
+    var hit = l.filter(function (s) { s = s.toLowerCase(); return w.some(function (x) { return s.indexOf(x.slice(0, -1)) >= 0; }); })[0] || l[0] || '';
+    if (o.c > 1) hit = l.filter(function (s) { return new RegExp('\\b' + o.c + '\\b').test(s); })[0] || hit;
+    var one = Q.o.filter(function (p) { return p.nk && (p === o || (p._w = p._w || '') === hit); })[0] === o; o._w = hit; return one ? esc(hit) : '';
+  }
   function stepHtml(x) {
     var o = x.o, top = '', facts = [];
     if (x.kind === 'ob') {
       var srcs = (o.src || []).slice(0, 3), name = (o.c && o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var card = '<span class="hq-ch">' + ic(o.ic) + '<span><b class="w">' + esc(o.n) + '</b><small>' + (o.qi ? 'Quest item' : o.k === 'i' ? 'Item' : '') + '</small></span></span>' +
         (srcs.length ? '<span class="hq-cl">' + (o.k === 'i' ? 'From ' : '') + srcs.map(function (s) { return esc(s.n); }).join(', ') + '</span>' : '');
-      var icon = o.k === 'i' ? ic(o.ic) : o.k === 'k' ? por((o.src[0] || {}).d) : '<span class="hq-ic sym">' + (o.k === 'e' ? '◎' : '✦') + '</span>';
+      var icon = o.k === 'i' ? ic(o.ic) : o.k === 'k' && !(o.nk && !(o.src[0] || {}).d) ? por((o.src[0] || {}).d) : '<span class="hq-ic sym">' + (o.k === 'e' ? '◎' : '✦') + '</span>';
       var title = o.k === 'i' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + hv(esc(o.n), card) : o.k === 'k' ? (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + (srcs[0] ? who(Object.assign({}, srcs[0], { n: o.n })) : esc(o.n)) : (o.c > 1 ? '<span class="hq-cnt">' + o.c + '</span> ' : '') + esc(o.n);
       var sub = '';
       if (o.g) sub = o.g === 'herb' ? 'Herb · pick it with Herbalism, or buy it' : 'Ore · mine it with Mining, or buy it';
@@ -227,9 +237,13 @@
       else if (o.k === 'i' && o.it && o.it[1]) sub = ({ f: 'From fighting in ', w: 'From winning in ', l: 'From losing in ' })[o.it[1]] + esc(o.it[0]);
       else if (o.k === 'i' && o.it) sub = '<a href="/item/' + o.id + '">Where to get it</a>' + (o.it === 2 ? ', or buy it at the auction house' : '');   // (scripts/quest_item_source.py)
       else if (o.k === 'i') sub = '<span title="None of our sources (Questie, CMaNGOS, the game files) say where it comes from">Source not in our data</span>';
+      else if (o.nk) {
+        var many = Q.o.filter(function (p) { return p.nk && p.n === o.n; }), nth = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
+        sub = ownWords(o); if (many.length > 1 && many.length < 7) sub = nth[many.indexOf(o)] + ' of ' + ['two', 'three', 'four', 'five', 'six'][many.length - 2] + (sub ? '. ' + sub : '');
+      }
       else if (o.k === 'k' && srcs[0] && srcs[0].lv) sub = 'Level ' + esc(srcs[0].lv);
       else if (o.k === 'o') sub = 'Use it';
-      if (x.dun) sub = (sub ? sub + ' · ' : '') + 'inside ' + esc(Q.dn.n);
+      if (x.dun) sub = (sub ? sub.replace(/\.$/, '') + ' · ' : '') + 'inside ' + esc(Q.dn.n);
       top = icon + '<div><h3>' + title + '</h3><p>' + sub + '</p></div>';
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       var kk = kills(o);
@@ -478,6 +492,8 @@
       if (lv === 0) { a.zi = zi = 1; lv = 1; }
       var off = offMap(u, v), pu = cl(u, 0, 100), pv = cl(v, 0, 100), W = 100 / lv, H = W * ar, c = el._c || [pu, pv * AR];
       vb = [cl(c[0] - W / 2, 0, 100 - W), cl(c[1] - H / 2, 0, 100 * AR - H), W, H];
+      // a mark at the map's lower edge lay on the zone's name: move the cut down until it is clear of it
+      var zl = el.querySelector('.hq-zl'), ph = w * ar, up = (vb[1] + H - v * AR) / H * ph; if (!off && a.pin && zl && up < 30 && up > 0 && (u - vb[0]) / W * w < zl.textContent.length * 6.6 + 22) vb[1] += (30 - up) / ph * H;
       el._c = [vb[0] + W / 2, vb[1] + H / 2];
       h = '<image href="' + MP + um + '.webp" x="0" y="0" width="100" height="' + f2(100 * AR) + '" preserveAspectRatio="none"/>';
       if (lv >= 4 && MINI.t[b[0]]) {

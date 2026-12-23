@@ -2,6 +2,14 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "Quest steps say what to do",
+    "text": "In 315 quests a step is no kill: you talk to someone, heal guards, tame a wolf or place a vial. Their pages counted them as kills or gave a level, and a few steps were even called \"Credit\". Now each one shows the quest's own words, such as \"Heal 5 Injured Deathguard with your Holy Light ability\".",
+    "link": "/quest/90902/",
+    "linkText": "Rediscovering the Light"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "Quest steps name monsters that fit the quest",
     "text": "283 quests listed the monsters with the highest drop chance first, however far away or high they were: A New Plague, a level 9 quest in Tirisfal Glades, sent you to level 17 murlocs in Silverpine Forest. Now a step names monsters of the quest's own level and zone, names vendors for what vendors sell, and links to the item's page for what drops everywhere.",
     "link": "/quest/368/",
