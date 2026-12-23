@@ -89,686 +89,6 @@
     }
    }
   },
-  "HUNTER": {
-   "beastmastery": {
-    "14": {
-     "w": {
-      "agi": 2.73,
-      "rgdatkpwr": 1.0,
-      "manargn": 0.17,
-      "sta": 0.146,
-      "armor": 0.01,
-      "rangedSpeed": 1.3,
-      "hitPct": 7.26,
-      "critPct": 6.61,
-      "rangedSpeedRef": 2.12,
-      "rangedDps": 20.13,
-      "spi": 0.36,
-      "rgdhitPct": 7.26,
-      "atkpwr": 1.0,
-      "dps": 0.302
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "19": {
-     "w": {
-      "agi": 2.708,
-      "rgdatkpwr": 1.0,
-      "manargn": 0.23,
-      "sta": 0.271,
-      "armor": 0.01,
-      "rangedSpeed": 1.37,
-      "hitPct": 9.0,
-      "critPct": 8.06,
-      "rangedSpeedRef": 2.17,
-      "rangedDps": 20.72,
-      "spi": 0.48,
-      "rgdhitPct": 9.0,
-      "atkpwr": 1.005,
-      "dps": 0.311
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "24": {
-     "w": {
-      "agi": 2.708,
-      "rgdatkpwr": 1.0,
-      "manargn": 1.516,
-      "sta": 0.419,
-      "armor": 0.026,
-      "rangedSpeed": 1.96,
-      "hitPct": 11.44,
-      "critPct": 10.39,
-      "rangedSpeedRef": 2.2,
-      "rangedDps": 22.02,
-      "spi": 1.0,
-      "rgdhitPct": 11.44,
-      "atkpwr": 1.006,
-      "dps": 0.33,
-      "ohDps": 0.165
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "29": {
-     "w": {
-      "agi": 2.733,
-      "rgdatkpwr": 1.0,
-      "manargn": 1.528,
-      "sta": 0.657,
-      "armor": 0.033,
-      "rangedSpeed": 3.0,
-      "hitPct": 14.137,
-      "critPct": 13.29,
-      "rangedSpeedRef": 2.38,
-      "rangedDps": 22.8,
-      "spi": 1.246,
-      "rgdhitPct": 14.137,
-      "atkpwr": 0.992,
-      "dps": 0.342,
-      "ohDps": 0.171
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "34": {
-     "w": {
-      "agi": 2.748,
-      "rgdatkpwr": 1.0,
-      "manargn": 3.152,
-      "sta": 0.185,
-      "armor": 0.013,
-      "rangedSpeed": 3.94,
-      "hitPct": 17.939,
-      "critPct": 17.13,
-      "rangedSpeedRef": 2.7,
-      "rangedDps": 22.99,
-      "spi": 1.493,
-      "rgdhitPct": 17.939,
-      "atkpwr": 1.033,
-      "dps": 0.345,
-      "ohDps": 0.172
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "39": {
-     "w": {
-      "agi": 2.811,
-      "rgdatkpwr": 1.0,
-      "manargn": 2.051,
-      "sta": 0.424,
-      "armor": 0.027,
-      "rangedSpeed": 3.97,
-      "hitPct": 21.98,
-      "critPct": 22.056,
-      "rangedSpeedRef": 2.73,
-      "rangedDps": 22.86,
-      "spi": 1.173,
-      "rgdhitPct": 21.98,
-      "atkpwr": 0.998,
-      "dps": 0.343,
-      "ohDps": 0.172
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "44": {
-     "w": {
-      "agi": 2.869,
-      "rgdatkpwr": 1.0,
-      "manargn": 3.019,
-      "int": 0.005,
-      "sta": 0.511,
-      "armor": 0.022,
-      "rangedSpeed": 3.31,
-      "hitPct": 27.345,
-      "critPct": 25.687,
-      "rangedSpeedRef": 2.52,
-      "rangedDps": 22.68,
-      "spi": 1.618,
-      "rgdhitPct": 27.345,
-      "atkpwr": 1.004,
-      "dps": 0.34,
-      "ohDps": 0.17
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "49": {
-     "w": {
-      "agi": 2.902,
-      "rgdatkpwr": 1.0,
-      "manargn": 2.747,
-      "int": 0.115,
-      "sta": 0.522,
-      "armor": 0.029,
-      "rangedSpeed": 3.21,
-      "hitPct": 28.396,
-      "critPct": 30.853,
-      "rangedSpeedRef": 2.48,
-      "rangedDps": 22.68,
-      "spi": 1.62,
-      "rgdhitPct": 28.396,
-      "atkpwr": 0.993,
-      "dps": 0.34,
-      "ohDps": 0.17
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "59": {
-     "w": {
-      "agi": 2.835,
-      "rgdatkpwr": 1.027,
-      "manargn": 3.767,
-      "int": 1.028,
-      "sta": 0.597,
-      "armor": 0.033,
-      "rangedSpeed": 7.0,
-      "hitPct": 18.157,
-      "critPct": 38.513,
-      "rangedSpeedRef": 3.02,
-      "rangedDps": 22.59,
-      "spi": 2.237,
-      "rgdhitPct": 18.157,
-      "atkpwr": 1.038,
-      "dps": 0.339,
-      "ohDps": 0.17
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "60": {
-     "w": {
-      "agi": 2.717,
-      "sta": 1.627,
-      "hitPct": 24.613,
-      "critPct": 37.623,
-      "spi": 0.613,
-      "rgdatkpwr": 1.008,
-      "int": 2.322,
-      "manargn": 1.839,
-      "rangedDps": 15.62,
-      "rangedSpeed": -2.89,
-      "rangedSpeedRef": 2.8,
-      "rgdhitPct": 24.613
-     },
-     "behind": [
-      2.42,
-      0.0
-     ],
-     "other": [
-      [
-       60,
-       2,
-       -2.39,
-       0.0
-      ]
-     ]
-    }
-   },
-   "marksmanship": {
-    "19": {
-     "w": {
-      "rangedSpeedRef": 2.17,
-      "hitPct": 8.77,
-      "rangedSpeed": 2.75,
-      "armor": 0.03,
-      "spi": 0.08,
-      "rangedDps": 20.72,
-      "agi": 2.694,
-      "sta": 0.385,
-      "manargn": 0.04,
-      "rgdatkpwr": 1.0,
-      "int": 0.075,
-      "critPct": 7.65,
-      "rgdhitPct": 8.77,
-      "atkpwr": 1.014,
-      "dps": 0.311
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "24": {
-     "w": {
-      "rangedSpeedRef": 2.23,
-      "hitPct": 11.1,
-      "rangedSpeed": 3.63,
-      "armor": 0.026,
-      "spi": 0.68,
-      "rangedDps": 21.72,
-      "agi": 2.657,
-      "sta": 0.462,
-      "manargn": 1.36,
-      "rgdatkpwr": 1.0,
-      "int": 0.485,
-      "critPct": 9.64,
-      "rgdhitPct": 11.1,
-      "atkpwr": 1.007,
-      "dps": 0.326,
-      "ohDps": 0.163
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "29": {
-     "w": {
-      "rangedSpeedRef": 2.42,
-      "hitPct": 13.95,
-      "rangedSpeed": 4.51,
-      "armor": 0.023,
-      "spi": 1.496,
-      "rangedDps": 22.91,
-      "agi": 2.669,
-      "sta": 0.372,
-      "manargn": 1.496,
-      "rgdatkpwr": 1.0,
-      "int": 0.954,
-      "critPct": 12.44,
-      "rgdhitPct": 13.95,
-      "atkpwr": 1.003,
-      "dps": 0.344,
-      "ohDps": 0.172
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "34": {
-     "w": {
-      "rangedSpeedRef": 2.75,
-      "hitPct": 16.659,
-      "rangedSpeed": 5.15,
-      "armor": 0.021,
-      "spi": 1.187,
-      "rangedDps": 23.49,
-      "agi": 2.724,
-      "sta": 0.342,
-      "manargn": 2.328,
-      "rgdatkpwr": 1.0,
-      "int": 0.956,
-      "critPct": 16.01,
-      "rgdhitPct": 16.659,
-      "atkpwr": 1.015,
-      "dps": 0.352,
-      "ohDps": 0.176
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "39": {
-     "w": {
-      "rangedSpeedRef": 2.77,
-      "hitPct": 19.684,
-      "rangedSpeed": 5.39,
-      "armor": 0.017,
-      "spi": 2.042,
-      "rangedDps": 22.85,
-      "agi": 2.722,
-      "sta": 0.364,
-      "manargn": 3.602,
-      "rgdatkpwr": 1.0,
-      "int": 0.933,
-      "critPct": 18.549,
-      "rgdhitPct": 19.684,
-      "atkpwr": 1.021,
-      "dps": 0.343,
-      "ohDps": 0.172
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "44": {
-     "w": {
-      "rangedSpeedRef": 2.52,
-      "hitPct": 22.306,
-      "rangedSpeed": 5.58,
-      "armor": 0.022,
-      "spi": 2.554,
-      "rangedDps": 21.29,
-      "agi": 2.688,
-      "sta": 0.567,
-      "manargn": 4.965,
-      "rgdatkpwr": 1.0,
-      "int": 1.1,
-      "critPct": 22.88,
-      "rgdhitPct": 22.306,
-      "atkpwr": 0.978,
-      "dps": 0.319,
-      "ohDps": 0.16
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "54": {
-     "w": {
-      "rangedSpeedRef": 2.65,
-      "hitPct": 27.951,
-      "rangedSpeed": 6.59,
-      "armor": 0.04,
-      "spi": 2.595,
-      "rangedDps": 21.58,
-      "agi": 2.732,
-      "sta": 0.86,
-      "manargn": 4.942,
-      "rgdatkpwr": 1.002,
-      "int": 1.456,
-      "critPct": 29.957,
-      "rgdhitPct": 27.951,
-      "atkpwr": 0.99,
-      "dps": 0.324,
-      "ohDps": 0.162
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "59": {
-     "w": {
-      "rangedSpeedRef": 3.02,
-      "hitPct": 17.428,
-      "rangedSpeed": 7.09,
-      "armor": 0.033,
-      "spi": 2.68,
-      "rangedDps": 23.41,
-      "agi": 2.821,
-      "sta": 0.851,
-      "manargn": 5.185,
-      "rgdatkpwr": 1.014,
-      "int": 1.231,
-      "critPct": 33.531,
-      "rgdhitPct": 17.428,
-      "atkpwr": 1.01,
-      "dps": 0.351,
-      "ohDps": 0.175
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "60": {
-     "w": {
-      "agi": 2.63,
-      "sta": 1.578,
-      "hitPct": 21.411,
-      "critPct": 33.422,
-      "spi": 1.572,
-      "rgdatkpwr": 1.0,
-      "int": 2.424,
-      "manargn": 2.717,
-      "rangedDps": 17.01,
-      "rangedSpeed": -1.8,
-      "rangedSpeedRef": 2.8,
-      "rgdhitPct": 21.411
-     },
-     "behind": [
-      1.07,
-      0.12
-     ],
-     "other": [
-      [
-       60,
-       2,
-       -1.34,
-       -0.41
-      ]
-     ]
-    }
-   },
-   "survival": {
-    "24": {
-     "w": {
-      "agi": 2.665,
-      "sta": 0.376,
-      "rgdatkpwr": 1.0,
-      "rangedSpeedRef": 2.2,
-      "manargn": 1.2,
-      "spi": 0.6,
-      "critPct": 10.47,
-      "rangedDps": 22.2,
-      "rangedSpeed": 2.8,
-      "armor": 0.025,
-      "hitPct": 10.48,
-      "rgdhitPct": 10.48,
-      "atkpwr": 0.985,
-      "dps": 0.333,
-      "ohDps": 0.167
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "29": {
-     "w": {
-      "agi": 2.679,
-      "sta": 0.45,
-      "rgdatkpwr": 1.0,
-      "rangedSpeedRef": 2.38,
-      "manargn": 1.2,
-      "spi": 0.6,
-      "critPct": 12.96,
-      "rangedDps": 23.3,
-      "rangedSpeed": 3.82,
-      "armor": 0.017,
-      "hitPct": 13.459,
-      "rgdhitPct": 13.459,
-      "atkpwr": 1.002,
-      "dps": 0.349,
-      "ohDps": 0.174
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "34": {
-     "w": {
-      "agi": 2.679,
-      "sta": 0.354,
-      "rgdatkpwr": 1.0,
-      "rangedSpeedRef": 2.7,
-      "manargn": 2.222,
-      "spi": 1.261,
-      "critPct": 15.05,
-      "rangedDps": 23.88,
-      "rangedSpeed": 4.39,
-      "armor": 0.021,
-      "hitPct": 14.807,
-      "rgdhitPct": 14.807,
-      "atkpwr": 1.028,
-      "dps": 0.358,
-      "ohDps": 0.179
-     },
-     "behind": [
-      0.65,
-      0.06
-     ],
-     "other": [
-      [
-       32,
-       2,
-       -0.28,
-       -0.16
-      ]
-     ]
-    },
-    "39": {
-     "w": {
-      "agi": 2.708,
-      "sta": 0.327,
-      "rgdatkpwr": 1.0,
-      "rangedSpeedRef": 2.73,
-      "manargn": 1.923,
-      "spi": 1.078,
-      "int": 0.005,
-      "critPct": 17.696,
-      "rangedDps": 24.17,
-      "rangedSpeed": 4.3,
-      "armor": 0.02,
-      "hitPct": 16.522,
-      "rgdhitPct": 16.522,
-      "atkpwr": 1.005,
-      "dps": 0.363,
-      "ohDps": 0.181
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "44": {
-     "w": {
-      "agi": 2.892,
-      "sta": 0.324,
-      "rgdatkpwr": 1.0,
-      "rangedSpeedRef": 2.5,
-      "manargn": 2.021,
-      "spi": 1.245,
-      "int": 0.028,
-      "critPct": 20.526,
-      "rangedDps": 23.58,
-      "rangedSpeed": 4.35,
-      "armor": 0.014,
-      "hitPct": 20.67,
-      "rgdhitPct": 20.67,
-      "atkpwr": 0.993,
-      "dps": 0.354,
-      "ohDps": 0.177
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "54": {
-     "w": {
-      "agi": 3.182,
-      "sta": 0.442,
-      "rgdatkpwr": 1.005,
-      "rangedSpeedRef": 2.4,
-      "manargn": 3.053,
-      "spi": 1.842,
-      "int": 0.178,
-      "critPct": 27.089,
-      "rangedDps": 23.73,
-      "rangedSpeed": 3.94,
-      "armor": 0.024,
-      "hitPct": 16.926,
-      "rgdhitPct": 16.926,
-      "atkpwr": 1.018,
-      "dps": 0.356,
-      "ohDps": 0.178
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "59": {
-     "w": {
-      "agi": 3.201,
-      "sta": 0.582,
-      "rgdatkpwr": 1.03,
-      "rangedSpeedRef": 2.27,
-      "manargn": 3.253,
-      "spi": 2.022,
-      "int": 0.496,
-      "critPct": 30.384,
-      "rangedDps": 24.47,
-      "rangedSpeed": 4.39,
-      "armor": 0.029,
-      "hitPct": 5.354,
-      "rgdhitPct": 5.354,
-      "atkpwr": 1.028,
-      "dps": 0.367,
-      "ohDps": 0.183
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    },
-    "60": {
-     "w": {
-      "agi": 2.873,
-      "sta": 1.413,
-      "hitPct": 17.901,
-      "critPct": 31.57,
-      "spi": 0.578,
-      "rgdatkpwr": 0.99,
-      "int": 2.662,
-      "manargn": 2.606,
-      "rangedDps": 17.54,
-      "rangedSpeed": -4.44,
-      "rangedSpeedRef": 2.2,
-      "rgdhitPct": 17.901
-     },
-     "behind": [
-      null,
-      null
-     ],
-     "other": []
-    }
-   }
-  },
   "MAGE": {
    "arcane": {
     "19": {
@@ -2514,621 +1834,23 @@
     }
    }
   },
-  "WARLOCK": {
-   "affliction": {
-    "14": {
-     "w": {
-      "spi": 0.191,
-      "shasplpwr": 0.95,
-      "critPct": 0.78,
-      "manargn": 0.41,
-      "rangedDps": 3.31,
-      "splpwr": 1.0,
-      "hitPct": 0.34,
-      "int": 0.099,
-      "spldmg": 1.0,
-      "sta": 0.244,
-      "armor": 0.012,
-      "splcritPct": 0.78
-     },
-     "behind": [
-      1.31,
-      0.15
-     ],
-     "other": [
-      [
-       12,
-       2,
-       0.0,
-       -0.65
-      ]
-     ]
-    },
-    "24": {
-     "w": {
-      "spi": 0.426,
-      "shasplpwr": 0.869,
-      "critPct": 1.38,
-      "manargn": 1.265,
-      "rangedDps": 0.7,
-      "splpwr": 1.066,
-      "hitPct": 0.33,
-      "int": 0.176,
-      "spldmg": 1.066,
-      "sta": 0.353,
-      "armor": 0.016,
-      "splcritPct": 1.38
-     },
-     "behind": [
-      0.72,
-      0.0
-     ],
-     "other": [
-      [
-       22,
-       2,
-       -0.77,
-       0.0
-      ]
-     ]
-    },
-    "39": {
-     "w": {
-      "spi": 0.339,
-      "shasplpwr": 0.933,
-      "critPct": 3.216,
-      "manargn": 1.038,
-      "splpwr": 1.007,
-      "hitPct": 0.519,
-      "int": 0.186,
-      "spldmg": 1.007,
-      "sta": 0.244,
-      "armor": 0.015,
-      "splcritPct": 3.216
-     },
-     "behind": [
-      0.21,
-      0.0
-     ],
-     "other": [
-      [
-       37,
-       1,
-       -0.26,
-       -0.11
-      ]
-     ]
-    },
-    "44": {
-     "w": {
-      "spi": 0.332,
-      "shasplpwr": 0.952,
-      "critPct": 3.302,
-      "manargn": 0.963,
-      "rangedDps": 0.05,
-      "splpwr": 0.988,
-      "hitPct": 0.54,
-      "int": 0.185,
-      "spldmg": 0.988,
-      "sta": 0.234,
-      "armor": 0.015,
-      "splcritPct": 3.302
-     },
-     "behind": [
-      0.25,
-      0.0
-     ],
-     "other": [
-      [
-       42,
-       2,
-       -0.33,
-       -0.05
-      ]
-     ]
-    },
-    "59": {
-     "w": {
-      "spi": 0.51,
-      "shasplpwr": 0.944,
-      "critPct": 6.029,
-      "manargn": 1.266,
-      "rangedDps": 0.17,
-      "splpwr": 0.996,
-      "hitPct": 0.617,
-      "int": 0.178,
-      "spldmg": 0.996,
-      "sta": 0.352,
-      "armor": 0.027,
-      "splcritPct": 6.029
-     },
-     "behind": [
-      0.09,
-      0.06
-     ],
-     "other": [
-      [
-       57,
-       1,
-       -0.34,
-       0.0
-      ]
-     ]
-    }
-   },
-   "demonology": {
-    "14": {
-     "w": {
-      "spi": 0.243,
-      "shasplpwr": 0.95,
-      "critPct": 0.92,
-      "manargn": 0.4,
-      "rangedDps": 3.53,
-      "splpwr": 1.0,
-      "hitPct": 0.88,
-      "int": 0.099,
-      "spldmg": 1.0,
-      "sta": 0.237,
-      "armor": 0.012,
-      "splcritPct": 0.92
-     },
-     "behind": [
-      1.32,
-      0.42
-     ],
-     "other": [
-      [
-       11,
-       1,
-       -3.83,
-       -0.31
-      ],
-      [
-       13,
-       2,
-       -0.07,
-       -0.49
-      ]
-     ]
-    },
-    "19": {
-     "w": {
-      "spi": 0.314,
-      "shasplpwr": 0.94,
-      "critPct": 1.19,
-      "manargn": 0.54,
-      "rangedDps": 2.64,
-      "splpwr": 1.0,
-      "hitPct": 1.16,
-      "int": 0.079,
-      "spldmg": 1.0,
-      "sta": 0.08,
-      "armor": 0.006,
-      "splcritPct": 1.19
-     },
-     "behind": [
-      0.17,
-      0.1
-     ],
-     "other": [
-      [
-       17,
-       1,
-       -0.4,
-       -0.12
-      ]
-     ]
-    },
-    "24": {
-     "w": {
-      "spi": 0.343,
-      "shasplpwr": 0.94,
-      "critPct": 1.6,
-      "manargn": 1.061,
-      "rangedDps": 0.94,
-      "splpwr": 0.991,
-      "hitPct": 1.77,
-      "int": 0.178,
-      "spldmg": 0.991,
-      "sta": 0.282,
-      "armor": 0.015,
-      "splcritPct": 1.6
-     },
-     "behind": [
-      0.19,
-      0.0
-     ],
-     "other": [
-      [
-       22,
-       2,
-       -0.73,
-       0.0
-      ]
-     ]
-    },
-    "34": {
-     "w": {
-      "spi": 0.377,
-      "shasplpwr": 0.917,
-      "critPct": 2.45,
-      "manargn": 1.155,
-      "rangedDps": 0.19,
-      "splpwr": 1.002,
-      "hitPct": 3.14,
-      "int": 0.183,
-      "spldmg": 1.002,
-      "sta": 0.181,
-      "armor": 0.011,
-      "splcritPct": 2.45
-     },
-     "behind": [
-      0.16,
-      0.09
-     ],
-     "other": [
-      [
-       32,
-       2,
-       -0.07,
-       0.0
-      ]
-     ]
-    },
-    "44": {
-     "w": {
-      "spi": 0.443,
-      "shasplpwr": 0.902,
-      "critPct": 4.047,
-      "manargn": 1.321,
-      "rangedDps": 0.03,
-      "splpwr": 1.007,
-      "hitPct": 5.232,
-      "int": 0.213,
-      "spldmg": 1.007,
-      "sta": 0.334,
-      "armor": 0.019,
-      "splcritPct": 4.047
-     },
-     "behind": [
-      0.04,
-      0.0
-     ],
-     "other": [
-      [
-       42,
-       2,
-       0.0,
-       0.0
-      ]
-     ]
-    },
-    "54": {
-     "w": {
-      "spi": 0.46,
-      "shasplpwr": 0.925,
-      "critPct": 6.259,
-      "manargn": 1.135,
-      "rangedDps": 0.83,
-      "splpwr": 1.005,
-      "hitPct": 4.086,
-      "int": 0.216,
-      "spldmg": 1.005,
-      "sta": 0.261,
-      "armor": 0.019,
-      "splcritPct": 6.259
-     },
-     "behind": [
-      0.06,
-      0.04
-     ],
-     "other": [
-      [
-       52,
-       2,
-       -0.1,
-       0.0
-      ]
-     ]
-    },
-    "59": {
-     "w": {
-      "spi": 0.515,
-      "shasplpwr": 0.941,
-      "critPct": 7.905,
-      "manargn": 1.281,
-      "rangedDps": 0.4,
-      "splpwr": 0.989,
-      "hitPct": 5.29,
-      "int": 0.238,
-      "spldmg": 0.989,
-      "sta": 0.413,
-      "armor": 0.025,
-      "splcritPct": 7.905
-     },
-     "behind": [
-      0.37,
-      0.14
-     ],
-     "other": [
-      [
-       57,
-       1,
-       -0.75,
-       -0.38
-      ]
-     ]
-    },
-    "60": {
-     "w": {
-      "splpwr": 0.998,
-      "spldmg": 0.998,
-      "shasplpwr": 0.942,
-      "int": 0.306,
-      "spi": 0.269,
-      "sta": 0.478,
-      "manargn": 0.312,
-      "hitPct": 4.701,
-      "critPct": 10.77,
-      "splcritPct": 10.77
-     },
-     "behind": [
-      0.69,
-      0.0
-     ],
-     "other": [
-      [
-       60,
-       2,
-       -0.69,
-       0.0
-      ]
-     ]
-    }
-   },
-   "destruction": {
-    "14": {
-     "w": {
-      "spi": 0.179,
-      "firsplpwr": 0.16,
-      "shasplpwr": 0.82,
-      "critPct": 1.06,
-      "manargn": 0.59,
-      "rangedDps": 3.6,
-      "splpwr": 1.0,
-      "hitPct": 0.83,
-      "int": 0.113,
-      "spldmg": 1.0,
-      "sta": 0.28,
-      "armor": 0.017,
-      "splcritPct": 1.06
-     },
-     "behind": [
-      1.36,
-      0.21
-     ],
-     "other": [
-      [
-       12,
-       2,
-       0.0,
-       -0.5
-      ]
-     ]
-    },
-    "24": {
-     "w": {
-      "spi": 0.34,
-      "firsplpwr": 0.192,
-      "shasplpwr": 0.721,
-      "critPct": 1.8,
-      "manargn": 1.068,
-      "rangedDps": 0.43,
-      "splpwr": 1.03,
-      "hitPct": 1.88,
-      "int": 0.175,
-      "spldmg": 1.03,
-      "sta": 0.285,
-      "armor": 0.016,
-      "splcritPct": 1.8
-     },
-     "behind": [
-      0.56,
-      0.0
-     ],
-     "other": [
-      [
-       22,
-       2,
-       -0.81,
-       0.0
-      ]
-     ]
-    },
-    "34": {
-     "w": {
-      "spi": 0.475,
-      "firsplpwr": 0.198,
-      "shasplpwr": 0.728,
-      "critPct": 3.28,
-      "manargn": 1.508,
-      "splpwr": 1.003,
-      "hitPct": 3.17,
-      "int": 0.228,
-      "spldmg": 1.003,
-      "sta": 0.191,
-      "armor": 0.016,
-      "splcritPct": 3.28
-     },
-     "behind": [
-      0.37,
-      0.08
-     ],
-     "other": [
-      [
-       32,
-       2,
-       -0.15,
-       0.0
-      ]
-     ]
-    },
-    "39": {
-     "w": {
-      "spi": 0.379,
-      "firsplpwr": 0.345,
-      "shasplpwr": 0.603,
-      "critPct": 4.413,
-      "manargn": 1.139,
-      "splpwr": 1.009,
-      "hitPct": 4.204,
-      "int": 0.222,
-      "spldmg": 1.009,
-      "sta": 0.318,
-      "armor": 0.021,
-      "splcritPct": 4.413
-     },
-     "behind": [
-      0.31,
-      0.03
-     ],
-     "other": [
-      [
-       37,
-       1,
-       -0.64,
-       -0.25
-      ]
-     ]
-    },
-    "44": {
-     "w": {
-      "spi": 0.449,
-      "firsplpwr": 0.334,
-      "shasplpwr": 0.612,
-      "critPct": 4.641,
-      "manargn": 1.294,
-      "splpwr": 1.003,
-      "hitPct": 4.3,
-      "int": 0.227,
-      "spldmg": 1.003,
-      "sta": 0.319,
-      "armor": 0.024,
-      "splcritPct": 4.641
-     },
-     "behind": [
-      0.46,
-      0.0
-     ],
-     "other": [
-      [
-       42,
-       2,
-       -0.59,
-       0.0
-      ]
-     ]
-    },
-    "49": {
-     "w": {
-      "spi": 0.399,
-      "firsplpwr": 0.353,
-      "shasplpwr": 0.588,
-      "critPct": 5.538,
-      "manargn": 1.165,
-      "splpwr": 1.01,
-      "hitPct": 1.098,
-      "int": 0.272,
-      "spldmg": 1.01,
-      "sta": 0.326,
-      "armor": 0.022,
-      "splcritPct": 5.538
-     },
-     "behind": [
-      0.33,
-      0.09
-     ],
-     "other": [
-      [
-       47,
-       1,
-       -0.37,
-       0.0
-      ]
-     ]
-    },
-    "54": {
-     "w": {
-      "spi": 0.467,
-      "firsplpwr": 0.345,
-      "shasplpwr": 0.616,
-      "critPct": 6.585,
-      "manargn": 1.303,
-      "splpwr": 1.005,
-      "hitPct": 0.78,
-      "int": 0.247,
-      "spldmg": 1.005,
-      "sta": 0.425,
-      "armor": 0.027,
-      "splcritPct": 6.585
-     },
-     "behind": [
-      0.38,
-      0.1
-     ],
-     "other": [
-      [
-       52,
-       2,
-       -0.47,
-       -0.4
-      ]
-     ]
-    },
-    "60": {
-     "w": {
-      "splpwr": 1.002,
-      "spldmg": 1.002,
-      "shasplpwr": 0.726,
-      "firsplpwr": 0.233,
-      "int": 0.298,
-      "spi": 0.18,
-      "sta": 0.49,
-      "manargn": 0.251,
-      "hitPct": 4.389,
-      "critPct": 9.291,
-      "splcritPct": 9.291
-     },
-     "behind": [
-      1.73,
-      0.04
-     ],
-     "other": [
-      [
-       60,
-       2,
-       -1.72,
-       -0.04
-      ]
-     ]
-    }
-   }
-  },
   "WARRIOR": {
    "arms": {
     "29": {
      "w": {
       "critPct": 11.88,
-      "spi": 2.324,
+      "spi": 2.568,
       "hitPct": 10.085,
       "dps": 12.86,
       "speedRef": 3.52,
       "agi": 1.624,
-      "armor": 0.068,
-      "sta": 1.204,
+      "armor": 0.071,
+      "sta": 1.021,
       "speed": 2.88,
       "atkpwr": 1.002,
-      "str": 2.003
+      "str": 2.003,
+      "exprtng": 1.12,
+      "healthrgn": 3.051
      },
      "behind": [
       3.97,
@@ -3140,6 +1862,36 @@
        1,
        -1.89,
        0.0
+      ]
+     ],
+     "rival": [
+      [
+       25,
+       1,
+       "sim",
+       -0.27,
+       -0.15
+      ],
+      [
+       28,
+       1,
+       "sim",
+       -0.96,
+       -0.02
+      ],
+      [
+       28,
+       2,
+       "sim",
+       -0.24,
+       -0.12
+      ],
+      [
+       29,
+       1,
+       "sim",
+       -0.92,
+       -0.39
       ]
      ]
     },
@@ -3179,16 +1931,18 @@
     "39": {
      "w": {
       "critPct": 17.479,
-      "spi": 2.449,
-      "hitPct": 20.322,
-      "dps": 12.95,
+      "spi": 2.882,
+      "hitPct": 16.638,
+      "dps": 25.9,
       "speedRef": 2.83,
-      "agi": 1.772,
-      "armor": 0.074,
-      "sta": 1.279,
+      "agi": 2.036,
+      "armor": 0.076,
+      "sta": 1.154,
       "speed": 4.35,
       "atkpwr": 1.033,
-      "str": 2.088
+      "str": 2.088,
+      "exprtng": 2.42,
+      "healthrgn": 3.269
      },
      "behind": [
       1.68,
@@ -3201,21 +1955,46 @@
        -2.65,
        -0.16
       ]
+     ],
+     "rival": [
+      [
+       35,
+       1,
+       "sim",
+       -1.9,
+       -0.03
+      ],
+      [
+       36,
+       2,
+       "sim",
+       -1.69,
+       -0.0
+      ],
+      [
+       39,
+       1,
+       "sim",
+       -0.25,
+       -0.41
+      ]
      ]
     },
     "44": {
      "w": {
       "critPct": 20.817,
-      "spi": 2.603,
-      "hitPct": 22.973,
+      "spi": 3.285,
+      "hitPct": 19.888,
       "dps": 13.6,
       "speedRef": 3.15,
-      "agi": 1.877,
-      "armor": 0.057,
-      "sta": 1.296,
+      "agi": 1.945,
+      "armor": 0.096,
+      "sta": 1.328,
       "speed": 6.33,
-      "atkpwr": 1.015,
-      "str": 2.037
+      "atkpwr": 1.021,
+      "str": 2.037,
+      "exprtng": 3.01,
+      "healthrgn": 3.831
      },
      "behind": [
       3.97,
@@ -3227,6 +2006,29 @@
        2,
        -5.43,
        0.0
+      ]
+     ],
+     "rival": [
+      [
+       40,
+       1,
+       "sim",
+       -0.55,
+       0.0
+      ],
+      [
+       44,
+       1,
+       "rival, improved",
+       -1.78,
+       -1.27
+      ],
+      [
+       44,
+       2,
+       "rival, improved",
+       -1.81,
+       -1.33
       ]
      ]
     },
@@ -3419,14 +2221,16 @@
       "speed": 1.93,
       "ohSpeedRef": 2.3,
       "dps": 8.92,
-      "agi": 1.491,
-      "sta": 1.153,
-      "spi": 2.062,
+      "agi": 1.791,
+      "sta": 1.072,
+      "spi": 2.593,
       "atkpwr": 0.999,
       "critPct": 10.52,
       "hitPct": 10.474,
-      "armor": 0.06,
-      "str": 1.989
+      "armor": 0.084,
+      "str": 1.989,
+      "exprtng": 1.43,
+      "healthrgn": 3.075
      },
      "behind": [
       3.01,
@@ -3446,6 +2250,36 @@
       0.0,
       0.0,
       0.0
+     ],
+     "rival": [
+      [
+       25,
+       1,
+       "sim",
+       -0.39,
+       -0.09
+      ],
+      [
+       28,
+       1,
+       "rival, improved",
+       -0.52,
+       -0.0
+      ],
+      [
+       28,
+       2,
+       "sim",
+       -0.0,
+       -0.29
+      ],
+      [
+       29,
+       1,
+       "sim",
+       -1.58,
+       -0.95
+      ]
      ]
     },
     "34": {
@@ -3487,20 +2321,22 @@
     },
     "39": {
      "w": {
-      "ohDps": 5.967,
+      "ohDps": 4.585,
       "ohSpeed": -1.47,
       "speedRef": 2.25,
       "speed": 2.43,
       "ohSpeedRef": 2.23,
-      "dps": 8.49,
-      "agi": 1.743,
-      "sta": 1.137,
-      "spi": 2.397,
-      "atkpwr": 1.012,
+      "dps": 5.094,
+      "agi": 1.894,
+      "sta": 0.83,
+      "spi": 2.737,
+      "atkpwr": 1.068,
       "critPct": 15.8,
-      "hitPct": 18.341,
-      "armor": 0.092,
-      "str": 2.0
+      "hitPct": 20.596,
+      "armor": 0.098,
+      "str": 2.0,
+      "exprtng": 2.62,
+      "healthrgn": 3.397
      },
      "behind": [
       4.83,
@@ -3520,6 +2356,36 @@
       0.0,
       0.0,
       0.0
+     ],
+     "rival": [
+      [
+       35,
+       1,
+       "sim",
+       -1.73,
+       0.74
+      ],
+      [
+       36,
+       1,
+       "sim",
+       -1.22,
+       0.62
+      ],
+      [
+       36,
+       2,
+       "sim",
+       -0.68,
+       0.73
+      ],
+      [
+       39,
+       1,
+       "sim",
+       -5.09,
+       -0.0
+      ]
      ]
     },
     "44": {
@@ -3669,6 +2535,1220 @@
       0.0,
       0.0
      ]
+    }
+   }
+  },
+  "WARLOCK": {
+   "affliction": {
+    "14": {
+     "w": {
+      "splpwr": 1.0,
+      "spldmg": 1.0,
+      "manargn": 0.32,
+      "sta": 0.24,
+      "rangedDps": 2.93,
+      "hitPct": 0.33,
+      "spi": 0.312,
+      "critPct": 0.77,
+      "shasplpwr": 0.97,
+      "int": 0.091,
+      "splcritPct": 0.77
+     },
+     "behind": [
+      1.39,
+      1.39
+     ],
+     "other": [
+      [
+       12,
+       2,
+       -0.02,
+       0.0
+      ]
+     ]
+    },
+    "24": {
+     "w": {
+      "armor": 0.014,
+      "splpwr": 1.018,
+      "spldmg": 1.018,
+      "manargn": 0.903,
+      "sta": 0.341,
+      "rangedDps": 0.85,
+      "hitPct": 0.16,
+      "spi": 0.278,
+      "critPct": 1.06,
+      "shasplpwr": 0.95,
+      "int": 0.173,
+      "splcritPct": 1.06,
+      "healthrgn": 0.667
+     },
+     "behind": [
+      1.8,
+      0.06
+     ],
+     "other": [
+      [
+       22,
+       2,
+       -0.59,
+       -0.23
+      ]
+     ]
+    },
+    "39": {
+     "w": {
+      "armor": 0.011,
+      "splpwr": 1.013,
+      "spldmg": 1.013,
+      "manargn": 0.757,
+      "sta": 0.193,
+      "hitPct": 0.292,
+      "spi": 0.232,
+      "critPct": 2.525,
+      "shasplpwr": 0.956,
+      "int": 0.161,
+      "splcritPct": 2.525,
+      "healthrgn": 0.417
+     },
+     "behind": [
+      0.06,
+      0.03
+     ],
+     "other": [
+      [
+       37,
+       1,
+       -0.08,
+       -0.05
+      ]
+     ]
+    },
+    "44": {
+     "w": {
+      "armor": 0.01,
+      "splpwr": 1.0,
+      "spldmg": 1.0,
+      "manargn": 0.809,
+      "sta": 0.129,
+      "rangedDps": 0.06,
+      "hitPct": 0.27,
+      "spi": 0.202,
+      "critPct": 2.39,
+      "shasplpwr": 0.902,
+      "int": 0.133,
+      "splcritPct": 2.39,
+      "healthrgn": 0.48
+     },
+     "behind": [
+      0.52,
+      0.0
+     ],
+     "other": [
+      [
+       42,
+       2,
+       -0.33,
+       0.0
+      ]
+     ]
+    },
+    "54": {
+     "w": {
+      "armor": 0.022,
+      "splpwr": 1.006,
+      "spldmg": 1.006,
+      "manargn": 0.682,
+      "sta": 0.196,
+      "rangedDps": 0.47,
+      "hitPct": 0.367,
+      "spi": 0.243,
+      "critPct": 4.58,
+      "shasplpwr": 0.963,
+      "int": 0.187,
+      "splcritPct": 4.58,
+      "healthrgn": 0.843
+     },
+     "behind": [
+      0.72,
+      0.05
+     ],
+     "other": [
+      [
+       52,
+       2,
+       -0.07,
+       -0.05
+      ]
+     ]
+    }
+   },
+   "demonology": {
+    "14": {
+     "w": {
+      "splpwr": 1.0,
+      "spldmg": 1.0,
+      "manargn": 0.37,
+      "sta": 0.24,
+      "rangedDps": 2.85,
+      "hitPct": 0.79,
+      "spi": 0.197,
+      "critPct": 0.79,
+      "shasplpwr": 0.97,
+      "int": 0.041,
+      "splcritPct": 0.79
+     },
+     "behind": [
+      1.25,
+      -0.0
+     ],
+     "other": [
+      [
+       12,
+       2,
+       -0.07,
+       -0.15
+      ]
+     ]
+    },
+    "24": {
+     "w": {
+      "armor": 0.026,
+      "splpwr": 0.962,
+      "spldmg": 0.962,
+      "manargn": 0.84,
+      "sta": 0.349,
+      "rangedDps": 0.84,
+      "hitPct": 1.49,
+      "spi": 0.26,
+      "critPct": 1.13,
+      "shasplpwr": 0.996,
+      "int": 0.177,
+      "splcritPct": 1.13,
+      "healthrgn": 1.218
+     },
+     "behind": [
+      3.48,
+      0.39
+     ],
+     "other": [
+      [
+       22,
+       2,
+       -1.96,
+       -0.1
+      ]
+     ]
+    },
+    "29": {
+     "w": {
+      "armor": 0.009,
+      "splpwr": 1.0,
+      "spldmg": 1.0,
+      "manargn": 0.663,
+      "sta": 0.192,
+      "rangedDps": 0.26,
+      "hitPct": 2.08,
+      "spi": 0.17,
+      "critPct": 1.45,
+      "shasplpwr": 0.95,
+      "int": 0.177,
+      "splcritPct": 1.45,
+      "healthrgn": 0.612
+     },
+     "behind": [
+      0.45,
+      0.16
+     ],
+     "other": [
+      [
+       27,
+       1,
+       -0.63,
+       0.0
+      ]
+     ]
+    },
+    "34": {
+     "w": {
+      "armor": 0.013,
+      "splpwr": 0.995,
+      "spldmg": 0.995,
+      "manargn": 1.185,
+      "sta": 0.232,
+      "rangedDps": 0.69,
+      "hitPct": 2.78,
+      "spi": 0.374,
+      "critPct": 1.94,
+      "shasplpwr": 0.955,
+      "int": 0.206,
+      "splcritPct": 1.94,
+      "healthrgn": 0.555
+     },
+     "behind": [
+      0.28,
+      0.0
+     ],
+     "other": [
+      [
+       32,
+       2,
+       -0.31,
+       0.0
+      ]
+     ]
+    },
+    "39": {
+     "w": {
+      "armor": 0.011,
+      "splpwr": 1.021,
+      "spldmg": 1.021,
+      "manargn": 0.917,
+      "sta": 0.25,
+      "rangedDps": 0.66,
+      "hitPct": 3.586,
+      "spi": 0.311,
+      "critPct": 2.534,
+      "shasplpwr": 0.926,
+      "int": 0.173,
+      "splcritPct": 2.534,
+      "healthrgn": 0.493
+     },
+     "behind": [
+      0.29,
+      0.18
+     ],
+     "other": [
+      [
+       37,
+       1,
+       -0.32,
+       -0.21
+      ]
+     ]
+    },
+    "44": {
+     "w": {
+      "armor": 0.013,
+      "splpwr": 1.004,
+      "spldmg": 1.004,
+      "manargn": 0.932,
+      "sta": 0.277,
+      "rangedDps": 0.5,
+      "hitPct": 3.589,
+      "spi": 0.317,
+      "critPct": 2.964,
+      "shasplpwr": 0.945,
+      "int": 0.175,
+      "splcritPct": 2.964,
+      "healthrgn": 0.55
+     },
+     "behind": [
+      0.37,
+      0.13
+     ],
+     "other": [
+      [
+       42,
+       2,
+       -0.45,
+       -0.01
+      ]
+     ]
+    },
+    "54": {
+     "w": {
+      "armor": 0.021,
+      "splpwr": 1.018,
+      "spldmg": 1.018,
+      "manargn": 0.919,
+      "sta": 0.287,
+      "rangedDps": 1.03,
+      "hitPct": 3.874,
+      "spi": 0.432,
+      "critPct": 5.752,
+      "shasplpwr": 0.929,
+      "int": 0.197,
+      "splcritPct": 5.752,
+      "healthrgn": 0.751
+     },
+     "behind": [
+      0.25,
+      0.11
+     ],
+     "other": [
+      [
+       52,
+       2,
+       -1.17,
+       -0.08
+      ]
+     ]
+    },
+    "59": {
+     "w": {
+      "armor": 0.024,
+      "splpwr": 1.0,
+      "spldmg": 1.0,
+      "manargn": 1.041,
+      "sta": 0.424,
+      "rangedDps": 0.41,
+      "hitPct": 4.614,
+      "spi": 0.418,
+      "critPct": 7.069,
+      "shasplpwr": 0.96,
+      "int": 0.195,
+      "splcritPct": 7.069,
+      "healthrgn": 0.637
+     },
+     "behind": [
+      0.48,
+      0.14
+     ],
+     "other": [
+      [
+       57,
+       1,
+       -0.26,
+       -0.26
+      ]
+     ]
+    },
+    "60": {
+     "w": {
+      "splpwr": 0.999,
+      "spldmg": 0.999,
+      "shasplpwr": 0.971,
+      "int": 0.322,
+      "spi": 0.267,
+      "sta": 0.433,
+      "manargn": 0.325,
+      "hitPct": 4.219,
+      "critPct": 9.982,
+      "splcritPct": 9.982
+     },
+     "behind": [
+      0.82,
+      0.0
+     ],
+     "other": [
+      [
+       60,
+       2,
+       -0.82,
+       0.0
+      ]
+     ]
+    }
+   },
+   "destruction": {
+    "14": {
+     "w": {
+      "splpwr": 1.0,
+      "spldmg": 1.0,
+      "manargn": 0.57,
+      "sta": 0.278,
+      "firsplpwr": 0.15,
+      "rangedDps": 3.34,
+      "hitPct": 0.68,
+      "spi": 0.292,
+      "critPct": 0.86,
+      "shasplpwr": 0.83,
+      "int": 0.081,
+      "splcritPct": 0.86
+     },
+     "behind": [
+      1.16,
+      0.0
+     ],
+     "other": [
+      [
+       12,
+       2,
+       0.0,
+       -0.18
+      ]
+     ]
+    },
+    "24": {
+     "w": {
+      "armor": 0.028,
+      "splpwr": 1.029,
+      "spldmg": 1.029,
+      "manargn": 1.091,
+      "sta": 0.419,
+      "firsplpwr": 0.215,
+      "rangedDps": 0.86,
+      "hitPct": 1.42,
+      "spi": 0.399,
+      "critPct": 1.43,
+      "shasplpwr": 0.746,
+      "int": 0.236,
+      "splcritPct": 1.43,
+      "healthrgn": 1.185
+     },
+     "behind": [
+      2.39,
+      0.07
+     ],
+     "other": [
+      [
+       22,
+       2,
+       -1.38,
+       -0.3
+      ]
+     ]
+    },
+    "29": {
+     "w": {
+      "armor": 0.011,
+      "splpwr": 1.02,
+      "spldmg": 1.02,
+      "manargn": 0.806,
+      "sta": 0.248,
+      "firsplpwr": 0.186,
+      "rangedDps": 0.04,
+      "hitPct": 2.06,
+      "spi": 0.252,
+      "critPct": 2.11,
+      "shasplpwr": 0.775,
+      "int": 0.207,
+      "splcritPct": 2.11,
+      "healthrgn": 0.717
+     },
+     "behind": [
+      0.54,
+      0.28
+     ],
+     "other": [
+      [
+       27,
+       1,
+       -0.6,
+       0.0
+      ]
+     ]
+    },
+    "34": {
+     "w": {
+      "armor": 0.017,
+      "splpwr": 1.017,
+      "spldmg": 1.017,
+      "manargn": 1.413,
+      "sta": 0.333,
+      "firsplpwr": 0.225,
+      "hitPct": 2.75,
+      "spi": 0.437,
+      "critPct": 2.81,
+      "shasplpwr": 0.738,
+      "int": 0.302,
+      "splcritPct": 2.81,
+      "healthrgn": 0.581
+     },
+     "behind": [
+      0.73,
+      0.07
+     ],
+     "other": [
+      [
+       32,
+       2,
+       -0.51,
+       0.0
+      ]
+     ]
+    },
+    "39": {
+     "w": {
+      "armor": 0.016,
+      "splpwr": 1.021,
+      "spldmg": 1.021,
+      "manargn": 1.074,
+      "sta": 0.353,
+      "firsplpwr": 0.363,
+      "hitPct": 4.664,
+      "spi": 0.333,
+      "critPct": 4.229,
+      "shasplpwr": 0.603,
+      "int": 0.235,
+      "splcritPct": 4.229,
+      "healthrgn": 0.405
+     },
+     "behind": [
+      0.31,
+      0.04
+     ],
+     "other": [
+      [
+       37,
+       1,
+       -0.23,
+       -0.06
+      ]
+     ]
+    },
+    "44": {
+     "w": {
+      "armor": 0.016,
+      "splpwr": 1.019,
+      "spldmg": 1.019,
+      "manargn": 1.099,
+      "sta": 0.326,
+      "firsplpwr": 0.344,
+      "hitPct": 5.101,
+      "spi": 0.353,
+      "critPct": 4.567,
+      "shasplpwr": 0.62,
+      "int": 0.217,
+      "splcritPct": 4.567,
+      "healthrgn": 0.499
+     },
+     "behind": [
+      0.35,
+      0.05
+     ],
+     "other": [
+      [
+       42,
+       2,
+       -0.28,
+       0.0
+      ]
+     ]
+    },
+    "49": {
+     "w": {
+      "armor": 0.016,
+      "splpwr": 1.012,
+      "spldmg": 1.012,
+      "manargn": 1.12,
+      "sta": 0.356,
+      "firsplpwr": 0.351,
+      "hitPct": 0.289,
+      "spi": 0.345,
+      "critPct": 5.102,
+      "shasplpwr": 0.618,
+      "int": 0.244,
+      "splcritPct": 5.102,
+      "healthrgn": 0.424
+     },
+     "behind": [
+      0.17,
+      0.0
+     ],
+     "other": [
+      [
+       47,
+       1,
+       -0.24,
+       0.0
+      ]
+     ]
+    },
+    "54": {
+     "w": {
+      "armor": 0.015,
+      "splpwr": 0.998,
+      "spldmg": 0.998,
+      "manargn": 0.955,
+      "sta": 0.314,
+      "firsplpwr": 0.326,
+      "hitPct": 0.452,
+      "spi": 0.326,
+      "critPct": 5.512,
+      "shasplpwr": 0.649,
+      "int": 0.207,
+      "splcritPct": 5.512,
+      "healthrgn": 0.578
+     },
+     "behind": [
+      0.25,
+      0.07
+     ],
+     "other": [
+      [
+       52,
+       2,
+       -0.35,
+       -0.09
+      ]
+     ]
+    },
+    "59": {
+     "w": {
+      "armor": 0.026,
+      "splpwr": 0.998,
+      "spldmg": 0.998,
+      "manargn": 1.121,
+      "sta": 0.47,
+      "firsplpwr": 0.321,
+      "hitPct": 0.262,
+      "spi": 0.419,
+      "critPct": 6.735,
+      "shasplpwr": 0.651,
+      "int": 0.219,
+      "splcritPct": 6.735,
+      "healthrgn": 0.518
+     },
+     "behind": [
+      0.41,
+      0.15
+     ],
+     "other": [
+      [
+       57,
+       1,
+       -0.12,
+       -0.08
+      ]
+     ]
+    },
+    "60": {
+     "w": {
+      "splpwr": 0.999,
+      "spldmg": 0.999,
+      "shasplpwr": 0.74,
+      "firsplpwr": 0.236,
+      "int": 0.33,
+      "spi": 0.155,
+      "sta": 0.452,
+      "manargn": 0.215,
+      "hitPct": 4.237,
+      "critPct": 9.021,
+      "splcritPct": 9.021
+     },
+     "behind": [
+      0.45,
+      0.1
+     ],
+     "other": [
+      [
+       60,
+       2,
+       -0.47,
+       -0.12
+      ]
+     ]
+    }
+   }
+  },
+  "HUNTER": {
+   "beastmastery": {
+    "14": {
+     "w": {
+      "critPct": 5.11,
+      "manargn": 0.45,
+      "rangedSpeed": 0.93,
+      "rangedDps": 21.66,
+      "armor": 0.011,
+      "hitPct": 5.35,
+      "rgdatkpwr": 1.0,
+      "int": 0.003,
+      "spi": 0.92,
+      "rangedSpeedRef": 2.12,
+      "agi": 2.57,
+      "sta": 0.666,
+      "rgdhitPct": 5.35,
+      "atkpwr": 1.0,
+      "dps": 0.325,
+      "exprtng": 0.89
+     },
+     "behind": [
+      0.4,
+      0.19
+     ],
+     "other": [
+      [
+       12,
+       2,
+       -0.58,
+       -0.2
+      ]
+     ]
+    },
+    "24": {
+     "w": {
+      "critPct": 7.74,
+      "manargn": 1.997,
+      "rangedSpeed": 1.46,
+      "rangedDps": 22.8,
+      "armor": 0.022,
+      "hitPct": 8.28,
+      "rgdatkpwr": 1.0,
+      "int": 0.077,
+      "spi": 1.428,
+      "rangedSpeedRef": 2.2,
+      "agi": 2.496,
+      "sta": 0.861,
+      "rgdhitPct": 8.28,
+      "atkpwr": 0.984,
+      "dps": 0.342,
+      "ohDps": 0.171,
+      "exprtng": 1.35
+     },
+     "behind": [
+      0.33,
+      0.36
+     ],
+     "other": [
+      [
+       22,
+       2,
+       -0.56,
+       0.0
+      ]
+     ]
+    },
+    "39": {
+     "w": {
+      "critPct": 15.316,
+      "manargn": 3.863,
+      "rangedSpeed": 3.77,
+      "rangedDps": 20.75,
+      "armor": 0.019,
+      "hitPct": 15.255,
+      "rgdatkpwr": 1.0,
+      "int": 0.52,
+      "spi": 1.958,
+      "rangedSpeedRef": 2.73,
+      "agi": 2.534,
+      "sta": 0.516,
+      "rgdhitPct": 15.255,
+      "atkpwr": 0.989,
+      "dps": 0.311,
+      "ohDps": 0.155,
+      "exprtng": 2.71
+     }
+    },
+    "59": {
+     "w": {
+      "critPct": 24.907,
+      "manargn": 5.168,
+      "rangedSpeed": 6.0,
+      "rangedDps": 18.5,
+      "armor": 0.025,
+      "hitPct": 9.557,
+      "rgdatkpwr": 0.992,
+      "int": 1.485,
+      "spi": 2.245,
+      "rangedSpeedRef": 3.02,
+      "agi": 2.561,
+      "sta": 0.816,
+      "rgdhitPct": 9.557,
+      "atkpwr": 1.004,
+      "dps": 0.277,
+      "ohDps": 0.139,
+      "exprtng": 1.353
+     }
+    },
+    "60": {
+     "w": {
+      "agi": 2.593,
+      "sta": 1.31,
+      "hitPct": 19.763,
+      "critPct": 31.124,
+      "spi": 0.675,
+      "rgdatkpwr": 0.983,
+      "int": 2.47,
+      "manargn": 2.054,
+      "rangedDps": 16.75,
+      "rangedSpeed": -3.12,
+      "rangedSpeedRef": 2.8,
+      "rgdhitPct": 19.763,
+      "atkpwr": 0.983,
+      "dps": 0.251,
+      "ohDps": 0.126,
+      "exprtng": 0.952
+     }
+    },
+    "54": {
+     "w": {
+      "critPct": 21.985,
+      "manargn": 4.899,
+      "rangedSpeed": 5.64,
+      "rangedDps": 17.89,
+      "armor": 0.025,
+      "hitPct": 22.635,
+      "rgdatkpwr": 0.999,
+      "int": 1.302,
+      "spi": 2.117,
+      "rangedSpeedRef": 2.67,
+      "agi": 2.558,
+      "sta": 0.637,
+      "rgdhitPct": 22.635,
+      "atkpwr": 1.006,
+      "dps": 0.268,
+      "ohDps": 0.134,
+      "exprtng": 2.916
+     }
+    }
+   },
+   "marksmanship": {
+    "14": {
+     "w": {
+      "manargn": 0.53,
+      "armor": 0.02,
+      "rangedSpeed": 1.73,
+      "critPct": 4.53,
+      "int": 0.005,
+      "rgdatkpwr": 1.0,
+      "sta": 0.463,
+      "rangedDps": 21.08,
+      "hitPct": 5.35,
+      "spi": 1.08,
+      "agi": 2.53,
+      "rangedSpeedRef": 2.12,
+      "rgdhitPct": 5.35,
+      "atkpwr": 1.0,
+      "dps": 0.316,
+      "exprtng": 0.85
+     },
+     "behind": [
+      0.46,
+      0.0
+     ],
+     "other": [
+      [
+       12,
+       2,
+       -0.58,
+       -0.19
+      ]
+     ]
+    },
+    "24": {
+     "w": {
+      "manargn": 1.978,
+      "armor": 0.009,
+      "rangedSpeed": 2.76,
+      "critPct": 6.92,
+      "int": 0.534,
+      "rgdatkpwr": 1.0,
+      "sta": 0.303,
+      "rangedDps": 20.62,
+      "hitPct": 7.74,
+      "spi": 1.562,
+      "agi": 2.472,
+      "rangedSpeedRef": 2.23,
+      "rgdhitPct": 7.74,
+      "atkpwr": 0.995,
+      "dps": 0.309,
+      "ohDps": 0.154,
+      "exprtng": 1.2
+     },
+     "behind": [
+      0.4,
+      0.36
+     ],
+     "other": [
+      [
+       22,
+       2,
+       -0.21,
+       -0.21
+      ]
+     ]
+    },
+    "29": {
+     "w": {
+      "manargn": 2.692,
+      "armor": 0.019,
+      "rangedSpeed": 3.67,
+      "critPct": 9.19,
+      "int": 1.196,
+      "rgdatkpwr": 1.0,
+      "sta": 0.566,
+      "rangedDps": 20.77,
+      "hitPct": 9.369,
+      "spi": 1.336,
+      "agi": 2.487,
+      "rangedSpeedRef": 2.42,
+      "rgdhitPct": 9.369,
+      "atkpwr": 1.006,
+      "dps": 0.312,
+      "ohDps": 0.156,
+      "exprtng": 1.49
+     }
+    },
+    "34": {
+     "w": {
+      "manargn": 3.772,
+      "armor": 0.016,
+      "critPct": 12.28,
+      "rangedSpeed": 4.2,
+      "int": 1.185,
+      "rgdatkpwr": 1.0,
+      "sta": 0.528,
+      "rangedDps": 20.88,
+      "hitPct": 12.969,
+      "spi": 1.615,
+      "agi": 2.549,
+      "rangedSpeedRef": 2.75,
+      "rgdhitPct": 12.969,
+      "atkpwr": 0.974,
+      "dps": 0.313,
+      "ohDps": 0.157,
+      "exprtng": 1.66
+     }
+    },
+    "39": {
+     "w": {
+      "manargn": 4.343,
+      "armor": 0.024,
+      "critPct": 15.541,
+      "rangedSpeed": 4.89,
+      "int": 1.434,
+      "rgdatkpwr": 1.0,
+      "sta": 0.502,
+      "rangedDps": 19.8,
+      "hitPct": 14.202,
+      "spi": 1.683,
+      "agi": 2.58,
+      "rangedSpeedRef": 2.77,
+      "rgdhitPct": 14.202,
+      "atkpwr": 1.001,
+      "dps": 0.297,
+      "ohDps": 0.148,
+      "exprtng": 1.78
+     }
+    },
+    "44": {
+     "w": {
+      "manargn": 4.528,
+      "armor": 0.021,
+      "critPct": 18.437,
+      "rangedSpeed": 5.78,
+      "int": 1.433,
+      "rgdatkpwr": 1.0,
+      "sta": 0.48,
+      "rangedDps": 18.61,
+      "hitPct": 16.483,
+      "spi": 1.691,
+      "agi": 2.585,
+      "rangedSpeedRef": 2.52,
+      "rgdhitPct": 16.483,
+      "atkpwr": 0.986,
+      "dps": 0.279,
+      "ohDps": 0.14,
+      "exprtng": 1.72
+     }
+    },
+    "49": {
+     "w": {
+      "manargn": 4.381,
+      "armor": 0.018,
+      "critPct": 21.689,
+      "rangedSpeed": 6.62,
+      "int": 1.603,
+      "rgdatkpwr": 1.0,
+      "sta": 0.385,
+      "rangedDps": 18.53,
+      "hitPct": 19.325,
+      "spi": 1.548,
+      "agi": 2.566,
+      "rangedSpeedRef": 2.42,
+      "rgdhitPct": 19.325,
+      "atkpwr": 0.986,
+      "dps": 0.278,
+      "ohDps": 0.139,
+      "exprtng": 1.84
+     }
+    },
+    "54": {
+     "w": {
+      "manargn": 4.675,
+      "armor": 0.026,
+      "rangedSpeed": 7.44,
+      "critPct": 24.081,
+      "int": 1.637,
+      "rgdatkpwr": 0.978,
+      "sta": 0.639,
+      "rangedDps": 19.01,
+      "hitPct": 19.393,
+      "spi": 1.679,
+      "agi": 2.562,
+      "rangedSpeedRef": 2.65,
+      "rgdhitPct": 19.393,
+      "atkpwr": 0.984,
+      "dps": 0.285,
+      "ohDps": 0.142,
+      "exprtng": 1.438
+     }
+    },
+    "59": {
+     "w": {
+      "manargn": 5.516,
+      "armor": 0.02,
+      "rangedSpeed": 7.77,
+      "critPct": 26.732,
+      "int": 1.556,
+      "rgdatkpwr": 0.986,
+      "sta": 0.598,
+      "rangedDps": 19.74,
+      "hitPct": 13.306,
+      "spi": 1.984,
+      "agi": 2.583,
+      "rangedSpeedRef": 3.02,
+      "rgdhitPct": 13.306,
+      "atkpwr": 0.979,
+      "dps": 0.296,
+      "ohDps": 0.148,
+      "exprtng": 1.052
+     }
+    }
+   },
+   "survival": {
+    "14": {
+     "w": {
+      "rgdatkpwr": 1.0,
+      "int": 0.01,
+      "agi": 2.57,
+      "sta": 0.343,
+      "critPct": 5.06,
+      "rangedSpeedRef": 2.12,
+      "armor": 0.024,
+      "rangedSpeed": 1.7,
+      "hitPct": 5.43,
+      "spi": 0.886,
+      "rangedDps": 21.25,
+      "manargn": 0.55,
+      "rgdhitPct": 5.43,
+      "atkpwr": 1.477,
+      "dps": 0.319,
+      "exprtng": 0.91
+     },
+     "behind": [
+      0.44,
+      0.0
+     ],
+     "other": [
+      [
+       12,
+       2,
+       -0.59,
+       -0.2
+      ]
+     ]
+    },
+    "39": {
+     "w": {
+      "rgdatkpwr": 1.0,
+      "int": 0.502,
+      "agi": 2.556,
+      "sta": 0.383,
+      "critPct": 13.792,
+      "rangedSpeedRef": 2.73,
+      "armor": 0.015,
+      "rangedSpeed": 4.71,
+      "hitPct": 11.988,
+      "spi": 1.385,
+      "rangedDps": 20.55,
+      "manargn": 3.464,
+      "rgdhitPct": 11.988,
+      "atkpwr": 1.011,
+      "dps": 0.308,
+      "ohDps": 0.154,
+      "exprtng": 2.08
+     },
+     "behind": [
+      0.3,
+      0.15
+     ],
+     "other": [
+      [
+       37,
+       1,
+       -0.66,
+       -0.14
+      ]
+     ]
+    },
+    "49": {
+     "w": {
+      "rgdatkpwr": 1.0,
+      "int": 0.814,
+      "agi": 2.94,
+      "sta": 0.5,
+      "critPct": 18.03,
+      "rangedSpeedRef": 2.42,
+      "armor": 0.02,
+      "rangedSpeed": 5.03,
+      "hitPct": 15.616,
+      "spi": 0.916,
+      "rangedDps": 18.66,
+      "manargn": 4.373,
+      "rgdhitPct": 15.616,
+      "atkpwr": 0.949,
+      "dps": 0.28,
+      "ohDps": 0.14,
+      "exprtng": 2.4
+     },
+     "behind": [
+      0.48,
+      0.0
+     ],
+     "other": [
+      [
+       47,
+       1,
+       -0.16,
+       -0.16
+      ]
+     ]
+    },
+    "59": {
+     "w": {
+      "rgdatkpwr": 1.061,
+      "int": 1.04,
+      "agi": 2.975,
+      "sta": 0.683,
+      "critPct": 24.893,
+      "rangedSpeedRef": 2.27,
+      "armor": 0.023,
+      "rangedSpeed": 5.66,
+      "hitPct": 5.92,
+      "spi": 2.151,
+      "rangedDps": 18.49,
+      "manargn": 5.872,
+      "rgdhitPct": 5.92,
+      "atkpwr": 1.063,
+      "dps": 0.277,
+      "ohDps": 0.139,
+      "exprtng": 1.359
+     },
+     "behind": [
+      1.51,
+      0.2
+     ],
+     "other": [
+      [
+       57,
+       1,
+       -0.82,
+       0.0
+      ]
+     ]
+    },
+    "60": {
+     "w": {
+      "agi": 2.768,
+      "sta": 1.348,
+      "hitPct": 14.172,
+      "critPct": 27.003,
+      "spi": 0.641,
+      "rgdatkpwr": 0.974,
+      "int": 2.784,
+      "manargn": 2.881,
+      "rangedDps": 18.37,
+      "rangedSpeed": -4.61,
+      "rangedSpeedRef": 2.2,
+      "rgdhitPct": 14.172,
+      "atkpwr": 0.974,
+      "dps": 0.276,
+      "ohDps": 0.138,
+      "exprtng": 0.986
+     }
     }
    }
   }

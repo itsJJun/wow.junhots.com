@@ -6,6 +6,7 @@ WM = os.path.dirname(os.path.abspath(__file__))
 ENG = os.environ.get('MSE_ENGINE', '')
 WAND = {'MAGE', 'PRIEST', 'WARLOCK'}
 TUNED = os.path.join(WM, 'tuned.json')
+EFFECTS = os.path.join(WM, 'effects.json')
 SPEED = {'speed', 'ohSpeed', 'rangedSpeed'}   # weapon speed weights can be below 0 (faster is better)
 
 def aliases(st):
@@ -36,7 +37,7 @@ def collect():
             'build': man.get('client_build', ''),
             'model': 'leveling: kills per hour (damage), dungeon pulls per hour (tanks, healers)'}
     if os.path.exists(TUNED): meta['tuned'] = json.load(open(TUNED))['date']
-    return {'meta': meta, 'W': hold(tuned(W))}
+    return {'meta': meta, 'W': effects(hold(tuned(W)))}
 
 def tuned(W):
     """tuned.json: brackets whose weights were tuned on whole sets of gear in the sim (tune.py, learn.py, tuned.py) stand in
@@ -45,6 +46,19 @@ def tuned(W):
     for cls, specs in json.load(open(TUNED))['W'].items():
         for spec, t in specs.items():
             if spec in W.get(cls, {}): W[cls][spec]['b'] = [[up, dict(t[str(up)]['w']) if str(up) in t else st] for up, st in W[cls][spec]['b']]
+    return W
+
+def effects(W):
+    """effects.json: what an item's effect is worth to a spec (effects.py, effects_in.py), as fx and fo (off hand) in each bracket,
+    and the stats only extra.py measures."""
+    if not os.path.exists(EFFECTS): return W
+    E = json.load(open(EFFECTS))['W']
+    for cls, specs in W.items():
+        for spec, x in specs.items():
+            for up, st in x['b']:
+                e = dict(E.get(cls, {}).get(spec, {}).get(str(up), {}))
+                for k in ('fx', 'fo', 'exprtng', 'healthrgn'): st.pop(k, None)
+                st.update(e.pop('x', {})); st.update(e)
     return W
 
 def hold(W):

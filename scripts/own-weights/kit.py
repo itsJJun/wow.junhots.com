@@ -10,7 +10,8 @@ SLOTS = {1: 'head', 2: 'neck', 3: 'shoulder', 16: 'back', 5: 'chest', 20: 'chest
 CLASS_ID = {'WARRIOR': 1, 'PALADIN': 2, 'HUNTER': 3, 'ROGUE': 4, 'PRIEST': 5, 'SHAMAN': 7, 'MAGE': 8, 'WARLOCK': 9, 'DRUID': 11}
 KEYMAP = {'splpwr': 'sp', 'spldmg': 'sp', 'shasplpwr': 'shadow', 'firsplpwr': 'fire', 'frosplpwr': 'frost', 'arcsplpwr': 'arcane',
           'natsplpwr': 'nature', 'holsplpwr': 'holy', 'sta': 'sta', 'int': 'int', 'spi': 'spi', 'str': 'str', 'agi': 'agi',
-          'atkpwr': 'ap', 'rgdatkpwr': 'rap', 'armor': 'armor', 'manargn': 'mp5', 'hitPct': 'hitP', 'critPct': 'critP', 'splheal': 'heal'}
+          'atkpwr': 'ap', 'rgdatkpwr': 'rap', 'armor': 'armor', 'manargn': 'mp5', 'hitPct': 'hitP', 'critPct': 'critP', 'splheal': 'heal',
+          'exprtng': 'exp', 'healthrgn': 'hp5'}
 
 def eff(x):
     """Level a player wears an item from: its required level, or (none set, common on quest rewards) item level - 4."""

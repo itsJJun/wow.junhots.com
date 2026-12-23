@@ -33,3 +33,9 @@ Hunters' brackets in `tuned.json` have no `behind` and `other` yet (23 December:
 
 ## Taking new weights
 The site and jj Gear name the same picks, and jj Gear only gets new weights with a release. So the daily job never changes the site: it keeps the new weights on the branch `own-weights/update` (own_weights.json alone) and opens the issue "Stat weights: ready for the next jj Gear release", which says whose picks change (`picks_changed.py`) and whether they look sane (`sane.py`). The next jj Gear release runs `scripts/own-weights/take.sh`: the site's data, the jj Gear download and the jj Guide download change in one PR. The job closes the issue and deletes the branch once main has the weights.
+
+## A pet's damage, once
+The engine's own `dps` for a player already holds the pets' damage. Up to 23 Dec 2026 `gen.py` and `lvl.py` added the pets once more: Hunters, Warlocks and anything that summons (Dragon's Call's whelp) were scored with it twice. `boss.py own_and_pet()` is now the one place that reads both numbers; `check_weights.py` (rule 15) fails when a script reads them any other way, and `check_judge.py` adds up every fight's parts for each damage spec.
+
+## When a known list is faster
+`rival.py ROWS.json CLASS:spec ...` learns a bracket again from a list that beat ours (FLB's, or our last one), taken from the rows of the comparison, and keeps the result only when it is faster at the tested levels. `tuned.py` merges its `rival_*.json` files.
