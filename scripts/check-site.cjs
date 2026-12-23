@@ -4744,13 +4744,14 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
         const last = T.map(t => { const c = [...t.children], y = c[c.length - 1].getBoundingClientRect().top; return c.filter(e => e.getBoundingClientRect().top === y).length; });
         return { scene: q('.ws-scene-art').style.backgroundImage, motes: document.querySelectorAll('.ws-motes i').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
           left: ['.ws-pn', '.ws-tools', '.ws-start'].map(x => L(q(x))), top: L(q('.ws-h')), right: ['.ws-now', '.ws-tools'].map(x => R(q(x))), two: [L(q('.ws-now')), L(T[0].children[1])], three: [L(T[1].children[1]), L(document.querySelectorAll('.ws-start .ws-card')[1]) + 12], ends: [B(q('.ws-pn')), B(q('.ws-now'))], last,
+          names: ['.ws-pn', '.ws-now'].map(x => L([...q(x).querySelectorAll('.ws-pnr b, .ws-nr b')].find(e => e.offsetWidth)) - L(q(x))),   // (both lists' names start equally far in, on phones too)
           beside: L(q('.ws-now')) > L(q('.ws-pn')) + 9, heads: ['.ws-pn', '.ws-now'].map(x => Math.round(q(x + ' .ws-pnh').getBoundingClientRect().height)), rows: T.map(t => { const y = {}; for (const e of t.children) { const k = Math.round(e.getBoundingClientRect().top); y[k] = (y[k] || 0) + 1; } return new Set(Object.values(y)).size; }),
           cut: [...document.querySelectorAll('.ws-tc b, .ws-tc small, .ws-tc em, .ws-pnr b')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), title: q('.ws-h').textContent, chg: !!q('.ws-lead .ws-chg') }; });
       const same = v => v.every(x => Math.abs(x - v[0]) <= 1);
       s.h === 'Prices on the move' && !s.old && s.r.join('|') === 'Test 5 +60%|Test 1 −40%|Test 7 +30%|Test 2 +25%|Test 8 −15%|Test 3 +12%' && /paladin-retribution/.test(a.scene) && a.motes <= 14 && !a.wide
         ? ok('alive', '/', `${w}px: picked class's scene, the six that moved most (${s.r.join(', ')})`) : fail('alive', '/', `${w}px: ${JSON.stringify({ s, a })}`);
       // beside each other: both lists start and end together, on the cards' lines; ten cards are five a row only where the words fit
-      same([a.top, ...a.left]) && same(a.right) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
+      same([a.top, ...a.left]) && same(a.right) && same(a.names) && same(a.heads) && a.rows.every(n => n === 1) && !a.cut.length && a.beside === (w >= 1280) && (!a.beside || (same(a.two) && same(a.ends))) && (w < 1440 || same(a.three))
         ? ok('alive', '/', `${w}px: title, columns and cards share their edges, both headings one height, full rows, no cut words`) : fail('alive', '/', `${w}px, not aligned: ${JSON.stringify(a)}`);
       if (w === 1280) {
         await pg.click('.ws-lead .ws-chg'); const b = await pg.evaluate(() => [document.querySelector('.ws-h').textContent, (document.querySelector('.ws-pick:not([hidden]) [data-l]') || {}).value, !!document.querySelector('.ws-chg')]);

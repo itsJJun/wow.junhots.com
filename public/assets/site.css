@@ -969,7 +969,7 @@ html.ws-site .ws-top .ws-pcs button[role="radio"][data-c] { background: none !im
 .ws-nsp circle { fill: #b5a88e; } .ws-nsp.dn path { stroke: #5f9e4f; } .ws-nsp.dn circle { fill: #7fd36a; } .ws-nsp.up path { stroke: #a8743f; } .ws-nsp.up circle { fill: #e8a35c; }
 html.ws-site[data-theme="light"] .ws-nvs.dn { color: #237431; } html.ws-site[data-theme="light"] .ws-nvs.up { color: #9c4a14; } html.ws-site[data-theme="light"] .ws-pnh .ws-nage.old { color: #96590a; }
 html.ws-site[data-theme="light"] .ws-nsp.dn path { stroke: #2d8a3e; } html.ws-site[data-theme="light"] .ws-nsp.dn circle { fill: #2d8a3e; } html.ws-site[data-theme="light"] .ws-nsp.up path { stroke: #b4561a; } html.ws-site[data-theme="light"] .ws-nsp.up circle { fill: #b4561a; }
-@media (max-width: 480px) { .ws-nr { grid-template-columns: 28px minmax(0, 1fr) auto 50px; gap: 0 8px; } .ws-nr .ws-nsp { display: none; } }
+@media (max-width: 480px) { .ws-nr { grid-template-columns: 32px minmax(0, 1fr) auto 50px; gap: 0 8px; } .ws-nr .ws-nsp { display: none; } }
 
 .ws-nrows { min-height: 252px; }   /* room for the six rows while they load */
 /* one heading style on Home (designer 22 Dec): the line under it, right across */
