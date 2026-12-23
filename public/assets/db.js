@@ -215,7 +215,7 @@
   }
   function findBox(ph) { return '<label class="hq-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" placeholder="' + (ph || (KIND === 'item' ? 'Find any item' : 'Find any recipe')) + '" autocomplete="off" aria-label="' + (KIND === 'item' ? 'Find any item' : 'Find any recipe') + '"><span class="hq-res" hidden></span></label>'; }
   function resRow(x) {
-    var meta = KIND === 'item' ? (x.il ? 'Item level\u00a0' + x.il : '') : (PROF[x.p] || '') + (x.le ? ' about ' : ' ') + x.sk;
+    var meta = KIND === 'item' ? (x.il ? 'Item\u00a0level\u00a0' + x.il : '') : (PROF[x.p] || '') + (x.le ? ' about ' : ' ') + x.sk;
     return '<a href="/' + KIND + '/' + x.id + '/' + x.sl + '" class="hd-rr">' + ic(x.ic, 'hd-ic s', x.q) + '<b class="q' + x.q + 't">' + esc(x.n) + '</b><i>' + esc(meta) + '</i></a>';
   }
   function wireFind() {
@@ -618,8 +618,8 @@
   }
   function itemPage(x) {
     var cn = x.cn && x.ty && x.cn !== x.ty ? esc(x.ty) + ' <i>·</i> ' + esc(x.cn) : esc(x.ty || x.cn || '');
-    var meta = [cn, x.il ? 'Item level ' + x.il : '', x.rl > 1 ? (window.WSLV && WSLV.me() && x.rl > WSLV.me() ? '<span class="qc-red" title="Above your level (' + WSLV.me() + ')">Needs level ' + x.rl + '</span>' : 'Needs level ' + x.rl) : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
-    var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4;   // (binds when picked up: no price, the upgrade takes the right side)
+    var meta = [cn, x.il ? 'Item\u00a0level\u00a0' + x.il : '', x.rl > 1 ? (window.WSLV && WSLV.me() && x.rl > WSLV.me() ? '<span class="qc-red" title="Above your level (' + WSLV.me() + ')">Needs\u00a0level\u00a0' + x.rl + '</span>' : 'Needs\u00a0level\u00a0' + x.rl) : '', x.stk ? 'Stacks to ' + x.stk : ''].filter(Boolean).join(' <i>·</i> ');
+    var src = sources(x), use = uses(x), bop = x.bd === 1 || x.bd === 4;   // (binds when picked up: no price. The verdict on it is the first card at the right on every page: designer 22 Dec)
     var h = '<div class="hq hd">' +
       '<div class="hq-crumb"><a class="hq-cr" href="/item/">Items</a> / <a class="hq-cr" href="/item/?c=' + x.c + '">' + esc(x.cn || '') + '</a></div>' +
       '<header class="ws-ph hq-head hq-one"><span class="hd-sq q' + x.q + '">' + ic(x.ic, 'hd-cimg') + '</span><div><h1 class="q' + x.q + 't">' + esc(x.n) + '</h1>' +

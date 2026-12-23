@@ -954,12 +954,12 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       });
       (f.pl || []).forEach(function (p) { h.push('<span class="dgm-pl" style="left:' + p[0] * 100 + '%;top:' + p[1] * 100 + '%">' + esc(p[2]) + '</span>'); });
       h.push('</div>' + (f.nt ? '<p class="dgm-nt">' + esc(f.nt) + '</p>' : ''));
-      el.innerHTML = h.join(''); label(); names();
+      el.innerHTML = h.join(''); names();
     }
-    // names of places: each stays inside the map and off the others (a little to the side when two meet; no room at all: that one is left out)
+    // names of places: each stays inside the map and off the others and the boss numbers and the picked boss's name (a little to the side when two meet; no room at all: that one is left out)
     function names() {
       var m = el.querySelector('.dgm-map'), W = m && m.clientWidth, H = m && m.clientHeight; if (!W) return;
-      var done = [].map.call(m.querySelectorAll('.dgm-in'), function (e) { return [parseFloat(e.style.left) * W / 100, parseFloat(e.style.top) * H / 100, e.offsetWidth + 6, e.offsetHeight + 4]; });
+      var done = [].map.call(m.querySelectorAll('.dgm-in, .dgm-pin'), function (e) { return [parseFloat(e.style.left) * W / 100, parseFloat(e.style.top) * H / 100, e.offsetWidth + 6, e.offsetHeight + 4]; }), picked = label(); if (picked) done.push(picked);
       [].forEach.call(m.querySelectorAll('.dgm-pl'), function (q) {
         q.style.visibility = '';
         var w = q.offsetWidth + 6, h = q.offsetHeight + 2, x0 = parseFloat(q.style.left) * W / 100, y0 = parseFloat(q.style.top) * H / 100, x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x0));
@@ -976,9 +976,14 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var m = el.querySelector('.dgm-map'), p = m && m.querySelector('.dgm-pin.sel'); if (!p || !m.clientWidth) return;
       var W = m.clientWidth, H = m.clientHeight, a = getComputedStyle(p, '::after'), w = parseFloat(a.width) + 14, h = parseFloat(a.height) + 6, at = function (q) { return [parseFloat(q.style.left) * W / 100, parseFloat(q.style.top) * H / 100]; };
       if (!(w > 14)) return;
-      var c = at(p), half = p.offsetHeight / 2, x = Math.max(4 + w / 2, Math.min(W - 4 - w / 2, c[0])), others = [].slice.call(m.querySelectorAll('.dgm-pin')).filter(function (q) { return q !== p; }).map(at);
-      var hits = function (top) { return (top < 0 || top + h > H ? 9 : 0) + others.filter(function (o) { return Math.abs(o[0] - x) < w / 2 + half && o[1] > top - half && o[1] < top + h + half; }).length; };
-      p.style.setProperty('--dx', (x - c[0]) + 'px'); p.classList.toggle('lb', hits(c[1] + half + 5) < hits(c[1] - half - 5 - h));
+      var c = at(p), half = p.offsetHeight / 2, others = [].slice.call(m.querySelectorAll('.dgm-pin, .dgm-in')).filter(function (q) { return q !== p; }).map(function (q) { return at(q).concat(q.offsetWidth / 2, q.offsetHeight / 2); });
+      var best = null;   // a little to the side when another number is in the way
+      [0, -.2, .2, -.4, .4].forEach(function (k) { [0, 1].forEach(function (lb) {
+        var x = Math.max(4 + w / 2, Math.min(W - 4 - w / 2, c[0] + k * w)), top = lb ? c[1] + half + 5 : c[1] - half - 5 - h;
+        var n = (top < 0 || top + h > H ? 9 : 0) + others.filter(function (o) { return Math.abs(o[0] - x) < w / 2 + o[2] && o[1] + o[3] > top && o[1] - o[3] < top + h; }).length;
+        if (!best || n < best[0]) best = [n, x, lb, top + h / 2];
+      }); });
+      p.style.setProperty('--dx', (best[1] - c[0]) + 'px'); p.classList.toggle('lb', !!best[2]); return [best[1], best[3], w, h];
     }
     el.addEventListener('click', function (e) {
       var t = e.target.closest('[data-fl]');

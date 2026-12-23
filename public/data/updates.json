@@ -3,7 +3,7 @@
     "date": "2026-12-23",
     "kind": "fix",
     "title": "City of Dalaran: four bosses on the map",
-    "text": "Fel Ancient, Mana Devourer, Arcanic Enigma and Lyn the Ignored are marked on the map of the city. Arcanic Enigma is the Mana Elemental that the quest Power Overwhelming asks for, and its row now says so. Two bosses that were missing from Dungeons are there too: Highland Horror in Excavation Site: Wetlands and King Op, a rare gorilla in Shaper's Terrace.",
+    "text": "Fel Ancient, Mana Devourer, Arcanic Enigma and Lyn the Ignored are marked on the map, and the city's places have their names from the game's files. Arcanic Enigma is the Mana Elemental that the quest Power Overwhelming asks for, and its row now says so. Two bosses that were missing from Dungeons are there too: Highland Horror in Excavation Site: Wetlands and King Op, a rare gorilla in Shaper's Terrace.",
     "link": "/dungeons/#city-of-dalaran",
     "linkText": "See City of Dalaran"
   },
