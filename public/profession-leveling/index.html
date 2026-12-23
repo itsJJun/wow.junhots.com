@@ -1160,12 +1160,13 @@ document.addEventListener('click', function (ev) { var b = ev.target.closest && 
 
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/trade_engraving.webp" alt="" width="30" height="30"></span><div><h1>Profession leveling</h1><p class="ws-pl wf-lead">The cheapest way to level any profession<span id="srcWhen"></span></p></div></header>
 
-<div class="ws-prow"><ol class="wf-start"><li>Load your auction prices</li><li>Set your skill and goal</li><li>Follow the steps</li></ol><span class="ws-pend"><span class="info small" id="srcInfo"></span>
-    <label class="btn primary" for="file" title="Pick Auctionator.lua for prices. Ctrl+click TradeSkillMaster.lua as well to update the materials in your bags and bank">Load prices &amp; bags</label>
+<div class="ws-prow"><ol class="wf-start"><li>Pick a profession</li><li>Set your skill and goal</li><li>Follow the steps</li></ol><span class="ws-pend"><span class="info small" id="srcInfo"></span>
+    <label class="btn" for="file" title="Pick Auctionator.lua for prices. Ctrl+click TradeSkillMaster.lua as well to update the materials in your bags and bank">Load my prices &amp; bags</label>
     <input id="file" type="file" accept=".lua,.bak,text/plain" multiple hidden></span></div>
 <div class="msg" id="msg" role="status"></div>
 <div id="drop" aria-hidden="true" style="position:fixed;inset:0;z-index:50;display:none;place-items:center;background:color-mix(in srgb, var(--bg) 88%, transparent);border:3px dashed var(--accent);font:700 22px var(--body);color:var(--accent)">Drop Auctionator.lua (prices) or TradeSkillMaster.lua (bags)</div>
 
+<div class="ws-sk"><p class="ws-sk-t"><span role="status">Getting today's prices</span></p><div class="ws-sk-g c3 low" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div class="profs" id="profs" role="group" aria-label="Profession" data-ws-later></div>
 <p class="wf-answer good" id="doneAns" hidden></p>
 <div class="rkbar" id="rkBar" aria-label="Profession ranks"></div>
@@ -1716,7 +1717,7 @@ const ENGINE = (function () {
 })();
 if (typeof module !== "undefined") module.exports = ENGINE;
 
-</script><script src="/data/profession-leveling-DATA-e90f54125f2e0f.js"></script><script>
+</script><script src="/data/profession-leveling-DATA-f0384d2aca1998.js"></script><script>
 // recipe/pattern item ids, so loaded auction prices keep them (recipe prices on the auction house)
 const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(r => r.how && r.how.pid).filter(Boolean).map(String)))];
 </script><script src="/data/profession-leveling-ICONS-cdcb50ae6c09b7.js"></script><script>
@@ -2256,7 +2257,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       const tip = LABEL(r.k) + " " + S.skill[r.k] + " → " + S.goal[r.k] + ": " + (r.net < -50 ? "earns " : "") + coinTxt(Math.abs(r.net < -50 ? r.net : Math.max(0, r.net))) + " after money back" + (r.tt.back > 0.5 ? " (spend " + coinTxt(r.tt.upfront) + ", sell the crafts for " + coinTxt(r.tt.back) + ")" : "") +
         (r.tr ? ". " + (up ? "Pricier" : "Cheaper") + " than " + r.tr.days + " days ago: " + (up ? "+" : "") + Math.round(r.tr.ch) + "%" : "") +
         (when === "now" ? ". Next week likely pricier: level it now." : when === "wait" ? ". Next week likely cheaper: it can wait." : "");
-      return '<button class="pchip' + (i ? '' : ' best') + '" type="button" data-p="' + r.k + '" aria-pressed="' + (S.prof === r.k) + '" title="' + esc(tip) + '">' + icon(PICON(r.k)) + '<span class="pnm">' + LABEL(r.k) + '</span>' + (i ? '' : '<span class="hl-tag">Cheapest</span>') + rankBits(r) + '<b>' + (r.net < -50 ? 'earns ' + coin(-r.net) : r.net < 0.5 ? 'free' : coin(r.net)) + '</b></button>';
+      return '<button class="pchip' + (i ? '' : ' best') + '" type="button" data-p="' + r.k + '" aria-pressed="' + (S.prof === r.k) + '" title="' + esc(tip) + '">' + icon(PICON(r.k)) + '<span class="pnm">' + LABEL(r.k) + '</span>' + (i ? '' : '<span class="hl-tag hl-corner">Cheapest</span>') + rankBits(r) + '<b>' + (r.net < -50 ? 'earns ' + coin(-r.net) : r.net < 0.5 ? 'free' : coin(r.net)) + '</b></button>';
     }).join('') + '</div></div>';
   }
   function renderProfs() {

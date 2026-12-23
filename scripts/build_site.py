@@ -506,7 +506,7 @@ def build_home(updates):
     num = lambda n, w: '{:,} {}'.format(n, w) if n else ''
     FACT = {'crafted': 'Uses your own gear', 'talents': "Forever's own trees", 'route': 'Flights and dungeons too', 'dungeons': num(nd, 'dungeons'),
             'leveling': 'Uses AH prices', 'enchants': 'What players ask for', 'macros': 'Ready to paste', 'tailoring': 'Every profession',
-            'timing': 'Prices every 3 hours', 'sell': 'Uses your bags', 'flips': 'Booty Bay and vendors', 'farm': 'At your level',
+            'timing': 'Prices every 3 hours', 'sell': 'Uses your bags', 'flips': 'Vendors always pay', 'farm': 'At your level',
             'warlock': 'Level 1 to 60', 'demons': 'Which and when'}
     # own pages that sit with the tools (same place as in the side menu): Quests with leveling, Gathering map with professions
     EXTRA = {'route': [('/quest/', '/assets/ui/hl-quest.png', 'Quests', 'Every quest, on a map', num(nq, 'quests'), 'Every quest on WoW Forever: where to go, each step on a map.', False),

@@ -694,14 +694,15 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="wrap ws-wait ws-wait-ah">
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_fabric_linen_01.webp" alt="" width="30" height="30"></span><div><h1>Mat timing</h1><p class="ws-pl wf-lead">Buy now or wait, by how many players farm a material<span id="src"></span></p></div></header>
 
-<section class="card" data-ws-later>
+<section class="card">
   <h2 data-wf-name="Who's levelling">Who's levelling <span class="muted" style="font-weight:500" id="wlFac">Horde, PvP realms</span></h2>
   <div class="tiles" id="tiles"></div>
   <div id="chart"></div>
   <div class="legend"><span><i style="background:var(--accent)"></i>Characters per level<span id="crowdDay"></span></span><span><i style="background:transparent;border:1.5px dashed var(--muted)"></i>Dashed outline: how levels were spread <span id="firstDay"></span></span><span>Bands on top: the levels where each cloth drops<span class="ph" style="display:none"> (green: buy now, blue: wait, grey: no signal)</span></span></div>
 </section>
 
-<section class="card">
+<div class="ws-sk sec"><p class="ws-sk-t"><b>Materials: buy now or wait</b> <span role="status">Getting today's prices</span></p><div class="ws-sk-g fit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+<section class="card" data-ws-later>
   <div class="ws-h2row"><h2>Materials: buy now or wait</h2><span class="ws-pend"><span id="msg" class="small"></span><label class="btn" for="file" title="Auctionator.lua: prices from your own auction house scan, for your realm and faction">Load AH prices</label><input id="file" type="file" accept=".lua,.bak,text/plain" multiple hidden></span></div>
   <div class="chips" id="chips"></div>
   <div class="grid" id="grid"></div>
@@ -869,8 +870,8 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   // (prices first, 22 Dec: nothing is drawn with the page's own prices of 15 Nov while today's are on their way or can't be reached.
   // DAYS: the last days' prices, which decide Buy now or Wait; undefined = still loading)
   let hold = true, RAWN, DAYS;
+  // (the player chart needs no prices, so it always shows; only the cloth bands wait for them to say Buy now or Wait, 22 Dec)
   function drawChart() {
-    if (hold) return;
     // (8 Dec, Jun: the cloth bands looked unfinished and level 60 dwarfed every other bar.) Two calm lanes of bands over the
     // chart, each starting with its status dot; the chart's scale follows levels 10-59, so the level 60 bar is cut with a break
     // mark and its own count.
@@ -886,7 +887,7 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
     for (let v = 0; v <= mx; v += step) { const yy = y(v); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '" stroke="var(--line)" stroke-width="1"' + (v ? ' stroke-dasharray="2 4"' : '') + '/>' + (v ? '<text class="ax" x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end">' + (v >= 1000 ? Math.round(v / 1000) + 'k' : Math.round(v)) + '</text>' : ''); }
     const CL = [['Linen', 5, 18, 2589], ['Wool', 15, 28, 2592], ['Silk', 24, 38, 4306], ['Mageweave', 35, 48, 4338], ['Runecloth', 48, 60, 14047]];
     CL.forEach(([nm, lo, hi, id], i) => {
-      const a = x(Math.max(lo, 10)) + 1, b = x(Math.min(hi, 60) + 1) - 1, yy = 10 + (i % 2) * 28, st = DAYS === undefined ? null : MKT.mat(id), k = st ? st.k : 'steady';
+      const a = x(Math.max(lo, 10)) + 1, b = x(Math.min(hi, 60) + 1) - 1, yy = 10 + (i % 2) * 28, st = hold || DAYS === undefined ? null : MKT.mat(id), k = st ? st.k : 'steady';
       const col = { buy: 'var(--good)', low: 'var(--good)', wait: 'var(--q3)', dear: 'var(--q3)', steady: 'var(--muted)' }[k];
       s += '<g class="band"><title>' + nm + ' Cloth drops at levels ' + lo + '–' + hi + (st ? ': ' + st.label : '') + '</title>' +
         '<line x1="' + a + '" x2="' + a + '" y1="' + (yy + 22) + '" y2="' + (Ht - B) + '" stroke="' + col + '" stroke-opacity=".28" stroke-dasharray="1 3"/>' +
