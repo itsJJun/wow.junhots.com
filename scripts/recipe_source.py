@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Where you learn a recipe: the recipe pages know it, and Profession leveling and the Craft finder read it from them.
+"""Where you learn a recipe: the recipe pages know it, and Profession leveling, the Craft finder, Flips and Enchants read it from them.
 
   python3 scripts/recipe_source.py          # puts the recipe pages' answer in the other two (page data and project data)
   python3 scripts/recipe_source.py --check  # changes nothing, lists what differs and exits 1
@@ -111,6 +111,24 @@ def finder_source(r, x):
     return e
 
 
+def bits(h):
+    """The Recipes list's "Learn from": 1 trainer, 2 vendor, 4 drop, 8 quest, 16 for a reputation (seller not known), 0 not known
+    (23 Dec: 224 recipes had none although their page knew: learned with the profession, world drops, chests)"""
+    t = h.get('t')
+    if t in ('trainer', 'start', 'npc'): return 1
+    if t == 'quest': return 8
+    b = (2 if h.get('v') else 0) | (4 if any(h.get(a) for a in ('d', 'b', 'dn', 'ct', 'o')) else 0) | (8 if h.get('q') else 0)
+    return b or (16 if h.get('rep') else 0)
+
+
+def fix_index(I, pg):
+    out = []
+    for k, v in I['r'].items():
+        b = bits(pg[k].get('how') or {}) if k in pg else v[5]
+        if b != v[5]: out.append('Recipes list: %s: learn from %d, not %d' % (v[0], b, v[5])); v[5] = b
+    return out
+
+
 def flips_how(r, x):
     """Flips and deals' row [profession, name, skill, reagents, item, count, how, pattern, cooldown]: how = Trainer | Vendor | Quest | Drop | Unknown
     (23 Dec: 175 patterns that drop said "recipe: quest", 88 a vendor sells said "recipe: drop")"""
@@ -124,6 +142,24 @@ def flips_how(r, x):
 def fix_flips(V, pg):
     by = {(x['p'], x['n']): x for x in pg.values()}
     return ['Flips and deals: %s: %s' % (r[1], r[6]) for r in V['recipes'] if (r[0], r[1]) in by and flips_how(r, by[(r[0], r[1])])]
+
+
+CITY = ('Orgrimmar', 'Thunder Bluff', 'Undercity', 'Stormwind City', 'Ironforge', 'Darnassus')
+
+
+def enchant_sellers(e, x):
+    """Enchants to learn: who sells a formula, both sides: f.v = [[npc id, name, zone, 'H' | 'A' | 'AH']], cities first
+    (23 Dec: the page only knew the Horde's sellers, for 57 formulas). Beneris' and Alynsia's Merchant's Favor formulas too."""
+    f, v = e['f'], ((x or {}).get('how') or {}).get('v')
+    # (another formula item than the page's: two Thorium Brotherhood cloaks have one of Classic's and one of Forever's: left alone)
+    if f['kind'] not in ('vendor', 'favor', 'rep') or not v or x['how']['it'][0] != f['pid']: return False
+    n = sorted(([r[0], r[1], r[4], r[5] or 'AH'] for r in v), key=lambda r: (r[2] not in CITY, len(r[3]), r[2], r[1]))
+    if f.get('v') == n and 'where' not in f: return False
+    f['v'] = n; f.pop('where', None); return True
+
+
+def fix_enchants(D, pg):
+    return ['Enchants: %s: sold by %s' % (e['n'], ', '.join(v[1] for v in e['f']['v'])) for e in D['ench'] if enchant_sellers(e, pg.get(str(e['id'])))]
 
 
 def pages():
@@ -166,6 +202,11 @@ def site(write):
     fl = glob.glob(os.path.join(PUB, 'data/vendor-flips-DATA-*.js')); assert len(fl) == 1, fl
     h3, V, t3 = RS.js_const(open(fl[0], encoding='utf-8').read()); ch = fix_flips(V, pg); bad += ch
     if ch: out[fl[0]] = h3 + RS.dump(V) + t3
+    ix = os.path.join(PUB, 'recipe/data/index.json'); I = RS.read(ix); ch = fix_index(I, pg); bad += ch
+    if ch: out[ix] = RS.dump(I)
+    en = glob.glob(os.path.join(PUB, 'data/enchants-D-*.js')); assert len(en) == 1, en
+    h4, N, t4 = RS.js_const(open(en[0], encoding='utf-8').read()); ch = fix_enchants(N, pg); bad += ch
+    if ch: out[en[0]] = h4 + RS.dump(N) + t4
     if write: RS.put(out)
     return bad
 
@@ -180,7 +221,11 @@ def project():
     if os.path.exists(v):
         vd = RS.read(v); c3 = fix_flips(vd, pages())
         if c3: open(v, 'w', encoding='utf-8').write(json.dumps(vd, separators=(',', ':')))
-    print('project: Profession leveling %d, Craft finder %d, Flips and deals %d' % (len(ch), len(c2), len(c3)))
+    n = os.path.join(SRC, 'enchant-priority/data.json'); c4 = []
+    if os.path.exists(n):
+        nd = RS.read(n); c4 = fix_enchants(nd, pages())
+        if c4: open(n, 'w', encoding='utf-8').write(json.dumps(nd, separators=(',', ':')))
+    print('project: Profession leveling %d, Craft finder %d, Flips and deals %d, Enchants %d' % (len(ch), len(c2), len(c3), len(c4)))
 
 
 if __name__ == '__main__':

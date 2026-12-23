@@ -59,6 +59,7 @@
 //            routes; plain pages never run the Worker (16 Dec outage: free plan cap); browsers, search engines, jobs get in
 //   cguide   class leveling guides (16 Dec): a talent every level, notes only once you have the spell, no trainer rank of a talent you lack, Keep up card, city teleports and race spells per faction, pet ranks a beast
 //            teaches, level and faction in the address, linked in every page's menu, fits a phone
+//   sides    every list of trainers and sellers has both sides (Horde, Alliance), or says why not; small places of 23 Dec (names cut, words touching)
 //   lastpick the Level route page shows the last race and class you picked, however slow the earlier one's file is (22 Dec)
 //   rares    Rares (5 Dec): numbered pins match the list, a picked rare shows every spot and its own loot and stays after a
 //            reload, the New in Forever filter, loot search across zones, a zone with no map yet shows its spots on a grid, fits a phone
@@ -1105,7 +1106,7 @@ print(json.dumps([
       : fail('gather', '/gathering-map/', 'zoom in: ' + JSON.stringify({ zBad: zBad.slice(0, 3), top: zTop, missing: pg.missing.slice(0, 3) }));
     // both looks (Jun, 5 Dec: "is there option to have both?"): Painted map swaps the ground for the game's painted map, stops at 4x
     // (past that it only blurs), and is kept after a reload; Real ground brings the ground back (kept hidden under the painted map: no flash)
-    await pg.click('[data-look="paint"]'); await pg.waitForTimeout(500);
+    await pg.click('[data-look="paint"]'); await until(pg, () => pg.evaluate(() => document.querySelector('.gm-world').getAnimations({ subtree: true }).length === 0 && [...document.querySelectorAll('.gm-world .gm-gr')].every(g => +getComputedStyle(g).opacity === 0)), 5000);   // (the .35 s fade takes longer on a busy machine)
     const paint = await pg.evaluate(() => { const svg = document.querySelector('.gm-world'); return { n: [...svg.querySelectorAll('.gm-gr')].filter(g => +getComputedStyle(g).opacity > 0).reduce((n, g) => n + g.querySelectorAll('image').length, 0), pic: +getComputedStyle(svg.querySelector('.gm-pic')).opacity, s: +(100 / +svg.getAttribute('viewBox').split(' ')[2]).toFixed(2), inOff: document.querySelector('[data-zoom="1"]').disabled }; });
     await pg.reload({ waitUntil: 'load' }); await until(pg, async () => (await st()).world > 0, 10000);
     const kept = await pg.evaluate(() => document.querySelector('[data-look="paint"]').getAttribute('aria-pressed'));
@@ -1379,7 +1380,7 @@ print(json.dumps([
     // both continents: nothing of the map's own buttons stands on a continent's name
     for (const p of ['gathering-map/', 'world-map/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => { const t = document.querySelector('.gm-map .gm-cn'); return !!t && t.getBoundingClientRect().width > 20; }), 20000); await pg.waitForTimeout(500);
       const o = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), B = [...document.querySelectorAll('.gm-map button')].filter(b => R(b).width && getComputedStyle(b).visibility !== 'hidden' && +getComputedStyle(b).opacity > .05);
-        return [...document.querySelectorAll('.gm-map .gm-cn')].filter(t => R(t).width && +getComputedStyle(t).opacity > .05).flatMap(t => B.filter(b => R(b).left < R(t).right && R(b).right > R(t).left && R(b).top < R(t).bottom && R(b).bottom > R(t).top).map(b => t.textContent + ' under ' + (b.textContent || b.className))); });
+        return [...document.querySelectorAll('.gm-map .gm-cn')].filter(t => R(t).width && +getComputedStyle(t).opacity > .05 && t.getAttribute('visibility') !== 'hidden').flatMap(t => B.filter(b => R(b).left < R(t).right && R(b).right > R(t).left && R(b).top < R(t).bottom && R(b).bottom > R(t).top).map(b => t.textContent + ' under ' + (b.textContent || b.className))); });
       !o.length ? ok('edges', '/' + p + ' @' + w, 'continent names clear of the buttons') : fail('edges', '/' + p + ' @' + w, o.join(', ')); }
     // a step's number stays on one line on a phone ("11" broke into 1 over 1)
     if (w === 390) { await pg.goto(BASE + 'level-route/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('.side .stop .hd .n')].filter(e => e.offsetHeight).length > 10), 30000);
@@ -4006,7 +4007,7 @@ print(json.dumps([
           key: (document.querySelector('#hqList .dkey') || {}).textContent || '',
           cols: document.querySelectorAll('#hqList td.sk .dk').length, hw: [...new Set([...document.querySelectorAll('#hqList td.hw span')].map(e => e.className + (e.querySelector('.wf-i') ? '+i' : '')))] };
       });
-      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /grey \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$/.test(c))
+      !noDc.length && sk.lit.length === 1 && /qc-gry/.test(sk.lit[0]) && /you: 300$/.test(sk.tip) && /grey \d+\+: never/.test(sk.tip) && /^[2-4]\+you$/.test(sk.bar) && /always.*never.*your skill/.test(sk.key) && sk.cols >= 90 && sk.hw.includes('hb1+i') && sk.hw.every(c => /^hb\d\+i$|^hb0$/.test(c))
         ? ok('items', '/recipe/', `skill colours on ${sk.cols} rows, yours lit (${sk.tip}); Learn from icons ${sk.hw.join(' ')}`)
         : fail('items', '/recipe/', 'skill colours: ' + JSON.stringify(sk) + ' index rows without colours: ' + noDc.length);
     }
@@ -5619,6 +5620,64 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     }
     pg.errs.length ? fail('hands', '/item/', pg.errs.join(' | ')) : ok('hands', '/item/', 'no script errors');
     await pg.context().close();
+  }
+
+  // ---- sides: every list of trainers and sellers has both sides, or says which side it is for; and the small places of 23 Dec (names cut on
+  // the World map, words touching, a list wider than the phone, "Learn from" empty) ----
+  console.log('sides: trainers and sellers for Horde and Alliance; the small places of 23 Dec');
+  {
+    const N = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/npcs.json'), 'utf8')).n, say = (p, bad, what) => bad.length ? fail('sides', '/' + p, bad.slice(0, 5).join(' | ')) : ok('sides', '/' + p, what);
+    const open = async (p, o) => { const pg = await newPage(o && o.w ? { viewport: { width: o.w, height: 844 }, isMobile: o.w < 900, hasTouch: o.w < 900 } : {}); if (o && o.race) await pg.addInitScript(r => localStorage.setItem('wf-char', JSON.stringify({ race: r })), o.race); await pg.goto(BASE + p, { waitUntil: 'load' }); return pg; };
+    {   // Demon trainer: every demon trainer of the game, by side (the Tremor Totem of that name has no picture: not a person)
+      const pg = await open('demon-trainer/'), got = await pg.evaluate(() => [...document.querySelectorAll('#where [data-side] [data-npc]')].map(b => [b.dataset.npc, b.closest('[data-side]').dataset.side, b.textContent]));
+      const want = Object.keys(N).filter(k => N[k][1] === 'Demon Trainer' && N[k][4]), bad = want.filter(k => !got.some(g => g[0] === k && g[1] === N[k][2])).map(k => 'missing: ' + N[k][0]).concat(got.filter(g => !N[g[0]] || N[g[0]][0] !== g[2]).map(g => 'not a trainer: ' + g[2]));
+      if (!want.some(k => N[k][2] === 'A') || !want.some(k => N[k][2] === 'H')) bad.push('one side only'); await pg.context().close();
+      for (const [r, s] of [[2, 'H'], [1, 'A']]) { const p2 = await open('demon-trainer/', { race: r }); const v = async () => (await p2.evaluate(() => [...document.querySelectorAll('#where > [data-side]')].filter(d => d.offsetHeight).map(d => d.dataset.side).join())); if (!await until(p2, async () => (await v()) === s, 5000)) bad.push('race ' + r + ' sees ' + await v()); await p2.context().close(); }
+      say('demon-trainer/', bad, want.length + ' demon trainers, both sides; your side only once the site knows it');
+    }
+    for (const race of [0, 2, 1]) {   // Enchants to learn: who teaches and sells each formula
+      const pg = await open('enchants/', { race }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows td.wh').length > 100), 15000);
+      const r = await pg.evaluate(() => [...document.querySelectorAll('#rows td.wh')].map(t => [t.innerText.replace(/\s+/g, ' '), [...t.querySelectorAll('[data-npc]')].map(n => n.dataset.npc)])), bad = [];
+      const me = { 2: 'H', 1: 'A' }[race]; let n = 0;
+      for (const [t, ids] of r) { if (!ids.length) continue; n++; const f = ids.map(i => (N[i] || [])[2] || 'AH'), only = /^(Horde|Alliance) only: /.exec(t);
+        if (me && !only && f.some(x => !x.includes(me))) bad.push('the other side: ' + t); if (!me && !only && !(f.some(x => x.includes('H')) && f.some(x => x.includes('A')))) bad.push('one side: ' + t); if (/undefined|\bnull\b/.test(t)) bad.push(t); }
+      const hint = await pg.evaluate(() => [...document.querySelectorAll('#rankHint [data-npc]')].map(x => x.dataset.npc)); if (!hint.length || hint.some(i => me && !N[i][2].includes(me)) || (!me && hint.length < 2)) bad.push('the next rank\'s trainer: ' + hint.map(i => N[i][0]).join(', '));
+      if (n < 60) bad.push('only ' + n + ' formulas with a name'); say('enchants/', bad.concat(pg.errs), `${n} formulas, trainers and sellers for ${me === 'H' ? 'a Horde player' : me ? 'an Alliance player' : 'both sides'}`); await pg.context().close();
+    }
+    {   // Profession leveling: each rank's trainers
+      const f = fs.readdirSync(path.join(__dirname, '../public/data')).find(x => /^profession-leveling-DATA-/.test(x)), t = fs.readFileSync(path.join(__dirname, '../public/data', f), 'utf8'), D = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); let n = 0; const bad = [];
+      for (const k in D.profs) for (const s of D.profs[k].sections || []) if (s.trainers) { n++; if (!(s.trainers.horde || []).length || !(s.trainers.alliance || []).length) bad.push(k + ' ' + s.rank); }
+      say('profession-leveling/', n < 20 ? ['only ' + n + ' ranks with trainers'] : bad, n + ' ranks, each with a trainer for both sides');
+    }
+    for (const w of [390, 1440]) {   // names on the World map reach past their continent into the sea: never cut there
+      const pg = await open('world-map/', { w }); await until(pg, () => pg.evaluate(() => [...document.querySelectorAll('.gm-lb text')].filter(t => t.getAttribute('visibility') === 'visible').length > 8), 15000);
+      const bad = await pg.evaluate(() => { const out = []; document.querySelectorAll('.gm-lb text').forEach(t => { if (t.getAttribute('visibility') !== 'visible') return; const r = t.getBoundingClientRect(); for (let s = t.ownerSVGElement; s && s.ownerSVGElement; s = s.ownerSVGElement) { const b = s.getBoundingClientRect(); if (getComputedStyle(s).overflow !== 'visible' && (r.right > b.right + 1 || r.left < b.left - 1 || r.bottom > b.bottom + 1)) out.push(t.textContent + ' cut'); } const m = t.closest('.wm-world, .gm-world').getBoundingClientRect(); if (r.left < m.left - 1 || r.right > m.right + 1) out.push(t.textContent + ' past the map'); }); return out; });
+      say('world-map/ @' + w, bad, 'every zone name is whole'); await pg.context().close();
+    }
+    {   // words never touch the tag or picture before them
+      const gap = async (p, w, a, b, wait) => { const pg = await open(p, { w }); await until(pg, () => pg.evaluate(q => document.querySelectorAll(q).length > 0, wait || a), 15000); const r = await pg.evaluate(([a, b]) => [...document.querySelectorAll(a)].map(e => { const li = e.closest('li'), n = li && li.querySelector(b); if (!n) return null; const g = document.createRange(); g.selectNodeContents(n); return Math.round([...g.getClientRects()].reduce((m, q) => Math.min(m, q.left), 1e4) - e.getBoundingClientRect().right); }).filter(x => x !== null), [a, b]); await pg.context().close(); return r; };
+      for (const [p, w, a, b, what] of [['waylaid-crates/', 390, '.wc-hl .hd-bk', '.wc-npc', 'tags'], ['dungeons/', 390, '.loot li:not(.lh) > img', '.it', 'loot icons'], ['dungeons/', 1440, '.loot li:not(.lh) > img', '.it', 'loot icons']]) { const g = await gap(p, w, a, b); say(p + ' @' + w, !g.length ? ['no ' + what] : g.filter(x => x < 6).map(x => x + 'px'), g.length + ' ' + what + ' with room before the words'); }
+    }
+    for (const w of [360, 390]) {   // Recipes on a phone: four columns, no wider than the page
+      const pg = await open('recipe/', { w }); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 50), 15000);
+      const r = await pg.evaluate(() => { document.querySelectorAll('#hqList td.pr, #hqList td.pf').forEach(t => { t.innerHTML = '<span class="coin">−10<i class="g"></i> 83<i class="s"></i></span>'; }); return [document.querySelector('#hqList table').getBoundingClientRect().right, document.querySelector('#hqList').getBoundingClientRect().right].map(Math.round); });
+      say('recipe/ @' + w, r[0] > r[1] ? [`the list ends at ${r[0]}, the page at ${r[1]}`] : [], 'the list fits'); await pg.context().close();
+    }
+    {   // Recipes: "Learn from" always says something, and trainer recipes say Trainer
+      const pg = await open('recipe/'); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 50), 15000);
+      const e = await pg.evaluate(() => [...document.querySelectorAll('#hqList tbody tr')].filter(t => !t.querySelector('td.hw').innerText.trim()).map(t => t.querySelector('td.nm').innerText)); say('recipe/', e.map(x => x + ': empty'), '"Learn from" is never empty'); await pg.context().close();
+    }
+    {   // Items: opens with what a player can get; the switch and the search show the rest and say so
+      const pg = await open('item/'), S = () => pg.evaluate(() => ({ n: +document.querySelector('.hq-cnt b').textContent.replace(/\D/g, ''), t: document.querySelector('.hq-cnt').innerText, no: document.querySelectorAll('#hqList .hd-ns').length })); await until(pg, () => pg.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 50), 15000);
+      const I = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data/index.json'), 'utf8')).i, all = Object.keys(I).length, src = Object.values(I).filter(v => v[8] & 127).length, a = await S(); await pg.click('[data-ns]'); const b = await S(); await pg.click('[data-ns]');
+      await pg.fill('#hqFlt .hq-find input', 'Warglaive of Azzinoth'); await until(pg, async () => (await S()).n < 5, 5000); const c = await S(), bad = [];
+      if (a.n !== src || a.no || !/items you can get/.test(a.t)) bad.push(`opens with ${a.n} (${src} have a source), ${a.no} without: ${a.t}`); if (b.n !== all || !/Hide items with no known source/.test(b.t)) bad.push(`the switch shows ${b.n} of ${all}`); if (!c.n || c.no !== c.n) bad.push(`search: ${c.n} found, ${c.no} say "No known source"`);
+      say('item/', bad, `${a.n} items with a source, all ${b.n} with the switch; the search finds every one`); await pg.context().close();
+    }
+    {   // Sell spare mats without bags: its button opens the files panel
+      const pg = await open('sell-spare-mats/'); const got = await until(pg, () => pg.evaluate(() => { const b = document.querySelector('.smload'); return !!b && b.offsetHeight >= 28; }), 10000); if (got) await pg.click('.smload'); await pg.waitForTimeout(300);
+      say('sell-spare-mats/', got && await pg.evaluate(() => { const p = document.getElementById('wsPop'); return !!p && !p.hidden; }) ? [] : ['no button that opens the files panel'], 'Load game files opens the files panel'); await pg.context().close();
+    }
   }
 
   await browser.close(); if (srv) srv.close();

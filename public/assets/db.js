@@ -831,7 +831,7 @@
       '<div class="ws-pl">' + (isI ? 'Every item on Forever: where to get it, what it\'s for, today\'s price' : 'Every recipe on Forever: cost to craft and profit at today\'s prices, how to learn it') + '</div></div></header>' +
       (isI ? '' : '<div class="hd-pbar" id="hdPbar"></div>') + '<div class="hq-flt" id="hqFlt"></div><div class="hq-tbl" id="hqList"></div><p class="hq-q hq-wait">Loading…</p></div>';
     var P = new URLSearchParams(location.search), shown = 100, PRI = null, stOpen = false;
-    var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || 'il', d: P.get('d') === '1' ? 1 : -1 }
+    var F = isI ? { q: P.get('q') || '', c: P.has('c') ? +P.get('c') : null, qa: +P.get('qa') || 0, sb: +P.get('sb') || 0, lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, ns: +P.get('ns') || 0, inv: +P.get('inv') || 0, st: +P.get('st') || 0, dg: P.get('dg') || '', s: P.get('s') || 'il', d: P.get('d') === '1' ? 1 : -1 }
                 : { q: P.get('q') || '', p: P.get('p') || '', hb: +P.get('hb') || 0, cat: P.get('cat') || '', lo: +P.get('lo') || 0, hi: +P.get('hi') || 0, kn: P.get('kn') || '', s: P.get('s') || 'sk', d: P.get('d') === '1' ? -1 : 1 };
     var DEF = isI ? { s: 'il', d: -1 } : { s: 'sk', d: 1 };
     function save() {
@@ -901,13 +901,15 @@
     function rcost(x) { return recipeCost(x, PRI, INDEX.rx); }   // [cost, profit] at today's prices, cheapest way to each reagent
     var rcClose = isI ? function () {} : rcard(function () { return PRI; });   // the ingredients card (below)
     function known(x) { var pr = GAME && GAME.recipes[PROF[x.p]]; return !!(pr && pr.known && (pr.known[x.id] || pr.known[String(x.id)])); }
+    // an item a player can get: a source we know (128 only says it can be sold), or it is on your auction house right now
+    function gettable(x) { return !!(x.sb & 127) || nowPrice(PRI, x.id) != null; }
     function rows() {
       var t = F.q.trim().toLowerCase();
       var lo = F.lo || 1, hi = F.hi || (isI ? 60 : 300); if (lo > hi) { var sw = lo; lo = hi; hi = sw; }
       var out = INDEX.filter(function (x) {
         if (t && x.l.indexOf(t) < 0 && String(x.id) !== t) return false;
         if (isI) {
-          if (!x.sb && !t) return false;   // no known source: only when searched by name
+          if (!t && !F.ns && !gettable(x)) return false;   // no known source: only when searched by name, or with the switch (board, 23 Dec)
           if (F.c != null && (F.c === 15 ? [2, 4, 0, 7, 1, 9, 12].indexOf(x.c) >= 0 : x.c !== F.c)) return false;
           if (F.qa && !(F.qa & (1 << x.q))) return false;
           if (F.sb && !(x.sb & F.sb)) return false;
@@ -943,14 +945,14 @@
       var rb = document.querySelector('#hqFlt [data-reset]'); if (rb) rb.hidden = !custom;
       var list = rows(), box = document.getElementById('hqList'); rcClose();
       var th = function (k, label, cls) { return '<th class="' + (cls || '') + '" aria-sort="' + (F.s === k ? (F.d > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-s="' + k + '">' + label + (F.s === k ? '<i>' + (F.d > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; };
-      var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') : (list.length === 1 ? 'recipe' : 'recipes')) +
-        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? '' : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
+      var head = '<div class="hq-cnt"><b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') + (F.q.trim() || F.ns ? '' : ' you can get') : (list.length === 1 ? 'recipe' : 'recipes')) +
+        (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? F.q.trim() ? '' : '<button type="button" class="hq-reset hd-nsb" data-ns aria-pressed="' + !!F.ns + '" title="We know no monster, quest, vendor, recipe or chest for them, and none is on your auction house now. They may still be in the game.">' + (F.ns ? 'Hide' : 'Show') + ' items with no known source</button>' : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
       if (!list.length) { box.innerHTML = head + '<p class="hq-none">Nothing matches these filters.</p>'; return; }
       var mylv = isI ? (GAME && GAME.level) || +siteChar().level || 0 : 0;
       var body = list.slice(0, shown).map(function (x) {
         if (isI) {
           var pv = nowPrice(PRI, x.id);
-          return '<tr><td class="nm"><a class="hd-la q' + x.q + 't" href="/item/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span></a></td><td class="ty">' + esc(tyOf(x)) + '</td>' +
+          return '<tr><td class="nm"><a class="hd-la q' + x.q + 't" href="/item/' + x.id + '/' + x.sl + '">' + ic(x.ic, 'hd-ic s', x.q) + '<span>' + esc(x.n) + '</span></a>' + (gettable(x) ? '' : '<small class="hd-ns">No known source</small>') + '</td><td class="ty">' + esc(tyOf(x)) + '</td>' +
             '<td class="num">' + (x.il || '') + '</td><td class="num rq' + (mylv && x.rl > mylv ? ' qc-red" title="Above your level (' + mylv + ')' : '') + '">' + (x.rl > 1 ? x.rl : '') + '</td><td class="num pr">' + (pv ? coin(pv) : PRI ? '<span class="hd-nop" title="Not on the auction house now">—</span>' : '') + '</td></tr>';
         }
         var rc = rcost(x), kn = GAME && known(x), hw = RHOW.filter(function (h) { return x.hb & h[0]; });
@@ -958,7 +960,7 @@
           (hw.length ? '<span class="hw-ph">' + hw.map(function (h) { return '<i class="wf-i wf-i-' + RHIC[h[0]] + '" title="' + h[1] + '"></i>'; }).join('') + '</span>' : '') + '</span>' +
           (kn ? '<span class="hd-kn" title="You know this recipe">' + TICK + '</span>' : '') + '</a></td>' +
           '<td class="ty">' + (F.p ? '' : pic(x.p)) + esc(x.cat || '') + '</td>' + skCell(x, GAME ? +GAME.skills[PROF[x.p]] || 0 : 0) +
-          '<td class="hw">' + hw.map(function (h) { return '<span class="hb' + h[0] + '">' + hwIc(h[0]) + h[1] + '</span>'; }).join('') + '</td>' +
+          '<td class="hw">' + (hw.map(function (h) { return '<span class="hb' + h[0] + '">' + hwIc(h[0]) + h[1] + '</span>'; }).join('') || '<span class="hb0">' + (x.hb & 16 ? 'Reputation' : 'Not known yet') + '</span>') + '</td>' +
           '<td class="num pr">' + (rc[0] != null ? coin(rc[0]) : '') + '</td><td class="num pf' + (rc[1] != null ? rc[2] ? ' may" title="It may not sell: hardly any sales recorded lately' : rc[1] >= 0 ? ' up' : ' dn' : '') + '">' + (rc[1] != null ? (rc[1] < 0 ? '−' : '+') + coin(Math.abs(rc[1])) : '') + '</td></tr>';
       }).join('');
       box.innerHTML = head + '<table><thead><tr>' + (isI ? th('n', 'Item') + th('ty', 'Type') + th('il', 'Item level', 'num') + th('rl', 'Needs', 'num') + th('pr', 'Price now', 'num')
@@ -969,6 +971,7 @@
       var b = e.target.closest('button'); if (!b) return;
       if (b.dataset.s) { if (F.s === b.dataset.s) F.d = -F.d; else { F.s = b.dataset.s; F.d = ['il', 'rl', 'q', 'pr', 'pf'].indexOf(b.dataset.s) >= 0 ? -1 : 1; } draw(); }
       else if (b.hasAttribute('data-more')) { shown += 100; draw(); }
+      else if (b.dataset.ns != null) { F.ns = F.ns ? 0 : 1; shown = 100; draw(); var nb = document.querySelector('#hqList [data-ns]'); if (nb) nb.focus({ preventScroll: true }); }
     });
     loadIndex().then(function () {
       if (!isI && !F.p && !P.has('p') && GAME) { /* (stays on All: the bar shows your professions) */ }

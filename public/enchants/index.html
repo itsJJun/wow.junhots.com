@@ -80,7 +80,7 @@ tr:hover td { background: var(--hover); }
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.num > span, td.num > b { white-space: nowrap; }
 td.en { min-width: 260px; }
-td.wh { max-width: 260px; }
+td.wh { max-width: 260px; } .sd { display: block; overflow: hidden; text-overflow: ellipsis; }
 td.mt { min-width: 120px; max-width: 220px; }
 .fx2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tablebox { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; max-height: 720px; }
@@ -809,7 +809,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   <p class="wf-credits">Players: classicplus.io census, specs from WoWCensus.io (via wowforeverguides.com). Enchant scores: Forever Leveling BiS stat weights, a leveling model. Prices: your auction house, each hour (or your own scan); until they load, a scan from Nov 15.</p>
 </div>
 <script>
-</script><script src="/data/enchants-D-f33296bfd2fe43.js"></script><script>
+</script><script src="/data/enchants-D-6c3900c855a2b5.js"></script><script>
 // the site's daily census (wow.junhots.com puts window.WF_CENSUS in the page head): Horde PvP class counts + level spread
 D.census = '2026-11-13';
 // An Alliance visitor (race from the game file or the route) gets the Alliance census and its words (16 Dec, board:
@@ -1091,7 +1091,7 @@ const KNOWN = (() => {
     el.innerHTML = '<label class="kn-btn">Load my recipes<input id="knownFile" type="file" accept=".lua,.bak,text/plain" hidden></label>' +
       '<button type="button" class="kn-btn kn-copy">Copy file path</button><span class="kn-msg"></span>';
     const msg = el.querySelector('.kn-msg');
-    const show = () => { const s = summary(); msg.textContent = s ? 'Known: ' + s : 'Marks recipes you know (jj Snapshot addon 1.2).'; };
+    const show = () => { const s = summary(); msg.textContent = s ? 'Known: ' + s : 'Marks recipes you know, with the jj Snapshot addon.'; };
     el.querySelector('input').onchange = ev => {
       const f = ev.target.files[0]; if (!f) return;
       f.text().then(t => { try { fromText(t); show(); onChange && onChange(); } catch (e) { msg.textContent = 'Could not read it: ' + e.message; } });
@@ -1161,47 +1161,43 @@ const isHave = e => S.have.has(e.id) || known(e);
 function fcost(e) {
   const f = e.f;
   if (f.kind === 'trainer') return { html: GI('trainer') + '<span class="muted">Trainer</span>', v: 0 };
-  if (f.kind === 'favor') return { html: GI('favor') + (f.favor ? `<span class="fav">${f.favor} Merchant's Favor</span>` : '<span class="fav">Merchant\'s Favor</span> <span class="muted">(amount unconfirmed)</span>' + (f.ah ? ` · AH ${money(f.ah)}` : '')), v: (f.favor || 200) * 100 };
+  if (f.kind === 'favor') return { html: GI('favor') + (f.favor ? `<span class="fav">${f.favor} Merchant's Favor</span>` : '<span class="fav">Merchant\'s Favor</span> <span class="muted" title="Nobody has confirmed the amount yet">(price unsure)</span>' + (f.ah ? ` · AH ${money(f.ah)}` : '')), v: (f.favor || 200) * 100 };
   if (f.kind === 'vendor') return { html: GI('vendor') + money(f.cost) + (f.ah ? ` <span class="muted">· AH ${money(f.ah)}</span>` : ''), v: f.cost };
   if (f.kind === 'rep') return { html: (f.cost ? money(f.cost) + ' ' : '') + `<span class="muted">${esc(f.rep)}</span>`, v: 1e9 };
   return { html: f.ah ? GI('ah') + 'AH ' + money(f.ah) : '<span class="muted">not on AH</span>', v: f.ah || 1e9 };
 }
-function trainerText(e) {
-  if (e.learn > 225) return 'Trainer: Annora, inside Uldaman (the only Artisan trainer)';
-  if (e.learn > 150) return 'Trainer: Hgarth, Sun Rock Retreat (Stonetalon)';
-  if (e.learn > 70) return 'Trainer: Godan (Orgrimmar), Teg Dawnstrider (Thunder Bluff), Lavinia Crowe (Undercity)';
-  return 'Trainer: any Enchanting trainer, e.g. Jhag (Orgrimmar), Mot Dawnstrider (Thunder Bluff), Malcomb Wynn (Undercity)';
-}
-// Seller and trainer names get the site's NPC hover card: picture, town and map (16 Dec, board: "hover cards on Enchants sellers").
-// The formula's price on a card shows its first seller. Lokhtos is inside Blackrock Depths, so he has no map spot.
-const TRAINERS = ['Annora', 'Hgarth', 'Godan', 'Teg Dawnstrider', 'Lavinia Crowe', 'Jhag', 'Mot Dawnstrider', 'Malcomb Wynn'];
-function npcNames(e) {
-  const f = e.f;
-  if (f.kind === 'trainer') return TRAINERS;
-  if (f.kind === 'drop' || !f.where) return [];
-  const p = f.where.split(', '), out = [];
-  for (let i = 0; i < p.length; i += 2) p[i].split(' / ').forEach(n => out.push(n.trim()));
-  return out.filter(n => n && n !== 'Lokhtos Darkbargainer');
-}
+// Who teaches or sells it, for both sides: [npc id, name, place, H | A | AH] (23 Dec: only the Horde's people were here).
+// The site knows your side: only your people. Else both sides, each with its name in front.
+const TEACH = [[225, [[11073, 'Annora', 'inside Uldaman, the only Artisan trainer', 'AH']]],
+  [150, [[11074, 'Hgarth', 'Sun Rock Retreat, Stonetalon', 'H'], [11072, 'Kitta Firewind', 'Tower of Azora, Elwynn Forest', 'A']]],
+  [70, [[3345, 'Godan', 'Orgrimmar', 'H'], [3011, 'Teg Dawnstrider', 'Thunder Bluff', 'H'], [4616, 'Lavinia Crowe', 'Undercity', 'H'], [1317, 'Lucan Cordell', 'Stormwind City', 'A'], [5157, 'Gimble Thistlefuzz', 'Ironforge', 'A'], [4213, 'Taladan', 'Darnassus', 'A']]],
+  [-1, [[11066, 'Jhag', 'Orgrimmar', 'H'], [11071, 'Mot Dawnstrider', 'Thunder Bluff', 'H'], [11067, 'Malcomb Wynn', 'Undercity', 'H'], [11068, 'Betty Quin', 'Stormwind City', 'A'], [11065, 'Thonys Pillarstone', 'Ironforge', 'A'], [11070, 'Lalina Summermoon', 'Darnassus', 'A']]]];
+const rankWho = learn => mine(TEACH.find(t => learn > t[0])[1]).map(n => '<b>' + npcTag(n[0], esc(n[1])) + '</b> (' + esc(n[2]) + ')').join(' or ');
+const SIDES = { H: 'Horde', A: 'Alliance', AH: 'Both sides' };
+const mySide = () => (window.WSNPC && WSNPC.fac && WSNPC.fac()) || (D.fac === 'Alliance' ? 'A' : '');
+const people = e => e.f.kind === 'trainer' ? TEACH.find(t => e.learn > t[0])[1] : e.f.v || [];
+const mine = l => { const me = mySide(), m = me ? l.filter(n => n[3].includes(me)) : []; return m.length ? m : l; };
 const npcTag = (n, inner, note) => `<span data-npc="${esc(n)}" tabindex="0"${note ? ` data-npc-note="${esc(note)}"` : ''}>${inner}</span>`;
-function srcHtml(e) {
-  let h = esc(srcText(e));
-  npcNames(e).forEach(n => { h = h.split(esc(n)).join(npcTag(n, esc(n))); });
-  return h;
+// "Kithas (Orgrimmar), Nata Dawnstrider (Thunder Bluff) and 3 more": tag(person) writes a name, so the search and the page say the same words
+function peopleText(e, tag) {
+  const l = mine(people(e)), one = l.every(n => n[3] === l[0][3]) || (mySide() && l.every(n => n[3].includes(mySide()))), t = e.f.kind === 'trainer', nm = n => tag(n) + ' (' + esc(n[2]) + ')',
+    row = (g, k) => g.slice(0, k).map(nm).join(', ') + (g.length > k ? ' and ' + (g.length - k) + ' more' : '');
+  if (one) return (t ? 'Trainer: ' : !l.some(n => n[3] === 'AH') && mySide() !== l[0][3] ? SIDES[l[0][3]] + ' only: ' : '') + row(l, 3);
+  return ['H', 'A', 'AH'].map(k => [k, l.filter(n => n[3] === k)]).filter(g => g[1].length).map(([k, g]) => `<span class="sd">${SIDES[k]}${t ? (g.length > 1 ? ' trainers' : ' trainer') : ''}: ${row(g, t ? 3 : 2)}</span>`).join(' ');
 }
+function srcHtml(e, tag) {
+  const f = e.f, l = people(e); if (!l.length) return esc(srcPlain(e));
+  return peopleText(e, tag || (n => npcTag(n[0], esc(n[1])))) + (f.kind === 'favor' && f.rep ? '<span class="sd">Needs ' + esc(repText(f.rep)) + '</span>' : '');
+}
+// the crates' two suppliers: each side has its own
+const repText = r => { const m = /^Durotar Supply and Logistics (.+)$/.exec(r), me = mySide(); return !m || me === 'H' ? r : (me ? '' : 'Durotar Supply and Logistics or ') + 'Azeroth Commerce Authority ' + m[1]; };
 function sellerTag(e, html) {
-  const n = e.f.kind === 'trainer' ? [] : npcNames(e);
-  if (!n.length) return html;
-  const p = e.f.where.split(', '), at = n => { const i = p.findIndex(x => x.split(' / ').map(y => y.trim()).includes(n)); return i >= 0 && p[i + 1] ? n + ' (' + p[i + 1] + ')' : n; };
-  return npcTag(n[0], html, 'Sells ' + e.f.item + (n.length > 1 ? '. Also sold by ' + n.slice(1).map(at).join(', ') : ''));
+  const l = e.f.kind === 'trainer' ? [] : mine(people(e)); if (!l.length) return html;
+  return npcTag(l[0][0], html, 'Sells ' + e.f.item + (l.length > 1 ? '. Also sold by ' + l.slice(1, 4).map(n => n[1] + ' (' + n[2] + ')').join(', ') + (l.length > 4 ? ' and ' + (l.length - 4) + ' more' : '') : ''));
 }
 const pctTxt = r => r.pct < .05 ? '&lt;0.1%' : r.pct.toFixed(1) + '%';   // never "0.0% of requests"
-function srcText(e) {
-  const f = e.f;
-  if (f.kind === 'trainer') return trainerText(e);
-  if (f.kind === 'drop' && !f.ah) return f.where.replace(/: buy on the AH$/, '');   // (none on the auction house today: the price column says so)
-  return f.where + (f.kind === 'favor' && f.rep ? ' · ' + f.rep : '');
-}
+const srcPlain = e => e.f.kind === 'drop' && !e.f.ah ? e.f.where.replace(/: buy on the AH$/, '') : e.f.where + (e.f.rep ? ' · ' + e.f.rep : '');   // (none on the auction house today: the price column says so)
+const srcText = e => people(e).length ? (e.f.kind === 'trainer' ? 'Trainer: ' : '') + people(e).map(n => n[1] + ' ' + n[2]).join(', ') : srcPlain(e);   // the search finds every name
 function skillChip(e) {
   return `<span class="chip ${e.learn <= S.skill ? 'ok' : 'soon'}">Skill ${e.learn}</span>`;   // (green = you can learn it now, as in the list below)
 }
@@ -1298,7 +1294,7 @@ function seg(id, key) {
   paint();
 }
 function rankHint() {
-  $('#rankHint').innerHTML = KNOWN.skillNote('Enchanting', S.skill) + ' ' + (S.skill <= 150 ? 'To go past 150 you need Expert rank from <b>Hgarth</b> (Sun Rock Retreat, Stonetalon)' : S.skill <= 225 ? 'To go past 225 you need Artisan rank from <b>Annora</b> (inside Uldaman)' : '');
+  $('#rankHint').innerHTML = KNOWN.skillNote('Enchanting', S.skill) + ' ' + (S.skill <= 150 ? 'To go past 150 you need Expert rank from ' + rankWho(200) : S.skill <= 225 ? 'To go past 225 you need Artisan rank from <b>' + npcTag(11073, 'Annora') + '</b> (inside Uldaman)' : '');
 }
 function all() { rankHint(); compute(); renderNext(); renderBis(); renderTable(); }
 function renderAge() {

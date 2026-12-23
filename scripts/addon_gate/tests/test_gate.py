@@ -837,6 +837,16 @@ JunhotsTgPartner = {{ version = 3, List = function() return #JunhotsTgPartnerDB.
 """
 
 
+# (jj Map 0.2.81, 23 Dec: jj Tweaks' link ran "/jmap settings"; the Map did not know the word, so its settings opened
+# with the whole help text in the chat)
+TG_LINK = ('local function Open() if SlashCmdList.JUNHOTSTGPARTNER then SlashCmdList.JUNHOTSTGPARTNER("{word}") end end\n'
+           'local f = CreateFrame("Frame", nil, UIParent)\nf:SetScript("OnMouseUp", Open)\n')
+TG_LIST = ('local LINKS = {{ {{ "Its settings", "JUNHOTSTGPARTNER" }} }}\n'
+           'local function Open(o) if SlashCmdList[o[2]] then SlashCmdList[o[2]]("settings") end end\n'
+           'local f = CreateFrame("Frame", nil, UIParent)\nf:SetScript("OnMouseUp", function() Open(LINKS[1]) end)\n')
+TG_SLASH = 'SLASH_JUNHOTSTGPARTNER1 = "/jtgp"\nSlashCmdList.JUNHOTSTGPARTNER = function(msg) {body} end\n'
+
+
 def together_cases(root):
     """Each break of a contract between two of our addons, and the clean pair. The caller is gated with --set (its
     partner beside it), except the alone cases (no partner anywhere)."""
@@ -903,6 +913,21 @@ def together_cases(root):
         ('tg_rev_login_ok', 'local f = CreateFrame("Frame")\nf:RegisterEvent("PLAYER_LOGIN")\n'
          'f:SetScript("OnEvent", function() local P = JunhotsTgPartner; if P and type(P.List) == "function" then P.List() end end)\n',
          TG_SAVED.format(ev='ADDON_LOADED'), True, 'nowarn:the other way round'),
+        ('tg_link_help', TG_LIST.format(), TG_SLASH.format(body='Settings.OpenToCategory(1); print("what you can type: near, far")'),
+         True, 'that prints to the chat'),
+        ('tg_link_unknown', TG_LINK.format(word='repair'), TG_SLASH.format(body='if msg == "near" then print("here") else print("near") end'),
+         True, 'as to a word it does not know'),
+        ('tg_link_nothing', TG_LINK.format(word='repair'), TG_SLASH.format(body='if msg == "near" then print("here") end'),
+         True, 'nothing happens'),
+        ('tg_link_gone', TG_LINK.format(word='repair'), 'SLASH_JUNHOTSTGPARTNER1 = "/jtgp"\nJunhotsTgPartner = { version = 3 }\n',
+         True, 'has no such command'),
+        ('tg_link_error', TG_LINK.format(word='repair'), TG_SLASH.format(body='local t = nil; if msg == "repair" then return t.x end'),
+         True, 'opens JunhotsTgPartner with its chat command "repair": '),
+        ('tg_link_ok', TG_LIST.format(), TG_SLASH.format(body='if msg == "settings" then Settings.OpenToCategory(1) else print("near") end'),
+         True, None),
+        # (jj Travel's nearest repairer is worked out over some seconds, then said)
+        ('tg_link_late_ok', TG_LINK.format(word='repair'),
+         TG_SLASH.format(body='if msg == "repair" then C_Timer.After(3, function() print("nearest: Wuark") end) else print("near") end'), True, None),
         ('tg_clean_pair', TG_WIN.format(n='JunhotsTgClean') +
          'b:SetText("Go")\nb:SetShown(JunhotsTgPartner ~= nil)\n'
          'b:SetScript("OnClick", function() local P = JunhotsTgPartner; if P and type(P.Go) == "function" then P.Go() end end)\n'
@@ -1161,7 +1186,7 @@ def main():
         bad += picture_cases(root)
         bad += second_player_cases(root)
         bad += kit_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 3 + 5 + 3 + 6
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 6
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
