@@ -20,7 +20,8 @@ def button(b): return 'inimapButton' in b['name'] or b.get('host') in HUDOK
 def key(k, n):   # a fault's name in known.txt: no line numbers, all bags one name
     return k + ' ' + ' '.join(sorted({re.sub(r'^ContainerFrame\w*', 'Bags', re.sub(r'\.lua:\d+', '.lua', x)) for x in n}))
 def faults(d):
-    W, H = d['screen']; out = []; always = {b['name'] for b in d['moments'][0]['boxes'] if b['kind'] == 'jj' and not b.get('host')}
+    W, H = d['screen']; out = []; seen = [b['name'] for m in d['moments'] for b in m['boxes'] if b['kind'] == 'jj' and not b.get('host')]
+    always = {n for n in seen if seen.count(n) > len(d['moments']) / 2} | {b['name'] for b in d['moments'][0]['boxes'] if b['kind'] == 'jj' and not b.get('host')}   # what stays on the screen by itself
     for m in d['moments']:
         B = m['boxes']; at = {b['name']: b for b in B}; jj = [b for b in B if b['owner'] != 'Blizzard' and b['kind'] != 'tooltip']
         def add(k, *n, text=''): out.append((m['name'], k, tuple(n), text))
@@ -42,6 +43,7 @@ def faults(d):
                 w, h = lap(a, b)
                 if w <= (14 if b['owner'] != 'Blizzard' else M) or h <= M: continue   # (14: the empty margin round our windows, as in check.py)
                 if button(a) and b['name'] in HUDOK: continue
+                if button(a) and button(b) and not ('inimapButton' in a['name'] and 'inimapButton' in b['name']): continue   # a quest pin passes under the buttons on the rim
                 if a.get('host') and a.get('host') == b.get('host') and a['owner'] == b['owner']: continue
                 own = next((at[y] for x, y in COVER if x == a['name'] and y in at), None)
                 if own and 'ContainerFrame' in b['name'] and w <= max(0, lap(own, b)[0]) + M: continue   # the game's own window reaches as far over the bags
@@ -59,6 +61,36 @@ def faults(d):
                 if len(t) > 11 and re.search('[A-Za-z]{4}', t): said.setdefault(t, set()).add(b['owner'])
         for t, o in sorted(said.items()):
             if len(o) > 1: add('twice', *sorted(o), text=t)
+    if any(m['name'].startswith('4d') for m in d['moments']): out += ten(d)
+    if any(m['name'].startswith('8c') for m in d['moments']): out += evening(d)
+    return out
+def ten(d):   # the first ten minutes: is there one thing to do, the same everywhere?
+    out = []; M_ = {m['name'].split()[0]: m for m in d['moments']}
+    def win(m, n): return next((clean(b['words']) for b in m['boxes'] if b['name'] == n), '')
+    def names(m): return {b['name'] for b in m['boxes'] if b['kind'] == 'jj' and not b.get('host')}
+    for n in sorted(names(M_['4e']) - names(M_['3b'])): out.append((M_['4e']['name'], 'stays', (n,), 'came up while you were dead, still there when you live again'))
+    for m in d['moments']:
+        g, a = win(m, 'JunhotsGuideFrame'), win(m, 'JunhotsTravelArrow'); k = m['name'].split()[0]
+        for _, w, t in m['said']:
+            x = re.search(r'Take (.+?) first', clean(t))
+            if x and x[1] not in g: out.append((m['name'], 'other', (w, 'chat'), 'the chat says "%s", the Guide\'s window does not' % clean(t)[:60]))
+        if k == '7d' and any('no upgrade' in clean(t) for _, w, t in m['said']): out.append((m['name'], 'advice', ('JunhotsGear', 'chat'), 'nothing on your feet, boots you can wear offered, and it says "no upgrade for you now"'))
+        if re.search(r'levels? behind', g) and k[0] in '0123': out.append((m['name'], 'behind', ('JunhotsGuideFrame',), re.search(r'Level \d+[^|]*behind', g)[0] + ' the route, on your first quest'))
+        i = [x.strip() for x in g.split(' | ')]
+        if 'Train your spells' in i and not any(' to ' in x or x.startswith(('to ', 'from ')) or ' from ' in x for x in i[:i.index('Train your spells')]) and a and k in ('6g', '7'): out.append((m['name'], 'aim', ('JunhotsTravelArrow',), 'the Guide\'s first line is "Train your spells", the arrow says "%s"' % a.split(' | ')[-1]))
+    return out
+def evening(d):   # the first login of the evening at 60: is there one clear thing to do?
+    out = []
+    def win(m, n): return next((clean(b['words']) for b in m['boxes'] if b['name'].startswith(n) and b['words']), '')
+    M_ = {m['name'].split()[0]: m for m in d['moments']}; gear = win(M_['1'], 'JunhotsGear/Mine.lua')
+    m0 = M_['0']; behind = re.search(r'(\d+) behind', gear), re.search(r'(\d+) weak', gear)
+    if 'Route done' in win(m0, 'JunhotsGuideFrame') and any(behind): out.append((m0['name'], 'idle', ('JunhotsGuideFrame',), '"Route done. Well played!" and nothing to do next, while your gear has %s' % ' and '.join(x[0] for x in behind if x)))
+    for m in d['moments']:
+        if m['name'][0] == '0' and any(w == 'JunhotsTravel' and 'to go anywhere' in clean(t) for _, w, t in m['said']): out.append((m['name'], 'again', ('JunhotsTravel', 'chat'), 'the first-login tip, said yesterday too'))
+        a = win(m, 'JunhotsTravelArrow')
+        if m['name'][0] == '8' and a and 'nside' not in a: out.append((m['name'], 'inside', ('JunhotsTravelArrow',), 'in a dungeon: "%s"' % a.split(' | ')[-1]))
+    x = re.search(r'Hand of Justice \| (\d+)%', gear)
+    if x and int(x[1]) < 50 and 'effect' not in gear: out.append((M_['1']['name'], 'effect', ('JunhotsGear', 'Your gear'), 'Hand of Justice %s%% in red: its extra attacks are not counted, and no word says so' % x[1]))
     return out
 def table(files):
     rows = {}
