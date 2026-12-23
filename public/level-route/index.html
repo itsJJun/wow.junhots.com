@@ -3515,7 +3515,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       if (st.rows.some(function (r) { return r.k === 'step' && rkeys(r).some(function (k) { return T2H[k] === 2; }); })) best.sts.push(st);
     });
     frozen.forEach(function (st) { if (best.sts.indexOf(st) < 0) best.sts.push(st); });
-    for (var k = 0; k < best.sts.length && k < 400; k++) needs(best.sts[k]).forEach(function (r) {
+    for (var k = 0; k < best.sts.length; k++) needs(best.sts[k]).forEach(function (r) {
       var st = stops.find(function (x) { return x.rows.indexOf(r) >= 0; });
       if (st && st !== hereStop && best.sts.indexOf(st) < 0) best.sts.push(st);
     });

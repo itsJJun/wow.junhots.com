@@ -93,10 +93,11 @@ const HOOK = `
     lowQ: function (names) { var out = [], L = snap.level; names.forEach(function (nm) { var c = chaps.find(function (c) { return c.name === nm; }); if (c) c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q && M.quests[s.q] && L - (M.quests[s.q][1] || 0) >= 9) out.push(s.q); }); }); }); return out; },
     // the trip back's stops: the pickups you don't have at each, its other lines, and whether the page goes to that part for
     // its own sake (yes) or only for a line of another part's quest (no)
-    trSt: function () { if (!pick || !skipStop) return []; var pm = pmOn() ? pmGet().c : {};
-      return [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }).map(function (st) { var a = [], l = [], c = st.ch;
+    // (then the next stops of the route ahead)
+    trSt: function () { var pm = pmOn() ? pmGet().c : {}, on = pick && skipStop, h0 = stops.indexOf(on ? skipStop : hereStop), T0 = on ? [hereStop].concat(catchNext()).filter(function (x) { return x !== skipStop; }) : [];
+      return T0.concat(h0 < 0 ? [] : stops.slice(h0, h0 + 60)).map(function (st, k) { var a = [], l = [], c = st.ch;
         st.rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (!s.q || doneQ.has(s.q)) return; l.push(s.q + ':' + s.t); if (s.t === 'accept' && !logQ.has(s.q)) a.push(s.q); }); });
-        return { a: a, l: l, no: c !== skipStop.ch && pm[c.idx + ':' + c.name] !== 1 }; }); },
+        return { a: a, l: l, no: k < T0.length && c !== skipStop.ch && pm[c.idx + ':' + c.name] !== 1 }; }); },
     greyNow: function (qs) { var g = greyAt(myLevel() || snap.level); return qs.filter(function (q) { var m = M.quests[q]; return m && !logQ.has(q) && (m[1] || 0) <= g; }); },
     // every quest on the lines of these parts
     partQ: function (names) { var out = []; names.forEach(function (nm) { var c = chaps.find(function (c) { return c.name === nm; }); if (c) c.rows.forEach(function (r) { if (r.k === 'step') stepsOf(r).forEach(function (s) { if (s.q) out.push(s.q); }); }); }); return out; }
@@ -198,7 +199,7 @@ const srv = http.createServer((q, r) => {
           // (play check: a pickup you walked past. You did other lines of its stop, or the trip came through that part only for a line
           // of another part's quest, or it is grey: the page doesn't send you back for it alone, so it may leave, with the quests that
           // need it. CI 23 Dec: Orc Hunter 22, The Decrepit Ferry; Human Warrior 38, Abridged Notes; Troll Warrior 14, The
-          // Admiral's Orders)
+          // Admiral's Orders; Night Elf Priest 14, Onu)
           if (PLAY && st0.length) { const pl = new Set([...tk.a.map(q => q + ':accept'), ...tk.t.map(q => q + ':turnin'), ...[...ready].map(q => q + ':do')]), past = new Set();
             st0.forEach(x => { if (x.no || x.l.some(l => pl.has(l))) x.a.forEach(q => past.add(q)); });
             (await ev(q => window.__lrT.greyNow(q), [].concat(...st0.map(x => x.a)))).forEach(q => past.add(q));
