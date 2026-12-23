@@ -23,6 +23,13 @@
   var lv = function (r) { return r[2] === r[3] ? 'Level ' + r[2] : 'Level ' + r[2] + '–' + r[3]; };
   // the level in the game's colour for you (16 Dec): by its top level, the same one the faded rows go by
   var lvc = function (r) { return window.WSLV && ME ? WSLV.span(r[3], lv(r), ME) : lv(r); };
+  // no zone in the link: the one with the most rares for your level (it was always the Barrens, so at 40 every row was a faded one)
+  var AUTO = false;
+  function myZone() {
+    var b = '1413', n = 0; if (!ME) return b;
+    for (var z in BYZ) { if (!hasMap(z)) continue; var k = BYZ[z].filter(function (r) { return r[3] > grey(ME) && r[2] <= ME + 2; }).length; if (k > n || k === n && z === '1413') { n = k; b = z; } }
+    return b;
+  }
   var kind = function (r) { return r[4] === 2 ? 'Rare elite' : 'Rare'; };
   var hasMap = function (z) { return D.z[z] && D.z[z][4]; };
   function pass(r) { return !S.f || (S.f === 'elite' ? r[4] === 2 : r[5] === 1); }
@@ -66,7 +73,7 @@
       (on ? '<div class="rr-more"><p class="rr-where">' + where(r) + '</p>' + door(r) + loot(r, true) + '</div>' : '') + '</li>';
   }
   function render() {
-    if (!D.z[S.z]) S.z = (D.r.filter(function (r) { return r[0] === S.r; })[0] || [])[6] || '1413';
+    if (!D.z[S.z]) { S.z = (D.r.filter(function (r) { return r[0] === S.r; })[0] || [])[6]; if (!S.z) { S.z = myZone(); AUTO = true; } }
     var z = D.z[S.z], all = BYZ[S.z] || [], list = all.filter(pass);
     if (S.r && !all.some(function (r) { return r[0] === S.r; })) S.r = 0;
     var q = S.q.trim().toLowerCase(), found = null;
@@ -213,7 +220,7 @@
 
   // ---------------------------------------------------------------- input
   root.addEventListener('change', function (e) {
-    if (e.target.matches('.rr-zsel select')) { S.z = e.target.value; S.r = 0; V = { s: 1, cx: 50, cy: 50 * AR }; render(); }
+    if (e.target.matches('.rr-zsel select')) { AUTO = false; S.z = e.target.value; S.r = 0; V = { s: 1, cx: 50, cy: 50 * AR }; render(); }
   });
   root.addEventListener('input', function (e) {
     if (!e.target.matches('.rr-q')) return;
@@ -313,6 +320,7 @@
       if (!rec || !rec.data) return;
       var db; try { db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB; } catch (e) { return; }
       var l = db && +db.level; if (!l) return;
+      if (l !== ME && AUTO && !S.r && !S.q) { ME = l; var mz = myZone(); if (mz !== S.z) { S.z = mz; V = { s: 1, cx: 50, cy: 50 * AR }; } }
       ME = l; YOU = { cls: String(db['class'] || '').toUpperCase(), race: db.race || '', level: l, gear: db.gear || {}, spec: db.spec, talents: db.talents,
         own: window.WSGEAR && WSGEAR.ownedWhere ? WSGEAR.ownedWhere(db) : {}, bagB: window.WSGEAR && WSGEAR.bagIds ? WSGEAR.bagIds(db) : null,
         skills: db.skills || {}, recipes: db.recipes || {}, faction: db.faction || '', wskills: db.wskills ? Object.keys(db.wskills).reduce(function (o, k) { o[k] = true; return o; }, {}) : null };
