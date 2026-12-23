@@ -304,7 +304,7 @@
     var pct = ['hitPct', 'critPct'].filter(function (k) { return w[k]; }).sort(function (a, b) { return w[b] - w[a]; });
     var mx = Math.max.apply(null, pts.map(function (k) { return w[k]; }));
     var stat = function (k, i, per) { var v = w[k] / base; return '<div class="cg-stat"><span class="no">' + (i + 1) + '</span>' + img(SN[k][1], 'm') + '<div><h3>' + SN[k][0] + '</h3><p>' + per + ' = <b style="color:var(--ink)">' + (v >= 10 ? Math.round(v) : v.toFixed(1)) + '</b> ' + unit + '</p></div>' + (per === '1 point' ? '<div class="cg-sbar"><i style="width:' + (w[k] / mx * 100).toFixed(0) + '%"></i></div>' : '<span></span>') + '</div>'; };
-    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img(D.hero.tabs.gear, '') + 'Your ' + esc(D.roadName) + ', level by level</h2><span class="mut">' + (FAC === 'H' ? 'Horde' : 'Alliance') + ' · quests, dungeons and vendors</span></div>' +
+    el.innerHTML = '<div class="cg-ph"><h2 class="cg-h2">' + img(D.hero.tabs.gear, '') + 'Your ' + esc(D.roadName) + ', level by level</h2><span class="mut">' + (FAC === 'H' ? 'Horde' : 'Alliance') + ' · quests, dungeons and vendors</span></div>' + (window.wsRem ? wsRem(D.cls) : '') +
       '<div class="cg-rows">' + rows + '</div><p class="mut" style="font-size:12px">Picked with the same scoring as Gear upgrades: a new line only when it is at least 5% better. ' +
       '<a href="/item/?v=best&cl=' + D.cls.toLowerCase() + '&sp=' + D.spec.key + '&lv=' + L + '&fa=' + FAC + '">Every slot at level ' + L + ' →</a></p>' +
       '<div class="cg-ph"><h2 class="cg-h2">' + img(bestStat(L)[1], '') + 'What a stat is worth at ' + L + '</h2><span class="mut">From our own leveling sims</span></div>' +

@@ -688,6 +688,8 @@ html.ws-site .trow .sub > .srw.gone { display: none; }   /* (no room for all of 
 html.ws-site .trow .sub .tg { font-size: 0 !important; padding: 0 !important; width: 13px; height: 13px; line-height: 13px !important; display: inline-block !important; text-align: center; vertical-align: -2px; margin-left: 4px; border-radius: 50%; }
 html.ws-site .trow .sub .tg::before { font-size: 10px; font-weight: 700; line-height: 13px; content: "★"; color: #ffd98a; }
 html.ws-site .trow .sub .tg.plan::before { content: "✓"; color: var(--good); }
+html.ws-site #topSub .tg::before { content: "★ "; color: #ffd98a; } html.ws-site #topSub .tg.plan::before { content: "✓ "; color: var(--good); } html.ws-site #topSub .tg.spi::before { content: "\2665  "; } html.ws-site #topSub .tg { font-size: inherit; font-weight: 400; color: inherit; white-space: nowrap; }   /* the marks of the cards, with their words */
+html.ws-site[data-theme="light"] :is(#topSub, .trow .sub) .tg:not(.plan, .spi)::before { color: #8a6400; }
 html.ws-site .trow .sub .tg.spi::before { content: "\2665"; color: #7fd8c0; }   /* Spirit-led pick: health back between fights (words in the hover) */
 html.ws-site .trow .sub .wn { margin-left: 6px; }
 /* ---- Rich look on every tool page (5 Dec, idea #2): the tool's icon in the gold ring before its title, and the faded
@@ -960,13 +962,13 @@ html.ws-site .ws-top .ws-pcs button[role="radio"][data-c] { background: none !im
 .ws-nr .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ws-nr b { font-weight: 600; font-size: 14px; }
 .ws-nr small { margin-left: 8px; font-size: 12.5px; color: var(--muted); }
 .ws-nr .pr { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ws-nvs { text-align: right; font: 600 13px var(--body); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ws-nvs { text-align: right; font: 600 13px var(--body); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ws-nvs.dn { color: #7fd36a; } .ws-nvs.up { color: #e8a35c; }
 .ws-nsp path { fill: none; stroke: #8a7d68; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .ws-nsp circle { fill: #b5a88e; } .ws-nsp.dn path { stroke: #5f9e4f; } .ws-nsp.dn circle { fill: #7fd36a; } .ws-nsp.up path { stroke: #a8743f; } .ws-nsp.up circle { fill: #e8a35c; }
 html.ws-site[data-theme="light"] .ws-nvs.dn { color: #237431; } html.ws-site[data-theme="light"] .ws-nvs.up { color: #9c4a14; } html.ws-site[data-theme="light"] .ws-pnh .ws-nage.old { color: #96590a; }
 html.ws-site[data-theme="light"] .ws-nsp.dn path { stroke: #2d8a3e; } html.ws-site[data-theme="light"] .ws-nsp.dn circle { fill: #2d8a3e; } html.ws-site[data-theme="light"] .ws-nsp.up path { stroke: #b4561a; } html.ws-site[data-theme="light"] .ws-nsp.up circle { fill: #b4561a; }
-@media (max-width: 480px) { .ws-nr { grid-template-columns: 28px minmax(0, 1fr) auto 44px; gap: 0 10px; } .ws-nr .ws-nsp { display: none; } }
+@media (max-width: 480px) { .ws-nr { grid-template-columns: 28px minmax(0, 1fr) auto 50px; gap: 0 8px; } .ws-nr .ws-nsp { display: none; } }
 
 .ws-nrows { min-height: 252px; }   /* room for the six rows while they load */
 /* one heading style on Home (designer 22 Dec): the line under it, right across */
@@ -1023,7 +1025,8 @@ html.ws-site .ws-utabs { max-width: none; }
 /* one item, quest or recipe: the small way back sits over the title at 20 px, link and search at the right end; the title stays */
 html.ws-site .hq > .hq-crumb:has(+ .hq-one) { height: 22px; min-height: 0; margin: -22px 0 0; }
 html.ws-site .hq-one { grid-template-columns: 54px minmax(0, 1fr) auto; --fg: var(--rg, 0px); } html.ws-site .hq-crumb + .hq-one { margin-top: calc(0px - var(--rg, 0px)); } html.ws-site .hq-one .hq-acts { display: flex; align-items: center; gap: 20px; } html.ws-site .hq-one .hq-share { margin: 0; align-self: center; white-space: nowrap; } html.ws-site .hq-one .hq-find { box-sizing: border-box; width: 260px; height: 36px; margin: 0; }
-html.ws-site .hq-one .ws-pl { color: var(--hink); }
+html.ws-site .hq-one .ws-pl { color: var(--hink); white-space: normal; } html.ws-site .hq-one h1 { white-space: normal; overflow: visible; text-wrap: balance; }   /* a long name takes a second line, never "Sulfuras, Hand of ..." */
+@media (max-width: 1180px) { html.ws-site .hq-one .hq-find { display: none; } }   /* the name needs the room; the search on the left finds the same */
 html.ws-site input[type="range"] { margin: 0; } .ws-br { flex: 1 0 100%; height: 0; }
 /* the guides' level bar: steppers, tabs and their picked look are the same parts on all ten guides */
 html.ws-site :is(.cg-step, .stepper) { box-sizing: border-box; height: 36px; border: 1px solid var(--line2); border-radius: 6px; } html.ws-site :is(.cg-step, .stepper) > :is(button, input) { height: 100%; }
@@ -1095,11 +1098,11 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { box-sizing: bor
   html.ws-site :is(.cg-step, .stepper) { height: 44px; } html.ws-site :is(.cg-tabs, nav.tabs) button { height: 40px; }
   html.ws-site .bar > label:has(> .seg, > input[type="number"]):not(:has(> input ~ input)) { display: grid; grid-template-columns: 108px minmax(0, 1fr); width: 100%; } html.ws-site .bar > label > .seg { display: flex; } html.ws-site .bar > label > .seg > button { flex: 1 1 auto; padding-inline: 4px; }
   html.ws-site .bar > label > input[type="checkbox"] { margin-left: 0; }
-  html.ws-site .kn { display: flex; width: 100%; gap: 8px 12px; } html.ws-site .kn .kn-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex: 1 1 40%; min-width: 0; height: 40px; } html.ws-site .kn > :not(.kn-btn) { order: 1; margin: 0; }   /* two equal buttons, the link and the note under them */
+  html.ws-site .kn:has(> .kn-btn) { display: flex; width: 100%; gap: 8px 12px; } html.ws-site .kn .kn-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex: 1 1 40%; min-width: 0; height: 40px; } html.ws-site .kn > :not(.kn-btn) { order: 1; margin: 0; }   /* two equal buttons, the link and the note under them */
   html.ws-site a.ws-pend { min-height: 40px; }
   html.ws-site .ws-pend { flex-wrap: wrap; } html.ws-site .ws-pend .btn { height: 40px; flex: 1 1 auto; justify-content: center; }
   html.ws-site .hq-one { grid-template-columns: 44px minmax(0, 1fr) auto; } html.ws-site .hq-one .hd-sq { width: 44px; height: 44px; } html.ws-site .hq > .hq-crumb:has(+ .hq-one) { display: none; } html.ws-site .hq-crumb + .hq-one { margin-top: 0; }   /* the lit tab above is the way back */
-  html.ws-site .hq-one .hq-find { display: none; } html.ws-site .hq-one .hq-share { width: 44px; height: 44px; justify-content: center; }
+  html.ws-site .hq-one .hq-find { display: none; } html.ws-site .hq-one .hq-share { min-width: 44px; height: 44px; justify-content: center; }
   .ws-prose > .ws-phone-note + h2 { margin-top: 26px; }
   /* filters: switches and the search box run the full width, buttons sit in equal parts, selects share a row */
   html.ws-site .hq-flt :is(.hq-find, .hq-chip, .hq-lvr input, .hq-sel select, .hd-stf, .hq-reset, .hq-seg) { height: 40px; }
@@ -1113,7 +1116,7 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { box-sizing: bor
   html.ws-site :is(.hq-kinds, .hq-frow:has(> .hd-cats, > .hd-quals, > [data-hb])) .hq-chip { justify-content: center; padding-inline: 4px; white-space: nowrap; } html.ws-site .hd-from { align-self: center; padding: 0; margin: 0; border: 0; }
   html.ws-site .hd-bcls { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; width: 100%; } html.ws-site .hd-bcls .hd-bc { box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; } html.ws-site .hd-bcls .hd-bc img { width: 100%; height: 100%; }
   html.ws-site .hd-blv { width: 100%; } html.ws-site .hd-blv input { flex: 1 1 auto; width: auto; }
-  html.ws-site .hd-bfrom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; } html.ws-site .hd-bfrom .hd-from { grid-column: 1 / -1; } html.ws-site .hd-bfrom .hq-chip { justify-content: center; padding-inline: 4px; }
+  html.ws-site .hd-bfrom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; margin-left: 0; } html.ws-site .hd-bfrom .hd-from { grid-column: 1 / -1; padding-left: 0; border: 0; } html.ws-site .hd-bfrom .hq-chip { justify-content: center; padding-inline: 4px; }
   html.ws-site .hd-bsrc .hd-bsl { flex: 1 0 100%; } html.ws-site .hd-bsrc { align-items: stretch; } html.ws-site .hd-bsrc .hd-bp { flex: 1 1 40%; min-width: 0; line-height: 1.25; } html.ws-site .hd-bsrc .hd-bpi { flex: none; flex-wrap: nowrap; margin-left: auto; } html.ws-site .hd-bsrc .hd-bmore { padding-inline: 0; }
   html.ws-site .hd-pbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); } html.ws-site .hd-pbar .hd-pb { justify-content: center; } @media (min-width: 761px) { html.ws-site .hd-pbar .hd-pb:not(.all) { justify-content: flex-start; padding: 5px 4px 5px 6px; gap: 6px; font-size: 13px; } }
 }
@@ -1123,11 +1126,10 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { box-sizing: bor
 html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q0t { color: #6d6d6d !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q1t { color: var(--ink) !important; }
 html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q2t { color: #138a00 !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q3t { color: #1f5fbf !important; }
 html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q4t { color: #7b2fb0 !important; } html.ws-site[data-theme="light"] :is(.hd, .hq) :is(.hd-la, .hd-bsd a).q5t { color: #b35a00 !important; }
-html.ws-site[data-theme="light"] .hd-bk.q { color: #8a6400; box-shadow: inset 0 0 0 1px #8a640066; } html.ws-site[data-theme="light"] .hd-bk.d { color: #7040b8; box-shadow: inset 0 0 0 1px #7040b866; }
-html.ws-site[data-theme="light"] .hd-bk.c { color: #1f6f8b; box-shadow: inset 0 0 0 1px #1f6f8b66; } html.ws-site[data-theme="light"] .hd-bk.b { color: #a85200; box-shadow: inset 0 0 0 1px #a8520066; }
-html.ws-site[data-theme="light"] .hd-bk.v { color: #3c7a1c; box-shadow: inset 0 0 0 1px #3c7a1c66; }
-html.ws-site[data-theme="light"] .hd-bp .hd-bk { box-shadow: none; }
-html.ws-site[data-theme="light"] .hd-skn .or { color: #b8500f; } html.ws-site[data-theme="light"] .hd-skn .ye { color: #8a6d00; } html.ws-site[data-theme="light"] .hd-skn .gr { color: #2a7f2a; } html.ws-site[data-theme="light"] .hd-skn .gy { color: #6d6d6d; }
+html.ws-site[data-theme="light"] .hd-bk.q { color: #8a6400; } html.ws-site[data-theme="light"] .hd-bk.d { color: #7040b8; }
+html.ws-site[data-theme="light"] .hd-bk.c { color: #1f6f8b; } html.ws-site[data-theme="light"] .hd-bk.b { color: #a85200; }
+html.ws-site[data-theme="light"] .hd-bk.v { color: #3c7a1c; }
+html.ws-site[data-theme="light"] .hd-skn .or { color: #b8500f; } html.ws-site[data-theme="light"] .hd-skn .ye { color: #8a6d00; } html.ws-site[data-theme="light"] .hd-skn .gr { color: #2a7f2a; } html.ws-site[data-theme="light"] .hd-skn .gy { color: #6d6d6d; } html.ws-site[data-theme="light"] .hd-sw.or { color: #b8500f; } html.ws-site[data-theme="light"] .hd-sw.ye { color: #8a6d00; } html.ws-site[data-theme="light"] .hd-sw.gr { color: #2a7f2a; } html.ws-site[data-theme="light"] .hd-sw.gy { color: #6d6d6d; } html.ws-site[data-theme="light"] .hd-sw.no { color: #b0392a; } html.ws-site[data-theme="light"] :is(.hd-yw b.up, .hd-yok) { color: #237431; }
 html.ws-site[data-theme="light"] .hd-profit.up { color: #2f6b1c; background: #4f8a3a1f; } html.ws-site[data-theme="light"] .hd-profit.dn { color: #9a2f22; background: #8a3a3a1a; }
 html.ws-site[data-theme="light"] .hd-profit i { opacity: .9; }
 html.ws-site[data-theme="light"] .zone { text-shadow: none; }
@@ -1206,11 +1208,12 @@ html.ws-site #tiles .tile .d { white-space: normal; line-height: 1.35; }   /* (t
    Your situation boxes in one row of three ---- */
 @media (max-width: 600px) {
   html.ws-site .wrap .wf-start { flex-direction: column; align-items: flex-start; }
-  html.ws-site .bar:has(> #profs) { display: block; } html.ws-site #profs.chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.ws-site .bar:has(> #profs) { display: block; } html.ws-site #profs.chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } html.ws-site #profs.chips:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, auto); }
   html.ws-site .settings:has(> .field > #skill) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   html.ws-site .settings:has(> .field > #skill) > .field { min-width: 0; } html.ws-site .settings:has(> .field > #skill) > .field:has(> select) { grid-column: 1 / -1; }
   html.ws-site .settings:has(> .field > #skill) :is(.field > input, .gin, .gin > input, .field > select) { box-sizing: border-box; width: 100%; }
-  html.ws-site .settings:has(> .field > #skill) > .hint { order: 9; grid-column: 1 / -1; }
+  html.ws-site .settings:has(> .field > #skill) > .hint { order: 9; grid-column: 1 / -1; } html.ws-site .settings > #budgetHint { display: none; }   /* (the box itself says "any") */
+  html.ws-site #rodBox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px !important; } html.ws-site #rodBox > .hint { grid-column: 1 / -1; }
 }
 
 /* phones: the Stat and Slot filters on Enchants and Enchant macros are one row each that you swipe, not ten ragged rows
@@ -1284,3 +1287,7 @@ html.ws-site[data-theme="light"] .nf .ws-sr b[style] { filter: brightness(.62) s
 .ws-tt[hidden] { display: none; }
 /* A phone on its side is 390 px high: the class guides' level bar (118 px) scrolls away there */
 @media (max-height: 500px) { html.ws-site .wrap > div.bar { position: static; } }
+/* The quiet line of wsRem() (site.js): scores being measured again */
+html.ws-site .ws-rem { margin: 2px 0 10px; color: var(--muted, var(--ws-muted)); font-size: 13px; line-height: 1.45; } html.ws-site .ws-rem[hidden] { display: none; }
+/* Farm finder, Flips: one line between the page's top part and its first section, not two */
+html.ws-site[data-theme="light"] #topSec:has(~ section.card.wf-sec) { border-bottom: 0; }

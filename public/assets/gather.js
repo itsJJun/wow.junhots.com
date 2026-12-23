@@ -21,7 +21,7 @@
   }
   function ic(name, fb) { return '<img class="gm-ic" src="' + ICON + esc(name || fb) + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'; }
 
-  var D = null, PRICE = {}, SKILL = { herb: null, ore: null };
+  var D = null, PRICE = {}, SKILL = { herb: null, ore: null }, LOADED = false;
   function cpx(um, x, y) {   // a zone spot (0-100) -> its continent picture's pixels
     var b = MINI.um[um], c = CONT[D.z[um][1]]; if (!b || !c) return null;
     var Y = b[4] - x / 100 * (b[4] - b[2]), X = b[3] - y / 100 * (b[3] - b[1]);
@@ -88,7 +88,7 @@
         '<span class="gm-n" title="' + (S.z ? 'Spots in ' + esc(z[0]) : 'Spots on both continents') + '">' + (c ? nf(c) : '–') + '</span>' +
         '<span class="gm-pr" title="Cheapest on your auction house now">' + (pr ? coin(pr) : '') + '</span></li>';
     }).join('');
-    var sk = SKILL[S.p], who = sk != null ? 'Your ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') + ' <b>' + sk + '</b>' : '<button type="button" class="gm-load" data-ws-files>Load your game files</button> to color skills for you';
+    var sk = SKILL[S.p], who = sk != null ? 'Your ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') + ' <b>' + sk + '</b>' : LOADED ? 'Your character has no ' + (S.p === 'herb' ? 'Herbalism' : 'Mining') : '<button type="button" class="gm-load" data-ws-files>Load your game files</button> to color skills for you';
     if (sk != null) {   // the next herb or ore your skill opens (from the ranked list: "the next herb to aim for")
       var nx = kindNodes().filter(function (i) { return D.n[i][3] != null && D.n[i][3] > sk; }).sort(function (a, b) { return D.n[a][3] - D.n[b][3]; })[0];
       if (nx != null) who += ' <span class="gm-next">· next: <b>' + esc(D.n[nx][1]) + '</b> at ' + D.n[nx][3] + '</span>';
@@ -326,7 +326,7 @@
       var db; try { db = parseLua(new TextDecoder('utf-8').decode(rec.data)).GearSnapshotDB; } catch (e) { return; }
       var sk = (db && db.skills) || {};
       var h = sk.Herbalism != null ? +sk.Herbalism : null, o = sk.Mining != null ? +sk.Mining : null;
-      if (h === SKILL.herb && o === SKILL.ore) return;
+      if (LOADED && h === SKILL.herb && o === SKILL.ore) return; LOADED = !!db;
       SKILL = { herb: h, ore: o }; if (D) { if (!S.picked) S.on = []; render(); }
     }).catch(function () {});
   }

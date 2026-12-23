@@ -1564,6 +1564,8 @@
     var drop = function () {   // nothing to show after all: back to the plain top
       $('.ws-top-char', top).hidden = true; top.classList.remove('has-char'); ls.set('ws.top', '');
       var st = $('.ws-start', top); if (st) top.after(st); startHere();
+      var c = myChar(); if (c.cls && +c.level) top.classList.add('set');   // the short top: no room kept for a character that isn't there
+      if (c.cls) scene(c.cls, c.spec);   // (an older file, or no 3D here: your class's picture, never an empty top)
     };
     // the title and scene of last time, and room for the character, are there from the first moment, so nothing jumps
     var T0 = null; try { T0 = JSON.parse(ls.get('ws.top') || 'null'); } catch (e) {} if (T0 && T0.k) put(T0); else hold();
@@ -1785,7 +1787,7 @@
 // Lines of facts: short paragraphs, list lines and small print; anything else gets class ws-dots. Not on the Level route, which redraws its own steps.
 (function () {
   if (/^\/level-route\//.test(location.pathname)) return;
-  var SEL = '.ws-ph .ws-pl, .ws-dots, .hq-cnt, .hd-k, .srw, .hq-cm, .shead, .wf-fold-head, .meta, .ps, .k, #rows td, p, li, small', wide = 0, at = 0;
+  var SEL = '.ws-ph .ws-pl, .ws-dots, .hq-cnt, .hd-k, .srw, .hq-cm, .shead, .wf-fold-head, .meta, .ps, .k, .sw, .ws-it-src > div > span, #rows td, p, li, small', wide = 0, at = 0;
   function block(el, out) {
     if (el.textContent.indexOf('\u00b7') < 0 || el.textContent.length > 600 || !el.offsetWidth || el.closest('.ws-side, .ws-foot')) return;
     var L = [], D = [], T = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, r = document.createRange();
@@ -1804,7 +1806,10 @@
   function run() {
     at = 0; wide = document.documentElement.clientWidth;
     document.querySelectorAll('.ws-sep').forEach(function (s) { var p = s.parentNode; p.replaceChild(document.createTextNode('\u00b7'), s); p.normalize(); });
-    var out = []; document.querySelectorAll(SEL).forEach(function (e) { block(e, out); });
+    var out = [], done = new Set(); document.querySelectorAll(SEL).forEach(function (e) {
+      // words beside it on the same line count too: "Hands" and "· Auction house" are two parts of one row (Gear upgrades on a phone lost that dot)
+      while (e.parentElement && (/^inline/.test(getComputedStyle(e).display) || /flex/.test(getComputedStyle(e.parentElement).display) && getComputedStyle(e.parentElement).flexDirection === 'row' && e.parentElement.textContent.length < 200)) e = e.parentElement;
+      if (!done.has(e)) { done.add(e); block(e, out); } });
     out = out.filter(function (o, i) { return !out.some(function (q, j) { return j < i && q[0] === o[0] && q[1] === o[1]; }); });   // (a list line and the paragraph in it name the same dot)
     out.sort(function (x, y) { return y[1] - x[1]; });
     out.forEach(function (o) {   // last dot of a text first, so the places of the others stay true
@@ -1817,4 +1822,21 @@
   function go() { seen.observe(document.body, { childList: true, subtree: true, characterData: true }); soon(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon); }
   if (document.body) go(); else addEventListener('DOMContentLoaded', go);
   addEventListener('resize', function () { if (document.documentElement.clientWidth !== wide) soon(); });
+})();
+
+// Scores under review: a pet's damage was counted twice for Hunters and Warlocks (23 Dec). wsRem('HUNTER') = the quiet line for a page that ranks their gear.
+// It is tied to the scores themselves (item/data/w.json, a sum per class): new scores land and the line is gone, nobody has to remember it.
+(function () {
+  var OF = { HUNTER: 1838266823, WARLOCK: 1458915463 }, SAY = 'Hunter and Warlock picks are being measured again and may change.', W = null, want = null;
+  function sum(o) { var s = JSON.stringify(o), v = 5381; for (var i = 0; i < s.length; i++) v = (v * 33 ^ s.charCodeAt(i)) >>> 0; return v; }
+  function show() { [].forEach.call(document.querySelectorAll('.ws-rem'), function (e) { var c = (e.getAttribute('data-cls') || '').toUpperCase(), on = !!(W && OF[c] && W[c] && sum(W[c]) === OF[c]); if (on && !e.firstChild) e.textContent = SAY; e.hidden = !on; }); }
+  window.wsRem = function (cls) {   // the line's place in the page; it fills itself
+    cls = String(cls || '').toUpperCase(); if (!OF[cls]) return '';
+    if (!want) want = fetch('/item/data/w.json').then(function (r) { return r.json(); }).then(function (d) { W = d.W; show(); }).catch(function () { want = null; });
+    var on = !!(W && W[cls] && sum(W[cls]) === OF[cls]);
+    if (!W) want && want.then(show);
+    return '<p class="ws-rem" data-cls="' + cls + '"' + (on ? '>' + SAY : ' hidden>') + '</p>';
+  };
+  window.wsRemIn = function () { [].forEach.call(document.querySelectorAll('[data-rem]'), function (e) { if (e._rem !== e.dataset.rem) { e._rem = e.dataset.rem; e.innerHTML = wsRem(e._rem); } }); };
+  wsRemIn(); document.addEventListener('DOMContentLoaded', wsRemIn);
 })();

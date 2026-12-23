@@ -164,7 +164,7 @@ button, select, input { font: 600 12px var(--body); }
 .axis { position: relative; height: 18px; font: 600 11px var(--mono); color: var(--muted); }
 .axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .rank { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--accent); }
-.rank b { position: absolute; top: 0; left: 4px; font: 700 10px var(--body); color: var(--accent); background: var(--bg); padding: 0 2px; border-radius: 3px; white-space: nowrap; }
+.rank b { position: absolute; top: 5px; left: 4px; font: 700 10px var(--body); color: var(--accent); background: var(--bg); padding: 0 2px; border-radius: 3px; white-space: nowrap; }
 
 /* steps */
 .steps { display: grid; gap: 7px; counter-reset: step; }
@@ -397,7 +397,7 @@ input, select, textarea { color-scheme: inherit; }
 .rks b { font: 700 12.5px var(--body); color: var(--muted); white-space: nowrap; } .rks span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rks li.done b { color: var(--ink); } .rks li.done b::before { content: "\2713  "; color: var(--good); }
 .rks li.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--panel2)); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 22%, transparent); }
-@media (max-width: 640px) { .rks { grid-template-columns: 1fr 1.22fr 1fr 1fr; } .rks li { padding: 5px 3px 7px; text-align: center; } }   /* Journeyman whole on a phone */
+@media (max-width: 640px) { .rks { grid-template-columns: 1fr 1.22fr 1fr 1fr; } .rks li { padding: 5px 3px 7px; text-align: center; } .rks li.done b::before { content: none; } .rks li.done span::before { content: "\2713  "; color: var(--good); } .rks .yo { display: none; } }   /* Journeyman whole on a phone, the check mark beside its numbers */
 .rks li.on b { color: var(--accent); } .rks li.on span { color: var(--ink); }
 .rks li i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); border-radius: 0 2px 2px 0; }
 .rkn { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
@@ -1064,7 +1064,7 @@ const KNOWN = (() => {
   }
   function summary() {
     const g = get(); if (!g) return '';
-    return Object.entries(g.profs).map(([k, p]) => k + ' ' + p.names.length + (p.rank ? ' (skill ' + p.rank + ')' : '')).join(', ');
+    return Object.entries(g.profs).map(([k, p]) => k + ' ' + p.names.length + (p.rank ? ' (skill\u00a0' + p.rank + ')' : '')).join(', ');
   }
   // Profession skill from the same file (recipes[prof].rank, saved when that profession window was opened).
   // syncSkill runs apply(rank) once per newer file for this page, so a skill typed by hand stays until the next file.
@@ -2594,7 +2594,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     const ticks = new Set([from, to]); pl.segs.forEach(sg => ticks.add(sg.from)); if (v.budget) ticks.add(v.to);
     // numbers keep 30 px between them (a phone has room for fewer), the last one ends on the bar's edge
     const ts = [...ticks].sort((x, y) => x - y), axis = () => { const gap = Math.max(4.5, 3000 / ($("ribbon").clientWidth || 700)); let last = -99, a = "";
-      ts.forEach(t => { const p = pct(t); if (t !== to && (p - last < gap || 100 - p < gap * 1.35)) return; a += '<span style="left:' + p + '%' + (t === to ? ';transform:translateX(-100%)' : '') + '">' + t + '</span>'; last = p; });
+      ts.forEach(t => { const p = pct(t); if (t !== to && (p - last < gap || 100 - p < gap * 1.35)) return; a += '<span style="left:' + p + '%' + (t === to ? ';transform:translateX(-100%)' : t === from ? ';transform:none' : '') + '">' + t + '</span>'; last = p; });
       $("axis").innerHTML = a;
       // a block shows its cost whole or not at all, never half a price (its step below and its hover text have it); same for its picture
       $("ribbon").querySelectorAll(".seg").forEach(el => { const w = el.clientWidth; if (!w) return; const c = el.querySelector(".sc"), i = el.querySelector("img"); if (c) { c.hidden = false; c.hidden = c.offsetWidth > w - 2; } if (i) i.hidden = w < 24; }); };
@@ -2975,7 +2975,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       const lo = i ? rl[i].prev : 1, fill = i === now.i ? Math.max(4, Math.min(100, (now.s - lo) / (r.cap - lo) * 100)) : 0;
       const tip = r.name + ' ' + lab + ': skill up to ' + r.cap + '.' + (i ? ' Learn it at skill ' + r.at + (r.lvl ? ', character level ' + r.lvl : '') + '.' : '') +
         (r.cost ? ' Costs ' + coinTxt(r.cost) + ' (Classic price).' : '') + (i === now.i ? (now.game ? ' Your rank, from your game file.' : ' Your rank, from your skill ' + now.s + '.') : '');
-      return '<li class="' + (i < now.i ? 'done' : i === now.i ? 'on' : '') + '" title="' + esc(tip) + '"><b>' + r.name + '</b><span>' + (i ? r.prev : 1) + '–' + r.cap + (i === now.i ? ' · you ' + now.s : '') + '</span>' + (fill ? '<i style="width:' + fill.toFixed(0) + '%"></i>' : '') + '</li>';
+      return '<li class="' + (i < now.i ? 'done' : i === now.i ? 'on' : '') + '" title="' + esc(tip) + '"><b>' + r.name + '</b><span>' + (i ? r.prev : 1) + '–' + r.cap + (i === now.i ? '<span class="yo"> · you ' + now.s + '</span>' : '') + '</span>' + (fill ? '<i style="width:' + fill.toFixed(0) + '%"></i>' : '') + '</li>';
     }).join('');
     let next;
     if (!nx) next = '<span><b>' + rl[now.i].name + '</b> is the top rank: you can go all the way to 300.</span>';
@@ -3032,7 +3032,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
     });
     const t = total(pl);
     const nBuy = rows.filter(({ b }) => b.buy > 0).length;
-    $("shopSum").innerHTML = '· ' + nBuy + ' of ' + rows.length + ' materials<span class="wd"> to buy</span>, <b>' + coin(tot + pl.unlocks.reduce((a, u) => a + u.cost, 0)) + '</b>' + (ownTot > 0.5 ? '<span class="wd">, ' + coin(ownTot) + ' already in your bags</span>' : '');
+    $("shopSum").innerHTML = '<span class="wd">· </span>' + nBuy + ' of ' + rows.length + ' materials<span class="wd"> to buy</span>, <b>' + coin(tot + pl.unlocks.reduce((a, u) => a + u.cost, 0)) + '</b>' + (ownTot > 0.5 ? '<span class="wd">, ' + coin(ownTot) + ' already in your bags</span>' : '');
     h += '</tbody><tfoot>' + (ownTot > 0.5 ? '<tr><td colspan="6" class="r muted">Covered by what you have</td><td class="r">' + coin(ownTot) + '</td><td></td></tr>' : '') + '<tr><td colspan="6" class="r"><b>Materials to buy</b></td><td class="r">' + coin(tot) + '</td><td></td></tr>';
     pl.unlocks.forEach(u => { h += '<tr><td colspan="6" class="r">' + (u.rod ? "Craft " + esc(u.rod) : u.rec.src === "trainer" ? "Learn from the trainer: " + esc(u.rec.n) : PROFS[S.prof].pat.replace(/^./, c => c.toUpperCase()) + ": " + esc(u.rec.n)) + '</td><td class="r">' + coin(u.cost) + '</td><td></td></tr>'; });
     h += '</tfoot>';
@@ -3539,6 +3539,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       if (m.length) S.mine = m.slice(0, 2);
       try { localStorage.setItem(fk, String(g.t || 1)); } catch (e) {} ch = true;
     }
+    if (!S.mine.length) { const m = PRIMARY.filter(k => KNOWN.prof(LABEL(k))); if (m.length) { S.mine = m.slice(0, 2); ch = true; } }   // (your file is loaded: don't ask for it)
     if (ch) save(); return ch;
   }
   if (typeof KNOWN !== "undefined") KNOWN.widget($("knownRec"), () => { applyKnown(); render(); });

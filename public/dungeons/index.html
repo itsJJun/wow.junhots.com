@@ -109,11 +109,10 @@ html.ws-site .tg.leg { padding: 0; text-decoration: underline dotted; text-under
 .bp { flex: none; display: block; width: 64px; height: 32px; margin: -4px 0; }
 /* the journal's pictures are made for a dark page: on light they sit on a small dark bed, not cut off like stickers */
 :root[data-theme="light"] img.bp { background: #1d1a16; border-radius: 6px; }
-.phw { display: none; }
 /* phone: no room for the one-line note beside a picture ("K..."); it's the first line inside the open boss instead */
-@media (max-width: 640px) { .bp { width: 48px; height: 24px; margin: -2px 0; } .bw { visibility: hidden; } .phw { display: block; } }
+@media (max-width: 640px) { .bp { width: 48px; height: 24px; margin: -2px 0; } .bw { visibility: hidden; } }
 .blv { font-size: 12px; color: var(--muted); }
-.bw { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.bw { font-size: 12px; color: var(--muted); white-space: nowrap; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; height: 18px; line-height: 18px; overflow: hidden; } .bw::before { content: ""; width: 1px; height: 18px; }   /* whole or not at all, never "Final bos...": what doesn't fit drops to a second line nobody sees */
 .bcar { color: var(--muted); font-size: 11px; transition: transform .15s; }
 .boss.open .bcar { transform: rotate(90deg); }
 .bbody { display: none; padding: 0 0 8px 28px; }
@@ -1020,6 +1019,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var ls = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  function pcSay(v) { return v < 1 ? '&lt;1%' : Math.round(v) + '%'; }   // (0.1% said "0%")
   var BASE = 'data/', ROUTES = '/level-route/data/', ICON = 'https://wow.zamimg.com/images/wow/icons/medium/';
   // the same picks as the Level 1-60 route (same saved keys, so both pages follow each other)
   var RACES = { Orc: 'Orc', Troll: 'Troll', Tauren: 'Tauren', Undead: 'Undead', SkyborneH: 'Skyborne (Horde)', Human: 'Human', Dwarf: 'Dwarf', Gnome: 'Gnome', NightElf: 'Night Elf', SkyborneA: 'Skyborne (Alliance)' };
@@ -1231,9 +1231,9 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var num = nums[i], cls = b.tr || b.ch ? 'x' : num === 'R' ? 'r' : '';
       var w = b.tr ? 'Any monster in the dungeon' : b.ch ? 'Chest' : b.rl ? b.rl.replace(/^[\d.]+ /, '') : b.r ? 'Rare, not always there' : b.of ? 'Part of ' + b.of : (b.w || '').split('. ')[0];
       return '<div class="boss' + (openB.has(i) ? ' open' : '') + (lfn === 0 ? ' lf-none' : '') + '" data-b="' + i + '"><button type="button" class="bh" aria-expanded="' + openB.has(i) + '"><span class="bn ' + cls + '">' + (num || (b.ch ? '◆' : '·')) + '</span>' +
-        pic(b) + '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw">' + esc(w) + '</span>' +
+        pic(b) + '<span class="bname">' + esc(b.n) + '</span>' + (b.lv ? '<span class="blv">' + b.lv + '</span>' : '') + '<span class="bw"' + (w ? ' title="' + esc(w) + '"' : '') + '><span>' + esc(w) + '</span></span>' +
         (b.fo ? '<span class="tg">' + esc(b.fo) + ' only</span>' : '') + upTag + (lfn > 0 && !lfOnlyUp ? '<span class="tg lfm" title="Drops that match your loot filter">' + lfn + (lfn === 1 ? ' match' : ' matches') + '</span>' : '') + (my ? '<span class="tg yo" title="Your loot log (jj Snapshot): you looted this boss ' + my.k + (my.k === 1 ? ' time' : ' times') + '">' + my.k + (my.k === 1 ? ' kill' : ' kills') + ' by you</span>' : '') + '<span class="bcar">▶</span></button>' +
-        '<div class="bbody">' + (w && !b.tr && !b.ch && w !== (b.w || '').split('. ')[0] ? '<p class="bdesc phw">' + esc(w) + '</p>' : '') + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
+        '<div class="bbody">' + (w && !b.ch && w !== (b.w || '').split('. ')[0] ? '<p class="bdesc phw">' + esc(w) + '</p>' : '') + (b.w && !b.tr ? '<p class="bdesc">' + esc(b.w) + '</p>' : '') + lootHtml(b, upIds) + '</div></div>';
     }).join('');
   }
   // your own loot log (jj Snapshot 1.9+ copies GearSnapshotBags.loot.m into your file: per creature id, corpses looted n and
@@ -1390,7 +1390,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       var it = IT[x[0]] || ['Item ' + x[0], 1, '', '', 0], u = upIds[x[0]], w = wuOf(x[0]);
       return '<li' + (u || w ? ' class="isup"' : '') + '><img src="' + icon(it[2]) + '" alt="" loading="lazy"><span class="it"><span class="nm q' + it[1] + '" data-item="' + x[0] + '" tabindex="0">' + esc(it[0]) + '</span>' +
         '<span class="sl">' + esc(it[3]) + (it[4] ? ' · level ' + it[4] : '') + (x[2] ? ' · ' + esc(x[2]) : '') + (x[3] ? ' · ' + esc(x[3]) : '') + (GAME && GAME.have && GAME.have[x[0]] ? '<span class="hv" title="From your jj Snapshot file">✓ ' + esc(GAME.have[x[0]]) + '</span>' : '') + '</span></span>' +
-        (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + Math.round(x[1]) + '%</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (w ? '<span class="tg wu' + (w.rl > level() ? ' later' : '') + '" title="' + esc((!w.emp ? (w.wi ? 'With your ' + w.wi + ': score ' : 'Score ') + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + (u ? '. It also beats the gear your route gives' : '') + '">▲ ' + esc(owned(x[0]) ? ownLab(owned(x[0])) : !w.emp ? w.lab : 'empty slot') + '</span>' : u ? '<span class="tg up">upgrade</span>' : '') + '</span></li>';
+        (x[1] ? '<span class="pc" title="Drop chance (Dungeon Journal)">' + pcSay(x[1]) + '</span>' : '<span></span>') + (seen(x[0]) || '<span></span>') + '<span class="tgs">' + (w ? '<span class="tg wu' + (w.rl > level() ? ' later' : '') + '" title="' + esc((!w.emp ? (w.wi ? 'With your ' + w.wi + ': score ' : 'Score ') + w.mine.toFixed(2) + ' against ' + w.vsc.toFixed(2) + ' for ' + w.by + ', what you wear now (' + w.lab + ')' : 'You wear nothing in this slot now')) + (w.rl > level() ? '. You can wear it at level ' + w.rl : '') + (u ? '. It also beats the gear your route gives' : '') + '">▲ ' + esc(owned(x[0]) ? ownLab(owned(x[0])) : !w.emp ? w.lab : 'empty slot') + '</span>' : u ? '<span class="tg up">upgrade</span>' : '') + '</span></li>';
     }).join('') + '</ul>' + (hid ? '<p class="loot-hid">' + (l.length ? hid + ' more hidden by your loot filter' : 'All ' + hid + ' drops hidden by your loot filter') + '</p>' : '');
     if (!l.length) h = h.replace(/^<ul class="loot">[\s\S]*?<\/ul>/, '');
     if (fold.length) {
@@ -1450,7 +1450,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('ts').innerHTML = s[3].map(function (id, k) {
       var it = IT[id] || ['Item ' + id, 3, ''], l = src[k], h = tierHave(id), isHere = l[0] && l[0][0] === d;
       var w = l.map(function (x) {
-        var g = x[0], b = g.b[x[1]], pc = x[2] ? ' <span class="pct" title="Drop chance (Dungeon Journal)">' + Math.round(x[2]) + '%</span>' : '';
+        var g = x[0], b = g.b[x[1]], pc = x[2] ? ' <span class="pct" title="Drop chance (Dungeon Journal)">' + pcSay(x[2]) + '</span>' : '';
         var nopc = x[2] ? '' : ' title="Drop chance not in our data"', dn = esc(dun(g.sh || g.n));
         // trash: one calm word, the monsters in the hover (board 5 Dec)
         if (b.tr) { var tt = ' title="' + (x[3] ? 'Monsters: ' + esc(x[3]) : 'Any monster in the dungeon') + (x[2] ? '' : '. Drop chance not in our data') + '"';
@@ -1651,7 +1651,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     }).catch(function () {});
   }
   addEventListener('ws-files', game);
-  setTimeout(game, 0);
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', game); else setTimeout(game, 0);   // (site.js holds your files and runs after this: at 0 ms it was often not there yet, and the page never looked again)
   // "Scout Riell, Sentinel Hill tower, Westfall": the NPC's name gets the NPC card (picture + map)
   function giver(p) { var i = String(p || '').indexOf(', '), n = i > 0 ? p.slice(0, i) : p; return n ? '<span data-npc="' + esc(n) + '" tabindex="0">' + esc(n) + '</span>' + esc(p.slice(n.length)) : ''; }
   $('quests').addEventListener('click', function (e) {

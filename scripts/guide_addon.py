@@ -718,10 +718,14 @@ def game_reqs(qa):
          'High Order Skyborne': 2 ** 32, 'Windshaper Skyborne': 2 ** 33}
     C = {'Warrior': 1, 'Paladin': 2, 'Hunter': 4, 'Rogue': 8, 'Priest': 16, 'Shaman': 64, 'Mage': 128, 'Warlock': 256, 'Druid': 1024}
     A, H = 1 | 4 | 8 | 64 | 2 ** 32, 2 | 16 | 32 | 128 | 2 ** 33
+    # (the page's quest data keeps no races where Blizzard names none, #499: a paladin's, a dwarf shaman's and a night elf
+    # druid's quests lost their side, 74 in all, and stood in the other side's table too. The older data's races tell it, 0.3.166)
+    qp = os.path.join(SRC, 'level-route', 'qdb-28nov-questie.json')
+    Q = json.load(open(qp, encoding='utf-8'))['Quest'] if os.path.exists(qp) else {}
     for q, (races, classes) in reqs.items():
         x = qa.get(q)
         if not x: continue
-        m = x[14] or 0
+        m = x[14] or (Q.get(q) or {}).get('6') or 0
         if races: x[14] = sum(R[r] for r in races)
         elif m: x[14] = A if not m & H else H if not m & A else 0
         if classes: x[13] = sum(C[c] for c in classes)
@@ -823,6 +827,12 @@ def gear_db():
     return json.loads(gzip.decompress(open(p, 'rb').read())) if p and os.path.exists(p) else None
 
 
+def gear_weights(w):
+    # (fx / fo: {item id: what its own effect is worth}, main and off hand)
+    return '{%s}' % ','.join('%s={%s}' % (k, ','.join('[%d]=%s' % (int(i), lua(round(y, 4))) for i, y in sorted(x.items(), key=lambda t: int(t[0]))))
+                             if isinstance(x, dict) else '%s=%s' % (k, lua(round(x, 4))) for k, x in sorted(w.items()))
+
+
 def export_gear(db):
     """Gear upgrades' data -> Data_Gear.lua: stat weights for every class and spec, and each wearable item's stats,
     so the guide can point at the best quest reward with the same scores as the Gear upgrades page."""
@@ -831,7 +841,7 @@ def export_gear(db):
     for cls, specs in sorted(db['W'].items()):
         b.append('%s={' % cls)
         for sp, v in sorted(specs.items()):
-            b.append('%s={%s},' % (sp, ','.join('{%d,%s}' % (u, lua({k: round(x, 4) for k, x in sorted(w.items())})) for u, w in v['b'])))
+            b.append('%s={%s},' % (sp, ','.join('{%d,%s}' % (u, gear_weights(w)) for u, w in v['b'])))
         b.append('},\n')
     b.append('}\nns.GSPEC = %s\n' % lua(TAB_SPECS))
     b.append('ns.GARMOR = {%s}\n' % ','.join('[%s]=%d' % (k, v) for k, v in sorted(db['aprof'].items(), key=lambda kv: int(kv[0]))))

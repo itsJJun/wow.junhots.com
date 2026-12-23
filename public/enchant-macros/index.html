@@ -852,7 +852,7 @@ const KNOWN = (() => {
   }
   function summary() {
     const g = get(); if (!g) return '';
-    return Object.entries(g.profs).map(([k, p]) => k + ' ' + p.names.length + (p.rank ? ' (skill ' + p.rank + ')' : '')).join(', ');
+    return Object.entries(g.profs).map(([k, p]) => k + ' ' + p.names.length + (p.rank ? ' (skill\u00a0' + p.rank + ')' : '')).join(', ');
   }
   // Profession skill from the same file (recipes[prof].rank, saved when that profession window was opened).
   // syncSkill runs apply(rank) once per newer file for this page, so a skill typed by hand stays until the next file.
@@ -912,7 +912,7 @@ const SLOT_ORD = Object.fromEntries(CATS.map(([k], i) => [k, i])), SLOT_LBL = Ob
 D.list.forEach(e => { e.stat = ESTAT.of(e.full); e.hay = (e.full + ' ' + e.txt + ' ' + ESTAT.LABEL[e.stat] + ' ' + SLOT_LBL[e.cat]).toLowerCase(); });
 const chip = (attr, k, t, n, on, dot) => `<button data-${attr}="${k}" class="${on ? 'on' : ''}">${dot ? `<i style="background:${dot}"></i>` : ''}${t}<span class="n">${n}</span></button>`;
 function card(e) {
-  return `<div class="m"><img src="${ICONS[e.ic]}" alt=""><div title="${esc(e.n)}">${KNOWN.has('Enchanting', e.id, e.full) ? '<span class="kn-chip">Known</span> ' : ''}<span class="nm">${esc(e.n)}</span></div><span class="lv ${e.learn <= S.skill ? 'ok' : ''}" title="Needs Enchanting ${e.learn}">${e.learn}</span>
+  return `<div class="m"><img src="${ICONS[e.ic]}" alt=""><div title="${esc(e.n)}"><span class="nm">${esc(e.n)}</span>${KNOWN.has('Enchanting', e.id, e.full) ? ' <span class="kn-chip">Known</span>' : ''}</div><span class="lv ${e.learn <= S.skill ? 'ok' : ''}" title="Needs Enchanting ${e.learn}">${e.learn}</span>
     <button class="cp" data-id="${e.id}">Copy</button><pre>${esc(MACRO.make(e.full, S.mode, S.confirm, e.id))}</pre></div>`;
 }
 function render() {
