@@ -15,7 +15,7 @@
     var tabs = c.tabs.map(function (t, ti) {
       var s = saved.filter(function (x) { return x.name === t.name; })[0] || saved[ti] || {}, by = {};
       Object.keys(s.t || {}).forEach(function (k) { var nm = /^\d+$/.test(k) ? N[k] : k; if (nm) by[nm] = +s.t[k] || 0; });
-      return t.nodes.map(function (n) { var r = Math.min(n.max, by[n.n] || 0); total += r; return r; }).join('');
+      return window.wsTalSlots(t).map(function (n) { if (!n) return 0; var r = Math.min(n.max, by[n.n] || 0); total += r; return r; }).join('');
     });
     var level = Math.max(10, Math.min(60, +db.level || 60)), talented = Math.max(0, Math.min(5, total - (level - 9)));
     return { hash: '#' + cls.toLowerCase() + '-' + tabs.join('.') + '-' + level + '-' + talented, level: level, total: total, name: c.name };

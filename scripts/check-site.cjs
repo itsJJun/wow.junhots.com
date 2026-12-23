@@ -5709,6 +5709,14 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   console.log('tchanges: Classic changes on the Talent planner');
   {
     const p = 'talent-planner/', pg = await newPage(), T = 'tchanges';
+    // the trees are the newest game update's (23 Dec: they were a month old, 47 talents had changed; put right with scripts/talent_update.py), and a
+    // link from before a talent went still opens the right build: its place stays empty (Hunter: Improved Serpent Sting)
+    { await pg.goto(BASE + p + '#hunter-.355350000005-40-0', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!window.wsTalSlots && document.querySelectorAll('#trees .t').length > 40), 8000);
+      const v = await pg.evaluate(async () => { const by = {}, bad = []; DATA.classes.forEach(c => c.tabs.forEach(t => t.nodes.forEach(n => { by[c.id + n.n] = n; if (n.d.length !== n.max || n.d.some(x => !x || /by -\d|\$|\bup to 0\b|\b0% chance/.test(x))) bad.push(n.n); })));
+        const ids = Object.values(await (await fetch('/data/talent-spells.json')).json()), mm = window.wsTalSlots(DATA.classes.find(c => c.id === 'HUNTER').tabs[1]);
+        return { bad, lost: Object.values(by).filter(n => !ids.includes(n.n)).map(n => n.n), iron: by['WARRIORIron Will'].max, star: by['DRUIDImproved Starfire'].max, dream: !!by.DRUIDDreamstate, at: mm.length === 17 && mm[11] === null && mm[12].n === 'Rapid Recuperation', left: document.getElementById('left').textContent, hash: location.hash }; });
+      !v.bad.length && !v.lost.length && v.iron === 3 && v.star === 2 && v.dream && v.at && /^#hunter-\.35535-40-0/.test(v.hash)
+        ? ok(T, '/' + p, 'the newest trees: Iron Will 3 ranks, Improved Starfire 2, Dreamstate; an old link without its lost talent: ' + v.left) : fail(T, '/' + p, 'trees: ' + JSON.stringify(v).slice(0, 400)); }
     await pg.goto(BASE + p + '#warlock-0-60-0', { waitUntil: 'load' }); await pg.waitForTimeout(800);
     // the data: every class, every entry a planner talent, counts add up, a "changed" talent shows what changed, no unread game tokens
     const dc = await pg.evaluate(async () => {
