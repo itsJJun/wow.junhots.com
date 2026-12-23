@@ -597,7 +597,7 @@
   var SKC = ['or', 'ye', 'gr', 'gy'];
   // no colour data: the game files give one number for every colour (or none), so show the number, not a made-up bar (board 5 Dec)
   // a skill no source names (le, scripts/recipe_skill.py): "about 175", and the hover says why
-  function about(n, est, trainer) { return est ? '<span class="hd-ab" title="The game doesn\'t list the ' + (trainer ? 'trainer\'s skill. By ' + n + ' you can learn it.' : 'skill you learn it at. By ' + n + ' you can make it.') + '">about ' + n + '</span>' : String(n); }
+  function about(n, est, trainer) { return est ? '<span class="hd-ab" title="The game doesn\'t list the ' + (trainer ? 'trainer\'s skill. By ' + n + ' you can learn it.' : 'skill you learn it at. By ' + n + ' you can make it.') + '"><i class="ab">about </i>' + n + '</span>' : String(n); }
   // who teaches it: any trainer of the profession, or the one for its kind of engineer (h.sp, scripts/recipe_source.py)
   function anyTrainer(r) { var k = (r.how || {}).sp, p = esc(PROF[r.p] || ''); return k ? p + ' trainer for ' + esc(k) + 's' : 'Any ' + p + ' trainer'; }
   function noSkillColours(r) { var k = r.sk || []; return !k.length || (k[0] === k[1] && k[1] === k[2]); }
@@ -963,7 +963,11 @@
       var head = '<div class="hq-cnt">' + (top ? '<b' + (F.s ? '' : ' title="By how many sell a day on one auction house. Arrows and bullets stand last here: they sell by the hundred"') + '>Most traded now</b><i> · </i>' : isI && S === 'il' && !cus && F.d < 0 ? '<b>Highest item level</b><i> · </i>' : '') + '<b>' + nf(list.length) + '</b> ' + (isI ? (list.length === 1 ? 'item' : 'items') + (F.q.trim() || F.ns ? '' : ' with a known source') : (list.length === 1 ? 'recipe' : 'recipes')) +
         (PRI ? '<i> · prices: ' + esc(houseName()) + ', ' + ago(PRI.raw.asOf) + '</i>' : '') + (isI ? F.q.trim() ? '' : '<button type="button" class="hq-reset hd-nsb" data-ns aria-pressed="' + !!F.ns + '" title="We know no monster, quest, vendor, recipe or chest for them, and none is on your auction house now. They may still be in the game.">' + (F.ns ? 'Hide' : 'Show') + ' items with no known source</button>' + (LATE ? '<button type="button" class="hq-reset hd-nsb" data-late>Show what is traded most now</button>' : '') : dkKey(GAME && (F.p ? +GAME.skills[PROF[F.p]] > 0 : true))) + '</div>';
       if (top && HIST === undefined) { box.innerHTML = head + '<div class="ws-sk-g rw" aria-hidden="true">' + '<i></i>'.repeat(12) + '</div>'; return; }   // sold a day is on its way: no list that turns over a second later
-      if (!list.length) { box.innerHTML = head + '<p class="hq-none">Nothing matches these filters.</p>'; return; }
+      if (!list.length) {   // why, and the way back (23 Dec)
+        box.innerHTML = head + '<p class="hq-none"></p>';
+        var tq = F.q.trim().toLowerCase(), go = function (q) { return function () { if (F.p) { F.p = ''; pbar(); } document.querySelector('#hqFlt [data-reset]').click(); if (q) { F.q = q; controls(); draw(); } var f1 = document.querySelector('#hqFlt .hq-find input'); if (f1 && !matchMedia('(pointer: coarse)').matches) f1.focus(); }; };
+        wsNone(box.lastChild, { q: F.q, n: tq ? INDEX.filter(function (x) { return x.l.indexOf(tq) >= 0; }).length : 0, one: isI ? 'item' : 'recipe', many: isI ? 'items' : 'recipes', show: go(F.q), all: go('') }); return;
+      }
       var mylv = isI ? (GAME && GAME.level) || +siteChar().level || 0 : 0;
       var body = list.slice(0, shown).map(function (x) {
         if (isI) {

@@ -5393,7 +5393,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     r.priced && r.page <= 391 ? ok('recfit', '/recipe/?p=tailoring', `${r.priced} rows priced, page ${r.page} px wide on a 390 px phone (a phone browser widens innerWidth to the page, so the 390 is fixed)`)
       : fail('recfit', '/recipe/?p=tailoring', 'Recipes list wider than the phone with prices: ' + JSON.stringify(r));
     // where you learn it: one column of marks beside the skill, touching neither the name nor the skill (23 Dec: they hung behind names of every length)
-    const m = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), x = new Set(), bad = []; let n = 0; document.querySelectorAll('#hqList tbody tr').forEach(t => { const h = t.querySelector('.hw-ph'); if (!h) return; n++; x.add(Math.round(R(h).left)); const k = h.parentElement.querySelector('.dk, .hd-ab'), nm = t.querySelector('td.nm a span');
+    const m = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), x = new Set(), bad = []; let n = 0; document.querySelectorAll('#hqList tbody tr').forEach(t => { const h = t.querySelector('.hw-ph'); if (!h) return; n++; x.add(Math.round(R(h).left)); const ab = h.parentElement.querySelector('.hd-ab'); if (ab && R(ab).height > 24) bad.push('two lines: ' + ab.textContent); const k = h.parentElement.querySelector('.dk, .hd-ab'), nm = t.querySelector('td.nm a span');
       if ((k && R(h).right > R(k).left + 1) || R(nm).right > R(h).left || t.querySelector('td.nm .wf-i')) bad.push(nm.textContent); }); return { n, x: [...x], bad: bad.slice(0, 4) }; });
     // the profit's green and red can be read in the light theme too (23 Dec: 1.4:1; the light theme's own check runs without prices)
     const lc = await pg.evaluate(() => { document.documentElement.dataset.theme = 'light'; const cv = document.createElement('canvas').getContext('2d'), P = s => { cv.fillStyle = s; cv.fillRect(0, 0, 1, 1); return cv.getImageData(0, 0, 1, 1).data; }, L = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
@@ -5410,6 +5410,17 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const r = await pg.evaluate(() => { const b = [...document.querySelectorAll('.cg-bar, .wrap > .bar')].find(e => getComputedStyle(e).position === 'sticky'); if (!b) return { none: 1 }; const c = getComputedStyle(b, '::before'), q = b.getBoundingClientRect();
       return { top: Math.round(q.top), h: Math.round(q.height), op: +c.opacity, ov: Math.round(parseFloat(c.height) - q.height), bg: /gradient/.test(c.backgroundImage) }; });
     r.top === 0 && r.op === 1 && r.ov >= 0 && r.bg && r.h <= 130 ? ok('stick', '/' + p + ' @' + w, 'solid, ' + r.h + ' px') : fail('stick', '/' + p + ' @' + w, JSON.stringify(r)); await pg.context().close();
+  }
+
+  // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
+  console.log('none: a search that finds nothing helps on');
+  for (const [p, q, want, after] of [['item/?c=2&qa=16&hi=5', 'sword', /^Your filters hide [\d,]+ items named like “sword”\. Show them$/, /q=sword$/], ['item/', 'zzqx', /^No item named like “zzqx”\. Show everything$/, /^$/],
+    ['quest/?lo=60&k=2', 'worg', /^Your filters hide \d+ quests named like “worg”\. Show them$/, /q=worg/], ['recipe/?p=cooking', 'runecloth bag', /^Your filters hide \d+ recipes? named like “runecloth bag”\. Show (them|it)$/, /q=runecloth/],
+    ['tailoring-finder/', 'bomb', /^Nothing in Tailoring matches “bomb”\. Look in Engineering \(\d+\)$/, /p=engineering/]]) {
+    const pg = await newPage({ viewport: { width: 1100, height: 800 } }), sel = p.startsWith('tail') ? '#q' : '#hqFlt .hq-find input', rows = p.startsWith('tail') ? '#rows tr' : '#hqList tbody tr'; await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForSelector(sel);
+    try { await pg.waitForFunction(r => document.querySelector(r) || document.querySelector('.ws-none'), rows, { timeout: 15000 }); } catch (e) {} await pg.fill(sel, q);
+    let t = '', u = '', n = 0; try { await pg.waitForSelector('.ws-none button', { timeout: 8000 }); t = (await pg.textContent('.ws-none')).trim(); await pg.click('.ws-none button'); await pg.waitForTimeout(500); u = await pg.evaluate(() => location.search); n = await pg.locator(rows).count(); } catch (e) {}
+    want.test(t) && after.test(u) && n && !(await pg.locator('.ws-none').count()) ? ok('none', '/' + p, '"' + t + '", then ' + n + ' rows') : fail('none', '/' + p, JSON.stringify([t, u, n])); await pg.context().close();
   }
 
   // ---- focus: every kind of button, link and field shows a mark when the Tab key reaches it (23 Dec: "all: unset" took it off nine kinds) ----

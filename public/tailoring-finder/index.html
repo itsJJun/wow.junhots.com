@@ -1644,10 +1644,20 @@ const MKT = (function () {
     return rows;
   }
 
+  // a search that finds nothing here: what your filters hide, or the professions that have it (23 Dec)
+  function noHit() {
+    const q = S.q.trim(), l = q.toLowerCase(), hit = r => r.n.toLowerCase().includes(l) || r.r.some(([a]) => (names[a] || "").toLowerCase().includes(l)), n = recipes.filter(hit).length;
+    const by = n ? [] : PKEYS.map(k => [k, ALL.filter(r => r.p === k && hit(r)).length]).filter(x => x[1]);
+    if (!n && !by.length) return false;
+    $("rows").innerHTML = '<tr><td colspan="7" class="empty ws-none" role="status">' + (n ? 'Your filters hide ' + n + (n === 1 ? ' recipe that matches' : ' recipes that match') + ' \u201c' + esc(q) + '\u201d. <button type="button" class="ws-lk">' + (n === 1 ? 'Show it' : 'Show them') + '</button>'
+      : 'Nothing in ' + esc(profName()) + ' matches \u201c' + esc(q) + '\u201d. Look in ' + by.map(x => '<button type="button" class="ws-lk" data-k="' + x[0] + '">' + esc(PN(x[0])) + ' (' + x[1] + ')</button>').join(' ')) + '</td></tr>';
+    $("rows").querySelectorAll("button").forEach(b => b.onclick = () => { if (b.dataset.k) return pickProf(b.dataset.k); S.knownOnly = S.skillOnly = S.hideStuck = S.affordOnly = false; save(); render(); renderSearchState(); });
+    return true;
+  }
   function renderPicks(rows) {
     if (!salesIn()) { $("picks").innerHTML = '<div class="card muted">' + (histIn ? "What sells can't be reached right now, so there is no top three. The prices below are today's." : "Loading what sells…") + '</div>'; return; }
     const top = rows.filter(x => x.best !== null && x.best > 0 && !PARTS.has(x.r.id) && (x.bestWay !== "AH" || known(x))).sort((a, b) => b.best - a.best).slice(0, 3);
-    if (!top.length) { $("picks").innerHTML = '<div class="card muted">' + (rows.some(x => x.best > 0 && x.bestWay === "AH") ? "No profit from crafts that are known to sell. The ones below may not sell: no sales seen, or too many listed." : "Nothing in this filter makes a profit at these prices. Try more " + PROFS[S.prof].tl.toLowerCase() + " types, or load newer prices.") + '</div>'; return; }
+    if (!top.length) { $("picks").innerHTML = '<div class="card muted">' + (rows.some(x => x.best > 0 && x.bestWay === "AH") ? "No profit from crafts that are known to sell. The ones below may not sell: no sales seen, or too many listed." : S.q.trim() ? (rows.length ? "Nothing that matches \u201c" + esc(S.q.trim()) + "\u201d makes a profit at these prices." : "Nothing here matches \u201c" + esc(S.q.trim()) + "\u201d.") : "Nothing in this filter makes a profit at these prices. Try more " + PROFS[S.prof].tl.toLowerCase() + " types, or load newer prices.") + '</div>'; return; }
     $("picks").innerHTML = top.map((x, i) => {
       const how = x.bestWay === "AH" ? (x.depEach ? "After the cut and " + coin(x.depEach) + (x.tries > 1.05 ? " of deposits (about " + x.tries.toFixed(1) + " listings per sale)" : " deposit") + ". " : "") + (x.sell < x.ah ? "Counted at its usual price, " + coin(x.sell) + " (listed at " + coin(x.ah) + " now)" : "Sell on the AH at " + coin(x.ah)) : "Sell to a vendor for " + coin(x.r.s);
       const warn = x.bestWay !== "AH" ? "" : x.listed > 300 ? '<span class="line"><span class="pill warn">crowded</span> ' + fmtN(x.listed) + ' already listed, so sales may be slow.</span>' : x.listed <= 2 ? '<span class="line"><span class="pill warn">thin market</span> Only ' + x.listed + ' listed. One seller set this price, so it may sell slowly or the price may drop.</span>' : "";
@@ -1854,6 +1864,7 @@ const MKT = (function () {
     $("rows").querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id = b.dataset.star; S.known.has(id) ? S.known.delete(id) : S.known.add(id); save(); render(); });
   }
   function renderRows(rows) {
+    if (!rows.length && S.q.trim() && noHit()) return;
     if (!rows.length) { $("rows").innerHTML = '<tr><td colspan="7" class="empty">' + (S.q.trim() ? "Nothing in " + esc(profName()) + " matches \u201c" + esc(S.q.trim()) + "\u201d. Try part of the name, or another profession." : S.knownOnly ? (S.known.size ? "None of yours here. Turn on more " + PROFS[S.prof].tl.toLowerCase() + " types." : "None ticked yet. Load your game files, or tick \u201cI have it\u201d.") : "Pick at least one " + PROFS[S.prof].tl.toLowerCase() + " type.") + '</td></tr>'; return; }
     const cut = S.dir === "desc" && (S.sort === "best" || S.sort === "ah"), at = cut ? rows.findIndex(risky) : -1, end = at < 0 ? -1 : rows.findIndex((x, i) => i > at && !risky(x));
     const head = (t, w) => '<tr class="grp"><td colspan="7"><b>' + t + '</b><span>' + w + '</span></td></tr>';

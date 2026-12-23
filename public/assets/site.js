@@ -525,6 +525,14 @@
   ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (n) {
     addEventListener(n, function h(e) { if (n === 'scroll' && document.documentElement.scrollTop < 8) return; touched = true; removeEventListener(n, h, true); }, { capture: true, passive: true });
   });
+  // A list with nothing in it says why and offers the way back (23 Dec). o: q = what was typed, n = how many match it without the filters,
+  // one / many = "item" / "items", like = "named like", show = drop the filters but keep the search, all = clear everything
+  window.wsNone = function (el, o) {
+    var q = (o.q || '').trim(), n = q ? o.n || 0 : 0, b = function (t) { return ' <button type="button" class="ws-lk">' + t + '</button>'; }, Q = ' ' + (o.like || 'named like') + ' “' + esc(q) + '”.';
+    el.classList.add('ws-none'); el.setAttribute('role', 'status');
+    el.innerHTML = n ? 'Your filters hide ' + n.toLocaleString('en-US') + ' ' + (n === 1 ? o.one : o.many) + Q + b(n === 1 ? 'Show it' : 'Show them') : q ? 'No ' + o.one + Q + b('Show everything') : 'Nothing matches these filters.' + b('Show everything');
+    el.lastChild.onclick = n ? o.show : o.all;
+  };
   window.wsNoPx = function (draw, calm) { pxPart = draw; pxCalm = !!calm; var x = prices(house()); if (x.st === 'off' || (x.st === 'wait' && x.slow)) pxShow(x); };
   function whole(t) {   // a cut answer is no answer
     var head = /^#\d+,\d+(?:,(\d+))?/.exec(t || ''), n = head ? (t.match(/\ni,/g) || []).length : 0;
