@@ -1785,7 +1785,7 @@
 // Lines of facts: short paragraphs, list lines and small print; anything else gets class ws-dots. Not on the Level route, which redraws its own steps.
 (function () {
   if (/^\/level-route\//.test(location.pathname)) return;
-  var SEL = '.ws-ph .ws-pl, .ws-dots, .hq-cnt, .hd-k, .srw, .srw .k, .hq-cm, .shead, .meta, .k, p, li, small', wide = 0, at = 0;
+  var SEL = '.ws-ph .ws-pl, .ws-dots, .hq-cnt, .hd-k, .srw, .hq-cm, .shead, .wf-fold-head, .meta, .ps, .k, #rows td, p, li, small', wide = 0, at = 0;
   function block(el, out) {
     if (el.textContent.indexOf('\u00b7') < 0 || el.textContent.length > 600 || !el.offsetWidth || el.closest('.ws-side, .ws-foot')) return;
     var L = [], D = [], T = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, r = document.createRange();
@@ -1805,7 +1805,9 @@
     at = 0; wide = document.documentElement.clientWidth;
     document.querySelectorAll('.ws-sep').forEach(function (s) { var p = s.parentNode; p.replaceChild(document.createTextNode('\u00b7'), s); p.normalize(); });
     var out = []; document.querySelectorAll(SEL).forEach(function (e) { block(e, out); });
-    out.forEach(function (o) {   // (last dot of a text first, so the places of the others stay true)
+    out = out.filter(function (o, i) { return !out.some(function (q, j) { return j < i && q[0] === o[0] && q[1] === o[1]; }); });   // (a list line and the paragraph in it name the same dot)
+    out.sort(function (x, y) { return y[1] - x[1]; });
+    out.forEach(function (o) {   // last dot of a text first, so the places of the others stay true
       var t = o[0].splitText(o[1]), s = document.createElement('span'); t.splitText(1); s.className = 'ws-sep'; s.textContent = '\u00b7'; if (o[2]) s.style.marginRight = -(o[3] + 3.6) + 'px'; t.parentNode.replaceChild(s, t);   // (3.6: the blank after it)
     });
     seen.takeRecords();
