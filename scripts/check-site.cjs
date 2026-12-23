@@ -4317,6 +4317,10 @@ print(json.dumps([
         await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get')), 8000);
         P[i] = want.test(await pg.evaluate(() => { const t = document.body.textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
       g.status || Object.values(P).includes(false) ? fail('search', '/item/', 'disenchanting: ' + JSON.stringify(P) + ' ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/', 'dusts, essences and shards: what you disenchant for them, as Profession leveling counts it'); }
+    // places end at one line, a chance known or not (23 Dec: "Mulgore —" stood 70 px right of the others)
+    { await pg.goto(BASE + 'item/2589/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('.hd-pc.none')), 8000);
+      const e = await pg.evaluate(() => { document.querySelectorAll('[data-more]').forEach(x => x.click()); return [...document.querySelectorAll('.hd-pc.none')].map(n => { const ul = n.closest('ul'); return [...new Set([...ul.querySelectorAll('.hd-pc')].map(c => Math.round(c.getBoundingClientRect().left)))].length; }); });
+      e.length && e.every(n => n === 1) ? ok('search', '/item/2589/', 'places end at one line, a chance known or not') : fail('search', '/item/2589/', 'places end at different lines: ' + e.join()); }
     // starting gear, Darkmoon decks and what you put together by hand (23 Dec: Sulfuras, Benediction and 50 more had no source; the starting clothes neither)
     { const P = {};
       for (const [i, want] of [[17182, /Made from\s*Eye of Sulfuras\s*Sulfuron Hammer\s*Right-click the first one with the other in your bags/], [19228, /Ace of Beasts.*Eight of Beasts\s*Right-click/], [17204, /Part of\s*Sulfuras, Hand of Ragnaros/], [49, /New characters start with it\s*Rogue\s*Dwarf, Gnome, Human, Night Elf/], [2361, /Paladin\s*every race\s*Warrior\s*Tauren/], [21228, /Floating Wreckage\s*Several zones/]]) {

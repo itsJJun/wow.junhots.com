@@ -478,7 +478,7 @@
     var t = v >= 10 ? Math.round(v) + '%' : v >= 1 ? v.toFixed(1) + '%' : v >= 0.1 ? v.toFixed(2) + '%' : '<0.1%';
     return '<span class="hd-pc"' + (classic ? ' title="Chance from Classic 1.12 data: on Forever it may differ"' : '') + '><i style="--p:' + Math.min(100, Math.max(4, v)).toFixed(0) + '%"></i>' + t + '</span>';
   }
-  function chance(l, r) { return l.some(function (y) { return y[4] != null; }) ? pct(r[4], 1) : ''; }   // (no chance known in the whole list: no column of dashes)
+  function chance(l, r, k) { k = k || 4; return l.some(function (y) { return y[k] != null; }) ? pct(r[k], r.length < 9 || r[8]) : ''; }   // (no chance known in the whole list: no column of dashes)
   function lvl(t, e) { return t ? '<span class="hd-lvt">' + (e ? '<b>Elite</b> ' : '') + esc(t) + '</span>' : ''; }
   function rowsOf(list, fn, n) {
     n = n || 6; if (list.length === n + 1) n++;   // (one more row takes no more room than "Show 1 more")
@@ -543,16 +543,16 @@
     }
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
-      body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], r[8]); }, s.wd ? 3 : 6);
+      body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + chance(s.d, r, 7); }, s.wd ? 3 : 6);
       // (why the chances do not fall from row to row, where they don't: the order of scripts/db_pages.py `rank`)
       var why = !s.d.some(function (r, i) { return i && r[7] > s.d[i - 1][7]; }) ? '' :
         (s.d.some(function (r) { return r[3]; }) ? 'Elites count half: they take longer or need a group. ' : '') +
         (s.d.some(function (r) { return r[4] && r[5]; }) ? 'A town\'s own people come after the rest. ' : '') + (s.d.some(function (r) { return !r[4]; }) ? 'Monsters without a known place come last.' : '');
       out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, s.wd || s.ds ? '' : shown(s.d, s.dn), 'hd-drop', '', why.trim()));
     }
-    if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], 1); }), shown(s.sk, s.skn)));
+    if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + chance(s.sk, r, 7); }), shown(s.sk, s.skn)));
     if (s.o) { var seen = {}, all = !s.on || s.on <= s.o.length; s.o = s.o.filter(function (r) { var k = r[1] + '|' + r[2]; if (seen[k]) return false; seen[k] = 1; return true; }); s.on = all ? s.o.length : 0; }   // (the number = the rows; only the best are kept of a long list: no number then)
-    if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + pct(r[3], 1); })));
+    if (s.o) out.push(box('Found in', s.on > 1 ? s.on : '', rowsOf(s.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + chance(s.o, r, 3); })));
     if (s.f) out.push(fished(x.id, s.f));
     if (s.de) out.push(box('Disenchanting', '', rowsOf(s.de, function (r) {   // [quality, armor or weapon, item level from, to, chance, least, most, Classic's data]
       return '<span class="hd-np0 q' + r[0] + 't">' + ({ 2: 'Green', 3: 'Blue', 4: 'Purple' })[r[0]] + ' ' + ({ a: 'armor', w: 'weapons' }[r[1]] || 'gear') + '</span><span class="hd-rt">' + (r[6] > 1 ? '×' + (r[5] === r[6] ? r[5] : r[5] + '–' + r[6]) + ' · ' : '') + 'item level ' + (r[3] ? (r[2] > 1 ? r[2] + '–' + r[3] : 'up to ' + r[3]) : r[2] + ' and up') + '</span>' + pct(r[4], r[7]);
@@ -753,7 +753,7 @@
       if (h.d) out.push(box('Dropped by', h.dn > 1 ? h.dn : '', rowsOf(h.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + (r[7] != null ? pct(r[7], r[8]) : ''); }), '', 'hd-drop'));
       if (h.b) out.push(box('Dungeon boss', '', rowsOf(h.b, function (r) { return (r[2] ? '<span class="hd-np" data-npc="' + r[2] + '" tabindex="0">' + esc(r[1]) + '</span>' : esc(r[1])) + '<span class="hd-rt">' + esc(r[0]) + '</span>'; })));
       if (h.q) out.push(box('Quest reward', '', rowsOf(h.q, function (r) { return fdot(r[5]) + qlink(r) + '<span class="hd-rt">level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; })));
-      if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + pct(r[3], 1); })));
+      if (h.o) out.push(box('Found in', '', rowsOf(h.o, function (r) { return '<span class="hd-np0">' + esc(r[1]) + '</span><span class="hd-rt">' + esc(r[2] || '') + '</span>' + chance(h.o, r, 3); })));
       if (h.ct) out.push(box('Comes in', '', rowsOf(h.ct, function (r) { return ilink(r) + pct(r[4], 1); })));
     } else out.push(box('How to learn', '', '<p class="hq-q">We don\'t know where this recipe comes from yet.</p>', '', 'hd-wide'));
     return out;

@@ -458,3 +458,4 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 /* Columns that wandered with their words (23 Dec, check `columns`): a drop chance is the bar plus one width of number, and the profit stands under the other sums. */
 .hd-pc:has(> i) { display: inline-grid; grid-template-columns: 34px minmax(40px, auto); min-width: 0; text-align: right; } @media (max-width: 760px) { .hd-pc:has(> i) { grid-template-columns: 22px minmax(40px, auto); width: auto; } }
 .hd-cost .hd-profit { margin-inline: -10px; }
+.hd-rows .hd-pc.none { min-width: 80px; } @media (max-width: 760px) { .hd-rows .hd-pc.none { min-width: 68px; } }  /* no chance known: the place still ends where the others' places end */
