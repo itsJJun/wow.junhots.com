@@ -1173,7 +1173,7 @@ function fcost(e) {
   if (f.kind === 'trainer') return { html: GI('trainer') + '<span class="muted">Trainer</span>', v: 0 };
   if (f.kind === 'favor') return { html: GI('favor') + (f.favor ? `<span class="fav">${f.favor} Merchant's Favor</span>` : '<span class="fav">Merchant\'s Favor</span> <span class="muted" title="Nobody has confirmed the amount yet">(price unsure)</span>' + (f.ah ? ` · AH ${money(f.ah)}` : '')), v: (f.favor || 200) * 100 };
   if (f.kind === 'vendor') return { html: GI('vendor') + money(f.cost) + (f.ah ? ` <span class="muted">· AH ${money(f.ah)}</span>` : ''), v: f.cost };
-  if (f.kind === 'rep') return { html: (f.cost ? money(f.cost) + ' ' : '') + `<span class="muted">${esc(f.rep)}</span>`, v: 1e9 };
+  if (f.kind === 'rep') return { html: (f.cost ? money(f.cost) + ' ' : '') + `<span class="muted">${esc(f.rep).replace(/ - /g, "\u00a0- ")}</span>`, v: 1e9 };
   return { html: part() && e.f.pid ? GI('ah') + 'AH ' + dash : f.ah ? GI('ah') + 'AH ' + money(f.ah) : '<span class="muted">not on AH</span>', v: f.ah || 1e9 };
 }
 // Who teaches or sells it, for both sides: [npc id, name, place, H | A | AH] (23 Dec: only the Horde's people were here).

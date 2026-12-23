@@ -397,7 +397,7 @@ input, select, textarea { color-scheme: inherit; }
 .rks b { font: 700 12.5px var(--body); color: var(--muted); white-space: nowrap; } .rks span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rks li.done b { color: var(--ink); } .rks li.done b::before { content: "\2713  "; color: var(--good); }
 .rks li.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--panel2)); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 22%, transparent); }
-@media (max-width: 640px) { .rks { grid-template-columns: 1fr 1.22fr 1fr 1fr; } .rks li { padding: 5px 3px 7px; text-align: center; } }   /* Journeyman whole on a phone */
+@media (max-width: 640px) { .rks { grid-template-columns: 1fr 1.22fr 1fr 1fr; } .rks li { padding: 5px 3px 7px; text-align: center; } .rks li.done b::before { content: none; } .rks li.done span::before { content: "\2713  "; color: var(--good); } .rks .yo { display: none; } }   /* Journeyman whole on a phone, the check mark beside its numbers */
 .rks li.on b { color: var(--accent); } .rks li.on span { color: var(--ink); }
 .rks li i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); border-radius: 0 2px 2px 0; }
 .rkn { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
@@ -2975,7 +2975,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       const lo = i ? rl[i].prev : 1, fill = i === now.i ? Math.max(4, Math.min(100, (now.s - lo) / (r.cap - lo) * 100)) : 0;
       const tip = r.name + ' ' + lab + ': skill up to ' + r.cap + '.' + (i ? ' Learn it at skill ' + r.at + (r.lvl ? ', character level ' + r.lvl : '') + '.' : '') +
         (r.cost ? ' Costs ' + coinTxt(r.cost) + ' (Classic price).' : '') + (i === now.i ? (now.game ? ' Your rank, from your game file.' : ' Your rank, from your skill ' + now.s + '.') : '');
-      return '<li class="' + (i < now.i ? 'done' : i === now.i ? 'on' : '') + '" title="' + esc(tip) + '"><b>' + r.name + '</b><span>' + (i ? r.prev : 1) + '–' + r.cap + (i === now.i ? ' · you ' + now.s : '') + '</span>' + (fill ? '<i style="width:' + fill.toFixed(0) + '%"></i>' : '') + '</li>';
+      return '<li class="' + (i < now.i ? 'done' : i === now.i ? 'on' : '') + '" title="' + esc(tip) + '"><b>' + r.name + '</b><span>' + (i ? r.prev : 1) + '–' + r.cap + (i === now.i ? '<span class="yo"> · you ' + now.s + '</span>' : '') + '</span>' + (fill ? '<i style="width:' + fill.toFixed(0) + '%"></i>' : '') + '</li>';
     }).join('');
     let next;
     if (!nx) next = '<span><b>' + rl[now.i].name + '</b> is the top rank: you can go all the way to 300.</span>';
@@ -3539,6 +3539,7 @@ const PATIDS = [...new Set(Object.values(DATA.profs).flatMap(p => p.recipes.map(
       if (m.length) S.mine = m.slice(0, 2);
       try { localStorage.setItem(fk, String(g.t || 1)); } catch (e) {} ch = true;
     }
+    if (!S.mine.length) { const m = PRIMARY.filter(k => KNOWN.prof(LABEL(k))); if (m.length) { S.mine = m.slice(0, 2); ch = true; } }   // (your file is loaded: don't ask for it)
     if (ch) save(); return ch;
   }
   if (typeof KNOWN !== "undefined") KNOWN.widget($("knownRec"), () => { applyKnown(); render(); });

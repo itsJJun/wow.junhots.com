@@ -49,8 +49,8 @@ def items(write):
                 x['in'] = [r for r in x['in'] if str(r[0]) not in R]; bad.append(i)
                 if not x['in']: del x['in']
         if write and len(bad) > n: wr(f, d)
-    m = [i for i in R if idx['i'].get(i) and (idx['i'][i][8] or idx['i'][i][11])]
-    for i in m: idx['i'][i][8] = idx['i'][i][11] = 0
+    m = [i for i in R if idx['i'].get(i) and (idx['i'][i][8] or idx['i'][i][11] or len(idx['i'][i]) < 13)]
+    for i in m: idx['i'][i][8] = idx['i'][i][11] = 0; idx['i'][i][12:] = [1]   # the 1 at the end: Items never lists it, not even by name
     if write and m: wr(ip, idx)
     for f in sorted(glob.glob(PUB + '/recipe/data/r[0-9][0-9].json')):
         d = rd(f); n = [k for k, x in d.items() if unsold(x.get('how') or {})]; bad += n

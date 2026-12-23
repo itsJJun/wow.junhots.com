@@ -59,7 +59,7 @@ button, select { font: 600 12px var(--body); }
 .stats .ns { color: var(--muted); } .stats .up { color: var(--good); } .stats .down { color: var(--bad); }
 .mvbox table { width:auto; margin-top:4px; font-size:11px; } .mvbox td, .mvbox th { padding: 2px 9px 2px 0; border: 0; }
 .pill.good { color: var(--good); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); } .pill.mute { color: var(--muted); }
-.src { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
+.src { display: inline-block; font-size: 12px; font-weight: 600; min-width: 46px; text-align: left; color: var(--muted); }
 .src.AH { color: var(--accent); } .src.Vendor { color: var(--silver); } .src.Craft { color: var(--good); }
 
 /* source bar */
@@ -154,6 +154,7 @@ tr.rec.none td:first-child { border-left-color: var(--line); }
 /* where the whole table does not fit (phones, tablets, small windows): every recipe is a short card, name first, then five labelled
    facts in two columns; the opened recipe sits under its card at full width. Nothing is cut at the right edge (22 Dec) */
 section.card:has(> .tbl-wrap :is(#rows, #matTbl)) { container: recipes / inline-size; }
+#matTbl :is(th, td):nth-child(5) { padding-left: 28px; }
 @container recipes (min-width: 912.1px) { #rows > tr.rec > td.ctr .mg { width: 100%; } }   /* gold under gold, silver under silver, also where a price has no gold (23 Dec) */
 @container recipes (max-width: 912px) {
   .tbl-wrap:has(#rows) { overflow: visible; }
@@ -189,7 +190,7 @@ section.card:has(> .tbl-wrap :is(#rows, #matTbl)) { container: recipes / inline-
   .extra.extra { grid-template-columns: minmax(0, 1fr); }
   #matTbl, #matTbl tbody { display: block; } #matTbl thead { display: none; }
   #matTbl tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  #matTbl td { display: block; padding: 0; border: 0; text-align: left; background: none !important; } #matTbl td:nth-child(1) { grid-column: 1 / 3; font-weight: 600; } #matTbl td:nth-child(6) { order: -1; grid-area: 1 / 3; }
+  #matTbl td, #matTbl td:nth-child(5) { display: block; padding: 0; border: 0; text-align: left; background: none !important; } #matTbl td:nth-child(1) { grid-column: 1 / 3; font-weight: 600; } #matTbl td:nth-child(6) { order: -1; grid-area: 1 / 3; }
   #matTbl td:nth-child(5) { grid-column: 1 / -1; } #matTbl td:nth-child(n+2):nth-child(-n+4)::before { display: block; font-size: 11px; color: var(--muted); }
   #matTbl td:nth-child(2)::before { content: "AH"; } #matTbl td:nth-child(3)::before { content: "Vendor"; } #matTbl td:nth-child(4)::before { content: "Craft yourself"; }
   #matTbl td:nth-child(5)::before { content: "Use: "; color: var(--muted); font-size: 11px; }
