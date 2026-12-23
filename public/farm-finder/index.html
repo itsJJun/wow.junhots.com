@@ -913,7 +913,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
     $('rows').innerHTML = !MK ? '<tr><td colspan="3" class="empty">Getting today\'s prices</td></tr>' : list.slice(0, n).map(row).join('') || '<tr><td colspan="3" class="empty">No monsters match. Try a wider level range or turn on Elites, Dungeons or Rares.</td></tr>';
     if (MK && !n && S.q) {   // a search that finds nothing: what the level, zone and switches hide (23 Dec)
       const was = S, all = { a: 1, b: 63, zone: '', elite: 1, dun: 1, rare: 1 }; S = Object.assign({}, S, all); const h = D.m.filter(matches).length; S = was;
-      wsNone($('rows').querySelector('td'), { q: S.q, n: h, one: 'monster or drop', many: 'monsters', like: h ? (h === 1 ? 'that matches' : 'that match') : 'named like', show: () => { Object.assign(S, all); save(); shown = PAGE; render(); }, all: () => { S.q = ''; save(); shown = PAGE; render(); } });
+      wsNone($('rows').querySelector('td'), { q: S.q, n: h, one: h ? 'monster' : 'monster or drop', many: 'monsters', like: h ? (h === 1 ? 'that matches' : 'that match') : 'named like', show: () => { Object.assign(S, all); save(); shown = PAGE; render(); }, all: () => { S.q = ''; save(); shown = PAGE; render(); } });
     }
     $('moreBtn').hidden = !MK || list.length <= n; $('moreBtn').textContent = 'Show ' + Math.min(PAGE, list.length - n) + ' more';
     $('sum').textContent = !MK ? 'waiting for prices' : list.length ? list.length + (MK.late ? ' · most vendor gold first' : S.rare ? ' · most gold first' : ' · steady gold first') : '';
