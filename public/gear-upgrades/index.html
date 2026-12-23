@@ -98,8 +98,9 @@ button, select, input { font: 600 14px var(--body); }
 .shead .right { display: grid; justify-items: end; text-align: right; }
 .facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--muted); }
 .facts b { color: var(--ink); font-weight: 600; }
-.mats { display: flex; flex-wrap: wrap; gap: 6px; }
-.mat { display: inline-flex; gap: 6px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px 3px 3px; font-size: 13px; }
+.mats { display: grid; grid-template-columns: max-content auto; justify-content: start; gap: 4px 18px; }
+.mat { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; font-size: 13px; }   /* plain rows, the prices on one right edge */
+.mat > .mn { display: flex; gap: 7px; align-items: center; } .mat > .muted { text-align: right; justify-self: end; } .mat .num { min-width: 22px; text-align: right; }
 .lvlrow { display: flex; flex-wrap: wrap; gap: 6px; }
 .lchip { display: inline-flex; gap: 6px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 3px 9px 3px 3px; font-size: 13px; }
 .lchip .r { font: 700 12px var(--mono); color: var(--accent); }
@@ -296,6 +297,7 @@ ul.notes b { color: var(--ink); }
 /* read at a glance (Jun, 26 Nov): two lines per slot (slot, item); its score is in the hover card */
 .gcol .gs .dt .sc { display: none; }
 .gs .dt .nm { font-size: 13.5px; }
+@media (max-width: 600px) { .gs .dt .nm { font-size: 12.5px; line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } }
 .gp-bottom .gs .dt .sc { display: none; }
 /* score under the character as a slim bar, like the game's XP bar (Jun, 26 Nov: the ring crowded the model) */
 .gpct, .gbar { display: none; }
@@ -358,6 +360,7 @@ ul.notes b { color: var(--ink); }
 .minibar.show { transform: translate(-50%, 0); } .minibar:not(.show) { visibility: hidden; transition: transform .2s, visibility 0s .2s; }   /* off the screen = not a stop for the Tab key */
 .minibar .mb { all: unset; position: relative; width: 28px; height: 28px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--muted) 60%, transparent); cursor: pointer; flex: none; background: var(--sunken); }
 .minibar .mb img { width: 100%; height: 100%; border-radius: 4px; display: block; }
+.minibar .mb:not([class*=q]) img { opacity: .75; }   /* an empty slot shows the game's own slot picture, not a blank box */
 .minibar .mb.q2 { border-color: var(--q2); } .minibar .mb.q3 { border-color: var(--q3); } .minibar .mb.q4 { border-color: var(--q4); }
 .minibar .mb:hover, .minibar .mb:focus-visible, .minibar .mb.on { outline: 2px solid var(--accent); outline-offset: 1px; }
 .minibar .mb i { position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 99px; border: 1px solid var(--sunken); }
@@ -432,7 +435,7 @@ ul.notes b { color: var(--ink); }
 .alt .ah .gain { font-size: 13px; }
 .alt b { color: var(--ink); }
 footer { font-size: 12px; color: var(--muted); }
-@media (max-width: 560px) { .shead .right { justify-items: start; text-align: left; } .tile .v { font-size: 20px; } .seg3 { display: grid; } .seg3 button { border-right: 0; border-bottom: 1px solid var(--line); } }
+@media (max-width: 560px) { .step > .shead { flex-wrap: nowrap; } .step > .shead .t { flex: 1 1 0; } .step > .shead .right { flex: 0 1 auto; max-width: 46%; } .tile .v { font-size: 20px; } .seg3 { display: grid; } .seg3 button { border-right: 0; border-bottom: 1px solid var(--line); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 /* compact pass (Jun: easy to see, not big) */
 .wrap { gap: 12px; padding: 16px 14px 40px; }
@@ -467,10 +470,10 @@ body { font-size: 14px; line-height: 1.4; }
 .wn { display: inline-block; font: 600 11px/16px var(--body); padding: 0 7px; border-radius: 99px; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .wn.now { color: var(--good); background: color-mix(in srgb, var(--good) 15%, transparent); }
 .wn.lvl { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
-.vs { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 12px; color: var(--muted); }
-.vs .v { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.vs { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.vs .v { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; }
 .vs .v b { color: var(--ink); font-weight: 600; }
-.vs .v.win { border-color: color-mix(in srgb, var(--good) 55%, var(--line)); background: color-mix(in srgb, var(--good) 10%, transparent); }
+
 .vs .cheap { font-style: normal; font-weight: 600; font-size: 11px; color: var(--good); }
 .slot:not(.all) .opt.xtra { display: none; }
 .slot .allopts { justify-self: start; margin-top: 2px; }
@@ -555,7 +558,7 @@ input, select, textarea { color-scheme: inherit; }
 .trow.wf-open { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)) !important; }
 .trow .ico, .trow > img { width: 32px; height: 32px; }
 .trow .tm { display: grid; gap: 1px; min-width: 0; }
-.trow .nm { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trow .nm { font-size: 13.5px; font-weight: 600; text-wrap: balance; }   /* "Bloodspattered Gloves of the …": the last word says which stats */
 .trow .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; font-size: 12px; color: var(--muted); }
 .trow .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); }
 .trow.k-quest .dot { background: var(--yellow); } .trow.k-drop .dot { background: var(--q4); } .trow.k-rare .dot { background: var(--silver); } .trow.k-buy .dot { background: var(--q3); }
@@ -579,8 +582,8 @@ input, select, textarea { color-scheme: inherit; }
 .opt:hover, .sitem:hover { border-color: var(--line2); }
 .opt:not(.wf-open):not(.wf-peek) :is(.how, .acts), .sitem:not(.wf-open):not(.wf-peek) :is(.facts, .alt) { display: none; }
 .opt.wf-open, .sitem.wf-open { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
-.slots > .slot:first-child .sh::after, .steps > .step:first-child > .shead .t::after { content: "Gold edge: the pick for that slot. Hover a card for where to get it, click to keep it open"; font-size: 11px; color: var(--muted); font-weight: 400; }
-@media (pointer: coarse) { .slots > .slot:first-child .sh::after, .steps > .step:first-child > .shead .t::after { content: "Tap a card for where to get it"; } }
+.steps > .step:first-child > .shead .t::after { content: "Gold edge: the pick for that slot. Hover a card for where to get it, click to keep it open"; font-size: 11px; color: var(--muted); font-weight: 400; }
+@media (pointer: coarse) { .steps > .step:first-child > .shead .t::after { content: "Tap a card for where to get it"; } }
 .step { grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); align-items: start; }
 .step > :not(.sitem) { grid-column: 1 / -1; }
 .sitem { display: grid; gap: 4px; align-content: start; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
@@ -1310,7 +1313,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 </section>
 
 <section class="card" aria-labelledby="topH">
-  <div class="head"><div><h2 id="topH">Best upgrades for you</h2><p class="wf-sub" id="topSub"></p><p class="ws-part muted small">Only gear you don't buy at the auction house or craft, until today's prices are in.</p></div></div>
+  <div class="head"><div><h2 id="topH">Best upgrades for you</h2><p class="wf-sub" id="topSub"></p><div id="remNote"></div><p class="ws-part muted small">Only gear you don't buy at the auction house or craft, until today's prices are in.</p></div></div>
   <div class="chips" id="srcChips" role="group" aria-label="Where from"></div>
   <div class="toplist" id="toplist"></div>
 </section>
@@ -1330,7 +1333,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 </section>
 
 <section aria-labelledby="slotH" style="display:grid;gap:12px" data-wf-fold="closed">
-  <div class="head"><div><h2 id="slotH">Compare every slot</h2><p class="wf-sub">All the options for each slot. The outlined one is in your plan. Tick what you already got and everything updates.</p></div></div>
+  <div class="head"><div><h2 id="slotH">Compare every slot</h2><p class="wf-sub">The outlined one is in your plan. Hover or tap a card for where to get it, tick what you already got.</p></div></div>
   <div class="slots" id="slots"></div>
 </section>
 
@@ -2252,16 +2255,19 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     return '<div class="vs"><span class="v' + (win === "b" ? " win" : "") + '">' + GI('ah') + 'Buy ' + (bc != null ? '<b>' + coin(bc) + '</b>' : '<span>' + (b && b.none ? 'none listed' : b ? 'price ?' : 'none listed') + '</span>') + (win === "b" ? tag : '') + '</span>' +
       '<span class="v' + (win === "k" ? " win" : "") + '">' + PI(c.prof) + 'Craft <b>' + coin(k ? k.pat + k.mat : mat) + '</b>' + extra.filter(Boolean).map(t => '<span>' + t + '</span>').join('') + (win === "k" ? tag : '') + '</span></div>';
   }
+  // every upgrade is in one of these groups, so they add up to the number in front (23 Dec: "19 upgrades: 4 from quests, 8 dungeon drops, 2 from rares" left out 5)
+  const REST = [[['buy', 'vendor'], ['to buy']], [['craft'], ['to craft']], [['pair'], ['weapon pair', 'weapon pairs']], [['have'], ['you have']]];
   // "3 from quests, 11 dungeon drops (5–20% drop chance each)": boss drops are free only if they drop
   function freeTxt(b) {
     let nQ = 0, nD = 0, lo = 101, hi = 0;
     let nR = 0;
     Object.values(b.picks).forEach(p => { if (p.o.kind === "quest") nQ++; else if (p.o.kind === "rare") nR++; else if (p.o.kind === "drop") { nD++; const pc = (p.o.s || {}).pct; if (pc) { lo = Math.min(lo, pc); hi = Math.max(hi, pc); } } });
     const r = x => x < 1 ? '<1' : Math.round(x);
-    const t = [nQ && nQ + ' from quests', nD && nD + ' dungeon drop' + (nD > 1 ? 's' : '') + (hi ? ' (' + (r(lo) === r(hi) ? r(hi) : r(lo) + '–' + r(hi)) + '% drop chance' + (nD > 1 ? ' each' : '') + ')' : ''), nR && nR + ' from rares'].filter(Boolean);
+    const t = [nQ && nQ + ' from quests', nD && nD + ' dungeon drop' + (nD > 1 ? 's' : '') + (hi ? ' (' + (r(lo) === r(hi) ? r(hi) : r(lo) + '–' + r(hi)) + '% drop chance' + (nD > 1 ? ' each' : '') + ')' : ''), nR && nR + ' from rares', ...REST.map(([k, w]) => { const x = Object.values(b.picks).filter(p => k.includes(p.o.kind)).length; return x && x + ' ' + (x > 1 && w[1] || w[0]); })].filter(Boolean);
     return t.length ? ': ' + t.join(', ') : '';
   }
   function renderTiles(P2) {
+    $("remNote").dataset.rem = P.cls || ""; if (window.wsRemIn) wsRemIn();
     const b = P2.best; const n = Object.keys(b.picks).length;
     let biggest = null; Object.values(b.picks).forEach(p => { if (!biggest || p.g > biggest.g) biggest = p; });
     let now = 0, nFree = 0; Object.values(b.picks).forEach(p => { if (isFree(p.o)) nFree++; if (obtainLv(p.o.c) <= +S.level && (p.o.kind !== "craft" || p.o.need <= p.o.cur)) now += p.g; });
@@ -2274,7 +2280,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   }
   function matsHtml(spell, qty) {
     const m = DB.mats && DB.mats[spell]; if (!m) return "";
-    return '<div class="mats">' + m[1].map(([id, n, u]) => '<span class="mat">' + icon(itemIcon(id), "sm") + '<span class="num">' + n * (qty || 1) + '×</span> ' + esc(itemName(id)) + ' <span class="muted">' + coin(u) + '</span></span>').join("") + '</div>';
+    return '<div class="mats">' + m[1].map(([id, n, u]) => '<span class="mat"><span class="mn">' + icon(itemIcon(id), "sm") + '<span class="num">' + n * (qty || 1) + '×</span> <span>' + esc(itemName(id)) + '</span></span> <span class="muted">' + coin(u) + '</span></span>').join("") + '</div>';
   }
   // what the leveling part buys once: patterns and rods, and what the trainer asks for the recipes
   function lvBuys(unl) {
@@ -2338,7 +2344,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       return h;
     };
     const cr = picks.filter(p => p.o.kind === "craft").sort((a, b2) => a.o.need - b2.o.need);
-    let h = "", n = 0;
+    let h = "", n = 0, shown = 0;
+    const seen = v => shown += v >= 1e4 ? v - v % 100 : v;   // (from 1 gold on a price is shown without its copper)
     const optLine = p => {
       const c = p.o.c;
       const fin = p.interim && b.picks[c.slot];
@@ -2352,7 +2359,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
         '<div class="sitem" data-card-beside>' + frees.map(p => optLine(p) + '<div class="facts">' + optHow(p.o) + '</div>' + altLine(p)).join('</div><div class="sitem" data-card-beside>') + '</div>' + '</article>';
     }
     if (buysNow.length) {
-      n++; let tot = 0; buysNow.forEach(p => tot += p.cost);
+      n++; let tot = 0; buysNow.forEach(p => tot += p.cost); seen(tot);
       h += '<article class="step buy"><div class="shead"><div class="t"><span class="k">Step ' + n + ' · now</span><span class="nm">Buy on the ' + ahName() + '</span></div><div class="right"><span class="num">' + coin(tot) + '</span><span class="small muted">' + buysNow.length + ' item' + (buysNow.length > 1 ? "s" : "") + '</span></div></div>' +
         '<div class="sitem" data-card-beside>' + buysNow.map(p => optLine(p) + buyFacts(p) + altLine(p)).join('</div><div class="sitem" data-card-beside>') + '</div>' + '</article>';
     }
@@ -2369,7 +2376,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       return best ? '<p class="small muted">Until then: <b class="q' + best.x.q + '">' + esc(best.x.n) + '</b> is ' + gainTxt(best.x).replace(/^big|^empty/, m => m === 'big' ? 'a big' : 'something for an empty') + ' for ' + coin(best.cost) + ' on the auction house.</p>' : "";
     };
     const craftStep = p => {
-      n++; crafted.add(p);
+      n++; crafted.add(p); seen(p.o.unpriced ? 0 : p.o.pat + p.o.mat);
       const o = p.o, c = o.c;
       const patTxt = { own: 'You have ' + esc(c.prof) + ' ' + o.cur + '. Materials are not priced on this page.', known: 'You know the pattern.', fav: 'Buy the pattern for <b>' + c.fav + ' Merchant\'s Favor</b> from ' + esc(vendorOf(c.prof)) + '.', train: 'Learn it from a ' + c.prof + ' trainer for <b>' + coin(c.train) + '</b>.', trainer: 'Learn it from a ' + c.prof + ' trainer.', ah: 'Buy <b>' + esc(c.pat || "the pattern") + '</b> on the auction house for about <b>' + coin(c.patah) + '</b>' + (c.patq ? ' (' + c.patq + ' listed)' : '') + '.', vendor: 'Buy the pattern from ' + esc((c.vend || []).join(" or ")) + ' for <b>' + coin(c.patv) + '</b>.', drop: '' }[o.patHow];
       return '<article class="step craft' + (c.rl > L ? ' later' : '') + '"><div class="shead"><div class="t"><span class="k">Step ' + n + ' · at ' + c.prof + ' ' + c.sk + '</span><span class="nm">Craft it</span></div><div class="right"><span class="num">' + (o.unpriced ? '<span class="muted">mats</span>' : coin(o.pat + o.mat)) + (o.fav ? ' + ' + o.fav + ' favor' : '') + '</span><span class="small muted">pattern + materials</span></div></div>' +
@@ -2380,7 +2387,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       if (s <= at) continue;
       const li = b.li && !b.li.est && s <= tTarget ? lvPart(b.li, at, s) : levelInfo("tailoring", at, s, true);
       if (li && li.cost >= 0) {
-        n++;
+        n++; seen(lvWin(li) ? 0 : li.cost);
         h += '<article class="step lvl"><div class="shead"><div class="t"><span class="k">Step ' + n + '</span><span class="nm">Level Tailoring ' + at + ' → ' + s + '</span></div><div class="right"><span class="num">' + lvCoin(li) + '</span><span class="small muted">about ' + Math.ceil(li.crafts) + ' crafts</span></div></div>' +
           levelChips(li.segs) + lvBuys(li.unl) +
           (at > cur ? '' : '<p class="small muted">Counts are the expected crafts; yellow and green recipes can take a few more. <a href="/profession-leveling/?go=' + cur + '-' + tTarget + '#tailoring">Profession leveling</a> has the full shopping list.</p>') + '</article>';
@@ -2392,7 +2399,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (buysLater.length) {
       const byLv = {}; buysLater.forEach(p => (byLv[obtainLv(p.o.c)] = byLv[obtainLv(p.o.c)] || []).push(p));
       Object.keys(byLv).sort((a, b2) => a - b2).forEach(lv => {
-        n++; const ps = byLv[lv]; let tot = 0; ps.forEach(p => tot += p.o.cost);
+        n++; const ps = byLv[lv]; let tot = 0; ps.forEach(p => tot += p.o.cost); seen(tot);
         h += '<article class="step buy later"><div class="shead"><div class="t"><span class="k">Step ' + n + ' · at level ' + lv + '</span><span class="nm">Buy on the ' + ahName() + '</span></div><div class="right"><span class="num">' + coin(tot) + '</span><span class="small muted">' + ps.length + ' item' + (ps.length > 1 ? "s" : "") + '</span></div></div>' +
           '<div class="sitem" data-card-beside>' + ps.map(p => optLine(p) + buyFacts(p) + altLine(p)).join('</div><div class="sitem" data-card-beside>') + '</div>' + '</article>';
       });
@@ -2400,6 +2407,8 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     if (!h) h = '<p class="none">Nothing worth it at this spending level. Try “Craft upgrades”, or raise the look-ahead.</p>';
     if (b.favNeed) h += '<div class="callout"><span><b>Merchant\'s Favor:</b> this plan needs <b>' + b.favNeed + '</b> favor for vendor patterns' + (b.favShort ? '. You are short <b>' + b.favShort + '</b>, which is about ' + Math.ceil(b.favShort / 20) + ' Journeyman Fabrics crate' + (Math.ceil(b.favShort / 20) > 1 ? "s" : "") + ' (see below).' : ', and you have enough.') + '</span></div>';
     $("steps").innerHTML = h;
+    // the total is the sum of the prices shown on the steps (23 Dec, designer: 2g 89s + 1g 13s + 1g 43s under a total of 5g 47s)
+    if (shown > 0 && Math.abs(shown - b.spend) < n * 100 + 100) $("tiles").querySelector(".tile.main .v").innerHTML = coin(shown);
     const br = $("backRec"); if (br) br.onclick = e => { e.preventDefault(); forced = false; render(); };
   }
   function renderMilestones(P2) {
@@ -2462,7 +2471,10 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     // The answer in one line, above the table.
     const more = rows.slice(1).filter(p => p.gain - base.gain > 0.05);
     let msg;
-    if (rows.length === 1) msg = 'Not yet. No Tailoring craft beats your gear in the next ' + S.ahead + ' levels.';
+    if (rows.length === 1) {   // (23 Dec: "No Tailoring craft beats your gear" stood under a plan with two Tailoring crafts)
+      const own = Object.values(P2.best.picks).filter(p => p.o.kind === "craft" && p.o.prof === "tailoring").map(p => '<b class="q' + p.o.c.q + '">' + esc(p.o.c.n) + '</b>');
+      msg = (cur >= 300 ? 'No need: your Tailoring is at its highest.' : 'Not yet. ' + (own.length ? 'More' : 'No') + ' Tailoring ' + (own.length ? 'skill unlocks nothing better for you' : 'craft beats your gear') + ' in the next ' + S.ahead + ' levels.') + (own.length ? ' Your plan already has what you can craft: ' + own.join(own.length === 2 ? ' and ' : ', ') + '.' : cur >= 300 ? ' No craft beats your gear in the next ' + S.ahead + ' levels.' : '');
+    }
     else if (!more.length) msg = 'Not for gear yet. Everything Tailoring unlocks is matched by quest, dungeon or auction house gear, so staying at ' + cur + ' is cheapest.';
     else {
       const top = more.reduce((a, b) => b.gain > a.gain + 0.05 ? b : a);
@@ -2486,6 +2498,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       tr.onclick = e => { if (!e.target.closest("details")) go(); }; tr.onkeydown = e => { if (e.target.closest("details")) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
     });
   }
+  const emptyArt = k => { k = k === "ranged" && SLOTNAME.ranged === "Relic" ? "relic" : EMPTY_ART[k] || k; return DOLLART.empty[k] ? '<img class="ico sm" alt="" src="' + DOLLART.empty[k] + '">' : ''; };   // the game's picture of an empty slot, never a blank box
   const ALLOPEN = new Set(); // slots showing every option
   function renderSlots(P2) {
     const b = P2.best;
@@ -2516,7 +2529,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
       });
       const nX = show.filter(x => x.xtra).length;
       h += '<article class="slot" id="slot-' + slot + '"><div class="sh"><h3>' + label + '</h3><span class="small muted">' + top.length + ' option' + (top.length === 1 ? "" : "s") + '</span></div>' +
-        '<div class="worn">' + iconC(w, "sm") + '<span>Wearing <b class="q' + w.q + '">' + esc(w.n) + '</b> · ' + score(w, L).toFixed(1) + (w.got ? ' <button class="btn tiny" data-ungot="' + slot + '" type="button">undo</button>' : '') + '</span></div>';
+        '<div class="worn">' + (w.id ? iconC(w, "sm") : emptyArt(slot)) + '<span>Wearing <b class="q' + w.q + '">' + (w.id ? esc(w.n) + '</b> · ' + score(w, L).toFixed(1) : 'nothing</b>') + (w.got ? ' <button class="btn tiny" data-ungot="' + slot + '" type="button">undo</button>' : '') + '</span></div>';
       if (!show.length) h += '<p class="none">Nothing beats it within your look-ahead.</p>';
       show.forEach(x => {
         const o = x.o, c = o.c; const isPick = isP(x);
@@ -2550,7 +2563,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
   function fitSrc() {
     const l = [...$("toplist").querySelectorAll(".srw")];
     l.forEach(e => e.classList.remove("gone"));
-    l.filter(e => e.scrollWidth > e.clientWidth + 1).forEach(e => e.classList.add("gone"));   // (read all, then write: one layout)
+    l.filter(e => e.scrollWidth > e.clientWidth).forEach(e => e.classList.add("gone"));   // (read all, then write: one layout)
   }
   function renderTop(P2) {
     const rows = [];
@@ -2582,7 +2595,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     const laterList = pickTop(list.filter(r => obtainLv(r.o.c) > L), 6);
     const best = {}; rows.forEach(r => { if (!sureO(r.o)) return; if (!best[r.slot] || r.g > best[r.slot]) best[r.slot] = r.g; });
     const anySpi = nowList.concat(+S.ahead ? laterList : []).some(r => spiritLed(r.o.c));
-    $("topSub").innerHTML = 'What helps most first · green = how much better than what you wear · <span class="tg plan" title="In your plan below">plan</span> <span class="tg" title="Biggest upgrade for that slot">best</span>' + (anySpi ? ' <span class="tg spi" title="' + esc(SPIRIT_NOTE) + '">Spirit</span>' : '');
+    $("topSub").innerHTML = 'What helps most first · green = how much better than what you wear · <span class="tg plan">in your plan</span> · <span class="tg">best for its slot</span>' + (anySpi ? ' <span class="tg spi" title="' + esc(SPIRIT_NOTE) + '">Spirit</span>' : '');
     const SRC = { quest: "Quest", drop: "Dungeon", rare: "Rare monster", vendor: "Vendor", buy: "Auction house", craft: "Craft", have: "In your bags" };
     const rowHtml = r => {
       const o = r.o, c = o.c, pick = P2.best.picks[r.slot];
@@ -2819,7 +2832,7 @@ if (typeof module !== 'undefined') module.exports = KNOWN;
     $("minibar").innerHTML = '<span class="pct" title="Your gear vs the best you can get now">' + pct + '%</span><span class="sep"></span>' + keys.map(([k, label]) => {
       const d = info[k], w = d.w, has = w && w.id;
       const t = label + ': ' + (has ? w.n : 'empty') + (d.b.now ? ' · ' + gainTxt(d.b.now.o.c) + ' now' : d.b.later ? ' · ' + gainTxt(d.b.later.o.c) + ' at level ' + obtainLv(d.b.later.o.c) : '');
-      return '<button class="mb' + (has ? ' q' + w.q : '') + '" type="button" data-k="' + k + '" aria-label="' + esc(t) + '">' + (has && ICONS[w.ic] ? '<img alt="" src="' + ICONS[w.ic] + '">' : '') + (d.b.now ? '<i class="now"></i>' : d.b.later ? '<i class="later"></i>' : '') + '</button>';
+      return '<button class="mb' + (has ? ' q' + w.q : '') + '" type="button" data-k="' + k + '" aria-label="' + esc(t) + '">' + (has && ICONS[w.ic] ? '<img alt="" src="' + ICONS[w.ic] + '">' : emptyPic(k)) + (d.b.now ? '<i class="now"></i>' : d.b.later ? '<i class="later"></i>' : '') + '</button>';
     }).join("") + '<span class="sep"></span><button class="topb" type="button" id="toTop">↑ Top</button>';
     $("minibar").querySelectorAll(".mb").forEach(b => {
       b.onclick = () => { hideNow(); jumpTo(info[b.dataset.k].slot); };

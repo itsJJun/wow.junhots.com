@@ -1053,6 +1053,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 
   <section class="panel" data-tab="gear" id="wands" aria-labelledby="h-wands">
     <div class="panel-head"><h2 id="h-wands" class="h2i"><img data-icon="inv_wand_04" alt="">Wand upgrades (Horde)</h2><span class="muted">Gold = your best wand now · ★ = worth going out of your way for</span></div>
+    <div data-rem="WARLOCK"></div>
     <p class="muted" style="font-size:14px">Until your 30s the wand is a big part of your damage, and it costs no mana. After that Drain Life takes over, so look for wands with Spell Power and stats rather than the highest DPS. Any drop that beats what you have is fine: you don't need to follow this list exactly.</p>
     <div class="wands" id="wandRows"></div>
     <div class="box"><h3>Staves for your main hand</h3><p>Most Warlocks use a staff with spell damage. These come up in WoW Campfire's video, in rough level order. The Gear upgrades page scores exact items for you.</p><div class="items" id="staffRows"></div></div>
@@ -1676,12 +1677,14 @@ function renderMarks() {
   document.querySelectorAll('.tr').forEach(r => { const lv = +r.dataset.lv; r.classList.toggle('next', L >= 20 && next && lv === next[0]); r.classList.toggle('past', lv < L); });
 }
 
+let levelInAddr = false;
 function setLevel(v) {
   L = Math.max(1, Math.min(60, Math.round(+v) || 1));
   document.getElementById('lvl').value = L;
   document.getElementById('lvlNum').value = L;
   renderNow(); renderTrees(); renderRoad(); renderMarks(); renderDungeons(); renderWands();
   try { localStorage.setItem('wl-level', L); } catch (e) {}
+  if (levelInAddr) { const q = new URLSearchParams(location.search); q.set('l', L); history.replaceState(history.state, '', location.pathname + '?' + q + location.hash); }   // a copied link opens at the same level (as on the other class guides)
   if (window.WFCHAR) WFCHAR.set({ level: L });
 }
 document.getElementById('lvl').addEventListener('input', e => setLevel(e.target.value));
@@ -1725,8 +1728,8 @@ addEventListener('hashchange', () => showTab(location.hash.slice(1)));
 
 renderStatic();
 let start = 10;
-try { start = (window.WFCHAR && WFCHAR.get().level) || +localStorage.getItem('wl-level') || 10; } catch (e) {}
-setLevel(start);
+try { start = +new URLSearchParams(location.search).get('l') || (window.WFCHAR && WFCHAR.get().level) || +localStorage.getItem('wl-level') || 10; } catch (e) {}
+setLevel(start); levelInAddr = true;
 let startTab = location.hash.slice(1);
 if (!TABS.includes(startTab)) { try { startTab = localStorage.getItem('wl-tab') || 'now'; } catch (e) { startTab = 'now'; } }
 showTab(startTab, false);

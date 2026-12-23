@@ -274,12 +274,14 @@ a.hq-dtag { text-decoration: none !important; }
 .hq-cnt { font-size: 13px; color: var(--hquiet); padding: 2px 0; } .hq-cnt b { color: var(--hink); } .hq-cnt i { font-style: normal; }
 .hq-tbl table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .hq-tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--hquiet); border-bottom: 1px solid var(--hrule); padding: 0; }
+.hq-tbl th.num button { flex-direction: row-reverse; }   /* the arrow before the word: the word ends where its numbers end */
+.hq-tbl th:not(:has(button)) { padding: 6px 8px; }   /* a title without a sort button starts where its column starts */
 .hq-tbl th button { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; padding: 6px 8px; letter-spacing: .02em; }
 .hq-tbl th button:hover, .hq-tbl th[aria-sort="ascending"] button, .hq-tbl th[aria-sort="descending"] button { color: var(--hink); }
 .hq-tbl th button i { font-style: normal; font-size: 8px; color: var(--hbronze); }
 .hq-tbl td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--hrule) 60%, transparent); vertical-align: middle; }
 .hq-tbl tbody tr:hover td { background: var(--hrow); }
-.hq-tbl .num { text-align: right; width: 1%; white-space: nowrap; } .hq-tbl th.num button { justify-content: flex-end; width: 100%; box-sizing: border-box; }
+.hq-tbl .num { text-align: right; width: 1%; white-space: nowrap; } .hq-tbl th.num button { justify-content: flex-start; width: 100%; box-sizing: border-box; }
 .hq-tbl td.rq, .hq-tbl td.xp, .hq-any { color: var(--hquiet); } .hq-any { font-size: 12px; }
 .hq-tbl td.nm a { color: var(--hink); text-decoration: none; font-weight: 500; }
 .hq-tbl td.nm a:hover { color: var(--hgold); text-decoration: underline; text-underline-offset: 3px; }
@@ -287,7 +289,8 @@ a.hq-dtag { text-decoration: none !important; }
 .hq-tbl td.nm em.dn { color: var(--hdun); border-color: #b48cf066; } .hq-tbl td.nm em.rd { color: #ff9a4d; border-color: #ff9a4d55; }
 .hq-tbl td.nm em.cl { color: color-mix(in srgb, var(--c) 85%, var(--hbody)); border-color: transparent; padding: 1px 0; margin-left: 8px; font-weight: 500; }
 .hq-tbl td.nm em.nq { border: 0; padding: 1px 0; margin-left: 8px; font-weight: 400; }
-.hq-tbl td.zn { color: var(--hbody); } .hq-tbl td.zn .hq-fd { margin-right: 7px; vertical-align: 1px; }
+.hq-tbl td.zn { color: var(--hbody); padding-left: 22px; text-indent: -14px; } .hq-tbl th [data-s="w"] { padding-left: 22px; }   /* the title and a second line start at the zone's name, not at the dot */
+ .hq-tbl td.zn .hq-fd { margin-right: 7px; vertical-align: 1px; }
 .hq-tbl .st { width: 18px; padding-right: 0; } .hq-tbl .st .hq-done svg { width: 14px; height: 14px; }
 .hq-tbl tr.dn td.nm a { color: var(--hquiet); }
 .hq-lg { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--hgold); }
@@ -305,7 +308,7 @@ a.hq-dtag { text-decoration: none !important; }
   .hq-tbl td.nm a { display: block; }
   .hq-tbl td.nm em.cl { margin: 1px 8px 0 -1px; }   /* under the name, at its left edge */
   .hq-tbl td.nm em.nq { margin: 1px 8px 0 0; }
-  .hq-tbl td.zn { width: 34%; padding-left: 22px; text-indent: -14px; } .hq-tbl th [data-s="w"] { padding-left: 22px; }   /* a second line starts under the zone's name, not under the dot */
+  .hq-tbl td.zn { width: 34%; }
 }
 /* Good to know (quest_tips.py) */
 .hq-tips { display: grid; gap: 4px; }
