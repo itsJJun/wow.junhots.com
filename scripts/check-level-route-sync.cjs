@@ -16,6 +16,8 @@
 //   skipped list  the quest log list (Jun 5 Dec: "Quest 654" with no name; "it has abandon and 'abandoned'", "is it worth it
 //                 to add or not"): no row is a bare quest number, a quest you dropped that the route still passes is listed
 //                 once, by name, as "Worth adding back", and a dropped quest on no route is not listed
+//   route update  a route changed after you ticked by hand: every tick stays with its line, and a quest far below you that the new version
+//                 has and you never did is ticked off, not where you go on (23 Dec)
 //   reputation    Hostile with Timbermaw Hold (site.rep, Jun 4 Dec): its givers' quests are left out, with the reason
 // Exits 1 on any problem or page error.
 const { chromium } = require('playwright');
@@ -143,6 +145,17 @@ function makeCase(R) {
       await put('#snapFile', 'GearSnapshot.lua', gearFile(c, t + 180));
       nChk++; if (await p.evaluate(i => window.__lrX('!!ticks[' + i + " + ':do']"), c.iN)) bad.push(id + ': not taken (quest ' + c.QN + ', line ' + (c.iN + 1) + '): Done on its objective kept after newer game files say it is not in your log');
     }
+    // route update: the route was changed after you ticked by hand up to level 40, with a low quest now on it that you never did
+    { const st = R.steps, n = st.length, K = st.findIndex(s => s.lv >= 40 && s.w), alone = q => !st.some(s => s.q !== q && MQ[s.q] && (MQ[s.q][9] || [[], []]).some(l => (l || []).includes(q)));
+      const X = (st.slice(0, K).find((s, i) => s.t === 'accept' && MQ[s.q] && MQ[s.q][1] <= 20 && alone(s.q) && st.some((x, j) => j > i && j < K && x.q === s.q && x.t === 'turnin')) || {}).q, tk = {};
+      st.slice(0, K).forEach((s, i) => { if (s.t !== 'section' && s.t !== 'note' && s.q !== X) tk[i + ':' + s.t] = 1; });
+      const c2 = await b.newContext({ viewport: { width: 1300, height: 900 } }), p2 = await c2.newPage(); p2.on('pageerror', e => errs.push(id + ' update: ' + e.message));
+      await p2.route(/\/data\/routes\/[^/]+\.json/, r => r.request().url().includes('/' + id + '.json') ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, R, { prev: { h: 'old.' + n, rm: [[0, 0, n]] } })) }) : r.continue());
+      await p2.addInitScript(([i, r, k, t, h]) => { localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', k); if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('lr.ticks.' + i, t); localStorage.setItem('lr.th.' + i, h); } }, [id, R.race.replace(/([a-z])([A-Z])/g, '$1 $2'), R.cls, JSON.stringify(tk), 'old.' + n]);
+      await p2.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'load' }); await p2.waitForSelector('.stop.here', { timeout: 60000 });
+      const got = await p2.evaluate(i => ({ t: JSON.parse(localStorage.getItem('lr.ticks.' + i) || '{}'), h: ((document.querySelector('.stop.here') || {}).innerText || '').replace(/\s+/g, ' ') }), id), lost = Object.keys(tk).filter(k => !got.t[k]), lv = +(got.h.match(/level (\d+)/) || [])[1] || 0;
+      nChk += 2; if (lost.length) bad.push(id + ': route update: ' + lost.length + ' ticks lost (' + lost.slice(0, 3).join(', ') + ')');
+      if (!X || !got.t[st.findIndex(s => s.q === X && s.t === 'accept') + ':accept'] || lv && lv < 20) bad.push(id + ': route update: at level 40 the page goes back for a quest far below you (' + X + ' ' + ((MQ[X] || [])[0]) + '): ' + got.h.slice(0, 90)); await c2.close(); }
     console.log(id + ': skip pickup ' + (c.QS || '-') + ', skip line ' + (c.iD != null ? c.iD + 1 : '-') + ', done line ' + (c.iT != null ? c.iT + 1 : '-') + ', off-route ' + (c.QO || '-') + ', old done ' + (c.QU || '-') + ', not taken ' + (c.QN || '-'));
     await ctx.close();
   }
