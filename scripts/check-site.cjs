@@ -4626,6 +4626,19 @@ print(json.dumps([
       await C({ cls: 'HUNTER', race, level: lv }); await g.goto(BASE + 'rares/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.rr-zsel select option:checked')));
       const z = await g.evaluate(() => document.querySelector('.rr-zsel select option:checked').textContent); if (off.test(z) || (lv === 11 && !(race === 4 ? /^Teldrassil/ : /^Durotar/).test(z)) || (lv === 16 && !(race === 4 ? /^Darkshore/ : /^The Barrens/).test(z))) bad.push((race === 4 ? 'Night Elf ' : 'Orc ') + lv + ' opens on ' + z);
     }
+    // whose prices: a page that asks for a house itself said "Horde auction house" above Alliance prices (Waylaid Crates, Recipes, Flips)
+    for (const [race, h, want] of [[1, '', /^Alliance auction house/], [2, '', /^Horde auction house/], [1, 'us-116', /^neutral auction house/]]) for (const u of ['waylaid-crates/', 'recipe/16729', 'vendor-flips/']) {
+      await C({ cls: 'WARRIOR', race, level: 60 }, { 'ws.house': h, 'ws.houseBy': h ? 'pick' : '', 'ws.site': '' }); await g.goto(BASE + u, { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!window.wsSiteName));
+      const n = await g.evaluate(() => wsSiteName()); if (!want.test(n)) bad.push('/' + u + ' names the ' + n + ' for race ' + race + ' ' + h);
+    }
+    await C(HW, { 'ws.house': '', 'ws.houseBy': '', 'ws.site': '' });
+    // Priest spells never asks a Warrior with a file or class picked to load one
+    await g.goto(BASE + 'class-spells/?c=priest', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.cs-you')));
+    if (await g.evaluate(() => /Load/.test(document.querySelector('.cs-you').textContent))) bad.push('Priest spells asks a Warrior for the game files');
+    // a mistyped tab in a link opened an empty guide, and a link to another tab of the same guide did nothing
+    await g.goto(BASE + 'warrior-guide/#foo', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('[data-tab]')));
+    const tab = () => g.evaluate(() => (document.querySelector('[data-tab][aria-selected="true"]') || { dataset: {} }).dataset.tab), t1 = await tab(); await g.evaluate(() => { location.hash = 'gear'; }); await until(g, async () => (await tab()) === 'gear', 3000);
+    if (t1 !== 'now' || (await tab()) !== 'gear') bad.push('guide tabs: ' + t1 + ', then ' + (await tab()));
     // Gear upgrades: two one-handers are one card, whichever hand each is in (pairs come up once prices are in: 'Site is live' sees them)
     await g.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 15000);
     const two = await g.evaluate(() => [...document.querySelectorAll('#toplist .trow')].map(e => [...e.querySelectorAll('.nm:first-child .pn')].map(x => x.textContent.trim()).sort().join('+') || e.querySelector('.nm').textContent));

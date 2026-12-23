@@ -878,7 +878,7 @@
           '<span class="tr"><svg viewBox="0 0 59 14" preserveAspectRatio="none" aria-hidden="true">' + bars + '</svg></span>' +
           '<span class="rg">' + (z.lo === z.hi ? z.lo : z.lo + '–' + z.hi) + '</span></a>';
       }).join('');
-      box.innerHTML = '<div class="hq-cnt"><b>' + zs.length + '</b> zones' + (e.fac && F.fac == null ? '<i title="From your game files"> · for your ' + FAC[e.fac] + '</i>' : '') +
+      box.innerHTML = '<div class="hq-cnt"><b>' + zs.length + '</b> zones' + (e.fac && F.fac == null ? '<i title="From your game files"> · on your side, ' + FAC[e.fac] + '</i>' : '') +
         '<i class="hq-zkey"> · bars: quests at each level, lit part: where most of them are</i></div>' +
         '<div class="hq-zg"' + (my ? ' style="--me:' + pos(my) + '"' : '') + '><div class="hq-zax"><span></span><span class="tr">' + axis +
         (my ? '<b class="me" style="left:' + pos(my) + '">You ' + my + '</b>' : '') + '</span><span class="rg">Level</span></div>' + rowsH + '</div>';

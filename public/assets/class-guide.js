@@ -56,6 +56,7 @@
     var tabs = [['now', 'My level', 'classicon_' + D.cls.toLowerCase()], ['rotation', 'Rotation', D.hero.tabs.rotation], ['talents', 'Talents', 'ability_marksmanship'],
       ['pets', 'Pets', 'ability_hunter_beasttaming'], ['gear', 'Gear', D.hero.tabs.gear], ['dungeons', 'Dungeons', 'inv_misc_key_14'],
       ['macros', 'Macros', 'inv_misc_note_02'], ['race', 'Race & tips', 'inv_misc_groupneedmore']].filter(function (t) { return t[0] !== 'pets' || D.pets; });
+    if (!tabs.some(function (t) { return t[0] === TAB; })) TAB = 'now';   // an old or mistyped link: never an empty guide
     root.innerHTML = '<header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/classicon_' + D.cls.toLowerCase() + '.webp" alt="" width="30" height="30"></span>' +
         '<div><h1>' + esc(D.name) + ' leveling guide</h1><p class="ws-pl">' + esc(D.hero.sub) + '</p></div></header>' +
       '<div class="ws-prow"><ol class="cg-start"><li>Set your level below</li><li>Follow the cards for that level</li><li>Come back each time you level up</li></ol>' +
@@ -72,7 +73,9 @@
     root.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { setL(L + +b.dataset.d); }; });
     document.getElementById('cgLv').onchange = function () { setL(+this.value || L); };
     document.getElementById('cgRange').oninput = function () { setL(+this.value); };
-    root.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { TAB = b.dataset.tab; addr(); tabs.forEach(function (t) { var on = t[0] === TAB; root.querySelector('[data-tab="' + t[0] + '"]').setAttribute('aria-selected', on); document.getElementById('cg-' + t[0]).hidden = !on; }); }; });
+    var open = function (id) { TAB = id; tabs.forEach(function (t) { var on = t[0] === TAB; root.querySelector('[data-tab="' + t[0] + '"]').setAttribute('aria-selected', on); document.getElementById('cg-' + t[0]).hidden = !on; }); };
+    root.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { open(b.dataset.tab); addr(); }; });
+    addEventListener('hashchange', function () { var h = location.hash.slice(1) || 'now'; if (tabs.some(function (t) { return t[0] === h; })) open(h); });   // a link to another tab of this page
     root.querySelectorAll('[data-fac]').forEach(function (b) { b.onclick = function () { FAC = b.dataset.fac; ls.set('cg.fac', FAC); ls.set('cg.facme', myFac()); addr(); root.querySelectorAll('[data-fac]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.fac === FAC); }); draw(); }; });
     tooltip();
   }

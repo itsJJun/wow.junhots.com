@@ -474,7 +474,8 @@
     return (FNAME[f] || 'Auction') + ' auction house (' + rule + (x[0] === 'eu' ? ', EU' : '') + ')';
   }
   // what pages call the site's prices: "Horde auction house" (or the one you picked)
-  window.wsSiteName = function () { var s = siteMeta(); return s && s.name ? s.name : 'Horde auction house'; };
+  // (a page that asks for a house's prices itself has no feed to name: an Alliance player read "Horde auction house" above Alliance prices until 23 Dec)
+  window.wsSiteName = function () { var s = siteMeta(), h = house(); return s && s.name && (!s.house || s.house === h) ? s.name : houseLabel({}, h); };
   // /api/fah text ("#asOf,oldest,items in the house" then "id,price,units,auctions" lines) -> Auctionator-style file, or null
   function fahFile(text) {
     var lines = text.split('\n'), head = /^#(\d+),\d+,(\d+)/.exec(lines[0] || ''); if (!head) return null;

@@ -188,7 +188,7 @@
       '<button type="button" data-f="c"' + (S.f === 'c' ? ' aria-pressed="true"' : '') + '><i class="d c"></i>Changed <small>' + nC + '</small></button>' +
       '<button type="button" data-f="n"' + (S.f === 'n' ? ' aria-pressed="true"' : '') + '><i class="d n"></i>New <small>' + nN + '</small></button></div>') +
       '<label class="cs-q"><input type="search" placeholder="' + (S.v === 'macros' ? 'Find a macro' : 'Find a spell') + '" value="' + esc(S.q) + '" aria-label="' + (S.v === 'macros' ? 'Find a macro' : 'Find a spell') + '"></label>' +
-      '<span class="cs-you">' + (lv ? 'Level <b>' + lv + '</b>' + (nowCost ? ' · ' + coin(nowCost) + ' to train to here' : '') : '<button type="button" class="cs-load" data-ws-files>Load your game files</button> to mark your level') + '</span></div>' +
+      '<span class="cs-you">' + (lv ? 'Level <b>' + lv + '</b>' + (nowCost ? ' · ' + coin(nowCost) + ' to train to here' : '') : GAME || who.cls ? '' : '<button type="button" class="cs-load" data-ws-files>Load your game files</button> to mark your level') + '</span></div>' +
       '<div class="cs-list">' + (S.v === 'macros' ? '' : '<div class="cs-colh" aria-hidden="true"><span>Spell</span><span>What changed</span><span>Train cost</span></div>');
     if (S.v === 'macros') { var yy = scrollY; root.innerHTML = html + macros(lv) + '</div>'; scrollTo(0, yy); return; }
     lvs.forEach(function (l) {
