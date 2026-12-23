@@ -1947,7 +1947,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     $('logWarn').innerHTML = mine && snap.folded ? 'Some zones in your quest log are folded, so ' + (snap.n - logQ.size) + ' quests are hidden. Unfold them in the quest log, then /reload.' : '';
     var fp = [snap && snap.at || '', doneQ.size, Array.from(logQ.keys()).sort().join(','), ready, snap && snap.level || 0].join('|'), pm0 = pmOn() ? pmGet() : null, fresh = !pm0 || pm0.fp !== fp;
     if (pm0 && fresh) { pm0.fp = fp; ls.set('lr.plan', JSON.stringify(pm0)); }   // (the same files again: nothing new is asked)
-    PMREC = fresh; PMSN = {}; try { for (var pk = 0; pk < 3; pk++) { PMNEW = 0; jumped = false; render(); if (!PMNEW) break; } } finally { PMREC = false; }
+    PMREC = fresh; PMSN = {}; DRAWN = null; try { for (var pk = 0; pk < 3; pk++) { PMNEW = 0; jumped = false; render(); if (!PMNEW) break; if (fresh) DRAWN = nextDrawn(); } } finally { PMREC = false; DRAWN = null; }
   }
   // WoW SavedVariables -> JS objects (Lua lists become {1: .., 2: ..})
   function parseLua(src) {
@@ -2599,6 +2599,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
       // near it; "its little different zone but its close")
       var wh = snap && snap.where;
       if (first && wh && wh.cont != null && wh.wx != null && wh.cont === hw.map) { var Y = { map: wh.cont, x: wh.wx, y: wh.wy }, F = { map: first.s.w[0], x: first.s.w[1], y: first.s.w[2] };
+        // (on to the next stop as the page drew it a moment ago, a dungeon at its door: an objective that moved up comes
+        // before the route's next line; CI 23 Dec, Orc Shaman 28 in Stonetalon, Further Instructions)
+        if (DRAWN) F = { map: DRAWN[0], x: DRAWN[1], y: DRAWN[2] };
         var rY = T.route(Y, F, { known: kn, fac: R.fac[0], lvl: Math.max(myL, Math.floor(first.s.lv || 1)), cls: R.cls });
         if (rY) { ways.push({ k: k0, s: first.s, A: Y, B: F, base: rY.secs, you: 1 }); if (!best) best = { k: k0, d: 0, s: first.s, A: Y }; } }   // (... even when the route ahead is on another continent)
       if (bestP && (!best || bestP.d < best.d)) best = bestP;
@@ -3076,6 +3079,14 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (!PM || PM.id !== id) { try { PM = JSON.parse(ls.get('lr.plan') || 'null'); } catch (e) { PM = null; } if (!PM || PM.id !== id) PM = { id: id, c: {}, w: {} }; }
     if (PM.sv !== 3) { PM.s = {}; PM.sv = 3; }   // (side-trip answers made before stops on the way were weighed, 5 Dec, or before a trip from where you are, 6 Dec: asked again)
     return PM;
+  }
+  // where the first stop you haven't done was drawn (new game files draw up to three times: the next draw weighs from there)
+  var DRAWN = null;
+  function nextDrawn() {
+    var h = here;
+    if (pick && skipStop && HFSET) { var g = HFSET.split(',').map(Number), st = pick.sts.find(function (t) { return g.indexOf(t.gi) < 0 && !stopDone(t); }); if (st) h = st.rows[0].n; }
+    for (var n = h; n < rows.length; n++) { var r = rows[n]; if (r.k === 'step' && r.s.w && r.i < R.n0 && !isDone(r)) return r.s.w; }
+    return null;
   }
   var PMREC = false, PMNEW = 0, PMSN = {};
   function pmSave() {
