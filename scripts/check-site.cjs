@@ -3168,6 +3168,10 @@ print(json.dumps([
     for (const t of ['now', 'rotation', 'talents', 'pets', 'gear', 'dungeons', 'macros', 'race']) { await pg.goto(BASE + `${cls}/?l=60&f=H#${t}`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000); if ((await st()).wide) wide.push(t); }
     // (23 Dec) rows below your level were too faint to read (45%), and on a phone a weapon's numbers stood under its level, not under its name
     await pg.goto(BASE + `${cls}/?l=60&f=H#gear`, { waitUntil: 'load' }); await until(pg, async () => (await st()).tal.length > 0, 10000);
+    // (23 Dec, designer) at level 60 both lists opened with level 2: the row for your level stands first, the ones below it fold into one line
+    const firsts = []; for (const t of ['gear', 'talents']) { await pg.evaluate(t => document.querySelector('[data-tab=' + t + ']').click(), t); firsts.push(await pg.evaluate(t => { const v = [...document.querySelectorAll('#cg-' + t + ' :is(.cg-r, .cg-st)')].find(e => e.checkVisibility()), d = document.querySelector('#cg-' + t + ' details'); return !!v && v.classList.contains('cur') && !!d && /^[0-9]+ earlier/.test(d.textContent); }, t)); }
+    await pg.evaluate(() => { document.querySelector('[data-tab=gear]').click(); document.querySelectorAll('#cg-gear details').forEach(d => { d.open = true; }); });
+    firsts.every(Boolean) ? ok('cguide', `/${cls}/?l=60`, 'weapons and talents open at your level, the earlier ones one tap away') : fail('cguide', `/${cls}/?l=60`, 'first row is not yours: ' + JSON.stringify(firsts));
     const past = await pg.evaluate(() => { const r = [...document.querySelectorAll('#cg-gear .cg-r')], X = e => Math.round(e.getBoundingClientRect().left);
       return { n: r.length, faint: [...document.querySelectorAll('.past, .done')].filter(e => +getComputedStyle(e).opacity < .7).length, off: r.filter(e => X(e.querySelector('.x')) !== X(e.querySelector('h3'))).length }; });
     past.n && !past.faint && !past.off ? ok('cguide', `/${cls}/#gear (phone)`, `${past.n} weapons, the earlier ones easy to read, numbers under the name`) : fail('cguide', `/${cls}/#gear (phone)`, JSON.stringify(past));

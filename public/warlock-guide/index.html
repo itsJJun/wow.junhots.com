@@ -174,6 +174,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 .ticks span { grid-column: span 10; }
 .ticks span:last-child { grid-column: span 1; text-align: right; }
 .steps { display: grid; gap: 4px; }
+.past-rows > summary { cursor: pointer; width: fit-content; padding: 6px 8px; font-size: 13px; color: var(--muted); } .past-rows > summary:hover { color: var(--ink); }
+.past-rows { grid-column: 1 / -1; } .past-rows > div { display: grid; gap: 4px; } .wands .past-rows > div { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 6px; }
 .step { display: grid; grid-template-columns: 67px 34px 1fr auto; gap: 10px; align-items: center; padding: 5px 7px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); border-left: 4px solid var(--c); cursor: pointer; }
 .step.done { opacity: .75; }
 .step.current { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
@@ -183,7 +185,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, .tile:focus-visible 
 .pips { display: flex; gap: 2px; }
 .pip { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--c); }
 .pip.on { background: var(--c); }
-.status { font-size: 11px; font-weight: 700; padding: 2px 5px; border-radius: 4px; background: var(--gold); color: var(--on-accent); margin-left: 4px; vertical-align: 2px; }
+.status { font-size: 12px; font-weight: 700; color: var(--gold); margin-left: 6px; }
 
 /* Cards rows */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(189px, 100%), 1fr)); gap: 7px; }
@@ -1258,12 +1260,23 @@ const STAVES = [
   ['inv_staff_10', 'Spine of the Devourer', 'City of Dalaran'],
   ['inv_wand_04', 'Illusionary Rod', 'Arcanist Doan, Scarlet Monastery: Library']
 ];
+// the row for your level comes first: three or more rows below it fold into one line (as on the other class guides)
+function foldPast(box, rows, n, word) {
+  let d = box.querySelector(':scope > details');
+  if (!d) { d = document.createElement('details'); d.className = 'past-rows'; d.innerHTML = '<summary></summary><div></div>'; }
+  n = n < 3 ? 0 : n;
+  d.firstChild.textContent = n + ' earlier ' + word + 's'; d.hidden = !n;
+  d.lastChild.append(...rows.slice(0, n)); box.append(d, ...rows.slice(n));
+}
 const wandIdx = l => { let i = -1; WANDS.forEach((w, k) => { if (w[0] <= l) i = k; }); return i; };
+let wandsOpen = false;
 function renderWands() {
   const ci = wandIdx(L);
   document.getElementById('staffRows').innerHTML = STAVES.map(([ic, n, src]) => `<div class="item">${img(ic, 's')}<span><b>${n}</b>: ${src}</span></div>`).join('');
   document.getElementById('wandRows').innerHTML = WANDS.map(([lv, n, ic, q, src, why, star], k) => `<div class="wand ${k === ci ? 'cur' : ''} ${k < ci ? 'past' : ''}" ${tipAttrs(n, 'Wand · level ' + lv, why, src)}>
     <div class="lv">${lv}</div>${img(ic, 'm')}<div><h3 class="q${q}">${n}${star ? ' <span class="star" aria-label="worth going out of your way for">★</span>' : ''}${k === ci ? '<span class="pill">Best now</span>' : k === ci + 1 ? '<span class="pill next">Next</span>' : ''}</h3><p>${src}</p></div><div class="why">${why}</div></div>`).join('');
+  const box = document.getElementById('wandRows'); foldPast(box, [...box.querySelectorAll('.wand')], ci, 'wand');
+  box.firstChild.open = wandsOpen; box.firstChild.ontoggle = e => { wandsOpen = e.target.open; };
 }
 const STATS = [
   ['spell_shadow_shadowpower', 'Spell Power', 'Your strongest stat. It raises the damage of almost all your spells, and on Forever it shows up even on low-level gear. Take it on every piece you can.'],
@@ -1631,6 +1644,7 @@ function renderRoad() {
     s.classList.toggle('done', p.to < L); s.classList.toggle('current', cur);
     s.querySelector('.status').hidden = !cur;
   });
+  foldPast(document.getElementById('steps'), [...document.querySelectorAll('.step')], PLAN.filter(p => p.to < L).length, 'step');
 }
 
 function renderStatic() {

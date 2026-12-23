@@ -326,3 +326,5 @@ html.ws-site:not([data-theme="light"]) .cg-tree { background: #231e19; }
 :root[data-theme="light"] :is(.cg-band, .cg-r, .cg-tr, .cg-dr).past, :root[data-theme="light"] .cg-st.done, :root[data-theme="light"] .cg-mac.locked { opacity: .9; }
 /* pet skill ranks: the one for your level in gold, later ones quieter, one no beast teaches struck through */
 .cg-chips .rkn { color: var(--ink); } .cg-chips .rkn.cur, .cg-chips .rkn.cur em { color: var(--gold); } .cg-chips .rkn.lat { color: var(--muted); font-weight: 400; } .cg-chips .rkn.no { color: var(--muted); font-weight: 400; text-decoration: line-through; }
+.cg-past { display: grid; } .cg-past > summary { cursor: pointer; width: fit-content; padding: 6px 8px; font-size: 13px; color: var(--muted); } .cg-past > summary:hover { color: var(--ink); }
+.cg-past[open] > summary { margin-bottom: 4px; }
