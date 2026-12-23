@@ -79,7 +79,7 @@ const HOOK = `
     // quests in your log the page leaves out because they'd be grey by the time the route gets to their hand-in
     // log quests the page now leaves "far" (not worth the trip) because a level up cut their XP (Classic: 6+ levels
     // below you a quest gives 80/60/40/20/10%)
-    lgFar: function (L0, L1) { var f = function (d) { return d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d === 8 ? 0.4 : d === 9 ? 0.2 : 0.1; };
+    lgFar: function (L0, L1) { var f = function (d) { return d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d <= 9 ? 0.5 : 0.1; };
       return typeof LOGST === 'undefined' ? [] : Object.keys(LOGST).filter(function (q) { var m = M.quests[q], l = m && (m[1] || 0); return LOGST[q] && LOGST[q].st === 'far' && m && f(L1 - l) < f(L0 - l); }).map(Number); },
     lgGrey: function () { return typeof LOGST === 'undefined' ? [] : Object.keys(LOGST).filter(function (q) { return LOGST[q] && LOGST[q].st === 'grey'; }).map(Number); },
     logList: function () { return Array.from(logQ.keys()); },

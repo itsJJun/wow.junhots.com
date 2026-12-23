@@ -1,6 +1,22 @@
 [
   {
     "date": "2026-12-23",
+    "kind": "new",
+    "title": "Level route: shorter routes for every race and class",
+    "text": "All 56 routes were worked out again with the XP the game lists for each quest. By our reckoning they are about 11 hours shorter to level 60 and an hour and a half shorter to level 20; time and XP per kill are still estimates. Skyborne now start with the quests of their own isle. A dungeon run without quests waits until you have the dungeon's level, and quests that only told you their goal in words now have a step for it. If you are halfway through a route, you keep your place. Download jj Guide again to get the new routes in game.",
+    "link": "/level-route/",
+    "linkText": "See your route"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Level route: less running back for quests you skipped",
+    "text": "When quests behind you are still open, the page now compares whole trips and takes the shorter one. Each stop on that trip says Catch-up 1, 2, 3, in the order you go. The parts of a route show as equal tiles, and Coming up lists only stops where you still have something to do. If a new version of your route drops early quests, one line tells you which.",
+    "link": "/level-route/",
+    "linkText": "See your route"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "fix",
     "title": "Gear upgrades: a plan that adds up",
     "text": "The plan names every upgrade in its total: from quests, dungeons and rares, to buy, to craft. Empty slots show the game's slot picture instead of a blank box, the marks on the cards are explained, and the Tailoring answer names the crafts your plan already has. The total is the sum of the prices on the steps, and what a craft takes stands in rows with its prices under each other. On a phone the price of a step stands at the right, beside its title. Home shows your class's picture also with an older game file, and the Auction house's 14 day chart is no longer cut on a smaller screen.",

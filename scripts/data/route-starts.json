@@ -1,5 +1,5 @@
 {
- "about": "Where each Level route starts: its start area quest giver (map, world x, world y), the spot of the first quest line on main 02a66ba9 (5 Dec). The route clock starts here (planner STARTPOS) and scripts/check-route-bugs.py checks every route begins near it. Skyborne routes not set yet: their start is not verified.",
+ "about": "Where each Level route starts: its start area quest giver (map, world x, world y), the spot of the first quest line on main 02a66ba9 (5 Dec). The route clock starts here (planner STARTPOS) and scripts/check-route-bugs.py checks every route begins near it. Skyborne routes start on Zephras Isle (map 2991), at the giver of the first quest there.",
  "spots": {
   "dunmorogh-Dwarf-Hunter": [
    0,
@@ -230,6 +230,56 @@
    0,
    1843.1,
    1639.6
+  ],
+  "skyA-SkyborneA-Druid": [
+   2991,
+   4090,
+   1849.4
+  ],
+  "skyA-SkyborneA-Hunter": [
+   2991,
+   4090,
+   1849.4
+  ],
+  "skyA-SkyborneA-Mage": [
+   2991,
+   4090,
+   1849.4
+  ],
+  "skyA-SkyborneA-Rogue": [
+   2991,
+   4090,
+   1849.4
+  ],
+  "skyA-SkyborneA-Warrior": [
+   2991,
+   4090,
+   1849.4
+  ],
+  "skyH-SkyborneH-Druid": [
+   2991,
+   4090,
+   1849.4
+  ],
+  "skyH-SkyborneH-Hunter": [
+   2991,
+   4090,
+   1849.4
+  ],
+  "skyH-SkyborneH-Rogue": [
+   2991,
+   4090,
+   1849.4
+  ],
+  "skyH-SkyborneH-Shaman": [
+   2991,
+   4090,
+   1849.4
+  ],
+  "skyH-SkyborneH-Warrior": [
+   2991,
+   4090,
+   1849.4
   ]
  }
 }

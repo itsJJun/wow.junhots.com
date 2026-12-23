@@ -23,7 +23,7 @@ const ONLY = process.argv[2] ? new Set(process.argv[2].split(',')) : null;
 const BAD = /not yet scored|worth it on pace/i;
 // reasons that are a rule or a measurement, not an estimate
 const SURE = /^(slower:|objective about \d+ min plus travel; the route reaches 60|not for this character|replaced by|same kind of reward|not in the game|not on the route|leads only to|its part inside a dungeon|only one of these|a battleground|the other faction|not for this faction|no-faction quest|giver or hand-in place unknown|objective place unknown|needs |quest log full there|kill objective, no known place|objective missing from quest data|the route is never near)/;
-const xpf = d => d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d === 8 ? 0.4 : d === 9 ? 0.2 : 0.1;
+const xpf = d => d <= 5 ? 1 : d === 6 ? 0.8 : d === 7 ? 0.6 : d <= 9 ? 0.5 : 0.1;
 const P = p => p && p[2] && p[2][0] != null ? p[2] : null, dist = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2]);
 const XP59 = 209800;   // XP from 59 to 60 (wago.tools LevelExperience, build 1.60.1.71309)
 let bad = 0, nf = 0, out = [];

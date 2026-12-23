@@ -6,7 +6,7 @@ when a saved case file is gone, or when a data assertion fails. Gaps (a bug whos
 "todo": listed every run, and a failure with STRICT=1.
   python3 scripts/check-route-bugs.py
 """
-import json, glob, math, os, sys
+import json, glob, math, os, re, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 D = os.path.join(ROOT, 'public/level-route/data')
 REG = json.load(open(os.path.join(ROOT, 'scripts/data/route-bugs.json')))
@@ -207,10 +207,10 @@ def a_dungeon_visit_first():
     only after a visit there. The goal is the game's text on the route page and in the dungeon journal; plain errands
     (a goal that only sends you to someone) are not work inside. LATER: known gaps with the reason, also a gap on the live
     routes; the check fails when one of them is put right and still stands here."""
-    LATER = {93404: 'Rot and Regret: Maraudon comes at level 45 to 48, its pickup at 39, and a Razorfen Downs quest hangs on it: a full route run (next route data)'}
+    LATER = {}
     # goals that name a dungeon but whose work is in front of it, at its door, or already done
     OUTSIDE = {721: 'Hammertoe Grez stands in the dig in front of Uldaman', 722: "Hammertoe's Amulet lies in the same dig", 2283: 'the necklace drops in the dig in front of Uldaman',
-               389: 'the warden stands at the door of the Stockade', 2238: 'Onin MacHammar stands outside Gnomeregan', 92432: 'the image stands outside the City of Dalaran', 5281: 'Egan stands outside Stratholme',
+               389: 'the warden stands at the door of the Stockade', 2238: 'Onin MacHammar stands outside Gnomeregan', 92432: 'the image stands outside the City of Dalaran', 92459: 'Archmage Celindra stands in the open town (Alterac Mountains 14.2, 60)', 97287: 'Archmage Celindra, the same', 5281: 'Egan stands outside Stratholme',
                294: 'the Whelgar dig in the open', 295: 'the Whelgar dig in the open', 296: 'the Whelgar dig in the open', 305: 'the Whelgar dig in the open',
                6601: 'an errand to Rexxar', 78270: 'the locks are on Venture Co. mobs; the goal text is the next quest\'s'}
     META = json.load(open(os.path.join(D, 'route-meta.json')))['quests']
@@ -262,7 +262,7 @@ def a_far_under_level():
     nothing to kill or fetch, whose level says nothing about who can do them."""
     TALK = {7905: 'The Darkmoon Faire: hand a ticket in', 7810: 'Arena Master: speak with Short John Mithril', 79090: 'Repelling Invaders: hand a mark in'}
     QA, bad = json.load(open(os.path.join(D, 'quests-all.json')))['q'], []
-    LATER = {93404}   # Rot and Regret, see dungeon-visit-first
+    LATER = set()
     for rid, r in routes(False):
         for i, s in enumerate(r['steps']):
             q = s.get('q')
@@ -323,10 +323,71 @@ def a_start_area_first():
     return bad
 
 
+def a_goal_has_line():
+    """Quests whose goal the game data has only as text went from pickup to hand-in without a line (23 Dec: Powering the
+    Pylons, Blood of My Blood, No Soldier Left Behind and 14 more; the Guide and the page said "hand it in" with nothing done).
+    A quest with an objective in the game data, or one handed in where it was picked up whose text is more than talk, has a
+    "do" line (or a line inside its dungeon), or stands in scripts/data/quest-no-line.json with the reason."""
+    TALK = re.compile(r'^\W*(speak|talk|wait|read|report|meet|let|listen|see|watch|return to)\b|\bspeak with|\bspeak to|\btalk to', re.I)
+    QA, M = json.load(open(os.path.join(D, 'quests-all.json')))['q'], json.load(open(os.path.join(D, 'route-meta.json')))['quests']
+    OKAY, bad, seen = json.load(open(os.path.join(ROOT, 'scripts/data/quest-no-line.json')))['q'], [], set()
+    for rid, r in routes(False):
+        do = {s['q'] for s in r['steps'] if s.get('t') == 'do' and s.get('q')} | {s['dq'] for s in r['steps'] if s.get('in') and s.get('dq')}
+        for s in r['steps']:
+            q = s.get('q')
+            if s.get('t') != 'turnin' or q in do or q in seen or str(q) in OKAY:
+                continue
+            m, x = M.get(str(q)) or [], QA.get(str(q)) or []
+            text = str(m[5] or '') if len(m) > 5 else ''
+            g, e = ((x[19] or [0, 0, 0])[2], (x[18] or [0, 0, 0])[2]) if x else (0, 0)
+            same = g and e and g[0] == e[0] and math.hypot(g[1] - e[1], g[2] - e[2]) < 15
+            if len(m) > 8 and m[8] or same and text and not TALK.search(text):
+                seen.add(q); bad.append('%s: %s (%s) has a goal but no line: %s' % (rid, x[0] if x else q, q, text[:120]))
+    return bad
+
+
+def a_run_level():
+    """A dungeon run without quests (for Novice Spelunker and the like) stood before the dungeon's lowest level: The Deadmines
+    (17-26) at level 8.9 on the Orc Mage (Guide thread, 23 Dec). Such a run waits for the dungeon's lowest level; a visit with
+    quests in it is at most 5 levels under it (the Horde's Vorrel's Revenge starts in the Graveyard at 26)."""
+    LO = {d['n']: d['lv'][0] for d in json.load(open(os.path.join(ROOT, 'public/dungeons/data/dungeons.json')))['d']}
+    bad = []
+    for rid, r in routes(False):
+        for i, s in enumerate(r['steps']):
+            lo = LO.get(s.get('dun')) if s.get('in') else None
+            if lo and int((s.get('lv') or 0) + .015) < lo - (0 if s.get('t') == 'note' else 5):
+                bad.append('%s line %d: %s (from level %d) at level %s' % (rid, i + 1, s['dun'], lo, s.get('lv')))
+    return bad
+
+
+def a_kill_five_levels():
+    """Monsters far above you (23 Dec): the search gave high quests to low levels, because the clock counted 42 seconds a kill
+    at any level (26 routes did The Dark Iron War, 5 and more levels up). No line sends you to kill something more than 5 levels above you.
+    A quest's monster level is an average over its monsters, some spoiled by a namesake: never taken above the quest's level.
+    A quest that starts from an item a monster drops: its fight is at the pickup (The Runed Scroll, a level 26 monster at level 18)."""
+    DL = json.load(open(os.path.join(ROOT, 'scripts/data/quest-drop-level.json')))['q']
+    QA, K = json.load(open(os.path.join(D, 'quests-all.json')))['q'], json.load(open(os.path.join(ROOT, 'scripts/data/quest-kills.json')))['k']
+    bad = []
+    for rid, r in routes(False):
+        first = {}
+        for i, s in enumerate(r['steps']):
+            if s.get('t') in ('do', 'turnin') and s.get('q') and str(s['q']) in K and not (s['t'] == 'turnin' and str(s['q']) in DL):
+                first.setdefault(s['q'], (i, s))
+            if s.get('t') == 'accept' and not s.get('in') and str(s.get('q')) in DL and DL[str(s['q'])] - 5 > int(s.get('lv') or 1):
+                bad.append('%s line %d: %s (%s) starts from a level %d monster at level %s' % (rid, i + 1, (QA.get(str(s['q'])) or ['?'])[0], s['q'], DL[str(s['q'])], s.get('lv')))
+        for q, (i, s) in first.items():
+            x = QA.get(str(q))
+            lv = max([int((min(k[0], x[1]) if x[1] and x[1] > 0 else k[0]) + .5) for k in K[str(q)] if k[2] > 0] or [0]) if x else 0
+            if lv - 5 > int((s.get('lv') or 0) + .015):   # (a kill or two short of the level is the level: 31.99 for 32)
+                bad.append('%s line %d: %s (%s) kills level %d monsters at level %s' % (rid, i + 1, x[0], q, lv, s.get('lv')))
+    return bad
+
+
 ASSERT = {'swim-in-timed': a_swim_in_timed, 'gather-has-do': a_gather_has_do, 'teleport-before-npc': a_teleport_before_npc, 'no-zero-time-objectives': a_no_zero_time, 'warlock-hot-and-itchy': a_warlock_hot_and_itchy,
           'live-matches-main': a_live_matches_main, 'breadcrumbs-known': a_breadcrumbs_known, 'dungeon-door-right': a_dungeon_door_right,
           'start-area-first': a_start_area_first, 'dungeon-item-pickup': a_dungeon_item_pickup, 'inside-part': a_inside_part,
-          'dungeon-visit-first': a_dungeon_visit_first, 'far-under-level': a_far_under_level}
+          'dungeon-visit-first': a_dungeon_visit_first, 'far-under-level': a_far_under_level,
+          'goal-has-line': a_goal_has_line, 'kill-five-levels': a_kill_five_levels, 'run-level': a_run_level}
 
 fails, todo, n_ok, n_todo, skipped = [], [], 0, 0, 0
 for b in REG['bugs']:
