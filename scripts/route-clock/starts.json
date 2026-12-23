@@ -1,0 +1,285 @@
+{
+ "note": "STARTPOS=1: where the clock starts each route = the spot of its first quest line on main 02a66ba9 (5 Dec, before the weigh pass), the start area quest giver. Skyborne not set (their start is not verified).",
+ "spots": {
+  "dunmorogh-Dwarf-Hunter": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "dunmorogh-Dwarf-Paladin": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "dunmorogh-Dwarf-Priest": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "dunmorogh-Dwarf-Rogue": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "dunmorogh-Dwarf-Shaman": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "dunmorogh-Dwarf-Warrior": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "dunmorogh-Gnome-Mage": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "dunmorogh-Gnome-Priest": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "dunmorogh-Gnome-Rogue": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "dunmorogh-Gnome-Warlock": [
+   0,
+   -6048.4,
+   391
+  ],
+  "dunmorogh-Gnome-Warrior": [
+   0,
+   -6214.5,
+   327.9
+  ],
+  "durotar-Orc-Hunter": [
+   1,
+   -607.7,
+   -4251.2
+  ],
+  "durotar-Orc-Mage": [
+   1,
+   -607.7,
+   -4251.2
+  ],
+  "durotar-Orc-Rogue": [
+   1,
+   -607.7,
+   -4251.2
+  ],
+  "durotar-Orc-Shaman": [
+   1,
+   -607.7,
+   -4251.2
+  ],
+  "durotar-Orc-Warlock": [
+   1,
+   -624.2,
+   -4214.2
+  ],
+  "durotar-Orc-Warrior": [
+   1,
+   -607.7,
+   -4251.2
+  ],
+  "durotar-Troll-Hunter": [
+   1,
+   -607.7,
+   -4251.2
+  ],
+  "durotar-Troll-Mage": [
+   1,
+   -600.6,
+   -4186.1
+  ],
+  "durotar-Troll-Priest": [
+   1,
+   -600.6,
+   -4186.1
+  ],
+  "durotar-Troll-Rogue": [
+   1,
+   -607.7,
+   -4251.2
+  ],
+  "durotar-Troll-Shaman": [
+   1,
+   -607.7,
+   -4251.2
+  ],
+  "durotar-Troll-Warlock": [
+   1,
+   -624.2,
+   -4214.2
+  ],
+  "durotar-Troll-Warrior": [
+   1,
+   -607.7,
+   -4251.2
+  ],
+  "elwynn-Human-Hunter": [
+   0,
+   -8933.6,
+   -136.5
+  ],
+  "elwynn-Human-Mage": [
+   0,
+   -8933.6,
+   -136.5
+  ],
+  "elwynn-Human-Paladin": [
+   0,
+   -8933.6,
+   -136.5
+  ],
+  "elwynn-Human-Priest": [
+   0,
+   -8933.6,
+   -136.5
+  ],
+  "elwynn-Human-Rogue": [
+   0,
+   -8933.6,
+   -136.5
+  ],
+  "elwynn-Human-Warlock": [
+   0,
+   -8926.9,
+   -195.5
+  ],
+  "elwynn-Human-Warrior": [
+   0,
+   -8933.6,
+   -136.5
+  ],
+  "mulgore-Tauren-Druid": [
+   1,
+   -2912.1,
+   -257.7
+  ],
+  "mulgore-Tauren-Hunter": [
+   1,
+   -2912.1,
+   -257.7
+  ],
+  "mulgore-Tauren-Shaman": [
+   1,
+   -2912.1,
+   -257.7
+  ],
+  "mulgore-Tauren-Warrior": [
+   1,
+   -2912.1,
+   -257.7
+  ],
+  "teldrassil-NightElf-Druid": [
+   1,
+   10328.9,
+   826.5
+  ],
+  "teldrassil-NightElf-Hunter": [
+   1,
+   10328.9,
+   826.5
+  ],
+  "teldrassil-NightElf-Priest": [
+   1,
+   10328.9,
+   826.5
+  ],
+  "teldrassil-NightElf-Rogue": [
+   1,
+   10328.9,
+   826.5
+  ],
+  "teldrassil-NightElf-Warrior": [
+   1,
+   10328.9,
+   826.5
+  ],
+  "tirisfal-Undead-Mage": [
+   0,
+   1843.1,
+   1639.6
+  ],
+  "tirisfal-Undead-Paladin": [
+   0,
+   1843.1,
+   1639.6
+  ],
+  "tirisfal-Undead-Priest": [
+   0,
+   1843.1,
+   1639.6
+  ],
+  "tirisfal-Undead-Rogue": [
+   0,
+   1843.1,
+   1639.6
+  ],
+  "tirisfal-Undead-Warlock": [
+   0,
+   1836.7,
+   1633.3
+  ],
+  "tirisfal-Undead-Warrior": [
+   0,
+   1843.1,
+   1639.6
+  ],
+  "skyA-SkyborneA-Rogue": [
+   2991,
+   4090.0,
+   1849.4
+  ],
+  "skyH-SkyborneH-Shaman": [
+   2991,
+   4090.0,
+   1849.4
+  ],
+  "skyH-SkyborneH-Hunter": [
+   2991,
+   4090.0,
+   1849.4
+  ],
+  "skyA-SkyborneA-Druid": [
+   2991,
+   4090.0,
+   1849.4
+  ],
+  "skyH-SkyborneH-Warrior": [
+   2991,
+   4090.0,
+   1849.4
+  ],
+  "skyA-SkyborneA-Warrior": [
+   2991,
+   4090.0,
+   1849.4
+  ],
+  "skyA-SkyborneA-Hunter": [
+   2991,
+   4090.0,
+   1849.4
+  ],
+  "skyH-SkyborneH-Druid": [
+   2991,
+   4090.0,
+   1849.4
+  ],
+  "skyA-SkyborneA-Mage": [
+   2991,
+   4090.0,
+   1849.4
+  ],
+  "skyH-SkyborneH-Rogue": [
+   2991,
+   4090.0,
+   1849.4
+  ]
+ }
+}
