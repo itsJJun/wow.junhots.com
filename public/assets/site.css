@@ -1098,7 +1098,7 @@ html.ws-site :is(.ah-seg, .wh-seg, .cs-seg, .rr-seg, .gm-tabs) { box-sizing: bor
   html.ws-site :is(.cg-step, .stepper) { height: 44px; } html.ws-site :is(.cg-tabs, nav.tabs) button { height: 40px; }
   html.ws-site .bar > label:has(> .seg, > input[type="number"]):not(:has(> input ~ input)) { display: grid; grid-template-columns: 108px minmax(0, 1fr); width: 100%; } html.ws-site .bar > label > .seg { display: flex; } html.ws-site .bar > label > .seg > button { flex: 1 1 auto; padding-inline: 4px; }
   html.ws-site .bar > label > input[type="checkbox"] { margin-left: 0; }
-  html.ws-site .kn { display: flex; width: 100%; gap: 8px 12px; } html.ws-site .kn .kn-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex: 1 1 40%; min-width: 0; height: 40px; } html.ws-site .kn > :not(.kn-btn) { order: 1; margin: 0; }   /* two equal buttons, the link and the note under them */
+  html.ws-site .kn:has(> .kn-btn) { display: flex; width: 100%; gap: 8px 12px; } html.ws-site .kn .kn-btn { display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex: 1 1 40%; min-width: 0; height: 40px; } html.ws-site .kn > :not(.kn-btn) { order: 1; margin: 0; }   /* two equal buttons, the link and the note under them */
   html.ws-site a.ws-pend { min-height: 40px; }
   html.ws-site .ws-pend { flex-wrap: wrap; } html.ws-site .ws-pend .btn { height: 40px; flex: 1 1 auto; justify-content: center; }
   html.ws-site .hq-one { grid-template-columns: 44px minmax(0, 1fr) auto; } html.ws-site .hq-one .hd-sq { width: 44px; height: 44px; } html.ws-site .hq > .hq-crumb:has(+ .hq-one) { display: none; } html.ws-site .hq-crumb + .hq-one { margin-top: 0; }   /* the lit tab above is the way back */
