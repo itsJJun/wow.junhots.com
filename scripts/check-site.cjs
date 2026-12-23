@@ -4272,6 +4272,16 @@ print(json.dumps([
     pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
+  // ---- craftcols: Craft finder's coins stand under each other and the recipes keep room for their names (23 Dec: one row's "no price: Core Leather, Bloodvine" took 67 px from every name) ----
+  { const pg = await newPage(); await pg.goto(BASE + 'tailoring-finder/', { waitUntil: 'load' });
+    const px = await until(pg, () => pg.evaluate(() => document.querySelectorAll('#rows > tr.rec .mg').length > 20), 10000), bad = [];
+    for (const w of px ? [1280, 1440] : []) { await pg.setViewportSize({ width: w, height: 900 }); await pg.waitForTimeout(200);
+      bad.push(...await pg.evaluate(w => { const e = {}, out = [], col = [...document.querySelectorAll('#rows > tr.rec')].slice(0, 60);
+        col.forEach(r => [2, 3, 4].forEach(i => { const m = r.cells[i] && r.cells[i].querySelector('.mg'); if (m && m.offsetWidth) (e[i] = e[i] || new Set()).add(Math.round(m.getBoundingClientRect().right)); }));
+        Object.keys(e).forEach(i => { if (Math.max(...e[i]) - Math.min(...e[i]) > 1) out.push(w + ' px: column ' + i + ' ends at ' + [...e[i]].join(', ')); });
+        if (col[0].cells[1].offsetWidth < 200) out.push(w + ' px: names have ' + col[0].cells[1].offsetWidth + ' px'); return out; }, w)); }
+    bad.length ? fail('craftcols', '/tailoring-finder/', bad.join('; ')) : ok('craftcols', '/tailoring-finder/', px ? 'coins stand under each other, names have room' : 'no prices here, nothing to line up'); await pg.context().close(); }
+
   // ---- profstart: Profession leveling opens on the profession that suits your class until you pick one (23 Dec: always Tailoring, also for a Warrior) ----
   { const got = {};
     for (const [c, k] of [['warrior', 'blacksmithing'], ['rogue', 'leatherworking'], ['warlock', 'tailoring'], ['', 'tailoring']]) {

@@ -121,6 +121,7 @@ tr.rec.good td:first-child { border-left-color: var(--good); }
 tr.rec.warn td:first-child { border-left-color: var(--warn); }
 tr.rec.bad td:first-child { border-left-color: var(--bad); }
 tr.rec.none td:first-child { border-left-color: var(--line); }
+#rows > tr.rec > td.ctr > .pill.bad { display: inline; white-space: normal; text-wrap: balance; }   /* "no price: A, B" on two lines: one such row took 67 px from every recipe's name (23 Dec) */
 .rname { font-weight: 600; }
 .rmeta { font-size: 11px; color: var(--muted); }
 .rmeta.nw { white-space: nowrap; }
@@ -152,6 +153,7 @@ tr.rec.none td:first-child { border-left-color: var(--line); }
 /* where the whole table does not fit (phones, tablets, small windows): every recipe is a short card, name first, then five labelled
    facts in two columns; the opened recipe sits under its card at full width. Nothing is cut at the right edge (22 Dec) */
 section.card:has(> .tbl-wrap :is(#rows, #matTbl)) { container: recipes / inline-size; }
+@container recipes (min-width: 912.1px) { #rows > tr.rec > td.ctr .mg { width: 100%; } }   /* gold under gold, silver under silver, also where a price has no gold (23 Dec) */
 @container recipes (max-width: 912px) {
   .tbl-wrap:has(#rows) { overflow: visible; }
   .tbl-wrap:has(#rows) > table, .tbl-wrap:has(#rows) > table > thead, .tbl-wrap:has(#rows) > table > thead > tr { display: block; }
