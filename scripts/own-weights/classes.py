@@ -2,6 +2,7 @@
 import os
 import json, copy
 import apls
+from boss import at   # (the class as it is at a level: no second weapon before it is taught)
 
 REPO = os.environ['MSE_ENGINE'] + '/'
 LAYOUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'layouts.json')))

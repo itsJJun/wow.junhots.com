@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Leveling stat weights from the MythicSim Forever engine: kills per hour per stat point (test run)."""
-import copy, csv, json, subprocess, sys, os
+import copy, csv, json, math, subprocess, sys, os
+from statistics import NormalDist
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import regen as hpregen
 ENG = os.environ['MSE_ENGINE']
@@ -36,6 +37,7 @@ def base_attrs(L, cls='ClassWarlock', race='RaceOrc'):
     return {k: round(L1[k] + (b60[key[k]] - L1[k]) * f) for k in key}, b60
 
 ITERS = 1000
+def sta_health(sta): return sta + 14 * max(0, sta - 20)   # 15 health a point above 20 (Blizzard's hotfix of 1 December 2026, was 10); the first 20 give 1 each
 GAP = 0   # mob level minus player level for the current run
 MIX = {-1: 0.25, 0: 0.5, 1: 0.25}   # typical questing pulls: mostly your level, some a level below/above (assumption)
 
@@ -63,7 +65,7 @@ def request(L, gear, talents, summon, rotation, dur, bonus=None, iters=None):
     sheet = {'attributes': [tot['str'], tot['agi'], tot['sta'], tot['int'], tot['spi']],
              'base': [base['str'], base['agi'], base['sta'], base['int'], base['spi']],
              'equipment': {'items': []}, 'level': L,
-             'health': round(hp_base + 10 * tot['sta']), 'mana': round(float(pes['BaseMana']) + 15 * tot['int']),
+             'health': round(hp_base + sta_health(tot['sta'])), 'mana': round(float(pes['BaseMana']) + 15 * tot['int']),
              'meleeCrit': 2.0 + allg.get('mcritP', 0), 'spellCrit': [round(b60['SpellCritPercent'] + 100 * tot['int'] * float(pes['SpellCritPerIntellect']) + allg.get('critP', 0), 4)] * 6}
     p['characterSheet'] = sheet
     bs = [0.0] * 41
@@ -75,7 +77,16 @@ def request(L, gear, talents, summon, rotation, dur, bonus=None, iters=None):
     r['simOptions'] = {'iterations': iters, 'randomSeed': '42'}
     return r
 
+SERVE = None
 def run(r, cmd='sim'):
+    """The engine's answer to a request. OW_SERVE = the engine kept open for many fights (serve.rs), else one start each."""
+    global SERVE
+    if os.environ.get('OW_SERVE') and not os.environ.get('MSE_SPEED_OVERRIDE'):   # (the engine reads the speed override from its own start)
+        if SERVE is None: SERVE = subprocess.Popen([os.environ['OW_SERVE']], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        SERVE.stdin.write(cmd + ' ' + json.dumps(r) + '\n'); SERVE.stdin.flush()
+        d = json.loads(SERVE.stdout.readline())
+        if 'error' in d: raise RuntimeError(d['error'])
+        return d
     json.dump(r, open(TMP, 'w'))
     out = subprocess.run([BIN, cmd, '--request', TMP], capture_output=True, text=True)
     if out.returncode: raise RuntimeError(out.stdout[-2000:] + out.stderr[-2000:])
@@ -91,7 +102,7 @@ def fight(r):
 
 import math
 ADD_CHANCE = 0.10   # share of pulls where a second mob joins (assumption, only used without calibration)
-DEATHS_PER_HOUR = 0.5  # baseline: a typical character dies about once per 2 hours of questing (assumption);
+DEATHS_PER_HOUR = 0.5 * float(os.environ.get("OW_DEATHS", 1))  # baseline: a typical character dies about once per 2 hours of questing (assumption);
                        # the add chance is set per level so the baseline matches, then held fixed for the stat tests
 DEATH_COST = 150.0 # seconds lost per death: corpse run, rez, rest (assumption)
 REST_STOP = 4.0   # seconds to sit down, eat/drink, buff, stand up: once per rest stop
@@ -112,8 +123,24 @@ def fight_full(r):
             dot += sum(t.get('damage', 0) for t in a.get('targets', [])) / it
     return {'dps': p['dps']['avg'], 'pet': pet, 'mana': mana, 'hp': hp, 'dot': dot / dur}
 
-def kph(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, dur=None, tap=1.0, wand=0.0):
-    """Kills per hour averaged over the MIX of mob levels. dur: None (calibrate) or the dict this returned for the baseline."""
+def p_death(D, have):
+    """Chance that damage D kills somebody with this much health (it varies 35% around its size)."""
+    return 0.5 * (1 + math.erf((D - have) / (0.35 * D * math.sqrt(2)))) if D > 0 else 0.0
+
+BAD_PULLS = 0.02   # at most one pull in 50 goes wrong (about two an hour; assumption)
+PET_TANK = 0.5     # a pet that holds the mob halves the deaths (assumption: with one mob more on you, a hunter hardly ever dies)
+def danger(D, have, cyc, hitters=2):
+    """(chance that a pull goes wrong, how much harder it then hits) so that typical gear dies DEATHS_PER_HOUR times an hour.
+    D: a second mob's damage, have: your health, cyc: seconds from pull to pull, hitters: 1 behind a pet that tanks.
+    A pull that goes wrong brings a second mob; where BAD_PULLS of those can't kill often enough (a hunter behind a pet), the bad pull is a worse one: more damage.
+    Without it such a spec never died, and Stamina and armor were worth nothing."""
+    need = DEATHS_PER_HOUR * (PET_TANK if hitters == 1 else 1) * cyc / 3600.0; pd = p_death(D, have)
+    if D <= 0 or BAD_PULLS * pd >= need: return (need / pd if pd else 0.0), 1.0
+    return BAD_PULLS, max(1.0, have / max(0.2, 1 - 0.35 * NormalDist().inv_cdf(min(0.99, need / BAD_PULLS))) / D)
+
+def kph(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, dur=None, tap=1.0, wand=0.0, typical=None):
+    """typical: what this returned for typical gear at this level, for its chance of a second mob (gen.kph).
+    Kills per hour averaged over the MIX of mob levels. dur: None (calibrate) or the dict this returned for the baseline."""
     global GAP
     from gen import DUNGEON, dungeon_request, die_share     # level 60: boss fights (gen.py DUNGEON)
     if DUNGEON and L >= DUNGEON['from']:
@@ -125,7 +152,7 @@ def kph(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, d
                 f = fight_full(dungeon_request(request(L, gear, talents, summon, rot, d, bonus)))
                 health = run(request(L, gear, talents, summon, rot, d, bonus, iters=1), 'prepare')['player']['stats']['Health']
             finally: GAP = 0
-            lost = die_share(health, cal.setdefault(d, {}))
+            lost = die_share(health, cal.setdefault(d, dict((typical or {}).get('boss', {}).get(d, {}))))
             tot += wt * (f['dps'] + f['pet']) * (1 - lost)
             if verbose: print('  L%d boss (level %d, %.0f s): dps %.1f pet %.1f mana %+.0f health %.0f dies %.1f%%' % (L, L + gap, d, f['dps'], f['pet'], f['mana'], health, 200 * lost))
         return tot, {'mix': {}, 'boss': cal}
@@ -133,18 +160,18 @@ def kph(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, d
     tot = 0.0
     for gap, wt in MIX.items():
         GAP = gap
-        k, c = kph1(L, gear, talents, summon, rot, bonus, travel, verbose, cals['mix'].get(gap), tap, wand)
+        k, c = kph1(L, gear, talents, summon, rot, bonus, travel, verbose, cals['mix'].get(gap), tap, wand, (typical or {}).get('mix', {}).get(gap))
         cals['mix'][gap] = c; tot += wt * k
     GAP = 0
     return tot, cals
 
-def kph1(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, dur=None, tap=1.0, wand=0.0):
+def kph1(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, dur=None, tap=1.0, wand=0.0, typ=None):
     e = EXP[max(10, min(63, L + GAP))]; mobhp = float(e['CreatureHealth'])
     cal = dur if isinstance(dur, dict) else None
     if cal: dur = cal['dur']
     if dur is None:
-        dur = 20.0
-        for _ in range(2):
+        dur = typ['dur'] if typ else 20.0
+        for _ in range(1 if typ else 2):
             f = fight_full(request(L, gear, talents, summon, rot, dur, bonus))
             dur = max(6.0, min(60.0, round(mobhp / (f['dps'] + f['pet']), 1)))
     f = fight_full(request(L, gear, talents, summon, rot, dur, bonus))
@@ -163,34 +190,36 @@ def kph1(L, gear, talents, summon, rot, bonus=None, travel=10.0, verbose=False, 
     red = armor / (armor + 400.0 + 85.0 * (L + GAP))          # classic armor formula vs the mob's level
     mob = float(e['CreatureAutoAttackDps']) * 0.92 * (1 - red)   # one mob's damage per second on you
     hitters = 1 if summon in TANK_PETS else 2                  # with an add, how many mobs hit you
-    Dadd = mob * hitters * 2 * mobhp / dS                      # two mobs take about twice as long
+    add = mob * hitters * 2                                    # two mobs take about twice as long
+    set_before = cal is not None
     have = 0.85 * maxh
-    pdeath = 0.5 * (1 + math.erf((Dadd - have) / (0.35 * Dadd * math.sqrt(2)))) if Dadd > 0 else 0.0
     if cal is None:   # calibrate the add chance so this baseline dies DEATHS_PER_HOUR times an hour
-        cyc = mobhp / dS + travel + 15.0
-        addc = min(0.5, DEATHS_PER_HOUR * cyc / 3600.0 / pdeath) if pdeath > 1e-9 else 0.0
-        cal = {'dur': dur, 'addc': addc}
-    death = cal['addc'] * pdeath * DEATH_COST
+        addc, sev = (typ['addc'], typ['sev']) if typ else danger(add * mobhp / dS, have, mobhp / dS + travel + 15.0, hitters)
+        cal = {'dur': dur, 'addc': addc, 'sev': sev}
     spirit = prep['stats']['Spirit']
     tr = [(lv, b) for lv, b in LIFE_TAP if lv <= L]
     tapb = (tr[-1][1] + (L - tr[-1][0])) if tr else 0   # Life Tap base + 1 per level above the rank (client SpellEffect PPL 1)
-    best = None
-    for frac in ([0.0, 0.2, 0.4, 0.6] if wand else [0.0]):   # share of the mob's health done while wanding
-        ts = (1 - frac) * mobhp / dS; tw = frac * mobhp / dW if frac else 0.0
-        T = ts + tw
-        f5 = min(travel, max(0.0, 5.0 - tw))   # travel seconds still inside the five-second rule after the last spell
-        M = max(0.0, mS * ts - cregen * f5 - regen * (travel - f5)); H = max(0.0, hS * T - hpr * travel)
-        t = max(M / d, H / fo)                                # eat + drink, no tapping
-        if TAP_BASE and c > 0 and M / d > (H / fo if H else 0):
-            t1 = (M + c * H) / (d + c * fo)                    # tap health into mana while eating
-            x = max(0.0, fo * t1 - H)                          # health tapped
-            t1 += 1.5 * x / (c * (tapb + spirit))              # one 1.5 s cast per tap
-            t = min(t, t1)
-        per = M + c * H
-        n = max(1.0, (maxm + c * 0.6 * maxh) / per) if per > 0 else 50.0
-        rest = t + REST_STOP / n
-        k = 3600.0 / (T + travel + rest + death)
-        if best is None or k > best[0]: best = (k, frac, T, M, H, rest, n)
+    # typical gear: the danger is set again for the kill time it chose (finishing with a wand takes longer)
+    for again in range(1 if typ or set_before else 4):
+        if again: cal['addc'], cal['sev'] = danger(add * best[2], have, best[2] + travel + best[5], hitters)
+        best = None
+        for frac in ([0.0, 0.2, 0.4, 0.6] if wand else [0.0]):   # share of the mob's health done while wanding
+            ts = (1 - frac) * mobhp / dS; tw = frac * mobhp / dW if frac else 0.0
+            T = ts + tw
+            f5 = min(travel, max(0.0, 5.0 - tw))   # travel seconds still inside the five-second rule after the last spell
+            M = max(0.0, mS * ts - cregen * f5 - regen * (travel - f5)); H = max(0.0, hS * T - hpr * travel)
+            t = max(M / d, H / fo)                                # eat + drink, no tapping
+            if TAP_BASE and c > 0 and M / d > (H / fo if H else 0):
+                t1 = (M + c * H) / (d + c * fo)                    # tap health into mana while eating
+                x = max(0.0, fo * t1 - H)                          # health tapped
+                t1 += 1.5 * x / (c * (tapb + spirit))              # one 1.5 s cast per tap
+                t = min(t, t1)
+            per = M + c * H
+            n = max(1.0, (maxm + c * 0.6 * maxh) / per) if per > 0 else 50.0
+            rest = t + REST_STOP / n
+            k = 3600.0 / (T + travel + rest + cal['addc'] * p_death(add * T * cal['sev'], have) * DEATH_COST)
+            if best is None or k > best[0]: best = (k, frac, T, M, H, rest, n)
     k, frac, T, M, H, rest, n = best
+    pdeath = p_death(add * T * cal['sev'], have); death = cal['addc'] * pdeath * DEATH_COST
     if verbose: print('  L%d%+d dps %.1f pet %.1f dot %.1f wand %.1f | wand share %.0f%% kill %.1fs mana/kill %.0f hp/kill %.0f rest %.1fs (%.1f kills/stop) death %.1fs (p %.2f) -> %.1f kills/h' % (L, GAP, f['dps'], f['pet'], f['dot'], W, frac * 100, T, M, H, rest, n, death, pdeath, k))
     return k, cal

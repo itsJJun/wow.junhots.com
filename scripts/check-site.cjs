@@ -3555,7 +3555,7 @@ print(json.dumps([
   }
   {
     const pg = await newPage();
-    // (level 25: Best gear follows the sim-checked list since the jj Gear parity work, and Frost's list at 15 has no rare's piece)
+    // (level 25: Frost's list at 15 has no rare's piece)
     await pg.goto(BASE + 'item/?v=best&cl=mage&sp=frost&lv=25&fa=H', { waitUntil: 'load' });
     const got = await until(pg, () => pg.evaluate(() => !!document.querySelector('#hqList tbody tr a[href^="/rares/?z="]')), 15000);
     const r = await pg.evaluate(() => { const a = document.querySelector('#hqList tbody tr a[href^="/rares/?z="]');
@@ -4015,6 +4015,13 @@ print(json.dumps([
     await pg.goto(BASE + 'item/4045', { waitUntil: 'load' });
     const up = await until(pg, async () => /(better than|big upgrade over) Soldier's Wristguards/i.test(await txt('#hdUp')), 8000);
     up ? ok('items', '/item/4045', 'Upgrade for you: better than the worn wrist item') : fail('items', '/item/4045', 'upgrade panel says "' + await txt('#hdUp') + '"');
+    // (designer 22 Dec: the verdict is the first card at the right on every item page, also over an auction house price; it
+    // stood alone under the tooltip of the Ranger Bow, a bow no Warlock can use)
+    await pg.goto(BASE + 'item/3021', { waitUntil: 'load' });
+    await until(pg, async () => /Upgrade for you/.test(await txt('#hdUp')) && /Auction|price/i.test(await txt('#hdPrice')), 10000);
+    const col = await pg.evaluate(() => { const q = s => { const e = document.querySelector(s); return e && e.getBoundingClientRect(); }, u = q('#hdUp .hd-up'), p = q('#hdPrice'), t = q('.hd-tcol'); return u && p && t ? { u: [u.left, u.top, u.bottom], p: [p.left, p.top], t: [t.right, t.top] } : null; });
+    col && Math.abs(col.u[0] - col.p[0]) < 2 && col.u[2] <= col.p[1] && (col.u[0] < col.t[0] || Math.abs(col.u[1] - col.t[1]) < 2)
+      ? ok('items', '/item/3021', '"Upgrade for you?" is the first card at the right, over the price') : fail('items', '/item/3021', `the verdict's place: ${JSON.stringify(col)}`);
     await pg.goto(BASE + 'item/6550', { waitUntil: 'load' });
     const mail = await until(pg, async () => /can't wear Mail/.test(await txt('#hdUp')), 8000);
     mail ? ok('items', '/item/6550', 'a Warlock is told Mail is not for them') : fail('items', '/item/6550', 'upgrade panel says "' + await txt('#hdUp') + '"');
@@ -5941,6 +5948,55 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       await pg.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(pg, f); let r = {};
       await until(pg, async () => { r = await rows(); return m.test(r['main hand'] || '') && o.test(r['off hand'] || ''); }, 8000);
       m.test(r['main hand'] || '') && o.test(r['off hand'] || '') ? ok('hands', '/item/?v=best', `${what}: main hand "${r['main hand']}", off hand "${r['off hand']}"`) : fail('hands', '/item/?v=best', what + ': ' + JSON.stringify(r));
+    }
+    // "The best" only where nothing you allow is better (board 22 Dec): wearing the best of every slot without dungeons, a row
+    // a dungeon beats says "Best of these" and a line above names what is off, never "The best"; and a drop that may roll better stands in the
+    // row with "with luck", the row then says "Wearing it"
+    {
+      const words = p => p.evaluate(() => [...document.querySelectorAll('#hqList .hd-bt tbody tr:not(.none)')].map(r => { const q = s => r.querySelector(s), a = q('.hd-la'); return { slot: q('td.sl').textContent, id: +/item\/(\d+)/.exec(a.getAttribute('href'))[1], name: a.textContent, you: q('td.you') ? q('td.you').innerText.trim() : '', tip: (q('td.you [title]') || {}).title || '', beside: (q('.hd-bsw') || {}).textContent || '' }; }));
+      const GS = { Head: 1, Neck: 2, Shoulder: 3, Back: 15, Chest: 5, Wrist: 9, Hands: 10, Waist: 6, Legs: 7, Feet: 8, Finger: 11, Trinket: 13, 'Main hand': 16, 'Two-hand': 16, 'Off hand': 17, Ranged: 18, Wand: 18, 'Ranged weapon': 18 };
+      const at = async (p, q, ok2) => { let l = []; await p.goto(BASE + 'item/?v=best&' + q, { waitUntil: 'load' }); await until(p, async () => { l = await words(p); return l.length > 8 && (!ok2 || ok2(l)); }, 10000); return l; };
+      const bw = await newPage(); let from = 0, best = 0, roll = 0; const bad = [];
+      for (const [cls, spec] of [['WARRIOR', 'fury'], ['WARLOCK', 'demonology'], ['PALADIN', 'retribution']]) {
+        const q = `cl=${cls.toLowerCase()}&sp=${spec}&lv=30&fa=${cls === 'PALADIN' ? 'A' : 'H'}`, nw = await newPage();   // (nobody's files: the plain lists)
+        const all = await at(nw, q + '&src=63'), less = await at(nw, q + '&src=53');
+        // (a lucky drop is a second line: its name starts where the pick's does, slot, level and place stay on the pick's line; what is off is said once: designer 23 Dec)
+        await at(nw, q + '&src=47');
+        for (const w of cls === 'WARRIOR' ? [1440, 390] : []) {
+          await nw.setViewportSize({ width: w, height: 900 }); await nw.waitForTimeout(400);
+          const o = await nw.evaluate(() => { const out = [], mid = e => { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); return b.top + b.height / 2; }; let n = 0;
+            document.querySelectorAll('#hqList .hd-bt tbody tr').forEach(r => { const b = [...r.querySelectorAll('.hd-bsd')].find(e => e.offsetParent); if (!b) return; n++; const nm = r.querySelector('.hd-la span'), a = b.querySelector('a'), big = r.querySelector('.hd-la .hd-ic').getBoundingClientRect(), sm = b.querySelector('.hd-ic').getBoundingClientRect();
+              if (Math.abs(nm.getBoundingClientRect().left - a.getBoundingClientRect().left) > 1) out.push('names start ' + Math.round(a.getBoundingClientRect().left - nm.getBoundingClientRect().left) + ' px apart');
+              if (Math.abs(big.left + big.width / 2 - sm.left - sm.width / 2) > 1.2) out.push('icons not centred: ' + (sm.left + sm.width / 2 - big.left - big.width / 2).toFixed(1));
+              if (getComputedStyle(r).display === 'table-row') for (const k of ['.sl', '.lv', '.src > .hd-bs > :last-child']) { const d = mid(r.querySelector(k)) - mid(nm); if (Math.abs(d) > 2) out.push(k + ' stands ' + d.toFixed(1) + ' px off the name'); } });
+            return n ? out : ['no lucky drop on the page']; });
+          if (o.length) bad.push([w + ' px', o]);
+        }
+        await nw.context().close();
+        const gear = {}; for (const r of less) { let g = GS[r.slot]; if (gear[g]) g++; if (g) gear[g] = [r.id, r.name.replace(/"/g, '')]; }
+        await bw.goto(BASE + 'item/?v=best', { waitUntil: 'load' }); await load(bw, file('bw' + cls, cls, spec, gear));
+        const l = await at(bw, q + '&src=53', l => l.some(r => /Best of these|The best|Wearing it/.test(r.you)));
+        const off = await bw.evaluate(() => (document.querySelector('.hd-off') || {}).textContent || ''); if (off !== 'Dungeons and World drops are off, a better piece may be there.') bad.push([spec, 'what is off: "' + off + '"']);
+        // (its words stand inside its own column, the table is as wide as the page, and every name is whole: 23 Dec, the words ran past the row and cut names on a phone)
+        if (cls === 'WARRIOR') for (const w of [1440, 1200, 1024, 820, 390]) {
+          await bw.setViewportSize({ width: w, height: 900 }); await bw.waitForTimeout(400);
+          const o = await bw.evaluate(() => { const t = document.querySelector('#hqList .hd-bt'), W = document.getElementById('hqList').getBoundingClientRect(), out = [];
+            t.querySelectorAll('tbody tr:not(.none)').forEach(r => { const y = r.querySelector('td.you'), k = y.querySelector('.hd-yok'), n = r.querySelector('.hd-la span'), box = y.getBoundingClientRect();
+              if (k && (k.getBoundingClientRect().right > box.right + 1 || [...k.children].some(c => c.getBoundingClientRect().right > box.right + 1))) out.push('past its column: ' + n.textContent);
+              if (n.scrollWidth > n.clientWidth + 1) out.push('cut: ' + n.textContent); if (box.right > W.right + 1 || box.right < W.right - 90 && getComputedStyle(t).display === 'table') out.push('row ends at ' + Math.round(box.right) + ' of ' + Math.round(W.right)); });
+            return out; });
+          if (o.length) bad.push([w + ' px', o.slice(0, 4)]);
+        }
+        await bw.setViewportSize({ width: 1440, height: 900 });
+        for (const r of l) {
+          const top = all.filter(x => x.slot === r.slot).map(x => x.id).includes(r.id);
+          if (r.you === 'Best of these') { from++; if (top && !/ with luck, from a source you switched off$/.test(r.tip)) bad.push([spec, 'it is the best', r]); }
+          if (r.you === 'The best') { best++; if (!top || r.beside) bad.push([spec, 'not the best', r]); }
+          if (/with luck/.test(r.beside)) roll++;
+        }
+      }
+      await bw.context().close();
+      !bad.length && from > 5 && best > 5 && roll > 0 ? ok('hands', '/item/?v=best', `dungeons off: ${from} rows say "Best of these", ${best} "The best", ${roll} with a drop beside, "with luck"`) : fail('hands', '/item/?v=best', 'the words for the best: ' + JSON.stringify({ from, best, roll, bad: bad.slice(0, 6) }));
     }
     // on a phone every row has the same spacing, its level on the name's line (designer 22 Dec: rows without other picks were
     // 10 px taller, and the others' level sat 5 px high)

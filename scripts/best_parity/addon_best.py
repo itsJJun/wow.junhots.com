@@ -85,6 +85,96 @@ TooltipDataProcessor = { AddTooltipPostCall = function() end }
     for _, w in pairs(worn or {}) do if w == id then c = nil end end
     if c and not c.empty then out[i].up = { c.new, c.old } end
   end
+  -- (what no row can count on: a random roll from your sources, anything better from one switched off: ns.Beside)
+  local bs = ns.Beside(Lv, row, worn and keeps or nil)
+  for i, k in ipairs(slots) do
+    local b = bs[k]
+    if b and b.roll then out[i].roll = { b.roll.id, b.roll.x.sfx or "", b.roll.pct or -1e9, b.roll.mate and b.roll.mate.id or 0, b.roll.second and 1 or 0 } end
+    if b and b.more then out[i].more = { b.more.id, b.more.x.sfx or "", b.more.pct or -1e9, b.more.mate and b.more.mate.id or 0, b.more.second and 1 or 0 } end
+    if b and b.alone then out[i].alone = { b.alone.id, "", b.alone.pct or -1e9, 0, 0 } end   -- (a set's piece better alone, its bonus counted once: ns.SetAlone)
+  end
+  -- (the check behind the words: no slot says best while something you can get beats it. Every item there is, one by one,
+  --  its best roll too, against what the row shows: what beats a row with nothing beside it is named)
+  if worn then
+    local INVK = { [1] = "head", [2] = "neck", [3] = "shoulder", [16] = "back", [5] = "chest", [20] = "chest", [9] = "wrist", [10] = "hands", [6] = "waist",
+      [7] = "legs", [8] = "feet", [15] = "ranged", [25] = "ranged", [26] = "ranged", [28] = "ranged", [17] = "mainhand", [13] = "mainhand", [21] = "mainhand", [22] = "offhand", [14] = "offhand", [23] = "offhand" }
+    -- (the two hands count together: a weapon beats the rows when the hands it makes beat the hands they make)
+    local function hs(k, hand) local id; for i, s in ipairs(slots) do if s == k then id = out[i].id end end; local x = id and id ~= 0 and ns.Item(id); return x and ns.Score(x, Lv, hand) or 0, x end
+    local m0, mx = hs("mainhand", "main"); local o0 = hs("offhand", "off")
+    if mx and mx.v == 17 then o0 = 0 end
+    local dual = ns.TwoWeapons(Lv)
+    local function beats(x, k)
+      if k ~= "mainhand" and k ~= "offhand" then return nil end
+      local s
+      if x.v == 17 then s = ns.Score(x, Lv, "main")
+      elseif k == "offhand" then s = mx and mx.v ~= 17 and m0 + ns.Score(x, Lv, "off") or 0
+      else s = ns.Score(x, Lv, "main") + (mx and mx.v == 17 and 0 or o0); if dual and x.v == 13 and mx and mx.v ~= 17 then s = math.max(s, m0 + ns.Score(x, Lv, "off")) end end
+      return s * 0.99 > m0 + o0
+    end
+    -- (better alone, and its row says so: no better one goes unsaid)
+    local function said(e, new) return e.alone and ns.Compare(ns.Item(e.alone[1])).new >= new - 1e-6 end
+    local at, bad = {}, {}
+    local kinds = not ns.Setup(Lv) and ns.PairKinds(Lv)
+    for i, k in ipairs(slots) do at[k] = i end
+    for id in pairs(JunhotsGearBest.S) do
+      local x = ns.Item(id)
+      local k = x and INVK[x.v]
+      local e = k and out[at[k]]
+      local o = JunhotsGearBest.O and JunhotsGearBest.O[id]
+      if k == "offhand" and kinds and not kinds[x.v] then e = nil end   -- (a shield is no choice for a spec that holds two weapons)
+      if e and e.id ~= 0 and e.id ~= id and (not o or o == "roll") and (x.r or 0) <= Lv and ns.EquipOK(x, Lv) and ns.SourceRow(id, Lv, "np") then
+        local sure = not o and ns.SourceRow(id, Lv) and true or false   -- (one to count on must be the row itself)
+        local r = o and ns.Rolls(x, Lv)
+        if r then local v = {}; for f, val in pairs(x) do v[f] = val end; v.st = {}; for f, val in pairs(x.st) do v.st[f] = val end
+          for f, val in pairs(r[1] and r[1].sfx.st or {}) do v.st[f] = (v.st[f] or 0) + val end
+          if r[1] and r[1].sfx.caster and x.cdps then v.dps = x.cdps end
+          x = v end
+        local c = ns.Compare(x)
+        local own = false
+        for _, w in pairs(worn) do if w == e.id then own = true end end
+        local hb = beats(x, k)
+        local y = not own and hb == nil and ns.Compare(ns.Item(e.id))
+        local base = own and 0 or y and not y.empty and y.pct or nil
+        local better = hb
+        if hb == nil then better = base and ns.IsUpPct((c and c.pct or 0) - base) end
+        if hb and k == "mainhand" and out[at.offhand] and (out[at.offhand].roll or out[at.offhand].more) then e = { id = e.id, roll = e.roll, more = e.more or out[at.offhand].more } end   -- (said in the other hand's row)
+        if c and not c.empty and c.pct and ns.IsUpPct(c.pct) and better and (sure or not (e.roll or e.more)) and not said(e, c.new) then bad[#bad + 1] = { k, e.id, base or 0, id, c.pct } end
+      end
+    end
+    -- (the two hands together: every one-hander with every off hand, best rolls too, the bonus of a set they complete)
+    local pk, hand = ns.PairKinds(Lv), { m = {}, o = {} }
+    if pk and mx then
+      local wo = worn[17] and ns.Item(worn[17]); local two = dual or wo and wo.c == 2
+      for id in pairs(JunhotsGearBest.S) do
+        local x, o = ns.Item(id), JunhotsGearBest.O and JunhotsGearBest.O[id]
+        if x and x.c and (x.v == 13 or x.v == 21 or x.v == 22 or x.v == 14 or x.v == 23) and (not o or o == "roll") and (x.r or 0) <= Lv and ns.EquipOK(x, Lv) and ns.SourceRow(id, Lv, "np") then
+          if o then x = ns.BestRoll(x, Lv) end
+          if x then
+            if x.v == 13 or x.v == 21 then table.insert(hand.m, { id, ns.Score(x, Lv, "main") }) end
+            if pk[x.v] and (x.c ~= 2 or two) then table.insert(hand.o, { id, ns.Score(x, Lv, "off") }) end
+          end
+        end
+      end
+      local by = function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end
+      table.sort(hand.m, by); table.sort(hand.o, by)
+      local b, t = nil, 0
+      for i = 1, math.min(6, #hand.m) do for j = 1, math.min(6, #hand.o) do local s = hand.m[i][2] + hand.o[j][2]; if hand.m[i][1] ~= hand.o[j][1] and s > t then b, t = { hand.m[i][1], hand.o[j][1] }, s end end end
+      local e, f = out[at.mainhand], out[at.offhand]
+      local rest = {}; for s, w in pairs(worn) do if s ~= 16 and s ~= 17 then rest[w] = true end end
+      local function set(a, c) local h = {}; for i in pairs(rest) do h[i] = true end; if a and a ~= 0 then h[a] = true end; if c and c ~= 0 then h[c] = true end; return ns.SetWorth(h, Lv) end
+      if b and (t + set(b[1], b[2])) * 0.99 > m0 + o0 + set(e.id, f.id) + 1e-6 and not (e.roll or e.more or f.roll or f.more) then bad[#bad + 1] = { "hands", e.id, m0 + o0, b[1], b[2] } end
+    end
+    -- (a piece of a set you wear one of, its bonus counted)
+    for _, id in ipairs(ns.SetMates(Lv)) do
+      local x = ns.Item(id); local k = INVK[x.v]; local e, c = k and out[at[k]], ns.Compare(x)
+      if e and k ~= "mainhand" and k ~= "offhand" and e.id ~= id and c and (c.empty or ns.IsUp(c)) then
+        local own; for _, w in pairs(worn) do if w == e.id then own = true end end
+        local y = e.id ~= 0 and (own and { new = c.old } or ns.Compare(ns.Item(e.id))) or { new = 0 }
+        if c.new * 0.99 > y.new + 1e-6 and not said(e, c.new) then bad[#bad + 1] = { k, e.id, y.new, id, c.new } end
+      end
+    end
+    for i = 1, math.min(#bad, 3) do out[i].beaten = bad[i] end
+  end
   return out
 end''')
         setp = L.eval('function(t) SKILLS = t; C_SkillInfo = { GetSkillLineInfoByID = function(l) local r = SKILLS[l]; if r then return { rank = r, maxRank = 300 } end return { maxRank = 0 } end } end')

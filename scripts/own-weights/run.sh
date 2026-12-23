@@ -21,4 +21,5 @@ ITERS=8000 python3 tank_heal.py SHAMAN:restoration DRUID:restoration > "$OW_OUT/
 for p in "${pids[@]}"; do wait "$p" || { tail -n 30 "$OW_OUT"/log*.txt; exit 1; }; done
 python3 check_caps.py
 python3 own_weights.py --out own_weights.json
+python3 check_judge.py > "$OW_OUT/judge.txt" 2>&1 || { cat "$OW_OUT/judge.txt"; exit 1; }   # health and armor count for every class
 python3 apply.py

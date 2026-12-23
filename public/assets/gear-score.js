@@ -14,8 +14,8 @@
     RACE_ID: { human: 1, orc: 2, dwarf: 3, nightelf: 4, undead: 5, scourge: 5, tauren: 6, gnome: 7, troll: 8 },
     // weapon setups each spec can use (Scoring.lua SPEC_SETUPS): the pages try every one and keep the best
     SPEC_SETUPS: {
-      WARRIOR: { arms: ['twohand', 'dualwield'], fury: ['dualwield', 'twohand'], protection: ['shield'] },
-      PALADIN: { holy: ['held', 'twohand'], protection: ['shield'], retribution: ['twohand'] },
+      WARRIOR: { arms: ['twohand', 'dualwield'], fury: ['dualwield', 'twohand'], protection: ['shield', 'twohand'] },
+      PALADIN: { holy: ['held', 'twohand'], protection: ['shield', 'twohand'], retribution: ['twohand'] },
       HUNTER: { beastmastery: ['twohand', 'dualwield'], marksmanship: ['twohand', 'dualwield'], survival: ['twohand', 'dualwield'], survivalmelee: ['twohand', 'dualwield'] },
       ROGUE: { assassination: ['dualwield'], combat: ['dualwield'], subtlety: ['dualwield'] },
       PRIEST: { discipline: ['twohand', 'held'], holy: ['twohand', 'held'], shadow: ['twohand', 'held'] },
@@ -315,6 +315,20 @@
     if (!G.isUp(c)) return '';
     if (c.empty) return 'fills an empty slot';
     return G.fmtGain(c.pct);
+  };
+  // random rolls ("of the Boar"): the ones an item can come with, [{ id, name, st, caster }], from the game's roll tables
+  // (D: { trees, suf, bud }; x: { c, s, v (inventory type), x (its table), l (item level), q }). jj Gear: ns.Suffixes
+  var RFULL = { 1: 1, 5: 1, 7: 1, 20: 1 }, RMINOR = { 3: 1, 6: 1, 8: 1, 10: 1, 12: 1 }, RTWO = { 1: 1, 5: 1, 6: 1, 8: 1, 10: 1 }, RRANGED = { 2: 1, 3: 1, 16: 1, 18: 1, 19: 1 };
+  G.suffixes = function (D, x) {
+    var tree = D.trees[x.x], b = D.bud[x.l], out = [];
+    b = b && b[x.q]; b = b && b[x.c === 2 ? (RTWO[x.s] ? 0 : RRANGED[x.s] ? 4 : 3) : (RFULL[x.v] ? 0 : RMINOR[x.v] ? 1 : 2)];
+    if (!tree || !b) return out;
+    tree.forEach(function (id) {
+      var s = D.suf[id], st = {}; if (!s || !s[0]) return;
+      for (var k in s[1]) { var v = Math.floor(s[1][k] * b / 10000 + 0.5); if (v) st[k] = v; }
+      out.push({ id: id, name: s[0], st: st, caster: !!s[2] });
+    });
+    return out;
   };
   // What you already have, from your jj Snapshot file: your bags, bank and mail first, then your other characters
   // (board, 5 Dec: an upgrade you already own says where it is, "equip it", and isn't counted as one to go and get).

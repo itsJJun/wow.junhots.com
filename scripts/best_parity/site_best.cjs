@@ -22,7 +22,7 @@ function serve() {
       if (p === '/assets/db.js') {
         const s = body.toString();
         for (const h of [HOOK, KEPT]) if (s.split(h).length !== 2) { console.error('db.js: the test hook "' + h + '" is gone (bestPage draw)'); process.exit(2); }
-        body = s.replace(KEPT, 'if (showYou) window.__BK = rows.map(function (r) { return { name: r.name, id: r.c ? r.c.x.id : 0, keep: r.keep !== undefined, pick: r.keep ? r.keep.x.id : 0, mate: !!r.mate, up: r.keep === undefined && r.sum && r.you ? [r.sum, r.you.sc] : null }; }); ' + KEPT).replace(HOOK, 'var rows = pick(); if (GAME) window.__BR = rows.map(function (r) { return r.c ? { name: r.name, id: r.c.x.id, lv: r.c.lv, sc: r.off && r.c.off != null ? r.c.off : r.c.sc, s: r.c.s } : { name: r.name, id: 0 }; }); var box = ');
+        body = s.replace(KEPT, 'if (GAME) window.__BB = rows.map(function (r) { var f = function (b) { return b ? [b.c.x.id, b.c.roll || "", b.pct == null ? null : b.pct, b.mate ? b.mate.x.id : 0, b.second ? 1 : 0] : null; }; return { name: r.name, id: r.c ? r.c.x.id : 0, sure: f(r.beside), more: f(r.more), alone: f(r.alone) }; }); if (showYou) window.__BK = rows.map(function (r) { return { name: r.name, id: r.c ? r.c.x.id : 0, keep: r.keep !== undefined, pick: r.keep ? r.keep.x.id : 0, mate: !!r.mate, up: r.keep === undefined && r.sum && r.you ? [r.sum, r.you.sc] : null }; }); ' + KEPT).replace(HOOK, 'var rows = pick(); if (GAME) window.__BR = rows.map(function (r) { return r.c ? { name: r.name, id: r.c.x.id, lv: r.c.lv, sc: r.off && r.c.off != null ? r.c.off : r.c.sc, s: r.c.s } : { name: r.name, id: 0 }; }); var box = ');
       }
       rsp.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
       rsp.end(body);
@@ -54,6 +54,7 @@ const RN = { 1: 'Human', 2: 'Orc', 3: 'Dwarf', 4: 'NightElf', 5: 'Scourge', 6: '
       await pg.goto(`${BASE}/item/?v=best&cl=${cl.toLowerCase()}&sp=${sp}&lv=${lv}&fa=${side === 1 ? 'A' : 'H'}&src=${src}` + (prof ? '&jjprof=' + encodeURIComponent(prof) : '') + (worn ? '&jjworn=' + Object.entries(worn).map(e => e.join('=')).join(',') : ''), { waitUntil: 'domcontentloaded' });
       await pg.waitForFunction(w => w ? window.__BK : window.__BR, !!worn, { timeout: 60000 });
       out[key] = await pg.evaluate(w => w ? window.__BK : window.__BR, !!worn);
+      out[key + '|beside'] = await pg.evaluate(() => window.__BB);
     }
     await pg.close();
   }

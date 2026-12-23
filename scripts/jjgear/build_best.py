@@ -1,13 +1,12 @@
 """Builds jj Gear's BestData.lua from the website's own Best gear files, so the game and the site give the same answer
 (board 22 Dec, site parity): public/item/data/g.json (every item, each way to get it, from which level) and
-public/item/data/best.json (the sim-checked picks), both written by the repo's scripts/best_gear.py.
+public/item/data/best.json (the slots, and whose picks are estimates), both written by the repo's scripts/best_gear.py.
 
   python3 build_best.py [REPO] [OUT_LUA] [WAYS_JSON]
   REPO defaults to this checkout (its working tree: build after scripts/best_gear.py has run there)
 
 BestData.lua:
   JunhotsGearBest = { slots = {17 slot keys}, est = { ["CLASS:spec"] = "healers" | "tanks" },
-    T = { ["CLASS:spec:side"] = { from = L0, to = L1, [L0] = {17 ids}, [L] = {[pos] = id} } },   (sim-checked lists only)
     S = { [id] = { name, { way, ... } } }, Z = { place names }, fac = { [faction id] = name },
     O = { [id] = "roll" | "use" | true }: in S for its name and ways only (a random roll, only a use effect, nothing to
     count): no list or choice picks it }
@@ -81,16 +80,8 @@ Z, WO = best_gear.ways_only(D, G['p'])
 for i, ss in WO.items():
     if i not in S: S[i] = [(BY.get(i) or {}).get('n', ''), ways(i, [0, 0, 0, 0, ss])]
 facs = {r[3] for _, rows in S.values() for r in rows if r[0] == 'v' and r[3]}
-T = {}
-for key, t in BJ['T'].items():
-    o = {'from': t['f'], 'to': t['t']}
-    for L, row in t['r'].items():
-        o[int(L)] = row if isinstance(row, list) else {int(p): v for p, v in row.items()}
-    T[key] = o
 L = ['-- jj Gear: best gear for every level, from the wow.junhots.com Best gear files (scripts/best_gear.py). Do not edit.',
-     'JunhotsGearBest = {', 'slots = %s,' % lua(BJ['slots']), 'est = %s,' % lua(BJ.get('est') or {}), 'T = {']
-for key, t in T.items(): L.append('["%s"] = %s,' % (key, lua(t)))
-L.append('},')
+     'JunhotsGearBest = {', 'slots = %s,' % lua(BJ['slots']), 'est = %s,' % lua(BJ.get('est') or {})]
 L.append('S = {' + ',\n'.join('[%d]=%s' % (i, lua(r)) for i, r in sorted(S.items())) + '},')
 L.append('Z = %s,' % lua(Z))
 # (named only: no list picks them, as the site's g.json leaves them out; Best.lua's choices skip them, and a list's own
@@ -109,4 +100,4 @@ L.append('O = {' + ','.join('[%d]=%s' % (i, lua(why(i))) for i in sorted(WO) if 
 L.append('fac = %s,' % lua({f: D.get('fac', {}).get(str(f), '') for f in sorted(facs)}))
 L.append('}')
 open(out, 'w').write('\n'.join(L) + '\n')
-print('%s: %d sim-checked lists, %d items, %d KB' % (out, len(T), len(S), os.path.getsize(out) // 1024))
+print('%s: %d items, %d KB' % (out, len(S), os.path.getsize(out) // 1024))

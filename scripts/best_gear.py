@@ -5,34 +5,30 @@ same character gets the same answer on both (board, 22 Dec: site parity, tests/c
 
   public/item/data/g.json     every wearable item with fixed stats from Gear upgrades' data, each place to get it and the
                               level you can get it there
-  public/item/data/best.json  the sim-checked picks (scripts/data/best_table, made by the gear-addon flb-swap
-                              best_table.py + polish.py: weight picks that the full-set sim then improved), one row of
-                              17 slots per class, spec, side and level, for the specs whose sims judge leveling speed
+  public/item/data/roll.json  the items with a random roll and the game's roll tables (the picks can't count on a roll)
+  public/item/data/best.json  the slots, and which specs' picks are estimates
 
 g.json  {v: 2, p: [place names], i: {id: [stats, dps, speed, class mask, [ways], profession [line, rank] or 0, race mask or 0]}}
   ways  [kind, level, side 0/1/2, class mask, ...]: kind q quest (+ name, place, quest id, race mask), d boss / t any
         monster in a dungeon (+ boss, place, area id), c crafted (+ profession, skill, 1 = binds when picked up: you must
         make it), b world drop, r a world rare's own loot (+ rare, place, npc id, Rares page zone key), v vendor
         (+ vendor, place, [faction, standing, faction id] or 0, price)
-best.json  {v: 1, slots: [17 slot keys], est: {"CLASS:spec": "healers" | "tanks"}, T: {"CLASS:spec:side": {f: first level, t: last, r: {L: row}}}}: the first
-        level's row is all 17 item ids (0 = nothing), every later level's only the slots that changed {slot number: id}
+best.json  {v: 1, slots: [17 slot keys], est: {"CLASS:spec": "healers" | "tanks"}, T: {}}   (T: pages opened before 23 Dec still read it)
 
-Rules both sides follow (db.js pick, jj Gear Best.lua ns.ShownRow):
-  - the pick for a slot is best.json's where that list has one and the item is open to you (your class can wear it at
-    that level, a way to get it that your filters allow, your side, class and race); otherwise the highest score among
-    the items open to you (Gear upgrades' score), ties to the lower level, then the lower item id
-  - a 0 in the list for any slot but the hands = the sim never tried that slot (ranged for rogues, warriors and relic
-    classes, trinkets before 20): the highest score there too (22 Dec, jj Gear 0.2.62)
-  - with no best.json list (tanks, healers, Survival melee: their sims don't judge leveling speed): the score picks
-    every slot, weapons by the setup whose hands score most
+Rules both sides follow (best-pick.js WSBEST.pick, jj Gear Best.lua ns.ScoreRow):
+  - the pick for a slot is the highest score (Gear upgrades' score) among the items open to you: your class can wear it at
+    that level, and your filters allow a way to get it that is your side's, class's and race's, or you have it already;
+    ties to the lower level, then the lower item id; weapons by the setup whose hands score most
+  - one score for the list and for every "+6%" on both sides, so no row says best while its own number says another item is
+    better. Until 22 Dec the lists were the sim's own sets from 5 Dec, made with fewer items and other weights: 98 of 174
+    outfits had an item the score called better. The sim now sets the scores instead (scripts/own-weights/tune.py, learn.py)
   - the way named is the easiest open one: lowest level, then quest, boss, any monster, vendor, crafted, rare, world drop
 Run: python3 scripts/best_gear.py   (db_pages.py runs it too)
 """
-import glob, gzip, json, os, re
+import gzip, json, os, re
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(REPO, 'public')
-TABLE = os.path.join(REPO, 'scripts', 'data', 'best_table')
 SLOTS = ['head', 'neck', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet', 'finger1', 'finger2',
          'trinket1', 'trinket2', 'mainhand', 'offhand', 'ranged']
 ARMOR = {1: 'head', 2: 'neck', 3: 'shoulder', 16: 'back', 5: 'chest', 20: 'chest', 9: 'wrist', 10: 'hands', 6: 'waist', 7: 'legs',
@@ -70,6 +66,24 @@ def quest_lv(sr):
     return max(sr.get('rq') or 0, ((sr['ml'] + 3) if sr.get('ml') else (sr.get('ql') or 0)) - 3)
 
 
+_ZLOW = {}
+# in Booty Bay, a short walk from the boat out of Ratchet in the Barrens: no fight on the way (Sun Shades: 101 armor for 1 gold)
+_PORT = {'Rix Xizzix': 10}
+def vendor_lv(g, sr):
+    """A vendor's piece: from its required level (the item's own, checked elsewhere); one the game gives none is on nobody's
+    list before the zone he stands in: the level nine in ten of its creatures have (Felwood 49: a level 1 Priest was told to
+    buy Gorn One Eye's pouch; reviewer, 23 Dec)."""
+    if (g.get('r') or 0) > 1 or (g.get('l') or 0) < 10: return 0
+    if sr['npc'] in _PORT: return _PORT[sr['npc']]
+    if not _ZLOW:
+        low = {}
+        for m in json.load(open(os.path.join(PUB, 'data/npcs-mobs.json'), encoding='utf-8'))['n'].values():
+            lv = re.match(r'\d+', str(m[5])) if len(m) > 5 else None
+            for z in {p[0] for p in m[3]} if lv else (): low.setdefault(z, []).append(int(lv.group()))
+        _ZLOW.update({z: sorted(v)[len(v) // 10] for z, v in low.items()})
+    return _ZLOW.get(sr.get('z'), 0)
+
+
 def gear_db():
     page = open(os.path.join(PUB, 'gear-upgrades/index.html'), encoding='utf-8').read()
     gb = re.search(r'data-src="/data/(gear-[0-9a-f]+\.bin)"', page).group(1)
@@ -97,7 +111,7 @@ def item_ways(GDB, g, pl):
             ss.append(['r', (sr.get('lv') or [0])[0], 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')), sr['id'], sr.get('zk') or ''])
         elif t == 'v':
             rp = sr.get('rp')
-            ss.append(['v', 0, sr.get('sd') if sr.get('sd') in (1, 2) else 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')),
+            ss.append(['v', vendor_lv(g, sr), sr.get('sd') if sr.get('sd') in (1, 2) else 0, 0, sr['npc'], pl(GDB['zones'].get(str(sr.get('z')), '')),
                        [GDB.get('fac', {}).get(str(rp[0]), ''), rp[1], rp[0]] if rp else 0, sr.get('p') or 0])
     return ss
 
@@ -137,41 +151,23 @@ def ways_only(GDB, places):
     return places, wo
 
 
-def place_row(set_, by, prev=None):
-    """17 ids in SLOTS order. A ring or trinket that stays from the level before keeps its row, so rows don't swap."""
-    row = [0] * len(SLOTS); pairs = {'finger': [], 'trinket': []}
-    for s, i, kind in set_:
-        x = by.get(i)
-        if s is None:
-            k = ARMOR.get(x['v']) if x else None
-            if k in pairs: pairs[k].append(i); continue
-        else: k = WSLOT.get(s)
-        if k: row[SLOTS.index(k)] = i
-    for k, ids in pairs.items():
-        a, b = SLOTS.index(k + '1'), SLOTS.index(k + '2')
-        keep = {p: prev[p] for p in (a, b) if prev and prev[p] in ids}
-        rest = [i for i in ids if i not in keep.values()]
-        for p in (a, b):
-            row[p] = keep[p] if p in keep else (rest.pop(0) if rest else 0)
-    return row
-
-
-def table(GDB):
-    """best.json T: the lists whose every level the sim judged (how = sim)."""
-    by = {x['i']: x for x in GDB['items']}
-    T = {}
-    for path in sorted(glob.glob(os.path.join(TABLE, '*.json'))):
-        cls, spec, side = os.path.basename(path)[:-5].rsplit('_', 2)
-        res = json.load(open(path))
-        lv = sorted(int(k) for k in res)
-        if not lv or any(res[str(L)].get('how') != 'sim' for L in lv): continue
-        t, prev = {'f': lv[0], 't': lv[-1], 'r': {}}, None
-        for L in lv:
-            row = place_row(res[str(L)]['set'], by, prev)
-            t['r'][L] = row if prev is None else {p + 1: row[p] for p in range(len(row)) if row[p] != prev[p]}
-            prev = row
-        T['%s:%s:%s' % (cls, spec, side)] = t
-    return T
+def rolls(GDB, places):
+    """roll.json's body: the items with a random roll ("of the Boar"), which the pool leaves out because their
+    stats aren't known before they drop. Best gear says what the best roll would do, "if it rolls", or sells one that is
+    on the auction house now. Entries as g.json's, then the roll table, item level and quality; trees, suf and bud: the
+    game's own roll tables (gear-score.js G.suffixes, jj Gear's ns.Suffixes). places: g.json's list; p: the names that go after it."""
+    places = list(places); n0 = len(places); at = {n: k for k, n in enumerate(places)}
+    def pl(n):
+        if n not in at: at[n] = len(places); places.append(n)
+        return at[n]
+    ri = {}
+    for g in GDB['items']:
+        if not g.get('x') or not GDB['trees'].get(str(g['x'])): continue
+        ss = item_ways(GDB, g, pl); w = g.get('w') or [0, 0]
+        if ss: ri[g['i']] = [g.get('st') or {}, w[0], w[1], g.get('cm') or 0, ss, g.get('rs') or 0, g.get('rm') or 0, g['x'], g['l'], g['q'], w[2] if len(w) > 2 else 0]
+    used = {str(e[7]) for e in ri.values()}; sf = {str(i) for t in used for i in GDB['trees'][t]}; lv = {str(e[8]) for e in ri.values()}
+    return {'v': 1, 'p': places[n0:], 'i': ri, 'trees': {k: v for k, v in GDB['trees'].items() if k in used}, 'suf': {k: v for k, v in GDB['suf'].items() if k in sf},
+                    'bud': {k: v for k, v in GDB['bud'].items() if k in lv}}
 
 
 def write(GDB=None, pub=PUB):
@@ -179,6 +175,8 @@ def write(GDB=None, pub=PUB):
     places, gi = pool(GDB)
     os.makedirs(os.path.join(pub, 'item/data'), exist_ok=True)
     gp = os.path.join(pub, 'item/data/g.json')
+    rl = rolls(GDB, places)
+    open(os.path.join(pub, 'item/data/roll.json'), 'w').write(json.dumps(rl, ensure_ascii=False, separators=(',', ':')))
     open(gp, 'w').write(json.dumps({'v': 2, 'p': places, 'i': gi}, ensure_ascii=False, separators=(',', ':')))
     # what the item pages' upgrade verdict needs beside the item files (the same facts jj Gear's Data.lua has): unique,
     # the profession rank it needs, the races it is only for. { id: [unique 0|1, skill line, rank, race mask] }
@@ -187,10 +185,9 @@ def write(GDB=None, pub=PUB):
     # h: every one-hander and off-hand item (which of your bag items could go beside another: G.bagItems in gear-score.js)
     hands = sorted(x['i'] for x in GDB['items'] if x['v'] in (13, 14, 21, 22, 23))
     open(os.path.join(pub, 'item/data/gx.json'), 'w').write(json.dumps({'v': 1, 'i': gx, 'h': hands}, separators=(',', ':')))
-    T = table(GDB)
     bp = os.path.join(pub, 'item/data/best.json')
-    open(bp, 'w').write(json.dumps({'v': 1, 'slots': SLOTS, 'est': EST, 'T': T}, separators=(',', ':')))
-    print('  best gear: %d items, %d KB; %d sim-checked lists, %d KB' % (len(gi), os.path.getsize(gp) // 1024, len(T), os.path.getsize(bp) // 1024))
+    open(bp, 'w').write(json.dumps({'v': 1, 'slots': SLOTS, 'est': EST, 'T': {}}, separators=(',', ':')))
+    print('  best gear: %d items, %d KB' % (len(gi), os.path.getsize(gp) // 1024))
 
 
 if __name__ == '__main__':

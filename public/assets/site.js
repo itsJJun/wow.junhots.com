@@ -698,7 +698,7 @@
     }).catch(function () { return fullHist(hs); });
   };
   // Any auction house's hourly prices: wsRaw(h) -> Promise {asOf, items: {id: [cheapest, units, listings]},
-  // ladder: {id: [[price, units], ...]}, sfx: {id: 1 (has random suffixes)}}. It stays open until they are in ("Today's prices" above);
+  // ladder: {id: [[price, units], ...]}, sfx: {id: {"of the Owl": cheapest}} (random suffixes)}. It stays open until they are in ("Today's prices" above);
   // null = there are none at all (a copy of the site on your own computer)
   var RAWP = {};
   window.wsRaw = function (hs) {
@@ -711,7 +711,7 @@
         var f = L[i].split(',');
         if (f[0] === 'i') { items[f[1]] = [+f[2], +f[3], +f[4]]; if (+f[5] > 0) usual[f[1]] = +f[5]; }
         else if (f[0] === 'l') ladder[f[1]] = f.slice(2).map(function (x) { var y = x.split('x'); return [+y[0], +y[1]]; });
-        else if (f[0] === 's') sfx[f[1]] = 1;
+        else if (f[0] === 's' && +f[3] > 0) (sfx[f[1]] = sfx[f[1]] || {})['of ' + f[2]] = +f[3];
       }
       return { asOf: +head[1], house: hs, items: items, ladder: ladder, sfx: sfx, usual: usual };
     }).catch(function () { return null; }));

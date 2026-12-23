@@ -47,3 +47,11 @@ def behind(rot):
         sp = x['action'].get('castSpell', {}).get('spellId', {})
         if sp.get('spellId') in FILLERS: sp['spellId'] = BACKSTAB
     return rot
+
+
+DUAL_FROM = {'WARRIOR': 20, 'HUNTER': 20, 'ROGUE': 10}   # the level the trainer teaches Dual Wield (Forever's trainer prices)
+def at(C, L):
+    """The class as it is at this level: no second weapon before it is taught."""
+    if 'dual' not in C['wsets'] or L >= DUAL_FROM.get(C['cls'], 1): return C
+    C.setdefault('typical', {})   # (shared: pool.typical() fills it)
+    return dict(C, wsets=[x for x in C['wsets'] if x != 'dual'] or ['1h'])

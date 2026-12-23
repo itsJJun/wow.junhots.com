@@ -1,7 +1,7 @@
 /* Best gear by level's pick, shared (board 22 Dec): the Items pages' Best gear by level (/item/?v=best, db.js) and Gear
    upgrades' "% of best now" use the same row, the one jj Gear's Best gear window shows (Best.lua ns.ShownRow, checked
    slot by slot by scripts/check_best_parity.py), so "% of best now" is jj Gear's own number (Mine.lua ns.MyGear).
-   Data: /item/data/g.json (the pool), best.json (the sim's lists), w.json (weights and wear rules): scripts/best_gear.py.
+   Data: /item/data/g.json (the pool), roll.json (random rolls), w.json (weights and wear rules): scripts/best_gear.py.
    Load after gear-score.js. */
 (function () {
   'use strict';
@@ -17,12 +17,14 @@
     return GR.score(GR.weights(W.W, me.cls, me.spec, me.lv), { st: st, dps: dps, speed: speed, inv: inv }, hand, me.race);
   }
   var WSBEST = { BSLOT: BSLOT };
-  // o = { B: { cl, sp, lv, fa ('A'|'H'), src (the From chips' bits) }, W (w.json), G (g.json), BT (best.json),
-  //       IBY: id -> the item ({ id, inv, c, s, rl, ... }), GAME: your game file ({ cls, race, skills }) or null }
+  // o = { B: { cl, sp, lv, fa ('A'|'H'), src (the From chips' bits) }, W (w.json), G (g.json),
+  //       IBY: id -> the item ({ id, inv, c, s, rl, ... }), GAME: your game file ({ cls, race, skills }) or null,
+  //       has(id) -> you wear it or carry it (it is open to you then, whatever the From chips say) or null,
+  //       R (roll.json: the items with a random roll) or null, listed(id, "of the Boar") -> its price on the auction house now, or 0 }
   // -> the rows Best gear by level lists: [{ name, g (game slots), c ({ x, e, lv, s, sc, off }), alt, pair, off }], and
   //    rows.slots: the 17 picks in jj Gear's order (head ... ranged), each c or null
   WSBEST.pick = function (o) {
-    var B = o.B, W = o.W, G = o.G, BT = o.BT, IBY = o.IBY, GAME = o.GAME;
+    var B = o.B, W = o.W, G = o.G, IBY = o.IBY, GAME = o.GAME;
     // can this class wear it at this level? (Gear upgrades' equipOK: armor type, mail and plate from 40, weapon skills, shields, relics,
     // a profession the item needs, a race it is only for: the same rules as jj Gear's Best gear, scripts/best_gear.py)
     function raceBit(m) { var r = me0().race; return !m || (r > 0 && Math.floor(m / Math.pow(2, r - 1)) % 2 === 1); }
@@ -57,30 +59,51 @@
       });
       return best;
     }
-    // the list: the sim-checked picks (best.json) where this spec has them, each kept while it's open to you, else the best
-    // score among what is; with no sim list, the best score in every slot (jj Gear's Best gear does the same: ns.ShownRow)
-    var BSL = ['head', 'neck', 'shoulder', 'back', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet', 'finger1', 'finger2', 'trinket1', 'trinket2', 'mainhand', 'offhand', 'ranged'];
+    // the list: the best score in every slot among what is open to you (jj Gear's Best gear does the same: ns.ScoreRow). One
+    // score for the list and for every "+6%", so the list never picks what its own numbers call worse (board 22 Dec)
     var BINV = { head: [1], neck: [2], shoulder: [3], back: [16], chest: [5, 20], wrist: [9], hands: [10], waist: [6], legs: [7], feet: [8], finger1: [11], finger2: [11], trinket1: [12], trinket2: [12], ranged: [15, 25, 26, 28] };
-    function tableRow(L) {   // 17 ids for level L (inside the list's levels), or null
-      var t = BT && BT.T[B.cl + ':' + B.sp + ':' + (B.fa === 'A' ? 1 : 2)]; if (!t) return null;
-      L = Math.max(t.f, Math.min(t.t, L));
-      var row = t.r[t.f].slice();
-      for (var lv = t.f + 1; lv <= L; lv++) { var d = t.r[lv]; if (d) for (var k in d) row[k - 1] = d[k]; }
-      return row;
-    }
     // a score both sides round the same way before comparing (Lua and JavaScript add the stats in another order)
     var rs = function (v) { return Math.round(v * 1e6); };
     function pick() {
       var cid = CLS[B.cl], L = B.lv, side = B.fa === 'A' ? 1 : 2, me = { cls: B.cl, spec: B.sp, lv: L, race: GAME && GAME.cls === B.cl ? GAME.race : 0 };
-      var by = {}, cand = {};   // inventory type -> candidates; id -> candidate
+      var by = {};   // inventory type -> candidates (cand: id -> candidate)
       Object.keys(G.i).forEach(function (id) {
         var x = IBY[id], e = G.i[id]; if (!x || !wears(x, e, cid, L)) return;
-        var at = getAt(x, e, cid, side); if (!at || at[0] > L) return;
+        var at = getAt(x, e, cid, side);
+        if (!at || at[0] > L) { if (!(o.has && o.has(+id)) || (x.rl || 0) > L) return; at = [x.rl || 0, null]; }
         var c = { x: x, e: e, lv: at[0], s: at[1] };
         c.sc = score(W, me, e[0], e[1], e[2], x.inv, 'main');
         if (x.inv === 13 || x.inv === 22) c.off = score(W, me, e[0], e[1], e[2], x.inv, 'off');
         c.off2 = c.off != null ? c.off : c.sc;   // (in the off hand: a weapon's off-hand score, a shield's or held item's own)
         (by[x.inv] = by[x.inv] || []).push(c); cand[x.id] = c;
+      });
+      // an item with its best roll for you in one hand (rolls: the ones it can come with, or those for sale now), best first
+      // as jj Gear's ns.Rolls: the higher score, then the name
+      function rolled(x, e, at, hand, ok) {
+        var best = null, bs = 0;
+        GR.suffixes(R, { id: x.id, c: x.c, s: x.s, v: x.inv, x: e[7], l: e[8], q: e[9] }).forEach(function (sf) {
+          if (ok && !ok(sf.name)) return;
+          var st = Object.assign({}, e[0]), dps = sf.caster && e[10] ? e[10] : e[1];
+          for (var k in sf.st) st[k] = (st[k] || 0) + sf.st[k];
+          var v = rs(score(W, me, st, dps, e[2], x.inv, hand));
+          if (v > 0 && (!best || v > bs || v === bs && sf.name < best.roll)) { bs = v; best = { roll: sf.name, st: st, dps: dps }; }
+        });
+        if (!best) return null;
+        var c = { x: Object.assign({}, x, { n: x.n + ' ' + best.roll }), e: [best.st, best.dps, e[2], e[3], e[4], e[5], e[6]], lv: at[0], s: at[1], roll: best.roll };
+        c.sc = score(W, me, best.st, best.dps, e[2], x.inv, 'main');
+        if (x.inv === 13 || x.inv === 22) c.off = score(W, me, best.st, best.dps, e[2], x.inv, 'off');
+        c.off2 = c.off != null ? c.off : c.sc;
+        return c;
+      }
+      // a roll that is for sale right now is as sure as any item, with its price (board 22 Dec): in the list with World drops
+      // on, beside it otherwise
+      var R = o.R || null, sale = {};
+      if (R && o.listed) Object.keys(R.i).forEach(function (id) {
+        var x = IBY[id], e = R.i[id], price = {}; if (!x || (x.rl || 0) > L || !wears(x, e, cid, L)) return;
+        var c = rolled(x, e, [x.rl || 0, ['b', 0, 0, 0]], 'main', function (n) { return (price[n] = o.listed(+id, n) || 0) > 0; });
+        if (!c) return;
+        c.ah = price[c.roll];
+        if (B.src & KBIT.b && !(o.has && o.has(+id))) { (by[x.inv] = by[x.inv] || []).push(c); cand[id] = c; } else sale[id] = c;
       });
       var top = function (invs, n, key, skip) {
         var l = []; invs.forEach(function (v) { l = l.concat(by[v] || []); });
@@ -99,65 +122,51 @@
           if (k === 'twohand') { var t2 = top([17], 3); r = t2[0] ? { k: k, sc: t2[0].sc, rows: [{ name: 'Two-hand', g: [16, 17], c: t2[0], alt: t2.slice(1) }] } : null; }
           else {
             var mh = top([13, 21], 3), offInv = k === 'dualwield' ? [13, 22] : k === 'shield' ? [14] : k === 'held' ? [14, 23] : [];
-            if (!mh[0]) return;
-            var sk = {}; sk[mh[0].x.id] = 1;
+            var sk = {}; if (mh[0]) sk[mh[0].x.id] = 1;
             var oh = offInv.length ? top(offInv, 3, offInv[0] === 13 ? 'off' : 'sc', sk) : [];
-            if (offInv.length && !oh[0]) return;
+            if (!mh[0] && !oh[0]) return;   // (one hand alone, where your sources have nothing for the other)
             var osc = oh[0] ? (oh[0].off != null && k === 'dualwield' ? oh[0].off : oh[0].sc) : 0;
-            r = { k: k, sc: mh[0].sc + osc, rows: [{ name: 'Main hand', g: [16], c: mh[0], alt: mh.slice(1, 3) }] };
+            r = { k: k, sc: (mh[0] ? mh[0].sc : 0) + osc, rows: [{ name: 'Main hand', g: [16], c: mh[0], alt: mh.slice(1, 3) }] };
             if (oh[0]) r.rows.push({ name: 'Off hand', g: [17], c: oh[0], alt: oh.slice(1, 3), off: k === 'dualwield' });
           }
           if (r && (!bestSet || rs(r.sc) > rs(bestSet.sc))) bestSet = r;
         });
         return bestSet ? bestSet.rows : [];
       }
-      var rows = [], tr = tableRow(L);
-      if (tr) {
-        var got = {}, taken = {};
-        tr.forEach(function (id) { if (id) taken[id] = 1; });
-        var mh0 = tr[14] && IBY[tr[14]], two = !!(mh0 && mh0.inv === 17);
-        BSL.forEach(function (k, i) {
-          var id = tr[i], c = id && cand[id];
-          // (one you wear or have stays the pick, open or not, when you can wear it: jj Gear's ShownRow; o.has, Gear upgrades only)
-          if (id && !c && o.has && o.has(+id) && IBY[id] && G.i[id] && wears(IBY[id], G.i[id], cid, L)) {
-            var hx = IBY[id], he = G.i[id];
-            c = cand[id] = { x: hx, e: he, lv: hx.rl || 0, s: null, sc: score(W, me, he[0], he[1], he[2], hx.inv, 'main') };
-            if (hx.inv === 13 || hx.inv === 22) c.off = score(W, me, he[0], he[1], he[2], hx.inv, 'off');
+      // the best three of a row's kind by score (one: a one-hander for the main hand, two: a two-hander, off: the off hand):
+      // what stands in when neither the list's pick nor what you wear is the most you can get (WSBEST.keep)
+      // what the list can't count on (WSBEST.beside), worked out when asked for: roll, a drop from your sources that is
+      // better if it rolls right; off, anything from a source you switched off; sale, those of them for sale now. The best three of a row's kind
+      var M = null, mtop = {};
+      // off: only the kinds your spec pairs with a one-hander, or the kind that stands there now (like: 'weapon' or 'held')
+      maybe = function (kind, t, like) {
+        var pk = kind === 'off' && GR.pairKinds(B.cl, B.sp, L), mk = kind + t + (kind === 'off' && !pk && like || '');
+        if (mtop[mk]) return mtop[mk];
+        if (!M) {
+          M = { roll: {}, off: {}, sale: {}, sure: by };   // (sure: what the list has weighed, for a pair with one of the others)
+          var add = function (l, inv, c) { if (c && (c.sc > 0 || c.off2 > 0)) (M[l][inv] = M[l][inv] || []).push(c); };
+          Object.keys(G.i).forEach(function (id) {
+            var x = IBY[id], e = G.i[id]; if (!x || cand[id] || !wears(x, e, cid, L)) return;
+            var at = getAt(x, e, cid, side, true); if (!at || at[0] > L) return;
+            var c = { x: x, e: e, lv: at[0], s: at[1], sc: score(W, me, e[0], e[1], e[2], x.inv, 'main') };
+            if (x.inv === 13 || x.inv === 22) c.off = score(W, me, e[0], e[1], e[2], x.inv, 'off');
             c.off2 = c.off != null ? c.off : c.sc;
-          }
-          if (id && !c) {   // the list's pick isn't open to you: the best of what is, in the same weapon setup
-            var invs = k === 'mainhand' ? (two ? [17] : [13, 21]) : k === 'offhand' ? (DW_LV[cid] && L >= DW_LV[cid] ? [14, 22, 23, 13] : [14, 22, 23]) : BINV[k];
-            c = top(invs, 1, k === 'offhand' ? 'off2' : 'sc', taken)[0] || null;
-            if (c) taken[c.x.id] = 1;
-          }
-          // (the sim never tried anything there (a rogue's bow or gun is only its stats, a second trinket before 20): the best
-          //  score, as every slot of a list without a sim; jj Gear 0.2.62 ShownRow does the same)
-          if (!id && k !== 'mainhand' && k !== 'offhand') {
-            c = top(BINV[k], 1, 'sc', taken)[0] || null;
-            if (c) taken[c.x.id] = 1;
-          }
-          got[k] = c || null;
-        });
-        var alt = function (k, c) { var invs = k === 'mainhand' ? (two ? [17] : [13, 21]) : k === 'offhand' ? [14, 22, 23] : BINV[k]; var sk = {}; if (c) sk[c.x.id] = 1; return top(invs, 2, 'sc', sk); };
-        BSLOT.forEach(function (s) {
-          var k = s[0].toLowerCase();
-          if (s[2].length > 1) {
-            rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: got[k + '1'], alt: alt(k + '1', got[k + '1']), pair: 0 });
-            rows.push({ name: s[0], g: [s[2][0], s[2][1]], c: got[k + '2'], alt: [], pair: 1 });
-          } else rows.push({ name: s[0], g: s[2], c: got[k], alt: alt(k, got[k]) });
-        });
-        // (a sim that already fights with two weapons before you can learn Dual Wield (warriors and hunters below 20): the two
-        //  hands by score, as a list without a sim; jj Gear 0.2.64 ShownRow does the same)
-        var o0 = tr[15] && IBY[tr[15]];
-        if (o0 && (o0.inv === 13 || o0.inv === 22) && !(DW_LV[cid] && L >= DW_LV[cid])) rows = rows.concat(arms());
-        else if (two && got.mainhand) rows.push({ name: 'Two-hand', g: [16, 17], c: got.mainhand, alt: alt('mainhand', got.mainhand) });
-        else {   // (an off-hand item with no weapon open to you yet stays: jj Gear lists it too)
-          if (got.mainhand) rows.push({ name: 'Main hand', g: [16], c: got.mainhand, alt: alt('mainhand', got.mainhand) });
-          if (got.offhand) rows.push({ name: 'Off hand', g: [17], c: got.offhand, alt: [], off: got.offhand.x.c === 2 });
+            c.ah = o.listed ? o.listed(+id, '') : 0;
+            add('off', x.inv, c); if (c.ah) add('sale', x.inv, c);
+          });
+          Object.keys(sale).forEach(function (id) { add('off', sale[id].x.inv, sale[id]); add('sale', sale[id].x.inv, sale[id]); });
+          if (R) Object.keys(R.i).forEach(function (id) {
+            var x = IBY[id], e = R.i[id]; if (!x || !wears(x, e, cid, L)) return;
+            var at = getAt(x, e, cid, side), on = !!(at && at[0] <= L); if (!on) at = getAt(x, e, cid, side, true);
+            if (!at || at[0] > L) return;
+            add(on ? 'roll' : 'off', x.inv, rolled(x, e, at, 'main'));
+          });
         }
-        if (got.ranged) rows.push({ name: got.ranged.x.inv === 28 ? 'Relic' : 'Ranged', g: [18], c: got.ranged, alt: alt('ranged', got.ranged) });
-        return rows;
-      }
+        var dw = DW_LV[cid] && L >= DW_LV[cid], key = kind === 'off' ? 'off2' : 'sc', l = [];
+        (kind === 'one' ? [13, 21] : kind === 'two' ? [17] : kind === 'off' ? (dw ? [14, 22, 23, 13] : [14, 22, 23]).filter(function (v) { return pk ? pk[v] : !like || (v === 13 || v === 22) === (like === 'weapon'); }) : BINV[kind]).forEach(function (v) { l = l.concat(M[t][v] || []); });
+        return (mtop[mk] = l.filter(function (c) { return c[key] > 0; }).sort(function (a, b) { return rs(b[key]) - rs(a[key]) || a.lv - b.lv || a.x.id - b.x.id; }).slice(0, 3));
+      };
+      var rows = [];
       BSLOT.forEach(function (s) {
         var t = top(s[1], (s[2].length > 1 ? 2 : 1) + 2);
         if (s[2].length > 1) {
@@ -171,8 +180,10 @@
       return rows;
     }
 
-    var rows = pick();
+    var maybe, cand = {}, rows = pick();
     rows.slots = slotsOf(rows);
+    rows.maybe = maybe;
+    rows.open = function (id) { var c = cand[id]; return c && !c.roll ? c : null; };   // (open to you at this level, or yours already)
     // where an item you wear comes from, whatever the From chips say: [level, source] or null
     rows.from = function (id) { var x = IBY[id], e = G.i[id]; return x && e ? getAt(x, e, CLS[B.cl], B.fa === 'A' ? 1 : 2, true) : null; };
     return rows;
@@ -205,7 +216,8 @@
   // item and the pick is its first other choice, keep = the pick (Best.lua ns.Keeps, board 22 Dec: a row never names an
   // item you should not get). Each row's you = { w: worn item, sc, plus: the off hand beside it } (db.js draw)
   // o: cmp(c) -> WSGEAR.compare of a pick against what you wear (the item page's number: set bonuses, either hand),
-  //    S(worn item, hand) -> its score, set(ids) -> what their set bonuses are worth, dual: your spec fights with two weapons at your level
+  //    S(worn item, hand) -> its score, set(ids) -> what their set bonuses are worth, dual: your spec fights with two weapons at your level,
+  //    sets: WSGEAR.sets (the pieces of the sets you wear one of: their bonus can make one the best)
   var LOSS = 1 - (GR.MIN_GAIN || 0.01);
   WSBEST.keep = function (rows, wornSc, IBY, o) {
     var out = [], hand = /^(Main hand|Off hand|Two-hand)$/, shot = /^(Ranged|Relic)$/, done = false;
@@ -215,6 +227,13 @@
       var x = IBY[w.id] || { id: w.id, sl: w.sl, q: 1, ic: 'inv_misc_questionmark', inv: w.inv }, at = rows.from && rows.from(w.id);
       return { x: w.n && w.n !== x.n ? Object.assign({}, x, { n: w.n }) : x, lv: at ? at[0] : x.rl || 0, s: at ? at[1] : null, sc: sc };
     };
+    var dual = o.dual || !!(wornSc[17] && wornSc[17].w.c === 2);
+    // the pieces open to you of the sets you wear one of, those you wear left out (Best.lua ns.SetMates)
+    var mates = [];
+    if (o.sets && rows.open) Object.keys(wornSc).map(function (k) { return o.sets.setOf[wornSc[k].w.id]; }).filter(function (sid, i, l) { return sid != null && l.indexOf(sid) === i; }).forEach(function (sid) {
+      o.sets.ids(sid).forEach(function (id) { var c = !isWorn(id) && rows.open(id); if (c) mates.push(c); });
+    });
+    mates.sort(function (x, y) { return x.x.id - y.x.id; });
     // your own item's row: r the pick's row (null: the list has none), e = { w, sc }, p: how much worse the pick is, in %
     var mine = function (r, name, g, e, p, alts) {
       var c = r && r.c, pct = p == null ? 0 : Math.round(100 + p);
@@ -253,7 +272,6 @@
         return [mine(mR, 'Main hand', [16], M, q.pct)].concat(O ? [mine(null, 'Off hand', [17], O, null)] : []);
       }
       // every pair that you hold and the picks can make, the best of them: { id, c (the pick) or w (you hold it), s: [main, off] }
-      var dual = o.dual || (O && O.w.c === 2);
       var E = function (w, m, f) { return { id: w.w.id, inv: w.w.inv, w: w.w, s: [m, f] }; };
       var Me = M && E(M, M.sc, S(M.w, 'off')), Oe = O && E(O, S(O.w, 'main'), O.sc);
       var pickE = function (c) { return !c ? null : Me && Me.id === c.x.id ? Me : Oe && Oe.id === c.x.id ? Oe : { id: c.x.id, inv: c.x.inv, c: c, s: [c.sc, c.off2 != null ? c.off2 : c.sc] }; };
@@ -284,6 +302,12 @@
       if (ae) offs(ae);
       if (Me) offs(Me);
       if (be && be.inv === 13 && be !== Me) { tryIt(be, Oe); if (Me && Me.inv === 13) tryIt(be, Me); }
+      // (the other weapon of a set you wear one of: its bonus counts in the pair)
+      mates.forEach(function (c) {
+        var e = { id: c.x.id, inv: c.x.inv, c: c, s: [c.sc, c.off2] };
+        if (e.inv === 13 || e.inv === 21) { tryIt(e, Oe); if (be) tryIt(e, be); }
+        if ((e.inv === 13 || e.inv === 22) && dual) { if (Me) tryIt(Me, e); if (ae) tryIt(ae, e); }
+      });
       offs(null);
       // each hand's row: the pick, yours in its place, or the list's other pick (it stands beside yours)
       var side = function (r, name, g, h, e) {
@@ -298,7 +322,7 @@
       return [side(mR, 'Main hand', 16, 0, bm), side(oR, 'Off hand', 17, 1, bo)].filter(Boolean);
     }
     var put = function () { if (!done) { done = true; out = out.concat(hands()); } };
-    rows.forEach(function (r) {
+    rows.forEach(function (r, i) {
       if (hand.test(r.name)) { put(); return; }
       if (shot.test(r.name)) put();
       var y = r.you, c = r.c, n = r;
@@ -309,8 +333,174 @@
     });
     put();
     if (wornSc[18] && !rows.some(function (r) { return shot.test(r.name); })) out.push(mine(null, wornSc[18].w.inv === 28 ? 'Relic' : 'Ranged', [18], wornSc[18], null));
-    out.from = rows.from; out.slots = rows.slots;
+    setKeeps();
+    out.mates = mates; out.from = rows.from; out.slots = rows.slots; out.maybe = rows.maybe;
     return out;
+    // the sets you wear a piece of: a row names a set's piece where all the rows together do more with it than without it, the
+    // set's bonus counted once and what you wear of it kept (Best.lua ns.SetKeeps: the same steps)
+    function setKeeps() {
+      if (!o.set) return;
+      var setOf = function (id) { return o.sets.setOf[id]; }, bySet = {}, sids = [], best, i;
+      mates.forEach(function (c) {
+        var row = rowOf(c.x.inv), q = row && o.cmp(c), sid = setOf(c.x.id);
+        if (!q || !(q.empty || GR.isUp(q))) return;
+        if (!bySet[sid]) { bySet[sid] = []; sids.push(+sid); }
+        bySet[sid].push({ id: c.x.id, k: row, s: c.sc, c: c });
+      });
+      if (!sids.length) return;
+      sids.sort(function (x, y) { return x - y; });
+      // plan: what each row names ({ id, s }; by row, two for rings and trinkets); rows the list has none for are not there
+      var plan = {}, at = {}, hands = [];
+      out.forEach(function (r, n) {
+        if (hand.test(r.name) || shot.test(r.name)) { if (r.c) hands.push(r.c.x.id); return; }
+        (plan[r.name] = plan[r.name] || []).push({ id: r.c ? r.c.x.id : 0, s: r.c ? r.c.sc : 0 }); (at[r.name] = at[r.name] || []).push(n);
+      });
+      var was = plan;
+      var total = function (p) {
+        var ids = hands.slice(), t = 0;
+        Object.keys(p).forEach(function (k) { p[k].forEach(function (e) { if (e.id) { ids.push(e.id); t += e.s; } }); });
+        return t + o.set(ids);
+      };
+      var put = function (p, e, sid) {   // (a ring: in place of the one that does less, never of the set's own)
+        if (!p[e.k] || Object.keys(p).some(function (k) { return p[k].some(function (x) { return x.id === e.id; }); })) return p;
+        var l = p[e.k].slice(), n = 0;
+        if (l.length > 1) {
+          var fa = l[0].id && +setOf(l[0].id) === sid, fb = l[1].id && +setOf(l[1].id) === sid;
+          if (fa && fb) return null;
+          n = fa || !fb && l[1].s < l[0].s ? 1 : 0;
+        }
+        l[n] = e;
+        var q = Object.assign({}, p); q[e.k] = l; return q;
+      };
+      best = total(plan);
+      for (i = 0; i < 8; i++) {
+        var b = null, bt = 0;
+        sids.forEach(function (sid) {
+          var back = plan;
+          for (var k = 1; k <= 15; k++) {
+            var w = wornSc[k], rk = w && +setOf(w.w.id) === sid && rowOf(w.w.inv);
+            if (rk) back = put(back, { id: w.w.id, k: rk, s: w.sc, w: w, g: k }, sid) || back;
+          }
+          bySet[sid].forEach(function (m) {
+            [put(plan, m, sid), put(back, m, sid)].forEach(function (p) {
+              var t = p && p !== plan ? total(p) : 0;
+              if (t - best > 0.01 * m.s + 1e-6 && (!b || t > bt + 1e-6)) { b = p; bt = t; }
+            });
+          });
+        });
+        if (!b) break;
+        plan = b; best = bt;
+      }
+      Object.keys(plan).forEach(function (name) {
+        plan[name].forEach(function (e, n) {
+          if (e === was[name][n]) return;
+          var r = out[at[name][n]], pick = r.c && !isWorn(r.c.x.id) ? r.c : r.keep || null;
+          if (e.w) { out[at[name][n]] = mine(Object.assign({}, r, { c: pick, keep: undefined }), r.name, r.g, e.w, null); return; }
+          var k = r.c && e.s > 0 ? r.c.sc / e.s : 0;
+          var alt = (pick ? [Object.assign({}, pick, { pct: Math.round(100 * pick.sc / e.s) })] : []).concat((r.alt || []).filter(function (a) { return a.x.id !== e.id && !(pick && a.x.id === pick.x.id); }).map(function (a) {
+            return Object.assign({}, a, { pct: Math.round((a.pct != null ? a.pct : r.c && r.c.sc > 0 ? a.sc / r.c.sc * 100 : 0) * k) }); })).slice(0, 2);
+          out[at[name][n]] = shown(Object.assign({}, r, { c: e.c, over: pick, keep: undefined, pct: undefined, sum: 0, off: false, mate: null, alt: alt }));
+        });
+      });
+    }
+  };
+  function rowOf(inv) { var b = BSLOT.filter(function (b) { return b[1].indexOf(inv) >= 0; })[0]; return b && b[0]; }
+  // what does more than a row's item on its own, but less with the other rows (a set's bonus counted once: setKeeps): the row's
+  // hover says so, r.alone = { c, pct } (Best.lua ns.SetAlone)
+  function setAlone(rows, o) {
+    if (!o.cmp || !rows.mates || !rows.mates.length) return;
+    var on = {}, cand = {};
+    rows.forEach(function (r) { if (r.c) on[r.c.x.id] = 1; });
+    var add = function (c) { var k = rowOf(c.x.inv); if (k) (cand[k] = cand[k] || []).push(c); };
+    rows.mates.forEach(add);
+    rows.forEach(function (r) { var p = r.keep || r.over; if (p && r.c && p.x.id !== r.c.x.id) add(p); });   // (the list's own pick too, where another stands for the set)
+    Object.keys(cand).forEach(function (name) {
+      var does = function (r, was) { if (!r.c) return 0; var q = !o.worn(r.c.x.id) && o.cmp(r.c); return q ? q.new : was; };
+      var l = rows.filter(function (r) { return r.name === name; }), r = l[0], b = null;
+      if (!r) return;
+      if (l[1] && does(l[1], l[1].c && l[1].c.sc) < does(l[0], l[0].c && l[0].c.sc)) r = l[1];
+      cand[name].forEach(function (c) {
+        var q = !on[c.x.id] && !o.worn(c.x.id) && o.cmp(c);
+        if (!q || !(q.empty || GR.isUp(q)) || !(q.new * LOSS > does(r, q.old || 0) + 1e-6)) return;
+        if (!b || q.new > b.n + 1e-6) b = { c: c, pct: q.empty ? null : q.pct, n: q.new };
+      });
+      if (b) r.alone = b;
+    });
+  }
+  // the last word on "the best" (board 22 Dec): no row may say it while something you could still get is better. Each row's
+  //   beside = { c, pct }: a drop from your sources that is better if it rolls right (c.roll), or one from a source you
+  //            switched off that is for sale now (c.ah its price); pct against what you wear, null with nothing to weigh it against
+  //   more   = { c, pct }: better than the row, but from a source you switched off: "best from the sources you picked"
+  //   (two together, a one-hander and an off hand: mate = the other one)
+  // jj Gear: ns.Beside. o: cmp, dual and set as in WSBEST.keep (cmp left out: by score alone), worn(id): you wear it,
+  //    kinds: WSGEAR.pairKinds, wornSc: what you wear
+  WSBEST.beside = function (rows, o) {
+    if (!rows.maybe) return rows;
+    setAlone(rows, o);
+    var sc = function (r) { return r.c ? r.off && r.c.off != null ? r.c.off : r.c.sc : 0; }, low = {};
+    rows.forEach(function (r, i) { if (r.pair != null && r.c && (low[r.name] == null || sc(r) <= sc(rows[low[r.name]]))) low[r.name] = i; });   // (rings: the weaker row gives way first; an empty one says nothing of best)
+    // (the two hands count together: a weapon is better than the row when the hands it makes beat the hands the two rows make)
+    var h1 = rows.filter(function (r) { return r.name === 'Main hand' || r.name === 'Two-hand'; })[0], h2 = rows.filter(function (r) { return r.name === 'Off hand'; })[0];
+    var one = h1 ? sc(h1) : 0, two = h2 ? h2.c ? h2.c.off2 != null ? h2.c.off2 : h2.c.sc : 0 : 0, hands = one + two;
+    var took = {};   // (the better ring row is judged without the one that takes the weaker row: two better rings, and neither of yours is the best)
+    var weak = rows.filter(function (r, i) { return !(r.pair != null && low[r.name] !== i); });
+    weak.concat(rows.filter(function (r) { return weak.indexOf(r) < 0; })).forEach(function (r) {
+      if (!r.c) return;
+      var strong = weak.indexOf(r) < 0;
+      if (strong && !took[r.name]) return;
+      var hand = r === h1 || r === h2, other = r === h1 ? two : one;
+      var own = o.worn(r.c.x.id), base = own ? 0 : r.you && r.you.sc > 0 ? ((r.sum || sc(r)) - r.you.sc) / r.you.sc * 100 : null;
+      var kinds = r.name === 'Two-hand' ? ['two', 'one'] : r.name === 'Main hand' ? ['one', 'two'] : r.name === 'Off hand' ? ['off'] : /^(Ranged|Relic)$/.test(r.name) ? ['ranged'] : [r.name.toLowerCase() + (r.pair != null ? '1' : '')];
+      var best = function (t) {
+        var b = null;
+        kinds.forEach(function (k, kn) {
+          rows.maybe(k, t, k === 'off' ? r.c.x.c === 2 ? 'weapon' : 'held' : null).forEach(function (c) {
+            if (k === 'off' && c.x.c === 2 && o.dual === false) return;
+            var s = k === 'off' ? c.off2 : c.sc, q = o.cmp ? o.cmp(c) : null, p = q && !q.empty ? q.pct : null;
+            if (strong && c.x.id === took[r.name].c.x.id) return;
+            if (o.cmp && !q) return;   // (no verdict: a unique one you wear already)
+            if (q && !q.empty && !(p != null && p >= GR.UP_PCT - GR.EPS) && !(p == null && q.new > q.old)) return;
+            if (hand) {   // (and its percent only when its verdict is about this hand)
+              s += k === 'two' || k === 'one' && r.name === 'Two-hand' ? 0 : other;
+              if (s * LOSS <= hands) return;
+              if (p != null && (q.slot === 'off hand') !== (r === h2)) p = null;
+            } else if (strong) { p = null; if (s * LOSS <= sc(r)) return;   // (its percent is against your weaker one)
+            } else if (p != null && base != null && r.pair == null ? p < base + GR.UP_PCT - GR.EPS : kn || s * LOSS <= sc(r)) return;
+            if (!b || hand && s > b.s + 1e-6 || !hand && ((p || 0) > (b.pct || 0) + 1e-6 || !((b.pct || 0) > (p || 0) + 1e-6) && s > b.s + 1e-6)) b = { c: c, pct: p, s: s };
+          });
+        });
+        return b;
+      };
+      var a = best('roll'), b = best('sale');
+      r.more = best('off');
+      if (r.pair != null && !strong) took[r.name] = [a, b, r.more].filter(Boolean).sort(function (x, y) { return y.s - x.s; })[0];
+      r.beside = a && !(b && (b.pct || 0) >= (a.pct || 0)) ? a : b;
+    });
+    // two together: a one-hander and an off hand can beat your two-hander, or your two weapons, where neither does alone. t 'roll':
+    // both from your sources, one of them with luck; 'off': one from a source you switched off
+    if (h1 && h1.c && o.kinds && !h1.beside && !h1.more && !(h2 && (h2.beside || h2.more))) {
+      var ws = o.cmp && o.wornSc || {}, w1 = ws[16], w2 = ws[17], wh = (w1 ? w1.sc : 0) + (w2 ? w2.sc : 0);
+      var rest = Object.keys(ws).filter(function (k) { return +k !== 16 && +k !== 17; }).map(function (k) { return ws[k].w.id; });
+      var worth = function (x, y) { return o.set ? o.set(rest.concat(x || [], y || [])) : 0; };
+      var i1 = h1.c.x.id, i2 = h2 && h2.c ? h2.c.x.id : 0, base = wh > 0 ? wh + worth(w1 && w1.w.id, w2 && w2.w.id) : 0;
+      var least = Math.max(hands + worth(i1, i2), base);
+      ['roll', 'off'].forEach(function (t) {
+        var b = null, from = t === 'roll' ? ['sure', 'roll'] : ['sure', 'roll', 'off'];
+        from.forEach(function (p) { rows.maybe('one', p).forEach(function (m) { from.forEach(function (q) { rows.maybe('off', q).forEach(function (f) {
+          if (p !== t && q !== t || m.x.id === f.x.id || f.x.c === 2 && !o.dual || !o.kinds[f.x.inv]) return;
+          var s = m.sc + f.off2 + worth(m.x.id, f.x.id);
+          if (s * LOSS > least && (!b || s > b.s + 1e-6)) b = { m: m, f: f, s: s, one: t === 'off' && p !== q ? 1 : 0 };
+        }); }); }); });
+        if (!b) return;
+        var pct = base > 0 ? (b.s - base) / base * 100 : null, key = t === 'roll' ? 'beside' : 'more';
+        if (b.m.x.id === i1 && i2) h2[key] = { c: b.f, pct: pct, s: b.s, one: b.one, mate: b.m };   // (your main hand's own weapon: the new one is the other)
+        else {
+          h1[key] = { c: b.m, pct: pct, s: b.s, one: b.one, mate: b.f };
+          if (i2 && b.f.x.id !== i2) h2[key] = { c: b.f, pct: pct, s: b.s, one: b.one, mate: b.m, second: 1 };   // (one number for the two, beside the main hand)
+        }
+      });
+    }
+    return rows;
   };
   function slotsOf(rows) {
     var out = {};
