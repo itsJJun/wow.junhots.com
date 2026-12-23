@@ -488,7 +488,7 @@
       var c = pick.slice(); c.many = l.length; c.facs = Object.keys(f); return c;
     });
   }
-  function qdots(r, fi) { return r.facs ? r.facs.map(fdot).join('') : fdot(r[fi]); }
+  function qdots(r, fi) { return '<span class="hd-fds">' + (r.facs ? r.facs.map(fdot).join('') : fdot(r[fi])) + '</span>'; }
   function qmany(r) { return r.many > 1 ? '<i class="hd-many" title="' + r.many + ' quest givers have this quest">' + r.many + ' givers</i>' : ''; }
   function sources(x) {
     var s = x.src || {}, out = [];

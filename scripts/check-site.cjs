@@ -5487,6 +5487,22 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       cut.push(...await pg.evaluate(p => { const c = document.createElement('canvas').getContext('2d'); return [...document.querySelectorAll('input[placeholder]')].filter(i => { if (!i.checkVisibility()) return false; const s = getComputedStyle(i); c.font = s.font; return c.measureText(i.placeholder).width > i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) + 1; }).map(i => '/' + p + ' ' + i.placeholder); }, p)); }
     cut.length ? fail('boxes', cut[0].split(' ')[0], 'the words in a search box are cut on a phone: ' + cut.join(' · ')) : ok('boxes', '/', 'phone: no search box cuts its words'); await pg.context().close(); }
 
+  // ---- columns: in a list whose rows have the same parts, every part shares its left or its right edge with the rows around it (23 Dec: the bars of "Best zones"
+  //      and of the drop chances moved with the width of the number behind them). A level or note right behind a name may follow it: .hd-lvt, em ----
+  console.log('columns: the parts of a list stand in columns');
+  for (const w of [390, 1280]) { const pg = await newPage({ viewport: { width: w, height: 900 }, ...(w < 900 ? { isMobile: true, hasTouch: true } : {}) });
+    for (const p of ['item/14047', 'item/13468', 'recipe/2385', 'quest/783', 'gathering-map/', 'rares/', 'census/', 'hunter-pets/', 'waylaid-crates/', 'dungeons/', 'profession-leveling/']) { await pg.goto(BASE + p, { waitUntil: 'load' }); await pg.waitForTimeout(1500);
+      if (p === 'gathering-map/') await pg.evaluate(() => document.querySelectorAll('.gm-zb').forEach((b, i) => { const g = b.querySelector('.gm-zg') || b.appendChild(Object.assign(document.createElement('span'), { className: 'gm-zg' })); g.textContent = ['9g 93s', '117g 26s', '1s'][i % 3]; }));   // (no prices on the test server)
+      const r = await pg.evaluate(() => { const out = [];
+        for (const par of document.querySelectorAll('main *')) { const by = {};
+          for (let e of par.children) { if (!e.checkVisibility()) continue; while (e.children.length === 1 && e.firstElementChild.children.length > 1) e = e.firstElementChild;
+            if (e.children.length < 2 || !/grid|flex/.test(getComputedStyle(e).display)) continue; const s = e.tagName + [...e.children].map(x => x.tagName + '.' + (x.classList[0] || '')) + Math.round(e.getBoundingClientRect().left); (by[s] = by[s] || []).push(e); }
+          for (const L of Object.values(by)) for (let k = 1; L.length > 2 && k < L[0].children.length; k++) { const c = L[0].children[k]; if (c.matches('.hd-lvt, em')) continue;
+            const R = L.map(e => e.children[k].getBoundingClientRect()).filter(r => r.width), sp = f => Math.max(...R.map(f)) - Math.min(...R.map(f)); if (R.length > 2 && sp(r => r.left) > 1.5 && sp(r => r.right) > 1.5) out.push((c.className || c.tagName) + ' "' + c.textContent.trim().slice(0, 20) + '" moves ' + Math.round(Math.min(sp(r => r.left), sp(r => r.right))) + ' px'); } }
+        return out; });
+      r.length ? fail('columns', '/' + p, w + ': ' + r.slice(0, 4).join(' · ')) : ok('columns', '/' + p, w + ' px'); }
+    await pg.context().close(); }
+
   // ---- none: a list with nothing in it says why and offers the way back (23 Dec: "Nothing matches these filters" to a visitor who had only typed a name) ----
   console.log('none: a search that finds nothing helps on');
   for (const [p, q, want, after] of [['item/?c=2&qa=16&hi=5', 'sword', /^Your filters hide [\d,]+ items named like “sword”\. Show them$/, /q=sword$/], ['item/', 'zzqx', /^No item named like “zzqx”\. Show everything$/, /^$/],
