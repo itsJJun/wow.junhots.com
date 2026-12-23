@@ -929,7 +929,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
   };
   window.DGMap = function (el, d, base, opt) {
     opt = opt || {};
-    var nums = DGNum(d), fl = d.fl && d.fl.length ? d.fl : d.ov ? [d.ov] : [], sel = -1;   // ov: the ground seen from above, no boss spots known
+    var nums = DGNum(d), fl = d.fl && d.fl.length ? d.fl : d.ov ? [].concat(d.ov) : [], sel = -1;   // ov: the ground seen from above, no boss spots known
     var cur = Math.max(0, (d.b.filter(function (b) { return b.p; })[0] || { p: [1] }).p[0] - 1);   // open on the first boss's floor
     if (!fl.length) { el.innerHTML = ''; return { show: function () {} }; }
     var floorOf = function (i) { var b = d.b[i]; return b && b.p ? b.p[0] - 1 : -1; };
