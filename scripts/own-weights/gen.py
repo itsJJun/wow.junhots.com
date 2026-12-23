@@ -5,7 +5,7 @@ import os
 import copy, json, math, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lvl
-from lvl import EXP, PES, GO, DRINK, FOOD, rate, run, DEATHS_PER_HOUR, DEATH_COST, REST_STOP, MIX
+from lvl import EXP, PES, GO, DRINK, FOOD, rate, run, danger, p_death, DEATH_COST, REST_STOP, MIX
 
 FIX = lvl.ENG + '/fixtures/levels/'
 _TPL = {}
@@ -127,7 +127,8 @@ def request(C, L, gear, wpn, talents, dur, bonus=None, iters=None, gap=0, const=
     opts['classOptions'] = dict(opts.get('classOptions') or {}, **C.get('opts', {}))
     if C['ckey'] == 'ClassHunter': opts['classOptions']['ammo'] = ammo(L)
     if 'opts_fn' in C: C['opts_fn'](opts['classOptions'], L)
-    p['rotation'] = C['rot']; p['consumables'] = {}; p.pop('profession1', None)
+    # a hunter with a pet stays at range (no weaving: survivalmelee is the spec that fights close by)
+    p['rotation'] = at_range(C['rot']) if C['cls'] == 'HUNTER' and C.get('ranged') and L >= 10 else C['rot']; p['consumables'] = {}; p.pop('profession1', None)
     p['inFrontOfTarget'] = True   # solo questing and tanking: the mob faces you, so it can parry (and block)
     p.update(C.get('player_fields', {}))
     base, b60 = base_attrs(C['ckey'], C['race'], L)
@@ -143,7 +144,7 @@ def request(C, L, gear, wpn, talents, dur, bonus=None, iters=None, gap=0, const=
     mana = round(float(pes['BaseMana']) + 15 * tot['int']) if float(pes['BaseMana']) > 0 else 0
     cm, cs = const if const else (0.0, 0.0)
     sheet = {'attributes': [tot[k] for k in ATTR], 'base': [base[k] for k in ATTR], 'equipment': {'items': []}, 'level': L,
-             'health': round(hp_base + 10 * tot['sta']), 'mana': mana,
+             'health': round(hp_base + lvl.sta_health(tot['sta'])), 'mana': mana,
              'meleeCrit': round(cm + 100 * tot['agi'] * float(pes['CritPerAgility']) + (bonus or {}).get('mcritP', 0), 4) if const else 0.0,
              'spellCrit': [round(cs + 100 * tot['int'] * float(pes['SpellCritPerIntellect']) + (bonus or {}).get('critP', 0), 4) if const else 0.0] * 6}
     p['characterSheet'] = sheet
@@ -278,6 +279,11 @@ def boss_rot(C, wpn=None):
         if sid(x) == INNERVATE: x['action']['condition'] = {'cmp': {'op': 'OpGt', 'lhs': {'remainingTime': {}}, 'rhs': {'const': {'val': '20s'}}}}
     return rot
 
+def best_pair(dur, M, tiers):
+    """The two ways to fight (tier -> damage, mana a second) that do the most damage with M mana, each its own share of the fight."""
+    pairs = [(i, i) for i in tiers] + [(i, j) for i in tiers for j in tiers if tiers[i][1] < tiers[j][1] and tiers[i][0] < tiers[j][0]]
+    return max(pairs, key=lambda p: mix(dur, M, tiers[p[0]], tiers[p[1]]))
+
 def dungeon(C, L, gear, wpn, talents, bonus=None, verbose=False, strike=None, cal=None):
     """Damage per second over the boss fights (DUNGEON). Mana: a player who would run dry leaves out the spells that give
     the least damage per mana first (any class, not only hunters). Each way to fight (tier k = the k least worth-it mana
@@ -293,13 +299,24 @@ def dungeon(C, L, gear, wpn, talents, bonus=None, verbose=False, strike=None, ca
         prep = run(req(rot0, bonus, 1), 'prepare')['player']
         bm, M = (prep.get('mana') or {}).get('base', 0.0), (prep.get('mana') or {}).get('max', 0.0)
         flush = dict(bonus or {}); flush['mana'] = flush.get('mana', 0) + FLUSH
+        seen = {}; it = None if gap == DUNGEON['fights'][0][1] else round(lvl.ITERS * DUNGEON['fights'][0][0] / dur)   # (a long fight evens out by itself: as many seconds fought in all)
         def tier(ids):
-            f = fight(req(drop(rot0, ids), flush)); return (f['dps'] + f['pet'], max(0.0, -f['mana'] / dur))
-        c = cal.setdefault(dur, {})
+            k = tuple(ids)
+            if k not in seen: f = fight(req(drop(rot0, ids), flush, it)); seen[k] = (f['dps'] + f['pet'], max(0.0, -f['mana'] / dur))
+            return seen[k]
+        typ = C.get('typical', {}).get(L, {}).get(dur, {})
+        c = cal.setdefault(dur, {k: v for k, v in typ.items() if k in ('burst', 'order')})   # (dies as at typical health)
         spells = sorted({sid(x) for k in ('priorityList', 'prepullActions') for x in rot0.get(k, []) if spell_cost(sid(x), bm) > 0}) if M > 0 else []
         if spells and 'drops' not in c:
-            drops, tiers = [], [tier([])]
-            left = list(spells)
+            drops, tiers, left = ([], [], []) if 'order' in c else ([], [tier([])], list(spells))
+            if 'order' in c:   # (which spell goes next hardly changes with the gear: typical gear's order; how many do is this set's own, looked for from typical gear's on)
+                drops = list(c['order']); lo, hi = max(0, min(typ['pair']) - 1), min(len(drops), max(typ['pair']) + 1)
+                tiers = {i: tier(drops[:i]) for i in range(lo, hi + 1)}
+                while True:
+                    a, b = best_pair(dur, M, tiers)
+                    if lo and lo in (a, b): lo -= 1; tiers[lo] = tier(drops[:lo])
+                    elif hi < len(drops) and hi in (a, b): hi += 1; tiers[hi] = tier(drops[:hi])
+                    else: break
             while left:   # leave out next the spell that loses the least damage per mana it saves
                 best = None
                 for s in left:
@@ -309,11 +326,10 @@ def dungeon(C, L, gear, wpn, talents, bonus=None, verbose=False, strike=None, ca
                         if best is None or cost < best[0]: best = (cost, s, t)
                 if best is None: break
                 drops.append(best[1]); tiers.append(best[2]); left.remove(best[1])
-            pairs = [(i, i) for i in range(len(tiers))] + [(i, j) for i in range(len(tiers)) for j in range(len(tiers)) if tiers[i][1] < tiers[j][1] and tiers[i][0] < tiers[j][0]]
-            a, b = max(pairs, key=lambda p: mix(dur, M, tiers[p[0]], tiers[p[1]]))
-            c['drops'], c['pair'] = drops, (a, b)
+            if 'order' not in c: tiers = dict(enumerate(tiers)); a, b = best_pair(dur, M, tiers)
+            c['drops'], c['pair'], c['order'] = drops, (a, b), list(drops)
             if verbose:
-                for k, t in enumerate(tiers): print('    %.0f s tier %d (leaves out %s): dps %.1f, mana %.1f/s%s' % (dur, k, drops[:k], t[0], t[1], ' <' if k in (a, b) else ''))
+                for k, t in sorted(tiers.items()): print('    %.0f s tier %d (leaves out %s): dps %.1f, mana %.1f/s%s' % (dur, k, drops[:k], t[0], t[1], ' <' if k in (a, b) else ''))
         if 'drops' in c:
             a, b = c['pair']; ta = tier(c['drops'][:a]); tb = ta if b == a else tier(c['drops'][:b])
             dps = mix(dur, M, ta, tb)
@@ -326,6 +342,8 @@ def dungeon(C, L, gear, wpn, talents, bonus=None, verbose=False, strike=None, ca
 
 def kph(C, L, gear, wpn, talents, bonus=None, cal=None, verbose=False, strike=None, travel=10.0, wand=0.0):
     if DUNGEON and L >= DUNGEON['from']: return dungeon(C, L, gear, wpn, talents, bonus, verbose, strike, cal)
+    # C['typical'][L] = what this returned for typical gear at this level: whole sets are judged with that gear's chance of a
+    # second mob, so a set with more health or armor dies less often than it does (own calibration = every set dies as often)
     cals = cal if cal else {}
     tot = 0.0
     for gap, wt in MIX.items():
@@ -337,9 +355,10 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
     e = EXP[max(10, min(63, L + gap))]; mobhp = float(e['CreatureHealth'])
     const = consts(C, L, gear, wpn, talents)
     R = lambda dur, it=None: request(C, L, gear, wpn, talents, dur, bonus, it, gap, const, strike)
+    typ = C.get('typical', {}).get(L, {}).get(gap) if cal is None else None
     if cal is None:
-        dur = 20.0
-        for _ in range(2):
+        dur = typ['dur'] if typ else 20.0
+        for _ in range(1 if typ else 2):
             f = fight(R(dur)); dur = max(6.0, min(60.0, round(mobhp / max(1.0, f['dps'] + f['pet']), 1)))
     else: dur = cal['dur']
     f = fight(R(dur))
@@ -356,7 +375,10 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
             order = sorted(val, key=lambda i: -val[i]); ks = list(range(1, len(order) + 1)) or [0]
         Rk = lambda keep: fight(request(dict(C, rot=trim(C['rot'], keep, bm)), L, gear, wpn, talents, dur, bonus, None, gap, const, strike))
         tiers[0] = Rk([])
-        for k in ks: tiers[k] = f if k == len(order) else Rk(order[:k])
+        tier_of = lambda k: f if k == len(order) else Rk(order[:k])
+        # (a whole set is looked at from typical gear's own number of spells on, and from the fewest and the most: further only next to the best one)
+        if typ and typ.get('tier') and len(ks) > 3: ks = [k for k in ks if k in (1, len(order)) or abs(k - min(typ['tier'], len(order))) <= 1]
+        for k in ks: tiers[k] = tier_of(k)
     regen = prep['mana']['regen_per_second_not_casting'] if prep.get('mana') else 0.0
     cregen = prep['mana'].get('regen_per_second_casting', 0.0) if prep.get('mana') else 0.0
     maxm = prep['mana']['max'] if prep.get('mana') else 0.0
@@ -374,11 +396,11 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
     hitters = 1 if C.get('pet_tanks', lambda L: False)(L) else 2
     have = 0.85 * maxh
     # an add on a kill that lasts T seconds: the damage taken before it dies (a longer kill, e.g. wanding, is riskier)
-    p_death = lambda T: (lambda D: 0.5 * (1 + math.erf((D - have) / (0.35 * D * math.sqrt(2)))) if D > 0 else 0.0)(mob * hitters * 2 * T)
-    pdeath = p_death(mobhp / dS)
+    set_before = cal is not None
+    p_dead = lambda T: p_death(mob * hitters * 2 * T * cal['sev'], have)
     if cal is None:
-        cyc = mobhp / dS + travel + 15.0
-        cal = {'dur': dur, 'addc': min(0.5, DEATHS_PER_HOUR * cyc / 3600.0 / pdeath) if pdeath > 1e-9 else 0.0}
+        addc, sev = (typ['addc'], typ['sev']) if typ else danger(mob * hitters * 2 * mobhp / dS, have, mobhp / dS + travel + 15.0, hitters)
+        cal = {'dur': dur, 'addc': addc, 'sev': sev}
     if C.get('ranged'):   # the first casts land while the mob runs at you: no swings for APPROACH seconds
         T0 = mobhp / dS; hS *= max(0.0, T0 - APPROACH) / T0
     if C.get('shadowform') and L >= 40: hS *= 0.85        # Shadowform: 15% less physical damage taken (client spell 15473)
@@ -410,28 +432,36 @@ def kph1(C, L, gear, wpn, talents, bonus, cal, verbose, strike, travel, gap, wan
     # not measured on Forever, and leaving it out leans against the free-shot side)
     hpm = mend_pet_hpm(L) if C['cls'] == 'HUNTER' and C.get('pet_tanks', lambda L: False)(L) else 0.0
     pet_hit = float(e['CreatureAutoAttackDps']) * 0.92 if hpm else 0.0
-    best = None
     fracs = [i / 20.0 for i in range(21)] if tiers else ([0.0, 0.2, 0.4, 0.6] if wand else [0.0])
     if tiers and 'frac' in cal: fracs = [cal['frac']]   # stat variants keep the base fight's tier and mix: a smooth slope
     mains = [(k, x) for k, x in tiers.items() if k] or [(None, f)]
-    for (tk, fm), frac in [(m, fr) for m in mains for fr in fracs]:   # share of the mob's health done while wanding (or tier 0)
-        dS = max(1.0, fm['dps'] + fm['pet']); mS = max(0.0, -fm['mana'] / dur)
-        ts = (1 - frac) * mobhp / dS; tw = frac * mobhp / dW if frac else 0.0
-        T = ts + tw
-        walk = min(travel, TAP_SECONDS)
-        f5 = min(travel, max(0.0, FSR - tw))   # travel seconds still inside the five-second rule after the last mana spell
-        Mk = max(0.0, mS * ts + mW * tw + (pet_hit * T / hpm if hpm else 0.0) + shield_mana
-                 - cregen * f5 - regen * (travel - f5) - tap * max(0.0, walk - f5))
-        Hk = max(0.0, hS * T - absorb - hpr * travel)                                   # per kill
-        n = min(maxm / Mk if Mk > 0 else 50.0, 0.6 * maxh / Hk if Hk > 0 else 50.0, 50.0)
-        n = max(1.0, n)
-        rest = rest_time(n * Mk, n * Hk, d, fo, tap, max(0.0, TAP_SECONDS - travel), heal) / n + REST_STOP / n
-        death = cal['addc'] * p_death(T) * DEATH_COST
-        k = 3600.0 / (T + travel + rest + death)
-        if best is None or k > best[0]: best = (k, frac, T, Mk, Hk, rest, n, death, tk, fm)
+    # typical gear: the danger is set again for the kill time it chose (finishing with a wand or free shots takes longer)
+    more = lambda: next((k for k in (best[8] - 1, best[8] + 1) if 1 <= k <= len(order) and k not in tiers), None) if tiers and typ and best[8] else None
+    for again in range(20 if tiers and typ else 1 if typ or set_before else 4):
+        if again and typ:
+            k = more()
+            if k is None: break
+            tiers[k] = tier_of(k); mains = [(k, x) for k, x in tiers.items() if k]
+        elif again: cal['addc'], cal['sev'] = danger(mob * hitters * 2 * best[2], have, best[2] + travel + best[5], hitters)
+        best = None
+        for (tk, fm), frac in [(m, fr) for m in mains for fr in fracs]:   # share of the mob's health done while wanding (or tier 0)
+            dS = max(1.0, fm['dps'] + fm['pet']); mS = max(0.0, -fm['mana'] / dur)
+            ts = (1 - frac) * mobhp / dS; tw = frac * mobhp / dW if frac else 0.0
+            T = ts + tw
+            walk = min(travel, TAP_SECONDS)
+            f5 = min(travel, max(0.0, FSR - tw))   # travel seconds still inside the five-second rule after the last mana spell
+            Mk = max(0.0, mS * ts + mW * tw + (pet_hit * T / hpm if hpm else 0.0) + shield_mana
+                     - cregen * f5 - regen * (travel - f5) - tap * max(0.0, walk - f5))
+            Hk = max(0.0, hS * T - absorb - hpr * travel)                                   # per kill
+            n = min(maxm / Mk if Mk > 0 else 50.0, 0.6 * maxh / Hk if Hk > 0 else 50.0, 50.0)
+            n = max(1.0, n)
+            rest = rest_time(n * Mk, n * Hk, d, fo, tap, max(0.0, TAP_SECONDS - travel), heal) / n + REST_STOP / n
+            death = cal['addc'] * p_dead(T) * DEATH_COST
+            k = 3600.0 / (T + travel + rest + death)
+            if best is None or k > best[0]: best = (k, frac, T, Mk, Hk, rest, n, death, tk, fm)
     k, frac, T, Mk, Hk, rest, n, death, tk, fm = best
     if tiers and 'tier' not in cal: cal.update(frac=frac, tier=tk, order=order)
-    pdeath = p_death(T)
+    pdeath = p_dead(T)
     if verbose:
         if tiers: print('    keeps %d of %d mana spells: %s' % (tk, len(order), order[:tk]))
         print(('  L%d%+d dps %.1f pet %.1f ' + ('free shots' if tiers else 'wand') + ' %.0f%% | kill %.1fs mana/kill %.0f hp/kill %.0f rest %.1fs (%.1f kills/stop) death %.1fs (p %.2f) -> %.1f kills/h')

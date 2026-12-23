@@ -3,7 +3,7 @@
 import os
 import json, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import lvl, gen
+import lvl, gen, classes
 from kit import kit, DB, SEL, CLASS_ID, KEYMAP, _score, eff, wand_dps
 from run_class import talents_at, smooth, LEVELS, FIRST
 
@@ -35,7 +35,7 @@ def wscore(x, W, oh=False):
 
 def weapons(C, L, rank=3):
     """Typical weapons: rank-th best quest/dungeon weapon of each allowed kind; best set of 2H / MH+OH / MH+shield."""
-    cid = CLASS_ID[C['cls']]; w = SEL[C['cls']][C['spec']]['b']; W = next((st for up, st in w if L <= up), w[-1][1])
+    C = classes.at(C, L); cid = CLASS_ID[C['cls']]; w = SEL[C['cls']][C['spec']]['b']; W = next((st for up, st in w if L <= up), w[-1][1])
     wp = set(DB['wprof'].get(str(cid)) or [])
     pool = [x for x in DB['items'] if L - 10 <= eff(x) <= L and any(s['t'] in ('q', 'd') for s in x['src'])
             and not (x.get('cm') and not (x['cm'] >> (cid - 1)) & 1)]
@@ -135,4 +135,10 @@ def run(C):
         t0 = time.time()
         w, i = weights_at(C, L); b.append([up, w]); info[L] = i
         print('   L%d %.0fs' % (L, time.time() - t0), flush=True)
+    # typical gear with a two-hander measures no off hand: as much of the main hand's worth as at the nearest level that did
+    # (left out, the smoothing read it as 0; hands.py sets it from whole sets)
+    if 'dual' in C['wsets']:
+        got = [(i, w['ohDps'] / w['dps']) for i, (_, w) in enumerate(b) if w.get('ohDps') and w.get('dps')]
+        for i, (_, w) in enumerate(b):
+            if 'ohDps' not in w and w.get('dps'): w['ohDps'] = round(w['dps'] * (min(got, key=lambda g: abs(g[0] - i))[1] if got else 0.42), 3)
     return {'source': 'own-sim', 'b': smooth(b)}, info

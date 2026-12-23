@@ -68,16 +68,16 @@ ok(sane.check(one(), one(str=-1.0)), 'sane.py lets a negative Strength weight th
 
 # 5. hunters don't spend mana that slows their leveling (5 Dec): the sim keeps only the mana shots with the best damage per
 #    mana and may do any share of a kill with free shots (auto shot, pet), paying Mend Pet mana for what the pet takes.
-#    Below level 30 that makes mana stats nearly worthless: Spirit and mp5 under 15% of Agility (they were 2-3x Agility
-#    when the sim fired every shot on every mob; the five-second rule made walking regen smaller, so Beast Mastery mp5
-#    at 25-29 rose from 9.8% to 10.1% of Agility, a real change, still 20x under the old bug), and Intellect too, except Marksmanship, whose Careful Aim talent turns
-#    Intellect into ranged attack power.
+#    So below level 30 Spirit and mp5 stay under Agility (they were 2-3x Agility when the sim fired every shot on every
+#    mob) and Intellect next to nothing, except Marksmanship, whose Careful Aim talent turns Intellect into ranged attack
+#    power. Until 23 Dec Spirit and mp5 were held under 15% of Agility: measured on whole sets at 20 to 24, both sides, they
+#    are worth half of it (+0.7 to +1.0% faster, better on all 30 lists).
 for s in ('marksmanship', 'beastmastery', 'survival'):
     for up, st in W['HUNTER'][s]['b']:
         if 20 <= up <= 29:
             agi = st.get('agi', 1)
-            for k in ('spi', 'manargn') + (() if s == 'marksmanship' else ('int',)):
-                ok(st.get(k, 0) < 0.15 * agi, 'Hunter %s up to %d: %s %.2f vs Agility %.2f (mana shots slow leveling)' % (s, up, k, st.get(k, 0), agi))
+            for k, m in (('spi', 0.81), ('manargn', 0.81)) + (() if s == 'marksmanship' else (('int', 0.15),)):
+                ok(st.get(k, 0) < m * agi, 'Hunter %s up to %d: %s %.2f vs Agility %.2f (mana shots slow leveling)' % (s, up, k, st.get(k, 0), agi))
 ok(json.load(open(os.path.join(HERE, 'own_weights.json')))['meta'].get('commit', '')[:7] not in ('27573ac',),
    'weights come from engine 27573ac, which gives hunters, paladins, druids and warlocks the old Spirit mana rule (EV-0253)')
 
@@ -146,6 +146,32 @@ ok(set(re.findall(r'git push (.+)', wf)) == {'origin --delete own-weights/update
    'own-weights.yml: may push only the branch own-weights/update')
 ok(re.findall(r'git add (\S+)', wf) == ['"$f"'] and 'f=scripts/own-weights/own_weights.json' in wf,
    'own-weights.yml: keeps the weights file alone (the release builds the rest)')
+
+# 12. two weapons (23 Dec): the sim gave warriors and hunters below 20 a second weapon, which no trainer teaches them yet, and
+#     a bracket measured with a two-hander had no off-hand weight, which the smoothing read as 0 (Marksmanship 25-29: 0.48).
+#     hands.py then sets it from whole sets.
+from boss import at
+for c, lv in (('WARRIOR', 20), ('HUNTER', 20), ('ROGUE', 10)):
+    for ws in (['dual'], ['2h', 'dual']):
+        C = dict(cls=c, wsets=ws)
+        ok('dual' not in at(C, lv - 1)['wsets'] and at(C, lv - 1)['wsets'] and at(C, lv) is C, '%s: Dual Wield is taught at %d' % (c, lv))
+    for s in W[c]:
+        if not any('ohDps' in st for _, st in W[c][s]['b']): continue
+        for up, st in W[c][s]['b']:
+            if up >= lv and st.get('dps'):
+                q = st.get('ohDps', 0) / st['dps']
+                ok(0.02 < q < 1.0, '%s %s up to %d: an off-hand weapon counts %.2f of a main hand' % (c, s, up, q))
+
+# 13. hunters (23 Dec, live since 5 Dec): "+18 Attack Power" on gear is ranged attack power too (the game's equip spells state
+#     both), but the probes raise the two apart, so it counted 0.3 to 1.7 instead of 1 to 2.7, and nothing at 60. And a hunter
+#     with a pet stays at range: the sim's rotation ran in and out for melee swings, so a melee weapon's damage counted a third
+#     of the bow's (at 20 a harpoon for its damage came before a staff that levels 2% faster)
+for s in W['HUNTER']:
+    for up, st in W['HUNTER'][s]['b']:
+        ok(st.get('atkpwr', 0) >= st['rgdatkpwr'] + 0.99 * st.get('str', 0), 'HUNTER %s up to %d: attack power on gear %.2f, but the bow\'s half alone is worth %.2f' % (s, up, st.get('atkpwr', 0), st['rgdatkpwr']))
+        if s != 'survivalmelee' and up >= 10:
+            ok(0 < st.get('dps', 0) <= 0.02 * st['rangedDps'], 'HUNTER %s up to %d: melee weapon damage %.2f vs ranged %.2f (a hunter with a pet stays at range)' % (s, up, st.get('dps', 0), st['rangedDps']))
+            ok(not st.get('speed'), 'HUNTER %s up to %d: a melee weapon at range has no swing speed that counts' % (s, up))
 
 for b in bad: print('FAIL', b)
 print('stat weight checks: %d failed' % len(bad))
