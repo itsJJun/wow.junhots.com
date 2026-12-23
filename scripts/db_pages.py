@@ -343,6 +343,10 @@ def main():
             b = by_item.get(r['it'])
             if b and b.get('reagents'): r['r'] = [[int(a), int(c)] for a, c in b['reagents']]
             else: del RECIPES[sp]
+    # what a recipe needs and how many it makes: the game's newest tables (scripts/recipe_mats.py; Blizzard changes them)
+    MATS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data/recipe-mats.json'), encoding='utf-8'))
+    for sp, r in RECIPES.items():
+        if str(sp) in MATS['mats']: r['r'] = [list(a) for a in MATS['mats'][str(sp)]]; r['cnt'] = MATS['made'].get(str(sp), 1)
     MADE = collections.defaultdict(list)    # item -> recipes that make it
     REAG = collections.defaultdict(list)    # item -> recipes that use it
     TEACH = {}                              # recipe item -> recipe spell

@@ -2415,6 +2415,11 @@ print(json.dumps([
     // a cooldown is the game's own on every page (23 Dec: the Alchemy route said to make Transmute: Iron to Gold 187 times; it works once an hour)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_cd.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n'), cds = Object.values(L.profs || {}).flatMap(q => q.recipes).filter(r => r.cd).length;
       g.status === 0 && cds > 10 ? ok('recipeskill', '/profession-leveling/', `cooldowns: the game's own on every page, and the planner leaves those ${cds} crafts out`) : fail('recipeskill', '/profession-leveling/', `cooldowns: ${few[few.length - 1]}, such as ${few[0]} (${cds} in the planner's data)`); }
+    // what a craft needs is the game's own on every page (23 Dec: Blizzard made 217 recipes cheaper in December, every page still counted the old
+    // materials: Flask of the Titans said 30 Gromsblood, it takes 20; Smelt Bronze makes 2 bars, not 1). Wrong ones: python3 scripts/recipe_mats.py
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'recipe_mats.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      const T = JSON.parse(fs.readFileSync(path.join(__dirname, 'data/recipe-mats.json'), 'utf8')), n = Object.keys(T.mats).length, flask = Object.fromEntries(T.mats[17635] || []);
+      g.status === 0 && n > 2100 && flask[8846] === 20 && T.made[2659] === 2 ? ok('recipeskill', '/recipe/', `materials: the game's own numbers on every page, for ${n} recipes`) : fail('recipeskill', '/recipe/', `materials: ${few[few.length - 1]}, such as ${few[0]}`); }
     // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
     const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
     if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');
