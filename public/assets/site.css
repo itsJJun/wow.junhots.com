@@ -1025,7 +1025,8 @@ html.ws-site .ws-utabs { max-width: none; }
 /* one item, quest or recipe: the small way back sits over the title at 20 px, link and search at the right end; the title stays */
 html.ws-site .hq > .hq-crumb:has(+ .hq-one) { height: 22px; min-height: 0; margin: -22px 0 0; }
 html.ws-site .hq-one { grid-template-columns: 54px minmax(0, 1fr) auto; --fg: var(--rg, 0px); } html.ws-site .hq-crumb + .hq-one { margin-top: calc(0px - var(--rg, 0px)); } html.ws-site .hq-one .hq-acts { display: flex; align-items: center; gap: 20px; } html.ws-site .hq-one .hq-share { margin: 0; align-self: center; white-space: nowrap; } html.ws-site .hq-one .hq-find { box-sizing: border-box; width: 260px; height: 36px; margin: 0; }
-html.ws-site .hq-one .ws-pl { color: var(--hink); }
+html.ws-site .hq-one .ws-pl { color: var(--hink); white-space: normal; } html.ws-site .hq-one h1 { white-space: normal; overflow: visible; text-wrap: balance; }   /* a long name takes a second line, never "Sulfuras, Hand of ..." */
+@media (max-width: 1180px) { html.ws-site .hq-one .hq-find { display: none; } }   /* the name needs the room; the search on the left finds the same */
 html.ws-site input[type="range"] { margin: 0; } .ws-br { flex: 1 0 100%; height: 0; }
 /* the guides' level bar: steppers, tabs and their picked look are the same parts on all ten guides */
 html.ws-site :is(.cg-step, .stepper) { box-sizing: border-box; height: 36px; border: 1px solid var(--line2); border-radius: 6px; } html.ws-site :is(.cg-step, .stepper) > :is(button, input) { height: 100%; }
