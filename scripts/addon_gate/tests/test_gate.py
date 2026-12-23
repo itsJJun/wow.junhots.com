@@ -1152,6 +1152,55 @@ def stop_cases(root):
     return bad
 
 
+# All our addons at a first login (board 23 Dec): jj Pets 0.2.32's minimap button came to lie on jj Travel's, and jj
+# Travel's card over the Guide's window. Each addon alone is fine; only the set shows it.
+FL_WIN = ('local f = CreateFrame("Frame", "{n}Win", UIParent); f:SetSize(200, 100); f:SetPoint("LEFT", UIParent, "LEFT", {x}, 0)\n'
+          'local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal"); t:SetPoint("CENTER"); t:SetText("{n}")\n')
+FL_BTN = ('local b = CreateFrame("Button", "{n}MinimapButton", Minimap); b:SetSize(31, 31); b:SetPoint("CENTER", Minimap, "CENTER", {x}, 0)\n'
+          'local i = b:CreateTexture(nil, "ARTWORK"); i:SetTexture("Interface\\\\Icons\\\\INV_Misc_Note_01"); i:SetAllPoints(b)\n')
+FL_LOGIN = 'local e = CreateFrame("Frame"); e:RegisterEvent("PLAYER_LOGIN"); e:SetScript("OnEvent", function() {body} end)\n'
+
+
+def first_login_cases(root):
+    say = lambda n, t='hello': FL_LOGIN.format(body=' '.join(f'print("{t} {i}");' for i in range(n)))
+    # (name, addon A = the one under test, its partner B, known faults, want in errors or None)
+    cases = [
+        ('fl_over', FL_WIN.format(n='JunhotsFlA', x=100), FL_WIN.format(n='JunhotsFlB', x=250), '', 'JunhotsFlAWin JunhotsFlBWin lie over each other'),
+        ('fl_beside', FL_WIN.format(n='JunhotsFlA', x=100), FL_WIN.format(n='JunhotsFlB', x=310), '', None),
+        ('fl_buttons', FL_BTN.format(n='JunhotsFlA', x=80), FL_BTN.format(n='JunhotsFlB', x=95), '', 'share one spot on the minimap'),
+        ('fl_buttons_ok', FL_BTN.format(n='JunhotsFlA', x=80), FL_BTN.format(n='JunhotsFlB', x=-80), '', None),
+        ('fl_chat', say(1), say(2), '', '3 lines'),
+        ('fl_chat_ok', say(1), say(1), '', None),
+        ('fl_sound', FL_LOGIN.format(body='PlaySound(850)'), '', '', 'sound by itself'),
+        ('fl_known', FL_WIN.format(n='JunhotsFlA', x=100), FL_WIN.format(n='JunhotsFlB', x=250), 'JunhotsFlAWin JunhotsFlBWin | JunhotsFlB | 1.1', None),
+        ('fl_known_due', FL_WIN.format(n='JunhotsFlA', x=100), FL_WIN.format(n='JunhotsFlB', x=250), 'JunhotsFlAWin JunhotsFlBWin | JunhotsFlB | 1',
+         'it was to be gone by JunhotsFlB 1'),
+    ]
+    bad = 0
+    for name, a, b, known, want in cases:
+        sd = os.path.join(root, name)
+        os.makedirs(sd)
+        d = make(sd, 'JunhotsFlA', {'Core.lua': a})
+        make(sd, 'JunhotsFlB', {'Core.lua': b})
+        kf = os.path.join(root, name + '-known.txt')
+        with open(kf, 'w') as f:
+            f.write('# faults their owner knows of\n' + known + '\n')
+        out = os.path.join(root, name + '.json')
+        p = subprocess.run([sys.executable, GATE, d, '--json', out, '--set', sd], capture_output=True, text=True,
+                           env=dict(os.environ, JUNHOTS_FIRST_LOGIN_KNOWN=kf))
+        try:
+            r = json.load(open(out))
+        except Exception:
+            print(f'FAIL {name}: gate crashed\n{p.stdout}\n{p.stderr}')
+            bad += 1
+            continue
+        errs = '\n'.join(r['errors'])
+        ok = r['pass'] if want is None else (not r['pass'] and want in errs)
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' (want {want or "a pass"})\n{p.stdout}'))
+        bad += not ok
+    return bad
+
+
 def main():
     bad = 0
     with tempfile.TemporaryDirectory() as root:
@@ -1186,7 +1235,8 @@ def main():
         bad += picture_cases(root)
         bad += second_player_cases(root)
         bad += kit_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 6
+        bad += first_login_cases(root)
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 6 + 9
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
