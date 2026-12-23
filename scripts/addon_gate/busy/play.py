@@ -12,6 +12,7 @@ import importlib, json, os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'first_login')]; sys.dont_write_bytecode = True
 import stage as ST
+import fight as FI
 
 # windows that stay on the screen do (SetClampedToScreen), and a window that opens comes in front with all it holds
 CLAMP = '''  if w.__clamp and (w.__parent == nil or type(w.__parent) == "table") then
@@ -104,7 +105,7 @@ def main():
         MO.yesterday(s, play, set_dir, walk, dirs, save_to)
         return
     MO.run(s, play, look, walk)
-    errors = [[str(a), str(k)] for a, k, _ in ST.TG.errors_of(game)]
+    errors = [[str(a), str(k)] for a, k, _ in ST.TG.errors_of(game)] + [['fight', t] for _, t in FI.blocked_of(game)]
     with open(out_file, 'w') as f:
         json.dump({'walk': walk, 'screen': [w, h], 'addons': [os.path.basename(x) for x in dirs], 'moments': moments, 'errors': errors}, f)
     print(f'{walk} {w}x{h}: {len(moments)} moments, {len(errors)} errors')

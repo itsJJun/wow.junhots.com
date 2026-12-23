@@ -183,7 +183,7 @@ G.GetInboxHeaderInfo = function(i) if AT.mail then return nil, nil, "Horde Aucti
 -- a group in a dungeon
 G.IsInGroup = function() return AT.group and true or false end; G.GetNumGroupMembers = function() return AT.group and 5 or 0 end; G.GetNumSubgroupMembers = function() return AT.group and 4 or 0 end
 G.IsInInstance = function() if AT.inst then return true, "party" end return false, "none" end
-G.InCombatLockdown = function() return AT.fight and true or false end; G.UnitAffectingCombat = function() return AT.fight and true or false end
+G.UnitAffectingCombat = function() return AT.fight and true or false end
 local MATE = { party1 = { "Grumlok", "WARRIOR", "Orc" }, party2 = { "Tahuna", "SHAMAN", "Tauren" }, party3 = { "Velsha", "PRIEST", "Troll" }, party4 = { "Mordrin", "ROGUE", "Undead" } }
 do local ue, un, uc, ur, ug, up, uf = G.UnitExists, G.UnitName, G.UnitClass, G.UnitRace, G.UnitGUID, G.UnitIsPlayer, G.UnitFactionGroup
   G.UnitExists = function(u) if MATE[u] then return AT.group and true or false end return ue(u) end

@@ -618,6 +618,50 @@ def stale_cases(root):
     return bad
 
 
+FIGHTS = {
+    # a fight locks a secure button and the window it hangs on (23 Dec, jj Market's item card: the window could not be closed)
+    'JunhotsFight_window_locked': ({'Core.lua': '''
+local w = CreateFrame("Frame", "GateFightWindow", UIParent); w:SetSize(200, 100); w:SetPoint("CENTER")
+local card = CreateFrame("Frame", nil, w); card:SetAllPoints()
+local b = CreateFrame("Button", "GateFightButton", UIParent, "SecureActionButtonTemplate"); b:SetSize(80, 20); b:SetPoint("BOTTOM", card, "BOTTOM")
+local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_TARGET_CHANGED")
+f:SetScript("OnEvent", function() w:SetShown(not w:IsShown()) end)'''}, 'on GateFightWindow in a fight (which the secure button GateFightButton sits in'),
+    'JunhotsFight_made_in_it': ({'Core.lua': '''
+local b
+SLASH_GATEFIGHT1 = "/gatefight"
+local f = CreateFrame("Frame"); f:RegisterEvent("QUEST_ACCEPTED")
+f:SetScript("OnEvent", function()
+  if b or not UnitAffectingCombat("player") then return end
+  b = CreateFrame("Button", "GateFightLate", UIParent, "SecureActionButtonTemplate"); b:SetAttribute("type", "macro")
+end)'''}, 'SetAttribute() on GateFightLate in a fight (a secure button'),
+    'JunhotsFight_done_right': ({'Core.lua': '''
+local w = CreateFrame("Frame", "GateFightFine", UIParent); w:SetSize(200, 100); w:SetPoint("CENTER")
+local b = CreateFrame("Button", "GateFightFineButton", UIParent, "SecureActionButtonTemplate"); b:SetSize(80, 20)
+local function Place()
+  if InCombatLockdown() then return end
+  b:ClearAllPoints(); b:SetPoint("BOTTOM", w, "BOTTOM"); b:SetShown(w:IsShown())
+end
+local f = CreateFrame("Frame"); f:RegisterEvent("PLAYER_TARGET_CHANGED"); f:RegisterEvent("PLAYER_REGEN_DISABLED"); f:RegisterEvent("PLAYER_REGEN_ENABLED")
+f:SetScript("OnEvent", function(_, e)
+  if e == "PLAYER_REGEN_DISABLED" then b:Hide(); b:ClearAllPoints(); return end   -- the last moment it may be moved
+  if e == "PLAYER_TARGET_CHANGED" then w:SetShown(not w:IsShown()) end
+  Place()
+end)'''}, None),
+}
+
+
+def fight_cases(root):
+    """fight.py: no addon touches a secure button, or the window it hangs on, while the game has them locked"""
+    bad = 0
+    for name, (files, want) in FIGHTS.items():
+        p = subprocess.run([sys.executable, GATE, make(root, name, files)], capture_output=True, text=True)
+        lines = [x for x in p.stdout.split('\n') if 'fight: ' in x or 'fight (' in x]
+        ok = not lines if want is None else p.returncode == 1 and any(want in x for x in lines)
+        print(('ok  ' if ok else 'FAIL') + f' {name}' + ('' if ok else f' {p.stdout[-1500:]} {p.stderr[-500:]}'))
+        bad += not ok
+    return bad
+
+
 def second_player_cases(root):
     """saves/<Addon>.player.lua (jj Guide 0.3.160, 22 Dec: the kept step moved back while the quest log read empty; the
     usual stand-in's log holds no quest of a route, so nothing showed). A small addon in jj Guide's folder name keeps
@@ -1390,6 +1434,7 @@ def main():
                 print(p.stdout)
                 bad += 1
         bad += stale_cases(root)
+        bad += fight_cases(root)
         bad += extract_cases()
         bad += mutrun_cases(root)
         bad += bindheader_cases(root)
@@ -1401,7 +1446,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 1
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 32 + 3 + 2 + 1 + len(FIGHTS)
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 

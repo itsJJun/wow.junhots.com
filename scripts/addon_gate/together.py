@@ -342,7 +342,6 @@ def errors_of(game, name=None, since=0, first=False):
 def walk_and_press(lua, game, names):
     """The world walk, then each addon's slash commands and buttons (as a player would, one addon after another)."""
     import loadtest as LT
-    import clicks
     # (Travel's goal as it was before any button: one of them is "stop the trip", and the check at the end read an empty
     # goal as a break, 22 Dec)
     goal = lua.eval('function(GAME, G) local T = rawget(G, "JunhotsTravel"); if type(T) == "table" and type(T.Goal) == "function" '
@@ -350,6 +349,12 @@ def walk_and_press(lua, game, names):
     goal(game, game.G)
     LT.world(lua, game)
     goal(game, game.G)
+    press(lua, game, names)
+
+
+def press(lua, game, names):
+    """Each addon's slash commands and buttons, then each game window open in turn and every addon's buttons on it."""
+    import clicks
     for n in names:
         game.Explore(n)
     # each game window open in turn, every addon's buttons on it pressed (the map's bar, the merchant's buttons...)
@@ -1257,6 +1262,7 @@ def surface_alone(addon_dir, res):
 
 def check(addon_dir, rep, set_dir=None, svs=(), player=None):
     """gate.py's entry: alone, older, provider side; together when a set is given."""
+    import fight as FI
     name = os.path.basename(os.path.normpath(addon_dir))
     if not is_ours(name):
         return
@@ -1288,12 +1294,15 @@ def check(addon_dir, rep, set_dir=None, svs=(), player=None):
             os.symlink(os.path.abspath(addon_dir), os.path.join(tmp, name))
             full(tmp, rep, res, only=name, svs=svs, player=player)
             stop_on_map(tmp, rep, only=name, svs=svs, player=player)
+            FI.check(rep, [d for n, d in CT.addons_in(tmp).items() if is_ours(n)], name, svs, player)
             from first_login import check as FL
             FL.gate(rep, tmp, name)
             from busy import check as BM
             BM.gate(rep, tmp, name)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+    else:
+        FI.check(rep, [addon_dir], name, svs, player)
 
 
 def refresh(set_dir):
