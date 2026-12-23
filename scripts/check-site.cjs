@@ -4624,7 +4624,7 @@ print(json.dumps([
     // Rares never opens on the other side's own lands (a level 11 Night Elf got Tirisfal Glades); the census says "top level", not "0.0% are higher"
     for (const [race, off] of [[4, /Tirisfal|Durotar|Mulgore|Barrens|Silverpine/], [2, /Elwynn|Dun Morogh|Teldrassil|Darkshore|Westfall|Loch Modan/]]) for (const lv of [6, 11, 16]) {
       await C({ cls: 'HUNTER', race, level: lv }); await g.goto(BASE + 'rares/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => !!document.querySelector('.rr-zsel select option:checked')));
-      const z = await g.evaluate(() => document.querySelector('.rr-zsel select option:checked').textContent); if (off.test(z)) bad.push((race === 4 ? 'Night Elf ' : 'Orc ') + lv + ' opens on ' + z);
+      const z = await g.evaluate(() => document.querySelector('.rr-zsel select option:checked').textContent); if (off.test(z) || (lv === 11 && !(race === 4 ? /^Teldrassil/ : /^Durotar/).test(z)) || (lv === 16 && !(race === 4 ? /^Darkshore/ : /^The Barrens/).test(z))) bad.push((race === 4 ? 'Night Elf ' : 'Orc ') + lv + ' opens on ' + z);
     }
     // Gear upgrades: two one-handers are one card, whichever hand each is in (pairs come up once prices are in: 'Site is live' sees them)
     await g.goto(BASE + 'gear-upgrades/', { waitUntil: 'load' }); await until(g, () => g.evaluate(() => document.querySelectorAll('#toplist .trow').length > 3), 15000);
