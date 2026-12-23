@@ -14,6 +14,7 @@
   var nf = function (n) { return Number(n).toLocaleString('en-US'); };
   // a person past the zone map's edge (the game draws them on the edge: Sebastian Jurgens' oil rig, 13 Dec)
   var offMap = function (u, v) { return u < 0 || u > 100 || v < 0 || v > 100; };
+  var THIN = matchMedia('(max-width: 760px)');   // (quest.css hides the list's Req and XP there)
   var FAC = { H: 'Horde', A: 'Alliance' }, MINI = null, INDEX = null, Q = null, GAME = null, STEPS = [];
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function myFac() { if (GAME && GAME.fac) return GAME.fac; return window.WSNPC && WSNPC.fac ? WSNPC.fac() : null; }
@@ -128,7 +129,7 @@
       '<span class="hq-acts"><button type="button" class="hq-share" data-copy="' + esc(location.origin + qurl(q.id, q.n)) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Copy link</button>' + findBox() + '</span></header>' +
       '<div class="hq-top">' + worldFig() + '<div class="hq-sum">' + summary() + '</div></div>' + tips() +
       '<div class="hq-rule"></div><div class="hq-steps">' + STEPS.map(stepHtml).join('') + '</div><div class="hq-rule"></div>' +
-      rewards() + chain() + text() +
+      rewards() + chain() + twins() + text() +
       '<p class="hq-srcs"><a href="/about/" title="Quest data: Forever\'s own quest list and text, QuestieDB, the Level route. Counts, drop chances: Classic 1.12 data (CMaNGOS), Forever may differ. Flight distances: straight lines from our travel data.">Sources</a> · <button type="button" data-ws-feedback>Something wrong?</button></p>' +
       '</div><div class="hq-menu" role="menu" hidden></div><div class="hq-toast" role="status" hidden></div>';
     root.innerHTML = h;
@@ -308,6 +309,14 @@
     var more = function (n, w) { return n ? '<li class="hq-cmore ' + w + '"><button type="button" data-chall>' + n + (w === 'up' ? ' earlier' : ' later') + ' quest' + (n > 1 ? 's' : '') + '</button></li>' : ''; };
     return '<div class="hq-chainbox">' + head(sub) + '<ol class="hq-chl' + (long ? ' clip' : '') + '" id="hqChain">' + (long ? more(lo, 'up') : '') + li + (long ? more(rows.length - hi, 'down') : '') + '</ol>' +
       (long ? '<button type="button" class="hq-call" data-chall>Show all ' + rows.length + ' quests</button>' : '') + '</div>';
+  }
+  // quests with the same name, zone and side: the list shows those that look the same as one line, so the page says how many
+  // there are and what sets the others apart (23 Dec, scripts/quest_twins.py)
+  function twins() {
+    if (!Q.w) return '';
+    var z = Q.w[0], w = Q.w.slice(1), one = w.length === 1, a = function (r, t) { return '<a href="/quest/' + r[0] + '/' + r[1] + '">' + esc(t) + '</a>'; };
+    return '<p class="hq-twins">There are ' + (w.length + 1) + (z ? '' : Q.f ? ' ' + FAC[Q.f] : '') + ' quests with this name' + (z ? ' in ' + esc(z) : '') + '. ' +
+      (one ? (w[0][2] ? 'The other one: ' + a(w[0], w[0][2]) : a(w[0], 'See the other one')) : 'The others: ' + w.map(function (r) { return a(r, r[2] || 'one more'); }).join(' · ')) + '</p>';
   }
   function text() {
     if (!Q.d) return '';
@@ -781,6 +790,14 @@
       if (F.v === 'm') return drawMine();
       if (F.v) return drawZones();
       var list = rows(), e = eff(), box = document.getElementById('hqList'), plv = e.m.lv;
+      // quests that look the same in every column (and are as far along for you) stand on one line, which says how many they are
+      // (23 Dec: "Onu is Meditating" twice). The numbers above and below the list count quests, so they add up.
+      var at = {}, lines = [], thin = THIN.matches;   // (a phone shows no Req and XP: what differs only there looks the same)
+      list.forEach(function (x) {
+        var k = [x.l, x.lv, x.w, x.f, thin || x.rl, x.k, x.cm, thin || x.xp, GAME && GAME.done.has(x.id) ? 1 : 0, GAME && GAME.log[x.id] ? x.id : 0].join('|');
+        if (at[k]) at[k].m++; else lines.push(at[k] = { x: x, m: 1 });
+      });
+      var sum = function (l) { return l.reduce(function (n, o) { return n + o.m; }, 0); };
       // 16 Dec: the level in the game's quest colour for you (red far above you ... grey), once the site knows your level
       var lvCell = function (x) {
         if (!(x.lv > 0)) return '<td class="num"><span class="hq-any" title="Takes your level">yours</span>';
@@ -793,8 +810,8 @@
         var lg = GAME.log[x.id];
         return '<td class="st">' + (GAME.done.has(x.id) ? '<span class="hq-done" title="You did this quest">' + TICK + '</span>' : lg ? '<span class="hq-lg' + (lg.ready ? ' rd' : '') + '" title="' + (lg.ready ? 'Ready to hand in' : 'In your quest log') + '"></span>' : '') + '</td>';
       };
-      var tags = function (x) {
-        var o = '';
+      var tags = function (x, m) {
+        var o = m > 1 ? '<em class="nq" title="' + m + ' quests with this name: the quest&#39;s page lists the others">' + m + ' quests</em>' : '';
         var on = F.k === 0 ? 0 : F.k;   // (a kind you filter by is no news on every row)
         if (x.k & 1 & ~on) o += '<em class="dn">Dungeon</em>'; if (x.k & 2 & ~on) o += '<em class="rd">Raid</em>'; if (x.k & 8 & ~on) o += '<em>Elite</em>'; if (x.k & 16 & ~on) o += '<em>PvP</em>';
         if (x.cm) LCLS.forEach(function (c, i) { if (x.cm & (1 << i)) o += '<em class="cl" style="--c:' + CCOL[c] + '">' + c + '</em>'; });
@@ -808,11 +825,11 @@
         wsNone(box.lastChild, { q: F.q, n: tq ? INDEX.filter(function (x) { return x.l.indexOf(tq) >= 0; }).length : 0, one: 'quest', many: 'quests', show: go(F.q), all: go('') }); return;
       }
       box.innerHTML = head + '<table><thead><tr>' + (GAME ? '<th class="st"><span class="vh">Status</span></th>' : '') + th('n', 'Quest') + th('w', 'Zone') + th('lv', 'Level', 'num') + th('rl', 'Req', 'num rq') + th('xp', 'XP', 'num xp') + '</tr></thead><tbody>' +
-        list.slice(0, shown).map(function (x) {
-          return '<tr' + (GAME && GAME.done.has(x.id) ? ' class="dn"' : '') + '>' + st(x) + '<td class="nm"><a class="hq-qa" href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' + tags(x) + '</td>' +
+        lines.slice(0, shown).map(function (o) {
+          var x = o.x; return '<tr' + (GAME && GAME.done.has(x.id) ? ' class="dn"' : '') + '>' + st(x) + '<td class="nm"><a class="hq-qa" href="/quest/' + x.id + '/' + x.s + '">' + esc(x.n) + '</a>' + tags(x, o.m) + '</td>' +
             '<td class="zn">' + (x.f ? '<i class="hq-fd ' + x.f + '" title="' + FAC[x.f] + ' only"></i>' : '<i class="hq-fd"></i>') + esc(x.w || '') + '</td>' + lvCell(x) + '</td><td class="num rq">' + x.rl + '</td><td class="num xp">' + (x.xp ? nf(x.xp) : '') + '</td></tr>';
         }).join('') + '</tbody></table>' +
-        (list.length > shown ? '<button type="button" class="hq-more" data-more>Show ' + nf(Math.min(100, list.length - shown)) + ' more <i>of ' + nf(list.length - shown) + '</i></button>' : '');
+        (lines.length > shown ? '<button type="button" class="hq-more" data-more>Show ' + nf(sum(lines.slice(shown, shown + 100))) + ' more <i>of ' + nf(sum(lines.slice(shown))) + '</i></button>' : '');
     }
 
     // Zones by level (4 Dec, after wowf.io's chart): worked out from our own quest data, so Forever's new zones and
@@ -983,6 +1000,7 @@
       else if (b.hasAttribute('data-loadfiles')) { var lf = document.querySelector('[data-ws-files]'); if (lf) lf.click(); }
     });
     listRefresh = function () { if (INDEX) { controls(); draw(); } };
+    THIN.addEventListener('change', function () { if (INDEX && !F.v) draw(); });
     // page jumps (site speed, 6 Dec): the filters and list stay hidden behind one "Loading quests…" line until the data is in
     var loaded = function () { var w = document.querySelector('.hq-loading'); if (w) w.classList.remove('hq-loading'); };
     loadIndex().then(function () { loaded(); controls(); draw(); var fi = document.querySelector('#hqFlt .hq-find input'); if (fi && !matchMedia('(pointer: coarse)').matches) fi.focus(); })
