@@ -881,8 +881,20 @@ print(json.dumps([
       document.querySelectorAll('#hqList tbody tr').forEach(t => { const a = t.querySelector('td.nm a'), c = t.querySelector('td.nm em.cl'), w = t.querySelector('td.zn'); if (!a || !w) return;
         if (c && Math.abs(L(c).left - L(a).left) > 0.6) bad.push(a.textContent + ': class ' + (L(c).left - L(a).left).toFixed(1) + ' px in'); if (c && L(c).top < L(a).bottom - 4) bad.push(a.textContent + ': class over the name');
         const g = document.createRange(); g.selectNodeContents(w.lastChild); [...g.getClientRects()].forEach(q => z.add(Math.round(q.left))); });
-      z.add(Math.round(L(document.querySelector('#hqList th [data-s="w"]')).left)); if (z.size > 1) bad.push('zones start at ' + [...z].join(', ')); return bad; });
-    r.length ? fail('quests', '/quest/ phone', r.slice(0, 5).join('; ')) : ok('quests', '/quest/ phone', 'names, classes and zones each on one line'); await ph.context().close(); }
+      z.add(Math.round(L(document.querySelector('#hqList th [data-s="w"]')).left)); if (z.size > 1) bad.push('zones start at ' + [...z].join(', ')); const k = [...document.querySelectorAll('#hqList tbody tr')].map(t => t.innerText + (t.querySelector('.hq-fd') || {}).className), tw = k.find((x, i) => k.indexOf(x) < i); if (tw) bad.push('twice: ' + tw); return bad; });
+    r.push(...await ph.evaluate(() => [...document.querySelectorAll('#hqList td.nm a')].map(a => { const g = document.createRange(); g.selectNodeContents(a); const t = g.getBoundingClientRect(), c = a.closest('tr').getBoundingClientRect(); return [a.textContent, t.top - c.top, c.bottom - (a.parentNode.lastElementChild === a ? t.bottom : a.parentNode.lastElementChild.getBoundingClientRect().bottom)]; }).filter(x => x[1] < 8 || x[2] < 8).map(x => x[0] + ': its words ' + Math.min(x[1], x[2]).toFixed(1) + ' px from a line')));
+    r.length ? fail('quests', '/quest/ phone', r.slice(0, 5).join('; ')) : ok('quests', '/quest/ phone', 'names, classes and zones each on one line, two-line names with free space, no line twice'); await ph.context().close(); }
+  // quests that look the same are one line that says how many (23 Dec: "Onu is Meditating" twice), the counts add up, and the quest's page names the others
+  { const ph = await newPage(); await ph.goto(BASE + 'quest/?q=onu', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 1), 8000);
+    const at = () => ph.evaluate(() => { const t = [...document.querySelectorAll('#hqList tbody tr')], n = s => +String(s || 0).replace(/\D/g, ''), k = t.map(r => [...r.cells].map(c => c.textContent + ((c.querySelector('.hq-fd') || {}).className || '')).join('|'));
+      return { all: n(document.querySelector('.hq-cnt b').textContent), here: t.reduce((s, r) => s + n((r.querySelector('em.nq') || {}).textContent || 1), 0), more: n((document.querySelector('.hq-more i') || {}).textContent), twice: k.filter((x, i) => k.indexOf(x) < i) }; });
+    const a = await at(), onu = await ph.evaluate(() => [...document.querySelectorAll('#hqList tbody tr')].filter(r => /^Onu is Meditating/.test(r.querySelector('td.nm').textContent)).map(r => r.querySelector('td.nm').textContent));
+    await ph.goto(BASE + 'quest/?', { waitUntil: 'load' }); await ph.evaluate(() => { try { localStorage.removeItem('wf-quests'); } catch (e) {} }); await until(ph, () => ph.evaluate(() => document.querySelectorAll('#hqList tbody tr').length > 90), 8000);
+    const b = await at(); await ph.goto(BASE + 'quest/960/', { waitUntil: 'load' }); await until(ph, () => ph.evaluate(() => !!document.querySelector('.hq-twins')), 8000); const w = await ph.evaluate(() => (document.querySelector('.hq-twins') || {}).textContent);
+    const bad = []; if (onu.join() !== 'Onu is Meditating2 quests') bad.push('Onu is Meditating: ' + onu.join(', ')); [a, b].forEach(x => { if (x.twice.length) bad.push('twice: ' + x.twice[0]); if (x.here + x.more !== x.all) bad.push(x.here + ' here + ' + x.more + ' more, but ' + x.all + ' quests'); });
+    if (!/^There are 2 quests with this name in Darkshore\. The other one: after The Twilight Camp$/.test(w || '')) bad.push('/quest/960/ says ' + w);
+    const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'quest_twins.py'), '--check'], { encoding: 'utf8' }); if (g.status) bad.push((g.stdout + g.stderr).trim().split('\n').pop());
+    bad.length ? fail('quests', 'one line per quest', bad.join('; ')) : ok('quests', 'one line per quest', `${b.here} here + ${b.more} more = ${b.all}; the page of one names the other`); await ph.context().close(); }
   {
     // quest names and stories with the word "test" are real quests (5 Dec: The Test of Skulls had no page, so the Horde Onyxia
     // attunement split in two; 77 quests such as Tiger Mastery lost their story): the data must keep them
@@ -5204,6 +5216,10 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   // ---- narrow: beside the open side menu on a small laptop or a tablet on its side nothing passes the edge (23 Dec, board: Talent planner
   // 41 px too wide at 900; Recipes lost its profit at 1024) ----
   console.log('narrow: every page fits at 900, 960 and 1024 px, beside the open menu, and on the smallest phone (320 px)');
+  { const p = await newPage(), bad = []; await p.goto(BASE + 'quest/', { waitUntil: 'load' });   // the footer: Twitch, YouTube and Twitter never stand on a row of their own (23 Dec, 1280 px)
+    for (const w of [1024, 1200, 1260, 1280, 1300, 1366, 1440]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(80);
+      const t = await p.evaluate(() => [...document.querySelectorAll('.ws-foot a[href="https://junhots.com"], .ws-foot .ws-social')].map(e => Math.round(e.getBoundingClientRect().top))); if (t.length !== 2 || Math.abs(t[0] - t[1]) > 1) bad.push(w + ' px: ' + t); }
+    bad.length ? fail('narrow', 'footer', bad.join('; ')) : ok('narrow', 'footer', 'its links stand together at 7 widths'); await p.context().close(); }
   {
     const P = ['', 'auction-house/', 'census/', 'class-spells/', 'demon-trainer/', 'dungeons/', 'enchant-macros/', 'enchants/', 'farm-finder/', 'gathering-map/', 'gear-upgrades/', 'hunter-pets/', 'item/', 'item/?v=best', 'item/13468', 'level-route/', 'mat-timing/', 'profession-leveling/', 'quest/', 'rares/', 'recipe/', 'recipe/2385', 'sell-spare-mats/', 'tailoring-finder/', 'talent-planner/', 'vendor-flips/', 'waylaid-crates/', 'world-map/', 'warlock-guide/', 'updates/', 'setup/', 'about/', 'downloads/'], q = P.slice(), bad = [];
     await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const p = q.shift();

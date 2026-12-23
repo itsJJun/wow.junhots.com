@@ -286,6 +286,7 @@ a.hq-dtag { text-decoration: none !important; }
 .hq-tbl td.nm em { font-style: normal; font-size: 11px; font-weight: 600; margin-left: 7px; padding: 1px 5px; border-radius: 3px; color: var(--hquiet); border: 1px solid var(--hrule); white-space: nowrap; }
 .hq-tbl td.nm em.dn { color: var(--hdun); border-color: #b48cf066; } .hq-tbl td.nm em.rd { color: #ff9a4d; border-color: #ff9a4d55; }
 .hq-tbl td.nm em.cl { color: color-mix(in srgb, var(--c) 85%, var(--hbody)); border-color: transparent; padding: 1px 0; margin-left: 8px; font-weight: 500; }
+.hq-tbl td.nm em.nq { border: 0; padding: 1px 0; margin-left: 8px; font-weight: 400; }
 .hq-tbl td.zn { color: var(--hbody); } .hq-tbl td.zn .hq-fd { margin-right: 7px; vertical-align: 1px; }
 .hq-tbl .st { width: 18px; padding-right: 0; } .hq-tbl .st .hq-done svg { width: 14px; height: 14px; }
 .hq-tbl tr.dn td.nm a { color: var(--hquiet); }
@@ -303,6 +304,7 @@ a.hq-dtag { text-decoration: none !important; }
   .hq-tbl td.nm em { display: inline-block; margin: 2px 6px 0 0; }
   .hq-tbl td.nm a { display: block; }
   .hq-tbl td.nm em.cl { margin: 1px 8px 0 -1px; }   /* under the name, at its left edge */
+  .hq-tbl td.nm em.nq { margin: 1px 8px 0 0; }
   .hq-tbl td.zn { width: 34%; padding-left: 22px; text-indent: -14px; } .hq-tbl th [data-s="w"] { padding-left: 22px; }   /* a second line starts under the zone's name, not under the dot */
 }
 /* Good to know (quest_tips.py) */
@@ -387,6 +389,8 @@ html.ws-site[data-theme="light"] .hq-zg { --zN: #9a6b2c; --zA: #2f74c0; --zH: #c
 .hq-cneed { position: relative; z-index: 1; font-size: 12px; color: var(--hquiet); }
 .hq-cneed a { color: var(--hbody); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 60%, transparent); text-underline-offset: 3px; }
 .hq-cneed a:hover { color: var(--hink); }
+.hq-twins { margin: 10px 0 0; max-width: 760px; font-size: 13px; line-height: 1.7; color: var(--hquiet); }
+.hq-twins a { color: var(--hbody); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--hbronze) 60%, transparent); text-underline-offset: 3px; } .hq-twins a:hover { color: var(--hink); }
 .hq-chl.clip .hq-crow.far { display: none; }
 .hq-call { justify-self: start; font: 600 12.5px var(--body); color: var(--hbody); background: none; border: 1px solid var(--hrule); border-radius: 4px; padding: 5px 10px; cursor: pointer; transition: color .12s, border-color .12s, transform .06s; }
 .hq-call:hover { color: var(--hink); border-color: var(--hbronze); } .hq-call:active { transform: scale(.97); }
