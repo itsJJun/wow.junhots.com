@@ -983,6 +983,11 @@ print(json.dumps([
       return { n: ps.length, hits, west: x('3') < x('1'), dots, lines, labels: ps.map(p => (p.querySelector('em') || {}).textContent || '').join(' | ') };
     });
     !wm.hits && wm.west && wm.dots.join() === '3' && wm.lines === 1 ? ok('quests', '/quest/1527', `overview map: ${wm.n} pins, no pin or name covers another (${wm.labels}); moved pin 3 has its true-spot dot`) : fail('quests', '/quest/1527', 'overview map: ' + JSON.stringify(wm));
+    // nobody's picture (Muigin): the ring holds the step's own mark, never an empty ring (designer 23 Dec)
+    { await pg.route(/render\.worldofwarcraft\.com/, r => r.abort()); await pg.goto(BASE + 'quest/4142', { waitUntil: 'load' });
+      await until(pg, () => pg.evaluate(() => document.querySelectorAll('.hq-por.sym').length >= 2 && !document.querySelector('img.hq-por')), 10000);
+      const rg = await pg.evaluate(() => ({ marks: [...document.querySelectorAll('.hq-s .hq-por')].map(e => { const i = e.querySelector('img'); return i ? i.getAttribute('src').replace(/^.*\/|\.\w+$/g, '') : 'empty'; }), none: document.querySelectorAll('.hq-por.none').length }));
+      rg.marks.join() === 'hl-quest,hl-turnin' && !rg.none ? ok('quests', '/quest/4142', 'without their pictures the giver\'s ring holds "!" and the other end\'s "?"') : fail('quests', '/quest/4142', 'a ring without a picture: ' + JSON.stringify(rg)); }
     pg.errs.length ? fail('quests', '/quest/', pg.errs.join(' | ')) : ok('quests', '/quest/', 'no script errors');
     await pg.context().close();
   }
@@ -3944,6 +3949,27 @@ print(json.dumps([
     await pg.setViewportSize({ width: 1440, height: 900 });
     const dup = await pg.evaluate(() => { const n = [...document.querySelectorAll('.hd-box .hd-ql')].map(a => a.textContent); return n.length - new Set(n).size; });
     dup === 0 ? ok('items', '/item/4306', 'the same quest at several givers shows once') : fail('items', '/item/4306', dup + ' repeated quest rows');
+    // five small look fixes (designer 23 Dec): a round dot on the price chart, the order of a drop list said, whole lists, a profession in the middle of its icons
+    { const src = fs.readFileSync(path.join(__dirname, '../public/assets/db.js'), 'utf8'), bad = [];
+      if (/preserveAspectRatio="none"[^;]*<circle/.test(src)) bad.push('a circle inside a stretched drawing');
+      for (const w of [1440, 390]) {
+        await pg.setViewportSize({ width: w, height: 900 }); await pg.goto(BASE + 'item/4304', { waitUntil: 'load' }); await until(pg, () => pg.$('.hd-rgs .hd-ri'), 10000);
+        const r = await pg.evaluate(() => { const R = e => e.getBoundingClientRect(), mid = e => (R(e).top + R(e).bottom) / 2, out = [];
+          document.querySelectorAll('.hd-cpt i').forEach(i => { if (Math.abs(R(i).width - R(i).height) > 0.6) out.push('a dot of ' + R(i).width + ' x ' + R(i).height); });
+          const o = document.querySelector('.hd-drop .hd-ord'); if (!o || !/^Elites count half/.test(o.title)) out.push('Dropped by does not say its order');
+          if (innerWidth > 900) document.querySelectorAll('.hd-rg').forEach(g => { const d = mid(g.querySelector('.hd-rgh b')) - mid(g.querySelector('.hd-ri')); if (Math.abs(d) > 1) out.push(g.querySelector('b').textContent + ' stands ' + d.toFixed(1) + ' px beside its icons'); });
+          const n = +(document.querySelector('.hd-rgs').closest('.hd-box').querySelector('h3 span') || {}).textContent, all = [...document.querySelectorAll('.hd-rgh i')].reduce((a, i) => a + +i.textContent, 0), ic = document.querySelectorAll('.hd-rgs .hd-ri').length;
+          if (n !== all || n !== ic) out.push(`Used to make ${n}, its professions ${all}, its icons ${ic}`);
+          const pc = [...document.querySelectorAll('.hd-rows .hd-il ~ .hd-pc')].filter(e => e.offsetWidth).map(e => Math.round(R(e).right)); if (new Set(pc).size > 1) out.push('Comes in: chances not in one column: ' + pc.join());
+          document.querySelectorAll('.hd-ql ~ .hd-rt').forEach(e => { if (e.scrollWidth > e.clientWidth + 1) out.push('cut: ' + e.textContent); });
+          return out; });
+        r.forEach(t => bad.push(w + ' px: ' + t));
+      }
+      await pg.setViewportSize({ width: 1440, height: 900 });
+      // "25 of 26 listed": a list with only a few more rows is whole
+      let few = 0; for (const f of fs.readdirSync(path.join(__dirname, '../public/item/data')).filter(f => /^i\d\d\.json$/.test(f))) for (const x of Object.values(JSON.parse(fs.readFileSync(path.join(__dirname, '../public/item/data', f), 'utf8')))) { const c = x.src || {}; for (const [k, n] of [['d', 'dn'], ['sk', 'skn'], ['v', 'vn']]) if (c[k] && c[k].length >= 15 && c[n] > c[k].length && c[n] - c[k].length < 6) few++; const u = x.use || {}; if (u.r && u.rn !== u.r.length) few++; }
+      if (few) bad.push(few + ' lists leave out only a few rows');
+      bad.length ? fail('items', '/item/4304', bad.slice(0, 6).join('; ')) : ok('items', '/item/4304', 'round chart dot, "easiest first", whole lists, professions beside their first row of icons, chances in one column'); }
     // the Items list: filters in the address, kept after a reload, a name finds the item
     await pg.goto(BASE + 'item/', { waitUntil: 'load' }); await until(pg, async () => await count() > 15000, 15000);
     const all = await count();
@@ -4287,6 +4313,8 @@ print(json.dumps([
   {
     const pg = await newPage();
     await pg.goto(BASE, { waitUntil: 'load' });
+    { const off = await pg.evaluate(() => [...document.querySelectorAll('.ws-start .ws-steps .ws-card')].map(c => { const m = e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return +(m(c.querySelector('span')) - m(c.querySelector('img'))).toFixed(1); }));
+      off.length === 3 && off.every(d => Math.abs(d) <= 1) ? ok('mylevel', '/', 'Start here: words stand in the middle of their icons') : fail('mylevel', '/', 'Start here: words beside the middle of their icons by ' + off.join(', ') + ' px'); }
     await pg.evaluate(() => localStorage.setItem('wf-char', JSON.stringify({ cls: 'WARLOCK', level: 35 })));
     await pg.reload({ waitUntil: 'load' });
     const st = () => pg.evaluate(() => ({ h: ((document.querySelector('.ws-top .ws-h') || {}).textContent || '').trim()   /* the class and level are the title (22 Dec) */, cards: [...document.querySelectorAll('.ws-start .ws-steps .ws-card b')].map(b => b.textContent),

@@ -264,14 +264,16 @@
     var W = 300, H = 74, lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts); if (hi === lo) { hi *= 1.05; lo *= 0.95; }
     var x = function (i) { return (i / (pts.length - 1) * (W - 8) + 4).toFixed(1); }, y = function (v) { return (H - 6 - (v - lo) / (hi - lo) * (H - 14)).toFixed(1); };
     var line = pts.map(function (v, i) { return (i ? 'L' : 'M') + x(i) + ' ' + y(v); }).join(' ');
+    // (the drawing is stretched to the width: the dots stand over it as page elements, so they stay round, 23 Dec)
+    var px = function (v) { return (v / W * 100).toFixed(2) + '%'; }, py = function (v) { return (y(v) / H * 100).toFixed(2) + '%'; }, w = W / pts.length;
     var dots = pts.map(function (v, i) {
-      return '<g class="hd-cpt"><rect x="' + (+x(i) - W / pts.length / 2).toFixed(1) + '" y="0" width="' + (W / pts.length).toFixed(1) + '" height="' + H + '"/><circle cx="' + x(i) + '" cy="' + y(v) + '" r="3"/>' +
-        '<title>' + (i === pts.length - 1 && now ? 'Now' : (pts.length - 1 - i) + (pts.length - 1 - i === 1 ? ' day ago' : ' days ago')) + ': ' + (v / 10000 >= 1 ? (v / 10000).toFixed(2) + 'g' : (v / 100).toFixed(2) + 's') + '</title></g>';
+      var last = i === pts.length - 1, ago = pts.length - 1 - i, l = Math.max(0, +x(i) - w / 2), e = Math.min(W, +x(i) + w / 2);
+      return '<span class="hd-cpt' + (last ? ' now' : '') + '" style="left:' + px(l) + ';width:' + px(e - l) + '" title="' + (last && now ? 'Now' : ago + (ago === 1 ? ' day ago' : ' days ago')) + ': ' + (v / 10000 >= 1 ? (v / 10000).toFixed(2) + 'g' : (v / 100).toFixed(2) + 's') + '">' +
+        '<i style="left:' + ((+x(i) - l) / (e - l) * 100).toFixed(1) + '%;top:' + py(v) + '"></i></span>';
     }).join('');
-    return '<svg class="hd-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-label="Price over the last ' + (pts.length - 1) + ' days">' +
+    return '<div class="hd-cbox"><svg class="hd-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-label="Price over the last ' + (pts.length - 1) + ' days">' +
       '<defs><linearGradient id="hdg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a54c" stop-opacity=".35"/><stop offset="1" stop-color="#e0a54c" stop-opacity="0"/></linearGradient></defs>' +
-      '<path class="hd-ca" d="' + line + ' L' + x(pts.length - 1) + ' ' + H + ' L' + x(0) + ' ' + H + ' Z"/><path class="hd-cl2" d="' + line + '"/>' +
-      '<circle class="hd-cnow" cx="' + x(pts.length - 1) + '" cy="' + y(pts[pts.length - 1]) + '" r="4"/>' + dots + '</svg>' +
+      '<path class="hd-ca" d="' + line + ' L' + x(pts.length - 1) + ' ' + H + ' L' + x(0) + ' ' + H + ' Z"/><path class="hd-cl2" d="' + line + '"/></svg>' + dots + '</div>' +
       '<div class="hd-cax"><span>' + (pts.length - 1) + ' days ago</span><span>low ' + coin(Math.min.apply(null, pts)) + ' · high ' + coin(Math.max.apply(null, pts)) + '</span><span>' + (now ? 'now' : 'today') + '</span></div>';
   }
   function pricePanel(x, P) {
@@ -451,8 +453,8 @@
   }
 
   // ------------------------------------------------------------------ item page
-  function box(title, count, body, more, cls, right) {
-    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
+  function box(title, count, body, more, cls, right, order) {
+    return '<section class="hd-box' + (cls ? ' ' + cls : '') + '"><h3>' + title + (count ? ' <span>' + nf(count) + '</span>' : '') + (order ? '<span class="hd-ord" title="' + order + '">easiest first</span>' : '') + (right ? '<span class="hd-hr">' + right + '</span>' : '') + '</h3>' + body + (more || '') + '</section>';
   }
   function shown(list, n) { return n > list.length ? '<p class="hd-foot">' + list.length + ' of ' + nf(n) + ' listed</p>' : ''; }   // a long list keeps its best rows only
   function costs(v, n) { return '<span title="Less with a better reputation">Costs</span> ' + coin(v, 1) + (n > 1 ? ' <span title="You buy ' + n + ' at once">for ' + n + '</span>' : ''); }   // the vendors' price, at the right end of their head
@@ -464,7 +466,8 @@
   }
   function lvl(t, e) { return t ? '<span class="hd-lvt">' + (e ? '<b>Elite</b> ' : '') + esc(t) + '</span>' : ''; }
   function rowsOf(list, fn, n) {
-    n = n || 6; var h = '<ul class="hd-rows">';
+    n = n || 6; if (list.length === n + 1) n++;   // (one more row takes no more room than "Show 1 more")
+    var h = '<ul class="hd-rows">';
     list.forEach(function (r, i) { h += '<li' + (i >= n ? ' class="hd-x" hidden' : '') + '>' + fn(r) + '</li>'; });
     return h + '</ul>' + (list.length > n ? '<button type="button" class="hd-more" data-more>Show ' + (list.length - n) + ' more</button>' : '');
   }
@@ -506,7 +509,11 @@
     if (s.d) {   // (a world drop with no named monster is said once, in the line above the boxes)
       var body = '';
       body += rowsOf(s.d, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], r[8]); }, s.wd ? 3 : 6);
-      out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, s.wd || s.ds ? '' : shown(s.d, s.dn), 'hd-drop'));
+      // (why the chances do not fall from row to row, where they don't: the order of scripts/db_pages.py `rank`)
+      var why = !s.d.some(function (r, i) { return i && r[7] > s.d[i - 1][7]; }) ? '' :
+        (s.d.some(function (r) { return r[3]; }) ? 'Elites count half: they take longer or need a group. ' : '') +
+        (s.d.some(function (r) { return r[4] && r[5]; }) ? 'A town\'s own people come after the rest. ' : '') + (s.d.some(function (r) { return !r[4]; }) ? 'Monsters without a known place come last.' : '');
+      out.push(box(s.wd ? 'Drops' : 'Dropped by', !s.wd && s.dn > 1 ? s.dn : '', body, s.wd || s.ds ? '' : shown(s.d, s.dn), 'hd-drop', '', why.trim()));
     }
     if (s.sk) out.push(box('Skinned from', s.skn > 1 ? s.skn : '', rowsOf(s.sk, function (r) { return npcName(r) + lvl(r[2], r[3]) + '<span class="hd-rt">' + esc(r[4] || '') + '</span>' + pct(r[7], 1); }), shown(s.sk, s.skn)));
     if (s.o) { var seen = {}, all = !s.on || s.on <= s.o.length; s.o = s.o.filter(function (r) { var k = r[1] + '|' + r[2]; if (seen[k]) return false; seen[k] = 1; return true; }); s.on = all ? s.o.length : 0; }   // (the number = the rows; only the best are kept of a long list: no number then)
@@ -528,12 +535,13 @@
     if (u.r) {
       var by = {}; u.r.forEach(function (r) { (by[r[2]] = by[r[2]] || []).push(r); });
       var tabs = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; });
+      var few = innerWidth < 900 ? 24 : 48;   // icons of one profession at first (thread is in 276 recipes)
       var grid = tabs.map(function (p) {
-        return '<div class="hd-rg"><div class="hd-rgh">' + pic(p) + '<b>' + esc(PROF[p] || p) + '</b><i>' + by[p].length + '</i></div><div class="hd-icons">' + by[p].sort(function (a, b) { return a[3] - b[3]; }).map(function (r) {
-          return '<a class="hd-ri" href="' + rurl(r[0], r[4]) + '">' + ic(r[6], 'hd-ic m') + (r[5] > 1 ? '<em>' + r[5] + '</em>' : '') + '<span class="hd-ritip"><b>' + esc(r[1]) + '</b><i>' + esc(PROF[r[2]] || '') + (r[7] ? ' about ' : ' ') + r[3] + ' · needs ' + r[5] + '</i></span></a>';
-        }).join('') + '</div></div>';
+        return '<div class="hd-rg"><div class="hd-rgh">' + pic(p) + '<b>' + esc(PROF[p] || p) + '</b><i>' + by[p].length + '</i></div><div><div class="hd-icons">' + by[p].sort(function (a, b) { return a[3] - b[3]; }).map(function (r, i) {
+          return '<a class="hd-ri' + (i >= few ? ' hd-x" hidden' : '"') + ' href="' + rurl(r[0], r[4]) + '">' + ic(r[6], 'hd-ic m') + (r[5] > 1 ? '<em>' + r[5] + '</em>' : '') + '<span class="hd-ritip"><b>' + esc(r[1]) + '</b><i>' + esc(PROF[r[2]] || '') + (r[7] ? ' about ' : ' ') + r[3] + ' · needs ' + r[5] + '</i></span></a>';
+        }).join('') + '</div>' + (by[p].length > few ? '<button type="button" class="hd-more" data-more>Show ' + (by[p].length - few) + ' more</button>' : '') + '</div></div>';
       }).join('');
-      out.push(box('Used to make', u.rn > 1 ? u.rn : '', '<div class="hd-rgs">' + grid + '</div>', u.rn > u.r.length ? '<p class="hd-foot">' + u.r.length + ' of ' + u.rn + ' shown</p>' : '', 'hd-wide'));
+      out.push(box('Used to make', u.rn > 1 ? u.rn : '', '<div class="hd-rgs">' + grid + '</div>', '', 'hd-wide'));
     }
     return out;
   }

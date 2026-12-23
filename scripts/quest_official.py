@@ -114,7 +114,7 @@ def item_pages(recs):
     for f in sorted(glob.glob(os.path.join(PUB, 'item/data/i[0-9]*.json'))):
         d = json.load(open(f, encoding='utf-8')); was = json.dumps(d)
         for i, x in d.items():
-            want = rew.get(int(i), [])[:20]; src = x.get('src') or {}
+            want = rew.get(int(i), []); src = x.get('src') or {}
             if {tuple(e) for e in src.get('q') or []} != {tuple(e) for e in want}:
                 if want:
                     if not src: new += 1

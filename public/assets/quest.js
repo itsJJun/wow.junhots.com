@@ -29,7 +29,10 @@
   function disc(n, c) { return '<b class="hq-disc ' + (c || '') + '">' + esc(n) + '</b>'; }
   function hv(label, card, cls) { return '<span class="hq-hv" tabindex="0"><span class="' + (cls || 'hq-it') + '">' + label + '</span><span class="hq-card" role="tooltip">' + card + '</span></span>'; }
   function ic(name, cls) { return name ? '<img class="' + (cls || 'hq-ic') + '" src="' + ICON + esc(name) + '.jpg" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' : '<span class="' + (cls || 'hq-ic') + ' none"></span>'; }
-  function por(d) { return d ? '<img class="hq-por" src="' + NPCPIC + d + '.jpg" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'hq-por none\'}))">' : '<span class="hq-por none"></span>'; }
+  // nobody's picture: the ring holds the step's own mark ("!" gives it, "?" takes it, a skull for a fight), never an empty ring
+  function mark(k) { return '<span class="hq-por sym"><img src="/assets/ui/' + ({ give: 'hl-quest.png', turn: 'hl-turnin.png' }[k] || 'skull.webp') + '" alt=""></span>'; }
+  window.hqMark = function (img) { img.outerHTML = mark(img.dataset.k); };
+  function por(d, k) { return d ? '<img class="hq-por" data-k="' + (k || '') + '" src="' + NPCPIC + d + '.jpg" alt="" loading="lazy" onerror="hqMark(this)">' : mark(k); }
   // a name with a hover card: NPCs the site knows get the site's own card (map, town), other mobs a small card here
   function who(x) {
     if (x.h) return '<span class="hq-hn" data-npc="' + x.id + '" tabindex="0">' + esc(x.n) + '</span>';
@@ -233,7 +236,7 @@
       if (!wv.n) nm = '<span class="hq-q" title="None of our sources (Questie, CMaNGOS, the game files) say who">Not in our data</span>';
       else if (wv.cg) nm = '<span title="From CMaNGOS Classic data: Forever may differ">' + nm + '</span>';
       var sb = x.dun ? 'Inside ' + esc(Q.dn.n) : (x.kind === 'give' ? (isItem ? 'Starts the quest' : 'Gives the quest') : 'Hand it in') + (wv.z ? ' · ' + esc(wv.z) : '') + (wv.x != null && wv.um && offMap(wv.x, wv.y) ? ' · <span class="hq-sea-t">out at sea</span>' : wv.x != null && wv.um ? ' <span class="hq-num"' + (wv.cs ? ' title="Spot from CMaNGOS Classic data: Forever may differ"' : '') + '>' + Math.round(wv.x) + ', ' + Math.round(wv.y) + '</span>' : '');
-      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : wv.d ? por(wv.d) : '<span class="hq-por sym"><img src="/assets/ui/hl-' + (x.kind === 'give' ? 'quest' : 'turnin') + '.png" alt=""></span>') + '<div><h3>' + nm + '</h3><p>' + sb + '</p></div>';
+      top = (isItem ? ic(wv.ic) : wv.k === 'o' ? '<span class="hq-ic sym">✦</span>' : por(wv.d, x.kind === 'give' ? 'give' : 'turn')) + '<div><h3>' + nm + '</h3><p>' + sb + '</p></div>';
       if (wv.x != null && wv.um && offMap(wv.x, wv.y)) facts.push('<span class="hq-q hq-sea">' + (wv.sea ? esc(wv.n + ' ' + wv.sea) : 'Out at sea, past the edge of the ' + esc(wv.z) + ' map') + '</span>');
       facts.push('<span class="hq-pg" data-pg="' + x.n + '"></span>');
       if (x.same) facts.push('<span class="hq-q">Hand it in here too</span>');

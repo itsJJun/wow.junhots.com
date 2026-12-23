@@ -78,6 +78,11 @@ def dropped_report(rows):
     open(os.path.join(REPO, 'scripts/data/dropped-items.json'), 'w').write(
         '{\n"items": [\n' + ',\n'.join(json.dumps(r, ensure_ascii=False) for r in sorted(rows)) + '\n]\n}\n')   # (one per line)
 
+def whole(rows, most):
+    """a long list keeps its best rows; one with only a few more is kept whole (never "25 of 26 listed", 23 Dec)"""
+    return rows if len(rows) <= most + 6 else rows[:most]
+
+
 def slug(s):
     return re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower().replace("'", ''))).strip('-') or 'item'
 
@@ -550,11 +555,11 @@ def main():
             elif len(dl) >= 40:   # many monsters: their usual levels (the middle 80%), for a one-line summary
                 lv = sorted(int(r[2].split('-')[-1]) for r in dl if r[2] and r[2].split('-')[-1].isdigit() and not r[5])
                 if len(lv) >= 20: src['ds'] = [lv[len(lv) // 10], lv[len(lv) * 9 // 10]]
-            if dl: src['d'] = dl[:25]
+            if dl: src['d'] = whole(dl, 25)
             src['dn'] = len(npcs)
         sk = [npc_info(int(n)) + [ch] for n, ch in cl['s'].items()]
         sk = sorted((r for r in sk if r[1]), key=rank)
-        if sk: src['sk'] = sk[:15]; src['skn'] = len(sk)
+        if sk: src['sk'] = whole(sk, 15); src['skn'] = len(sk)
         objs = {int(o): None for o in (q.get('3') or [])}
         for who, ch in cl['o'].items(): objs[int(who)] = ch
         ol = sorted(([*obj_info(o), ch] for o, ch in objs.items()), key=lambda r: -(r[3] or 0))
@@ -562,7 +567,7 @@ def main():
         if ol and 'wd' in src:   # a world drop is in chests everywhere too: name only the real chances
             low = [r for r in ol if (r[3] or 0) < 1]
             if len(low) >= 5: ol = [r for r in ol if (r[3] or 0) >= 1]; src['ow'] = len(low)
-        if ol: src['o'] = ol[:15]; src['on'] = len(ol)
+        if ol: src['o'] = whole(ol, 15); src['on'] = len(ol)
         cont = {int(c): None for c in (q.get('4') or [])}
         for who, ch in cl['i'].items(): cont[int(who)] = ch
         ct = [cardc(c) + [ch] for c, ch in cont.items() if cardc(c)]
@@ -572,18 +577,18 @@ def main():
         vl = [npc_info(v) + [mc] for v, mc in vend.items()]
         vl = [r for r in vl if r[1]]
         if vl:
-            src['v'] = sorted(vl, key=lambda r: (r[5] or 'Z', r[1]))[:20]; src['vn'] = len(vl)
+            src['v'] = whole(sorted(vl, key=lambda r: (r[5] or 'Z', r[1])), 20); src['vn'] = len(vl)
             if h.get('BuyPrice'):
                 x['buy'] = h['BuyPrice']   # for the whole stack he sells at once (vials, water: 5)
                 if h.get('VendorStackCount', 1) > 1: x['bs'] = h['VendorStackCount']
-        if i in QREW: src['q'] = QREW[i][:20]
+        if i in QREW: src['q'] = QREW[i]
         if i in MADE: src['c'] = [rec_link(sp) for sp in MADE[i]]
         if i in DLOOT: src['b'] = DLOOT[i][:10]
         if i in DESRC: src |= DESRC[i]
         src |= disenchant_source.said(x)
         if src: x['src'] = src
-        if i in REAG: use['r'] = sorted(([*rec_link(sp), c, (cardc(RECIPES[sp].get('it')) or [0, '', 1, RECIPES[sp].get('ic', '')])[3]] for sp, c in REAG[i]), key=lambda r: (r[2], r[3]))[:60]; use['rn'] = len(REAG[i])
-        if i in QNEED: use['q'] = QNEED[i][:20]
+        if i in REAG: use['r'] = sorted(([*rec_link(sp), c, (cardc(RECIPES[sp].get('it')) or [0, '', 1, RECIPES[sp].get('ic', '')])[3]] for sp, c in REAG[i]), key=lambda r: (r[2], r[3])); use['rn'] = len(REAG[i])
+        if i in QNEED: use['q'] = QNEED[i]
         if i in QSTART: use['sq'] = QSTART[i]
         if i in TEACH: use['t'] = rec_link(TEACH[i])
         if use: x['use'] = use
