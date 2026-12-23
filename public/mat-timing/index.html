@@ -943,7 +943,7 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
     if (hold) { if (!fileIn || !trIn) return; hold = false; document.querySelectorAll('.ws-wait').forEach(e => e.classList.remove('ws-wait')); }
     drawChart(); render();
   };
-  const useTr = () => { TR = RAWN ? { raw: RAWN, hist: DAYS || null } : null; if (TR) MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.vs !== null ? t.vs : null; }); draw(); };
+  const useTr = () => { TR = RAWN ? { raw: RAWN, hist: DAYS || null } : null; if (TR) MKT.live(id => { const t = WSTREND.of(TR.raw, TR.hist, id, 0, true); return t && t.now && t.vs !== null ? t.vs : null; }); draw(); };
   const loadTr = () => {
     if (!window.wsDays || !window.WSTREND || !window.wsHouse) { DAYS = null; trIn = true; draw(); return; }
     const hs = wsHouse.get(), mine = () => hs === wsHouse.get(); RAWN = DAYS = undefined;
@@ -953,7 +953,7 @@ const ICONS = {"2589": "/assets/i/352091a3a20a48.jpg", "2592": "/assets/i/d83e7c
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', loadTr); else setTimeout(loadTr, 0);
   addEventListener('ws-house', loadTr);
   // (a bolt's tag goes by its cloth: a dear bolt beside "Buy now" says to buy the cloth, 22 Dec)
-  function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual', true) + ' ' : '') + (t.vs >= 10 && MKT.mat(id).k === 'buy' ? '<b class="rs">rising soon</b>' : t.vs >= 10 && D.mats[id].of && MKT.mat(id).label === 'Buy now' ? '<b class="rs">buy the cloth</b>' : WSTREND.spark(t.pts, 44, 14)) + '</span>' : ''; }
+  function trend(id) { const t = TR && WSTREND.of(TR.raw, TR.hist, id, 0, true); return t && t.now && t.pts.length > 1 ? '<span class="tr24" title="Price now vs its usual price of the last 7 days, and the usual price of each of the last 14 days">' + (t.vs !== null ? WSTREND.chg(t.vs, 'vs usual', true) + ' ' : '') + (t.vs >= 10 && MKT.mat(id).k === 'buy' ? '<b class="rs">rising soon</b>' : t.vs >= 10 && D.mats[id].of && MKT.mat(id).label === 'Buy now' ? '<b class="rs">buy the cloth</b>' : WSTREND.spark(t.pts, 44, 14)) + '</span>' : ''; }
   function card(id) {
     const s = MKT.mat(id), m = D.mats[id], h = (m.h || []).filter(r => r[1] > 1), last = h[h.length - 1];
     const bar = (lbl, v, cls) => '<span' + (cls ? ' title="The last few days\' pace carried on: a direction, not a forecast"' : '') + '>' + lbl + '</span><span class="b' + (cls ? ' ' + cls : '') + '"><span style="width:' + Math.min(100, v * 100 / 0.6) + '%"></span></span><span>' + MKT.pct(v) + '</span>';

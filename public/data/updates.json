@@ -2,6 +2,14 @@
   {
     "date": "2026-12-23",
     "kind": "fix",
+    "title": "One cheap stack no longer turns a plan around",
+    "text": "A plan that needs 4,000 Runecloth used to count all of them at the cheapest one's price. Now every page that adds up materials walks up the listings, and counts the usual price for what they don't cover. Price trends and Wait compare usual prices too.",
+    "link": "/profession-leveling/",
+    "linkText": "Open Profession leveling"
+  },
+  {
+    "date": "2026-12-23",
+    "kind": "fix",
     "title": "What a profession really costs, in one line",
     "text": "Profession leveling now says what you spend in all, what you get back by selling, what that makes it cost, and the gold to start with. The numbers add up as you read them.",
     "link": "/profession-leveling/",
