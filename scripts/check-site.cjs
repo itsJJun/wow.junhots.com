@@ -5402,10 +5402,11 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
   // ---- taps: every page fits a 390 px phone, and every control is at least 40 px to tap (12 Dec, board's phone check) ----
   // Inline text links (and buttons drawn as one) are exempt, as are hidden file inputs. A link may reach 40 px with an
   // invisible tap area above and below it. The Level route's step ticks keep their short rows; there the whole row is the tap.
-  console.log('taps: 390 px phone, 40 px taps');
+  console.log('taps: 390 px phone and 820 px tablet, 40 px taps');
   let tapBad = 0;
-  for (const p of list.concat(['quest/166', 'item/19971'])) {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+  const tapQ = [390, 820].flatMap(w => list.concat(['quest/166', 'item/19971', 'recipe/2385']).map(p => [p, w]));   // (820: a tablet held upright, 23 Dec)
+  await Promise.all([0, 1, 2].map(async () => { while (tapQ.length) { const [p, w] = tapQ.shift();
+    const ctx = await browser.newContext({ viewport: { width: w, height: 844 }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
     try { await pg.goto(BASE + p, { waitUntil: 'load', timeout: 20000 }); } catch (e) { fail('taps', '/' + p, 'did not load'); await ctx.close(); continue; }
     await pg.waitForTimeout(1200);
     const r = await pg.evaluate(() => {
@@ -5428,11 +5429,11 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
       }
       return { wide, small: Object.entries(small).slice(0, 5).map(([k, v]) => k + '=' + v) };
     });
-    if (r.wide) { tapBad++; fail('taps', '/' + p, 'wider than a 390 px phone'); }
-    if (r.small.length) { tapBad++; fail('taps', '/' + p, 'taps under 40 px: ' + r.small.join(', ')); }
+    if (r.wide) { tapBad++; fail('taps', '/' + p, 'wider than a ' + w + ' px screen'); }
+    if (r.small.length) { tapBad++; fail('taps', '/' + p + ' @' + w, 'taps under 40 px: ' + r.small.join(', ')); }
     await ctx.close();
-  }
-  if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone with 40 px taps');
+  } }));
+  if (!tapBad) ok('taps', 'every page', 'fits a 390 px phone and an 820 px tablet with 40 px taps');
 
   // ---- tlook: Talent planner polish (12 Dec, wowf.io look check): class icons on the class chips, tree titles in the heading font, 40px taps on a phone ----
   console.log('tlook: talent planner look');

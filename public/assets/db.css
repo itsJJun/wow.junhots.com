@@ -443,7 +443,9 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 .hd-ctag::first-letter { text-transform: uppercase; }
 @media (max-width: 380px) { .hq-tbl td.nm { overflow-wrap: anywhere; } }
 @media (max-width: 359px) { .hq-tbl td.num, .hq-tbl th.num button { padding-inline: 2px; } .hq-tbl .hd-la { gap: 5px; } }   /* the smallest phones */
-@media (max-width: 760px) { #hqList .hd-nsb { display: block; margin-left: 0; padding-inline: 0; } .hd-ns { display: block; margin: 0 0 0 29px; } }
+@media (max-width: 899px) { #hqList .hd-nsb { display: block; margin-left: 0; padding-inline: 0; } }
+@media (min-width: 761px) and (max-width: 899px) { .hd-pbar .hd-pb:not(.all) { line-height: 1.3; } .hd-pbar .hd-pb i { display: block; } }   /* a tablet: every count under its name, not only the long ones */
+@media (max-width: 760px) { .hd-ns { display: block; margin: 0 0 0 29px; } }
 
 /* Items: Sold a day beside the price; a narrow list shows one of the two, sold a day while nothing is picked, else the item level (23 Dec) */
 .hq-tbl td.so { color: var(--hink); }

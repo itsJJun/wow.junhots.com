@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-23",
+    "kind": "fix",
+    "title": "Easier to tap on tablets, Recipes easier to read on phones",
+    "text": "On a tablet every button, box and link is now big enough to tap, as on phones. Recipes on a phone shows where you learn each one in its own column beside the skill, so names have more room. The World map uses short names on a phone, so they no longer run into each other.",
+    "link": "/recipe/",
+    "linkText": "Open Recipes"
+  },
+  {
+    "date": "2026-12-23",
     "title": "Phones: the answer comes before the settings",
     "text": "Open a page on your phone and the first screen already shows what you came for: the best crafts, the cheapest crate, your next stop on the route. The settings fold into one \"Filters\" line that says what is on, and the steps wait behind \"How it works\". Enchants can now count Horde or Alliance customers.",
     "link": "/tailoring-finder/",
