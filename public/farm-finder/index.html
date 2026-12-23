@@ -659,15 +659,16 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
 <div class="wrap ws-wait ws-wait-ah">
 <header class="ws-ph"><span class="ws-crest" aria-hidden="true"><img src="/assets/icons/inv_misc_monsterclaw_04.webp" alt="" width="30" height="30"></span><div><h1>Farm finder</h1><p class="ws-pl wf-lead">Monsters worth killing for gold: what they drop, how often, and what it sells for.</p></div></header>
 
-<ol class="wf-start"><li>Set your level</li><li>Open a monster</li><li>Farm it, sell on the auction house</li></ol>
+<div class="ws-prow"><button type="button" class="ws-how" aria-expanded="false">How it works</button><ol class="wf-start"><li>Set your level</li><li>Open a monster</li><li>Farm it, sell on the auction house</li></ol></div>
 
 <section class="card" id="topSec">
   <p class="wf-answer" id="answer" style="visibility:hidden">&nbsp;</p>
   <div class="bar" id="bar" data-ws-later>
-    <label>Level <input type="number" id="lvA" min="1" max="63"> to <input type="number" id="lvB" min="1" max="63"></label>
-    <label>Zone <select id="zone"><option value="">All zones</option></select></label>
-    <div class="chips" id="chips"></div>
-    <input type="search" id="q" placeholder="Find a monster or item" aria-label="Find a monster or item">
+    <label>Level <input type="number" id="lvA" min="1" max="63" aria-label="Lowest level"> to <input type="number" id="lvB" min="1" max="63" aria-label="Highest level"></label>
+    <button type="button" class="ws-fb" aria-expanded="false" data-none="all zones, every monster"><b>Filters</b><span></span></button>
+    <label>Zone <select id="zone" data-say><option value="">All zones</option></select></label>
+    <div class="chips" id="chips" data-say data-say-first data-say-all></div>
+    <input type="search" id="q" data-say="“{v}”" placeholder="Find a monster or item" aria-label="Find a monster or item">
   </div>
   <div class="status" id="src" style="margin-top:6px"></div>
   <div class="status" id="lootSrc"></div>

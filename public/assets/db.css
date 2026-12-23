@@ -441,4 +441,9 @@ html.ws-site[data-theme="light"] .hd-rcard { border: 1px solid var(--line); bord
 /* a small mark reads as a word, not as code */
 .hd-ctag::first-letter { text-transform: uppercase; }
 @media (max-width: 380px) { .hq-tbl td.nm { overflow-wrap: anywhere; } }
+@media (max-width: 359px) { .hq-tbl td.num, .hq-tbl th.num button { padding-inline: 2px; } .hq-tbl .hd-la { gap: 5px; } }   /* the smallest phones */
 @media (max-width: 760px) { #hqList .hd-nsb { display: block; margin-left: 0; padding-inline: 0; } .hd-ns { display: block; margin: 0 0 0 29px; } }
+
+/* Items: Sold a day beside the price; a narrow list shows one of the two, sold a day while nothing is picked, else the item level (23 Dec) */
+.hq-tbl td.so { color: var(--hink); }
+@media (max-width: 760px) { .hq-tbl table:not(.by-so) :is(td.so, th.so), .hq-tbl table.by-so :is(td.il, th.il) { display: none; } }
