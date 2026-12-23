@@ -257,7 +257,7 @@ function pages() {
     pg.on('pageerror', e => pg.errs.push(e.message.slice(0, 200)));
     // a page's own file that is not there (Level route's upgrade arrow was a 404 for a week, 27 Nov - 4 Dec)
     pg.on('response', r => { const u = r.url(); if (r.status() === 404 && u.startsWith(BASE) && !/\/api\//.test(u)) pg.missing.push(u.slice(BASE.length - 1)); });
-    await pg.addInitScript(() => { window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
+    await pg.addInitScript(() => { window.wsNoPrices = 1; window.__chg = {}; document.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.id) window.__chg[t.id] = (window.__chg[t.id] || 0) + 1; }, true); });
     // the site's own price feeds are not part of these checks
     await pg.route(/\/api\//, r => r.fulfill({ status: 404, body: '' }));
     return pg;
@@ -2347,6 +2347,9 @@ print(json.dumps([
     // what a vendor pays: Blizzard changes it (22 Dec: Flips said to buy Bottled Screams at 50s for a vendor's 2g 50s, which had become 50s). Old ones: python3 scripts/vendor_changes.py
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_changes.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
       g.status === 0 ? ok('recipeskill', '/vendor-flips/', 'what vendors pay: every page has the price since Blizzard\'s last change') : fail('recipeskill', '/vendor-flips/', `${few[few.length - 1]}, such as ${few[0]}`); }
+    // what a vendor asks for ONE: 18 prices were 10% low (read with a reputation discount) and vials, sold by the 5, cost five times too much on recipe pages (22 Dec)
+    { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'vendor_buy.py'), '--check'], { encoding: 'utf8' }), few = String(g.stdout || g.stderr).trim().split('\n');
+      g.status === 0 ? ok('recipeskill', '/recipe/', 'what vendors ask: the same price for one on every page, no discount in it, and item pages say when it is sold by the 5') : fail('recipeskill', '/recipe/', `${few[few.length - 1]}, such as ${few[0]}`); }
     // and the route never crafts what you can't learn yet: a beginner who has the recipe is not told to make a skill 175 potion
     const eng = fs.readFileSync(path.join(ROOT, 'profession-leveling/index.html'), 'utf8').match(/^const ENGINE = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
     if (!eng) fail('recipeskill', '/profession-leveling/', 'could not find the route math in the page');

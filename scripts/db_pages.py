@@ -566,7 +566,9 @@ def main():
         vl = [r for r in vl if r[1]]
         if vl:
             src['v'] = sorted(vl, key=lambda r: (r[5] or 'Z', r[1]))[:20]; src['vn'] = len(vl)
-            if h.get('BuyPrice'): x['buy'] = h['BuyPrice']
+            if h.get('BuyPrice'):
+                x['buy'] = h['BuyPrice']   # for the whole stack he sells at once (vials, water: 5)
+                if h.get('VendorStackCount', 1) > 1: x['bs'] = h['VendorStackCount']
         if i in QREW: src['q'] = QREW[i][:20]
         if i in MADE: src['c'] = [rec_link(sp) for sp in MADE[i]]
         if i in DLOOT: src['b'] = DLOOT[i][:10]
@@ -597,7 +599,7 @@ def main():
         x = items.get(a) or {}
         if not (x.get('src') or {}).get('v'): return 0
         cap = CD['V'].get(str(a))
-        return x.get('buy', 0) if not cap or any(int(mc) == 0 for _, mc in cap) else 0
+        return round(x.get('buy', 0) / x.get('bs', 1), 2) if not cap or any(int(mc) == 0 for _, mc in cap) else 0   # for one
     recs, rindex = {}, {}
     for sp, r in RECIPES.items():
         how = r.get('how') or {}

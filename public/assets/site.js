@@ -501,8 +501,8 @@
   // nothing on a page falls back to them (22 Dec, board: on slow internet Craft finder ranked with November's prices after 8 s):
   // prices(house).p stays open until today's are in. When they can't be had, or take over 20 s, the page says so under its title with
   // a Try again button; an answer that comes later fills the page in by itself, and the site asks again every now and then.
-  // st: 'wait', 'in', 'off' (can't be reached), 'none' (a copy of the site on your own computer has no prices: pages use their own)
-  var PX = {}, pxEye = null, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), PX_WAIT = 20000;
+  // st: 'wait', 'in', 'off' (can't be reached), 'none' (a copy of the site on your own computer has no prices: pages use their own; wsNoPrices = the site checks, on the live site too)
+  var PX = {}, pxEye = null, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || !!window.wsNoPrices, PX_WAIT = 20000;
   function whole(t) {   // a cut answer is no answer
     var head = /^#\d+,\d+(?:,(\d+))?/.exec(t || ''), n = head ? (t.match(/\ni,/g) || []).length : 0;
     return n > 0 && n >= 0.9 * +(head[1] || 0);

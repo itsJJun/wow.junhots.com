@@ -12,7 +12,8 @@ def build():
             s = x.get('src') or {}; v = s.get('v')
             if not v or not x.get('buy'): continue
             side = ''.join(sorted(set(''.join(r[5] or 'AH' for r in v))))
-            out[i] = [x['buy'], 'AH' if (s.get('vn') or 0) > len(v) else side]   # more vendors than the page lists: either side
+            one = x['buy'] / x.get('bs', 1)   # for one (vials are sold by the 5)
+            out[i] = [int(one) if one == int(one) else round(one, 2), 'AH' if (s.get('vn') or 0) > len(v) else side]   # more vendors than the page lists: either side
     return json.dumps(dict(sorted(out.items(), key=lambda e: int(e[0]))), separators=(',', ':'))
 
 if __name__ == '__main__':

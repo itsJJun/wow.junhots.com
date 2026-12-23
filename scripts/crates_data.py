@@ -120,7 +120,7 @@ def main():
             v = q['Npc'].get(str(n), {}); z = v.get('9')
             who.append([v.get('1', 'NPC %d' % n), area.get(str(z), '') if z else '', cap.get(n)])
         unl = [w for w in who if w[2] == 0]
-        buy = int(sparse[i]['BuyPrice'] or 0)
+        buy = int(sparse[i]['BuyPrice'] or 0) // max(1, int(sparse[i]['VendorStackCount'] or 1))   # for one
         if unl and buy: vend[i] = buy
         sold[i] = {'w': [[w[0], w[1]] for w in (unl or who)[:3]], 'n': len(unl or who), 'lim': not unl}
     # Merchant's Favor: CurrencyTypes 3402 (wago.tools db2, same build): name, text, icon file 135725
