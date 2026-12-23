@@ -3925,7 +3925,7 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (R.n0) R.steps.length = R.n0;
     LOGRUN = false;
     tinTicks(); rdTicks(); LKST = {}; LOGKEEP = {}; setLock({}); WORTH = {}; WTRIP = {}; WLATER = {}; ORDER = null; PMN.w = {}; PMN.s = {}; applyHide();
-    var pass = function () { build(); group(); dungeons(); findHere(); };
+    var lrun = false, pass = function () { lrun = LOGRUN; build(); group(); dungeons(); findHere(); };   // (lrun: LOGRUN as the last pass had it)
     if (!PMREC) NFNEW = null;   // (new game files draw up to three times: the order may still be put right in each)
     pass();
     var lk = lkAll = doneQ.size ? locked() : {};
@@ -3976,7 +3976,9 @@ var WI = {"boat": "/assets/i/065ab8af1f72fe.webp", "c_druid": "/assets/i/077a453
     if (NFNEW && NEARF && NEARF.k === NFNEW && Math.abs(NEARF.near - NEARF.route) > 60) { var nfC = function () { return NEARF ? NEARF.kept ? NEARF.near : NEARF.route : Infinity; },
         nfSet = function (v) { try { var m = JSON.parse(ls.get('lr.nearf.' + R.id)); m.m[NFNEW] = v; ls.set('lr.nearf.' + R.id, JSON.stringify(m)); } catch (e) {} },
         nfT = function () { var q = goSeq().filter(function (x) { return x !== skipStop; }), w = snap && snap.where; return { c: nfC(), n: q.length, t: q.length && w && w.cont != null && w.wx != null ? orderSecs(q, [], w, skipStop)[0] : null }; };
-      var nf0 = NEARF.kept, a0 = nfT(); nfSet(!nf0); pass(); var b0 = nfT();
+      // (all of them drawn as the last pass was: its addLogSteps may have set LOGRUN after it, and the other order then had stops this
+      // one didn't. CI 23 Dec, Skyborne Alliance Rogue 38: The Glowing Shard's objective at Ratchet, the slower order kept)
+      LOGRUN = lrun; var nf0 = NEARF.kept, a0 = nfT(); nfSet(!nf0); pass(); var b0 = nfT();
       if (!(a0.t != null && b0.t != null && a0.n === b0.n ? b0.t < a0.t - 60 : b0.c < a0.c - 60)) { nfSet(nf0); pass(); } }
     holdSave(); onWay();
     if (sel) sel = stops[sel.gi] || null;   // stops were rebuilt: same place, new object
