@@ -565,6 +565,8 @@
       out.push(box('Made from', '', rowsOf(s.mk[2], function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), mq ? '<p class="hd-foot">The quest ' + qlink(mq) + ' sends you to a trainer</p>' : '', '', esc(s.mk[0]) + (s.mk[1] ? ' ' + s.mk[1] : '')));
     }
     if (s.cj) out.push(box('Conjured by a mage', '', '<ul class="hd-rows"><li><a class="hd-rl" href="/class-spells/?c=mage&amp;s=' + slugify(s.cj[0]) + '">' + esc(s.cj[0]) + '</a><span class="hd-rt">from mage level ' + s.cj[1] + '</span></li></ul>'));
+    if (s.pt) out.push(box('Made from', '', rowsOf(s.pt, function (r) { return ilink(r) + (r[4] > 1 ? '<span class="hd-rt">×' + r[4] + '</span>' : ''); }, 8), '<p class="hd-foot">Right-click ' + (s.pt.length > 1 ? 'the first one with the other' + (s.pt.length > 2 ? 's' : '') + ' in your bags' : s.pt[0][4] > 1 ? 'one when you have ' + s.pt[0][4] : 'it') + '</p>'));
+    if (s.st) out.push(box('New characters start with it', '', s.st === 1 ? '<ul class="hd-rows"><li><span class="hd-np0">Everyone</span></li></ul>' : rowsOf(s.st, function (r) { return '<span class="hd-np0">' + r[0] + '</span><span class="hd-rt">' + (r[1] ? r[1].join(', ') : 'every race') + '</span>'; }, 9)));
     if (s.wc) out.push(box('Comes from', '', '<ul class="hd-rows"><li><span class="hd-np0">A Waylaid Crate</span><span class="hd-rt">read its label and it turns into one of these</span></li></ul>'));
     return out;
   }
@@ -573,6 +575,7 @@
     if (x.in) out.push(box(/^Sealed .* Writ$/.test(x.n) ? 'Open it: one of these' : 'Open it: has inside', x.inn || (x.in.length > 1 ? x.in.length : ''), rowsOf(x.in, function (r) { return ilink(r) + chance(x.in, r); }), x.inn ? '<p class="hd-foot">' + x.in.length + ' of ' + x.inn + ' listed</p>' : ''));   // (a box's own page, 12 Dec sweep)
     if (u.t) out.push(box('Teaches', '', '<div class="hd-teach">' + pic(u.t[2]) + '<a class="hd-rl" href="' + rurl(u.t[0], u.t[4]) + '">' + esc(u.t[1]) + '</a><span class="hd-rt">' + esc(PROF[u.t[2]] || '') + (u.t[5] ? ' about ' : ' ') + u.t[3] + '</span></div>', '', 'hd-wide'));
     if (u.cr) out.push(box('Fill it with one of these', '', rowsOf(u.cr, function (r) { return ilink(r) + '<span class="hd-rt">×' + r[4] + '</span>'; }), '<p class="hd-foot"><a href="/waylaid-crates/">The cheapest today, and where to hand it in</a></p>'));   // (a material crate)
+    if (u.pt) out.push(box(u.pt.length > 1 ? 'Part of one of these' : 'Part of', '', rowsOf(u.pt, function (r) { return ilink(r); }, 10)));   // (put together by right-clicking: Sulfuras, a Darkmoon deck)
     if (u.sq) out.push(box('Starts a quest', '', '<ul class="hd-rows"><li>' + qlink(u.sq) + '<span class="hd-rt">level ' + (u.sq[3] > 0 ? u.sq[3] : 'any') + '</span></li></ul>'));
     if (u.q) { var uq = sortFac(oneQ(u.q), 5); out.push(box('Needed for quests', uq.length > 1 ? uq.length : '', rowsOf(uq, function (r) { return qdots(r, 5) + qlink(r) + qmany(r) + '<span class="hd-rt">' + (r[4] > 1 ? '×' + r[4] + ' · ' : '') + 'level ' + (r[3] > 0 ? r[3] : 'any') + '</span>'; }))); }
     if (u.r) {
@@ -630,6 +633,8 @@
     if (s.v && !(s.vn <= s.v.length && s.v.every(atFaire))) add(s.vn || 1, (s.vn || 1) > 1 ? 'vendors sell it' : 'A vendor sells it', '/assets/ui/vendor.png', 'hd-get');
     add(s.f ? 1 : 0, 'You can fish it', '/assets/ui/p-fishing.webp', 'hd-get');
     add(s.mk ? 1 : 0, 'Made with ' + (s.mk || [''])[0], '/assets/ui/profession.png', 'hd-get');
+    add(s.pt ? 1 : 0, 'You put it together', '/assets/ui/profession.png', 'hd-get');
+    add(s.st ? 1 : 0, 'New characters start with it', '/assets/ui/hl-quest.png', 'hd-get');
     add(s.cj ? 1 : 0, 'A mage makes it', '/assets/icons/classicon_mage.webp', 'hd-get');
     add(s.de || s.dt ? 1 : 0, 'From disenchanting', '/assets/ui/p-enchanting.webp', 'hd-get');
     add(s.q ? oneQ(s.q).length : 0, s.q && oneQ(s.q).length > 1 ? 'quests give it' : 'Quest reward', '/assets/ui/hl-quest.png', 'hd-get');

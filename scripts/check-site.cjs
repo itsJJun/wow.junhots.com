@@ -4317,6 +4317,12 @@ print(json.dumps([
         await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get')), 8000);
         P[i] = want.test(await pg.evaluate(() => { const t = document.body.textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
       g.status || Object.values(P).includes(false) ? fail('search', '/item/', 'disenchanting: ' + JSON.stringify(P) + ' ' + (g.stdout + g.stderr).trim().slice(0, 200)) : ok('search', '/item/', 'dusts, essences and shards: what you disenchant for them, as Profession leveling counts it'); }
+    // starting gear, Darkmoon decks and what you put together by hand (23 Dec: Sulfuras, Benediction and 50 more had no source; the starting clothes neither)
+    { const P = {};
+      for (const [i, want] of [[17182, /Made from\s*Eye of Sulfuras\s*Sulfuron Hammer\s*Right-click the first one with the other in your bags/], [19228, /Ace of Beasts.*Eight of Beasts\s*Right-click/], [17204, /Part of\s*Sulfuras, Hand of Ragnaros/], [49, /New characters start with it\s*Rogue\s*Dwarf, Gnome, Human, Night Elf/], [2361, /Paladin\s*every race\s*Warrior\s*Tauren/], [21228, /Floating Wreckage\s*Several zones/]]) {
+        await pg.goto(BASE + 'item/' + i + '/', { waitUntil: 'load' }); await until(pg, async () => pg.evaluate(() => !!document.querySelector('#hd-get, #hd-use')), 8000);
+        P[i] = want.test(await pg.evaluate(() => { const t = document.querySelector('.hq.hd').textContent.replace(/\s+/g, ' '), a = t.lastIndexOf('Where to get it'); return a < 0 ? '' : t.slice(a); })); }
+      Object.values(P).every(Boolean) ? ok('search', '/item/', 'starting gear, decks and what you put together say so') : fail('search', '/item/', 'put together or started with: ' + JSON.stringify(P)); }
     // a row under "Dropped by" and "Found in" says where, and no stand-in level (23 Dec: "Hukku, Elite 9999" twice; "Alliance Strongbox" without a place on 550 pages)
     { const g = require('child_process').spawnSync('python3', [path.join(__dirname, 'source_tidy.py'), '--check'], { encoding: 'utf8' }), P = {};
       for (const [i, want, no] of [['item/20607', /Dropped by\s*2\s*Hukku.*52.*Atal'Hakkar.*Mijan.*52/, /9999/], ['item/2589', /Found in/, /Alliance Strongbox|Large Solid Chest/], ['quest/81870', /Alondrius/, /9999/]]) {

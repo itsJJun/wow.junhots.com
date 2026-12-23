@@ -41,7 +41,8 @@ def table(sqlgz, ui, qdb):
         near = sorted(((a - x) ** 2 + (b - y) ** 2, z) for a, b, z in known[mp] if abs(a - x) < 250 and abs(b - y) < 250)[:5]
         c = collections.Counter(z for d, z in near).most_common(1)
         return c[0][0] if c and c[0][1] >= 4 else ''
-    sql = gzip.open(sqlgz, 'rt', encoding='utf-8', errors='replace').read(); out = {}
+    sql = gzip.open(sqlgz, 'rt', encoding='utf-8', errors='replace').read(); out, many = {}, collections.defaultdict(set)
+    name = {'n': {}, 'o': dict(db_cdb._tables(sql, 'gameobject_template', ['entry', 'name']))}
     grp, spot = collections.defaultdict(set), collections.defaultdict(set)
     ty = dict(db_cdb._tables(sql, 'spawn_group', ['Id', 'Type']))
     for g, e in db_cdb._tables(sql, 'spawn_group_entry', ['Id', 'Entry']): grp[ty[g], e].add(g)
@@ -58,8 +59,10 @@ def table(sqlgz, ui, qdb):
         out[key] = {}
         for e in sorted(rows):
             c = collections.Counter(zone(*at[g][1:]) for g in who.get(e, ()) if g in at); c.pop('', None)
-            if c: out[key][e] = c.most_common(1)[0][0] + (' and more' if key == 'o' and len(c) > 1 else '')   # (a school of fish swims off many coasts)
+            if c: out[key][e] = c.most_common(1)[0][0]; many[key, name[key].get(e)] |= set(c)
         if key == 'o':
+            for e in out['o']:   # (a school of fish swims off many coasts, under a number for each)
+                if len(many['o', name['o'].get(e)]) > 1: out['o'][e] = 'Several zones'
             cl = {r[0] for r in db_cdb._tables(sql, 'gameobject_template', ['entry'])}
             out['x'] = [e for e in sorted(rows) if e in cl and not who.get(e) and e not in SCRIPTED]
     return out
@@ -78,7 +81,8 @@ def tidy(s, P):
     if s.get('o'):
         for r in s['o']:
             if not r[2]: r[2] = P['o'].get(str(r[0]), '')
-        left = [r for r in s['o'] if r[2] or r[0] not in P['x']]
+        wide = {(r[1], r[3]) for r in s['o'] if r[2] == 'Several zones'}
+        left = [r for r in s['o'] if (r[2] or r[0] not in P['x']) and (r[2] == 'Several zones' or (r[1], r[3]) not in wide)]
         if len(left) < len(s['o']) and (left or any(k in s for k in ('v', 'd', 'q', 'b', 'c', 'ct', 'sk', 'wd'))):
             on = s.get('on', len(s['o'])) - len(s['o']) + len(left)
             if left: s['o'], s['on'] = left, on
@@ -97,7 +101,7 @@ def main(write):
             if n: bad += n; save(f, d)
             for i, x in d.items() if kind == 'item' else ():   # the list's "found in a chest" mark
                 r = idx['i'].get(i)
-                if r and r[8] & 64 and not {'o', 'f'} & set(x.get('src') or {}): r[8] -= 64; m += 1; bad.append('index ' + i)
+                if r and r[8] & 64 and not {'o', 'f', 'cj', 'st'} & set(x.get('src') or {}): r[8] -= 64; m += 1; bad.append('index ' + i)
         if m: save(ip, idx)
     for f in shards('quest'):
         d = json.load(open(f, encoding='utf-8')); n = 0
