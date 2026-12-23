@@ -31,7 +31,7 @@
       me = me == null ? WSLV.me() : me; lv = +lv; if (!me || !lv) return '';
       var d = lv - me; return d >= 5 ? 'red' : d >= 3 ? 'ora' : d >= -2 ? 'yel' : lv > WSLV.grey(me) ? 'grn' : 'gry';
     },
-    name: { red: 'red: far above you', ora: 'orange: above you', yel: 'yellow: about your level', grn: 'green: easy', gry: 'grey: little or no XP' },
+    name: { red: 'red: far above you', ora: 'orange: above you', yel: 'yellow: about your level', grn: 'green: easy', gry: 'gray: little or no XP' },
     // a level as a coloured span with a short why on hover; plain text when the site doesn't know your level
     span: function (lv, text, me) {
       me = me == null ? WSLV.me() : me; var c = WSLV.col(lv, me);

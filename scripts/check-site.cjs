@@ -47,7 +47,7 @@
 //   cheapstack  20 cheap pieces of a material save no more than those 20: leveling plans, trends, Craft finder's batch, Mat timing (23 Dec, board)
 //   slowprices  prices held back 15 s, or failing once: no November price or ranking on 13 pages, the page says so and fills in (22 Dec, board)
 //   phonefit what opens on a phone fits it (Craft finder's recipe, the shopping list), quest, item and recipe pages line up (22 Dec)
-//   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's levelling numbers in one strip (8 Dec)
+//   looks    item links show the game tooltip, an open card stands out from the cards behind, Who's leveling numbers in one strip (8 Dec)
 //   home     the home page's All tools cards (5 Dec): one per tool in the side menu, each with its fact, no text cut off
 //   wl60     the Warlock guide's level 60 builds (16 Dec): 51 points each on Forever's row rules, a reason per point, same build in the Talent planner
 //   crest    every tool page: its icon in the gold ring by the title, the faded zone art behind it and never over it (5 Dec)
@@ -3857,7 +3857,7 @@ print(json.dumps([
     await until(pg, async () => /Blackrock Depths dungeon/.test(await txt('.hd-mapbox')), 8000);
     { const l = await txt('.hd-learn'), b = await txt('.hd-grid'), m = await txt('.hd-mapbox'), sk = await txt('.hd-skill'), tot = await pg.evaluate(() => [...document.querySelectorAll('.hd-ctot')].map(e => e.textContent).join('|'));
       /Talk to Gloom'rel in Blackrock Depths after the quest The Spectral Chalice, Mining 230/.test(l) && /Taught when you talk to/.test(b) && /Inside the Blackrock Depths dungeon/.test(m)
-        && /230 · no skill-up colours known/.test(sk) && !/230.*230/.test(sk) && !/0\s*c?$/.test(tot.split('|')[0]) && /—/.test(tot)
+        && /230 · no skill-up colors known/.test(sk) && !/230.*230/.test(sk) && !/0\s*c?$/.test(tot.split('|')[0]) && /—/.test(tot)
         ? ok('items', '/recipe/14891', "Smelt Dark Iron: talk to Gloom'rel after the quest and Mining 230, his card, one skill number, no 0c total") : fail('items', '/recipe/14891', [l, m.slice(0, 60), sk, tot].join(' | ')); }
     await pg.goto(BASE + 'recipe/9972', { waitUntil: 'load' }); await until(pg, async () => !!await txt('.hd-learn'), 10000);
     { const l = await txt('.hd-learn'); /Reward from the quest The Mithril Kid/.test(l) && await pg.$('.hd-grid a.hd-ql') ? ok('items', '/recipe/9972', 'Ornate Mithril Breastplate: quest reward, linked') : fail('items', '/recipe/9972', l); }
@@ -4429,7 +4429,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     await pg.context().close();
   }
 
-  // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's levelling tiles in one strip (8 Dec, Jun) ----
+  // ---- looks: item links show the game tooltip, an open card stands out from the cards behind, Who's leveling tiles in one strip (8 Dec, Jun) ----
   console.log('looks: item tooltips, open cards, Who\'s levelling tiles');
   {
     const pg = await newPage();
@@ -4445,7 +4445,7 @@ open(${JSON.stringify(d)} + '/m.bin', 'wb').write(B.bundle('us', 'm', 1796526303
     const cs = await pg.evaluate(() => { const o = document.querySelector('.mc.wf-open'), n = document.querySelector('.mc:not(.wf-open)'); if (!o || !n) return null;
       const a = getComputedStyle(o), b = getComputedStyle(n); return { bi: a.borderImageSource, bg: a.backgroundColor, nbg: b.backgroundColor, bc: a.borderTopColor, nbc: b.borderTopColor }; });
     cs && cs.bi === 'none' && cs.bg !== cs.nbg && cs.bc !== cs.nbc ? ok('looks', '/mat-timing/', 'an open card has its own face and edge') : fail('looks', '/mat-timing/', 'open card blends in: ' + JSON.stringify(cs));
-    // Who's levelling (board review 12 Dec): one strip of 7 on a wide screen, every band from 10 to 60 so the shares add up to 100%
+    // Who's leveling (board review 12 Dec): one strip of 7 on a wide screen, every band from 10 to 60 so the shares add up to 100%
     const tl = await pg.evaluate(() => [...document.querySelectorAll('#tiles .tile')].map((t, i) => ({ top: Math.round(t.getBoundingClientRect().top), k: t.querySelector('.k').textContent, t: (t.querySelector(i === 6 ? '.d' : '.v') || {}).textContent || '' })));
     const pcs = tl.slice(1).map(t => parseFloat(t.t) || 0), sum = Math.round(pcs.reduce((a, b) => a + b, 0));
     tl.length === 7 && new Set(tl.map(t => t.top)).size === 1 && /10.19/.test(tl[1].k) && /60/.test(tl[6].k) && Math.abs(sum - 100) <= 3

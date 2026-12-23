@@ -1303,7 +1303,7 @@ window.WF_SNAPZIP = "/downloads/GearSnapshot.zip";
       (on ? '<span class="lf-sum">' + esc(sm.join(' · ')) + ': <b>' + shown + '</b> of ' + ids.length + ' items</span><button type="button" class="lf-x" data-lfx>Clear</button>' : '') + '</div>' +
       (lfOpen ? '<div class="lf-p" id="lfPanel" role="group" aria-label="Filter loot">' +
         '<b>Show</b><div class="lf-g">' + chip('data-lfw', '', 'All loot', 0, !LF.who) + chip('data-lfw', 'use', $('cls').value + ' can use', 0, LF.who === 'use') + chip('data-lfw', 'up', 'Upgrades for you', 0, LF.who === 'up') + '</div>' +
-        (arm ? '<b>Armour</b><div class="lf-g">' + arm + '</div>' : '') + (slo ? '<b>Slot</b><div class="lf-g">' + slo + '</div>' : '') + (wpn ? '<b>Weapons</b><div class="lf-g">' + wpn + '</div>' : '') +
+        (arm ? '<b>Armor</b><div class="lf-g">' + arm + '</div>' : '') + (slo ? '<b>Slot</b><div class="lf-g">' + slo + '</div>' : '') + (wpn ? '<b>Weapons</b><div class="lf-g">' + wpn + '</div>' : '') +
         (st ? '<b>Stats</b><div class="lf-g">' + st + '</div>' : '') + (rs ? '<b>Resist</b><div class="lf-g">' + rs + '</div>' : '') +
         '<b>Level</b><div class="lf-g lf-lv"><input type="number" min="1" max="60" inputmode="numeric" data-lfl="lo" aria-label="From level" placeholder="1" value="' + (LF.lo || '') + '"> to <input type="number" min="1" max="60" inputmode="numeric" data-lfl="hi" aria-label="To level" placeholder="60" value="' + (LF.hi || '') + '"></div>' +
         '<div class="lf-end"><span><label><input type="checkbox" data-lfa' + (LF.all ? ' checked' : '') + '> Must have every stat picked</label> &nbsp; <label><input type="checkbox" data-lfq' + (LF.q ? ' checked' : '') + '> Fade quest rewards it leaves out</label></span>' +
