@@ -28,10 +28,26 @@ def ours(name):
 
 
 def judge(log):
-    """[(kind, who and what)] of one scene's log."""
-    out, box, btn, chat = [], {}, {}, []
+    """[(kind, who and what)] of one scene's log. What changes at one moment is put in place first and compared then: a
+    window and the button beside it move together, and the log names them in any order."""
+    out, box, btn, chat, moved = [], {}, {}, [], set()
+
+    def compare():
+        for name in moved & set(box):
+            r = box[name]
+            for o, b in box.items():
+                w = min(r[0] + r[2], b[0] + b[2]) - max(r[0], b[0])
+                h = min(r[1] + r[3], b[1] + b[3]) - max(r[1], b[1])
+                if o != name and w > 14 and h > 6 and (ours(o) or ours(name)):   # (14: the empty margin round our windows)
+                    out.append(('over', ' '.join(sorted((o, name)))))
+        moved.clear()
+
+    now = None
     for e in log:
         k, t = e['kind'], e['text']
+        if e['t'] != now:
+            compare()
+            now = e['t']
         m = re.match(r'(\S+) \[(UIParent|minimap)\] (-?\d+),(-?\d+) (\d+)x(\d+)', t)
         if k == 'chat':
             chat.append((e['who'], t))
@@ -48,12 +64,9 @@ def judge(log):
             # (the game's own big windows cover what they cover; a layer over the whole screen is no window)
             if name in ('WorldMapFrame', 'MerchantFrame') or r[2] * r[3] > 0.6 * SCREEN:
                 continue
-            for o, b in box.items():
-                w = min(r[0] + r[2], b[0] + b[2]) - max(r[0], b[0])
-                h = min(r[1] + r[3], b[1] + b[3]) - max(r[1], b[1])
-                if o != name and w > 14 and h > 6 and (ours(o) or ours(name)):   # (14: the empty margin round our windows)
-                    out.append(('over', ' '.join(sorted((o, name)))))
             box[name] = r
+            moved.add(name)
+    compare()
     names = sorted(btn)
     for i, a in enumerate(names):
         for b in names[i + 1:]:   # (where they end up: some move two seconds after login)

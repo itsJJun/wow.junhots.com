@@ -51,7 +51,8 @@ def main():
     def look(name):
         if want and name.split()[0] not in want:
             return
-        moments.append({'name': name, 'boxes': [plain(x) for x in listed(game).values()]})
+        boxes = [plain(x) for x in listed(game).values()]   # (sorted: Lua lists them in any order, a run must say the same twice)
+        moments.append({'name': name, 'boxes': sorted(boxes, key=lambda b: (b['name'], b['l'], b['b'], b['r'], b['t']))})
         if pics:
             do('GAME.OUTLINES(true)')
             ST.PT.shot(game, os.path.join(pics, name.replace(' ', '-') + '.png'), w, h, float(os.environ.get('ZOOM', 1)), sets=set_dir)

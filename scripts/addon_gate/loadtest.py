@@ -276,9 +276,17 @@ function M:SetText(t) self.__text = t end
 function M:GetText() return self.__text end
 function M:GetStringWidth() return #(tostring(self.__text or "")) * 6 end
 function M:GetStringHeight() return 12 end
-function M:GetChildren() return unpack(self.__children) end
-function M:GetNumChildren() return #self.__children end
-function M:GetRegions() return end
+-- what a frame draws (regions) and the frames in it (children) are two lists in the game; an animation is in neither
+local REGION = { FontString = 1, Texture = 1, MaskTexture = 1, Line = 1 }
+local NOFRAME = { AnimationGroup = 1, Animation = 1, Font = 1 }
+local function inside(self, regions)
+  local o = {}
+  for _, c in ipairs(self.__children) do local k = c.__kind; if not NOFRAME[k] and (REGION[k] ~= nil) == regions then o[#o + 1] = c end end
+  return o
+end
+function M:GetChildren() return unpack(inside(self, false)) end
+function M:GetNumChildren() return #inside(self, false) end
+function M:GetRegions() return unpack(inside(self, true)) end
 function M:GetID() return self.__id or 0 end
 function M:SetID(i) self.__id = i end
 function M:SetAttribute(k, v) self.__attr[k] = v end
@@ -321,7 +329,7 @@ function M:GetBlendMode() return "BLEND" end
 function M:GetFontObject() return nil end
 function M:GetSpacing() return 0 end
 function M:GetJustifyH() return "CENTER" end
-function M:GetNumRegions() return 0 end
+function M:GetNumRegions() return #inside(self, true) end
 function M:GetDebugName() return self.__name or "?" end
 local function child(kind) return function(self, name, layer)
   local w = NewWidget(kind, name, self)

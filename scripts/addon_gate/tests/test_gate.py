@@ -184,6 +184,15 @@ f:SetScript("OnEvent", function(_, e) if e == "PLAYER_LOGIN" then LgDB = LgDB or
 '''
 
 CASES = {
+    # 23 Dec: the stand-in had no regions and gave pictures as children, so jj Guide could not see another window's words
+    'frame_parts': ({'Core.lua': '''
+local f = CreateFrame("Frame", nil, UIParent); f:SetSize(50, 20); f:SetPoint("CENTER")
+local t, s, k, a = f:CreateTexture(), f:CreateFontString(nil, "OVERLAY", "GameFontNormal"), CreateFrame("Button", nil, f), f:CreateAnimationGroup()
+s:SetText("Words")
+local r1, r2, r3 = f:GetRegions()
+assert(r1 == t and r2 == s and r3 == nil and f:GetNumRegions() == 2, "regions")
+assert(f:GetChildren() == k and select("#", f:GetChildren()) == 1 and f:GetNumChildren() == 1, "children")
+'''}, None),
     # Guide 0.3.152 (Jun's FrameXML.log 21 Dec): the header named on both bindings
     'bind_header_twice': ({'Core.lua': 'BINDING_HEADER_BIND_HEADER_TWICE = "Two"\n',
                            '_bindings': '<Bindings>\n<Binding name="CLICK BindA:LeftButton" header="BIND_HEADER_TWICE"></Binding>\n'
@@ -1177,7 +1186,14 @@ def first_login_cases(root):
         ('fl_known_due', FL_WIN.format(n='JunhotsFlA', x=160), FL_WIN.format(n='JunhotsFlB', x=310), 'JunhotsFlAWin JunhotsFlBWin | JunhotsFlB | 1',
          'it was to be gone by JunhotsFlB 1'),
     ]
-    bad = 0
+    # a window and the button beside it move at one moment: no overlap in whatever order the log names them (23 Dec: jj Guide)
+    sys.path.insert(0, os.path.dirname(HERE))
+    from first_login.check import judge
+    at = lambda t, kind, name, x: {'t': t, 'who': 'x', 'kind': kind, 'text': f'Junhots{name} [UIParent] {x},100 40x40: '}
+    start, step = [at(0, 'appears', 'Win', 100), at(0, 'appears', 'Btn', 60)], [at(5, 'moves', 'Win', 80), at(5, 'moves', 'Btn', 40)]
+    ok = judge(start + step) == judge(start + step[::-1]) == [] and judge(start + step[:1]) == [('over', 'JunhotsBtn JunhotsWin')]
+    print(('ok  ' if ok else 'FAIL') + ' fl_move_together')
+    bad = int(not ok)
     for name, a, b, known, want in cases:
         sd = os.path.join(root, name)
         os.makedirs(sd)
@@ -1294,7 +1310,7 @@ def main():
         bad += kit_cases(root)
         bad += first_login_cases(root)
         bad += busy_cases(root)
-    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 9 + 12
+    n = len(CASES) + 4 + 16 + 2 + 8 + 14 + 7 + 3 + 5 + 3 + 7 + 10 + 12
     print(f'{n - bad}/{n} gate regression cases pass')
     return 1 if bad else 0
 
