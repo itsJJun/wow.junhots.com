@@ -24,7 +24,7 @@ def cut(a, b):   # the page's own lines from the one starting a to the one befor
 try:
     js_rules = cut('  const { DUAL_WIELD_LEVEL, TRAIN_LEVEL', '  function questOpen(s) {')
     js_score = cut('  const RACIAL = WSGEAR.RACIAL;', '  // for the site check:')
-    js_sfx = cut('  const FULL = { 1: 1, 5: 1, 7: 1, 20: 1 }', '  // Suffix prices')
+    js_sfx = cut('  const itemSuffixes = ', '  // Suffix prices')
 except ValueError as e:
     print('FAIL the Gear upgrades page changed where this check reads its code (%s): update the markers here' % e); sys.exit(1)
 

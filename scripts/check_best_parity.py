@@ -7,6 +7,8 @@ same score and the same source. Fails on any difference, and names it.
      the Gear upgrades page's gear file (scripts/jjgear/build_gear.py), BestData.lua from public/item/data/g.json and
      best.json (scripts/jjgear/build_best.py; both written by scripts/best_gear.py). --fix writes them into the zip, as
      scripts/own-weights/take.sh does when a release takes new weights (so the download never scores with yesterday's weights).
+     And the picks are never older than the item list (board, 22 Dec: the lists were of 5 December, and 98 of 174 outfits had
+     something better): g.json, roll.json, gx.json and best.json are what scripts/best_gear.py makes of today's gear file.
   2. Lists: every class, spec and side has a list on both sides, and every list the sim hasn't picked says it's an
      estimate (best.json "est": the site's list header, jj Gear's line under the class name).
   3. Picks: every class, spec and side at levels 5-60 step 5 with the default From chips, and three other filter sets
@@ -19,7 +21,7 @@ Fix a difference where it comes from (the data or the scoring on one side), neve
   --data-only: steps 1 and 2 (take.sh: --fix --data-only; the site checks run all four)
   OUTFITS=n (environment): n outfits a list in step 4, for a longer look after a change to the kept rows.
   --addon DIR: an addon folder (JunhotsGear) in place of the download: jj Gear's own test suite runs it on its source."""
-import collections, io, json, os, random, subprocess, sys, tempfile, zipfile
+import collections, contextlib, io, json, os, random, subprocess, sys, tempfile, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 PUB = os.path.join(REPO, 'public')
@@ -44,6 +46,15 @@ def build(tmp):
         subprocess.run([py, os.path.join(HERE, 'jjgear', tool)] + args + [os.path.join(tmp, out)], check=True, stdout=subprocess.DEVNULL)
     return {n: open(os.path.join(tmp, n), 'rb').read() for n in ('Data.lua', 'BestData.lua')}
 
+def check_items(tmp):
+    """The items the picks are chosen from = the gear file the Gear upgrades page loads, today's."""
+    import best_gear
+    GDB, d = best_gear.gear_db(), os.path.join(tmp, 'pub')
+    with contextlib.redirect_stdout(io.StringIO()): best_gear.write(GDB, d)
+    old = [n for n in ('g', 'roll', 'gx', 'best') if open(os.path.join(d, 'item/data/%s.json' % n)).read() != open(os.path.join(PUB, 'item/data/%s.json' % n)).read()]
+    if old: fails.append('data: the picks\' items are older than the item list (public/item/data/%s.json): run python3 scripts/best_gear.py' % '.json, '.join(old))
+    else: print("data: the picks are made from today's item list (%d items)" % len(GDB['items']))
+
 def check_data(tmp):
     files, want = zip_files(), build(tmp)
     stale = [n for n in want if files.get('JunhotsGear/' + n) != want[n]]
@@ -63,19 +74,14 @@ def check_data(tmp):
 
 def check_lists():
     W = json.load(open(os.path.join(PUB, 'item/data/w.json')))['W']
-    BJ = json.load(open(os.path.join(PUB, 'item/data/best.json')))
-    n = 0
-    for cls in W:
-        for sp in W[cls]:
-            for side in (1, 2):
-                n += 1
-                if '%s:%s:%d' % (cls, sp, side) not in BJ['T'] and '%s:%s' % (cls, sp) not in BJ['est']:
-                    fails.append('lists: %s %s side %d has no sim list and is not marked as an estimate (best_gear.py EST)' % (cls, sp, side))
-    for k in BJ['est']:
-        c, sp = k.split(':')
-        if any('%s:%d' % (k, s) in BJ['T'] for s in (1, 2)):
-            fails.append('lists: %s has a sim list now, so take it out of best_gear.py EST (its picks are no estimate)' % k)
-    print('lists: %d class, spec and side lists, %d of them estimates' % (n, 2 * len(BJ['est'])))
+    est = json.load(open(os.path.join(PUB, 'item/data/best.json')))['est']
+    all_ = ['%s:%s' % (cls, sp) for cls in W for sp in W[cls]]
+    # (no fight of a tank's or a healer's is measured yet: their picks say so)
+    for k in all_:
+        if k.split(':')[1] in ('protection', 'bear', 'restoration', 'holy', 'discipline', 'survivalmelee') and k not in est: fails.append('lists: %s is not marked as an estimate (best_gear.py EST)' % k)
+    for k in est:
+        if k not in all_: fails.append('lists: %s is marked as an estimate and has no scores' % k)
+    print('lists: %d class and spec lists, %d of them estimates' % (len(all_), len(est)))
     return W
 
 NAME = {'Head': 'head', 'Neck': 'neck', 'Shoulder': 'shoulder', 'Back': 'back', 'Chest': 'chest', 'Wrist': 'wrist', 'Hands': 'hands',
@@ -94,20 +100,18 @@ def worn_cases(W, quick):
     # one in three with a weapon of the list in the other hand, one in four with few sources on (slots with no pick)
     sets = json.load(open(os.path.join(PUB, 'item/data/sets.json')))
     sets = [v[1] for k, v in sorted(sets.items()) if any(b[1] for b in v[2])]
-    best = json.load(open(os.path.join(PUB, 'item/data/best.json')))['T']
-    def hands(c, s, side, L):
-        t = best.get('%s:%s:%d' % (c, s, side))
-        if not t: return []
-        row = list(t['r'][str(t['f'])])
-        for lv in range(t['f'] + 1, max(t['f'], min(t['t'], L)) + 1):
-            for k, v in (t['r'].get(str(lv)) or {}).items(): row[int(k) - 1] = v
-        return [i for i in row[14:16] if i in items]
     wj = json.load(open(os.path.join(PUB, 'item/data/w.json')))
     pool = json.load(open(os.path.join(PUB, 'item/data/g.json')))['i']
     items = {}
     for n in range(100):
         for i, x in json.load(open(os.path.join(PUB, 'item/data/i%02d.json' % n))).items():
             if i in pool and x.get('st') and x.get('inv') in INV and not any(k.startswith('Unique') for t in x.get('tt', []) for k in t[:1]): items[int(i)] = x
+    def hands(c, s, side, L):   # the two best one-handers you could have there, near enough (the list's own, most often)
+        w = next((w for up, w in W[c][s]['b'] if L <= up), W[c][s]['b'][-1][1])
+        def open_(i):
+            return any(k[2] in (0, side) and not (k[3] and not k[3] & (1 << (CID[c] - 1))) and k[1] <= L and k[0] != 'b' for k in pool[str(i)][4])
+        sc = lambda i: sum(v * w.get(k, 0) for k, v in items[i]['st'].items()) + (pool[str(i)][1] or 0) * w.get('dps', 0)
+        return sorted((i for i in items if items[i]['inv'] == 13 and items[i]['s'] in wj['wprof'][str(CID[c])] and (items[i].get('rl') or 0) <= L and open_(i)), key=lambda i: (-sc(i), i))[:2]
     out = []
     for c in W:
         cid = str(CID[c])
@@ -141,6 +145,13 @@ def worn_cases(W, quick):
                         if worn.get(17) == i and rnd.random() < 0.3: worn.pop(16, None)   # (the list's weapon in the off hand, the main hand empty)
                         if 16 in worn and items[worn[16]]['inv'] == 17: worn.pop(17, None)
                     out.append([c, s, side, L, rnd.choice([4, 16, 32, 1]) if rnd.random() < 0.25 else DEFAULT_SRC, '', worn] + ([turn] if turn else []))
+    # (an off hand open to you and no weapon to go with it: it stands alone, a row never keeps a worse one unsaid: 23 Dec)
+    out.append(['MAGE', 'frost', 2, 18, 16, '', {16: 2020, 17: 281318}, 'one hand'])
+    # (two of a set and its third piece in four slots: no row counts the bonus twice; three of it, one of them with a better pick:
+    # a row names a piece: 23 Dec)
+    c = {2: 12059, 3: 22241, 6: 16713, 7: 15065, 8: 12553, 9: 22204, 10: 16712, 11: 18302, 12: 22255, 13: 280060, 14: 19120, 15: 11626, 16: 11684, 17: 18310, 18: 12653}
+    out.append(['ROGUE', 'combat', 2, 60, DEFAULT_SRC, '', c, 'two of a set'])
+    out.append(['ROGUE', 'combat', 2, 60, DEFAULT_SRC, '', dict(c, **{'1': 16707, '5': 287020}), 'three of a set'])
     return out
 
 def compare_worn(site, addon):
@@ -165,6 +176,23 @@ def compare_worn(site, addon):
             if any(abs(p - q) > 0.002 + 1e-4 * abs(q) for p, q in zip(u, v)): bad.append((k, r['name'], r['id'], 'the gain: site', u, 'jj Gear', v))
     if up < n / 10: bad.append(('only %d gains compared' % up,))
     return bad, n, kept
+
+def compare_beside(site, addon):
+    # what no row can count on: the roll beside it, and what a source you switched off has better (WSBEST.beside, ns.Beside)
+    bad, n, seen = [], 0, collections.Counter()
+    for k, rows in site.items():
+        A, B = collections.defaultdict(list), collections.defaultdict(list)
+        for r in rows:
+            for w, f in (('roll', 'sure'), ('more', 'more'), ('alone', 'alone')):
+                if r[f]: A[NAME[r['name']]].append((w, r[f][0], r[f][1], -1e9 if r[f][2] is None else r[f][2], r[f][3], r[f][4]))
+        for r in addon.get(k) or []:
+            for w in ('roll', 'more', 'alone'):
+                if r.get(w): B[GROUP[r['slot']]].append((w,) + tuple(r[w]))
+        for g in sorted(set(A) | set(B)):
+            a, b = sorted(A[g]), sorted(B[g]); n += 1
+            for x in b: seen[x[0]] += 1; seen['pair'] += x[4] != 0
+            if [x[:3] + x[4:] for x in a] != [x[:3] + x[4:] for x in b] or any(abs(x[3] - y[3]) > 0.01 for x, y in zip(a, b)): bad.append((k, g, 'site', a, 'jj Gear', b))
+    return bad, n, seen
 
 def compare(site, addon, places):
     stats, ex = collections.Counter(), collections.defaultdict(list)
@@ -216,6 +244,8 @@ def check_picks(W, tmp):
         fails.append('picks: the site page or jj Gear could not be run (above)'); return
     places = json.load(open(os.path.join(PUB, 'item/data/g.json')))['p']
     got = json.load(open(so))
+    beside = {k[:-7]: v for k, v in got.items() if k.endswith('|beside')}
+    got = {k: v for k, v in got.items() if not k.endswith('|beside')}
     # a slot the sim never tried is filled by score, never left empty: rogues and warriors have a bow, gun or thrown weapon (22 Dec)
     none = [k for k, rows in got.items() if not ':worn' in k and k.split(':')[0] in ('ROGUE', 'WARRIOR') and int(k.split(':')[3]) >= 20 and k.split(':')[4] == str(DEFAULT_SRC)
             and not any(NAME[r['name']] == 'ranged' and r['id'] for r in rows)]
@@ -225,12 +255,29 @@ def check_picks(W, tmp):
     early = [(k, r['id']) for k, rows in got.items() if not ':worn' in k and int(k.split(':')[3]) < dw.get(k.split(':')[0], 99)
              for r in rows if r['name'] == 'Off hand' and inv.get(r['id']) in (13, 22)]
     if early: fails.append('picks: a weapon in the off hand before Dual Wield in %d lists, e.g. %s' % (len(early), early[:3]))
+    # a vendor's item the game gives no required level is on no list before the level of the vendor's zone (best_gear.py vendor_lv):
+    # a level 1 Priest was sent to Gorn One Eye in Felwood (reviewer, 23 Dec)
+    far = {16768: 45, 208424: 10, 276274: 30}   # Furbolg Medicine Pouch (Felwood), Sun Shades (Booty Bay, by boat), Surfer Shoes (the fishing contest's)
+    soon = [(k, r['id']) for k, rows in got.items() if not ':worn' in k for r in rows if int(k.split(':')[3]) < far.get(r['id'], 0)]
+    if soon: fails.append('picks: a vendor far above your level in %d lists, e.g. %s' % (len(soon), soon[:3]))
     ag = json.load(open(ao))
     diff, n, kept = compare_worn(got, ag)
     print('your own gear: %d outfits, %d slots, %d of them yours (%s): %d differ' % (len(own), n, sum(kept.values()), ', '.join('%s %d' % x for x in sorted(kept.items()) if x[1]), len(diff)))
     for d in diff[:12]: print('  ', *d)
     if diff: fails.append('your own gear: %d slots differ between the site and jj Gear' % len(diff))
-    if not all(kept[g] for g in ('finger', 'hands2', 'chest')): fails.append('your own gear: no ring, weapon or chest of yours wins a slot: this step no longer tests them (%s)' % dict(kept))
+    if not all(kept[g] for g in (('finger', 'chest') if quick else ('finger', 'hands2', 'chest'))): fails.append('your own gear: no ring, weapon or chest of yours wins a slot: this step no longer tests them (%s)' % dict(kept))
+    diff, n, seen = compare_beside(beside, ag)
+    print('beside the rows: %d slots with a roll (%d) or better from a source switched off (%d), two together in %d, a set\'s piece better alone in %d: %d differ' % (n, seen['roll'], seen['more'], seen['pair'], seen['alone'], len(diff)))
+    for d in diff[:12]: print('  ', *d)
+    if diff: fails.append('beside the rows: %d slots differ between the site and jj Gear' % len(diff))
+    # no slot says best while something you can get beats it: every item there is, one by one (addon_best.py)
+    beaten = [(k, r['beaten']) for k, rows in ag.items() if ':worn' in k for r in rows or [] if r.get('beaten')]
+    print('nothing better unsaid: %d of %d outfits have a slot with a better item and no word of it' % (len({k for k, _ in beaten}), len(own)))
+    for b in beaten[:12]: print('  ', *b)
+    if beaten: fails.append('nothing better unsaid: %d rows (slot, shown, its gain, better item, its gain)' % len(beaten))
+    if not seen['pair']: fails.append('beside the rows: no one-hander and off hand beats a row together in any case: this step no longer tests them')
+    if not seen['alone']: fails.append("beside the rows: no set's piece better alone in any case: this step no longer tests them")
+    if not (seen['roll'] and seen['more']): fails.append('beside the rows: no roll or no switched-off source in any case: this step no longer tests them')
     stats, ex = compare(got, ag, places)
     bad = stats['different item'] + stats['different score'] + stats['different source'] + stats['no list in jj Gear']
     print('picks: %d cases, %d slots: %d differ (%s)' % (len(cases) - len(own), stats['slots'], bad,
@@ -240,7 +287,7 @@ def check_picks(W, tmp):
     if bad: fails.append('picks: %d differences between the site and jj Gear' % bad)
 
 with tempfile.TemporaryDirectory() as tmp:
-    check_data(tmp)
+    check_items(tmp); check_data(tmp)
     W = check_lists()
     if '--data-only' not in sys.argv and (not fails or '--fix' in sys.argv): check_picks(W, tmp)
 for f in fails: print('FAIL ' + f)

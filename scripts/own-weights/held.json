@@ -1,5 +1,5 @@
 {
- "why": "Brackets held while a sim reading is open (README \"Held brackets\"). Survival (melee) keeps its 5 Dec (#191) values: its Spirit rose with the 784e23b engine and is not checked yet. Combat Rogue 55-59 copies the 54 bracket BY RULE (board, 5 Dec): Agility first for rogues. The sim reads Spirit 1.04x Agility there, a tie inside its travel-time assumption; switch only with measured in-game evidence (rogue leveling logs). Ranged hunters 55-59 are no longer held: their Spirit spike came from counting Spirit's mana regen during the whole walk to the next mob, but it only starts 5 s after the last shot (five-second rule, gen.FSR).",
+ "why": "Brackets held while a sim reading is open (README \"Held brackets\"). Survival (melee) keeps its 5 Dec (#191) values: its Spirit rose with the 784e23b engine and is not checked yet. Combat Rogue 55-59 copies the 54 bracket BY RULE (board, 5 Dec): Agility first for rogues. The sim reads Spirit 1.04x Agility there, a tie inside its travel-time assumption; switch only with measured in-game evidence (rogue leveling logs). Ranged hunters 55-59 are no longer held: their Spirit spike came from counting Spirit's mana regen during the whole walk to the next mob, but it only starts 5 s after the last shot (five-second rule, gen.FSR). 23 Dec: its Stamina and armor come from the new readings (scaled to its Agility): hunters never died in the sim before, so both were 0.",
  "W": {
   "HUNTER": {
    "survivalmelee": {
@@ -21,7 +21,9 @@
        "ohSpeed": -0.09,
        "ohSpeedRef": 2.6,
        "rangedSpeedRef": 2.1,
-       "rgdhitPct": 13.13
+       "rgdhitPct": 13.13,
+       "sta": 0.71,
+       "armor": 0.09
       }
      ],
      [
@@ -43,7 +45,9 @@
        "critPct": 9.38,
        "ohDps": 3.5,
        "speed": 1.93,
-       "rgdhitPct": 10.0
+       "rgdhitPct": 10.0,
+       "sta": 0.39,
+       "armor": 0.03
       }
      ],
      [
@@ -65,7 +69,9 @@
        "critPct": 13.08,
        "ohDps": 3.88,
        "speed": 2.74,
-       "rgdhitPct": 13.73
+       "rgdhitPct": 13.73,
+       "sta": 0.55,
+       "armor": 0.04
       }
      ],
      [
@@ -87,7 +93,9 @@
        "critPct": 16.4,
        "ohDps": 4.12,
        "speed": 3.65,
-       "rgdhitPct": 17.56
+       "rgdhitPct": 17.56,
+       "sta": 0.67,
+       "armor": 0.05
       }
      ],
      [
@@ -109,7 +117,9 @@
        "critPct": 18.92,
        "ohDps": 4.18,
        "speed": 4.35,
-       "rgdhitPct": 18.78
+       "rgdhitPct": 18.78,
+       "sta": 0.72,
+       "armor": 0.05
       }
      ],
      [
@@ -131,7 +141,9 @@
        "critPct": 21.59,
        "ohDps": 4.31,
        "speed": 4.27,
-       "rgdhitPct": 18.05
+       "rgdhitPct": 18.05,
+       "sta": 0.75,
+       "armor": 0.04
       }
      ],
      [
@@ -153,7 +165,9 @@
        "critPct": 24.24,
        "ohDps": 4.4,
        "speed": 4.64,
-       "rgdhitPct": 18.77
+       "rgdhitPct": 18.77,
+       "sta": 0.74,
+       "armor": 0.04
       }
      ],
      [
@@ -175,7 +189,9 @@
        "critPct": 27.19,
        "ohDps": 4.14,
        "speed": 6.34,
-       "rgdhitPct": 20.28
+       "rgdhitPct": 20.28,
+       "sta": 0.73,
+       "armor": 0.04
       }
      ],
      [
@@ -197,7 +213,9 @@
        "critPct": 30.79,
        "ohDps": 4.06,
        "speed": 7.0,
-       "rgdhitPct": 16.82
+       "rgdhitPct": 16.82,
+       "sta": 0.78,
+       "armor": 0.04
       }
      ],
      [
@@ -219,7 +237,9 @@
        "critPct": 34.73,
        "ohDps": 4.38,
        "speed": 6.73,
-       "rgdhitPct": 14.69
+       "rgdhitPct": 14.69,
+       "sta": 0.86,
+       "armor": 0.05
       }
      ],
      [
@@ -241,7 +261,9 @@
        "critPct": 37.59,
        "ohDps": 4.35,
        "speed": 7.63,
-       "rgdhitPct": 22.16
+       "rgdhitPct": 22.16,
+       "sta": 0.89,
+       "armor": 0.05
       }
      ],
      [
@@ -263,7 +285,8 @@
        "ohSpeed": -2.08,
        "ohSpeedRef": 2.4,
        "rangedSpeedRef": 2.8,
-       "rgdhitPct": 31.7
+       "rgdhitPct": 31.7,
+       "sta": 2.27
       }
      ]
     ]

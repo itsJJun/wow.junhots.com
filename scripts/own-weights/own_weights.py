@@ -3,8 +3,9 @@
 upgrades data (W: class -> spec -> {'b': [[up to level, {stat: weight}], ...]}) so the page scores items with our weights."""
 import datetime, glob, json, os, subprocess, sys
 WM = os.path.dirname(os.path.abspath(__file__))
-ENG = os.environ['MSE_ENGINE']
+ENG = os.environ.get('MSE_ENGINE', '')
 WAND = {'MAGE', 'PRIEST', 'WARLOCK'}
+TUNED = os.path.join(WM, 'tuned.json')
 SPEED = {'speed', 'ohSpeed', 'rangedSpeed'}   # weapon speed weights can be below 0 (faster is better)
 
 def aliases(st):
@@ -34,7 +35,17 @@ def collect():
     meta = {'date': datetime.date.today().isoformat(), 'engine': 'MythicSim Forever engine (MIT)', 'commit': commit[:12],
             'build': man.get('client_build', ''),
             'model': 'leveling: kills per hour (damage), dungeon pulls per hour (tanks, healers)'}
-    return {'meta': meta, 'W': hold(W)}
+    if os.path.exists(TUNED): meta['tuned'] = json.load(open(TUNED))['date']
+    return {'meta': meta, 'W': hold(tuned(W))}
+
+def tuned(W):
+    """tuned.json: brackets whose weights were tuned on whole sets of gear in the sim (tune.py, learn.py, tuned.py) stand in
+    the probes' place."""
+    if not os.path.exists(TUNED): return W
+    for cls, specs in json.load(open(TUNED))['W'].items():
+        for spec, t in specs.items():
+            if spec in W.get(cls, {}): W[cls][spec]['b'] = [[up, dict(t[str(up)]['w']) if str(up) in t else st] for up, st in W[cls][spec]['b']]
+    return W
 
 def hold(W):
     """held.json: brackets (up to level from..to) held while a sim reading is open (README): copied from the run's own
@@ -47,6 +58,28 @@ def hold(W):
             keep = dict((up, st) for up, st in (h.get('b') or [])) or {up: dict(st) for up, st in b if up == h.get('copy')}
             src = (lambda up: keep[up]) if h.get('b') else (lambda up: dict(keep[h['copy']]))
             W[cls][spec]['b'] = [[up, src(up) if h['from'] <= up <= h.get('to', 99) else st] for up, st in b]
+    # the two rules check_weights.py keeps (5, 6), also for what the probes read: mana never counts as much as Agility for a
+    # hunter under 30 (it buys a shot now and then), and Spirit never passes Agility for hunters and rogues
+    for cls in ('HUNTER', 'ROGUE'):
+        for spec, x in W.get(cls, {}).items():
+            # "+18 Attack Power" on gear is melee and ranged attack power: the game's equip spells state both (23 Dec; the probes
+            # raise the two apart, and at 60 the melee half is worth nothing to a hunter). Strength is one point of the melee half
+            if cls == 'HUNTER':
+                for up, st in x['b']:
+                    if st.get('rgdatkpwr'): st['atkpwr'] = round(st.get('str', 0) + st['rgdatkpwr'], 3)
+                    # a hunter at range swings neither weapon: their damage counts a hair, so of two plain swords the better one is told
+                    if spec != 'survivalmelee' and st.get('rangedDps') and st.get('dps', 0) < 0.015 * st['rangedDps']:
+                        st['dps'] = round(0.015 * st['rangedDps'], 3)
+                        if up >= 20: st['ohDps'] = round(0.5 * st['dps'], 3)
+            # up to level 9 a monster falls to three or four shots: the probe reads the step from four to three, not what a slower
+            # bow does (30 points per 0.1 s, at 14 it is 3: a grey bow of 2.7 dps beat a green rifle of 5.0). The next bracket's
+            if cls == 'HUNTER' and len(x['b']) > 1 and x['b'][0][0] < 10 and 'rangedSpeed' in x['b'][1][1]: x['b'][0][1]['rangedSpeed'] = x['b'][1][1]['rangedSpeed']
+            for up, st in x['b']:
+                agi = st.get('agi', 0)
+                if cls == 'HUNTER' and 20 <= up <= 29 and spec != 'survivalmelee':
+                    for k, m in (('spi', 0.8), ('manargn', 0.8)) + (() if spec == 'marksmanship' else (('int', 0.14),)):
+                        if st.get(k, 0) > m * agi: st[k] = round(m * agi, 3)
+                if up >= 10 and spec != 'survivalmelee' and st.get('spi', 0) > 0.95 * agi: st['spi'] = round(0.95 * agi, 3)
     return W
 
 if __name__ == '__main__':
