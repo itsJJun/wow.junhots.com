@@ -4260,6 +4260,13 @@ print(json.dumps([
     pg.errs.length ? fail('craft', '/' + p, pg.errs.join(' | ')) : 0;
     await pg.context().close();
   }
+  // ---- profstart: Profession leveling opens on the profession that suits your class until you pick one (23 Dec: always Tailoring, also for a Warrior) ----
+  { const got = {};
+    for (const [c, k] of [['warrior', 'blacksmithing'], ['rogue', 'leatherworking'], ['warlock', 'tailoring'], ['', 'tailoring']]) {
+      const pg = await newPage(); await pg.addInitScript(c => { if (c && !localStorage.getItem('wf-char')) localStorage.setItem('wf-char', JSON.stringify({ cls: c, level: 20 })); }, c);
+      await pg.goto(BASE + 'profession-leveling/', { waitUntil: 'load' }); await until(pg, () => pg.evaluate(() => !!document.querySelector('#profs [aria-pressed="true"]')), 8000);
+      got[c || 'none'] = (await pg.evaluate(() => (document.querySelector('#profs [aria-pressed="true"]') || { dataset: {} }).dataset.p)) === k; await pg.context().close(); }
+    Object.values(got).every(Boolean) ? ok('profstart', '/profession-leveling/', 'opens on the profession that suits your class until you pick one') : fail('profstart', '/profession-leveling/', 'opens on another profession: ' + JSON.stringify(got)); }
   // ---- share: what a link shows when it is shared (23 Dec: 36 days old screenshots, one of an empty page, and words about how the pages worked in November) ----
   console.log('share: every page has its own link picture, 1200 by 630, and words that fit');
   { const { CARDS } = require('./og.cjs'), jpg = f => { const b = fs.readFileSync(f); for (let i = 2; i < b.length;) { const m = b[i + 1], n = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return b.readUInt16BE(i + 7) + 'x' + b.readUInt16BE(i + 5); i += 2 + n; } return ''; };
