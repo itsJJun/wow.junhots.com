@@ -71,7 +71,8 @@ const HOOK = `
     tk: function () { return Object.keys(ticks).filter(function (k) { return ticks[k]; }); },
     // lines you still have to do between two places (route step numbers); 0 = nothing skipped between them
     // (ro: only the route's own lines, not ones added from your log)
-    gap: function (a, b, ro) { var base = -1, n = 0, lg = {}; rows.forEach(function (r) { if (r.k === 'step' && r.i >= R.n0 && r.s.t === 'do' && r.s.lg && !isDone(r)) lg[r.s.q] = 1; }); rows.forEach(function (r) { var v = r.i >= R.n0, x = !v ? (base = r.i) : base + 0.5; if (x >= a && x < b && r.k === 'step' && r.s.t !== 'note' && !isDone(r) && !(ro && v) && !(ro && stepsOf(r).every(function (s) { return s.t === 'do' && lg[s.q]; }))) n++; }); return n; },   // (ro: an objective whose line from your log comes again ahead doesn't count)
+    gap: function (a, b, ro) { var base = -1, n = 0, lg = {}, und = {};   // (und: its objective is in a part you skip, so its hand-in waits: 22 Dec, Troll Warlock 30, Infiltration)
+      rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { if (s.t === 'do' && s.lg) lg[s.q] = 1; if (s.t === 'do' && r.i < R.n0 && r.i < a) und[s.q] = 1; }); }); rows.forEach(function (r) { var v = r.i >= R.n0, x = !v ? (base = r.i) : base + 0.5; if (x >= a && x < b && r.k === 'step' && r.s.t !== 'note' && !isDone(r) && !stepsOf(r).every(function (s) { return s.t === 'turnin' && und[s.q]; }) && !(ro && v) && !(ro && stepsOf(r).every(function (s) { return s.t === 'do' && lg[s.q]; }))) n++; }); return n; },   // (ro: an objective whose line from your log comes again ahead doesn't count, drawn as one line with it too: 22 Dec, Parts of the Swarm)
     wt: function (q) { var p = lkAll[q] || q; var e = (window.__trErr || []).filter(function (x) { return x.indexOf(p + ':') === 0; }).slice(-2); window.__trErr = []; return JSON.stringify({ err: e, root: p, worth: WORTH[p], trip: WTRIP[p], lock: LOCK[q], kn: known ? known.size : 'route', here: here, hs: hereStop && hereStop.gi, skipN: skipStop && skipStop.rows[0].n, lkAll: lkAll[q], rowsQ: rows.filter(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === q; }); }).map(function (r) { return r.n + r.s.t[0] + (isDone(r) ? 'd' : ''); }), sts: pick ? pick.sts.map(function (x) { return x.gi; }) : null, pre: (M.quests[q] || [])[9], preDone: ((M.quests[q] || [])[9] || [[], []])[1].map(function (y) { return y + ':' + doneQ.has(y) + logQ.has(y); }) }); },
     stopsN: function () { return stops.length; },
     rr: function () { render(); },
@@ -109,6 +110,10 @@ const srv = http.createServer((q, r) => {
       const open = async () => { await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' }); await p.waitForFunction(() => window.__lrT && window.__lrT.qa(), null, { timeout: 60000 }); await p.waitForTimeout(300); };
       await open();
       const st = R.steps, secs = []; st.forEach((s, i) => { if (s.t === 'section') secs.push(i); });
+      // a new character with nothing done is at the first stop (22 Dec: a new Human Rogue was put at stop 17, level 1-5 quests
+      // counted as too low for them)
+      { const f = st.findIndex(s => s.q && s.t === 'accept');
+        for (const L of [1, 4]) { const n = await p.evaluate(l => { window.__lrT.set([], [], l); return window.__lrT.st(); }, L); if (!(n.here <= f)) bad.push([id, L, 'new', 'new character not at the first stop', n.name, 'step ' + n.here + ', the first pickup is step ' + f]); } }
       for (const L of LVS) for (const mode of MODES) {
         const QS = (id.length * 7919 + L * 31 + mode.length + SEED * 104729) % 2147483646 + 1, { rnd, pickOne } = gen(QS);
         const done = new Set(), log = new Set();
@@ -116,6 +121,10 @@ const srv = http.createServer((q, r) => {
         if (mode === 'skippart') { const c = secs.filter(i => st[i].lv < L - 4); if (c.length) { const k = Math.floor(rnd() * c.length); skipFrom = c[k]; skipTo = secs[secs.indexOf(c[k]) + 1] || st.length; } }
         st.forEach((s, i) => { if (s.q && s.t === 'turnin' && s.lv <= L && !(i >= skipFrom && i < skipTo) && !(mode === 'gaps' && qrnd(QS, s.q, 1) < 0.12)) done.add(s.q); });
         st.forEach(s => { if (s.q && s.t === 'accept' && s.lv <= L && !done.has(s.q) && !(mode === 'droplog' && qrnd(QS, s.q, 2) < 0.4) && !(mode === 'gaps' && qrnd(QS, s.q, 3) < 0.2)) log.add(s.q); });
+        // (a state the game can't have is no test: a done quest's pre-quests are done, one in your log has them done, as in check-level-route-trip.cjs;
+        // 22 Dec, Sky Rogue 14: Crossroads Conscription in the log with Conscript of the Horde not handed in)
+        { const close = q => { const p0 = (META.quests[q] || [])[9] || [[], []]; p0[0].forEach(y => { if (!done.has(y)) { done.add(y); close(y); } }); if (p0[1].length && !p0[1].some(y => done.has(y))) { done.add(p0[1][0]); close(p0[1][0]); } }; [...done].forEach(close);
+          let cut = 1; while (cut) { cut = 0; [...log].forEach(q => { const p0 = (META.quests[q] || [])[9] || [[], []]; if (!p0[0].every(y => done.has(y)) || p0[1].length && !p0[1].some(y => done.has(y))) { log.delete(q); cut = 1; } }); } }
         [...log].forEach(q => { if (done.has(q)) log.delete(q); });
         const tag = [id, L, mode];
         const B = (what, ...x) => { if (bad.length < 5000) bad.push([...tag, what, ...x]); };

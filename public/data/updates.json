@@ -1,6 +1,14 @@
 [
   {
     "date": "2026-12-23",
+    "kind": "new",
+    "title": "Level route: every quest at the level you really are",
+    "text": "The level on each stop is now the one your quests and kills really give you, so you never reach a quest giver too early. All 56 routes were worked out again and are about 29 hours shorter to level 60 by our reckoning; XP per kill and time per kill are still estimates until we measure them. Quest parts found only inside a dungeon now have their step on that visit. Download jj Guide again to get the new routes in game.",
+    "link": "/level-route/",
+    "linkText": "See your route"
+  },
+  {
+    "date": "2026-12-23",
     "kind": "fix",
     "title": "Farm finder: your own coins and leather, counted right",
     "text": "jj Snapshot up to 1.23 could count one monster's coins several times when you looted a few at once, and leftovers in a corpse as leather you skinned. Farms could look richer than they are. jj Snapshot 1.24 counts every corpse once, and Farm finder leaves those two numbers of an older file out. The drops you found stay.",

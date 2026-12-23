@@ -19,7 +19,9 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 const HOOK = `window.__ow = function (c, a) { return eval(c).apply(null, a); };\n  function loadSPF(text) {`;
 // in the page: your game file, then the quests to test, and what the page did with each
 // Jun's own case, always tested: Orc Warlock in Un'Goro at level 55, Volcanic Activity ready
-const PIN = { 'durotar-Orc-Warlock': { 2100: [4502] } };
+// (by place, not by line number: the route's last line in Un'Goro before level 56; the new route of 23 Dec had line 2100 in Arathi)
+const PINZ = { 'durotar-Orc-Warlock': [{ z: 490, lv: 56, q: [4502] }] };
+const pinOf = (id, st) => { const o = {}; (PINZ[id] || []).forEach(p => { let k = -1; st.forEach((s, i) => { if (s.z === p.z && s.w && !s.in && (s.t === 'accept' || s.t === 'turnin') && s.lv < p.lv) k = i; }); if (k < 0) throw new Error(id + ': no line in zone ' + p.z + ' for the pinned case'); o[k] = p.q; }); return o; };
 // Jun's own case, always tested: Orc Warlock at 55 in Swamp of Sorrows near Stonard, The Burning Beast ready (6 Dec)
 const PINH = { 'durotar-Orc-Warlock': { 2209: { L: 55, c: [{ q: 81900, Y: { map: 0, x: -10495.7, y: -3248.4, z: 8 } }] } } };
 const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
@@ -39,7 +41,7 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
   var hz = false;   // (a hearth between two stops: no trip to time, the hand-in then the hearth)
   // (from where the trip goes on: stops of your zone put first are skipped, as the page's side trips do, addLogSteps hh)
   var h0 = here; if (typeof HFSET !== 'undefined' && HFSET && pick && skipStop) { var hfG = HFSET.split(',').map(Number), st0h = pick.sts.find(function (st) { return hfG.indexOf(st.gi) < 0 && !stopDone(st); }); if (st0h) h0 = st0h.rows[0].n; }
-  for (var n = h0; n < rows.length && stops.length < 400; n++) { var r = rows[n]; if (r.k === 'step' && r.s.t === 'hearth' && stops.length) hz = true; if (r.k !== 'step' || !r.s.w || r.s.in || r.i >= R.n0) continue;
+  for (var n = h0; n < rows.length && stops.length < 400; n++) { var r = rows[n]; if (r.k === 'step' && r.s.t === 'hearth' && stops.length) hz = true; if (r.k !== 'step' || !r.s.w || r.s.in || r.i >= R.n0 || isDone(r)) continue;   // (a line you did is no stop ahead: with one line left open far behind, 'here' is that line and all you did since came after it; CI 23 Dec, Skyborne Warrior 55, Wake Memories)
     if (lv0 == null) lv0 = r.s.lv || L; if ((r.s.lv || L) > lv0 + 2) break;
     var w = { map: r.s.w[0], x: r.s.w[1], y: r.s.w[2], lv: Math.floor(r.s.lv || L), i: r.i }, pv = stops[stops.length - 1];
     if (hz) { w.h = 1; hz = false; }
@@ -58,7 +60,7 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
     // Blasted Lands; "its little different zone but its close")
     // (a dungeon you go to next counts as the next stop, at its door: CI 22 Dec, Orc Shaman 35, Martek the Exiled was timed
     // on to Ratchet, two stops past City of Dalaran)
-    var F = stops[0]; for (var nf = stops.h0; nf < rows.length; nf++) { var rf = rows[nf]; if (rf.k !== 'step' || !rf.s.w || rf.i >= R.n0 || isDone(rf)) continue; if (rf.s.in) F = { map: rf.s.w[0], x: rf.s.w[1], y: rf.s.w[2], lv: Math.floor(rf.s.lv || L), i: rf.i }; break; }
+    var mkF = function (stops) { var F = stops[0]; for (var nf = stops.h0; nf < rows.length; nf++) { var rf = rows[nf]; if (rf.k !== 'step' || !rf.s.w || rf.i >= R.n0 || isDone(rf)) continue; if (rf.s.in) F = { map: rf.s.w[0], x: rf.s.w[1], y: rf.s.w[2], lv: Math.floor(rf.s.lv || L), i: rf.i }; break; } return F; }, F = mkF(stops);
     var o2 = { known: kn, fac: R.fac[0], lvl: L, cls: R.cls }, rt2 = function (a, b) { var r = T.route(a, b, o2); return r ? r.secs : 1e9; };
     var hc = (pin || []).map(function (p) { return { q: p.q, Y: p.Y, pin: 1 }; }), gen = [];
     Object.keys(QA.q).forEach(function (k) { var q = +k, x = QA.q[q];
@@ -70,6 +72,9 @@ const RUN = `(function (done, log, L, at, nc, pay, mode, pin) {
       var d = rt2(c.Y, E) + 10 + rt2(E, F) - rt2(c.Y, F), xp = Math.round(x[17] * xpf(L - x[1]));
       if (!c.pin && (!(d < 1e8) || xp / Math.max(60, d) < pay * lvPace(L))) return;   // (a pinned case is checked either way)
       nH++; setUp([{ q: c.q, ready: true }], c.Y); var g = LOGST[c.q] || {};
+      // (timed on to the stop the page goes to from there: standing there can put another part of the trip back first. A
+      // pinned case is checked either way; CI 23 Dec, Orc Shaman 28 in Stonetalon, Further Instructions: on to Ashenvale, not Thousand Needles)
+      if (!c.pin) { var s2 = mkStops(); if (!s2.length) return; var F2 = mkF(s2); d = rt2(c.Y, E) + 10 + rt2(E, F2) - rt2(c.Y, F2); if (!(d < 1e8) || xp / Math.max(60, d) < pay * lvPace(L)) return; }
       var tin = rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return s.q === c.q && s.t === 'turnin'; }); });
       if (g.st !== 'on' || !tin) badH.push(x[0] + ' (' + c.q + ', ready, you ' + Math.round(Math.hypot(c.Y.x - E.x, c.Y.y - E.y)) + ' yd away): ' + (g.st || 'not listed') + (g.secs ? ' ' + Math.round(g.secs) + ' s trip' : '') + (tin ? '' : ', no hand-in line') + '; from where you are it costs ' + Math.round(d) + ' s for ' + xp + ' xp'); });
     return { n: nH, bad: badH, info: 'here ' + hc.map(function (c) { return c.q; }).join(' ') };
@@ -140,7 +145,7 @@ const srv = http.createServer((q, r) => {
     await p.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' });
     await p.waitForFunction(() => window.__ow && window.__ow('(function () { return !!(QA && R && rows.length); })', []), null, { timeout: 60000 });
     const at = []; st.forEach((s, i) => { if (s.w && s.q && (s.t === 'accept' || s.t === 'turnin') && s.lv >= 10 && s.lv < 59) at.push(i); });
-    const pin = PIN[id] || {}, spots = process.env.STEPS ? process.env.STEPS.split(',').map(Number) : at.filter((x, n) => n % STRIDE === SEED % STRIDE);
+    const pin = pinOf(id, st), spots = process.env.STEPS ? process.env.STEPS.split(',').map(Number) : at.filter((x, n) => n % STRIDE === SEED % STRIDE);
     for (const i of [...new Set(spots.concat(Object.keys(pin).map(Number), Object.keys(PINH[id] || {}).map(Number)))].sort((x, y) => x - y)) {
       const done = new Set(), log = new Set(); st.slice(0, i).forEach(s => { if (!s.q) return; if (s.t === 'turnin') { done.add(s.q); log.delete(s.q); } else if (s.t === 'accept' && !done.has(s.q)) log.add(s.q); });
       for (const mode of ['ready', 'todo', 'here']) {

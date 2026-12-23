@@ -140,6 +140,10 @@ const HOOK = `
           var qs = stepsOf(r0).map(function (s) { return s.q; }).filter(Boolean), lab = stepsOf(r0).map(function (s) { return s.t + ' ' + ((M.quests[s.q] || [])[0] || s.q || ''); }).join(' + ');
           if (only && lab.toLowerCase().indexOf(only.toLowerCase()) < 0) continue;
           var hfG = typeof HFSET !== 'undefined' && HFSET ? HFSET.split(',').map(Number) : [], hfB = B.filter(function (g) { return ST(g) && hfG.indexOf(ST(g).gi) >= 0; });   // (by stop key: a stop's gi can change with the redraw)
+          // (a hand-in ticked before its objective, at an earlier stop: that stop was there first for this objective, which now
+          // counts done, so its other lines may come where they fit again; 22 Dec, Orc Warlock 54, The Annals of Darrowshire)
+          var tq = stepsOf(r0).filter(function (s) { return s.t === 'turnin'; }).map(function (s) { return s.q; }), obG = B.filter(function (g) { return g !== g0 && ST(g) && ST(g).rows.some(function (r) { return r.k === 'step' && !isDone(r) && stepsOf(r).some(function (s) { return s.t === 'do' && tq.indexOf(s.q) >= 0; }); }); }), obQ = {};
+          obG.forEach(function (g) { ST(g).rows.forEach(function (r) { if (r.k === 'step' && !isDone(r)) stepsOf(r).forEach(function (s) { obQ[s.q] = 1; }); }); });
           setTick(r0, true); render(); nt++;
           // (a tick that ends the trip back: stops from later on the route it had put first go back to their place)
           // (a stop behind you left with only its flight path line: the trip back never goes back for one, so it may leave
@@ -151,11 +155,11 @@ const HOOK = `
           // (... and a trainer line left behind like the flight path: CI 22 Dec, Skyborne Rogue 14, Seek out SI: 7 handed in at
           // Stormwind, only Goldshire's rogue trainer left behind it)
           var fpLeft = function (g, A) { var x = ST(g); return A.indexOf(g) < 0 && hereStop && x.gi < (pick && skipStop ? Math.max(hereStop.gi, skipStop.gi) : hereStop.gi) && x.rows.every(function (r) { return isDone(r) || r.k === 'fp' || r.k === 'step' && (r.s.t === 'fp' || r.s.t === 'train' || r.s.t !== 'note' && stepsOf(r).every(rdOff)); }); };
-          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)) && !fpLeft(g, A) && (pick && skipStop || hfB.indexOf(g) < 0); }), inB = A.filter(function (g) { return B.indexOf(g) >= 0; });
+          var A = list(), exp = B.filter(function (g) { return ST(g) && !stopDone(ST(g)) && !fpLeft(g, A) && (pick && skipStop || hfB.indexOf(g) < 0) && obG.indexOf(g) < 0; }), inB = A.filter(function (g) { return B.indexOf(g) >= 0 && obG.indexOf(g) < 0; });
           var n = Math.min(inB.length, exp.length), bad = null;
           for (var k = 0; k < n && !bad; k++) if (inB[k] !== exp[k]) bad = 'stop ' + nm(exp[k]) + ' moved (now ' + nm(inB[k]) + ')';
           if (!bad && inB.length < exp.length && (pick && skipStop || A.length < MX)) bad = 'stop ' + nm(exp[inB.length]) + ' dropped';
-          if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0 || s.rd && qs.indexOf(s.rd[0]) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });   // (or of the drop quest ticked: its next quests show once you have it; CI 22 Dec, Night Elf Hunter 14, The Collector -> Manhunt)
+          if (!bad) A.forEach(function (g, k) { var x = ST(g); if (!bad && B.indexOf(g) < 0 && k < exp.length && !x.rows.some(function (r) { return r.k === 'step' && stepsOf(r).some(function (s) { return qs.indexOf(s.q) >= 0 || obQ[s.q] || s.rd && qs.indexOf(s.rd[0]) >= 0; }); })) bad = 'stop ' + nm(g) + ' appeared'; });   // (or of the drop quest ticked: its next quests show once you have it; CI 22 Dec, Night Elf Hunter 14, The Collector -> Manhunt)
           if (bad) out.push([nm(g0), lab, bad, 'before: ' + B.slice(0, 8).map(nm).join(' / ') + ' || after: ' + A.slice(0, 8).map(nm).join(' / ')]);
           restore();
           var B2 = list(); if (!bad && (B2.length !== B.length || B2.some(function (x, k) { return x !== B[k]; }))) out.push([nm(g0), lab, 'untick did not bring the list back']);
@@ -338,8 +342,15 @@ let PORT;
         if (x[4]) bad.push([id, L, mode, 'abandon: dungeon quest', x[0], QA[x[0]] && QA[x[0]][0]]);
         else if (x[1] === 'far' && !x[5] && (x[2] || !x[3])) bad.push([id, L, mode, 'abandon: no time data', x[0], QA[x[0]] && QA[x[0]][0]]); }); };
       // saved cases from players' game files (Jun 29 Nov: A New Cloak's Sheen): tick that line, no other stop may change
-      for (const f of fs.readdirSync(path.join(__dirname, 'route-cases')).filter(f => f.endsWith('.json'))) {
-        const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'route-cases', f))); if (c.route !== id) continue;
+      // (they test the page, not today's route: each runs on the route it was saved on, route-cases/routes/, so a new route
+      // never changes what they set up; 22 Dec, the honest-level routes, where the same game file stands somewhere else)
+      const cases = fs.readdirSync(path.join(__dirname, 'route-cases')).filter(f => f.endsWith('.json')).map(f => [f, JSON.parse(fs.readFileSync(path.join(__dirname, 'route-cases', f)))]).filter(x => x[1].route === id);
+      const own = path.join(__dirname, 'route-cases/routes', id + '.json'), casePage = !cases.length ? null : !fs.existsSync(own) ? p : await ctx.newPage();
+      if (casePage && casePage !== p) { casePage.on('pageerror', e => errs.push(id + ' (saved cases): ' + e.message));
+        await casePage.route(u => u.pathname.endsWith('/data/routes/' + id + '.json') || u.pathname.endsWith('/data/routes/' + id + '-opt.json'), rt => rt.fulfill({ status: 200, contentType: 'application/json', body: fs.readFileSync(own, 'utf8') }));
+        await casePage.addInitScript(([r, c]) => { localStorage.clear(); localStorage.setItem('lr.race', r); localStorage.setItem('lr.cls', c); }, [R.race, R.cls]);
+        await casePage.goto('http://127.0.0.1:' + PORT + '/level-route/', { waitUntil: 'networkidle' }); await casePage.waitForFunction(() => window.__lrT && window.__lrT.qa(), null, { timeout: 60000 }); await casePage.waitForTimeout(300); }
+      for (const [f, c] of cases) { const p = casePage;
         await p.evaluate(c => window.__lrT.setCase(c), c); nCase++;
         // (each case says what it sets up, and fails loudly once today's route no longer puts you there: a case whose game
         // file drifts with the route data tests nothing and passes; 14 Dec, fel-essence-zone had you past Blasted Lands)
@@ -404,6 +415,7 @@ let PORT;
             if (!rn.why || rn.st !== 'rep') bad.push([id, c.level, 'case ' + f, 'hand-in to someone who needs better standing on the route', q, 'quest log row ' + rn.st]); } }
         await p.evaluate(c => window.__lrT.setCase(c), c); abChk(await p.evaluate(() => window.__lrT.ab([])), c.level, 'case ' + f);
       }
+      if (casePage && casePage !== p) await casePage.close();
       // one block per NPC at a stop (Jun 29 Nov: Hadoken Swiftstrider twice at Camp Mojache)
       require('./route-npc-merge.cjs').find(R, META).forEach(x => bad.push([id, 0, 'data', 'same NPC twice at a stop', x.npc, x.t + ' ' + x.name + ' (line ' + x.i + ')']));
       // an objective line where its monsters are (game spawn data; Jun 30 Nov: "Do Testing the Vessel" at Camp Mojache)
@@ -429,6 +441,10 @@ let PORT;
         });
         st.forEach(s => { if (s.q && s.t === 'accept' && s.lv <= L && !done.has(s.q) && !(mode === 'droplog' && qrnd(QS, s.q, 2) < 0.4) && !(mode === 'gaps' && qrnd(QS, s.q, 3) < 0.2)) log.add(s.q); });
         // quests skipped above are neither done nor in the log: the detour must pick them up again
+        // (a state the game can't have is no test: a done quest's pre-quests are done, one in your log has them done, as in check-level-route-trip.cjs;
+        // 22 Dec, Sky Rogue 14: Crossroads Conscription in the log with Conscript of the Horde not handed in)
+        { const close = q => { const p0 = (META.quests[q] || [])[9] || [[], []]; p0[0].forEach(y => { if (!done.has(y)) { done.add(y); close(y); } }); if (p0[1].length && !p0[1].some(y => done.has(y))) { done.add(p0[1][0]); close(p0[1][0]); } }; [...done].forEach(close);
+          let cut = 1; while (cut) { cut = 0; [...log].forEach(q => { const p0 = (META.quests[q] || [])[9] || [[], []]; if (!p0[0].every(y => done.has(y)) || p0[1].length && !p0[1].some(y => done.has(y))) { log.delete(q); cut = 1; } }); } }
         [...log].forEach(q => { if (done.has(q)) log.delete(q); });
         await p.evaluate(([d, l, L]) => window.__lrT.set(d, l, L), [[...done], [...log], L]);
         const cu = await p.evaluate(() => window.__lrT.cu()), fwd = await p.evaluate(() => window.__lrT.fwd()); nScen++;
@@ -462,11 +478,12 @@ let PORT;
           s.steps.forEach(x => chk(x, 'going back'));
         }
         nFwd += fwd.length; fwd.forEach(r => r.forEach(x => chk(x, 'route ahead')));
-        // every quest picked up (going back or ahead) is handed in later on the page
+        // every quest picked up (going back or ahead) is handed in later on the page (not one whose item you may never see drop:
+        // its hand-in comes along once you pick it up; 22 Dec, Tauren Shaman 38, Crystal in the Mountains)
         const accd = new Map(), tins = new Set(turned);
         [...(cu ? cu.sts.map(s => s.steps.map(x => [x, 'going back'])).flat() : []), ...fwd.flat().map(x => [x, 'route ahead'])].forEach(([x, w]) => {
           if (!x.q) return; if (x.t === 'accept' && !x.done && !accd.has(x.q)) accd.set(x.q, w); if (x.t === 'turnin') tins.add(x.q); });
-        accd.forEach((w, q) => { if (!tins.has(q)) bad.push([id, L, mode, w + ': picked up, never handed in', q, META.quests[q] && META.quests[q][0]]); });
+        accd.forEach((w, q) => { if (!tins.has(q) && !rdNo(q)) bad.push([id, L, mode, w + ': picked up, never handed in', q, META.quests[q] && META.quests[q][0]]); });
         // a quest in your log ready to hand in, with its hand-in at the stop you're at (or at the stop you just marked
         // done): that stop shows its hand-in (Jun 28 Nov: Gadgetzan Water Survey, "it should still tell me to turn in")
         const near = (w, ws) => ws.some(v => v[0] === w[0] && Math.hypot(v[1] - w[1], v[2] - w[2]) < 150);
